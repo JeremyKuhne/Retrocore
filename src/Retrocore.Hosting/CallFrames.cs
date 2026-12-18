@@ -65,7 +65,7 @@ internal sealed class CallFrames
     ///  6809's do, rather than the free byte below it, as the 6502's and 6800's do.
     /// </param>
     /// <param name="intact">Whether a frame's return address is still where its push put it.</param>
-    /// <param name="returnBytes">The bytes of a return address: two, or the 68000's four.</param>
+    /// <param name="returnBytes">The default number of bytes occupied by a return address.</param>
     /// <param name="stackMask">
     ///  The mask of a stack pointer that is not the 6502's: $FFFF for a 16-bit CPU's, or the 68000's 24 address bits.
     /// </param>
@@ -87,6 +87,11 @@ internal sealed class CallFrames
     ///  Gets the frames, oldest first.
     /// </summary>
     internal IReadOnlyList<CallFrame> All => _frames;
+
+    /// <summary>
+    ///  Gets or sets the only page reachable on the current stack, or null when the whole stack is reachable.
+    /// </summary>
+    internal byte? AccessiblePage { get; set; }
 
     /// <summary>
     ///  Gets the identity the next frame will have, so a step can tell the frames it begins from the ones before it.
@@ -112,11 +117,40 @@ internal sealed class CallFrames
     ///  Whether an interrupt pushed it, or the 6502's <c>BRK</c>, which stacks as one; other software interrupts count
     ///  as calls.
     /// </param>
-    internal void Push(in DebugFrame caller, uint returnAddress, int stack, int slot, bool interrupt)
+    internal void Push(in DebugFrame caller, uint returnAddress, int stack, int slot, bool interrupt) =>
+        Push(caller, returnAddress, stack, slot, interrupt, _returnBytes, stackedReturn: null);
+
+    /// <summary>
+    ///  Pushes a frame whose return slot has an instruction-dependent width.
+    /// </summary>
+    /// <param name="caller">The caller's registers at the call.</param>
+    /// <param name="returnAddress">Where the frame returns.</param>
+    /// <param name="stack">The stack it is on, as the machine numbers its stacks.</param>
+    /// <param name="slot">Where its return address's first byte is.</param>
+    /// <param name="interrupt">Whether this is an interrupt handler's frame.</param>
+    /// <param name="returnBytes">The bytes occupied by this return address, not the length of the entire frame.</param>
+    /// <param name="stackedReturn">The raw saved address, when supplied by the CPU's tracker.</param>
+    /// <param name="wrapsPage">Whether the frame's slot uses page-local stack addressing.</param>
+    /// <param name="wrappedStackPointer">The resulting pointer if the push crossed the stack-page seam.</param>
+    /// <param name="returnsLinearly">Whether a return can pull linearly beyond a page-limited S.</param>
+    internal void Push(
+        in DebugFrame caller,
+        uint returnAddress,
+        int stack,
+        int slot,
+        bool interrupt,
+        int returnBytes,
+        uint? stackedReturn,
+        bool wrapsPage = false,
+        int? wrappedStackPointer = null,
+        bool returnsLinearly = false)
     {
         for (int i = _frames.Count - 1; i >= 0; i--)
         {
-            if (_frames[i].Stack == stack && Overlaps(_frames[i].Slot, slot)) { End(i, FrameEnding.Lost); }
+            if (_frames[i].Stack == stack && Overlaps(_frames[i], slot, returnBytes, wrapsPage))
+            {
+                End(i, FrameEnding.Lost);
+            }
         }
 
         if (_frames.Count == MaximumFrames) { End(0, FrameEnding.Lost); }
@@ -124,10 +158,18 @@ internal sealed class CallFrames
         // The address's highest-addressed byte, the last to be pulled, is the slot's plus the return address's bytes
         // less one. A pointer at the lowest byte on the stack holds it up to that byte's own address; one at the free
         // byte below, up to the address below it.
-        int last = slot + _returnBytes - 1;
+        int last = wrapsPage ? CallFrame.OffsetAddress(slot, returnBytes - 1, _stackMask, wrapsPage) : slot + returnBytes - 1;
         int top = _pointsAtLastByte ? last : last - 1;
         if (!_pageStack) { top &= _stackMask; }
-        _frames.Add(new(_next++, caller, returnAddress, top, stack, slot, interrupt));
+        _frames.Add(new(_next++, caller, returnAddress, top, stack, slot, interrupt)
+        {
+            ReturnBytes = returnBytes,
+            StackedReturn = stackedReturn,
+            WrapsPage = wrapsPage,
+            ReturnsLinearly = returnsLinearly,
+            WrappedStackFloor = wrappedStackPointer,
+            OnWrappedStack = wrappedStackPointer is not null
+        });
     }
 
     /// <summary>
@@ -150,18 +192,160 @@ internal sealed class CallFrames
                 CallFrame frame = _frames[i];
                 if (frame.Stack != stack || !Holds(before, frame.Top) || Holds(after, frame.Top)) { continue; }
 
-                // A call ends after every call made within it, so those of its stack still tracked, suspended by a load
-                // that left them, were abandoned, as a longjmp out of them does.
-                for (int inner = _frames.Count - 1; inner > i; inner--)
+                Return(i, after, stack);
+            }
+        }
+
+        Prune(after, stack);
+    }
+
+    /// <summary>
+    ///  Follows physical stack accesses when an instruction can wrap within a page or normalize S after accessing it.
+    /// </summary>
+    /// <param name="before">The stack pointer before the instruction.</param>
+    /// <param name="after">The stack pointer at the completed instruction boundary.</param>
+    /// <param name="movement">The number of bytes popped (positive) or pushed (negative).</param>
+    /// <param name="stack">The stack in use.</param>
+    /// <param name="wrapsPage">Whether these accesses used page-local addressing.</param>
+    /// <param name="pushesFrame">Whether pushed bytes belong to a new frame rather than restoring an old one.</param>
+    internal void MovedBy(int before, int after, int movement, int stack, bool wrapsPage, bool pushesFrame)
+    {
+        bool crossedPage = AccessiblePage is not null && before + movement != after;
+        int pullOffset = _pointsAtLastByte ? 0 : 1;
+        int mask = wrapsPage ? byte.MaxValue : _stackMask;
+        if (movement < 0)
+        {
+            Prune(before, stack);
+            int first = CallFrame.OffsetAddress(before, pullOffset + movement, _stackMask, wrapsPage);
+            for (int i = _frames.Count - 1; i >= 0; i--)
+            {
+                CallFrame frame = _frames[i];
+                if (frame.Stack != stack) { continue; }
+
+                // A linear push can normalize S without accessing the high side of the page or reusing its slots.
+                bool normalized = crossedPage
+                    && !wrapsPage
+                    && (!IsSuspended(frame, before, stack) || CanResumeWrappedStack(frame, after, AccessiblePage));
+
+                bool extendsWrappedSide = !crossedPage
+                    && AccessiblePage is not null
+                    && frame.OnWrappedStack
+                    && frame.WrappedStackFloor is int floor
+                    && after < floor;
+
+                if (normalized || extendsWrappedSide)
                 {
-                    if (_frames[inner].Stack == stack && !Holds(after, _frames[inner].Top))
+                    _frames[i] = frame.WithWrappedStackPointer(after);
+                }
+
+                if (!pushesFrame)
+                {
+                    RestoreFrameBytes(i, after, first, movement, mask);
+                }
+            }
+        }
+        else if (movement > 0)
+        {
+            int first = CallFrame.OffsetAddress(before, pullOffset, _stackMask, wrapsPage);
+            bool resumed = false;
+
+            // Classify younger frames against every read before an outer return can abandon them.
+            for (int i = _frames.Count - 1; i >= 0; i--)
+            {
+                CallFrame frame = _frames[i];
+                if (frame.Stack != stack) { continue; }
+                int last = frame.ReturnBytes - 1;
+                if (StackSpanContains(first, movement, frame.AddressOf(last, _stackMask), mask))
+                {
+                    Return(i, after, stack);
+                    continue;
+                }
+
+                int pulled = frame.PulledByteMask;
+                for (int offset = 0; offset < last; offset++)
+                {
+                    if (StackSpanContains(first, movement, frame.AddressOf(offset, _stackMask), mask))
                     {
-                        End(inner, FrameEnding.Lost);
+                        pulled |= 1 << offset;
                     }
                 }
 
-                End(i, FrameEnding.Returned);
+                bool resumes = !crossedPage
+                    && !frame.OnWrappedStack
+                    && !CanResumeWrappedStack(frame, before, AccessiblePage)
+                    && CanResumeWrappedStack(frame, after, AccessiblePage);
+
+                resumed |= resumes;
+                bool onWrappedStack = !crossedPage && (frame.OnWrappedStack || resumes);
+                if (pulled != frame.PulledByteMask || onWrappedStack != frame.OnWrappedStack)
+                {
+                    _frames[i] = frame with
+                    {
+                        PulledByteMask = pulled,
+                        OnWrappedStack = onWrappedStack
+                    };
+                }
             }
+
+            if (resumed)
+            {
+                for (int i = _frames.Count - 1; i >= 0; i--)
+                {
+                    CallFrame frame = _frames[i];
+                    if (frame.Stack == stack
+                        && frame.OnWrappedStack
+                        && !CanResumeWrappedStack(frame, before, AccessiblePage))
+                    {
+                        RestoreFrameBytes(i, after, first, movement, mask);
+                    }
+                }
+            }
+        }
+
+        Prune(after, stack);
+    }
+
+    /// <summary>
+    ///  Makes saved bytes live again when loading S puts them back on the stack, without popping a frame.
+    /// </summary>
+    /// <param name="before">The stack pointer before the load.</param>
+    /// <param name="after">The loaded stack pointer.</param>
+    /// <param name="stack">The stack in use.</param>
+    /// <param name="accessiblePage">The page reachable after the load, or null for a full-width stack.</param>
+    internal void Loaded(int before, int after, int stack, byte? accessiblePage)
+    {
+        Prune(before, stack);
+        if (before != after || AccessiblePage != accessiblePage)
+        {
+            bool projectsFromBelow = AccessiblePage is null
+                && accessiblePage is not null
+                && ((before + 0x100) & _stackMask) == after;
+
+            for (int i = 0; i < _frames.Count; i++)
+            {
+                CallFrame frame = _frames[i];
+                if (frame.Stack != stack) { continue; }
+
+                // Saved bytes at or below projected S are still the same number of pulls away, across the seam.
+                if (projectsFromBelow
+                    && after > frame.Top
+                    && !IsSuspended(frame, before, stack)
+                    && ReturnIsAccessible(frame, accessiblePage))
+                {
+                    _frames[i] = frame.WithWrappedStackPointer(after);
+                }
+                else
+                {
+                    bool resumes = CanResumeWrappedStack(frame, after, accessiblePage);
+                    if (resumes != frame.OnWrappedStack) { _frames[i] = frame with { OnWrappedStack = resumes }; }
+                }
+            }
+        }
+
+        AccessiblePage = accessiblePage;
+        for (int i = _frames.Count - 1; i >= 0; i--)
+        {
+            if (_frames[i].Stack == stack) { RestoreFrameBytes(i, after); }
         }
 
         Prune(after, stack);
@@ -207,8 +391,16 @@ internal sealed class CallFrames
     /// <param name="stackPointer">The stack pointer.</param>
     /// <param name="stack">The stack in use.</param>
     /// <returns>Whether it is suspended.</returns>
-    internal bool IsSuspended(in CallFrame frame, int stackPointer, int stack) =>
-        frame.Stack != stack || !Holds(stackPointer, frame.Top);
+    internal bool IsSuspended(in CallFrame frame, int stackPointer, int stack)
+    {
+        if (frame.Stack != stack) { return true; }
+        byte? page = ReturnPage(frame);
+        bool holdsLast = page is null
+            ? Holds(stackPointer, frame.Top)
+            : HoldsByte(stackPointer, frame, frame.ReturnBytes - 1, page);
+
+        return !holdsLast || !ReturnIsAccessible(frame, page);
+    }
 
     /// <summary>
     ///  Gets whether any frame begun since an identity is still tracked.
@@ -251,12 +443,141 @@ internal sealed class CallFrames
     private bool Holds(int stackPointer, int top) =>
         _pageStack ? stackPointer <= top : ((top - stackPointer) & _stackMask) <= _stackMask >> 1;
 
+    private bool HoldsByte(int stackPointer, in CallFrame frame, int offset, byte? accessiblePage)
+    {
+        int address = frame.AddressOf(offset, _stackMask);
+        int top = address - (_pointsAtLastByte ? 0 : 1);
+        if (accessiblePage is not byte page) { return Holds(stackPointer, top & _stackMask); }
+        if (address >> 8 != page || stackPointer >> 8 != page) { return false; }
+
+        // Only S positions on the observed high side of the seam still hold the wrapped low bytes.
+        if (frame.OnWrappedStack
+            && frame.WrappedStackFloor is int floor
+            && stackPointer >= floor
+            && address <= frame.AddressOf(frame.ReturnBytes - 1, _stackMask))
+        {
+            top += 0x100;
+        }
+
+        return stackPointer <= top;
+    }
+
+    private static bool CanResumeWrappedStack(in CallFrame frame, int stackPointer, byte? accessiblePage) =>
+        accessiblePage is byte page
+            && frame.WrappedStackFloor is int floor
+            && (floor >> 8) == page
+            && stackPointer >= floor;
+
+    private void RestoreFrameBytes(int index, int stackPointer, int first = 0, int movement = 0, int mask = 0)
+    {
+        CallFrame frame = _frames[index];
+        if (frame.PulledByteMask == 0 || IsSuspended(frame, stackPointer, frame.Stack)) { return; }
+        byte? page = ReturnPage(frame);
+        int pulled = frame.PulledByteMask;
+        for (int offset = 0; offset < frame.ReturnBytes; offset++)
+        {
+            if (frame.OwnsByte(offset)
+                || !ReturnByteIsAccessible(frame, offset, page)
+                || !HoldsByte(stackPointer, frame, offset, page))
+            {
+                continue;
+            }
+
+            int address = frame.AddressOf(offset, _stackMask);
+            // A push restores what it wrote; resuming by a pull excludes the bytes it just read.
+            bool touched = StackSpanContains(first, Math.Abs(movement), address, mask);
+            if ((movement < 0 && !touched) || (movement > 0 && touched)) { continue; }
+            if (!OwnedByAnotherFrame(index, address, frame.Stack))
+            {
+                pulled &= ~(1 << offset);
+            }
+        }
+
+        if (pulled != frame.PulledByteMask) { _frames[index] = frame with { PulledByteMask = pulled }; }
+    }
+
+    private bool OwnedByAnotherFrame(int index, int address, int stack)
+    {
+        for (int i = _frames.Count - 1; i >= 0; i--)
+        {
+            if (i != index && _frames[i].Stack == stack && Overlaps(_frames[i], address, returnBytes: 1, wrapsPage: false))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private byte? ReturnPage(in CallFrame frame)
+    {
+        if (AccessiblePage is not byte page || !frame.ReturnsLinearly) { return AccessiblePage; }
+        int first = frame.AddressOf(0, _stackMask);
+        int last = frame.AddressOf(frame.ReturnBytes - 1, _stackMask);
+        int start = (first - (_pointsAtLastByte ? 0 : 1)) & _stackMask;
+
+        // A linear return can reach past the page only if its starting S is on that page.
+        return (last >> 8) != page && (start >> 8) == page ? null : page;
+    }
+
+    private bool ReturnIsAccessible(in CallFrame frame, byte? accessiblePage)
+    {
+        if (accessiblePage is null && !frame.WrapsPage) { return true; }
+        for (int offset = 0; offset < frame.ReturnBytes; offset++)
+        {
+            if (frame.OwnsByte(offset) && !ReturnByteIsAccessible(frame, offset, accessiblePage)) { return false; }
+        }
+
+        return true;
+    }
+
+    private bool ReturnByteIsAccessible(in CallFrame frame, int offset, byte? accessiblePage)
+    {
+        if (accessiblePage is byte page) { return (frame.AddressOf(offset, _stackMask) >> 8) == page; }
+        if (!frame.WrapsPage) { return true; }
+
+        // A byte saved across the page seam can be in reach of linear S, but on the wrong side of the final byte.
+        int last = frame.ReturnBytes - 1;
+        int lastAddress = frame.AddressOf(last, _stackMask);
+        return frame.AddressOf(offset, _stackMask) == ((lastAddress - last + offset) & _stackMask);
+    }
+
+    private static bool StackSpanContains(int first, int count, int address, int mask) =>
+        (address & ~mask) == (first & ~mask) && ((address - first) & mask) < count;
+
     // Whether two return addresses, by their first bytes, share a byte, so that pushing one overwrote the other.
-    private bool Overlaps(int slot, int other)
+    private bool Overlaps(in CallFrame frame, int slot, int returnBytes, bool wrapsPage)
     {
         int mask = _pageStack ? 0xFF : _stackMask;
-        int apart = (slot - other) & mask;
-        return apart < _returnBytes || apart > mask - _returnBytes + 1;
+        if (frame.PulledByteMask != 0 || frame.WrapsPage || wrapsPage)
+        {
+            int first = CallFrame.OffsetAddress(slot, 0, mask, wrapsPage);
+            int spanMask = wrapsPage ? byte.MaxValue : mask;
+            for (int i = 0; i < frame.ReturnBytes; i++)
+            {
+                if (frame.OwnsByte(i) && StackSpanContains(first, returnBytes, frame.AddressOf(i, mask), spanMask))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        int apart = (frame.Slot - slot) & mask;
+        return apart < returnBytes || apart > mask - frame.ReturnBytes + 1;
+    }
+
+    private void Return(int index, int stackPointer, int stack)
+    {
+        // A return abandons younger frames on that stack which are not held after it.
+        for (int inner = _frames.Count - 1; inner > index; inner--)
+        {
+            CallFrame frame = _frames[inner];
+            if (frame.Stack == stack && IsSuspended(frame, stackPointer, stack)) { End(inner, FrameEnding.Lost); }
+        }
+
+        End(index, FrameEnding.Returned);
     }
 
     private void End(int index, FrameEnding ending)

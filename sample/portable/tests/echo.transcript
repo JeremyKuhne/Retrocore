@@ -1,0 +1,11 @@
+# What `retrocore test` plays on every target: the name typed is greeted, and the key typed is shown. A machine that
+# shows only capitals writes them, so letters match in either case. The program reads the keyboard through the
+# machine's own routines, but the Apple-1's, the 64's and the VIC-20's have no input profile, so lines are typed as keys.
+case: any
+input: keys
+> Ada
+Hello, Ada
+Key?
+> x
+X
+Bye.

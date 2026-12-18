@@ -376,6 +376,77 @@ public sealed partial class ProjectHeaderTests
     }
 
     /// <summary>
+    ///  The portable macros' header assembles on each target it serves, every macro used twice in a program of two
+    ///  sources, its routines once, and passes the editor's lint as a project on that target sees it.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="environment">The environment.</param>
+    /// <param name="modules">The ROM sources the headers link to.</param>
+    [TestMethod]
+    [DataRow("apple1", "bare", "WozMonitor")]
+    [DataRow("apple1", "wozmon", "WozMonitor")]
+    [DataRow("apple2-iiplus", "bare", "Monitor")]
+    [DataRow("apple2-iie-enhanced", "bare", "Monitor")]
+    [DataRow("apple2-iiplus", "dos33", "Monitor,Dos33")]
+    [DataRow("apple2-iie", "prodos", "Monitor")]
+    [DataRow("pet4032", "bare", "Kernal4")]
+    [DataRow("pet4032", "basic", "Kernal4")]
+    [DataRow("pet4032-business", "basic", "Kernal4")]
+    [DataRow("c64", "basic", "")]
+    [DataRow("vic20", "basic", "")]
+    [DataRow("bbcb", "bare", "Mos")]
+    [DataRow("bbcb", "dfs", "Mos")]
+    public void PortableMacrosAreCleanInTheEditor(string machine, string environment, string modules)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "cpu": "6502", "sources": ["main.s", "more.s"], "targets": { "t": { "machine": "{{machine}}", "environment": "{{environment}}" } } }
+            """);
+
+        const string Uses = ".include <rc.inc>\n.section CODE\n    rc_cls\n    rc_putchar\n    rc_getkey\n    rc_getline Line, 2\n";
+        Write("main.s", $"{Uses}    rc_exit\n.section BSS\nLine:\n    .res 2\n");
+        Write("more.s", $"{Uses}    rts\n");
+        ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
+        TargetBuild build = ProjectBuild.Assemble(target);
+        build.Result.Symbols.Should().ContainKey("Rc::PutChar");
+
+        SourceAnalysis analysis = SourceAnalysis.Assemble(ProjectSources.RootFor(target), _ => null);
+        analysis.Result.Success.Should().BeTrue(string.Join(Environment.NewLine, analysis.Result.Diagnostics.Select(error => error.Message)));
+        string src = Path.Join(RepositoryRoot(), "src");
+        List<SourceAnalysis> others = [.. modules.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(module => Directory.EnumerateFiles(src, module + ".asm", SearchOption.AllDirectories).Single())
+            .Select(root => SourceAnalysis.Assemble(root, _ => null))];
+
+        DocumentationResolver resolver = new(
+            analysis.Documentation,
+            analysis.OtherModules(others).Select(other => other.Documentation),
+            isDirective: name => DirectiveDocs.Describe(name) is not null,
+            isInstruction: InstructionDocs.IsMnemonic);
+
+        List<string> problems = [.. resolver.Lint()
+            .Where(problem => problem.Path.EndsWith(".inc", StringComparison.OrdinalIgnoreCase))
+            .Select(problem => $"{Path.GetFileName(Path.GetDirectoryName(problem.Path))}/{Path.GetFileName(problem.Path)}:{problem.Line + 1}: {problem.Text}")];
+
+        problems.Should().BeEmpty($"the lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+        analysis.Members.Should().Contain(member => member.EndsWith("rc.inc", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///  A target the portable macros do not serve yet fails its build with an error that says so.
+    /// </summary>
+    [TestMethod]
+    public void PortableMacrosSayWhereTheyAreNotBuilt()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "6502", "sources": ["main.s"], "targets": { "t": { "machine": "apple3", "environment": "sos" } } }
+            """);
+
+        Write("main.s", ".include <rc.inc>\n.section CODE\n    rts\n");
+        ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
+        Action build = () => ProjectBuild.Assemble(target);
+        build.Should().Throw<ProjectException>().WithMessage("*not yet built for this target's machine*");
+    }
+
+    /// <summary>
     ///  The Apple-1's header names the PIA's four registers, which the machine's bus maps to its PIA.
     /// </summary>
     [TestMethod]

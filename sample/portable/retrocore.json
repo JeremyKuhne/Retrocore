@@ -1,0 +1,23 @@
+// The SDK's portable macros: one 6502 program, which writes, reads a line and a key, and ends through <rc.inc>, built
+// for each machine the macros serve. `retrocore test` plays tests/echo.transcript on every target.
+{
+  "sdk": "1",
+  "name": "echo",
+  "cpu": "6502",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "targets": {
+    "apple1": { "machine": "apple1", "environment": "bare" },
+    "apple1-wozmon": { "machine": "apple1", "environment": "wozmon" },
+    "apple2": { "machine": "apple2-iiplus", "environment": "bare" },
+    "apple2-iie": { "machine": "apple2-iie-enhanced", "environment": "bare" },
+    "apple2-dos": { "machine": "apple2-iiplus", "environment": "dos33" },
+    "pet": { "machine": "pet4032", "environment": "bare" },
+    "pet-basic": { "machine": "pet4032", "environment": "basic" },
+    "pet-business": { "machine": "pet4032-business", "environment": "basic" },
+    "c64": { "machine": "c64", "environment": "basic" },
+    "vic20": { "machine": "vic20", "environment": "basic" },
+    "bbc": { "machine": "bbcb", "environment": "bare" },
+    "bbc-dfs": { "machine": "bbcb", "environment": "dfs" }
+  }
+}

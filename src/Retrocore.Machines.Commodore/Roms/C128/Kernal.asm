@@ -1773,8 +1773,8 @@ NMIRTI:
     LDA ENABL
     STA D2ICR
     RTS
-;; The RS-232 half bit times less 100 cycles for NTSC (CIA 2 timer counts; OPN232 makes the bit time twice this plus
-;; 200) at 50, 75, 110, 134.5, 150, 300, 600, 1200, 1800 and 2400 baud.
+;; The RS-232 half bit times less about 100 cycles (50 baud's about 50) for NTSC (CIA 2 timer counts; OPN232 makes the
+;; bit time twice this plus 200) at 50, 75, 110, 134.5, 150, 300, 600, 1200, 1800 and 2400 baud.
 BAUDO:
     .word $27C1
     .word $1A3E
@@ -2239,6 +2239,7 @@ READ_CHECK_BITS:
     ADC CMP0
     CMP TEMP
     BCC SRER
+;; Goes to RAD2, out of a branch's reach.
 JRAD2:
     JMP RAD2
 SRER:
@@ -3120,7 +3121,8 @@ CLN232:
     STY ENABL
     RTS
 ;; Opens a serial file: sends LISTEN, the secondary address OR $F0 and the name, then UNLISTEN (CUNLSN).
-;; Out: carry = clear (a missing device drops its caller's return, ending OPEN, LOAD or SAVE with error 5)
+;; Out: carry = clear; on a device-not-present status it pops the return into its caller, so OPEN, LOAD or SAVE
+;; ends with error 5
 OPENI:
     LDA SA
     BMI OPENI_DONE
@@ -3379,7 +3381,7 @@ NCLRCH_RESET:
     STA DFLTN
     RTS
 ;; Closes every file on device A, restoring the default output when it was on it, and the default input when it was on
-;; it and the output wasn't (when the output was, the BIT skip over the input's test reads $99C5, so the input is
+;; it and the output wasn't (when the output was, the $2C byte makes the input's CMP a BIT $99C5, so the input is
 ;; reset only by chance).
 ;; In: A = the device
 CLOSE_ALL:

@@ -24,9 +24,9 @@ namespace Retrocore.Machines.Ti99;
 ///     Clocks: the processor runs at 3 MHz, from a 48 MHz crystal [8, sheet 2]; the 9901 counts its φ, so its timer
 ///     decrements every 64 processor clocks [2 §2.5]. The video display processor's master clock is its crystal,
 ///     marked 10.7 MHz [8, sheet 1], which the data manual designs for 10.738635 MHz [22]. The sound chip's clock
-///     is the VDP's CPUCLK output, that over 3 [22] [8, sheet 1], which an SN76489 divides by 16 [12]; a tone's
-///     frequency is the same whatever the input clock [5 §20.1.2], so this model steps the chip every 48 master
-///     clocks. Each step converts the processor's clocks into master clocks, carrying the remainder.
+///     is the VDP's CPUCLK output, that over 3 [22] [8, sheet 1], which the Editor/Assembler manual gives as
+///     3.579545 MHz, the chip's counters stepping at it over 16 [5 §20.1.2] [12]: one step each 48 master clocks.
+///     Each step converts the processor's clocks into master clocks, carrying the remainder.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -46,7 +46,9 @@ namespace Retrocore.Machines.Ti99;
 ///   This model's reading: the clocks advance once per processor step (an instruction, a sequence or a pass of the
 ///   idle state), so interrupts are sampled between instructions, as the processor takes them, and the VDP and
 ///   9901 catch up after each. The GROMs' clock (the VDP's GROMCLK, the master clock over 24 [22]) is not modeled,
-///   since <see cref="Tmc0430"/> takes no time.
+///   since <see cref="Tmc0430"/> takes no time. The VDP's <see cref="Tms9918.CyclesPerFrame"/> counts 3 master
+///   clocks a processor cycle, the ColecoVision's ratio, not the console's 3.58, so it does not give the console's
+///   frame in processor clocks.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Console

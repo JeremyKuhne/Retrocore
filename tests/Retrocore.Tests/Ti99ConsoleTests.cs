@@ -189,7 +189,7 @@ public class Ti99ConsoleTests
             }
         }
 
-        // 134,100 processor clocks are 480,018 master clocks: 10,000 steps of the chip, so 100 changes.
+        // 134,100 processor clocks are 480,017 master clocks: 10,000 steps of the chip, so 100 changes.
         changes.Should().BeInRange(99, 101);
     }
 

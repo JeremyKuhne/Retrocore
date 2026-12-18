@@ -5,7 +5,7 @@
 ;; seen at $Cn00), the call and boot code ($8200-$83FF, which the card keeps at its $0200-$03FF and the host runs
 ;; at $CA00-$CBFF with bank 0 latched), and the transfers ($8400-$87FF, at $CC00-$CFFF). It is 6502 code that also
 ;; runs on the 65C02 and, on a IIgs, takes 65816 paths that move a block through any bank with the machine at full
-;; speed. The 65816 instructions are written with the macros below, which give their bytes.
+;; speed. Only those paths switch the source to W65C816.
 ;;
 ;; THE SLOT PAGE
 ;;
@@ -603,7 +603,7 @@ Signature:
     ReadLong:
     .cpu W65C816
     lda [ParameterList],y
-    .cpu Wdc65C02
+    .cpu Mos6502
     Got:
     dey
     bmi MoveBuffer
@@ -937,7 +937,7 @@ Identity:
     bvc Short
     .cpu W65C816
     sta [CallBuffer],y
-    .cpu Wdc65C02
+    .cpu Mos6502
     bvs Stored                      ; always
     Short:
     sta (CallBuffer),y
@@ -975,7 +975,7 @@ Identity:
     bvc Short
     .cpu W65C816
     lda [CallBuffer],y
-    .cpu Wdc65C02
+    .cpu Mos6502
     bvs Got                         ; always
     Short:
     lda (CallBuffer),y
@@ -1034,7 +1034,7 @@ Identity:
     bvc Short
     .cpu W65C816
     lda [CallBuffer],y
-    .cpu Wdc65C02
+    .cpu Mos6502
     bvs Got                         ; always
     Short:
     lda (CallBuffer),y
@@ -1073,7 +1073,7 @@ Identity:
     bvc Short
     .cpu W65C816
     lda [CallBuffer],y
-    .cpu Wdc65C02
+    .cpu Mos6502
     bvs Got                         ; always
     Short:
     lda (CallBuffer),y
@@ -1214,7 +1214,7 @@ Identity:
     sta SpeedRegister
     plp
     xce
-    .cpu Wdc65C02
+    .cpu Mos6502
     sec
     jmp FinishBlock
 .endproc
@@ -1340,7 +1340,7 @@ Identity:
     sta SpeedRegister
     plp
     xce
-    .cpu Wdc65C02
+    .cpu Mos6502
     ldx SlotTimes16
     lda BankLatch + BANK_MAILBOX,x
     lda #PROGRESS_DONE

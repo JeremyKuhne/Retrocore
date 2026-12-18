@@ -105,6 +105,7 @@ internal sealed partial class AssemblyLinker
             InitialSection = "CODE",
             SymbolAliases = source.SymbolAliases,
             MerlinOutput = source.MerlinOutput,
+            Ca65ZeroPageImports = source.Ca65ZeroPageImports,
 
             // Statements keep their order, so .using file extents and conditional uses carry over.
             FileMarks = source.FileMarks,

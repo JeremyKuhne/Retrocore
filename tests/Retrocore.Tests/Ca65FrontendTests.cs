@@ -87,7 +87,7 @@ public class Ca65FrontendTests
     [DataRow("""
         .p816
         .smart on
-        Masks: .byte 0
+        Masks: .byte "0123456789ABCDEF0123456789ABCDEF"
         rep #.sizeof(Masks)
         lda #$12
         """)]
@@ -597,6 +597,7 @@ public class Ca65FrontendTests
     [DataRow(".p816\njmp f:$018123", null, "long address form")]
     [DataRow(".p816\njsr f:$018123", null, "long address form")]
     [DataRow(".p816\nBase: nop\njsr Base + $10000", null, "near address range")]
+    [DataRow(".p816\njmp a:[$1234]", null, "absolute address form")]
     [DataRow(".assert 0,error,\"message from source\"", null, "message from source")]
     [DataRow(".assert 0,warning,\"warning text\"", null, "warning text")]
     [DataRow(".proc Entry\nnop\n.org $4000\nnop\n.endproc\n.byte .sizeof(Entry)", null, "contiguous")]
@@ -688,6 +689,44 @@ public class Ca65FrontendTests
     }
 
     /// <summary>
+    ///  Zero-page imports select direct-page operands even when the linker supplies their values.
+    /// </summary>
+    /// <param name="declaration">The ca65 import spelling.</param>
+    [TestMethod]
+    [DataRow(".importzp Slot")]
+    [DataRow(".import Slot: zeropage")]
+    public void Ca65PreservesZeroPageImportSizes(string declaration)
+    {
+        const string Config = """
+            SYMBOLS { Slot: type=export, value=$10; }
+            MEMORY { ROM: start=$8000, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro; }
+            """;
+
+        AssemblyResult result = Assemble($".p816\n{declaration}\n.code\nlda Slot\n", Config);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0xA5, 0x10);
+    }
+
+    /// <summary>
+    ///  A declared zero-page import can size the operand before a generated linker symbol has a value.
+    /// </summary>
+    [TestMethod]
+    public void Ca65SizesAnUnplacedZeroPageImport()
+    {
+        const string Config = """
+            MEMORY { ZP: start=$10, size=$20, file=""; ROM: start=$8000, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro; ZEROPAGE: load=ZP, type=zp, define=yes; }
+            """;
+
+        AssemblyResult result = Assemble(".p816\n.importzp __ZEROPAGE_RUN__\n.code\nlda __ZEROPAGE_RUN__\n.zeropage\n.res 1\n", Config);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0xA5, 0x10);
+    }
+
+    /// <summary>
     ///  A declared zero-page label stays byte-sized when its linker region does not yet have a resolved origin.
     /// </summary>
     [TestMethod]
@@ -729,16 +768,19 @@ public class Ca65FrontendTests
     }
 
     /// <summary>
-    ///  A layout-dependent PC in mixed source cannot establish a source-order immediate width.
+    ///  A stable native load can establish a known smart PC; a relaxable load cannot.
     /// </summary>
+    /// <param name="fixedLoad">Whether the native load's literal fixes its width.</param>
     [TestMethod]
-    public void Ca65SmartStatusDoesNotFreezeAPcBeforeNativeRelaxation()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void Ca65SmartStatusDistinguishesFixedLoadsFromNativeRelaxation(bool fixedLoad)
     {
         AssemblyOptions options = new("Mos6502", 0x1000, 0x1000) { WidthPolicy = AssemblyWidthPolicy.Shrink };
         AssemblyParseResult parsed = NativeAssembler.Parse(
             [
-                new AssemblySource(".p816\n.smart on\n.org $1D", "origin.s", AssemblyDialect.Ca65),
-                new AssemblySource("lda Small\nSmall = 0", "relax.asm", AssemblyDialect.Native),
+                new AssemblySource(fixedLoad ? ".p816\n.smart on\n.org $1E" : ".p816\n.smart on\n.org $1D", "origin.s", AssemblyDialect.Ca65),
+                new AssemblySource(fixedLoad ? "lda $00" : "lda Small\nSmall = 0", "relax.asm", AssemblyDialect.Native),
                 new AssemblySource("rep #<*\nlda #$12", "mask.s", AssemblyDialect.Ca65)
             ],
             options);
@@ -746,8 +788,9 @@ public class Ca65FrontendTests
         parsed.Diagnostics.Should().BeEmpty();
         AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
         result.Diagnostics.Should().BeEmpty();
-        result.Files["output.bin"].ToArray().Should().Equal(0xA5, 0x00, 0xC2, 0x1F, 0xA9, 0x12);
-        result.Warnings.Should().Contain(diagnostic => diagnostic.Message.Contains(".smart", StringComparison.Ordinal));
+        byte[] expected = fixedLoad ? [0xA5, 0, 0xC2, 0x20, 0xA9, 0x12, 0] : [0xA5, 0, 0xC2, 0x1F, 0xA9, 0x12];
+        result.Files["output.bin"].ToArray().Should().Equal(expected);
+        result.Warnings.Any(diagnostic => diagnostic.Message.Contains(".smart", StringComparison.Ordinal)).Should().Be(!fixedLoad);
     }
 
     /// <summary>

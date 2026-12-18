@@ -425,8 +425,12 @@ internal sealed partial class AssemblyPreprocessor
                 try
                 {
                     if (PrepareCa65(ref original, ref text)) { continue; }
+                    Action<string>? declareZeroPage = _conditions.Count == 0 || _conditions[^1].Active
+                        ? _declareCa65ZeroPageImport ??= DeclareCa65ZeroPageImport
+                        : null;
+
                     string translated = Ca65LineCharacters(
-                        Ca65Frontend.Translate(text.Span, _options.BuildTime, _isMacro, out ca65SectionAddressSize));
+                        Ca65Frontend.Translate(text.Span, _options.BuildTime, _isMacro, declareZeroPage, out ca65SectionAddressSize));
 
                     original = new(translated, original.Location, original.Dialect);
                     text = original.Text;

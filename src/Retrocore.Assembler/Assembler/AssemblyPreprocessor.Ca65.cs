@@ -9,6 +9,10 @@ internal sealed partial class AssemblyPreprocessor
     private const int Ca65Cpu65816 = 82;
     private Ca65State? _ca65State;
     private bool _stringEscapes;
+    private Action<string>? _declareCa65ZeroPageImport;
+
+    private void DeclareCa65ZeroPageImport(string name) =>
+        (_project.Ca65ZeroPageImports ??= [with(StringComparer.Ordinal)]).Add(name);
 
     private Ca65State Ca65 => _ca65State ??= new() { Cpu = Ca65CpuNumber(_cpu ?? _options.Cpu) };
 

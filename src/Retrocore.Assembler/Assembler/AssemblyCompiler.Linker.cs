@@ -65,7 +65,11 @@ internal static partial class AssemblyCompiler
                 long? value = LinkerValue(symbol.Expression, symbols, firstPass, $"linker symbol '{symbol.Name}'", out ExpressionAddressKind kind);
                 if (value is { } known)
                 {
-                    if (symbols.BankPcWidth.HasValue) { kind = kind with { Ca65Size = 2 }; }
+                    if (symbols.BankPcWidth.HasValue)
+                    {
+                        kind = kind with { Ca65Size = symbols.LinkerAddressSize(symbol.Id) };
+                    }
+
                     changed |= symbols.SetValue(symbol.Id, known, kind);
                 }
             }

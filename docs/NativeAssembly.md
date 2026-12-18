@@ -1244,7 +1244,8 @@ Reassembly of wrapped output needs a mapped-load path, which is not part of the 
 ca65's `.debuginfo`, `.list` and `.feature ubiquitous_idents` are accepted and ignored, so shared sources assemble.
 In ca65 source, `.p816` or `.setcpu "65816"` selects W65C816 from that line (`.ifp816` tests for it). Its
 accumulator and index immediates start at eight bits and keep their declared widths across CPU switches.
-Labels in absolute segments use word operands where available; zero-page declarations allow byte operands.
+Labels in absolute segments use word operands where available; zero-page declarations, including
+`.importzp` and `.import name: zeropage`, allow byte operands.
 Relocations add offsets linearly. A near word relocation keeps the low word; it does not turn a `JSR` into
 a cross-bank call. `.addr` retains the low word in 65816 mode and checks the ordinary word range on 6502.
 `z:`, `a:` and `f:` override the address size where a form supports it. Use `JML` and `JSL` for long

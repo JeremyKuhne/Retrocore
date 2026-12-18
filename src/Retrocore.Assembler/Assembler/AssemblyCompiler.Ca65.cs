@@ -11,7 +11,7 @@ internal static partial class AssemblyCompiler
 {
     private static readonly IsaDecodeState s_ca65DefaultWidths = new(E: false, M: true, X: true);
 
-    private static (bool PcKnown, bool OutputKnown) Ca65LayoutStability(
+    private static (bool PcKnown, bool OutputKnown, bool SizeKnown) Ca65LayoutStability(
         bool outputKnown,
         bool segmentRelative,
         in LayoutStatement statement,
@@ -29,9 +29,9 @@ internal static partial class AssemblyCompiler
                     && TryCa65LayoutConstant(in statement, statement.EncodingOperand, constants, pending, previousAddress, errors, out long origin)
                     && origin == statement.Address;
 
-                return (originKnown, outputKnown);
+                return (originKnown, outputKnown, true);
             case LayoutOperation.Origin or LayoutOperation.DummyStart or LayoutOperation.DummyEnd:
-                return (false, false);
+                return (false, false, false);
             case LayoutOperation.Reserve or LayoutOperation.Align:
                 ReadOnlyMemory<char> amount = ReserveOperands(statement.EncodingOperand, statement.Line, out _);
                 sizeKnown = TryCa65LayoutConstant(in statement, amount, constants, pending, previousAddress, errors, out long count);
@@ -40,14 +40,16 @@ internal static partial class AssemblyCompiler
 
                 break;
             case LayoutOperation.Instruction:
-                sizeKnown = ShrinkBytes(in statement, codes) == 0;
+                sizeKnown = ShrinkBytes(in statement, codes) == 0
+                    || (previousAddress.HasValue && statement.HasNarrowForm && statement.LiteralValue.HasValue && !codes.HasOpcodePatterns);
+
                 break;
             default:
                 sizeKnown = true;
                 break;
         }
 
-        return (previousAddress.HasValue && sizeKnown, outputKnown && sizeKnown);
+        return (previousAddress.HasValue && sizeKnown, outputKnown && sizeKnown, sizeKnown);
     }
 
     private static bool TryCa65LayoutConstant(

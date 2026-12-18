@@ -416,7 +416,15 @@ internal static partial class AssemblyCompiler
             cpuSettings);
 
         DeclareLinkerSymbols(project, symbols, declared, errors);
+        if (project.Ca65ZeroPageImports is { } imports)
+        {
+            foreach (string import in imports) { symbols.DeclareZeroPageImport(import); }
+        }
+
         Dictionary<int, int>? labelSizes = DeclareLayoutSymbols(project.LabelSizes, symbols, declared, errors);
+        Dictionary<int, int>? smartSizes = smartConstants is not null && project.LabelSizes is { } knownSizes
+            ? knownSizes.ToDictionary(pair => pair.Value, pair => smartConstants.Declare(pair.Key)) : null;
+
         Dictionary<int, int>? scopeOffsets = DeclareLayoutSymbols(project.ScopeOffsets, symbols, declared, errors);
 
         foreach (LayoutSection section in sections) { noOutputRegions |= section.NoOutput; }
@@ -550,7 +558,7 @@ internal static partial class AssemblyCompiler
                         int clamps = context.Clamped?.Count ?? 0;
                         if (statement.Kind != LayoutOperation.Section)
                         {
-                            smartLayout[current] = clamps == smartClamps
+                            (bool pcKnown, bool outputKnown, bool sizeKnown) = clamps == smartClamps
                                 ? Ca65LayoutStability(
                                     smartLayout[current].OutputKnown,
                                     RelativeAlignment(in statement, in context),
@@ -560,7 +568,13 @@ internal static partial class AssemblyCompiler
                                     smartEquates,
                                     absoluteAddress,
                                     errors)
-                                : (false, false);
+                                : (false, false, false);
+
+                            smartLayout[current] = (pcKnown, outputKnown);
+                            if (sizeKnown && smartSizes?.TryGetValue(statement.Line, out int sizeId) == true)
+                            {
+                                smartConstants.SetValue(sizeId, statement.Size);
+                            }
                         }
 
                         smartClamps = clamps;

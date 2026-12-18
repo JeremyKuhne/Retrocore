@@ -48,6 +48,7 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     private long[] _values;
     private bool[] _known;
     private Dictionary<int, ExpressionAddressKind>? _addresses;
+    private HashSet<int>? _zeroPageImports;
 
     // Created only for sources that use .set: each variable's current version and each version's variable.
     private Dictionary<int, int>? _bindings;
@@ -247,7 +248,25 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     /// <param name="value">The address.</param>
     /// <returns>Whether the value or its provenance changed.</returns>
     internal bool SetLinkerAddress(int id, long value) =>
-        SetValue(id, value, BankPcWidth.HasValue ? new(-1, Ca65Size: 2) : default);
+        SetValue(id, value, BankPcWidth.HasValue ? new(-1, LinkerAddressSize(id)) : default);
+
+    /// <summary>
+    ///  Records a zero-page declaration for a symbol provided by the ca65 linker.
+    /// </summary>
+    /// <param name="name">The global import name.</param>
+    internal void DeclareZeroPageImport(string name)
+    {
+        int id = Declare(name);
+        (_zeroPageImports ??= []).Add(id);
+        if (BankPcWidth.HasValue) { RecordAddressKind(id, new(-1, Ca65Size: 1)); }
+    }
+
+    /// <summary>
+    ///  Gets the declared size of a linker import, defaulting to a near address.
+    /// </summary>
+    /// <param name="id">The imported symbol's ID.</param>
+    /// <returns>One byte for a zero-page import, otherwise two.</returns>
+    internal byte LinkerAddressSize(int id) => _zeroPageImports?.Contains(id) == true ? (byte)1 : (byte)2;
 
     /// <summary>
     ///  Records both the value and its provenance; either can change during relaxation.

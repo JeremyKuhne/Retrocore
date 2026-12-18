@@ -431,6 +431,7 @@ internal sealed partial class AssemblyNameResolver
             InitialSection = _source.InitialSection,
             SymbolAliases = _source.SymbolAliases,
             MerlinOutput = _source.MerlinOutput,
+            Ca65ZeroPageImports = _source.Ca65ZeroPageImports,
             MemoryRegions = _source.MemoryRegions,
             LinkerSymbols = _source.LinkerSymbols
         };

@@ -22,9 +22,15 @@ internal static class Ca65Frontend
     /// <param name="text">The original line.</param>
     /// <param name="time">The reproducible build timestamp.</param>
     /// <param name="isMacro">Whether an operation names a macro defined so far.</param>
+    /// <param name="declareZeroPage">Records a zero-page linker import in an active source line.</param>
     /// <param name="sectionAddressSize">A section's explicit address size in bytes, or zero when absent.</param>
     /// <returns>Native syntax for the shared preprocessor and compiler.</returns>
-    internal static string Translate(ReadOnlySpan<char> text, DateTimeOffset time, Func<string, bool> isMacro, out byte sectionAddressSize)
+    internal static string Translate(
+        ReadOnlySpan<char> text,
+        DateTimeOffset time,
+        Func<string, bool> isMacro,
+        Action<string>? declareZeroPage,
+        out byte sectionAddressSize)
     {
         sectionAddressSize = 0;
         ReadOnlySpan<char> source = AssemblySyntax.WithoutComment(text).Trim();
@@ -71,7 +77,8 @@ internal static class Ca65Frontend
         if (isMacro(operation)) { return $"{prefix}{operation} {operand}"; }
 
         // Only directives are matched by name, so instructions skip the uppercase copy.
-        switch (operation[0] == '.' ? operation.ToUpperInvariant() : "")
+        string directive = operation[0] == '.' ? operation.ToUpperInvariant() : "";
+        switch (directive)
         {
             case ".SETCPU":
                 string cpu = operand switch
@@ -120,7 +127,7 @@ internal static class Ca65Frontend
             case ".IMPORT":
             case ".IMPORTZP":
                 // A single-object link resolves imports only from linker-defined symbols, which are always declared.
-                foreach (string name in Split(SymbolNames(operand)))
+                foreach (string name in Split(SymbolNames(operand, declareZeroPage, directive == ".IMPORTZP")))
                 {
                     if (!AssemblySyntax.IsPlainIdentifier(name))
                     {
@@ -134,8 +141,8 @@ internal static class Ca65Frontend
                 return $"{prefix}.export {SymbolNames(operand)}";
             case ".GLOBAL":
             case ".GLOBALZP":
-                // A .global name is exported when defined and otherwise is an import, which a single object ignores.
-                return $"{prefix}.global {SymbolNames(operand)}";
+                // A .global name exports a source definition or describes a linker import.
+                return $"{prefix}.global {SymbolNames(operand, declareZeroPage, directive == ".GLOBALZP")}";
             case ".MACPACK":
                 // ca65 builds its macro packages in; here they are the cc65 asminc files on the include path.
                 return AssemblySyntax.IsPlainIdentifier(operand)
@@ -183,20 +190,26 @@ internal static class Ca65Frontend
     private static string RequireEmpty(string operand, string replacement) =>
         operand.Length == 0 ? replacement : $"\"{operand}\"";
 
-    private static string SymbolNames(string operand)
+    private static string SymbolNames(string operand, Action<string>? declareZeroPage = null, bool zeroPage = false)
     {
         List<string> names = Split(operand);
         for (int index = 0; index < names.Count; index++)
         {
             int colon = names[index].IndexOf(':');
-            if (colon < 0) { continue; }
-            string size = names[index][(colon + 1)..].Trim().ToLowerInvariant();
-            if (size is not ("zp" or "zeropage" or "absolute" or "abs" or "direct"))
+            bool direct = zeroPage;
+            if (colon >= 0)
             {
-                throw new AssemblyError(0, "Unsupported symbol address size.");
+                string size = names[index][(colon + 1)..].Trim().ToLowerInvariant();
+                if (size is not ("zp" or "zeropage" or "absolute" or "abs" or "direct"))
+                {
+                    throw new AssemblyError(0, "Unsupported symbol address size.");
+                }
+
+                direct = size is "zp" or "zeropage" or "direct";
+                names[index] = names[index][..colon].Trim();
             }
 
-            names[index] = names[index][..colon].Trim();
+            if (direct && AssemblySyntax.IsPlainIdentifier(names[index])) { declareZeroPage?.Invoke(names[index]); }
         }
 
         return string.Join(", ", names);

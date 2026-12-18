@@ -315,7 +315,12 @@ public class PetOracleTests
         process.WaitForExit();
     }
 
-    private static string FindTool(string name)
+    /// <summary>
+    ///  Finds a file in the repository's <c>tools</c> folder, looking up from the tests' folder.
+    /// </summary>
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its path.</returns>
+    internal static string FindTool(string name)
     {
         for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {

@@ -1,0 +1,175 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# GPL's instruction-set description: the byte code the TI-99/4A's console ROM interprets from GROM. Reference: GPL
+# Programmer's Guide (Texas Instruments, May 1979), Table 3.1 (operand syntax), Table 3.2 (formats 1-9 and the GS
+# and GD forms I-V), §4 (each instruction's syntax and opcode), Appendix E (COINC's table) and Appendix J (the list of
+# instructions, which adds the BASIC instructions and the A, S, M and D names); the sections are cited by group below.
+#
+# Opcodes are bytes given as 8-bit patterns, most significant bit first; the guide numbers that bit 7. A D-prefixed
+# mnemonic (DADD, DCLR) is the double-byte form, the opcode's bit 0 set (D). A format 1 opcode's bit 1 (S) makes its
+# source an immediate, one byte or two by D. Operands are read by GplExtensionCodec. A general operand, GS or GD, is
+# one of Table 3.2's forms I-V and carries its own form in its first byte; the other classes are immediates, B's and
+# CALL's two-byte GROM address, BR's and BS's 13-bit address within the 8K that holds the opcode, MOVE's GROM source
+# and COINC's table. Format 1 writes the GD's bytes before the GS's, the opposite of their order in the text
+# (extension-order=2,1).
+#
+# Native syntax keeps the guide's operand forms with $ hexadecimal (Table 3.1's example column): @$7D, *$7D, @$7D($10)
+# and *$7D($10) in CPU RAM; RAM($380), RAM(@$7D), RAM($380($10)) and RAM(@$7D($10)) in VDP RAM; an immediate as 21 or
+# #$1234; ROM($6000) as MOVE's GROM source. MOVE's operands keep the guide's order with commas for its FROM and TO, as
+# MOVE 21,ROM($6000),RAM($0800), since the assembler reads operands without their spaces, where a keyword could not be
+# told from a name. The guide's I/O is written IO. EX names its operands GD,GD; this description takes them in format
+# 1's GS,GD order. COINC's mapping byte and GROM table address, which follow its GS and GD (Appendix E), are written as
+# its third and fourth operands. RAND takes its operand always; the guide's default of 255 is written RAND 255.
+#
+# Left out, since the guide gives no byte encoding for them: FMT's format codes (§4.5.4: "encoded by the assembler and
+# placed inline after the FMT op code"), so FMT ends disassembly at its opcode; and the MOVE forms whose operands the
+# guide leaves unclear (Table 3.2, format 9): a GROM or VDP register destination (R=0 or V=1) and a source with I=1.
+# The guide's macros are not supported either, since they are not instructions of their own but write others: RB, SB
+# and TBR (§4.3, a bit number made a mask for AND, OR and CLOG), POP (§4.4.19), HOME (§4.5.10) and Appendix A's GPL
+# macros ($IF, $WHILE, $FOR, $CASE and the rest); nor is the TOP operand (§3.1.2). A # is optional on any immediate
+# here and does not set its width, which the opcode and its D bit do; the guide (§3.1.1) requires # on a double-byte
+# value only in DATA.
+
+[isa]
+endian big
+address-bits 16
+# The interpreter's program counter is a GROM address; STATUS is the status byte in the status block (§3.4).
+registers PC:16 STATUS:8
+flags STATUS H=7 GT=6 COND=5 CARRY=4 OVF=3
+flag H high "Bit 7: the logical high bit."
+flag GT greater "Bit 6: the arithmetic greater-than bit."
+flag COND condition "Bit 5: the condition bit, which BS branches on when set and BR when reset."
+flag CARRY carry "Bit 4: set when an arithmetic operation carries."
+flag OVF overflow "Bit 3: set when an arithmetic operation overflows."
+
+# Control flow (§4.2): BR and BS branch on COND within the same 8K; B goes anywhere; CALL pushes the return address on
+# the subroutine stack, which RTN and RTNC pop. EXIT leaves GPL, and FMT's format codes follow it unread.
+flow branch BR BS
+flow jump B
+flow call CALL
+flow return RTN RTNC
+flow break EXIT FMT
+
+# Appendix J's other names for ADD, SUB, MUL and DIV.
+alias A=ADD S=SUB M=MUL D=DIV
+
+[forms]
+Implied              ""
+General              "{}"                   fields=ext
+Binary               "{},{}"                fields=ext,ext extension-order=2,1
+Shift                "{},{}"                fields=ext,ext
+Immediate            "{}"                   fields=ext
+Label                "{}"                   fields=ext
+Io                   "{},{}"                fields=ext,ext
+Coincidence          "{},{},{},{}"          fields=ext,ext,ext,ext extension-order=2,1,3,4
+Move                 "{},{},{}"             fields=ext,ext,ext extension-order=1,3,2
+
+[GPL]
+# Format 5, no operands: the returns (§4.2.7-4.2.8), the status tests (§4.1), SCAN (§4.5.6), EXIT (§4.5.8) and the
+# BASIC instructions Appendix J lists without a section: CONT, EXEC and RTNB.
+0000_0000  RTN    Implied
+0000_0001  RTNC   Implied
+0000_0011  SCAN   Implied
+0000_1001  H      Implied
+0000_1010  GT     Implied
+0000_1011  EXIT   Implied
+0000_1100  CARRY  Implied
+0000_1101  OVF    Implied
+0001_0000  CONT   Implied
+0001_0001  EXEC   Implied
+0001_0010  RTNB   Implied
+
+# Format 2, a one-byte immediate: RAND (§4.5.5), BACK (§4.5.2), ALL (§4.5.3), XML (§4.5.7) and BASIC's PARSE
+# (Appendix J).
+0000_0010  RAND   Immediate  $1=:byte
+0000_0100  BACK   Immediate  $1=:byte
+0000_0111  ALL    Immediate  $1=:byte
+0000_1110  PARSE  Immediate  $1=:byte
+0000_1111  XML    Immediate  $1=:byte
+
+# Format 3, a two-byte GROM address (§4.2.3, §4.2.5), and format 7, FMT, whose format codes are not described.
+0000_0101  B      Label      $1=:label
+0000_0110  CALL   Label      $1=:label
+0000_1000  FMT    Implied
+
+# Format 4: BR and BS take a 13-bit address in the opcode's low five bits and the next byte (§4.2.1-4.2.2).
+010a_aaaa  BR     Label      $1=a:branch
+011a_aaaa  BS     Label      $1=a:branch
+
+# Format 6, one GD (§4.1.11, §4.2.4, §4.2.6, §4.4): D=1 is the double-byte form, where the guide lists one.
+1000_0000  ABS    General    $1=:general
+1000_0001  DABS   General    $1=:general
+1000_0010  NEG    General    $1=:general
+1000_0011  DNEG   General    $1=:general
+1000_0100  INV    General    $1=:general
+1000_0101  DINV   General    $1=:general
+1000_0110  CLR    General    $1=:general
+1000_0111  DCLR   General    $1=:general
+1000_1000  FETCH  General    $1=:general
+1000_1010  CASE   General    $1=:general
+1000_1011  DCASE  General    $1=:general
+1000_1100  PUSH   General    $1=:general
+1000_1110  CZ     General    $1=:general
+1000_1111  DCZ    General    $1=:general
+1001_0000  INC    General    $1=:general
+1001_0001  DINC   General    $1=:general
+1001_0010  DEC    General    $1=:general
+1001_0011  DDEC   General    $1=:general
+1001_0100  INCT   General    $1=:general
+1001_0101  DINCT  General    $1=:general
+1001_0110  DECT   General    $1=:general
+1001_0111  DDECT  General    $1=:general
+
+# Format 1, GS,GD (§4.1, §4.4): S=1 makes the GS an immediate of one byte, or two in the D form.
+1010_00S0  ADD    Binary     $1=S:source $2=:general
+1010_00S1  DADD   Binary     $1=S:source2 $2=:general
+1010_01S0  SUB    Binary     $1=S:source $2=:general
+1010_01S1  DSUB   Binary     $1=S:source2 $2=:general
+1010_10S0  MUL    Binary     $1=S:source $2=:general
+1010_10S1  DMUL   Binary     $1=S:source2 $2=:general
+1010_11S0  DIV    Binary     $1=S:source $2=:general
+1010_11S1  DDIV   Binary     $1=S:source2 $2=:general
+1011_00S0  AND    Binary     $1=S:source $2=:general
+1011_00S1  DAND   Binary     $1=S:source2 $2=:general
+1011_01S0  OR     Binary     $1=S:source $2=:general
+1011_01S1  DOR    Binary     $1=S:source2 $2=:general
+1011_10S0  XOR    Binary     $1=S:source $2=:general
+1011_10S1  DXOR   Binary     $1=S:source2 $2=:general
+1011_11S0  ST     Binary     $1=S:source $2=:general
+1011_11S1  DST    Binary     $1=S:source2 $2=:general
+1100_0000  EX     Binary     $1=:general $2=:general
+1100_0001  DEX    Binary     $1=:general $2=:general
+1100_01S0  CH     Binary     $1=S:source $2=:general
+1100_01S1  DCH    Binary     $1=S:source2 $2=:general
+1100_10S0  CHE    Binary     $1=S:source $2=:general
+1100_10S1  DCHE   Binary     $1=S:source2 $2=:general
+1100_11S0  CGT    Binary     $1=S:source $2=:general
+1100_11S1  DCGT   Binary     $1=S:source2 $2=:general
+1101_00S0  CGE    Binary     $1=S:source $2=:general
+1101_00S1  DCGE   Binary     $1=S:source2 $2=:general
+1101_01S0  CEQ    Binary     $1=S:source $2=:general
+1101_01S1  DCEQ   Binary     $1=S:source2 $2=:general
+1101_10S0  CLOG   Binary     $1=S:source $2=:general
+1101_10S1  DCLOG  Binary     $1=S:source2 $2=:general
+
+# The shifts are written GD,GS (§4.4.21-4.4.24), the order of their bytes; the D forms take a two-byte count.
+1101_11S0  SRA    Shift      $1=:general $2=S:source
+1101_11S1  DSRA   Shift      $1=:general $2=S:source2
+1110_00S0  SLL    Shift      $1=:general $2=S:source
+1110_00S1  DSLL   Shift      $1=:general $2=S:source2
+1110_01S0  SRL    Shift      $1=:general $2=S:source
+1110_01S1  DSRL   Shift      $1=:general $2=S:source2
+1110_10S0  SRC    Shift      $1=:general $2=S:source
+1110_10S1  DSRC   Shift      $1=:general $2=S:source2
+
+# COINC's opcode is >ED as printed in §4.5.1 and Appendix J, though bit 0 would make it a D form; its GD and GS are
+# followed by a mapping byte and a GROM table's address (Appendix E). I/O, format 8, is a GS then a one-byte immediate
+# (§4.5.9).
+1110_1101  COINC  Coincidence $1=:general $2=:general $3=:byte $4=:table
+1111_0110  IO     Io         $1=:general $2=:byte
+
+# Format 9, MOVE (§4.4.20): 001RVCIN, then the count, the GD and the GS. N=1 makes the count a two-byte immediate, else
+# a GS; C=1 makes the source a GS, else a GROM address. Only R=1, V=0 and I=0 are listed (see the header).
+0011_0C0N  MOVE   Move       $1=N:count $2=C:move $3=:general

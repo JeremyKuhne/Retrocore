@@ -409,7 +409,7 @@ The native dialect, Retrocore's own, is specified in
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
 - `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `M6809`, `M68000`,
-  `TMS9900`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
+  `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
   [assembly with explicit immediate widths and disassembly](../docs/NativeAssembly.md#w65c816-tooling) and mnemonic
   completions, but no machine launch. For standalone editor analysis of code above `$FFFF`, give it a section at
   the desired address.

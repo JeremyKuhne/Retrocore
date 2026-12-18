@@ -27,8 +27,9 @@
 ;; Names follow Commodore's kernal listing (K128), the decode tables' its editor listing (E128); the names Mapping the
 ;; Commodore 128 (M128) gives that differ are kept with Also:, except where they would clash: M128 calls START RESET,
 ;; and the routines the kernal's vectors reach (NOPEN, NBASIN, NIRQ, NNMI...) by their vectors' names (OPEN, BASIN,
-;; IRQ, NMI). The jump table's entries the listing leaves unnamed take M128's J names (JSPIN_SPOUT...), as do the
-;; rest of the 128's calls; the 64's calls after $FF81 add J to the listing's names. The listing's numbered local
+;; IRQ, NMI). The jump table's entries the listing leaves unnamed take M128's J names (JSPIN_SPOUT, JSETBNK...), or J
+;; and the listing's routine name where M128 has none; the entries the listing names (GET_CFG, OPEN to CLALL, CLOCK)
+;; keep its names, with M128's in Also:. The listing's numbered local
 ;; labels are our own names, after what the code does.
 ;;
 ;; Maintained by hand. C128RomSourceTests check that each revision assembles byte-identically to its chip.
@@ -135,7 +136,7 @@ R2D2 = $A3
 BSOUR1 = $A4
 ;; Tape's half-bit (dipole) flag.
 FIRT = $A4
-;; Tape writing's count of header bytes.
+;; Tape writing's count of a block's countdown bytes.
 CNTDN = $A5
 ;; The serial bus's bit count; ACPTR's EOI flag; BURST's byte count.
 COUNT = $A5
@@ -261,6 +262,8 @@ BUF = $0200
 FETVEC = $02AA
 ;; STASH's pointer's zero page address (the operand of STASH's STA).
 STAVEC = $02B9
+;; CMPARE's pointer's zero page address (the operand of CMPARE's CMP).
+CMPVEC = $02C8
 ;; The IRQ vector.
 IIRQ = $0314
 ;; The BRK vector.
@@ -457,8 +460,8 @@ D1ICR = $DC0D
 D1CRA = $DC0E
 ;; CIA 1's control register B.
 D1CRB = $DC0F
-;; CIA 2's port A: the serial bus (bits 3 ATN, 4 clock, 5 data out, 6 clock, 7 data in), RS-232's transmit (bit 2),
-;; the VIC's bank.
+;; CIA 2's port A: the serial bus (bits 3 ATN out, 4 clock out, 5 data out, 6 clock in, 7 data in), RS-232's transmit
+;; (bit 2), the VIC's bank.
 D2PRA = $DD00
 ;; CIA 2's port B: the user port, RS-232's handshake lines.
 D2PRB = $DD01
@@ -749,7 +752,7 @@ CLEAR_SID:
     DEX
     BPL CLEAR_SID
 ;; The end of IOINIT: enables the VIC's raster interrupt, clears the fast serial and RS-232 flags, starts CIA 1's
-;; timer B, toggles the fast serial port (input, output, input) and releases the clock line.
+;; timer B, toggles the fast serial port (input, output, input) and pulls the clock line low (CLKLO).
 IOKEYS:
     LDX #$01
     STX IRQMSK
@@ -859,7 +862,7 @@ GO64_CODE:
     JMP (RESET_VECTOR)
 .logicalorg
 C64END:
-;; Polls the four function ROM sockets (external high, external low, internal high, internal low) for the CBM key at
+;; Polls the four function ROM sockets (external low, external high, internal low, internal high) for the CBM key at
 ;; offset 7: logs each ROM's ID byte (offset 6) in PAT and calls the cold start (offset 0) of each whose ID is 1
 ;; (auto-start).
 POLL_128:
@@ -903,7 +906,8 @@ POLL_NEXT_SLOT:
     DEC CURBNK
     BPL POLL_SLOT
     RTS
-;; POLL_128's ROM addresses' high bytes, by socket: internal low/high, external low/high ($8000 or $C000).
+;; POLL_128's ROM addresses' high bytes, by socket (PAT's order): internal high/low, external high/low ($C000 or
+;; $8000).
 FKADDR:
     .byte $C0,$80,$C0,$80
 ;; POLL_128's banks for INDFET, by socket: 4 (internal function ROMs) or 8 (external).
@@ -929,7 +933,8 @@ VDCTBL:
 ;; The VDC's register change for versions after R7 (IOINIT writes it when the version isn't 0).
 VDCPAT:
     .byte $19,$47,$FF
-;; The VDC's registers for PAL (R4, the vertical total, and R7, the sync position), which VDC_PATCH writes.
+;; The VDC's registers for PAL (R4, the vertical total, and R7, the sync position), which IOINIT writes (in -05
+;; through VDC_PATCH, which writes R0 first).
 VDCPAL:
 .if REVISION = 3
     .byte $04,$27,$07,$20,$FF
@@ -1440,8 +1445,8 @@ RST050:
     INC BITTS
     LDX #$FF
     BNE RSTEXT
-;; Starts sending the next byte from RS-232's output buffer, checking DSR and CTS in 3-line mode; with the buffer
-;; empty, stops the transmitter (RSODNE).
+;; Starts sending the next byte from RS-232's output buffer, checking DSR and CTS with x-line handshaking; with the
+;; buffer empty, stops the transmitter (RSODNE).
 RSTBGN:
     LDA M51CDR
     LSR
@@ -1587,8 +1592,8 @@ RSR060:
     LDA RIDATA
     BNE FRAMEE
     BEQ BREAKE
-;; Makes RS-232 the output channel: in 3-line half duplex, waits for the receiver to finish, then raises RTS and waits
-;; for CTS; a missing DSR is an error.
+;; Makes RS-232 the output channel: with x-line handshaking, waits for the receiver to finish, then raises RTS and
+;; waits for CTS; a missing DSR is an error.
 ;; Out: carry = clear
 CKO232:
     STA DFLTO
@@ -1652,8 +1657,8 @@ BSO100:
     STA D2CRA
 BSO100_DONE:
     RTS
-;; Makes RS-232 the input channel: in 3-line half duplex, waits for the transmitter to finish and lowers RTS, waits
-;; for DCD, then enables the receiver.
+;; Makes RS-232 the input channel: in x-line half duplex, waits for the transmitter to finish, lowers RTS and tests
+;; DTR (port B bit 2, an output OPEN raised, so it doesn't wait); then enables the receiver unless it is running.
 ;; Out: carry = clear
 CKI232:
     STA DFLTN
@@ -1826,8 +1831,9 @@ FLNMI:
     STX BITCI
     RTS
 ;; Reads tape headers until one of a file (BLF, PLF or BDFH) or the end-of-tape mark: shows FOUND and the name, and
-;; waits up to about 8 seconds, or for a key (the space bar skips the file, others go on at once).
-;; Out: carry = set when the read failed or was stopped, X = the header's type, zero = set at the end-of-tape mark
+;; waits about 9 to 13 seconds, or for a key (the space bar skips the file, others go on at once).
+;; Out: carry = clear with X = the header's type for a file; carry set at the end-of-tape mark (zero clear) or when
+;; stopped (zero set)
 FAH:
     LDA VERCK
     PHA
@@ -2806,7 +2812,7 @@ GETRTS:
     RTS
 ;; BASIN through IBASIN: a byte from the input channel: from the keyboard, a line typed on the screen (through the
 ;; editor's LOOP5); from the screen, the line under the cursor; from tape, RS-232 (waiting for one) or the serial bus.
-;; Out: A = the byte, carry = set on an error
+;; Out: A = the byte, carry = set on an error (RS-232 returns its bytes with carry set)
 NBASIN:
     LDA DFLTN
     BNE BN10
@@ -2953,7 +2959,7 @@ OUT232:
 ;; OPEN through IOPEN: opens logical file LA on device FA with secondary address SA (SETLFS) and name FNADR (SETNAM),
 ;; adding it to the file tables; tape files read or write a header, RS-232 files take their parameters from the name,
 ;; serial files send it.
-;; Out: carry = set on an error, A = the error number
+;; Out: carry = set on an error, A = the error number (an x-line RS-232 open with DSR present also returns carry set)
 NOPEN:
     LDX LA
     JSR LOOKUP
@@ -3300,8 +3306,8 @@ JX130:
     JSR CLSEI
 JX150:
     PLA
-;; Takes entry X out of the file tables, moving the last entry into its place.
-;; In: X = the entry
+;; Takes entry A out of the file tables, moving the last entry into its place.
+;; In: A = the entry
 ;; Out: carry = clear
 JXRMV:
     TAX
@@ -3406,7 +3412,7 @@ LOAD:
 ;; LOAD through ILOAD: loads or verifies a file from tape or a serial device (a burst load on fast drives), to its own
 ;; address or, with secondary address 0, to MEMUSS, in bank BA.
 ;; In: A = 0 to load, 1 to verify
-;; Out: carry = set on an error (A = the error number), X/Y = the end address
+;; Out: carry = set on an error (A = the error number), otherwise clear with X/Y = the end address
 NLOAD:
     STA VERCK
     LDA #$00
@@ -3592,7 +3598,8 @@ LDRTS:
     RTS
 ;; Tries a burst (fast serial) load: sends "U0" with the burst load command and the name on the command channel, then,
 ;; if the drive answers fast, reads the status, the load address and the blocks. A slow drive or a directory ("$")
-;; returns carry set, for a slow load.
+;; returns carry set, for a slow load; a missing file, a read error, STOP or running out of memory end LOAD
+;; themselves.
 ;; Out: carry = set to load the slow way
 BURST:
     LDY #$00
@@ -3722,8 +3729,8 @@ BURST_END:
     JSR CLOSE
     CLC
     RTS
-;; Ends a failed burst load with a timeout (status 2).
-;; Out: carry = set
+;; Ends a failed burst load with a timeout (status 2), abandoning LOAD: returns to LOAD's caller.
+;; Out: carry = set, A = $29
 BURST_ERR:
     LDA #$02
     JSR UDST
@@ -4043,7 +4050,7 @@ NSTOP:
 NSTOP_DONE:
     RTS
 ;; Kernal error 1, too many files. The errors from ERROR1 to ERROR16 restore the default channels, show I/O ERROR #
-;; and the number when messages are on, and return it with carry set.
+;; and the number's digit (ORed with $30) when messages are on, and return it with carry set.
 ERROR1:
     LDA #$01
     .byte $2C
@@ -4261,8 +4268,8 @@ LKUPLA:
     JSR LOOKUP
     BEQ LKUPOK
     BNE LKUPNG
-;; Starts an external RAM expansion's DMA (DO_DMA) with bank X's configuration, I/O visible. -05 goes through the
-;; editor ROM's patch at $CF80 instead.
+;; Starts an external RAM expansion's DMA (DO_DMA) with bank X's configuration, I/O visible. -05's jump table entry
+;; goes to the editor ROM's patch at $CF80 instead.
 ;; In: X = the bank, Y = the DMA command
 DMA_CALL:
     LDA CONFIG,X
@@ -4393,8 +4400,8 @@ CMPARE:
     CMP ($FF),Y
     STX MMUCR
     RTS
-;; Runs at $02CD: calls a routine in any bank (JMPFAR), then saves the registers it returns in A_REG to STKPTR and
-;; restores the system bank.
+;; Runs at $02CD: calls a routine in any bank (JMPFAR), then saves the A, X, Y and flags it returns in A_REG, X_REG,
+;; Y_REG and S_REG, and the stack pointer in STKPTR, and restores the system bank.
 ;; In: BANK, PC_HI/PC_LO, S_REG, A_REG, X_REG, Y_REG = the bank, address, flags and registers to call with
 JSRFAR:
     JSR JMPFAR
@@ -4469,7 +4476,7 @@ BOOT:
     LDA #$30
 ;; Boots a disk: reads track 1 sector 0, and if it starts with the CBM key, shows BOOTING and the disk's name, loads
 ;; the blocks it lists into its bank and address, loads the file it names, if any, and calls the code after the name
-;; in the tape buffer (bank 0). Returns if the disk isn't a boot disk or on an error.
+;; in the tape buffer, in bank 15 (RAM 0 with the system ROMs). Returns if the disk isn't a boot disk or on an error.
 ;; In: A = the drive's number as a digit, X = the device
 BOOT_CALL:
     STA DRIVE
@@ -4831,8 +4838,8 @@ CAPS_KEYS:
     .byte $FF
     .res $FC40-*,$FF
 .if REVISION = 5
-;; -05's fix for BASIN from the screen: sets bits 0 and 1 of CRSW keeping bit 7 (-03 stored 3, losing the editor's
-;; end-of-line flag), and sets LINTMP to the cursor's row.
+;; -05's fix for BASIN from the screen: sets bits 0 and 1 of CRSW keeping the others (-03 stored 3, losing the
+;; editor's end-of-line flag), and sets LINTMP to the cursor's row.
 ;; In: A = 3
 ;; Out: carry = set
 BASIN_PATCH:
@@ -4963,6 +4970,7 @@ JPFKEY:
 JSETBNK:
     JMP SETBNK
 ;; The jump table's entry for GETCFG.
+;; Also: JGETCFG (M128)
 GET_CFG:
     JMP GETCFG
 ;; The jump table's entry for JSRFAR.
@@ -5055,24 +5063,31 @@ JSETLFS:
 JSETNAM:
     JMP SETNAM
 ;; The jump table's entry for OPEN, through IOPEN.
+;; Also: JOPEN (M128)
 OPEN:
     JMP (IOPEN)
 ;; The jump table's entry for CLOSE, through ICLOSE.
+;; Also: JCLOSE (M128)
 CLOSE:
     JMP (ICLOSE)
 ;; The jump table's entry for CHKIN, through ICHKIN.
+;; Also: JCHKIN (M128)
 CHKIN:
     JMP (ICHKIN)
 ;; The jump table's entry for CKOUT, through ICKOUT.
+;; Also: JCKOUT (M128)
 CKOUT:
     JMP (ICKOUT)
 ;; The jump table's entry for CLRCH, through ICLRCH.
+;; Also: JCLRCH (M128)
 CLRCH:
     JMP (ICLRCH)
 ;; The jump table's entry for BASIN, through IBASIN.
+;; Also: JBASIN (M128)
 BASIN:
     JMP (IBASIN)
 ;; The jump table's entry for BSOUT, through IBSOUT.
+;; Also: JBSOUT (M128)
 BSOUT:
     JMP (IBSOUT)
 ;; The jump table's entry for LOADSP.
@@ -5088,15 +5103,19 @@ JSETTIM:
 JRDTIM:
     JMP RDTIM
 ;; The jump table's entry for STOP, through ISTOP.
+;; Also: JSTOP (M128)
 STOP:
     JMP (ISTOP)
 ;; The jump table's entry for GETIN, through IGETIN.
+;; Also: JGETIN (M128)
 GETIN:
     JMP (IGETIN)
 ;; The jump table's entry for CLALL, through ICLALL.
+;; Also: JCLALL (M128)
 CLALL:
     JMP (ICLALL)
 ;; The jump table's entry for UDTIM.
+;; Also: JUDTIM (M128)
 CLOCK:
     JMP UDTIM
 ;; The jump table's entry for SCRORG.

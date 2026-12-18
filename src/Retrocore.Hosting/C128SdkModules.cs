@@ -9,7 +9,7 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  Assembles the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, the Z80 BIOS,
 ///  <c>$D000-$DFFF</c> of the kernal chip (318020-03 and -05 alike), the screen editor, <c>$C000-$CFFF</c> of the kernal
-///  chip, and the monitor, <c>$B000-$BFFF</c> of 318019.
+///  chip, the kernal, <c>$E000-$FFFF</c> of the kernal chip, and the monitor, <c>$B000-$BFFF</c> of 318019.
 /// </summary>
 internal static class C128SdkModules
 {

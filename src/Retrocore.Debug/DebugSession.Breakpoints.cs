@@ -181,6 +181,10 @@ internal sealed partial class DebugSession
             // The Alto has no BASIC here, and the debugger stops at no break instruction of its emulator.
             DebugMachines.Alto => [reset, .. checks],
 
+            // The TI-99/4A's BASIC is GPL in its GROMs, not a dialect here, and the debugger stops at no break
+            // instruction of the TMS 9900.
+            DebugMachines.Ti99 => [reset, .. checks],
+
             // The Lisa has no BASIC; its ROMs have no source to stop in.
             DebugMachines.Lisa => [reset, .. checks],
 

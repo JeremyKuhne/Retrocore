@@ -53,7 +53,7 @@ internal sealed partial class AltoDebugTarget
         }
 
         /// <inheritdoc/>
-        public readonly IDebugCallStack CallStack => NoCalls.Instance;
+        public readonly IDebugCallStack CallStack => NoCallStack.Instance;
 
         /// <inheritdoc/>
         public readonly bool InInstruction => !_responding && !IsInstructionBoundary;

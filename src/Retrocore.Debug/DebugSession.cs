@@ -1314,6 +1314,7 @@ internal sealed partial class DebugSession
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             DebugMachines.Alto => AltoDebugTarget.Launch(args),
+            DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
         };
 

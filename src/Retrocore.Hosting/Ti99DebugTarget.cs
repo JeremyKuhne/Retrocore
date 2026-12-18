@@ -1,0 +1,294 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.Tms9900;
+using Retrocore.Isa;
+using Retrocore.Machines;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
+using Retrocore.Machines.Ti99;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  Debugs a TI-99/4A: its TMS 9900, the console ROM and scratchpad, the screen, the sound and the keyboard.
+/// </summary>
+/// <remarks>
+///  <para>
+///   A step is the processor's: an instruction, the RESET, LOAD or interrupt sequence, one pass of the idle state, or
+///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP and ST;
+///   the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad, the console's only RAM
+///   until the memory expansion and cartridges come.
+///  </para>
+/// </remarks>
+internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarget.ProcessorStepper>
+{
+    // The scratchpad as the console's ROM and programs address it: >8300-83FF, which repeats through >8000-83FF.
+    private const ushort ScratchpadStart = 0x8300;
+
+    private static readonly DebugRegisters s_registers = new(Tms9900Isa.Description);
+
+    private readonly Ti99Machine _machine;
+    private readonly byte[] _pixels;
+    private string _screen = DebugScreens.Color;
+
+    /// <summary>
+    ///  Creates the target.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    internal Ti99DebugTarget(Ti99Machine machine)
+        : base(machine)
+    {
+        _machine = machine;
+        Stepper = new(machine);
+        _pixels = new byte[machine.Video.Width * machine.Video.Height * 4];
+        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        {
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["retro/sound"] = args =>
+            {
+                SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
+                return new JsonObject { ["mode"] = SoundMode };
+            }
+        };
+    }
+
+    /// <summary>
+    ///  Gets the machine.
+    /// </summary>
+    internal new Ti99Machine Machine => _machine;
+
+    /// <inheritdoc/>
+    public override string ThreadName => "TI-99/4A TMS 9900";
+
+    /// <inheritdoc/>
+    public override string Cpu => Tms9900Isa.Name;
+
+    /// <inheritdoc/>
+    public override InstructionSet InstructionSet => Tms9900Isa.InstructionSet;
+
+    /// <inheritdoc/>
+    public override DebugRegisters Registers => s_registers;
+
+    /// <inheritdoc/>
+    public override ProcessorCycle LastCycle => default;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The TMS 9900 has no stack; the frame's stack pointer is the workspace pointer, which <c>BLWP</c> and the
+    ///   interrupts switch as other processors push a stack.
+    ///  </para>
+    /// </remarks>
+    public override DebugFrame Frame
+    {
+        get
+        {
+            Tms9900Registers registers = _machine.Console.Processor.Registers;
+            DebugFrame frame = new()
+            {
+                ProgramCounter = registers.ProgramCounter,
+                StackPointer = registers.WorkspacePointer
+            };
+
+            frame[0] = registers.ProgramCounter;
+            frame[1] = registers.WorkspacePointer;
+            frame[2] = registers.Status;
+            frame[3] = (uint)(registers.Status >> 8);
+            return frame;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override uint ProgramCounter
+    {
+        get => _machine.Console.Processor.Registers.ProgramCounter;
+        set => ((ICpuDebugView)_machine.Console.Processor).TrySetRegister("PC", value & 0xFFFF);
+    }
+
+    /// <inheritdoc/>
+    public override bool IsHeld => _machine.Console.Processor.IsHeld;
+
+    /// <inheritdoc/>
+    public override bool Accelerated => false;
+
+    /// <inheritdoc/>
+    public override int DefaultLoadAddress => ScratchpadStart;
+
+    /// <inheritdoc/>
+    public override Enum ProgramArea => Ti99MemoryArea.Scratchpad;
+
+    /// <inheritdoc/>
+    public override string ContractModel => "TI-99/4A";
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   None: the workspace registers are memory, which a frame does not hold.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<string> UsedRegisters { get; } = [];
+
+    /// <inheritdoc/>
+    public override (string Name, ushort Start, int Length) MemoryScope =>
+        ("Scratchpad", ScratchpadStart, Ti99Bus.RamSize);
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<DebugRegion> Regions { get; } =
+    [
+        new("Console ROM", 0x0000, Ti99Bus.RomSize, "rom"),
+        new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram")
+    ];
+
+    /// <inheritdoc/>
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Workspace pointers and the program counter point at memory; the status register does not.
+    ///  </para>
+    /// </remarks>
+    public override int? PointsTo(IsaRegister register, long value) =>
+        register.Name is "PC" or "WP" ? (int)(value & 0xFFFF) : null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Calls are <c>BL</c>, which leaves the return address in R11, and <c>BLWP</c> and <c>XOP</c>, which switch
+    ///   workspaces; none leaves a frame on a stack, and the debugger follows none of them yet.
+    ///  </para>
+    /// </remarks>
+    public override (uint Target, int Length)? CallAt(uint address) => null;
+
+    /// <inheritdoc/>
+    public override string? Trap(uint address) => null;
+
+    /// <inheritdoc/>
+    /// <exception cref="ArgumentException">
+    ///  The bytes don't fit in the scratchpad, <c>&gt;8300</c>-<c>&gt;83FF</c>.
+    /// </exception>
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.IsEmpty) { return; }
+        int end = address + bytes.Length;
+        if (address < ScratchpadStart || end > ScratchpadStart + Ti99Bus.RamSize)
+        {
+            throw new ArgumentException(
+                "A program goes in the scratchpad, >8300->83FF, the console's only RAM; "
+                    + $"its {bytes.Length} bytes at >{address:X4} don't fit.");
+        }
+
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            Poke((uint)(address + index), bytes[index]);
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+    }
+
+    /// <inheritdoc/>
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
+
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
+
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
+    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
+        throw new ArgumentException($"The TI-99/4A has no device {device.Id}.");
+
+    /// <inheritdoc/>
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.Ti99,
+        ["model"] = ModelName,
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc/>
+    public override JsonObject ScreenState() => new()
+    {
+        ["video"] = VideoObject(),
+        ["screen"] = _screen,
+        ["screens"] = Screens.ToJsonArray()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<HardwareRow> Hardware() =>
+    [
+        new("model", "Model", ModelName, "Texas Instruments' TI-99/4A (1981): a TMS 9900 at 3 MHz."),
+        new(
+            "rom",
+            "ROM",
+            "Console ROM (8K), GROMs 0-2 (18K)",
+            "MAME's ti99_4a dumps from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder."),
+        new("memory", "Memory", "256 bytes of RAM, 16 KB of video RAM", "The scratchpad repeats through >8000->83FF."),
+        new("video", "Video", VideoName, "Its interrupt reaches the processor through the TMS 9901."),
+        new(
+            "sound",
+            "Sound",
+            SoundMode == "off" ? "off" : "SN76489",
+            "Three tones and a noise channel; the launch's sound option: speaker or off."),
+        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT or FCTN as needed.")
+    ];
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+
+    /// <inheritdoc/>
+    public override string Screen
+    {
+        get => _screen;
+        set => _screen = DebugScreens.Require(value, Screens);
+    }
+
+    /// <inheritdoc/>
+    public override ReadOnlySpan<byte> RenderVideo()
+    {
+        _machine.Video.Render(_pixels, scanned: true);
+        DebugScreens.Show(_pixels, _screen);
+        return _pixels;
+    }
+
+    /// <inheritdoc/>
+    public override (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The console has no reset button, so a reset switches it off and on.
+    ///  </para>
+    /// </remarks>
+    protected override ResetKind ResetKind => ResetKind.PowerOn;
+
+    private bool IsPal => _machine.Console.Bus.Video.Model == Tms9918Model.Tms9929A;
+
+    private string ModelName => IsPal ? "TI-99/4A (PAL)" : "TI-99/4A";
+
+    private string VideoName => IsPal ? "TMS9929A" : "TMS9918A";
+
+    private JsonObject VideoObject() => new()
+    {
+        ["width"] = _machine.Video.Width,
+        ["height"] = _machine.Video.Height,
+        ["pixelFormat"] = "rgba",
+        ["cycles"] = CycleCount
+    };
+
+    private JsonObject VideoFrame(bool scanned)
+    {
+        _machine.Video.Render(_pixels, scanned);
+        DebugScreens.Show(_pixels, _screen);
+        JsonObject frame = VideoObject();
+        frame["pixels"] = Convert.ToBase64String(_pixels);
+        return frame;
+    }
+}

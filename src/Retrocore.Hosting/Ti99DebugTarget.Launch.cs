@@ -1,0 +1,88 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Ti99;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+internal sealed partial class Ti99DebugTarget
+{
+    // The console ROM's two 4K halves and the GROMs, by MAME's names in its ti99_4a set (mame -listroms ti99_4a).
+    private const string HighBytes = "994a_rom_hb.u610";
+    private const string LowBytes = "994a_rom_lb.u611";
+    private static readonly string[] s_groms = ["994a_grom0.u500", "994a_grom1.u501", "994a_grom2.u502"];
+
+    // The machine's variable, and its folder in the cache, where the plans repository's ti99-roms assets go.
+    private const string RomVariable = "RETROCORE_TI99_ROMS";
+    private const string RomFolder = "ti99-roms/extract";
+
+    private const string RomsNeeded = "MAME's ti99_4a set unzipped, in its folder or alone";
+
+    /// <summary>
+    ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, and <c>sound</c> <c>speaker</c> (the
+    ///  default) or <c>off</c>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_TI99_ROMS</c> or the cache's
+    ///   <c>ti99-roms/extract</c> folder, alone or in its <c>ti99_4a</c> folder: the ROM's halves
+    ///   <c>994a_rom_hb.u610</c> and <c>994a_rom_lb.u611</c>, and <c>994a_grom0.u500</c>-<c>994a_grom2.u502</c>.
+    ///   The SDK has no source for them yet, so <c>roms</c> can't be <c>sdk</c>.
+    ///  </para>
+    /// </remarks>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The target, at power-on and not yet run.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
+    internal static Ti99DebugTarget Launch(JsonObject args)
+    {
+        (Ti99Roms roms, _) = LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            dumps => LaunchRoms.Load(() => LoadRoms(dumps), RomsNeeded),
+            () => throw new ArgumentException(
+                $"The TI-99/4A needs its ROMs, which the SDK can't build yet: set romDirectory or {RomVariable} to "
+                    + $"{RomsNeeded}."));
+
+        Ti99DebugTarget target = new(new Ti99Machine(roms, Tms9918Model.Tms9918A));
+        target.SetSound(args.String("sound") ?? "speaker");
+        return target;
+    }
+
+    /// <summary>
+    ///  Loads the console ROM and GROMs from a folder of dumps, or from its <c>ti99_4a</c> folder.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="FileNotFoundException">A chip is missing.</exception>
+    /// <remarks>
+    ///  <para>
+    ///   The ROM's halves are its words' high and low bytes: the high byte, the most significant, is the even one, as
+    ///   the TMS 9900 addresses a word's bytes (TMS 9900 data manual §2), so the halves interleave with the high byte
+    ///   first.
+    ///  </para>
+    /// </remarks>
+    internal static Ti99Roms LoadRoms(string directory)
+    {
+        string folder = File.Exists(Path.Join(directory, HighBytes)) ? directory : Path.Join(directory, "ti99_4a");
+        byte[] high = File.ReadAllBytes(Path.Join(folder, HighBytes));
+        byte[] low = File.ReadAllBytes(Path.Join(folder, LowBytes));
+        if (high.Length != Ti99Bus.RomSize / 2 || low.Length != Ti99Bus.RomSize / 2)
+        {
+            throw new ArgumentException($"{HighBytes} and {LowBytes} are 4 KB each.", nameof(directory));
+        }
+
+        byte[] rom = new byte[Ti99Bus.RomSize];
+        for (int index = 0; index < high.Length; index++)
+        {
+            rom[index * 2] = high[index];
+            rom[(index * 2) + 1] = low[index];
+        }
+
+        byte[] groms = [.. s_groms.SelectMany(name => File.ReadAllBytes(Path.Join(folder, name)))];
+        return new Ti99Roms(rom, groms);
+    }
+}

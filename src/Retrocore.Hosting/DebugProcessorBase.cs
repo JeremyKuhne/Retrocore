@@ -112,8 +112,10 @@ internal abstract class DebugProcessorBase : DisposableBase, IDebugProcessor
     public abstract (string Name, ushort Start, int Length) MemoryScope { get; }
 
     /// <summary>
-    ///  Gets the named parts of the processor's <see cref="Memory"/>, as its <see cref="IAddressSpace.Regions"/>
-    ///  gives them: the memory scope alone by default.
+    ///  Gets the named parts of the default <see cref="Memory"/>, the CPU's view of the machine's memory, which gives
+    ///  them as its <see cref="IAddressSpace.Regions"/>: the memory scope alone by default. A processor whose
+    ///  <see cref="Memory"/> is a bank, such as the SoftCard's Z80, has the bank's <see cref="DebugMemoryBank.Regions"/>
+    ///  instead, and this is not read.
     /// </summary>
     public virtual IReadOnlyList<DebugRegion> Regions =>
         [new(MemoryScope.Name, MemoryScope.Start, MemoryScope.Length, "ram")];

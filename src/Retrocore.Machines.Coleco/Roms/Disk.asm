@@ -705,7 +705,7 @@ SEND_MESSAGE_DONE:
 ;; Returns from the interrupt. While MAIN_LOOP has work to do (REQUEST), it turns the receive interrupt off, drops
 ;; what the receiver holds and calls DROP_ECHO. With nothing sent, DROP_ECHO gives up if no byte comes in its time,
 ;; and its NET_ABORT then turns the receive interrupt back on; if a byte does come, DROP_ECHO returns and the
-;; interrupt stays off until START_IDLE (after the work, or on RUN_COMMAND's no-disk exit) or RESET turns it on;
+;; interrupt stays off until START_IDLE (after the work, or on RUN_COMMAND's no-disk exit) or RESET turns it on, or,
 ;; after a dropped read or write for drive 1 (RUN_WORK), until the drive is powered on again. While REQUEST is set
 ;; NET_INTERRUPT drops every byte, so the master's messages go unanswered.
 NET_RETURN:
@@ -955,9 +955,9 @@ CHECK_REQUEST:
     LDAA REQUEST
     BEQ MAIN_LOOP
 
-;; Runs the work asked for: a reset recalibrates and restarts; a read or a write for a drive other than 0 is dropped,
-;; unanswered, with no status change; the drop turns nothing back on, so if NET_RETURN left the receive interrupt
-;; off, the drive no longer hears the network until it is powered on again.
+;; Runs the work asked for: a reset recalibrates and restarts; a read or a write for a drive other than 0 is dropped
+;; with no status change; the drop turns nothing back on, so if NET_RETURN left the receive interrupt off, the drive
+;; no longer hears the network until it is powered on again.
 RUN_WORK:
     CMPA #RESET_WORK
     BEQ RUN_RESET

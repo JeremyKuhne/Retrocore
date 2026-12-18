@@ -68,12 +68,12 @@ The IDs are DSK.
 - DSK-5. The chip's blank lower half is a `.res $0800, $FF` before the program, so the source assembles to the whole
   4K chip at `$F000`, as AdamRoms loads it.
 - DSK-6. What the code does that a reader might not expect is said where it happens: a read or write for drive 1 is
-  dropped unanswered and, if a byte came during NET_RETURN's DROP_ECHO wait, leaves the receive interrupt off until
-  the drive is powered on again; with no disk a read or write runs again and again until one is put in; `LOCATE` uses
-  only the block number's low ten bits, so blocks 1024 apart are the same; SEEK's own status isn't checked; a bad
-  checksum on a received message sets drive 0's status to NOT_FOUND, whichever drive it was for; `COMMAND_NO_DISK`
-  names the requested block as the buffer's, though after a read it isn't there; `CHECK_FORMAT_BLOCK` stores
-  `REQUESTED_BLOCK` more than once; the second half of a read loads `TRACK` for nothing; `STATUS_SENT` is never read;
-  and `MOTOR_OFF`, `SET_NO_DISK`, `COMMAND_DONE_DRIVE_1` and `IGNORE_NMI` are never reached.
+  dropped and, if a byte came during NET_RETURN's DROP_ECHO wait, leaves the receive interrupt off until the drive is
+  powered on again; with no disk a read or write runs again and again until one is put in; `LOCATE` uses only the
+  block number's low ten bits, so blocks 1024 apart are the same; SEEK's own status isn't checked; a bad checksum on
+  a received message sets drive 0's status to NOT_FOUND, whichever drive it was for; `COMMAND_NO_DISK` names the
+  requested block as the buffer's, though after a read it isn't there; `CHECK_FORMAT_BLOCK` stores `REQUESTED_BLOCK`
+  more than once; the second half of a read loads `TRACK` for nothing; `STATUS_SENT` is never read; and `MOTOR_OFF`,
+  `SET_NO_DISK`, `COMMAND_DONE_DRIVE_1` and `IGNORE_NMI` are never reached.
 - DSK-7. As for the keyboard (KB-5), the Adam runs the disk drive's dump; this source is for reading and for the
   tests.

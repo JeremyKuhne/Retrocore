@@ -119,7 +119,11 @@ from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is na
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
-the debugger shows OS7, EOS and SmartWriter sources.
+the debugger shows OS7, EOS and SmartWriter sources. The Xerox Alto II needs no dumps: its microcode is built from
+the SDK's ROM0 source. It boots the Diablo pack in its first drive (packs are read into memory, and what it writes is
+not saved), steps its emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and
+right buttons are its red, yellow and blue. It is not in Run and Debug or Start Machine yet: launch it from a
+`launch.json` configuration with `"machine": "alto"` and its packs in `disks`.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80

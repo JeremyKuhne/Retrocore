@@ -115,6 +115,7 @@ const screens: Record<string, string> = {
     lisa: "trs80-model1",
     colecovision: "coco",
     adam: "coco",
+    alto: "trs80-model1",
     bbc: "coco",
     atari800: "coco"
 };

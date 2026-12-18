@@ -142,6 +142,9 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <span class="keys" data-machine="lisa">
 <button id="lisa-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
+<span class="keys" data-machine="alto">
+<button id="alto-reset" title="Boot (Ctrl+F12 or Ctrl+Break)">Boot</button>
+</span>
 <span class="keys" data-machine="colecovision">
 <button id="coleco-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
@@ -261,7 +264,7 @@ let lastFrame;
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092.
-const aspect={'lisa':'1440/1092','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3'};
+const aspect={'lisa':'1440/1092','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -616,6 +619,8 @@ const keys={
     'kaypro2':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowUp:0xF1,ArrowDown:0xF2,ArrowLeft:0xF3,ArrowRight:0xF4},
     // The Lisa's keyboard has Return, Backspace and Tab, and no Escape or arrow keys.
     'lisa':{Enter:13,Backspace:8,Tab:9},
+    // The Alto types ASCII: Return, BS, TAB, ESC and DEL are keys of its own.
+    'alto':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
     // The Adam's keys that type no character are 128 plus their place in its matrix, as MAME maps a PC's keys to
     // them: Insert MOVE/COPY, Home STORE/GET, Page Up CLEAR, Delete INSERT, End PRINT, Page Down DELETE and Caps Lock
     // LOCK; its smart keys, WILD CARD, UNDO and HOME are the buttons, as F1-F11 stay with VS Code.
@@ -649,6 +654,7 @@ const hints={
     'trs80-model2':'Esc: BREAK · Caps Lock: CAPS · Alt or the Repeat button: REPEAT · Ctrl+F12: Reset',
     'kaypro2':'Ctrl+Letter: control char · Esc: ESC · Ctrl+F12: Reset',
     'lisa':'Ctrl+F12: Reset',
+    'alto':'Click the screen for the mouse: left, middle and right buttons are red, yellow and blue · Ctrl+F12: Boot',
     'trs80-model100':'Pause: PAUSE · Buttons: F1–F8, LABEL, PRINT, PASTE, BREAK, GRPH/CODE/NUM · Ctrl+F12: Reset',
     'apple3':'Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset',
     'apple1':'Backspace: _ · Esc: ESC · Ctrl+F12: Reset · Uppercase only',
@@ -679,7 +685,7 @@ const ctrl=document.getElementById('ctrl');
 // 3 tall, 1440x1092; the ColecoVision's 280x216 frame doubles to 560x432, a little narrower than 4:3. A panel smaller than that fits the picture
 // instead. Sizes are in CSS pixels for
 // the display's scaling, ratio physical pixels to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'colecovision':[560,432],'adam':[560,432]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'alto':[606,808],'colecovision':[560,432],'adam':[560,432]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
@@ -865,7 +871,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','lisa-reset','coleco-reset','adam-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','altair-reset','osi400-reset','bbc-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','altair-reset','osi400-reset','bbc-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','osi400-clear']){
@@ -890,11 +896,14 @@ document.getElementById('basic').addEventListener('click',()=>api.postMessage({c
 // The mouse card, or the Lisa's mouse: a click on the screen locks the pointer to it, so the mouse moves the
 // machine's mouse and its left button is the machine's; Escape lets go. Movement goes at most once a frame, in the
 // card's picture's 280 by 192 dots, or in the Lisa's mouse's steps, each about one and a half of its 720 dots
-// across and one of its 364 lines down, as the Office System moves its pointer.
+// across and one of its 364 lines down, as the Office System moves its pointer, or in the Alto's display's points,
+// whose three buttons are the left, middle and right.
 let mouseX=0,mouseY=0,mouseQueued=false;
 // A machine that has ended keeps its last frame, but no longer its mouse.
 const lisaMouse=()=>off.hidden&&lastFrame?.machine==='lisa';
-const mouseCard=()=>lisaMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
+// The Alto's mouse has three buttons: the left, middle and right are its red, yellow and blue.
+const altoMouse=()=>off.hidden&&lastFrame?.machine==='alto';
+const mouseCard=()=>lisaMouse()||altoMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
 const mouseLocked=()=>document.pointerLockElement===screen;
 function sendMouse(){
     mouseQueued=false;
@@ -902,21 +911,28 @@ function sendMouse(){
     mouseX-=dx;mouseY-=dy;
     if(dx||dy)api.postMessage({mouse:{dx,dy}});
 }
+const mouseButton=event=>altoMouse()&&event.button<=2?event.button:event.button===0?0:-1;
 screen.addEventListener('mousedown',event=>{
-    if(!mouseCard()||event.button!==0)return;
-    if(!mouseLocked()){Promise.resolve(screen.requestPointerLock()).catch(()=>{});return;}
-    api.postMessage({mouse:{pressed:true}});
+    if(!mouseCard()||mouseButton(event)<0)return;
+    if(!mouseLocked()){if(event.button===0)Promise.resolve(screen.requestPointerLock()).catch(()=>{});return;}
+    if(altoMouse())event.preventDefault();
+    api.postMessage({mouse:altoMouse()?{pressed:true,button:mouseButton(event)}:{pressed:true}});
 });
-screen.addEventListener('mouseup',event=>{if(mouseLocked()&&event.button===0)api.postMessage({mouse:{pressed:false}});});
+screen.addEventListener('mouseup',event=>{
+    if(!mouseLocked()||mouseButton(event)<0)return;
+    api.postMessage({mouse:altoMouse()?{pressed:false,button:mouseButton(event)}:{pressed:false}});
+});
+screen.addEventListener('contextmenu',event=>{if(mouseLocked()&&altoMouse())event.preventDefault();});
 screen.addEventListener('mousemove',event=>{
     if(!mouseLocked()||!mouseCard()||!screen.clientWidth||!screen.clientHeight)return;
-    const lisa=lisaMouse();
-    mouseX+=event.movementX*(lisa?480:280)/screen.clientWidth;
-    mouseY+=event.movementY*(lisa?364:192)/screen.clientHeight;
+    const lisa=lisaMouse(),alto=altoMouse();
+    mouseX+=event.movementX*(alto?606:lisa?480:280)/screen.clientWidth;
+    mouseY+=event.movementY*(alto?808:lisa?364:192)/screen.clientHeight;
     if(!mouseQueued){mouseQueued=true;requestAnimationFrame(sendMouse);}
 });
 document.addEventListener('pointerlockchange',()=>{
-    if(!mouseLocked()&&mouseCard())api.postMessage({mouse:{pressed:false}});
+    if(!mouseLocked()&&altoMouse())for(const button of [0,1,2])api.postMessage({mouse:{pressed:false,button}});
+    else if(!mouseLocked()&&mouseCard())api.postMessage({mouse:{pressed:false}});
     showMouse();
 });
 // Whether the mouse card has the pointer, and how to give it or take it back: a strip under the screen, and the
@@ -935,10 +951,11 @@ function showMouse(){
     state.classList.toggle('captured',captured);
     document.getElementById('bezel').classList.toggle('captured',captured);
     if(!card)return;
-    const owner=lisaMouse()?'the Lisa':'the mouse card in slot '+lastFrame.mouse;
+    const owner=lisaMouse()?'the Lisa':altoMouse()?'the Alto':'the mouse card in slot '+lastFrame.mouse;
     const text=captured
         ?'Mouse captured by '+owner+' · press Esc to release it'
-        :(lisaMouse()?'Lisa mouse':'Mouse card in slot '+lastFrame.mouse)+' · click the screen to capture the mouse';
+        :(lisaMouse()?'Lisa mouse':altoMouse()?'Alto mouse':'Mouse card in slot '+lastFrame.mouse)
+            +' · click the screen to capture the mouse';
     if(state.textContent!==text)state.textContent=text;
 }
 showKeys();

@@ -399,11 +399,18 @@ internal sealed partial class DebugSession
         {
             BasicProgram program = BasicProgram.Read(dialect, Interpreter.Memory);
             Dictionary<int, int> addresses = [];
-            int address = dialect.ProgramBounds(Interpreter.Memory).Start;
-            foreach (BasicLine line in program.Lines)
+            if (dialect.LineAddresses(Interpreter.Memory) is { } placed)
             {
-                addresses.TryAdd(line.Number, address);
-                address += line.Tokens.Length + dialect.LineOverhead;
+                foreach ((int number, int start) in placed) { addresses[number] = start; }
+            }
+            else
+            {
+                int address = dialect.ProgramBounds(Interpreter.Memory).Start;
+                foreach (BasicLine line in program.Lines)
+                {
+                    addresses.TryAdd(line.Number, address);
+                    address += line.Tokens.Length + dialect.LineOverhead;
+                }
             }
 
             _basicView = new(version, BasicSource.Analyze(program.ToText(), dialect), addresses);
@@ -429,6 +436,9 @@ internal sealed partial class DebugSession
         if (_basicStatement is not { } statement || BasicRuntime?.Dialect is not { } dialect) { return null; }
         IBasicMemory text = TextMemory;
         if (dialect is Level1Dialect) { return Level1Dialect.StatementWord(text, statement.Address); }
+
+        // A SmartBASIC statement is its length byte, then its token.
+        if (dialect is SmartBasicDialect) { return SmartBasicSyntax.StatementName(text.Read(statement.Address + 1)); }
         if (dialect is AtariBasicDialect)
         {
             // An Atari BASIC statement is its offset byte, then the statement's token, which numbers its word up to the

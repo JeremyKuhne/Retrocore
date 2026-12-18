@@ -211,6 +211,7 @@ internal sealed partial class AdamDebugTarget
         ColecoSdkModules.AddOs7(debug, directory, _machine.Bus.Os7, AdamMemoryArea.Os7);
         ColecoSdkModules.AddEos(debug, directory, _machine.Bus.Eos);
         ColecoSdkModules.AddSmartWriter(debug, directory, _machine.Bus.SmartWriter, _machine.Bus.Eos);
+        AddSmartBasic(debug, directory);
     }
 
     /// <inheritdoc/>

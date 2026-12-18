@@ -1,0 +1,242 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Basic;
+using Retrocore.Hosting;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Coleco;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Adam's BASIC thread on SmartBASIC, loaded from its Data Pack: statements start at EXECUTE_STATEMENT with their
+///  line from HL', errors are seen where ONERR could take them, and STOP, END, GOSUB and the prompt are SmartBASIC's.
+///  Each needs the SmartBASIC pack (<c>RETROCORE_COLECO_MEDIA</c>) and the Adam's ROMs.
+/// </summary>
+[TestClass]
+public sealed class AdamBasicThreadTests
+{
+    private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco");
+
+    /// <summary>
+    ///  Each statement of a running program starts with its line and the address of its length byte, which the line
+    ///  index and the statements' offsets give; a typed statement is direct.
+    /// </summary>
+    [TestMethod]
+    public void StatementsStartWithTheirLines()
+    {
+        (AdamMachine machine, AdamDebugTarget target) = Boot();
+        target.Basic.Should().BeSameAs(SmartBasicDialect.Instance);
+        BasicRom rom = target.BasicRom ?? throw new AssertFailedException("SmartBASIC has its hooks");
+        target.InRom(rom.Gone).Should().BeTrue();
+
+        Type(machine, "10 A=1:B=2\r20 PRINT A+B\r");
+        Press(machine, "RUN\r");
+        List<(int Line, int Address, bool Direct)> starts = [];
+        Until(machine, () =>
+        {
+            if (target.BasicStatementStart(machine.Processor.Registers.PC) is { } start)
+            {
+                starts.Add((start.Line, start.Address, target.BasicInDirectMode));
+            }
+
+            return starts.Count == 4;
+        });
+
+        // RUN itself, typed, then the program's three.
+        starts[0].Direct.Should().BeTrue("RUN is typed");
+        starts.Skip(1).Select(start => start.Line).Should().Equal(10, 10, 20);
+        starts.Skip(1).Should().OnlyContain(start => !start.Direct);
+        DelegateBasicMemory memory = Memory(machine);
+        IReadOnlyDictionary<int, int> lines = SmartBasicDialect.Instance.LineAddresses(memory)
+            ?? throw new AssertFailedException("SmartBASIC's lines are placed by its index");
+
+        starts[1].Address.Should().Be(lines[10]);
+        BasicProgram program = BasicProgram.Read(SmartBasicDialect.Instance, memory);
+        List<int> offsets = SmartBasicDialect.StatementOffsets(program.Lines[0].Tokens.Span);
+        starts[2].Address.Should().Be(lines[10] + offsets[1], "B=2 is the line's second statement");
+        starts[3].Address.Should().Be(lines[20]);
+
+        // After the program ends, SmartBASIC's running bit stays set, but it is at its prompt.
+        Until(machine, () => machine.Processor.Registers.PC == rom.Prompt);
+        target.BasicInDirectMode.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  An error is seen where ONERR could take it, with the code a program sees, SmartBASIC's message and its line;
+    ///  ONERR takes it once set. STOP is not an error there: it stops at its own statement.
+    /// </summary>
+    [TestMethod]
+    public void ErrorsAreSeenWhereOnErrCouldTakeThem()
+    {
+        (AdamMachine machine, AdamDebugTarget target) = Boot();
+        BasicRom rom = target.BasicRom ?? throw new AssertFailedException("SmartBASIC has its hooks");
+        Type(machine, "10 A=1/0\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => machine.Processor.Registers.PC == rom.Error);
+        target.BasicError().Should().Be((133, "?Divide by Zero Error", false));
+        target.BasicCurrentLine.Should().Be(10);
+        target.BasicInDirectMode.Should().BeFalse();
+
+        Type(machine, "5 ONERR GOTO 100\r100 STOP\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => machine.Processor.Registers.PC == rom.Error);
+        target.BasicError().Should().Be((133, "?Divide by Zero Error", true));
+
+        (ushort stop, string kind) = rom.Stops.Single(pair => pair.Value == "STOP");
+        kind.Should().Be("STOP");
+        Until(machine, () => machine.Processor.Registers.PC == stop || machine.Processor.Registers.PC == rom.Error);
+        machine.Processor.Registers.PC.Should().Be(stop, "STOP reports Break past where ONERR is looked at");
+        target.BasicCurrentLine.Should().Be(100);
+        Until(machine, () => machine.Processor.Registers.PC == rom.Prompt);
+        Window(machine).Should().Contain("?Break In 100");
+    }
+
+    /// <summary>
+    ///  END stops at its statement; running off the last line reaches END_OF_PROGRAM with the sets swapped, where the
+    ///  line is still the last one run.
+    /// </summary>
+    [TestMethod]
+    public void TheProgramEndsAtItsLastLine()
+    {
+        (AdamMachine machine, AdamDebugTarget target) = Boot();
+        BasicRom rom = target.BasicRom ?? throw new AssertFailedException("SmartBASIC has its hooks");
+        ushort end = rom.Stops.Single(pair => pair.Value == "PRGEND").Key;
+        Type(machine, "10 A=1\r20 B=2\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => machine.Processor.Registers.PC == end);
+        target.BasicCurrentLine.Should().Be(20);
+        target.BasicInDirectMode.Should().BeFalse();
+
+        ushort endStatement = rom.Stops.Single(pair => pair.Value == "END").Key;
+        Type(machine, "15 END\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => machine.Processor.Registers.PC == endStatement);
+        target.BasicCurrentLine.Should().Be(15);
+    }
+
+    /// <summary>
+    ///  GOSUB's frames are found from IX, most recent first, with the line each was made in.
+    /// </summary>
+    [TestMethod]
+    public void GosubsAreFoundFromIx()
+    {
+        (AdamMachine machine, AdamDebugTarget target) = Boot();
+        Type(machine, "10 GOSUB 100\r20 END\r100 GOSUB 200:RETURN\r200 A=1:RETURN\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (200, _));
+        IReadOnlyList<(int Line, int TextPointer)> gosubs = target.BasicGosubs ?? throw new AssertFailedException("frames");
+        gosubs.Select(gosub => gosub.Line).Should().Equal(100, 10);
+        Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (20, _));
+        target.BasicGosubs.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Moving to another statement goes on from there, as a GOTO would; putting BASIC at its prompt mid-run leaves
+    ///  it reading typed lines, in direct mode.
+    /// </summary>
+    [TestMethod]
+    public void StatementsMoveAndThePromptReturns()
+    {
+        (AdamMachine machine, AdamDebugTarget target) = Boot();
+        BasicRom rom = target.BasicRom ?? throw new AssertFailedException("SmartBASIC has its hooks");
+        Type(machine, "10 PRINT \"TEN\"\r20 PRINT \"TWENTY\"\r30 PRINT \"THIRTY\"\r40 GOTO 40\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (20, _));
+        int thirty = SmartBasicDialect.Instance.LineAddresses(Memory(machine))?[30]
+            ?? throw new AssertFailedException("line 30");
+
+        target.SetBasicStatement(30, thirty - 1);
+        target.BasicStatementStart(machine.Processor.Registers.PC).Should().Be((30, thirty));
+        Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (40, _));
+        string shown = Window(machine);
+        shown = shown[shown.LastIndexOf("]RUN", StringComparison.Ordinal)..];
+        shown.Should().Contain("TEN").And.Contain("THIRTY").And.NotContain("TWENTY");
+
+        target.EnterBasicPrompt(rom);
+        Until(machine, () => machine.Processor.Registers.PC == rom.Prompt);
+        target.BasicInDirectMode.Should().BeTrue();
+        Type(machine, "PRINT 6*7\r");
+        Window(machine).Should().Contain("42");
+    }
+
+    private static (AdamMachine Machine, AdamDebugTarget Target) Boot()
+    {
+        AdamRoms roms = AdamMameTraces.LoadAdamRoms(dataPack: true);
+        string file = AdamMameTraces.ExtractDataPackOrSkip("smartbas", "smartbasic v1.0 (1983) (coleco).ddp");
+        byte[] image;
+        try
+        {
+            image = File.ReadAllBytes(file);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        AdamMachine machine = new(roms);
+        (machine.Bus.DataPack ?? throw new InvalidOperationException("No drive.")).Drives[0].Insert(new AdamDataPack(image));
+        AdamDebugTarget target = new(machine);
+        target.AddSdkModules(new DebugInfo(), Inputs);
+        target.HasBasicSource.Should().BeTrue("the SDK's SmartBASIC source is beside the tests");
+        target.Basic.Should().BeNull("SmartBASIC is not in memory before EOS loads it");
+        Until(machine, () => target.BasicRom is { } loaded && machine.Processor.Registers.PC == loaded.Prompt, seconds: 200);
+        Run(machine, 1);
+        return (machine, target);
+    }
+
+    private static DelegateBasicMemory Memory(AdamMachine machine) =>
+        new(address => machine.Bus.Peek((ushort)address), (address, value) => machine.Bus.Write((ushort)address, value));
+
+    // Types lines and lets SmartBASIC take each.
+    private static void Type(AdamMachine machine, string text)
+    {
+        Press(machine, text);
+        while (machine.Bus.Typing.IsActive) { Run(machine, 0.1); }
+        Run(machine, 1);
+    }
+
+    // Starts typing, without waiting for SmartBASIC to take the keys.
+    private static void Press(AdamMachine machine, string text)
+    {
+        foreach (char character in text) { machine.Bus.Typing.Type(character).Should().BeTrue(); }
+    }
+
+    private static void Run(AdamMachine machine, double seconds) =>
+        machine.Run((ulong)(seconds * ColecoTiming.ClockHertz));
+
+    // Runs cycle by cycle until the condition holds between instructions.
+    private static void Until(AdamMachine machine, Func<bool> condition, double seconds = 20)
+    {
+        ulong limit = machine.Processor.CycleCount + (ulong)(seconds * ColecoTiming.ClockHertz);
+        while (machine.Processor.CycleCount < limit)
+        {
+            machine.StepCycle();
+            if (machine.Processor.IsInstructionBoundary && condition()) { return; }
+        }
+
+        throw new AssertFailedException("The condition never held:\n" + Window(machine));
+    }
+
+    // The screen's text, a row per line.
+    private static string Window(AdamMachine machine)
+    {
+        Tms9918 video = machine.Bus.Video;
+        int names = (video.Registers[2] & 0x0F) * 0x400;
+        List<string> rows = [];
+        for (int row = 0; row < 24; row++)
+        {
+            char[] text = new char[32];
+            for (int column = 0; column < 32; column++)
+            {
+                byte code = video.Memory[names + (row * 32) + column];
+                text[column] = code is >= 0x20 and < 0x7F ? (char)code : '.';
+            }
+
+            rows.Add(new string(text).TrimEnd());
+        }
+
+        return string.Join('\n', rows);
+    }
+}

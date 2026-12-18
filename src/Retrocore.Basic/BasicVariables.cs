@@ -67,6 +67,9 @@ public sealed partial class BasicVariables
     // string array's elements are five bytes.
     private bool ColorBasic => _dialect is ColorBasicDialect;
 
+    // SmartBASIC's variables are its symbol table's, which are not read yet.
+    private bool SmartBasic => _dialect is SmartBasicDialect;
+
     private BasicPointers Pointers => _dialect.Pointers;
 
     /// <summary>
@@ -75,6 +78,7 @@ public sealed partial class BasicVariables
     /// <returns>The variables.</returns>
     public IReadOnlyList<BasicVariable> Simple()
     {
+        if (SmartBasic) { return []; }
         if (IntegerBasic) { return IntegerSimple(); }
         if (AtariBasic) { return AtariSimple(); }
         if (BusinessBasic) { return BusinessSimple(); }
@@ -127,6 +131,7 @@ public sealed partial class BasicVariables
     /// <returns>The arrays.</returns>
     public IReadOnlyList<BasicArray> Arrays()
     {
+        if (SmartBasic) { return []; }
         if (IntegerBasic) { return IntegerArrays(); }
         if (AtariBasic) { return AtariArrays(); }
         if (BusinessBasic) { return BusinessArrays(); }
@@ -366,6 +371,7 @@ public sealed partial class BasicVariables
     /// <exception cref="InvalidOperationException">There is no room for it.</exception>
     public BasicVariable Create(string name)
     {
+        if (SmartBasic) { throw new InvalidOperationException("SmartBASIC's variables cannot be read or made yet."); }
         if (Find(name) is { } existing) { return existing; }
         if (IntegerBasic) { return IntegerCreate(name); }
         if (AtariBasic)
@@ -426,6 +432,7 @@ public sealed partial class BasicVariables
     /// <returns>The loops.</returns>
     public IReadOnlyList<BasicLoop> Loops(int stack, int forSize, int gosubSize)
     {
+        if (SmartBasic) { return []; }
         if (IntegerBasic) { return IntegerLoops(); }
         if (AtariBasic) { return AtariLoops(); }
         if (BusinessBasic) { return BusinessLoops(stack, forSize, gosubSize); }

@@ -42,6 +42,27 @@ internal sealed partial class SmartBasicDialect
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
+    ///   From the line index: each entry is a line's number and the address of its first statement.
+    ///  </para>
+    /// </remarks>
+    internal override IReadOnlyDictionary<int, int>? LineAddresses(IBasicMemory memory)
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        int index = BasicProgram.Word(memory, LineIndex);
+        int count = Math.Min(BasicProgram.Word(memory, LineCount), MaximumLines);
+        Dictionary<int, int> addresses = [];
+        for (int line = 0; line < count; line++)
+        {
+            int entry = index + (line * IndexEntrySize);
+            addresses.TryAdd(BasicProgram.Word(memory, entry), BasicProgram.Word(memory, entry + 2));
+        }
+
+        return addresses;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
     ///   Where a line's tokens go depends on the order the lines were typed in (STORE_LINE puts each new line's
     ///   tokens just above the index), so a program's identity comes from its lines read back.
     ///  </para>

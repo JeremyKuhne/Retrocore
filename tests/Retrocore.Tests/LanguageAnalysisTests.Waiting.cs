@@ -80,8 +80,12 @@ public sealed partial class LanguageAnalysisTests
     /// <summary>
     ///  The dialect that emitted a definition still supplies its symbol spelling.
     /// </summary>
+    /// <param name="text">A line that has different meanings in Native and Merlin.</param>
+    /// <param name="name">The original Merlin label.</param>
     [TestMethod]
-    public void EmptyFirstIncludeDoesNotChangeLaterMerlinSymbolSpelling()
+    [DataRow(".out NOP", ".out")]
+    [DataRow(".a8", ".a8")]
+    public void MixedIncludeKeepsTheDefiningDialectsSymbolSpelling(string text, string name)
     {
         string directory = Directory.CreateTempSubdirectory("retrocore-symbol-dialect-").FullName;
         try
@@ -89,16 +93,18 @@ public sealed partial class LanguageAnalysisTests
             string path = Path.Join(directory, "root.asm");
             string include = Path.Join(directory, "shared.inc");
             File.WriteAllText(path, """
+                .cpu W65C816
                 .scope Outer
                 .include "shared.inc" dialect=native
                 .include "shared.inc" dialect=merlin
                 .endscope
+                nop
                 """);
 
-            File.WriteAllText(include, ".out NOP\n");
+            File.WriteAllText(include, text + "\n");
             SourceAnalysis analysis = SourceAnalysis.Assemble(path, _ => null);
             analysis.Result.Diagnostics.Should().BeEmpty();
-            analysis.Definitions.Should().Contain(site => site.Name == "Outer::.out");
+            analysis.Definitions.Should().Contain(site => site.Name == $"Outer::{name}");
         }
         finally
         {

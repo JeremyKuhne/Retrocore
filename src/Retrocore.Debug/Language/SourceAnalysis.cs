@@ -145,6 +145,7 @@ internal sealed partial class SourceAnalysis
 
         List<string> scopes = [];
         List<string?> opened = [];
+        HashSet<(AssemblyLocation Location, string Name)>? translatedDefinitions = null;
         for (int index = 0; index < project.Statements.Count; index++)
         {
             AssemblyStatement statement = project.Statements[index];
@@ -154,6 +155,12 @@ internal sealed partial class SourceAnalysis
             if (_lines.ContainsKey(path))
             {
                 _dialects.TryAdd(path, statement.Dialect);
+            }
+
+            if (statement.Dialect is AssemblyDialect.Macro10 or AssemblyDialect.Merlin)
+            {
+                string? name = statement.Kind == AssemblyStatementKind.Procedure ? statement.Operand.Text : statement.Label;
+                if (name is not null) { (translatedDefinitions ??= []).Add((location, name)); }
             }
 
             // An included file is inside the scopes around its .include line.
@@ -231,7 +238,7 @@ internal sealed partial class SourceAnalysis
             {
                 string path = FullPath(source);
                 if (!_lines.ContainsKey(path)) { continue; }
-                // Emitted statements determine spelling; the include metadata also describes empty sources.
+                // Include metadata also describes files that emitted no statements.
                 _dialects.TryAdd(path, dialect);
                 if (!widthAssertions)
                 {
@@ -254,8 +261,7 @@ internal sealed partial class SourceAnalysis
             int scopeEnd = symbol.Name.LastIndexOf("::", StringComparison.Ordinal);
             int qualifier = scopeEnd < 0 ? 0 : scopeEnd + 2;
             string suffix = symbol.Name[qualifier..];
-            bool translated = qualifier == 0
-                || (_dialects.TryGetValue(path, out AssemblyDialect dialect) && dialect is AssemblyDialect.Macro10 or AssemblyDialect.Merlin);
+            bool translated = qualifier == 0 || translatedDefinitions?.Contains((location, suffix)) == true;
 
             string name = translated && spelling.TryGetValue(suffix, out string? source) ? symbol.Name[..qualifier] + source : symbol.Name;
             SymbolSiteKind kind = symbol.IsConstant ? SymbolSiteKind.Constant : SymbolSiteKind.Label;

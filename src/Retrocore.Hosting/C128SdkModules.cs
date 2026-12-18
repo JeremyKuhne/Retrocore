@@ -7,8 +7,8 @@ using Retrocore.Assembler;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Assembles the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, and the Z80 BIOS, the upper
-///  4K of the kernal chip (318020-03 and -05 alike).
+///  Assembles the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, and the Z80 BIOS,
+///  <c>$D000-$DFFF</c> of the kernal chip (318020-03 and -05 alike).
 /// </summary>
 internal static class C128SdkModules
 {

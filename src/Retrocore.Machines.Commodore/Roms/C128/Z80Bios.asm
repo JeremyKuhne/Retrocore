@@ -7,8 +7,9 @@
 ;; through BIOS02, and starts it. Its screen functions, 40- and 80-column, stay in use under CP/M Plus, which
 ;; reaches them through FUNCTION_TABLE.
 ;;
-;; The Z80 sees this ROM at $0000-$0FFF in bank 0 while the configuration register selects the I/O block (bit 0
-;; clear), and the I/O chips through its IN and OUT instructions, at the addresses the 8502 sees them.
+;; The Z80 sees this ROM at $0000-$0FFF in bank 0, whatever the configuration register's I/O bit (the code keeps
+;; running from it under $3F), and the I/O chips through its IN and OUT instructions, at the addresses the 8502
+;; sees them.
 ;;
 ;; Names follow the CP/M BIOS equates and routine names in the Commodore 128 Programmer's Reference Guide,
 ;; Appendix K (C128PRG), in upper case with each $ written _ and each leading @ written AT_ (@trk is AT_TRK);
@@ -34,7 +35,7 @@ START_8502 = $1100
 BIOS02 = $3000
 ;; The block READ_BLOCK reads.
 BLOCK_BUFFER = $3400
-;; The 128-byte records left to load of the part LOAD_DOWN is loading.
+;; The 128-byte records left to load of the part being loaded (GET_LOAD_COUNT).
 LOAD_COUNT = $3C00
 ;; Points at the number of the next block READ_BLOCK reads.
 LD_BLK_PTR = $3C02
@@ -452,7 +453,7 @@ LOAD_MMU_AGAIN:
     LD A,H
     OR L
     JP Z,NO_FILE
-;; Loads CPM+.SYS from the blocks in BLOCK_PTRS: its first record's header (INFO_BUFFER) and message, then the
+;; Loads CPM+.SYS from the blocks in BLOCK_PTRS: its first record's header (INFO_BUFFER), the second's message, then the
 ;; data tables (from their first page up), the common and banked code and the 8502's code (each from the top down),
 ;; and jumps to its entry with the 8502's return jump pointed at its code.
 LOAD_FILE:
@@ -562,9 +563,9 @@ LOAD_DOWN_LOOP:
     CALL COPY_RECORD
     JR NZ,LOAD_DOWN_LOOP
     RET
-;; Sets LOAD_COUNT from a header entry, and points HL above the part's top.
+;; Sets LOAD_COUNT from a header entry's length, and HL from the page in the byte before it.
 ;; In: HL = the entry
-;; Out: HL = the part's top page + 1, times 256
+;; Out: HL = that page times 256: the part's top page + 1 for LOAD_DOWN, the data tables' first page
 GET_LOAD_COUNT:
     LD E,[HL]
     LD D,$00

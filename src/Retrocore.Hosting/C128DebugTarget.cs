@@ -13,7 +13,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Commodore 128 as the debugger sees it: the 8502, the MMU's memory configurations over the two RAM banks and the
-///  ROMs, the VIC-IIe's screen, the SID's sound, the two CIAs, the MMU's and the VDC's registers, and the keyboard.
+///  ROMs, the VIC-IIe's screen, the SID's sound, the two CIAs, the MMU's and the VDC's registers, the keyboard, and the
+///  Z80's thread.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -27,8 +28,13 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   The 128 starts with its Z80 running the BIOS's start-up, which hands the bus to the 8502; the Z80 takes it back
-///   in CP/M mode. While the Z80 has the bus the 8502 is held: a step runs one of the bus's 1 MHz cycles and the 8502
-///   runs none, so a run goes on and stops nowhere in the 8502 until it has the bus again.
+///   in CP/M mode. The Z80 is a thread of its own (<see cref="Z80"/>), with the bank <c>z80</c>, which the session
+///   steps while it has the bus; the 8502 is held then, and a step of the 8502's runs one of the Z80's T-states, in
+///   which the 8502 runs nothing.
+///  </para>
+///  <para>
+///   The drives on the serial bus, 1571s or 1541s, and the Datasette are the launch's, and the Machine view adds and
+///   removes drives.
 ///  </para>
 /// </remarks>
 internal sealed partial class C128DebugTarget
@@ -75,11 +81,14 @@ internal sealed partial class C128DebugTarget
         _machine = machine;
         Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Vic.Width * machine.Vic.Height * 4];
-        Banks = CreateBanks();
+        Z80 = new(this, machine);
+        Banks = [.. CreateBanks(), Z80.Bank];
+        Processors = [this, Z80];
         Chips = CreateChips();
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["retro/media"] = Media,
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
@@ -92,6 +101,27 @@ internal sealed partial class C128DebugTarget
     ///  Gets the machine.
     /// </summary>
     internal C128Machine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the Z80's view of the machine, its own thread.
+    /// </summary>
+    internal C128Z80DebugProcessor Z80 { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The 8502, then the Z80.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IDebugProcessor> Processors { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The Z80 while it has the bus, else the 8502.
+    ///  </para>
+    /// </remarks>
+    public override IDebugProcessor ActiveProcessor => _machine.Mmu.Z80Enabled ? Z80 : this;
 
     /// <summary>
     ///  Gets or sets the ROMs' year, 1985 or 1986, for the Machine view.
@@ -345,13 +375,17 @@ internal sealed partial class C128DebugTarget
     {
         Release();
         base.Reset();
+        Z80.Restarted();
     }
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
-        yield break;
+        yield return ("retro/media", MediaState());
     }
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new() { ["media"] = MediaState() };
 
     /// <inheritdoc/>
     public override JsonObject MachineState() => new()
@@ -436,7 +470,8 @@ internal sealed partial class C128DebugTarget
             "Cassette",
             "C2N Datasette",
             "The Datasette on the cassette port.",
-            [_machine.Cassette.Id])
+            [_machine.Cassette.Id]),
+        .. DiskRows()
     ];
 
     /// <summary>
@@ -451,10 +486,6 @@ internal sealed partial class C128DebugTarget
     {
         if (_held != 0 && _machine.Cycles >= _releaseAt) { Release(); }
     }
-
-    /// <inheritdoc/>
-    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"{device.Info.Name} does not support {action}.");
 
     // The 40-column screen's row and column.
     private static string? ScreenDetail(int offset) =>

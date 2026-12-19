@@ -831,7 +831,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
-    public C128MemoryArea Area(ushort address) => Area(address, write: false);
+    public C128MemoryArea Area(ushort address) => Area(address, write: false, port: true);
 
     /// <summary>
     ///  Gets what the 8502's write to an address reaches, as the MMU and the PLA map writes now: the RAM under a ROM,
@@ -839,11 +839,18 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
-    public C128MemoryArea WriteArea(ushort address) => Area(address, write: true);
+    public C128MemoryArea WriteArea(ushort address) => Area(address, write: true, port: true);
 
-    private C128MemoryArea Area(ushort address, bool write)
+    /// <summary>
+    ///  Gets what answers a read or write of the memory map past the 8502's port, as the MMU and the PLA map it now.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="write">Whether the access writes.</param>
+    /// <param name="port">Whether the 8502's port answers at <c>$00</c> and <c>$01</c>.</param>
+    /// <returns>The area.</returns>
+    internal C128MemoryArea Area(ushort address, bool write, bool port)
     {
-        if (address < 2)
+        if (port && address < 2)
         {
             return C128MemoryArea.ProcessorPort;
         }

@@ -123,8 +123,12 @@ public class C128CpmTests
         "\n",
         eightyColumns ? machine.Bus.Vdc.ReadTextScreen(ascii: true) : machine.ReadTextScreen(lowerCase: true));
 
-    // A disk image from the list's cpm set.
-    private static byte[] Image(string entry)
+    /// <summary>
+    ///  Reads a disk image from MAME's c128_flop list's cpm set, or makes the test inconclusive without it.
+    /// </summary>
+    /// <param name="entry">The image's name in <c>cpm.zip</c>.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] Image(string entry)
     {
         string zip = Path.Join(ExternalTestData.Root, "c128-media", "extract", "c128_flop", "c128_flop", "cpm.zip");
         if (!File.Exists(zip))

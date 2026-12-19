@@ -80,6 +80,70 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         }
     }
 
+    /// <summary>
+    ///  Reads what the Z80 reads at an address, without a read's side effects, for the debugger.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte.</returns>
+    public byte Peek(ushort address)
+    {
+        if (InBios(address))
+        {
+            return _bus.ReadBios(address);
+        }
+
+        return InColourRam(address)
+            ? _bus.ReadIo(0x800 | (address & 0x3FF), sideEffects: false)
+            : _bus.ReadMemory(address, sideEffects: false);
+    }
+
+    /// <summary>
+    ///  Gets what answers the Z80's read or write of an address, as the MMU and the PLA map it now: the BIOS, in the
+    ///  kernal's ROM, at <c>$0000-$0FFF</c> of bank 0, whose writes reach bank 0's RAM at <c>$D000-$DFFF</c>; the
+    ///  colour RAM at <c>$1000-$13FF</c> while the I/O is selected; and the 8502's map elsewhere, without its port.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="write">Whether the access writes.</param>
+    /// <returns>The area.</returns>
+    public C128MemoryArea Area(ushort address, bool write = false)
+    {
+        if (InBios(address))
+        {
+            return write ? C128MemoryArea.Ram0 : C128MemoryArea.Kernal;
+        }
+
+        return InColourRam(address) ? C128MemoryArea.ColourRam : _bus.Area(address, write, port: false);
+    }
+
+    /// <summary>
+    ///  Writes a byte where the Z80 reads it, for the debugger: to the RAM or the colour RAM it reads there now.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The byte.</param>
+    /// <returns>False where the Z80 reads ROM or I/O, which is left as it is.</returns>
+    public bool TryPoke(ushort address, byte value)
+    {
+        switch (Area(address))
+        {
+            case C128MemoryArea.Ram0 or C128MemoryArea.Ram1:
+                _bus.Ram[_bus.RamAddress(address)] = value;
+                return true;
+            case C128MemoryArea.ColourRam:
+                _bus.ColourRam[(_bus.ProcessorColourBank << 10) | (address & 0x3FF)] = (byte)(value & 0x0F);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether <see cref="TryPoke"/> writes an address now: where the Z80 reads RAM or the colour RAM.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>True where a byte poked there is what the Z80 reads back.</returns>
+    public bool CanPoke(ushort address) =>
+        Area(address) is C128MemoryArea.Ram0 or C128MemoryArea.Ram1 or C128MemoryArea.ColourRam;
+
     // The BIOS is at $0000-$0FFF in bank 0.
     private bool InBios(ushort address) => address < 0x1000 && _bus.Mmu.ProcessorBank == 0;
 

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
 import {
-    changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes,
+    changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes, markUnkept,
     conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, readOnlyQuestion,
     mountGeneration, recordingConflictQuestion, savedMessage, summary, tooltipLines, undoMessage, deviceForActiveSession, recordingRequest, type Device, type MediaRecovery, type MediaSource
 } from "../drives";
@@ -482,6 +482,32 @@ test("what a disk changed reads as the image's units, in the tooltip, the eject 
         { kept: [], lost: ["a.2mg"] });
     assert.deepEqual(unsavedDisks([{ ...drive(true), operations: ["insert", "eject"] }]), { kept: [], lost: [] },
         "a drive that cannot save has nothing to lose to a stop");
+});
+
+test("a running session marks the changed disks its journal does not keep, before Stop loses them", () => {
+    const image = drive(true);
+    const built = drive(true, { kind: "built", saves: false });
+    const fixed: Device = { ...drive(true), operations: ["writeProtect", "save"] };
+    const clean = drive(false);
+    markUnkept([image, built, fixed, clean], true);
+    assert.equal(image.media?.unkept, false, "the journal keeps a disk from an image");
+    assert.equal(built.media?.unkept, true, "a disk the launch built is not kept");
+    assert.equal(fixed.media?.unkept, true, "nor one in a drive that takes no inserts");
+    assert.equal(clean.media?.unkept, undefined, "a disk with no changes has nothing to lose");
+    assert.equal(mark(image), "changed");
+    assert.equal(mark(built), "unkept");
+    assert.equal(summary(built), "work.woz · track 17 sector 4 · not kept for recovery · writing");
+    assert.ok(tooltipLines(built).some(line => line.startsWith("Not kept for recovery")));
+    assert.ok(!tooltipLines(image).some(line => line.startsWith("Not kept for recovery")));
+
+    // A session that keeps no journal keeps none of them.
+    const none = drive(true);
+    markUnkept([none], false);
+    assert.equal(mark(none), "unkept");
+    const both = drive(true, { stale: true });
+    markUnkept([both], false);
+    assert.equal(both.media?.unkept, true);
+    assert.equal(mark(both), "conflict", "an image changed on disk still says so first");
 });
 
 test("a disk with an image can be reverted, and one the machine ejected says when it left", () => {

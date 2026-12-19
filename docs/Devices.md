@@ -723,7 +723,9 @@ position and what it is doing, such as `newdos.dsk · track 17 sector 4 · readi
 image`, `image changed on disk` or `image deleted`. Its icon is its own kind of drive (a 5.25-inch or 3.5-inch floppy,
 a hard disk or a tape) with a padlock badge, closed or open, in green while it reads, red while it writes and yellow
 while it seeks; a tape's whole icon takes the colour, and an empty drive is dimmed. At the row's end, as Git marks a
-file, `●` is a disk changed and not saved, and `⚠` an image changed on disk since the disk matched it. Expanding a
+file, `●` is a disk changed and not saved, and `⚠` an image changed on disk since the disk matched it, or a changed
+disk the recovery journal does not keep (`not kept for recovery`, such as a disk the launch built, or every changed disk
+in a drive of a session that keeps no journal), whose changes Stop or a crash loses unless it is saved first. Expanding a
 drive lists its state and metadata; hovering it says the image, whether it changed, when the image changed and when
 it was read, the lock and where the head is. The view's badge counts the disks changed and not yet saved to their
 images.

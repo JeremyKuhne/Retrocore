@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Basic;
+using Retrocore.Documentation;
 using Retrocore.Hosting.Project;
 
 namespace Retrocore.Debug.Project;
@@ -39,9 +40,37 @@ internal static class BasicSources
     }
 
     /// <summary>
+    ///  Gets the warnings a target's BASIC sources have as its environment reads them, such as a line longer than the
+    ///  machine's input takes or a <c>GOTO</c> to a line there is not, as the build prints them, under the rule
+    ///  <c>basic</c>. Errors fail the build instead, where the environment reads the sources.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <returns>The warnings, none where the environment takes no BASIC or the target has no BASIC sources.</returns>
+    /// <exception cref="IOException">A source cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">A source cannot be read.</exception>
+    internal static IEnumerable<DocumentationDiagnostic> Warnings(ProjectTarget target)
+    {
+        if (target.Built?.BasicDialectOf(target) is not { } dialect) { yield break; }
+        foreach (string path in target.BasicFiles())
+        {
+            // The editor's analysis, whose warnings add to the parse's: such as a line too long to type, or a GOTO to no line.
+            BasicSource source = BasicSource.Analyze(File.ReadAllText(path), dialect, path);
+            foreach (BasicDiagnostic diagnostic in source.Diagnostics.Where(diagnostic => diagnostic.Severity == BasicSeverity.Warning))
+            {
+                yield return new(diagnostic.Message, path, diagnostic.Line, DocumentationSeverity.Warning, Rule);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  The rule the build names BASIC sources' warnings by.
+    /// </summary>
+    internal const string Rule = "basic";
+
+    /// <summary>
     ///  Reads a BASIC source as the machine's dialect: its extension or pragma may name that dialect but no other. Its
     ///  errors fail the build, each as <c>path(line): error: message</c>; its warnings, such as a line out of order, do
-    ///  not (<c>--basic check</c> shows them).
+    ///  not: the build prints them (<see cref="Warnings"/>).
     /// </summary>
     /// <param name="target">The target, for its errors.</param>
     /// <param name="path">The source's full path.</param>

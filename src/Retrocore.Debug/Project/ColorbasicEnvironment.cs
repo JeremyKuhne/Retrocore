@@ -47,6 +47,9 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
     internal override string BasicProgramName(string path) => BasicName(path);
 
     /// <inheritdoc/>
+    internal override BasicDialect? BasicDialectOf(ProjectTarget target) => Dialect(target, disk: 0);
+
+    /// <inheritdoc/>
     internal override string NoFiles => "the 'colorbasic' environment puts only its program and basic sources on its tape, so it takes no 'files'";
 
     /// <inheritdoc/>

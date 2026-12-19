@@ -116,6 +116,9 @@ internal sealed class ProdosEnvironment : TargetEnvironment
     internal override string BasicProgramName(string path) => BasicName(path);
 
     /// <inheritdoc/>
+    internal override BasicDialect? BasicDialectOf(ProjectTarget target) => BasicSources.AppleDialect(target);
+
+    /// <inheritdoc/>
     internal override bool BuildsImage => true;
 
     /// <inheritdoc/>

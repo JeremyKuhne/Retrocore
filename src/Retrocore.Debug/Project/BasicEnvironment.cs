@@ -80,6 +80,9 @@ internal sealed class BasicEnvironment : TargetEnvironment
     internal override string BasicProgramName(string path) => BasicName(path);
 
     /// <inheritdoc/>
+    internal override BasicDialect? BasicDialectOf(ProjectTarget target) => Dialect(target);
+
+    /// <inheritdoc/>
     internal override string NoFiles => "the 'basic' environment puts only its program on its tape and disk, so it takes no 'files'";
 
     /// <inheritdoc/>

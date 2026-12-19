@@ -49,6 +49,9 @@ internal sealed class DfsEnvironment : TargetEnvironment
     /// <inheritdoc/>
     internal override string BasicProgramName(string path) => BasicName(path);
 
+    /// <inheritdoc/>
+    internal override BasicDialect? BasicDialectOf(ProjectTarget target) => BasicDialect.BbcBasic;
+
     /// <summary>
     ///  Gets where a BASIC program starts under the DFS: PAGE, above the DFS's workspace.
     /// </summary>

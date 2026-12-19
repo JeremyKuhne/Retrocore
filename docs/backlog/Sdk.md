@@ -381,8 +381,9 @@ linker configuration: its five machines link by their maps. The run-time warning
 from the debug host's `--assemble`, which already takes a dialect, a CPU, an origin, a linker configuration and defines.
 The debugger builds through the same code, so CI and F5 always produce the same bytes. The command also prints each
 target's warnings, the assembler's, the static analyses'
-([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)) and each use of a deprecated definition, as the editor
-shows them.
+([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)), each use of a deprecated definition, and its BASIC
+sources' warnings (rule `basic`: a line out of order, a `GOTO` to no line, a line too long to type), by the
+editor's analysis in the dialect the target reads them in.
 A target the file gets wrong, such as one naming an environment its machine does not run, fails alone: the project's
 other targets still load, build with `--all`, and build or debug when named. A target whose machine the SDK has no
 memory map or machine header for yet builds with a `note:` line saying so, as it links at the machine's load address
@@ -743,7 +744,7 @@ BASIC file as the `entry`:
 
 As built on 2026-12-19, `dos33` takes `basic` sources: each is read as the machine's BASIC (Applesoft, or Integer BASIC
 on the Apple II), as `retrocore`'s BASIC tools read text (line numbers optional, labels, a pragma or a dialect extension
-that must name that BASIC; errors fail the build, warnings are not reported yet), and goes on the disk as an A or I file
+that must name that BASIC; errors fail the build, and the build prints its warnings), and goes on the disk as an A or I file
 named for its file up to the first dot. With a BASIC `entry`, `HELLO` `RUN`s it, and a launch stops at power-on, or runs
 on from there, as the program starts only when BASIC calls it. The BASIC program finds the routines at the addresses the
 memory map gives (`sample/basic-menu` CALLs the load address, where `STARTUP` jumps on); the map does not yet keep the
@@ -873,7 +874,8 @@ media writers can go alongside them, each in its own change.
 9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`, `prodos`
    under BASIC.SYSTEM, the Commodores' `basic` from disk, `level2`, `colorbasic`, `diskbasic` and `dfs`
    ([languages](#languages)), with `sample/basic-menu`, `sample/basic-menu-commodore`, `sample/basic-menu-trs80`,
-   `sample/basic-menu-coco` and `sample/basic-menu-bbc`. Not yet: reporting BASIC's parse warnings in the build.
+   `sample/basic-menu-coco` and `sample/basic-menu-bbc`; the build prints the sources' warnings, by the editor's
+   analysis in the target's dialect.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
     ([Testing under emulation](#testing-under-emulation)); the memory guard reports the program's writes into what its

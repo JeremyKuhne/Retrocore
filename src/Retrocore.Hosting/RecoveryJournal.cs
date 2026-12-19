@@ -26,7 +26,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   A disk it held that cannot go back in its drive, as when the drive is gone, stays in the journal untouched:
 ///   nothing in it is dropped but by saving or letting go of the disk. A journal that cannot be read is moved aside
-///   with its snapshots, into an <c>Unreadable-&lt;time&gt;\</c> folder beside them.
+///   with its snapshots, into an <c>Unreadable-&lt;time&gt;\</c> folder beside them; a crash as it moves can leave the
+///   two in separate such folders, but deletes neither.
 ///  </para>
 ///  <para>
 ///   One process has a journal at a time: it holds <c>journal.lock</c> open, unshared, from opening the journal to
@@ -219,8 +220,8 @@ internal sealed partial class RecoveryJournal
     }
 
     // Sets an unreadable journal aside with its snapshots, never deleting them: its snapshots first, then the journal,
-    // into an Unreadable-<time> folder. Interrupted between the two, the journal stays, still unreadable, and the next
-    // open sets it aside again; no commit removes a snapshot it does not know.
+    // into an Unreadable-<time> folder. Interrupted between the two, the snapshots stay in that folder and the journal,
+    // still unreadable, goes into another at the next open; nothing is deleted.
     private static string SetAside(string folder, string why)
     {
         string time = DateTime.UtcNow.ToString(AsideTime, CultureInfo.InvariantCulture);
@@ -230,7 +231,7 @@ internal sealed partial class RecoveryJournal
         if (Directory.Exists(media)) { Directory.Move(media, Path.Join(aside, MediaFolder)); }
         File.Move(Path.Join(folder, JournalFile), Path.Join(aside, JournalFile));
         Directory.CreateDirectory(media);
-        return $"The recovery journal could not be read ({why}); it is kept, with its disks, in {aside}.";
+        return $"The recovery journal could not be read ({why}); it is kept in {aside}.";
     }
 
     /// <summary>

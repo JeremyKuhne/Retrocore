@@ -1317,6 +1317,7 @@ internal sealed partial class DebugSession
             DebugMachines.Pet => LaunchPet(args, loads),
             DebugMachines.Vic20 => LaunchVic20(args, loads),
             DebugMachines.C64 => LaunchC64(args, loads),
+            DebugMachines.C128 => LaunchC128(args, loads),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
             DebugMachines.Osi400 => LaunchOsi400(args, loads),
             DebugMachines.Bbc => LaunchBbc(args, loads),
@@ -1770,6 +1771,14 @@ internal sealed partial class DebugSession
     private static C64DebugTarget LaunchC64(JsonObject args, bool loads)
     {
         C64DebugTarget target = C64DebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? 4 : 0));
+        return target;
+    }
+
+    // As on the 64: the Z80 hands the 128 to the 8502, the kernal tests RAM and BASIC starts before a program loads.
+    private static C128DebugTarget LaunchC128(JsonObject args, bool loads)
+    {
+        C128DebugTarget target = C128DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? 4 : 0));
         return target;
     }

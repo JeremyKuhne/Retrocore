@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu;
 using Retrocore.Cpu.M6502;
-using Retrocore.Machines.Commodore.C64;
 using Retrocore.Cpu.Z80;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Serial;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Commodore.C128;
 
@@ -49,7 +52,41 @@ namespace Retrocore.Machines.Commodore.C128;
 ///  </para>
 /// </remarks>
 internal sealed class C128Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IKeyMatrix, IMemoryInspection
 {
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for RESTORE, which pulls the NMI.
+    /// </summary>
+    public const int RestoreKey = 256;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for RUN/STOP and RESTORE together, which the kernal takes as a warm start.
+    /// </summary>
+    public const int StopRestoreKey = 257;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for the Commodore key and SHIFT together, which switch the character set.
+    /// </summary>
+    public const int CommodoreShiftKey = 258;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code of the first of the 128's own keys, <see cref="C128Key.Help"/>: each
+    ///  <see cref="C128Key"/> is this plus its value.
+    /// </summary>
+    public const int ExtraKeyBase = 260;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for CAPS LOCK, a key that stays down until pressed again.
+    /// </summary>
+    public const int CapsLockKey = ExtraKeyBase + 24;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for 40/80 DISPLAY, a key that stays down until pressed again.
+    /// </summary>
+    public const int Key4080 = CapsLockKey + 1;
+
+    private static readonly string[] s_memoryAreas = Enum.GetNames<C128MemoryArea>();
+
     // The lines the machine drives: IRQ, NMI and RDY.
     private const ProcessorSignals DrivenSignals = ProcessorSignals.InterruptRequest
         | ProcessorSignals.NonMaskableInterrupt
@@ -72,6 +109,9 @@ internal sealed class C128Machine
     private long _time;
     private ISerialDrive[] _disks = [];
 
+    // Whether the 8502's second cycle of a 2 MHz step is next, which StepCycle runs on its own.
+    private bool _secondHalf;
+
     /// <summary>
     ///  Creates the machine at power-on.
     /// </summary>
@@ -81,6 +121,7 @@ internal sealed class C128Machine
         Bus = new(roms);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Z80 = new(Bus.Z80);
+        Devices = [Bus.Cassette];
         Bus.ProgramCounter = () => Processor.Registers.ProgramCounter;
         (_driveStep, _cpuStep) = Bus.Vic.CpuHertz == VicII.PalCpuHertz
             ? (18_000_000L, 17_734_472L)
@@ -108,6 +149,7 @@ internal sealed class C128Machine
         TakeAddress(address);
         Cbm1541 added = new(roms, Bus.Serial, address);
         _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
+        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
         return added;
     }
 
@@ -126,6 +168,7 @@ internal sealed class C128Machine
         TakeAddress(address);
         Cbm1571 added = new(roms, Bus.Serial, address);
         _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
+        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
         return added;
     }
 
@@ -158,6 +201,7 @@ internal sealed class C128Machine
 
         Bus.Serial.Detach(unit.Port);
         _disks = [.. _disks.Where(other => other != unit)];
+        Devices = [Bus.Cassette, .. _disks.Select(other => other.Drive)];
 
         // With no drive left the 128 runs alone, and reads the bus as it is.
         if (_disks.Length == 0)
@@ -199,6 +243,57 @@ internal sealed class C128Machine
     public ulong Cycles { get; private set; }
 
     /// <summary>
+    ///  Gets the steps of <see cref="StepCycle"/> run since power-on: each of the 8502's cycles, and each 1 MHz cycle
+    ///  while the Z80 has the bus.
+    /// </summary>
+    public ulong ProcessorCycles { get; private set; }
+
+    /// <summary>
+    ///  Gets the 1 MHz clock's rate, the VIC-IIe's dot clock divided by 8.
+    /// </summary>
+    public double CpuHertz => Vic.CpuHertz;
+
+    /// <summary>
+    ///  Gets the SID.
+    /// </summary>
+    public Sid Sid => Bus.Sid;
+
+    /// <summary>
+    ///  Gets the VDC.
+    /// </summary>
+    public C128Vdc Vdc => Bus.Vdc;
+
+    /// <summary>
+    ///  Gets CIA 1.
+    /// </summary>
+    public Cia6526 Cia1 => Bus.Cia1;
+
+    /// <summary>
+    ///  Gets CIA 2.
+    /// </summary>
+    public Cia6526 Cia2 => Bus.Cia2;
+
+    /// <summary>
+    ///  Gets the Datasette.
+    /// </summary>
+    public CommodoreDatasette Cassette => Bus.Cassette;
+
+    /// <summary>
+    ///  Gets the devices: the Datasette, then each serial drive's disk drive.
+    /// </summary>
+    public IReadOnlyList<IDevice> Devices { get; private set; }
+
+    /// <summary>
+    ///  Gets the bus activity of the 8502's last cycle.
+    /// </summary>
+    public ProcessorCycle LastCycle => Processor.LastCycle;
+
+    /// <summary>
+    ///  Gets whether the last <see cref="StepCycle"/> ran one of the 8502's cycles, rather than the Z80's.
+    /// </summary>
+    public bool ProcessorStepped { get; private set; }
+
+    /// <summary>
     ///  Resets the machine, as the reset button does: both processors, the MMU, the port and the drives on the serial
     ///  bus. The Z80 has the bus.
     /// </summary>
@@ -208,6 +303,7 @@ internal sealed class C128Machine
         Processor.Reset();
         Z80.Reset();
         ProcessorStarted = false;
+        _secondHalf = false;
 
         // The reset line is on the serial bus too, and resets the drives.
         foreach (ISerialDrive unit in _disks)
@@ -236,6 +332,31 @@ internal sealed class C128Machine
     /// </summary>
     public void Step()
     {
+        StepCycle();
+        if (_secondHalf)
+        {
+            StepCycle();
+        }
+    }
+
+    /// <summary>
+    ///  Runs one of the 8502's cycles, or, while the Z80 has the bus, one 1 MHz cycle with two of its T-states: the
+    ///  debugger's step. At 2 MHz a 1 MHz cycle whose 8502 runs two cycles takes two of these, the second running the
+    ///  8502's second cycle and the other devices'; <see cref="Step"/> runs a whole 1 MHz cycle.
+    /// </summary>
+    public void StepCycle()
+    {
+        ProcessorCycles++;
+        if (_secondHalf)
+        {
+            _secondHalf = false;
+            Processor.StepCycle();
+            ProcessorCycled?.Invoke();
+            ProcessorStepped = true;
+            EndCycle();
+            return;
+        }
+
         Bus.TickVideo();
         bool irq = _irqBefore;
         bool nmi = _nmiBefore;
@@ -279,6 +400,8 @@ internal sealed class C128Machine
 
         if (Mmu.Z80Enabled)
         {
+            ProcessorStepped = false;
+
             // The Z80 stops in the cycle BA falls (inferred: a Z80 takes a bus request at the end of its machine
             // cycle, which the T-state stepping doesn't model yet).
             if (!stall)
@@ -292,6 +415,7 @@ internal sealed class C128Machine
         else
         {
             ProcessorStarted = true;
+            ProcessorStepped = true;
             Bus.ClockedIoAccessed = false;
             Processor.StepCycle();
             ProcessorCycled?.Invoke();
@@ -300,13 +424,63 @@ internal sealed class C128Machine
             // 1 MHz chip in the first half is stretched to the end of the second. Only the first half's access counts.
             if (Bus.FastClock && (Vic.Cycle is < 11 or > 15) && !Bus.ClockedIoAccessed)
             {
-                Processor.StepCycle();
-                ProcessorCycled?.Invoke();
+                _secondHalf = true;
+                return;
             }
         }
 
+        EndCycle();
+    }
+
+    // Ends a 1 MHz cycle: the other devices' part of it.
+    private void EndCycle()
+    {
         Bus.Tick();
         Cycles++;
+    }
+
+    /// <summary>
+    ///  Runs a number of <see cref="StepCycle"/>'s steps.
+    /// </summary>
+    /// <param name="cycles">The steps.</param>
+    public void Run(ulong cycles)
+    {
+        for (ulong index = 0; index < cycles; index++)
+        {
+            StepCycle();
+        }
+    }
+
+    /// <summary>
+    ///  Runs the 8502 to the end of its next instruction, or a budget of steps.
+    /// </summary>
+    /// <param name="maximumCycles">The most steps to run.</param>
+    /// <returns>Why it stopped and the 8502's cycles it ran.</returns>
+    public ProcessorExecutionResult StepInstruction(int maximumCycles = 96)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
+        ulong start = Processor.CycleCount;
+        bool instruction = Processor.CurrentOpCode is not null;
+        for (int index = 0; index < maximumCycles; index++)
+        {
+            StepCycle();
+            instruction |= ProcessorStepped && Processor.FetchedOpcode;
+            if (Processor.Status != ProcessorExecutionStatus.Running)
+            {
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.StopFor(Processor.Status, StepStop.InstructionRetired),
+                    Cycles = Processor.CycleCount - start
+                };
+            }
+
+            if (instruction && Processor.IsInstructionBoundary)
+            {
+                return new() { Stop = StepStop.InstructionRetired, Cycles = Processor.CycleCount - start };
+            }
+        }
+
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     // Runs the drives' cycles due by this one of the 128's, telling the bus when each drive's access lands and when its
@@ -386,4 +560,137 @@ internal sealed class C128Machine
 
         return false;
     }
+
+    string IMachine.Id => "c128";
+
+    ICpuDebugView IMachine.Cpu => Processor;
+
+    IVideoSource IMachine.Video => Vic;
+
+    IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
+
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
+
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area((ushort)address);
+
+    MemoryKind IMachine.AreaKind(int area) => Kind((C128MemoryArea)area);
+
+    void IMachine.QueueKey(byte code) => Bus.Keyboard.Main.Type(code);
+
+    // The 1 MHz cycles: the clock the 128 keeps time by, whichever processor runs and at which speed.
+    ulong IMachineClock.Ticks => Cycles;
+
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(ReferenceHertz);
+
+    int IMachineClock.ReferenceHertz => ReferenceHertz;
+
+    // At 2 MHz the 8502 runs two steps a cycle, but for the refresh cycles and stretched I/O.
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) =>
+        IMachineClock.OneCycleATick(Bus.FastClock && !Mmu.Z80Enabled ? ticks * 2 : ticks, maximum);
+
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    // The 8502's first instruction after a reset is where $FFFC points in the map the Z80 left it.
+    bool IMachineLifecycle.AtResetEntry =>
+        ProcessorStarted && IMachineLifecycle.AtEntry(Processor, Bus.Peek(0xFFFC) | (Bus.Peek(0xFFFD) << 8));
+
+    int IKeyboard.MaximumCode => 0xFF;
+
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0xFF && Bus.Keyboard.Main.Type((byte)code);
+
+    int? IKeyboard.Pending => null;
+
+    bool IKeyMatrix.Press(int key) => Hold(key, pressed: true);
+
+    void IKeyMatrix.Release(int key) => Hold(key, pressed: false);
+
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area((ushort)address);
+
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.WriteArea((ushort)address);
+
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area((ushort)address));
+
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is C128MemoryArea c128 ? Kind(c128) : MemoryKind.None;
+
+    bool IMemoryInspection.IsVideo(Enum area) => area is C128MemoryArea.ColourRam;
+
+    bool IMemoryInspection.CanPoke(uint address) =>
+        Bus.Area((ushort)address) is C128MemoryArea.Ram0 or C128MemoryArea.Ram1 or C128MemoryArea.ColourRam;
+
+    void IMemoryInspection.Poke(uint address, byte value)
+    {
+        ushort at = (ushort)address;
+        switch (Bus.Area(at))
+        {
+            case C128MemoryArea.Ram0 or C128MemoryArea.Ram1:
+                Bus.Ram[Bus.RamAddress(at)] = value;
+                break;
+            case C128MemoryArea.ColourRam:
+                Bus.ColourRam[(Bus.ProcessorColourBank << 10) | (at & 0x3FF)] = (byte)(value & 0x0F);
+                break;
+            default:
+                throw new ArgumentException($"${address:X4} is not RAM.");
+        }
+    }
+
+    // The 1 MHz clock's cycles a second, to the nearest, as budgets count them.
+    private int ReferenceHertz => (int)Math.Round(CpuHertz);
+
+    // Holds or lets go of a key that types no character; CAPS LOCK and 40/80 DISPLAY lock, so a press turns them over
+    // and a release does nothing.
+    private bool Hold(int key, bool pressed)
+    {
+        C128Keyboard keyboard = Bus.Keyboard;
+        switch (key)
+        {
+            case RestoreKey:
+                keyboard.Main.Restore = pressed;
+                return true;
+            case StopRestoreKey:
+                keyboard.Main.Set(CommodoreKey.Stop, pressed);
+                keyboard.Main.Restore = pressed;
+                return true;
+            case CommodoreShiftKey:
+                keyboard.Main.Set(CommodoreKey.LeftShift, pressed);
+                keyboard.Main.Set(CommodoreKey.Commodore, pressed);
+                return true;
+            case >= ExtraKeyBase and < CapsLockKey:
+                keyboard.Set((C128Key)(key - ExtraKeyBase), pressed);
+                return true;
+            case CapsLockKey:
+                keyboard.CapsLock ^= pressed;
+                return true;
+            case Key4080:
+                Mmu.Key4080Down ^= pressed;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static MemoryKind Kind(C128MemoryArea area) => area switch
+    {
+        C128MemoryArea.None => MemoryKind.None,
+        C128MemoryArea.Ram0 or C128MemoryArea.Ram1 => MemoryKind.Ram,
+        C128MemoryArea.Basic or C128MemoryArea.Kernal or C128MemoryArea.CharacterRom => MemoryKind.Rom,
+        C128MemoryArea.InternalFunctionRom or C128MemoryArea.ExternalFunctionRom => MemoryKind.Rom,
+        C128MemoryArea.C64Basic or C128MemoryArea.C64Kernal or C128MemoryArea.Cartridge => MemoryKind.Rom,
+
+        // The port, the chips and the colour RAM, which keeps four bits, so a byte stored does not read back.
+        _ => MemoryKind.Io
+    };
+
+    int IAudioSource.Channels => 1;
+
+    int IAudioSource.SampleRate => Sid.SampleRate;
+
+    void IAudioSource.Attach(IAudioSink? sink) => Sid.AudioSink = sink;
+
+    void IAudioSource.Flush() => Sid.FlushAudio();
 }

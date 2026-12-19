@@ -70,6 +70,11 @@ internal static class DebugMachines
     internal const string C64 = "c64";
 
     /// <summary>
+    ///  The Commodore 128, in C128, C64 and CP/M modes.
+    /// </summary>
+    internal const string C128 = "c128";
+
+    /// <summary>
     ///  The MITS Altair 8800.
     /// </summary>
     internal const string Altair = "altair";
@@ -142,6 +147,7 @@ internal static class DebugMachines
         Pet => Pet,
         Vic20 => Vic20,
         C64 => C64,
+        C128 => C128,
         Altair => Altair,
         Osi400 => Osi400,
         Kaypro2 => Kaypro2,
@@ -157,7 +163,7 @@ internal static class DebugMachines
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
-                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
+                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
                 + $"\"{ColecoVision}\", \"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
     };
 }

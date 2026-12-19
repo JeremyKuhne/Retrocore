@@ -62,6 +62,12 @@ internal interface IDebugTarget
     IReadOnlyList<IDisplay> Displays { get; }
 
     /// <summary>
+    ///  Gets the display the machine's screen is shown on first, one of <see cref="Displays"/>: the main one, or one
+    ///  the launch chose, such as the 128's 80-column screen. Snapshots and text reads look at it.
+    /// </summary>
+    IDisplay StartDisplay => Displays[0];
+
+    /// <summary>
     ///  Gets the machine's sound outputs, the main one first.
     /// </summary>
     IReadOnlyList<IAudioOutput> Audio { get; }

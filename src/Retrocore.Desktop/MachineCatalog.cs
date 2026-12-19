@@ -155,7 +155,7 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_c128Display = new("display", "Display",
     [
         new("40 columns", "40", "The VIC-IIe's screen"),
-        new("80 columns", "80", "The editor starts on the VDC's screen, as with 40/80 DISPLAY down; only the 40-column screen is shown yet"),
+        new("80 columns", "80", "The editor starts on the VDC's screen, as with 40/80 DISPLAY down; that screen is shown first"),
     ], "40");
 
     private static readonly MachineChoice s_c128DiskModel = new("diskModel", "Disk drives",

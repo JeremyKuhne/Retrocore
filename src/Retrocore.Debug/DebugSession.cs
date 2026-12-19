@@ -579,7 +579,7 @@ internal sealed partial class DebugSession
         // monitor changes the picture, so a stopped machine sends the panel a frame drawn on it.
         transport.On("retro/screen", args => Reply(() =>
         {
-            Target.MainDisplay.Monitor = args.String("screen") ?? throw new ArgumentException("screen is required.");
+            Target.ShowOn(args.String("screen") ?? throw new ArgumentException("screen is required."));
             if (_run is not { IsCancellationRequested: false }) { NotifyFrame(running: false); }
             return new JsonObject { ["screen"] = Target.MainDisplay.Monitor };
         }));
@@ -1345,7 +1345,7 @@ internal sealed partial class DebugSession
         // boots its image is booted to its entry once its image is in (BootImage), so it takes no bootSeconds.
         if (built is not null && !booted && Target is Apple2DebugTarget) { Boot(args.Double("bootSeconds") ?? 0.25); }
 
-        if (args.String("screen") is { } screen) { Target.MainDisplay.Monitor = screen; }
+        if (args.String("screen") is { } screen) { Target.ShowOn(screen); }
 
         // A project target's cards go in its slots; a saved machine's, restored next, replace them.
         if (built?.Target.Cards is { } cards) { PutCards(built.Target, cards); }

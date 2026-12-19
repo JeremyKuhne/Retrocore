@@ -96,7 +96,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -1204,4 +1204,49 @@ test("the panel's keys reach the machine up to code 285, for the BBC Micro's and
     for (const input of [{ code: 286 }, { code: -1 }, { code: 1.5 }, { code: "A" }, { button: 0 }, null, 13]) {
         assert.equal(panelKeyCode(input), undefined);
     }
+});
+
+test("the 128's panel shows one of its two screens, as its monitor's switch picks, starting on the launch's", () => {
+    const { window, byId, screen } = loadPanel();
+    const pixel = (red: number): string => Buffer.from([red, 0, 0, 255]).toString("base64");
+    const frame = (main: string | undefined, vdc: string | undefined, startDisplay = "vdc"): Record<string, unknown> => ({
+        machine: "c128", rows: ["forty"], cycles: 1, running: true, startDisplay,
+        video: { width: 1, height: 1, pixelFormat: "rgba", ...(main === undefined ? {} : { pixels: main }) },
+        displays: [
+            { id: "main", name: "40 columns", kind: "raster" },
+            { id: "vdc", name: "80 columns", kind: "raster", rows: ["eighty"], video: { width: 2, height: 1, pixelFormat: "rgba", ...(vdc === undefined ? {} : { pixels: vdc }) } }
+        ]
+    });
+    const two = Buffer.from([7, 0, 0, 255, 8, 0, 0, 255]).toString("base64");
+    window.dispatch("message", { data: frame(pixel(1), two) });
+    const button = byId.get("shownDisplay") as Element;
+    assert.equal(button.hidden, false, "a machine with two displays has the switch");
+    assert.equal(button.textContent, "Display: 80 columns", "the launch's 80 columns come up first");
+    assert.equal(screen.width, 2, "the VDC's picture is drawn");
+    assert.deepEqual([...screen.context.put.at(-1) ?? []], [7, 0, 0, 255, 8, 0, 0, 255]);
+    assert.equal(byId.get("text")?.textContent, "eighty");
+    assert.equal(byId.get("display")?.style.aspectRatio, "4/3");
+
+    // A running frame that leaves out the 40-column picture still switches to it: the newest one kept is drawn.
+    window.dispatch("message", { data: frame(undefined, undefined) });
+    button.dispatch("click");
+    assert.equal(button.textContent, "Display: 40 columns");
+    assert.equal(screen.width, 1);
+    assert.deepEqual([...screen.context.put.at(-1) ?? []], [1, 0, 0, 255]);
+    assert.equal(byId.get("text")?.textContent, "forty");
+
+    // The panel's choice stays over the frame's.
+    window.dispatch("message", { data: frame(pixel(2), two) });
+    assert.equal(button.textContent, "Display: 40 columns");
+    assert.deepEqual([...screen.context.put.at(-1) ?? []], [2, 0, 0, 255]);
+
+    // A launch that starts on the other display starts there again, whatever was picked before.
+    window.dispatch("message", { data: frame(pixel(4), two, "main") });
+    assert.equal(button.textContent, "Display: 40 columns");
+    window.dispatch("message", { data: frame(pixel(4), two, "vdc") });
+    assert.equal(button.textContent, "Display: 80 columns");
+
+    // A machine with one display has no switch.
+    window.dispatch("message", { data: { machine: "c64", rows: [""], cycles: 1, running: true, video: { width: 1, height: 1, pixelFormat: "rgba", pixels: pixel(3) } } });
+    assert.equal(button.hidden, true);
 });

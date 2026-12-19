@@ -251,6 +251,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button id="c128-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys end">
+<button id="shownDisplay" hidden title="Switch the monitor between the machine's screens">Display</button>
 <button id="basic" hidden title="Open BASIC program in editor (saving writes back to memory)">BASIC program</button>
 <label class="speed" title="Emulation speed. Audio plays only at 1×.">Speed <select id="speed" aria-label="Speed">
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
@@ -329,8 +330,43 @@ function mediaSpeedText(frame){
     }
     return parts;
 }
+// A machine with more than one display, as the 128 with its 40-column and 80-column screens, shows one at a time, as
+// its monitor's switch picks: the panel's choice, else the one the frame says it starts on. Each display's newest
+// pixels are kept, since a running frame leaves out a picture that has not changed, so switching shows the other
+// display's picture at once. The choice lasts while the machine and the display it starts on stay the same.
+let chosenDisplay;
+let chosenFor;
+let drawnDisplay='main';
+const displayPixels={};
+function shownDisplay(frame){
+    const startsOn=frame.machine+' '+frame.startDisplay;
+    if(chosenFor!==startsOn){chosenDisplay=undefined;chosenFor=startsOn;}
+    const entries=Array.isArray(frame.displays)?frame.displays:[];
+    if(typeof frame.video?.pixels==='string')displayPixels.main=frame.video.pixels;
+    for(const entry of entries.slice(1))if(typeof entry?.video?.pixels==='string')displayPixels[entry.id]=entry.video.pixels;
+    const wanted=chosenDisplay??frame.startDisplay??'main';
+    const entry=wanted==='main'?undefined:entries.slice(1).find(candidate=>candidate?.id===wanted);
+    const button=document.getElementById('shownDisplay');
+    button.hidden=entries.length<2;
+    if(entries.length>1)button.textContent='Display: '+(entry?.name??entries[0].name);
+    const id=entry?.id??'main';
+    let video=entry?entry.video:frame.video;
+    if(id!==drawnDisplay&&typeof video?.pixels!=='string'&&typeof displayPixels[id]==='string')video={...video,pixels:displayPixels[id]};
+    drawnDisplay=id;
+    return {video,rows:entry?.rows??frame.rows,other:entry!==undefined};
+}
+document.getElementById('shownDisplay').addEventListener('click',()=>{
+    const entries=Array.isArray(lastFrame?.displays)?lastFrame.displays:[];
+    if(entries.length<2)return;
+    const index=entries.findIndex(entry=>entry?.id===drawnDisplay);
+    chosenDisplay=entries[(index+1)%entries.length].id;
+    draw(lastFrame);
+    layout();
+    screen.focus();
+});
 function draw(frame){
-    const video=frame.video;
+    const shown=shownDisplay(frame);
+    const video=shown.video;
     if(frame.speed&&document.activeElement!==speedSelect)speedSelect.value=String(frame.speed.setting);
     let hasMediaSpeed=false;
     for(const kind of mediaSpeedKinds){
@@ -348,9 +384,11 @@ function draw(frame){
     }
     const iie=frame.machine==='apple2';
     const running=frame.running===true;
-    document.getElementById('display').style.aspectRatio=frame.machine==='c64'||frame.machine==='c128'?'384/'+c64Lines(frame)
+    // The 128's VDC picture, 640 dots by 200 lines, fills a 4:3 monitor.
+    document.getElementById('display').style.aspectRatio=shown.other?'4/3'
+        :frame.machine==='c64'||frame.machine==='c128'?'384/'+c64Lines(frame)
         :aspect[frame.machine]??aspect['apple2'];
-    document.getElementById('text').textContent=frame.rows.join('\\n');
+    document.getElementById('text').textContent=shown.rows.join('\\n');
     const ctx=screen.getContext('2d');
     const sized=image!==undefined&&image.width===video.width&&image.height===video.height;
     if(typeof video.pixels==='string'){
@@ -720,7 +758,9 @@ const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'appl
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
-    const [w,h]=machine==='c64'||machine==='c128'?[768,c64Lines(lastFrame)*2]:sharpBase[key]??sharpBase['apple2'];
+    // The 128's VDC picture, 640 dots by 200 lines, shows each line twice.
+    const [w,h]=machine==='c128'&&drawnDisplay!=='main'?[640,400]
+        :machine==='c64'||machine==='c128'?[768,c64Lines(lastFrame)*2]:sharpBase[key]??sharpBase['apple2'];
     const scale=Math.floor(Math.min(width*ratio/w,height*ratio/h));
     return scale>=1?{width:w*scale/ratio,height:h*scale/ratio,scale}:null;
 }

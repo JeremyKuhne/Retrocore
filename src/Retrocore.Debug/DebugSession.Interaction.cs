@@ -88,6 +88,10 @@ internal sealed partial class DebugSession
         _ => throw new ArgumentException("The text surface must be visibleText, textMemory or editor.")
     };
 
+    // The display that snapshots and text reads look at: the one the machine is shown on first, such as the 128's
+    // 80-column screen for a launch with display 80.
+    private IDisplay ReadDisplay => Target.StartDisplay;
+
     private static string SnapshotSurface(string? surface) => surface == "screen" ? "screen" : TextSurface(surface);
 
     private JsonObject WithIdentity(JsonObject body)
@@ -107,13 +111,14 @@ internal sealed partial class DebugSession
 
         if (surface == "screen")
         {
-            JsonObject? video = Target.MainDisplay.Video();
+            IDisplay display = ReadDisplay;
+            JsonObject? video = display.Video();
             snapshot["supported"] = video is not null;
             if (video is not null)
             {
-                video["pixels"] = Convert.ToBase64String(Target.MainDisplay.Render());
+                video["pixels"] = Convert.ToBase64String(display.Render());
                 snapshot["video"] = video;
-                snapshot["monitor"] = Target.MainDisplay.Monitor;
+                snapshot["monitor"] = display.Monitor;
                 bool terminal = Target is Apple1DebugTarget
                     or AltairDebugTarget
                     or Trs80Model100DebugTarget
@@ -125,7 +130,7 @@ internal sealed partial class DebugSession
             return snapshot;
         }
 
-        state ??= Target.MainDisplay.ReadTextSurface(surface);
+        state ??= ReadDisplay.ReadTextSurface(surface);
         snapshot["supported"] = state is not null;
         if (state is null) { return snapshot; }
 
@@ -148,7 +153,7 @@ internal sealed partial class DebugSession
 
     private void NotifyTextChanges()
     {
-        if (_textPolicy != "changes" || Target.MainDisplay.ReadTextSurface(_textSurface) is not { } next) { return; }
+        if (_textPolicy != "changes" || ReadDisplay.ReadTextSurface(_textSurface) is not { } next) { return; }
         if (_lastText is { } last
             && last with { Rows = next.Rows } == next
             && last.Rows.AsSpan().SequenceEqual(next.Rows))
@@ -198,7 +203,7 @@ internal sealed partial class DebugSession
 
                     transcript = new(contains);
                 }
-                else if (Target.MainDisplay.ReadTextSurface(surface) is null)
+                else if (ReadDisplay.ReadTextSurface(surface) is null)
                 {
                     throw new ArgumentException($"Text surface '{surface}' is unavailable on this target.");
                 }
@@ -459,7 +464,7 @@ internal sealed partial class DebugSession
             || Target.MachineTicks - last >= (ulong)Math.Max(1, Target.MachineHertz / 30)))
         {
             run.LastSample = Target.MachineTicks;
-            captured = Target.MainDisplay.ReadTextSurface(run.Surface);
+            captured = ReadDisplay.ReadTextSurface(run.Surface);
             StringComparison comparison = run.IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             bool matched = captured is not null && string.Join('\n', captured.Rows).Contains(text, comparison);
             if (matched && run.MatchArmed) { reason = "matched"; }

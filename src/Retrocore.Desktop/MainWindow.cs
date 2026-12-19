@@ -749,6 +749,9 @@ internal sealed class MainWindow : Window
         Text = label
     }, tip, press);
 
+    // The display a machine with more than one shows, as the 128's monitor switch picks it.
+    private static string ShownLabel(MachineHost host) => $"Display: {host.Displays[host.ShownDisplay]}";
+
     // The 64's Joystick button's label: the port the numeric keypad drives, or off.
     private string JoystickLabel() => _screen.JoystickPort == 0 ? "Joystick: off" : $"Joystick: port {_screen.JoystickPort}";
 
@@ -900,6 +903,13 @@ internal sealed class MainWindow : Window
                 Code("Clr", 147, "Clear screen");
                 Code("C= Shift", 258, "Switch character set (Shift+Commodore)");
                 Code("40/80", 285, "40/80 DISPLAY, a locking key read at reset");
+                TextBlock shown = new() { Text = ShownLabel(host) };
+                _keys.Children.Add(StatusItem(shown, "Switch the monitor between the 40-column and 80-column screens", () =>
+                {
+                    host.ShownDisplay = (host.ShownDisplay + 1) % host.Displays.Count;
+                    shown.Text = ShownLabel(host);
+                }));
+
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "atari800":

@@ -1614,7 +1614,10 @@ launch runs a BASIC 7.0 file, `.basic7.bas` or a `.bas` whose first line is
 loops from BASIC's own stack, and its variables, which BASIC 7.0 keeps in RAM bank 1. C64 mode
 has no BASIC thread yet.
 
-The panel shows the VIC-IIe's 40-column picture; the VDC's 80-column screen is not shown yet.
+The panel shows one of the 128's two screens, as a 1902 monitor's switch does: the VIC-IIe's 40
+columns, or the VDC's 80 (640 dots by 200 lines in RGBI colour), which comes up first when the
+launch's `display` is `80`. The **Display** button switches between them, and the Screen menu's
+monitor applies to both. Text reads and screen snapshots look at the screen the launch starts on.
 The keys are the 64's, with **Tab** the 128's TAB. The key bar has **Run/Stop**, **Restore**,
 **Stop+Restore**, the 128's **ESC**, **ALT**, **HELP**, **Line Feed** and **No Scroll**, **Caps
 Lock** and **40/80** (which lock down until pressed again), **Clr**, **Home**, **C= Shift**,

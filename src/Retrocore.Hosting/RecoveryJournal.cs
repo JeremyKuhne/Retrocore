@@ -43,9 +43,6 @@ internal sealed partial class RecoveryJournal
     private const string SessionFile = "session.json";
     private const string LockFile = "journal.lock";
 
-    // A journal being set aside, until all of it is in; one the next open finds was interrupted, and it finishes.
-    private const string PendingAside = "Unreadable-pending";
-
     // A set-aside folder's time, to the tick, so two set aside close together are named apart.
     private const string AsideTime = "yyyyMMddHHmmssfffffff";
 
@@ -191,11 +188,7 @@ internal sealed partial class RecoveryJournal
     {
         List<JsonObject> kept = [];
         string journal = Path.Join(folder, JournalFile);
-        if (Directory.Exists(Path.Join(folder, PendingAside)))
-        {
-            problems.Add(SetAside(folder, "setting it aside was interrupted"));
-        }
-        else if (File.Exists(journal))
+        if (File.Exists(journal))
         {
             try
             {
@@ -226,23 +219,16 @@ internal sealed partial class RecoveryJournal
     }
 
     // Sets an unreadable journal aside with its snapshots, never deleting them: its snapshots first, then the journal,
-    // into a pending folder that takes its final name only once all of it is in. An open that finds the pending
-    // folder finishes it, so an interruption at any step leaves the snapshots with their journal.
+    // into an Unreadable-<time> folder. Interrupted between the two, the journal stays, still unreadable, and the next
+    // open sets it aside again; no commit removes a snapshot it does not know.
     private static string SetAside(string folder, string why)
     {
-        string pending = Path.Join(folder, PendingAside);
-        Directory.CreateDirectory(pending);
-        string media = Path.Join(folder, MediaFolder);
-        if (!Directory.Exists(Path.Join(pending, MediaFolder)) && Directory.Exists(media))
-        {
-            Directory.Move(media, Path.Join(pending, MediaFolder));
-        }
-
-        string journal = Path.Join(folder, JournalFile);
-        if (File.Exists(journal)) { File.Move(journal, Path.Join(pending, JournalFile)); }
         string time = DateTime.UtcNow.ToString(AsideTime, CultureInfo.InvariantCulture);
         string aside = Path.Join(folder, $"Unreadable-{time}");
-        Directory.Move(pending, aside);
+        Directory.CreateDirectory(aside);
+        string media = Path.Join(folder, MediaFolder);
+        if (Directory.Exists(media)) { Directory.Move(media, Path.Join(aside, MediaFolder)); }
+        File.Move(Path.Join(folder, JournalFile), Path.Join(aside, JournalFile));
         Directory.CreateDirectory(media);
         return $"The recovery journal could not be read ({why}); it is kept, with its disks, in {aside}.";
     }

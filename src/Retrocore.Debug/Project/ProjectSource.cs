@@ -11,5 +11,8 @@ namespace Retrocore.Debug.Project;
 /// </summary>
 /// <param name="Path">The file or pattern, relative to the project's folder.</param>
 /// <param name="Dialect">The dialect, or null for native unless a file's first-line pragma names one.</param>
-/// <param name="Kind">The language: <c>asm</c>, or <c>basic</c>, which does not build yet.</param>
+/// <param name="Kind">
+///  The language: <c>asm</c>, or <c>basic</c>, which the environments that take it build
+///  (<see cref="TargetEnvironment.TakesBasic"/>).
+/// </param>
 internal sealed record ProjectSource(string Path, AssemblyDialect? Dialect, string Kind = "asm");

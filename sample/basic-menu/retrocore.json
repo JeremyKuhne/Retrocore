@@ -1,0 +1,16 @@
+// A BASIC program that loads the routine the same project assembles: on the II Plus's and IIe's DOS 3.3 disks, HELLO
+// runs MENU, which BLOADs the program and CALLs it. `retrocore test` plays the transcripts in tests/ on each.
+{
+  "sdk": "1",
+  "name": "stars",
+  "cpu": "6502",
+  "sources": [
+    { "path": "src/*.s" },
+    { "path": "menu.applesoft.bas", "kind": "basic" }
+  ],
+  "entry": "menu.applesoft.bas",
+  "targets": {
+    "apple2-plus": { "machine": "apple2-iiplus", "environment": "dos33" },
+    "apple2-iie": { "machine": "apple2-iie", "environment": "dos33" }
+  }
+}

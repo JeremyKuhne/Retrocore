@@ -24,6 +24,15 @@ namespace Retrocore.Debug.Project;
 ///   <c>"image": false</c> leaves the disk out, and the binary holds what the B file would, the bytes from its load
 ///   address. A launch boots the disk.
 ///  </para>
+///  <para>
+///   A BASIC source (<c>"kind": "basic"</c>) goes on the disk as a program in the machine's BASIC, Applesoft (an A
+///   file) or, on the Apple II, Integer BASIC (an I file), named as its file is up to its first dot, in capitals, its
+///   letters and digits: <c>menu.applesoft.bas</c> is <c>MENU</c>. A source in another dialect, by its extension or
+///   pragma, fails the build, as does one with errors, naming each; its warnings do not. When the project's
+///   <c>entry</c> is a BASIC source, <c>HELLO</c> <c>RUN</c>s it instead of starting the program, which the BASIC
+///   program loads itself, such as with <c>PRINT CHR$(4);"BLOAD NAME"</c>. BASIC sources need the disk, so a target
+///   with them cannot give <c>"image": false</c>.
+///  </para>
 /// </remarks>
 internal sealed class Dos33Environment : TargetEnvironment
 {
@@ -37,6 +46,9 @@ internal sealed class Dos33Environment : TargetEnvironment
 
     /// <inheritdoc/>
     internal override bool TakesFiles => true;
+
+    /// <inheritdoc/>
+    internal override bool TakesBasic => true;
 
     /// <inheritdoc/>
     internal override bool BuildsImage => true;
@@ -90,6 +102,15 @@ internal sealed class Dos33Environment : TargetEnvironment
     }
 
     /// <inheritdoc/>
+    protected override IEnumerable<string> OwnProblems(ProjectTarget target)
+    {
+        if (!target.BuildsImage && target.BasicFiles().Count != 0)
+        {
+            yield return "its basic sources go on its disk, which \"image\": false leaves out";
+        }
+    }
+
+    /// <inheritdoc/>
     internal override TargetMedia Write(TargetBuild build)
     {
         string program = ProgramName(build.Target);
@@ -100,7 +121,8 @@ internal sealed class Dos33Environment : TargetEnvironment
 
         string disk = Beside(build, ".dsk");
         File.WriteAllBytes(disk, Disk(build));
-        return new(File: null, FileKind: null, disk, "DOS 3.3 disk", $"boot the disk, and HELLO starts {program}");
+        string started = build.Target.BasicEntry is { } entry ? BasicName(entry) : program;
+        return new(File: null, FileKind: null, disk, "DOS 3.3 disk", $"boot the disk, and HELLO starts {started}");
     }
 
     /// <summary>
@@ -125,8 +147,11 @@ internal sealed class Dos33Environment : TargetEnvironment
         }
 
         // HELLO is in the machine's own BASIC: Integer BASIC on the Apple II, which has no CHR$, so its Ctrl-D is in
-        // the string, as the escape {$84}.
+        // the string, as the escape {$84}; the enhanced IIe's AppleSoft, which takes lowercase keywords, or the
+        // original's.
         bool integer = target.Machine.Id == "apple2-ii";
+        BasicDialect applesoft = target.Machine.Id == "apple2-iie-enhanced" ? BasicDialect.AppleSoft : BasicDialect.AppleSoftOriginal;
+        BasicDialect dialect = integer ? BasicDialect.Integer : applesoft;
         string command = build.Entry == start ? $"BRUN {program}" : $"BLOAD {program}";
         // Integer BASIC's numbers run from -32767 to 32767, so CALL takes an address from $8000 as a negative one, and
         // $8000 itself as the sum Integer BASIC makes of -32767 and -1.
@@ -135,11 +160,17 @@ internal sealed class Dos33Environment : TargetEnvironment
             : build.Entry == 0x8000 ? "-32767-1" : $"{build.Entry - 0x10000}";
 
         string call = build.Entry == start ? "" : $":CALL {address}";
+        string? basicEntry = target.BasicEntry;
+        if (basicEntry is not null)
+        {
+            (command, call) = ($"RUN {BasicName(basicEntry)}", "");
+        }
+
         string text = integer
             ? $"10 PRINT \"{{$84}}{command}\"{call}\n"
             : $"10 PRINT CHR$(4);\"{command}\"{call}\n";
 
-        BasicProgram hello = BasicProgram.Parse(text, integer ? BasicDialect.Integer : BasicDialect.AppleSoft).Program
+        BasicProgram hello = BasicProgram.Parse(text, dialect).Program
             ?? throw new ProjectException($"{target.Project.File}: target {target.Name}: the greeting program does not parse.");
 
         List<DosFile> files =
@@ -149,6 +180,19 @@ internal sealed class Dos33Environment : TargetEnvironment
         ];
 
         HashSet<string> names = [with(StringComparer.Ordinal), "HELLO", program];
+        foreach (string source in target.BasicFiles())
+        {
+            string name = BasicName(source);
+            if (!names.Add(name))
+            {
+                throw new ProjectException(
+                    $"{target.Project.File}: target {target.Name}: two files on the disk are named {name}, one of them {source}; rename the BASIC source.");
+            }
+
+            BasicProgram basic = Basic(target, source, dialect);
+            files.Add(integer ? DosFile.IntegerBasic(name, basic.ToImage()) : DosFile.AppleSoft(name, basic.ToImage(address: 0x0801)));
+        }
+
         foreach (TargetFile file in target.Files)
         {
             string name = file.Name ?? Path.GetFileName(file.Path).ToUpperInvariant();
@@ -193,6 +237,41 @@ internal sealed class Dos33Environment : TargetEnvironment
     {
         string name = new([.. projectName.ToUpperInvariant().Where(character => character is (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '.')]);
         return name.Length == 0 || !char.IsAsciiLetter(name[0]) ? "PROGRAM" : name[..Math.Min(name.Length, NameLength)];
+    }
+
+    /// <summary>
+    ///  Gets the name a BASIC source has on the disk: its file's name up to its first dot, in capitals, its letters and
+    ///  digits, cut to 30.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>The name, or <c>PROGRAM</c> when that does not start with a letter.</returns>
+    internal static string BasicName(string path)
+    {
+        string file = Path.GetFileName(path);
+        int dot = file.IndexOf('.', StringComparison.Ordinal);
+        return ProgramName(dot < 0 ? file : file[..dot]);
+    }
+
+    // A BASIC source read as the machine's dialect: its extension or pragma may name that dialect but no other. Its
+    // errors fail the build, each as path(line): error: message; its warnings, such as a line out of order, do not
+    // (retrocore --basic check shows them).
+    private static BasicProgram Basic(ProjectTarget target, string path, BasicDialect dialect)
+    {
+        BasicParseResult parsed = BasicProgram.Parse(File.ReadAllText(path), dialect, path);
+        if (parsed.Dialect is { } named && !named.Name.Equals(dialect.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ProjectException(
+                $"{target.Project.File}: target {target.Name}: {path} is {named.Name}, but the {target.Machine.Id}'s BASIC is {dialect.Name}.");
+        }
+
+        if (parsed.Program is { } program) { return program; }
+        List<string> lines = [$"{target.Project.File}: target {target.Name}: {path} does not read as {dialect.Name}:"];
+        foreach (BasicDiagnostic diagnostic in parsed.Diagnostics.Where(diagnostic => diagnostic.Severity == BasicSeverity.Error))
+        {
+            lines.Add($"{path}({diagnostic.Line + 1}): error: {diagnostic.Message}");
+        }
+
+        throw new ProjectException(string.Join(Environment.NewLine, lines));
     }
 
     // A DOS 3.3 file name: 1 to 30 printable characters from a capital letter, with no comma, which ends a name in a

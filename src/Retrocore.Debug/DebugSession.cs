@@ -1440,7 +1440,7 @@ internal sealed partial class DebugSession
             else if (booted)
             {
                 // A target whose environment boots its image loads nothing here: its image goes in once the saved
-                // machine and the journal's disks have, and the machine boots it to the entry (BootImage).
+                // machine and the journal's disks have, and the machine boots it to the entry, or for a BASIC entry stays at power-on (BootImage).
             }
             else
             {
@@ -1508,7 +1508,7 @@ internal sealed partial class DebugSession
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
         if (Target is not LisaDebugTarget) { OpenJournal(args); }
 
-        // A project target whose environment boots its image boots it now, over them, to its program's entry.
+        // A project target whose environment boots its image boots it now, over them, to its program's entry (BootImage).
         if (built is not null && booted)
         {
             try
@@ -1592,6 +1592,11 @@ internal sealed partial class DebugSession
         _stopOnEntry = args.Bool("stopOnEntry") ?? true;
         _powerOn = "The machine reset as it powered on.";
         if (loads || booted) { _powerOn = "The machine reset as it powered on, and is at the program's entry."; }
+        if (booted && built?.Target.BasicEntry is { } basicEntry)
+        {
+            _powerOn = $"The machine reset as it powered on: its disk boots as it runs, and starts {Dos33Environment.BasicName(basicEntry)}.";
+        }
+
         if (basicFile is not null) { _powerOn = null; }
         if (basicFile is not null)
         {
@@ -1644,7 +1649,7 @@ internal sealed partial class DebugSession
         if (_bootMediaSpeed is { } outcome) { launched["mediaSpeedResult"] = outcome; }
         if (built is not null)
         {
-            launched["project"] = new JsonObject
+            JsonObject project = new()
             {
                 ["file"] = built.Target.Project.File,
                 ["target"] = built.Target.Name,
@@ -1655,6 +1660,10 @@ internal sealed partial class DebugSession
                 ["binary"] = built.Binary,
                 ["entry"] = built.Entry
             };
+
+            // A BASIC entry is what the environment starts; the program starts when BASIC calls it.
+            if (built.Target.BasicEntry is { } basicStart) { project["basicEntry"] = basicStart; }
+            launched["project"] = project;
         }
 
         return WithIdentity(launched);

@@ -17,14 +17,14 @@ namespace Retrocore.Debug.Project;
 ///   The project is found as <c>retrocore build</c> finds it (<see cref="BuildCommand"/>). Each transcript in a
 ///   project's <c>tests</c> folder plays on the targets its <c>targets:</c> line names, or on every target, and
 ///   <c>--target</c> plays only that target's. Each play is a launch of its own, as the editor's, at the program's
-///   entry, run as fast as the host can. An expected line runs the machine until a row of its screen shows the text,
-///   which may be text already there, so a transcript expects what the new output brings. Where the machine has an
-///   input profile the debugger recognizes (<c>docs/DebugAdapter.md</c>), a typed line goes in as the machine asks for
-///   it, and the machine runs until it asks again; a program that reads the keyboard itself is not recognized, and its
-///   transcript says <c>input: keys</c>. Elsewhere, or with <c>input: keys</c>, a typed line is typed as keys, which go
-///   in as the machine runs for the expected line that must follow it and must be new output, not text already on the
-///   screen. A step that takes longer than the transcript's <c>timeout:</c> of the machine's time fails the play,
-///   showing the screen.
+///   entry (at power-on for a BASIC entry, whose boot the play runs), run as fast as the host can. An expected line
+///   runs the machine until a row of its screen shows the text, which may be text already there, so a transcript
+///   expects what the new output brings. Where the machine has an input profile the debugger recognizes
+///   (<c>docs/DebugAdapter.md</c>), a typed line goes in as the machine asks for it, and the machine runs until it asks
+///   again; a program that reads the keyboard itself is not recognized, and its transcript says <c>input: keys</c>.
+///   Elsewhere, or with <c>input: keys</c>, a typed line is typed as keys, which go in as the machine runs for the
+///   expected line that must follow it and must be new output, not text already on the screen. A step that takes longer
+///   than the transcript's <c>timeout:</c> of the machine's time fails the play, showing the screen.
 ///  </para>
 ///  <para>
 ///   A target whose image needs boot media that is not found fails, as it does for <c>retrocore build</c>, unless

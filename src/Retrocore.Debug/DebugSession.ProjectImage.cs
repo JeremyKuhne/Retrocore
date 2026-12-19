@@ -18,7 +18,8 @@ internal sealed partial class DebugSession
 {
     /// <summary>
     ///  Puts a project target's image in its drive and boots the machine from it, as a user would, until its
-    ///  program's bytes are in memory and the CPU is at its entry.
+    ///  program's bytes are in memory and the CPU is at its entry; or, for a <c>dos33</c> target whose entry is a BASIC
+    ///  program, leaves it at power-on, the disk in, to boot as it runs.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -151,7 +152,9 @@ internal sealed partial class DebugSession
         ulong start = Target.CycleCount;
         long began = Stopwatch.GetTimestamp();
         RunToEntry(build, pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.MachineHertz) : default);
-        RecordImageLoad(tape: false, mode, device, skipped: false, start, began);
+
+        // With a BASIC entry nothing has booted yet, so there is no boot to report.
+        if (target.BasicEntry is null) { RecordImageLoad(tape: false, mode, device, skipped: false, start, began); }
     }
 
     // Boots a PET, a 64 or a VIC-20 from a basic target's tape, in its Datasette with PLAY down, or its disk, in device
@@ -641,10 +644,13 @@ internal sealed partial class DebugSession
 
     // Runs the machine until an instruction starts at the program's entry with its bytes in memory: from power-on, for
     // as long as the environment takes to boot, or, after a boot's earlier steps, for the machine ticks they left it.
+    // A target whose entry is a BASIC program has no entry to wait for: the program runs when BASIC calls it, if ever,
+    // so the launch stops at power-on, or runs on from there, its boot then running at the session's speed.
     private void RunToEntry(TargetBuild build, long? cycles = null, ImageBootPace pace = default)
     {
-        (int start, byte[] bytes) = ProjectBuild.Image(build);
         if (cycles is null) { ForgetBoundaries(); }
+        if (build.Target.BasicEntry is not null) { return; }
+        (int start, byte[] bytes) = ProjectBuild.Image(build);
         long limit = cycles ?? (long)((build.Target.Built?.BootSeconds ?? 0) * Target.MachineHertz);
         long seconds = (long)Math.Ceiling(limit / Target.MachineHertz);
         long nextPoll = 0;

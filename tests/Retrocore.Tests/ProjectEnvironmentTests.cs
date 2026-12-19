@@ -202,6 +202,112 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
+    ///  A <c>dos33</c> target puts its BASIC sources on the disk as programs in the machine's BASIC, named for their
+    ///  files up to the first dot, and when the project's entry is one, HELLO RUNs it rather than starting the program.
+    ///  A source in another dialect, or with errors, fails the build naming it.
+    /// </summary>
+    [TestMethod]
+    public void Dos33TakesBasicSources()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "6502", "entry": "menu.applesoft.bas",
+              "sources": ["main.s", { "path": "*.bas", "kind": "basic" }],
+              "targets": { "dos": { "machine": "apple2-iiplus", "environment": "dos33" } } }
+            """);
+
+        Write("main.s", "START:\n    rts\n");
+        Write("menu.applesoft.bas", "PRINT CHR$(4);\"BLOAD GAME\"\nCALL 24576\n");
+        Write("tools.bas", "10 PRINT \"TOOLS\"\n");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos"));
+        build.Media.Note.Should().Be("boot the disk, and HELLO starts MENU");
+
+        List<DosFile> files = [.. DosDisk.ReadFiles(File.ReadAllBytes(Path.Join(_folder, "artifacts", "dos", "game.dsk")))];
+        files.Select(file => (file.Name, file.Type)).Should().Equal(
+            ("HELLO", DosFileType.AppleSoft), ("GAME", DosFileType.Binary), ("MENU", DosFileType.AppleSoft), ("TOOLS", DosFileType.AppleSoft));
+
+        files[0].TryGetProgram(out ReadOnlyMemory<byte> hello).Should().BeTrue();
+        string helloText = Basic.BasicProgram.FromImage(Basic.BasicDialect.AppleSoft, hello.Span).ToText();
+        helloText.Should().Contain("CHR$(4);\"RUN MENU\"").And.NotContain("CALL");
+        files[2].TryGetProgram(out ReadOnlyMemory<byte> menu).Should().BeTrue();
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.AppleSoft, menu.Span).ToText().Should().Contain("20 CALL 24576");
+
+        // With no BASIC entry, HELLO starts the program.
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s", { "path": "*.bas", "kind": "basic" }],
+              "targets": { "dos": { "machine": "apple2-iiplus", "environment": "dos33" } } }
+            """);
+
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos")).Media.Note.Should().Be("boot the disk, and HELLO starts GAME");
+
+        // The Apple II's BASIC is Integer BASIC, which an Applesoft source is not.
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s", { "path": "menu.applesoft.bas", "kind": "basic" }],
+              "targets": { "dos": { "machine": "apple2-ii", "environment": "dos33" } } }
+            """);
+
+        Action fails = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos"));
+        fails.Should().Throw<ProjectException>().WithMessage("*menu.applesoft.bas is applesoft, but the apple2-ii's BASIC is integer.");
+
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s", { "path": "tools.bas", "kind": "basic" }],
+              "targets": { "dos": { "machine": "apple2-iiplus", "environment": "dos33" } } }
+            """);
+
+        Write("tools.bas", "10 PRINT \"TOOLS\"\n70000 END\n");
+        fails.Should().Throw<ProjectException>().WithMessage($"*tools.bas does not read as applesoft:*{Path.Join(_folder, "tools.bas")}(2): error: Line 70000*");
+    }
+
+    /// <summary>
+    ///  On the Apple II a BASIC source is Integer BASIC, an I file that HELLO RUNs; a BASIC source whose name another
+    ///  file on the disk has, or BASIC sources with <c>"image": false</c>, fail the build, as does an entry naming a
+    ///  file that is not one of the target's BASIC sources.
+    /// </summary>
+    [TestMethod]
+    public void Dos33BasicSourcesOnTheIIAndTheirLimits()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "6502", "entry": "menu.integer.bas",
+              "sources": ["main.s", { "path": "menu.integer.bas", "kind": "basic" }],
+              "targets": { "dos": { "machine": "apple2-ii", "environment": "dos33" } } }
+            """);
+
+        Write("main.s", "START:\n    rts\n");
+        Write("menu.integer.bas", "10 PRINT \"MENU\"\n");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos"));
+        List<DosFile> files = [.. DosDisk.ReadFiles(File.ReadAllBytes(Path.Join(_folder, "artifacts", "dos", "game.dsk")))];
+        files.Select(file => (file.Name, file.Type)).Should().Equal(
+            ("HELLO", DosFileType.IntegerBasic), ("GAME", DosFileType.Binary), ("MENU", DosFileType.IntegerBasic));
+
+        files[0].TryGetProgram(out ReadOnlyMemory<byte> hello).Should().BeTrue();
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.Integer, hello.Span).ToText().Should().Contain("RUN MENU").And.NotContain("CALL");
+        files[2].TryGetProgram(out ReadOnlyMemory<byte> menu).Should().BeTrue();
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.Integer, menu.Span).ToText().Should().Contain("PRINT \"MENU\"");
+
+        string Fails(string json)
+        {
+            Write("retrocore.json", json);
+            Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos"));
+            return build.Should().Throw<ProjectException>().Which.Message;
+        }
+
+        Write("hello.bas", "10 PRINT \"HI\"\n");
+        Fails("""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s", { "path": "hello.bas", "kind": "basic" }],
+              "targets": { "dos": { "machine": "apple2-iiplus", "environment": "dos33" } } }
+            """).Should().EndWith($"two files on the disk are named HELLO, one of them {Path.Join(_folder, "hello.bas")}; rename the BASIC source.");
+
+        Fails("""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s", { "path": "hello.bas", "kind": "basic" }],
+              "targets": { "dos": { "machine": "apple2-iiplus", "environment": "dos33", "image": false } } }
+            """).Should().EndWith("its basic sources go on its disk, which \"image\": false leaves out.");
+
+        Fails("""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s"], "entry": "hello.bas",
+              "targets": { "dos": { "machine": "apple2-iiplus", "environment": "dos33" } } }
+            """).Should().EndWith("the entry 'hello.bas' is a file, but not one of the target's basic sources.");
+    }
+
+    /// <summary>
     ///  On the Apple II, HELLO is Integer BASIC's, its Ctrl-D in its string, and it CALLs an entry from <c>$8000</c>
     ///  as the negative number Integer BASIC takes for it.
     /// </summary>

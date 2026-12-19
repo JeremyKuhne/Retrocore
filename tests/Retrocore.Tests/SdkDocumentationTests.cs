@@ -204,6 +204,7 @@ public class SdkDocumentationTests
         ["6809"] = "Retrocore.Machines.Coco",
         ["adventure"] = "Retrocore.Machines.Apple2",
         ["atari"] = "Retrocore.Machines.Atari",
+        ["basic-menu"] = "Retrocore.Machines.Apple2",
         ["bbc"] = "Retrocore.Machines.Acorn",
         ["coco"] = "Retrocore.Machines.Coco",
         ["iie"] = "Retrocore.Machines.Apple2",

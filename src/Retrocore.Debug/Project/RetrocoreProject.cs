@@ -74,7 +74,8 @@ internal sealed class RetrocoreProject
     internal static readonly string[] Dialects = ["native", "ca65", "merlin", "macro10"];
 
     /// <summary>
-    ///  The source kinds; only <c>asm</c>, the default, builds yet.
+    ///  The source kinds: <c>asm</c>, the default, and <c>basic</c>, which the environments that take it build
+    ///  (<see cref="TargetEnvironment.TakesBasic"/>).
     /// </summary>
     internal static readonly string[] Kinds = ["asm", "basic"];
 
@@ -145,7 +146,8 @@ internal sealed class RetrocoreProject
 
     /// <summary>
     ///  Gets the entry point's label, or null to start at the first byte the project's own sources emit, or at the
-    ///  first section when they emit none.
+    ///  first section when they emit none; or the path of a BASIC source, relative to the project, which the
+    ///  environment starts instead of the program (<see cref="ProjectTarget.BasicEntry"/>).
     /// </summary>
     internal string? Entry { get; private set; }
 

@@ -331,7 +331,7 @@ A launch that boots an image builds it as `retrocore build` does, puts it in its
 and the recovery journal's disks have gone in, so the program debugged is the one just built (a changed disk it
 replaces is kept, as one the machine ejects is), and runs the machine with nothing tracked until an instruction starts
 at the program's entry with its bytes in memory. There it stops, or runs on, as a `bare` launch does from its entry.
-A `dos33` or `prodos` target whose `entry` is a `basic` source has no such place to wait for, so its launch stops at power-on, or
+A `dos33`, `prodos` or `dfs` target whose `entry` is a `basic` source has no such place to wait for, so its launch stops at power-on, or
 runs on from there, and the disk boots as it runs; a `basic`, `level2` or `colorbasic` one stops once that program has
 loaded and `RUN` is typed, and a `diskbasic` one once `RUN"<NAME>"` is typed. The image goes in from memory, so what the program writes to it
 never reaches the build's output. A target with

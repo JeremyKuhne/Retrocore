@@ -147,7 +147,17 @@ internal sealed class DfsEnvironment : TargetEnvironment
         List<AcornDfsFile> files = [new('$', program, (uint)start, (uint)build.Entry, bytes)];
         foreach (string source in target.BasicFiles())
         {
-            byte[] image = BasicSources.Read(target, source, BasicDialect.BbcBasic).ToImage();
+            byte[] image;
+            try
+            {
+                image = BasicSources.Read(target, source, BasicDialect.BbcBasic).ToImage();
+            }
+            // SAVE's format gives a line a length byte, so a line longer than 255 bytes cannot be saved.
+            catch (InvalidOperationException exception)
+            {
+                throw new ProjectException($"{where}: {source} cannot go on the disk as BBC BASIC saves it: {exception.Message}");
+            }
+
             int end = Page + image.Length;
             if (start < end + VariableRoom)
             {

@@ -1497,6 +1497,14 @@ public sealed class ProjectEnvironmentTests
               "targets": { "t": { "machine": "bbcb", "environment": "dfs", "image": false } } }
             """).Should().EndWith("its basic sources go on its disk and tape, which \"image\": false leaves out.");
 
+        Write("long.bas", $"10 PRINT \"{new string('*', 260)}\"\n");
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "long.bas", "sources": ["main.s", { "path": "long.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "bbcb", "environment": "dfs", "memoryMap": { "load": "$3000" } } } }
+            """).Should().Match($"*{Path.Join(_folder, "long.bas")} cannot go on the disk as BBC BASIC saves it: Line 10 is * bytes; a line holds at most 255.");
+
+        File.Delete(Path.Join(_folder, "long.bas"));
+
         Write("stars.bas", "10 END\n");
         Fails("""
             { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }, { "path": "stars.bas", "kind": "basic" }],

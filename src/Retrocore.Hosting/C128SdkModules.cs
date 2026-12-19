@@ -260,8 +260,8 @@ internal static class C128SdkModules
     }
 
     /// <summary>
-    ///  Builds the 128's chips from the sources, byte-identical to them: 318018, 318019 and 318020 of a year, 390059-01,
-    ///  and C64 mode's 251913-01 (the 64's BASIC and its third kernal, from the 64's sources).
+    ///  Builds the 128's chips from the sources, byte-identical to them: 318018, 318019 and 318020 of a year,
+    ///  390059-01, and C64 mode's 251913-01 (the 64's BASIC and its third kernal, from the 64's sources).
     /// </summary>
     /// <param name="year">1986 (318018-04, 318019-04 and 318020-05) or 1985 (-02, -02 and -03).</param>
     /// <param name="directory">The 128's sources' directory, or null for the copy beside the host.</param>
@@ -281,7 +281,8 @@ internal static class C128SdkModules
         string roms = directory ?? RomDirectory;
         byte[] basicImage = AssembleBasic(roms, basic);
         byte[] high = [.. basicImage.AsSpan(0x4000), .. AssembleMonitor(roms, basic)];
-        byte[] kernalChip = [.. AssembleScreenEditor(roms, kernal), .. AssembleZ80Bios(roms), .. AssembleKernal(roms, kernal)];
+        byte[] kernalChip =
+            [.. AssembleScreenEditor(roms, kernal), .. AssembleZ80Bios(roms), .. AssembleKernal(roms, kernal)];
         C64Roms sixtyFour = C64SdkModules.BuildRoms(3, sixtyFourDirectory);
         return new(
             basicImage.AsSpan(0, 0x4000),

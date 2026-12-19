@@ -30,8 +30,9 @@ namespace Retrocore.Debug.Project;
 ///   project's <c>entry</c> must then be one of them, first on the tape, then the program, then the other BASIC
 ///   sources. A launch types <c>CLOAD"&lt;NAME&gt;"</c> at BASIC's <c>OK</c> and, once the program is in, <c>RUN</c>;
 ///   the BASIC program loads the routines with <c>CLOADM</c>, the next file on the tape, and calls them with
-///   <c>EXEC</c>. BASIC's program starts at <c>$1E01</c>, and the routines must load above the longest, with room for
-///   BASIC's variables between.
+///   <c>EXEC</c>. BASIC's program starts at <c>$1E01</c>, and its variables right after it, so the routines must load
+///   at least 256 bytes above the end of the longest, room for about 36 numbers or strings; BASIC's strings and stack
+///   are at the top of RAM.
 ///  </para>
 /// </remarks>
 internal sealed class ColorbasicEnvironment : TargetEnvironment
@@ -46,7 +47,7 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
     internal override string BasicProgramName(string path) => BasicName(path);
 
     /// <inheritdoc/>
-    internal override string NoFiles => "the 'colorbasic' environment puts only its program on its tape, so it takes no 'files'";
+    internal override string NoFiles => "the 'colorbasic' environment puts only its program and basic sources on its tape, so it takes no 'files'";
 
     /// <inheritdoc/>
     internal override bool BuildsImage => true;
@@ -164,6 +165,12 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
     internal const int BasicStart = 0x1E01;
 
     /// <summary>
+    ///  The bytes a BASIC program's variables are given between its end, where CLOAD and LOAD set <c>VARTAB</c>, and the
+    ///  routines it loads: seven a number or string, so about 36 of them, besides its arrays.
+    /// </summary>
+    internal const int VariableRoom = 256;
+
+    /// <summary>
     ///  Gets the name a BASIC source's program has on a Color Computer's tape or disk: its file's name up to its first
     ///  dot, in capitals, its letters and digits from a letter, cut to eight.
     /// </summary>
@@ -195,7 +202,8 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
     /// <param name="disk">Disk BASIC's version, as <see cref="Dialect"/> takes it.</param>
     /// <returns>The program's bytes, from its first line's link to the zero link after its last.</returns>
     /// <exception cref="ProjectException">
-    ///  The source names another dialect, has errors, or ends at or above where the program loads.
+    ///  The source names another dialect, has errors, or leaves less than <see cref="VariableRoom"/> bytes between its
+    ///  end and where the program loads.
     /// </exception>
     /// <exception cref="IOException">The source cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The source cannot be read.</exception>
@@ -205,10 +213,10 @@ internal sealed class ColorbasicEnvironment : TargetEnvironment
         byte[] image = BasicSources.Read(target, path, Dialect(target, disk)).ToImage(address: basicStart);
         (int start, _) = ProjectBuild.Image(build);
         int end = basicStart + image.Length;
-        if (start < end)
+        if (start < end + VariableRoom)
         {
             throw new ProjectException(
-                $"{target.Project.File}: target {target.Name}: the program loads at ${start:X4}, but BASIC keeps {BasicName(path)} from ${basicStart:X4} to ${end - 1:X4}; give the target's memoryMap a load of ${end:X4} or above, with room for BASIC's variables between.");
+                $"{target.Project.File}: target {target.Name}: the program loads at ${start:X4}, but BASIC keeps {BasicName(path)} from ${basicStart:X4} to ${end - 1:X4}, and its variables from there up; give the target's memoryMap a load of ${end + VariableRoom:X4} or above, which leaves them {VariableRoom} bytes.");
         }
 
         return image;

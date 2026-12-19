@@ -763,8 +763,8 @@ crunched as `CSAVE` and `SAVE` write them, under their files' names cut to eight
 goes first, then the program, which it `CLOADM`s as the tape's next file, and the launch `CLOAD`s and `RUN`s it; on
 the disk each is a `.BAS` file, and the launch types `RUN"<NAME>"`, which loads it, and it `LOADM`s the program; it
 calls the program with `EXEC`, whose address, with none given, is the file's entry, the program's first byte
-(`sample/basic-menu-coco`). The program must load above the BASIC programs, from `$1E01` under Color BASIC and `$2601`
-under Disk BASIC. The other environments refuse a `basic` source until each takes one; of them, `dfs` has a BASIC of
+(`sample/basic-menu-coco`). The program must load at least 256 bytes above the end of the BASIC programs, from `$1E01` under
+Color BASIC and `$2601` under Disk BASIC, as their variables grow up from there; nothing watches them past that. The other environments refuse a `basic` source until each takes one; of them, `dfs` has a BASIC of
 its own and a tokenizer in `Retrocore.Basic` to build on.
 
 Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).

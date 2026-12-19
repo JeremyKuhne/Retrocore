@@ -177,7 +177,7 @@ public static class CocoTape
     /// <param name="tape">The <c>.cas</c> image's bytes.</param>
     /// <returns>
     ///  Each file's name, without its padding, its type, its data blocks' bytes, and the load and entry addresses its
-    ///  name file gives.
+    ///  name file gives, which mean nothing for a BASIC program: <c>CSAVE</c> leaves them as they were.
     /// </returns>
     /// <exception cref="InvalidDataException">A file ends early, or a block's checksum is wrong.</exception>
     public static IReadOnlyList<(string Name, byte Type, int Address, byte[] Bytes, int Entry)> ReadFiles(ReadOnlySpan<byte> tape)

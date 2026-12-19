@@ -25,6 +25,15 @@ namespace Retrocore.Debug.Project;
 ///   the program goes back to BASIC with <c>RTS</c>. <c>"image": false</c> leaves the disk out, and the binary holds
 ///   the bytes from the load address.
 ///  </para>
+///  <para>
+///   BASIC sources (<c>"kind": "basic"</c>) go on the disk as Disk Extended Color BASIC, or the CoCo 3's Super Extended
+///   Color BASIC with Disk BASIC, crunched as <c>SAVE</c> writes it, each as <c>&lt;NAME&gt;.BAS</c>, its file's name up
+///   to its first dot, in capitals, its letters and digits from a letter, cut to eight, which must differ between them;
+///   the project's <c>entry</c> must then be one of them. A launch types <c>RUN"&lt;NAME&gt;"</c> at BASIC's
+///   <c>OK</c>, which loads and runs it; the BASIC program loads the routines with <c>LOADM</c> and calls them with
+///   <c>EXEC</c>. BASIC's program starts at <c>$2601</c>, and its variables right after it, so the routines must load
+///   at least 256 bytes above the end of the longest.
+///  </para>
 /// </remarks>
 internal sealed class DiskbasicEnvironment : TargetEnvironment
 {

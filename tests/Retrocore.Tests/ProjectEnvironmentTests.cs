@@ -1423,14 +1423,11 @@ public sealed class ProjectEnvironmentTests
                   "targets": { "t": { "machine": "coco2", "environment": "ENV", "memoryMap": { "load": "$3000" } } } }
                 """).Should().EndWith($"the basic source {Path.Join(_folder, "1.bas")} has no letter in its name before its first dot, which its program on the {where} is named by.");
 
-            // The map's own load address, $1F00 or $2700, leaves a BASIC program of over 255 bytes no room.
-            Write("menu.bas", string.Concat(Enumerable.Repeat("REM A REMARK THAT MAKES THE PROGRAM LONG ENOUGH\n", 10)));
+            // The map's own load address, $1F00 or $2700, leaves any BASIC program's variables less than 256 bytes.
             Fails(environment, """
                 { "sdk": "1", "name": "stars", "cpu": "6809", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
                   "targets": { "t": { "machine": "coco2", "environment": "ENV" } } }
-                """).Should().Match("*the program loads at $*, but BASIC keeps MENU from $*01 to $*; give the target's memoryMap a load of $* or above, with room for BASIC's variables between.");
-
-            Write("menu.bas", "CLOADM\"STARS\":EXEC\n");
+                """).Should().Match("*the program loads at $*, but BASIC keeps MENU from $*01 to $*, and its variables from there up; give the target's memoryMap a load of $* or above, which leaves them 256 bytes.");
         }
 
         Write("stars.bas", "10 END\n");

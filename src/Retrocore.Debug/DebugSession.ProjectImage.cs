@@ -19,8 +19,9 @@ internal sealed partial class DebugSession
     /// <summary>
     ///  Puts a project target's image in its drive and boots the machine from it, as a user would, until its
     ///  program's bytes are in memory and the CPU is at its entry; or, for a <c>dos33</c> or <c>prodos</c> target whose
-    ///  entry is a BASIC program, leaves it at power-on, the disk in, to boot as it runs, and for a <c>basic</c> one,
-    ///  once that program has loaded and <c>RUN</c> is typed.
+    ///  entry is a BASIC program, leaves it at power-on, the disk in, to boot as it runs; for a <c>basic</c>,
+    ///  <c>level2</c> or <c>colorbasic</c> one, once that program has loaded and <c>RUN</c> is typed; and for a
+    ///  <c>diskbasic</c> one, once <c>RUN"&lt;NAME&gt;"</c> is typed.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -278,7 +279,6 @@ internal sealed partial class DebugSession
     private void BootDiskBasic(TargetBuild build, Machines.Chips.FloppyDrive drive)
     {
         ProjectTarget target = build.Target;
-        (int start, byte[] program) = ProjectBuild.Image(build);
         ForgetBoundaries();
         long limit = (long)((target.Built?.BootSeconds ?? 0) * Target.MachineHertz);
         long used = 0;
@@ -289,6 +289,7 @@ internal sealed partial class DebugSession
             return;
         }
 
+        (int start, byte[] program) = ProjectBuild.Image(build);
         TypeWhenReady(build, $"LOADM\"{DiskbasicEnvironment.ProgramName(target)}\"\r", limit, ref used);
         MediaSpeed mode = MediaSpeedSettings.Boot(tape: false);
         long began = Stopwatch.GetTimestamp();

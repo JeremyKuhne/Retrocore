@@ -127,9 +127,9 @@ instructions and microcode, which a project doesn't build, so Start Machine offe
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare or with a cartridge, a standard
 board's `.rpk` or a ROM image of up to 8 KB, and offers no programs: its only RAM is the 256-byte scratchpad. A
-launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from `G>6000`,
-8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board; other boards, such as
-Extended BASIC's paged one and Mini Memory's, come later. `cassette1` and `cassette2` put `.wav` recordings
+launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
+`G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board; other boards,
+such as Extended BASIC's paged one and Mini Memory's, come later. `cassette1` and `cassette2` put `.wav` recordings
 on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors running,
 then play while the motors run. Typed letters, digits, most SHIFT symbols and FCTN's
 `{ } [ ]` press its keys; FCTN's

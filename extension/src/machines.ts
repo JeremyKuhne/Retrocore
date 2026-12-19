@@ -63,7 +63,7 @@ export interface Machine {
      * Whether Start Machine offers a source file and a binary program for it; true unless it says. The Alto's programs
      * are its emulator's instructions and microcode, which a project doesn't build, so it boots its packs. The
      * TI-99/4A's only RAM is the 256-byte scratchpad, which the console's ROM uses for its workspace and stacks, so
-     * Start Machine leaves programs out until the memory expansion and cartridges come.
+     * Start Machine leaves programs out until the memory expansion and RAM cartridges come.
      */
     programs?: boolean;
     /** What the Start Machine command can set up, with its defaults. */

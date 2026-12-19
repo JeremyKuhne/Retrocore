@@ -605,7 +605,6 @@ public class PetSysProgramTests
         image[0x24] = 1;
         image[0x48] = 0x60;
         PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, PetSources), PetModel.Pet4032, 32);
-        machine.Bus.Ram[0xD4] = 1;
         machine.Bus.Cassette1.Insert(T64Format.Read(image), "single.t64", "T64");
         PetTapeSkip.Prepare(machine, machine.Bus.Cassette1).Should().NotBeNull();
     }

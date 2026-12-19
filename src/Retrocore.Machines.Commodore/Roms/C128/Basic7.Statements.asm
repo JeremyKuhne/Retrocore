@@ -2661,8 +2661,8 @@ SNRJMP:
 
 ;; Scans forward for the LOOP that matches the current DO, skipping strings and nested DO ... LOOP blocks. In program
 ;; mode the scan continues across lines; reaching the end of the program, or the end of the line in direct mode, gives
-;; LOOP NOT FOUND in the line of the last DO (TMPLIN). REM and DATA text is not skipped (unlike FIND_BEND), so a stray
-;; byte equal to the DO or LOOP token there might confuse it (not verified).
+;; LOOP NOT FOUND in the line of the last DO (TMPLIN). REM and DATA text is not skipped (FIND_BEND skips REM), so a
+;; stray byte equal to the DO or LOOP token there might confuse it (not verified).
 FNDEND:
     JSR CHRGET
 

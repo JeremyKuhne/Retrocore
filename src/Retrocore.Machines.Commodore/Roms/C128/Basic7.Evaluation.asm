@@ -63,7 +63,8 @@ FRMEVL_DEC_TXTPTR_LO:
 
 ;; Pushes a relation mask and an operator precedence, checks that at least 44 bytes of system stack remain (else
 ;; ?FORMULA TOO COMPLEX ERROR), evaluates the next term with EVAL and then scans for operators. Relational characters
-;; (greater, equal, less) are collected as bits 1, 2 and 4 of OPMASK; a repeated one is a syntax error.
+;; (greater, equal, less) are collected as the values 1, 2 and 4 (bits 0-2) of OPMASK; a repeated one is a syntax
+;; error.
 ;; In: A = relation mask (not pushed when entered from FRMEVL), X = precedence of the pending operator
 LPOPER:
     PHA

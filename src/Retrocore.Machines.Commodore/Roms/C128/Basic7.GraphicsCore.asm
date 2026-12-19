@@ -14,7 +14,8 @@ GETANG:
 ;; Entry to GETANG with the angle already in registers. It divides the angle by 90 to get the quadrant and remainder
 ;; r, then stores sin(r) and sin(90-r) into SINVAL and COSVAL, swapped in the odd quadrants; the signs are applied
 ;; later by ANGMLT from ANGSGN.
-;; In: A = angle low byte, Y = angle high byte (degrees, 0-65535)
+;; In: A = angle low byte, Y = angle high byte (degrees, 0-33023: the loop treats the high byte as signed, so larger
+;; angles come out wrong)
 ;; On exit: SINVAL, COSVAL, ANGSGN as for GETANG.
 GTANG1:
     LDX #0
@@ -461,7 +462,7 @@ GRPOS3:
 GRPRTS:
     RTS
 
-;; Masks for the eight pixels of a bit-map byte, leftmost ($80) first. Also used by the sprite and shape code.
+;; Masks for the eight pixels of a bit-map byte, leftmost ($80) first. Also used by SPRDEF and PLAY.
 RBITS:
     .byte $80,$40,$20,$10,$08,$04,$02,$01
 
@@ -888,7 +889,7 @@ CRDSB1:
     RTS
 
 ;; For each color source 0-3, the bits PLOT01 clears in a multicolor byte after setting both bits of a pixel pair,
-;; leaving the pair equal to the source. Also used by the shape code.
+;; leaving the pair equal to the source. Also used by SPRDEF.
 COLVAL:
     .byte $FF,$AA,$55,$00
 

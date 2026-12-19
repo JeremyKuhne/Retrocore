@@ -436,7 +436,8 @@ REC6:
     JMP ERROR
 
 ;; Runs DCLEAR [Ddrive][,Uunit]: sends the initialize command "Id" to the drive and then closes every file open on
-;; that unit. It accepts any parameter list without checking it.
+;; that unit. It accepts drive and unit without further checks; bank and address parameters give SYNTAX ERROR (DOSPAR
+;; forbids them).
 DCLEAR:
     JSR DOSPAR
     LDY #FCLR
@@ -573,8 +574,8 @@ DOSPRS:
 ;; CURRENT_BANK, then parses the statement's parameters: #lfn, W, L reclen, R (ignored), D drive, U unit, ON U/ON B, B
 ;; bank, P start, I id, a filename in quotes or parentheses, and after TO a second drive, unit and filename or the end
 ;; address P. Each parameter sets a bit in PARSTS (1 name 1, 2 name 2, 4 lfn, 8 unit, $10 drive 1, $20 drive 2, $40
-;; record length, $80 "@" replace) or PARSTX (1 bank, 2 start, 4 end). A repeated parameter or one in the forbidden
-;; masks gives SYNTAX ERROR.
+;; record length, $80 "@" replace) or PARSTX (1 bank, 2 start, 4 end). A repeated parameter (other than U, where the
+;; last one wins) or one in the forbidden masks gives SYNTAX ERROR.
 ;; In: A = PARSTS bits to forbid, X = PARSTX bits to forbid
 ;; Out: A = PARSTS, X = PARSTX
 DOSPRX:
@@ -1234,7 +1235,7 @@ CHK6:
 
 ;; Reads the drive's status into the DS$ buffer. If DS$ has no string yet it takes 40 bytes of string space in bank 1
 ;; and marks them as owned by DSDESC. It then opens the command channel of DOSFA (unit 8 if none), reads characters up
-;; to the carriage return and ends them with a zero. The loop stops only after storing at offset 40, so a status of 41
+;; to the carriage return and ends them with a zero. The loop stops only after storing at offset 40, so a status of 40
 ;; or more characters would overwrite the low byte of the string's back pointer (then set to the zero terminator);
 ;; real drive messages are shorter. Called by DS and DS$ through CHKDS, and by HEADER and SCRATCH.
 ;; In: DOSFA = unit

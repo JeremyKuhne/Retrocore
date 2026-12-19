@@ -338,7 +338,7 @@ LEFT_FLAG = $63
 POSITN = $63
 ;; Most significant mantissa byte of FAC1.
 FACHO = $64
-;; INSTR: character being matched.
+;; INSTR: count of characters matched so far, the index into the second string.
 MATCH = $64
 ;; PAINT: flag that the fill may continue to the right.
 RIGHT_FLAG = $64
@@ -730,7 +730,7 @@ TMPDES = $03D6
 FIN_BANK = $03DA
 ;; Four-byte temporary for SSHAPE and GSHAPE (shape size), also used by SPRSAV.
 SAVSIZ = $03DB
-;; Overflow byte for floating-point right shifts (SHIFTR, QINT).
+;; Fill byte the floating-point right shifts copy into the top of the mantissa (SHIFTR, QINT); always 0.
 BITS = $03DF
 ;; Temporary for SPRSAV.
 ;; Also: SPRTMP (M128)

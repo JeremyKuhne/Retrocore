@@ -696,7 +696,7 @@ GSHAPE_NEXT_BYTE:
 
 ;; Runs CIRCLE [source],[x,y],xr[,yr][,start][,end][,angle][,inc]: draws an ellipse or arc around the centre (default
 ;; the pixel cursor) as a series of lines, one every inc degrees (default 2; 0 is an illegal quantity), from start to
-;; end degrees (360 is added to end when it is smaller), rotated by angle. An omitted yr equals xr, doubled in
+;; end degrees (360 is added to end when it is not larger), rotated by angle. An omitted yr equals xr, doubled in
 ;; multicolor mode (kept for compatibility with older Commodore BASICs). When SCALE is on the radii are scaled after
 ;; the default is filled in. In REVISION = 2 the radii were scaled first, so a default yr was the x radius already
 ;; scaled for the x axis. Called through the statement dispatch table.
@@ -1505,9 +1505,9 @@ CLEAR_GRAPHICS_SPRITE_PTRS:
 ;; Runs GRAPHIC n[,clear][,split] and GRAPHIC CLR. GRAPHIC CLR releases the bitmap memory (moving the program back
 ;; down) and sets _GRAPHM to 0 (text). For n = 0-4 it sets the mode from MODES, allocating the 9K graphics area when
 ;; needed, and switches the display to the 40-column screen for modes 0, 2 and 4; n = 5 switches to the 80-column
-;; screen, turning a split mode into full graphics. The split line (0-25, default 20; the listing's header says 19) is
-;; stored as a raster value, a clear flag of 1 clears the screen through SCNCLR_1, and scaling is always turned off.
-;; Called through the statement dispatch table.
+;; screen, turning a split mode into full graphics when it switches from 40 columns. The split line (0-25, default 20;
+;; the listing's header says 19) is stored as a raster value, a clear flag of 1 clears the screen through SCNCLR_1,
+;; and scaling is always turned off. Called through the statement dispatch table.
 ;; In: A = character after the GRAPHIC token
 GRAPHIC:
     CMP #CLRTK

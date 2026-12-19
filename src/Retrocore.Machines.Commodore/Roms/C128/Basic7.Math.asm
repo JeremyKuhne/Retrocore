@@ -2111,7 +2111,7 @@ GRBG99:
 ;; Garbage collection of string space in RAM bank 1. Temporary strings first get back-links to their descriptors; the
 ;; collector then walks the strings from the top of memory (MAX_MEM_1) down to FRETOP, moving each string still in use
 ;; up over the unused ones and fixing its descriptor through the back-link. FRETOP is then updated. Called by GETSPA,
-;; FRE, the error handler and graphics setup.
+;; FRE, REASON (the memory check) and PAINT, and through the JGARBA2 jump table entry.
 ;; Out: FRETOP = new bottom of string space
 GARBA2:
     LDX TEMPPT
@@ -2799,7 +2799,8 @@ EADO:
 
 ;; Changes the two-digit exponent kept after UEXP in FBUFFR by one, up or down according to A and the exponent sign
 ;; USGN (always decrementing the digits while ETOF is set, when E notation is being turned into fixed notation);
-;; ?OVERFLOW ERROR past 99. When the exponent passes zero the sign is flipped and the exponent becomes 01.
+;; ?OVERFLOW ERROR past 99. When the exponent passes zero the sign is flipped and the exponent becomes 01, except
+;; while ETOF is set: then it stores the point in POINT and returns to its caller's caller.
 ;; In: A = 0 to lower the value of the exponent, $80 to raise it
 EADJ:
     LDX UEXP
@@ -2926,7 +2927,8 @@ ADD1:
 RRTS:
     RTS
 
-;; Skips the leading zeros of the number, moving the point and exponent to match.
+;; With POINT = 0, skips the leading zeros of the number, moving the point and exponent to match; otherwise it only
+;; tests the first digit (CHO), leaving the zero flag for RTTS.
 ALG:
     LDY POINT
     BEQ SZER
@@ -3053,7 +3055,7 @@ USING_OUT_FIELD_DONE:
 
 ;; Prints a leading position of the field before the number. When a floating dollar sign is pending it prints the
 ;; PUMONY character. -04 calls USING_PATCH here, which prints a fill character instead when the $ would be followed by
-;; a comma (release note 14, "#,##$.##" printing "$,123.45"); -02 only cleared the dollar flag (SEC, ROR DOLR).
+;; a comma (release note 14, "#,##$.##" printing "$,123.45"); -02 only set the dollar flag's bit 7 (SEC, ROR DOLR).
 ZEROT1:
     DEC Z_P_TEMP_1
     LDA DOLR
@@ -3211,7 +3213,7 @@ EFO:
 
 ;; Tests A against the characters that can start a format field: + - . = > #.
 ;; In: A = character
-;; Out: zero = set on a match, carry = clear only for #
+;; Out: zero = set on a match, carry = clear on a match of #
 COMP:
     CMP #'+'
     BEQ RT
@@ -3220,14 +3222,14 @@ COMP:
 
 ;; Tests A against . = > #.
 ;; In: A = character
-;; Out: zero = set on a match, carry = clear only for #
+;; Out: zero = set on a match, carry = clear on a match of #
 COM1:
     CMP #'.'
     BEQ RT
 
 ;; Tests A against = > #.
 ;; In: A = character
-;; Out: zero = set on a match, carry = clear only for #
+;; Out: zero = set on a match, carry = clear on a match of #
 COM2:
     CMP #'='
     BEQ RT

@@ -17,8 +17,8 @@ JBASIC_IRQ:
 
 ;; Warm start, reached through the JMP at $4003 (the address HARD_RESET leaves in the Kernal restart vector, so it
 ;; runs after RUN/STOP-RESTORE). It restores default I/O channels, reloads the MMU preconfiguration registers, halts
-;; moving sprites, silences and resets the sound variables and clears the run-time stack and string temporaries, then
-;; enables interrupts and goes to READY. Program, variables and the BASIC vectors are left alone.
+;; moving sprites, silences and resets the sound variables and resets the processor stack and the string temporaries
+;; (STKINI), then enables interrupts and goes to READY. Program, variables and the BASIC vectors are left alone.
 SOFT_RESET:
     JSR _CLRCH
     JSR INIT_MMU
@@ -458,8 +458,8 @@ CRUNCH:
 ;; Default CRUNCH. Numbers and quoted strings are copied unchanged, '?' becomes the PRINT token, characters with bit 7
 ;; set other than pi are deleted, the rest of a line after REM and the rest of a DATA statement are left alone, and
 ;; each keyword is replaced by its token: first the extended statement list (two-byte $FE tokens), then the extended
-;; function list ($CE tokens), then the one-byte list. Every scanned position is first offered to the IESCLK vector
-;; with carry set.
+;; function list ($CE tokens), then the one-byte list. Every scanned position outside digits and quotes is first
+;; offered to the IESCLK vector with carry set.
 NCRNCH:
     LDA TXTPTR
     PHA
@@ -617,9 +617,9 @@ KLOOP_SHIFT:
     BNE KLOOP_SHIFT
     RTS
 
-;; Searches a keyword list for the word at TXTPTR. A match ends where a list character with bit 7 set equals the text
-;; character, or where a text character equals the list character plus $80 (a shifted letter, the abbreviation form
-;; such as "dO" for DLOAD).
+;; Searches a keyword list for the word at TXTPTR. Characters that are equal keep the comparison going; a match ends
+;; where the text character minus the list character is $80: at the keyword's last character, which has bit 7 set in
+;; the list, or at a shifted letter in the text (the abbreviation form such as "dO" for DLOAD).
 ;; In: A = list address high, Y = list address low, TXTPTR = text
 ;; Out: carry = set if found, COUNT = $80 + index of the keyword in the list, Y = offset of the keyword's last
 ;; character in the text; carry clear if not found
@@ -1668,7 +1668,7 @@ NERROR_SAVE_LINE:
     JMP NEWSTT
 
 ;; Prints an untrapped error: restores the default input and output channels, returns the 40-column screen to text
-;; mode, prints "?", the message and " ERROR", resets the run-time stack and goes on to ERRFIN.
+;; mode, prints "?", the message and " ERROR", resets the processor stack (STKINI) and goes on to ERRFIN.
 ;; In: X = error number
 ERRISD:
     DEX
@@ -1820,10 +1820,10 @@ QDECT1_MOVE_DOWN:
     DEX
     BNE QDECT1_MOVE_DOWN
 
-;; Inserts the new line (unless only a number was typed, which just deletes): resets the run-time stack but leaves
-;; variables alone, checks room below MAX_MEM_0, moves the following text up, writes a dummy link, the line number and
-;; the tokenized text, relinks, resets TXTPTR and, with AUTO on, types the next line number (below 64000) into the
-;; keyboard buffer followed by a cursor-right.
+;; Inserts the new line (unless only a number was typed, which just deletes): resets the processor stack (STKINI) but
+;; leaves variables alone, checks room below MAX_MEM_0, moves the following text up, writes a dummy link, the line
+;; number and the tokenized text, relinks, resets TXTPTR and, with AUTO on, types the next line number (below 64000)
+;; into the keyboard buffer followed by a cursor-right.
 NODEL:
     JSR STKINI
     JSR LNKPRG

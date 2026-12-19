@@ -544,7 +544,7 @@ public sealed class C128DebugTargetTests
         Source(target, KernalStart).Should().EndWith("Kernal.asm");
         Source(target, 0xC000).Should().EndWith("ScreenEditor.asm");
         target.ReadArea(0x4000).Should().Be(C128MemoryArea.Basic);
-        Source(target, 0x4000).Should().NotBeNull("BASIC 7.0 is mapped");
+        Source(target, 0x4000).Should().Contain("Basic7", "BASIC 7.0 is mapped");
         target.ReadArea(0xB000).Should().Be(C128MemoryArea.Basic);
         Source(target, 0xB000).Should().EndWith("MachineLanguageMonitor.asm");
 
@@ -554,6 +554,13 @@ public sealed class C128DebugTargetTests
         z80.ReadArea(0).Should().Be(C128Z80MemoryArea.Bios);
         Source(z80, 0).Should().EndWith("Z80Bios.asm");
         z80.ReadArea(0x3000).Should().Be(C128Z80MemoryArea.Z80);
+        z80.Bank.AreaOf(0).Should().Be(C128Z80MemoryArea.Bios, "the bank's views follow the Z80's map");
+        z80.Bank.AreaOf(0x3000).Should().Be(C128Z80MemoryArea.Z80);
+        target.Machine.Bus.Write(0xFF00, 0x7E);
+        z80.ReadArea(0).Should().Be(C128Z80MemoryArea.Z80, "bank 1's RAM, CP/M's page zero");
+        z80.Bank.AreaOf(0).Should().Be(C128Z80MemoryArea.Z80);
+        Source(z80, 0).Should().BeNull();
+        target.Machine.Bus.Write(0xFF00, 0x3E);
         Source(target, 0x1000).Should().BeNull("bank 0's RAM");
 
         // C64 mode: the 64's sources, and none of the 128's.
@@ -564,6 +571,7 @@ public sealed class C128DebugTargetTests
         target.ReadArea(0xA000).Should().Be(C128MemoryArea.C64Basic);
         Source(target, 0xA000).Should().NotBeNull("the 64's BASIC");
         Source(target, 0xE000).Should().NotBeNull("BASIC goes on in the kernal's half");
+        Source(target, 0xC000).Should().BeNull("the 128's screen editor is not mapped in C64 mode");
 
         string? Source(IDebugMemory memory, uint address) =>
             debug.Position(memory, address)?.Chain[^1].Path;
@@ -655,7 +663,7 @@ public sealed class C128DebugTargetTests
 
     /// <summary>
     ///  After a reset the Z80 starts the machine from the BIOS ROM, and a breakpoint at a BIOS address in the bank
-    ///  <c>z80</c> stops there: the BIOS's first instruction jumps to <c>$003B</c>.
+    ///  <c>z80</c> stops there: the reset's jump at <c>$0005</c> goes to the BIOS's START at <c>$003B</c>.
     /// </summary>
     [TestMethod]
     public void BreakpointInTheBiosStops()
@@ -766,8 +774,9 @@ public sealed class C128DebugTargetTests
             for (int stops = 0; ; stops++)
             {
                 stops.Should().BeLessThan(20, "CP/M calls BDOS");
+                // Booting CP/M is some 40 million cycles, which a loaded test machine can take minutes over.
                 client.Request("continue", new() { ["threadId"] = 1 });
-                JsonObject stopped = client.Event("stopped");
+                JsonObject stopped = client.Event("stopped", TimeSpan.FromMinutes(3));
                 stopped.String("reason").Should().Be("instruction breakpoint");
                 JsonArray threads = client.Request("threads", [])["threads"] as JsonArray ?? [];
                 JsonObject thread = threads.OfType<JsonObject>().Single(entry => entry.String("name") == "C128 Z80");

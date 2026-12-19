@@ -488,11 +488,13 @@ internal sealed partial class DebugSession
         };
     }
 
-    // An area as a sentence names it: the label of a bank that is that area alone, such as slot 6 ROM (Disk II boot);
-    // else its own name in words, such as main language card, as a bank of several areas names them all.
+    // An area as a sentence names it: the label of a bank that is that area alone, such as slot 6 ROM (Disk II boot),
+    // or one whose areas follow a map, such as the 128's Z80's memory; else its own name in words, such as main
+    // language card, as a bank of several areas names them all.
     private string AreaName(Enum area)
     {
-        if (Target.Banks.FirstOrDefault(bank => bank.Areas.Count == 1 && bank.Areas[0].Equals(area)) is { } owner)
+        if (Target.Banks.FirstOrDefault(bank => (bank.Areas.Count == 1 || bank.AreaAt is not null)
+            && bank.Areas.Contains(area)) is { } owner)
         {
             string text = owner.Label;
             return text.Length > 1 && char.IsLower(text[1]) ? char.ToLowerInvariant(text[0]) + text[1..] : text;

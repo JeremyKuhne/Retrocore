@@ -833,8 +833,8 @@ media writers can go alongside them, each in its own change.
    target, grown out of the adventure's console layer. As built on 2026-12-18: `<rc.inc>` on the 6502 machines (the
    Apple-1, the Apple II family, the PET, the 64, the VIC-20 and the BBC Micro), through each one's ROM or system
    console ([the SDK's README](../../sdk/1/README.md#portable-macros)), with `sample/portable` building and testing one
-   program on twelve targets; then on the Z80 machines, the TRS-80 under Level II, LDOS and TRSDOS 6 and CP/M on any
-   machine, with `sample/portable-z80`; the Apple III and the Color Computer are next.
+   program on twelve targets; then on the Z80 machines, the TRS-80 under Level II, LDOS and TRSDOS 6 and CP/M on the Z80
+   machines, with `sample/portable-z80`; the Apple III and the Color Computer are next.
 9. **BASIC sources**, which load routines the same project assembles.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`

@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The portable macros' routines under CP/M: the BDOS's console, on every machine that runs CP/M
+;; The portable macros' routines under CP/M: the BDOS's console, on every Z80 machine that runs CP/M
 ;;
 ;; `rc/z80.inc` includes it inside <Rc> on a `cpm` target. CP/M owns the console, so the routines are the
 ;; environment's, not a machine's: they write and read through the BDOS, which ends a line with a Return and a line
@@ -115,10 +115,19 @@ LineBlock:
     LD A,LINE_FEED
     CALL WriteCharacter
 
-    ; The characters go to the program's buffer.
+    ; The characters go to the program's buffer, as many as it has room for: with a maximum of 0, the BDOS still
+    ; takes a character.
+    LD A,[LineRoom]
+    LD C,A
     LD A,[LineBlock + ConsoleBuffer::LENGTH]
+    CP C
+    JR C,Fits
+    LD A,C
+
+    Fits:
     LD C,A
     LD B,0
+    PUSH AF
     OR A
     JR Z,Copied
     LD HL,LineBlock + ConsoleBuffer::CHARACTERS
@@ -126,7 +135,7 @@ LineBlock:
     LDIR
 
     Copied:
-    LD A,[LineBlock + ConsoleBuffer::LENGTH]
+    POP AF
     CALL EndLine
     POP IY
     POP IX

@@ -22,7 +22,7 @@
 ;; | `rc_cls` | Clears the screen, the cursor at its top left (on the Apple-1 and some CP/M machines, bottom left). |
 ;; | `rc_exit` | Ends the program as its environment ends one. It never comes back to the program. |
 ;;
-;; Each keeps every register but A and the flags: on the Z80 BC, DE, HL, IX and IY.
+;; Each keeps every register but A and the flags: X and Y on the 6502, BC, DE, HL, IX and IY on the Z80.
 
 .ifndef RC_INC
 

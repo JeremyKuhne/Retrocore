@@ -69,11 +69,12 @@ a test checks that each is at its label's address.
 ## Portable macros
 
 `<rc.inc>` gives a console and an ending that the same source can use on every target it is built for. It includes
-the target's `<environment.inc>`, and its `<machine.inc>` where the routines use it, and assembles the routines its macros call once a build, however
-many of the project's sources include it, into the program's CODE, RODATA and BSS sections. Each target's routines
-use its ROM's or its system's own console, so a line is edited as the machine edits one. Characters are ASCII, and
-`RC_NEWLINE` ends a line. Only letters are converted: on the Commodores, the Apple-1 and the Apple II Plus, some of
-ASCII's other characters from `\` up show as the machine's own characters for those codes.
+the target's `<environment.inc>`, and its `<machine.inc>` where the routines use it, and assembles the routines its
+macros call once a build, however many of the project's sources include it, into the program's CODE, RODATA and BSS
+sections. Each target's routines use its ROM's or its system's own console, so a line is edited as the machine edits
+one. Characters are ASCII, and `RC_NEWLINE` ends a line. Only letters are converted: on the Commodores, the Apple-1
+and the Apple II Plus, some of ASCII's other characters from `\` up show as the machine's own characters for those
+codes.
 
 | Macro | What it does |
 | --- | --- |
@@ -99,7 +100,7 @@ the environment starts the program at its first byte, as `cpm` does, the program
 | PET, 64, VIC-20 | Through the kernal's screen editor; a line is read from where the cursor is, as `INPUT` reads one. In the character set of capitals and graphics, which they start in, lowercase shows as capitals and keys give capitals; the business PET starts in the set with lowercase, and the routines swap each letter's case to PETSCII's and back. |
 | BBC Micro | Through OSASCI and OSRDCH. A line is read with OSWORD 0; Escape ends it empty. `rc_getkey` gives Escape as `$1B`. |
 | TRS-80 | Through Level II's documented calls, under Level II and LDOS on the Model III, or TRSDOS 6's SVCs on the Model 4 and 4P. A line is read with the ROM's line input or `@KEYIN`: the left arrow rubs out, and BREAK ends it empty. The Model I's ROM shows lowercase as capitals. `rc_exit` goes to Level II's READY, LDOS's exit or `@EXIT`. |
-| CP/M | Through the BDOS, on every CP/M machine: `RC_NEWLINE` writes a Return and a line feed, a key is read with function 6 and a line with function 10. CP/M has no call that clears the screen, so `rc_cls` writes the Kaypro II's clear and on other machines a screen of new lines, which leaves the cursor at the bottom left. `rc_exit` warm boots. |
+| CP/M | Through the BDOS, on every Z80 CP/M machine: `RC_NEWLINE` writes a Return and a line feed, a key is read with function 6 and a line with function 10. CP/M has no call that clears the screen, so `rc_cls` writes the Kaypro II's clear and on other machines a screen of new lines, which leaves the cursor at the bottom left. `rc_exit` warm boots. |
 
 `rc_exit` waits for good in `bare`, as there is no system to go back to. Under `basic` and `dfs`, whose `SYS` and `*RUN`
 call the program as a subroutine, it returns from that call, so it must be used where the stack is as the program's

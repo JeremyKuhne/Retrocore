@@ -3,7 +3,7 @@
 ;; this folder gives
 ;;
 ;; <rc.inc> includes it on a Z80 target, once a build. It defines the macros and the line buffer's bookkeeping that
-;; every target's <Rc::GetLine> shares, then includes the target's routines: CP/M's on every machine that runs it,
+;; every target's <Rc::GetLine> shares, then includes the target's routines: CP/M's on every Z80 machine that runs it,
 ;; whose console is the system's, and otherwise the machine's.
 
 ;; Writes a character.

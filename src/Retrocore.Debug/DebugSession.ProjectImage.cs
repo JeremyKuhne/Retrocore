@@ -448,10 +448,12 @@ internal sealed partial class DebugSession
     // Boots a TRS-80 from a level2 target's SYSTEM tape in its cassette recorder, as a user would: the Model III's
     // Cass? answered L, for the tape's 500 baud, MEMORY SIZE? (or MEM SIZE?) with Return, SYSTEM at BASIC's READY, the
     // tape's name at the *? prompt, and once the program is in memory and the prompt is back, a bare /, which jumps to
-    // the tape's entry. A fast load runs the tape in the target's slices (fastTape), as the load is most of a minute of
+    // the tape's entry; with a BASIC entry, MEMORY SIZE? is answered below the program, and BREAK at the *? prompt,
+    // CLOAD and RUN follow instead (Level2Environment). A fast load runs the tape in the target's slices (fastTape), as the load is most of a minute of
     // the machine's time for each 3K the program has. A skipped one runs the same way until the tape could have played
     // the name, then a cycle at a time, and once the ROM has matched the name, the transfer Trs80TapeSkip prepared
-    // completes if it verified the ROM and the tape; otherwise it loads as fast.
+    // completes if it verified the ROM and the tape; otherwise, as for a tape with BASIC programs after the program,
+    // it loads as fast.
     private void BootLevel2(
         TargetBuild build, Machines.Trs80.Trs80CassetteDrive deck, bool model3, byte[] bytes, string label, Action<int> fastTape)
     {
@@ -475,8 +477,9 @@ internal sealed partial class DebugSession
         }
 
         // Level II 1.2 asks MEMORY SIZE?, 1.3 MEM SIZE?, and the Model III Memory Size?.
+        // With a BASIC entry, BASIC keeps below the program, which it calls.
         RunUntil(build, () => Trs80ScreenShows(model3 ? "Size?" : "SIZE?"), "the MEMORY SIZE? question", limit, ref used);
-        Type("\r");
+        Type(target.BasicEntry is null ? "\r" : $"{start - 1}\r");
         RunUntil(build, () => Trs80ScreenShows("READY"), "BASIC's READY prompt", limit, ref used);
         Type("SYSTEM\r");
         RunUntil(build, () => Trs80ScreenCount("*?") == 1, "SYSTEM's *? prompt", limit, ref used);
@@ -503,7 +506,43 @@ internal sealed partial class DebugSession
             mode == MediaSpeed.Normal ? null : fastTape);
 
         RecordImageLoad(tape: true, mode, deck.Id, skipped, before, began);
-        Type("/\r");
+        if (target.BasicEntry is { } basicEntry)
+        {
+            // BREAK leaves SYSTEM for BASIC, which CLOADs the entry, next on the tape, and RUNs it once it is in. On
+            // the Model III, SYSTEM's BREAK goes to $06CC, which returns through the loader's fresh stack and restarts
+            // the machine, so the launch answers its questions again; the program stays in memory.
+            Type("\u0001");
+            if (model3)
+            {
+                RunUntil(build, () => Trs80ScreenShows("Cass?") && !Trs80ScreenShows("READY"), "the Model III's Cass? question again", limit, ref used);
+                Type("L");
+                RunUntil(build, () => Trs80ScreenShows("Size?"), "the MEMORY SIZE? question again", limit, ref used);
+                Type($"{start - 1}\r");
+                RunUntil(build, () => Trs80ScreenShows("READY"), "BASIC's READY prompt after the restart", limit, ref used);
+            }
+            else
+            {
+                RunUntil(build, () => Trs80ScreenCount("READY") == 2, "BASIC's READY prompt after SYSTEM", limit, ref used);
+            }
+
+            int basicStart = Level2Environment.BasicStart(target);
+            byte[] basic = Level2Environment.BasicProgram(target, basicEntry).ToImage(address: basicStart);
+            Type($"CLOAD\"{Level2Environment.BasicName(basicEntry)}\"\r");
+            RunUntil(
+                build,
+                () => deck.Activity == Machines.Devices.DeviceActivity.Idle && Loaded(basicStart, basic),
+                "the BASIC program loaded",
+                limit,
+                ref used,
+                fastTape: mode == MediaSpeed.Normal ? null : fastTape);
+
+            Type("RUN\r");
+        }
+        else
+        {
+            Type("/\r");
+        }
+
         RunToEntry(build, limit - used);
     }
 

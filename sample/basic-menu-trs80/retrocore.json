@@ -1,0 +1,18 @@
+// A BASIC program that calls the routine the same project assembles, on the TRS-80 Model I's and Model III's Level II
+// tapes: SYSTEM loads the program at $7000, under which MEMORY SIZE keeps BASIC, then CLOAD"M" loads menu.bas, the
+// next file on the tape, as M, and RUN starts it; it calls the program through USR. `retrocore test` plays the
+// transcripts in tests/ on each.
+{
+  "sdk": "1",
+  "name": "stars",
+  "cpu": "z80",
+  "sources": [
+    { "path": "src/*.s" },
+    { "path": "menu.bas", "kind": "basic" }
+  ],
+  "entry": "menu.bas",
+  "targets": {
+    "model1": { "machine": "trs80-model1-level2", "environment": "level2", "memoryMap": { "load": "$7000" } },
+    "model3": { "machine": "trs80-model3", "environment": "level2", "memoryMap": { "load": "$7000" } }
+  }
+}

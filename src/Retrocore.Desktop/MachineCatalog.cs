@@ -491,7 +491,7 @@ internal static class MachineCatalog
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk"], [], [], []),
-        ["ti99-4a"] = new([], [], [], []),
+        ["ti99-4a"] = new([], [], ["rpk", "bin"], []),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
@@ -601,6 +601,7 @@ internal static class MachineCatalog
                 "colecovision" => "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once",
                 "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
+                "ti99-4a" => "Plugs it in the cartridge port: a standard .rpk, or a ROM image of up to 8 KB at >6000",
                 _ => "Plugs it into the cartridge slot",
             };
 

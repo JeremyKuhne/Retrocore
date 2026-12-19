@@ -31,8 +31,8 @@ namespace Retrocore.Hosting.Project;
 /// <param name="Cpu">
 ///  The CPU a project's code for the machine is assembled for, or null for a machine no project targets: the Xerox
 ///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble,
-///  and the TI-99/4A, whose only RAM is the scratchpad its console ROM uses until the memory expansion and cartridges
-///  come.
+///  and the TI-99/4A, whose only RAM is the scratchpad its console ROM uses until the memory expansion and RAM
+///  cartridges come.
 /// </param>
 /// <param name="LoadAddress">
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load

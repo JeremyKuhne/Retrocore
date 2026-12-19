@@ -100,6 +100,9 @@ export function runChoices(machine: Machine): RunChoice[] {
             case "atari800":
                 detail = "Plugs it into the left slot in place of BASIC";
                 break;
+            case "ti99-4a":
+                detail = "Plugs it in the cartridge port: a standard .rpk, or a ROM image of up to 8 KB at >6000";
+                break;
         }
         choices.push({ kind: "cartridge", label: "A cartridge", detail, extensions: machine.cartridgeFormats });
     }

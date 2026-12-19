@@ -212,6 +212,11 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     public Ti99Keyboard? Keyboard { get; set; }
 
     /// <summary>
+    ///  Gets or sets the cassette interface, told when the tape input's CRU bit is read, or null for none.
+    /// </summary>
+    public Ti99Cassette? Cassette { get; set; }
+
+    /// <summary>
     ///  Gets or sets what is plugged into the I/O port, or null for nothing.
     /// </summary>
     public ITi99IoPort? IoPort { get; set; }
@@ -322,6 +327,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         if (bitAddress < PsiBits)
         {
             Keyboard?.Apply(Psi);
+            if (select == Ti99Cassette.InputBit) { Cassette?.InputRead(Psi); }
             return Psi.ReadBit(select);
         }
 

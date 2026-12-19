@@ -99,7 +99,8 @@ public sealed class Ti99Console
     {
         Bus = new(rom, new Tms9918(video), new Sn76489(), new Tms9901(), groms)
         {
-            Keyboard = Keyboard
+            Keyboard = Keyboard,
+            Cassette = Cassette
         };
 
         Processor = new(Bus);

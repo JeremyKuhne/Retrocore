@@ -32,6 +32,14 @@ namespace Retrocore.Machines.Ti99;
 ///   Each deck moves by the clocks of the processor's step at the levels the ports had before it, and the input is
 ///   set for the next.
 ///  </para>
+///  <para>
+///   The console leaves both motors on while no cassette I/O goes on [6 App. I], so a tape that played whenever its
+///   motor ran would run out during the menus; on a real recorder the user presses PLAY when the cassette routine
+///   asks. This model presses it for them: a tape put in to play waits, PLAY up, until the console first reads the
+///   tape input (<see cref="InputBit"/>, by any instruction) with that recorder's motor running, which it takes to be
+///   the cassette routine reading; that nothing else reads the bit is to be checked with the console ROMs. PLAY then
+///   stays down, as a recorder's key does. Recording starts at once.
+///  </para>
 /// </remarks>
 public sealed class Ti99Cassette
 {
@@ -59,6 +67,11 @@ public sealed class Ti99Cassette
     ///  The port of the tape input (CRU bit 27).
     /// </summary>
     public const int InputPort = 11;
+
+    /// <summary>
+    ///  The tape input's CRU bit.
+    /// </summary>
+    public const int InputBit = 16 + InputPort;
 
     // How loud the gated input is in the console's sound, on the sound chip's scale of 0 to 1; added to the chip's
     // output, the mix can pass that scale, and the audio's clamp then limits it.
@@ -118,6 +131,19 @@ public sealed class Ti99Cassette
     }
 
     /// <summary>
+    ///  Presses PLAY on each recorder whose tape waits for it and whose motor runs, as the console reads the tape
+    ///  input, and sets P11 to what the read then sees.
+    /// </summary>
+    /// <param name="psi">The 9901.</param>
+    internal void InputRead(Tms9901 psi)
+    {
+        if (_cs1Motor) { Cs1.PressPlay(); }
+        if (_cs2Motor) { Cs2.PressPlay(); }
+        Input = Playing()?.Input ?? true;
+        psi.SetPortPin(InputPort, Input);
+    }
+
+    /// <summary>
     ///  Takes the ports' levels and sets the tape input on P11, without moving the tapes.
     /// </summary>
     /// <param name="psi">The 9901.</param>
@@ -134,8 +160,8 @@ public sealed class Ti99Cassette
     // The deck whose recording reaches MAG IN.
     private Ti99TapeDeck? Playing()
     {
-        if (_cs1Motor && Cs1.Mode == TapeMode.Playing) { return Cs1; }
-        return _cs2Motor && Cs2.Mode == TapeMode.Playing ? Cs2 : null;
+        if (_cs1Motor && Cs1.Mode == TapeMode.Playing && Cs1.PlayDown) { return Cs1; }
+        return _cs2Motor && Cs2.Mode == TapeMode.Playing && Cs2.PlayDown ? Cs2 : null;
     }
 
     // Whether a port is an output driven high.

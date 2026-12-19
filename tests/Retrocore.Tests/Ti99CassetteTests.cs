@@ -76,6 +76,14 @@ public class Ti99CassetteTests
         psi.WriteBit(PortBit + Ti99Cassette.Cs2MotorPort, value: true);
         psi.WriteBit(PortBit + Ti99Cassette.AudioGatePort, value: true);
         cassette.Sample(psi);
+
+        // The tape waits with PLAY up, still at its start, until the console reads the input with the motor running.
+        cassette.Advance(30_000, psi);
+        cassette.Cs2.PlayDown.Should().BeFalse();
+        cassette.Cs2.Position.Should().Be(0);
+        cassette.Heard.Should().Be(0, "nothing plays yet");
+        cassette.InputRead(psi);
+        cassette.Cs2.PlayDown.Should().BeTrue();
         List<bool> levels = [];
         for (long clocks = 0; clocks < 54_000; clocks += Step)
         {
@@ -110,5 +118,35 @@ public class Ti99CassetteTests
         cassette.Advance(300_000, psi);
         cassette.Cs2.AtEnd.Should().BeTrue();
         cassette.Input.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  On the console, a tape put in to play waits until a CRU read of bit 27, or a mirror of it, with its motor
+    ///  running presses PLAY; a read with the motor stopped, or past the 9901's bits, presses nothing.
+    /// </summary>
+    [TestMethod]
+    public void TheConsolesReadOfTheInputPressesPlay()
+    {
+        // A ROM whose RESET vector loops: WP >8300, PC >0004, where JMP $ waits.
+        byte[] rom = new byte[0x2000];
+        rom[0] = 0x83;
+        rom[3] = 0x04;
+        rom[4] = 0x10;
+        rom[5] = 0xFF;
+        Ti99Console console = new(rom, []);
+        console.Cassette.Cs1.Play(new WaveTape(WaveFile.Create(samples: 10, rate: 44_100)));
+        console.Step();
+
+        console.Bus.ReadCru(Ti99Cassette.InputBit);
+        console.Cassette.Cs1.PlayDown.Should().BeFalse("CS1's motor is stopped");
+
+        console.Bus.WriteCru(PortBit + Ti99Cassette.Cs1MotorPort, value: true);
+        console.Step();
+        console.Cassette.Cs1Motor.Should().BeTrue();
+        console.Cassette.Cs1.PlayDown.Should().BeFalse("nothing has read the input yet");
+        console.Bus.ReadCru(Ti99Cassette.InputBit + 0x200);
+        console.Cassette.Cs1.PlayDown.Should().BeFalse("bit >200 + 27 is past the 9901's mirrors, on the I/O port");
+        console.Bus.ReadCru(Ti99Cassette.InputBit + 32);
+        console.Cassette.Cs1.PlayDown.Should().BeTrue("the 9901's 32 bits repeat through >0000->03FE");
     }
 }

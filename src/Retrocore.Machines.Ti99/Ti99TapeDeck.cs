@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Ti99;
 
 /// <summary>
 ///  A cassette recorder on the TI-99/4A's cable, CS1's or CS2's: it plays a recording into the console or records
-///  the console's tape output, moving only while the console runs its motor.
+///  the console's tape output, moving only while the console runs its motor (and, to play, PLAY is down).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -46,6 +46,11 @@ public sealed class Ti99TapeDeck
     public TapeMode Mode { get; private set; }
 
     /// <summary>
+    ///  Gets whether PLAY is down: a tape put in to play waits with it up, not moving, until <see cref="PressPlay"/>.
+    /// </summary>
+    public bool PlayDown { get; private set; }
+
+    /// <summary>
     ///  Gets the level the playing recording gives the comparator now; past its end it rests high, as with none.
     /// </summary>
     public bool Input { get; private set; } = true;
@@ -64,7 +69,7 @@ public sealed class Ti99TapeDeck
     private long Frame => (long)((Int128)_clocks * _rate / Ti99Console.ProcessorHz);
 
     /// <summary>
-    ///  Starts playing a recording from its start.
+    ///  Puts in a recording to play from its start, with PLAY up.
     /// </summary>
     /// <param name="recording">The recording.</param>
     public void Play(WaveTape recording)
@@ -75,6 +80,15 @@ public sealed class Ti99TapeDeck
         _frames = recording.Frames;
         _rate = recording.SampleRate;
         Mode = TapeMode.Playing;
+    }
+
+    /// <summary>
+    ///  Presses PLAY, if a recording waits for it.
+    /// </summary>
+    public void PressPlay()
+    {
+        if (Mode != TapeMode.Playing || PlayDown) { return; }
+        PlayDown = true;
         Update();
     }
 
@@ -93,6 +107,7 @@ public sealed class Ti99TapeDeck
     public void Stop()
     {
         Mode = TapeMode.Stopped;
+        PlayDown = false;
         _levels = [];
         _frames = 0;
         _rate = 0;
@@ -119,7 +134,8 @@ public sealed class Ti99TapeDeck
     }
 
     /// <summary>
-    ///  Moves the tape on while its motor runs: a recording plays on, or the tape output's level is recorded.
+    ///  Moves the tape on while its motor runs: a recording plays on, once PLAY is down, or the tape output's level is
+    ///  recorded.
     /// </summary>
     /// <param name="clocks">The processor clocks that passed.</param>
     /// <param name="output">
@@ -131,6 +147,7 @@ public sealed class Ti99TapeDeck
         if (Mode == TapeMode.Stopped || clocks <= 0) { return; }
         if (Mode == TapeMode.Playing)
         {
+            if (!PlayDown) { return; }
             _clocks += clocks;
             Update();
             return;

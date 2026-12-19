@@ -134,7 +134,8 @@ internal sealed class DfsEnvironment : TargetEnvironment
     ///  The program and data files, as the disk holds them, and the disk with them and its <c>!BOOT</c>.
     /// </returns>
     /// <exception cref="ProjectException">
-    ///  A file's name is not a DFS name, two files share a name, or the files do not fit on the disk.
+    ///  A file's name is not a DFS name, two files share a name, or the files do not fit on the disk; or a BASIC source
+    ///  does not read as BBC BASIC, has a line too long for SAVE's format, or leaves its variables too little room.
     /// </exception>
     /// <exception cref="IOException">A file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">A file cannot be read.</exception>

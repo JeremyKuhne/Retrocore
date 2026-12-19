@@ -228,7 +228,8 @@ public class Ti99DebugTargetTests
 
     /// <summary>
     ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, which holds its own GROMs, so <c>cartridgeGroms</c>
-    ///  is refused beside it; a package the launch can't read is refused with its path.
+    ///  is refused beside it, as is a package given as <c>cartridgeGroms</c>; a package the launch can't read is
+    ///  refused with its path.
     /// </summary>
     [TestMethod]
     public void LaunchesACartridgePackage()
@@ -259,7 +260,7 @@ public class Ti99DebugTargetTests
                 ["cartridgeGroms"] = package
             });
 
-            both.Should().Throw<ArgumentException>().WithMessage("*leave cartridgeGroms out*");
+            both.Should().Throw<ArgumentException>().WithMessage("*not cartridgeGroms*");
 
             string paged = Path.Join(folder, "paged.rpk");
             File.WriteAllBytes(paged, Ti99CartridgePackageTests.Package(
@@ -267,7 +268,18 @@ public class Ti99DebugTargetTests
                 ("c.bin", [0])));
 
             Action unread = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridge"] = paged });
-            unread.Should().Throw<ArgumentException>().WithMessage("*paged.rpk*\"paged\"*");
+            unread.Should().Throw<ArgumentException>().WithMessage("*paged.rpk cannot be loaded*\"paged\"*");
+
+            string rom = Path.Join(folder, "game.bin");
+            File.WriteAllBytes(rom, [0x04, 0x5B]);
+            Action twice = () => Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["cartridge"] = package,
+                ["cartridgeGroms"] = rom
+            });
+
+            twice.Should().Throw<ArgumentException>().WithMessage("*leave cartridgeGroms out*");
         }
         finally
         {

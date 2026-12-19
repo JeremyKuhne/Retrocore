@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace Retrocore.Machines.Ti99;
@@ -30,6 +31,10 @@ public static class Ti99CartridgePackage
     /// </summary>
     public const string Layout = "layout.xml";
 
+    // The most bytes read of the layout and of a dump: a dump is at most the GROMs' 40 KB of space.
+    private const int LayoutLimit = 0x10000;
+    private const int DumpLimit = Ti99Cartridge.MaximumGroms * Chips.Tmc0430.Space;
+
     /// <summary>
     ///  Gets whether bytes are a ZIP archive, as a package is, by its local file header's signature.
     /// </summary>
@@ -50,13 +55,20 @@ public static class Ti99CartridgePackage
     {
         ArgumentNullException.ThrowIfNull(bytes);
         using ZipArchive archive = new(new MemoryStream(bytes, writable: false), ZipArchiveMode.Read);
-        ZipArchiveEntry entry = archive.GetEntry(Layout)
-            ?? throw new InvalidDataException($"The cartridge package has no {Layout}.");
+        ZipArchiveEntry entry = Entry(archive, Layout)
+            ?? throw new InvalidDataException(
+                $"The cartridge package has no {Layout}; a ZIP of dumps alone, as MAME's software list has, "
+                    + "isn't read.");
 
         XElement root;
-        using (Stream stream = entry.Open())
+        try
         {
-            root = XDocument.Load(stream).Root ?? throw new InvalidDataException($"{Layout} is empty.");
+            root = XDocument.Load(new MemoryStream(Contents(entry, LayoutLimit))).Root
+                ?? throw new InvalidDataException($"{Layout} is empty.");
+        }
+        catch (XmlException exception)
+        {
+            throw new InvalidDataException($"{Layout} is not well-formed XML: {exception.Message}", exception);
         }
 
         if (root.Name.LocalName != "romset")
@@ -71,35 +83,38 @@ public static class Ti99CartridgePackage
         if (type != "standard")
         {
             throw new InvalidDataException(
-                $"The cartridge's board is \"{type}\"; only the standard board, ROM and GROMs, is supported yet.");
+                $"The cartridge's board is \"{type}\"; only the standard board, ROM and GROMs, is read so far.");
         }
 
-        byte[] rom = [], groms = [];
+        byte[]? rom = null, groms = null;
         foreach (XElement socket in pcb.Elements("socket"))
         {
-            string id = (string?)socket.Attribute("id") ?? "";
-            string uses = (string?)socket.Attribute("uses") ?? "";
-            byte[] dump = Dump(archive, root, uses);
-            switch (id)
+            string id = Attribute(socket, "id");
+            if (id is not ("rom_socket" or "grom_socket"))
             {
-                case "rom_socket":
-                    rom = dump;
-                    break;
-                case "grom_socket":
-                    groms = dump;
-                    break;
-                default:
-                    throw new InvalidDataException($"The standard board has no socket \"{id}\".");
+                throw new InvalidDataException($"The standard board has no socket \"{id}\".");
             }
+
+            if ((id == "rom_socket" ? rom : groms) is not null)
+            {
+                throw new InvalidDataException($"{Layout} fills the socket \"{id}\" twice.");
+            }
+
+            byte[] dump = Dump(archive, root, Attribute(socket, "uses"));
+            if (id == "rom_socket") { rom = dump; } else { groms = dump; }
         }
 
         try
         {
-            return new Ti99Cartridge(rom, groms);
+            return new Ti99Cartridge(rom ?? [], groms ?? []);
         }
         catch (ArgumentException exception)
         {
-            throw new InvalidDataException(exception.Message, exception);
+            string message = exception.ParamName is { } name
+                ? exception.Message.Replace($" (Parameter '{name}')", "", StringComparison.Ordinal)
+                : exception.Message;
+
+            throw new InvalidDataException(message, exception);
         }
     }
 
@@ -110,9 +125,33 @@ public static class Ti99CartridgePackage
         XElement rom = roms.FirstOrDefault(element => (string?)element.Attribute("id") == resource)
             ?? throw new InvalidDataException($"{Layout} has no <rom> resource \"{resource}\".");
 
-        string file = (string?)rom.Attribute("file") ?? "";
-        ZipArchiveEntry entry = archive.GetEntry(file)
+        string file = Attribute(rom, "file");
+        ZipArchiveEntry entry = Entry(archive, file)
             ?? throw new InvalidDataException($"The cartridge package has no {file}, which {Layout} names.");
+
+        return Contents(entry, DumpLimit);
+    }
+
+    // An attribute the layout needs.
+    private static string Attribute(XElement element, string name) =>
+        (string?)element.Attribute(name)
+            ?? throw new InvalidDataException($"{Layout}'s <{element.Name.LocalName}> has no {name} attribute.");
+
+    // A file in the package by its name, or failing that by its name in any case, as packages made on systems that
+    // ignore case may spell it.
+    private static ZipArchiveEntry? Entry(ZipArchive archive, string name) =>
+        archive.GetEntry(name)
+            ?? archive.Entries.FirstOrDefault(
+                entry => string.Equals(entry.FullName, name, StringComparison.OrdinalIgnoreCase));
+
+    // A file's bytes, refused past a limit before any is read.
+    private static byte[] Contents(ZipArchiveEntry entry, int limit)
+    {
+        if (entry.Length > limit)
+        {
+            throw new InvalidDataException(
+                $"{entry.FullName} is {entry.Length:N0} bytes, more than a cartridge holds.");
+        }
 
         using Stream stream = entry.Open();
         using MemoryStream copy = new();

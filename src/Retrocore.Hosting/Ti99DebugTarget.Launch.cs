@@ -36,7 +36,7 @@ internal sealed partial class Ti99DebugTarget
     ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):
     ///   <c>cartridge</c> the ROM's from <c>&gt;6000</c>, and <c>cartridgeGroms</c> the GROMs' from
     ///   G<c>&gt;6000</c>, 8 KB of space per GROM. Either may be left out. <c>cartridge</c> may instead be a
-    ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which holds both.
+    ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which holds the ROM and the GROMs it has.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -72,8 +72,13 @@ internal sealed partial class Ti99DebugTarget
     // The cartridge from a package, or from its ROM's and GROMs' images.
     private static Ti99Cartridge Cartridge(string? path, string? groms)
     {
-        byte[] bytes = Image(path);
-        if (!Ti99CartridgePackage.IsPackage(bytes)) { return new Ti99Cartridge(bytes, Image(groms)); }
+        byte[] bytes = Image(path), gromBytes = Image(groms);
+        if (Ti99CartridgePackage.IsPackage(gromBytes))
+        {
+            throw new ArgumentException("A .rpk package goes in cartridge, not cartridgeGroms.");
+        }
+
+        if (!Ti99CartridgePackage.IsPackage(bytes)) { return new Ti99Cartridge(bytes, gromBytes); }
         if (groms is not null)
         {
             throw new ArgumentException("A .rpk package holds its own GROMs: leave cartridgeGroms out.");
@@ -85,7 +90,7 @@ internal sealed partial class Ti99DebugTarget
         }
         catch (InvalidDataException exception)
         {
-            throw new ArgumentException($"{path}: {exception.Message}", exception);
+            throw new ArgumentException($"The cartridge {path} cannot be loaded: {exception.Message}", exception);
         }
     }
 
@@ -94,7 +99,14 @@ internal sealed partial class Ti99DebugTarget
     {
         if (path is null) { return []; }
         if (!File.Exists(path)) { throw new ArgumentException($"The cartridge image {path} doesn't exist."); }
-        return File.ReadAllBytes(path);
+        try
+        {
+            return File.ReadAllBytes(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new ArgumentException($"The cartridge {path} cannot be loaded: {exception.Message}", exception);
+        }
     }
 
     /// <summary>

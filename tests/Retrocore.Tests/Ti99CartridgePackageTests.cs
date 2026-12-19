@@ -49,6 +49,12 @@ public class Ti99CartridgePackageTests
         Ti99Cartridge cartridge = Ti99CartridgePackage.Read(package);
         cartridge.Rom.IsEmpty.Should().BeTrue();
         cartridge.Groms.Should().ContainSingle();
+
+        byte[] upper = Package(
+            Layout("standard", ("gromimage", "ED-ASSMG.BIN", "grom_socket")),
+            ("ed-assmg.bin", new byte[Tmc0430.Size]));
+
+        Ti99CartridgePackage.Read(upper).Groms.Should().ContainSingle("a name in another case still finds its file");
     }
 
     /// <summary>
@@ -68,8 +74,15 @@ public class Ti99CartridgePackageTests
         Refused(Package(Layout("standard", ("r", "c.bin", "rom_socket")))).Should().Match("*no c.bin*");
         string ram = Refused(Package(Layout("standard", ("r", "c.bin", "ram_socket")), ("c.bin", [0])));
         ram.Should().Match("*no socket \"ram_socket\"*");
+        Refused(Package(layout: "<romset>")).Should().Match("*not well-formed*");
+        string twice = Refused(Package(
+            Layout("standard", ("a", "c.bin", "rom_socket"), ("b", "c.bin", "rom_socket")),
+            ("c.bin", [0])));
+
+        twice.Should().Match("*\"rom_socket\" twice*");
         string big = Refused(Package(Layout("standard", ("r", "c.bin", "rom_socket")), ("c.bin", new byte[0x2001])));
         big.Should().Match("*8 KB*");
+        big.Should().NotContain("Parameter");
     }
 
     // The message the package is refused with.

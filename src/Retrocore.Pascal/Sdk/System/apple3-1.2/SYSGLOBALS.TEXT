@@ -80,6 +80,7 @@ VAR
       above 400 whatever key ends the wait.
       Also: ALTMODE (UCSD20) *)
   EscapeKey: CHAR;
+
   (** There is a work code file, which the Compiler does not use.
       Also: GOTCODE (UCSD20) *)
   HaveCodeFile: INTEGER;

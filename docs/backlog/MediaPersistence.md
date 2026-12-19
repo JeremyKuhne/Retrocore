@@ -426,8 +426,8 @@ Several processes use it at once (the debug host, the language server, the stand
   thinning already under way deleted;
 - a reader that finds a manifest whose chunks are gone reports it rather than failing; a chunk of the wrong length is
   told as gone, and one with the wrong bytes is found as its version is read back, which then fails saying so;
-- the store is not guarded against links, clock changes or other software in it (removed 2026-12-19), and a damaged
-  chunk is not put right by adding its snapshot again;
+- the store is not guarded against links, clock changes or other software in it (removed 2026-12-19); adding a
+  snapshot again writes a chunk that is gone or of the wrong length, but one of its length with wrong bytes stays;
 - the off machine reads the history but never adds to it.
 
 ### Thinning

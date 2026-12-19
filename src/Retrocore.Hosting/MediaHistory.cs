@@ -748,8 +748,8 @@ internal sealed partial class MediaHistory
         }
     }
 
-    // Writes one chunk to a file of its own and moves it to its name, so a chunk is never seen half written. Every host
-    // writes a chunk's name with the same bytes, so one already there is replaced by itself.
+    // Writes one chunk to a file of its own and moves it to its name, so a chunk is never seen half written. What is
+    // there, a file of the wrong length or the same chunk another host has just written, is replaced.
     private void WriteChunk(string chunk, ReadOnlySpan<byte> bytes)
     {
         string path = ChunkPath(chunk);

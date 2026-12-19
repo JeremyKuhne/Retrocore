@@ -339,7 +339,8 @@ public sealed class MediaHistoryTests
 
     /// <summary>
     ///  Two hosts, each with a store of its own on one folder, adding, pinning, thinning and clearing at once, leave
-    ///  every version they listed readable whole.
+    ///  every version they listed readable whole. Every chunk is inside the grace window, so this races the manifests,
+    ///  not the collection of chunks.
     /// </summary>
     [TestMethod]
     public void TwoHostsAddThinAndClearAtOnce()
@@ -349,7 +350,7 @@ public sealed class MediaHistoryTests
         Guid cleared = Guid.NewGuid();
         byte[] shared = Bytes(32 * 1024, seed: 30);
 
-        // Both media share most chunks, so a clear of one must not take a chunk the other names.
+        // Both media share most chunks, so their versions are added and cleared over the same chunks.
         void Host(Guid medium, bool clears, int seed)
         {
             MediaHistory store = new(root);

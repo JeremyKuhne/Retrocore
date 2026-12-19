@@ -1477,6 +1477,7 @@ public sealed class ProjectEnvironmentTests
         menu.Data[^1].Should().Be(0xFF);
         Basic.BasicProgram.FromImage(Basic.BasicDialect.BbcBasic, menu.Data).ToText().Should().Contain("CALL &3000");
         disk.Find('$', "TOOL-KI").Should().NotBeNull();
+        DfsEnvironment.BasicName("a|b.bas").Should().Be("AB", "the DFS reads | in a command as GSREAD's escape");
         System.Text.Encoding.ASCII.GetString(disk.Find('$', AcornDfsDisk.BootFileName)?.File.Data ?? []).Should().Be("CHAIN \"MENU\"\r");
 
         string Fails(string json)

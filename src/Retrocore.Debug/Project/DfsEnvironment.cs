@@ -27,7 +27,7 @@ namespace Retrocore.Debug.Project;
 ///  <para>
 ///   BASIC sources (<c>"kind": "basic"</c>) go on the disk and the tape as BBC BASIC, tokenized as <c>SAVE</c> writes
 ///   it, each as <c>$.&lt;NAME&gt;</c>, its file's name up to its first dot in capitals, the characters a DFS name
-///   takes, cut to seven, which must differ from each other's, the program's and <c>!BOOT</c>; it loads at PAGE,
+///   takes but <c>|</c>, cut to seven, which must differ from each other's, the program's and <c>!BOOT</c>; it loads at PAGE,
 ///   <c>&amp;1900</c>, and runs at <c>&amp;8023</c>, BASIC's start, as <c>SAVE</c> records them. The project's
 ///   <c>entry</c> must then be one of them, and <c>!BOOT</c> is <c>CHAIN "&lt;NAME&gt;"</c> instead, so the launch
 ///   stops at power-on and the disk boots as it runs. The BASIC program loads the routines with <c>*LOAD</c> and calls
@@ -243,13 +243,13 @@ internal sealed class DfsEnvironment : TargetEnvironment
 
     /// <summary>
     ///  Gets the name a BASIC source's program has on the disk: its file's name up to its first dot, in capitals, the
-    ///  characters a DFS name takes, cut to seven.
+    ///  characters a DFS name takes but <c>.</c> and <c>|</c>, cut to seven.
     /// </summary>
     /// <param name="path">The source's path.</param>
     /// <returns>The name, empty when none of the file's name is left.</returns>
     internal static string BasicName(string path)
     {
-        string name = new([.. BasicSources.Stem(path).ToUpperInvariant().Where(character => character != '.' && AcornDfsFile.IsNameCharacter(character))]);
+        string name = new([.. BasicSources.Stem(path).ToUpperInvariant().Where(IsCommandNameCharacter)]);
         return name[..Math.Min(name.Length, NameLength)];
     }
 
@@ -265,15 +265,20 @@ internal sealed class DfsEnvironment : TargetEnvironment
 
     /// <summary>
     ///  Gets the name of a target's program on its disk: its project's name in capitals, the characters a DFS name
-    ///  takes, cut to seven.
+    ///  takes but <c>.</c> and <c>|</c>, cut to seven.
     /// </summary>
     /// <param name="target">The target.</param>
     /// <returns>The name, or <c>PROGRAM</c> when none of the project's name is left.</returns>
     internal static string ProgramName(ProjectTarget target)
     {
-        string name = new([.. target.Project.Name.ToUpperInvariant().Where(character => character != '.' && AcornDfsFile.IsNameCharacter(character))]);
+        string name = new([.. target.Project.Name.ToUpperInvariant().Where(IsCommandNameCharacter)]);
         return name.Length == 0 ? "PROGRAM" : name[..Math.Min(name.Length, NameLength)];
     }
+
+    // Whether a character goes in a name the SDK makes: one a DFS name takes, but not '.', which parts a directory from
+    // a name, nor '|', which the DFS reads in a command as GSREAD's escape, so CHAIN, *RUN and *LOAD could not name it.
+    private static bool IsCommandNameCharacter(char character) =>
+        character is not '.' and not '|' && AcornDfsFile.IsNameCharacter(character);
 
     // The disk's title: the project's name in capitals, in the characters a title takes, cut to twelve.
     private static string Title(ProjectTarget target)

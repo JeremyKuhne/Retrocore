@@ -25,6 +25,7 @@ public sealed class Ti99Machine
     : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IAudioSource, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Ti99MemoryArea>();
+    private readonly Tmc0430[] _consoleGroms;
 
     /// <summary>
     ///  Creates the machine with its console ROM and GROMs and an empty cartridge port, as the power switch leaves it.
@@ -47,6 +48,7 @@ public sealed class Ti99Machine
             groms[number] = new(number, roms.Groms[number]);
         }
 
+        _consoleGroms = groms;
         Console = new(roms.Rom.Span, groms, video);
         Video = new(Console.Bus.Video);
     }
@@ -62,7 +64,33 @@ public sealed class Ti99Machine
     public Ti99Video Video { get; }
 
     /// <summary>
-    ///  Gets the devices: none yet, as cartridges and the peripheral cards are later phases.
+    ///  Gets the cartridge in the cartridge port, or null for none.
+    /// </summary>
+    public Ti99Cartridge? Cartridge { get; private set; }
+
+    /// <summary>
+    ///  Plugs a cartridge into the cartridge port, or takes it out: its ROM answers <c>&gt;6000</c>-<c>&gt;7FFF</c> and
+    ///  its GROMs join the console's on the GROM lines. A cartridge is changed with the power off, so the caller
+    ///  follows this with <see cref="PowerOn"/>, which makes the next step a RESET; the monitor's search for the
+    ///  cartridge is the ROM code that runs after it. A machine not yet run needs none: its first step is a RESET.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A new cartridge's GROMs start with their address counters at 0, which the console's GROMs need not share; the
+    ///   monitor writes the address before it reads, which sets every GROM's counter together.
+    ///  </para>
+    /// </remarks>
+    /// <param name="cartridge">The cartridge, or null to leave the port empty.</param>
+    public void Insert(Ti99Cartridge? cartridge)
+    {
+        Cartridge = cartridge;
+        Console.Bus.Cartridge = cartridge;
+        Console.Bus.Groms = cartridge is null ? _consoleGroms : [.. _consoleGroms, .. cartridge.Groms];
+    }
+
+    /// <summary>
+    ///  Gets the devices: none yet. The cartridge is <see cref="Insert"/>'s, and the peripheral cards are a later
+    ///  phase.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; } = [];
 
@@ -202,7 +230,15 @@ public sealed class Ti99Machine
     Enum IMemoryInspection.WriteArea(uint address) => Ti99Bus.WriteAreaAt((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Ti99Bus.AreaAt((ushort)address));
+    /// <remarks>
+    ///  <para>
+    ///   The cartridge's space is ROM only as far as its ROM's image reaches.
+    ///  </para>
+    /// </remarks>
+    MemoryKind IMemoryInspection.KindAt(uint address) =>
+        Ti99Bus.AreaAt((ushort)address) is Ti99MemoryArea.Cartridge && Cartridge?.Peek((ushort)address) is null
+            ? MemoryKind.None
+            : Kind(Ti99Bus.AreaAt((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Ti99MemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -224,11 +260,12 @@ public sealed class Ti99Machine
         Console.Bus.Ram[(int)address & (Ti99Bus.RamSize - 1)] = value;
     }
 
-    // The cartridge's and the I/O port's spaces, the speech module's included, are unknown: a cartridge's writes can
-    // page it, a card's contents are its own, and a peek reaches neither (Ti99Bus.Peek). The sound chip, the video
-    // display processor and the GROMs are the console's devices.
-    private static MemoryKind Kind(Ti99MemoryArea area) => area switch
+    // The I/O port's space, the speech module's included, is unknown: a card's contents are its own, and a peek doesn't
+    // reach it (Ti99Bus.Peek). The cartridge's is ROM when a cartridge with ROM is in, whose peek reads it, and none
+    // otherwise. The sound chip, the video display processor and the GROMs are the console's devices.
+    private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
+        Ti99MemoryArea.Cartridge => Cartridge is { Rom.IsEmpty: false } ? MemoryKind.Rom : MemoryKind.None,
         Ti99MemoryArea.Scratchpad => MemoryKind.Ram,
         Ti99MemoryArea.Rom => MemoryKind.Rom,
         Ti99MemoryArea.Sound => MemoryKind.Io,

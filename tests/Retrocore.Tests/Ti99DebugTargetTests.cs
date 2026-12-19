@@ -40,8 +40,9 @@ public class Ti99DebugTargetTests
             target.Cpu.Should().Be("TMS9900");
             ((string?)target.MachineState()["machine"]).Should().Be("ti99-4a");
             string[] rows = [.. target.Hardware().Select(row => row.Id)];
-            rows.Should().Equal("model", "rom", "memory", "video", "sound", "keyboard");
-            target.Hardware()[4].Value.Should().Be("off");
+            rows.Should().Equal("model", "rom", "cartridge", "memory", "video", "sound", "keyboard");
+            target.Hardware()[2].Value.Should().Be("none");
+            target.Hardware()[5].Value.Should().Be("off");
 
             target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");
             DebugFrame frame = target.Frame;
@@ -168,6 +169,56 @@ public class Ti99DebugTargetTests
             calls.Depth().Should().Be(1, "an odd PC fetches the BL at the even address below it");
             target.Reset();
             calls.Depth().Should().Be(0, "a reset forgets the calls");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's cartridge images plug into the cartridge port: the ROM is peeked and shown as a region and in the
+    ///  hardware, its GROMs join the console's, and the call stack follows a call into the cartridge's ROM and back.
+    ///  A missing image is refused.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesWithACartridge()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            string rom = Path.Join(folder, "cartridge.bin");
+            string groms = Path.Join(folder, "groms.bin");
+            File.WriteAllBytes(rom, [0x04, 0x5B]); // >6000 B *R11
+            File.WriteAllBytes(groms, new byte[Machines.Chips.Tmc0430.Space + 1]);
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["cartridge"] = rom,
+                ["cartridgeGroms"] = groms
+            });
+
+            target.Peek(0x6001).Should().Be(0x5B);
+            target.Hardware()[2].Value.Should().Be("ROM (1K), GROMs 3-4");
+            target.Regions.Select(region => region.Name).Should().Contain("Cartridge ROM");
+
+            target.Load(0x8300, [0x06, 0xA0, 0x60, 0x00]); // >8300 BL @>6000
+            target.ProgramCounter = 0x8300;
+            target.StepCycle();
+            target.ProgramCounter.Should().Be(0x6000);
+            target.CallStack.Depth().Should().Be(1, "BL called into the cartridge");
+            target.StepCycle();
+            target.ProgramCounter.Should().Be(0x8304);
+            target.CallStack.Depth().Should().Be(0, "the cartridge's B *R11 returned");
+
+            Action missing = () => Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["cartridge"] = Path.Join(folder, "none.bin")
+            });
+
+            missing.Should().Throw<ArgumentException>().WithMessage("*none.bin*");
         }
         finally
         {

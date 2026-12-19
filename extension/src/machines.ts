@@ -1180,8 +1180,8 @@ export const machines: readonly Machine[] = [
         choices: []
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
-    // cache's ti99-roms/extract); the SDK can't build them yet. It has no cartridges, disks or tapes here yet, so it
-    // starts the console's own title screen, and no program: its only RAM is the 256-byte scratchpad.
+    // cache's ti99-roms/extract); the SDK can't build them yet. Start Machine offers no cartridges, disks or tapes yet,
+    // so it starts the console's own title screen, and no program: its only RAM is the 256-byte scratchpad.
     {
         id: "ti99-4a",
         label: "TI-99/4A",

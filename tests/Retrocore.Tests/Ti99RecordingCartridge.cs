@@ -30,5 +30,8 @@ internal sealed class Ti99RecordingCartridge : ITi99CartridgeRom
     }
 
     /// <inheritdoc/>
+    public byte? Peek(ushort address) => Memory.TryGetValue(address, out byte value) ? value : null;
+
+    /// <inheritdoc/>
     public void Write(ushort address, byte value) => Cycles.Add($"W {address:X4} {value:X2}");
 }

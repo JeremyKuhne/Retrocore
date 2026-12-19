@@ -1,0 +1,94 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.Tms9900;
+using Retrocore.Machines;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Ti99;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  A cartridge on the standard board: ROM at <c>&gt;6000</c>-<c>&gt;7FFF</c> [3 A.3] and GROMs 3-7 on the GROM lines
+///  [5 §24.2.1.3] [10], from images of the address space.
+/// </summary>
+[TestClass]
+public class Ti99CartridgeTests
+{
+    /// <summary>
+    ///  The ROM answers its image's bytes from <c>&gt;6000</c> to a read and a peek, and nothing past them; writes
+    ///  change nothing. The GROMs' image is cut into 8 KB of space per GROM, numbered from 3, each holding its first
+    ///  6 KB. Images too large are refused.
+    /// </summary>
+    [TestMethod]
+    public void HoldsItsImages()
+    {
+        byte[] rom = [0xAA, 0x01, 0x02, 0x03];
+        byte[] groms = new byte[Tmc0430.Space + 10];
+        groms[0] = 0x31;
+        groms[Tmc0430.Size] = 0x99;
+        groms[Tmc0430.Space] = 0x41;
+        Ti99Cartridge cartridge = new(rom, groms);
+
+        cartridge.Read(0x6000).Should().Be(0xAA);
+        cartridge.Peek(0x6003).Should().Be(0x03);
+        cartridge.Read(0x6004).Should().BeNull("past the ROM's image nothing drives the bus");
+        cartridge.Write(0x6000, 0x55);
+        cartridge.Read(0x6000).Should().Be(0xAA, "ROM ignores writes");
+
+        cartridge.Groms.Select(grom => grom.Number).Should().Equal(3, 4);
+        GromByte(cartridge.Groms, 0x6000).Should().Be(0x31);
+        GromByte(cartridge.Groms, 0x7800).Should().Be(0xFF, "this model's GROM 3 drives nothing past its 6 KB");
+        GromByte(cartridge.Groms, 0x8000).Should().Be(0x41, "GROM 4 starts 8 KB on");
+
+        Action bigRom = () => _ = new Ti99Cartridge(new byte[Ti99Cartridge.RomSpace + 1], []);
+        bigRom.Should().Throw<ArgumentException>().WithMessage("*8 KB*");
+        Action bigGroms = () => _ = new Ti99Cartridge([], new byte[(5 * Tmc0430.Space) + 1]);
+        bigGroms.Should().Throw<ArgumentException>().WithMessage("*at most 5 GROMs*");
+    }
+
+    /// <summary>
+    ///  Plugged into the console, the cartridge's ROM answers bus cycles and peeks at <c>&gt;6000</c>, as ROM in the
+    ///  memory view, and its GROMs answer beside the console's; taken out, the space is open again.
+    /// </summary>
+    [TestMethod]
+    public void PlugsIntoTheConsole()
+    {
+        byte[] consoleGroms = new byte[Ti99Roms.ConsoleGroms * Tmc0430.Size];
+        Ti99Machine machine = new(new Ti99Roms(new byte[Ti99Bus.RomSize], consoleGroms));
+        byte[] groms = new byte[Tmc0430.Size];
+        groms[5] = 0x77;
+        machine.Insert(new Ti99Cartridge([0x12, 0x34], groms));
+        machine.PowerOn();
+
+        Ti99Bus bus = machine.Console.Bus;
+        bus.Read(0x6000, Tms9900BusAccess.None, out ushort word);
+        word.Should().Be(0x1234, "the even byte is the most significant");
+        bus.Peek(0x6001).Should().Be(0x34);
+        bus.Groms.Should().HaveCount(4);
+        GromByte(bus.Groms, 0x6005).Should().Be(0x77);
+        ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.Rom);
+        ((IMemoryInspection)machine).KindAt(0x6002).Should().Be(MemoryKind.None, "past the ROM's image");
+
+        machine.Insert(cartridge: null);
+        bus.Peek(0x6000).Should().Be(0xFF);
+        bus.Groms.Should().HaveCount(Ti99Roms.ConsoleGroms);
+        ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.None);
+    }
+
+    // Reads a byte of GROM space as the console does: the address high byte first, then the data, all the GROMs
+    // seeing every access.
+    private static byte GromByte(IReadOnlyList<Tmc0430> groms, ushort address)
+    {
+        foreach (Tmc0430 grom in groms)
+        {
+            grom.WriteAddress((byte)(address >> 8));
+            grom.WriteAddress((byte)address);
+        }
+
+        byte? value = null;
+        foreach (Tmc0430 grom in groms) { value = grom.ReadData() ?? value; }
+        return value ?? 0xFF;
+    }
+}

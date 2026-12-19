@@ -3,15 +3,18 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Isa;
 
 namespace Retrocore.Debug;
 
 /// <summary>
 ///  An assembly's warnings as lint diagnostics, which <c>ignore=</c> exclusions filter as they do the documentation
-///  lint's: the assembler's own (<see cref="AssemblyResult.Warnings"/>) and the static analyses'
-///  (<see cref="AnalysisLint"/>). <c>retrocore build</c> prints them; the editor shows the assembler's with its
-///  other diagnostics, and the analyses' after them.
+///  lint's: the assembler's own (<see cref="AssemblyResult.Warnings"/>), the static analyses'
+///  (<see cref="AnalysisLint"/>), and for the build, uses of deprecated definitions (<see cref="DeprecatedUses"/>).
+///  <c>retrocore build</c> prints them; the editor shows the assembler's with its other diagnostics, the analyses'
+///  after them, and the uses of deprecated definitions through <see cref="DeprecatedUses"/> itself.
 /// </summary>
 internal static class AssemblyLint
 {
@@ -41,7 +44,8 @@ internal static class AssemblyLint
     }
 
     /// <summary>
-    ///  Gets an assembly's warnings and the static analyses' findings, less what the files' exclusions turn off,
+    ///  Gets an assembly's warnings, the static analyses' findings and each use of a definition its documentation
+    ///  deprecates, less what the files' exclusions turn off,
     ///  with information for each exclusion of the assembler's rules that turns nothing off, other than on a line
     ///  conditional assembly left out. The analyses' exclusions are not reported unused here, as the build cannot
     ///  see a contract a routine inherits from another module; the editor and CI report them.
@@ -49,12 +53,24 @@ internal static class AssemblyLint
     /// <param name="result">The assembly; one with errors has none.</param>
     /// <param name="documentation">Its documentation.</param>
     /// <param name="others">Other modules' documentation, for <c>Inherit:</c>.</param>
+    /// <param name="cpu">
+    ///  The CPU the build starts with, for a line no code tells the CPU of, to tell a mnemonic from a deprecated name;
+    ///  null for the one a <c>.cpu</c> above the line names, or the 6502. A file included under two CPUs is read as
+    ///  one of them, where the editor accepts either's mnemonics.
+    /// </param>
+    /// <param name="macro10">
+    ///  Whether a file was assembled as MACRO-10, whose instructions are not looked at for deprecated names; a file
+    ///  whose first line's pragma says so, or a <c>.mac</c> file with no pragma, counts too, as in the editor. An
+    ///  overlay's base file, which none of these names, is read as native code.
+    /// </param>
     /// <param name="cancellation">Stops the analyses.</param>
     /// <returns>The diagnostics.</returns>
     internal static List<DocumentationDiagnostic> Check(
         AssemblyResult result,
         DocumentationSet documentation,
         IEnumerable<DocumentationSet>? others = null,
+        InstructionSet? cpu = null,
+        Func<string, bool>? macro10 = null,
         CancellationToken cancellation = default)
     {
         if (!result.Success) { return []; }
@@ -67,11 +83,34 @@ internal static class AssemblyLint
             ? [.. Warnings(result), .. new AnalysisLint().Check(result, documentation, others, cancellation)]
             : [.. Warnings(result)];
 
+        Dictionary<string, string[]> lines = [with(StringComparer.OrdinalIgnoreCase)];
+        found.AddRange(DeprecatedUses.Find(
+            documentation.Topics,
+            documentation.Files.Select(file => file.Path),
+            LinesOf,
+            result.SkippedLines,
+            (string path, int line, out bool ambiguous) =>
+            {
+                ambiguous = false;
+                return documentation.InstructionSetAt(path, line) ?? cpu;
+            },
+            path => macro10?.Invoke(path) == true || SourceText.Macro10Dialect(path, LinesOf(path)) == true));
+
         return DocumentationExclusions.Apply(
             found,
             documentation.Files,
             exclusion => DocumentationRules.AssemblerRules.Contains(exclusion.Rule)
                 && result.SkippedLines?.IsAssembled(exclusion.Path, exclusion.Line) != false);
+
+        string[] LinesOf(string path)
+        {
+            if (!lines.TryGetValue(path, out string[]? known))
+            {
+                lines[path] = known = File.Exists(path) ? SourceText.Lines(File.ReadAllText(path)) : [];
+            }
+
+            return known;
+        }
     }
 
     /// <summary>

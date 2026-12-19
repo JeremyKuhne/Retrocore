@@ -443,6 +443,68 @@ public sealed class ProjectBuildTests
     }
 
     /// <summary>
+    ///  A target that builds prints a warning at each use of a definition that an included file's documentation
+    ///  deprecates, as the editor does: not at its definition, in a comment, in a definition test, on a line
+    ///  conditional assembly leaves out, or where an <c>ignore=deprecated</c> exclusion turns it off.
+    /// </summary>
+    [TestMethod]
+    public void CommandPrintsDeprecatedUses()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "old", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iiplus", "environment": "bare" } } }
+            """);
+
+        Write("old.inc", """
+            ;; Clears A.
+            ;; Deprecated: Use ClearA.
+            Clear:
+            ;; Clears A.
+            ClearA:
+                lda #0
+                rts
+            """);
+
+        Write("main.s", """
+            .include "old.inc"
+            Start:
+                jsr Clear
+                jsr ClearA ; not Clear
+            .ifdef Clear
+                jsr Clear ; retrocore: ignore=deprecated -- a test
+            .endif
+            .if 0
+                jsr Clear
+            .endif
+                rts
+            """);
+
+        string main = Path.Join(_folder, "main.s");
+        (int code, string output, string error) = Run("--project", _folder);
+        code.Should().Be(0, error);
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).Should().Equal(
+            $"{main}(3): warning deprecated: Clear is deprecated. Use ClearA.");
+
+        // Without its exclusion, the use the .ifdef assembles warns too.
+        Write("main.s", """
+            .include "old.inc"
+            .ifdef Clear
+                jsr Clear
+            .endif
+                rts
+            """);
+
+        (code, output, error) = Run("--project", _folder);
+        code.Should().Be(0, error);
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).Should().Equal(
+            $"{main}(3): warning deprecated: Clear is deprecated. Use ClearA.");
+
+        (code, _, error) = Run("--project", _folder, "--warnings-as-errors");
+        code.Should().Be(1);
+        error.Should().Contain("old/t: failed, as it has warnings and --warnings-as-errors was given.");
+    }
+
+    /// <summary>
     ///  An exclusion in a file that emits and defines nothing turns its warning off in the build too, and one in a file
     ///  two targets share is reported unused only when neither needs it.
     /// </summary>

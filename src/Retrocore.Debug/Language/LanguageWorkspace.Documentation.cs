@@ -4,9 +4,6 @@
 
 using Retrocore.Assembler;
 using Retrocore.Documentation;
-using Retrocore.Isa;
-using System.Runtime.InteropServices;
-using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Debug.Language;
 
@@ -193,42 +190,13 @@ internal sealed partial class LanguageWorkspace
     }
 
     // Code that uses a deprecated definition, here or in the SDK, gets a warning at each use.
-    private IEnumerable<DocumentationDiagnostic> Deprecated(SourceAnalysis analysis)
-    {
-        List<DocumentationTopic> deprecated = [.. SdkAnalyses().Append(analysis)
-            .SelectMany(source => source.Documentation.Topics)
-            .Where(topic => topic.Section("Deprecated") is not null)];
-
-        if (deprecated.Count == 0) { yield break; }
-        foreach (string member in analysis.Members)
-        {
-            string[] lines = analysis.LinesOf(member);
-            for (int line = 0; line < lines.Length; line++)
-            {
-                if (analysis.Result.SkippedLines?.IsAssembled(member, line) == false) { continue; }
-                int comment = SourceText.CommentStart(lines[line]);
-                string code = comment < 0 ? lines[line] : lines[line][..comment];
-                foreach (DocumentationTopic topic in deprecated)
-                {
-                    string name = topic.Name[(topic.Name.LastIndexOf(':') + 1)..];
-                    bool definition = topic.Line == line && string.Equals(topic.Path, member, StringComparison.OrdinalIgnoreCase);
-                    if (!definition && Mentions(analysis, member, lines, line, code, name))
-                    {
-                        string reason = topic.Section("Deprecated")?.Text ?? "";
-                        yield return new(
-                            $"{name} is deprecated. {reason}".Trim(),
-                            member,
-                            line,
-                            DocumentationSeverity.Warning,
-                            DocumentationRules.Deprecated)
-                        {
-                            Name = name
-                        };
-                    }
-                }
-            }
-        }
-    }
+    private IEnumerable<DocumentationDiagnostic> Deprecated(SourceAnalysis analysis) => DeprecatedUses.Find(
+        SdkAnalyses().Append(analysis).SelectMany(source => source.Documentation.Topics),
+        analysis.Members,
+        analysis.LinesOf,
+        analysis.Result.SkippedLines,
+        analysis.InstructionSetAt,
+        analysis.UsesMacro10);
 
     // Code written with a historical name gets an information message at each use, which a quick fix replaces with
     // the definition's current name. A name that two definitions give is the assembler's error instead. Where a
@@ -299,7 +267,7 @@ internal sealed partial class LanguageWorkspace
                     || replacement is null
                     || (macro10 && !macro10Names.Contains(name))
                     || analysis.Result.SkippedLines?.IsAssembled(member, line) == false
-                    || IsNonSymbolSyntax(analysis, member, lines, line, start, name.Length))
+                    || DeprecatedUses.IsNonSymbolSyntax(analysis.InstructionSetAt, macro10, member, lines, line, start, name.Length))
                 {
                     continue;
                 }
@@ -369,100 +337,6 @@ internal sealed partial class LanguageWorkspace
         };
 
         return (diagnostic, target);
-    }
-
-    // Whether code uses a name as a whole word outside a definition or reserved syntax.
-    private static bool Mentions(SourceAnalysis analysis, string path, string[] lines, int line, string code, string name)
-    {
-        int index = 0;
-        while ((index = code.IndexOf(name, index, StringComparison.Ordinal)) >= 0)
-        {
-            int end = index + name.Length;
-            bool start = index == 0 || !SourceText.IsNameCharacter(code[index - 1]);
-            bool finish = end == code.Length || !SourceText.IsNameCharacter(code[end]);
-            bool label = index == 0 && end < code.Length && code[end] == ':';
-            if (start
-                && finish
-                && !label
-                && index != 0
-                && !IsNonSymbolSyntax(analysis, path, lines, line, index, name.Length))
-            {
-                return true;
-            }
-
-            index = end;
-        }
-
-        return false;
-    }
-
-    private static bool IsNonSymbolSyntax(SourceAnalysis analysis, string path, string[] lines, int line, int start, int length)
-    {
-        ReadOnlyMemory<char> text = lines[line].AsMemory();
-        AssemblyStatement? statement = NativeAssembler.ParseLine(text, line, out ReadOnlySpan<char> directive, out _);
-        if (directive.Equals(".ifdef", StringComparison.OrdinalIgnoreCase)
-            || directive.Equals(".ifndef", StringComparison.OrdinalIgnoreCase)
-            || IsDefinitionProbe(text.Span, start, length))
-        {
-            return true;
-        }
-
-        if (statement is { Kind: AssemblyStatementKind.Section })
-        {
-            ReadOnlyMemory<char> section = statement.Operand.Memory;
-            int comma = section.Span.IndexOf(',');
-            return MemoryMarshal.TryGetString(section, out _, out int sectionStart, out int sectionSize)
-                && start >= sectionStart
-                && start + length <= sectionStart + (comma < 0 ? sectionSize : comma);
-        }
-
-        if (statement is not { Kind: AssemblyStatementKind.Instruction } || analysis.UsesMacro10(path))
-        {
-            return false;
-        }
-
-        // An 8-bit CPU's .w suffix forces absolute or extended addressing; a 68000 mnemonic's size suffix is its own.
-        ReadOnlySpan<char> mnemonic = statement.OperationMemory.Span;
-        bool wide = mnemonic.EndsWith(".w", StringComparison.OrdinalIgnoreCase);
-        InstructionSet? cpu = analysis.InstructionSetAt(path, line, out bool ambiguous);
-        bool operation = statement.OperationMemory.Equals(text.Slice(start, length));
-        if (ambiguous)
-        {
-            return operation && InstructionDocs.IsMnemonic((wide ? mnemonic[..^2] : mnemonic).ToString());
-        }
-
-        cpu ??= SourceText.InstructionSetOf(lines, line);
-        bool forcesAbsolute = wide && !cpu.HasOpcodePatterns;
-        if (forcesAbsolute) { mnemonic = mnemonic[..^2]; }
-        int id = cpu.GetMnemonic(mnemonic);
-        if (id == InstructionSet.UnknownMnemonic) { return false; }
-        if (operation) { return true; }
-
-        ReadOnlyMemory<char> operand = statement.Operand.Memory;
-        return MemoryMarshal.TryGetString(operand, out _, out int column, out int size)
-            && start >= column
-            && start + length <= column + size
-            && AssemblyNameResolver.IsInstructionOperandSyntax(cpu, id, operand, start - column, length, forcesAbsolute);
-    }
-
-    // Definition tests look up a spelling at this point in the source; replacing it can change the test's result.
-    private static bool IsDefinitionProbe(ReadOnlySpan<char> text, int start, int length)
-    {
-        int end = start + length;
-        while (end < text.Length && (SourceText.IsNameCharacter(text[end]) || text[end] == ':')) { end++; }
-        if (!text[end..].TrimStart().StartsWith(")", StringComparison.Ordinal)) { return false; }
-
-        while (start > 0 && (SourceText.IsNameCharacter(text[start - 1]) || text[start - 1] == ':')) { start--; }
-        ReadOnlySpan<char> prefix = text[..start].TrimEnd();
-        if (prefix.IsEmpty || prefix[^1] != '(') { return false; }
-
-        prefix = prefix[..^1].TrimEnd();
-        int function = prefix.Length;
-        while (function > 0 && SourceText.IsNameCharacter(prefix[function - 1])) { function--; }
-        ReadOnlySpan<char> name = prefix[function..];
-        return name.Equals(".defined", StringComparison.OrdinalIgnoreCase)
-            || name.Equals(".def", StringComparison.OrdinalIgnoreCase)
-            || name.Equals(".definedmacro", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? RepositoryRoot(string path)

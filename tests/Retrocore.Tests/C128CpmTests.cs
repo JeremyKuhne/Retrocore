@@ -16,9 +16,9 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The disks are the list's <c>cpm</c> set (the 8 DEC 85 system disk and its utilities disk) from the plans
-///   repository's <c>c128-media</c> folder under <see cref="ExternalTestData.Root"/>; without them, or without the
-///   128's and the 1571's dumps, the tests are inconclusive. The kernal's boot finds the system disk's boot sector
-///   and hands the bus to the Z80, which loads <c>CPM+.SYS</c> over the fast serial bus.
+///   repository's <c>c128-media</c> folder under <see cref="ExternalTestData.Root"/>; without them the tests are
+///   inconclusive. The 128 and the 1571 run on their dumps or the SDK's builds. The kernal's boot finds the system
+///   disk's boot sector and hands the bus to the Z80, which loads <c>CPM+.SYS</c> over the fast serial bus.
 ///  </para>
 /// </remarks>
 [TestClass]

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.RegularExpressions;
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Media;
@@ -18,7 +19,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The drive's ROM is MAME's <c>c1571</c> set, from the <c>c1571</c> folder beside the 128's under
-///   <c>RETROCORE_C128_ROMS</c>; without it the tests are inconclusive.
+///   <c>RETROCORE_C128_ROMS</c>, or without it the SDK's byte-identical build (<see cref="Roms"/>).
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -440,8 +441,12 @@ public partial class Cbm1571Tests
         return image;
     }
 
-    // Reads the error channel without a command: the drive's last message.
-    private static string Answer(C128Machine machine)
+    /// <summary>
+    ///  Reads the error channel without a command, the drive's last message, with a BASIC program.
+    /// </summary>
+    /// <param name="machine">The machine, at <c>READY.</c>.</param>
+    /// <returns>The screen, with the message after <c>RESULT</c>.</returns>
+    internal static string Answer(C128Machine machine)
     {
         C128TapeTests.Type(machine, "NEW\r5 PRINTCHR$(147)\r");
         C128TapeTests.Type(machine, "10 OPEN15,8,15:INPUT#15,A,B$:PRINT\"RESULT\";A;B$:CLOSE15\r");
@@ -451,17 +456,16 @@ public partial class Cbm1571Tests
     }
 
     /// <summary>
-    ///  Loads the 1571's ROM, 310654-05, or marks the test inconclusive without it.
+    ///  Loads the 1571's ROM, 310654-05, or without the dump the SDK's byte-identical build of it.
     /// </summary>
     /// <returns>The ROM.</returns>
     internal static Cbm1571Roms Roms()
     {
         string directory = Path.Join(C128MachineTests.RomRoot, "c1571");
-        if (!File.Exists(Path.Join(directory, "310654-05.u2")))
-        {
-            Assert.Inconclusive("Set RETROCORE_C128_ROMS to a folder with MAME's c1571 set unzipped as c1571.");
-        }
-
-        return Cbm1571Roms.LoadFromDirectory(directory);
+        return File.Exists(Path.Join(directory, "310654-05.u2"))
+            ? Cbm1571Roms.LoadFromDirectory(directory)
+            : s_sdkRoms.Value;
     }
+
+    private static readonly Lazy<Cbm1571Roms> s_sdkRoms = new(static () => C128SdkModules.BuildDriveRoms());
 }

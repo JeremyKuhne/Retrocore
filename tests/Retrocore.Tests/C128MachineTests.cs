@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Collections.Concurrent;
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.C64;
 
@@ -10,8 +12,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The 128's start-up on its own ROMs: MAME's <c>c128</c> set, unzipped, in <c>RETROCORE_C128_ROMS</c> (a folder
 ///  holding it as <c>c128</c>) or <c>c128-roms\extract</c> in the cache folder
-///  (<c>RETROCORE_CACHE</c>, or <c>%USERPROFILE%\Retrocore</c>). The SDK has no 128 ROM sources
-///  yet (phase D5), so without the dumps these tests are inconclusive.
+///  (<c>RETROCORE_CACHE</c>, or <c>%USERPROFILE%\Retrocore</c>). Without the dumps they run on the SDK's
+///  byte-identical builds of the chips (<see cref="C128RomSourceTests"/>).
 /// </summary>
 [TestClass]
 public class C128MachineTests
@@ -28,19 +30,23 @@ public class C128MachineTests
     internal static string RomDirectory => Path.Join(RomRoot, "c128");
 
     /// <summary>
-    ///  Makes a machine at power-on on the dumps, or marks the test inconclusive without them.
+    ///  Makes a machine at power-on on the dumps, or without them on the SDK's byte-identical builds of the chips.
     /// </summary>
     /// <param name="year">The ROMs' year.</param>
     /// <returns>The machine.</returns>
-    internal static C128Machine Machine(int year = 1986)
-    {
-        if (!C128Roms.Files(year).All(file => File.Exists(Path.Join(RomDirectory, file))))
-        {
-            Assert.Inconclusive("Set RETROCORE_C128_ROMS to a folder with MAME's c128 set unzipped as c128.");
-        }
+    internal static C128Machine Machine(int year = 1986) => new(Roms(year));
 
-        return new(C128Roms.LoadFromDirectory(RomDirectory, year));
-    }
+    /// <summary>
+    ///  Gets the 128's chips of a year: MAME's <c>c128</c> set, or the SDK's byte-identical build without it.
+    /// </summary>
+    /// <param name="year">The ROMs' year.</param>
+    /// <returns>The ROMs.</returns>
+    internal static C128Roms Roms(int year = 1986) =>
+        C128Roms.Files(year).All(file => File.Exists(Path.Join(RomDirectory, file)))
+            ? C128Roms.LoadFromDirectory(RomDirectory, year)
+            : s_sdkRoms.GetOrAdd(year, static y => C128SdkModules.BuildRoms(y));
+
+    private static readonly ConcurrentDictionary<int, C128Roms> s_sdkRoms = new();
 
     /// <summary>
     ///  Gets a ROM set whose C128 mode chips are blank and whose C64 mode ROM is the 64's BASIC and kernal, with the
@@ -65,9 +71,9 @@ public class C128MachineTests
     [TestMethod]
     public void TheZ80StartsTheMachineFromItsBios()
     {
-        C128Machine machine = Machine();
+        C128Roms roms = Roms();
+        C128Machine machine = new(roms);
         Assert.IsTrue(machine.Mmu.Z80Enabled);
-        C128Roms roms = C128Roms.LoadFromDirectory(RomDirectory);
         for (int address = 0; address < 0x1000; address += 0x101)
         {
             Assert.AreEqual(roms.Kernal[0x1000 + address], machine.Bus.Z80.Read((ushort)address));
@@ -310,7 +316,7 @@ public class C128MachineTests
     }
 
     /// <summary>
-    ///  Makes a machine on the dumps and runs it to BASIC's <c>READY.</c>.
+    ///  Makes a machine (<see cref="Machine"/>) and runs it to BASIC's <c>READY.</c>.
     /// </summary>
     /// <returns>The machine.</returns>
     internal static C128Machine ReadyMachine()

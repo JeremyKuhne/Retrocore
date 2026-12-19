@@ -62,6 +62,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | K128 | Commodore 128 kernal source, 318020-05, release of November 7, 1986 (`KERNAL_C128_05` in mist64/cbmsrc) | 1986 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C128_05> |
 | E128 | Commodore 128 screen editor source, 318020-05 (`EDITOR_C128` in mist64/cbmsrc) | 1985 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/EDITOR_C128> |
 | B128 | Commodore 128 BASIC 7.0 source, 318018-04 and 318019-04, release of November 7, 1986 (`BASIC_C128_04` in mist64/cbmsrc) | 1986 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_C128_04> |
+| D1571 | Commodore 1571 DOS 3.0 source, 310654-05, with release notes from November 1986 to January 1987 (`DOS_1571_05` in mist64/cbmsrc) | 1985-1987 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_1571_05> |
 | M64C | COMPUTE!'s Mapping the Commodore 64 & 64C, by Sheldon Leemon, the revised edition | 1987 | COMPUTE! Publications | <https://archive.org/details/Compute_s_Mapping_the_64_and_64C> |
 | C64PRG | Commodore 64 Programmer's Reference Guide, third printing | 1983 | Commodore | <https://archive.org/details/Commodore_64_Programmers_Reference_Guide_1983_Commodore> |
 | D1541 | Commodore 1541 DOS source, 901229-05 and 325302-01 | 1982-1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_1541_05> |

@@ -520,7 +520,7 @@ SOS, Pascal). A file whose bytes are in the cloud only, as OneDrive's files-on-d
 Browsing a library reads its index and `library.retrocore`, never its unchanged images; an item's keys go over what the
 image says. The language server answers `retrocore/libraries/list` with the libraries
 ([MediaLibraries.cs](../src/Retrocore.Hosting/MediaLibraries.cs)), each with its `name`, `id`, `root`, `readOnly`
-(marked so, or inside or linked into a library that is) and `loadLocked`, and `retrocore/libraries/images` with the
+(marked so, or inside a library that is) and `loadLocked`, and `retrocore/libraries/images` with the
 images a drive takes (`formats`, the extensions without their dot) that a catalog machine runs (`machine`: an image that
 names machines must name it), from every library or one (`library`), with each image given once, in its innermost
 library: each with its `library`, `path`, `file`, `title` (its file's name without its extension when nothing gives
@@ -529,15 +529,15 @@ one), the metadata's keys, `sha256` once read, and `inCloud`.
 A library `locations.json` marks `readOnly` has nothing written into it: its images load locked, a save over one or a
 save as a new image in it answers `readOnly` with the reason `library`, a recording into it is refused, and its index is
 in local data. That holds for every file under its folder, even one in a writable library inside it, and even when the
-library is not used because another has its name, and a save or recording through a link that leads into it is refused
-too; while `locations.json` cannot be read, which the libraries' list says, no library is known to be read-only. An
-image in libraries one inside another is in the innermost. A library whose `library.retrocore` says `"loadLocked": true`
-loads its disks locked. A save of an image in a writable library keeps its new hash in the library's item for it, when
-it has one: the item at its path, or else one with the hash it had whose own path names no file, as browsing finds a
-moved image's item; a note says when it cannot. A load, a save or a request for the libraries reads `locations.json`'s
-marks again whenever its length or time changed, and the libraries' `library.retrocore` files when they were last read
-more than a few seconds before. A drive's `readOnly` says what its disk's load or last save found, or `library` once a
-save is refused for one, until the disk is saved or read again.
+library is not used because another has its name, and a save or recording to a file whose own link leads into it is
+refused too (links to folders are not followed); while `locations.json` cannot be read, which the libraries' list says,
+no library is known to be read-only. An image in libraries one inside another is in the innermost. A library whose
+`library.retrocore` says `"loadLocked": true` loads its disks locked. A save of an image in a writable library keeps its
+new hash in the library's item for it, when it has one: the item at its path, or else one with the hash it had whose own
+path names no file, as browsing finds a moved image's item; a note says when it cannot. A load, a save or a request for
+the libraries reads `locations.json`'s marks again whenever its length or time changed, and the libraries'
+`library.retrocore` files when they were last read more than a few seconds before. A drive's `readOnly` says what its
+disk's load or last save found, or `library` once a save is refused for one, until the disk is saved or read again.
 
 ### The media history
 

@@ -83,7 +83,8 @@ internal static partial class MediaActions
     /// <summary>
     ///  Gets whether an image is one the host does not write in place: a file marked read-only, one under
     ///  <c>RETROCORE_CACHE</c> (<see cref="Project.BootMedia.CacheDirectory"/>), which the SDK's boot media come from,
-    ///  or one in a read-only library, or that a link leads into one (<see cref="MediaLibraries.WritesIntoReadOnly"/>).
+    ///  or one in a read-only library, or whose own link leads into one
+    ///  (<see cref="MediaLibraries.WritesIntoReadOnly"/>).
     /// </summary>
     /// <param name="path">The image's full path.</param>
     /// <returns>True when it is.</returns>

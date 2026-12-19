@@ -139,7 +139,7 @@ internal static class ImageWriter
 
     /// <summary>
     ///  Gets the file a path names, with every link on the way followed, to the file and to the folders it is in: where
-    ///  the file really is, as a library's read-only check and an output's one-device-per-file check need it.
+    ///  the file really is, as an output's one-device-per-file check needs it.
     /// </summary>
     /// <param name="path">The path.</param>
     /// <returns>The file's full path.</returns>

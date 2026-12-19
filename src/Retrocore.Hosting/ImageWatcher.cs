@@ -11,7 +11,7 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each image has an <see cref="ImageWatch"/>, its watchers and when it is next checked. Every few seconds a sweep
+///   Each image has an <see cref="ImageWatch"/>, its watcher and when it is next checked. Every few seconds a sweep
 ///   makes whole any watch that failed, and checks an image whose file changed where no event said, as through a link
 ///   on the way pointed elsewhere. Sweeps and checks run on the watcher's own thread, off the machine's, and not on
 ///   the thread pool, where they would wait behind whatever holds its threads; the thread ends when no image is

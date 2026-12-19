@@ -336,9 +336,9 @@ public sealed class DefaultLockTests
     }
 
     /// <summary>
-    ///  A write through a link that leads into a read-only library is a write into it, as an image write follows links:
-    ///  a folder's link (a junction where the system makes no other), through which a disk loads locked, its drive says
-    ///  why, and a save is refused; and a file's link, where the system makes one.
+    ///  A write to a file whose own link leads into a read-only library is a write into it, as a save follows that
+    ///  link: through it a disk loads locked, its drive says why, and a save is refused. A link to a folder is not
+    ///  followed.
     /// </summary>
     [TestMethod]
     [DoNotParallelize]
@@ -351,29 +351,23 @@ public sealed class DefaultLockTests
                 File.Move(Sectors("master.dsk"), master);
                 string folder = Path.Join(dataFolder, "Software", "linked");
                 string file = Path.Join(dataFolder, "Software", "master.dsk");
-                bool fileLinked = false;
                 try
                 {
                     File.CreateSymbolicLink(file, master);
-                    fileLinked = true;
                     Directory.CreateSymbolicLink(folder, mirror);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
-                    // Without the right to make links, Windows still makes a junction, a folder's link.
-                    if (!OperatingSystem.IsWindows() || !Junction(folder, mirror))
-                    {
-                        Assert.Inconclusive($"This system will not make a link: {exception.Message}");
-                    }
+                    Assert.Inconclusive($"This system will not make a link: {exception.Message}");
                 }
 
-                MediaLibraries.IsReadOnly(Path.Join(folder, "master.dsk")).Should().BeFalse("the link is in the writable library");
-                MediaLibraries.WritesIntoReadOnly(Path.Join(folder, "master.dsk")).Should().BeTrue();
-                if (fileLinked) { MediaLibraries.WritesIntoReadOnly(file).Should().BeTrue(); }
+                MediaLibraries.IsReadOnly(file).Should().BeFalse("the link is in the writable library");
+                MediaLibraries.WritesIntoReadOnly(file).Should().BeTrue();
+                MediaLibraries.WritesIntoReadOnly(Path.Join(folder, "master.dsk")).Should().BeFalse("folder links are not followed");
 
                 // Through the link, the disk loads locked, the drive says why, and a save is refused.
                 byte[] original = File.ReadAllBytes(master);
-                Apple2FloppyDrive drive = Drive(Path.Join(folder, "master.dsk"));
+                Apple2FloppyDrive drive = Drive(file);
                 (drive.Media?.WriteProtected).Should().BeTrue();
                 (DeviceJson.Write(drive)["media"]?["source"]?["readOnly"]?.GetValue<string>()).Should().Be("library");
                 WozDisk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
@@ -382,28 +376,10 @@ public sealed class DefaultLockTests
                 JsonObject refused = MediaActions.Save(drive, []);
                 (refused.String("outcome"), refused.String("reason")).Should().Be(("readOnly", "library"));
                 File.ReadAllBytes(master).Should().Equal(original);
-                MediaLibraries.WritesIntoReadOnly(Path.Join(folder, "new.dsk")).Should().BeTrue("a new image there is in the library");
+                MediaLibraries.WritesIntoReadOnly(Path.Join(mirror, "new.dsk")).Should().BeTrue("a new image there is in the library");
                 MediaLibraries.WritesIntoReadOnly(Path.Join(dataFolder, "Software", "other.dsk")).Should().BeFalse();
             },
             readOnly: true);
-    }
-
-    // Makes a junction, a link to a folder that Windows makes without the right to make links.
-    private static bool Junction(string link, string target)
-    {
-        using System.Diagnostics.Process? made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            "cmd.exe",
-            ["/c", "mklink", "/J", link, target])
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        });
-
-        if (made is null) { return false; }
-        made.StandardOutput.ReadToEnd();
-        made.StandardError.ReadToEnd();
-        made.WaitForExit();
-        return made.ExitCode == 0 && Directory.Exists(link);
     }
 
     /// <summary>

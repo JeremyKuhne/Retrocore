@@ -171,7 +171,7 @@ public sealed class MediaSaveTests
     }
 
     /// <summary>
-    ///  An image read through a link is watched where the link leads, as a save writes there.
+    ///  An image read through a link notices a change where the link leads, as a save writes there: the sweep finds it.
     /// </summary>
     [TestMethod]
     public void ImageThroughALinkIsWatchedWhereItLeads()

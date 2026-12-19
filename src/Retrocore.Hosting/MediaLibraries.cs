@@ -22,11 +22,11 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   A read-only library, as <c>locations.json</c> marks one, has nothing written into it: its images load locked and
 ///   save only as new files elsewhere, as an image in the cache does. That holds for every image under its folder, even
-///   one in a writable library inside it, and even when the library is not used because another has its name; a save
-///   or recording through a link that leads into it is refused too (<see cref="WritesIntoReadOnly"/>). Only
-///   while <c>locations.json</c> cannot be read is no library known to be read-only. A library whose
-///   <c>library.retrocore</c> says <c>"loadLocked": true</c> loads its disks locked, as master disks would be, though
-///   the machine can unlock one.
+///   one in a writable library inside it, and even when the library is not used because another has its name; a save or
+///   recording to a file whose own link leads into it is refused too (<see cref="WritesIntoReadOnly"/>), as a save
+///   follows that link; links to folders are not followed. Only while <c>locations.json</c> cannot be read is no
+///   library known to be read-only. A library whose <c>library.retrocore</c> says <c>"loadLocked": true</c> loads its
+///   disks locked, as master disks would be, though the machine can unlock one.
 ///  </para>
 /// </remarks>
 internal static class MediaLibraries
@@ -64,9 +64,9 @@ internal static class MediaLibraries
     }
 
     /// <summary>
-    ///  Gets whether a write to a file would go into a read-only library: the file is in one, or a link on its way, to
-    ///  the file or to a folder, leads into one. It reads the links, so it is for a load or a write, not a drive's
-    ///  state.
+    ///  Gets whether a write to a file would go into a read-only library: the file is in one, or it is a link that
+    ///  leads into one, as a save follows (<see cref="ImageWriter.Resolve"/>). It reads the link, so it is for a load
+    ///  or a write, not a drive's state.
     /// </summary>
     /// <param name="path">The file's full path.</param>
     /// <returns>True when it would.</returns>
@@ -100,7 +100,7 @@ internal static class MediaLibraries
         try
         {
             // Under its lock in local data, as another host may be keeping another image's hash in it.
-            using FileStream _ = ImageWriter.Lock(Resolved(file) ?? file);
+            using FileStream _ = ImageWriter.Lock(RealPath(file) ?? file);
             if (LibraryFile.Load(file) is not { } read || ItemFor(library, read, inside, was) is not { } item)
             {
                 return null;
@@ -134,10 +134,8 @@ internal static class MediaLibraries
         List<string> readOnlyRoots = Found().ReadOnlyRoots;
         foreach (MediaLibrary library in MediaLibrary.Find(RetrocorePlaces.Current, problems))
         {
-            // Marked so, or inside a read-only library's folder, or linked into one.
-            bool readOnly = library.ReadOnly
-                || InReadOnly(library.Root, readOnlyRoots)
-                || (Resolved(library.Root) is { } target && InReadOnly(target, readOnlyRoots));
+            // Marked so, or inside a read-only library's folder.
+            bool readOnly = library.ReadOnly || InReadOnly(library.Root, readOnlyRoots);
 
             libraries.Add((JsonNode)new JsonObject
             {
@@ -260,11 +258,12 @@ internal static class MediaLibraries
                 {
                     if (!library.ReadOnly || FullPath(library.Path) is not { } root) { continue; }
 
-                    // A folder reached through a link is read-only too where the link leads.
+                    // The root as written, and where its links lead, as a linked file's target has every link on its way
+                    // followed (ImageWriter.ResolveFully).
                     readOnly.Add(root);
-                    if (Resolved(root) is { } target && !string.Equals(target, root, LaunchMedia.PathComparison))
+                    if (RealPath(root) is { } real && !string.Equals(real, root, LaunchMedia.PathComparison))
                     {
-                        readOnly.Add(target);
+                        readOnly.Add(real);
                     }
                 }
             }
@@ -290,12 +289,28 @@ internal static class MediaLibraries
                 Path.TrimEndingDirectorySeparator(folder),
                 LaunchMedia.PathComparison));
 
-    // A path with every link on its way followed, to the file and its folders, or null when they cannot be read.
-    private static string? Resolved(string path)
+    // A path with every link on its way followed, to it and its folders, or null when they cannot be read.
+    private static string? RealPath(string path)
     {
         try
         {
             return ImageWriter.ResolveFully(path);
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or ArgumentException
+            or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    // A path with its own link followed, as a save follows it, or null when it cannot be read.
+    private static string? Resolved(string path)
+    {
+        try
+        {
+            return ImageWriter.Resolve(path);
         }
         catch (Exception exception) when (exception is IOException
             or UnauthorizedAccessException

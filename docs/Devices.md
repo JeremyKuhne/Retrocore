@@ -400,7 +400,7 @@ What a person decides on comes back as an answer beside the devices, not as an e
 | `changed` | An `eject`, an `insert` or `createBlank` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
 | `conflict` | The file at `path` is not the revision expected: it changed or went since the disk was read from it, or one is there that the person did not agree to replace (`baseline`, null for a save to another path, and `current`, null for no file: `length`, `written`, `sha256`) | Sends the save again with `overwrite.sha256` set to `current`'s and the `generation`, or saves as a new image |
 | `losses` | The image's `format` cannot hold all of the disk (`losses`) | Sends the save again with `acceptLosses: true` and the `generation`, and the disk stays changed, or saves as a new image |
-| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or linked into one, or a new one asked for in it), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
+| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or whose own link leads into one, or a new one asked for in it), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
 
 Every answer gives the mount `generation` it is about (a number no other mount in the host has had, even in a drive
 whose card was put back in), and an answer holds only for that mount: a request whose `generation` is not the drive's
@@ -408,10 +408,11 @@ mount now is refused, and `discards` lets go only of the mounts it lists, so a q
 went in never saves or lets go of the new one. `discard: true` lets every changed disk the action takes out go. A
 drive's `media` also gives its `medium` id, mount `generation`, `version`, and `source`: `kind` `image` with its `path`,
 or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read, `cache` for one under
-`RETROCORE_CACHE`, `library` for one in a read-only library or linked into one when the disk was read or last saved, or
-once a save was refused for it, or `file` for a file marked read-only, else null; and `stale`, true once the file
-changed or went since the disk matched it, with its `baseline` revision and the `current` one (null for no file). The
-host watches each image a disk came from, and sends `retro/devices` when one changes, even while the machine is stopped.
+`RETROCORE_CACHE`, `library` for one in a read-only library or whose own link leads into one when the disk was read or
+last saved, or once a save was refused for it, or `file` for a file marked read-only, else null; and `stale`, true once
+the file changed or went since the disk matched it, with its `baseline` revision and the `current` one (null for no
+file). The host watches each image a disk came from, and sends `retro/devices` when one changes, even while the machine
+is stopped.
 
 A medium slot also gives its current `mountGeneration` at the device level, even while empty. Actions chosen after a
 dialog can send it to ensure the slot still has the same contents (or is still empty); `generation` continues to name a
@@ -520,7 +521,7 @@ SOS, Pascal). A file whose bytes are in the cloud only, as OneDrive's files-on-d
 Browsing a library reads its index and `library.retrocore`, never its unchanged images; an item's keys go over what the
 image says. The language server answers `retrocore/libraries/list` with the libraries
 ([MediaLibraries.cs](../src/Retrocore.Hosting/MediaLibraries.cs)), each with its `name`, `id`, `root`, `readOnly`
-(marked so, or inside or linked into a library that is) and `loadLocked`, and `retrocore/libraries/images` with the
+(marked so, or inside a library that is) and `loadLocked`, and `retrocore/libraries/images` with the
 images a drive takes (`formats`, the extensions without their dot) that a catalog machine runs (`machine`: an image that
 names machines must name it), from every library or one (`library`), with each image given once, in its innermost
 library: each with its `library`, `path`, `file`, `title` (its file's name without its extension when nothing gives
@@ -529,15 +530,15 @@ one), the metadata's keys, `sha256` once read, and `inCloud`.
 A library `locations.json` marks `readOnly` has nothing written into it: its images load locked, a save over one or a
 save as a new image in it answers `readOnly` with the reason `library`, a recording into it is refused, and its index is
 in local data. That holds for every file under its folder, even one in a writable library inside it, and even when the
-library is not used because another has its name, and a save or recording through a link that leads into it is refused
-too; while `locations.json` cannot be read, which the libraries' list says, no library is known to be read-only. An
-image in libraries one inside another is in the innermost. A library whose `library.retrocore` says `"loadLocked": true`
-loads its disks locked. A save of an image in a writable library keeps its new hash in the library's item for it, when
-it has one: the item at its path, or else one with the hash it had whose own path names no file, as browsing finds a
-moved image's item; a note says when it cannot. A load, a save or a request for the libraries reads `locations.json`'s
-marks again whenever its length or time changed, and the libraries' `library.retrocore` files when they were last read
-more than a few seconds before. A drive's `readOnly` says what its disk's load or last save found, or `library` once a
-save is refused for one, until the disk is saved or read again.
+library is not used because another has its name, and a save or recording to a file whose own link leads into it is
+refused too (links to folders are not followed); while `locations.json` cannot be read, which the libraries' list says,
+no library is known to be read-only. An image in libraries one inside another is in the innermost. A library whose
+`library.retrocore` says `"loadLocked": true` loads its disks locked. A save of an image in a writable library keeps its
+new hash in the library's item for it, when it has one: the item at its path, or else one with the hash it had whose own
+path names no file, as browsing finds a moved image's item; a note says when it cannot. A load, a save or a request for
+the libraries reads `locations.json`'s marks again whenever its length or time changed, and the libraries'
+`library.retrocore` files when they were last read more than a few seconds before. A drive's `readOnly` says what its
+disk's load or last save found, or `library` once a save is refused for one, until the disk is saved or read again.
 
 ### The media history
 

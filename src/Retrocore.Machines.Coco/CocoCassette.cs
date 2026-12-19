@@ -22,8 +22,8 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   A recording plays its samples through the cassette input's circuit: the audio reaches the comparator through a
 ///   coupling capacitor, which takes away any DC offset, and the comparator switches where the signal crosses its
-///   middle, with a little hysteresis against noise (<see cref="WaveTape.Levels"/>). PA0 reads the comparator, so Color BASIC
-///   times the cycles itself, as it does a real tape's, speed drift and all.
+///   middle, with a little hysteresis against noise (<see cref="WaveTape.Levels"/>). PA0 reads the comparator, so
+///   Color BASIC times the cycles itself, as it does a real tape's, speed drift and all.
 ///  </para>
 /// </remarks>
 public sealed class CocoCassette

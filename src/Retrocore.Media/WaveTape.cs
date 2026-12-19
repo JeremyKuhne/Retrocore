@@ -119,7 +119,8 @@ public sealed class WaveTape : IMedium
         double rate = file.SampleRate;
         double keep = Math.Exp(-2 * Math.PI * CutoffHertz / rate);
 
-        // The peak decays to a third in about 10 ms, so it follows the volume but holds across a cycle of a tape's tone.
+        // The peak decays to a third in about 10 ms, so it follows the volume but holds across a cycle of a tape's
+        // tone.
         double decay = Math.Exp(-1 / (0.01 * rate));
         double last = file.Sample(0, channel);
         double passed = 0;

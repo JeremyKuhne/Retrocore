@@ -18,7 +18,7 @@ namespace Retrocore.Hosting;
 /// <param name="Label">What it is, such as "Auxiliary RAM".</param>
 /// <param name="Areas">
 ///  The memory area that holds each of <paramref name="Ranges"/>, in order, as <see cref="IDebugMemory.ReadArea"/>
-///  reports them.
+///  reports them; with <paramref name="AreaAt"/>, every area it gives.
 /// </param>
 /// <param name="Ranges">The CPU address ranges it holds bytes for.</param>
 /// <param name="Peek">Reads a byte without side effects, or returns null where the bank has none.</param>
@@ -48,6 +48,10 @@ namespace Retrocore.Hosting;
 ///  The part of the bank an address is in, named by the switch that puts it in the CPU's view, such as the IIe's
 ///  alternate zero page and stack (ALTZP), for the memory map; null for a bank that is all one part.
 /// </param>
+/// <param name="AreaAt">
+///  The area that holds an address within the ranges now, for a bank whose areas move with a memory map, such as the
+///  128's Z80's, whose BIOS ROM is at <c>$0000-$0FFF</c> only in bank 0; null to go by the ranges' areas.
+/// </param>
 internal sealed record DebugMemoryBank(
     string Name,
     string Label,
@@ -60,7 +64,8 @@ internal sealed record DebugMemoryBank(
     Func<ushort, bool>? ReadsHere = null,
     Func<ushort, string?>? PartAt = null,
     Func<ushort, bool>? WritesHere = null,
-    bool ScopesAreas = false) : IAddressSpace
+    bool ScopesAreas = false,
+    Func<ushort, Enum>? AreaAt = null) : IAddressSpace
 {
     /// <inheritdoc/>
     public int UnitBits => 8;
@@ -144,7 +149,7 @@ internal sealed record DebugMemoryBank(
         {
             if (address >= Ranges[index].Start && address < Ranges[index].Start + Ranges[index].Length)
             {
-                return Areas[Math.Min(index, Areas.Count - 1)];
+                return AreaAt?.Invoke(address) ?? Areas[Math.Min(index, Areas.Count - 1)];
             }
         }
 

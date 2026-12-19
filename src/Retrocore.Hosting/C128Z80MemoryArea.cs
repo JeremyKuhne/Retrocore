@@ -16,7 +16,12 @@ internal enum C128Z80MemoryArea
     None,
 
     /// <summary>
-    ///  The Z80's 64K, as the MMU maps it, with the BIOS ROM at <c>$0000-$0FFF</c> of bank 0.
+    ///  The Z80's 64K, as the MMU maps it, but for the BIOS ROM.
     /// </summary>
-    Z80
+    Z80,
+
+    /// <summary>
+    ///  The BIOS ROM, which the Z80 reads at <c>$0000-$0FFF</c> of bank 0.
+    /// </summary>
+    Bios
 }

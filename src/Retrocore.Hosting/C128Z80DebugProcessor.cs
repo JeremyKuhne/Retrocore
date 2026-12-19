@@ -49,16 +49,19 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
         _resets = machine.Resets;
         machine.Z80TStateStepped = TStateStepped;
 
+        // The bank's areas follow the Z80's map: the BIOS where it reads the ROM at $0000-$0FFF of bank 0, so the
+        // BIOS's source applies there, in the bank's views as on the Z80's thread, and its breakpoints stop there.
         C128Z80Bus bus = machine.Bus.Z80;
         Bank = new(
             "z80",
             "The Z80's memory",
-            [C128Z80MemoryArea.Z80],
+            [C128Z80MemoryArea.Z80, C128Z80MemoryArea.Bios],
             [(0x0000, 0x10000)],
             address => bus.Peek(address),
             bus.TryPoke,
             Z80Isa.InstructionSet,
-            bus.CanPoke);
+            bus.CanPoke,
+            AreaAt: address => ReadArea(address));
     }
 
     /// <summary>
@@ -357,7 +360,24 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
     public override byte Peek(uint address) => _machine.Bus.Z80.Peek((ushort)address);
 
     /// <inheritdoc/>
-    public override Enum ReadArea(uint address) => C128Z80MemoryArea.Z80;
+    /// <remarks>
+    ///  <para>
+    ///   The BIOS where the Z80 reads its ROM, so the BIOS's source applies only there; the rest of its memory is one
+    ///   area, which a Z80 program loads in.
+    ///  </para>
+    /// </remarks>
+    public override Enum ReadArea(uint address) =>
+        _machine.Bus.Z80.Area((ushort)address) == C128MemoryArea.Kernal && address < C128SdkModules.Z80BiosSize
+            ? C128Z80MemoryArea.Bios
+            : C128Z80MemoryArea.Z80;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The Z80's memory: a write never reaches the BIOS ROM.
+    ///  </para>
+    /// </remarks>
+    public override Enum WriteArea(uint address) => C128Z80MemoryArea.Z80;
 
     /// <inheritdoc/>
     public override int? PointsTo(IsaRegister register, long value) =>

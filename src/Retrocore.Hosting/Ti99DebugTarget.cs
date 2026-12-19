@@ -152,11 +152,23 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         ("Scratchpad", ScratchpadStart, Ti99Bus.RamSize);
 
     /// <inheritdoc/>
-    public override IReadOnlyList<DebugRegion> Regions { get; } =
-    [
-        new("Console ROM", 0x0000, Ti99Bus.RomSize, "rom"),
-        new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram")
-    ];
+    /// <remarks>
+    ///  <para>
+    ///   With a cartridge's ROM, its bytes from <c>&gt;6000</c> too.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<DebugRegion> Regions => _machine.Cartridge is { Rom.IsEmpty: false } cartridge
+        ?
+        [
+            new("Console ROM", 0x0000, Ti99Bus.RomSize, "rom"),
+            new("Cartridge ROM", 0x6000, cartridge.Rom.Length, "rom"),
+            new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram")
+        ]
+        :
+        [
+            new("Console ROM", 0x0000, Ti99Bus.RomSize, "rom"),
+            new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram")
+        ];
 
     /// <inheritdoc/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
@@ -247,6 +259,11 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "ROM",
             "Console ROM (8K), GROMs 0-2 (18K)",
             "MAME's ti99_4a dumps from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder."),
+        new(
+            "cartridge",
+            "Cartridge",
+            CartridgeText(_machine.Cartridge),
+            "The launch's cartridge (from >6000) and cartridgeGroms (from G>6000) images."),
         new("memory", "Memory", "256 bytes of RAM, 16 KB of video RAM", "The scratchpad repeats through >8000->83FF."),
         new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
         new(
@@ -285,6 +302,21 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     ///  </para>
     /// </remarks>
     protected override ResetKind ResetKind => ResetKind.PowerOn;
+
+    // What the cartridge holds: its ROM's size and its GROMs' numbers.
+    private static string CartridgeText(Ti99Cartridge? cartridge)
+    {
+        if (cartridge is null) { return "None"; }
+        List<string> parts = [];
+        if (!cartridge.Rom.IsEmpty) { parts.Add($"ROM ({(cartridge.Rom.Length + 1023) / 1024}K)"); }
+        if (cartridge.Groms.Count == 1) { parts.Add($"GROM {cartridge.Groms[0].Number}"); }
+        else if (cartridge.Groms.Count > 1)
+        {
+            parts.Add($"GROMs {cartridge.Groms[0].Number}-{cartridge.Groms[^1].Number}");
+        }
+
+        return parts.Count == 0 ? "Empty" : string.Join(", ", parts);
+    }
 
     private JsonObject VideoObject() => new()
     {

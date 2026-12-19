@@ -22,8 +22,8 @@ internal sealed partial class Ti99DebugTarget
     private const string RomsNeeded = "MAME's ti99_4a set unzipped, in its folder or alone";
 
     /// <summary>
-    ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, and <c>sound</c> <c>speaker</c> (the
-    ///  default) or <c>off</c>.
+    ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, a cartridge from
+    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -31,6 +31,11 @@ internal sealed partial class Ti99DebugTarget
     ///   <c>ti99-roms/extract</c> folder, alone or in its <c>ti99_4a</c> folder: the ROM's halves
     ///   <c>994a_rom_hb.u610</c> and <c>994a_rom_lb.u611</c>, and <c>994a_grom0.u500</c>-<c>994a_grom2.u502</c>.
     ///   The SDK has no source for them yet, so <c>roms</c> can't be <c>sdk</c>.
+    ///  </para>
+    ///  <para>
+    ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):
+    ///   <c>cartridge</c> the ROM's from <c>&gt;6000</c>, and <c>cartridgeGroms</c> the GROMs' from
+    ///   G<c>&gt;6000</c>, 8 KB of space per GROM. Either may be left out.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -47,13 +52,28 @@ internal sealed partial class Ti99DebugTarget
                 $"The TI-99/4A needs its ROMs, which the SDK can't build yet: set romDirectory or {RomVariable} to "
                     + $"{RomsNeeded}."));
 
-        Ti99DebugTarget target = new(new Ti99Machine(roms, Tms9918Model.Tms9918A));
+        Ti99Machine machine = new(roms, Tms9918Model.Tms9918A);
+        string? cartridge = args.String("cartridge"), cartridgeGroms = args.String("cartridgeGroms");
+        if (cartridge is not null || cartridgeGroms is not null)
+        {
+            machine.Insert(new Ti99Cartridge(Image(cartridge), Image(cartridgeGroms)));
+        }
+
+        Ti99DebugTarget target = new(machine);
         target.SetSound(args.String("sound") ?? "speaker");
 
         // The RESET sequence, which loads WP and PC from the vector, so that a launch's program can be given its
         // address and run with the ROM's workspace.
         target.Stepper.Step();
         return target;
+    }
+
+    // A cartridge's image, read whole, or none.
+    private static byte[] Image(string? path)
+    {
+        if (path is null) { return []; }
+        if (!File.Exists(path)) { throw new ArgumentException($"The cartridge image {path} doesn't exist."); }
+        return File.ReadAllBytes(path);
     }
 
     /// <summary>

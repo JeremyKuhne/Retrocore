@@ -25,6 +25,15 @@ public interface ITi99CartridgeRom
     byte? Read(ushort address);
 
     /// <summary>
+    ///  Reads a byte without a bus cycle, for the debugger: what <see cref="Read"/> would give now, with no effect.
+    /// </summary>
+    /// <param name="address">The byte's address, <c>&gt;6000</c>-<c>&gt;7FFF</c>.</param>
+    /// <returns>
+    ///  The byte, or <see langword="null"/> when nothing would drive it or it can't be read without effects.
+    /// </returns>
+    byte? Peek(ushort address);
+
+    /// <summary>
     ///  Writes one byte cycle.
     /// </summary>
     /// <param name="address">The byte's address, <c>&gt;6000</c>-<c>&gt;7FFF</c>.</param>

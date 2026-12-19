@@ -31,8 +31,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   Nothing is on a stack, so no frame is ever suspended, and a frame's stack pointer is its workspace pointer.
 ///   The opcode and the return registers are read with the machine's side-effect-free peek, so only code it reaches
-///   is followed, and only return addresses in workspaces it reaches are known: on the TI-99/4A, the console ROM
-///   and the scratchpad.
+///   is followed, and only return addresses in workspaces it reaches are known: on the TI-99/4A, the console ROM,
+///   the scratchpad and a cartridge's ROM.
 ///  </para>
 /// </remarks>
 internal sealed class Tms9900CallStack : IDebugCallStack

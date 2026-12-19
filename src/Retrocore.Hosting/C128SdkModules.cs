@@ -3,15 +3,18 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Machines.Commodore.C128;
+using Retrocore.Machines.Commodore.C64;
+using Retrocore.Machines.Commodore.Serial;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Assembles the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, BASIC 7.0, <c>$4000-$AFFF</c>
-///  of 318018 and 318019, the Z80 BIOS,
-///  <c>$D000-$DFFF</c> of the kernal chip (318020-03 and -05 alike), the screen editor, <c>$C000-$CFFF</c> of the kernal
-///  chip, the kernal, <c>$E000-$FFFF</c> of the kernal chip, and the monitor, <c>$B000-$BFFF</c> of 318019; and the
-///  1571's DOS, 310654, <c>$8000-$FFFF</c> in the drive.
+///  Assembles the SDK's sources for the 128's ROMs: the character ROM, 390059-01, BASIC 7.0, <c>$4000-$AFFF</c> of
+///  318018 and 318019, the Z80 BIOS, <c>$D000-$DFFF</c> of the kernal chip (318020-03 and -05 alike), the screen
+///  editor, <c>$C000-$CFFF</c> of the kernal chip, the kernal, <c>$E000-$FFFF</c> of the kernal chip, and the monitor,
+///  <c>$B000-$BFFF</c> of 318019; and the 1571's DOS, 310654, <c>$8000-$FFFF</c> in the drive. <see cref="BuildRoms"/>
+///  and <see cref="BuildDriveRoms"/> put them together as the chips.
 /// </summary>
 internal static class C128SdkModules
 {
@@ -255,4 +258,47 @@ internal static class C128SdkModules
 
         return section.Bytes.ToArray();
     }
+
+    /// <summary>
+    ///  Builds the 128's chips from the sources, byte-identical to them: 318018, 318019 and 318020 of a year, 390059-01,
+    ///  and C64 mode's 251913-01 (the 64's BASIC and its third kernal, from the 64's sources).
+    /// </summary>
+    /// <param name="year">1986 (318018-04, 318019-04 and 318020-05) or 1985 (-02, -02 and -03).</param>
+    /// <param name="directory">The 128's sources' directory, or null for the copy beside the host.</param>
+    /// <param name="sixtyFourDirectory">The 64's sources' directory, or null for the copy beside the host.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The year is not 1985 or 1986.</exception>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static C128Roms BuildRoms(int year = 1986, string? directory = null, string? sixtyFourDirectory = null)
+    {
+        (int basic, int kernal) = year switch
+        {
+            1986 => (4, 5),
+            1985 => (2, 3),
+            _ => throw new ArgumentOutOfRangeException(nameof(year), year, "The 128's ROMs are from 1985 or 1986.")
+        };
+
+        string roms = directory ?? RomDirectory;
+        byte[] basicImage = AssembleBasic(roms, basic);
+        byte[] high = [.. basicImage.AsSpan(0x4000), .. AssembleMonitor(roms, basic)];
+        byte[] kernalChip = [.. AssembleScreenEditor(roms, kernal), .. AssembleZ80Bios(roms), .. AssembleKernal(roms, kernal)];
+        C64Roms sixtyFour = C64SdkModules.BuildRoms(3, sixtyFourDirectory);
+        return new(
+            basicImage.AsSpan(0, 0x4000),
+            high,
+            kernalChip,
+            AssembleCharacters(roms),
+            [.. sixtyFour.Basic, .. sixtyFour.Kernal]);
+    }
+
+    /// <summary>
+    ///  Builds the 1571's ROM, 310654, from the source, byte-identical to the chip.
+    /// </summary>
+    /// <param name="revision">310654's revision, 3 or 5.</param>
+    /// <param name="directory">The drives' sources' directory, or null for the copy beside the host.</param>
+    /// <returns>The ROM.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 3 or 5.</exception>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static Cbm1571Roms BuildDriveRoms(int revision = 5, string? directory = null) =>
+        new(AssembleDos(directory ?? Cbm1541SdkModules.RomDirectory, revision));
 }

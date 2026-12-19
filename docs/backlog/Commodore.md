@@ -1476,6 +1476,13 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   (`C128RomSourceTests`).
 - D5g, **built**: the 1571's DOS 3.0, `Serial/Dos1571.asm` and its fourteen parts, all of 310654 with `REVISION` 3 or 5
   (-05's patches at `$AA3F` and `$C038`), named from Commodore's listing, byte-identical to both (`C128RomSourceTests`).
+- D5h, **built**: `C128SdkModules.BuildRoms` puts the builds together as the chips of either year (with C64 mode's
+  251913-01 from the 64's sources) and `BuildDriveRoms` as 310654. The 128 boots from them to `READY.` and a 1571 on
+  either revision answers with message 73 (`C128RomSourceTests`); without the dumps the 128's and 1571's tests run on
+  these builds. The 1571's upper half is not shared with the 1541's source: its hooks run through most routines (open
+  in the conversion log).
+
+**D5 done 2026-12-19.**
 
 #### D6. The debugger and clients
 

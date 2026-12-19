@@ -4,6 +4,7 @@
 
 using System.Security.Cryptography;
 using Retrocore.Hosting;
+using Retrocore.Machines.Commodore.C128;
 
 namespace Retrocore.Tests;
 
@@ -47,6 +48,8 @@ public sealed class C128RomSourceTests
     private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
 
     private static string DriveSources => Path.Join(BasicNames.Inputs, "Pet", "Serial");
+
+    private static string SixtyFourSources => Path.Join(BasicNames.Inputs, "Pet", "C64");
 
     /// <summary>
     ///  The character ROM builds byte-identically to 390059-01.
@@ -276,6 +279,66 @@ public sealed class C128RomSourceTests
         early.AsSpan(0x6A6E, 0x13).ToArray().Should().OnlyContain(value => value == 0xFF);
         early.AsSpan(0x3FFC, 4).ToArray().Should().Equal(0xFF, 0xFF, 0x00, 0x4C);
         late.AsSpan(0x3FFC, 4).ToArray().Should().Equal(0xEF, 0x8D, 0x01, 0x61);
+    }
+
+    /// <summary>
+    ///  The 128 starts from the SDK's builds alone, with no dumps, to BASIC 7.0's banner, the bytes free and
+    ///  <c>READY.</c> on the 40-column screen, with either year's chips, and runs a line typed there.
+    /// </summary>
+    /// <param name="year">The chips' year.</param>
+    [TestMethod]
+    [DataRow(1986)]
+    [DataRow(1985)]
+    public void BootsFromTheSdkBuilds(int year)
+    {
+        C128Machine machine = new(C128SdkModules.BuildRoms(year, Sources, SixtyFourSources));
+        bool ready = machine.RunUntil(static m => m.Cycles % 10_000 == 0 && C128MachineTests.Ready(m), 5_000_000);
+        string screen = C128TapeTests.Screen(machine);
+        Assert.IsTrue(ready, screen);
+        StringAssert.Contains(screen, "COMMODORE BASIC V7.0");
+        StringAssert.Contains(screen, "122365 BYTES FREE");
+
+        C128TapeTests.Type(machine, "PRINT 6*7\r");
+        machine.ReadTextScreen().Should().Contain(line => line.Trim() == "42");
+    }
+
+    /// <summary>
+    ///  With the dumps, the SDK's builds of a year are each chip's bytes, C64 mode's 251913-01 included.
+    /// </summary>
+    /// <param name="year">The chips' year.</param>
+    [TestMethod]
+    [DataRow(1986)]
+    [DataRow(1985)]
+    public void SdkBuildsAreTheChips(int year)
+    {
+        if (!C128Roms.Files(year).All(file => File.Exists(Path.Join(C128MachineTests.RomDirectory, file))))
+        {
+            Assert.Inconclusive("Set RETROCORE_C128_ROMS to a folder with MAME's c128 set unzipped as c128.");
+        }
+
+        C128Roms chips = C128Roms.LoadFromDirectory(C128MachineTests.RomDirectory, year);
+        C128Roms built = C128SdkModules.BuildRoms(year, Sources, SixtyFourSources);
+        built.BasicLow.SequenceEqual(chips.BasicLow).Should().BeTrue("BASIC's low chip");
+        built.BasicHigh.SequenceEqual(chips.BasicHigh).Should().BeTrue("BASIC's high chip, with the monitor");
+        built.Kernal.SequenceEqual(chips.Kernal).Should().BeTrue("the kernal chip");
+        built.Characters.SequenceEqual(chips.Characters).Should().BeTrue("the character ROM");
+        built.C64.SequenceEqual(chips.C64).Should().BeTrue("C64 mode's chip");
+    }
+
+    /// <summary>
+    ///  A 1571 on the SDK's build of either revision of its DOS, on a 128 on the SDK's builds, answers on channel 15
+    ///  with the DOS's version, error 73.
+    /// </summary>
+    /// <param name="revision">310654's revision.</param>
+    [TestMethod]
+    [DataRow(5)]
+    [DataRow(3)]
+    public void DriveBootsFromTheSdkBuild(int revision)
+    {
+        C128Machine machine = new(C128SdkModules.BuildRoms(1986, Sources, SixtyFourSources));
+        machine.AddDisk(C128SdkModules.BuildDriveRoms(revision, DriveSources));
+        C128TapeTests.WaitForReady(machine);
+        StringAssert.Contains(Cbm1571Tests.Answer(machine), "RESULT 73 CBM DOS V3.0 1571");
     }
 
     /// <summary>

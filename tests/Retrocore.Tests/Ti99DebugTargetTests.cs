@@ -227,6 +227,55 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, which holds its own GROMs, so <c>cartridgeGroms</c>
+    ///  is refused beside it; a package the launch can't read is refused with its path.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesACartridgePackage()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            string package = Path.Join(folder, "game.rpk");
+            File.WriteAllBytes(package, Ti99CartridgePackageTests.Package(
+                Ti99CartridgePackageTests.Layout("standard", ("romimage", "gamec.bin", "rom_socket")),
+                ("gamec.bin", [0x04, 0x5B])));
+
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["cartridge"] = package
+            }))
+            {
+                target.Peek(0x6000).Should().Be(0x04);
+                target.Hardware()[2].Value.Should().Be("ROM (1K)");
+            }
+
+            Action both = () => Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["cartridge"] = package,
+                ["cartridgeGroms"] = package
+            });
+
+            both.Should().Throw<ArgumentException>().WithMessage("*leave cartridgeGroms out*");
+
+            string paged = Path.Join(folder, "paged.rpk");
+            File.WriteAllBytes(paged, Ti99CartridgePackageTests.Package(
+                Ti99CartridgePackageTests.Layout("paged", ("r", "c.bin", "rom_socket")),
+                ("c.bin", [0])));
+
+            Action unread = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridge"] = paged });
+            unread.Should().Throw<ArgumentException>().WithMessage("*paged.rpk*\"paged\"*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Without the dumps, or asked for the SDK's build, which doesn't exist yet, the launch is refused.
     /// </summary>
     [TestMethod]

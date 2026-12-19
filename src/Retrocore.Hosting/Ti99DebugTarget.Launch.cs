@@ -35,7 +35,8 @@ internal sealed partial class Ti99DebugTarget
     ///  <para>
     ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):
     ///   <c>cartridge</c> the ROM's from <c>&gt;6000</c>, and <c>cartridgeGroms</c> the GROMs' from
-    ///   G<c>&gt;6000</c>, 8 KB of space per GROM. Either may be left out.
+    ///   G<c>&gt;6000</c>, 8 KB of space per GROM. Either may be left out. <c>cartridge</c> may instead be a
+    ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which holds both.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -56,7 +57,7 @@ internal sealed partial class Ti99DebugTarget
         string? cartridge = args.FullPath("cartridge"), cartridgeGroms = args.FullPath("cartridgeGroms");
         if (cartridge is not null || cartridgeGroms is not null)
         {
-            machine.Insert(new Ti99Cartridge(Image(cartridge), Image(cartridgeGroms)));
+            machine.Insert(Cartridge(cartridge, cartridgeGroms));
         }
 
         Ti99DebugTarget target = new(machine);
@@ -66,6 +67,26 @@ internal sealed partial class Ti99DebugTarget
         // address and run with the ROM's workspace.
         target.Stepper.Step();
         return target;
+    }
+
+    // The cartridge from a package, or from its ROM's and GROMs' images.
+    private static Ti99Cartridge Cartridge(string? path, string? groms)
+    {
+        byte[] bytes = Image(path);
+        if (!Ti99CartridgePackage.IsPackage(bytes)) { return new Ti99Cartridge(bytes, Image(groms)); }
+        if (groms is not null)
+        {
+            throw new ArgumentException("A .rpk package holds its own GROMs: leave cartridgeGroms out.");
+        }
+
+        try
+        {
+            return Ti99CartridgePackage.Read(bytes);
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new ArgumentException($"{path}: {exception.Message}", exception);
+        }
     }
 
     // A cartridge's image, read whole, or none.

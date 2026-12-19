@@ -59,7 +59,7 @@ public class Ti99CartridgePackageTests
 
     /// <summary>
     ///  Packages are refused for a board not read yet, a missing layout or dump, a socket the board doesn't have,
-    ///  and a dump too large for it.
+    ///  a malformed or duplicate layout, a board with no type, and a dump too large for it.
     /// </summary>
     [TestMethod]
     public void RefusesWhatItCannotRead()
@@ -83,6 +83,40 @@ public class Ti99CartridgePackageTests
         string big = Refused(Package(Layout("standard", ("r", "c.bin", "rom_socket")), ("c.bin", new byte[0x2001])));
         big.Should().Match("*8 KB*");
         big.Should().NotContain("Parameter");
+        string untyped = Refused(Package(layout: "<romset><configuration><pcb/></configuration></romset>"));
+        untyped.Should().Match("*<pcb> has no type attribute*");
+    }
+
+    /// <summary>
+    ///  A dump whose package declares a size within the limit, but holds more, is refused.
+    /// </summary>
+    [TestMethod]
+    public void RefusesAFileLargerThanItsDeclaredSize()
+    {
+        byte[] package = Package(
+            Layout("standard", ("g", "g.bin", "grom_socket")),
+            ("g.bin", new byte[0xA001]));
+
+        // Claim one byte in the local header and the central directory. .NET's reader stops at the declared size and
+        // then refuses the checksum; the package's own bound on the bytes that arrive backs that up.
+        Patch(package, [(byte)'P', (byte)'K', 3, 4], 22);
+        Patch(package, [(byte)'P', (byte)'K', 1, 2], 24);
+        Action read = () => Ti99CartridgePackage.Read(package);
+        read.Should().Throw<InvalidDataException>();
+    }
+
+    // Sets g.bin's uncompressed size to 1 in each record with the signature, at the offset from it.
+    private static void Patch(byte[] package, byte[] signature, int offset)
+    {
+        int nameOffset = signature[2] == 3 ? 30 : 46;
+        for (int at = 0; at + nameOffset + 5 <= package.Length; at++)
+        {
+            if (package.AsSpan(at, 4).SequenceEqual(signature)
+                && package.AsSpan(at + nameOffset, 5).SequenceEqual("g.bin"u8))
+            {
+                BitConverter.TryWriteBytes(package.AsSpan(at + offset, 4), 1u).Should().BeTrue();
+            }
+        }
     }
 
     // The message the package is refused with.

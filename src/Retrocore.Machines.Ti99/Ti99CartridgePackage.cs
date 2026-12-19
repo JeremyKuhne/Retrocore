@@ -79,7 +79,7 @@ public static class Ti99CartridgePackage
         XElement pcb = root.Element("configuration")?.Element("pcb")
             ?? throw new InvalidDataException($"{Layout} names no board (<configuration><pcb>).");
 
-        string type = (string?)pcb.Attribute("type") ?? "";
+        string type = Required(pcb, "type");
         if (type != "standard")
         {
             throw new InvalidDataException(
@@ -89,7 +89,7 @@ public static class Ti99CartridgePackage
         byte[]? rom = null, groms = null;
         foreach (XElement socket in pcb.Elements("socket"))
         {
-            string id = Attribute(socket, "id");
+            string id = Required(socket, "id");
             if (id is not ("rom_socket" or "grom_socket"))
             {
                 throw new InvalidDataException($"The standard board has no socket \"{id}\".");
@@ -100,7 +100,7 @@ public static class Ti99CartridgePackage
                 throw new InvalidDataException($"{Layout} fills the socket \"{id}\" twice.");
             }
 
-            byte[] dump = Dump(archive, root, Attribute(socket, "uses"));
+            byte[] dump = Dump(archive, root, Required(socket, "uses"));
             if (id == "rom_socket") { rom = dump; } else { groms = dump; }
         }
 
@@ -110,13 +110,15 @@ public static class Ti99CartridgePackage
         }
         catch (ArgumentException exception)
         {
-            string message = exception.ParamName is { } name
-                ? exception.Message.Replace($" (Parameter '{name}')", "", StringComparison.Ordinal)
-                : exception.Message;
-
-            throw new InvalidDataException(message, exception);
+            throw new InvalidDataException(Reason(exception), exception);
         }
     }
+
+    // An argument exception's message without the " (Parameter 'name')" that .NET adds to it.
+    private static string Reason(ArgumentException exception) =>
+        exception.ParamName is { } name
+            ? exception.Message.Replace($" (Parameter '{name}')", "", StringComparison.Ordinal)
+            : exception.Message;
 
     // The bytes of the dump a resource names.
     private static byte[] Dump(ZipArchive archive, XElement root, string resource)
@@ -125,7 +127,7 @@ public static class Ti99CartridgePackage
         XElement rom = roms.FirstOrDefault(element => (string?)element.Attribute("id") == resource)
             ?? throw new InvalidDataException($"{Layout} has no <rom> resource \"{resource}\".");
 
-        string file = Attribute(rom, "file");
+        string file = Required(rom, "file");
         ZipArchiveEntry entry = Entry(archive, file)
             ?? throw new InvalidDataException($"The cartridge package has no {file}, which {Layout} names.");
 
@@ -133,7 +135,7 @@ public static class Ti99CartridgePackage
     }
 
     // An attribute the layout needs.
-    private static string Attribute(XElement element, string name) =>
+    private static string Required(XElement element, string name) =>
         (string?)element.Attribute(name)
             ?? throw new InvalidDataException($"{Layout}'s <{element.Name.LocalName}> has no {name} attribute.");
 
@@ -144,18 +146,31 @@ public static class Ti99CartridgePackage
             ?? archive.Entries.FirstOrDefault(
                 entry => string.Equals(entry.FullName, name, StringComparison.OrdinalIgnoreCase));
 
-    // A file's bytes, refused past a limit before any is read.
+    // A file's bytes, refused past a limit: by the size the package declares before any is read, and by the bytes
+    // that arrive, since the declared size may not be the real one.
     private static byte[] Contents(ZipArchiveEntry entry, int limit)
     {
+        string what = limit == LayoutLimit ? "more than a layout needs" : "more than a cartridge holds";
         if (entry.Length > limit)
         {
-            throw new InvalidDataException(
-                $"{entry.FullName} is {entry.Length:N0} bytes, more than a cartridge holds.");
+            throw new InvalidDataException($"{entry.FullName} is {entry.Length:N0} bytes, {what}.");
         }
 
-        using Stream stream = entry.Open();
-        using MemoryStream copy = new();
-        stream.CopyTo(copy);
-        return copy.ToArray();
+        try
+        {
+            using Stream stream = entry.Open();
+            byte[] buffer = new byte[limit + 1];
+            int count = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            if (count > limit)
+            {
+                throw new InvalidDataException($"{entry.FullName} holds more than {limit:N0} bytes, {what}.");
+            }
+
+            return buffer[..count];
+        }
+        catch (NotSupportedException exception)
+        {
+            throw new InvalidDataException($"{entry.FullName} cannot be read: {exception.Message}", exception);
+        }
     }
 }

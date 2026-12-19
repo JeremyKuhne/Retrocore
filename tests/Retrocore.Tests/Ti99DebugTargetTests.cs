@@ -280,6 +280,18 @@ public class Ti99DebugTargetTests
             });
 
             twice.Should().Throw<ArgumentException>().WithMessage("*leave cartridgeGroms out*");
+
+            string big = Path.Join(folder, "big.bin");
+            File.WriteAllBytes(big, new byte[0x2001]);
+            Action oversized = () => Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["cartridge"] = big
+            });
+
+            string message = oversized.Should().Throw<ArgumentException>().Which.Message;
+            message.Should().Match("*big.bin cannot be loaded*8 KB*");
+            message.Should().NotContain("Parameter");
         }
         finally
         {

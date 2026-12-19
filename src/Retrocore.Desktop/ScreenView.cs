@@ -296,7 +296,7 @@ internal sealed class ScreenView : Control
         "bbc" => (704, 576),
         "pet" => (640, 400),
         "vic20" => width == 224 ? (672, 592) : (600, 496),
-        "c64" => (width * 2, height * 2),
+        "c64" or "c128" => (width * 2, height * 2),
         "atari800" => (752, 480),
         "lisa" => (1440, 1092),
         "colecovision" or "adam" or "ti99-4a" => (560, 432),
@@ -308,7 +308,7 @@ internal sealed class ScreenView : Control
     // square, so its picture is as wide and tall as its frame.
     private static double Aspect(string machine, double height) => machine switch
     {
-        "c64" => 384.0 / height,
+        "c64" or "c128" => 384.0 / height,
         "bbc" => 704.0 / 576.0,
         "trs80-model100" => 240.0 / 64.0,
         "trs80-model1"

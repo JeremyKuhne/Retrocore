@@ -1,0 +1,621 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Commodore BASIC 7.0",
+  "scopeName": "source.retrocore-basic7",
+  "patterns": [
+    {
+      "include": "#pragma"
+    },
+    {
+      "match": "^\\s*(?:@[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*:)\\s*$",
+      "name": "entity.name.label.retrocore-basic7"
+    },
+    {
+      "match": "^\\s*(\\d+)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.line-number.retrocore-basic7"
+        }
+      }
+    },
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "pragma": {
+      "match": "^\\s*(?:REM|')\\s*retrocore\\s+\\S+.*$",
+      "name": "comment.line.pragma.retrocore-basic7"
+    },
+    "statements": {
+      "patterns": [
+        {
+          "include": "#remark"
+        },
+        {
+          "include": "#data"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        },
+        {
+          "match": "@[A-Za-z_][A-Za-z0-9_]*",
+          "name": "entity.name.label.retrocore-basic7"
+        },
+        {
+          "match": "(?i:(BANK)|(FILTER)|(PLAY)|(TEMPO)|(MOVSPR)|(SPRITE)|(SPRCOLOR)|(RREG)|(ENVELOPE)|(SLEEP)|(CATALOG)|(DOPEN)|(APPEND)|(DCLOSE)|(BSAVE)|(BLOAD)|(RECORD)|(CONCAT)|(DVERIFY)|(DCLEAR)|(SPRSAV)|(COLLISION)|(BEGIN)|(BEND)|(WINDOW)|(BOOT)|(WIDTH)|(SPRDEF)|(QUIT)|(STASH)|(FETCH)|(SWAP)|(OFF)|(FAST)|(SLOW)|(POT)|(BUMP)|(PEN)|(RSPPOS)|(RSPRITE)|(RSPCOLOR)|(XOR)|(RWINDOW)|(POINTER)|(END)|(FOR)|(NEXT)|(INPUT#)|(INPUT)|(DIM)|(READ)|(LET)|(G\\s*O\\s*T\\s*O)|(RUN)|(IF)|(RESTORE)|(GOSUB)|(RETURN)|(STOP)|(ON)|(WAIT)|(LOAD)|(SAVE)|(VERIFY)|(DEF)|(POKE)|(PRINT#)|(PRINT)|(CONT)|(LIST)|(CLR)|(CMD)|(SYS)|(OPEN)|(CLOSE)|(GET)|(NEW)|(TAB\\()|(TO)|(FN)|(SPC\\()|(THEN)|(NOT)|(STEP)|(\\+)|(-)|(\\*)|(/)|(\\^)|(AND)|(OR)|(>)|(=)|(<)|(SGN)|(INT)|(ABS)|(USR)|(FRE)|(POS)|(SQR)|(RND)|(LOG)|(EXP)|(COS)|(SIN)|(TAN)|(ATN)|(PEEK)|(LEN)|(STR\\$)|(VAL)|(ASC)|(CHR\\$)|(LEFT\\$)|(RIGHT\\$)|(MID\\$)|(GO)|(RGR)|(RCLR)|(JOY)|(RDOT)|(DEC)|(HEX\\$)|(ERR\\$)|(INSTR)|(ELSE)|(RESUME)|(TRAP)|(TRON)|(TROFF)|(SOUND)|(VOL)|(AUTO)|(PUDEF)|(GRAPHIC)|(PAINT)|(CHAR)|(BOX)|(CIRCLE)|(GSHAPE)|(SSHAPE)|(DRAW)|(LOCATE)|(COLOR)|(SCNCLR)|(SCALE)|(HELP)|(DO)|(LOOP)|(EXIT)|(DIRECTORY)|(DSAVE)|(DLOAD)|(HEADER)|(SCRATCH)|(COLLECT)|(COPY)|(RENAME)|(BACKUP)|(DELETE)|(RENUMBER)|(KEY)|(MONITOR)|(USING)|(UNTIL)|(WHILE))",
+          "captures": {
+            "1": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "2": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "3": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "4": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "5": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "6": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "7": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "8": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "9": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "10": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "11": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "12": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "13": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "14": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "15": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "16": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "17": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "18": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "19": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "20": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "21": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "22": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "23": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "24": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "25": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "26": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "27": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "28": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "29": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "30": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "31": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "32": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "33": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "34": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "35": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "36": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "37": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "38": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "39": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "40": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "41": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "42": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "43": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "44": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "45": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "46": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "47": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "48": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "49": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "50": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "51": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "52": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "53": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "54": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "55": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "56": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "57": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "58": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "59": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "60": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "61": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "62": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "63": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "64": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "65": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "66": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "67": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "68": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "69": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "70": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "71": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "72": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "73": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "74": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "75": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "76": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "77": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "78": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "79": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "80": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "81": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "82": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "83": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "84": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "85": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "86": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "87": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "88": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "89": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "90": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "91": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "92": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "93": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "94": {
+              "name": "keyword.operator.retrocore-basic7"
+            },
+            "95": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "96": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "97": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "98": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "99": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "100": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "101": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "102": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "103": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "104": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "105": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "106": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "107": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "108": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "109": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "110": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "111": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "112": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "113": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "114": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "115": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "116": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "117": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "118": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "119": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "120": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "121": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "122": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "123": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "124": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "125": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "126": {
+              "name": "support.function.retrocore-basic7"
+            },
+            "127": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "128": {
+              "name": "keyword.control.retrocore-basic7"
+            },
+            "129": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "130": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "131": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "132": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "133": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "134": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "135": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "136": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "137": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "138": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "139": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "140": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "141": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "142": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "143": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "144": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "145": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "146": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "147": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "148": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "149": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "150": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "151": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "152": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "153": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "154": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "155": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "156": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "157": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "158": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "159": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "160": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "161": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "162": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "163": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "164": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "165": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "166": {
+              "name": "keyword.other.retrocore-basic7"
+            },
+            "167": {
+              "name": "keyword.control.retrocore-basic7"
+            }
+          }
+        },
+        {
+          "match": "\\?",
+          "name": "keyword.other.retrocore-basic7"
+        },
+        {
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[EeDd][+-]?\\d+)?",
+          "name": "constant.numeric.retrocore-basic7"
+        },
+        {
+          "match": "[A-Za-z][0-9]*[$%!#]?",
+          "name": "variable.other.retrocore-basic7"
+        },
+        {
+          "match": ":",
+          "name": "punctuation.separator.statement.retrocore-basic7"
+        },
+        {
+          "match": "[;,]",
+          "name": "punctuation.separator.retrocore-basic7"
+        }
+      ]
+    },
+    "remark": {
+      "match": "(?i:(REM)).*$",
+      "name": "comment.line.retrocore-basic7",
+      "captures": {
+        "1": {
+          "name": "keyword.other.remark.retrocore-basic7"
+        },
+        "2": {
+          "name": "keyword.other.remark.retrocore-basic7"
+        }
+      }
+    },
+    "data": {
+      "begin": "(?i:(DATA))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.retrocore-basic7"
+        }
+      },
+      "end": "(?=:|$)",
+      "contentName": "string.unquoted.data.retrocore-basic7",
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.retrocore-basic7",
+      "patterns": [
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\{(?:\\{|\\$[0-9A-Fa-f]{2}|CTRL-.)\\}",
+      "name": "constant.character.escape.retrocore-basic7"
+    }
+  }
+}

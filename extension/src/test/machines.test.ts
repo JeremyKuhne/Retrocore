@@ -6,7 +6,7 @@ import * as assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
-import { catalogMachine, launchConfiguration, machineById, machines, settingValue, withSetting, type MachineChoice } from "../machines";
+import { catalogMachine, dropsDoubleSidedDrive, launchConfiguration, machineById, machines, settingValue, withSetting, type MachineChoice } from "../machines";
 
 interface OptionSchema { type?: string; enum?: unknown[]; enumDescriptions?: string[]; default?: unknown; description?: string; anyOf?: OptionSchema[] }
 
@@ -57,7 +57,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Model I (Level I)", "TRS-80 Model III", "TRS-80 Model III (Level I)", "TRS-80 Model 4", "TRS-80 Model 4P",
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
-        "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "BBC Micro Model B", "BBC Micro Model A",
+        "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
         "Atari 800", "Atari 400", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Apple Lisa 2", "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "TI-99/4A"
     ]);
@@ -195,6 +195,12 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(c64?.basicDialects, ["cbmbasic"]);
     assert.deepEqual(c64?.choices.map(choice => choice.option), ["video", "sid", "sound"]);
     assert.deepEqual(c64?.choices.map(choice => choice.default), ["ntsc", "6581", "speaker"], "as the launch defaults them");
+    const c128 = machineById("c128");
+    assert.deepEqual(c128?.configuration, { machine: "c128" });
+    assert.deepEqual([c128?.diskFormats, c128?.tapeFormats], [["d64", "g64", "d71", "g71"], ["tap", "wav", "prg", "t64"]]);
+    assert.deepEqual(c128?.basicDialects, ["basic7"]);
+    assert.deepEqual(c128?.choices.map(choice => choice.option), ["romYear", "display", "diskModel", "sound"]);
+    assert.deepEqual(c128?.choices.map(choice => choice.default), [1986, "40", "1571", "speaker"], "as the launch defaults them");
     assert.deepEqual(machineById("bbcb")?.configuration, { machine: "bbc", model: "bbcb" });
     assert.deepEqual(machineById("bbcb")?.diskFormats, ["ssd", "dsd"]);
     assert.deepEqual(machineById("bbcb")?.basicDialects, ["bbcbasic"]);
@@ -393,4 +399,12 @@ test("the Model I's memory is its own setting, kept to what the Expansion Interf
     assert.deepEqual(withSetting(level1, memory, 48), { ...level1, expansionInterface: true },
         "48 KB on Level I brings the interface, with which 48 KB is the default");
     assert.equal("ramKilobytes" in withSetting(level1, memory, 4), false, "4 KB is Level I's default");
+});
+
+test("a 128 that starts with a .d71 or .g71 keeps the 1571, which a launch's disks show as Start Machine's do", () => {
+    assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["C:\\cpm.D71"] }, "diskModel", "1541"), true);
+    assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d64", "b.g71"] }, "diskModel", "1541"), true);
+    assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d71"] }, "diskModel", "1571"), false);
+    assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d64"] }, "diskModel", "1541"), false);
+    assert.equal(dropsDoubleSidedDrive({ machine: "c128" }, "diskModel", "1541"), false);
 });

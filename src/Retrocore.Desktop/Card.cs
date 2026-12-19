@@ -57,11 +57,17 @@ internal sealed record Card(
             Slots: ["ieee8", "ieee9", "ieee10", "ieee11", "ieee12", "ieee13", "ieee14", "ieee15"],
             Machines: ["pet"]),
         new(
+            "1571 disk drive",
+            "The 128's double-sided drive on the serial bus, with its fast serial mode; insert .d64, .g64, .d71 or .g71 disks",
+            "add1571",
+            Slots: ["serial8", "serial9", "serial10", "serial11"],
+            Machines: ["c128"]),
+        new(
             "1541 disk drive",
             "Commodore's single drive on the serial bus; insert .d64 or .g64 disks",
             "add1541",
             Slots: ["serial8", "serial9", "serial10", "serial11"],
-            Machines: ["vic20", "c64"]),
+            Machines: ["vic20", "c64", "c128"]),
         new(
             "1540 disk drive",
             "The 1541's forerunner, timed for the VIC-20's serial bus alone; insert .d64 or .g64 disks",

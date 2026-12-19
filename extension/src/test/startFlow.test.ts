@@ -83,6 +83,10 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.detail, "Puts it in a 1541 on the serial bus as device 8");
     assert.deepEqual(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.extensions, ["d64", "g64"]);
     assert.match(runChoices(machine("c64")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 2 \(64\)/);
+    assert.deepEqual(kinds("c128"), ["machine", "source", "program", "basic", "disk", "tape"]);
+    assert.equal(runChoices(machine("c128")).find(choice => choice.kind === "disk")?.detail, "Puts it in the drive on the serial bus as device 8");
+    assert.equal(runChoices(machine("c128")).find(choice => choice.kind === "tape")?.detail, "Puts it in the Datasette, with PLAY down");
+    assert.match(runChoices(machine("c128")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 7\.0 \(128\)/);
     assert.deepEqual(runChoices(machine("coco2")).find(choice => choice.kind === "program")?.extensions, ["bin"], "other machines load binaries");
     assert.deepEqual(kinds("kaypro2"), ["machine", "source", "program", "basic", "disk"], "the Kaypro II boots CP/M disks and runs MBASIC");
     assert.deepEqual(kinds("lisa"), ["machine", "source", "program", "disk"], "the Lisa boots floppies and has no BASIC");
@@ -226,7 +230,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 39);
+    assert.equal(machines.length, 40);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {
@@ -294,6 +298,13 @@ test("Level I refuses a disk, and a BASIC file that names its dialect keeps the 
         "TRS-80 Model I (Level II) runs a.level2.bas, which is Level II BASIC, and Level I BASIC cannot load it.");
     assert.match(refusal(level1, basic(level1, "C:\\a.level1.bas"), "rom", "level2") ?? "", /a\.level1\.bas, which is Level I BASIC, and Level II BASIC cannot load it/);
     assert.equal(refusal(level1, basic(level1, "C:\\a.level1.bas"), "ramKilobytes", 16), undefined);
+
+    // The 1541 reads one side, so a 128 started from a .d71 or .g71 keeps its 1571; a .d64 goes in either.
+    const c128 = machine("c128");
+    const disk = (file: string): Setup => ({ machineId: c128.id, kind: "disk", path: file, options: {} });
+    assert.equal(refusal(c128, disk("C:\\cpm.D71"), "diskModel", "1541"), "Commodore 128 starts with a double-sided disk, so it keeps its 1571.");
+    assert.equal(refusal(c128, disk("C:\\b.g71"), "diskModel", "1541"), "Commodore 128 starts with a double-sided disk, so it keeps its 1571.");
+    assert.equal(refusal(c128, disk("C:\\game.d64"), "diskModel", "1541"), undefined);
     const model3 = machine("trs80-model3-level1");
     assert.match(refusal(model3, basic(model3, "C:\\a.level1.bas"), "rom", "level2") ?? "", /Level II BASIC cannot load it/);
     assert.equal(refusal(level2, { machineId: level2.id, kind: "tape", path: "C:\\a.cas", options: {} }, "rom", "level1"), undefined);

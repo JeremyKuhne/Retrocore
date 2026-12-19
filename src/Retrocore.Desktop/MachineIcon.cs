@@ -35,6 +35,7 @@ internal static class MachineIcon
         ["pet"] = ("#2C2C2A", "#E6F1FB", false),
         ["vic20"] = ("#3FB23F", "#0B2A0B", false),
         ["c64"] = ("#3FB23F", "#0B2A0B", false),
+        ["c128"] = ("#3FB23F", "#0B2A0B", false),
         ["atari800"] = ("#3FB23F", "#0B2A0B", false),
         ["colecovision"] = ("#3FB23F", "#0B2A0B", false),
         ["adam"] = ("#3FB23F", "#0B2A0B", false),

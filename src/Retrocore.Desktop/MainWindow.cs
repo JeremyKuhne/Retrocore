@@ -887,6 +887,21 @@ internal sealed class MainWindow : Window
 
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
+            case "c128":
+                Code("Run/Stop", 3, "Run/Stop (Esc)");
+                Code("Restore", 256, "Restore (NMI)");
+                Code("Stop+Restore", 257, "Run/Stop + Restore (warm reset)");
+                Code("ESC", 268, "The 128's ESC key");
+                Code("Help", 260, "Help");
+                Code("Alt", 276, "The 128's ALT key");
+                Code("Line Feed", 271, "Line Feed");
+                Code("No Scroll", 283, "No Scroll, which pauses the screen");
+                Code("Caps Lock", 284, "CAPS LOCK, a locking key");
+                Code("Clr", 147, "Clear screen");
+                Code("C= Shift", 258, "Switch character set (Shift+Commodore)");
+                Code("40/80", 285, "40/80 DISPLAY, a locking key read at reset");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
+                break;
             case "atari800":
                 Code("Start", 0xF0, "Start (F2)");
                 Code("Select", 0xF1, "Select (F3)");
@@ -928,6 +943,7 @@ internal sealed class MainWindow : Window
                 "altair" or "osi400" => "Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset",
                 "vic20" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
                 "c64" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Numpad: joystick · Ctrl+F12: Reset",
+                "c128" => "Esc: Run/Stop · Tab: Tab · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
                 "bbc" => "Esc: Escape · End: Copy · F1–F9, F10: f1–f9, f0 · Ctrl+F12: Break",
                 "atari800" => "Backspace: Back S · Home: Clear · F2–F4: Start/Select/Option · Pause: Break · Ctrl+F12: Power",
                 _ => "",

@@ -101,6 +101,63 @@ internal sealed partial class C128DebugTarget
     }
 
     /// <summary>
+    ///  Loads a <c>.prg</c> file into RAM bank 0, as BASIC's LOAD does with the kernal's: a BASIC program, one saved
+    ///  from either of BASIC's starts (<c>$1C01</c>, or <c>$4001</c> with a graphics screen), goes where BASIC's program
+    ///  starts now (TXTTAB), its lines linked again there and TEXT_TOP set after it, and <c>RUN</c> is typed unless told
+    ///  not to; anything else goes at its own address and starts there, or at the entry given.
+    /// </summary>
+    /// <param name="prg">The file: its load address, low byte first, then its bytes.</param>
+    /// <param name="run">Whether to type <c>RUN</c> after a BASIC program.</param>
+    /// <param name="entry">Where machine code starts, rather than its load address.</param>
+    /// <exception cref="ArgumentException">The file is too short, or does not fit in RAM.</exception>
+    internal void LoadPrg(ReadOnlySpan<byte> prg, bool run, int? entry)
+    {
+        if (prg.Length < 3) { throw new ArgumentException("A .prg file is its load address and at least a byte."); }
+        int address = prg[0] | (prg[1] << 8);
+        Span<byte> ram = _machine.Bus.Ram;
+        bool basic = address is BasicStart or GraphicsBasicStart;
+        int start = basic ? ram[ProgramStart] | (ram[ProgramStart + 1] << 8) : address;
+        if (basic && start < BasicStart)
+        {
+            throw new ArgumentException(
+                "A BASIC .prg loads where BASIC's program starts, which BASIC has not set yet; give bootSeconds time "
+                    + "to start.");
+        }
+
+        int end = start + prg.Length - 2;
+        if (start < 2 || end > 0x10000)
+        {
+            throw new ArgumentException("The program must fit in RAM from $0002 to $FFFF.");
+        }
+
+        prg[2..].CopyTo(ram[start..]);
+        if (!basic)
+        {
+            ProgramCounter = checked((ushort)(entry ?? start));
+            return;
+        }
+
+        // Each line is its link, its number, its text and a zero; a zero link ends the program.
+        int line = start;
+        while (line + 4 < end && (ram[line] | ram[line + 1]) != 0)
+        {
+            int next = line + 4;
+            while (next < end && ram[next] != 0) { next++; }
+            next++;
+            ram[line] = (byte)next;
+            ram[line + 1] = (byte)(next >> 8);
+            line = next;
+        }
+
+        ram[ProgramEnd] = (byte)end;
+        ram[ProgramEnd + 1] = (byte)(end >> 8);
+        if (run)
+        {
+            foreach (char key in "RUN\r") { Key(key); }
+        }
+    }
+
+    /// <summary>
     ///  Gets the directories of the 128's and the 64's ROM sources: a directory that holds them as <c>C128</c> and
     ///  <c>C64</c> or as <c>Pet/C128</c> and <c>Pet/C64</c>, or the copies beside the host.
     /// </summary>

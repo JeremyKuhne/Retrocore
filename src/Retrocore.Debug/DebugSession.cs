@@ -1485,6 +1485,12 @@ internal sealed partial class DebugSession
                 // As on the VIC-20: a BASIC program, at $0801, goes where BASIC's program starts.
                 c64.LoadPrg(File.ReadAllBytes(program), args.Bool("run") ?? true, args.Int("entryAddress"));
             }
+            else if (Target is C128DebugTarget c128
+                && Path.GetExtension(program).Equals(".prg", StringComparison.OrdinalIgnoreCase))
+            {
+                // As on the 64: a BASIC program, saved from $1C01 or $4001, goes where BASIC's program starts.
+                c128.LoadPrg(File.ReadAllBytes(program), args.Bool("run") ?? true, args.Int("entryAddress"));
+            }
             else
             {
                 byte[] image = File.ReadAllBytes(program);

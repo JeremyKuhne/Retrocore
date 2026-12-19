@@ -8,6 +8,7 @@ using Retrocore.Machines.Coco;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Ti99;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
@@ -288,9 +289,9 @@ internal static partial class MediaActions
             case "insert" when device.Media is not null:
 
             // RECORD to a file puts a new tape in, so the one there leaves: the BBC's and the Atari's, and every
-            // recorder without keys, the TRS-80's, the Color Computer's, the Apple-1's, the Altair's and the Model
-            // 100's. The PET's, and the BBC's and Atari's with no file, record onto the tape in place, when it is not
-            // write-protected.
+            // recorder without keys, the TRS-80's, the Color Computer's, the Apple-1's, the Altair's, the Model 100's
+            // and the TI-99/4A's. The PET's, and the BBC's and Atari's with no file, record onto the tape in place,
+            // when it is not write-protected.
             case "record" when device.Media is not null && args.String("path") is not null && RecordsANewTape(device):
                 JsonObject? held = Detach([device], args);
                 return held ?? Discard(device, action, args, machine);
@@ -702,6 +703,7 @@ internal static partial class MediaActions
             CassetteImage => new CassetteCodec(),
             AltairTape => new AltairTapeCodec(),
             Apple1Tape => new Apple1TapeCodec(),
+            Ti99Tape => new Ti99TapeCodec(),
             AdamDataPack => new AdamDataPackCodec(),
             Trs80Model100Tape when Trs80Model100FileTapeCodec.IsFileFormat(extension) => new Trs80Model100FileTapeCodec(extension),
             Trs80Model100Tape => new Trs80Model100TapeCodec(),

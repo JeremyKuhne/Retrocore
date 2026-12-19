@@ -11,7 +11,11 @@ namespace Retrocore.Documentation;
 /// <param name="Path">The source path.</param>
 /// <param name="Line">The zero-based line.</param>
 /// <param name="Severity">How serious it is.</param>
-/// <param name="Rule">The ID of the rule that found it, one of <see cref="DocumentationRules.All"/>.</param>
+/// <param name="Rule">
+///  The ID of the rule that found it, one of <see cref="DocumentationRules.All"/>; or, for a problem another checker
+///  found that a tool reports beside these, that checker's own, such as <c>basic</c> for <c>retrocore build</c>'s BASIC
+///  sources, which no exclusion turns off.
+/// </param>
 public sealed record DocumentationDiagnostic(
     string Message,
     string Path,

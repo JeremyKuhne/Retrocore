@@ -193,6 +193,23 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     public virtual void BasicPoke(ushort address, byte value) => Poke(address, value);
 
     /// <summary>
+    ///  Reads a byte of a RAM bank as BASIC reads its variables there, as <see cref="IBasicMemory.ReadBank"/> does:
+    ///  by default what <see cref="BasicPeek"/> reads.
+    /// </summary>
+    /// <param name="bank">The bank.</param>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte.</returns>
+    public virtual byte BasicPeekBank(int bank, ushort address) => BasicPeek(address);
+
+    /// <summary>
+    ///  Writes a byte of a RAM bank, as <see cref="BasicPeekBank"/> reads it.
+    /// </summary>
+    /// <param name="bank">The bank.</param>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The byte.</param>
+    public virtual void BasicPokeBank(int bank, ushort address, byte value) => BasicPoke(address, value);
+
+    /// <summary>
     ///  Gets the machine's BASIC, or null while it sees none in memory that the debugger knows, as the Apple III
     ///  before SOS loads Business BASIC from its disk.
     /// </summary>

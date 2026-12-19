@@ -34,6 +34,9 @@ public sealed partial class BasicVariables
     private readonly BasicDialect _dialect;
     private readonly IBasicMemory _memory;
 
+    // The memory BASIC's stack is in: _memory but for BASIC 7.0, whose variables are in another bank.
+    private readonly IBasicMemory _stack;
+
     /// <summary>
     ///  Creates the view of a machine's variables.
     /// </summary>
@@ -44,7 +47,8 @@ public sealed partial class BasicVariables
         ArgumentNullException.ThrowIfNull(dialect);
         ArgumentNullException.ThrowIfNull(memory);
         _dialect = dialect;
-        _memory = memory;
+        _memory = dialect.VariableMemory(memory);
+        _stack = memory;
     }
 
     private bool LevelTwo => _dialect == BasicDialect.Level2;
@@ -52,6 +56,8 @@ public sealed partial class BasicVariables
     // MBASIC keeps Level II's types and number formats, but a name's characters past its second follow a count of
     // them, each with bit 7 set, and a FOR entry has a text pointer after its variable.
     private bool Mbasic => _dialect == BasicDialect.Mbasic;
+
+    private bool Basic7 => _dialect == BasicDialect.Basic7;
 
     // The Model 100 keeps Level II's layout with the name's characters in order, and its numbers are BCD.
     private bool Model100 => _dialect == BasicDialect.Model100;
@@ -454,7 +460,15 @@ public sealed partial class BasicVariables
         int gosubToken = _dialect.StackGosubToken;
         for (int at = stack, count = 0; at < 0xFFF0 && count < MaximumEntries; count++)
         {
-            int token = _memory.Read(at);
+            // BASIC 7.0's stack ends at STKBOT, and holds DO entries among the others.
+            if (Basic7 && at >= PetBasicDialect.Basic7StackBottom) { break; }
+            int token = _stack.Read(at);
+            if (Basic7 && token == PetBasicDialect.Basic7DoToken)
+            {
+                at += PetBasicDialect.Basic7DoSize;
+                continue;
+            }
+
             if (token == gosubToken)
             {
                 at += gosubSize;
@@ -501,14 +515,15 @@ public sealed partial class BasicVariables
     private BasicLoop AppleSoftLoop(int at)
     {
         byte[] step = new byte[5];
-        for (int index = 0; index < step.Length; index++) { step[index] = _memory.Read(at + 3 + index); }
+        for (int index = 0; index < step.Length; index++) { step[index] = _stack.Read(at + 3 + index); }
         step[1] &= 0x7F;
         double magnitude = BasicNumbers.ReadFloat(step, exponentFirst: true);
-        bool negative = (_memory.Read(at + 8) & High) != 0;
+        bool negative = (_stack.Read(at + 8) & High) != 0;
         byte[] limit = new byte[5];
-        for (int index = 0; index < limit.Length; index++) { limit[index] = _memory.Read(at + 9 + index); }
+        for (int index = 0; index < limit.Length; index++) { limit[index] = _stack.Read(at + 9 + index); }
         double end = BasicNumbers.ReadFloat(limit, exponentFirst: true);
-        return new(Word(at + 1), negative ? -magnitude : magnitude, end, Word(at + 14));
+        int variable = BasicProgram.Word(_stack, at + 1);
+        return new(variable, negative ? -magnitude : magnitude, end, BasicProgram.Word(_stack, at + 14));
     }
 
     // Level II's FOR entry: the token, the variable, the step's sign, an integer flag, then a single step and limit,

@@ -49,7 +49,8 @@ public class Ti99CassetteTests
     {
         Tms9901 psi = new();
         Ti99Cassette cassette = new();
-        cassette.Cs1.Record();
+        Ti99Tape recording = new();
+        cassette.Cs1.Record(recording);
         psi.WriteBit(PortBit + Ti99Cassette.Cs1MotorPort, value: true);
 
         // A square wave of 1 ms high, 1 ms low, for 20 ms, in steps of 30 clocks.
@@ -68,8 +69,13 @@ public class Ti99CassetteTests
         long recorded = cassette.Cs1.Position;
         recorded.Should().BeInRange(881, 883, "20 ms at 44.1 kHz");
 
-        WaveTape tape = new(cassette.Cs1.Recording());
-        tape.SampleRate.Should().Be(Ti99TapeDeck.RecordingRate);
+        recording.Frames.Should().Be(recorded);
+        recording.IsDirty.Should().BeTrue();
+
+        // Played back from the .wav file it saves as, through the comparator.
+        Ti99Tape tape = Ti99Tape.FromWave(recording.ToWave());
+        tape.SampleRate.Should().Be(Ti99Tape.RecordingRate);
+        tape.Frames.Should().Be(recorded);
         cassette.Cs2.Play(tape);
         cassette.Cs2.Mode.Should().Be(TapeMode.Playing);
 
@@ -121,6 +127,45 @@ public class Ti99CassetteTests
     }
 
     /// <summary>
+    ///  A tape's snapshot keeps its rate, samples, levels and whether it is exact; bits past its end are dropped, and an
+    ///  image that does not hold a tape is refused.
+    /// </summary>
+    [TestMethod]
+    public void TapesComeBackFromTheirSnapshots()
+    {
+        Ti99Tape recorded = new();
+        recorded.Append(70, high: true);
+        recorded.Append(3, high: false);
+        recorded.IsExact.Should().BeTrue();
+        byte[] image = recorded.Snapshot().Image.ToArray();
+        image.Length.Should().Be(16 + 16, "a 16-byte header, then two words for 73 samples");
+
+        Ti99Tape back = Ti99Tape.FromSnapshot(image);
+        back.Frames.Should().Be(73);
+        back.SampleRate.Should().Be(Ti99Tape.RecordingRate);
+        back.IsExact.Should().BeTrue();
+        Enumerable.Range(0, 73).Select(frame => back.Level(frame)).Should().Equal(
+            Enumerable.Range(0, 73).Select(frame => frame < 70));
+
+        // A stray bit past the end is dropped, so recording on adds only its own samples.
+        image[16 + 8 + 1] |= 0xFE;
+        Ti99Tape stray = Ti99Tape.FromSnapshot(image);
+        stray.Append(1, high: false);
+        stray.Level(73).Should().BeFalse();
+
+        Ti99Tape played = Ti99Tape.FromWave(WaveFile.Create(samples: 10, rate: 22_050));
+        played.IsExact.Should().BeFalse("its levels stand for the recording's samples");
+        Ti99Tape.FromSnapshot(played.Snapshot().Image.Span).IsExact.Should().BeFalse();
+        new Ti99TapeCodec().Encode(played.Snapshot()).IsLossless.Should().BeFalse();
+        new Ti99TapeCodec().Encode(recorded.Snapshot()).IsLossless.Should().BeTrue();
+
+        Action shortImage = () => Ti99Tape.FromSnapshot(image.AsSpan(0, 20));
+        shortImage.Should().Throw<InvalidDataException>();
+        Action header = () => Ti99Tape.FromSnapshot(image.AsSpan(0, 10));
+        header.Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
     ///  On the console, a tape put in to play waits until a CRU read of bit 27, or a mirror of it, with its motor
     ///  running presses PLAY; a read with the motor stopped, or past the 9901's bits, presses nothing.
     /// </summary>
@@ -134,7 +179,7 @@ public class Ti99CassetteTests
         rom[4] = 0x10;
         rom[5] = 0xFF;
         Ti99Console console = new(rom, []);
-        console.Cassette.Cs1.Play(new WaveTape(WaveFile.Create(samples: 10, rate: 44_100)));
+        console.Cassette.Cs1.Play(Ti99Tape.FromWave(WaveFile.Create(samples: 10, rate: 44_100)));
         console.Step();
 
         console.Bus.ReadCru(Ti99Cassette.InputBit);

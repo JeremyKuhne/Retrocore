@@ -160,8 +160,8 @@ internal sealed partial class DebugSession
             // And on the 64, the same.
             DebugMachines.C64 => [reset, brk, .. checks, .. BasicFilters],
 
-            // The 128's BASIC 7.0 is not a dialect here yet; a BRK enters its monitor.
-            DebugMachines.C128 => [reset, brk, .. checks],
+            // A BRK on the 128 enters its monitor; its BASIC thread is BASIC 7.0's.
+            DebugMachines.C128 => [reset, brk, .. checks, .. BasicFilters],
 
             // The Model 100's BASIC is not a dialect here yet, and the 8085 has no break instruction.
             DebugMachines.Trs80Model100 => [reset, .. checks],

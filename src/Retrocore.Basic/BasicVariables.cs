@@ -711,8 +711,8 @@ public sealed partial class BasicVariables
             throw new OverflowException("?STRING TOO LONG: a string holds at most 255 characters.");
         }
 
-        // BASIC 4 marks the string the variable had as garbage, once the new one fits, and gives the new one its link
-        // back to the variable.
+        // BASIC 4 and 7.0 mark the string the variable had as garbage, once the new one fits, and give the new one its
+        // link back to the variable.
         bool linked = LinksStrings;
         int place = 0;
         if (text.Length > 0)
@@ -750,20 +750,24 @@ public sealed partial class BasicVariables
             : [(byte)text.Length, (byte)place, (byte)(place >> 8)]);
     }
 
-    // BASIC 4: whether strings carry links back to their descriptors.
+    // BASIC 4 and 7.0: whether strings carry links back to their descriptors.
     private bool LinksStrings => _dialect is PetBasicDialect { LinksStrings: true };
 
     // STRADJ: where the link of the string a descriptor points at is, or -1 for one that has none: empty, in the
-    // program's text or above $8000, below string space, or the disk status.
+    // program's text or above string space (BASIC 4's ROM from $8000, BASIC 7.0's MAX_MEM_1), below string space, or
+    // the disk status.
     private int LinkOf(int descriptor)
     {
+        PetBasicDialect pet = (PetBasicDialect)_dialect;
         int length = _memory.Read(descriptor);
         int text = Word(descriptor + 1);
-        if (length == 0 || text >= 0x8000 || text < Word(Pointers.StringBottom)) { return -1; }
+        int top = pet.Version == 7 ? Word(Pointers.MemoryTop) : 0x8000;
+        if (length == 0 || text >= top || text < Word(Pointers.StringBottom)) { return -1; }
 
-        // The disk status's string has no link, while it has a length: Clear leaves its address behind.
-        bool diskStatus = _memory.Read(PetBasicDialect.DiskStatusDescriptor) != 0
-            && text == Word(PetBasicDialect.DiskStatusDescriptor + 1);
+        // The disk status's string has no link, while it has a length: Clear leaves its address behind. BASIC 7.0
+        // compares the address alone.
+        int status = pet.DiskStatusDescriptor;
+        bool diskStatus = (pet.Version == 7 || _memory.Read(status) != 0) && text == Word(status + 1);
 
         return diskStatus ? -1 : text + length;
     }

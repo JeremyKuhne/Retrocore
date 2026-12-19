@@ -1520,6 +1520,11 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   `Basic.asm` and `Kernal.asm` for its third kernal. Through the debug adapter a breakpoint on BASIC 7.0's cold start
   and one on the 64's kernal's reset, after a program calls C64MODE, stop (`C128DebugTargetTests`). Next: D6c-2, the
   BASIC 7.0 dialect and breakpoints on BASIC lines.
+- D6c-2a, **built**: the BASIC 7.0 dialect, `basic7` (`BasicDialect.Basic7`). It has BASIC 2's words and its own
+  from `$CC` to `$FD`, and stores the rest as two bytes: `$CE` and a function's token, `$FE` and a statement's.
+  `CRUNCH` searches those first, as the ROM's does. Programs lie in bank 0 from `$1C01` to `TEXT_TOP`, with the
+  variables in bank 1. Every word has hover help. The ROM's `CRUNCH`, run on a booted 128, stores what the
+  library tokenizes (`Basic7DialectTests`). Next: D6c-2b, the 128's BASIC thread and breakpoints on BASIC lines.
 
 ## Performance
 

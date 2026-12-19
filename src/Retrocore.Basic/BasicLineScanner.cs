@@ -363,7 +363,7 @@ internal sealed class BasicLineScanner
             }
 
             // A function's token after its prefix is read with it: ABS is $FF $82, and $82 alone is REM.
-            if (value == _dialect.FunctionPrefix && index + 1 < _bytes.Length)
+            if (_dialect.IsPrefix(value) && index + 1 < _bytes.Length)
             {
                 index++;
                 continue;
@@ -392,12 +392,12 @@ internal sealed class BasicLineScanner
         return Column(at);
     }
 
-    // The Model 100's RESTORE takes a line too, as Level II's and AppleSoft's do not.
+    // The Model 100's and BASIC 7.0's RESTORE take a line too, as Level II's and AppleSoft's do not.
     private static BasicJump JumpAfter(string word, BasicDialect dialect) => word switch
     {
         "GOTO" or "GOSUB" => BasicJump.List,
         "THEN" or "ELSE" or "RUN" or "RESUME" or "EDIT" or "TRAP" => BasicJump.Single,
-        "RESTORE" when dialect == BasicDialect.Model100 => BasicJump.Single,
+        "RESTORE" when dialect == BasicDialect.Model100 || dialect == BasicDialect.Basic7 => BasicJump.Single,
         "LIST" or "LLIST" or "DEL" or "DELETE" => BasicJump.Range,
         _ => BasicJump.None
     };

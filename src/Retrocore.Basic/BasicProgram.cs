@@ -105,10 +105,10 @@ public sealed partial class BasicProgram
         if (dialect is BbcBasicDialect bbc) { return bbc.Read(memory); }
         if (dialect is Level1Dialect level1) { return level1.Read(memory); }
         int start = Word(memory, dialect.Pointers.ProgramStart);
-        int end = Word(memory, dialect.Pointers.Variables);
+        int end = dialect.VariablesFollowProgram ? Word(memory, dialect.Pointers.Variables) : dialect.ProgramBounds(memory).End;
         if (start == 0 || end < start + 2)
         {
-            throw new InvalidDataException($"BASIC is not set up: its program is at ${start:X4} and its variables at ${end:X4}.");
+            throw new InvalidDataException($"BASIC is not set up: its program is at ${start:X4} and ends at ${end:X4}.");
         }
 
         List<BasicLine> lines = [];
@@ -236,7 +236,7 @@ public sealed partial class BasicProgram
         }
 
         for (int index = 0; index < image.Length; index++) { memory.Write(start + index, image[index]); }
-        WriteWord(memory, pointers.Variables, end);
+        if (Dialect.VariablesFollowProgram) { WriteWord(memory, pointers.Variables, end); }
         if (pointers.ProgramEnd is int programEnd) { WriteWord(memory, programEnd, end); }
         Dialect.Clear(memory);
     }

@@ -1592,7 +1592,7 @@ internal sealed partial class DebugSession
         if (booted && built?.Target.BasicEntry is { } basicEntry)
         {
             string started = built.Target.Built?.BasicProgramName(basicEntry) ?? basicEntry;
-            _powerOn = built.Target.Environment == "basic"
+            _powerOn = built.Target.Environment is "basic" or "level2"
                 ? $"BASIC has loaded {started}, and RUN is typed: it runs as the machine does."
                 : $"The machine reset as it powered on: its disk boots as it runs, and starts {started}.";
         }

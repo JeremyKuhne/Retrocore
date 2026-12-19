@@ -1266,6 +1266,85 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
+    ///  A <c>level2</c> target puts its BASIC sources on its tape after the program, the entry first, each as CSAVE
+    ///  writes Level II BASIC under its file's first letter; the note gives the MEMORY SIZE that keeps BASIC under the
+    ///  program, and on the Model III the restart BREAK makes. A BASIC source needs a BASIC entry, a letter of its own
+    ///  and the tape, and the program must load above the BASIC programs.
+    /// </summary>
+    [TestMethod]
+    public void Level2TakesBasicSourcesOnItsTape()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "stars", "cpu": "z80", "entry": "menu.bas",
+              "sources": ["main.s", { "path": "*.bas", "kind": "basic" }],
+              "targets": {
+                "m1": { "machine": "trs80-model1-level2", "environment": "level2", "memoryMap": { "load": "$7000" } },
+                "m3": { "machine": "trs80-model3", "environment": "level2", "memoryMap": { "load": "$7000" } } } }
+            """);
+
+        Write("main.s", "START:\n    RET\n");
+        Write("menu.bas", "X=USR(0)\n");
+        Write("a-tool.bas", "10 PRINT \"TOOLS\"\n");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("m1"));
+        build.Media.Note.Should().Be("MEMORY SIZE 28671, SYSTEM, then STARS at the *? prompt, then BREAK and CLOAD\"M\" and RUN");
+        byte[] tape = File.ReadAllBytes(Path.Join(_folder, "artifacts", "m1", "stars.cas"));
+        byte[] system = Retrocore.Media.Trs80.SystemTape.Write("STARS", 0x7000, [0xC9], 0x7000);
+        tape[..system.Length].Should().Equal(system);
+        Basic.BasicProgram menu = Basic.BasicTape.Read(tape.AsSpan(system.Length), out char name);
+        name.Should().Be('M');
+        menu.ToText().Should().Contain("10 X=USR(0)");
+        Basic.BasicTape.Read(tape.AsSpan(system.Length + Basic.BasicTape.Write(menu, 'M').Length), out name).ToText().Should().Contain("TOOLS");
+        name.Should().Be('A');
+
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("m3")).Media.Note.Should().Be(
+            "MEMORY SIZE 28671, SYSTEM, then STARS at the *? prompt, then BREAK, which restarts the Model III: Cass? and MEMORY SIZE 28671 again, and CLOAD\"M\" and RUN");
+
+        string Fails(string json)
+        {
+            Write("retrocore.json", json);
+            Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+            return build.Should().Throw<ProjectException>().Which.Message;
+        }
+
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "z80", "entry": "START", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "trs80-model1-level2", "environment": "level2", "memoryMap": { "load": "$7000" } } } }
+            """).Should().EndWith("with basic sources, the project's 'entry' must be one of them, which a launch CLOADs and RUNs.");
+
+        Write("more.bas", "10 END\n");
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "z80", "entry": "menu.bas", "sources": ["main.s", { "path": "m*.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "trs80-model1-level2", "environment": "level2", "memoryMap": { "load": "$7000" } } } }
+            """).Should().EndWith($"two basic sources are named M on the tape, one of them {Path.Join(_folder, "more.bas")}; CLOAD names them by their first letter.");
+
+        Write("1st.bas", "10 END\n");
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "z80", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }, { "path": "1st.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "trs80-model1-level2", "environment": "level2", "memoryMap": { "load": "$7000" } } } }
+            """).Should().EndWith($"the basic source {Path.Join(_folder, "1st.bas")} does not start with a letter, which CLOAD names it by.");
+
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "z80", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "trs80-model1-level2", "environment": "level2", "image": false } } }
+            """).Should().EndWith("its basic sources go on its tape, which \"image\": false leaves out.");
+
+        // The map's own load address, $4400 on the Model III, leaves BASIC less than its ROM takes.
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "z80", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "trs80-model3", "environment": "level2" } } }
+            """).Should().EndWith(
+                "the program loads at $4400, but MEMORY SIZE below it leaves BASIC less than the $4514 it needs; give the target's memoryMap a load of $4517 or above, with room for BASIC's program and variables under it.");
+
+        // A program at $4600 leaves too little room for a BASIC program of more than 482 bytes, from $43E9, and 53
+        // bytes of strings and stack.
+        Write("menu.bas", string.Concat(Enumerable.Repeat("REM A REMARK THAT MAKES THE PROGRAM LONG ENOUGH\n", 20)));
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "z80", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "trs80-model3", "environment": "level2", "memoryMap": { "load": "$4600" } } } }
+            """).Should().Match("*the program loads at $4600, but BASIC keeps M from $43E9 to $4*, and its strings and stack 53 bytes below the program; give the target's memoryMap a load of $4* or above, with room for BASIC's variables.");
+    }
+
+    /// <summary>
     ///  A <c>level2</c> map has no zero page, as the Z80 has none, so a program's sections are checked from
     ///  <c>$0000</c>: one placed over the ROM's RAM fails naming it, and a program too big for 16K says how far over it
     ///  is. A program with no bytes has no tape, and a target cannot give files, as the tape holds the program alone.

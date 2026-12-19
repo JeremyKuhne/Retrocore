@@ -7,7 +7,9 @@
 ;; III with them on and its clock interrupting 30 times a second, as its cassette and video drivers leave them; the
 ;; program has the ROM's calls, which the TRS-80's <machine.inc> names, and goes back to the ROM's prompt with
 ;; <BasicReady>, or stays in a loop of its own. On the Model III the ROM's RS-232 and cassette state takes $41E5-$4224,
-;; so a program loads from $4400 there, and from $4300 on the Model I.
+;; so a program loads from $4400 there, and from $4300 on the Model I. With basic sources, the tape holds them after
+;; the program, MEMORY SIZE keeps the interpreter below it, and the entry, which CLOAD loads, calls it through USR
+;; instead of /.
 
 .ifndef RC_ENVIRONMENT_INC
 

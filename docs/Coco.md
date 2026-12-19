@@ -48,7 +48,7 @@ second of silence before each leader, after the trailer that ends the block befo
 `.wav` recordings play as sound, on every model. A WAV file is read whatever its name: PCM of 8, 16, 24 or 32 bits or
 32-bit float, mono or stereo (the channel with the most signal plays), at any rate
 ([`WaveFile`](../src/Retrocore.Media/WaveFile.cs)). Its samples reach PA0 through the cassette input's circuit
-([`CocoCassette.Levels`](../src/Retrocore.Machines.Coco/CocoCassette.cs)): the coupling capacitor, a high-pass filter at
+([`WaveTape.Levels`](../src/Retrocore.Media/WaveTape.cs)): the coupling capacitor, a high-pass filter at
 about 40 Hz that takes away a DC offset, then the comparator, with hysteresis of an eighth of the recent peak (at least
 about 1% of full scale) against noise. Color BASIC times the cycles itself, as on a real recorder, so it reads through
 noise, an offset, an upside-down signal, a quiet one and speed wander; the ROM's own limits allow about 10% fast or

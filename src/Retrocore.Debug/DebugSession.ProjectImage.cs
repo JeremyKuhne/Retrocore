@@ -195,7 +195,7 @@ internal sealed partial class DebugSession
             MediaActions.KeepReplaced(deck, $"the build's {build.Media.ImageKind} took its place");
             deck.Insert(tape, label, "TAP");
             deck.Play();
-            tapeSkip = pet is null ? null : PetSkip(pet, build, mode);
+            tapeSkip = pet is null || mode != MediaSpeed.Skip ? null : PetTapeSkip.Prepare(pet.Machine, deck);
             drive = deck;
             load = "LOAD\r";
         }
@@ -222,11 +222,6 @@ internal sealed partial class DebugSession
         foreach (char key in "RUN\r") { Target.Input.Key(key); }
         RunToEntry(build, limit - used);
     }
-
-    // The PET's skip of a basic target's tape in Skip mode, which completes the load without playing its pulses.
-    private static PetTapeSkip? PetSkip(PetDebugTarget pet, TargetBuild build, MediaSpeed mode) => mode == MediaSpeed.Skip
-        ? PetTapeSkip.Prepare(pet, BasicEnvironment.ProgramName(build.Target), BasicEnvironment.Program(build))
-        : null;
 
     // Boots a Color Computer from a colorbasic target's tape in its cassette recorder, as a user would: CLOADM"<NAME>"
     // at BASIC's OK, then EXEC once the program is in memory, the tape has stopped and OK is back, which jumps to the

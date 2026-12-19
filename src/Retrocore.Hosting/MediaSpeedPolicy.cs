@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Commodore;
 
 namespace Retrocore.Hosting;
 
@@ -17,10 +18,10 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     private MediaSpeed _tape = MediaSpeed.Fast;
     private MediaSpeed _disk = MediaSpeed.Fast;
 
-    // The last verification of each PET Datasette's tape, kept until the tape or its mount changes, so neither the
-    // status sampling nor each arrival at the ROM's entry rebuilds the tape and hashes the ROMs again.
-    private (CommodoreDatasette Deck, int Mount, long Version, bool Dirty, PetTapeSkip? Transfer)? _cassette1;
-    private (CommodoreDatasette Deck, int Mount, long Version, bool Dirty, PetTapeSkip? Transfer)? _cassette2;
+    // The last check of each PET Datasette's tape, kept until the tape changes, so neither the status sampling nor each
+    // run batch decodes and rebuilds the tape again.
+    private (CommodoreTape Tape, long Version, PetTapeSkip? Transfer)? _cassette1;
+    private (CommodoreTape Tape, long Version, PetTapeSkip? Transfer)? _cassette2;
 
     /// <summary>
     ///  Gets whether the machine has a tape drive.
@@ -214,7 +215,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     }
 
     /// <summary>
-    ///  Gets whether a Skip request is waiting for a supported transfer: a verified canonical tape is playing its header.
+    ///  Gets whether a Skip request is waiting for a supported transfer: a canonical tape is playing its header.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -267,32 +268,23 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
 
     private PetTapeSkip? Prepared(PetMachine machine, byte port)
     {
-        ref (CommodoreDatasette Deck, int Mount, long Version, bool Dirty, PetTapeSkip? Transfer)? cached = ref _cassette1;
+        ref (CommodoreTape Tape, long Version, PetTapeSkip? Transfer)? cached = ref _cassette1;
         CommodoreDatasette deck;
         if (port == 1) { deck = machine.Bus.Cassette1; }
         else if (port == 2) { deck = machine.Bus.Cassette2; cached = ref _cassette2; }
         else { return null; }
 
         if (deck.Tape is not { } tape) { return null; }
-        if (cached is not { } entry
-            || !ReferenceEquals(entry.Deck, deck)
-            || entry.Mount != deck.MountGeneration
-            || entry.Version != tape.Version
-            || entry.Dirty != tape.IsDirty)
+        if (cached is not { } entry || !ReferenceEquals(entry.Tape, tape) || entry.Version != tape.Version)
         {
-            cached = (deck, deck.MountGeneration, tape.Version, tape.IsDirty, PetTapeSkip.Prepare(machine, deck, otherDevices: false));
+            cached = (tape, tape.Version, PetTapeSkip.Prepare(machine, deck));
             entry = cached.Value;
         }
 
-        // The cache holds only the tape and ROM verification. A disk unit or a tape in the other Datasette, which can
-        // come and go after it, refuses the transfer too.
+        // The cache holds only the tape's check. A disk unit or a tape in the other Datasette, which can come and go
+        // after it, refuses the transfer too.
         CommodoreDatasette other = port == 1 ? machine.Bus.Cassette2 : machine.Bus.Cassette1;
-        return entry.Transfer is { } transfer
-            && transfer.Describes(deck)
-            && machine.Disks.Count == 0
-            && other.Tape is null
-                ? transfer
-                : null;
+        return entry.Transfer is { } transfer && machine.Disks.Count == 0 && other.Tape is null ? transfer : null;
     }
 
     /// <summary>

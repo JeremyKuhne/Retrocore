@@ -21,14 +21,14 @@ namespace Retrocore.Machines.Ti99;
 ///   heard, clear as not heard, and both motors left on when no cassette I/O is going on; the console turns the
 ///   audio gate and the motors on at power-up [9]. Sheet 3 seems to say the opposite of the GPL guide: P8 drives the
 ///   base of Q400, whose collector pulls the tape audio's path to the console's sound (SNDIN) to ground, so a high
-///   P8 would mute it. This model follows the guide's words; the console ROM's writes to bit 24 should settle it.
+///   P8 would mute it. This model follows the guide's words; which holds on a real console is open.
 ///  </para>
 ///  <para>
 ///   This model's reading: a motor runs while its port is an output driven high, which lights the optocoupler; a
 ///   port that is an input drives nothing, so its motor is stopped. The tape output records while the port is an
-///   output, at the level it drives, and low otherwise. One MAG IN line serves both recorders [8, sheet 3], which a
-///   real cable would mix; this model takes CS1's playing recording while CS1's motor runs, otherwise CS2's while its
-///   motor runs, otherwise high.
+///   output, at the level it drives, and low otherwise. One MAG IN line serves both recorders [8, sheet 3]; this
+///   model's choice is to take CS1's playing recording while CS1's motor runs, otherwise CS2's while its motor runs,
+///   otherwise high.
 ///   With the audio gate set, the input is heard through the console's sound (<see cref="Heard"/>). Each deck moves
 ///   by the clocks of the processor's step at the levels the ports had before it, and the input is set for the next.
 ///  </para>

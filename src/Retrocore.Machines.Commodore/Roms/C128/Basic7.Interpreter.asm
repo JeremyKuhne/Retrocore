@@ -796,8 +796,8 @@ RESLST:
     .byte 0
 
 ;; Keywords of the $FE extended statement tokens, from BANK ($02) to SLOW ($26). The entries for $20 and $22 are a
-;; lone shifted space, which can never match a typed line, since CHRGET skips spaces; they keep the token values $20
-;; (a space) and $22 (a quote) from being used.
+;; lone shifted space, which can never match a typed line, since CHRGET skips spaces; they reserve the token values
+;; $20 (a space) and $22 (a quote).
 ESC_CMD_LST:
     .byte "BAN",'K'+$80
     .byte "FILTE",'R'+$80

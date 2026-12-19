@@ -287,7 +287,7 @@ GRBPNT = $50
 TEMPF3 = $50
 ;; Pointer to a string descriptor being worked on.
 DSCPNT = $52
-;; Flags for LIST: bit 7 set while HELP is listing the line with the error highlighted.
+;; Flags for LIST: bit 7 is set while HELP lists the line, until HELPSB clears it on switching the error highlight on.
 HELPER = $55
 ;; JMP opcode followed by a two-byte address ($57-$58), built at run time to dispatch to a function routine.
 JMPER = $56

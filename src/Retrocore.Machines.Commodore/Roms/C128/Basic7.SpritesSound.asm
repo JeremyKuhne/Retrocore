@@ -513,7 +513,8 @@ SET_ENVELOPE_1:
     JMP CLEAR_FLAG
 
 ;; Digit handler for PLAY's U command (and for a bare digit): converts 0-9 to a SID volume 0-15 through VOLTAB and
-;; stores it in FILTERS+3 and, merged with FILTERS+4's filter bits (which keep their old volume), in $D418.
+;; stores it in FILTERS+3 and, merged with the high nibble (filter bits) of FILTERS+4, in $D418; FILTERS+4 itself is
+;; not written.
 ;; In: A = digit value 0-9
 SET_VOLUME:
     TAX

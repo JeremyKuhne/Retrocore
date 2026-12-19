@@ -53,8 +53,8 @@ DCAT_OPENED:
     JSR _CHKIN
     LDY #3
 
-;; Reads Y little-endian words and keeps the last in T4: 3 for the first entry (load address, link, drive number), 2
-;; for each later one (link, block count).
+;; Reads Y little-endian words and keeps the last in T4: 3 for the first entry (load address, link, and the line
+;; number, the drive number in the disk header), 2 for each later one (link, block count).
 DCAT3:
     STY T3
 DCAT_READ_WORD:

@@ -40,7 +40,7 @@ CHKERR:
     LDX #ERRTM
     .byte $2C
 
-;; Reports ?FORMULA TOO COMPLEX ERROR; LPOPER comes here when recursion has left too little system stack.
+;; Reports ?FORMULA TOO COMPLEX ERROR; LPOPER branches here when recursion has left too little system stack.
 STERR:
     LDX #ERRST
     JMP ERROR

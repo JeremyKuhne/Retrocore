@@ -2798,8 +2798,8 @@ EADO:
     LDA #0
 
 ;; Changes the two-digit exponent kept after UEXP in FBUFFR by one, up or down according to A and the exponent sign
-;; USGN (always down while ETOF is set, when E notation is being turned into fixed notation); ?OVERFLOW ERROR past 99.
-;; When the exponent passes zero the sign is flipped and the exponent becomes 01.
+;; USGN (always decrementing the digits while ETOF is set, when E notation is being turned into fixed notation);
+;; ?OVERFLOW ERROR past 99. When the exponent passes zero the sign is flipped and the exponent becomes 01.
 ;; In: A = 0 to lower the value of the exponent, $80 to raise it
 EADJ:
     LDX UEXP

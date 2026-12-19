@@ -1318,6 +1318,7 @@ JFORMT_ON_TRACK:
     JMP JFMTERR
 
 ;; Writes $FF, 20 x 256 bytes, to a head already writing.
+;; In: Y = 0
 FIL_SYN:
     LDX #20
     LDA #$FF

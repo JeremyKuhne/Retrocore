@@ -554,8 +554,8 @@ FSTRD:
     .byte SKIP2
 
 ;; Drive 1 asked for (the 1571 has none): status %01001111, drive 1 and no drive present, then FAIL. It handles drive
-;; 1 of read, seek and query disk format; write has NDKWRT, and drive 1 of format, interleave and backup go to the
-;; same handlers as drive 0.
+;; 1 of read, seek, query disk format and inquire status; write has NDKWRT, and drive 1 of format, interleave and
+;; backup go to the same handlers as drive 0.
 NDKRD:
     LDX #%01001111
 

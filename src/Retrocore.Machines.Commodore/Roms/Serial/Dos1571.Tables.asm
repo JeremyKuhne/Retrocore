@@ -200,7 +200,7 @@ PATCH7_DOUBLE_SIDED:
     JMP PTCH28
 
 ;; The stepper's outward step (STPOUT): samples the track 0 sensor (POTA1's bit 0) until two reads agree 100 times; if
-;; it reads 0, the head on track 0 by the book's port table, with the stepper phase at 0 and no micro-stepping
+;; it reads 0 (the head on track 0, by the book's port table) with the stepper phase at 0 and no micro-stepping
 ;; (ADRSED), it clears STEPS and ends at END33. Otherwise it counts the step and steps on at PPPPPP.
 PATCH9:
     TYA

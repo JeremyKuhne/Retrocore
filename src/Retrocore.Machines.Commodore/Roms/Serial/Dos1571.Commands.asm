@@ -793,7 +793,7 @@ FF40:
 
 ;; Compares the entry at DIRBUF with each name of the stream not yet found, on its drive, with '?' and '*' as
 ;; patterns. On a match ENTFND = the name's index, and the name's tables get the entry's type, track, sector, place
-;; and record size. Calls CMPCHK at its end.
+;; and record size. Calls CMPCHK first, and falls into it at its end (CP50).
 ;; Out: ENTFND = the matching name's index, or $FF for none
 COMPAR:
     LDX #$FF
@@ -916,7 +916,7 @@ CP42:
 CP50:
 
 ;; Sets FOUND to 0 if some name of the stream is still unfound, else leaves it $FF. Starts from the last name; CC10
-;; goes on from the one before F2PTR. COMPAR calls it at the end of its comparison.
+;; goes on from the one before F2PTR. COMPAR calls it first and falls into it at its end.
 ;; Out: FOUND = 0 if a name is unfound, else $FF
 CMPCHK:
     LDA #$FF
@@ -1214,7 +1214,7 @@ GN051:
     RTS
 
 ;; A file's line: the blocks (entry bytes 28 and 29) as its line number in NBTEMP, and X where the name ends, one
-;; place less for 10 or more blocks and another for 100 to 255, so the names line up.
+;; place less for 10 or more blocks and another for 100 or more, so the names line up.
 GN10:
     LDX #DIRLEN
     LDY #29

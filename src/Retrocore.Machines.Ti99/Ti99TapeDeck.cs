@@ -134,7 +134,8 @@ public sealed class Ti99TapeDeck
     }
 
     /// <summary>
-    ///  Moves the tape on while its motor runs: a recording plays on, once PLAY is down, or the tape output's level is recorded.
+    ///  Moves the tape on while its motor runs: a recording plays on, once PLAY is down, or the tape output's level is
+    ///  recorded.
     /// </summary>
     /// <param name="clocks">The processor clocks that passed.</param>
     /// <param name="output">

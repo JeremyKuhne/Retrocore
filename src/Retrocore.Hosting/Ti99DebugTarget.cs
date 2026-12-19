@@ -307,8 +307,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "cassette",
             "Cassette",
             CassetteText(_machine.Console.Cassette),
-            "The recorders CS1 and CS2, with .wav tapes from the launch's cassette1 and cassette2 or Retro Devices: "
-                + "PLAY goes down when the console reads the tape input with the motor running.",
+            "The recorders CS1 and CS2, with .wav tapes from the launch's cassette1 and cassette2 options or put in "
+                + "from Retro Devices: PLAY goes down when the console reads the tape input with the motor running.",
             [_machine.Cs1Drive.Id, _machine.Cs2Drive.Id]),
         new("memory", "Memory", "256 bytes of RAM, 16 KB of video RAM", "The scratchpad repeats through >8000->83FF."),
         new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),

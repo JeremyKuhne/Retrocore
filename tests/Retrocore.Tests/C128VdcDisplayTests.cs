@@ -79,6 +79,42 @@ public class C128VdcDisplayTests
     }
 
     /// <summary>
+    ///  Knowing the character ROM's glyphs, the text reads each cell by the glyph it draws: a pointer in ASCII order
+    ///  in the alternate set (as CP/M's BIOS loads it) reads as its letter, in either case.
+    /// </summary>
+    [TestMethod]
+    public void TheTextIsTheGlyphsDrawn()
+    {
+        // Sets of 512 glyphs, each glyph's first scan line its number's low byte and its second its high byte.
+        byte[] sets = new byte[0x1000];
+        for (int glyph = 0; glyph < 512; glyph++)
+        {
+            sets[glyph * 8] = (byte)glyph;
+            sets[(glyph * 8) + 1] = (byte)(glyph >> 8);
+        }
+
+        C128Vdc vdc = TwoByOne();
+        vdc.KnowGlyphs(sets);
+
+        // Upper-case A (screen code 1) and lower-case a (screen code 1 of the lower-case set, glyph 257), drawn by
+        // pointers $41 and $61 of the alternate set at $3000.
+        vdc.Ram[0x0000] = 0x41;
+        vdc.Ram[0x0001] = 0x61;
+        vdc.Ram[0x0800] = 0x80 | Foreground;
+        vdc.Ram[0x0801] = 0x80 | Foreground;
+        vdc.Ram.Slice(0x3000 + (0x41 * 16), 16).Clear();
+        vdc.Ram[0x3000 + (0x41 * 16)] = 1;
+        vdc.Ram.Slice(0x3000 + (0x61 * 16), 16).Clear();
+        vdc.Ram[0x3000 + (0x61 * 16)] = 1;
+        vdc.Ram[0x3000 + (0x61 * 16) + 1] = 1;
+        CollectionAssert.AreEqual(new[] { "Aa" }, vdc.ReadTextScreen());
+
+        // A glyph the ROM doesn't have reads as a space.
+        vdc.Ram[0x3000 + (0x61 * 16) + 2] = 0xFF;
+        CollectionAssert.AreEqual(new[] { "A " }, vdc.ReadTextScreen());
+    }
+
+    /// <summary>
     ///  In bitmap mode each scan line's bytes are dots, in the cell attribute's foreground (bits 0-3) and background
     ///  (bits 4-7), with no reverse (the guide's bitmap R12/R13 entry).
     /// </summary>
@@ -93,6 +129,9 @@ public class C128VdcDisplayTests
         byte[] pixels = Render(vdc);
         CollectionAssert.AreEqual(new byte[] { 2, 2, 4, 4, 4, 4, 2, 2 }, pixels[0..8]);
         CollectionAssert.AreEqual(new byte[] { 4, 4, 4, 4, 2, 2, 2, 2 }, pixels[16..24]);
+
+        // A bitmap has no text.
+        CollectionAssert.AreEqual(new[] { "  " }, vdc.ReadTextScreen());
     }
 
     /// <summary>

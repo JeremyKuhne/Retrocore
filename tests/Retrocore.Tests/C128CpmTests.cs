@@ -118,10 +118,10 @@ public class C128CpmTests
         return false;
     }
 
-    // The 40-column screen in the lower-case set, or the VDC's in ASCII, as CP/M writes them.
+    // The 40-column screen or the VDC's, read in the sets CP/M draws them with.
     private static string Screen(C128Machine machine, bool eightyColumns) => string.Join(
         "\n",
-        eightyColumns ? machine.Bus.Vdc.ReadTextScreen(ascii: true) : machine.ReadTextScreen(lowerCase: true));
+        eightyColumns ? machine.Bus.Vdc.ReadTextScreen() : machine.ReadTextScreen());
 
     /// <summary>
     ///  Reads a disk image from MAME's c128_flop list's cpm set, or makes the test inconclusive without it.

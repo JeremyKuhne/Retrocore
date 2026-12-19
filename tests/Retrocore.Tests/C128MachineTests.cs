@@ -291,6 +291,45 @@ public class C128MachineTests
     }
 
     /// <summary>
+    ///  After <c>CHR$(14)</c> both screens read in the lower-case set: the 40-column screen follows the VIC-IIe's
+    ///  character base, and the 80-column screen reads the glyphs drawn, so the next <c>READY.</c> (its letters screen
+    ///  codes 1-26 on both) reads as <c>ready.</c>.
+    /// </summary>
+    /// <param name="columns">The screen to start on: 40 or 80 columns.</param>
+    [TestMethod]
+    [DataRow(40)]
+    [DataRow(80)]
+    public void LowerCaseReadsAsLowerCase(int columns)
+    {
+        C128Machine machine = Machine();
+        machine.Mmu.Key4080Down = columns == 80;
+        Assert.IsTrue(machine.RunUntil(m => m.Cycles % 10_000 == 0 && Shows(m, columns, "READY."), 5_000_000));
+
+        foreach (char c in "PRINT CHR$(14)\r")
+        {
+            Assert.IsTrue(machine.Bus.Keyboard.Main.Type((byte)c), $"No key for {c}.");
+        }
+
+        bool lower = machine.RunUntil(m => m.Cycles % 10_000 == 0 && Shows(m, columns, "ready."), 5_000_000);
+        Assert.IsTrue(lower, string.Join("\n", Screen(machine, columns)));
+    }
+
+    // The 40- or 80-column screen's text, none while the VDC has no rows.
+    private static string[] Screen(C128Machine machine, int columns)
+    {
+        if (columns == 40)
+        {
+            return machine.ReadTextScreen();
+        }
+
+        return machine.Bus.Vdc.Rows == 0 ? [] : machine.Bus.Vdc.ReadTextScreen();
+    }
+
+    // Whether a line of the screen starts with the text.
+    private static bool Shows(C128Machine machine, int columns, string text) =>
+        Array.Exists(Screen(machine, columns), line => line.StartsWith(text, StringComparison.Ordinal));
+
+    /// <summary>
     ///  The kernal's VDC set-up gives about 60 frames a second (59.65) from a 16 MHz dot clock, and VBLANK comes and
     ///  goes: a check of the timing model's assumed clock against the kernal's NTSC register values.
     /// </summary>

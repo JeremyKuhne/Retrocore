@@ -576,18 +576,20 @@ internal sealed class C128Machine
     }
 
     /// <summary>
-    ///  Reads the 40-column screen as text, in the upper-case set: screen codes <c>$00-$1F</c> as <c>@A-Z[£]↑←</c>
-    ///  (£ as <c>\</c> and the arrows as <c>^</c> and <c>_</c>), <c>$20-$3F</c> as themselves, reversed characters
-    ///  as normal ones, and graphics as spaces; or in the lower-case set, as CP/M uses, <c>$01-$1A</c> as
-    ///  <c>a-z</c> and <c>$41-$5A</c> as <c>A-Z</c>.
+    ///  Reads the 40-column screen as text: in the lower-case set when the VIC-IIe's character base (<c>$D018</c>
+    ///  bits 1-3) is the character ROM's lower-case half (<c>$1800</c>, as BASIC after Commodore+Shift and CP/M
+    ///  choose), else in the upper-case set, also for a font in RAM or a cartridge. In the upper-case set screen codes
+    ///  <c>$00-$1F</c> read as <c>@A-Z[£]↑←</c> (£ as <c>\</c> and the arrows as <c>^</c> and <c>_</c>), <c>$20-$3F</c>
+    ///  as themselves, reversed characters as normal ones, and graphics as spaces; in the lower-case set <c>$01-$1A</c>
+    ///  read as <c>a-z</c> and <c>$41-$5A</c> as <c>A-Z</c>.
     /// </summary>
-    /// <param name="lowerCase">Whether to read the lower-case set.</param>
     /// <returns>The 25 rows of 40 columns from the video matrix.</returns>
-    public string[] ReadTextScreen(bool lowerCase = false)
+    public string[] ReadTextScreen()
     {
+        IVicIIMemory memory = Bus;
+        bool lowerCase = memory.IsCharacterRom(Vic.CharacterAddress) && (Vic.CharacterAddress & 0x0800) != 0;
         string[] lines = new string[25];
         char[] line = new char[40];
-        IVicIIMemory memory = Bus;
         for (int row = 0; row < 25; row++)
         {
             for (int column = 0; column < 40; column++)

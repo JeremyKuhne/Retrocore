@@ -84,6 +84,11 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
 {
     private const byte OpenBus = 0xFF;
 
+    // Where the character ROM's 128 sets, upper and lower case, start, which 128 mode maps (its first 4K are the
+    // 64's), and their size.
+    private const int C128SetsStart = 0x1000;
+    private const int C128SetsSize = 0x1000;
+
     // The port's direction and data registers.
     private byte _portDirection;
     private byte _portData;
@@ -140,6 +145,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         Vic = new(this, model);
         Sid = new(SidModel.Mos6581, Vic.CpuHertz);
         Vdc = new(Vic.CpuHertz);
+        Vdc.KnowGlyphs(_characters.AsSpan(C128SetsStart, C128SetsSize));
         Keyboard = new(Vic.CpuHertz);
         _mainsHertz = model == VicIIModel.Mos6569 ? 50 : 60;
         Z80 = new(this);

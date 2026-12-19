@@ -58,7 +58,11 @@ internal sealed partial class C128DebugTarget
         public void StepCycle() => machine.StepCycle();
 
         /// <inheritdoc/>
-        public void Stepped(in ProcessorRegisters before, ProcessorCycle cycle) => target.ReleaseWhenDue();
+        public void Stepped(in ProcessorRegisters before, ProcessorCycle cycle)
+        {
+            target.ReleaseWhenDue();
+            if (cycle.IsOpcodeFetch && !cycle.IsStalled) { target._returnedFromInterrupt = cycle.Value == RtiOpcode; }
+        }
 
         /// <inheritdoc/>
         public void RanCycle() => target.ReleaseWhenDue();
@@ -66,6 +70,7 @@ internal sealed partial class C128DebugTarget
         /// <inheritdoc/>
         public void Forget()
         {
+            target._returnedFromInterrupt = false;
         }
     }
 }

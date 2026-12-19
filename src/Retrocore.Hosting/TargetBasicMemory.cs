@@ -25,5 +25,11 @@ internal sealed class TargetBasicMemory(DebugTargetBase target) : IBasicMemory
     public void WriteFar(byte xByte, int address, byte value) => target.PokeFar(xByte, (ushort)address, value);
 
     /// <inheritdoc/>
+    public byte ReadBank(int bank, int address) => target.BasicPeekBank(bank, (ushort)address);
+
+    /// <inheritdoc/>
+    public void WriteBank(int bank, int address, byte value) => target.BasicPokeBank(bank, (ushort)address, value);
+
+    /// <inheritdoc/>
     public bool BigEndian => target.Basic?.BigEndian == true;
 }

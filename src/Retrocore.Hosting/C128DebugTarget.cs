@@ -301,11 +301,14 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Each ROM while it is mapped, so Step Over and Step Out leave them; a function ROM or a cartridge is a program
-    ///   being debugged, not ROM to step over.
+    ///   Each ROM while it is mapped, and BASIC 7.0's routines in common RAM, CHRGET and the bank fetches, so Step
+    ///   Over and Step Out leave them; a function ROM or a cartridge is a program being debugged, not ROM to step over.
     ///  </para>
     /// </remarks>
-    public override bool InRom(uint address) => _machine.Bus.Area((ushort)address) is C128MemoryArea.Basic
+    public override bool InRom(uint address) => InRomArea((ushort)address) || InBasicRam((ushort)address);
+
+    // Whether a ROM is mapped at an address.
+    private bool InRomArea(ushort address) => _machine.Bus.Area(address) is C128MemoryArea.Basic
         or C128MemoryArea.Kernal
         or C128MemoryArea.C64Basic
         or C128MemoryArea.C64Kernal;

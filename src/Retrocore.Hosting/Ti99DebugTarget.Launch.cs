@@ -41,8 +41,9 @@ internal sealed partial class Ti99DebugTarget
     ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which holds the ROM and the GROMs it has.
     ///  </para>
     ///  <para>
-    ///   A tape is a <c>.wav</c> recording, which plays into the console's tape input while its recorder's motor runs
-    ///   (<see cref="Ti99Cassette"/>), from its start.
+    ///   A tape is a <c>.wav</c> recording, put in with PLAY up; the first time the console reads the tape input with
+    ///   its recorder's motor running presses PLAY, and it then plays from its start while the motor runs
+    ///   (<see cref="Ti99Cassette"/>).
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>

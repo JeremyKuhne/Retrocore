@@ -46,6 +46,11 @@ public sealed class Ti99TapeDeck
     public TapeMode Mode { get; private set; }
 
     /// <summary>
+    ///  Gets whether PLAY is down: a tape put in to play waits with it up, not moving, until <see cref="PressPlay"/>.
+    /// </summary>
+    public bool PlayDown { get; private set; }
+
+    /// <summary>
     ///  Gets the level the playing recording gives the comparator now; past its end it rests high, as with none.
     /// </summary>
     public bool Input { get; private set; } = true;
@@ -64,7 +69,7 @@ public sealed class Ti99TapeDeck
     private long Frame => (long)((Int128)_clocks * _rate / Ti99Console.ProcessorHz);
 
     /// <summary>
-    ///  Starts playing a recording from its start.
+    ///  Puts in a recording to play from its start, with PLAY up.
     /// </summary>
     /// <param name="recording">The recording.</param>
     public void Play(WaveTape recording)
@@ -75,6 +80,15 @@ public sealed class Ti99TapeDeck
         _frames = recording.Frames;
         _rate = recording.SampleRate;
         Mode = TapeMode.Playing;
+    }
+
+    /// <summary>
+    ///  Presses PLAY, if a recording waits for it.
+    /// </summary>
+    public void PressPlay()
+    {
+        if (Mode != TapeMode.Playing || PlayDown) { return; }
+        PlayDown = true;
         Update();
     }
 
@@ -93,6 +107,7 @@ public sealed class Ti99TapeDeck
     public void Stop()
     {
         Mode = TapeMode.Stopped;
+        PlayDown = false;
         _levels = [];
         _frames = 0;
         _rate = 0;
@@ -131,6 +146,7 @@ public sealed class Ti99TapeDeck
         if (Mode == TapeMode.Stopped || clocks <= 0) { return; }
         if (Mode == TapeMode.Playing)
         {
+            if (!PlayDown) { return; }
             _clocks += clocks;
             Update();
             return;

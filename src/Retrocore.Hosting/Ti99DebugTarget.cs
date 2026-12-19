@@ -269,7 +269,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "cassette",
             "Cassette",
             CassetteText(_machine.Console.Cassette),
-            "The launch's cassette1 and cassette2 .wav tapes, which play while the console runs their motors."),
+            "The launch's cassette1 and cassette2 .wav tapes: PLAY goes down when the console reads the tape input."),
         new("memory", "Memory", "256 bytes of RAM, 16 KB of video RAM", "The scratchpad repeats through >8000->83FF."),
         new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
         new(
@@ -330,12 +330,13 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         List<string> parts = [];
         Deck("CS1", cassette.Cs1, cassette.Cs1Motor);
         Deck("CS2", cassette.Cs2, cassette.Cs2Motor);
-        return parts.Count == 0 ? "no tapes" : string.Join(", ", parts);
+        return parts.Count == 0 ? "none" : string.Join(", ", parts);
 
         void Deck(string name, Ti99TapeDeck deck, bool motor)
         {
             string? mode = deck.Mode switch
             {
+                TapeMode.Playing when !deck.PlayDown => "waiting for PLAY",
                 TapeMode.Playing when deck.AtEnd => "at the end",
                 TapeMode.Playing => "playing",
                 TapeMode.Recording => "recording",

@@ -43,7 +43,7 @@ public class Ti99DebugTargetTests
             string[] rows = [.. target.Hardware().Select(row => row.Id)];
             rows.Should().Equal("model", "rom", "cartridge", "cassette", "memory", "video", "sound", "keyboard");
             target.Hardware()[2].Value.Should().Be("none");
-            target.Hardware()[3].Value.Should().Be("no tapes");
+            target.Hardware()[3].Value.Should().Be("none");
             target.Hardware()[6].Value.Should().Be("off");
 
             target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");
@@ -179,8 +179,8 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  A launch's <c>cassette1</c> and <c>cassette2</c> recordings go on CS1 and CS2, shown in the hardware, and play
-    ///  once the console runs their motors; a missing file or one that is not a recording is refused.
+    ///  A launch's <c>cassette1</c> and <c>cassette2</c> recordings go on CS1 and CS2, waiting for PLAY, as the hardware
+    ///  shows; a missing file or one that is not a recording is refused.
     /// </summary>
     [TestMethod]
     public void LaunchesWithTapes()
@@ -197,7 +197,9 @@ public class Ti99DebugTargetTests
                 ["cassette2"] = tape
             });
 
-            target.Hardware()[3].Value.Should().Be("CS2 playing, motor off", "RESET leaves the motor ports inputs");
+            target.Hardware()[3].Value.Should().Be(
+                "CS2 waiting for PLAY, motor off",
+                "the tape waits for the console to read it, and RESET leaves the motor ports inputs");
 
             Action missing = () => Ti99DebugTarget.Launch(new()
             {

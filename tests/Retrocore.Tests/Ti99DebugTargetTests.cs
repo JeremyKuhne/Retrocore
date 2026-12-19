@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
@@ -222,6 +223,109 @@ public class Ti99DebugTargetTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  CS1 and CS2 are tape drives: one records the tape output, while its motor runs, onto a blank .wav it writes
+    ///  first; the recording saves as a .wav that plays in the other deck, and a changed one comes back from the
+    ///  recovery journal.
+    /// </summary>
+    [TestMethod]
+    public void RecordsSavesAndRecoversTapes()
+    {
+        const int PortBit = 16;
+        string folder = RomFolder(subfolder: null);
+        string id = $"test-{Guid.NewGuid():N}";
+        try
+        {
+            using Ti99DebugTarget target = Launch(folder);
+            target.InstalledDevices.Select(device => device.Id).Should().Equal("cs1", "cs2");
+            target.Hardware()[3].Devices.Should().Equal("cs1", "cs2");
+            Ti99CassetteDrive cs1 = target.Machine.Cs1Drive;
+            Ti99CassetteDrive cs2 = target.Machine.Cs2Drive;
+
+            // The blank recording is written first; nothing is recorded while the motor is stopped.
+            string recorded = Path.Join(folder, "recorded.wav");
+            Act(target, cs1, "record", At(recorded)).Should().BeNull();
+            WaveFile.Read(File.ReadAllBytes(recorded)).Frames.Should().Be(0);
+            (cs1.Media?.Format).Should().Be("WAV");
+            (cs1.Media?.WriteProtected).Should().BeFalse();
+            (cs1.Media?.Changed).Should().BeFalse();
+            Step(target, 100);
+            cs1.Transport.Length.Should().Be(0);
+
+            // With CS1's motor running, the tape output's level is recorded.
+            Ti99Bus bus = target.Machine.Console.Bus;
+            bus.WriteCru(PortBit + Ti99Cassette.Cs1MotorPort, value: true);
+            bus.WriteCru(PortBit + Ti99Cassette.OutputPort, value: true);
+            Step(target, 1_000);
+            cs1.Transport.Motor.Should().BeTrue();
+            cs1.Activity.Should().Be(DeviceActivity.Writing);
+            long frames = cs1.Transport.Length;
+            frames.Should().BePositive();
+            (cs1.Media?.Changed).Should().BeTrue();
+
+            // Saved, the .wav holds what was recorded, and plays in CS2, which waits for PLAY.
+            (Act(target, cs1, "save", [])?.String("outcome")).Should().Be("saved");
+            (cs1.Media?.Changed).Should().BeFalse();
+            WaveFile.Read(File.ReadAllBytes(recorded)).Frames.Should().Be((int)frames);
+            Act(target, cs2, "insert", At(recorded)).Should().BeNull();
+            (cs2.Tape?.Frames).Should().Be(frames);
+            (cs2.Media?.WriteProtected).Should().BeTrue();
+            cs2.Deck.PlayDown.Should().BeFalse();
+            target.Hardware()[3].Value.Should().Be("CS1 recording, CS2 waiting for PLAY, motor off");
+
+            // More recorded is changed again; the journal keeps it, and a new launch puts it back in CS1.
+            Step(target, 1_000);
+            (cs1.Media?.Changed).Should().BeTrue();
+            byte[] kept = (cs1.Tape ?? throw new AssertFailedException("No tape.")).Snapshot().Image.ToArray();
+            RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The journal is taken.");
+            journal.Commit(MediaActions.Journal(target.Devices.Installed, journal, whole: true), close: true);
+
+            using Ti99DebugTarget next = Launch(folder);
+            RecoveryJournal again = RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The journal is taken.");
+            MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
+            Ti99CassetteDrive back = next.Machine.Cs1Drive;
+            (back.Tape ?? throw new AssertFailedException("No tape.")).Snapshot().Image.ToArray().Should().Equal(kept);
+            (back.Media?.Changed).Should().BeTrue();
+            (back.Media?.Label).Should().Be(recorded);
+            again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
+
+            // A file that is not a recording leaves CS2's tape in.
+            string text = Path.Join(folder, "tape.txt");
+            File.WriteAllText(text, "not a recording");
+            Action insert = () => Act(target, cs2, "insert", At(text));
+            insert.Should().Throw<ArgumentException>().WithMessage("*tape.txt is not a .wav recording*");
+            (cs2.Tape?.Frames).Should().Be(frames);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+            string kept = Path.Join(RecoveryJournal.Root, id);
+            if (Directory.Exists(kept)) { Directory.Delete(kept, recursive: true); }
+        }
+
+        static Ti99DebugTarget Launch(string folder) =>
+            Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["sound"] = "off" });
+
+        static void Step(Ti99DebugTarget target, int steps)
+        {
+            for (int i = 0; i < steps; i++) { target.Machine.Console.Step(); }
+        }
+
+        static JsonObject? Act(Ti99DebugTarget target, IDevice device, string action, JsonObject args)
+        {
+            JsonObject? answer = MediaActions.Device(
+                device,
+                action,
+                args,
+                (what, with) => target.DeviceAction(device, what, with));
+
+            if (answer is null) { target.DeviceAction(device, action, args); }
+            return answer;
+        }
+
+        static JsonObject At(string path) => new() { ["path"] = path };
     }
 
     /// <summary>

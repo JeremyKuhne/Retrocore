@@ -49,7 +49,8 @@ public class Ti99CassetteTests
     {
         Tms9901 psi = new();
         Ti99Cassette cassette = new();
-        cassette.Cs1.Record();
+        Ti99Tape recording = new();
+        cassette.Cs1.Record(recording);
         psi.WriteBit(PortBit + Ti99Cassette.Cs1MotorPort, value: true);
 
         // A square wave of 1 ms high, 1 ms low, for 20 ms, in steps of 30 clocks.
@@ -68,8 +69,13 @@ public class Ti99CassetteTests
         long recorded = cassette.Cs1.Position;
         recorded.Should().BeInRange(881, 883, "20 ms at 44.1 kHz");
 
-        WaveTape tape = new(cassette.Cs1.Recording());
-        tape.SampleRate.Should().Be(Ti99TapeDeck.RecordingRate);
+        recording.Frames.Should().Be(recorded);
+        recording.IsDirty.Should().BeTrue();
+
+        // Played back from the .wav file it saves as, through the comparator.
+        Ti99Tape tape = Ti99Tape.FromWave(recording.ToWave());
+        tape.SampleRate.Should().Be(Ti99Tape.RecordingRate);
+        tape.Frames.Should().Be(recorded);
         cassette.Cs2.Play(tape);
         cassette.Cs2.Mode.Should().Be(TapeMode.Playing);
 
@@ -134,7 +140,7 @@ public class Ti99CassetteTests
         rom[4] = 0x10;
         rom[5] = 0xFF;
         Ti99Console console = new(rom, []);
-        console.Cassette.Cs1.Play(new WaveTape(WaveFile.Create(samples: 10, rate: 44_100)));
+        console.Cassette.Cs1.Play(Ti99Tape.FromWave(WaveFile.Create(samples: 10, rate: 44_100)));
         console.Step();
 
         console.Bus.ReadCru(Ti99Cassette.InputBit);

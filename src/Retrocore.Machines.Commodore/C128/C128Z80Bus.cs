@@ -144,6 +144,23 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public bool CanPoke(ushort address) =>
         Area(address) is C128MemoryArea.Ram0 or C128MemoryArea.Ram1 or C128MemoryArea.ColourRam;
 
+    /// <summary>
+    ///  Gets the address the 8502 reaches what the Z80 reads or writes at an address through: the BIOS at
+    ///  <c>$D000-$DFFF</c> (the kernal chip's ROM for a read, bank 0's RAM for a write), the colour RAM at
+    ///  <c>$D800-$DBFF</c>, and the same address elsewhere.
+    /// </summary>
+    /// <param name="address">The Z80's address.</param>
+    /// <returns>The 8502's address.</returns>
+    public ushort MachineAddress(ushort address)
+    {
+        if (InBios(address))
+        {
+            return (ushort)(0xD000 | address);
+        }
+
+        return InColourRam(address) ? (ushort)(0xD800 | (address & 0x3FF)) : address;
+    }
+
     // The BIOS is at $0000-$0FFF in bank 0.
     private bool InBios(ushort address) => address < 0x1000 && _bus.Mmu.ProcessorBank == 0;
 

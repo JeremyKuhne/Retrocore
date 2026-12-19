@@ -473,8 +473,8 @@ public sealed class C128DebugTargetTests
     }
 
     /// <summary>
-    ///  The launch's disks go in 1571s, or 1541s as diskModel asks, which the Machine view lists and adds and removes
-    ///  as the 64's; the Datasette and the drives report their media.
+    ///  The launch's disks go in 1571s, or 1541s as diskModel asks, which the Machine view lists and the hardware
+    ///  actions add and remove as the 64's; the Datasette and the drives report their media.
     /// </summary>
     [TestMethod]
     public void LaunchConnectsTheDrives()
@@ -491,6 +491,10 @@ public sealed class C128DebugTargetTests
             disks.Should().ContainSingle();
             disks[0]?["device"]?.GetValue<string>().Should().Be("disk8");
             disks[0]?["mounted"]?.GetValue<bool>().Should().BeTrue();
+            target.DeviceState()["media"]?["cassette"].Should().NotBeNull();
+            target.DeviceAction(target.Machine.Cassette, "record", []);
+            target.Machine.Cassette.Tape.Should().NotBeNull("RECORD puts a blank tape in");
+            target.DeviceAction(target.Machine.Cassette, "stop", []);
 
             target.HardwareAction("serial9", "add1541", []);
             target.Machine.Disks.Single(unit => unit.Address == 9).Should().BeOfType<Cbm1541>();
@@ -504,12 +508,12 @@ public sealed class C128DebugTargetTests
             target.Cards()?["8"]?.GetValue<string>().Should().Be("1541");
             target.Cards()?["10"]?.GetValue<string>().Should().Be("1571");
 
-            using C128DebugTarget sixtyFour = Launch(new()
+            using C128DebugTarget with1541 = Launch(new()
             {
                 ["sound"] = "off", ["diskModel"] = "1541", ["diskUnits"] = new JsonArray(8)
             });
 
-            sixtyFour.Machine.Disks.Should().ContainSingle().Which.Should().BeOfType<Cbm1541>();
+            with1541.Machine.Disks.Should().ContainSingle().Which.Should().BeOfType<Cbm1541>();
             FluentActions.Invoking(() => Launch(new() { ["diskModel"] = "1581" })).Should().Throw<ArgumentException>();
         }
         finally
@@ -559,11 +563,21 @@ public sealed class C128DebugTargetTests
                 stopped.Int("threadId").Should().Be(z80);
                 JsonObject read = client.Request("readMemory", new()
                 {
-                    ["memoryReference"] = "z80:0x0005", ["count"] = 1
+                    ["memoryReference"] = "z80:0x0005", ["count"] = 3
                 });
 
+                // The BIOS ROM has a jump at $0005 too, to its own $003B; BDOS's is in bank 1's RAM, higher up.
                 byte[] bytes = Convert.FromBase64String(read.String("data") ?? "");
-                if (bytes is [0xC3]) { break; }
+                if (bytes is [0xC3, _, >= 0x10])
+                {
+                    JsonObject ram = client.Request("readMemory", new()
+                    {
+                        ["memoryReference"] = "ram1:0x0005", ["count"] = 3
+                    });
+
+                    Convert.FromBase64String(ram.String("data") ?? "").Should().Equal(bytes);
+                    break;
+                }
             }
         }
         finally

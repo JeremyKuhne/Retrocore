@@ -42,7 +42,8 @@ internal sealed partial class C128DebugTarget
     ///   as they need; with neither, no drive is connected. <c>diskModel</c> is <c>1571</c> (the default) or
     ///   <c>1541</c>. A 1571 runs MAME's <c>c1571</c> chip 310654-05, and a 1541 its <c>c1541</c> set, from
     ///   <c>driveRomDirectory</c> or the folders the 128's dumps are in; without them, the SDK's build of the same
-    ///   chips from <c>Serial/Dos1571.asm</c> and <c>Serial/Dos1541.asm</c>. <c>cassette</c> puts a tape in the
+    ///   chips from <c>Serial/Dos1571.asm</c> and <c>Serial/Dos1541.asm</c>. A folder's set may be in the folder, in
+    ///   its <c>c1571</c> or <c>c1541</c> folder, or in that folder beside it. <c>cassette</c> puts a tape in the
     ///   Datasette.
     ///  </para>
     /// </remarks>
@@ -79,9 +80,13 @@ internal sealed partial class C128DebugTarget
     {
         foreach (string? directory in DriveRomDirectories)
         {
-            foreach (string? folder in (string?[])[directory, directory is null ? null : Path.Join(directory, "c1571")])
+            if (directory is null) { continue; }
+
+            // The folder, its c1571 set's folder, or the set beside it, as beside the 128's c128 folder.
+            string[] folders = [directory, Path.Join(directory, "c1571"), Path.Join(directory, "..", "c1571")];
+            foreach (string folder in folders)
             {
-                if (folder is not null && File.Exists(Path.Join(folder, "310654-05.u2")))
+                if (File.Exists(Path.Join(folder, "310654-05.u2")))
                 {
                     return Cbm1571Roms.LoadFromDirectory(folder);
                 }

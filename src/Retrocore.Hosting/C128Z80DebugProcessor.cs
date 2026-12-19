@@ -87,7 +87,7 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Always null: the Z80 runs nothing after giving the 8502 the bus.
+    ///   Always null: the Z80 runs nothing after the T-state that gives the 8502 the bus.
     ///  </para>
     /// </remarks>
     public ulong? DrainedAt => null;
@@ -143,14 +143,20 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
     /// <remarks>
     ///  <para>
     ///   As the 8502 does, by clearing the MCR's bit 0; the Z80 then runs to the end of the instruction it gave the
-    ///   bus up in, so a program can start at its next instruction. The 8502 waits at its next opcode fetch.
+    ///   bus up in, so a program can start at its next instruction. The 8502 is held where it is, which for a launch
+    ///   is between its instructions.
     ///  </para>
     /// </remarks>
     public void TakeBus()
     {
         if (OwnsBus) { return; }
         _machine.Mmu.WriteIo(5, (byte)(_machine.Mmu.ModeLatches & ~C128Mmu.Mcr8502));
-        for (int count = 0; count < 64 && !Z80.IsInstructionBoundary; count++) { _machine.StepCycle(); }
+        // At most the rest of an instruction's T-states, however long the VIC-IIe holds the Z80 off the bus.
+        for (int count = 0, steps = 0; count < 64 && steps < 0x10000 && !Z80.IsInstructionBoundary; steps++)
+        {
+            _machine.StepCycle();
+            if (_machine.Z80Stepped) { count++; }
+        }
     }
 
     /// <inheritdoc/>
@@ -222,10 +228,20 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   In the Z80's own addresses: the 8502's map is the same but for the BIOS and the colour RAM.
+    ///   A memory access's address is the 8502's for the same memory, so data breakpoints watch it there: the BIOS at
+    ///   <c>$D000-$DFFF</c> and the colour RAM at <c>$D800-$DBFF</c>; elsewhere the two maps are the same.
     ///  </para>
     /// </remarks>
-    public override ProcessorCycle LastCycle => Z80.LastCycle;
+    public override ProcessorCycle LastCycle
+    {
+        get
+        {
+            ProcessorCycle cycle = Z80.LastCycle;
+            return cycle.Operation is BusOperation.Read or BusOperation.Write
+                ? cycle with { Address = _machine.Bus.Z80.MachineAddress((ushort)cycle.Address) }
+                : cycle;
+        }
+    }
 
     /// <inheritdoc/>
     public override DebugFrame Frame => Trs80DebugTarget.FrameOf(Z80.Registers);

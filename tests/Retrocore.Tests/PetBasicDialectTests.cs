@@ -465,15 +465,15 @@ public sealed class PetBasicDialectTests
         // With the disk status cleared but its address left at A$'s string, A$'s old string is still marked garbage.
         Word(ram, pointers.StringBottom, text);
         Word(ram, pointers.FreeStart, VariablesStart + 7);
-        ram[PetBasicDialect.DiskStatusDescriptor] = 0;
-        Word(ram, PetBasicDialect.DiskStatusDescriptor + 1, text);
+        ram[PetBasicDialect.Basic4.DiskStatusDescriptor] = 0;
+        Word(ram, PetBasicDialect.Basic4.DiskStatusDescriptor + 1, text);
         variables.Write(BasicVariableKind.String, descriptor, BasicValue.Of("NEW"u8.ToArray()));
         ram.AsSpan(text + 2, 2).ToArray().Should().Equal((byte)2, (byte)0xFF);
 
         // While the disk status has a length, its string is left alone.
         int status = Read(ram, descriptor + 1);
-        ram[PetBasicDialect.DiskStatusDescriptor] = 3;
-        Word(ram, PetBasicDialect.DiskStatusDescriptor + 1, status);
+        ram[PetBasicDialect.Basic4.DiskStatusDescriptor] = 3;
+        Word(ram, PetBasicDialect.Basic4.DiskStatusDescriptor + 1, status);
         byte link = ram[status + 3];
         variables.Write(BasicVariableKind.String, descriptor, BasicValue.Of("ANOTHER"u8.ToArray()));
         ram[status + 3].Should().Be(link, "the disk status's string has no link to mark");
@@ -493,10 +493,10 @@ public sealed class PetBasicDialectTests
         byte[] ram = new byte[0x10000];
         Word(ram, dialect.Pointers.ProgramStart, ProgramStart);
         Word(ram, dialect.Pointers.MemoryTop, MemoryTop);
-        ram[PetBasicDialect.DiskStatusDescriptor] = 40;
+        ram[PetBasicDialect.Basic4.DiskStatusDescriptor] = 40;
         BasicProgram program = BasicProgram.Parse("10 END\n", dialect).Program ?? throw new AssertFailedException("parse");
         program.Write(DelegateBasicMemory.Of(ram));
-        ram[PetBasicDialect.DiskStatusDescriptor].Should().Be(cleared ? (byte)0 : (byte)40);
+        ram[PetBasicDialect.Basic4.DiskStatusDescriptor].Should().Be(cleared ? (byte)0 : (byte)40);
     }
 
     /// <summary>

@@ -49,6 +49,9 @@ internal sealed class Level2Environment : TargetEnvironment
     internal override string BasicProgramName(string path) => BasicName(path).ToString();
 
     /// <inheritdoc/>
+    internal override BasicDialect? BasicDialectOf(ProjectTarget target) => BasicDialect.Level2;
+
+    /// <inheritdoc/>
     internal override string NoFiles => "the 'level2' environment puts only its program and basic sources on its tape, so it takes no 'files'";
 
     /// <inheritdoc/>

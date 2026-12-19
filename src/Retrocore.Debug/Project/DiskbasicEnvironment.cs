@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 using Retrocore.Media.Trs80;
@@ -50,6 +51,13 @@ internal sealed class DiskbasicEnvironment : TargetEnvironment
 
     /// <inheritdoc/>
     internal override string BasicProgramName(string path) => ColorbasicEnvironment.BasicName(path);
+
+    /// <inheritdoc/>
+    internal override BasicDialect? BasicDialectOf(ProjectTarget target) => ColorbasicEnvironment.Dialect(target, DiskBasicVersion(target));
+
+    // Disk BASIC's version a target crunches its BASIC sources for, as ColorbasicEnvironment.Dialect takes it: 1.0 when
+    // its options give it, else 1.1, the launch's default.
+    private static int DiskBasicVersion(ProjectTarget target) => target.Options.String("diskBasic") == "1.0" ? 10 : 11;
 
     /// <summary>
     ///  Gets where BASIC's program starts under Disk BASIC, above its workspace and the graphics pages it moves up.
@@ -136,7 +144,7 @@ internal sealed class DiskbasicEnvironment : TargetEnvironment
         ];
 
         HashSet<string> names = [with(StringComparer.Ordinal), RsDosDisk.Shown(name, Extension)];
-        int version = target.Options.String("diskBasic") == "1.0" ? 10 : 11;
+        int version = DiskBasicVersion(target);
         foreach (string source in target.BasicFiles())
         {
             string basic = ColorbasicEnvironment.BasicName(source);

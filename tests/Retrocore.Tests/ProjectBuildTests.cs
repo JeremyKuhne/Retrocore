@@ -505,6 +505,35 @@ public sealed class ProjectBuildTests
     }
 
     /// <summary>
+    ///  A target's BASIC sources' warnings, as its environment reads them and as the editor shows them (a line out of
+    ///  order, a GOTO to no line, a line too long to type), print with the assembler's as
+    ///  <c>path(line): warning basic: message</c>, and fail the build with <c>--warnings-as-errors</c>.
+    /// </summary>
+    [TestMethod]
+    public void BuildWarnsOnBasicSources()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "6502", "entry": "menu.bas",
+              "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "apple2-iiplus", "environment": "dos33", "memoryMap": { "load": "$6000" } } } }
+            """);
+
+        Write("main.s", "Start:\n    rts\n");
+        Write("menu.bas", $"20 PRINT \"MENU\"\n10 GOTO 99\n30 PRINT \"{new string('*', 250)}\"\n");
+        string menu = Path.Join(_folder, "menu.bas");
+        (int code, string output, string error) = Run("--project", _folder, "--allow-missing-media");
+        code.Should().Be(0, error);
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(line => line.Contains("warning", StringComparison.Ordinal)).Should().Equal(
+            $"{menu}(2): warning basic: Line 10 comes after line 20; BASIC keeps lines in order.",
+            $"{menu}(2): warning basic: There is no line 99.",
+            $"{menu}(3): warning basic: The line is longer than the 239 characters AppleSoft (original IIe) lets you type; it can be stored, but not typed or edited on the machine.");
+
+        (code, _, error) = Run("--project", _folder, "--allow-missing-media", "--warnings-as-errors");
+        code.Should().Be(1);
+        error.Should().Contain("game/t: failed, as it has warnings and --warnings-as-errors was given.");
+    }
+
+    /// <summary>
     ///  An exclusion in a file that emits and defines nothing turns its warning off in the build too, and one in a file
     ///  two targets share is reported unused only when neither needs it.
     /// </summary>

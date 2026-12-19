@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { catalogMachine, defaultValue, impliedValue, isLevel1, launchConfiguration, machineById, settingValue, withSetting, type Machine } from "./machines";
+import { catalogMachine, defaultValue, dropsDoubleSidedDrive, impliedValue, isLevel1, launchConfiguration, machineById, settingValue, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -109,13 +109,14 @@ export function runChoices(machine: Machine): RunChoice[] {
         const detail = machine.configuration.machine === "pet" ? "Puts it in drive 0 of the 4040 at device 8"
             : machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
                 ? "Puts it in a 1541 on the serial bus as device 8"
+            : machine.configuration.machine === "c128" ? "Puts it in the drive on the serial bus as device 8"
             : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does"
             : machine.diskOption === "tpdd" ? "Puts it in the Portable Disk Drive on the RS-232 port" : "Boots it from the first drive";
         choices.push({ kind: "disk", label: "A disk image", detail, extensions: machine.diskFormats });
     }
 
     if (machine.tapeFormats.length !== 0) {
-        const commodore = ["pet", "vic20", "c64"].includes(machine.configuration.machine);
+        const commodore = ["pet", "vic20", "c64", "c128"].includes(machine.configuration.machine);
         const player = commodore ? "the Datasette, with PLAY down" : "the cassette player";
         choices.push(machine.configuration.machine === "adam"
             ? {
@@ -160,6 +161,7 @@ function dialectName(dialect: string, machine: Machine): string {
             const version = model === "pet2001" ? 1 : model.startsWith("pet4032") ? 4 : 2;
             return `Commodore BASIC ${version} (PET)`;
         }
+        case "basic7": return "Commodore BASIC 7.0 (128)";
         case "bbcbasic": return "BBC BASIC";
         case "atari": return "Atari BASIC";
         case "smartbasic": return "SmartBASIC";
@@ -275,13 +277,14 @@ export function crowdsCartridge(configuration: Record<string, unknown>, option: 
 
 /**
  * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, one that starts from a
- * disk keeps its drives, Level I, which has no disks, cannot run a disk, and a BASIC file that names its dialect keeps
- * the ROM whose BASIC that is.
+ * disk keeps its drives, a 128 that starts from a .d71 or .g71 keeps the 1571 that reads it, Level I, which has no
+ * disks, cannot run a disk, and a BASIC file that names its dialect keeps the ROM whose BASIC that is.
  */
 export function refusal(machine: Machine, setup: Setup, option: string, value: string | number | boolean): string | undefined {
     const choice = machine.choices.find(candidate => candidate.option === option);
     if (crowdsCartridge(setupConfiguration(setup), option, value)) return `${machine.label} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
     if (removesDrives(setup, option, value)) return `${machine.label} starts from a disk, so it keeps its ${choice?.label.toLowerCase() ?? option}.`;
+    if (dropsDoubleSidedDrive(setupConfiguration(setup), option, value)) return `${machine.label} starts with a double-sided disk, so it keeps its 1571.`;
     if (choice === undefined || option !== "rom" || (setup.kind !== "disk" && setup.kind !== "basic")) return undefined;
     const changed = withSetting(setupConfiguration(setup), choice, value);
     if (setup.kind === "basic") return setup.path === undefined ? undefined : basicRomRefusal(machine.label, setup.path, changed);

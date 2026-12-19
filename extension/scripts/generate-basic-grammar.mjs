@@ -379,6 +379,12 @@ const colorBasic = [...keywords("ColorBasicDialect.cs", "s_commands"), ...keywor
     ...keywords("ColorBasicDialect.cs", "s_functions"), ...keywords("ColorBasicDialect.cs", "s_superFunctions")];
 const bbcBasic = bbcKeywords();
 const petBasic = keywords("PetBasicDialect.cs");
+// BASIC 7.0's words as CRUNCH tries them: the two-byte statements, then the two-byte functions, then BASIC 2's words
+// and its own one-byte ones.
+const petSource = readFileSync(resolve(library, "PetBasicDialect.cs"), "utf8");
+const basic2Words = Number(/Basic2Words = (\d+);/.exec(petSource)[1]);
+const basic7 = [...keywords("PetBasicDialect.cs", "s_basic7Statements"), ...keywords("PetBasicDialect.cs", "s_basic7Functions"),
+    ...petBasic.slice(0, basic2Words), ...keywords("PetBasicDialect.cs", "s_basic7Words")];
 const atari = keywords("AtariBasicDialect.cs");
 const smartBasic = keywords("SmartBasicDialect.cs");
 // Level I's words in a program's order: the statements EXEC tries in a program (TABLE1_PROGRAM), then the commands,
@@ -398,6 +404,7 @@ const outputs = [
     ["mbasic.tmLanguage.json", grammar("mbasic", "MBASIC", mbasic, { names: "[A-Za-z][A-Za-z0-9.]*[$%!#]?", business: true })],
     ["bbcbasic.tmLanguage.json", grammar("bbcbasic", "BBC BASIC", bbcBasic.words, { names: "@%|[A-Za-z_`][A-Za-z0-9_`]*[$%]?", starCommands: true, ignoreCase: false, wholeLineData: true, conditional: bbcBasic.conditional, nameFollows: bbcBasic.nameFollows, abbreviated: bbcBasic.abbreviations, hex: "&[0-9A-F]+", mnemonics: bbcMnemonics() })],
     ["cbmbasic.tmLanguage.json", grammar("cbmbasic", "Commodore BASIC", petBasic)],
+    ["basic7.tmLanguage.json", grammar("basic7", "Commodore BASIC 7.0", basic7)],
     ["atari.tmLanguage.json", atariGrammar(atari)],
     ["smartbasic.tmLanguage.json", grammar("smartbasic", "SmartBASIC", smartBasic, { names: "[A-Za-z][A-Za-z0-9]*[$%]?", separate: true, literal: true, ownFunctions: new Set(["SPC", "TAB", "ERRNUM"]) })],
     ["basic.tmLanguage.json", grammar("basic", "Retrocore BASIC", union)]
@@ -407,4 +414,4 @@ for (const [file, content] of outputs) {
     writeGenerated(output, JSON.stringify(content, null, 2) + "\n", `${file} is stale. Run npm run generate:grammar.`);
 }
 console.log(`BASIC grammars: ${appleSoft.length} AppleSoft, ${level2.length} Level II, ${level1.length} Level I, ${integer.length} Integer BASIC, `
-    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC and ${smartBasic.length} SmartBASIC reserved words.`);
+    + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC and ${smartBasic.length} SmartBASIC reserved words.`);

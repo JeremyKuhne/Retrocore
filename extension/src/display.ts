@@ -6,15 +6,16 @@
 // written doubled, or it becomes the character itself; display.test.ts checks that the script parses.
 
 /**
- * The key code in a message from the display panel, or undefined for another message: a whole number from 0 to 259,
+ * The key code in a message from the display panel, or undefined for another message: a whole number from 0 to 285,
  * since the BBC Micro's COPY, cursor and function keys and the Atari's START, SELECT, OPTION, BREAK and SYSTEM RESET
- * have codes above 127, the VIC-20's and the 64's RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key are
- * 256-258, and the 64's freezer button is 259.
+ * have codes above 127, the VIC-20's, the 64's and the 128's RESTORE, RUN/STOP with RESTORE, and SHIFT with the
+ * Commodore key are 256-258, the 64's freezer button is 259, and the 128's own keys are 260-285 (ESC, ALT, HELP, CAPS
+ * LOCK and 40/80 among them).
  * The debug host refuses a code above its machine's own largest.
  */
 export function panelKeyCode(input: unknown): number | undefined {
     return typeof input === "object" && input !== null && "code" in input && typeof input.code === "number"
-        && Number.isInteger(input.code) && input.code >= 0 && input.code <= 259 ? input.code : undefined;
+        && Number.isInteger(input.code) && input.code >= 0 && input.code <= 285 ? input.code : undefined;
 }
 
 /** A key of the Model II's matrix held down or let go, for trs80m2/key: the key's name and whether it is down. */
@@ -229,13 +230,33 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="259" title="Press freezer cartridge button (if installed)">Freeze</button>
 <button id="c64-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
+<span class="keys" data-machine="c128">
+<button data-code="3" title="Run/Stop (Esc)">Run/Stop</button>
+<button data-code="256" title="Restore (NMI)">Restore</button>
+<button data-code="257" title="Run/Stop + Restore (warm reset)">Stop+Restore</button>
+<button data-code="268" title="The 128's ESC key">ESC</button>
+<button data-code="276" title="The 128's ALT key">ALT</button>
+<button data-code="260" title="HELP">HELP</button>
+<button data-code="271" title="LINE FEED">Line Feed</button>
+<button data-code="283" title="NO SCROLL">No Scroll</button>
+<button data-code="284" title="CAPS LOCK: locks down until pressed again">Caps Lock</button>
+<button data-code="285" title="40/80 DISPLAY: locks down until pressed again; the screen editor reads it at reset">40/80</button>
+<button data-code="147" title="Clear screen">Clr</button>
+<button data-code="19" title="Home (Home)">Home</button>
+<button data-code="258" title="Switch character set (Shift+Commodore)">C= Shift</button>
+<button data-code="133" title="f1">f1</button><button data-code="137" title="f2 (Shift+f1)">f2</button>
+<button data-code="134" title="f3">f3</button><button data-code="138" title="f4 (Shift+f3)">f4</button>
+<button data-code="135" title="f5">f5</button><button data-code="139" title="f6 (Shift+f5)">f6</button>
+<button data-code="136" title="f7">f7</button><button data-code="140" title="f8 (Shift+f7)">f8</button>
+<button id="c128-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+</span>
 <span class="keys end">
 <button id="basic" hidden title="Open BASIC program in editor (saving writes back to memory)">BASIC program</button>
 <label class="speed" title="Emulation speed. Audio plays only at 1×.">Speed <select id="speed" aria-label="Speed">
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision adam ti99-4a">
+<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 lisa colecovision adam ti99-4a">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -327,7 +348,7 @@ function draw(frame){
     }
     const iie=frame.machine==='apple2';
     const running=frame.running===true;
-    document.getElementById('display').style.aspectRatio=frame.machine==='c64'?'384/'+c64Lines(frame)
+    document.getElementById('display').style.aspectRatio=frame.machine==='c64'||frame.machine==='c128'?'384/'+c64Lines(frame)
         :aspect[frame.machine]??aspect['apple2'];
     document.getElementById('text').textContent=frame.rows.join('\\n');
     const ctx=screen.getContext('2d');
@@ -436,7 +457,7 @@ window.addEventListener('message',event=>{
     off.hidden=true;
     // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
     const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
-        ||(event.data?.machine==='c64'&&c64Lines(lastFrame)!==c64Lines(event.data));
+        ||((event.data?.machine==='c64'||event.data?.machine==='c128')&&c64Lines(lastFrame)!==c64Lines(event.data));
     lastFrame=event.data;draw(lastFrame);
     // A frame without it, as the Apple III's or the Color Computer's, is a machine with no Mockingboard.
     mockingboard=lastFrame?.mockingboard===true;
@@ -650,6 +671,8 @@ const keys={
     'pet':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3,Tab:9},
     // The 64's are the VIC-20's.
     'c64':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3},
+    // The 128's are the 64's, with its own TAB.
+    'c128':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3,Tab:263},
     // The VIC-20's are PETSCII too, as the PET's are; it has no TAB.
     'vic20':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3}
 };
@@ -670,6 +693,7 @@ const hints={
     'osi400':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
     'pet':'Esc: STOP · Home: HOME · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: Reset',
     'c64':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Numpad: joystick · Ctrl+F12: Reset',
+    'c128':'Esc: RUN/STOP · Tab: TAB · Home: HOME · Backspace: DEL · Insert: INST · Buttons: ESC, ALT, HELP, 40/80 · Ctrl+F12: Reset',
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Ctrl+F12: Power cycle',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
@@ -687,7 +711,7 @@ const ctrl=document.getElementById('ctrl');
 // screen (768x576); the CoCo 1 and 2's 320x240 frame doubles to 640x480, and the CoCo 3's 704 dots by 249 lines
 // show its lines twice over, about 4:3; the PET's 320x200 doubles to 640x400, and the
 // Atari's 376 dots by 240 lines to 752x480, a little wider than 4:3. The VIC-20's dots are three wide by two tall,
-// 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square: 768x470 on
+// 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square (and the 128's VIC-IIe's): 768x470 on
 // NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. The Lisa's dots are 2 wide by
 // 3 tall, 1440x1092; the ColecoVision's 280x216 frame doubles to 560x432, a little narrower than 4:3. A panel smaller than that fits the picture
 // instead. Sizes are in CSS pixels for
@@ -696,7 +720,7 @@ const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'appl
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
-    const [w,h]=machine==='c64'?[768,c64Lines(lastFrame)*2]:sharpBase[key]??sharpBase['apple2'];
+    const [w,h]=machine==='c64'||machine==='c128'?[768,c64Lines(lastFrame)*2]:sharpBase[key]??sharpBase['apple2'];
     const scale=Math.floor(Math.min(width*ratio/w,height*ratio/h));
     return scale>=1?{width:w*scale/ratio,height:h*scale/ratio,scale}:null;
 }
@@ -747,7 +771,7 @@ function showKeys(){
     document.getElementById('sound').title=three?'Audio output (speaker and DAC)'
         :machine()==='apple2'?'Audio output (speaker, plus Mockingboard when in slot 4)'
         :machine()==='pet'?'Audio output (user port speaker)'
-        :machine()==='c64'?'Audio output (SID sound)'
+        :machine()==='c64'||machine()==='c128'?'Audio output (SID sound)'
         :machine()==='lisa'?'Audio output (speaker)'
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
@@ -879,7 +903,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','altair-reset','osi400-reset','bbc-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','osi400-reset','bbc-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','osi400-clear']){

@@ -313,6 +313,14 @@ public sealed partial class DesktopStartMediaTests
 
         MachineCatalog.Refusal("TRS-80 Color Computer 2", MachineCatalog.Configuration(Machine("coco2"), StartKind.Tape, "/t.cas"), controller, value: false)
             .Should().BeNull();
+
+        // The 1541 reads one side, so a 128 started with a .d71 keeps its 1571; a .d64 goes in either.
+        MachineChoice drives = Machine("c128").Choices.Single(choice => choice.Option == "diskModel");
+        MachineCatalog.Refusal("Commodore 128", MachineCatalog.Configuration(Machine("c128"), StartKind.Disk, "/disks/cpm.D71"), drives, value: "1541")
+            .Should().Be("Commodore 128 starts with a double-sided disk, so it keeps its 1571.");
+
+        MachineCatalog.Refusal("Commodore 128", MachineCatalog.Configuration(Machine("c128"), StartKind.Disk, "/disks/game.d64"), drives, value: "1541")
+            .Should().BeNull();
     }
 
     /// <summary>

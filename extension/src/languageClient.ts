@@ -308,7 +308,7 @@ async function startFrom(context: vscode.ExtensionContext, host: string, watcher
 /** The BASIC languages: one per dialect, and one whose pragma, file name or session decides. */
 export const basicLanguages = ["retrocore-applesoft", "retrocore-level2", "retrocore-integer", "retrocore-apple1", "retrocore-business",
     "retrocore-level1", "retrocore-colorbasic", "retrocore-mbasic", "retrocore-model100",
-    "retrocore-cbmbasic", "retrocore-bbcbasic", "retrocore-atari", "retrocore-smartbasic", "retrocore-basic"];
+    "retrocore-cbmbasic", "retrocore-basic7", "retrocore-bbcbasic", "retrocore-atari", "retrocore-smartbasic", "retrocore-basic"];
 
 /**
  * The assembly sources the server reads, as the assembler's includes do: `.asm` (with `.retrocore.asm` and `.rom.asm`),

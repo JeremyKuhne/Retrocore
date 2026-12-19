@@ -876,6 +876,38 @@ public sealed class C128DebugTargetTests
         }
     }
 
+    /// <summary>
+    ///  A <c>.prg</c> saved from BASIC's start goes where BASIC's program starts, linked again there, with TEXT_TOP
+    ///  after it, and RUN typed; machine code goes at its own address and starts there.
+    /// </summary>
+    [TestMethod]
+    public void PrgLoadsAsBasicLoadsIt()
+    {
+        using C128DebugTarget target = Launch(new() { ["sound"] = "off" });
+        target.Boot(3);
+
+        // 10 POKE 4864,7, with a link that the load puts right.
+        byte[] basic = [0x01, 0x1C, 0xFF, 0xFF, 0x0A, 0x00, 0x97, .. "4864,7"u8, 0x00, 0x00, 0x00];
+        target.LoadPrg(basic, run: true, entry: null);
+        Span<byte> ram = target.Machine.Bus.Ram;
+        (ram[0x1C01] | (ram[0x1C02] << 8)).Should().Be(0x1C0D, "the next line's link, after the zero ending this one");
+        (ram[0x1210] | (ram[0x1211] << 8)).Should().Be(0x1C0F, "TEXT_TOP is after the program's two zeros");
+        target.Boot(2);
+        target.Machine.Bus.Ram[0x1300].Should().Be(7, "RUN ran the program");
+
+        // One saved with a graphics screen, from $4001, goes where the program starts now too.
+        basic[0] = 0x01;
+        basic[1] = 0x40;
+        basic[^4] = (byte)'8';
+        target.LoadPrg(basic, run: true, entry: null);
+        target.Boot(2);
+        target.Machine.Bus.Ram[0x1300].Should().Be(8, "RUN ran the program from $1C01");
+
+        target.LoadPrg([0x00, 0x30, 0xEA, 0x60], run: true, entry: null);
+        target.ProgramCounter.Should().Be(0x3000u);
+        target.Machine.Bus.Ram[0x3001].Should().Be(0x60);
+    }
+
     // The kernal's START, where its reset vector points in both years' kernals.
     private const uint KernalStart = 0xFF3D;
 

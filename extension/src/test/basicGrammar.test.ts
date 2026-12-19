@@ -25,6 +25,7 @@ before(async () => {
         "source.retrocore-mbasic": "mbasic.tmLanguage.json",
         "source.retrocore-model100": "model100.tmLanguage.json",
         "source.retrocore-cbmbasic": "cbmbasic.tmLanguage.json",
+        "source.retrocore-basic7": "basic7.tmLanguage.json",
         "source.retrocore-bbcbasic": "bbcbasic.tmLanguage.json",
         "source.retrocore-atari": "atari.tmLanguage.json",
         "source.retrocore-smartbasic": "smartbasic.tmLanguage.json"
@@ -274,6 +275,17 @@ test("PET BASIC highlights its own words, BASIC 4's disk commands too, but not i
     assert.ok(has(scopes("cbmbasic", "50 DATA DOPEN, 2: END", "DOPEN"), "string.unquoted.data"));
     assert.ok(has(scopes("cbmbasic", "50 DATA DOPEN, 2: END", "END"), "keyword.control"), "a colon ends DATA");
     assert.ok(has(scopes("cbmbasic", "60 REM DIRECTORY", "DIRECTORY"), "comment.line"));
+});
+
+test("BASIC 7.0 highlights its own words, one byte or two, but not in strings or REM", () => {
+    assert.ok(has(scopes("basic7", "10 DO WHILE A<5", "WHILE"), "keyword"), "WHILE is one of BASIC 7.0's two-byte words");
+    assert.ok(has(scopes("basic7", "20 GRAPHIC 1,1", "GRAPHIC"), "keyword"));
+    assert.ok(has(scopes("basic7", "30 X=POINTER(A$)", "POINTER"), "keyword"), "a two-byte function");
+    assert.ok(has(scopes("basic7", "40 DIRECTORY", "DIRECTORY"), "keyword"), "BASIC 7.0's own DIRECTORY");
+    assert.ok(has(scopes("basic7", "50 SLOW: FAST", "FAST"), "keyword"));
+    assert.ok(!has(scopes("cbmbasic", "50 SLOW: FAST", "FAST"), "keyword"), "FAST is BASIC 7.0's alone");
+    assert.ok(has(scopes("basic7", "60 PRINT \"GRAPHIC\"", "GRAPHIC"), "string.quoted"));
+    assert.ok(has(scopes("basic7", "70 REM GRAPHIC", "GRAPHIC"), "comment.line"));
 });
 
 test("Atari BASIC finds statement names where statements start, and operator and function words outside names", () => {

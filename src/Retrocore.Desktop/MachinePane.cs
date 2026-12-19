@@ -1804,7 +1804,7 @@ internal sealed partial class MachinePane : ScrollViewer
             "apple2" => "Audio output (speaker, plus Mockingboard when in slot 4)",
             "apple3" => "Audio output (speaker and DAC)",
             "vic20" => "Audio output (VIC sound)",
-            "c64" => "Audio output (SID sound)",
+            "c64" or "c128" => "Audio output (SID sound)",
             "lisa" => "Audio output (speaker)",
             "colecovision" or "adam" => "Audio output (SN76489A sound)",
             "ti99-4a" => "Audio output (SN76489 sound)",

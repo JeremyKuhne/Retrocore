@@ -227,7 +227,8 @@ waits for a disk to boot.
 **Media.** The Drives view in VS Code shows the cassette and the drives with their media, head and
 activity, and inserts, records, ejects and write-protects through the `retro/device` request
 ([Devices.md](Devices.md)). The TRS-80 commands insert, record and eject tapes, and insert and eject disks,
-through the older `retro/media` request:
+through the Drives view's own commands, so a changed tape or disk is asked about first. The older `retro/media` request
+does the same for scripts:
 
 ```json
 { "device": "cassette", "action": "record", "path": "program.cas" }

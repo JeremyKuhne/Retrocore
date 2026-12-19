@@ -240,8 +240,8 @@ public class CocoWaveTapeTests
         drive.Transport.Length.Should().Be((drive.Recording ?? throw new AssertFailedException("No recording.")).Frames);
 
         string cas = Path.Join(s_root, $"saved-{Guid.NewGuid():N}.cas");
-        (Act(target, drive, "save", Speaking(cas))?.String("outcome")).Should().Be("losses");
-        JsonObject accepted = Speaking(cas);
+        (Act(target, drive, "save", At(cas))?.String("outcome")).Should().Be("losses");
+        JsonObject accepted = At(cas);
         accepted["acceptLosses"] = true;
         (Act(target, drive, "save", accepted)?.String("outcome")).Should().Be("saved");
         File.ReadAllBytes(cas).Should().Equal(Program().Bytes);
@@ -257,7 +257,7 @@ public class CocoWaveTapeTests
         Act(target, drive, "insert", At(cas));
         drive.Tape.Should().NotBeNull();
         string again = Path.Join(s_root, $"again-{Guid.NewGuid():N}.wav");
-        (Act(target, drive, "save", Speaking(again))?.String("outcome")).Should().Be("saved");
+        (Act(target, drive, "save", At(again))?.String("outcome")).Should().Be("saved");
         WaveFile.IsWave(File.ReadAllBytes(again)).Should().BeTrue();
         Act(target, drive, "insert", At(again));
         CloadmShouldRead(target.Machine);
@@ -291,7 +291,7 @@ public class CocoWaveTapeTests
         File.WriteAllBytes(path, wave);
         Act(target, drive, "insert", At(path));
         string cas = Path.Join(s_root, $"journal-{Guid.NewGuid():N}.cas");
-        JsonObject accepted = Speaking(cas);
+        JsonObject accepted = At(cas);
         accepted["acceptLosses"] = true;
         (Act(target, drive, "save", accepted)?.String("outcome")).Should().Be("saved");
         (drive.Media?.Changed).Should().BeTrue();
@@ -353,11 +353,6 @@ public class CocoWaveTapeTests
     }
 
     private static JsonObject At(string path) => new() { ["path"] = path };
-
-    private static JsonObject Speaking(string? path = null) => new()
-    {
-        ["path"] = path,
-    };
 
     // A recording of a tape as a recorder would play it: each half cycle of the square wave the cassette plays becomes
     // half a sine of its length, the silences stay silent, and then the faults go in. With two channels the tape is on

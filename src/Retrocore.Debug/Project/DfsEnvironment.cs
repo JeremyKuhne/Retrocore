@@ -27,8 +27,8 @@ namespace Retrocore.Debug.Project;
 ///  <para>
 ///   BASIC sources (<c>"kind": "basic"</c>) go on the disk and the tape as BBC BASIC, tokenized as <c>SAVE</c> writes
 ///   it, each as <c>$.&lt;NAME&gt;</c>, its file's name up to its first dot in capitals, the characters a DFS name
-///   takes but <c>|</c>, cut to seven, which must differ from each other's, the program's and <c>!BOOT</c>; it loads at PAGE,
-///   <c>&amp;1900</c>, and runs at <c>&amp;8023</c>, BASIC's start, as <c>SAVE</c> records them. The project's
+///   takes but <c>|</c>, cut to seven, which must differ from each other's, the program's and <c>!BOOT</c>; it loads
+///   at PAGE, <c>&amp;1900</c>, and runs at <c>&amp;8023</c>, BASIC's start, as <c>SAVE</c> records them. The project's
 ///   <c>entry</c> must then be one of them, and <c>!BOOT</c> is <c>CHAIN "&lt;NAME&gt;"</c> instead, so the launch
 ///   stops at power-on and the disk boots as it runs. The BASIC program loads the routines with <c>*LOAD</c> and calls
 ///   them with <c>CALL</c>. Its variables start at its end, TOP, so the routines must load at least 256 bytes above
@@ -232,7 +232,7 @@ internal sealed class DfsEnvironment : TargetEnvironment
             string name = BasicName(source);
             if (name.Length == 0)
             {
-                yield return $"the basic source {source} has no character a DFS name takes before its first dot, which its program on the disk is named by";
+                yield return $"the basic source {source} has no character a DFS command can name before its first dot, which its program on the disk is named by";
             }
             else if (!names.Add(name))
             {
@@ -243,7 +243,7 @@ internal sealed class DfsEnvironment : TargetEnvironment
 
     /// <summary>
     ///  Gets the name a BASIC source's program has on the disk: its file's name up to its first dot, in capitals, the
-    ///  characters a DFS name takes but <c>.</c> and <c>|</c>, cut to seven.
+    ///  characters a DFS name takes but <c>|</c>, cut to seven.
     /// </summary>
     /// <param name="path">The source's path.</param>
     /// <returns>The name, empty when none of the file's name is left.</returns>
@@ -265,7 +265,7 @@ internal sealed class DfsEnvironment : TargetEnvironment
 
     /// <summary>
     ///  Gets the name of a target's program on its disk: its project's name in capitals, the characters a DFS name
-    ///  takes but <c>.</c> and <c>|</c>, cut to seven.
+    ///  takes but <c>|</c>, cut to seven.
     /// </summary>
     /// <param name="target">The target.</param>
     /// <returns>The name, or <c>PROGRAM</c> when none of the project's name is left.</returns>

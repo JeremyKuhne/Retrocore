@@ -1,5 +1,5 @@
 {
-  "description": "The BBC Micro model A with the disk interface, dfs: a *RUN file on a DFS disk, which !BOOT runs from PAGE, in MODE 7, that calls the MOS and the DFS and does not return to BASIC; or, with basic sources, routines that the BASIC program !BOOT CHAINs at PAGE loads with *LOAD and calls, which return to it.",
+  "description": "The BBC Micro model A with the disk interface, dfs: a *RUN file on a DFS disk, which !BOOT runs from PAGE, in MODE 7, that calls the MOS and the DFS and does not return to BASIC; or, with basic sources, a BASIC program that !BOOT CHAINs, at PAGE, which loads the program with *LOAD above its end and calls it.",
   "load": "$1900",
   "free": [
     { "start": "$1900", "end": "$3BFF" }

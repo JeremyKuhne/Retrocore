@@ -15,7 +15,7 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   A recording plays through the cassette input's comparator (<see cref="WaveTape.Levels"/>), so the console's own
 ///   routine times the signal, as it would a real tape's. Recording keeps the tape output's level at
-///   <see cref="RecordingRate"/> samples a second, a square wave at full swing either way.
+///   <see cref="RecordingRate"/> samples a second, a square wave at half scale either way.
 ///  </para>
 /// </remarks>
 public sealed class Ti99TapeDeck
@@ -121,7 +121,8 @@ public sealed class Ti99TapeDeck
     ///  Moves the tape on while its motor runs: a recording plays on, or the tape output's level is recorded.
     /// </summary>
     /// <param name="clocks">The processor clocks that passed.</param>
-    /// <param name="output">The tape output's level over them.</param>
+    /// <param name="output">The tape output's level over them: the level before the step, so the step that stops the
+    ///  motor still moves the tape.</param>
     internal void Advance(long clocks, bool output)
     {
         if (Mode == TapeMode.Stopped || clocks <= 0) { return; }

@@ -57,7 +57,8 @@ public sealed class Ti99Cassette
     /// </summary>
     public const int InputPort = 11;
 
-    // How loud the gated input is in the console's sound, on the sound chip's scale of 0 to 1.
+    // How loud the gated input is in the console's sound, on the sound chip's scale of 0 to 1; added to the chip's
+    // output, the mix can pass that scale, and the audio's clamp then limits it.
     private const float HeardLevel = 0.25f;
 
     private bool _cs1Motor;

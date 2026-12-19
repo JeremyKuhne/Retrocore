@@ -1524,7 +1524,33 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   from `$CC` to `$FD`, and stores the rest as two bytes: `$CE` and a function's token, `$FE` and a statement's.
   `CRUNCH` searches those first, as the ROM's does. Programs lie in bank 0 from `$1C01` to `TEXT_TOP`, with the
   variables in bank 1. Every word has hover help. The ROM's `CRUNCH`, run on a booted 128, stores what the
-  library tokenizes (`Basic7DialectTests`). Next: D6c-2b, the 128's BASIC thread and breakpoints on BASIC lines.
+  library tokenizes (`Basic7DialectTests`).
+- D6c-2b, **built**: the 128's BASIC thread in C128 mode, from the SDK's `Basic7.asm` when it builds the machine's
+  ROM. Statements start at `XEQCM`; errors stop where `NERROR` records them (READY passes `ERROR` too), handled when a
+  TRAP is set; GOSUBs and FOR loops come from BASIC's own stack, from `TOS` to `STKBOT`, past DO entries; variables,
+  arrays and strings are read from RAM bank 1 (`IBasicMemory.ReadBank`). `tools/Test-C128BasicDap.mjs` runs a file
+  on both years' ROMs: entry, steps, a breakpoint in a GOSUB inside FOR and DO, variables, an error, a trapped one, and
+  one hit per pass despite the IRQ. C64 mode has no BASIC thread yet. Next: D6d, the clients.
+- D6d split: D6d-1 the VS Code extension; D6d-2 the VDC's 80-column screen as a second display, in the panel and the
+  Desktop; D6d-3 `docs/C128.md` and a machine-level DAP script. The Desktop's catalog entry came with D6d-1, as the
+  tests that keep the catalogs in step require.
+- D6d-1, **built**: the extension's `c128` entry (ROM year, display, drive model and sound), its launch schema
+  (`romYear`, `display`, the 1571 in `diskModel`, and the 128 in the shared options' descriptions) and two launch
+  configurations, Start Machine for a source, a `.prg`, a `.basic7.bas`, a disk (`.d64`, `.g64`, `.d71`, `.g71`) or a
+  tape, the `retrocore-basic7` language with a grammar generated from BASIC 7.0's words in CRUNCH's order, Add Card's
+  1571 and 1541, and the display's key bar (ESC, ALT, HELP, Line Feed, No Scroll, Caps Lock and 40/80 among the 64's
+  keys, with codes up to 285) and keys (Tab is the 128's TAB). A `.prg` loads as BASIC's LOAD does
+  (`C128DebugTarget.LoadPrg`): one saved from `$1C01` (or `$4001`, with a graphics screen) goes where BASIC's program starts, linked again, with TEXT_TOP
+  after it, and RUN typed. The Desktop has the same machine (its choices, media, key bar and keys, the 1571 and 1541
+  cards), and a project may target `c128` with the `bare` environment (no `machine.inc` yet).
+- D6d-2, **built**: the VDC is the 128's second display (`C128VdcDisplay`, id `vdc`, 640x200 from the VDC's RGBI
+  dots: a gun two-thirds lit by its line, intensity adding the rest, so RGBI 1100 is the System Guide's dark yellow).
+  A launch with `display: "80"` gives frames `startDisplay: "vdc"`, which the panel and the Desktop show first; their
+  Display button switches displays, keeping each one's newest pixels (as the extension's `PictureCache` does for a new
+  panel), and a monitor choice (`ShowOn`) reaches every display that offers it. Snapshots and text reads use
+  `IDebugTarget.StartDisplay`. Until the VDC is programmed its picture is a blank 640x200. The VDC's text rows are
+  screen codes as BASIC writes them; CP/M's ASCII screen reads as them too (`C128Vdc.ReadTextScreen(ascii: true)` is
+  not chosen automatically yet).
 
 ## Performance
 

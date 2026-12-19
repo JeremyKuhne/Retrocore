@@ -365,10 +365,18 @@ internal sealed partial class DebugSession
         int gosub = dialect.StackGosubToken;
         int forToken = dialect.StackForToken;
         int at = BasicStackTop;
-        for (int count = 0; count < MaximumStackEntries && at < 0xFFFB; count++)
+
+        // BASIC 7.0's stack ends at STKBOT, and holds DO entries among the others.
+        bool basic7 = dialect == BasicDialect.Basic7;
+        int end = basic7 ? PetBasicDialect.Basic7StackBottom : 0xFFFB;
+        for (int count = 0; count < MaximumStackEntries && at < end; count++)
         {
             int token = basic.Memory.Read(at);
-            if (token == forToken)
+            if (basic7 && token == PetBasicDialect.Basic7DoToken)
+            {
+                at += PetBasicDialect.Basic7DoSize;
+            }
+            else if (token == forToken)
             {
                 at += basic.ForSize;
             }

@@ -66,6 +66,7 @@ internal sealed partial class C128DebugTarget
     private readonly C128Machine _machine;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
+    private IDisplay[]? _displays;
 
     // A key that types no character, held down until the 1 MHz cycle count reaches the release.
     private int _held;
@@ -301,11 +302,14 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Each ROM while it is mapped, so Step Over and Step Out leave them; a function ROM or a cartridge is a program
-    ///   being debugged, not ROM to step over.
+    ///   Each ROM while it is mapped, and BASIC 7.0's routines in common RAM, CHRGET and the bank fetches, so Step
+    ///   Over and Step Out leave them; a function ROM or a cartridge is a program being debugged, not ROM to step over.
     ///  </para>
     /// </remarks>
-    public override bool InRom(uint address) => _machine.Bus.Area((ushort)address) is C128MemoryArea.Basic
+    public override bool InRom(uint address) => InRomArea((ushort)address) || InBasicRam((ushort)address);
+
+    // Whether a ROM is mapped at an address.
+    private bool InRomArea(ushort address) => _machine.Bus.Area(address) is C128MemoryArea.Basic
         or C128MemoryArea.Kernal
         or C128MemoryArea.C64Basic
         or C128MemoryArea.C64Kernal;
@@ -382,8 +386,26 @@ internal sealed partial class C128DebugTarget
     {
         ["machine"] = DebugMachines.C128,
         ["standard"] = "ntsc",
+        ["startDisplay"] = StartDisplayId,
         ["cycles"] = CycleCount
     };
+
+    /// <inheritdoc/>
+    public override string DisplayName => "40 columns";
+
+    /// <summary>
+    ///  Gets the 128's displays: the VIC-IIe's 40-column picture, the main one, and the VDC's 80-column one.
+    /// </summary>
+    public override IReadOnlyList<IDisplay> Displays => _displays ??= [new TargetDisplay(this), new C128VdcDisplay(_machine.Vdc)];
+
+    /// <inheritdoc/>
+    public override IDisplay StartDisplay => Displays.First(display => display.Id == StartDisplayId);
+
+    /// <summary>
+    ///  Gets the id of the display to show first: <c>vdc</c> when the launch's <c>display</c> was <c>80</c>, which
+    ///  started the machine with the 40/80 DISPLAY key down, else <c>main</c>.
+    /// </summary>
+    internal string StartDisplayId { get; set; } = "main";
 
     /// <inheritdoc cref="IDisplay.State"/>
     public override JsonObject ScreenState() => new()

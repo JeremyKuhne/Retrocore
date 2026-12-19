@@ -7,6 +7,7 @@ using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Ti99;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
@@ -300,7 +301,7 @@ internal static partial class MediaActions
     private static readonly HashSet<string> s_tapes =
     [
         nameof(CassetteImage), nameof(AltairTape), nameof(Apple1Tape), nameof(Trs80Model100Tape),
-        nameof(AcornTape), nameof(CommodoreTape), nameof(AtariTape), nameof(WaveTape),
+        nameof(AcornTape), nameof(CommodoreTape), nameof(AtariTape), nameof(WaveTape), nameof(Ti99Tape),
     ];
 
     // Reads a kept disk's snapshot as the medium it was.
@@ -323,6 +324,7 @@ internal static partial class MediaActions
             (nameof(CassetteImage), CassetteImage.SnapshotKind) => new CassetteImage(image),
             (nameof(AltairTape), AltairTape.SnapshotKind) => new AltairTape(image),
             (nameof(Apple1Tape), Apple1Tape.SnapshotKind) => Apple1Tape.FromSnapshot(image),
+            (nameof(Ti99Tape), Ti99Tape.SnapshotKind) => Ti99Tape.FromSnapshot(image),
             (nameof(Trs80Model100Tape), Trs80Model100Tape.SnapshotKind) => Trs80Model100Tape.FromSnapshot(image),
             (nameof(WaveTape), WaveTape.SnapshotKind) => new WaveTape(image),
             (nameof(DiskCopyImage), DiskCopyImage.SnapshotKind) => DiskCopyImage.Load(image),
@@ -377,6 +379,7 @@ internal static partial class MediaActions
         CassetteCodec => new() { ["kind"] = "cassette" },
         AltairTapeCodec => new() { ["kind"] = "altairTape" },
         Apple1TapeCodec => new() { ["kind"] = "apple1Tape" },
+        Ti99TapeCodec => new() { ["kind"] = "ti99Tape" },
         Trs80Model100TapeCodec => new() { ["kind"] = "model100Tape" },
         Trs80Model100FileTapeCodec file => new() { ["kind"] = "model100TapeFile", ["format"] = file.Format },
         WaveTapeCodec => new() { ["kind"] = "waveTape" },
@@ -416,6 +419,7 @@ internal static partial class MediaActions
             "cassette" => new CassetteCodec(),
             "altairTape" => new AltairTapeCodec(),
             "apple1Tape" => new Apple1TapeCodec(),
+            "ti99Tape" => new Ti99TapeCodec(),
             "model100Tape" => new Trs80Model100TapeCodec(),
             "model100TapeFile" when Trs80Model100FileTapeCodec.IsFileFormat(format) => new Trs80Model100FileTapeCodec(format),
             "waveTape" => new WaveTapeCodec(),

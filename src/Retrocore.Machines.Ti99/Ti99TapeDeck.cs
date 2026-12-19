@@ -3,42 +3,27 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
-using Retrocore.Media;
 
 namespace Retrocore.Machines.Ti99;
 
 /// <summary>
-///  A cassette recorder on the TI-99/4A's cable, CS1's or CS2's: it plays a recording into the console or records
-///  the console's tape output, moving only while the console runs its motor (and, to play, PLAY is down).
+///  A cassette recorder on the TI-99/4A's cable, CS1's or CS2's: it plays a tape into the console or records the
+///  console's tape output onto one, moving only while the console runs its motor (and, to play, PLAY is down).
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A recording plays through a cassette input's coupling and comparator (<see cref="WaveTape.Levels"/>, the shared
-///   model, documented against the Color Computer's tones and not checked against the TI's circuit), so the
-///   console's own routine times the signal, as it would a real tape's. Recording keeps the tape output's level at
-///   <see cref="RecordingRate"/> samples a second, a square wave at half scale either way.
+///   A tape (<see cref="Ti99Tape"/>) holds the levels the console's comparator reads, a bit a sample, so the
+///   console's own routine times the signal, as it would a real tape's. Recording adds the tape output's level to the
+///   end of the tape at its <see cref="Ti99Tape.SampleRate"/>.
 ///  </para>
 /// </remarks>
 public sealed class Ti99TapeDeck
 {
-    /// <summary>
-    ///  The samples a second of a recording the deck makes.
-    /// </summary>
-    public const int RecordingRate = 44_100;
-
-    // The swing of a recorded level, either side of silence.
-    private const short RecordedSwing = 16_000;
-
-    // A recording that plays: its comparator levels, a bit a sample, its samples a second, and how far it has played,
-    // in processor clocks.
-    private ulong[] _levels = [];
-    private int _frames;
-    private int _rate;
+    // How far the tape has moved since it went in or started recording, in processor clocks.
     private long _clocks;
 
-    // A recording being made: its levels, a bit a sample, and its samples so far.
-    private readonly List<ulong> _recorded = [];
-    private long _recordedFrames;
+    // The samples recorded since recording started.
+    private long _recorded;
 
     /// <summary>
     ///  Gets whether the deck plays, records or is stopped.
@@ -46,44 +31,59 @@ public sealed class Ti99TapeDeck
     public TapeMode Mode { get; private set; }
 
     /// <summary>
+    ///  Gets the tape in the deck, or null.
+    /// </summary>
+    public Ti99Tape? Tape { get; private set; }
+
+    /// <summary>
     ///  Gets whether PLAY is down: a tape put in to play waits with it up, not moving, until <see cref="PressPlay"/>.
     /// </summary>
     public bool PlayDown { get; private set; }
 
     /// <summary>
-    ///  Gets the level the playing recording gives the comparator now; past its end it rests high, as with none.
+    ///  Gets the level the playing tape gives the comparator now; past its end it rests high, as with none.
     /// </summary>
     public bool Input { get; private set; } = true;
 
     /// <summary>
-    ///  Gets whether a playing recording has run out.
+    ///  Gets whether a playing tape has run out.
     /// </summary>
-    public bool AtEnd => Mode == TapeMode.Playing && Frame >= _frames;
+    public bool AtEnd => Mode == TapeMode.Playing && Tape is { } tape && Frame >= tape.Frames;
 
     /// <summary>
-    ///  Gets the samples played or recorded so far.
+    ///  Gets the samples played so far, or the tape's samples while it records.
     /// </summary>
-    public long Position => Mode == TapeMode.Recording ? _recordedFrames : Math.Min(Frame, _frames);
-
-    // The sample the playing recording is at.
-    private long Frame => (long)((Int128)_clocks * _rate / Ti99Console.ProcessorHz);
-
-    /// <summary>
-    ///  Puts in a recording to play from its start, with PLAY up.
-    /// </summary>
-    /// <param name="recording">The recording.</param>
-    public void Play(WaveTape recording)
+    public long Position
     {
-        ArgumentNullException.ThrowIfNull(recording);
+        get
+        {
+            if (Tape is not { } tape) { return 0; }
+            return Mode == TapeMode.Recording ? tape.Frames : Math.Min(Frame, tape.Frames);
+        }
+    }
+
+    /// <summary>
+    ///  Gets the tape's samples.
+    /// </summary>
+    public long Length => Tape?.Frames ?? 0;
+
+    // The sample the playing tape is at.
+    private long Frame => Tape is { } tape ? (long)((Int128)_clocks * tape.SampleRate / Ti99Console.ProcessorHz) : 0;
+
+    /// <summary>
+    ///  Puts in a tape to play from its start, with PLAY up.
+    /// </summary>
+    /// <param name="tape">The tape.</param>
+    public void Play(Ti99Tape tape)
+    {
+        ArgumentNullException.ThrowIfNull(tape);
         Stop();
-        _levels = recording.Levels();
-        _frames = recording.Frames;
-        _rate = recording.SampleRate;
+        Tape = tape;
         Mode = TapeMode.Playing;
     }
 
     /// <summary>
-    ///  Presses PLAY, if a recording waits for it.
+    ///  Presses PLAY, if a tape waits for it.
     /// </summary>
     public void PressPlay()
     {
@@ -93,48 +93,34 @@ public sealed class Ti99TapeDeck
     }
 
     /// <summary>
-    ///  Starts recording onto a blank tape.
+    ///  Puts in a tape to record onto the end of, while the motor runs.
     /// </summary>
-    public void Record()
+    /// <param name="tape">
+    ///  The tape, a blank one to make a recording; one with samples keeps them before what is added.
+    /// </param>
+    public void Record(Ti99Tape tape)
     {
+        ArgumentNullException.ThrowIfNull(tape);
         Stop();
+        Tape = tape;
         Mode = TapeMode.Recording;
     }
 
     /// <summary>
-    ///  Stops and removes the tape; what was recorded is lost unless <see cref="Recording"/> took it first.
+    ///  Stops and takes the tape out.
     /// </summary>
     public void Stop()
     {
         Mode = TapeMode.Stopped;
+        Tape = null;
         PlayDown = false;
-        _levels = [];
-        _frames = 0;
-        _rate = 0;
         _clocks = 0;
-        _recorded.Clear();
-        _recordedFrames = 0;
+        _recorded = 0;
         Input = true;
     }
 
     /// <summary>
-    ///  Makes a WAV file of what has been recorded.
-    /// </summary>
-    /// <returns>The file's bytes: 16-bit mono at <see cref="RecordingRate"/>.</returns>
-    public byte[] Recording()
-    {
-        byte[] wave = WaveFile.Create(_recordedFrames, RecordingRate);
-        for (long frame = 0; frame < _recordedFrames; frame++)
-        {
-            bool high = (_recorded[(int)(frame >> 6)] & (1UL << (int)(frame & 63))) != 0;
-            WaveFile.Put(wave, frame, high ? RecordedSwing : (short)-RecordedSwing);
-        }
-
-        return wave;
-    }
-
-    /// <summary>
-    ///  Moves the tape on while its motor runs: a recording plays on, once PLAY is down, or the tape output's level is
+    ///  Moves the tape on while its motor runs: a tape plays on, once PLAY is down, or the tape output's level is
     ///  recorded.
     /// </summary>
     /// <param name="clocks">The processor clocks that passed.</param>
@@ -144,7 +130,7 @@ public sealed class Ti99TapeDeck
     /// </param>
     internal void Advance(long clocks, bool output)
     {
-        if (Mode == TapeMode.Stopped || clocks <= 0) { return; }
+        if (Tape is not { } tape || clocks <= 0) { return; }
         if (Mode == TapeMode.Playing)
         {
             if (!PlayDown) { return; }
@@ -153,22 +139,11 @@ public sealed class Ti99TapeDeck
             return;
         }
 
-        long before = (long)((Int128)_clocks * RecordingRate / Ti99Console.ProcessorHz);
         _clocks += clocks;
-        long after = (long)((Int128)_clocks * RecordingRate / Ti99Console.ProcessorHz);
-        for (long frame = before; frame < after; frame++)
-        {
-            int word = (int)(frame >> 6);
-            if (word == _recorded.Count) { _recorded.Add(0); }
-            if (output) { _recorded[word] |= 1UL << (int)(frame & 63); }
-        }
-
-        _recordedFrames = after;
+        long after = (long)((Int128)_clocks * tape.SampleRate / Ti99Console.ProcessorHz);
+        tape.Append(after - _recorded, output);
+        _recorded = after;
     }
 
-    private void Update()
-    {
-        long frame = Frame;
-        Input = frame >= _frames || (_levels[(int)(frame >> 6)] & (1UL << (int)(frame & 63))) != 0;
-    }
+    private void Update() => Input = Tape?.Level(Frame) ?? true;
 }

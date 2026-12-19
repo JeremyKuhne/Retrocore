@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
@@ -810,6 +811,152 @@ public sealed class C128DebugTargetTests
         {
             File.Delete(image);
         }
+    }
+
+    /// <summary>
+    ///  The BASIC thread's addresses come from the SDK's source of BASIC 7.0 for each year's ROMs: statements start at
+    ///  XEQCM, and errors stop where NERROR records them, past READY's way through ERROR. Errors read their messages
+    ///  from BASIC's ROM by number, and BASIC's variables are read from RAM bank 1, but for the common RAM.
+    /// </summary>
+    /// <param name="year">The ROMs' year.</param>
+    [TestMethod]
+    [DataRow(1985)]
+    [DataRow(1986)]
+    public void BasicComesFromItsOwnSource(int year)
+    {
+        using C128DebugTarget target = Launch(new() { ["romYear"] = year, ["sound"] = "off" });
+        target.Basic.Should().BeSameAs(BasicDialect.Basic7);
+        target.HasBasicSource.Should().BeTrue($"C128/Basic7.asm builds BASIC 7.0 for {year}");
+        IReadOnlyDictionary<string, long> symbols = C128SdkModules
+            .AssembleBasicSource(C128SdkModules.RomDirectory, year == 1985 ? 2 : 4)
+            .SymbolsWithHistoricalNames;
+
+        target.Boot(3);
+        target.BasicPagedIn.Should().BeTrue();
+        BasicRom rom = target.BasicRom ?? throw new InvalidOperationException("No BASIC ROM.");
+        rom.Gone.Should().Be((ushort)symbols["XEQCM"]);
+        rom.Error.Should().Be((ushort)(symbols["NERROR"] + 6), "NERROR's STX ERRNUM, past READY's BMI");
+        target.InRom((uint)symbols["CHRGET"]).Should().BeTrue("CHRGET is BASIC's, in common RAM");
+
+        SetX(11);
+        target.BasicError().Should().Be((11, "?SYNTAX ERROR", false));
+        SetX(30);
+        target.BasicError().Message.Should().Be("?BREAK ERROR", "BREAK's NUL and shifted space print nothing");
+        SetX(41);
+        target.BasicError().Message.Should().Be("?FILE READ ERROR", "the last message");
+
+        // Bank 1 above the common RAM, bank 0's below it.
+        Span<byte> ram = target.Machine.Bus.Ram;
+        ram[0x12000] = 0x5A;
+        ram[0x2000] = 0xA5;
+        target.BasicPeekBank(1, 0x2000).Should().Be(0x5A);
+        target.BasicPeek(0x2000).Should().Be(0xA5);
+        ram[0x0300] = 0x33;
+        target.BasicPeekBank(1, 0x0300).Should().Be(0x33, "the bottom 1K is common RAM");
+
+        // The prompt, as READYX and STKINI leave it: the kernal's messages on, BITS clear, BASIC's stack empty.
+        ram[0x9D] = 0;
+        ram[(int)symbols["BITS"]] = 0xFF;
+        target.EnterBasicPrompt(rom);
+        ram[0x9D].Should().Be(0x80, "READYX turns the kernal's messages on");
+        ram[(int)symbols["BITS"]].Should().Be(0);
+        (ram[0x7D] | (ram[0x7E] << 8)).Should().Be(0x09FF, "TOS is STKBOT");
+        target.ProgramCounter.Should().Be((uint)symbols["MAIN"]);
+
+        // C64 mode runs the 64's BASIC, which the BASIC thread does not follow yet.
+        target.Machine.Mmu.WriteIo(5, (byte)(target.Machine.Mmu.ReadIo(5) | C128Mmu.McrC64));
+        target.Basic.Should().BeNull();
+        target.BasicPagedIn.Should().BeFalse();
+
+        void SetX(byte x)
+        {
+            ProcessorRegisters registers = target.Machine.Processor.Registers;
+            registers.X = x;
+            target.Machine.Processor.Registers = registers;
+        }
+    }
+
+    /// <summary>
+    ///  A <c>.prg</c> saved from BASIC's start goes where BASIC's program starts, linked again there, with TEXT_TOP
+    ///  after it, and RUN typed; machine code goes at its own address and starts there.
+    /// </summary>
+    [TestMethod]
+    public void PrgLoadsAsBasicLoadsIt()
+    {
+        using C128DebugTarget target = Launch(new() { ["sound"] = "off" });
+        target.Boot(3);
+
+        // 10 POKE 4864,7, with a link that the load puts right.
+        byte[] basic = [0x01, 0x1C, 0xFF, 0xFF, 0x0A, 0x00, 0x97, .. "4864,7"u8, 0x00, 0x00, 0x00];
+        target.LoadPrg(basic, run: true, entry: null);
+        Span<byte> ram = target.Machine.Bus.Ram;
+        (ram[0x1C01] | (ram[0x1C02] << 8)).Should().Be(0x1C0D, "the next line's link, after the zero ending this one");
+        (ram[0x1210] | (ram[0x1211] << 8)).Should().Be(0x1C0F, "TEXT_TOP is after the program's two zeros");
+        target.Boot(2);
+        target.Machine.Bus.Ram[0x1300].Should().Be(7, "RUN ran the program");
+
+        // One saved with a graphics screen, from $4001, goes where the program starts now too.
+        basic[0] = 0x01;
+        basic[1] = 0x40;
+        basic[^4] = (byte)'8';
+        target.LoadPrg(basic, run: true, entry: null);
+        target.Boot(2);
+        target.Machine.Bus.Ram[0x1300].Should().Be(8, "RUN ran the program from $1C01");
+
+        target.LoadPrg([0x00, 0x30, 0xEA, 0x60], run: true, entry: null);
+        target.ProgramCounter.Should().Be(0x3000u);
+        target.Machine.Bus.Ram[0x3001].Should().Be(0x60);
+    }
+
+    /// <summary>
+    ///  The VDC is the 128's second display: a launch with 80 columns starts the panel on it, its frame carries the
+    ///  VDC's text and RGBI picture, and a monitor change reaches it as it does the 40-column screen.
+    /// </summary>
+    [TestMethod]
+    public void TheVdcIsASecondDisplay()
+    {
+        using C128DebugTarget target = Launch(new() { ["display"] = "80", ["sound"] = "off" });
+        target.Displays.Select(display => (display.Id, display.Name)).Should().Equal([("main", "40 columns"), ("vdc", "80 columns")]);
+        target.MachineState()["startDisplay"]?.GetValue<string>().Should().Be("vdc");
+        ((IDebugTarget)target).StartDisplay.Id.Should().Be("vdc");
+
+        // Before the kernal programs the VDC, whose registers power up as 0, its picture is a blank 80 by 25.
+        target.Machine.Vdc.Width.Should().Be(0);
+        target.Displays[1].Size.Should().Be((640, 200));
+        target.Displays[1].Render().ToArray().Chunk(4).Should().OnlyContain(dot => dot[0] == 0 && dot[1] == 0 && dot[2] == 0);
+
+        target.Boot(3);
+        target.Displays[1].ReadTextSurface("visibleText")?.Rows.Select(row => row.Trim())
+            .Should().Contain("COMMODORE BASIC V7.0 122365 BYTES FREE");
+
+        JsonObject frame = target.DisplayFrame(running: false);
+        JsonObject vdc = frame["displays"]?[1] as JsonObject ?? throw new AssertFailedException("The frame has no second display.");
+        vdc["columns"]?.GetValue<int>().Should().Be(80);
+        (vdc["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>().Trim())
+            .Should().Contain("COMMODORE BASIC V7.0 122365 BYTES FREE");
+
+        vdc["video"]?["width"]?.GetValue<int>().Should().Be(640);
+        vdc["video"]?["height"]?.GetValue<int>().Should().Be(200);
+        byte[] pixels = Convert.FromBase64String(vdc["video"]?["pixels"]?.GetValue<string>() ?? "");
+        pixels.Should().HaveCount(640 * 200 * 4);
+
+        // The editor's light cyan text (RGBI 0111, green, blue and intensity) on black.
+        HashSet<(byte, byte, byte)> colours = [];
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            colours.Add((pixels[i], pixels[i + 1], pixels[i + 2]));
+        }
+
+        colours.Should().BeEquivalentTo([((byte)0, (byte)0, (byte)0), ((byte)0x55, (byte)0xFF, (byte)0xFF)]);
+
+        target.ShowOn(DebugScreens.Green);
+        target.Displays[1].Monitor.Should().Be(DebugScreens.Green);
+        target.Displays[1].Render().ToArray().Chunk(4).Where(dot => dot[1] != 0)
+            .Should().NotBeEmpty().And.OnlyContain(dot => dot[0] < dot[1], "a green phosphor lights green most");
+
+        using C128DebugTarget forty = Launch(new() { ["sound"] = "off" });
+        forty.MachineState()["startDisplay"]?.GetValue<string>().Should().Be("main");
+        ((IDebugTarget)forty).StartDisplay.Id.Should().Be("main");
     }
 
     // The kernal's START, where its reset vector points in both years' kernals.

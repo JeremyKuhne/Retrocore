@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Basic;
+using Retrocore.Debug.Language;
 using Retrocore.Hosting;
 using Retrocore.Machines.Commodore.C128;
 
@@ -346,4 +347,25 @@ public sealed class Basic7DialectTests
     }
 
     private static int Read(byte[] ram, int address) => ram[address] | (ram[address + 1] << 8);
+
+    /// <summary>
+    ///  DO's entries on BASIC 7.0's stack start with its token, which the walks over FOR's and GOSUB's entries step
+    ///  over.
+    /// </summary>
+    [TestMethod]
+    public void DoEntriesStartWithItsToken()
+    {
+        PetBasicDialect.C128.Keywords[PetBasicDialect.Basic7DoToken - BasicDialect.FirstToken].Should().Be("DO");
+    }
+
+    /// <summary>
+    ///  The language server reads a <c>retrocore-basic7</c> document as BASIC 7.0.
+    /// </summary>
+    [TestMethod]
+    public void LanguageIdNamesBasic7()
+    {
+        LanguageHost.Basic7Id.Should().Be("retrocore-basic7");
+        LanguageHost.IsBasic(LanguageHost.Basic7Id).Should().BeTrue();
+        BasicDocuments.DialectOf(LanguageHost.Basic7Id).Should().BeSameAs(BasicDialect.Basic7);
+    }
 }

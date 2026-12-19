@@ -33,7 +33,9 @@ internal sealed partial class C128DebugTarget
         (string sdk, string sixtyFour) = SdkDirectories(directory);
         (int basic, int kernal) = RomYear == 1985 ? (2, 3) : (4, 5);
 
-        AddIfBuilt(() => C128SdkModules.AssembleBasicSource(sdk, basic), C128MemoryArea.Basic);
+        // BASIC 7.0's, assembled once with the BASIC thread's addresses from the same directory.
+        if (sdk != _basicSdk) { SetBasicSymbols(sdk); }
+        if (_basicAssembly is { } basicSource) { debug.Add(new SourceMapModule(basicSource, C128MemoryArea.Basic)); }
         AddIfBuilt(() => C128SdkModules.AssembleMonitorSource(sdk, basic), C128MemoryArea.Basic);
         AddIfBuilt(() => C128SdkModules.AssembleScreenEditorSource(sdk, kernal), C128MemoryArea.Kernal);
         AddIfBuilt(() => C128SdkModules.AssembleKernalSource(sdk, kernal), C128MemoryArea.Kernal);

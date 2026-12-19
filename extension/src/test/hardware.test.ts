@@ -46,6 +46,8 @@ test("the Apple III's slots are offered the ProFile card and the SoftCard ///", 
     assert.deepEqual(cardsFor("serial8", "c64").map(card => card.args), [{ action: "add1541" }],
         "the 64 takes the 1541, not the 1540 timed for the VIC-20");
     assert.deepEqual(cardsFor("serial11", "vic20").map(card => card.args), [{ action: "add1541" }, { action: "add1540" }]);
+    assert.deepEqual(cardsFor("serial9", "c128").map(card => card.args), [{ action: "add1571" }, { action: "add1541" }],
+        "the 128 takes its own 1571 and the 64's 1541");
 });
 
 test("the PET's Add Card offers D67 for the 4040 and 2040, but serial drives do not", () => {

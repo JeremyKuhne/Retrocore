@@ -51,6 +51,9 @@ public sealed class Ti99Machine
         _consoleGroms = groms;
         Console = new(roms.Rom.Span, groms, video);
         Video = new(Console.Bus.Video);
+        Cs1Drive = new(Console.Cassette, second: false);
+        Cs2Drive = new(Console.Cassette, second: true);
+        Devices = [Cs1Drive, Cs2Drive];
     }
 
     /// <summary>
@@ -89,10 +92,20 @@ public sealed class Ti99Machine
     }
 
     /// <summary>
-    ///  Gets the devices: none yet. The cartridge is <see cref="Insert"/>'s, and the peripheral cards are a later
-    ///  phase.
+    ///  Gets CS1's cassette recorder.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices { get; } = [];
+    public Ti99CassetteDrive Cs1Drive { get; }
+
+    /// <summary>
+    ///  Gets CS2's cassette recorder.
+    /// </summary>
+    public Ti99CassetteDrive Cs2Drive { get; }
+
+    /// <summary>
+    ///  Gets the devices: the cassette recorders, CS1 and CS2. The cartridge is <see cref="Insert"/>'s, and the
+    ///  peripheral cards are a later phase.
+    /// </summary>
+    public IReadOnlyList<IDevice> Devices { get; }
 
     /// <summary>
     ///  Gets nothing: a step is a whole instruction or sequence, not one bus cycle.

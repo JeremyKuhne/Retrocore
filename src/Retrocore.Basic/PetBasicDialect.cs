@@ -161,7 +161,21 @@ internal sealed class PetBasicDialect : BasicDialect
     private const int Basic7ErrorNumber = 0x1208;
     private const int Basic7ErrorLine = 0x1209;
     private const int Basic7StackTop = 0x7D;
-    private const int Basic7StackBottom = 0x09FF;
+
+    /// <summary>
+    ///  BASIC 7.0's STKBOT, where TOS stands while its stack for FOR, GOSUB and DO is empty.
+    /// </summary>
+    internal const int Basic7StackBottom = 0x09FF;
+
+    /// <summary>
+    ///  The token a DO entry on BASIC 7.0's stack starts with, DO's.
+    /// </summary>
+    internal const byte Basic7DoToken = 0xEB;
+
+    /// <summary>
+    ///  The bytes of a DO entry on BASIC 7.0's stack: the token, the line and the text pointer.
+    /// </summary>
+    internal const int Basic7DoSize = 5;
 
     private const byte FunctionPrefixByte = 0xCE;
     private const byte StatementPrefixByte = 0xFE;
@@ -312,6 +326,14 @@ internal sealed class PetBasicDialect : BasicDialect
 
     /// <inheritdoc/>
     internal override bool VariablesFollowProgram => !IsBasic7;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   BASIC 7.0's are in bank 1, its page zero in the common RAM both banks share.
+    ///  </para>
+    /// </remarks>
+    internal override IBasicMemory VariableMemory(IBasicMemory memory) => IsBasic7 ? new BankMemory(memory, 1) : memory;
 
     /// <inheritdoc/>
     /// <remarks>

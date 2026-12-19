@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II, the Apple Lisa 2, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II, the Apple Lisa 2, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -131,17 +131,16 @@ launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its
 `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board; other boards,
 such as Extended BASIC's paged one and Mini Memory's, come later. `cassette1` and `cassette2` put `.wav` recordings
 on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors running,
-then play while the motors run. Typed letters, digits, most SHIFT symbols and FCTN's
-`{ } [ ]` press its keys; FCTN's
-editing keys, the SHIFT symbols on 1, 6, 8 and `/`, and the other symbols on the keys' fronts can't be typed yet. Its
-call stack follows `BL` to the `B` that returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and
-LOAD to the `RTWP` that returns from them.
+then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed letters,
+digits, most SHIFT symbols and FCTN's `{ } [ ]` press its keys; FCTN's editing keys, the SHIFT symbols on 1, 6, 8
+and `/`, and the other symbols on the keys' fronts can't be typed yet. Its call stack follows `BL` to the `B` that
+returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -1576,6 +1575,57 @@ either port shares the keyboard's lines, so typing while it is held reads extra 
 The Machine view lists the Datasette, whose keys and tape work from its row in the Drives
 view, and the cartridge; its **Add Card** puts a 1541 on a free device, 8 to 11.
 **Start Machine** takes a tape, a cartridge or a disk for the 64 too.
+
+## Debugging on the Commodore 128
+
+`"machine": "c128"` debugs a 128, with two threads: **C128 8502** and **C128 Z80**, which
+runs while the MMU gives the Z80 the bus (the BIOS's start-up and CP/M). Its ROMs are MAME's
+`c128` set when the debug host finds it (318018, 318019 and 318020 of the year's revisions,
+251913-01 for C64 mode and the characters 390059-01), from `romDirectory`,
+`RETROCORE_C128_ROMS` or the cache's `c128-roms/extract`, in the folder or its `c128`
+folder; without them, the SDK's build of the same chips, and `roms` chooses, as on the PET.
+Debugging steps into the ROMs' sources in `C128` (BASIC 7.0, the monitor, the screen editor,
+the kernal and the Z80 BIOS) while each is mapped, and in C64 mode the 64's. The machine is
+configured by:
+
+- `romYear`: `1986` (the default: BASIC 318018-04 and 318019-04, the kernal 318020-05) or
+  `1985` (-02, -02 and -03);
+- `display`: `40` (the default) or `80`, which starts with the 40/80 DISPLAY key down, so the
+  screen editor starts on the VDC;
+- `sound`: `speaker` (the default; the SID) or `off`;
+- `diskUnits`, `disks` and `diskModel`: drives on the serial bus as devices 8 to 11, 1571s
+  (the default) or 1541s, and `.d64`, `.g64`, `.d71` or `.g71` images for them, running MAME's
+  `c1571` or `c1541` set from `driveRomDirectory`, else beside the 128's dumps, else the SDK's
+  build of their DOS;
+- `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
+- `screen`: `color` (the default), `white`, `green` or `amber`.
+
+Each address reads what the MMU maps there now for the 8502. Memory references and
+breakpoints can name a bank: `ram0:`, `ram1:`, `basic:`, `kernal:`, `char:`, `function:`,
+`expansion:`, `basic64:`, `kernal64:`, `io:` and `vdc:` (the VDC's 16K) for the 8502, and `z80:`
+for the Z80's own map. The Variables view's **Chips** scope adds the MMU's and the VDC's
+registers to the 64's chips.
+
+A `program` that is a `.prg` loads as BASIC's LOAD does: one saved from `$1C01`, or `$4001`
+with a graphics screen, is a BASIC program, which goes where BASIC's program starts, its lines linked and `TEXT_TOP` set,
+and `RUN` typed (`"run": false` leaves it at the prompt). Any other starts at its load address,
+or `entryAddress`. A plain binary, or a `source`, loads at `$1300` by default. A `basic`
+launch runs a BASIC 7.0 file, `.basic7.bas` or a `.bas` whose first line is
+`REM retrocore basic7`, on the BASIC thread: breakpoints on its lines, steps, GOSUBs and FOR
+loops from BASIC's own stack, and its variables, which BASIC 7.0 keeps in RAM bank 1. C64 mode
+has no BASIC thread yet.
+
+The panel shows one of the 128's two screens, as a 1902 monitor's switch does: the VIC-IIe's 40
+columns, or the VDC's 80 (640 dots by 200 lines in RGBI colour), which comes up first when the
+launch's `display` is `80`. The **Display** button switches between them, and the Screen menu's
+monitor applies to both. Text reads and screen snapshots look at the screen the launch starts on.
+The keys are the 64's, with **Tab** the 128's TAB. The key bar has **Run/Stop**, **Restore**,
+**Stop+Restore**, the 128's **ESC**, **ALT**, **HELP**, **Line Feed** and **No Scroll**, **Caps
+Lock** and **40/80** (which lock down until pressed again), **Clr**, **Home**, **C= Shift**,
+**f1** to **f8** and **Reset**.
+
+The Machine view lists the Datasette and the drives; its **Add Card** puts a 1571 or a 1541 on
+a free device, 8 to 11. **Start Machine** takes a tape or a disk for the 128 too.
 
 ## Debugging on the Atari 400 and 800
 

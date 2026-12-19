@@ -33,10 +33,11 @@ namespace Retrocore.Debug.Project;
 ///   A target that builds prints its warnings, as <c>path(line): warning rule: message</c>: the assembler's
 ///   (<c>.warning</c>, an NMOS <c>JMP ($xxFF)</c>), the static analyses' (<c>keeps</c>, <c>uses</c>, and as
 ///   <c>info</c>, <c>never-taken</c> and <c>unreachable</c>) and each use of a deprecated definition
-///   (<c>deprecated</c>), less what the sources' <c>ignore=</c> exclusions turn off. After the last target, when no
-///   target was left out, failed to build or failed its check, an exclusion of the assembler's rules that no target
-///   reading its file used is information (<see cref="BuildLint"/>). Warnings do not fail the build unless
-///   <c>--warnings-as-errors</c> is given.
+///   (<c>deprecated</c>), less what the sources' <c>ignore=</c> exclusions turn off; and its BASIC sources' warnings
+///   (<c>basic</c>), such as a line longer than the machine's input takes, which no exclusion turns off. After the
+///   last target, when no target was left out, failed to build or failed its check, an exclusion of the assembler's
+///   rules that no target reading its file used is information (<see cref="BuildLint"/>). Warnings do not fail the
+///   build unless <c>--warnings-as-errors</c> is given.
 ///  </para>
 /// </remarks>
 internal static class BuildCommand
@@ -213,8 +214,8 @@ internal static class BuildCommand
     }
 
     // Prints a built target's warnings, in file and line order, and returns how many; the information on unused
-    // exclusions waits for the last target (BuildLint.ReportUnused). A fault in checking them is reported, and leaves
-    // the target built.
+    // exclusions waits for the last target (BuildLint.ReportUnused). A fault in checking the assembler's or the BASIC
+    // sources' warnings is reported, keeps the other's, and leaves the target built.
     private static int Warn(TargetBuild build, TextWriter output, TextWriter error, BuildLint lint)
     {
         List<DocumentationDiagnostic> found;
@@ -237,7 +238,17 @@ internal static class BuildCommand
         {
             error.WriteLine($"{build.Target.Project.Name}/{build.Target.Name}: its warnings could not be checked: {exception.Message}");
             lint.Failed();
-            return 0;
+            found = [];
+        }
+
+        // The BASIC sources' warnings are checked apart, so a fault in either check leaves the other's warnings.
+        try
+        {
+            found.AddRange(BasicSources.Warnings(build.Target));
+        }
+        catch (Exception exception)
+        {
+            error.WriteLine($"{build.Target.Project.Name}/{build.Target.Name}: its BASIC warnings could not be checked: {exception.Message}");
         }
 
         List<DocumentationDiagnostic> warnings = [.. found

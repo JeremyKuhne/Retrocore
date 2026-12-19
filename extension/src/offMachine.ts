@@ -13,7 +13,7 @@ import { keepResolved, resolveVariables } from "./launchVariables";
 import { changesFrom, fitting } from "./hardware";
 import type { Device } from "./drives";
 import { languageRequest } from "./languageClient";
-import { catalogMachine, launchConfiguration, machineById, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
+import { catalogMachine, launchConfiguration, machineById, dropsDoubleSidedDrive, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
 import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
@@ -458,6 +458,9 @@ export class OffMachine {
         const configuration = this.shownConfiguration ?? target.configuration;
         if (driveOptions.has(option) && value === false && startsWithDisks(configuration)) {
             return `${this.name ?? "The machine"} starts with disks in its drives, so it keeps its ${choice.label.toLowerCase()}.`;
+        }
+        if (dropsDoubleSidedDrive(configuration, option, value)) {
+            return `${this.name ?? "The machine"} starts with a double-sided disk, so it keeps its 1571.`;
         }
         // A cartridge holds the left slot, where BASIC would go.
         if (crowdsCartridge(configuration, option, value)) {

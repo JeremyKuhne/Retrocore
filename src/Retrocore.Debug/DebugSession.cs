@@ -579,7 +579,7 @@ internal sealed partial class DebugSession
         // monitor changes the picture, so a stopped machine sends the panel a frame drawn on it.
         transport.On("retro/screen", args => Reply(() =>
         {
-            Target.MainDisplay.Monitor = args.String("screen") ?? throw new ArgumentException("screen is required.");
+            Target.ShowOn(args.String("screen") ?? throw new ArgumentException("screen is required."));
             if (_run is not { IsCancellationRequested: false }) { NotifyFrame(running: false); }
             return new JsonObject { ["screen"] = Target.MainDisplay.Monitor };
         }));
@@ -1345,7 +1345,7 @@ internal sealed partial class DebugSession
         // boots its image is booted to its entry once its image is in (BootImage), so it takes no bootSeconds.
         if (built is not null && !booted && Target is Apple2DebugTarget) { Boot(args.Double("bootSeconds") ?? 0.25); }
 
-        if (args.String("screen") is { } screen) { Target.MainDisplay.Monitor = screen; }
+        if (args.String("screen") is { } screen) { Target.ShowOn(screen); }
 
         // A project target's cards go in its slots; a saved machine's, restored next, replace them.
         if (built?.Target.Cards is { } cards) { PutCards(built.Target, cards); }
@@ -1484,6 +1484,12 @@ internal sealed partial class DebugSession
             {
                 // As on the VIC-20: a BASIC program, at $0801, goes where BASIC's program starts.
                 c64.LoadPrg(File.ReadAllBytes(program), args.Bool("run") ?? true, args.Int("entryAddress"));
+            }
+            else if (Target is C128DebugTarget c128
+                && Path.GetExtension(program).Equals(".prg", StringComparison.OrdinalIgnoreCase))
+            {
+                // As on the 64: a BASIC program, saved from $1C01 or $4001, goes where BASIC's program starts.
+                c128.LoadPrg(File.ReadAllBytes(program), args.Bool("run") ?? true, args.Int("entryAddress"));
             }
             else
             {
@@ -2390,9 +2396,10 @@ internal sealed partial class DebugSession
 
             // A stepped CPU that finished its instruction beside the one with the bus meets its own breakpoints there,
             // as at the end of a step on its own. Each is met once at that boundary, so it does not count again when
-            // the CPU goes on from there with the bus.
-            if (beside && !ReferenceEquals(Cpu, cpu)) { MetBeside(cpu); }
-            if (beside && !ReferenceEquals(Cpu, cpu) && Hit(cpu.ProgramCounter, cpu) is { } mine)
+            // the CPU goes on from there with the bus. A processor that runs beside the CPU meets only a new boundary:
+            // not one its interrupt's handler returns to, which it met before the interrupt was taken.
+            bool arrived = beside && !ReferenceEquals(Cpu, cpu) && (MetBeside(cpu) || cpu is not IBesideProcessor);
+            if (arrived && Hit(cpu.ProgramCounter, cpu) is { } mine)
             {
                 Stopped(mine, ThreadOf(cpu));
                 return;

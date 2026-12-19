@@ -58,7 +58,7 @@ RTCH48:
     STA AF
 
 ;; One pass of the 1541-mode controller, called from the IRQ handler (IRQ, used while IRQJMP points to it, the
-;; power-on state and 1541 mode) on VIA 2's timer 1 interrupt, and from a table entry at $BF04. It is bypassed in 1571
+;; power-on state and 1541 mode) on VIA 2's timer 1 interrupt, and from a table entry at $BF06. It is bypassed in 1571
 ;; mode, where JIRQ calls JLCC and the J... routines do the same work. It saves the stack pointer for ERRR, clears the
 ;; timer's interrupt and lets byte-ready set V. The first pending job from job 5 down decides: a jump job runs its
 ;; buffer; a job for drive 1, which does not exist, fails with $0F; with the motor off it is turned on; while it spins
@@ -114,7 +114,8 @@ CONT20:
     JMP END
 
 ;; Entered when the motor is ready and the head is still: looks at every job's track to find one on the head's track
-;; (GOTU) and, failing that, the nearest job to step toward. A job on another drive is skipped.
+;; (GOTU) and, failing that, steps toward the track of the last one scanned, the lowest-numbered job. A job on another
+;; drive is skipped.
 QUE:
     LDA #$20
     STA DRVST
@@ -155,8 +156,9 @@ QUE20:
 
 ;; A job is on the head's track: finds the track's zone to set SECTR (sectors on the track) and the density bits in
 ;; DSKCNT, then dispatches the job: BMP for a bump, EX for an execute job, otherwise SEAK. The zone table is NZONES in
-;; -03 (a track of 36 or more is not stopped by the table: the search runs on past NZONES itself into the bytes before
-;; it) and TRACKN in -05 (41, 31, 25, 18, so that tracks 36 to 40 use the 17-sector zone).
+;; -03 (a track of 36 or more is not stopped by the table: X wraps to $FF and the compare with NZONES+$FF, 255 bytes
+;; after the table, stops it, so SECTR comes from NUMSEC+$FE) and TRACKN in -05 (41, 31, 25, 18, so that tracks 36 to
+;; 40 use the 17-sector zone).
 ;; Out: SECTR = sectors on the track, TRACC = the track
 GOTU:
     LDX #4
@@ -253,7 +255,7 @@ SETJ10:
 ;; checked when it comes round again. It never returns.
 ;; In: JOB = the job's type, CDRIVE = its drive, DSKID = the disk's ID
 ;; Errors: the job ends with 2 when 90 syncs bring no header, 3 when no sync comes in time, 9 for a header whose
-;; checksum is wrong and 11 for another disk's ID DONE finishes the job with 1, success, as VRFY and SECTSK do; BADID
+;; checksum is wrong and 11 for another disk's ID. DONE finishes the job with 1, success, as VRFY and SECTSK do; BADID
 ;; finishes with 11 and CSERR with 9.
 SEAK:
     LDX #90
@@ -439,7 +441,7 @@ CNVBIN:
 ;; the 256 bytes of it. It never returns.
 ;; In: A = JOB, the job's type; BUFPNT = its buffer
 ;; Errors: the job ends with 4 when the block ID is not a data block's, 5 when the checksum is wrong, and with SRCH's
-;; and SYNC's errors, 2 and 3
+;; and SYNC's errors, 2 and 3.
 REED:
     CMP #0
     BEQ READ01
@@ -487,8 +489,8 @@ DSTRT:
 ;; checksum), encodes it with CONHDR, and compares the 8 GCR bytes after each sync with it. Gives up after 90 syncs.
 ;; In: HDRPNT = the job's header, DRIVE = its drive, DSKID = the disks' IDs
 ;; Out: HEADER = the header, STAB = the header in GCR, Y = 8
-;; Errors: the job ends with 2 when no header matches, and 3 when no sync comes in time ERR ends the job with the code
-;; in A, through ERRR.
+;; Errors: the job ends with 2 when no header matches, and 3 when no sync comes in time. ERR ends the job with the
+;; code in A, through ERRR.
 SRCH:
     LDA DRIVE
     ASL
@@ -534,7 +536,7 @@ ERR:
 ; Waits for a sync, for up to 20 ms by VIA 1's timer 1; the next byte-ready is then the first byte after it. The table
 ; at $BF00 has an entry for it; JSYNC is the 1571-mode copy.
 ; Out: Y = 0, overflow = clear
-; Errors: the job ends with 3 when no sync comes in time
+; Errors: the job ends with 3 when no sync comes in time.
 SYNC:
     LDA #$80+80
     STA TIMER1
@@ -554,7 +556,7 @@ SYNC10:
 ;; buffer's 69 GCR bytes, then the buffer's), switches back to reading, decodes the buffer back with WTOBIN and turns
 ;; the job from a write into a verify, going back to SEAK. It never returns.
 ;; In: A = JOB, the job's type; BUFPNT = its buffer
-;; Errors: the job ends with 8 on a protected disk, and with SRCH's and SYNC's errors
+;; Errors: the job ends with 8 on a protected disk, and with SRCH's and SYNC's errors.
 WRIGHT:
     CMP #$10
     BEQ WRT05
@@ -735,7 +737,7 @@ WTOB57:
 ;; encoded, the overflow buffer's 69 GCR bytes and the first 253 of the buffer's. A write becomes a verify, so this is
 ;; how a write is checked. It never returns.
 ;; In: A = JOB, the job's type; BUFPNT = its buffer
-;; Errors: the job ends with 7 at a difference, and with SRCH's and SYNC's errors
+;; Errors: the job ends with 7 at a difference, and with SRCH's and SYNC's errors.
 VRFY:
     CMP #$20
     BEQ VRF10
@@ -1501,7 +1503,7 @@ CODE:
 ;; timed with VIA 1's timer 1 (adjusting NUM until they match), then counts the track's length into TRAL. It falls
 ;; into DS08.
 ;; In: JOBN = 3, HDRPNT = the job's header, DRIVE = the drive
-;; Errors: through FMTERR, 8 on a protected disk, TOLONG when a segment does not end, TOMANY when the count overflows
+;; Errors: through FMTERR, 8 on a protected disk, TOLONG when a segment does not end, TOMANY when the count overflows.
 FORMT:
     LDA FTNUM
     BPL L213
@@ -1664,7 +1666,7 @@ CNT20:
 ;; 0's start, 10 bytes each. The track is written as $55 for more than a turn, then straight on, each sector: a sync,
 ;; the header, the header's gap, a sync, the data block and the gap. It falls into the verify at COMP.
 ;; In: TRAL = the track's length, SECTR = its sectors, FTNUM = the track, DSKID = the ID
-;; Errors: through FMTERR, TOBIG when the sectors do not fit, TOSMAL when the gap is under GAP2
+;; Errors: through FMTERR, TOBIG when the sectors do not fit, TOSMAL when the gap is under GAP2.
 DS08:
     LDA #$66
     STA DTRCK
@@ -1858,7 +1860,7 @@ WGP2:
 ;; through the overflow bytes and the first 252 bytes of BUFF2), then sends the head to the next track for the next
 ;; pass or ends the format after track 35 (FMTEND, finishing the job with 1). 200 tries (TRYS), one for each sync that
 ;; does not match, also cover the wait for sector 0; at a mismatch it starts again from sector 0. Errors: through
-;; FMTERR, NOTFND after 200 mismatches
+;; FMTERR, NOTFND after 200 mismatches.
 COMP:
     LDA #0
     STA BUFPNT

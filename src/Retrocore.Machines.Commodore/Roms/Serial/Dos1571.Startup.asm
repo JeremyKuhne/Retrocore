@@ -7,7 +7,7 @@
 ;; the others come in at PERR with the failed test's number in TEMP. The count is kept in the stack pointer, since the
 ;; RAM may be bad. After the blinks the LED stays dark for three more delays, and the series starts again. On entry at
 ;; the label: PERR = the failed test's number, from TEMP, becomes the count of blinks less one; REA7D = where the code
-;; in the patch area (PEA7A) returns, with the LEDs on
+;; in the patch area (PEA7A) returns, with the LEDs on.
 PEZRO:
     LDX #0
     .byte SKIP2
@@ -112,11 +112,11 @@ PU30:
     INX
     BNE PU20
 
-;; Tests the ROM: counts TEMP up for the failure blinks, then sums the ROM's bytes from $8000 up to $FFFF, skipping
-;; the first two bytes of each page, each carry added into the next byte. The final carry is added in, and the total
-;; must be 0; the byte ECHKSM, in the vector area, is chosen to make it so. In -03 the loop starts with the page after
-;; $80: the pages summed are $81 to $FF and then page 0, which is zero page, where -05 sums $80 to $FF. That looks
-;; like a slip, but it is how the code reads (uncertain whether the sum is meant to include zero page).
+;; Tests the ROM: counts TEMP up for the failure blinks, then sums the ROM's bytes from $8002 up to $FFFF (Y starts at
+;; 2 only on the first page, skipping the signature bytes), each carry added into the next byte. The final carry is
+;; added in, and the total must be 0; the checksum byte at $C000 is chosen to make it so. In -03 the loop starts with
+;; the page after $80: the pages summed are $81 to $FF (from $8102) and then page 0, which is zero page, where -05
+;; sums $80 to $FF. The -03 bytes balance only with zero page included (all 0 but TEMP), so that is deliberate.
 RM10:
     INC TEMP
 .if REVISION = 3
@@ -131,7 +131,7 @@ RM10:
 RT10:
     INC IP+1
 
-;; Each byte of the page, from 2 to 255.
+;; Each byte of the page (from 2 on the first page only).
 RT20:
     ADC (IP),Y
     INY
@@ -155,7 +155,7 @@ RT20:
 RT10:
     INC IP+1
 
-;; Each byte of the page, from 2 to 255.
+;; Each byte of the page (from 2 on the first page only).
 RT20:
     ADC (IP),Y
     INY

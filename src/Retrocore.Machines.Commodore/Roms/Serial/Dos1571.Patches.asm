@@ -597,7 +597,8 @@ PTCH27_DOUBLE_SIDED:
     STA MAXTRK
     JMP RTCH27
 
-;; Chooses the format routine: FORMAT (the 1541's, run in RAM) in 1541 mode, JFORMAT in 1571 mode.
+;; Chooses the format routine: FORMAT (the 1541's, run as an execute job in buffer 3) in 1541 mode, JFORMAT in 1571
+;; mode.
 PTCH28:
     LDA POTA1
     AND #%00100000
@@ -732,7 +733,7 @@ PTCH32A_COPY_COUNTS:
 ;; Otherwise it sets the block's bit in BAM_ONE, marks the BAM dirty, adds one to the track's count and, except on
 ;; track 53, adds one to the disk's free total at FRE20.
 ;; In: TRACK = the track, SECTOR = the sector
-;; Out: carry = set when the block was already free
+;; Out: carry = set when the block was already free (when it frees the block the carry means nothing)
 PTCH33:
     LDA POTA1
     AND #$20
@@ -1138,7 +1139,7 @@ PTCH59:
     RTS
 
 ;; New in -05: the MFM write's verify (CMDELE), skipped when VERTOG is set.
-;; Out: carry = set for a verify error
+;; Out: carry = clear when VERTOG skips the verify; after CMDELE it does not reflect the result
 PTCH60:
     LDA VERTOG
     BNE PTCH60_NO_VERIFY

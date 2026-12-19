@@ -304,8 +304,9 @@ public sealed class C128RomSourceTests
     }
 
     /// <summary>
-    ///  -05's changes stay in place: the two revisions differ in 744 bytes, -05's patch areas at <c>$AA3F</c> and
-    ///  <c>$C001</c> are blank in -03, and the signature at <c>$8000</c> and the checksum at <c>$C000</c> differ.
+    ///  -05's changes stay in place: the two revisions differ in 744 bytes, -05's patches at <c>$AA3F</c> and its
+    ///  copyright and patches from <c>$C001</c> are blank in -03, and the signature at <c>$8000</c> and the checksum at
+    ///  <c>$C000</c> differ.
     /// </summary>
     [TestMethod]
     public void DosRevisionsDifferOnlyInPlace()

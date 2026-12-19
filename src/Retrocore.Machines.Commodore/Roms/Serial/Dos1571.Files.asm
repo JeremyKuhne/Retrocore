@@ -267,7 +267,7 @@ LRUEXT:
 ;; last block has no link. Relative files use this throughout.
 ;; In: LINDX = the channel
 ;; Out: A = the job's result code
-;; Errors: error 70, NOCHNL, when no buffer is free for the second one
+;; Errors: error 70, NOCHNL, when no buffer is free for the second one.
 ;; Keeps: TRACK, SECTOR
 DBLBUF:
     JSR LRUUPD
@@ -333,7 +333,7 @@ DBL30:
 ;; Marks the current channel as used and gives it an inactive buffer if it has none: DBLBUF without the swap. Relative
 ;; files use it when blocks are added.
 ;; In: LINDX = the channel
-;; Errors: error 70, NOCHNL, when no buffer is free
+;; Errors: error 70, NOCHNL, when no buffer is free.
 DBSET:
     JSR LRUUPD
     JSR GETINA
@@ -434,7 +434,7 @@ L45:
 ;; Stores a byte in the active buffer at its pointer, and moves the pointer on.
 ;; In: A = the byte
 ;; Out: zero = set when the pointer wrapped to 0, the buffer being full, X = twice the buffer's number
-;; Errors: error 61, FILNOP, when the channel has no active buffer
+;; Errors: error 61, FILNOP, when the channel has no active buffer.
 PUTBYT:
     PHA
     JSR GETACT
@@ -510,7 +510,7 @@ IT30:
 ;; disk's ID, reads the BAM, notes its DOS version, and clears the drive's changed and not-ready flags. On a 1571 disk
 ;; in 1571 mode the read of the BAM also finds out whether the disk is double sided (PTCH23 in -03, PTCH73 in -05).
 ;; In: DRVNUM = the drive
-;; Errors: any a job's error gives
+;; Errors: any a job's error gives.
 INITDR:
     JSR CLNBAM
     JSR CLDCHN
@@ -771,7 +771,7 @@ GETB1:
 ;; is started reading; with the file's last byte the channel is marked as ready to send it with EOI.
 ;; In: LINDX = the channel
 ;; Out: A = the byte
-;; Errors: any a read job's error gives
+;; Errors: any a read job's error gives.
 RDBYT:
     JSR GETBYT
     BNE RD3
@@ -818,7 +818,7 @@ RD4:
 ;; Writes a byte into a file. When the buffer fills, it goes out: a next block is allocated, linked and started
 ;; writing.
 ;; In: A = the byte
-;; Errors: error 72, DSKFUL, when no block is free
+;; Errors: error 72, DSKFUL, when no block is free.
 WRTBYT:
     JSR PUTBYT
     BEQ WRT0
@@ -869,7 +869,7 @@ SETDRN:
 
 ;; Allocates a write channel: GETRCH with carry set.
 ;; In: A = the number of buffers wanted, 0 to 2
-;; Errors: error 70, NOCHNL
+;; Errors: error 70, NOCHNL.
 GETWCH:
     SEC
     BCS GETR2
@@ -878,7 +878,7 @@ GETWCH:
 ;; with bit 7 set for a write channel, and the channel's buffer slots are emptied.
 ;; In: A = the number of buffers wanted, 0 to 2, SA = the secondary address, carry = set for a write channel
 ;; Out: LINDX = the channel
-;; Errors: error 70, NOCHNL, when no channel or buffer is free; the buffers taken are released
+;; Errors: error 70, NOCHNL, when no channel or buffer is free; the buffers taken are released.
 GETRCH:
     CLC
 
@@ -1015,8 +1015,8 @@ REL3:
     RTS
 
 ;; Takes a free buffer, looking in the second byte of BUFUSE first, then the first, and stealing an inactive one
-;; (STLBUF) when none is free. Once the buffer's last job is done it is given the current drive's, and its pointer is
-;; set to 2.
+;; (STLBUF) when none is free. Once the buffer's last job is done its JOBS and LSTJOB entries are given DRVNUM, and
+;; its pointer is set to 2.
 ;; In: DRVNUM = the drive
 ;; Out: A = the buffer's number, X = the same, negative (A = $FF) when there is none
 ;; Keeps: Y
@@ -1237,7 +1237,7 @@ STL60:
 
 ;; Finds the first free channel in LINUSE and marks it used.
 ;; Out: A = the channel
-;; Errors: error 70, NOCHNL, when all are used
+;; Errors: error 70, NOCHNL, when all are used.
 FNDLNX:
     LDY #0
     LDA #1
@@ -1455,7 +1455,7 @@ OPNIWR:
 
 ;; Adds a block to the directory: allocates the next block, three sectors on from the last on track 18, links the
 ;; current one to it and writes it, then clears the buffer for the new block, whose link is 0 and $FF. Errors: error
-;; 72, DSKFUL, when no block is free
+;; 72, DSKFUL, when no block is free.
 NXDRBK:
     JSR CURBLK
     LDA #1
@@ -1552,12 +1552,13 @@ SETLJB:
     AND #1
     ORA CMD
 
-;; Starts a job: checks its header against the disk and queues its command. The header's track must be 1 up to MAXTRK
-;; (36 or 71, set by the disk in the 1571's drive), and, for a write, its sector below the track's count and its disk
-;; must also be of this DOS's version, or none is read yet. CMD holds the header's sector while it is checked.
+;; Starts a job: checks its header against the disk and queues its command. The header's track must be from 1 to below
+;; MAXTRK (36 or 71, one past the last track, set by the disk in the 1571's drive), and, for a write, its sector below
+;; the track's count and its disk must also be of this DOS's version, or none is read yet. CMD holds the header's
+;; sector while it is checked.
 ;; In: A = the command, with its drive bit, X = the job
 ;; Out: JOBNUM = the job
-;; Errors: error 66, BADTS, for a bad header; error 73, CBMV2, for a write to a disk of another version
+;; Errors: error 66, BADTS, for a bad header; error 73, CBMV2, for a write to a disk of another version.
 SETJOB:
     PHA
     STX JOBNUM
@@ -1602,7 +1603,7 @@ SJB4:
     BCS SJB1
 
 ;; Reports error 66, ILLEGAL TRACK OR SECTOR, for the job's header, which goes into TRACK and SECTOR for the message.
-;; It does not return. Errors: error 66, BADTS
+;; It does not return. Errors: error 66, BADTS.
 TSERR:
     JSR HED2TS
 
@@ -1625,9 +1626,9 @@ HED2TS:
     STA SECTOR
     RTS
 
-;; Checks TRACK, 1 up to MAXTRK, and SECTOR, below the track's sector count, and returns if they are good.
+;; Checks TRACK, from 1 to below MAXTRK, and SECTOR, below the track's sector count, and returns if they are good.
 ;; In: TRACK = the block's track, SECTOR = its sector
-;; Errors: error 66, BADTS
+;; Errors: error 66, BADTS.
 TSCHK:
     LDA TRACK
     BEQ TSER1
@@ -1640,7 +1641,7 @@ TSCHK:
     RTS
 
 ;; Reports error 73 (the disk's DOS version is not this one's) for the job's header. NEW jumps here too. Errors: error
-;; 73, CBMV2
+;; 73, CBMV2.
 VNERR:
     JSR HED2TS
     LDA #CBMV2
@@ -1672,7 +1673,7 @@ DOWRIT:
 ;; In: A = the command, without its drive bit, DRVNUM = the drive, JOBNUM = the job
 ;; Out: A = the job's result code
 ;; Errors: the job's error. Only the codes that are not retried (8, 11, 15) and the bump path return it instead when
-;; bit 7 of JOBRTN asks
+;; bit 7 of JOBRTN asks.
 DOJOB:
     ORA DRVNUM
     LDX JOBNUM
@@ -1691,7 +1692,7 @@ DOIT2:
 ;; Waits for job X to finish, recovering from its errors, and then clears JOBRTN.
 ;; In: X = the job
 ;; Out: A = the job's result code
-;; Errors: the job's error, as for DOJOB
+;; Errors: the job's error, as for DOJOB.
 WATJOB:
     JSR TSTJOB
     BCS WATJOB
@@ -1704,7 +1705,7 @@ WATJOB:
 ;; Tests job X once, recovering from its error if it has one.
 ;; In: X = the job
 ;; Out: carry = set while the job is still running, clear when it is done, A = the job's result code
-;; Errors: the job's error, as for DOJOB
+;; Errors: the job's error, as for DOJOB.
 TSTJOB:
     LDA JOBS,X
     BMI NOTYET
@@ -1770,8 +1771,8 @@ REC0:
     STA EPTR
     STA TOFF
 
-;; Moves the head by the next offset (through PTCH12, which also keeps the offset in ADRSED), keeps the total in TOFF,
-;; and retries; a 0 ends the table.
+;; Moves the head by the next offset (through PTCH12, which also keeps the offset in ADRSED), subtracts it from TOFF
+;; (the negated total, for PTCH13 to undo), and retries; a 0 ends the table.
 REC1:
     LDY EPTR
     LDA TOFF
@@ -1824,7 +1825,7 @@ REC7:
     ORA DRVNUM
     STA JOBS,X
 
-;; Waits for the bump, then retries the job once more.
+;; Waits for the bump, then retries the job through DOREC (up to REVCNT bits 0-5 times).
 REC8:
     JSR STBCTL
     NOP
@@ -2038,7 +2039,7 @@ AF25:
     LDY #16
     LDA #0
 
-;; Bytes 16 to 26 cleared.
+;; The 11 bytes after the name (DIRBUF+16 to +26, the entry's bytes 19 to 29 counted from its type) cleared.
 AF30:
     STA (DIRBUF),Y
     INY
@@ -2083,7 +2084,7 @@ AF50:
 ; In: SA = the secondary address, CMDBUF = the name, as sent
 ; Errors: error 30, BADSYN, for more than a drive before the colon; error 33, BADFN, for a pattern to write; error 50,
 ; NOREC, for a record size that differs; error 60, FILOPN, for a file not closed; error 62, FLNTFD, for a file to read
-; that is not there; error 63, FLEXST; error 64, MISTYP; and any the directory search or the channel's opening gives
+; that is not there; error 63, FLEXST; error 64, MISTYP; and any the directory search or the channel's opening gives.
 OPEN:
     LDA SA
     STA TEMPSA
@@ -2374,7 +2375,7 @@ OP125:
 ;; Opens a read channel on the file the search found: the side sector and record size from its directory entry, and
 ;; the entry's place for the channel. A record size given that differs from the entry's is an error.
 ;; In: DIRBUF = the entry, F2PTR = the name's place in the file name tables, REC = the size asked, 0 for none
-;; Errors: error 50, NOREC, when the record size differs
+;; Errors: error 50, NOREC, when the record size differs.
 OPREAD:
     LDY #19
     LDA (DIRBUF),Y
@@ -2464,7 +2465,7 @@ CKT2:
     RTS
 
 ; Prepares to append to a file: reads on to its last block, then turns the channel into a write channel at the file's
-; end, in a new block if the last is full. Errors: any a read job's error gives
+; end, in a new block if the last is full. Errors: any a read job's error gives.
 APPEND:
     JSR GCBYTE
     LDA #LRF
@@ -2555,10 +2556,10 @@ LD20:
     RTS
 
 ; CLOSE: closes a secondary address's channel. Address 0 closes the directory listing and the internal channels, 1 the
-; internal channels too, and 15 every channel. Of those from 2 up, the command's status is reported at the end: the
-; last error, or the command's end. The command ends through ENDCMD.
+; internal channels too, and 15 every channel. Addresses 0 and 1 end at FREICH, without ENDCMD; from 2 up the
+; command's status is reported at the end, the last error (SCREN1) or the command's end (ENDCMD).
 ; In: SA = the secondary address
-; Errors: any a write channel's last block gives
+; Errors: any a write channel's last block gives.
 CLOSE:
     LDA #0
     STA WBAM
@@ -2719,7 +2720,7 @@ CLSW20:
 ;; Closes a written file's directory entry: sets its closed bit and block count. A replace (the entry's replace bit)
 ;; swaps the new chain in and deletes the old one.
 ;; In: LINDX = the channel, SA = the secondary address
-;; Errors: error 67, $67, when a replaced file has no new chain
+;; Errors: error 67, $67, when a replaced file has no new chain.
 CLSDIR:
     LDX LINDX
     STX WLINDX
@@ -2816,7 +2817,7 @@ CLSD6:
 ;; record.
 ;; In: TRACK = the first block's track, SECTOR = its sector, TYPE = the type, REC = the record size for a relative
 ;; file, SA = the secondary address
-;; Errors: error 70, NOCHNL, when no channel or buffer is free
+;; Errors: error 70, NOCHNL, when no channel or buffer is free.
 OPNRCH:
     LDA #1
     JSR GETRCH
@@ -2910,7 +2911,7 @@ INITP_NO_SECOND_BUFFER:
 ;; Opens a write channel with one buffer on the first free block, ready to listen. A relative file also gets its first
 ;; side sector, and its first block of empty records, written.
 ;; In: TYPE = the type, REC = the record size for a relative file, SA = the secondary address, DRVNUM = the drive
-;; Errors: error 70, NOCHNL, when no channel or buffer is free; error 72, DSKFUL
+;; Errors: error 70, NOCHNL, when no channel or buffer is free; error 72, DSKFUL.
 OPNWCH:
     JSR INTTS
     LDA #1

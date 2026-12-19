@@ -480,7 +480,7 @@ RECPTR = $D4
 SSNUM = $D5
 ;; The block pointer's index in that side sector.
 SSIND = $D6
-;; The record's offset in its block.
+;; The place of the wanted byte of the record in its block (FNDREL).
 RELPTR = $D7
 ;; Each name's directory sector.
 ENTSEC = $D8
@@ -578,7 +578,8 @@ LSTJOB = $025B
 DSEC = $0260
 ;; Each channel's directory entry offset.
 DIND = $0266
-;; The error LED's flash count.
+;; The error LED's flash count, and the held error: nonzero when a command's error is still to be reported (ENDCMD,
+;; the relative read and write).
 ERWORD = $026C
 ;; The LED bit to flash.
 ERLED = $026D
@@ -775,8 +776,6 @@ CRA = $400E
 SIGNATURE_LO = $8000
 ;; The ROM signature's high byte, at $8001.
 SIGNATURE_HI = $8001
-;; A label in the drive number parser, kept as an equate.
-SD50 = $C361
 ;; The end of the error message table.
 ETEND = $E60A
 ; The syntax images' base: the first image's (copy's, command 8) address less 8, so a command's number indexes the

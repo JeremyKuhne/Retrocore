@@ -28,7 +28,7 @@ JLCC:
 ;; WORKTABLE in the patch area, which has six more entries. Both take SECTR from NUM_SEC, which has no entries past
 ;; 35. The fast-read and jump paths do not load the job (no JSETJB): they use the JOBN, HDRPNT and BUFPNT left from
 ;; the job served before, which looks deliberate for FREAD (the same slot is reused) but makes a jump job run buffer
-;; JOBN rather than its own; this is the listing's code, so it may be intended.
+;; JOBN rather than its own.
 ;; In: JOBS = the jobs, CDRIVE = the active drive, DRVST = the drive's state, DRVTRK = the head's track
 JTOP:
     LDY #NUMJOB-1
@@ -255,13 +255,14 @@ NUM_SEC:
     .byte 18,18,18,18,18,18
     .byte 17,17,17,17,17
 
-;; Serves a job on the head's track: reads headers after syncs until one is a header ($52) with a good checksum, sets
-;; DRVTRK from it, and finishes a seek job ($30) by taking the disk's ID into DSKID. For the other types it checks the
-;; ID and then picks, of the pending jobs for this drive and track, the one whose sector comes soonest after the
-;; header's sector + 2, and hands it to JREAD. A read is taken under RDMAX (6) sectors away; a write, verify or sector
-;; seek only from WRTMIN to WRTMAX - 1 (4 to 7) away. -03 used 9 to 11, the 1541's window. With nothing in its window
-;; the pass ends. It never returns. On exit: the job ends with 1 for a seek job, 2 (message 20) when 90 syncs bring no
-;; header, 3 (21) when no sync comes, 9 (27) for a bad header checksum, 11 (29) for another disk's ID.
+;; Serves a job on the head's track: after each sync looks for a header ($52), trying the next sync when the byte is
+;; not one; the first header found must have a good checksum, which sets DRVTRK from it, and finishes a seek job ($30)
+;; by taking the disk's ID into DSKID. For the other types it checks the ID and then picks, of the pending jobs for
+;; this drive and track, the one whose sector comes soonest after the header's sector + 2, and hands it to JREAD. A
+;; read is taken under RDMAX (6) sectors away; a write, verify or sector seek only from WRTMIN to WRTMAX - 1 (4 to 7)
+;; away. -03 used 9 to 11, the 1541's window. With nothing in its window the pass ends. It never returns. On exit: the
+;; job ends with 1 for a seek job, 2 (message 20) when 90 syncs bring no header, 3 (21) when no sync comes, 9 (27) for
+;; a bad header checksum, 11 (29) for another disk's ID.
 ;; In: JOB = the job's type, CDRIVE = the drive, TRACC = the track, SECTR = its sectors, DSKID = the disk's ID
 JSEAK:
     LDA #90
@@ -1026,10 +1027,10 @@ JERRR_STOP_MOTOR:
 ;; out) by setting WPSW and running the motor for 255 passes, counts the motor down and stops it when idle, and takes
 ;; a step request from the DOS in PHASE. For the active drive it counts the spin-up and the timeout (ACLTIM, ACLTIM2)
 ;; and runs the stepper: one half-track per pass, then 2 passes to settle. Stepping outward it reads the track-0
-;; sensor (VIA 1's port A bit 0) up to 99 times; when it reads track 0 every time, ADRSED is 0 and the phase is 0, the
-;; stepping stops there. -03 then simply returns; -05 sets the phase through PTCH0A and ends every pass through
-;; PTCH0B, which also sets CA2 low to turn byte-ready off, and its PTCH72 sets SWAPFG with WPSW so the DOS checks the
-;; disk's sides again after a change.
+;; sensor (VIA 1's port A bit 0) in pairs; a pair that disagrees steps on, and when 99 pairs in a row agree, the last
+;; reading 0, ADRSED is 0 and the phase is 0, the stepping stops there. -03 then simply returns; -05 sets the phase
+;; through PTCH0A and ends every pass through PTCH0B, which also sets CA2 low to turn byte-ready off, and its PTCH72
+;; sets SWAPFG with WPSW so the DOS checks the disk's sides again after a change.
 ;; In: STEPS = half-tracks to step (negative for outward), DRVST = the drive's state, PHASE = a step request
 JEND:
     LDA T1HL2
@@ -1337,7 +1338,8 @@ FIL_SYN_WRITE:
 ;; (block ID, checksum, sector, track, ID, $0F, $0F), encodes them with FBTOG and gathers their GCR at the buffer's
 ;; start, 10 bytes each, and encodes a data block of zeros from buffer 2. Then it writes 6 x 256 bytes of $55 and, for
 ;; each sector, a sync, the header, GAP1 - 2 bytes of $55, a sync, the data block and DTRCK bytes of $55, and switches
-;; back to reading. Unlike the 1541 it does not measure the track to size the gap. Falls into VFMT.
+;; back to reading. Unlike the 1541 it does not measure each track to size its gap (SPDCHK sets DTRCK from one speed
+;; measurement). Falls into VFMT.
 ;; In: FTNUM = the track, SECTR = its sectors, DSKID = the ID, DTRCK = the gap
 TOPTST:
     LDA TSTTRK
@@ -1594,7 +1596,7 @@ VFMT_DONE:
     JMP JERRR
 
 ;; A format error with code A: while CNT allows, ends the pass so the next pass tries the track again; at the last,
-;; falls into JFMTE10.
+;; branches to JFMTE10.
 ;; In: A = the code
 JFMTERR:
     DEC CNT

@@ -764,10 +764,10 @@ FSTSEK_REPORT:
     JMP FAIL
 
 ;; Burst command 3, format: with CMDBUF+3 bit 7 set it formats MFM through PRCMD command 8. Otherwise it formats GCR
-;; without writing a BAM or directory: the ID from CMDBUF+4 and CMDBUF+5, all channels closed, the format job run from
-;; track 1 with JOBRTN set, so its error comes back instead of being reported. The result goes into DKMODE (no status
-;; byte is sent) and an error ends at EXBAD. In -03 the format was called through PTCH42 directly; -05 goes through
-;; PTCH55, which also sets FTNUM and lights the LED during the format.
+;; without writing a BAM or directory: the ID from CMDBUF+4 and CMDBUF+5, channels 1 to 14 closed, the format job run
+;; from track 1 with JOBRTN set, so its error comes back instead of being reported. The result goes into DKMODE (no
+;; status byte is sent) and an error ends at EXBAD. In -03 the format was called through PTCH42 directly; -05 goes
+;; through PTCH55, which also sets FTNUM and lights the LED during the format.
 FSTFMT:
     LDA CMDBUF+2
     AND #1
@@ -897,7 +897,8 @@ INQST:
     STA DKMODE
 
 ;; Sends DKMODE to the host as a burst status byte, clears ERWORD, turns the fast port back to input and enables
-;; interrupts. Used by FAIL to report the status of every burst command.
+;; interrupts. Used by FAIL (through FINBAD) and by the status query INQST; successful reads, writes and queries send
+;; their status with HSKRD instead.
 STATQY:
     SEI
     JSR SPOUT
@@ -976,8 +977,8 @@ CHKSEE_STEP:
 CHKSEE_RETURN:
     RTS
 
-;; Puts a controller status into the low four bits of DKMODE, keeping its mode, drive and sector-size bits, and leaves
-;; the result in CTL_DAT ready to send.
+;; ORs a controller status into DKMODE with its low four bits cleared (a status of %01001111 also sets bit 6), and
+;; leaves the result in CTL_DAT ready to send.
 ;; In: X = controller status
 ;; Out: A = DKMODE, CTL_DAT = DKMODE
 UPINST:

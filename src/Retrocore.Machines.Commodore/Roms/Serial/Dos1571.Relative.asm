@@ -250,7 +250,7 @@ SETSSP:
 ;; entry SSIND. Past the file's end it points at the file's last entry instead (SSEND).
 ;; In: SSNUM, SSIND = the side sector and the entry wanted
 ;; Out: overflow = clear when the entry exists and is pointed at, set when it is past the file's end
-;; Errors: 67 ILLEGAL TRACK OR SECTOR, when the side sectors' links do not make sense (BREAK)
+;; Errors: 67 ILLEGAL TRACK OR SECTOR, when the side sectors' links do not make sense (BREAK).
 SSPOS:
     JSR SSTEST
     BMI SSP10
@@ -324,7 +324,8 @@ SCAL1:
 
 ;; Adds 120 per side sector to the count in T1 and T2, X times, then half of T3 (the entries) and T4 (the side
 ;; sectors' own blocks): a file's block count. Falls into ADDT12.
-;; In: X = the number of side sectors, T1, T2 = the count so far, T3 = the entries, T4 = the side sectors' blocks
+;; In: X = the number of side sectors, T1, T2 = the count so far, T3 = the entries' bytes (2 per entry), T4 = the side
+;; sectors' blocks
 ;; Out: T1, T2 = the count
 SSCALC:
     DEX
@@ -462,7 +463,7 @@ PI1:
 ;; Moves the channel to its next record. The record number goes up, and if the record starts in the next block the
 ;; buffers move on (NRBUF). The record's first byte goes into DATA, NR is put past the record, and its last byte is
 ;; found (SETLST). At the file's end it sets the last-record flag and gives a carriage return. On entry at the label:
-;; NXOUT = with A the next record's place and carry set if it is in the next block (POSITN enters here)
+;; NXOUT = with A the next record's place and carry set if it is in the next block (POSITN enters here).
 ;; In: LINDX = the channel
 ;; Out: DATA = the record's first byte, or CR at the file's end
 NXTREC:
@@ -626,7 +627,7 @@ RELP20:
 ;; At EOI it fills the record's rest with zeros, moves to the next record, and reports 51 RECORD OVERFLOW if it was
 ;; too long. A byte past the record's end without EOI is dropped.
 ;; In: DATA = the byte, EOIFLG = 0 at EOI
-;; Errors: 51 RECORD OVERFLOW at EOI after a record that was too long, and the errors of ADDREL (52, 50, 67, 72, 71)
+;; Errors: 51 RECORD OVERFLOW at EOI after a record that was too long, and the errors of ADDREL (52, 50, 67, 72, 71).
 WRTREL:
     LDA #LRF+OVRFLO
     JSR TSTFLG
@@ -713,8 +714,8 @@ CDIRTY:
 
 ;; Readies a relative channel's next byte in CHNDAT, with EOI on the record's last. At a record's end it readies the
 ;; next record's first byte; past the file's end it reports 50 RECORD NOT PRESENT. On entry at the label: RD15 = the
-;; byte at the active buffer's pointer, readied (POSITN enters here); RD05 = past the end Errors: 50 RECORD NOT
-;; PRESENT, after a carriage return with EOI is readied
+;; byte at the active buffer's pointer, readied (POSITN enters here); RD05 = past the end. Errors: 50 RECORD NOT
+;; PRESENT, after a carriage return with EOI is readied.
 RDREL:
     LDA #LRF
     JSR TSTFLG
@@ -848,7 +849,7 @@ FNDL20:
 
 ;; Finds the file's last side sector from the link table and puts it in the buffer, with SSNUM its number, and SSIND
 ;; and the pointer at its last entry: the last data block. Errors: 67 ILLEGAL TRACK OR SECTOR (BREAK), when the side
-;; sectors' links are not in order
+;; sectors' links are not in order.
 SSEND:
     JSR SSSET
     STA SSNUM
@@ -899,7 +900,7 @@ BREAK:
 ; through the side sectors. The command buffer holds the secondary address at 1, the record number at 2 and 3 and the
 ; byte offset at 4. Past the end it reports 50 RECORD NOT PRESENT, and 51 RECORD OVERFLOW for a byte past the record's
 ; size. Errors: 70 NO CHANNEL, 64 FILE TYPE MISMATCH, 50 RECORD NOT PRESENT, 51 RECORD OVERFLOW, 67 ILLEGAL TRACK OR
-; SECTOR
+; SECTOR.
 RECORD:
     JSR CMDSET
     LDA CMDBUF+1
@@ -969,9 +970,9 @@ R60:
 
 ;; With the side sector placed, puts the record's block in the active buffer (POSBUF), the pointer at RELPTR, NR past
 ;; the record, and the record's first wanted byte readied (RD15). Also reached after ADDREL has extended the file.
-;; In: DIRBUF = the side-sector entry for the record's block, RELPTR = the offset of the record in its block, RECPTR =
-;; the offset wanted in the record
-;; Errors: 67 ILLEGAL TRACK OR SECTOR (BREAK), if the record size is under RECPTR The code after the jump to RD15 is
+;; In: DIRBUF = the side-sector entry for the record's block, RELPTR = the place of the wanted byte in its block,
+;; RECPTR = the offset wanted in the record
+;; Errors: 67 ILLEGAL TRACK OR SECTOR (BREAK), if the record size is under RECPTR. The code after the jump to RD15 is
 ;; dead: it would end the command with 51 RECORD OVERFLOW.
 POSITN:
     JSR POSBUF
@@ -1120,9 +1121,9 @@ AN10:
 
 ;; Extends the file to the record wanted. It counts the blocks and side sectors needed against the free blocks, then
 ;; adds blocks of empty records, with new side sectors as they fill, writes the BAM, and ends at the record (POSITN).
-;; On entry at the label: ADDR1 = with the end found (the C command's relative copy enters here) Errors: 52 FILE TOO
+;; On entry at the label: ADDR1 = with the end found (the C command's relative copy enters here). Errors: 52 FILE TOO
 ;; LARGE, 50 RECORD NOT PRESENT, 67 ILLEGAL TRACK OR SECTOR (a bad side sector), and 72 DISK FULL and 71 DIR ERROR
-;; from allocating a block (NXTTS)
+;; from allocating a block (NXTTS).
 ADDREL:
     JSR SETDRN
     JSR SSEND
@@ -1359,8 +1360,8 @@ NEWSS:
     JSR WRTAB
     JSR WATJOB
 
-;; Its own link 0 and last byte in use are written, then it becomes the channel's side-sector buffer. Reached only by
-;; falling through.
+;; Swaps the new side sector in as the channel's side-sector buffer, puts the old one in the active buffer and sets
+;; its link to the new block (TRACK, SECTOR). Reached only by falling through.
 NS20:
     LDX LINDX
     LDA SS,X

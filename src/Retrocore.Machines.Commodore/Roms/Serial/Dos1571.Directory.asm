@@ -11,8 +11,8 @@
 ;; In: NBTEMP = the header line's number, NAMBUF = its text, with the first matching entry already found
 ;; Out: A = DATA, the channel's first buffer full, or holding all of the listing, with its pointer at 0 and the
 ;; channel ready to talk
-;; Errors: 70 NO CHANNEL, when no channel or buffer is free On entry at the label: DIR1 = fills the active buffer with
-;; the next lines from the next entry (GETDIR enters here for each buffer after the first)
+;; Errors: 70 NO CHANNEL, when no channel or buffer is free. On entry at the label: DIR1 = fills the active buffer
+;; with the next lines from the next entry (GETDIR enters here for each buffer after the first).
 STDIR:
     LDA #0
     STA SA
@@ -154,7 +154,7 @@ GD1:
 ;; new, empty BAM comes from a patch, which on a double-sided disk in 1571 mode also builds the second side's map. In
 ;; -03 that patch (PTCH32) also clears byte 3 of the BAM sector for a single-sided disk; in -05 it is PTCH58, which
 ;; does so only in 1571 mode (through PTCH32A). Errors: 66 ILLEGAL TRACK OR SECTOR for a file's first block, or its
-;; first side sector, that is not on the disk
+;; first side sector, that is not on the disk.
 VERDIR:
 
 ;; Another name for VERDIR, at the same address.
@@ -230,7 +230,7 @@ VD25:
 ;; chain with a track of 0. Ends by jumping to FRECHN, which frees the channel again.
 ;; In: TRACK = the first block's track, SECTOR = its sector
 ;; Out: TRACK = 0, SECTOR = the last link's second byte
-;; Errors: 66 ILLEGAL TRACK OR SECTOR, when the first block is not on the disk
+;; Errors: 66 ILLEGAL TRACK OR SECTOR, when the first block is not on the disk.
 VMKBAM:
     JSR TSCHK
     JSR WUSED
@@ -261,7 +261,7 @@ MRK1:
 ; and the format letter. The BAM sector and the directory's first block are marked used, the BAM is written, and an
 ; empty directory block is written to 18/1. The command ends by jumping to ENDCMD.
 ; In: CMDBUF = the command, with the drive, the name and the ID
-; Errors: 73 when no ID is given and the disk's format is not VERNUM, and the errors of the format routine
+; Errors: 73 when no ID is given and the disk's format is not VERNUM, and the errors of the format routine.
 NEW:
     JSR ONEDRV
     LDA FILDRV
@@ -364,7 +364,7 @@ N110:
 ;; and no images of its entries. Each track's entry is its count of free sectors, from MAXSEC, and three bytes of bits
 ;; with one bit set for each of those sectors. Ends by jumping to NFCALC, which counts the free blocks for the drive.
 ;; In: BMPNT = the BAM's buffer, as SETBPT gives it
-;; Errors: those of NFCALC
+;; Errors: those of NFCALC.
 NEWMAP:
 
 ;; Another name for NEWMAP, at the same address.
@@ -434,7 +434,7 @@ MO10:
 ;; disk in 1571 mode, a patch (PTCH39) also checks the second side's tracks (CHK_BLK) and the second map is written
 ;; with the BAM (WRT_BAM). Ends by jumping to WRT_BAM.
 ;; In: DRVNUM = the drive
-;; Errors: 71 DIR ERROR, when a track's count differs from its bits; 70 NO CHANNEL, when the BAM has no buffer
+;; Errors: 71 DIR ERROR, when a track's count differs from its bits; 70 NO CHANNEL, when the BAM has no buffer.
 SCRBAM:
     LDY DRVNUM
     LDA MDIRTY,Y
@@ -475,7 +475,7 @@ SB20:
 
 ;; Points BMPNT to the start of the drive's BAM buffer, reading the BAM into one if it has none.
 ;; Out: BMPNT = the buffer, JOBNUM = its number
-;; Errors: 70 NO CHANNEL, when the BAM has no buffer and none is free
+;; Errors: 70 NO CHANNEL, when the BAM has no buffer and none is free.
 SETBPT:
     JSR BAM2A
     TAX
@@ -510,8 +510,8 @@ WFREE:
 ;; That count down does not borrow, and it falls into USE20, so with fewer than three blocks left, freeing a block on
 ;; the directory track can set error 72 DISK FULL.
 ;; In: TRACK = the block's track, SECTOR = its sector
-;; Out: carry = set when the block was free already and nothing was done
-;; Errors: those of SETBAM
+;; Out: carry = set when the block was free already and nothing was done (after a change the carry should not be used)
+;; Errors: those of SETBAM.
 FRETS:
     JMP PTCH33
 
@@ -565,8 +565,8 @@ WUSED:
 ;; does not count track 53. In -03 the check is a compare and a branch in place. In -05 it is the patch PTCH66, which
 ;; gives the same error and returns with A = 1 in the cases that it reaches.
 ;; In: TRACK = the block's track, SECTOR = its sector
-;; Out: zero = set when the block was used already and nothing was done
-;; Errors: those of SETBAM; error 72 is set as a message, not ended with
+;; Out: zero = set when the block was used already and nothing was done (after a change the flag should not be used)
+;; Errors: those of SETBAM; error 72 is set as a message, not ended with.
 USEDTS:
     JMP PTCH34
 
@@ -623,8 +623,8 @@ USERTS:
 ;; In: TRACK = the track, SECTOR = the sector
 ;; Out: BMPNT = the track's image, Y = the offset in it of the byte with the sector's bit, X = the bit's number, A =
 ;; the byte masked to that bit: zero set when the sector is used
-;; Errors: those of SETBAM On entry at the label: FREUS3 = takes the image as it is, with BMPNT and TEMP set (GETSEC
-;; enters here for each sector of a track)
+;; Errors: those of SETBAM. On entry at the label: FREUS3 = takes the image as it is, with BMPNT and TEMP set (GETSEC
+;; enters here for each sector of a track).
 FREUSE:
     JSR SETBAM
     TYA
@@ -675,7 +675,7 @@ FBAM10:
 ;; Clears the BAM's buffer, all 256 bytes, for the N command, through the patch PTCH25 which first points at the
 ;; buffer (SETBPT) and in 1571 mode clears the second side's map (105 bytes at OVRBUF+$46).
 ;; Out: BMPNT = the buffer, A = 0, Y = 0
-;; Errors: 70 NO CHANNEL, when the BAM has no buffer and none is free
+;; Errors: 70 NO CHANNEL, when the BAM has no buffer and none is free.
 CLRBAM:
     JMP PTCH25
 
@@ -697,7 +697,7 @@ CLB1:
 ;; CMDER3, which sets no message, in -05 through CMDER2, which sets one.
 ;; In: TRACK = the track, DRVNUM = the drive
 ;; Out: BMPNT = the track's image, Y = 0, UBAM = the image's number
-;; Errors: 70 NO CHANNEL, when the BAM has no buffer and none is free; 74
+;; Errors: 70 NO CHANNEL, when the BAM has no buffer and none is free; 74 DRIVE NOT READY (in -05).
 SETBAM:
     LDA T0
     PHA
@@ -760,7 +760,7 @@ SBM30:
 ; WBAM is not 0, when the write is only marked pending.
 ; In: TRACK = the track, T0 = the BAM's channel index
 ; Out: T1 = the image's number, TBAM = the track for it
-; Errors: 70 NO CHANNEL, when the BAM has no buffer and none is free
+; Errors: 70 NO CHANNEL, when the BAM has no buffer and none is free.
 SWAP:
     LDX T0
     JSR REDBAM
@@ -862,7 +862,7 @@ CLNBAM:
 ;; inactive. The sector read is the directory track's first; a patch (PTCH23) finishes the read.
 ;; In: X = the BAM's channel index
 ;; Out: JOBNUM = the BAM's buffer
-;; Errors: 70 NO CHANNEL, when no buffer is free
+;; Errors: 70 NO CHANNEL, when no buffer is free.
 REDBAM:
     LDA BUF0,X
     CMP #$FF
@@ -926,8 +926,8 @@ BAM2X:
 ;; writes are deferred (WBAM's bit 0), so the caller writes it. Relative files use it.
 ;; Out: TRACK = the block's track, SECTOR = its sector
 ;; Errors: 72 DISK FULL, when no track has a free block; 71 DIR ERROR, when the BAM counts a free block that the bits
-;; do not show; and those of SETBAM On entry at the label: NXTDS = looks from TRACK and SECTOR as they stand, with
-;; TEMP the passes to make (3 for a file)
+;; do not show; and those of SETBAM. On entry at the label: NXTDS = looks from TRACK and SECTOR as they stand, with
+;; TEMP the passes to make (3 for a file).
 NXTTS:
     JSR GETHDR
     LDA #3
@@ -1035,7 +1035,7 @@ FNDN2:
 ;; exist skipped. The block is marked used. The BAM's writes are deferred (WBAM's bit 0), so the caller writes it.
 ;; Out: TRACK = the block's track, SECTOR = its sector
 ;; Errors: 67 ILLEGAL TRACK OR SECTOR, when the tracks above the directory's run out; 71 DIR ERROR, when the BAM
-;; counts a free block that the bits do not show; and those of SETBAM
+;; counts a free block that the bits do not show; and those of SETBAM.
 INTTS:
     LDA #1
     ORA WBAM
@@ -1111,7 +1111,7 @@ DERR:
 ;; bits. Through the patch PTCH35, which on the second side searches the second map.
 ;; In: TRACK = the track, SECTOR = the first sector to look at
 ;; Out: SECTOR = the free sector, zero = clear; or, with none, A = 0 and zero = set
-;; Errors: 71 DIR ERROR, when the track's count differs from its bits; and those of SETBAM
+;; Errors: 71 DIR ERROR, when the track's count differs from its bits; and those of SETBAM.
 GETSEC:
     JMP PTCH35
 
@@ -1147,7 +1147,7 @@ GS30:
 ;; Checks that the number of bits set in the track's entry is its count.
 ;; In: BMPNT = the track's entry, or its image
 ;; Out: Y = 0
-;; Errors: 71 DIR ERROR, when the count differs
+;; Errors: 71 DIR ERROR, when the count differs.
 AVCK:
     LDA TEMP
     PHA
@@ -1202,7 +1202,7 @@ MAX1:
     LDA NUMSEC,X
     RTS
 
-;; Does nothing and returns. The block, memory-write, memory-execute and utility-loader commands call it before they
-;; run code in the drive. Its name in the listing, KILLP, is "kill protection".
+;; Does nothing and returns. B-E (BLKEXC), M-W and M-E (MEM) and the utility loader (BOOT4) call it before they run
+;; code in the drive. Its name in the listing, KILLP, is "kill protection".
 KILLP:
     RTS

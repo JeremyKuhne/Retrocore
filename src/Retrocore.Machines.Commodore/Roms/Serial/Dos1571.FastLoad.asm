@@ -51,11 +51,11 @@ HEADS_INIT:
 HEADS_RETURN:
     RTS
 
-;; Burst command 30 (the third character '>'), the U0> utility commands, dispatched on the fourth character: S
-;; (CMDSEC), R (CMDRET), T (SIGN), M (MODES), H (HEADS), and otherwise a new device number 4-30, which sets TLKADR to
-;; $40 plus it and LSNADR to $20 plus it. A command shorter than four characters, or a number out of range, gives 31
-;; SYNTAX ERROR. It is the one burst command taken in 1541 mode too. New in -05 (PTCH61): U0>V0 and U0>V1 set the
-;; write-verify switch VERTOG, in 1571 mode only; -03 went straight to the device-number test.
+;; The U0> burst command (CMDTBB index 30, the third character '>'), the U0> utility commands, dispatched on the
+;; fourth character: S (CMDSEC), R (CMDRET), T (SIGN), M (MODES), H (HEADS), and otherwise a new device number 4-30,
+;; which sets TLKADR to $40 plus it and LSNADR to $20 plus it. A command shorter than four characters, or a number out
+;; of range, gives 31 SYNTAX ERROR. It is the one burst command taken in 1541 mode too. New in -05 (PTCH61): U0>V0 and
+;; U0>V1 set the write-verify switch VERTOG, in 1571 mode only; -03 went straight to the device-number test.
 CHGUTL:
     LDX CMDSIZ
     CPX #4
@@ -151,15 +151,16 @@ MODES_INIT:
 MODES_RETURN:
     RTS
 
-;; Burst command 31 (the third character '?'), the fast load: finds the file named after "U0?" and sends it to the
-;; host over the fast bus. Each block goes as a status byte (the job's status, 0 or 1 when good) and then its 254 data
-;; bytes; the last block goes as $1F, a byte count and the data. A name of "*" loads the file loaded last again, from
-;; PRGTRK and PRGSEC. The file must be a program file unless bit 7 of the command byte (SWITCH) is set. A missing file
-;; or drive sends status 2 and gives 62 FILE NOT FOUND or 74 DRIVE NOT READY (SYS_ERR); a disk error sends the job's
-;; status and reports it (CTR_ERR). While the file is looked up FASTSR bit 7 is set (patches use it to report a
-;; directory error to the host), and bit 0 stays set until the first block has been sent. In -03 PATTYP was compared
-;; with 2 as it stands, so a locked or unclosed program file, or a name with wildcards, counted as not found unless
-;; bit 7 was set; -05 masks the type with TYPMSK in PTCH56.
+;; The U0? burst command (CMDTBB index 31, the third character '?'), the fast load: finds the file named after "U0?"
+;; and sends it to the host over the fast bus. Each block goes as a status byte (the job's status, 0 or 1 when good)
+;; and then its 254 data bytes; the last block goes as $1F, a byte count and the data. A name of "*" loads the file
+;; loaded last again, from PRGTRK and PRGSEC. The file must be a program file unless bit 7 of the command byte
+;; (SWITCH) is set. A missing file or drive sends status 2 and gives 62 FILE NOT FOUND or 74 DRIVE NOT READY
+;; (SYS_ERR); a disk error sends the job's status and reports it (CTR_ERR). While the file is looked up FASTSR bit 7
+;; is set (patches use it to report a directory error to the host), and bit 0 is set until it is cleared just before
+;; the first block's status byte. In -03 PATTYP was compared with 2 as it stands, so a locked or unclosed program
+;; file, or a name with wildcards, counted as not found unless bit 7 was set; -05 masks the type with TYPMSK in
+;; PTCH56.
 FSTLOAD:
     JSR SPOUT
     JSR SET_FIL

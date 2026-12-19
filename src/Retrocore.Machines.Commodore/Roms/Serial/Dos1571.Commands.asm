@@ -68,7 +68,7 @@ ERRON:
 ;; that arrived as an OPEN on a data channel (bit 7 of ORGSA set, channel not 15) is a file name and goes to OPEN. Any
 ;; other is a command: its first letter is looked up in CMDTBL, the names of the R, S and N commands (index PCMD and
 ;; up) are parsed first by TAGCMD, and the handler is reached through CJUMPL and CJUMPH. Each handler ends the command
-;; itself. Errors: 31 = SYNTAX ERROR, the letter is not a command's
+;; itself. Errors: 31 = SYNTAX ERROR, the letter is not a command's.
 PARSXQ:
     LDA #0
     STA WBAM
@@ -117,7 +117,7 @@ PS30:
 
 ;; Ends a command successfully. It clears WBAM, then ends as ENDSAV does. On entry: ENDSAV is where OPEN ends, with
 ;; WBAM left as it is; SCREND is where the scratch command ends, with its count in TRACK; SCREN1 is where CLOSE ends,
-;; with no message. Errors: CMDERR runs instead when ERWORD holds an error
+;; with no message. Errors: CMDERR runs instead when ERWORD holds an error.
 ENDCMD:
     LDA #0
     STA WBAM
@@ -173,7 +173,7 @@ CLRB2:
 ;; in progress), clears that bit, runs HANDSK and CLOSE on secondary address 0, and only then sets the message through
 ;; CMDER2. It does not return.
 ;; In: A = the error number
-;; Errors: the error channel is set to A, through CMDER2
+;; Errors: the error channel is set to A, through CMDER2.
 CMDERR:
     LDY #0
     STY TRACK
@@ -211,7 +211,7 @@ PRSCLN:
 ;; names. A bit that the command's byte of STRUCT forbids is a syntax error. On entry: TC30 is entered with Y past the
 ;; ':' and X its commas, as PRSCLN leaves them (DSKCPY does this); TC35 is entered with FILTBL set (the directory load
 ;; does this). Errors: 30 = SYNTAX ERROR, the shape is forbidden for the command; 34 = SYNTAX ERROR, no ':' or a ','
-;; before it
+;; before it.
 TAGCMD:
     JSR PRSCLN
     BNE TC30
@@ -365,7 +365,7 @@ PR40:
 ;; CMDRST. The 1571 reads the characters through PTCH49, which for a command that starts with "U0" returns 0, so the
 ;; end of such a command is never taken for a RETURN (a burst command may hold a $0D byte of data).
 ;; Out: Y = 0, A = 0 at CMDRST
-;; Errors: 32 = SYNTAX ERROR, the command is too long
+;; Errors: 32 = SYNTAX ERROR, the command is too long.
 CMDSET:
     LDY BUFTAB+CBPTR
     BEQ CS08
@@ -492,6 +492,9 @@ SD40:
     CMP #'1'
     BEQ SD22
     BNE SD20
+
+;; No ':' at the place SETDRV looks: the drive is the default in Y with bit 7 set, to say it was not given.
+SD50:
     TYA
     ORA #$80
     AND #$81
@@ -585,7 +588,7 @@ T0V1:
 
 ;; Sets DRVCNT and DRVNUM, the drives to search for the stream's names, from the drives they name (FILDRV, through
 ;; SCHTBL). Each drive is checked for a new disk (AUTOI) and left out if it has none; when none is left, the error is
-;; 74, DRIVE NOT READY. Ends by turning on the LED. Errors: 74 = DRIVE NOT READY, no drive searched has a disk
+;; 74, DRIVE NOT READY. Ends by turning on the LED. Errors: 74 = DRIVE NOT READY, no drive searched has a disk.
 OPTSCH:
     LDA #0
     STA TEMP
@@ -948,7 +951,7 @@ CC20:
 ;; returns the first entry. That is one in use (zero clear, INDEX and DIRSEC set) or, with DELIND set to ask for them,
 ;; the first deleted one; zero is set at the directory's end. DELSEC = the first deleted entry's sector. On entry:
 ;; SRRE reads the sector of the entry last returned again, and goes on from it; SEARCH returns the entry after the
-;; last returned, ENTFND cleared.
+;; last returned, ENTFND set to $FF (no match).
 ;; Out: zero = clear when an entry is returned, DIRBUF = the entry
 SRCHST:
     LDY #0
@@ -1013,7 +1016,7 @@ SRRE:
     LDA INDEX
     JSR SETPNT
 
-;; The entry after the last returned, ENTFND cleared.
+;; The entry after the last returned, ENTFND set to $FF (no match).
 SEARCH:
     LDA #$FF
     STA ENTFND
@@ -1499,7 +1502,7 @@ DELDIR:
     JMP WATJOB
 
 ;; D: there is no second drive to copy to, so it is always a 31 SYNTAX ERROR. A C without ':' comes here too. Reached
-;; through the command table. Errors: 31 = SYNTAX ERROR
+;; through the command table. Errors: 31 = SYNTAX ERROR.
 DUPLCT:
     LDA #BADCMD
     JMP CMDERR
@@ -1508,7 +1511,7 @@ DUPLCT:
 ; ($0600), gives buffer 3 the execute job for the drive and waits for it. A result of 2 or more is reported as error 3
 ; whatever the job's code, 21 READ ERROR. The ROM's vector at $FFE6 points here too.
 ; In: DRVNUM = the drive
-; Errors: 21 = READ ERROR, the job's result is 2 or more
+; Errors: 21 = READ ERROR, the job's result is 2 or more.
 FORMAT:
     LDA #$4C
     STA BUFS+$300
@@ -1541,7 +1544,7 @@ FMT110:
 ;; needed, else error 30; then COPY. When none of IMAGE's bits 6, 4, 2 and 0 is set (one destination, one source) it
 ;; also tests whether the destination name starts with '*'. A '*' sets bit 7, which the check at DX0020 (AND
 ;; #%11011001) rejects anyway, so that test is redundant. Reached through the command table. Errors: 30 = SYNTAX
-;; ERROR, the names' shape is wrong; 31 = SYNTAX ERROR, no ':'; 34 = SYNTAX ERROR, a ',' before the ':'
+;; ERROR, the names' shape is wrong; 31 = SYNTAX ERROR, no ':'; 34 = SYNTAX ERROR, a ',' before the ':'.
 DSKCPY:
     LDA #$E0
     STA BUFUSE
@@ -1602,7 +1605,7 @@ PUPS1:
 ; and index), the rest are appended to it; a relative file or a program cannot be (64 FILE TYPE MISMATCH). Otherwise
 ; CY makes a new file. Then ENDCMD. Errors: 62 = FILE NOT FOUND, a source is missing (through CHKIN); 63 = FILE
 ; EXISTS, a destination exists (through CHKIO); 64 = FILE TYPE MISMATCH, the destination to append to is a relative
-; file or a program
+; file or a program.
 COPY:
     JSR LOOKUP
     LDA F2CNT
@@ -1743,7 +1746,7 @@ GIBYTE:
     STA SA
 
 ;; The same from the channel SA selects (the append code comes here): DATA = the byte, EOIFLG = 0 if it was the last,
-;; and then, for a file that is not relative, the channel's last-record flag is set.
+;; and, when it was the last of a file that is not relative, the channel's last-record flag is set.
 ;; Out: DATA = the byte, EOIFLG = 0 if it was the last
 GCBYTE:
     JSR GBYTE
@@ -1794,7 +1797,7 @@ CYEXT:
 ; R: renames a file. Both names' drives (both drives are searched if they differ) are looked up; the old name must
 ; exist and the new not (CHKIO). The old entry's sector is read, the new name written over the old (16 characters,
 ; padded), and the sector written back. Reached through the command table. Errors: 62 = FILE NOT FOUND, the old name
-; does not exist; 63 = FILE EXISTS, the new name does
+; does not exist; 63 = FILE EXISTS, the new name does.
 RENAME:
     JSR ALLDRS
     LDA FILDRV+1
@@ -1832,7 +1835,7 @@ RN10:
 ;; Checks the sources of a copy or rename. TYPE = the first source's type; each source, F2CNT-1 down to F1CNT, must
 ;; have been found (FILTRK not 0).
 ;; Out: X = F1CNT - 1
-;; Errors: 62 = FILE NOT FOUND, a source was not found
+;; Errors: 62 = FILE NOT FOUND, a source was not found.
 CHKIN:
     LDA PATTYP+1
     AND #TYPMSK
@@ -1854,7 +1857,7 @@ CK20:
     RTS
 
 ;; Checks the sources (CHKIN), then each destination name, F1CNT-1 down to 0, which must not exist. Errors: 62 = FILE
-;; NOT FOUND, a source was not found; 63 = FILE EXISTS, a destination exists
+;; NOT FOUND, a source was not found; 63 = FILE EXISTS, a destination exists.
 CHKIO:
     JSR CHKIN
 
@@ -1876,7 +1879,7 @@ CK30:
 ;; count), M-E jumps to the address. M-W returns to the idle loop with the error channel as PARSXQ set it, 00 OK. M-R
 ;; with a count points the error channel at the memory (CB+2 and +3, LSTCHR+ERRCHN); with one byte it sends DATA and
 ;; then a RETURN. M-E returns only if the user's code does. Reached through the command table. Errors: 31 = SYNTAX
-;; ERROR, no '-' or a letter other than R, W or E
+;; ERROR, no '-' or a letter other than R, W or E.
 MEM:
     LDA CMDBUF+1
     CMP #'-'
@@ -1948,7 +1951,8 @@ M10:
 
 ; U: U0 jumps into the burst command code (USRINT, through BURST_ROUTINES); any other runs its entry (USREXC), then
 ; ENDCMD. Reached through the command table. The 1541's version of U0 reset the user jump table here and returned; the
-; burst code does the same (REALUS) when the command is shorter than 3 characters or bit 5 of POTA1 is clear.
+; burst code does the same (REALUS) when the command is shorter than 3 characters, or when bit 5 of POTA1 is clear
+; (1541 mode) for any burst command but U0>.
 USER:
     LDY CMDBUF+1
     CPY #'0'
@@ -1989,7 +1993,7 @@ USREXC:
 
 ;; OPEN "#": makes a direct-access channel for the block commands. The disk is initialized if needed (SA kept across
 ;; it); "#" alone takes any free buffer, "#n" buffer n if it is free (fewer than BFCNT, 5), else 70 NO CHANNEL. The
-;; OPEN code jumps here; it ends through ENDCMD. Errors: 70 = NO CHANNEL, the buffer is taken or does not exist
+;; OPEN code jumps here; it ends through ENDCMD. Errors: 70 = NO CHANNEL, the buffer is taken or does not exist.
 OPNBLK:
     LDA LSTDRV
     STA DRVNUM
@@ -2076,7 +2080,7 @@ OB30:
 ; B-: the block commands. It finds the '-', looks the next letter up in BCTAB (no ',' before it, else 30 SYNTAX ERROR;
 ; not there, 31), sets CMDNUM to its index with bit 7, parses the parameters (BLKPAR), and jumps to its handler.
 ; Reached through the command table. Errors: 30 = SYNTAX ERROR, a ',' before the '-' or too many numbers; 31 = SYNTAX
-; ERROR, no '-' or an unknown letter
+; ERROR, no '-' or an unknown letter.
 BLOCK:
     LDY #0
     LDX #0
@@ -2139,7 +2143,7 @@ BCJMP:
 
 ;; Parses the numbers after ':', or from character 3 without one, separated by spaces, commas or cursor-rights ($1D),
 ;; each into the parameter list (ASCHEX); F1CNT counts them. A fifth number is 30 SYNTAX ERROR. On entry: BP05 starts
-;; from character Y (OPNBLK comes here for "#n"). Errors: 30 = SYNTAX ERROR, too many numbers
+;; from character Y (OPNBLK comes here for "#n"). Errors: 30 = SYNTAX ERROR, too many numbers.
 BLKPAR:
     LDY #0
     LDX #0
@@ -2250,7 +2254,7 @@ BLKFRE:
     STA WBAM
 
 ;; B-A drive track sector: a free block is allocated; a used one is 65 NO BLOCK with the next free block after it in
-;; the message, or track and sector 0 when none is left. Errors: 65 = NO BLOCK, the block is in use
+;; the message, or track and sector 0 when none is left. Errors: 65 = NO BLOCK, the block is in use.
 BLKALC:
     JSR BLKTST
 
@@ -2401,7 +2405,7 @@ BLKPTR:
     JMP ENDCMD
 
 ;; Takes the next parameter (F1PTR, moved on) as a channel: 2 to 13 with an open channel, else 70 NO CHANNEL. SA and
-;; JOBNUM, its buffer, are set. Errors: 70 = NO CHANNEL
+;; JOBNUM, its buffer, are set. Errors: 70 = NO CHANNEL.
 BUFTST:
     LDX F1PTR
     INC F1PTR
@@ -2431,7 +2435,7 @@ BKOTST:
     JSR BUFTST
 
 ;; Reads the block's place from the parameters at F1PTR: DRVNUM, TRACK and SECTOR; the track and sector are checked
-;; (TSCHK), then the LED is lit. Errors: 66 = ILLEGAL TRACK OR SECTOR, through TSCHK
+;; (TSCHK), then the LED is lit. Errors: 66 = ILLEGAL TRACK OR SECTOR, through TSCHK.
 BLKTST:
     LDX F1PTR
     LDA FILSEC,X

@@ -49,7 +49,7 @@ ERRTAB:
 ; (apparently a fast-bus transfer in progress), that bit is cleared and the error goes to CTR_ERR, which runs HANDSK
 ; and CLOSE and then comes back here with the bit clear. Otherwise it continues at RTCH46.
 ; In: A = the job's error code, X = the job's number
-; Errors: 20 to 29 and 74, by the code
+; Errors: 20 to 29 and 74, by the code.
 ERROR:
     JMP PTCH46
 
@@ -85,7 +85,7 @@ ERR2:
     DEX
     TXA
 
-;; Validating? Then the message is set without ending the command.
+;; Validating? Then the message is set, the drive initialised and the command ended at CMDER3, skipping CMDER2.
 ERR3:
     PHA
     LDA CMDNUM
@@ -105,7 +105,7 @@ ERR4:
 ;; Sets the message for an error, with the current track and sector, and ends the command with CMDER3: it never
 ;; returns.
 ;; In: A = the error's number, in BCD
-;; Errors: the number in A
+;; Errors: the number in A.
 CMDER2:
     JSR ERRMSG
 
@@ -165,8 +165,8 @@ ERR10:
     JMP XIDLE
 
 ;; Makes a number below 100 BCD by counting up in decimal mode, then puts its digits like BCDDEC. In -03 the counting
-;; runs with interrupts enabled; -05 goes through PTCH67, which saves the flags, disables interrupts for the count and
-;; restores them, so an interrupt cannot run in decimal mode.
+;; runs with the interrupt flag as the caller left it; -05 goes through PTCH67, which saves the flags, disables
+;; interrupts for the count and restores them, so an interrupt cannot run in decimal mode.
 ;; In: A = a number from 0 to 99, Y = the offset into the message being built, at (CB+2)
 ;; Out: A = the low digit's character, X = the BCD, Y = advanced by 2, decimal = clear
 HEXDEC:
@@ -408,7 +408,7 @@ BOOT3:
 ;; RETURN as the 1541 did, then continues at RTCH18. The command's first name is looked up, and opened as a user file
 ;; (type 3). Then each record, a load address, a count, that many bytes and a checksum byte, is stored, and the first
 ;; record's address is jumped to, with the file count in F2CNT as the command left it for the utility. Errors: 39 =
-;; the name is not found, 50 = a record's checksum is wrong, 51 = the file ends within a record
+;; the name is not found, 50 = a record's checksum is wrong, 51 = the file ends within a record.
 UTLODR:
     JMP PTCH18
     NOP
@@ -505,7 +505,7 @@ UTLD50:
 ;; Gets the next byte of the file (GIBYTE). A record's bytes never include the file's last byte, which is read as its
 ;; checksum with GIBYTE alone: reaching it here (EOIFLG 0) is error 51, with the block's track and sector.
 ;; Out: A = the byte
-;; Errors: 51 = the record overran the file
+;; Errors: 51 = the record overran the file.
 GTABYT:
     JSR GIBYTE
     LDA EOIFLG

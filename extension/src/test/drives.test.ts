@@ -354,7 +354,7 @@ test("ejected feedback names the retained disk, not its mounted replacement, and
     assert.equal(mediaLabel(device, kept.id), "old.woz");
     assert.equal(mediaLabel(device, "k-missing"), undefined, "an unknown ejected id never names the mounted replacement");
     assert.equal(ejectedMediaLabel(device, kept.id, "old.woz", replacement), "old.woz", "a captured ejected label wins over a later destination");
-    assert.equal(ejectedSaveTitle("Drive 1", kept), "Save old.woz ejected from Drive 1 as");
+    assert.equal(ejectedSaveTitle("Drive 1", kept), "Save old.woz ejected from Drive 1 as (a file it replaces is kept as a backup)");
     assert.equal(keptLabel({ ...kept, label: "" }), "WOZ");
     assert.equal(savedMessage("old.woz", "Drive 1", false, true), "$(check) Saved old.woz ejected from Drive 1");
     assert.equal(savedMessage(image, "Drive 1", false), `$(check) Saved ${image} from Drive 1`, "mounted feedback keeps its existing input");

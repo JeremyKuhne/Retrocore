@@ -452,6 +452,12 @@ internal sealed partial class MachinePane : ScrollViewer
             menu.Add([new("history", "Show History...", () => _ = ShowHistory(device))]);
         }
 
+        // Revert reads the image again in place of the disk, through the drive's insert, with Undo.
+        if ((running || device.Media?.Changed == true) && device.Kind != DeviceKind.Cartridge && host.FromImage(device.Id))
+        {
+            menu.Add([new("discard", "Revert to Image", () => _ = RevertDrive(device, host))]);
+        }
+
         return new TreeNode
         {
             Id = device.Id,
@@ -479,14 +485,96 @@ internal sealed partial class MachinePane : ScrollViewer
             State = TreeState.Collapsed,
             Inline = inline,
             Menu = menu,
-            Children = [.. device.Details.Select(row => new TreeNode
-            {
-                Id = $"{device.Id}/{row.Detail}",
-                Label = row.Detail,
-                Description = row.Value,
-                Tooltip = Tip.Escape(row.Value),
-            })],
+            // The changed disks the machine ejected come first under their drive, then its details.
+            Children =
+            [
+                .. host.UnsavedEjected().Where(disk => disk.Drive.Id == device.Id).Select(disk => EjectedRow(device, disk.Ejected, disk.Label)),
+                .. device.Details.Select(row => new TreeNode
+                {
+                    Id = $"{device.Id}/{row.Detail}",
+                    Label = row.Detail,
+                    Description = row.Value,
+                    Tooltip = Tip.Escape(row.Value),
+                }),
+            ],
         };
+    }
+
+    // A changed disk the machine ejected, under its drive, as the extension shows it: saved, saved as another image,
+    // put back in its drive, or let go, which Undo can put back. Each acts in the machine that showed it.
+    private TreeNode EjectedRow(DeviceState device, string ejected, string label)
+    {
+        MachineHost host = _session.Host;
+        bool Still() => ReferenceEquals(host, _session.Host);
+        string file = Path.GetFileName(label) is { Length: > 0 } name ? name : label;
+        JsonObject Which() => new() { ["ejected"] = ejected };
+        List<TreeAction> inline =
+        [
+            new("save", "Save", () => _ = Send(args => _session.Device(device.Id, "save", args), Which(), Still)),
+        ];
+
+        if (device.Can(MediaOperations.Insert))
+        {
+            inline.Add(new("debug-step-back", "Insert Again", () => _ = InsertAgain(device, ejected, file, Still)));
+        }
+
+        inline.Add(new("discard", "Discard", () => _ = DiscardEjected(device, file, Which(), Still)));
+
+        return new TreeNode
+        {
+            Id = $"{device.Id}/ejected/{ejected}",
+            Label = "Ejected",
+            Description = $"{file} · ejected by the machine",
+            Tooltip = $"**{Tip.Escape(file)}**: ejected from {Tip.Escape(device.Info.Name)} with unsaved changes.",
+            Icon = "debug-step-out",
+            Inline = inline,
+            Menu = [[new(Icon: null, "Save Disk As...", () => _ = SaveAs(device, ejected: ejected, still: Still))]],
+        };
+    }
+
+    // Lets go of a changed disk the machine ejected, asking first while the machine is off (LetGo).
+    private async Task DiscardEjected(DeviceState device, string file, JsonObject args, Func<bool> still)
+    {
+        if (!await LetGo($"Discard {file} ejected from {device.Info.Name}?", "Discard")) { return; }
+        await Send(request => _session.Device(device.Id, "discard", request), args, still, subject: file);
+    }
+
+    // Revert to Image from the drive's menu, asking first while the machine is off (LetGo).
+    private async Task RevertDrive(DeviceState device, MachineHost host)
+    {
+        string file = device.Media is { } media ? Path.GetFileName(media.Label) : "its image";
+        if (device.Media?.Changed == true && !await LetGo($"Revert the {Medium(device)} in {device.Info.Name} to {file}?", "Revert"))
+        {
+            return;
+        }
+
+        Revert(device.Id, device.Generation, () => ReferenceEquals(host, _session.Host));
+    }
+
+    // While the machine is off nothing keeps a history version of a disk let go, so its changes live only in the Undo
+    // this window holds, gone once it shows another machine or closes: the person is asked first, as the extension
+    // asks before an off machine lets one go. Running, it goes without asking.
+    private async Task<bool> LetGo(string question, string button) =>
+        _session.Running
+            || await _window.Ask($"{question} The machine is off, so its changes can be put back with Undo only until another machine is shown or the app closes.", [button]) == button;
+
+    // Puts a disk the machine ejected back in its drive; a changed disk there that is let go can be put back with Undo.
+    private async Task InsertAgain(DeviceState device, string ejected, string file, Func<bool> still)
+    {
+        string? outgoing = _session.Host.DeviceStates().FirstOrDefault(state => state.Id == device.Id)?.Media is { } media
+            ? Path.GetFileName(media.Label)
+            : null;
+
+        JsonObject? answer = null;
+        JsonObject which = new() { ["ejected"] = ejected };
+        bool done = await Send(args => answer = _session.Device(device.Id, "insertAgain", args), which, still);
+
+        if (done && answer?["outcome"]?.GetValue<string>() == "inserted" && answer["undo"]?.GetValue<string>() is { } undo)
+        {
+            OfferUndo(device.Id, undo,
+                $"Put {file} back in {device.Info.Name}. The changes to {outgoing ?? "the disk it held"} were discarded; Undo puts them back.",
+                $"Restored {outgoing ?? "the disk it held"} to {device.Info.Name}.");
+        }
     }
 
     /// <summary>
@@ -1095,8 +1183,13 @@ internal sealed partial class MachinePane : ScrollViewer
     // whether the action went through.
     // Each answer goes back for the disk it was about (its mount's generation, or the mount in discards), so a disk
     // that went in while a question was open is never saved or let go by it.
-    private async Task<bool> Send(Func<JsonObject, JsonObject?> send, JsonObject args, Func<bool>? still = null, bool recording = false)
+    // A changed disk let go of can be put back with Undo, which the notice that says so offers; subject names the disk
+    // the action is about, when the question that lets it go does not.
+    private async Task<bool> Send(
+        Func<JsonObject, JsonObject?> send, JsonObject args, Func<bool>? still = null, bool recording = false, string? subject = null)
     {
+        string? outgoing = subject;
+        MachineHost shown = _session.Host;
         while (true)
         {
             if (still is not null && !still()) { return false; }
@@ -1139,6 +1232,7 @@ internal sealed partial class MachinePane : ScrollViewer
                     }
                     else if (choice == "Discard")
                     {
+                        outgoing = file.Length != 0 ? file : outgoing;
                         JsonArray discards = args["discards"] as JsonArray ?? [];
                         JsonObject discard = new() { ["device"] = device, ["generation"] = generation };
                         if (ejected is not null) { discard["ejected"] = ejected; }
@@ -1186,7 +1280,13 @@ internal sealed partial class MachinePane : ScrollViewer
                                 ? [acceptReplacement, "Save As..."]
                                 : own ? ["Save As...", acceptReplacement, "Revert to Image"] : ["Save As...", acceptReplacement]);
 
-                    if (replace == "Revert to Image") { return Revert(device, generation, still); }
+                    if (replace == "Revert to Image")
+                    {
+                        // The questions wait, so the revert goes to the machine the action was sent to, or none.
+                        string to = answer["path"] is null ? "its image" : image;
+                        return await LetGo($"Revert the {medium} in {name} to {to}?", "Revert")
+                            && Revert(device, (int?)generation, still ?? (() => ReferenceEquals(shown, _session.Host)));
+                    }
 
                     if (replace == acceptReplacement)
                     {
@@ -1250,6 +1350,21 @@ internal sealed partial class MachinePane : ScrollViewer
                     args["discard"] = true;
                     args["generation"] = generation;
                     continue;
+                case "discarded":
+                    string discarded = outgoing ?? "the disk";
+                    string from = answer["ejected"] is null ? $"from {name}" : $"ejected from {name}";
+                    string message = $"Discarded the changes to {discarded} {from}.";
+                    if (answer["undo"]?.GetValue<string>() is { } undo)
+                    {
+                        string back = answer["ejected"] is null ? $"to {name}" : $"to the disks ejected from {name}";
+                        OfferUndo(device, undo, message, $"Restored {discarded} {back}.");
+                    }
+                    else
+                    {
+                        _window.Notify(message, "info");
+                    }
+
+                    return true;
                 case "inserted":
                 case "ejected":
                     if (state?.Kind == DeviceKind.Cartridge && answer.Bool("resetRequired") == true)
@@ -1301,11 +1416,12 @@ internal sealed partial class MachinePane : ScrollViewer
         s_lossless.FirstOrDefault(format => device?.Info.SaveFormats.Contains(format) == true);
 
     // Reads the disk's image again in its place, as the extension's Revert to Image does, offering Undo.
-    private bool Revert(string id, JsonNode? generation, Func<bool>? still)
+    private bool Revert(string id, int? generation, Func<bool>? still)
     {
         if (still is not null && !still()) { return false; }
+        string? before = _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id)?.Media?.Label;
         JsonObject args = [];
-        if (generation is not null) { args["generation"] = generation.DeepClone(); }
+        if (generation is not null) { args["generation"] = generation; }
         JsonObject? answer = null;
         bool done = false;
         Try(() =>
@@ -1320,11 +1436,8 @@ internal sealed partial class MachinePane : ScrollViewer
         string message = $"Read {file} again in {device.Info.Name}.";
         if (answer?["undo"]?.GetValue<string>() is { } undo)
         {
-            _window.Notify(message, "info",
-                [("Undo", () =>
-                {
-                    if (still is null || still()) { Act(device, "undo", new JsonObject { ["medium"] = undo }); }
-                })]);
+            string changed = before is null ? "the changed disk" : Path.GetFileName(before);
+            OfferUndo(id, undo, message, $"Restored {changed} to {device.Info.Name}.");
         }
         else
         {
@@ -1332,6 +1445,37 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         return true;
+    }
+
+    // A notice with Undo, which puts back the disk the host kept under the undo id, in the machine that kept it: a
+    // machine shown since keeps its own disks. Undo goes through the same questions as any action, and says done once
+    // it has put the disk back, offering Undo again for a changed disk it let go of in its place.
+    private void OfferUndo(string id, string undo, string message, string undone)
+    {
+        MachineHost origin = _session.Host;
+        _window.Notify(message, "info",
+            [("Undo", () => _ = UndoIn(origin, id, undo, undone))]);
+    }
+
+    private async Task UndoIn(MachineHost origin, string id, string undo, string undone)
+    {
+        bool Still() => ReferenceEquals(origin, _session.Host);
+        DeviceState? drive = origin.DeviceStates().FirstOrDefault(state => state.Id == id);
+        string? outgoing = drive?.Media?.Label;
+        JsonObject? answer = null;
+        JsonObject medium = new() { ["medium"] = undo };
+        bool done = await Send(args => answer = _session.Device(id, "undo", args), medium, Still);
+        if (!done || answer?["outcome"]?.GetValue<string>() != "undone") { return; }
+        if (answer["undo"]?.GetValue<string>() is { } next)
+        {
+            string name = outgoing is null ? "the disk it held" : Path.GetFileName(outgoing);
+            OfferUndo(id, next, $"{undone} The changes to {name} were discarded; Undo puts them back.",
+                $"Restored {name} to {drive?.Info.Name ?? id}.");
+        }
+        else
+        {
+            _window.Notify(undone, "info");
+        }
     }
 
     private async Task SwitchMachine(string title = "Switch Machine")
@@ -1604,7 +1748,12 @@ internal sealed partial class MachinePane : ScrollViewer
 
         JsonObject? answer = null;
         bool created = await Send(request => answer = _session.Device(device.Id, "createBlank", request), args, Still);
-        if (created && answer?["undo"]?.GetValue<string>() is { } undo)
+        // A changed disk the blank replaced was let go, and that notice already offers its Undo.
+        if (created && answer?["outcome"]?.GetValue<string>() == "discarded")
+        {
+            _window.Notify($"Created blank {name} image.", "info");
+        }
+        else if (created && answer?["undo"]?.GetValue<string>() is { } undo)
         {
             _window.Notify($"Created blank {name} image.", "info",
                 [("Undo", () =>
@@ -1779,7 +1928,9 @@ internal sealed partial class MachinePane : ScrollViewer
         string? beside = Path.GetDirectoryName(label) is { Length: > 0 } directory ? directory : null;
         IStorageFile? file = await InMediaFolder(own ?? beside, async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = $"Save {device.Info.Name} Image As",
+            Title = ejected is null
+                ? $"Save {device.Info.Name} Image As ({BackupNote})"
+                : $"Save {Path.GetFileName(label)} ejected from {device.Info.Name} as ({BackupNote})",
             SuggestedFileName = SuggestedName(label, formats),
             SuggestedStartLocation = start,
             FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", formats),
@@ -1803,6 +1954,9 @@ internal sealed partial class MachinePane : ScrollViewer
         if (chosen is not null) { args["overwrite"] = new JsonObject { ["sha256"] = chosen.Sha256 }; }
         return await Send(saveArgs => _session.Device(device.Id, "save", saveArgs), args, still);
     }
+
+    // What a Save As dialog's title says of a file it replaces.
+    private const string BackupNote = "a file it replaces is kept as a backup";
 
     private static List<FilePickerFileType> Filters(string name, IReadOnlyList<string> formats) =>
         formats.Count == 0 ? [] : [new FilePickerFileType(name)

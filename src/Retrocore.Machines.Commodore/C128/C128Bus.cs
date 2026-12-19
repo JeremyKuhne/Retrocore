@@ -825,4 +825,123 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// <param name="address">The Z80's address, <c>$0000-$0FFF</c>.</param>
     /// <returns>The byte.</returns>
     internal byte ReadBios(int address) => _kernal[0x1000 | (address & 0xFFF)];
+
+    /// <summary>
+    ///  Gets what answers the 8502's read of an address, as the MMU and the PLA map it now.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The area.</returns>
+    public C128MemoryArea Area(ushort address) => Area(address, write: false);
+
+    /// <summary>
+    ///  Gets what the 8502's write to an address reaches, as the MMU and the PLA map writes now: the RAM under a ROM,
+    ///  the I/O and the MMU's registers where they are mapped, and in C64 mode's Ultimax what the cartridge maps.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The area.</returns>
+    public C128MemoryArea WriteArea(ushort address) => Area(address, write: true);
+
+    private C128MemoryArea Area(ushort address, bool write)
+    {
+        if (address < 2)
+        {
+            return C128MemoryArea.ProcessorPort;
+        }
+
+        if (Mmu.C64Mode)
+        {
+            return C64Pla.Processor(address, C64Lines, write) switch
+            {
+                C64Bank.Ram => C128MemoryArea.Ram0,
+                C64Bank.Basic => C128MemoryArea.C64Basic,
+                C64Bank.Kernal => C128MemoryArea.C64Kernal,
+                C64Bank.CharacterRom => C128MemoryArea.CharacterRom,
+                C64Bank.Io => IoArea(address),
+                C64Bank.RomL or C64Bank.RomH => C128MemoryArea.Cartridge,
+                _ => C128MemoryArea.None
+            };
+        }
+
+        int configuration = Mmu.Configuration;
+        return C128Pla.Processor(address, configuration, write) switch
+        {
+            C128Bank.Ram => RamAddress(address) < 0x10000 ? C128MemoryArea.Ram0 : C128MemoryArea.Ram1,
+            C128Bank.BasicLow or C128Bank.BasicHigh => C128MemoryArea.Basic,
+            C128Bank.Kernal => C128MemoryArea.Kernal,
+            C128Bank.CharacterRom => C128MemoryArea.CharacterRom,
+            C128Bank.InternalFunctionRom => PeekFunction(_internalFunction, address) is null
+                ? C128MemoryArea.None
+                : C128MemoryArea.InternalFunctionRom,
+            C128Bank.ExternalFunctionRom => PeekFunction(_externalFunction, address) is null
+                ? C128MemoryArea.None
+                : C128MemoryArea.ExternalFunctionRom,
+            C128Bank.Io => IoArea(address),
+            C128Bank.Mmu => C128MemoryArea.Mmu,
+            _ => C128MemoryArea.None
+        };
+    }
+
+    // The chip at an address of the I/O block; C64 mode has no MMU at $D500.
+    private C128MemoryArea IoArea(int address) => ((address >> 8) & 0xF) switch
+    {
+        < 4 => C128MemoryArea.Vic,
+        4 => C128MemoryArea.Sid,
+        5 => Mmu.C64Mode ? C128MemoryArea.None : C128MemoryArea.Mmu,
+        6 => C128MemoryArea.Vdc,
+        7 => C128MemoryArea.None,
+        < 0xC => C128MemoryArea.ColourRam,
+        < 0xE => C128MemoryArea.Cia,
+        _ => C128MemoryArea.ExpansionIo
+    };
+
+    /// <summary>
+    ///  Gets the RAM address, bank 1's from <c>$10000</c>, that the 8502 reaches at an address where it reaches RAM,
+    ///  with the MMU's common RAM and page relocation: what its write there stores to.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The RAM address.</returns>
+    public int RamAddress(ushort address) => Mmu.C64Mode
+        ? address
+        : Mmu.Translate(address, C128Pla.Processor(address, Mmu.Configuration, write: false) == C128Bank.Ram);
+
+    /// <summary>
+    ///  Reads a ROM's byte at its own addresses, whatever is mapped there now, for the debugger: BASIC 7.0 at
+    ///  <c>$4000-$BFFF</c>, the kernal at <c>$C000-$FFFF</c>, the character ROM at <c>$D000-$DFFF</c> (the 128's set in
+    ///  C128 mode, the 64's in C64 mode, as the 8502 reads it), a function ROM from <c>$8000</c>, and C64 mode's BASIC
+    ///  at <c>$A000-$BFFF</c> and kernal at <c>$E000-$FFFF</c>; null for another area or address.
+    /// </summary>
+    /// <param name="area">The ROM.</param>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte, or null where the ROM has none.</returns>
+    public byte? PeekRom(C128MemoryArea area, ushort address) => area switch
+    {
+        C128MemoryArea.Basic when address is >= 0x4000 and < 0x8000 => _basicLow[address - 0x4000],
+        C128MemoryArea.Basic when address is >= 0x8000 and < 0xC000 => _basicHigh[address - 0x8000],
+        C128MemoryArea.Kernal when address >= 0xC000 => _kernal[address - 0xC000],
+        C128MemoryArea.CharacterRom when address is >= 0xD000 and < 0xE000 =>
+            _characters[(Mmu.C64Mode ? 0 : 0x1000) | (address & 0xFFF)],
+        C128MemoryArea.InternalFunctionRom => PeekFunction(_internalFunction, address),
+        C128MemoryArea.ExternalFunctionRom => PeekFunction(_externalFunction, address),
+        C128MemoryArea.C64Basic when address is >= 0xA000 and < 0xC000 => C64Rom(address & 0x1FFF),
+        C128MemoryArea.C64Kernal when address >= 0xE000 => C64Rom(0x2000 | (address & 0x1FFF)),
+        _ => null
+    };
+
+    // A function ROM's byte at an address from $8000, or null outside it.
+    private static byte? PeekFunction(byte[] rom, ushort address) =>
+        address >= 0x8000 && address - 0x8000 < rom.Length ? rom[address - 0x8000] : null;
+
+    /// <summary>
+    ///  Reads the I/O at an address in <c>$D000-$DFFF</c> without a read's side effects, whatever is mapped there
+    ///  now, for the debugger.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte, or null outside the I/O's addresses.</returns>
+    public byte? PeekIo(ushort address) =>
+        address is >= 0xD000 and < 0xE000 ? ReadIo(address & 0xFFF, sideEffects: false) : null;
+
+    /// <summary>
+    ///  Gets the colour RAM, both banks: the second from <c>$400</c>.
+    /// </summary>
+    public Span<byte> ColourRam => _colourRam;
 }

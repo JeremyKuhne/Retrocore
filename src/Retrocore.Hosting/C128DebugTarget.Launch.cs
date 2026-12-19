@@ -1,0 +1,124 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Commodore.C128;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+internal sealed partial class C128DebugTarget
+{
+    /// <summary>
+    ///  Launches a 128 from a launch request's arguments.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   <c>romYear</c> is the ROMs' year: <c>1986</c> (the default; BASIC 318018-04 and 318019-04, the kernal
+    ///   318020-05) or <c>1985</c> (-02, -02 and -03). The ROMs are MAME's dumps or the SDK's build of the same chips
+    ///   (from the sources in <c>Pet/C128</c> and <c>Pet/C64</c>, beside the host or in <c>sdkRoms</c>), by
+    ///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_C128_ROMS</c> or the
+    ///   cache's <c>c128-roms/extract</c>, each holding MAME's <c>c128</c> set in the folder or its <c>c128</c>
+    ///   folder. <c>display</c> is <c>40</c> (the default) or <c>80</c>, which starts with the 40/80 DISPLAY key down,
+    ///   so the screen editor starts on the VDC. <c>sound</c> is <c>speaker</c> (the default), which plays the SID, or
+    ///   <c>off</c>.
+    ///  </para>
+    /// </remarks>
+    /// <param name="args">The arguments.</param>
+    /// <returns>
+    ///  The target, at the 8502's first instruction: the Z80 has run the BIOS's start-up and handed it the bus.
+    /// </returns>
+    /// <exception cref="ArgumentException">An argument is missing or invalid.</exception>
+    internal static C128DebugTarget Launch(JsonObject args)
+    {
+        int year = args.Int("romYear") ?? 1986;
+        if (year is not (1985 or 1986)) { throw new ArgumentException("romYear must be 1985 or 1986."); }
+
+        bool eighty = (args.String("display") ?? "40") switch
+        {
+            "40" => false,
+            "80" => true,
+            _ => throw new ArgumentException("display must be 40 or 80.")
+        };
+
+        // MAME's dumps, or the SDK's build of the same chips.
+        (string sdk, string sixtyFour) = SdkDirectories(args.FullPath("sdkRoms"));
+        (C128Roms roms, string? directory) = LaunchRoms.Choose(
+            args,
+            "RETROCORE_C128_ROMS",
+            "c128-roms/extract",
+            dumps => LoadRoms(DumpFolder(dumps), year),
+            () => BuildRoms(sdk, sixtyFour, year));
+
+        C128Machine machine = new(roms);
+        machine.Mmu.Key4080Down = eighty;
+        C128DebugTarget target = new(machine)
+        {
+            RomYear = year,
+            SdkRoms = directory is null
+        };
+
+        target.SetSound(args.String("sound") ?? "speaker");
+
+        // The Z80's start-up, about a thousand cycles, to the 8502's reset entry; the Z80 has no thread to stop in.
+        while (!machine.ProcessorStarted || !machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        return target;
+    }
+
+    /// <summary>
+    ///  Runs the machine in emulated time, before a program loads, so the kernal and BASIC set up their RAM, and on to
+    ///  an instruction boundary of the processor that then has the bus.
+    /// </summary>
+    /// <param name="seconds">The emulated seconds.</param>
+    internal void Boot(double seconds)
+    {
+        ulong end = _machine.Cycles + (ulong)(seconds * _machine.CpuHertz);
+        while (_machine.Cycles < end) { _machine.StepCycle(); }
+        for (int step = 0; step < 64 && !AtBoundary(); step++) { _machine.StepCycle(); }
+
+        bool AtBoundary() => _machine.Mmu.Z80Enabled
+            ? _machine.Z80.IsInstructionBoundary
+            : _machine.Processor.IsInstructionBoundary;
+    }
+
+    /// <summary>
+    ///  Gets the directories of the 128's and the 64's ROM sources: a directory that holds them as <c>C128</c> and
+    ///  <c>C64</c> or as <c>Pet/C128</c> and <c>Pet/C64</c>, or the copies beside the host.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the copies beside the host.</param>
+    /// <returns>The two directories.</returns>
+    internal static (string C128, string C64) SdkDirectories(string? directory)
+    {
+        if (directory is null) { return (C128SdkModules.RomDirectory, C64SdkModules.RomDirectory); }
+        string pet = Path.Join(directory, "Pet");
+        string root = Directory.Exists(Path.Join(directory, "C128")) || !Directory.Exists(pet) ? directory : pet;
+        return (Path.Join(root, "C128"), Path.Join(root, "C64"));
+    }
+
+    // MAME's dumps, in a folder of the set.
+    private static C128Roms LoadRoms(string folder, int year) => LaunchRoms.Load(
+        () => C128Roms.LoadFromDirectory(folder, year),
+        "MAME's c128 ROM set");
+
+    // The SDK's build of the chips for a year, from the sources in two directories.
+    private static C128Roms BuildRoms(string sdk, string sixtyFour, int year)
+    {
+        try
+        {
+            return C128SdkModules.BuildRoms(year, sdk, sixtyFour);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException(
+                $"The SDK's sources in {sdk} and {sixtyFour} cannot build the 128's ROMs: {exception.Message}");
+        }
+    }
+
+    // The folder of the chips: the directory, or its MAME set's folder.
+    private static string DumpFolder(string directory)
+    {
+        string set = Path.Join(directory, "c128");
+        return Directory.Exists(set) ? set : directory;
+    }
+}

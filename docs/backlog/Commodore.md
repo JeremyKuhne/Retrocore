@@ -1492,6 +1492,16 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   screens in the display, the Desktop, `docs/C128.md` and DAP scripts.
 - **Done when** a breakpoint in BASIC 7.0, one on a BASIC line, one in the kernal in C64 mode and one in a CP/M
   program all stop, and the DAP scripts pass.
+- D6a, **built**: `C128DebugTarget` (machine `c128`) with the 8502's thread. `C128Machine.StepCycle` runs one of the
+  8502's cycles, so at 2 MHz the debugger sees each opcode fetch, or while the Z80 has the bus a 1 MHz cycle in which
+  the 8502 runs none. `C128Bus.Area` names what the MMU and the PLA map at each address (`C128MemoryArea`: RAM bank 0
+  or 1 through common RAM and page relocation, BASIC, the kernal's ROM, the character ROM, the function ROMs, C64
+  mode's ROMs, each chip), and the banks `ram0`, `ram1`, `basic`, `kernal`, `char`, `function`, `expansion`,
+  `basic64`, `kernal64`, `vdc` (the VDC's RAM) and `io` follow it. The Chips scope adds the MMU's and the VDC's
+  registers to the 64's chips (`CommodoreChipViews`, shared with the 64). A launch, on the dumps or the SDK's build
+  (`romYear` 1985 or 1986, `display` 40 or 80), runs the Z80's start-up and stops at the 8502's first instruction;
+  through the debug adapter a breakpoint on the kernal's START stops (`C128DebugTargetTests`). Next: D6b, the Z80's
+  thread and the drives.
 
 ## Performance
 

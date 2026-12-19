@@ -1,0 +1,599 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Isa;
+using Retrocore.Machines;
+using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Commodore.C128;
+using Retrocore.Machines.Devices;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  The Commodore 128 as the debugger sees it: the 8502, the MMU's memory configurations over the two RAM banks and the
+///  ROMs, the VIC-IIe's screen, the SID's sound, the two CIAs, the MMU's and the VDC's registers, and the keyboard.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Each address reads what the MMU and the PLA map there now for the 8502, and the Memory view names it so: RAM bank
+///   0 or 1, BASIC 7.0, the monitor, the screen editor, the kernal, the character ROM, a function ROM or the I/O in
+///   C128 mode, and the 64's map in C64 mode. The banks <c>ram0</c>, <c>ram1</c>, <c>basic</c>, <c>kernal</c>,
+///   <c>char</c>, <c>function</c>, <c>expansion</c>, <c>basic64</c>, <c>kernal64</c> and <c>io</c> name each wherever
+///   the MMU maps it, so a breakpoint at <c>kernal:$FF3D</c> stops only while the kernal is mapped there, and one at
+///   <c>ram1:$2000</c> only while the 8502 reaches bank 1's RAM there. The bank <c>vdc</c> is the VDC's 16K of RAM,
+///   which the 8502 reaches only through the VDC's registers.
+///  </para>
+///  <para>
+///   The 128 starts with its Z80 running the BIOS's start-up, which hands the bus to the 8502; the Z80 takes it back
+///   in CP/M mode. While the Z80 has the bus the 8502 is held: a step runs one of the bus's 1 MHz cycles and the 8502
+///   runs none, so a run goes on and stops nowhere in the 8502 until it has the bus again.
+///  </para>
+/// </remarks>
+internal sealed partial class C128DebugTarget
+    : MachineDebugTarget<Mos6502Stepper<C128DebugTarget.Core>>
+{
+    /// <inheritdoc cref="C128Machine.RestoreKey"/>
+    internal const int RestoreKey = C128Machine.RestoreKey;
+
+    /// <inheritdoc cref="C128Machine.StopRestoreKey"/>
+    internal const int StopRestoreKey = C128Machine.StopRestoreKey;
+
+    /// <inheritdoc cref="C128Machine.CommodoreShiftKey"/>
+    internal const int CommodoreShiftKey = C128Machine.CommodoreShiftKey;
+
+    /// <inheritdoc cref="C128Machine.ExtraKeyBase"/>
+    internal const int ExtraKeyBase = C128Machine.ExtraKeyBase;
+
+    /// <inheritdoc cref="C128Machine.CapsLockKey"/>
+    internal const int CapsLockKey = C128Machine.CapsLockKey;
+
+    /// <inheritdoc cref="C128Machine.Key4080"/>
+    internal const int Key4080 = C128Machine.Key4080;
+
+    private const byte JsrOpcode = 0x20;
+    private const byte BrkOpcode = 0x00;
+
+    private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
+
+    private readonly C128Machine _machine;
+    private readonly byte[] _pixels;
+    private string _screen = DebugScreens.Color;
+
+    // A key that types no character, held down until the 1 MHz cycle count reaches the release.
+    private int _held;
+    private ulong _releaseAt;
+
+    /// <summary>
+    ///  Creates the target for a launched 128.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    internal C128DebugTarget(C128Machine machine)
+        : base(machine)
+    {
+        _machine = machine;
+        Stepper = new(new Core(this, machine), machine.Bus.Peek);
+        _pixels = new byte[machine.Vic.Width * machine.Vic.Height * 4];
+        Banks = CreateBanks();
+        Chips = CreateChips();
+        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        {
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["retro/sound"] = args =>
+            {
+                SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
+                return new JsonObject { ["mode"] = SoundMode };
+            }
+        };
+    }
+
+    /// <summary>
+    ///  Gets the machine.
+    /// </summary>
+    internal C128Machine Machine => _machine;
+
+    /// <summary>
+    ///  Gets or sets the ROMs' year, 1985 or 1986, for the Machine view.
+    /// </summary>
+    internal int RomYear { get; set; } = 1986;
+
+    /// <summary>
+    ///  Gets or sets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
+    /// </summary>
+    internal bool SdkRoms { get; set; }
+
+    /// <inheritdoc/>
+    public override string ThreadName => "C128 8502";
+
+    /// <inheritdoc/>
+    public override string Cpu => nameof(ProcessorVariant.Mos6502);
+
+    /// <inheritdoc/>
+    public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
+
+    /// <inheritdoc/>
+    public override DebugRegisters Registers => s_registers;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Marked stalled after a step the 8502 ran none of, while the Z80 has the bus, so a watchpoint on the 8502's
+    ///   last access does not match again on each of the Z80's steps.
+    ///  </para>
+    /// </remarks>
+    public override ProcessorCycle LastCycle => Core.Of(_machine);
+
+    /// <inheritdoc/>
+    public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
+
+    /// <inheritdoc/>
+    public override int StackPointer => _machine.Processor.Registers.StackPointer;
+
+    /// <inheritdoc/>
+    public override uint ProgramCounter
+    {
+        get => _machine.Processor.Registers.ProgramCounter;
+        set
+        {
+            ProcessorRegisters registers = _machine.Processor.Registers;
+            registers.ProgramCounter = (ushort)value;
+            _machine.Processor.Registers = registers;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   While the Z80 has the bus; and bad lines and sprite DMA can stretch one instruction past the debugger's cycle
+    ///   budget.
+    ///  </para>
+    /// </remarks>
+    public override bool IsHeld => _machine.Mmu.Z80Enabled || _machine.Processor.IsHeld;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   S is a byte: the stack is page one.
+    ///  </para>
+    /// </remarks>
+    public override int StackMask => 0xFF;
+
+    /// <inheritdoc/>
+    public override bool Accelerated => false;
+
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
+    /// <remarks>
+    ///  <para>
+    ///   <c>$1300</c>, the start of the guide's "application program area" (<c>RAMBOT</c>, <c>$1300-$1BFF</c>, in its
+    ///   appendix's memory map) for machine language under BASIC.
+    ///  </para>
+    /// </remarks>
+    public override int DefaultLoadAddress => 0x1300;
+
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
+    public override Enum ProgramArea => C128MemoryArea.Ram0;
+
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
+    public override string ContractModel => "C128";
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
+
+    /// <inheritdoc/>
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
+
+    /// <inheritdoc cref="IDeviceService.Requests"/>
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<DebugMemoryBank> Banks { get; }
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<DebugChip> Chips { get; }
+
+    /// <inheritdoc/>
+    public override Enum WriteArea(uint address) => _machine.Bus.WriteArea((ushort)address);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   C128 mode's RAM as the guide's appendix lays it out, and each part above <c>$4000</c> named by what the MMU
+    ///   maps there now; in C64 mode, the 64's map.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<DebugRegion> Regions => _machine.Mmu.C64Mode
+        ?
+        [
+            new("Zero page", 0x0000, 0x100, "ram"),
+            new("Stack", 0x0100, 0x100, "ram"),
+            new("The kernal's and BASIC's buffers and vectors", 0x0200, 0x200, "ram"),
+            new("Screen RAM", 0x0400, 0x400, "ram", ScreenDetail),
+            new("BASIC's program RAM", 0x0800, 0x7800, "ram"),
+            Mapped(0x8000, 0x2000),
+            Mapped(0xA000, 0x2000),
+            new("RAM", 0xC000, 0x1000, "ram"),
+            Mapped(0xD000, 0x1000),
+            Mapped(0xE000, 0x2000)
+        ]
+        :
+        [
+            new("Zero page", 0x0000, 0x100, "ram"),
+            new("Stack", 0x0100, 0x100, "ram"),
+            new("The kernal's and BASIC's buffers, vectors and routines", 0x0200, 0x200, "ram"),
+            new("Screen RAM (40 columns)", 0x0400, 0x400, "ram", ScreenDetail),
+            new("The kernal's and BASIC's storage", 0x0800, 0x400, "ram"),
+            new("RS-232 buffers", 0x0C00, 0x200, "ram"),
+            new("Sprite definitions", 0x0E00, 0x200, "ram"),
+            new("Function keys, DOS and BASIC's storage", 0x1000, 0x300, "ram"),
+            new("Application program area", 0x1300, 0x900, "ram"),
+            new("BASIC's program text, or the bitmap", 0x1C00, 0x2400, "ram"),
+            Mapped(0x4000, 0x4000),
+            Mapped(0x8000, 0x3000),
+            Mapped(0xB000, 0x1000),
+            Mapped(0xC000, 0x1000),
+            Mapped(0xD000, 0x1000),
+            Mapped(0xE000, 0x1F00),
+            new("The MMU's configuration registers", 0xFF00, 0x5, "io"),
+            Mapped(0xFF05, 0xFB)
+        ];
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The stack pointer points into page one.
+    ///  </para>
+    /// </remarks>
+    public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
+        ? 0x100 | (int)(value & 0xFF)
+        : base.PointsTo(register, value);
+
+    /// <inheritdoc/>
+    public override (uint Target, int Length)? CallAt(uint address) =>
+        Peek(address) == JsrOpcode
+            ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3)
+            : null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A BRK goes through the kernal's BRK vector, which in C128 mode enters the monitor.
+    ///  </para>
+    /// </remarks>
+    public override string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Each ROM while it is mapped, so Step Over and Step Out leave them; a function ROM or a cartridge is a program
+    ///   being debugged, not ROM to step over.
+    ///  </para>
+    /// </remarks>
+    public override bool InRom(uint address) => _machine.Bus.Area((ushort)address) is C128MemoryArea.Basic
+        or C128MemoryArea.Kernal
+        or C128MemoryArea.C64Basic
+        or C128MemoryArea.C64Kernal;
+
+    /// <inheritdoc cref="IProgramLoader.Load"/>
+    /// <remarks>
+    ///  <para>
+    ///   Into RAM bank 0, where BASIC's program text and machine code under BASIC go, whatever is mapped over it; not
+    ///   over the 8502's port at <c>$00</c> and <c>$01</c>.
+    ///  </para>
+    /// </remarks>
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
+    {
+        if (address is < 2 or > ushort.MaxValue || address + bytes.Length > 0x10000)
+        {
+            throw new ArgumentException("Program must fit in RAM from $0002 to $FFFF.");
+        }
+
+        bytes.CopyTo(_machine.Bus.Ram[address..]);
+    }
+
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
+    /// <remarks>
+    ///  <para>
+    ///   None yet: the ROMs' sources come to the debugger with BASIC 7.0's.
+    ///  </para>
+    /// </remarks>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+    }
+
+    /// <inheritdoc cref="IInputService.Key"/>
+    /// <remarks>
+    ///  <para>
+    ///   PETSCII, as <see cref="CommodoreKeyboard.Type(byte)"/> takes it, on the keys the 64 shares with the 128: a
+    ///   letter of either case types its key unshifted; 3 is RUN/STOP, 19 HOME, 147 CLR and 133-140 f1-f8. Above
+    ///   them, <see cref="RestoreKey"/>, <see cref="StopRestoreKey"/>, <see cref="CommodoreShiftKey"/> and the 128's
+    ///   own keys from <see cref="ExtraKeyBase"/>, each <see cref="C128Key"/> its value above it, hold keys that type
+    ///   nothing for a tenth of a second, and <see cref="CapsLockKey"/> and <see cref="Key4080"/> press the keys that
+    ///   lock, which stay down until pressed again.
+    ///  </para>
+    /// </remarks>
+    public override bool Key(int code)
+    {
+        if (code is >= 0 and <= 0xFF) { return _machine.Bus.Keyboard.Main.Type((byte)code); }
+        IKeyMatrix keys = _machine;
+        if (code is CapsLockKey or Key4080) { return keys.Press(code); }
+        if (code is < RestoreKey or > Key4080) { return false; }
+        if (code is > CommodoreShiftKey and < ExtraKeyBase) { return false; }
+        Release();
+        _held = code;
+        _releaseAt = _machine.Cycles + (ulong)(ClockHertz / 10);
+        return keys.Press(code);
+    }
+
+    /// <inheritdoc cref="IInputService.MaximumKey"/>
+    public override int MaximumKey => Key4080;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The reset button: both processors, the MMU, the port, the CIAs, the SID and the drives reset, RAM is kept,
+    ///   and the Z80 starts the machine again from its BIOS.
+    ///  </para>
+    /// </remarks>
+    public override void Reset()
+    {
+        Release();
+        base.Reset();
+    }
+
+    /// <inheritdoc/>
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    {
+        yield break;
+    }
+
+    /// <inheritdoc/>
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.C128,
+        ["standard"] = "ntsc",
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState() => new()
+    {
+        ["columns"] = 40,
+        ["rows"] = _machine.ReadTextScreen().ToJsonArray(),
+        ["video"] = VideoObject(),
+        ["screen"] = _screen,
+        ["screens"] = Screens.ToJsonArray()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
+
+    /// <inheritdoc cref="IDisplay.Monitors"/>
+    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+
+    /// <inheritdoc cref="IDisplay.Monitor"/>
+    public override string Screen
+    {
+        get => _screen;
+        set => _screen = DebugScreens.Require(value, Screens);
+    }
+
+    /// <inheritdoc cref="IDisplay.Render"/>
+    public override ReadOnlySpan<byte> RenderVideo()
+    {
+        _machine.Vic.Render(_pixels, scanned: true);
+        DebugScreens.Show(_pixels, _screen);
+        return _pixels;
+    }
+
+    /// <inheritdoc cref="IDisplay.Size"/>
+    public override (int Width, int Height) VideoSize => (_machine.Vic.Width, _machine.Vic.Height);
+
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
+    public override IReadOnlyList<HardwareRow> Hardware() =>
+    [
+        new(
+            "video",
+            "Video",
+            "NTSC, the VIC-IIe 8564 and the VDC 8563",
+            "The 40-column VIC-IIe and the 80-column VDC; the launch's display option says which the screen editor "
+                + "starts on."),
+        new(
+            "cpu",
+            "Processors",
+            _machine.Mmu.Z80Enabled
+                ? "The Z80, with the bus"
+                : _machine.Bus.FastClock ? "The 8502 at 2.04 MHz" : "The 8502 at 1.02 MHz",
+            "The 8502, a 6502 with a port at $00 and $01, at 1 MHz or, as CLKRATE asks, 2 MHz; and the Z80, which "
+                + "starts the machine and runs CP/M, clocked at 4 MHz half of each cycle."),
+        new(
+            "rom",
+            "ROM",
+            (RomYear == 1985
+                ? "1985's: BASIC 318018-02 and 318019-02, kernal 318020-03"
+                : "1986's: BASIC 318018-04 and 318019-04, kernal 318020-05")
+                + (SdkRoms ? ", from the SDK's sources" : ""),
+            "MAME's dumps, from romDirectory, RETROCORE_C128_ROMS or the cache's c128-roms folder, or the SDK's "
+                + "build of the same chips; the launch's roms option chooses, and its romYear option the year."),
+        new(
+            "memory",
+            "Memory",
+            MemoryText(),
+            "128 KB of RAM in two banks, with the ROMs and the I/O over it as the MMU's configuration chooses."),
+        new(
+            "sound",
+            "Sound",
+            SoundMode == "off" ? "off" : "SID 6581",
+            "The launch's sound option: speaker or off."),
+        new(
+            "cassette",
+            "Cassette",
+            "C2N Datasette",
+            "The Datasette on the cassette port.",
+            [_machine.Cassette.Id])
+    ];
+
+    /// <summary>
+    ///  Gets whether BASIC's 40-column screen shows its READY prompt on a line of its own.
+    /// </summary>
+    internal bool ShowsReady => _machine.ReadTextScreen().Any(line => line.TrimEnd() == "READY.");
+
+    /// <summary>
+    ///  Lets go of the key held down once it has been held long enough.
+    /// </summary>
+    internal void ReleaseWhenDue()
+    {
+        if (_held != 0 && _machine.Cycles >= _releaseAt) { Release(); }
+    }
+
+    /// <inheritdoc/>
+    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
+        throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+
+    // The 40-column screen's row and column.
+    private static string? ScreenDetail(int offset) =>
+        offset < 1000 ? $"row {offset / 40}, column {offset % 40}" : null;
+
+    // The mode and what the MMU maps over RAM now.
+    private string MemoryText()
+    {
+        if (_machine.Mmu.C64Mode) { return "C64 mode: 64 KB of bank 0, with the 64's map"; }
+        int configuration = _machine.Mmu.Configuration;
+        return $"C128 mode, configuration ${configuration:X2}: bank {_machine.Mmu.ProcessorBank}, "
+            + $"{Name(_machine.Bus.Area(0x4000))} at $4000, {Name(_machine.Bus.Area(0x8000))} at $8000, "
+            + $"{Name(_machine.Bus.Area(0xC000))} at $C000, {Name(_machine.Bus.Area(0xD000))} at $D000";
+
+        static string Name(C128MemoryArea area) => area switch
+        {
+            C128MemoryArea.Ram0 or C128MemoryArea.Ram1 => "RAM",
+            C128MemoryArea.Basic => "BASIC",
+            C128MemoryArea.Kernal => "the kernal's ROM",
+            C128MemoryArea.CharacterRom => "the character ROM",
+            C128MemoryArea.InternalFunctionRom => "the function ROM",
+            C128MemoryArea.ExternalFunctionRom => "the expansion port's ROM",
+            C128MemoryArea.None => "nothing",
+            _ => "I/O"
+        };
+    }
+
+    // A part of the map named by what the MMU maps at its start now.
+    private DebugRegion Mapped(ushort start, int length) => _machine.Bus.Area(start) switch
+    {
+        C128MemoryArea.Ram0 => new("RAM bank 0", start, length, "ram"),
+        C128MemoryArea.Ram1 => new("RAM bank 1", start, length, "ram"),
+        C128MemoryArea.Basic => new(start >= 0xB000 ? "Monitor ROM" : "BASIC 7.0 ROM", start, length, "rom"),
+        C128MemoryArea.Kernal => new(
+            start switch { < 0xD000 => "Screen editor ROM", < 0xE000 => "Z80 BIOS ROM", _ => "Kernal ROM" },
+            start,
+            length,
+            "rom"),
+        C128MemoryArea.CharacterRom => new("Character ROM", start, length, "rom"),
+        C128MemoryArea.InternalFunctionRom => new("Function ROM", start, length, "rom"),
+        C128MemoryArea.ExternalFunctionRom => new("Expansion port's function ROM", start, length, "rom"),
+        C128MemoryArea.C64Basic => new("C64 mode's BASIC ROM", start, length, "rom"),
+        C128MemoryArea.C64Kernal => new("C64 mode's kernal ROM", start, length, "rom"),
+        C128MemoryArea.Cartridge => new("Cartridge ROM", start, length, "rom"),
+        C128MemoryArea.None => new("Nothing", start, length, "none"),
+        _ => new(IoLabel, start, length, "io")
+    };
+
+    private const string IoLabel = "I/O: the VIC-IIe, SID, MMU, VDC, colour RAM and CIAs";
+
+    // The banks: each RAM bank, and each ROM and the I/O wherever the MMU can map them.
+    private List<DebugMemoryBank> CreateBanks()
+    {
+        C128Bus bus = _machine.Bus;
+        return
+        [
+            Ram("ram0", "RAM bank 0", C128MemoryArea.Ram0, 0),
+            Ram("ram1", "RAM bank 1", C128MemoryArea.Ram1, 0x10000),
+            Rom("basic", "BASIC 7.0 and monitor ROM", C128MemoryArea.Basic, 0x4000, 0x8000),
+            Rom("kernal", "Screen editor, Z80 BIOS and kernal ROM", C128MemoryArea.Kernal, 0xC000, 0x4000),
+            Rom("char", "Character ROM", C128MemoryArea.CharacterRom, 0xD000, 0x1000),
+            Rom("function", "Function ROM", C128MemoryArea.InternalFunctionRom, 0x8000, 0x8000),
+            Rom("expansion", "Expansion port's function ROM", C128MemoryArea.ExternalFunctionRom, 0x8000, 0x8000),
+            Rom("basic64", "C64 mode's BASIC ROM", C128MemoryArea.C64Basic, 0xA000, 0x2000),
+            Rom("kernal64", "C64 mode's kernal ROM", C128MemoryArea.C64Kernal, 0xE000, 0x2000),
+            new(
+                "vdc",
+                "The VDC's RAM",
+                [C128MemoryArea.VdcRam],
+                [(0x0000, 0x4000)],
+                address => address < 0x4000 ? _machine.Vdc.Ram[address] : null,
+                Poke: (address, value) =>
+                {
+                    if (address >= 0x4000) { return false; }
+                    _machine.Vdc.Ram[address] = value;
+                    return true;
+                },
+                ReadsHere: _ => false,
+                WritesHere: _ => false),
+            new(
+                "io",
+                IoLabel,
+                [
+                    C128MemoryArea.Vic,
+                    C128MemoryArea.Sid,
+                    C128MemoryArea.Mmu,
+                    C128MemoryArea.Vdc,
+                    C128MemoryArea.ColourRam,
+                    C128MemoryArea.Cia,
+                    C128MemoryArea.ExpansionIo
+                ],
+                [(0xD000, 0x1000)],
+                bus.PeekIo,
+                Poke: null)
+        ];
+
+        // A RAM bank's byte at an address is the 8502's there only where the MMU translates the address to it, as
+        // common RAM and page relocation move it.
+        DebugMemoryBank Ram(string name, string label, C128MemoryArea area, int bank) => new(
+            name,
+            label,
+            [area],
+            [(0x0002, 0xFFFE)],
+            address => address < 2 ? null : bus.Ram[bank | address],
+            Poke: (address, value) =>
+            {
+                if (address < 2) { return false; }
+                bus.Ram[bank | address] = value;
+                return true;
+            },
+            ReadsHere: address => bus.Area(address) == area && bus.RamAddress(address) == (bank | address),
+            WritesHere: address => bus.WriteArea(address) == area && bus.RamAddress(address) == (bank | address));
+
+        DebugMemoryBank Rom(string name, string label, C128MemoryArea area, ushort start, int length) =>
+            new(name, label, [area], [(start, length)], address => bus.PeekRom(area, address), Poke: null);
+    }
+
+    // Lets go of the key held down, if any.
+    private void Release()
+    {
+        if (_held == 0) { return; }
+        ((IKeyMatrix)_machine).Release(_held);
+        _held = 0;
+    }
+
+    private JsonObject VideoObject() => new()
+    {
+        ["width"] = _machine.Vic.Width,
+        ["height"] = _machine.Vic.Height,
+        ["pixelFormat"] = "rgba",
+        ["cycles"] = CycleCount
+    };
+
+    private JsonObject VideoFrame(bool scanned)
+    {
+        _machine.Vic.Render(_pixels, scanned);
+        DebugScreens.Show(_pixels, _screen);
+        JsonObject frame = VideoObject();
+        frame["pixels"] = Convert.ToBase64String(_pixels);
+        return frame;
+    }
+}

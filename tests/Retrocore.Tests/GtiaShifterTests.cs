@@ -32,6 +32,38 @@ public sealed class GtiaShifterTests
     }
 
     /// <summary>
+    ///  With transparent players and missiles, GTIA draws the background and playfield, including the two
+    ///  independently lit half-clocks in high resolution.
+    /// </summary>
+    [TestMethod]
+    public void PlayfieldColorsWithoutObjects()
+    {
+        const int Clock = AtariTiming.FirstVisibleClock;
+        const int Row = AtariTiming.FirstDisplayLine;
+        Gtia gtia = new(AtariGraphicsChip.Gtia, AtariVideoStandard.Ntsc);
+        gtia.StartLine(Row);
+        gtia.Write(0x16, 0x24, 0);
+        gtia.Write(0x17, 0x38, 0);
+        gtia.Write(0x18, 0x46, 0);
+        gtia.Write(0x19, 0x5C, 0);
+        gtia.Write(0x1A, 0x12, 0);
+        gtia.Write(0x1B, 0x3F, 0);
+        for (byte code = 0; code <= 4; code++) { gtia.Playfield[Clock + code] = code; }
+        for (int cycle = Clock / 2; cycle < Clock / 2 + 3; cycle++) { gtia.RenderCycle(Row, cycle); }
+
+        gtia.Hires = true;
+        gtia.Playfield[Clock + 6] = Gtia.HiresFlag | 2;
+        gtia.Playfield[Clock + 7] = Gtia.HiresFlag | 1;
+        gtia.RenderCycle(Row, Clock / 2 + 3);
+
+        byte[] expected = [0x12, 0x12, 0x24, 0x24, 0x38, 0x38, 0x46, 0x46, 0x5C, 0x5C, 0x12, 0x12, 0x48, 0x46, 0x46, 0x48];
+        for (int pixel = 0; pixel < expected.Length; pixel++)
+        {
+            BitConverter.ToUInt32(gtia.Frame[(pixel * 4)..]).Should().Be(gtia.Rgba(expected[pixel]), $"pixel {pixel}");
+        }
+    }
+
+    /// <summary>
     ///  A position written in a line's last cycle, 113, takes effect three colour clocks later, at clock 1 of the
     ///  next line, as section 6.10 times the delay from the write: the player moves on the next line.
     /// </summary>

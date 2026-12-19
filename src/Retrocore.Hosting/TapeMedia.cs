@@ -9,7 +9,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The tapes of the drives that record to a file named first, the TRS-80's, the Color Computer's, the Apple-1's,
-///  the Altair's and the Model 100's: read from their images, and recordings started.
+///  the Altair's, the Model 100's and the TI-99/4A's: read from their images, and recordings started.
 /// </summary>
 /// <remarks>
 ///  <para>

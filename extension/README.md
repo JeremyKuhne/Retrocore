@@ -130,11 +130,10 @@ targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROC
 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board; other boards, such as
 Extended BASIC's paged one and Mini Memory's, come later. `cassette1` and `cassette2` put `.wav` recordings
 on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors running,
-then play while the motors run. Typed letters, digits, most SHIFT symbols and FCTN's
-`{ } [ ]` press its keys; FCTN's
-editing keys, the SHIFT symbols on 1, 6, 8 and `/`, and the other symbols on the keys' fronts can't be typed yet. Its
-call stack follows `BL` to the `B` that returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and
-LOAD to the `RTWP` that returns from them.
+then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed letters,
+digits, most SHIFT symbols and FCTN's `{ } [ ]` press its keys; FCTN's editing keys, the SHIFT symbols on 1, 6, 8
+and `/`, and the other symbols on the keys' fronts can't be typed yet. Its call stack follows `BL` to the `B` that
+returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80

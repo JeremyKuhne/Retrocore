@@ -522,12 +522,16 @@ public sealed class C128DebugTargetTests
 
     /// <summary>
     ///  Each ROM's source applies while the MMU maps its chip: BASIC 7.0 and the monitor, the screen editor and the
-    ///  kernal in C128 mode, the BIOS on the Z80's thread, and the 64's BASIC and kernal in C64 mode.
+    ///  kernal in C128 mode for either year's chips, the BIOS on the Z80's thread, and the 64's BASIC and kernal in C64
+    ///  mode.
     /// </summary>
+    /// <param name="year">The ROMs' year.</param>
     [TestMethod]
-    public void RomSourcesFollowTheChipsMapped()
+    [DataRow(1985)]
+    [DataRow(1986)]
+    public void RomSourcesFollowTheChipsMapped(int year)
     {
-        using C128DebugTarget target = Launch([]);
+        using C128DebugTarget target = Launch(new() { ["romYear"] = year });
         DebugInfo debug = new();
         target.AddSdkModules(debug, directory: null);
         debug.Modules.Select(module => module.Area).Should().Equal(

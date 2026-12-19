@@ -30,7 +30,7 @@ import {
 } from "./history";
 import {
     changeWords, conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, hasGuestWriteProtection, iconName, iconSvg, insertedMessage, isOutput, keptLabel, keptSummary, leaveQuestion,
-    lockState, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, mountGeneration, readOnlyQuestion, recordingConflictQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
+    lockState, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, mountGeneration, readOnlyQuestion, recordingConflictQuestion, revertedMessage, saveAsTitle, savedMessage, stoppedMessage, summary,
     tooltipLines, undoMessage, unsavedDisks, unsavedTapes, markUnkept, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, recordingRequest, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
 
@@ -1664,7 +1664,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         // A machine file's Save As starts in its Disks or Tapes folder.
         const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
         const file = await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
-            title: kept === undefined ? `Save ${device.name} Image As` : ejectedSaveTitle(device.name, kept),
+            title: kept === undefined ? saveAsTitle(`Save ${device.name} Image As`) : ejectedSaveTitle(device.name, kept),
             defaultUri: vscode.Uri.file(saveTarget(own, format, folder)),
             filters: { [mediumOf(device) === "tape" ? "Tape images" : "Disk images"]: device.saveFormats ?? [] }
         }), answer => answer?.fsPath);
@@ -1713,7 +1713,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const own = suggested ?? device.media?.source?.path ?? device.media?.label ?? "";
         const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
         const file = await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
-            title: `Save this version of the ${mediumOf(device)} in ${device.name} as`,
+            title: saveAsTitle(`Save this version of the ${mediumOf(device)} in ${device.name} as`),
             defaultUri: vscode.Uri.file(saveTarget(own, format, folder)),
             filters: { [mediumOf(device) === "tape" ? "Tape images" : "Disk images"]: device.saveFormats ?? [] }
         }), answer => answer?.fsPath);

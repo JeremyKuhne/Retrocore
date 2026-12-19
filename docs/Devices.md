@@ -721,7 +721,8 @@ that cannot hold all of the disk lists what it would lose and offers **Save as W
 an image changed on disk since the disk was read says when, and offers **Save As...**, the default, or **Overwrite**,
 keeping the file's changes as a backup (the row's button says it will ask); a read-only file offers **Save As...** or
 **Make Writable and Save**; an image in the cache or a read-only library, an image that can only be read, or a disk a
-launch built, offers **Save As...**, which is then the row's button. For a machine file, but for a recent quick start,
+launch built, offers **Save As...**, which is then the row's button. Save As...'s dialog title says that a file it
+replaces is kept as a backup. For a machine file, but for a recent quick start,
 **Save As...** starts in the machine's `Disks` folder, or `Tapes` for a tape, and recording a tape in its `Tapes`
 folder; the folder is made for the dialog, and removed after when it is still empty and the file chosen is not in it. A
 machine file with no language server, or a launch's relative one with no folder, starts Save As... beside its image, and

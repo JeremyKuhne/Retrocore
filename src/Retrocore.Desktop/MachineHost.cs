@@ -801,9 +801,16 @@ internal sealed class MachineHost : DisposableBase
     /// </summary>
     /// <param name="id">The drive's id.</param>
     /// <returns>True when the journal keeps it.</returns>
-    internal bool Keeps(string id)
+    internal bool Keeps(string id) => KeepsChanges && FromImage(id);
+
+    /// <summary>
+    ///  Gets whether the medium in a drive was read from an image the drive can read again in its place, as Revert
+    ///  does through the drive's insert.
+    /// </summary>
+    /// <param name="id">The drive's id.</param>
+    /// <returns>True when it was.</returns>
+    internal bool FromImage(string id)
     {
-        if (!KeepsChanges) { return false; }
         using (Gate())
         {
             return _target.Devices.Installed.FirstOrDefault(device => device.Id == id) is { } device

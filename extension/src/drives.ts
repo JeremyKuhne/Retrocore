@@ -161,9 +161,14 @@ export function ejectedMediaLabel(device: Device | undefined, id: string, known?
     return known ?? (answer ? path.basename(answer) || undefined : undefined) ?? mediaLabel(device, id);
 }
 
+/** A Save As dialog's title, which says that a file the save replaces is kept as a backup, as the host keeps it. */
+export function saveAsTitle(title: string): string {
+    return `${title} (a file it replaces is kept as a backup)`;
+}
+
 /** The Save As title for an ejected medium, not the drive's mounted replacement. */
 export function ejectedSaveTitle(drive: string, kept: KeptDisk): string {
-    return `Save ${keptLabel(kept) ?? kept.format} ejected from ${drive} as`;
+    return saveAsTitle(`Save ${keptLabel(kept) ?? kept.format} ejected from ${drive} as`);
 }
 
 /** What a disk changed against its image, by the image's unit, as retro/device's differences gives it. */

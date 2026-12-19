@@ -157,10 +157,10 @@ MODES_RETURN:
 ;; loaded last again, from PRGTRK and PRGSEC. The file must be a program file unless bit 7 of the command byte
 ;; (SWITCH) is set. A missing file or drive sends status 2 and gives 62 FILE NOT FOUND or 74 DRIVE NOT READY
 ;; (SYS_ERR); a disk error sends the job's status and reports it (CTR_ERR). While the file is looked up FASTSR bit 7
-;; is set (patches use it to report a directory error to the host), and bit 0 is set until it is cleared just before
-;; the first block's status byte. In -03 PATTYP was compared with 2 as it stands, so a locked or unclosed program
-;; file, or a name with wildcards, counted as not found unless bit 7 was set; -05 masks the type with TYPMSK in
-;; PTCH56.
+;; is set (patches use it to report a directory error to the host), and bit 0 marks the first block: it is cleared
+;; before the status byte of a first block that is not the last, and END_OF_FILE tests it to leave out a one-block
+;; file's load address. In -03 PATTYP was compared with 2 as it stands, so a locked or unclosed program file, or a
+;; name with wildcards, counted as not found unless bit 7 was set; -05 masks the type with TYPMSK in PTCH56.
 FSTLOAD:
     JSR SPOUT
     JSR SET_FIL

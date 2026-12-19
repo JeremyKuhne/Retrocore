@@ -13,6 +13,12 @@
 ;; basic is instead a BIN file that BASIC.SYSTEM's STARTUP runs, loading where its map places it, $2000 by default,
 ;; and it may end with RTS back to STARTUP and BASIC.SYSTEM's prompt.
 
+.ifndef RC_ENVIRONMENT_INC
+
+;; Set once a build has included the target's environment header, so its body is assembled once, however many sources
+;; and `rc.inc` include it.
+RC_ENVIRONMENT_INC = 1
+
 .assert .defined(RC_ENV_PRODOS), "environment.inc for prodos is for targets whose environment is prodos."
 
 ;; The MLI's entry, at the start of ProDOS's global page, which a program calls with <MliCall>.
@@ -75,3 +81,5 @@ CLOSE_COUNT = 1
 
 ;; The size of the I/O buffer OPEN takes, which starts a page.
 IO_BUFFER_SIZE = 1024
+
+.endif

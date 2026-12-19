@@ -10,6 +10,12 @@
 ;;
 ;; The screen and keyboard take PETSCII, not ASCII: letters from $41 to $5A are capitals, and $0D is Return.
 
+.ifndef RC_MACHINE_INC
+
+;; Set once a build has included the target's machine header, so its body is assembled once, however many sources
+;; and `rc.inc` include it.
+RC_MACHINE_INC = 1
+
 .assert .defined(RC_MACHINE_C64), "machine.inc for the Commodore 64 is for targets whose machine is a 64."
 
 ; The screen.
@@ -109,3 +115,5 @@ CLEAR_SCREEN = $93
 
 ;; Ends a line, written with <KernalCharacterOut>, and the key <KernalGetInput> gives for RETURN.
 RETURN = $0D
+
+.endif

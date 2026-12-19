@@ -9,6 +9,12 @@
 ;; control blocks, so a DOS can redirect them, and the key wait through the keyboard scan. It is not for cpm, whose
 ;; Model 4 system pages the ROM out and uses page zero for its own jumps.
 
+.ifndef RC_MACHINE_INC
+
+;; Set once a build has included the target's machine header, so its body is assembled once, however many sources
+;; and `rc.inc` include it.
+RC_MACHINE_INC = 1
+
 ;; 1 when the target's ROM is Level II's: the Model I's with Level II, or the Model III's, which the Model 4 shares;
 ;; else 0. The Model 4P has only a boot ROM, which loads the Model III's from a disk.
 LEVEL2_ROM = .defined(RC_MODEL_TRS80_MODEL1_LEVEL2) | .defined(RC_MODEL_TRS80_MODEL3) | .defined(RC_MODEL_TRS80_MODEL4)
@@ -65,3 +71,5 @@ Delay = $0060
 
 ;; The character <DisplayCharacter> takes as Return, which ends a line, and <KeyboardWait> gives for ENTER.
 RETURN = Ascii::CR
+
+.endif

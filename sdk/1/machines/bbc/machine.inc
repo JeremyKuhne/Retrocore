@@ -7,7 +7,15 @@
 ;; <OSWORD> 0 reads a line, and <OSBYTE> does the rest. The MOS's own workspace is named so that a program can read
 ;; what the MOS keeps there; a program writes only what the Advanced User Guide says it may.
 
+.ifndef RC_MACHINE_INC
+
+;; Set once a build has included the target's machine header, so its body is assembled once, however many sources
+;; and `rc.inc` include it.
+RC_MACHINE_INC = 1
+
 .assert .defined(RC_MACHINE_BBC), "machine.inc for the BBC Micro is for targets whose machine is a BBC Micro."
 
 .include <Roms/Acorn/MosEquates.asm>
 .include <Roms/Acorn/MosEntries.asm>
+
+.endif

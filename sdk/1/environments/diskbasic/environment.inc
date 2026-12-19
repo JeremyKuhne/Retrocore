@@ -9,4 +9,12 @@
 ;; Color BASIC's calls, which the Color Computer's <machine.inc> names, and goes back to BASIC's OK prompt with RTS.
 ;; BASIC's variables start just below the program, at $2603, and grow up over it once it has gone back.
 
+.ifndef RC_ENVIRONMENT_INC
+
+;; Set once a build has included the target's environment header, so its body is assembled once, however many sources
+;; and `rc.inc` include it.
+RC_ENVIRONMENT_INC = 1
+
 .assert .defined(RC_ENV_DISKBASIC), "environment.inc for diskbasic is for targets whose environment is diskbasic."
+
+.endif

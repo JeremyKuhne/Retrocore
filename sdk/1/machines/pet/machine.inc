@@ -9,6 +9,12 @@
 ;;
 ;; The screen and keyboard take PETSCII, not ASCII: letters from $41 to $5A are capitals, and $0D is Return.
 
+.ifndef RC_MACHINE_INC
+
+;; Set once a build has included the target's machine header, so its body is assembled once, however many sources
+;; and `rc.inc` include it.
+RC_MACHINE_INC = 1
+
 .assert .defined(RC_MACHINE_PET), "machine.inc for the PET is for targets whose machine is a PET."
 
 .include <Roms/Pet/PetEquates.asm>
@@ -31,3 +37,5 @@ GetCharacter = $FFE4
 
 ;; Clears the screen and homes the cursor, written with <KernalCharacterOut>.
 CLEAR_SCREEN = $93
+
+.endif

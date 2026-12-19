@@ -135,6 +135,14 @@ jobs:
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
 
+      # The Z80 sample's TRSDOS and CP/M targets need the user's DOS disks, which CI does not have: they build their
+      # program alone, and their transcripts are skipped.
+      - name: Build the Z80 portable sample and play its transcript
+        working-directory: Retrocore/sample/portable-z80
+        run: |
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test --allow-missing-media
+
       - name: Debug adapter tests
         run: |
           node tools/Test-Trs80Dap.mjs

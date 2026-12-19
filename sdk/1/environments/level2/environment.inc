@@ -9,8 +9,16 @@
 ;; <BasicReady>, or stays in a loop of its own. On the Model III the ROM's RS-232 and cassette state takes $41E5-$4224,
 ;; so a program loads from $4400 there, and from $4300 on the Model I.
 
+.ifndef RC_ENVIRONMENT_INC
+
+;; Set once a build has included the target's environment header, so its body is assembled once, however many sources
+;; and `rc.inc` include it.
+RC_ENVIRONMENT_INC = 1
+
 .assert .defined(RC_ENV_LEVEL2), "environment.inc for level2 is for targets whose environment is level2."
 
 ;; Inherit: <Level2:READY>
 ;; Also: READY (UNKN)
 BasicReady = $1A19
+
+.endif

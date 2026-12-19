@@ -8,6 +8,12 @@
 ;; and workspace as BASIC left them after the line's `SYS`, and uses them as its memory map says only while it does
 ;; not return to BASIC.
 
+.ifndef RC_ENVIRONMENT_INC
+
+;; Set once a build has included the target's environment header, so its body is assembled once, however many sources
+;; and `rc.inc` include it.
+RC_ENVIRONMENT_INC = 1
+
 .assert .defined(RC_ENV_BASIC), "environment.inc for basic is for targets whose environment is basic."
 
 .if .defined(RC_MACHINE_C64)
@@ -34,3 +40,5 @@ BASIC_START = $0401
 ;; BASIC's token for `SYS`, in BASIC 1, 2 and 4 and the 64's and VIC-20's BASIC 2, which the program's BASIC line
 ;; calls its entry with.
 SYS_TOKEN = $9E
+
+.endif

@@ -24,8 +24,9 @@ recorded on 2026-12-18 with:
 ### Added
 
 - **Portable macros:** `<rc.inc>`, at the SDK's root, with `rc_putchar`, `rc_getkey`, `rc_getline`, `rc_cls` and
-  `rc_exit`, on the 6502 machines: the Apple-1, the Apple II family, the PET, the 64, the VIC-20 and the BBC Micro.
-  Their routines are in the scope `Rc`, assembled once a build. Elsewhere it stops the build with an error.
+  `rc_exit`, on the 6502 machines: the Apple-1, the Apple II family, the PET, the 64, the VIC-20 and the BBC Micro;
+  and on the Z80's: the TRS-80 under Level II, LDOS and TRSDOS 6, and CP/M on the Z80 machines. Their routines are in
+  the scope `Rc`, assembled once a build. Elsewhere it stops the build with an error.
 - **The Commodore 64:** its `machine.inc`, for `bare` and `basic` targets, and the `basic` environment on it, with
   the `c64` map: a PRG at `$0801` whose BASIC line SYSes the program's entry, the program loaded at `$0810`, on a tape
   and a 1541 disk. `BASIC_START` is `$0801` there; it stays `$0401` on every PET.
@@ -40,6 +41,10 @@ recorded on 2026-12-18 with:
   target's `memoryMap` may give it on a `reserved` area it adds. The build keeps sections out of them as before.
 
 ### Fixes
+
+- **Headers included more than once:** each `machine.inc` and `environment.inc` is now assembled once a build, however
+  many sources include it, under `RC_MACHINE_INC` and `RC_ENVIRONMENT_INC`, as `<rc.inc>` may include them too. A
+  second include failed on duplicate symbols before.
 
 - **TRS-80 `machine.inc` in `cpm`:** it now stops the build with an error that says it is not for `cpm`. On the
   Model 4, `cpm` pages the ROM out and uses page zero, so the header's ROM calls are not there; it and the environment's

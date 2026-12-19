@@ -374,6 +374,48 @@ const c64Sound: MachineChoice = {
     default: "speaker"
 };
 
+// The 128's choices: its ROMs' year, the screen the editor starts on (the 40/80 DISPLAY key), the drives' model and its
+// sound.
+const c128RomYear: MachineChoice = {
+    option: "romYear",
+    label: "ROMs",
+    values: [
+        { label: "1986", detail: "BASIC 318018-04 and 318019-04, kernal 318020-05", value: 1986 },
+        { label: "1985", detail: "BASIC 318018-02 and 318019-02, kernal 318020-03", value: 1985 }
+    ],
+    default: 1986
+};
+
+const c128Display: MachineChoice = {
+    option: "display",
+    label: "Display",
+    values: [
+        { label: "40 columns", detail: "The VIC-IIe's screen", value: "40" },
+        { label: "80 columns", detail: "The editor starts on the VDC's screen, as with 40/80 DISPLAY down; that screen is shown first", value: "80" }
+    ],
+    default: "40"
+};
+
+const c128DiskModel: MachineChoice = {
+    option: "diskModel",
+    label: "Disk drives",
+    values: [
+        { label: "1571", detail: "Double-sided, with the fast serial bus", value: "1571" },
+        { label: "1541", detail: "The 64's drive", value: "1541" }
+    ],
+    default: "1571"
+};
+
+const c128Sound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The SID's three voices", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The ColecoVision's choices: the video standard, which picks the video chip and OS7, the expansion port's Super Game
 // Module, and its sound.
 const colecoVideo: MachineChoice = {
@@ -930,6 +972,20 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [c64Video, c64Sid, c64Sound]
     },
+    // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
+    // 1571 (or 1541) as device 8 and a tape in the Datasette.
+    {
+        id: "c128",
+        label: "Commodore 128",
+        detail: "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
+        configuration: { machine: "c128" },
+        diskFormats: ["d64", "g64", "d71", "g71"],
+        tapeFormats: ["tap", "wav", "prg", "t64"],
+        programFormats: ["prg", "bin"],
+        basicDialects: ["basic7"],
+        dos: false,
+        choices: [c128RomYear, c128Display, c128DiskModel, c128Sound]
+    },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.
     {
@@ -1276,6 +1332,12 @@ function withMultiPakDisk(configuration: Record<string, unknown>, slots: unknown
 /** Whether a launch configuration starts with disks in its drives, which brings a disk controller with them. */
 export function startsWithDisks(configuration: Record<string, unknown>): boolean {
     return Array.isArray(configuration.disks) && configuration.disks.length !== 0;
+}
+
+/** Whether a change would give a 128 the 1541, which reads one side, while it starts with a .d71 or .g71 in a drive. */
+export function dropsDoubleSidedDrive(configuration: Record<string, unknown>, option: string, value: string | number | boolean): boolean {
+    return option === "diskModel" && value === "1541" && Array.isArray(configuration.disks)
+        && configuration.disks.some(disk => typeof disk === "string" && /\.[dg]71$/i.test(disk));
 }
 
 // The machines whose rom launch option picks Level I or Level II BASIC.

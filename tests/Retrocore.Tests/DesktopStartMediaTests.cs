@@ -317,6 +317,14 @@ public sealed partial class DesktopStartMediaTests
 
         MachineCatalog.Refusal("TRS-80 Color Computer 2", MachineCatalog.Configuration(Machine("coco2"), StartKind.Tape, "/t.cas"), controller, value: false)
             .Should().BeNull();
+
+        // The 1541 reads one side, so a 128 started with a .d71 keeps its 1571; a .d64 goes in either.
+        MachineChoice drives = Machine("c128").Choices.Single(choice => choice.Option == "diskModel");
+        MachineCatalog.Refusal("Commodore 128", MachineCatalog.Configuration(Machine("c128"), StartKind.Disk, "/disks/cpm.D71"), drives, value: "1541")
+            .Should().Be("Commodore 128 starts with a double-sided disk, so it keeps its 1571.");
+
+        MachineCatalog.Refusal("Commodore 128", MachineCatalog.Configuration(Machine("c128"), StartKind.Disk, "/disks/game.d64"), drives, value: "1541")
+            .Should().BeNull();
     }
 
     /// <summary>
@@ -656,4 +664,23 @@ public sealed partial class DesktopStartMediaTests
 
     [GeneratedRegex("\\bdiskOption: \"(?<option>[^\"]+)\"")]
     private static partial Regex DiskOption();
+
+    /// <summary>
+    ///  The window shows one of a machine's displays: a 128 started on 80 columns shows the VDC's screen first, and
+    ///  the key bar's switch moves to the 40-column screen.
+    /// </summary>
+    [TestMethod]
+    public void TheWindowShowsTheDisplayTheMachineStartsOn()
+    {
+        using MachineHost host = new(new JsonObject { ["machine"] = "c128", ["display"] = "80", ["sound"] = "off" });
+        host.Displays.Should().Equal("40 columns", "80 columns");
+        host.ShownDisplay.Should().Be(1);
+        host.ShownDisplay = 0;
+        host.ShownDisplay.Should().Be(0);
+        host.ShownDisplay = 5;
+        host.ShownDisplay.Should().Be(1, "a switch past the last display stays on it");
+
+        using MachineHost forty = new(new JsonObject { ["machine"] = "c128", ["sound"] = "off" });
+        forty.ShownDisplay.Should().Be(0);
+    }
 }

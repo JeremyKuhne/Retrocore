@@ -95,7 +95,8 @@ The removals below were waiting for the [Coleco ROM sources](ColecoAdam.md#7-rom
    and mount once, as they act, rather than after every dialog; the host refuses a stale mount by its generation.
 4. Rename an unreadable journal once and report it. Resolve only the final image symlink on save; watch only the
    image's folder. Simplify library path handling and remove the PET tape-skip verification machinery. Keep
-   library indexing's cloud-only and junction exclusions.
+   library indexing's cloud-only and junction exclusions. Done for saves 2026-12-19: a save follows the image's own
+   link only (a library's read-only check and an output's one-file check still follow folder links).
 
 Remove obsolete tests with their code. Update the device and machine-file documentation when the corresponding
 behavior changes, not while the features are still in use.

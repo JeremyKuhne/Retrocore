@@ -92,6 +92,11 @@ internal static partial class LanguageHost
     internal const string AtariBasicId = "retrocore-atari";
 
     /// <summary>
+    ///  The VS Code language of the Commodore 128's BASIC 7.0 documents.
+    /// </summary>
+    internal const string Basic7Id = "retrocore-basic7";
+
+    /// <summary>
     ///  The VS Code language of the Adam's SmartBASIC documents.
     /// </summary>
     internal const string SmartBasicId = "retrocore-smartbasic";
@@ -126,6 +131,7 @@ internal static partial class LanguageHost
         or Model100Id
         or CbmBasicId
         or PetBasicId
+        or Basic7Id
         or AtariBasicId
         or SmartBasicId
         or BasicId;

@@ -199,9 +199,12 @@ internal sealed partial class DebugSession
     }
 
     // Counts the boundary a processor beside the machine's CPU is at as met by a step's own check, which follows, so
-    // the run does not meet it again; a new one, even at the address of the last.
-    private void MetBeside(IDebugProcessor cpu)
+    // the run does not meet it again; a new one, even at the address of the last. Returns whether it is new: one an
+    // interrupt returns to was met before the interrupt was taken, so its breakpoints are not checked again, as the
+    // run does not check them (BesideStops).
+    private bool MetBeside(IDebugProcessor cpu)
     {
+        bool met = false;
         (IDebugProcessor Processor, IBesideProcessor Beside)[] beside = Beside;
         for (int index = 0; index < beside.Length; index++)
         {
@@ -212,7 +215,10 @@ internal sealed partial class DebugSession
 
             _besideMet[index] = beside[index].Beside.Boundaries;
             LeftBoundary(cpu);
+            met = true;
         }
+
+        return met;
     }
 
     // The machine's other processors, in thread order from FirstCoprocessorThread.

@@ -146,6 +146,24 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_c64Sound = new("sound", "Sound",
         [new("On", "speaker", "The SID's three voices, as the TV plays them"), new("Off", "off")], "speaker");
 
+    private static readonly MachineChoice s_c128RomYear = new("romYear", "ROMs",
+    [
+        new("1986", 1986, "BASIC 318018-04 and 318019-04, kernal 318020-05"),
+        new("1985", 1985, "BASIC 318018-02 and 318019-02, kernal 318020-03"),
+    ], 1986);
+
+    private static readonly MachineChoice s_c128Display = new("display", "Display",
+    [
+        new("40 columns", "40", "The VIC-IIe's screen"),
+        new("80 columns", "80", "The editor starts on the VDC's screen, as with 40/80 DISPLAY down; that screen is shown first"),
+    ], "40");
+
+    private static readonly MachineChoice s_c128DiskModel = new("diskModel", "Disk drives",
+        [new("1571", "1571", "Double-sided, with the fast serial bus"), new("1541", "1541", "The 64's drive")], "1571");
+
+    private static readonly MachineChoice s_c128Sound = new("sound", "Sound",
+        [new("Speaker", "speaker", "The SID's three voices"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_cocoDisk = new("diskController", "Disk controller",
     [
         new("None", Value: false, "Tapes and ROM packs"),
@@ -339,6 +357,10 @@ internal static class MachineCatalog
         new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
             Options(("machine", "c64")),
             [s_c64Video, s_c64Sid, s_c64Sound]),
+        new("c128", "Commodore 128",
+            "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
+            Options(("machine", "c128")),
+            [s_c128RomYear, s_c128Display, s_c128DiskModel, s_c128Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [
@@ -425,6 +447,7 @@ internal static class MachineCatalog
     private static readonly string[] s_petDisks = ["d64", "d67", "g64"];
     private static readonly string[] s_commodoreDisks = ["d64", "g64"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
+    private static readonly string[] s_c128Disks = ["d64", "g64", "d71", "g71"];
 
     // What each machine starts with, by its id, as machines.ts's diskFormats, diskOption, tapeFormats, tapeOption,
     // cartridgeFormats and executableFormats have it; a test reads that file to keep the two the same. A machine left
@@ -457,6 +480,7 @@ internal static class MachineCatalog
         ["pet4032-business"] = new(s_petDisks, s_commodoreTapes, [], [], "cassette1"),
         ["vic20"] = new(s_commodoreDisks, s_commodoreTapes, ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"], []),
         ["c64"] = new(s_commodoreDisks, s_commodoreTapes, ["crt", "bin"], []),
+        ["c128"] = new(s_c128Disks, s_commodoreTapes, [], []),
         ["bbcb"] = new(["ssd", "dsd"], ["uef"], [], []),
         ["bbca"] = new([], ["uef"], [], []),
         ["atari800"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
@@ -591,6 +615,7 @@ internal static class MachineCatalog
             {
                 "pet" => "Puts it in drive 0 of the 4040 at device 8",
                 "vic20" or "c64" => "Puts it in a 1541 on the serial bus as device 8",
+                "c128" => "Puts it in the drive on the serial bus as device 8",
                 "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 _ => "Boots it from the first drive",
@@ -613,7 +638,7 @@ internal static class MachineCatalog
             {
                 string player = kind switch
                 {
-                    "pet" or "vic20" or "c64" => "the Datasette, with PLAY down",
+                    "pet" or "vic20" or "c64" or "c128" => "the Datasette, with PLAY down",
                     "ti99-4a" => "CS1, played once the console reads it with the motor on",
                     _ => "the cassette player",
                 };
@@ -686,7 +711,8 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
-    ///  one that starts with disks keeps its drives, and an Atari with a cartridge in BASIC's slot keeps BASIC out.
+    ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, and a
+    ///  128 that starts with a .d71 or .g71 keeps the 1571 that reads it.
     /// </summary>
     /// <param name="name">The machine's name, for the message.</param>
     /// <param name="configuration">The configuration.</param>
@@ -703,6 +729,11 @@ internal static class MachineCatalog
         if (choice.Option == "basicCartridge" && !Equals(value, objB: "none") && Text(configuration["cartridge"]) is not null)
         {
             return $"{name} starts with a cartridge in BASIC's slot, so BASIC stays out.";
+        }
+
+        if (choice.Option == "diskModel" && Equals(value, objB: "1541") && StartsWithDoubleSidedDisk(configuration))
+        {
+            return $"{name} starts with a double-sided disk, so it keeps its 1571.";
         }
 
         return null;
@@ -837,6 +868,18 @@ internal static class MachineCatalog
         }
 
         return changed;
+    }
+
+    /// <summary>
+    ///  Gets whether a launch configuration starts with a double-sided 1571 disk, a .d71 or .g71, in a drive.
+    /// </summary>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>True when it names one.</returns>
+    internal static bool StartsWithDoubleSidedDisk(JsonObject configuration)
+    {
+        if (configuration["disks"] is not JsonArray disks) { return false; }
+
+        return disks.Select(Text).Any(path => path is not null && Path.GetExtension(path).ToLowerInvariant() is ".d71" or ".g71");
     }
 
     /// <summary>

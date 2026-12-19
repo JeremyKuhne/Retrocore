@@ -64,9 +64,9 @@ internal static class MediaLibraries
     }
 
     /// <summary>
-    ///  Gets whether a write to a file would go into a read-only library: the file is in one, or a link on its way
-    ///  leads into one, as an image write follows links. It reads the links, so it is for a load or a write, not a
-    ///  drive's state.
+    ///  Gets whether a write to a file would go into a read-only library: the file is in one, or a link on its way, to
+    ///  the file or to a folder, leads into one. It reads the links, so it is for a load or a write, not a drive's
+    ///  state.
     /// </summary>
     /// <param name="path">The file's full path.</param>
     /// <returns>True when it would.</returns>
@@ -290,12 +290,12 @@ internal static class MediaLibraries
                 Path.TrimEndingDirectorySeparator(folder),
                 LaunchMedia.PathComparison));
 
-    // A path with every link on its way followed, as an image write follows them, or null when they cannot be read.
+    // A path with every link on its way followed, to the file and its folders, or null when they cannot be read.
     private static string? Resolved(string path)
     {
         try
         {
-            return ImageWriter.Resolve(path);
+            return ImageWriter.ResolveFully(path);
         }
         catch (Exception exception) when (exception is IOException
             or UnauthorizedAccessException

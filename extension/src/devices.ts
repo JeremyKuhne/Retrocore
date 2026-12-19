@@ -111,6 +111,7 @@ const screens: Record<string, string> = {
     pet: "trs80-model1",
     vic20: "coco",
     c64: "coco",
+    c128: "coco",
     kaypro2: "apple2",
     lisa: "trs80-model1",
     colecovision: "coco",
@@ -127,11 +128,11 @@ export function mediumOf(device: Device): "tape" | "disk" | "cartridge" {
 }
 
 /**
- * The files a device's Insert offers: its formats, and on a PET, VIC-20 or 64 a .prg too, which goes in as the tape
+ * The files a device's Insert offers: its formats, and on a PET, VIC-20, 64 or 128 a .prg too, which goes in as the tape
  * SAVE writes.
  */
 export function insertFormats(device: Device, machine: unknown): string[] {
-    return (machine === "pet" || machine === "vic20" || machine === "c64") && device.kind === "tapeDrive" && !device.formats.includes("prg") ? [...device.formats, "prg"] : device.formats;
+    return ["pet", "vic20", "c64", "c128"].includes(String(machine)) && device.kind === "tapeDrive" && !device.formats.includes("prg") ? [...device.formats, "prg"] : device.formats;
 }
 
 /**

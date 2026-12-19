@@ -24,6 +24,13 @@ internal sealed partial class C128DebugTarget
     // STX ERRNUM's opcode, which checks that ErrorRecorded is where NERROR records the error.
     private const byte StxAbsoluteOpcode = 0x8E;
 
+    // BASIC 7.0's program start, without a graphics screen and with one, TXTTAB, which holds where the program starts
+    // now, and TEXT_TOP, where it ends.
+    private const int BasicStart = 0x1C01;
+    private const int GraphicsBasicStart = 0x4001;
+    private const int ProgramStart = 0x2D;
+    private const int ProgramEnd = 0x1210;
+
     // A RAM bank 1 address, in the machine's RAM.
     private const int BankOne = 0x10000;
 

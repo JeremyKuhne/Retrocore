@@ -1028,7 +1028,8 @@ internal sealed class MachineSession : DisposableBase
     }
 
     // Builds the machine again. It keeps the old one's display and sound, as the panel keeps them across sessions:
-    // its monitor and sound mode where it offers them, unless the setting just changed is that one.
+    // its monitor and sound mode where it offers them, and which of its displays it shows, unless the setting just
+    // changed is that one.
     //
     // The old machine lets go of the recovery journal first, keeping its changed disks and tapes in it, for the new one
     // to open: emptied, when forget says the old machine's changes are to go, or as between leaves it, which decides for
@@ -1119,6 +1120,13 @@ internal sealed class MachineSession : DisposableBase
         after.Speed = before.Speed;
         after.Volume = before.Volume;
         if (changed != "monitor" && after.Screens.Contains(before.Screen)) { after.Screen = before.Screen; }
+
+        // The display shown stays, unless the change was the one the machine starts on.
+        if (changed != "display" && after.Displays.SequenceEqual(before.Displays))
+        {
+            after.ShownDisplay = before.ShownDisplay;
+        }
+
         if (changed != "sound")
         {
             string mode = before.SoundMode;

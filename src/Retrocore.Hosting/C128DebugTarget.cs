@@ -66,6 +66,7 @@ internal sealed partial class C128DebugTarget
     private readonly C128Machine _machine;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
+    private IDisplay[]? _displays;
 
     // A key that types no character, held down until the 1 MHz cycle count reaches the release.
     private int _held;
@@ -385,8 +386,26 @@ internal sealed partial class C128DebugTarget
     {
         ["machine"] = DebugMachines.C128,
         ["standard"] = "ntsc",
+        ["startDisplay"] = StartDisplayId,
         ["cycles"] = CycleCount
     };
+
+    /// <inheritdoc/>
+    public override string DisplayName => "40 columns";
+
+    /// <summary>
+    ///  Gets the 128's displays: the VIC-IIe's 40-column picture, the main one, and the VDC's 80-column one.
+    /// </summary>
+    public override IReadOnlyList<IDisplay> Displays => _displays ??= [new TargetDisplay(this), new C128VdcDisplay(_machine.Vdc)];
+
+    /// <inheritdoc/>
+    public override IDisplay StartDisplay => Displays.First(display => display.Id == StartDisplayId);
+
+    /// <summary>
+    ///  Gets the id of the display to show first: <c>vdc</c> when the launch's <c>display</c> was <c>80</c>, which
+    ///  started the machine with the 40/80 DISPLAY key down, else <c>main</c>.
+    /// </summary>
+    internal string StartDisplayId { get; set; } = "main";
 
     /// <inheritdoc cref="IDisplay.State"/>
     public override JsonObject ScreenState() => new()

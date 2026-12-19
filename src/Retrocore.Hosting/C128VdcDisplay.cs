@@ -113,8 +113,8 @@ internal sealed class C128VdcDisplay(C128Vdc vdc) : IDisplay
     }
 
     /// <summary>
-    ///  Reads the VDC's <c>visibleText</c>: its rows as screen codes of the upper-case set, as BASIC's editor writes
-    ///  them.
+    ///  Reads the VDC's <c>visibleText</c>: its rows as the characters their glyphs draw, so BASIC's screen codes and
+    ///  CP/M's ASCII both read as text.
     /// </summary>
     /// <param name="surface">The requested text surface.</param>
     /// <returns>The VDC's text, or null for any other surface.</returns>

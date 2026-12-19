@@ -487,9 +487,10 @@ internal sealed partial class C128DebugTarget
     ];
 
     /// <summary>
-    ///  Gets whether BASIC's 40-column screen shows its READY prompt on a line of its own.
+    ///  Gets whether BASIC's 40-column screen shows its READY prompt on a line of its own, in either case.
     /// </summary>
-    internal bool ShowsReady => _machine.ReadTextScreen().Any(line => line.TrimEnd() == "READY.");
+    internal bool ShowsReady =>
+        _machine.ReadTextScreen().Any(line => line.TrimEnd().Equals("READY.", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     ///  Lets go of the key held down once it has been held long enough.

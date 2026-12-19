@@ -1550,13 +1550,20 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   panel), and a monitor choice (`ShowOn`) reaches every display that offers it. Snapshots and text reads use
   `IDebugTarget.StartDisplay`. Until the VDC is programmed its picture is a blank 640x200. The VDC's text rows are
   screen codes as BASIC writes them; CP/M's ASCII screen reads as them too (`C128Vdc.ReadTextScreen(ascii: true)` is
-  not chosen automatically yet).
+  not chosen automatically yet; fixed by the follow-up below).
 - D6d-3, **built**: [`docs/C128.md`](../C128.md), and `tools/Test-C128Dap.mjs` in CI: READY with the VDC as a
   second display, a breakpoint on the kernal source's `IRQ`, a launch on 80 columns whose text reads follow the VDC, a
   breakpoint at `kernal64:0xEA31` after GO64, and, where MAME's `c128_flop` list is cached, one at CP/M's BDOS entry
   (`z80:0x0005`). With `Test-C128BasicDap.mjs`'s BASIC line breakpoints and
   `C128DebugTargetTests.BreakpointsInTheRomSourcesStop`'s BASIC 7.0 ROM breakpoint, D6's done criteria are met, the
   CP/M one where the media is cached (not in CI; `C128DebugTargetTests.BreakpointInCpmStops` stops at BDOS with it locally).
+- D6 follow-up, **built**: text reads follow what the screens draw. The VDC reads each cell's glyph from its RAM
+  against the character ROM's 128 sets (`C128Vdc.KnowGlyphs`), so CP/M's ASCII-ordered font and BASIC's lower case
+  read as text without knowing which program wrote the screen (`C128CpmTests` finds CP/M's mixed-case banners on both
+  screens); a glyph that isn't the ROM's (a redefined one, or before a font is loaded) reads as a space. The 40-column
+  screen reads in the lower-case set when the VIC-IIe's character base is the ROM's lower-case half (`$1800`), as
+  after `CHR$(14)` and in CP/M; a font in RAM or a cartridge (DEAD TEST's) still reads as screen codes of the
+  upper-case set. `C128MachineTests.LowerCaseReadsAsLowerCase` covers both screens.
 
 ## Performance
 

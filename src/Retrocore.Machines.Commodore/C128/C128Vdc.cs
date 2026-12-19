@@ -103,6 +103,9 @@ internal sealed class C128Vdc
     // The byte last written to R31, which a block write repeats; R31's reads return the location the chip read last.
     private byte _written;
 
+    // The character ROM's glyphs by their 8 scan lines (little-endian), from KnowGlyphs.
+    private Dictionary<ulong, char>? _glyphs;
+
     /// <summary>
     ///  Creates the VDC at power-on.
     /// </summary>
@@ -233,24 +236,82 @@ internal sealed class C128Vdc
     }
 
     /// <summary>
-    ///  Reads the displayed text as characters: the pointers from R12/R13 as screen codes, <c>$00-$1F</c> as
-    ///  <c>@A-Z[£]↑←</c> (£ as <c>\</c> and the arrows as <c>^</c> and <c>_</c>), <c>$20-$3F</c> as themselves,
-    ///  <c>$80-$FF</c> as their <c>$00-$7F</c> codes, and the rest as spaces, as the kernal's character set draws them;
-    ///  or as ASCII, as CP/M's BIOS writes it: <c>$20-$7E</c> as themselves and the rest as spaces.
+    ///  Teaches <see cref="ReadTextScreen"/> the character ROM's glyphs, so that it reads each character by what its
+    ///  glyph in the VDC's RAM draws rather than by its pointer.
     /// </summary>
-    /// <param name="ascii">Whether to read the pointers as ASCII.</param>
+    /// <remarks>
+    ///  <para>
+    ///   The kernal copies the character ROM's 128 sets into the VDC's RAM, upper case first and lower case as the
+    ///   alternate set, so its pointers are screen codes; CP/M's BIOS loads the same glyphs in ASCII order. Reading the
+    ///   glyph a cell draws reads both, and BASIC's lower case, without knowing which program wrote the screen.
+    ///  </para>
+    /// </remarks>
+    /// <param name="sets">
+    ///  The upper- and lower-case sets, 512 glyphs of 8 bytes: each set's 128 characters, then their reversals.
+    /// </param>
+    public void KnowGlyphs(ReadOnlySpan<byte> sets)
+    {
+        Dictionary<ulong, char> glyphs = [];
+        for (int glyph = 0; glyph < sets.Length / 8; glyph++)
+        {
+            // Each set is 128 glyphs and their 128 reversals; a reversed glyph reads as its character.
+            bool lowerCase = (glyph & 0x100) != 0;
+            char character = Character(glyph & 0x7F, lowerCase);
+            glyphs.TryAdd(BitConverter.ToUInt64(sets.Slice(glyph * 8, 8)), character);
+        }
+
+        _glyphs = glyphs;
+    }
+
+    /// <summary>
+    ///  Reads the displayed text as characters. With the glyphs from <see cref="KnowGlyphs"/>, each cell reads as the
+    ///  character its glyph draws (from the set and alternate set at R28, as <see cref="Render"/> picks them, reversed
+    ///  or not), and a glyph that is none of the ROM's, such as one a program redefined or one not yet loaded, as a
+    ///  space. Without them the pointers from R12/R13 read as screen codes, <c>$00-$1F</c> as <c>@A-Z[£]↑←</c> (£ as
+    ///  <c>\</c> and the arrows as <c>^</c> and <c>_</c>), <c>$20-$3F</c> as themselves, <c>$80-$FF</c> as their
+    ///  <c>$00-$7F</c> codes, and the rest as spaces. In bitmap mode (R25 bit 7) there is no text: every row is spaces.
+    /// </summary>
     /// <returns>The displayed rows.</returns>
-    public string[] ReadTextScreen(bool ascii = false)
+    public string[] ReadTextScreen()
     {
         string[] lines = new string[Rows];
         char[] line = new char[Columns];
         int stride = Columns + _registers[27];
+        bool attributes = (_registers[25] & 0x40) != 0;
+        bool tall = (_registers[9] & 0x1F) > 15;
+        int characterSet = tall ? (_registers[28] & 0xC0) << 8 : (_registers[28] & 0xE0) << 8;
+        int characterBytes = tall ? 32 : 16;
+        if ((_registers[25] & 0x80) != 0)
+        {
+            Array.Fill(lines, new string(' ', Columns));
+            return lines;
+        }
+
         for (int row = 0; row < Rows; row++)
         {
             for (int column = 0; column < Columns; column++)
             {
-                int code = _ram[(DisplayStart + (row * stride) + column) & AddressMask];
-                line[column] = ascii ? Ascii(code) : Character(code & 0x7F, lowerCase: false);
+                int cell = (row * stride) + column;
+                int character = _ram[(DisplayStart + cell) & AddressMask];
+                if (_glyphs is null)
+                {
+                    line[column] = Character(character & 0x7F, lowerCase: false);
+                    continue;
+                }
+
+                if (attributes && (_ram[(AttributeStart + cell) & AddressMask] & 0x80) != 0)
+                {
+                    character += 256;
+                }
+
+                ulong glyph = 0;
+                int address = characterSet + (character * characterBytes);
+                for (int scan = 0; scan < 8; scan++)
+                {
+                    glyph |= (ulong)_ram[(address + scan) & AddressMask] << (scan * 8);
+                }
+
+                line[column] = _glyphs.GetValueOrDefault(glyph, ' ');
             }
 
             lines[row] = new string(line);
@@ -258,9 +319,6 @@ internal sealed class C128Vdc
 
         return lines;
     }
-
-    // A pointer as CP/M's BIOS writes it: printable ASCII as itself, the rest as a space.
-    private static char Ascii(int code) => code is >= 0x20 and < 0x7F ? (char)code : ' ';
 
     /// <summary>
     ///  Reads a screen code, <c>$00-$7F</c>, as a character of the upper-case set (see <see cref="ReadTextScreen"/>)

@@ -53,7 +53,7 @@ DCAT_OPENED:
     JSR _CHKIN
     LDY #3
 
-;; Reads Y little-endian words and keeps the last in T4: 3 for the first entry (load address, link, block count), 2
+;; Reads Y little-endian words and keeps the last in T4: 3 for the first entry (load address, link, drive number), 2
 ;; for each later one (link, block count).
 DCAT3:
     STY T3
@@ -103,7 +103,7 @@ DCAT10:
     CLC
     JMP K_CLOSE
 
-;; Runs DOPEN #lfn,"name"[,Ddrive][,Uunit][,Lreclen or W][,@]. The file number and name are required; it takes a free
+;; Runs DOPEN #lfn,"name"[,Ddrive][,Uunit][,Lreclen or W]. The file number and name are required; it takes a free
 ;; secondary address from FNDSCA and sends "[@]d:name" (sequential read), or with W or L the longer form "d:name,W,S"
 ;; or "d:name,L,"+length.
 DOPEN:
@@ -132,7 +132,7 @@ APPEND:
 ;; from the open is reported through DOPEN_PATCH. In -02 the code was SEC and JMP K_CLOSE, which never reported an
 ;; open error such as FILE OPEN for a file number already in use, and called CLOSE with whatever OPEN left in A
 ;; (release note 16).
-;; In: A = number of template items, Y = template offset (FOPN or FAPN)
+;; In: X = number of template items, Y = template offset (FOPN or FAPN)
 DOP2:
     TXA
     JSR SENDP
@@ -168,7 +168,7 @@ FSCA20:
     JMP ERROR
 
 ;; Runs DCLOSE [#lfn][,Uunit]: clears the cached disk status, then closes the one logical file given, or every file
-;; open on the unit (default 8). If both are given the file number wins and the unit is ignored (release note 20).
+;; open on the unit (default 8). If both are given the file number wins and the unit is ignored.
 DCLOSE:
     LDA #$F3
     JSR DOSPRS
@@ -223,8 +223,8 @@ DLOAD:
     JMP CLD10
 
 ;; Runs BSAVE "[@]name"[,Ddrive][,Uunit][,Bbank],Pstart TO Pend: saves memory from start up to but not including end
-;; in the given bank (default the BANK setting). Both addresses are required, and end must be above start, or ILLEGAL
-;; QUANTITY.
+;; in the given bank (default the BANK setting). Both addresses are required (SYNTAX ERROR without them), and end must
+;; be above start (ILLEGAL QUANTITY).
 BSAVE:
     LDA #$66
     LDX #$F8
@@ -559,7 +559,8 @@ DOPEN_PATCH_ERROR:
 DOSTBL:
     .byte $FF,$FF,$FF,$FF,DOSLFN,8,$6F
 
-;; Disk parameter parser entry that allows every parameter: callers check what they need with the CHK routines.
+;; Disk parameter parser entry that forbids the bank, start and end address parameters (it goes on into DOSPRS's LDX
+;; #$FF); callers check the rest with the CHK routines.
 DOSPAR:
     LDA #0
 
@@ -570,10 +571,10 @@ DOSPRS:
 
 ;; The disk command parser. It clears the DOS work area, loads the defaults from DOSTBL and the bank from
 ;; CURRENT_BANK, then parses the statement's parameters: #lfn, W, L reclen, R (ignored), D drive, U unit, ON U/ON B, B
-;; bank, P start, I id, a filename in quotes or parentheses, and after TO or a second comma a second drive, unit and
-;; filename or the end address P. Each parameter sets a bit in PARSTS (1 name 1, 2 name 2, 4 lfn, 8 unit, $10 drive 1,
-;; $20 drive 2, $40 record length, $80 "@" replace) or PARSTX (1 bank, 2 start, 4 end). A repeated parameter or one in
-;; the forbidden masks gives SYNTAX ERROR.
+;; bank, P start, I id, a filename in quotes or parentheses, and after TO a second drive, unit and filename or the end
+;; address P. Each parameter sets a bit in PARSTS (1 name 1, 2 name 2, 4 lfn, 8 unit, $10 drive 1, $20 drive 2, $40
+;; record length, $80 "@" replace) or PARSTX (1 bank, 2 start, 4 end). A repeated parameter or one in the forbidden
+;; masks gives SYNTAX ERROR.
 ;; In: A = PARSTS bits to forbid, X = PARSTX bits to forbid
 ;; Out: A = PARSTS, X = PARSTX
 DOSPRX:
@@ -903,7 +904,7 @@ SNER:
 
 ;; Evaluates a filename string expression. An empty string gives MISSING FILE NAME. A leading "@" is removed and sets
 ;; PARSTS bit $80. A name longer than 16 characters gives STRING TOO LONG, even when the extra characters are a file
-;; type suffix such as ",P" that the drive would accept (release note 19).
+;; type suffix such as ",P" that the drive would accept.
 ;; In: A = PARSTS bit for this name (1 or 2), for the repeat check
 ;; Out: A = length, X = address low, Y = address high (the string is in bank 1)
 NEWNAM:

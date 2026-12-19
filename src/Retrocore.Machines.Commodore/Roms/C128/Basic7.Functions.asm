@@ -34,7 +34,7 @@ FRE_BANK0:
     SBC #5
     STA FACOV
 
-;; Inner loop of the hidden designers' credits printer, whose real entry is $8020 (the STA ARISGN two bytes before
+;; Inner loop of the hidden designers' credits printer, whose real entry is $8020 (the STA ARISGN eight bytes before
 ;; this label), reached by SYS 32800,123,45,6. With those register values it XOR-decodes ENCODED_MESSAGE (each byte
 ;; XORed with A=123 and a counter starting at Y-5=1, starting from $AE37+X=$AE64) and prints each character with BSOUT
 ;; ($FFD2) until a byte decodes to 0. The text is a clear screen, then "Brought to you by..." followed by the software

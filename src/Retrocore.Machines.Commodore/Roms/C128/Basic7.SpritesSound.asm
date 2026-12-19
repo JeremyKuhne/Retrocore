@@ -317,10 +317,10 @@ SPRCOR_ABSOLUTE:
 SPRCOR_SET_FLAG:
     ROR NUMCNT
 
-;; Tail of SPRCOR that evaluates a numeric expression and converts it with GETSAD to a signed 16-bit value (-32768 to
-;; 65535 accepted). In -04 CORDSB (the graphics commands' coordinate reader) also calls it. In -02 CORDSB used GETWRD
-;; instead, so negative relative coordinates in LOCATE, DRAW, PAINT, BOX, CIRCLE, GSHAPE and SSHAPE gave ILLEGAL
-;; QUANTITY (release note 15); MOVSPR already worked.
+;; Tail of SPRCOR that evaluates a numeric expression and converts it with GETSAD to a signed 16-bit value (any value
+;; of magnitude below 65536 accepted). In -04 CORDSB (the graphics commands' coordinate reader) also calls it. In -02
+;; CORDSB used GETWRD instead, so negative relative coordinates in LOCATE, DRAW, PAINT, BOX, CIRCLE, GSHAPE and SSHAPE
+;; gave ILLEGAL QUANTITY (release note 15); MOVSPR already worked.
 ;; Out: Y = low byte, A = high byte, POKER = same
 CORDSB_PATCH:
     JSR FRMNUM
@@ -513,7 +513,7 @@ SET_ENVELOPE_1:
     JMP CLEAR_FLAG
 
 ;; Digit handler for PLAY's U command (and for a bare digit): converts 0-9 to a SID volume 0-15 through VOLTAB and
-;; stores it in both FILTERS copies and in $D418.
+;; stores it in FILTERS+3 and, merged with FILTERS+4's filter bits (which keep their old volume), in $D418.
 ;; In: A = digit value 0-9
 SET_VOLUME:
     TAX
@@ -1503,7 +1503,7 @@ DEF100:
     LDY #63
     LDA #0
 
-;; SPRDEF: loop that zeroes the 63 sprite bytes.
+;; SPRDEF: loop that zeroes the sprite's 64 bytes.
 DEF102:
     STA (FORPNT),Y
     DEY

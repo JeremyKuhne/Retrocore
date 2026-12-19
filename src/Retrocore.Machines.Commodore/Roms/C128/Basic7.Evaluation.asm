@@ -40,7 +40,7 @@ CHKERR:
     LDX #ERRTM
     .byte $2C
 
-;; Reports ?FORMULA TOO COMPLEX ERROR; FRMEVL comes here when recursion has left too little system stack.
+;; Reports ?FORMULA TOO COMPLEX ERROR; LPOPER comes here when recursion has left too little system stack.
 STERR:
     LDX #ERRST
     JMP ERROR
@@ -368,8 +368,8 @@ GONPRC:
 
 ;; EVAL's handler for a name: finds the variable with PTRGET and loads its value. A string variable leaves its
 ;; descriptor pointer in FACMO; numbers are loaded into FAC1 (integers are floated). The reserved variables TI$, DS$,
-;; TI, ST, DS, ER and EL are recognised when PTRGET returned the pointer to ZERO (an undefined name) and are computed
-;; here instead. On exit: FAC1 or FACMO/FACMO+1 = descriptor pointer, VALTYP.
+;; TI, ST, DS, ER and EL are computed here instead: DS$ by its name alone, the others when PTRGET returned the pointer
+;; to ZERO (an undefined name). On exit: FAC1 or FACMO/FACMO+1 = descriptor pointer, VALTYP.
 IS_VARIABLE:
     JSR PTRGET
 
@@ -876,8 +876,8 @@ FINPTR_SET_VARPNT:
     STY VARPNT+1
     RTS
 
-;; Block transfer upward in RAM bank 1: after checking room with REASON (which also sets STREND to A/Y), moves the
-;; bytes from LOWTR up to HIGHTR-1 so that they end just below HIGHDS, copying from the top down.
+;; Block transfer upward in RAM bank 1: after checking room with REASON and setting STREND to A/Y, moves the bytes
+;; from LOWTR up to HIGHTR-1 so that they end just below HIGHDS, copying from the top down.
 ;; In: LOWTR = start, HIGHTR = end + 1 of the block, HIGHDS = new end + 1, A/Y = new top of storage for REASON
 ;; Out: HIGHDS = new start - 256 (callers add one page back), STREND = A/Y
 BLTU:

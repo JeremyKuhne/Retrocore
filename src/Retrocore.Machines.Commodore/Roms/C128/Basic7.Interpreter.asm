@@ -157,9 +157,9 @@ INIT_STORAGE_CLEAR_SPRITES:
     JMP SCRTCH
 
 ;; Resets the sound state: default note length (NTIME), octave 4, tempo 16, gate bits of the three SID voice control
-;; registers cleared, two FILTERS bytes and the SID volume register set to $0F, the ten envelope presets and pulse
-;; widths copied from ROM, all voices marked free, and envelope 0 assigned to voices 2, 1 and 0. Ends with VOICE = 0.
-;; Only those SID registers are written, not all of them as M128 says.
+;; registers cleared, two FILTERS bytes and the SID volume register set to $0F, the ten envelope presets and the pulse
+;; width high bytes copied from ROM, all voices marked free, and envelope 0 assigned to voices 2, 1 and 0. Ends with
+;; VOICE = 0. Only those SID registers are written, not all of them as M128 says.
 INIT_VOICES:
     LDA #<(BEATS/4)
     LDY #>(BEATS/4)
@@ -449,7 +449,7 @@ INDIN1:
     JMP INDSUB_RAM0
 
 ;; Tokenizes the line at TXTPTR in place, through the ICRNCH vector (default NCRNCH). Called by MAIN for every line
-;; typed and by the disk and RENUMBER code.
+;; typed and through the JCRUNCH jump table entry.
 ;; In: TXTPTR = first character of the line (zero-terminated)
 ;; Out: TXTPTR unchanged, Y = length of the tokenized line including its terminating 0
 CRUNCH:
@@ -796,7 +796,8 @@ RESLST:
     .byte 0
 
 ;; Keywords of the $FE extended statement tokens, from BANK ($02) to SLOW ($26). The entries for $20 and $22 are a
-;; lone shifted space, which can never match because CRUNCH deletes shifted spaces before looking keywords up.
+;; lone shifted space, which can never match a typed line, since CHRGET skips spaces; they keep the token values $20
+;; (a space) and $22 (a quote) from being used.
 ESC_CMD_LST:
     .byte "BAN",'K'+$80
     .byte "FILTE",'R'+$80
@@ -1959,9 +1960,8 @@ ALINE2:
 GOMAIN:
     JMP MAIN
 
-;; Rebuilds the link field of every program line in bank 0 by scanning each line for its terminating 0, and on
-;; reaching the end sets TEXT_TOP to just past the closing double-zero link.
-;; Out: TEXT_TOP = end of program
+;; Rebuilds the link field of every program line in bank 0 by scanning each line for its terminating 0, and stops at
+;; the closing double-zero link; it does not set TEXT_TOP (callers use FIXLNK for that).
 LNKPRG:
     LDA TXTTAB
     LDY TXTTAB+1

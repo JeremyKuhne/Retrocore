@@ -287,7 +287,7 @@ GRBPNT = $50
 TEMPF3 = $50
 ;; Pointer to a string descriptor being worked on.
 DSCPNT = $52
-;; Flags for LIST: whether HELP is highlighting the error position and whether a listing is in progress.
+;; Flags for LIST: bit 7 set while HELP is listing the line with the error highlighted.
 HELPER = $55
 ;; JMP opcode followed by a two-byte address ($57-$58), built at run time to dispatch to a function routine.
 JMPER = $56
@@ -493,7 +493,7 @@ ONEFUN = $B4
 ;; Kernal's current device number.
 ;; Also: FA (M128)
 _FA = $BA
-;; TABLD template code $C2: send the secondary address (channel) DOSSA.
+;; TABLD template code $C2: send the secondary address (channel) in DOSSA_TEMP.
 XSCA = $C2
 ;; Token of LEFT$, $C8.
 LEFTTK = $C8
@@ -583,8 +583,8 @@ FCLR = $FF
 LOFBUF = $FF
 ;; Token of the pi character, $FF, which evaluates as the constant pi.
 PI = $FF
-;; Work buffer at the bottom of the stack page: the number-to-text output buffer, and where DOS statements build a
-;; filename (16 bytes).
+;; Work buffer at the bottom of the stack page: the number-to-text output buffer; the DOS statements clear it with
+;; their work area (they build filenames in SAVRAM).
 FBUFFR = $0100
 ;; Loop counter used while the DOS command string is built.
 XCNT = $0110
@@ -758,7 +758,8 @@ _RESTART_VECTOR = $0A00
 ;; Kernal's video standard flag: $FF for PAL, $00 for NTSC.
 ;; Also: PALNTS (M128)
 _PAL_NTSC = $0A03
-;; Kernal initialization status byte; BASIC sets bit 0 at cold start, and bit 7 lets BASIC's IRQ routine run.
+;; Kernal initialization status byte; BASIC sets bit 0 at cold start, which makes the kernal's IRQ handler call
+;; BASIC's.
 ;; Also: INIT_STATUS (M128)
 _INIT_STATUS = $0A04
 ;; Kernal's three-byte countdown timer (jiffies), which SLEEP loads and waits on.
@@ -897,7 +898,7 @@ TRCFLG = $116F
 RENUM_TMP_1 = $1170
 ;; RENUMBER: increment.
 RENUM_TMP_2 = $1172
-;; CATALOG: count of bytes left to read in a directory line header.
+;; CATALOG: count of words left to read in a directory entry's header.
 T3 = $1174
 ;; CATALOG: two bytes read from the directory (the block count printed for each entry).
 T4 = $1175

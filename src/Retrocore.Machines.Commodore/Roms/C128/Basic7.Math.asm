@@ -454,7 +454,7 @@ FMULTT_MULTIPLY:
 ;; byte is zero. -02 set carry before that shortcut so the shift was always exactly eight bits (its fix for the old
 ;; double-zero bug), which release note 17 says gave small errors such as 2^15 = 32768.0001. -04 removed the SEC (the
 ;; byte is a NOP) and routes FACOV and FACMOH around this routine instead. In -04 a nine-bit shift can still happen
-;; when FACOV is non-zero and FACLO and FACMO are both zero, an error of under one unit in the last mantissa bit.
+;; when FACLO and FACMO are both zero, an error of under one unit in the last mantissa bit.
 ;; In: A = multiplier byte, carry (used by MULSHF when A = 0)
 MLTPLY:
     BNE MLTPL1
@@ -994,7 +994,7 @@ FCOMPD:
 ;; Converts FAC1 to a 32-bit two's-complement integer in FACHO..FACLO (FACHO most significant), rounding down toward
 ;; minus infinity; FACEXP is left as it was. No range check is made.
 ;; In: FAC1
-;; Out: FACHO..FACLO = integer, BITS = 0
+;; Out: FACHO..FACLO = integer (BITS = 0 too, except for a zero FAC1)
 QINT:
     LDA FACEXP
     BEQ CLRFAC
@@ -1065,7 +1065,7 @@ INTRTS:
 ;; (a negative one that large just gives 0).
 ;; In: A = first character, carry = clear if it is a digit (as CHRGET returns), X = 0 to read program text through
 ;; CHRGET or non-zero to read bank 1 at INDEX1
-;; Out: FAC1 = value, A = first character after the number
+;; Out: FAC1 = value
 FIN:
     STX FIN_BANK
     LDY #0
@@ -2359,9 +2359,9 @@ SIN3:
     LDY #>SINCON
     JMP POLYX
 
-;; TAN function: saves the angle, computes its sine with SIN, then reuses the reduced argument that SIN left in TEMPF1
-;; to get the cosine through COSC, and divides. ?DIVISION BY ZERO ERROR where the cosine is exactly zero. Uses TEMPF1,
-;; TEMPF3 and TANSGN.
+;; TAN function: computes the sine with SIN, then reuses the reduced argument that SIN left in TEMPF1 to get the
+;; cosine through COSC, and divides. ?DIVISION BY ZERO ERROR where the cosine is exactly zero. Uses TEMPF1, TEMPF3 and
+;; TANSGN.
 ;; In: FAC1 = angle in radians
 ;; Out: FAC1
 TAN:
@@ -2747,7 +2747,7 @@ ITY:
 NOS1:
     INC VN
 
-;; Moves the decimal point one place right, raising the exponent.
+;; Moves the decimal point one place right, lowering the exponent.
 NOS4:
     JSR EADO
     DEC HULP
@@ -2766,7 +2766,7 @@ DECY:
 INZ:
     INC Z_P_TEMP_1
 
-;; Moves the decimal point one place left, lowering the exponent.
+;; Moves the decimal point one place left, raising the exponent.
 INZ2:
     LDA #$80
 
@@ -2793,14 +2793,14 @@ SEXP:
     CPX UEXP
     RTS
 
-;; Raises the exponent of the number being formatted by one.
+;; Lowers the exponent of the number being formatted by one.
 EADO:
     LDA #0
 
 ;; Changes the two-digit exponent kept after UEXP in FBUFFR by one, up or down according to A and the exponent sign
 ;; USGN (always down while ETOF is set, when E notation is being turned into fixed notation); ?OVERFLOW ERROR past 99.
-;; When a negative exponent passes zero the sign is flipped and the exponent becomes 01.
-;; In: A = 0 to raise the value of the exponent, $80 to lower it
+;; When the exponent passes zero the sign is flipped and the exponent becomes 01.
+;; In: A = 0 to lower the value of the exponent, $80 to raise it
 EADJ:
     LDX UEXP
     INX
@@ -2979,7 +2979,7 @@ AFRM:
     LDA PUCOMA
     JMP OUT
 
-;; Prints the fill character (blank or *) in the field.
+;; Prints the fill character (PUFILL, a blank unless PUDEF changed it) in the field.
 BOUT:
     LDA BLFD
     JMP OUT

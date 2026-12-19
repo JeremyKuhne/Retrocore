@@ -901,13 +901,13 @@ DRAW_PLOT_ONLY:
     JSR GPLOT
     JMP DRAW_NEXT
 
-;; Runs CHAR [source],column,row[,string$][,reverse]: on the 40- or 80-column text screen (GRAPHIC mode 0 or 5) it
-;; moves the cursor within the window and prints the string, bracketed by RVS ON/OFF when reverse is odd; on a bitmap
-;; it draws the characters from the character ROM. The text limits come from SCRORG; on the bitmap the checks accept
-;; column 40 and row 25, one more than the screen has, and row 25 would read past the 25-entry line tables (seems to
-;; be an oversight). In REVISION = 2 the cursor was set through the Kernal PLOT and the RVS codes printed without the
-;; I/O block in context, which wrote to RAM at $D600/$D601 (release note 4). Called through the statement dispatch
-;; table.
+;; Runs CHAR [source],column,row[,string$][,reverse]: on the text screen (when _GRAPHM has no bitmap bit, so GRAPHIC 5
+;; after a bitmap mode still draws on the bitmap) it moves the cursor within the window and prints the string,
+;; bracketed by RVS ON/OFF when reverse is odd; on a bitmap it draws the characters from the character ROM. The text
+;; limits come from SCRORG; on the bitmap the checks accept column 40 and row 25, one more than the screen has, and
+;; row 25 would read past the 25-entry line tables (seems to be an oversight). In REVISION = 2 the cursor was set
+;; through the Kernal PLOT and the RVS codes printed without the I/O block in context, which wrote to RAM at
+;; $D600/$D601 (release note 4). Called through the statement dispatch table.
 CHAR:
     JSR INCOLR
     LDX #LLEN+1
@@ -1362,7 +1362,8 @@ SCNCLR_1:
 
 ;; Clears for GRAPHIC mode 0-4: mode 0 clears the 40-column text screen; bitmap modes require an allocated graphics
 ;; area, clear the 40-column text screen and put its cursor on the split line in split modes, fill the second colour
-;; RAM bank with multicolor 2 in multicolor modes, clear the bitmap with CLEAR_GRAPHICS and home the pixel cursor.
+;; RAM bank with multicolor 2 in modes 2 and 3 (the split multicolor mode 4 skips it: the test is bit 1 of the mode),
+;; clear the bitmap with CLEAR_GRAPHICS and home the pixel cursor.
 ;; In: X = mode 0-4
 SCNCLR_2:
     TXA

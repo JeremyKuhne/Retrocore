@@ -28,7 +28,7 @@
 ;; the top of memory (and returns instead of going to READY), PLAY's tuning (with PAL tables), TRAP's string
 ;; temporaries, RSPRITE's and RSPPOS's sprite range, PRINT USING's floating dollar sign, negative relative
 ;; coordinates, DOPEN's and APPEND's error check and the multiply's rounding; it says 1986 at power-on, and adds
-;; copyright notices, signatures and revision bytes at the chips' ends.
+;; copyright notices and signatures at the chips' ends, and sets their revision bytes to 1.
 ;;
 ;; Names follow Commodore's BASIC 7.0 listing (B128), with `$` in a name made `_`; the names Mapping the Commodore 128
 ;; (M128) gives that differ are kept with Also:. The jump table's entries are J and their targets' names. The

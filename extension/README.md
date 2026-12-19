@@ -127,9 +127,9 @@ instructions and microcode, which a project doesn't build, so Start Machine offe
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`; the SDK can't build it yet. It starts bare: its only RAM is the 256-byte scratchpad. A launch's
 `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from `G>6000`,
-8 KB of space per GROM), or `cartridge` alone
-from a `.rpk` package of the standard board; other boards, such as Extended BASIC's paged one and Mini Memory's, come later.
-Typed letters, digits, most SHIFT symbols and FCTN's `{ } [ ]` press its keys; FCTN's
+8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board; other boards, such as
+Extended BASIC's paged one and Mini Memory's, come later. Typed letters, digits, most SHIFT symbols and FCTN's
+`{ } [ ]` press its keys; FCTN's
 editing keys, the SHIFT symbols on 1, 6, 8 and `/`, and the other symbols on the keys' fronts can't be typed yet. Its
 call stack follows `BL` to the `B` that returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and
 LOAD to the `RTWP` that returns from them.

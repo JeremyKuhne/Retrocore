@@ -59,7 +59,7 @@ public class Ti99CartridgePackageTests
 
     /// <summary>
     ///  Packages are refused for a board not read yet, a missing layout or dump, a socket the board doesn't have,
-    ///  a malformed or duplicate layout, a board with no type, and a dump too large for it.
+    ///  a malformed layout or one filling a socket twice, a board with no type, and a dump too large for it.
     /// </summary>
     [TestMethod]
     public void RefusesWhatItCannotRead()

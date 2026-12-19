@@ -544,6 +544,47 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  A target whose entry is a BASIC source boots to that program: DOS 3.3's HELLO, or under ProDOS BASIC.SYSTEM's
+    ///  <c>STARTUP</c>, RUNs it, and it <c>BLOAD</c>s the assembled program and <c>CALL</c>s it. The launch stops at
+    ///  power-on, and what both programs write shows once it continues. Without ProDOS 2.4.3 the <c>prodos</c> case is
+    ///  inconclusive.
+    /// </summary>
+    /// <param name="environment">The target's environment, with its image where it has one.</param>
+    /// <param name="call">The program's load address, in decimal, which the BASIC program calls.</param>
+    [TestMethod]
+    [DataRow("\"environment\": \"dos33\"", 24576)]
+    [DataRow("\"environment\": \"prodos\", \"image\": { \"boot\": \"basic\" }", 8192)]
+    public void BasicEntryLaunchRunsTheBasicProgram(string environment, int call)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "game", "cpu": "6502", "entry": "menu.bas",
+              "sources": ["src/*.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "bin": { "machine": "apple2-iie", {{environment}} } } }
+            """);
+
+        Write("src/main.s", "START:\n    lda #$C8\n    jsr $FDED\n    lda #$C9\n    jsr $FDED\n    rts\n");
+        Write("menu.bas", $"10 PRINT CHR$(4);\"BLOAD GAME\"\n20 PRINT \"MENU:\";\n30 CALL {call}\n40 PRINT \"!\"\n");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject? launched = client.TryRequest("launch", Launch("bin"), out string? failure);
+        if (launched is null)
+        {
+            failure.Should().Contain("ProDOS 2.4.3's disk").And.Contain("was not found by its hash");
+            Assert.Inconclusive($"ProDOS 2.4.3's disk was not found: {failure}");
+        }
+
+        launched["project"]?["basicEntry"]?.GetValue<string>().Should().EndWith("menu.bas");
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        string Screen() => string.Join("\n", (client.Request("retro/display", [])["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>()?.TrimEnd() ?? ""));
+        for (DateTime end = DateTime.UtcNow.AddSeconds(30); !Screen().Contains("MENU:HI!", StringComparison.Ordinal); Thread.Sleep(100))
+        {
+            DateTime.UtcNow.Should().BeBefore(end, $"MENU writes its line around the program's HI:\n{Screen()}");
+        }
+    }
+
+    /// <summary>
     ///  A <c>prodos</c> target on the II Plus keeps its language card in slot 0, which ProDOS runs in, and no target or
     ///  launch gives the Disk II's options, as the launch boots its own disk.
     /// </summary>

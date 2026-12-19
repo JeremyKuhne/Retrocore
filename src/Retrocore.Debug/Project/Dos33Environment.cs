@@ -51,6 +51,9 @@ internal sealed class Dos33Environment : TargetEnvironment
     internal override bool TakesBasic => true;
 
     /// <inheritdoc/>
+    internal override string BasicProgramName(string path) => BasicName(path);
+
+    /// <inheritdoc/>
     internal override bool BuildsImage => true;
 
     /// <inheritdoc/>
@@ -149,9 +152,8 @@ internal sealed class Dos33Environment : TargetEnvironment
         // HELLO is in the machine's own BASIC: Integer BASIC on the Apple II, which has no CHR$, so its Ctrl-D is in
         // the string, as the escape {$84}; the enhanced IIe's AppleSoft, which takes lowercase keywords, or the
         // original's.
-        bool integer = target.Machine.Id == "apple2-ii";
-        BasicDialect applesoft = target.Machine.Id == "apple2-iie-enhanced" ? BasicDialect.AppleSoft : BasicDialect.AppleSoftOriginal;
-        BasicDialect dialect = integer ? BasicDialect.Integer : applesoft;
+        BasicDialect dialect = AppleBasicSources.Dialect(target);
+        bool integer = dialect == BasicDialect.Integer;
         string command = build.Entry == start ? $"BRUN {program}" : $"BLOAD {program}";
         // Integer BASIC's numbers run from -32767 to 32767, so CALL takes an address from $8000 as a negative one, and
         // $8000 itself as the sum Integer BASIC makes of -32767 and -1.
@@ -189,7 +191,7 @@ internal sealed class Dos33Environment : TargetEnvironment
                     $"{target.Project.File}: target {target.Name}: two files on the disk are named {name}, one of them {source}; rename the BASIC source.");
             }
 
-            BasicProgram basic = Basic(target, source, dialect);
+            BasicProgram basic = AppleBasicSources.Read(target, source, dialect);
             files.Add(integer ? DosFile.IntegerBasic(name, basic.ToImage()) : DosFile.AppleSoft(name, basic.ToImage(address: 0x0801)));
         }
 
@@ -247,31 +249,7 @@ internal sealed class Dos33Environment : TargetEnvironment
     /// <returns>The name, or <c>PROGRAM</c> when that does not start with a letter.</returns>
     internal static string BasicName(string path)
     {
-        string file = Path.GetFileName(path);
-        int dot = file.IndexOf('.', StringComparison.Ordinal);
-        return ProgramName(dot < 0 ? file : file[..dot]);
-    }
-
-    // A BASIC source read as the machine's dialect: its extension or pragma may name that dialect but no other. Its
-    // errors fail the build, each as path(line): error: message; its warnings, such as a line out of order, do not
-    // (retrocore --basic check shows them).
-    private static BasicProgram Basic(ProjectTarget target, string path, BasicDialect dialect)
-    {
-        BasicParseResult parsed = BasicProgram.Parse(File.ReadAllText(path), dialect, path);
-        if (parsed.Dialect is { } named && !named.Name.Equals(dialect.Name, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ProjectException(
-                $"{target.Project.File}: target {target.Name}: {path} is {named.Name}, but the {target.Machine.Id}'s BASIC is {dialect.Name}.");
-        }
-
-        if (parsed.Program is { } program) { return program; }
-        List<string> lines = [$"{target.Project.File}: target {target.Name}: {path} does not read as {dialect.Name}:"];
-        foreach (BasicDiagnostic diagnostic in parsed.Diagnostics.Where(diagnostic => diagnostic.Severity == BasicSeverity.Error))
-        {
-            lines.Add($"{path}({diagnostic.Line + 1}): error: {diagnostic.Message}");
-        }
-
-        throw new ProjectException(string.Join(Environment.NewLine, lines));
+        return ProgramName(AppleBasicSources.Stem(path));
     }
 
     // A DOS 3.3 file name: 1 to 30 printable characters from a capital letter, with no comma, which ends a name in a

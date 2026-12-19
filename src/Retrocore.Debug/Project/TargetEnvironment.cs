@@ -38,6 +38,13 @@ internal abstract class TargetEnvironment
     internal virtual bool TakesBasic => false;
 
     /// <summary>
+    ///  Gets the name a BASIC source's program has where the environment puts it, such as on its disk.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>The name; the file's own name where the environment takes no BASIC.</returns>
+    internal virtual string BasicProgramName(string path) => Path.GetFileName(path);
+
+    /// <summary>
     ///  Gets why the environment takes no <c>files</c>, as a phrase that ends a build's error.
     /// </summary>
     internal virtual string NoFiles => $"the '{Name}' environment has no disk to put 'files' on";

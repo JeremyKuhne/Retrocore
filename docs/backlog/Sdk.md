@@ -748,8 +748,10 @@ named for its file up to the first dot. With a BASIC `entry`, `HELLO` `RUN`s it,
 on from there, as the program starts only when BASIC calls it. The BASIC program finds the routines at the addresses the
 memory map gives (`sample/basic-menu` CALLs the load address, where `STARTUP` jumps on); the map does not yet keep the
 BASIC program's own room, its program, variables and strings from `$0801` up and down from HIMEM, which a large program
-or its strings can grow into the routines over, unwatched. The other environments refuse a `basic` source until each
-takes one; of them, `prodos` (BASIC.SYSTEM's `STARTUP`), `basic` on the Commodores, `level2`, `colorbasic` and
+or its strings can grow into the routines over, unwatched. `prodos` takes them too where its image boots `basic`
+(BASIC.SYSTEM): each is a BAS file, named as under `dos33` but cut to 15, and with a BASIC `entry` `STARTUP` `RUN`s it;
+the system form, which has no BASIC, refuses them. The other environments refuse a `basic` source until each takes
+one; of them, `basic` on the Commodores, `level2`, `colorbasic` and
 `diskbasic`, and `dfs` have a BASIC of their own and a tokenizer in `Retrocore.Basic` to build on.
 
 Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
@@ -851,8 +853,8 @@ media writers can go alongside them, each in its own change.
    building and testing one program on thirteen targets; on the Z80 machines, the TRS-80 under Level II, LDOS and
    TRSDOS 6 and CP/M on the Z80 machines, with `sample/portable-z80`; and on the Color Computer under Color BASIC and
    Disk BASIC, with `sample/portable-6809`.
-9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`
-   ([languages](#languages)), with `sample/basic-menu`; the other environments next.
+9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`, and `prodos`
+   under BASIC.SYSTEM ([languages](#languages)), with `sample/basic-menu`; the other environments next.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
     ([Testing under emulation](#testing-under-emulation)); the memory guard reports the program's writes into what its

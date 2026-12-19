@@ -1,5 +1,7 @@
 // A BASIC program that loads the routine the same project assembles: on the II Plus's and IIe's DOS 3.3 disks, HELLO
-// runs MENU, which BLOADs the program and CALLs it. `retrocore test` plays the transcripts in tests/ on each.
+// runs MENU, and on the IIe's ProDOS disk BASIC.SYSTEM's STARTUP does; MENU BLOADs the program and CALLs it at $6000,
+// where each target loads it. `retrocore test` plays the transcripts in tests/ on each; the ProDOS disk needs ProDOS
+// 2.4.3's (build and test with --allow-missing-media without it).
 {
   "sdk": "1",
   "name": "stars",
@@ -11,6 +13,9 @@
   "entry": "menu.applesoft.bas",
   "targets": {
     "apple2-plus": { "machine": "apple2-iiplus", "environment": "dos33" },
-    "apple2-iie": { "machine": "apple2-iie", "environment": "dos33" }
+    "apple2-iie": { "machine": "apple2-iie", "environment": "dos33" },
+    "apple2-iie-prodos": {
+      "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "basic" }, "memoryMap": { "load": "$6000" }
+    }
   }
 }

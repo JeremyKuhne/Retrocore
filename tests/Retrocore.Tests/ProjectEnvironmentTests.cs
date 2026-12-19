@@ -1068,6 +1068,70 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
+    ///  A <c>prodos</c> target in the BIN form puts its BASIC sources on the disk as BAS files, named for their files up
+    ///  to the first dot and cut to 15, and when the project's entry is one, <c>STARTUP</c> RUNs it rather than starting
+    ///  the program. The system form, or <c>"image": false</c>, refuses BASIC sources, and a source taking another
+    ///  file's name fails the build.
+    /// </summary>
+    [TestMethod]
+    public void ProdosBasicFormTakesBasicSources()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "6502", "entry": "menu.applesoft.bas",
+              "sources": ["main.s", { "path": "*.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "basic" } } } }
+            """);
+
+        Write("main.s", "START:\n    rts\n");
+        Write("menu.applesoft.bas", "PRINT CHR$(4);\"BLOAD GAME\"\nCALL 8192\n");
+        Write("a-very-long-tools-name.bas", "10 PRINT \"TOOLS\"\n");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+        ProdosEnvironment.BasicName(Path.Join(_folder, "menu.applesoft.bas")).Should().Be("MENU");
+
+        SosVolume volume = SosVolume.Read(ProdosEnvironment.Disk(build, ProDosDisk()), proDosOrder: true);
+        volume.Files.Select(file => (file.Name, file.FileType, file.AuxType)).Should().Equal(
+            ("PRODOS", 0xFF, 0), ("BASIC.SYSTEM", 0xFF, 0x2000), ("STARTUP", 0xFC, 0x0801), ("GAME", 0x06, 0x2000),
+            ("AVERYLONGTOOLSN", 0xFC, 0x0801), ("MENU", 0xFC, 0x0801));
+
+        string startup = Basic.BasicProgram.FromImage(Basic.BasicDialect.AppleSoft, volume.ReadFile("STARTUP")).ToText();
+        startup.Should().Contain("CHR$(4);\"RUN MENU\"").And.NotContain("BRUN");
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.AppleSoft, volume.ReadFile("MENU")).ToText().Should().Contain("20 CALL 8192");
+
+        string Fails(string json)
+        {
+            Write("retrocore.json", json);
+            Action build = () => ProdosEnvironment.Disk(ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t")), ProDosDisk());
+            return build.Should().Throw<ProjectException>().Which.Message;
+        }
+
+        Fails("""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s", { "path": "menu.applesoft.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos" } } }
+            """).Should().EndWith("its basic sources need BASIC.SYSTEM, which its disk has only with \"image\": { \"boot\": \"basic\" }.");
+
+        Fails("""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s", { "path": "menu.applesoft.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos", "image": false } } }
+            """).Should().EndWith("its basic sources go on its disk, which \"image\": false leaves out.");
+
+        Write("startup.bas", "10 PRINT \"HI\"\n");
+        Fails("""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s", { "path": "startup.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "basic" } } } }
+            """).Should().EndWith($"two files on the disk are named STARTUP, one of them {Path.Join(_folder, "startup.bas")}; rename the BASIC source.");
+
+        // A source with errors fails the build, whether or not ProDOS 2.4.3's disk is found.
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s", { "path": "tools.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "basic" } } } }
+            """);
+
+        Write("tools.bas", "10 PRINT \"TOOLS\"\n70000 END\n");
+        Action fails = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+        fails.Should().Throw<ProjectException>().WithMessage($"*tools.bas does not read as applesoft:*{Path.Join(_folder, "tools.bas")}(2): error: Line 70000*");
+    }
+
+    /// <summary>
     ///  A <c>prodos</c> target builds its disk when ProDOS 2.4.3's is found by its hash, and otherwise writes the binary
     ///  alone, its note naming the disk it needs and where it was looked for.
     /// </summary>

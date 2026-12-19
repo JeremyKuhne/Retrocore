@@ -18,8 +18,8 @@ internal sealed partial class DebugSession
 {
     /// <summary>
     ///  Puts a project target's image in its drive and boots the machine from it, as a user would, until its
-    ///  program's bytes are in memory and the CPU is at its entry; or, for a <c>dos33</c> target whose entry is a BASIC
-    ///  program, leaves it at power-on, the disk in, to boot as it runs.
+    ///  program's bytes are in memory and the CPU is at its entry; or, for a <c>dos33</c> or <c>prodos</c> target whose
+    ///  entry is a BASIC program, leaves it at power-on, the disk in, to boot as it runs.
     /// </summary>
     /// <remarks>
     ///  <para>

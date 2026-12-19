@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; Stars: a routine for a BASIC program to CALL
 ;;
-;; The DOS 3.3 disk's MENU, in Applesoft, BLOADs the program and CALLs its first byte, where `STARTUP` puts a jump on
-;; to <Stars>. It writes a row of stars through <rc.inc> and returns to BASIC.
+;; The disk's MENU, in Applesoft, BLOADs the program and CALLs its first byte, where the `STARTUP` section
+;; puts a jump on to <Stars>. It writes a row of stars through <rc.inc> and returns to BASIC.
 
 .include <rc.inc>
 

@@ -86,9 +86,10 @@ public class Ti99CassetteTests
 
         // The comparator passes the edges, a millisecond (100 steps) apart, to within a sample (68 clocks) and the
         // step it lands in either way. The comparator starts low, so the recording's first high half cycle makes no
-        // edge; the first edge's place depends on that, so spacing is checked from the second.
+        // edge: about 16 come, at 2-17 ms. At the first the hysteresis is still rising to follow the signal's peak, so
+        // spacing is checked from the second.
         List<int> edges = [.. Enumerable.Range(1, levels.Count - 1).Where(i => levels[i] != levels[i - 1])];
-        edges.Count.Should().BeInRange(15, 17, "about 16 edges play in 18 ms after the first half cycle");
+        edges.Count.Should().BeInRange(15, 17, "about 16 edges come, at 2-17 ms");
         for (int i = 2; i < edges.Count; i++)
         {
             (edges[i] - edges[i - 1]).Should().BeInRange(97, 103);

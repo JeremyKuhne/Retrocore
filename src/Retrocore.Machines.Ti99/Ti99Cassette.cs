@@ -28,9 +28,9 @@ namespace Retrocore.Machines.Ti99;
 ///   port that is an input drives nothing, so its motor is stopped. The tape output records while the port is an
 ///   output, at the level it drives, and low otherwise. One MAG IN line serves both recorders [8, sheet 3]; this
 ///   model's choice is to take CS1's playing recording while CS1's motor runs, otherwise CS2's while its motor runs,
-///   otherwise high.
-///   With the audio gate set, the input is heard through the console's sound (<see cref="Heard"/>). Each deck moves
-///   by the clocks of the processor's step at the levels the ports had before it, and the input is set for the next.
+///   otherwise high. With the audio gate set, the input is heard through the console's sound (<see cref="Heard"/>).
+///   Each deck moves by the clocks of the processor's step at the levels the ports had before it, and the input is
+///   set for the next.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Cassette

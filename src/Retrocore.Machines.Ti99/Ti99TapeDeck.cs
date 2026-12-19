@@ -13,10 +13,9 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A recording plays through a cassette input's coupling and comparator (<see cref="WaveTape.Levels"/>, with the Color
-///   Computer's filter and hysteresis values, not checked against the TI's circuit), so the
-///   console's own routine times the signal, as it would a real tape's. Recording keeps the tape output's level at
-///   <see cref="RecordingRate"/> samples a second, a square wave at half scale either way.
+///   A recording plays through a cassette input's coupling and comparator (<see cref="WaveTape.Levels"/>, the shared
+///   model, documented against the Color Computer's tones and not checked against the TI's circuit), so the console's own routine times the signal, as it would a real tape's. Recording keeps the tape
+///   output's level at <see cref="RecordingRate"/> samples a second, a square wave at half scale either way.
 ///  </para>
 /// </remarks>
 public sealed class Ti99TapeDeck

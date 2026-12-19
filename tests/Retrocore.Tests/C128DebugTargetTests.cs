@@ -908,6 +908,57 @@ public sealed class C128DebugTargetTests
         target.Machine.Bus.Ram[0x3001].Should().Be(0x60);
     }
 
+    /// <summary>
+    ///  The VDC is the 128's second display: a launch with 80 columns starts the panel on it, its frame carries the
+    ///  VDC's text and RGBI picture, and a monitor change reaches it as it does the 40-column screen.
+    /// </summary>
+    [TestMethod]
+    public void TheVdcIsASecondDisplay()
+    {
+        using C128DebugTarget target = Launch(new() { ["display"] = "80", ["sound"] = "off" });
+        target.Displays.Select(display => (display.Id, display.Name)).Should().Equal([("main", "40 columns"), ("vdc", "80 columns")]);
+        target.MachineState()["startDisplay"]?.GetValue<string>().Should().Be("vdc");
+        ((IDebugTarget)target).StartDisplay.Id.Should().Be("vdc");
+
+        // Before the kernal programs the VDC, whose registers power up as 0, its picture is a blank 80 by 25.
+        target.Machine.Vdc.Width.Should().Be(0);
+        target.Displays[1].Size.Should().Be((640, 200));
+        target.Displays[1].Render().ToArray().Chunk(4).Should().OnlyContain(dot => dot[0] == 0 && dot[1] == 0 && dot[2] == 0);
+
+        target.Boot(3);
+        target.Displays[1].ReadTextSurface("visibleText")?.Rows.Select(row => row.Trim())
+            .Should().Contain("COMMODORE BASIC V7.0 122365 BYTES FREE");
+
+        JsonObject frame = target.DisplayFrame(running: false);
+        JsonObject vdc = frame["displays"]?[1] as JsonObject ?? throw new AssertFailedException("The frame has no second display.");
+        vdc["columns"]?.GetValue<int>().Should().Be(80);
+        (vdc["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>().Trim())
+            .Should().Contain("COMMODORE BASIC V7.0 122365 BYTES FREE");
+
+        vdc["video"]?["width"]?.GetValue<int>().Should().Be(640);
+        vdc["video"]?["height"]?.GetValue<int>().Should().Be(200);
+        byte[] pixels = Convert.FromBase64String(vdc["video"]?["pixels"]?.GetValue<string>() ?? "");
+        pixels.Should().HaveCount(640 * 200 * 4);
+
+        // The editor's light cyan text (RGBI 0111, green, blue and intensity) on black.
+        HashSet<(byte, byte, byte)> colours = [];
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            colours.Add((pixels[i], pixels[i + 1], pixels[i + 2]));
+        }
+
+        colours.Should().BeEquivalentTo([((byte)0, (byte)0, (byte)0), ((byte)0x55, (byte)0xFF, (byte)0xFF)]);
+
+        target.ShowOn(DebugScreens.Green);
+        target.Displays[1].Monitor.Should().Be(DebugScreens.Green);
+        target.Displays[1].Render().ToArray().Chunk(4).Where(dot => dot[1] != 0)
+            .Should().NotBeEmpty().And.OnlyContain(dot => dot[0] < dot[1], "a green phosphor lights green most");
+
+        using C128DebugTarget forty = Launch(new() { ["sound"] = "off" });
+        forty.MachineState()["startDisplay"]?.GetValue<string>().Should().Be("main");
+        ((IDebugTarget)forty).StartDisplay.Id.Should().Be("main");
+    }
+
     // The kernal's START, where its reset vector points in both years' kernals.
     private const uint KernalStart = 0xFF3D;
 

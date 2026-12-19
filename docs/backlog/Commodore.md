@@ -1543,6 +1543,14 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   (`C128DebugTarget.LoadPrg`): one saved from `$1C01` (or `$4001`, with a graphics screen) goes where BASIC's program starts, linked again, with TEXT_TOP
   after it, and RUN typed. The Desktop has the same machine (its choices, media, key bar and keys, the 1571 and 1541
   cards), and a project may target `c128` with the `bare` environment (no `machine.inc` yet).
+- D6d-2, **built**: the VDC is the 128's second display (`C128VdcDisplay`, id `vdc`, 640x200 from the VDC's RGBI
+  dots: a gun two-thirds lit by its line, intensity adding the rest, so RGBI 1100 is the System Guide's dark yellow).
+  A launch with `display: "80"` gives frames `startDisplay: "vdc"`, which the panel and the Desktop show first; their
+  Display button switches displays, keeping each one's newest pixels (as the extension's `PictureCache` does for a new
+  panel), and a monitor choice (`ShowOn`) reaches every display that offers it. Snapshots and text reads use
+  `IDebugTarget.StartDisplay`. Until the VDC is programmed its picture is a blank 640x200. The VDC's text rows are
+  screen codes as BASIC writes them; CP/M's ASCII screen reads as them too (`C128Vdc.ReadTextScreen(ascii: true)` is
+  not chosen automatically yet).
 
 ## Performance
 

@@ -2331,7 +2331,7 @@
                 "enum": ["40", "80"],
                 "enumDescriptions": [
                   "The VIC-IIe's 40-column screen.",
-                  "The VDC's 80-column screen: the machine starts with the 40/80 DISPLAY key down. The panel shows only the 40-column screen yet."
+                  "The VDC's 80-column screen: the machine starts with the 40/80 DISPLAY key down, and the panel shows it first."
                 ],
                 "default": "40",
                 "description": "128: the screen the screen editor starts on, as the 40/80 DISPLAY key chooses at power-on. The key bar's 40/80 toggles the key."

@@ -87,6 +87,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     /// </remarks>
     public virtual IReadOnlyList<IDisplay> Displays => _displays ??= [new TargetDisplay(this)];
 
+    /// <inheritdoc/>
+    public virtual IDisplay StartDisplay => Displays[0];
+
     private IDisplay[]? _displays;
 
     /// <inheritdoc/>

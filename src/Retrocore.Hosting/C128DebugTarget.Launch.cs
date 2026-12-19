@@ -55,7 +55,8 @@ internal sealed partial class C128DebugTarget
         C128DebugTarget target = new(machine)
         {
             RomYear = year,
-            SdkRoms = directory is null
+            SdkRoms = directory is null,
+            StartDisplayId = eighty ? "vdc" : "main"
         };
 
         target.SetSound(args.String("sound") ?? "speaker");

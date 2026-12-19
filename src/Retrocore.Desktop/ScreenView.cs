@@ -258,7 +258,7 @@ internal sealed class ScreenView : Control
     private Size FitSize(PixelSize pixels)
     {
         double width = pixels.Width;
-        double height = width / Aspect(_host.KeyMapName, pixels.Height);
+        double height = width / Aspect(_host.KeyMapName, _host.ShownDisplay != 0, pixels.Height);
         double scale = Math.Min(Bounds.Width / width, Bounds.Height / height);
         return new Size(width * scale, height * scale);
     }
@@ -274,7 +274,7 @@ internal sealed class ScreenView : Control
     private Size SharpUnit(PixelSize pixels)
     {
         double device = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        (double across, double down) = SharpBase(_host.KeyMapName, pixels.Width, pixels.Height);
+        (double across, double down) = SharpBase(_host.KeyMapName, _host.ShownDisplay != 0, pixels.Width, pixels.Height);
         return new Size(across / device, down / device);
     }
 
@@ -282,10 +282,11 @@ internal sealed class ScreenView : Control
     // whole number of pixels across and down in the screen's shape. The IIe's rows are twice as tall as its dots are
     // wide; the Model I's dots are 2 wide by 3 tall; the Kaypro II's 560x240 shows each line twice; the CoCo 3's
     // 704 dots by 249 lines show each line twice; the VIC-20's dots are 3 wide by 2 tall, its PAL frame 224 dots wide;
-    // the 64's dots double, square, 384 by 235 lines on NTSC and 272 on PAL; the Lisa's dots are 2 wide by 3 tall, as
+    // the 64's dots double, square, 384 by 235 lines on NTSC and 272 on PAL, as the 128's 40 columns do, and its VDC's
+    // 640x200 shows each line twice; the Lisa's dots are 2 wide by 3 tall, as
     // its screen's dots are two-thirds as wide as tall; the ColecoVision's, Adam's and TI-99/4A's 280x216 frame
     // doubles; the Alto's 606x808 dots are square.
-    private static (double Across, double Down) SharpBase(string machine, double width, double height) => machine switch
+    private static (double Across, double Down) SharpBase(string machine, bool other, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
         "trs80-model3" or "altair" or "osi400" => (640, 480),
@@ -296,7 +297,8 @@ internal sealed class ScreenView : Control
         "bbc" => (704, 576),
         "pet" => (640, 400),
         "vic20" => width == 224 ? (672, 592) : (600, 496),
-        "c64" or "c128" => (width * 2, height * 2),
+        "c64" => (width * 2, height * 2),
+        "c128" => other ? (640, 400) : (width * 2, height * 2),
         "atari800" => (752, 480),
         "lisa" => (1440, 1092),
         "colecovision" or "adam" or "ti99-4a" => (560, 432),
@@ -305,10 +307,12 @@ internal sealed class ScreenView : Control
     };
 
     // The width to height of each machine's picture, as the display panel's aspect map has them; the 64's dots are
-    // square, so its picture is as wide and tall as its frame.
-    private static double Aspect(string machine, double height) => machine switch
+    // square, so its picture is as wide and tall as its frame, as the 128's 40-column one is, while the VDC's 640 by
+    // 200 fills a 4:3 monitor.
+    private static double Aspect(string machine, bool other, double height) => machine switch
     {
-        "c64" or "c128" => 384.0 / height,
+        "c64" => 384.0 / height,
+        "c128" => other ? 4.0 / 3.0 : 384.0 / height,
         "bbc" => 704.0 / 576.0,
         "trs80-model100" => 240.0 / 64.0,
         "trs80-model1"

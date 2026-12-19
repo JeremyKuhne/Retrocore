@@ -28,3 +28,21 @@ test("a new picture replaces the kept one, and a cache with none adds none", () 
     assert.deepEqual(new PictureCache().frame(frame(), true), frame(), "a session's own cache starts empty");
     assert.equal(cache.frame(undefined, true), undefined, "a body that is not a frame passes as it is");
 });
+
+test("a new panel gets each other display's last picture too, as the 128's 80-column screen", () => {
+    const cache = new PictureCache();
+    const withDisplays = (main?: string, vdc?: string): Record<string, unknown> => ({
+        ...frame(main),
+        displays: [
+            { id: "main", name: "40 columns", kind: "raster" },
+            { id: "vdc", name: "80 columns", kind: "raster", video: { width: 640, height: 200, pixelFormat: "rgba", ...(vdc === undefined ? {} : { pixels: vdc }) } }
+        ]
+    });
+    cache.frame(withDisplays("AAAA", "VVVV"), false);
+    const still = withDisplays();
+    assert.equal(cache.frame(still, false), still, "an open panel keeps its own pictures");
+    assert.deepEqual(cache.frame(still, true), withDisplays("AAAA", "VVVV"));
+    assert.deepEqual(cache.frame(withDisplays("BBBB"), true), withDisplays("BBBB", "VVVV"), "a frame with the main picture still gets the other");
+    const whole = withDisplays("CCCC", "WWWW");
+    assert.equal(cache.frame(whole, true), whole, "a whole frame passes as it is");
+});

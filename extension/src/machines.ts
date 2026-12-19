@@ -391,7 +391,7 @@ const c128Display: MachineChoice = {
     label: "Display",
     values: [
         { label: "40 columns", detail: "The VIC-IIe's screen", value: "40" },
-        { label: "80 columns", detail: "The editor starts on the VDC's screen, as with 40/80 DISPLAY down; only the 40-column screen is shown yet", value: "80" }
+        { label: "80 columns", detail: "The editor starts on the VDC's screen, as with 40/80 DISPLAY down; that screen is shown first", value: "80" }
     ],
     default: "40"
 };

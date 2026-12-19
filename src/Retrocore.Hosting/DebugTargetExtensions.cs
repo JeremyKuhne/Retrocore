@@ -42,6 +42,21 @@ internal static class DebugTargetExtensions
         public IDisplay MainDisplay => target.Displays[0];
 
         /// <summary>
+        ///  Shows the machine's video on another monitor: the main display's, and every other display's that offers
+        ///  it, as one monitor, such as the 128's 1902, shows both of its outputs.
+        /// </summary>
+        /// <param name="monitor">The monitor, one of the main display's <see cref="IDisplay.Monitors"/>.</param>
+        /// <exception cref="ArgumentException">The main display has no such monitor.</exception>
+        public void ShowOn(string monitor)
+        {
+            target.MainDisplay.Monitor = monitor;
+            foreach (IDisplay display in target.Displays.Skip(1).Where(display => display.Monitors.Contains(monitor)))
+            {
+                display.Monitor = monitor;
+            }
+        }
+
+        /// <summary>
         ///  Gets the target's main sound output, the first of its <see cref="IDebugTarget.Audio"/>.
         /// </summary>
         public IAudioOutput MainAudio => target.Audio[0];

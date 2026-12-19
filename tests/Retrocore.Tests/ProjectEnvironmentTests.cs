@@ -1453,7 +1453,8 @@ public sealed class ProjectEnvironmentTests
     /// <summary>
     ///  A <c>level2</c> map has no zero page, as the Z80 has none, so a program's sections are checked from
     ///  <c>$0000</c>: one placed over the ROM's RAM fails naming it, and a program too big for 16K says how far over it
-    ///  is. A program with no bytes has no tape, and a target cannot give files, as the tape holds the program alone.
+    ///  is. A program with no bytes has no tape, and a target cannot give files, as the tape holds the program and
+    ///  its basic sources alone.
     /// </summary>
     [TestMethod]
     public void Level2MapsAndRefusals()

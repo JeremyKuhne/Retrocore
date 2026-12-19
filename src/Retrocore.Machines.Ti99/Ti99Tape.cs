@@ -30,7 +30,7 @@ public sealed class Ti99Tape : IMedium
 {
     /// <summary>
     ///  The <see cref="MediumSnapshot.Kind"/> of a tape's snapshot: its samples a second (4 bytes), samples (8) and
-    ///  whether it is <see cref="IsExact"/> (4, 1 or 0), little-endian, then its levels, 8 bytes for each 64 samples.
+    ///  whether it is <see cref="IsExact"/> (4, not 0 when it is), little-endian, then its levels, 8 bytes for each 64 samples.
     /// </summary>
     public const string SnapshotKind = "ti99-levels";
 
@@ -44,9 +44,6 @@ public sealed class Ti99Tape : IMedium
 
     // The snapshot's header: the rate, the samples and whether the levels are exact.
     private const int HeaderSize = 16;
-
-    // The highest rate a snapshot may give, past which a WAV file's byte rate overflows.
-    private const int MaximumRate = 1_000_000;
 
     private readonly List<ulong> _levels;
     private bool _writeProtected;
@@ -176,7 +173,7 @@ public sealed class Ti99Tape : IMedium
         int exact = BinaryPrimitives.ReadInt32LittleEndian(image[12..]);
         int bytes = image.Length - HeaderSize;
         bool fits = bytes % 8 == 0 && frames >= 0 && (frames + 63) / 64 == bytes / 8;
-        if (rate is <= 0 or > MaximumRate || exact is not (0 or 1) || !fits)
+        if (rate <= 0 || !fits)
         {
             throw new InvalidDataException("A tape's snapshot does not hold its samples' levels.");
         }
@@ -189,7 +186,7 @@ public sealed class Ti99Tape : IMedium
 
         // Bits past the last sample are cleared, so recording on adds only its own.
         if (frames % 64 != 0) { levels[^1] &= (1UL << (int)(frames % 64)) - 1; }
-        return new(levels, frames, rate, exact == 1);
+        return new(levels, frames, rate, exact != 0);
     }
 
     /// <inheritdoc/>

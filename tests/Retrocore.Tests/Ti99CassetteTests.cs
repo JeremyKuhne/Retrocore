@@ -148,7 +148,7 @@ public class Ti99CassetteTests
             Enumerable.Range(0, 73).Select(frame => frame < 70));
 
         // A stray bit past the end is dropped, so recording on adds only its own samples.
-        image[16 + 8 + 2] = 0xFF;
+        image[16 + 8 + 1] |= 0xFE;
         Ti99Tape stray = Ti99Tape.FromSnapshot(image);
         stray.Append(1, high: false);
         stray.Level(73).Should().BeFalse();

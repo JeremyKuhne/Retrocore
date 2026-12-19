@@ -1237,15 +1237,16 @@ export const machines: readonly Machine[] = [
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract); the SDK can't build them yet. A cartridge, a .rpk or a ROM image from >6000 (8 KB),
-    // goes in the cartridge port; tapes wait for decks the Retro Devices view can show. It starts no program: its only
-    // RAM is the 256-byte scratchpad.
+    // goes in the cartridge port, and a .wav tape in CS1. It starts no program: its only RAM is the 256-byte
+    // scratchpad.
     {
         id: "ti99-4a",
         label: "TI-99/4A",
         detail: "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
         configuration: { machine: "ti99-4a" },
         diskFormats: [],
-        tapeFormats: [],
+        tapeFormats: ["wav"],
+        tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
         basicDialects: [],
         dos: false,

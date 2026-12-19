@@ -71,8 +71,8 @@ public sealed class Ti99Machine
     /// <summary>
     ///  Plugs a cartridge into the cartridge port, or takes it out: its ROM answers <c>&gt;6000</c>-<c>&gt;7FFF</c> and
     ///  its GROMs join the console's on the GROM lines. A cartridge is changed with the power off, so the caller
-    ///  follows this with <see cref="PowerOn"/>, whose RESET runs the monitor's search for it; a machine not yet run
-    ///  needs none, since its first step is the power-on RESET already.
+    ///  follows this with <see cref="PowerOn"/>, which makes the next step a RESET; the monitor's search for the
+    ///  cartridge is the ROM code that runs after it. A machine not yet run needs none: its first step is a RESET.
     /// </summary>
     /// <remarks>
     ///  <para>

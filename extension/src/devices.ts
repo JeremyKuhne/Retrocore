@@ -1267,7 +1267,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                         && device?.operations.includes("insert") === true;
                     const question = conflictQuestion(body.path ? path.basename(body.path) : file, name, body.baseline, body.current, undefined, writable);
                     const choice = await ask(own ? { ...question, buttons: [...question.buttons, "Revert to Image"] } : question);
-                    if (choice !== undefined && choice === question.buttons[0]) {
+                    if (choice !== undefined && choice === (question.proceed ?? question.buttons[0])) {
                         current = { ...current, overwrite: { sha256: body.current?.sha256 ?? null }, generation };
                         continue;
                     }
@@ -1420,6 +1420,14 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const on = targetNow();
         if (on === undefined) return;
         const device = node.device;
+        // The drive's row belongs to the machine the views show now, which the insert goes to.
+        const session = vscode.debug.activeDebugSession;
+        const owner = session?.type === "retrocore" ? session : off.target;
+        if (owner === undefined || !("owner" in node) || node.owner !== owner) {
+            void vscode.window.showWarningMessage(`Retrocore: ${device.name} changed. Try Insert again.`);
+            return;
+        }
+
         const generation = mountGeneration(device);
         const configuration = tree.session === undefined ? tree.off : sessionConfiguration(tree.session);
         const formats = insertFormats(device, configuration?.machine);
@@ -1431,8 +1439,13 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             title, canSelectMany: false, filters: { [`${device.name} images`]: formats }
         }))?.[0]?.fsPath;
         if (file === undefined) return;
-        // The machine the pick began on gets it; sendTo drops it if that machine is no longer shown, and the host
+        // The machine the pick began on gets it, or nothing does once that machine is no longer shown; the host
         // refuses a cartridge whose mount changed since the pick began, by its generation.
+        if (!on.still()) {
+            void vscode.window.showWarningMessage(`Retrocore: The machine changed while you chose an image, so nothing was inserted in ${device.name}.`);
+            return;
+        }
+
         if (device.kind === "cartridge") {
             const sha256 = await cartridgeHash(file);
             if (sha256 !== undefined) await sendTo(on, "device", { id: device.id, action: "insert", path: file, generation, sha256 });

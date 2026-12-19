@@ -1123,11 +1123,19 @@ internal sealed partial class MachinePane : ScrollViewer
                     Said(answer, name, medium);
                     return true;
                 case "changed":
-                    string? choice = await _window.Ask($"Save unsaved changes to {label} in {name}?", ["Save", "Discard"]);
+                    string? choice = await _window.Ask(
+                        $"Save unsaved changes to {label} in {name}?", ["Save", "Save As...", "Discard"]);
+
                     if (choice is null) { return false; }
                     // A disk the machine ejected, which a card's removal would take, is named by its ejected id.
                     JsonNode? ejected = answer["ejected"]?.DeepClone();
-                    if (choice == "Discard")
+                    if (choice == "Save As...")
+                    {
+                        JsonObject saveAs = [];
+                        if (ejected is not null) { saveAs["ejected"] = ejected; }
+                        if (!await SaveAsNew(device, generation, saveAs, still)) { return false; }
+                    }
+                    else if (choice == "Discard")
                     {
                         JsonArray discards = args["discards"] as JsonArray ?? [];
                         JsonObject discard = new() { ["device"] = device, ["generation"] = generation };
@@ -1149,7 +1157,16 @@ internal sealed partial class MachinePane : ScrollViewer
                 case "conflict":
                     string image = Path.GetFileName(answer["path"]?.GetValue<string>()) ?? "The image";
                     bool missing = answer["current"] is null;
-                    string acceptReplacement = recording && missing ? "Record Here" : "Replace";
+                    string acceptReplacement = recording && missing ? "Record Here" : missing ? "Save There Again" : "Replace";
+                    // An image changed outside Retrocore is saved as a new one by default, and the disk's own image
+                    // can be read again in its place.
+                    bool own = !recording
+                        && !missing
+                        && answer["baseline"] is not null
+                        && args["path"] is null
+                        && args["ejected"] is null
+                        && state?.Can(MediaOperations.Insert) == true;
+
                     string? replace = recording
                         ? await _window.Ask(
                             missing
@@ -1160,9 +1177,13 @@ internal sealed partial class MachinePane : ScrollViewer
                             missing
                                 ? $"{image} was deleted after {name} loaded it. Save to {image} anyway?"
                                 : answer["baseline"] is null
-                                    ? $"{image} was modified on disk. Replace it?"
-                                    : $"{image} was modified on disk since {name} loaded it. Replace it?",
-                            [acceptReplacement, "Save As..."]);
+                                    ? $"{image} was modified on disk. Replace it? Its changes are kept as a backup."
+                                    : $"{image} was modified on disk since {name} loaded it. Replace it? Its changes are kept as a backup.",
+                            missing
+                                ? [acceptReplacement, "Save As..."]
+                                : own ? ["Save As...", acceptReplacement, "Revert to Image"] : ["Save As...", acceptReplacement]);
+
+                    if (replace == "Revert to Image") { return Revert(device, generation); }
 
                     if (replace == acceptReplacement)
                     {
@@ -1174,9 +1195,14 @@ internal sealed partial class MachinePane : ScrollViewer
                     return !recording && replace == "Save As..." && await SaveAsNew(device, generation, args, still);
                 case "losses":
                     string losses = string.Join(" ", (answer["losses"]?.AsArray() ?? []).Select(loss => loss?.GetValue<string>()));
+                    string? format = answer["format"]?.GetValue<string>();
+                    // The format that holds it all, first, unless that is the one that cannot.
+                    string? keeps = Lossless(state);
+                    string? offered = keeps is null || string.Equals(keeps, format, StringComparison.OrdinalIgnoreCase) ? null : keeps;
+                    string saveAsKept = offered is null ? "Save As..." : $"Save as {offered.ToUpperInvariant()}...";
                     string? accept = await _window.Ask(
-                        $"{answer["format"]?.GetValue<string>()} format cannot store all data from {name}: {losses}",
-                        ["Save Anyway", "Save As..."]);
+                        $"{format} format cannot store all data from {name}: {losses}",
+                        [saveAsKept, "Save Anyway"]);
 
                     if (accept == "Save Anyway")
                     {
@@ -1185,7 +1211,7 @@ internal sealed partial class MachinePane : ScrollViewer
                         continue;
                     }
 
-                    return accept == "Save As..." && await SaveAsNew(device, generation, args, still);
+                    return accept == saveAsKept && await SaveAsNew(device, generation, args, still, offered);
                 case "readOnly":
                     string why = answer["reason"]?.GetValue<string>() switch
                     {
@@ -1197,8 +1223,21 @@ internal sealed partial class MachinePane : ScrollViewer
                         _ => $"The image for {name} is read-only.",
                     };
 
-                    return await _window.Ask($"{why} Save as a new image?", ["Save As..."]) is not null
-                        && await SaveAsNew(device, generation, args, still);
+                    // A read-only file can be made writable as it is saved, for this mount and over the revision the save
+                    // may replace.
+                    bool writable = answer["reason"]?.GetValue<string>() == "file";
+                    string? readOnly = await _window.Ask(
+                        $"{why} Save as a new image?",
+                        writable ? ["Save As...", "Make Writable and Save"] : ["Save As..."]);
+
+                    if (readOnly == "Make Writable and Save")
+                    {
+                        args["makeWritable"] = true;
+                        args["generation"] = generation;
+                        continue;
+                    }
+
+                    return readOnly == "Save As..." && await SaveAsNew(device, generation, args, still);
 
                 case "cartridgeOverlay":
                     string? overlayChoice = await _window.Ask(
@@ -1246,10 +1285,39 @@ internal sealed partial class MachinePane : ScrollViewer
     // Save As for a device by its id, as the answers offer it.
     // It carries the mount the answer was about, so a disk that went in since is not the one saved, or the disk the
     // machine ejected that the save was for.
-    private async Task<bool> SaveAsNew(string id, JsonNode? generation, JsonObject args, Func<bool>? still) =>
+    private async Task<bool> SaveAsNew(string id, JsonNode? generation, JsonObject args, Func<bool>? still, string? format = null) =>
         (still is null || still())
             && _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device
-            && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>(), still);
+            && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>(), still, format);
+
+    // The format among a drive's that holds all of a disk, as the extension's lossless picks it, or null.
+    private static string? Lossless(DeviceState? device) =>
+        new[] { "woz", "dmk", "2mg" }.FirstOrDefault(format => device?.Info.SaveFormats.Contains(format) == true);
+
+    // Reads the disk's image again in its place, as the extension's Revert to Image does, offering Undo.
+    private bool Revert(string id, JsonNode? generation)
+    {
+        JsonObject args = [];
+        if (generation is not null) { args["generation"] = generation.DeepClone(); }
+        JsonObject? answer = null;
+        bool done = false;
+        Try(() =>
+        {
+            answer = _session.Device(id, "revert", args);
+            done = true;
+        });
+
+        if (!done) { return false; }
+        if (answer?["undo"]?.GetValue<string>() is { } undo
+            && _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device)
+        {
+            string file = device.Media?.Label is { } label ? Path.GetFileName(label) : "the image";
+            _window.Notify($"Read {file} again in {device.Info.Name}.", "info",
+                [("Undo", () => Act(device, "undo", new JsonObject { ["medium"] = undo }))]);
+        }
+
+        return true;
+    }
 
     private async Task SwitchMachine(string title = "Switch Machine")
     {
@@ -1684,8 +1752,10 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // Saves a disk to an image the person picks; says whether it was saved.
-    private async Task<bool> SaveAs(DeviceState device, int? generation = null, string? ejected = null, Func<bool>? still = null)
+    private async Task<bool> SaveAs(
+        DeviceState device, int? generation = null, string? ejected = null, Func<bool>? still = null, string? format = null)
     {
+        IReadOnlyList<string> formats = format is null ? device.Info.SaveFormats : [format];
         // A disk the machine ejected is named by its id among the drive's ejected disks, and by its own label.
         string? label = ejected is null ? device.Media?.Label : _session.Host.EjectedLabel(device.Id, ejected);
         if (label is null) { return false; }
@@ -1695,9 +1765,9 @@ internal sealed partial class MachinePane : ScrollViewer
         IStorageFile? file = await InMediaFolder(own ?? beside, async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = $"Save {device.Info.Name} Image As",
-            SuggestedFileName = SuggestedName(label, device.Info.SaveFormats),
+            SuggestedFileName = SuggestedName(label, formats),
             SuggestedStartLocation = start,
-            FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", device.Info.SaveFormats),
+            FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", formats),
         }), made: own is not null, otherwise: beside);
 
         if (file?.TryGetLocalPath() is not { } path) { return false; }

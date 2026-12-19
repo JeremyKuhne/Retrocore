@@ -19,7 +19,7 @@ namespace Retrocore.Tests;
 ///   The lists come from the plans repository's <c>c64-media</c> folder under <see cref="ExternalTestData.Root"/>;
 ///   without them the tests are inconclusive. The disk tests start C64 mode by writing the MCR on the 64's ROMs
 ///   (<see cref="C128MachineTests.SixtyFourRoms"/>), the dumps or the SDK's build; the cartridges start it as the
-///   128's kernal does, from the cartridge's GAME and EXROM at reset, so they need the 128's dumps.
+///   128's kernal does, from the cartridge's GAME and EXROM at reset, so they run on the 128's ROMs, the dumps or the SDK's builds.
 ///  </para>
 /// </remarks>
 [TestClass]

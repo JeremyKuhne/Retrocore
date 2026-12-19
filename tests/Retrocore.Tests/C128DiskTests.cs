@@ -15,7 +15,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The drive's ROMs are MAME's <c>c1541</c> set or the SDK's build (<see cref="C64DiskTests.DriveRoms"/>). The C64
-///   mode test runs on the 64's ROMs, the dumps or the SDK's build; the C128 mode one needs the 128's dumps.
+///   mode test runs on the 64's ROMs, the dumps or the SDK's build; the C128 mode one on the 128's, the dumps or the SDK's builds.
 ///  </para>
 /// </remarks>
 [TestClass]

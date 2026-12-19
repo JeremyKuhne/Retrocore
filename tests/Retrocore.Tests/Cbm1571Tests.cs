@@ -19,7 +19,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The drive's ROM is MAME's <c>c1571</c> set, from the <c>c1571</c> folder beside the 128's under
-///   <c>RETROCORE_C128_ROMS</c>; without it the tests are inconclusive.
+///   <c>RETROCORE_C128_ROMS</c>, or without it the SDK's byte-identical build (<see cref="Roms"/>).
 ///  </para>
 /// </remarks>
 [TestClass]

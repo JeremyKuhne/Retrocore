@@ -15,7 +15,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The tests that start from the 128's own reset need its dumps (<see cref="C128MachineTests.Machine"/>). Those
+///   The tests that start from the 128's own reset run on its dumps or the SDK's builds (<see cref="C128MachineTests.Machine"/>). Those
 ///   that start in C64 mode run on the 64's BASIC and kernal (MAME's <c>c64</c> dumps or, without them, the SDK's
 ///   byte-identical build), which <see cref="TheSixtyFourModeRomIsTheSixtyFoursBasicAndKernal"/> checks against
 ///   251913-01's bytes.

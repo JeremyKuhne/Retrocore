@@ -5,7 +5,8 @@
 ;; the target's files, and a !BOOT that *RUNs the program when SHIFT-BREAK boots the disk; the DFS loads it at its
 ;; load address and starts it at its entry. The BBC's <machine.inc at doc:../../machines/bbc/machine.inc> names
 ;; the MOS calls. <OSFILE at Mos:OSFILE> loads a whole file, given a control block laid out as these names give,
-;; with a file name that ends in Return.
+;; with a file name that ends in Return. With basic sources, the disk holds them too, and !BOOT CHAINs the entry,
+;; which loads the program with `*LOAD` and calls it, at least 256 bytes above its end, where its variables start.
 
 .ifndef RC_ENVIRONMENT_INC
 

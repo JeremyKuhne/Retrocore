@@ -13,6 +13,12 @@
 ;; registers, and goes back with the exit SVC. An SVC sets the zero flag when it succeeds. The DOSes' manuals write
 ;; their routines' and SVCs' names with an @ before them, as @DSPLY, which their historical names here leave out.
 
+.ifndef RC_ENVIRONMENT_INC
+
+;; Set once a build has included the target's environment header, so it is assembled once however many sources, and
+;; `rc.inc`, include it.
+RC_ENVIRONMENT_INC = 1
+
 .assert .defined(RC_ENV_TRSDOS), "environment.inc for trsdos is for targets whose environment is trsdos."
 .include <ascii.inc>
 
@@ -82,3 +88,5 @@ DisplayLine = $4467
 
 ;; The end of a text the DOS writes without a new line.
 ETX = Ascii::ETX
+
+.endif

@@ -2,12 +2,12 @@
 ;; The portable macros: a console and an ending that every target's program can use
 ;;
 ;; A project includes it as <rc.inc>, in as many of its sources as call the macros. It includes the target's
-;; <environment.inc>, and its `machine.inc` where the machine's routines use it, and, the first time a build includes
-;; it, assembles the routines the macros call into the program's CODE, RODATA and BSS sections, a few hundred bytes at
-;; most. Each target's routines use its ROM's or its system's own console, so what a program writes shows where the
-;; machine's own output shows, and what it reads is edited as the machine edits a line. Where the environment starts
-;; the program at its first byte, as `cpm` and `sos` do, the program puts its jump to its entry in STARTUP, which comes
-;; before CODE.
+;; <environment.inc>, and its `machine.inc` where the machine's routines use it, each assembled once a build however
+;; many sources include it, and, the first time a build includes it, assembles the routines the macros call into the
+;; program's CODE, RODATA and BSS sections, a few hundred bytes at most. Each target's routines use its ROM's or its
+;; system's own console, so what a program writes shows where the machine's own output shows, and what it reads is
+;; edited as the machine edits a line. Where the environment starts the program at its first byte, as `cpm` and `sos`
+;; do, the program puts its jump to its entry in STARTUP, which comes before CODE.
 ;;
 ;; Characters are ASCII. <RC_NEWLINE> ends a line, as the machine ends one. A machine that shows no lowercase letters
 ;; shows them as capitals, and a machine whose keyboard gives capitals alone gives capitals. Only letters are

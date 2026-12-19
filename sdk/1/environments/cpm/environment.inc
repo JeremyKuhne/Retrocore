@@ -9,6 +9,12 @@
 ;; its argument in E or DE, then CALL <BdosEntry>. A byte comes back in A, a word in HL. The BDOS preserves no
 ;; registers.
 
+.ifndef RC_ENVIRONMENT_INC
+
+;; Set once a build has included the target's environment header, so it is assembled once however many sources, and
+;; `rc.inc`, include it.
+RC_ENVIRONMENT_INC = 1
+
 .assert .defined(RC_ENV_CPM), "environment.inc for cpm is for targets whose environment is cpm."
 .include <ascii.inc>
 
@@ -74,3 +80,5 @@ RETURN = Ascii::CR
 
 ;; A line feed.
 LINE_FEED = Ascii::LF
+
+.endif

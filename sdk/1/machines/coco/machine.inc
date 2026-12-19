@@ -6,6 +6,12 @@
 ;; each holds the address of its routine, so a program calls one through it, as `JSR [CharacterOutVector]`. Each
 ;; inherits Color BASIC's documentation and keeps the name it is known by.
 
+.ifndef RC_MACHINE_INC
+
+;; Set once a build has included the target's machine header, so it is assembled once however many sources, and
+;; `rc.inc`, include it.
+RC_MACHINE_INC = 1
+
 .assert .defined(RC_MACHINE_COCO), "machine.inc for the Color Computer is for targets whose machine is a CoCo."
 .include <ascii.inc>
 
@@ -55,3 +61,5 @@ WriteLeaderVector = $A00C
 
 ;; The character <CharacterOutVector>'s routine takes as Return, which ends a line.
 RETURN = Ascii::CR
+
+.endif

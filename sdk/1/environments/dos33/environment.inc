@@ -9,6 +9,12 @@
 ;; is in the output hook only until the program sets its own, as <Monitor:SetScreen> does. Give DOS its commands
 ;; before that, or put DOS back in the hooks with <HookDosJump>.
 
+.ifndef RC_ENVIRONMENT_INC
+
+;; Set once a build has included the target's environment header, so it is assembled once however many sources, and
+;; `rc.inc`, include it.
+RC_ENVIRONMENT_INC = 1
+
 .assert .defined(RC_ENV_DOS33), "environment.inc for dos33 is for targets whose environment is dos33."
 .include <ascii.inc>
 
@@ -37,3 +43,5 @@ LocateIobJump = $03E3
 
 ;; Inherit: <Dos33:HookDosJump>
 HookDosJump = $03EA
+
+.endif

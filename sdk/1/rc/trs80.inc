@@ -14,10 +14,6 @@ USES_SVCS = TRSDOS6
 USES_SVCS = 0
 .endif
 
-.if .not USES_SVCS
-.include <machine.inc>
-.endif
-
 ;; The control code that puts the cursor at the top left of the screen.
 HOME = $1C
 
@@ -32,12 +28,16 @@ CLEAR_TO_END = $1F
     PUSH BC
     PUSH DE
     PUSH HL
+    PUSH IX
+    PUSH IY
     .if USES_SVCS
     LD C,A
     Svc DISPLAY_SVC
     .else
     CALL DisplayCharacter
     .endif
+    POP IY
+    POP IX
     POP HL
     POP DE
     POP BC
@@ -52,11 +52,15 @@ CLEAR_TO_END = $1F
     PUSH BC
     PUSH DE
     PUSH HL
+    PUSH IX
+    PUSH IY
     .if USES_SVCS
     Svc KEY_SVC
     .else
     CALL KeyboardWait
     .endif
+    POP IY
+    POP IX
     POP HL
     POP DE
     POP BC
@@ -71,6 +75,8 @@ CLEAR_TO_END = $1F
     PUSH BC
     PUSH DE
     PUSH HL
+    PUSH IX
+    PUSH IY
     LD HL,[LineBuffer]
     LD A,[LineRoom]
     LD B,A
@@ -88,6 +94,8 @@ CLEAR_TO_END = $1F
 
     Read:
     CALL EndLine
+    POP IY
+    POP IX
     POP HL
     POP DE
     POP BC

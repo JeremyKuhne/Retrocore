@@ -8,4 +8,12 @@
 ;; Monitor's routines, which the Apple-1's <machine.inc> names, and it ends by looping or by jumping to the Monitor's
 ;; command line, <MonitorCommandLine>.
 
+.ifndef RC_ENVIRONMENT_INC
+
+;; Set once a build has included the target's environment header, so it is assembled once however many sources, and
+;; `rc.inc`, include it.
+RC_ENVIRONMENT_INC = 1
+
 .assert .defined(RC_ENV_WOZMON), "environment.inc for wozmon is for targets whose environment is wozmon."
+
+.endif

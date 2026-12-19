@@ -4,7 +4,8 @@
 ;;
 ;; <rc.inc> includes it on a Z80 target, once a build. It defines the macros and the line buffer's bookkeeping that
 ;; every target's <Rc::GetLine> shares, then includes the target's routines: CP/M's on every Z80 machine that runs it,
-;; whose console is the system's, and otherwise the machine's.
+;; whose console is the system's, and otherwise the machine's. Under Level II, and under LDOS on the Model III, it
+;; includes the TRS-80's `machine.inc`, whose ROM calls the routines make, before <Rc>, so its names stay global.
 
 ;; Writes a character.
 ;; In: A = the character, in ASCII; <RC_NEWLINE> ends the line
@@ -49,6 +50,14 @@
     JP Rc::Exit
 .endmacro
 
+.if .defined(RC_ENV_LEVEL2)
+.include <machine.inc>
+.elseif .defined(RC_ENV_TRSDOS)
+.if .not TRSDOS6
+.include <machine.inc>
+.endif
+.endif
+
 ;; The routines the portable macros call.
 .scope Rc
 
@@ -84,7 +93,7 @@ LineRoom:
 
 .if .defined(RC_ENV_CPM)
 .include <rc/cpm.inc>
-.elseif .defined(RC_MACHINE_TRS80)
+.elseif .defined(RC_MACHINE_TRS80) && (.defined(RC_ENV_LEVEL2) || .defined(RC_ENV_TRSDOS))
 .include <rc/trs80.inc>
 .else
 .error "The SDK's portable macros are not yet built for this target's machine."

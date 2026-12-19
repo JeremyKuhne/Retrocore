@@ -14,6 +14,12 @@
 ;; bank, which the system RAM at $A000 does not follow, so a READ past $9FFF writes another bank. The program's own
 ;; memory above the bank is <SYSTEM_RAM>.
 
+.ifndef RC_ENVIRONMENT_INC
+
+;; Set once a build has included the target's environment header, so it is assembled once however many sources, and
+;; `rc.inc`, include it.
+RC_ENVIRONMENT_INC = 1
+
 .assert .defined(RC_ENV_SOS), "environment.inc for sos is for targets whose environment is sos."
 .include <ascii.inc>
 
@@ -93,3 +99,5 @@ CONSOLE_LINE_FEED = Ascii::LF
 
 ;; The console's control code that clears its viewport and puts the cursor at its top left corner, the driver's ASC_FS.
 CONSOLE_CLEAR = Ascii::FS
+
+.endif

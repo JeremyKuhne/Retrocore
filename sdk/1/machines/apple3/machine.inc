@@ -6,6 +6,12 @@
 ;; ROM listing gives them, then adds the text screen. The boot ROM documents no routines for a program to call: a
 ;; bare program reads the keyboard and writes the screen itself, as SOS's console driver does.
 
+.ifndef RC_MACHINE_INC
+
+;; Set once a build has included the target's machine header, so it is assembled once however many sources, and
+;; `rc.inc`, include it.
+RC_MACHINE_INC = 1
+
 .assert .defined(RC_MACHINE_APPLE3), "machine.inc for the Apple III is for targets whose machine is an Apple III."
 
 .include <Roms/Apple3/Apple3Equates.asm>
@@ -16,3 +22,5 @@
 ;; laid out as the Apple II's text page is. A character from $80 up shows normally, below $80 inverse, from the
 ;; character set in RAM.
 TextPage = $0400
+
+.endif

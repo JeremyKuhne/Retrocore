@@ -440,16 +440,43 @@ public sealed partial class ProjectHeaderTests
     }
 
     /// <summary>
-    ///  A target the portable macros do not serve yet fails its build with an error that says so.
+    ///  A program may include the machine's and the environment's headers beside the portable macros', which include
+    ///  them too: each header is assembled once.
     /// </summary>
+    /// <param name="cpu">The project's CPU.</param>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="environment">The environment.</param>
     [TestMethod]
-    public void PortableMacrosSayWhereTheyAreNotBuilt()
+    [DataRow("6502", "apple2-iiplus", "dos33")]
+    [DataRow("z80", "trs80-model3", "level2")]
+    public void HeadersMayBeIncludedMoreThanOnce(string cpu, string machine, string environment)
     {
-        Write("retrocore.json", """
-            { "sdk": "1", "cpu": "6502", "sources": ["main.s"], "targets": { "t": { "machine": "apple3", "environment": "sos" } } }
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s"], "targets": { "t": { "machine": "{{machine}}", "environment": "{{environment}}" } } }
             """);
 
-        Write("main.s", ".include <rc.inc>\n.section CODE\n    rts\n");
+        Write("main.s", ".include <machine.inc>\n.include <environment.inc>\n.include <rc.inc>\n.include <machine.inc>\n.section CODE\n    rc_exit\n");
+        ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
+        TargetBuild build = ProjectBuild.Assemble(target);
+        build.Result.Symbols.Should().ContainKey("Rc::Exit");
+    }
+
+    /// <summary>
+    ///  A target the portable macros do not serve yet fails its build with an error that says so.
+    /// </summary>
+    /// <param name="cpu">The project's CPU.</param>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="environment">The environment.</param>
+    [TestMethod]
+    [DataRow("6502", "apple3", "sos")]
+    [DataRow("z80", "trs80-model3", "bare")]
+    public void PortableMacrosSayWhereTheyAreNotBuilt(string cpu, string machine, string environment)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s"], "targets": { "t": { "machine": "{{machine}}", "environment": "{{environment}}" } } }
+            """);
+
+        Write("main.s", ".include <rc.inc>\n.section CODE\n");
         ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
         Action build = () => ProjectBuild.Assemble(target);
         build.Should().Throw<ProjectException>().WithMessage("*not yet built for this target's machine*");

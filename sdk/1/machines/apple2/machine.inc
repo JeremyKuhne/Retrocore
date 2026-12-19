@@ -12,6 +12,12 @@
 ;; RC_MODEL_APPLE2_IIE and RC_MODEL_APPLE2_IIE_ENHANCED first. The Monitor's entry points here are at the same
 ;; addresses in every Apple II's Monitor.
 
+.ifndef RC_MACHINE_INC
+
+;; Set once a build has included the target's machine header, so it is assembled once however many sources, and
+;; `rc.inc`, include it.
+RC_MACHINE_INC = 1
+
 .assert .defined(RC_MACHINE_APPLE2), "machine.inc for the Apple II is for targets whose machine is an Apple II."
 
 .include <Roms/System/IIeEquates.asm>
@@ -54,3 +60,5 @@ SetNormal = $FE84
 ;; Inherit: <Monitor:Beep>
 ;; Also: BELL (A2RM78, A2RM79, IIEROM82, IIETRM85)
 Beep = $FF3A
+
+.endif

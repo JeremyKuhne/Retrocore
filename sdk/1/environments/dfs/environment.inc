@@ -7,6 +7,12 @@
 ;; the MOS calls. <OSFILE at Mos:OSFILE> loads a whole file, given a control block laid out as these names give,
 ;; with a file name that ends in Return.
 
+.ifndef RC_ENVIRONMENT_INC
+
+;; Set once a build has included the target's environment header, so it is assembled once however many sources, and
+;; `rc.inc`, include it.
+RC_ENVIRONMENT_INC = 1
+
 .assert .defined(RC_ENV_DFS), "environment.inc for dfs is for targets whose environment is dfs."
 .include <ascii.inc>
 
@@ -39,3 +45,5 @@ FILE_BLOCK_SIZE = 18
 
 ;; The Return that ends a file name.
 NAME_END = Ascii::CR
+
+.endif

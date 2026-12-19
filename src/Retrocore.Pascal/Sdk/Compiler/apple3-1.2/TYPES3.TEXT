@@ -1,0 +1,196 @@
+(** TYPES3.TEXT: part 3 of 3 of TYPES: the compile-time variables, the buffers
+    for code, source, errors and the listing, a word's bytes, a library's tables
+    and information words, spare words, a set of segment kinds, case labels,
+    marks, and a string constant's characters.
+
+    Included by COMPILER.TEXT after TYPES2.TEXT and before SYSGLOBALS.TEXT. *)
+
+  (** The variable two Right links down, COMPINIT's TRUE, as CondVariable. *)
+  RightRightVar = RECORD
+      (** Its name. *)
+      Name: LeafSpelling;
+      (** Right. *)
+      Right: LinkRRR;
+      (** Left. *)
+      Left: LinkRRL;
+      (** DataType, Next and Class's words, not used. *)
+      Unused: ARRAY[1..3] OF INTEGER;
+      (** Its value. *)
+      Value: INTEGER;
+      (** The rest of an identifier's words, not used. *)
+      Rest: ARRAY[1..9] OF INTEGER
+    END;
+
+  (** Its Right as a pointer to the variable after. *)
+  ToRightRightVar = ^RightRightVar;
+
+  (** RightVar's Left, which the code only sets to NIL. *)
+  LinkRL = ^INTEGER;
+
+  (** The variable Right reaches (COMPINIT's FALSE, or SetVariable's new
+      one), as CondVariable. *)
+  RightVar = RECORD
+      (** Its name. *)
+      Name: Spelling;
+      (** Right. *)
+      Right: ToRightRightVar;
+      (** Left. *)
+      Left: LinkRL;
+      (** DataType, Next and Class's words, not used. *)
+      Unused: ARRAY[1..3] OF INTEGER;
+      (** Its value. *)
+      Value: INTEGER;
+      (** The rest of an identifier's words, not used. *)
+      Rest: ARRAY[1..9] OF INTEGER
+    END;
+
+  (** Right as a pointer to the variable after. *)
+  ToRightVar = ^RightVar;
+
+  (** LeftVar's Right, which SetVariable sets to NIL. *)
+  LinkLR = ^INTEGER;
+
+  (** Its Left, likewise. *)
+  LinkLL = ^INTEGER;
+
+  (** The variable Left reaches (SetVariable's new one), as CondVariable. *)
+  LeftVar = RECORD
+      (** Its name. *)
+      Name: Spelling;
+      (** Right. *)
+      Right: LinkLR;
+      (** Left. *)
+      Left: LinkLL;
+      (** DataType, Next and Class's words, not used. *)
+      Unused: ARRAY[1..3] OF INTEGER;
+      (** Its value. *)
+      Value: INTEGER;
+      (** The rest of an identifier's words, not used. *)
+      Rest: ARRAY[1..9] OF INTEGER
+    END;
+
+  (** Left as a pointer to the variable before. *)
+  ToLeftVar = ^LeftVar;
+
+  (** A compile-time variable, in an identifier's words so TREESEARCH can
+      search CondTree: Name, Right, Left, and its value in StaticLevel's
+      word. *)
+  CondVariable = RECORD
+      (** Its name, eight letters. *)
+      Name: CondSpelling;
+      (** Right, the variables after it. *)
+      Right: ToRightVar;
+      (** Left, those before it. *)
+      Left: ToLeftVar;
+      (** DataType, Next and Class's words, not used. *)
+      Unused: ARRAY[1..3] OF INTEGER;
+      (** Its value. *)
+      Value: INTEGER;
+      (** The rest of an identifier's words, not used. *)
+      Rest: ARRAY[1..9] OF INTEGER
+    END;
+
+  (** A pointer to a compile-time variable. *)
+  ToCondVariable = ^CondVariable;
+
+  (** The line an error is in, as Error shows it. *)
+  ErrorLine = PACKED ARRAY[0..179] OF CHAR;
+
+  (** A line of the listing (II.0: PRINTLINE's A). *)
+  ListingLine = PACKED ARRAY[0..99] OF CHAR;
+
+  (** A pointer to a ValueEntry.
+
+      UCSD Pascal II.0 calls it CSP (UCSD20). *)
+  ScannedValue = ^ValueEntry;
+
+  (** The word, and its bytes. *)
+  WordBytes = RECORD CASE BOOLEAN OF TRUE: (Word: INTEGER); FALSE: (Bytes:
+      PACKED ARRAY[0..1] OF CHAR) END;
+
+  (** A segment's information word: number, machine type and version. *)
+  SegmentAttributes = PACKED RECORD CASE INTEGER OF 0: (Word: WordBytes); 1:
+      (NumberOfSegment: 0..255; MachineType: 0..15;
+      Unused: 0..1; Version: 0..7) END;
+
+  (** A pointer to a ValueEntry.
+
+      UCSD Pascal II.0 calls it CSP (UCSD20). *)
+  CopiedValue = ^ValueEntry;
+
+  (** A string constant's characters. *)
+  StringCharacters = PACKED ARRAY[0..83] OF CHAR;
+
+  (** COMPINIT's list of standard names. *)
+  NamesText = PACKED ARRAY[0..511] OF CHAR;
+
+  (** A library's segment dictionary: blocks and lengths. *)
+  BlockExtents = ARRAY[1..32] OF INTEGER;
+
+  (** A library's segments' names, by slot. *)
+  NameTable = ARRAY[0..15] OF Spelling;
+
+  (** A library's segments' kinds, by slot. *)
+  KindTable = ARRAY[0..15] OF INTEGER;
+
+  (** A library's segments' interface texts' blocks, by slot. *)
+  TextTable = ARRAY[0..15] OF INTEGER;
+
+  (** An information word. *)
+  PackedAttributes = PACKED RECORD NumberOfSegment: 0..255; Rest: 0..255 END;
+
+  (** A library's segments' information words, by slot. *)
+  AttributeTable = ARRAY[0..127] OF PackedAttributes;
+
+  (** Two words. *)
+  TwoSpareWords = ARRAY[1..2] OF INTEGER;
+
+  (** Five words. *)
+  FiveSpareWords = ARRAY[1..5] OF INTEGER;
+
+  (** A set of segment kinds. *)
+  KindSet = SET OF 0..15;
+
+  (** Two words. *)
+  TwoMoreWords = ARRAY[1..2] OF INTEGER;
+
+  (** A heap mark (II.0: ^INTEGER). *)
+  MarkOfStatement = ^INTEGER;
+
+  (** A pointer to a case label (II.0: CASESTATEMENT's CIP). *)
+  CaseLabel = ^CaseEntry;
+
+  (** A case label and where its code starts.
+      Also: CASEINFO (UCSD20) *)
+  CaseEntry = RECORD
+      (** The next label, in order. *)
+      Next: CaseLabel;
+      (** Where its code starts.
+          Also: CSSTART (UCSD20) *)
+      CodeStart: INTEGER;
+      CASE INTEGER OF
+        (** Its value.
+            Also: CSLAB (UCSD20) *)
+        0: (Ordinal: INTEGER);
+        (** Its value as a constant. *)
+        1: (Literal: WordValue)
+    END;
+
+  (** A heap mark. *)
+  UnitMark = ^INTEGER;
+
+  (** Six words. *)
+  SixSpareWords = ARRAY[1..6] OF INTEGER;
+
+  (** Six words. *)
+  SixMoreWords = ARRAY[1..6] OF INTEGER;
+
+  (** A title or a path as the system's procedures take it, up to 120
+      characters. *)
+  PathName = STRING[120];
+
+  (** ScanTitle's title, up to 120 characters. *)
+  FullTitle = STRING[120];
+
+  (** A file's name in its directory, up to 14 characters (II.0's TID, 15). *)
+  LocalName = STRING[14];

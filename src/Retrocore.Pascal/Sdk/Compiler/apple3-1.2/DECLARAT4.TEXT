@@ -1,0 +1,31 @@
+(** DECLARAT4.TEXT: part 4 of 5 of DECLARAT, segment 8: declarations.
+
+    Included by COMPILER.TEXT after DECLARAT3.TEXT and before DECLARAT5.TEXT.
+
+    Procedures here, nested ones indented:
+          DeclareRoutine *)
+
+    (** Compiles a procedure's or function's heading, FORWARD or EXTERNAL,
+        and opens its block; a segment procedure gets a segment of its own.
+        Also: PROCDECLARATION (UCSD20) *)
+    PROCEDURE DeclareRoutine(HeadingToken: INTEGER; AsSegment: BOOLEAN);
+      VAR
+        (** The symbol after SEGMENT. *)
+        RoutineToken: INTEGER;
+        (** UCSD Pascal II.0 calls it LCP1 (UCSD20). *)
+        Parameters: SymbolLink;
+        (** UCSD Pascal II.0 calls it LCP (UCSD20). *)
+        Declared: SymbolLink;
+        (** UCSD Pascal II.0 calls it LSP (UCSD20). *)
+        ResultType: Structure;
+        (** Declared FORWARD before.
+            Also: FORW (UCSD20) *)
+        WasForward: BOOLEAN;
+        (** A parameter without a type. *)
+        Untyped: BOOLEAN;
+        (** The words a parameter ends at. *)
+        EndOfParameter: INTEGER;
+        (** The lexical stack's new record.
+
+            UCSD Pascal II.0 calls it LLEXSTK (UCSD20). *)
+        NewLexicalEntry: LexicalEntry;

@@ -26,6 +26,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | Apple Pascal 1.2's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.2/`) | Converted | [PascalCompiler12.md](PascalCompiler12.md), [renames](PascalCompiler12Renames.md) |
 | Apple Pascal 1.1's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.1/`) | Converted | [PascalCompiler11.md](PascalCompiler11.md), [renames](PascalCompiler11Renames.md) |
 | Apple Pascal 1.0's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.0/`) | Converted | [PascalCompiler10.md](PascalCompiler10.md), [renames](PascalCompiler10Renames.md) |
+| Apple III Pascal 1.2's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple3-1.2/`) | Converted | [PascalCompilerIII12.md](PascalCompilerIII12.md), [renames](PascalCompilerIII12Renames.md) |
 | Apple III Pascal 1.1's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple3-1.1/`) | Converted | [PascalCompilerIII11.md](PascalCompilerIII11.md), [renames](PascalCompilerIII11Renames.md) |
 | Apple III Pascal 1.0's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple3-1.0/`) | Converted | [PascalCompilerIII10.md](PascalCompilerIII10.md) |
 | The VIC-20's BASIC, kernal and character ROM (`src/Retrocore.Machines.Commodore/Roms/Vic20/`) | BASIC, the kernal and the character ROM converted | [Vic20.md](Vic20.md), [kernal renames](Vic20KernalRenames.md) |

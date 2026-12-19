@@ -76,7 +76,7 @@ public sealed class Ti99Machine
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The cartridge's GROMs start with their address counters at 0, which the console's GROMs need not share; the
+    ///   A new cartridge's GROMs start with their address counters at 0, which the console's GROMs need not share; the
     ///   monitor writes the address before it reads, which sets every GROM's counter together.
     ///  </para>
     /// </remarks>

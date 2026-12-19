@@ -234,5 +234,4 @@ public sealed class AdamDataPackHostTests
         data.AsSpan().Fill(value);
         return data;
     }
-
 }

@@ -23,7 +23,6 @@ import { registerActiveTarget } from "./activeTarget";
 import { registerProjectLanguage } from "./projectLanguage";
 import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
-import { deviceForActiveSession } from "./drives";
 import { registerToolStatus } from "./toolStatus";
 import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./display";
 import { movesToActive, showsFrame } from "./displayFollow";
@@ -219,7 +218,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         } catch (error) { await showError(error); }
     }));
     // Model I media: each command acts on a drive of the active session through the Drives view's command, which asks
-    // about a changed disk or tape that would leave rather than losing it. A disk command asks which drive.
+    // about a changed disk or tape that would leave rather than losing it. A disk command asks which drive when there are several.
     const onDrive = async (command: string, kind: "cassette" | "disk"): Promise<void> => {
         const session = vscode.debug.activeDebugSession;
         if (session?.type !== "retrocore") { await showError("No active Retrocore debug session."); return; }
@@ -232,13 +231,16 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         }
         if (vscode.debug.activeDebugSession?.id !== session.id) return;
         const drives = kind === "cassette"
-            ? [deviceForActiveSession(session.id, session.id, body.devices, "cassette")].filter(device => device !== undefined)
+            ? body.devices.filter(device => device.id === "cassette")
             : body.devices.filter(device => device.kind === "floppyDrive");
         if (drives.length === 0) { await showError(`The active Retrocore machine has no ${kind} drive.`); return; }
         const device = drives.length === 1
             ? drives[0]
             : (await vscode.window.showQuickPick(drives.map(drive => ({ label: drive.name, drive })), { title: "Drive" }))?.drive;
-        if (device !== undefined) await vscode.commands.executeCommand(command, { device, owner: session });
+        // The Drives view's commands act on the active session, so one that changed during the pick gets nothing.
+        if (device !== undefined && vscode.debug.activeDebugSession?.id === session.id) {
+            await vscode.commands.executeCommand(command, { device, owner: session });
+        }
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.insertCassette", () => onDrive("retrocore.device.insert", "cassette")));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.recordCassette", () => onDrive("retrocore.device.record", "cassette")));

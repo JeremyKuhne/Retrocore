@@ -902,6 +902,4 @@ public sealed class LisaMediaTests
         device.ReadBlock(block, data);
         return data;
     }
-
-    // Arguments from a client that speaks the answers.
 }

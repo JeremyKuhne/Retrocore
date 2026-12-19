@@ -125,6 +125,4 @@ public sealed class AdamDiskHostTests
             Directory.Delete(folder, recursive: true);
         }
     }
-
-    // Arguments from a host that speaks the media protocol, as the editor does.
 }

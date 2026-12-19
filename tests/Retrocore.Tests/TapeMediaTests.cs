@@ -884,8 +884,6 @@ public sealed class TapeMediaTests
     // A request's path.
     private static JsonObject At(string path) => new() { ["path"] = path };
 
-    // Arguments from a client that speaks media's answers.
-
-    // Asks to save a drive's medium to a path, as a client that speaks retro/media does.
+    // Asks to save a drive's medium to a path.
     private static JsonObject To(string path) => new() { ["path"] = path };
 }

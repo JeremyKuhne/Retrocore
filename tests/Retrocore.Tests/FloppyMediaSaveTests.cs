@@ -516,5 +516,4 @@ public sealed class FloppyMediaSaveTests
     }
 
     private static string Digest(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
-
 }

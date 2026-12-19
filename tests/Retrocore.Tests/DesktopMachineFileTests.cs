@@ -458,6 +458,4 @@ public sealed class DesktopMachineFileTests
 
     private static JsonObject Read(string path) =>
         JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? throw new InvalidDataException($"{path} is not an object.");
-
-    // A client that speaks media's answers.
 }

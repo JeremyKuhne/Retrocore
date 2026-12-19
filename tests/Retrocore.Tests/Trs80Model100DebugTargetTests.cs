@@ -738,8 +738,6 @@ public sealed class Trs80Model100DebugTargetTests
         }
     }
 
-    // Arguments from a client that speaks media's answers.
-
     private static string Folder()
     {
         string folder = Path.Join(Path.GetTempPath(), $"retrocore-model100-{Guid.NewGuid():N}");

@@ -624,8 +624,6 @@ public sealed class DefaultLockTests
         disk.WriteBit(quarterTrack: 5 * 4, position: 4000, transition: track.ReadBit(4000));
     }
 
-    // A client that speaks the answers.
-
     // A DOS-order sector image of random bytes, which still reads as 35 tracks of sectors.
     private static string Sectors(string name)
     {

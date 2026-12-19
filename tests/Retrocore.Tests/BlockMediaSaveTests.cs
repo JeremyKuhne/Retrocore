@@ -643,6 +643,4 @@ public sealed class BlockMediaSaveTests
         tail.CopyTo(file, commentAt + comment.Length + creator.Length);
         return file;
     }
-
-    // Arguments from a client that speaks the answers.
 }

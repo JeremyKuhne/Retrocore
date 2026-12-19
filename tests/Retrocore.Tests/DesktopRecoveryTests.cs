@@ -667,6 +667,4 @@ public sealed class DesktopRecoveryTests
         File.WriteAllBytes(path, disk.Export());
         return path;
     }
-
-    // A client that speaks media's answers.
 }

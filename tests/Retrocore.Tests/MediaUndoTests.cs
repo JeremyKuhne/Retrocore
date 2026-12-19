@@ -604,8 +604,6 @@ public sealed class MediaUndoTests
     private static JsonObject? Differences(IDevice device) =>
         MediaActions.Device(device, "differences", [])?["differences"]?.AsObject();
 
-    // Arguments from a client that speaks media's answers.
-
     private static JsonObject RequiredState(JsonNode? node, string name) =>
         node as JsonObject ?? throw new AssertFailedException($"No {name} state.");
 

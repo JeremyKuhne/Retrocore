@@ -473,7 +473,7 @@ try {
     await type("DIR\r");
     await screen(text => /HELLO\s+BAS/.test(text), "the directory");
 
-    // The disk is changed: an older client's eject is refused, and a save writes it back to its JVC image, whose
+    // The disk is changed: an eject is asked about, and a save writes it back to its JVC image, whose
     // directory then lists the program, and then saves it as DMK, which it comes from after.
     let drive = (await request("retro/devices")).devices.find(device => device.id === "disk0");
     assert.deepEqual(drive.saveFormats, ["dsk", "jvc", "dmk"]);

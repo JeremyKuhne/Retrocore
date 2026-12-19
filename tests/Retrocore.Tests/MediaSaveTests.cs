@@ -655,6 +655,4 @@ public sealed class MediaSaveTests
             MediaActions.SourcesChanged -= Changed;
         }
     }
-
-    // Arguments from a client that speaks media's answers.
 }

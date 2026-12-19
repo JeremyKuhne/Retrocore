@@ -220,8 +220,8 @@ internal static partial class MediaActions
     /// <param name="devices">The machine's devices, so output paths are owned by only one output device.</param>
     /// <returns>The answer when the host acted or the machine must not, or null for the machine to act.</returns>
     /// <exception cref="InvalidOperationException">
-    ///  A changed disk would leave its drive and the client does not speak the answers, the drive holds another disk
-    ///  than the <c>generation</c> answered about, or the disk undone or ejected is no longer kept.
+    ///  The drive holds another disk than the <c>generation</c> answered about, or the disk undone or ejected is no
+    ///  longer kept.
     /// </exception>
     internal static JsonObject? Device(
         IDevice device,
@@ -414,9 +414,6 @@ internal static partial class MediaActions
     ///   <c>{ device, ejected }</c> in <c>discards</c>.
     ///  </para>
     /// </remarks>
-    /// <exception cref="InvalidOperationException">
-    ///  A changed disk would leave its drive and the client does not speak the answers.
-    /// </exception>
     internal static JsonObject? Hardware(IReadOnlyCollection<string>? ids, IEnumerable<IDevice> devices, string action, JsonObject args)
     {
         if (action != "removeCard" || ids is null) { return null; }

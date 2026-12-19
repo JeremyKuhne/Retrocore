@@ -405,5 +405,4 @@ public sealed class TelediskTests
 
         return Convert.ToHexString(SHA256.HashData(stream.ToArray()));
     }
-
 }

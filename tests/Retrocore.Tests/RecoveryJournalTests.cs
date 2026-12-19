@@ -1569,6 +1569,4 @@ public sealed class RecoveryJournalTests
         (drive.Disk ?? throw new InvalidOperationException("The drive is empty.")).ReadBlock(block, bytes);
         return bytes;
     }
-
-    // Arguments from a client that speaks media's answers.
 }

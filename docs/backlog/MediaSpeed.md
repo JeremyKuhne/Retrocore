@@ -56,11 +56,11 @@ loop. `ioMode` is separate and remains unchanged. On the PET it controls keyboar
 ## PET cassettes
 
 **Scope:** the [adventure's `pet-basic` target](../../sample/adventure/retrocore.json) on a fresh PET 4032 using the
-verified BASIC 4 KERNAL and either verified editor, or a PET 2001 BASIC 2 using its verified ROMs, and a clean canonical
-single-program tape at `$0401`. The ROM chooses the header for an unnamed or named `LOAD`; project boots on cassette 1
-and ordinary debugger and Desktop runs on either cassette can then Skip its data.
-The complete tape is mounted, and the mounted pulses, not a project file, are the source of the bytes. Other ROMs,
-arbitrary TAP/WAV decoding, VERIFY and SAVE are not supported.
+BASIC 4 KERNAL and either editor, or a PET 2001 BASIC 2, and a canonical single-program tape at `$0401`. Skip assumes
+the model's own ROMs (it stopped hashing them 2026-12-19). The ROM chooses the header for an unnamed or named `LOAD`;
+project boots on cassette 1 and ordinary debugger and Desktop runs on either cassette can then Skip its data. The
+complete tape is mounted, and the mounted pulses, not a project file, are the source of the bytes. Other ROMs are not
+detected; arbitrary TAP/WAV decoding, VERIFY and SAVE are not supported.
 
 The measured Release baseline at `b3f258642e91e7ad4b84798e61bf61a4bd477b44` reaches the adventure entry at about
 196 million guest cycles. An exact stepping probe reduced the 194.06-million-cycle LOAD phase from **6.42 s** to
@@ -107,8 +107,8 @@ work was 194,059,869 against 11,812,587 cycles every time, and every run's trans
    Don't wind to EOF, discard an unrelated IRQ, fabricate 180 million elapsed cycles, or restore a whole-machine
    snapshot. Leave the ROM to finish LOAD, reset BASIC state, relink lines and accept `RUN`/`SYS`.
 4. **Keep the real path for unsupported operations.** Other active timing-sensitive hardware, a different ROM/call
-   context, dirty or changed media, or an unsupported operation keeps the real path. Malformed data and errors
-   must not become successes; the ROM remains the oracle
+   context, media changed since it was checked, or an unsupported operation keeps the real path. Malformed data and
+   errors must not become successes; the ROM remains the oracle
    for second-copy recovery, checksums, short/long blocks and STOP. Report an internal transition failure rather
    than retrying from half-modified state.
 

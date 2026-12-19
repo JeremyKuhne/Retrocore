@@ -173,7 +173,7 @@ public class PetSysProgramTests
             CommodoreTape tape = PetSysProgram.ToTape("SYSOK", prg);
             machine.Bus.Cassette1.Insert(tape, "test", "TAP");
             machine.Bus.Cassette1.Play();
-            PetTapeSkip? transfer = skip ? PetTapeSkip.Prepare(target, "SYSOK", prg) : null;
+            PetTapeSkip? transfer = skip ? PetTapeSkip.Prepare(machine, machine.Bus.Cassette1) : null;
             while (!target.ShowsReady)
             {
                 machine.Processor.CycleCount.Should().BeLessThan(3_000_000);
@@ -212,21 +212,20 @@ public class PetSysProgramTests
     }
 
     /// <summary>
-    ///  A TAP with changed pulse data cannot enter the shortcut even when it is marked saved.
+    ///  A TAP with changed pulse data cannot enter the shortcut.
     /// </summary>
     [TestMethod]
     public void DamagedProjectTapeFallsBackBeforeChangingState()
     {
         byte[] prg = Program(0);
         PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, PetSources), PetModel.Pet4032, 32);
-        PetDebugTarget target = new(machine);
         int[] pulses = PetSysProgram.ToTape("SYSOK", prg).Pulses.ToArray();
         pulses[^100]++;
         CommodoreTape damaged = new(pulses);
         machine.Bus.Cassette1.Insert(damaged, "test", "TAP");
         machine.Bus.Cassette1.Play();
 
-        PetTapeSkip.Prepare(target, "SYSOK", prg).Should().BeNull();
+        PetTapeSkip.Prepare(machine, machine.Bus.Cassette1).Should().BeNull();
         machine.Bus.Cassette1.Position.Should().Be(0);
         machine.Processor.CycleCount.Should().Be(0);
     }
@@ -314,7 +313,7 @@ public class PetSysProgramTests
         deck.Tick(motor: true, write: false);
         deck.Tick(motor: false, write: false);
         deck.Position.Should().Be(PetTapeSkip.HeaderStop);
-        PetTapeSkip transfer = PetTapeSkip.Prepare(machine) ?? throw new AssertFailedException("Not prepared.");
+        PetTapeSkip transfer = PetTapeSkip.Prepare(machine, deck) ?? throw new AssertFailedException("Not prepared.");
         transfer.TryComplete().Should().BeFalse("the deck is in the middle of the pulse after the header's");
         deck.Position.Should().Be(PetTapeSkip.HeaderStop);
     }
@@ -335,7 +334,7 @@ public class PetSysProgramTests
         (PetMachine machine, CommodoreTape tape) = LiveBoundary(prg, port == 1 ? "LOAD\r" : "LOAD\"SYSOK\",2\r", model, port);
         CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
         CommodoreDatasette other = port == 1 ? machine.Bus.Cassette2 : machine.Bus.Cassette1;
-        PetTapeSkip transfer = PetTapeSkip.Prepare(machine) ?? throw new AssertFailedException("Tape was not prepared.");
+        PetTapeSkip transfer = PetTapeSkip.Prepare(machine, deck) ?? throw new AssertFailedException("Tape was not prepared.");
         other.Insert(new CommodoreTape([352]), "other.tap", "TAP");
         Refused("another cassette was mounted");
         other.Eject();
@@ -364,13 +363,10 @@ public class PetSysProgramTests
             machine.Bus.Pia1.Read(0);
         }
 
-        tape.MarkChanged();
-        Refused("the tape became dirty without a version change");
-        tape.MarkSaved();
         tape.IsWriteProtected = true;
         Refused("the media version changed");
         tape.IsWriteProtected = false;
-        transfer = PetTapeSkip.Prepare(machine) ?? throw new AssertFailedException("Tape was not prepared again.");
+        transfer = PetTapeSkip.Prepare(machine, deck) ?? throw new AssertFailedException("Tape was not prepared again.");
 
         ProcessorSnapshot snapshot = machine.Processor.CaptureState();
         ProcessorExecutionState pending = snapshot.State;
@@ -406,11 +402,6 @@ public class PetSysProgramTests
         machine.AddDisk(new Cbm4040Roms(new byte[0x3000], new byte[0x400], new byte[0x800]), 8);
         Refused("a disk was connected after preparation");
         machine.RemoveDisk(8).Should().BeTrue();
-
-        deck.Eject();
-        deck.Insert(tape, "known.tap", "TAP");
-        deck.Play();
-        Refused("the same tape was remounted");
 
         void Refused(string because)
         {
@@ -574,7 +565,8 @@ public class PetSysProgramTests
     }
 
     /// <summary>
-    ///  Damaged, truncated, dirty and other-model media cannot be prepared as a live transfer.
+    ///  Damaged, truncated and other-model media cannot be prepared as a live transfer; a changed tape that still holds
+    ///  the canonical pulses can.
     /// </summary>
     /// <param name="port">The cassette port.</param>
     [TestMethod]
@@ -584,39 +576,22 @@ public class PetSysProgramTests
     {
         byte[] prg = Program(0);
         PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, PetSources), PetModel.Pet4032, 32);
-        machine.Bus.Ram[0xD4] = (byte)port;
         CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
         deck.Insert(KnownTape(prg), "known.tap", "TAP");
-        PetTapeSkip.Prepare(machine).Should().NotBeNull("the clean tape is eligible before it is damaged");
+        PetTapeSkip.Prepare(machine, deck).Should().NotBeNull("the clean tape is eligible before it is damaged");
+        deck.Insert(KnownTape(prg), "changed.tap", "TAP", changed: true);
+        PetTapeSkip.Prepare(machine, deck).Should().NotBeNull("its pulses are still the ROM's own");
         int[] pulses = KnownTape(prg).Pulses.ToArray();
         pulses[^100]++;
         deck.Insert(new CommodoreTape(pulses), "damaged.tap", "TAP");
-        PetTapeSkip.Prepare(machine).Should().BeNull();
+        PetTapeSkip.Prepare(machine, deck).Should().BeNull();
         deck.Insert(new CommodoreTape(pulses[..100]), "short.tap", "TAP");
-        PetTapeSkip.Prepare(machine).Should().BeNull();
-        deck.Insert(KnownTape(prg), "dirty.tap", "TAP", changed: true);
-        PetTapeSkip.Prepare(machine).Should().BeNull();
+        PetTapeSkip.Prepare(machine, deck).Should().BeNull();
 
         PetMachine other = new(PetSdkModules.BuildRoms(PetModel.Pet2001, PetSources), PetModel.Pet2001);
-        other.Bus.Ram[0xD4] = (byte)port;
-        (port == 1 ? other.Bus.Cassette1 : other.Bus.Cassette2).Insert(KnownTape(prg), "other.tap", "TAP");
-        PetTapeSkip.Prepare(other).Should().BeNull();
-
-        PetRoms roms = PetSdkModules.BuildRoms(PetModel.Pet2001Basic2, PetSources);
-        byte[] altered = roms.Image.ToArray();
-        altered[0xE100 - PetRoms.Base] ^= 1;
-        PetMachine differentEditor = new(new PetRoms(altered, roms.Characters), PetModel.Pet2001Basic2, 32);
-        differentEditor.Bus.Ram[0xD4] = (byte)port;
-        (port == 1 ? differentEditor.Bus.Cassette1 : differentEditor.Bus.Cassette2).Insert(KnownTape(prg), "other.tap", "TAP");
-        PetTapeSkip.Prepare(differentEditor).Should().BeNull("BASIC 2 also occupies the editor chip");
-
-        roms = PetSdkModules.BuildRoms(PetModel.Pet4032Business, PetSources);
-        altered = roms.Image.ToArray();
-        altered[0xE100 - PetRoms.Base] ^= 1;
-        differentEditor = new(new PetRoms(altered, roms.Characters), PetModel.Pet4032Business, 32);
-        differentEditor.Bus.Ram[0xD4] = (byte)port;
-        (port == 1 ? differentEditor.Bus.Cassette1 : differentEditor.Bus.Cassette2).Insert(KnownTape(prg), "other.tap", "TAP");
-        PetTapeSkip.Prepare(differentEditor).Should().BeNull("the business keyboard has a different editor");
+        CommodoreDatasette otherDeck = port == 1 ? other.Bus.Cassette1 : other.Bus.Cassette2;
+        otherDeck.Insert(KnownTape(prg), "other.tap", "TAP");
+        PetTapeSkip.Prepare(other, otherDeck).Should().BeNull();
     }
 
     /// <summary>
@@ -630,9 +605,8 @@ public class PetSysProgramTests
         image[0x24] = 1;
         image[0x48] = 0x60;
         PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, PetSources), PetModel.Pet4032, 32);
-        machine.Bus.Ram[0xD4] = 1;
         machine.Bus.Cassette1.Insert(T64Format.Read(image), "single.t64", "T64");
-        PetTapeSkip.Prepare(machine).Should().NotBeNull();
+        PetTapeSkip.Prepare(machine, machine.Bus.Cassette1).Should().NotBeNull();
     }
 
     /// <summary>

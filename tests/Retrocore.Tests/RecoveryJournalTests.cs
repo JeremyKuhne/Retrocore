@@ -214,11 +214,11 @@ public sealed class RecoveryJournalTests
     }
 
     /// <summary>
-    ///  Setting a journal aside that was interrupted, its snapshots moved and its journal not yet, is finished by the
-    ///  next open, so the two stay together.
+    ///  Setting a journal aside that was interrupted, its snapshots moved and its journal not yet, is set aside again by
+    ///  the next open, into a folder of its own; neither is deleted.
     /// </summary>
     [TestMethod]
-    public void AnInterruptedSetAsideIsFinished()
+    public void AnInterruptedSetAsideKeepsBoth()
     {
         string id = Id();
         (Apple2Disk35Drive drive, _) = Drive("interrupted.po");
@@ -227,16 +227,19 @@ public sealed class RecoveryJournalTests
         string snapshot = Snapshots(id).Single();
         string folder = Path.Join(RecoveryJournal.Root, id);
         File.WriteAllText(Path.Join(folder, "journal.json"), "{ not json");
-        Directory.CreateDirectory(Path.Join(folder, "Unreadable-pending"));
-        Directory.Move(Path.Join(folder, "Media"), Path.Join(folder, "Unreadable-pending", "Media"));
+        string first = Path.Join(folder, "Unreadable-00000000000000000000");
+        Directory.CreateDirectory(first);
+        Directory.Move(Path.Join(folder, "Media"), Path.Join(first, "Media"));
 
         List<string> problems = [];
         RecoveryJournal journal = RecoveryJournal.Open(id, problems) ?? throw new InvalidOperationException("The journal is taken.");
-        problems.Should().ContainSingle().Which.Should().Contain("interrupted");
+        problems.Should().ContainSingle().Which.Should().Contain("could not be read");
         Stop(journal);
-        string aside = Directory.EnumerateDirectories(folder, "Unreadable-*").Single();
-        File.Exists(Path.Join(aside, "Media", snapshot)).Should().BeTrue();
-        File.Exists(Path.Join(aside, "journal.json")).Should().BeTrue();
+        File.Exists(Path.Join(first, "Media", snapshot)).Should().BeTrue();
+        string[] asides = [.. Directory.EnumerateDirectories(folder, "Unreadable-*")];
+        asides.Should().HaveCount(2);
+        string second = asides.Single(aside => aside != first);
+        File.ReadAllText(Path.Join(second, "journal.json")).Should().Be("{ not json");
     }
 
     /// <summary>

@@ -26,7 +26,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   A disk it held that cannot go back in its drive, as when the drive is gone, stays in the journal untouched:
 ///   nothing in it is dropped but by saving or letting go of the disk. A journal that cannot be read is moved aside
-///   with its snapshots, into an <c>Unreadable-&lt;time&gt;\</c> folder beside them.
+///   with its snapshots, into an <c>Unreadable-&lt;time&gt;\</c> folder beside them; a crash as it moves can leave the
+///   two in separate such folders, but deletes neither.
 ///  </para>
 ///  <para>
 ///   One process has a journal at a time: it holds <c>journal.lock</c> open, unshared, from opening the journal to
@@ -42,9 +43,6 @@ internal sealed partial class RecoveryJournal
 
     private const string SessionFile = "session.json";
     private const string LockFile = "journal.lock";
-
-    // A journal being set aside, until all of it is in; one the next open finds was interrupted, and it finishes.
-    private const string PendingAside = "Unreadable-pending";
 
     // A set-aside folder's time, to the tick, so two set aside close together are named apart.
     private const string AsideTime = "yyyyMMddHHmmssfffffff";
@@ -191,11 +189,7 @@ internal sealed partial class RecoveryJournal
     {
         List<JsonObject> kept = [];
         string journal = Path.Join(folder, JournalFile);
-        if (Directory.Exists(Path.Join(folder, PendingAside)))
-        {
-            problems.Add(SetAside(folder, "setting it aside was interrupted"));
-        }
-        else if (File.Exists(journal))
+        if (File.Exists(journal))
         {
             try
             {
@@ -226,25 +220,18 @@ internal sealed partial class RecoveryJournal
     }
 
     // Sets an unreadable journal aside with its snapshots, never deleting them: its snapshots first, then the journal,
-    // into a pending folder that takes its final name only once all of it is in. An open that finds the pending
-    // folder finishes it, so an interruption at any step leaves the snapshots with their journal.
+    // into an Unreadable-<time> folder. Interrupted between the two, the snapshots stay in that folder and the journal,
+    // still unreadable, goes into another at the next open; nothing is deleted.
     private static string SetAside(string folder, string why)
     {
-        string pending = Path.Join(folder, PendingAside);
-        Directory.CreateDirectory(pending);
-        string media = Path.Join(folder, MediaFolder);
-        if (!Directory.Exists(Path.Join(pending, MediaFolder)) && Directory.Exists(media))
-        {
-            Directory.Move(media, Path.Join(pending, MediaFolder));
-        }
-
-        string journal = Path.Join(folder, JournalFile);
-        if (File.Exists(journal)) { File.Move(journal, Path.Join(pending, JournalFile)); }
         string time = DateTime.UtcNow.ToString(AsideTime, CultureInfo.InvariantCulture);
         string aside = Path.Join(folder, $"Unreadable-{time}");
-        Directory.Move(pending, aside);
+        Directory.CreateDirectory(aside);
+        string media = Path.Join(folder, MediaFolder);
+        if (Directory.Exists(media)) { Directory.Move(media, Path.Join(aside, MediaFolder)); }
+        File.Move(Path.Join(folder, JournalFile), Path.Join(aside, JournalFile));
         Directory.CreateDirectory(media);
-        return $"The recovery journal could not be read ({why}); it is kept, with its disks, in {aside}.";
+        return $"The recovery journal could not be read ({why}); it is kept in {aside}.";
     }
 
     /// <summary>

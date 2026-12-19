@@ -4,7 +4,6 @@
 
 using System.Buffers.Binary;
 using System.Numerics;
-using System.Security.Cryptography;
 using System.Text;
 using Retrocore.Machines.Commodore;
 using Retrocore.Media.Commodore;
@@ -12,7 +11,8 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Completes the data transfer of a verified canonical PET tape.
+///  Completes the data transfer of a canonical PET tape: one that holds exactly the pulses the ROM's SAVE writes for
+///  its program, so the ROM's own LOAD would read it without an error.
 /// </summary>
 internal sealed class PetTapeSkip : ITapeSkip
 {
@@ -55,7 +55,6 @@ internal sealed class PetTapeSkip : ITapeSkip
     private readonly PetMachine _machine;
     private readonly CommodoreDatasette _deck;
     private readonly CommodoreTape _tape;
-    private readonly int _mount;
     private readonly long _version;
     private readonly byte[] _payload;
     private readonly byte _checksum;
@@ -65,7 +64,6 @@ internal sealed class PetTapeSkip : ITapeSkip
         _machine = machine;
         _deck = deck;
         _tape = tape;
-        _mount = deck.MountGeneration;
         _version = tape.Version;
         _payload = payload.ToArray();
         foreach (byte value in payload) { _checksum ^= value; }
@@ -86,23 +84,12 @@ internal sealed class PetTapeSkip : ITapeSkip
     /// <summary>
     ///  Gets whether the transfer can no longer run: its tape changed or the deck moved past the header.
     /// </summary>
-    public bool Expired =>
-        !ReferenceEquals(_deck.Tape, _tape)
-            || _deck.MountGeneration != _mount
-            || _tape.Version != _version
-            || _deck.Position > HeaderStop;
+    public bool Expired => !Current || _deck.Position > HeaderStop;
 
     /// <summary>
-    ///  Gets whether the prepared tape and the deck it is in are unchanged since it was verified.
+    ///  Gets whether the deck still holds the tape that was checked, unchanged since.
     /// </summary>
-    /// <param name="deck">The Datasette to compare.</param>
-    /// <returns>Whether the verification still describes the deck's tape.</returns>
-    internal bool Describes(CommodoreDatasette deck) =>
-        ReferenceEquals(deck, _deck)
-            && ReferenceEquals(deck.Tape, _tape)
-            && deck.MountGeneration == _mount
-            && _tape.Version == _version
-            && !_tape.IsDirty;
+    internal bool Current => ReferenceEquals(_deck.Tape, _tape) && _tape.Version == _version;
 
     /// <summary>
     ///  Gets the Datasette whose transfer was prepared.
@@ -110,7 +97,7 @@ internal sealed class PetTapeSkip : ITapeSkip
     internal CommodoreDatasette Drive => _deck;
 
     /// <summary>
-    ///  Gets the verified entry for this model's cassette data read.
+    ///  Gets the entry for this model's cassette data read.
     /// </summary>
     internal ushort Entry => BoundaryFor(_machine.Model);
 
@@ -127,77 +114,22 @@ internal sealed class PetTapeSkip : ITapeSkip
     };
 
     /// <summary>
-    ///  Verifies the ROMs and both copies of the mounted tape before boot runs it.
-    /// </summary>
-    /// <param name="target">The fresh project machine.</param>
-    /// <param name="name">The tape's expected program name.</param>
-    /// <param name="prg">The expected PRG, including its load address.</param>
-    /// <returns>A prepared transfer if supported, otherwise null.</returns>
-    internal static PetTapeSkip? Prepare(PetDebugTarget target, string name, byte[] prg)
-    {
-        return Prepare(target.Machine, target.Machine.Bus.Cassette1, name, prg);
-    }
-
-    /// <summary>
-    ///  Verifies a mounted canonical tape without relying on a project or its original program file.
-    /// </summary>
-    /// <param name="machine">The machine with the tape.</param>
-    /// <returns>A prepared transfer if supported, otherwise null.</returns>
-    internal static PetTapeSkip? Prepare(PetMachine machine)
-    {
-        CommodoreDatasette? deck = machine.Bus.Ram[0xD4] switch
-        {
-            1 => machine.Bus.Cassette1,
-            2 => machine.Bus.Cassette2,
-            _ => null
-        };
-
-        return deck is null ? null : Prepare(machine, deck);
-    }
-
-    /// <summary>
-    ///  Verifies the canonical tape mounted in one Datasette without relying on a project or its program file.
+    ///  Prepares the transfer of the canonical tape in one Datasette, for a model whose ROM addresses it knows.
     /// </summary>
     /// <param name="machine">The machine with the tape.</param>
     /// <param name="deck">The Datasette holding the tape.</param>
     /// <returns>A prepared transfer if supported, otherwise null.</returns>
     internal static PetTapeSkip? Prepare(PetMachine machine, CommodoreDatasette deck) =>
-        Prepare(machine, deck, otherDevices: true);
+        BoundaryFor(machine.Model) != 0
+            && deck.Tape is { } tape
+            && CanonicalProgram(tape, out string name, out byte[] prg)
+            && ProgramStart + prg.Length - 2 <= machine.Bus.Ram.Length
+            && tape.Pulses.SequenceEqual(CommodoreTapeBuilder.FromPrg(name, prg).Pulses)
+                ? new(machine, deck, tape, prg.AsSpan(2))
+                : null;
 
     /// <summary>
-    ///  Verifies the ROMs and the canonical tape in one Datasette.
-    /// </summary>
-    /// <param name="machine">The machine with the tape.</param>
-    /// <param name="deck">The Datasette holding the tape.</param>
-    /// <param name="otherDevices">
-    ///  Whether a disk unit or a tape in the other Datasette also refuses it now, rather than at its boundary.
-    /// </param>
-    /// <returns>A prepared transfer if supported, otherwise null.</returns>
-    internal static PetTapeSkip? Prepare(PetMachine machine, CommodoreDatasette deck, bool otherDevices) =>
-        BoundaryFor(machine.Model) != 0 && deck.Tape is { } tape && CanonicalProgram(tape, out string name, out byte[] prg)
-            ? Prepare(machine, deck, name, prg, otherDevices)
-            : null;
-
-    private static PetTapeSkip? Prepare(
-        PetMachine machine, CommodoreDatasette deck, string name, byte[] prg, bool otherDevices = true)
-    {
-        CommodoreDatasette other = ReferenceEquals(deck, machine.Bus.Cassette1) ? machine.Bus.Cassette2 : machine.Bus.Cassette1;
-        if ((otherDevices && (machine.Disks.Count != 0 || other.Tape is not null))
-            || deck.Tape is not { IsDirty: false } tape
-            || prg.Length < 3
-            || Word(prg, 0) != ProgramStart
-            || ProgramStart + prg.Length - 2 > machine.Bus.Ram.Length
-            || !SupportedRom(machine)
-            || !tape.Pulses.SequenceEqual(CommodoreTapeBuilder.FromPrg(name, prg).Pulses))
-        {
-            return null;
-        }
-
-        return new(machine, deck, tape, prg.AsSpan(2));
-    }
-
-    /// <summary>
-    ///  Completes the transfer only at the verified CALL and device boundary.
+    ///  Completes the transfer only at the CALL and device boundary it checks.
     /// </summary>
     /// <returns>Whether the transfer ran.</returns>
     public bool TryComplete()
@@ -213,10 +145,7 @@ internal sealed class PetTapeSkip : ITapeSkip
             || cpu.HasLatchedInterrupt
             || _machine.Disks.Count != 0
             || other.Tape is not null
-            || !ReferenceEquals(_deck.Tape, _tape)
-            || _deck.MountGeneration != _mount
-            || _tape.Version != _version
-            || _tape.IsDirty
+            || !Current
             || _deck.Position is not (HeaderEnd or HeaderStop)
             || other.Motor
             || _machine.Keyboard.IsTyping
@@ -338,32 +267,4 @@ internal sealed class PetTapeSkip : ITapeSkip
     }
 
     private static ushort Word(ReadOnlySpan<byte> bytes, int start) => BinaryPrimitives.ReadUInt16LittleEndian(bytes[start..]);
-
-    private static bool SupportedRom(PetMachine machine)
-    {
-        if (machine.Model == PetModel.Pet4032)
-        {
-            return RomMatches(machine.Bus, 0xB000, 0x3800, "F954EB647B6CE1DA88AD431C26F09D1360A71EA1E3E1776A4769EDD9580597C9")
-                && RomMatches(machine.Bus, 0xF000, 0x1000, "7CF8678B748BDA1FFEDEE69EA54888FEB3F5EC66DCA8143375CBDF8C3DE4D573");
-        }
-
-        if (machine.Model == PetModel.Pet4032Business)
-        {
-            return RomMatches(machine.Bus, 0xB000, 0x3000, "71BB94523F666FC10A2DA1B15790620D07EF0ED9696A37922CBEA28D8F468025")
-                && RomMatches(machine.Bus, 0xE000, 0x800, "D3B7B8FD3405055DF62B265E01141464532FD0500B907BB9B9164740B2210BAC")
-                && RomMatches(machine.Bus, 0xF000, 0x1000, "7CF8678B748BDA1FFEDEE69EA54888FEB3F5EC66DCA8143375CBDF8C3DE4D573");
-        }
-
-        return machine.Model == PetModel.Pet2001Basic2
-            && RomMatches(machine.Bus, 0xC000, 0x2000, "5B426B5C50350E5D50C4308A81288BB34F310D7384BCC43C66A0E18716A4CDBE")
-            && RomMatches(machine.Bus, 0xE000, 0x800, "5338B1DFFEBD695F6110C9995E16F7536BB63A909C2A0062B4789DE46904ADE9")
-            && RomMatches(machine.Bus, 0xF000, 0x1000, "056D5E84A6E4F2B5B40A4109F49515C2496A4BF99139A9F59ABE486DED5CD03D");
-    }
-
-    private static bool RomMatches(PetBus bus, int start, int count, string sha256)
-    {
-        byte[] bytes = new byte[count];
-        for (int i = 0; i < count; i++) { bytes[i] = bus.Peek((ushort)(start + i)); }
-        return Convert.ToHexString(SHA256.HashData(bytes)) == sha256;
-    }
 }

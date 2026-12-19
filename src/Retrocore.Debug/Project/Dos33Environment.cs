@@ -152,7 +152,7 @@ internal sealed class Dos33Environment : TargetEnvironment
         // HELLO is in the machine's own BASIC: Integer BASIC on the Apple II, which has no CHR$, so its Ctrl-D is in
         // the string, as the escape {$84}; the enhanced IIe's AppleSoft, which takes lowercase keywords, or the
         // original's.
-        BasicDialect dialect = AppleBasicSources.Dialect(target);
+        BasicDialect dialect = BasicSources.AppleDialect(target);
         bool integer = dialect == BasicDialect.Integer;
         string command = build.Entry == start ? $"BRUN {program}" : $"BLOAD {program}";
         // Integer BASIC's numbers run from -32767 to 32767, so CALL takes an address from $8000 as a negative one, and
@@ -191,7 +191,7 @@ internal sealed class Dos33Environment : TargetEnvironment
                     $"{target.Project.File}: target {target.Name}: two files on the disk are named {name}, one of them {source}; rename the BASIC source.");
             }
 
-            BasicProgram basic = AppleBasicSources.Read(target, source, dialect);
+            BasicProgram basic = BasicSources.Read(target, source, dialect);
             files.Add(integer ? DosFile.IntegerBasic(name, basic.ToImage()) : DosFile.AppleSoft(name, basic.ToImage(address: 0x0801)));
         }
 
@@ -249,7 +249,7 @@ internal sealed class Dos33Environment : TargetEnvironment
     /// <returns>The name, or <c>PROGRAM</c> when that does not start with a letter.</returns>
     internal static string BasicName(string path)
     {
-        return ProgramName(AppleBasicSources.Stem(path));
+        return ProgramName(BasicSources.Stem(path));
     }
 
     // A DOS 3.3 file name: 1 to 30 printable characters from a capital letter, with no comma, which ends a name in a

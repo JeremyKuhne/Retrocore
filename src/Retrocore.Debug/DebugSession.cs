@@ -1591,7 +1591,10 @@ internal sealed partial class DebugSession
         if (loads || booted) { _powerOn = "The machine reset as it powered on, and is at the program's entry."; }
         if (booted && built?.Target.BasicEntry is { } basicEntry)
         {
-            _powerOn = $"The machine reset as it powered on: its disk boots as it runs, and starts {built.Target.Built?.BasicProgramName(basicEntry) ?? basicEntry}.";
+            string started = built.Target.Built?.BasicProgramName(basicEntry) ?? basicEntry;
+            _powerOn = built.Target.Environment == "basic"
+                ? $"BASIC has loaded {started}, and RUN is typed: it runs as the machine does."
+                : $"The machine reset as it powered on: its disk boots as it runs, and starts {started}.";
         }
 
         if (basicFile is not null) { _powerOn = null; }

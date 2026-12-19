@@ -158,6 +158,14 @@ jobs:
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test --allow-missing-media
 
+      # A BASIC program on the PET's 4040 disk and the 64's and VIC-20's 1541 disks, whose drives run the SDK's ROMs,
+      # loads and calls the routine the project assembles.
+      - name: Build the Commodore BASIC menu sample and play its transcript
+        working-directory: Retrocore/sample/basic-menu-commodore
+        run: |
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+
       - name: Debug adapter tests
         run: |
           node tools/Test-Trs80Dap.mjs

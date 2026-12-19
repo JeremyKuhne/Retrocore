@@ -1,0 +1,25 @@
+// A BASIC program that loads the routine the same project assembles, on the PET 4032's 4040 disk and the 64's and
+// VIC-20's 1541 disks: a launch types LOAD"MENU",8 and RUN, and MENU LOADs the program at $6000, where each target
+// loads it above BASIC's program, and SYSes it. `retrocore test` plays the transcripts in tests/ on each.
+{
+  "sdk": "1",
+  "name": "stars",
+  "cpu": "6502",
+  "sources": [
+    { "path": "src/*.s" },
+    { "path": "menu.bas", "kind": "basic" }
+  ],
+  "entry": "menu.bas",
+  "targets": {
+    "pet4032": {
+      "machine": "pet4032", "environment": "basic", "image": { "boot": "disk" }, "memoryMap": { "load": "$6000" }
+    },
+    "c64": {
+      "machine": "c64", "environment": "basic", "image": { "boot": "disk" }, "memoryMap": { "load": "$6000" }
+    },
+    "vic20": {
+      "machine": "vic20", "environment": "basic", "image": { "boot": "disk" }, "options": { "ramExpansion": "24k" },
+      "memoryMap": { "load": "$6000" }
+    }
+  }
+}

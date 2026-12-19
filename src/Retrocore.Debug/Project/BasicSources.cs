@@ -8,17 +8,18 @@ using Retrocore.Hosting.Project;
 namespace Retrocore.Debug.Project;
 
 /// <summary>
-///  A project's BASIC sources on an Apple II disk: which BASIC the machine has, and each source read as it.
+///  A project's BASIC sources: their programs' names, and each source read as the machine's BASIC.
 /// </summary>
-internal static class AppleBasicSources
+internal static class BasicSources
 {
     /// <summary>
-    ///  Gets the BASIC a target's machine starts in, as <c>Apple2DebugTarget.Basic</c> gives it: Integer BASIC on the
-    ///  Apple II, the enhanced IIe's AppleSoft, which takes lowercase keywords, or the original's on the others.
+    ///  Gets the BASIC an Apple II target's machine starts in, as <c>Apple2DebugTarget.Basic</c> gives it: Integer
+    ///  BASIC on the Apple II, the enhanced IIe's AppleSoft, which takes lowercase keywords, or the original's on the
+    ///  others.
     /// </summary>
     /// <param name="target">The target.</param>
     /// <returns>The dialect.</returns>
-    internal static BasicDialect Dialect(ProjectTarget target) => target.Machine.Id switch
+    internal static BasicDialect AppleDialect(ProjectTarget target) => target.Machine.Id switch
     {
         "apple2-ii" => BasicDialect.Integer,
         "apple2-iie-enhanced" => BasicDialect.AppleSoft,

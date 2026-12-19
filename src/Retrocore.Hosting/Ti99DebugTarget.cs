@@ -265,6 +265,11 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Cartridge",
             CartridgeText(_machine.Cartridge),
             "The launch's cartridge (from >6000) and cartridgeGroms (from G>6000) images."),
+        new(
+            "cassette",
+            "Cassette",
+            CassetteText(_machine.Console.Cassette),
+            "The launch's cassette1 and cassette2 .wav tapes, which play while the console runs their motors."),
         new("memory", "Memory", "256 bytes of RAM, 16 KB of video RAM", "The scratchpad repeats through >8000->83FF."),
         new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
         new(
@@ -317,6 +322,29 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         }
 
         return parts.Count == 0 ? "empty" : string.Join(", ", parts);
+    }
+
+    // What each recorder holds and does: CS1 and CS2's tapes, whether they play or record, and whose motor runs.
+    private static string CassetteText(Ti99Cassette cassette)
+    {
+        List<string> parts = [];
+        Deck("CS1", cassette.Cs1, cassette.Cs1Motor);
+        Deck("CS2", cassette.Cs2, cassette.Cs2Motor);
+        return parts.Count == 0 ? "no tapes" : string.Join(", ", parts);
+
+        void Deck(string name, Ti99TapeDeck deck, bool motor)
+        {
+            string? mode = deck.Mode switch
+            {
+                TapeMode.Playing when deck.AtEnd => "at the end",
+                TapeMode.Playing => "playing",
+                TapeMode.Recording => "recording",
+                _ => null
+            };
+
+            if (mode is null) { return; }
+            parts.Add(motor ? $"{name} {mode}" : $"{name} {mode}, motor off");
+        }
     }
 
     private JsonObject VideoObject() => new()

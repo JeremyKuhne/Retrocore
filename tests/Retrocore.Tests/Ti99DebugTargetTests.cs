@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Ti99;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -40,9 +41,10 @@ public class Ti99DebugTargetTests
             target.Cpu.Should().Be("TMS9900");
             ((string?)target.MachineState()["machine"]).Should().Be("ti99-4a");
             string[] rows = [.. target.Hardware().Select(row => row.Id)];
-            rows.Should().Equal("model", "rom", "cartridge", "memory", "video", "sound", "keyboard");
+            rows.Should().Equal("model", "rom", "cartridge", "cassette", "memory", "video", "sound", "keyboard");
             target.Hardware()[2].Value.Should().Be("none");
-            target.Hardware()[5].Value.Should().Be("off");
+            target.Hardware()[3].Value.Should().Be("no tapes");
+            target.Hardware()[6].Value.Should().Be("off");
 
             target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");
             DebugFrame frame = target.Frame;
@@ -169,6 +171,50 @@ public class Ti99DebugTargetTests
             calls.Depth().Should().Be(1, "an odd PC fetches the BL at the even address below it");
             target.Reset();
             calls.Depth().Should().Be(0, "a reset forgets the calls");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>cassette1</c> and <c>cassette2</c> recordings go on CS1 and CS2, shown in the hardware, and play
+    ///  once the console runs their motors; a missing file or one that is not a recording is refused.
+    /// </summary>
+    [TestMethod]
+    public void LaunchesWithTapes()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            string tape = Path.Join(folder, "tape.wav");
+            File.WriteAllBytes(tape, WaveFile.Create(samples: 100, rate: 44_100));
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["cassette2"] = tape
+            });
+
+            target.Hardware()[3].Value.Should().Be("CS2 playing, motor off", "RESET leaves the motor ports inputs");
+
+            Action missing = () => Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["cassette1"] = Path.Join(folder, "none.wav")
+            });
+
+            missing.Should().Throw<ArgumentException>().WithMessage("*none.wav doesn't exist*");
+            string text = Path.Join(folder, "tape.txt");
+            File.WriteAllText(text, "not a recording");
+            Action notWave = () => Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["cassette1"] = text
+            });
+
+            notWave.Should().Throw<ArgumentException>().WithMessage("*tape.txt is not a .wav recording*");
         }
         finally
         {

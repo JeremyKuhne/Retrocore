@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -23,7 +24,8 @@ internal sealed partial class Ti99DebugTarget
 
     /// <summary>
     ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, a cartridge from
-    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
+    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, tapes for CS1 and CS2 from <c>cassette1</c> and
+    ///  <c>cassette2</c>, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -37,6 +39,10 @@ internal sealed partial class Ti99DebugTarget
     ///   <c>cartridge</c> the ROM's from <c>&gt;6000</c>, and <c>cartridgeGroms</c> the GROMs' from
     ///   G<c>&gt;6000</c>, 8 KB of space per GROM. Either may be left out. <c>cartridge</c> may instead be a
     ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which holds the ROM and the GROMs it has.
+    ///  </para>
+    ///  <para>
+    ///   A tape is a <c>.wav</c> recording, which plays into the console's tape input while its recorder's motor runs
+    ///   (<see cref="Ti99Cassette"/>), from its start.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -60,6 +66,8 @@ internal sealed partial class Ti99DebugTarget
             machine.Insert(Cartridge(cartridge, cartridgeGroms));
         }
 
+        Play(machine.Console.Cassette.Cs1, args.FullPath("cassette1"));
+        Play(machine.Console.Cassette.Cs2, args.FullPath("cassette2"));
         Ti99DebugTarget target = new(machine);
         target.SetSound(args.String("sound") ?? "speaker");
 
@@ -92,6 +100,28 @@ internal sealed partial class Ti99DebugTarget
         {
             string files = path is null ? $"GROMs {groms}" : groms is null ? path : $"{path} with {groms}";
             throw new ArgumentException($"The cartridge {files} cannot be loaded: {exception.Message}", exception);
+        }
+    }
+
+    // A recording to play on a recorder, if one is given.
+    private static void Play(Ti99TapeDeck deck, string? path)
+    {
+        if (path is null) { return; }
+        if (!File.Exists(path)) { throw new ArgumentException($"The tape {path} doesn't exist."); }
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            if (!WaveFile.IsWave(bytes))
+            {
+                throw new ArgumentException($"The tape {path} is not a .wav recording, the only tapes read so far.");
+            }
+
+            deck.Play(new WaveTape(bytes));
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException($"The tape {path} cannot be loaded: {exception.Message}", exception);
         }
     }
 

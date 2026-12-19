@@ -92,7 +92,7 @@ public sealed partial class BasicProgram
                 break;
             }
 
-            // The PET's CRUNCH takes the first reserved word in token order at each place and goes on past it, with no
+            // The PET's CRUNCH takes the first reserved word in search order at each place and goes on past it, with no
             // word boundaries, so THEN right after a digit is a jump and the end of FOR and an EM after it are no REM.
             // BASIC 1 skips spaces inside a word too, so R E M is a remark there.
             if (dialect is PetBasicDialect)
@@ -269,7 +269,8 @@ public sealed partial class BasicProgram
             bool spaced = Spaced(dialect);
             foreach ((string word, bool list, bool required) jump in s_jumps)
             {
-                // TRAP is Atari BASIC's alone; elsewhere it is letters of a name.
+                // TRAP is Atari BASIC's alone; elsewhere it is letters of a name. (Commodore BASIC's labels are found
+                // by KeywordAt, which takes BASIC 7.0's TRAP as CRUNCH does.)
                 if (jump.word == "TRAP" && dialect is not AtariBasicDialect) { continue; }
                 int length = spaced
                     ? SpacedLength(text, index, jump.word)
@@ -414,12 +415,14 @@ public sealed partial class BasicProgram
         return SpacedLength(text, index, word) >= 0;
     }
 
-    // The first reserved word in token order at an index, as the PET's CRUNCH finds it (on BASIC 1 with spaces skipped
-    // inside it), and the characters it takes; none when the character there starts no word.
+    // The first reserved word in search order at an index, as the PET's CRUNCH finds it (on BASIC 1 with spaces skipped
+    // inside it, and on BASIC 7.0 its two-byte words first), and the characters it takes; none when the character there
+    // starts no word.
     private static (string? Word, int Length) KeywordAt(BasicDialect dialect, string text, int index)
     {
         bool spaced = Spaced(dialect);
-        foreach (string keyword in dialect.Keywords)
+        IEnumerable<string> words = dialect is PetBasicDialect pet ? pet.SearchOrder.Select(entry => entry.Word) : dialect.Keywords;
+        foreach (string keyword in words.Where(word => word.Length > 0))
         {
             int length = spaced
                 ? SpacedLength(text, index, keyword)

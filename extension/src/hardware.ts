@@ -82,8 +82,12 @@ export const cards: Card[] = [
         args: { action: "add2040" }, slots: ieeeDevices, machines: ["pet"]
     },
     {
+        label: "1571 disk drive", detail: "The 128's double-sided drive on the serial bus, with its fast serial mode; insert .d64, .g64, .d71 or .g71 disks",
+        args: { action: "add1571" }, slots: serialDevices, machines: ["c128"]
+    },
+    {
         label: "1541 disk drive", detail: "Commodore's single drive on the serial bus; insert .d64 or .g64 disks",
-        args: { action: "add1541" }, slots: serialDevices, machines: ["vic20", "c64"]
+        args: { action: "add1541" }, slots: serialDevices, machines: ["vic20", "c64", "c128"]
     },
     {
         label: "1540 disk drive", detail: "The 1541's forerunner, timed for the VIC-20's serial bus alone; insert .d64 or .g64 disks",

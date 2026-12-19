@@ -34,6 +34,9 @@ public sealed partial class BasicVariables
     private readonly BasicDialect _dialect;
     private readonly IBasicMemory _memory;
 
+    // The memory BASIC's stack is in: _memory but for BASIC 7.0, whose variables are in another bank.
+    private readonly IBasicMemory _stack;
+
     /// <summary>
     ///  Creates the view of a machine's variables.
     /// </summary>
@@ -44,7 +47,8 @@ public sealed partial class BasicVariables
         ArgumentNullException.ThrowIfNull(dialect);
         ArgumentNullException.ThrowIfNull(memory);
         _dialect = dialect;
-        _memory = memory;
+        _memory = dialect.VariableMemory(memory);
+        _stack = memory;
     }
 
     private bool LevelTwo => _dialect == BasicDialect.Level2;
@@ -52,6 +56,8 @@ public sealed partial class BasicVariables
     // MBASIC keeps Level II's types and number formats, but a name's characters past its second follow a count of
     // them, each with bit 7 set, and a FOR entry has a text pointer after its variable.
     private bool Mbasic => _dialect == BasicDialect.Mbasic;
+
+    private bool Basic7 => _dialect == BasicDialect.Basic7;
 
     // The Model 100 keeps Level II's layout with the name's characters in order, and its numbers are BCD.
     private bool Model100 => _dialect == BasicDialect.Model100;
@@ -454,7 +460,15 @@ public sealed partial class BasicVariables
         int gosubToken = _dialect.StackGosubToken;
         for (int at = stack, count = 0; at < 0xFFF0 && count < MaximumEntries; count++)
         {
-            int token = _memory.Read(at);
+            // BASIC 7.0's stack ends at STKBOT, and holds DO entries among the others.
+            if (Basic7 && at >= PetBasicDialect.Basic7StackBottom) { break; }
+            int token = _stack.Read(at);
+            if (Basic7 && token == PetBasicDialect.Basic7DoToken)
+            {
+                at += PetBasicDialect.Basic7DoSize;
+                continue;
+            }
+
             if (token == gosubToken)
             {
                 at += gosubSize;
@@ -501,14 +515,15 @@ public sealed partial class BasicVariables
     private BasicLoop AppleSoftLoop(int at)
     {
         byte[] step = new byte[5];
-        for (int index = 0; index < step.Length; index++) { step[index] = _memory.Read(at + 3 + index); }
+        for (int index = 0; index < step.Length; index++) { step[index] = _stack.Read(at + 3 + index); }
         step[1] &= 0x7F;
         double magnitude = BasicNumbers.ReadFloat(step, exponentFirst: true);
-        bool negative = (_memory.Read(at + 8) & High) != 0;
+        bool negative = (_stack.Read(at + 8) & High) != 0;
         byte[] limit = new byte[5];
-        for (int index = 0; index < limit.Length; index++) { limit[index] = _memory.Read(at + 9 + index); }
+        for (int index = 0; index < limit.Length; index++) { limit[index] = _stack.Read(at + 9 + index); }
         double end = BasicNumbers.ReadFloat(limit, exponentFirst: true);
-        return new(Word(at + 1), negative ? -magnitude : magnitude, end, Word(at + 14));
+        int variable = BasicProgram.Word(_stack, at + 1);
+        return new(variable, negative ? -magnitude : magnitude, end, BasicProgram.Word(_stack, at + 14));
     }
 
     // Level II's FOR entry: the token, the variable, the step's sign, an integer flag, then a single step and limit,
@@ -711,8 +726,8 @@ public sealed partial class BasicVariables
             throw new OverflowException("?STRING TOO LONG: a string holds at most 255 characters.");
         }
 
-        // BASIC 4 marks the string the variable had as garbage, once the new one fits, and gives the new one its link
-        // back to the variable.
+        // BASIC 4 and 7.0 mark the string the variable had as garbage, once the new one fits, and give the new one its
+        // link back to the variable.
         bool linked = LinksStrings;
         int place = 0;
         if (text.Length > 0)
@@ -750,20 +765,24 @@ public sealed partial class BasicVariables
             : [(byte)text.Length, (byte)place, (byte)(place >> 8)]);
     }
 
-    // BASIC 4: whether strings carry links back to their descriptors.
+    // BASIC 4 and 7.0: whether strings carry links back to their descriptors.
     private bool LinksStrings => _dialect is PetBasicDialect { LinksStrings: true };
 
     // STRADJ: where the link of the string a descriptor points at is, or -1 for one that has none: empty, in the
-    // program's text or above $8000, below string space, or the disk status.
+    // program's text or above string space (BASIC 4's ROM from $8000, BASIC 7.0's MAX_MEM_1), below string space, or
+    // the disk status.
     private int LinkOf(int descriptor)
     {
+        PetBasicDialect pet = (PetBasicDialect)_dialect;
         int length = _memory.Read(descriptor);
         int text = Word(descriptor + 1);
-        if (length == 0 || text >= 0x8000 || text < Word(Pointers.StringBottom)) { return -1; }
+        int top = pet.Version == 7 ? Word(Pointers.MemoryTop) : 0x8000;
+        if (length == 0 || text >= top || text < Word(Pointers.StringBottom)) { return -1; }
 
-        // The disk status's string has no link, while it has a length: Clear leaves its address behind.
-        bool diskStatus = _memory.Read(PetBasicDialect.DiskStatusDescriptor) != 0
-            && text == Word(PetBasicDialect.DiskStatusDescriptor + 1);
+        // The disk status's string has no link, while it has a length: Clear leaves its address behind. BASIC 7.0
+        // compares the address alone.
+        int status = pet.DiskStatusDescriptor;
+        bool diskStatus = (pet.Version == 7 || _memory.Read(status) != 0) && text == Word(status + 1);
 
         return diskStatus ? -1 : text + length;
     }

@@ -41,6 +41,9 @@ internal sealed class MachineHost : DisposableBase
     private readonly SdlAudio _audio = new();
     private volatile bool _stopping;
 
+    // The display the window shows, an index into the target's displays.
+    private int _shown;
+
     // The window's calls waiting for the gate; the run thread steps aside for them between slices, since a lock
     // released and taken straight back can keep them waiting for many slices.
     private int _waiting;
@@ -164,6 +167,8 @@ internal sealed class MachineHost : DisposableBase
         }
 
         BuildProblems = problems;
+        _shown = Math.Max(0, _target.Displays.ToList().IndexOf(_target.StartDisplay));
+
         _mediaSpeed = new(_target);
         _measureCycles = _target.CycleCount;
         _thread = new(Run) { IsBackground = true, Name = "Machine" };
@@ -395,6 +400,28 @@ internal sealed class MachineHost : DisposableBase
     internal bool AudioOpen => _audio.IsOpen;
 
     /// <summary>
+    ///  Gets the names of the machine's displays, the main one first, such as the 128's 40 and 80 columns.
+    /// </summary>
+    internal IReadOnlyList<string> Displays
+    {
+        get { using (Gate()) { return [.. _target.Displays.Select(display => display.Name)]; } }
+    }
+
+    /// <summary>
+    ///  Gets or sets which of <see cref="Displays"/> the window shows, as a monitor is switched between a machine's
+    ///  outputs.
+    /// </summary>
+    internal int ShownDisplay
+    {
+        get => _shown;
+        set
+        {
+            using (Gate()) { _shown = Math.Clamp(value, 0, _target.Displays.Count - 1); }
+            _frameWanted = true;
+        }
+    }
+
+    /// <summary>
     ///  Gets the monitors the machine's video can be shown on.
     /// </summary>
     internal IReadOnlyList<string> Screens
@@ -410,7 +437,7 @@ internal sealed class MachineHost : DisposableBase
         get { using (Gate()) { return _target.MainDisplay.Monitor; } }
         set
         {
-            using (Gate()) { _target.MainDisplay.Monitor = value; }
+            using (Gate()) { _target.ShowOn(value); }
             _frameWanted = true;
         }
     }
@@ -478,7 +505,8 @@ internal sealed class MachineHost : DisposableBase
     /// </summary>
     /// <param name="code">
     ///  The ASCII code, 0-127, or a machine's own code above it, such as a Kaypro II arrow key's, $F1-$F4, PETSCII up
-    ///  to 255, or the VIC-20's RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key, 256-258.
+    ///  to 255, the VIC-20's RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key, 256-258, or the 128's
+    ///  own keys, 260-285.
     /// </param>
     internal void Key(int code)
     {
@@ -1308,7 +1336,7 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            return _target.MainDisplay.State()["rows"] is JsonArray rows
+            return _target.Displays[_shown].State()["rows"] is JsonArray rows
                 ? string.Join('\n', rows.Select(row => row?.GetValue<string>() ?? ""))
                 : "";
         }
@@ -1528,8 +1556,9 @@ internal sealed class MachineHost : DisposableBase
     // Renders the video into the frame the window takes.
     private void Publish()
     {
-        ReadOnlySpan<byte> pixels = _target.MainDisplay.Render();
-        (int width, int height) = _target.MainDisplay.Size;
+        IDisplay display = _target.Displays[_shown];
+        ReadOnlySpan<byte> pixels = display.Render();
+        (int width, int height) = display.Size;
         if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) { return; }
 
         lock (_frameLock)

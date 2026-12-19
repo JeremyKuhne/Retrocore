@@ -14,8 +14,8 @@ internal sealed partial class C128DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   A step is one of the 8502's cycles, or while the Z80 has the bus one 1 MHz cycle in which the 8502 runs none;
-    ///   its last cycle is then marked stalled, so the stepper sees no opcode fetch and follows no call in it.
+    ///   A step is one of the 8502's cycles, or while the Z80 has the bus one of its T-states, in which the 8502 runs
+    ///   none; its last cycle is then marked stalled, so the stepper sees no opcode fetch and follows no call in it.
     ///  </para>
     /// </remarks>
     /// <param name="target">The target.</param>
@@ -58,7 +58,11 @@ internal sealed partial class C128DebugTarget
         public void StepCycle() => machine.StepCycle();
 
         /// <inheritdoc/>
-        public void Stepped(in ProcessorRegisters before, ProcessorCycle cycle) => target.ReleaseWhenDue();
+        public void Stepped(in ProcessorRegisters before, ProcessorCycle cycle)
+        {
+            target.ReleaseWhenDue();
+            if (cycle.IsOpcodeFetch && !cycle.IsStalled) { target._returnedFromInterrupt = cycle.Value == RtiOpcode; }
+        }
 
         /// <inheritdoc/>
         public void RanCycle() => target.ReleaseWhenDue();
@@ -66,6 +70,7 @@ internal sealed partial class C128DebugTarget
         /// <inheritdoc/>
         public void Forget()
         {
+            target._returnedFromInterrupt = false;
         }
     }
 }

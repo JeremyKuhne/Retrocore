@@ -229,8 +229,46 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
 
     /// <inheritdoc cref="IDeviceService.DeviceAction"/>
-    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"The TI-99/4A has no device {device.Id}.");
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
+    {
+        string? path = args.String("path");
+        switch (device, action)
+        {
+            case (Ti99CassetteDrive drive, "insert"):
+                // The new tape is read before the one in the recorder comes out, so a file that cannot be read leaves
+                // it in.
+                string full = Path.GetFullPath(path ?? throw new ArgumentException("path is required."));
+                Ti99Tape tape = ReadTape(full);
+                drive.Eject();
+                drive.Play(tape, full);
+                break;
+            case (Ti99CassetteDrive drive, "record"):
+                // The recording's file is written blank first, so a bad path leaves the tape in the recorder; it is a
+                // .wav, the only format the recorders save.
+                if (path is not null
+                    && !string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException($"{device.Info.Name} records to a .wav file, not {path}.");
+                }
+
+                Ti99Tape blank = new();
+                string written = TapeMedia.Record(
+                    path,
+                    blank,
+                    new Ti99TapeCodec(),
+                    args.Bool("new") == true,
+                    MediaActions.Authorized(args));
+
+                drive.Eject();
+                drive.Record(blank, written);
+                break;
+            case (Ti99CassetteDrive drive, "eject"):
+                drive.Eject();
+                break;
+            default:
+                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
 
     /// <inheritdoc/>
     public override JsonObject MachineState() => new()
@@ -265,6 +303,13 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Cartridge",
             CartridgeText(_machine.Cartridge),
             "The launch's cartridge (from >6000) and cartridgeGroms (from G>6000) images."),
+        new(
+            "cassette",
+            "Cassette",
+            CassetteText(_machine.Console.Cassette),
+            "The recorders CS1 and CS2, with .wav tapes from the launch's cassette1 and cassette2 options or put in "
+                + "from Retro Devices: PLAY goes down when the console reads the tape input with the motor running.",
+            [_machine.Cs1Drive.Id, _machine.Cs2Drive.Id]),
         new("memory", "Memory", "256 bytes of RAM, 16 KB of video RAM", "The scratchpad repeats through >8000->83FF."),
         new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
         new(
@@ -317,6 +362,30 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         }
 
         return parts.Count == 0 ? "empty" : string.Join(", ", parts);
+    }
+
+    // What each recorder holds and does: CS1 and CS2's tapes, whether they play or record, and whose motor runs.
+    private static string CassetteText(Ti99Cassette cassette)
+    {
+        List<string> parts = [];
+        Deck("CS1", cassette.Cs1, cassette.Cs1Motor);
+        Deck("CS2", cassette.Cs2, cassette.Cs2Motor);
+        return parts.Count == 0 ? "none" : string.Join(", ", parts);
+
+        void Deck(string name, Ti99TapeDeck deck, bool motor)
+        {
+            string? mode = deck.Mode switch
+            {
+                TapeMode.Playing when !deck.PlayDown => "waiting for PLAY",
+                TapeMode.Playing when deck.AtEnd => "at the end",
+                TapeMode.Playing => "playing",
+                TapeMode.Recording => "recording",
+                _ => null
+            };
+
+            if (mode is null) { return; }
+            parts.Add(motor ? $"{name} {mode}" : $"{name} {mode}, motor off");
+        }
     }
 
     private JsonObject VideoObject() => new()

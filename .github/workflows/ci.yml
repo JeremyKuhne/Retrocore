@@ -166,6 +166,29 @@ jobs:
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
 
+      # A BASIC program on the Model I's and Model III's Level II tapes calls the routine the project assembles.
+      - name: Build the TRS-80 BASIC menu sample and play its transcript
+        working-directory: Retrocore/sample/basic-menu-trs80
+        run: |
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+
+      # A BASIC program on the Color Computer 2's and 3's tapes and RS-DOS disks loads and calls the routine the
+      # project assembles.
+      - name: Build the Color Computer BASIC menu sample and play its transcript
+        working-directory: Retrocore/sample/basic-menu-coco
+        run: |
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+
+      # A BASIC program on the BBC Micro model A's and model B's DFS disks, which !BOOT CHAINs, loads and calls the
+      # routine the project assembles.
+      - name: Build the BBC Micro BASIC menu sample and play its transcript
+        working-directory: Retrocore/sample/basic-menu-bbc
+        run: |
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+
       - name: Debug adapter tests
         run: |
           node tools/Test-Trs80Dap.mjs
@@ -178,6 +201,7 @@ jobs:
           node tools/Test-Vic20BasicDap.mjs
           node tools/Test-C64Dap.mjs
           node tools/Test-C64BasicDap.mjs
+          node tools/Test-C128BasicDap.mjs
           node tools/Test-IntegerBasicDap.mjs
           node tools/Test-Breakpoints.mjs
           node tools/Test-InterruptHitsDap.mjs

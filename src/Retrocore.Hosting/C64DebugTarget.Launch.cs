@@ -195,6 +195,18 @@ internal sealed partial class C64DebugTarget
             throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
 
+        DatasetteAction(deck, action, args);
+    }
+
+    /// <summary>
+    ///  Does a Datasette's action: insert, play, record, stop, rewind or eject.
+    /// </summary>
+    /// <param name="deck">The Datasette.</param>
+    /// <param name="action">The action.</param>
+    /// <param name="args">The action's arguments: <c>path</c> to insert.</param>
+    /// <exception cref="ArgumentException">The action or its arguments are invalid.</exception>
+    internal static void DatasetteAction(CommodoreDatasette deck, string action, JsonObject args)
+    {
         switch (action)
         {
             case "insert":
@@ -223,7 +235,7 @@ internal sealed partial class C64DebugTarget
                 deck.Eject();
                 break;
             default:
-                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+                throw new ArgumentException($"{deck.Info.Name} does not support {action}.");
         }
     }
 

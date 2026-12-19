@@ -46,6 +46,20 @@ public abstract partial class BasicDialect
     internal virtual IReadOnlyDictionary<int, int>? LineAddresses(IBasicMemory memory) => null;
 
     /// <summary>
+    ///  Gets memory read by the addresses this BASIC's variable, array and string pointers hold: the program's own
+    ///  memory, or for BASIC 7.0 RAM bank 1.
+    /// </summary>
+    /// <param name="memory">The memory BASIC's program and page zero are in.</param>
+    /// <returns>The memory its variables are in.</returns>
+    internal virtual IBasicMemory VariableMemory(IBasicMemory memory) => memory;
+
+    /// <summary>
+    ///  Gets whether the simple variables start right after the program, so that writing a program sets where they
+    ///  start; BASIC 7.0 keeps them in another bank.
+    /// </summary>
+    internal virtual bool VariablesFollowProgram => true;
+
+    /// <summary>
     ///  Gets the address the variables and arrays must end by, below the strings or the stack.
     /// </summary>
     /// <param name="memory">The memory.</param>

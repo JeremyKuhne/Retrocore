@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C128;
+using Retrocore.Machines.Commodore.Serial;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -133,7 +135,8 @@ public sealed class C128DebugTargetTests
         C128Bus bus = target.Machine.Bus;
         Dictionary<string, DebugMemoryBank> banks = target.Banks.ToDictionary(bank => bank.Name);
         banks.Keys.Should().Equal(
-            "ram0", "ram1", "basic", "kernal", "char", "function", "expansion", "basic64", "kernal64", "vdc", "io");
+            "ram0", "ram1", "basic", "kernal", "char", "function", "expansion", "basic64", "kernal64", "vdc", "io",
+            "z80");
 
         // The system configuration, $00: BASIC, the kernal and the I/O over bank 0.
         bus.Write(0xFF00, 0x00);
@@ -300,7 +303,9 @@ public sealed class C128DebugTargetTests
         using C128DebugTarget target = Launch(new() { ["romYear"] = 1985, ["display"] = "80", ["sound"] = "off" });
         target.Machine.Mmu.Key4080Down.Should().BeTrue();
         Dictionary<string, string> rows = target.Hardware().ToDictionary(row => row.Id, row => row.Value);
-        rows.Keys.Should().Equal("video", "cpu", "rom", "memory", "sound", "cassette");
+        string[] drives = ["serial8", "serial9", "serial10", "serial11"];
+        rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cassette", .. drives]);
+        rows["serial8"].Should().Be("empty");
         rows["cpu"].Should().Be("The 8502 at 1.02 MHz");
         rows["rom"].Should().StartWith("1985's: BASIC 318018-02 and 318019-02, kernal 318020-03");
         rows["sound"].Should().Be("off");
@@ -345,6 +350,613 @@ public sealed class C128DebugTargetTests
             string? pc = (trace["stackFrames"] as JsonArray)?[0]?["instructionPointerReference"]?.GetValue<string>();
             return Convert.ToUInt32(pc, 16);
         }
+    }
+
+    /// <summary>
+    ///  The Z80 is a thread of its own, which the session steps while it has the bus: its T-states one step each, its
+    ///  memory the BIOS ROM at <c>$0000</c> of bank 0, and its instructions counted until it hands the 8502 the bus.
+    /// </summary>
+    [TestMethod]
+    public void TheZ80IsAThreadOfItsOwn()
+    {
+        using C128DebugTarget target = new(new C128Machine(C128MachineTests.Roms()));
+        C128Z80DebugProcessor z80 = target.Z80;
+        target.Processors.Should().Equal(target, z80);
+        target.ActiveProcessor.Should().BeSameAs(z80);
+        z80.ThreadName.Should().Be("C128 Z80");
+        z80.OwnsBus.Should().BeTrue();
+        z80.IsHeld.Should().BeFalse();
+        z80.IsInstructionBoundary.Should().BeTrue("the Z80 starts at zero");
+        z80.ProgramCounter.Should().Be(0u);
+
+        // The BIOS is the kernal chip's $D000-$DFFF, and the bank names the Z80's view of it.
+        DebugMemoryBank kernal = target.Banks.Single(bank => bank.Name == "kernal");
+        DebugMemoryBank bank = target.Banks.Single(bank => bank.Name == "z80");
+        bank.Should().BeSameAs(z80.Bank);
+        bank.Peek(0).Should().Be(kernal.Peek(0xD000));
+        z80.Peek(0).Should().Be(kernal.Peek(0xD000));
+        z80.CanPoke(0).Should().BeFalse("the Z80 reads the BIOS ROM there");
+        z80.KindAt(0).Should().Be("rom");
+
+        // One T-state a step: the first fetch's first T-state leaves the boundary.
+        ulong cycles = z80.OwnCycles;
+        z80.StepCycle();
+        z80.Stepped.Should().BeTrue();
+        z80.OwnCycles.Should().Be(cycles + 1);
+        z80.IsInstructionBoundary.Should().BeFalse();
+
+        // Its fetch from the BIOS is a read of the kernal chip's $D000 in the 8502's addresses, for data breakpoints.
+        for (int step = 0; step < 4 && z80.OwnLastCycle.Operation != BusOperation.Read; step++) { z80.StepCycle(); }
+        z80.OwnLastCycle.Operation.Should().Be(BusOperation.Read);
+        z80.OwnLastCycle.Address.Should().Be(0u);
+        z80.LastCycle.Address.Should().Be(0xD000u);
+
+        int steps = 0;
+        while (target.ActiveProcessor == z80)
+        {
+            z80.StepCycle();
+            (++steps).Should().BeLessThan(200_000);
+        }
+
+        z80.Instructions.Should().BeGreaterThan(10, "the BIOS's start-up ran");
+        z80.OwnsBus.Should().BeFalse();
+        z80.Running.Should().BeFalse();
+        z80.IsHeld.Should().BeTrue("the 8502 has the bus");
+
+        // The Z80's memory above the BIOS is RAM it can poke, as the 8502 reads it.
+        z80.CanPoke(0x3000).Should().BeTrue();
+        z80.Poke(0x3000, 0x5A);
+        target.Peek(0x3000).Should().Be(0x5A);
+        z80.KindAt(0x3000).Should().Be("ram");
+    }
+
+    /// <summary>
+    ///  A Z80 program launches on the Z80's thread, which takes the bus from the 8502, and a breakpoint in it stops
+    ///  with the Z80's call stack.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointInAZ80ProgramStops()
+    {
+        string folder = Directory.CreateTempSubdirectory("c128z80").FullName;
+        try
+        {
+            string source = Path.Join(folder, "z80.asm");
+            File.WriteAllLines(source,
+            [
+                ".cpu Z80",
+                "Start:",
+                "    call Routine",
+                "Loop:",
+                "    jr Loop",
+                "Routine:",
+                "    ld a,1",
+                "    ret"
+            ]);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "c128",
+                ["sound"] = "off",
+                ["source"] = source,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            JsonObject set = client.Request("setBreakpoints", new()
+            {
+                ["source"] = new JsonObject { ["path"] = source },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 7 })
+            });
+
+            (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>() ?? false).Should().BeTrue();
+            client.Request("configurationDone", []);
+            JsonObject entry = client.Event("stopped");
+            JsonArray threads = client.Request("threads", [])["threads"] as JsonArray ?? [];
+            JsonObject z80 = threads.OfType<JsonObject>().Single(thread => thread.String("name") == "C128 Z80");
+            int z80Thread = z80.Int("id") ?? 0;
+            entry.String("reason").Should().Be("entry");
+            entry.Int("threadId").Should().Be(z80Thread);
+            Frames(client, z80Thread)[0].Int("line").Should().Be(3);
+
+            client.Request("continue", new() { ["threadId"] = z80Thread });
+            JsonObject stopped = client.Event("stopped");
+            stopped.String("reason").Should().Be("breakpoint");
+            stopped.Int("threadId").Should().Be(z80Thread);
+            JsonObject[] frames = Frames(client, z80Thread);
+            frames[0].Int("line").Should().Be(7);
+            frames.Should().HaveCountGreaterThan(1, "the call to Routine is on the stack");
+            frames[1].Int("line").Should().Be(3);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static JsonObject[] Frames(DapTestClient client, int thread) =>
+            [.. (client.Request("stackTrace", new() { ["threadId"] = thread })["stackFrames"] as JsonArray ?? [])
+                .OfType<JsonObject>()];
+    }
+
+    /// <summary>
+    ///  A data breakpoint on a bank sees the Z80's accesses where its own map sends them: its read of the BIOS at
+    ///  <c>$0005</c> of bank 0 is a read of the kernal chip at <c>$D005</c>, not of the I/O the 8502 has there.
+    /// </summary>
+    [TestMethod]
+    public void DataBreakpointSeesWhereTheZ80Reads()
+    {
+        string folder = Directory.CreateTempSubdirectory("c128z80").FullName;
+        try
+        {
+            string source = Path.Join(folder, "z80.asm");
+            File.WriteAllLines(source, [".cpu Z80", "Start:", "    ld a,[$0005]", "Loop:", "    jr Loop"]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "c128", ["sound"] = "off", ["source"] = source, ["bootSeconds"] = 0, ["stopOnEntry"] = true
+            });
+
+            JsonObject watch = client.Request("setDataBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(
+                    new JsonObject { ["dataId"] = "bank:io:D005:1", ["accessType"] = "read" },
+                    new JsonObject { ["dataId"] = "bank:kernal:D005:1", ["accessType"] = "read" })
+            });
+
+            (watch["breakpoints"] as JsonArray ?? []).Should().AllSatisfy(
+                breakpoint => breakpoint?["verified"]?.GetValue<bool>().Should().BeTrue());
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stopped = client.Event("stopped");
+            stopped.String("reason").Should().Be("data breakpoint");
+            stopped.String("description").Should().Contain("kernal").And.NotContain("io");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Each ROM's source applies while the MMU maps its chip: BASIC 7.0 and the monitor, the screen editor and the
+    ///  kernal in C128 mode for either year's chips, the BIOS on the Z80's thread, and the 64's BASIC and kernal in C64
+    ///  mode.
+    /// </summary>
+    /// <param name="year">The ROMs' year.</param>
+    [TestMethod]
+    [DataRow(1985)]
+    [DataRow(1986)]
+    public void RomSourcesFollowTheChipsMapped(int year)
+    {
+        using C128DebugTarget target = Launch(new() { ["romYear"] = year });
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        debug.Modules.Select(module => module.Area).Should().Equal(
+            C128MemoryArea.Basic,
+            C128MemoryArea.Basic,
+            C128MemoryArea.Kernal,
+            C128MemoryArea.Kernal,
+            C128Z80MemoryArea.Bios,
+            C128MemoryArea.C64Basic,
+            C128MemoryArea.C64Kernal,
+            C128MemoryArea.C64Kernal);
+
+        target.Boot(3);
+        Source(target, KernalStart).Should().EndWith("Kernal.asm");
+        Source(target, 0xC000).Should().EndWith("ScreenEditor.asm");
+        target.ReadArea(0x4000).Should().Be(C128MemoryArea.Basic);
+        Source(target, 0x4000).Should().Contain("Basic7", "BASIC 7.0 is mapped");
+        target.ReadArea(0xB000).Should().Be(C128MemoryArea.Basic);
+        Source(target, 0xB000).Should().EndWith("MachineLanguageMonitor.asm");
+
+        // The Z80 reads the BIOS at $0000 of bank 0; the 8502's RAM at $1000 has no source.
+        C128Z80DebugProcessor z80 = target.Z80;
+        target.Machine.Bus.Write(0xFF00, 0x3E);
+        z80.ReadArea(0).Should().Be(C128Z80MemoryArea.Bios);
+        Source(z80, 0).Should().EndWith("Z80Bios.asm");
+        z80.ReadArea(0x3000).Should().Be(C128Z80MemoryArea.Z80);
+        z80.Bank.AreaOf(0).Should().Be(C128Z80MemoryArea.Bios, "the bank's views follow the Z80's map");
+        z80.Bank.AreaOf(0x3000).Should().Be(C128Z80MemoryArea.Z80);
+        target.Machine.Bus.Write(0xFF00, 0x7E);
+        z80.ReadArea(0).Should().Be(C128Z80MemoryArea.Z80, "bank 1's RAM, CP/M's page zero");
+        z80.Bank.AreaOf(0).Should().Be(C128Z80MemoryArea.Z80);
+        Source(z80, 0).Should().BeNull();
+        target.Machine.Bus.Write(0xFF00, 0x3E);
+        Source(target, 0x1000).Should().BeNull("bank 0's RAM");
+
+        // C64 mode: the 64's sources, and none of the 128's.
+        target.Machine.Bus.Write(0xD505, (byte)(target.Machine.Mmu.ModeLatches | C128Mmu.McrC64));
+        target.Machine.Mmu.C64Mode.Should().BeTrue();
+        target.ReadArea(0xFF48).Should().Be(C128MemoryArea.C64Kernal);
+        Source(target, 0xFF48).Should().Contain("C64", "the 64's kernal");
+        target.ReadArea(0xA000).Should().Be(C128MemoryArea.C64Basic);
+        Source(target, 0xA000).Should().NotBeNull("the 64's BASIC");
+        Source(target, 0xE000).Should().NotBeNull("BASIC goes on in the kernal's half");
+        Source(target, 0xC000).Should().BeNull("the 128's screen editor is not mapped in C64 mode");
+
+        string? Source(IDebugMemory memory, uint address) =>
+            debug.Position(memory, address)?.Chain[^1].Path;
+    }
+
+    /// <summary>
+    ///  Through the debug adapter, a breakpoint on BASIC 7.0's source stops where the kernal starts BASIC, and one on
+    ///  the 64's kernal's source stops where C64 mode starts it, after a program calls the kernal's C64MODE.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointsInTheRomSourcesStop()
+    {
+        // Where the sources' lines are, from the same build the session uses.
+        SourceLine basicStart;
+        SourceLine c64Reset;
+        uint c64ResetAddress;
+        using (C128DebugTarget sources = Launch([]))
+        {
+            DebugInfo debug = new();
+            sources.AddSdkModules(debug, directory: null);
+            sources.Boot(3);
+            basicStart = debug.Modules[0].Position(sources, BasicColdStart)?.Chain[0]
+                ?? throw new AssertFailedException("No source at BASIC's cold start.");
+
+            C128Bus bus = sources.Machine.Bus;
+            int low = bus.PeekRom(C128MemoryArea.C64Kernal, 0xFFFC) ?? 0;
+            int high = bus.PeekRom(C128MemoryArea.C64Kernal, 0xFFFD) ?? 0;
+            c64ResetAddress = (uint)(low | (high << 8));
+            bus.Write(0xD505, (byte)(sources.Machine.Mmu.ModeLatches | C128Mmu.McrC64));
+            c64Reset = debug.Modules[^1].Position(sources, c64ResetAddress)?.Chain[0]
+                ?? throw new AssertFailedException("No source at the 64's reset.");
+        }
+
+        using (DapTestClient client = new())
+        {
+            client.Request("initialize", []);
+            client.Request("launch", new() { ["machine"] = "c128", ["sound"] = "off", ["stopOnEntry"] = true });
+            SetBreakpoint(client, basicStart);
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("breakpoint");
+            ProgramCounter(client).Should().Be(BasicColdStart);
+        }
+
+        string folder = Directory.CreateTempSubdirectory("c128go64").FullName;
+        try
+        {
+            // The system configuration, $00, with the kernal mapped, then its C64MODE through the jump table.
+            string source = Path.Join(folder, "go64.asm");
+            File.WriteAllLines(source, ["    lda #0", "    sta $FF00", "    jmp $FF4D"]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "c128", ["sound"] = "off", ["source"] = source, ["stopOnEntry"] = true
+            });
+
+            SetBreakpoint(client, c64Reset);
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("breakpoint");
+            ProgramCounter(client).Should().Be(c64ResetAddress);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static void SetBreakpoint(DapTestClient client, SourceLine line)
+        {
+            JsonObject set = client.Request("setBreakpoints", new()
+            {
+                ["source"] = new JsonObject { ["path"] = line.Path },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = line.Line })
+            });
+
+            (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>() ?? false).Should().BeTrue();
+        }
+
+        static uint ProgramCounter(DapTestClient client)
+        {
+            JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+            string? pc = (trace["stackFrames"] as JsonArray)?[0]?["instructionPointerReference"]?.GetValue<string>();
+            return Convert.ToUInt32(pc, 16);
+        }
+    }
+
+    /// <summary>
+    ///  After a reset the Z80 starts the machine from the BIOS ROM, and a breakpoint at a BIOS address in the bank
+    ///  <c>z80</c> stops there: the reset's jump at <c>$0005</c> goes to the BIOS's START at <c>$003B</c>.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointInTheBiosStops()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new() { ["machine"] = "c128", ["sound"] = "off", ["stopOnEntry"] = true });
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "z80:0x003B" })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("retro/reset", []);
+        client.Request("continue", new() { ["threadId"] = 1 });
+        JsonObject stopped = client.Event("stopped");
+        stopped.String("reason").Should().Be("instruction breakpoint");
+        JsonArray threads = client.Request("threads", [])["threads"] as JsonArray ?? [];
+        JsonObject z80 = threads.OfType<JsonObject>().Single(thread => thread.String("name") == "C128 Z80");
+        stopped.Int("threadId").Should().Be(z80.Int("id"));
+        JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = z80.Int("id") ?? 0 });
+        string? pc = (trace["stackFrames"] as JsonArray)?[0]?["instructionPointerReference"]?.GetValue<string>();
+        pc.Should().EndWith("0x003B", "the reference is in the bank z80");
+    }
+
+    // BASIC 7.0's cold start, the jump at the start of its ROM, which the kernal calls once it has set up.
+    private const uint BasicColdStart = 0x4000;
+
+    /// <summary>
+    ///  The launch's disks go in 1571s, or 1541s as diskModel asks, which the Machine view lists and the hardware
+    ///  actions add and remove as the 64's; the Datasette and the drives report their media.
+    /// </summary>
+    [TestMethod]
+    public void LaunchConnectsTheDrives()
+    {
+        string image = Path.Join(Path.GetTempPath(), $"retrocore-c128-{Guid.NewGuid():N}.d64");
+        File.WriteAllBytes(image, new byte[174848]);
+        try
+        {
+            using C128DebugTarget target = Launch(new() { ["sound"] = "off", ["disks"] = new JsonArray(image) });
+            target.Machine.Disks.Should().ContainSingle().Which.Should().BeOfType<Cbm1571>();
+            target.Cards()?["8"]?.GetValue<string>().Should().Be("1571");
+            target.Hardware().Single(row => row.Id == "serial8").Value.Should().Be("1571 disk drive");
+            JsonArray disks = target.DeviceState()["media"]?["disks"] as JsonArray ?? [];
+            disks.Should().ContainSingle();
+            disks[0]?["device"]?.GetValue<string>().Should().Be("disk8");
+            disks[0]?["mounted"]?.GetValue<bool>().Should().BeTrue();
+            target.DeviceState()["media"]?["cassette"].Should().NotBeNull();
+            target.DeviceAction(target.Machine.Cassette, "record", []);
+            target.Machine.Cassette.Tape.Should().NotBeNull("RECORD puts a blank tape in");
+            target.DeviceAction(target.Machine.Cassette, "stop", []);
+
+            target.HardwareAction("serial9", "add1541", []);
+            target.Machine.Disks.Single(unit => unit.Address == 9).Should().BeOfType<Cbm1541>();
+            target.Cards()?["9"]?.GetValue<string>().Should().Be("1541");
+            target.HardwareAction("serial9", "removeCard", []);
+            target.Machine.Disks.Should().ContainSingle();
+            target.Invoking(t => t.HardwareAction("serial8", "add1571", [])).Should().Throw<ArgumentException>();
+
+            // Restoring saved cards swaps a drive of another model.
+            target.RestoreCards(new() { ["8"] = "1541", ["10"] = "1571" }).Should().BeEmpty();
+            target.Cards()?["8"]?.GetValue<string>().Should().Be("1541");
+            target.Cards()?["10"]?.GetValue<string>().Should().Be("1571");
+
+            using C128DebugTarget with1541 = Launch(new()
+            {
+                ["sound"] = "off", ["diskModel"] = "1541", ["diskUnits"] = new JsonArray(8)
+            });
+
+            with1541.Machine.Disks.Should().ContainSingle().Which.Should().BeOfType<Cbm1541>();
+            FluentActions.Invoking(() => Launch(new() { ["diskModel"] = "1581" })).Should().Throw<ArgumentException>();
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    ///  CP/M boots from its disk in a 1571, and a breakpoint on the Z80's thread at BDOS's entry, <c>$0005</c>, stops
+    ///  when CP/M calls BDOS.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointInCpmStops()
+    {
+        string image = Path.Join(Path.GetTempPath(), $"retrocore-c128-cpm-{Guid.NewGuid():N}.d64");
+        File.WriteAllBytes(image, C128CpmTests.Image("cpm.system.622-580745.d64"));
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "c128", ["sound"] = "off", ["disks"] = new JsonArray(image), ["stopOnEntry"] = true
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "z80:0x0005" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+
+            // The BIOS ROM is at $0000 of bank 0 while the Z80 starts CP/M; BDOS's entry is the jump in bank 1's page
+            // zero.
+            for (int stops = 0; ; stops++)
+            {
+                stops.Should().BeLessThan(20, "CP/M calls BDOS");
+                // Booting CP/M is some 40 million cycles, which a loaded test machine can take minutes over.
+                client.Request("continue", new() { ["threadId"] = 1 });
+                JsonObject stopped = client.Event("stopped", TimeSpan.FromMinutes(3));
+                stopped.String("reason").Should().Be("instruction breakpoint");
+                JsonArray threads = client.Request("threads", [])["threads"] as JsonArray ?? [];
+                JsonObject thread = threads.OfType<JsonObject>().Single(entry => entry.String("name") == "C128 Z80");
+                int z80 = thread.Int("id") ?? 0;
+
+                stopped.Int("threadId").Should().Be(z80);
+                JsonObject read = client.Request("readMemory", new()
+                {
+                    ["memoryReference"] = "z80:0x0005", ["count"] = 3
+                });
+
+                // The BIOS ROM has a jump at $0005 too, to its own $003B; BDOS's is in bank 1's RAM, higher up.
+                byte[] bytes = Convert.FromBase64String(read.String("data") ?? "");
+                if (bytes is [0xC3, _, >= 0x10])
+                {
+                    JsonObject ram = client.Request("readMemory", new()
+                    {
+                        ["memoryReference"] = "ram1:0x0005", ["count"] = 3
+                    });
+
+                    Convert.FromBase64String(ram.String("data") ?? "").Should().Equal(bytes);
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    ///  The BASIC thread's addresses come from the SDK's source of BASIC 7.0 for each year's ROMs: statements start at
+    ///  XEQCM, and errors stop where NERROR records them, past READY's way through ERROR. Errors read their messages
+    ///  from BASIC's ROM by number, and BASIC's variables are read from RAM bank 1, but for the common RAM.
+    /// </summary>
+    /// <param name="year">The ROMs' year.</param>
+    [TestMethod]
+    [DataRow(1985)]
+    [DataRow(1986)]
+    public void BasicComesFromItsOwnSource(int year)
+    {
+        using C128DebugTarget target = Launch(new() { ["romYear"] = year, ["sound"] = "off" });
+        target.Basic.Should().BeSameAs(BasicDialect.Basic7);
+        target.HasBasicSource.Should().BeTrue($"C128/Basic7.asm builds BASIC 7.0 for {year}");
+        IReadOnlyDictionary<string, long> symbols = C128SdkModules
+            .AssembleBasicSource(C128SdkModules.RomDirectory, year == 1985 ? 2 : 4)
+            .SymbolsWithHistoricalNames;
+
+        target.Boot(3);
+        target.BasicPagedIn.Should().BeTrue();
+        BasicRom rom = target.BasicRom ?? throw new InvalidOperationException("No BASIC ROM.");
+        rom.Gone.Should().Be((ushort)symbols["XEQCM"]);
+        rom.Error.Should().Be((ushort)(symbols["NERROR"] + 6), "NERROR's STX ERRNUM, past READY's BMI");
+        target.InRom((uint)symbols["CHRGET"]).Should().BeTrue("CHRGET is BASIC's, in common RAM");
+
+        SetX(11);
+        target.BasicError().Should().Be((11, "?SYNTAX ERROR", false));
+        SetX(30);
+        target.BasicError().Message.Should().Be("?BREAK ERROR", "BREAK's NUL and shifted space print nothing");
+        SetX(41);
+        target.BasicError().Message.Should().Be("?FILE READ ERROR", "the last message");
+
+        // Bank 1 above the common RAM, bank 0's below it.
+        Span<byte> ram = target.Machine.Bus.Ram;
+        ram[0x12000] = 0x5A;
+        ram[0x2000] = 0xA5;
+        target.BasicPeekBank(1, 0x2000).Should().Be(0x5A);
+        target.BasicPeek(0x2000).Should().Be(0xA5);
+        ram[0x0300] = 0x33;
+        target.BasicPeekBank(1, 0x0300).Should().Be(0x33, "the bottom 1K is common RAM");
+
+        // The prompt, as READYX and STKINI leave it: the kernal's messages on, BITS clear, BASIC's stack empty.
+        ram[0x9D] = 0;
+        ram[(int)symbols["BITS"]] = 0xFF;
+        target.EnterBasicPrompt(rom);
+        ram[0x9D].Should().Be(0x80, "READYX turns the kernal's messages on");
+        ram[(int)symbols["BITS"]].Should().Be(0);
+        (ram[0x7D] | (ram[0x7E] << 8)).Should().Be(0x09FF, "TOS is STKBOT");
+        target.ProgramCounter.Should().Be((uint)symbols["MAIN"]);
+
+        // C64 mode runs the 64's BASIC, which the BASIC thread does not follow yet.
+        target.Machine.Mmu.WriteIo(5, (byte)(target.Machine.Mmu.ReadIo(5) | C128Mmu.McrC64));
+        target.Basic.Should().BeNull();
+        target.BasicPagedIn.Should().BeFalse();
+
+        void SetX(byte x)
+        {
+            ProcessorRegisters registers = target.Machine.Processor.Registers;
+            registers.X = x;
+            target.Machine.Processor.Registers = registers;
+        }
+    }
+
+    /// <summary>
+    ///  A <c>.prg</c> saved from BASIC's start goes where BASIC's program starts, linked again there, with TEXT_TOP
+    ///  after it, and RUN typed; machine code goes at its own address and starts there.
+    /// </summary>
+    [TestMethod]
+    public void PrgLoadsAsBasicLoadsIt()
+    {
+        using C128DebugTarget target = Launch(new() { ["sound"] = "off" });
+        target.Boot(3);
+
+        // 10 POKE 4864,7, with a link that the load puts right.
+        byte[] basic = [0x01, 0x1C, 0xFF, 0xFF, 0x0A, 0x00, 0x97, .. "4864,7"u8, 0x00, 0x00, 0x00];
+        target.LoadPrg(basic, run: true, entry: null);
+        Span<byte> ram = target.Machine.Bus.Ram;
+        (ram[0x1C01] | (ram[0x1C02] << 8)).Should().Be(0x1C0D, "the next line's link, after the zero ending this one");
+        (ram[0x1210] | (ram[0x1211] << 8)).Should().Be(0x1C0F, "TEXT_TOP is after the program's two zeros");
+        target.Boot(2);
+        target.Machine.Bus.Ram[0x1300].Should().Be(7, "RUN ran the program");
+
+        // One saved with a graphics screen, from $4001, goes where the program starts now too.
+        basic[0] = 0x01;
+        basic[1] = 0x40;
+        basic[^4] = (byte)'8';
+        target.LoadPrg(basic, run: true, entry: null);
+        target.Boot(2);
+        target.Machine.Bus.Ram[0x1300].Should().Be(8, "RUN ran the program from $1C01");
+
+        target.LoadPrg([0x00, 0x30, 0xEA, 0x60], run: true, entry: null);
+        target.ProgramCounter.Should().Be(0x3000u);
+        target.Machine.Bus.Ram[0x3001].Should().Be(0x60);
+    }
+
+    /// <summary>
+    ///  The VDC is the 128's second display: a launch with 80 columns starts the panel on it, its frame carries the
+    ///  VDC's text and RGBI picture, and a monitor change reaches it as it does the 40-column screen.
+    /// </summary>
+    [TestMethod]
+    public void TheVdcIsASecondDisplay()
+    {
+        using C128DebugTarget target = Launch(new() { ["display"] = "80", ["sound"] = "off" });
+        target.Displays.Select(display => (display.Id, display.Name)).Should().Equal([("main", "40 columns"), ("vdc", "80 columns")]);
+        target.MachineState()["startDisplay"]?.GetValue<string>().Should().Be("vdc");
+        ((IDebugTarget)target).StartDisplay.Id.Should().Be("vdc");
+
+        // Before the kernal programs the VDC, whose registers power up as 0, its picture is a blank 80 by 25.
+        target.Machine.Vdc.Width.Should().Be(0);
+        target.Displays[1].Size.Should().Be((640, 200));
+        target.Displays[1].Render().ToArray().Chunk(4).Should().OnlyContain(dot => dot[0] == 0 && dot[1] == 0 && dot[2] == 0);
+
+        target.Boot(3);
+        target.Displays[1].ReadTextSurface("visibleText")?.Rows.Select(row => row.Trim())
+            .Should().Contain("COMMODORE BASIC V7.0 122365 BYTES FREE");
+
+        JsonObject frame = target.DisplayFrame(running: false);
+        JsonObject vdc = frame["displays"]?[1] as JsonObject ?? throw new AssertFailedException("The frame has no second display.");
+        vdc["columns"]?.GetValue<int>().Should().Be(80);
+        (vdc["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>().Trim())
+            .Should().Contain("COMMODORE BASIC V7.0 122365 BYTES FREE");
+
+        vdc["video"]?["width"]?.GetValue<int>().Should().Be(640);
+        vdc["video"]?["height"]?.GetValue<int>().Should().Be(200);
+        byte[] pixels = Convert.FromBase64String(vdc["video"]?["pixels"]?.GetValue<string>() ?? "");
+        pixels.Should().HaveCount(640 * 200 * 4);
+
+        // The editor's light cyan text (RGBI 0111, green, blue and intensity) on black.
+        HashSet<(byte, byte, byte)> colours = [];
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            colours.Add((pixels[i], pixels[i + 1], pixels[i + 2]));
+        }
+
+        colours.Should().BeEquivalentTo([((byte)0, (byte)0, (byte)0), ((byte)0x55, (byte)0xFF, (byte)0xFF)]);
+
+        target.ShowOn(DebugScreens.Green);
+        target.Displays[1].Monitor.Should().Be(DebugScreens.Green);
+        target.Displays[1].Render().ToArray().Chunk(4).Where(dot => dot[1] != 0)
+            .Should().NotBeEmpty().And.OnlyContain(dot => dot[0] < dot[1], "a green phosphor lights green most");
+
+        using C128DebugTarget forty = Launch(new() { ["sound"] = "off" });
+        forty.MachineState()["startDisplay"]?.GetValue<string>().Should().Be("main");
+        ((IDebugTarget)forty).StartDisplay.Id.Should().Be("main");
     }
 
     // The kernal's START, where its reset vector points in both years' kernals.

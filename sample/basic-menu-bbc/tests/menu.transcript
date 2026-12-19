@@ -1,0 +1,6 @@
+# MENU loads the program, calls it, and carries on once it returns.
+case: any
+input: keys
+STARS:
+*****
+BACK IN BASIC

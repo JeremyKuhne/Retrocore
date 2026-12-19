@@ -13,7 +13,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The Commodore 128 as the debugger sees it: the 8502, the MMU's memory configurations over the two RAM banks and the
-///  ROMs, the VIC-IIe's screen, the SID's sound, the two CIAs, the MMU's and the VDC's registers, and the keyboard.
+///  ROMs, the VIC-IIe's screen, the SID's sound, the two CIAs, the MMU's and the VDC's registers, the keyboard, and the
+///  Z80's thread.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -27,8 +28,13 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   The 128 starts with its Z80 running the BIOS's start-up, which hands the bus to the 8502; the Z80 takes it back
-///   in CP/M mode. While the Z80 has the bus the 8502 is held: a step runs one of the bus's 1 MHz cycles and the 8502
-///   runs none, so a run goes on and stops nowhere in the 8502 until it has the bus again.
+///   in CP/M mode. The Z80 is a thread of its own (<see cref="Z80"/>), with the bank <c>z80</c>, which the session
+///   steps while it has the bus; the 8502 is held then, and a step of the 8502's runs one of the Z80's T-states, in
+///   which the 8502 runs nothing.
+///  </para>
+///  <para>
+///   The drives on the serial bus, 1571s or 1541s, and the Datasette are the launch's; the hardware actions add and
+///   remove drives.
 ///  </para>
 /// </remarks>
 internal sealed partial class C128DebugTarget
@@ -60,6 +66,7 @@ internal sealed partial class C128DebugTarget
     private readonly C128Machine _machine;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
+    private IDisplay[]? _displays;
 
     // A key that types no character, held down until the 1 MHz cycle count reaches the release.
     private int _held;
@@ -75,11 +82,14 @@ internal sealed partial class C128DebugTarget
         _machine = machine;
         Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Vic.Width * machine.Vic.Height * 4];
-        Banks = CreateBanks();
+        Z80 = new(this, machine);
+        Banks = [.. CreateBanks(), Z80.Bank];
+        Processors = [this, Z80];
         Chips = CreateChips();
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["retro/media"] = Media,
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
@@ -92,6 +102,27 @@ internal sealed partial class C128DebugTarget
     ///  Gets the machine.
     /// </summary>
     internal C128Machine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the Z80's view of the machine, its own thread.
+    /// </summary>
+    internal C128Z80DebugProcessor Z80 { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The 8502, then the Z80.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IDebugProcessor> Processors { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The Z80 while it has the bus, else the 8502.
+    ///  </para>
+    /// </remarks>
+    public override IDebugProcessor ActiveProcessor => _machine.Mmu.Z80Enabled ? Z80 : this;
 
     /// <summary>
     ///  Gets or sets the ROMs' year, 1985 or 1986, for the Machine view.
@@ -271,11 +302,14 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Each ROM while it is mapped, so Step Over and Step Out leave them; a function ROM or a cartridge is a program
-    ///   being debugged, not ROM to step over.
+    ///   Each ROM while it is mapped, and BASIC 7.0's routines in common RAM, CHRGET and the bank fetches, so Step
+    ///   Over and Step Out leave them; a function ROM or a cartridge is a program being debugged, not ROM to step over.
     ///  </para>
     /// </remarks>
-    public override bool InRom(uint address) => _machine.Bus.Area((ushort)address) is C128MemoryArea.Basic
+    public override bool InRom(uint address) => InRomArea((ushort)address) || InBasicRam((ushort)address);
+
+    // Whether a ROM is mapped at an address.
+    private bool InRomArea(ushort address) => _machine.Bus.Area(address) is C128MemoryArea.Basic
         or C128MemoryArea.Kernal
         or C128MemoryArea.C64Basic
         or C128MemoryArea.C64Kernal;
@@ -295,16 +329,6 @@ internal sealed partial class C128DebugTarget
         }
 
         bytes.CopyTo(_machine.Bus.Ram[address..]);
-    }
-
-    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    /// <remarks>
-    ///  <para>
-    ///   None yet: the ROMs' sources come to the debugger with BASIC 7.0's.
-    ///  </para>
-    /// </remarks>
-    public override void AddSdkModules(DebugInfo debug, string? directory)
-    {
     }
 
     /// <inheritdoc cref="IInputService.Key"/>
@@ -345,21 +369,43 @@ internal sealed partial class C128DebugTarget
     {
         Release();
         base.Reset();
+        Z80.Restarted();
     }
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
-        yield break;
+        yield return ("retro/media", MediaState());
     }
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new() { ["media"] = MediaState() };
 
     /// <inheritdoc/>
     public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.C128,
         ["standard"] = "ntsc",
+        ["startDisplay"] = StartDisplayId,
         ["cycles"] = CycleCount
     };
+
+    /// <inheritdoc/>
+    public override string DisplayName => "40 columns";
+
+    /// <summary>
+    ///  Gets the 128's displays: the VIC-IIe's 40-column picture, the main one, and the VDC's 80-column one.
+    /// </summary>
+    public override IReadOnlyList<IDisplay> Displays => _displays ??= [new TargetDisplay(this), new C128VdcDisplay(_machine.Vdc)];
+
+    /// <inheritdoc/>
+    public override IDisplay StartDisplay => Displays.First(display => display.Id == StartDisplayId);
+
+    /// <summary>
+    ///  Gets the id of the display to show first: <c>vdc</c> when the launch's <c>display</c> was <c>80</c>, which
+    ///  started the machine with the 40/80 DISPLAY key down, else <c>main</c>.
+    /// </summary>
+    internal string StartDisplayId { get; set; } = "main";
 
     /// <inheritdoc cref="IDisplay.State"/>
     public override JsonObject ScreenState() => new()
@@ -436,7 +482,8 @@ internal sealed partial class C128DebugTarget
             "Cassette",
             "C2N Datasette",
             "The Datasette on the cassette port.",
-            [_machine.Cassette.Id])
+            [_machine.Cassette.Id]),
+        .. DiskRows()
     ];
 
     /// <summary>
@@ -451,10 +498,6 @@ internal sealed partial class C128DebugTarget
     {
         if (_held != 0 && _machine.Cycles >= _releaseAt) { Release(); }
     }
-
-    /// <inheritdoc/>
-    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"{device.Info.Name} does not support {action}.");
 
     // The 40-column screen's row and column.
     private static string? ScreenDetail(int offset) =>

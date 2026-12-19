@@ -59,6 +59,11 @@ public static class RsDosDisk
     /// </summary>
     public const byte Data = 1;
 
+    /// <summary>
+    ///  The type of a BASIC program, which <c>LOAD</c> and <c>RUN"name"</c> read.
+    /// </summary>
+    public const byte Basic = 0;
+
     // The sectors in a granule.
     private const int GranuleSectors = 9;
     private const int AllocationSector = 2;
@@ -204,6 +209,25 @@ public static class RsDosDisk
         }
 
         return files;
+    }
+
+    /// <summary>
+    ///  Gets a BASIC program's file as <c>SAVE</c> writes it crunched (<c>SAVE_BINARY</c> in DiskBasic.asm), which
+    ///  <c>LOAD</c> reads: <c>$FF</c>, the program's length, high byte first, and its bytes as they were in memory, from
+    ///  its first line's link to the zero link after its last. <c>LOAD</c> stores them from the start of BASIC's
+    ///  program, <c>TXTTAB</c>, and links the lines again for where they are.
+    /// </summary>
+    /// <param name="program">The program's bytes, from its first line's link to the zero link after its last.</param>
+    /// <returns>The file's bytes, to go on the disk as a BASIC file (<see cref="Basic"/>), not ASCII.</returns>
+    /// <exception cref="ArgumentException">The program is shorter than its zero link, or longer than 64K.</exception>
+    public static byte[] BasicFile(ReadOnlySpan<byte> program)
+    {
+        if (program.Length is < 2 or > 0xFFFF)
+        {
+            throw new ArgumentException("A BASIC program holds at least its zero link, and less than 64K.", nameof(program));
+        }
+
+        return [0xFF, (byte)(program.Length >> 8), (byte)program.Length, .. program];
     }
 
     /// <summary>

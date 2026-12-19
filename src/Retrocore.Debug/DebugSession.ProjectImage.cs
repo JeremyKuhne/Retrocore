@@ -19,8 +19,9 @@ internal sealed partial class DebugSession
     /// <summary>
     ///  Puts a project target's image in its drive and boots the machine from it, as a user would, until its
     ///  program's bytes are in memory and the CPU is at its entry; or, for a <c>dos33</c> or <c>prodos</c> target whose
-    ///  entry is a BASIC program, leaves it at power-on, the disk in, to boot as it runs, and for a <c>basic</c> one,
-    ///  once that program has loaded and <c>RUN</c> is typed.
+    ///  entry is a BASIC program, leaves it at power-on, the disk in, to boot as it runs; for a <c>basic</c>,
+    ///  <c>level2</c> or <c>colorbasic</c> one, once that program has loaded and <c>RUN</c> is typed; and for a
+    ///  <c>diskbasic</c> one, once <c>RUN"&lt;NAME&gt;"</c> is typed.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -231,20 +232,26 @@ internal sealed partial class DebugSession
     // Boots a Color Computer from a colorbasic target's tape in its cassette recorder, as a user would: CLOADM"<NAME>"
     // at BASIC's OK, then EXEC once the program is in memory, the tape has stopped and OK is back, which jumps to the
     // address the tape's name file gives, the entry. CLOADM clears the screen as it searches, then shows F and the name
-    // it found at the top, and BASIC's OK below once the file is in.
+    // it found at the top, and BASIC's OK below once the file is in. With a BASIC entry, first on the tape, the launch
+    // types CLOAD"<NAME>" instead and, once that program is in and the tape has stopped, RUN; the program loads the
+    // rest itself as it runs.
     private void BootColorBasic(TargetBuild build, Machines.Coco.CocoCassetteDrive deck, byte[] bytes, string label)
     {
         ProjectTarget target = build.Target;
         MediaActions.KeepReplaced(deck, $"the build's {build.Media.ImageKind} took its place");
         deck.Play(new Media.Trs80.CassetteImage(bytes), label);
 
-        (int start, byte[] program) = ProjectBuild.Image(build);
+        string? basicEntry = target.BasicEntry;
+        (int start, byte[] program) = basicEntry is null
+            ? ProjectBuild.Image(build)
+            : (ColorbasicEnvironment.BasicStart, ColorbasicEnvironment.BasicImage(build, basicEntry, ColorbasicEnvironment.BasicStart, disk: 0));
+
         ForgetBoundaries();
         long limit = (long)((target.Built?.BootSeconds ?? 0) * Target.MachineHertz);
         long used = 0;
         RunUntil(build, () => CocoRowsStarting("OK") == 1, "BASIC's OK prompt", limit, ref used);
-        string name = ColorbasicEnvironment.ProgramName(target);
-        TypeWhenReady(build, $"CLOADM\"{name}\"\r", limit, ref used);
+        string name = basicEntry is null ? ColorbasicEnvironment.ProgramName(target) : ColorbasicEnvironment.BasicName(basicEntry);
+        TypeWhenReady(build, $"{(basicEntry is null ? "CLOADM" : "CLOAD")}\"{name}\"\r", limit, ref used);
         MediaSpeed mode = MediaSpeedSettings.Boot(tape: true);
         long began = Stopwatch.GetTimestamp();
         ulong before = Target.CycleCount;
@@ -254,27 +261,35 @@ internal sealed partial class DebugSession
                 && deck.Activity == Machines.Devices.DeviceActivity.Idle
                 && CocoRowsStarting($"F {name}") == 1
                 && CocoRowsStarting("OK") == 1,
-            "the program loaded and BASIC's OK prompt again",
+            basicEntry is null ? "the program loaded and BASIC's OK prompt again" : "the BASIC program loaded and BASIC's OK prompt again",
             limit,
             ref used,
             pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.MachineHertz, used) : default);
 
         RecordImageLoad(tape: true, mode, deck.Id, skipped: false, before, began);
-        TypeWhenReady(build, "EXEC\r", limit, ref used);
+        TypeWhenReady(build, basicEntry is null ? "EXEC\r" : "RUN\r", limit, ref used);
         RunToEntry(build, limit - used);
     }
 
     // Boots a Color Computer with Disk BASIC, its target's disk in drive 0, as a user would: LOADM"<NAME>" at BASIC's
     // OK, then EXEC once OK is back and the drive has stopped, with the program in memory, which jumps to the address
     // the file's last record gives, the entry. OK back without the program means LOADM failed, and the launch says how.
+    // With a BASIC entry, the launch types RUN"<NAME>" instead, which loads and runs that program, and leaves it to run
+    // as the machine does; the program loads the rest itself.
     private void BootDiskBasic(TargetBuild build, Machines.Chips.FloppyDrive drive)
     {
         ProjectTarget target = build.Target;
-        (int start, byte[] program) = ProjectBuild.Image(build);
         ForgetBoundaries();
         long limit = (long)((target.Built?.BootSeconds ?? 0) * Target.MachineHertz);
         long used = 0;
         RunUntil(build, () => CocoRowsStarting("OK") == 1, "BASIC's OK prompt", limit, ref used);
+        if (target.BasicEntry is { } basicEntry)
+        {
+            TypeWhenReady(build, $"RUN\"{ColorbasicEnvironment.BasicName(basicEntry)}\"\r", limit, ref used);
+            return;
+        }
+
+        (int start, byte[] program) = ProjectBuild.Image(build);
         TypeWhenReady(build, $"LOADM\"{DiskbasicEnvironment.ProgramName(target)}\"\r", limit, ref used);
         MediaSpeed mode = MediaSpeedSettings.Boot(tape: false);
         long began = Stopwatch.GetTimestamp();
@@ -448,10 +463,12 @@ internal sealed partial class DebugSession
     // Boots a TRS-80 from a level2 target's SYSTEM tape in its cassette recorder, as a user would: the Model III's
     // Cass? answered L, for the tape's 500 baud, MEMORY SIZE? (or MEM SIZE?) with Return, SYSTEM at BASIC's READY, the
     // tape's name at the *? prompt, and once the program is in memory and the prompt is back, a bare /, which jumps to
-    // the tape's entry. A fast load runs the tape in the target's slices (fastTape), as the load is most of a minute of
+    // the tape's entry; with a BASIC entry, MEMORY SIZE? is answered below the program, and BREAK at the *? prompt,
+    // CLOAD and RUN follow instead (Level2Environment). A fast load runs the tape in the target's slices (fastTape), as the load is most of a minute of
     // the machine's time for each 3K the program has. A skipped one runs the same way until the tape could have played
     // the name, then a cycle at a time, and once the ROM has matched the name, the transfer Trs80TapeSkip prepared
-    // completes if it verified the ROM and the tape; otherwise it loads as fast.
+    // completes if it verified the ROM and the tape; otherwise, as for a tape with BASIC programs after the program,
+    // it loads as fast.
     private void BootLevel2(
         TargetBuild build, Machines.Trs80.Trs80CassetteDrive deck, bool model3, byte[] bytes, string label, Action<int> fastTape)
     {
@@ -475,8 +492,9 @@ internal sealed partial class DebugSession
         }
 
         // Level II 1.2 asks MEMORY SIZE?, 1.3 MEM SIZE?, and the Model III Memory Size?.
+        // With a BASIC entry, BASIC keeps below the program, which it calls.
         RunUntil(build, () => Trs80ScreenShows(model3 ? "Size?" : "SIZE?"), "the MEMORY SIZE? question", limit, ref used);
-        Type("\r");
+        Type(target.BasicEntry is null ? "\r" : $"{start - 1}\r");
         RunUntil(build, () => Trs80ScreenShows("READY"), "BASIC's READY prompt", limit, ref used);
         Type("SYSTEM\r");
         RunUntil(build, () => Trs80ScreenCount("*?") == 1, "SYSTEM's *? prompt", limit, ref used);
@@ -503,7 +521,43 @@ internal sealed partial class DebugSession
             mode == MediaSpeed.Normal ? null : fastTape);
 
         RecordImageLoad(tape: true, mode, deck.Id, skipped, before, began);
-        Type("/\r");
+        if (target.BasicEntry is { } basicEntry)
+        {
+            // BREAK leaves SYSTEM for BASIC, which CLOADs the entry, next on the tape, and RUNs it once it is in. On
+            // the Model III, SYSTEM's BREAK goes to $06CC, which returns through the loader's fresh stack and restarts
+            // the machine, so the launch answers its questions again; the program stays in memory.
+            Type("\u0001");
+            if (model3)
+            {
+                RunUntil(build, () => Trs80ScreenShows("Cass?") && !Trs80ScreenShows("READY"), "the Model III's Cass? question again", limit, ref used);
+                Type("L");
+                RunUntil(build, () => Trs80ScreenShows("Size?"), "the MEMORY SIZE? question again", limit, ref used);
+                Type($"{start - 1}\r");
+                RunUntil(build, () => Trs80ScreenShows("READY"), "BASIC's READY prompt after the restart", limit, ref used);
+            }
+            else
+            {
+                RunUntil(build, () => Trs80ScreenCount("READY") == 2, "BASIC's READY prompt after SYSTEM", limit, ref used);
+            }
+
+            int basicStart = Level2Environment.BasicStart(target);
+            byte[] basic = Level2Environment.BasicProgram(target, basicEntry).ToImage(address: basicStart);
+            Type($"CLOAD\"{Level2Environment.BasicName(basicEntry)}\"\r");
+            RunUntil(
+                build,
+                () => deck.Activity == Machines.Devices.DeviceActivity.Idle && Loaded(basicStart, basic),
+                "the BASIC program loaded",
+                limit,
+                ref used,
+                fastTape: mode == MediaSpeed.Normal ? null : fastTape);
+
+            Type("RUN\r");
+        }
+        else
+        {
+            Type("/\r");
+        }
+
         RunToEntry(build, limit - used);
     }
 

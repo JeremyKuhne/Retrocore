@@ -101,13 +101,16 @@ internal static class C128SdkModules
     /// <param name="directory">The 128's sources' directory.</param>
     /// <returns>The ROM's bytes.</returns>
     /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$0000-$0FFF</c>.</exception>
-    internal static byte[] AssembleZ80Bios(string directory)
-    {
-        AssemblyResult result = C64SdkModules.Assemble(Path.Join(directory, "Z80Bios.asm"), 0, Z80BiosSize, []);
-        return result.Sections is [{ Origin: 0, Size: Z80BiosSize } section]
-            ? section.Bytes.ToArray()
-            : throw new InvalidDataException("The Z80 BIOS's source must fill $0000-$0FFF.");
-    }
+    internal static byte[] AssembleZ80Bios(string directory) => Bytes(AssembleZ80BiosSource(directory));
+
+    /// <summary>
+    ///  Assembles the Z80 BIOS's source, at the Z80's addresses, <c>$0000-$0FFF</c>.
+    /// </summary>
+    /// <param name="directory">The 128's sources' directory.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$0000-$0FFF</c>.</exception>
+    internal static AssemblyResult AssembleZ80BiosSource(string directory) =>
+        Part(directory, "Z80Bios.asm", 0, Z80BiosSize, revision: null, "The Z80 BIOS");
 
     /// <summary>
     ///  Assembles the monitor, <c>$B000-$BFFF</c> of 318019.
@@ -117,27 +120,24 @@ internal static class C128SdkModules
     /// <returns>The ROM's bytes.</returns>
     /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$B000-$BFFF</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The revision is not 2 or 4.</exception>
-    internal static byte[] AssembleMonitor(string directory, int revision)
-    {
-        if (revision is not (2 or 4))
-        {
-            throw new ArgumentOutOfRangeException(nameof(revision), revision, "The monitor's revision is 2 or 4.");
-        }
+    internal static byte[] AssembleMonitor(string directory, int revision) =>
+        Bytes(AssembleMonitorSource(directory, revision));
 
-        Dictionary<string, long> symbols = new() { ["REVISION"] = revision };
-        AssemblyResult result = C64SdkModules.Assemble(
-            Path.Join(directory, "MachineLanguageMonitor.asm"),
-            MonitorOrigin,
-            MonitorSize,
-            symbols);
-
-        if (result.Sections is not [AssemblySection section] || section.Origin != MonitorOrigin || section.Size != MonitorSize)
-        {
-            throw new InvalidDataException("The monitor's source must fill $B000-$BFFF.");
-        }
-
-        return section.Bytes.ToArray();
-    }
+    /// <summary>
+    ///  Assembles the monitor's source, <c>$B000-$BFFF</c> of 318019.
+    /// </summary>
+    /// <param name="directory">The 128's sources' directory.</param>
+    /// <param name="revision">The chip's revision, 2 or 4.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$B000-$BFFF</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 2 or 4.</exception>
+    internal static AssemblyResult AssembleMonitorSource(string directory, int revision) => Part(
+        directory,
+        "MachineLanguageMonitor.asm",
+        MonitorOrigin,
+        MonitorSize,
+        Revision(revision, 2, 4, "The monitor"),
+        "The monitor");
 
     /// <summary>
     ///  Assembles the screen editor, <c>$C000-$CFFF</c> of the kernal chip, 318020.
@@ -147,29 +147,24 @@ internal static class C128SdkModules
     /// <returns>The ROM's bytes.</returns>
     /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$C000-$CFFF</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The revision is not 3 or 5.</exception>
-    internal static byte[] AssembleScreenEditor(string directory, int revision)
-    {
-        if (revision is not (3 or 5))
-        {
-            throw new ArgumentOutOfRangeException(nameof(revision), revision, "The screen editor's revision is 3 or 5.");
-        }
+    internal static byte[] AssembleScreenEditor(string directory, int revision) =>
+        Bytes(AssembleScreenEditorSource(directory, revision));
 
-        Dictionary<string, long> symbols = new() { ["REVISION"] = revision };
-        AssemblyResult result = C64SdkModules.Assemble(
-            Path.Join(directory, "ScreenEditor.asm"),
-            ScreenEditorOrigin,
-            ScreenEditorSize,
-            symbols);
-
-        if (result.Sections is not [AssemblySection section]
-            || section.Origin != ScreenEditorOrigin
-            || section.Size != ScreenEditorSize)
-        {
-            throw new InvalidDataException("The screen editor's source must fill $C000-$CFFF.");
-        }
-
-        return section.Bytes.ToArray();
-    }
+    /// <summary>
+    ///  Assembles the screen editor's source, <c>$C000-$CFFF</c> of the kernal chip, 318020.
+    /// </summary>
+    /// <param name="directory">The 128's sources' directory.</param>
+    /// <param name="revision">The chip's revision, 3 or 5.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$C000-$CFFF</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 3 or 5.</exception>
+    internal static AssemblyResult AssembleScreenEditorSource(string directory, int revision) => Part(
+        directory,
+        "ScreenEditor.asm",
+        ScreenEditorOrigin,
+        ScreenEditorSize,
+        Revision(revision, 3, 5, "The screen editor"),
+        "The screen editor");
 
     /// <summary>
     ///  Assembles the kernal, <c>$E000-$FFFF</c> of the kernal chip, 318020.
@@ -179,29 +174,24 @@ internal static class C128SdkModules
     /// <returns>The ROM's bytes.</returns>
     /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$E000-$FFFF</c>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The revision is not 3 or 5.</exception>
-    internal static byte[] AssembleKernal(string directory, int revision)
-    {
-        if (revision is not (3 or 5))
-        {
-            throw new ArgumentOutOfRangeException(nameof(revision), revision, "The kernal's revision is 3 or 5.");
-        }
+    internal static byte[] AssembleKernal(string directory, int revision) =>
+        Bytes(AssembleKernalSource(directory, revision));
 
-        Dictionary<string, long> symbols = new() { ["REVISION"] = revision };
-        AssemblyResult result = C64SdkModules.Assemble(
-            Path.Join(directory, "Kernal.asm"),
-            KernalOrigin,
-            KernalSize,
-            symbols);
-
-        if (result.Sections is not [AssemblySection section]
-            || section.Origin != KernalOrigin
-            || section.Size != KernalSize)
-        {
-            throw new InvalidDataException("The kernal's source must fill $E000-$FFFF.");
-        }
-
-        return section.Bytes.ToArray();
-    }
+    /// <summary>
+    ///  Assembles the kernal's source, <c>$E000-$FFFF</c> of the kernal chip, 318020.
+    /// </summary>
+    /// <param name="directory">The 128's sources' directory.</param>
+    /// <param name="revision">The chip's revision, 3 or 5.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$E000-$FFFF</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 3 or 5.</exception>
+    internal static AssemblyResult AssembleKernalSource(string directory, int revision) => Part(
+        directory,
+        "Kernal.asm",
+        KernalOrigin,
+        KernalSize,
+        Revision(revision, 3, 5, "The kernal"),
+        "The kernal");
 
     /// <summary>
     ///  Assembles BASIC 7.0, <c>$4000-$AFFF</c>: 318018 and the first 12K of 318019.
@@ -209,29 +199,54 @@ internal static class C128SdkModules
     /// <param name="directory">The directory holding the sources.</param>
     /// <param name="revision">The chips' revision, 2 or 4.</param>
     /// <returns>The 28K image.</returns>
-    internal static byte[] AssembleBasic(string directory, int revision)
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$4000-$AFFF</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 2 or 4.</exception>
+    internal static byte[] AssembleBasic(string directory, int revision) =>
+        Bytes(AssembleBasicSource(directory, revision));
+
+    /// <summary>
+    ///  Assembles BASIC 7.0's source, <c>$4000-$AFFF</c>: 318018 and the first 12K of 318019.
+    /// </summary>
+    /// <param name="directory">The directory holding the sources.</param>
+    /// <param name="revision">The chips' revision, 2 or 4.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$4000-$AFFF</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 2 or 4.</exception>
+    internal static AssemblyResult AssembleBasicSource(string directory, int revision) => Part(
+        directory,
+        "Basic7.asm",
+        BasicOrigin,
+        BasicSize,
+        Revision(revision, 2, 4, "BASIC"),
+        "BASIC");
+
+    // Checks a chip's revision, one of two.
+    private static int Revision(int revision, int earlier, int later, string part) =>
+        revision == earlier || revision == later
+            ? revision
+            : throw new ArgumentOutOfRangeException(
+                nameof(revision),
+                revision,
+                $"{part}'s revision is {earlier} or {later}.");
+
+    // Assembles a part of a chip from its source, which must fill its addresses in one section.
+    private static AssemblyResult Part(
+        string directory,
+        string file,
+        int origin,
+        int size,
+        int? revision,
+        string part)
     {
-        if (revision is not (2 or 4))
-        {
-            throw new ArgumentOutOfRangeException(nameof(revision), revision, "BASIC's revision is 2 or 4.");
-        }
-
-        Dictionary<string, long> symbols = new() { ["REVISION"] = revision };
-        AssemblyResult result = C64SdkModules.Assemble(
-            Path.Join(directory, "Basic7.asm"),
-            BasicOrigin,
-            BasicSize,
-            symbols);
-
-        if (result.Sections is not [AssemblySection section]
-            || section.Origin != BasicOrigin
-            || section.Size != BasicSize)
-        {
-            throw new InvalidDataException("BASIC's source must fill $4000-$AFFF.");
-        }
-
-        return section.Bytes.ToArray();
+        Dictionary<string, long> symbols = revision is { } value ? new() { ["REVISION"] = value } : [];
+        AssemblyResult result = C64SdkModules.Assemble(Path.Join(directory, file), origin, size, symbols);
+        return result.Sections is [AssemblySection section] && section.Origin == origin && section.Size == size
+            ? result
+            : throw new InvalidDataException($"{part}'s source must fill ${origin:X4}-${origin + size - 1:X4}.");
     }
+
+    // A part's bytes.
+    private static byte[] Bytes(AssemblyResult result) => result.Sections[0].Bytes.ToArray();
 
     /// <summary>
     ///  Assembles the 1571's DOS 3.0, <c>Dos1571.asm</c>, from the drives' sources (<c>Pet/Serial</c>).

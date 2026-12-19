@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Hosting.Project;
 
 namespace Retrocore.Debug.Project;
@@ -43,6 +44,13 @@ internal abstract class TargetEnvironment
     /// <param name="path">The source's path.</param>
     /// <returns>The name; the file's own name where the environment takes no BASIC.</returns>
     internal virtual string BasicProgramName(string path) => Path.GetFileName(path);
+
+    /// <summary>
+    ///  Gets the BASIC a target's BASIC sources are read as, where the environment takes them.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <returns>The dialect, or <see langword="null"/> where the environment takes no BASIC.</returns>
+    internal virtual BasicDialect? BasicDialectOf(ProjectTarget target) => null;
 
     /// <summary>
     ///  Gets why the environment takes no <c>files</c>, as a phrase that ends a build's error.

@@ -106,7 +106,7 @@
         "entry": {
           "type": "string",
           "minLength": 1,
-          "description": "The entry point's label; defaults to the first byte the project's own sources emit, after the platform folders' code, or to the first section when they emit none. Or a basic source's path, which the environment runs instead of starting the program, as a dos33 disk's HELLO, or a prodos disk's STARTUP, does, or a basic target's launch with LOAD and RUN."
+          "description": "The entry point's label; defaults to the first byte the project's own sources emit, after the platform folders' code, or to the first section when they emit none. Or a basic source's path, which the environment runs instead of starting the program, as a dos33 disk's HELLO, or a prodos disk's STARTUP, does, or a basic, level2 or colorbasic target's launch with LOAD or CLOAD and RUN, or a diskbasic one's with RUN\"name\", or a dfs disk's !BOOT, with CHAIN."
         },
         "output": {
           "type": "string",
@@ -268,7 +268,7 @@
               "kind": {
                 "enum": ["asm", "basic"],
                 "default": "asm",
-                "description": "The files' language: asm, or basic, a program in the machine's BASIC, which only dos33 targets, prodos targets whose image boots basic, and basic targets whose image boots the disk take yet: each goes on the disk beside the program."
+                "description": "The files' language: asm, or basic, a program in the machine's BASIC, which only dos33 targets, prodos targets whose image boots basic, basic targets whose image boots the disk, and level2, colorbasic, diskbasic and dfs targets take: each goes on the disk or tape beside the program."
               }
             }
           }
@@ -323,7 +323,7 @@
         "apple2-iie-enhanced", "apple2-iie", "apple2-iiplus", "apple2-ii", "apple3",
         "trs80-model1-level2", "trs80-model1-level1", "trs80-model3", "trs80-model3-level1", "trs80-model4",
         "trs80-model4p", "trs80-model2", "trs80-model12", "trs80-model16", "trs80-model100", "tandy102", "apple1", "coco1", "coco2", "coco3",
-        "pet2001-basic2", "pet2001", "pet4032", "pet4032-business", "vic20", "c64", "bbcb", "bbca", "atari800", "atari400",
+        "pet2001-basic2", "pet2001", "pet4032", "pet4032-business", "vic20", "c64", "c128", "bbcb", "bbca", "atari800", "atari400",
         "altair", "osi400-6502", "osi400-6800", "kaypro2", "lisa", "colecovision", "adam"
       ]
     }

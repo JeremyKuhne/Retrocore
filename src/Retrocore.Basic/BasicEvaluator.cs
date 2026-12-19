@@ -504,7 +504,8 @@ public sealed partial class BasicEvaluator
         string key = name.ToUpperInvariant();
         if (subscripts is null && _bound.TryGetValue(key, out BasicValue bound)) { return new(bound); }
 
-        // The PET's ST, TI, TI$, DS and DS$ are the machine's, not the variable table's, as MEM and TIME$ are elsewhere.
+        // Commodore BASIC's ST, TI, TI$, DS and DS$, and BASIC 7.0's ER and EL, are the machine's, not the variable
+        // table's, as MEM and TIME$ are elsewhere.
         if (subscripts is null && _dialect is PetBasicDialect pet && pet.IsReservedVariable(name))
         {
             throw new FormatException($"{name} cannot be evaluated without running BASIC.");

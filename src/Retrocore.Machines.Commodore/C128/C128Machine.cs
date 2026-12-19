@@ -109,8 +109,10 @@ internal sealed class C128Machine
     private long _time;
     private ISerialDrive[] _disks = [];
 
-    // Whether the 8502's second cycle of a 2 MHz step is next, which StepCycle runs on its own.
+    // Whether the second half of a 1 MHz cycle is next, which StepCycle runs on its own: the 8502's second cycle at
+    // 2 MHz, or the Z80's second T-state (_z80Half).
     private bool _secondHalf;
+    private bool _z80Half;
 
     /// <summary>
     ///  Creates the machine at power-on.
@@ -243,8 +245,9 @@ internal sealed class C128Machine
     public ulong Cycles { get; private set; }
 
     /// <summary>
-    ///  Gets the steps of <see cref="StepCycle"/> run since power-on: each of the 8502's cycles, and each 1 MHz cycle
-    ///  while the Z80 has the bus.
+    ///  Gets the steps of <see cref="StepCycle"/> run since power-on: each of the 8502's cycles, each of the Z80's
+    ///  T-states, each 1 MHz cycle in which the VIC-IIe holds the Z80 off the bus, and each half cycle in which neither
+    ///  runs because the other has just been given the bus.
     /// </summary>
     public ulong ProcessorCycles { get; private set; }
 
@@ -294,6 +297,22 @@ internal sealed class C128Machine
     public bool ProcessorStepped { get; private set; }
 
     /// <summary>
+    ///  Gets whether the last <see cref="StepCycle"/> ran one of the Z80's T-states.
+    /// </summary>
+    public bool Z80Stepped { get; private set; }
+
+    /// <summary>
+    ///  Gets how many times the machine has been reset, the Z80 starting again from zero each time.
+    /// </summary>
+    public int Resets { get; private set; }
+
+    /// <summary>
+    ///  Gets or sets what is called after each of the Z80's T-states, whichever view steps the machine, for the
+    ///  debugger to follow what it runs.
+    /// </summary>
+    internal Action? Z80TStateStepped { get; set; }
+
+    /// <summary>
     ///  Resets the machine, as the reset button does: both processors, the MMU, the port and the drives on the serial
     ///  bus. The Z80 has the bus.
     /// </summary>
@@ -304,6 +323,8 @@ internal sealed class C128Machine
         Z80.Reset();
         ProcessorStarted = false;
         _secondHalf = false;
+        _z80Half = false;
+        Resets++;
 
         // The reset line is on the serial bus too, and resets the drives.
         foreach (ISerialDrive unit in _disks)
@@ -327,8 +348,8 @@ internal sealed class C128Machine
     public VicII Vic => Bus.Vic;
 
     /// <summary>
-    ///  Runs one 1 MHz cycle: the VIC-IIe's, then two of the Z80's T-states while it has the bus or one or two of the
-    ///  8502's cycles, then the other devices'.
+    ///  Runs one 1 MHz cycle: the VIC-IIe's, then two of the Z80's T-states while it has the bus (one when the first
+    ///  hands the 8502 the bus) or one or two of the 8502's cycles, then the other devices'.
     /// </summary>
     public void Step()
     {
@@ -340,9 +361,10 @@ internal sealed class C128Machine
     }
 
     /// <summary>
-    ///  Runs one of the 8502's cycles, or, while the Z80 has the bus, one 1 MHz cycle with two of its T-states: the
-    ///  debugger's step. At 2 MHz a 1 MHz cycle whose 8502 runs two cycles takes two of these, the second running the
-    ///  8502's second cycle and the other devices'; <see cref="Step"/> runs a whole 1 MHz cycle.
+    ///  Runs one of the 8502's cycles, or one of the Z80's T-states while it has the bus (a whole 1 MHz cycle while the
+    ///  VIC-IIe holds it off): the debugger's step. A 1 MHz cycle in which the Z80 runs takes two of these, as does
+    ///  one in which the 8502 runs two cycles at 2 MHz, the second running the second half and the other devices'; a
+    ///  second half after the bus changes hands runs neither processor. <see cref="Step"/> runs a whole 1 MHz cycle.
     /// </summary>
     public void StepCycle()
     {
@@ -350,9 +372,36 @@ internal sealed class C128Machine
         if (_secondHalf)
         {
             _secondHalf = false;
-            Processor.StepCycle();
-            ProcessorCycled?.Invoke();
-            ProcessorStepped = true;
+            if (_z80Half)
+            {
+                // The Z80's second T-state, unless its first gave the 8502 the bus: it stops in the T-state that
+                // writes the MCR (inferred, as below) and runs nothing until it has the bus again.
+                _z80Half = false;
+                ProcessorStepped = false;
+                if (Mmu.Z80Enabled)
+                {
+                    StepZ80();
+                }
+                else
+                {
+                    Z80Stepped = false;
+                }
+            }
+            else if (Mmu.Z80Enabled)
+            {
+                // The 8502's first cycle wrote the MCR and gave the Z80 the bus: the 8502 is held from its second
+                // (inferred: the Z80 waits for the next 1 MHz cycle, and the 8502 starts nothing in between).
+                ProcessorStepped = false;
+                Z80Stepped = false;
+            }
+            else
+            {
+                Processor.StepCycle();
+                ProcessorCycled?.Invoke();
+                ProcessorStepped = true;
+                Z80Stepped = false;
+            }
+
             EndCycle();
             return;
         }
@@ -401,21 +450,24 @@ internal sealed class C128Machine
         if (Mmu.Z80Enabled)
         {
             ProcessorStepped = false;
+            Z80Stepped = false;
 
             // The Z80 stops in the cycle BA falls (inferred: a Z80 takes a bus request at the end of its machine
-            // cycle, which the T-state stepping doesn't model yet).
+            // cycle, which the T-state stepping doesn't model yet). Its second T-state comes in the cycle's second
+            // half, unless its first gives the 8502 the bus.
             if (!stall)
             {
-                Z80.StepCycle();
-                ProcessorCycled?.Invoke();
-                Z80.StepCycle();
-                ProcessorCycled?.Invoke();
+                StepZ80();
+                _secondHalf = true;
+                _z80Half = true;
+                return;
             }
         }
         else
         {
             ProcessorStarted = true;
             ProcessorStepped = true;
+            Z80Stepped = false;
             Bus.ClockedIoAccessed = false;
             Processor.StepCycle();
             ProcessorCycled?.Invoke();
@@ -430,6 +482,15 @@ internal sealed class C128Machine
         }
 
         EndCycle();
+    }
+
+    // Runs one of the Z80's T-states.
+    private void StepZ80()
+    {
+        Z80.StepCycle();
+        ProcessorCycled?.Invoke();
+        Z80Stepped = true;
+        Z80TStateStepped?.Invoke();
     }
 
     // Ends a 1 MHz cycle: the other devices' part of it.
@@ -584,9 +645,10 @@ internal sealed class C128Machine
 
     int IMachineClock.ReferenceHertz => ReferenceHertz;
 
-    // At 2 MHz the 8502 runs two steps a cycle, but for the refresh cycles and stretched I/O.
+    // At 2 MHz the 8502 runs two steps a cycle, but for the refresh cycles and stretched I/O; the Z80 runs two. Both
+    // are upper bounds: a cycle the VIC-IIe holds the Z80 off the bus is one step.
     int IMachineClock.CyclesWithin(ulong ticks, int maximum) =>
-        IMachineClock.OneCycleATick(Bus.FastClock && !Mmu.Z80Enabled ? ticks * 2 : ticks, maximum);
+        IMachineClock.OneCycleATick(Bus.FastClock || Mmu.Z80Enabled ? ticks * 2 : ticks, maximum);
 
     ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
 

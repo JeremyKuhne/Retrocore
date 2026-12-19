@@ -381,8 +381,9 @@ linker configuration: its five machines link by their maps. The run-time warning
 from the debug host's `--assemble`, which already takes a dialect, a CPU, an origin, a linker configuration and defines.
 The debugger builds through the same code, so CI and F5 always produce the same bytes. The command also prints each
 target's warnings, the assembler's, the static analyses'
-([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)) and each use of a deprecated definition, as the editor
-shows them.
+([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)), each use of a deprecated definition, and its BASIC
+sources' warnings (rule `basic`: a line out of order, a `GOTO` to no line, a line too long to type), by the
+editor's analysis in the dialect the target reads them in.
 A target the file gets wrong, such as one naming an environment its machine does not run, fails alone: the project's
 other targets still load, build with `--all`, and build or debug when named. A target whose machine the SDK has no
 memory map or machine header for yet builds with a `note:` line saying so, as it links at the machine's load address
@@ -743,7 +744,7 @@ BASIC file as the `entry`:
 
 As built on 2026-12-19, `dos33` takes `basic` sources: each is read as the machine's BASIC (Applesoft, or Integer BASIC
 on the Apple II), as `retrocore`'s BASIC tools read text (line numbers optional, labels, a pragma or a dialect extension
-that must name that BASIC; errors fail the build, warnings are not reported yet), and goes on the disk as an A or I file
+that must name that BASIC; errors fail the build, and the build prints its warnings), and goes on the disk as an A or I file
 named for its file up to the first dot. With a BASIC `entry`, `HELLO` `RUN`s it, and a launch stops at power-on, or runs
 on from there, as the program starts only when BASIC calls it. The BASIC program finds the routines at the addresses the
 memory map gives (`sample/basic-menu` CALLs the load address, where `STARTUP` jumps on); the map does not yet keep the
@@ -755,8 +756,21 @@ image boots the disk: each is a PRG in the machine's BASIC at BASIC's start, the
 line and must load clear of them, and the BASIC `entry` they need is what the launch `LOAD`s and `RUN`s
 (`sample/basic-menu-commodore`). As on the Apple II, nothing keeps BASIC's variables, from the program's end, and its
 strings, down from the top of BASIC's RAM, off routines loaded inside that RAM (the sample's `$6000` on all three); on
-the 64, `$C000` is above it. The other environments refuse a `basic` source until each takes one; of them, `level2`,
-`colorbasic` and `diskbasic`, and `dfs` have a BASIC of their own and a tokenizer in `Retrocore.Basic` to build on.
+the 64, `$C000` is above it. `level2` takes them on its tape after the program, each under its first letter, with a
+BASIC `entry`: the launch answers `MEMORY SIZE?` below the program, so BASIC keeps clear of it, loads it with `SYSTEM`,
+leaves with BREAK (which restarts the Model III, whose BASIC starts at `$43E9`, not `$42E9`), then `CLOAD`s and `RUN`s
+the entry, which calls the program through `USR` (`sample/basic-menu-trs80`). `colorbasic` and `diskbasic` take them
+crunched as `CSAVE` and `SAVE` write them, under their files' names cut to eight, with a BASIC `entry`: on the tape it
+goes first, then the program, which it `CLOADM`s as the tape's next file, and the launch `CLOAD`s and `RUN`s it; on
+the disk each is a `.BAS` file, and the launch types `RUN"<NAME>"`, which loads it, and it `LOADM`s the program; it
+calls the program with `EXEC`, whose address, with none given, is the file's entry, the program's first byte
+(`sample/basic-menu-coco`). The program must load at least 256 bytes above the end of the BASIC programs, from
+`$1E01` under Color BASIC and `$2601` under Disk BASIC, for their variables, which grow up from there; the build checks
+only where the program loads, not how far they grow. `dfs` puts them on its disk and tape as `$.<NAME>`, tokenized as
+`SAVE` writes BBC BASIC, loading at PAGE, `&1900`, and running at `&8023`, as `SAVE` records them; with a BASIC
+`entry`, `!BOOT` is `CHAIN "<NAME>"`, the launch stops at power-on, as under `dos33`, and the program `*LOAD`s the
+routines and `CALL`s them, 256 bytes or more above its end, TOP, where its variables start (`sample/basic-menu-bbc`).
+The other environments, `bare`, `wozmon`, `sos`, `trsdos` and `cpm`, refuse a `basic` source.
 
 Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 
@@ -858,8 +872,10 @@ media writers can go alongside them, each in its own change.
    TRSDOS 6 and CP/M on the Z80 machines, with `sample/portable-z80`; and on the Color Computer under Color BASIC and
    Disk BASIC, with `sample/portable-6809`.
 9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`, `prodos`
-   under BASIC.SYSTEM, and the Commodores' `basic` from disk ([languages](#languages)), with `sample/basic-menu` and
-   `sample/basic-menu-commodore`; the other environments next.
+   under BASIC.SYSTEM, the Commodores' `basic` from disk, `level2`, `colorbasic`, `diskbasic` and `dfs`
+   ([languages](#languages)), with `sample/basic-menu`, `sample/basic-menu-commodore`, `sample/basic-menu-trs80`,
+   `sample/basic-menu-coco` and `sample/basic-menu-bbc`; the build prints the sources' warnings, by the editor's
+   analysis in the target's dialect.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
     ([Testing under emulation](#testing-under-emulation)); the memory guard reports the program's writes into what its

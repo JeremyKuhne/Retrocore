@@ -41,6 +41,23 @@ public interface IBasicMemory
     void WriteFar(byte xByte, int address, byte value) => Write(address, value);
 
     /// <summary>
+    ///  Reads a byte of a RAM bank, as the 128's BASIC 7.0 reads its variables in bank 1: what that bank holds at the
+    ///  address, or the common RAM there.
+    /// </summary>
+    /// <param name="bank">The bank.</param>
+    /// <param name="address">The address, $0000-$FFFF.</param>
+    /// <returns>The byte; by default the address as mapped now.</returns>
+    byte ReadBank(int bank, int address) => Read(address);
+
+    /// <summary>
+    ///  Writes a byte of a RAM bank, as <see cref="ReadBank"/> reads it.
+    /// </summary>
+    /// <param name="bank">The bank.</param>
+    /// <param name="address">The address, $0000-$FFFF.</param>
+    /// <param name="value">The byte.</param>
+    void WriteBank(int bank, int address, byte value) => Write(address, value);
+
+    /// <summary>
     ///  Gets whether the memory keeps words high byte first, as the 6809's does, rather than low byte first.
     /// </summary>
     bool BigEndian => false;

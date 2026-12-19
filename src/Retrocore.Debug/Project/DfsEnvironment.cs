@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Hosting.Project;
 using Retrocore.Media.Acorn;
 using System.Text.Json.Nodes;
@@ -23,6 +24,16 @@ namespace Retrocore.Debug.Project;
 ///   <c>$</c>. <c>"image": false</c> leaves both out. A launch
 ///   boots the disk, holding SHIFT as the machine powers on.
 ///  </para>
+///  <para>
+///   BASIC sources (<c>"kind": "basic"</c>) go on the disk and the tape as BBC BASIC, tokenized as <c>SAVE</c> writes
+///   it, each as <c>$.&lt;NAME&gt;</c>, its file's name up to its first dot in capitals, the characters a DFS name
+///   takes but <c>|</c>, cut to seven, which must differ from each other's, the program's and <c>!BOOT</c>; it loads
+///   at PAGE, <c>&amp;1900</c>, and runs at <c>&amp;8023</c>, BASIC's start, as <c>SAVE</c> records them. The project's
+///   <c>entry</c> must then be one of them, and <c>!BOOT</c> is <c>CHAIN "&lt;NAME&gt;"</c> instead, so the launch
+///   stops at power-on and the disk boots as it runs. The BASIC program loads the routines with <c>*LOAD</c> and calls
+///   them with <c>CALL</c>. Its variables start at its end, TOP, so the routines must load at least 256 bytes above
+///   the end of the longest.
+///  </para>
 /// </remarks>
 internal sealed class DfsEnvironment : TargetEnvironment
 {
@@ -31,6 +42,30 @@ internal sealed class DfsEnvironment : TargetEnvironment
 
     /// <inheritdoc/>
     internal override string Name => "dfs";
+
+    /// <inheritdoc/>
+    internal override bool TakesBasic => true;
+
+    /// <inheritdoc/>
+    internal override string BasicProgramName(string path) => BasicName(path);
+
+    /// <inheritdoc/>
+    internal override BasicDialect? BasicDialectOf(ProjectTarget target) => BasicDialect.BbcBasic;
+
+    /// <summary>
+    ///  Gets where a BASIC program starts under the DFS: PAGE, above the DFS's workspace.
+    /// </summary>
+    internal const int Page = 0x1900;
+
+    /// <summary>
+    ///  The bytes a BASIC program's variables are given between its end, TOP, where they start, and the routines it
+    ///  loads.
+    /// </summary>
+    internal const int VariableRoom = 256;
+
+    // A BASIC program's file's addresses, as SAVE records them: PAGE and BASIC's start, in the I/O processor's memory.
+    private const uint BasicLoad = 0xFFFF0000 | Page;
+    private const uint BasicExecution = 0xFFFF8023;
 
     /// <inheritdoc/>
     internal override bool TakesFiles => true;
@@ -89,7 +124,9 @@ internal sealed class DfsEnvironment : TargetEnvironment
         File.WriteAllBytes(ssd, disk.ToImage());
         string uef = Beside(build, ".uef");
         File.WriteAllBytes(uef, AcornTapeBuilder.BuildUef(TapeFiles(files)));
-        return new(uef, "UEF tape, for *TAPE and *RUN", ssd, "DFS disk", $"SHIFT-BREAK boots the disk, and !BOOT runs {program}");
+        return new(uef, "UEF tape, for *TAPE and *RUN", ssd, "DFS disk", build.Target.BasicEntry is { } entry
+            ? $"SHIFT-BREAK boots the disk, and !BOOT CHAINs {BasicName(entry)}, which loads {program} with *LOAD"
+            : $"SHIFT-BREAK boots the disk, and !BOOT runs {program}");
     }
 
     /// <summary>
@@ -100,7 +137,8 @@ internal sealed class DfsEnvironment : TargetEnvironment
     ///  The program and data files, as the disk holds them, and the disk with them and its <c>!BOOT</c>.
     /// </returns>
     /// <exception cref="ProjectException">
-    ///  A file's name is not a DFS name, two files share a name, or the files do not fit on the disk.
+    ///  A file's name is not a DFS name, two files share a name, or the files do not fit on the disk; or a BASIC source
+    ///  does not read as BBC BASIC, has a line too long for SAVE's format, or leaves its variables too little room.
     /// </exception>
     /// <exception cref="IOException">A file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">A file cannot be read.</exception>
@@ -111,6 +149,29 @@ internal sealed class DfsEnvironment : TargetEnvironment
         (int start, byte[] bytes) = ProjectBuild.Image(build);
         string program = ProgramName(target);
         List<AcornDfsFile> files = [new('$', program, (uint)start, (uint)build.Entry, bytes)];
+        foreach (string source in target.BasicFiles())
+        {
+            byte[] image;
+            try
+            {
+                image = BasicSources.Read(target, source, BasicDialect.BbcBasic).ToImage();
+            }
+            // SAVE's format gives a line a length byte, so a line longer than 255 bytes cannot be saved.
+            catch (InvalidOperationException exception)
+            {
+                throw new ProjectException($"{where}: {source} cannot go on the disk as BBC BASIC saves it: {exception.Message}");
+            }
+
+            int end = Page + image.Length;
+            if (start < end + VariableRoom)
+            {
+                throw new ProjectException(
+                    $"{where}: the program loads at &{start:X4}, but BASIC keeps {BasicName(source)} from PAGE, &{Page:X4}, to &{end - 1:X4}, and its variables from there up; give the target's memoryMap a load of &{end + VariableRoom:X4} or above, which leaves them {VariableRoom} bytes.");
+            }
+
+            files.Add(new('$', BasicName(source), BasicLoad, BasicExecution, image));
+        }
+
         foreach (TargetFile file in target.Files)
         {
             string given = file.Name ?? Path.GetFileNameWithoutExtension(file.Path).ToUpperInvariant();
@@ -147,7 +208,7 @@ internal sealed class DfsEnvironment : TargetEnvironment
         try
         {
             disk.AddRange(files);
-            disk.AddBootFile($"*RUN {program}");
+            disk.AddBootFile(target.BasicEntry is { } entry ? $"CHAIN \"{BasicName(entry)}\"" : $"*RUN {program}");
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
         {
@@ -156,6 +217,54 @@ internal sealed class DfsEnvironment : TargetEnvironment
         }
 
         return (files, disk);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   BASIC sources need a BASIC entry, which <c>!BOOT</c> CHAINs, and names that differ from each other's, the
+    ///   program's and <c>!BOOT</c>.
+    ///  </para>
+    /// </remarks>
+    protected override IEnumerable<string> OwnProblems(ProjectTarget target)
+    {
+        List<string> sources = target.BasicFiles();
+        if (sources.Count == 0) { yield break; }
+        if (!target.BuildsImage)
+        {
+            yield return "its basic sources go on its disk and tape, which \"image\": false leaves out";
+        }
+
+        if (target.BasicEntry is null)
+        {
+            yield return "with basic sources, the project's 'entry' must be one of them, which the disk's !BOOT CHAINs";
+        }
+
+        HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase), ProgramName(target), AcornDfsDisk.BootFileName];
+        foreach (string source in sources)
+        {
+            string name = BasicName(source);
+            if (name.Length == 0)
+            {
+                yield return $"the basic source {source} has no character a DFS command can name before its first dot, which its program on the disk is named by";
+            }
+            else if (!names.Add(name))
+            {
+                yield return $"the basic source {source} is named $.{name} on the disk, as another file there is; rename its file";
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Gets the name a BASIC source's program has on the disk: its file's name up to its first dot, in capitals, the
+    ///  characters a DFS name takes but <c>|</c>, cut to seven.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>The name, empty when none of the file's name is left.</returns>
+    internal static string BasicName(string path)
+    {
+        string name = new([.. BasicSources.Stem(path).ToUpperInvariant().Where(IsCommandNameCharacter)]);
+        return name[..Math.Min(name.Length, NameLength)];
     }
 
     /// <summary>
@@ -170,15 +279,20 @@ internal sealed class DfsEnvironment : TargetEnvironment
 
     /// <summary>
     ///  Gets the name of a target's program on its disk: its project's name in capitals, the characters a DFS name
-    ///  takes, cut to seven.
+    ///  takes but <c>|</c>, cut to seven.
     /// </summary>
     /// <param name="target">The target.</param>
     /// <returns>The name, or <c>PROGRAM</c> when none of the project's name is left.</returns>
     internal static string ProgramName(ProjectTarget target)
     {
-        string name = new([.. target.Project.Name.ToUpperInvariant().Where(character => character != '.' && AcornDfsFile.IsNameCharacter(character))]);
+        string name = new([.. target.Project.Name.ToUpperInvariant().Where(IsCommandNameCharacter)]);
         return name.Length == 0 ? "PROGRAM" : name[..Math.Min(name.Length, NameLength)];
     }
+
+    // Whether a character goes in a name the SDK makes: one a DFS name takes, but not '.', which parts a directory from
+    // a name, nor '|', which the DFS reads in a command as GSREAD's escape, so CHAIN, *RUN and *LOAD could not name it.
+    private static bool IsCommandNameCharacter(char character) =>
+        character is not '.' and not '|' && AcornDfsFile.IsNameCharacter(character);
 
     // The disk's title: the project's name in capitals, in the characters a title takes, cut to twelve.
     private static string Title(ProjectTarget target)

@@ -160,8 +160,8 @@ internal sealed partial class DebugSession
             // And on the 64, the same.
             DebugMachines.C64 => [reset, brk, .. checks, .. BasicFilters],
 
-            // The 128's BASIC 7.0 is not a dialect here yet; a BRK enters its monitor.
-            DebugMachines.C128 => [reset, brk, .. checks],
+            // A BRK on the 128 enters its monitor; its BASIC thread is BASIC 7.0's.
+            DebugMachines.C128 => [reset, brk, .. checks, .. BasicFilters],
 
             // The Model 100's BASIC is not a dialect here yet, and the 8085 has no break instruction.
             DebugMachines.Trs80Model100 => [reset, .. checks],
@@ -1138,7 +1138,13 @@ internal sealed partial class DebugSession
 
     // Notes the data breakpoints a bus cycle hits, for when its instruction finishes. A coprocessor's cycle comes in its
     // own addresses too: a watch on its bank, such as z80:$0100, matches those, and every other watch the machine's.
-    private void Watch(in ProcessorCycle hostCycle, ProcessorCycle? ownCycle, List<(BreakpointState Breakpoint, string Description)> hits)
+    // A bank's watch goes by the area the access reached, which the coprocessor names where its map differs from the
+    // machine CPU's (IBusTakingProcessor.AreaOf).
+    private void Watch(
+        in ProcessorCycle hostCycle,
+        ProcessorCycle? ownCycle,
+        List<(BreakpointState Breakpoint, string Description)> hits,
+        IBusTakingProcessor? taker = null)
     {
         foreach (DataWatch watch in _watches)
         {
@@ -1146,8 +1152,8 @@ internal sealed partial class DebugSession
             ProcessorCycle cycle = hostCycle;
             if (own)
             {
-                if (ownCycle is not { } taker) { continue; }
-                cycle = taker;
+                if (ownCycle is not { } ownAccess) { continue; }
+                cycle = ownAccess;
             }
 
             if (!watch.Matches(cycle, out bool write) || Noted(hits, watch.Breakpoint))
@@ -1159,9 +1165,8 @@ internal sealed partial class DebugSession
             // only accesses to soft switches change it.
             if (!own
                 && watch.Bank is { } bank
-                && !bank.Areas.Contains(write
-                    ? Target.Processor.WriteArea(cycle.Address)
-                    : Target.Processor.ReadArea(cycle.Address)))
+                && !bank.Areas.Contains((ownCycle is { } reached ? taker?.AreaOf(reached, write) : null)
+                    ?? (write ? Target.Processor.WriteArea(cycle.Address) : Target.Processor.ReadArea(cycle.Address))))
             {
                 continue;
             }
@@ -1233,7 +1238,7 @@ internal sealed partial class DebugSession
     {
         List<(BreakpointState Breakpoint, string Description)> hits = CoprocessorHits(processor, taker);
         bool first = hits.Count == 0;
-        Watch(processor.LastCycle, taker.OwnLastCycle, hits);
+        Watch(processor.LastCycle, taker.OwnLastCycle, hits, taker);
         if (!first || hits.Count == 0) { return; }
         _coprocessorHitsOf = processor;
         _coprocessorHitsAfter = taker.Instructions;

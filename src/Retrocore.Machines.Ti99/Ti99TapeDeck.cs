@@ -121,8 +121,10 @@ public sealed class Ti99TapeDeck
     ///  Moves the tape on while its motor runs: a recording plays on, or the tape output's level is recorded.
     /// </summary>
     /// <param name="clocks">The processor clocks that passed.</param>
-    /// <param name="output">The tape output's level over them: the level before the step, so the step that stops the
-    ///  motor still moves the tape.</param>
+    /// <param name="output">
+    ///  The tape output's level over them: the level before the step, so the step that stops the motor still moves
+    ///  the tape.
+    /// </param>
     internal void Advance(long clocks, bool output)
     {
         if (Mode == TapeMode.Stopped || clocks <= 0) { return; }

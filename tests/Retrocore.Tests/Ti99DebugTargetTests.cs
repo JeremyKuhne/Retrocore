@@ -179,8 +179,8 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  A launch's <c>cassette1</c> and <c>cassette2</c> recordings go on CS1 and CS2, waiting for PLAY, as the hardware
-    ///  shows; a missing file or one that is not a recording is refused.
+    ///  A launch's <c>cassette1</c> and <c>cassette2</c> recordings go on CS1 and CS2, waiting for PLAY, as the
+    ///  hardware shows; a missing file or one that is not a recording is refused.
     /// </summary>
     [TestMethod]
     public void LaunchesWithTapes()

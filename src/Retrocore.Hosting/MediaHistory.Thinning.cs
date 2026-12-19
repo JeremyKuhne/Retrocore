@@ -187,15 +187,11 @@ internal sealed partial class MediaHistory
         DateTime before = Now - Grace;
         string chunksFolder = Path.Join(Root, ChunksFolder);
         if (!Directory.Exists(chunksFolder)) { return; }
-        // The chunks are in two-letter folders; a link where one should be, or anything in a folder where a chunk should
-        // be, is not walked into, so nothing outside the store is removed.
+        // The chunks are in two-letter folders.
         List<string> files = [.. Directory.EnumerateFiles(chunksFolder)];
         foreach (string folder in Directory.EnumerateDirectories(chunksFolder))
         {
-            if (new DirectoryInfo(folder).LinkTarget is null)
-            {
-                files.AddRange(Directory.EnumerateFiles(folder));
-            }
+            files.AddRange(Directory.EnumerateFiles(folder));
         }
 
         foreach (string file in files)

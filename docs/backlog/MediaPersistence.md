@@ -10,7 +10,7 @@ built. Phase 6, with machine files, is built (2026-12-15), and phase 7 in part: 
 blank floppies and ProFiles (2026-12-16, #714), but not yet the ProDOS 800K disk its "done when" names. The
 [decisions](#decisions-agreed-2026-11-14) were agreed with the review's findings in mind, and [simplified on
 2026-12-16](#simplified-2026-12-16); of that simplification the settings (item 5) and the mirror's removal (item 2;
-step 1 of the simplification order) are built, and item 4 held already. Where machines and their unsaved disks are kept is [machine files, data folders and
+step 1 of the simplification order) and the history's guards (item 3; step 2) are built, and item 4 held already. Where machines and their unsaved disks are kept is [machine files, data folders and
 libraries](MachineFiles.md).
 
 The [local persistence contract](#local-persistence-contract), adopted 2026-12-17, supersedes the earlier
@@ -88,7 +88,7 @@ The removals below were waiting for the [Coleco ROM sources](ColecoAdam.md#7-rom
    local journal; save the image to put changes where a backup or another PC can see them. Done 2026-12-19.
 2. Keep the chunked history store, but remove its symlink, clock-skew, and damage-repair guards. Report unreadable
    versions. Judge whether capped copies can replace the chunk store only after simplifying it, including for
-   large images such as 32 MB ProFiles.
+   large images such as 32 MB ProFiles. Guards removed 2026-12-19; replacing the store is still to be judged.
 3. Simplify confirmation in Desktop and VS Code together; keep the mount generation and save hash, and remove
    the older-client capability flag and refusal path.
 4. Rename an unreadable journal once and report it. Resolve only the final image symlink on save; watch only the
@@ -422,8 +422,12 @@ and a version is a small manifest of its chunks, so versions share what they hav
 Several processes use it at once (the debug host, the language server, the standalone emulator), so:
 - a version writes its chunks, then publishes its manifest atomically under a short store lock;
 - thinning and clearing take the same lock, and delete only chunks that no manifest names **and** that are more than an
-  hour old, so a version still being written keeps its chunks;
-- a reader that finds a manifest whose chunks are gone reports it rather than failing;
+  hour old, so a version still being written keeps its chunks, and as it publishes it writes again any chunk a
+  thinning already under way deleted;
+- a reader that finds a manifest whose chunks are gone reports it rather than failing; a chunk of the wrong length is
+  told as gone, and one with the wrong bytes is found as its version is read back, which then fails saying so;
+- the store is not guarded against links, clock changes or other software in it (removed 2026-12-19); adding a
+  snapshot again writes a chunk that is gone or of the wrong length, but one of its length with wrong bytes stays;
 - the off machine reads the history but never adds to it.
 
 ### Thinning
@@ -904,10 +908,11 @@ code. The user decided, on 2026-12-16:
 4. **One writer per machine's journal**, by `journal.lock`; the language server stays a writer.
 5. **`settings.json` alone owns the history's settings** (built 2026-12-16, #723).
 
-Built so far: 5, and 2 (the mirror removed, 2026-12-19); 4 held already (`RecoveryJournal`'s `journal.lock`). Also built: an absolute local-data folder when
+Built so far: 5, 2 (the mirror removed, 2026-12-19) and 3 (the history's guards removed, 2026-12-19); 4 held already
+(`RecoveryJournal`'s `journal.lock`). Also built: an absolute local-data folder when
 .NET gives an empty special folder (#726), and the guidance (the `retrocore-media-lifecycle` skill, the Tests table,
-AGENTS.md; #852). Still to do, in order: removing the history's guards, then the versioned confirmations and the
-`supportsRetrocoreMedia` flag.
+AGENTS.md; #852). Still to do: the versioned confirmations and the `supportsRetrocoreMedia` flag, then judging whether
+capped copies can replace the chunk store.
 
 ## Tests
 

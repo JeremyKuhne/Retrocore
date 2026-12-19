@@ -25,24 +25,14 @@ namespace Retrocore.Hosting;
 ///   Several processes use it at once (the debug host, the language server and Retrocore Desktop), so a version writes
 ///   its chunks, then publishes its manifest in one step under a short store lock, <c>store.lock</c>. Thinning and
 ///   clearing take the same lock and delete only chunks no manifest names that are more than an hour old, so a version
-///   still being written keeps its chunks. As one host's clock or a slow write can put a chunk, or its temporary file,
-///   past that hour as another thins, the writes outside the lock are only a head start: as a version publishes, it
-///   writes again under the lock, where nothing can take it, each of its chunks that is gone or plainly not the chunk,
-///   and each it could not write before. So another host's thinning or clearing never takes a chunk a version names,
-///   and fails a version being added only by holding the lock longer than it waits for it. A version whose chunks are
-///   gone is told as such, not a failure of the history.
+///   still being written, which touches each chunk it shares with the store, keeps its chunks; and as it publishes,
+///   under the lock, it writes again any chunk a thinning already under way deleted as it was touched.
 ///  </para>
 ///  <para>
-///   A chunk damaged in the store is found where it costs least: what the file system tells without reading it (gone,
-///   a link, a folder, or the wrong length) wherever a chunk is looked for, as the listing does; its bytes as a version
-///   is read back or restored, which then fails saying so, and as a version that has the chunk is added, the same
-///   snapshot again included, when the chunk is read back, compared and put right. A link where a chunk, or its
-///   two-letter folder, should be is not the chunk: it is not opened, and goes as a link, what it links to left alone,
-///   but only under the store lock, so two hosts never both remove one; outside the lock a host leaves it for then.
-///   The store's own folders are taken as they are, so the store can be moved behind a link; and as what is read is
-///   compared with the chunk, a link put in place between the look and the read takes nothing else for it. Only a
-///   process writing links into the store as a host works in it could put one there between the look and a touch or a
-///   write, which the store does not guard against. A damaged version is deleted as any is.
+///   The store is in this PC's local data and is not guarded against other software changing it. A chunk that is gone,
+///   or not of its length, is told as gone wherever a chunk is looked for, as the listing does; one whose bytes are
+///   wrong is found as a version is read back or restored, which then fails saying so. A version whose chunks are gone
+///   is told as such, not a failure of the history, and is deleted as any is.
 ///  </para>
 /// </remarks>
 internal sealed partial class MediaHistory
@@ -366,21 +356,13 @@ internal sealed partial class MediaHistory
 
         bool same = matching is not null;
 
-        // The chunks, outside the lock: one already there is read back and touched, so thinning's grace keeps it for
-        // this version; one that is not the chunk is written again, but a link or folder in its place is left for the
-        // lock; and what is taken, cannot be written or is left meanwhile is written again under the lock.
-        HashSet<string> unsure = WriteChunks(chunks, image);
+        // The chunks, outside the lock: one already there is touched, so thinning's grace keeps it for this version; one
+        // a thinning deleted as it was touched is written again as the version publishes.
+        WriteChunks(chunks, image);
 
-        // The same snapshot again needs no version, unless it now matches an image the newest did not; a chunk of it found
-        // damaged was put right above, or is under the lock now.
+        // The same snapshot again needs no version, unless it now matches an image the newest did not.
         if (same && (facts?.Image is null || facts.Image == matching?.Image))
         {
-            if (unsure.Count != 0)
-            {
-                using FileStream repairing = TakeLock();
-                WriteAgain(chunks, image, unsure);
-            }
-
             if (facts?.Image is { } imageFacts)
             {
                 TryClaimImage(medium, imageFacts.Path, now, association);
@@ -430,8 +412,7 @@ internal sealed partial class MediaHistory
 
         using (FileStream held = TakeLock())
         {
-            WriteAgain(chunks, image, unsure);
-
+            WriteMissing(chunks, image);
             string folder = MediumFolder(medium);
             Directory.CreateDirectory(folder);
             WriteAtomically(Path.Join(folder, version.Id + Manifest), Utf8(version.ToManifest()));
@@ -621,8 +602,7 @@ internal sealed partial class MediaHistory
 
     /// <summary>
     ///  Gets whether the store has a chunk, as far as the file system tells without reading it: a file of the chunk's
-    ///  length at its name, not a link or a folder. A chunk of that length whose bytes are damaged is found only when it
-    ///  is read back, or put right when a version that has it is added again.
+    ///  length at its name. A chunk of that length whose bytes are damaged is found only when it is read back.
     /// </summary>
     /// <param name="chunk">The chunk's SHA-256.</param>
     /// <param name="length">The chunk's length: <see cref="ChunkSize"/>, or less for a snapshot's last.</param>
@@ -724,16 +704,11 @@ internal sealed partial class MediaHistory
         return cleared;
     }
 
-    // Writes each chunk not in the store yet, or there but not that chunk, and touches each that is, so thinning's grace
-    // window keeps it; a head start for the pass under the lock, which writes again what another host's clock or a slow
-    // write let thinning take. Each chunk there is read back and compared with the snapshot's bytes, so one damaged is
-    // put right as a version that has it is added, at the cost of reading what the version shares with the store.
-    // Returns the chunks it could not write.
-    private HashSet<string> WriteChunks(List<string> chunks, ReadOnlySpan<byte> image)
+    // Writes each chunk not in the store yet, and touches each that is, so thinning's grace window keeps it until the
+    // version's manifest names it; WriteMissing covers one a thinning already under way deletes.
+    private void WriteChunks(List<string> chunks, ReadOnlySpan<byte> image)
     {
         HashSet<string> done = [];
-        HashSet<string> unsure = [];
-        byte[] there = new byte[ChunkSize];
         for (int index = 0; index < chunks.Count; index++)
         {
             string chunk = chunks[index];
@@ -741,7 +716,7 @@ internal sealed partial class MediaHistory
             string path = ChunkPath(chunk);
             int offset = index * ChunkSize;
             ReadOnlySpan<byte> bytes = image.Slice(offset, Math.Min(ChunkSize, image.Length - offset));
-            if (Holds(path, bytes, there))
+            if (IsChunkFile(path, bytes.Length))
             {
                 try
                 {
@@ -754,27 +729,13 @@ internal sealed partial class MediaHistory
                 }
             }
 
-            try
-            {
-                WriteChunk(chunk, bytes, locked: false);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // Outside the lock another host's thinning may take the chunk, or its temporary file, as one more than
-                // an hour old that no manifest names, as it is written; and a link or folder where it should be is left
-                // for the lock. The pass under the lock writes it again, where nothing can take it, and there a failure
-                // of the store is told.
-                unsure.Add(chunk);
-            }
+            WriteChunk(chunk, bytes);
         }
-
-        return unsure;
     }
 
-    // Under the store lock: writes again each chunk the head start could not, and each that is gone now or plainly not
-    // the chunk, as one thinning took meanwhile as more than an hour old and named by no manifest. A failure here is the
-    // store's, and is thrown.
-    private void WriteAgain(List<string> chunks, ReadOnlySpan<byte> image, HashSet<string> unsure)
+    // Under the store lock, as a version publishes: writes each of its chunks that is gone now, as one thinning was
+    // deleting as the version touched it. Nothing can take one here, and a failure is the store's and is thrown.
+    private void WriteMissing(List<string> chunks, ReadOnlySpan<byte> image)
     {
         HashSet<string> done = [];
         for (int index = 0; index < chunks.Count; index++)
@@ -783,34 +744,16 @@ internal sealed partial class MediaHistory
             if (!done.Add(chunk)) { continue; }
             int offset = index * ChunkSize;
             ReadOnlySpan<byte> bytes = image.Slice(offset, Math.Min(ChunkSize, image.Length - offset));
-            if (unsure.Contains(chunk) || !IsChunkFile(ChunkPath(chunk), bytes.Length))
-            {
-                WriteChunk(chunk, bytes, locked: true);
-            }
+            if (!IsChunkFile(ChunkPath(chunk), bytes.Length)) { WriteChunk(chunk, bytes); }
         }
     }
 
     // Writes one chunk to a file of its own and moves it to its name, so a chunk is never seen half written. What is
-    // there already is replaced: every host writes a chunk's name with the same bytes, so a good chunk is replaced by
-    // itself, and a damaged one by the chunk. A link found where the chunk's folder should be, or a link or folder
-    // where the chunk should be, is removed only under the store lock, where no other host is removing it, so one host
-    // never removes what another has just put in its place; outside the lock, finding one throws, leaving it for the
-    // pass under the lock. Outside the lock only that look guards: a link put at the chunk's name after it is replaced
-    // by the move, what it links to left alone, and one put at its folder's place is written through, as the class
-    // remarks allow.
-    private void WriteChunk(string chunk, ReadOnlySpan<byte> bytes, bool locked)
+    // there, a file of the wrong length or the same chunk another host has just written, is replaced.
+    private void WriteChunk(string chunk, ReadOnlySpan<byte> bytes)
     {
         string path = ChunkPath(chunk);
-        string folder = Path.Join(Root, ChunksFolder, chunk[..2]);
-        if (!locked && (IsLinkOrFolder(folder, folder: true) || IsLinkOrFolder(path, folder: false)))
-        {
-            throw new IOException($"A link or folder is where chunk {chunk} should be; it is replaced under the store lock.");
-        }
-
-        // A link where the chunk's folder should be would put it, and read it, outside the store: under the lock it goes
-        // as a link; outside it, the look above found none.
-        if (locked) { RemoveLink(folder); }
-        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(Path.Join(Root, ChunksFolder, chunk[..2]));
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
@@ -821,24 +764,9 @@ internal sealed partial class MediaHistory
             }
 
             ChunkStaged?.Invoke(temporary);
-
-            // A link where the chunk should be, to anything or to nothing, goes as a link, so what it links to, in the
-            // store or out of it, is never followed, read or changed. A folder, as damage left, goes with what is in it.
-            if (locked && !RemoveLink(path) && Directory.Exists(path))
-            {
-                try
-                {
-                    Directory.Delete(path, recursive: true);
-                }
-                catch (DirectoryNotFoundException)
-                {
-                    // Gone already.
-                }
-            }
-
             File.Move(temporary, path, overwrite: true);
         }
-        catch (Exception exception) when ((exception is IOException or UnauthorizedAccessException) && Holds(path, bytes, new byte[bytes.Length]))
+        catch (Exception exception) when ((exception is IOException or UnauthorizedAccessException) && IsChunkFile(path, bytes.Length))
         {
             // Another process wrote the same chunk first, or was writing it as this one moved: the chunk is there.
         }
@@ -846,19 +774,6 @@ internal sealed partial class MediaHistory
         {
             // Left by a move that did not happen, or gone with it.
             if (File.Exists(temporary)) { TryDelete(temporary); }
-        }
-    }
-
-    // Whether there is a link at a path, or a folder where a file should be: what only the pass under the lock replaces.
-    private static bool IsLinkOrFolder(string path, bool folder)
-    {
-        try
-        {
-            return new FileInfo(path).LinkTarget is not null || (!folder && Directory.Exists(path));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return true;
         }
     }
 
@@ -917,54 +832,14 @@ internal sealed partial class MediaHistory
         }
     }
 
-    // Removes a link, to a file or a folder or to nothing, as a link, never what it links to: true when one was there.
-    private static bool RemoveLink(string path)
-    {
-        FileInfo info = new(path);
-        try
-        {
-            if (info.LinkTarget is null) { return false; }
-
-            // A link to a folder, which has the folder's attribute, is removed as a folder is; any other as a file is.
-            if (info.Attributes.HasFlag(FileAttributes.Directory)) { Directory.Delete(path, recursive: false); }
-            else { File.Delete(path); }
-        }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            // Another host removed it first.
-        }
-
-        return true;
-    }
-
-    // Whether a chunk's file could be the chunk, by what the file system tells without reading it or following a link:
-    // a file, not a link or a folder, of the chunk's length, in a folder that is not a link.
+    // Whether a chunk's file could be the chunk, by what the file system tells without reading it: a file of the
+    // chunk's length.
     private static bool IsChunkFile(string path, int length)
     {
         try
         {
             FileInfo info = new(path);
-            return info.Exists
-                && info.LinkTarget is null
-                && info.Length == length
-                && Path.GetDirectoryName(path) is { } folder
-                && new DirectoryInfo(folder).LinkTarget is null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    // Whether a chunk's file is the chunk: a file of its length, not a link, holding the bytes it should; read into
-    // there, which is at least as long. One that cannot be read now, as Windows refuses a file another host is deleting
-    // or replacing, is not: it is written again, under the lock if not before.
-    private static bool Holds(string path, ReadOnlySpan<byte> bytes, byte[] there)
-    {
-        Span<byte> into = there.AsSpan(0, bytes.Length);
-        try
-        {
-            return ReadChunk(path, into) && into.SequenceEqual(bytes);
+            return info.Exists && info.Length == length;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -991,8 +866,8 @@ internal sealed partial class MediaHistory
                 continue;
             }
 
-            // A name that is no SHA-256 names no file in the store, and a chunk of another length or bytes, or a folder or
-            // a link found where it should be, is not the chunk; none is read past the length it should have.
+            // A name that is no SHA-256 names no file in the store, and a chunk of another length or bytes is not the
+            // chunk; none is read past the length it should have.
             Span<byte> into = bytes.AsSpan(offset, length);
             if (!HistoryVersion.IsHash(chunk) || !ReadChunk(ChunkPath(chunk), into) || Convert.ToHexStringLower(SHA256.HashData(into)) != chunk)
             {
@@ -1015,10 +890,8 @@ internal sealed partial class MediaHistory
         return bytes;
     }
 
-    // Reads a chunk into the bytes it should fill: false when it is gone, a folder, a link or of another length. A link
-    // found where the chunk should be is not opened; one put there between the look and the open is, and what it holds
-    // is compared with the chunk by the callers (Holds, Assemble), so it is taken for the chunk only if it holds the
-    // chunk's bytes.
+    // Reads a chunk into the bytes it should fill: false when it is gone or of another length. What it holds is compared
+    // with the chunk by the caller (Assemble).
     private static bool ReadChunk(string path, Span<byte> into)
     {
         try
@@ -1030,10 +903,6 @@ internal sealed partial class MediaHistory
             return true;
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or EndOfStreamException)
-        {
-            return false;
-        }
-        catch (UnauthorizedAccessException) when (Directory.Exists(path))
         {
             return false;
         }

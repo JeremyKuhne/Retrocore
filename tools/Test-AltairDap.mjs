@@ -326,8 +326,8 @@ try {
     await new Promise(resolve => setTimeout(resolve, 1500));
     await request("pause", { threadId: 1 });
     await event("stopped");
-    await assert.rejects(request("retro/media", { device: "cassette", action: "eject" }), /tape in Cassette has changes not saved/);
-    const saved = await request("retro/device", { id: "cassette", action: "save", supportsRetrocoreMedia: 1 });
+    assert.equal((await request("retro/media", { device: "cassette", action: "eject" })).outcome, "changed", "a changed medium is asked about, not lost");
+    const saved = await request("retro/device", { id: "cassette", action: "save" });
     assert.equal(saved.outcome, "saved", JSON.stringify(saved));
     assert.equal(readFileSync(tape, "latin1"), "TAPE", "the save wrote the recording");
     media = await request("retro/media", { device: "cassette", action: "eject" });
@@ -457,7 +457,7 @@ try {
             await screen(screen => screen.trimEnd().endsWith("A>"), "CP/M's prompt after SAVE");
             const disk0 = (await request("retro/devices")).devices.find(device => device.id === "disk0");
             assert.equal(disk0.media.changed, true, "SAVE changed the disk");
-            const saved = await request("retro/device", { id: "disk0", action: "save", supportsRetrocoreMedia: true });
+            const saved = await request("retro/device", { id: "disk0", action: "save" });
             assert.equal(saved.outcome, "saved", JSON.stringify(saved));
             assert.ok(readFileSync(copy).includes(Buffer.from("RETRO   COM")), "the image has the file's directory entry");
             assert.equal(readFileSync(copy).length, readFileSync(cpm).length, "the image keeps its trailer");
@@ -493,9 +493,9 @@ try {
         // With the folder gone, the blank file is too, which the save says first; saving there again fails, and the
         // recording stays changed, until the folder is back.
         rmSync(folder, { recursive: true });
-        const gone = await other.request("retro/device", { id: "cassette", action: "save", supportsRetrocoreMedia: 1 });
+        const gone = await other.request("retro/device", { id: "cassette", action: "save" });
         assert.equal(gone.outcome, "conflict", JSON.stringify(gone));
-        const again = { id: "cassette", action: "save", overwrite: { sha256: null }, supportsRetrocoreMedia: 1 };
+        const again = { id: "cassette", action: "save", overwrite: { sha256: null } };
         await assert.rejects(other.request("retro/device", again), "the save fails while the folder is gone");
         assert.equal((await other.request("retro/devices")).devices.find(device => device.id === "cassette").media.changed, true);
         mkdirSync(folder);

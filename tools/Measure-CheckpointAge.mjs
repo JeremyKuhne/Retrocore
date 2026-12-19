@@ -143,7 +143,7 @@ try {
         const drive = describe.devices.find(device => device.id === "disk0");
         const saved = await language.request("retrocore/machine/change", {
             configuration, request: "device",
-            arguments: { id: "disk0", action: "save", generation: drive.media.generation, supportsRetrocoreMedia: 1 }
+            arguments: { id: "disk0", action: "save", generation: drive.media.generation }
         });
         const image = counter(readFileSync(disk));
         const latest = commits.at(-1)?.mark;
@@ -187,7 +187,7 @@ try {
         const kept = describe.devices.find(device => device.id === "cassette");
         const saved = await language.request("retrocore/machine/change", {
             configuration, request: "device",
-            arguments: { id: "cassette", action: "save", generation: kept.media.generation, supportsRetrocoreMedia: 1 }
+            arguments: { id: "cassette", action: "save", generation: kept.media.generation }
         });
         const recorded = readFileSync(cassette);
         const latest = commits.at(-1);

@@ -101,9 +101,9 @@ public sealed class BlockMediaSaveTests
         Write(drive.Image, block: 3, 0x5A);
         drive.Media?.Changed.Should().BeTrue();
         MediaActions.HasUnsaved(drive).Should().BeTrue();
-        MediaActions.Device(drive, "eject", Speaking())?.String("outcome").Should().Be("changed");
+        MediaActions.Device(drive, "eject", [])?.String("outcome").Should().Be("changed");
 
-        JsonObject answer = MediaActions.Device(drive, "save", Speaking()) ?? throw new InvalidOperationException("No answer.");
+        JsonObject answer = MediaActions.Device(drive, "save", []) ?? throw new InvalidOperationException("No answer.");
         answer.String("outcome").Should().Be("saved");
         answer.Int("generation").Should().Be(generation);
         answer.String("backup").Should().NotBeNull();
@@ -112,7 +112,7 @@ public sealed class BlockMediaSaveTests
         File.ReadAllBytes(path).AsSpan(3 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x5A);
 
         string copy = Path.Join(s_root, $"hard-{Guid.NewGuid():N}.2mg");
-        JsonObject saveAs = Speaking();
+        JsonObject saveAs = [];
         saveAs["path"] = copy;
         Write(drive.Image, block: 4, 0x6B);
         MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
@@ -166,24 +166,24 @@ public sealed class BlockMediaSaveTests
         DeviceAction(drive, path);
         drive.Media?.Format.Should().Be("2MG");
 
-        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
         File.ReadAllBytes(path).Should().Equal(file, "an unchanged disk writes nothing");
 
         int generation = drive.MountGeneration;
         Write(drive.Disk, block: 100, 0x3C);
-        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
         byte[] saved = File.ReadAllBytes(path);
         saved.AsSpan(0, 64).SequenceEqual(file.AsSpan(0, 64)).Should().BeTrue();
         saved.AsSpan(64 + 1600 * 512).SequenceEqual(file.AsSpan(64 + 1600 * 512)).Should().BeTrue();
         drive.MountGeneration.Should().Be(generation);
 
-        JsonObject asWoz = Speaking();
+        JsonObject asWoz = [];
         asWoz["path"] = Path.Join(s_root, "disk35.woz");
         Action wrong = () => MediaActions.Save(drive, asWoz);
         wrong.Should().Throw<ArgumentException>().WithMessage("*.po, .2mg, .hdv, .img*");
 
         string bare = Path.Join(s_root, $"disk35-{Guid.NewGuid():N}.po");
-        JsonObject asPo = Speaking();
+        JsonObject asPo = [];
         asPo["path"] = bare;
         JsonObject answer = MediaActions.Save(drive, asPo);
         answer.String("outcome").Should().Be("saved");
@@ -221,7 +221,7 @@ public sealed class BlockMediaSaveTests
         for (int i = 0; i < 512; i++) { machine.Bus.SetRam(auxiliary: false, (ushort)(0x2000 + i), value: 0x42); }
         Command(machine, command: 2, block: 9, buffer: 0x2000).Should().Be(0);
         storage.Media?.Changed.Should().BeTrue();
-        MediaActions.Device(storage, "save", Speaking())?.String("outcome").Should().Be("saved");
+        MediaActions.Device(storage, "save", [])?.String("outcome").Should().Be("saved");
         storage.Media?.Changed.Should().BeFalse();
         File.ReadAllBytes(path).AsSpan(9 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x42);
 
@@ -238,7 +238,7 @@ public sealed class BlockMediaSaveTests
         File.SetAttributes(readOnly, FileAttributes.ReadOnly);
         try
         {
-            MediaActions.Device(storage, "save", Speaking())?.String("outcome").Should().Be("saved");
+            MediaActions.Device(storage, "save", [])?.String("outcome").Should().Be("saved");
             Apple2Loader.Insert(storage, readOnly);
             storage.Media?.WriteProtected.Should().BeTrue("a read-only file loads locked");
         }
@@ -392,7 +392,7 @@ public sealed class BlockMediaSaveTests
         ProFileMedia.Insert(drive, misnamed);
         drive.Media?.Format.Should().Be("2MG");
         Write(drive.Image, block: 2, 0x11);
-        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
         byte[] saved = File.ReadAllBytes(misnamed);
         saved.Length.Should().Be(file.Length);
         saved.AsSpan(0, 16).SequenceEqual(file.AsSpan(0, 16)).Should().BeTrue("the 2MG's header is kept");
@@ -401,7 +401,7 @@ public sealed class BlockMediaSaveTests
         ProFileMedia.Insert(drive, bare);
         drive.Media?.Format.Should().Be("PO");
         Write(drive.Image, block: 2, 0x22);
-        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
         byte[] again = File.ReadAllBytes(bare);
         again.Length.Should().Be(blocks.Length);
         TwoImgContainer.IsTwoImg(again).Should().BeFalse();
@@ -449,7 +449,7 @@ public sealed class BlockMediaSaveTests
         Write(disk, block: 12, 0x5C);
         drive.Media?.Changed.Should().BeTrue();
         string copy = Path.Join(s_root, $"profile35-{Guid.NewGuid():N}.po");
-        JsonObject saveAs = Speaking();
+        JsonObject saveAs = [];
         saveAs["path"] = copy;
         MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
         drive.Media?.Changed.Should().BeFalse();
@@ -645,5 +645,4 @@ public sealed class BlockMediaSaveTests
     }
 
     // Arguments from a client that speaks the answers.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = true };
 }

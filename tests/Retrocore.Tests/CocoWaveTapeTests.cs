@@ -249,7 +249,7 @@ public class CocoWaveTapeTests
 
         // A lossy save leaves the recording changed against the .cas, so eject holds it back.
         (drive.Media?.Changed).Should().BeTrue("the .cas does not hold all of the recording");
-        (Act(target, drive, "eject", Speaking())?.String("outcome")).Should().Be("changed");
+        (Act(target, drive, "eject", [])?.String("outcome")).Should().Be("changed");
 
         // The .cas saved from it loads in another machine, and saves again as a .wav that is a recording CLOADM reads.
         target = new(Boot(CocoModel.Coco2));
@@ -269,7 +269,7 @@ public class CocoWaveTapeTests
         (drive.Media?.Format).Should().Be("WAV");
         CocoMachineTests.Type(target.Machine, "csavem \"m\",&h3000,&h3010,&h3000\r");
         RunSeconds(target.Machine, 8);
-        (Act(target, drive, "save", Speaking())?.String("outcome")).Should().Be("saved");
+        (Act(target, drive, "save", [])?.String("outcome")).Should().Be("saved");
         byte[] bytes = CocoTapeCodec.ToCas(new WaveTape(File.ReadAllBytes(recorded)));
         bytes.Should().Equal((drive.Tape ?? throw new AssertFailedException("No tape.")).Bytes, "the saved sound reads back to what was recorded");
         bytes.Length.Should().BeGreaterThan(128 + 20);
@@ -356,7 +356,6 @@ public class CocoWaveTapeTests
 
     private static JsonObject Speaking(string? path = null) => new()
     {
-        ["supportsRetrocoreMedia"] = 1,
         ["path"] = path,
     };
 

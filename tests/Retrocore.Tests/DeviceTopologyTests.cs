@@ -83,10 +83,10 @@ public sealed class DeviceTopologyTests
         WozDisk disk = SectorDiskConverter.Convert(new byte[35 * 4096], proDosOrder: false);
         drive.Insert(disk, "changed.woz", "WOZ");
         disk.MarkChanged();
-        MediaActions.Hardware([drive.Id], machine.Devices, "removeCard", Speaking())?.String("outcome").Should().Be("changed");
+        MediaActions.Hardware([drive.Id], machine.Devices, "removeCard", [])?.String("outcome").Should().Be("changed");
         drive.Medium.Should().BeSameAs(disk, "asking does not remove the card or disk");
 
-        JsonObject discard = Speaking();
+        JsonObject discard = [];
         discard["generation"] = drive.MountGeneration;
         JsonObject mount = new() { ["device"] = drive.Id, ["generation"] = drive.MountGeneration };
         discard["discards"] = new JsonArray(mount);
@@ -105,7 +105,7 @@ public sealed class DeviceTopologyTests
         Apple2FloppyDrive current = machine.DrivesIn(slot)[0];
         machine.Devices[0].Should().BeSameAs(current);
         machine.DrivesIn(slot)[0].Should().BeSameAs(current);
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["medium"] = undo;
         if (slot == 6)
         {
@@ -139,7 +139,7 @@ public sealed class DeviceTopologyTests
         drive.Insert(disk, "original.woz", "WOZ");
         disk.MarkChanged();
         int generation = drive.MountGeneration;
-        JsonObject stale = Speaking();
+        JsonObject stale = [];
         stale["generation"] = generation;
         JsonObject mount = new() { ["device"] = drive.Id, ["generation"] = generation };
         stale["discards"] = new JsonArray(mount);
@@ -185,7 +185,7 @@ public sealed class DeviceTopologyTests
         original.Drives[0].Disk.Should().BeSameAs(disk);
         disk.IsDirty.Should().BeTrue();
 
-        JsonObject stale = Speaking();
+        JsonObject stale = [];
         stale["generation"] = generation;
         JsonObject mount = new() { ["device"] = old.Id, ["generation"] = generation };
         stale["discards"] = new JsonArray(mount);
@@ -207,7 +207,7 @@ public sealed class DeviceTopologyTests
 
         machine.Bus.DiskController = original;
         machine.Devices[1].Should().BeSameAs(old);
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["medium"] = undo;
         MediaActions.Device(machine.Devices[1], "undo", args)?.String("outcome").Should().Be("undone");
         original.Drives[0].Disk.Should().BeSameAs(disk);
@@ -256,7 +256,7 @@ public sealed class DeviceTopologyTests
 
             restored.IsDirty.Should().BeTrue();
             restored.Track(0, 0)[0].Data.ToArray().Should().Equal(new byte[256]);
-            MediaActions.Device(recovered.Devices[1], "save", Speaking())?.String("outcome").Should().Be("saved");
+            MediaActions.Device(recovered.Devices[1], "save", [])?.String("outcome").Should().Be("saved");
             restored.IsDirty.Should().BeFalse();
             DmkFormat.Read(File.ReadAllBytes(image)).Track(0, 0)[0].Data.ToArray().Should().Equal(new byte[256]);
             journal.Commit(MediaActions.Journal(recovered.Devices, journal), close: true);
@@ -284,8 +284,6 @@ public sealed class DeviceTopologyTests
     private static Apple2Machine Apple() => new(Apple2Model.IIeEnhanced, new(new byte[16384], new byte[4096]));
 
     private static DiskIIFirmware Firmware() => new(new byte[256], new byte[256]);
-
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = true };
 
     private static RecoveryJournal OpenJournal(string id) =>
         RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The test's journal is taken.");

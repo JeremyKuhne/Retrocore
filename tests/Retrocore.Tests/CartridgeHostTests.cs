@@ -277,7 +277,7 @@ public sealed class CartridgeHostTests
 
             JsonObject held = Act(target, slot.Id, "insert", new()
             {
-                ["path"] = image, ["generation"] = generation, ["supportsRetrocoreMedia"] = 1
+                ["path"] = image, ["generation"] = generation
             }) ?? throw new AssertFailedException("The overlay was not asked about.");
 
             held.String("outcome").Should().Be("cartridgeOverlay");

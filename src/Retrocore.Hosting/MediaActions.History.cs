@@ -208,7 +208,7 @@ internal static partial class MediaActions
         switch (action)
         {
             case "restoreVersion": return RestoreVersion(device, args);
-            case "saveVersion": return Unspoken(device, SaveVersion(device, args), args);
+            case "saveVersion": return SaveVersion(device, args);
         }
 
         IMedium disk = (device as IMediumSlot)?.Medium ?? throw new InvalidOperationException($"{device.Info.Name} is empty.");
@@ -284,7 +284,7 @@ internal static partial class MediaActions
         // A changed disk is kept by the history and Undo only where a keeper keeps its history on; elsewhere, as on the
         // off machine, it is asked about first, as an eject asks.
         HistoryKeeper? keeper = KeeperOf(device);
-        if ((keeper is null || !keeper.IsOn(history)) && Detach([device], args, "restore a version over it") is { } held)
+        if ((keeper is null || !keeper.IsOn(history)) && Detach([device], args) is { } held)
         {
             return held;
         }

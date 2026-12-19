@@ -1095,7 +1095,6 @@ internal sealed partial class MachinePane : ScrollViewer
     // that went in while a question was open is never saved or let go by it.
     private async Task<bool> Send(Func<JsonObject, JsonObject?> send, JsonObject args, Func<bool>? still = null, bool recording = false)
     {
-        args["supportsRetrocoreMedia"] = 1;
         while (true)
         {
             if (still is not null && !still()) { return false; }

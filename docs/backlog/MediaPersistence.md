@@ -90,7 +90,8 @@ The removals below were waiting for the [Coleco ROM sources](ColecoAdam.md#7-rom
    versions. Judge whether capped copies can replace the chunk store only after simplifying it, including for
    large images such as 32 MB ProFiles. Guards removed 2026-12-19; replacing the store is still to be judged.
 3. Simplify confirmation in Desktop and VS Code together; keep the mount generation and save hash, and remove
-   the older-client capability flag and refusal path.
+   the older-client capability flag and refusal path. The flag and refusal path removed 2026-12-19, and the TRS-80
+   media commands now go through the Drives view's; the rest of the confirmation work is still to do.
 4. Rename an unreadable journal once and report it. Resolve only the final image symlink on save; watch only the
    image's folder. Simplify library path handling and remove the PET tape-skip verification machinery. Keep
    library indexing's cloud-only and junction exclusions.
@@ -501,8 +502,9 @@ The outcomes a person decides on come back as successful answers, so every clien
 ```
 
 Use the mount generation to keep an answer to an old prompt from acting on a new mount. An overwrite retry names
-the file revision it authorizes. The language server's off-machine requests answer the same outcomes. The current
-`supportsRetrocoreMedia` negotiation and older-client refusal are scheduled for removal; the VSIX ships the matching host.
+the file revision it authorizes. The language server's off-machine requests answer the same outcomes. Every client
+hears them: the `supportsRetrocoreMedia` negotiation and the older-client refusal were removed on 2026-12-19, as the VSIX
+and Retrocore Desktop ship with their matching host.
 
 ### `media` in `retro/devices`
 
@@ -911,8 +913,8 @@ code. The user decided, on 2026-12-16:
 Built so far: 5, 2 (the mirror removed, 2026-12-19) and 3 (the history's guards removed, 2026-12-19); 4 held already
 (`RecoveryJournal`'s `journal.lock`). Also built: an absolute local-data folder when
 .NET gives an empty special folder (#726), and the guidance (the `retrocore-media-lifecycle` skill, the Tests table,
-AGENTS.md; #852). Still to do: the versioned confirmations and the `supportsRetrocoreMedia` flag, then judging whether
-capped copies can replace the chunk store.
+AGENTS.md; #852), and the `supportsRetrocoreMedia` flag's removal (2026-12-19). Still to do: the rest of the
+confirmations' simplification, then judging whether capped copies can replace the chunk store.
 
 ## Tests
 
@@ -956,7 +958,7 @@ capped copies can replace the chunk store.
      replaces the image (`File.Replace` on Windows, a rename elsewhere), follows links, retries sharing violations
      for two seconds, takes each image's lock in local data, and keeps one backup there. The answers are `saved`,
      `changed`, `conflict`, `losses` and `readOnly`, to a client that sends `supportsRetrocoreMedia`; an older one
-     is refused with a message. Each answer holds only for the mount it is about: a follow-up carries its
+     is refused with a message (since 2026-12-19, every client hears the answers and the flag is gone). Each answer holds only for the mount it is about: a follow-up carries its
      `generation` or lists the mount in `discards`, so each of a card's changed disks is asked about, and a disk
      that went in while a question was open is never saved or let go by it. Save As replaces only the revision of
      the file the person chose, and an image deleted since is written again only once agreed. The extension's

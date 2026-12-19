@@ -32,7 +32,6 @@ public sealed class AdamDataPackHostTests
                 ["controllers"] = false
             });
 
-
             target.Devices.Installed.Select(device => device.Id).Should().Equal("dataPack1", "dataPack2", "disk0", "disk1");
             AdamDataPackDrive drive = (AdamDataPackDrive)target.Devices.Installed[0];
             drive.Kind.Should().Be(DeviceKind.TapeDrive);
@@ -50,18 +49,18 @@ public sealed class AdamDataPackHostTests
             byte[] data = Filled(0x5A);
             AdamDataPackTests.Record(pack, track: 1, place: 3, data);
             drive.Media?.Changed.Should().BeTrue();
-            MediaActions.Device(drive, "eject", Speaking())?.String("outcome").Should().Be("changed");
+            MediaActions.Device(drive, "eject", [])?.String("outcome").Should().Be("changed");
             drive.Pack.Should().BeSameAs(pack, "a changed pack stays until it is saved or let go");
-            MediaActions.Device(drive, "differences", Speaking())?["differences"]?["summary"]?.GetValue<string>()
+            MediaActions.Device(drive, "differences", [])?["differences"]?["summary"]?.GetValue<string>()
                 .Should().Be("block 67");
 
-            MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+            MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
             drive.Media?.Changed.Should().BeFalse();
             File.ReadAllBytes(path).AsSpan(67 * AdamDataPack.BlockSize, AdamDataPack.BlockSize).ToArray()
                 .Should().Equal(data);
 
             string copy = Path.Join(folder, "copy.ddp");
-            JsonObject saveAs = Speaking();
+            JsonObject saveAs = [];
             saveAs["path"] = copy;
             MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
             drive.Media?.Label.Should().Be(copy);
@@ -236,5 +235,4 @@ public sealed class AdamDataPackHostTests
         return data;
     }
 
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = true };
 }

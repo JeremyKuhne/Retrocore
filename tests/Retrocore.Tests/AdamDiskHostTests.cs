@@ -50,17 +50,17 @@ public sealed class AdamDiskHostTests
             byte[] pattern = Enumerable.Repeat((byte)0x5A, AdamDiskFormat.SectorSize).ToArray();
             disk.Write(sector, pattern, dataAddressMark: 0xFB);
             drive.Media?.Changed.Should().BeTrue();
-            MediaActions.Device(drive, "eject", Speaking())?.String("outcome").Should().Be("changed");
+            MediaActions.Device(drive, "eject", [])?.String("outcome").Should().Be("changed");
             drive.Disk.Should().BeSameAs(disk, "a changed disk stays until it is saved or let go");
 
-            MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+            MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
             drive.Media?.Changed.Should().BeFalse();
             int offset = (2 * 4096) + (4 * AdamDiskFormat.SectorSize);
             byte[] saved = File.ReadAllBytes(path).AsSpan(offset, AdamDiskFormat.SectorSize).ToArray();
             saved.Should().Equal(pattern);
 
             string copy = Path.Join(folder, "copy.dsk");
-            JsonObject saveAs = Speaking();
+            JsonObject saveAs = [];
             saveAs["path"] = copy;
             MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
             drive.Media?.Label.Should().Be(copy);
@@ -127,5 +127,4 @@ public sealed class AdamDiskHostTests
     }
 
     // Arguments from a host that speaks the media protocol, as the editor does.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = true };
 }

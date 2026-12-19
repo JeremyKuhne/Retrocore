@@ -479,19 +479,19 @@ try {
     assert.deepEqual(drive.saveFormats, ["dsk", "jvc", "dmk"]);
     assert.equal(drive.media.format, "JVC");
     assert.equal(drive.media.changed, true);
-    await assert.rejects(request("retro/media", { device: "disk", action: "eject", drive: 0 }), /changes not saved/);
+    assert.equal((await request("retro/media", { device: "disk", action: "eject", drive: 0 })).outcome, "changed", "a changed medium is asked about, not lost");
 
     // What changed, by the JVC's sectors: the program's and the directory's, on track 17. Reverted, the disk is its image again and the
     // changed one is kept for Undo, which puts it back.
-    const differences = await request("retro/device", { id: "disk0", action: "differences", supportsRetrocoreMedia: true });
+    const differences = await request("retro/device", { id: "disk0", action: "differences" });
     assert.equal(differences.differences.unit, "sector", JSON.stringify(differences.differences));
     assert.ok(differences.differences.count > 0);
     assert.match(differences.differences.summary, /\b17\b/);
-    const reverted = await request("retro/device", { id: "disk0", action: "revert", supportsRetrocoreMedia: true });
+    const reverted = await request("retro/device", { id: "disk0", action: "revert" });
     assert.equal(reverted.outcome, "reverted");
     assert.equal(reverted.devices.find(device => device.id === "disk0").media.changed, false);
     assert.equal(reverted.devices.find(device => device.id === "disk0").undo.id, reverted.undo);
-    const undone = await request("retro/device", { id: "disk0", action: "undo", medium: reverted.undo, supportsRetrocoreMedia: true });
+    const undone = await request("retro/device", { id: "disk0", action: "undo", medium: reverted.undo });
     assert.equal(undone.outcome, "undone");
     assert.equal(undone.devices.find(device => device.id === "disk0").media.changed, true);
 
@@ -502,17 +502,17 @@ try {
     drive = (await request("retro/devices")).devices.find(device => device.id === "disk0");
     assert.equal(drive.media.changed, true, "the kept disk is back, changed");
     assert.equal(drive.media.label.toLowerCase(), disk.toLowerCase());
-    const kept = await request("retro/device", { id: "disk0", action: "differences", supportsRetrocoreMedia: true });
+    const kept = await request("retro/device", { id: "disk0", action: "differences" });
     assert.match(kept.differences.summary, /\b17\b/);
     await type("DIR\r");
     await screen(text => /HELLO\s+BAS/.test(text), "the kept disk's directory");
-    let saved = await request("retro/device", { id: "disk0", action: "save", supportsRetrocoreMedia: true });
+    let saved = await request("retro/device", { id: "disk0", action: "save" });
     assert.equal(saved.outcome, "saved", JSON.stringify(saved));
     drive = saved.devices.find(device => device.id === "disk0");
     assert.equal(drive.media.changed, false);
     const directory = readFileSync(disk).subarray(((17 * 18) + 2) * 256, ((17 * 18) + 3) * 256);
     assert.equal(directory.subarray(0, 8).toString("latin1"), "HELLO   ");
-    saved = await request("retro/device", { id: "disk0", action: "save", path: dmk, supportsRetrocoreMedia: true });
+    saved = await request("retro/device", { id: "disk0", action: "save", path: dmk });
     assert.equal(saved.outcome, "saved", JSON.stringify(saved));
     drive = saved.devices.find(device => device.id === "disk0");
     assert.equal(drive.media.format, "DMK");

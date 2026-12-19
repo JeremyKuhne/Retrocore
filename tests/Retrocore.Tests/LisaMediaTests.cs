@@ -67,7 +67,7 @@ public sealed class LisaMediaTests
             disk.WriteSector(3, 0, 2, sectorTags, Enumerable.Repeat((byte)0x5A, 512).ToArray());
             MediaActions.HasUnsaved(drive).Should().BeTrue();
 
-            JsonObject answer = MediaActions.Device(drive, "save", Speaking()) ?? [];
+            JsonObject answer = MediaActions.Device(drive, "save", []) ?? [];
             answer.String("outcome").Should().Be("saved");
             File.ReadAllBytes(answer.String("backup") ?? "").Should().Equal(original);
             drive.Media?.Changed.Should().BeFalse();
@@ -77,13 +77,13 @@ public sealed class LisaMediaTests
             saved.Name.Should().Be("Work");
 
             string copy = Path.Join(s_root, $"copy-{Guid.NewGuid():N}.dc42");
-            JsonObject saveAs = Speaking();
+            JsonObject saveAs = [];
             saveAs["path"] = copy;
             MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
             drive.Media?.Format.Should().Be("DC42");
             DiskCopyImage.Load(File.ReadAllBytes(copy)).SectorData(3, 0, 2).ToArray().Should().AllBeEquivalentTo((byte)0x5A);
 
-            JsonObject asWoz = Speaking();
+            JsonObject asWoz = [];
             asWoz["path"] = Path.Join(s_root, "work.woz");
             Action wrong = () => MediaActions.Save(drive, asWoz);
             wrong.Should().Throw<ArgumentException>().WithMessage("*.image, .dc42*");
@@ -114,13 +114,13 @@ public sealed class LisaMediaTests
             drive.Info.Operations.HasFlag(MediaOperations.Save).Should().BeTrue();
             drive.Media?.Format.Should().Be("IMAGE");
             WriteBlock(drive, 5, 0x6B);
-            MediaActions.Device(drive, "save", Speaking())?.String("outcome").Should().Be("saved");
+            MediaActions.Device(drive, "save", [])?.String("outcome").Should().Be("saved");
             byte[] saved = File.ReadAllBytes(raw);
             ProFileImage.IsDiskCopy(saved).Should().BeFalse("a raw image saves raw");
             ReadBlock(ProFileImage.LoadRaw(saved), 5).Should().AllBeEquivalentTo((byte)0x6B);
 
             string copy = Path.Join(s_root, $"copy-{Guid.NewGuid():N}.dc42");
-            JsonObject saveAs = Speaking();
+            JsonObject saveAs = [];
             saveAs["path"] = copy;
             MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
             drive.Media?.Format.Should().Be("DC42");
@@ -129,7 +129,7 @@ public sealed class LisaMediaTests
             ProFileDrive other = Launch(roms, lisaEm);
             other.Media?.Format.Should().Be("DC42", "the image holds a DiskCopy image, whatever its name");
             WriteBlock(other, 7, 0x3C);
-            MediaActions.Device(other, "save", Speaking())?.String("outcome").Should().Be("saved");
+            MediaActions.Device(other, "save", [])?.String("outcome").Should().Be("saved");
             byte[] kept = File.ReadAllBytes(lisaEm);
             ProFileImage.IsDiskCopy(kept).Should().BeTrue();
             kept[0].Should().Be(4);
@@ -137,7 +137,7 @@ public sealed class LisaMediaTests
             ReadBlock(ProFileImage.LoadDiskCopy(kept), 7).Should().AllBeEquivalentTo((byte)0x3C);
 
             string named = Path.Join(s_root, $"named-{Guid.NewGuid():N}.dc42");
-            JsonObject saveNamed = Speaking();
+            JsonObject saveNamed = [];
             saveNamed["path"] = named;
             MediaActions.Save(other, saveNamed).String("outcome").Should().Be("saved");
             System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(named), 1, 4).Should().Be("Mine", "Save As keeps it");
@@ -167,7 +167,7 @@ public sealed class LisaMediaTests
 
             WriteBlock(drive, 4, 0x5A);
             int generation = drive.MountGeneration;
-            JsonObject create = Speaking();
+            JsonObject create = [];
             create["path"] = createdPath;
             create["blank"] = "5MB";
             create["generation"] = generation;
@@ -200,7 +200,7 @@ public sealed class LisaMediaTests
             ProFileImage.IsDiskCopy(written).Should().BeTrue();
             MediaActions.Undoable(drive)?.Medium.Should().BeSameAs(original);
 
-            JsonObject duplicate = Speaking();
+            JsonObject duplicate = [];
             duplicate["path"] = createdPath;
             duplicate["blank"] = "10MB";
             duplicate["generation"] = drive.MountGeneration;
@@ -228,7 +228,7 @@ public sealed class LisaMediaTests
         int generation = drive.MountGeneration;
         DeviceJson.Write(drive).Int("mountGeneration").Should().Be(generation);
         drive.Eject();
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["path"] = path;
         args["blank"] = "5MB";
         args["generation"] = generation;
@@ -325,7 +325,7 @@ public sealed class LisaMediaTests
     private static JsonObject Blank(IDevice device, string path, string kind)
     {
         int generation = ((IMediumSlot)device).MountGeneration;
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["path"] = path;
         args["blank"] = kind;
         args["generation"] = generation;
@@ -774,7 +774,7 @@ public sealed class LisaMediaTests
     {
         JsonObject change = (JsonObject)setup.DeepClone();
         change["request"] = "device";
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["id"] = "profile";
         args["action"] = action;
         args["generation"] = drive.Object("media")?.Int("generation");
@@ -857,8 +857,8 @@ public sealed class LisaMediaTests
         codec.Should().NotBeNull();
         codec?.Name.Should().Be("Mine");
 
-        MediaActions.Device(nextFloppy, "save", Speaking())?.String("outcome").Should().Be("saved");
-        MediaActions.Device(nextProfile, "save", Speaking())?.String("outcome").Should().Be("saved");
+        MediaActions.Device(nextFloppy, "save", [])?.String("outcome").Should().Be("saved");
+        MediaActions.Device(nextProfile, "save", [])?.String("outcome").Should().Be("saved");
         DiskCopyImage saved = DiskCopyImage.Load(File.ReadAllBytes(floppyPath));
         saved.SectorData(1, 0, 4).ToArray().Should().AllBeEquivalentTo((byte)0x77);
         byte[] kept = File.ReadAllBytes(profilePath);
@@ -904,5 +904,4 @@ public sealed class LisaMediaTests
     }
 
     // Arguments from a client that speaks the answers.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = true };
 }

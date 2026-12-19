@@ -190,8 +190,8 @@ try {
     await type("300.303W\r");
     await screen(screen => /300\.303W\n\\/.test(screen), "the Monitor again after writing");
     assert.equal((await request("retro/devices")).devices.find(device => device.id === "cassette").media.changed, true);
-    await assert.rejects(request("retro/media", { device: "cassette", action: "eject" }), /tape in Cassette has changes not saved/);
-    const saved = await request("retro/device", { id: "cassette", action: "save", supportsRetrocoreMedia: 1 });
+    assert.equal((await request("retro/media", { device: "cassette", action: "eject" })).outcome, "changed", "a changed medium is asked about, not lost");
+    const saved = await request("retro/device", { id: "cassette", action: "save" });
     assert.equal(saved.outcome, "saved", JSON.stringify(saved));
     assert.equal(saved.notes?.length, 1, "moving each change of level to its WAV sample is a note, not a loss");
     await request("retro/media", { device: "cassette", action: "eject" });

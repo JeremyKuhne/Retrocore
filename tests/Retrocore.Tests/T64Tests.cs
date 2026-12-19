@@ -333,7 +333,7 @@ public sealed class T64Tests
             JsonObject? Act(string action, JsonObject args) =>
                 MediaActions.Device(deck, action, args, (what, with) => target.Devices.DeviceAction(deck, what, with));
 
-            Act("eject", new() { ["supportsRetrocoreMedia"] = true }).String("outcome").Should().Be("changed");
+            Act("eject", []).String("outcome").Should().Be("changed");
             deck.Tape.Should().BeSameAs(tape);
             JsonObject? discarded = Act("eject", new() { ["discard"] = true });
             discarded.String("outcome").Should().Be("discarded");

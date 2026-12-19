@@ -90,7 +90,7 @@ public class Trs80Model2RomTests
             string verb = command.Split(' ')[0];
             ListsWithin(machine, "SAVED", verb, seconds: 20);
 
-            JsonObject answer = MediaActions.Save(drive, new() { ["supportsRetrocoreMedia"] = true });
+            JsonObject answer = MediaActions.Save(drive, []);
             answer.String("outcome").Should().Be("saved");
             byte[] before = File.ReadAllBytes(fixture);
             byte[] after = File.ReadAllBytes(path);
@@ -226,9 +226,9 @@ public class Trs80Model2RomTests
             Type(machine, "DIR\r");
             ShowsWithin(machine, "SAVED ", seconds: 20);
 
-            JsonObject refused = MediaActions.Save(drive, new() { ["supportsRetrocoreMedia"] = true });
+            JsonObject refused = MediaActions.Save(drive, []);
             refused.String("outcome").Should().Be("readOnly", "Teledisk images are only read");
-            JsonObject saveAs = new() { ["supportsRetrocoreMedia"] = true };
+            JsonObject saveAs = [];
             saveAs["path"] = saved;
             JsonObject answer = MediaActions.Save(drive, saveAs);
             answer.String("outcome").Should().Be("saved");

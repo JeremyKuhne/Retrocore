@@ -214,10 +214,10 @@ try {
     const recorder = (await request("retro/devices")).devices.find(device => device.id === "cassette");
     assert.equal(recorder.media.changed, true, JSON.stringify(recorder.media));
     assert.deepEqual(recorder.saveFormats, ["cas"]);
-    await assert.rejects(request("retro/media", { device: "cassette", action: "eject" }), /tape in Cassette has changes not saved/);
-    const held = await request("retro/device", { id: "cassette", action: "eject", supportsRetrocoreMedia: 1 });
+    assert.equal((await request("retro/media", { device: "cassette", action: "eject" })).outcome, "changed", "a changed medium is asked about, not lost");
+    const held = await request("retro/device", { id: "cassette", action: "eject" });
     assert.equal(held.outcome, "changed", JSON.stringify(held));
-    const saved = await request("retro/device", { id: "cassette", action: "save", generation: held.generation, supportsRetrocoreMedia: 1 });
+    const saved = await request("retro/device", { id: "cassette", action: "save", generation: held.generation });
     assert.equal(saved.outcome, "saved", JSON.stringify(saved));
     await request("retro/media", { device: "cassette", action: "eject" });
     assert.ok(readFileSync(cassette).includes(0xA5), "the recording is saved, with its sync byte");

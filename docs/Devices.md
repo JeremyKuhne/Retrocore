@@ -391,8 +391,7 @@ replace (a client sends the hash of the file the person chose in its save dialog
 is no file, as over an image deleted since). A file reads past a brief lock, as writes do. An unchanged disk saved to
 its own image writes nothing.
 
-What a person decides on comes back as an answer beside the devices, not as an error, to a client that sends
-`supportsRetrocoreMedia: 1` (the host says it speaks them with `supportsRetrocoreMedia` in its `initialize` answer):
+What a person decides on comes back as an answer beside the devices, not as an error:
 
 | `outcome` | When | What the client does |
 | --- | --- | --- |
@@ -406,10 +405,7 @@ What a person decides on comes back as an answer beside the devices, not as an e
 Every answer gives the mount `generation` it is about (a number no other mount in the host has had, even in a drive
 whose card was put back in), and an answer holds only for that mount: a request whose `generation` is not the drive's
 mount now is refused, and `discards` lets go only of the mounts it lists, so a question left open while another disk
-went in never saves or lets go of the new one. A client that does not send `supportsRetrocoreMedia` has a changed disk's
-eject, insert or card removal refused with a message, as the safe default, and a save that did not save (`losses`,
-`conflict` or `readOnly`) is an error with what to send instead; `discard: true` lets every changed disk the action
-takes out go. A drive's `media` also gives its `medium` id, mount `generation`, `version`, and `source`: `kind` `image`
+went in never saves or lets go of the new one. `discard: true` lets every changed disk the action takes out go. A drive's `media` also gives its `medium` id, mount `generation`, `version`, and `source`: `kind` `image`
 with its `path`, or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read, `cache` for
 one under `RETROCORE_CACHE`, `library` for one in a read-only library or linked into one when the disk was read or last
 saved, or once a save was refused for it, or `file` for a file marked read-only, else null; and `stale`, true once the

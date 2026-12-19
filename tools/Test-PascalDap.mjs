@@ -189,7 +189,7 @@ async function sourceBreakpoints(machine) {
         assert.ok((await disk2()).operations.includes("save"));
         // A changed disk does not leave its drive unsaved: a client that speaks media's answers hears changed, and an
         // older one is refused.
-        const held = await request("retro/device", { id: "disk2", action: "eject", supportsRetrocoreMedia: 1 });
+        const held = await request("retro/device", { id: "disk2", action: "eject" });
         assert.deepEqual([held.outcome, held.device, (await disk2()).media.changed], ["changed", "disk2", true]);
         await assert.rejects(request("retro/device", { id: "disk2", action: "eject" }), /not saved/);
         const woz = join(folder, "PASCAL2.woz");
@@ -202,7 +202,7 @@ async function sourceBreakpoints(machine) {
         // An image that cannot be read leaves the disk in the drive where it was.
         const broken = join(folder, "BROKEN.dsk");
         writeFileSync(broken, Buffer.alloc(100));
-        await assert.rejects(request("retro/device", { id: "disk2", action: "insert", path: broken, supportsRetrocoreMedia: 1 }), /4096-byte tracks/);
+        await assert.rejects(request("retro/device", { id: "disk2", action: "insert", path: broken }), /4096-byte tracks/);
         assert.equal((await disk2()).media?.label, sectors, "a failed insert leaves the old disk");
         // The same host the session runs: RETROCORE_DAP_HOST, such as a native build, or the Release build.
         const native = process.env.RETROCORE_DAP_HOST;
@@ -295,8 +295,7 @@ async function compiledOnIIe(machine, compiler) {
 
 const passed = [];
 try {
-    const capabilities = await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
-    assert.equal(capabilities.supportsRetrocoreMedia, 1, "the host speaks media's answers");
+    await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
     for (const machine of machines) {
         if (!machine.disks.every(disk => existsSync(disk))) {
             console.log(`Skipped ${machine.name}: ${machine.disks.join(" or ")} is missing.`);

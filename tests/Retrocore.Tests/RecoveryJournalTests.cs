@@ -71,9 +71,9 @@ public sealed class RecoveryJournalTests
         next.Media?.Changed.Should().BeTrue("the disk is still changed against its image");
         Block(next, 7).Should().AllSatisfy(value => value.Should().Be(0x42));
         MediaActions.Source(next.Medium ?? throw new InvalidOperationException("The drive is empty."))?.Path.Should().Be(image);
-        MediaActions.Device(next, "differences", Speaking())?["differences"]?["summary"]?.GetValue<string>().Should().Be("block 7");
+        MediaActions.Device(next, "differences", [])?["differences"]?["summary"]?.GetValue<string>().Should().Be("block 7");
 
-        MediaActions.Device(next, "save", Speaking())?.String("outcome").Should().Be("saved");
+        MediaActions.Device(next, "save", [])?.String("outcome").Should().Be("saved");
         Stop(journal, next);
         Disks(id).Should().BeEmpty();
         Snapshots(id).Should().BeEmpty("a saved disk's snapshots go with it");
@@ -103,7 +103,7 @@ public sealed class RecoveryJournalTests
         MediaActions.Source(next.Disk ?? throw new InvalidOperationException("The drive is empty."))?.Codec
             .Should().BeOfType<SectorImageCodec>().Which.Format.Should().Be("DSK");
 
-        MediaActions.Device(next, "save", Speaking())?.String("outcome").Should().Be("saved");
+        MediaActions.Device(next, "save", [])?.String("outcome").Should().Be("saved");
         File.ReadAllBytes(dsk).Should().Equal(bytes, "the disk is the image it was read from, in its order");
         Stop(journal, next);
     }
@@ -548,7 +548,7 @@ public sealed class RecoveryJournalTests
 
         using (DapTestClient client = new())
         {
-            client.Request("initialize", Speaking());
+            client.Request("initialize", []);
             client.Request("launch", (JsonObject)configuration.DeepClone());
             string said = "";
             while (!said.Contains($"{image} is gone", StringComparison.Ordinal))
@@ -566,7 +566,7 @@ public sealed class RecoveryJournalTests
         string empty = Id();
         configuration["recoveryId"] = empty;
         using DapTestClient failing = new();
-        failing.Request("initialize", Speaking());
+        failing.Request("initialize", []);
         failing.Fails("launch", (JsonObject)configuration.DeepClone()).Should().Contain(Path.GetFileName(image));
         RecoveryJournal? free = RecoveryJournal.Open(empty, [], claim: false);
         free.Should().NotBeNull("the failed launch let go of the journal it looked at");
@@ -652,7 +652,6 @@ public sealed class RecoveryJournalTests
             ["id"] = "disk0",
             ["action"] = "save",
             ["generation"] = generation,
-            ["supportsRetrocoreMedia"] = 1,
         },
     };
 
@@ -1036,7 +1035,7 @@ public sealed class RecoveryJournalTests
             running["program"] = binary;
             running["loadAddress"] = Entry;
             running["stopOnEntry"] = false;
-            client.Request("initialize", Speaking());
+            client.Request("initialize", []);
 
             // The checkpoint is 30 seconds after the launch, so a disk kept within 20 was kept as the machine ejected it.
             Stopwatch waiting = Stopwatch.StartNew();
@@ -1102,7 +1101,7 @@ public sealed class RecoveryJournalTests
         // The next launch puts the kept disk back among the drive's ejected disks, and the drive has its image as it was.
         File.ReadAllBytes(image).Should().AllBeEquivalentTo((byte)0, "nothing saved the disk to its image");
         using DapTestClient next = new();
-        next.Request("initialize", Speaking());
+        next.Request("initialize", []);
         JsonObject again = (JsonObject)configuration.DeepClone();
         again["stopOnEntry"] = true;
         next.Request("launch", again);
@@ -1158,7 +1157,7 @@ public sealed class RecoveryJournalTests
         SlotCommand(next, command: 1, block: 5, fill: 0).Should().Be(0);
         Enumerable.Range(0, 512).Select(i => next.Bus.Peek((ushort)(0x2000 + i))).Should().AllBeEquivalentTo((byte)0x55);
 
-        MediaActions.Device(again, "save", Speaking())?.String("outcome").Should().Be("saved");
+        MediaActions.Device(again, "save", [])?.String("outcome").Should().Be("saved");
         Stop(journal, again);
         Disks(id).Should().BeEmpty();
         File.ReadAllBytes(path).AsSpan(5 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x55);
@@ -1267,8 +1266,8 @@ public sealed class RecoveryJournalTests
         MediaActions.Source(back)?.Codec.Should().BeOfType<AcornTapeCodec>();
         back.HalfCycles.Should().HaveCount(4801);
 
-        MediaActions.Device(nextFloppy, "save", Speaking())?.String("outcome").Should().Be("saved");
-        MediaActions.Device(nextCassette, "save", Speaking())?.String("outcome").Should().Be("saved");
+        MediaActions.Device(nextFloppy, "save", [])?.String("outcome").Should().Be("saved");
+        MediaActions.Device(nextCassette, "save", [])?.String("outcome").Should().Be("saved");
         File.ReadAllBytes(ssd).Should().Equal(disk);
         UefFormat.Read(File.ReadAllBytes(uef)).HalfCycles.Should().Equal(back.HalfCycles);
         Stop(journal, nextFloppy, nextCassette);
@@ -1308,7 +1307,7 @@ public sealed class RecoveryJournalTests
         FloppyDisk back = next.Drives[0].Disk ?? throw new InvalidOperationException("The drive is empty.");
         MediaActions.Source(back)?.Codec.Should().BeOfType<FloppyImageCodec>().Which.Layout.Should().NotBeNull();
 
-        MediaActions.Device(next.Drives[0], "save", Speaking())?.String("outcome").Should().Be("saved");
+        MediaActions.Device(next.Drives[0], "save", [])?.String("outcome").Should().Be("saved");
         byte[] saved = File.ReadAllBytes(path);
         saved.Length.Should().Be(image.Length, "each sector is stored as it was");
         Trs80DiskImage.Read(saved, extension).Disk.Track(0, 0)[4].Data.ToArray().Should().AllBeEquivalentTo((byte)0x42);
@@ -1343,7 +1342,7 @@ public sealed class RecoveryJournalTests
         next.Media?.Changed.Should().BeTrue();
         AltairDisk back = next.Disk ?? throw new InvalidOperationException("The drive is empty.");
         MediaActions.Source(back)?.Codec.Should().BeOfType<AltairDiskCodec>();
-        MediaActions.Device(next, "save", Speaking())?.String("outcome").Should().Be("saved");
+        MediaActions.Device(next, "save", [])?.String("outcome").Should().Be("saved");
 
         byte[] saved = File.ReadAllBytes(dsk);
         saved.Length.Should().Be(image.Length);
@@ -1381,7 +1380,7 @@ public sealed class RecoveryJournalTests
         DiabloPack back = next.Pack ?? throw new InvalidOperationException("The drive is empty.");
         back.IsWriteProtected.Should().BeTrue("the kept pack keeps its write protection");
         MediaActions.Source(back)?.Codec.Should().BeOfType<DiabloPackCodec>();
-        MediaActions.Device(next, "save", Speaking())?.String("outcome").Should().Be("saved");
+        MediaActions.Device(next, "save", [])?.String("outcome").Should().Be("saved");
 
         DiabloPack saved = DiabloPack.FromImage(File.ReadAllBytes(dsk));
         saved.Words(DiabloPack.Index(5, 1, 9))[^1].Should().Be(0x1234);
@@ -1416,7 +1415,7 @@ public sealed class RecoveryJournalTests
         codec.Machine.Should().Be(TapFormat.Vic20Machine);
         codec.Video.Should().Be(TapFormat.Ntsc);
 
-        MediaActions.Device(next, "save", Speaking())?.String("outcome").Should().Be("saved");
+        MediaActions.Device(next, "save", [])?.String("outcome").Should().Be("saved");
         File.ReadAllBytes(tap).Should().Equal(image);
         Stop(journal, next);
         Disks(id).Should().BeEmpty();
@@ -1572,5 +1571,4 @@ public sealed class RecoveryJournalTests
     }
 
     // Arguments from a client that speaks media's answers.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
 }

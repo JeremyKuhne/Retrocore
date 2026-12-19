@@ -1045,10 +1045,6 @@ internal sealed partial class DebugSession
     {
         ["supportsConfigurationDoneRequest"] = true,
         ["supportsCancelRequest"] = true,
-
-        // retro/device and retro/hardware answer media's outcomes (saved, changed, conflict, losses, readOnly) to a
-        // client that sends supportsRetrocoreMedia, as the media persistence plan has them.
-        ["supportsRetrocoreMedia"] = 1,
         ["supportsRetrocoreMemorySubscriptions"] = true,
         ["supportsConditionalBreakpoints"] = true,
         ["supportsHitConditionalBreakpoints"] = true,

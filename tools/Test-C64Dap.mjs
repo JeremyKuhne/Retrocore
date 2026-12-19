@@ -355,7 +355,7 @@ try {
         await command("SAVE \"PROG\",8", "the save to disk");
         const driveState = (await request("retro/devices")).devices.find(device => device.id === "disk8");
         assert.equal(driveState.media.changed, true, "the formatted disk is changed");
-        const written = await request("retro/device", { id: "disk8", action: "save", supportsRetrocoreMedia: true });
+        const written = await request("retro/device", { id: "disk8", action: "save" });
         assert.equal(written.outcome, "saved", JSON.stringify(written));
         const d64 = readFileSync(disk);
         assert.equal(d64.length, 174848);

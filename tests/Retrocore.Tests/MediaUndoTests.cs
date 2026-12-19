@@ -57,7 +57,7 @@ public sealed class MediaUndoTests
         Write(drive, block: 7, 0x42);
         drive.Media?.Changed.Should().BeTrue();
 
-        JsonObject answer = MediaActions.Device(drive, "revert", Speaking(), Machine(drive)) ?? throw new InvalidOperationException("No answer.");
+        JsonObject answer = MediaActions.Device(drive, "revert", [], Machine(drive)) ?? throw new InvalidOperationException("No answer.");
         answer.String("outcome").Should().Be("reverted");
         drive.Media?.Changed.Should().BeFalse("the disk is the image again");
         drive.Medium.Should().NotBeSameAs(changed);
@@ -65,7 +65,7 @@ public sealed class MediaUndoTests
         DeviceJson.Write(drive)["undo"]?["id"]?.GetValue<string>().Should().Be(undo);
         DeviceJson.Write(drive)["undo"]?["why"]?.GetValue<string>().Should().Be("reverted");
 
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["medium"] = undo;
         MediaActions.Device(drive, "undo", args)?.String("outcome").Should().Be("undone");
         drive.Medium.Should().BeSameAs(changed, "Undo puts back the disk the revert dropped");
@@ -85,7 +85,7 @@ public sealed class MediaUndoTests
         IMedium changed = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
         Write(drive, block: 3, 0x11);
 
-        JsonObject discard = Speaking();
+        JsonObject discard = [];
         JsonObject mount = new() { ["device"] = drive.Id, ["generation"] = drive.MountGeneration };
         discard["discards"] = new JsonArray(mount);
         JsonObject ejected = MediaActions.Device(drive, "eject", discard, Machine(drive)) ?? throw new InvalidOperationException("No answer.");
@@ -95,7 +95,7 @@ public sealed class MediaUndoTests
         kept.Why.Should().Be("discarded");
         ejected.String("undo").Should().Be(kept.Id);
 
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["medium"] = kept.Id;
         MediaActions.Device(drive, "undo", args)?.String("outcome").Should().Be("undone");
         drive.Medium.Should().BeSameAs(changed);
@@ -114,10 +114,10 @@ public sealed class MediaUndoTests
     {
         (Apple2Disk35Drive drive, _) = Drive("over.po");
         Write(drive, block: 1, 0x22);
-        string undo = MediaActions.Device(drive, "revert", Speaking(), Machine(drive))?.String("undo") ?? "";
+        string undo = MediaActions.Device(drive, "revert", [], Machine(drive))?.String("undo") ?? "";
         Write(drive, block: 2, 0x33);
 
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["medium"] = undo;
         MediaActions.Device(drive, "undo", args)?.String("outcome").Should().Be("changed");
 
@@ -141,13 +141,13 @@ public sealed class MediaUndoTests
     {
         (Apple2Disk35Drive drive, _) = Drive("failed.po");
         Write(drive, block: 1, 0x22);
-        string undo = MediaActions.Device(drive, "revert", Speaking(), Machine(drive))?.String("undo") ?? "";
+        string undo = MediaActions.Device(drive, "revert", [], Machine(drive))?.String("undo") ?? "";
         Write(drive, block: 2, 0x33);
         IMedium current = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
 
         string bad = Path.Join(s_root, $"bad-{Guid.NewGuid():N}.po");
         File.WriteAllBytes(bad, new byte[100]);
-        JsonObject insert = Speaking();
+        JsonObject insert = [];
         insert["path"] = bad;
         JsonObject mount = new() { ["device"] = drive.Id, ["generation"] = drive.MountGeneration };
         insert["discards"] = new JsonArray(mount);
@@ -360,7 +360,7 @@ public sealed class MediaUndoTests
         string folder = Path.Join(s_root, $"tpdd-folder-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         string tape = Path.Join(s_root, $"tpdd-cassette-{Guid.NewGuid():N}.wav");
-        JsonObject cassette = Speaking();
+        JsonObject cassette = [];
         cassette["action"] = "record";
         cassette["path"] = tape;
         target.Requests["retro/media"](cassette)["cassette"]?["path"]?.GetValue<string>().Should().Be(tape);
@@ -429,7 +429,7 @@ public sealed class MediaUndoTests
         listed["ejected"]?[0]?["why"]?.GetValue<string>().Should().Be("ejected");
 
         // Saved where it came from, it is the image and goes from the list.
-        JsonObject save = Speaking();
+        JsonObject save = [];
         save["ejected"] = kept.Id;
         MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
         File.ReadAllBytes(image).AsSpan(9 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x44);
@@ -440,7 +440,7 @@ public sealed class MediaUndoTests
         Write(drive, block: 10, 0x55);
         IMedium second = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
         drive.EjectByProgram();
-        JsonObject again = Speaking();
+        JsonObject again = [];
         again["ejected"] = MediaActions.Ejected(drive).Single().Id;
         MediaActions.Device(drive, "insertAgain", again)?.String("outcome").Should().Be("inserted");
         drive.Medium.Should().BeSameAs(second);
@@ -448,38 +448,36 @@ public sealed class MediaUndoTests
 
         // And one let go, which Undo puts back among the ejected.
         drive.EjectByProgram();
-        JsonObject discard = Speaking();
+        JsonObject discard = [];
         discard["ejected"] = MediaActions.Ejected(drive).Single().Id;
         string undo = MediaActions.Device(drive, "discard", discard)?.String("undo") ?? "";
         MediaActions.Ejected(drive).Should().BeEmpty();
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["medium"] = undo;
         MediaActions.Device(drive, "undo", args)?.String("outcome").Should().Be("undone");
         MediaActions.Ejected(drive).Single().Medium.Should().BeSameAs(second);
 
         // A card with a changed ejected disk asks about it, as it would go with the card: let go by its id, the card
-        // comes out. A client that does not speak the answers is refused.
+        // comes out.
         KeptDisk held = MediaActions.Ejected(drive).Single();
-        JsonObject asked = MediaActions.Hardware([drive.Id], [drive], "removeCard", Speaking()) ?? throw new InvalidOperationException("No answer.");
+        JsonObject asked = MediaActions.Hardware([drive.Id], [drive], "removeCard", []) ?? throw new InvalidOperationException("No answer.");
         asked.String("outcome").Should().Be("changed");
         asked.String("ejected").Should().Be(held.Id);
         asked["generation"].Should().BeNull("letting go of an ejected disk says nothing about the one in the drive");
-        JsonObject release = Speaking();
+        JsonObject release = [];
         JsonObject entry = new() { ["device"] = drive.Id, ["ejected"] = held.Id };
         release["discards"] = new JsonArray(entry);
         MediaActions.Hardware([drive.Id], [drive], "removeCard", release).Should().BeNull();
-        Action unspoken = () => MediaActions.Hardware([drive.Id], [drive], "removeCard", []);
-        unspoken.Should().Throw<InvalidOperationException>().WithMessage("*ejected a disk*");
 
         // Put back while another ejected disk is let go of: that one's Undo stays.
         DeviceAction(drive, image);
         Write(drive, block: 11, 0x66);
         drive.EjectByProgram();
         KeptDisk third = MediaActions.Ejected(drive).Last();
-        JsonObject letGo = Speaking();
+        JsonObject letGo = [];
         letGo["ejected"] = third.Id;
         MediaActions.Device(drive, "discard", letGo);
-        JsonObject back = Speaking();
+        JsonObject back = [];
         back["ejected"] = MediaActions.Ejected(drive).Single().Id;
         MediaActions.Device(drive, "insertAgain", back)?.String("outcome").Should().Be("inserted");
         MediaActions.Undoable(drive)?.Id.Should().Be(third.Id, "Insert Again leaves another disk's Undo");
@@ -604,10 +602,9 @@ public sealed class MediaUndoTests
 
     // What a drive says its disk changed.
     private static JsonObject? Differences(IDevice device) =>
-        MediaActions.Device(device, "differences", Speaking())?["differences"]?.AsObject();
+        MediaActions.Device(device, "differences", [])?["differences"]?.AsObject();
 
     // Arguments from a client that speaks media's answers.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
 
     private static JsonObject RequiredState(JsonNode? node, string name) =>
         node as JsonObject ?? throw new AssertFailedException($"No {name} state.");
@@ -617,7 +614,7 @@ public sealed class MediaUndoTests
 
     private static JsonObject Legacy(string device, string action, string? path = null)
     {
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["device"] = device;
         args["action"] = action;
         if (path is not null) { args["path"] = path; }

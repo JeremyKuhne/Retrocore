@@ -57,9 +57,9 @@ public sealed class DesktopMachineFileTests
         // VS Code's debug session of the machine file: the disk is locked, a change to its image, and the session ends.
         using (DapTestClient client = new())
         {
-            client.Request("initialize", Speaking());
+            client.Request("initialize", []);
             client.Request("launch", new JsonObject { ["machineFile"] = path, ["stopOnEntry"] = true });
-            JsonObject protect = Speaking();
+            JsonObject protect = [];
             protect["id"] = Drive;
             protect["action"] = "writeProtect";
             protect["writeProtected"] = true;
@@ -116,7 +116,7 @@ public sealed class DesktopMachineFileTests
         }
 
         using DapTestClient client = new();
-        client.Request("initialize", Speaking());
+        client.Request("initialize", []);
         client.Request("launch", new JsonObject { ["machineFile"] = path, ["stopOnEntry"] = true });
         JsonObject media = Device(client.Request("retro/devices", []), Drive)["media"] as JsonObject ?? [];
         media.Bool("changed").Should().BeTrue("the debug host has the disk the app's journal kept: " + media.ToJsonString());
@@ -460,5 +460,4 @@ public sealed class DesktopMachineFileTests
         JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? throw new InvalidDataException($"{path} is not an object.");
 
     // A client that speaks media's answers.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
 }

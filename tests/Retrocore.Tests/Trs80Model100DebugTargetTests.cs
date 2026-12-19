@@ -564,7 +564,7 @@ public sealed class Trs80Model100DebugTargetTests
             saver.Accelerated.Should().BeTrue("CSAVE runs the motor");
             Run(saver, 14);
             (drive.Media?.Changed).Should().BeTrue("the recording is a changed tape");
-            (MediaActions.Device(drive, "save", Speaking())?.String("outcome")).Should().Be("saved");
+            (MediaActions.Device(drive, "save", [])?.String("outcome")).Should().Be("saved");
             saver.DeviceAction(drive, "eject", []);
             Trs80Model100Tape.FromWave(File.ReadAllBytes(wave)).HalfCycles.Should().NotBeEmpty();
             Directory.GetFiles(folder, "*.tmp").Should().BeEmpty();
@@ -613,7 +613,7 @@ public sealed class Trs80Model100DebugTargetTests
             target.DeviceAction(drive, "record", recording);
             Trs80Model100Tape.FromWave(File.ReadAllBytes(wave)).HalfCycles.Should().BeEmpty("the file is written blank at once");
             (drive.Media?.Changed).Should().BeFalse();
-            MediaActions.Device(drive, "eject", Speaking()).Should().BeNull("an unchanged recording comes out without a word");
+            MediaActions.Device(drive, "eject", []).Should().BeNull("an unchanged recording comes out without a word");
             target.DeviceAction(drive, "eject", []);
             drive.Media.Should().BeNull();
 
@@ -633,13 +633,11 @@ public sealed class Trs80Model100DebugTargetTests
             missing.Should().Throw<ArgumentException>().WithMessage("*does not exist*");
             (drive.Media?.Label).Should().Be(wave, "the recording is still in");
 
-            // An eject asks about it, and an older client is told to save it first.
-            (MediaActions.Device(drive, "eject", Speaking())?.String("outcome")).Should().Be("changed");
-            Action older = () => MediaActions.Device(drive, "eject", []);
-            older.Should().Throw<InvalidOperationException>().WithMessage("*not saved*");
+            // An eject asks about it.
+            (MediaActions.Device(drive, "eject", [])?.String("outcome")).Should().Be("changed");
             drive.Media.Should().NotBeNull();
 
-            (MediaActions.Device(drive, "save", Speaking())?.String("outcome")).Should().Be("saved");
+            (MediaActions.Device(drive, "save", [])?.String("outcome")).Should().Be("saved");
             (drive.Media?.Changed).Should().BeFalse();
             Trs80Model100Tape.FromWave(File.ReadAllBytes(wave)).HalfCycles.Should().NotBeEmpty();
             target.DeviceAction(drive, "insert", recording);
@@ -741,7 +739,6 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     // Arguments from a client that speaks media's answers.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
 
     private static string Folder()
     {

@@ -104,7 +104,7 @@ public sealed class TapeMediaTests
         CassetteImage recovered = next.Machine.Cassette.Tape ?? throw new InvalidOperationException("The recorder is empty.");
         recovered.Bytes.Should().Equal(caught);
 
-        (Act(next, back, "save", Speaking())?.String("outcome")).Should().Be("saved");
+        (Act(next, back, "save", [])?.String("outcome")).Should().Be("saved");
         File.ReadAllBytes(cas).Should().Equal(caught);
         (back.Media?.Changed).Should().BeFalse();
         again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
@@ -207,7 +207,7 @@ public sealed class TapeMediaTests
         byte[] recorded = tape.ToArray();
 
         File.SetAttributes(cas, FileAttributes.ReadOnly);
-        JsonObject? refused = Act(target, drive, "save", Speaking());
+        JsonObject? refused = Act(target, drive, "save", []);
         (refused?.String("outcome")).Should().Be("readOnly");
         (refused?.String("reason")).Should().Be("file");
         File.SetAttributes(cas, FileAttributes.Normal);
@@ -216,8 +216,8 @@ public sealed class TapeMediaTests
 
         // The folder goes; saving there again, as agreed, cannot write the file.
         Directory.Delete(folder, recursive: true);
-        (Act(target, drive, "save", Speaking())?.String("outcome")).Should().Be("conflict", "the blank file is gone");
-        JsonObject again = Speaking();
+        (Act(target, drive, "save", [])?.String("outcome")).Should().Be("conflict", "the blank file is gone");
+        JsonObject again = [];
         again["overwrite"] = new JsonObject { ["sha256"] = null };
         Action save = () => Act(target, drive, "save", again);
         save.Should().Throw<IOException>();
@@ -227,7 +227,7 @@ public sealed class TapeMediaTests
         RecoveryJournal journal = Open(id);
         journal.Commit(MediaActions.Journal(target.Devices.Installed, journal));
         Disks(id).Should().ContainSingle("the journal keeps the recording");
-        (Act(target, drive, "eject", Speaking())?.String("outcome")).Should().Be("changed");
+        (Act(target, drive, "eject", [])?.String("outcome")).Should().Be("changed");
         drive.Media.Should().NotBeNull("an eject asks first");
 
         Directory.CreateDirectory(folder);
@@ -253,17 +253,17 @@ public sealed class TapeMediaTests
         Run(target.Machine, seconds: 0.5);
 
         File.WriteAllBytes(cas, [1, 2, 3]);
-        JsonObject conflict = Act(target, drive, "save", Speaking()) ?? throw new InvalidOperationException("No answer.");
+        JsonObject conflict = Act(target, drive, "save", []) ?? throw new InvalidOperationException("No answer.");
         conflict.String("outcome").Should().Be("conflict");
         File.ReadAllBytes(cas).Should().Equal(1, 2, 3);
 
         File.Delete(cas);
         File.WriteAllBytes(cas, [4, 5]);
-        conflict = Act(target, drive, "save", Speaking()) ?? throw new InvalidOperationException("No answer.");
+        conflict = Act(target, drive, "save", []) ?? throw new InvalidOperationException("No answer.");
         conflict.String("outcome").Should().Be("conflict");
         string current = conflict["current"]?["sha256"]?.GetValue<string>() ?? throw new InvalidOperationException("No revision.");
 
-        JsonObject overwrite = Speaking();
+        JsonObject overwrite = [];
         overwrite["overwrite"] = new JsonObject { ["sha256"] = current };
         (Act(target, drive, "save", overwrite)?.String("outcome")).Should().Be("saved");
         byte[] saved = File.ReadAllBytes(cas);
@@ -288,7 +288,7 @@ public sealed class TapeMediaTests
         byte[] original = [9, 8, 7];
         File.WriteAllBytes(chosen, original);
         KeptDisk? undo = MediaActions.Undoable(drive);
-        JsonObject request = Speaking();
+        JsonObject request = [];
         request["path"] = chosen;
 
         JsonObject refused = Act(target, drive, "record", request) ?? throw new AssertFailedException("No conflict was returned.");
@@ -307,30 +307,6 @@ public sealed class TapeMediaTests
         drive.Tape.Should().BeSameAs(tape);
         drive.Media?.Label.Should().Be(current);
         MediaActions.Undoable(drive).Should().BeSameAs(undo);
-    }
-
-    /// <summary>
-    ///  A client that does not understand media outcomes gets an error rather than success when a recording path conflicts.
-    /// </summary>
-    [TestMethod]
-    public void UnsupportedClientGetsAnErrorForRecordingConflict()
-    {
-        AltairDebugTarget target = Altair();
-        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
-        string current = Path.Join(s_root, $"current-{Guid.NewGuid():N}.tap");
-        string chosen = Path.Join(s_root, $"chosen-{Guid.NewGuid():N}.tap");
-        Act(target, drive, "record", At(current));
-        Send(target, "HI");
-        AltairTape tape = drive.Tape ?? throw new InvalidOperationException("The recorder is empty.");
-        byte[] original = [9, 8, 7];
-        File.WriteAllBytes(chosen, original);
-
-        Action record = () => Act(target, drive, "record", At(chosen));
-        record.Should().Throw<InvalidOperationException>().WithMessage("*recording was not started*");
-
-        File.ReadAllBytes(chosen).Should().Equal(original);
-        drive.Tape.Should().BeSameAs(tape);
-        drive.Media?.Label.Should().Be(current);
     }
 
     /// <summary>
@@ -355,7 +331,6 @@ public sealed class TapeMediaTests
         byte[] original = [9, 8, 7];
         File.WriteAllBytes(chosen, original);
         JsonObject request = At(chosen);
-        request["supportsRetrocoreMedia"] = 1;
         JsonObject conflict = Act(target, drive, "record", request) ?? throw new AssertFailedException("No conflict was returned.");
         request["overwrite"] = new JsonObject { ["sha256"] = conflict["current"]?["sha256"]?.GetValue<string>() };
         request["discards"] = new JsonArray(new JsonObject
@@ -395,7 +370,6 @@ public sealed class TapeMediaTests
         string chosen = Path.Join(s_root, $"replace-{Guid.NewGuid():N}.tap");
         File.WriteAllBytes(chosen, [9, 8, 7]);
         JsonObject replace = At(chosen);
-        replace["supportsRetrocoreMedia"] = 1;
 
         JsonObject conflict = Act(target, drive, "record", replace) ?? throw new AssertFailedException("No conflict was returned.");
         conflict.String("outcome").Should().Be("conflict");
@@ -446,7 +420,6 @@ public sealed class TapeMediaTests
         AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
         string chosen = Path.Join(s_root, $"raced-{Guid.NewGuid():N}.tap");
         JsonObject args = At(chosen);
-        args["supportsRetrocoreMedia"] = 1;
         Action<string, JsonObject> machine = (action, request) =>
         {
             target.DeviceAction(drive, action, request);
@@ -494,10 +467,10 @@ public sealed class TapeMediaTests
 
         // A file written at its path meanwhile is a conflict; a read-only file is refused.
         File.WriteAllBytes(tap, [9]);
-        (Act(next, back, "save", Speaking())?.String("outcome")).Should().Be("conflict");
+        (Act(next, back, "save", [])?.String("outcome")).Should().Be("conflict");
         File.WriteAllBytes(tap, []);
         File.SetAttributes(tap, FileAttributes.ReadOnly);
-        (Act(next, back, "save", Speaking())?.String("outcome")).Should().Be("readOnly");
+        (Act(next, back, "save", [])?.String("outcome")).Should().Be("readOnly");
         File.SetAttributes(tap, FileAttributes.Normal);
         (back.Media?.Changed).Should().BeTrue();
 
@@ -540,7 +513,7 @@ public sealed class TapeMediaTests
         MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
         In(back.Tape).HalfCycles.Should().Equal(tape.HalfCycles, "the journal keeps the half cycles themselves");
 
-        JsonObject saved = Act(next, back, "save", Speaking()) ?? throw new InvalidOperationException("No answer.");
+        JsonObject saved = Act(next, back, "save", []) ?? throw new InvalidOperationException("No answer.");
         saved.String("outcome").Should().Be("saved");
         (saved["notes"]?.AsArray()).Should().ContainSingle();
         saved["losses"].Should().BeNull();
@@ -587,7 +560,7 @@ public sealed class TapeMediaTests
         Trs80Model100Tape back = next.Machine.Bus.CassetteDrive.Tape ?? throw new InvalidOperationException("The recorder is empty.");
         back.StartsHigh.Should().Be(tape.StartsHigh);
         back.HalfCycles.Should().Equal(tape.HalfCycles);
-        (Act(next, next.Machine.Bus.CassetteDrive, "save", Speaking())?.String("outcome")).Should().Be("saved");
+        (Act(next, next.Machine.Bus.CassetteDrive, "save", [])?.String("outcome")).Should().Be("saved");
         Trs80Model100Tape.FromWave(File.ReadAllBytes(wav)).HalfCycles.Should().NotBeEmpty();
         again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
     }
@@ -614,7 +587,7 @@ public sealed class TapeMediaTests
         (inserted.Name, inserted.Extension).Should().Be(("PROG", "BA"));
         inserted.Bytes.Should().Equal(program);
 
-        (Act(target, drive, "save", Speaking())?.String("outcome")).Should().Be("saved");
+        (Act(target, drive, "save", [])?.String("outcome")).Should().Be("saved");
         File.ReadAllBytes(ba).Should().Equal(program);
         string copy = Path.Join(folder, "copy.ba");
         (Act(target, drive, "save", To(copy))?.String("outcome")).Should().Be("saved");
@@ -688,7 +661,7 @@ public sealed class TapeMediaTests
         Trs80Model100CassetteDrive back = next.Machine.Bus.CassetteDrive;
         (back.Media?.Format).Should().Be("BA");
         (back.Media?.Changed).Should().BeTrue("a lossy save leaves the recording changed");
-        (Act(next, back, "save", Speaking())?.String("outcome")).Should().Be("losses", "the .BA file's codec came back");
+        (Act(next, back, "save", [])?.String("outcome")).Should().Be("losses", "the .BA file's codec came back");
         again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
     }
 
@@ -814,7 +787,7 @@ public sealed class TapeMediaTests
 
     private static JsonObject BlankTape(IDevice device, string path)
     {
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["path"] = path;
         args["blank"] = BlankMedium.TapeId;
         args["mountGeneration"] = ((IMediumSlot)device).MountGeneration;
@@ -861,7 +834,7 @@ public sealed class TapeMediaTests
         return answer;
     }
 
-    private static string? MediaSaved(IDebugTarget target, IDevice device) => Act(target, device, "save", Speaking())?.String("outcome");
+    private static string? MediaSaved(IDebugTarget target, IDevice device) => Act(target, device, "save", [])?.String("outcome");
 
     private static void Run(Trs80Machine machine, double seconds) => machine.Run((ulong)(seconds * Trs80Timing.ClockHertz));
 
@@ -912,8 +885,7 @@ public sealed class TapeMediaTests
     private static JsonObject At(string path) => new() { ["path"] = path };
 
     // Arguments from a client that speaks media's answers.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
 
     // Asks to save a drive's medium to a path, as a client that speaks retro/media does.
-    private static JsonObject To(string path) => new() { ["supportsRetrocoreMedia"] = 1, ["path"] = path };
+    private static JsonObject To(string path) => new() { ["path"] = path };
 }

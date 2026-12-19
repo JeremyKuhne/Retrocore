@@ -405,15 +405,15 @@ public sealed class FloppyMediaSaveTests
         FloppyDisk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
         disk.Write(disk.Track(17, 0)[2], Filled(256, 0x33), 0xFB);
         drive.Media?.Changed.Should().BeTrue();
-        MediaActions.Device(drive, "eject", Speaking())?.String("outcome").Should().Be("changed");
+        MediaActions.Device(drive, "eject", [])?.String("outcome").Should().Be("changed");
 
-        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
         drive.Media?.Changed.Should().BeFalse();
         JvcFormat.Read(File.ReadAllBytes(path)).Track(17, 0)[2].Data.ToArray().Should().AllBeEquivalentTo((byte)0x33);
 
         // Save as DMK: the disk now comes from it.
         string dmk = Path.ChangeExtension(path, ".dmk");
-        JsonObject saveAs = Speaking();
+        JsonObject saveAs = [];
         saveAs["path"] = dmk;
         MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
         drive.Media?.Label.Should().Be(dmk);
@@ -423,7 +423,7 @@ public sealed class FloppyMediaSaveTests
 
         // A single-density track cannot go back to JVC without the person's leave.
         disk.Format(0, 0, [Sector(0, 0, 1, size: 256, doubleDensity: false)]);
-        JsonObject asJvc = Speaking();
+        JsonObject asJvc = [];
         asJvc["path"] = Path.ChangeExtension(path, ".jvc");
         JsonObject losses = MediaActions.Save(drive, asJvc);
         losses.String("outcome").Should().Be("losses");
@@ -438,7 +438,7 @@ public sealed class FloppyMediaSaveTests
         FloppyDrive other = controller.Drives[1];
         other.Insert(read, imd, "IMD");
         read.Write(read.Track(0, 0)[0], Filled(256, 0), 0xFB);
-        MediaActions.Save(other, Speaking()).String("reason").Should().Be("format");
+        MediaActions.Save(other, []).String("reason").Should().Be("format");
     }
 
     /// <summary>
@@ -457,9 +457,9 @@ public sealed class FloppyMediaSaveTests
         CocoDiskTests.WaitForOk(machine, limit: 10, disk: MediaSpeed.Normal);
         drive.Media?.Changed.Should().BeTrue();
 
-        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
         string dmk = Path.ChangeExtension(path, ".dmk");
-        JsonObject saveAs = Speaking();
+        JsonObject saveAs = [];
         saveAs["path"] = dmk;
         MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
 
@@ -517,5 +517,4 @@ public sealed class FloppyMediaSaveTests
 
     private static string Digest(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
 
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = true };
 }

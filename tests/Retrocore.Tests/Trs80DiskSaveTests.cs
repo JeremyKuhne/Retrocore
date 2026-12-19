@@ -368,7 +368,7 @@ public sealed class Trs80DiskSaveTests
         Write(bus, data).Should().Be(0, "the write ends without error");
         drive.Media?.Changed.Should().BeTrue();
 
-        JsonObject answer = MediaActions.Save(drive, new() { ["supportsRetrocoreMedia"] = true });
+        JsonObject answer = MediaActions.Save(drive, []);
         answer.String("outcome").Should().Be("saved");
         drive.Media?.Changed.Should().BeFalse();
         byte[] saved = File.ReadAllBytes(path);

@@ -1,0 +1,16 @@
+// The SDK's portable macros on the 6809: one program, which writes, reads a line and a key, and ends through <rc.inc>,
+// built for each Color Computer and BASIC the macros serve. `retrocore test` plays the transcripts in tests/ on each.
+{
+  "sdk": "1",
+  "name": "echo",
+  "cpu": "6809",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "targets": {
+    "coco1": { "machine": "coco1", "environment": "colorbasic" },
+    "coco2": { "machine": "coco2", "environment": "colorbasic" },
+    "coco3": { "machine": "coco3", "environment": "colorbasic" },
+    "coco2-disk": { "machine": "coco2", "environment": "diskbasic" },
+    "coco3-disk": { "machine": "coco3", "environment": "diskbasic" }
+  }
+}

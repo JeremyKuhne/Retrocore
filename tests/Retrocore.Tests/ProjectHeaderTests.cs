@@ -397,6 +397,7 @@ public sealed partial class ProjectHeaderTests
     [DataRow("6502", "vic20", "basic", "")]
     [DataRow("6502", "bbcb", "bare", "Mos")]
     [DataRow("6502", "bbcb", "dfs", "Mos")]
+    [DataRow("6502", "apple3", "sos", "")]
     [DataRow("z80", "trs80-model1-level2", "level2", "Level2")]
     [DataRow("z80", "trs80-model3", "level2", "Level2")]
     [DataRow("z80", "trs80-model3", "trsdos", "Level2")]
@@ -405,6 +406,9 @@ public sealed partial class ProjectHeaderTests
     [DataRow("z80", "trs80-model4", "cpm", "")]
     [DataRow("z80", "kaypro2", "cpm", "")]
     [DataRow("z80", "apple2-iiplus", "cpm", "")]
+    [DataRow("6809", "coco1", "colorbasic", "ColorBasic")]
+    [DataRow("6809", "coco2", "diskbasic", "ColorBasic")]
+    [DataRow("6809", "coco3", "colorbasic", "ColorBasic")]
     public void PortableMacrosAreCleanInTheEditor(string cpu, string machine, string environment, string modules)
     {
         Write("retrocore.json", $$"""
@@ -468,7 +472,7 @@ public sealed partial class ProjectHeaderTests
     /// <param name="machine">The catalog machine.</param>
     /// <param name="environment">The environment.</param>
     [TestMethod]
-    [DataRow("6502", "apple3", "sos")]
+    [DataRow("6502", "apple3", "bare")]
     [DataRow("z80", "trs80-model3", "bare")]
     public void PortableMacrosSayWhereTheyAreNotBuilt(string cpu, string machine, string environment)
     {

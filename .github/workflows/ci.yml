@@ -143,6 +143,13 @@ jobs:
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test --allow-missing-media
 
+      # The 6809 sample runs on the SDK's own Color BASIC and Disk BASIC.
+      - name: Build the 6809 portable sample and play its transcript
+        working-directory: Retrocore/sample/portable-6809
+        run: |
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+
       - name: Debug adapter tests
         run: |
           node tools/Test-Trs80Dap.mjs

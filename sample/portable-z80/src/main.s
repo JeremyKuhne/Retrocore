@@ -7,7 +7,7 @@
 .include <rc.inc>
 
 ;; The bytes the name's buffer takes, its ending 0 included.
-NAME_SIZE = 20
+NAME_SIZE = 12
 
 .section CODE
 
@@ -23,6 +23,8 @@ NAME_SIZE = 20
     CALL Say
     LD HL,Name
     CALL Say
+    LD A,'!'
+    rc_putchar
     LD A,RC_NEWLINE
     rc_putchar
 

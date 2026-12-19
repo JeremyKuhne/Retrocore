@@ -119,6 +119,8 @@ LineCount:
 .include <rc/apple1.inc>
 .elseif .defined(RC_MACHINE_PET) || .defined(RC_MACHINE_C64) || .defined(RC_MACHINE_VIC20)
 .include <rc/commodore.inc>
+.elseif .defined(RC_MACHINE_APPLE3) && .defined(RC_ENV_SOS)
+.include <rc/apple3.inc>
 .elseif .defined(RC_MACHINE_BBC)
 .include <rc/bbc.inc>
 .else

@@ -23,8 +23,9 @@ internal sealed partial class DebugSession
     ///   the CPU reads the bank there now, and whether it is <c>written</c>, as the CPU can write a bank it does not
     ///   read, such as the IIe's auxiliary RAM with RAMWRT on. A bank's runs split at its parts, the pieces one switch
     ///   puts in the CPU's view, such as the IIe's alternate zero page and stack, which name them. A bank's gaps are
-    ///   <c>none</c>. A coprocessor's view, whose addresses are its own, has neither. Starts are offsets in the window,
-    ///   and a region is cut to the window.
+    ///   <c>none</c>. A coprocessor's view, whose addresses are its own, has no areas, and only the regions it names,
+    ///   such as an Adam 6801's registers and internal RAM. Starts are offsets in the window, and a region is cut to
+    ///   the window.
     ///  </para>
     /// </remarks>
     private JsonObject MemoryMap(JsonObject args)
@@ -33,9 +34,12 @@ internal sealed partial class DebugSession
         long end = origin + ViewSize;
         JsonArray regions = [];
         JsonArray areas = [];
-        if (bank?.InstructionSet is not null) { return new JsonObject { ["regions"] = regions, ["areas"] = areas }; }
+        bool own = bank?.InstructionSet is null;
+        IReadOnlyList<DebugRegion> named = bank is { InstructionSet: not null } coprocessor
+            ? coprocessor.Regions
+            : Target.Processor.Memory.Regions;
 
-        foreach (DebugRegion region in Target.Regions)
+        foreach (DebugRegion region in named)
         {
             long first = Math.Max(origin, region.Start), last = Math.Min(end, (long)region.Start + region.Length);
             if (first >= last) { continue; }
@@ -47,6 +51,8 @@ internal sealed partial class DebugSession
                 ["kind"] = region.Kind
             });
         }
+
+        if (!own) { return new JsonObject { ["regions"] = regions, ["areas"] = areas }; }
 
         (string Name, string Kind, bool Mapped, bool Written)? run = null;
         int start = 0;

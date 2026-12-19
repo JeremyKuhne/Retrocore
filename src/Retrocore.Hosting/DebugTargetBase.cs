@@ -158,19 +158,11 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     public abstract string ContractModel { get; }
 
     /// <inheritdoc/>
-    public virtual IReadOnlyList<DebugRegion> Regions =>
-        [new(MemoryScope.Name, MemoryScope.Start, MemoryScope.Length, "ram")];
-
-    /// <inheritdoc/>
     public override string KindAt(uint address)
     {
         IMemoryInspection memory = MemoryInspection;
         return IDebugTarget.KindName(memory.KindAt(address), memory.IsVideo(memory.ReadArea(address)));
     }
-
-    /// <inheritdoc/>
-    public virtual string KindOf(Enum area) =>
-        IDebugTarget.KindName(MemoryInspection.KindOf(area), MemoryInspection.IsVideo(area));
 
     /// <summary>
     ///  Gets the storage memory references can name directly, whatever the memory map, such as the IIe's
@@ -179,7 +171,7 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     /// </summary>
     public virtual IReadOnlyList<DebugMemoryBank> Banks => [];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Chips"/>
     public virtual IReadOnlyList<DebugChip> Chips => [];
 
     /// <inheritdoc cref="IInputService.MaximumKey"/>
@@ -280,7 +272,7 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
         for (int count = 0; count < cycles; count++) { StepCycle(); }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.HasBeam"/>
     public virtual bool HasBeam => false;
 
     /// <inheritdoc cref="IProgramService.CharacterSet"/>

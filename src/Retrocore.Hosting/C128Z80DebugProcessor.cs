@@ -49,17 +49,18 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
         _resets = machine.Resets;
         machine.Z80TStateStepped = TStateStepped;
 
+        // The bank's one range is the Z80's memory; the BIOS is an area of it too, which the Z80 reads at $0000-$0FFF
+        // of bank 0 (ReadArea), so a breakpoint there stops as anywhere in the bank.
         C128Z80Bus bus = machine.Bus.Z80;
         Bank = new(
             "z80",
             "The Z80's memory",
-            [C128Z80MemoryArea.Z80],
+            [C128Z80MemoryArea.Z80, C128Z80MemoryArea.Bios],
             [(0x0000, 0x10000)],
             address => bus.Peek(address),
             bus.TryPoke,
             Z80Isa.InstructionSet,
-            bus.CanPoke,
-            ReadsHere: _ => true);
+            bus.CanPoke);
     }
 
     /// <summary>

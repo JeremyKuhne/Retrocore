@@ -548,7 +548,7 @@ public sealed class C128DebugTargetTests
         target.ReadArea(0xB000).Should().Be(C128MemoryArea.Basic);
         Source(target, 0xB000).Should().EndWith("MachineLanguageMonitor.asm");
 
-        // The Z80 reads the BIOS at $0000 of bank 0; the 8502 reads RAM there, which has no source.
+        // The Z80 reads the BIOS at $0000 of bank 0; the 8502's RAM at $1000 has no source.
         C128Z80DebugProcessor z80 = target.Z80;
         target.Machine.Bus.Write(0xFF00, 0x3E);
         z80.ReadArea(0).Should().Be(C128Z80MemoryArea.Bios);
@@ -612,7 +612,7 @@ public sealed class C128DebugTargetTests
         string folder = Directory.CreateTempSubdirectory("c128go64").FullName;
         try
         {
-            // The kernal's RAM-only configuration, then its C64MODE through the jump table.
+            // The system configuration, $00, with the kernal mapped, then its C64MODE through the jump table.
             string source = Path.Join(folder, "go64.asm");
             File.WriteAllLines(source, ["    lda #0", "    sta $FF00", "    jmp $FF4D"]);
             using DapTestClient client = new();
@@ -651,6 +651,35 @@ public sealed class C128DebugTargetTests
             string? pc = (trace["stackFrames"] as JsonArray)?[0]?["instructionPointerReference"]?.GetValue<string>();
             return Convert.ToUInt32(pc, 16);
         }
+    }
+
+    /// <summary>
+    ///  After a reset the Z80 starts the machine from the BIOS ROM, and a breakpoint at a BIOS address in the bank
+    ///  <c>z80</c> stops there: the BIOS's first instruction jumps to <c>$003B</c>.
+    /// </summary>
+    [TestMethod]
+    public void BreakpointInTheBiosStops()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new() { ["machine"] = "c128", ["sound"] = "off", ["stopOnEntry"] = true });
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "z80:0x003B" })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("retro/reset", []);
+        client.Request("continue", new() { ["threadId"] = 1 });
+        JsonObject stopped = client.Event("stopped");
+        stopped.String("reason").Should().Be("instruction breakpoint");
+        JsonArray threads = client.Request("threads", [])["threads"] as JsonArray ?? [];
+        JsonObject z80 = threads.OfType<JsonObject>().Single(thread => thread.String("name") == "C128 Z80");
+        stopped.Int("threadId").Should().Be(z80.Int("id"));
+        JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = z80.Int("id") ?? 0 });
+        string? pc = (trace["stackFrames"] as JsonArray)?[0]?["instructionPointerReference"]?.GetValue<string>();
+        pc.Should().EndWith("0x003B", "the reference is in the bank z80");
     }
 
     // BASIC 7.0's cold start, the jump at the start of its ROM, which the kernal calls once it has set up.

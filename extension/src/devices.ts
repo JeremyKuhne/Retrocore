@@ -1417,42 +1417,25 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     const insert = async (node?: Node): Promise<void> => {
         if (node === undefined || !("device" in node)) return;
         const on = targetNow();
+        if (on === undefined) return;
         const device = node.device;
         const generation = mountGeneration(device);
         const configuration = tree.session === undefined ? tree.off : sessionConfiguration(tree.session);
-        const formats = insertFormats(node.device, configuration?.machine);
+        const formats = insertFormats(device, configuration?.machine);
         const machine = configuration === undefined ? undefined : catalogMachine(configuration)?.id;
-        const title = node.device.media ? `Replace media in ${node.device.name}` : `Insert in ${node.device.name}`;
+        const title = device.media ? `Replace media in ${device.name}` : `Insert in ${device.name}`;
         const picked = await pickFromLibraries(title, libraryPicksFor(formats, machine));
         if (picked === undefined) return;
-        if (picked.file !== undefined) {
-            if (device.kind === "cartridge" && (on === undefined || !on.still()
-                || on.devices().find(candidate => candidate.id === device.id)?.mountGeneration !== generation))
-            {
-                void vscode.window.showWarningMessage(`Retrocore: ${device.name} changed while the file was chosen, so nothing was inserted.`);
-                return;
-            }
-            if (device.kind === "cartridge" && on !== undefined) {
-                const sha256 = await cartridgeHash(picked.file);
-                if (sha256 !== undefined) await sendTo(on, "device", { id: device.id, action: "insert", path: picked.file, generation, sha256 });
-            } else await act(node, "insert", { path: picked.file });
-            return;
-        }
-        const file = (await vscode.window.showOpenDialog({
-            title, canSelectMany: false, filters: { [`${node.device.name} images`]: formats }
-        }))?.[0];
-        if (file) {
-            if (device.kind === "cartridge" && (on === undefined || !on.still()
-                || on.devices().find(candidate => candidate.id === device.id)?.mountGeneration !== generation))
-            {
-                void vscode.window.showWarningMessage(`Retrocore: ${device.name} changed while the file was chosen, so nothing was inserted.`);
-                return;
-            }
-            if (device.kind === "cartridge" && on !== undefined) {
-                const sha256 = await cartridgeHash(file.fsPath);
-                if (sha256 !== undefined) await sendTo(on, "device", { id: device.id, action: "insert", path: file.fsPath, generation, sha256 });
-            } else await act(node, "insert", { path: file.fsPath });
-        }
+        const file = picked.file ?? (await vscode.window.showOpenDialog({
+            title, canSelectMany: false, filters: { [`${device.name} images`]: formats }
+        }))?.[0]?.fsPath;
+        if (file === undefined) return;
+        // The machine the pick began on gets it; sendTo drops it if that machine is no longer shown, and the host
+        // refuses a cartridge whose mount changed since the pick began, by its generation.
+        if (device.kind === "cartridge") {
+            const sha256 = await cartridgeHash(file);
+            if (sha256 !== undefined) await sendTo(on, "device", { id: device.id, action: "insert", path: file, generation, sha256 });
+        } else await sendTo(on, "device", { id: device.id, action: "insert", path: file });
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", insert));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.replace", insert));
@@ -1484,7 +1467,6 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             void vscode.window.showWarningMessage(`Retrocore: ${name} changed. Try New Blank Image again.`);
             return;
         }
-        if (!still()) return;
 
         const blanks = node.device.blanks.filter(blank => on.undoes || blank.creation !== "record");
         if (blanks.length === 0) return;
@@ -1496,7 +1478,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                 blank
             })),
             { title: `New Blank ${name} Image`, placeHolder: "Select image type" }))?.blank;
-        if (kind === undefined || !still()) return;
+        if (kind === undefined) return;
 
         let size: number | undefined;
         if (kind.size !== null) {
@@ -1509,7 +1491,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     ? undefined
                     : `Enter a whole number from ${range.minimum} to ${range.maximum}.`
             });
-            if (entered === undefined || !still()) return;
+            if (entered === undefined) return;
             size = Number(entered);
         }
 
@@ -1517,7 +1499,6 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const medium = mediumOf(mount);
         if (medium === "cartridge") return;
         const folder = await blankFolder(on, medium);
-        if (!still()) return;
         const file = await inMediaFolder(folder,
             async () => await vscode.window.showSaveDialog({
                 title: `New Blank ${name} Image`,
@@ -1525,7 +1506,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                 filters: { [`${name} images`]: kind.formats }
             }),
             answer => answer?.fsPath);
-        if (file === undefined || !still()) return;
+        if (file === undefined) return;
         try {
             await stat(file.fsPath);
             void vscode.window.showErrorMessage(`Retrocore: ${path.basename(file.fsPath)} already exists; choose a new file name.`);
@@ -1533,6 +1514,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         } catch (error) {
             if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
         }
+        // Checked once, as the image is about to be made: the machine and the mount the dialogs began with.
         if (!still()) return;
 
         // Off, a save removes the recovery snapshot or changes the image path. Continue only with the token

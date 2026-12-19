@@ -1405,10 +1405,11 @@ internal sealed partial class MachinePane : ScrollViewer
         return datasette ? [.. device.Info.Formats, "prg"] : device.Info.Formats;
     }
 
+    // Inserts a file chosen in the picker into the machine the picker began on. Act sends a cartridge's generation, so
+    // the host refuses one whose mount changed meanwhile.
     private async Task Insert(DeviceState device)
     {
         MachineHost host = _session.Host;
-        int? generation = device.Generation;
         IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = $"Insert in {device.Info.Name}",
@@ -1418,11 +1419,9 @@ internal sealed partial class MachinePane : ScrollViewer
 
         if (files.Count != 0 && files[0].TryGetLocalPath() is { } path)
         {
-            if (device.Kind == DeviceKind.Cartridge
-                && (!ReferenceEquals(host, _session.Host)
-                    || host.DeviceStates().FirstOrDefault(candidate => candidate.Id == device.Id)?.Generation != generation))
+            if (!ReferenceEquals(host, _session.Host))
             {
-                _window.Notify($"Retrocore: {device.Info.Name} changed while the file was chosen, so nothing was inserted.", "warning");
+                _window.Notify("Retrocore: the machine changed while the file was chosen, so nothing was inserted.", "warning");
                 return;
             }
 
@@ -1444,8 +1443,8 @@ internal sealed partial class MachinePane : ScrollViewer
         }
     }
 
-    // A blank medium of a kind the drive makes, written to a new image and inserted. Once picked, everything after an
-    // await checks the machine is still the one the kind was picked for.
+    // A blank medium of a kind the drive makes, written to a new image and inserted. The machine is checked as it acts
+    // (before each request Send makes), not after each dialog; the host checks the drive's mount by its generation.
     private async Task NewBlank(DeviceState device)
     {
         MachineHost host = _session.Host;
@@ -1473,7 +1472,7 @@ internal sealed partial class MachinePane : ScrollViewer
             ? kinds[0].Value
             : (await _window.Pick(kinds, $"New Blank {name} Image", "Select image type"))?.Value;
 
-        if (kind is null || !Still()) { return; }
+        if (kind is null) { return; }
         int? size = null;
         if (kind.Size is { } range)
         {
@@ -1485,7 +1484,7 @@ internal sealed partial class MachinePane : ScrollViewer
                     ? null
                     : $"Enter a whole number from {range.Minimum} to {range.Maximum}.");
 
-            if (entered is null || !Still()) { return; }
+            if (entered is null) { return; }
             size = int.Parse(entered, NumberStyles.None, CultureInfo.InvariantCulture);
         }
 

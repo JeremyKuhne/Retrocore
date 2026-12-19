@@ -219,8 +219,8 @@ internal static class DeviceJson
             {
                 json["medium"] = source.MediumId;
                 // Read-only: format for an image that can only be read, cache for one under RETROCORE_CACHE and library
-                // for one in a read-only library or linked into one when its source was made, which save only as
-                // another file, and file for a file marked read-only. Stale: the file changed or went since the disk
+                // for one in a read-only library or whose own link leads into one when its source was made, which save
+                // only as another file, and file for a file marked read-only. Stale: the file changed or went since the disk
                 // matched it, with the revision it matched and the one there now.
                 bool stale = source.IsStale;
                 json["source"] = new JsonObject

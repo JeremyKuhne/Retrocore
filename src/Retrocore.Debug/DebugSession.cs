@@ -1775,7 +1775,8 @@ internal sealed partial class DebugSession
         return target;
     }
 
-    // As on the 64: the Z80 hands the 128 to the 8502, the kernal tests RAM and BASIC starts before a program loads.
+    // The launch has run the Z80's start-up to the 8502's first instruction; the kernal and BASIC start before a program
+    // loads.
     private static C128DebugTarget LaunchC128(JsonObject args, bool loads)
     {
         C128DebugTarget target = C128DebugTarget.Launch(args);

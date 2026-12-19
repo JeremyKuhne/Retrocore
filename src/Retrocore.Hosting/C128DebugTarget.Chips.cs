@@ -11,7 +11,7 @@ namespace Retrocore.Hosting;
 // 10-1, "8563 VDC Register Map".
 internal sealed partial class C128DebugTarget
 {
-    // The VDC's registers' names, by number, as the guide's figure 10-1 gives them.
+    // The 8563's registers' names, R0-R36, by number, after the guide's figure 10-1 (whose R37 is a later VDC's).
     private static readonly string[] s_vdcNames =
     [
         "Horizontal total", "Horizontal displayed", "Horizontal sync position", "Vertical and horizontal sync width",
@@ -38,7 +38,8 @@ internal sealed partial class C128DebugTarget
             () => (_machine.Mmu.C64Mode ? 0 : _machine.Mmu.VideoBank << 16) | bus.VideoBank,
             _machine.Sid,
             _machine.CpuHertz,
-            address => bus.PeekIo((ushort)address) ?? 0xFF);
+            address => bus.PeekIo((ushort)address) ?? 0xFF,
+            "as the RCR's bit 6 and CIA 2's port A bits 0 and 1, inverted, choose");
 
         return
         [

@@ -24,13 +24,15 @@ namespace Retrocore.Hosting;
 /// <param name="sid">The SID.</param>
 /// <param name="cpuHertz">The clock the SID counts.</param>
 /// <param name="read">Reads the I/O at an address without side effects.</param>
+/// <param name="bankChoice">What chooses the VIC-II's bank, for CIA 2's bank row.</param>
 internal sealed class CommodoreChipViews(
     VicII vic,
     IVicIIMemory video,
     Func<int> videoBank,
     Sid sid,
     double cpuHertz,
-    Func<int, byte> read)
+    Func<int, byte> read,
+    string bankChoice = "as port A's bits 0 and 1 choose, inverted")
 {
     private byte Read(int address) => read(address);
 
@@ -333,7 +335,7 @@ internal sealed class CommodoreChipViews(
         {
             int bank = videoBank();
             string range = $"${bank:X4}-${bank + 0x3FFF:X4}";
-            registers.Insert(0, new("VIC-II bank", $"{range}, as port A's bits 0 and 1 choose, inverted"));
+            registers.Insert(0, new("VIC-II bank", $"{range}, {bankChoice}"));
         }
 
         return registers;

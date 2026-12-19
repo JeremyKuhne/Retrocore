@@ -20,9 +20,10 @@ namespace Retrocore.Hosting;
 ///   Each address reads what the MMU and the PLA map there now for the 8502, and the Memory view names it so: RAM bank
 ///   0 or 1, BASIC 7.0, the monitor, the screen editor, the kernal, the character ROM, a function ROM or the I/O in
 ///   C128 mode, and the 64's map in C64 mode. The banks <c>ram0</c>, <c>ram1</c>, <c>basic</c>, <c>kernal</c>,
-///   <c>char</c>, <c>function</c>, <c>expansion</c>, <c>basic64</c>, <c>kernal64</c> and <c>io</c> name each whatever
-///   is mapped, so a breakpoint at <c>kernal:$FF3D</c> stops only while the kernal is mapped there, and one at
-///   <c>ram1:$2000</c> only while the 8502 reaches bank 1's RAM there.
+///   <c>char</c>, <c>function</c>, <c>expansion</c>, <c>basic64</c>, <c>kernal64</c> and <c>io</c> name each wherever
+///   the MMU maps it, so a breakpoint at <c>kernal:$FF3D</c> stops only while the kernal is mapped there, and one at
+///   <c>ram1:$2000</c> only while the 8502 reaches bank 1's RAM there. The bank <c>vdc</c> is the VDC's 16K of RAM,
+///   which the 8502 reaches only through the VDC's registers.
 ///  </para>
 ///  <para>
 ///   The 128 starts with its Z80 running the BIOS's start-up, which hands the bus to the 8502; the Z80 takes it back
@@ -408,7 +409,7 @@ internal sealed partial class C128DebugTarget
             "Processors",
             _machine.Mmu.Z80Enabled
                 ? "The Z80, with the bus"
-                : _machine.Bus.FastClock ? "The 8502 at 2.05 MHz" : "The 8502 at 1.02 MHz",
+                : _machine.Bus.FastClock ? "The 8502 at 2.04 MHz" : "The 8502 at 1.02 MHz",
             "The 8502, a 6502 with a port at $00 and $01, at 1 MHz or, as CLKRATE asks, 2 MHz; and the Z80, which "
                 + "starts the machine and runs CP/M, clocked at 4 MHz half of each cycle."),
         new(

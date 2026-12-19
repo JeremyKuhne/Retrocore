@@ -907,9 +907,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// <summary>
     ///  Reads a ROM's byte at its own addresses, whatever is mapped there now, for the debugger: BASIC 7.0 at
     ///  <c>$4000-$BFFF</c>, the kernal at <c>$C000-$FFFF</c>, the character ROM at <c>$D000-$DFFF</c> (the 128's set in
-    ///  C128 mode, the 64's in C64 mode, as the 8502 reads it),
-    ///  a function ROM from <c>$8000</c>, and C64 mode's BASIC at <c>$A000-$BFFF</c> and kernal at
-    ///  <c>$E000-$FFFF</c>; null for another area or address.
+    ///  C128 mode, the 64's in C64 mode, as the 8502 reads it), a function ROM from <c>$8000</c>, and C64 mode's BASIC
+    ///  at <c>$A000-$BFFF</c> and kernal at <c>$E000-$FFFF</c>; null for another area or address.
     /// </summary>
     /// <param name="area">The ROM.</param>
     /// <param name="address">The address.</param>

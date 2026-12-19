@@ -1506,3 +1506,95 @@ The rename cost `StepCycle`, the Model I and the CoCo what the retrain above had
 profile gives it back again. The Mockingboard's ranges do not overlap, a loss of 2%; the rest overlap or gain. Kept.
 Stepping and batching end alike on the IIe with the new build. The Lisa was not measured: its ROM dumps are not on
 this machine.
+
+## Atari GTIA playfield without objects (2026-12-19)
+
+In the ordinary video modes, a colour clock with no lit player or missile bits selects one playfield colour or the
+background. After applying delayed writes and shifting the objects, take that colour directly instead of evaluating
+the priority gates. High-resolution pixels still use PF2's hue and PF1's luminance on the lit half-clocks. Special
+GTIA modes and clocks with lit objects still run the gates and latch collisions as before.
+
+Windows x64, Ryzen 7 9700X, Release .NET 11.0.0, base `f03b9809`. Desktop `--benchmark 2`, pinned to `0x50`,
+three paired runs in alternating order. Each Atari run advances 71,590,912 machine cycles from the settled state;
+each IIe run advances 40,819,200. The benchmark checks stepped and batched state and frame parity before timing.
+Max-speed host throughput in MHz, median (range):
+
+| Runtime | Workload | Base | Fast path | Rate change |
+| --- | --- | ---: | ---: | ---: |
+| JIT | Atari 800, BASIC | 11.72 (11.50-11.92) | 14.58 (14.19-15.10) | +24.4% |
+| JIT | Atari 800, DOS 2.0S disk in 810 | 10.96 (10.93-11.02) | 13.14 (13.13-13.17) | +19.9% |
+| JIT | IIe | 54.44 (54.17-55.82) | 55.61 (55.08-55.66) | +2.1%, overlap |
+| Diagnostic AOT | Atari 800, BASIC | 13.99 (13.53-14.08) | 16.84 (16.60-16.99) | +20.4% |
+| Diagnostic AOT | Atari 800, DOS 2.0S disk in 810 | 10.88 (10.59-10.90) | 12.28 (11.93-12.40) | +12.9% |
+| Diagnostic AOT | IIe | 61.19 (60.20-62.29) | 59.08 (58.69-60.93) | -3.4%, overlap |
+
+A five-pair recheck of the IIe AOT guardrail at `--benchmark 4` gave 60.79 (59.88-61.79) versus
+59.96 (56.62-61.30), -1.4% with overlapping ranges.
+
+A synthetic JIT guardrail set up a 192-line display list with four players and four missiles active. It advanced
+56,000,000 machine cycles per run after 28,000,000 warm-up cycles, with the same affinity and pair order.
+The ordinary-mode median rose from 22.35 (22.20-22.51) to 23.75 (23.08-24.12) MHz. GTIA mode 10, which
+always uses the priority gates, was 19.79 (19.30-19.97) versus 20.09 (19.85-20.12) MHz, within noise.
+Both arms in each mode produced identical frame hashes and collision registers and allocated zero bytes during the
+timed calls. This guardrail tests the graphics-heavy loop, not Desktop presentation or game throughput.
+
+BenchmarkDotNet 0.16.0-preview.2, short job, .NET 11 JIT, `MachineLoopBenchmarks.RunCycles`, affinity 80
+(`0x50`), verified the prompt and the expected cycle work. The active 810 case also verified that the program kept
+the drive busy. The arms matched on settled memory and frame hashes and allocated the same amount: zero at the
+prompt, and 3,952 bytes per 6,400,000 cycles with the drive active (rounds below the displayed per-cycle precision).
+The short job's intervals are wide; the paired Desktop runs above establish the host gain.
+
+| Workload | Base mean / error / SD, ns/cycle | Fast path mean / error / SD, ns/cycle |
+| --- | ---: | ---: |
+| `atari800` | 66.56 / 19.84 / 1.088 | 64.69 / 55.93 / 3.066 |
+| `atari800-810-active` | 96.15 / 29.96 / 1.642 | 81.91 / 42.61 / 2.335 |
+
+Two 1 ms ETW captures of equal 286,363,648-cycle runs (`--benchmark 8`, JIT, filtrace 0.6.3) scoped to the
+host thread's `MachineHost.Run` found 25,798 versus 16,302 samples. `Gtia.Resolve` was 3,327 samples (12.9%) before
+and had no samples under the host after. `Gtia.Clock` also ceased to appear as a standalone frame there; caller
+attribution can change with inlining, so absence of that frame is not absence of rendering work. Matching portable
+PDBs mapped nearly all sampled managed frames to source, but only 25-26% of all frames resolved to a method.
+Use the uninstrumented pairs, not this trace delta, for the throughput estimate.
+
+The Atari library built on .NET 10 and 11. All 293 selected Atari, GTIA, POKEY and sound-exactness tests passed,
+including the MAME boot comparisons. The new playfield test caught a deliberate one-register colour error and
+passed after it was restored; the seeded GTIA and CTIA frame and collision oracles remained unchanged.
+
+Native publishes with the stock settings failed on the unchanged branch at `LaunchMedia.Cartridges` (IL2026 and
+IL3050). The diagnostic builds downgraded only those two warnings, used the same bundled profile, and verified
+`--Ot` and `x86-64-v3` in both compiler responses. These figures are not a clean shipping-publish result. The
+corpus includes Atari 800 and the change moves profiled rendering work, so the full 11-workload corpus was
+retrained outside the shipping path. All workloads passed stepped/batched parity and produced instrumented
+profiles; Atari 800 contributed 746 instrumented methods. The actual compiler response used the staged
+profile with the same `--Ot`, ISA and warning demotions. On the same GTIA source, five interleaved diagnostic
+AOT pairs (`--benchmark 4`, affinity `0x50`) gave:
+
+| Workload | Bundled PGO, MHz (range) | Fresh PGO, MHz (range) | Host rate change |
+| --- | ---: | ---: | ---: |
+| Atari 800, BASIC | 16.94 (16.33-17.08) | 16.40 (16.17-16.42) | -3.2% |
+| Atari 800, DOS 2.0S disk in 810 | 12.25 (11.57-12.43) | 11.92 (11.86-12.08) | -2.7% |
+| Apple IIe control | 60.88 (59.91-62.27) | 60.98 (60.05-61.39) | +0.2% |
+
+Keep the bundled profile and provenance unchanged. The fresh profile did not improve the target workloads
+and has not passed a clean native publish. Retraining the unchanged `f03b9809` source with the same corpus
+likewise slowed BASIC: 14.24 (14.15-14.35) to 13.41 (13.37-13.50) MHz, -5.8%, over five interleaved pairs
+at `--benchmark 2`. The slowdown is not specific to GTIA. Compare the fresh and bundled profiles within each
+source revision; the two experiments used different timing windows.
+
+### External throughput check
+
+MAME 0.289, `a800 -ramsize 48K -sio "" -cart1 <Atari BASIC rev. C> -bench 40`, pinned to the same cores:
+37.86-41.24x real time, median 40.91x. MAME reports its usual two `ROM NEEDS REDUMP` notices for the OS chips;
+the existing boot oracle compares these chips' behavior against Retrocore. Retrocore's diagnostic AOT result above
+is 9.41x for the BASIC workload. Treat this as a headless throughput gap, not an equal-fidelity comparison:
+the boot oracle documents MAME taking ANTIC DMA a scan line at a time, whereas Retrocore uses the actual bus
+cycles. How much of the gap that accounts for has not been measured. In the post-change JIT trace, `Pokey.Tick`,
+`AtariBus.Tick` and `AtariMachine.MachineCycle` make up 61.5% of the scoped host's self samples; the headless
+host and the raw `RunCycles` rates are close. Investigate these device and cycle costs before blaming the host.
+
+Desktop's headless benchmark disables playback but the default Atari sound configuration still attaches the
+PCM sink. Five same-binary diagnostic AOT pairs on the GTIA build with bundled PGO (`--benchmark 4`, affinity
+`0x50`) isolated detaching it via `sound: "off"`. BASIC went from 16.93 (16.85-17.11) to 17.38 (17.25-17.52)
+MHz, +2.7%; DOS/810 went from 12.25 (12.07-12.35) to 12.76 (12.67-12.78) MHz, +4.2%. The 9.71x muted
+BASIC result remains well short of MAME's 40.91x; PCM is not the main explanation. This comparison does not
+change the default or the max-speed audio policy.

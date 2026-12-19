@@ -341,8 +341,6 @@ public sealed class Gtia
         int objects = 0;
         if (_shifting != 0 || _objectsAt[clock] != 0) { objects = Shift(clock); }
 
-        int players = objects & 0x0F;
-        int missiles = objects >> 4;
         bool visibleLine = line >= AtariTiming.FirstDisplayLine && line < AtariTiming.VerticalBlankLine;
         bool visibleClock = clock >= AtariTiming.FirstVisibleClock && clock < AtariTiming.EndVisibleClock;
         if (!visibleLine || !visibleClock)
@@ -353,6 +351,37 @@ public sealed class Gtia
         byte code = _playfield[clock];
         int mode = _chip == AtariGraphicsChip.Gtia ? Priority >> 6 : 0;
         bool hires = Hires && mode == 0;
+        bool hiresPlayfield = hires && (code & HiresFlag) != 0;
+        byte color;
+        if (objects == 0 && mode == 0 && (hires || code <= 4))
+        {
+            // With no visible objects, the ordinary modes select only one playfield or the background.
+            int field = hires ? (hiresPlayfield ? 3 : 0) : code;
+            color = _colors[field == 0 ? 8 : field + 3];
+        }
+        else
+        {
+            color = ResolveClock(clock, objects, code, mode, hires);
+        }
+
+        uint left = _palette[color];
+        uint right = left;
+        if (hiresPlayfield)
+        {
+            byte luminance = (byte)(_colors[5] & 0x0E);
+            if ((code & 2) != 0) { left = _palette[(color & 0xF0) | luminance]; }
+            if ((code & 1) != 0) { right = _palette[(color & 0xF0) | luminance]; }
+        }
+
+        int offset = ((((line - AtariTiming.FirstDisplayLine) * FrameWidth) + ((clock - AtariTiming.FirstVisibleClock) * 2)) * 4);
+        Unsafe.WriteUnaligned(ref _frame[offset], left);
+        Unsafe.WriteUnaligned(ref _frame[offset + 4], right);
+    }
+
+    private byte ResolveClock(int clock, int objects, byte code, int mode, bool hires)
+    {
+        int players = objects & 0x0F;
+        int missiles = objects >> 4;
 
         // The playfield signals PF0-PF3 as bits 0-3, and what collides with them.
         int playfield;
@@ -394,7 +423,7 @@ public sealed class Gtia
         }
 
         // Collisions, which see the players and missiles whatever their colours or priorities.
-        if (players != 0 || missiles != 0)
+        if (objects != 0)
         {
             for (int missile = 0; missile < 4; missile++)
             {
@@ -411,19 +440,7 @@ public sealed class Gtia
             }
         }
 
-        byte color = Resolve(players, missiles, playfield, special);
-        uint left = _palette[color];
-        uint right = left;
-        if (hires && (code & HiresFlag) != 0)
-        {
-            byte luminance = (byte)(_colors[5] & 0x0E);
-            if ((code & 2) != 0) { left = _palette[(color & 0xF0) | luminance]; }
-            if ((code & 1) != 0) { right = _palette[(color & 0xF0) | luminance]; }
-        }
-
-        int offset = ((((line - AtariTiming.FirstDisplayLine) * FrameWidth) + ((clock - AtariTiming.FirstVisibleClock) * 2)) * 4);
-        Unsafe.WriteUnaligned(ref _frame[offset], left);
-        Unsafe.WriteUnaligned(ref _frame[offset + 4], right);
+        return Resolve(players, missiles, playfield, special);
     }
 
     // Shifts the players and missiles one colour clock, and returns the objects whose bits show: players in bits 0-3,

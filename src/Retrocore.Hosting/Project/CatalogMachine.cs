@@ -148,12 +148,12 @@ internal sealed record CatalogMachine(
 
     /// <summary>
     ///  Gets the launch option a tape the machine starts with goes in: a PET's built-in Datasette is cassette #1
-    ///  (<c>cassette1</c>), the Adam's first Data Pack drive is <c>dataPack1</c>, and every other machine's player is
-    ///  <c>cassette</c>.
+    ///  (<c>cassette1</c>), as the TI-99/4A's CS1 is, the Adam's first Data Pack drive is <c>dataPack1</c>, and every
+    ///  other machine's player is <c>cassette</c>.
     /// </summary>
     internal string TapeOption => Machine switch
     {
-        "pet" => "cassette1",
+        "pet" or "ti99-4a" => "cassette1",
         "adam" => "dataPack1",
         _ => "cassette",
     };

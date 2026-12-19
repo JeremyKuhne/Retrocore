@@ -593,8 +593,8 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  Writes synthetic dumps to a new temporary folder: the ROM's halves, whose first words are the reset vector and whose word at
-    ///  the entry is <c>JMP $</c>, and three GROMs, each byte its GROM's number and offset.
+    ///  Writes synthetic dumps to a new temporary folder: the ROM's halves, whose first words are the reset vector and
+    ///  whose word at the entry is <c>JMP $</c>, and three GROMs, each byte its GROM's number and offset.
     /// </summary>
     /// <param name="subfolder">
     ///  A folder within the temporary folder to put the dumps in, as MAME's set is unzipped, or null for the temporary

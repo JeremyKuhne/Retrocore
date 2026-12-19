@@ -112,6 +112,8 @@ public sealed partial class DesktopStartMediaTests
         Choice("colecovision", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once");
         Choice("colecovision", StartKind.Cartridge).Detail.Should().NotContain("BASIC");
         Choice("atari800", StartKind.Cartridge).Detail.Should().Be("Plugs it into the left slot in place of BASIC");
+        string? tape = MachineCatalog.Configuration(Machine("ti99-4a"), StartKind.Tape, "prog.wav")["cassette1"]?.GetValue<string>();
+        tape.Should().Be("prog.wav");
         Choice("ti99-4a", StartKind.Tape).Detail.Should().Be("Puts it in CS1, played once the console reads it with the motor on");
         Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it in the cartridge port: a standard .rpk, or a ROM image of up to 8 KB at >6000");
         Choice("alto", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
@@ -355,8 +357,9 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // The ColecoVision, the Adam and the TI-99/4A are built from MAME's dumps, which CI has none of; the debugger tests' synthetic
-            // chips stand in, and for the Lisa too, which could run the SDK's build, to keep its launch quick.
+            // The ColecoVision, the Adam and the TI-99/4A are built from MAME's dumps, which CI has none of; the
+            // debugger tests' synthetic chips stand in, and for the Lisa too, which could run the SDK's build, to keep
+            // its launch quick.
             string? romFolder = family switch
             {
                 "lisa" => LisaDebugTargetTests.RomFolder(),

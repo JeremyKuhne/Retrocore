@@ -346,4 +346,14 @@ public sealed class Basic7DialectTests
     }
 
     private static int Read(byte[] ram, int address) => ram[address] | (ram[address + 1] << 8);
+
+    /// <summary>
+    ///  DO's entries on BASIC 7.0's stack start with its token, which the walks over FOR's and GOSUB's entries step
+    ///  over.
+    /// </summary>
+    [TestMethod]
+    public void DoEntriesStartWithItsToken()
+    {
+        PetBasicDialect.C128.Keywords[PetBasicDialect.Basic7DoToken - BasicDialect.FirstToken].Should().Be("DO");
+    }
 }

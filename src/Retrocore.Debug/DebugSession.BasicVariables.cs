@@ -239,6 +239,9 @@ internal sealed partial class DebugSession
         BasicPointers pointers = Basic.Pointers;
         int start = Word(pointers.ProgramStart);
         int variables = Word(pointers.Variables);
+
+        // BASIC 7.0's program ends at TEXT_TOP in bank 0; its variables, arrays and strings are in bank 1.
+        int end = Basic.VariablesFollowProgram || pointers.ProgramEnd is not int programEnd ? variables : Word(programEnd);
         int arrays = Word(pointers.Arrays);
         int free = Word(pointers.FreeStart);
         int strings = Word(pointers.StringBottom);
@@ -246,7 +249,7 @@ internal sealed partial class DebugSession
         string data = $"${Word(pointers.DataPointer) + 1:X4}";
         return
         [
-            new JsonObject { ["name"] = "Program", ["value"] = Span(start, variables), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Program", ["value"] = Span(start, end), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Variables", ["value"] = Span(variables, arrays), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Arrays", ["value"] = Span(arrays, free), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Free", ["value"] = Span(free, strings), ["variablesReference"] = 0 },

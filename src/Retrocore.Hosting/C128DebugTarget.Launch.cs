@@ -59,6 +59,7 @@ internal sealed partial class C128DebugTarget
         };
 
         target.SetSound(args.String("sound") ?? "speaker");
+        target.SetBasicSymbols(sdk);
 
         // The drives' DOS sources beside the 128's, as the SDK and the repository lay them out, and MAME's drive sets
         // in the folders the 128's dumps are looked for in.

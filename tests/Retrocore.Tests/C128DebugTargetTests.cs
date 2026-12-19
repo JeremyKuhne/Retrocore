@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
@@ -809,6 +810,60 @@ public sealed class C128DebugTargetTests
         finally
         {
             File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    ///  The BASIC thread's addresses come from the SDK's source of BASIC 7.0 for each year's ROMs: statements start at
+    ///  XEQCM, and errors stop where NERROR records them, past READY's way through ERROR. Errors read their messages
+    ///  from BASIC's ROM by number, and BASIC's variables are read from RAM bank 1, but for the common RAM.
+    /// </summary>
+    /// <param name="year">The ROMs' year.</param>
+    [TestMethod]
+    [DataRow(1985)]
+    [DataRow(1986)]
+    public void BasicComesFromItsOwnSource(int year)
+    {
+        using C128DebugTarget target = Launch(new() { ["romYear"] = year, ["sound"] = "off" });
+        target.Basic.Should().BeSameAs(BasicDialect.Basic7);
+        target.HasBasicSource.Should().BeTrue($"C128/Basic7.asm builds BASIC 7.0 for {year}");
+        IReadOnlyDictionary<string, long> symbols = C128SdkModules
+            .AssembleBasicSource(C128SdkModules.RomDirectory, year == 1985 ? 2 : 4)
+            .SymbolsWithHistoricalNames;
+
+        target.Boot(3);
+        target.BasicPagedIn.Should().BeTrue();
+        BasicRom rom = target.BasicRom ?? throw new InvalidOperationException("No BASIC ROM.");
+        rom.Gone.Should().Be((ushort)symbols["XEQCM"]);
+        rom.Error.Should().Be((ushort)(symbols["NERROR"] + 6), "NERROR's STX ERRNUM, past READY's BMI");
+        target.InRom((uint)symbols["CHRGET"]).Should().BeTrue("CHRGET is BASIC's, in common RAM");
+
+        SetX(11);
+        target.BasicError().Should().Be((11, "?SYNTAX ERROR", false));
+        SetX(30);
+        target.BasicError().Message.Should().Be("?BREAK ERROR", "BREAK's NUL and shifted space print nothing");
+        SetX(41);
+        target.BasicError().Message.Should().Be("?FILE READ ERROR", "the last message");
+
+        // Bank 1 above the common RAM, bank 0's below it.
+        Span<byte> ram = target.Machine.Bus.Ram;
+        ram[0x12000] = 0x5A;
+        ram[0x2000] = 0xA5;
+        target.BasicPeekBank(1, 0x2000).Should().Be(0x5A);
+        target.BasicPeek(0x2000).Should().Be(0xA5);
+        ram[0x0300] = 0x33;
+        target.BasicPeekBank(1, 0x0300).Should().Be(0x33, "the bottom 1K is common RAM");
+
+        // C64 mode runs the 64's BASIC, which the BASIC thread does not follow yet.
+        target.Machine.Mmu.WriteIo(5, (byte)(target.Machine.Mmu.ReadIo(5) | C128Mmu.McrC64));
+        target.Basic.Should().BeNull();
+        target.BasicPagedIn.Should().BeFalse();
+
+        void SetX(byte x)
+        {
+            ProcessorRegisters registers = target.Machine.Processor.Registers;
+            registers.X = x;
+            target.Machine.Processor.Registers = registers;
         }
     }
 

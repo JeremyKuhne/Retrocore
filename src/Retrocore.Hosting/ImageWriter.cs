@@ -13,9 +13,11 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   The image is written to <c>.name.guid.saving</c> beside it, flushed, and then replaces the image:
 ///   <see cref="File.Replace(string, string, string?, bool)"/> on Windows, which keeps its attributes and ACLs, and a
-///   rename elsewhere. Every Retrocore host on the PC takes the image's lock in <see cref="LocalData"/> around the
-///   revision check and the replace, so two hosts never interleave them; a program outside Retrocore that writes the
-///   file in that instant can still be overwritten, and the backup then holds what Retrocore read.
+///   rename elsewhere. Every Retrocore host on the PC takes the image's lock in <see cref="LocalData"/>, by the path
+///   <see cref="Resolve"/> gives, around the revision check and the replace, so two hosts writing one path never
+///   interleave them; paths to one file through different linked folders take different locks. A program outside
+///   Retrocore that writes the file in that instant can still be overwritten, and the backup then holds what Retrocore
+///   read.
 ///  </para>
 /// </remarks>
 internal static class ImageWriter
@@ -30,8 +32,8 @@ internal static class ImageWriter
     ///  Writes an image.
     /// </summary>
     /// <param name="path">
-    ///  The image's full path; a link, to the file or to a folder on its way, is followed to its target, so every path
-    ///  to one image takes the same lock and backup.
+    ///  The image's full path; when the file is a link, it is followed to its final target, whose lock and backup
+    ///  the write takes.
     /// </param>
     /// <param name="bytes">The image.</param>
     /// <param name="expected">
@@ -122,13 +124,27 @@ internal static class ImageWriter
     }
 
     /// <summary>
-    ///  Gets the file a path names, with every link on the way followed, to the file and to the folders it is in: so a
-    ///  link into a repository stays a link, and two paths to one image are the same file for its lock and its backup.
+    ///  Gets the file a save writes for a path: the path itself, or, when the file is a link, the file it finally leads
+    ///  to, with the folders on the way to it followed too, so a relative link is read from the folder the link is
+    ///  really in. Links among the folders of a path that is not a link are left as they are.
     /// </summary>
     /// <param name="path">The path.</param>
     /// <returns>The file's full path.</returns>
     /// <exception cref="IOException">The path goes through too many links.</exception>
     internal static string Resolve(string path)
+    {
+        string full = Path.GetFullPath(path);
+        return new FileInfo(full).LinkTarget is null ? full : ResolveFully(full);
+    }
+
+    /// <summary>
+    ///  Gets the file a path names, with every link on the way followed, to the file and to the folders it is in: where
+    ///  the file really is, as a library's read-only check and an output's one-device-per-file check need it.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The file's full path.</returns>
+    /// <exception cref="IOException">The path goes through too many links.</exception>
+    internal static string ResolveFully(string path)
     {
         string current = Path.GetFullPath(path);
         for (int links = 0; links < MaximumLinks; links++)

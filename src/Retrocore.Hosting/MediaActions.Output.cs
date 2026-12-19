@@ -230,7 +230,7 @@ internal static partial class MediaActions
         if (SameFile(path, own)) { return true; }
         try
         {
-            return SameFile(ImageWriter.Resolve(path), ImageWriter.Resolve(own));
+            return SameFile(ImageWriter.ResolveFully(path), ImageWriter.ResolveFully(own));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

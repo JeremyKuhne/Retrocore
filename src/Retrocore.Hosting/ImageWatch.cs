@@ -13,8 +13,8 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   Watching is best effort, so a sweep keeps it whole: it makes again a watcher that could not start or that
-///   failed (a folder deleted and made again, the system out of watches), moves the target's watcher when a link on
-///   the way now leads elsewhere, and checks the image when what it finds of the file (where the path leads, its
+///   failed (a folder deleted and made again, the system out of watches), moves the target's watcher when the image's
+///   link now leads elsewhere, and checks the image when what it finds of the file (where the path leads, its
 ///   length, when it was written and its attributes) differs from the last sweep, which no event may have told.
 ///   Nothing here throws to the <see cref="ImageWatcher"/> thread that sweeps and checks it.
 ///  </para>
@@ -143,7 +143,7 @@ internal sealed class ImageWatch
         ImageWatcher.Wake();
     }
 
-    // Where the path leads, every link followed, or the path itself when that cannot be told.
+    // Where the image's link leads, or the path itself when it is no link or that cannot be told.
     private string Target()
     {
         try

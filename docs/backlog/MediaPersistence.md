@@ -91,7 +91,8 @@ The removals below were waiting for the [Coleco ROM sources](ColecoAdam.md#7-rom
    large images such as 32 MB ProFiles. Guards removed 2026-12-19; replacing the store is still to be judged.
 3. Simplify confirmation in Desktop and VS Code together; keep the mount generation and save hash, and remove
    the older-client capability flag and refusal path. The flag and refusal path removed 2026-12-19, and the TRS-80
-   media commands now go through the Drives view's; the rest of the confirmation work is still to do.
+   media commands now go through the Drives view's. Insert and New Blank Image in both front ends check the machine
+   and mount once, as they act, rather than after every dialog; the host refuses a stale mount by its generation.
 4. Rename an unreadable journal once and report it. Resolve only the final image symlink on save; watch only the
    image's folder. Simplify library path handling and remove the PET tape-skip verification machinery. Keep
    library indexing's cloud-only and junction exclusions.

@@ -7,7 +7,7 @@
 .include <rc.inc>
 
 ;; The bytes the name's buffer takes, its ending 0 included.
-NAME_SIZE = 20
+NAME_SIZE = 12
 
 .section CODE
 
@@ -31,6 +31,8 @@ NAME_SIZE = 20
     bne NextCharacter
 
     Greeted:
+    lda #'!'
+    rc_putchar
     lda #RC_NEWLINE
     rc_putchar
 

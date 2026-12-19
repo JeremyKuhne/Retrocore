@@ -11,8 +11,8 @@
 ;;
 ;; Characters are ASCII. <RC_NEWLINE> ends a line, as the machine ends one. A machine that shows no lowercase letters
 ;; shows them as capitals, and a machine whose keyboard gives capitals alone gives capitals. Only letters are
-;; converted: on the Commodores, the Apple-1 and the Apple II Plus, some of ASCII's other characters from `\`
-;; up show as the machine's own characters for those codes.
+;; converted: on the Commodores, the Apple-1, the Apple II Plus and the Color Computer, some of ASCII's other
+;; characters from `\` up show as the machine's own characters for those codes.
 ;;
 ;; | Macro | What it does |
 ;; | --- | --- |
@@ -22,7 +22,8 @@
 ;; | `rc_cls` | Clears the screen, the cursor at its top left (on the Apple-1 and some CP/M machines, bottom left). |
 ;; | `rc_exit` | Ends the program as its environment ends one. It never comes back to the program. |
 ;;
-;; Each keeps every register but A and the flags: X and Y on the 6502, BC, DE, HL, IX and IY on the Z80.
+;; Each keeps every register but A and the flags: X and Y on the 6502, BC, DE, HL, IX and IY on the Z80, and B, X, Y
+;; and U on the 6809.
 
 .ifndef RC_INC
 
@@ -38,6 +39,8 @@ RC_NEWLINE = $0D
 .include <rc/6502.inc>
 .elseif .defined(RC_CPU_Z80)
 .include <rc/z80.inc>
+.elseif .defined(RC_CPU_6809)
+.include <rc/6809.inc>
 .else
 .error "The SDK's portable macros are not yet built for this target's CPU."
 .endif

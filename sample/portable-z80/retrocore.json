@@ -1,5 +1,5 @@
 // The SDK's portable macros on the Z80: one program, which writes, reads a line and a key, and ends through <rc.inc>,
-// built for each machine the macros serve. `retrocore test` plays tests/echo.transcript on every target whose system
+// built for each machine the macros serve. `retrocore test` plays the transcripts in tests/ on every target whose system
 // it can start: the TRSDOS and CP/M disks are the user's own, so without them those targets build their program alone.
 {
   "sdk": "1",

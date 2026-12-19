@@ -4,6 +4,7 @@
 ;; `rc/z80.inc` includes it inside <Rc> on a `cpm` target. CP/M owns the console, so the routines are the
 ;; environment's, not a machine's: they write and read through the BDOS, which ends a line with a Return and a line
 ;; feed. A line is edited as the CCP edits a command: Backspace or Delete rubs out, Control-X starts the line again.
+;; Keys past the line's room are dropped, unseen, until Return or a line feed, which also ends a line.
 ;; CP/M has no call that clears the screen, so <Clear> writes the terminal's own control where it is known, the
 ;; Kaypro II's, and elsewhere a screen of new lines, which moves the old text off and leaves the cursor at the bottom
 ;; left.
@@ -110,6 +111,26 @@ LineBlock:
     LD DE,LineBlock
     LD C,READ_CONSOLE_BUFFER
     CALL BdosEntry
+
+    ; The BDOS ends the read as soon as the line fills, before its Return: the keys up to the Return are dropped,
+    ; unseen. A line it ended at the Return is shorter than its room, or empty.
+    LD A,[LineBlock + ConsoleBuffer::LENGTH]
+    OR A
+    JR Z,Read
+    LD HL,LineRoom
+    CP [HL]
+    JR C,Read
+
+    NextDropped:
+    LD E,READ_IF_READY
+    LD C,DIRECT_CONSOLE_IO
+    CALL BdosEntry
+    CP RETURN
+    JR Z,Read
+    CP LINE_FEED
+    JR NZ,NextDropped
+
+    Read:
     LD A,RETURN
     CALL WriteCharacter
     LD A,LINE_FEED

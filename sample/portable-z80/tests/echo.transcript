@@ -6,7 +6,7 @@ case: any
 input: keys
 Name?
 > Ada
-Hello, Ada
+Hello, Ada!
 Key?
 > x
 X

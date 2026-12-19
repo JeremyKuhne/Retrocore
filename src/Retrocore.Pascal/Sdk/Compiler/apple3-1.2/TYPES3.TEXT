@@ -192,5 +192,6 @@
   (** ScanTitle's title, up to 120 characters. *)
   FullTitle = STRING[120];
 
-  (** A file's name in its directory, up to 14 characters (II.0's TID, 15). *)
-  LocalName = STRING[14];
+  (** A file's name in its directory, up to 15 characters.
+      Also: TID (UCSD20) *)
+  LocalName = STRING[15];

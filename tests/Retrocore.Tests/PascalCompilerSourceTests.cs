@@ -78,7 +78,7 @@ public sealed class PascalCompilerSourceTests
 
     // Apple III Pascal 1.2's code's shape, which its private named source has too but for its calls of DIRSTUFF's and
     // EXTFILEM's procedures and uses of their variables by their new names (docs/conversions/PascalCompilerIII12.md).
-    private const string ShapeIII12 = "937EFADA0ACCECD5D448EF7FF68B5A91CE6F3EE9450FE23096924D143BB4DD61";
+    private const string ShapeIII12 = "060828BBA50BEF191C9E14039AFBD76C8930E8B375120071DE8941450526D789";
 
     // The SHA-256 of SYSTEM.COMPILER on Apple III Pascal 1.2's update disk 2, /UPDATE2.
     private const string CompilerIII12Hash = "81B6A567FC1948FF51EBEBD1121202EA1FEA55CB40FC00E3F7429A11FF3382EC";

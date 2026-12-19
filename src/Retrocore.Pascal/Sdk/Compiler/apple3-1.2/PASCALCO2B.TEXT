@@ -474,7 +474,7 @@
   END;
 
   (** Compiles with DECLARAT, BODYPART, NUMBER and others resident, for speed
-      without $S+ (III 1.1's COMPILEIT, which took the time, is gone). *)
+      without $S+ (III 1.1's CompileProgram, which took the time, is gone). *)
   PROCEDURE KeepPartsResident;
 
     (** And ROUTINE too, without $S++. *)

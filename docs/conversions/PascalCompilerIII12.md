@@ -30,12 +30,12 @@ where `EXTFILEM.TEXT` and `DIRSTUFF.TEXT`, the interfaces of two system units it
   declares are II.0's SYSCOM, GFILES and USERINFO's fields one by one, and `FileLevel`, SOS's file level, at which it
   opens its files; PASCALCO's parameters are two words it doesn't use, and its buffers are globals. A unit whose
   initialization is empty (`EmptyStartup`) is marked `N` after its interface text in the code file, beside P and L;
-  `UseUnit` reads the mark back and takes the unit's segment (`StartSegment`) out of `UnitsToStart`, so a program
-  that uses it doesn't call it. COMPOPTI keeps `TokenValue` and `TokenConstant` over a part `$IFC` leaves out
-  (`SavedValue`, `SavedConstant`, `Skipping`), and its routines nest. It takes no time: III 1.1's `StartTime` and
-  `CompileProgram`, which took it, are gone, and `KeepPartsResident` and PASCALCO's body call `CompileBlock` themselves.
-  It has no routine view; the `$T` option is set but not read; `CompileSimpleExpression` keeps the sign (`HasSign`)
-  apart from its being minus (`Negated`); and `LibraryName` is a STRING.
+  `UseUnit` reads the mark back and takes the unit's segment (`StartSegment`) out of `UnitsToStart`, so a program that
+  uses it doesn't call it. COMPOPTI keeps `TokenValue` and `TokenConstant` over a part `$IFC` leaves out (`SavedValue`,
+  `SavedConstant`, `Skipping`), and its routines nest. It takes no time: III 1.1's `StartTime` and `CompileProgram`,
+  which took it, are gone, and `KeepPartsResident`, its nested procedures and PASCALCO's body call `CompileBlock`
+  themselves. It has no routine view; the `$T` option is set but not read; `CompileSimpleExpression` keeps the sign
+  (`HasSign`) apart from its being minus (`Negated`); and `LibraryName` is a STRING.
 - **PCIII12-3. The round trip.** As III 1.1's (PCIII11-2), with two units: the interfaces of EXTFILEM and DIRSTUFF are
   compiled first and given to the Compiler as `EXTFILEM.CODE` and `DIRSTUFF.CODE`, which the source's `USES` names. The
   Compiler boots from 1.2's two disks, built as 1.2's update disks say ([Pascal.md](../Pascal.md#apple-iii-pascal-12)).

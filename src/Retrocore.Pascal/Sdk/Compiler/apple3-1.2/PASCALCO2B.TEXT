@@ -12,7 +12,7 @@
         ReadConstant
         CompileBlock
           ForwardUndefined
-        CompileProgram
+        KeepPartsResident
           KeepRoutineResident
             KeepOptionsResident *)
 
@@ -474,8 +474,8 @@
   END;
 
   (** Compiles with DECLARAT, BODYPART, NUMBER and others resident, for speed
-      without $S+. *)
-  PROCEDURE CompileProgram;
+      without $S+ (III 1.1's COMPILEIT, which took the time, is gone). *)
+  PROCEDURE KeepPartsResident;
 
     (** And ROUTINE too, without $S++. *)
     PROCEDURE KeepRoutineResident;
@@ -504,7 +504,7 @@
 BEGIN
   COMPINIT;
   IF NOT Swapping THEN
-    CompileProgram
+    KeepPartsResident
   ELSE
     CompileBlock(BlockStarters + StartersOfStatement - [CaseToken]);
   FINISHUP

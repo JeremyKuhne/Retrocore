@@ -328,7 +328,7 @@
       VAR
         (** The code file's [n] size, from ScanTitle. *)
         CodeSize: INTEGER;
-        (** Where .TEXT, or the colon after the volume, is. *)
+        (** Where .TEXT starts; then the volume's length, before its colon. *)
         Position: INTEGER;
         (** The answer's row. *)
         AnswerRow: INTEGER;

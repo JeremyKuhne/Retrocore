@@ -30,6 +30,12 @@
         FinishSegment
         CompileBlock *)
 
+    (** The Apple the code is for: the compile-time variable APPLE's value as
+        MakeStandardTypes starts, 3 an Apple III or 2 an Apple II (else error
+        276). It sets FileWords, UntypedWords, the p-code version, CLOSE's
+        WPROTECT and UNPROTEC (III), and UnitSums in the segment dictionary
+        (III). *)
+    TargetApple: INTEGER;
     (** The jump table's next entry.
         Also: NEXTJTAB (UCSD20) *)
     NextJumpSlot: INTEGER;

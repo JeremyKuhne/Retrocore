@@ -11,9 +11,8 @@ UNIT EXTFILEM;
 INTRINSIC CODE 62 DATA 63;
 INTERFACE
   VAR
-    (** The unit's data segment's first word, which the Compiler doesn't use:
-        PascalToSos rewrites a title only while it is TRUE; a program reads 1
-        there. *)
+    (** The unit's data segment's first word, which the Compiler doesn't use;
+        a program reads 1 there. *)
     FirstDataWord: INTEGER;
 
   (** The unit's procedure 2, which the Compiler doesn't call: declared so

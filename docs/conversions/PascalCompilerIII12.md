@@ -25,16 +25,17 @@ where `EXTFILEM.TEXT` and `DIRSTUFF.TEXT`, the interfaces of two system units it
   named source compiles to the same segments as Apple's.
 - **PCIII12-2. What III 1.2 changed.** It asks for its files itself: `AskForFiles` asks for the text and the code file
   with DIRSTUFF, opens them, and shows SOS's message for one that won't open (`Opened`); `QuitCompile` stops the
-  Compiler; COMPINIT asks for the listing file the same way. Unless the work file is SYSTEM.WRK.CODE, it sets the work
-  file to the code file it writes. So the system's globals it declares are II.0's SYSCOM, GFILES and USERINFO's fields
-  one by one, and `FileLevel`, SOS's file level, at which it opens its files; PASCALCO's parameters are two words it
-  doesn't use, and its buffers are globals. A used unit's initialization is called only for a unit with code
-  (`UnitsToStart`), which `N` after its name in `USES` leaves out (`StartSegment`), and a unit whose body has no code
-  (`EmptyStartup`) is marked N in its interface text. COMPOPTI keeps `TokenValue` and `TokenConstant` over a part
-  `$IFC` leaves out (`SavedValue`, `SavedConstant`, `Skipping`), and its routines nest. It takes no time (III 1.1's
-  `StartTime`), has no `KeepPartsResident` (`CompileProgram` holds its wrappers) and no routine view; the `$T` option is
-  set but not read; `CompileSimpleExpression` keeps the sign (`HasSign`) apart from its being minus (`Negated`); and
-  `LibraryName` is a STRING.
+  Compiler; COMPINIT asks for the listing file the same way. Unless the work code file is SYSTEM.WRK.CODE, it sets the
+  work code file to the code file it writes (`CodeVolume`, `CodeName`, `CodeDirectories`). So the system's globals it
+  declares are II.0's SYSCOM, GFILES and USERINFO's fields one by one, and `FileLevel`, SOS's file level, at which it
+  opens its files; PASCALCO's parameters are two words it doesn't use, and its buffers are globals. A unit whose
+  initialization is empty (`EmptyStartup`) is marked `N` after its interface text in the code file, beside P and L;
+  `UseUnit` reads the mark back and takes the unit's segment (`StartSegment`) out of `UnitsToStart`, so a program
+  that uses it doesn't call it. COMPOPTI keeps `TokenValue` and `TokenConstant` over a part `$IFC` leaves out
+  (`SavedValue`, `SavedConstant`, `Skipping`), and its routines nest. It takes no time: III 1.1's `StartTime` and
+  `CompileProgram`, which took it, are gone, and `KeepPartsResident` and PASCALCO's body call `CompileBlock` themselves.
+  It has no routine view; the `$T` option is set but not read; `CompileSimpleExpression` keeps the sign (`HasSign`)
+  apart from its being minus (`Negated`); and `LibraryName` is a STRING.
 - **PCIII12-3. The round trip.** As III 1.1's (PCIII11-2), with two units: the interfaces of EXTFILEM and DIRSTUFF are
   compiled first and given to the Compiler as `EXTFILEM.CODE` and `DIRSTUFF.CODE`, which the source's `USES` names. The
   Compiler boots from 1.2's two disks, built as 1.2's update disks say ([Pascal.md](../Pascal.md#apple-iii-pascal-12)).
@@ -60,7 +61,7 @@ where `EXTFILEM.TEXT` and `DIRSTUFF.TEXT`, the interfaces of two system units it
   but for the units' names, whose uses the shape reads by their text, as it can't see into a unit; the round trip gives
   the same result. The files are III 1.1's, split by size.
 - **PCIII12-6. The docs.** A doc is III 1.1's where the code is the same: of the 1,256 declarations in the Compiler's
-  folder with a doc comment, counted by Retrocore's model of the source, 1,170 have word for word III 1.1's doc for the
+  folder with a doc comment, counted by Retrocore's model of the source, 1,171 have word for word III 1.1's doc for the
   declaration of the same name in the same routines. The others say what III 1.2's code does, checked against it, or
   name III 1.2 where III 1.1's named III 1.1.
 - **PCIII12-7. The system's globals.** III 1.2's own `System/apple3-1.2/SYSGLOBALS.TEXT`. Its globals are II.0's SYSCOM,

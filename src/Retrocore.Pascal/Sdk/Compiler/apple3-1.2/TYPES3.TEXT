@@ -1,7 +1,7 @@
 (** TYPES3.TEXT: part 3 of 3 of TYPES: the compile-time variables, the buffers
-    for code, source, errors and the listing, a word's bytes, a library's tables
-    and information words, spare words, a set of segment kinds, case labels,
-    marks, and a string constant's characters.
+    for errors and the listing, a word's bytes, a library's tables and
+    information words, spare words, a set of segment kinds, case labels, marks,
+    a string constant's characters, and a file title's parts.
 
     Included by COMPILER.TEXT after TYPES2.TEXT and before SYSGLOBALS.TEXT. *)
 

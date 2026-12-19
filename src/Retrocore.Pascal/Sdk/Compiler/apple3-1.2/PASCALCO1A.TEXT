@@ -348,7 +348,8 @@ SEGMENT PROCEDURE PASCALCO(UnusedTwo: INTEGER; UnusedOne: INTEGER);
         dictionary. *)
     LibrarySegments: SegmentNumbers;
     (** The used units whose initialization the program calls, by segment:
-        each unit with code, unless its USES gives N after it. *)
+        those III 1.1 calls (kinds 3, 5 and 6), less a unit whose interface
+        text is marked N. *)
     UnitsToStart: UnitStartSet;
     (** The body just compiled has no code of its own; for a unit's, UNITPART
         marks the code file's interface text N, beside P and L. *)
@@ -384,9 +385,3 @@ SEGMENT PROCEDURE PASCALCO(UnusedTwo: INTEGER; UnusedOne: INTEGER);
     (** An untyped file's words: 550 for an Apple III's code, 40 for an Apple
         II's (TargetApple) (II.0: NILFILESIZE, the constant 40). *)
     UntypedWords: INTEGER;
-    (** The Apple the code is for: the compile-time variable APPLE's value as
-        MakeStandardTypes starts, 3 an Apple III or 2 an Apple II (else error
-        276). It sets FileWords, UntypedWords, the p-code version, CLOSE's
-        WPROTECT and UNPROTEC (III), and UnitSums in the segment dictionary
-        (III). *)
-    TargetApple: INTEGER;

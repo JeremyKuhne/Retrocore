@@ -537,8 +537,9 @@
         Also: USESDECLARATION (UCSD20) *)
     PROCEDURE DeclareUses;
       VAR
-        (** The name is in UsedUnits: its unit's interface is being compiled. *)
-        BeingUsed: BOOLEAN;
+        (** The unit a used interface names is already in UsedUnits; if not,
+            error 188 unless AllowUnitFiles. *)
+        AlreadyUsed: BOOLEAN;
         (** UCSD Pascal II.0 calls it LCP (UCSD20). *)
         Listed: SymbolLink;
         (** The library's segment dictionary: blocks and lengths. *)
@@ -582,8 +583,9 @@
           MoreSpareWords: FiveSpareWords;
           (** A letter of the unit's name, summed into UnitSums. *)
           NameLetter: INTEGER;
-          (** The unit's segment when its initialization is called, which N
-              takes out of UnitsToStart; 0 for none. *)
+          (** The unit's segment when its initialization is called, which an
+              N after its interface text takes out of UnitsToStart; 0 for
+              none. *)
           StartSegment: INTEGER;
 
         (** Finds a unit's interface text: in CompiledUnits, compiled in this

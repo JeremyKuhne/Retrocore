@@ -30,7 +30,7 @@ renamed here, and the names of the system units' interfaces, for [PascalCompiler
 | `INITSEGS`, `UNITSEGS` | `UnitsToStart`, `UnitStartSet` | the used units whose initialization is called, by segment, and their type |
 | `USEUNIT.INITSEG` | `StartSegment` | the used unit's segment, when its initialization is called |
 | `NOINIT` | `EmptyStartup` | the body just compiled has no code |
-| `USESDECLARATION.INUSING` | `BeingUsed` | the unit's interface is being compiled |
+| `USESDECLARATION.INUSING` | `AlreadyUsed` | the unit a used interface names is already in `UsedUnits` |
 | `SKIPPING` | `Skipping` | COMPOPTI reads through a part `$IFC` leaves out |
 | `COMPOPTI.SAVEVAL`, `SAVECONST` | `SavedValue`, `SavedConstant` | `TokenValue` and `TokenConstant` before that part |
 | `COMPINIT.LISTROW`, `LISTCOL`, `LISTERR`, `LISTKEY`, `LISTANSW`, `LISTMSG` | `PromptRow`, `PromptColumn`, `ListingError`, `ErrorKey`, `ListingAnswer`, `ErrorMessage` | the listing file's prompt |

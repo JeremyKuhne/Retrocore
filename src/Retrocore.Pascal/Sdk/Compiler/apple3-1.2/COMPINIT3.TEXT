@@ -6,8 +6,8 @@
             Opened *)
 
       (** Whether the file opened; if not, shows SOS's message and waits for
-          space or escape (which stops the Compiler); if so, shows its title
-          at the answer. *)
+          space, RETURN or escape (which stops the Compiler); if so, shows
+          its title at the answer. *)
       FUNCTION Opened(VAR Title: STRING): BOOLEAN;
         VAR
           (** The IORESULT. *)
@@ -118,13 +118,13 @@
         END;
         OpenFile(SystemCodeFile^, CodeTitle, 0, NIL)
       UNTIL Opened(CodeTitle);
-      IF WorkName <> 'SYSTEM.WRK.CODE' THEN
+      IF CodeName <> 'SYSTEM.WRK.CODE' THEN
       BEGIN
-        ScanResult := ScanTitle(CodeTitle, OpenTitle, WorkName, CodeSize,
+        ScanResult := ScanTitle(CodeTitle, OpenTitle, CodeName, CodeSize,
             CodeKind);
         Position := SCAN(LENGTH(OpenTitle), = ':', OpenTitle[1]);
-        WorkVolume := COPY(OpenTitle, 1, Position);
-        WorkDirectories := COPY(OpenTitle, Position + 2, LENGTH(OpenTitle) -
+        CodeVolume := COPY(OpenTitle, 1, Position);
+        CodeDirectories := COPY(OpenTitle, Position + 2, LENGTH(OpenTitle) -
             (Position + 1))
       END;
       SetFileLevel(FileLevel + 1)

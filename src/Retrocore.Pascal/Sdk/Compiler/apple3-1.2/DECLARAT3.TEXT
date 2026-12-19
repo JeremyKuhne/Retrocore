@@ -274,13 +274,13 @@
           IF ReadingInterface THEN
           BEGIN
             Listed.Entry := UsedUnits.Entry;
-            BeingUsed := FALSE;
-            WHILE (Listed.Entry <> NIL) AND NOT BeingUsed DO
+            AlreadyUsed := FALSE;
+            WHILE (Listed.Entry <> NIL) AND NOT AlreadyUsed DO
               IF Listed.Entry^.Name = TokenName THEN
-                BeingUsed := TRUE
+                AlreadyUsed := TRUE
               ELSE
                 Listed.Entry := Listed.Entry^.Next.Entry;
-            IF NOT BeingUsed THEN
+            IF NOT AlreadyUsed THEN
               IF NOT AllowUnitFiles THEN
                 Error(188)
           END

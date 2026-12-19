@@ -87,37 +87,41 @@ VAR
   HaveCodeFile: INTEGER;
 
   (** There is a work text, which the Compiler compiles without asking; it
-      clears it when the text won't open.
+      clears it when the text or the code file won't open.
       Also: GOTSYM (UCSD20) *)
   HaveWorkText: BOOLEAN;
-  (** The work file's volume: the Compiler sets it to the code file's.
-      Also: WORKVID (UCSD20) *)
-  WorkVolume: STRING[15];
+
+  (** The work code file's volume: the Compiler sets it to the code file's,
+      unless the work code file is SYSTEM.WRK.CODE.
+      Also: CODEVID (UCSD20) *)
+  CodeVolume: STRING[15];
   (** The work text's volume.
       Also: SYMVID (UCSD20) *)
   TextVolume: STRING[15];
-  (** The work code file's volume, which the Compiler does not use.
-      Also: CODEVID (UCSD20) *)
-  CodeVolume: VolumeWords;
+  (** The work file's volume, which the Compiler does not use.
+      Also: WORKVID (UCSD20) *)
+  WorkVolume: VolumeWords;
 
-  (** The work file's name: SYSTEM.WRK.CODE, or the code file's that the
+  (** The work code file's name: SYSTEM.WRK.CODE, or the code file's that the
       Compiler sets.
-      Also: WORKTID (UCSD20) *)
-  WorkName: LocalName;
+      Also: CODETID (UCSD20) *)
+  CodeName: LocalName;
   (** The work text's name.
       Also: SYMTID (UCSD20) *)
   TextName: STRING[15];
-  (** The work code file's name, which the Compiler does not use.
-      Also: CODETID (UCSD20) *)
-  CodeName: NameWords;
-  (** The work file's directories: the Compiler sets them to the code file's. *)
-  WorkDirectories: STRING[48];
+  (** The work file's name, which the Compiler does not use.
+      Also: WORKTID (UCSD20) *)
+  WorkName: NameWords;
+
+  (** The work code file's directories: the Compiler sets them to the code
+      file's, with its volume. *)
+  CodeDirectories: STRING[48];
   (** The work text's directories, between TextVolume and TextName. *)
   TextDirectories: STRING[48];
 
-  (** The work code file's directories, and the system's globals after them
-      to PowersOfTen, which the Compiler does not read. *)
-  CodeDirectories: DirectoryWords;
+  (** The work file's directories, and the system's globals after them to
+      PowersOfTen, which the Compiler does not read. *)
+  WorkDirectories: DirectoryWords;
   (** The system's powers of ten, 1 to 10000, which PutNumber reads as
       PowersOfTen[1..4].
       Also: IPOT (UCSD20) *)
@@ -154,9 +158,10 @@ PROCEDURE GetComponent; FORWARD;
 PROCEDURE PutComponent; FORWARD;
 
 (** The system's procedure 9 here (43 in Apple Pascal 1.3), not II.0's
-    COMMAND: called with a file title, 1 and the title's longest length, 80,
-    before the title is opened (COMPINIT's listing file, $I, $L). What it
-    does to the title is the system's; the name is a guess from those uses. *)
+    COMMAND: called with a file title, 1 (0 for the code file) and the
+    title's longest length, 80, before the title is opened (AskForFiles's
+    text and code file, COMPINIT's listing file, $I, $L). What it does to the
+    title is the system's; the name is a guess from those uses. *)
 PROCEDURE PrepareTitle(VAR Title: STRING; Start: INTEGER; MaximumLength:
     INTEGER); FORWARD;
 

@@ -88,7 +88,7 @@
           LeftOperand: OperandEntry;
           (** UCSD Pascal II.0 calls it LOP (UCSD20). *)
           SumOperator: INTEGER;
-          (** The sign is -: HasSign's term is negated. *)
+          (** The sign is minus (set only with HasSign). *)
           Negated: BOOLEAN;
           (** It starts with a sign.
               Also: SIGNED (UCSD20) *)

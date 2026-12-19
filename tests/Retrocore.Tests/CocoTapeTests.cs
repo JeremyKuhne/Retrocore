@@ -62,8 +62,9 @@ public class CocoTapeTests
     }
 
     /// <summary>
-    ///  A BASIC program's name block is type 0 with its flags and addresses 0, as CSAVE writes it, and its data the
-    ///  program's bytes; a tape of several files, one after another, reads back file by file.
+    ///  A BASIC program's name block is type 0 with its flags 0, as CSAVE writes it, and its addresses 0, which CSAVE
+    ///  leaves as they were, and its data the program's bytes; a tape of several files, one after another, reads back
+    ///  file by file.
     /// </summary>
     [TestMethod]
     public void WritesBasicProgramsAndReadsEveryFile()

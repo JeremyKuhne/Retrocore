@@ -48,8 +48,8 @@ public static class Ti99CartridgePackage
     /// <param name="bytes">The package's bytes.</param>
     /// <returns>The cartridge.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The package is not a ZIP with a layout, the layout is malformed or names a missing dump, or its board isn't
-    ///  one read yet.
+    ///  The package is not a ZIP with a layout, the layout is malformed or names a missing dump, a dump is larger
+    ///  than its space, or its board isn't one read yet.
     /// </exception>
     public static Ti99Cartridge Read(byte[] bytes)
     {

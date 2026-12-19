@@ -90,7 +90,7 @@ internal sealed partial class Ti99DebugTarget
         }
         catch (InvalidDataException exception)
         {
-            string files = path is null ? $"GROMs {groms}" : groms is null || package ? path : $"{path} with {groms}";
+            string files = path is null ? $"GROMs {groms}" : groms is null ? path : $"{path} with {groms}";
             throw new ArgumentException($"The cartridge {files} cannot be loaded: {exception.Message}", exception);
         }
     }

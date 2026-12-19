@@ -91,7 +91,7 @@ public class Ti99CartridgePackageTests
     ///  A dump whose package declares a size within the limit, but holds more, is refused.
     /// </summary>
     [TestMethod]
-    public void RefusesAFileLargerThanItsDeclaredSize()
+    public void RefusesAFileWhoseHeaderUnderstatesItsSize()
     {
         byte[] package = Package(
             Layout("standard", ("g", "g.bin", "grom_socket")),

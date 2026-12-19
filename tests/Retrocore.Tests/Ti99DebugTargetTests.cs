@@ -292,13 +292,13 @@ public class Ti99DebugTargetTests
             string message = oversized.Should().Throw<ArgumentException>().Which.Message;
             message.Should().Match("*big.bin cannot be loaded*8 KB*");
             message.Should().NotContain("Parameter");
+            File.WriteAllBytes(big, new byte[0xA001]);
             Action gromsOnly = () => Ti99DebugTarget.Launch(new()
             {
                 ["romDirectory"] = folder,
                 ["cartridgeGroms"] = big
             });
 
-            File.WriteAllBytes(big, new byte[0xA001]);
             gromsOnly.Should().Throw<ArgumentException>()
                 .WithMessage("*cartridge GROMs *big.bin cannot be loaded*5 GROMs*");
         }

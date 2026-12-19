@@ -152,6 +152,59 @@ public sealed class Adam6801ThreadTests
         (z80["stackFrames"] as JsonArray ?? []).Should().NotBeEmpty();
     }
 
+    /// <summary>
+    ///  Stepping over from a breakpoint where the 6801 then takes an interrupt runs the handler and the instruction at
+    ///  the breakpoint, stopping at the next line: the handler's return comes back to a boundary already met, so the
+    ///  breakpoint there does not stop the step again.
+    /// </summary>
+    [TestMethod]
+    [Timeout(120000)]
+    public void SteppingOverFromABreakpointRunsAnInterruptTakenThere()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new()
+        {
+            ["machine"] = "adam",
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs,
+            ["stopOnEntry"] = true,
+            ["sound"] = "off"
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped");
+        const int Keyboard = 5;
+
+        // From power on, with nothing pressed, the machine runs the same way each time: the keyboard's timer interrupt
+        // (TICK) is taken at the call to GET_KEY on the third time round the main loop, and at others later.
+        string path = Path.Join(Inputs, "Keyboard.asm");
+        string[] lines = File.ReadAllLines(path);
+        int call = Array.FindIndex(lines, line => line.Trim() == "JSR GET_KEY") + 1;
+        call.Should().BeGreaterThan(0);
+        JsonObject set = client.Request("setBreakpoints", new()
+        {
+            ["source"] = new JsonObject { ["path"] = path },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = call })
+        });
+
+        (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>() ?? false).Should().BeTrue();
+
+        for (int round = 0; round < 8; round++)
+        {
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stopped = client.Event("stopped");
+            (stopped.Int("threadId") ?? 0).Should().Be(Keyboard, $"round {round}");
+            (stopped.String("reason") ?? "").Should().Be("breakpoint", $"round {round}");
+            TopFrame(client, Keyboard).Int("line").Should().Be(call, $"round {round}");
+
+            client.Request("next", new() { ["threadId"] = Keyboard });
+            stopped = client.Event("stopped");
+            (stopped.String("reason") ?? "").Should().Be("step", $"round {round}");
+            TopFrame(client, Keyboard).Int("line").Should().Be(call + 1, $"round {round}");
+        }
+    }
+
     // The top frame of a thread's stack.
     private static JsonObject TopFrame(DapTestClient client, int thread) =>
         (client.Request("stackTrace", new() { ["threadId"] = thread })["stackFrames"] as JsonArray ?? [])

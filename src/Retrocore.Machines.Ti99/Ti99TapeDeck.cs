@@ -13,8 +13,9 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A recording plays through the cassette input's comparator (<see cref="WaveTape.Levels"/>), so the console's own
-///   routine times the signal, as it would a real tape's. Recording keeps the tape output's level at
+///   A recording plays through a cassette input's coupling and comparator (<see cref="WaveTape.Levels"/>, the Color
+///   Computer's circuit, which stands in for the TI's: both pass the tape's edges and switch on them), so the
+///   console's own routine times the signal, as it would a real tape's. Recording keeps the tape output's level at
 ///   <see cref="RecordingRate"/> samples a second, a square wave at half scale either way.
 ///  </para>
 /// </remarks>

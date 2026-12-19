@@ -84,10 +84,10 @@ public class Ti99CassetteTests
             cassette.Heard.Should().Be(cassette.Input ? 0.25f : -0.25f);
         }
 
-        // The comparator passes the edges, a millisecond (100 steps) apart, to within a sample (68 clocks) either way,
-        // after the first, which the coupling capacitor's settling may move.
+        // The comparator passes the edges, a millisecond (100 steps) apart, to within a sample (68 clocks) and the
+        // step it lands in either way, after the first, which the coupling capacitor's settling may move.
         List<int> edges = [.. Enumerable.Range(1, levels.Count - 1).Where(i => levels[i] != levels[i - 1])];
-        edges.Count.Should().BeGreaterThanOrEqualTo(15);
+        edges.Count.Should().BeInRange(16, 18, "about 18 edges play in 18 ms");
         for (int i = 2; i < edges.Count; i++)
         {
             (edges[i] - edges[i - 1]).Should().BeInRange(97, 103);

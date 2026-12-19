@@ -34,7 +34,7 @@ writeFileSync(file, [
 ].join("\n"));
 
 async function session(romYear) {
-    const { request, event, fail, close, failure } = startDap(root);
+    const { request, event, events, fail, close, failure } = startDap(root);
     const timeout = setTimeout(() => fail(new Error(`C128 BASIC DAP (${romYear}) timed out.`)), 180000);
     const basicThread = async () => (await request("threads")).threads.find(thread => thread.name === "BASIC").id;
     const stopped = async reason => {
@@ -48,8 +48,11 @@ async function session(romYear) {
         await request("launch", { machine: "c128", romYear, sdkRoms, sound: "off", basic: file, stopOnEntry: true, speed: "max" });
         await request("configurationDone");
 
-        // The BASIC thread, stopped on the first statement, in the file's own line.
+        // The BASIC thread, stopped on the first statement, in the file's own line, with BASIC's exception filters.
         await stopped("entry");
+        const filters = events.filter(message => message.event === "capabilities").at(-1)
+            .body.capabilities.exceptionBreakpointFilters.map(filter => filter.filter);
+        for (const filter of ["basicErrors", "basicHandledErrors", "basicStop"]) assert.ok(filters.includes(filter), filters.join());
         const basic = await basicThread();
         const frames = async () => (await request("stackTrace", { threadId: basic })).stackFrames;
         let top = (await frames())[0];

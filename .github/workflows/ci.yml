@@ -150,12 +150,13 @@ jobs:
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
 
-      # A BASIC program on each Apple II's DOS 3.3 disk loads and calls the routine the project assembles.
+      # A BASIC program on each Apple II's DOS 3.3 disk, and the IIe's ProDOS disk, loads and calls the routine the
+      # project assembles. ProDOS 2.4.3 is not here: apple2-iie-prodos builds its program alone, and is skipped.
       - name: Build the BASIC menu sample and play its transcript
         working-directory: Retrocore/sample/basic-menu
         run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test --allow-missing-media
 
       - name: Debug adapter tests
         run: |

@@ -24,10 +24,11 @@
     $ELSEC, $ENDC), options by name, the target Apple (TargetApple), the
     unit checks in the segment dictionary (UnitSums), and NUMBER, a segment
     for numbers alone. The names are 1.3's for what both have. Apple III
-    Pascal 1.2 asks for the text, the code file and the listing file with
-    DIRSTUFF and EXTFILEM (AskForFiles), sets the work code file to the code
-    file it writes unless that is SYSTEM.WRK.CODE, and marks a unit whose
-    initialization is empty N, so that a program using it skips it.
+    Pascal 1.2 asks for the text and the code file (AskForFiles) and the
+    listing file with DIRSTUFF and EXTFILEM; unless the work code file is
+    SYSTEM.WRK.CODE already, sets it to the code file it writes; and marks a
+    unit whose initialization is empty N, so that a program using it skips
+    it.
 
     Building: the source is too long for a floppy disk. Put the files on a
     hard disk's volume, name the volume in each directive here

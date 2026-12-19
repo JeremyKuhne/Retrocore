@@ -50,8 +50,8 @@ VAR
       Also: GFILES (UCSD20) *)
   SystemFiles: FileTable;
 
-  (** The work code file the Compiler writes, which AskForFiles opens and
-      PASCALCO copies to WorkCodeFile.
+  (** The code file the Compiler writes, which AskForFiles opens and PASCALCO
+      copies to WorkCodeFile.
 
       UCSD Pascal II.0 calls it WORKCODE (UCSD20). *)
   SystemCodeFile: FileReference;
@@ -80,9 +80,7 @@ VAR
       above 400 whatever key ends the wait.
       Also: ALTMODE (UCSD20) *)
   EscapeKey: CHAR;
-
-  (** There is a work code file; the system sets it after a compile, and the
-      Compiler does not use it.
+  (** There is a work code file, which the Compiler does not use.
       Also: GOTCODE (UCSD20) *)
   HaveCodeFile: INTEGER;
 

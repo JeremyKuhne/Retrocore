@@ -61,7 +61,7 @@ where `EXTFILEM.TEXT` and `DIRSTUFF.TEXT`, the interfaces of two system units it
   but for the units' names, whose uses the shape reads by their text, as it can't see into a unit; the round trip gives
   the same result. The files are III 1.1's, split by size.
 - **PCIII12-6. The docs.** A doc is III 1.1's where the code is the same: of the 1,256 declarations in the Compiler's
-  folder with a doc comment, counted by Retrocore's model of the source, 1,171 have word for word III 1.1's doc for the
+  folder with a doc comment, counted by Retrocore's model of the source, 1,170 have word for word III 1.1's doc for the
   declaration of the same name in the same routines. The others say what III 1.2's code does, checked against it, or
   name III 1.2 where III 1.1's named III 1.1.
 - **PCIII12-7. The system's globals.** III 1.2's own `System/apple3-1.2/SYSGLOBALS.TEXT`. Its globals are II.0's SYSCOM,

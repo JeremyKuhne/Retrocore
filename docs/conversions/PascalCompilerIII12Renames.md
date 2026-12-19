@@ -15,7 +15,7 @@ renamed here, and the names of the system units' interfaces, for [PascalCompiler
 | `SYSCOMREC`, `SCWORDS`, `SCLOW`, `ESCAPE` | `CommonArea`, `AreaWords`, `LowByte`, `Escape` | the system's communication area, of which the Compiler reads only word 44's high byte, the escape key |
 | `SYSCOMPTR`, `SYSCOM` | `ToCommonArea`, `SystemArea` | the pointer to it, and the system's global that holds it |
 | `GFILEWORDS`, `GFILES` | `FileTable`, `SystemFiles` | the system's six standard files, which the Compiler doesn't use |
-| `SYSCODE`, `SYSSYM` | `SystemCodeFile`, `SystemTextFile` | the work code file and the source, as the system holds them |
+| `SYSCODE`, `SYSSYM` | `SystemCodeFile`, `SystemTextFile` | the code file the Compiler writes and the source, as the system holds them |
 | `WORKCODE`, `WORKSYM` | `WorkCodeFile`, `WorkTextFile` | PASCALCO's copies of them, III 1.1's names for the system's |
 | `GOTCODE`, `GOTSYM` | `HaveCodeFile`, `HaveWorkText` | there is a work code file, a work text |
 | `WORKVID`, `SYMVID`, `CODEVID`, `VIDWORDS` | `WorkVolume`, `TextVolume`, `CodeVolume`, `VolumeWords` | the work file's, the work text's and the work code file's volumes |

@@ -13,8 +13,9 @@
 
   (*$NS 7*)  (* The next segment is numbered 7. *)
   (** Starts the Compiler: starts conditional compilation, sets the options
-      and the symbol sets, asks for the listing file, enters the standard
-      types and names, and reads the PROGRAM heading. *)
+      and the symbol sets, asks for the text and the code file (AskForFiles)
+      and the listing file, enters the standard types and names, and reads
+      the PROGRAM heading. *)
   SEGMENT PROCEDURE COMPINIT;
     VAR
       (** The next name in NamesBuffer. *)

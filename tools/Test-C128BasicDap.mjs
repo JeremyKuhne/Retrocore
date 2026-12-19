@@ -8,7 +8,8 @@
 // stopping on its first statement; stepping through colons; a breakpoint inside a GOSUB inside a FOR inside a DO, with
 // the GOSUB's frame below it; the variables, which BASIC 7.0 keeps in RAM bank 1, and the FOR loop past the DO entry;
 // the program in memory read and written as text; an error with BASIC's message, found by number, with the stack as
-// the statement began, and one a TRAP takes; STOP, END and the RUN/STOP key; and a statement started once though an interrupt returns to XEQCM.
+// the statement began, and one a TRAP takes; STOP, END and the RUN/STOP key; a statement started once though an
+// interrupt returns to XEQCM; and, after GO64, the 64's BASIC, with an error inside a GOSUB.
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";
@@ -154,6 +155,25 @@ async function session(romYear) {
         const hits = (await request("retro/breakpoints")).breakpoints.map(breakpoint => breakpoint.hits);
         assert.equal(hits[0], 2000, `each pass is one hit: ${JSON.stringify(hits)}`);
 
+        // After GO64 the BASIC thread follows the 64's BASIC: its program, its errors, and GOSUB's entries on the
+        // 8502's stack.
+        await request("setBreakpoints", { source: { path: document }, breakpoints: [] });
+        await request("continue", { threadId: 1 });
+        for (const key of "GO64\rY\r") await request("retro/key", { code: key.charCodeAt(0) });
+        for (;;) {
+            const frame = await event("retro/frame");
+            const rows = frame.rows.map(row => row.trimEnd());
+            if (rows.some(row => row.includes("COMMODORE 64 BASIC V2")) && rows.includes("READY.")) break;
+        }
+
+        assert.equal((await request("retro/basic/program")).dialect, "cbmbasic", "the 64's BASIC after GO64");
+        await request("setExceptionBreakpoints", { filters: ["basicErrors"] });
+        assert.equal((await request("retro/basic/write", { text: "10 GOSUB 20\n20 PRINT 1/0\n" })).success, true);
+        for (const key of "RUN\r") await request("retro/key", { code: key.charCodeAt(0) });
+        error = await stopped("exception");
+        assert.match(error.description, /^\?DIVISION BY ZERO ERROR in 20/);
+        assert.deepEqual((await frames()).map(frame => frame.name), ["20: PRINT 1/0", "10: GOSUB 20 (GOSUB)"]);
+
         await request("disconnect", {});
     } finally {
         clearTimeout(timeout);
@@ -166,7 +186,7 @@ async function session(romYear) {
 try {
     await session(1986);
     await session(1985);
-    console.log("C128 BASIC DAP passed for both years' ROMs: stops on entry, steps through colons, stops in a GOSUB inside FOR and DO with its caller below, shows bank 1's variables and the FOR loop, reads and writes the program, stops on an error with BASIC's message, on one a TRAP takes, on STOP, END and RUN/STOP, and starts no statement twice for an interrupt.");
+    console.log("C128 BASIC DAP passed for both years' ROMs: stops on entry, steps through colons, stops in a GOSUB inside FOR and DO with its caller below, shows bank 1's variables and the FOR loop, reads and writes the program, stops on an error with BASIC's message, on one a TRAP takes, on STOP, END and RUN/STOP, starts no statement twice for an interrupt, and follows the 64's BASIC after GO64.");
 } finally {
     unlinkSync(file);
 }

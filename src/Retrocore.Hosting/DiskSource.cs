@@ -27,7 +27,7 @@ internal sealed record DiskSource(Guid Id, string Path, IImageCodec? Codec, File
     internal ImageCheck Check { get; set; } = new(Baseline, ImageCheck.IsReadOnly(Path));
 
     /// <summary>
-    ///  Gets or sets whether the image is in a read-only library, or a link on its way leads into one: read when the
+    ///  Gets or sets whether the image is in a read-only library, or its own link leads into one: read when the
     ///  source is made, as the disk is read or saved, so a drive's state reads no file, and set again when a save is
     ///  refused for a library marked read-only since.
     /// </summary>

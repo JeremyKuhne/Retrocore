@@ -400,7 +400,7 @@ What a person decides on comes back as an answer beside the devices, not as an e
 | `changed` | An `eject`, an `insert` or `createBlank` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
 | `conflict` | The file at `path` is not the revision expected: it changed or went since the disk was read from it, or one is there that the person did not agree to replace (`baseline`, null for a save to another path, and `current`, null for no file: `length`, `written`, `sha256`) | Sends the save again with `overwrite.sha256` set to `current`'s and the `generation`, or saves as a new image |
 | `losses` | The image's `format` cannot hold all of the disk (`losses`) | Sends the save again with `acceptLosses: true` and the `generation`, and the disk stays changed, or saves as a new image |
-| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or linked into one, or a new one asked for in it), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
+| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or whose own link leads into one, or a new one asked for in it), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
 
 Every answer gives the mount `generation` it is about (a number no other mount in the host has had, even in a drive
 whose card was put back in), and an answer holds only for that mount: a request whose `generation` is not the drive's
@@ -408,10 +408,11 @@ mount now is refused, and `discards` lets go only of the mounts it lists, so a q
 went in never saves or lets go of the new one. `discard: true` lets every changed disk the action takes out go. A
 drive's `media` also gives its `medium` id, mount `generation`, `version`, and `source`: `kind` `image` with its `path`,
 or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read, `cache` for one under
-`RETROCORE_CACHE`, `library` for one in a read-only library or linked into one when the disk was read or last saved, or
-once a save was refused for it, or `file` for a file marked read-only, else null; and `stale`, true once the file
-changed or went since the disk matched it, with its `baseline` revision and the `current` one (null for no file). The
-host watches each image a disk came from, and sends `retro/devices` when one changes, even while the machine is stopped.
+`RETROCORE_CACHE`, `library` for one in a read-only library or whose own link leads into one when the disk was read or
+last saved, or once a save was refused for it, or `file` for a file marked read-only, else null; and `stale`, true once
+the file changed or went since the disk matched it, with its `baseline` revision and the `current` one (null for no
+file). The host watches each image a disk came from, and sends `retro/devices` when one changes, even while the machine
+is stopped.
 
 A medium slot also gives its current `mountGeneration` at the device level, even while empty. Actions chosen after a
 dialog can send it to ensure the slot still has the same contents (or is still empty); `generation` continues to name a

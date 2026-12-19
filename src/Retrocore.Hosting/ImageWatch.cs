@@ -55,7 +55,7 @@ internal sealed class ImageWatch
     internal string Path { get; }
 
     /// <summary>
-    ///  Makes again what failed or no longer fits, and checks the image if it changed unseen.
+    ///  Makes the watcher again if it failed, and checks the image if it changed unseen.
     /// </summary>
     /// <param name="check">Whether a change found is checked; false to only take note of the file as it is.</param>
     internal void Sweep(bool check = true)

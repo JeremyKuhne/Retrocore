@@ -96,10 +96,11 @@ The removals below were waiting for the [Coleco ROM sources](ColecoAdam.md#7-rom
 4. Rename an unreadable journal once and report it. Resolve only the final image symlink on save; watch only the
    image's folder. Simplify library path handling and remove the PET tape-skip verification machinery. Keep library
    indexing's cloud-only and junction exclusions. Done for saves 2026-12-19: a save follows the image's own link only
-   (a library's read-only check and an output's one-file check still follow folder links). The PET tape skip's ROM
-   hashes and its mount and dirty rechecks were removed 2026-12-19; it still checks that the tape is canonical, which
-   is what keeps its result the ROM's. An unreadable journal is now moved aside without a resumable pending folder
-   (2026-12-19). Only the image's folder is watched (2026-12-19); a sweep notices a change to a linked image's target.
+   (an output's one-file check still follows folder links). The PET tape skip's ROM hashes and its mount and dirty
+   rechecks were removed 2026-12-19; it still checks that the tape is canonical, which is what keeps its result the
+   ROM's. An unreadable journal is now moved aside without a resumable pending folder (2026-12-19). Only the image's
+   folder is watched (2026-12-19); a sweep notices a change to a linked image's target. A read-only library's check
+   follows only a file's own link, as a save does (2026-12-19).
 
 Remove obsolete tests with their code. Update the device and machine-file documentation when the corresponding
 behavior changes, not while the features are still in use.

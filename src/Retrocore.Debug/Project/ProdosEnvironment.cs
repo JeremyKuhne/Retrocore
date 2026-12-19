@@ -222,8 +222,8 @@ internal sealed class ProdosEnvironment : TargetEnvironment
         {
             // Without the disk the BASIC sources are still read, so that their errors as BASIC fail the build; their
             // names are checked only as the disk is built.
-            BasicDialect dialect = AppleBasicSources.Dialect(target);
-            foreach (string source in target.BasicFiles()) { AppleBasicSources.Read(target, source, dialect); }
+            BasicDialect dialect = BasicSources.AppleDialect(target);
+            foreach (string source in target.BasicFiles()) { BasicSources.Read(target, source, dialect); }
             BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, BootSet);
             return new(File: null, FileKind: null, Image: null, ImageKind: null, binary,
                 BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage)));
@@ -367,7 +367,7 @@ internal sealed class ProdosEnvironment : TargetEnvironment
     /// <returns>The name, or <c>PROGRAM</c> when that does not start with a letter.</returns>
     internal static string BasicName(string path)
     {
-        string name = new([.. AppleBasicSources.Stem(path).ToUpperInvariant().Where(char.IsAsciiLetterOrDigit)]);
+        string name = new([.. BasicSources.Stem(path).ToUpperInvariant().Where(char.IsAsciiLetterOrDigit)]);
         return name.Length == 0 || !char.IsAsciiLetter(name[0]) ? "PROGRAM" : name[..Math.Min(name.Length, NameLength)];
     }
 
@@ -397,7 +397,7 @@ internal sealed class ProdosEnvironment : TargetEnvironment
     // Adds a BIN form target's BASIC sources as BAS files, each read as the machine's AppleSoft.
     private static void AddBasic(SosVolumeBuilder builder, ProjectTarget target, HashSet<string> names)
     {
-        BasicDialect dialect = AppleBasicSources.Dialect(target);
+        BasicDialect dialect = BasicSources.AppleDialect(target);
         foreach (string source in target.BasicFiles())
         {
             string name = BasicName(source);
@@ -407,7 +407,7 @@ internal sealed class ProdosEnvironment : TargetEnvironment
                     $"{target.Project.File}: target {target.Name}: two files on the disk are named {name}, one of them {source}; rename the BASIC source.");
             }
 
-            BasicProgram basic = AppleBasicSources.Read(target, source, dialect);
+            BasicProgram basic = BasicSources.Read(target, source, dialect);
             builder.Add(name, AppleSoftType, AppleSoftAddress, basic.ToImage(address: AppleSoftAddress));
         }
     }

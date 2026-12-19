@@ -6,7 +6,8 @@
 ;; a disk, the PET's 4040's or the 64's or VIC-20's 1541's, which `LOAD` and `RUN` start. The program has the
 ;; Kernal's and the screen editor's routines, which the machine's <machine.inc> names. It runs with BASIC's zero page
 ;; and workspace as BASIC left them after the line's `SYS`, and uses them as its memory map says only while it does
-;; not return to BASIC.
+;; not return to BASIC. A project with basic sources, on a disk, has no such line: the program is its bytes at its load
+;; address, which a BASIC program loads with `LOAD`, its name and `,8,1`, and starts with `SYS`.
 
 .ifndef RC_ENVIRONMENT_INC
 

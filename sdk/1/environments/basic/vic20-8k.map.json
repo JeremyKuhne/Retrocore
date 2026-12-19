@@ -1,5 +1,5 @@
 {
-  "description": "The VIC-20 with the 3K expansion, basic: a PRG that BASIC loads from tape or disk, whose BASIC line SYSes the program, which calls the kernal's routines and does not return to BASIC.",
+  "description": "The VIC-20 with the 3K expansion, basic: a PRG that BASIC loads from tape or disk, whose BASIC line SYSes the program, which calls the kernal's routines and does not return to BASIC; or, with basic sources, a PRG at its load address that a BASIC program loads and SYSes.",
   "load": "$0410",
   "free": [
     { "start": "$0410", "end": "$1DFF" }
@@ -9,7 +9,7 @@
     { "start": "$0100", "end": "$01FF", "why": "the stack, with the tape's read errors at its bottom", "writable": true },
     { "start": "$0200", "end": "$02FF", "why": "the kernal's and BASIC's workspace: the input buffer, the open files, the keyboard buffer and the editor's variables" },
     { "start": "$0300", "end": "$03FF", "why": "BASIC's and the kernal's vectors, then the tape buffer from $033C" },
-    { "start": "$0400", "end": "$040F", "why": "the zero before BASIC's program, then the program's BASIC line, 10 SYS and its entry, which BASIC is running as the program starts" },
+    { "start": "$0400", "end": "$040F", "why": "the zero before BASIC's program, then the program's BASIC line, 10 SYS and its entry, which BASIC is running as the program starts; or, with basic sources, the start of the BASIC program that loads the program, whose rest and variables the map does not keep" },
     { "start": "$1E00", "end": "$1FFF", "why": "the screen", "writable": true },
     { "start": "$2000", "end": "$7FFF", "why": "addresses with no RAM, as the machine has no expansion in blocks 1-3" },
     { "start": "$8000", "end": "$8FFF", "why": "the character ROM" },

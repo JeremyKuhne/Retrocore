@@ -495,6 +495,81 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
+    ///  A <c>basic</c> target that boots its disk puts its BASIC sources on it as PRGs in the machine's BASIC, loading
+    ///  at BASIC's start and named for their files up to the first dot; the program's own PRG is then its bytes at its
+    ///  load address, with no BASIC line, which must be clear of the BASIC programs. A BASIC entry is what the note's
+    ///  LOAD names. A tape boot, <c>"image": false</c>, an entry that is not BASIC, a clash of names or a program
+    ///  loading over a BASIC program fails the build.
+    /// </summary>
+    [TestMethod]
+    public void BasicTakesBasicSourcesOnItsDisk()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas",
+              "sources": ["main.s", { "path": "*.bas", "kind": "basic" }],
+              "targets": { "c64": { "machine": "c64", "environment": "basic", "image": { "boot": "disk" }, "memoryMap": { "load": "$C000" } } } }
+            """);
+
+        Write("main.s", "START:\n    rts\n");
+        Write("menu.bas", "IF A=0 THEN A=1:LOAD\"STARS\",8,1\nSYS 49152\n");
+        Write("a-long-tools-name-here.bas", "10 PRINT \"TOOLS\"\n");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("c64"));
+        build.Media.Note.Should().Be("LOAD\"MENU\",8 and RUN, in a 1541 with its ROMs");
+
+        string output = Path.Join(_folder, "artifacts", "c64");
+        File.ReadAllBytes(Path.Join(output, "stars.prg")).Should().Equal(0x00, 0xC0, 0x60);
+        CbmDosDisk disk = CbmDosDisk.FromD64(File.ReadAllBytes(Path.Join(output, "stars.d64")));
+        disk.Files.Select(file => file.Name).Should().Equal("STARS", "A-LONG-TOOLS-NAM", "MENU");
+        byte[] menu = disk.ReadFile("MENU");
+        menu[..2].Should().Equal(0x01, 0x08);
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.C64Basic, menu.AsSpan(2)).ToText().Should().Contain("20 SYS 49152");
+
+        string Fails(string json)
+        {
+            Write("retrocore.json", json);
+            Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+            return build.Should().Throw<ProjectException>().Which.Message;
+        }
+
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "c64", "environment": "basic", "memoryMap": { "load": "$C000" } } } }
+            """).Should().EndWith("its basic sources go on its disk, which a launch boots only with \"image\": { \"boot\": \"disk\" }.");
+
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "c64", "environment": "basic", "image": false } } }
+            """).Should().EndWith("its basic sources go on its disk, which \"image\": false leaves out.");
+
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "START", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "c64", "environment": "basic", "image": { "boot": "disk" }, "memoryMap": { "load": "$C000" } } } }
+            """).Should().EndWith("its program has no BASIC line with basic sources, so the project's 'entry' must be one of them, which a launch LOADs and RUNs.");
+
+        Fails("""
+            { "sdk": "1", "name": "menu", "cpu": "6502", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "c64", "environment": "basic", "image": { "boot": "disk" }, "memoryMap": { "load": "$C000" } } } }
+            """).Should().EndWith($"two files on the disk are named MENU, one of them {Path.Join(_folder, "menu.bas")}; rename the BASIC source.");
+
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "c64", "environment": "basic", "image": { "boot": "disk" } } } }
+            """).Should().Match("*the program loads at $0810, where BASIC keeps MENU, from $0801 to $08*; give the target's memoryMap a load clear of it.");
+
+        // A PET's BASIC 4 reads the source, its disk commands among its keywords, into a PRG at the PET's $0401.
+        Write("menu.bas", "10 DIRECTORY\n");
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "pet4032", "environment": "basic", "image": { "boot": "disk" }, "memoryMap": { "load": "$6000" } } } }
+            """);
+
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+        byte[] pet = CbmDosDisk.FromD64(File.ReadAllBytes(Path.Join(_folder, "artifacts", "t", "stars.d64"))).ReadFile("MENU");
+        pet[..2].Should().Equal(0x01, 0x04);
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.PetBasic4, pet.AsSpan(2)).ToText().Should().Contain("DIRECTORY");
+    }
+
+    /// <summary>
     ///  A Commodore 64 <c>basic</c> target's PRG loads at the 64's BASIC start, <c>$0801</c>, with the line that SYSes
     ///  its entry, zeros to the map's load address, <c>$0810</c>, then the program; its TAP tape names the 64, and its
     ///  disk is for the 1541.

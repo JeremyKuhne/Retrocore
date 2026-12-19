@@ -19,7 +19,8 @@ internal sealed partial class DebugSession
     /// <summary>
     ///  Puts a project target's image in its drive and boots the machine from it, as a user would, until its
     ///  program's bytes are in memory and the CPU is at its entry; or, for a <c>dos33</c> or <c>prodos</c> target whose
-    ///  entry is a BASIC program, leaves it at power-on, the disk in, to boot as it runs.
+    ///  entry is a BASIC program, leaves it at power-on, the disk in, to boot as it runs, and for a <c>basic</c> one,
+    ///  once that program has loaded and <c>RUN</c> is typed.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -186,7 +187,7 @@ internal sealed partial class DebugSession
             MediaActions.KeepReplaced(floppy, $"the build's {build.Media.ImageKind} took its place");
             floppy.Insert(disk, label, "D64");
             drive = floppy;
-            load = $"LOAD\"{name}\",8\r";
+            load = $"LOAD\"{(target.BasicEntry is { } entry ? BasicEnvironment.BasicName(entry) : name)}\",8\r";
         }
         else
         {
@@ -199,7 +200,11 @@ internal sealed partial class DebugSession
             load = "LOAD\r";
         }
 
-        (int start, byte[] program) = ProjectBuild.Image(build);
+        // With a BASIC entry the load is that program's, at BASIC's start, which loads the program itself as it runs.
+        (int start, byte[] program) = target.BasicEntry is { } basicEntry
+            ? (BasicEnvironment.BasicStart(target), BasicEnvironment.BasicPrg(target, basicEntry)[2..])
+            : ProjectBuild.Image(build);
+
         ForgetBoundaries();
         long limit = (long)(target.Built?.BootSeconds ?? 0) * Target.ClockHertz;
         long used = 0;

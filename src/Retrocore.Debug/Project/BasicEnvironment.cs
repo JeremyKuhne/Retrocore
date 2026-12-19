@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 using Retrocore.Media.Commodore;
@@ -23,6 +24,14 @@ namespace Retrocore.Debug.Project;
 ///   and <c>RUN</c> once the program has loaded. A target whose <c>image</c> gives <c>"boot": "disk"</c> boots the disk
 ///   instead, in device 8, with <c>LOAD"&lt;NAME&gt;",8</c>; the drive runs MAME's dumps of its ROMs where the launch
 ///   finds them, and the SDK's build of them otherwise. <c>"image": false</c> leaves the tape and the disk out.
+///  </para>
+///  <para>
+///   A target that boots its disk takes BASIC sources (<c>"kind": "basic"</c>) too: each goes on the disk as a PRG in
+///   the machine's BASIC, loading at BASIC's start, named for its file up to its first dot, in capitals (cut to 16).
+///   With them the program's PRG has no BASIC line: it is its bytes at the map's load address, which a BASIC program
+///   loads with <c>LOAD"&lt;NAME&gt;",8,1</c> and calls with <c>SYS</c>, and which must be clear of the BASIC
+///   programs. So the project's <c>entry</c> must be one of them, for which a launch types <c>LOAD"&lt;NAME&gt;",8</c>
+///   and <c>RUN</c>.
 ///  </para>
 /// </remarks>
 internal sealed class BasicEnvironment : TargetEnvironment
@@ -63,6 +72,12 @@ internal sealed class BasicEnvironment : TargetEnvironment
 
     /// <inheritdoc/>
     internal override string Name => "basic";
+
+    /// <inheritdoc/>
+    internal override bool TakesBasic => true;
+
+    /// <inheritdoc/>
+    internal override string BasicProgramName(string path) => BasicName(path);
 
     /// <inheritdoc/>
     internal override string NoFiles => "the 'basic' environment puts only its program on its tape and disk, so it takes no 'files'";
@@ -220,6 +235,22 @@ internal sealed class BasicEnvironment : TargetEnvironment
         {
             yield return $"its 'bootImage', {folder}, is not a folder of the {Drive(target)}'s ROMs";
         }
+
+        if (target.BasicFiles().Count == 0) { yield break; }
+        if (!target.BuildsImage)
+        {
+            yield return "its basic sources go on its disk, which \"image\": false leaves out";
+        }
+        else if (target.ImageBoot != "disk")
+        {
+            yield return "its basic sources go on its disk, which a launch boots only with \"image\": { \"boot\": \"disk\" }";
+        }
+
+        // The program then has no BASIC line to start it, so one of the BASIC programs must.
+        if (target.BasicEntry is null)
+        {
+            yield return "its program has no BASIC line with basic sources, so the project's 'entry' must be one of them, which a launch LOADs and RUNs";
+        }
     }
 
     /// <inheritdoc/>
@@ -250,6 +281,7 @@ internal sealed class BasicEnvironment : TargetEnvironment
         File.WriteAllBytes(tap, tapBytes);
         CbmDosDisk disk = CbmDosDisk.Format(name, DiskId);
         disk.AddProgram(name, prg);
+        AddBasic(build, disk, name);
         string d64 = Beside(build, ".d64");
         File.WriteAllBytes(d64, disk.ToD64());
         string drive = Drive(target);
@@ -260,8 +292,13 @@ internal sealed class BasicEnvironment : TargetEnvironment
             _ => "PET"
         };
 
+        // With a BASIC entry, which loads the program itself, the tape's PRG has no BASIC line to start it.
+        string disked = target.BasicEntry is { } entry
+            ? $"LOAD\"{BasicName(entry)}\",8 and RUN, in a {drive} with its ROMs"
+            : $"LOAD\"{name}\",8 and RUN, in a {drive} with its ROMs; the tape is {Path.GetFileName(tap)}";
+
         return target.ImageBoot == "disk"
-            ? new(file, "PRG", d64, $"{drive} disk (D64)", $"LOAD\"{name}\",8 and RUN, in a {drive} with its ROMs; the tape is {Path.GetFileName(tap)}")
+            ? new(file, "PRG", d64, $"{drive} disk (D64)", disked)
             : new(file, "PRG", tap, $"{machine} tape (TAP)", $"LOAD and RUN from the tape; the {drive} disk is {Path.GetFileName(d64)}");
     }
 
@@ -287,7 +324,8 @@ internal sealed class BasicEnvironment : TargetEnvironment
 
     /// <summary>
     ///  Builds a target's program file: BASIC's line that SYSes its entry, then zeros to its load address, then its
-    ///  bytes, behind the load address, BASIC's start (<see cref="BasicStart"/>).
+    ///  bytes, behind the load address, BASIC's start (<see cref="BasicStart"/>); or, with BASIC sources, which load
+    ///  and SYS it, its bytes alone behind its own load address.
     /// </summary>
     /// <param name="build">The build.</param>
     /// <returns>The PRG's bytes.</returns>
@@ -295,6 +333,16 @@ internal sealed class BasicEnvironment : TargetEnvironment
     internal static byte[] Program(TargetBuild build)
     {
         (int start, byte[] bytes) = ProjectBuild.Image(build);
+        if (build.Target.BasicFiles().Count != 0)
+        {
+            // A BASIC program loads this one with LOAD"<NAME>",8,1, at its own address, and SYSes it.
+            byte[] plain = new byte[2 + bytes.Length];
+            plain[0] = (byte)start;
+            plain[1] = (byte)(start >> 8);
+            bytes.CopyTo(plain, 2);
+            return plain;
+        }
+
         int basic = BasicStart(build.Target);
         byte[] stub = PetSysProgram.Stub(build.Entry, basicStart: basic);
         int end = PetSysProgram.StubEnd(build.Entry, basicStart: basic);
@@ -308,6 +356,83 @@ internal sealed class BasicEnvironment : TargetEnvironment
         stub.CopyTo(prg, 0);
         bytes.CopyTo(prg, 2 + start - basic);
         return prg;
+    }
+
+    /// <summary>
+    ///  Gets the BASIC a target's machine has: the 64's, the VIC-20's, or the PET's BASIC 1, 2 or 4 by its model.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <returns>The dialect.</returns>
+    internal static BasicDialect Dialect(ProjectTarget target) => target.Machine.Family switch
+    {
+        "c64" => BasicDialect.C64Basic,
+        "vic20" => BasicDialect.Vic20Basic,
+        _ => target.Machine.Id switch
+        {
+            "pet2001" => BasicDialect.PetBasic1,
+            "pet2001-basic2" => BasicDialect.PetBasic,
+            _ => BasicDialect.PetBasic4
+        }
+    };
+
+    /// <summary>
+    ///  Gets a BASIC source's PRG: its load address, BASIC's start, then the program as BASIC keeps it there.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <param name="path">The source's full path.</param>
+    /// <returns>The PRG's bytes.</returns>
+    /// <exception cref="ProjectException">The source names another dialect, or has errors.</exception>
+    /// <exception cref="IOException">The source cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The source cannot be read.</exception>
+    internal static byte[] BasicPrg(ProjectTarget target, string path)
+    {
+        int start = BasicStart(target);
+        byte[] image = BasicSources.Read(target, path, Dialect(target)).ToImage(address: start);
+        byte[] prg = new byte[2 + image.Length];
+        prg[0] = (byte)start;
+        prg[1] = (byte)(start >> 8);
+        image.CopyTo(prg, 2);
+        return prg;
+    }
+
+    /// <summary>
+    ///  Gets the name a BASIC source has on the disk: its file's name up to its first dot, in capitals, its letters,
+    ///  digits and <c>-</c>, cut to 16.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>The name, or <c>PROGRAM</c> when none is left.</returns>
+    internal static string BasicName(string path)
+    {
+        string name = new([.. BasicSources.Stem(path).ToUpperInvariant().Where(character => character is (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '-')]);
+        return name.Length == 0 ? "PROGRAM" : name[..Math.Min(name.Length, NameLength)];
+    }
+
+    // Adds a target's BASIC sources to its disk, each a PRG at BASIC's start, checking that the program is clear of the
+    // longest of them.
+    private static void AddBasic(TargetBuild build, CbmDosDisk disk, string program)
+    {
+        ProjectTarget target = build.Target;
+        string where = $"{target.Project.File}: target {target.Name}";
+        HashSet<string> names = [program];
+        (int start, byte[] bytes) = ProjectBuild.Image(build);
+        foreach (string source in target.BasicFiles())
+        {
+            string name = BasicName(source);
+            if (!names.Add(name))
+            {
+                throw new ProjectException($"{where}: two files on the disk are named {name}, one of them {source}; rename the BASIC source.");
+            }
+
+            byte[] prg = BasicPrg(target, source);
+            int end = BasicStart(target) + prg.Length - 2;
+            if (start < end && start + bytes.Length > BasicStart(target))
+            {
+                throw new ProjectException(
+                    $"{where}: the program loads at ${start:X4}, where BASIC keeps {name}, from ${BasicStart(target):X4} to ${end - 1:X4}; give the target's memoryMap a load clear of it.");
+            }
+
+            disk.AddProgram(name, prg);
+        }
     }
 
     // Whether a target's machine has the serial bus, the 64 or the VIC-20, whose disk is a 1541's, not the PET's 4040's.

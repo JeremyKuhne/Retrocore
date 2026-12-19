@@ -1551,6 +1551,12 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   `IDebugTarget.StartDisplay`. Until the VDC is programmed its picture is a blank 640x200. The VDC's text rows are
   screen codes as BASIC writes them; CP/M's ASCII screen reads as them too (`C128Vdc.ReadTextScreen(ascii: true)` is
   not chosen automatically yet).
+- D6d-3, **built**: [`docs/C128.md`](../C128.md), and `tools/Test-C128Dap.mjs` in CI: READY with the VDC as a
+  second display, a breakpoint on the kernal source's `IRQ`, a launch on 80 columns whose text reads follow the VDC, a
+  breakpoint at `kernal64:0xEA31` after GO64, and, where MAME's `c128_flop` list is cached, one at CP/M's BDOS entry
+  (`z80:0x0005`). With `Test-C128BasicDap.mjs`'s BASIC line breakpoints and
+  `C128DebugTargetTests.BreakpointsInTheRomSourcesStop`'s BASIC 7.0 ROM breakpoint, D6's done criteria are met, the
+  CP/M one where the media is cached (not in CI; `C128DebugTargetTests.BreakpointInCpmStops` stops at BDOS with it locally).
 
 ## Performance
 

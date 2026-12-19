@@ -219,7 +219,6 @@ public class PetSysProgramTests
     {
         byte[] prg = Program(0);
         PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, PetSources), PetModel.Pet4032, 32);
-        PetDebugTarget target = new(machine);
         int[] pulses = PetSysProgram.ToTape("SYSOK", prg).Pulses.ToArray();
         pulses[^100]++;
         CommodoreTape damaged = new(pulses);

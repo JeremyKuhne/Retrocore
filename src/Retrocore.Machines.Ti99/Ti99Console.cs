@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Ti99;
 
 /// <summary>
 ///  The TI-99/4A console's chips run together: the TMS 9900 on <see cref="Ti99Bus"/>, the TMS 9901 and its timer,
-///  the video display processor, the sound chip and the keyboard, with their clocks and interrupts.
+///  the video display processor, the sound chip, the keyboard and the cassette, with their clocks and interrupts.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -132,6 +132,11 @@ public sealed class Ti99Console
     public Ti99Typing Typing { get; }
 
     /// <summary>
+    ///  Gets the cassette interface, whose tapes each step moves on.
+    /// </summary>
+    public Ti99Cassette Cassette { get; } = new();
+
+    /// <summary>
     ///  Gets or sets whether the I/O port holds EXTINT low, the 9901's INT1 [3 A.5].
     /// </summary>
     public bool ExternalInterrupt
@@ -145,7 +150,8 @@ public sealed class Ti99Console
     }
 
     /// <summary>
-    ///  Runs one processor step, then the clocks it took on the 9901, the video display processor and the sound chip.
+    ///  Runs one processor step, then the clocks it took on the 9901, the video display processor, the sound chip and
+    ///  the cassette's tapes.
     /// </summary>
     /// <returns>What the processor's step reached.</returns>
     public StepStop Step()
@@ -156,6 +162,7 @@ public sealed class Ti99Console
         long clocks = (long)(Processor.Clocks - before);
         Typing.Advance(clocks);
         Advance(clocks);
+        Cassette.Advance(clocks, Bus.Psi);
         return stop;
     }
 
@@ -182,6 +189,7 @@ public sealed class Ti99Console
     {
         Processor.Reset();
         Bus.Psi.Reset();
+        Cassette.Sample(Bus.Psi);
         Bus.Video.Reset();
         Bus.Psi.SetInterruptPin(ExternalInterruptPin, !_externalInterrupt);
     }
@@ -213,7 +221,7 @@ public sealed class Ti99Console
         while (videoClocks > 0)
         {
             int run = Math.Min(videoClocks, VideoClocksPerSoundTick - _soundRemainder);
-            Audio.Advance(run, Audio.Listening ? Bus.Sound.Output : 0);
+            Audio.Advance(run, Audio.Listening ? Bus.Sound.Output + Cassette.Heard : 0);
             videoClocks -= run;
             _soundRemainder += run;
             if (_soundRemainder == VideoClocksPerSoundTick)

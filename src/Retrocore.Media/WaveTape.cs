@@ -93,6 +93,54 @@ public sealed class WaveTape : IMedium
     public bool IsDirty { get; private set; }
 
     /// <summary>
+    ///  Gets the levels a cassette input's comparator gives the recording, a bit a sample, set where it is high.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The input's coupling capacitor is a high-pass filter, here at about 40 Hz, which passes a tape's tones (the
+    ///   Color Computer's are 1200 and 2400 Hz) and takes away a DC offset or a slow wander. The comparator switches
+    ///   where what passes crosses zero, with hysteresis of an eighth of the signal's recent peak, which follows a
+    ///   recording's volume as it changes, and never less than about 1% of full scale, so noise in a silence does not
+    ///   chatter. A recording plays from its loudest channel
+    ///   (<see cref="Channel"/>).
+    ///  </para>
+    /// </remarks>
+    /// <returns>The levels: bit <c>n % 64</c> of word <c>n / 64</c> for sample <c>n</c>.</returns>
+    public ulong[] Levels()
+    {
+        WaveFile file = Read();
+        int channel = Channel;
+        int frames = file.Frames;
+        ulong[] levels = new ulong[(frames + 63) / 64];
+        if (frames == 0) { return levels; }
+
+        const double CutoffHertz = 40;
+        const double MinimumHysteresis = 300;
+        double rate = file.SampleRate;
+        double keep = Math.Exp(-2 * Math.PI * CutoffHertz / rate);
+
+        // The peak decays to a third in about 10 ms, so it follows the volume but holds across a cycle of a tape's tone.
+        double decay = Math.Exp(-1 / (0.01 * rate));
+        double last = file.Sample(0, channel);
+        double passed = 0;
+        double peak = 0;
+        bool high = false;
+        for (int frame = 0; frame < frames; frame++)
+        {
+            double sample = file.Sample(frame, channel);
+            passed = keep * (passed + sample - last);
+            last = sample;
+            double size = Math.Abs(passed);
+            peak = size > peak ? size : peak * decay;
+            double hysteresis = Math.Max(MinimumHysteresis, peak / 8);
+            if (high ? passed < -hysteresis : passed > hysteresis) { high = !high; }
+            if (high) { levels[frame >> 6] |= 1UL << (frame & 63); }
+        }
+
+        return levels;
+    }
+
+    /// <summary>
     ///  Reads the file's samples, which <see cref="WaveFile.Sample"/> gives from <see cref="Channel"/>.
     /// </summary>
     /// <returns>The file.</returns>

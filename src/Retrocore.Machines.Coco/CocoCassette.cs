@@ -22,7 +22,7 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   A recording plays its samples through the cassette input's circuit: the audio reaches the comparator through a
 ///   coupling capacitor, which takes away any DC offset, and the comparator switches where the signal crosses its
-///   middle, with a little hysteresis against noise (<see cref="Levels"/>). PA0 reads the comparator, so Color BASIC
+///   middle, with a little hysteresis against noise (<see cref="WaveTape.Levels"/>). PA0 reads the comparator, so Color BASIC
 ///   times the cycles itself, as it does a real tape's, speed drift and all.
 ///  </para>
 /// </remarks>
@@ -122,7 +122,7 @@ public sealed class CocoCassette
     public void Play(WaveTape recording)
     {
         ArgumentNullException.ThrowIfNull(recording);
-        ulong[] levels = Levels(recording);
+        ulong[] levels = recording.Levels();
         Load(tape: null, TapeMode.Playing);
         _wave = recording;
         _levels = levels;
@@ -206,55 +206,6 @@ public sealed class CocoCassette
         _waveUnits += units;
         long frame = Frame;
         Input = frame >= _frames || (_levels[(int)(frame >> 6)] & (1UL << (int)(frame & 63))) != 0;
-    }
-
-    /// <summary>
-    ///  Gets the levels the cassette input's comparator gives a recording, a bit a sample, set where it is high.
-    /// </summary>
-    /// <remarks>
-    ///  <para>
-    ///   The coupling capacitor is a high-pass filter, here at about 40 Hz, which passes 1200 and 2400 Hz and takes
-    ///   away a DC offset or a slow wander. The comparator switches where what passes crosses zero, with hysteresis of
-    ///   an eighth of the signal's recent peak, which follows a recording's volume as it changes, and never less than
-    ///   about 1% of full scale, so noise in a silence does not chatter. A recording plays from its loudest channel
-    ///   (<see cref="WaveTape.Channel"/>).
-    ///  </para>
-    /// </remarks>
-    /// <param name="recording">The recording.</param>
-    /// <returns>The levels: bit <c>n % 64</c> of word <c>n / 64</c> for sample <c>n</c>.</returns>
-    internal static ulong[] Levels(WaveTape recording)
-    {
-        ArgumentNullException.ThrowIfNull(recording);
-        WaveFile file = recording.Read();
-        int channel = recording.Channel;
-        int frames = file.Frames;
-        ulong[] levels = new ulong[(frames + 63) / 64];
-        if (frames == 0) { return levels; }
-
-        const double CutoffHertz = 40;
-        const double MinimumHysteresis = 300;
-        double rate = file.SampleRate;
-        double keep = Math.Exp(-2 * Math.PI * CutoffHertz / rate);
-
-        // The peak decays to a third in about 10 ms, so it follows the volume but holds across a cycle at 1200 Hz.
-        double decay = Math.Exp(-1 / (0.01 * rate));
-        double last = file.Sample(0, channel);
-        double passed = 0;
-        double peak = 0;
-        bool high = false;
-        for (int frame = 0; frame < frames; frame++)
-        {
-            double sample = file.Sample(frame, channel);
-            passed = keep * (passed + sample - last);
-            last = sample;
-            double size = Math.Abs(passed);
-            peak = size > peak ? size : peak * decay;
-            double hysteresis = Math.Max(MinimumHysteresis, peak / 8);
-            if (high ? passed < -hysteresis : passed > hysteresis) { high = !high; }
-            if (high) { levels[frame >> 6] |= 1UL << (frame & 63); }
-        }
-
-        return levels;
     }
 
     // Where a tape's leaders start: walking it block by block, as Color BASIC reads it (the $55s before a block, its

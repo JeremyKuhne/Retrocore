@@ -16,7 +16,7 @@ namespace Retrocore.Machines.Coco;
 ///   Both run the cassette itself. The sound is what PA0 reads as the tape plays, as a 16-bit mono square wave at
 ///   44.1 kHz with silence where the motor would stop, before each leader and after the tape, and an edge that ends
 ///   the last cycle, which a real CoCo and other emulators load. The bytes
-///   are what the recorder makes of the comparator's levels (<see cref="CocoCassette.Levels"/>), aligned to each
+///   are what the recorder makes of the comparator's levels (<see cref="WaveTape.Levels"/>), aligned to each
 ///   block's leader as a recording through the DAC is: a recording's blocks, but not its sound, its timing or anything
 ///   between the blocks that is not a leader, so that save lists a loss.
 ///  </para>
@@ -127,7 +127,7 @@ public sealed class CocoTapeCodec : IImageCodec
     public static byte[] ToCas(WaveTape recording)
     {
         ArgumentNullException.ThrowIfNull(recording);
-        ulong[] levels = CocoCassette.Levels(recording);
+        ulong[] levels = recording.Levels();
         CassetteImage tape = new();
         CocoCassette recorder = new();
         recorder.Record(tape);

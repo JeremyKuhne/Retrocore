@@ -266,6 +266,11 @@ public class Ti99DebugTargetTests
 
             cs1.Transport.Motor.Should().BeTrue();
             cs1.Activity.Should().Be(DeviceActivity.Writing);
+
+            // With the motor stopped, CS1 records nothing more until the journal's part below.
+            bus.WriteCru(PortBit + Ti99Cassette.Cs1MotorPort, value: false);
+            Step(target, 1);
+            cs1.Activity.Should().Be(DeviceActivity.Idle);
             Ti99Tape tape = cs1.Tape ?? throw new AssertFailedException("No tape.");
             long frames = cs1.Transport.Length;
             frames.Should().BePositive();
@@ -288,7 +293,7 @@ public class Ti99DebugTargetTests
             (cs2.Tape?.Frames).Should().Be(frames);
             (cs2.Media?.WriteProtected).Should().BeTrue();
             cs2.Deck.PlayDown.Should().BeFalse();
-            target.Hardware()[3].Value.Should().Be("CS1 recording, CS2 waiting for PLAY, motor off");
+            target.Hardware()[3].Value.Should().Be("CS1 recording, motor off, CS2 waiting for PLAY, motor off");
             bus.WriteCru(PortBit + Ti99Cassette.Cs2MotorPort, value: true);
             Step(target, 1);
             bus.ReadCru(Ti99Cassette.InputBit);
@@ -304,6 +309,8 @@ public class Ti99DebugTargetTests
             (cs1.Media?.Label).Should().Be(recorded, "the refused recording leaves CS1's tape in");
 
             // More recorded is changed again; the journal keeps it, and a new launch puts it back in CS1.
+            (cs1.Media?.Changed).Should().BeFalse();
+            bus.WriteCru(PortBit + Ti99Cassette.Cs1MotorPort, value: true);
             Step(target, 1_000);
             (cs1.Media?.Changed).Should().BeTrue();
             byte[] kept = (cs1.Tape ?? throw new AssertFailedException("No tape.")).Snapshot().Image.ToArray();

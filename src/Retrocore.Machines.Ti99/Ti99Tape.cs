@@ -30,7 +30,8 @@ public sealed class Ti99Tape : IMedium
 {
     /// <summary>
     ///  The <see cref="MediumSnapshot.Kind"/> of a tape's snapshot: its samples a second (4 bytes), samples (8) and
-    ///  whether it is <see cref="IsExact"/> (4, not 0 when it is), little-endian, then its levels, 8 bytes for each 64 samples.
+    ///  whether it is <see cref="IsExact"/> (4, not 0 when it is), little-endian, then its levels, 8 bytes for each 64
+    ///  samples.
     /// </summary>
     public const string SnapshotKind = "ti99-levels";
 

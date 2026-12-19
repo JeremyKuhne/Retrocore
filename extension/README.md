@@ -125,8 +125,8 @@ emulated instructions, shown in octal, and takes the display's mouse, whose left
 red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
-`ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare, with a cartridge, a standard
-board's `.rpk` or a ROM image of up to 8 KB, or with a `.wav` tape in CS1, and offers no programs: its only RAM is
+`ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare, with a cartridge (a
+standard board's `.rpk` or a ROM image of up to 8 KB), or with a `.wav` tape in CS1, and offers no programs: its only RAM is
 the 256-byte scratchpad. A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from
 `>6000`) and GROMs (from `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the
 standard board; other boards, such as Extended BASIC's paged one and Mini Memory's, come later. `cassette1` and
@@ -161,11 +161,13 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
      Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file); on the Adam, a Data Pack (`.ddp`) in its first
-     Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge;
+     Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge; on the TI-99/4A, a `.wav`
+     in CS1, which plays when the console first reads the tape input with CS1's motor running;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in the left slot in place of BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
-     cartridge port; on the ColecoVision and Adam, a cartridge in its slot;
+     cartridge port; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard board's
+     `.rpk` or a ROM image of up to 8 KB in its cartridge port;
    - on the Apple II family, a source file on a fresh DOS 3.3 disk, which boots and
      runs it.
 

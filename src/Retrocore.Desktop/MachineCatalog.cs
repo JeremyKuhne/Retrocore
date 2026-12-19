@@ -614,7 +614,7 @@ internal static class MachineCatalog
                 string player = kind switch
                 {
                     "pet" or "vic20" or "c64" => "the Datasette, with PLAY down",
-                    "ti99-4a" => "CS1, which plays it when the console first reads the tape",
+                    "ti99-4a" => "CS1, played once the console reads it with the motor on",
                     _ => "the cassette player",
                 };
 

@@ -593,17 +593,18 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  Writes a folder of synthetic dumps: the ROM's halves, whose first words are the reset vector and whose word at
+    ///  Writes synthetic dumps to a new temporary folder: the ROM's halves, whose first words are the reset vector and whose word at
     ///  the entry is <c>JMP $</c>, and three GROMs, each byte its GROM's number and offset.
     /// </summary>
     /// <param name="subfolder">
-    ///  A folder within it to put the dumps in, as MAME's set's, or null for the folder itself.
+    ///  A folder within the temporary folder to put the dumps in, as MAME's set is unzipped, or null for the temporary
+    ///  folder itself.
     /// </param>
     /// <param name="interrupts">
     ///  Whether the entry instead runs a program that lets the VDP's interrupt in, with level 1's vector going to a
     ///  handler at <c>InterruptEntry</c>.
     /// </param>
-    /// <returns>The folder, which the caller deletes.</returns>
+    /// <returns>The temporary folder, which the caller deletes.</returns>
     internal static string RomFolder(string? subfolder, bool interrupts = false)
     {
         string root = Directory.CreateTempSubdirectory().FullName;

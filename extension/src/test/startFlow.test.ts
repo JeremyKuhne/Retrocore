@@ -95,7 +95,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(ti99.find(choice => choice.kind === "cartridge")?.detail, "Plugs it in the cartridge port: a standard .rpk, or a ROM image of up to 8 KB at >6000");
     assert.equal(setupConfiguration({ machineId: "ti99-4a", kind: "cartridge", path: "game.rpk", options: {} }).cartridge, "game.rpk");
     assert.deepEqual(ti99.find(choice => choice.kind === "tape")?.extensions, ["wav"]);
-    assert.equal(ti99.find(choice => choice.kind === "tape")?.detail, "Puts it in CS1, which plays it when the console first reads the tape");
+    assert.equal(ti99.find(choice => choice.kind === "tape")?.detail, "Puts it in CS1, played once the console reads it with the motor on");
     assert.equal(setupConfiguration({ machineId: "ti99-4a", kind: "tape", path: "prog.wav", options: {} }).cassette1, "prog.wav");
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });
     assert.equal(game.cartridge, "game.col");

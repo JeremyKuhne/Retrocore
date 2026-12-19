@@ -63,7 +63,7 @@ export interface Machine {
      * Whether Start Machine offers a source file and a binary program for it; true unless it says. The Alto's programs
      * are its emulator's instructions and microcode, which a project doesn't build, so it boots its packs. The
      * TI-99/4A's only RAM is the 256-byte scratchpad, which the console's ROM uses for its workspace and stacks, so
-     * Start Machine leaves programs out until the memory expansion and cartridges come.
+     * Start Machine leaves programs out until the memory expansion comes.
      */
     programs?: boolean;
     /** What the Start Machine command can set up, with its defaults. */
@@ -1180,8 +1180,9 @@ export const machines: readonly Machine[] = [
         choices: []
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
-    // cache's ti99-roms/extract); the SDK can't build them yet. Start Machine offers no cartridges, disks or tapes yet,
-    // so it starts the console's own title screen, and no program: its only RAM is the 256-byte scratchpad.
+    // cache's ti99-roms/extract); the SDK can't build them yet. A cartridge, a .rpk package or a ROM image from >6000,
+    // goes in the cartridge port; tapes wait for decks the Retro Devices view can show. It starts no program: its only
+    // RAM is the 256-byte scratchpad.
     {
         id: "ti99-4a",
         label: "TI-99/4A",
@@ -1189,6 +1190,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "ti99-4a" },
         diskFormats: [],
         tapeFormats: [],
+        cartridgeFormats: ["rpk", "bin"],
         basicDialects: [],
         dos: false,
         programs: false,

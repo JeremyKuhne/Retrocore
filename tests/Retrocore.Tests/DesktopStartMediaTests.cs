@@ -103,15 +103,16 @@ public sealed partial class DesktopStartMediaTests
             choices.Where(choice => choice.Kind != StartKind.Machine).Should().OnlyContain(choice => choice.Formats.Count != 0, machine.Id);
         }
 
-        // Every machine but the OSI boards and the TI-99/4A, which has no media here yet, starts with something.
+        // Every machine but the OSI boards starts with something.
         MachineCatalog.Machines.Where(machine => MachineCatalog.StartChoices(machine).Count == 1).Select(machine => machine.Id)
-            .Should().BeEquivalentTo("osi400-6502", "osi400-6800", "ti99-4a");
+            .Should().BeEquivalentTo("osi400-6502", "osi400-6800");
 
         StartChoice Choice(string id, StartKind kind) => MachineCatalog.StartChoices(Machine(id)).Single(choice => choice.Kind == kind);
         Choice("c64", StartKind.Cartridge).Detail.Should().Be("Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only");
         Choice("colecovision", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once");
         Choice("colecovision", StartKind.Cartridge).Detail.Should().NotContain("BASIC");
         Choice("atari800", StartKind.Cartridge).Detail.Should().Be("Plugs it into the left slot in place of BASIC");
+        Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge port, where the console's menu finds it");
         Choice("alto", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
         JsonObject alto = MachineCatalog.Configuration(Machine("alto"), StartKind.Disk, "diags.dsk");
         alto["disks"]?.ToJsonString().Should().Be("""["diags.dsk"]""");

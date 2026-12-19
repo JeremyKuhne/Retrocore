@@ -854,6 +854,15 @@ public sealed class C128DebugTargetTests
         ram[0x0300] = 0x33;
         target.BasicPeekBank(1, 0x0300).Should().Be(0x33, "the bottom 1K is common RAM");
 
+        // The prompt, as READYX and STKINI leave it: the kernal's messages on, BITS clear, BASIC's stack empty.
+        ram[0x9D] = 0;
+        ram[(int)symbols["BITS"]] = 0xFF;
+        target.EnterBasicPrompt(rom);
+        ram[0x9D].Should().Be(0x80, "READYX turns the kernal's messages on");
+        ram[(int)symbols["BITS"]].Should().Be(0);
+        (ram[0x7D] | (ram[0x7E] << 8)).Should().Be(0x09FF, "TOS is STKBOT");
+        target.ProgramCounter.Should().Be((uint)symbols["MAIN"]);
+
         // C64 mode runs the 64's BASIC, which the BASIC thread does not follow yet.
         target.Machine.Mmu.WriteIo(5, (byte)(target.Machine.Mmu.ReadIo(5) | C128Mmu.McrC64));
         target.Basic.Should().BeNull();

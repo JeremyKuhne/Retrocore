@@ -31,7 +31,7 @@ internal sealed partial class C128DebugTarget
     private const int ForEntrySize = 18;
     private const int GosubEntrySize = 5;
 
-    // The kernal's MSGFLG, which SETMSG sets: READYX turns its messages back on, which a running program turns off.
+    // The kernal's MSGFLG (C128/Kernal.asm), which SETMSG sets: READYX turns its messages back on, which a running program turns off.
     private const ushort MessageFlag = 0x9D;
     private const byte KernalMessages = 0x80;
 
@@ -196,9 +196,9 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   As READYX and STKINI do: the string temporaries are emptied, subscripts allowed, CONT disallowed, BITS
-    ///   cleared and the 8502's stack reset; BASIC's own stack is emptied, as CLR empties it; the kernal's messages
-    ///   are turned on; then RUNMOD and CURLIN mark direct mode and the command loop, MAIN, reads a line.
+    ///   As STKINI does, the string temporaries are emptied, subscripts allowed, CONT disallowed, BITS cleared and the
+    ///   8502's stack reset; BASIC's own stack is emptied, as CLR empties it; as READYX does, the kernal's messages are
+    ///   turned on and RUNMOD marks direct mode; then CURLIN does too, and the command loop, MAIN, reads a line.
     ///  </para>
     /// </remarks>
     public override void EnterBasicPrompt(BasicRom rom)
@@ -247,8 +247,9 @@ internal sealed partial class C128DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   STOP, END and the RUN/STOP key without a TRAP all reach STOP_1, which the stop is named by the statement
-    ///   there; the RUN/STOP key passes neither STOP nor END. Running off the program's last line passes NSTT5.
+    ///   STOP, END and the RUN/STOP key without a TRAP all reach STOP_1, which names the stop from the statement
+    ///   there; the RUN/STOP key reaches it from NEWSTT, past neither statement's label. Running off the program's
+    ///   last line passes NSTT5.
     ///  </para>
     /// </remarks>
     /// <param name="symbols">BASIC 7.0's symbols, with their historical names.</param>

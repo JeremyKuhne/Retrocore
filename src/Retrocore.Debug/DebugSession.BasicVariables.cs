@@ -241,7 +241,8 @@ internal sealed partial class DebugSession
         int variables = Word(pointers.Variables);
 
         // BASIC 7.0's program ends at TEXT_TOP in bank 0; its variables, arrays and strings are in bank 1.
-        int end = Basic.VariablesFollowProgram || pointers.ProgramEnd is not int programEnd ? variables : Word(programEnd);
+        int end = variables;
+        if (!Basic.VariablesFollowProgram && pointers.ProgramEnd is int programEnd) { end = Word(programEnd); }
         int arrays = Word(pointers.Arrays);
         int free = Word(pointers.FreeStart);
         int strings = Word(pointers.StringBottom);

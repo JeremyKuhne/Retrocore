@@ -381,15 +381,14 @@ G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a s
 saves SSD/DSD, the Atari ATR/XFD, the Altair DSK, and Kaypro IMG/IMD/DMK. The Model 100's TPDD saves a disk as its
 own PDD1 or PDD2 format. A drive that does not advertise `save` has no host save action.
 
-A save is safe ([the media persistence plan](backlog/MediaPersistence.md#saving)): it writes a temporary file beside
-the image and replaces the image with it, follows a link to its target, retries a file another program holds for a
-moment, follows links to the folders it is in, so every path to one image shares its lock and backup, and keeps the
-revision it replaced as the image's one backup in local data (`%LOCALAPPDATA%\Retrocore\Backups`,
-or `RETROCORE_LOCAL_DATA`). It writes only over the revision of the image the disk was read from, or, for a save to
-another `path`, only where there is no file, unless `overwrite.sha256` names the revision there the person agreed to
-replace (a client sends the hash of the file the person chose in its save dialog; `null` agrees to write where there
-is no file, as over an image deleted since). A file reads past a brief lock, as writes do. An unchanged disk saved to
-its own image writes nothing.
+A save is safe ([the media persistence plan](backlog/MediaPersistence.md#saving)): it writes a temporary file beside the
+image and replaces the image with it, follows the image's own link to its target, retries a file another program holds
+for a moment, and keeps the revision it replaced as the image's one backup in local data
+(`%LOCALAPPDATA%\Retrocore\Backups`, or `RETROCORE_LOCAL_DATA`). It writes only over the revision of the image the disk
+was read from, or, for a save to another `path`, only where there is no file, unless `overwrite.sha256` names the
+revision there the person agreed to replace (a client sends the hash of the file the person chose in its save dialog;
+`null` agrees to write where there is no file, as over an image deleted since). A file reads past a brief lock, as
+writes do. An unchanged disk saved to its own image writes nothing.
 
 What a person decides on comes back as an answer beside the devices, not as an error:
 

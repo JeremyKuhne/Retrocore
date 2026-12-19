@@ -23,9 +23,6 @@ internal static class ImageWriter
     // How long a sharing violation, as OneDrive or an antivirus program holding a new file, is retried.
     private static readonly TimeSpan s_retryFor = TimeSpan.FromSeconds(2);
 
-    // How many links a path may go through, as the file systems' own limits are about this.
-    private const int MaximumLinks = 40;
-
     /// <summary>
     ///  Writes an image.
     /// </summary>
@@ -122,38 +119,16 @@ internal static class ImageWriter
     }
 
     /// <summary>
-    ///  Gets the file a path names, with every link on the way followed, to the file and to the folders it is in: so a
-    ///  link into a repository stays a link, and two paths to one image are the same file for its lock and its backup.
+    ///  Gets the file a path names: when the file itself is a link, the file it finally leads to, so a save writes
+    ///  there and a link into a repository stays a link. Links among the folders on the way are left as they are.
     /// </summary>
     /// <param name="path">The path.</param>
     /// <returns>The file's full path.</returns>
-    /// <exception cref="IOException">The path goes through too many links.</exception>
+    /// <exception cref="IOException">The link leads through too many links.</exception>
     internal static string Resolve(string path)
     {
-        string current = Path.GetFullPath(path);
-        for (int links = 0; links < MaximumLinks; links++)
-        {
-            string? folder = Path.GetDirectoryName(current);
-            string resolved = folder is null ? current : Path.Join(ResolveFolder(folder, depth: 0), Path.GetFileName(current));
-            FileInfo file = new(resolved);
-            if (file.LinkTarget is null) { return resolved; }
-            current = file.ResolveLinkTarget(returnFinalTarget: false)?.FullName ?? resolved;
-        }
-
-        throw new IOException($"{path} goes through more than {MaximumLinks} links.");
-    }
-
-    // A folder with every link on its way followed, from the root down.
-    private static string ResolveFolder(string folder, int depth)
-    {
-        if (depth > MaximumLinks) { throw new IOException($"{folder} goes through more than {MaximumLinks} links."); }
-        DirectoryInfo info = new(folder);
-        if (info.Parent is null) { return info.FullName; }
-        string resolved = Path.Join(ResolveFolder(info.Parent.FullName, depth), info.Name);
-        DirectoryInfo at = new(resolved);
-        return at.LinkTarget is null || at.ResolveLinkTarget(returnFinalTarget: true) is not DirectoryInfo target
-            ? resolved
-            : ResolveFolder(target.FullName, depth + 1);
+        FileInfo file = new(Path.GetFullPath(path));
+        return file.LinkTarget is null ? file.FullName : file.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? file.FullName;
     }
 
     /// <summary>

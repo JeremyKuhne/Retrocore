@@ -143,7 +143,7 @@ internal sealed class ImageWatch
         ImageWatcher.Wake();
     }
 
-    // Where the path leads, every link followed, or the path itself when that cannot be told.
+    // Where the path leads, the file's own link followed, or the path itself when that cannot be told.
     private string Target()
     {
         try

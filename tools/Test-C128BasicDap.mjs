@@ -7,8 +7,8 @@
 // years' ROMs, with BASIC's addresses taken from the SDK's C128/Basic7.asm: a file launched on the BASIC thread,
 // stopping on its first statement; stepping through colons; a breakpoint inside a GOSUB inside a FOR inside a DO, with
 // the GOSUB's frame below it; the variables, which BASIC 7.0 keeps in RAM bank 1, and the FOR loop past the DO entry;
-// the program in memory read and written as text; an error with BASIC's message, found by number, and one a TRAP takes;
-// and a statement started once though an interrupt returns to XEQCM.
+// the program in memory read and written as text; an error with BASIC's message, found by number, with the stack as
+// the statement began, and one a TRAP takes; a STOP; and a statement started once though an interrupt returns to XEQCM.
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";
@@ -103,6 +103,22 @@ async function session(romYear) {
         assert.match(error.description, /^\?UNDEF'D STATEMENT ERROR in 10/);
         assert.equal((await frames())[0].name, "10: GOTO 999");
 
+        // GOSUB pushes its entry before it looks for the line: the error's frames are the stack as the statement began.
+        assert.equal((await request("retro/basic/write", { text: "10 A=1: GOSUB 999\n" })).success, true);
+        await request("continue", { threadId: 1 });
+        for (const key of "RUN\r") await request("retro/key", { code: key.charCodeAt(0) });
+        error = await stopped("exception");
+        assert.match(error.description, /^\?UNDEF'D STATEMENT ERROR in 10/);
+        assert.deepEqual((await frames()).map(frame => frame.name), ["10: GOSUB 999"]);
+
+        // STOP and END reach STOP_1, as the RUN/STOP key does.
+        await request("setExceptionBreakpoints", { filters: ["basicStop"] });
+        assert.equal((await request("retro/basic/write", { text: "10 A=1: STOP\n" })).success, true);
+        await request("continue", { threadId: 1 });
+        for (const key of "RUN\r") await request("retro/key", { code: key.charCodeAt(0) });
+        const stop = await stopped("exception");
+        assert.equal(stop.description, "STOP in 10.");
+
         // One a TRAP takes is a handled error, which stops only for its own filter.
         await request("setExceptionBreakpoints", { filters: ["basicHandledErrors"] });
         assert.equal((await request("retro/basic/write", { text: "10 TRAP 30: A=1/0\n20 END\n30 PRINT ER: END\n" })).success, true);
@@ -139,7 +155,7 @@ async function session(romYear) {
 try {
     await session(1986);
     await session(1985);
-    console.log("C128 BASIC DAP passed for both years' ROMs: stops on entry, steps through colons, stops in a GOSUB inside FOR and DO with its caller below, shows bank 1's variables and the FOR loop, reads and writes the program, stops on an error with BASIC's message and on one a TRAP takes, and starts no statement twice for an interrupt.");
+    console.log("C128 BASIC DAP passed for both years' ROMs: stops on entry, steps through colons, stops in a GOSUB inside FOR and DO with its caller below, shows bank 1's variables and the FOR loop, reads and writes the program, stops on an error with BASIC's message, on one a TRAP takes and on STOP, and starts no statement twice for an interrupt.");
 } finally {
     unlinkSync(file);
 }

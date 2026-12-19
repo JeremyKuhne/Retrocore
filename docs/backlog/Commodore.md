@@ -1524,7 +1524,7 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   from `$CC` to `$FD`, and stores the rest as two bytes: `$CE` and a function's token, `$FE` and a statement's.
   `CRUNCH` searches those first, as the ROM's does. Programs lie in bank 0 from `$1C01` to `TEXT_TOP`, with the
   variables in bank 1. Every word has hover help. The ROM's `CRUNCH`, run on a booted 128, stores what the
-  library tokenizes (`Basic7DialectTests`). Next: D6c-2b, the 128's BASIC thread and breakpoints on BASIC lines.
+  library tokenizes (`Basic7DialectTests`).
 - D6c-2b, **built**: the 128's BASIC thread in C128 mode, from the SDK's `Basic7.asm` when it builds the machine's
   ROM. Statements start at `XEQCM`; errors stop where `NERROR` records them (READY passes `ERROR` too), handled when a
   TRAP is set; GOSUBs and FOR loops come from BASIC's own stack, from `TOS` to `STKBOT`, past DO entries; variables,

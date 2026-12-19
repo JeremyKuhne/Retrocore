@@ -17,8 +17,8 @@ internal sealed partial class C128DebugTarget
 {
     private const byte RtiOpcode = 0x40;
 
-    // NERROR's STX ERRNUM, past its STA to the MMU (three bytes), TXA and BMI READYX (two): READY goes through ERROR
-    // with X = $80, which is no error, and leaves at that BMI.
+    // NERROR's STX ERRNUM, past its STA to the MMU (three bytes), TXA (one) and BMI READYX (two): READY goes through
+    // ERROR with X = $80, which is no error, and leaves at that BMI.
     private const int ErrorRecorded = 6;
 
     // STX ERRNUM's opcode, which checks that ErrorRecorded is where NERROR records the error.
@@ -27,14 +27,13 @@ internal sealed partial class C128DebugTarget
     // A RAM bank 1 address, in the machine's RAM.
     private const int BankOne = 0x10000;
 
-    // The entries on BASIC 7.0's stack: FOR's, GOSUB's (the token, CURLIN and TXTPTR) and DO's.
+    // The entries on BASIC 7.0's stack: FOR's and GOSUB's (the token, CURLIN and TXTPTR).
     private const int ForEntrySize = 18;
     private const int GosubEntrySize = 5;
-    private const byte GosubToken = 0x8D;
-    private const byte ForToken = 0x81;
 
-    // The most stack entries read, against a stack whose pointer has gone astray.
-    private const int MaximumStackEntries = 128;
+    // The kernal's MSGFLG, which SETMSG sets: READYX turns its messages back on, which a running program turns off.
+    private const ushort MessageFlag = 0x9D;
+    private const byte KernalMessages = 0x80;
 
     // Whether the last instruction fetched was an RTI: an interrupt taken at XEQCM returns there, which starts nothing
     // that XEQCM did not start before the interrupt.
@@ -151,46 +150,6 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   From BASIC's stack, from TOS to STKBOT, past FOR's and DO's entries.
-    ///  </para>
-    /// </remarks>
-    public override IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
-    {
-        get
-        {
-            if (_basicSymbols is null) { return null; }
-            List<(int, int)> entries = [];
-            int bottom = Symbol("STKBOT");
-            int at = BasicLiveStack;
-            for (int count = 0; count < MaximumStackEntries && at < bottom; count++)
-            {
-                byte token = BasicPeek((ushort)at);
-                if (token == GosubToken)
-                {
-                    entries.Add((BasicWord((ushort)(at + 1)), BasicWord((ushort)(at + 3))));
-                    at += GosubEntrySize;
-                }
-                else if (token == ForToken)
-                {
-                    at += ForEntrySize;
-                }
-                else if (token == PetBasicDialect.Basic7DoToken)
-                {
-                    at += PetBasicDialect.Basic7DoSize;
-                }
-                else
-                {
-                    break;
-                }
-            }
-
-            return entries;
-        }
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
     ///   X is the error's number, from 1; the messages follow one another from ERR01, each one's last character with
     ///   bit 7 set, as ERSTUP counts them. A TRAP takes the error when one is set (TRAPNO's high byte not
     ///   <c>$FF</c>) while a program runs.
@@ -237,15 +196,17 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   As READYX and STKINI do: the string temporaries are emptied, subscripts allowed, CONT disallowed and the
-    ///   8502's stack reset; BASIC's own stack is emptied, as CLR empties it; then RUNMOD and CURLIN mark direct mode
-    ///   and the command loop, MAIN, reads a line.
+    ///   As READYX and STKINI do: the string temporaries are emptied, subscripts allowed, CONT disallowed, BITS
+    ///   cleared and the 8502's stack reset; BASIC's own stack is emptied, as CLR empties it; the kernal's messages
+    ///   are turned on; then RUNMOD and CURLIN mark direct mode and the command loop, MAIN, reads a line.
     ///  </para>
     /// </remarks>
     public override void EnterBasicPrompt(BasicRom rom)
     {
         BasicPoke(Symbol("TEMPPT"), (byte)Symbol("TEMPST"));
         BasicPoke(Symbol("SUBFLG"), 0);
+        BasicPoke(Symbol("BITS"), 0);
+        BasicPoke(MessageFlag, KernalMessages);
         BasicPoke((ushort)(Symbol("OLDTXT") + 1), 0);
         BasicPoke(Symbol("RUNMOD"), 0);
         BasicPoke((ushort)(Symbol("CURLIN") + 1), 0xFF);
@@ -284,6 +245,12 @@ internal sealed partial class C128DebugTarget
     /// <summary>
     ///  Takes the running BASIC's addresses: its page zero, and where it runs statements, stops and reports errors.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   STOP, END and the RUN/STOP key without a TRAP all reach STOP_1, which the stop is named by the statement
+    ///   there; the RUN/STOP key passes neither STOP nor END. Running off the program's last line passes NSTT5.
+    ///  </para>
+    /// </remarks>
     /// <param name="symbols">BASIC 7.0's symbols, with their historical names.</param>
     internal void SetBasicSymbols(IReadOnlyDictionary<string, long> symbols)
     {
@@ -294,7 +261,7 @@ internal sealed partial class C128DebugTarget
             "MAIN",
             run: "RUN",
             resume: "CONT",
-            [("STOP", "STOP"), ("END", "END"), ("NSTT5", "PRGEND")]);
+            [("STOP_1", "STOP"), ("NSTT5", "PRGEND")]);
 
         if (found is not { } rom || !symbols.TryGetValue("NERROR", out long error)) { return; }
 

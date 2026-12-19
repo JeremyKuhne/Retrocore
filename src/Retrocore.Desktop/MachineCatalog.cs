@@ -577,7 +577,7 @@ internal static class MachineCatalog
                 "colecovision" => "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once",
                 "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
                 "atari800" => "Plugs it into the left slot in place of BASIC",
-                "ti99-4a" => "Plugs it into the cartridge port: a .rpk package, or a ROM image of up to 8 KB from >6000",
+                "ti99-4a" => "Plugs it into the cartridge port: a standard board's .rpk, or a ROM image of up to 8 KB from >6000",
                 _ => "Plugs it into the cartridge slot",
             };
 

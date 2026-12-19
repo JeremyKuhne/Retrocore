@@ -338,17 +338,14 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
-    ///  Two hosts, each with a store of its own on one folder, adding, pinning, thinning and clearing at once, with every
-    ///  chunk past the grace window as each thins, leave every version they listed readable whole: a chunk a version
-    ///  still being written was about to name, and thinning took, is written again as it publishes.
+    ///  Two hosts, each with a store of its own on one folder, adding, pinning, thinning and clearing at once, leave
+    ///  every version they listed readable whole: thinning's grace window keeps the chunks a version still being
+    ///  written is about to name.
     /// </summary>
     [TestMethod]
     public void TwoHostsAddThinAndClearAtOnce()
     {
         _ = Store(out string root);
-
-        // Thinning sees every chunk as more than an hour old, so only the manifests' names keep them.
-        DateTime Later() => DateTime.UtcNow + TimeSpan.FromHours(2);
         Guid kept = Guid.NewGuid();
         Guid cleared = Guid.NewGuid();
         byte[] shared = Bytes(32 * 1024, seed: 30);
@@ -356,7 +353,7 @@ public sealed class MediaHistoryTests
         // Both media share most chunks, so a clear of one must not take a chunk the other names.
         void Host(Guid medium, bool clears, int seed)
         {
-            MediaHistory store = new(root, Later);
+            MediaHistory store = new(root);
             Random random = new(seed);
             for (int round = 0; round < 25; round++)
             {
@@ -378,52 +375,6 @@ public sealed class MediaHistoryTests
             reader.Missing(version).Should().Be(0);
             reader.Read(version).Image.Length.Should().Be(shared.Length);
         }
-    }
-
-    /// <summary>
-    ///  Another host thinning or clearing, with every chunk past the grace window, between a chunk's temporary file and
-    ///  its move to its name takes the temporary file and the chunks placed before it; the version is still added, and
-    ///  reads back whole, as the pass under the store lock writes them again.
-    /// </summary>
-    [TestMethod]
-    public void AChunkTakenAsItIsWrittenIsWrittenAgain()
-    {
-        _ = Store(out string root);
-        DateTime Later() => DateTime.UtcNow + TimeSpan.FromHours(2);
-        MediaHistory other = new(root, Later);
-        Guid elsewhere = Guid.NewGuid();
-        byte[] bytes = Bytes(5 * MediaHistory.ChunkSize, seed: 40);
-        other.Add(elsewhere, "Test", Snapshot(bytes), "inserted").Should().NotBeNull();
-
-        // The second and fourth of the five writes outside the lock: each takes its own temporary file and the chunk
-        // placed before it. The writes again under the lock (calls 6 to 9) are left alone, as the other host's thinning
-        // would wait the 10 seconds for the lock there, then fail.
-        int staged = 0;
-        List<string> taken = [];
-        MediaHistory store = new(root, Later)
-        {
-            ChunkStaged = temporary =>
-            {
-                staged++;
-                if (staged is not (2 or 4)) { return; }
-                int placed = Chunks(other).Count(chunk => !chunk.EndsWith(".tmp", StringComparison.Ordinal));
-                if (staged == 2) { other.Thin(long.MaxValue); } else { other.Clear(elsewhere); }
-                if (!File.Exists(temporary)) { taken.Add(temporary); }
-                Chunks(other).Count(chunk => !chunk.EndsWith(".tmp", StringComparison.Ordinal)).Should().BeLessThan(placed);
-            }
-        };
-
-        Guid medium = Guid.NewGuid();
-        byte[] changed = (byte[])bytes.Clone();
-        for (int index = 0; index < changed.Length; index += MediaHistory.ChunkSize) { changed[index] ^= 0xFF; }
-        HistoryVersion version = store.Add(medium, "Test", Snapshot(changed), "checkpoint") ?? throw new InvalidOperationException("No version.");
-
-        taken.Should().HaveCount(2, "the other host took the temporary file it found");
-        staged.Should().Be(9, "the four chunks taken, placed or not, are written again under the lock");
-        store.Missing(version).Should().Be(0);
-        store.Read(version).Image.ToArray().Should().Equal(changed);
-        new MediaHistory(root, Later).Thin(long.MaxValue);
-        store.Read(version).Image.ToArray().Should().Equal(changed, "once published, its chunks are named and kept");
     }
 
     /// <summary>

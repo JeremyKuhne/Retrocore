@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Verifies the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, BASIC 7.0, the Z80 BIOS, the
-///  screen editor, the kernal and the monitor.
+///  screen editor, the kernal and the monitor, and the 1571's DOS.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -40,7 +40,13 @@ public sealed class C128RomSourceTests
 
     private const string Basic04Digest = "0AFFB21968498E81413DB363BFF2A40C458F1DB828F2D8318107F482CE9EB25E";
 
+    private const string Dos03Digest = "EFDFF580D42D707ABFF236A5D6D1187D0FA6860970E9CD674B82806991ED03B1";
+
+    private const string Dos05Digest = "1FD73459B54A72A737609A879C283645ACC37835DE2C121633153DB9FAC81D45";
+
     private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
+
+    private static string DriveSources => Path.Join(BasicNames.Inputs, "Pet", "Serial");
 
     /// <summary>
     ///  The character ROM builds byte-identically to 390059-01.
@@ -270,6 +276,49 @@ public sealed class C128RomSourceTests
         early.AsSpan(0x6A6E, 0x13).ToArray().Should().OnlyContain(value => value == 0xFF);
         early.AsSpan(0x3FFC, 4).ToArray().Should().Equal(0xFF, 0xFF, 0x00, 0x4C);
         late.AsSpan(0x3FFC, 4).ToArray().Should().Equal(0xEF, 0x8D, 0x01, 0x61);
+    }
+
+    /// <summary>
+    ///  Each revision of the 1571's DOS builds byte-identically to its chip, 310654-03 or -05.
+    /// </summary>
+    /// <param name="revision">The chip's revision.</param>
+    /// <param name="digest">The build's SHA-256.</param>
+    [TestMethod]
+    [DataRow(3, Dos03Digest)]
+    [DataRow(5, Dos05Digest)]
+    public void DosMatchesTheChip(int revision, string digest)
+    {
+        byte[] image = C128SdkModules.AssembleDos(DriveSources, revision);
+        image.Length.Should().Be(0x8000);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == digest) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        string chip = Path.Join(C128MachineTests.RomRoot, "c1571", $"310654-0{revision}.u2");
+        if (File.Exists(chip))
+        {
+            because = $"the first difference is at ${0x8000 + image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip)):X4}";
+        }
+
+        hash.Should().Be(digest, because);
+    }
+
+    /// <summary>
+    ///  -05's changes stay in place: the two revisions differ in 744 bytes, -05's patch areas at <c>$AA3F</c> and
+    ///  <c>$C001</c> are blank in -03, and the signature at <c>$8000</c> and the checksum at <c>$C000</c> differ.
+    /// </summary>
+    [TestMethod]
+    public void DosRevisionsDifferOnlyInThePatches()
+    {
+        byte[] early = C128SdkModules.AssembleDos(DriveSources, 3);
+        byte[] late = C128SdkModules.AssembleDos(DriveSources, 5);
+        Enumerable.Range(0, 0x8000).Count(index => early[index] != late[index]).Should().Be(744);
+        early.AsSpan(0x2A3F, 0x171).ToArray().Should().OnlyContain(value => value == 0xFF);
+        early.AsSpan(0x4001, 0x97).ToArray().Should().OnlyContain(value => value == 0xFF);
+        early.AsSpan(0, 2).ToArray().Should().Equal(0x92, 0x25);
+        late.AsSpan(0, 2).ToArray().Should().Equal(0xF2, 0x68);
+        early[0x4000].Should().Be(0x42);
+        late[0x4000].Should().Be(0x38);
     }
 
     /// <summary>

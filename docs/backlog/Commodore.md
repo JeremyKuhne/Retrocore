@@ -1474,6 +1474,8 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
 - D5f, **built**: BASIC 7.0, `C128/Basic7.asm` and its nine parts, `$4000-$AFFF` of 318018 and 318019 with `REVISION` 2
   or 4 (-04's patches at `$7E82` and `$AA6E`), named from Commodore's listing, byte-identical to both
   (`C128RomSourceTests`).
+- D5g, **built**: the 1571's DOS 3.0, `Serial/Dos1571.asm` and its fourteen parts, all of 310654 with `REVISION` 3 or 5
+  (-05's patches at `$AA3F` and `$C038`), named from Commodore's listing, byte-identical to both (`C128RomSourceTests`).
 
 #### D6. The debugger and clients
 

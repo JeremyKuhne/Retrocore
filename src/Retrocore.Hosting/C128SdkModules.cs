@@ -10,7 +10,8 @@ namespace Retrocore.Hosting;
 ///  Assembles the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, BASIC 7.0, <c>$4000-$AFFF</c>
 ///  of 318018 and 318019, the Z80 BIOS,
 ///  <c>$D000-$DFFF</c> of the kernal chip (318020-03 and -05 alike), the screen editor, <c>$C000-$CFFF</c> of the kernal
-///  chip, the kernal, <c>$E000-$FFFF</c> of the kernal chip, and the monitor, <c>$B000-$BFFF</c> of 318019.
+///  chip, the kernal, <c>$E000-$FFFF</c> of the kernal chip, and the monitor, <c>$B000-$BFFF</c> of 318019; and the
+///  1571's DOS, 310654, <c>$8000-$FFFF</c> in the drive.
 /// </summary>
 internal static class C128SdkModules
 {
@@ -33,6 +34,16 @@ internal static class C128SdkModules
     ///  The size of BASIC: all of 318018 and the first 12K of 318019.
     /// </summary>
     internal const int BasicSize = 0x7000;
+
+    /// <summary>
+    ///  Where the 1571's DOS starts in the drive.
+    /// </summary>
+    internal const int DosOrigin = 0x8000;
+
+    /// <summary>
+    ///  The size of the 1571's DOS, all of 310654.
+    /// </summary>
+    internal const int DosSize = 0x8000;
 
     /// <summary>
     ///  Where the monitor starts, the last 4K of 318019.
@@ -214,6 +225,32 @@ internal static class C128SdkModules
             || section.Size != BasicSize)
         {
             throw new InvalidDataException("BASIC's source must fill $4000-$AFFF.");
+        }
+
+        return section.Bytes.ToArray();
+    }
+
+    /// <summary>
+    ///  Assembles the 1571's DOS 3.0, <c>Dos1571.asm</c>, from the drives' sources (<c>Pet/Serial</c>).
+    /// </summary>
+    /// <param name="directory">The directory holding the sources.</param>
+    /// <param name="revision">310654's revision, 3 or 5.</param>
+    /// <returns>The 32K image.</returns>
+    internal static byte[] AssembleDos(string directory, int revision)
+    {
+        if (revision is not (3 or 5))
+        {
+            throw new ArgumentOutOfRangeException(nameof(revision), revision, "The 1571's DOS revision is 3 or 5.");
+        }
+
+        Dictionary<string, long> symbols = new() { ["REVISION"] = revision };
+        AssemblyResult result = C64SdkModules.Assemble(Path.Join(directory, "Dos1571.asm"), DosOrigin, DosSize, symbols);
+
+        if (result.Sections is not [AssemblySection section]
+            || section.Origin != DosOrigin
+            || section.Size != DosSize)
+        {
+            throw new InvalidDataException("The 1571 DOS's source must fill $8000-$FFFF.");
         }
 
         return section.Bytes.ToArray();

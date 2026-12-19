@@ -43,7 +43,7 @@ internal sealed partial class C128DebugTarget
     ///   <c>1541</c>. A 1571 runs MAME's <c>c1571</c> chip 310654-05, and a 1541 its <c>c1541</c> set, from
     ///   <c>driveRomDirectory</c> or the folders the 128's dumps are in; without them, the SDK's build of the same
     ///   chips from <c>Serial/Dos1571.asm</c> and <c>Serial/Dos1541.asm</c>. A folder's set may be in the folder, in
-    ///   its <c>c1571</c> or <c>c1541</c> folder, or in that folder beside it. <c>cassette</c> puts a tape in the
+    ///   its folder named for the set (<c>c1571</c> or <c>c1541</c>), or in that folder beside it. <c>cassette</c> puts a tape in the
     ///   Datasette.
     ///  </para>
     /// </remarks>

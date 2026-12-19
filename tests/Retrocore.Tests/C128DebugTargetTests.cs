@@ -384,6 +384,12 @@ public sealed class C128DebugTargetTests
         z80.OwnCycles.Should().Be(cycles + 1);
         z80.IsInstructionBoundary.Should().BeFalse();
 
+        // Its fetch from the BIOS is a read of the kernal chip's $D000 in the 8502's addresses, for data breakpoints.
+        for (int step = 0; step < 4 && z80.OwnLastCycle.Operation != BusOperation.Read; step++) { z80.StepCycle(); }
+        z80.OwnLastCycle.Operation.Should().Be(BusOperation.Read);
+        z80.OwnLastCycle.Address.Should().Be(0u);
+        z80.LastCycle.Address.Should().Be(0xD000u);
+
         int steps = 0;
         while (target.ActiveProcessor == z80)
         {

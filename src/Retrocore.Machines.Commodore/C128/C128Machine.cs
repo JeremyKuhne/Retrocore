@@ -348,8 +348,8 @@ internal sealed class C128Machine
     public VicII Vic => Bus.Vic;
 
     /// <summary>
-    ///  Runs one 1 MHz cycle: the VIC-IIe's, then two of the Z80's T-states while it has the bus or one or two of the
-    ///  8502's cycles, then the other devices'.
+    ///  Runs one 1 MHz cycle: the VIC-IIe's, then two of the Z80's T-states while it has the bus (one when the first
+    ///  hands the 8502 the bus) or one or two of the 8502's cycles, then the other devices'.
     /// </summary>
     public void Step()
     {
@@ -645,8 +645,8 @@ internal sealed class C128Machine
 
     int IMachineClock.ReferenceHertz => ReferenceHertz;
 
-    // At 2 MHz the 8502 runs two steps a cycle, but for the refresh cycles and stretched I/O; the Z80 runs two, but
-    // for the cycles the VIC-IIe holds it off the bus.
+    // At 2 MHz the 8502 runs two steps a cycle, but for the refresh cycles and stretched I/O; the Z80 runs two. Both
+    // are upper bounds: a cycle the VIC-IIe holds the Z80 off the bus is one step.
     int IMachineClock.CyclesWithin(ulong ticks, int maximum) =>
         IMachineClock.OneCycleATick(Bus.FastClock || Mmu.Z80Enabled ? ticks * 2 : ticks, maximum);
 

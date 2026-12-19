@@ -151,8 +151,11 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
     {
         if (OwnsBus) { return; }
         _machine.Mmu.WriteIo(5, (byte)(_machine.Mmu.ModeLatches & ~C128Mmu.Mcr8502));
+
         // At most the rest of an instruction's T-states, however long the VIC-IIe holds the Z80 off the bus.
-        for (int count = 0, steps = 0; count < 64 && steps < 0x10000 && !Z80.IsInstructionBoundary; steps++)
+        for (int count = 0, steps = 0;
+            count < 64 && steps < 0x10000 && _machine.Mmu.Z80Enabled && !Z80.IsInstructionBoundary;
+            steps++)
         {
             _machine.StepCycle();
             if (_machine.Z80Stepped) { count++; }
@@ -229,7 +232,9 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
     /// <remarks>
     ///  <para>
     ///   A memory access's address is the 8502's for the same memory, so data breakpoints watch it there: the BIOS at
-    ///   <c>$D000-$DFFF</c> and the colour RAM at <c>$D800-$DBFF</c>; elsewhere the two maps are the same.
+    ///   <c>$D000-$DFFF</c> (the kernal chip's ROM for a read, bank 0's RAM for a write) and the colour RAM at
+    ///   <c>$D800-$DBFF</c>; elsewhere the two maps are the same, but for the 8502's port at <c>$00</c> and <c>$01</c>,
+    ///   where the Z80 reaches RAM.
     ///  </para>
     /// </remarks>
     public override ProcessorCycle LastCycle

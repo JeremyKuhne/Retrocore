@@ -30,6 +30,7 @@ public static class BasicKeywordHelp
             "mbasic" => 'm',
             "bbcbasic" => 'o',
             "cbmbasic" => 'p',
+            "basic7" => '7',
 
             // The Model 100's words have no help of their own yet, and AppleSoft's would mislead.
             "model100" => '\0',

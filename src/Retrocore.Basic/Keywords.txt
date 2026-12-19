@@ -1,4 +1,4 @@
-# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, m = MBASIC, p = Commodore PET BASIC, o = BBC BASIC, 1 = Level I BASIC) | syntax | what it does.
+# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC) | syntax | what it does.
 # Written for Retrocore from the interpreters' behavior; one line per word and dialect group.
 END|a2b|END|Stops the program and returns to the prompt; CONT continues after it.
 FOR|a2b|FOR v = start TO end [STEP increment]|Starts a loop: sets v to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
@@ -766,81 +766,81 @@ MKI$|m|MKI$(n)|An integer as a two-character field.
 MKS$|m|MKS$(x)|A single-precision number as a four-character field.
 MKD$|m|MKD$(x)|A double-precision number as an eight-character field.
 # Commodore PET BASIC 1 and 2: five-byte reals, % integers and $ strings, names read by their first two characters, true as -1, and files numbered 1-255 on devices: 0 the keyboard, 1 and 2 the cassettes, 3 the screen, 4 and up the IEEE-488 bus (a printer is usually 4, a disk drive 8).
-END|p|END|Stops the program and returns to READY.; CONT continues after it.
-FOR|p|FOR v = start TO end [STEP increment]|Starts a loop: sets v, a real variable, to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
-NEXT|p|NEXT [v [, v ...]]|Ends a FOR loop: adds the step and loops back while the variable has not passed the end.
-DATA|p|DATA item [, item ...]|Holds constants for READ. Items are numbers or strings; quotes are needed only around commas, colons or leading spaces.
-INPUT#|p|INPUT# file, v [, v ...]|Reads values from an open file into variables, as INPUT reads them from the keyboard, without a prompt.
-INPUT|p|INPUT ["prompt";] v [, v ...]|Reads values typed at the keyboard into variables, asking again when they do not fit. Only a program can use it.
-DIM|p|DIM a(size [, size ...]) [, ...]|Makes arrays; each dimension runs from 0 to its size. An array used without DIM has 11 elements per dimension (0-10).
-READ|p|READ v [, v ...]|Takes the next items from DATA statements into variables.
-LET|p|[LET] v = expression|Assigns a value; LET itself can be left out.
-GOTO|p|GOTO line|Continues at a line.
+END|p7|END|Stops the program and returns to READY.; CONT continues after it.
+FOR|p7|FOR v = start TO end [STEP increment]|Starts a loop: sets v, a real variable, to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
+NEXT|p7|NEXT [v [, v ...]]|Ends a FOR loop: adds the step and loops back while the variable has not passed the end.
+DATA|p7|DATA item [, item ...]|Holds constants for READ. Items are numbers or strings; quotes are needed only around commas, colons or leading spaces.
+INPUT#|p7|INPUT# file, v [, v ...]|Reads values from an open file into variables, as INPUT reads them from the keyboard, without a prompt.
+INPUT|p7|INPUT ["prompt";] v [, v ...]|Reads values typed at the keyboard into variables, asking again when they do not fit. Only a program can use it.
+DIM|p7|DIM a(size [, size ...]) [, ...]|Makes arrays; each dimension runs from 0 to its size. An array used without DIM has 11 elements per dimension (0-10).
+READ|p7|READ v [, v ...]|Takes the next items from DATA statements into variables.
+LET|p7|[LET] v = expression|Assigns a value; LET itself can be left out.
+GOTO|p7|GOTO line|Continues at a line.
 RUN|p|RUN [line]|Clears the variables and runs the program, from its first line or from the line given.
 IF|p|IF condition THEN statements / IF condition GOTO line|Runs the rest of the line when the condition is not zero; otherwise goes on with the next line.
 RESTORE|p|RESTORE|Makes READ start again at the program's first DATA item.
-GOSUB|p|GOSUB line|Calls the subroutine at a line; RETURN comes back to the statement after the GOSUB.
-RETURN|p|RETURN|Returns from a GOSUB to the statement after it.
-REM|p|REM text|A remark: the rest of the line is ignored.
-STOP|p|STOP|Stops the program with BREAK IN and its line; CONT continues after it.
-ON|p|ON n GOTO line [, line ...] / ON n GOSUB line [, line ...]|Jumps to, or calls, the nth line of the list; goes on with the next statement when n is 0 or past the list.
+GOSUB|p7|GOSUB line|Calls the subroutine at a line; RETURN comes back to the statement after the GOSUB.
+RETURN|p7|RETURN|Returns from a GOSUB to the statement after it.
+REM|p7|REM text|A remark: the rest of the line is ignored.
+STOP|p7|STOP|Stops the program with BREAK IN and its line; CONT continues after it.
+ON|p7|ON n GOTO line [, line ...] / ON n GOSUB line [, line ...]|Jumps to, or calls, the nth line of the list; goes on with the next statement when n is 0 or past the list.
 WAIT|p|WAIT address, mask [, flip]|Waits until the byte at the address, exclusive-ored with flip and then anded with mask, is not zero.
 LOAD|p|LOAD ["name" [, device]]|Loads a program from cassette 1, or from the device given; with no name, the next program on the tape.
-SAVE|p|SAVE ["name" [, device [, secondary]]]|Writes the program to cassette 1, or to the device given.
+SAVE|p7|SAVE ["name" [, device [, secondary]]]|Writes the program to cassette 1, or to the device given.
 VERIFY|p|VERIFY ["name" [, device]]|Compares a saved program with the one in memory, and reports an error when they differ.
-DEF|p|DEF FN f(x) = expression|Defines a one-line function of one parameter, called as FN f(value). Only a program can use it.
+DEF|p7|DEF FN f(x) = expression|Defines a one-line function of one parameter, called as FN f(value). Only a program can use it.
 POKE|p|POKE address, value|Stores a byte in memory.
-PRINT#|p|PRINT# file [, items]|Prints numbers and strings to an open file, as PRINT does to the screen.
-PRINT|p|PRINT [items]|Prints numbers and strings: a semicolon keeps the cursor where it is, a comma moves to the next 10-column zone, and no punctuation at the end starts a new line. ? is short for PRINT.
-CONT|p|CONT|Continues a program after STOP, END or the STOP key, if it has not been changed.
-LIST|p|LIST [first] [- last]|Lists the program, or the lines given.
-CLR|p|CLR|Clears every variable, array and string and BASIC's stack, and closes the open files, keeping the program.
-CMD|p|CMD file [, items]|Sends what PRINT and LIST write to an open file instead of the screen, until a PRINT# to that file.
+PRINT#|p7|PRINT# file [, items]|Prints numbers and strings to an open file, as PRINT does to the screen.
+PRINT|p7|PRINT [items]|Prints numbers and strings: a semicolon keeps the cursor where it is, a comma moves to the next 10-column zone, and no punctuation at the end starts a new line. ? is short for PRINT.
+CONT|p7|CONT|Continues a program after STOP, END or the STOP key, if it has not been changed.
+LIST|p7|LIST [first] [- last]|Lists the program, or the lines given.
+CLR|p7|CLR|Clears every variable, array and string and BASIC's stack, and closes the open files, keeping the program.
+CMD|p7|CMD file [, items]|Sends what PRINT and LIST write to an open file instead of the screen, until a PRINT# to that file.
 SYS|p|SYS address|Runs machine code at an address, which returns with RTS.
-OPEN|p|OPEN file [, device [, secondary [, "name"]]]|Opens a numbered file on a device; the secondary address says how, such as for reading or writing.
-CLOSE|p|CLOSE file|Closes a numbered file, finishing what was written to it.
+OPEN|p7|OPEN file [, device [, secondary [, "name"]]]|Opens a numbered file on a device; the secondary address says how, such as for reading or writing.
+CLOSE|p7|CLOSE file|Closes a numbered file, finishing what was written to it.
 GET|p|GET v / GET# file, v|Takes the next key pressed, without waiting, into a string variable, empty when there is none; or a digit's value into a numeric one. GET# takes the next character from a file. Only a program can use it.
-NEW|p|NEW|Erases the program and its variables.
-TAB(|p|TAB(column)|In PRINT: moves to a column.
+NEW|p7|NEW|Erases the program and its variables.
+TAB(|p7|TAB(column)|In PRINT: moves to a column.
 TO|p|FOR v = start TO end / GO TO line|Gives the end value of a FOR loop; in BASIC 2, after GO, makes GOTO.
-FN|p|FN f(value)|Calls a function DEF FN defined.
+FN|p7|FN f(value)|Calls a function DEF FN defined.
 SPC(|p|SPC(count)|In PRINT: moves the cursor right that many columns, over what is on the screen; BASIC 2 writes spaces to a file.
-THEN|p|IF condition THEN statements / THEN line|Starts what IF runs when its condition holds; a line number alone jumps there.
-NOT|p|NOT x|The bitwise complement of an integer, -32768 to 32767; NOT of true (-1) is false (0).
-STEP|p|FOR v = start TO end STEP increment|Gives a FOR loop's increment, which may be negative.
-+|p|a + b|Adds numbers, or joins strings.
--|p|a - b, -a|Subtracts, or negates.
-*|p|a * b|Multiplies.
-/|p|a / b|Divides.
-^|p|a ^ b|Raises a to the power b; the key shows as an up arrow.
-AND|p|a AND b|The bitwise and of integers, -32768 to 32767; true is -1.
-OR|p|a OR b|The bitwise or of integers, -32768 to 32767; true is -1.
->|p|a > b|Greater than: -1 when a is greater than b, else 0. Also part of >= and <>.
-=|p|a = b|Assigns in LET; compares elsewhere.
-<|p|a < b|Less than. Also part of <= and <>.
-SGN|p|SGN(x)|-1, 0 or 1 as x is negative, zero or positive.
-INT|p|INT(x)|The greatest whole number not greater than x.
-ABS|p|ABS(x)|The absolute value of x.
+THEN|p7|IF condition THEN statements / THEN line|Starts what IF runs when its condition holds; a line number alone jumps there.
+NOT|p7|NOT x|The bitwise complement of an integer, -32768 to 32767; NOT of true (-1) is false (0).
+STEP|p7|FOR v = start TO end STEP increment|Gives a FOR loop's increment, which may be negative.
++|p7|a + b|Adds numbers, or joins strings.
+-|p7|a - b, -a|Subtracts, or negates.
+*|p7|a * b|Multiplies.
+/|p7|a / b|Divides.
+^|p7|a ^ b|Raises a to the power b; the key shows as an up arrow.
+AND|p7|a AND b|The bitwise and of integers, -32768 to 32767; true is -1.
+OR|p7|a OR b|The bitwise or of integers, -32768 to 32767; true is -1.
+>|p7|a > b|Greater than: -1 when a is greater than b, else 0. Also part of >= and <>.
+=|p7|a = b|Assigns in LET; compares elsewhere.
+<|p7|a < b|Less than. Also part of <= and <>.
+SGN|p7|SGN(x)|-1, 0 or 1 as x is negative, zero or positive.
+INT|p7|INT(x)|The greatest whole number not greater than x.
+ABS|p7|ABS(x)|The absolute value of x.
 USR|p|USR(x)|Calls the machine code whose address is in locations 1 and 2, with x in the floating-point accumulator, and returns what is left there.
 FRE|p|FRE(x)|The free memory in bytes, after compacting the strings; x is ignored.
 POS|p|POS(x)|The cursor's column; x is ignored.
-SQR|p|SQR(x)|The square root of x.
-RND|p|RND(x)|A random number between 0 and 1: the next of the sequence when x is positive; a negative x starts a sequence of its own, and 0 takes one from a hardware timer.
-LOG|p|LOG(x)|The natural logarithm of x.
-EXP|p|EXP(x)|e raised to the power x.
-COS|p|COS(x)|The cosine of an angle in radians.
-SIN|p|SIN(x)|The sine of an angle in radians.
-TAN|p|TAN(x)|The tangent of an angle in radians.
-ATN|p|ATN(x)|The arctangent of x, in radians.
+SQR|p7|SQR(x)|The square root of x.
+RND|p7|RND(x)|A random number between 0 and 1: the next of the sequence when x is positive; a negative x starts a sequence of its own, and 0 takes one from a hardware timer.
+LOG|p7|LOG(x)|The natural logarithm of x.
+EXP|p7|EXP(x)|e raised to the power x.
+COS|p7|COS(x)|The cosine of an angle in radians.
+SIN|p7|SIN(x)|The sine of an angle in radians.
+TAN|p7|TAN(x)|The tangent of an angle in radians.
+ATN|p7|ATN(x)|The arctangent of x, in radians.
 PEEK|p|PEEK(address)|The byte in memory at an address.
-LEN|p|LEN(s$)|The number of characters in a string.
-STR$|p|STR$(x)|A number as a string, as PRINT would write it.
-VAL|p|VAL(s$)|The number at the start of a string, or 0.
-ASC|p|ASC(s$)|The PETSCII code of a string's first character.
-CHR$|p|CHR$(code)|A one-character string with that PETSCII code; CHR$(147) clears the screen.
-LEFT$|p|LEFT$(s$, n)|A string's first n characters.
-RIGHT$|p|RIGHT$(s$, n)|A string's last n characters.
-MID$|p|MID$(s$, start [, n])|Characters from a string, starting at position start (1 is the first).
+LEN|p7|LEN(s$)|The number of characters in a string.
+STR$|p7|STR$(x)|A number as a string, as PRINT would write it.
+VAL|p7|VAL(s$)|The number at the start of a string, or 0.
+ASC|p7|ASC(s$)|The PETSCII code of a string's first character.
+CHR$|p7|CHR$(code)|A one-character string with that PETSCII code; CHR$(147) clears the screen.
+LEFT$|p7|LEFT$(s$, n)|A string's first n characters.
+RIGHT$|p7|RIGHT$(s$, n)|A string's last n characters.
+MID$|p7|MID$(s$, start [, n])|Characters from a string, starting at position start (1 is the first).
 GO|p|GO TO line|BASIC 2: GO and TO typed apart, which continues at a line as GOTO does.
 CONCAT|p|CONCAT [Ddrive,] "add" TO [Ddrive,] "file" [ON Uunit]|BASIC 4: adds one sequential disk file to the end of another.
 DOPEN|p|DOPEN #file, "name" [, Ddrive] [ON Uunit] [, W] [, Llength]|BASIC 4: opens a disk file: for reading, for writing with W, or a relative file of records of the length given.
@@ -857,6 +857,116 @@ CATALOG|p|CATALOG [Ddrive] [ON Uunit]|BASIC 4: lists a disk's directory without 
 RENAME|p|RENAME [Ddrive,] "old" TO "new" [ON Uunit]|BASIC 4: renames a disk file.
 SCRATCH|p|SCRATCH [Ddrive,] "name" [ON Uunit]|BASIC 4: deletes disk files, after ARE YOU SURE? in direct mode; the name may hold the wild cards ? and *.
 DIRECTORY|p|DIRECTORY [Ddrive] [ON Uunit]|BASIC 4: lists a disk's directory without touching the program in memory. DS and DS$ then hold the drive's status.
+# Commodore 128 BASIC 7.0: the PET family's five-byte reals, % integers and $ strings, names read by their first two characters and true as -1, with structured IF and DO blocks, graphics, sprites, sound, disk and expansion RAM statements; disk files default to unit 8, drive 0, and tape to device 1.
+RUN|7|RUN [line] / RUN "name" [, Ddrive] [, Uunit]|Clears the variables and runs the program, from its first line or from the line given; with a name, loads that program from disk and runs it.
+IF|7|IF condition THEN statements [: ELSE statements] / IF condition GOTO line|Runs the THEN part when the condition is not zero; otherwise runs the ELSE part, which must be on the same line, or goes on with the next line. BEGIN and BEND let either part span lines.
+RESTORE|7|RESTORE [line]|Makes READ start again at the program's first DATA item, or at the first one on the line given.
+WAIT|7|WAIT address, mask [, flip]|Waits until the byte at the address in the BANK memory configuration, exclusive-ored with flip (0 when left out) and then anded with mask, is not zero.
+LOAD|7|LOAD ["name" [, device [, relocate]]]|Loads a program from cassette 1, or from the device given; a relocate of 0 loads it at the start of BASIC text, and 1 loads it where it was saved. With no name, the next program on the tape.
+VERIFY|7|VERIFY ["name" [, device [, relocate]]]|Compares a saved program with the one in memory, from cassette 1 or the device given; prints OK when they match and reports an error when they differ.
+POKE|7|POKE address, value|Stores a byte in memory, in the configuration BANK selects.
+GET|7|GET v [, v ...] / GET KEY v [, v ...] / GET# file, v [, v ...]|Takes the next key pressed, without waiting, into a variable, empty when there is none; GET KEY waits for a key first. GET# takes the next character from a file. Only a program can use it.
+SYS|7|SYS address [, a [, x [, y [, s]]]]|Runs machine code at an address in the BANK configuration, first loading the A, X, Y and status registers from any values given; the code returns with RTS, and RREG reads the registers back.
+TO|7|FOR v = start TO end / GO TO line|Gives the end value of a FOR loop; after GO, makes GOTO.
+SPC(|7|SPC(count)|In PRINT: moves the cursor right that many columns, over what is on the screen; to a file or printer it writes spaces.
+USR|7|USR(x)|Calls the machine code whose address is in locations 4633 and 4634 ($1219-$121A), with x in the floating-point accumulator, and returns what is left there.
+FRE|7|FRE(n)|The free bytes: for the program in bank 0 when n is 0, and for variables and strings in bank 1, after compacting the strings, when n is 1. Any other n is an error.
+POS|7|POS(x)|The cursor's column within the current window; x is ignored.
+PEEK|7|PEEK(address)|The byte in memory at an address, in the configuration BANK selects.
+GO|7|GO TO line / GO 64|GO TO continues at a line as GOTO does; GO 64 switches to C64 mode, after ARE YOU SURE? in direct mode.
+RGR|7|RGR(x)|The current GRAPHIC mode, 0 to 4, plus 5 while the 80-column screen is in use; x is ignored.
+RCLR|7|RCLR(source)|The color, 1 to 16, of a color source 0 to 6, the sources COLOR sets.
+JOY|7|JOY(n)|The state of joystick 1 or 2: 0 when centered, or a direction from 1 (up) clockwise to 8, plus 128 while the fire button is pressed.
+RDOT|7|RDOT(n)|The pixel cursor's x coordinate for 0, its y coordinate for 1, or the color source at it for 2.
+DEC|7|DEC(s$)|The number that a string of one to four hexadecimal digits stands for, 0 to 65535.
+HEX$|7|HEX$(n)|A four-character hexadecimal string for a number from 0 to 65535.
+ERR$|7|ERR$(n)|The text of error message n, 1 to 41; ERR$(ER) names the last error.
+INSTR|7|INSTR(s$, find$ [, start])|The position in s$ where find$ first occurs, searching from position start (1 by default), or 0 when it does not occur.
+ELSE|7|IF condition THEN statements : ELSE statements|Starts what IF runs when its condition is false; it must be on the same line as the IF.
+RESUME|7|RESUME [line / NEXT]|After a trapped error, goes on with the statement that failed, with the one after it for NEXT, or at a line. Only a program can use it.
+TRAP|7|TRAP [line]|Sends an error to a line instead of stopping the program; ER, EL and ERR$(ER) say what happened. TRAP alone turns trapping off. Only a program can use it.
+TRON|7|TRON|Turns trace mode on: each line number prints in brackets as the line runs.
+TROFF|7|TROFF|Turns trace mode off.
+SOUND|7|SOUND voice, frequency, duration [, direction [, minimum [, step [, wave [, pulse]]]]]|Plays a note on voice 1-3 for duration jiffies (60 to a second); with a step, sweeps the frequency up, down or back and forth (direction 0, 1 or 2) from the minimum.
+VOL|7|VOL level|Sets the volume of SOUND and PLAY, 0 (off) to 15.
+AUTO|7|AUTO [increment]|Types the line numbers of new program lines, stepping by the increment; AUTO alone turns it off. Direct mode only.
+PUDEF|7|PUDEF "characters"|Replaces the characters PRINT USING uses for filler, comma, decimal point and dollar sign, in that order; up to four are given.
+GRAPHIC|7|GRAPHIC mode [, clear [, split]] / GRAPHIC CLR|Selects the screen: 0 is 40-column text, 1 and 2 bitmap, 3 and 4 multicolor bitmap (2 and 4 split off text from line split, 20 by default), 5 80-column text. A clear of 1 wipes the bitmap; CLR frees its memory.
+PAINT|7|PAINT [source] [, x, y [, mode]]|Fills an area of the bitmap with a color source, starting at the point (the pixel cursor by default); mode 0 stops at the source's own color, and 1 at any pixel that is not background.
+CHAR|7|CHAR [source], column, row [, text$ [, reverse]]|Prints a string at a character position on the text screen or the bitmap; a reverse of 1 prints it in reverse.
+BOX|7|BOX [source], x1, y1 [, x2, y2] [, angle] [, paint]|Draws a rectangle from one corner to the opposite one (the pixel cursor by default), turned clockwise by angle degrees and filled when paint is 1.
+CIRCLE|7|CIRCLE [source], x, y, xr [, yr [, start [, end [, angle [, inc]]]]]|Draws a circle, ellipse, arc or polygon around a center: yr is xr by default, start and end are arc angles in degrees, angle turns it, and inc (2 by default) is the degrees between segments.
+GSHAPE|7|GSHAPE shape$ [, x, y [, mode]]|Draws a shape that SSHAPE saved, with its top left corner at the point (the pixel cursor by default); mode 0 puts it as it is, 1 inverts it, and 2, 3 and 4 or, and and exclusive-or it with the screen.
+SSHAPE|7|SSHAPE var$, x1, y1 [, x2, y2]|Saves the bitmap rectangle between two points (the second is the pixel cursor by default) in a string, for GSHAPE.
+DRAW|7|DRAW [source] [, x1, y1] [TO x2, y2 ...]|Plots a point, or draws lines from point to point; with no point it plots at the pixel cursor.
+LOCATE|7|LOCATE x, y|Moves the pixel cursor to a point without drawing.
+COLOR|7|COLOR source, color|Sets a screen area to a color from 1 to 16; sources are 0 40-column background, 1 bitmap foreground, 2 and 3 multicolor 1 and 2, 4 border, 5 text, 6 80-column background.
+SCNCLR|7|SCNCLR [mode]|Clears the screen in use, or that of GRAPHIC mode 0 to 5.
+SCALE|7|SCALE n [, xmax, ymax]|Turns scaling of bitmap coordinates on (1) or off (0); scaled coordinates run from 0 to xmax and ymax, or to 1023 when they are left out.
+HELP|7|HELP|After an error in a program, lists the line with the part where it went wrong in reverse (40 columns) or underlined (80 columns).
+DO|7|DO [WHILE condition / UNTIL condition]|Starts a loop that LOOP ends; with WHILE it runs only while the condition is true, and with UNTIL only until it becomes true.
+LOOP|7|LOOP [WHILE condition / UNTIL condition]|Ends a DO loop: goes back to DO, unless WHILE or UNTIL here stops it.
+EXIT|7|EXIT|Leaves the innermost DO loop, going on after its LOOP.
+DIRECTORY|7|DIRECTORY [Ddrive] [, Uunit] [, "pattern"]|Lists a disk's directory without touching the program in memory; the pattern may hold the wild cards ? and *.
+DSAVE|7|DSAVE "name" [, Ddrive] [, Uunit]|Saves the program to disk, drive 0 of unit 8 unless told otherwise.
+DLOAD|7|DLOAD "name" [, Ddrive] [, Uunit]|Loads a program from disk; in a program, it runs the new one, keeping the variables.
+HEADER|7|HEADER "name" [, Iid] [, Ddrive] [, Uunit]|Formats a disk with a name and a two-character ID, after ARE YOU SURE? in direct mode. Without an ID it only clears the directory of a formatted disk.
+SCRATCH|7|SCRATCH "name" [, Ddrive] [, Uunit]|Deletes disk files, after ARE YOU SURE? in direct mode; the name may hold the wild cards ? and *.
+COLLECT|7|COLLECT [Ddrive] [, Uunit]|Validates a disk: frees the blocks no file uses and removes files never closed.
+COPY|7|COPY [Ddrive,] "file" TO [Ddrive,] "copy" [, Uunit] / COPY Dfrom TO Dto [, Uunit]|Copies a disk file, or every file of one drive of a dual drive to the other; it cannot copy between units.
+RENAME|7|RENAME "old" TO "new" [, Ddrive] [, Uunit]|Renames a disk file.
+BACKUP|7|BACKUP Dfrom TO Dto [, Uunit]|Copies the whole disk in one drive of a dual drive to the other, after ARE YOU SURE? in direct mode.
+DELETE|7|DELETE first [- last] / DELETE [first] - last|Removes a line or a range of program lines. Direct mode only.
+RENUMBER|7|RENUMBER [new [, step [, old]]]|Renumbers the program from line old (the first by default) so that it starts at new, stepping by step; both default to 10, and line numbers in GOTO and the like follow. Direct mode only.
+KEY|7|KEY [n, string]|Makes function key n (1-8) type a string; KEY alone lists the eight definitions. KEY ON and KEY OFF report an UNIMPLEMENTED COMMAND error.
+MONITOR|7|MONITOR|Enters the machine language monitor.
+USING|7|PRINT [#file,] USING format$; items|Prints the items in the layout of a format string: # stands for a digit or character, with a sign, decimal point, comma, dollar sign or four ^ for exponent form. A number too big for its field prints as asterisks.
+UNTIL|7|DO UNTIL condition / LOOP UNTIL condition|Part of DO and LOOP: the loop goes on until the condition becomes true.
+WHILE|7|DO WHILE condition / LOOP WHILE condition|Part of DO and LOOP: the loop goes on while the condition stays true.
+POT|7|POT(n)|The position, 0 to 255, of game paddle n (1-4), plus 256 while its fire button is pressed.
+BUMP|7|BUMP(n)|The sprites that collided since the last call, with bit 0 for sprite 1 up to bit 7 for sprite 8; n is 1 for sprite-sprite and 2 for sprite-background collisions. Reading it clears it.
+PEN|7|PEN(n)|The light pen: 0 and 1 give x and y on the 40-column screen, 2 and 3 give column and row on the 80-column screen, and 4 tells whether the 80-column pen has triggered.
+RSPPOS|7|RSPPOS(sprite, n)|A sprite's x position for 0, its y position for 1, or its MOVSPR speed for 2.
+RSPRITE|7|RSPRITE(sprite, n)|A SPRITE setting of a sprite: 0 on, 1 color, 2 priority, 3 x expansion, 4 y expansion, 5 multicolor.
+RSPCOLOR|7|RSPCOLOR(n)|Sprite multicolor 1 or 2, as SPRCOLOR sets it.
+XOR|7|XOR(a, b)|The bitwise exclusive or of two numbers from 0 to 65535.
+RWINDOW|7|RWINDOW(n)|The size of the current window less one: the lines for 0 and the columns for 1; 2 gives 40 or 80 for the screen in use.
+POINTER|7|POINTER(v)|The address in bank 1 of a variable's value, or for a string of its descriptor; 0 for a variable that does not exist.
+BANK|7|BANK n|Selects the memory configuration, 0 to 15, that PEEK, POKE, SYS, WAIT and the binary file statements use; 15 is the default.
+FILTER|7|FILTER [freq] [, low [, band [, high [, resonance]]]]|Sets the sound chip's filter: cutoff 0-2047, low, band and high pass on (1) or off (0), resonance 0-15. Omitted values stay as they are.
+PLAY|7|PLAY "notes"|Plays music from a string: A to G are notes and R a rest; W, H, Q, I and S set the length, # and $ sharp and flat, and Vn, On, Tn, Un and Xn pick the voice, octave, envelope, volume and filter.
+TEMPO|7|TEMPO n|Sets the speed of PLAY, 1 to 255; a larger n plays faster, and 16 is the ROM's default.
+MOVSPR|7|MOVSPR n, x, y / MOVSPR n, +x, +y / MOVSPR n, distance;angle / MOVSPR n, angle#speed|Places sprite n at a position, moves it by an offset, moves it by a distance at an angle, or starts it moving at an angle (clockwise degrees) and speed (0-15).
+SPRITE|7|SPRITE n [, on [, color [, priority [, xexpand [, yexpand [, mode]]]]]]|Turns sprite n (1-8) on or off and sets its color, priority (1 behind the screen's objects), expansion and multicolor mode; omitted values stay as they are.
+SPRCOLOR|7|SPRCOLOR [color1] [, color2]|Sets the two multicolors, 1 to 16, that all sprites share.
+RREG|7|RREG [a] [, x [, y [, s]]]|Puts the A, X, Y and status values the last SYS left into variables.
+ENVELOPE|7|ENVELOPE n [, attack [, decay [, sustain [, release [, wave [, pulse]]]]]]|Defines instrument n (0-9) for PLAY: attack, decay, sustain and release 0-15, wave 0 triangle, 1 sawtooth, 2 pulse, 3 noise or 4 ring modulation, and pulse width 0-4095. Omitted values stay as they are.
+SLEEP|7|SLEEP seconds|Pauses the program for 0 to 65535 seconds.
+CATALOG|7|CATALOG [Ddrive] [, Uunit] [, "pattern"]|Lists a disk's directory, as DIRECTORY does.
+DOPEN|7|DOPEN #file, "name" [, Ddrive] [, Uunit] [, W] [, Llength]|Opens a disk file: for reading, for writing with W, or as a relative file of records of the length given with L.
+APPEND|7|APPEND #file, "name" [, Ddrive] [, Uunit]|Opens a sequential disk file for writing at its end.
+DCLOSE|7|DCLOSE [#file] [, Uunit]|Closes a disk file, or all of the unit's files.
+BSAVE|7|BSAVE "name" [, Ddrive] [, Uunit] [, Bbank], Pstart TO Pend|Saves memory from start up to, but not including, end as a binary file.
+BLOAD|7|BLOAD "name" [, Ddrive] [, Uunit] [, Bbank] [, Pstart]|Loads a binary file into a bank, at the address it was saved from or at start when given.
+RECORD|7|RECORD #file, record [, byte]|Moves to a record of a relative file, and to a byte in it (1 is the first).
+CONCAT|7|CONCAT "add" [, Ddrive] TO "file" [, Ddrive] [, Uunit]|Adds one sequential disk file to the end of another, which keeps its name.
+DVERIFY|7|DVERIFY "name" [, Ddrive] [, Uunit]|Compares a program on disk with the one in memory.
+DCLEAR|7|DCLEAR [Ddrive] [, Uunit]|Closes all files and clears the channels of a disk drive.
+SPRSAV|7|SPRSAV from, to|Copies a sprite image between a sprite (1-8) and a string variable, or from one sprite to another.
+COLLISION|7|COLLISION type [, line]|Calls the subroutine at a line, as a GOSUB, when sprites collide (type 1 sprite-sprite, 2 sprite-background) or the light pen triggers (3); with no line, turns that type off.
+BEGIN|7|IF condition THEN BEGIN ... BEND|Starts a block of statements over several lines that THEN or ELSE runs as one; when the condition fails, BASIC skips to the line after the BEND.
+BEND|7|IF condition THEN BEGIN ... BEND|Ends a block that BEGIN started.
+WINDOW|7|WINDOW left, top, right, bottom [, clear]|Limits the text screen to a window (columns 0-39 or 0-79, rows 0-24); a clear of 1 also clears it.
+BOOT|7|BOOT ["name" [, Ddrive] [, Uunit]]|Loads a binary program from disk and runs it; with no name, boots the disk.
+WIDTH|7|WIDTH n|Draws lines of graphics statements single (1) or double (2) width.
+SPRDEF|7|SPRDEF|Enters the sprite editor, a full-screen grid for drawing sprites and saving them.
+QUIT|7|QUIT|Reserved but not implemented: it reports an UNIMPLEMENTED COMMAND error.
+STASH|7|STASH bytes, intsa, expsa, expb|Copies bytes from memory (in the BANK configuration) at intsa to the RAM expansion at expsa in expansion bank expb.
+FETCH|7|FETCH bytes, intsa, expsa, expb|Copies bytes from the RAM expansion, at expsa in bank expb, to memory at intsa.
+SWAP|7|SWAP bytes, intsa, expsa, expb|Exchanges bytes between memory at intsa and the RAM expansion at expsa in bank expb.
+OFF|7|OFF|Reserved but not implemented: it reports an UNIMPLEMENTED COMMAND error.
+FAST|7|FAST|Runs the processor at 2 MHz, which blanks the 40-column screen.
+SLOW|7|SLOW|Runs the processor at 1 MHz again, and shows the 40-column screen.
 # Level I BASIC: Radio Shack's floating point numbers, the variables A to Z, the strings A$ and B$ of 16 characters, the one array A(n), and words that can be cut short with a period, as P. for PRINT.
 LIST|1|LIST [line]|Lists the program from its first line, or from the line given; L. is short for it typed as a command.
 LLIST|1|LLIST [line]|The Model III's Level I: lists the program on the printer.

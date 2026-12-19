@@ -36,6 +36,7 @@ public abstract partial class BasicDialect
         ColorBasicDialect.SuperDisk,
         MbasicDialect.Instance,
         PetBasicDialect.Basic4,
+        PetBasicDialect.C128,
         BbcBasicDialect.Instance,
         AtariBasicDialect.Instance,
         SmartBasicDialect.Instance
@@ -157,6 +158,11 @@ public abstract partial class BasicDialect
     public static BasicDialect C64Basic => PetBasicDialect.C64;
 
     /// <summary>
+    ///  Gets the 128's BASIC 7.0, whose programs start at <c>$1C01</c> in RAM bank 0 and whose variables are in bank 1.
+    /// </summary>
+    public static BasicDialect Basic7 => PetBasicDialect.C128;
+
+    /// <summary>
     ///  Gets the PET's BASIC by its version.
     /// </summary>
     /// <param name="version">1 for the PET 2001's first ROMs, 4 for the 4000 series', else BASIC 2.</param>
@@ -198,7 +204,7 @@ public abstract partial class BasicDialect
     /// <summary>
     ///  Gets every reserved word: the <see cref="Keywords"/>, then the <see cref="Functions"/>.
     /// </summary>
-    public IEnumerable<string> AllKeywords => Keywords.Concat(Functions);
+    public virtual IEnumerable<string> AllKeywords => Keywords.Concat(Functions);
 
     /// <summary>
     ///  Gets whether the machine keeps words high byte first, as the 6809 does, rather than low byte first.
@@ -264,6 +270,13 @@ public abstract partial class BasicDialect
     internal virtual int FunctionPrefix => -1;
 
     /// <summary>
+    ///  Tests whether a byte starts a two-byte token, the prefix in its high byte and the token in its low.
+    /// </summary>
+    /// <param name="value">The byte.</param>
+    /// <returns>Whether it is a prefix: by default, the <see cref="FunctionPrefix"/>.</returns>
+    internal virtual bool IsPrefix(byte value) => value == FunctionPrefix;
+
+    /// <summary>
     ///  Gets the token that marks a FOR entry on BASIC's stack.
     /// </summary>
     internal virtual int StackForToken => FirstToken + Keywords.ToList().IndexOf("FOR");
@@ -294,14 +307,14 @@ public abstract partial class BasicDialect
         : null;
 
     /// <summary>
-    ///  Gets the reserved word a whole token stands for: a byte, or a <see cref="Functions"/> token as the prefix in
-    ///  the high byte and the token in the low.
+    ///  Gets the reserved word a whole token stands for: a byte, or a two-byte token, such as a
+    ///  <see cref="Functions"/> token, as the prefix in the high byte and the token in the low.
     /// </summary>
     /// <param name="token">The token.</param>
     /// <returns>
     ///  The word, or null when it is not one of this dialect's tokens or is an empty place in its tables.
     /// </returns>
-    public string? Word(int token)
+    public virtual string? Word(int token)
     {
         if (token <= 0xFF) { return Keyword((byte)token); }
         int function = (token & 0xFF) - FirstToken;
@@ -312,16 +325,16 @@ public abstract partial class BasicDialect
     private static string? NullIfEmpty(string word) => word.Length == 0 ? null : word;
 
     /// <summary>
-    ///  Reads the reserved word at a place in a crunched line, one byte or a function's two.
+    ///  Reads the reserved word at a place in a crunched line, one byte or a two-byte token's two.
     /// </summary>
     /// <param name="line">The crunched line.</param>
     /// <param name="index">Where the token starts.</param>
-    /// <param name="length">The token's length in bytes: 2 for a function's, else 1.</param>
+    /// <param name="length">The token's length in bytes: 2 after a prefix, else 1.</param>
     /// <returns>The word, or null when the byte starts none.</returns>
     public string? KeywordAt(ReadOnlySpan<byte> line, int index, out int length)
     {
         length = 1;
-        if (line[index] == FunctionPrefix && index + 1 < line.Length)
+        if (IsPrefix(line[index]) && index + 1 < line.Length)
         {
             length = 2;
             return Word((line[index] << 8) | line[index + 1]);

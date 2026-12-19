@@ -56,7 +56,8 @@ public sealed record BasicPointers
     public required int DataPointer { get; init; }
 
     /// <summary>
-    ///  Gets AppleSoft's copy of the program's end, which DOS reads (PRGEND); null elsewhere.
+    ///  Gets AppleSoft's copy of the program's end, which DOS reads (PRGEND), or BASIC 7.0's end of the program in
+    ///  bank 0, its variables being in bank 1 (TEXT_TOP); null elsewhere.
     /// </summary>
     public int? ProgramEnd { get; init; }
 

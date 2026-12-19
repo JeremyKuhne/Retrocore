@@ -1349,7 +1349,7 @@ public sealed class ProjectEnvironmentTests
     ///  the program, then the other BASIC sources, each under its file's name up to its first dot, in capitals, cut to
     ///  eight; a <c>diskbasic</c> one writes each as <c>&lt;NAME&gt;.BAS</c> in SAVE's crunched form, beside the program.
     ///  The notes say what a launch types. A BASIC source needs a BASIC entry, a name with a letter that no other file
-    ///  there has, and the image, and the program must load above the BASIC programs.
+    ///  there has, and the image, and the program must load 256 bytes above the BASIC programs' end, for their variables.
     /// </summary>
     [TestMethod]
     public void ColorComputerTakesBasicSources()
@@ -1428,6 +1428,19 @@ public sealed class ProjectEnvironmentTests
                 { "sdk": "1", "name": "stars", "cpu": "6809", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
                   "targets": { "t": { "machine": "coco2", "environment": "ENV" } } }
                 """).Should().Match("*the program loads at $*, but BASIC keeps MENU from $*01 to $*, and its variables from there up; give the target's memoryMap a load of $* or above, which leaves them 256 bytes.");
+
+            // Exactly 256 bytes above the program's end builds; one fewer does not.
+            int basicStart = environment == "colorbasic" ? 0x1E01 : 0x2601;
+            Basic.BasicDialect dialect = Basic.BasicDialect.ColorBasicWith(extended: true, disk: environment == "colorbasic" ? 0 : 11);
+            int least = basicStart + (Basic.BasicProgram.Parse("CLOADM\"STARS\":EXEC\n", dialect).Program?.ToImage().Length ?? 0) + 256;
+            string Target(int load) => $$"""
+                { "sdk": "1", "name": "stars", "cpu": "6809", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+                  "targets": { "t": { "machine": "coco2", "environment": "{{environment}}", "memoryMap": { "load": "${{load:X4}}" } } } }
+                """;
+
+            Fails(environment, Target(least - 1)).Should().Contain($"give the target's memoryMap a load of ${least:X4} or above");
+            Write("retrocore.json", Target(least));
+            ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t")).Entry.Should().Be(least);
         }
 
         Write("stars.bas", "10 END\n");
@@ -1469,7 +1482,7 @@ public sealed class ProjectEnvironmentTests
         Fails("", "").Should().EndWith("target tape: the sources emit no bytes.");
         Write("data.bin", "1");
         Fails(""", "files": ["data.bin"]""", "RET\n").Should().EndWith(
-            "the 'level2' environment puts only its program on its tape, so it takes no 'files'.");
+            "the 'level2' environment puts only its program and basic sources on its tape, so it takes no 'files'.");
     }
 
     /// <summary>

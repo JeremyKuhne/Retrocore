@@ -382,8 +382,8 @@ from the debug host's `--assemble`, which already takes a dialect, a CPU, an ori
 The debugger builds through the same code, so CI and F5 always produce the same bytes. The command also prints each
 target's warnings, the assembler's, the static analyses'
 ([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)), each use of a deprecated definition, and its BASIC
-sources' warnings (rule `basic`: a line out of order, a `GOTO` to no line, a line too long to type), as the editor
-shows them.
+sources' warnings (rule `basic`: a line out of order, a `GOTO` to no line, a line too long to type), by the
+editor's analysis in the dialect the target reads them in.
 A target the file gets wrong, such as one naming an environment its machine does not run, fails alone: the project's
 other targets still load, build with `--all`, and build or debug when named. A target whose machine the SDK has no
 memory map or machine header for yet builds with a `note:` line saying so, as it links at the machine's load address
@@ -874,7 +874,8 @@ media writers can go alongside them, each in its own change.
 9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`, `prodos`
    under BASIC.SYSTEM, the Commodores' `basic` from disk, `level2`, `colorbasic`, `diskbasic` and `dfs`
    ([languages](#languages)), with `sample/basic-menu`, `sample/basic-menu-commodore`, `sample/basic-menu-trs80`,
-   `sample/basic-menu-coco` and `sample/basic-menu-bbc`; the build prints the sources' warnings, as the editor shows them.
+   `sample/basic-menu-coco` and `sample/basic-menu-bbc`; the build prints the sources' warnings, by the editor's
+   analysis in the target's dialect.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
     ([Testing under emulation](#testing-under-emulation)); the memory guard reports the program's writes into what its

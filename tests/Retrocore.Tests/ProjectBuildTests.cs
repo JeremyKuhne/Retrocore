@@ -505,8 +505,8 @@ public sealed class ProjectBuildTests
     }
 
     /// <summary>
-    ///  A target's BASIC sources' warnings, as its environment reads them and as the editor shows them (a line out of
-    ///  order, a GOTO to no line, a line too long to type), print with the assembler's as
+    ///  A target's BASIC sources' warnings, by the editor's analysis in the dialect its environment reads them in (a
+    ///  line out of order, a GOTO to no line, a line too long to type), print with the assembler's as
     ///  <c>path(line): warning basic: message</c>, and fail the build with <c>--warnings-as-errors</c>.
     /// </summary>
     [TestMethod]

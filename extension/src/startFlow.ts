@@ -101,7 +101,7 @@ export function runChoices(machine: Machine): RunChoice[] {
                 detail = "Plugs it into the left slot in place of BASIC";
                 break;
             case "ti99-4a":
-                detail = "Plugs it into the cartridge port, where the console's menu finds it";
+                detail = "Plugs it into the cartridge port: a .rpk package, or a ROM image of up to 8 KB from >6000";
                 break;
         }
         choices.push({ kind: "cartridge", label: "A cartridge", detail, extensions: machine.cartridgeFormats });

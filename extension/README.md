@@ -125,8 +125,9 @@ emulated instructions, shown in octal, and takes the display's mouse, whose left
 red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
-`ti99-roms/extract`; the SDK can't build it yet. It starts bare: its only RAM is the 256-byte scratchpad. A launch's
-`cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from `G>6000`,
+`ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare or with a cartridge, a `.rpk` or a
+ROM image of up to 8 KB, and offers no programs: its only RAM is the 256-byte scratchpad. A launch's `cartridge` and
+`cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from `G>6000`,
 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board; other boards, such as
 Extended BASIC's paged one and Mini Memory's, come later. `cassette1` and `cassette2` put `.wav` recordings
 on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors running,

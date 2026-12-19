@@ -112,7 +112,7 @@ public sealed partial class DesktopStartMediaTests
         Choice("colecovision", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once");
         Choice("colecovision", StartKind.Cartridge).Detail.Should().NotContain("BASIC");
         Choice("atari800", StartKind.Cartridge).Detail.Should().Be("Plugs it into the left slot in place of BASIC");
-        Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge port, where the console's menu finds it");
+        Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge port: a .rpk package, or a ROM image of up to 8 KB from >6000");
         Choice("alto", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
         JsonObject alto = MachineCatalog.Configuration(Machine("alto"), StartKind.Disk, "diags.dsk");
         alto["disks"]?.ToJsonString().Should().Be("""["diags.dsk"]""");

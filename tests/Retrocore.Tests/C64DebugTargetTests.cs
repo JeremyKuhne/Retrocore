@@ -490,6 +490,7 @@ public sealed class C64DebugTargetTests
         C64DebugTarget target = Launch([]);
         target.Boot(3);
         target.Chips.Select(chip => chip.Name).Should().Equal("VIC-II", "SID", "CIA 1", "CIA 2");
+        ((IDebugTarget)target).Devices.Chips.Should().BeSameAs(target.Chips, "the device service lists the target's chips");
         C64Bus bus = target.Machine.Bus;
         bus.Write(0xD012, 0x80);
         bus.Write(0xD020, 2);

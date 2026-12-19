@@ -64,6 +64,7 @@ public sealed partial class W65C816DisassemblyTests
                 "get_ProgramCounter" => ((uint)State.ProgramBank << 16) | State.ProgramCounter,
                 "get_IsInstructionBoundary" => AtBoundary,
                 "get_Findings" => null,
+                "get_Memory" => Create<IAddressSpace, BankedTarget>(),
                 "get_Regions" => Array.Empty<DebugRegion>(),
                 "get_Banks" => Array.Empty<DebugMemoryBank>(),
                 "get_AddressSpaces" => Array.Empty<IAddressSpace>(),

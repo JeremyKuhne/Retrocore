@@ -66,7 +66,14 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
             chip.PokeRam,
             M6800Isa.M6801InstructionSet,
             InRam,
-            ScopesAreas: true);
+            ScopesAreas: true)
+        {
+            Regions =
+            [
+                new("Registers", 0x0000, 0x20, "io"),
+                new("Internal RAM", 0x0080, 0x80, "ram")
+            ]
+        };
 
         chip.Stepped = Observe;
     }

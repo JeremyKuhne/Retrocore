@@ -19,7 +19,8 @@ the labels, the listing and the analysis read at once, and whose names are symbo
 gutter shows and sets breakpoints, as function breakpoints named by address, and Find takes an instruction pattern
 such as `STA $C0??`, which `retro/memory/find` matches.
 
-Step 5 begins with the inspector's `retro/memory/inspect`: each target names its regions (`IDebugTarget.Regions`),
+Step 5 begins with the inspector's `retro/memory/inspect`: each target names its regions (now the CPU memory's
+`IAddressSpace.Regions`),
 with where in a text or hi-res screen an address is; the memory map's areas are named from the banks; a label's
 documentation comes from its module's; and the BASIC's floats are decoded by `BasicNumbers`. The map bar comes
 from `retro/memory/map`: the regions, and the runs of addresses that read the same area now, which in a bank's

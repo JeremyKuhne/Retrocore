@@ -72,4 +72,10 @@ internal interface IDeviceService
     ///  Gets the machine's own requests, by DAP command.
     /// </summary>
     IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <summary>
+    ///  Gets the chips whose registers the Variables view lists under Chips, such as the 64's VIC-II, SID and CIAs;
+    ///  none on most machines.
+    /// </summary>
+    IReadOnlyList<DebugChip> Chips { get; }
 }

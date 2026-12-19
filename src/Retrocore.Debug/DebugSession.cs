@@ -1968,7 +1968,7 @@ internal sealed partial class DebugSession
         ];
 
         // The machine's chips, as they are now, beside the frame the machine stopped in.
-        if (FrameIndex(frameId) is (1, 0) && Target.Chips.Count != 0)
+        if (FrameIndex(frameId) is (1, 0) && Target.Devices.Chips.Count != 0)
         {
             scopes.Add(new JsonObject
             {
@@ -2176,7 +2176,7 @@ internal sealed partial class DebugSession
     // The Chips scope (0): each chip with what it is doing; or a chip's registers (its place from 1).
     private JsonObject ChipVariables(int index)
     {
-        IReadOnlyList<DebugChip> chips = Target.Chips;
+        IReadOnlyList<DebugChip> chips = Target.Devices.Chips;
         if (index < 0 || index > chips.Count) { throw new ArgumentOutOfRangeException(nameof(index)); }
         IEnumerable<JsonObject> variables = index == 0
             ? chips.Select((chip, place) => new JsonObject

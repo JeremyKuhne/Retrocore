@@ -70,4 +70,9 @@ internal interface IDisplay
     /// <param name="surface">The requested text surface.</param>
     /// <returns>Its state, or null if the display does not expose it.</returns>
     DebugTextSurface? ReadTextSurface(string surface);
+
+    /// <summary>
+    ///  Gets whether the display is drawn by a video beam that scanline breakpoints can stop on.
+    /// </summary>
+    bool HasBeam { get; }
 }

@@ -13,6 +13,15 @@ internal static class DebugTargetExtensions
     extension(IDebugTarget target)
     {
         /// <summary>
+        ///  Gets what an area of the machine's memory holds, as <see cref="IDebugProcessor.KindAt"/> names it,
+        ///  wherever the area is mapped, as the target's <see cref="IDebugTarget.MemoryInspection"/> says.
+        /// </summary>
+        /// <param name="area">The area, such as one of <see cref="DebugMemoryBank.Areas"/>.</param>
+        /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
+        public string KindOf(Enum area) =>
+            IDebugTarget.KindName(target.MemoryInspection.KindOf(area), target.MemoryInspection.IsVideo(area));
+
+        /// <summary>
         ///  Gets the target's banks: its <see cref="IDebugTarget.AddressSpaces"/> that are storage memory references
         ///  name directly, such as the IIe's auxiliary RAM, in order; none on a machine whose addresses each have one
         ///  home.

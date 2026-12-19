@@ -106,6 +106,76 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  The call stack follows <c>BL</c> to its <c>B *R11</c> and <c>BLWP</c> to its <c>RTWP</c>, a <c>B</c> past a
+    ///  return address that skips inline data, a call fetched from an odd PC, and a reset forgets the calls.
+    /// </summary>
+    [TestMethod]
+    public void FollowsCallsAndReturns()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            using Ti99DebugTarget target = Launch(folder);
+            ushort[] program =
+            [
+                0x06A0, 0x8310, // >8300 BL @>8310
+                0x06A0, 0x8318, // >8304 BL @>8318
+                0x10FF, 0, 0, 0, // >8308 JMP $
+                0x0420, 0x8320, // >8310 BLWP @>8320
+                0x045B, 0, // >8314 B *R11
+                0x05CB, 0x045B, // >8318 INCT R11, B *R11
+                0, 0,
+                0x8340, 0x8330, // >8320 the vector: WP >8340, PC >8330
+                0, 0, 0, 0, 0, 0,
+                0x0380 // >8330 RTWP
+            ];
+
+            target.Load(0x8300, [.. program.SelectMany(word => new[] { (byte)(word >> 8), (byte)word })]);
+            target.ProgramCounter = 0x8300;
+            IDebugCallStack calls = target.CallStack;
+
+            target.StepCycle();
+            calls.Depth().Should().Be(1, "BL called");
+            ulong linked = calls.Innermost ?? 0;
+            target.StepCycle();
+            calls.Depth().Should().Be(2, "BLWP called");
+            ulong vectored = calls.Innermost ?? 0;
+            DebugFrame[] frames = calls.Frames(target.Frame);
+            frames.Select(frame => frame.ProgramCounter).Should().Equal(0x8330u, 0x8310u, 0x8300u);
+            frames.Select(frame => frame.StackPointer).Should().Equal(0x8340, ResetWorkspace, ResetWorkspace);
+            calls.InInterrupt().Should().BeFalse();
+
+            calls.Watch(vectored);
+            target.StepCycle();
+            target.ProgramCounter.Should().Be(0x8314);
+            calls.Ending(vectored).Should().Be(FrameEnding.Returned, "RTWP returned from the BLWP");
+            calls.Depth().Should().Be(1);
+
+            calls.Watch(linked);
+            target.StepCycle();
+            target.ProgramCounter.Should().Be(0x8304);
+            calls.Ending(linked).Should().Be(FrameEnding.Returned, "B *R11 returned from the BL");
+            calls.Depth().Should().Be(0);
+
+            target.StepCycle();
+            target.StepCycle();
+            target.StepCycle();
+            target.ProgramCounter.Should().Be(0x830A, "the routine skipped the word after its call");
+            calls.Depth().Should().Be(0, "a return past inline data still returns");
+
+            target.ProgramCounter = 0x8301;
+            target.StepCycle();
+            calls.Depth().Should().Be(1, "an odd PC fetches the BL at the even address below it");
+            target.Reset();
+            calls.Depth().Should().Be(0, "a reset forgets the calls");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Without the dumps, or asked for the SDK's build, which doesn't exist yet, the launch is refused.
     /// </summary>
     [TestMethod]
@@ -194,6 +264,7 @@ public class Ti99DebugTargetTests
             JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
             string? pc = (trace["stackFrames"] as JsonArray)?[0]?["instructionPointerReference"]?.GetValue<string>();
             Convert.ToUInt32(pc, 16).Should().Be(InterruptEntry);
+            (trace["stackFrames"] as JsonArray).Should().HaveCount(2, "the handler, then the interrupted program");
         }
         finally
         {

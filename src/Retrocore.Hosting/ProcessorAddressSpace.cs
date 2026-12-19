@@ -11,7 +11,7 @@ namespace Retrocore.Hosting;
 /// <param name="Processor">The processor, which peeks and pokes its memory.</param>
 /// <param name="Name">The space's name, such as <c>cpu</c>.</param>
 /// <param name="Label">What the space is.</param>
-internal sealed record ProcessorAddressSpace(IDebugProcessor Processor, string Name, string Label) : IAddressSpace
+internal sealed record ProcessorAddressSpace(DebugProcessorBase Processor, string Name, string Label) : IAddressSpace
 {
     /// <inheritdoc/>
     public int UnitBits => 8;
@@ -20,13 +20,22 @@ internal sealed record ProcessorAddressSpace(IDebugProcessor Processor, string N
     public int AddressBits => Processor.InstructionSet.AddressBits;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The processor's <see cref="DebugProcessorBase.Regions"/>, asked each time, as some follow the machine's
+    ///   configuration, such as the Apple II's Mockingboard.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<DebugRegion> Regions => Processor.Regions;
+
+    /// <inheritdoc/>
     public uint? Read(uint address) =>
         address <= Processor.InstructionSet.AddressMask ? Processor.Peek(address) : null;
 
     /// <inheritdoc/>
     public bool Write(uint address, uint value)
     {
-        IDebugProcessor cpu = Processor;
+        DebugProcessorBase cpu = Processor;
         if (address > cpu.InstructionSet.AddressMask || value > byte.MaxValue || !cpu.CanPoke(address))
         {
             return false;

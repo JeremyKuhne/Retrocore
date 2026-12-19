@@ -71,6 +71,15 @@ internal sealed record DebugMemoryBank(
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
+    ///   None unless the bank names its own, as a processor's own memory beside the machine's does, such as one of the
+    ///   Adam's 6801s; a bank of the machine's CPU addresses is described by the CPU's memory's regions.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<DebugRegion> Regions { get; init; } = [];
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
     ///   Only within <see cref="Ranges"/>, as some banks' readers index their storage from where the bank starts.
     ///  </para>
     /// </remarks>

@@ -39,4 +39,7 @@ internal sealed class TargetDevices(DebugTargetBase target) : IDeviceService
 
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests => target.Requests;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<DebugChip> Chips => target.Chips;
 }

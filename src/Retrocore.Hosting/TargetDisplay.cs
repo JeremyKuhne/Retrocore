@@ -45,4 +45,7 @@ internal sealed class TargetDisplay(DebugTargetBase target) : IDisplay
 
     /// <inheritdoc/>
     public DebugTextSurface? ReadTextSurface(string surface) => target.ReadTextSurface(surface);
+
+    /// <inheritdoc/>
+    public bool HasBeam => target.HasBeam;
 }

@@ -88,12 +88,13 @@ On the Altair 88-DCDD, disk activity for pacing expires one revolution after the
 write is still pending or running. A loaded head alone does not keep the host unthrottled.
 On the BBC, CoCo and TRS-80 cassettes, stopping the tape restores pacing even if the motor relay remains on.
 
-Skip supports project `LOAD` on cassette 1 and interactive `LOAD` on either cassette of a PET 4032 with the verified
-BASIC 4 ROMs (graphics or business keyboard) or a PET 2001 BASIC 2 with its verified ROMs. No disk unit or tape in the
-other cassette may be connected. The mounted tape must be clean and match the complete canonical single-program tape,
-with the program starting at `$0401`; a synthesized
-`.prg`, a single-program `.t64` and an unmodified canonical `.tap` are examples. The ROM reads the header and selects
-the file first; Skip verifies both copies and takes the program from the mounted tape, then lets the ROM finish
+Skip supports project `LOAD` on cassette 1 and interactive `LOAD` on either cassette of a PET 4032 with BASIC 4
+(graphics or business keyboard) or a PET 2001 with BASIC 2. Skip assumes the model's own ROMs; it checks the
+machine's state at the ROM's tape entry but not the ROM bytes. No disk unit or tape in the other cassette may be
+connected. The mounted tape must match the complete canonical single-program tape, with the program starting at
+`$0401`; a synthesized `.prg`, a single-program `.t64` and an unmodified canonical `.tap` are examples. The ROM reads
+the header and selects the file first; Skip checks both copies and takes the program from the mounted tape, then
+lets the ROM finish
 `LOAD`. Named and unnamed direct-mode loads qualify; a `LOAD` run from a program uses the ROM. While the ROM reads
 the header of a tape that qualifies, and nothing above keeps the load on the ROM, the tape is not reported as falling
 back. That is a prediction: the transfer's boundary also checks the processor's and the tape chips' interrupt state,

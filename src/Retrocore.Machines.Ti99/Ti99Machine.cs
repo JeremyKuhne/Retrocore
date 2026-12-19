@@ -70,8 +70,9 @@ public sealed class Ti99Machine
 
     /// <summary>
     ///  Plugs a cartridge into the cartridge port, or takes it out: its ROM answers <c>&gt;6000</c>-<c>&gt;7FFF</c> and
-    ///  its GROMs join the console's on the GROM lines. A cartridge is changed with the power off, so a
-    ///  <see cref="PowerOn"/> follows, which runs the monitor's search for it.
+    ///  its GROMs join the console's on the GROM lines. A cartridge is changed with the power off, so the caller
+    ///  follows this with <see cref="PowerOn"/>, which runs the monitor's search for it, unless the machine has not
+    ///  run yet.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -229,7 +230,15 @@ public sealed class Ti99Machine
     Enum IMemoryInspection.WriteArea(uint address) => Ti99Bus.WriteAreaAt((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Ti99Bus.AreaAt((ushort)address));
+    /// <remarks>
+    ///  <para>
+    ///   The cartridge's space is ROM only as far as its ROM's image reaches.
+    ///  </para>
+    /// </remarks>
+    MemoryKind IMemoryInspection.KindAt(uint address) =>
+        Ti99Bus.AreaAt((ushort)address) is Ti99MemoryArea.Cartridge && Cartridge?.Peek((ushort)address) is null
+            ? MemoryKind.None
+            : Kind(Ti99Bus.AreaAt((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Ti99MemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -252,7 +261,7 @@ public sealed class Ti99Machine
     }
 
     // The I/O port's space, the speech module's included, is unknown: a card's contents are its own, and a peek doesn't
-    // reach it (Ti99Bus.Peek). The cartridge's is ROM when a cartridge with ROM is in, whose peek reads it, and unknown
+    // reach it (Ti99Bus.Peek). The cartridge's is ROM when a cartridge with ROM is in, whose peek reads it, and none
     // otherwise. The sound chip, the video display processor and the GROMs are the console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {

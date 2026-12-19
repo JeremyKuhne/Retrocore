@@ -12,15 +12,16 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a TI-99/4A: its TMS 9900, the console ROM and scratchpad, the screen, the sound and the keyboard.
+///  Debugs a TI-99/4A: its TMS 9900, the console ROM and scratchpad, a cartridge, the screen, the sound and the
+///  keyboard.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   A step is the processor's: an instruction, the RESET, LOAD or interrupt sequence, one pass of the idle state, or
 ///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP, ST
 ///   and its flag byte STF; the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad,
-///   the console's only RAM until the memory expansion and cartridges come. A launch runs the RESET sequence, so a
-///   program loaded then runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
+///   the console's only RAM until the memory expansion and RAM-bearing cartridges come. A launch runs the RESET
+///   sequence, so a program loaded then runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
 ///  </para>
 /// </remarks>
 internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarget.ProcessorStepper>
@@ -306,7 +307,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     // What the cartridge holds: its ROM's size and its GROMs' numbers.
     private static string CartridgeText(Ti99Cartridge? cartridge)
     {
-        if (cartridge is null) { return "None"; }
+        if (cartridge is null) { return "none"; }
         List<string> parts = [];
         if (!cartridge.Rom.IsEmpty) { parts.Add($"ROM ({(cartridge.Rom.Length + 1023) / 1024}K)"); }
         if (cartridge.Groms.Count == 1) { parts.Add($"GROM {cartridge.Groms[0].Number}"); }
@@ -315,7 +316,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             parts.Add($"GROMs {cartridge.Groms[0].Number}-{cartridge.Groms[^1].Number}");
         }
 
-        return parts.Count == 0 ? "Empty" : string.Join(", ", parts);
+        return parts.Count == 0 ? "empty" : string.Join(", ", parts);
     }
 
     private JsonObject VideoObject() => new()

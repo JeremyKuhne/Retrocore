@@ -27,7 +27,6 @@ public class Ti99CartridgeTests
         byte[] rom = [0xAA, 0x01, 0x02, 0x03];
         byte[] groms = new byte[Tmc0430.Space + 10];
         groms[0] = 0x31;
-        groms[Tmc0430.Size] = 0x99;
         groms[Tmc0430.Space] = 0x41;
         Ti99Cartridge cartridge = new(rom, groms);
 
@@ -68,6 +67,7 @@ public class Ti99CartridgeTests
         bus.Groms.Should().HaveCount(4);
         GromByte(bus.Groms, 0x6005).Should().Be(0x77);
         ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.Rom);
+        ((IMemoryInspection)machine).KindAt(0x6002).Should().Be(MemoryKind.None, "past the ROM's image");
 
         machine.Insert(cartridge: null);
         bus.Peek(0x6000).Should().Be(0xFF);

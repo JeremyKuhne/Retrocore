@@ -93,7 +93,8 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Past the image's end, and with no ROM, nothing drives the bus.
+    ///   Past the image's end, and with no ROM, nothing drives the bus. That is this model's reading: the documents
+    ///   don't say whether a chip smaller than the space repeats in it, and an image of the whole space settles it.
     ///  </para>
     /// </remarks>
     public byte? Read(ushort address) => Peek(address);

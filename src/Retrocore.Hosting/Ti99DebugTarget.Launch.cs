@@ -53,7 +53,7 @@ internal sealed partial class Ti99DebugTarget
                     + $"{RomsNeeded}."));
 
         Ti99Machine machine = new(roms, Tms9918Model.Tms9918A);
-        string? cartridge = args.String("cartridge"), cartridgeGroms = args.String("cartridgeGroms");
+        string? cartridge = args.FullPath("cartridge"), cartridgeGroms = args.FullPath("cartridgeGroms");
         if (cartridge is not null || cartridgeGroms is not null)
         {
             machine.Insert(new Ti99Cartridge(Image(cartridge), Image(cartridgeGroms)));

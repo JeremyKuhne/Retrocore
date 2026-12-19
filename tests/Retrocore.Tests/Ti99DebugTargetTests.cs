@@ -41,7 +41,7 @@ public class Ti99DebugTargetTests
             ((string?)target.MachineState()["machine"]).Should().Be("ti99-4a");
             string[] rows = [.. target.Hardware().Select(row => row.Id)];
             rows.Should().Equal("model", "rom", "cartridge", "memory", "video", "sound", "keyboard");
-            target.Hardware()[2].Value.Should().Be("None");
+            target.Hardware()[2].Value.Should().Be("none");
             target.Hardware()[5].Value.Should().Be("off");
 
             target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");

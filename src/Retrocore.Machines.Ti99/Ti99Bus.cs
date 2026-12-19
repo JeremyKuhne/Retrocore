@@ -327,7 +327,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         if (bitAddress < PsiBits)
         {
             Keyboard?.Apply(Psi);
-            if (select == Ti99Cassette.InputBit) { Cassette?.InputRead(); }
+            if (select == Ti99Cassette.InputBit) { Cassette?.InputRead(Psi); }
             return Psi.ReadBit(select);
         }
 

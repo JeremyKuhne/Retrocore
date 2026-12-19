@@ -2239,11 +2239,11 @@
               },
               "cassette1": {
                 "type": "string",
-                "description": "PET: a .tap, .wav, .prg or .t64 tape in the built-in Datasette, cassette #1, with PLAY down. TI-99/4A: a .wav recording on CS1, which waits with PLAY up until the console's cassette routine first reads the tape input, then plays while CS1's motor runs."
+                "description": "PET: a .tap, .wav, .prg or .t64 tape in the built-in Datasette, cassette #1, with PLAY down. TI-99/4A: a .wav recording on CS1, which waits with PLAY up until the console first reads the tape input with its motor running, then plays while CS1's motor runs."
               },
               "cassette2": {
                 "type": "string",
-                "description": "PET: a .tap, .wav, .prg or .t64 tape in the second Datasette, cassette #2, with PLAY down. TI-99/4A: a .wav recording on CS2, which waits with PLAY up until the console's cassette routine first reads the tape input, then plays while CS2's motor runs; while CS1 also plays, the console hears CS1."
+                "description": "PET: a .tap, .wav, .prg or .t64 tape in the second Datasette, cassette #2, with PLAY down. TI-99/4A: a .wav recording on CS2, which waits with PLAY up until the console first reads the tape input with its motor running, then plays while CS2's motor runs; while CS1 also plays, the console hears CS1."
               },
               "boot": {
                 "type": "boolean",

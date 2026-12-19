@@ -64,9 +64,9 @@ internal static class MediaLibraries
     }
 
     /// <summary>
-    ///  Gets whether a write to a file would go into a read-only library: the file is in one, or a link on its way
-    ///  leads into one, as an image write follows links. It reads the links, so it is for a load or a write, not a
-    ///  drive's state.
+    ///  Gets whether a write to a file would go into a read-only library: the file is in one, or a link on its way, to
+    ///  the file or to a folder, leads into one. It reads the links, so it is for a load or a write, not a drive's
+    ///  state.
     /// </summary>
     /// <param name="path">The file's full path.</param>
     /// <returns>True when it would.</returns>
@@ -290,23 +290,12 @@ internal static class MediaLibraries
                 Path.TrimEndingDirectorySeparator(folder),
                 LaunchMedia.PathComparison));
 
-    // A path with every link on its way followed, to the file and to the folders it is in, or null when they cannot be
-    // read: so an image reached through a link to a read-only library's folder, or to a file in one, is in it.
+    // A path with every link on its way followed, to the file and its folders, or null when they cannot be read.
     private static string? Resolved(string path)
     {
         try
         {
-            string current = Path.GetFullPath(path);
-            for (int links = 0; links < MaximumLinks; links++)
-            {
-                string? folder = Path.GetDirectoryName(current);
-                string resolved = folder is null ? current : Path.Join(ResolveFolder(folder, depth: 0), Path.GetFileName(current));
-                FileInfo file = new(resolved);
-                if (file.LinkTarget is null) { return resolved; }
-                current = file.ResolveLinkTarget(returnFinalTarget: false)?.FullName ?? resolved;
-            }
-
-            return null;
+            return ImageWriter.ResolveFully(path);
         }
         catch (Exception exception) when (exception is IOException
             or UnauthorizedAccessException
@@ -315,22 +304,6 @@ internal static class MediaLibraries
         {
             return null;
         }
-    }
-
-    // How many links a path may go through, as the file systems' own limits are about this.
-    private const int MaximumLinks = 40;
-
-    // A folder with every link on its way followed, from the root down.
-    private static string ResolveFolder(string folder, int depth)
-    {
-        if (depth > MaximumLinks) { throw new IOException($"{folder} goes through more than {MaximumLinks} links."); }
-        DirectoryInfo info = new(folder);
-        if (info.Parent is null) { return info.FullName; }
-        string resolved = Path.Join(ResolveFolder(info.Parent.FullName, depth), info.Name);
-        DirectoryInfo at = new(resolved);
-        return at.LinkTarget is null || at.ResolveLinkTarget(returnFinalTarget: true) is not DirectoryInfo target
-            ? resolved
-            : ResolveFolder(target.FullName, depth + 1);
     }
 
     // A path's full path, or null for one no file can have.

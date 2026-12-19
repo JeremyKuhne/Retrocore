@@ -1443,8 +1443,8 @@ internal sealed partial class MachinePane : ScrollViewer
         }
     }
 
-    // A blank medium of a kind the drive makes, written to a new image and inserted. The machine is checked once, as
-    // the image is made, to be the one the kind was picked for; the host checks the drive's mount by its generation.
+    // A blank medium of a kind the drive makes, written to a new image and inserted. The machine is checked as it acts
+    // (before each request Send makes), not after each dialog; the host checks the drive's mount by its generation.
     private async Task NewBlank(DeviceState device)
     {
         MachineHost host = _session.Host;

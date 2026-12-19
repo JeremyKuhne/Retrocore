@@ -390,10 +390,12 @@ test("the questions a save asks say what is off and offer the way out the plan d
     const now = new Date(2026, 10, 14, 11, 0);
     const conflict = conflictQuestion("work.woz", "Drive 1", revision("2026-11-14T10:02:00Z"), revision("2026-11-14T10:52:00Z", "b"), now);
     assert.equal(conflict.message, "work.woz changed on disk after Drive 1 read it");
-    assert.deepEqual(conflict.buttons, ["Overwrite", "Save As..."]);
+    assert.deepEqual(conflict.buttons, ["Save As...", "Overwrite"]);
+    assert.equal(conflict.proceed, "Overwrite");
     assert.match(conflict.detail, /kept as a backup/);
     assert.deepEqual(conflictQuestion("work.woz", "Drive 1", revision("x"), null).buttons, ["Save There Again", "Save As..."]);
-    assert.deepEqual(conflictQuestion("copy.woz", "Drive 1", null, revision("x")).buttons, ["Replace", "Save As..."]);
+    assert.deepEqual(conflictQuestion("copy.woz", "Drive 1", null, revision("x")).buttons, ["Save As...", "Replace"]);
+    assert.equal(conflictQuestion("copy.woz", "Drive 1", null, revision("x")).proceed, "Replace");
 
     const occupiedRecording = recordingConflictQuestion("program.tap", "Cassette", revision("x"));
     assert.equal(occupiedRecording.message, "program.tap already exists");

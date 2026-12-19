@@ -134,7 +134,7 @@ export async function testDrivesView(workspace: vscode.WorkspaceFolder): Promise
         fs.copyFileSync(disk, picker);
         const images = await languageRequest<{ images: { file: string }[] }>("retrocore/libraries/images", { formats: device.formats, machine: "coco" });
         assert.ok(images.images.some(image => image.file === picker), "Replace has a library pick, so cancel closes the picker rather than a native dialog");
-        const replacing = vscode.commands.executeCommand("retrocore.device.replace", { device });
+        const replacing = vscode.commands.executeCommand("retrocore.device.replace", { device, owner: vscode.debug.activeDebugSession });
         await new Promise(resolve => setTimeout(resolve, 200));
         await vscode.commands.executeCommand("workbench.action.closeQuickOpen");
         await replacing;

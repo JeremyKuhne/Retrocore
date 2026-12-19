@@ -718,22 +718,22 @@ toggle, which shows the lock as it is ("Write-Protected (Click to Allow Writes)"
 eject. Its menu has **Save**, **Save As...**, **Insert...**, **Eject**, and **Lock** or **Unlock**. Save writes the
 disk's own image at once and says so in the status bar for five seconds, and asks only when something is off: a format
 that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG) or **Save Anyway**;
-an image changed on disk since the disk was read says when, and offers **Overwrite**, keeping the file's changes as a
-backup, or **Save As...** (the row's button says it will ask); a read-only file offers **Save As...** or **Make Writable
-and Save**; an image in the cache or a read-only library, an image that can only be read, or a disk a launch built,
-offers **Save As...**, which is then the row's button. For a machine file, but for a recent quick start, **Save As...**
-starts in the machine's `Disks` folder, or `Tapes` for a tape, and recording a tape in its `Tapes` folder; the folder is
-made for the dialog, and removed after when it is still empty and the file chosen is not in it. A machine file with no
-language server, or a launch's relative one with no folder, starts Save As... beside its image, and a recording where
-the dialog would. **Revert to Image** in the drive's menu, and in the prompt for an image changed on disk, reads the
-image again without asking, and a notification offers **Undo**, saying how many sectors or blocks were dropped; ejecting
-a changed disk, inserting over it or undoing over it asks **Save**, **Save As...** or **Discard**, saying what the
-machine changed, and a discard offers **Undo**. A changed disk's tooltip says what changed once the pointer is on it. A
-disk the machine ejected with changes stays under its drive as an **Ejected** row, with **Save**, **Insert Again** and
-**Discard**, until it is saved or let go. A session that ends with disks not saved says which, and that they are kept
-for the launch configuration's next launch, which puts them back in their drives still changed; its notice offers **Save
-All**, **Review** (the machine while off, whose drives show them as kept from the last run, to save there) and
-**Discard**. As the extension starts, a session of the workspace's that did not stop cleanly is offered with
+an image changed on disk since the disk was read says when, and offers **Save As...**, the default, or **Overwrite**,
+keeping the file's changes as a backup (the row's button says it will ask); a read-only file offers **Save As...** or
+**Make Writable and Save**; an image in the cache or a read-only library, an image that can only be read, or a disk a
+launch built, offers **Save As...**, which is then the row's button. For a machine file, but for a recent quick start,
+**Save As...** starts in the machine's `Disks` folder, or `Tapes` for a tape, and recording a tape in its `Tapes`
+folder; the folder is made for the dialog, and removed after when it is still empty and the file chosen is not in it. A
+machine file with no language server, or a launch's relative one with no folder, starts Save As... beside its image, and
+a recording where the dialog would. **Revert to Image** in the drive's menu, and in the prompt for an image changed on
+disk, reads the image again without asking, and a notification offers **Undo**, saying how many sectors or blocks were
+dropped; ejecting a changed disk, inserting over it or undoing over it asks **Save**, **Save As...** or **Discard**,
+saying what the machine changed, and a discard offers **Undo**. A changed disk's tooltip says what changed once the
+pointer is on it. A disk the machine ejected with changes stays under its drive as an **Ejected** row, with **Save**,
+**Insert Again** and **Discard**, until it is saved or let go. A session that ends with disks not saved says which, and
+that they are kept for the launch configuration's next launch, which puts them back in their drives still changed; its
+notice offers **Save All**, **Review** (the machine while off, whose drives show them as kept from the last run, to save
+there) and **Discard**. As the extension starts, a session of the workspace's that did not stop cleanly is offered with
 **Recover**, **Review** and **Discard**. A slot's inline buttons in the Machine view add or remove cards. The Machine
 view's title bar opens memory (**Retrocore: Open Memory...**) and refreshes both views, and its **...** menu resets a
 launch configuration's saved cards and media (**Retrocore: Reset Saved Machine...**) and keeps the machine shown as a

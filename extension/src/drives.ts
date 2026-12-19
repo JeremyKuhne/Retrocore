@@ -490,7 +490,13 @@ export function lossless(device: Device | undefined): string | undefined {
 }
 
 /** A question a save asks: its message, the detail under it, and its buttons, the first the one most asked for. */
-export interface Question { message: string; detail: string; buttons: string[] }
+export interface Question {
+    message: string;
+    detail: string;
+    buttons: string[];
+    /** The button that goes ahead over the file, when it is not the first (the default). */
+    proceed?: string;
+}
 
 /** Asks about a format that cannot hold all of the disk. */
 export function lossyQuestion(file: string, drive: string, format: string, losses: string[], keeps: string | undefined): Question {
@@ -503,7 +509,10 @@ export function lossyQuestion(file: string, drive: string, format: string, losse
     };
 }
 
-/** Asks about an image that changed or went since the disk or tape matched it, or since the person chose it. */
+/**
+ * Asks about an image that changed or went since the disk or tape matched it, or since the person chose it. Save As
+ * comes first, the default, where going ahead would replace someone else's change.
+ */
 export function conflictQuestion(file: string, drive: string, baseline: Revision | null | undefined, current: Revision | null | undefined,
     now: Date = new Date(), medium: "disk" | "tape" = "disk"): Question {
     if (!current) {
@@ -517,14 +526,16 @@ export function conflictQuestion(file: string, drive: string, baseline: Revision
         return {
             message: `${file} changed since you chose it`,
             detail: `The file changed at ${when(current.written, now)}. Replacing it keeps what it held as a backup.`,
-            buttons: ["Replace", "Save As..."]
+            buttons: ["Save As...", "Replace"],
+            proceed: "Replace"
         };
     }
     return {
         message: `${file} changed on disk after ${drive} read it`,
         detail: `The file changed at ${when(current.written, now)}; it was ${when(baseline.written, now)} when read. `
             + "Overwriting replaces the file's changes; they are kept as a backup.",
-        buttons: ["Overwrite", "Save As..."]
+        buttons: ["Save As...", "Overwrite"],
+        proceed: "Overwrite"
     };
 }
 

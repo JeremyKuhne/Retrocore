@@ -1564,6 +1564,12 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   screen reads in the lower-case set when the VIC-IIe's character base is the ROM's lower-case half (`$1800`), as
   after `CHR$(14)` and in CP/M; a font in RAM or a cartridge (DEAD TEST's) still reads as screen codes of the
   upper-case set. `C128MachineTests.LowerCaseReadsAsLowerCase` covers both screens.
+- D6 follow-up, **built**: a 128 whose drive holds a .d71 or .g71 put in after it started keeps its 1571. Changing
+  `diskModel` to 1541 while the machine was off used to put the disk the machine started with back in its place,
+  silently, in both clients. Both now refuse the change, as they refuse one for a machine that starts with such a
+  disk: the Desktop from the drives' formats (`MachineCatalog.Refusal`'s `mediaFormats`,
+  `DesktopMachineFileTests.ADoubleSidedDiskPutInKeepsThe1571`), the extension from the machine file's or saved
+  machine's media (`holdsDoubleSidedDisk`, the editor tests' off-machine 128). Both tests fail without the fix.
 
 ## Performance
 

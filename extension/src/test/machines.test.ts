@@ -6,7 +6,7 @@ import * as assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
-import { catalogMachine, dropsDoubleSidedDrive, launchConfiguration, machineById, machines, settingValue, withSetting, type MachineChoice } from "../machines";
+import { catalogMachine, dropsDoubleSidedDrive, holdsDoubleSidedDisk, launchConfiguration, machineById, machines, settingValue, withSetting, type MachineChoice } from "../machines";
 
 interface OptionSchema { type?: string; enum?: unknown[]; enumDescriptions?: string[]; default?: unknown; description?: string; anyOf?: OptionSchema[] }
 
@@ -407,4 +407,12 @@ test("a 128 that starts with a .d71 or .g71 keeps the 1571, which a launch's dis
     assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d71"] }, "diskModel", "1571"), false);
     assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d64"] }, "diskModel", "1541"), false);
     assert.equal(dropsDoubleSidedDrive({ machine: "c128" }, "diskModel", "1541"), false);
+});
+
+test("a 128 whose saved drives hold a .d71 or .g71, as one put in while it ran, keeps the 1571", () => {
+    assert.equal(holdsDoubleSidedDisk({ media: { disk8: { path: "/disks/cpm.D71" } } }, "diskModel", "1541"), true);
+    assert.equal(holdsDoubleSidedDisk({ cards: {}, media: { disk8: null, disk9: { path: "b.g71" } } }, "diskModel", "1541"), true);
+    assert.equal(holdsDoubleSidedDisk({ media: { disk8: { path: "a.d71" } } }, "diskModel", "1571"), false);
+    assert.equal(holdsDoubleSidedDisk({ media: { disk8: { path: "a.d64" } } }, "diskModel", "1541"), false);
+    assert.equal(holdsDoubleSidedDisk(undefined, "diskModel", "1541"), false);
 });

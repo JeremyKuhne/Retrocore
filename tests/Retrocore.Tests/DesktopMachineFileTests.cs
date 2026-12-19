@@ -6,6 +6,7 @@ using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
+using Retrocore.Media.Commodore;
 using Retrocore.Media.Tpdd;
 using System.Text.Json.Nodes;
 
@@ -195,6 +196,41 @@ public sealed class DesktopMachineFileTests
         again.MachineFile.Should().Be(path);
         MachineCatalog.Value(choice, again.Configuration).Should().Be(value);
         (Media(State(again)).Label ?? "").Should().Contain(Path.GetFileName(woz));
+    }
+
+    /// <summary>
+    ///  A 128 with a double-sided disk put in a drive after it started (as one put in while it ran stays) keeps its
+    ///  1571: a 1541 would read one side, so the setting is refused rather than the disk dropped for the one the
+    ///  machine started with.
+    /// </summary>
+    [TestMethod]
+    public void ADoubleSidedDiskPutInKeepsThe1571()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string single = Path.Join(s_root, $"single-{Guid.NewGuid():N}.d64");
+        File.WriteAllBytes(single, new byte[D64Format.Size]);
+        string doubleSided = Path.Join(s_root, $"double-{Guid.NewGuid():N}.d71");
+        File.WriteAllBytes(doubleSided, new byte[D71Format.Size]);
+        CatalogMachine machine = MachineCatalog.ById("c128") ?? throw new InvalidOperationException("No 128.");
+        JsonObject configuration = MachineCatalog.Configuration(machine, StartKind.Disk, single);
+        configuration["roms"] = "sdk";
+        MachineChoice drives = machine.Choices.First(choice => choice.Option == "diskModel");
+
+        using MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        Quiet(session);
+        session.Device("disk8", "insert", new JsonObject { ["path"] = doubleSided });
+
+        Action change = () => session.SetSetting(drives, "1541");
+        change.Should().Throw<InvalidOperationException>()
+            .WithMessage("* has a double-sided disk in a drive, so it keeps its 1571.");
+
+        Media(session.Host.DeviceStates().Single(device => device.Id == "disk8")).Label.Should().Be(doubleSided);
+
+        // With the single-sided disk back in, the 1541 is taken.
+        session.Device("disk8", "insert", new JsonObject { ["path"] = single });
+        session.SetSetting(drives, "1541");
+        ((string?)session.Configuration["diskModel"]).Should().Be("1541");
+        Media(session.Host.DeviceStates().Single(device => device.Id == "disk8")).Label.Should().Be(single);
     }
 
     /// <summary>

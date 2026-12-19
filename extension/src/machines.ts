@@ -1340,6 +1340,19 @@ export function dropsDoubleSidedDrive(configuration: Record<string, unknown>, op
         && configuration.disks.some(disk => typeof disk === "string" && /\.[dg]71$/i.test(disk));
 }
 
+/**
+ * Whether a change would give a 128 the 1541 while a saved machine's drives hold a .d71 or .g71, such as one put in
+ * while it ran: the 1541 reads one side, so the disk would be left out.
+ */
+export function holdsDoubleSidedDisk(saved: unknown, option: string, value: string | number | boolean): boolean {
+    const media = (saved as { media?: unknown } | undefined)?.media;
+    if (option !== "diskModel" || value !== "1541" || typeof media !== "object" || media === null) return false;
+    return Object.values(media).some(medium => {
+        const path = (medium as { path?: unknown } | null)?.path;
+        return typeof path === "string" && /\.[dg]71$/i.test(path);
+    });
+}
+
 // The machines whose rom launch option picks Level I or Level II BASIC.
 const romMachines = new Set(["trs80-model1", "trs80-model3"]);
 

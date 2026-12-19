@@ -13,7 +13,7 @@ import { keepResolved, resolveVariables } from "./launchVariables";
 import { changesFrom, fitting } from "./hardware";
 import type { Device } from "./drives";
 import { languageRequest } from "./languageClient";
-import { catalogMachine, launchConfiguration, machineById, dropsDoubleSidedDrive, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
+import { catalogMachine, launchConfiguration, machineById, dropsDoubleSidedDrive, holdsDoubleSidedDisk, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
 import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
@@ -446,7 +446,8 @@ export class OffMachine {
 
     /**
      * Why the machine shown cannot take a setting, if it cannot: it has no such setting; its disks need their
-     * controller, and the Model I's controller its Expansion Interface; a cartridge holds BASIC's slot; Level I
+     * controller, and the Model I's controller its Expansion Interface; a 128 with a .d71 or .g71, at its start or
+     * in its drives, keeps its 1571; a cartridge holds BASIC's slot; Level I
      * cannot read the disk a Start Machine setup starts from; or the BASIC file it runs names its dialect, which
      * keeps the ROM whose BASIC that is.
      */
@@ -461,6 +462,10 @@ export class OffMachine {
         }
         if (dropsDoubleSidedDrive(configuration, option, value)) {
             return `${this.name ?? "The machine"} starts with a double-sided disk, so it keeps its 1571.`;
+        }
+        // A disk put in while it ran is in its machine file's media, or in the saved machine of its configuration.
+        if (holdsDoubleSidedDisk(this.file ?? this.saved.get(target.configuration), option, value)) {
+            return `${this.name ?? "The machine"} has a double-sided disk in a drive, so it keeps its 1571.`;
         }
         // A cartridge holds the left slot, where BASIC would go.
         if (crowdsCartridge(configuration, option, value)) {

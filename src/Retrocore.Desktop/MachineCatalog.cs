@@ -712,14 +712,20 @@ internal static class MachineCatalog
     /// <summary>
     ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
     ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, and a
-    ///  128 that starts with a .d71 or .g71 keeps the 1571 that reads it.
+    ///  128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that reads it.
     /// </summary>
     /// <param name="name">The machine's name, for the message.</param>
     /// <param name="configuration">The configuration.</param>
     /// <param name="choice">The setting.</param>
     /// <param name="value">Its new value.</param>
+    /// <param name="mediaFormats">The formats of the media in its drives now, such as <c>D71</c>, if known.</param>
     /// <returns>Why not, or null when it can.</returns>
-    internal static string? Refusal(string name, JsonObject configuration, MachineChoice choice, object value)
+    internal static string? Refusal(
+        string name,
+        JsonObject configuration,
+        MachineChoice choice,
+        object value,
+        IEnumerable<string>? mediaFormats = null)
     {
         if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && StartsWithDisks(configuration))
         {
@@ -734,6 +740,13 @@ internal static class MachineCatalog
         if (choice.Option == "diskModel" && Equals(value, objB: "1541") && StartsWithDoubleSidedDisk(configuration))
         {
             return $"{name} starts with a double-sided disk, so it keeps its 1571.";
+        }
+
+        if (choice.Option == "diskModel"
+            && Equals(value, objB: "1541")
+            && mediaFormats?.Any(format => format.ToUpperInvariant() is "D71" or "G71") == true)
+        {
+            return $"{name} has a double-sided disk in a drive, so it keeps its 1571.";
         }
 
         return null;

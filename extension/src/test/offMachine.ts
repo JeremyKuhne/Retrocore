@@ -104,6 +104,38 @@ async function testRomAndMemory(): Promise<void> {
 }
 
 /**
+ * A 128 off, with a .d71 put in its drive (as one put in while it ran is kept): its drive stays a 1571, since a 1541
+ * reads one side, where the setting would otherwise go through and put back the disk the 128 started with.
+ */
+async function testDoubleSidedDisk(): Promise<void> {
+    const single = path.join(os.tmpdir(), `retrocore-editor-${process.pid}-single.d64`);
+    const double = path.join(os.tmpdir(), `retrocore-editor-${process.pid}-double.d71`);
+    writeFileSync(single, Buffer.alloc(174848));
+    writeFileSync(double, Buffer.alloc(349696));
+    const name = "Retrocore test: 128 drives";
+    const c128 = { type: "retrocore", request: "launch", name, machine: "c128", roms: "sdk", disks: [single] };
+    try {
+        await vscode.commands.executeCommand("retrocore.machine.switch", { configuration: c128, source: { kind: "configuration" } });
+        await offRow(name, "serial8", row => /1571/.test(row.value), "the 128, off, with its 1571");
+        await vscode.commands.executeCommand("retrocore.machine.change", "device", { id: "disk8", action: "insert", path: double });
+        await until("the .d71 in the 128's drive", async () =>
+            (await vscode.commands.executeCommand<DriveRow[]>("retrocore.device.driveRows")).some(row => /double\.d71/.test(row.description)) ? true : undefined);
+
+        await vscode.commands.executeCommand("retrocore.machine.setting", "diskModel", "1541");
+        // Locking the disk goes after the setting, so once the drive shows it locked the setting has been dealt with.
+        await vscode.commands.executeCommand("retrocore.machine.change", "device", { id: "disk8", action: "writeProtect", writeProtected: true });
+        const drive = await until("the 128's disk locked", async () =>
+            (await vscode.commands.executeCommand<(DriveRow & { contextValue: string })[]>("retrocore.device.driveRows"))
+                .find(row => row.label === "Drive 8" && /(^| )locked( |$)/.test(row.contextValue)));
+        assert.match(drive.description, /double\.d71/, "the .d71 stays in the drive");
+        assert.match(drive.tooltip, /1571/, "the drive is still a 1571");
+    } finally {
+        unlinkSync(single);
+        unlinkSync(double);
+    }
+}
+
+/**
  * The Machine and Drives views with no session: the last machine started, off, with a card added while off that its
  * next launch has; another machine picked with Switch Machine.
  */
@@ -185,6 +217,7 @@ export async function testOffMachine(workspace: vscode.WorkspaceFolder): Promise
     const drives = await vscode.commands.executeCommand<{ id: string }[]>("retrocore.device.list");
     assert.ok(drives.some(device => device.id === "cassette"), "the Drives view has its cassette");
     await testRomAndMemory();
+    await testDoubleSidedDisk();
 
     // Back to the II Plus, so later tests find what they expect.
     await vscode.commands.executeCommand("retrocore.machine.switch", {

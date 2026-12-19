@@ -725,7 +725,8 @@ internal sealed class MachineSession : DisposableBase
     /// <param name="choice">The setting.</param>
     /// <param name="value">Its new value.</param>
     /// <exception cref="InvalidOperationException">
-    ///  The machine runs, or cannot drop what its disks need, or would put BASIC in the slot its cartridge has.
+    ///  The machine runs, or cannot drop what its disks need, or would put BASIC in the slot its cartridge has, or would
+    ///  put a 1541 under a double-sided disk.
     /// </exception>
     internal void SetSetting(MachineChoice choice, object value)
     {
@@ -734,7 +735,8 @@ internal sealed class MachineSession : DisposableBase
             throw new InvalidOperationException("Stop the machine before changing hardware settings.");
         }
 
-        if (MachineCatalog.Refusal(Name, Configuration, choice, value) is { } refusal)
+        IEnumerable<string> formats = Host.DeviceStates().Select(device => device.Media?.Format ?? "");
+        if (MachineCatalog.Refusal(Name, Configuration, choice, value, formats) is { } refusal)
         {
             throw new InvalidOperationException(refusal);
         }

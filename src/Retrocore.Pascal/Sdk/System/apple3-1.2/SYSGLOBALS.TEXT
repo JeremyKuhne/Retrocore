@@ -112,6 +112,7 @@ VAR
   (** The work file's name, which the Compiler does not use.
       Also: WORKTID (UCSD20) *)
   WorkName: NameWords;
+
   (** The work code file's directories: the Compiler sets them to the code
       file's. *)
   CodeDirectories: STRING[48];

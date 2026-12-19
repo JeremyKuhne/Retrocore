@@ -5,9 +5,10 @@
 // Commodore 128 DAP integration, on the ROMs the debug host chooses (MAME's c128 set in RETROCORE_C128_ROMS or the
 // cache's c128-roms/extract, never committed, or the SDK's build of the same chips): boots BASIC 7.0 to READY. on the
 // 40-column screen, with the VDC's 80-column screen as the frame's second display; stops at a breakpoint on a line of
-// the kernal's source (the SDK's C128/Kernal.asm) and shows it; boots with 40/80 DISPLAY down onto the 80-column
-// screen, which text reads follow; goes to C64 mode with GO64 and stops in the 64's kernal through the kernal64: bank;
-// and, where MAME's c128_flop list is in the cache, boots CP/M and stops on the Z80's thread at BDOS's entry.
+// the kernal's source (the SDK's C128/Kernal.asm) and shows it; stops on the Z80's thread at a line of the Z80 BIOS's
+// source (C128/Z80Bios.asm) after a reset; boots with 40/80 DISPLAY down onto the 80-column screen, which text reads
+// follow; goes to C64 mode with GO64 and stops in the 64's kernal through the kernal64: bank; and, where MAME's
+// c128_flop list is in the cache, boots CP/M and stops on the Z80's thread at BDOS's entry.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -19,6 +20,7 @@ import { startDap } from "./DapClient.mjs";
 const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Commodore", "Roms");
 const kernal = join(sdkRoms, "C128", "Kernal.asm");
+const z80Bios = join(sdkRoms, "C128", "Z80Bios.asm");
 const cache = process.env.RETROCORE_CACHE || join(homedir(), "Retrocore");
 const cpmZip = join(cache, "c128-media", "extract", "c128_flop", "c128_flop", "cpm.zip");
 
@@ -131,6 +133,28 @@ try {
     await request("setBreakpoints", { source: { path: kernal }, breakpoints: [] });
     await request("continue", { threadId: await threadId("C128 8502") });
 
+    // A breakpoint on a line of the Z80 BIOS's source: START, which the Z80 runs from RESET after a reset, before it
+    // gives the 8502 the bus, stops on the Z80's thread in that source.
+    // A line typed but not entered marks the screen, which the kernal clears as it starts again.
+    await type("REM BEFORE RESET");
+    await screen(screen => screen.includes("REM BEFORE RESET"), "the line typed before the reset");
+    const startLine = lineOf(z80Bios, "START");
+    const setStart = await request("setBreakpoints", { source: { path: z80Bios }, breakpoints: [{ line: startLine }] });
+    assert.equal(setStart.breakpoints[0].verified, true, JSON.stringify(setStart.breakpoints[0]));
+    drop("stopped");
+    await request("retro/reset");
+    const resetStop = await stopped("breakpoint");
+    assert.equal(resetStop.threadId, await threadId("C128 Z80"));
+    const z80Frame = (await request("stackTrace", { threadId: resetStop.threadId })).stackFrames[0];
+    assert.equal(z80Frame.source.path.toLowerCase(), z80Bios.toLowerCase());
+    assert.equal(z80Frame.line, startLine);
+    console.log(`The Z80 BIOS's START stopped on the Z80's thread, line ${startLine} of C128/Z80Bios.asm.`);
+    await request("setBreakpoints", { source: { path: z80Bios }, breakpoints: [] });
+    await request("continue", { threadId: resetStop.threadId });
+    await screen(
+        screen => screen.includes("COMMODORE BASIC V7.0") && ready(screen) && !screen.includes("REM BEFORE RESET"),
+        "READY. on a screen cleared by the reset");
+
     // 40/80 DISPLAY down: the editor starts on the VDC, the frames say to show it first, and text reads follow it.
     await launch({ display: "80" });
     const eighty = await screen(screen => screen.includes("COMMODORE BASIC V7.0") && ready(screen), "80-column READY.",
@@ -182,7 +206,7 @@ try {
 
     await request("disconnect", {});
 
-    console.log("C128 DAP passed: boots BASIC 7.0 with the VDC as a second display, stops in the kernal's source, starts on 80 columns, stops in C64 mode's kernal, and in CP/M where its disk is cached.");
+    console.log("C128 DAP passed: boots BASIC 7.0 with the VDC as a second display, stops in the kernal's source and, after a reset, the Z80 BIOS's, starts on 80 columns, stops in C64 mode's kernal, and in CP/M where its disk is cached.");
 } finally {
     clearTimeout(timeout);
     await close();

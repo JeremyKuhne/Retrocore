@@ -1570,6 +1570,9 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   disk: the Desktop from the drives' formats (`MachineCatalog.Refusal`'s `mediaFormats`,
   `DesktopMachineFileTests.ADoubleSidedDiskPutInKeepsThe1571`), the extension from the machine file's or saved
   machine's media (`holdsDoubleSidedDisk`, the editor tests' off-machine 128). Both tests fail without the fix.
+- D6 follow-up, **built**: a source-line breakpoint in the Z80 BIOS through the debug adapter. `Test-C128Dap.mjs` sets
+  one on `START` in `C128/Z80Bios.asm`, resets the machine (`retro/reset`), and stops on the **C128 Z80** thread at
+  that line, then runs on to the READY prompt, on a screen the reset cleared.
 
 ## Performance
 

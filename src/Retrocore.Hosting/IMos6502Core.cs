@@ -52,7 +52,8 @@ internal interface IMos6502Core
     /// <summary>
     ///  Gets the bus activity of the 6502's last cycle, as its <c>Processor.LastCycle</c> gives it, from which the
     ///  stepper reads whether it fetched an opcode; not a machine's view of it, such as the Apple II's, which marks a
-    ///  cycle the 6502 is held in stalled.
+    ///  cycle the 6502 is held in stalled. A step in which the 6502 runs no cycle at all, as the 128's 8502 while its
+    ///  Z80 has the bus, gives its last cycle marked stalled, so the stepper does not take it for a new one.
     /// </summary>
     ProcessorCycle LastCycle { get; }
 

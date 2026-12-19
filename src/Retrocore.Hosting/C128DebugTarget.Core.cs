@@ -41,7 +41,15 @@ internal sealed partial class C128DebugTarget
         public ulong CycleCount => machine.ProcessorCycles;
 
         /// <inheritdoc/>
-        public ProcessorCycle LastCycle => machine.ProcessorStepped
+        public ProcessorCycle LastCycle => Of(machine);
+
+        /// <summary>
+        ///  Gets the 8502's last cycle, marked stalled when the last step ran none of its cycles, so a step of the
+        ///  Z80's is not taken for the 8502's last access again.
+        /// </summary>
+        /// <param name="machine">The machine.</param>
+        /// <returns>The cycle.</returns>
+        internal static ProcessorCycle Of(C128Machine machine) => machine.ProcessorStepped
             ? machine.Processor.LastCycle
             : machine.Processor.LastCycle with { IsStalled = true };
 

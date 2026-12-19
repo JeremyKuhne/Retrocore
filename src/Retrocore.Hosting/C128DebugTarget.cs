@@ -60,7 +60,7 @@ internal sealed partial class C128DebugTarget
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
 
-    // A key that types no character, held down until the cycle count reaches the release.
+    // A key that types no character, held down until the 1 MHz cycle count reaches the release.
     private int _held;
     private ulong _releaseAt;
 
@@ -115,7 +115,13 @@ internal sealed partial class C128DebugTarget
     public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public override ProcessorCycle LastCycle => _machine.LastCycle;
+    /// <remarks>
+    ///  <para>
+    ///   Marked stalled after a step the 8502 ran none of, while the Z80 has the bus, so a watchpoint on the 8502's
+    ///   last access does not match again on each of the Z80's steps.
+    ///  </para>
+    /// </remarks>
+    public override ProcessorCycle LastCycle => Core.Of(_machine);
 
     /// <inheritdoc/>
     public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
@@ -320,7 +326,7 @@ internal sealed partial class C128DebugTarget
         if (code is > CommodoreShiftKey and < ExtraKeyBase) { return false; }
         Release();
         _held = code;
-        _releaseAt = CycleCount + (ulong)(ClockHertz / 10);
+        _releaseAt = _machine.Cycles + (ulong)(ClockHertz / 10);
         return keys.Press(code);
     }
 
@@ -442,7 +448,7 @@ internal sealed partial class C128DebugTarget
     /// </summary>
     internal void ReleaseWhenDue()
     {
-        if (_held != 0 && CycleCount >= _releaseAt) { Release(); }
+        if (_held != 0 && _machine.Cycles >= _releaseAt) { Release(); }
     }
 
     /// <inheritdoc/>
@@ -544,6 +550,8 @@ internal sealed partial class C128DebugTarget
                 Poke: null)
         ];
 
+        // A RAM bank's byte at an address is the 8502's there only where the MMU translates the address to it, as
+        // common RAM and page relocation move it.
         DebugMemoryBank Ram(string name, string label, C128MemoryArea area, int bank) => new(
             name,
             label,
@@ -555,7 +563,9 @@ internal sealed partial class C128DebugTarget
                 if (address < 2) { return false; }
                 bus.Ram[bank | address] = value;
                 return true;
-            });
+            },
+            ReadsHere: address => bus.Area(address) == area && bus.RamAddress(address) == (bank | address),
+            WritesHere: address => bus.WriteArea(address) == area && bus.RamAddress(address) == (bank | address));
 
         DebugMemoryBank Rom(string name, string label, C128MemoryArea area, ushort start, int length) =>
             new(name, label, [area], [(start, length)], address => bus.PeekRom(area, address), Poke: null);

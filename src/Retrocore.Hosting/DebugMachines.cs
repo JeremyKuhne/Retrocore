@@ -70,7 +70,7 @@ internal static class DebugMachines
     internal const string C64 = "c64";
 
     /// <summary>
-    ///  The Commodore 128, in C128, C64 and CP/M modes.
+    ///  The Commodore 128.
     /// </summary>
     internal const string C128 = "c128";
 

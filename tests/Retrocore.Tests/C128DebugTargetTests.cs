@@ -59,6 +59,8 @@ public sealed class C128DebugTargetTests
         target.Machine.Mmu.Z80Enabled.Should().BeTrue();
         target.IsHeld.Should().BeTrue("the Z80 has the bus");
         target.Hardware().Single(row => row.Id == "cpu").Value.Should().Be("The Z80, with the bus");
+        target.StepCycle();
+        target.LastCycle.IsStalled.Should().BeTrue("the 8502 ran no cycle in the Z80's step");
         target.IsInstructionBoundary.Should().BeFalse("the 8502 has yet to run its reset sequence");
 
         // The Z80's start-up: no 8502 fetch, until the 8502's first instruction, the BIOS's code at $1100.
@@ -171,10 +173,19 @@ public sealed class C128DebugTargetTests
         target.Poke(0x4001, 0x77);
         banks["ram1"].Peek(0x4001).Should().Be(0x77);
         banks["ram1"].ReadBy(target, 0x4000).Should().BeTrue();
+        banks["ram0"].ReadBy(target, 0x4000).Should().BeFalse();
         Region(0x4000).Should().Be("RAM bank 1");
         target.Hardware().Single(row => row.Id == "memory").Value.Should().StartWith("C128 mode, configuration $7F");
 
-        // $0E: the character ROM at $D000, as the I/O is off; the kernal's ROM above.
+        // In bank 0, with the I/O, page 0 moved to $20: the 8502's $2050 is bank 0's $0050, not its $2050.
+        bus.Write(0xFF00, 0x3E);
+        bus.Write(0xD507, 0x20);
+        target.ReadArea(0x2050).Should().Be(C128MemoryArea.Ram0);
+        banks["ram0"].ReadBy(target, 0x2050).Should().BeFalse("bank 0's $2050 is not what the 8502 reads there");
+        banks["ram0"].WrittenBy(target, 0x2050).Should().BeFalse();
+        bus.Write(0xD507, 0x00);
+
+        // $01: the character ROM at $D000, as the I/O is off; the kernal's ROM above.
         bus.Write(0xFF00, 0x01);
         target.ReadArea(0xD000).Should().Be(C128MemoryArea.CharacterRom);
         target.ReadArea(0xC000).Should().Be(C128MemoryArea.Kernal);
@@ -193,6 +204,9 @@ public sealed class C128DebugTargetTests
         Region(0xE000).Should().Be("C64 mode's kernal ROM");
         banks["kernal64"].ReadBy(target, 0xE000).Should().BeTrue();
         banks["kernal64"].Peek(0xE000).Should().Be(target.Peek(0xE000));
+        bus.Write(0x01, 0x33);
+        target.ReadArea(0xD000).Should().Be(C128MemoryArea.CharacterRom);
+        banks["char"].Peek(0xD008).Should().Be(target.Peek(0xD008), "the 64's set, as the 8502 reads it");
 
         string? Region(ushort address) => DebugRegion.At(target.Regions, address)?.Name;
     }

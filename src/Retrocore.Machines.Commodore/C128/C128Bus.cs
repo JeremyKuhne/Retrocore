@@ -869,12 +869,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             C128Bank.BasicLow or C128Bank.BasicHigh => C128MemoryArea.Basic,
             C128Bank.Kernal => C128MemoryArea.Kernal,
             C128Bank.CharacterRom => C128MemoryArea.CharacterRom,
-            C128Bank.InternalFunctionRom => _internalFunction.Length != 0
-                ? C128MemoryArea.InternalFunctionRom
-                : C128MemoryArea.None,
-            C128Bank.ExternalFunctionRom => _externalFunction.Length != 0
-                ? C128MemoryArea.ExternalFunctionRom
-                : C128MemoryArea.None,
+            C128Bank.InternalFunctionRom => PeekFunction(_internalFunction, address) is null
+                ? C128MemoryArea.None
+                : C128MemoryArea.InternalFunctionRom,
+            C128Bank.ExternalFunctionRom => PeekFunction(_externalFunction, address) is null
+                ? C128MemoryArea.None
+                : C128MemoryArea.ExternalFunctionRom,
             C128Bank.Io => IoArea(address),
             C128Bank.Mmu => C128MemoryArea.Mmu,
             _ => C128MemoryArea.None
@@ -906,7 +906,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
 
     /// <summary>
     ///  Reads a ROM's byte at its own addresses, whatever is mapped there now, for the debugger: BASIC 7.0 at
-    ///  <c>$4000-$BFFF</c>, the kernal at <c>$C000-$FFFF</c>, the character ROM at <c>$D000-$DFFF</c> (the 128's set),
+    ///  <c>$4000-$BFFF</c>, the kernal at <c>$C000-$FFFF</c>, the character ROM at <c>$D000-$DFFF</c> (the 128's set in
+    ///  C128 mode, the 64's in C64 mode, as the 8502 reads it),
     ///  a function ROM from <c>$8000</c>, and C64 mode's BASIC at <c>$A000-$BFFF</c> and kernal at
     ///  <c>$E000-$FFFF</c>; null for another area or address.
     /// </summary>
@@ -918,7 +919,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         C128MemoryArea.Basic when address is >= 0x4000 and < 0x8000 => _basicLow[address - 0x4000],
         C128MemoryArea.Basic when address is >= 0x8000 and < 0xC000 => _basicHigh[address - 0x8000],
         C128MemoryArea.Kernal when address >= 0xC000 => _kernal[address - 0xC000],
-        C128MemoryArea.CharacterRom when address is >= 0xD000 and < 0xE000 => _characters[0x1000 | (address & 0xFFF)],
+        C128MemoryArea.CharacterRom when address is >= 0xD000 and < 0xE000 =>
+            _characters[(Mmu.C64Mode ? 0 : 0x1000) | (address & 0xFFF)],
         C128MemoryArea.InternalFunctionRom => PeekFunction(_internalFunction, address),
         C128MemoryArea.ExternalFunctionRom => PeekFunction(_externalFunction, address),
         C128MemoryArea.C64Basic when address is >= 0xA000 and < 0xC000 => C64Rom(address & 0x1FFF),

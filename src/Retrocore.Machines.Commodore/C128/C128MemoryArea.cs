@@ -11,7 +11,7 @@ namespace Retrocore.Machines.Commodore.C128;
 internal enum C128MemoryArea
 {
     /// <summary>
-    ///  Nothing answers: an empty function ROM socket, or C64 mode's open addresses.
+    ///  Nothing answers: a function ROM socket that is empty or has no byte there, or C64 mode's open addresses.
     /// </summary>
     None,
 

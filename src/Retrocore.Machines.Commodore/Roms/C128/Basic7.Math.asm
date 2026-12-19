@@ -254,7 +254,7 @@ OVERR:
 ;; Multiplication step for a zero multiplier byte: shifts the partial product (RESHO..RESLO into FACOV) right by a
 ;; whole byte, filling from BITS, then continues into SHIFTR. The shift is exactly eight bits only when carry is set
 ;; on entry; with carry clear one more bit is shifted (see MLTPLY).
-;; In: A = 0, carry, BITS = fill byte (0, or $FF from QINT)
+;; In: A = 0, carry, BITS = fill byte (always 0 here)
 MULSHF:
     LDX #RESHO-1
 SHFTR2:

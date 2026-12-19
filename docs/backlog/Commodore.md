@@ -1513,6 +1513,13 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   removes them, though the clients' Add Card offers no drive for the 128 until D6's client work. Through
   the debug adapter a breakpoint in a Z80 program stops with its call stack, and one at `z80:0x0005` stops when CP/M,
   booted from its disk in a 1571, calls BDOS (`C128DebugTargetTests`). Next: D6c, BASIC 7.0.
+- D6c-1, **built**: the ROMs' sources in the debugger. Each part whose SDK build for the launch's year is the
+  machine's chip, dumps included, debugs against its source while the MMU maps the chip: `Basic7.asm` and
+  `MachineLanguageMonitor.asm` in BASIC's ROM, `ScreenEditor.asm` and `Kernal.asm` in the kernal's, `Z80Bios.asm` on
+  the Z80's thread where it reads the BIOS (its own area, `C128Z80MemoryArea.Bios`), and in C64 mode the 64's
+  `Basic.asm` and `Kernal.asm` for its third kernal. Through the debug adapter a breakpoint on BASIC 7.0's cold start
+  and one on the 64's kernal's reset, after a program calls C64MODE, stop (`C128DebugTargetTests`). Next: D6c-2, the
+  BASIC 7.0 dialect and breakpoints on BASIC lines.
 
 ## Performance
 

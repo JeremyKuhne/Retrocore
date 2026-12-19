@@ -58,7 +58,8 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
             address => bus.Peek(address),
             bus.TryPoke,
             Z80Isa.InstructionSet,
-            bus.CanPoke);
+            bus.CanPoke,
+            ReadsHere: _ => true);
     }
 
     /// <summary>
@@ -357,7 +358,24 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
     public override byte Peek(uint address) => _machine.Bus.Z80.Peek((ushort)address);
 
     /// <inheritdoc/>
-    public override Enum ReadArea(uint address) => C128Z80MemoryArea.Z80;
+    /// <remarks>
+    ///  <para>
+    ///   The BIOS where the Z80 reads its ROM, so the BIOS's source applies only there; the rest of its memory is one
+    ///   area, which a Z80 program loads in.
+    ///  </para>
+    /// </remarks>
+    public override Enum ReadArea(uint address) =>
+        _machine.Bus.Z80.Area((ushort)address) == C128MemoryArea.Kernal && address < C128SdkModules.Z80BiosSize
+            ? C128Z80MemoryArea.Bios
+            : C128Z80MemoryArea.Z80;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The Z80's memory: a write never reaches the BIOS ROM.
+    ///  </para>
+    /// </remarks>
+    public override Enum WriteArea(uint address) => C128Z80MemoryArea.Z80;
 
     /// <inheritdoc/>
     public override int? PointsTo(IsaRegister register, long value) =>

@@ -327,16 +327,6 @@ internal sealed partial class C128DebugTarget
         bytes.CopyTo(_machine.Bus.Ram[address..]);
     }
 
-    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    /// <remarks>
-    ///  <para>
-    ///   None yet: the ROMs' sources come to the debugger with BASIC 7.0's.
-    ///  </para>
-    /// </remarks>
-    public override void AddSdkModules(DebugInfo debug, string? directory)
-    {
-    }
-
     /// <inheritdoc cref="IInputService.Key"/>
     /// <remarks>
     ///  <para>

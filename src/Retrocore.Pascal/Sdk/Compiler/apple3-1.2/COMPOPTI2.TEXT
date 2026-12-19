@@ -1,0 +1,277 @@
+(** COMPOPTI2.TEXT: part 2 of 2 of COMPOPTI, segment 19: options.
+
+    Included by COMPILER.TEXT after COMPOPTI1.TEXT and before NUMBER.TEXT.
+
+    Procedures here, nested ones indented:
+            AddResident *)
+
+      (** Adds a segment to SegmentsMadeResident. *)
+      PROCEDURE AddResident(SegmentValue: OptionValue);
+        VAR
+          (** The new entry. *)
+          NewEntry: SymbolLink;
+      BEGIN
+        NEW(NewEntry.Entry, PackedFieldSize);
+        NewEntry.Entry^.Literal.Entry := SegmentValue;
+        NewEntry.Entry^.Next.Entry := SegmentsMadeResident.Entry;
+        NewEntry.Entry^.Offset := ORD((Token = NameToken) AND InUnit AND NOT
+            InIntrinsicUnit);
+        SegmentsMadeResident.Entry := NewEntry.Entry
+      END;
+
+    BEGIN
+      InOption := TRUE;
+      NextToken;
+      InOption := FALSE;
+      IF Token = IntegerToken THEN
+        AddResident(TokenValue.Entry)
+      ELSE
+        IF Token <> NameToken THEN
+          Error(272)
+        ELSE
+        BEGIN
+          ReportUndeclared := FALSE;
+          FindIdentifier([ProperProcedureClass..ModuleClass], Named);
+          ReportUndeclared := TRUE;
+          IF Named.Entry <> NIL THEN
+            IF Named.Entry^.Class = ModuleClass THEN
+            BEGIN
+              IF ODD(Named.Entry^.RoutineNumber) THEN
+                AddResident(Named.Entry^.Literal.Entry)
+            END
+            ELSE
+              AddResident(Named.Entry^.UnitValue.Entry)
+          ELSE
+            Error(273)
+        END
+    END;
+
+  BEGIN
+    SourceCursor := SourceCursor + 2;
+    IF ORD(SourceBuffer^[SourceCursor]) <> EndCharacter THEN
+      REPEAT
+        ReadOptionWord(OptionLetter);
+        OptionSign := ORD(SourceBuffer^[SourceCursor]);
+        AfterSign := ORD(SourceBuffer^[SourceCursor + 1]);
+        IF (OptionSign = 44) OR (OptionSign = EndCharacter) THEN
+          IF NOT ((EndCharacter = 42) AND (OptionSign = EndCharacter) AND
+              (AfterSign <> 41)) THEN
+          BEGIN
+            AfterSign := OptionSign;
+            OptionSign := 43;
+            SourceCursor := SourceCursor - 1
+          END;
+        IF CondStates[CondDepth] >= 3 THEN
+          IF NOT (OptionLetter IN [49..51]) THEN
+            IF (OptionSign = 43) OR (OptionSign = 45) THEN
+              OptionLetter := 32
+            ELSE
+              IF OptionLetter <> 73 THEN
+                OptionLetter := 32;
+        CASE OptionLetter OF
+          67:
+          BEGIN
+            IF Level > 1 THEN
+              Error(271);
+            NEW(Comment);
+            ScanOptionName(Comment^, 80)
+          END;
+          68:
+            Debugging := OptionSign = 43;
+          69:
+            AllowUnitFiles := OptionSign = 43;
+          70:
+            FlipBytes := OptionSign = 43;
+          71:
+            GotoAllowed := OptionSign = 43;
+          73:
+            IF (OptionSign = 43) OR (OptionSign = 45) THEN
+              CheckInputOutput := OptionSign = 43
+            ELSE
+            BEGIN
+              ScanOptionName(OptionName, 80);
+              IF ORD(SourceBuffer^[SourceCursor]) <> EndCharacter THEN
+                Error(275);
+              IF EndCharacter = 42 THEN
+                SourceCursor := SourceCursor + 1;
+              SourceCursor := SourceCursor + 1;
+              IF Listing THEN
+                WriteListingLine;
+              IF Including OR InUnit AND InInterface THEN
+                Error(406);
+              PrepareTitle(OptionName, 1, 80);
+              RESET(IncludeFile, OptionName);
+              IF IORESULT <> 0 THEN
+                Error(403);
+              Including := TRUE;
+              IncludeCursor := SourceCursor;
+              IncludeLineStart := LineStart;
+              IncludeBlock := SourceBlock - 2;
+              SourceBlock := 2;
+              ReadSourcePage;
+              NextToken;
+              EXIT(NextToken)
+            END;
+          76:
+            IF (OptionSign = 43) OR (OptionSign = 45) THEN
+            BEGIN
+              Listing := OptionSign = 43;
+              IF Listing AND NOT ListingOpen THEN
+                REWRITE(ListingFile, '*SYSTEM.LST.TEXT')
+            END
+            ELSE
+            BEGIN
+              ScanOptionName(OptionName, 80);
+              IF NOT ListingOpen THEN
+              BEGIN
+                PrepareTitle(OptionName, 1, 80);
+                REWRITE(ListingFile, OptionName);
+                Listing := IORESULT = 0
+              END
+            END;
+          78:
+            OmitUnitStartup := OptionSign = 43;
+          80:
+            IF Listing THEN
+            BEGIN
+              WRITE(ListingFile, CHR(12))
+            END;
+          81:
+            Noisy := NOT ListingToConsole AND (OptionSign = 45);
+          82:
+            IF (OptionSign = 43) OR (OptionSign = 45) THEN
+              CheckRanges := OptionSign = 43
+            ELSE
+              MakeResident;
+          83:
+          BEGIN
+            SwapLess := OptionSign = 45;
+            Swapping := OptionSign = 43;
+            SwapMore := AfterSign = 43;
+            IF AfterSign IN [43, 45] THEN
+              SourceCursor := SourceCursor + 1
+          END;
+          84:
+            Tiny := OptionSign = 43;
+          85:
+            IF (OptionSign = 43) OR (OptionSign = 45) THEN
+            BEGIN
+              CompilingSystem := OptionSign = 45;
+              CheckRanges := NOT CompilingSystem;
+              CheckInputOutput := CheckRanges;
+              CheckVarStrings := CheckRanges;
+              GotoAllowed := CompilingSystem
+            END
+            ELSE
+              IF NOT ReadingInterface THEN
+              BEGIN
+                CLOSE(LibraryFile);
+                LibraryClosed := TRUE;
+                ScanOptionName(LibraryName, 80);
+                RESET(LibraryFile, LibraryName);
+                IF IORESULT <> 0 THEN
+                  Error(187)
+              END;
+          86:
+            CheckVarStrings := OptionSign = 43;
+          49:
+            IF CondDepth < 10 - 1 THEN
+              IF CondStates[CondDepth] >= 3 THEN
+              BEGIN
+                PushCond(4);
+                PushCond(3)
+              END
+              ELSE
+                IF ODD(CondValue) THEN
+                BEGIN
+                  PushCond(4);
+                  PushCond(1)
+                END
+                ELSE
+                BEGIN
+                  PushCond(2);
+                  PushCond(3)
+                END
+            ELSE
+            BEGIN
+              Error(263);
+              Digit := CondValue
+            END;
+          50:
+            IF NOT (CondStates[CondDepth] IN [1, 3]) THEN
+              Error(264)
+            ELSE
+              PopCond;
+          51:
+            IF NOT (CondStates[CondDepth] IN [1..4]) THEN
+              Error(265)
+            ELSE
+            BEGIN
+              IF CondStates[CondDepth] IN [1, 3] THEN
+                PopCond;
+              PopCond
+            END;
+          52:
+          BEGIN
+            InOption := TRUE;
+            NextToken;
+            IF Token <> NameToken THEN
+              Error(266);
+            SetcName := TokenName;
+            NextToken;
+            IF (Token <> BecomesToken) AND (Operator <> EqualOperator) THEN
+              Error(266)
+            ELSE
+            BEGIN
+              SetcValue := CondValue;
+              SetVariable(SetcName, SetcValue, TRUE)
+            END
+          END;
+          53:
+          BEGIN
+            ScanOptionName(OptionName, 80);
+            SegmentGiven := 0;
+            DigitCount := LENGTH(OptionName);
+            IF DigitCount > 2 THEN
+              DigitCount := 2;
+            IF DigitCount = 0 THEN
+              Error(274);
+            FOR Digit := 1 TO DigitCount DO
+              IF (ORD(OptionName[Digit]) >= 48) AND (ORD(OptionName[Digit]) <=
+                  57) THEN
+                SegmentGiven := SegmentGiven * 10 + (ORD(OptionName[Digit]) -
+                    48)
+              ELSE
+                IF Digit = 1 THEN
+                  Error(274);
+            IF (SegmentGiven >= NextSegment) AND (SegmentGiven <= 63) THEN
+              NextSegment := SegmentGiven
+            ELSE
+              IF SegmentGiven <> 0 THEN
+                Error(274)
+          END
+        END;
+        IF (OptionLetter <> 49) AND (OptionLetter <> 52) OR (Token <>
+            CommaToken) AND (Token <> 55) THEN
+          EndOptions(EndCharacter)
+      UNTIL SourceBuffer^[SourceCursor - 1] <> ','
+    ELSE
+      SourceCursor := SourceCursor + 1;
+    IF (EndCharacter = 42) AND (Token <> 55) THEN
+      SourceCursor := SourceCursor + 1;
+    IF NOT Skipping THEN
+      IF CondStates[CondDepth] >= 3 THEN
+      BEGIN
+        SavedValue := TokenValue;
+        SavedConstant := TokenConstant^;
+        Skipping := TRUE;
+        WHILE CondStates[CondDepth] >= 3 DO
+          NextToken;
+        Skipping := FALSE;
+        IF (Token <> IntegerToken) AND (Token <> StringToken) THEN
+          TokenValue := SavedValue;
+        IF Token <> StringToken THEN
+          TokenConstant^ := SavedConstant;
+        EXIT(NextToken)
+      END
+  END;

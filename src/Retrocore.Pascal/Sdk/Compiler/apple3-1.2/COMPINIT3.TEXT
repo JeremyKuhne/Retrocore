@@ -1,0 +1,309 @@
+(** COMPINIT3.TEXT: part 3 of 3 of COMPINIT, segment 7: starting a compile.
+
+    Included by COMPILER.TEXT after COMPINIT2.TEXT and before DECLARAT1.TEXT.
+
+    Procedures here, nested ones indented:
+            Opened *)
+
+      (** Whether the file opened; if not, shows SOS's message and waits for
+          space, RETURN or escape (which stops the Compiler); if so, shows
+          its title at the answer. *)
+      FUNCTION Opened(VAR Title: STRING): BOOLEAN;
+        VAR
+          (** The IORESULT. *)
+          Result: INTEGER;
+          (** The key pressed. *)
+          Key: INTEGER;
+          (** The message, or the title as SOS names it. *)
+          Message: STRING;
+      BEGIN
+        Opened := IORESULT = 0;
+        IF IORESULT <> 0 THEN
+        BEGIN
+          Result := IORESULT;
+          HaveWorkText := FALSE;
+          PascalToSos(Title);
+          Message := 'Open error #';
+          IoErrorMessage(Result, Message);
+          ShowBox(Message, Title, ' ',
+              'Press SPACE to continue, ESCAPE to terminate.', [ORD(13),
+              SystemArea^.Escape, 32],
+              Key);
+          IF Key = SystemArea^.Escape THEN
+            QuitCompile
+        END
+        ELSE
+        BEGIN
+          Message := Title;
+          PascalToSos(Message);
+          GOTOXY(AnswerColumn, AnswerRow);
+          WRITELN(Message, CHR(31))
+        END
+      END;
+
+    BEGIN
+      SetFileLevel(FileLevel);
+      AnswerColumn := -1;
+      Answer := '';
+      BlankFirst := TRUE;
+      REPEAT
+        IF BlankFirst THEN
+          WRITELN(OUTPUT);
+        BlankFirst := FALSE;
+        IF HaveWorkText THEN
+        BEGIN
+          TextTitle := CONCAT(TextVolume, ':', TextDirectories, '/', TextName);
+          IF TextDirectories = '' THEN
+            DELETE(TextTitle, 2 + LENGTH(TextVolume), 1);
+          Answer := TextTitle;
+          PascalToSos(Answer);
+          WRITE('Compile what text? ');
+          GetCursor(AnswerColumn, AnswerRow);
+          WRITELN(Answer)
+        END
+        ELSE
+        BEGIN
+          IF NOT ReadFileName('Compile what text? ', AnswerColumn, AnswerRow,
+              Answer, TRUE) THEN
+            QuitCompile;
+          IF Answer = '' THEN
+            QuitCompile;
+          TextTitle := Answer;
+          PrepareTitle(TextTitle, 1, 80)
+        END;
+        OpenTitle := TextTitle;
+        OpenFile(SystemTextFile^, OpenTitle, 1, NIL)
+      UNTIL Opened(TextTitle);
+      AnswerColumn := -1;
+      CodeMoved := FALSE;
+      ForCodeFile := TRUE;
+      BlankFirst := TRUE;
+      IF HaveWorkText THEN
+        CodeTitle := '*SYSTEM.WRK.CODE'
+      ELSE
+      BEGIN
+        CodeTitle := TextTitle;
+        Position := POS('.TEXT', CodeTitle);
+        IF Position > 0 THEN
+          IF Position = LENGTH(CodeTitle) - 4 THEN
+            DELETE(CodeTitle, Position, 5);
+        PrepareTitle(CodeTitle, 0, 80);
+        PascalToSos(CodeTitle)
+      END;
+      Answer := CodeTitle;
+      REPEAT
+        IF BlankFirst THEN
+          WRITELN(OUTPUT);
+        BlankFirst := FALSE;
+        IF HaveWorkText THEN
+        BEGIN
+          WRITE('To what codefile? ');
+          GetCursor(AnswerColumn, AnswerRow);
+          WRITELN(Answer)
+        END
+        ELSE
+        BEGIN
+          IF NOT ReadFileName('To what codefile? ', AnswerColumn, AnswerRow,
+              Answer, CodeMoved) THEN
+            QuitCompile;
+          CodeMoved := TRUE;
+          CodeTitle := Answer;
+          IF CodeTitle <> '' THEN
+            PrepareTitle(CodeTitle, 0, 80)
+          ELSE
+          BEGIN
+            CodeTitle := '*SYSTEM.WRK.CODE';
+            Answer := CodeTitle
+          END
+        END;
+        OpenFile(SystemCodeFile^, CodeTitle, 0, NIL)
+      UNTIL Opened(CodeTitle);
+      IF CodeName <> 'SYSTEM.WRK.CODE' THEN
+      BEGIN
+        ScanResult := ScanTitle(CodeTitle, OpenTitle, CodeName, CodeSize,
+            CodeKind);
+        Position := SCAN(LENGTH(OpenTitle), = ':', OpenTitle[1]);
+        CodeVolume := COPY(OpenTitle, 1, Position);
+        CodeDirectories := COPY(OpenTitle, Position + 2, LENGTH(OpenTitle) -
+            (Position + 1))
+      END;
+      SetFileLevel(FileLevel + 1)
+    END;
+
+  BEGIN (*$R 63*)(*$R 62*)(*$R 61*)(*$R 60*)
+    StartDirStuff;
+    StartConditions;
+    SetGlobals;
+    MakeTokenSets;
+    IF Noisy THEN
+    BEGIN
+      WRITELN(CHR(28), 'Apple /// Pascal Compiler [', 'A3/1.2', ']');
+      WRITELN(OUTPUT)
+    END;
+    AskForFiles;
+    MOVELEFT(SystemTextFile, WorkTextFile, 2);
+    MOVELEFT(SystemCodeFile, WorkCodeFile, 2);
+    IF Noisy THEN
+    BEGIN
+      WRITELN(OUTPUT);
+      PromptColumn := -1;
+      ForCodeFile := FALSE;
+      LastFileName := '';
+      ListingAnswer := '';
+      REPEAT
+        IF NOT ReadFileName('Listing file? ', PromptColumn, PromptRow,
+            ListingAnswer, TRUE) THEN
+          EXIT(PASCALCO);
+        IF ListingAnswer <> '' THEN
+        BEGIN
+          ListingName := ListingAnswer;
+          SosToPascal(ListingName);
+          PrepareTitle(ListingName, 1, 80);
+          IF (ListingName = '.CONSOLE') OR (ListingName = 'CONSOLE:') OR
+              (ListingName = '#1: !') OR (ListingName = '#2: !') THEN
+          BEGIN
+            Noisy := FALSE;
+            ListingToConsole := TRUE
+          END;
+          REWRITE(ListingFile, ListingName);
+          ListingChosen := IORESULT = 0;
+          PascalToSos(ListingName);
+          IF ListingChosen THEN
+          BEGIN
+            ListingOpen := TRUE;
+            Listing := TRUE;
+            GOTOXY(PromptColumn, PromptRow);
+            WRITELN(ListingName, CHR(31))
+          END
+          ELSE
+          BEGIN
+            ListingError := IORESULT;
+            ErrorMessage := 'Open error #';
+            IoErrorMessage(ListingError, ErrorMessage);
+            ShowBox(ErrorMessage, ListingName, ' ',
+                'Press SPACE to continue, ESCAPE to terminate.', [ORD(13),
+                SystemArea^.Escape,
+                32], ErrorKey);
+            IF ErrorKey = SystemArea^.Escape THEN
+              EXIT(PASCALCO)
+          END
+        END
+        ELSE
+        BEGIN
+          GOTOXY(PromptColumn, PromptRow);
+          WRITELN('** None or option in source **', CHR(31));
+          ListingOpen := FALSE;
+          ListingChosen := TRUE
+        END
+      UNTIL ListingChosen;
+      IF Noisy THEN
+      BEGIN
+        WRITELN(OUTPUT);
+        WRITELN(OUTPUT);
+        WRITE('<   0>')
+      END
+    END;
+    WITH Display[0] DO
+    BEGIN
+      Tree.Entry := NIL;
+      Files.Entry := NIL;
+      Labels.Entry := NIL;
+      Kind := BlockScope
+    END;
+    LeastMemory := MEMAVAIL;
+    ReadSourcePage;
+    NextToken;
+    MakeStandardTypes;
+    EnterStandardNames;
+    MakeDummies;
+    EnterSpecialRoutines;
+    EnterSystemRoutines;
+    IF CompilingSystem THEN
+    BEGIN
+      ProgramIdentifier.Entry := NIL;
+      CurrentSegment := 0;
+      NextSegment := 1;
+      GlobalLevel := 1;
+      BlockStarters := BlockStarters + [UnitToken]
+    END
+    ELSE
+    BEGIN
+      DisplayTop := 1;
+      Level := 1;
+      WITH Display[1] DO
+      BEGIN
+        Tree.Entry := NIL;
+        Files.Entry := NIL;
+        Labels.Entry := NIL;
+        Kind := BlockScope
+      END;
+      DataCounter := DataCounter + 2;
+      GlobalLevel := 3;
+      SegmentDictionary[LastSegmentSlot].NumberOfSegment := CurrentSegment;
+      NEW(ProgramIdentifier.Entry, RoutineIdentifierSize);
+      WITH ProgramIdentifier.Entry^ DO
+      BEGIN
+        Next.Entry := NIL;
+        LocalsStart := DataCounter;
+        Name := 'PROGRAM ';
+        DataType := NIL;
+        Class := ProperProcedureClass;
+        StaticLevel := 1;
+        Offset := 0;
+        RoutineNumber := 1;
+        CodeSegment := CurrentSegment;
+        RoutineKind := 0;
+        IsForward := FALSE;
+        IsExternal := FALSE;
+        IsOpen := TRUE
+      END
+    END;
+    SlotOfSegment[CurrentSegment] := LastSegmentSlot;
+    FILLCHAR(UnitSums, 64, CHR(0));
+    UnitSums[31] := 'L';
+    UnitSums[30] := 'd';
+    IF Token = ProgramToken THEN
+    BEGIN
+      NextToken;
+      IF Token = NameToken THEN
+      BEGIN
+        SegmentDictionary[LastSegmentSlot].NameOfSegment := TokenName;
+        IF ProgramIdentifier.Entry <> NIL THEN
+        BEGIN
+          ProgramIdentifier.Entry^.Name := TokenName;
+          EnterIdentifier(ProgramIdentifier.Entry)
+        END
+      END
+      ELSE
+        Error(2);
+      NextToken;
+      IF Token = LeftParenthesisToken THEN
+      BEGIN
+        REPEAT
+          NextToken
+        UNTIL Token IN [SemicolonToken, RightParenthesisToken] + BlockStarters;
+        IF Token = RightParenthesisToken THEN
+          NextToken
+        ELSE
+          Error(4)
+      END;
+      IF Token = SemicolonToken THEN
+        NextToken
+      ELSE
+        Error(14)
+    END;
+    MARK(HeapMark);
+    NEW(LexicalStack);
+    WITH LexicalStack^ DO
+    BEGIN
+      OuterLevel := NIL;
+      EndingToken := PeriodToken;
+      RoutineEntry.Entry := ProgramIdentifier.Entry;
+      SavedDataCounter := DataCounter;
+      SavedLevel := Level;
+      SavedTop := DisplayTop;
+      SavedRoutine := CurrentRoutine;
+      IsSegment := FALSE;
+      ReleaseMark := HeapMark
+    END
+  END;

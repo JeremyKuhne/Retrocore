@@ -1,0 +1,374 @@
+(** NUMBER.TEXT: NUMBER, segment 20: numbers; PASCALCO's source and listing.
+
+    Included by COMPILER.TEXT after COMPOPTI2.TEXT and before PASCALCO2A.TEXT.
+
+    Procedures here, nested ones indented:
+        NUMBER (segment)
+        ReadSourcePage
+        WriteListingLine
+          PutNumber
+        EndLine *)
+
+  (** Scans a number: an integer, a long integer or a REAL, as 1.3's
+      ScanNumber (in NUMSTRIN), now a segment of its own (II.0: INSYMBOL's). *)
+  SEGMENT PROCEDURE NUMBER(VAR BigConstant: ScannedValue);
+    VAR
+      (** The integer's value. *)
+      IntegerValue: INTEGER;
+      (** Where the exponent's digits start, or 9999. *)
+      StartOfExponent: INTEGER;
+      (** Where the fraction starts, or 9999. *)
+      StartOfFraction: INTEGER;
+      (** Where the number starts. *)
+      StartOfNumber: INTEGER;
+      (** The exponent's sign. *)
+      SignOfExponent: INTEGER;
+      (** Where the exponent's digits end. *)
+      EndOfExponent: INTEGER;
+      (** Where the fraction ends. *)
+      EndOfFraction: INTEGER;
+      (** Where the integer part ends. *)
+      EndOfInteger: INTEGER;
+      (** The exponent. *)
+      Exponent: INTEGER;
+      (** 1 for an integer, 0 with a fraction or an exponent. *)
+      IsInteger: INTEGER;
+      (** A real's value. *)
+      RealValue: REAL;
+      (** It fits in a word. *)
+      FitsInWord: BOOLEAN;
+      (** A digit's place. *)
+      DigitPlace: INTEGER;
+      (** The first digit that makes it a long integer. *)
+      LongDigit: INTEGER;
+  BEGIN
+    IsInteger := 1;
+    EndOfFraction := 0;
+    EndOfExponent := 0;
+    SignOfExponent := 1;
+    FitsInWord := TRUE;
+    StartOfExponent := 9999;
+    StartOfFraction := 9999;
+    StartOfNumber := SourceCursor;
+    REPEAT
+      SourceCursor := SourceCursor + 1
+    UNTIL (SourceBuffer^[SourceCursor] < '0') OR (SourceBuffer^[SourceCursor] >
+        '9');
+    EndOfInteger := SourceCursor - 1;
+    IF SourceBuffer^[SourceCursor] = '.' THEN
+      IF SourceBuffer^[SourceCursor + 1] <> '.' THEN
+      BEGIN
+        IsInteger := 0;
+        SourceCursor := SourceCursor + 1;
+        StartOfFraction := SourceCursor;
+        WHILE (SourceBuffer^[SourceCursor] >= '0') AND
+            (SourceBuffer^[SourceCursor] <= '9') DO
+          SourceCursor := SourceCursor + 1;
+        IF SourceCursor = StartOfFraction THEN
+          Error(201);
+        EndOfFraction := SourceCursor - 1
+      END;
+    IF (SourceBuffer^[SourceCursor] = 'E') OR (SourceBuffer^[SourceCursor] =
+        'e') THEN
+    BEGIN
+      IsInteger := 0;
+      SourceCursor := SourceCursor + 1;
+      IF SourceBuffer^[SourceCursor] = '-' THEN
+      BEGIN
+        SourceCursor := SourceCursor + 1;
+        SignOfExponent := -1
+      END
+      ELSE
+        IF SourceBuffer^[SourceCursor] = '+' THEN
+          SourceCursor := SourceCursor + 1;
+      StartOfExponent := SourceCursor;
+      WHILE (SourceBuffer^[SourceCursor] >= '0') AND
+          (SourceBuffer^[SourceCursor] <= '9') DO
+        SourceCursor := SourceCursor + 1;
+      EndOfExponent := SourceCursor - 1;
+      IF EndOfExponent < StartOfExponent THEN
+        Error(201)
+    END;
+    IF IsInteger = 1 THEN
+    BEGIN
+      IntegerValue := 0;
+      FOR DigitPlace := StartOfNumber TO EndOfInteger DO
+        IF (IntegerValue > 32767 DIV 10) OR (IntegerValue = 32767 DIV 10) AND
+            (ORD(SourceBuffer^[DigitPlace]) - 48 > 32767 MOD 10) THEN
+        BEGIN
+          FitsInWord := FALSE;
+          LongDigit := DigitPlace;
+          DigitPlace := EndOfInteger
+        END
+        ELSE
+          IntegerValue := IntegerValue * 10 + (ORD(SourceBuffer^[DigitPlace]) -
+              48);
+      IF FitsInWord THEN
+      BEGIN
+        Token := IntegerToken;
+        Operator := NoneOperator;
+        TokenValue.Ordinal := IntegerValue
+      END
+      ELSE
+      BEGIN
+        IF EndOfInteger - StartOfNumber >= 36 THEN
+        BEGIN
+          Error(203);
+          StartOfNumber := EndOfInteger;
+          LongDigit := EndOfInteger
+        END;
+        NEW(BigConstant, LongRecordSize);
+        WITH BigConstant^ DO
+        BEGIN
+          Kind := LongKind;
+          DigitPlace := 4;
+          WordCount := 0;
+          WHILE LongDigit <= EndOfInteger DO
+          BEGIN
+            IF DigitPlace = 4 THEN
+            BEGIN
+              WordCount := WordCount + 1;
+              DigitGroups[WordCount] := IntegerValue;
+              IntegerValue := 0;
+              DigitPlace := 0
+            END;
+            IntegerValue := IntegerValue * 10 + ORD(SourceBuffer^[LongDigit]) -
+                48;
+            LongDigit := LongDigit + 1;
+            DigitPlace := DigitPlace + 1
+          END;
+          StringLength := DigitPlace;
+          IF DigitPlace > 0 THEN
+          BEGIN
+            WordCount := WordCount + 1;
+            DigitGroups[WordCount] := IntegerValue
+          END
+        END;
+        Token := LongNumberToken;
+        Operator := NoneOperator;
+        TokenLength := EndOfInteger - StartOfNumber + 1;
+        TokenValue.Entry := BigConstant
+      END
+    END
+    ELSE
+    BEGIN
+      RealValue := 0;
+      FOR DigitPlace := StartOfNumber TO EndOfInteger DO
+        RealValue := RealValue * 10 + (ORD(SourceBuffer^[DigitPlace]) - 48);
+      FOR DigitPlace := StartOfFraction TO EndOfFraction DO
+        RealValue := RealValue * 10 + (ORD(SourceBuffer^[DigitPlace]) - 48);
+      Exponent := 0;
+      FOR DigitPlace := StartOfExponent TO EndOfExponent DO
+        Exponent := Exponent * 10 + ORD(SourceBuffer^[DigitPlace]) - 48;
+      Exponent := SignOfExponent * Exponent;
+      IF StartOfFraction <> 9999 THEN
+        Exponent := Exponent + StartOfFraction - EndOfFraction - 1;
+      IF Exponent < 0 THEN
+        RealValue := RealValue / PWROFTEN(-Exponent)
+      ELSE
+        RealValue := RealValue * PWROFTEN(Exponent);
+      Token := RealToken;
+      Operator := NoneOperator;
+      NEW(BigConstant, RealRecordSize);
+      BigConstant^.Kind := RealKind;
+      BigConstant^.RealNumber := RealValue;
+      TokenValue.Entry := BigConstant
+    END;
+    SourceCursor := SourceCursor - 1
+  END;
+
+  (** Reads the source's next page, two blocks, into SourceBuffer: from a
+      unit's interface, an include file or the source; in a unit's interface,
+      first writes the page's interface text to the code file.
+      Also: GETNEXTPAGE (UCSD20) *)
+  PROCEDURE ReadSourcePage;
+  BEGIN
+    SourceCursor := 0;
+    LineStart := 0;
+    IF InUnit THEN
+      IF InInterface AND NOT ReadingInterface THEN
+      BEGIN
+        MOVELEFT(SourceBuffer^[StartOfInterface], CodeBuffer^, 1024);
+        WriteCode(TRUE);
+        StartOfInterface := 0
+      END;
+    IF ReadingInterface THEN
+    BEGIN
+      IF UnitFile = WorkUnitFile THEN
+      BEGIN
+        IF BLOCKREAD(WorkCodeFile^, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+          ReadingInterface := FALSE
+      END
+      ELSE
+        IF BLOCKREAD(LibraryFile, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+          ReadingInterface := FALSE;
+      IF NOT ReadingInterface THEN
+      BEGIN
+        SourceBlock := UsesBlock;
+        SourceCursor := UsesCursor;
+        LineStart := UsesLineStart
+      END
+    END;
+    IF NOT ReadingInterface THEN
+      IF Including THEN
+        IF BLOCKREAD(IncludeFile, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+        BEGIN
+          IF IORESULT <> 0 THEN
+            Error(403);
+          CLOSE(IncludeFile);
+          Including := FALSE;
+          SourceBlock := IncludeBlock;
+          SourceCursor := IncludeCursor;
+          LineStart := IncludeLineStart
+        END;
+    IF NOT (Including OR ReadingInterface) THEN
+      IF BLOCKREAD(WorkTextFile^, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+        Error(401);
+    IF SourceCursor = 0 THEN
+      IF SourceBuffer^[0] = CHR(16) THEN
+        SourceCursor := 2;
+    SourceBlock := SourceBlock + 2
+  END;
+
+  (** Writes the line to the listing, with its line number, segment,
+      procedure, level (S on a line $IFC skips), and DataCounter or
+      CodeCounter.
+      Also: PRINTLINE (UCSD20) *)
+  PROCEDURE WriteListingLine;
+    VAR
+      (** Also: LENG (UCSD20) *)
+      LineLength: INTEGER;
+      (** The line's indent, the count after its DLE (CHR(16)), written as
+          blanks. *)
+      Indent: INTEGER;
+      (** The line.
+          Also: A (UCSD20) *)
+      Line: ListingLine;
+
+    (** Puts Shown in Line, up to five digits right-aligned so its last is at
+        Column, by the system's powers of ten (PowersOfTen). *)
+    PROCEDURE PutNumber(Shown: INTEGER; Column: INTEGER);
+      VAR
+        (** A digit is written: zeros are written after it, blanks before. *)
+        Started: BOOLEAN;
+        (** A digit's character. *)
+        DigitCharacter: INTEGER;
+        (** The power of ten, 4 down to 1. *)
+        Power: INTEGER;
+    BEGIN
+      IF Shown >= 10 THEN
+      BEGIN
+        Column := Column - 4;
+        Started := FALSE;
+        FOR Power := 4 DOWNTO 1 DO
+        BEGIN
+          DigitCharacter := Shown DIV PowersOfTen[Power] + 48;
+          IF (DigitCharacter <> 48) OR Started THEN
+          BEGIN
+            Started := TRUE;
+            Line[Column] := CHR(DigitCharacter);
+            IF DigitCharacter <> 48 THEN
+              Shown := Shown MOD PowersOfTen[Power]
+          END;
+          Column := Column + 1
+        END
+      END;
+      Line[Column] := CHR(Shown + 48)
+    END;
+
+  BEGIN
+    FILLCHAR(Line, 24, ' ');
+    PutNumber(LinesRead, 5);
+    PutNumber(CurrentSegment, 9);
+    PutNumber(CurrentRoutine, 14);
+    IF BreakpointOnLine THEN
+      Line[15] := '*'
+    ELSE
+      Line[15] := ':';
+    IF CondStates[CondDepth] >= 3 THEN
+      Line[16] := 'S'
+    ELSE
+      IF InDeclarations THEN
+        Line[16] := 'D'
+      ELSE
+        Line[16] := CHR(LineNestingDepth MOD 10 + 48);
+    PutNumber(ListedCounter, 22);
+    WRITE(ListingFile, Line:24);
+    IF IORESULT <> 0 THEN
+      Listing := FALSE
+    ELSE
+    BEGIN
+      IF SourceBuffer^[LineStart] = CHR(16) THEN
+      BEGIN
+        Indent := ORD(SourceBuffer^[LineStart + 1]) - 32;
+        IF Indent > 0 THEN
+        BEGIN
+          WRITE(ListingFile, ' ':Indent);
+          IF IORESULT <> 0 THEN
+            Listing := FALSE
+        END;
+        LineStart := LineStart + 2
+      END;
+      LineLength := SourceCursor - LineStart;
+      IF LineLength > 100 THEN
+        LineLength := 100;
+      MOVELEFT(SourceBuffer^[LineStart], Line, LineLength);
+      Line[LineLength - 1] := CHR(13);
+      WRITE(ListingFile, Line:LineLength);
+      IF IORESULT <> 0 THEN
+        Listing := FALSE;
+      IF (ErrorBlock = SourceBlock) AND (ErrorOffset > LineStart) THEN
+      BEGIN
+        WRITELN(ListingFile, '>>>>>> Error # ', ErrorNumber)
+      END;
+      ErrorBlock := 0
+    END
+  END;
+
+  (** Ends a line: counts it, shows a dot, lists it, and reads the next page
+      at the page's end (II.0: INSYMBOL's CHECKEND). *)
+  PROCEDURE EndLine;
+  BEGIN
+    LinesRead := LinesRead + 1;
+    SourceCursor := SourceCursor + 1;
+    IF Noisy THEN
+    BEGIN
+      WRITE('.');
+      IF (LinesRead - LinesAtStart) MOD 50 = 0 THEN
+      BEGIN
+        WRITELN(OUTPUT);
+        WRITE('<', LinesRead:4, '>')
+      END
+    END;
+    IF Listing THEN
+      WriteListingLine;
+    BreakpointOnLine := FALSE;
+    IF SourceBuffer^[SourceCursor] = CHR(0) THEN
+    BEGIN
+      IF NOT ReadingInterface THEN
+      BEGIN
+        SourceCursor := SCAN(1024 - SourceCursor, <> CHR(0),
+            SourceBuffer^[SourceCursor]) + SourceCursor;
+        IF SourceCursor <> 1024 THEN
+          Error(400)
+      END;
+      ReadSourcePage
+    END
+    ELSE
+      LineStart := SourceCursor;
+    IF SourceBuffer^[SourceCursor] = CHR(12) THEN
+      SourceCursor := SourceCursor + 1;
+    IF SourceBuffer^[SourceCursor] = CHR(16) THEN
+      SourceCursor := SourceCursor + 2
+    ELSE
+    BEGIN
+      SourceCursor := SourceCursor + SCAN(80, <> CHR(9),
+          SourceBuffer^[SourceCursor]);
+      SourceCursor := SourceCursor + SCAN(80, <> ' ',
+          SourceBuffer^[SourceCursor])
+    END;
+    IF InDeclarations THEN
+      ListedCounter := DataCounter
+    ELSE
+      ListedCounter := CodeCounter
+  END;

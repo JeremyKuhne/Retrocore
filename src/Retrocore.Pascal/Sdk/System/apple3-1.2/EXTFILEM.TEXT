@@ -1,0 +1,79 @@
+(** EXTFILEM.TEXT: the interface of Apple III Pascal 1.2's system unit
+    EXTFILEM, as far as the Compiler uses it.
+
+    The unit is segments 62 (its code) and 63 (its data) of SYSTEM.PASCAL,
+    which keeps no interface text for it. Compile this file, to EXTFILEM.CODE,
+    before the Compiler, for the Compiler's USES only: it is never linked, so
+    only the numbers of its procedures and the size of its data matter, and
+    the names are for what they do. What the procedures do was seen on an
+    emulated Apple III. *)
+UNIT EXTFILEM;
+INTRINSIC CODE 62 DATA 63;
+INTERFACE
+  VAR
+    (** The unit's data segment's first word, which the Compiler doesn't use;
+        a program reads 1 there. *)
+    FirstDataWord: INTEGER;
+
+  (** The unit's procedure 2, which the Compiler doesn't call: declared so
+      that SosToPascal is procedure 3. *)
+  PROCEDURE Ext2;
+
+  (** Rewrites a SOS pathname as a Pascal title: a device as its unit, with
+      the rest of the title after it (.D1/X.TEXT as #4:X.TEXT) or, for a
+      device alone, a ! (.CONSOLE as #1:!); a volume as its name (/WORK/A.TEXT
+      as WORK:A.TEXT, /WORK as WORK:!). It leaves other titles as they are. *)
+  PROCEDURE SosToPascal(VAR Title: STRING);
+
+  (** Rewrites a Pascal title as a SOS pathname, the other way from
+      SosToPascal: WORK:X as /WORK/X, #4:X as .D1/X, CONSOLE: and #1: as
+      .CONSOLE, *X as the boot volume's /PASCAL1/X, :X as X. It leaves a title
+      with no volume as it is. *)
+  PROCEDURE PascalToSos(VAR Title: STRING);
+
+  (** The unit's procedures 5 to 21, which the Compiler doesn't call: declared
+      so that SetFileLevel is procedure 22. *)
+  PROCEDURE Ext5;
+  PROCEDURE Ext6;
+  PROCEDURE Ext7;
+  PROCEDURE Ext8;
+  PROCEDURE Ext9;
+  PROCEDURE Ext10;
+  PROCEDURE Ext11;
+  PROCEDURE Ext12;
+  PROCEDURE Ext13;
+  PROCEDURE Ext14;
+  PROCEDURE Ext15;
+  PROCEDURE Ext16;
+  PROCEDURE Ext17;
+  PROCEDURE Ext18;
+  PROCEDURE Ext19;
+  PROCEDURE Ext20;
+  PROCEDURE Ext21;
+
+  (** Sets SOS's file level (its call SET_LEVEL) to NewLevel, and IORESULT
+      from SOS's error. *)
+  PROCEDURE SetFileLevel(NewLevel: INTEGER);
+IMPLEMENTATION
+  PROCEDURE Ext2; EXTERNAL;
+  PROCEDURE SosToPascal; EXTERNAL;
+  PROCEDURE PascalToSos; EXTERNAL;
+  PROCEDURE Ext5; EXTERNAL;
+  PROCEDURE Ext6; EXTERNAL;
+  PROCEDURE Ext7; EXTERNAL;
+  PROCEDURE Ext8; EXTERNAL;
+  PROCEDURE Ext9; EXTERNAL;
+  PROCEDURE Ext10; EXTERNAL;
+  PROCEDURE Ext11; EXTERNAL;
+  PROCEDURE Ext12; EXTERNAL;
+  PROCEDURE Ext13; EXTERNAL;
+  PROCEDURE Ext14; EXTERNAL;
+  PROCEDURE Ext15; EXTERNAL;
+  PROCEDURE Ext16; EXTERNAL;
+  PROCEDURE Ext17; EXTERNAL;
+  PROCEDURE Ext18; EXTERNAL;
+  PROCEDURE Ext19; EXTERNAL;
+  PROCEDURE Ext20; EXTERNAL;
+  PROCEDURE Ext21; EXTERNAL;
+  PROCEDURE SetFileLevel; EXTERNAL;
+END.

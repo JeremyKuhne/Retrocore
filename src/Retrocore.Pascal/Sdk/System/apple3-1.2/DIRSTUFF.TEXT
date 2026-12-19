@@ -1,0 +1,85 @@
+(** DIRSTUFF.TEXT: the interface of Apple III Pascal 1.2's system unit
+    DIRSTUFF, as far as the Compiler uses it.
+
+    The unit is segments 60 (its code) and 61 (its data) of SYSTEM.PASCAL,
+    which keeps no interface text for it. Compile this file, to DIRSTUFF.CODE,
+    before the Compiler, for the Compiler's USES only: it is never linked, so
+    only the numbers of its procedures and the size of its data matter, and
+    the names are for what they do, read from the unit's code. *)
+UNIT DIRSTUFF;
+INTRINSIC CODE 60 DATA 61;
+INTERFACE
+  TYPE
+    (** The keys ShowBox waits for. *)
+    KeySet = SET OF 0..255;
+  VAR
+    (** The unit's data before LastFileName, which the Compiler doesn't use. *)
+    EarlierData: ARRAY[1..123] OF INTEGER;
+    (** The file name a $ in ReadFileName's answer stands for; the Compiler
+        empties it before asking for the listing file. *)
+    LastFileName: STRING[80];
+    (** ReadFileName reads a code file's name: it drops .TEXT and adds .CODE.
+        The Compiler sets it for the code file, and clears it for the listing
+        file. *)
+    ForCodeFile: BOOLEAN;
+
+  (** Reads where the cursor is: its column and row. *)
+  PROCEDURE GetCursor(VAR Column, Row: INTEGER);
+
+  (** Shows up to four lines in a box on the screen; with Keys not empty,
+      waits for one of them, and returns it in Key. *)
+  PROCEDURE ShowBox(Line1, Line2, Line3, Line4: STRING; Keys: KeySet;
+      VAR Key: INTEGER);
+
+  (** The unit's procedures 4 to 11, which the Compiler doesn't call: declared
+      so that ReadFileName is procedure 12. *)
+  PROCEDURE Dir4;
+  PROCEDURE Dir5;
+  PROCEDURE Dir6;
+  PROCEDURE Dir7;
+  PROCEDURE Dir8;
+  PROCEDURE Dir9;
+  PROCEDURE Dir10;
+  PROCEDURE Dir11;
+
+  (** Asks for a file name: writes Prompt, or goes to column Column and row Row
+      when Column is 0 or more, and shows Answer, then reads the name into
+      Answer, completing a volume or directory; Column and Row return where
+      the answer starts. Without Moved the cursor goes back to the answer's
+      start, to type over it. FALSE for ESCAPE. *)
+  FUNCTION ReadFileName(Prompt: STRING; VAR Column, Row: INTEGER;
+      VAR Answer: STRING; Moved: BOOLEAN): BOOLEAN;
+
+  (** The unit's procedure 13, which the Compiler doesn't call: declared so
+      that IoErrorMessage is procedure 14. *)
+  PROCEDURE Dir13;
+
+  (** Sets Message to SOS's message for an IORESULT (as File not found), or
+      adds the number to it for one with none. *)
+  PROCEDURE IoErrorMessage(Code: INTEGER; VAR Message: STRING);
+
+  (** The unit's procedure 15, which the Compiler doesn't call: declared so
+      that StartDirStuff is procedure 16. *)
+  PROCEDURE Dir15;
+
+  (** Starts the unit's data: the control characters and escape key, the
+      prefixes, and the names of file kinds and months. The Compiler calls it
+      before asking for its files. *)
+  PROCEDURE StartDirStuff;
+IMPLEMENTATION
+  PROCEDURE GetCursor; EXTERNAL;
+  PROCEDURE ShowBox; EXTERNAL;
+  PROCEDURE Dir4; EXTERNAL;
+  PROCEDURE Dir5; EXTERNAL;
+  PROCEDURE Dir6; EXTERNAL;
+  PROCEDURE Dir7; EXTERNAL;
+  PROCEDURE Dir8; EXTERNAL;
+  PROCEDURE Dir9; EXTERNAL;
+  PROCEDURE Dir10; EXTERNAL;
+  PROCEDURE Dir11; EXTERNAL;
+  FUNCTION ReadFileName; EXTERNAL;
+  PROCEDURE Dir13; EXTERNAL;
+  PROCEDURE IoErrorMessage; EXTERNAL;
+  PROCEDURE Dir15; EXTERNAL;
+  PROCEDURE StartDirStuff; EXTERNAL;
+END.

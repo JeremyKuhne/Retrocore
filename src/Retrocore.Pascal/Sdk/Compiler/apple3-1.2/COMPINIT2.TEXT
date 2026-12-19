@@ -1,0 +1,363 @@
+(** COMPINIT2.TEXT: part 2 of 3 of COMPINIT, segment 7: starting a compile.
+
+    Included by COMPILER.TEXT after COMPINIT1.TEXT and before COMPINIT3.TEXT.
+
+    Procedures here, nested ones indented:
+          EnterSystemRoutines
+          SetGlobals
+          MakeTokenSets
+          StartConditions
+          AskForFiles
+            QuitCompile *)
+
+    (** Enters the standard procedures and functions that are calls of the
+        system's (CSP), with their parameters; and STRTONUM and NUMTOSTR,
+        which CompileUserCall calls as segment 31's procedures 7 and 8.
+        Also: ENTSTDPROCS (UCSD20) *)
+    PROCEDURE EnterSystemRoutines;
+      VAR
+        (** Not used. *)
+        Unused: INTEGER;
+        (** Its parameters' descriptions. *)
+        FormalList: StandardFormal;
+        (** The identifier. *)
+        Entered: SymbolLink;
+        (** A function's type. *)
+        ResultType: Structure;
+        (** A pointer type for MARK and RELEASE. *)
+        AnyPointer: PointerStructure;
+        (** Its number. *)
+        CallNumber: INTEGER;
+        (** It is a procedure. *)
+        IsProcedure: BOOLEAN;
+        (** Its name. *)
+        RoutineSpelling: Spelling;
+    BEGIN
+      NamesEnd := 0;
+      AddNames('ODD.CHR.ROUND.MARK.RELEASE.');
+      AddNames('IORESULT.UNITBUSY.PWROFTEN.UNITWAIT.UNITCLEA.HALT.MEMAVAIL.');
+      AddNames('STRTONUM.NUMTOSTR.');
+      NamesCursor := 0;
+      CallNumber := 0;
+      WHILE NamesCursor < NamesEnd DO
+      BEGIN
+        NextName(RoutineSpelling);
+        CallNumber := CallNumber + 1;
+        IsProcedure := CallNumber IN [4, 5, 9..11, 14];
+        CASE CallNumber OF
+          1:
+          BEGIN
+            ResultType := BooleanStructure;
+            NEW(FormalList);
+            WITH FormalList^ DO
+            BEGIN
+              DataType := IntegerStructure;
+              Class := ActualClass
+            END
+          END;
+          2:
+            ResultType := CharStructure;
+          3:
+          BEGIN
+            ResultType := IntegerStructure;
+            NEW(FormalList);
+            WITH FormalList^ DO
+            BEGIN
+              DataType := RealStructure;
+              Class := ActualClass
+            END
+          END;
+          4:
+          BEGIN
+            NEW(FormalList);
+            NEW(AnyPointer);
+            WITH AnyPointer^ DO
+            BEGIN
+              Size := 1;
+              Form := PointerForm;
+              BaseType := NIL
+            END;
+            WITH FormalList^ DO
+            BEGIN
+              PointerDataType := AnyPointer;
+              Class := FormalClass
+            END
+          END;
+          5:
+          BEGIN
+          END;
+          6:
+          BEGIN
+            ResultType := IntegerStructure;
+            FormalList := NIL
+          END;
+          7:
+          BEGIN
+            ResultType := BooleanStructure;
+            NEW(FormalList);
+            WITH FormalList^ DO
+            BEGIN
+              DataType := IntegerStructure;
+              Class := ActualClass
+            END
+          END;
+          8:
+            ResultType := RealStructure;
+          9:
+            ResultType := NIL;
+          10:
+          BEGIN
+          END;
+          11:
+          BEGIN
+            ResultType := NIL;
+            FormalList := NIL
+          END;
+          12:
+            ResultType := IntegerStructure;
+          13:
+          BEGIN
+            ResultType := RealStructure;
+            NEW(FormalList);
+            WITH FormalList^ DO
+            BEGIN
+              DataType := StringStructure;
+              Class := FormalClass;
+              NEW(Next);
+              WITH Next^ DO
+              BEGIN
+                DataType := IntegerStructure;
+                Class := 3;
+                Next := NIL
+              END
+            END
+          END;
+          14:
+          BEGIN
+            NEW(FormalList);
+            WITH FormalList^ DO
+            BEGIN
+              DataType := RealStructure;
+              Class := ActualClass;
+              NEW(Next);
+              WITH NextNumFormal^ DO
+              BEGIN
+                DataType := BooleanStructure;
+                Class := 3;
+                NEW(Next);
+                WITH Next^ DO
+                BEGIN
+                  DataType := IntegerStructure;
+                  Class := 3;
+                  NEW(Next);
+                  WITH Next^ DO
+                  BEGIN
+                    DataType := StringStructure;
+                    Class := 2;
+                    NEW(Next);
+                    WITH Next^ DO
+                    BEGIN
+                      DataType := IntegerStructure;
+                      Class := 2;
+                      Next := NIL
+                    END
+                  END
+                END
+              END
+            END
+          END
+        END;
+        IF IsProcedure THEN
+          NEW(Entered.Entry, SimpleVariableSize)
+        ELSE
+          NEW(Entered.Entry, SimpleVariableSize);
+        WITH Entered.Entry^ DO
+        BEGIN
+          Name := RoutineSpelling;
+          StaticLevel := 0;
+          CASE CallNumber OF
+            1, 2:
+              Offset := CallNumber + 20;
+            3:
+              Offset := 24;
+            OTHERWISE
+              Offset := CallNumber + 28
+          END;
+          IF IsProcedure THEN
+            Class := ProperProcedureClass
+          ELSE
+            Class := ValueFunctionClass;
+          IF (CallNumber < 13) AND (FormalList <> NIL) THEN
+            FormalList^.Next := NIL;
+          DataType := ResultType;
+          Formals := FormalList
+        END;
+        EnterIdentifier(Entered.Entry)
+      END
+    END;
+
+    (** Sets the Compiler's globals and options as they start.
+        Also: INITSCALARS (UCSD20) *)
+    PROCEDURE SetGlobals;
+    BEGIN
+      IF (MEMAVAIL < 0) OR (MEMAVAIL > 9950) THEN
+        Swapping := FALSE
+      ELSE
+        Swapping := TRUE;
+      FOR ClearedSlot := 0 TO 15 DO
+        WITH SegmentDictionary[ClearedSlot] DO
+        BEGIN
+          FirstBlock := 0;
+          CodeLength := 0;
+          NameOfSegment := '        ';
+          Kind := LinkedSegment;
+          TextBlock := 0;
+          NumberOfSegment := 0
+        END;
+      SwapMore := FALSE;
+      SwapLess := FALSE;
+      ForwardPointers.Entry := NIL;
+      CompiledUnits.Entry := NIL;
+      ComparedPairs := NIL;
+      Level := 0;
+      DisplayTop := 0;
+      ListingToConsole := FALSE;
+      Listing := FALSE;
+      SourceBlock := 2;
+      LineStart := 0;
+      ListedCounter := 1;
+      LinesRead := 0;
+      LinesAtStart := 0;
+      DataCounter := 1;
+      InDeclarations := TRUE;
+      CheckInputOutput := TRUE;
+      UsedUnits.Entry := NIL;
+      LibraryName := '*';
+      LastSegmentSlot := 0;
+      SegmentOffset := 0;
+      NextJumpSlot := 1;
+      NextRoutine := 2;
+      CurrentRoutine := 1;
+      NEW(TokenConstant);
+      NEW(SourceBuffer);
+      CodeBuffer := NIL;
+      NeedsLinker := FALSE;
+      InIntrinsicUnit := FALSE;
+      UsesIntrinsic := FALSE;
+      CheckVarStrings := TRUE;
+      CurrentSegment := 1;
+      NextSegment := 7;
+      CodeFileBlock := 1;
+      BlockByte := 0;
+      Noisy := NOT SlowTerminal;
+      AllowUnitFiles := FALSE;
+      Debugging := FALSE;
+      BreakpointOnLine := FALSE;
+      InUnit := FALSE;
+      OmitUnitStartup := FALSE;
+      GotoAllowed := FALSE;
+      CheckRanges := TRUE;
+      CompilingSystem := FALSE;
+      Tiny := FALSE;
+      SegmentHasCode := FALSE;
+      ReportUndeclared := TRUE;
+      Including := FALSE;
+      Comment := NIL;
+      ReadingInterface := FALSE;
+      LibraryClosed := TRUE;
+      TakeNestingDepth := TRUE;
+      LineNestingDepth := 0;
+      LibrarySegments := [];
+      UnitsToStart := [];
+      FlipBytes := FALSE
+    END;
+
+    (** Sets the symbol sets.
+        Also: INITSETS (UCSD20) *)
+    PROCEDURE MakeTokenSets;
+    BEGIN
+      SignedConstantStarters := [NameToken, IntegerToken..StringToken,
+          AdditiveToken, LongNumberToken];
+      SimpleStarters := [LeftParenthesisToken] + SignedConstantStarters;
+      TypeStarters := [ArrowToken, SetToken..FileToken] + SimpleStarters;
+      CompositeStarters := [SetToken, ArrayToken..FileToken];
+      BlockStarters := [BeginToken, LabelToken..ProgramToken, UsesToken];
+      SelectionStarters := [LeftBracketToken, ArrowToken, PeriodToken];
+      FactorStarters := [NameToken, LeftParenthesisToken, LeftBracketToken,
+          IntegerToken..NotToken, LongNumberToken];
+      StartersOfStatement := [BeginToken..GotoToken];
+      ClassesOfVariable := [FormalClass, ActualClass]
+    END;
+
+    (** Starts conditional compilation: no $IFC open, and the compile-time
+        variables APPLE = 3, FALSE = 0 and TRUE = 1. *)
+    PROCEDURE StartConditions;
+    BEGIN
+      CondDepth := 0;
+      CondStates[CondDepth] := 0;
+      InOption := FALSE;
+      Skipping := FALSE;
+      NEW(CondTree);
+      WITH CondTree^ DO
+      BEGIN
+        Value := 3;
+        Name := 'APPLE   ';
+        Left := NIL;
+        NEW(Right);
+        WITH Right^ DO
+        BEGIN
+          Name := 'FALSE   ';
+          Value := 0;
+          Left := NIL;
+          NEW(Right);
+          WITH Right^ DO
+          BEGIN
+            Name := 'TRUE    ';
+            Value := 1;
+            Left := NIL;
+            Right := NIL
+          END
+        END
+      END
+    END;
+
+    (** Asks for the text to compile and the code file, and opens them: the
+        work text, and SYSTEM.WRK.CODE, without asking when there is a work
+        text. *)
+    PROCEDURE AskForFiles;
+      VAR
+        (** The code file's [n] size, from ScanTitle. *)
+        CodeSize: INTEGER;
+        (** Where .TEXT starts; then the volume's length, before its colon. *)
+        Position: INTEGER;
+        (** The answer's row. *)
+        AnswerRow: INTEGER;
+        (** Its column; -1 to write the prompt. *)
+        AnswerColumn: INTEGER;
+        (** A blank line goes before the prompt. *)
+        BlankFirst: BOOLEAN;
+        (** ReadFileName's Moved for the code file: FALSE the first time,
+            to type over the name offered. *)
+        CodeMoved: BOOLEAN;
+        (** ScanTitle's result. *)
+        ScanResult: INTEGER;
+        (** The code file's kind, from ScanTitle. *)
+        CodeKind: INTEGER;
+        (** The answer, as shown. *)
+        Answer: STRING;
+        (** The text's title, to open; then the code file's volume and
+            directories. *)
+        OpenTitle: PathName;
+        (** The code file's title. *)
+        CodeTitle: FullTitle;
+        (** The text's title. *)
+        TextTitle: STRING[120];
+
+      (** Closes the code file, sets the file level above FileLevel again,
+          and stops the Compiler. *)
+      PROCEDURE QuitCompile;
+      BEGIN
+        CLOSE(SystemCodeFile^);
+        SetFileLevel(FileLevel + 1);
+        EXIT(PASCALCO)
+      END;

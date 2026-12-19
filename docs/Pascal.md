@@ -534,7 +534,12 @@ Compiler on the Apple III, from a ProFile, to the same segments
 [`Sdk/Compiler/apple3-1.0`](../src/Retrocore.Pascal/Sdk/Compiler/apple3-1.0) and
 [`Sdk/System/apple3-1.0`](../src/Retrocore.Pascal/Sdk/System/apple3-1.0): III 1.1's without what 1.1 added, the listing
 file's prompt and EXTFILEM among it, so it uses no unit, but with a few differences of its own, and with III 1.1's
-names. It compiles the same way ([PascalCompilerIII10.md](conversions/PascalCompilerIII10.md)).
+names. It compiles the same way ([PascalCompilerIII10.md](conversions/PascalCompilerIII10.md)). Apple III Pascal 1.2's
+is in [`Sdk/Compiler/apple3-1.2`](../src/Retrocore.Pascal/Sdk/Compiler/apple3-1.2) and
+[`Sdk/System/apple3-1.2`](../src/Retrocore.Pascal/Sdk/System/apple3-1.2), with the interfaces of the system's units
+EXTFILEM and DIRSTUFF: III 1.1's with what 1.2 changed, the prompts for its files among it, with III 1.1's names for
+what both have. It compiles the same way, on 1.2's disks built from 1.1's and the update's
+([PascalCompilerIII12.md](conversions/PascalCompilerIII12.md)).
 
 ## Testing
 

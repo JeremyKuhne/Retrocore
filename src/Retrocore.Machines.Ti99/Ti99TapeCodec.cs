@@ -22,8 +22,8 @@ public sealed class Ti99TapeCodec : IImageCodec
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A tape read from a recording writes back as the levels the console read from it, a square wave at its sample
-    ///   rate, not the recording's own samples.
+    ///   A tape read from a recording (not <see cref="Ti99Tape.IsExact"/>) writes back as the levels the console reads
+    ///   from it, a square wave at its sample rate, not the recording's own samples: a loss, to be accepted.
     ///  </para>
     /// </remarks>
     public EncodedImage Encode(MediumSnapshot snapshot)
@@ -36,6 +36,9 @@ public sealed class Ti99TapeCodec : IImageCodec
                 nameof(snapshot));
         }
 
-        return new(Ti99Tape.FromSnapshot(snapshot.Image.Span).ToWave(), []);
+        Ti99Tape tape = Ti99Tape.FromSnapshot(snapshot.Image.Span);
+        return new(
+            tape.ToWave(),
+            tape.IsExact ? [] : ["The recording's own sound: it is written as the levels the console reads from it."]);
     }
 }

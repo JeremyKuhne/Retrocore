@@ -243,7 +243,14 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
                 drive.Play(tape, full);
                 break;
             case (Ti99CassetteDrive drive, "record"):
-                // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
+                // The recording's file is written blank first, so a bad path leaves the tape in the recorder; it is a
+                // .wav, the only format the recorders save.
+                if (path is not null
+                    && !string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException($"{device.Info.Name} records to a .wav file, not {path}.");
+                }
+
                 Ti99Tape blank = new();
                 string written = TapeMedia.Record(
                     path,

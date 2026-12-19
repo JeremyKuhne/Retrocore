@@ -254,26 +254,54 @@ public class Ti99DebugTargetTests
             Step(target, 100);
             cs1.Transport.Length.Should().Be(0);
 
-            // With CS1's motor running, the tape output's level is recorded.
+            // With CS1's motor running, the tape output's level is recorded: a square wave, its level turned over
+            // every 150 steps.
             Ti99Bus bus = target.Machine.Console.Bus;
             bus.WriteCru(PortBit + Ti99Cassette.Cs1MotorPort, value: true);
-            bus.WriteCru(PortBit + Ti99Cassette.OutputPort, value: true);
-            Step(target, 1_000);
+            for (int half = 0; half < 8; half++)
+            {
+                bus.WriteCru(PortBit + Ti99Cassette.OutputPort, value: half % 2 == 0);
+                Step(target, 150);
+            }
+
             cs1.Transport.Motor.Should().BeTrue();
             cs1.Activity.Should().Be(DeviceActivity.Writing);
+            Ti99Tape tape = cs1.Tape ?? throw new AssertFailedException("No tape.");
             long frames = cs1.Transport.Length;
             frames.Should().BePositive();
             (cs1.Media?.Changed).Should().BeTrue();
 
-            // Saved, the .wav holds what was recorded, and plays in CS2, which waits for PLAY.
+            // Saved, the .wav holds what was recorded: read again, the same levels once the comparator has settled to
+            // the signal, from the third edge on.
             (Act(target, cs1, "save", [])?.String("outcome")).Should().Be("saved");
             (cs1.Media?.Changed).Should().BeFalse();
-            WaveFile.Read(File.ReadAllBytes(recorded)).Frames.Should().Be((int)frames);
+            Ti99Tape read = Ti99Tape.FromWave(File.ReadAllBytes(recorded));
+            read.Frames.Should().Be(frames);
+            int[] edges = [.. Enumerable.Range(1, (int)frames - 1).Where(frame => tape.Level(frame) != tape.Level(frame - 1))];
+            edges.Should().HaveCount(7);
+            long edge = edges[2];
+            Enumerable.Range((int)edge, (int)(frames - edge)).Where(frame => read.Level(frame) != tape.Level(frame))
+                .Should().BeEmpty();
+
+            // In CS2 it waits for PLAY, which goes down when the console reads the input with CS2's motor running.
             Act(target, cs2, "insert", At(recorded)).Should().BeNull();
             (cs2.Tape?.Frames).Should().Be(frames);
             (cs2.Media?.WriteProtected).Should().BeTrue();
             cs2.Deck.PlayDown.Should().BeFalse();
             target.Hardware()[3].Value.Should().Be("CS1 recording, CS2 waiting for PLAY, motor off");
+            bus.WriteCru(PortBit + Ti99Cassette.Cs2MotorPort, value: true);
+            Step(target, 1);
+            bus.ReadCru(Ti99Cassette.InputBit);
+            cs2.Deck.PlayDown.Should().BeTrue();
+            cs2.Activity.Should().Be(DeviceActivity.Reading);
+            bus.WriteCru(PortBit + Ti99Cassette.Cs2MotorPort, value: false);
+
+            // A tape read from a recording saves only as the levels, a loss to accept; recording goes only to a .wav.
+            string copy = Path.Join(folder, "copy.wav");
+            (Act(target, cs2, "save", At(copy))?.String("outcome")).Should().Be("losses");
+            Action toText = () => Act(target, cs1, "record", At(Path.Join(folder, "recorded.txt")));
+            toText.Should().Throw<ArgumentException>().WithMessage("*records to a .wav file*");
+            (cs1.Media?.Label).Should().Be(recorded, "the refused recording leaves CS1's tape in");
 
             // More recorded is changed again; the journal keeps it, and a new launch puts it back in CS1.
             Step(target, 1_000);

@@ -17,15 +17,20 @@ namespace Retrocore.Machines.Ti99;
 ///   samples (<see cref="WaveTape.Levels"/>, the shared model, documented against the Color Computer's tones and not
 ///   checked against the TI's circuit), so the console's own routine times the signal, as it would a real tape's. A
 ///   blank tape records at <see cref="RecordingRate"/> samples a second and writes back
-///   (<see cref="ToWave"/>, <see cref="Ti99TapeCodec"/>) as a square wave at half scale either way, whose levels read
-///   back the same.
+///   (<see cref="ToWave"/>, <see cref="Ti99TapeCodec"/>) as a square wave of about half scale either way. Read again,
+///   that file gives the same levels once the comparator has settled to the signal, after its first cycle or so: the
+///   comparator starts low, and its coupling and hysteresis follow the signal from there.
+///  </para>
+///  <para>
+///   A tape that plays is never written and one that records always is, whatever <see cref="IsWriteProtected"/> says;
+///   the lock is kept only for the host.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Tape : IMedium
 {
     /// <summary>
-    ///  The <see cref="MediumSnapshot.Kind"/> of a tape's snapshot: its samples a second (4 bytes) and samples (8),
-    ///  little-endian, then its levels, 8 bytes for each 64 samples.
+    ///  The <see cref="MediumSnapshot.Kind"/> of a tape's snapshot: its samples a second (4 bytes), samples (8) and
+    ///  whether it is <see cref="IsExact"/> (4, 1 or 0), little-endian, then its levels, 8 bytes for each 64 samples.
     /// </summary>
     public const string SnapshotKind = "ti99-levels";
 
@@ -37,8 +42,11 @@ public sealed class Ti99Tape : IMedium
     // The swing of a written level, either side of silence.
     private const short Swing = 16_000;
 
-    // The snapshot's header: the rate and the samples.
-    private const int HeaderSize = 12;
+    // The snapshot's header: the rate, the samples and whether the levels are exact.
+    private const int HeaderSize = 16;
+
+    // The highest rate a snapshot may give, past which a WAV file's byte rate overflows.
+    private const int MaximumRate = 1_000_000;
 
     private readonly List<ulong> _levels;
     private bool _writeProtected;
@@ -50,19 +58,27 @@ public sealed class Ti99Tape : IMedium
     {
         _levels = [];
         SampleRate = RecordingRate;
+        IsExact = true;
     }
 
-    private Ti99Tape(ulong[] levels, long frames, int rate)
+    private Ti99Tape(ulong[] levels, long frames, int rate, bool exact)
     {
         _levels = [.. levels];
         Frames = frames;
         SampleRate = rate;
+        IsExact = exact;
     }
 
     /// <summary>
     ///  Gets the samples a second.
     /// </summary>
     public int SampleRate { get; }
+
+    /// <summary>
+    ///  Gets whether the levels are all there is to the tape: true for one recorded here, false for one read from a
+    ///  recording, whose own samples a <c>.wav</c> written from the levels would not keep.
+    /// </summary>
+    public bool IsExact { get; }
 
     /// <summary>
     ///  Gets the samples on the tape.
@@ -103,11 +119,11 @@ public sealed class Ti99Tape : IMedium
     public static Ti99Tape FromRecording(WaveTape recording)
     {
         ArgumentNullException.ThrowIfNull(recording);
-        return new(recording.Levels(), recording.Frames, recording.SampleRate);
+        return new(recording.Levels(), recording.Frames, recording.SampleRate, exact: false);
     }
 
     /// <summary>
-    ///  Gets the level of a sample: set where it is high, and high past the end, as with no tape.
+    ///  Gets the level of a sample: set where it is high, and high outside the tape, as with none.
     /// </summary>
     /// <param name="frame">The sample.</param>
     /// <returns>Whether it is high.</returns>
@@ -115,8 +131,8 @@ public sealed class Ti99Tape : IMedium
         frame < 0 || frame >= Frames || (_levels[(int)(frame >> 6)] & (1UL << (int)(frame & 63))) != 0;
 
     /// <summary>
-    ///  Writes the tape as a <c>.wav</c> file: 16-bit mono at its rate, a high level at plus half scale and a low one
-    ///  at minus.
+    ///  Writes the tape as a <c>.wav</c> file: 16-bit mono at its rate, a high level at plus 16,000 (about half scale)
+    ///  and a low one at minus.
     /// </summary>
     /// <returns>The file.</returns>
     public byte[] ToWave()
@@ -137,6 +153,7 @@ public sealed class Ti99Tape : IMedium
         byte[] image = new byte[HeaderSize + (words * 8)];
         BinaryPrimitives.WriteInt32LittleEndian(image, SampleRate);
         BinaryPrimitives.WriteInt64LittleEndian(image.AsSpan(4), Frames);
+        BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(12), IsExact ? 1 : 0);
         for (int word = 0; word < words; word++)
         {
             BinaryPrimitives.WriteUInt64LittleEndian(image.AsSpan(HeaderSize + (word * 8)), _levels[word]);
@@ -153,12 +170,13 @@ public sealed class Ti99Tape : IMedium
     /// <exception cref="InvalidDataException">The image is not a tape's snapshot.</exception>
     public static Ti99Tape FromSnapshot(ReadOnlySpan<byte> image)
     {
-        if (image.Length < HeaderSize) { throw new InvalidDataException("A tape's snapshot starts with 12 bytes."); }
+        if (image.Length < HeaderSize) { throw new InvalidDataException("A tape's snapshot starts with 16 bytes."); }
         int rate = BinaryPrimitives.ReadInt32LittleEndian(image);
         long frames = BinaryPrimitives.ReadInt64LittleEndian(image[4..]);
+        int exact = BinaryPrimitives.ReadInt32LittleEndian(image[12..]);
         int bytes = image.Length - HeaderSize;
         bool fits = bytes % 8 == 0 && frames >= 0 && (frames + 63) / 64 == bytes / 8;
-        if (rate <= 0 || !fits)
+        if (rate is <= 0 or > MaximumRate || exact is not (0 or 1) || !fits)
         {
             throw new InvalidDataException("A tape's snapshot does not hold its samples' levels.");
         }
@@ -169,7 +187,9 @@ public sealed class Ti99Tape : IMedium
             levels[word] = BinaryPrimitives.ReadUInt64LittleEndian(image[(HeaderSize + (word * 8))..]);
         }
 
-        return new(levels, frames, rate);
+        // Bits past the last sample are cleared, so recording on adds only its own.
+        if (frames % 64 != 0) { levels[^1] &= (1UL << (int)(frames % 64)) - 1; }
+        return new(levels, frames, rate, exact == 1);
     }
 
     /// <inheritdoc/>

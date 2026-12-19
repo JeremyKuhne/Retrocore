@@ -38,7 +38,7 @@ namespace Retrocore.Machines.Ti99;
 ///   asks. This model presses it for them: a tape put in to play waits, PLAY up, until the console first reads the
 ///   tape input (<see cref="InputBit"/>, by any instruction) with that recorder's motor running, which it takes to be
 ///   the cassette routine reading; that nothing else reads the bit is to be checked with the console ROMs. PLAY then
-///   stays down, as a recorder's key does. Recording starts at once.
+///   stays down, as a recorder's key does. A tape put in to record moves as soon as the motor runs.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Cassette

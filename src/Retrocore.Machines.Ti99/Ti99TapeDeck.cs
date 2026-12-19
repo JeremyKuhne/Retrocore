@@ -93,9 +93,11 @@ public sealed class Ti99TapeDeck
     }
 
     /// <summary>
-    ///  Puts in a tape and starts recording onto its end.
+    ///  Puts in a tape to record onto the end of, while the motor runs.
     /// </summary>
-    /// <param name="tape">The tape, a blank one to make a recording.</param>
+    /// <param name="tape">
+    ///  The tape, a blank one to make a recording; one with samples keeps them before what is added.
+    /// </param>
     public void Record(Ti99Tape tape)
     {
         ArgumentNullException.ThrowIfNull(tape);

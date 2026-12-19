@@ -132,7 +132,7 @@ internal sealed partial class C128DebugTarget
                     id,
                     name,
                     "empty",
-                    $"Free: a 1571 or a 1541 can be connected as device {address}.");
+                    $"Free: the launch's disks and diskUnits connect a 1571 or a 1541 as device {address}.");
             }
         }
     }

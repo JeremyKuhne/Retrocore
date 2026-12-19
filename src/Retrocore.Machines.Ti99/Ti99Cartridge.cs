@@ -94,7 +94,7 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     /// <remarks>
     ///  <para>
     ///   Past the image's end, and with no ROM, nothing drives the bus. That is this model's reading: the documents
-    ///   don't say whether a chip smaller than the space repeats in it, and an image of the whole space settles it.
+    ///   don't say whether a chip smaller than the space repeats in it; an image of the whole space leaves no gap.
     ///  </para>
     /// </remarks>
     public byte? Read(ushort address) => Peek(address);

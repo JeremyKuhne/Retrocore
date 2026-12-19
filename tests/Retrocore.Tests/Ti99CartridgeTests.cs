@@ -27,17 +27,19 @@ public class Ti99CartridgeTests
         byte[] rom = [0xAA, 0x01, 0x02, 0x03];
         byte[] groms = new byte[Tmc0430.Space + 10];
         groms[0] = 0x31;
+        groms[Tmc0430.Size] = 0x99;
         groms[Tmc0430.Space] = 0x41;
         Ti99Cartridge cartridge = new(rom, groms);
 
         cartridge.Read(0x6000).Should().Be(0xAA);
         cartridge.Peek(0x6003).Should().Be(0x03);
-        cartridge.Read(0x6004).Should().BeNull("past the ROM's image nothing drives the bus");
+        cartridge.Read(0x6004).Should().BeNull("past the ROM's image the model drives nothing");
         cartridge.Write(0x6000, 0x55);
         cartridge.Read(0x6000).Should().Be(0xAA, "ROM ignores writes");
 
         cartridge.Groms.Select(grom => grom.Number).Should().Equal(3, 4);
         GromByte(cartridge.Groms, 0x6000).Should().Be(0x31);
+        GromByte(cartridge.Groms, 0x7800).Should().Be(0xFF, "GROM 3 holds only its space's first 6 KB");
         GromByte(cartridge.Groms, 0x8000).Should().Be(0x41, "GROM 4 starts 8 KB on");
 
         Action bigRom = () => _ = new Ti99Cartridge(new byte[Ti99Cartridge.RomSpace + 1], []);

@@ -837,7 +837,8 @@ Where they go:
   and as information `never-taken` and `unreachable`), as `path(line): warning rule: message` (or `info`), after the
   target's own lines. `AssemblyLint` reads the documentation of every file the assembly took a statement or definition
   from or a warning is in, each once for all the targets, adds a `deprecated` warning at each use of a definition with
-  a `Deprecated:` section (the editor's check, `DeprecatedUses`), and applies the files' exclusions. After the last
+  a `Deprecated:` section (the editor's check, `DeprecatedUses`), and applies the files' exclusions. The target's BASIC
+  sources' warnings follow, as the editor shows them (rule `basic`, which no exclusion turns off). After the last
   target, an exclusion of the assembler's rules that turns nothing off in any target that read its file, other than on
   a line conditional assembly left out, is information, unless a target was left out (`--target`), did not build, or
   its check failed; the analyses' are left to the editor and CI, as the build cannot see a contract inherited from

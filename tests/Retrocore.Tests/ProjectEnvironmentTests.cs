@@ -1345,6 +1345,102 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
+    ///  A <c>colorbasic</c> target with BASIC sources writes its tape as the entry, crunched as CSAVE writes it, then
+    ///  the program, then the other BASIC sources, each under its file's name up to its first dot, in capitals, cut to
+    ///  eight; a <c>diskbasic</c> one writes each as <c>&lt;NAME&gt;.BAS</c> in SAVE's crunched form, beside the program.
+    ///  The notes say what a launch types. A BASIC source needs a BASIC entry, a name with a letter that no other file
+    ///  there has, and the image, and the program must load above the BASIC programs.
+    /// </summary>
+    [TestMethod]
+    public void ColorComputerTakesBasicSources()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "stars", "cpu": "6809", "entry": "menu.bas",
+              "sources": ["main.s", { "path": "*.bas", "kind": "basic" }],
+              "targets": {
+                "tape": { "machine": "coco2", "environment": "colorbasic", "memoryMap": { "load": "$3000" } },
+                "disk": { "machine": "coco3", "environment": "diskbasic", "memoryMap": { "load": "$3000" } } } }
+            """);
+
+        Write("main.s", "START:\n    rts\n");
+        Write("menu.bas", "CLOADM\"STARS\":EXEC\n");
+        Write("tool-kit.bas", "10 PRINT \"TOOLS\"\n");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("tape"));
+        build.Media.Note.Should().Be("CLOAD\"MENU\", then RUN, which loads STARS with CLOADM");
+        build.Entry.Should().Be(0x3000);
+        var files = Retrocore.Media.Trs80.CocoTape.ReadFiles(File.ReadAllBytes(Path.Join(_folder, "artifacts", "tape", "stars.cas")));
+        files.Select(file => (file.Name, file.Type)).Should().Equal(
+            ("MENU", (byte)0),
+            ("STARS", (byte)2),
+            ("TOOLKIT", (byte)0));
+
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.ColorBasicWith(extended: true, disk: 0), files[0].Bytes).ToText().Should().Contain("10 CLOADM\"STARS\":EXEC");
+        files[1].Bytes.Should().Equal(0x39);
+
+        build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("disk"));
+        build.Media.Note.Should().Be("RUN\"MENU\" from drive 0, which loads STARS with LOADM");
+        var disk = Retrocore.Media.Trs80.RsDosDisk.Read(File.ReadAllBytes(Path.Join(_folder, "artifacts", "disk", "stars.dsk")));
+        disk.Select(file => (file.Name, file.Extension, file.Type, file.Ascii)).Should().Equal(
+            ("STARS", "BIN", (byte)2, false),
+            ("MENU", "BAS", (byte)0, false),
+            ("TOOLKIT", "BAS", (byte)0, false));
+
+        disk[1].Bytes[0].Should().Be(0xFF);
+        ((disk[1].Bytes[1] << 8) | disk[1].Bytes[2]).Should().Be(disk[1].Bytes.Length - 3);
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.SuperExtendedColorBasicWith(11), disk[2].Bytes[3..]).ToText().Should().Contain("10 PRINT \"TOOLS\"");
+
+        string Fails(string environment, string json)
+        {
+            Write("retrocore.json", json.Replace("ENV", environment, StringComparison.Ordinal));
+            Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+            return build.Should().Throw<ProjectException>().Which.Message;
+        }
+
+        (string Environment, string Where, string Verb)[] cases = [("colorbasic", "tape", "CLOADs and RUNs"), ("diskbasic", "disk", "RUNs")];
+        foreach ((string environment, string where, string verb) in cases)
+        {
+            Fails(environment, """
+                { "sdk": "1", "name": "stars", "cpu": "6809", "entry": "START", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+                  "targets": { "t": { "machine": "coco2", "environment": "ENV", "memoryMap": { "load": "$3000" } } } }
+                """).Should().EndWith($"with basic sources, the project's 'entry' must be one of them, which a launch {verb}.");
+
+            Fails(environment, """
+                { "sdk": "1", "name": "stars", "cpu": "6809", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+                  "targets": { "t": { "machine": "coco2", "environment": "ENV", "image": false } } }
+                """).Should().EndWith($"its basic sources go on its {where}, which \"image\": false leaves out.");
+
+            Write("menu.v2.bas", "10 END\n");
+            Fails(environment, """
+                { "sdk": "1", "name": "stars", "cpu": "6809", "entry": "menu.bas", "sources": ["main.s", { "path": "menu*.bas", "kind": "basic" }],
+                  "targets": { "t": { "machine": "coco2", "environment": "ENV", "memoryMap": { "load": "$3000" } } } }
+                """).Should().EndWith($"two basic sources are named MENU on the {where}, one of them {Path.Join(_folder, "menu.v2.bas")}.");
+
+            File.Delete(Path.Join(_folder, "menu.v2.bas"));
+
+            Write("1.bas", "10 END\n");
+            Fails(environment, """
+                { "sdk": "1", "name": "stars", "cpu": "6809", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }, { "path": "1.bas", "kind": "basic" }],
+                  "targets": { "t": { "machine": "coco2", "environment": "ENV", "memoryMap": { "load": "$3000" } } } }
+                """).Should().EndWith($"the basic source {Path.Join(_folder, "1.bas")} has no letter in its name before its first dot, which its program on the {where} is named by.");
+
+            // The map's own load address, $1F00 or $2700, leaves a BASIC program of over 255 bytes no room.
+            Write("menu.bas", string.Concat(Enumerable.Repeat("REM A REMARK THAT MAKES THE PROGRAM LONG ENOUGH\n", 10)));
+            Fails(environment, """
+                { "sdk": "1", "name": "stars", "cpu": "6809", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+                  "targets": { "t": { "machine": "coco2", "environment": "ENV" } } }
+                """).Should().Match("*the program loads at $*, but BASIC keeps MENU from $*01 to $*; give the target's memoryMap a load of $* or above, with room for BASIC's variables between.");
+
+            Write("menu.bas", "CLOADM\"STARS\":EXEC\n");
+        }
+
+        Write("stars.bas", "10 END\n");
+        Fails("colorbasic", """
+            { "sdk": "1", "name": "stars", "cpu": "6809", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }, { "path": "stars.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "coco2", "environment": "ENV", "memoryMap": { "load": "$3000" } } } }
+            """).Should().EndWith($"the basic source {Path.Join(_folder, "stars.bas")} is named STARS on the tape, as the program is; rename its file.");
+    }
+
+    /// <summary>
     ///  A <c>level2</c> map has no zero page, as the Z80 has none, so a program's sections are checked from
     ///  <c>$0000</c>: one placed over the ROM's RAM fails naming it, and a program too big for 16K says how far over it
     ///  is. A program with no bytes has no tape, and a target cannot give files, as the tape holds the program alone.

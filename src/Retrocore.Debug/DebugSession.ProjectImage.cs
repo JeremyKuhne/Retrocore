@@ -231,20 +231,26 @@ internal sealed partial class DebugSession
     // Boots a Color Computer from a colorbasic target's tape in its cassette recorder, as a user would: CLOADM"<NAME>"
     // at BASIC's OK, then EXEC once the program is in memory, the tape has stopped and OK is back, which jumps to the
     // address the tape's name file gives, the entry. CLOADM clears the screen as it searches, then shows F and the name
-    // it found at the top, and BASIC's OK below once the file is in.
+    // it found at the top, and BASIC's OK below once the file is in. With a BASIC entry, first on the tape, the launch
+    // types CLOAD"<NAME>" instead and, once that program is in and the tape has stopped, RUN; the program loads the
+    // rest itself as it runs.
     private void BootColorBasic(TargetBuild build, Machines.Coco.CocoCassetteDrive deck, byte[] bytes, string label)
     {
         ProjectTarget target = build.Target;
         MediaActions.KeepReplaced(deck, $"the build's {build.Media.ImageKind} took its place");
         deck.Play(new Media.Trs80.CassetteImage(bytes), label);
 
-        (int start, byte[] program) = ProjectBuild.Image(build);
+        string? basicEntry = target.BasicEntry;
+        (int start, byte[] program) = basicEntry is null
+            ? ProjectBuild.Image(build)
+            : (ColorbasicEnvironment.BasicStart, ColorbasicEnvironment.BasicImage(build, basicEntry, ColorbasicEnvironment.BasicStart, disk: 0));
+
         ForgetBoundaries();
         long limit = (long)((target.Built?.BootSeconds ?? 0) * Target.MachineHertz);
         long used = 0;
         RunUntil(build, () => CocoRowsStarting("OK") == 1, "BASIC's OK prompt", limit, ref used);
-        string name = ColorbasicEnvironment.ProgramName(target);
-        TypeWhenReady(build, $"CLOADM\"{name}\"\r", limit, ref used);
+        string name = basicEntry is null ? ColorbasicEnvironment.ProgramName(target) : ColorbasicEnvironment.BasicName(basicEntry);
+        TypeWhenReady(build, $"{(basicEntry is null ? "CLOADM" : "CLOAD")}\"{name}\"\r", limit, ref used);
         MediaSpeed mode = MediaSpeedSettings.Boot(tape: true);
         long began = Stopwatch.GetTimestamp();
         ulong before = Target.CycleCount;
@@ -254,19 +260,21 @@ internal sealed partial class DebugSession
                 && deck.Activity == Machines.Devices.DeviceActivity.Idle
                 && CocoRowsStarting($"F {name}") == 1
                 && CocoRowsStarting("OK") == 1,
-            "the program loaded and BASIC's OK prompt again",
+            basicEntry is null ? "the program loaded and BASIC's OK prompt again" : "the BASIC program loaded and BASIC's OK prompt again",
             limit,
             ref used,
             pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.MachineHertz, used) : default);
 
         RecordImageLoad(tape: true, mode, deck.Id, skipped: false, before, began);
-        TypeWhenReady(build, "EXEC\r", limit, ref used);
+        TypeWhenReady(build, basicEntry is null ? "EXEC\r" : "RUN\r", limit, ref used);
         RunToEntry(build, limit - used);
     }
 
     // Boots a Color Computer with Disk BASIC, its target's disk in drive 0, as a user would: LOADM"<NAME>" at BASIC's
     // OK, then EXEC once OK is back and the drive has stopped, with the program in memory, which jumps to the address
     // the file's last record gives, the entry. OK back without the program means LOADM failed, and the launch says how.
+    // With a BASIC entry, the launch types RUN"<NAME>" instead, which loads and runs that program, and leaves it to run
+    // as the machine does; the program loads the rest itself.
     private void BootDiskBasic(TargetBuild build, Machines.Chips.FloppyDrive drive)
     {
         ProjectTarget target = build.Target;
@@ -275,6 +283,12 @@ internal sealed partial class DebugSession
         long limit = (long)((target.Built?.BootSeconds ?? 0) * Target.MachineHertz);
         long used = 0;
         RunUntil(build, () => CocoRowsStarting("OK") == 1, "BASIC's OK prompt", limit, ref used);
+        if (target.BasicEntry is { } basicEntry)
+        {
+            TypeWhenReady(build, $"RUN\"{ColorbasicEnvironment.BasicName(basicEntry)}\"\r", limit, ref used);
+            return;
+        }
+
         TypeWhenReady(build, $"LOADM\"{DiskbasicEnvironment.ProgramName(target)}\"\r", limit, ref used);
         MediaSpeed mode = MediaSpeedSettings.Boot(tape: false);
         long began = Stopwatch.GetTimestamp();

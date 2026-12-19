@@ -1,0 +1,20 @@
+// A BASIC program that calls the routine the same project assembles, on the Color Computer's cassette and RS-DOS disk:
+// the launch loads menu.bas, with CLOAD from the tape, where the routine is the next file, or with RUN"MENU" from the
+// disk, and the program loads the routine at $3000 with CLOADM or LOADM and calls it with EXEC. `retrocore test` plays
+// the transcripts in tests/ on each.
+{
+  "sdk": "1",
+  "name": "stars",
+  "cpu": "6809",
+  "sources": [
+    { "path": "src/*.s" },
+    { "path": "menu.bas", "kind": "basic" }
+  ],
+  "entry": "menu.bas",
+  "targets": {
+    "coco2": { "machine": "coco2", "environment": "colorbasic", "memoryMap": { "load": "$3000" } },
+    "coco3": { "machine": "coco3", "environment": "colorbasic", "memoryMap": { "load": "$3000" } },
+    "coco2-disk": { "machine": "coco2", "environment": "diskbasic", "memoryMap": { "load": "$3000" } },
+    "coco3-disk": { "machine": "coco3", "environment": "diskbasic", "memoryMap": { "load": "$3000" } }
+  }
+}

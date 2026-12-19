@@ -7,8 +7,8 @@ using Retrocore.Media.Trs80;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  A Color Computer cassette of a machine-language file the SDK writes reads back block by block, each with the
-///  checksum Color BASIC checks.
+///  A Color Computer cassette of a machine-language file or a BASIC program the SDK writes reads back block by block,
+///  each with the checksum Color BASIC checks.
 /// </summary>
 [TestClass]
 public class CocoTapeTests
@@ -59,5 +59,29 @@ public class CocoTapeTests
         tape[^8]++;
         Action read = () => CocoTape.Read(tape);
         read.Should().Throw<InvalidDataException>().WithMessage("A block of type $01 has a bad checksum.");
+    }
+
+    /// <summary>
+    ///  A BASIC program's name block is type 0 with its flags and addresses 0, as CSAVE writes it, and its data the
+    ///  program's bytes; a tape of several files, one after another, reads back file by file.
+    /// </summary>
+    [TestMethod]
+    public void WritesBasicProgramsAndReadsEveryFile()
+    {
+        byte[] program = [0x1E, 0x0A, 0x00, 0x0A, 0x80, 0x00, 0x00, 0x00];
+        byte[] basic = CocoTape.WriteBasic("MENU", program);
+        basic.AsSpan(132, 15).ToArray().Should().Equal([.. "MENU    "u8, 0, 0, 0, 0, 0, 0, 0]);
+
+        byte[] tape = [.. basic, .. CocoTape.Write("GAME", 0x3000, [0x39], 0x3000), .. CocoTape.WriteBasic("MORE", [0, 0])];
+        CocoTape.ReadFiles(tape).Select(file => (file.Name, file.Type, file.Address, file.Bytes.Length, file.Entry)).Should().Equal(
+            ("MENU", CocoTape.Basic, 0, program.Length, 0),
+            ("GAME", CocoTape.MachineLanguage, 0x3000, 1, 0x3000),
+            ("MORE", CocoTape.Basic, 0, 2, 0));
+
+        CocoTape.ReadFiles(tape)[0].Bytes.Should().Equal(program);
+        Action write = () => CocoTape.WriteBasic("MENU", [0]);
+        write.Should().Throw<ArgumentException>();
+        write = () => CocoTape.WriteBasic("1ST", [0, 0]);
+        write.Should().Throw<ArgumentException>();
     }
 }

@@ -5,8 +5,9 @@
 namespace Retrocore.Media.Trs80;
 
 /// <summary>
-///  A Color Computer cassette of one machine-language file, the kind Color BASIC's <c>CLOADM</c> loads and
-///  <c>EXEC</c> starts, as the bytes of a <c>.cas</c> image.
+///  A Color Computer cassette file: a machine-language file, the kind Color BASIC's <c>CLOADM</c> loads and
+///  <c>EXEC</c> starts, or a BASIC program, which <c>CLOAD</c> loads; as the bytes of a <c>.cas</c> image, which a
+///  tape of several files holds one after another.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -18,6 +19,13 @@ namespace Retrocore.Media.Trs80;
 ///   0; the gap flag, 0, for a file written without gaps, whose data blocks <c>CLOADM</c> stores where the file loads;
 ///   the address <c>EXEC</c> starts and the address the file loads at, each high byte first. <c>CLOADM</c> stores the
 ///   data blocks one after another from the load address.
+///  </para>
+///  <para>
+///   A BASIC program's name file has type 0, its flags 0, as <c>CSAVE</c> writes it, crunched and without gaps, and
+///   no addresses, which <c>CSAVE</c> leaves as they were and <c>CLOAD</c> does not read; its data blocks hold the
+///   program's bytes as they were in memory, from its first line's link to the zero link after its last.
+///   <c>CLOAD</c> stores them from the start of BASIC's program, <c>TXTTAB</c>, and links the lines again for where
+///   they are.
 ///  </para>
 /// </remarks>
 public static class CocoTape
@@ -36,6 +44,11 @@ public static class CocoTape
     ///  The file type of a machine-language file, which <c>CLOADM</c> loads.
     /// </summary>
     public const byte MachineLanguage = 2;
+
+    /// <summary>
+    ///  The file type of a BASIC program, which <c>CLOAD</c> loads.
+    /// </summary>
+    public const byte Basic = 0;
 
     // The leader's $55 bytes, as CSAVEM writes them.
     private const int LeaderLength = 128;
@@ -70,12 +83,45 @@ public static class CocoTape
         }
 
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)entry, 0xFFFFu, nameof(entry));
+        return WriteFile(name, MachineLanguage, entry, address, bytes);
+    }
+
+    /// <summary>
+    ///  Writes a tape of a BASIC program, as <c>CSAVE</c> writes it.
+    /// </summary>
+    /// <param name="name">
+    ///  The program's name: 1 to 8 capital letters and digits from a letter, which CLOAD's quotes take.
+    /// </param>
+    /// <param name="program">
+    ///  The program's bytes as they are in memory, from its first line's link to the zero link after its last.
+    /// </param>
+    /// <returns>The <c>.cas</c> image's bytes.</returns>
+    /// <exception cref="ArgumentException">The name or the program is not a tape's.</exception>
+    public static byte[] WriteBasic(string name, ReadOnlySpan<byte> program)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (!IsName(name))
+        {
+            throw new ArgumentException($"A cassette file's name is 1 to {NameLength} capital letters and digits from a letter; '{name}' is not.", nameof(name));
+        }
+
+        if (program.Length < 2)
+        {
+            throw new ArgumentException("A BASIC program holds at least its zero link.", nameof(program));
+        }
+
+        return WriteFile(name, Basic, entry: 0, address: 0, program);
+    }
+
+    // A file: a leader and its name block, then another leader, its data in blocks of 255 and the end block.
+    private static byte[] WriteFile(string name, byte type, int entry, int address, ReadOnlySpan<byte> bytes)
+    {
         List<byte> tape = [];
         tape.AddRange(Enumerable.Repeat(Leader, LeaderLength));
         byte[] header =
         [
             .. name.PadRight(NameLength).Select(character => (byte)character),
-            MachineLanguage, 0, 0,
+            type, 0, 0,
             (byte)(entry >> 8), (byte)entry,
             (byte)(address >> 8), (byte)address
         ];
@@ -122,6 +168,48 @@ public static class CocoTape
             }
 
             bytes.AddRange(data);
+        }
+    }
+
+    /// <summary>
+    ///  Reads every file on a tape, checking each block's checksum.
+    /// </summary>
+    /// <param name="tape">The <c>.cas</c> image's bytes.</param>
+    /// <returns>
+    ///  Each file's name, without its padding, its type, its data blocks' bytes, and the load and entry addresses its
+    ///  name file gives.
+    /// </returns>
+    /// <exception cref="InvalidDataException">A file ends early, or a block's checksum is wrong.</exception>
+    public static IReadOnlyList<(string Name, byte Type, int Address, byte[] Bytes, int Entry)> ReadFiles(ReadOnlySpan<byte> tape)
+    {
+        List<(string Name, byte Type, int Address, byte[] Bytes, int Entry)> files = [];
+        int at = 0;
+        while (true)
+        {
+            int next = at;
+            while (next < tape.Length && tape[next] != Sync) { next++; }
+            if (next >= tape.Length) { return files; }
+            (byte type, byte[] header) = NextBlock(tape, ref at);
+            if (type != NameBlock || header.Length != 15)
+            {
+                throw new InvalidDataException("A file does not start with its name block.");
+            }
+
+            List<byte> bytes = [];
+            while (true)
+            {
+                (type, byte[] data) = NextBlock(tape, ref at);
+                if (type == EndBlock) { break; }
+                if (type != DataBlock)
+                {
+                    throw new InvalidDataException($"A data block's type is 1 or $FF, not ${type:X2}.");
+                }
+
+                bytes.AddRange(data);
+            }
+
+            string name = new([.. header[..NameLength].Select(value => (char)value)]);
+            files.Add((name.TrimEnd(' '), header[8], (header[13] << 8) | header[14], [.. bytes], (header[11] << 8) | header[12]));
         }
     }
 

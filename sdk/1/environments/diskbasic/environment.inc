@@ -7,7 +7,9 @@
 ;; BASIC's graphics pages, which Disk BASIC moves up to $0E00-$25FF, and BASIC's empty program at $2601; <EXEC> jumps to
 ;; its entry with BASIC's stack below its string space at the top of RAM, its return to BASIC on top. The program has
 ;; Color BASIC's calls, which the Color Computer's <machine.inc> names, and goes back to BASIC's OK prompt with RTS.
-;; BASIC's variables start just below the program, at $2603, and grow up over it once it has gone back.
+;; BASIC's variables start just below the program, at $2603, and grow up over it once it has gone back. With basic
+;; sources, the disk holds them as .BAS files: `RUN` loads the entry from $2601, below the program, and it loads the
+;; program with `LOADM` and calls it with `EXEC`, which jumps to the program's first byte.
 
 .ifndef RC_ENVIRONMENT_INC
 

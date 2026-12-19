@@ -37,6 +37,22 @@ internal sealed class DiskbasicEnvironment : TargetEnvironment
     internal override string Name => "diskbasic";
 
     /// <inheritdoc/>
+    internal override bool TakesBasic => true;
+
+    /// <inheritdoc/>
+    internal override string BasicProgramName(string path) => ColorbasicEnvironment.BasicName(path);
+
+    /// <summary>
+    ///  Gets where BASIC's program starts under Disk BASIC, above its workspace and the graphics pages it moves up.
+    /// </summary>
+    internal const int BasicStart = 0x2601;
+
+    /// <summary>
+    ///  The extension of a BASIC program's file, which <c>RUN</c> and <c>LOAD</c> take when a name gives none.
+    /// </summary>
+    internal const string BasicExtension = "BAS";
+
+    /// <inheritdoc/>
     internal override bool TakesFiles => true;
 
     /// <inheritdoc/>
@@ -111,6 +127,15 @@ internal sealed class DiskbasicEnvironment : TargetEnvironment
         ];
 
         HashSet<string> names = [with(StringComparer.Ordinal), RsDosDisk.Shown(name, Extension)];
+        int version = target.Options.String("diskBasic") == "1.0" ? 10 : 11;
+        foreach (string source in target.BasicFiles())
+        {
+            string basic = ColorbasicEnvironment.BasicName(source);
+            byte[] program = ColorbasicEnvironment.BasicImage(build, source, BasicStart, version);
+            names.Add(RsDosDisk.Shown(basic, BasicExtension));
+            files.Add((basic, BasicExtension, RsDosDisk.Basic, false, RsDosDisk.BasicFile(program)));
+        }
+
         foreach (TargetFile data in target.Files)
         {
             string full = data.Name ?? Path.GetFileName(data.Path).ToUpperInvariant();
@@ -155,7 +180,36 @@ internal sealed class DiskbasicEnvironment : TargetEnvironment
 
         string disk = Beside(build, ".dsk");
         File.WriteAllBytes(disk, image);
-        return new(File: null, FileKind: null, disk, "RS-DOS disk (JVC)", $"LOADM\"{name}\" from drive 0, then EXEC");
+        return new(File: null, FileKind: null, disk, "RS-DOS disk (JVC)", target.BasicEntry is { } entry
+            ? $"RUN\"{ColorbasicEnvironment.BasicName(entry)}\" from drive 0, which loads {name} with LOADM"
+            : $"LOADM\"{name}\" from drive 0, then EXEC");
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   BASIC sources need a BASIC entry, as the program then starts from BASIC, and names, from a letter, that differ,
+    ///   which <c>RUN</c> and <c>LOAD</c> find them by.
+    ///  </para>
+    /// </remarks>
+    protected override IEnumerable<string> OwnProblems(ProjectTarget target)
+    {
+        List<string> sources = target.BasicFiles();
+        if (sources.Count == 0) { yield break; }
+        if (!target.BuildsImage)
+        {
+            yield return "its basic sources go on its disk, which \"image\": false leaves out";
+        }
+
+        if (target.BasicEntry is null)
+        {
+            yield return "with basic sources, the project's 'entry' must be one of them, which a launch RUNs";
+        }
+
+        foreach (string problem in ColorbasicEnvironment.BasicNameProblems(sources, "on the disk", taken: null))
+        {
+            yield return problem;
+        }
     }
 
     /// <summary>

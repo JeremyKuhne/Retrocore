@@ -758,9 +758,14 @@ strings, down from the top of BASIC's RAM, off routines loaded inside that RAM (
 the 64, `$C000` is above it. `level2` takes them on its tape after the program, each under its first letter, with a
 BASIC `entry`: the launch answers `MEMORY SIZE?` below the program, so BASIC keeps clear of it, loads it with `SYSTEM`,
 leaves with BREAK (which restarts the Model III, whose BASIC starts at `$43E9`, not `$42E9`), then `CLOAD`s and `RUN`s
-the entry, which calls the program through `USR` (`sample/basic-menu-trs80`). The other environments refuse a `basic`
-source until each takes one; of them, `colorbasic` and `diskbasic`, and `dfs` have a BASIC of their own and a
-tokenizer in `Retrocore.Basic` to build on.
+the entry, which calls the program through `USR` (`sample/basic-menu-trs80`). `colorbasic` and `diskbasic` take them
+crunched as `CSAVE` and `SAVE` write them, under their files' names cut to eight, with a BASIC `entry`: on the tape it
+goes first, then the program, which it `CLOADM`s as the tape's next file, and the launch `CLOAD`s and `RUN`s it; on
+the disk each is a `.BAS` file, and the launch types `RUN"<NAME>"`, which loads it, and it `LOADM`s the program; it
+calls the program with `EXEC`, whose address, with none given, is the file's entry, the program's first byte
+(`sample/basic-menu-coco`). The program must load above the BASIC programs, from `$1E01` under Color BASIC and `$2601`
+under Disk BASIC. The other environments refuse a `basic` source until each takes one; of them, `dfs` has a BASIC of
+its own and a tokenizer in `Retrocore.Basic` to build on.
 
 Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 
@@ -862,8 +867,9 @@ media writers can go alongside them, each in its own change.
    TRSDOS 6 and CP/M on the Z80 machines, with `sample/portable-z80`; and on the Color Computer under Color BASIC and
    Disk BASIC, with `sample/portable-6809`.
 9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`, `prodos`
-   under BASIC.SYSTEM, the Commodores' `basic` from disk and `level2` ([languages](#languages)), with
-   `sample/basic-menu`, `sample/basic-menu-commodore` and `sample/basic-menu-trs80`; the other environments next.
+   under BASIC.SYSTEM, the Commodores' `basic` from disk, `level2`, `colorbasic` and `diskbasic`
+   ([languages](#languages)), with `sample/basic-menu`, `sample/basic-menu-commodore`, `sample/basic-menu-trs80` and
+   `sample/basic-menu-coco`; `dfs` next.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
     ([Testing under emulation](#testing-under-emulation)); the memory guard reports the program's writes into what its

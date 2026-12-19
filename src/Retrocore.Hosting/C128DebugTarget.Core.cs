@@ -14,8 +14,8 @@ internal sealed partial class C128DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   A step is one of the 8502's cycles, or while the Z80 has the bus one 1 MHz cycle in which the 8502 runs none;
-    ///   its last cycle is then marked stalled, so the stepper sees no opcode fetch and follows no call in it.
+    ///   A step is one of the 8502's cycles, or while the Z80 has the bus one of its T-states, in which the 8502 runs
+    ///   none; its last cycle is then marked stalled, so the stepper sees no opcode fetch and follows no call in it.
     ///  </para>
     /// </remarks>
     /// <param name="target">The target.</param>

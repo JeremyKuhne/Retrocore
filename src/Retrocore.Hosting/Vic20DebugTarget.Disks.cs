@@ -329,7 +329,7 @@ internal sealed partial class Vic20DebugTarget
     /// </summary>
     /// <param name="disks">The drives.</param>
     /// <returns>A state for each drive.</returns>
-    internal static JsonArray DiskState(IEnumerable<Cbm1541> disks) => disks.Select(unit => unit.Drive)
+    internal static JsonArray DiskState(IEnumerable<ISerialDrive> disks) => disks.Select(unit => unit.Drive)
         .Select(drive => (JsonNode)new JsonObject
         {
             ["device"] = drive.Id,

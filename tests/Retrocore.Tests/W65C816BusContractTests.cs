@@ -64,18 +64,18 @@ public class W65C816BusContractTests
         ProcessorCycle modify = new(1, 0xC030, 0x5A, W65C816BusAccess.MemoryLock, rwbLow: true);
         modify.IsW65C816RwbLow.Should().BeTrue();
         modify.W65C816Access.Should().Be(W65C816BusAccess.MemoryLock);
-        watch.Invoke(client.Session, [modify, null, hits]);
+        watch.Invoke(client.Session, [modify, null, hits, null]);
         hits.Count.Should().Be(0);
 
-        watch.Invoke(client.Session, [modify with { Operation = BusOperation.Write }, null, hits]);
+        watch.Invoke(client.Session, [modify with { Operation = BusOperation.Write }, null, hits, null]);
         hits.Count.Should().Be(0);
 
         ProcessorCycle write = new(3, 0xC030, 0x5A, W65C816BusAccess.MemoryLock | W65C816BusAccess.Data, rwbLow: true);
         ProcessorCycle held = write with { Number = 2, IsStalled = true };
-        watch.Invoke(client.Session, [held, null, hits]);
+        watch.Invoke(client.Session, [held, null, hits, null]);
         hits.Count.Should().Be(0);
 
-        watch.Invoke(client.Session, [write, null, hits]);
+        watch.Invoke(client.Session, [write, null, hits, null]);
         hits.Count.Should().Be(1);
     }
 
@@ -89,7 +89,7 @@ public class W65C816BusContractTests
         (MethodInfo watch, IList hits) = WatchAddress(client, "read");
 
         ProcessorCycle read = new(1, 0xC030, 0x5A, W65C816BusAccess.Data, rwbLow: false);
-        watch.Invoke(client.Session, [read with { IsOpcodeFetch = true }, null, hits]);
+        watch.Invoke(client.Session, [read with { IsOpcodeFetch = true }, null, hits, null]);
         hits.Count.Should().Be(1);
     }
 

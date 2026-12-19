@@ -82,6 +82,16 @@ internal interface IBusTakingProcessor
     ProcessorCycle? HostCycle { get; }
 
     /// <summary>
+    ///  Gets the area of the machine's memory one of its own accesses reached, for a watch on a bank, where its map
+    ///  differs from the machine CPU's at the access's address in the machine's addresses
+    ///  (<see cref="IDebugProcessor.LastCycle"/>); null, the default, to go by the machine CPU's map there.
+    /// </summary>
+    /// <param name="ownCycle">The access, in its own addresses (<see cref="OwnLastCycle"/>).</param>
+    /// <param name="write">Whether it wrote.</param>
+    /// <returns>The area, or null.</returns>
+    Enum? AreaOf(in ProcessorCycle ownCycle, bool write) => null;
+
+    /// <summary>
     ///  Gives it the bus, as the machine's switch does, unless it has it; a debugger starting a program for it uses
     ///  this. It goes on from where it is, and a restart waiting for its next turn on the bus is spent.
     /// </summary>

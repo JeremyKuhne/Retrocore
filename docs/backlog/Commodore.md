@@ -1502,6 +1502,17 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   (`romYear` 1985 or 1986, `display` 40 or 80), runs the Z80's start-up and stops at the 8502's first instruction;
   through the debug adapter a breakpoint on the kernal's START stops (`C128DebugTargetTests`). Next: D6b, the Z80's
   thread and the drives.
+- D6b, **built**: the Z80's thread (`C128Z80DebugProcessor`, after the 8502's), which the session steps while the
+  MCR gives the Z80 the bus. `C128Machine.StepCycle` now runs one of the Z80's T-states there (two a 1 MHz cycle), so
+  the debugger sees each of its opcode fetches; the Z80 stops in the T-state that hands the 8502 the bus, and finishes
+  that instruction when it next has it. The bank `z80` is the Z80's memory, the BIOS ROM at `$0000-$0FFF` of bank 0
+  and the colour RAM at `$1000-$13FF` while the I/O is mapped, else the 8502's map without its port. A `.cpu Z80`
+  source launches on the Z80's thread (at `$3000` unless `loadAddress` says otherwise), which takes the bus from the
+  8502. The launch connects drives as the 64's does (`disks`, `diskUnits`, and `diskModel` 1571, the default, or
+  1541), on MAME's sets or the SDK's builds, and takes a `cassette`; `retro/hardware` adds (`add1571`, `add1541`) and
+  removes them, though the clients' Add Card offers no drive for the 128 until D6's client work. Through
+  the debug adapter a breakpoint in a Z80 program stops with its call stack, and one at `z80:0x0005` stops when CP/M,
+  booted from its disk in a 1571, calls BDOS (`C128DebugTargetTests`). Next: D6c, BASIC 7.0.
 
 ## Performance
 

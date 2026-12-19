@@ -60,7 +60,25 @@ internal sealed partial class C128DebugTarget
 
         target.SetSound(args.String("sound") ?? "speaker");
 
-        // The Z80's start-up, about a thousand cycles, to the 8502's reset entry; the Z80 has no thread to stop in.
+        // The drives' DOS sources beside the 128's, as the SDK and the repository lay them out, and MAME's drive sets
+        // in the folders the 128's dumps are looked for in.
+        string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
+        target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1571.asm")) ? dos : null;
+        string? dumps = directory ?? LaunchRoms.Folder(args, "RETROCORE_C128_ROMS", "c128-roms/extract");
+        string? set = dumps is null ? null : DumpFolder(dumps);
+        target.DriveRomDirectories = [args.String("driveRomDirectory"), dumps, set];
+        try
+        {
+            target.LaunchDisks(args);
+        }
+        catch
+        {
+            target.Dispose();
+            throw;
+        }
+
+        // The Z80's start-up, about a thousand cycles, to the 8502's reset entry, so a session starts where a 128
+        // program runs: on the 8502, which the BIOS has handed the bus.
         while (!machine.ProcessorStarted || !machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
         return target;
     }

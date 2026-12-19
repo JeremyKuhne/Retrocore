@@ -190,6 +190,8 @@ public sealed class C128DebugTargetTests
         target.ReadArea(0xD000).Should().Be(C128MemoryArea.CharacterRom);
         target.ReadArea(0xC000).Should().Be(C128MemoryArea.Kernal);
         banks["char"].ReadBy(target, 0xD000).Should().BeTrue();
+        banks["ram0"].ReadBy(target, 0xD000).Should().BeFalse();
+        banks["ram0"].WrittenBy(target, 0xD000).Should().BeTrue("a write under the character ROM reaches RAM");
         banks["io"].Peek(0xD020).Should().NotBeNull("the I/O bank reads the chips whatever is mapped");
 
         // C64 mode: the 64's map over bank 0, with no MMU.

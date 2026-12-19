@@ -13,10 +13,9 @@
 ;; The U0 command, reached by a jump from USER: the burst command dispatcher. With a command of three or more
 ;; characters, the third (the burst command byte) goes to SWITCH, and its low five bits pick a handler from CMDTBB and
 ;; a job code or flag byte from CMDCTL, which replaces the command byte in CMDBUF. In 1541 mode (1 MHz) only entry 30,
-;; the U0> utility commands, is taken; every other command, and a plain U0, falls to REALUS. FASTSR bits 2 and 4 (the
-;; burst clock state and the error flag) are cleared before the handler runs. In -03 the handler was entered by a
-;; plain JMP (IP), so it returned straight to the command level without ENDCMD; -05 calls it through PTCH65, which
-;; ends with ENDCMD.
+;; the U0> utility commands, is taken; every other command, and a plain U0, falls to REALUS. FASTSR's bits 2 and 4 are
+;; cleared before the handler runs. In -03 the handler was entered by a plain JMP (IP), so it returned straight to the
+;; command level without ENDCMD; -05 calls it through PTCH65, which ends with ENDCMD.
 BURST_ROUTINES:
     LDA CMDSIZ
     CMP #3
@@ -554,8 +553,9 @@ FSTRD:
     LDX #%00001011
     .byte SKIP2
 
-;; Drive 1 asked for (the 1571 has none): status %01001111, drive 1 and no drive present, then FAIL. It is the handler
-;; of every drive-1 burst command except write and format.
+;; Drive 1 asked for (the 1571 has none): status %01001111, drive 1 and no drive present, then FAIL. It handles drive
+;; 1 of read, seek and query disk format; write has NDKWRT, and drive 1 of format, interleave and backup go to the
+;; same handlers as drive 0.
 NDKRD:
     LDX #%01001111
 
@@ -765,9 +765,9 @@ FSTSEK_REPORT:
 
 ;; Burst command 3, format: with CMDBUF+3 bit 7 set it formats MFM through PRCMD command 8. Otherwise it formats GCR
 ;; without writing a BAM or directory: the ID from CMDBUF+4 and CMDBUF+5, all channels closed, the format job run from
-;; track 1 with error recovery on. The result goes into DKMODE (no status byte is sent) and an error ends at EXBAD. In
-;; -03 the format was called through PTCH42 directly; -05 goes through PTCH55, which also sets FTNUM and lights the
-;; LED during the format.
+;; track 1 with JOBRTN set, so its error comes back instead of being reported. The result goes into DKMODE (no status
+;; byte is sent) and an error ends at EXBAD. In -03 the format was called through PTCH42 directly; -05 goes through
+;; PTCH55, which also sets FTNUM and lights the LED during the format.
 FSTFMT:
     LDA CMDBUF+2
     AND #1

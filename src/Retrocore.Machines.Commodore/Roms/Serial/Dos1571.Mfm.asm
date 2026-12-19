@@ -378,8 +378,8 @@ SECTNX_STORE:
 
 ;; Builds the format's interleaved sector table at CMDBUF+11 from the format command's parameters: starting sector
 ;; (low 6 bits of byte 3, also stored in MINSEK), interleave (byte 4) and number of sectors (byte 7). Sets CPMSEK and
-;; MAXSEK. It catches only some unusable interleaves: positions past 32 or landing on the end slot too early; other
-;; interleaves that reuse a slot are not detected.
+;; MAXSEK. It catches only some unusable interleaves: positions of 32 or more or landing on the end slot too early;
+;; other interleaves that reuse a slot are not detected.
 ;; Out: carry = set for an unusable interleave or starting sector
 SECTCV:
     LDY #0
@@ -576,8 +576,8 @@ FNLOOK:
 FN_002:
     RTS
 
-;; Command 14: checks for a disk by watching the index-pulse status bit of the WD1770 for about one revolution after a
-;; seek-in-place command. Keeps TEMP.
+;; Command 14: checks for a disk by watching the index-pulse status bit of the WD1770 for about 1.4 revolutions after
+;; a seek-in-place command. Keeps TEMP.
 ;; Out: carry = clear if the index bit changed (a disk is turning), set if not
 DISKIN:
     LDA TEMP
@@ -1010,7 +1010,7 @@ V5:
     SEC
     RTS
 
-;; Gap 3 length for each MFM size code (7, 12, 23, 44 bytes); the listing calls them the minimum gaps for a drive 2
+;; Gap 3 length for each MFM size code (7, 12, 23, 44 bytes); the smallest gaps that still work on a drive turning 2
 ;; percent fast.
 GAPMFM:
     .byte 7,12,23,44
@@ -1020,12 +1020,12 @@ NUMSEK:
     .byte 26,16,9,5
 
 ;; Command 8, format disk (the burst Format MFM command). If PRCMD found the disk write protected it returns the error
-;; at once. Otherwise it closes all channels and fills in defaults for the parameters the command left out: interleave
-;; 0, 256-byte sectors, last track 39, the standard sector count for the size, logical starting track 0, track offset
-;; 0 and fill byte $E5. Then it formats side 0 and, if bit 5 of SWITCH asks for a double-sided disk, side 1, and
-;; restores the head. On entry: CMDBUF holds the burst command, byte 3 the mode and starting sector, bytes 4-10 the
-;; optional interleave, size, last track, sector count, starting track, offset and fill byte, then an optional sector
-;; table.
+;; at once. Otherwise it frees the channels of secondary addresses 1 to 14 and fills in defaults for the parameters
+;; the command left out: interleave 0, 256-byte sectors, last track 39, the standard sector count for the size,
+;; logical starting track 0, track offset 0 and fill byte $E5. Then it formats side 0 and, if bit 5 of SWITCH asks for
+;; a double-sided disk, side 1, and restores the head. On entry: CMDBUF holds the burst command, byte 3 the mode and
+;; starting sector, bytes 4-10 the optional interleave, size, last track, sector count, starting track, offset and
+;; fill byte, then an optional sector table.
 ;; Out: carry = set when refused for write protection
 CMDEIG:
     LDA SWITCH
@@ -1387,8 +1387,8 @@ C_107:
 
 ;; Command 11: reads back the sector just written and compares it with the buffer at $0300, aborting the WD1770 on the
 ;; first difference. Track and sector come from CMDBUF+3 and CMDBUF+4. The carry it returns does not reflect the
-;; result: as the code reads, a good compare leaves carry set, which CMDTEN treats as a verify error (see the report;
-;; uncertain whether that is the intended behaviour).
+;; result: as the code reads, a good compare leaves carry set, which CMDTEN treats as a verify error (it looks like a
+;; bug in the ROM, but that is not certain).
 ;; Out: MFMCMD = 0 if equal, 7 for a difference
 CMDELE:
     LDA #3
@@ -1505,7 +1505,7 @@ C_1204:
 
 ;; Command 13: builds the table of a track's sector numbers for the burst query-disk-format command. It restores,
 ;; seeks to track CMDBUF+3 if bit 7 of SWITCH is set, reads one header to know where to stop, then reads headers and
-;; stores their sector numbers at CMDBUF+11 until that sector comes round again (at most 32). Sets CPMSEK to the count
+;; stores their sector numbers at CMDBUF+11 until that sector comes round again (at most 31). Sets CPMSEK to the count
 ;; and CMD_TRK to the logical track from the last header.
 ;; Out: X = MFMCMD = 0 if all went well, 2 if no header could be read or the track has too many sectors
 CMDTHI:

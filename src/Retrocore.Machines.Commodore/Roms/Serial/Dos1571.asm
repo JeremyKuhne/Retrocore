@@ -23,7 +23,7 @@
 ;; job slot, the fast loader's file-type test, writing 4 to 7 sectors ahead (WRTMIN to WRTMAX, not 9 to 11), each
 ;; track's density from WORKTABLE, a verify that U0>V can turn off, byte ready turned off after each controller pass,
 ;; SWAPFG on a disk change, the MFM format verify, error 74's message, and the ROM test's first page. It also changes
-;; the signature at $8000, the checksum at $C000 and the copyright at $C001, and puts its programmer's name at $A4D6.
+;; the signature at $8000 and the checksum at $C000, and adds a copyright at $C001 and its programmer's name at $A4D6.
 ;;
 ;; Names follow Commodore's listing of 310654-05 (D1571). The listing's numbered local labels are our own names, after
 ;; what the code does. The listing of -03 in the same collection doesn't match the -03 chip and isn't cited.

@@ -1553,8 +1553,8 @@ SETLJB:
     ORA CMD
 
 ;; Starts a job: checks its header against the disk and queues its command. The header's track must be 1 up to MAXTRK
-;; (36 or 71, set by the disk in the 1571's drive), and its sector below the track's count; a write's disk must also
-;; be of this DOS's version, or none is read yet. CMD holds the header's sector while it is checked.
+;; (36 or 71, set by the disk in the 1571's drive), and, for a write, its sector below the track's count and its disk
+;; must also be of this DOS's version, or none is read yet. CMD holds the header's sector while it is checked.
 ;; In: A = the command, with its drive bit, X = the job
 ;; Out: JOBNUM = the job
 ;; Errors: error 66, BADTS, for a bad header; error 73, CBMV2, for a write to a disk of another version
@@ -1593,7 +1593,7 @@ SJB3:
     CMP VERNUM
     BNE VNERR
 
-;; The sector must be below the track's sector count.
+;; A write's sector must be below the track's sector count.
 SJB4:
     TXA
     JSR MAXSEC
@@ -1770,8 +1770,8 @@ REC0:
     STA EPTR
     STA TOFF
 
-;; Moves the head by the next offset (through PTCH12, which also sets the ADRSED flag for the move), keeps the total
-;; in TOFF, and retries; a 0 ends the table.
+;; Moves the head by the next offset (through PTCH12, which also keeps the offset in ADRSED), keeps the total in TOFF,
+;; and retries; a 0 ends the table.
 REC1:
     LDY EPTR
     LDA TOFF
@@ -2765,7 +2765,7 @@ CLSDIR:
     STA TRACK
     PLA
     STA SECTOR
-    LDA #$67
+    LDA #SYSTS
     JSR CMDER2
 
 ;; The new chain's start into the entry, bytes 26 and 27 cleared, and the old chain deleted.

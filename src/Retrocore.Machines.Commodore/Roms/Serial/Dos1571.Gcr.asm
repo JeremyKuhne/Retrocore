@@ -447,9 +447,9 @@ JREAD:
 
 ;; Reads a sector's data block and decodes the GCR on the fly, byte by byte as it comes off the disk, straight into
 ;; the buffer; the 1541 stored the GCR and decoded it afterwards. The block ID is checked against DBID and the
-;; checksum against CHKBLK's. Also the entry for the FREAD job, which needs no header search ahead. It never returns.
-;; On exit: the job ends with 1, 4 (message 22) when the block ID is wrong, 5 (23) for a bad checksum, or JSRCH's 2
-;; and JSYNC's 3.
+;; checksum against CHKBLK's. Also the entry for the FREAD job, which skips JSEAK and JSETJB but still searches for
+;; the header. It never returns. On exit: the job ends with 1, 4 (message 22) when the block ID is wrong, 5 (23) for a
+;; bad checksum, or JSRCH's 2 and JSYNC's 3.
 ;; In: HDRPNT = the job's header, BUFPNT = its buffer
 JREAD01:
     JSR JDSTRT
@@ -1212,7 +1212,7 @@ JEND_FINISH:
 JEND_RETURN:
     RTS
 
-;; The 9 speed counts SPDCHK can accept, 21 to 29 (higher means a slower disk).
+;; The 9 speed counts SPDCHK can accept, $21 to $29 (higher means a slower disk).
 GAPTBL:
     .byte $21,$22,$23,$24,$25,$26,$27,$28,$29
 
@@ -1317,8 +1317,7 @@ JFORMT_ON_TRACK:
     LDA #8
     JMP JFMTERR
 
-;; Writes $FF, X x 256 bytes (with Y = 0), to a head already writing.
-;; In: X = rounds of 256 bytes, Y = 0
+;; Writes $FF, 20 x 256 bytes, to a head already writing.
 FIL_SYN:
     LDX #20
     LDA #$FF
@@ -1738,8 +1737,8 @@ IRQ_2:
     RTI
     .res $9F00-*,$FF
 
-;; The start of the page of interleaved GCR decoding tables. No code uses this label; the bytes before GCRTBA hold
-;; only entries of the other tables or $FF.
+;; The start of the page of interleaved GCR decoding tables. No code uses this label; no table index reaches the bytes
+;; before GCRTBA.
 GCRTBH:
     .byte $FF
     .byte $FF

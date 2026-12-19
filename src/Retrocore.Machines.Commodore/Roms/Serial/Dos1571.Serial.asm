@@ -223,7 +223,7 @@ DATHI:
     RTS
 
 ;; Pulls DATA low: sets its output bit in PB.
-;; Out: A = the value written to PB, zero = clear, which TALK uses as an always branch
+;; Out: A = the value written to PB
 ;; Keeps: X, Y
 DATLOW:
     LDA PB
@@ -262,9 +262,9 @@ DEBNC:
 ;; Receives a byte from the talker: for each of eight bits it waits for CLK released, which says that DATA holds the
 ;; bit, and shifts it in, low bit first. A talker that holds CLK back for more than about 256 microseconds before the
 ;; first bit marks the byte as the last (EOI): the drive acknowledges by pulsing DATA and clears EOIFLG. Its waits
-;; call TSTATN, so an ATN change leaves the routine for good, except the wait for each bit's CLK. The first step is
-;; PATCH6, which waits for DATA to read released so every listener is ready, starts VIA 1 timer 1 (T1HC1 = 1) and
-;; returns to ACP00.
+;; call TSTATN, so an ATN change leaves the routine for good, except the wait for each bit's CLK. Its first step,
+;; ACP00A, waits for CLK released and goes to PATCH6, which waits for DATA to read released so every listener is
+;; ready, starts VIA 1 timer 1 (T1HC1 = 1) and returns to ACP00.
 ;; Out: A = the byte, EOIFLG = 0 when the byte came with EOI
 ;; Keeps: Y
 ACPTR:
@@ -368,10 +368,10 @@ LSN30:
 ;; that.
 FRMERR:
 
-;; Same address as FRMERR: the bus error exit.
+;; Same address as FRMERR; nothing refers to this name.
 ITERR:
 
-;; Same address as FRMERR: the bus error exit, used when nothing is addressed or the talker has finished.
+;; Same address as FRMERR: the bus error exit, taken from ATN110 and LSN15.
 ILERR:
     LDA #0
     STA PB

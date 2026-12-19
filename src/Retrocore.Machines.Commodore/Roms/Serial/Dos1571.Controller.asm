@@ -155,8 +155,8 @@ QUE20:
 
 ;; A job is on the head's track: finds the track's zone to set SECTR (sectors on the track) and the density bits in
 ;; DSKCNT, then dispatches the job: BMP for a bump, EX for an execute job, otherwise SEAK. The zone table is NZONES in
-;; -03 (a track of 36 or more gives zone 4, which reads the byte after the table) and TRACKN in -05 (41, 31, 25, 18,
-;; so that tracks 36 to 40 use the 17-sector zone).
+;; -03 (a track of 36 or more is not stopped by the table: the search runs on past NZONES itself into the bytes before
+;; it) and TRACKN in -05 (41, 31, 25, 18, so that tracks 36 to 40 use the 17-sector zone).
 ;; Out: SECTR = sectors on the track, TRACC = the track
 GOTU:
     LDX #4
@@ -1385,8 +1385,8 @@ DOSTEP:
 
 ; Takes a step outward through the 1571 patch PATCH9, which samples the track 0 photo sensor (VIA 1 port A) 100 times;
 ; if the sensor shows track 0, the stepper phase bits in DSKCNT are 0 and ADRSED is clear, the move is cancelled
-; (STEPS = 0, end of pass through END33); otherwise STEPS is counted and the step goes ahead (PPPPPP into STP). My
-; reading of the sensor test is approximate. The three NOPs are the 1541's code. The 1541 simply counted the step.
+; (STEPS = 0, end of pass through END33); otherwise STEPS is counted and the step goes ahead (PPPPPP into STP). The
+; three NOPs are the 1541's code. The 1541 simply counted the step.
 STPOUT:
     JMP PATCH9
     NOP
@@ -1855,9 +1855,10 @@ WGP2:
     STA TRYS
 
 ;; Reads the track just written and compares every sector with what was written (header 10 GCR bytes, data block
-;; through its first bytes), then sends the head to the next track for the next pass or ends the format after track 35
-;; (FMTEND, finishing the job with 1). 200 tries (TRYS), one for each sync that does not match, also cover the wait
-;; for sector 0; at a mismatch it starts again from sector 0. Errors: through FMTERR, NOTFND after 200 mismatches
+;; through the overflow bytes and the first 252 bytes of BUFF2), then sends the head to the next track for the next
+;; pass or ends the format after track 35 (FMTEND, finishing the job with 1). 200 tries (TRYS), one for each sync that
+;; does not match, also cover the wait for sector 0; at a mismatch it starts again from sector 0. Errors: through
+;; FMTERR, NOTFND after 200 mismatches
 COMP:
     LDA #0
     STA BUFPNT

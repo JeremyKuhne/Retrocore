@@ -232,8 +232,8 @@ DIAGOK:
 
 ;; Sets up everything the DOS keeps in RAM, in this order: the LED off, and ATN's interrupt on VIA 1's CA1 (PCR1 = 3,
 ;; IFR1 and IER1 = $82); the drive's talk and listen addresses from the device jumpers on port B bits 5 and 6 (talk
-;; $48 plus the jumpers' number, and listen the talk address with $60 exchanged); the buffers' pointers; the channels
-;; and secondary addresses; the buffers' use; the disk changed flags; the user and LRU tables; the controller and its
+;; $48 plus the jumpers' number, and listen the talk address EOR $60); the buffers' pointers; the channels and
+;; secondary addresses; the buffers' use; the disk changed flags; the user and LRU tables; the controller and its
 ;; mechanism (PTCH10); the NMI vector; the sector interleave (6) and the retries (5); message 73, the DOS version; the
 ;; bus lines; and then the burst-mode serial port (PTCH29). It does not return: it falls into the idle loop. -03 sets
 ;; WPSW to 1 itself. -05 does it in the patch PTCH72, which also sets SWAPFG to 1.

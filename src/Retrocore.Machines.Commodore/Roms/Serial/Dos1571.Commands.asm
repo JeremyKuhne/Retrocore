@@ -210,8 +210,8 @@ PRSCLN:
 ;; first name, bit 5 first names given; bits 3, 2 and 1 are the same for the second names, and bit 0 means no second
 ;; names. A bit that the command's byte of STRUCT forbids is a syntax error. On entry: TC30 is entered with Y past the
 ;; ':' and X its commas, as PRSCLN leaves them (DSKCPY does this); TC35 is entered with FILTBL set (the directory load
-;; does this). Errors: 30 = SYNTAX ERROR, the shape is forbidden for the command, with the clashing bits left in
-;; ERWORD; 34 = SYNTAX ERROR, no ':' or a ',' before it
+;; does this). Errors: 30 = SYNTAX ERROR, the shape is forbidden for the command; 34 = SYNTAX ERROR, no ':' or a ','
+;; before it
 TAGCMD:
     JSR PRSCLN
     BNE TC30
@@ -290,7 +290,7 @@ TC75:
     BNE TC80
     RTS
 
-;; ERWORD = the clashing bits; 30 SYNTAX ERROR.
+;; 30 SYNTAX ERROR.
 TC80:
     STA ERWORD
     LDA #BADSYN
@@ -361,7 +361,7 @@ PR40:
     RTS
 
 ;; Sets CMDSIZ from the command buffer's count (CBPTR in BUFTAB), without a RETURN at the end (or one before the last
-;; character). More than CMDLEN characters is a 32 SYNTAX ERROR, line too long, with CMDNUM = $FF. Then falls into
+;; character). More than CMDLEN characters is a 32 SYNTAX ERROR, line too long, with CMDNUM = $FF. Then goes on into
 ;; CMDRST. The 1571 reads the characters through PTCH49, which for a command that starts with "U0" returns 0, so the
 ;; end of such a command is never taken for a RETURN (a burst command may hold a $0D byte of data).
 ;; Out: Y = 0, A = 0 at CMDRST
@@ -793,7 +793,7 @@ FF40:
 
 ;; Compares the entry at DIRBUF with each name of the stream not yet found, on its drive, with '?' and '*' as
 ;; patterns. On a match ENTFND = the name's index, and the name's tables get the entry's type, track, sector, place
-;; and record size. Falls into CMPCHK.
+;; and record size. Calls CMPCHK at its end.
 ;; Out: ENTFND = the matching name's index, or $FF for none
 COMPAR:
     LDX #$FF
@@ -916,8 +916,8 @@ CP42:
 CP50:
 
 ;; Sets FOUND to 0 if some name of the stream is still unfound, else leaves it $FF. Starts from the last name; CC10
-;; goes on from the one before F2PTR. COMPAR falls in here at the end of its comparison.
-;; Out: FOUND = 0 if a name is unfound, else $FF; zero set at CC10 when no name is left
+;; goes on from the one before F2PTR. COMPAR calls it at the end of its comparison.
+;; Out: FOUND = 0 if a name is unfound, else $FF
 CMPCHK:
     LDA #$FF
     STA FOUND
@@ -1214,7 +1214,7 @@ GN051:
     RTS
 
 ;; A file's line: the blocks (entry bytes 28 and 29) as its line number in NBTEMP, and X where the name ends, one
-;; place less for 10 or more blocks and another for 100 or more, so the names line up.
+;; place less for 10 or more blocks and another for 100 to 255, so the names line up.
 GN10:
     LDX #DIRLEN
     LDY #29
@@ -1988,9 +1988,8 @@ USREXC:
     JMP PTCH53
 
 ;; OPEN "#": makes a direct-access channel for the block commands. The disk is initialized if needed (SA kept across
-;; it); "#" alone takes any free buffer, "#n" buffer n if it is free (fewer than BFCNT, 5: the listing's comment says
-;; 13), else 70 NO CHANNEL. The OPEN code jumps here; it ends through ENDCMD. Errors: 70 = NO CHANNEL, the buffer is
-;; taken or does not exist
+;; it); "#" alone takes any free buffer, "#n" buffer n if it is free (fewer than BFCNT, 5), else 70 NO CHANNEL. The
+;; OPEN code jumps here; it ends through ENDCMD. Errors: 70 = NO CHANNEL, the buffer is taken or does not exist
 OPNBLK:
     LDA LSTDRV
     STA DRVNUM

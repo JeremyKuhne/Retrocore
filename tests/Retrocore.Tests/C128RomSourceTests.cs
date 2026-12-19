@@ -308,7 +308,7 @@ public sealed class C128RomSourceTests
     ///  <c>$C001</c> are blank in -03, and the signature at <c>$8000</c> and the checksum at <c>$C000</c> differ.
     /// </summary>
     [TestMethod]
-    public void DosRevisionsDifferOnlyInThePatches()
+    public void DosRevisionsDifferOnlyInPlace()
     {
         byte[] early = C128SdkModules.AssembleDos(DriveSources, 3);
         byte[] late = C128SdkModules.AssembleDos(DriveSources, 5);

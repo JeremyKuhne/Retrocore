@@ -1178,7 +1178,7 @@ DEVS:
     JMP RTCH61
 
 ;; New in -05: the GCR write's verify step in JWRIGHT: with VERTOG clear it turns the write job into its verify job
-;; ($30 more) and goes to JSEAK; with VERTOG set it stores 0 (success) and ends the job at JERRR.
+;; (EOR #$30, $90 to $A0) and goes to JSEAK; with VERTOG set it stores 0 (success) and ends the job at JERRR.
 ;; In: Y = the job's buffer
 PTCH62:
     LDA VERTOG

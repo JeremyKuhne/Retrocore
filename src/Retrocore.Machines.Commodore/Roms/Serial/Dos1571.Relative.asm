@@ -670,7 +670,7 @@ WR50:
 WR51:
     RTS
 
-;; Past the last record: ADDREL, keeping DATA, then the flag off and on to WR10.
+;; Past the last record: ADDREL, keeping DATA, then clears LRF and goes on to WR10.
 WR60:
     LDA DATA
     PHA
@@ -892,7 +892,7 @@ SE30:
 
 ;; Ends the command with error 67 ILLEGAL TRACK OR SECTOR: the side sectors do not make sense. It does not return.
 BREAK:
-    LDA #$67
+    LDA #SYSTS
     JSR CMDER2
 
 ; The P (position) command. Sets the channel on the secondary address in the command to the record and byte given,

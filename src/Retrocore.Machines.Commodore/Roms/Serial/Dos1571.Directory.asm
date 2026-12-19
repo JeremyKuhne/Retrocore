@@ -153,8 +153,8 @@ GD1:
 ;; closed is deleted, so its blocks stay free. Then the BAM is written. The command ends by jumping to ENDCMD. The
 ;; new, empty BAM comes from a patch, which on a double-sided disk in 1571 mode also builds the second side's map. In
 ;; -03 that patch (PTCH32) also clears byte 3 of the BAM sector for a single-sided disk; in -05 it is PTCH58, which
-;; does not. Errors: 66 ILLEGAL TRACK OR SECTOR for a file's first block, or its first side sector, that is not on the
-;; disk
+;; does so only in 1571 mode (through PTCH32A). Errors: 66 ILLEGAL TRACK OR SECTOR for a file's first block, or its
+;; first side sector, that is not on the disk
 VERDIR:
 
 ;; Another name for VERDIR, at the same address.
@@ -655,8 +655,8 @@ BMASK:
     .byte 1,2,4,8,16,32,64,128
 
 ;; Writes the BAM now, if a write is pending and writes are not held back, clearing WBAM for it. WBAM's bit 7 says a
-;; write is waiting and bit 6 holds it back; a byte of 0, or with only the lower bits, is not a write. Ends by jumping
-;; to WRT_BAM.
+;; write is waiting and bit 6 holds it back; a byte of 0, or with only the lower bits, is not a write. When it writes,
+;; it ends by jumping to WRT_BAM.
 ;; Out: WBAM = 0 when it wrote
 FIXBAM:
     LDA #$FF

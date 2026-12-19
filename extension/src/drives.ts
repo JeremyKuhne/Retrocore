@@ -46,6 +46,11 @@ export interface Media {
     kept?: boolean;
     /** How the running machine's recovery journal keeps the changed disk, when it keeps one. */
     recovery?: MediaRecovery;
+    /**
+     * Set by the extension for a running session, as markUnkept sets it: whether the disk has changes its recovery
+     * journal does not keep, so stopping or a crash loses them unless they are saved first.
+     */
+    unkept?: boolean;
     /** What the media holds, where the drive can tell, such as Level I tape (250 baud). */
     contents?: string;
     /** Why the machine cannot read the media, such as a tape for the other Level's ROM. */
@@ -260,16 +265,20 @@ export function hasGuestWriteProtection(device: Device): boolean {
 /**
  * The mark at the row's end, as Git marks a file: changed, a disk with changes not saved; stale, its image changed on
  * disk; conflict, both; unreadable, media the machine cannot read, such as a tape for the other Level's ROM;
- * unwritable, a printer's or serial port's file that could not take what the machine sent.
+ * unwritable, a printer's or serial port's file that could not take what the machine sent; behind, changes the
+ * recovery journal should keep but does not yet, as its checkpoints fail or are late; unkept, changes the running
+ * session's journal does not keep at all, as a disk the launch built.
  */
-export function mark(device: Device): "changed" | "stale" | "conflict" | "behind" | "unreadable" | "unwritable" | undefined {
+export function mark(device: Device): "changed" | "stale" | "conflict" | "behind" | "unkept" | "unreadable" | "unwritable" | undefined {
     if (device.media?.warning !== undefined) return isOutput(device) ? "unwritable" : "unreadable";
     if (!saves(device)) return undefined;
     const changed = device.media?.changed === true;
     const stale = isStale(device);
     // A changed disk the recovery journal cannot keep warns, as its changes would not survive a crash.
     const behind = changed && device.media?.recovery?.behind === true;
-    return changed && stale ? "conflict" : behind ? "behind" : changed ? "changed" : stale ? "stale" : undefined;
+    // So does one it does not keep at all, as a disk the launch built, whose changes stopping loses.
+    const unkept = changed && device.media?.unkept === true;
+    return changed && stale ? "conflict" : behind ? "behind" : unkept ? "unkept" : changed ? "changed" : stale ? "stale" : undefined;
 }
 
 /** What the image's state says in a summary, if anything: read-only, changed on disk or deleted. */
@@ -303,6 +312,7 @@ export function summary(device: Device): string {
     if (device.blocks?.last !== null && device.blocks?.last !== undefined) parts.push(`block ${device.blocks.last}`);
     if (device.media?.kept) parts.push("kept from the last run");
     if (device.media?.changed && device.media.recovery?.behind) parts.push("recovery behind");
+    if (device.media?.changed && device.media.unkept) parts.push("not kept for recovery");
     if (device.media?.writeProtected && hasGuestWriteProtection(device)) parts.push("write-protected");
     const state = imageState(device);
     if (state !== undefined) parts.push(state);
@@ -413,6 +423,7 @@ export function tooltipLines(device: Device, now: Date = new Date(), changes?: s
         else if (source?.readOnly === "format" || (source?.kind === "image" && !source.saves)) lines.push(`Host image (${media.format} can only be read: Save As saves the ${medium} as another image)`);
         const recovery = recoveryLine(media, now);
         if (recovery !== undefined) lines.push(recovery);
+        if (media.changed && media.unkept) lines.push("Not kept for recovery: stopping the machine or a crash loses these changes unless they are saved");
     }
     if (hasGuestWriteProtection(device)) lines.push(guestLockState(media));
     const where = position(device);
@@ -635,8 +646,7 @@ export function unsavedDisks(devices: readonly Device[], recovery = false): { ke
     for (const device of devices) {
         if (device.media?.changed && device.operations.includes("save")) {
             const name = path.basename(device.media.label) || device.media.format;
-            // The journal keeps a disk from an image in a drive it can go back in, one that takes inserts.
-            (recovery && device.media.source?.kind === "image" && device.operations.includes("insert") ? kept : lost).push(name);
+            (journalKeeps(device, recovery) ? kept : lost).push(name);
         }
         // A disk the machine ejected is one it read from an image.
         for (const ejected of (device.ejected ?? []).filter(disk => disk.changed)) {
@@ -647,6 +657,25 @@ export function unsavedDisks(devices: readonly Device[], recovery = false): { ke
 }
 
 /**
+ * Whether a running session's recovery journal keeps the changed disk in a drive: one from an image, in a drive it can
+ * go back in (one that takes inserts), when the session keeps a journal at all.
+ */
+function journalKeeps(device: Device, recovery: boolean): boolean {
+    return recovery && device.media?.source?.kind === "image" && device.operations.includes("insert");
+}
+
+/**
+ * Marks, in a running session's retro/devices body, each changed disk in a drive that its recovery journal does not keep, so the
+ * Drives view says before Stop that stopping or a crash loses its changes: Desktop asks about these before it stops,
+ * while VS Code's Stop cannot ask first.
+ */
+export function markUnkept(devices: readonly Device[], recovery = false): void {
+    for (const device of devices) {
+        if (device.media?.changed && device.operations.includes("save")) device.media.unkept = !journalKeeps(device, recovery);
+    }
+}
+
+/**
  * How many of a machine's media not saved are tapes, in its decks or ejected from them, as the stop notice counts
  * them; or, given kept, how many of those its recovery journal keeps, as unsavedDisks sorts them.
  */
@@ -654,7 +683,7 @@ export function unsavedTapes(devices: readonly Device[], kept = false): number {
     const decks = devices.filter(device => device.kind === "tapeDrive");
     // A tape a deck ejected, or a build's tape took the place of, is kept as unsavedDisks keeps an ejected disk.
     return decks.filter(device => device.media?.changed && device.operations.includes("save")
-        && (!kept || (device.media.source?.kind === "image" && device.operations.includes("insert")))).length
+        && (!kept || journalKeeps(device, true))).length
         + decks.reduce((count, device) => count + (device.ejected ?? []).filter(tape => tape.changed).length, 0);
 }
 

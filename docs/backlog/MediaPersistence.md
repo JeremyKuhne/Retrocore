@@ -41,8 +41,8 @@ untrusted images.
 
 ### Simplification order
 
-Use this contract for new work now. Keep [the broad hardening PR](https://github.com/JeremyKuhne/Retrocore/pull/717)
-on hold; it is not the base for the simplification. Before removing features, run the existing local crash-recovery,
+Use this contract for new work now. [The broad hardening PR](https://github.com/JeremyKuhne/Retrocore/pull/717) was
+closed unmerged. Before removing features, run the existing local crash-recovery,
 failed-write, and outside-edit tests to establish what is already covered. Recovery after a checkpoint does not
 prove the 30-second bound: measure the age of the last recoverable changes while a guest keeps writing, including
 the delay when a drive is busy, and record any gap before changing the scheduler.
@@ -70,7 +70,19 @@ process read all 512 bytes of block 5, matching the latest committed snapshot; t
 The first and last snapshots had the same bytes, so this readback distinguished the last commit from the second,
 but not the first.
 
-The removals below wait until the [Coleco ROM sources](ColecoAdam.md#7-rom-sources) land.
+Measured again on 2026-12-18 with `tools/Measure-CheckpointAge.mjs`, at the default interval on the Release host
+on Linux, with workloads whose every commit holds different bytes, times counted from just before launch. A Color
+Computer's Disk BASIC rewrote a file with a counter in a loop at the machine's own speed, from `RUN` typed at 3.32
+seconds; commits came at 30.73, 60.72 and 90.71 seconds (counters 34, 89 and 141). A Model I recorded an 8 KB program
+with CSAVE at its own speed, typed at 98.02 seconds; commits came at 120.71, 150.70 and 180.69 seconds, all `midWrite`
+(646, 2,498 and 4,351 bytes of CAS). No commit came more than 30.00 seconds after the one before it, or after the
+guest started writing. Each host was then ended with SIGKILL, 12.63 and 17.32 seconds after its last commit, and the
+language server, a fresh process, saved the kept medium: the floppy image held counter 141, the latest commit's and
+no earlier one's, and the CAS file matched the latest snapshot byte for byte. The Apple II runs above cover block
+devices; a Disk II run needs a DOS disk the test environment did not have.
+
+The removals below were waiting for the [Coleco ROM sources](ColecoAdam.md#7-rom-sources), which landed on
+2026-12-18.
 
 1. Remove the `Unsaved\` mirror, cross-PC adoption, and `media.mirrorUnsaved`. Unsaved work then stays in the
    local journal; save the image to put changes where a backup or another PC can see them.
@@ -446,7 +458,7 @@ Turning history off asks whether to keep or clear the versions already there.
 | Setting | Default | What |
 | --- | --- | --- |
 | `media.history.enabled` | `true` | Keep a history of versions for each disk and tape. |
-| `media.checkpointInterval` | `30` | Seconds between checkpoints while a medium changes, for the journal and the history. |
+| `media.checkpointInterval` | `30` | Seconds between checkpoints while a medium changes, for the journal and the history. Not built: no code reads this setting. The interval is 30 seconds unless the `RETROCORE_CHECKPOINT_SECONDS` environment variable, which tests use, says otherwise. |
 | `media.history.size` | `1024` | Megabytes the history aims to stay within. |
 | `media.onSessionEnd` | `keep` | `keep` changed media and ask, or `discard` it. |
 | `media.mirrorUnsaved` | `true` | Current mirror setting, scheduled for removal. Copies unsaved media into the machine's folder after a clean stop (never inside a git repository, nor while `settings.json` cannot be read). |
@@ -897,9 +909,9 @@ code. The user decided, on 2026-12-16:
 5. **`settings.json` alone owns the history's settings** (built 2026-12-16, #723).
 
 Built so far: 5; 4 held already (`RecoveryJournal`'s `journal.lock`). Also built: an absolute local-data folder when
-.NET gives an empty special folder (#726). Still to do, in order: the guidance (the `retrocore-media-lifecycle` skill,
-the Tests table, AGENTS.md), removing the mirror, removing the history's guards, then the versioned confirmations and
-the `supportsRetrocoreMedia` flag.
+.NET gives an empty special folder (#726), and the guidance (the `retrocore-media-lifecycle` skill, the Tests table,
+AGENTS.md; #852). Still to do, in order: removing the mirror, removing the history's guards, then the versioned
+confirmations and the `supportsRetrocoreMedia` flag.
 
 ## Tests
 

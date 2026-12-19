@@ -31,7 +31,7 @@ import {
 import {
     changeWords, conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, hasGuestWriteProtection, iconName, iconSvg, insertedMessage, isOutput, keptLabel, keptSummary, leaveQuestion,
     lockState, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, mountGeneration, readOnlyQuestion, recordingConflictQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
-    tooltipLines, undoMessage, unsavedDisks, unsavedTapes, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, recordingRequest, type Device, type Differences, type KeptDisk, type Question
+    tooltipLines, undoMessage, unsavedDisks, unsavedTapes, markUnkept, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, recordingRequest, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
 
 /** What retro/device and retro/hardware say back about media, beside the devices, to a client that speaks it. */
@@ -707,7 +707,7 @@ function keptItem(kept: KeptDisk, device: Device): vscode.TreeItem {
 /** The scheme of the drives' rows, which the drive decorations mark. */
 const driveScheme = "retrocore-drive";
 
-/** A drive row's resource, whose query is the mark it gets: changed, stale, conflict, behind, unreadable, unwritable or none. */
+/** A drive row's resource, whose query is the mark it gets: changed, stale, conflict, behind, unkept, unreadable, unwritable or none. */
 const driveUri = (device: Device): vscode.Uri => vscode.Uri.from({ scheme: driveScheme, path: `/${device.id}`, query: mark(device) ?? "" });
 
 /** The marks at the end of the drive rows, as Git marks a changed file: ● changed, ⚠ an image changed on disk. */
@@ -723,6 +723,8 @@ class DriveDecorations implements vscode.FileDecorationProvider {
                 return { badge: "⚠", tooltip: "Unsaved changes, and image modified on disk", color: new vscode.ThemeColor("list.warningForeground") };
             case "behind":
                 return { badge: "⚠", tooltip: "Unsaved changes (recovery behind)", color: new vscode.ThemeColor("list.warningForeground") };
+            case "unkept":
+                return { badge: "⚠", tooltip: "Unsaved changes (not kept for recovery)", color: new vscode.ThemeColor("list.warningForeground") };
             case "unreadable":
                 return { badge: "⚠", tooltip: "Unreadable media", color: new vscode.ThemeColor("list.warningForeground") };
             case "unwritable":
@@ -784,6 +786,9 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
 
     // Running sends retro/devices as often as a head moves; the views redraw at most ten times a second.
     const show = (body: Devices): void => {
+        // Only a running session's body says whether it keeps a journal; the off machine's has no recovery, and its
+        // kept disks stay in the journal until they are resolved, so it marks none.
+        if (body.recovery !== undefined) markUnkept(body.devices, body.recovery);
         pending = body;
         timer ??= setTimeout(() => {
             timer = undefined;

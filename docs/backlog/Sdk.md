@@ -744,7 +744,7 @@ BASIC file as the `entry`:
 
 As built on 2026-12-19, `dos33` takes `basic` sources: each is read as the machine's BASIC (Applesoft, or Integer BASIC
 on the Apple II), as `retrocore`'s BASIC tools read text (line numbers optional, labels, a pragma or a dialect extension
-that must name that BASIC; errors fail the build, warnings are not reported yet), and goes on the disk as an A or I file
+that must name that BASIC; errors fail the build, and the build prints its warnings), and goes on the disk as an A or I file
 named for its file up to the first dot. With a BASIC `entry`, `HELLO` `RUN`s it, and a launch stops at power-on, or runs
 on from there, as the program starts only when BASIC calls it. The BASIC program finds the routines at the addresses the
 memory map gives (`sample/basic-menu` CALLs the load address, where `STARTUP` jumps on); the map does not yet keep the

@@ -25,7 +25,8 @@ namespace Retrocore.Hosting;
 ///   Several processes use it at once (the debug host, the language server and Retrocore Desktop), so a version writes
 ///   its chunks, then publishes its manifest in one step under a short store lock, <c>store.lock</c>. Thinning and
 ///   clearing take the same lock and delete only chunks no manifest names that are more than an hour old, so a version
-///   still being written, which touches each chunk it shares with the store, keeps its chunks.
+///   still being written, which touches each chunk it shares with the store, keeps its chunks; and as it publishes,
+///   under the lock, it writes again any chunk a thinning already under way deleted as it was touched.
 ///  </para>
 ///  <para>
 ///   The store is in this PC's local data and is not guarded against other software changing it. A chunk that is gone,
@@ -355,7 +356,8 @@ internal sealed partial class MediaHistory
 
         bool same = matching is not null;
 
-        // The chunks, outside the lock: one already there is touched, so thinning's grace keeps it for this version.
+        // The chunks, outside the lock: one already there is touched, so thinning's grace keeps it for this version; one
+        // a thinning deleted as it was touched is written again as the version publishes.
         WriteChunks(chunks, image);
 
         // The same snapshot again needs no version, unless it now matches an image the newest did not.
@@ -410,6 +412,7 @@ internal sealed partial class MediaHistory
 
         using (FileStream held = TakeLock())
         {
+            WriteMissing(chunks, image);
             string folder = MediumFolder(medium);
             Directory.CreateDirectory(folder);
             WriteAtomically(Path.Join(folder, version.Id + Manifest), Utf8(version.ToManifest()));
@@ -702,7 +705,7 @@ internal sealed partial class MediaHistory
     }
 
     // Writes each chunk not in the store yet, and touches each that is, so thinning's grace window keeps it until the
-    // version's manifest names it.
+    // version's manifest names it; WriteMissing covers one a thinning already under way deletes.
     private void WriteChunks(List<string> chunks, ReadOnlySpan<byte> image)
     {
         HashSet<string> done = [];
@@ -727,6 +730,21 @@ internal sealed partial class MediaHistory
             }
 
             WriteChunk(chunk, bytes);
+        }
+    }
+
+    // Under the store lock, as a version publishes: writes each of its chunks that is gone now, as one thinning was
+    // deleting as the version touched it. Nothing can take one here, and a failure is the store's and is thrown.
+    private void WriteMissing(List<string> chunks, ReadOnlySpan<byte> image)
+    {
+        HashSet<string> done = [];
+        for (int index = 0; index < chunks.Count; index++)
+        {
+            string chunk = chunks[index];
+            if (!done.Add(chunk)) { continue; }
+            int offset = index * ChunkSize;
+            ReadOnlySpan<byte> bytes = image.Slice(offset, Math.Min(ChunkSize, image.Length - offset));
+            if (!IsChunkFile(ChunkPath(chunk), bytes.Length)) { WriteChunk(chunk, bytes); }
         }
     }
 

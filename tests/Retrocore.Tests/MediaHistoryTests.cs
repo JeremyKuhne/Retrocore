@@ -339,8 +339,7 @@ public sealed class MediaHistoryTests
 
     /// <summary>
     ///  Two hosts, each with a store of its own on one folder, adding, pinning, thinning and clearing at once, leave
-    ///  every version they listed readable whole: thinning's grace window keeps the chunks a version still being
-    ///  written is about to name.
+    ///  every version they listed readable whole.
     /// </summary>
     [TestMethod]
     public void TwoHostsAddThinAndClearAtOnce()
@@ -375,6 +374,36 @@ public sealed class MediaHistoryTests
             reader.Missing(version).Should().Be(0);
             reader.Read(version).Image.Length.Should().Be(shared.Length);
         }
+    }
+
+    /// <summary>
+    ///  A chunk a version shares with the store, deleted after the version touched it, as a thinning already under way
+    ///  takes it, is written again as the version publishes, so the version reads back whole.
+    /// </summary>
+    [TestMethod]
+    public void AChunkDeletedAfterItsTouchIsWrittenAgainAsTheVersionPublishes()
+    {
+        _ = Store(out string root);
+        byte[] bytes = Bytes(2 * MediaHistory.ChunkSize, seed: 41);
+        HistoryVersion first = new MediaHistory(root).Add(Guid.NewGuid(), "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
+        string shared = Path.Join(root, "Chunks", first.Chunks[0][..2], first.Chunks[0]);
+
+        // The second chunk is new, so it is written after the first, already there, is touched: delete the first then.
+        byte[] changed = (byte[])bytes.Clone();
+        changed[MediaHistory.ChunkSize] ^= 0xFF;
+        int staged = 0;
+        MediaHistory store = new(root)
+        {
+            ChunkStaged = _ =>
+            {
+                if (++staged == 1) { File.Delete(shared); }
+            }
+        };
+
+        HistoryVersion version = store.Add(Guid.NewGuid(), "Test", Snapshot(changed), "inserted") ?? throw new InvalidOperationException("No version.");
+        staged.Should().Be(2, "the new chunk, then the deleted one again under the lock");
+        store.Missing(version).Should().Be(0);
+        store.Read(version).Image.ToArray().Should().Equal(changed);
     }
 
     /// <summary>

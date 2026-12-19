@@ -422,7 +422,8 @@ and a version is a small manifest of its chunks, so versions share what they hav
 Several processes use it at once (the debug host, the language server, the standalone emulator), so:
 - a version writes its chunks, then publishes its manifest atomically under a short store lock;
 - thinning and clearing take the same lock, and delete only chunks that no manifest names **and** that are more than an
-  hour old, so a version still being written keeps its chunks;
+  hour old, so a version still being written keeps its chunks, and as it publishes it writes again any chunk a
+  thinning already under way deleted;
 - a reader that finds a manifest whose chunks are gone reports it rather than failing; a chunk of the wrong length is
   told as gone, and one with the wrong bytes is found as its version is read back, which then fails saying so;
 - the store is not guarded against links, clock changes or other software in it (removed 2026-12-19), and a damaged

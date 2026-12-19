@@ -1573,6 +1573,11 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
 - D6 follow-up, **built**: a source-line breakpoint in the Z80 BIOS through the debug adapter. `Test-C128Dap.mjs` sets
   one on `START` in `C128/Z80Bios.asm`, resets the machine (`retro/reset`), and stops on the **C128 Z80** thread at
   that line, then runs on to the READY prompt, on a screen the reset cleared.
+- D6 follow-up, **built**: the BASIC thread in C64 mode. After GO64 it follows the 64's BASIC, as `C64DebugTarget`
+  does: `C128DebugTarget.Basic64.cs` assembles `C64/Basic.asm` for kernal revision 3 (251913-01's) once, for both the
+  thread's addresses and C64 mode's source modules, and each BASIC member follows the MMU's mode (GONE, ERRTAB, the
+  8502's stack for GOSUB and FOR, STKINI's prompt). `C128DebugTargetTests.C64ModeFollowsTheSixtyFoursBasic` and the end
+  of `Test-C128BasicDap.mjs` (an error inside a GOSUB, with both frames) cover it.
 
 ## Performance
 

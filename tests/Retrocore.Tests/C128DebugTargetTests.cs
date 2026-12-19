@@ -863,17 +863,67 @@ public sealed class C128DebugTargetTests
         (ram[0x7D] | (ram[0x7E] << 8)).Should().Be(0x09FF, "TOS is STKBOT");
         target.ProgramCounter.Should().Be((uint)symbols["MAIN"]);
 
-        // C64 mode runs the 64's BASIC, which the BASIC thread does not follow yet.
-        target.Machine.Mmu.WriteIo(5, (byte)(target.Machine.Mmu.ReadIo(5) | C128Mmu.McrC64));
-        target.Basic.Should().BeNull();
-        target.BasicPagedIn.Should().BeFalse();
-
         void SetX(byte x)
         {
             ProcessorRegisters registers = target.Machine.Processor.Registers;
             registers.X = x;
             target.Machine.Processor.Registers = registers;
         }
+    }
+
+    /// <summary>
+    ///  After GO64, the BASIC thread follows the 64's BASIC, from the SDK's C64/Basic.asm for C64 mode's kernal: each
+    ///  statement starts at GONE, with GOSUB's entry above the 8502's stack pointer, and an error stops where the 64's
+    ///  BASIC reports it, with its message from ERRTAB. BASIC 7.0's addresses stay for C128 mode.
+    /// </summary>
+    [TestMethod]
+    public void C64ModeFollowsTheSixtyFoursBasic()
+    {
+        using C128DebugTarget target = Launch(new() { ["sound"] = "off" });
+        IReadOnlyDictionary<string, long> symbols = C64SdkModules
+            .AssembleBasic(C64SdkModules.RomDirectory, revision: 3)
+            .SymbolsWithHistoricalNames;
+
+        target.Boot(3);
+        BasicRom basic7 = target.BasicRom ?? throw new InvalidOperationException("No BASIC 7.0.");
+        foreach (char key in "GO64\rY\r") { target.Key(key); }
+        for (int tenth = 0; tenth < 100 && !SixtyFourReady(); tenth++) { target.Boot(0.1); }
+        SixtyFourReady().Should().BeTrue(string.Join('\n', Rows(target)));
+        target.Machine.Mmu.C64Mode.Should().BeTrue(string.Join('\n', Rows(target)));
+        target.Basic.Should().BeSameAs(BasicDialect.C64Basic);
+        target.HasBasicSource.Should().BeTrue("C64/Basic.asm builds C64 mode's BASIC");
+        target.BasicPagedIn.Should().BeTrue();
+        BasicRom rom = target.BasicRom ?? throw new InvalidOperationException("No BASIC in C64 mode.");
+        rom.Gone.Should().Be((ushort)symbols["GONE"]).And.NotBe(basic7.Gone);
+        target.BasicForSize.Should().Be(18);
+        target.BasicGosubSize.Should().Be(7);
+        target.InRom((uint)symbols["CHRGET"]).Should().BeTrue("the 64's CHRGET, in page zero, is BASIC's");
+        target.InRom((uint)symbols["CHRRTS"]).Should().BeTrue();
+        target.InRom((uint)symbols["CHRRTS"] + 1).Should().BeFalse();
+
+        // 10 GOSUB 20, 20 PRINT 1/0: line 20 starts inside the GOSUB, then stops on the error.
+        foreach (char key in "10 GOSUB 20\r20 PRINT 1/0\rRUN\r") { target.Key(key); }
+        RunTo(target, Line20).Should().BeTrue(string.Join('\n', Rows(target)));
+        int stack = target.BasicLiveStack;
+        target.BasicPeek((ushort)stack).Should().Be((byte)BasicDialect.C64Basic.StackGosubToken, "GOSUB's entry");
+        int line = target.BasicPeek((ushort)(stack + 1)) | (target.BasicPeek((ushort)(stack + 2)) << 8);
+        line.Should().Be(10, "the GOSUB's line");
+        target.BasicTextPointer.Should().BeGreaterThan(0x0801);
+
+        RunTo(target, rom.Error).Should().BeTrue(string.Join('\n', Rows(target)));
+        target.BasicError().Should().Be((20, "?DIVISION BY ZERO ERROR", false));
+        target.BasicCurrentLine.Should().Be(20);
+
+        // Back at the prompt as the 64's STKINI leaves it.
+        target.EnterBasicPrompt(rom);
+        target.ProgramCounter.Should().Be((uint)symbols["MAIN"]);
+        (target.Machine.Processor.Registers.StackPointer + 0x0101).Should().Be((int)symbols["STKEND"]);
+        target.BasicPeek((ushort)(symbols["CURLIN"] + 1)).Should().Be(0xFF, "direct mode");
+
+        bool SixtyFourReady() => Rows(target).Any(row => row.Contains("COMMODORE 64 BASIC V2", StringComparison.Ordinal))
+            && Rows(target).Any(row => row.TrimEnd() == "READY.");
+
+        bool Line20(C128DebugTarget machine) => machine.BasicStatementStart((ushort)machine.ProgramCounter)?.Line == 20;
     }
 
     /// <summary>
@@ -971,6 +1021,18 @@ public sealed class C128DebugTargetTests
         {
             target.StepCycle();
             if (target.IsInstructionBoundary && target.ProgramCounter == address) { return true; }
+        }
+
+        return false;
+    }
+
+    // Steps until the 8502 is between instructions where a condition holds, for at most 20 million of its cycles.
+    private static bool RunTo(C128DebugTarget target, Func<C128DebugTarget, bool> stop)
+    {
+        for (int step = 0; step < 20_000_000; step++)
+        {
+            target.StepCycle();
+            if (target.IsInstructionBoundary && stop(target)) { return true; }
         }
 
         return false;

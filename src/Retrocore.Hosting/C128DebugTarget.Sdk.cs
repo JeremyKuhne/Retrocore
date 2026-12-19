@@ -47,9 +47,10 @@ internal sealed partial class C128DebugTarget
             debug.Add(new SourceMapModule(bios, C128Z80MemoryArea.Bios));
         }
 
-        // C64 mode: BASIC's chip and its part of the kernal's half, then the kernal.
-        if (Build(() => C64SdkModules.AssembleBasic(sixtyFour, C64KernalRevision)) is { } basic64
-            && BuildsBasic64(basic64))
+        // C64 mode: BASIC's chip and its part of the kernal's half, assembled once with the BASIC thread's addresses,
+        // then the kernal.
+        if (sixtyFour != _basic64Sdk) { SetBasic64Symbols(sixtyFour); }
+        if (_basic64Assembly is { } basic64)
         {
             SourceMapModule whole = new(basic64, area: null, collapseSingleStatementMacros: true);
             int chipEnd = C64SdkModules.BasicOrigin + C64SdkModules.ChipSize;

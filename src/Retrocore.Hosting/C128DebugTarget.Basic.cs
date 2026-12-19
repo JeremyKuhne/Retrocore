@@ -12,7 +12,7 @@ namespace Retrocore.Hosting;
 // the text pointer before the statement, as in the 64's BASIC; but the program is in RAM bank 0 and its variables,
 // arrays and strings in bank 1, and FOR, GOSUB and DO keep their entries on BASIC's own stack, from TOS up to STKBOT,
 // not on the 8502's. Every address comes from the SDK's assembly of BASIC 7.0, C128/Basic7.asm, when it builds the
-// machine's ROM.
+// machine's ROM. In C64 mode the 64's BASIC takes over (C128DebugTarget.Basic64.cs): each member follows the mode.
 internal sealed partial class C128DebugTarget
 {
     private const byte RtiOpcode = 0x40;
@@ -60,30 +60,33 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   BASIC 7.0 in C128 mode; none in C64 mode, whose BASIC the BASIC thread does not follow yet.
+    ///   BASIC 7.0 in C128 mode, and the 64's BASIC 2 in C64 mode.
     ///  </para>
     /// </remarks>
-    public override BasicDialect? Basic => _machine.Mmu.C64Mode ? null : BasicDialect.Basic7;
+    public override BasicDialect? Basic => _machine.Mmu.C64Mode ? BasicDialect.C64Basic : BasicDialect.Basic7;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Only while the MMU maps BASIC's ROM in C128 mode.
+    ///   Only while the mode's BASIC ROM is mapped: BASIC 7.0's in C128 mode, the 64's in C64 mode.
     ///  </para>
     /// </remarks>
-    public override BasicRom? BasicRom => BasicPagedIn ? _basicRom : null;
+    public override BasicRom? BasicRom => BasicPagedIn ? ModeBasicRom : null;
+
+    // The BASIC of the mode the machine is in, mapped or not.
+    private BasicRom? ModeBasicRom => _machine.Mmu.C64Mode ? _basic64Rom : _basicRom;
 
     /// <inheritdoc/>
     public override bool BasicRomInMemory => true;
 
     /// <inheritdoc/>
-    public override bool HasBasicSource => _basicRom is not null;
+    public override bool HasBasicSource => ModeBasicRom is not null;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The kernal does not test RAM: BASIC is at its prompt in well under a second, but the screen editor's start-up
-    ///   and the drives' resets take longer.
+    ///   For a launch, which starts in 128 mode. The 128's kernal does not test RAM: BASIC 7.0 is at its prompt in
+    ///   well under a second, but the screen editor's start-up and the drives' resets take longer.
     ///  </para>
     /// </remarks>
     public override double BasicBootSeconds => 3;
@@ -92,11 +95,13 @@ internal sealed partial class C128DebugTarget
     /// <remarks>
     ///  <para>
     ///   While the MMU maps BASIC's ROM at <c>$4000</c> in C128 mode. BASIC's routines in common RAM, CHRGET and the
-    ///   bank fetches, run with other configurations, but no statement starts there.
+    ///   bank fetches, run with other configurations, but no statement starts there. In C64 mode, while the 8502's
+    ///   port maps the 64's BASIC at <c>$A000</c>, as on the 64.
     ///  </para>
     /// </remarks>
-    public override bool BasicPagedIn =>
-        !_machine.Mmu.C64Mode && _machine.Bus.Area(0x4000) == C128MemoryArea.Basic;
+    public override bool BasicPagedIn => _machine.Mmu.C64Mode
+        ? _machine.Bus.Area(0xA000) == C128MemoryArea.C64Basic
+        : _machine.Bus.Area(0x4000) == C128MemoryArea.Basic;
 
     /// <inheritdoc/>
     public override bool PressesReturnForPrompt => false;
@@ -104,7 +109,8 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   RAM bank 0, where BASIC's program, page zero and its own stack are, whatever the MMU maps now.
+    ///   RAM bank 0, where BASIC's program, page zero and its own stack are, whatever the MMU maps now; in C64 mode the
+    ///   64's RAM, which is bank 0's.
     ///  </para>
     /// </remarks>
     public override byte BasicPeek(ushort address) => _machine.Bus.Ram[address];
@@ -130,7 +136,7 @@ internal sealed partial class C128DebugTarget
 
     /// <inheritdoc/>
     public override (int Line, int Address)? BasicStatementStart(ushort pc) =>
-        !_returnedFromInterrupt && _basicRom is { } rom && pc == rom.Gone
+        !_returnedFromInterrupt && ModeBasicRom is { } rom && pc == rom.Gone
             ? (BasicCurrentLine, BasicTextPointer + 1)
             : null;
 
@@ -140,30 +146,35 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   TOS, the most recent entry on BASIC's own stack, which runs up to STKBOT.
+    ///   TOS, the most recent entry on BASIC's own stack, which runs up to STKBOT. In C64 mode the 64's BASIC saves no
+    ///   stack pointer for each statement: at GONE its entries are right above the 8502's stack pointer.
     ///  </para>
     /// </remarks>
     public override int BasicStack => BasicLiveStack;
 
     /// <inheritdoc/>
-    public override int BasicLiveStack => BasicWord(Symbol("TOS"));
+    public override int BasicLiveStack => _machine.Mmu.C64Mode
+        ? 0x0100 + _machine.Processor.Registers.StackPointer + 1
+        : BasicWord(Symbol("TOS"));
 
     /// <inheritdoc/>
-    public override int BasicForSize => ForEntrySize;
+    public override int BasicForSize => _machine.Mmu.C64Mode ? Basic64ForSize : ForEntrySize;
 
     /// <inheritdoc/>
-    public override int BasicGosubSize => GosubEntrySize;
+    public override int BasicGosubSize => _machine.Mmu.C64Mode ? Basic64GosubSize : GosubEntrySize;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   X is the error's number, from 1; the messages follow one another from ERR01, each one's last character with
     ///   bit 7 set, as ERSTUP counts them. A TRAP takes the error when one is set (TRAPNO's high byte not
-    ///   <c>$FF</c>) while a program runs.
+    ///   <c>$FF</c>) while a program runs. In C64 mode the 64's BASIC reports it through ERRTAB.
     ///  </para>
     /// </remarks>
     public override (int Code, string Message, bool Handled) BasicError()
     {
+        if (_machine.Mmu.C64Mode) { return Basic64Error(); }
+
         int code = _machine.Processor.Registers.X;
         bool handled = (BasicPeek(Symbol("RUNMOD")) & 0x80) != 0
             && BasicPeek((ushort)(Symbol("TRAPNO") + 1)) != 0xFF;
@@ -205,11 +216,18 @@ internal sealed partial class C128DebugTarget
     ///  <para>
     ///   As STKINI does, the string temporaries are emptied, subscripts allowed, CONT disallowed, BITS cleared and the
     ///   8502's stack reset; BASIC's own stack is emptied, as CLR empties it; as READYX does, the kernal's messages are
-    ///   turned on and RUNMOD marks direct mode; then CURLIN does too, and the command loop, MAIN, reads a line.
+    ///   turned on and RUNMOD marks direct mode; then CURLIN does too, and the command loop, MAIN, reads a line. In C64
+    ///   mode, as the 64's STKINI does.
     ///  </para>
     /// </remarks>
     public override void EnterBasicPrompt(BasicRom rom)
     {
+        if (_machine.Mmu.C64Mode)
+        {
+            EnterBasic64Prompt(rom);
+            return;
+        }
+
         BasicPoke(Symbol("TEMPPT"), (byte)Symbol("TEMPST"));
         BasicPoke(Symbol("SUBFLG"), 0);
         BasicPoke(Symbol("BITS"), 0);
@@ -279,19 +297,32 @@ internal sealed partial class C128DebugTarget
         _basicRom = rom with { Error = recorded };
     }
 
-    // Whether an address is in BASIC's routines in common RAM, CHRGET to the fetches before ZERO.
-    private bool InBasicRam(ushort address) =>
-        !_machine.Mmu.C64Mode
-            && _basicSymbols is { } symbols
-            && symbols.TryGetValue("CHRGET", out long first)
-            && symbols.TryGetValue("ZERO", out long end)
-            && address >= first
-            && address < end;
+    // Whether an address is in BASIC's routines in RAM: BASIC 7.0's in common RAM, CHRGET to the fetches before ZERO,
+    // or in C64 mode the 64's CHRGET in page zero, to CHRRTS.
+    private bool InBasicRam(ushort address)
+    {
+        (IReadOnlyDictionary<string, long>? symbols, string last, int past) = _machine.Mmu.C64Mode
+            ? (_basic64Symbols, "CHRRTS", 1)
+            : (_basicSymbols, "ZERO", 0);
 
-    private ushort Symbol(string name) => _basicSymbols?.TryGetValue(name, out long value) == true
-        ? (ushort)value
-        : throw new InvalidOperationException(
-            $"BASIC's {name} is not known without the SDK's source of BASIC 7.0, C128/Basic7.asm.");
+        return symbols is not null
+            && symbols.TryGetValue("CHRGET", out long first)
+            && symbols.TryGetValue(last, out long end)
+            && address >= first
+            && address < end + past;
+    }
+
+    // A symbol of the mode's BASIC.
+    private ushort Symbol(string name)
+    {
+        bool c64 = _machine.Mmu.C64Mode;
+        IReadOnlyDictionary<string, long>? symbols = c64 ? _basic64Symbols : _basicSymbols;
+        return symbols?.TryGetValue(name, out long value) == true
+            ? (ushort)value
+            : throw new InvalidOperationException(c64
+                ? $"BASIC's {name} is not known without the SDK's source of the 64's BASIC, C64/Basic.asm."
+                : $"BASIC's {name} is not known without the SDK's source of BASIC 7.0, C128/Basic7.asm.");
+    }
 
     // A RAM bank's address in the machine's RAM: bank 1's but in common RAM, which is bank 0's.
     private int BankAddress(int bank, ushort address) =>

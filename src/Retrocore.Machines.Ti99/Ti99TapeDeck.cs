@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Ti99;
 
 /// <summary>
 ///  A cassette recorder on the TI-99/4A's cable, CS1's or CS2's: it plays a recording into the console or records
-///  the console's tape output, moving only while the console runs its motor.
+///  the console's tape output, moving only while the console runs its motor (and, to play, PLAY is down).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -134,7 +134,7 @@ public sealed class Ti99TapeDeck
     }
 
     /// <summary>
-    ///  Moves the tape on while its motor runs: a recording plays on, or the tape output's level is recorded.
+    ///  Moves the tape on while its motor runs: a recording plays on, once PLAY is down, or the tape output's level is recorded.
     /// </summary>
     /// <param name="clocks">The processor clocks that passed.</param>
     /// <param name="output">

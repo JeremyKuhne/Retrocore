@@ -147,6 +147,6 @@ public class Ti99CassetteTests
         console.Bus.ReadCru(Ti99Cassette.InputBit + 0x200);
         console.Cassette.Cs1.PlayDown.Should().BeFalse("bit >200 + 27 is past the 9901's mirrors, on the I/O port");
         console.Bus.ReadCru(Ti99Cassette.InputBit + 32);
-        console.Cassette.Cs1.PlayDown.Should().BeTrue("the 9901's 32 bits repeat through >0000->03FE");
+        console.Cassette.Cs1.PlayDown.Should().BeTrue("the 9901's 32 bits repeat through CRU bits 0-1FF");
     }
 }

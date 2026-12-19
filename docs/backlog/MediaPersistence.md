@@ -94,9 +94,10 @@ The removals below were waiting for the [Coleco ROM sources](ColecoAdam.md#7-rom
    media commands now go through the Drives view's. Insert and New Blank Image in both front ends check the machine
    and mount once, as they act, rather than after every dialog; the host refuses a stale mount by its generation.
 4. Rename an unreadable journal once and report it. Resolve only the final image symlink on save; watch only the
-   image's folder. Simplify library path handling and remove the PET tape-skip verification machinery. Keep
-   library indexing's cloud-only and junction exclusions. The PET tape skip's ROM hashes and its mount and dirty rechecks
-   removed 2026-12-19; it still checks that the tape is canonical, which is what keeps its result the ROM's.
+   image's folder. Simplify library path handling and remove the PET tape-skip verification machinery. Keep library
+   indexing's cloud-only and junction exclusions. The PET tape skip's ROM hashes and its mount and dirty rechecks were
+   removed 2026-12-19; it still checks that the tape is canonical, which is what keeps its result the ROM's. An
+   unreadable journal is now moved aside once, with no resumable pending folder (2026-12-19).
 
 Remove obsolete tests with their code. Update the device and machine-file documentation when the corresponding
 behavior changes, not while the features are still in use.

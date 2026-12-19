@@ -696,10 +696,11 @@ GSHAPE_NEXT_BYTE:
 
 ;; Runs CIRCLE [source],[x,y],xr[,yr][,start][,end][,angle][,inc]: draws an ellipse or arc around the centre (default
 ;; the pixel cursor) as a series of lines, one every inc degrees (default 2; 0 is an illegal quantity), from start to
-;; end degrees (360 is added to end when it is not larger), rotated by angle. An omitted yr equals xr, doubled in
-;; multicolor mode (kept for compatibility with older Commodore BASICs). When SCALE is on the radii are scaled after
-;; the default is filled in. In REVISION = 2 the radii were scaled first, so a default yr was the x radius already
-;; scaled for the x axis. Called through the statement dispatch table.
+;; end degrees (360 is added to end when it is not larger than start, so equal or omitted angles give a full circle),
+;; rotated by angle. An omitted yr equals xr, doubled in multicolor mode (kept for compatibility with older Commodore
+;; BASICs). When SCALE is on the radii are scaled after the default is filled in. In REVISION = 2 the radii were
+;; scaled first, so a default yr was the x radius already scaled for the x axis. Called through the statement dispatch
+;; table.
 CIRCLE:
     JSR GRPCOL
     LDX #XCIRCL-VWORK

@@ -254,7 +254,7 @@ OVERR:
 ;; Multiplication step for a zero multiplier byte: shifts the partial product (RESHO..RESLO into FACOV) right by a
 ;; whole byte, filling from BITS, then continues into SHIFTR. The shift is exactly eight bits only when carry is set
 ;; on entry; with carry clear one more bit is shifted (see MLTPLY).
-;; In: A = 0, carry, BITS = fill byte (0)
+;; In: A = 0, carry, BITS = fill byte (0, or $FF from QINT)
 MULSHF:
     LDX #RESHO-1
 SHFTR2:
@@ -2110,8 +2110,8 @@ GRBG99:
 
 ;; Garbage collection of string space in RAM bank 1. Temporary strings first get back-links to their descriptors; the
 ;; collector then walks the strings from the top of memory (MAX_MEM_1) down to FRETOP, moving each string still in use
-;; up over the unused ones and fixing its descriptor through the back-link. FRETOP is then updated. Called by GETSPA,
-;; FRE, REASON (the memory check) and PAINT, and through the JGARBA2 jump table entry.
+;; up over the unused ones and fixing its descriptor through the back-link. FRETOP is then updated. Called by GETSPA
+;; (through GARBAG), FRE, REASON (the memory check) and PAINT, and through the JGARBA2 jump table entry.
 ;; Out: FRETOP = new bottom of string space
 GARBA2:
     LDX TEMPPT
@@ -2928,7 +2928,7 @@ RRTS:
     RTS
 
 ;; With POINT = 0, skips the leading zeros of the number, moving the point and exponent to match; otherwise it only
-;; tests the first digit (CHO), leaving the zero flag for RTTS.
+;; tests the first digit (CHO), leaving the zero flag for its caller's BEQ HUP.
 ALG:
     LDY POINT
     BEQ SZER

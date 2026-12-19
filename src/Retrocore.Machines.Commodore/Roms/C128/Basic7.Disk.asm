@@ -436,8 +436,8 @@ REC6:
     JMP ERROR
 
 ;; Runs DCLEAR [Ddrive][,Uunit]: sends the initialize command "Id" to the drive and then closes every file open on
-;; that unit. It accepts drive and unit without further checks; bank and address parameters give SYNTAX ERROR (DOSPAR
-;; forbids them).
+;; that unit. It accepts the other parameters without checking them; bank and address parameters give SYNTAX ERROR
+;; (DOSPAR forbids them).
 DCLEAR:
     JSR DOSPAR
     LDY #FCLR
@@ -1235,8 +1235,8 @@ CHK6:
 
 ;; Reads the drive's status into the DS$ buffer. If DS$ has no string yet it takes 40 bytes of string space in bank 1
 ;; and marks them as owned by DSDESC. It then opens the command channel of DOSFA (unit 8 if none), reads characters up
-;; to the carriage return and ends them with a zero. The loop stops only after storing at offset 40, so a status of 40
-;; or more characters would overwrite the low byte of the string's back pointer (then set to the zero terminator);
+;; to the carriage return and ends them with a zero. The zero terminator goes after the last character, so a status of
+;; 40 or more characters would overwrite the low byte of the string's back pointer (then set to the zero terminator);
 ;; real drive messages are shorter. Called by DS and DS$ through CHKDS, and by HEADER and SCRATCH.
 ;; In: DOSFA = unit
 ERRCHL:

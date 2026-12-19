@@ -458,8 +458,8 @@ CRUNCH:
 ;; Default CRUNCH. Numbers and quoted strings are copied unchanged, '?' becomes the PRINT token, characters with bit 7
 ;; set other than pi are deleted, the rest of a line after REM and the rest of a DATA statement are left alone, and
 ;; each keyword is replaced by its token: first the extended statement list (two-byte $FE tokens), then the extended
-;; function list ($CE tokens), then the one-byte list. Every scanned position outside digits and quotes is first
-;; offered to the IESCLK vector with carry set.
+;; function list ($CE tokens), then the one-byte list. Every scanned position, except digits and the text inside
+;; quotes, is first offered to the IESCLK vector with carry set.
 NCRNCH:
     LDA TXTPTR
     PHA

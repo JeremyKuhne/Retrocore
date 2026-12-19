@@ -730,7 +730,8 @@ TMPDES = $03D6
 FIN_BANK = $03DA
 ;; Four-byte temporary for SSHAPE and GSHAPE (shape size), also used by SPRSAV.
 SAVSIZ = $03DB
-;; Fill byte the floating-point right shifts copy into the top of the mantissa (SHIFTR, QINT); always 0.
+;; Fill byte the floating-point right shifts copy into the top of the mantissa (SHIFTR, QINT): 0, except $FF while
+;; QINT shifts a negative FAC1.
 BITS = $03DF
 ;; Temporary for SPRSAV.
 ;; Also: SPRTMP (M128)

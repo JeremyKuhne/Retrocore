@@ -1451,6 +1451,84 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
+    ///  A <c>dfs</c> target with BASIC sources puts each on its disk and tape as <c>$.&lt;NAME&gt;</c>, tokenized as
+    ///  SAVE writes it, loading at PAGE and running at BASIC's start as SAVE records them, and its <c>!BOOT</c> CHAINs
+    ///  the entry. A BASIC source needs a BASIC entry, a name no other file there has, and the image, and the program
+    ///  must load 256 bytes above the BASIC programs' end, for their variables.
+    /// </summary>
+    [TestMethod]
+    public void DfsTakesBasicSources()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas",
+              "sources": ["main.s", { "path": "*.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "bbcb", "environment": "dfs", "memoryMap": { "load": "$3000" } } } }
+            """);
+
+        Write("main.s", "START:\n    rts\n");
+        Write("menu.bas", "*LOAD STARS\nCALL &3000\n");
+        Write("tool-kit.bas", "10 PRINT \"TOOLS\"\n");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+        build.Media.Note.Should().Be("SHIFT-BREAK boots the disk, and !BOOT CHAINs MENU, which loads STARS with *LOAD");
+        AcornDfsDisk disk = AcornDfsDisk.Read(File.ReadAllBytes(Path.Join(_folder, "artifacts", "t", "stars.ssd")));
+        AcornDfsFile menu = disk.Find('$', "MENU")?.File ?? throw new AssertFailedException("MENU is not on the disk.");
+        (menu.LoadAddress, menu.ExecutionAddress).Should().Be((0xFFFF1900u, 0xFFFF8023u));
+        menu.Data[0].Should().Be(0x0D);
+        menu.Data[^1].Should().Be(0xFF);
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.BbcBasic, menu.Data).ToText().Should().Contain("CALL &3000");
+        disk.Find('$', "TOOL-KI").Should().NotBeNull();
+        DfsEnvironment.BasicName("a|b.bas").Should().Be("AB", "the DFS reads | in a command as GSREAD's escape");
+        System.Text.Encoding.ASCII.GetString(disk.Find('$', AcornDfsDisk.BootFileName)?.File.Data ?? []).Should().Be("CHAIN \"MENU\"\r");
+
+        string Fails(string json)
+        {
+            Write("retrocore.json", json);
+            Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+            return build.Should().Throw<ProjectException>().Which.Message;
+        }
+
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "START", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "bbcb", "environment": "dfs", "memoryMap": { "load": "$3000" } } } }
+            """).Should().EndWith("with basic sources, the project's 'entry' must be one of them, which the disk's !BOOT CHAINs.");
+
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "bbcb", "environment": "dfs", "image": false } } }
+            """).Should().EndWith("its basic sources go on its disk and tape, which \"image\": false leaves out.");
+
+        Write("long.bas", $"10 PRINT \"{new string('*', 260)}\"\n");
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "long.bas", "sources": ["main.s", { "path": "long.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "bbcb", "environment": "dfs", "memoryMap": { "load": "$3000" } } } }
+            """).Should().Match($"*{Path.Join(_folder, "long.bas")} cannot go on the disk as BBC BASIC saves it: Line 10 is * bytes; a line holds at most 255.");
+
+        File.Delete(Path.Join(_folder, "long.bas"));
+
+        Write("stars.bas", "10 END\n");
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }, { "path": "stars.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "bbcb", "environment": "dfs", "memoryMap": { "load": "$3000" } } } }
+            """).Should().EndWith($"the basic source {Path.Join(_folder, "stars.bas")} is named $.STARS on the disk, as another file there is; rename its file.");
+
+        // The map's own load address, PAGE, leaves no room; 256 bytes above the program's end builds, one fewer not.
+        Fails("""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "bbcb", "environment": "dfs" } } }
+            """).Should().Match("*the program loads at &1900, but BASIC keeps MENU from PAGE, &1900, to &*, and its variables from there up; give the target's memoryMap a load of &* or above, which leaves them 256 bytes.");
+
+        int least = 0x1900 + menu.Data.Length + 256;
+        string Target(int load) => $$"""
+            { "sdk": "1", "name": "stars", "cpu": "6502", "entry": "menu.bas", "sources": ["main.s", { "path": "menu.bas", "kind": "basic" }],
+              "targets": { "t": { "machine": "bbcb", "environment": "dfs", "memoryMap": { "load": "${{load:X4}}" } } } }
+            """;
+
+        Fails(Target(least - 1)).Should().Contain($"give the target's memoryMap a load of &{least:X4} or above");
+        Write("retrocore.json", Target(least));
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t")).Entry.Should().Be(least);
+    }
+
+    /// <summary>
     ///  A <c>level2</c> map has no zero page, as the Z80 has none, so a program's sections are checked from
     ///  <c>$0000</c>: one placed over the ROM's RAM fails naming it, and a program too big for 16K says how far over it
     ///  is. A program with no bytes has no tape, and a target cannot give files, as the tape holds the program and

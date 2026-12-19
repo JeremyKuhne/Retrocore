@@ -765,8 +765,11 @@ the disk each is a `.BAS` file, and the launch types `RUN"<NAME>"`, which loads 
 calls the program with `EXEC`, whose address, with none given, is the file's entry, the program's first byte
 (`sample/basic-menu-coco`). The program must load at least 256 bytes above the end of the BASIC programs, from
 `$1E01` under Color BASIC and `$2601` under Disk BASIC, for their variables, which grow up from there; the build checks
-only where the program loads, not how far they grow. The other environments refuse a `basic` source until each takes
-one; of them, `dfs` has a BASIC of its own and a tokenizer in `Retrocore.Basic` to build on.
+only where the program loads, not how far they grow. `dfs` puts them on its disk and tape as `$.<NAME>`, tokenized as
+`SAVE` writes BBC BASIC, loading at PAGE, `&1900`, and running at `&8023`, as `SAVE` records them; with a BASIC
+`entry`, `!BOOT` is `CHAIN "<NAME>"`, the launch stops at power-on, as under `dos33`, and the program `*LOAD`s the
+routines and `CALL`s them, 256 bytes or more above its end, TOP, where its variables start (`sample/basic-menu-bbc`).
+The other environments, `bare`, `wozmon`, `sos`, `trsdos` and `cpm`, refuse a `basic` source.
 
 Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 
@@ -868,9 +871,9 @@ media writers can go alongside them, each in its own change.
    TRSDOS 6 and CP/M on the Z80 machines, with `sample/portable-z80`; and on the Color Computer under Color BASIC and
    Disk BASIC, with `sample/portable-6809`.
 9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`, `prodos`
-   under BASIC.SYSTEM, the Commodores' `basic` from disk, `level2`, `colorbasic` and `diskbasic`
-   ([languages](#languages)), with `sample/basic-menu`, `sample/basic-menu-commodore`, `sample/basic-menu-trs80` and
-   `sample/basic-menu-coco`; `dfs` next.
+   under BASIC.SYSTEM, the Commodores' `basic` from disk, `level2`, `colorbasic`, `diskbasic` and `dfs`
+   ([languages](#languages)), with `sample/basic-menu`, `sample/basic-menu-commodore`, `sample/basic-menu-trs80`,
+   `sample/basic-menu-coco` and `sample/basic-menu-bbc`. Not yet: reporting BASIC's parse warnings in the build.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
     ([Testing under emulation](#testing-under-emulation)); the memory guard reports the program's writes into what its

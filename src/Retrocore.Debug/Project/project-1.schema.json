@@ -106,7 +106,7 @@
         "entry": {
           "type": "string",
           "minLength": 1,
-          "description": "The entry point's label; defaults to the first byte the project's own sources emit, after the platform folders' code, or to the first section when they emit none. Or a basic source's path, which the environment runs instead of starting the program, as a dos33 disk's HELLO, or a prodos disk's STARTUP, does, or a basic, level2 or colorbasic target's launch with LOAD or CLOAD and RUN, or a diskbasic one's with RUN\"name\"."
+          "description": "The entry point's label; defaults to the first byte the project's own sources emit, after the platform folders' code, or to the first section when they emit none. Or a basic source's path, which the environment runs instead of starting the program, as a dos33 disk's HELLO, or a prodos disk's STARTUP, does, or a basic, level2 or colorbasic target's launch with LOAD or CLOAD and RUN, or a diskbasic one's with RUN\"name\", or a dfs disk's !BOOT, with CHAIN."
         },
         "output": {
           "type": "string",
@@ -268,7 +268,7 @@
               "kind": {
                 "enum": ["asm", "basic"],
                 "default": "asm",
-                "description": "The files' language: asm, or basic, a program in the machine's BASIC, which only dos33 targets, prodos targets whose image boots basic, basic targets whose image boots the disk, and level2, colorbasic and diskbasic targets take yet: each goes on the disk or tape beside the program."
+                "description": "The files' language: asm, or basic, a program in the machine's BASIC, which only dos33 targets, prodos targets whose image boots basic, basic targets whose image boots the disk, and level2, colorbasic, diskbasic and dfs targets take: each goes on the disk or tape beside the program."
               }
             }
           }

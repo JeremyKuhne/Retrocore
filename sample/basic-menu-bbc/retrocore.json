@@ -1,0 +1,17 @@
+// A BASIC program that calls the routine the same project assembles, on the BBC Micro's DFS disk: SHIFT-BREAK boots
+// the disk, whose !BOOT CHAINs menu.bas, and the program loads the routine at $3000 with *LOAD and calls it with CALL.
+// `retrocore test` plays the transcripts in tests/ on the model A and the model B.
+{
+  "sdk": "1",
+  "name": "stars",
+  "cpu": "6502",
+  "sources": [
+    { "path": "src/*.s" },
+    { "path": "menu.bas", "kind": "basic" }
+  ],
+  "entry": "menu.bas",
+  "targets": {
+    "model-a": { "machine": "bbca", "environment": "dfs", "memoryMap": { "load": "$3000" } },
+    "model-b": { "machine": "bbcb", "environment": "dfs", "memoryMap": { "load": "$3000" } }
+  }
+}

@@ -281,8 +281,8 @@ internal static class C128SdkModules
         string roms = directory ?? RomDirectory;
         byte[] basicImage = AssembleBasic(roms, basic);
         byte[] high = [.. basicImage.AsSpan(0x4000), .. AssembleMonitor(roms, basic)];
-        byte[] kernalChip =
-            [.. AssembleScreenEditor(roms, kernal), .. AssembleZ80Bios(roms), .. AssembleKernal(roms, kernal)];
+        byte[] editor = AssembleScreenEditor(roms, kernal);
+        byte[] kernalChip = [.. editor, .. AssembleZ80Bios(roms), .. AssembleKernal(roms, kernal)];
         C64Roms sixtyFour = C64SdkModules.BuildRoms(3, sixtyFourDirectory);
         return new(
             basicImage.AsSpan(0, 0x4000),

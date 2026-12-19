@@ -229,7 +229,7 @@ public class Ti99DebugTargetTests
     /// <summary>
     ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, which holds its own GROMs, so <c>cartridgeGroms</c>
     ///  is refused beside it, as is a package given as <c>cartridgeGroms</c>; a package the launch can't read is
-    ///  refused with its path.
+    ///  refused with its path, as is an image too large for its space.
     /// </summary>
     [TestMethod]
     public void LaunchesACartridgePackage()
@@ -292,6 +292,15 @@ public class Ti99DebugTargetTests
             string message = oversized.Should().Throw<ArgumentException>().Which.Message;
             message.Should().Match("*big.bin cannot be loaded*8 KB*");
             message.Should().NotContain("Parameter");
+            Action gromsOnly = () => Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["cartridgeGroms"] = big
+            });
+
+            File.WriteAllBytes(big, new byte[0xA001]);
+            gromsOnly.Should().Throw<ArgumentException>()
+                .WithMessage("*cartridge GROMs *big.bin cannot be loaded*5 GROMs*");
         }
         finally
         {

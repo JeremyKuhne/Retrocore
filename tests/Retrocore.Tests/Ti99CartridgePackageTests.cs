@@ -98,7 +98,7 @@ public class Ti99CartridgePackageTests
             ("g.bin", new byte[0xA001]));
 
         // Claim one byte in the local header and the central directory. .NET's reader stops at the declared size and
-        // then refuses the checksum; the package's own bound on the bytes that arrive backs that up.
+        // refuses the checksum, so this shows the package refused, not which check refused it.
         Patch(package, [(byte)'P', (byte)'K', 3, 4], 22);
         Patch(package, [(byte)'P', (byte)'K', 1, 2], 24);
         Action read = () => Ti99CartridgePackage.Read(package);

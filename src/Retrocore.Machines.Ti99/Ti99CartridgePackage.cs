@@ -104,21 +104,32 @@ public static class Ti99CartridgePackage
             if (id == "rom_socket") { rom = dump; } else { groms = dump; }
         }
 
+        return FromImages(rom ?? [], groms ?? []);
+    }
+
+    /// <summary>
+    ///  Makes the standard board's cartridge from its ROM's and GROMs' images, as a package's dumps or loose files.
+    /// </summary>
+    /// <param name="rom">The ROM's image, up to 8 KB.</param>
+    /// <param name="groms">The GROMs' image, GROM 3 first, 8 KB a GROM.</param>
+    /// <returns>The cartridge.</returns>
+    /// <exception cref="InvalidDataException">An image is larger than its space.</exception>
+    public static Ti99Cartridge FromImages(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> groms)
+    {
         try
         {
-            return new Ti99Cartridge(rom ?? [], groms ?? []);
+            return new Ti99Cartridge(rom, groms);
         }
         catch (ArgumentException exception)
         {
-            throw new InvalidDataException(Reason(exception), exception);
+            // Without the " (Parameter 'name')" that .NET adds to the message.
+            string message = exception.ParamName is { } name
+                ? exception.Message.Replace($" (Parameter '{name}')", "", StringComparison.Ordinal)
+                : exception.Message;
+
+            throw new InvalidDataException(message, exception);
         }
     }
-
-    // An argument exception's message without the " (Parameter 'name')" that .NET adds to it.
-    private static string Reason(ArgumentException exception) =>
-        exception.ParamName is { } name
-            ? exception.Message.Replace($" (Parameter '{name}')", "", StringComparison.Ordinal)
-            : exception.Message;
 
     // The bytes of the dump a resource names.
     private static byte[] Dump(ZipArchive archive, XElement root, string resource)
@@ -150,7 +161,7 @@ public static class Ti99CartridgePackage
     // that arrive, since the declared size may not be the real one.
     private static byte[] Contents(ZipArchiveEntry entry, int limit)
     {
-        string what = limit == LayoutLimit ? "more than a layout needs" : "more than a cartridge holds";
+        string what = limit == LayoutLimit ? "past what a layout needs" : "past what a cartridge holds";
         if (entry.Length > limit)
         {
             throw new InvalidDataException($"{entry.FullName} is {entry.Length:N0} bytes, {what}.");

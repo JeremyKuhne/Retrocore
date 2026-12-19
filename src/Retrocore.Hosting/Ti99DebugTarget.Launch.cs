@@ -78,31 +78,20 @@ internal sealed partial class Ti99DebugTarget
             throw new ArgumentException("A .rpk package goes in cartridge, not cartridgeGroms.");
         }
 
-        if (!Ti99CartridgePackage.IsPackage(bytes))
-        {
-            try
-            {
-                return new Ti99Cartridge(bytes, gromBytes);
-            }
-            catch (ArgumentException exception) when (exception.ParamName is { } name)
-            {
-                string reason = exception.Message.Replace($" (Parameter '{name}')", "", StringComparison.Ordinal);
-                throw new ArgumentException($"The cartridge {path} cannot be loaded: {reason}", exception);
-            }
-        }
-
-        if (groms is not null)
+        bool package = Ti99CartridgePackage.IsPackage(bytes);
+        if (package && groms is not null)
         {
             throw new ArgumentException("A .rpk package holds its own GROMs: leave cartridgeGroms out.");
         }
 
         try
         {
-            return Ti99CartridgePackage.Read(bytes);
+            return package ? Ti99CartridgePackage.Read(bytes) : Ti99CartridgePackage.FromImages(bytes, gromBytes);
         }
         catch (InvalidDataException exception)
         {
-            throw new ArgumentException($"The cartridge {path} cannot be loaded: {exception.Message}", exception);
+            string files = path is null ? $"GROMs {groms}" : groms is null || package ? path : $"{path} with {groms}";
+            throw new ArgumentException($"The cartridge {files} cannot be loaded: {exception.Message}", exception);
         }
     }
 

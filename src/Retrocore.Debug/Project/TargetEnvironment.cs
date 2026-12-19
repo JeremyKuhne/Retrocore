@@ -32,6 +32,12 @@ internal abstract class TargetEnvironment
     internal virtual bool TakesFiles => false;
 
     /// <summary>
+    ///  Gets whether the environment puts a target's BASIC sources beside its program, as programs in the machine's
+    ///  BASIC, and can start one of them as the project's <c>entry</c>.
+    /// </summary>
+    internal virtual bool TakesBasic => false;
+
+    /// <summary>
     ///  Gets why the environment takes no <c>files</c>, as a phrase that ends a build's error.
     /// </summary>
     internal virtual string NoFiles => $"the '{Name}' environment has no disk to put 'files' on";

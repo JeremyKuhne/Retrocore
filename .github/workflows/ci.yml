@@ -150,6 +150,13 @@ jobs:
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
 
+      # A BASIC program on each Apple II's DOS 3.3 disk loads and calls the routine the project assembles.
+      - name: Build the BASIC menu sample and play its transcript
+        working-directory: Retrocore/sample/basic-menu
+        run: |
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+
       - name: Debug adapter tests
         run: |
           node tools/Test-Trs80Dap.mjs

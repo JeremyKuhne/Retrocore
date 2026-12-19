@@ -367,7 +367,7 @@ public sealed class ProjectFileTests
     }
 
     /// <summary>
-    ///  A source of a kind that does not build yet loads, and fails only the builds that assemble it.
+    ///  A source of a kind its target's environment does not build yet loads, and fails only the builds that use it.
     /// </summary>
     [TestMethod]
     public void BasicSourcesFailOnlyTheirTargets()
@@ -381,7 +381,7 @@ public sealed class ProjectFileTests
         RetrocoreProject project = RetrocoreProject.Load(_folder);
         project.Target("plain").RequireSupported();
         Error(project.Target("menu").RequireSupported).Should().EndWith(
-            "target menu: the source 'menu.bas' is basic, which is not yet supported.");
+            "target menu: the source 'menu.bas' is basic, which the 'bare' environment does not take yet.");
     }
 
     /// <summary>

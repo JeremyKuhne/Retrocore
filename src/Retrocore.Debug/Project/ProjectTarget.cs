@@ -251,8 +251,8 @@ internal sealed class ProjectTarget
         List<string> problems =
         [
             .. Project.Sources.Concat(Sources)
-                .Where(source => source.Kind != "asm")
-                .Select(source => $"the source '{source.Path}' is {source.Kind}, which is not yet supported")
+                .Where(source => source.Kind != "asm" && (source.Kind != "basic" || Built?.TakesBasic != true))
+                .Select(Unsupported)
         ];
 
         if (Built is { } environment)
@@ -269,6 +269,10 @@ internal sealed class ProjectTarget
         {
             throw new ProjectException($"{Project.File}: target {Name}: {string.Join("; ", problems)}.");
         }
+
+        string Unsupported(ProjectSource source) => source.Kind == "basic" && Built is not null
+            ? $"the source '{source.Path}' is basic, which the '{Environment}' environment does not take yet"
+            : $"the source '{source.Path}' is {source.Kind}, which is not yet supported";
     }
 
     /// <summary>
@@ -299,8 +303,8 @@ internal sealed class ProjectTarget
 
     /// <summary>
     ///  Gets the source files the target assembles, in order: the platform folders (<see cref="PlatformFiles"/>),
-    ///  then the project's <c>sources</c>, then the target's own <c>sources</c>. A file named twice is assembled
-    ///  once, where it first comes.
+    ///  then the project's <c>asm</c> <c>sources</c>, then the target's own. A file named twice is assembled once,
+    ///  where it first comes.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -321,8 +325,11 @@ internal sealed class ProjectTarget
         }
 
         foreach (string file in PlatformFiles()) { Add(new(file, Dialect: null)); }
-        foreach (ProjectSource source in Project.Sources) { Expand(source).ForEach(Add); }
-        foreach (ProjectSource source in Sources) { Expand(source).ForEach(Add); }
+        foreach (ProjectSource source in Project.Sources.Concat(Sources).Where(source => source.Kind == "asm"))
+        {
+            Expand(source).ForEach(Add);
+        }
+
         if (files.Count == 0)
         {
             throw new ProjectException($"{Project.File}: target {Name} has no sources.");
@@ -372,6 +379,32 @@ internal sealed class ProjectTarget
                 .OrderBy(entry => entry.Key, StringComparer.Ordinal)
         ];
     }
+
+    /// <summary>
+    ///  Gets the target's BASIC sources, the project's then its own, each once, in order.
+    /// </summary>
+    /// <returns>The files' full paths.</returns>
+    /// <exception cref="ProjectException">A source does not exist, or a pattern matches no files.</exception>
+    internal List<string> BasicFiles()
+    {
+        List<string> files = [];
+        HashSet<string> seen = [with(ProjectGlob.FileNames)];
+        foreach (ProjectSource source in Project.Sources.Concat(Sources).Where(source => source.Kind == "basic"))
+        {
+            files.AddRange(Expand(source).Select(file => file.Path).Where(seen.Add));
+        }
+
+        return files;
+    }
+
+    /// <summary>
+    ///  Gets the BASIC source the project's <c>entry</c> names, which the environment starts instead of the program.
+    /// </summary>
+    /// <value>Its full path, or null when the entry is a label or there is none.</value>
+    /// <exception cref="ProjectException">A source does not exist, or a pattern matches no files.</exception>
+    internal string? BasicEntry => Project.Entry is { } entry && Project.Sources.Concat(Sources).Any(source => source.Kind == "basic")
+        ? BasicFiles().FirstOrDefault(file => ProjectGlob.FileNames.Equals(file, Path.GetFullPath(entry, Project.Directory)))
+        : null;
 
     private List<TargetSourceFile> Expand(ProjectSource source)
     {

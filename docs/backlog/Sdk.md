@@ -200,11 +200,11 @@ and validation in VS Code.
 | `projects` | In a root file only: the folders of the repository's projects. |
 | `sdk` | The SDK's major version the project is written against ([versions](#versions-of-the-sdk)). |
 | `cpu` | The baseline the code must keep to. A target can raise it (`65c02` on an enhanced IIe), never lower it. |
-| `sources` | Files or globs. An entry can be an object with `path`, `dialect` and, later, `kind` ([languages](#languages)). |
+| `sources` | Files or globs. An entry can be an object with `path`, `dialect` and `kind` ([languages](#languages)). |
 | `steps` | Host-side build steps that run before assembly ([building](#building)). |
 | `defines` | Project-wide symbols, added to the SDK's own. |
 | `targets` | Named targets: `machine` (as Start Machine lists it), `environment`, and optionally `cpu`, `options` (the machine's launch options), `cards`, `defines`, `sources` added for this target only, `linkerConfiguration`, `memoryMap` overrides, `files` (data files put beside the program on its disk), `bootImage`, `image`, and `machineFile`, a [machine file](MachineFiles.md) the target's launches run on. |
-| `entry` | The entry point's label; defaults to the first byte the project's own sources emit, after the platform folders' code. |
+| `entry` | The entry point's label; defaults to the first byte the project's own sources emit, after the platform folders' code. Or a `basic` source, which the environment runs instead ([languages](#languages)). |
 
 A target's `machine` is a machine as the extension's catalog names it ([`machines.ts`](../../extension/src/machines.ts)),
 the same names Start Machine and machine files use: `apple1`, `apple2-iiplus`, `apple3`, `pet2001-basic2`, `pet4032`,
@@ -447,7 +447,8 @@ environment does not take fails naming it. [sdk/1/README.md](../../sdk/1/README.
 bare Apple-1's. The adventure's `apple1-wozmon` target plays Pirate Adventure's win under the debugger, and the test
 checks that its hex stores the bytes the launch loaded. `dos33` writes `<name>.dsk`: DOS 3.3 from the SDK's sources,
 `HELLO` (AppleSoft, or Integer BASIC on the II), the program as a B file, and the target's `files` as B files; a launch
-boots it in slot 6, after the saved machine's and the journal's media, and runs to the program's entry. It boots the II
+boots it in slot 6, after the saved machine's and the journal's media, and runs to the program's entry (for a BASIC
+entry, it stops at power-on). It boots the II
 Plus, the enhanced IIe, and the II with the Autostart ROM. The adventure's `apple2-dos` target loads `PIRATE.DAT` from
 its disk with `BLOAD`, printed through `COUT`, and plays both of Pirate Adventure's transcripts. `dfs` writes
 `<name>.ssd`, the program as a `*RUN` file with the target's `files` and a `!BOOT` that runs it, and a UEF tape of the
@@ -728,9 +729,9 @@ numbers, besides the `rc_mli` macro.
 
 ## Languages
 
-The first version builds assembly only. Source entries take a `kind` from the start (`asm` by default), so a later
-version can add `basic`. That version would build a BASIC program that BLOADs the routines the same project
-assembles, a common pattern of the time, with the BASIC file as the `entry`:
+The first version built assembly only. Source entries take a `kind` from the start (`asm` by default), and `basic`
+followed: a BASIC program that BLOADs the routines the same project assembles, a common pattern of the time, with the
+BASIC file as the `entry`:
 
 ```jsonc
 "sources": [
@@ -739,6 +740,17 @@ assembles, a common pattern of the time, with the BASIC file as the `entry`:
 ],
 "entry": "menu.applesoft.bas"
 ```
+
+As built on 2026-12-19, `dos33` takes `basic` sources: each is read as the machine's BASIC (Applesoft, or Integer BASIC
+on the Apple II), as `retrocore`'s BASIC tools read text (line numbers optional, labels, a pragma or a dialect extension
+that must name that BASIC; errors fail the build, warnings are not reported yet), and goes on the disk as an A or I file
+named for its file up to the first dot. With a BASIC `entry`, `HELLO` `RUN`s it, and a launch stops at power-on, or runs
+on from there, as the program starts only when BASIC calls it. The BASIC program finds the routines at the addresses the
+memory map gives (`sample/basic-menu` CALLs the load address, where `STARTUP` jumps on); the map does not yet keep the
+BASIC program's own room, its program, variables and strings from `$0801` up and down from HIMEM, which a large program
+or its strings can grow into the routines over, unwatched. The other environments refuse a `basic` source until each
+takes one; of them, `prodos` (BASIC.SYSTEM's `STARTUP`), `basic` on the Commodores, `level2`, `colorbasic` and
+`diskbasic`, and `dfs` have a BASIC of their own and a tokenizer in `Retrocore.Basic` to build on.
 
 Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 
@@ -839,7 +851,8 @@ media writers can go alongside them, each in its own change.
    building and testing one program on thirteen targets; on the Z80 machines, the TRS-80 under Level II, LDOS and
    TRSDOS 6 and CP/M on the Z80 machines, with `sample/portable-z80`; and on the Color Computer under Color BASIC and
    Disk BASIC, with `sample/portable-6809`.
-9. **BASIC sources**, which load routines the same project assembles.
+9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`
+   ([languages](#languages)), with `sample/basic-menu`; the other environments next.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
     ([Testing under emulation](#testing-under-emulation)); the memory guard reports the program's writes into what its

@@ -132,12 +132,16 @@ internal static partial class ProjectBuild
         RequireOneBlock(target, segments);
 
         int entry = FirstOwnAddress(target, result, files) ?? segments[0].Address;
-        if (target.Project.Entry is { } label)
+        if (target.Project.Entry is { } label && target.BasicEntry is null)
         {
+            // An entry that names a file is a BASIC source this target does not have, rather than a label.
             entry = result.Symbols.TryGetValue(label, out long value) && value >= 0 && value < Top(target)
                 ? (int)value
-                : throw new ProjectException(
-                    $"{target.Project.File}: target {target.Name}: the entry '{label}' is not an address the sources define.");
+                : File.Exists(Path.GetFullPath(label, target.Project.Directory))
+                    ? throw new ProjectException(
+                        $"{target.Project.File}: target {target.Name}: the entry '{label}' is a file, but not one of the target's basic sources.")
+                    : throw new ProjectException(
+                        $"{target.Project.File}: target {target.Name}: the entry '{label}' is not an address the sources define.");
         }
 
         string output = Path.Join(target.Project.Output, target.Name);

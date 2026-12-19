@@ -43,7 +43,7 @@ recorded on 2026-12-18 with:
 ### Fixes
 
 - **Headers included more than once:** each `machine.inc` and `environment.inc` is now assembled once a build, however
-  many sources include it, under `RC_MACHINE_INC` and `RC_ENVIRONMENT_INC`, as `<rc.inc>` includes them too. A
+  many sources include it, under `RC_MACHINE_INC` and `RC_ENVIRONMENT_INC`, as `<rc.inc>` may include them too. A
   second include failed on duplicate symbols before.
 
 - **TRS-80 `machine.inc` in `cpm`:** it now stops the build with an error that says it is not for `cpm`. On the

@@ -62,7 +62,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `machines/trs80/machine.inc` | the TRS-80s whose ROM is Level II: the Model I with Level II, the Model III and the Model 4 (not the 4P, whose boot ROM loads it from a disk), but not in `cpm`, whose Model 4 system pages the ROM out | the keyboard's matrix, the video RAM and the screen's size, and Level II's documented calls: the keyboard scan, display, printer, line input, key wait and delay |
 
 Each `machine.inc` and `environment.inc` is assembled once a build however many sources include it (`<rc.inc>`
-includes them too), and each header asserts the define of the targets it is for, so a header included for another
+may include them too), and each header asserts the define of the targets it is for, so a header included for another
 target fails at once with a message that names what it is for; the TRS-80's also stops in `cpm`, with a message that
 says so. Each entry a header writes itself inherits the documentation of the ROM source's label (`;; Inherit:`) and
 keeps the old names (`;; Also:`); a test checks that each is at its label's address.

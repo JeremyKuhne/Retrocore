@@ -11,8 +11,8 @@
 
 .ifndef RC_ENVIRONMENT_INC
 
-;; Set once a build has included the target's environment header, so it is assembled once however many sources, and
-;; `rc.inc`, include it.
+;; Set once a build has included the target's environment header, so its body is assembled once, however many sources
+;; and `rc.inc` include it.
 RC_ENVIRONMENT_INC = 1
 
 .assert .defined(RC_ENV_DOS33), "environment.inc for dos33 is for targets whose environment is dos33."

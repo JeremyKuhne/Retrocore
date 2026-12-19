@@ -8,8 +8,8 @@
 
 .ifndef RC_MACHINE_INC
 
-;; Set once a build has included the target's machine header, so it is assembled once however many sources, and
-;; `rc.inc`, include it.
+;; Set once a build has included the target's machine header, so its body is assembled once, however many sources
+;; and `rc.inc` include it.
 RC_MACHINE_INC = 1
 
 .assert .defined(RC_MACHINE_APPLE1), "machine.inc for the Apple-1 is for targets whose machine is an Apple-1."

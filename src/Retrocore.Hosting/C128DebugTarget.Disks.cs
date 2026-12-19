@@ -132,8 +132,7 @@ internal sealed partial class C128DebugTarget
                     id,
                     name,
                     "empty",
-                    $"Free: Add Card connects a 1571 or a 1541 as device {address}.",
-                    Actions: ["addCard"]);
+                    $"Free: a 1571 or a 1541 can be connected as device {address}.");
             }
         }
     }

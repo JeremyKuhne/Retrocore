@@ -67,7 +67,15 @@ internal sealed partial class C128DebugTarget
         string? dumps = directory ?? LaunchRoms.Folder(args, "RETROCORE_C128_ROMS", "c128-roms/extract");
         string? set = dumps is null ? null : DumpFolder(dumps);
         target.DriveRomDirectories = [args.String("driveRomDirectory"), dumps, set];
-        target.LaunchDisks(args);
+        try
+        {
+            target.LaunchDisks(args);
+        }
+        catch
+        {
+            target.Dispose();
+            throw;
+        }
 
         // The Z80's start-up, about a thousand cycles, to the 8502's reset entry, so a session starts where a 128
         // program runs: on the 8502, which the BIOS has handed the bus.

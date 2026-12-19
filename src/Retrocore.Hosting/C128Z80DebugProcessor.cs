@@ -123,6 +123,16 @@ internal sealed class C128Z80DebugProcessor : DebugProcessorBase, IBusTakingProc
     public ProcessorCycle OwnLastCycle => Z80.LastCycle;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Always the Z80's own map's: the 8502's differs where the BIOS and the colour RAM are, and at its port, and
+    ///   while the Z80 runs the 8502's map has the I/O or RAM at <c>$D000</c>, never the kernal.
+    ///  </para>
+    /// </remarks>
+    public Enum? AreaOf(in ProcessorCycle ownCycle, bool write) =>
+        _machine.Bus.Z80.Area((ushort)ownCycle.Address, write);
+
+    /// <inheritdoc/>
     public ulong Instructions { get; private set; }
 
     /// <inheritdoc/>

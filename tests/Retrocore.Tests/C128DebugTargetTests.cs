@@ -479,6 +479,48 @@ public sealed class C128DebugTargetTests
     }
 
     /// <summary>
+    ///  A data breakpoint on a bank sees the Z80's accesses where its own map sends them: its read of the BIOS at
+    ///  <c>$0005</c> of bank 0 is a read of the kernal chip at <c>$D005</c>, not of the I/O the 8502 has there.
+    /// </summary>
+    [TestMethod]
+    public void DataBreakpointSeesWhereTheZ80Reads()
+    {
+        string folder = Directory.CreateTempSubdirectory("c128z80").FullName;
+        try
+        {
+            string source = Path.Join(folder, "z80.asm");
+            File.WriteAllLines(source, [".cpu Z80", "Start:", "    ld a,[$0005]", "Loop:", "    jr Loop"]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "c128", ["sound"] = "off", ["source"] = source, ["bootSeconds"] = 0, ["stopOnEntry"] = true
+            });
+
+            JsonObject watch = client.Request("setDataBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(
+                    new JsonObject { ["dataId"] = "bank:io:D005:1", ["accessType"] = "read" },
+                    new JsonObject { ["dataId"] = "bank:kernal:D005:1", ["accessType"] = "read" })
+            });
+
+            (watch["breakpoints"] as JsonArray ?? []).Should().AllSatisfy(
+                breakpoint => breakpoint?["verified"]?.GetValue<bool>().Should().BeTrue());
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stopped = client.Event("stopped");
+            stopped.String("reason").Should().Be("data breakpoint");
+            stopped.String("description").Should().Contain("kernal").And.NotContain("io");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The launch's disks go in 1571s, or 1541s as diskModel asks, which the Machine view lists and the hardware
     ///  actions add and remove as the 64's; the Datasette and the drives report their media.
     /// </summary>
@@ -530,7 +572,7 @@ public sealed class C128DebugTargetTests
 
     /// <summary>
     ///  CP/M boots from its disk in a 1571, and a breakpoint on the Z80's thread at BDOS's entry, <c>$0005</c>, stops
-    ///  when the CCP calls BDOS.
+    ///  when CP/M calls BDOS.
     /// </summary>
     [TestMethod]
     public void BreakpointInCpmStops()
@@ -558,7 +600,7 @@ public sealed class C128DebugTargetTests
             // zero.
             for (int stops = 0; ; stops++)
             {
-                stops.Should().BeLessThan(20, "the CCP calls BDOS");
+                stops.Should().BeLessThan(20, "CP/M calls BDOS");
                 client.Request("continue", new() { ["threadId"] = 1 });
                 JsonObject stopped = client.Event("stopped");
                 stopped.String("reason").Should().Be("instruction breakpoint");

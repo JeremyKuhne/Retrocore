@@ -2396,9 +2396,10 @@ internal sealed partial class DebugSession
 
             // A stepped CPU that finished its instruction beside the one with the bus meets its own breakpoints there,
             // as at the end of a step on its own. Each is met once at that boundary, so it does not count again when
-            // the CPU goes on from there with the bus.
-            if (beside && !ReferenceEquals(Cpu, cpu)) { MetBeside(cpu); }
-            if (beside && !ReferenceEquals(Cpu, cpu) && Hit(cpu.ProgramCounter, cpu) is { } mine)
+            // the CPU goes on from there with the bus. A processor that runs beside the CPU meets only a new boundary:
+            // not one its interrupt's handler returns to, which it met before the interrupt was taken.
+            bool arrived = beside && !ReferenceEquals(Cpu, cpu) && (MetBeside(cpu) || cpu is not IBesideProcessor);
+            if (arrived && Hit(cpu.ProgramCounter, cpu) is { } mine)
             {
                 Stopped(mine, ThreadOf(cpu));
                 return;

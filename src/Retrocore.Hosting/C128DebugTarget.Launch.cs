@@ -66,8 +66,8 @@ internal sealed partial class C128DebugTarget
     }
 
     /// <summary>
-    ///  Runs the machine in emulated time, before a program loads, so the Z80 hands over and the kernal and BASIC
-    ///  set up their RAM, and on to an instruction boundary of the processor that then has the bus.
+    ///  Runs the machine in emulated time, before a program loads, so the kernal and BASIC set up their RAM, and on to
+    ///  an instruction boundary of the processor that then has the bus.
     /// </summary>
     /// <param name="seconds">The emulated seconds.</param>
     internal void Boot(double seconds)

@@ -7,7 +7,8 @@ using Retrocore.Assembler;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Assembles the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, the Z80 BIOS,
+///  Assembles the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, BASIC 7.0, <c>$4000-$AFFF</c>
+///  of 318018 and 318019, the Z80 BIOS,
 ///  <c>$D000-$DFFF</c> of the kernal chip (318020-03 and -05 alike), the screen editor, <c>$C000-$CFFF</c> of the kernal
 ///  chip, the kernal, <c>$E000-$FFFF</c> of the kernal chip, and the monitor, <c>$B000-$BFFF</c> of 318019.
 /// </summary>
@@ -22,6 +23,16 @@ internal static class C128SdkModules
     ///  The size of the Z80 BIOS, which the Z80 sees at <c>$0000</c>.
     /// </summary>
     internal const int Z80BiosSize = 0x1000;
+
+    /// <summary>
+    ///  Where BASIC starts, at the lower BASIC chip, 318018.
+    /// </summary>
+    internal const int BasicOrigin = 0x4000;
+
+    /// <summary>
+    ///  The size of BASIC: all of 318018 and the first 12K of 318019.
+    /// </summary>
+    internal const int BasicSize = 0x7000;
 
     /// <summary>
     ///  Where the monitor starts, the last 4K of 318019.
@@ -173,6 +184,36 @@ internal static class C128SdkModules
             || section.Size != KernalSize)
         {
             throw new InvalidDataException("The kernal's source must fill $E000-$FFFF.");
+        }
+
+        return section.Bytes.ToArray();
+    }
+
+    /// <summary>
+    ///  Assembles BASIC 7.0, <c>$4000-$AFFF</c>: 318018 and the first 12K of 318019.
+    /// </summary>
+    /// <param name="directory">The directory holding the sources.</param>
+    /// <param name="revision">The chips' revision, 2 or 4.</param>
+    /// <returns>The 28K image.</returns>
+    internal static byte[] AssembleBasic(string directory, int revision)
+    {
+        if (revision is not (2 or 4))
+        {
+            throw new ArgumentOutOfRangeException(nameof(revision), revision, "BASIC's revision is 2 or 4.");
+        }
+
+        Dictionary<string, long> symbols = new() { ["REVISION"] = revision };
+        AssemblyResult result = C64SdkModules.Assemble(
+            Path.Join(directory, "Basic7.asm"),
+            BasicOrigin,
+            BasicSize,
+            symbols);
+
+        if (result.Sections is not [AssemblySection section]
+            || section.Origin != BasicOrigin
+            || section.Size != BasicSize)
+        {
+            throw new InvalidDataException("BASIC's source must fill $4000-$AFFF.");
         }
 
         return section.Bytes.ToArray();

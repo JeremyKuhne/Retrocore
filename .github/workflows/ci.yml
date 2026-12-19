@@ -173,6 +173,14 @@ jobs:
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
 
+      # A BASIC program on the Color Computer 2's and 3's tapes and RS-DOS disks loads and calls the routine the
+      # project assembles.
+      - name: Build the Color Computer BASIC menu sample and play its transcript
+        working-directory: Retrocore/sample/basic-menu-coco
+        run: |
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+
       - name: Debug adapter tests
         run: |
           node tools/Test-Trs80Dap.mjs

@@ -96,4 +96,17 @@ public class RsDosDiskTests
         create = () => RsDosDisk.Create([("BIG", "", RsDosDisk.Data, false, new byte[(68 * 9 * 256) + 1])]);
         create.Should().Throw<InvalidOperationException>().WithMessage("BIG does not fit on the disk.");
     }
+
+    /// <summary>
+    ///  A BASIC program's file is SAVE's crunched form: <c>$FF</c>, the program's length, high byte first, then its
+    ///  bytes; a program shorter than its zero link is refused.
+    /// </summary>
+    [TestMethod]
+    public void BasicFileIsSavesCrunchedForm()
+    {
+        byte[] program = [.. Enumerable.Range(0, 300).Select(index => (byte)index)];
+        RsDosDisk.BasicFile(program).Should().Equal([0xFF, 0x01, 0x2C, .. program]);
+        Action file = () => RsDosDisk.BasicFile([0]);
+        file.Should().Throw<ArgumentException>();
+    }
 }

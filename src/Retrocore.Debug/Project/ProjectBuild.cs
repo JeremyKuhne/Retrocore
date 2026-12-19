@@ -131,7 +131,9 @@ internal static partial class ProjectBuild
 
         RequireOneBlock(target, segments);
 
-        int entry = FirstOwnAddress(target, result, files) ?? segments[0].Address;
+        // A program a BASIC entry calls has no entry of its own: its file's, which a call without an address takes,
+        // such as the Color Computer's EXEC after CLOADM, is its first byte, as for a USR or SYS to its load address.
+        int entry = target.BasicEntry is null ? FirstOwnAddress(target, result, files) ?? segments[0].Address : segments[0].Address;
         if (target.Project.Entry is { } label && target.BasicEntry is null)
         {
             // An entry that names a file is a BASIC source this target does not have, rather than a label.

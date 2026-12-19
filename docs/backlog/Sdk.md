@@ -52,7 +52,7 @@ and every ROM they run is an SDK source, the PET's 4040 and 2040 disk drives inc
 | `.incbin` | Inserts a file's bytes, from a resolver that reads binary files. |
 | The SDK's ROM sources | Every ROM of every machine except the PET's disk drives: the Apple-1's, the Apple II's and IIe's, the Apple III's boot ROM and SOS 1.3, the PET's BASIC, editor and Kernal, the BBC Micro's MOS, BASIC II and DNFS, the TRS-80s', the Color Computer's, the Atari's, all with labels and `;;` contracts in the [maintained style](../AssemblyStyle.md). |
 | Entries and equates files | Already most of a header: [`MonitorEntries.asm`](../../src/Retrocore.Machines.Apple2/Roms/System/MonitorEntries.asm), [`IIeEquates.asm`](../../src/Retrocore.Machines.Apple2/Roms/System/IIeEquates.asm), [`FirmwareEquates.asm`](../../src/Retrocore.Machines.Apple2/Roms/System/FirmwareEquates.asm), [`Apple3Equates.asm`](../../src/Retrocore.Machines.Apple3/Roms/Apple3Equates.asm), [`BfmEquates.asm`](../../src/Retrocore.Machines.Apple3/Roms/Sos/Kernel/BfmEquates.asm), [`PetEquates.asm`](../../src/Retrocore.Machines.Commodore/Roms/PetEquates.asm), [`MosEntries.asm`](../../src/Retrocore.Machines.Acorn/Roms/MosEntries.asm) and [`MosEquates.asm`](../../src/Retrocore.Machines.Acorn/Roms/MosEquates.asm). An entries file's names inherit the ROM's documentation and repeat its `Also:` names ([ConvertingSources.md](../ConvertingSources.md)). They ship in the host's `Sdk/` folder. |
-| Historical and deprecated names | `;; Also:` lets an old name assemble as an alias of the new one, and a `Deprecated:` section makes the editor warn at each use. The command-line build prints no deprecation warnings. |
+| Historical and deprecated names | `;; Also:` lets an old name assemble as an alias of the new one, and a `Deprecated:` section makes the editor and `retrocore build` warn at each use. |
 | [`SdkModules`](../../src/Retrocore.Hosting/SdkModules.cs) and the other SDK module classes | Assemble those sources in either host, the debug host or Retrocore Desktop (`Retrocore.Hosting`), and map them onto whatever ROM is running. |
 | [`SdkIndex`](../../src/Retrocore.Debug/Language/SdkIndex.cs) | The language server's analysis of every SDK source, behind hover, completion and go to definition. It is global: one `Sdk/` root, with no per-target view. |
 | A launch's `dos: "3.3"` | On the Apple II, builds DOS 3.3 from its SDK source and puts the program on a fresh disk as a B file with a `HELLO` that BRUNs it ([`Apple2DebugTarget.cs`](../../src/Retrocore.Hosting/Apple2DebugTarget.cs)). |
@@ -380,8 +380,9 @@ linker configuration: its five machines link by their maps. The run-time warning
 `retrocore.json`, runs its steps, assembles each target, and writes its output. It is the .NET tool's command, grown
 from the debug host's `--assemble`, which already takes a dialect, a CPU, an origin, a linker configuration and defines.
 The debugger builds through the same code, so CI and F5 always produce the same bytes. The command also prints each
-target's warnings, the assembler's and the static analyses'
-([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)); the deprecation warnings are still the editor's alone.
+target's warnings, the assembler's, the static analyses'
+([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)) and each use of a deprecated definition, as the editor
+shows them.
 A target the file gets wrong, such as one naming an environment its machine does not run, fails alone: the project's
 other targets still load, build with `--all`, and build or debug when named. A target whose machine the SDK has no
 memory map or machine header for yet builds with a `note:` line saying so, as it links at the machine's load address
@@ -749,8 +750,8 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
   shown to be safe.
 - **A removal or rename waits for the next major.** That major keeps the old name with the mechanisms the SDK's
   sources already use: `;; Also:` makes the old name assemble as an alias, and a `Deprecated:` section makes each use
-  a warning. Moving up is therefore a warning rather than a broken build. The editor warns today, and
-  `retrocore build` must warn too. A renamed `RC_` define is the exception: `Also:` does not reach `.ifdef`, so it
+  a warning. Moving up is therefore a warning rather than a broken build. The editor and `retrocore build` both
+  warn. A renamed `RC_` define is the exception: `Also:` does not reach `.ifdef`, so it
   gets the build switches' `.assert`.
 - **The tool and the extension ship the current and previous majors.** A project on the previous one builds, with a
   warning that names the next.
@@ -816,7 +817,9 @@ media writers can go alongside them, each in its own change.
    `dotnet tool restore` and `dotnet retrocore build --all` on Windows, macOS and Linux (`fresh-clone.yml`, run by
    hand).
 6. **Deprecation.** Deprecation warnings from `retrocore build`, and the previous-major support, needed before the
-   SDK's first breaking change.
+   SDK's first breaking change. As built on 2026-12-19: `retrocore build` warns at each use of a definition with a
+   `Deprecated:` section (rule `deprecated`, which `ignore=` turns off), through the editor's own check. The
+   previous-major support waits for a second major: until one exists there is nothing to build against.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
    Model III, 4 and 4P, and `cpm` on the Model 4, the Altair and the Apple II's SoftCard (as built under

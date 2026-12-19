@@ -467,7 +467,7 @@ internal static class MachineCatalog
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk"], [], [], []),
-        ["ti99-4a"] = new([], [], ["rpk", "bin"], []),
+        ["ti99-4a"] = new([], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
@@ -611,7 +611,13 @@ internal static class MachineCatalog
             }
             else
             {
-                string player = kind is "pet" or "vic20" or "c64" ? "the Datasette, with PLAY down" : "the cassette player";
+                string player = kind switch
+                {
+                    "pet" or "vic20" or "c64" => "the Datasette, with PLAY down",
+                    "ti99-4a" => "CS1, which plays it when the console first reads the tape",
+                    _ => "the cassette player",
+                };
+
                 choices.Add(new(StartKind.Tape, "A tape", $"Puts it in {player}", media.Tapes));
             }
         }

@@ -112,6 +112,7 @@ public sealed partial class DesktopStartMediaTests
         Choice("colecovision", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once");
         Choice("colecovision", StartKind.Cartridge).Detail.Should().NotContain("BASIC");
         Choice("atari800", StartKind.Cartridge).Detail.Should().Be("Plugs it into the left slot in place of BASIC");
+        Choice("ti99-4a", StartKind.Tape).Detail.Should().Be("Puts it in CS1, which plays it when the console first reads the tape");
         Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it in the cartridge port: a standard .rpk, or a ROM image of up to 8 KB at >6000");
         Choice("alto", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
         JsonObject alto = MachineCatalog.Configuration(Machine("alto"), StartKind.Disk, "diags.dsk");
@@ -361,6 +362,7 @@ public sealed partial class DesktopStartMediaTests
                 "lisa" => LisaDebugTargetTests.RomFolder(),
                 "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
                 "adam" => AdamDebugTargetTests.RomFolder(),
+                "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
                 _ => null
             };
 

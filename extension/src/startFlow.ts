@@ -119,7 +119,9 @@ export function runChoices(machine: Machine): RunChoice[] {
 
     if (machine.tapeFormats.length !== 0) {
         const commodore = ["pet", "vic20", "c64"].includes(machine.configuration.machine);
-        const player = commodore ? "the Datasette, with PLAY down" : "the cassette player";
+        const player = commodore ? "the Datasette, with PLAY down"
+            : machine.configuration.machine === "ti99-4a" ? "CS1, which plays it when the console first reads the tape"
+            : "the cassette player";
         choices.push(machine.configuration.machine === "adam"
             ? {
                 kind: "tape",

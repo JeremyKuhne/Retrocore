@@ -29,9 +29,6 @@ internal static partial class LanguageHost
         server.OnRequest("retrocore/libraries/list", parameters => MediaLibraries.List(parameters ?? []));
         server.OnRequest("retrocore/libraries/images", parameters => MediaLibraries.Images(parameters ?? []));
 
-        // A machine's unsaved media copied beside its file, as its debug session ends.
-        server.OnRequest("retrocore/machines/mirror", parameters => UnsavedMirror.Request(parameters ?? []));
-
         // The roaming settings, which own the media history's settings; the extension's Drives view writes them here.
         string settings = RetrocorePlaces.Current.Settings;
         server.OnRequest("retrocore/settings/get", (JsonObject? _) => (JsonNode?)SharedSettings.Describe(settings));

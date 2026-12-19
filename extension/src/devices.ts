@@ -22,7 +22,7 @@ import { bankDetail, type MemoryBank } from "./memory";
 import { languageRequest } from "./languageClient";
 import { MediaHistorySettings, minimumHistorySize, type HistorySettings } from "./historySettings";
 import { libraryPicks, openFilePick, type LibraryImage, type LibraryPick } from "./libraryImages";
-import { fallbackMediaFolder, inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "./machineMedia";
+import { fallbackMediaFolder, inMediaFolder, machineFileOf, mediaFolder, saveTarget } from "./machineMedia";
 import {
     historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, totalWords, versionContext,
     versionDescription, versionLabel, versionTooltip, damagedContext, damagedDescription, damagedTooltip, historyRows,
@@ -954,13 +954,6 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const recoveryId = typeof ended.configuration.recoveryId === "string" ? ended.configuration.recoveryId : undefined;
         const machineFile = machineFileOf(ended.configuration, ended.workspaceFolder?.uri.fsPath);
         const saveAs = "Save as Machine…";
-        // A machine file's unsaved media are copied beside it, once its session lets go of its journal; why they
-        // could not be, for a reason the person can act on, is said. With the language server turned off
-        // (retrocore.languageServer.enabled), none are.
-        if (machineFile !== undefined && vscode.workspace.getConfiguration("retrocore").get<boolean>("languageServer.enabled", true)) {
-            void mirrorAfterStop(machineFile, languageRequest)
-                .then(problem => problem === undefined ? undefined : vscode.window.showWarningMessage(`Retrocore: ${problem}`));
-        }
         if (kept.length + lost.length > 0) {
             const message = stoppedMessage(machine, kept, lost, unsavedTapes(devices));
             // The kept disks are the off machine's now: saved there, shown in its Drives view, or let go. A recent quick
@@ -980,11 +973,6 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         void refresh(active?.id === ended.id ? undefined : active);
     }));
 
-    // A recovery decision's answer, its problem said: why the machine's unsaved media were not copied beside it.
-    const said = <T extends { problem?: string }>(answer: T): T => {
-        if (answer.problem !== undefined) void vscode.window.showWarningMessage(`Retrocore: ${answer.problem}`);
-        return answer;
-    };
     // The folder a machine's own media of a kind go in by default: its Disks or Tapes, for a machine file that is not
     // a recent quick start, whose folder is in local data, out of the person's sight.
     const ownFolder = async (machineFile: string | undefined, medium: "disk" | "tape" | "cartridge"): Promise<string | undefined> => {
@@ -1037,8 +1025,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     async () => (await languageRequest<{ journals: { disks: string[]; tapes?: number; revision: string }[] }>(
                         "retrocore/recovery/list", { id: recoveryId })).journals[0],
                     async (disks, tapes) => await ask(discardKeptQuestion(machine, disks, tapes)) === "Discard",
-                    async revision => said(await languageRequest<{ outcome?: string; problem?: string }>("retrocore/recovery/resolve",
-                        { id: recoveryId, action: "discard", revision })));
+                    async revision => await languageRequest<{ outcome?: string }>("retrocore/recovery/resolve",
+                        { id: recoveryId, action: "discard", revision }));
                 if (outcome === "kept") return;
                 if (outcome === "none") void vscode.window.showInformationMessage(`Retrocore: No unsaved ${what} to discard for ${machine}, or it is currently running.`);
             } catch (error) {
@@ -1113,7 +1101,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     }
                     if (choice !== "Discard") {
                         try {
-                            said(await languageRequest<{ problem?: string }>("retrocore/recovery/resolve", { id: journal.id, action: "recover" }));
+                            await languageRequest("retrocore/recovery/resolve", { id: journal.id, action: "recover" });
                         } catch (error) {
                             void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
                             return;

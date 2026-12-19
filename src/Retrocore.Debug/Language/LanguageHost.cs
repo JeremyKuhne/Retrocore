@@ -197,14 +197,7 @@ internal static partial class LanguageHost
             ["journals"] = RecoveryJournal.Unclean(parameters)
         });
 
-        server.OnRequest("retrocore/recovery/resolve", parameters =>
-        {
-            // The journal decided for is copied beside its machine file, as a clean stop's is; why it was not, when a
-            // person can act on it, is the answer's problem.
-            JsonObject answer = RecoveryJournal.Resolve(parameters ?? []);
-            if (UnsavedMirror.AfterResolve(parameters?.String("id")) is { } failed) { answer["problem"] = failed; }
-            return answer;
-        });
+        server.OnRequest("retrocore/recovery/resolve", parameters => RecoveryJournal.Resolve(parameters ?? []));
 
         // Where Retrocore keeps its files on this PC, which the extension asks for rather than working them out.
         server.OnRequest("retrocore/places", (JsonObject? _) => (JsonNode?)RetrocorePlaces.Current.Describe());

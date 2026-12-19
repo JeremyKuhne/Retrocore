@@ -299,13 +299,13 @@ settings' machines are not carried over ([decided 2026-12-14](MachineFiles.md#de
 [sixth phase](MachineFiles.md#phases) describes it: the file it is given (the file association's open command), else
 the one it showed last, set up through `MachineFileStart` with its recovery journal; Start Machine, Switch Machine and
 `--machine` make recent quick starts; machines left with kept media are set aside (local data's `desktop.json`); the
-`Unsaved\` mirror after a clean stop and as it closes; the pane's **Machines** section, with stars, **Show This
+pane's **Machines** section, with stars, **Show This
 Machine**, **Open Machine File...** and **Save as Machine...**, the star also on the machine's row; the media history's
 settings in the Settings view; Save As and Record starting in the machine's `Disks\` and `Tapes\`; and, on Windows,
 the published app's association of `.retrocore` for the user. Not here yet: the
 association on Linux and macOS, which comes with their packages ([phase 4](#phase-4-linux-and-macos)); inserting from
-a library, machine files' [fifth phase](MachineFiles.md#phases); `mirrorUnsaved` and the data folders' locations,
-which only `settings.json` and `locations.json` set; and the window's title, which still names the model rather than
+a library, machine files' [fifth phase](MachineFiles.md#phases); the data folders' locations, which only
+`locations.json` sets; and the window's title, which still names the model rather than
 the machine.
 
 **Machine Library, 2026-12-16.** The pane's Machines section became a view of its own, the **Machine Library**, which

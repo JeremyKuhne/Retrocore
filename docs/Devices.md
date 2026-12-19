@@ -481,26 +481,10 @@ when it is a file in one, relative when the two are in one git repository, and b
 an image in a library writes its new hash into the file, though nothing else changed. A machine saved from a launch's
 (**Save as Machine...**) refers to its images in the same ways.
 
-A machine file's unsaved media are also copied beside it, into its `Unsaved` folder
-([UnsavedMirror.cs](../src/Retrocore.Hosting/UnsavedMirror.cs)), so a backup or copy of the machine's folder has them:
-the snapshots its journal names, each named for its drive and image with its image's extension where the snapshot is an
-image file (`disk1 game.woz`), and `unsaved.json`, the journal's entries, each with its copy's SHA-256, the machine's
-id, the PC that wrote it, the journal's revision, the copy the journal came from, and each image's reference as the
-machine file would give it. The language server copies them when a host says a machine file's session ended
-(`retrocore/machines/mirror`, which the extension sends as the session ends unless its language server is turned off,
-showing why when the copy was left for a reason the person can act on), after the off machine changes the machine, and
-after a crashed session is recovered or discarded; Retrocore Desktop copies its machine's after a clean stop, a change
-while off, a recovery decision or a discard, when it shows another machine, and as it closes, which waits for the copy;
-only once the session ended cleanly, and never for a machine in a git repository, one whose folder holds another machine
-file, a quick start, or when `settings.json`'s `media.mirrorUnsaved` is false or the file cannot be read. A journal that
-keeps nothing leaves no `Unsaved` folder, or a copy that names nothing where there was one. On another PC that keeps no
-unsaved media of its own for the machine, or only those the copy came from, the launch, or the off machine, makes the
-journal from the copy once all its files have arrived as their hashes say, each image found by its reference, and the
-machine starts with its media changed; a copy of nothing lets that PC's go. Until a PC takes another PC's copy, it never
-replaces it, and one whose journal keeps unsaved media the copy did not come from says so; a copy taken is not copied
-back until the journal changes. A copy this PC wrote or took before it set the machine's journal aside as unreadable is
-kept, and said, until the set-aside journal is removed; so is an `Unsaved` folder that is not the machine's copy or
-whose `unsaved.json` cannot be read.
+A machine file's unsaved media stay in its recovery journal, in this PC's local data: saving a disk or tape is what
+puts its changes where a backup of the machine's folder, or another PC, sees them. Earlier versions copied them into an
+`Unsaved` folder beside the machine file; that folder is no longer written or read, and one already there is left as it
+is, for the person to remove.
 
 The periodic checkpoint starts capture at its timer tick (every 30 seconds by default) without waiting for a drive
 to stop writing. A snapshot of a writing drive is marked `midWrite` in the journal. This is a target for starting
@@ -523,9 +507,8 @@ machine file it was launched from or null, when the session started, when its di
 off and stops offering them; `discard` removes the journal and the snapshots it names. Either is refused while a session
 has the journal. Each journal listed also has a `revision`, and `retrocore/recovery/list` given `{ id }` answers for
 that journal alone, however its session ended; a discard given the `revision` it asked about lets nothing go and answers
-`{ outcome: "changed" }` once the journal has changed since, as when the machine ran again. A journal decided for that
-names its machine file is then copied into the machine's `Unsaved` folder, and the answer's `problem` says why it was
-not, when a person can act on it.
+`{ outcome: "changed" }` once the journal has changed since, as when the machine ran again. Deciding changes only the
+journal in local data.
 
 ### Libraries
 

@@ -11,9 +11,7 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  What the hosts share in the roaming <c>settings.json</c> (<see cref="RetrocorePlaces.Settings"/>): the machines
 ///  starred, by id, under <c>machines</c>; the media history's settings under <c>media.history</c>, which this file
-///  owns, as Retrocore Desktop's options and the VS Code extension's Drives view both write them here; and
-///  <c>media.mirrorUnsaved</c>, whether a machine's unsaved media are copied beside its machine file
-///  (<see cref="UnsavedMirror"/>), which is on when not given.
+///  owns, as Retrocore Desktop's options and the VS Code extension's Drives view both write them here.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -25,7 +23,7 @@ namespace Retrocore.Hosting;
 ///  <code>
 ///   {
 ///     "machines": { "starred": [ "0b7f…" ] },
-///     "media": { "history": { "enabled": true, "size": 1024 }, "mirrorUnsaved": true },
+///     "media": { "history": { "enabled": true, "size": 1024 } },
 ///     "desktop": { … }
 ///   }
 ///  </code>
@@ -98,36 +96,11 @@ internal static class SharedSettings
     });
 
     /// <summary>
-    ///  Gets whether a machine's unsaved media are copied into its <c>Unsaved\</c> folder: <c>media.mirrorUnsaved</c>,
-    ///  true when the file does not give it as false.
-    /// </summary>
-    /// <param name="path">The settings file.</param>
-    /// <returns>
-    ///  Whether they are, or null when the file is there but cannot be read, after a moment for one being replaced, as
-    ///  it may say false.
-    /// </returns>
-    internal static bool? MirrorUnsaved(string path)
-    {
-        JsonObject? settings = Read(path);
-        for (int attempt = 0; settings is null && File.Exists(path) && attempt < 3; attempt++)
-        {
-            Thread.Sleep(100);
-            settings = Read(path);
-        }
-
-        if (settings is null) { return File.Exists(path) ? null : true; }
-        return !(settings["media"] is JsonObject media
-            && media["mirrorUnsaved"] is JsonValue value
-            && value.TryGetValue(out bool on)
-            && !on);
-    }
-
-    /// <summary>
     ///  Answers the language server's <c>retrocore/settings/get</c>: the media history's settings the file holds.
     /// </summary>
     /// <param name="path">The settings file.</param>
     /// <returns>
-    ///  <c>settings</c>, the file; <c>media</c>, <c>{ history: { enabled, size }, mirrorUnsaved }</c>, each left out when
+    ///  <c>settings</c>, the file; <c>media</c>, <c>{ history: { enabled, size } }</c>, each left out when
     ///  the file does not give it, or gives what the setting cannot be (a size under 16 megabytes); and <c>error</c>
     ///  when the file is there but cannot be read as a JSON object.
     /// </returns>
@@ -155,13 +128,6 @@ internal static class SharedSettings
             return answer;
         }
 
-        if (root["media"] is JsonObject mirroring
-            && mirroring["mirrorUnsaved"] is JsonValue mirror
-            && mirror.TryGetValue(out bool mirrored))
-        {
-            mediaAnswer["mirrorUnsaved"] = mirrored;
-        }
-
         if (root["media"] is JsonObject media && media["history"] is JsonObject given)
         {
             if (given["enabled"] is JsonValue enabled && enabled.TryGetValue(out bool on)) { history["enabled"] = on; }
@@ -179,9 +145,7 @@ internal static class SharedSettings
     ///  everything else the file holds, and only when they differ from what it holds.
     /// </summary>
     /// <param name="path">The settings file.</param>
-    /// <param name="args">
-    ///  <c>{ media: { history: { enabled, size }, mirrorUnsaved } }</c>, any setting left out to keep it.
-    /// </param>
+    /// <param name="args"><c>{ media: { history: { enabled, size } } }</c>, any setting left out to keep it.</param>
     /// <returns>What <see cref="Describe"/> answers after the write.</returns>
     /// <exception cref="ArgumentException">A setting given is not what it can be.</exception>
     /// <exception cref="InvalidDataException">
@@ -194,14 +158,6 @@ internal static class SharedSettings
         JsonObject? given = args["media"] is JsonObject media ? media["history"] as JsonObject : null;
         bool? enabled = null;
         int? size = null;
-        bool? mirror = null;
-        if (args["media"] is JsonObject mirroring && mirroring["mirrorUnsaved"] is { } mirrorUnsaved)
-        {
-            mirror = mirrorUnsaved is JsonValue value && value.TryGetValue(out bool flag)
-                ? flag
-                : throw new ArgumentException("media.mirrorUnsaved must be true or false.");
-        }
-
         if (given?["enabled"] is { } on)
         {
             enabled = on is JsonValue value && value.TryGetValue(out bool flag)
@@ -217,7 +173,7 @@ internal static class SharedSettings
                     $"media.history.size must be a whole number of megabytes, at least {MinimumSize}.");
         }
 
-        if (enabled is not null || size is not null || mirror is not null)
+        if (enabled is not null || size is not null)
         {
             Change(path, root =>
             {
@@ -228,15 +184,6 @@ internal static class SharedSettings
                 }
 
                 bool changed = false;
-                if (mirror is { } copies
-                    && !(media["mirrorUnsaved"] is JsonValue before && before.TryGetValue(out bool mirrored) && mirrored == copies))
-                {
-                    media["mirrorUnsaved"] = copies;
-                    changed = true;
-                }
-
-                if (enabled is null && size is null) { return changed; }
-
                 if (media["history"] is not JsonObject history)
                 {
                     history = [];

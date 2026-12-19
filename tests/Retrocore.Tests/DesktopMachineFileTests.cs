@@ -45,7 +45,7 @@ public sealed class DesktopMachineFileTests
 
     /// <summary>
     ///  A machine made in VS Code, in a data folder, whose debug session changed its disk and ended, opens in the app
-    ///  with the disk in its drive, changed, and runs with it; stopped, the app copies its unsaved media beside its file.
+    ///  with the disk in its drive, changed, and runs with it; stopped, its unsaved media stay in its recovery journal.
     /// </summary>
     [TestMethod]
     public void AMachineMadeInVsCodeRunsInTheDesktopWithItsUnsavedMedia()
@@ -79,14 +79,12 @@ public sealed class DesktopMachineFileTests
             session.Start();
             Media(State(session)).WriteProtected.Should().BeTrue("the machine runs with the disk as VS Code left it");
             session.Stop();
-            session.WaitForMirrors(TimeSpan.FromSeconds(30)).Should().BeTrue();
             session.TakeOutputNotes().Should().BeEmpty();
-            File.Exists(Path.Join(Path.GetDirectoryName(path), UnsavedMirror.FolderName, UnsavedMirror.FileName))
-                .Should().BeTrue("a clean stop copies the unsaved media beside the machine file, before the app closes");
         }
 
-        string unsaved = Path.Join(Path.GetDirectoryName(path), UnsavedMirror.FolderName, UnsavedMirror.FileName);
-        (Read(unsaved)["disks"] as JsonArray ?? []).Select(disk => disk?["drive"]?.GetValue<string>()).Should().Equal(Drive);
+        Directory.Exists(Path.Join(Path.GetDirectoryName(path), "Unsaved")).Should().BeFalse("unsaved media stay in local data");
+        string journal = Path.Join(RecoveryJournal.Root, MachineFile.Read(path).Id, "journal.json");
+        (Read(journal)["disks"] as JsonArray ?? []).Select(disk => disk?["drive"]?.GetValue<string>()).Should().Equal(Drive);
         user.Machines.MachineFile.Should().Be(path, "the app shows the machine it opened the next time it starts");
     }
 
@@ -117,7 +115,6 @@ public sealed class DesktopMachineFileTests
             session.Stop();
         }
 
-        File.Exists(Path.Join(Path.GetDirectoryName(path), UnsavedMirror.FolderName)).Should().BeFalse("a quick start, in local data, is not copied");
         using DapTestClient client = new();
         client.Request("initialize", Speaking());
         client.Request("launch", new JsonObject { ["machineFile"] = path, ["stopOnEntry"] = true });
@@ -159,41 +156,6 @@ public sealed class DesktopMachineFileTests
         MediaState media = Media(tpdd);
         media.Label.Should().Be(image);
         media.Format.Should().Be(extension.ToUpperInvariant());
-    }
-
-    /// <summary>
-    ///  A machine's folder copied to another PC, which has no journal for it, opens in the app there with the unsaved
-    ///  media its folder brings, changed.
-    /// </summary>
-    [TestMethod]
-    public void ACopiedMachineOpensInTheDesktopWithItsUnsavedMedia()
-    {
-        DesktopUser first = DesktopUser.In(s_root);
-        string woz = Woz("copied.woz");
-        string path = DataFolderMachine(first, "Shared", woz);
-        string id = MachineFile.Read(path).Id;
-        using (MachineSession session = Open(first, path))
-        {
-            session.Start();
-            session.Device(Drive, "writeProtect", new JsonObject { ["writeProtected"] = true });
-            session.Stop();
-        }
-
-        // The app closing waited for the copy.
-        string folder = Path.GetDirectoryName(path) ?? throw new InvalidOperationException("No folder.");
-        File.Exists(Path.Join(folder, UnsavedMirror.FolderName, UnsavedMirror.FileName)).Should().BeTrue();
-
-        // Another PC: a user of its own, with the machine's folder, and no journal for it.
-        DesktopUser second = DesktopUser.In(s_root);
-        string copied = Path.Join(s_root, $"copied-{Guid.NewGuid():N}", "Shared");
-        Copy(folder, copied);
-        Directory.Delete(RecoveryJournal.FolderFor(id), recursive: true);
-
-        using MachineSession other = Open(second, Path.Join(copied, Path.GetFileName(path)));
-        other.Problems.Should().Contain(problem => problem.Contains("taken from its Unsaved folder", StringComparison.Ordinal));
-        DeviceState state = State(other);
-        Media(state).Changed.Should().BeTrue("the copy's media are this PC's journal's now");
-        Media(state).WriteProtected.Should().BeTrue();
     }
 
     /// <summary>
@@ -306,10 +268,6 @@ public sealed class DesktopMachineFileTests
         (list["recent"] as JsonArray ?? []).Should().BeEmpty();
         (list["dataFolders"] as JsonArray ?? []).OfType<JsonObject>().SelectMany(folder => folder["machines"] as JsonArray ?? [])
             .Select(entry => entry?["path"]?.GetValue<string>()).Should().Contain(moved);
-
-        session.WaitForMirrors(TimeSpan.FromSeconds(30)).Should().BeTrue();
-        File.Exists(Path.Join(Path.GetDirectoryName(moved), UnsavedMirror.FolderName, UnsavedMirror.FileName))
-            .Should().BeTrue("a data folder's machine copies its unsaved media beside its file");
     }
 
     /// <summary>
@@ -496,16 +454,6 @@ public sealed class DesktopMachineFileTests
         string path = Path.Join(s_root, $"{Path.GetFileNameWithoutExtension(name)}-{Guid.NewGuid():N}.woz");
         File.WriteAllBytes(path, disk.Export());
         return path;
-    }
-
-    private static void Copy(string from, string to)
-    {
-        foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
-        {
-            string target = Path.Join(to, Path.GetRelativePath(from, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target) ?? to);
-            File.Copy(file, target);
-        }
     }
 
     private static JsonObject Read(string path) =>

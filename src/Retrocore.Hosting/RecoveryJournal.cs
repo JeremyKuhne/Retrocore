@@ -46,18 +46,11 @@ internal sealed partial class RecoveryJournal
     // A journal being set aside, until all of it is in; one the next open finds was interrupted, and it finishes.
     private const string PendingAside = "Unreadable-pending";
 
-    // A set-aside folder's time, to the tick, as the "when" it is compared with in shared.json is: one only to the
-    // millisecond could read as before a copy written in the same millisecond. Older folders have milliseconds only.
+    // A set-aside folder's time, to the tick, so two set aside close together are named apart.
     private const string AsideTime = "yyyyMMddHHmmssfffffff";
-    private static readonly string[] s_asideTimes = [AsideTime, "yyyyMMddHHmmssfff"];
 
     private const string JournalFile = "journal.json";
 
-    // The Unsaved copy this PC last wrote or took for the machine (UnsavedMirror).
-    private const string SharedFile = "shared.json";
-
-    // What a journal taken from an Unsaved copy names it by, until the next session commits.
-    private const string TakenKey = "taken";
     private const string MediaFolder = "Media";
 
     private readonly string _folder;
@@ -180,10 +173,6 @@ internal sealed partial class RecoveryJournal
         try
         {
             RecoveryJournal opened = Read(folder, held, id, problems);
-
-            // A journal taken from an Unsaved copy whose take ended before it kept so is kept so now, before a commit
-            // writes the journal without the copy it names.
-            KeepTaken(folder, id);
             opened._claimed = claim;
             opened._name = name;
             opened._machineFile = machineFile;

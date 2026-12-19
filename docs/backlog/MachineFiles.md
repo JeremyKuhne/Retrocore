@@ -7,8 +7,8 @@ state, so VS Code and Retrocore Desktop open the same machines, and users can se
 [decisions](#decisions-agreed-2026-11-14) were agreed on 2026-11-14. Reviewed against the code on 2026-12-10 and
 [revised](#revised-2026-12-10), after [saving media back to images](MediaPersistence.md) built its phases 1 to 5
 and Retrocore Desktop became the standalone emulator. [Phases](#phases) 1 to 6 are built (below); phase 7, ROM
-libraries, is not. The [`Unsaved\` mirror](#the-unsaved-mirror) built in phase 4 is to be removed, as decided on
-2026-12-16 ([the media plan](MediaPersistence.md#simplified-2026-12-16)); it is still on main. The media plan's sixth
+libraries, is not. The [`Unsaved\` mirror](#the-unsaved-mirror) built in phase 4 is removed, as decided on
+2026-12-16 ([the media plan](MediaPersistence.md#simplified-2026-12-16)). The media plan's sixth
 phase is this plan's
 [fourth](#phases). The review's [questions were decided](#decided-2026-12-11) on 2026-12-11: phase 1 now follows
 Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retired, which was done on
@@ -87,7 +87,6 @@ Documents\Retrocore\
       Apple IIe for Work.machine.retrocore     the machine; open it in VS Code or Retrocore Desktop
       Disks\                                   disks the machine made: blanks, a dos launch's disk, Save As by default
       Tapes\                                   its recordings
-      Unsaved\                                 a copy of its unsaved media after a clean stop, for backup
       Snapshots\                               later: whole-machine snapshots
     TRS-80 Model I with NEWDOS\
       TRS-80 Model I with NEWDOS.machine.retrocore
@@ -101,8 +100,7 @@ Documents\Retrocore\
 ```
 
 - **Everything in a data folder is a file a person can open.** Machines are JSON; disks and tapes are ordinary `.woz`,
-  `.po`, `.dsk`, `.cas` and `.wav` images, but for `Unsaved\`, which holds the journal's own snapshots
-  ([below](#the-unsaved-mirror)). A drive that serves a folder, as the Model 100's Portable Disk Drive does, refers to
+  `.po`, `.dsk`, `.cas` and `.wav` images. Unsaved changes stay in the recovery journal in local data. A drive that serves a folder, as the Model 100's Portable Disk Drive does, refers to
   the folder as a disk refers to its image, and has nothing unsaved, as it writes the folder's files directly. Stores no
   one browses (the history's chunks, indexes) are in local data only.
 - **One folder per machine**, with the machine file inside, named as the folder is. Copying, zipping, backing up or
@@ -115,94 +113,13 @@ Documents\Retrocore\
 
 ### The `Unsaved\` mirror
 
-To be removed: decided on 2026-12-16 ([the media plan](MediaPersistence.md#simplified-2026-12-16)), unsaved media is to
-live only in the recovery journal in local data. This section describes the mirror as built.
-
-What a machine changed and did not save is kept in its recovery journal in local data ([the media
-plan](MediaPersistence.md#the-recovery-journal)), as built: `Recovery\<id>\`, with `session.json`, numbered snapshots in
-`Media\` that are never rewritten, and `journal.json`, which names each disk's latest snapshot with its drive, image,
-baseline and codec. After a clean stop the language server or Retrocore Desktop, not the stopping session, copies the
-snapshots `journal.json` names into `Unsaved\`, and writes `unsaved.json` beside them: the same entries, with the
-machine's id, the PC that wrote it, the journal's revision and each copy's SHA-256. So a backup of the machine's folder
-has them.
-- The copy does not open the journal. `RecoveryJournal.Open` holds `journal.lock` unshared even when it does not
-  claim the journal, and a launch that cannot take the lock within a moment keeps no journal, which a long copy of
-  large snapshots could cause. Instead, as snapshots are never rewritten, the copy reads `journal.json` without the
-  lock, copies what it names, and reads `journal.json` again; a commit meanwhile, or a snapshot removed after one,
-  starts it over.
-- The snapshots stay in the journal's formats. Most are ordinary images (WOZ2, 2MG, DMK, G64, ATR, CAS, UEF, TAP, WAV,
-  the TPDD's `.pdd1` and `.pdd2`, the Altair's raw disk), though the journal names every file but its WOZ2, 2MG, G64 and
-  TAP snapshots by the snapshot's kind (`.atari-disk`, `.acorn-tape`, `.altair-dsk`), so the mirror gives each its
-  image's extension. Some media have no lossless standard format and use Retrocore's own: the Apple-1's and the Model
-  100's half cycles, and the Commodores' tape pulses. `unsaved.json` names each one's kind.
-- A copy is written beside the old one and then replaces it, so a mirror is never half one stop's and half another's.
-- On a PC whose journal keeps no unsaved media for the machine, the mirror is its unsaved state: starting the machine
-  makes a journal from it, under the machine's id, before the session claims it.
-- A machine inside a git repository is not mirrored, so running it never changes the repository; nor is one whose folder
-  holds another machine file, as the folder is not its own; nor, by `media.mirrorUnsaved`, or a `settings.json` that
-  cannot be read, is any machine.
-
-#### Whose a copy is, and what a crash leaves
-
-As built ([`UnsavedMirror`](../../src/Retrocore.Hosting/UnsavedMirror.cs)). The rule every step keeps: **a PC's
-unsaved media are always whole in at least one place it reads, its journal or a copy it has not taken, and a step
-that cannot tell which is left undone and said, never guessed.** No clock decides; each PC keeps, beside its journal,
-`pc.json`'s id in local data and `shared.json`: the revision of the copy it last wrote or took, the revision of its
-journal then, and when, by its own clock.
-
-- **Whose:** a copy is another PC's not yet taken (*pending*) when its `writer` is another PC and its `revision` is
-  not `shared.json`'s. A pending copy is never replaced or removed by this PC. A copy is *current* when it is of the
-  journal as it is, or is the one `shared.json` names while the journal is still at `shared.json`'s journal revision;
-  a current copy is not written again.
-- **Taking in:** a launch takes a pending copy whole, as each file's SHA-256 says, when this PC's journal keeps no
-  disks, or is still at `shared.json`'s journal revision and the copy's `base` is `shared.json`'s copy (the other PC
-  took this PC's copy and went on). Anything else is left and said. The decision is checked again under
-  `journal.lock`, so a session that took the journal meanwhile wins.
-
-What is on disk if the process dies right after each step, and what comes next. A copy's files and `unsaved.json`
-are flushed to the disk before it replaces the old one, as the journal's are, so a power cut leaves one or the other.
-
-| Step | Left on disk | Then |
-| --- | --- | --- |
-| Mirror: copy into `Unsaved.<guid>.writing` | `Unsaved` as it was, and a folder nothing reads | the next stop copies again |
-| Mirror: move `Unsaved` to `Unsaved.<guid>.old` | no `Unsaved`; the old copy, this PC's own or taken, in `.old` | the next stop writes a new one, one naming nothing when the journal keeps nothing; `.old` is left |
-| Mirror: `.old` was not what was seen (a sync meanwhile), before it is moved back | another PC's copy in `.old` only | a known limit, below |
-| Mirror: move `.writing` to `Unsaved` | the new copy, a leftover `.old`, `shared.json` as before | the copy is of the journal, so current; another PC takes it as usual |
-| Mirror: write `shared.json` | as intended | |
-| Take: write the snapshots into `Media\` | snapshots no journal names | the copy is still pending; the next launch takes it again |
-| Take: write a clean `session.json` | the session ended cleanly, the journal as it was | the next launch takes the copy again |
-| Take: move the new `journal.json` in, naming the copy it was taken from | the journal holds the copy's media; `shared.json` as before | the next launch, or the session that opens the journal, finds the journal names the pending copy and keeps that it was taken |
-| Take: write `shared.json` | as intended, the replaced journal's snapshots perhaps not yet removed | snapshots no journal names are left |
-
-A take that fails before its journal is in leaves the journal as it was; one whose `shared.json` cannot be written
-after is kept by the next launch or open, as after a crash. A launch leaves the copy, and says why, while a session has
-the journal, while a crashed session's media are offered, or when the journal changed under the lock.
-
-Concurrency:
-
-- In one process, one mirror or take of a machine at a time.
-- A take holds `journal.lock`; a mirror does not, so a launch is never kept waiting on a long copy, and instead reads
-  `journal.json` before and after copying and starts over when it changed.
-- A mirror writes `shared.json` only while the journal is still at the revision it copied.
-- A copy that syncs in while a mirror replaces `Unsaved` is caught when the old folder, once moved aside, is not the
-  one seen, and moved back; one that arrives after the new copy is in place is the sync's own conflict, which sync
-  tools keep as a second file.
-
-Known limits, none of which loses media, as each PC's stay in its journal:
-
-- A take in another process that lands between a mirror's last look at the journal and its `shared.json` leaves
-  `shared.json` naming this PC's copy; the other PC's then looks pending again, and the next launch leaves it and says
-  so. Only a sync conflict can bring this about, as the folder is looked at again after it is moved aside.
-- A mirror that ends between moving a folder that synced in aside and moving it back, or whose move back fails as the
-  sync makes `Unsaved` again, leaves that copy in `Unsaved.<guid>.old`, which the error names. The other PC keeps its
-  journal, and the two PCs then each find the other's copy pending until one saves or discards.
-- A `shared.json` that cannot be written at the take nor at any open before the session's first commit leaves the
-  copy pending, said at each launch while the journal keeps media; once this PC saves or discards them all, the next
-  launch takes the copy again, and the disks come back as unsaved against images saved since, which their baselines
-  show. Keeping the copy's name in the journal past a commit would instead let a later mirror skip its changes.
-- Every PC's empty journal has the same revision, so a copy naming nothing may match this PC's `shared.json` and not
-  be taken; and two installs that share local data, as a copied profile, share one PC id and so do not see each
-  other's copies as another PC's.
+Removed (decided 2026-12-16, [the media plan](MediaPersistence.md#simplified-2026-12-16)). From 2026-12-15 until its
+removal, the language server and Retrocore Desktop copied a cleanly stopped machine's journal into an `Unsaved\`
+folder beside its machine file, with an `unsaved.json` naming each copy, and a launch on another PC made its journal
+from that copy. Now a machine's unsaved media live only in its recovery journal in this PC's local data
+(`Recovery\<id>\`, [the media plan](MediaPersistence.md#the-recovery-journal)); saving a disk or tape is what puts its
+changes where a backup of the machine's folder, or another PC, sees them. Nothing writes or reads an `Unsaved\` folder
+now, the `media.mirrorUnsaved` setting is no longer read, and a folder or setting left from before is left as it is.
 
 ## The machine file
 
@@ -259,8 +176,7 @@ configuration changes (a card, a disk inserted, a lock choice), never by running
   - **absolute**: anything else, which is one PC's, and reported when it is not there, as a saved machine's gone
     image is today (`MachineConfiguration.Restore` says it no longer exists, and the drive keeps what the launch gave
     it).
-- **Unsaved changes are not in the machine file**: they are in the recovery journal, and in the `Unsaved\` mirror on a
-  PC whose journal keeps no unsaved media for the machine, or is still as the copy the mirror came from. A missing
+- **Unsaved changes are not in the machine file**: they are in the recovery journal in local data. A missing
   recovered copy keeps its entry and asks, rather than inserting the original in its place.
 - **A disk's own choice of history is not in the machine file**: it stays with the disk's history in local data (its
   `medium.json`), as built, so it follows the image into any machine that loads it
@@ -276,7 +192,7 @@ crashed session is told from a running one on the same PC, and a second session 
 Machine files add the machine file's path to `session.json`. Two PCs sharing a machine through OneDrive cannot see
 each other's sessions: the machine file changes rarely and conflicts show as OneDrive's conflict copies
 ([below](#safety-and-sync)), but running one machine on two PCs at once is not guarded. Copying a machine's folder
-copies its description and its mirrored unsaved media, not the library images, ROMs and sources it refers to; another
+copies its description and its saved media, not its unsaved changes or the library images, ROMs and sources it refers to; another
 PC needs those too.
 
 ## Libraries
@@ -330,7 +246,7 @@ A library is a folder of images, organized however its owner likes, with one `li
 
 ```json
 {
-  "media": { "history": { "enabled": true, "size": 1024 }, "checkpointInterval": 30, "onSessionEnd": "keep", "mirrorUnsaved": true },
+  "media": { "history": { "enabled": true, "size": 1024 }, "checkpointInterval": 30, "onSessionEnd": "keep" },
   "display": { "monitor": "color" },
   "desktop": { "theme": "system", "zoom": 0 }
 }
@@ -450,8 +366,6 @@ configuration's recovery id only then, as the configuration no longer launches w
 - **Launches.** `machine` alone behaves as today; `machineFile` launches the file; both, disagreeing, are an error, as
   is a `recoveryId` other than the file's; a launch's hardware option overrides the file for that launch and is not
   written back.
-- **Mirror.** A machine inside a git repository is not mirrored; one outside is mirrored after a clean stop and not
-  after a crash; a mirror on a PC with no journal starts the machine with its media, changed.
 - **Recent.** The eleventh quick start drops the oldest, but not one whose journal keeps anything; Save as Machine...
   moves its unsaved media with it; Retrocore Desktop's machine and those it sets aside are recent quick starts with
   their journals.
@@ -541,9 +455,9 @@ configuration's recovery id only then, as the configuration no longer launches w
    differs and keeps what else it holds; the editor tests' `historySettings.ts` turns the history on from the Drives
    view's clock and checks the file.
 4. **References and the machine's own media.** Library, relative and absolute references, finding by hash, `Disks\`,
-   `Tapes\`, and the [`Unsaved\` mirror](#the-unsaved-mirror) of the recovery journal. This is [the media
-   plan's](MediaPersistence.md#phases) sixth phase. Done when a machine's folder copied to a PC with no journal for it
-   starts with its unsaved media, changed, and a machine in a git repository is never mirrored.
+   `Tapes\`, and the [`Unsaved\` mirror](#the-unsaved-mirror) of the recovery journal (since removed). This is [the
+   media plan's](MediaPersistence.md#phases) sixth phase. Done, as planned then, when a machine's folder copied to a PC
+   with no journal for it started with its unsaved media, changed, and a machine in a git repository was never mirrored.
 
    **Built 2026-12-15.** The references are built: [`MediaReferences`](../../src/Retrocore.Hosting/MediaReferences.cs)
    finds a drive's image as its entry refers to it, in a library, relative or absolute, and says how the machine refers
@@ -560,20 +474,12 @@ configuration's recovery id only then, as the configuration no longer launches w
    5](#phases), whose save keeps it. An image is found by its path first and by its hash only when the path is gone, as
    above, so two libraries one name stands for on two PCs give whatever image each has at the path: a data folder shared
    between PCs whose default data folders differ is `Software` on one and named for its folder on the other, unless its
-   `library.retrocore` names it. The [`Unsaved\` mirror](#the-unsaved-mirror) is built:
-   [`UnsavedMirror`](../../src/Retrocore.Hosting/UnsavedMirror.cs) copies a cleanly stopped journal as above when the
-   language server is asked (`retrocore/machines/mirror`), after the off machine changes a machine, and after a recovery
-   decision, and a launch makes the journal from the copy (`RecoveryJournal.Adopt`). A copy names the PC that wrote it
-   (an id in local data), each file's SHA-256, and the copy it came from; another PC's copy is this PC's to replace only
-   once a launch took it whole, as its hashes say, so no clock decides. A launch takes it in place of this PC's journal
-   when that journal is still as the copy the new one came from, as when two PCs take turns; one this PC cannot take, as
-   its journal keeps unsaved media the copy did not come from, is left and said. A machine whose folder holds another
-   machine file is not mirrored, as the folder is not its own, nor are quick starts, in local data. `UnsavedMirrorTests`
-   checks them. The extension asks for the copy as a machine file's session ends and shows why when it was left for a
-   reason the person can act on, shows a recovery decision's `problem`, and starts Save As... in the machine's `Disks\`
+   `library.retrocore` names it. The [`Unsaved\` mirror](#the-unsaved-mirror) was built (and since removed):
+   it copied a cleanly stopped journal beside the machine file, and a launch on another PC made its journal from the
+   copy. The extension starts Save As... in the machine's `Disks\`
    or `Tapes\` and a recording in its `Tapes\`, making the folder for the dialog and removing it after when it is still
    empty and the file chosen is not in it ([`machineMedia.ts`](../../extension/src/machineMedia.ts)); a recent quick
-   start's Save As starts beside its image, as its folder is in local data. Retrocore Desktop asks for the copy after a
+   start's Save As starts beside its image, as its folder is in local data. Retrocore Desktop asked for the copy after a
    clean stop with [phase 6](#phases).
 5. **Libraries.** `library.retrocore`, the local index, metadata from images, read-only and locked libraries in the
    default lock, and inserting from a library. Done when a library of a few hundred images browses without reading them,
@@ -620,13 +526,13 @@ configuration's recovery id only then, as the configuration no longer launches w
    association opens one), else the one it showed last, else a new quick start of the Apple IIe; a `--machine` start,
    Start Machine and Switch Machine make a new recent quick start (`MachineLibrary.Create` with `recent`) from the
    launch configuration (`DesktopSetup`). It sets each up through `MachineFileStart`, as the debug host's launch does,
-   so another PC's copy in `Unsaved\` is taken in, and the host holds the file's recovery journal under the file's id.
+   and the host holds the file's recovery journal under the file's id.
    Local data's `desktop.json` names the file shown and those set aside: a machine left while its journal keeps
    anything is set aside, offered as the app starts and shown again by its file. A setting changed while off is written
    into the file's `options` first, then the machine is rebuilt; cards and media are written into its `state` with
    `MachineFileStart.Keep`, as the machine stops, changes and the app closes. After a clean stop, a recovery decision,
-   a discard, a switch and closing, the app copies the machine's journal into `Unsaved\` (`UnsavedMirror.TryMirror`) on
-   a background chain, which closing waits for. The pane's **Machines** section lists the starred machines, each data
+   a discard, a switch and closing, the app copied the machine's journal into `Unsaved\` (since removed) on
+   a background chain, which closing waited for. The pane's **Machines** section lists the starred machines, each data
    folder's and the recent quick starts, as the extension's Machines view does, with **Star**, **Show This Machine**,
    **Open Machine File...** and **Save as Machine...**, which moves a quick start, shown and off or set aside, into the
    default data folder (`MachineLibrary.Keep`). The published app associates `.retrocore` (Windows reads a machine
@@ -637,8 +543,8 @@ configuration's recovery id only then, as the configuration no longer launches w
    starts. The old `desktop` keys are not read, and are dropped the next time the app writes its settings.
 
    `DesktopMachineFileTests` checks a machine made in VS Code (the language server's create, a debug session changing
-   its disk) opening in the app with its disk changed and kept, a clean stop mirroring it, the app's quick start
-   launching in the debug host with its disk changed, a copied folder starting on a PC with no journal, settings and
+   its disk) opening in the app with its disk changed and kept, the app's quick start launching in the debug host with
+   its disk changed, settings and
    media written into the file, Save as Machine... of a quick start shown and of one set aside and refused for one
    another process has, a running machine kept as another is shown, a library file not opened, stars, and a path given
    with other separators; `DesktopRecoveryTests` the journal across switches and crashes;
@@ -646,7 +552,7 @@ configuration's recovery id only then, as the configuration no longer launches w
    the Debug build and its own settings, local data and data folder: a machine made through the language server and
    changed by a debug session (a WOZ's protection, as a `.dsk` keeps none) opened from the command line, ran with its
    disk `changed · kept from the last run`, was listed under its data folder, starred (`machines.starred` written,
-   **Starred** listed), stopped (its `Unsaved\` written), and set aside when a `--machine` quick start was shown; that
+   **Starred** listed), stopped (its `Unsaved\` written, since removed), and set aside when a `--machine` quick start was shown; that
    quick start's disk, changed in the app, launched in the debug host changed. The run read the window through UI
    Automation, as the session had no screen to capture: Save as Machine... and Open Machine File... were not opened
    there (the section's **More Actions...** offers UI Automation no Invoke), the association was not registered (the
@@ -719,7 +625,7 @@ Building phase 2 raised one question, and starting phase 3 four more, which the 
 
 After the reviews:
 - **The machine file only describes the machine**, with a stable id; running it never writes it. Unsaved changes are in
-  the recovery journal in local data, mirrored into `Unsaved\` after a clean stop, except inside a git repository.
+  the recovery journal in local data (mirrored into `Unsaved\` after a clean stop until 2026-12-19).
 - **A machine in use is recorded in local data**, with its process id, not as a file beside the machine.
 - **A launch names a machine file with `machineFile`**; `machine` keeps its meaning.
 - **Migration names machines by configuration and workspace**, keeps variables and scopes, and can be undone.
@@ -747,5 +653,5 @@ The decisions above stand, but where the code built since has overtaken them:
   moved data the hosts already keep.
 - **The machine file's media are `MachineConfiguration.Capture`'s**: `lock` only where it differs from the
   source-aware default lock, and the hardware's `settings`, in place of `locked` on every drive.
-- **`Unsaved\` holds the journal's snapshots as they are**, some in Retrocore's own formats, as the media plan's
-  snapshots already were.
+- **`Unsaved\` held the journal's snapshots as they were**, some in Retrocore's own formats, as the media plan's
+  snapshots already were. (The mirror was removed on 2026-12-19.)

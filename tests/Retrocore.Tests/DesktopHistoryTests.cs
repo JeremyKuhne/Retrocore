@@ -217,20 +217,18 @@ public sealed class DesktopHistoryTests
     }
 
     /// <summary>
-    ///  Exit consumes queued session and mirror notes before deciding which warning needs acknowledgement.
+    ///  Exit consumes queued session notes before deciding which warning needs acknowledgement.
     /// </summary>
     [TestMethod]
     public void QueuedCloseWarningsAreTakenBeforeRefresh()
     {
         using MachineSession session = Session();
         string final = "The media history could not be written as the machine stopped: timed out";
-        string mirror = "The machine's unsaved media were not copied: full";
         Private<List<string>>(session, "_outputNotes").Add(final);
-        Private<ConcurrentQueue<string>>(session, "_mirrorNotes").Enqueue(mirror);
 
         List<string> notes = session.CloseJournalForExit();
 
-        notes.Should().Equal(final, mirror);
+        notes.Should().Equal(final);
         MainWindow.DurableCloseWarning(notes[0]).Should().BeTrue();
         session.TakeOutputNotes().Should().BeEmpty();
     }

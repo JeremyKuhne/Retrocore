@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
-import { fallbackMediaFolder, inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "../machineMedia";
+import { fallbackMediaFolder, inMediaFolder, machineFileOf, mediaFolder, saveTarget } from "../machineMedia";
 
 const machine = path.resolve(path.sep, "Machines", "Work", "Work.machine.retrocore");
 
@@ -80,12 +80,4 @@ test("a media folder made for a dialog is removed after unless the file chosen i
     } finally {
         await rm(root, { recursive: true, force: true });
     }
-});
-
-test("a stop's mirror request says why the machine's unsaved media were not copied", async () => {
-    let asked: unknown;
-    assert.equal(await mirrorAfterStop(machine, async (method, args) => { asked = { method, args }; return { outcome: "mirrored" }; }), undefined);
-    assert.deepEqual(asked, { method: "retrocore/machines/mirror", args: { machineFile: machine } });
-    assert.equal(await mirrorAfterStop(machine, async () => ({ outcome: "foreign", error: "left" })), "left");
-    assert.match(await mirrorAfterStop(machine, async () => { throw new Error("no server"); }) ?? "", /not copied.*no server/);
 });

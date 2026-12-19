@@ -218,6 +218,15 @@ internal sealed partial class RecoveryJournal
         return [];
     }
 
+    /// <summary>
+    ///  Gets whether a name is a file's alone, in the folder it is named in: not empty, <c>.</c> or <c>..</c>, and
+    ///  with no folder.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsLeaf(string name) =>
+        name.Length != 0 && name is not ("." or "..") && Path.GetFileName(name) == name;
+
     // A journal's folder, by its id.
     private static string FolderOf(string id) => IsId(id)
         ? Path.Join(Root, id)

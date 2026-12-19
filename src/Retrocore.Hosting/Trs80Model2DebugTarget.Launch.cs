@@ -144,7 +144,7 @@ internal sealed partial class Trs80Model2DebugTarget
             throw new ArgumentException($"There is no drive {drive}.");
         }
 
-        // A changed disk is held back, as from retro/device, so an older client cannot lose it.
+        // A changed disk is held back and asked about, as from retro/device.
         // A disk let go of is ejected or replaced by the machine through the host, which keeps it for Undo once that
         // has gone through.
         JsonObject? answer = MediaActions.Device(_machine.Drives[drive], action, args, (what, with) => DeviceAction(_machine.Drives[drive], what, with));

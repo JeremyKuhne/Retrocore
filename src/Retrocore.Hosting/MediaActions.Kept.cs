@@ -102,12 +102,6 @@ internal static partial class MediaActions
                     continue;
                 }
 
-                if (args["supportsRetrocoreMedia"] is null)
-                {
-                    throw new InvalidOperationException(
-                        $"The machine ejected a disk from {device.Info.Name} with changes not saved. Save it first, or remove its card with discard: true.");
-                }
-
                 // No mount generation: an answer about an ejected disk lets go of that disk alone, never the drive's.
                 JsonObject answer = Answer(device, "changed", Source(kept.Medium));
                 answer["generation"] = null;
@@ -182,7 +176,7 @@ internal static partial class MediaActions
 
         // A restored disk unchanged since is a version in the history, so it goes without asking.
         if (HoldsRestored(device)) { return Replace(device, kept, "undone", keepOutgoing: false); }
-        return Detach([device], args, $"put the {Medium(device)} back") ?? Replace(device, kept, "undone");
+        return Detach([device], args) ?? Replace(device, kept, "undone");
     }
 
     // Acts on a disk the machine ejected: saves it, puts it back in its drive (the disk there going as an eject
@@ -206,7 +200,7 @@ internal static partial class MediaActions
 
                 break;
             case "insertAgain":
-                if (Detach([device], args, "put the ejected disk back") is { } held) { return held; }
+                if (Detach([device], args) is { } held) { return held; }
                 answer = Replace(device, kept, "inserted");
                 ejected.Remove(kept);
                 break;

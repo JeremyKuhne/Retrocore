@@ -92,7 +92,7 @@ public sealed class DefaultLockTests
         Apple2FloppyDrive drive = Drive(woz);
         drive.SetWriteProtected(writeProtected: false);
         (drive.Media?.Changed).Should().BeTrue("a WOZ keeps the lock");
-        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
         (drive.Media?.Changed).Should().BeFalse();
         WozDisk.Load(File.ReadAllBytes(woz), writable: true).IsWriteProtected.Should().BeFalse("the save cleared the flag");
 
@@ -137,7 +137,7 @@ public sealed class DefaultLockTests
         (machine.Drives[0].Media?.WriteProtected).Should().BeFalse("its table says unlocked");
         machine.Drives[0].SetWriteProtected(writeProtected: true);
         (machine.Drives[0].Media?.Changed).Should().BeTrue("a JV3 keeps the lock");
-        MediaActions.Save(machine.Drives[0], Speaking()).String("outcome").Should().Be("saved");
+        MediaActions.Save(machine.Drives[0], []).String("outcome").Should().Be("saved");
         Jv3Format.Read(File.ReadAllBytes(jv3)).IsWriteProtected.Should().BeTrue("the save wrote the lock to its table");
     }
 
@@ -160,7 +160,7 @@ public sealed class DefaultLockTests
 
         (drive.Disk ?? throw new InvalidOperationException("The drive is empty.")).IsWriteProtected = false;
         (drive.Media?.Changed).Should().BeTrue("an ATR keeps the lock");
-        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
         (drive.Media?.Changed).Should().BeFalse();
         File.ReadAllBytes(path)[15].Should().Be(0, "the save cleared the flag");
         AtariDisk.Load(File.ReadAllBytes(path)).IsWriteProtected.Should().BeFalse();
@@ -211,13 +211,13 @@ public sealed class DefaultLockTests
 
             drive.SetWriteProtected(writeProtected: false);
             Change(disk);
-            JsonObject refused = MediaActions.Save(drive, Speaking());
+            JsonObject refused = MediaActions.Save(drive, []);
             refused.String("outcome").Should().Be("readOnly");
             refused.String("reason").Should().Be("cache");
             File.ReadAllBytes(master).Should().Equal(original);
 
             string copy = Path.Join(s_root, $"copy-{Guid.NewGuid():N}.dsk");
-            JsonObject asNew = Speaking();
+            JsonObject asNew = [];
             asNew["path"] = copy;
             asNew["overwrite"] = new JsonObject { ["sha256"] = null };
             MediaActions.Save(drive, asNew).String("outcome").Should().Be("saved");
@@ -255,11 +255,11 @@ public sealed class DefaultLockTests
 
                 drive.SetWriteProtected(writeProtected: false);
                 Change(disk);
-                JsonObject refused = MediaActions.Save(drive, Speaking());
+                JsonObject refused = MediaActions.Save(drive, []);
                 (refused.String("outcome"), refused.String("reason")).Should().Be(("readOnly", "library"));
                 File.ReadAllBytes(master).Should().Equal(original);
 
-                JsonObject inside = Speaking();
+                JsonObject inside = [];
                 inside["path"] = Path.Join(mirror, "copy.dsk");
                 MediaActions.Save(drive, inside).String("reason").Should().Be("library", "nothing at all is written into it");
                 File.Exists(Path.Join(mirror, "copy.dsk")).Should().BeFalse();
@@ -269,7 +269,7 @@ public sealed class DefaultLockTests
                 recording.Should().Throw<ArgumentException>().WithMessage("*read-only library*");
 
                 string elsewhere = Path.Join(s_root, $"copy-{Guid.NewGuid():N}.dsk");
-                JsonObject asNew = Speaking();
+                JsonObject asNew = [];
                 asNew["path"] = elsewhere;
                 asNew["overwrite"] = new JsonObject { ["sha256"] = null };
                 MediaActions.Save(drive, asNew).String("outcome").Should().Be("saved");
@@ -310,7 +310,7 @@ public sealed class DefaultLockTests
                 MediaActions.DefaultLock(disk).Should().BeTrue("unlocked is the drive's choice, not the disk's default");
 
                 Change(disk);
-                MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+                MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
                 string sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(master)));
                 LibraryFile kept = LibraryFile.Load(Path.Join(masters, MediaLibrary.FileName)) ?? throw new AssertFailedException("The library's file is gone.");
                 (kept.Items["master.dsk"]["sha256"]?.GetValue<string>()).Should().Be(sha256);
@@ -328,7 +328,7 @@ public sealed class DefaultLockTests
                 (DeviceJson.Write(drive)["media"]?["source"]?.AsObject()).Should().NotBeNull();
                 DeviceJson.Write(drive)["media"]?["source"]?["readOnly"].Should().BeNull();
                 Change(disk);
-                JsonObject refused = MediaActions.Save(drive, Speaking());
+                JsonObject refused = MediaActions.Save(drive, []);
                 (refused.String("outcome"), refused.String("reason")).Should().Be(("readOnly", "library"));
                 (DeviceJson.Write(drive)["media"]?["source"]?["readOnly"]?.GetValue<string>()).Should().Be("library");
             },
@@ -379,7 +379,7 @@ public sealed class DefaultLockTests
                 WozDisk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
                 drive.SetWriteProtected(writeProtected: false);
                 Change(disk);
-                JsonObject refused = MediaActions.Save(drive, Speaking());
+                JsonObject refused = MediaActions.Save(drive, []);
                 (refused.String("outcome"), refused.String("reason")).Should().Be(("readOnly", "library"));
                 File.ReadAllBytes(master).Should().Equal(original);
                 MediaLibraries.WritesIntoReadOnly(Path.Join(folder, "new.dsk")).Should().BeTrue("a new image there is in the library");
@@ -623,9 +623,6 @@ public sealed class DefaultLockTests
         DiskTrack track = disk.Track(5 * 4) ?? throw new InvalidOperationException("Track 5 is not formatted.");
         disk.WriteBit(quarterTrack: 5 * 4, position: 4000, transition: track.ReadBit(4000));
     }
-
-    // A client that speaks the answers.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
 
     // A DOS-order sector image of random bytes, which still reads as 35 tracks of sectors.
     private static string Sectors(string name)

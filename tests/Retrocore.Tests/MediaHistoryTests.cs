@@ -459,13 +459,13 @@ public sealed class MediaHistoryTests
         Block(drive, 7).Should().AllBeEquivalentTo((byte)0x42);
         Block(drive, 8).Should().NotBeEquivalentTo(Enumerable.Repeat((byte)0x43, 512));
         drive.Media?.Changed.Should().BeTrue();
-        JsonObject undo = Speaking();
+        JsonObject undo = [];
         undo["medium"] = restored.String("undo");
         MediaActions.Device(drive, "undo", undo)?.String("outcome").Should().Be("undone");
         drive.Medium.Should().BeSameAs(before);
 
         // The version as it went in is the image, so restoring it leaves the disk the same as its image.
-        JsonObject discard = Speaking();
+        JsonObject discard = [];
         discard["version"] = inserted;
         MediaActions.Device(drive, "restoreVersion", discard);
         drive.Media?.Changed.Should().BeFalse();
@@ -681,7 +681,7 @@ public sealed class MediaHistoryTests
         staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
 
         string saved = Path.Join(s_root, $"history-save-as-{Guid.NewGuid():N}.po");
-        JsonObject saveAs = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject saveAs = new() { ["path"] = saved };
         MediaActions.Device(drive, "save", saveAs)?.String("outcome").Should().Be("saved");
         Guid savedHistory = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
         savedHistory.Should().NotBe(checkpointHistory);
@@ -726,7 +726,7 @@ public sealed class MediaHistoryTests
         string saved = Path.Join(s_root, $"history-save-as-retry-{Guid.NewGuid():N}.po");
         Volatile.Write(ref fail, value: true);
 
-        JsonObject failedArgs = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject failedArgs = new() { ["path"] = saved };
         JsonObject? failed = MediaActions.Device(drive, "save", failedArgs);
         failed?.String("outcome").Should().Be("saved");
 
@@ -737,7 +737,7 @@ public sealed class MediaHistoryTests
         store.PendingAssociations.Should().Be((1, 1), "only the retry still needs its reservation");
 
         string later = Path.Join(s_root, $"history-save-as-later-{Guid.NewGuid():N}.po");
-        JsonObject savedAgainArgs = new() { ["path"] = later, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject savedAgainArgs = new() { ["path"] = later };
         JsonObject? savedAgain = MediaActions.Device(drive, "save", savedAgainArgs);
         savedAgain?.String("outcome").Should().Be("saved");
         Guid laterHistory = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
@@ -805,7 +805,7 @@ public sealed class MediaHistoryTests
         Task inserting = Task.Run(() => keeper.Look([drive]));
         staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
 
-        JsonObject save = new() { ["path"] = image, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject save = new() { ["path"] = image };
         MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
         IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
         Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
@@ -848,7 +848,7 @@ public sealed class MediaHistoryTests
         byte[] initial = medium.Snapshot().Image.ToArray();
         Write(drive, block: 7, 0x42);
         string saved = Path.Join(s_root, $"history-save-order-{Guid.NewGuid():N}.po");
-        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject save = new() { ["path"] = saved };
         Volatile.Write(ref fail, value: true);
         MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
         string? olderHash = FileRevision.Read(saved)?.Sha256;
@@ -911,7 +911,7 @@ public sealed class MediaHistoryTests
         keeper.Look([drive], why: "checkpoint");
         keeper.Flush();
         string saved = Path.Join(s_root, $"history-retry-retention-{Guid.NewGuid():N}.po");
-        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject save = new() { ["path"] = saved };
         MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
         keeper.Flush();
         Guid savedHistory = MediaActions.HistoryId(
@@ -1039,11 +1039,11 @@ public sealed class MediaHistoryTests
         keeper.Flush();
         string saved = Path.Join(s_root, $"history-capture-read-{Guid.NewGuid():N}.po");
         Volatile.Write(ref failCapture, value: true);
-        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject save = new() { ["path"] = saved };
 
         MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
         Write(drive, block: 7, 0x42);
-        string undo = MediaActions.Device(drive, "revert", Speaking(), Machine(drive))?.String("undo") ?? "";
+        string undo = MediaActions.Device(drive, "revert", [], Machine(drive))?.String("undo") ?? "";
         undo.Should().NotBeEmpty();
         MediaActions.Undoable(drive).Should().NotBeNull();
         keeper.Flush();
@@ -1088,7 +1088,6 @@ public sealed class MediaHistoryTests
         MediaActions.Device(firstDrive, "save", new JsonObject
         {
             ["path"] = path,
-            ["supportsRetrocoreMedia"] = 1,
         }).String("outcome").Should().Be("saved");
 
         keeper.Flush();
@@ -1099,7 +1098,6 @@ public sealed class MediaHistoryTests
         MediaActions.Device(secondDrive, "save", new JsonObject
         {
             ["path"] = path,
-            ["supportsRetrocoreMedia"] = 1,
             ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
         }).String("outcome").Should().Be("saved");
 
@@ -1156,7 +1154,6 @@ public sealed class MediaHistoryTests
         MediaActions.Device(firstDrive, "save", new JsonObject
         {
             ["path"] = path,
-            ["supportsRetrocoreMedia"] = 1,
         }).String("outcome").Should().Be("saved");
 
         keeper.Flush();
@@ -1171,7 +1168,6 @@ public sealed class MediaHistoryTests
         MediaActions.Device(secondDrive, "save", new JsonObject
         {
             ["path"] = path,
-            ["supportsRetrocoreMedia"] = 1,
             ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
         }).String("outcome").Should().Be("saved");
 
@@ -1219,7 +1215,6 @@ public sealed class MediaHistoryTests
         MediaActions.Device(firstDrive, "save", new JsonObject
         {
             ["path"] = path,
-            ["supportsRetrocoreMedia"] = 1,
         }).String("outcome").Should().Be("saved");
 
         keeper.Flush();
@@ -1228,7 +1223,6 @@ public sealed class MediaHistoryTests
         MediaActions.Device(secondDrive, "save", new JsonObject
         {
             ["path"] = path,
-            ["supportsRetrocoreMedia"] = 1,
             ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
         }).String("outcome").Should().Be("saved");
 
@@ -1241,7 +1235,6 @@ public sealed class MediaHistoryTests
         MediaActions.Device(firstDrive, "save", new JsonObject
         {
             ["path"] = path,
-            ["supportsRetrocoreMedia"] = 1,
             ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
         }).String("outcome").Should().Be("saved");
 
@@ -1505,13 +1498,11 @@ public sealed class MediaHistoryTests
             MediaActions.Device(firstDrive, "save", new JsonObject
             {
                 ["path"] = path,
-                ["supportsRetrocoreMedia"] = 1,
             }).String("outcome").Should().Be("saved");
 
             MediaActions.Device(secondDrive, "save", new JsonObject
             {
                 ["path"] = path,
-                ["supportsRetrocoreMedia"] = 1,
                 ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
             }).String("outcome").Should().Be("saved");
 
@@ -1607,7 +1598,7 @@ public sealed class MediaHistoryTests
         keeper.Flush();
         IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
         string saved = Path.Join(s_root, $"keeper-manifest-failure-{Guid.NewGuid():N}.po");
-        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject save = new() { ["path"] = saved };
         Volatile.Write(ref prepare, value: true);
 
         MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
@@ -2384,7 +2375,7 @@ public sealed class MediaHistoryTests
         Write(drive, block: 7, 0x42);
         Volatile.Write(ref stage, value: true);
         string saved = Path.Join(s_root, $"history-preference-race-{Guid.NewGuid():N}.po");
-        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject save = new() { ["path"] = saved };
 
         Task saving = Task.Run(() => MediaActions.Device(drive, "save", save));
         staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
@@ -2424,7 +2415,7 @@ public sealed class MediaHistoryTests
         keeper.Flush();
         Write(drive, block: 7, 0x42);
         string saved = Path.Join(s_root, $"history-metadata-repair-{Guid.NewGuid():N}.po");
-        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject save = new() { ["path"] = saved };
         Volatile.Write(ref fail, value: true);
         MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
         IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
@@ -2548,7 +2539,6 @@ public sealed class MediaHistoryTests
         MediaActions.Device(retryDrive, "save", new JsonObject
         {
             ["path"] = retryImagePath,
-            ["supportsRetrocoreMedia"] = 1,
         });
 
         bool failSnapshot = false;
@@ -2664,12 +2654,11 @@ public sealed class MediaHistoryTests
                 MediaActions.Device(drive, "history", new JsonObject
                 {
                     ["clear"] = true,
-                    ["supportsRetrocoreMedia"] = 1,
                 });
             }
             else
             {
-                MediaActions.Device(drive, clear, Speaking());
+                MediaActions.Device(drive, clear, []);
             }
         });
 
@@ -3209,7 +3198,7 @@ public sealed class MediaHistoryTests
         storage.Media?.Changed.Should().BeTrue();
         ReadThroughPort(machine, block: 4).Should().AllBeEquivalentTo((byte)0x44, "the machine reads the version restored");
 
-        JsonObject undo = Speaking();
+        JsonObject undo = [];
         undo["medium"] = restored.String("undo");
         MediaActions.Device(storage, "undo", undo)?.String("outcome").Should().Be("undone");
         storage.Medium.Should().BeSameAs(before);
@@ -3265,7 +3254,7 @@ public sealed class MediaHistoryTests
         MediaActions.HistoryState(drive)?.String("id").Should().Be(history, "writing a version elsewhere leaves the disk's history");
 
         // Back to the image as it went in, then the checkpoint over the image: the disk is changed against the file.
-        MediaActions.Device(drive, "revert", Speaking(), Machine(drive));
+        MediaActions.Device(drive, "revert", [], Machine(drive));
         MediaActions.Device(drive, "saveVersion", Args(checkpoint))?.String("outcome").Should().Be("saved");
         File.ReadAllBytes(image).AsSpan(3 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x55);
         drive.Media?.Changed.Should().BeTrue("the disk is the image as it was, not the version written over it");
@@ -3276,7 +3265,7 @@ public sealed class MediaHistoryTests
 
         // Save As makes the disk another image's, with its own history.
         string other = Path.Join(s_root, $"other-{Guid.NewGuid():N}.po");
-        JsonObject save = Speaking();
+        JsonObject save = [];
         save["path"] = other;
         MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
         keeper.Flush();
@@ -3296,12 +3285,12 @@ public sealed class MediaHistoryTests
         keeper.Flush();
         string inserted = (MediaActions.History(drive, []).Array("versions") ?? [])[0].String("id") ?? "";
 
-        JsonObject off = Speaking();
+        JsonObject off = [];
         off["enabled"] = false;
         MediaActions.Device(drive, "history", off);
         Write(drive, block: 9, 0x77);
         keeper.Look([drive], why: "checkpoint");
-        JsonObject on = Speaking();
+        JsonObject on = [];
         on["enabled"] = true;
         MediaActions.Device(drive, "history", on);
 
@@ -3321,7 +3310,7 @@ public sealed class MediaHistoryTests
         using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe");
         keeper.Look([drive]);
         keeper.Flush();
-        MediaActions.Device(drive, "clearHistory", Speaking())?.Int("cleared").Should().Be(1);
+        MediaActions.Device(drive, "clearHistory", [])?.Int("cleared").Should().Be(1);
 
         keeper.Look([drive]);
         keeper.Flush();
@@ -3344,7 +3333,7 @@ public sealed class MediaHistoryTests
         using HistoryKeeper keeper = new(id, "Apple IIe");
         keeper.Look([drive]);
         keeper.Flush();
-        JsonObject off = Speaking();
+        JsonObject off = [];
         off["enabled"] = false;
         off["clear"] = true;
         MediaActions.Device(drive, "history", off)?.Bool("enabled").Should().BeFalse();
@@ -3359,7 +3348,7 @@ public sealed class MediaHistoryTests
 
         MediaActions.History(drive, []).Array("versions").Should().BeEmpty("the disk's history is off and was cleared");
         disks.Where(disk => disk.Snapshot is not null).Should().ContainSingle("the journal still keeps the changed disk");
-        MediaActions.Device(drive, "save", Speaking())?.String("backup").Should().NotBeNull("a save still keeps one backup");
+        MediaActions.Device(drive, "save", [])?.String("backup").Should().NotBeNull("a save still keeps one backup");
     }
 
     /// <summary>
@@ -3511,11 +3500,11 @@ public sealed class MediaHistoryTests
         Guid history;
         using (DapTestClient client = new())
         {
-            client.Request("initialize", Speaking());
+            client.Request("initialize", []);
             client.Request("launch", (JsonObject)configuration.DeepClone());
 
             // A built disk goes in locked, so the program writes it once the person unlocks it.
-            JsonObject unlock = Speaking();
+            JsonObject unlock = [];
             unlock["id"] = "disk1";
             unlock["action"] = "writeProtect";
             unlock["writeProtected"] = false;
@@ -3537,7 +3526,7 @@ public sealed class MediaHistoryTests
         File.WriteAllBytes(program, [0x4C, 0x00, 0x60]);
         using (DapTestClient client = new())
         {
-            client.Request("initialize", Speaking());
+            client.Request("initialize", []);
             client.Request("launch", (JsonObject)configuration.DeepClone());
             client.Request("configurationDone", []);
 
@@ -3770,7 +3759,7 @@ public sealed class MediaHistoryTests
 
         Volatile.Write(ref failSaved, value: true);
         string saved = Path.Join(s_root, $"history-last-run-order-{Guid.NewGuid():N}.po");
-        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject save = new() { ["path"] = saved };
         MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
         next.Flush();
         Volatile.Write(ref failSaved, value: false);
@@ -4281,7 +4270,6 @@ public sealed class MediaHistoryTests
             ["id"] = "disk0",
             ["action"] = action,
             ["version"] = version,
-            ["supportsRetrocoreMedia"] = 1,
         }
     };
 
@@ -4308,7 +4296,7 @@ public sealed class MediaHistoryTests
 
     private static JsonObject Args(string version)
     {
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["version"] = version;
         return args;
     }
@@ -4352,5 +4340,4 @@ public sealed class MediaHistoryTests
         System.Globalization.CultureInfo.InvariantCulture,
         System.Globalization.DateTimeStyles.RoundtripKind);
 
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
 }

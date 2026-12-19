@@ -182,18 +182,18 @@ try {
     await request("retro/device", { id: "cassette1", action: "stop" });
 
     // RECORD again records on, onto the same tape, so the unsaved recording is not asked about.
-    const resumed = await request("retro/device", { id: "cassette1", action: "record", supportsRetrocoreMedia: true });
+    const resumed = await request("retro/device", { id: "cassette1", action: "record" });
     assert.notEqual(resumed?.outcome, "changed", JSON.stringify(resumed));
     await request("retro/device", { id: "cassette1", action: "stop" });
     const tapeDevice =(await request("retro/devices")).devices.find(device => device.id === "cassette1");
     assert.equal(tapeDevice.media.changed, true, "a recording is a changed tape");
-    const saved = await request("retro/device", { id: "cassette1", action: "save", path: tape, supportsRetrocoreMedia: true });
+    const saved = await request("retro/device", { id: "cassette1", action: "save", path: tape });
     assert.equal(saved.outcome, "saved", JSON.stringify(saved));
     assert.equal(readFileSync(tape).subarray(0, 12).toString(), "C64-TAPE-RAW");
 
     // Loaded back from the image, it runs.
     await type("NEW\r");
-    await request("retro/device", { id: "cassette1", action: "insert", path: tape, supportsRetrocoreMedia: true });
+    await request("retro/device", { id: "cassette1", action: "insert", path: tape });
     await type("LOAD\r");
     await screen(screen => screen.includes("FOUND PROG") && ready(screen), "the load");
     await type("RUN\r");
@@ -275,7 +275,7 @@ try {
         await command("SAVE \"0:PROG\",8", "the save to disk");
         const driveState = (await request("retro/devices")).devices.find(device => device.id === "disk8-0");
         assert.equal(driveState.media.changed, true, "the formatted disk is changed");
-        const written = await request("retro/device", { id: "disk8-0", action: "save", supportsRetrocoreMedia: true });
+        const written = await request("retro/device", { id: "disk8-0", action: "save" });
         assert.equal(written.outcome, "saved", JSON.stringify(written));
         const image = readFileSync(disk);
         assert.equal(image.length, 174848);

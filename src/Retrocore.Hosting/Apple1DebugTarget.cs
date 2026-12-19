@@ -526,7 +526,7 @@ internal sealed partial class Apple1DebugTarget
             throw new ArgumentException("The Apple-1's only media is the cassette interface's tape.");
         }
 
-        // A changed recording is held back, as from retro/device, so an older client cannot lose it. One let go of is
+        // A changed recording is held back and asked about, as from retro/device. One let go of is
         // ejected or replaced through the host, which keeps it for Undo.
         JsonObject? answer = MediaActions.Device(drive, action, args, (what, with) => DeviceAction(drive, what, with));
         if (answer is null)

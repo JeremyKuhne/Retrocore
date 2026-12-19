@@ -82,7 +82,7 @@ const session = async (args, body) => {
     }
 };
 const save = async (id, extra = {}) => {
-    const body = await request("retro/device", { id, action: "save", supportsRetrocoreMedia: true, ...extra });
+    const body = await request("retro/device", { id, action: "save", ...extra });
     assert.equal(body.outcome, "saved", JSON.stringify(body));
     return body;
 };
@@ -153,11 +153,11 @@ try {
         assert.equal(drive.media.writeProtected, true, "the 2MG's flag locks it");
         assert.equal(drive.media.changed, false);
 
-        await request("retro/device", { id: "blockController", action: "eject", supportsRetrocoreMedia: true });
+        await request("retro/device", { id: "blockController", action: "eject" });
         assert.equal((await device("blockController")).media ?? null, null, "the slot is empty");
         await waitFor(6, 0x2F, "the write to an empty slot");
         await request("retro/device",
-            { id: "blockController", action: "insert", path: controller, supportsRetrocoreMedia: true });
+            { id: "blockController", action: "insert", path: controller });
         await waitFor(7, 0xA5, "the write to the disk inserted");
         assert.equal(await zeroPage(0xC7FE) & 0x04, 0x04, "the controller's ROM says at once that the device writes");
         const inserted = await device("blockController");

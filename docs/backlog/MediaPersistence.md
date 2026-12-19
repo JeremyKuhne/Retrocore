@@ -90,7 +90,8 @@ The removals below were waiting for the [Coleco ROM sources](ColecoAdam.md#7-rom
    versions. Judge whether capped copies can replace the chunk store only after simplifying it, including for
    large images such as 32 MB ProFiles. Guards removed 2026-12-19; replacing the store is still to be judged.
 3. Simplify confirmation in Desktop and VS Code together; keep the mount generation and save hash, and remove
-   the older-client capability flag and refusal path.
+   the older-client capability flag and refusal path. The flag and refusal path removed 2026-12-19, and the TRS-80
+   media commands now go through the Drives view's; the rest of the confirmation work is still to do.
 4. Rename an unreadable journal once and report it. Resolve only the final image symlink on save; watch only the
    image's folder. Simplify library path handling and remove the PET tape-skip verification machinery. Keep
    library indexing's cloud-only and junction exclusions.
@@ -501,8 +502,9 @@ The outcomes a person decides on come back as successful answers, so every clien
 ```
 
 Use the mount generation to keep an answer to an old prompt from acting on a new mount. An overwrite retry names
-the file revision it authorizes. The language server's off-machine requests answer the same outcomes. The current
-`supportsRetrocoreMedia` negotiation and older-client refusal are scheduled for removal; the VSIX ships the matching host.
+the file revision it authorizes. The language server's off-machine requests answer the same outcomes. Every client
+hears them: the `supportsRetrocoreMedia` negotiation and the older-client refusal were removed on 2026-12-19, as the VSIX
+and Retrocore Desktop ship with their matching host.
 
 ### `media` in `retro/devices`
 
@@ -911,8 +913,8 @@ code. The user decided, on 2026-12-16:
 Built so far: 5, 2 (the mirror removed, 2026-12-19) and 3 (the history's guards removed, 2026-12-19); 4 held already
 (`RecoveryJournal`'s `journal.lock`). Also built: an absolute local-data folder when
 .NET gives an empty special folder (#726), and the guidance (the `retrocore-media-lifecycle` skill, the Tests table,
-AGENTS.md; #852). Still to do: the versioned confirmations and the `supportsRetrocoreMedia` flag, then judging whether
-capped copies can replace the chunk store.
+AGENTS.md; #852), and the `supportsRetrocoreMedia` flag's removal (2026-12-19). Still to do: the rest of the
+confirmations' simplification, then judging whether capped copies can replace the chunk store.
 
 ## Tests
 
@@ -950,21 +952,21 @@ capped copies can replace the chunk store.
      quarter tracks, so no track lies past the 40th. Tests: `DiskIIImageTests`.
    - **The host (built).** `MediaActions` in the debug host keeps each disk's source (medium id, image, codec and
      baseline revision), saves step by step (snapshot, encode, commit over the baseline or the revision `overwrite`
-     names, and complete only for the same disk and mount generation), and holds back a changed disk that an
-     `eject`, an `insert` over it or **Remove Card** would take out; an insert reads and checks its image before the
-     disk in the drive comes out, so a bad image leaves that disk. `ImageWriter` writes the temporary file and
-     replaces the image (`File.Replace` on Windows, a rename elsewhere), follows links, retries sharing violations
-     for two seconds, takes each image's lock in local data, and keeps one backup there. The answers are `saved`,
-     `changed`, `conflict`, `losses` and `readOnly`, to a client that sends `supportsRetrocoreMedia`; an older one
-     is refused with a message. Each answer holds only for the mount it is about: a follow-up carries its
-     `generation` or lists the mount in `discards`, so each of a card's changed disks is asked about, and a disk
-     that went in while a question was open is never saved or let go by it. Save As replaces only the revision of
-     the file the person chose, and an image deleted since is written again only once agreed. The extension's
-     Drives view and Retrocore Desktop answer with modal prompts, and drop an answer for a session no longer
-     active. The desktop also asks before Stop, Restart, switching machines, resetting and closing would lose a
-     changed disk, holding the machine still from the first question, and asks again about a disk a lossy save
-     left changed. A sector read from its second copy, after the first had a bad checksum, is a note. Tests:
-     `MediaSaveTests`, and the Pascal debug adapter test's eject of its changed disk.
+     names, and complete only for the same disk and mount generation), and holds back a changed disk that an `eject`, an
+     `insert` over it or **Remove Card** would take out; an insert reads and checks its image before the disk in the
+     drive comes out, so a bad image leaves that disk. `ImageWriter` writes the temporary file and replaces the image
+     (`File.Replace` on Windows, a rename elsewhere), follows links, retries sharing violations for two seconds, takes
+     each image's lock in local data, and keeps one backup there. The answers are `saved`, `changed`, `conflict`,
+     `losses` and `readOnly`; they went only to a client that sent `supportsRetrocoreMedia`, and an older one was
+     refused, until the flag was removed on 2026-12-19. Each answer holds only for the mount it is about: a follow-up
+     carries its `generation` or lists the mount in `discards`, so each of a card's changed disks is asked about, and a
+     disk that went in while a question was open is never saved or let go by it. Save As replaces only the revision of
+     the file the person chose, and an image deleted since is written again only once agreed. The extension's Drives
+     view and Retrocore Desktop answer with modal prompts, and drop an answer for a session no longer active. The
+     desktop also asks before Stop, Restart, switching machines, resetting and closing would lose a changed disk,
+     holding the machine still from the first question, and asks again about a disk a lossy save left changed. A sector
+     read from its second copy, after the first had a bad checksum, is a note. Tests: `MediaSaveTests`, and the Pascal
+     debug adapter test's eject of its changed disk.
    - **Left for later phases.** Changing the lock alone does not yet count as a change to save: with every Disk II
      disk loading locked, unlocking one would mark it changed, so the lock joins `changed` with phase 4's default
      lock. A relaunch over a session and the session's end lose changed disks until phase 4's journal keeps them;

@@ -210,7 +210,7 @@ try {
     await request("retro/device", { id: "cassette", action: "stop" });
     const tapeDevice = (await request("retro/devices")).devices.find(device => device.id === "cassette");
     assert.equal(tapeDevice.media.changed, true, "a recording is a changed tape");
-    const saved = await request("retro/device", { id: "cassette", action: "save", path: tape, supportsRetrocoreMedia: true });
+    const saved = await request("retro/device", { id: "cassette", action: "save", path: tape });
     assert.equal(saved.outcome, "saved", JSON.stringify(saved));
     const image = readFileSync(tape);
     assert.equal(image.subarray(0, 12).toString(), "C64-TAPE-RAW");
@@ -219,7 +219,7 @@ try {
 
     // Loaded back from the image, it runs.
     await type("NEW\r");
-    await request("retro/device", { id: "cassette", action: "insert", path: tape, supportsRetrocoreMedia: true });
+    await request("retro/device", { id: "cassette", action: "insert", path: tape });
     await type("LOAD\r");
     await screen(screen => joined(screen).includes("FOUND PROG"), "the tape's header");
     await type(" ");
@@ -308,7 +308,7 @@ try {
         await command("SAVE \"PROG\",8", "the save to disk");
         const driveState = (await request("retro/devices")).devices.find(device => device.id === "disk8");
         assert.equal(driveState.media.changed, true, "the formatted disk is changed");
-        const written = await request("retro/device", { id: "disk8", action: "save", supportsRetrocoreMedia: true });
+        const written = await request("retro/device", { id: "disk8", action: "save" });
         assert.equal(written.outcome, "saved", JSON.stringify(written));
         const d64 = readFileSync(disk);
         assert.equal(d64.length, 174848);

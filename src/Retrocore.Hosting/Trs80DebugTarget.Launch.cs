@@ -209,7 +209,7 @@ internal sealed partial class Trs80DebugTarget
             throw new ArgumentException("device must be cassette or disk, with action insert or eject, or record for a cassette.");
         }
 
-        // A changed disk or recording is held back, as from retro/device, so an older client cannot lose it. One let go
+        // A changed disk or recording is held back and asked about, as from retro/device. One let go
         // of is ejected or replaced by the machine through the host, which keeps it for Undo once that has gone through.
         JsonObject? answer = MediaActions.Device(target, action, args, (what, with) => DeviceAction(target, what, with));
         if (answer is null)

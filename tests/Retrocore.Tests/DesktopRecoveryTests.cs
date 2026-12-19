@@ -74,7 +74,7 @@ public sealed class DesktopRecoveryTests
             Media(running).Changed.Should().BeTrue();
             Media(running).WriteProtected.Should().BeTrue();
 
-            JsonObject saved = again.Device(Drive, "save", Speaking()) ?? throw new InvalidOperationException("The save gave no answer.");
+            JsonObject saved = again.Device(Drive, "save", []) ?? throw new InvalidOperationException("The save gave no answer.");
             (saved["outcome"] ?? throw new InvalidOperationException("No outcome.")).GetValue<string>().Should().Be("saved");
             WozDisk.Load(File.ReadAllBytes(woz), writable: true).IsWriteProtected.Should().BeTrue("the save wrote the lock");
         }
@@ -290,7 +290,7 @@ public sealed class DesktopRecoveryTests
             session.Start();
             session.Host.HasJournal.Should().BeTrue();
             using DapTestClient client = new();
-            client.Request("initialize", Speaking());
+            client.Request("initialize", []);
             client.Request("launch", Launch(woz, settings));
             Said(client, "Another running session keeps this machine's recovery journal");
             (client.Request("retro/devices", [])["recovery"] ?? throw new InvalidOperationException("No recovery flag.")).GetValue<bool>().Should().BeFalse("the app has the journal");
@@ -299,7 +299,7 @@ public sealed class DesktopRecoveryTests
 
         using (DapTestClient client = new())
         {
-            client.Request("initialize", Speaking());
+            client.Request("initialize", []);
             client.Request("launch", Launch(woz, settings));
             (client.Request("retro/devices", [])["recovery"] ?? throw new InvalidOperationException("No recovery flag.")).GetValue<bool>().Should().BeTrue("the debug session has the journal");
 
@@ -667,7 +667,4 @@ public sealed class DesktopRecoveryTests
         File.WriteAllBytes(path, disk.Export());
         return path;
     }
-
-    // A client that speaks media's answers.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
 }

@@ -279,7 +279,7 @@ try {
     let drive = (await request("retro/devices")).devices.find(device => device.id === "disk0");
     assert.equal(drive.media.format, "SSD");
     assert.equal(drive.media.changed, true);
-    const saved = await request("retro/device", { id: "disk0", action: "save", supportsRetrocoreMedia: true });
+    const saved = await request("retro/device", { id: "disk0", action: "save" });
     assert.equal(saved.outcome, "saved", JSON.stringify(saved));
     assert.equal(readFileSync(disk).subarray(8, 15).toString("latin1"), "HELLO  ", "the catalogue's first name");
 
@@ -299,14 +299,14 @@ try {
     // The recorder's keys: RECORD with no tape puts in a blank one, which STOP, REWIND and PLAY work, and Save As
     // writes it as a UEF.
     const cassette = async () => (await request("retro/devices")).devices.find(device => device.id === "cassette");
-    await request("retro/device", { id: "cassette", action: "record", supportsRetrocoreMedia: true });
+    await request("retro/device", { id: "cassette", action: "record" });
     assert.equal((await cassette()).transport.mode, "recording");
     assert.equal((await cassette()).media.changed, true, "a blank tape is changed until it is saved");
     for (const action of ["stop", "rewind", "play"]) await request("retro/device", { id: "cassette", action });
     assert.equal((await cassette()).transport.mode, "playing");
     await request("retro/device", { id: "cassette", action: "stop" });
     assert.equal((await cassette()).transport.mode, "stopped");
-    const tapeSaved = await request("retro/device", { id: "cassette", action: "save", path: savedUef, supportsRetrocoreMedia: true });
+    const tapeSaved = await request("retro/device", { id: "cassette", action: "save", path: savedUef });
     assert.equal(tapeSaved.outcome, "saved", JSON.stringify(tapeSaved));
     assert.equal(readFileSync(savedUef).subarray(0, 10).toString("latin1"), "UEF File!\0");
 

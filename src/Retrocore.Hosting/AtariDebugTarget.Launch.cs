@@ -397,7 +397,7 @@ internal sealed partial class AtariDebugTarget
             throw new ArgumentException("device must be cassette or disk, with action insert or eject, or record for a cassette.");
         }
 
-        // A changed tape or disk is held back, as from retro/device, so an older client cannot lose it. One let go of is
+        // A changed tape or disk is held back and asked about, as from retro/device. One let go of is
         // ejected or replaced through the host, which keeps it for Undo.
         JsonObject? answer = MediaActions.Device(target, action, args, (what, with) => DeviceAction(target, what, with));
         if (answer is null)

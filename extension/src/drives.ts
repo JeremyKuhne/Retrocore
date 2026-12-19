@@ -133,16 +133,6 @@ export function recordingRequest(id: string, path: string, generation?: number):
     return { id, action: "record", path, generation };
 }
 
-/** Finds a device only while the session that supplied its list is still the active usable session. */
-export function deviceForActiveSession(
-    originatingSession: string,
-    activeSession: string | undefined,
-    devices: Device[],
-    id: string): Device | undefined
-{
-    return originatingSession === activeSession ? devices.find(device => device.id === id) : undefined;
-}
-
 /** A disk the host keeps out of its drive, for Undo or because the machine ejected it with changes. */
 export interface KeptDisk {
     id: string;

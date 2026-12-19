@@ -145,12 +145,6 @@ internal static partial class MediaActions
 
         if (slot.Source == CartridgeOverlay && args.Bool("discard") != true)
         {
-            if (args["supportsRetrocoreMedia"] is null)
-            {
-                throw new InvalidOperationException(
-                    $"The loaded program in {device.Info.Name} is an in-memory overlay. Discard it with discard: true and its generation first.");
-            }
-
             return new JsonObject
             {
                 ["outcome"] = "cartridgeOverlay",

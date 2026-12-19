@@ -213,12 +213,12 @@ try {
 
     // The recorder's keys, and RECORD onto the tape in it; the tape and the boot disk save as images.
     for (const action of ["stop", "rewind", "play", "stop"]) await request("retro/device", { id: "cassette", action });
-    await request("retro/device", { id: "cassette", action: "record", supportsRetrocoreMedia: true });
+    await request("retro/device", { id: "cassette", action: "record" });
     assert.equal((await device("cassette")).transport.mode, "recording");
     await request("retro/device", { id: "cassette", action: "stop" });
-    const tapeSaved = await request("retro/device", { id: "cassette", action: "save", path: savedCas, supportsRetrocoreMedia: true });
+    const tapeSaved = await request("retro/device", { id: "cassette", action: "save", path: savedCas });
     assert.equal(tapeSaved.outcome, "saved", JSON.stringify(tapeSaved));
-    const diskSaved = await request("retro/device", { id: "d1", action: "save", path: savedAtr, supportsRetrocoreMedia: true });
+    const diskSaved = await request("retro/device", { id: "d1", action: "save", path: savedAtr });
     assert.equal(diskSaved.outcome, "saved", JSON.stringify(diskSaved));
     assert.deepEqual([...readFileSync(savedAtr).subarray(0, 2)], [0x96, 0x02]);
 

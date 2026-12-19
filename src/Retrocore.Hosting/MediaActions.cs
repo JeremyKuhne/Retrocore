@@ -31,9 +31,7 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   The outcomes a person decides on come back as answers rather than errors: <c>saved</c>, <c>changed</c>,
 ///   <c>conflict</c>, <c>losses</c> and <c>readOnly</c>, each naming its device, and the medium id and mount generation
-///   it is about where it has them. A client that speaks them says so with <c>supportsRetrocoreMedia</c> in its
-///   request; for one that does not, a changed disk that would leave its drive is refused with a message instead,
-///   as the safe default.
+///   it is about where it has them. Every client hears them: Retrocore Desktop and the VS Code extension answer each.
 ///  </para>
 ///  <para>
 ///   An answer holds only for the disk it was about: a request that answers one gives that mount's
@@ -222,8 +220,8 @@ internal static partial class MediaActions
     /// <param name="devices">The machine's devices, so output paths are owned by only one output device.</param>
     /// <returns>The answer when the host acted or the machine must not, or null for the machine to act.</returns>
     /// <exception cref="InvalidOperationException">
-    ///  A changed disk would leave its drive and the client does not speak the answers, the drive holds another disk
-    ///  than the <c>generation</c> answered about, or the disk undone or ejected is no longer kept.
+    ///  The drive holds another disk than the <c>generation</c> answered about, or the disk undone or ejected is no
+    ///  longer kept.
     /// </exception>
     internal static JsonObject? Device(
         IDevice device,
@@ -256,7 +254,7 @@ internal static partial class MediaActions
 
         if (args.String("ejected") is { } ejected)
         {
-            return Unspoken(device, Kept(device, ejected, action, args), args);
+            return Kept(device, ejected, action, args);
         }
 
         if (action == "record"
@@ -264,7 +262,7 @@ internal static partial class MediaActions
             && RecordsANewTape(device)
             && RecordingConflict(device, recordingPath, args) is { } conflict)
         {
-            return RecordingConflictAnswer(recordingPath, conflict, args);
+            return conflict;
         }
 
         if (action is "restoreVersion" or "saveVersion" or "pinVersion" or "deleteVersion" or "history" or "clearHistory")
@@ -277,7 +275,7 @@ internal static partial class MediaActions
             case "createBlank":
                 return CreateBlank(device, args, machine);
             case "save" when device.Info.Operations.HasFlag(MediaOperations.Save) && device is IMediumSlot:
-                return Unspoken(device, Save(device, args), args);
+                return Save(device, args);
             case "revert":
                 return Revert(device, machine ?? throw new InvalidOperationException("This host cannot revert a disk."));
             case "undo":
@@ -294,14 +292,7 @@ internal static partial class MediaActions
             // 100's. The PET's, and the BBC's and Atari's with no file, record onto the tape in place, when it is not
             // write-protected.
             case "record" when device.Media is not null && args.String("path") is not null && RecordsANewTape(device):
-                string what = action switch
-                {
-                    "eject" => "eject it",
-                    "record" => "record a new tape",
-                    _ => $"insert another {Medium(device)}"
-                };
-
-                JsonObject? held = Detach([device], args, what);
+                JsonObject? held = Detach([device], args);
                 return held ?? Discard(device, action, args, machine);
             default:
                 return null;
@@ -356,7 +347,7 @@ internal static partial class MediaActions
                 throw new IOException($"{file} already exists; the blank image was not written.");
             }
 
-            if (Detach([device], args, "creating a blank image") is { } holding) { return holding; }
+            if (Detach([device], args) is { } holding) { return holding; }
 
             JsonObject record = new() { ["path"] = path, ["new"] = true };
             if (Discard(device, "record", record, machine) is { } replaced) { return replaced; }
@@ -369,7 +360,7 @@ internal static partial class MediaActions
             throw new IOException($"{file} already exists; the blank image was not written.");
         }
 
-        if (Detach([device], args, "creating a blank image") is { } held)
+        if (Detach([device], args) is { } held)
         {
             return held;
         }
@@ -423,15 +414,12 @@ internal static partial class MediaActions
     ///   <c>{ device, ejected }</c> in <c>discards</c>.
     ///  </para>
     /// </remarks>
-    /// <exception cref="InvalidOperationException">
-    ///  A changed disk would leave its drive and the client does not speak the answers.
-    /// </exception>
     internal static JsonObject? Hardware(IReadOnlyCollection<string>? ids, IEnumerable<IDevice> devices, string action, JsonObject args)
     {
         if (action != "removeCard" || ids is null) { return null; }
         List<IDevice> card = [.. devices.Where(device => ids.Contains(device.Id))];
 
-        return Detach(card, args, "remove its card") ?? HoldEjected(card, args);
+        return Detach(card, args) ?? HoldEjected(card, args);
     }
 
     /// <summary>
@@ -478,20 +466,13 @@ internal static partial class MediaActions
     ///  <para>
     ///   A changed disk is let go when <c>discards</c> lists its drive and mount, <c>{ device, generation }</c>, as a
     ///   client does for each disk the person chose to discard, so each is asked about in turn and a disk that went in
-    ///   since is asked about again. <c>discard: true</c> lets every changed disk go, as a client that does not speak
-    ///   the answers is told to send.
+    ///   since is asked about again. <c>discard: true</c> lets every changed disk go.
     ///  </para>
     /// </remarks>
     /// <param name="devices">The devices whose media would leave.</param>
-    /// <param name="args">
-    ///  The request's arguments: <c>discards</c> or <c>discard</c>, and <c>supportsRetrocoreMedia</c>.
-    /// </param>
-    /// <param name="what">What would take the media out, for a refusal's message, such as <c>eject it</c>.</param>
+    /// <param name="args">The request's arguments: <c>discards</c> or <c>discard</c>.</param>
     /// <returns>The answer for the first changed disk not let go, or null when every disk can go.</returns>
-    /// <exception cref="InvalidOperationException">
-    ///  A changed disk would leave its drive and the client does not speak the answers.
-    /// </exception>
-    internal static JsonObject? Detach(IEnumerable<IDevice> devices, JsonObject args, string what)
+    internal static JsonObject? Detach(IEnumerable<IDevice> devices, JsonObject args)
     {
         if (args.Bool("discard") == true) { return null; }
         JsonArray discards = args.Array("discards") ?? [];
@@ -500,12 +481,6 @@ internal static partial class MediaActions
 
         IDevice? device = devices.FirstOrDefault(candidate => HasUnsaved(candidate) && !Discarded(candidate));
         if (device is null) { return null; }
-        if (args["supportsRetrocoreMedia"] is null)
-        {
-            throw new InvalidOperationException(
-                $"The {Medium(device)} in {device.Info.Name} has changes not saved to its image. Save it first, or {what} with discard: true.");
-        }
-
         JsonObject answer = new() { ["outcome"] = "changed", ["device"] = device.Id, ["label"] = device.Media?.Label };
         if (device is IMediumSlot { Medium: { } medium } slot)
         {
@@ -650,28 +625,6 @@ internal static partial class MediaActions
         return answer;
     }
 
-    // A save that did not save is an error for a client that does not speak the answers, which would otherwise take
-    // the answer for a save; one that does hears the answer.
-    private static JsonObject Unspoken(IDevice device, JsonObject answer, JsonObject args)
-    {
-        string? outcome = answer.String("outcome");
-        if (args["supportsRetrocoreMedia"] is not null || outcome is not ("losses" or "conflict" or "readOnly"))
-        {
-            return answer;
-        }
-
-        string name = device.Info.Name;
-        throw new InvalidOperationException(outcome switch
-        {
-            "losses" => $"{answer.String("format")} cannot hold all of the {Medium(device)} in {name}, so it was not saved: "
-                + $"{string.Join(" ", (answer.Array("losses") ?? []).Select(loss => loss?.GetValue<string>()))} "
-                + "Save it with acceptLosses: true, or in a format that holds it all.",
-            "conflict" => $"The image of the {Medium(device)} in {name} is not the one it was read from, so it was not saved. "
-                + "Save it with overwrite's sha256 set to the image's now, or with another path.",
-            _ => $"The {Medium(device)} in {name} cannot be saved to its image ({answer.String("reason")}). Save it with another path.",
-        });
-    }
-
     // What a drive holds, as a message names it: a tape or a disk.
     private static string Medium(IDevice device) => device.Kind == DeviceKind.TapeDrive ? "tape" : "disk";
 
@@ -705,15 +658,6 @@ internal static partial class MediaActions
         conflict["baseline"] = null;
         conflict["current"] = current?.ToJson();
         return conflict;
-    }
-
-    private static JsonObject RecordingConflictAnswer(string path, JsonObject conflict, JsonObject args)
-    {
-        if (args["supportsRetrocoreMedia"] is not null) { return conflict; }
-
-        throw new InvalidOperationException(string.Concat(
-            $"The recording was not started because {Path.GetFileName(path)} is not the version chosen. ",
-            "Use a client that supports Retrocore media conflicts to confirm the current version, or choose another path."));
     }
 
     /// <summary>

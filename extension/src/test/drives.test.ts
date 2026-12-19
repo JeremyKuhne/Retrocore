@@ -9,7 +9,7 @@ import { test } from "node:test";
 import {
     changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes, markUnkept,
     conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, readOnlyQuestion,
-    mountGeneration, recordingConflictQuestion, savedMessage, summary, tooltipLines, undoMessage, deviceForActiveSession, recordingRequest, type Device, type MediaRecovery, type MediaSource
+    mountGeneration, recordingConflictQuestion, savedMessage, summary, tooltipLines, undoMessage, recordingRequest, type Device, type MediaRecovery, type MediaSource
 } from "../drives";
 
 // The image's path as this system writes one.
@@ -30,13 +30,6 @@ function drive(changed: boolean, source: Partial<MediaSource> = {}, writeProtect
         activity: "writing", head: { motor: true, selected: true, track: 17, side: 0, sector: 4 }
     };
 }
-
-test("a cassette list belongs only to the session that supplied it", () => {
-    const cassette = { ...drive(false), id: "cassette", kind: "tapeDrive" as const };
-    assert.equal(deviceForActiveSession("model1", "model1", [cassette], "cassette"), cassette);
-    assert.equal(deviceForActiveSession("model1", "apple2", [cassette], "cassette"), undefined);
-    assert.equal(deviceForActiveSession("model1", undefined, [cassette], "cassette"), undefined);
-});
 
 test("a recording request keeps the mount generation displayed before its picker", () => {
     const shown = drive(true);

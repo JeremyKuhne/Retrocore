@@ -184,11 +184,11 @@ public sealed class TelediskTests
             (drive.Media ?? throw new AssertFailedException("No medium.")).Format.Should().Be("TD0");
             FloppyDisk disk = drive.Disk ?? throw new AssertFailedException("The drive is empty.");
             disk.Write(disk.Track(0, 1)[2], Filled(256, 0x77), 0xFB);
-            MediaActions.Save(drive, Speaking()).String("reason").Should().Be("format");
+            MediaActions.Save(drive, []).String("reason").Should().Be("format");
             File.ReadAllBytes(path).Should().Equal(image, "the Teledisk image is not written");
 
             string imd = Path.Join(folder, "disk.imd");
-            JsonObject saveAs = Speaking();
+            JsonObject saveAs = [];
             saveAs["path"] = imd;
             MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
             (drive.Media ?? throw new AssertFailedException("No medium.")).Format.Should().Be("IMD");
@@ -405,6 +405,4 @@ public sealed class TelediskTests
 
         return Convert.ToHexString(SHA256.HashData(stream.ToArray()));
     }
-
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = true };
 }

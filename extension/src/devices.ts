@@ -1181,7 +1181,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // whether the change went through. Each answer goes back for the disk it was about (its mount's generation, or the
     // mount in discards), so a disk that went in while a question was open is never saved or let go by it.
     const answer = async (on: Target, request: "hardware" | "device", args: Record<string, unknown>): Promise<boolean> => {
-        let current: Record<string, unknown> = { ...args, supportsRetrocoreMedia: 1 };
+        let current: Record<string, unknown> = { ...args };
         // The image each changed disk asked about came from, to name it when it is let go.
         const labels = new Map<string, string>();
         const ejectedLabels = new Map<string, string>();
@@ -1351,7 +1351,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // What a drive's disk changed against its image, which the host works out on request; undefined when it cannot.
     const differencesOf = async (on: Target, id: string): Promise<Differences | undefined> => {
         try {
-            const body = await on.request("device", { id, action: "differences", supportsRetrocoreMedia: 1 });
+            const body = await on.request("device", { id, action: "differences" });
             return body.differences ?? undefined;
         } catch {
             return undefined;
@@ -1379,7 +1379,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         if (!on.undoes && device?.media?.changed && await ask(letGoQuestion(device.name, "revert", file, medium === "cartridge" ? "disk" : medium)) !== "Revert") return false;
         try {
             if (!on.still()) return false;
-            const body = await on.request("device", { id, action: "revert", generation, supportsRetrocoreMedia: 1 });
+            const body = await on.request("device", { id, action: "revert", generation });
             // Another session that became active meanwhile keeps its own rows.
             if (!on.still()) return true;
             on.show(body);

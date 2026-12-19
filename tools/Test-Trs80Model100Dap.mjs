@@ -376,7 +376,7 @@ try {
         await type("csave \"PROG\"\r");
         await screen(screenText => /csave "PROG"\nOk/i.test(screenText), "CSAVE");
         assert.equal(statSync(tape).size, blank, "nothing but a save writes the recording");
-        const saved = await request("retro/device", { id: "cassette", action: "save", supportsRetrocoreMedia: 1 });
+        const saved = await request("retro/device", { id: "cassette", action: "save" });
         assert.equal(saved.outcome, "saved", JSON.stringify(saved));
         const ejected = await request("retro/media", { device: "cassette", action: "eject" });
         assert.equal(ejected.cassette.path, null);

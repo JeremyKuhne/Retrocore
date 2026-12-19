@@ -23,7 +23,6 @@ import { registerActiveTarget } from "./activeTarget";
 import { registerProjectLanguage } from "./projectLanguage";
 import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
-import { deviceForActiveSession } from "./drives";
 import { registerToolStatus } from "./toolStatus";
 import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./display";
 import { movesToActive, showsFrame } from "./displayFollow";
@@ -218,23 +217,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             showCycles(session);
         } catch (error) { await showError(error); }
     }));
-    // Model I media: each command sends retro/media to the active session.
-    const media = async (args: Record<string, unknown>): Promise<void> => {
-        const session = vscode.debug.activeDebugSession;
-        if (session?.type !== "retrocore") { await showError("No active Retrocore debug session."); return; }
-        try { await session.customRequest("retro/media", args); } catch (error) { await showError(error); }
-    };
-    const pickDrive = async (): Promise<number | undefined> => {
-        const drive = await vscode.window.showQuickPick(["0", "1", "2", "3"], { title: "Drive" });
-        return drive === undefined ? undefined : Number(drive);
-    };
-    const openFile = async (title: string, filters: Record<string, string[]>): Promise<string | undefined> =>
-        (await vscode.window.showOpenDialog({ title, canSelectMany: false, filters }))?.[0]?.fsPath;
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.insertCassette", async () => {
-        const path = await openFile("Insert cassette", { "Cassette images": ["cas", "wav"] });
-        if (path !== undefined) await media({ device: "cassette", action: "insert", path });
-    }));
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.recordCassette", async () => {
+    // Model I media: each command acts on a drive of the active session through the Drives view's command, which asks
+    // about a changed disk or tape that would leave rather than losing it. A disk command asks which drive when there are several.
+    const onDrive = async (command: string, kind: "cassette" | "disk"): Promise<void> => {
         const session = vscode.debug.activeDebugSession;
         if (session?.type !== "retrocore") { await showError("No active Retrocore debug session."); return; }
         let body: { devices: Device[] };
@@ -244,22 +229,24 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             if (vscode.debug.activeDebugSession?.id === session.id) await showError(error);
             return;
         }
-        const cassette = deviceForActiveSession(session.id, vscode.debug.activeDebugSession?.id, body.devices, "cassette");
         if (vscode.debug.activeDebugSession?.id !== session.id) return;
-        if (cassette === undefined) { await showError("The active Retrocore machine has no cassette drive."); return; }
-        await vscode.commands.executeCommand("retrocore.device.record", { device: cassette, owner: session });
-    }));
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectCassette", () => media({ device: "cassette", action: "eject" })));
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.insertDisk", async () => {
-        const drive = await pickDrive();
-        if (drive === undefined) return;
-        const path = await openFile(`Insert disk in drive ${drive}`, { "Disk images": ["dsk", "jv1", "jv3", "jvc", "dmk", "imd", "td0"] });
-        if (path !== undefined) await media({ device: "disk", action: "insert", drive, path });
-    }));
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectDisk", async () => {
-        const drive = await pickDrive();
-        if (drive !== undefined) await media({ device: "disk", action: "eject", drive });
-    }));
+        const drives = kind === "cassette"
+            ? body.devices.filter(device => device.id === "cassette")
+            : body.devices.filter(device => device.kind === "floppyDrive");
+        if (drives.length === 0) { await showError(`The active Retrocore machine has no ${kind} drive.`); return; }
+        const device = drives.length === 1
+            ? drives[0]
+            : (await vscode.window.showQuickPick(drives.map(drive => ({ label: drive.name, drive })), { title: "Drive" }))?.drive;
+        // The Drives view's commands act on the active session, so one that changed during the pick gets nothing.
+        if (device !== undefined && vscode.debug.activeDebugSession?.id === session.id) {
+            await vscode.commands.executeCommand(command, { device, owner: session });
+        }
+    };
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.insertCassette", () => onDrive("retrocore.device.insert", "cassette")));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.recordCassette", () => onDrive("retrocore.device.record", "cassette")));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectCassette", () => onDrive("retrocore.device.eject", "cassette")));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.insertDisk", () => onDrive("retrocore.device.insert", "disk")));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectDisk", () => onDrive("retrocore.device.eject", "disk")));
     context.subscriptions.push(vscode.debug.registerDebugAdapterDescriptorFactory("retrocore", {
         async createDebugAdapterDescriptor(session) {
             const host: unknown = session.configuration.debugHost;

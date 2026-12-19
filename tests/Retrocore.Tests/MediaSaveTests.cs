@@ -57,7 +57,7 @@ public sealed class MediaSaveTests
         Apple2FloppyDrive drive = Drive(image);
         Change(drive);
 
-        JsonObject answer = MediaActions.Save(drive, Speaking());
+        JsonObject answer = MediaActions.Save(drive, []);
         answer.String("outcome").Should().Be("saved");
         answer.String("device").Should().Be("disk1");
         drive.Media?.Changed.Should().BeFalse();
@@ -80,7 +80,7 @@ public sealed class MediaSaveTests
         DateTime written = File.GetLastWriteTimeUtc(image);
         Apple2FloppyDrive drive = Drive(image);
 
-        JsonObject answer = MediaActions.Save(drive, Speaking());
+        JsonObject answer = MediaActions.Save(drive, []);
         answer.String("outcome").Should().Be("saved");
         answer["backup"].Should().BeNull();
         File.ReadAllBytes(image).Should().Equal(original);
@@ -101,18 +101,18 @@ public sealed class MediaSaveTests
         outside[0] = 0x55;
         File.WriteAllBytes(image, outside);
 
-        JsonObject conflict = MediaActions.Save(drive, Speaking());
+        JsonObject conflict = MediaActions.Save(drive, []);
         conflict.String("outcome").Should().Be("conflict");
         string current = conflict["current"]?["sha256"]?.GetValue<string>() ?? "";
         current.Should().NotBe(conflict["baseline"]?["sha256"]?.GetValue<string>());
         conflict["medium"]?.GetValue<string>().Should().StartWith("m-");
         File.ReadAllBytes(image).Should().Equal(outside, "nothing was written");
 
-        JsonObject stale = Speaking();
+        JsonObject stale = [];
         stale["overwrite"] = new JsonObject { ["sha256"] = new string('0', 64) };
         MediaActions.Save(drive, stale).String("outcome").Should().Be("conflict", "an old answer does not authorize another revision");
 
-        JsonObject authorized = Speaking();
+        JsonObject authorized = [];
         authorized["overwrite"] = new JsonObject { ["sha256"] = current };
         JsonObject saved = MediaActions.Save(drive, authorized);
         saved.String("outcome").Should().Be("saved");
@@ -144,7 +144,7 @@ public sealed class MediaSaveTests
         Until(() => File.SetAttributes(image, FileAttributes.Normal), () => Source(drive)?["readOnly"] is null);
 
         Change(drive);
-        JsonObject authorized = Speaking();
+        JsonObject authorized = [];
         authorized["overwrite"] = new JsonObject { ["sha256"] = stale["current"]?["sha256"]?.GetValue<string>() };
         MediaActions.Save(drive, authorized).String("outcome").Should().Be("saved");
         Source(drive)?.Bool("stale").Should().BeFalse("the disk now matches the file it wrote");
@@ -345,7 +345,7 @@ public sealed class MediaSaveTests
         Apple2FloppyDrive drive = Drive(woz);
         string dsk = Path.ChangeExtension(woz, ".dsk");
 
-        JsonObject asked = Speaking();
+        JsonObject asked = [];
         asked["path"] = dsk;
         JsonObject losses = MediaActions.Save(drive, asked);
         losses.String("outcome").Should().Be("losses");
@@ -372,10 +372,10 @@ public sealed class MediaSaveTests
         Apple2FloppyDrive drive = Drive(image);
         Change(drive);
         File.SetAttributes(image, FileAttributes.ReadOnly);
-        MediaActions.Save(drive, Speaking()).String("reason").Should().Be("file");
+        MediaActions.Save(drive, []).String("reason").Should().Be("file");
 
         // Agreed to, the file is made writable and saved over.
-        JsonObject writable = Speaking();
+        JsonObject writable = [];
         writable["makeWritable"] = true;
         MediaActions.Save(drive, writable).String("outcome").Should().Be("saved");
         File.GetAttributes(image).HasFlag(FileAttributes.ReadOnly).Should().BeFalse();
@@ -383,48 +383,44 @@ public sealed class MediaSaveTests
 
         Apple2FloppyDrive built = Drive(path: null);
         built.Insert(SectorDiskConverter.Convert(new byte[35 * 4096], proDosOrder: false), "DOS 3.3 disk with HELLO", "DSK");
-        MediaActions.Save(built, Speaking()).String("reason").Should().Be("noImage");
+        MediaActions.Save(built, []).String("reason").Should().Be("noImage");
 
         string d13 = Path.Join(s_root, $"old-{Guid.NewGuid():N}.d13");
         File.WriteAllBytes(d13, new byte[35 * 13 * 256]);
         Apple2FloppyDrive thirteen = Drive(d13);
-        MediaActions.Save(thirteen, Speaking()).String("reason").Should().Be("format");
+        MediaActions.Save(thirteen, []).String("reason").Should().Be("format");
 
-        JsonObject saveAs = Speaking();
+        JsonObject saveAs = [];
         saveAs["path"] = Path.ChangeExtension(d13, ".woz");
         MediaActions.Save(thirteen, saveAs).String("outcome").Should().Be("saved");
         thirteen.Media?.Format.Should().Be("WOZ");
     }
 
     /// <summary>
-    ///  A changed disk does not leave its drive: ejecting it or inserting another over it answers changed to a client
-    ///  that speaks the answers, is refused for one that does not, and goes once discard is given. An unchanged disk
-    ///  goes.
+    ///  A changed disk does not leave its drive: ejecting it or inserting another over it answers changed, and it goes
+    ///  once discard is given. An unchanged disk goes.
     /// </summary>
     [TestMethod]
     public void ChangedDiskDoesNotLeaveUntilSavedOrDiscarded()
     {
         (string image, _) = Image("detach.dsk");
         Apple2FloppyDrive drive = Drive(image);
-        MediaActions.Device(drive, "eject", Speaking()).Should().BeNull("an unchanged disk goes");
+        MediaActions.Device(drive, "eject", []).Should().BeNull("an unchanged disk goes");
 
         Change(drive);
-        JsonObject changed = MediaActions.Device(drive, "eject", Speaking()) ?? throw new InvalidOperationException("No answer.");
+        JsonObject changed = MediaActions.Device(drive, "eject", []) ?? throw new InvalidOperationException("No answer.");
         changed.String("outcome").Should().Be("changed");
         changed.String("device").Should().Be("disk1");
         changed["generation"]?.GetValue<int>().Should().Be(drive.MountGeneration);
-        MediaActions.Device(drive, "insert", Speaking())?.String("outcome").Should().Be("changed");
-        MediaActions.Device(drive, "writeProtect", Speaking()).Should().BeNull("only leaving the drive is held back");
+        MediaActions.Device(drive, "insert", [])?.String("outcome").Should().Be("changed");
+        MediaActions.Device(drive, "writeProtect", []).Should().BeNull("only leaving the drive is held back");
 
-        Action older = () => MediaActions.Device(drive, "eject", []);
-        older.Should().Throw<InvalidOperationException>().WithMessage("*not saved*");
-
-        JsonObject discard = Speaking();
+        JsonObject discard = [];
         discard["discard"] = true;
         MediaActions.Device(drive, "eject", discard).Should().BeNull();
 
-        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
-        MediaActions.Device(drive, "eject", Speaking()).Should().BeNull("a saved disk goes");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
+        MediaActions.Device(drive, "eject", []).Should().BeNull("a saved disk goes");
     }
 
     /// <summary>
@@ -437,7 +433,7 @@ public sealed class MediaSaveTests
         Apple2FloppyDrive drive = Drive(image);
         Change(drive);
         string copy = Path.Join(s_root, $"copy-{Guid.NewGuid():N}.woz");
-        JsonObject saveAs = Speaking();
+        JsonObject saveAs = [];
         saveAs["path"] = copy;
         MediaActions.Save(drive, saveAs).String("outcome").Should().Be("saved");
         drive.Media?.Label.Should().Be(copy);
@@ -445,7 +441,7 @@ public sealed class MediaSaveTests
         File.ReadAllBytes(image).Should().Equal(original, "the image it came from is untouched");
 
         Change(drive);
-        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        MediaActions.Save(drive, []).String("outcome").Should().Be("saved");
         WozDisk.Load(File.ReadAllBytes(copy)).Should().NotBeNull();
         File.ReadAllBytes(image).Should().Equal(original);
     }
@@ -461,7 +457,7 @@ public sealed class MediaSaveTests
         Apple2FloppyDrive drive = Drive(image);
         (string there, byte[] before) = Image("there.dsk");
 
-        JsonObject unasked = Speaking();
+        JsonObject unasked = [];
         unasked["path"] = there;
         JsonObject conflict = MediaActions.Save(drive, unasked);
         conflict.String("outcome").Should().Be("conflict", "a file is there that no one agreed to replace");
@@ -471,7 +467,7 @@ public sealed class MediaSaveTests
 
         string chosen = FileRevision.Read(there)?.Sha256 ?? "";
         File.WriteAllBytes(there, new byte[35 * 4096]);
-        JsonObject stale = Speaking();
+        JsonObject stale = [];
         stale["path"] = there;
         stale["overwrite"] = new JsonObject { ["sha256"] = chosen };
         MediaActions.Save(drive, stale).String("outcome").Should().Be("conflict", "the file changed since it was chosen");
@@ -492,11 +488,11 @@ public sealed class MediaSaveTests
         Change(drive);
         File.Delete(image);
 
-        JsonObject conflict = MediaActions.Save(drive, Speaking());
+        JsonObject conflict = MediaActions.Save(drive, []);
         conflict.String("outcome").Should().Be("conflict");
         conflict["current"].Should().BeNull();
 
-        JsonObject again = Speaking();
+        JsonObject again = [];
         again["overwrite"] = new JsonObject { ["sha256"] = null };
         MediaActions.Save(drive, again).String("outcome").Should().Be("saved");
         File.Exists(image).Should().BeTrue();
@@ -521,7 +517,7 @@ public sealed class MediaSaveTests
         Apple2FloppyDrive[] card = [one, two];
         string[] ids = ["disk1", "disk2"];
 
-        JsonObject args = Speaking();
+        JsonObject args = [];
         args["action"] = "removeCard";
         JsonObject? asked = MediaActions.Hardware(ids, card, "removeCard", args);
         asked?.String("device").Should().Be("disk1");
@@ -536,28 +532,10 @@ public sealed class MediaSaveTests
         discards.Add(new JsonObject { ["device"] = "disk2", ["generation"] = two.MountGeneration });
         MediaActions.Hardware(ids, card, "removeCard", args)?.String("device").Should().Be("disk1", "a new disk went in since");
 
-        JsonObject late = Speaking();
+        JsonObject late = [];
         late["generation"] = old;
         Action save = () => MediaActions.Device(one, "save", late);
         save.Should().Throw<InvalidOperationException>().WithMessage("*since you were asked*");
-    }
-
-    /// <summary>
-    ///  A save that does not save is an error for a client that does not speak the answers, so it never takes one
-    ///  for a save.
-    /// </summary>
-    [TestMethod]
-    public void UnsavedOutcomesAreErrorsForOlderClients()
-    {
-        string woz = Path.Join(s_root, $"older-{Guid.NewGuid():N}.woz");
-        File.WriteAllBytes(woz, SectorDiskConverter.Convert(new byte[35 * 4096], proDosOrder: false, volume: 7).Export());
-        Apple2FloppyDrive drive = Drive(woz);
-        JsonObject older = new() { ["path"] = Path.ChangeExtension(woz, ".dsk") };
-        Action lossy = () => MediaActions.Device(drive, "save", older);
-        lossy.Should().Throw<InvalidOperationException>().WithMessage("*was not saved*");
-
-        older["acceptLosses"] = true;
-        MediaActions.Device(drive, "save", older)?.String("outcome").Should().Be("saved");
     }
 
     /// <summary>
@@ -597,7 +575,7 @@ public sealed class MediaSaveTests
         File.WriteAllBytes(image, bytes);
         Apple2FloppyDrive drive = Drive(Path.Join(link, "linked.dsk"));
         Change(drive);
-        JsonObject saved = MediaActions.Save(drive, Speaking());
+        JsonObject saved = MediaActions.Save(drive, []);
         saved.String("outcome").Should().Be("saved");
         saved.String("backup").Should().Be(LocalData.BackupFor(image));
         Directory.Delete(link);
@@ -677,7 +655,4 @@ public sealed class MediaSaveTests
             MediaActions.SourcesChanged -= Changed;
         }
     }
-
-    // Arguments from a client that speaks media's answers.
-    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
 }

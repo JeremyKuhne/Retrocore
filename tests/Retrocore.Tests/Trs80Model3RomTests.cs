@@ -406,7 +406,7 @@ public class Trs80Model3RomTests
             RunUntil(machine, () => Listed(machine, "SAVED", verb), seconds: 20, disk: MediaSpeed.Normal);
             drive.Media?.Changed.Should().BeTrue();
 
-            JsonObject answer = MediaActions.Save(drive, new() { ["supportsRetrocoreMedia"] = true });
+            JsonObject answer = MediaActions.Save(drive, []);
             answer.String("outcome").Should().Be("saved");
             Trs80DiskImage.Read(File.ReadAllBytes(path), Path.GetExtension(path)).Format.Should().Be(format);
             byte[] before = File.ReadAllBytes(source);

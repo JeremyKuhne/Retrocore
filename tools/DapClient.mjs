@@ -137,9 +137,10 @@ export function startDap(root) {
         child.stdin.end();
         return closed;
     }
-    function close() {
+    // Ends the adapter; a signal such as SIGKILL ends it as a crash does, with no chance to run anything first.
+    function close(signal) {
         closing = true;
-        child.kill();
+        child.kill(signal);
         return closed;
     }
     return {

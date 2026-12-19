@@ -632,7 +632,7 @@ A drive's menu:
 | same | not offered |
 | changed, fits, open | writes at once, keeping a backup |
 | changed, lossy | asks, listing what would be lost: **Save as WOZ / DMK...**, **Save Anyway**, cancel |
-| stale or a conflict | asks, with the differences: **Overwrite**, **Save As...**, **Revert to Image**, cancel |
+| stale or a conflict | asks, with the differences: **Save As...** (the default), **Overwrite**, **Revert to Image**, cancel |
 | read-only image | save as only; says why, and offers **Make Writable** for a read-only file |
 
 A quiet save says so in the status bar for five seconds:
@@ -669,7 +669,7 @@ A stale image or a conflict:
 │   Overwriting replaces the file's changes; they are kept as a    │
 │   backup.                                                        │
 │                                                                  │
-│   [Overwrite]   [Save As...]   [Revert to Image]   [Cancel]      │
+│   [Save As...]   [Overwrite]   [Revert to Image]   [Cancel]      │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1035,8 +1035,8 @@ confirmations' simplification, then judging whether capped copies can replace th
      the lock as it is, **Save** (which says it will ask when the image changed), **Save As...** for a read-only image,
      and eject; the menu has Save, Save As..., Insert..., Eject, and Lock or Unlock. Save asks nothing for a changed
      disk whose image is as read, and says so in the status bar for five seconds; it asks, as the plan draws, for a
-     lossy format (**Save as WOZ / DMK / 2MG...**, **Save Anyway**), a stale image or a conflict (**Overwrite** or
-     **Save As...**; a deleted image, **Save There Again**), and a read-only file (**Save As...**, **Make Writable and
+     lossy format (**Save as WOZ / DMK / 2MG...**, **Save Anyway**), a stale image or a conflict (**Save As...** or
+     **Overwrite**; a deleted image, **Save There Again**), and a read-only file (**Save As...**, **Make Writable and
      Save**). The display panel's drive line says `locked` or `unlocked`. Tests: `MediaSaveTests`' watcher test,
      `drives.test.ts`, and the isolated VS Code suite's `drivesView.ts`, where a Color Computer's drive row shows its
      image changed on disk and read-only as the host sees them.

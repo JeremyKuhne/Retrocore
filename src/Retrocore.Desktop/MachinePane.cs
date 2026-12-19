@@ -1089,8 +1089,10 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // Sends a media action and answers what comes back, as the extension does: a changed disk that would leave its
-    // drive is saved or let go, a changed image is replaced or the disk saved as a new one, a lossy save is accepted
-    // or saved as a new image, and a read-only image is saved as a new one. Says whether the action went through.
+    // drive is saved, saved as a new image or let go; a changed image is saved as a new one (the default), replaced,
+    // or read again in its place; a lossy save is saved in the format that holds it all, saved anyway or saved as a
+    // new image; and a read-only image is saved as a new one, or a read-only file made writable and saved. Says
+    // whether the action went through.
     // Each answer goes back for the disk it was about (its mount's generation, or the mount in discards), so a disk
     // that went in while a question was open is never saved or let go by it.
     private async Task<bool> Send(Func<JsonObject, JsonObject?> send, JsonObject args, Func<bool>? still = null, bool recording = false)
@@ -1176,14 +1178,15 @@ internal sealed partial class MachinePane : ScrollViewer
                         : await _window.Ask(
                             missing
                                 ? $"{image} was deleted after {name} loaded it. Save to {image} anyway?"
-                                : answer["baseline"] is null
-                                    ? $"{image} was modified on disk. Replace it? Its changes are kept as a backup."
-                                    : $"{image} was modified on disk since {name} loaded it. Replace it? Its changes are kept as a backup.",
+                                : (answer["baseline"] is null
+                                    ? $"{image} was modified on disk."
+                                    : $"{image} was modified on disk since {name} loaded it.")
+                                    + " Replace it, or save as a new image? Its changes are kept as a backup.",
                             missing
                                 ? [acceptReplacement, "Save As..."]
                                 : own ? ["Save As...", acceptReplacement, "Revert to Image"] : ["Save As...", acceptReplacement]);
 
-                    if (replace == "Revert to Image") { return Revert(device, generation); }
+                    if (replace == "Revert to Image") { return Revert(device, generation, still); }
 
                     if (replace == acceptReplacement)
                     {
@@ -1290,13 +1293,17 @@ internal sealed partial class MachinePane : ScrollViewer
             && _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device
             && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>(), still, format);
 
+    // The formats that hold all of a disk, in the order the extension offers them.
+    private static readonly string[] s_lossless = ["woz", "dmk", "2mg"];
+
     // The format among a drive's that holds all of a disk, as the extension's lossless picks it, or null.
     private static string? Lossless(DeviceState? device) =>
-        new[] { "woz", "dmk", "2mg" }.FirstOrDefault(format => device?.Info.SaveFormats.Contains(format) == true);
+        s_lossless.FirstOrDefault(format => device?.Info.SaveFormats.Contains(format) == true);
 
     // Reads the disk's image again in its place, as the extension's Revert to Image does, offering Undo.
-    private bool Revert(string id, JsonNode? generation)
+    private bool Revert(string id, JsonNode? generation, Func<bool>? still)
     {
+        if (still is not null && !still()) { return false; }
         JsonObject args = [];
         if (generation is not null) { args["generation"] = generation.DeepClone(); }
         JsonObject? answer = null;
@@ -1308,12 +1315,20 @@ internal sealed partial class MachinePane : ScrollViewer
         });
 
         if (!done) { return false; }
-        if (answer?["undo"]?.GetValue<string>() is { } undo
-            && _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device)
+        if (_session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is not { } device) { return true; }
+        string file = device.Media?.Label is { } label ? Path.GetFileName(label) : "the image";
+        string message = $"Read {file} again in {device.Info.Name}.";
+        if (answer?["undo"]?.GetValue<string>() is { } undo)
         {
-            string file = device.Media?.Label is { } label ? Path.GetFileName(label) : "the image";
-            _window.Notify($"Read {file} again in {device.Info.Name}.", "info",
-                [("Undo", () => Act(device, "undo", new JsonObject { ["medium"] = undo }))]);
+            _window.Notify(message, "info",
+                [("Undo", () =>
+                {
+                    if (still is null || still()) { Act(device, "undo", new JsonObject { ["medium"] = undo }); }
+                })]);
+        }
+        else
+        {
+            _window.Notify(message, "info");
         }
 
         return true;

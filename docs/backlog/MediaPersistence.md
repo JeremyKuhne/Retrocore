@@ -9,8 +9,8 @@ Undo, the eject prompt, and the disks the machine ejects. Phase 4, the recovery 
 built. Phase 6, with machine files, is built (2026-12-15), and phase 7 in part: blank tapes to record on, and the Lisa's
 blank floppies and ProFiles (2026-12-16, #714), but not yet the ProDOS 800K disk its "done when" names. The
 [decisions](#decisions-agreed-2026-11-14) were agreed with the review's findings in mind, and [simplified on
-2026-12-16](#simplified-2026-12-16); of that simplification only the settings (item 5) are built, and item 4 held
-already. Where machines and their unsaved disks are kept is [machine files, data folders and
+2026-12-16](#simplified-2026-12-16); of that simplification the settings (item 5) and the mirror's removal (item 2;
+step 1 of the simplification order) are built, and item 4 held already. Where machines and their unsaved disks are kept is [machine files, data folders and
 libraries](MachineFiles.md).
 
 The [local persistence contract](#local-persistence-contract), adopted 2026-12-17, supersedes the earlier
@@ -85,7 +85,7 @@ The removals below were waiting for the [Coleco ROM sources](ColecoAdam.md#7-rom
 2026-12-18.
 
 1. Remove the `Unsaved\` mirror, cross-PC adoption, and `media.mirrorUnsaved`. Unsaved work then stays in the
-   local journal; save the image to put changes where a backup or another PC can see them.
+   local journal; save the image to put changes where a backup or another PC can see them. Done 2026-12-19.
 2. Keep the chunked history store, but remove its symlink, clock-skew, and damage-repair guards. Report unreadable
    versions. Judge whether capped copies can replace the chunk store only after simplifying it, including for
    large images such as 32 MB ProFiles.
@@ -379,12 +379,9 @@ the source's format:
 - **After a crash**, the next Retrocore host to start finds sessions not marked clean whose process is gone (by its
   id and start time, so a reused id is not mistaken), and offers them ([the UI](#a-crash)). Recovering one adopts its
   latest snapshots as the machine's unsaved state.
-- **Current mirror (scheduled for removal).** After a clean stop, the language server or the standalone emulator, not the stopping
-  session, copies the journal's latest snapshots and a small `unsaved.json` into the machine's `Unsaved\` folder, so
-  a backup of the machine's folder has them ([machine files](MachineFiles.md#a-data-folder)). A machine inside a git
-  repository is not mirrored, so a run never changes the repository; nor is one whose folder holds another machine
-  file; nor, by setting, is any machine. The machine file itself does not change: its unsaved state is the journal,
-  or the mirror on a PC whose journal keeps no unsaved media for it or is still as the copy the mirror came from.
+- **No copy beside the machine file.** The journal stays in this PC's local data; saving a disk or tape puts its
+  changes where a backup of the machine's folder, or another PC, sees them. (An `Unsaved\` mirror beside the machine
+  file was built 2026-12-15 and removed 2026-12-19.)
 
 ### Built disks
 
@@ -461,7 +458,6 @@ Turning history off asks whether to keep or clear the versions already there.
 | `media.checkpointInterval` | `30` | Seconds between checkpoints while a medium changes, for the journal and the history. Not built: no code reads this setting. The interval is 30 seconds unless the `RETROCORE_CHECKPOINT_SECONDS` environment variable, which tests use, says otherwise. |
 | `media.history.size` | `1024` | Megabytes the history aims to stay within. |
 | `media.onSessionEnd` | `keep` | `keep` changed media and ask, or `discard` it. |
-| `media.mirrorUnsaved` | `true` | Current mirror setting, scheduled for removal. Copies unsaved media into the machine's folder after a clean stop (never inside a git repository, nor while `settings.json` cannot be read). |
 
 They live in Retrocore's roaming `settings.json`, which owns them ([machine
 files](MachineFiles.md#settings-and-locations)); VS Code changes the history's from the Drives view's clock and gear. A
@@ -908,10 +904,10 @@ code. The user decided, on 2026-12-16:
 4. **One writer per machine's journal**, by `journal.lock`; the language server stays a writer.
 5. **`settings.json` alone owns the history's settings** (built 2026-12-16, #723).
 
-Built so far: 5; 4 held already (`RecoveryJournal`'s `journal.lock`). Also built: an absolute local-data folder when
+Built so far: 5, and 2 (the mirror removed, 2026-12-19); 4 held already (`RecoveryJournal`'s `journal.lock`). Also built: an absolute local-data folder when
 .NET gives an empty special folder (#726), and the guidance (the `retrocore-media-lifecycle` skill, the Tests table,
-AGENTS.md; #852). Still to do, in order: removing the mirror, removing the history's guards, then the versioned
-confirmations and the `supportsRetrocoreMedia` flag.
+AGENTS.md; #852). Still to do, in order: removing the history's guards, then the versioned confirmations and the
+`supportsRetrocoreMedia` flag.
 
 ## Tests
 
@@ -1380,8 +1376,7 @@ confirmations and the `supportsRetrocoreMedia` flag.
    ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)), with machine files' sixth phase, built 2026-12-15; a
    library's lock came with their fifth, built 2026-12-15. **Mirror built 2026-12-15**, with machine files' fourth
    phase: the language server copies a cleanly stopped machine file's journal into its `Unsaved\` folder as VS Code's
-   session ends, and a launch on another PC takes it in ([the
-   rules](MachineFiles.md#whose-a-copy-is-and-what-a-crash-leaves)).
+   session ends, and a launch on another PC takes it in. Removed 2026-12-19, as decided on 2026-12-16.
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.
 8. **Later.** Write-through, under [its conditions](#write-through); a `.d13` writer; WAV to CAS; the Altair's
    disks, which follow this model from the start.

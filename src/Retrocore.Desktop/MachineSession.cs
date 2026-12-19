@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
-using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Touki;
 
@@ -29,9 +28,9 @@ namespace Retrocore.Desktop;
 ///   (<see cref="RecoveryJournal"/>) as it runs and as it stops or the app closes, and go back in its drives, still
 ///   changed, the next time it is set up, wherever it is opened, VS Code among them. So Stop, Restart, closing and
 ///   switching to another machine need not ask about them. One host has the journal at a time: the machine being
-///   replaced lets it go before the next is built. After a clean stop, and as the app shows another machine or closes,
-///   its unsaved media are copied beside its file (<see cref="UnsavedMirror"/>), as the language server copies them
-///   after a debug session. Reset Saved Machine, which asks about every changed disk first, empties the journal.
+///   replaced lets it go before the next is built. Unsaved media stay in local data; saving a disk is what puts its
+///   changes where a backup or another PC sees them. Reset Saved Machine, which asks about every changed disk first,
+///   empties the journal.
 ///  </para>
 ///  <para>
 ///   A machine another is put in place of keeps its journal, which nothing empties unasked, and is set aside while it
@@ -49,11 +48,6 @@ internal sealed class MachineSession : DisposableBase
     private readonly DesktopSettings _settings;
     private readonly DesktopMachines? _machines;
     private readonly List<string> _outputNotes = [];
-
-    // What the copies of the unsaved media said, from their thread, for the window to tell once.
-    private readonly ConcurrentQueue<string> _mirrorNotes = new();
-    private readonly Lock _mirrorLock = new();
-    private Task _mirrors = Task.CompletedTask;
 
     // The machine file shown, as it was launched; null for a configuration kept nowhere.
     private MachineFileStart? _start;
@@ -253,7 +247,7 @@ internal sealed class MachineSession : DisposableBase
             Host.SaveRecordings();
         }
 
-        Keep(mirror: false);
+        Keep();
         Replace(file, configuration: null, saved: null);
         Shown(file, shown);
     }
@@ -289,7 +283,6 @@ internal sealed class MachineSession : DisposableBase
         if (answer["outcome"] is not null) { return false; }
         _machines.SetAside.Remove(file);
         SaveMachines();
-        Mirror(file);
         OnChanged();
         return true;
     }
@@ -359,21 +352,12 @@ internal sealed class MachineSession : DisposableBase
     {
         DesktopMachines machines = _machines ?? throw new InvalidOperationException("No machines are kept.");
         string file = Path.GetFullPath(path);
-        string Move()
+        string Move() => machines.Library.Keep(new JsonObject
         {
-            // A copy of its unsaved media still being made would be in the folder as it moves.
-            if (!WaitForMirrors(TimeSpan.FromSeconds(30)))
-            {
-                throw new IOException($"Could not save {name}: unsaved media is still being copied.");
-            }
-
-            return machines.Library.Keep(new JsonObject
-            {
-                ["path"] = file, ["name"] = name
-            })["path"]?.GetValue<string>() is { } kept
-                ? Path.GetFullPath(kept)
-                : throw new IOException($"Could not save {name}.");
-        }
+            ["path"] = file, ["name"] = name
+        })["path"]?.GetValue<string>() is { } kept
+            ? Path.GetFullPath(kept)
+            : throw new IOException($"Could not save {name}.");
 
         string moved;
         if (MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, file))
@@ -453,8 +437,6 @@ internal sealed class MachineSession : DisposableBase
                 machines.SetAside[index] = moved;
                 SaveMachines();
             }
-
-            Mirror(moved);
         }
 
         OnChanged();
@@ -510,7 +492,6 @@ internal sealed class MachineSession : DisposableBase
     {
         List<string> notes = [.. _outputNotes, .. Host.TakeOutputNotices(), .. Host.TakeJournalNotes()];
         _outputNotes.Clear();
-        while (_mirrorNotes.TryDequeue(out string? note)) { notes.Add(note); }
         return notes;
     }
 
@@ -865,7 +846,6 @@ internal sealed class MachineSession : DisposableBase
         {
             if (start.NotWritten() is { } why) { throw new IOException(why); }
             answer = Host.DeviceAction(id, action, args ?? [], captured => start.Keep(captured, Places.Folders, requireSameState: true));
-            if (answer?.String("outcome") != "changed") { Mirror(start.Path); }
         }
         else
         {
@@ -890,13 +870,10 @@ internal sealed class MachineSession : DisposableBase
 
     /// <summary>
     ///  Keeps the machine's cards and media in its machine file, as they are now, when they changed and the file is one
-    ///  it writes (<see cref="MachineFileStart.Keep"/>); while it is off, its unsaved media are copied beside the file.
-    ///  What cannot be written is said once, as the window says the machine's notes.
+    ///  it writes (<see cref="MachineFileStart.Keep"/>). What cannot be written is said once, as the window says the
+    ///  machine's notes.
     /// </summary>
-    /// <param name="mirror">
-    ///  Whether to copy its unsaved media after, when it is off; closing copies them itself.
-    /// </param>
-    internal void Keep(bool mirror = true)
+    internal void Keep()
     {
         if (_start is not { } start) { return; }
         try
@@ -907,8 +884,6 @@ internal sealed class MachineSession : DisposableBase
         {
             _outputNotes.Add($"Could not save changes to {Path.GetFileName(start.Path)}: {exception.Message}");
         }
-
-        if (mirror && !Host.Running) { Mirror(start.Path); }
     }
 
     /// <summary>
@@ -1037,8 +1012,6 @@ internal sealed class MachineSession : DisposableBase
         {
             // Its place among the recent ones is not worth not showing it for.
         }
-
-        if (before is not null && !DesktopMachines.PathComparer.Equals(before, file)) { Mirror(before); }
     }
 
     // A machine file's id, or null when it cannot be read.
@@ -1052,50 +1025,6 @@ internal sealed class MachineSession : DisposableBase
         {
             return null;
         }
-    }
-
-    /// <summary>
-    ///  Copies a machine's unsaved media beside its file (<see cref="UnsavedMirror"/>), on a thread of its own, after
-    ///  any copy asked for before; one that fails is said once, as the window says the machine's notes.
-    /// </summary>
-    /// <param name="machineFile">The machine file.</param>
-    private void Mirror(string machineFile)
-    {
-        RetrocorePlaces places = Places;
-        lock (_mirrorLock)
-        {
-            _mirrors = _mirrors.ContinueWith(
-                _ =>
-                {
-                    try
-                    {
-                        if (UnsavedMirror.TryMirror(machineFile, places, out string _, TimeSpan.FromSeconds(5)) is { } failed)
-                        {
-                            _mirrorNotes.Enqueue($"{Path.GetFileName(machineFile)}: {failed}");
-                        }
-                    }
-                    catch (Exception exception)
-                    {
-                        // A copy that fails in a way the mirror does not expect is said, not thrown at closing.
-                        _mirrorNotes.Enqueue($"{Path.GetFileName(machineFile)}: its unsaved media are not copied: {exception.Message}");
-                    }
-                },
-                CancellationToken.None,
-                TaskContinuationOptions.None,
-                TaskScheduler.Default);
-        }
-    }
-
-    /// <summary>
-    ///  Waits for the copies of the unsaved media asked for so far.
-    /// </summary>
-    /// <param name="timeout">How long to wait.</param>
-    /// <returns>Whether they finished.</returns>
-    internal bool WaitForMirrors(TimeSpan timeout)
-    {
-        Task mirrors;
-        lock (_mirrorLock) { mirrors = _mirrors; }
-        return mirrors.Wait(timeout);
     }
 
     // Builds the machine again. It keeps the old one's display and sound, as the panel keeps them across sessions:
@@ -1212,16 +1141,14 @@ internal sealed class MachineSession : DisposableBase
         try
         {
             if (Host.Running && !Host.RecordingsPreparedForClose) { Host.SaveRecordings(); }
-            Keep(mirror: false);
+            Keep();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The app is closing; a RAM image that cannot be written now is lost, as a debug session's is.
         }
 
-        // The journal is let go as the session ends cleanly, and then copied beside the file before the app goes.
+        // The journal is let go as the session ends cleanly.
         Host.Dispose();
-        if (MachineFile is { } file) { Mirror(file); }
-        WaitForMirrors(TimeSpan.FromSeconds(30));
     }
 }

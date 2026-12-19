@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// A machine file's own media: its Disks and Tapes folders, where Save As and Record go by default, and its Unsaved
-// folder, which the language server copies the machine's unsaved media into after a clean stop.
+// A machine file's own media: its Disks and Tapes folders, where Save As and Record go by default.
 
 import * as path from "node:path";
 import { mkdir, readdir, rmdir, stat } from "node:fs/promises";
@@ -73,18 +72,5 @@ export async function inMediaFolder<T>(folder: string | undefined, ask: () => Pr
         const file = answer === undefined ? undefined : chosen(answer);
         const inside = file !== undefined && path.relative(folder, path.dirname(file)) === "";
         if (made && !inside && (await readdir(folder).catch(() => ["?"])).length === 0) await rmdir(folder).catch(() => undefined);
-    }
-}
-
-/**
- * Asks the language server to copy a machine file's unsaved media into its Unsaved folder, as its session has ended.
- * Gives why it could not, or why it left the folder as it was, for the person to read; or nothing.
- */
-export async function mirrorAfterStop(machineFile: string,
-    request: (method: string, args: Record<string, unknown>) => Promise<{ outcome?: string; error?: string }>): Promise<string | undefined> {
-    try {
-        return (await request("retrocore/machines/mirror", { machineFile })).error;
-    } catch (error) {
-        return `The unsaved media are not copied into the machine's Unsaved folder: ${error instanceof Error ? error.message : String(error)}`;
     }
 }

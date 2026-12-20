@@ -414,9 +414,10 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, which holds its own GROMs, so <c>cartridgeGroms</c>
-    ///  is refused beside it, as is a package given as <c>cartridgeGroms</c>; a package the launch can't read is
-    ///  refused with its path, as is an image too large for its space.
+    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, of the standard or paged board, which holds its own
+    ///  GROMs, so <c>cartridgeGroms</c> is refused beside it, as is a package given as <c>cartridgeGroms</c>; a
+    ///  package the launch can't read is refused with its path, as is an image too large for its space. A paged
+    ///  board's bank shows in the hardware view and follows the program's writes.
     /// </summary>
     [TestMethod]
     public void LaunchesACartridgePackage()
@@ -440,6 +441,31 @@ public class Ti99DebugTargetTests
                 target.Hardware()[2].Value.Should().Be("ROM (1K)");
             }
 
+            string paged = Path.Join(folder, "xb.rpk");
+            File.WriteAllBytes(paged, Ti99CartridgePackageTests.Package(
+                Ti99CartridgePackageTests.Layout(
+                    "paged",
+                    ("romimage", "xbc.bin", "rom_socket"),
+                    ("rom2image", "xbd.bin", "rom2_socket")),
+                ("xbc.bin", [0x04, 0x5B]),
+                ("xbd.bin", new byte[0x2000])));
+
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["cartridge"] = paged
+            }))
+            {
+                target.Hardware()[2].Value.Should().Be("paged ROM (1K + 8K, bank 1)");
+                target.Regions.Single(region => region.Name == "Cartridge ROM").Length.Should().Be(0x2000);
+                target.Load(0x8300, [0x04, 0xE0, 0x60, 0x02]); // >8300 CLR @>6002
+                target.ProgramCounter = 0x8300;
+                target.StepCycle();
+                target.Hardware()[2].Value.Should().Be("paged ROM (1K + 8K, bank 2)");
+                target.Peek(0x6000).Should().Be(0x00, "the second bank answers now");
+            }
+
             Action both = () => Ti99DebugTarget.Launch(new()
             {
                 ["romDirectory"] = folder,
@@ -449,13 +475,13 @@ public class Ti99DebugTargetTests
 
             both.Should().Throw<ArgumentException>().WithMessage("*not cartridgeGroms*");
 
-            string paged = Path.Join(folder, "paged.rpk");
-            File.WriteAllBytes(paged, Ti99CartridgePackageTests.Package(
-                Ti99CartridgePackageTests.Layout("paged", ("r", "c.bin", "rom_socket")),
+            string minimem = Path.Join(folder, "minimem.rpk");
+            File.WriteAllBytes(minimem, Ti99CartridgePackageTests.Package(
+                Ti99CartridgePackageTests.Layout("minimem", ("r", "c.bin", "rom_socket")),
                 ("c.bin", [0])));
 
-            Action unread = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridge"] = paged });
-            unread.Should().Throw<ArgumentException>().WithMessage("*paged.rpk cannot be loaded*\"paged\"*");
+            Action unread = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridge"] = minimem });
+            unread.Should().Throw<ArgumentException>().WithMessage("*minimem.rpk cannot be loaded*\"minimem\"*");
 
             string rom = Path.Join(folder, "game.bin");
             File.WriteAllBytes(rom, [0x04, 0x5B]);

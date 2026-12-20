@@ -417,7 +417,8 @@ public class Ti99DebugTargetTests
     ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, of the standard or paged board, which holds its own
     ///  GROMs, so <c>cartridgeGroms</c> is refused beside it, as is a package given as <c>cartridgeGroms</c>; a
     ///  package the launch can't read is refused with its path, as is an image too large for its space. A paged
-    ///  board's bank shows in the hardware view and follows the program's writes.
+    ///  board's bank shows in the hardware view and follows the program's writes; Mini Memory's RAM is a region the
+    ///  debugger loads into.
     /// </summary>
     [TestMethod]
     public void LaunchesACartridgePackage()
@@ -480,8 +481,26 @@ public class Ti99DebugTargetTests
                 Ti99CartridgePackageTests.Layout("minimem", ("r", "c.bin", "rom_socket")),
                 ("c.bin", [0])));
 
-            Action unread = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridge"] = minimem });
-            unread.Should().Throw<ArgumentException>().WithMessage("*minimem.rpk cannot be loaded*\"minimem\"*");
+            using (Ti99DebugTarget target = Ti99DebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["cartridge"] = minimem
+            }))
+            {
+                target.Hardware()[2].Value.Should().Be("ROM (1K), RAM (4K)");
+                target.Regions.Single(region => region.Name == "Cartridge RAM").Start.Should().Be(0x7000);
+                target.Load(0x7000, [0x12, 0x34]);
+                target.Peek(0x7001).Should().Be(0x34, "the debugger loads into Mini Memory's RAM");
+            }
+
+            string mbx = Path.Join(folder, "mbx.rpk");
+            File.WriteAllBytes(mbx, Ti99CartridgePackageTests.Package(
+                Ti99CartridgePackageTests.Layout("mbx", ("r", "c.bin", "rom_socket")),
+                ("c.bin", [0])));
+
+            Action unread = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridge"] = mbx });
+            unread.Should().Throw<ArgumentException>().WithMessage("*mbx.rpk cannot be loaded*\"mbx\"*");
 
             string rom = Path.Join(folder, "game.bin");
             File.WriteAllBytes(rom, [0x04, 0x5B]);

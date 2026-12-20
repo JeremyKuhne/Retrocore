@@ -246,13 +246,23 @@ public sealed class Ti99Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The cartridge's space is ROM only as far as its ROM's image reaches.
+    ///   The cartridge's space is ROM only as far as its ROM's image reaches, and RAM where Mini Memory's RAM is.
     ///  </para>
     /// </remarks>
-    MemoryKind IMemoryInspection.KindAt(uint address) =>
-        Ti99Bus.AreaAt((ushort)address) is Ti99MemoryArea.Cartridge && Cartridge?.Peek((ushort)address) is null
-            ? MemoryKind.None
-            : Kind(Ti99Bus.AreaAt((ushort)address));
+    MemoryKind IMemoryInspection.KindAt(uint address)
+    {
+        if (Ti99Bus.AreaAt((ushort)address) is not Ti99MemoryArea.Cartridge)
+        {
+            return Kind(Ti99Bus.AreaAt((ushort)address));
+        }
+
+        if (IsCartridgeRam(address))
+        {
+            return MemoryKind.Ram;
+        }
+
+        return Cartridge?.Peek((ushort)address) is null ? MemoryKind.None : Kind(Ti99MemoryArea.Cartridge);
+    }
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Ti99MemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -261,18 +271,29 @@ public sealed class Ti99Machine
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(uint address) => Ti99Bus.AreaAt((ushort)address) == Ti99MemoryArea.Scratchpad;
+    bool IMemoryInspection.CanPoke(uint address) =>
+        Ti99Bus.AreaAt((ushort)address) == Ti99MemoryArea.Scratchpad || IsCartridgeRam(address);
 
     /// <inheritdoc/>
     void IMemoryInspection.Poke(uint address, byte value)
     {
         if (!((IMemoryInspection)this).CanPoke(address))
         {
-            throw new ArgumentException($">{address:X4} is not the scratchpad.", nameof(address));
+            throw new ArgumentException($">{address:X4} is not the scratchpad or cartridge RAM.", nameof(address));
+        }
+
+        if (IsCartridgeRam(address))
+        {
+            Cartridge?.Write((ushort)address, value);
+            return;
         }
 
         Console.Bus.Ram[(int)address & (Ti99Bus.RamSize - 1)] = value;
     }
+
+    // Whether an address is in Mini Memory's RAM, >7000-7FFF on its board.
+    private bool IsCartridgeRam(uint address) =>
+        address is >= 0x7000 and <= 0x7FFF && Cartridge is { Ram.IsEmpty: false };
 
     // The I/O port's space, the speech module's included, is unknown: a card's contents are its own, and a peek doesn't
     // reach it (Ti99Bus.Peek). The cartridge's is ROM when a cartridge with ROM is in, in either bank of the paged

@@ -29,6 +29,9 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     // The scratchpad as the console's ROM and programs address it: >8300-83FF, which repeats through >8000-83FF.
     private const ushort ScratchpadStart = 0x8300;
 
+    // Mini Memory's RAM, on its board.
+    private const ushort CartridgeRamStart = 0x7000;
+
     private static readonly DebugRegisters s_registers = new(Tms9900Isa.Description);
 
     private readonly Ti99Machine _machine;
@@ -155,21 +158,29 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   With a cartridge's ROM, its bytes from <c>&gt;6000</c> too: on the paged board, the longer bank's.
+    ///   With a cartridge's ROM, its bytes from <c>&gt;6000</c> too: on the paged board, the longer bank's. With Mini
+    ///   Memory's RAM, its bytes from <c>&gt;7000</c>.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<DebugRegion> Regions => CartridgeRomLength(_machine.Cartridge) is > 0 and int length
-        ?
-        [
-            new("Console ROM", 0x0000, Ti99Bus.RomSize, "rom"),
-            new("Cartridge ROM", 0x6000, length, "rom"),
-            new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram")
-        ]
-        :
-        [
-            new("Console ROM", 0x0000, Ti99Bus.RomSize, "rom"),
-            new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram")
-        ];
+    public override IReadOnlyList<DebugRegion> Regions
+    {
+        get
+        {
+            List<DebugRegion> regions = [new("Console ROM", 0x0000, Ti99Bus.RomSize, "rom")];
+            if (CartridgeRomLength(_machine.Cartridge) is > 0 and int length)
+            {
+                regions.Add(new("Cartridge ROM", 0x6000, length, "rom"));
+            }
+
+            if (_machine.Cartridge is { Ram.IsEmpty: false } cartridge)
+            {
+                regions.Add(new("Cartridge RAM", CartridgeRamStart, cartridge.Ram.Length, "ram"));
+            }
+
+            regions.Add(new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram"));
+            return regions;
+        }
+    }
 
     /// <inheritdoc/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
@@ -197,18 +208,29 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override string? Trap(uint address) => null;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The bytes go in the scratchpad or, with Mini Memory in, its RAM.
+    ///  </para>
+    /// </remarks>
     /// <exception cref="ArgumentException">
-    ///  The bytes don't fit in the scratchpad, <c>&gt;8300</c>-<c>&gt;83FF</c>.
+    ///  The bytes don't fit in the scratchpad, <c>&gt;8300</c>-<c>&gt;83FF</c>, or Mini Memory's RAM,
+    ///  <c>&gt;7000</c>-<c>&gt;7FFF</c>.
     /// </exception>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (bytes.IsEmpty) { return; }
         int end = address + bytes.Length;
-        if (address < ScratchpadStart || end > ScratchpadStart + Ti99Bus.RamSize)
+        bool scratchpad = address >= ScratchpadStart && end <= ScratchpadStart + Ti99Bus.RamSize;
+        bool cartridgeRam = _machine.Cartridge is { Ram.IsEmpty: false } cartridge
+            && address >= CartridgeRamStart
+            && end <= CartridgeRamStart + cartridge.Ram.Length;
+
+        if (!scratchpad && !cartridgeRam)
         {
             throw new ArgumentException(
-                "A program goes in the scratchpad, >8300->83FF, the console's only RAM; "
-                    + $"its {bytes.Length} bytes at >{address:X4} don't fit.");
+                "A program goes in the scratchpad, >8300->83FF, the console's only RAM, or Mini Memory's RAM, "
+                    + $">7000->7FFF; its {bytes.Length} bytes at >{address:X4} don't fit.");
         }
 
         for (int index = 0; index < bytes.Length; index++)
@@ -353,7 +375,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private static int CartridgeRomLength(Ti99Cartridge? cartridge) =>
         cartridge is null ? 0 : Math.Max(cartridge.Rom.Length, cartridge.Rom2.Length);
 
-    // What the cartridge holds: its ROM's size (each bank's and the one selected, when paged) and its GROMs' numbers.
+    // What the cartridge holds: its ROM's size (each bank's and the one selected, when paged), its RAM's and its
+    // GROMs' numbers.
     private static string CartridgeText(Ti99Cartridge? cartridge)
     {
         if (cartridge is null) { return "none"; }
@@ -366,6 +389,11 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         else if (!cartridge.Rom.IsEmpty)
         {
             parts.Add($"ROM ({Kilobytes(cartridge.Rom)}K)");
+        }
+
+        if (!cartridge.Ram.IsEmpty)
+        {
+            parts.Add($"RAM ({cartridge.Ram.Length / 1024}K)");
         }
 
         if (cartridge.Groms.Count == 1) { parts.Add($"GROM {cartridge.Groms[0].Number}"); }

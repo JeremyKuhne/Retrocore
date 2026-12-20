@@ -1236,9 +1236,9 @@ export const machines: readonly Machine[] = [
         choices: []
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
-    // cache's ti99-roms/extract); the SDK can't build them yet. A cartridge, a standard or paged .rpk or a ROM image
-    // from >6000 (8 KB), goes in the cartridge port, and a .wav tape in CS1. It starts no program: its only RAM is the
-    // 256-byte scratchpad.
+    // cache's ti99-roms/extract); the SDK can't build them yet. A cartridge, a standard, paged or Mini Memory .rpk or a
+    // ROM image from >6000 (8 KB), goes in the cartridge port, and a .wav tape in CS1. It starts no program: its only
+    // RAM is the 256-byte scratchpad.
     {
         id: "ti99-4a",
         label: "TI-99/4A",

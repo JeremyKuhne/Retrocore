@@ -8,7 +8,8 @@ namespace Retrocore.Machines.Ti99;
 
 /// <summary>
 ///  A cartridge on the standard board: ROM at <c>&gt;6000</c>-<c>&gt;7FFF</c>, GROMs on the port's GROM lines, or both;
-///  or on the paged board, two banks of ROM there, as Extended BASIC's.
+///  on the paged board, two banks of ROM there, as Extended BASIC's; or on Mini Memory's board, 4 KB of ROM at
+///  <c>&gt;6000</c> and 4 KB of RAM at <c>&gt;7000</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -21,10 +22,13 @@ namespace Retrocore.Machines.Ti99;
 ///   <c>&gt;6000</c> selects the first and writing to <c>&gt;6002</c> the second (the Tech Pages' "General
 ///   architecture", "Cartridge ROM"). Extended BASIC's board is said there to switch the whole 8 KB with its first
 ///   4 KB the same in both banks, which looks like the upper 4 KB alone paged (Technical Data B.1.6.1); a bank here is
-///   the whole 8 KB. The images are the chips' contents as the address space holds them:
-///   the ROM's from <c>&gt;6000</c>, up to 8 KB, and the GROMs' from G<c>&gt;6000</c>, 8 KB of space per GROM of which
-///   the GROM holds the first 6 KB (the rest is ignored), the last GROM's image possibly shorter. That is this model's
-///   input, not a format in circulation; those are read into it.
+///   the whole 8 KB. Mini Memory's board decodes its ROM at <c>&gt;6000</c>-<c>&gt;6FFF</c> (ROMG ORed with A3) and
+///   its two 2 KB static RAMs at <c>&gt;7000</c>-<c>&gt;7FFF</c>, A4 choosing the chip; a battery keeps the RAM when
+///   the console is off or the cartridge is out (the Tech Pages' "The Mini-memory module"). The images are the chips'
+///   contents as the address space holds them: the ROM's from <c>&gt;6000</c>, up to 8 KB (4 KB on Mini Memory's
+///   board), and the GROMs' from G<c>&gt;6000</c>, 8 KB of space per GROM of which the GROM holds the first 6 KB (the
+///   rest is ignored), the last GROM's image possibly shorter. That is this model's input, not a format in
+///   circulation; those are read into it.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Cartridge : ITi99CartridgeRom
@@ -44,10 +48,22 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     /// </summary>
     public const int RomSpace = 0x2000;
 
+    /// <summary>
+    ///  The bytes of RAM on Mini Memory's board, at <c>&gt;7000</c>.
+    /// </summary>
+    public const int MiniMemoryRamSize = 0x1000;
+
+    /// <summary>
+    ///  The bytes of ROM on Mini Memory's board, at <c>&gt;6000</c>.
+    /// </summary>
+    public const int MiniMemoryRomSize = 0x1000;
+
     private const ushort RomStart = 0x6000;
+    private const ushort RamStart = 0x7000;
 
     private readonly byte[] _rom;
     private readonly byte[]? _rom2;
+    private readonly byte[]? _ram;
 
     /// <summary>
     ///  Creates the cartridge.
@@ -76,7 +92,7 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     {
     }
 
-    private Ti99Cartridge(ReadOnlySpan<byte> rom, byte[]? rom2, ReadOnlySpan<byte> groms)
+    private Ti99Cartridge(ReadOnlySpan<byte> rom, byte[]? rom2, ReadOnlySpan<byte> groms, byte[]? ram = null)
     {
         if (rom.Length > RomSpace)
         {
@@ -97,6 +113,7 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
 
         _rom = rom.ToArray();
         _rom2 = rom2;
+        _ram = ram;
         int count = (groms.Length + Tmc0430.Space - 1) / Tmc0430.Space;
         Tmc0430[] chips = new Tmc0430[count];
         for (int index = 0; index < count; index++)
@@ -111,6 +128,38 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     }
 
     /// <summary>
+    ///  Creates a cartridge on Mini Memory's board: ROM at <c>&gt;6000</c>, RAM at <c>&gt;7000</c> and GROMs.
+    /// </summary>
+    /// <param name="rom">The ROM's contents from <c>&gt;6000</c>, at most 4 KB.</param>
+    /// <param name="groms">
+    ///  The GROMs' contents from G<c>&gt;6000</c>, 8 KB of space per GROM, the first 6 KB of each held; empty for none.
+    /// </param>
+    /// <param name="ram">
+    ///  The RAM's contents from <c>&gt;7000</c>, 4 KB, as its battery kept them; empty for RAM of zeros, which is this
+    ///  model's reading of a board whose battery was never fitted.
+    /// </param>
+    /// <returns>The cartridge.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The ROM is over 4 KB, the RAM's contents are neither empty nor 4 KB, or the GROMs' space is over 40 KB.
+    /// </exception>
+    public static Ti99Cartridge MiniMemory(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> groms, ReadOnlySpan<byte> ram)
+    {
+        if (rom.Length > MiniMemoryRomSize)
+        {
+            throw new ArgumentException("Mini Memory's ROM is 4 KB.", nameof(rom));
+        }
+
+        if (!ram.IsEmpty && ram.Length != MiniMemoryRamSize)
+        {
+            throw new ArgumentException("Mini Memory's RAM is 4 KB.", nameof(ram));
+        }
+
+        byte[] contents = new byte[MiniMemoryRamSize];
+        ram.CopyTo(contents);
+        return new(rom, rom2: null, groms, contents);
+    }
+
+    /// <summary>
     ///  Gets the ROM's bytes from <c>&gt;6000</c>, the first bank's on the paged board; empty for a cartridge of GROMs
     ///  alone.
     /// </summary>
@@ -120,6 +169,12 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     ///  Gets the paged board's second bank from <c>&gt;6000</c>; empty on the standard board.
     /// </summary>
     public ReadOnlyMemory<byte> Rom2 => _rom2;
+
+    /// <summary>
+    ///  Gets the RAM on Mini Memory's board, from <c>&gt;7000</c>, which the program changes; empty on the other
+    ///  boards. A host keeps it as the battery does, from one launch to the next.
+    /// </summary>
+    public Memory<byte> Ram => _ram;
 
     /// <summary>
     ///  Gets a value indicating whether the cartridge is on the paged board.
@@ -165,6 +220,11 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     /// <inheritdoc/>
     public byte? Peek(ushort address)
     {
+        if (_ram is { } ram && address >= RamStart)
+        {
+            return ram[address - RamStart];
+        }
+
         byte[] rom = Bank == 1 && _rom2 is { } second ? second : _rom;
         int offset = address - RomStart;
         return offset >= 0 && offset < rom.Length ? rom[offset] : null;
@@ -176,12 +236,17 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     ///   ROM ignores it. On the paged board it selects a bank: writing to <c>&gt;6000</c> the first, to
     ///   <c>&gt;6002</c> the second. They differ only in A14 (weight 2), which is all this board decodes, so any
     ///   write in the space selects the bank A14 names and either byte of a word selects the same one. That decoding
-    ///   is this model's reading: the Tech Pages give only the two addresses.
+    ///   is this model's reading: the Tech Pages give only the two addresses. On Mini Memory's board a write to
+    ///   <c>&gt;7000</c>-<c>&gt;7FFF</c> stores the byte in its RAM.
     ///  </para>
     /// </remarks>
     public void Write(ushort address, byte value)
     {
-        if (IsPaged)
+        if (_ram is { } ram && address >= RamStart)
+        {
+            ram[address - RamStart] = value;
+        }
+        else if (IsPaged)
         {
             Bank = (address >> 1) & 1;
         }

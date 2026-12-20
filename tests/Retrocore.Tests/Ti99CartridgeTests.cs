@@ -89,6 +89,50 @@ public class Ti99CartridgeTests
     }
 
     /// <summary>
+    ///  Mini Memory's board answers its ROM at <c>&gt;6000</c>-<c>&gt;6FFF</c> and its RAM at
+    ///  <c>&gt;7000</c>-<c>&gt;7FFF</c>, which keeps what is written to it; the ROM ignores writes, and a RAM image is
+    ///  4 KB or none (zeros). In the console the RAM is RAM in the memory view, the debugger can poke it, and a power
+    ///  cycle keeps it, as the battery does.
+    /// </summary>
+    [TestMethod]
+    public void HoldsMiniMemorysRam()
+    {
+        byte[] ram = new byte[Ti99Cartridge.MiniMemoryRamSize];
+        ram[0xFFF] = 0x5A;
+        Ti99Cartridge cartridge = Ti99Cartridge.MiniMemory([0xAB, 0xCD], [], ram);
+
+        cartridge.Read(0x6001).Should().Be(0xCD);
+        cartridge.Read(0x7FFF).Should().Be(0x5A);
+        cartridge.Write(0x7000, 0x12);
+        cartridge.Read(0x7000).Should().Be(0x12);
+        cartridge.Ram.Span[0].Should().Be(0x12);
+        cartridge.Write(0x6000, 0x99);
+        cartridge.Read(0x6000).Should().Be(0xAB, "the ROM ignores writes");
+        cartridge.Read(0x6002).Should().BeNull("past the ROM's image");
+        Ti99Cartridge.MiniMemory([], [], []).Read(0x7123).Should().Be(0, "a RAM with no image is zeros");
+
+        Action bigRom = () => Ti99Cartridge.MiniMemory(new byte[Ti99Cartridge.MiniMemoryRomSize + 1], [], []);
+        bigRom.Should().Throw<ArgumentException>().WithMessage("*4 KB*");
+        Action shortRam = () => Ti99Cartridge.MiniMemory([], [], new byte[10]);
+        shortRam.Should().Throw<ArgumentException>().WithMessage("*RAM is 4 KB*");
+
+        byte[] consoleGroms = new byte[Ti99Roms.ConsoleGroms * Tmc0430.Size];
+        Ti99Machine machine = new(new Ti99Roms(new byte[Ti99Bus.RomSize], consoleGroms));
+        machine.Insert(cartridge);
+        machine.PowerOn();
+        IMemoryInspection memory = machine;
+        memory.KindAt(0x7800).Should().Be(MemoryKind.Ram);
+        memory.KindAt(0x6000).Should().Be(MemoryKind.Rom);
+        memory.CanPoke(0x7800).Should().BeTrue();
+        memory.CanPoke(0x6000).Should().BeFalse();
+        memory.Poke(0x7800, 0x77);
+        machine.Console.Bus.Read(0x7800, Tms9900BusAccess.None, out ushort word);
+        word.Should().Be(0x7700);
+        machine.PowerOn();
+        machine.Console.Bus.Peek(0x7800).Should().Be(0x77, "the battery keeps the RAM over a power cycle");
+    }
+
+    /// <summary>
     ///  Plugged into the console, the cartridge's ROM answers bus cycles and peeks at <c>&gt;6000</c>, as ROM in the
     ///  memory view (on the paged board, the selected bank's), and its GROMs answer beside the console's; taken out,
     ///  the space is open again.

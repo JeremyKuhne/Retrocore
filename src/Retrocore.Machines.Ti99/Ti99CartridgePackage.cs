@@ -19,10 +19,12 @@ namespace Retrocore.Machines.Ti99;
 ///   <c>configuration</c>, a <c>pcb</c> element whose <c>type</c> is the board, with a <c>socket</c> element for each
 ///   dump it uses, its <c>id</c> the socket and <c>uses</c> the resource. The <c>standard</c> board has 0 or 1 ROM
 ///   (<c>rom_socket</c>) and 0 or 1 GROM dump (<c>grom_socket</c>), every GROM in one dump, each padded to 8 KB. The
-///   <c>paged</c> board adds the second bank's ROM (<c>rom2_socket</c>).
+///   <c>paged</c> board adds the second bank's ROM (<c>rom2_socket</c>). The <c>minimem</c> board adds RAM
+///   (<c>ram_socket</c>), which names a <c>ram</c> resource with its <c>length</c>, 4096 bytes, and the file its
+///   contents are kept in outside the package; the RAM read here is zeros, for a host to fill.
 ///  </para>
 ///  <para>
-///   Only the standard and paged boards are read so far; the others (<c>minimem</c> and the rest) are refused.
+///   Only the standard, paged and Mini Memory boards are read so far; the others are refused.
 ///  </para>
 /// </remarks>
 public static class Ti99CartridgePackage
@@ -81,27 +83,33 @@ public static class Ti99CartridgePackage
             ?? throw new InvalidDataException($"{Layout} names no board (<configuration><pcb>).");
 
         string type = Required(pcb, "type");
-        bool paged = type == "paged";
-        if (type != "standard" && !paged)
+        if (type is not ("standard" or "paged" or "minimem"))
         {
             throw new InvalidDataException(
-                $"The cartridge's board is \"{type}\"; only the standard and paged boards are read so far.");
+                $"The cartridge's board is \"{type}\"; only the standard, paged and Mini Memory (\"minimem\") boards "
+                    + "are read so far.");
         }
 
-        byte[]? rom = null, rom2 = null, groms = null;
+        byte[]? rom = null, rom2 = null, groms = null, ram = null;
         foreach (XElement socket in pcb.Elements("socket"))
         {
             string id = Required(socket, "id");
-            ref byte[]? slot = ref Socket(id, ref rom, ref rom2, ref groms, paged);
+            ref byte[]? slot = ref Socket(id, type, ref rom, ref rom2, ref groms, ref ram);
             if (slot is not null)
             {
                 throw new InvalidDataException($"{Layout} fills the socket \"{id}\" twice.");
             }
 
-            slot = Dump(archive, root, Required(socket, "uses"));
+            string uses = Required(socket, "uses");
+            slot = id == "ram_socket" ? Ram(root, uses) : Dump(archive, root, uses);
         }
 
-        return paged ? FromImages(rom ?? [], rom2 ?? [], groms ?? []) : FromImages(rom ?? [], groms ?? []);
+        return type switch
+        {
+            "paged" => FromImages(rom ?? [], rom2 ?? [], groms ?? []),
+            "minimem" => MiniMemory(rom ?? [], groms ?? []),
+            _ => FromImages(rom ?? [], groms ?? [])
+        };
     }
 
     /// <summary>
@@ -154,13 +162,28 @@ public static class Ti99CartridgePackage
         }
     }
 
+    // Mini Memory's cartridge from its images, its RAM of zeros: the package names the file its battery's contents
+    // are kept in outside it, which a host gives the cartridge's RAM.
+    private static Ti99Cartridge MiniMemory(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> groms)
+    {
+        try
+        {
+            return Ti99Cartridge.MiniMemory(rom, groms, ram: []);
+        }
+        catch (ArgumentException exception)
+        {
+            throw Invalid(exception);
+        }
+    }
+
     // A board's socket by its id: the slot its dump goes in.
     private static ref byte[]? Socket(
         string id,
+        string type,
         ref byte[]? rom,
         ref byte[]? rom2,
         ref byte[]? groms,
-        bool paged)
+        ref byte[]? ram)
     {
         switch (id)
         {
@@ -168,11 +191,31 @@ public static class Ti99CartridgePackage
                 return ref rom;
             case "grom_socket":
                 return ref groms;
-            case "rom2_socket" when paged:
+            case "rom2_socket" when type == "paged":
                 return ref rom2;
+            case "ram_socket" when type == "minimem":
+                return ref ram;
             default:
-                throw new InvalidDataException($"The {(paged ? "paged" : "standard")} board has no socket \"{id}\".");
+                throw new InvalidDataException($"The \"{type}\" board has no socket \"{id}\".");
         }
+    }
+
+    // The RAM a resource names, which must be Mini Memory's 4 KB; its contents aren't in the package.
+    private static byte[] Ram(XElement root, string resource)
+    {
+        IEnumerable<XElement> rams = root.Element("resources")?.Elements("ram") ?? [];
+        XElement ram = rams.FirstOrDefault(element => (string?)element.Attribute("id") == resource)
+            ?? throw new InvalidDataException($"{Layout} has no <ram> resource \"{resource}\".");
+
+        string length = Required(ram, "length");
+        if (!int.TryParse(length, out int size) || size != Ti99Cartridge.MiniMemoryRamSize)
+        {
+            throw new InvalidDataException(
+                $"{Layout}'s RAM \"{resource}\" is {length} bytes; "
+                    + $"Mini Memory's is {Ti99Cartridge.MiniMemoryRamSize}.");
+        }
+
+        return new byte[size];
     }
 
     // The bytes of the dump a resource names.

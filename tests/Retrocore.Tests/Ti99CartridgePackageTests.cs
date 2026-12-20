@@ -62,6 +62,43 @@ public class Ti99CartridgePackageTests
     }
 
     /// <summary>
+    ///  Mini Memory's package gives its ROM and GROM dumps to their sockets and names its RAM, 4 KB kept outside the
+    ///  package, which is read as zeros; a RAM of another size is refused.
+    /// </summary>
+    [TestMethod]
+    public void ReadsMiniMemorysBoard()
+    {
+        string layout = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <romset version="1.0">
+               <resources>
+                  <rom id="gromimage" file="minimemg.bin"/>
+                  <rom id="romimage" file="minimemc.bin"/>
+                  <ram id="bufferedRam" type="persistent" file="minimem.nv" length="LENGTH"/>
+               </resources>
+               <configuration>
+                  <pcb type="minimem">
+                     <socket id="rom_socket" uses="romimage"/>
+                     <socket id="grom_socket" uses="gromimage"/>
+                     <socket id="ram_socket" uses="bufferedRam"/>
+                  </pcb>
+               </configuration>
+            </romset>
+            """;
+
+        (string, byte[])[] dumps = [("minimemc.bin", [0x22, 0x33]), ("minimemg.bin", new byte[Tmc0430.Size])];
+        Ti99Cartridge cartridge = Ti99CartridgePackage.Read(Package(layout.Replace("LENGTH", "4096"), dumps));
+        cartridge.Peek(0x6001).Should().Be(0x33);
+        cartridge.Ram.Length.Should().Be(Ti99Cartridge.MiniMemoryRamSize);
+        cartridge.Peek(0x7000).Should().Be(0);
+        cartridge.Groms.Should().ContainSingle();
+
+        Refused(Package(layout.Replace("LENGTH", "2048"), dumps)).Should().Match("*2048 bytes*4096*");
+        string ramless = layout.Replace("bufferedRam\" type", "other\" type").Replace("LENGTH", "4096");
+        Refused(Package(ramless, dumps)).Should().Match("*no <ram> resource \"bufferedRam\"*");
+    }
+
+    /// <summary>
     ///  A package of GROMs alone, as Editor/Assembler's is, has no ROM.
     /// </summary>
     [TestMethod]
@@ -90,10 +127,10 @@ public class Ti99CartridgePackageTests
     [TestMethod]
     public void RefusesWhatItCannotRead()
     {
-        byte[] minimem = Package(Layout("minimem", ("r", "c.bin", "rom_socket")), ("c.bin", [0]));
-        Refused(minimem).Should().Match("*\"minimem\"*standard and paged*");
+        byte[] mbx = Package(Layout("mbx", ("r", "c.bin", "rom_socket")), ("c.bin", [0]));
+        Refused(mbx).Should().Match("*\"mbx\"*standard, paged and Mini Memory*");
         string second = Refused(Package(Layout("standard", ("r", "d.bin", "rom2_socket")), ("d.bin", [0])));
-        second.Should().Match("*standard board has no socket \"rom2_socket\"*");
+        second.Should().Match("*\"standard\" board has no socket \"rom2_socket\"*");
         string bigBank = Refused(Package(Layout("paged", ("r", "d.bin", "rom2_socket")), ("d.bin", new byte[0x2001])));
         bigBank.Should().Match("*8 KB*");
         bigBank.Should().NotContain("Parameter");

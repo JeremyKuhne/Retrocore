@@ -42,7 +42,8 @@ public class Ti99DebugTargetTests
             target.Cpu.Should().Be("TMS9900");
             ((string?)target.MachineState()["machine"]).Should().Be("ti99-4a");
             string[] rows = [.. target.Hardware().Select(row => row.Id)];
-            rows.Should().Equal("model", "rom", "cartridge", "cassette", "memory", "video", "sound", "keyboard");
+            rows.Should().Equal("model", "rom", "cartridge", "cassette", "memory", "video", "sound", "keyboard", "cartridgeRam");
+            target.Hardware()[8].Value.Should().Be("none");
             target.Hardware()[2].Value.Should().Be("none");
             target.Hardware()[3].Value.Should().Be("none");
             target.Hardware()[6].Value.Should().Be("off");
@@ -441,6 +442,7 @@ public class Ti99DebugTargetTests
             using (Ti99DebugTarget first = Ti99DebugTarget.Launch(Args()))
             {
                 first.CartridgeRamPath.Should().Be(path);
+                first.Hardware()[8].Value.Should().Be(path);
                 File.Exists(path).Should().BeFalse("the file is written as the session ends");
                 first.Poke(0x7010, 0x5A);
                 first.SaveRecordings();
@@ -462,7 +464,7 @@ public class Ti99DebugTargetTests
             Action wrong = () => Ti99DebugTarget.Launch(Args());
             wrong.Should().Throw<ArgumentException>().WithMessage("*has 16 bytes; Mini Memory's RAM has 4096.");
             Action none = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridgeRam"] = path });
-            none.Should().Throw<ArgumentException>().WithMessage("*no RAM*");
+            none.Should().Throw<ArgumentException>().WithMessage("*no cartridge with RAM*");
         }
         finally
         {

@@ -43,8 +43,9 @@ internal sealed partial class Ti99DebugTarget
     ///  <para>
     ///   <c>cartridgeRam</c> names a file that keeps Mini Memory's 4 KB of RAM between sessions, as its battery does:
     ///   it loads at the launch when it exists, and is written as the session ends and at the recovery journal's
-    ///   checkpoints once the RAM has changed (<see cref="IRecordingTarget"/>). It is refused for a cartridge with no
-    ///   RAM, and a file of another size is refused.
+    ///   checkpoints: the first one when the file didn't exist, else once the RAM has changed
+    ///   (<see cref="IRecordingTarget"/>). It is refused for a launch with no cartridge with RAM, and a file of
+    ///   another size is refused.
     ///  </para>
     ///  <para>
     ///   A tape is a <c>.wav</c> recording, put in with PLAY up; the first time the console reads the tape input with
@@ -96,7 +97,7 @@ internal sealed partial class Ti99DebugTarget
         if (_machine.Cartridge is not { Ram.IsEmpty: false } cartridge)
         {
             throw new ArgumentException(
-                "cartridgeRam keeps Mini Memory's RAM, and the launch's cartridge has no RAM: leave it out.");
+                "cartridgeRam keeps Mini Memory's RAM, and the launch has no cartridge with RAM: leave it out.");
         }
 
         _cartridgeRamPath = path;

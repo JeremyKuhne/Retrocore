@@ -365,7 +365,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Cartridge",
             CartridgeText(_machine.Cartridge),
             "The launch's cartridge (a .rpk, or its ROM from >6000) and cartridgeGroms (from G>6000) images; Mini "
-                + "Memory's RAM is at >7000, kept between sessions in the launch's cartridgeRam file."),
+                + "Memory's RAM is at >7000."),
         new(
             "cassette",
             "Cassette",
@@ -386,7 +386,13 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Sound",
             SoundMode == "off" ? "off" : "SN76489",
             "Three tones and a noise channel; the launch's sound option: speaker or off."),
-        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT or FCTN as needed.")
+        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT or FCTN as needed."),
+        new(
+            "cartridgeRam",
+            "Cartridge RAM file",
+            _cartridgeRamPath ?? "none",
+            "The launch's cartridgeRam option: the file that keeps Mini Memory's RAM between sessions, as its "
+                + "battery does; saved as the session ends and at checkpoints.")
     ];
 
     /// <inheritdoc/>

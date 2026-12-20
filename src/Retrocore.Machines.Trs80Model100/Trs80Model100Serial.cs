@@ -206,7 +206,11 @@ public sealed class Trs80Model100Serial : ISerialLine
     {
         if (!DiskDrive.Connected || poweredOff || OnModem || !_pio.TimerRunning)
         {
-            ClearFromDrive();
+            if (_fromDrive.Count != 0 || _driveWait != 0)
+            {
+                ClearFromDrive();
+            }
+
             return;
         }
 

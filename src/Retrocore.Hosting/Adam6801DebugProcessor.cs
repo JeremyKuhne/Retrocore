@@ -134,7 +134,7 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
         bool boundary = _chip.IsInstructionBoundary;
         if (_instruction)
         {
-            bool fetched = _chip.LastCycle.IsOpcodeFetch;
+            bool fetched = _chip.FetchedOpcode;
             if (fetched && !_fetched) { _opcode = (byte)_chip.LastCycle.Value; }
             _fetched |= fetched;
             _interrupt |= _chip.IsTakingInterrupt;
@@ -247,7 +247,7 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
         // The 6801s run an E cycle every few Z80 cycles, even in reset; the bound only guards against a machine that
         // stops stepping its 6801s.
         for (int count = 0; count < 64 && _chip.CycleCount == before; count++) { _host.Processor.StepCycle(); }
-        return _chip.CycleCount != before && _chip.LastCycle.IsOpcodeFetch;
+        return _chip.CycleCount != before && _chip.FetchedOpcode;
     }
 
     /// <inheritdoc/>

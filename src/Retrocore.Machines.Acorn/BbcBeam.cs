@@ -11,11 +11,6 @@ namespace Retrocore.Machines.Acorn;
 internal struct BbcBeam
 {
     /// <summary>
-    ///  The frame.
-    /// </summary>
-    public byte[] Pixels;
-
-    /// <summary>
     ///  The 2 MHz cycles since the horizontal sync started.
     /// </summary>
     public int Cycle;
@@ -82,37 +77,34 @@ internal struct BbcBeam
     /// <summary>
     ///  Gets the pixels a character covers on this line's pixel row.
     /// </summary>
+    /// <param name="frame">The target RGBA pixel buffer.</param>
     /// <param name="x">The character's first pixel.</param>
     /// <param name="width">Its width in pixels.</param>
     /// <returns>The pixels, or empty when the character is off the frame.</returns>
-    public readonly Span<byte> Row(int x, int width)
+    public readonly Span<uint> Row(Span<uint> frame, int x, int width)
     {
         int y = PixelRow;
         if (y < 0 || x < 0 || x + width > BbcVideo.FrameWidth) { return []; }
-        return Pixels.AsSpan(((y * BbcVideo.FrameWidth) + x) * 4, width * 4);
+        return frame.Slice((y * BbcVideo.FrameWidth) + x, width);
     }
 
     /// <summary>
     ///  Starts a line: the line before is copied down a pixel row unless the picture is interlaced, and the new line's
     ///  row is cleared to black.
     /// </summary>
-    public readonly void Clear()
+    /// <param name="frame">The target RGBA pixel buffer.</param>
+    public readonly void Clear(Span<uint> frame)
     {
-        int stride = BbcVideo.FrameWidth * 4;
         int previous = RowOf(Line - 1);
         if (!Interlaced && previous >= 0 && previous + 1 < BbcVideo.FrameHeight)
         {
-            Pixels.AsSpan(previous * stride, stride).CopyTo(Pixels.AsSpan((previous + 1) * stride, stride));
+            frame.Slice(previous * BbcVideo.FrameWidth, BbcVideo.FrameWidth)
+                .CopyTo(frame.Slice((previous + 1) * BbcVideo.FrameWidth, BbcVideo.FrameWidth));
         }
 
         int y = PixelRow;
         if (y < 0) { return; }
-        Span<byte> row = Pixels.AsSpan(y * stride, stride);
-        for (int offset = 0; offset < row.Length; offset += 4)
-        {
-            row[offset] = row[offset + 1] = row[offset + 2] = 0;
-            row[offset + 3] = 0xFF;
-        }
+        frame.Slice(y * BbcVideo.FrameWidth, BbcVideo.FrameWidth).Fill(BbcVideo.BlackRgba);
     }
 
     private readonly int PixelRow => RowOf(Line);

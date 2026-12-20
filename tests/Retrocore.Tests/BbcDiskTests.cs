@@ -872,6 +872,43 @@ public class BbcDiskTests
         fdc.Read(1).Should().Be(status);
     }
 
+    /// <summary>
+    ///  An idle loaded head unloads on the exact index-pulse boundary (<c>k × RevolutionCycles</c>), follows mid-idle
+    ///  <c>Specify</c> index-count updates, and stays loaded indefinitely when index count is 15.
+    /// </summary>
+    [TestMethod]
+    public void IdleHeadUnloadsOnExactIndexPulseBoundaries()
+    {
+        Intel8271 fdc = new();
+        fdc.Insert(0, AcornDiskImage.Blank(40));
+
+        // Advance half a revolution so _idleSince is mid-revolution, not aligned to 0.
+        int half = Intel8271.RevolutionCycles / 2;
+        for (int cycle = 0; cycle < half; cycle++) { fdc.Tick(); }
+
+        // Specify index unload count = 2, and load the head directly through special register 0x23 (bit 3).
+        Send(fdc, 0x35, 0x0D, 1, 1, 0x20);
+        Send(fdc, 0x3A, 0x23, 0x08);
+        fdc.HeadLoaded.Should().BeTrue();
+
+        // Remaining half revolution reaches index pulse 1; one full revolution more reaches index pulse 2.
+        int toSecondPulse = (Intel8271.RevolutionCycles - half) + Intel8271.RevolutionCycles;
+        for (int cycle = 0; cycle < toSecondPulse - 1; cycle++) { fdc.Tick(); }
+        fdc.HeadLoaded.Should().BeTrue("one cycle before the second index pulse");
+        fdc.Tick();
+        fdc.HeadLoaded.Should().BeFalse("unloads on the exact second index pulse");
+
+        // Reload mid-idle, then switch Specify to 15 (never unload) and back to 1.
+        Send(fdc, 0x35, 0x0D, 1, 1, 0xF0);
+        Send(fdc, 0x3A, 0x23, 0x08);
+        for (int cycle = 0; cycle < 2 * Intel8271.RevolutionCycles; cycle++) { fdc.Tick(); }
+        fdc.HeadLoaded.Should().BeTrue("index count 15 keeps the head loaded");
+
+        Send(fdc, 0x35, 0x0D, 1, 1, 0x10);
+        fdc.Tick();
+        fdc.HeadLoaded.Should().BeFalse("two index pulses already passed since _idleSince");
+    }
+
     private static void Send(Intel8271 fdc, byte command, params byte[] parameters)
     {
         fdc.Write(0, command);

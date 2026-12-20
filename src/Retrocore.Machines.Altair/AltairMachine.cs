@@ -37,7 +37,7 @@ public sealed class AltairMachine
         Roms = roms ?? new();
         Bus = new(configuration, Roms);
         Processor = new(Bus, I8080Variant.I8080);
-        Bus.InterruptEnable = () => Processor.Registers.InterruptEnable;
+        Bus.InterruptEnable = () => Processor.InterruptEnable;
         List<IDevice> devices = [];
         if (Bus.Disk is { } disk) { devices.AddRange(disk.Drives); }
         if (Bus.Cassette is { } cassette) { devices.Add(cassette); }

@@ -317,6 +317,88 @@ public class LisaVideoTests
         processor.IsStopped.Should().BeTrue();
     }
 
+    /// <summary>
+    ///  <see cref="LisaVideo.RunTo"/> triggers vertical retrace at the exact interrupt state clock, ignores repeated
+    ///  clocks within the same state, and resynchronizes the next interrupt state after single- and multi-frame jumps.
+    /// </summary>
+    [TestMethod]
+    public void RunToTracksRetraceAcrossSingleAndMultiFrameJumps()
+    {
+        LisaBus bus = MappedBus();
+        LisaVideo video = bus.Video;
+        video.InterruptEnabled = true;
+        ulong edge = (ulong)(video.InterruptState * LisaVideo.ClocksPerState);
+        ulong frame = (ulong)video.CyclesPerFrame;
+
+        video.RunTo(edge - 1);
+        video.InterruptRequest.Should().BeFalse();
+        video.Scans.Should().Be(0UL);
+
+        video.RunTo(edge);
+        video.InterruptRequest.Should().BeTrue();
+        video.Scans.Should().Be(1UL);
+
+        // Clearing and re-enabling within the same 4-clock state must not re-fire on clocks in that state.
+        video.InterruptEnabled = false;
+        video.InterruptEnabled = true;
+        video.RunTo(edge + (LisaVideo.ClocksPerState - 1));
+        video.InterruptRequest.Should().BeFalse();
+        video.Scans.Should().Be(1UL);
+
+        // Single-frame step fires at the exact next frame edge.
+        video.RunTo(edge + frame - 1);
+        video.InterruptRequest.Should().BeFalse();
+        video.RunTo(edge + frame);
+        video.InterruptRequest.Should().BeTrue();
+        video.Scans.Should().Be(2UL);
+
+        // Multi-frame jump scans once and aligns _nextInterruptState to the next frame's edge.
+        video.InterruptEnabled = false;
+        video.InterruptEnabled = true;
+        video.RunTo(edge + (4 * frame) + 20);
+        video.InterruptRequest.Should().BeTrue();
+        video.Scans.Should().Be(3UL);
+
+        video.InterruptEnabled = false;
+        video.InterruptEnabled = true;
+        video.RunTo(edge + (5 * frame) - 1);
+        video.InterruptRequest.Should().BeFalse();
+        video.RunTo(edge + (5 * frame));
+        video.InterruptRequest.Should().BeTrue();
+        video.Scans.Should().Be(4UL);
+
+        // PROM with no interrupt edge (_interruptState == -1) never fires.
+        byte[] noInterruptProm = new byte[LisaVideo.StatePromSize];
+        noInterruptProm[0] = 0x36;
+        noInterruptProm[1] = 0x39;
+        LisaVideo noInterrupt = new LisaBus(new byte[LisaBus.BootRomSize], noInterruptProm, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState).Video;
+        noInterrupt.InterruptState.Should().Be(-1);
+        noInterrupt.InterruptEnabled = true;
+        noInterrupt.RunTo(1000);
+        noInterrupt.InterruptRequest.Should().BeFalse();
+        noInterrupt.Scans.Should().Be(0UL);
+
+        // PROM whose interrupt edge is at state 0 (_interruptState == 0) fires when wrapping back to state 0.
+        byte[] stateZeroProm = new byte[LisaVideo.StatePromSize];
+        stateZeroProm[0] = 0x16;
+        stateZeroProm[1] = 0x39;
+        LisaVideo stateZero = new LisaBus(new byte[LisaBus.BootRomSize], stateZeroProm, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState).Video;
+        stateZero.InterruptState.Should().Be(0);
+        stateZero.InterruptEnabled = true;
+        stateZero.RunTo(7);
+        stateZero.InterruptRequest.Should().BeFalse();
+        stateZero.RunTo(8);
+        stateZero.InterruptRequest.Should().BeTrue();
+        stateZero.Scans.Should().Be(1UL);
+        stateZero.InterruptEnabled = false;
+        stateZero.InterruptEnabled = true;
+        stateZero.RunTo(15);
+        stateZero.InterruptRequest.Should().BeFalse();
+        stateZero.RunTo(16);
+        stateZero.InterruptRequest.Should().BeTrue();
+        stateZero.Scans.Should().Be(2UL);
+    }
+
     private static LisaBus Bus() => new(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
 
     private static LisaBus MappedBus()

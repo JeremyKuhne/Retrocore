@@ -92,11 +92,13 @@ internal sealed class C128Vdc
     private const double DotHertz = 16_000_000;
 
     private readonly byte[] _ram = new byte[0x4000];
-    private readonly double _cpuHertz;
+    private readonly double _dotsPerCycle;
     private readonly int _version;
     private double _dotPhase;
     private int _dot;
     private int _line;
+    private int _lineDots;
+    private int _frameLines;
     private readonly byte[] _registers = new byte[0x40];
     private int _selected;
 
@@ -113,8 +115,9 @@ internal sealed class C128Vdc
     /// <param name="version">The status register's version: 0 for the 8563-R7A, 1 for the R8 and R9.</param>
     public C128Vdc(double cpuHertz = 1_022_727, int version = 1)
     {
-        _cpuHertz = cpuHertz;
+        _dotsPerCycle = DotHertz / cpuHertz;
         _version = version & 7;
+        UpdateTiming();
     }
 
     /// <summary>
@@ -218,16 +221,16 @@ internal sealed class C128Vdc
     /// </summary>
     public void Tick()
     {
-        _dotPhase += DotHertz / _cpuHertz;
+        _dotPhase += _dotsPerCycle;
         int dots = (int)_dotPhase;
         _dotPhase -= dots;
         _dot += dots;
-        int lineDots = LineDots;
+        int lineDots = _lineDots;
         while (_dot >= lineDots)
         {
             _dot -= lineDots;
             _line++;
-            if (_line >= FrameLines)
+            if (_line >= _frameLines)
             {
                 _line = 0;
                 Frames++;
@@ -467,6 +470,11 @@ internal sealed class C128Vdc
                 break;
             default:
                 _registers[_selected] = value;
+                if (_selected is 0 or 4 or 5 or 9 or 22 or 25)
+                {
+                    UpdateTiming();
+                }
+
                 break;
         }
     }
@@ -577,4 +585,10 @@ internal sealed class C128Vdc
 
     // The chip reads the update address into R31.
     private void Fetch() => _registers[Data] = _ram[UpdateAddress & AddressMask];
+
+    private void UpdateTiming()
+    {
+        _lineDots = LineDots;
+        _frameLines = FrameLines;
+    }
 }

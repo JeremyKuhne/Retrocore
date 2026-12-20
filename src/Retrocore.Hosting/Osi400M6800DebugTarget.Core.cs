@@ -29,7 +29,7 @@ internal sealed partial class Osi400M6800DebugTarget
         public bool IsWaiting => machine.Processor.IsWaiting;
 
         /// <inheritdoc/>
-        public bool FetchedOpcode => machine.Processor.LastCycle.IsOpcodeFetch;
+        public bool FetchedOpcode => machine.Processor.FetchedOpcode;
 
         /// <inheritdoc/>
         public bool IsTakingInterrupt => machine.Processor.IsTakingInterrupt;

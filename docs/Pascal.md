@@ -560,9 +560,10 @@ what both have. It compiles the same way, on 1.2's disks built from 1.1's and th
 - `PcodeAssemblyTests` assemble p-code source: a small code file of the tests' own with an assembled procedure, named
   from hints and from a listing, and, with Apple Pascal's disks, HILBERT with the library's names and every code file
   on them, written by `--pascal disassemble`'s writer.
-- `PascalDecompilerTests` decompile three small programs kept as code files; with Apple Pascal's disks, each sample
-  program with its source on APPLE3, and the BINDER utility, decompile to source that Apple Pascal 1.1's Compiler
-  compiles to the same code.
+- `PascalDecompilerTests` decompile five small programs kept as code files, three compiled by Apple Pascal 1.1 and
+  two built by Apple III Pascal 1.1; with Apple Pascal's disks, the sample programs whose source is on APPLE3, and the
+  BINDER utility, decompile to source that Apple Pascal 1.1's Compiler compiles to the same code, but for the byte a
+  word-aligned operand skips.
 - `node tools/Test-PascalDap.mjs` drives the debug host on the Apple III, the II Plus (1.1) and a 128K IIe (1.3),
   and on the Apple III compiles a program and stops in its source. On the IIe, with 1.3_2.DSK (the Compiler) beside
   1.3_1.DSK, it compiles one too and checks that Retrocore Memory finds its variable in the bank 1.3 keeps it in.

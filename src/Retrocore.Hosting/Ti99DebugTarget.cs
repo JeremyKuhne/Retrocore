@@ -20,9 +20,9 @@ namespace Retrocore.Hosting;
 ///   A step is the processor's: an instruction, the RESET, LOAD or interrupt sequence, one pass of the idle state, or
 ///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP, ST
 ///   and its flag byte STF; the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad,
-///   the console's own RAM: source debugging maps a program to one memory area, and the memory expansion and
-///   Mini Memory's RAM, which the memory view can change, are not it yet. A launch runs the RESET
-///   sequence, so a program loaded then runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
+///   the console's own RAM: source debugging maps a program to one memory area, the scratchpad. Mini Memory's RAM
+///   is memory the memory view can change, not a place to load a program. A launch runs the RESET sequence, so a
+///   program loaded then runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
 ///  </para>
 /// </remarks>
 internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarget.ProcessorStepper>

@@ -72,10 +72,11 @@ public sealed class Ti99Machine
     public Ti99Cartridge? Cartridge { get; private set; }
 
     /// <summary>
-    ///  Plugs a cartridge into the cartridge port, or takes it out: its ROM answers <c>&gt;6000</c>-<c>&gt;7FFF</c> and
-    ///  its GROMs join the console's on the GROM lines. A cartridge is changed with the power off, so the caller
-    ///  follows this with <see cref="PowerOn"/>, which makes the next step a RESET; the monitor's search for the
-    ///  cartridge is the ROM code that runs after it. A machine not yet run needs none: its first step is a RESET.
+    ///  Plugs a cartridge into the cartridge port, or takes it out: its ROM (and Mini Memory's RAM) answers
+    ///  <c>&gt;6000</c>-<c>&gt;7FFF</c> and its GROMs join the console's on the GROM lines. A cartridge is changed
+    ///  with the power off, so the caller follows this with <see cref="PowerOn"/>, which makes the next step a RESET;
+    ///  the monitor's search for the cartridge is the ROM code that runs after it. A machine not yet run needs none:
+    ///  its first step is a RESET.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -297,8 +298,8 @@ public sealed class Ti99Machine
 
     // The I/O port's space, the speech module's included, is unknown: a card's contents are its own, and a peek doesn't
     // reach it (Ti99Bus.Peek). The cartridge's is ROM when a cartridge with ROM is in, in either bank of the paged
-    // board, whose peek reads it, and none otherwise. The sound chip, the video display processor and the GROMs are the
-    // console's devices.
+    // board, whose peek reads it, and none otherwise; Mini Memory's RAM in it is KindAt's. The sound chip, the video
+    // display processor and the GROMs are the console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
         Ti99MemoryArea.Cartridge => Cartridge is { } cartridge && (!cartridge.Rom.IsEmpty || !cartridge.Rom2.IsEmpty)

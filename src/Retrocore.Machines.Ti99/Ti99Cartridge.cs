@@ -135,8 +135,8 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     ///  The GROMs' contents from G<c>&gt;6000</c>, 8 KB of space per GROM, the first 6 KB of each held; empty for none.
     /// </param>
     /// <param name="ram">
-    ///  The RAM's contents from <c>&gt;7000</c>, 4 KB, as its battery kept them; empty for RAM of zeros, which is this
-    ///  model's reading of a board whose battery was never fitted.
+    ///  The RAM's contents from <c>&gt;7000</c>, 4 KB, as its battery kept them; empty for RAM of zeros, as for a board
+    ///  whose RAM was never written.
     /// </param>
     /// <returns>The cartridge.</returns>
     /// <exception cref="ArgumentException">

@@ -14,13 +14,13 @@ others in order, one of them, `SYSGLOBALS.TEXT`, from `src/Retrocore.Pascal/Sdk/
 ## Decisions
 
 - **PC12-1. The source.** Retrocore's decompilation of 1.2's `SYSTEM.COMPILER`, named privately with 1.3's names. 1.2's
-  Compiler is 1.3's but for what 1.3 added: the two decompilations have the same 15 segments in the same order and
-  the same routines (233 to 1.3's 235), and with their numbers left out, differ in 345 lines of about 8,500. A
-  script carried 1.3's names over: both were decompiled with every name the decompiler could give replaced by a tag
-  for its key (a routine, a variable by its word, a type, a field), their tokens aligned, and each of 1.2's keys took
-  the 1.3 key it lined up with most; where the votes were thin, rules decided (the system's globals and the types by
-  their numbers, checked against the types' declarations). All but two of the 1,052 keys 1.2's source uses took a 1.3 name. The named
-  source compiles as the SDK's does.
+  Compiler is 1.3's but for what 1.3 added: the two decompilations have the same 15 segments in the same order and the
+  same routines (by their procedure dictionaries, 145 to 1.3's 147), and with their numbers left out, differ in 345
+  lines of about 8,500. A script carried 1.3's names over: both were decompiled with every name the decompiler could
+  give replaced by a tag for its key (a routine, a variable by its word, a type, a field), their tokens aligned, and
+  each of 1.2's keys took the 1.3 key it lined up with most; where the votes were thin, rules decided (the system's
+  globals and the types by their numbers, checked against the types' declarations). All but two of the 1,052 keys 1.2's
+  source uses took a 1.3 name. The named source compiles as the SDK's does.
 - **PC12-2. The round trip.** Compiled with 1.2's own Compiler, the source gives Apple's p-code in every procedure,
   and every segment but PASCALCO is byte-identical. PASCALCO is 2 bytes shorter: in PASCALCO.6, the scanner, Apple's
   code has two jump table entries for the end of its big CASE, one for the out-of-range jump and one for the arms'

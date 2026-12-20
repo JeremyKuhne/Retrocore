@@ -385,7 +385,7 @@ internal sealed class RetrocoreProject
             {
                 "alto" => "its programs are its emulator's instructions and microcode, which a project doesn't build",
                 "ti99-4a" =>
-                    "its only RAM is the scratchpad its ROM uses, until the memory expansion and RAM cartridges",
+                    "a program loads only into the scratchpad its ROM uses, until the memory expansion",
                 _ => "the SDK has no environment for it"
             };
 

@@ -125,13 +125,14 @@ emulated instructions, shown in octal, and takes the display's mouse, whose left
 red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
-`ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare, with a cartridge (a standard or paged
-board's `.rpk` or a ROM image of up to 8 KB), or with a `.wav` tape in CS1, and offers no programs: its only RAM is the
-256-byte scratchpad. A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from
-`>6000`) and GROMs (from `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard
-board or of the paged one, whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended
-BASIC's; other boards, such as Mini Memory's, come later. `cassette1` and `cassette2` put `.wav` recordings
-on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors
+`ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare, with a cartridge (a standard, paged or
+Mini Memory board's `.rpk` or a ROM image of up to 8 KB), or with a `.wav` tape in CS1, and offers no programs: a
+program loads into the 256-byte scratchpad only, and Mini Memory's 4 KB at `>7000` is RAM the memory view can change.
+A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
+`G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
+whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose
+RAM starts as zeros each launch; other boards come later. `cassette1` and `cassette2` put `.wav` recordings on CS1 and
+CS2, which wait with PLAY up until the console first reads the tape input with their motors
 running, then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed letters,
 digits, most SHIFT symbols and FCTN's `{ } [ ]` press its keys; FCTN's editing keys, the SHIFT symbols on 1, 6, 8 and
 `/`, and the other symbols on the keys' fronts can't be typed yet. Its call stack follows `BL` to the `B` that returns
@@ -167,8 +168,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in the left slot in place of BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
-     cartridge port; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard or paged
-     board's `.rpk` or a ROM image of up to 8 KB in its cartridge port;
+     cartridge port; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard, paged or
+     Mini Memory board's `.rpk` or a ROM image of up to 8 KB in its cartridge port;
    - on the Apple II family, a source file on a fresh DOS 3.3 disk, which boots and
      runs it.
 

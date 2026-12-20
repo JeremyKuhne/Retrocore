@@ -115,7 +115,7 @@ public sealed partial class DesktopStartMediaTests
         string? tape = MachineCatalog.Configuration(Machine("ti99-4a"), StartKind.Tape, "prog.wav")["cassette1"]?.GetValue<string>();
         tape.Should().Be("prog.wav");
         Choice("ti99-4a", StartKind.Tape).Detail.Should().Be("Puts it in CS1, played once the console reads it with the motor on");
-        Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it in the cartridge port: a standard or paged .rpk, or a ROM image of up to 8 KB at >6000");
+        Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000");
         Choice("alto", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
         JsonObject alto = MachineCatalog.Configuration(Machine("alto"), StartKind.Disk, "diags.dsk");
         alto["disks"]?.ToJsonString().Should().Be("""["diags.dsk"]""");

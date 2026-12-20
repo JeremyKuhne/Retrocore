@@ -24,8 +24,8 @@ internal sealed partial class Ti99DebugTarget
 
     /// <summary>
     ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, a cartridge from
-    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, tapes for CS1 and CS2 from <c>cassette1</c> and
-    ///  <c>cassette2</c>, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
+    ///  <c>cartridge</c> and <c>cartridgeGroms</c>, Mini Memory's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
+    ///  from <c>cassette1</c> and <c>cassette2</c>, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -39,6 +39,12 @@ internal sealed partial class Ti99DebugTarget
     ///   <c>cartridge</c> the ROM's from <c>&gt;6000</c>, and <c>cartridgeGroms</c> the GROMs' from
     ///   G<c>&gt;6000</c>, 8 KB of space per GROM. Either may be left out. <c>cartridge</c> may instead be a
     ///   <c>.rpk</c> package (<see cref="Ti99CartridgePackage"/>), which holds the ROM and the GROMs it has.
+    ///  </para>
+    ///  <para>
+    ///   <c>cartridgeRam</c> names a file that keeps Mini Memory's 4 KB of RAM between sessions, as its battery does:
+    ///   it loads at the launch when it exists, and is written as the session ends and at the recovery journal's
+    ///   checkpoints once the RAM has changed (<see cref="IRecordingTarget"/>). It is refused for a cartridge with no
+    ///   RAM, and a file of another size is refused.
     ///  </para>
     ///  <para>
     ///   A tape is a <c>.wav</c> recording, put in with PLAY up; the first time the console reads the tape input with
@@ -70,12 +76,41 @@ internal sealed partial class Ti99DebugTarget
         Play(machine.Cs1Drive, args.FullPath("cassette1"));
         Play(machine.Cs2Drive, args.FullPath("cassette2"));
         Ti99DebugTarget target = new(machine);
+        if (args.FullPath("cartridgeRam") is { } ram)
+        {
+            target.KeepCartridgeRam(ram);
+        }
+
         target.SetSound(args.String("sound") ?? "speaker");
 
         // The RESET sequence, which loads WP and PC from the vector, so that a launch's program can be given its
         // address and run with the ROM's workspace.
         target.Stepper.Step();
         return target;
+    }
+
+    // Loads Mini Memory's RAM, which its battery keeps, from the launch's file when it exists, and keeps the file to
+    // save it to.
+    private void KeepCartridgeRam(string path)
+    {
+        if (_machine.Cartridge is not { Ram.IsEmpty: false } cartridge)
+        {
+            throw new ArgumentException(
+                "cartridgeRam keeps Mini Memory's RAM, and the launch's cartridge has no RAM: leave it out.");
+        }
+
+        _cartridgeRamPath = path;
+        if (!File.Exists(path)) { return; }
+
+        byte[] saved = File.ReadAllBytes(path);
+        if (saved.Length != cartridge.Ram.Length)
+        {
+            throw new ArgumentException(
+                $"The cartridge RAM {path} has {saved.Length} bytes; Mini Memory's RAM has {cartridge.Ram.Length}.");
+        }
+
+        saved.CopyTo(cartridge.Ram);
+        _savedCartridgeRam = saved;
     }
 
     // The cartridge from a package, or from its ROM's and GROMs' images.

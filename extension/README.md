@@ -131,8 +131,8 @@ program loads into the 256-byte scratchpad only, and Mini Memory's 4 KB at `>700
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
 `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
 whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose
-RAM starts as zeros each launch; other boards come later. `cassette1` and `cassette2` put `.wav` recordings on CS1 and
-CS2, which wait with PLAY up until the console first reads the tape input with their motors
+RAM a `cartridgeRam` file keeps between sessions; other boards come later. `cassette1` and `cassette2` put `.wav`
+recordings on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors
 running, then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed letters,
 digits, most SHIFT symbols and FCTN's `{ } [ ]` press its keys; FCTN's editing keys, the SHIFT symbols on 1, 6, 8 and
 `/`, and the other symbols on the keys' fronts can't be typed yet. Its call stack follows `BL` to the `B` that returns

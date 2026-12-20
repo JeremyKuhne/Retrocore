@@ -2852,6 +2852,10 @@
                 "type": "string",
                 "description": "TI-99/4A: a cartridge's GROMs' image from G>6000, 8 KB of address space per GROM (each GROM holds the first 6 KB of its space), up to GROM 7; with or without a cartridge ROM."
               },
+              "cartridgeRam": {
+                "type": "string",
+                "description": "TI-99/4A: a file that keeps Mini Memory's 4 KB of RAM between sessions, as its battery does. When it exists it loads at the launch; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). Only for a cartridge with RAM."
+              },
               "cartridgeUltimax": {
                 "type": "boolean",
                 "description": "64: whether a raw 4K or 8K cartridge (not a .crt) is an Ultimax one, its ROM at $E000 in the kernal's place, rather than 8K at $8000."

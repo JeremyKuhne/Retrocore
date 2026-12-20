@@ -25,7 +25,7 @@ namespace Retrocore.Hosting;
 ///   program loaded then runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
 ///  </para>
 /// </remarks>
-internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarget.ProcessorStepper>
+internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarget.ProcessorStepper>, IRecordingTarget
 {
     // The scratchpad as the console's ROM and programs address it: >8300-83FF, which repeats through >8000-83FF.
     private const ushort ScratchpadStart = 0x8300;
@@ -36,6 +36,10 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private static readonly DebugRegisters s_registers = new(Tms9900Isa.Description);
 
     private readonly Ti99Machine _machine;
+
+    // The launch's cartridgeRam file, and Mini Memory's RAM as it was last written to it or loaded from it.
+    private string? _cartridgeRamPath;
+    private byte[]? _savedCartridgeRam;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
 
@@ -301,6 +305,52 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     public override JsonNode? SoundState => SoundMode;
 
+    /// <summary>
+    ///  Gets the file Mini Memory's RAM is kept in between sessions, or null when the launch named none.
+    /// </summary>
+    internal string? CartridgeRamPath => _cartridgeRamPath;
+
+    /// <inheritdoc/>
+    public string RecordingName => "The cartridge RAM file";
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Writes Mini Memory's RAM to the launch's <c>cartridgeRam</c> file, as its battery keeps it: to a file beside
+    ///   it first, then over it, so a save that fails leaves the file as it was.
+    ///  </para>
+    /// </remarks>
+    public void SaveRecordings() => SaveCartridgeRam(onlyChanged: false);
+
+    /// <inheritdoc/>
+    public void CheckpointRecordings() => SaveCartridgeRam(onlyChanged: true);
+
+    private void SaveCartridgeRam(bool onlyChanged)
+    {
+        if (_cartridgeRamPath is not { } path || _machine.Cartridge is not { Ram.IsEmpty: false } cartridge)
+        {
+            return;
+        }
+
+        byte[] ram = cartridge.Ram.ToArray();
+        if (onlyChanged && _savedCartridgeRam is not null && ram.AsSpan().SequenceEqual(_savedCartridgeRam))
+        {
+            return;
+        }
+
+        string temporary = $"{path}.{Environment.ProcessId}.tmp";
+        try
+        {
+            File.WriteAllBytes(temporary, ram);
+            File.Move(temporary, path, overwrite: true);
+            _savedCartridgeRam = ram;
+        }
+        finally
+        {
+            if (File.Exists(temporary)) { File.Delete(temporary); }
+        }
+    }
+
     /// <inheritdoc/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
@@ -315,7 +365,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Cartridge",
             CartridgeText(_machine.Cartridge),
             "The launch's cartridge (a .rpk, or its ROM from >6000) and cartridgeGroms (from G>6000) images; Mini "
-                + "Memory's RAM is at >7000."),
+                + "Memory's RAM is at >7000, kept between sessions in the launch's cartridgeRam file."),
         new(
             "cassette",
             "Cassette",

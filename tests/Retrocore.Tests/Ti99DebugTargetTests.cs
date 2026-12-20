@@ -414,6 +414,63 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  The launch's <c>cartridgeRam</c> file keeps Mini Memory's RAM between sessions, as its battery does: a new file
+    ///  is written as the session ends, an existing one loads at the launch, a checkpoint writes it only once the RAM
+    ///  has changed, and a file of the wrong size, or the option without a cartridge with RAM, is refused.
+    /// </summary>
+    [TestMethod]
+    public void CartridgeRamIsKeptBetweenSessions()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            string package = Path.Join(folder, "minimem.rpk");
+            File.WriteAllBytes(package, Ti99CartridgePackageTests.Package(
+                Ti99CartridgePackageTests.Layout("minimem", ("r", "c.bin", "rom_socket")),
+                ("c.bin", [0])));
+
+            string path = Path.Join(folder, "minimem.nv");
+            JsonObject Args() => new()
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["cartridge"] = package,
+                ["cartridgeRam"] = path
+            };
+
+            using (Ti99DebugTarget first = Ti99DebugTarget.Launch(Args()))
+            {
+                first.CartridgeRamPath.Should().Be(path);
+                File.Exists(path).Should().BeFalse("the file is written as the session ends");
+                first.Poke(0x7010, 0x5A);
+                first.SaveRecordings();
+                File.ReadAllBytes(path).Should().HaveCount(0x1000).And.Subject.ElementAt(0x10).Should().Be(0x5A);
+            }
+
+            using (Ti99DebugTarget second = Ti99DebugTarget.Launch(Args()))
+            {
+                second.Peek(0x7010).Should().Be(0x5A, "the launch loads the file");
+                File.Delete(path);
+                second.CheckpointRecordings();
+                File.Exists(path).Should().BeFalse("the RAM is as the launch loaded it");
+                second.Poke(0x7011, 0xA5);
+                second.CheckpointRecordings();
+                File.ReadAllBytes(path)[0x10..0x12].Should().Equal(0x5A, 0xA5);
+            }
+
+            File.WriteAllBytes(path, new byte[16]);
+            Action wrong = () => Ti99DebugTarget.Launch(Args());
+            wrong.Should().Throw<ArgumentException>().WithMessage("*has 16 bytes; Mini Memory's RAM has 4096.");
+            Action none = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["cartridgeRam"] = path });
+            none.Should().Throw<ArgumentException>().WithMessage("*no RAM*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, of the standard, paged or Mini Memory board, which
     ///  holds its own GROMs, so <c>cartridgeGroms</c> is refused beside it, as is a package given as
     ///  <c>cartridgeGroms</c>; a package the launch can't read is refused with its path, as is an image too large for

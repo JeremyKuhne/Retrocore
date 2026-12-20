@@ -31,7 +31,7 @@ public sealed partial class W65C816ProcessorTests
             cpu.StepCycle();
             cpu.LastCycle.Operation.Should().Be(BusOperation.None);
             cpu.LastCycle.IsStalled.Should().BeFalse();
-            cpu.LastCycle.IsW65C816RwbLow.Should().BeFalse();
+            cpu.LastRwbLow.Should().BeFalse();
             cpu.IsInstructionBoundary.Should().BeFalse();
         }
 
@@ -50,8 +50,8 @@ public sealed partial class W65C816ProcessorTests
             cpu.StepCycle();
             cpu.FetchedOpcode.Should().BeFalse();
             cpu.LastCycle.Address.Should().Be(addresses[i]);
-            cpu.LastCycle.IsW65C816RwbLow.Should().BeFalse();
-            cpu.LastCycle.W65C816Access.Should().Be(i switch
+            cpu.LastRwbLow.Should().BeFalse();
+            cpu.LastAccess.Should().Be(i switch
             {
                 0 => W65C816BusAccess.OpcodeFetch,
                 1 => W65C816BusAccess.None,
@@ -93,12 +93,12 @@ public sealed partial class W65C816ProcessorTests
 
         cpu.StepCycle();
         cpu.LastCycle.Address.Should().Be(0x128001u);
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.OpcodeFetch);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.OpcodeFetch);
         cpu.FetchedOpcode.Should().BeFalse();
         cpu.Registers.ProgramCounter.Should().Be(0x8001);
         Clock(cpu, emulation ? 6 : 7);
         cpu.LastCycle.Address.Should().Be(vector + 1);
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.Data | W65C816BusAccess.VectorPull);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.Data | W65C816BusAccess.VectorPull);
         cpu.Registers.ProgramCounter.Should().Be(0x1234);
         cpu.Registers.ProgramBank.Should().Be(0);
         cpu.Registers.Status.Should().Be(emulation ? (byte)0xB5 : (byte)0x85);
@@ -240,7 +240,7 @@ public sealed partial class W65C816ProcessorTests
 
         cpu.StepCycle();
         cpu.FetchedOpcode.Should().BeFalse();
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.OpcodeFetch);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.OpcodeFetch);
         cpu.LastCycle.Address.Should().Be(1u);
         bus.Transfers.Should().Be(2);
         Clock(cpu, 6);
@@ -329,7 +329,7 @@ public sealed partial class W65C816ProcessorTests
         cpu.StepCycle();
         cpu.StepCycle();
         cpu.LastCycle.Address.Should().Be(0x120000u);
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.Program);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.Program);
         for (int i = 0; i < (emulation ? 4 : 5); i++)
         {
             cpu.StepCycle();
@@ -337,7 +337,7 @@ public sealed partial class W65C816ProcessorTests
         }
 
         cpu.LastCycle.Address.Should().Be(vector);
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.Data | W65C816BusAccess.VectorPull);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.Data | W65C816BusAccess.VectorPull);
         Clock(cpu, 1);
         cpu.LastCycle.Address.Should().Be(vector + 1);
         cpu.Registers.ProgramCounter.Should().Be(0x1234);

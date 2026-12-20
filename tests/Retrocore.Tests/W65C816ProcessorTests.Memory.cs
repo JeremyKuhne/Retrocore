@@ -29,7 +29,7 @@ public sealed partial class W65C816ProcessorTests
 
         Clock(cpu, clocks);
         cpu.LastCycle.Address.Should().Be((uint)address);
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.Data);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.Data);
         cpu.Registers.Accumulator.Should().Be(0xBE81);
         cpu.Registers.Status.Should().Be(0xB4);
         bus.Transfers.Should().Be(3);

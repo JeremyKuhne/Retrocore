@@ -77,13 +77,13 @@ public sealed partial class W65C816ProcessorTests
         }
 
         cpu.LastCycle.Operation.Should().Be(BusOperation.None);
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.MemoryLock);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.MemoryLock);
         bus.Transfers.Should().Be(5);
 
         cpu.StepCycle();
         cpu.LastCycle.Address.Should().Be(0x350000u);
         cpu.LastCycle.Value.Should().Be(0);
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.Data | W65C816BusAccess.MemoryLock);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.Data | W65C816BusAccess.MemoryLock);
         bus.ValueAt(0x34FFFF).Should().Be(1);
         Clock(cpu, 1);
         cpu.LastCycle.Address.Should().Be(0x34FFFFu);

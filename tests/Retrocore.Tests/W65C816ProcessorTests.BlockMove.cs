@@ -25,7 +25,7 @@ public sealed partial class W65C816ProcessorTests
             Registers = new(1, 0xFFFF, 1, 0x01FF, 0, 0x78, 0x12, 0xFFFF, 0x65, Emulation: false)
         };
 
-        (uint Address, W65C816BusAccess? Access, BusOperation Operation)[] clocks =
+        (uint Address, W65C816BusAccess Access, BusOperation Operation)[] clocks =
         [
             (0x12FFFF, W65C816BusAccess.OpcodeFetch, BusOperation.Read),
             (0x120000, W65C816BusAccess.Program, BusOperation.Read),
@@ -47,7 +47,7 @@ public sealed partial class W65C816ProcessorTests
         {
             cpu.StepCycle();
             ProcessorCycle actual = cpu.LastCycle;
-            (actual.Address, actual.W65C816Access, actual.Operation).Should().Be(clocks[i], $"clock {i + 1}");
+            (actual.Address, cpu.LastAccess, actual.Operation).Should().Be(clocks[i], $"clock {i + 1}");
             cpu.IsInstructionBoundary.Should().Be(i == clocks.Length - 1);
         }
 

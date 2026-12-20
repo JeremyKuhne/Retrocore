@@ -585,7 +585,7 @@ before are kept only here. The 16 names the code file keeps (the program's and t
 | `CASEINFO.CSLABV` | `CaseEntry.Literal` | field |
 | `UMARKPTR` | `UnitMark` | type |
 | `STRBUFARR` | `StringCharacters` | type |
-| `USERINFO1` | `SystemGlobals` | variable, II.0's SYSCOM and GFILES |
+| `USERINFO1` | `SystemGlobals` | variable |
 | `WORKCODE` | `WorkCodeFile` | variable |
 | `WORKSYM` | `WorkTextFile` | variable |
 | `ERRNUM` | `ErrorNumber` | variable |

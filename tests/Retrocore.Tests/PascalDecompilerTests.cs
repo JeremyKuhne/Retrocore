@@ -16,7 +16,7 @@ namespace Retrocore.Tests;
 ///   Five small programs written for these tests are kept here as code files. Apple Pascal 1.1's Compiler compiled
 ///   three: P1 has functions, WHILE, FOR, CASE, booleans, reals and I/O; P2 has strings, records, arrays, sets,
 ///   packed arrays, pointers, a nested procedure and VAR and value parameters; P3 has a declared negative constant
-///   and a pointer given an address. Apple III Pascal 1.1's tools built two: P4 has UNITSTATUS and SCAN; P5 uses
+///   and a pointer given an address. Apple III Pascal 1.1's tools made two: P4 has UNITSTATUS and SCAN; P5 uses
 ///   two units of its own, one with an assembled procedure. With Apple Pascal's disks
 ///   (<c>RETROCORE_APPLE2_PASCAL_DISKS</c>), each sample program on APPLE3 is decompiled, compiled again by the
 ///   Compiler on an emulated Apple II, and compared with the original.

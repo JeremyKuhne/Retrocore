@@ -2064,6 +2064,115 @@ public sealed partial class LanguageAnalysisTests
             LspLocation found = definitions.Should().ContainSingle().Which;
             found.Uri.GetFileSystemPath().Should().BeEquivalentTo(bibliography);
             found.Range.Start.Line.Should().Be(3);
+
+            // Repeated lookups reuse the cached bibliography until Bibliography.md changes or is deleted.
+            SourceAnalysis analysis = workspace.AnalysisOf(path) ?? throw new AssertFailedException("Expected analysis.");
+            workspace.BibliographyFor(path).Should().BeSameAs(workspace.BibliographyFor(path));
+            workspace.BibliographyFor(analysis).Should().BeSameAs(workspace.BibliographyFor(analysis));
+
+            // Same-length in-place edit (1978 -> 1979, 1980 -> 1981) invalidates both path and analysis caches immediately.
+            File.WriteAllText(
+                bibliography,
+                "| Key | Title | Year | Publisher | Link |\n| --- | --- | --- | --- | --- |\n"
+                    + "| OLDBOOK | The \"Old\" Book | 1979 | Me | <https://example.com/old> |\n"
+                    + "| NEWBOOK | The New Book | 1981 | Me | |\n");
+
+            workspace.SourceChanged(bibliography, created: false);
+            (workspace.BibliographyFor(path).Find("OLDBOOK")?.Year).Should().Be("1979");
+            (workspace.BibliographyFor(analysis).Find("NEWBOOK")?.Year).Should().Be("1981");
+
+            File.Delete(bibliography);
+            workspace.SourceChanged(bibliography, created: false);
+            workspace.BibliographyFor(path).Find("OLDBOOK").Should().BeNull();
+            workspace.BibliographyFor(analysis).Find("NEWBOOK").Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Completion summaries cache static topics per analysis, while topics using <c>Include:</c>, <c>Inherit:</c>,
+    ///  or <c>doc:</c> links follow edits/deletions to included documentation and repository-root changes without
+    ///  reassembling the source.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task CompletionSummariesFollowIncludedFilesAndRepositoryRoot()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-completion-docs").FullName;
+        try
+        {
+            string sourceFolder = Directory.CreateDirectory(Path.Join(folder, "src")).FullName;
+            string docsFolder = Directory.CreateDirectory(Path.Join(folder, "docs")).FullName;
+            string guide = Path.GetFullPath(Path.Join(docsFolder, "guide.md"));
+            string shared = Path.GetFullPath(Path.Join(sourceFolder, "shared.txt"));
+            string main = Path.GetFullPath(Path.Join(sourceFolder, "main.asm"));
+            string git = Path.GetFullPath(Path.Join(folder, ".git"));
+
+            File.WriteAllText(guide, "# Topic\n");
+            File.WriteAllText(shared, "Topic: Shared\n\nFirst included summary.\n");
+            string text = """
+                .cpu Mos6502
+                .org $1000
+                ;; Static constant summary.
+                StaticValue = $10
+                ;; Include: shared.txt#Shared
+                IncludedEntry:
+                    rts
+                ;; Inherit: <IncludedEntry>
+                InheritedEntry:
+                    rts
+                ;; Opens <guide at doc:docs/guide.md#topic>.
+                DocLinkedEntry:
+                    rts
+                    lda 
+                """.ReplaceLineEndings("\n");
+
+            File.WriteAllText(main, text);
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            CompletionHandler completion = new(workspace, new BasicDocuments(client));
+            DocumentUri uri = DocumentUri.FromFileSystemPath(main);
+
+            workspace.Update(main, text);
+            await workspace.SdkIndexing;
+            await workspace.IdleAsync(main, CancellationToken.None);
+            SourceAnalysis initial = workspace.AnalysisOf(main)
+                ?? throw new AssertFailedException("Expected analysis.");
+
+            async Task<string?> SummaryOf(string label)
+            {
+                List<CompletionItem> items = await completion.Handle(Request(uri, 13, 8));
+                return items.Single(item => item.Label == label).Documentation?.Value;
+            }
+
+            (await SummaryOf("StaticValue")).Should().Be("Static constant summary.");
+            (await SummaryOf("IncludedEntry")).Should().Be("First included summary.");
+            (await SummaryOf("InheritedEntry")).Should().Be("First included summary.");
+            (await SummaryOf("DocLinkedEntry")).Should().Be("Opens guide.");
+
+            // Edit shared.txt without touching main.asm: dynamic topics reflect the edit while analysis stays cached.
+            File.WriteAllText(shared, "Topic: Shared\n\nUpdated included summary.\n");
+            workspace.AnalysisOf(main).Should().BeSameAs(initial);
+            (await SummaryOf("IncludedEntry")).Should().Be("Updated included summary.");
+            (await SummaryOf("InheritedEntry")).Should().Be("Updated included summary.");
+
+            // Delete shared.txt without touching main.asm: dynamic summaries disappear cleanly.
+            File.Delete(shared);
+            (await SummaryOf("IncludedEntry")).Should().BeNull();
+            (await SummaryOf("InheritedEntry")).Should().BeNull();
+            (await SummaryOf("StaticValue")).Should().Be("Static constant summary.");
+
+            // Adding and removing .git refreshes repository-root resolution for doc: links.
+            Directory.CreateDirectory(git);
+            workspace.SourceChanged(git, created: true);
+            (await SummaryOf("DocLinkedEntry")).Should().Be($"Opens [guide]({new Uri(guide).AbsoluteUri}#topic).");
+
+            Directory.Delete(git, recursive: true);
+            workspace.SourceChanged(git, created: false);
+            (await SummaryOf("DocLinkedEntry")).Should().Be("Opens guide.");
         }
         finally
         {

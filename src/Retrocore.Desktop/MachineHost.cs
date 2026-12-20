@@ -39,7 +39,12 @@ internal sealed class MachineHost : DisposableBase
     private readonly Lock _gate = new();
     private readonly Thread _thread;
     private readonly SdlAudio _audio = new();
+    private readonly string _keyMapName;
+    private volatile bool _started;
     private volatile bool _stopping;
+
+    // Hardware properties cached atomically on build and hardware/restore changes so UI frames and pointer moves need no gate.
+    private volatile MachineHardwareCache _hardwareCache = new("Machine", Model: null, MouseSlot: 0, SteppingMouseButtons: 0, ["off", "speaker"], []);
 
     // The display the window shows, an index into the target's displays.
     private int _shown;
@@ -167,10 +172,12 @@ internal sealed class MachineHost : DisposableBase
         }
 
         BuildProblems = problems;
+        _keyMapName = MachineCatalog.Kind(configuration["machine"]?.GetValue<string>() ?? "apple2");
         _shown = Math.Max(0, _target.Displays.ToList().IndexOf(_target.StartDisplay));
 
         _mediaSpeed = new(_target);
         _measureCycles = _target.CycleCount;
+        RefreshHardwareCache();
         _thread = new(Run) { IsBackground = true, Name = "Machine" };
     }
 
@@ -183,22 +190,12 @@ internal sealed class MachineHost : DisposableBase
     ///  Gets the machine's name, as its model row names it, such as <c>Apple IIe</c>, or else as the catalog names it,
     ///  such as <c>Commodore VIC-20</c>.
     /// </summary>
-    internal string Name
-    {
-        get
-        {
-            using (Gate())
-            {
-                HardwareRow? model = _target.Devices.Hardware().FirstOrDefault(row => row.Id == "model");
-                return model?.Name ?? MachineCatalog.Find(Configuration)?.Label ?? Configuration["machine"]?.GetValue<string>() ?? "Machine";
-            }
-        }
-    }
+    internal string Name => _hardwareCache.Name;
 
     /// <summary>
     ///  Gets the catalog's key map name for the machine, as the display panel keys its maps.
     /// </summary>
-    internal string KeyMapName => MachineCatalog.Kind(Configuration["machine"]?.GetValue<string>() ?? "apple2");
+    internal string KeyMapName => _keyMapName;
 
     /// <summary>
     ///  Gets the speed the machine keeps to: 1, 2, 4 or 8 times its clock, or 0 for as fast as it can.
@@ -290,21 +287,7 @@ internal sealed class MachineHost : DisposableBase
     ///  Gets the sound modes the machine offers: <c>off</c> and <c>speaker</c>, and <c>mockingboard</c> on an Apple II
     ///  with one in slot 4.
     /// </summary>
-    internal IReadOnlyList<string> SoundModes
-    {
-        get
-        {
-            using (Gate())
-            {
-                return SoundRequest() is not null
-                    && _target.Devices.State()["mockingboard"] is JsonValue board
-                    && board.TryGetValue(out bool installed)
-                    && installed
-                        ? ["off", "speaker", "mockingboard"]
-                        : ["off", "speaker"];
-            }
-        }
-    }
+    internal IReadOnlyList<string> SoundModes => _hardwareCache.SoundModes;
 
     /// <summary>
     ///  Gets or sets the sound mode. A machine with a sound request of its own, as the Apple II, Apple III and CoCo
@@ -424,10 +407,7 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Gets the monitors the machine's video can be shown on.
     /// </summary>
-    internal IReadOnlyList<string> Screens
-    {
-        get { using (Gate()) { return _target.MainDisplay.Monitors; } }
-    }
+    internal IReadOnlyList<string> Screens => _hardwareCache.Screens;
 
     /// <summary>
     ///  Gets or sets the monitor the video is shown on.
@@ -475,7 +455,16 @@ internal sealed class MachineHost : DisposableBase
             }
         }
 
-        _thread.Start();
+        try
+        {
+            _started = true;
+            _thread.Start();
+        }
+        catch
+        {
+            _started = false;
+            throw;
+        }
     }
 
     /// <summary>
@@ -496,7 +485,7 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Gets whether the machine has been started; until then it is built and off, as the extension's off machine is.
     /// </summary>
-    internal bool Running => !_thread.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted);
+    internal bool Running => _started;
 
     /// <summary>
     ///  Types a key on the machine's keyboard. A key pressed while a paste is still typing waits its turn behind it,
@@ -548,30 +537,12 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Gets the machine's model, such as <c>Apple II Plus</c>, or null.
     /// </summary>
-    internal string? Model
-    {
-        get
-        {
-            using (Gate())
-            {
-                return _target.MachineModel;
-            }
-        }
-    }
+    internal string? Model => _hardwareCache.Model;
 
     /// <summary>
     ///  Gets the slot of the Apple II's mouse card, or 0 without one.
     /// </summary>
-    internal int MouseSlot
-    {
-        get
-        {
-            using (Gate())
-            {
-                return _target.Devices.State()["mouse"] is JsonValue slot && slot.TryGetValue(out int number) ? number : 0;
-            }
-        }
-    }
+    internal int MouseSlot => _hardwareCache.MouseSlot;
 
     /// <summary>
     ///  Gets whether the machine has the Apple keys or game-port buttons the display panel latches.
@@ -682,17 +653,7 @@ internal sealed class MachineHost : DisposableBase
     ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's one, the Alto's three (red, yellow and
     ///  blue, left to right), or 0 for a machine without one.
     /// </summary>
-    internal int SteppingMouseButtons
-    {
-        get
-        {
-            using (Gate())
-            {
-                if (_target.Devices.Requests.ContainsKey(AltoMouseRequest)) { return 3; }
-                return _target.Devices.Requests.ContainsKey(LisaMouseRequest) ? 1 : 0;
-            }
-        }
-    }
+    internal int SteppingMouseButtons => _hardwareCache.SteppingMouseButtons;
 
     /// <summary>
     ///  Moves the Lisa's or the Alto's mouse by steps, and presses or lets go of a button when given.
@@ -1110,6 +1071,7 @@ internal sealed class MachineHost : DisposableBase
             }
             finally
             {
+                RefreshHardwareCache();
                 if (commit) { CommitOff(); }
             }
 
@@ -1182,6 +1144,7 @@ internal sealed class MachineHost : DisposableBase
             }
             finally
             {
+                RefreshHardwareCache();
                 CommitOff();
             }
         }
@@ -1240,7 +1203,17 @@ internal sealed class MachineHost : DisposableBase
     /// <returns>What could not be restored.</returns>
     internal List<string> Restore(JsonObject saved)
     {
-        using (Gate()) { return MachineConfiguration.Restore(_target, saved); }
+        using (Gate())
+        {
+            try
+            {
+                return MachineConfiguration.Restore(_target, saved);
+            }
+            finally
+            {
+                RefreshHardwareCache();
+            }
+        }
     }
 
     /// <summary>
@@ -1261,23 +1234,105 @@ internal sealed class MachineHost : DisposableBase
     /// <returns>The dialect's name and the program's lines, or null for a machine with no BASIC.</returns>
     internal (string DisplayName, int Lines)? Basic()
     {
+        using (Gate()) { return BasicCore(); }
+    }
+
+    /// <summary>
+    ///  Captures everything the window and side pane display on their periodic refresh under one gate acquisition.
+    /// </summary>
+    /// <param name="includeBasic">Whether to read the BASIC line count when the machine is running.</param>
+    /// <returns>The refresh snapshot.</returns>
+    internal MachineHostSnapshot SnapshotRefresh(bool includeBasic)
+    {
+        RecoveryJournal? checkpointed = _checkpoints?.Journal;
         using (Gate())
         {
-            if (_target.Runtimes.OfType<IBasicRuntime>().FirstOrDefault() is not { Dialect: { } dialect } basic)
+            IReadOnlyList<IDevice> installed = _target.Devices.Installed;
+            IReadOnlyList<HardwareRow> hardware = _target.Devices.Hardware();
+            List<DeviceState> devices = [];
+            HashSet<string> fromImageIds = [];
+            List<(DeviceState Drive, string Ejected, string Label)> unsavedEjected = [];
+            foreach (IDevice device in installed)
             {
-                return null;
+                DeviceState state = DeviceState.Of(device);
+                devices.Add(state with
+                {
+                    Kept = device is IMediumSlot { Medium: { IsDirty: true } dirty } && MediaActions.IsKept(dirty),
+                    Recovery = checkpointed is null ? null : MediaActions.RecoveryOf(device, checkpointed, JournalCheckpoints.Interval),
+                });
+
+                if (device is IMediumSlot { Medium: { } medium }
+                    && device.Info.Operations.HasFlag(MediaOperations.Insert)
+                    && MediaActions.Source(medium) is not null)
+                {
+                    fromImageIds.Add(device.Id);
+                }
+
+                foreach (KeptDisk kept in MediaActions.Ejected(device))
+                {
+                    if (kept.Medium.IsDirty)
+                    {
+                        unsavedEjected.Add((state, kept.Id, kept.Label));
+                    }
+                }
             }
 
-            try
-            {
-                string text = BasicProgram.Read(dialect, basic.Memory).ToText();
-                return (dialect.DisplayName, text.Split('\n').Count(line => line.Trim().Length != 0));
-            }
-            catch (InvalidDataException)
-            {
-                return (dialect.DisplayName, 0);
-            }
+            (string DisplayName, int Lines)? basic = includeBasic && _started ? BasicCore() : null;
+            List<string> outputNotices = MediaActions.TakeOutputNotices(installed);
+            bool hostAllowsSkip = _typing.Count == 0;
+            bool tapeFellBack = _mediaSpeed.FallBack(tape: true, hostAllowsSkip) is not null;
+            bool tapeSkipped = _tapeSkippedAt != 0 && Stopwatch.GetElapsedTime(_tapeSkippedAt).TotalSeconds < 2;
+            bool diskFellBack = _mediaSpeed.FallBack(tape: false, hostAllowsSkip) is not null;
+
+            return new(
+                hardware,
+                devices,
+                fromImageIds,
+                unsavedEjected,
+                basic,
+                outputNotices,
+                tapeFellBack,
+                tapeSkipped,
+                diskFellBack);
         }
+    }
+
+    private (string DisplayName, int Lines)? BasicCore()
+    {
+        if (_target.Runtimes.OfType<IBasicRuntime>().FirstOrDefault() is not { Dialect: { } dialect } basic)
+        {
+            return null;
+        }
+
+        try
+        {
+            return (dialect.DisplayName, BasicProgram.Read(dialect, basic.Memory).Lines.Count);
+        }
+        catch (InvalidDataException)
+        {
+            return (dialect.DisplayName, 0);
+        }
+    }
+
+    // Must be called in the constructor or under _gate.
+    private void RefreshHardwareCache()
+    {
+        HardwareRow? model = _target.Devices.Hardware().FirstOrDefault(row => row.Id == "model");
+        string name = model?.Name ?? MachineCatalog.Find(Configuration)?.Label ?? Configuration["machine"]?.GetValue<string>() ?? "Machine";
+        int steppingButtons = _target.Devices.Requests.ContainsKey(AltoMouseRequest)
+            ? 3
+            : _target.Devices.Requests.ContainsKey(LisaMouseRequest) ? 1 : 0;
+
+        JsonObject state = _target.Devices.State();
+        int mouseSlot = state["mouse"] is JsonValue slot && slot.TryGetValue(out int number) ? number : 0;
+        IReadOnlyList<string> soundModes = SoundRequest() is not null
+            && state["mockingboard"] is JsonValue board
+            && board.TryGetValue(out bool installed)
+            && installed
+                ? ["off", "speaker", "mockingboard"]
+                : ["off", "speaker"];
+
+        _hardwareCache = new(name, _target.MachineModel, mouseSlot, steppingButtons, soundModes, _target.MainDisplay.Monitors);
     }
 
     /// <summary>

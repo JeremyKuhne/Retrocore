@@ -362,19 +362,36 @@ async function testWatchedInclude(root: string): Promise<void> {
     try {
         const include = path.join(folder, "shared.inc");
         fs.writeFileSync(include, "Watched = $1234\n");
+        const bibliography = path.join(folder, "Bibliography.md");
+        fs.writeFileSync(bibliography,
+            "| Key | Title | Year | Publisher | Link |\n| --- | --- | --- | --- | --- |\n"
+            + "| OLDBOOK | Old book | 1978 | Example | |\n");
         const main = path.join(folder, "main.retrocore.asm");
-        fs.writeFileSync(main, ".include \"shared.inc\"\n.org $6000\n    lda Watched\n    rts\n");
+        fs.writeFileSync(main,
+            ".include \"shared.inc\"\n.org $6000\n;; Reads the watched value.\n;; Also: WATCHED_ENTRY (NEWBOOK)\nEntry:\n    lda Watched\n    rts\n");
         const document = await vscode.workspace.openTextDocument(vscode.Uri.file(main));
         await vscode.window.showTextDocument(document);
-        const watched = new vscode.Position(2, document.lineAt(2).text.indexOf("Watched") + 1);
+        const watched = new vscode.Position(5, document.lineAt(5).text.indexOf("Watched") + 1);
         const hoverWith = (value: RegExp) => until(`hover with ${value.source}`, async () => {
             const found = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", document.uri, watched);
             return found.length > 0 && value.test(text(found[0])) ? found : undefined;
         });
 
         await hoverWith(/\$1234/);
+        await until("initial unknown bibliography diagnostic", () =>
+            vscode.languages.getDiagnostics(document.uri).find(diagnostic => diagnostic.message.includes("NEWBOOK")));
+
         fs.writeFileSync(include, "Watched = $5678\n");
         await hoverWith(/\$5678/);
+
+        fs.writeFileSync(bibliography,
+            "| Key | Title | Year | Publisher | Link |\n| --- | --- | --- | --- | --- |\n"
+            + "| OLDBOOK | Old book | 1978 | Example | |\n"
+            + "| NEWBOOK | New book | 1980 | Example | |\n");
+        await until("cleared bibliography diagnostic after watched Bibliography.md update", () =>
+            vscode.languages.getDiagnostics(document.uri).every(diagnostic => !diagnostic.message.includes("NEWBOOK"))
+                ? true
+                : undefined);
     } finally {
         await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
         fs.rmSync(folder, { recursive: true, force: true });

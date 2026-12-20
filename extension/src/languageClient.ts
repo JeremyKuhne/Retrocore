@@ -119,6 +119,8 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
     const pascal = vscode.workspace.createFileSystemWatcher("**/*.{text,TEXT,Text,pas,PAS,Pas,pascal,PASCAL,Pascal}");
     // An assembly source changed on disk, such as an include no editor has open, changes the roots that read it.
     const assembly = vscode.workspace.createFileSystemWatcher(assemblySourceGlob);
+    // Bibliography saves and deletions invalidate cached citations and reschedule bibliography-dependent diagnostics.
+    const bibliographies = vscode.workspace.createFileSystemWatcher(bibliographyGlob);
     const isConfiguration = (document: vscode.TextDocument): boolean =>
         document.uri.scheme === "file" && path.extname(document.uri.fsPath).toLowerCase() === ".cfg";
     const notify = (method: string, params: object): void => {
@@ -147,7 +149,7 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
     });
     const updateTarget = (): void => notify("retrocore/activeTarget", activeTargetParams(targets?.active));
     if (targets !== undefined) context.subscriptions.push(targets.onDidChange(updateTarget));
-    context.subscriptions.push(configurations, projects, pascal, assembly, vscode.workspace.onDidOpenTextDocument(opened),
+    context.subscriptions.push(configurations, projects, pascal, assembly, bibliographies, vscode.workspace.onDidOpenTextDocument(opened),
         vscode.workspace.onDidChangeTextDocument(event => {
             if (isConfiguration(event.document)) notify("textDocument/didChange", {
                 textDocument: { uri: event.document.uri.toString(), version: event.document.version },
@@ -168,7 +170,7 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
     let current = host;
     const start = async (from: string = current): Promise<void> => {
         current = from;
-        await startFrom(context, from, [configurations, projects, pascal, assembly]);
+        await startFrom(context, from, [configurations, projects, pascal, assembly, bibliographies]);
         updateWords();
         updateTarget();
         for (const document of vscode.workspace.textDocuments) opened(document);
@@ -315,6 +317,9 @@ export const basicLanguages = ["retrocore-applesoft", "retrocore-level2", "retro
  * `.s`, `.mac` and `.inc`, in lower, upper or title case, as the Pascal watcher lists them.
  */
 export const assemblySourceGlob = "**/*.{asm,ASM,Asm,s,S,mac,MAC,Mac,inc,INC,Inc}";
+
+/** Bibliography files whose edits or deletions refresh citation hovers, definitions and diagnostics. */
+export const bibliographyGlob = "**/Bibliography.md";
 
 /** Assembly and Pascal documents must be files, read with the files they include; BASIC also supports virtual documents. */
 export const documentSelector = [

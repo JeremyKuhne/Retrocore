@@ -60,6 +60,11 @@ internal sealed partial class MachinePane : ScrollViewer
         _session = session;
         _settings = settings;
         _machine = new ViewSection("Machine", _machineTree, first: true);
+        _machine.OpenChanged += (_, _) =>
+        {
+            if (_machine.Open) { Refresh(); }
+        };
+
         _drives = new ViewSection("Drives", _driveTree);
         _recent = new ViewSection("Recent", _recentTree, first: true);
         _starredSection = new ViewSection("Starred", _starredTree);
@@ -113,17 +118,28 @@ internal sealed partial class MachinePane : ScrollViewer
     internal ViewTree DriveTree => _driveTree;
 
     /// <summary>
+    ///  Gets whether the Machine section is open and needs the BASIC line count on refresh.
+    /// </summary>
+    internal bool ShowsBasic => _machine.Open;
+
+    /// <summary>
     ///  Draws the sections from the machine as it is now. Unchanged rows are left as they are.
     /// </summary>
-    internal void Refresh()
+    internal void Refresh() => Refresh(_session.Host.SnapshotRefresh(includeBasic: ShowsBasic));
+
+    /// <summary>
+    ///  Draws the sections from a host snapshot already taken under the machine gate.
+    /// </summary>
+    /// <param name="snapshot">The gate-consistent refresh snapshot.</param>
+    internal void Refresh(MachineHostSnapshot snapshot)
     {
         MachineHost host = _session.Host;
-        IReadOnlyList<HardwareRow> hardware = host.Hardware();
-        IReadOnlyList<DeviceState> devices = host.DeviceStates();
+        IReadOnlyList<HardwareRow> hardware = snapshot.Hardware;
+        IReadOnlyList<DeviceState> devices = snapshot.Devices;
         List<(HardwareRow Row, List<DeviceState> Devices)> rows = Group(hardware, devices, out List<DeviceState> loose);
 
-        _machineTree.Show(MachineRows(host, hardware, rows));
-        _driveTree.Show(DriveRows(rows, loose));
+        _machineTree.Show(MachineRows(host, hardware, rows, snapshot.Basic));
+        _driveTree.Show(DriveRows(rows, loose, snapshot));
         // Replacing the header buttons on a periodic refresh dismisses an open menu.
         (string? File, bool Running) actionsFor = (_session.MachineFile, _session.Running);
         if (_machineActionsFor != actionsFor)
@@ -135,11 +151,11 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         _machine.SetMessage(_session.Problems.Count == 0 ? null : $"Setup warning: {string.Join(" ", _session.Problems)}");
-        foreach (string note in _session.TakeOutputNotes()) { _window.Notify(note, "warning"); }
+        foreach (string note in _session.TakeOutputNotes(snapshot.OutputNotices)) { _window.Notify(note, "warning"); }
 
         // The badge counts the disks and tapes changed in the machine and not yet saved to their images, in drives or
         // ejected.
-        int ejected = _session.Host.UnsavedEjected().Count;
+        int ejected = snapshot.UnsavedEjected.Count;
         int changed = ejected + devices.Count(device => device.Media?.Changed == true && device.Can(MediaOperations.Save));
         _drives.SetBadge(changed, $"{changed} {(changed == 1 ? "disk or tape" : "disks or tapes")} with unsaved changes");
 
@@ -182,7 +198,11 @@ internal sealed partial class MachinePane : ScrollViewer
 
     // The Machine section: the machine, with its settings and hardware under it, then its BASIC program, and while it
     // is off a row to switch to another.
-    private List<TreeNode> MachineRows(MachineHost host, IReadOnlyList<HardwareRow> hardware, List<(HardwareRow Row, List<DeviceState> Devices)> rows)
+    private List<TreeNode> MachineRows(
+        MachineHost host,
+        IReadOnlyList<HardwareRow> hardware,
+        List<(HardwareRow Row, List<DeviceState> Devices)> rows,
+        (string DisplayName, int Lines)? basicInfo)
     {
         bool running = _session.Running;
         HardwareRow? model = hardware.FirstOrDefault(row => row.Id == "model");
@@ -239,7 +259,7 @@ internal sealed partial class MachinePane : ScrollViewer
             },
         ];
 
-        if (running && host.Basic() is { } basic)
+        if (running && basicInfo is { } basic)
         {
             roots.Add(new TreeNode
             {
@@ -327,7 +347,10 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // The Drives section: each controller with drives on it, its drives under it, and each drive's details under that.
-    private List<TreeNode> DriveRows(List<(HardwareRow Row, List<DeviceState> Devices)> rows, List<DeviceState> loose)
+    private List<TreeNode> DriveRows(
+        List<(HardwareRow Row, List<DeviceState> Devices)> rows,
+        List<DeviceState> loose,
+        MachineHostSnapshot snapshot)
     {
         List<TreeNode> roots = [];
         foreach ((HardwareRow row, List<DeviceState> devices) in rows.Where(entry => entry.Devices.Count > 0))
@@ -340,15 +363,15 @@ internal sealed partial class MachinePane : ScrollViewer
                 Tooltip = HardwareTooltip(row),
                 Icon = s_hardwareIcons.GetValueOrDefault(row.Id, "circuit-board"),
                 State = TreeState.Expanded,
-                Children = [.. devices.Select(DriveRow)],
+                Children = [.. devices.Select(device => DriveRow(device, snapshot))],
             });
         }
 
-        roots.AddRange(loose.Select(DriveRow));
+        roots.AddRange(loose.Select(device => DriveRow(device, snapshot)));
         return roots;
     }
 
-    private TreeNode DriveRow(DeviceState device)
+    private TreeNode DriveRow(DeviceState device, MachineHostSnapshot snapshot)
     {
         MachineHost host = _session.Host;
         bool running = _session.Running;
@@ -453,7 +476,7 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         // Revert reads the image again in place of the disk, through the drive's insert, with Undo.
-        if ((running || device.Media?.Changed == true) && device.Kind != DeviceKind.Cartridge && host.FromImage(device.Id))
+        if ((running || device.Media?.Changed == true) && device.Kind != DeviceKind.Cartridge && snapshot.FromImageIds.Contains(device.Id))
         {
             menu.Add([new("discard", "Revert to Image", () => _ = RevertDrive(device, host))]);
         }
@@ -488,7 +511,7 @@ internal sealed partial class MachinePane : ScrollViewer
             // The changed disks the machine ejected come first under their drive, then its details.
             Children =
             [
-                .. host.UnsavedEjected().Where(disk => disk.Drive.Id == device.Id).Select(disk => EjectedRow(device, disk.Ejected, disk.Label)),
+                .. snapshot.UnsavedEjected.Where(disk => disk.Drive.Id == device.Id).Select(disk => EjectedRow(device, disk.Ejected, disk.Label)),
                 .. device.Details.Select(row => new TreeNode
                 {
                     Id = $"{device.Id}/{row.Detail}",

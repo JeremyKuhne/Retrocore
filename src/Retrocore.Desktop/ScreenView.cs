@@ -32,8 +32,12 @@ namespace Retrocore.Desktop;
 internal sealed class ScreenView : Control
 {
     private readonly MachineSession _session;
+    private readonly Action<TimeSpan> _onFrame;
+    private readonly Action<ReadOnlySpan<byte>, int, int> _copyFrame;
     private MachineHost _host;
     private WriteableBitmap? _bitmap;
+    private TopLevel? _topLevel;
+    private IBrush _surroundBrush = Brushes.Black;
     private long _frameSeen;
     private bool _animating;
 
@@ -63,10 +67,17 @@ internal sealed class ScreenView : Control
     {
         _session = session;
         _host = session.Host;
+        _onFrame = OnFrame;
+        _copyFrame = Copy;
         Focusable = true;
         ClipToBounds = true;
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.None);
-        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        ActualThemeVariantChanged += (_, _) =>
+        {
+            UpdateSurroundBrush();
+            InvalidateVisual();
+        };
+
         // A right click over a running Alto's picture is its blue button, not the screen's menu.
         AddHandler(ContextRequestedEvent, KeepBlueButton, RoutingStrategies.Tunnel);
         session.Changed += (_, _) =>
@@ -183,25 +194,36 @@ internal sealed class ScreenView : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _topLevel = TopLevel.GetTopLevel(this);
+        UpdateSurroundBrush();
         _animating = true;
-        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
+        _topLevel?.RequestAnimationFrame(_onFrame);
     }
 
     /// <inheritdoc/>
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _animating = false;
+        _topLevel = null;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void UpdateSurroundBrush()
+    {
+        // The space around the picture is the editor's background in the window's theme, as in VS Code's panel.
+        _surroundBrush = this.TryFindResource(Palette.Editor, ActualThemeVariant, out object? brush) && brush is IBrush themed
+            ? themed
+            : Brushes.Black;
     }
 
     private void OnFrame(TimeSpan time)
     {
         if (!_animating) { return; }
         long seen = _frameSeen;
-        _frameSeen = _host.TakeFrame(_frameSeen, Copy);
+        _frameSeen = _host.TakeFrame(_frameSeen, _copyFrame);
         Stats.Frame(time, drew: _frameSeen != seen);
         if (_frameSeen != seen) { InvalidateVisual(); }
-        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
+        _topLevel?.RequestAnimationFrame(_onFrame);
     }
 
     private void Copy(ReadOnlySpan<byte> pixels, int width, int height)
@@ -214,6 +236,14 @@ internal sealed class ScreenView : Control
 
         using ILockedFramebuffer buffer = _bitmap.Lock();
         int rowBytes = width * 4;
+        if (buffer.RowBytes == rowBytes)
+        {
+            Span<byte> target;
+            unsafe { target = new Span<byte>((byte*)buffer.Address, rowBytes * height); }
+            pixels[..(rowBytes * height)].CopyTo(target);
+            return;
+        }
+
         for (int row = 0; row < height; row++)
         {
             Span<byte> target;
@@ -225,22 +255,23 @@ internal sealed class ScreenView : Control
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
-        // The space around the picture is the editor's background in the window's theme, as in VS Code's panel.
-        IBrush surround = this.TryFindResource(Palette.Editor, ActualThemeVariant, out object? brush) && brush is IBrush themed
-            ? themed
-            : Brushes.Black;
-
-        context.FillRectangle(surround, new Rect(Bounds.Size));
+        context.FillRectangle(_surroundBrush, new Rect(Bounds.Size));
         if (_bitmap is not { } bitmap) { return; }
 
         // An off machine's last picture is dimmed over black, as a monitor's fading glass is, in either theme.
         Rect destination = PictureBounds;
-        if (!_host.Running) { context.FillRectangle(Brushes.Black, destination); }
-        using (context.PushOpacity(_host.Running ? 1 : 0.35))
+        Rect source = new(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height);
+        if (_host.Running)
         {
-            context.DrawImage(bitmap, new Rect(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height), destination);
+            context.DrawImage(bitmap, source, destination);
+            return;
         }
 
+        context.FillRectangle(Brushes.Black, destination);
+        using (context.PushOpacity(0.35))
+        {
+            context.DrawImage(bitmap, source, destination);
+        }
     }
 
     /// <summary>
@@ -273,7 +304,7 @@ internal sealed class ScreenView : Control
 
     private Size SharpUnit(PixelSize pixels)
     {
-        double device = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        double device = (_topLevel ?? TopLevel.GetTopLevel(this))?.RenderScaling ?? 1;
         (double across, double down) = SharpBase(_host.KeyMapName, _host.ShownDisplay != 0, pixels.Width, pixels.Height);
         return new Size(across / device, down / device);
     }

@@ -130,6 +130,11 @@ internal sealed class ViewSection : StackPanel
     }
 
     /// <summary>
+    ///  Raised when <see cref="Open"/> changes.
+    /// </summary>
+    internal event EventHandler? OpenChanged;
+
+    /// <summary>
     ///  Gets or sets whether the section is open.
     /// </summary>
     internal bool Open
@@ -137,6 +142,7 @@ internal sealed class ViewSection : StackPanel
         get => _open;
         set
         {
+            bool changed = _open != value;
             _open = value;
             _content.IsVisible = value;
             _message.IsVisible = value && !string.IsNullOrEmpty(_message.Text);
@@ -144,6 +150,7 @@ internal sealed class ViewSection : StackPanel
             _chevronHolder.Children.Add(Codicon.Create(value ? "chevron-down" : "chevron-right"));
             AutomationProperties.SetHelpText(_header, value ? "expanded" : "collapsed");
             PaintActions();
+            if (changed) { OpenChanged?.Invoke(this, EventArgs.Empty); }
         }
     }
 

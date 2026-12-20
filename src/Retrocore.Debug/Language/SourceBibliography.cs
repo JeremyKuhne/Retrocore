@@ -36,14 +36,21 @@ internal static class SourceBibliography
     /// <returns>The documents.</returns>
     internal static DocumentationBibliography For(string root, IEnumerable<string> members)
     {
+        string fullRoot = Path.GetFullPath(root);
         List<(string Text, string? Path)> texts = [];
         if (s_sdkBibliography.Value is { } sdk) { texts.Add(sdk); }
-        HashSet<string> read = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach (string path in members.Where(member => !string.Equals(member, root, StringComparison.OrdinalIgnoreCase)).Prepend(root))
+        HashSet<string> checkedDirectories = [with(LibraryFile.PathComparer)];
+        HashSet<string> read = [with(LibraryFile.PathComparer)];
+        IEnumerable<string> ordered = members
+            .Select(Path.GetFullPath)
+            .Where(member => !LibraryFile.PathComparer.Equals(member, fullRoot))
+            .Prepend(fullRoot);
+
+        foreach (string fullPath in ordered)
         {
             List<string> files = [];
-            for (string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
-                directory is not null;
+            for (string? directory = Path.GetDirectoryName(fullPath);
+                directory is not null && checkedDirectories.Add(directory);
                 directory = Path.GetDirectoryName(directory))
             {
                 string file = Path.Join(directory, "Bibliography.md");

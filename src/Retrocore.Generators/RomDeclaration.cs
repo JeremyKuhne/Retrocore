@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Microsoft.CodeAnalysis.Text;
 using Retrocore.Assembler;
 using Retrocore.Cpu.M6502;
 
@@ -44,34 +43,49 @@ internal sealed class RomDeclaration
     /// <summary>
     ///  Extracts and validates exactly one generator metadata directive.
     /// </summary>
-    /// <param name="text">Original annotated source.</param>
+    /// <param name="original">Original annotated source.</param>
     /// <returns>Metadata and unchanged-position assembly text.</returns>
-    internal static RomDeclaration Read(SourceText text)
+    internal static RomDeclaration Read(string original)
     {
         string? name = null;
         AssemblyOptions? options = null;
-        string original = text.ToString();
-        char[] source = original.ToCharArray();
-        for (int line = 0; line < text.Lines.Count; line++)
+        char[]? source = null;
+        int line = 0;
+        int start = 0;
+        while (start <= original.Length)
         {
-            TextSpan span = text.Lines[line].Span;
-            ReadOnlyMemory<char> contentMemory = original.AsMemory(span.Start, span.Length);
-            contentMemory = contentMemory[..AssemblySyntax.WithoutComment(contentMemory.Span).Length].Trim();
-            ReadOnlySpan<char> content = contentMemory.Span;
-            if (!RomMetadata.IsDeclaration(content)) { continue; }
-            if (name is not null)
+            int end = start;
+            while (end < original.Length && original[end] is not ('\r' or '\n'))
             {
-                throw new AssemblyError(line, "Expected one '.rom Namespace.Type, origin, size' declaration.");
+                end++;
             }
 
-            RomMetadata metadata = RomMetadata.Read(contentMemory, line);
-            name = metadata.TypeName;
-            options = new(ProcessorVariant.Mos6502, metadata.Origin, metadata.ImageSize);
-            // Deleting this line would shift source diagnostics; spaces preserve all original offsets.
-            for (int offset = span.Start; offset < span.End; offset++) { source[offset] = ' '; }
+            ReadOnlyMemory<char> contentMemory = original.AsMemory(start, end - start);
+            contentMemory = contentMemory[..AssemblySyntax.WithoutComment(contentMemory.Span).Length].Trim();
+            if (RomMetadata.IsDeclaration(contentMemory.Span))
+            {
+                if (name is not null)
+                {
+                    throw new AssemblyError(line, "Expected one '.rom Namespace.Type, origin, size' declaration.");
+                }
+
+                RomMetadata metadata = RomMetadata.Read(contentMemory, line);
+                name = metadata.TypeName;
+                options = new(ProcessorVariant.Mos6502, metadata.Origin, metadata.ImageSize);
+                // Deleting this line would shift source diagnostics; spaces preserve all original offsets.
+                source ??= original.ToCharArray();
+                for (int offset = start; offset < end; offset++) { source[offset] = ' '; }
+            }
+
+            if (end >= original.Length) { break; }
+            start = original[end] == '\r' && end + 1 < original.Length && original[end + 1] == '\n'
+                ? end + 2
+                : end + 1;
+
+            line++;
         }
 
-        return name is null || options is null
+        return name is null || options is null || source is null
             ? throw new AssemblyError(line: 0, "Both .rom and .cpu declarations are required.")
             : new(name, options, new string(source));
     }

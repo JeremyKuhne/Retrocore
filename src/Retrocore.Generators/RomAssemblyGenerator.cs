@@ -39,185 +39,187 @@ public sealed class RomAssemblyGenerator : IIncrementalGenerator
     /// <param name="context">The generator initialization context.</param>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var files = context.AdditionalTextsProvider.Collect();
-        var inputs = files.Combine(context.AnalyzerConfigOptionsProvider).Combine(context.CompilationProvider);
-        context.RegisterSourceOutput(inputs, static (output, input) =>
+        IncrementalValueProvider<bool> hasRomFiles = context.AdditionalTextsProvider
+            .Where(static file => file.Path.EndsWith(".rom.asm", StringComparison.OrdinalIgnoreCase))
+            .Collect()
+            .Select(static (items, _) => items.Length > 0);
+
+        IncrementalValueProvider<EquatableArray<AdditionalFileInput>> files = context.AdditionalTextsProvider
+            .Combine(hasRomFiles)
+            .Where(static pair => pair.Right)
+            .Select(static (pair, _) => pair.Left)
+            .Combine(context.AnalyzerConfigOptionsProvider)
+            .Select(static (pair, cancellation) => AdditionalFileInput.From(pair.Left, pair.Right, cancellation))
+            .Collect()
+            .Select(static (items, _) => new EquatableArray<AdditionalFileInput>(items));
+
+        IncrementalValueProvider<RomBuildOptions> buildOptions = context.AnalyzerConfigOptionsProvider
+            .Combine(hasRomFiles)
+            .Select(static (pair, _) => pair.Right ? RomBuildOptions.Read(pair.Left.GlobalOptions) : default);
+
+        IncrementalValueProvider<OpcodeEnumSnapshot> enums = context.CompilationProvider
+            .Combine(hasRomFiles)
+            .Select(static (pair, _) => pair.Right ? OpcodeEnumSnapshot.Read(pair.Left) : default);
+
+        context.RegisterSourceOutput(
+            files.Combine(buildOptions).Combine(enums),
+            static (output, input) => Generate(output, input.Left.Left, input.Left.Right, input.Right));
+    }
+
+    private static void Generate(
+        SourceProductionContext output,
+        EquatableArray<AdditionalFileInput> allFiles,
+        RomBuildOptions buildOptions,
+        OpcodeEnumSnapshot enums)
+    {
+        ImmutableArray<AdditionalFileInput> assembly = [.. allFiles.Values.Where(
+            static file => file.Path.EndsWith(".rom.asm", StringComparison.OrdinalIgnoreCase))];
+
+        if (assembly.Length == 0) { return; }
+        EquatableArray<AdditionalFileInput> opcodes = new([.. allFiles.Values.Where(
+            static file => Path.GetFileName(file.Path).Equals("OpcodeTables.txt", StringComparison.OrdinalIgnoreCase))]);
+
+        if (OpcodeTableGenerator.ReadMaps(output, opcodes, enums) is null) { return; }
+        // Read the description itself rather than referencing the product's not-yet-generated OpcodeTable.
+        IReadOnlyDictionary<string, InstructionSet> sets;
+        try
         {
-            ImmutableArray<AdditionalText> allFiles = input.Left.Left;
-            ImmutableArray<AdditionalText> assembly = [.. allFiles.Where(
-                file => file.Path.EndsWith(".rom.asm", StringComparison.OrdinalIgnoreCase))];
+            sets = IsaParser.Parse(opcodes[0].Text ?? "").InstructionSets;
+        }
+        catch (FormatException error)
+        {
+            output.ReportDiagnostic(Diagnostic.Create(s_error, Location.None, $"OpcodeTables.txt: {error.Message}"));
+            return;
+        }
 
-            if (assembly.Length == 0) { return; }
-            ImmutableArray<AdditionalText> opcodes = [.. allFiles.Where(
-                file => Path.GetFileName(file.Path).Equals("OpcodeTables.txt", StringComparison.OrdinalIgnoreCase))];
+        string[] includePaths = buildOptions.SplitIncludePaths();
+        string[] sdkPaths = buildOptions.SplitSdkPaths();
+        DateTimeOffset buildTime = buildOptions.ResolveBuildTime();
+        global::Retrocore.Assembler.Assembler assembler = new(sets);
 
-            var maps = OpcodeTableGenerator.ReadMaps(output, opcodes, input.Right);
-            if (maps is null) { return; }
-            // Read the description itself rather than referencing the product's not-yet-generated OpcodeTable.
-            IReadOnlyDictionary<string, InstructionSet> sets;
+        HashSet<string> names = [with(StringComparer.Ordinal)];
+        AdditionalAssemblySourceResolver resolver = new(allFiles);
+        foreach (AdditionalFileInput file in assembly.OrderBy(static file => file.Path, StringComparer.Ordinal))
+        {
+            if (file.Text is not { } text)
+            {
+                output.ReportDiagnostic(Diagnostic.Create(s_error, Location.None, $"ROM assembly could not be read: {file.Path}"));
+                continue;
+            }
+
             try
             {
-                sets = IsaParser.Parse(opcodes[0].GetText(output.CancellationToken)?.ToString() ?? "").InstructionSets;
-            }
-            catch (FormatException error)
-            {
-                output.ReportDiagnostic(Diagnostic.Create(s_error, Location.None, $"OpcodeTables.txt: {error.Message}"));
-                return;
-            }
-
-            HashSet<string> names = [with(StringComparer.Ordinal)];
-            AdditionalAssemblySourceResolver resolver = new(allFiles, input.Left.Right, output.CancellationToken);
-            foreach (AdditionalText file in assembly.OrderBy(file => file.Path, StringComparer.Ordinal))
-            {
-                SourceText? text = file.GetText(output.CancellationToken);
-                if (text is null)
+                RomDeclaration declaration = RomDeclaration.Read(text);
+                AssemblyOptions options = new(declaration.Options.Variant, declaration.Options.Origin, declaration.Options.ImageSize)
                 {
-                    output.ReportDiagnostic(Diagnostic.Create(s_error, Location.None, $"ROM assembly could not be read: {file.Path}"));
+                    SourceResolver = resolver,
+                    IncludePaths = includePaths,
+                    SdkPaths = sdkPaths,
+                    BuildTime = buildTime
+                };
+
+                AssemblyParseResult parsed = global::Retrocore.Assembler.Assembler.Parse(
+                    new AssemblySource(declaration.Source, file.Path, AdditionalAssemblySourceResolver.Dialect(file)),
+                    options,
+                    output.CancellationToken);
+
+                if (!parsed.Success)
+                {
+                    Report(output, file.Path, text, parsed.Diagnostics, allFiles);
                     continue;
                 }
 
-                try
+                bool merlin = parsed.Project.MerlinOutput is not null;
+                if (!merlin && !parsed.Project.Statements.Any(static node => node.Kind == AssemblyStatementKind.Cpu))
                 {
-                    RomDeclaration declaration = RomDeclaration.Read(text);
-                    AssemblyOptions options = new(declaration.Options.Variant, declaration.Options.Origin, declaration.Options.ImageSize)
-                    {
-                        SourceResolver = resolver,
-                        IncludePaths = IncludePaths(input.Left.Right.GlobalOptions, "RetrocoreIncludePaths"),
-                        SdkPaths = IncludePaths(input.Left.Right.GlobalOptions, "RetrocoreSdkPaths"),
-                        BuildTime = BuildTime(input.Left.Right.GlobalOptions)
-                    };
+                    throw new AssemblyError(line: 0, "Both .rom and .cpu declarations are required.");
+                }
 
-                    var assembler = new global::Retrocore.Assembler.Assembler(sets);
-                    AssemblyParseResult parsed = global::Retrocore.Assembler.Assembler.Parse(
-                        new AssemblySource(declaration.Source, file.Path, resolver.Dialect(file)),
-                        options,
-                        output.CancellationToken);
-
-                    if (!parsed.Success)
+                // These names belong to generated C# members, not to the public assembler language.
+                foreach (AssemblyStatement node in parsed.Project.Statements.Where(static node => node.Kind == AssemblyStatementKind.Export))
+                {
+                    foreach (ReadOnlyMemory<char> name in new AssemblyOperands(node.Operand.Text.AsMemory(), node.Location?.Line ?? 0))
                     {
-                        Report(output, file, text, parsed.Diagnostics, allFiles);
-                        continue;
-                    }
-
-                    bool merlin = parsed.Project.MerlinOutput is not null;
-                    if (!merlin && !parsed.Project.Statements.Any(node => node.Kind == AssemblyStatementKind.Cpu))
-                    {
-                        throw new AssemblyError(line: 0, "Both .rom and .cpu declarations are required.");
-                    }
-
-                    // These names belong to generated C# members, not to the public assembler language.
-                    foreach (AssemblyStatement node in parsed.Project.Statements.Where(node => node.Kind == AssemblyStatementKind.Export))
-                    {
-                        foreach (ReadOnlyMemory<char> name in new AssemblyOperands(node.Operand.Text.AsMemory(), node.Location?.Line ?? 0))
+                        if (name.Span is "Origin" or "Bytes")
                         {
-                            if (name.Span is "Origin" or "Bytes")
-                            {
-                                throw new AssemblyError(node.Location?.Line ?? 0, $"Invalid or duplicate exported symbol '{name}'.");
-                            }
+                            throw new AssemblyError(node.Location?.Line ?? 0, $"Invalid or duplicate exported symbol '{name}'.");
                         }
                     }
-
-                    if (parsed.Project.Statements.Any(node => node.Dialect == AssemblyDialect.Ca65))
-                    {
-                        options = new(options.Variant, options.Origin, options.ImageSize)
-                        {
-                            LinkerConfiguration = AssemblyLinker.ImageConfiguration(options.Origin, options.ImageSize)
-                        };
-                    }
-
-                    AssemblyResult rom = assembler.Assemble(parsed.Project, options, output.CancellationToken);
-                    if (!rom.Success)
-                    {
-                        Report(output, file, text, rom.Diagnostics, allFiles);
-                        continue;
-                    }
-
-                    if (rom.Files.Count == 0 ? rom.Sections.Count != 1 : rom.Files.Count != 1)
-                    {
-                        throw new AssemblyError(line: 0, "A generated ROM must assemble to a single section.");
-                    }
-
-                    if (!QualifiedIdentifier(declaration.TypeName)
-                        || rom.Exports.Keys.Any(name => !Identifier(name) || name is "Origin" or "Bytes"))
-                    {
-                        throw new AssemblyError(line: 0, "Generated ROM type and exports must be valid C# identifiers.");
-                    }
-
-                    if (!names.Add(declaration.TypeName))
-                    {
-                        throw new AssemblyError(line: 0, $"Duplicate generated ROM type '{declaration.TypeName}'.");
-                    }
-
-                    output.AddSource(
-                        $"{declaration.TypeName.Replace('.', '_')}.g.cs",
-                        SourceText.From(
-                            Emit(declaration, rom, ExportDocumentation.Summaries(text.ToString(), file.Path, rom)),
-                            Encoding.UTF8));
                 }
-                catch (AssemblyError error)
+
+                if (parsed.Project.Statements.Any(static node => node.Dialect == AssemblyDialect.Ca65))
                 {
-                    Report(output, file, text, error.Line, error.Message);
+                    options = new(options.Variant, options.Origin, options.ImageSize)
+                    {
+                        LinkerConfiguration = AssemblyLinker.ImageConfiguration(options.Origin, options.ImageSize)
+                    };
                 }
+
+                AssemblyResult rom = assembler.Assemble(parsed.Project, options, output.CancellationToken);
+                if (!rom.Success)
+                {
+                    Report(output, file.Path, text, rom.Diagnostics, allFiles);
+                    continue;
+                }
+
+                if (rom.Files.Count == 0 ? rom.Sections.Count != 1 : rom.Files.Count != 1)
+                {
+                    throw new AssemblyError(line: 0, "A generated ROM must assemble to a single section.");
+                }
+
+                if (!QualifiedIdentifier(declaration.TypeName)
+                    || rom.Exports.Keys.Any(static name => !Identifier(name) || name is "Origin" or "Bytes"))
+                {
+                    throw new AssemblyError(line: 0, "Generated ROM type and exports must be valid C# identifiers.");
+                }
+
+                if (!names.Add(declaration.TypeName))
+                {
+                    throw new AssemblyError(line: 0, $"Duplicate generated ROM type '{declaration.TypeName}'.");
+                }
+
+                output.AddSource(
+                    $"{declaration.TypeName.Replace('.', '_')}.g.cs",
+                    SourceText.From(
+                        Emit(declaration, rom, ExportDocumentation.Summaries(text, file.Path, rom)),
+                        Encoding.UTF8));
             }
-
-        });
-    }
-
-    /// <summary>
-    ///  Selects a reproducible build timestamp, so generated ROM bytes never depend on the wall clock.
-    /// </summary>
-    /// <param name="options">The global analyzer options.</param>
-    /// <returns>RetrocoreBuildTime or SOURCE_DATE_EPOCH in Unix seconds, otherwise the Unix epoch.</returns>
-    private static DateTimeOffset BuildTime(Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptions options)
-    {
-        foreach (string name in (string[])["RetrocoreBuildTime", "SOURCE_DATE_EPOCH"])
-        {
-            if (options.TryGetValue($"build_property.{name}", out string? text)
-                && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long seconds))
+            catch (AssemblyError error)
             {
-                return DateTimeOffset.FromUnixTimeSeconds(seconds);
+                Report(output, file.Path, text, error.Line, error.Message);
             }
         }
-
-        return DateTimeOffset.FromUnixTimeSeconds(0);
-    }
-
-    private static IReadOnlyList<string> IncludePaths(
-        Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptions options,
-        string name)
-    {
-        return options.TryGetValue($"build_property.{name}", out string? paths)
-            ? paths.Split([';'], StringSplitOptions.RemoveEmptyEntries) : [];
     }
 
     /// <summary>
     ///  Reports every assembler diagnostic so one build shows all independent source errors.
     /// </summary>
     /// <param name="output">The generator output.</param>
-    /// <param name="file">The ROM assembly file.</param>
+    /// <param name="path">The ROM assembly file path.</param>
     /// <param name="text">The file's text, used to locate source lines.</param>
     /// <param name="diagnostics">The parse or assembly diagnostics.</param>
     /// <param name="files">Declared sources, including includes.</param>
     private static void Report(
         SourceProductionContext output,
-        AdditionalText file,
-        SourceText text,
+        string path,
+        string text,
         IReadOnlyList<AssemblyDiagnostic> diagnostics,
-        ImmutableArray<AdditionalText> files)
+        EquatableArray<AdditionalFileInput> files)
     {
+        SourceText rootText = SourceText.From(text);
         foreach (AssemblyDiagnostic diagnostic in diagnostics)
         {
             if (diagnostic.Location is not { } physical)
             {
-                Report(output, file, text, line: 0, diagnostic.Message);
+                Report(output, path, rootText, line: 0, diagnostic.Message);
                 continue;
             }
 
-            Location location = SourceLocation(physical, files, file, text, output.CancellationToken);
+            Location location = SourceLocation(physical, files, path, rootText);
             List<Location> parents = [];
             for (AssemblyLocation? parent = physical.ExpandedFrom; parent is not null; parent = parent.ExpandedFrom)
             {
-                parents.Add(SourceLocation(parent, files, file, text, output.CancellationToken));
+                parents.Add(SourceLocation(parent, files, path, rootText));
             }
 
             output.ReportDiagnostic(Diagnostic.Create(
@@ -231,37 +233,43 @@ public sealed class RomAssemblyGenerator : IIncrementalGenerator
 
     private static Location SourceLocation(
         AssemblyLocation location,
-        ImmutableArray<AdditionalText> files,
-        AdditionalText root,
-        SourceText rootText,
-        CancellationToken cancellationToken)
+        EquatableArray<AdditionalFileInput> files,
+        string rootPath,
+        SourceText rootText)
     {
-        AdditionalText? file = files.FirstOrDefault(file => file.Path.Equals(location.Path, StringComparison.OrdinalIgnoreCase));
-        SourceText? text = file?.GetText(cancellationToken);
-        if (text is null)
+        string targetPath = rootPath;
+        SourceText text = rootText;
+        foreach (AdditionalFileInput file in files)
         {
-            file = root;
-            text = rootText;
+            if (file.Path.Equals(location.Path, StringComparison.OrdinalIgnoreCase) && file.Text is not null)
+            {
+                targetPath = file.Path;
+                text = SourceText.From(file.Text);
+                break;
+            }
         }
 
         TextSpan span = text.Lines[Math.Max(0, Math.Min(location.Line, text.Lines.Count - 1))].Span;
-        return Location.Create(file?.Path ?? root.Path, span, text.Lines.GetLinePositionSpan(span));
+        return Location.Create(targetPath, span, text.Lines.GetLinePositionSpan(span));
     }
 
     /// <summary>
     ///  Reports one error at a source line, clamped to the file.
     /// </summary>
     /// <param name="output">The generator output.</param>
-    /// <param name="file">The ROM assembly file.</param>
+    /// <param name="path">The ROM assembly file path.</param>
     /// <param name="text">The file's text, used to locate source lines.</param>
     /// <param name="line">The zero-based source line.</param>
     /// <param name="message">The error message.</param>
-    private static void Report(SourceProductionContext output, AdditionalText file, SourceText text, int line, string message)
+    private static void Report(SourceProductionContext output, string path, string text, int line, string message) =>
+        Report(output, path, SourceText.From(text), line, message);
+
+    private static void Report(SourceProductionContext output, string path, SourceText text, int line, string message)
     {
         TextSpan span = text.Lines[Math.Max(0, Math.Min(line, text.Lines.Count - 1))].Span;
         output.ReportDiagnostic(Diagnostic.Create(
             s_error,
-            Location.Create(file.Path, span, text.Lines.GetLinePositionSpan(span)),
+            Location.Create(path, span, text.Lines.GetLinePositionSpan(span)),
             message));
     }
 

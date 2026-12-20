@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Documentation;
+using System.Runtime.CompilerServices;
 
 namespace Retrocore.Debug.Language;
 
@@ -14,6 +15,7 @@ internal sealed class CompletionHandler
     private readonly LanguageWorkspace _workspace;
     private readonly BasicDocuments _basic;
     private readonly PascalDocuments? _pascal;
+    private readonly ConditionalWeakTable<SourceAnalysis, StrongBox<(bool SdkIndexed, Dictionary<string, string> StaticValues, DocumentationTopic[] DynamicTopics)>> _summaries = [];
 
     /// <summary>
     ///  Creates the handler.
@@ -100,9 +102,43 @@ internal sealed class CompletionHandler
     // The summary of each documented name in the analysis, with inherited summaries.
     private Dictionary<string, string> Summaries(SourceAnalysis analysis)
     {
-        Dictionary<string, string> summaries = [with(StringComparer.Ordinal)];
+        bool sdkIndexed = _workspace.IsSdkIndexed;
+        if (!_summaries.TryGetValue(analysis, out StrongBox<(bool SdkIndexed, Dictionary<string, string> StaticValues, DocumentationTopic[] DynamicTopics)>? cached)
+            || cached.Value.SdkIndexed != sdkIndexed)
+        {
+            HashSet<string> dynamicNames = [with(StringComparer.Ordinal)];
+            foreach (DocumentationTopic topic in analysis.Documentation.Topics)
+            {
+                if (HasDynamicSummary(topic)) { dynamicNames.Add(topic.Name); }
+            }
+
+            Dictionary<string, string> staticSummaries = [with(StringComparer.Ordinal)];
+            List<DocumentationTopic> dynamicTopics = [];
+            DocumentationResolver initialResolver = _workspace.ResolverFor(analysis);
+            foreach (DocumentationTopic topic in analysis.Documentation.Topics)
+            {
+                if (dynamicNames.Contains(topic.Name))
+                {
+                    dynamicTopics.Add(topic);
+                    continue;
+                }
+
+                string summary = DocumentationMarkdown.Summary(initialResolver.Effective(topic), initialResolver);
+                if (summary.Length != 0) { staticSummaries.TryAdd(topic.Name, summary); }
+            }
+
+            cached = new((sdkIndexed, staticSummaries, [.. dynamicTopics]));
+            _summaries.AddOrUpdate(analysis, cached);
+        }
+
+        if (cached.Value.DynamicTopics.Length == 0)
+        {
+            return cached.Value.StaticValues;
+        }
+
+        Dictionary<string, string> summaries = new(cached.Value.StaticValues, StringComparer.Ordinal);
         DocumentationResolver resolver = _workspace.ResolverFor(analysis);
-        foreach (DocumentationTopic topic in analysis.Documentation.Topics)
+        foreach (DocumentationTopic topic in cached.Value.DynamicTopics)
         {
             string summary = DocumentationMarkdown.Summary(resolver.Effective(topic), resolver);
             if (summary.Length != 0) { summaries.TryAdd(topic.Name, summary); }
@@ -111,25 +147,36 @@ internal sealed class CompletionHandler
         return summaries;
     }
 
-    private static IEnumerable<CompletionItem> Names(SourceAnalysis analysis, bool macros, Dictionary<string, string> summaries) =>
-        analysis.Definitions
+    // Topics with Include:, Inherit:, or doc: links depend on external files or repository roots that can change without reassembly.
+    private static bool HasDynamicSummary(DocumentationTopic topic) =>
+        topic.Section("Include") is not null
+            || topic.Section("Inherit") is not null
+            || topic.Summary.Contains("doc:", StringComparison.OrdinalIgnoreCase);
+
+    private static IEnumerable<CompletionItem> Names(SourceAnalysis analysis, bool macros, Dictionary<string, string> summaries)
+    {
+        foreach (SymbolSite site in analysis.Definitions
             .Where(site => macros ? site.Kind == SymbolSiteKind.Macro : site.Kind != SymbolSiteKind.Macro)
-            .DistinctBy(site => site.Name)
-            .Select(site => new CompletionItem
+            .DistinctBy(site => site.Name))
+        {
+            string also = AlsoNames(analysis, site.Name);
+            yield return new CompletionItem
             {
                 Label = site.Name,
-                FilterText = AlsoNames(analysis, site.Name) is { Length: > 0 } also ? $"{site.Name} {also}" : null,
+                FilterText = also.Length > 0 ? $"{site.Name} {also}" : null,
                 Kind = site.Kind switch
                 {
                     SymbolSiteKind.Macro => CompletionItemKind.Function,
                     SymbolSiteKind.Constant => CompletionItemKind.Constant,
                     _ => CompletionItemKind.Reference
                 },
-                Detail = Detail(site, AlsoNames(analysis, site.Name)),
+                Detail = Detail(site, also),
                 Documentation = summaries.TryGetValue(site.Name, out string? summary)
                     ? new MarkupContent { Kind = MarkupKind.Markdown, Value = summary }
                     : null
-            });
+            };
+        }
+    }
 
     // The names the .using directives in effect make usable unqualified, listed after the other names.
     private static IEnumerable<CompletionItem> UsedNames(SourceAnalysis analysis, string path, int line, Dictionary<string, string> summaries)

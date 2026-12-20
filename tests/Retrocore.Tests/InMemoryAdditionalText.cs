@@ -13,6 +13,7 @@ namespace Retrocore.Tests;
 internal sealed class InMemoryAdditionalText : AdditionalText
 {
     private readonly SourceText? _text;
+    private int _readCount;
 
     /// <summary>
     ///  Creates an additional text input, optionally simulating an unreadable file.
@@ -31,9 +32,18 @@ internal sealed class InMemoryAdditionalText : AdditionalText
     public override string Path { get; }
 
     /// <summary>
+    ///  Gets how many times <see cref="GetText(CancellationToken)"/> was called.
+    /// </summary>
+    internal int ReadCount => Volatile.Read(ref _readCount);
+
+    /// <summary>
     ///  Gets the simulated file contents.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The source text, or null for an unreadable file.</returns>
-    public override SourceText? GetText(CancellationToken cancellationToken = default) => _text;
+    public override SourceText? GetText(CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref _readCount);
+        return _text;
+    }
 }

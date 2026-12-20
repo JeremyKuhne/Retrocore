@@ -499,6 +499,63 @@ public class RomAssemblyGeneratorTests
     }
 
     /// <summary>
+    ///  Verifies unrelated C# edits reuse the cached ROM output without reassembling.
+    /// </summary>
+    [TestMethod]
+    public void UnrelatedCSharpEditsReuseCachedRomOutput()
+    {
+        CSharpParseOptions parseOptions = new(LanguageVersion.CSharp12);
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            generators: [new RomAssemblyGenerator().AsSourceGenerator()],
+            additionalTexts:
+            [
+                new InMemoryAdditionalText(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Inputs", "OpcodeTables.txt"))),
+                new InMemoryAdditionalText(Header + "lda #1", path: "Test.rom.asm")
+            ],
+            parseOptions: parseOptions,
+            driverOptions: new GeneratorDriverOptions(
+                disabledOutputs: IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true));
+
+        CSharpCompilation first = Compilation();
+        driver = driver.RunGenerators(first);
+        CSharpCompilation second = first.AddSyntaxTrees(CSharpSyntaxTree.ParseText("namespace TestFirmware; internal static class Unrelated { }", parseOptions));
+        driver = driver.RunGenerators(second);
+
+        GeneratorRunResult result = driver.GetRunResult().Results.Single();
+        result.TrackedOutputSteps.Values.SelectMany(steps => steps).SelectMany(step => step.Outputs)
+            .Should().NotBeEmpty()
+            .And.OnlyContain(output => output.Reason == IncrementalStepRunReason.Cached);
+    }
+
+    /// <summary>
+    ///  Verifies carriage-return-only line endings and a final-line ROM header without a trailing newline assemble cleanly.
+    /// </summary>
+    [TestMethod]
+    public void MetadataHandlesCarriageReturnAndFinalLineHeader()
+    {
+        Bytes(Run(".cpu Mos6502\rlda #7\r.rom TestFirmware.Rom, $C700, $100")).Take(2).Should().Equal((byte)0xA9, (byte)7);
+    }
+
+    /// <summary>
+    ///  Verifies projects without .rom.asm files produce no output or diagnostics and never read OpcodeTables.txt.
+    /// </summary>
+    [TestMethod]
+    public void ProjectsWithoutRomFilesSkipRomGeneration()
+    {
+        InMemoryAdditionalText opcodeTables = new(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Inputs", "OpcodeTables.txt")));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            generators: [new RomAssemblyGenerator().AsSourceGenerator()],
+            additionalTexts: [opcodeTables],
+            parseOptions: new CSharpParseOptions(LanguageVersion.CSharp12));
+
+        GeneratorDriverRunResult result = driver.RunGenerators(Compilation()).GetRunResult();
+        result.Diagnostics.Should().BeEmpty();
+        result.GeneratedTrees.Should().BeEmpty();
+        opcodeTables.ReadCount.Should().Be(0);
+    }
+
+    /// <summary>
     ///  Verifies the generated ROM is valid C# code, not only a syntactically inspected byte list.
     /// </summary>
     [TestMethod]

@@ -25,10 +25,10 @@ internal static class AlsoCitations
     {
         string[] lines = workspace.LinesOf(path);
         if (KeyAt(lines, position.Line, position.Character) is not { } found) { return null; }
-        DocumentationSource? source = SourceBibliography.For(path).Find(found.Key);
+        DocumentationSource? source = workspace.BibliographyFor(path).Find(found.Key);
         if (source is null && workspace.AnalysisOf(path) is { } analysis)
         {
-            source = SourceBibliography.For(analysis.Root, analysis.Members).Find(found.Key);
+            source = workspace.BibliographyFor(analysis).Find(found.Key);
         }
 
         return source is not null

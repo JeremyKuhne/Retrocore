@@ -52,4 +52,35 @@ public sealed class DesktopLisaMouseTests
         using MachineHost apple = new(new JsonObject { ["machine"] = "apple2" });
         apple.HasSteppingMouse.Should().BeFalse("an Apple II's mouse card is put at a place");
     }
+
+    /// <summary>
+    ///  Cached mouse slot, sound modes, and refresh snapshots reflect card changes made through hardware actions.
+    /// </summary>
+    [TestMethod]
+    public void HardwareChangesRefreshCachedMouseAndSoundModes()
+    {
+        using MachineHost host = new(new JsonObject { ["machine"] = "apple2" });
+        host.MouseSlot.Should().Be(0);
+        host.SoundModes.Should().Equal("off", "speaker");
+
+        host.HardwareAction("slot4", "addMouse", []).Should().BeNull();
+        host.MouseSlot.Should().Be(4);
+
+        host.HardwareAction("slot4", "removeCard", []).Should().BeNull();
+        host.MouseSlot.Should().Be(0);
+
+        host.HardwareAction("slot4", "addMockingboard", []).Should().BeNull();
+        host.SoundModes.Should().Equal("off", "speaker", "mockingboard");
+
+        JsonObject saved = host.Capture();
+        host.HardwareAction("slot4", "removeCard", []).Should().BeNull();
+        host.SoundModes.Should().Equal("off", "speaker");
+
+        host.Restore(saved).Should().BeEmpty();
+        host.SoundModes.Should().Equal("off", "speaker", "mockingboard");
+
+        MachineHostSnapshot snapshot = host.SnapshotRefresh(includeBasic: true);
+        snapshot.Hardware.Should().BeEquivalentTo(host.Hardware());
+        snapshot.Devices.Should().BeEquivalentTo(host.DeviceStates());
+    }
 }

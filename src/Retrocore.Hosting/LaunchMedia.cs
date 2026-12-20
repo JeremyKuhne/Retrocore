@@ -144,7 +144,7 @@ internal static class LaunchMedia
                 ? new JsonObject { ["path"] = cartridge }
                 : configuration["cartridge"]?.DeepClone();
 
-            JsonArray fitted = [rs232 ? "rs232Pak" : null, null, pack, disk ? "diskController" : null];
+            JsonArray fitted = new(rs232 ? "rs232Pak" : null, null, pack, disk ? "diskController" : null);
             for (int index = 0; index < 4; index++)
             {
                 string id = MultiPakId(index);

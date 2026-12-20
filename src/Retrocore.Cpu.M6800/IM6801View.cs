@@ -43,7 +43,7 @@ public interface IM6801View
     /// <summary>
     ///  Gets a value indicating whether the processor's last bus cycle fetched an opcode.
     /// </summary>
-    bool FetchedOpcode => LastCycle.IsOpcodeFetch;
+    bool FetchedOpcode { get; }
 
     /// <summary>
     ///  Gets the E cycles run.

@@ -18,10 +18,11 @@ namespace Retrocore.Machines.Ti99;
 ///   <c>romset</c>; each dump a <c>rom</c> element of <c>resources</c>, with an <c>id</c> and a <c>file</c>; and in
 ///   <c>configuration</c>, a <c>pcb</c> element whose <c>type</c> is the board, with a <c>socket</c> element for each
 ///   dump it uses, its <c>id</c> the socket and <c>uses</c> the resource. The <c>standard</c> board has 0 or 1 ROM
-///   (<c>rom_socket</c>) and 0 or 1 GROM dump (<c>grom_socket</c>), every GROM in one dump, each padded to 8 KB.
+///   (<c>rom_socket</c>) and 0 or 1 GROM dump (<c>grom_socket</c>), every GROM in one dump, each padded to 8 KB. The
+///   <c>paged</c> board adds the second bank's ROM (<c>rom2_socket</c>).
 ///  </para>
 ///  <para>
-///   Only the standard board is read so far; the others (<c>paged</c>, <c>minimem</c> and the rest) are refused.
+///   Only the standard and paged boards are read so far; the others (<c>minimem</c> and the rest) are refused.
 ///  </para>
 /// </remarks>
 public static class Ti99CartridgePackage
@@ -80,31 +81,27 @@ public static class Ti99CartridgePackage
             ?? throw new InvalidDataException($"{Layout} names no board (<configuration><pcb>).");
 
         string type = Required(pcb, "type");
-        if (type != "standard")
+        bool paged = type == "paged";
+        if (type != "standard" && !paged)
         {
             throw new InvalidDataException(
-                $"The cartridge's board is \"{type}\"; only the standard board, ROM and GROMs, is read so far.");
+                $"The cartridge's board is \"{type}\"; only the standard and paged boards are read so far.");
         }
 
-        byte[]? rom = null, groms = null;
+        byte[]? rom = null, rom2 = null, groms = null;
         foreach (XElement socket in pcb.Elements("socket"))
         {
             string id = Required(socket, "id");
-            if (id is not ("rom_socket" or "grom_socket"))
-            {
-                throw new InvalidDataException($"The standard board has no socket \"{id}\".");
-            }
-
-            if ((id == "rom_socket" ? rom : groms) is not null)
+            ref byte[]? slot = ref Socket(id, ref rom, ref rom2, ref groms, paged);
+            if (slot is not null)
             {
                 throw new InvalidDataException($"{Layout} fills the socket \"{id}\" twice.");
             }
 
-            byte[] dump = Dump(archive, root, Required(socket, "uses"));
-            if (id == "rom_socket") { rom = dump; } else { groms = dump; }
+            slot = Dump(archive, root, Required(socket, "uses"));
         }
 
-        return FromImages(rom ?? [], groms ?? []);
+        return paged ? FromImages(rom ?? [], rom2 ?? [], groms ?? []) : FromImages(rom ?? [], groms ?? []);
     }
 
     /// <summary>
@@ -122,12 +119,59 @@ public static class Ti99CartridgePackage
         }
         catch (ArgumentException exception)
         {
-            // Without the " (Parameter 'name')" that .NET adds to the message.
-            string message = exception.ParamName is { } name
-                ? exception.Message.Replace($" (Parameter '{name}')", "", StringComparison.Ordinal)
-                : exception.Message;
+            throw Invalid(exception);
+        }
+    }
 
-            throw new InvalidDataException(message, exception);
+    // The exception for images that don't fit, without the " (Parameter 'name')" that .NET adds to the message.
+    private static InvalidDataException Invalid(ArgumentException exception)
+    {
+        string message = exception.ParamName is { } name
+            ? exception.Message.Replace($" (Parameter '{name}')", "", StringComparison.Ordinal)
+            : exception.Message;
+
+        return new InvalidDataException(message, exception);
+    }
+
+    /// <summary>
+    ///  Makes a cartridge on the paged board from its images, as <see cref="Ti99Cartridge"/> takes them, with the
+    ///  reason in an <see cref="InvalidDataException"/> when they don't fit.
+    /// </summary>
+    /// <param name="rom">The first bank's contents from <c>&gt;6000</c>, at most 8 KB.</param>
+    /// <param name="rom2">The second bank's contents from <c>&gt;6000</c>, at most 8 KB.</param>
+    /// <param name="groms">The GROMs' contents from G<c>&gt;6000</c>, 8 KB of space per GROM; empty for none.</param>
+    /// <returns>The cartridge.</returns>
+    /// <exception cref="InvalidDataException">An image is too large.</exception>
+    public static Ti99Cartridge FromImages(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> rom2, ReadOnlySpan<byte> groms)
+    {
+        try
+        {
+            return new Ti99Cartridge(rom, rom2, groms);
+        }
+        catch (ArgumentException exception)
+        {
+            throw Invalid(exception);
+        }
+    }
+
+    // A board's socket by its id: the slot its dump goes in.
+    private static ref byte[]? Socket(
+        string id,
+        ref byte[]? rom,
+        ref byte[]? rom2,
+        ref byte[]? groms,
+        bool paged)
+    {
+        switch (id)
+        {
+            case "rom_socket":
+                return ref rom;
+            case "grom_socket":
+                return ref groms;
+            case "rom2_socket" when paged:
+                return ref rom2;
+            default:
+                throw new InvalidDataException($"The {(paged ? "paged" : "standard")} board has no socket \"{id}\".");
         }
     }
 

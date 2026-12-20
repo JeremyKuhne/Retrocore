@@ -37,6 +37,31 @@ public class Ti99CartridgePackageTests
     }
 
     /// <summary>
+    ///  A paged board's package gives each bank's dump to its socket, the second bank's to <c>rom2_socket</c>, as
+    ///  Extended BASIC's has.
+    /// </summary>
+    [TestMethod]
+    public void ReadsThePagedBoard()
+    {
+        byte[] package = Package(
+            Layout(
+                "paged",
+                ("romimage", "xbc.bin", "rom_socket"),
+                ("rom2image", "xbd.bin", "rom2_socket"),
+                ("gromimage", "xbg.bin", "grom_socket")),
+            ("xbc.bin", [0x11, 0x22]),
+            ("xbd.bin", [0x33, 0x44]),
+            ("xbg.bin", new byte[Tmc0430.Size]));
+
+        Ti99Cartridge cartridge = Ti99CartridgePackage.Read(package);
+        cartridge.IsPaged.Should().BeTrue();
+        cartridge.Peek(0x6000).Should().Be(0x11);
+        cartridge.Write(0x6002, 0);
+        cartridge.Peek(0x6000).Should().Be(0x33);
+        cartridge.Groms.Should().ContainSingle();
+    }
+
+    /// <summary>
     ///  A package of GROMs alone, as Editor/Assembler's is, has no ROM.
     /// </summary>
     [TestMethod]
@@ -58,18 +83,20 @@ public class Ti99CartridgePackageTests
     }
 
     /// <summary>
-    ///  Packages are refused for a board not read yet, a missing layout or dump, a socket the board doesn't have,
-    ///  a malformed layout or one filling a socket twice, a board with no type, and a dump too large for it.
+    ///  Packages are refused for a board not read yet, a second bank on the standard board, a bank too large, a
+    ///  missing layout or dump, a socket the board doesn't have, a malformed layout or one filling a socket twice, a
+    ///  board with no type, and a dump too large for it.
     /// </summary>
     [TestMethod]
     public void RefusesWhatItCannotRead()
     {
-        byte[] paged = Package(
-            Layout("paged", ("r1", "c.bin", "rom_socket"), ("r2", "d.bin", "rom2_socket")),
-            ("c.bin", [0]),
-            ("d.bin", [0]));
-
-        Refused(paged).Should().Match("*\"paged\"*standard*");
+        byte[] minimem = Package(Layout("minimem", ("r", "c.bin", "rom_socket")), ("c.bin", [0]));
+        Refused(minimem).Should().Match("*\"minimem\"*standard and paged*");
+        string second = Refused(Package(Layout("standard", ("r", "d.bin", "rom2_socket")), ("d.bin", [0])));
+        second.Should().Match("*standard board has no socket \"rom2_socket\"*");
+        string bigBank = Refused(Package(Layout("paged", ("r", "d.bin", "rom2_socket")), ("d.bin", new byte[0x2001])));
+        bigBank.Should().Match("*8 KB*");
+        bigBank.Should().NotContain("Parameter");
         Refused(Package(layout: null, ("c.bin", [0]))).Should().Match("*no layout.xml*");
         Refused(Package(Layout("standard", ("r", "c.bin", "rom_socket")))).Should().Match("*no c.bin*");
         string ram = Refused(Package(Layout("standard", ("r", "c.bin", "ram_socket")), ("c.bin", [0])));

@@ -155,14 +155,14 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   With a cartridge's ROM, its bytes from <c>&gt;6000</c> too.
+    ///   With a cartridge's ROM, its bytes from <c>&gt;6000</c> too: on the paged board, the longer bank's.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<DebugRegion> Regions => _machine.Cartridge is { Rom.IsEmpty: false } cartridge
+    public override IReadOnlyList<DebugRegion> Regions => CartridgeRomLength(_machine.Cartridge) is > 0 and int length
         ?
         [
             new("Console ROM", 0x0000, Ti99Bus.RomSize, "rom"),
-            new("Cartridge ROM", 0x6000, cartridge.Rom.Length, "rom"),
+            new("Cartridge ROM", 0x6000, length, "rom"),
             new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram")
         ]
         :
@@ -349,12 +349,25 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// </remarks>
     protected override ResetKind ResetKind => ResetKind.PowerOn;
 
-    // What the cartridge holds: its ROM's size and its GROMs' numbers.
+    // The bytes of cartridge ROM from >6000: the longer bank's on the paged board; 0 for none.
+    private static int CartridgeRomLength(Ti99Cartridge? cartridge) =>
+        cartridge is null ? 0 : Math.Max(cartridge.Rom.Length, cartridge.Rom2.Length);
+
+    // What the cartridge holds: its ROM's size (each bank's and the one selected, when paged) and its GROMs' numbers.
     private static string CartridgeText(Ti99Cartridge? cartridge)
     {
         if (cartridge is null) { return "none"; }
         List<string> parts = [];
-        if (!cartridge.Rom.IsEmpty) { parts.Add($"ROM ({(cartridge.Rom.Length + 1023) / 1024}K)"); }
+        if (cartridge.IsPaged)
+        {
+            string banks = $"{Kilobytes(cartridge.Rom)}K + {Kilobytes(cartridge.Rom2)}K";
+            parts.Add($"paged ROM ({banks}, bank {cartridge.Bank + 1})");
+        }
+        else if (!cartridge.Rom.IsEmpty)
+        {
+            parts.Add($"ROM ({Kilobytes(cartridge.Rom)}K)");
+        }
+
         if (cartridge.Groms.Count == 1) { parts.Add($"GROM {cartridge.Groms[0].Number}"); }
         else if (cartridge.Groms.Count > 1)
         {
@@ -362,6 +375,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         }
 
         return parts.Count == 0 ? "empty" : string.Join(", ", parts);
+
+        static int Kilobytes(ReadOnlyMemory<byte> rom) => (rom.Length + 1023) / 1024;
     }
 
     // What each recorder holds and does: CS1 and CS2's tapes, whether they play or record, and whose motor runs.

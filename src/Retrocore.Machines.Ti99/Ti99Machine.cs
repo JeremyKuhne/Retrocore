@@ -146,12 +146,13 @@ public sealed class Ti99Machine
 
     /// <summary>
     ///  Switches the console off and on, as far as this model goes: RESET reaches the processor, the TMS 9901 and the
-    ///  video display processor, the scratchpad is cleared and the sound chip silenced. The console has no reset
-    ///  button. The video display processor's memory, the GROMs' addresses, the tone periods and a pending LOAD are
-    ///  left as they were.
+    ///  video display processor, the scratchpad is cleared, the sound chip silenced and a paged cartridge back in its
+    ///  first bank. The console has no reset button. The video display processor's memory, the GROMs' addresses, the
+    ///  tone periods and a pending LOAD are left as they were.
     /// </summary>
     public void PowerOn()
     {
+        Cartridge?.Bank = 0;
         Console.Typing.Clear();
         Console.Bus.Ram.Clear();
         Console.Bus.Sound.SetAllAttenuations(0x0F);
@@ -274,11 +275,14 @@ public sealed class Ti99Machine
     }
 
     // The I/O port's space, the speech module's included, is unknown: a card's contents are its own, and a peek doesn't
-    // reach it (Ti99Bus.Peek). The cartridge's is ROM when a cartridge with ROM is in, whose peek reads it, and none
-    // otherwise. The sound chip, the video display processor and the GROMs are the console's devices.
+    // reach it (Ti99Bus.Peek). The cartridge's is ROM when a cartridge with ROM is in, in either bank of the paged
+    // board, whose peek reads it, and none otherwise. The sound chip, the video display processor and the GROMs are the
+    // console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
-        Ti99MemoryArea.Cartridge => Cartridge is { Rom.IsEmpty: false } ? MemoryKind.Rom : MemoryKind.None,
+        Ti99MemoryArea.Cartridge => Cartridge is { } cartridge && (!cartridge.Rom.IsEmpty || !cartridge.Rom2.IsEmpty)
+            ? MemoryKind.Rom
+            : MemoryKind.None,
         Ti99MemoryArea.Scratchpad => MemoryKind.Ram,
         Ti99MemoryArea.Rom => MemoryKind.Rom,
         Ti99MemoryArea.Sound => MemoryKind.Io,

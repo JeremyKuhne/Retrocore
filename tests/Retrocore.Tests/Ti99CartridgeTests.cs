@@ -49,8 +49,49 @@ public class Ti99CartridgeTests
     }
 
     /// <summary>
+    ///  The paged board starts in its first bank; writing to <c>&gt;6002</c> selects the second and writing to
+    ///  <c>&gt;6000</c> the first again (the Tech Pages, "Cartridge ROM"), any byte of the space by its A14 in this
+    ///  model. A bank is the whole 8 KB. The standard board has only bank 0.
+    /// </summary>
+    [TestMethod]
+    public void PagesItsBanks()
+    {
+        byte[] first = new byte[Ti99Cartridge.RomSpace];
+        byte[] second = new byte[Ti99Cartridge.RomSpace];
+        first[0] = 0x10;
+        first[0x1000] = 0x11;
+        second[0] = 0x20;
+        second[0x1000] = 0x21;
+        Ti99Cartridge cartridge = new(first, second, []);
+
+        cartridge.IsPaged.Should().BeTrue();
+        cartridge.Bank.Should().Be(0);
+        cartridge.Read(0x7000).Should().Be(0x11);
+        cartridge.Write(0x6002, 0);
+        cartridge.Bank.Should().Be(1);
+        cartridge.Read(0x6000).Should().Be(0x20, "the whole 8 KB is the bank's");
+        cartridge.Read(0x7000).Should().Be(0x21);
+        cartridge.Write(0x6000, 0);
+        cartridge.Peek(0x7000).Should().Be(0x11);
+        cartridge.Write(0x7FFF, 0);
+        cartridge.Bank.Should().Be(1, "A14 is set at >7FFF");
+        cartridge.Write(0x7FFC, 0);
+        cartridge.Bank.Should().Be(0);
+
+        Ti99Cartridge standard = new(first, []);
+        standard.IsPaged.Should().BeFalse();
+        standard.Write(0x6002, 0);
+        standard.Bank.Should().Be(0, "the standard board doesn't page");
+        Action bank = () => standard.Bank = 1;
+        bank.Should().Throw<ArgumentOutOfRangeException>();
+        Action big = () => _ = new Ti99Cartridge(first, new byte[Ti99Cartridge.RomSpace + 1], []);
+        big.Should().Throw<ArgumentException>().WithMessage("*8 KB*");
+    }
+
+    /// <summary>
     ///  Plugged into the console, the cartridge's ROM answers bus cycles and peeks at <c>&gt;6000</c>, as ROM in the
-    ///  memory view, and its GROMs answer beside the console's; taken out, the space is open again.
+    ///  memory view (on the paged board, the selected bank's), and its GROMs answer beside the console's; taken out,
+    ///  the space is open again.
     /// </summary>
     [TestMethod]
     public void PlugsIntoTheConsole()
@@ -70,6 +111,13 @@ public class Ti99CartridgeTests
         GromByte(bus.Groms, 0x6005).Should().Be(0x77);
         ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.Rom);
         ((IMemoryInspection)machine).KindAt(0x6002).Should().Be(MemoryKind.None, "past the ROM's image");
+
+        machine.Insert(new Ti99Cartridge([], [0x56], []));
+        ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.None, "the first bank is empty");
+        bus.Write(0x6002, Tms9900BusAccess.None, 0);
+        ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.Rom, "the second bank answers");
+        machine.PowerOn();
+        machine.Cartridge?.Bank.Should().Be(0, "the board comes up in its first bank at power-on");
 
         machine.Insert(cartridge: null);
         bus.Peek(0x6000).Should().Be(0xFF);

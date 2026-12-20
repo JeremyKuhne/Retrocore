@@ -24,7 +24,7 @@ internal sealed partial class LanguageWorkspace
     private static readonly TimeSpan s_settle = TimeSpan.FromMilliseconds(250);
 
     private readonly ILanguageClient _server;
-    private readonly ConcurrentDictionary<string, string> _open = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (string Text, string[] Lines)> _open = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, SourceAnalysis> _analyses = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, SourceAnalysis> _lastGood = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _owners = new(StringComparer.OrdinalIgnoreCase);
@@ -75,11 +75,16 @@ internal sealed partial class LanguageWorkspace
     }
 
     /// <summary>
+    ///  Gets whether the SDK's ROM sources have finished indexing.
+    /// </summary>
+    internal bool IsSdkIndexed => _sdkIndexed;
+
+    /// <summary>
     ///  Gets the text of an open document.
     /// </summary>
     /// <param name="path">The full path.</param>
     /// <returns>The text, or null when it is not open.</returns>
-    internal string? OpenText(string path) => _open.TryGetValue(path, out string? text) ? text : null;
+    internal string? OpenText(string path) => _open.TryGetValue(path, out (string Text, string[] Lines) entry) ? entry.Text : null;
 
     /// <summary>
     ///  Records a document's text and schedules its assembly.
@@ -88,11 +93,17 @@ internal sealed partial class LanguageWorkspace
     /// <param name="text">The text.</param>
     internal void Update(string path, string text)
     {
+        string[] lines = SourceText.Lines(text);
+        if (Path.GetFileName(path).Equals("Bibliography.md", StringComparison.OrdinalIgnoreCase))
+        {
+            ClearBibliographyCache();
+        }
+
         // The text changes and its root is in flight together, so that IsCurrent never sees the new text with the old
         // analysis as current.
         lock (_scheduling)
         {
-            _open[path] = text;
+            _open[path] = (text, lines);
             if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
             {
                 ConfigurationChanged(path);
@@ -109,6 +120,11 @@ internal sealed partial class LanguageWorkspace
     /// <param name="path">The full path.</param>
     internal void Close(string path)
     {
+        if (Path.GetFileName(path).Equals("Bibliography.md", StringComparison.OrdinalIgnoreCase))
+        {
+            ClearBibliographyCache();
+        }
+
         lock (_scheduling)
         {
             _open.TryRemove(path, out _);
@@ -172,6 +188,17 @@ internal sealed partial class LanguageWorkspace
     /// <param name="created">Whether the file was created, rather than changed or deleted.</param>
     internal void SourceChanged(string path, bool created)
     {
+        if (Path.GetFileName(path).Equals("Bibliography.md", StringComparison.OrdinalIgnoreCase))
+        {
+            ClearBibliographyCache();
+            lock (_scheduling)
+            {
+                foreach (string root in _analyses.Keys) { Schedule(root); }
+            }
+
+            return;
+        }
+
         bool source = SourceIncludes.IsAssemblySource(path);
 
         // Listing a target's sources walks the disk, so it is done before taking the lock, which edits wait on.
@@ -361,7 +388,8 @@ internal sealed partial class LanguageWorkspace
 
             foreach (string member in analysis.Members)
             {
-                if (OpenText(member) is { } text && !analysis.LinesOf(member).AsSpan().SequenceEqual(SourceText.Lines(text)))
+                if (_open.TryGetValue(member, out (string Text, string[] Lines) entry)
+                    && !analysis.LinesOf(member).AsSpan().SequenceEqual(entry.Lines))
                 {
                     return false;
                 }
@@ -452,7 +480,9 @@ internal sealed partial class LanguageWorkspace
     /// <param name="path">The full path.</param>
     /// <returns>The lines.</returns>
     internal string[] LinesOf(string path) =>
-        SourceText.Lines(OpenText(path) ?? (File.Exists(path) ? File.ReadAllText(path) : ""));
+        _open.TryGetValue(path, out (string Text, string[] Lines) entry)
+            ? entry.Lines
+            : SourceText.Lines(File.Exists(path) ? File.ReadAllText(path) : "");
 
     private string RootOf(string path)
     {
@@ -681,7 +711,7 @@ internal sealed partial class LanguageWorkspace
         return byFile;
     }
 
-    private static string? SdkHeaderMarker(string root)
+    private string? SdkHeaderMarker(string root)
     {
         if (!Path.GetExtension(root).Equals(".inc", LaunchMedia.PathComparison)) { return null; }
         string? sdk = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(SdkModules.RomDirectory));

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Documentation;
+using System.Runtime.CompilerServices;
 
 namespace Retrocore.Debug.Language;
 
@@ -14,6 +15,7 @@ internal sealed class CompletionHandler
     private readonly LanguageWorkspace _workspace;
     private readonly BasicDocuments _basic;
     private readonly PascalDocuments? _pascal;
+    private readonly ConditionalWeakTable<SourceAnalysis, StrongBox<(bool SdkIndexed, Dictionary<string, string> Values)>> _summaries = [];
 
     /// <summary>
     ///  Creates the handler.
@@ -100,6 +102,13 @@ internal sealed class CompletionHandler
     // The summary of each documented name in the analysis, with inherited summaries.
     private Dictionary<string, string> Summaries(SourceAnalysis analysis)
     {
+        bool sdkIndexed = _workspace.IsSdkIndexed;
+        if (_summaries.TryGetValue(analysis, out StrongBox<(bool SdkIndexed, Dictionary<string, string> Values)>? cached)
+            && cached.Value.SdkIndexed == sdkIndexed)
+        {
+            return cached.Value.Values;
+        }
+
         Dictionary<string, string> summaries = [with(StringComparer.Ordinal)];
         DocumentationResolver resolver = _workspace.ResolverFor(analysis);
         foreach (DocumentationTopic topic in analysis.Documentation.Topics)
@@ -108,28 +117,34 @@ internal sealed class CompletionHandler
             if (summary.Length != 0) { summaries.TryAdd(topic.Name, summary); }
         }
 
+        _summaries.AddOrUpdate(analysis, new StrongBox<(bool, Dictionary<string, string>)>((sdkIndexed, summaries)));
         return summaries;
     }
 
-    private static IEnumerable<CompletionItem> Names(SourceAnalysis analysis, bool macros, Dictionary<string, string> summaries) =>
-        analysis.Definitions
+    private static IEnumerable<CompletionItem> Names(SourceAnalysis analysis, bool macros, Dictionary<string, string> summaries)
+    {
+        foreach (SymbolSite site in analysis.Definitions
             .Where(site => macros ? site.Kind == SymbolSiteKind.Macro : site.Kind != SymbolSiteKind.Macro)
-            .DistinctBy(site => site.Name)
-            .Select(site => new CompletionItem
+            .DistinctBy(site => site.Name))
+        {
+            string also = AlsoNames(analysis, site.Name);
+            yield return new CompletionItem
             {
                 Label = site.Name,
-                FilterText = AlsoNames(analysis, site.Name) is { Length: > 0 } also ? $"{site.Name} {also}" : null,
+                FilterText = also.Length > 0 ? $"{site.Name} {also}" : null,
                 Kind = site.Kind switch
                 {
                     SymbolSiteKind.Macro => CompletionItemKind.Function,
                     SymbolSiteKind.Constant => CompletionItemKind.Constant,
                     _ => CompletionItemKind.Reference
                 },
-                Detail = Detail(site, AlsoNames(analysis, site.Name)),
+                Detail = Detail(site, also),
                 Documentation = summaries.TryGetValue(site.Name, out string? summary)
                     ? new MarkupContent { Kind = MarkupKind.Markdown, Value = summary }
                     : null
-            });
+            };
+        }
+    }
 
     // The names the .using directives in effect make usable unqualified, listed after the other names.
     private static IEnumerable<CompletionItem> UsedNames(SourceAnalysis analysis, string path, int line, Dictionary<string, string> summaries)

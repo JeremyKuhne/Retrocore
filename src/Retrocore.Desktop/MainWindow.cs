@@ -994,23 +994,25 @@ internal sealed class MainWindow : Window
             BuildKeys(host);
         }
 
-        _machinePane.Refresh();
+        MachineHostSnapshot snapshot = host.SnapshotRefresh(includeBasic: _machinePane.ShowsBasic);
+        _machinePane.Refresh(snapshot);
         bool running = host.Running;
         _offZoom.IsVisible = !running;
         _keys.IsVisible = running;
-        _offText.Text = $"{host.Name} is off.";
+        string hostName = host.Name;
+        _offText.Text = $"{hostName} is off.";
 
         string state = !running ? "off" : host.Stopped is null ? "running" : "stopped: press Reset";
-        List<string> parts = [host.Name, state];
+        List<string> parts = [hostName, state];
         if (running)
         {
             parts.Add($"{host.MeasuredHertz / 1_000_000:0.00} MHz");
-            if (host.MediaSpeedFellBack(tape: true)) { parts.Add("tape: Fast (Skip not supported)"); }
-            else if (host.TapeRecentlySkipped) { parts.Add("last tape: Skip"); }
-            if (host.MediaSpeedFellBack(tape: false)) { parts.Add("disk: Fast (Skip not supported)"); }
+            if (snapshot.TapeSpeedFellBack) { parts.Add("tape: Fast (Skip not supported)"); }
+            else if (snapshot.TapeRecentlySkipped) { parts.Add("last tape: Skip"); }
+            if (snapshot.DiskSpeedFellBack) { parts.Add("disk: Fast (Skip not supported)"); }
             if (host.Accelerated) { parts.Add("fast media"); }
             parts.Add($"{_screen.Stats.FramesPerSecond} fps");
-            if (host.DeviceStates().FirstOrDefault(drive => drive.Activity != DeviceActivity.Idle) is { } busy)
+            if (snapshot.Devices.FirstOrDefault(drive => drive.Activity != DeviceActivity.Idle) is { } busy)
             {
                 parts.Add($"{busy.Info.Name}: {busy.Activity.ToString().ToLowerInvariant()}");
             }

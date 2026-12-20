@@ -5,8 +5,8 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using Retrocore.Assembler;
-using System.Collections.Immutable;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Retrocore.Generators;
@@ -17,6 +17,9 @@ namespace Retrocore.Generators;
 [Generator]
 public sealed class OpcodeTableGenerator : IIncrementalGenerator
 {
+    private const int BytesPerRow = 48;
+    private const int CharactersPerEncodedByte = 6;
+
     private static readonly DiagnosticDescriptor s_invalidDefinition = new(
         id: "RCGEN001",
         title: "Invalid opcode definitions",
@@ -31,33 +34,43 @@ public sealed class OpcodeTableGenerator : IIncrementalGenerator
     /// <param name="context">The incremental generator initialization context.</param>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        IncrementalValueProvider<(ImmutableArray<AdditionalText> Left, Compilation Right)> input =
-            context.AdditionalTextsProvider
-                .Where(static file => System.IO.Path.GetFileName(file.Path).Equals(
-                    "OpcodeTables.txt",
-                    StringComparison.OrdinalIgnoreCase))
-                .Collect()
-                .Combine(context.CompilationProvider);
+        IncrementalValueProvider<EquatableArray<AdditionalFileInput>> files = context.AdditionalTextsProvider
+            .Where(static file => Path.GetFileName(file.Path).Equals(
+                "OpcodeTables.txt",
+                StringComparison.OrdinalIgnoreCase))
+            .Select(static (file, cancellation) => AdditionalFileInput.From(file, options: null, cancellation))
+            .Collect()
+            .Select(static (items, _) => new EquatableArray<AdditionalFileInput>(items));
 
-        context.RegisterSourceOutput(input, static (output, value) => Generate(output, value.Left, value.Right));
+        IncrementalValueProvider<(bool DeclaresOpcodeTable, OpcodeEnumSnapshot Enums)> compilation =
+            context.CompilationProvider.Select(static (compilation, _) =>
+            {
+                // Only the assembly that declares OpcodeTable receives it; machines read the same file for ROM assembly.
+                INamedTypeSymbol? table = compilation.GetTypeByMetadataName("Retrocore.Cpu.M6502.OpcodeTable");
+                bool declares = table is not null && SymbolEqualityComparer.Default.Equals(table.ContainingAssembly, compilation.Assembly);
+                return (declares, declares ? OpcodeEnumSnapshot.Read(compilation) : default);
+            });
+
+        context.RegisterSourceOutput(
+            files.Combine(compilation),
+            static (output, value) => Generate(output, value.Left, value.Right.DeclaresOpcodeTable, value.Right.Enums));
     }
 
     private static void Generate(
         SourceProductionContext context,
-        ImmutableArray<AdditionalText> files,
-        Compilation compilation)
+        EquatableArray<AdditionalFileInput> files,
+        bool declaresOpcodeTable,
+        OpcodeEnumSnapshot enums)
     {
-        // Only the assembly that declares OpcodeTable receives it; machines read the same file for ROM assembly.
-        INamedTypeSymbol? table = compilation.GetTypeByMetadataName("Retrocore.Cpu.M6502.OpcodeTable");
-        if (table is null || !SymbolEqualityComparer.Default.Equals(table.ContainingAssembly, compilation.Assembly))
+        if (!declaresOpcodeTable)
         {
             return;
         }
 
-        Dictionary<string, OpcodeMap>? maps = ReadMaps(context, files, compilation);
+        Dictionary<string, OpcodeMap>? maps = ReadMaps(context, files, enums);
         if (maps is not null)
         {
-            string description = files[0].GetText(context.CancellationToken)?.ToString() ?? "";
+            string description = files[0].Text ?? "";
             context.AddSource("OpcodeTable.g.cs", SourceText.From(Emit(maps, description), Encoding.UTF8));
         }
     }
@@ -67,35 +80,32 @@ public sealed class OpcodeTableGenerator : IIncrementalGenerator
     /// </summary>
     /// <param name="context">The diagnostic and cancellation context.</param>
     /// <param name="files">The opcode definition input.</param>
-    /// <param name="compilation">The enum declarations.</param>
+    /// <param name="enums">The value-equatable enum snapshot.</param>
     /// <returns>Validated maps, or null after reporting an input error.</returns>
     internal static Dictionary<string, OpcodeMap>? ReadMaps(
         SourceProductionContext context,
-        ImmutableArray<AdditionalText> files,
-        Compilation compilation)
+        EquatableArray<AdditionalFileInput> files,
+        OpcodeEnumSnapshot enums)
     {
         if (files.Length != 1)
         {
-            Error(context, file: null, text: null, line: -1, "Exactly one OpcodeTables.txt additional file is required.");
+            Error(context, path: null, text: null, line: -1, "Exactly one OpcodeTables.txt additional file is required.");
             return null;
         }
 
-        AdditionalText file = files[0];
-        SourceText? text = file.GetText(context.CancellationToken);
-        if (text is null)
+        AdditionalFileInput file = files[0];
+        if (file.Text is null)
         {
-            Error(context, file, text: null, line: -1, "OpcodeTables.txt could not be read.");
+            Error(context, file.Path, text: null, line: -1, "OpcodeTables.txt could not be read.");
             return null;
         }
 
-        Dictionary<string, byte>? instructions = EnumValues(compilation, "Retrocore.Cpu.M6502.Instruction");
-        Dictionary<string, byte>? modes = EnumValues(compilation, "Retrocore.Cpu.M6502.AddressMode");
-        INamedTypeSymbol? variantType = compilation.GetTypeByMetadataName("Retrocore.Cpu.M6502.ProcessorVariant");
-        if (instructions is null || modes is null || variantType?.TypeKind != TypeKind.Enum)
+        SourceText text = SourceText.From(file.Text);
+        if (!enums.IsValid)
         {
             Error(
                 context,
-                file,
+                file.Path,
                 text,
                 line: -1,
                 "Instruction and AddressMode must be byte enums with unique values; ProcessorVariant must be an enum.");
@@ -103,9 +113,13 @@ public sealed class OpcodeTableGenerator : IIncrementalGenerator
             return null;
         }
 
-        HashSet<string> variants = new(
-            variantType.GetMembers().OfType<IFieldSymbol>().Where(field => field.HasConstantValue).Select(field => field.Name),
-            StringComparer.Ordinal);
+        Dictionary<string, byte> instructions = new(enums.Instructions.Length, StringComparer.Ordinal);
+        foreach (EnumMemberValue entry in enums.Instructions) { instructions.Add(entry.Name, entry.Value); }
+
+        Dictionary<string, byte> modes = new(enums.Modes.Length, StringComparer.Ordinal);
+        foreach (EnumMemberValue entry in enums.Modes) { modes.Add(entry.Name, entry.Value); }
+
+        HashSet<string> variants = new(enums.Variants.Values, StringComparer.Ordinal);
 
         Dictionary<string, OpcodeMap> maps = [with(StringComparer.Ordinal)];
         OpcodeMap? current = null;
@@ -129,7 +143,7 @@ public sealed class OpcodeTableGenerator : IIncrementalGenerator
                 if (description) { continue; }
                 if (section.Length > 2 || !variants.Contains(name) || maps.ContainsKey(name))
                 {
-                    Error(context, file, text, lineNumber, $"Unknown, malformed, or duplicate CPU section '{line}'.");
+                    Error(context, file.Path, text, lineNumber, $"Unknown, malformed, or duplicate CPU section '{line}'.");
                     return null;
                 }
 
@@ -141,7 +155,7 @@ public sealed class OpcodeTableGenerator : IIncrementalGenerator
                     {
                         Error(
                             context,
-                            file,
+                            file.Path,
                             text,
                             lineNumber,
                             $"Base section '{baseName}' must appear earlier and define all 256 opcodes.");
@@ -168,7 +182,7 @@ public sealed class OpcodeTableGenerator : IIncrementalGenerator
             {
                 Error(
                     context,
-                    file,
+                    file.Path,
                     text,
                     lineNumber,
                     "Expected a CPU section followed by 'XX Instruction AddressMode [undocumented]' entries.");
@@ -178,13 +192,13 @@ public sealed class OpcodeTableGenerator : IIncrementalGenerator
 
             if (current.Overridden[code])
             {
-                Error(context, file, text, lineNumber, $"Opcode {code:X2} is defined more than once in this section.");
+                Error(context, file.Path, text, lineNumber, $"Opcode {code:X2} is defined more than once in this section.");
                 return null;
             }
 
             if (!instructions.TryGetValue(entry[1], out byte instruction) || !modes.TryGetValue(entry[2], out byte mode))
             {
-                Error(context, file, text, lineNumber, $"Unknown Instruction or AddressMode in '{line}'.");
+                Error(context, file.Path, text, lineNumber, $"Unknown Instruction or AddressMode in '{line}'.");
                 return null;
             }
 
@@ -196,18 +210,18 @@ public sealed class OpcodeTableGenerator : IIncrementalGenerator
             current.Overridden[code] = true;
         }
 
-        foreach (string variant in variants.OrderBy(name => name, StringComparer.Ordinal))
+        foreach (string variant in enums.Variants)
         {
             if (!maps.TryGetValue(variant, out OpcodeMap? map))
             {
-                Error(context, file, text, line: -1, $"CPU section '{variant}' is missing.");
+                Error(context, file.Path, text, line: -1, $"CPU section '{variant}' is missing.");
                 return null;
             }
 
             int missing = Array.FindIndex(map.Defined, defined => !defined);
             if (missing >= 0)
             {
-                Error(context, file, text, map.Line, $"CPU section '{variant}' is missing opcode {missing:X2}.");
+                Error(context, file.Path, text, map.Line, $"CPU section '{variant}' is missing opcode {missing:X2}.");
                 return null;
             }
         }
@@ -215,80 +229,64 @@ public sealed class OpcodeTableGenerator : IIncrementalGenerator
         return maps;
     }
 
-    /// <summary>
-    ///  Gets unique byte-valued enum members for opcode encoders.
-    /// </summary>
-    /// <param name="compilation">The enum declarations.</param>
-    /// <param name="metadataName">The enum's fully qualified metadata name.</param>
-    /// <returns>The name/value map, or null for an unsupported enum.</returns>
-    internal static Dictionary<string, byte>? EnumValues(Compilation compilation, string metadataName)
-    {
-        INamedTypeSymbol? symbol = compilation.GetTypeByMetadataName(metadataName);
-        if (symbol?.TypeKind != TypeKind.Enum || symbol.EnumUnderlyingType?.SpecialType != SpecialType.System_Byte)
-        {
-            return null;
-        }
-
-        Dictionary<string, byte> result = [with(StringComparer.Ordinal)];
-        HashSet<byte> values = [];
-        foreach (IFieldSymbol field in symbol.GetMembers().OfType<IFieldSymbol>().Where(field => field.HasConstantValue))
-        {
-            if (field.ConstantValue is not byte value || !values.Add(value)) { return null; }
-            result.Add(field.Name, value);
-        }
-
-        return result;
-    }
-
     private static string Emit(Dictionary<string, OpcodeMap> maps, string description)
     {
-        List<string> lines =
-        [
-            "// <auto-generated/>",
-            "// Copyright (c) 2025 Jeremy W Kuhne",
-            "// SPDX-License-Identifier: MIT",
-            "// See LICENSE file in the project root for full license information",
-            "",
-            "namespace Retrocore.Cpu.M6502;",
-            "",
-            "internal static partial class OpcodeTable",
-            "{"
-        ];
+        const string HexDigits = "0123456789ABCDEF";
+        int capacity = checked(512 + description.Length + (maps.Count * (InstructionEncoding.OpcodeCount * InstructionEncoding.PackedOpcodeSize * CharactersPerEncodedByte + 256)));
+        DefaultInterpolatedStringHandler source = new(capacity, formattedCount: 0, CultureInfo.InvariantCulture);
+        source.AppendLiteral("// <auto-generated/>\n"
+            + "// Copyright (c) 2025 Jeremy W Kuhne\n"
+            + "// SPDX-License-Identifier: MIT\n"
+            + "// See LICENSE file in the project root for full license information\n\n"
+            + "namespace Retrocore.Cpu.M6502;\n\n"
+            + "internal static partial class OpcodeTable\n"
+            + "{\n");
 
         foreach (KeyValuePair<string, OpcodeMap> map in maps.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            lines.Add($"    private static global::System.ReadOnlySpan<byte> {map.Key} =>");
-            lines.Add("    [");
+            source.AppendLiteral("    private static global::System.ReadOnlySpan<byte> ");
+            source.AppendFormatted(map.Key);
+            source.AppendLiteral(" =>\n    [\n");
+            byte[] data = map.Value.Data;
             for (int row = 0; row < 16; row++)
             {
-                IEnumerable<string> bytes = map.Value.Data.Skip(row * 48).Take(48)
-                    .Select(value => $"0x{value:X2}");
+                source.AppendLiteral("        ");
+                int start = row * BytesPerRow;
+                int end = start + BytesPerRow;
+                for (int index = start; index < end; index++)
+                {
+                    if (index != start) { source.AppendLiteral(", "); }
+                    byte value = data[index];
+                    source.AppendLiteral("0x");
+                    source.AppendFormatted(HexDigits[value >> 4]);
+                    source.AppendFormatted(HexDigits[value & 15]);
+                }
 
-                lines.Add(row == 15 ? $"        {string.Join(", ", bytes)}" : $"        {string.Join(", ", bytes)},");
+                source.AppendLiteral(row == 15 ? "\n" : ",\n");
             }
 
-            lines.Add("    ];");
-            lines.Add("");
+            source.AppendLiteral("    ];\n\n");
         }
 
         // The whole file, for the instruction-set description the assembler and tools parse at run time.
-        lines.Add($"    internal const string DescriptionText = @\"{description.Replace("\"", "\"\"")}\";");
-        lines.Add("}");
-        return string.Join("\n", lines);
+        source.AppendLiteral("    internal const string DescriptionText = @\"");
+        source.AppendFormatted(description.Replace("\"", "\"\""));
+        source.AppendLiteral("\";\n}");
+        return source.ToStringAndClear();
     }
 
     private static void Error(
         SourceProductionContext context,
-        AdditionalText? file,
+        string? path,
         SourceText? text,
         int line,
         string message)
     {
         Location location = Location.None;
-        if (file is not null && text is not null)
+        if (path is not null && text is not null)
         {
             TextSpan span = text.Lines[Math.Max(line, 0)].Span;
-            location = Location.Create(file.Path, span, text.Lines.GetLinePositionSpan(span));
+            location = Location.Create(path, span, text.Lines.GetLinePositionSpan(span));
         }
 
         context.ReportDiagnostic(Diagnostic.Create(s_invalidDefinition, location, message));

@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Diagnostics;
 using Retrocore.Assembler;
 
 namespace Retrocore.Generators;
@@ -13,57 +11,51 @@ namespace Retrocore.Generators;
 /// </summary>
 internal sealed class AdditionalAssemblySourceResolver : IAssemblySourceResolver
 {
-    private readonly Dictionary<string, AdditionalText> _files = [with(
-        Path.DirectorySeparatorChar == '\\' ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)];
-    private readonly AnalyzerConfigOptionsProvider _metadata;
-    private CancellationToken _cancellation;
+    private static readonly StringComparer s_pathComparer =
+        Path.DirectorySeparatorChar == '\\' ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private readonly Dictionary<string, AdditionalFileInput> _files = [with(s_pathComparer)];
+    private readonly Dictionary<string, AssemblySource> _sources = [with(s_pathComparer)];
 
     /// <summary>
-    ///  Indexes compiler-provided documents without reading include contents eagerly.
+    ///  Indexes compiler-provided documents and caches constructed sources across ROM builds.
     /// </summary>
     /// <param name="files">Declared AdditionalFiles.</param>
-    /// <param name="metadata">Per-file dialect metadata.</param>
-    /// <param name="cancellation">Cancellation.</param>
-    internal AdditionalAssemblySourceResolver(
-        IEnumerable<AdditionalText> files,
-        AnalyzerConfigOptionsProvider metadata,
-        CancellationToken cancellation)
+    internal AdditionalAssemblySourceResolver(EquatableArray<AdditionalFileInput> files)
     {
-        _metadata = metadata;
-        _cancellation = cancellation;
-        foreach (AdditionalText file in files) { _files[Path.GetFullPath(file.Path)] = file; }
+        foreach (AdditionalFileInput file in files) { _files[Path.GetFullPath(file.Path)] = file; }
     }
 
     /// <inheritdoc/>
     public bool TryResolve(string fromPath, string request, [NotNullWhen(returnValue: true)] out AssemblySource? source)
     {
-        string path = AssemblySourcePaths.Resolve(fromPath, request);
+        string fullPath = Path.GetFullPath(AssemblySourcePaths.Resolve(fromPath, request));
+        if (_sources.TryGetValue(fullPath, out source))
+        {
+            return true;
+        }
 
-        if (!_files.TryGetValue(Path.GetFullPath(path), out AdditionalText? file))
+        if (!_files.TryGetValue(fullPath, out AdditionalFileInput file))
         {
             source = null;
             return false;
         }
 
-        string text = file.GetText(_cancellation)?.ToString()
+        string text = file.Text
             ?? throw new IOException($"AdditionalFile source could not be read: {file.Path}");
 
         source = new(text, file.Path, Dialect(file));
+        _sources[fullPath] = source;
         return true;
     }
 
     /// <summary>
     ///  Reads optional source dialect metadata shared by roots and includes.
     /// </summary>
-    /// <param name="file">The AdditionalFile.</param>
+    /// <param name="file">The AdditionalFile snapshot.</param>
     /// <returns>The resolver's dialect hint, or null.</returns>
-    internal AssemblyDialect? Dialect(AdditionalText file)
-    {
-        bool configured = _metadata.GetOptions(file).TryGetValue("build_metadata.AdditionalFiles.RetrocoreDialect", out string? text)
-            && !string.IsNullOrWhiteSpace(text);
-
-        return configured ? ParseDialect(text ?? "") : null;
-    }
+    internal static AssemblyDialect? Dialect(AdditionalFileInput file) =>
+        file.Dialect is { } text ? ParseDialect(text) : null;
 
     private static AssemblyDialect ParseDialect(string text) =>
         Enum.TryParse(text, ignoreCase: true, out AssemblyDialect dialect) && Enum.IsDefined(dialect)

@@ -2064,6 +2064,27 @@ public sealed partial class LanguageAnalysisTests
             LspLocation found = definitions.Should().ContainSingle().Which;
             found.Uri.GetFileSystemPath().Should().BeEquivalentTo(bibliography);
             found.Range.Start.Line.Should().Be(3);
+
+            // Repeated lookups reuse the cached bibliography until Bibliography.md changes or is deleted.
+            SourceAnalysis analysis = workspace.AnalysisOf(path) ?? throw new AssertFailedException("Expected analysis.");
+            workspace.BibliographyFor(path).Should().BeSameAs(workspace.BibliographyFor(path));
+            workspace.BibliographyFor(analysis).Should().BeSameAs(workspace.BibliographyFor(analysis));
+
+            // Same-length in-place edit (1978 -> 1979, 1980 -> 1981) invalidates both path and analysis caches immediately.
+            File.WriteAllText(
+                bibliography,
+                "| Key | Title | Year | Publisher | Link |\n| --- | --- | --- | --- | --- |\n"
+                    + "| OLDBOOK | The \"Old\" Book | 1979 | Me | <https://example.com/old> |\n"
+                    + "| NEWBOOK | The New Book | 1981 | Me | |\n");
+
+            workspace.SourceChanged(bibliography, created: false);
+            workspace.BibliographyFor(path).Find("OLDBOOK")?.Year.Should().Be("1979");
+            workspace.BibliographyFor(analysis).Find("NEWBOOK")?.Year.Should().Be("1981");
+
+            File.Delete(bibliography);
+            workspace.SourceChanged(bibliography, created: false);
+            workspace.BibliographyFor(path).Find("OLDBOOK").Should().BeNull();
+            workspace.BibliographyFor(analysis).Find("NEWBOOK").Should().BeNull();
         }
         finally
         {

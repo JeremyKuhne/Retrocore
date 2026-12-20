@@ -488,9 +488,16 @@ internal sealed class MachineSession : DisposableBase
     ///  file: bytes held for none, and files that could not be written.
     /// </summary>
     /// <returns>The notes, each to tell the person once.</returns>
-    internal List<string> TakeOutputNotes()
+    internal List<string> TakeOutputNotes() => TakeOutputNotes(Host.TakeOutputNotices());
+
+    /// <summary>
+    ///  Combines session notes with output notices already taken from the host under a shared snapshot.
+    /// </summary>
+    /// <param name="hostOutputNotices">Output notices already taken from <see cref="Host"/>.</param>
+    /// <returns>The notes, each to tell the person once.</returns>
+    internal List<string> TakeOutputNotes(List<string> hostOutputNotices)
     {
-        List<string> notes = [.. _outputNotes, .. Host.TakeOutputNotices(), .. Host.TakeJournalNotes()];
+        List<string> notes = [.. _outputNotes, .. hostOutputNotices, .. Host.TakeJournalNotes()];
         _outputNotes.Clear();
         return notes;
     }

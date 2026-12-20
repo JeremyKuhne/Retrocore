@@ -38,12 +38,12 @@ internal static class SourceBibliography
     {
         List<(string Text, string? Path)> texts = [];
         if (s_sdkBibliography.Value is { } sdk) { texts.Add(sdk); }
-        HashSet<string> read = [with(StringComparer.OrdinalIgnoreCase)];
+        HashSet<string> checkedDirectories = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string path in members.Where(member => !string.Equals(member, root, StringComparison.OrdinalIgnoreCase)).Prepend(root))
         {
             List<string> files = [];
             for (string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
-                directory is not null;
+                directory is not null && checkedDirectories.Add(directory);
                 directory = Path.GetDirectoryName(directory))
             {
                 string file = Path.Join(directory, "Bibliography.md");
@@ -51,7 +51,7 @@ internal static class SourceBibliography
             }
 
             files.Reverse();
-            foreach (string file in files.Where(read.Add)) { texts.Add((File.ReadAllText(file), file)); }
+            foreach (string file in files) { texts.Add((File.ReadAllText(file), file)); }
         }
 
         return DocumentationBibliography.Read(texts);

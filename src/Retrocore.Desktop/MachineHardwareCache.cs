@@ -1,0 +1,22 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  Immutable hardware-derived properties published atomically by <see cref="MachineHost"/> so UI reads need no gate.
+/// </summary>
+/// <param name="Name">The machine's display name.</param>
+/// <param name="Model">The machine's model name, or null.</param>
+/// <param name="MouseSlot">The Apple II mouse card slot, or 0 without one.</param>
+/// <param name="SteppingMouseButtons">The stepping mouse button count (1 for Lisa, 3 for Alto, or 0).</param>
+/// <param name="SoundModes">The sound modes the machine offers.</param>
+/// <param name="Screens">The monitors the machine's video can be shown on.</param>
+internal sealed record MachineHardwareCache(
+    string Name,
+    string? Model,
+    int MouseSlot,
+    int SteppingMouseButtons,
+    IReadOnlyList<string> SoundModes,
+    IReadOnlyList<string> Screens);

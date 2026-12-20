@@ -4,14 +4,68 @@
 
 using Retrocore.Assembler;
 using Retrocore.Documentation;
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 
 namespace Retrocore.Debug.Language;
 
 internal sealed partial class LanguageWorkspace
 {
     // Each root's static analyses, which keep routines' analyses from one edit to the next.
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, AnalysisLint> _lints =
+    private readonly ConcurrentDictionary<string, AnalysisLint> _lints =
         new(StringComparer.OrdinalIgnoreCase);
+
+    // Short TTL absorbs bursts of hover/completion/diagnostics lookups while still picking up unwatched Bibliography.md edits.
+    private const long BibliographyCacheMilliseconds = 2_000;
+
+    private readonly ConditionalWeakTable<SourceAnalysis, StrongBox<(long CachedAt, DocumentationBibliography Value)>> _bibliographies = [];
+    private readonly ConcurrentDictionary<string, (long CachedAt, DocumentationBibliography Value)> _pathBibliographies =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, string?> _repositoryRoots = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///  Gets the cached bibliography for an analysis, avoiding repeated directory walks and disk reads per request.
+    /// </summary>
+    /// <param name="analysis">The analysis.</param>
+    /// <returns>The bibliography.</returns>
+    internal DocumentationBibliography BibliographyFor(SourceAnalysis analysis)
+    {
+        long now = Environment.TickCount64;
+        if (_bibliographies.TryGetValue(analysis, out StrongBox<(long CachedAt, DocumentationBibliography Value)>? cached)
+            && now - cached.Value.CachedAt < BibliographyCacheMilliseconds)
+        {
+            return cached.Value.Value;
+        }
+
+        DocumentationBibliography bibliography = SourceBibliography.For(analysis.Root, analysis.Members);
+        _bibliographies.AddOrUpdate(analysis, new StrongBox<(long, DocumentationBibliography)>((now, bibliography)));
+        return bibliography;
+    }
+
+    /// <summary>
+    ///  Gets the cached bibliography for a single file path.
+    /// </summary>
+    /// <param name="path">The source path.</param>
+    /// <returns>The bibliography.</returns>
+    internal DocumentationBibliography BibliographyFor(string path)
+    {
+        long now = Environment.TickCount64;
+        if (_pathBibliographies.TryGetValue(path, out (long CachedAt, DocumentationBibliography Value) cached)
+            && now - cached.CachedAt < BibliographyCacheMilliseconds)
+        {
+            return cached.Value;
+        }
+
+        DocumentationBibliography bibliography = SourceBibliography.For(path);
+        _pathBibliographies[path] = (now, bibliography);
+        return bibliography;
+    }
+
+    private void ClearBibliographyCache()
+    {
+        _bibliographies.Clear();
+        _pathBibliographies.Clear();
+    }
 
     /// <summary>
     ///  Creates a resolver for an analysis's documentation, reaching the SDK's ROM sources as other modules.
@@ -31,7 +85,7 @@ internal sealed partial class LanguageWorkspace
         readText: path => OpenText(path) ?? (File.Exists(path) ? File.ReadAllText(path) : null),
         root: RepositoryRoot(analysis.Root))
     {
-        Bibliography = SourceBibliography.For(analysis.Root, analysis.Members),
+        Bibliography = BibliographyFor(analysis),
         IgnoreUnlinkedName = IgnoreUnlinkedName,
         IsDirectiveAt = (path, name) => DirectiveDocs.DescribeWidthAssertion(name) is not null
             && SourceText.SupportsWidthAssertions(path, analysis.LinesOf(path), analysis)
@@ -339,14 +393,32 @@ internal sealed partial class LanguageWorkspace
         return (diagnostic, target);
     }
 
-    private static string? RepositoryRoot(string path)
+    private string? RepositoryRoot(string path)
     {
-        for (string? directory = Path.GetDirectoryName(path); directory is not null; directory = Path.GetDirectoryName(directory))
+        string? start = Path.GetDirectoryName(path);
+        if (start is null) { return null; }
+        if (_repositoryRoots.TryGetValue(start, out string? cached)) { return cached; }
+
+        List<string> visited = [];
+        string? found = null;
+        for (string? directory = start; directory is not null; directory = Path.GetDirectoryName(directory))
         {
+            if (_repositoryRoots.TryGetValue(directory, out string? ancestor))
+            {
+                found = ancestor;
+                break;
+            }
+
+            visited.Add(directory);
             string git = Path.Join(directory, ".git");
-            if (Directory.Exists(git) || File.Exists(git)) { return directory; }
+            if (Directory.Exists(git) || File.Exists(git))
+            {
+                found = directory;
+                break;
+            }
         }
 
-        return null;
+        foreach (string directory in visited) { _repositoryRoots[directory] = found; }
+        return found;
     }
 }

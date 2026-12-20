@@ -88,6 +88,32 @@ public class OpcodeTableGeneratorTests
     }
 
     /// <summary>
+    ///  Verifies unrelated C# edits reuse the cached generator output without regenerating tables.
+    /// </summary>
+    [TestMethod]
+    public void UnrelatedCSharpEditsReuseCachedOutput()
+    {
+        CSharpParseOptions parseOptions = new(LanguageVersion.CSharp12);
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            generators: [new OpcodeTableGenerator().AsSourceGenerator()],
+            additionalTexts: [new InMemoryAdditionalText(Definitions)],
+            parseOptions: parseOptions,
+            driverOptions: new GeneratorDriverOptions(
+                disabledOutputs: IncrementalGeneratorOutputKind.None,
+                trackIncrementalGeneratorSteps: true));
+
+        CSharpCompilation first = Compilation();
+        driver = driver.RunGenerators(first);
+        CSharpCompilation second = first.AddSyntaxTrees(CSharpSyntaxTree.ParseText("namespace Other; internal static class Unrelated { }", parseOptions));
+        driver = driver.RunGenerators(second);
+
+        GeneratorRunResult result = driver.GetRunResult().Results.Single();
+        result.TrackedOutputSteps.Values.SelectMany(steps => steps).SelectMany(step => step.Outputs)
+            .Should().NotBeEmpty()
+            .And.OnlyContain(output => output.Reason == IncrementalStepRunReason.Cached);
+    }
+
+    /// <summary>
     ///  Verifies malformed, unknown, duplicate, incomplete, and invalid inheritance inputs fail at build time.
     /// </summary>
     /// <param name="scenario">The invalid input scenario.</param>

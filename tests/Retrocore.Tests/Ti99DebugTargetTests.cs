@@ -42,7 +42,8 @@ public class Ti99DebugTargetTests
             target.Cpu.Should().Be("TMS9900");
             ((string?)target.MachineState()["machine"]).Should().Be("ti99-4a");
             string[] rows = [.. target.Hardware().Select(row => row.Id)];
-            rows.Should().Equal("model", "rom", "cartridge", "cassette", "memory", "video", "sound", "keyboard", "cartridgeRam");
+            rows.Should().Equal(
+                "model", "rom", "cartridge", "cassette", "memory", "video", "sound", "keyboard", "cartridgeRam");
             target.Hardware()[8].Value.Should().Be("none");
             target.Hardware()[2].Value.Should().Be("none");
             target.Hardware()[3].Value.Should().Be("none");

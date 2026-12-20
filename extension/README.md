@@ -175,7 +175,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
 
    The open editor's file is offered first when the machine can run it. Cartridges are launch inputs here;
    ROM-only hot-swap without save-back is separate work. Unsupported hardware and volatile cartridge state remain
-   launch-only.
+   launch-only, except the TI-99/4A Mini Memory's RAM, which `cartridgeRam` keeps.
 3. **Start, Options… or Save as Launch Configuration.**
    - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
      and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the

@@ -54,7 +54,7 @@ public class Tms9918RenderBenchmarks
     ///  Expands the beam-scanned colour buffer into RGBA pixels.
     /// </summary>
     /// <returns>A byte of the rendered frame.</returns>
-    [Benchmark]
+    [Benchmark(Baseline = true)]
     public byte Scanned()
     {
         Tms9918 vdp = _vdp ?? throw new InvalidOperationException("Benchmark setup was not run.");

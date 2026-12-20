@@ -14,13 +14,13 @@ others in order, one of them, `SYSGLOBALS.TEXT`, from `src/Retrocore.Pascal/Sdk/
 ## Decisions
 
 - **PC11-1. The source.** Retrocore's decompilation of 1.1's `SYSTEM.COMPILER`, named privately with 1.2's names, as
-  1.2's was with 1.3's (PC12-1). The two decompilations have the same 15 segments in the same order and 230 routines to
-  1.2's 233, and with their numbers left out, differ in 387 lines of about 8,400. The same script carried 1.2's names
-  over, by the tokens' alignment, with the types matched by their declarations' shapes; the six types whose declarations
-  1.1 changed took only their own name by rule, and their fields by the alignment. Of the 1,044 keys 1.1's source uses,
-  1,024 took a 1.2 name by script; the other 20, the types and variants 1.2 doesn't have or has in another order, and
-  their fields, were named by hand, some with 1.2's names (PC11-4), as were the comments where 1.1's code differs. The
-  named source compiles as the SDK's does.
+  1.2's was with 1.3's (PC12-1). The two decompilations have the same 15 segments in the same order and, by their
+  procedure dictionaries, 142 routines to 1.2's 145, and with their numbers left out, differ in 387 lines of about
+  8,400. The same script carried 1.2's names over, by the tokens' alignment, with the types matched by their
+  declarations' shapes; the six types whose declarations 1.1 changed took only their own name by rule, and their fields
+  by the alignment. Of the 1,044 keys 1.1's source uses, 1,024 took a 1.2 name by script; the other 20, the types and
+  variants 1.2 doesn't have or has in another order, and their fields, were named by hand, some with 1.2's names
+  (PC11-4), as were the comments where 1.1's code differs. The named source compiles as the SDK's does.
 - **PC11-2. The round trip.** 1.1's 64K system stops the Compiler with a stack overflow, and 1.1 has no 128K system.
   1.2's 128K system refuses 1.1's Compiler, version 2, but runs it with its segments marked version 5, 1.2's; the code
   it writes is still its own, version 2. So the round trip runs there, and every segment is the same as Apple's.

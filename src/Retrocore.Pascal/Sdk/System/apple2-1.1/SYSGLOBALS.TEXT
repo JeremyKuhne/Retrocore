@@ -50,10 +50,9 @@
       PrepareTitle *)
 
 VAR
-  (** The system's globals before WorkCodeFile: the start of its USERINFO
-      record.
-
-      UCSD Pascal II.0 calls the whole record INFOREC (UCSD20). *)
+  (** The system's globals before WorkCodeFile: UCSD Pascal II.0's SYSCOM,
+      the pointer to the system's communication area, and GFILES, its six
+      standard files (UCSD20). *)
   SystemGlobals: SystemHead;
 
   (** The work code file the Compiler writes, and reads a unit's interface

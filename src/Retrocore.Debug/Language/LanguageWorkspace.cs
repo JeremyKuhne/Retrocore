@@ -58,7 +58,7 @@ internal sealed partial class LanguageWorkspace
         _sdk = SdkIndex.For(SdkModules.RomDirectory);
         // A failed index leaves the documentation checks off, because missing modules would make every link to them
         // look broken. The failure is reported here, so it is observed.
-        _ = _sdk.Completion.ContinueWith(
+        SdkIndexing = _sdk.Completion.ContinueWith(
             indexing =>
             {
                 if (indexing.Exception is { } failure)
@@ -78,6 +78,11 @@ internal sealed partial class LanguageWorkspace
     ///  Gets whether the SDK's ROM sources have finished indexing.
     /// </summary>
     internal bool IsSdkIndexed => _sdkIndexed;
+
+    /// <summary>
+    ///  Gets a task that completes once the SDK's ROM sources have been indexed and any pre-index analyses rescheduled.
+    /// </summary>
+    internal Task SdkIndexing { get; }
 
     /// <summary>
     ///  Gets the text of an open document.

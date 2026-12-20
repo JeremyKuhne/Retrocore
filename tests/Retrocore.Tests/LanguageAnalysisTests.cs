@@ -2137,7 +2137,9 @@ public sealed partial class LanguageAnalysisTests
             DocumentUri uri = DocumentUri.FromFileSystemPath(main);
 
             workspace.Update(main, text);
-            SourceAnalysis initial = await workspace.AnalysisOfAsync(main, CancellationToken.None)
+            await workspace.SdkIndexing;
+            await workspace.IdleAsync(main, CancellationToken.None);
+            SourceAnalysis initial = workspace.AnalysisOf(main)
                 ?? throw new AssertFailedException("Expected analysis.");
 
             async Task<string?> SummaryOf(string label)

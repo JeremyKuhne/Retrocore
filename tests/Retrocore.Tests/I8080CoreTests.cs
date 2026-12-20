@@ -552,6 +552,58 @@ public class I8080CoreTests
         (bus.Memory[0x7FFC] | (bus.Memory[0x7FFD] << 8)).Should().Be(Origin + (held ? 3 : 2), "the NOP after it runs on return");
     }
 
+    /// <summary>
+    ///  Direct <see cref="I8080Processor{TBus}.SerialOutput"/> and <see cref="I8080Processor{TBus}.InterruptEnable"/>
+    ///  properties track <c>SIM</c>, <c>EI</c>, <c>DI</c>, and <see cref="I8080Processor{TBus}.Reset"/> identically to
+    ///  <see cref="I8080Processor{TBus}.Registers"/>.
+    /// </summary>
+    [TestMethod]
+    public void DirectSerialOutputAndInterruptEnableFollowInstructionsAndReset()
+    {
+        // MVI A,$C0; SIM; MVI A,$00; SIM; MVI A,$40; SIM; MVI A,$C0; SIM; EI; DI; EI
+        (I8080Processor<Z80TestBus> cpu, _) = Create(
+            I8080Variant.I8085,
+            0x3E, 0xC0, 0x30,
+            0x3E, 0x00, 0x30,
+            0x3E, 0x40, 0x30,
+            0x3E, 0xC0, 0x30,
+            0xFB, 0xF3, 0xFB);
+
+        cpu.SerialOutput.Should().BeFalse();
+        cpu.InterruptEnable.Should().BeFalse();
+
+        cpu.StepInstruction();
+        cpu.StepInstruction();
+        cpu.SerialOutput.Should().BeTrue();
+        cpu.SerialOutput.Should().Be(cpu.Registers.SerialOutput);
+
+        cpu.StepInstruction();
+        cpu.StepInstruction();
+        cpu.SerialOutput.Should().BeTrue("SIM without SDE leaves SOD unchanged");
+
+        cpu.StepInstruction();
+        cpu.StepInstruction();
+        cpu.SerialOutput.Should().BeFalse();
+
+        cpu.StepInstruction();
+        cpu.StepInstruction();
+        cpu.SerialOutput.Should().BeTrue();
+
+        cpu.StepInstruction();
+        cpu.InterruptEnable.Should().BeTrue();
+        cpu.InterruptEnable.Should().Be(cpu.Registers.InterruptEnable);
+
+        cpu.StepInstruction();
+        cpu.InterruptEnable.Should().BeFalse();
+
+        cpu.StepInstruction();
+        cpu.InterruptEnable.Should().BeTrue();
+
+        cpu.Reset();
+        cpu.SerialOutput.Should().BeFalse();
+        cpu.InterruptEnable.Should().BeFalse();
+    }
+
     private static (I8080Processor<Z80TestBus> Cpu, Z80TestBus Bus) Create(I8080Variant variant, params byte[] code)
     {
         Z80TestBus bus = new();

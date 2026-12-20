@@ -257,6 +257,35 @@ public class M6801MicrocomputerTests
         mcu.Processor.Registers.B.Should().Be(0x55);
     }
 
+    /// <summary>
+    ///  <see cref="M6801Microcomputer{TBus, TPins}.FetchedOpcode"/> and
+    ///  <see cref="M6800Processor{TBus}.FetchedOpcode"/> match <see cref="ProcessorCycle.IsOpcodeFetch"/> on every E
+    ///  cycle.
+    /// </summary>
+    [TestMethod]
+    public void FetchedOpcodeMatchesLastCycleAcrossInstructions()
+    {
+        // LDAA #$55; STAA $80; NOP
+        (M6801Microcomputer<RamBus, M6801TestPins> mcu, _) = Create([0x86, 0x55, 0x97, 0x80, 0x01]);
+        int fetches = 0;
+        int nonFetches = 0;
+        for (int cycle = 0; cycle < 7; cycle++)
+        {
+            mcu.StepCycle();
+            bool expected = mcu.LastCycle.IsOpcodeFetch;
+            mcu.FetchedOpcode.Should().Be(expected);
+            FetchedThroughView(mcu).Should().Be(expected);
+            mcu.Processor.FetchedOpcode.Should().Be(expected);
+            if (expected) { fetches++; }
+            else { nonFetches++; }
+        }
+
+        fetches.Should().Be(3);
+        nonFetches.Should().Be(4);
+
+        static bool FetchedThroughView(IM6801View view) => view.FetchedOpcode;
+    }
+
     private static void RunUntil(M6801Microcomputer<RamBus, M6801TestPins> mcu, ushort address)
     {
         for (int index = 0; index < 2000 && mcu.Processor.Registers.PC != address; index++)

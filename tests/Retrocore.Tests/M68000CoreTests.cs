@@ -323,6 +323,39 @@ public class M68000CoreTests
         bus.Memory.AsSpan(0x7FFA, 6).ToArray().Should().Equal(0x27, 0x00, 0x00, 0x00, 0x10, 0x00);
     }
 
+    /// <summary>
+    ///  <see cref="M68000Processor{TBus}.IsSupervisor"/> tracks supervisor-to-user transitions and trap re-entry
+    ///  without constructing <see cref="M68000Processor{TBus}.Registers"/>.
+    /// </summary>
+    [TestMethod]
+    public void IsSupervisorTracksStatusTransitionsAndTraps()
+    {
+        M68000TestBus bus = new();
+        bus.Load(0x80, 0x0000, 0x2000);             // TRAP #0 vector -> $2000
+        bus.Load(0x1000, 0x027C, 0xDFFF, 0x4E40);   // ANDI #$DFFF,SR; TRAP #0
+        bus.Load(0x2000, 0x4E71, 0x4E71);           // NOP; NOP
+        M68000Processor<M68000TestBus> processor = new(bus)
+        {
+            Registers = new()
+            {
+                ProgramCounter = 0x1000,
+                SupervisorStackPointer = 0x8000,
+                UserStackPointer = 0x7000,
+                StatusRegister = SupervisorMasked
+            }
+        };
+
+        processor.IsSupervisor.Should().BeTrue();
+        RunInstruction(processor);
+        RunInstruction(processor);
+        processor.IsSupervisor.Should().BeFalse();
+        (processor.Registers.StatusRegister & 0x2000).Should().Be(0);
+
+        RunInstruction(processor);
+        processor.IsSupervisor.Should().BeTrue();
+        (processor.Registers.StatusRegister & 0x2000).Should().Be(0x2000);
+    }
+
     // Steps to the next instruction boundary, returning the clocks taken.
     private static ulong RunInstruction(M68000Processor<M68000TestBus> processor)
     {

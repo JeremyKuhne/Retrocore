@@ -188,6 +188,11 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     };
 
     /// <summary>
+    ///  Gets whether the most recently completed clock fetched an instruction opcode, without building <see cref="LastCycle"/>.
+    /// </summary>
+    public bool FetchedOpcode => _state.OpcodeFetch;
+
+    /// <summary>
     ///  Starts reset, abandoning the current instruction or wait.
     /// </summary>
     /// <remarks>

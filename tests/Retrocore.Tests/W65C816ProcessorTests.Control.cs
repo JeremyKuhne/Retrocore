@@ -135,10 +135,10 @@ public sealed partial class W65C816ProcessorTests
         }
 
         cpu.LastCycle.Address.Should().Be(0x12FFFFu);
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.Program);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.Program);
         Clock(cpu, 1);
         cpu.LastCycle.Address.Should().Be(0x120000u);
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.Program);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.Program);
         cpu.Registers.ProgramBank.Should().Be(0x12);
         cpu.Registers.ProgramCounter.Should().Be(0x5678);
         if (call)

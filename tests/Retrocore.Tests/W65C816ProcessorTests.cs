@@ -58,8 +58,8 @@ public sealed partial class W65C816ProcessorTests
                 W65C816Cycle expected = test.Cycles[index];
                 processor.StepCycle();
                 ProcessorCycle actual = processor.LastCycle;
-                W65C816BusPins pins = (W65C816BusPins)((byte)(actual.W65C816Access ?? W65C816BusAccess.None) & 7);
-                if (actual.W65C816Access?.HasFlag(W65C816BusAccess.MemoryLock) == true)
+                W65C816BusPins pins = (W65C816BusPins)((byte)processor.LastAccess & 7);
+                if (processor.LastAccess.HasFlag(W65C816BusAccess.MemoryLock))
                 {
                     pins |= W65C816BusPins.MemoryLock;
                 }
@@ -95,7 +95,7 @@ public sealed partial class W65C816ProcessorTests
                 };
 
                 bool boundary = status != ProcessorExecutionStatus.Running || index == test.Cycles.Count - 1;
-                W65C816Rwb rwb = actual.IsW65C816RwbLow ? W65C816Rwb.Write : W65C816Rwb.Read;
+                W65C816Rwb rwb = processor.LastRwbLow ? W65C816Rwb.Write : W65C816Rwb.Read;
                 BusOperation operation = expected.IsMemoryRead ? BusOperation.Read : expected.IsMemoryWrite ? BusOperation.Write : BusOperation.None;
                 if (pins != expectedPins
                     || (expected.Rwb != W65C816Rwb.NotDriven && rwb != expected.Rwb)
@@ -163,7 +163,7 @@ public sealed partial class W65C816ProcessorTests
         cpu.FetchedOpcode.Should().BeTrue();
         cpu.LastCycle.Address.Should().Be(0x12FFFFu);
         cpu.StepCycle();
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.Program);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.Program);
         cpu.LastCycle.Address.Should().Be(0x120000u);
         cpu.IsInstructionBoundary.Should().BeFalse();
         Clock(cpu, 1);
@@ -249,8 +249,8 @@ public sealed partial class W65C816ProcessorTests
         cpu.LastCycle.Address.Should().Be(Target + 1);
         cpu.LastCycle.Operation.Should().Be(BusOperation.None);
         cpu.LastCycle.IsStalled.Should().BeTrue();
-        cpu.LastCycle.IsW65C816RwbLow.Should().BeTrue();
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.MemoryLock);
+        cpu.LastRwbLow.Should().BeTrue();
+        cpu.LastAccess.Should().Be(W65C816BusAccess.MemoryLock);
         bus.Transfers.Should().Be(4);
         bus.ValueAt(Target).Should().Be(0xFF);
 

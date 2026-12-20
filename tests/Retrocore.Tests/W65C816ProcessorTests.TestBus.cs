@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.W65C816;
+
 namespace Retrocore.Tests;
 
 public sealed partial class W65C816ProcessorTests
@@ -10,7 +12,7 @@ public sealed partial class W65C816ProcessorTests
     ///  A sparse, isolated RAM image that exposes each completed bus request to its test.
     /// </summary>
     /// <param name="bytes">The bytes supplied by the test.</param>
-    private sealed class TestBus(IEnumerable<(uint Address, byte Value)> bytes) : ISignaledBus<uint, byte, W65C816BusAccess>
+    internal sealed class TestBus(IEnumerable<(uint Address, byte Value)> bytes) : ISignaledBus<uint, byte, W65C816BusAccess>
     {
         private readonly Dictionary<uint, byte> _bytes = bytes.ToDictionary(entry => entry.Address, entry => entry.Value);
 

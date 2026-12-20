@@ -111,7 +111,7 @@ public sealed partial class W65C816ProcessorTests
         Clock(cpu, 2);
         cpu.Registers.Should().Be(expected);
         cpu.LastCycle.Address.Should().Be(0x120000u);
-        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.None);
+        cpu.LastAccess.Should().Be(W65C816BusAccess.None);
         cpu.LastCycle.Operation.Should().Be(BusOperation.None);
         Clock(cpu, 2);
         cpu.Registers.ProgramCounter.Should().Be(2);

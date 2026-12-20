@@ -103,9 +103,21 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     internal bool IsInstructionBoundary => _state.NextStep == _state.StepCount && !_state.PendingBus && _state.ResetClocks == 0;
 
     /// <summary>
-    ///  Gets the last clock's bus activity, including unqualified and held cycles.
+    ///  Gets the last clock's bus activity. Only a clock that VDA or VPA qualifies, and that neither RDY nor a wait
+    ///  clock held, moves memory; the others report <see cref="BusOperation.None"/> with the address they drove.
     /// </summary>
-    internal ProcessorCycle LastCycle => new(CycleCount, _state.BusAddress, _state.BusValue, _state.Access, _state.RwbLow, _state.Stalled);
+    internal ProcessorCycle LastCycle =>
+        Cycle(CycleCount, _state.BusAddress, _state.BusValue, _state.Access, _state.RwbLow, _state.Stalled);
+
+    /// <summary>
+    ///  Gets the sideband the last clock drove, qualified or not.
+    /// </summary>
+    internal W65C816BusAccess LastAccess => _state.Access;
+
+    /// <summary>
+    ///  Gets whether the last clock drove RWB low (the write level), even if it moved nothing.
+    /// </summary>
+    internal bool LastRwbLow => _state.RwbLow;
 
     /// <summary>
     ///  Gets the current register values or sets them at a running instruction boundary.
@@ -131,6 +143,33 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
             _state.Emulation = value.Emulation;
             SetStatus(value.Status);
         }
+    }
+
+    /// <summary>
+    ///  Describes a clock from its pins: VDA or VPA qualifies a transfer, RWB gives its direction, and a held clock
+    ///  moves nothing (WDC W65C816S data sheet, §§2.24, 7.5).
+    /// </summary>
+    /// <param name="number">The one-based clock number.</param>
+    /// <param name="address">The 24-bit address driven, qualified or not.</param>
+    /// <param name="value">The data bus value.</param>
+    /// <param name="access">The asserted sideband.</param>
+    /// <param name="rwbLow">Whether RWB is low.</param>
+    /// <param name="stalled">Whether RDY or a wait clock held the clock.</param>
+    /// <returns>The cycle.</returns>
+    internal static ProcessorCycle Cycle(
+        ulong number, uint address, byte value, W65C816BusAccess access, bool rwbLow, bool stalled)
+    {
+        W65C816BusAccess qualifier = access & W65C816BusAccess.OpcodeFetch;
+        bool moved = !stalled && qualifier != W65C816BusAccess.None;
+        return new()
+        {
+            Number = number,
+            Address = address,
+            Value = value,
+            Operation = !moved ? BusOperation.None : rwbLow ? BusOperation.Write : BusOperation.Read,
+            IsOpcodeFetch = moved && !rwbLow && qualifier == W65C816BusAccess.OpcodeFetch,
+            IsStalled = stalled
+        };
     }
 
     private bool AccumulatorIsByte => (_state.P & Accumulator8) != 0;

@@ -20,7 +20,8 @@ namespace Retrocore.Hosting;
 ///   A step is the processor's: an instruction, the RESET, LOAD or interrupt sequence, one pass of the idle state, or
 ///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP, ST
 ///   and its flag byte STF; the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad,
-///   the console's only RAM until the memory expansion and RAM-bearing cartridges come. A launch runs the RESET
+///   the console's own RAM: source debugging maps a program to one memory area, and the memory expansion and
+///   Mini Memory's RAM, which the memory view can change, are not it yet. A launch runs the RESET
 ///   sequence, so a program loaded then runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
 ///  </para>
 /// </remarks>
@@ -208,29 +209,18 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override string? Trap(uint address) => null;
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The bytes go in the scratchpad or, with Mini Memory in, its RAM.
-    ///  </para>
-    /// </remarks>
     /// <exception cref="ArgumentException">
-    ///  The bytes don't fit in the scratchpad, <c>&gt;8300</c>-<c>&gt;83FF</c>, or Mini Memory's RAM,
-    ///  <c>&gt;7000</c>-<c>&gt;7FFF</c>.
+    ///  The bytes don't fit in the scratchpad, <c>&gt;8300</c>-<c>&gt;83FF</c>.
     /// </exception>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (bytes.IsEmpty) { return; }
         int end = address + bytes.Length;
-        bool scratchpad = address >= ScratchpadStart && end <= ScratchpadStart + Ti99Bus.RamSize;
-        bool cartridgeRam = _machine.Cartridge is { Ram.IsEmpty: false } cartridge
-            && address >= CartridgeRamStart
-            && end <= CartridgeRamStart + cartridge.Ram.Length;
-
-        if (!scratchpad && !cartridgeRam)
+        if (address < ScratchpadStart || end > ScratchpadStart + Ti99Bus.RamSize)
         {
             throw new ArgumentException(
-                "A program goes in the scratchpad, >8300->83FF, the console's only RAM, or Mini Memory's RAM, "
-                    + $">7000->7FFF; its {bytes.Length} bytes at >{address:X4} don't fit.");
+                "A program goes in the scratchpad, >8300->83FF; its "
+                    + $"{bytes.Length} bytes at >{address:X4} don't fit.");
         }
 
         for (int index = 0; index < bytes.Length; index++)
@@ -324,7 +314,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "cartridge",
             "Cartridge",
             CartridgeText(_machine.Cartridge),
-            "The launch's cartridge (from >6000) and cartridgeGroms (from G>6000) images."),
+            "The launch's cartridge (a .rpk, or its ROM from >6000) and cartridgeGroms (from G>6000) images; Mini "
+                + "Memory's RAM is at >7000."),
         new(
             "cassette",
             "Cassette",
@@ -332,7 +323,13 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "The recorders CS1 and CS2, with .wav tapes from the launch's cassette1 and cassette2 options or put in "
                 + "from Retro Devices: PLAY goes down when the console reads the tape input with the motor running.",
             [_machine.Cs1Drive.Id, _machine.Cs2Drive.Id]),
-        new("memory", "Memory", "256 bytes of RAM, 16 KB of video RAM", "The scratchpad repeats through >8000->83FF."),
+        new(
+            "memory",
+            "Memory",
+            _machine.Cartridge is { Ram.IsEmpty: false } ram
+                ? $"256 bytes of RAM, {ram.Ram.Length / 1024}K of cartridge RAM, 16 KB of video RAM"
+                : "256 bytes of RAM, 16 KB of video RAM",
+            "The scratchpad repeats through >8000->83FF; Mini Memory's RAM is at >7000->7FFF."),
         new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
         new(
             "sound",

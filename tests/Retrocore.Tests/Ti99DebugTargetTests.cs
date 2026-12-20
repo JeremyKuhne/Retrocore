@@ -414,11 +414,12 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, of the standard or paged board, which holds its own
-    ///  GROMs, so <c>cartridgeGroms</c> is refused beside it, as is a package given as <c>cartridgeGroms</c>; a
-    ///  package the launch can't read is refused with its path, as is an image too large for its space. A paged
+    ///  A launch's <c>cartridge</c> may be a <c>.rpk</c> package, of the standard, paged or Mini Memory board, which
+    ///  holds its own GROMs, so <c>cartridgeGroms</c> is refused beside it, as is a package given as
+    ///  <c>cartridgeGroms</c>; a package the launch can't read is refused with its path, as is an image too large for
+    ///  its space. A paged
     ///  board's bank shows in the hardware view and follows the program's writes; Mini Memory's RAM is a region the
-    ///  debugger loads into.
+    ///  memory view can change.
     /// </summary>
     [TestMethod]
     public void LaunchesACartridgePackage()
@@ -490,8 +491,12 @@ public class Ti99DebugTargetTests
             {
                 target.Hardware()[2].Value.Should().Be("ROM (1K), RAM (4K)");
                 target.Regions.Single(region => region.Name == "Cartridge RAM").Start.Should().Be(0x7000);
-                target.Load(0x7000, [0x12, 0x34]);
-                target.Peek(0x7001).Should().Be(0x34, "the debugger loads into Mini Memory's RAM");
+                target.Hardware()[4].Value.Should().Be("256 bytes of RAM, 4K of cartridge RAM, 16 KB of video RAM");
+                target.CanPoke(0x7001).Should().BeTrue();
+                target.Poke(0x7001, 0x34);
+                target.Peek(0x7001).Should().Be(0x34, "the memory view changes Mini Memory's RAM");
+                Action load = () => target.Load(0x7000, [0x12]);
+                load.Should().Throw<ArgumentException>("a program loads into the scratchpad only");
             }
 
             string mbx = Path.Join(folder, "mbx.rpk");

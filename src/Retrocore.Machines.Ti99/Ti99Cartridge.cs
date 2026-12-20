@@ -172,7 +172,7 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
 
     /// <summary>
     ///  Gets the RAM on Mini Memory's board, from <c>&gt;7000</c>, which the program changes; empty on the other
-    ///  boards. A host keeps it as the battery does, from one launch to the next.
+    ///  boards. A power cycle keeps it, as the battery does.
     /// </summary>
     public Memory<byte> Ram => _ram;
 

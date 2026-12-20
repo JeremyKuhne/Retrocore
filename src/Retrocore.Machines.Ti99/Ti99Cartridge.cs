@@ -131,9 +131,9 @@ public sealed class Ti99Cartridge : ITi99CartridgeRom
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   It starts at the first bank. The Tech Pages don't say which bank the board's latch holds at power-on or
-    ///   whether RESET sets it, so that is this model's reading; the bank stays as it is when the console is switched
-    ///   off and on.
+    ///   It starts at the first bank, and <see cref="Ti99Machine.PowerOn"/> sets it there again, since the cartridge
+    ///   is switched off and on with the console. The Tech Pages don't say which bank the board's latch holds at
+    ///   power-on, so the first is this model's reading.
     ///  </para>
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The board has no such bank.</exception>

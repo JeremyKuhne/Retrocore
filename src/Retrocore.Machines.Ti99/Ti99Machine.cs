@@ -146,12 +146,13 @@ public sealed class Ti99Machine
 
     /// <summary>
     ///  Switches the console off and on, as far as this model goes: RESET reaches the processor, the TMS 9901 and the
-    ///  video display processor, the scratchpad is cleared and the sound chip silenced. The console has no reset
-    ///  button. The video display processor's memory, the GROMs' addresses, the tone periods and a pending LOAD are
-    ///  left as they were.
+    ///  video display processor, the scratchpad is cleared, the sound chip silenced and a paged cartridge back in its
+    ///  first bank. The console has no reset button. The video display processor's memory, the GROMs' addresses, the
+    ///  tone periods and a pending LOAD are left as they were.
     /// </summary>
     public void PowerOn()
     {
+        Cartridge?.Bank = 0;
         Console.Typing.Clear();
         Console.Bus.Ram.Clear();
         Console.Bus.Sound.SetAllAttenuations(0x0F);

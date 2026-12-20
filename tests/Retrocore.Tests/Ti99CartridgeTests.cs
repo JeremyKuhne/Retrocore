@@ -116,6 +116,8 @@ public class Ti99CartridgeTests
         ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.None, "the first bank is empty");
         bus.Write(0x6002, Tms9900BusAccess.None, 0);
         ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.Rom, "the second bank answers");
+        machine.PowerOn();
+        machine.Cartridge?.Bank.Should().Be(0, "the board comes up in its first bank at power-on");
 
         machine.Insert(cartridge: null);
         bus.Peek(0x6000).Should().Be(0xFF);

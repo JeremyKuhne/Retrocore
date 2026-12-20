@@ -723,9 +723,11 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
                 break;
             case 0xC:
                 Cia1.Write((byte)address, value);
+                UpdateInputs();
                 break;
             case 0xD:
                 Cia2.Write((byte)address, value);
+                UpdateInputs();
                 break;
             case 0xE:
                 Cartridge?.WriteIo1(address, value);
@@ -736,8 +738,6 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory
                 FollowCartridge();
                 break;
         }
-
-        UpdateInputs();
     }
 
     /// <summary>

@@ -49,8 +49,6 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     /// </summary>
     public const int DefaultInstructionClocks = 1024;
 
-    private const ushort SupervisorBit = 0x2000;
-
     private static readonly string[] s_memoryAreas = Enum.GetNames<LisaMemoryArea>();
 
     private ulong _clock;
@@ -304,7 +302,7 @@ public sealed class LisaMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     public LisaMemoryArea Area(uint address) => Bus.Area(address, Supervisor, write: false);
 
     // Whether the 68000 is in supervisor mode, whose accesses the MMU translates in context 0.
-    private bool Supervisor => (Processor.Registers.StatusRegister & SupervisorBit) != 0;
+    private bool Supervisor => Processor.IsSupervisor;
 
     /// <inheritdoc/>
     string IMachine.Id => "lisa";

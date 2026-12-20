@@ -129,7 +129,7 @@ public sealed partial class Trs80Model100Machine
         if (!IsPoweredOff) { Processor.StepCycle(); }
         Bus.Tick(IsPoweredOff);
         ElapsedCycles++;
-        Bus.Cassette.Tick(Bus.CassetteMotor && !IsPoweredOff, Processor.Registers.SerialOutput);
+        Bus.Cassette.Tick(Bus.CassetteMotor && !IsPoweredOff, Processor.SerialOutput);
         I8080Signals signals = Processor.Signals;
         I8080Signals next = Bus.Clock.TimingPulse ? signals | I8080Signals.Restart75 : signals & ~I8080Signals.Restart75;
         next = Bus.Cassette.SerialInput ? next | I8080Signals.SerialInput : next & ~I8080Signals.SerialInput;

@@ -103,6 +103,7 @@ public sealed class LisaVideo : IVideoSource
     private readonly int _interruptState;
 
     private ulong _clock;
+    private ulong _nextInterruptState;
     private bool _interruptEnabled;
     private ulong _scans;
 
@@ -203,6 +204,10 @@ public sealed class LisaVideo : IVideoSource
                 break;
             }
         }
+
+        _nextInterruptState = _interruptState < 0
+            ? ulong.MaxValue
+            : _interruptState == 0 ? (ulong)_signals.Length : (ulong)_interruptState;
 
         Reset();
     }
@@ -336,15 +341,9 @@ public sealed class LisaVideo : IVideoSource
     public void RunTo(ulong clocks)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(clocks, _clock);
-        ulong from = _clock / ClocksPerState;
         ulong to = clocks / ClocksPerState;
         _clock = clocks;
-        if (to == from || _interruptState < 0) { return; }
-
-        // The first state after `from` that requests the interrupt.
-        ulong length = (ulong)_signals.Length;
-        ulong next = from + 1 + (((ulong)_interruptState + length - ((from + 1) % length)) % length);
-        if (next > to) { return; }
+        if (to < _nextInterruptState) { return; }
 
         // The beam has left the picture.
         for (int i = 0; i < _shown.Length; i++)
@@ -354,6 +353,11 @@ public sealed class LisaVideo : IVideoSource
 
         _scans++;
         if (_interruptEnabled) { InterruptRequest = true; }
+
+        ulong length = (ulong)_signals.Length;
+        _nextInterruptState = to < _nextInterruptState + length
+            ? _nextInterruptState + length
+            : to + 1 + (((ulong)_interruptState + length - ((to + 1) % length)) % length);
     }
 
     /// <inheritdoc/>

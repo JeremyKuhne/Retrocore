@@ -502,6 +502,36 @@ public class C64MachineTests
         machine.Bus.Peek(0xD41A).Should().Be((byte)y);
     }
 
+    /// <summary>
+    ///  Writing CIA 1 and CIA 2 registers refreshes keyboard matrix and IEC serial line inputs immediately, even when
+    ///  interleaved with VIC-II, SID, and Colour RAM writes.
+    /// </summary>
+    [TestMethod]
+    public void CiaPortWritesRefreshKeyboardAndSerialInputsImmediately()
+    {
+        C64Machine machine = LoopingMachine();
+        machine.Bus.Keyboard.Set(CommodoreKey.R, pressed: true);
+
+        // Interleave VIC, SID, and Colour RAM writes before selecting CIA 1 column 2 (R is column 2, row 1).
+        machine.Bus.Write(0xD020, 0x06);
+        machine.Bus.Write(0xD400, 0x10);
+        machine.Bus.Write(0xD800, 0x01);
+        machine.Bus.Write(0xDC02, 0xFF);
+        machine.Bus.Write(0xDC03, 0x00);
+        machine.Bus.Write(0xDC00, 0xFB);
+        machine.Bus.Cia1.PortBInput.Should().Be(0xFD, "CIA 1 write refreshes keyboard row inputs immediately");
+
+        machine.Bus.Write(0xDC00, 0xFF);
+        machine.Bus.Cia1.PortBInput.Should().Be(0xFF, "deselecting the column releases the row immediately");
+
+        // CIA 2 PA5=1 pulls IEC DATA low -> reflected back on PA7 as 0 (and 0x80 when PA5=0 releases DATA high).
+        machine.Bus.Write(0xDD02, 0x3F);
+        machine.Bus.Write(0xDD00, 0x20);
+        (machine.Bus.Cia2.PortAInput & 0x80).Should().Be(0, "CIA 2 write updates IEC serial lines immediately");
+        machine.Bus.Write(0xDD00, 0x00);
+        (machine.Bus.Cia2.PortAInput & 0x80).Should().Be(0x80);
+    }
+
     // The kernal's unshifted PETSCII for each key.
     private static byte Petscii(CommodoreKey key) => key switch
     {

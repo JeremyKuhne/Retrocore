@@ -479,6 +479,96 @@ public class BbcMachineTests
         transparent.Should().Be(0);
     }
 
+    /// <summary>
+    ///  Unscanned rendering clears any prior caller pixel contents outside the beam's reach to opaque black, renders
+    ///  Mode 7 teletext identically to beam-scanned output under both slow and fast 6845 clocks (including unaligned
+    ///  caller spans) without allocating a 1.62 MB LOH buffer, and allocates zero bytes for scanned rendering.
+    /// </summary>
+    [TestMethod]
+    public void UnscannedFrameClearsPriorBytesAndAvoidsLargeObjectAllocation()
+    {
+        byte[] ram = new byte[0x8000];
+        ram[0x7C00] = 0x01;                                 // Teletext alpha red
+        ram[0x7C01] = (byte)'A';
+        ram[0x7C02] = 0x02;                                 // Teletext alpha green
+        ram[0x7C03] = (byte)'B';
+
+        byte[] rom = new byte[960];
+        rom.AsSpan(((byte)'A' - 32) * 10, 10).Fill(0x10);   // leftmost glyph column only
+        rom.AsSpan(((byte)'B' - 32) * 10, 10).Fill(0x01);   // rightmost glyph column only
+
+        BbcVideo video = new(ram, rom);
+        video.Write(0, 0x4B);                               // Mode 7 teletext, 1 MHz 6845
+        ReadOnlySpan<(byte Register, byte Value)> registers =
+        [
+            (0, 63), (1, 40), (2, 51), (3, 0x24),
+            (4, 10), (6, 4), (7, 8), (9, 18),               // short vertical total leaves bottom rows undrawn
+            (12, 0x28), (13, 0x00)                          // Mode 7 start address -> $7C00
+        ];
+
+        foreach ((byte register, byte value) in registers)
+        {
+            video.Crtc.Write(0, register);
+            video.Crtc.Write(1, value);
+        }
+
+        for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 2; cycle++)
+        {
+            video.Tick((cycle & 1) != 0);
+        }
+
+        int byteLength = BbcVideo.FrameWidth * BbcVideo.FrameHeight * 4;
+        byte[] scannedFrame = new byte[byteLength];
+        video.Render(scannedFrame, scanned: true);
+
+        byte[] pixels = new byte[byteLength];
+        Array.Fill(pixels, (byte)0xAA);
+        video.Render(pixels, scanned: false);
+
+        // Undrawn bottom row must be cleared to opaque black [0, 0, 0, 0xFF], and active rows must show red/green glyphs.
+        int lastRow = (BbcVideo.FrameHeight - 1) * BbcVideo.FrameWidth * 4;
+        pixels.AsSpan(lastRow, 4).ToArray().Should().Equal(0x00, 0x00, 0x00, 0xFF);
+        CountColour(pixels, 0xFF, 0x00, 0x00).Should().BeGreaterThan(0);
+        CountColour(pixels, 0x00, 0xFF, 0x00).Should().BeGreaterThan(0);
+        pixels.Should().Equal(scannedFrame);
+
+        byte[] unalignedBacking = new byte[byteLength + 1];
+        Span<byte> unaligned = unalignedBacking.AsSpan(1, byteLength);
+        unaligned.Fill(0xAA);
+        video.Render(unaligned, scanned: false);
+        unaligned.ToArray().Should().Equal(scannedFrame);
+
+        void RenderScanned() => video.Render(pixels, scanned: true);
+        void RenderDirect() => video.Render(pixels, scanned: false);
+
+        RenderScanned();
+        Allocations.During(RenderScanned).Should().Be(0);
+
+        RenderDirect();
+        Allocations.During(RenderDirect).Should().BeLessThan(1024, "only tiny CRTC/teletext clones allocate, never a 1.62 MB LOH frame");
+
+        // Exercise FastClock (width = 8, shift = 1) teletext path with 2 MHz horizontal CRTC timing.
+        video.Write(0, 0x5B);
+        foreach ((byte register, byte value) in (ReadOnlySpan<(byte, byte)>)[(0, 127), (1, 80), (2, 98), (3, 0x28)])
+        {
+            video.Crtc.Write(0, register);
+            video.Crtc.Write(1, value);
+        }
+
+        for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 2; cycle++)
+        {
+            video.Tick((cycle & 1) != 0);
+        }
+
+        video.Render(scannedFrame, scanned: true);
+        Array.Fill(pixels, (byte)0xAA);
+        video.Render(pixels, scanned: false);
+        pixels.AsSpan(lastRow, 4).ToArray().Should().Equal(0x00, 0x00, 0x00, 0xFF);
+        CountColour(pixels, 0xFF, 0x00, 0x00).Should().BeGreaterThan(0);
+        CountColour(pixels, 0x00, 0xFF, 0x00).Should().BeGreaterThan(0);
+        pixels.Should().Equal(scannedFrame);
+    }
+
     // The first column with a lit pixel, scanning the frame.
     private static int LeftmostLit(byte[] frame)
     {

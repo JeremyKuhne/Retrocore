@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Trs80Model100;
 
 namespace Retrocore.Tests;
 
@@ -400,5 +401,41 @@ public sealed class Model100ChipTests
         uart.Receive(0x33);
         (uart.Status & Uart6402.OverrunError).Should().Be(0);
         uart.ReadData().Should().Be(0x33);
+    }
+
+    /// <summary>
+    ///  When the TPDD drive is disconnected or the line is closed, <see cref="Trs80Model100Serial.Tick"/> clears both
+    ///  queued drive bytes and <see cref="Trs80Model100Serial.DriveWait"/> once, then runs idle ticks with zero
+    ///  allocations.
+    /// </summary>
+    [TestMethod]
+    public void IdleSerialTickClearsPendingDriveQueueAndWaitOnce()
+    {
+        Pio8155 pio = new();
+        Trs80Model100Serial serial = new(pio)
+        {
+            FromDriveQueue = [0x41, 0x42],
+            DriveWait = 25
+        };
+
+        serial.Tick(poweredOff: false);
+        serial.FromDriveQueue.Should().BeEmpty();
+        serial.DriveWait.Should().Be(0);
+
+        // Even when the queue is already empty, a non-zero DriveWait is cleared on disconnect/idle.
+        serial.DriveWait = 12;
+        serial.Tick(poweredOff: false);
+        serial.DriveWait.Should().Be(0);
+
+        void IdleTicks()
+        {
+            for (int cycle = 0; cycle < 64; cycle++)
+            {
+                serial.Tick(poweredOff: false);
+            }
+        }
+
+        IdleTicks();
+        Allocations.During(IdleTicks).Should().Be(0);
     }
 }

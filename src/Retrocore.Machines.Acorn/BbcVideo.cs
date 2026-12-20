@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.Acorn;
 
@@ -59,14 +61,20 @@ public sealed class BbcVideo : IVideoSource
     // The control register's bit for each character of the cursor, from the 6845's cursor output: segment 0 (bit 7)
     // the first, segment 1 (bit 6) the second, and segment 2 (bit 5) the third and fourth.
     private static readonly int[] s_cursorSegments = [0x80, 0x40, 0x20, 0x20];
+    private static readonly uint[] s_rgbaColours = CreateRgbaColours();
 
     private readonly byte[] _ram;
     private readonly int _ramMask;
-    private readonly byte[] _scanned = new byte[FrameWidth * FrameHeight * 4];
+    private readonly uint[] _scanned = new uint[FrameWidth * FrameHeight];
     private readonly byte[] _palette = new byte[16];
     private readonly byte[] _colours = new byte[16];
     private BbcTeletext _teletext;
     private BbcBeam _beam;
+
+    /// <summary>
+    ///  Gets opaque black packed for native <see cref="uint"/> RGBA writes.
+    /// </summary>
+    internal static uint BlackRgba => s_rgbaColours[0];
 
     /// <summary>
     ///  Creates the video.
@@ -78,8 +86,7 @@ public sealed class BbcVideo : IVideoSource
         _ram = ram;
         _ramMask = ram.Length - 1;
         _teletext = new(characters);
-        _beam = new() { Pixels = _scanned };
-        for (int index = 0; index < _scanned.Length; index += 4) { _scanned[index + 3] = 0xFF; }
+        _scanned.AsSpan().Fill(BlackRgba);
         for (int index = 0; index < 16; index++) { _colours[index] = 7; }
     }
 
@@ -164,17 +171,17 @@ public sealed class BbcVideo : IVideoSource
 
         if (scanned)
         {
-            _scanned.CopyTo(pixels);
+            MemoryMarshal.AsBytes(_scanned.AsSpan()).CopyTo(pixels);
             return;
         }
 
         // Draw a whole frame, both fields if interlaced, from copies of the 6845 and the teletext chip.
         // Opaque black where the beam does not reach, as the scanned frame starts.
-        byte[] frame = new byte[_scanned.Length];
-        for (int index = 3; index < frame.Length; index += 4) { frame[index] = 0xFF; }
+        Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
+        output.Fill(BlackRgba);
         Crtc6845 crtc = Crtc.Clone();
         BbcTeletext teletext = _teletext.Clone();
-        BbcBeam beam = new() { Pixels = frame };
+        BbcBeam beam = default;
         int fields = 0;
         bool sync = crtc.VerticalSync;
         for (int cycle = 0; cycle < BbcTiming.CyclesPerFrame * 3 && fields < 3; cycle++)
@@ -182,12 +189,10 @@ public sealed class BbcVideo : IVideoSource
             beam.Cycle++;
             if (!FastClock && (cycle & 1) == 0) { continue; }
             crtc.Tick();
-            Draw(ref beam, crtc, teletext);
+            Draw(ref beam, output, crtc, teletext);
             if (crtc.VerticalSync && !sync) { fields++; }
             sync = crtc.VerticalSync;
         }
-
-        frame.CopyTo(pixels);
     }
 
     /// <summary>
@@ -196,7 +201,7 @@ public sealed class BbcVideo : IVideoSource
     /// <returns>704×576 RGBA.</returns>
     public byte[] RenderBitmap()
     {
-        byte[] pixels = new byte[_scanned.Length];
+        byte[] pixels = new byte[FrameWidth * FrameHeight * 4];
         Render(pixels, scanned: true);
         return pixels;
     }
@@ -234,18 +239,18 @@ public sealed class BbcVideo : IVideoSource
         _beam.Cycle++;
         if (!FastClock && !phase) { return false; }
         Crtc.Tick();
-        Draw(ref _beam, Crtc, _teletext);
+        Draw(ref _beam, _scanned, Crtc, _teletext);
         return true;
     }
 
-    private void Draw(ref BbcBeam beam, Crtc6845 crtc, BbcTeletext teletext)
+    private void Draw(ref BbcBeam beam, Span<uint> frame, Crtc6845 crtc, BbcTeletext teletext)
     {
         bool horizontal = crtc.HorizontalSync;
         if (horizontal && !beam.HorizontalSync)
         {
             beam.Cycle = 0;
             beam.Line++;
-            beam.Clear();
+            beam.Clear(frame);
         }
 
         beam.HorizontalSync = horizontal;
@@ -285,20 +290,26 @@ public sealed class BbcVideo : IVideoSource
 
         int width = FastClock ? 8 : 16;
         int x = (beam.Cycle - FirstCycle) * 8;
-        Span<byte> row = beam.Row(x, width);
+        Span<uint> row = beam.Row(frame, x, width);
 
         if (Teletext)
         {
             int code = display ? _ram[ScreenAddress(address, line)] & 0x7F : 0x40;
             ushort dots = teletext.Character(code, (line & 1) != 0);
-            int foreground = teletext.Foreground ^ (cursor ? 7 : 0);
-            int background = teletext.Background ^ (cursor ? 7 : 0);
             if (row.IsEmpty) { return; }
+            if (!display)
+            {
+                row.Fill(BlackRgba);
+                return;
+            }
+
+            uint foreground = s_rgbaColours[(teletext.Foreground ^ (cursor ? 7 : 0)) & 7];
+            uint background = s_rgbaColours[(teletext.Background ^ (cursor ? 7 : 0)) & 7];
+            int shift = FastClock ? 1 : 2;
             for (int pixel = 0; pixel < width; pixel++)
             {
-                int half = 11 - (pixel * 12 / width);
-                int colour = !display ? 0 : (dots & (1 << half)) != 0 ? foreground : background;
-                Put(row, pixel, colour);
+                int half = 11 - ((pixel * 3) >> shift);
+                row[pixel] = (dots & (1 << half)) != 0 ? foreground : background;
             }
 
             return;
@@ -307,7 +318,7 @@ public sealed class BbcVideo : IVideoSource
         if (row.IsEmpty) { return; }
         if (!display)
         {
-            for (int pixel = 0; pixel < width; pixel++) { Put(row, pixel, 0); }
+            row.Fill(BlackRgba);
             return;
         }
 
@@ -315,6 +326,7 @@ public sealed class BbcVideo : IVideoSource
 
         // A pixel lasts 8, 4, 2 or 1 of the frame's 16 MHz pixels at 2, 4, 8 or 16 MHz.
         int span = 8 >> ((Control >> 2) & 3);
+        uint[] rgbaColours = s_rgbaColours;
         for (int pixel = 0; pixel < width; pixel += span)
         {
             int colour = data < 0
@@ -322,17 +334,25 @@ public sealed class BbcVideo : IVideoSource
                 : _colours[((data >> 4) & 8) | ((data >> 3) & 4) | ((data >> 2) & 2) | ((data >> 1) & 1)];
 
             if (cursor) { colour ^= 7; }
-            for (int dot = 0; dot < span && pixel + dot < width; dot++) { Put(row, pixel + dot, colour); }
+            uint rgba = rgbaColours[colour & 7];
+            int count = Math.Min(span, width - pixel);
+            row.Slice(pixel, count).Fill(rgba);
             if (data >= 0) { data = ((data << 1) | 1) & 0xFF; }
         }
     }
 
-    private static void Put(Span<byte> row, int pixel, int colour)
+    private static uint[] CreateRgbaColours()
     {
-        int offset = pixel * 4;
-        row[offset] = (colour & 1) != 0 ? (byte)0xFF : (byte)0;
-        row[offset + 1] = (colour & 2) != 0 ? (byte)0xFF : (byte)0;
-        row[offset + 2] = (colour & 4) != 0 ? (byte)0xFF : (byte)0;
-        row[offset + 3] = 0xFF;
+        uint[] colours = new uint[8];
+        for (int colour = 0; colour < colours.Length; colour++)
+        {
+            uint red = (colour & 1) != 0 ? 0xFFu : 0u;
+            uint green = (colour & 2) != 0 ? 0xFFu : 0u;
+            uint blue = (colour & 4) != 0 ? 0xFFu : 0u;
+            uint rgba = (red << 24) | (green << 16) | (blue << 8) | 0xFFu;
+            colours[colour] = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(rgba) : rgba;
+        }
+
+        return colours;
     }
 }

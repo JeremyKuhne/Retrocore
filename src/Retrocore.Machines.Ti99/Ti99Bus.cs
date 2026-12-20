@@ -152,6 +152,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
 
     private readonly byte[] _rom = new byte[RomSize];
     private readonly byte[] _ram = new byte[RamSize];
+    private Tmc0430[] _groms = [];
 
     /// <summary>
     ///  Creates the bus.
@@ -198,7 +199,15 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     /// <summary>
     ///  Gets or sets the GROMs on the GROM lines, which all see every GROM access.
     /// </summary>
-    public IReadOnlyList<Tmc0430> Groms { get; set; }
+    public IReadOnlyList<Tmc0430> Groms
+    {
+        get => _groms;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _groms = value as Tmc0430[] ?? [.. value];
+        }
+    }
 
     /// <summary>
     ///  Gets or sets the cartridge's memory at <c>&gt;6000</c>-<c>&gt;7FFF</c>, or null for none.
@@ -408,7 +417,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
                 break;
             default:
                 // >9800->9FFF: GS with M1 low is a write whatever A5 is.
-                foreach (Tmc0430 grom in Groms)
+                foreach (Tmc0430 grom in _groms)
                 {
                     if (modeHigh)
                     {
@@ -429,7 +438,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     private byte ReadGromData()
     {
         byte? value = null;
-        foreach (Tmc0430 grom in Groms)
+        foreach (Tmc0430 grom in _groms)
         {
             value = grom.ReadData() ?? value;
         }
@@ -442,7 +451,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         // Every GROM drives the address, all with the same value, and each one's counter shifts.
         byte value = OpenBus;
         bool first = true;
-        foreach (Tmc0430 grom in Groms)
+        foreach (Tmc0430 grom in _groms)
         {
             byte read = grom.ReadAddress();
             if (first)

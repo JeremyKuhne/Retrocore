@@ -68,7 +68,7 @@ public sealed class Osi400M6800Machine : Osi400Machine
         for (int index = 0; index < maximumCycles; index++)
         {
             StepCycle();
-            started |= Processor.LastCycle.IsOpcodeFetch || !Processor.IsInstructionBoundary;
+            started |= Processor.FetchedOpcode || !Processor.IsInstructionBoundary;
             interrupt |= Processor.IsTakingInterrupt;
             reset |= Processor.IsResetting;
             if (Processor.IsWaiting)

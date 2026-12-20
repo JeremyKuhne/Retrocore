@@ -342,4 +342,43 @@ public class Ti99BusTests
         (toVideo - toScratchpad).Should().Be(2 * Ti99Bus.MultiplexedWaitClocks);
         bus.Ram[0x20].Should().Be(0x40);
     }
+
+    /// <summary>
+    ///  GROM address and data reads and writes allocate zero managed bytes whether <see cref="Ti99Bus.Groms"/> is
+    ///  assigned an array or a non-array <see cref="IReadOnlyList{T}"/>.
+    /// </summary>
+    [TestMethod]
+    public void GromAccessesAllocateNothingAcrossArrayAndList()
+    {
+        Tmc0430 grom0 = Grom(0);
+        Tmc0430 grom1 = Grom(1);
+        Ti99Bus bus = Bus(grom0, grom1);
+
+        void AccessGroms()
+        {
+            _ = bus.Write(0x9C02, Tms9900BusAccess.None, 0x2000);
+            _ = bus.Write(0x9C02, Tms9900BusAccess.None, 0x1000);
+            _ = bus.Write(0x9800, Tms9900BusAccess.None, 0x0000);
+            _ = bus.Read(0x9800, Tms9900BusAccess.None, out _);
+            _ = bus.Read(0x9802, Tms9900BusAccess.None, out _);
+            _ = bus.Read(0x9802, Tms9900BusAccess.None, out _);
+        }
+
+        AccessGroms();
+        Allocations.During(AccessGroms).Should().Be(0);
+
+        List<Tmc0430> list = [grom0];
+        bus.Groms = list;
+        Write(bus, 0x9C02, 0x2000);
+        Write(bus, 0x9C02, 0x1000);
+        Read(bus, 0x9800).Value.Should().Be(0xFFFF, "GROM 1 is not on the bus");
+
+        bus.Groms = [.. list, grom1];
+        Write(bus, 0x9C02, 0x2000);
+        Write(bus, 0x9C02, 0x1000);
+        Read(bus, 0x9800).Value.Should().Be((ushort)(((0x10 + 0x40) << 8) | 0xFF));
+
+        AccessGroms();
+        Allocations.During(AccessGroms).Should().Be(0);
+    }
 }

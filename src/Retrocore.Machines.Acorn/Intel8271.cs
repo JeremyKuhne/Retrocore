@@ -84,6 +84,7 @@ public sealed class Intel8271
     private byte _outputPort;
     private long _time;
     private long _idleSince;
+    private long _unloadAt = long.MaxValue;
     private IEnumerator<int>? _operation;
 
     // What a write or format has put on the disk so far, kept when a reset or a disk change cuts the command off: the
@@ -201,6 +202,7 @@ public sealed class Intel8271
         IsWriting = false;
         DataRequest = false;
         _idleSince = _time;
+        UpdateUnloadTime();
         _result = NotReady;
         _phase = ResultPhase;
         InterruptRequest = true;
@@ -339,9 +341,7 @@ public sealed class Intel8271
         }
 
         // An idle head unloads at its count of index pulses, at least one, counted from when it went idle.
-        if (HeadLoaded
-            && _indexCount != 15
-            && (_time / RevolutionCycles) - (_idleSince / RevolutionCycles) >= Math.Max(1, (int)_indexCount))
+        if (HeadLoaded && _time >= _unloadAt)
         {
             HeadLoaded = false;
         }
@@ -411,6 +411,7 @@ public sealed class Intel8271
         IsWriting = false;
         DataRequest = false;
         _idleSince = _time;
+        UpdateUnloadTime();
         _phase = ResultPhase;
         InterruptRequest = true;
     }
@@ -438,6 +439,7 @@ public sealed class Intel8271
                 _settle = _command[3];
                 _indexCount = (byte)(_command[4] >> 4);
                 _headLoad = (byte)(_command[4] & 0x0F);
+                UpdateUnloadTime();
                 break;
             case 0x10 or 0x18:
                 int drive = (_command[1] >> 3) & 1;
@@ -499,8 +501,16 @@ public sealed class Intel8271
                 _outputPort = (byte)(value & 0x3F);
                 HeadLoaded = (value & 0x08) != 0;
                 _idleSince = _time;
+                UpdateUnloadTime();
                 break;
         }
+    }
+
+    private void UpdateUnloadTime()
+    {
+        _unloadAt = _indexCount == 15
+            ? long.MaxValue
+            : ((_idleSince / RevolutionCycles) + Math.Max(1, (int)_indexCount)) * RevolutionCycles;
     }
 
     // Loads the head, then steps to a track; _ready says whether the drive is ready.

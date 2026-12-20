@@ -274,11 +274,14 @@ public sealed class Ti99Machine
     }
 
     // The I/O port's space, the speech module's included, is unknown: a card's contents are its own, and a peek doesn't
-    // reach it (Ti99Bus.Peek). The cartridge's is ROM when a cartridge with ROM is in, whose peek reads it, and none
-    // otherwise. The sound chip, the video display processor and the GROMs are the console's devices.
+    // reach it (Ti99Bus.Peek). The cartridge's is ROM when a cartridge with ROM is in, in either bank of the paged
+    // board, whose peek reads it, and none otherwise. The sound chip, the video display processor and the GROMs are the
+    // console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
-        Ti99MemoryArea.Cartridge => Cartridge is { Rom.IsEmpty: false } ? MemoryKind.Rom : MemoryKind.None,
+        Ti99MemoryArea.Cartridge => Cartridge is { } cartridge && (!cartridge.Rom.IsEmpty || !cartridge.Rom2.IsEmpty)
+            ? MemoryKind.Rom
+            : MemoryKind.None,
         Ti99MemoryArea.Scratchpad => MemoryKind.Ram,
         Ti99MemoryArea.Rom => MemoryKind.Rom,
         Ti99MemoryArea.Sound => MemoryKind.Io,

@@ -90,7 +90,8 @@ public class Ti99CartridgeTests
 
     /// <summary>
     ///  Plugged into the console, the cartridge's ROM answers bus cycles and peeks at <c>&gt;6000</c>, as ROM in the
-    ///  memory view, and its GROMs answer beside the console's; taken out, the space is open again.
+    ///  memory view (on the paged board, the selected bank's), and its GROMs answer beside the console's; taken out,
+    ///  the space is open again.
     /// </summary>
     [TestMethod]
     public void PlugsIntoTheConsole()
@@ -110,6 +111,11 @@ public class Ti99CartridgeTests
         GromByte(bus.Groms, 0x6005).Should().Be(0x77);
         ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.Rom);
         ((IMemoryInspection)machine).KindAt(0x6002).Should().Be(MemoryKind.None, "past the ROM's image");
+
+        machine.Insert(new Ti99Cartridge([], [0x56], []));
+        ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.None, "the first bank is empty");
+        bus.Write(0x6002, Tms9900BusAccess.None, 0);
+        ((IMemoryInspection)machine).KindAt(0x6000).Should().Be(MemoryKind.Rom, "the second bank answers");
 
         machine.Insert(cartridge: null);
         bus.Peek(0x6000).Should().Be(0xFF);

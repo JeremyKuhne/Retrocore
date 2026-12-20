@@ -44,10 +44,11 @@ public class Ti99DebugTargetTests
             string[] rows = [.. target.Hardware().Select(row => row.Id)];
             rows.Should().Equal(
                 "model", "rom", "cartridge", "cassette", "memory", "video", "sound", "keyboard", "cartridgeRam");
-            target.Hardware()[8].Value.Should().Be("none");
+
             target.Hardware()[2].Value.Should().Be("none");
             target.Hardware()[3].Value.Should().Be("none");
             target.Hardware()[6].Value.Should().Be("off");
+            target.Hardware()[8].Value.Should().Be("none");
 
             target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");
             DebugFrame frame = target.Frame;

@@ -142,6 +142,9 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     public ProcessorCycle LastCycle => _cpu.LastCycle;
 
     /// <inheritdoc/>
+    public bool FetchedOpcode => _cpu.FetchedOpcode;
+
+    /// <inheritdoc/>
     public Action? Stepped { get; set; }
 
     /// <summary>
@@ -207,8 +210,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
                 return new() { Stop = StepStop.Waiting, Cycles = CycleCount - start };
             }
 
-            ProcessorCycle cycle = _cpu.LastCycle;
-            started |= cycle.IsOpcodeFetch || !_cpu.IsInstructionBoundary;
+            started |= _cpu.FetchedOpcode || !_cpu.IsInstructionBoundary;
             interrupt |= _cpu.IsTakingInterrupt;
             reset |= _cpu.IsResetting;
             if (started && _cpu.IsInstructionBoundary)

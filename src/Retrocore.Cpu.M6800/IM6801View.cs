@@ -41,6 +41,11 @@ public interface IM6801View
     ProcessorCycle LastCycle { get; }
 
     /// <summary>
+    ///  Gets a value indicating whether the processor's last bus cycle fetched an opcode.
+    /// </summary>
+    bool FetchedOpcode { get; }
+
+    /// <summary>
     ///  Gets the E cycles run.
     /// </summary>
     ulong CycleCount { get; }

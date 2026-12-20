@@ -326,6 +326,49 @@ public class ProcessorSignalTests
         cpu.Registers.ProgramCounter.Should().Be(0x3000);
     }
 
+    /// <summary>
+    ///  <see cref="Processor{TBus}.IsHeld"/> matches <see cref="ProcessorCycle.IsStalled"/> across normal, RDY-stalled
+    ///  read, and write cycles on both NMOS and CMOS variants.
+    /// </summary>
+    /// <param name="variant">The processor variant.</param>
+    [TestMethod]
+    [DataRow(ProcessorVariant.Mos6502)]
+    [DataRow(ProcessorVariant.Wdc65C02)]
+    [DataRow(ProcessorVariant.Rockwell65C02)]
+    public void IsHeldMatchesLastCycleStalledState(ProcessorVariant variant)
+    {
+        RecordingBus<ushort, byte> bus = Memory();
+        // STA $1234; LDA $1234
+        bus.Memory[0x200] = 0x8D;
+        bus.Memory[0x201] = 0x34;
+        bus.Memory[0x202] = 0x12;
+        bus.Memory[0x203] = 0xAD;
+        bus.Memory[0x204] = 0x34;
+        bus.Memory[0x205] = 0x12;
+        Processor<RecordingBus<ushort, byte>> cpu = Create(bus, variant);
+        cpu.IsHeld.Should().BeFalse();
+
+        // Step 3 is STA's write cycle (NMOS ignores RDY on writes; CMOS stalls); step 5 hits LDA's read cycles.
+        bool sawHeldRead = false;
+        bool sawHeldWrite = false;
+        for (int step = 0; step < 12; step++)
+        {
+            cpu.Signals = step is 3 or 5 ? ProcessorSignals.ReadStall : ProcessorSignals.None;
+            cpu.StepCycle();
+            ProcessorCycle cycle = cpu.LastCycle;
+            cpu.IsHeld.Should().Be(cycle.IsStalled, $"cycle {step} on {variant}");
+            if (cpu.IsHeld)
+            {
+                if (step == 3) { sawHeldWrite = true; }
+                else { sawHeldRead = true; }
+            }
+        }
+
+        sawHeldRead.Should().BeTrue();
+        sawHeldWrite.Should().Be(variant != ProcessorVariant.Mos6502);
+        cpu.IsHeld.Should().BeFalse();
+    }
+
     private static RecordingBus<ushort, byte> Memory()
     {
         RecordingBus<ushort, byte> bus = new();

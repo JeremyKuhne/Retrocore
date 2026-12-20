@@ -183,7 +183,7 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
     /// <summary>
     ///  Gets whether RDY held the last cycle, which the processor repeats.
     /// </summary>
-    public bool IsHeld => LastCycle.IsStalled;
+    public bool IsHeld => _state.BusStalled;
 
     /// <summary>
     ///  Gets whether the seven-cycle reset sequence is in flight.

@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -78,6 +81,8 @@ public sealed class Tms9918 : IVideoSource
     private const int Border = 12;
     private const int PictureWidth = 256;
     private const int PictureHeight = 192;
+    private const int FrameWidth = PictureWidth + (2 * Border);
+    private const int FrameHeight = PictureHeight + (2 * Border);
 
     // MAME's palette, from TI's data manual's Y, R-Y and B-Y levels; colour 0 is transparent and shows the backdrop.
     private static readonly uint[] s_palette =
@@ -85,6 +90,8 @@ public sealed class Tms9918 : IVideoSource
         0x000000, 0x000000, 0x21C842, 0x5EDC78, 0x5455ED, 0x7D76FC, 0xD4524D, 0x42EBF5,
         0xFC5554, 0xFF7978, 0xD4C154, 0xE6CE80, 0x21B03B, 0xC95BBA, 0xCCCCCC, 0xFFFFFF
     ];
+
+    private static readonly uint[] s_rgbaPalette = CreateRgbaPalette();
 
     // Bits each register keeps.
     private static readonly byte[] s_registerMasks = [0x03, 0xFB, 0x0F, 0xFF, 0x07, 0x7F, 0x07, 0xFF];
@@ -139,10 +146,10 @@ public sealed class Tms9918 : IVideoSource
     public int ClocksPerFrame => LinesPerFrame * ClocksPerLine;
 
     /// <inheritdoc/>
-    public int Width => PictureWidth + (2 * Border);
+    public int Width => FrameWidth;
 
     /// <inheritdoc/>
-    public int Height => PictureHeight + (2 * Border);
+    public int Height => FrameHeight;
 
     /// <summary>
     ///  Gets the master clocks in a cycle of the processor the chip serves.
@@ -306,21 +313,20 @@ public sealed class Tms9918 : IVideoSource
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
-        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
+        IVideoSource.ThrowIfNotFrame(pixels, FrameWidth, FrameHeight);
+        Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
         if (scanned)
         {
-            Expand(_frame, pixels);
+            Expand(_frame, output);
             return;
         }
 
-        byte[] frame = new byte[Width * Height];
-        for (int row = 0; row < Height; row++)
+        Span<byte> row = stackalloc byte[FrameWidth];
+        for (int line = 0; line < FrameHeight; line++)
         {
-            int y = row - Border;
-            DrawRow(y, frame.AsSpan(row * Width, Width), updateStatus: false);
+            DrawRow(line - Border, row, updateStatus: false);
+            Expand(row, output.Slice(line * FrameWidth, FrameWidth));
         }
-
-        Expand(frame, pixels);
     }
 
     /// <summary>
@@ -344,17 +350,30 @@ public sealed class Tms9918 : IVideoSource
         _address = (ushort)((_address + 1) & (VideoMemorySize - 1));
     }
 
-    private static void Expand(ReadOnlySpan<byte> colours, Span<byte> pixels)
+    private static void Expand(ReadOnlySpan<byte> colours, Span<uint> pixels)
     {
+        if (pixels.Length < colours.Length)
+        {
+            return;
+        }
+
+        uint[] palette = s_rgbaPalette;
         for (int index = 0; index < colours.Length; index++)
         {
-            uint rgb = s_palette[colours[index]];
-            int offset = index * 4;
-            pixels[offset] = (byte)(rgb >> 16);
-            pixels[offset + 1] = (byte)(rgb >> 8);
-            pixels[offset + 2] = (byte)rgb;
-            pixels[offset + 3] = 0xFF;
+            pixels[index] = palette[colours[index] & 15];
         }
+    }
+
+    private static uint[] CreateRgbaPalette()
+    {
+        uint[] palette = new uint[s_palette.Length];
+        for (int index = 0; index < s_palette.Length; index++)
+        {
+            uint rgba = (s_palette[index] << 8) | 0xFFu;
+            palette[index] = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(rgba) : rgba;
+        }
+
+        return palette;
     }
 
     // Draws the line the beam is on, at its picture's first dot, and sets the frame flag after the picture.

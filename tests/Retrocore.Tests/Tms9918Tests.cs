@@ -384,6 +384,78 @@ public class Tms9918Tests
         current.Should().Equal(scanned);
     }
 
+    /// <summary>
+    ///  Rendering writes exact RGBA bytes for every palette entry (even into an unaligned span), leaves status flags
+    ///  untouched when rendering directly from memory, and allocates zero managed bytes in both modes.
+    /// </summary>
+    [TestMethod]
+    public void RenderWritesExactRgbaAndAllocatesNothing()
+    {
+        Tms9918 vdp = new(Tms9918Model.Tms9928A);
+        WriteRegister(vdp, 1, 0x48);    // Multicolor, screen on.
+        WriteRegister(vdp, 2, 0x06);    // Names at $1800.
+        WriteRegister(vdp, 4, 0x00);    // Patterns at $0000.
+        WriteRegister(vdp, 5, 0x36);    // Sprites at $1B00.
+        WriteRegister(vdp, 6, 0x07);    // Sprite patterns at $3800.
+        WriteRegister(vdp, 7, 0x04);    // Dark blue backdrop (colour 0 -> 4).
+
+        // Place 8 multicolor tiles across row 0 showing colours 0..15 in 4-dot columns.
+        for (int tile = 0; tile < 8; tile++)
+        {
+            Load(vdp, 0x1800 + tile, (byte)tile);
+            Load(vdp, tile * 8, (byte)(((tile * 2) << 4) | ((tile * 2) + 1)));
+        }
+
+        // Five touching sprites on line 20 that would set fifth-sprite and coincidence if status were updated.
+        Load(vdp, 0x3800, 0xFF);
+        Load(
+            vdp,
+            0x1B00,
+            19, 0, 0, 0x02,
+            19, 0, 0, 0x03,
+            19, 0, 0, 0x05,
+            19, 0, 0, 0x06,
+            19, 0, 0, 0x08,
+            208);
+
+        int byteLength = vdp.Width * vdp.Height * 4;
+        byte[] direct = new byte[byteLength];
+        vdp.Render(direct, scanned: false);
+        vdp.Status.Should().Be(0, "unscanned rendering must not alter VDP status flags");
+
+        vdp.Run(vdp.ClocksPerFrame);
+        (vdp.Status & 0x60).Should().Be(0x60, "beam scanning records coincidence and fifth-sprite");
+
+        byte[] unalignedBacking = new byte[byteLength + 1];
+        Span<byte> unaligned = unalignedBacking.AsSpan(1, byteLength);
+        vdp.Render(unaligned, scanned: true);
+        unaligned.ToArray().Should().Equal(direct);
+        unaligned.Clear();
+        vdp.Render(unaligned, scanned: false);
+        unaligned.ToArray().Should().Equal(direct);
+
+        for (int colour = 0; colour < 16; colour++)
+        {
+            int expectedColour = colour == 0 ? 4 : colour;
+            uint rgb = Tms9918.Rgb(expectedColour);
+            int x = Border + (colour * 4);
+            int offset = ((Border * vdp.Width) + x) * 4;
+            direct[offset].Should().Be((byte)(rgb >> 16));
+            direct[offset + 1].Should().Be((byte)(rgb >> 8));
+            direct[offset + 2].Should().Be((byte)rgb);
+            direct[offset + 3].Should().Be(0xFF);
+        }
+
+        void RenderBoth()
+        {
+            vdp.Render(direct, scanned: true);
+            vdp.Render(direct, scanned: false);
+        }
+
+        RenderBoth();
+        Allocations.During(RenderBoth).Should().Be(0);
+    }
+
     private static Tms9918 SpriteScreen(byte registerOne)
     {
         Tms9918 vdp = new(Tms9918Model.Tms9928A);

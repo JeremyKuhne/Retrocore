@@ -124,6 +124,11 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     public bool IsStopped => _stopped;
 
     /// <summary>
+    ///  Gets whether the status register's supervisor bit is set, without building <see cref="Registers"/>.
+    /// </summary>
+    public bool IsSupervisor => (_status & Supervisor) != 0;
+
+    /// <summary>
     ///  Gets or sets the registers at an instruction boundary. Setting them leaves the prefetch to be refilled from
     ///  the new program counter, in two prefetch cycles, by the next <see cref="Step"/>s; until those start, the
     ///  program counter reads back as set.

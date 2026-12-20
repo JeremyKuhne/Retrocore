@@ -195,6 +195,16 @@ public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>
     public bool IsHeld => _state.Activity == StalledActivity;
 
     /// <summary>
+    ///  Gets INTE (the 8085's IE): whether maskable interrupts are taken, without copying <see cref="Registers"/>.
+    /// </summary>
+    public bool InterruptEnable => _state.Registers.InterruptEnable;
+
+    /// <summary>
+    ///  Gets the 8085's SOD output, which <c>SIM</c> sets, without copying <see cref="Registers"/>.
+    /// </summary>
+    public bool SerialOutput => _state.Registers.SerialOutput;
+
+    /// <summary>
     ///  Gets the elapsed states.
     /// </summary>
     public ulong CycleCount => _state.CycleCount;

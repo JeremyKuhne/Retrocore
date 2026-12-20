@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 
@@ -15,13 +16,20 @@ internal sealed partial class LanguageWorkspace
     private readonly ConcurrentDictionary<string, AnalysisLint> _lints =
         new(StringComparer.OrdinalIgnoreCase);
 
-    // Short TTL absorbs bursts of hover/completion/diagnostics lookups while still picking up unwatched Bibliography.md edits.
+    // Short TTL absorbs bursts of hover/completion/diagnostics lookups while still picking up unwatched filesystem changes.
     private const long BibliographyCacheMilliseconds = 2_000;
+    private const long RepositoryRootCacheMilliseconds = 2_000;
 
-    private readonly ConditionalWeakTable<SourceAnalysis, StrongBox<(long CachedAt, DocumentationBibliography Value)>> _bibliographies = [];
-    private readonly ConcurrentDictionary<string, (long CachedAt, DocumentationBibliography Value)> _pathBibliographies =
-        new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, string?> _repositoryRoots = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lock _bibliographyLock = new();
+    private long _bibliographyGeneration;
+    private readonly ConditionalWeakTable<SourceAnalysis, StrongBox<(long Generation, long CachedAt, DocumentationBibliography Value)>> _bibliographies = [];
+    private readonly Dictionary<string, (long Generation, long CachedAt, DocumentationBibliography Value)> _pathBibliographies =
+        [with(LibraryFile.PathComparer)];
+
+    private readonly Lock _repositoryRootLock = new();
+    private long _repositoryRootGeneration;
+    private readonly Dictionary<string, (long Generation, long CachedAt, string? Root)> _repositoryRoots =
+        [with(LibraryFile.PathComparer)];
 
     /// <summary>
     ///  Gets the cached bibliography for an analysis, avoiding repeated directory walks and disk reads per request.
@@ -30,16 +38,37 @@ internal sealed partial class LanguageWorkspace
     /// <returns>The bibliography.</returns>
     internal DocumentationBibliography BibliographyFor(SourceAnalysis analysis)
     {
-        long now = Environment.TickCount64;
-        if (_bibliographies.TryGetValue(analysis, out StrongBox<(long CachedAt, DocumentationBibliography Value)>? cached)
-            && now - cached.Value.CachedAt < BibliographyCacheMilliseconds)
+        while (true)
         {
-            return cached.Value.Value;
-        }
+            long generation;
+            lock (_bibliographyLock)
+            {
+                long now = Environment.TickCount64;
+                if (_bibliographies.TryGetValue(analysis, out StrongBox<(long Generation, long CachedAt, DocumentationBibliography Value)>? cached)
+                    && cached.Value.Generation == _bibliographyGeneration
+                    && now - cached.Value.CachedAt < BibliographyCacheMilliseconds)
+                {
+                    return cached.Value.Value;
+                }
 
-        DocumentationBibliography bibliography = SourceBibliography.For(analysis.Root, analysis.Members);
-        _bibliographies.AddOrUpdate(analysis, new StrongBox<(long, DocumentationBibliography)>((now, bibliography)));
-        return bibliography;
+                generation = _bibliographyGeneration;
+            }
+
+            DocumentationBibliography bibliography = SourceBibliography.For(analysis.Root, analysis.Members);
+            lock (_bibliographyLock)
+            {
+                if (_bibliographyGeneration != generation)
+                {
+                    continue;
+                }
+
+                _bibliographies.AddOrUpdate(
+                    analysis,
+                    new StrongBox<(long, long, DocumentationBibliography)>((generation, Environment.TickCount64, bibliography)));
+
+                return bibliography;
+            }
+        }
     }
 
     /// <summary>
@@ -49,22 +78,53 @@ internal sealed partial class LanguageWorkspace
     /// <returns>The bibliography.</returns>
     internal DocumentationBibliography BibliographyFor(string path)
     {
-        long now = Environment.TickCount64;
-        if (_pathBibliographies.TryGetValue(path, out (long CachedAt, DocumentationBibliography Value) cached)
-            && now - cached.CachedAt < BibliographyCacheMilliseconds)
+        while (true)
         {
-            return cached.Value;
-        }
+            long generation;
+            lock (_bibliographyLock)
+            {
+                long now = Environment.TickCount64;
+                if (_pathBibliographies.TryGetValue(path, out (long Generation, long CachedAt, DocumentationBibliography Value) cached)
+                    && cached.Generation == _bibliographyGeneration
+                    && now - cached.CachedAt < BibliographyCacheMilliseconds)
+                {
+                    return cached.Value;
+                }
 
-        DocumentationBibliography bibliography = SourceBibliography.For(path);
-        _pathBibliographies[path] = (now, bibliography);
-        return bibliography;
+                generation = _bibliographyGeneration;
+            }
+
+            DocumentationBibliography bibliography = SourceBibliography.For(path);
+            lock (_bibliographyLock)
+            {
+                if (_bibliographyGeneration != generation)
+                {
+                    continue;
+                }
+
+                _pathBibliographies[path] = (generation, Environment.TickCount64, bibliography);
+                return bibliography;
+            }
+        }
     }
 
     private void ClearBibliographyCache()
     {
-        _bibliographies.Clear();
-        _pathBibliographies.Clear();
+        lock (_bibliographyLock)
+        {
+            _bibliographyGeneration++;
+            _bibliographies.Clear();
+            _pathBibliographies.Clear();
+        }
+    }
+
+    private void ClearRepositoryRootCache()
+    {
+        lock (_repositoryRootLock)
+        {
+            _repositoryRootGeneration++;
+            _repositoryRoots.Clear();
+        }
     }
 
     /// <summary>
@@ -395,30 +455,46 @@ internal sealed partial class LanguageWorkspace
 
     private string? RepositoryRoot(string path)
     {
-        string? start = Path.GetDirectoryName(path);
+        string? start = Path.GetDirectoryName(Path.GetFullPath(path));
         if (start is null) { return null; }
-        if (_repositoryRoots.TryGetValue(start, out string? cached)) { return cached; }
 
-        List<string> visited = [];
-        string? found = null;
-        for (string? directory = start; directory is not null; directory = Path.GetDirectoryName(directory))
+        while (true)
         {
-            if (_repositoryRoots.TryGetValue(directory, out string? ancestor))
+            long generation;
+            lock (_repositoryRootLock)
             {
-                found = ancestor;
-                break;
+                long now = Environment.TickCount64;
+                if (_repositoryRoots.TryGetValue(start, out (long Generation, long CachedAt, string? Root) cached)
+                    && cached.Generation == _repositoryRootGeneration
+                    && now - cached.CachedAt < RepositoryRootCacheMilliseconds)
+                {
+                    return cached.Root;
+                }
+
+                generation = _repositoryRootGeneration;
             }
 
-            visited.Add(directory);
-            string git = Path.Join(directory, ".git");
-            if (Directory.Exists(git) || File.Exists(git))
+            string? found = null;
+            for (string? directory = start; directory is not null; directory = Path.GetDirectoryName(directory))
             {
-                found = directory;
-                break;
+                string git = Path.Join(directory, ".git");
+                if (Directory.Exists(git) || File.Exists(git))
+                {
+                    found = directory;
+                    break;
+                }
+            }
+
+            lock (_repositoryRootLock)
+            {
+                if (_repositoryRootGeneration != generation)
+                {
+                    continue;
+                }
+
+                _repositoryRoots[start] = (generation, Environment.TickCount64, found);
+                return found;
             }
         }
-
-        foreach (string directory in visited) { _repositoryRoots[directory] = found; }
-        return found;
     }
 }

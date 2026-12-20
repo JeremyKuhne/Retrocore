@@ -538,19 +538,21 @@ public class RomAssemblyGeneratorTests
     }
 
     /// <summary>
-    ///  Verifies projects without .rom.asm files produce no output or diagnostics even when OpcodeTables.txt is present.
+    ///  Verifies projects without .rom.asm files produce no output or diagnostics and never read OpcodeTables.txt.
     /// </summary>
     [TestMethod]
     public void ProjectsWithoutRomFilesSkipRomGeneration()
     {
+        InMemoryAdditionalText opcodeTables = new(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Inputs", "OpcodeTables.txt")));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new RomAssemblyGenerator().AsSourceGenerator()],
-            additionalTexts: [new InMemoryAdditionalText(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Inputs", "OpcodeTables.txt")))],
+            additionalTexts: [opcodeTables],
             parseOptions: new CSharpParseOptions(LanguageVersion.CSharp12));
 
         GeneratorDriverRunResult result = driver.RunGenerators(Compilation()).GetRunResult();
         result.Diagnostics.Should().BeEmpty();
         result.GeneratedTrees.Should().BeEmpty();
+        opcodeTables.ReadCount.Should().Be(0);
     }
 
     /// <summary>

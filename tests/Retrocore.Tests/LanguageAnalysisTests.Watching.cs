@@ -142,6 +142,66 @@ public sealed partial class LanguageAnalysisTests
         static bool IsError(Diagnostic diagnostic) => diagnostic.Severity == DiagnosticSeverity.Error;
     }
 
+    /// <summary>
+    ///  Editing or deleting <c>Bibliography.md</c> on disk through watched-file notifications invalidates the cached
+    ///  bibliography and republishes citation diagnostics for open assembly sources.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task WatchedChangeToBibliographyRepublishesDiagnostics()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-watched-bib").FullName;
+        try
+        {
+            string bibliography = Path.GetFullPath(Path.Join(folder, "Bibliography.md"));
+            string root = Path.GetFullPath(Path.Join(folder, "Cite.asm"));
+            string text = """
+                .cpu Mos6502
+                .org $1000
+                ;; Prints a character.
+                ;; Also: COUT (NEWBOOK)
+                CharacterOut:
+                    rts
+                """.ReplaceLineEndings("\n");
+
+            File.WriteAllText(
+                bibliography,
+                "| Key | Title | Year | Publisher | Link |\n| --- | --- | --- | --- | --- |\n"
+                    + "| OLDBOOK | The Old Book | 1978 | Me | |\n");
+
+            File.WriteAllText(root, text);
+
+            await SdkIndex.For(SdkModules.RomDirectory).Completion;
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            DocumentUri uri = DocumentUri.FromFileSystemPath(root);
+            workspace.Update(root, text);
+
+            List<Diagnostic> initial = await client.Wait(uri, diagnostics => diagnostics.Any(IsUnknownKey));
+            initial.Where(IsUnknownKey).Should().NotBeEmpty("NEWBOOK is not yet in Bibliography.md");
+            await workspace.IdleAsync(root, CancellationToken.None);
+
+            File.WriteAllText(
+                bibliography,
+                "| Key | Title | Year | Publisher | Link |\n| --- | --- | --- | --- | --- |\n"
+                    + "| OLDBOOK | The Old Book | 1978 | Me | |\n"
+                    + "| NEWBOOK | The New Book | 1980 | Me | |\n");
+
+            WatchedChange(workspace, bibliography, type: 2);
+
+            List<Diagnostic> updated = await client.Wait(uri, diagnostics => !diagnostics.Any(IsUnknownKey));
+            updated.Where(IsUnknownKey).Should().BeEmpty("Bibliography.md now defines NEWBOOK");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static bool IsUnknownKey(Diagnostic diagnostic) =>
+            diagnostic.Code == DocumentationRules.Also
+                && diagnostic.Message.Contains("NEWBOOK", StringComparison.Ordinal);
+    }
+
     // The client's report of a watched file changed on disk: LSP's change type, 1 created, 2 changed, 3 deleted.
     private static void WatchedChange(LanguageWorkspace workspace, string path, int type)
     {

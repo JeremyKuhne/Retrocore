@@ -15,7 +15,7 @@ internal sealed class CompletionHandler
     private readonly LanguageWorkspace _workspace;
     private readonly BasicDocuments _basic;
     private readonly PascalDocuments? _pascal;
-    private readonly ConditionalWeakTable<SourceAnalysis, StrongBox<(bool SdkIndexed, Dictionary<string, string> Values)>> _summaries = [];
+    private readonly ConditionalWeakTable<SourceAnalysis, StrongBox<(bool SdkIndexed, Dictionary<string, string> StaticValues, DocumentationTopic[] DynamicTopics)>> _summaries = [];
 
     /// <summary>
     ///  Creates the handler.
@@ -103,23 +103,55 @@ internal sealed class CompletionHandler
     private Dictionary<string, string> Summaries(SourceAnalysis analysis)
     {
         bool sdkIndexed = _workspace.IsSdkIndexed;
-        if (_summaries.TryGetValue(analysis, out StrongBox<(bool SdkIndexed, Dictionary<string, string> Values)>? cached)
-            && cached.Value.SdkIndexed == sdkIndexed)
+        if (!_summaries.TryGetValue(analysis, out StrongBox<(bool SdkIndexed, Dictionary<string, string> StaticValues, DocumentationTopic[] DynamicTopics)>? cached)
+            || cached.Value.SdkIndexed != sdkIndexed)
         {
-            return cached.Value.Values;
+            HashSet<string> dynamicNames = [with(StringComparer.Ordinal)];
+            foreach (DocumentationTopic topic in analysis.Documentation.Topics)
+            {
+                if (HasDynamicSummary(topic)) { dynamicNames.Add(topic.Name); }
+            }
+
+            Dictionary<string, string> staticSummaries = [with(StringComparer.Ordinal)];
+            List<DocumentationTopic> dynamicTopics = [];
+            DocumentationResolver initialResolver = _workspace.ResolverFor(analysis);
+            foreach (DocumentationTopic topic in analysis.Documentation.Topics)
+            {
+                if (dynamicNames.Contains(topic.Name))
+                {
+                    dynamicTopics.Add(topic);
+                    continue;
+                }
+
+                string summary = DocumentationMarkdown.Summary(initialResolver.Effective(topic), initialResolver);
+                if (summary.Length != 0) { staticSummaries.TryAdd(topic.Name, summary); }
+            }
+
+            cached = new((sdkIndexed, staticSummaries, [.. dynamicTopics]));
+            _summaries.AddOrUpdate(analysis, cached);
         }
 
-        Dictionary<string, string> summaries = [with(StringComparer.Ordinal)];
+        if (cached.Value.DynamicTopics.Length == 0)
+        {
+            return cached.Value.StaticValues;
+        }
+
+        Dictionary<string, string> summaries = new(cached.Value.StaticValues, StringComparer.Ordinal);
         DocumentationResolver resolver = _workspace.ResolverFor(analysis);
-        foreach (DocumentationTopic topic in analysis.Documentation.Topics)
+        foreach (DocumentationTopic topic in cached.Value.DynamicTopics)
         {
             string summary = DocumentationMarkdown.Summary(resolver.Effective(topic), resolver);
             if (summary.Length != 0) { summaries.TryAdd(topic.Name, summary); }
         }
 
-        _summaries.AddOrUpdate(analysis, new StrongBox<(bool, Dictionary<string, string>)>((sdkIndexed, summaries)));
         return summaries;
     }
+
+    // Topics with Include:, Inherit:, or doc: links depend on external files or repository roots that can change without reassembly.
+    private static bool HasDynamicSummary(DocumentationTopic topic) =>
+        topic.Section("Include") is not null
+            || topic.Section("Inherit") is not null
+            || topic.Summary.Contains("doc:", StringComparison.OrdinalIgnoreCase);
 
     private static IEnumerable<CompletionItem> Names(SourceAnalysis analysis, bool macros, Dictionary<string, string> summaries)
     {

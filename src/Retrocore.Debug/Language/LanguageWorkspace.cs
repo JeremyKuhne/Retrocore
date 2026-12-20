@@ -188,12 +188,20 @@ internal sealed partial class LanguageWorkspace
     /// <param name="created">Whether the file was created, rather than changed or deleted.</param>
     internal void SourceChanged(string path, bool created)
     {
+        if (Path.GetFileName(path).Equals(".git", StringComparison.OrdinalIgnoreCase))
+        {
+            ClearRepositoryRootCache();
+        }
+
         if (Path.GetFileName(path).Equals("Bibliography.md", StringComparison.OrdinalIgnoreCase))
         {
             ClearBibliographyCache();
             lock (_scheduling)
             {
-                foreach (string root in _analyses.Keys) { Schedule(root); }
+                foreach (string root in _analyses.Keys.Concat(_inFlight.Keys).Distinct(LibraryFile.PathComparer))
+                {
+                    Schedule(root);
+                }
             }
 
             return;

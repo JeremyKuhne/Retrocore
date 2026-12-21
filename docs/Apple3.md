@@ -42,6 +42,8 @@ an Apple II disk such as DOS 3.3 in the built-in drive (the **Drives** view's dr
 - The disk loads the II Plus's ROMs into write-protected RAM at `$D000-$FFFF`, then clears VIA 1 port A bit 6, the
   mode trap. That hides the VIAs, so nothing can change the environment register again: only turning the machine
   off leaves the mode. The **Machine** view's environment register says "Apple II mode".
+- The screen has the Apple II's modes: 40-column text, lo-res and hi-res, with or without four rows of text, on two
+  pages. Text is white, and hi-res shows the Apple II's colors in the III's palette.
 - CONTROL-RESET is an NMI there, which the emulation's ROM points at the Apple II's reset code, as RESET is on a
   II Plus.
 - The machine is still an Apple III underneath: the debugger shows its banks and its registers, and the panel's
@@ -215,9 +217,10 @@ manual where they differ.
 - **Keyboard.** A typed capital or shifted symbol holds SHIFT, since SOS makes lowercase itself, and queued keys
   come 20 ms apart, since SOS takes keys by interrupt.
 - **Apple II mode.** The environment is `$FC` there: 1 MHz, I/O, video, NMI, write protection, the primary stack
-  and no ROM. The screen scrolls one line after CONTROL-RESET, as a II Plus's does.
+  and no ROM. The screen scrolls one line after CONTROL-RESET, as a II Plus's does. Its video follows the equations
+  of the manual's video PROM (6.29) and is tested against Retrocore's Apple II, since MAME draws only text there.
 
-Not checked: SOS and mode-test frames against MAME, frames in Apple II mode, the Emulation disk's configuration
+Not checked: SOS and mode-test frames, and text frames in Apple II mode, against MAME; the Emulation disk's configuration
 menu (its slot 5 and 7 serial cards), and the paddles in Apple II mode. Host game controllers are not wired to the
 joysticks.
 

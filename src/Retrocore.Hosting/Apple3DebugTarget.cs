@@ -826,13 +826,18 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     {
         if (surface is not ("visibleText" or "textMemory")) { return null; }
         Apple3Bus bus = _machine.Bus;
-        bool graphics = (bus.VideoSwitches & 8) != 0;
-        int columns = !graphics && (bus.VideoSwitches & 2) != 0 ? 80 : 40;
+        bool appleII = bus.AppleIIMode;
+
+        // In Apple II emulation the first switch is TEXT, and MIX shows the last four rows.
+        bool graphics = appleII ? (bus.VideoSwitches & 1) == 0 : (bus.VideoSwitches & 8) != 0;
+        bool mix = (bus.VideoSwitches & 2) != 0;
+        int columns = !appleII && !graphics && mix ? 80 : 40;
         bool blanked = (bus.Environment & Apple3Bus.VideoEnable) == 0;
-        string mode = blanked ? "blank" : graphics ? "graphics" : "text";
-        string[] rows = surface == "textMemory" || mode == "text" ? _machine.ReadTextScreen() : [];
-        return new(DebugMachines.Apple3, "Apple III", mode, columns, 24, 0, rows,
-            bus.AppleIIMode ? "apple3Apple2CodeConvention" : "apple3SosCodeConvention");
+        string mode = blanked ? "blank" : !graphics ? "text" : appleII && mix ? "mixed" : "graphics";
+        int first = surface == "visibleText" && mode == "mixed" ? 20 : 0;
+        string[] rows = surface == "textMemory" || mode is "text" or "mixed" ? _machine.ReadTextScreen()[first..] : [];
+        return new(DebugMachines.Apple3, "Apple III", mode, columns, 24, first, rows,
+            appleII ? "apple3Apple2CodeConvention" : "apple3SosCodeConvention");
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>

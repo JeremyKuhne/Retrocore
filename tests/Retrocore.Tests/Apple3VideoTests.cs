@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines;
+using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple3;
 
 namespace Retrocore.Tests;
@@ -246,6 +247,92 @@ public class Apple3VideoTests
         machine.Video.CharacterRam[(0x42 * 8) + 1].Should().Be(0x3C);
     }
 
+    /// <summary>
+    ///  In Apple II emulation the graphics modes are the Apple II's: random pages in lo-res and hi-res show what an
+    ///  Apple II's video shows, hi-res in the III's colors for the II's four.
+    /// </summary>
+    /// <param name="hires">Whether the mode is hi-res.</param>
+    /// <param name="page2">Whether page 2 shows.</param>
+    /// <param name="mixed">Whether the last 32 lines are text, which is not compared.</param>
+    [TestMethod]
+    [DataRow(false, false, false)]
+    [DataRow(false, true, true)]
+    [DataRow(true, false, true)]
+    [DataRow(true, true, false)]
+    public void EmulationsGraphicsAreTheAppleIIs(bool hires, bool page2, bool mixed)
+    {
+        byte switches = (byte)((mixed ? Mix : 0) | (page2 ? Page2 : 0) | (hires ? Hires : 0));
+        (Apple3Machine machine, Apple3Bus bus) = Machine(switches);
+        EnterEmulation(bus);
+        Apple2Bus appleII = new(new Apple2Roms(new byte[16384], new byte[4096]));
+        for (int i = 0; i < 4; i++)
+        {
+            appleII.Write((ushort)(0xC050 + (2 * i) + ((switches >> i) & 1)), 0);
+        }
+
+        Random random = new(3);
+        foreach ((int start, int end) in ((int, int)[])[(0x400, 0xC00), (0x2000, 0x6000)])
+        {
+            for (int address = start; address < end; address++)
+            {
+                byte value = (byte)random.Next(256);
+                bus.Write((ushort)address, value);
+                appleII.Write((ushort)address, value);
+            }
+        }
+
+        int[] expected = Pixels(appleII.Video.RenderBitmap());
+        int[] actual = Render(machine);
+        for (int i = 0; i < 560 * (mixed ? 160 : 192); i++)
+        {
+            int color = expected[i] switch
+            {
+                0xFF01FF when hires => 0xDD22DD,            // violet
+                0x01FF01 when hires => 0x11DD00,            // green
+                0x0196FF when hires => 0x2222FF,            // blue
+                0xFF9601 when hires => 0xFF6600,            // orange
+                0x4AFDC5 => 0x44FF99,                       // the lo-res aqua
+                int same => same
+            };
+
+            if (actual[i] != color) { Assert.Fail($"({i % 560}, {i / 560}) is {actual[i]:X6}, not {color:X6}."); }
+        }
+    }
+
+    /// <summary>
+    ///  In Apple II emulation the first switch is TEXT and MIX shows 40-column text on the last four rows: there are
+    ///  no 80 columns or color text, and the debugger's text follows.
+    /// </summary>
+    [TestMethod]
+    public void EmulationsMixedTextIsFortyColumnsOfWhite()
+    {
+        (Apple3Machine machine, Apple3Bus bus) = Machine(Mix);
+        EnterEmulation(bus);
+        Apple3DebugTarget target = new(machine);
+        machine.Video.CharacterRam[0x41 * 8] = 0b0000_0001;
+        System(bus, 0x400) = 0xC1;                          // 'A' on row 0 and row 20
+        System(bus, 0x650) = 0xC1;
+        System(bus, 0x800) = 0x9C;                          // color text would be orange on green
+
+        int[] frame = Render(machine);
+        frame[0].Should().Be(0xDD0033, "row 0 is lo-res, block color 1 above 12");
+        frame[(160 * 560) + 1].Should().Be(White, "row 20 is text, each dot twice");
+        frame[(160 * 560) + 2].Should().Be(Black);
+        DebugTextSurface text = target.ReadTextSurface("visibleText") ?? throw new AssertFailedException("No text.");
+        text.Mode.Should().Be("mixed");
+        text.Columns.Should().Be(40);
+        text.FirstRow.Should().Be(20);
+        text.Rows.Should().HaveCount(4);
+        text.Rows[0].Should().StartWith("A");
+
+        bus.Write(0xC051, 0);
+        frame = Render(machine);
+        frame[0].Should().Be(White, "TEXT is all text");
+        frame[2].Should().Be(Black);
+        target.ReadTextSurface("visibleText")?.Mode.Should().Be("text");
+        target.ReadTextSurface("visibleText")?.Rows[0].Should().HaveLength(40).And.StartWith("A");
+    }
+
     // A machine on a made-up ROM, with video on, the given switches and the VIAs' color text allowed.
     private static (Apple3Machine Machine, Apple3Bus Bus) Machine(byte switches)
     {
@@ -267,9 +354,18 @@ public class Apple3VideoTests
 
     private static ref byte System(Apple3Bus bus, int address) => ref bus.Ram[bus.Ram.Length - 0x8000 + address];
 
-    private static int[] Render(Apple3Machine machine)
+    // Clears VIA 1's port A bit 6, the mode trap: bank register $00, its pins outputs.
+    private static void EnterEmulation(Apple3Bus bus)
     {
-        byte[] rgba = machine.Video.RenderBitmap();
+        bus.Write(0xFFE3, 0xFF);
+        bus.Write(0xFFEF, 0x00);
+        bus.AppleIIMode.Should().BeTrue();
+    }
+
+    private static int[] Render(Apple3Machine machine) => Pixels(machine.Video.RenderBitmap());
+
+    private static int[] Pixels(byte[] rgba)
+    {
         int[] pixels = new int[rgba.Length / 4];
         for (int i = 0; i < pixels.Length; i++)
         {

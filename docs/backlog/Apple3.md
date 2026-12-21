@@ -6,7 +6,7 @@ the Service Reference Manual. What is left:
 
 ## Not checked or not done
 
-- SOS and mode-test frames, and frames in Apple II mode, compared with MAME pixel by pixel.
+- SOS and mode-test frames, and text frames in Apple II mode, compared with MAME pixel by pixel.
 - The Emulation disk's configuration menu (its slot 5 and 7 serial cards), and the paddles in emulation.
 - Host game controllers wired to the joysticks.
 - The extension's editor test (`npm run test:editor`) past the machine menu, which needs the IIe ROM dumps.

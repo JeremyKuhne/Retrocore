@@ -10,5 +10,5 @@ namespace Retrocore.Machines.Apple3;
 /// <param name="Switches">The video switches, <see cref="Apple3Bus.VideoSwitches"/>.</param>
 /// <param name="Scroll">The smooth-scroll offset, or 0 when smooth scrolling is off.</param>
 /// <param name="VideoOn">Whether the environment register turns video on.</param>
-/// <param name="ColorText">Whether VIA 1's PA6 allows color text.</param>
-internal readonly record struct Apple3VideoLine(byte Switches, byte Scroll, bool VideoOn, bool ColorText);
+/// <param name="AppleII">Whether the machine is in Apple II emulation, whose video modes are the Apple II's.</param>
+internal readonly record struct Apple3VideoLine(byte Switches, byte Scroll, bool VideoOn, bool AppleII);

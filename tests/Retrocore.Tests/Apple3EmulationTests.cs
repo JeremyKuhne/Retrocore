@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Apple II emulation on the Apple III, from Apple's Apple II Emulation disk: it locks the machine into a 1 MHz,
-///  48K II Plus, boots DOS 3.3, and AppleSoft runs and survives CONTROL-RESET.
+///  48K II Plus, boots DOS 3.3, and AppleSoft runs, survives CONTROL-RESET and draws in lo-res and hi-res.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -31,7 +31,7 @@ public class Apple3EmulationTests
 
     /// <summary>
     ///  The Emulation disk's menu boots DOS 3.3 from the built-in drive, AppleSoft runs a program, and CONTROL-RESET
-    ///  is an NMI that returns to AppleSoft with the program kept, still in Apple II mode.
+    ///  is an NMI that returns to AppleSoft with the program kept, still in Apple II mode, where GR and HGR draw.
     /// </summary>
     [TestMethod]
     public void EmulationBootsDos33AndAppleSoftRuns()
@@ -71,6 +71,23 @@ public class Apple3EmulationTests
         machine.Bus.AppleIIMode.Should().BeTrue("CONTROL-RESET cannot leave Apple II mode");
         Type(machine, "LIST\r");
         RunUntil(machine, "30  GOTO 30", seconds: 5);
+
+        // AppleSoft's graphics: a lo-res block, then a hi-res line, above four rows of text.
+        Type(machine, "NEW\rGR:COLOR=9:PLOT 0,0:PRINT \"LORES\"\r");
+        RunUntil(machine, "\nLORES ", seconds: 5);
+        Pixel(machine, 0, 0).Should().Be(0xFF6600, "COLOR 9 is orange");
+        Pixel(machine, 14, 0).Should().Be(0x000000);
+        Type(machine, "HGR:HCOLOR=3:HPLOT 0,0 TO 279,0:PRINT \"HIRES\"\r");
+        RunUntil(machine, "\nHIRES ", seconds: 5);
+        Enumerable.Range(0, 560).Should().AllSatisfy(x => Pixel(machine, x, 0).Should().Be(0xFFFFFF));
+        Pixel(machine, 0, 1).Should().Be(0x000000);
+    }
+
+    private static int Pixel(Apple3Machine machine, int x, int y)
+    {
+        byte[] frame = machine.Video.RenderBitmap();
+        int offset = ((y * 560) + x) * 4;
+        return (frame[offset] << 16) | (frame[offset + 1] << 8) | frame[offset + 2];
     }
 
     private static void Insert(Apple3Machine machine, string path)

@@ -109,6 +109,12 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     public virtual bool HostsBasic => false;
 
     private ILanguageRuntime[]? _basicRuntimes;
+    private TargetBasicMemory? _basicMemory;
+
+    /// <summary>
+    ///  Gets a reusable BASIC memory view over this target.
+    /// </summary>
+    internal TargetBasicMemory BasicMemory => _basicMemory ??= new(this);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -238,7 +244,7 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
 
     /// <inheritdoc cref="IBasicRuntime.InDirectMode"/>
     public virtual bool BasicInDirectMode =>
-        Basic is not { } dialect || dialect.InDirectMode(new TargetBasicMemory(this));
+        Basic is not { } dialect || dialect.InDirectMode(BasicMemory);
 
     /// <inheritdoc cref="IBasicRuntime.AwayMessage"/>
     public virtual string? BasicAwayMessage => null;

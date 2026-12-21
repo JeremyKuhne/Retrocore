@@ -191,7 +191,7 @@ internal sealed class M6809CallStack : FrameTracker
         (postbyte & 0x60) == 0x60 && ((postbyte & 0x80) == 0 || ((postbyte & 0x10) == 0 && (postbyte & 0x0F) < 0x0C));
 
     /// <inheritdoc/>
-    protected override bool Intact(CallFrame frame) => Word(frame.Slot) == frame.Return;
+    protected override bool Intact(in CallFrame frame) => Word(frame.Slot) == frame.Return;
 
     // The 6809 stores words high byte first.
     private ushort Word(int address) =>

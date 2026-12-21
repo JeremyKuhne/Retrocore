@@ -184,9 +184,18 @@ internal sealed partial class DebugSession
     {
         gone = false;
         if (name is null) { return null; }
-        DebugMemoryBank? bank = Target.Banks.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
-        gone = bank is null;
-        return bank;
+        IReadOnlyList<DebugMemoryBank> banks = Target.Banks;
+        for (int index = 0; index < banks.Count; index++)
+        {
+            DebugMemoryBank candidate = banks[index];
+            if (string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return candidate;
+            }
+        }
+
+        gone = true;
+        return null;
     }
 
     // Whether a freeze holds now: a byte of the CPU's memory waits while another area is mapped where it was frozen.
@@ -211,12 +220,15 @@ internal sealed partial class DebugSession
             Write(bank, address, value);
         }
 
-        foreach ((string? Bank, uint Address) key in gone ?? [])
+        if (gone is not null)
         {
-            _frozen.Remove(key);
-        }
+            foreach ((string? Bank, uint Address) key in gone)
+            {
+                _frozen.Remove(key);
+            }
 
-        if (gone is not null) { _frozen.TrimExcess(); }
+            _frozen.TrimExcess();
+        }
     }
 
     // Whether an expression reads a frozen byte, as [$4100], [aux:$0400], [$4100].w or [$4100].l do, so a watch

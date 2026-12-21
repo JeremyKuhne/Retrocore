@@ -233,7 +233,7 @@ internal sealed partial class DebugSession
 
         if (_basicWatches.Count != 0 && BasicWatchStops()) { return true; }
 
-        if (starting is not null && BreaksOn(BasicStartFilter) && _basicGoal?.Step is not BasicStep.Entry)
+        if (starting is not null && BreaksOn(BasicStartFilterBit) && _basicGoal?.Step is not BasicStep.Entry)
         {
             Stopped("breakpoint", description: $"{starting} at {line}.", threadId: BasicThread);
             return true;
@@ -260,12 +260,12 @@ internal sealed partial class DebugSession
 
     private bool ErrorStops()
     {
-        if (!BreaksOn(BasicErrorsFilter) && !BreaksOn(BasicHandledFilter)) { return false; }
+        if (!BreaksOn(BasicErrorsFilterBit | BasicHandledFilterBit)) { return false; }
         // Another program at BASIC's error entry, one the Model 100's menu, TEXT or TELCOM catches with its own error
         // hook, or another ROM paged in, is not BASIC's error.
         if (ActiveBasic is null || BasicDirect || !Interpreter.PagedIn) { return false; }
         (int code, string message, bool handled) = Interpreter.Error();
-        if (!BreaksOn(handled ? BasicHandledFilter : BasicErrorsFilter)) { return false; }
+        if (!BreaksOn(handled ? BasicHandledFilterBit : BasicErrorsFilterBit)) { return false; }
         string description = handled
             ? $"{message} in {CurrentLine} (code {code}); the error handler will take it."
             : $"{message} in {CurrentLine} (code {code}).";
@@ -283,7 +283,7 @@ internal sealed partial class DebugSession
             // runs into END: only the first says why.
             bool reported = _basicEnded;
             _basicEnded = true;
-            if (reported || !BreaksOn(BasicStopFilter)) { return false; }
+            if (reported || !BreaksOn(BasicStopFilterBit)) { return false; }
             string why = kind switch
             {
                 BasicRom.IntegerStop => "Ctrl-C",
@@ -311,7 +311,7 @@ internal sealed partial class DebugSession
             return false;
         }
 
-        if (!BreaksOn(BasicStopFilter)) { return false; }
+        if (!BreaksOn(BasicStopFilterBit)) { return false; }
         Stopped("exception", description: $"{what} in {CurrentLine}.", exception: "basic-stop", threadId: BasicThread);
         return true;
     }

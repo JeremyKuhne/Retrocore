@@ -12,13 +12,15 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class CallFramesTests
 {
+    private static bool AlwaysIntact(in CallFrame _) => true;
+
     /// <summary>
     ///  Pulling the low two bytes of a three-byte return address does not pop its frame.
     /// </summary>
     [TestMethod]
     public void FarReturnFrameSurvivesUntilItsBankByteIsPulled()
     {
-        CallFrames frames = new(pageStack: false, pointsAtLastByte: false, intact: _ => true);
+        CallFrames frames = new(pageStack: false, pointsAtLastByte: false, intact: AlwaysIntact);
         DebugFrame caller = new() { ProgramCounter = 0x128000, StackPointer = 0x0102 };
         ulong identity = frames.Next;
         frames.Push(caller, 0x128004, stack: 0, slot: 0x0100, interrupt: false, returnBytes: 3, stackedReturn: 0x128003);
@@ -42,7 +44,7 @@ public sealed class CallFramesTests
     [DataRow(data: true)]
     public void PhysicalPullsFollowTheStackPointerConvention(bool pointsAtLastByte)
     {
-        CallFrames frames = new(pageStack: false, pointsAtLastByte, intact: _ => true);
+        CallFrames frames = new(pageStack: false, pointsAtLastByte, intact: AlwaysIntact);
         ulong identity = frames.Next;
         frames.Push(caller: default, 0x8003, stack: 0, slot: 0x2000, interrupt: false);
         frames.Watch(identity);
@@ -63,7 +65,7 @@ public sealed class CallFramesTests
     [DataRow(data: false)]
     public void PhysicalPushRestoresOnlyTheReturnBytesItWrites(bool writesReleasedByte)
     {
-        CallFrames frames = new(pageStack: false, pointsAtLastByte: false, intact: _ => true) { AccessiblePage = 1 };
+        CallFrames frames = new(pageStack: false, pointsAtLastByte: false, intact: AlwaysIntact) { AccessiblePage = 1 };
         ulong far = frames.Next;
         frames.Push(caller: default, 0x128004, stack: 0, slot: 0x01FF, interrupt: false, returnBytes: 3,
             stackedReturn: 0x128003, returnsLinearly: true);
@@ -102,7 +104,7 @@ public sealed class CallFramesTests
     [DataRow(false, false)]
     public void ReturnSlotsUseBothWidthsWhenCheckingForReplacement(bool farFirst, bool overlap)
     {
-        CallFrames frames = new(pageStack: false, pointsAtLastByte: false, intact: _ => true);
+        CallFrames frames = new(pageStack: false, pointsAtLastByte: false, intact: AlwaysIntact);
         int farSlot = overlap ? 0xFFFE : 0xFFFD;
         ulong first = frames.Next;
         Push(farFirst);
@@ -132,7 +134,7 @@ public sealed class CallFramesTests
     [TestMethod]
     public void LimitingTheStackToAPageSuspendsButDoesNotEndAFarFrame()
     {
-        CallFrames frames = new(pageStack: false, pointsAtLastByte: false, intact: _ => true);
+        CallFrames frames = new(pageStack: false, pointsAtLastByte: false, intact: AlwaysIntact);
         DebugFrame caller = new() { StackPointer = 0x0200 };
         ulong identity = frames.Next;
         frames.Push(caller, 0x128004, stack: 0, slot: 0x01FE, interrupt: false, returnBytes: 3, stackedReturn: 0x128003);

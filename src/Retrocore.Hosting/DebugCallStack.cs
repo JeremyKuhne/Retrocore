@@ -188,7 +188,7 @@ internal sealed class DebugCallStack : FrameTracker
     ///   A JSR stacks its return address less one, an interrupt or BRK its return address with P below it.
     ///  </para>
     /// </remarks>
-    protected override bool Intact(CallFrame frame)
+    protected override bool Intact(in CallFrame frame)
     {
         ushort stored = (ushort)(_readStack(frame.Stack, (byte)frame.Slot)
                 | (_readStack(frame.Stack, (byte)(frame.Slot + 1)) << 8));

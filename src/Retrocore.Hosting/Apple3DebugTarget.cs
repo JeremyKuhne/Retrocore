@@ -351,7 +351,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     public override IReadOnlyList<Machines.Devices.IDevice> InstalledDevices => _machine.Devices;
 
     /// <inheritdoc/>
-    public override byte Peek(uint address) => ((IMachine)_machine).Peek(address);
+    public override byte Peek(uint address) => _machine.Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
     public override Enum ReadArea(uint address) => _machine.Bus.ReadArea((ushort)address);

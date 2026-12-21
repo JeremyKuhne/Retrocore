@@ -32,20 +32,14 @@ internal sealed partial class DebugSession
     private long _pascalScanned;
     private bool _pascalAnnounced;
 
-    // Apple Pascal's p-machine on a machine that can run it, or null. Checked before every instruction, so it
-    // indexes the list rather than enumerating it.
+    // Apple Pascal's p-machine on a machine that can run it, or null. Cached per launched target so per-instruction
+    // boundary checks avoid scanning Runtimes.
     private PascalRuntime? Pascal
     {
         get
         {
-            if (_target is null) { return null; }
-            IReadOnlyList<ILanguageRuntime> runtimes = _target.Runtimes;
-            for (int index = 0; index < runtimes.Count; index++)
-            {
-                if (runtimes[index] is PascalRuntime pascal) { return pascal; }
-            }
-
-            return null;
+            if (!ReferenceEquals(_runtimesTarget, _target)) { RefreshRuntimes(); }
+            return _cachedPascalRuntime;
         }
     }
 

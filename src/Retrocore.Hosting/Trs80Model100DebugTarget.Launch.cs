@@ -166,7 +166,7 @@ internal sealed partial class Trs80Model100DebugTarget
         }
 
         Boot(BootSeconds);
-        Model100Files ram = new(new TargetBasicMemory(this));
+        Model100Files ram = new(BasicMemory);
         foreach ((string name, byte[] bytes) in read)
         {
             try

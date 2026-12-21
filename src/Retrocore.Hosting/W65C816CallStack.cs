@@ -114,7 +114,7 @@ internal sealed class W65C816CallStack : FrameTracker
     }
 
     /// <inheritdoc/>
-    protected override bool Intact(CallFrame frame)
+    protected override bool Intact(in CallFrame frame)
     {
         uint saved = frame.StackedReturn ?? throw new InvalidOperationException("No saved return address was recorded.");
         for (int offset = 0; offset < frame.ReturnBytes; offset++)

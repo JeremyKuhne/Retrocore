@@ -40,7 +40,7 @@ internal sealed partial class DebugSession
     private void PassBoundary(IDebugProcessor cpu, uint address)
     {
         long here = BoundaryToken(cpu, address);
-        foreach (BreakpointSite site in _breakpoints.GetValueOrDefault(address) ?? s_noSites)
+        foreach (BreakpointSite site in SitesAt(address))
         {
             site.Breakpoint.MetToken = here;
         }
@@ -123,7 +123,7 @@ internal sealed partial class DebugSession
         // Nothing checked there is nothing to keep.
         if (!interrupt || token == 0) { return; }
         List<BreakpointState> breakpoints = [];
-        foreach (BreakpointSite site in _breakpoints.GetValueOrDefault(address) ?? s_noSites)
+        foreach (BreakpointSite site in SitesAt(address))
         {
             BreakpointState state = site.Breakpoint;
             if (state.MetToken == token && !breakpoints.Contains(state)) { breakpoints.Add(state); }

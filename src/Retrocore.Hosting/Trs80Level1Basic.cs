@@ -118,7 +118,7 @@ internal sealed class Trs80Level1Basic
         return new(target, registers, setRegisters, resetCalls, rom, Address("RSTART"), Address("READ_STORED"), errors);
     }
 
-    private TargetBasicMemory Memory => new(_target);
+    private TargetBasicMemory Memory => _target.BasicMemory;
 
     /// <summary>
     ///  Gets the address of the line running, 0 in direct mode: <c>CURRNT</c>'s (<see cref="Level1Dialect.LineAddress"/>),

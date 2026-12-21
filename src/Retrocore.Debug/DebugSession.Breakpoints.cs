@@ -23,6 +23,7 @@ internal sealed partial class DebugSession
     // Every breakpoint by its group and key, so setting a group again keeps the ids and hits of those that stay.
     private readonly Dictionary<string, BreakpointState> _states = [];
     private readonly Dictionary<uint, List<BreakpointSite>> _breakpoints = [];
+    private readonly ulong[] _breakpointBits = new ulong[1024];
 
     // Scanline breakpoints, each at a beam position as a cycle within the video frame.
     private readonly List<(int Position, BreakpointState State)> _beamBreakpoints = [];
@@ -56,7 +57,7 @@ internal sealed partial class DebugSession
     private JsonObject? _dataRequest;
 
     // The exception filters on in the Breakpoints view; BRK stops until VS Code says otherwise.
-    private HashSet<string> _exceptionFilters = [BrkFilter];
+    private byte _filterMask = BrkFilterBit;
 
     // What the last exception stop was, for exceptionInfo.
     private (string Id, string Description)? _exception;
@@ -65,6 +66,15 @@ internal sealed partial class DebugSession
     private const string ContractsFilter = "contracts";
     private const string ScanlineFilter = "scanline";
     private const string MachineResetFilter = "machineReset";
+
+    private const byte BrkFilterBit = 1 << 0;
+    private const byte ContractsFilterBit = 1 << 1;
+    private const byte ScanlineFilterBit = 1 << 2;
+    private const byte MachineResetFilterBit = 1 << 3;
+    private const byte BasicErrorsFilterBit = 1 << 4;
+    private const byte BasicHandledFilterBit = 1 << 5;
+    private const byte BasicStopFilterBit = 1 << 6;
+    private const byte BasicStartFilterBit = 1 << 7;
 
     // SOS call breakpoints, such as sos OPEN: each with its call's number, or null for every call.
     private readonly List<(byte? Number, BreakpointState State)> _systemCallBreakpoints = [];
@@ -209,26 +219,39 @@ internal sealed partial class DebugSession
     // does not read leaves the filter unverified, saying why.
     private JsonObject ExceptionBreakpoints(JsonObject args)
     {
-        HashSet<string> on = [];
+        byte mask = 0;
         List<JsonNode?> responses = [];
         foreach (JsonNode? filter in args["filters"] as JsonArray ?? [])
         {
             string id = (filter as JsonValue)?.GetValue<string>() ?? "";
-            on.Add(id);
+            mask |= FilterBit(id);
             responses.Add(FilterResponse(id, condition: null));
         }
 
         foreach (JsonObject option in (args["filterOptions"] as JsonArray ?? []).OfType<JsonObject>())
         {
             string id = option.String("filterId") ?? "";
-            on.Add(id);
+            mask |= FilterBit(id);
             responses.Add(FilterResponse(id, option.String("condition")));
         }
 
-        _exceptionFilters = on;
+        _filterMask = mask;
         ApplyBeamBreaks();
         return new JsonObject { ["breakpoints"] = responses.ToJsonArray() };
     }
+
+    private static byte FilterBit(string filter) => filter switch
+    {
+        BrkFilter => BrkFilterBit,
+        ContractsFilter => ContractsFilterBit,
+        ScanlineFilter => ScanlineFilterBit,
+        MachineResetFilter => MachineResetFilterBit,
+        BasicErrorsFilter => BasicErrorsFilterBit,
+        BasicHandledFilter => BasicHandledFilterBit,
+        BasicStopFilter => BasicStopFilterBit,
+        BasicStartFilter => BasicStartFilterBit,
+        _ => 0
+    };
 
     private JsonObject FilterResponse(string id, string? condition)
     {
@@ -264,11 +287,11 @@ internal sealed partial class DebugSession
     private void ApplyBeamBreaks()
     {
         if (_target is null || !Target.MainDisplay.HasBeam) { return; }
-        IEnumerable<int> filter = BreaksOn(ScanlineFilter) ? _scanlinePositions : [];
+        IEnumerable<int> filter = BreaksOn(ScanlineFilterBit) ? _scanlinePositions : [];
         Target.Processor.SetBeamBreaks([.. _beamBreakpoints.Select(beam => beam.Position).Concat(filter)]);
     }
 
-    private bool BreaksOn(string filter) => _exceptionFilters.Contains(filter);
+    private bool BreaksOn(byte filterBit) => (_filterMask & filterBit) != 0;
 
     // Adds modules for code the machine has loaded, such as SOS's drivers, and binds the source breakpoints again so
     // lines in that code stop; each binding the editor shows is updated.
@@ -315,6 +338,7 @@ internal sealed partial class DebugSession
         _pascalBreakpoints.Clear();
         _states.Clear();
         _breakpoints.Clear();
+        Array.Clear(_breakpointBits);
         _basicSites.Clear();
         _watches.Clear();
         _dataHits.Clear();
@@ -571,7 +595,7 @@ internal sealed partial class DebugSession
             return new("function breakpoint", [.. stops.Select(state => state.Id)], Hidden: null, description ?? reached);
         }
 
-        return BreaksOn(ScanlineFilter) && _scanlinePositions.Contains(position)
+        return BreaksOn(ScanlineFilterBit) && _scanlinePositions.Contains(position)
             ? new("breakpoint", [], Hidden: null, reached)
             : null;
     }
@@ -974,9 +998,27 @@ internal sealed partial class DebugSession
 
     private void RemoveSites(string group)
     {
-        foreach (List<BreakpointSite> sites in _breakpoints.Values)
+        if (_breakpoints.Count == 0) { return; }
+        List<uint>? empty = null;
+        foreach ((uint address, List<BreakpointSite> sites) in _breakpoints)
         {
             sites.RemoveAll(site => site.Breakpoint.Group == group);
+            if (sites.Count == 0)
+            {
+                (empty ??= []).Add(address);
+            }
+        }
+
+        if (empty is null) { return; }
+        foreach (uint address in empty)
+        {
+            _breakpoints.Remove(address);
+        }
+
+        Array.Clear(_breakpointBits);
+        foreach (uint address in _breakpoints.Keys)
+        {
+            SetBreakpointBit(address);
         }
     }
 
@@ -986,10 +1028,22 @@ internal sealed partial class DebugSession
         {
             sites = [];
             _breakpoints.Add(address, sites);
+            SetBreakpointBit(address);
         }
 
         sites.Add(site);
     }
+
+    private void SetBreakpointBit(uint address) =>
+        _breakpointBits[(address >> 6) & 1023] |= 1UL << (int)(address & 63);
+
+    private bool HasBreakpointBit(uint address) =>
+        (_breakpointBits[(address >> 6) & 1023] & (1UL << (int)(address & 63))) != 0;
+
+    private List<BreakpointSite> SitesAt(uint address) =>
+        _breakpoints.Count != 0 && HasBreakpointBit(address)
+            ? (_breakpoints.GetValueOrDefault(address) ?? s_noSites)
+            : s_noSites;
 
     // A breakpoint as DAP reports it, with its problem or its hits as the message.
     private static JsonObject Describe(BreakpointState state, bool changed)
@@ -1041,7 +1095,7 @@ internal sealed partial class DebugSession
     /// <returns>The stop, or null.</returns>
     private BreakpointStop? Hit(uint pc, IDebugProcessor cpu)
     {
-        List<BreakpointSite> sites = _breakpoints.GetValueOrDefault(pc) ?? s_noSites;
+        List<BreakpointSite> sites = SitesAt(pc);
         if (sites.Count == 0 && _systemCallBreakpoints.Count == 0) { return null; }
 
         // Their conditions and log messages are evaluated on that CPU.

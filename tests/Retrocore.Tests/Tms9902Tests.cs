@@ -54,9 +54,9 @@ public class Tms9902Tests
     }
 
     /// <summary>
-    ///  §2.1.2.3's example: a receive data rate register of 11000111000 (RDV8 and 568) at a 1 MHz internal clock (3 MHz
-    ///  φ divided by 3) is 110.04 bits a second, so a 10-bit character (8 data bits, no parity, the one stop bit the
-    ///  receiver tests) takes 10 x 2 x 8 x 568 internal clocks.
+    ///  §2.1.2.3's example: a receive data rate register of 11000111000 (RDV8 and 568) at a 1 MHz internal clock (3
+    ///  MHz φ divided by 3) is 110.04 bits a second, so a 10-bit character (8 data bits, no parity, the one stop bit
+    ///  the receiver tests) takes 10 x 2 x 8 x 568 internal clocks.
     /// </summary>
     [TestMethod]
     public void TheReceiveRateFollowsTheManualsExample()

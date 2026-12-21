@@ -11,16 +11,16 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   Designed from the <i>TMS 9902A Asynchronous Communications Controller</i> data manual (1984), cited by section,
-///   with the <i>TMS 9902</i> preliminary data sheet (January 1977) beside it. The CRU bits are addressed by the
-///   select lines S0-S4, given here as 0-31. Written (§2.1.1, Table 1): 31 RESET, 21 DSCENB, 20 TIMENB, 19 XBIENB,
-///   18 RIENB, 17 BRKON, 16 RTSON, 15 TSTMD, 14-11 the register load flags LDCTRL, LDIR, LRDR and LXDR, and 10-0 the
-///   register the highest flag set picks (Table 2): the control register (bits 7-0), the interval register (7-0), the
-///   receive and transmit data rate registers (10-0, both when both flags are set), or with no flag set and BRKON
-///   clear the transmit buffer (7-0). Writing bit 7 of the control or interval register clears its flag, and bit 10 of
-///   the receive data rate register LRDR; LXDR is cleared by writing a zero to bit 11 (§2.1.1, Table 4). Read (§2.1.3, Table 5): 31
-///   INT, 30 FLAG, 29 DSCH, 28 CTS, 27 DSR, 26 RTS, 25 TIMELP, 24 TIMERR, 23 XSRE, 22 XBRE, 21 RBRL, 20 DSCINT,
-///   19 TIMINT, 17 XBINT, 16 RBINT, 15 RIN, 14 RSBD, 13 RFBD, 12 RFER, 11 ROVER, 10 RPER, 9 RCVERR and 7-0 the receive
-///   buffer; 18 and 8 read 0.
+///   with the <i>TMS 9902</i> preliminary data sheet (January 1977) beside it. The CRU bits are addressed by the select
+///   lines S0-S4, given here as 0-31. Written (§2.1.1, Table 1): 31 RESET, 21 DSCENB, 20 TIMENB, 19 XBIENB, 18 RIENB,
+///   17 BRKON, 16 RTSON, 15 TSTMD, 14-11 the register load flags LDCTRL, LDIR, LRDR and LXDR, and 10-0 the register the
+///   highest flag set picks (Table 2): the control register (bits 7-0), the interval register (7-0), the receive and
+///   transmit data rate registers (10-0, both when both flags are set), or with no flag set and BRKON clear the
+///   transmit buffer (7-0). Writing bit 7 of the control or interval register clears its flag, and bit 10 of the
+///   receive data rate register LRDR; LXDR is cleared by writing a zero to bit 11 (§2.1.1, Table 4). Read (§2.1.3,
+///   Table 5): 31 INT, 30 FLAG, 29 DSCH, 28 CTS, 27 DSR, 26 RTS, 25 TIMELP, 24 TIMERR, 23 XSRE, 22 XBRE, 21 RBRL, 20
+///   DSCINT, 19 TIMINT, 17 XBINT, 16 RBINT, 15 RIN, 14 RSBD, 13 RFBD, 12 RFER, 11 ROVER, 10 RPER, 9 RCVERR and 7-0 the
+///   receive buffer; 18 and 8 read 0.
 ///  </para>
 ///  <para>
 ///   <see cref="Advance"/> counts φ clocks, which the chip divides by 3, or by 4 with the control register's CLK4M,
@@ -325,7 +325,8 @@ public sealed class Tms9902
     /// <summary>
     ///  Resets the chip, as a write to bit 31 does (§2.1.1): interrupts disabled, the transmitter and receiver
     ///  idle, RTS inactive, the load flags set and BRKON clear. RTSON and TSTMD clear too, and the registers, DSCH
-    ///  and the interval timer's count are kept (the model's reading of what §2.1.1 leaves unsaid).
+    ///  and the interval timer's count are kept and its 64-clock prescaler starts again (the model's reading of what
+    ///  §2.1.1 leaves unsaid).
     /// </summary>
     public void Reset()
     {

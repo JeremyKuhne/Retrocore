@@ -68,8 +68,8 @@ public class Apple2gsMachineTests
     }
 
     /// <summary>
-    ///  Applesoft runs a line at its prompt, and the Monitor lists the 65C816's code from another bank, at the
-    ///  fast speed and then the slow one.
+    ///  Applesoft runs a line at its prompt, and the Monitor lists the 65C816's code from another bank; a
+    ///  program can choose the slow speed.
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]
@@ -83,8 +83,12 @@ public class Apple2gsMachineTests
         RunUntil(machine, "3.14159292");
         machine.Bus.IsFast.Should().BeTrue();
         Type(machine, "POKE 49206,PEEK(49206)-128:PRINT 22/7\r");
-        RunUntil(machine, "3.14285714");
+
+        // The ROM runs its own routines fast and gives the program its slow speed back after each.
+        for (int i = 0; i < 1_000_000 && machine.Bus.IsFast; i++) { machine.StepInstruction(); }
         machine.Bus.IsFast.Should().BeFalse();
+        RunUntil(machine, "3.14285714");
+
         Type(machine, "CALL -151\r");
         RunUntil(machine, "\n*");
         Type(machine, "E1/0000L\r");

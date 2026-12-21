@@ -106,10 +106,7 @@ public sealed class Ti99Machine
     public void Attach(Ti99ExpansionBox? box)
     {
         ExpansionBox = box;
-        Console.Bus.IoPort = box;
-
-        // The box's INTA goes with it.
-        Console.ExternalInterrupt = box?.Interrupt ?? false;
+        ConnectPort();
         DiskController = box?.Cards.OfType<Ti99DiskController>().FirstOrDefault();
         Rs232Cards = box?.Cards.OfType<Ti99Rs232Card>().ToArray() ?? [];
         Devices =
@@ -119,6 +116,34 @@ public sealed class Ti99Machine
             .. DiskController?.Drives ?? [],
             .. Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device)
         ];
+    }
+
+    /// <summary>
+    ///  Gets the Speech Synthesizer on the I/O port, or null for none.
+    /// </summary>
+    public Ti99SpeechSynthesizer? Speech { get; private set; }
+
+    /// <summary>
+    ///  Plugs the Speech Synthesizer into the I/O port, with the expansion box, if any, behind it, or takes it off.
+    ///  As with <see cref="Attach"/>, the caller follows this with <see cref="PowerOn"/>.
+    /// </summary>
+    /// <param name="speech">The module, or null for none.</param>
+    public void AttachSpeech(Ti99SpeechSynthesizer? speech)
+    {
+        Speech?.Through = null;
+        Speech = speech;
+        ConnectPort();
+    }
+
+    // The module plugs into the console and the box's cable into the module.
+    private void ConnectPort()
+    {
+        Speech?.Through = ExpansionBox;
+        ITi99IoPort? port = (ITi99IoPort?)Speech ?? ExpansionBox;
+        Console.Bus.IoPort = port;
+
+        // The box's INTA goes with it.
+        Console.ExternalInterrupt = port?.Interrupt ?? false;
     }
 
     /// <summary>
@@ -188,14 +213,15 @@ public sealed class Ti99Machine
     /// <summary>
     ///  Switches the console off and on, as far as this model goes: RESET reaches the processor, the TMS 9901 and the
     ///  video display processor, the scratchpad is cleared, the sound chip silenced, a paged cartridge back in its
-    ///  first bank and the expansion box's cards take it (<see cref="Ti99ExpansionBox.PowerOn"/>). The console has no
-    ///  reset button. The video display processor's memory, the GROMs' addresses, the tone periods and a pending LOAD
-    ///  are left as they were.
+    ///  first bank, the expansion box's cards take it (<see cref="Ti99ExpansionBox.PowerOn"/>) and the Speech
+    ///  Synthesizer its power-up clear. The console has no reset button. The video display processor's memory, the
+    ///  GROMs' addresses, the tone periods and a pending LOAD are left as they were.
     /// </summary>
     public void PowerOn()
     {
         Cartridge?.Bank = 0;
         ExpansionBox?.PowerOn();
+        Speech?.Synthesizer.PowerOn();
         Console.Typing.Clear();
         Console.Bus.Ram.Clear();
         Console.Bus.Sound.SetAllAttenuations(0x0F);

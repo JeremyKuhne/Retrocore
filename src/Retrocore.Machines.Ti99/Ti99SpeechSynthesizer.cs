@@ -1,0 +1,114 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips;
+
+namespace Retrocore.Machines.Ti99;
+
+/// <summary>
+///  The Solid State Speech Synthesizer on the console's I/O port: a TMS 5220 and its two TMS 6100 speech ROMs, with
+///  the Peripheral Expansion System, when there is one, plugged in behind it.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The module answers SBE, the console's speech select: reads in <c>&gt;9000</c>-<c>&gt;93FF</c> read the
+///   synthesizer and writes in <c>&gt;9400</c>-<c>&gt;97FF</c> write it (<i>Editor/Assembler</i> §22.1.2), and it
+///   holds the port's READY as the TMS 5220 holds its own (TMS5220 data manual §3.2, Appendix C). It passes every
+///   other cycle, and the interrupt line, through to what is plugged in behind it, as the expansion box's cable
+///   plugs into the module's back. Its audio goes to the console's audio input on the port (TI-99/4A Console and
+///   Peripheral Expansion System Technical Data, A.2).
+///  </para>
+///  <para>
+///   The two speech ROMs answer as banks 0 and 1, so the vocabulary is the 32 KB from speech address 0 on, the
+///   model's reading of how the ROMs' chip selects are set; the <i>Editor/Assembler</i> manual reads the
+///   vocabulary from address 0, whose byte is <c>&gt;AA</c> (§22.1.6). The synthesizer runs at its 8 kHz sample rate (ROMCLK 160 kHz)
+///   on the processor's 3 MHz clock.
+///  </para>
+/// </remarks>
+public sealed class Ti99SpeechSynthesizer : ITi99IoPort
+{
+    /// <summary>
+    ///  The bytes of one speech ROM.
+    /// </summary>
+    public const int RomSize = Tms6100.Size;
+
+    private const long ProcessorHz = 3_000_000;
+    private const float AudioLevel = 0.5f;
+
+    private long _remainder;
+
+    /// <summary>
+    ///  Creates the module.
+    /// </summary>
+    /// <param name="vocabulary">The speech ROMs' contents, up to 32 KB: the first 16 KB the first ROM's.</param>
+    /// <exception cref="ArgumentException">The contents are over 32 KB.</exception>
+    public Ti99SpeechSynthesizer(ReadOnlySpan<byte> vocabulary)
+    {
+        if (vocabulary.Length > 2 * RomSize)
+        {
+            throw new ArgumentException(
+                $"The speech ROMs hold {2 * RomSize} bytes, not {vocabulary.Length}.",
+                nameof(vocabulary));
+        }
+
+        int split = Math.Min(vocabulary.Length, RomSize);
+        Synthesizer = new([new Tms6100(vocabulary[..split], bank: 0), new Tms6100(vocabulary[split..], bank: 1)]);
+    }
+
+    /// <summary>
+    ///  Gets the TMS 5220.
+    /// </summary>
+    public Tms5220 Synthesizer { get; }
+
+    /// <summary>
+    ///  Gets or sets what is plugged in behind the module, or null for nothing.
+    /// </summary>
+    public ITi99IoPort? Through { get; set; }
+
+    /// <inheritdoc/>
+    public float Audio => Synthesizer.Output / 128f * AudioLevel + (Through?.Audio ?? 0);
+
+    /// <inheritdoc/>
+    public bool Interrupt => Through?.Interrupt ?? false;
+
+    /// <inheritdoc/>
+    public byte? ReadMemory(ushort address) => Through?.ReadMemory(address);
+
+    /// <inheritdoc/>
+    public byte? PeekMemory(ushort address) => Through?.PeekMemory(address);
+
+    /// <inheritdoc/>
+    public void WriteMemory(ushort address, byte value) => Through?.WriteMemory(address, value);
+
+    /// <inheritdoc/>
+    public byte? ReadSpeech() => Synthesizer.Read();
+
+    /// <inheritdoc/>
+    public void WriteSpeech(byte value) => Synthesizer.Write(value);
+
+    /// <inheritdoc/>
+    public bool? ReadCru(ushort bitAddress) => Through?.ReadCru(bitAddress);
+
+    /// <inheritdoc/>
+    public void WriteCru(ushort bitAddress, bool value) => Through?.WriteCru(bitAddress, value);
+
+    /// <inheritdoc/>
+    public void Advance(long clocks)
+    {
+        _remainder += clocks * Tms5220.TicksPerSecond;
+        long ticks = _remainder / ProcessorHz;
+        _remainder -= ticks * ProcessorHz;
+        Synthesizer.Clock((int)ticks);
+        Through?.Advance(clocks);
+    }
+
+    /// <inheritdoc/>
+    public long TakeReadyClocks()
+    {
+        // A tick is 18.75 processor clocks; the wait rounds up to whole clocks.
+        long ticks = Synthesizer.TakeWaitTicks();
+        long clocks = (ticks * ProcessorHz + Tms5220.TicksPerSecond - 1) / Tms5220.TicksPerSecond;
+        return clocks + (Through?.TakeReadyClocks() ?? 0);
+    }
+}

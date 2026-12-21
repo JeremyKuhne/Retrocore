@@ -240,7 +240,7 @@ public sealed class Ti99Console
         while (videoClocks > 0)
         {
             int run = Math.Min(videoClocks, VideoClocksPerSoundTick - _soundRemainder);
-            Audio.Advance(run, Audio.Listening ? Bus.Sound.Output + Cassette.Heard : 0);
+            Audio.Advance(run, Audio.Listening ? Bus.Sound.Output + Cassette.Heard + (Bus.IoPort?.Audio ?? 0) : 0);
             videoClocks -= run;
             _soundRemainder += run;
             if (_soundRemainder == VideoClocksPerSoundTick)

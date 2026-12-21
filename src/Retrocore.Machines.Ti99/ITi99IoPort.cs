@@ -88,6 +88,12 @@ public interface ITi99IoPort
     long TakeReadyClocks();
 
     /// <summary>
+    ///  Gets the level on the port's audio input, which the console mixes with its own sound: -1 to 1, 0 for silence
+    ///  (Technical Data, A.2).
+    /// </summary>
+    float Audio { get; }
+
+    /// <summary>
     ///  Gets whether a peripheral holds the port's EXTINT low, the 9901's INT1: the box's INTA, the one interrupt line
     ///  the 99/4A takes (Peripheral Expansion System Theory of Operation, §3.3), which any card may pull low.
     /// </summary>

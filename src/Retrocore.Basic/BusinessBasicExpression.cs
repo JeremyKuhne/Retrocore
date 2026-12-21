@@ -457,7 +457,7 @@ internal sealed class BusinessBasicExpression
         return value;
     }
 
-    // Splits tokenized text into numbers, names (with their type character), strings, reserved words and operators. The
+    // Splits tokenized text into numbers, names (NameMark, then their type character last), strings, reserved words and operators. The
     // tokenizer has already told the reserved words from the names, as it does for a program: FNABS( is FN and a name.
     private void Scan(ReadOnlySpan<byte> text)
     {

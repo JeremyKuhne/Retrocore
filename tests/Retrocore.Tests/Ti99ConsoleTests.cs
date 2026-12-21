@@ -198,6 +198,39 @@ public class Ti99ConsoleTests
     }
 
     /// <summary>
+    ///  The port's audio plays on through an instruction whose cycle a peripheral holds with READY, as a disk card
+    ///  does for many of the speech module's samples: a square wave that turns every 1,500 clocks is heard to turn
+    ///  through a 30,000-clock wait.
+    /// </summary>
+    [TestMethod]
+    public void ThePortsAudioPlaysThroughALongWait()
+    {
+        Ti99Console console = Console();
+        Ti99RecordingPort port = new()
+        {
+            ReadyClocks = 30_000,
+            AudioAt = clocks => clocks / 1_500 % 2 == 0 ? 0.5f : -0.5f,
+        };
+
+        console.Bus.IoPort = port;
+        CollectingAudioSink sink = new();
+        console.Audio.Sink = sink;
+
+        ulong before = console.Processor.Clocks;
+        console.Step();
+        console.Audio.Flush();
+
+        port.Advanced.Should().Be((long)(console.Processor.Clocks - before)).And.BeGreaterThan(30_000);
+        int turns = 0;
+        for (int i = 2; i < sink.Samples.Length; i += 2)
+        {
+            turns += sink.Samples[i] > 0 != sink.Samples[i - 2] > 0 ? 1 : 0;
+        }
+
+        turns.Should().BeInRange(19, 21);
+    }
+
+    /// <summary>
     ///  LOAD from the I/O port [3 A.2] takes the vector at <c>&gt;FFFC</c> [1 §2.1] [3 A.5], here in the memory
     ///  expansion's block on the 8-bit side.
     /// </summary>

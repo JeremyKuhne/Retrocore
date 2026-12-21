@@ -76,8 +76,17 @@ internal sealed class Ti99RecordingPort : ITi99IoPort
     /// <inheritdoc/>
     public bool Interrupt { get; set; }
 
+    /// <summary>
+    ///  Gets or sets the port's audio by the clocks it has been run for, or null for a steady <see cref="Audio"/>.
+    /// </summary>
+    public Func<long, float>? AudioAt { get; set; }
+
     /// <inheritdoc/>
-    public float Audio { get; set; }
+    public float Audio
+    {
+        get => AudioAt?.Invoke(Advanced) ?? field;
+        set;
+    }
 
     /// <inheritdoc/>
     public long TakeReadyClocks()

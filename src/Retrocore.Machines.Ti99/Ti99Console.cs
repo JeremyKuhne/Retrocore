@@ -71,6 +71,11 @@ public sealed class Ti99Console
     /// </summary>
     public const int VideoClocksPerSoundTick = 3 * 16;
 
+    /// <summary>
+    ///  The most processor clocks the I/O port and the audio run apart: one 8 kHz sample of the Speech Synthesizer.
+    /// </summary>
+    private const long MaxPortRun = ProcessorHz / 8_000;
+
     private const int ExternalInterruptPin = 1;
     private const int VideoInterruptPin = 2;
     private const byte ProcessorInterruptLevel = 1;
@@ -179,9 +184,17 @@ public sealed class Ti99Console
 
         long clocks = (long)(Processor.Clocks - before);
         Typing.Advance(clocks);
-        Advance(clocks);
+
+        // A peripheral can hold READY for many of the speech module's samples, so the port runs along with the mix.
+        for (long left = clocks; left > 0;)
+        {
+            long run = Math.Min(left, MaxPortRun);
+            Advance(run);
+            Bus.IoPort?.Advance(run);
+            left -= run;
+        }
+
         Cassette.Advance(clocks, Bus.Psi);
-        Bus.IoPort?.Advance(clocks);
         return stop;
     }
 

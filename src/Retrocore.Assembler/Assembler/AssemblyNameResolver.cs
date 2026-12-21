@@ -579,7 +579,7 @@ internal sealed partial class AssemblyNameResolver
                 if (scope.Definitions.Contains(name)) { return scope.Qualify(name); }
             }
 
-            return !usings || site.Usings is null ? name : FindUsed(name, site, index) ?? name;
+            return !usings || site.Usings is null ? name : FindUsed(name.AsSpan(), site, index) ?? name;
         }
 
         // As in ca65, a qualifying scope binds to one already opened at this point, so a later inner namespace
@@ -599,6 +599,80 @@ internal sealed partial class AssemblyNameResolver
         }
 
         return name;
+    }
+
+    // Resolves a span token without allocating a string when the token stays unchanged.
+    private string? ResolveSpanIfChanged(ReadOnlySpan<char> token, Site site, int index)
+    {
+        if (token.StartsWith("::".AsSpan(), StringComparison.Ordinal)) { return token[2..].ToString(); }
+        if (token[0] == '@')
+        {
+            if (site.CheapPrefix.Length == 0) { return null; }
+#if NET
+            return string.Concat(site.CheapPrefix, "::", token);
+#else
+            return site.CheapPrefix + "::" + token.ToString();
+#endif
+        }
+
+        int separator = token.IndexOf("::".AsSpan(), StringComparison.Ordinal);
+        if (separator < 0)
+        {
+            for (Scope? scope = site.Scope; scope is not null; scope = scope.Parent)
+            {
+                if (ContainsDefinition(scope.Definitions, token)) { return scope.QualifyIfScoped(token); }
+            }
+
+            if (site.Usings is null) { return null; }
+            string? used = FindUsed(token, site, index);
+            return used is not null && !token.Equals(used.AsSpan(), StringComparison.Ordinal) ? used : null;
+        }
+
+        ReadOnlySpan<char> first = token[..separator];
+        for (Scope? scope = site.Scope; scope is not null; scope = scope.Parent)
+        {
+            if (TryGetChildScope(scope.Children, first, out Scope? child) && child is not null && child.Opening < index)
+            {
+                return scope.QualifyIfScoped(token);
+            }
+        }
+
+        for (Scope? scope = site.Scope; scope is not null; scope = scope.Parent)
+        {
+            if (ContainsChildScope(scope.Children, first)) { return scope.QualifyIfScoped(token); }
+        }
+
+        return null;
+    }
+
+    private static bool ContainsDefinition(HashSet<string> definitions, ReadOnlySpan<char> token)
+    {
+#if NET
+        return definitions.GetAlternateLookup<ReadOnlySpan<char>>().Contains(token);
+#else
+        return definitions.Contains(token.ToString());
+#endif
+    }
+
+    private static bool TryGetChildScope(
+        Dictionary<string, Scope> children,
+        ReadOnlySpan<char> name,
+        [MaybeNullWhen(returnValue: false)] out Scope? child)
+    {
+#if NET
+        return children.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out child);
+#else
+        return children.TryGetValue(name.ToString(), out child);
+#endif
+    }
+
+    private static bool ContainsChildScope(Dictionary<string, Scope> children, ReadOnlySpan<char> name)
+    {
+#if NET
+        return children.GetAlternateLookup<ReadOnlySpan<char>>().ContainsKey(name);
+#else
+        return children.ContainsKey(name.ToString());
+#endif
     }
 
     /// <summary>
@@ -728,8 +802,7 @@ internal sealed partial class AssemblyNameResolver
                 if (syntax) { continue; }
             }
 
-            string name = references.Current.ToString();
-            string replacement;
+            string? replacement;
             if (token.Length >= 2 && token[0] == ':' && token[1] is '+' or '-')
             {
                 bool forward = token[1] == '+';
@@ -744,21 +817,29 @@ internal sealed partial class AssemblyNameResolver
                 }
 
                 int at = forward ? low + distance - 1 : low - distance;
-                replacement = name;
-                if ((uint)at < (uint)site.Anonymous.Count) { replacement = site.Anonymous[at].Name; }
-                else { _errors.Add(new(index, $"No matching unnamed label for '{name}'.")); }
+                if ((uint)at < (uint)site.Anonymous.Count)
+                {
+                    replacement = site.Anonymous[at].Name;
+                }
+                else
+                {
+                    string tokenName = references.Current.ToString();
+                    _errors.Add(new(index, $"No matching unnamed label for '{tokenName}'."));
+                    continue;
+                }
             }
-            else if (token.IndexOf("::@") >= 0)
+            else if (token.IndexOf("::@".AsSpan(), StringComparison.Ordinal) >= 0)
             {
-                _errors.Add(new(index, $"Cheap local '{name}' cannot be qualified."));
+                string tokenName = references.Current.ToString();
+                _errors.Add(new(index, $"Cheap local '{tokenName}' cannot be qualified."));
                 continue;
             }
             else
             {
-                replacement = ResolveName(name, site, index);
+                replacement = ResolveSpanIfChanged(token, site, index);
             }
 
-            if (replacement == name) { continue; }
+            if (replacement is null) { continue; }
             result ??= [];
             result.Add(text[copied..start].ToString());
             result.Add(replacement);

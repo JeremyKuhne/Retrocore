@@ -62,5 +62,20 @@ internal sealed partial class AssemblyNameResolver
         /// <param name="value">The relative name.</param>
         /// <returns>The compiler symbol name.</returns>
         internal string Qualify(string value) => Prefix.Length == 0 ? value : $"{Prefix}::{value}";
+
+        /// <summary>
+        ///  Qualifies a span name in this namespace, returning <see langword="null"/> when already in the root scope.
+        /// </summary>
+        /// <param name="value">The relative name.</param>
+        /// <returns>The qualified compiler symbol name, or <see langword="null"/> when unchanged.</returns>
+        internal string? QualifyIfScoped(ReadOnlySpan<char> value)
+        {
+            if (Prefix.Length == 0) { return null; }
+#if NET
+            return string.Concat(Prefix, "::", value);
+#else
+            return Prefix + "::" + value.ToString();
+#endif
+        }
     }
 }

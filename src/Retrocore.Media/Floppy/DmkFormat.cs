@@ -42,6 +42,10 @@ public static class DmkFormat
     private const byte IdMark = 0xFE;
     private const int StandardTrackLength = 0x1900;
 
+    private const ushort DoubleDensitySyncCrc = 0xCDB4;
+
+    private static readonly ushort[] s_crcTable = CreateCrcTable();
+
     // An ID mark's offset is 14 bits, and MAME takes a track of at most $3FFF bytes.
     private const int MaximumTrackLength = 0x3FFF;
 
@@ -598,9 +602,12 @@ public static class DmkFormat
 
     private static ushort IdCrc(FloppySector sector)
     {
-        ushort crc = 0xFFFF;
-        if (sector.DoubleDensity) { crc = Crc(crc, [0xA1, 0xA1, 0xA1]); }
-        return Crc(crc, [IdMark, sector.Track, sector.Side, sector.Sector, sector.SizeCode]);
+        ushort crc = sector.DoubleDensity ? DoubleDensitySyncCrc : (ushort)0xFFFF;
+        crc = CrcByte(crc, IdMark);
+        crc = CrcByte(crc, sector.Track);
+        crc = CrcByte(crc, sector.Side);
+        crc = CrcByte(crc, sector.Sector);
+        return CrcByte(crc, sector.SizeCode);
     }
 
     private static void ReadTrack(
@@ -683,24 +690,46 @@ public static class DmkFormat
     // CRC-CCITT of a data field: double density includes the three A1 sync bytes before the mark.
     private static ushort DataCrc(byte mark, ReadOnlySpan<byte> data, bool doubleDensity)
     {
-        ushort crc = 0xFFFF;
-        if (doubleDensity) { crc = Crc(crc, [0xA1, 0xA1, 0xA1]); }
-        crc = Crc(crc, [mark]);
+        ushort crc = doubleDensity ? DoubleDensitySyncCrc : (ushort)0xFFFF;
+        crc = CrcByte(crc, mark);
         return Crc(crc, data);
     }
 
-    private static ushort Crc(ushort crc, ReadOnlySpan<byte> bytes)
+    private static ushort CrcByte(ushort crc, byte value) =>
+        (ushort)((crc << 8) ^ s_crcTable[(crc >> 8) ^ value]);
+
+    /// <summary>
+    ///  Computes the MSB-first CRC-16 (polynomial <c>$1021</c>) from an initial register value.
+    /// </summary>
+    /// <param name="crc">The initial CRC register value.</param>
+    /// <param name="bytes">The bytes to fold into the CRC.</param>
+    /// <returns>The updated 16-bit CRC.</returns>
+    internal static ushort Crc(ushort crc, ReadOnlySpan<byte> bytes)
     {
-        foreach (byte value in bytes)
+        ushort[] table = s_crcTable;
+        for (int index = 0; index < bytes.Length; index++)
         {
-            crc ^= (ushort)(value << 8);
+            crc = (ushort)((crc << 8) ^ table[(crc >> 8) ^ bytes[index]]);
+        }
+
+        return crc;
+    }
+
+    private static ushort[] CreateCrcTable()
+    {
+        ushort[] table = new ushort[256];
+        for (int entry = 0; entry < table.Length; entry++)
+        {
+            ushort crc = (ushort)(entry << 8);
             for (int bit = 0; bit < 8; bit++)
             {
                 crc = (crc & 0x8000) != 0 ? (ushort)((crc << 1) ^ 0x1021) : (ushort)(crc << 1);
             }
+
+            table[entry] = crc;
         }
 
-        return crc;
+        return table;
     }
 
 }

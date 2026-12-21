@@ -47,6 +47,8 @@ public static class GcrLayout
         0x0A, 0x0B, 0x12, 0x13, 0x0E, 0x0F, 0x16, 0x17, 0x09, 0x19, 0x1A, 0x1B, 0x0D, 0x1D, 0x1E, 0x15
     ];
 
+    private static readonly sbyte[] s_decode = CreateDecodeTable();
+
     private static readonly int[] s_gaps = [12, 15, 19, 11];
     private static readonly int[] s_dos1Gaps = [12, 15, 8, 11];
 
@@ -364,11 +366,27 @@ public static class GcrLayout
     internal static int Encode(byte value) => (s_encode[value >> 4] << 5) | s_encode[value & 0x0F];
 
     // The nibble five cells encode, or -1 for a code none does.
-    private static int Decode(int five) => Array.IndexOf(s_encode, (byte)five);
+    private static int Decode(int five) => s_decode[five & 0x1F];
 
     private static bool Bit(ReadOnlySpan<byte> bits, int count, int position)
     {
-        int at = position % count;
-        return (bits[at >> 3] & (0x80 >> (at & 7))) != 0;
+        if (position >= count)
+        {
+            position = position < count * 2 ? position - count : position % count;
+        }
+
+        return (bits[position >> 3] & (0x80 >> (position & 7))) != 0;
+    }
+
+    private static sbyte[] CreateDecodeTable()
+    {
+        sbyte[] table = new sbyte[32];
+        Array.Fill(table, (sbyte)-1);
+        for (int index = 0; index < s_encode.Length; index++)
+        {
+            table[s_encode[index]] = (sbyte)index;
+        }
+
+        return table;
     }
 }

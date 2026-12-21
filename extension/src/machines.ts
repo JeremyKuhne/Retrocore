@@ -62,8 +62,7 @@ export interface Machine {
     /**
      * Whether Start Machine offers a source file and a binary program for it; true unless it says. The Alto's programs
      * are its emulator's instructions and microcode, which a project doesn't build, so it boots its packs. The
-     * TI-99/4A without the memory expansion loads a program only into the 256-byte scratchpad, which the console's ROM
-     * uses for its workspace and stacks, so Start Machine leaves programs out until it offers the expansion.
+     * TI-99/4A's programs are left out, as projects don't build for the TMS 9900 yet.
      */
     programs?: boolean;
     /** What the Start Machine command can set up, with its defaults. */
@@ -470,6 +469,21 @@ const colecoSound: MachineChoice = {
 };
 
 // The TI-99/4A's sound: the SN76489's tones and noise, or none.
+// The TI-99/4A's choices: the expansion box with its 32K memory expansion, and its sound.
+const ti99Expansion: MachineChoice = {
+    option: "memoryExpansion",
+    label: "Memory expansion",
+    values: [
+        { label: "None", detail: "The console's own 256-byte scratchpad", value: false },
+        {
+            label: "32K memory expansion",
+            detail: "The expansion box's card, at >2000->3FFF and >A000->FFFF",
+            value: true
+        }
+    ],
+    default: false
+};
+
 const ti99Sound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1237,9 +1251,8 @@ export const machines: readonly Machine[] = [
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract); the SDK can't build them yet. A cartridge, a standard, paged or Mini Memory .rpk or a
-    // ROM image from >6000 (8 KB), goes in the cartridge port, and a .wav tape in CS1. It starts no program: without a
-    // launch's memoryExpansion, which Start Machine doesn't offer yet, a program loads into the 256-byte scratchpad
-    // only.
+    // ROM image from >6000 (8 KB), goes in the cartridge port, a .wav tape in CS1, and the expansion box's 32K card if
+    // chosen. It starts no program, as projects don't build for the TMS 9900 yet.
     {
         id: "ti99-4a",
         label: "TI-99/4A",
@@ -1252,7 +1265,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [ti99Sound]
+        choices: [ti99Expansion, ti99Sound]
     }
 ];
 

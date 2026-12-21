@@ -103,7 +103,13 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's sound.
+    // The TI-99/4A's expansion box with its 32K memory expansion, and its sound.
+    private static readonly MachineChoice s_ti99Expansion = new("memoryExpansion", "Memory expansion",
+    [
+        new("None", Value: false, "The console's own 256-byte scratchpad"),
+        new("32K memory expansion", Value: true, "The expansion box's card, at >2000->3FFF and >A000->FFFF"),
+    ], Default: false);
+
     private static readonly MachineChoice s_ti99Sound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
@@ -438,7 +444,7 @@ internal static class MachineCatalog
             Options(("machine", "alto")), []),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
-            Options(("machine", "ti99-4a")), [s_ti99Sound]),
+            Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];

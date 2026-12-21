@@ -147,7 +147,8 @@ public sealed class HD6309OracleTests
         };
     }
 
-    // The instructions whose times in MAME are not the documents', which HD6309CycleTests checks instead.
+    // The instructions whose times in MAME are not the documents', which HD6309CycleTests and HD6309CoreTests check
+    // instead.
     private static bool MameTakesOtherCycles(ReadOnlySpan<byte> code, bool native)
     {
         int page = code[0] is 0x10 or 0x11 ? code[0] : 0;

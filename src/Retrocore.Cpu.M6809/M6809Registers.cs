@@ -5,8 +5,8 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  The MC6809 programmer-visible registers. The internal latch later instructions see, whether NMI is armed, is
-///  <see cref="M6809Latches"/>.
+///  The MC6809's and HD6309's programmer-visible registers. The internal latch later instructions see, whether NMI is
+///  armed, is <see cref="M6809Latches"/>.
 /// </summary>
 public struct M6809Registers
 {

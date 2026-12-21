@@ -83,9 +83,10 @@ public class M6809ConformanceTests
     private static void RunProgram(string fixture, M6809Variant variant = M6809Variant.MC6809, int expectedFailures = 0)
     {
         string fixtureRoot = Path.Join(ExternalTestData.Cache, ExternalTestData.M6809Pin);
-        if (!File.Exists(Path.Join(fixtureRoot, "manifest.json")))
+        if (!File.Exists(Path.Join(fixtureRoot, "manifest.json")) || !File.Exists(Path.Join(fixtureRoot, fixture)))
         {
-            Assert.Inconclusive("MC6809 fixtures are missing. Run tools\\Fetch-M6809Tests.ps1 with PowerShell 7.");
+            Assert.Inconclusive(
+                "MC6809 or HD6309 fixtures are missing. Run tools\\Fetch-M6809Tests.ps1 with PowerShell 7.");
         }
 
         M6809TestBus bus = new();

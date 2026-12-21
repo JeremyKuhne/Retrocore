@@ -13,7 +13,7 @@ namespace Retrocore.Cpu.M6809;
 /// <remarks>
 ///  <para>
 ///   Each <see cref="StepCycle"/> advances one CPU clock and performs at most one bus read or write, at the
-///   cycle the MC6809 performs it. Internal cycles are bus-idle (<see cref="BusOperation.None"/>), holding the
+///   cycle the processor performs it. Internal cycles are bus-idle (<see cref="BusOperation.None"/>), holding the
 ///   last bus address without invoking the bus.
 ///  </para>
 ///  <para>
@@ -22,7 +22,10 @@ namespace Retrocore.Cpu.M6809;
 ///   snapshots.
 ///  </para>
 ///  <para>
-///   Undefined opcodes, prefixes and postbytes behave as the MC6809 does, as David Banks's
+///   The HD6309 adds its registers, instructions, indexed modes and native mode, and traps what it leaves undefined.
+///  </para>
+///  <para>
+///   On the MC6809, undefined opcodes, prefixes and postbytes behave as the chip does, as David Banks's
 ///   <see href="https://github.com/hoglet67/6809Decoder/wiki/Undocumented-6809-Behaviours">Undocumented 6809
 ///   Behaviours</see> and David Flamand's
 ///   <see href="https://gitlab.com/dfffffff/6809_undoc/-/blob/main/6809_undocumented_behavior.pdf">Comprehensive
@@ -103,7 +106,8 @@ public sealed partial class M6809Processor<TBus> where TBus : IBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Gets or sets the architectural registers at a running instruction boundary.
+    ///  Gets or sets the architectural registers at a running instruction boundary. The MC6809 keeps E, F, V and MD,
+    ///  which it does not have, zero.
     /// </summary>
     /// <exception cref="InvalidOperationException">Execution is not at a running instruction boundary.</exception>
     public M6809Registers Registers
@@ -114,6 +118,13 @@ public sealed partial class M6809Processor<TBus> where TBus : IBus<ushort, byte>
             if (!IsInstructionBoundary || _state.Status != ProcessorExecutionStatus.Running)
             {
                 throw new InvalidOperationException("Registers can only be replaced at a running instruction boundary.");
+            }
+
+            if (!IsHD6309)
+            {
+                value.W = 0;
+                value.V = 0;
+                value.MD = 0;
             }
 
             _state.Registers = value;

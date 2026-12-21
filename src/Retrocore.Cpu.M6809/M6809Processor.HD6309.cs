@@ -116,7 +116,7 @@ public sealed partial class M6809Processor<TBus>
         int low = opcode & 0x0F;
         if (opcode >= 0xC0)
         {
-            // $CC to $CF are LDS alone, taken above.
+            // The immediate forms are LDS alone, taken above.
             return immediate
                 ? M6809Operation.None
                 : low switch
@@ -299,6 +299,8 @@ public sealed partial class M6809Processor<TBus>
         (ushort start, int cycles) = _state.Postbyte switch
         {
             0x9F => ((ushort)0, 1),
+
+            // [n,W] is n,W with the indirection's three cycles, as neither document's figure fits the others.
             0xAF or 0xB0 => (r.W, native ? 1 : 4),
             _ when (_state.Postbyte & 0x0F) == 13 => (r.PC, native ? 2 : 4),
             _ => (GetIndexRegister(in r, _state.Postbyte), native ? 2 : 3)
@@ -386,8 +388,8 @@ public sealed partial class M6809Processor<TBus>
                 _state.Wide = (_state.Wide << 8) | quad;
                 if (++_state.Step < 4) { return; }
 
-                // Z is from the high word alone, and the immediate form leaves V (Banks's 6309 wiki), which the others
-                // clear.
+                // Z is from the high word alone (Banks's 6309 wiki). He has V unchanged too, which here is the
+                // immediate form's only: the functional program has the others clear it.
                 r.Q = _state.Wide;
                 SetNZ16(ref r, r.D);
                 if (_state.Page != 0) { r.CC &= unchecked((byte)~Overflow); }
@@ -1014,7 +1016,9 @@ public sealed partial class M6809Processor<TBus>
     private void WriteTransfer(ref M6809Registers r, int code, ushort value) =>
         WriteInterRegister(ref r, code, code is 8 or 11 or 14 ? (ushort)(value >> 8) : value);
 
-    // A register of an inter-register instruction as 16 bits: an 8-bit accumulator reads as the pair it is in.
+    // A register of an inter-register instruction as 16 bits: an 8-bit accumulator reads as the pair it is in. DP's low
+    // byte on real chips is an internal register, the last value written back among others (Banks's 6309 wiki); here it
+    // is zero.
     private static ushort ReadInterRegister(in M6809Registers r, int code) => code switch
     {
         0 or 8 or 9 => r.D,

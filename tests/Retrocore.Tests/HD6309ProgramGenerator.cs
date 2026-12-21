@@ -78,7 +78,6 @@ internal sealed class HD6309ProgramGenerator(Random random, bool native)
         Image[0xFFF5] = 0x03;
         Image[0xFFFB] = 0x06;
 
-        // The trap's handler is in ROM on the CoCo; here it stops a case being kept.
         _address = Start;
         Append(0x11, 0x3D, native ? (byte)1 : (byte)0);
 
@@ -111,7 +110,7 @@ internal sealed class HD6309ProgramGenerator(Random random, bool native)
 
                 if ((cpu.Registers.MD & 0xC0) == 0) { break; }
 
-                // A division by zero: draw again.
+                // A division by zero, whose trap is in ROM on the CoCo: draw again.
                 cpu.RestoreState(state);
                 memory.CopyTo(bus.Memory, 0);
                 _address = address;

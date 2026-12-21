@@ -57,7 +57,7 @@ real chips. The checks:
 - the 6809 programs in emulation mode, and the pinned suite's two 6309 programs
   ([`M6809ConformanceTests`](../../tests/Retrocore.Tests/M6809ConformanceTests.cs)). The 6809 functional program
   expects the 6809's `DAA` of an A of `$80`-`$99` with C set, which real 6309s do otherwise;
-- the Book's programming card, every instruction in both modes
+- the Book's programming card, in both modes
   ([`HD6309CycleTests`](../../tests/Retrocore.Tests/HD6309CycleTests.cs));
 - MAME, an instruction at a time with random operands
   ([`HD6309OracleTests`](../../tests/Retrocore.Tests/HD6309OracleTests.cs)). The test lists the times and flags in
@@ -66,14 +66,19 @@ real chips. The checks:
 Where the sources differ:
 
 - **The Guide over the Book's card** for `SEXW` (4 cycles), `EIM ,X` and `TIM` extended (7), the inherent instructions
-  of D, E and F (3, and 2 in native mode), and `n,W` (5 and 2 added cycles, where the Book has 4).
-- **Indirect modes** take the same time in native mode, as both documents have one figure for them. MAME saves a cycle
-  in `[n,R]`.
-- **`LDQ`** leaves V alone in its immediate form, as Banks found, and clears it in the others, as the functional
-  program and MAME have it.
+  of D, E and F and `CLRW` (3, and 2 in native mode), and `n,W` (5 and 2 added cycles, where the Book has 4). The
+  card's `NEGW`, `ASRW` and `ASLW`, which the Guide does not have, trap.
+- **Indirect modes** add three cycles to the direct mode's emulation time. The Book agrees but for `[E,R]` and `[F,R]`
+  (7, not 4) and `[n,W]` (7, not 8); the Guide has several figures too low for the pointer to be read. Native mode saves
+  nothing in them, as both documents have one figure. MAME saves a cycle in `[n,R]`.
+- **`LDQ`** and V: Banks found it unchanged, the Book has it cleared. Here the immediate form leaves it and the others
+  clear it, as the functional program expects.
+- **`TFR` and `EXG`** from an 8-bit register to a 16-bit one copy it to both bytes, as in MAME; the Guide has `TFR A,X`
+  act as `TFR D,X`.
 - **`BITMD`** changes only Z, as the functional program expects; the Book also has it set N and clear V.
-- **CC and DP in 16-bit register arithmetic** read as CC in the low byte and DP in the high one. No document says, and
-  MAME reads 0.
+- **CC and DP in 16-bit register arithmetic** read as CC in the low byte and DP in the high one, over zeros. MAME reads
+  0. Banks found an internal register under DP, which holds the last value a read-modify-write instruction wrote back,
+  among others, and which is not modelled.
 - **`SYNC` in native mode** right after a one-cycle instruction loses that instruction's flags on real chips, now and
   then. That is not modelled.
 
@@ -182,8 +187,8 @@ The assembler, disassembler, debugger and extension need no new structure; a 680
 
 ## Testing
 
-- The CPU against the pinned MC6809 and HD6309 functional, cycle-count and interrupt suites
-  (`tools\Fetch-M6809Tests.ps1`) and Motorola Appendix F per-cycle bus traces.
+- The CPU against the pinned MC6809 functional, cycle-count and interrupt programs and the HD6309 functional and
+  interrupt programs (`tools\Fetch-M6809Tests.ps1`) and Motorola Appendix F per-cycle bus traces.
 - The machines against MAME's `coco`, `coco2b` and `coco3` with the same keystroke oracle the Model I uses
   ([`Trs80Oracle.lua`](../../tools/Trs80Oracle.lua) generalized).
 - The ROM sources pinned by digest.

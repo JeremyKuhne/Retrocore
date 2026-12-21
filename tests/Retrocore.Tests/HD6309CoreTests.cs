@@ -55,19 +55,24 @@ public sealed class HD6309CoreTests
     ///  A division by zero traps with MD's bit 7 set and the dividend as it was.
     /// </summary>
     /// <param name="code">The instruction.</param>
+    /// <param name="native">Whether the processor runs in native mode.</param>
     /// <param name="flags">The N, Z, V and C it stacks, from all of them set.</param>
+    /// <param name="cycles">Its cycles, the trap's among them.</param>
     [TestMethod]
-    [DataRow("118D00", 0x05)]
-    [DataRow("118E0000", 0x0D)]
-    public void DivisionByZeroTraps(string code, int flags)
+    [DataRow("118D00", false, 0x05, 25 - 2)]
+    [DataRow("118D00", true, 0x05, 25)]
+    [DataRow("118E0000", false, 0x0D, 34 - 10)]
+    [DataRow("118E0000", true, 0x0D, 34 - 8)]
+    public void DivisionByZeroTraps(string code, bool native, int flags, int cycles)
     {
-        (M6809Processor<M6809TestBus> cpu, M6809TestBus bus) = Create(code, native: true);
+        (M6809Processor<M6809TestBus> cpu, M6809TestBus bus) = Create(code, native);
         cpu.Registers = cpu.Registers with { CC = 0x5F };
         cpu.StepInstruction(100);
 
         M6809Registers r = cpu.Registers;
         r.PC.Should().Be(TrapHandler);
-        r.MD.Should().Be((byte)0x81);
+        ((int)cpu.CycleCount).Should().Be(cycles);
+        r.MD.Should().Be((byte)(0x80 | (native ? 1 : 0)));
         r.Q.Should().Be(0x1234_5678u);
         (bus.Memory[r.S] & 0x0F).Should().Be(flags);
     }
@@ -251,6 +256,17 @@ public sealed class HD6309CoreTests
     }
 
     /// <summary>
+    ///  The MC6809 keeps the registers it does not have zero, so it cannot be put in native mode.
+    /// </summary>
+    [TestMethod]
+    public void TheMC6809HasNoMode()
+    {
+        M6809Processor<M6809TestBus> cpu = new(new());
+        cpu.Registers = new() { A = 1, E = 2, F = 3, V = 4, MD = 3 };
+        cpu.Registers.Should().Be(new M6809Registers { A = 1 });
+    }
+
+    /// <summary>
     ///  Reset leaves native mode; V keeps its value.
     /// </summary>
     [TestMethod]
@@ -264,8 +280,9 @@ public sealed class HD6309CoreTests
     }
 
     /// <summary>
-    ///  Each indexed mode adds the cycles and leaves the address in the "HD63B09EP Technical Reference Guide", here
-    ///  over the base times of LEAX.
+    ///  Each indexed mode leaves its address and adds its cycles, here to LEAX's: the "HD63B09EP Technical Reference
+    ///  Guide"'s for the direct modes and those of "The 6309 Book" for the indirect ones, but for [E,Y], [F,Y] and
+    ///  [n,W], which take the direct mode's and the three every other indirection adds.
     /// </summary>
     /// <param name="postbyte">The postbyte and its offset.</param>
     /// <param name="emulation">The cycles it adds in emulation mode.</param>
@@ -296,18 +313,27 @@ public sealed class HD6309CoreTests
     [DataRow("B802", 4, 4, 0x4003)]
     [DataRow("B90100", 7, 7, 0x4101)]
     [DataRow("B1", 6, 6, 0x4001)]
+    [DataRow("B6", 4, 4, 0x4013)]
+    [DataRow("B5", 4, 4, 0x4035)]
+    [DataRow("B7", 4, 4, 0x4057)]
+    [DataRow("BA", 4, 4, 0x4079)]
+    [DataRow("BB", 7, 7, 0x5235)]
+    [DataRow("BE", 7, 7, 0x9679)]
+    [DataRow("9C10", 4, 4, 0x0000)]
+    [DataRow("9D3000", 8, 8, 0x4005)]
+    [DataRow("B00100", 8, 8, 0x5779)]
     [DataRow("9F4000", 5, 5, 0x4001)]
     [DataRow("90", 3, 3, 0x5679)]
     [DataRow("D0", 6, 6, 0x5679)]
     [DataRow("F0", 6, 6, 0x5677)]
-    public void IndexedModesTakeTheGuidesCycles(string postbyte, int emulation, int native, int address)
+    public void IndexedModesTakeTheDocumentsCycles(string postbyte, int emulation, int native, int address)
     {
         foreach (bool isNative in (bool[])[false, true])
         {
             (M6809Processor<M6809TestBus> cpu, M6809TestBus bus) = Create("30" + postbyte, isNative);
 
-            // A pointer holds the address after its own.
-            for (int pointer = 0x4000; pointer < 0x6000; pointer += 2)
+            // A pointer holds the address after its own; [$10,PCR] reads a zero one.
+            for (int pointer = 0x4000; pointer < 0xA000; pointer += 2)
             {
                 bus.Memory[pointer] = (byte)((pointer + 1) >> 8);
                 bus.Memory[pointer + 1] = (byte)(pointer + 1);
@@ -320,7 +346,7 @@ public sealed class HD6309CoreTests
     }
 
     /// <summary>
-    ///  Stack instructions, returns and block transfers take the Guide's native mode cycles.
+    ///  Stack instructions and block transfers take the Guide's cycles in both modes.
     /// </summary>
     /// <param name="code">The instruction.</param>
     /// <param name="emulation">Its emulation mode cycles.</param>

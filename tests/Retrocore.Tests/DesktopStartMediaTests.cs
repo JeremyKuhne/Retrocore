@@ -361,7 +361,7 @@ public sealed partial class DesktopStartMediaTests
                 else
                 {
                     configuration["disks"] = new JsonArray((JsonNode?)null);
-                    if (family == "coco") { configuration["diskController"] = true; }
+                    if (family is "coco" or "ti99-4a") { configuration["diskController"] = true; }
                 }
             }
 
@@ -378,6 +378,9 @@ public sealed partial class DesktopStartMediaTests
             };
 
             if (romFolder is not null) { configuration["romDirectory"] = romFolder; }
+
+            // The TI-99/4A's disk controller needs its DSR ROM, MAME's ti99_fdc set, which CI has none of either.
+            if (family == "ti99-4a" && romFolder is not null) { Ti99DebugTargetTests.WriteDiskDsr(romFolder); }
 
             IReadOnlyList<DeviceState> devices;
             try

@@ -93,7 +93,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("colecovision"), ["machine", "source", "program", "cartridge"], "the ColecoVision's games are cartridges");
     assert.match(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /cartridge slot/);
     assert.doesNotMatch(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /BASIC/);
-    assert.deepEqual(kinds("ti99-4a"), ["machine", "cartridge", "tape"], "the TI-99/4A takes cartridges and tapes, and no programs");
+    assert.deepEqual(kinds("ti99-4a"), ["machine", "cartridge", "disk", "tape"], "the TI-99/4A takes cartridges, disks and tapes, and no programs");
     const ti99 = runChoices(machine("ti99-4a"));
     assert.deepEqual(ti99.find(choice => choice.kind === "cartridge")?.extensions, ["rpk", "bin"]);
     assert.equal(ti99.find(choice => choice.kind === "cartridge")?.detail, "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000");
@@ -101,6 +101,13 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(ti99.find(choice => choice.kind === "tape")?.extensions, ["wav"]);
     assert.equal(ti99.find(choice => choice.kind === "tape")?.detail, "Puts it in CS1, played once the console reads it with the motor on");
     assert.equal(setupConfiguration({ machineId: "ti99-4a", kind: "tape", path: "prog.wav", options: {} }).cassette1, "prog.wav");
+    assert.deepEqual(ti99.find(choice => choice.kind === "disk")?.extensions, ["dsk", "dmk"]);
+    assert.equal(ti99.find(choice => choice.kind === "disk")?.detail, "Puts it in DSK1 of the disk controller in the expansion box");
+    const tiDisk: Setup = { machineId: "ti99-4a", kind: "disk", path: "volume.dsk", options: {} };
+    assert.deepEqual(setupConfiguration(tiDisk).disks, ["volume.dsk"]);
+    assert.equal(optionValue(machine("ti99-4a"), tiDisk, "diskController"), true, "a disk brings the disk controller");
+    assert.match(refusal(machine("ti99-4a"), tiDisk, "diskController", false) ?? "", /keeps its disk controller/);
+    assert.equal(setupFromConfiguration({ machine: "ti99-4a", disks: ["volume.dsk"] })?.options.diskController, true);
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });
     assert.equal(game.cartridge, "game.col");
     assert.equal(Object.hasOwn(game, "basicCartridge"), false, "the ColecoVision has no BASIC to take out");

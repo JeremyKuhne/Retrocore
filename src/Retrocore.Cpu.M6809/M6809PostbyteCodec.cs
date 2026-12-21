@@ -72,6 +72,10 @@ internal class M6809PostbyteCodec : PostbyteCodec
     }
 
     /// <inheritdoc/>
+    public override bool IsCanonical(OperandFieldKind kind, byte postbyte) =>
+        kind != OperandFieldKind.IndexedPostbyte || !M6809Postbyte.IsPcRelative(postbyte) || (postbyte & 0x60) == 0;
+
+    /// <inheritdoc/>
     public override uint Decode(OperandFieldKind kind, ReadOnlySpan<byte> operand, uint nextAddress) =>
         kind == OperandFieldKind.IndexedPostbyte
             ? M6809Postbyte.DecodeIndexedValue(operand[0], ByteAt(operand, 1), ByteAt(operand, 2), (ushort)nextAddress)

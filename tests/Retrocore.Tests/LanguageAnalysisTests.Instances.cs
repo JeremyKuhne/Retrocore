@@ -375,6 +375,8 @@ public sealed partial class LanguageAnalysisTests
                     ldbt a,7,$20,2
                     ldq #$12345678
                     tfm x+,y+
+                    ldbt cc,0,$20,7
+                    andr a,cc
                 HDone:
                     nop
                 """.ReplaceLineEndings("\n");
@@ -412,6 +414,8 @@ public sealed partial class LanguageAnalysisTests
             (await HoverAt("tim #1,[5,y]")).Should().Contain("Mask: `$01` · Effective address depends on the indexed operand: `[5,y]`.");
             (await HoverAt("ldbt a,7,$20,2")).Should().Contain("Direct-page offset: `$20`; effective address depends on DP.");
             (await HoverAt("ldq #$12345678")).Should().Contain("Value: `$12345678` = 305419896");
+            (await HoverAt("ldbt cc,0,$20,7")).Should().Contain("- **C**: the bit of memory").And.NotContain("- **V**");
+            (await HoverAt("andr a,cc")).Should().Contain("- **V**: bit 1 of the result");
             (await HoverAt("tfm x+,y+")).Should().Contain("registers, both up");
 
             (await HoverAt("ld a,[ix+5]")).Should().Contain("indexed memory")

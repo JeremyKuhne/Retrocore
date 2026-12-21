@@ -442,6 +442,20 @@ internal static partial class InstructionInstance
             {
                 meaning = "copied from a register";
             }
+            else if (instruction.Form.Name is "BitLoad" && InstructionDocs.IsM6809(set))
+            {
+                // LDBT CC,0,FLAGS,7: only the bit the postbyte's low bits name can change.
+                if (flag.Bit != (instruction.GetByte(instruction.Encoding.OpcodeLength) & 7)) { continue; }
+                meaning = instruction.InstructionName == "LDBT" ? "the bit of memory" : "combined with the bit of memory";
+            }
+            else if (instruction.Form.Name is "Operands"
+                && InstructionDocs.IsM6809(set)
+                && instruction.InstructionName != "CMPR"
+                && changed == byte.MaxValue)
+            {
+                // ANDR A,CC: the result replaces the flags.
+                meaning = $"bit {flag.Bit} of the result";
+            }
             else if (ReferenceEquals(set.Description, Z80Isa.Description) && instruction.InstructionName == "EX")
             {
                 meaning = "exchanged with the alternate flag register";

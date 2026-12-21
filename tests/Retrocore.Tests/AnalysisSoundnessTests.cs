@@ -1768,6 +1768,22 @@ public class AnalysisSoundnessTests
         """, "HD6309", "A");
 
     /// <summary>
+    ///  The HD6309's <c>STQ</c> may patch the four bytes at its address, not two.
+    /// </summary>
+    [TestMethod]
+    public void HD6309StoresOfFourBytesPatchAllFour() => NotKept("""
+        ;; Stores Q over two bytes of data and the two instructions after them.
+        ;; Keeps: X
+        Patcher:
+            stq >Data
+            bra Go
+        Data: .byte 0, 0
+        Go: nop
+            nop
+            rts
+        """, "HD6309", "X");
+
+    /// <summary>
     ///  Paths that meet with different stacks lose the stack, whichever arrives first.
     /// </summary>
     [TestMethod]

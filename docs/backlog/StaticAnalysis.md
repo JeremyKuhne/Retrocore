@@ -225,7 +225,7 @@ The groundwork for items 4 and 5: each instruction's register and flag effects, 
 description, checked against execution. Done for the 6502 family (`OpcodeTables.txt`: the NMOS 6502 with its
 undocumented opcodes, the WDC and Rockwell 65C02s, and the 65SC02 subset), the Z80 (`Z80Isa.txt`), the MC6809
 (`M6809Isa.txt`), and the 8080 and 8085 (`I8080Isa.txt`), their undocumented opcodes included; and, since 2026-12-21,
-the HD6309 (`HD6309Isa.txt`), but for what a division by zero, which traps, does.
+the HD6309 (`HD6309Isa.txt`), except for a division by zero, which traps.
 
 ### The format
 

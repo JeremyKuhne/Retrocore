@@ -246,11 +246,14 @@ internal static class M6809Postbyte
     }
 
     /// <summary>
-    ///  Gets the encoded byte length (1-3) of a canonical MC6809 indexed postbyte and its trailing bytes.
+    ///  Gets the encoded byte length (1-3) of an MC6809 indexed postbyte and its trailing bytes.
     /// </summary>
     /// <param name="postbyte">The indexed postbyte.</param>
     /// <param name="size">Receives the postbyte-plus-offset byte length.</param>
-    /// <returns>Whether the postbyte is a valid, canonical MC6809 indexed postbyte.</returns>
+    /// <returns>
+    ///  Whether the postbyte has a mode Motorola defines. One relative to PC may have any value in bits 5 and 6, which
+    ///  the CPU ignores.
+    /// </returns>
     public static bool TryGetIndexedSize(byte postbyte, out int size)
     {
         if ((postbyte & 0x80) == 0)
@@ -266,12 +269,10 @@ internal static class M6809Postbyte
             case 1 or 3 or 4 or 5 or 6 or 11:
                 size = 1;
                 return true;
-            case 8:
-            case 12 when (postbyte & 0x60) == 0:
+            case 8 or 12:
                 size = 2;
                 return true;
-            case 9:
-            case 13 when (postbyte & 0x60) == 0:
+            case 9 or 13:
                 size = 3;
                 return true;
             case 15 when postbyte == 0x9F:

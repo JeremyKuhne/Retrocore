@@ -636,11 +636,11 @@ internal sealed class AnalysisRoutineEngine
     }
 
     /// <summary>
-    ///  Gets the bytes a store may write, from its operand alone: a fixed address and the byte after, as STA Patch+1
-    ///  may patch an operand's two bytes, or every byte an index can reach from a base, as STA Patch,Y, within the
-    ///  zero page for a zero-page form. Empty where the operand does not say, as for a pointer, a base register,
-    ///  as the Z80's [IX+d], or the 6809's direct page, which DP decides. Also empty outside the flat 16-bit
-    ///  address model or for a bank-qualified operand.
+    ///  Gets the bytes a store may write, from its operand alone: a fixed address and the byte after (three
+    ///  for the HD6309's STQ), as STA Patch+1 may patch an operand's two bytes, or every byte an index can reach
+    ///  from a base, as STA Patch,Y, within the zero page for a zero-page form. Empty where the operand does not
+    ///  say, as for a pointer, a base register, as the Z80's [IX+d], or the 6809's direct page, which DP decides.
+    ///  Also empty outside the flat 16-bit address model or for a bank-qualified operand.
     /// </summary>
     /// <param name="instruction">The instruction.</param>
     /// <returns>The first address, how many bytes, and whether they wrap within the zero page.</returns>
@@ -653,6 +653,12 @@ internal sealed class AnalysisRoutineEngine
             || (_directPage >= 0 && instruction.Effects.Reads(_directPage)))
         {
             return (0, 0, false);
+        }
+
+        // The HD6309's STQ writes four bytes at a fixed address.
+        if (span == 2 && _set.EncodingAccess(instruction.EncodingId) == MemoryAccess.Write)
+        {
+            span = Math.Max(span, Width(instruction.Effects.RegistersRead & _leaves));
         }
 
         return ((ushort)instruction.Operand, span, instruction.Form.Size == 1 && span > 2);
@@ -690,6 +696,20 @@ internal sealed class AnalysisRoutineEngine
         }
 
         return spans;
+    }
+
+    // How many bytes registers without parts hold in all.
+    private int Width(uint registers)
+    {
+        int width = 0;
+        for (int bit = 0; bit < 32; bit++)
+        {
+            if ((registers & (1u << bit)) == 0) { continue; }
+            int bits = BitOperations.PopCount((uint)_widths[bit]);
+            width += (bits + InstructionEncoding.BitsPerByte - 1) / InstructionEncoding.BitsPerByte;
+        }
+
+        return width;
     }
 
     // The pattern without a leading immediate, as the HD6309's OIM #{},{} has.
@@ -909,16 +929,7 @@ internal sealed class AnalysisRoutineEngine
             if (!direct && reachesStack) { return AnalysisRoutineOutcome.WroteStack; }
             if (!direct) { state.WroteThroughPointer = true; }
 
-            int width = 0;
-            for (int bit = 0; bit < 32; bit++)
-            {
-                if ((readLeaves & (1u << bit)) != 0)
-                {
-                    int bits = BitOperations.PopCount((uint)_widths[bit]);
-                    width += (bits + InstructionEncoding.BitsPerByte - 1) / InstructionEncoding.BitsPerByte;
-                }
-            }
-
+            int width = Width(readLeaves);
             for (int offset = 0; direct && offset < Math.Max(width, 1); offset++)
             {
                 int at = (address + offset) & 0xFFFF;

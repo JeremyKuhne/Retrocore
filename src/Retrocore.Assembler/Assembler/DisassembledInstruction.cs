@@ -163,8 +163,9 @@ public readonly struct DisassembledInstruction
     }
 
     /// <summary>
-    ///  Gets the PC-relative address before applying a form's bank qualification. It can name an indirect
-    ///  pointer rather than a control-flow target. Relative fields wrap at the set's PC width; codecs supply
+    ///  Gets the PC-relative address before applying a form's bank qualification, or the address a postbyte field
+    ///  holds, as the direct-page one of the HD6309's <c>LDBT</c>. It can name an indirect pointer rather than a
+    ///  control-flow target. Relative fields wrap at the set's PC width; codecs supply
     ///  their own arithmetic. Use <see cref="DirectTarget"/> for a known control-flow address.
     /// </summary>
     public uint? RelativeTarget => GetRelativeTarget();

@@ -176,6 +176,23 @@ public class HD6309AssemblerTests
     }
 
     /// <summary>
+    ///  A PC-relative postbyte with bits set that the CPU ignores disassembles as the instruction it is, and exports as
+    ///  its bytes, which the instruction's text would not keep.
+    /// </summary>
+    /// <param name="variant">The CPU.</param>
+    [TestMethod]
+    [DataRow(M6809Variant.MC6809)]
+    [DataRow(M6809Variant.HD6309)]
+    public void IgnoredPostbyteBitsExportAsBytes(M6809Variant variant)
+    {
+        InstructionSet set = variant == M6809Variant.HD6309 ? HD6309Isa.InstructionSet : M6809Isa.InstructionSet;
+        byte[] code = [0xA6, 0xEC, 0x01, 0x39, 0x39];
+        DisassemblyResult result = Disassembler.Disassemble(code, 0x1000, set);
+        result.Instructions[0].ToString().Should().Contain("LDA").And.Contain("PCR");
+        result.ExportSource().Should().Contain(".byte $A6").And.NotContain("LDA");
+    }
+
+    /// <summary>
     ///  Symbols size the operand after an immediate as they do another instruction's, and name a bit instruction's
     ///  direct-page byte.
     /// </summary>

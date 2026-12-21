@@ -76,6 +76,8 @@ Where the sources differ:
 - **Indirect modes** add three cycles to the direct mode's emulation time. The Book agrees but for `[E,R]` and `[F,R]`
   (7, not 4) and `[n,W]` (7, not 8); the Guide has several figures too low for the pointer to be read. Native mode saves
   nothing in them, as both documents have one figure. MAME saves a cycle in `[n16,R]`.
+- **`STBT`'s bit numbers.** The register's is in bits 3-5 of the postbyte and memory's in bits 0-2, source before
+  destination as the Guide has every bit instruction; the Book gives them the other way round for `STBT`.
 - **`LDQ`** and V: Banks found it unchanged, the Book has it cleared. Here the immediate form leaves it and the others
   clear it, as the functional program expects.
 - **`TFR` and `EXG`** from an 8-bit register to a 16-bit one copy it to both bytes, as in MAME; the Guide has `TFR A,X`

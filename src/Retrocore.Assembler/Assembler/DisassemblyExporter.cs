@@ -358,6 +358,14 @@ internal static class DisassemblyExporter
             return false;
         }
 
+        OperandForm form = instruction.Form;
+        if (form.HasPostbyte
+            && codes.Postbytes is { } codec
+            && !codec.IsCanonical(form.Field(form.AddressField), instruction.GetByte(decoded.OpcodeLength + form.AddressField)))
+        {
+            return false;
+        }
+
         for (int index = 1; index < instruction.Size; index++)
         {
             // Native instruction text cannot place a label or comment in the middle of its own encoding.

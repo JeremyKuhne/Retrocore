@@ -1291,7 +1291,7 @@ ATD:
     ldy #$20
 ADCTST1:
     dey
-    bne ADCTST1                     ; about 40 microseconds
+    bne ADCTST1                     ; about 80 microseconds
     lda PDLEN+5                     ; start the ramp
 ADCTST3:
     iny

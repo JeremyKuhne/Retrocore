@@ -43,8 +43,8 @@ public class Apple3OracleTests
     public void DiagnosticsMatchMame()
     {
         (string mame, string roms) = RequireMame();
-        List<Row> expected = Collapse(RunMame(mame, roms, seconds: 1).Select(Normalize));
-        List<Row> actual = Collapse(RunMachine().Select(Normalize));
+        List<Row> expected = Collapse(WithoutRamp(RunMame(mame, roms, seconds: 1).Select(Normalize)));
+        List<Row> actual = Collapse(WithoutRamp(RunMachine().Select(Normalize)));
         expected.Count.Should().BeGreaterThan(10_000, "MAME reached the drive check");
 
         int count = Math.Min(expected.Count, actual.Count);
@@ -322,6 +322,28 @@ public class Apple3OracleTests
     // Leaves out what samples the beam. $F60F reads VIA 1's port B, whose bit 6 is screen blank, and masks it off
     // next; where the beam is then depends on the line length, 912 dots here and 910 in MAME.
     private static Row Normalize(Row row) => row.Pc == 0xF612 ? row with { A = (byte)(row.A & ~0x40) } : row;
+
+    // Leaves out how long the analog test's ramp takes, which Y counts from $F669 on: MAME's lasts longer, and either is
+    // short enough for the test. Y keeps the count until the ROM next loads another value, and A has it from TYA to AND.
+    // Apple3BusTests checks the ramp's length.
+    private static IEnumerable<Row> WithoutRamp(IEnumerable<Row> rows)
+    {
+        const int RampLoop = 0xF669;
+        const int AfterTya = 0xF672;
+        int? count = null;
+        foreach (Row row in rows)
+        {
+            if (row.Pc is >= RampLoop and <= AfterTya) { count = row.Y; }
+            if (count != row.Y)
+            {
+                count = null;
+                yield return row;
+                continue;
+            }
+
+            yield return row with { Y = 0, A = row.Pc == AfterTya ? (byte)0 : row.A };
+        }
+    }
 
     private static string Show(Row row) =>
         $"{row.Pc:X4} {row.A:X2} {row.X:X2} {row.Y:X2} {row.P:X2} {row.S:X2}";

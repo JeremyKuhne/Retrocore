@@ -51,9 +51,10 @@ function startLanguageServer() {
     return { request, close: () => child.kill() };
 }
 
-// What both sides must agree on: each row's id, name and value (the game port's says what it reads only while
-// running), and each device's id, kind and media.
-const rows = body => body.hardware.map(row => row.id === "gamePort" ? `${row.id}: ${row.name}` : `${row.id}: ${row.name} = ${row.value} [${row.devices.join(",")}]`);
+// What both sides must agree on: each row's id, name and value (the game port's and the joysticks' say
+// what they read only while running), and each device's id, kind and media.
+const controllers = ["gamePort", "joysticks"];
+const rows = body => body.hardware.map(row => controllers.includes(row.id) ? `${row.id}: ${row.name}` : `${row.id}: ${row.name} = ${row.value} [${row.devices.join(",")}]`);
 const devices = body => body.devices.map(device => `${device.id} ${device.kind} ${device.media?.label ?? "empty"}`);
 
 const machines = [

@@ -2,18 +2,20 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 using Retrocore.Machines.Chips.ProFile;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
 namespace Retrocore.Tests;
 
 /// <summary>
 ///  SOS 1.3 on the Apple III, from Apple's disks: the System Utilities boot, format and copy, on floppies and on a
-///  ProFile, and Business BASIC runs and saves a program.
+///  ProFile, and Business BASIC runs and saves a program and reads the joysticks.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -148,6 +150,48 @@ public class Apple3SosTests
         Type(machine, "UNLOCK RENUMBER.DOC\rDELETE RENUMBER.DOC\rSAVE SIX\rCATALOG\r");
         RunUntil(machine, "BLOCKS FREE", seconds: 30, disk: MediaSpeed.Normal);
         Screen(machine).Should().Contain(" SIX ");
+    }
+
+    /// <summary>
+    ///  Business BASIC, through SOS, reads the first controller as joystick 0 and the second as joystick 1.
+    /// </summary>
+    [TestMethod]
+    public void BusinessBasicReadsTheJoysticks()
+    {
+        Apple3Machine machine = Boot(BusinessBasic);
+        RunUntil(machine, "TOTAL BLOCKS", seconds: 90);
+        machine.RunFor(TimeSpan.FromSeconds(2));
+
+        // Sticks at X 10, Y 215 up from the bottom, and X 250, Y 5.
+        ControllerState first = new("First", (10 << 8) - 32768, (40 << 8) - 32768, ControllerButtons.South);
+        ControllerState second = new("Second", (250 << 8) - 32768, (250 << 8) - 32768, ControllerButtons.East);
+        machine.Bus.Joysticks.Apply([first, second]);
+        Type(machine, "HOME\rPRINT PDL(0);\"/\";PDL(1);\"/\";PDL(2);\"/\";PDL(3);\"!\"\r");
+        int[] axes = Numbers('!');
+
+        // SOS's polling adds up to 27 microseconds, over three steps of 8.
+        int[] expected = [10, 215, 250, 5];
+        for (int axis = 0; axis < 4; axis++) { axes[axis].Should().BeCloseTo(expected[axis], 3, $"pdl({axis})"); }
+        Type(machine, "PRINT BUTTON(0);\"/\";BUTTON(1);\"/\";BUTTON(2);\"/\";BUTTON(3);\"?\"\r");
+        Numbers('?').Should().Equal([255, 0, 0, 255], "the first's pushbutton and the second's switch");
+
+        // Fully right and up reads 255 every time: SOS's rounding would wrap a slightly shorter ramp to 0.
+        machine.Bus.Joysticks.Apply([new("First", 0, 0, ControllerButtons.Right | ControllerButtons.Up)]);
+        Type(machine, "NEW\r10 X=255:Y=255:FOR I=1 TO 40:P=PDL(0):Q=PDL(1)\r20 IF P<X THEN X=P\r");
+        Type(machine, "30 IF Q<Y THEN Y=Q\r40 NEXT:PRINT X;\"/\";Y;\"&\"\rRUN\r");
+        Numbers('&').Should().Equal([255, 255]);
+
+        int[] Numbers(char end)
+        {
+            bool Printed(string row) => row.TrimEnd().EndsWith(end) && char.IsAsciiDigit(row.TrimStart()[0]);
+            Apple3DebugTarget target = new(machine);
+            ulong budget = 10 * (ulong)target.ClockHertz;
+            bool Done() => Screen(machine).Split('\n').Any(Printed);
+            MediaRun.Until(target, Done, budget, $"Business BASIC printing numbers that end with {end}");
+            string row = Screen(machine).Split('\n').Last(Printed);
+            string[] numbers = row.Trim().TrimEnd(end).Split('/');
+            return [.. numbers.Select(number => int.Parse(number, CultureInfo.InvariantCulture))];
+        }
     }
 
     /// <summary>

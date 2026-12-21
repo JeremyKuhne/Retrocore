@@ -226,8 +226,8 @@ checked line by line:
 
 A flag's letter is reported with its word (`name the C flag by its word, 'carry'`), as are branch conditions
 such as `NZ`, which say the same as `zero` with its meaning turned around. The words come from the CPU's
-instruction-set description (the `flag` lines of `OpcodeTables.txt`, `Z80Isa.txt`, `M6809Isa.txt` and `I8080Isa.txt`), with what each flag
-means. Comment hovers are shown only for explicit links, not for bare symbol or flag names. Hovering anywhere
+instruction-set description (the `flag` lines of `OpcodeTables.txt`, `Z80Isa.txt`, `M6809Isa.txt`, `HD6309Isa.txt` and
+`I8080Isa.txt`), with what each flag means. Comment hovers are shown only for explicit links, not for bare symbol or flag names. Hovering anywhere
 inside a link shows its target's documentation, including on its display text or module qualifier. A
 new CPU names its flags with the same words, adding one only for a flag no CPU has had. Instruction-link
 hovers use the CPU at the include site; when the same line is included under different CPUs, no instruction

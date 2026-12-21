@@ -366,7 +366,7 @@ public sealed partial class InstructionSet
     ///  <c>TFR</c> pair and its indexed modes' index registers, computed from tables built with the set.
     /// </summary>
     /// <param name="encoding">The encoding ID.</param>
-    /// <param name="postbyte">The byte after the opcode; ignored where the encoding has none.</param>
+    /// <param name="postbyte">The postbyte; ignored where the encoding has none.</param>
     /// <returns>
     ///  The effects; the same as <see cref="Effects(int)"/> unless
     ///  <see cref="InstructionEffects.DependsOnPostbyte"/> is set. If the codec cannot supply the decoded effects,
@@ -420,6 +420,9 @@ public sealed partial class InstructionSet
 
         InstructionEffects combined = Combine(effects, named);
 
+        // A result written to the flags register, as the HD6309's ANDR A,CC, replaces the flags the instruction sets.
+        if ((written & _flagsRegisterMask) != 0) { combined = combined with { FlagsSet = 0, FlagsCleared = 0 }; }
+
         // A postbyte count stays unknown when the complete count cannot fit the effects record.
         return combined with
         {
@@ -460,7 +463,7 @@ public sealed partial class InstructionSet
     /// <param name="map">The set's effect registers and aliases.</param>
     private void BuildPostbyteTable(OperandFieldKind kind, PostbyteCodec codec, EffectRegisterMap map)
     {
-        PostbyteEffects?[]?[] tables = _postbyteTables ??= new PostbyteEffects?[]?[(int)OperandFieldKind.UserStackMask + 8];
+        PostbyteEffects?[]?[] tables = _postbyteTables ??= new PostbyteEffects?[]?[(int)OperandFieldKind.BitStore + 1];
         if (tables[(int)kind] is not null) { return; }
         Func<string, uint> registers = name => map.IsUnrepresentableAlias(name)
             ? throw new FormatException(
@@ -590,15 +593,16 @@ public sealed partial class InstructionSet
             return false;
         }
 
-        int opcodeLength = value.OpcodeLength;
+        OperandForm form = _formArray[value.Form];
+        int start = value.OpcodeLength + form.FieldOffset(form.AddressField);
         if (Postbytes is not { } codec
-            || bytes.Length <= opcodeLength
-            || !codec.TryGetSize(_formArray[value.Form].Field(0), bytes[opcodeLength..], out int fieldSize))
+            || bytes.Length <= start
+            || !codec.TryGetSize(form.Field(form.AddressField), bytes[start..], out int fieldSize))
         {
             return false;
         }
 
-        size = opcodeLength + fieldSize;
+        size = start + fieldSize;
         return true;
     }
 

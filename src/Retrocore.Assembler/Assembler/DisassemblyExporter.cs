@@ -159,7 +159,9 @@ internal static class DisassemblyExporter
                 while (!banked && position < text.Length)
                 {
                     // A numeric immediate or register offset is not evidence of an address reference.
-                    if (text[position] != '$' || IsValue(in instruction, codes))
+                    if (text[position] != '$'
+                        || IsValue(in instruction, codes)
+                        || (instruction.Form.AddressField != 0 && position != 0 && text[position - 1] == '#'))
                     {
                         native.Append(text[position++]);
                         continue;
@@ -240,7 +242,13 @@ internal static class DisassemblyExporter
                         // Pin the decoded width if an unresolved forward label or relaxation would change it.
                         string prefix = needsNarrowPrefix ? narrowPrefix : absolutePrefix;
                         int prefixStart = prefixSpace - prefix.Length;
-                        prefix.AsSpan().CopyTo(operandBuffer.AsSpan(prefixStart));
+
+                        // The prefix goes before the address, which an immediate can precede, as in OIM #$80,>$0020.
+                        int before = Math.Max(
+                            matcher.AddressStart(codes, instruction.Encoding.Mnemonic, operand), 0);
+
+                        operand[..before].CopyTo(operandBuffer.AsSpan(prefixStart));
+                        prefix.AsSpan().CopyTo(operandBuffer.AsSpan(prefixStart + before));
                         candidate = operandBuffer.AsMemory(prefixStart, operand.Length + prefix.Length);
                         matches = AssemblyCompiler.MatchesExportedOperand(
                             codes, matcher, instruction.EncodingId, candidate, nativeSymbols, firstPassSymbols, (int)address, [], out _);

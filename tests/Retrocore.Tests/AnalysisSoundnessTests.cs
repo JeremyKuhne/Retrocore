@@ -1746,6 +1746,28 @@ public class AnalysisSoundnessTests
     }
 
     /// <summary>
+    ///  The HD6309's instructions that change memory without a register to store change what was saved there.
+    /// </summary>
+    /// <param name="change">The instruction.</param>
+    [TestMethod]
+    [DataRow("oim #$80,$2000")]
+    [DataRow("aim #$7F,,x")]
+    [DataRow("stbt b,0,$00,0")]
+    [DataRow("tfm x+,y+")]
+    [DataRow("stq $1FFD")]
+    public void HD6309WritesChangeWhatWasSaved(string change) => NotKept($$"""
+        ;; Saves A at $2000 and changes it there.
+        ;; Keeps: A
+        Changed:
+            sta $2000
+            ldb #$20
+            tfr b,dp
+            {{change}}
+            lda $2000
+            rts
+        """, "HD6309", "A");
+
+    /// <summary>
     ///  Paths that meet with different stacks lose the stack, whichever arrives first.
     /// </summary>
     [TestMethod]

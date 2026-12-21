@@ -23,8 +23,9 @@ also tests the shared ISA model where the 6502 and Z80 did not:
    `$11` prefix pages and postbyte operand fields (`indexed`, `pair`, `sysmask`, `usermask`) drive the assembler,
    disassembler, flow analyzer and documentation checks. The shared code knows those fields only through
    `PostbyteCodec`; [`M6809PostbyteCodec`](../../src/Retrocore.Cpu.M6809/M6809PostbyteCodec.cs) supplies the
-   MC6809's, one per instruction set, so the 6309 can bring its own (its `W` indexed modes and extra `TFR`
-   registers).
+   MC6809's, one per instruction set, and
+   [`HD6309PostbyteCodec`](../../src/Retrocore.Cpu.M6809/HD6309PostbyteCodec.cs) the 6309's (its `W` indexed modes and
+   extra `TFR` registers).
 2. **The native syntax.**
    - `LDA [,X]`, `LDA 5,X`, `LDA ,X++`, `LEAX -2,U`, `LEAY Table,PCR`, `JMP [$FFFE]`;
    - immediate `#`;
@@ -46,8 +47,10 @@ faster, and both have its extra registers and instructions.
 - **The core: built 2026-12-21**, as `M6809Variant.HD6309` of `M6809Processor`: E, F, W, Q, V, MD and the zero
   register, every added instruction and indexed mode, native mode, the undefined instruction and division by zero
   traps, and block transfers that an interrupt stops and that go on after it. No machine has it yet.
-- **Next:** its instruction set for the assembler and disassembler; the CPU as an option of the CoCo and in the
-  debugger.
+- **The instruction set: built 2026-12-21**, as `.cpu HD6309` in the assembler and disassembler, with hovers, highlighting
+  and register and flag effects ([`HD6309Isa.txt`](../../src/Retrocore.Cpu.M6809/HD6309Isa.txt),
+  [operands](../NativeAssembly.md#hd6309-operands)). Cycles are emulation mode's.
+- **Next:** the CPU as an option of the CoCo and in the debugger.
 
 The instructions, flags and times are from "The 6309 Book" (Burke & Burke, 1993) and the "HD63B09EP Technical
 Reference Guide" (Chet Simpson and Alan DeKok), and what they leave out or have wrong from David Banks's

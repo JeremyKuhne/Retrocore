@@ -10,9 +10,9 @@ namespace Retrocore.Isa;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The postbyte field kinds are <see cref="OperandFieldKind.IndexedPostbyte"/>,
-///   <see cref="OperandFieldKind.RegisterPair"/>, <see cref="OperandFieldKind.SystemStackMask"/> and
-///   <see cref="OperandFieldKind.UserStackMask"/>. The instruction-set description names them; the CPU's
+///   The postbyte field kinds (<see cref="OperandForm.IsPostbyte"/>) are
+///   <see cref="OperandFieldKind.IndexedPostbyte"/>, <see cref="OperandFieldKind.RegisterPair"/>, the two stack
+///   masks, and the HD6309's block-transfer and bit-transfer kinds. The instruction-set description names them; the CPU's
 ///   project supplies the codec that knows their bytes, one per instruction set, so a variant such as the
 ///   HD6309 can read the same kinds differently.
 ///  </para>

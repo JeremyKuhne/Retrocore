@@ -457,6 +457,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `W65C816` | The WDC 65C816, with [explicit immediate widths](#w65c816-tooling), 24-bit addresses, and a 16-bit program counter within each bank. Tooling only. |
 | `Z80` | The Z80, documented and undocumented instructions alike. |
 | `M6809` | The Motorola MC6809, with page-`$10` and page-`$11` instructions, indexed postbytes, register pairs and stack register lists. |
+| `HD6309` | The Hitachi HD6309: the MC6809's documented instructions and [its own](#hd6309-operands), with emulation mode's cycle counts. |
 | `M6800` | The documented Motorola MC6800 instruction set. Indexed operands use an unsigned byte offset from X, not a 6809 postbyte. |
 | `M6801` | The Motorola MC6801 (and MC6803): the MC6800's instructions with `ABX`, `ADDD`, `ASLD`, `LSRD`, `BRN`, `LDD`, `STD`, `MUL`, `PSHX`, `PULX`, `SUBD` and a direct-page `JSR`, and its own cycle counts. |
 | `I8080` | The Intel 8080. Its undocumented opcodes disassemble as the `NOP`, `JMP`, `RET` and `CALL` they act as. |
@@ -712,6 +713,35 @@ Entry:  lds #$2000
         lbne Done
 Done:   puls d,x,y,pc
 Table:  .dbyt $1234
+```
+
+### HD6309 operands
+
+`.cpu HD6309` takes the 6809's operands and these, with the mnemonics of "The 6309 Book" (Burke & Burke):
+
+| Operand | Addressing |
+| --- | --- |
+| `#e` | 32-bit immediate, for `LDQ`. |
+| `,W` `e,W` `,W++` `,--W` | Indexed by W, with a 16-bit offset, or stepping by two; in brackets, indirect. |
+| `E,R` `F,R` `W,R` | Indexed by `X`, `Y`, `U` or `S` with E, F or W added. |
+| `#e,address` | `OIM`, `AIM`, `EIM` and `TIM`: a mask, then a direct-page, extended or indexed address (`OIM #$80,<Flags`). |
+| `R1,R2` | `TFR`, `EXG` and `ADDR`, `ADCR`, `SUBR`, `SBCR`, `ANDR`, `ORR`, `EORR`, `CMPR`: any two of `D`, `X`, `Y`, `U`, `S`, `PC`, `W`, `V`, `A`, `B`, `CC`, `DP`, `E`, `F` and `0`, the register of zeros. |
+| `R1+,R2+` `R1-,R2-` `R1+,R2` `R1,R2+` | `TFM`: the source's and destination's addresses, from `D`, `X`, `Y`, `U` or `S`, and how they step. W is the length. |
+| `R,bit,address,bit` | `BAND`, `BIAND`, `BOR`, `BIOR`, `BEOR`, `BIEOR`, `LDBT` and `STBT`: `A`, `B` or `CC` and its bit, then a direct-page byte and its bit. A bit is a digit, 0 to 7. |
+
+`LSLD` is accepted for `ASLD`. The 6809's undocumented instructions trap on the 6309, so it has none of them.
+
+```asm
+.cpu HD6309
+Flags = $20
+        .org $1000
+Copy:   ldw #$0100
+        tfm x+,y+
+        oim #$80,<Flags
+        ldbt a,7,Flags,2
+        ldq [,w]
+        addr e,b
+        rts
 ```
 
 ## 8080 and 8085 operands

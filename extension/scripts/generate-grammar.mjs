@@ -89,41 +89,46 @@ const z80Ordinary = [...z80Instructions].filter(name => !z80FlowInstructions.has
 const z80Registers = ["AF'", "AF", "BC", "DE", "HL", "IX", "IY", "IXH", "IXL", "IYH", "IYL", "SP", "A", "B", "C", "D", "E", "H", "L", "I", "R"];
 const z80Conditions = ["NZ", "Z", "NC", "C", "PO", "PE", "P", "M"];
 
-const m6809Definitions = readFileSync(resolve(extension, "..", "src", "Retrocore.Cpu.M6809", "M6809Isa.txt"), "utf8");
-const m6809Instructions = new Set();
-const m6809FlowInstructions = new Set();
-const m6809Aliases = [];
-let m6809Section = "";
-for (const original of m6809Definitions.split(/\r\n|\r|\n/)) {
-    const line = original.replace(/#.*/, "").trim();
-    if (/^\[[^\]"]*\]$/.test(line)) {
-        m6809Section = line.slice(1, -1).trim();
-        continue;
-    }
-    if (m6809Section === "isa" && /^flow\s/.test(line)) {
-        for (const name of line.split(/\s+/).slice(2)) m6809FlowInstructions.add(name.split(":")[0]);
-        continue;
-    }
-    if (m6809Section === "isa" && /^alias\s/.test(line)) {
-        for (const pair of line.split(/\s+/).slice(1)) {
-            const [alias, canonical] = pair.split("=");
-            m6809Aliases.push([alias, canonical]);
+// The 6809 and the 6309, whose descriptions are written alike, each highlight their own mnemonics and registers.
+const readM6809 = (file, registers) => {
+    const definitions = readFileSync(resolve(extension, "..", "src", "Retrocore.Cpu.M6809", file), "utf8");
+    const mnemonics = new Set();
+    const flowNames = new Set();
+    const aliases = [];
+    let section = "";
+    for (const original of definitions.split(/\r\n|\r|\n/)) {
+        const line = original.replace(/#.*/, "").trim();
+        if (/^\[[^\]"]*\]$/.test(line)) {
+            section = line.slice(1, -1).trim();
+            continue;
         }
-        continue;
+        if (section === "isa" && /^flow\s/.test(line)) {
+            for (const name of line.split(/\s+/).slice(2)) flowNames.add(name.split(":")[0]);
+            continue;
+        }
+        if (section === "isa" && /^alias\s/.test(line)) {
+            for (const pair of line.split(/\s+/).slice(1)) aliases.push(pair.split("="));
+            continue;
+        }
+        if (section === "isa" || section === "forms" || line.length === 0) continue;
+        const entry = /^(?:(?:[0-9A-F]{2}|\*)\s+)+([A-Z0-9]+)\s+\S+(?:\s+(?:undocumented|t=[0-9/]+))*$/.exec(line);
+        if (entry === null) throw new Error(`Invalid ${file} opcode entry: ${line}`);
+        mnemonics.add(entry[1]);
     }
-    if (m6809Section === "isa" || m6809Section === "forms" || line.length === 0) continue;
-    const entry = /^(?:(?:[0-9A-F]{2}|\*)\s+)+([A-Z0-9]+)\s+\S+(?:\s+(?:undocumented|t=[0-9/]+))*$/.exec(line);
-    if (entry === null) throw new Error(`Invalid M6809 opcode entry: ${line}`);
-    m6809Instructions.add(entry[1]);
-}
-for (const [alias, canonical] of m6809Aliases) {
-    m6809Instructions.add(alias);
-    if (m6809FlowInstructions.has(canonical)) m6809FlowInstructions.add(alias);
-}
-if (m6809Instructions.size < 55) throw new Error("The M6809 description lists too few instructions.");
-const m6809Flow = [...m6809Instructions].filter(name => m6809FlowInstructions.has(name));
-const m6809Ordinary = [...m6809Instructions].filter(name => !m6809FlowInstructions.has(name));
+    for (const [alias, canonical] of aliases) {
+        mnemonics.add(alias);
+        if (flowNames.has(canonical)) flowNames.add(alias);
+    }
+    if (mnemonics.size < 55) throw new Error(`${file} lists too few instructions.`);
+    return {
+        flow: [...mnemonics].filter(name => flowNames.has(name)),
+        ordinary: [...mnemonics].filter(name => !flowNames.has(name)),
+        registers
+    };
+};
 const m6809Registers = ["PCR", "PC", "DP", "CC", "A", "B", "D", "X", "Y", "U", "S"];
+const m6809 = readM6809("M6809Isa.txt", m6809Registers);
+const hd6309 = readM6809("HD6309Isa.txt", [...m6809Registers, "E", "F", "W", "V"]);
 
 // The 6800 and 6801 share one description; both sets' mnemonics highlight after either .cpu.
 const m6800Definitions = readFileSync(resolve(extension, "..", "src", "Retrocore.Cpu.M6800", "M6800Isa.txt"), "utf8");
@@ -212,12 +217,6 @@ const z80InstructionRule = (names, scope, conditions) => ({
         ...operands
     ]
 });
-const m6809InstructionRule = (names, scope) => ({
-    begin: `\\G[ \\t]*(${alternatives(names)}(?:\\.[wW])?)${boundary}`,
-    beginCaptures: { "1": { name: scope } },
-    end: "$",
-    patterns: [{ include: "#m6809-registers" }, ...operands]
-});
 const m6800InstructionRule = (names, scope) => ({
     begin: `\\G[ \\t]*(${alternatives(names)}(?:\\.[wW])?)${boundary}`,
     beginCaptures: { "1": { name: scope } },
@@ -230,12 +229,52 @@ const i8080InstructionRule = (names, scope) => ({
     end: "$",
     patterns: [{ include: "#i8080-registers" }, ...operands]
 });
+// The rules of one CPU of the 6809's family, from its .cpu line to the next .cpu of another CPU.
+const m6809Rules = (key, cpu, { flow: flowNames, ordinary: ordinaryNames, registers }) => {
+    const instructionRule = (names, scope) => ({
+        begin: `\\G[ \\t]*(${alternatives(names)}(?:\\.[wW])?)${boundary}`,
+        beginCaptures: { "1": { name: scope } },
+        end: "$",
+        patterns: [{ include: `#${key}-registers` }, ...operands]
+    });
+    return {
+        [key]: {
+            begin: `^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?i:${cpu})${boundary})`,
+            end: `^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?!(?i:${cpu})${boundary}))`,
+            patterns: [{ include: "#constant-definition" }, { include: `#${key}-statement` }]
+        },
+        [`${key}-statement`]: {
+            begin: `^(?=[ \\t]*\\S)[ \\t]*(?:(?:(${definition})(:)(?!:)|(:)(?![:+-]))[ \\t]*)?`,
+            beginCaptures: {
+                "1": { name: "entity.name.label.retrocore" },
+                "2": { name: "punctuation.separator.label.retrocore" },
+                "3": { name: "entity.name.label.retrocore" }
+            },
+            end: "$",
+            patterns: [
+                { include: "#directives" },
+                instructionRule(flowNames, "keyword.control.flow.retrocore"),
+                instructionRule(ordinaryNames, "keyword.other.opcode.retrocore"),
+                ...operands
+            ]
+        },
+        [`${key}-registers`]: {
+            patterns: [
+                {
+                    match: `(?<![\\w$.@])(${alternatives(registers)})(?![\\w])`,
+                    captures: { "1": { name: "variable.language.register.retrocore" } }
+                },
+                { match: "[\\[\\]]", name: "punctuation.section.brackets.retrocore" }
+            ]
+        }
+    };
+};
 const grammar = {
     $schema: "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
-    $comment: "Generated by scripts/generate-grammar.mjs from the 6502, Z80, 6800, 6809 and 8080 instruction-set descriptions. Do not edit this file directly.",
+    $comment: "Generated by scripts/generate-grammar.mjs from the 6502, Z80, 6800, 6809, 6309 and 8080 instruction-set descriptions. Do not edit this file directly.",
     name: "Retrocore Assembly",
     scopeName: "source.retrocore",
-    patterns: [{ include: "#merlin" }, { include: "#z80" }, { include: "#m6800" }, { include: "#m6809" }, { include: "#i8080" }, { include: "#constant-definition" }, { include: "#statement" }],
+    patterns: [{ include: "#merlin" }, { include: "#z80" }, { include: "#m6800" }, { include: "#m6809" }, { include: "#hd6309" }, { include: "#i8080" }, { include: "#constant-definition" }, { include: "#statement" }],
     repository: {
         m6800: {
             begin: `^(?=[ \\t]*(?i:\\.cpu)[ \\t]+${m6800Cpus}${boundary})`,
@@ -263,35 +302,8 @@ const grammar = {
                 captures: { "1": { name: "variable.language.register.retrocore" } }
             }]
         },
-        m6809: {
-            begin: `^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?i:M6809)${boundary})`,
-            end: `^(?=[ \\t]*(?i:\\.cpu)[ \\t]+(?!(?i:M6809)${boundary}))`,
-            patterns: [{ include: "#constant-definition" }, { include: "#m6809-statement" }]
-        },
-        "m6809-statement": {
-            begin: `^(?=[ \\t]*\\S)[ \\t]*(?:(?:(${definition})(:)(?!:)|(:)(?![:+-]))[ \\t]*)?`,
-            beginCaptures: {
-                "1": { name: "entity.name.label.retrocore" },
-                "2": { name: "punctuation.separator.label.retrocore" },
-                "3": { name: "entity.name.label.retrocore" }
-            },
-            end: "$",
-            patterns: [
-                { include: "#directives" },
-                m6809InstructionRule(m6809Flow, "keyword.control.flow.retrocore"),
-                m6809InstructionRule(m6809Ordinary, "keyword.other.opcode.retrocore"),
-                ...operands
-            ]
-        },
-        "m6809-registers": {
-            patterns: [
-                {
-                    match: `(?<![\\w$.@])(${alternatives(m6809Registers)})(?![\\w])`,
-                    captures: { "1": { name: "variable.language.register.retrocore" } }
-                },
-                { match: "[\\[\\]]", name: "punctuation.section.brackets.retrocore" }
-            ]
-        },
+        ...m6809Rules("m6809", "M6809", m6809),
+        ...m6809Rules("hd6309", "HD6309", hd6309),
         // From a .cpu I8080 or I8085 line to the next .cpu of another CPU, statements use Intel's mnemonics and registers.
         i8080: {
             begin: `^(?=[ \\t]*(?i:\\.cpu)[ \\t]+${i8080Cpus}${boundary})`,
@@ -421,7 +433,7 @@ const grammar = {
                     end: "$",
                     patterns: [
                         { include: "#comments" },
-                        { match: `\\b${alternatives([...variants.keys(), "65SC02", "Z80", "M6800", "M6801", "M6809", "M68000", "TMS9900", "GPL", "I8080", "I8085"])}\\b`, name: "constant.language.processor.retrocore" },
+                        { match: `\\b${alternatives([...variants.keys(), "65SC02", "Z80", "M6800", "M6801", "M6809", "HD6309", "M68000", "TMS9900", "GPL", "I8080", "I8085"])}\\b`, name: "constant.language.processor.retrocore" },
                         ...operands
                     ]
                 },
@@ -556,4 +568,4 @@ const grammar = {
 
 const output = resolve(extension, "syntaxes", "retrocore.tmLanguage.json");
 writeGenerated(output, JSON.stringify(grammar, null, 2) + "\n", "Assembly grammar is stale. Run npm run generate:grammar.");
-console.log(`Retrocore grammar: ${instructions.size} 6502 family mnemonics from ${variants.size} complete CPU maps, ${z80Instructions.size} Z80 mnemonics, ${m6800Instructions.size} 6800 and 6801 mnemonics, ${m6809Instructions.size} M6809 mnemonics and ${i8080Instructions.size} 8080 and 8085 mnemonics.`);
+console.log(`Retrocore grammar: ${instructions.size} 6502 family mnemonics from ${variants.size} complete CPU maps, ${z80Instructions.size} Z80 mnemonics, ${m6800Instructions.size} 6800 and 6801 mnemonics, ${m6809.flow.length + m6809.ordinary.length} M6809 mnemonics, ${hd6309.flow.length + hd6309.ordinary.length} HD6309 mnemonics and ${i8080Instructions.size} 8080 and 8085 mnemonics.`);

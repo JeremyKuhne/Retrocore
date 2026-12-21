@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Motorola MC6809's instruction-set description, and a caller-clocked core for it and the Hitachi HD6309. -->
+  <!-- The Motorola MC6809's and Hitachi HD6309's instruction-set descriptions, and a caller-clocked core for both. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
@@ -11,6 +11,7 @@
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <InternalsVisibleTo Include="Retrocore.Perf" />
     <AdditionalFiles Include="M6809Isa.txt" RetrocoreIsaClass="Retrocore.Cpu.M6809.M6809Isa" />
+    <AdditionalFiles Include="HD6309Isa.txt" RetrocoreIsaClass="Retrocore.Cpu.M6809.HD6309Isa" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
     <ProjectReference Include="..\Retrocore.Generators\Retrocore.Generators.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />

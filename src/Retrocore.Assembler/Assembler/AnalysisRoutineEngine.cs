@@ -674,7 +674,7 @@ internal sealed class AnalysisRoutineEngine
                 continue;
             }
 
-            string pattern = form.Patterns[0];
+            string pattern = AddressPattern(form);
             int open = pattern.IndexOf('[', StringComparison.Ordinal);
             int close = pattern.IndexOf(']', StringComparison.Ordinal);
             string address = (open >= 0 && close > open ? pattern[(open + 1)..close] : pattern).Trim();
@@ -691,6 +691,10 @@ internal sealed class AnalysisRoutineEngine
 
         return spans;
     }
+
+    // The pattern without a leading immediate, as the HD6309's OIM #{},{} has.
+    private static string AddressPattern(OperandForm form) =>
+        form.AddressField == 0 ? form.Patterns[0] : form.Patterns[0]["#{},".Length..];
 
     /// <summary>
     ///  Gets the fixed address an instruction names in the flat routine model, or -1 if addressing requires
@@ -741,7 +745,7 @@ internal sealed class AnalysisRoutineEngine
                 continue;
             }
 
-            string pattern = form.Patterns[0];
+            string pattern = AddressPattern(form);
             int open = pattern.IndexOf('[', StringComparison.Ordinal);
             int close = pattern.IndexOf(']', StringComparison.Ordinal);
             string address = open >= 0 && close > open ? pattern[(open + 1)..close] : pattern;

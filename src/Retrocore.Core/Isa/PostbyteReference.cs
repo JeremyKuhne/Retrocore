@@ -15,7 +15,8 @@ public enum PostbyteReference : byte
     None,
 
     /// <summary>
-    ///  An address computed from the program counter and used directly, such as the MC6809's <c>Table,PCR</c>.
+    ///  An address used directly: one computed from the program counter, such as the MC6809's <c>Table,PCR</c>, or
+    ///  the direct-page byte of the HD6309's <c>LDBT A,7,$20,2</c>.
     /// </summary>
     Target,
 

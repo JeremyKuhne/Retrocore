@@ -2,8 +2,9 @@
 ;; SoftCard CP/M 2.20 and 2.20B: the disk driver ($0C3B-$0FFC)
 ;;
 ;; What the driver adds to DOS 3.3's nibble routines: the delay and the tables, which are DOS's (Dos/MsWait.asm) but for
-;; one change to the delay and where they lie; <Cpm::Rwts>, DOS's RWTS (Dos/Rwts1.asm, Rwts2.asm) made smaller; and
-;; <Cpm::LoadSystem>, which reads CP/M itself. The Z80 calls the last two through the entries at $0E00 and $0E03.
+;; one change to the delay and where they lie; <Rwts>, DOS's RWTS (Dos/Rwts1.asm, Rwts2.asm) made smaller; and
+;; <LoadSystem>, which reads CP/M itself. The Z80 calls the last at $0E00 and the RWTS at
+;; $0E03, through <TransferSector>.
 ;;
 ;; Against DOS's, this RWTS takes its request from a fixed block, <Request>, rather than from an IOB and a DCT through
 ;; pointers, always steps two half-tracks to a track, doesn't format, returns 0 in the return code when all goes well,
@@ -25,6 +26,7 @@
 ;; Out:   A = 0, X = 0, carry = set
 ;; Uses:  MotorTime, MotorTimeHigh
 ;; Keeps: Y
+;; Also: MSWAIT (DOS33, DOS31)
 .proc Wait
 
     ;; The passes of the inner loop: 17, which take 84 cycles.
@@ -33,6 +35,7 @@
     ldx #INNER_PASSES
 
     ;; The inner loop.
+    ;; Also: MSW1 (DOS33, DOS31)
     Inner:
     dex
     bne Inner
@@ -43,6 +46,7 @@
     dec MotorTimeHigh               ; not past $FFxx
 
     ;; Counts one wait done.
+    ;; Also: MSW2 (DOS33, DOS31)
     Count:
     sec
     sbc #1
@@ -51,6 +55,7 @@
 .endproc
 
 ;; How long <MoveHead> keeps the new phase on, in units of 100 microseconds: DOS 3.3's table.
+;; Also: ONTABLE (DOS33, DOS31)
 OnTimes:
     .byte 1, $30, $28, $24, $20, $1E
     .byte $1D, $1C, $1C, $1C, $1C, $1C
@@ -59,6 +64,7 @@ OnTimes:
 TIMES_COUNT = * - OnTimes
 
 ;; How long <MoveHead> waits after turning the old phase off, in units of 100 microseconds: DOS 3.3's table.
+;; Also: OFFTABLE (DOS33, DOS31)
 OffTimes:
     .byte $70, $2C, $26, $22, $1F, $1E
     .byte $1D, $1C, $1C, $1C, $1C, $1C
@@ -69,15 +75,18 @@ OffTimes:
 ;; The sector's 256 six-bit high parts, HighBits + n for byte n, in the page after the sector's.
 ;;
 ;; It starts a page, as the timing of <ReadDataField> and <WriteDataField> needs.
+;; Also: NBUF1 (DOS33, DOS31)
 HighBits = $0900
 
 ;; The sector's 86 six-bit values of low bit pairs, at the start of the page whose end holds the tables.
 ;;
 ;; It starts a page, as the timing of <WriteDataField> needs.
+;; Also: NBUF2 (DOS33), NBUF6 (DOS31)
 LowBits:
     .res LOW_BITS_SIZE, $FF
 
 ;; The nibble that stands for each six-bit value, 0 to $3F: DOS 3.3's table.
+;; Also: NIBL (DOS33, DOS31)
 WriteTranslate:
     .byte $96, $97, $9A, $9B, $9D, $9E, $9F, $A6
     .byte $A7, $AB, $AC, $AD, $AE, $AF, $B2, $B3
@@ -91,6 +100,7 @@ WriteTranslate:
 
 ;; The six-bit value of each nibble, indexed by the nibble: ReadTranslate + $96 to ReadTranslate + $FF, the end of this
 ;; page. It is the page's start, the same address as <LowBits>.
+;; Also: DNIBL (DOS33, DOS31)
 ReadTranslate = * & $FF00
 
 ;; The first nibble that is valid, $96, whose entry starts the table's part of the page.
@@ -117,11 +127,7 @@ FIRST_NIBBLE = $96
 
 .endscope
 
-;; The 6502's half of the BIOS above the nibble routines: the disk driver, the loader of CP/M and the cold start.
-;;
-;; <Cpm::Rwts> moves a sector, <Cpm::LoadSystem> reads CP/M from the system tracks, and <Cpm::ColdStart>
-;; (CpmColdStart.asm) starts it all. The names shared with DOS's RWTS are DOS's.
-.scope Cpm
+; The driver above the nibble routines. The names it shares with DOS's RWTS are DOS's.
 
 ; The driver's variables: DOS's RWTS's, in the same places.
 
@@ -533,51 +539,46 @@ RetriesLeft = $0578
     rts
 .endproc
 
-.endscope
-
 ;; Seeks the selected drive's head to half-track A from the position recorded for it, recording A as its new one.
 ;;
 ;; It also uses what <DiskII::MoveHead> uses.
-;; In:    A = the half-track, X = slot * 16, Cpm::SelectedDrive = the drive
-;; Out:   CurrentTrack = A, and the drive's byte of <Cpm::Drive1HalfTracks> or <Cpm::Drive2HalfTracks> A
+;; In:    A = the half-track, X = slot * 16, SelectedDrive = the drive
+;; Out:   CurrentTrack = A, and the drive's byte of <Drive1HalfTracks> or <Drive2HalfTracks> A
 ;; Uses:  A, Y, TargetHalfTrack
 ;; Keeps: X
 ;; Also: MYSEEK2 (DOS33)
 .proc SeekHalfTrack
 
-    ;; The half-track to seek to, held in <Cpm::FoundTrack>'s byte while the record is read, as DOS 3.2 does.
-    Target = Cpm::FoundTrack
+    ;; The half-track to seek to, held in <FoundTrack>'s byte while the record is read, as DOS 3.2 does.
+    Target = FoundTrack
 
     sta Target
-    jsr Cpm::SlotNumber
-    lda Cpm::Drive1HalfTracks,y
-    bit Cpm::SelectedDrive
+    jsr SlotNumber
+    lda Drive1HalfTracks,y
+    bit SelectedDrive
     bmi HavePosition                ; drive 1
-    lda Cpm::Drive2HalfTracks,y
+    lda Drive2HalfTracks,y
 
     ;; Notes where the head is now.
     ;; Also: WASD0 (DOS33)
     HavePosition:
     sta CurrentTrack
     lda Target
-    bit Cpm::SelectedDrive
+    bit SelectedDrive
     bmi RecordDrive1
-    sta Cpm::Drive2HalfTracks,y     ; where it will be
+    sta Drive2HalfTracks,y          ; where it will be
     bpl Move                        ; always
 
     ;; Records drive 1's new position.
     ;; Also: ISDRV1 (DOS33)
     RecordDrive1:
-    sta Cpm::Drive1HalfTracks,y
+    sta Drive1HalfTracks,y
 
     ;; Moves the head.
     ;; Also: GOSEEK (DOS33)
     Move:
     jmp DiskII::MoveHead
 .endproc
-
-; Cpm: the rest of the driver.
-.scope Cpm continued
 
 ;; Turns slot * 16 in X into the slot number in Y.
 ;; In:    X = slot * 16
@@ -627,8 +628,8 @@ RetriesLeft = $0578
 ;; The number in the address field for each of the driver's sector numbers: the even ones, then the odd ones.
 ;;
 ;; The driver's consecutive sectors so lie two apart on the disk. The Z80's half adds its own interleave on top,
-;; <Bios::SectorTable>. DOS 3.3's table of the same name (Dos/Formatter.asm) differs, so the two systems number a disk's
-;; sectors differently.
+;; <Bios::SectorTable>. DOS 3.3's table of the same name, its INTRLEAV (Dos/Formatter.asm), differs, so the two systems
+;; number a disk's sectors differently.
 PhysicalSectors:
     .byte $0, $2, $4, $6, $8, $A, $C, $E
     .byte $1, $3, $5, $7, $9, $B, $D, $F
@@ -712,5 +713,3 @@ PhysicalSectors:
 SectorCount = LoadSystem::LoadCount + 1
 
     .res $1000 - *, $FF
-
-.endscope

@@ -24,7 +24,8 @@ The sources were written in the maintained style, so there is no earlier version
   tables and how a program calls the 6502.
 - **DRICPM22**: Digital Research's CP/M 2.2 sources. The jump table's and the disk parameters' names are the skeletal
   BIOS's, and the sector blocking is its `deblock.asm` with 256-byte sectors.
-- **CPM22OSM**: the CP/M manual, for the entries' names in capitals and their contracts.
+- **CPM22OSM**: the CP/M manual, for the entries' names in capitals, which the jump table's comments give,
+  and their contracts.
 - **DOS33**, **DOS31**: Apple's DOS listings, for the names of the code CP/M's disk driver shares with DOS 3.3's RWTS.
 - Microsoft's source is not published, and no one else's listing of this BIOS was read.
 
@@ -51,7 +52,7 @@ The IDs are SC.
 - SC-3. RWTS itself, the delay and the tables are not shared: CP/M's RWTS has a fixed request block, no formatter and
   its own order, so `.if`s in DOS's would hide both. `CpmRwts.asm` says where it differs, and its names are DOS's.
 - SC-4. The driver's variables are in `CpmDriverEquates.asm` rather than DOS's `RwtsEquates.asm`, whose documentation is
-  about DOS's RWTS and formatter. `SeekHalfTrack` is outside the `Cpm` scope, because DOS's `Seek.asm` links it.
+  about DOS's RWTS and formatter.
 - SC-5. `CpmLayout.asm` is included by both halves. Each address both use is written once, from `LOW_MEMORY`: 0 for the
   6502 and `$F000` for the Z80.
 - SC-6. The BIOS's variables lie over its cold boot, as Microsoft laid them. They are a `.dum` at the end of
@@ -61,6 +62,12 @@ The IDs are SC.
 - SC-8. Where the code contradicts the manual, the source follows the code and says so: the punch vectors are the other
   way round (page 2-20), the IOBYTE's reader values are CP/M's own, and the 6502's X and Y are swapped in the manual's
   table (page 2-24).
+- SC-9. A definition that has a historical name another SDK module gives has that module's current name too: the
+  driver's are DOS's, at the top level as DOS's are, and the Apple's switches, variables and Monitor routines in
+  `CpmBios.asm` have the IIe equates' and the Monitor's names, though at the Z80's addresses. With two current names for
+  one old one, the editor could no longer say in any source what an old name such as CH is now. The CP/M manual's names
+  of the BIOS's entries (CPM22OSM), BOOT and SETTRK among them, are in the jump table's comments for the same reason,
+  and the routines' `Also:` sections have the source's (`boot`, `settrk`).
 
 ## What is uncertain or looks wrong
 
@@ -68,6 +75,8 @@ The IDs are SC.
   memory; the card's status is at `$E0BE`. It doesn't show, as the block's own driver answers for such a card first.
 - 2.20B redefines keys for every console device, so its default vectors, copied from 2.20, would make the console input
   call itself for ever. The disk's own block has other vectors, so it doesn't happen.
+- A cursor address with a row off the screen gets row 0 but the bad row's line address, so the next character goes
+  off the screen; for row 24 that is into the screen hole where the disk driver keeps its track.
 - When no slot has a SoftCard, the 6502's cold start tries a write to `$C085`. What would answer there is not known.
 
 ## Left

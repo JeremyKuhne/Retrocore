@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; SoftCard CP/M 2.20 and 2.20B: the I/O Configuration Block, as the disk holds it ($1200-$13FF)
 ;;
-;; The last two pages of the loader, which <Cpm::ColdStart> copies to where they stay, the 6502's $0200-$03FF and the
+;; The last two pages of the loader, which <ColdStart> copies to where they stay, the 6502's $0200-$03FF and the
 ;; Z80's $F200-$F3FF. CpmLayout.asm describes the block and names its parts. The first page and the first part of the
 ;; second are free, for drivers the user installs with CONFIGIO; after them come a driver for a terminal on a
 ;; communications card in slot 3, the vectors and tables, the code that switches processors and the disk driver's
@@ -16,7 +16,8 @@
 Image:
 .logicalorg $0200
 
-    ; Free, for the user's drivers: the manual gives $F200-$F2FF and $F300-$F349.
+    ; Free, for the user's drivers. The manual gives a driver 128 bytes for each of slots 1, 2 and 3, at $F200, $F280
+    ; and $F300 (SOFTCARD80, page 2-18); the terminal's driver below is at the end of slot 3's.
     .res $034A - *, 0
 
 ; The driver for a terminal on a communications card in slot 3, run by the Z80. Its vectors are in the table below. It
@@ -177,7 +178,7 @@ TerminalCardType = $F000 + CardTypes + CONSOLE_SLOT - 1
 ;; In: SubroutineAddress = the subroutine, for each call
 .proc SwitchCode
 
-    ;; The card's slot the disk holds, before <Cpm::ColdStart> stores the one it finds.
+    ;; The card's slot the disk holds, before <ColdStart> stores the one it finds.
     DEFAULT_SLOT = 7
 
     lda LanguageCardBank2ReadWrite
@@ -208,8 +209,9 @@ TerminalCardType = $F000 + CardTypes + CONSOLE_SLOT - 1
     .byte $20
     .word $E700                     ; CardAddress, which the cold start sets
 
-; The disk driver's request, as it stood when this page was written to the disk. The driver relies on the previous drive
-; and slot; CP/M sets the rest before each call.
+; The disk driver's request, as it stood when this page was written to the disk. The BIOS sets the track, the sector,
+; the drive, the slot and the command before each call, and <LoadSystem> leaves the buffer at $0800. The driver
+; keeps the previous drive and slot itself. Nothing sets the volume expected: the 0 here has the driver take any.
 .assert * = Request, "The disk request is at $03E0."
     .byte 0, 10                     ; the track and the sector
     .byte 0, $CD                    ; the volume expected, any, and the volume found

@@ -10,11 +10,11 @@
 ;; address field passes the head there is no time left to do it. docs/DiskII.md explains both encodings and the
 ;; fields.
 ;;
-;; The two versions' routines differ throughout, so each has its own, chosen by <DOS32>. This is the first piece of
-;; the DiskII scope; Software/Boot13.1980.asm includes it too, for DOS 3.2. The SoftCard's CP/M has a third, shorter
-;; one that makes DOS 3.3's values: SoftCard/CpmLoader.asm, which includes this file and the nibble routines after it,
-;; defines a switch to choose it. The few places where CP/M's copies of the other routines differ from DOS 3.3's test
-;; the same switch.
+;; The two versions' routines differ throughout, so each has its own, chosen by <DOS32>. This is the first piece of the
+;; DiskII scope; Software/Boot13.1980.asm includes it too, for DOS 3.2. The SoftCard's CP/M has a third, shorter one
+;; that makes DOS 3.3's values, but for bits no byte uses: SoftCard/CpmLoader.asm, which includes this file and the
+;; nibble routines after it, defines a switch to choose it. The few places where CP/M's copies of the other routines
+;; differ from DOS 3.3's test the same switch.
 
 ;; The routines that talk to the Disk II controller nibble by nibble, and their tables and buffers: Wozniak and
 ;; Wigginton's read and write routines, as DOS 3.3 and 3.2 each have them.
@@ -208,6 +208,7 @@ VALUE_MASK = $3F
 ;; 86 before them.
 ;; In:    SectorBuffer = the address of the 256 bytes to write
 ;; Out:   HighBits = 256 six-bit values, LowBits = 86 six-bit values, A = 0, X = 0, Y = 0
+;; Also: PRENIB16 (DOS33), PRENIBL (DOS31)
 .proc PreNibble
 
     ;; Where X starts for a run of 86 bytes: <LowBits>' first entry.

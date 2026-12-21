@@ -29,7 +29,7 @@ WRITE_DIRECTORY = 1
 WRITE_UNALLOCATED = 2
 
 ;; Moves to track 0. A buffer with nothing to write is forgotten, so that a changed disk is read again.
-;; Also: HOME (CPM22OSM), home (DRICPM22)
+;; Also: home (DRICPM22)
 .proc Home
     ld a,[HostDirty]
     or a
@@ -37,6 +37,7 @@ WRITE_UNALLOCATED = 2
     ld [HostActive],a
 
     ;; Track 0.
+    ;; Also: homed (DRICPM22)
     StillDirty:
     ld c,0
     ; Falls into SetTrack.
@@ -44,7 +45,7 @@ WRITE_UNALLOCATED = 2
 
 ;; Sets the track for the next read or write.
 ;; In: C = the track
-;; Also: SETTRK (CPM22OSM), settrk (DRICPM22)
+;; Also: settrk (DRICPM22)
 .proc SetTrack
     ld a,c
     ld [Track],a
@@ -98,7 +99,7 @@ WRITE_UNALLOCATED = 2
 ;; again.
 ;; In: C = the drive, 0 for A:
 ;; Out: HL = the drive's disk parameter header, or 0 when there is no such drive
-;; Also: SELDSK (CPM22OSM), seldsk (DRICPM22)
+;; Also: seldsk (DRICPM22)
 .proc SelectDisk
     ld de,PreviousDrive
     ld hl,CurrentDisk
@@ -124,7 +125,7 @@ WRITE_UNALLOCATED = 2
 
 ;; Sets the record on the track for the next read or write.
 ;; In: C = the record, 0 to 31
-;; Also: SETSEC (CPM22OSM), setsec (DRICPM22)
+;; Also: setsec (DRICPM22)
 .proc SetSector
     ld a,c
     ld [Record],a
@@ -133,7 +134,7 @@ WRITE_UNALLOCATED = 2
 
 ;; Sets the address the next record goes to or comes from.
 ;; In: BC = the address
-;; Also: SETDMA (CPM22OSM), setdma (DRICPM22)
+;; Also: setdma (DRICPM22)
 .proc SetDma
     ld [DmaAddress],bc
     ret
@@ -141,7 +142,7 @@ WRITE_UNALLOCATED = 2
 
 ;; Reads the record chosen into the DMA buffer.
 ;; Out: A = 0, or the error
-;; Also: READ (CPM22OSM), read (DRICPM22)
+;; Also: read (DRICPM22)
 .proc ReadRecord
     xor a
     ld [UnallocatedCount],a
@@ -158,7 +159,7 @@ WRITE_UNALLOCATED = 2
 ;; Writes the record chosen from the DMA buffer.
 ;; In: C = <WRITE_NORMAL>, <WRITE_DIRECTORY> or <WRITE_UNALLOCATED>
 ;; Out: A = 0, or the error
-;; Also: WRITE (CPM22OSM), write (DRICPM22)
+;; Also: write (DRICPM22)
 .proc WriteRecord
     ld h,c
     ld l,0

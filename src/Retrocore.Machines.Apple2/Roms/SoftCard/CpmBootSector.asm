@@ -37,7 +37,7 @@ FIRST_PAGE = $09
 ;; The ten sectors to read, plus 1.
 SECTOR_LIMIT = 11
 
-;; The loader's cold start, <Cpm::ColdStart>.
+;; The loader's cold start, <CpmLoader:ColdStart>.
 COLD_START = $1000
 
 .org $0800
@@ -86,8 +86,8 @@ COLD_START = $1000
 ;; The sectors in the order they are read: the even ones, then the odd ones. Only entries 1 to 10 are used; the first is
 ;; this sector.
 ;;
-;; It is <Cpm::PhysicalSectors>, which the disk driver numbers all its sectors by, so the loader is the driver's sectors
-;; 1 to 10 of track 0.
+;; It is <CpmLoader:PhysicalSectors>, which the disk driver numbers all its sectors by, so the loader is the driver's
+;; sectors 1 to 10 of track 0.
 Sectors:
     .byte $0, $2, $4, $6, $8, $A, $C, $E
     .byte $1, $3, $5, $7, $9, $B, $D, $F

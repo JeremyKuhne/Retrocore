@@ -9,30 +9,30 @@
 ; The Disk II controller's switches, from <Phase0Off> to <WriteMode>.
 .include "../DiskII/Switches.asm"
 
-;; The pointer to the sector's 256 bytes (2 bytes), which <Cpm::Rwts> copies from the request.
+;; The pointer to the sector's 256 bytes (2 bytes), which <Rwts> copies from the request.
 ;; Also: BUF (DOS33, DOS31)
 SectorBuffer = Address2
 
 ;; The address field just read, four bytes from $2C: the checksum, the sector, the track and the volume.
 ;;
 ;; <DiskII::ReadAddressField> stores them from the volume down.
-;; See: <Cpm::FoundSector>, <Cpm::FoundTrack>, <Cpm::FoundVolume>
+;; See: <FoundSector>, <FoundTrack>, <FoundVolume>
 ;; Also: CSSTV (DOS33, DOS31)
 AddressField = HorizontalLineEnd
 
-;; The half-track the selected drive's head is on, while <DiskII::MoveHead> moves it; after <Cpm::SeekTrack>, the
+;; The half-track the selected drive's head is on, while <DiskII::MoveHead> moves it; after <SeekTrack>, the
 ;; track. It is slot 0's screen-hole byte at $0478.
 ;; Also: CURTRK (DOS33, DOS31)
 CurrentTrack = $0478
 
 ;; The low byte of the motor's count, to which <DiskII::Wait> adds 1 for every 100 microseconds it waits.
 ;;
-;; <Cpm::Rwts> starts the count below zero when it turns a motor on, so that the time spent seeking counts toward the
+;; <Rwts> starts the count below zero when it turns a motor on, so that the time spent seeking counts toward the
 ;; motor's start.
 ;; Also: MONTIMEL (DOS33, DOS31)
 MotorTime = SavedX
 
-;; The high byte of the motor's count at <MotorTime>, which is 0 once the motor is up to speed.
+;; The high byte of the motor's count at <MotorTime>, which is 0 once a write has waited for the motor.
 ;; Also: MONTIMEH (DOS33, DOS31)
 MotorTimeHigh = SavedY
 

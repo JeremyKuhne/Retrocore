@@ -14,7 +14,7 @@
 ;; - CpmBiosDisk.asm: the disks, Digital Research's sector blocking and deblocking with 256-byte sectors.
 ;; - CpmBiosColdBoot.asm: the cold boot, whose memory the disk routines' variables and buffers take over afterwards.
 ;;
-;; <Cpm::LoadSystem> reads the BIOS from track 2 (the disk driver's sectors 1 to 6) into the Apple's $BA00, the Z80's
+;; <LoadSystem> reads the BIOS from track 2 (the disk driver's sectors 1 to 6) into the Apple's $BA00, the Z80's
 ;; $AA00. Microsoft's source is not published; the code is worked out from the disks, with names from the manual
 ;; (SOFTCARD80), and from Digital Research's sources (DRICPM22) for the jump table and the deblocking.
 ;; docs/conversions/SoftCard.md has the decisions.
@@ -66,30 +66,30 @@ BdosReadOnlyError = CCP_BASE + $080D
 
 ;; The keyboard: bit 7 set when a key is waiting.
 ;; Also: KBD (A2RM78, A2RM79)
-AppleKeyboard = $E000
+Keyboard = $E000
 
 ;; Any access takes the key waiting.
 ;; Also: KBDSTRB (A2RM78, A2RM79)
-AppleKeyboardStrobe = $E010
+KeyboardStrobe = $E010
 
 ;; Any access turns on the text screen.
 ;; Also: TXTSET (A2RM78, A2RM79)
-AppleTextOn = $E051
+TextOn = $E051
 
 ;; Any access turns off every card's expansion ROM, so that the next access to a card's $Cn00 page turns on its own.
 ExpansionRomOff = $EFFF
 
 ;; The Monitor's cursor column; the row, <Monitor:CV>, is the byte after.
 ;; Also: CH (A2RM78, A2RM79)
-AppleCursorColumn = $F024
+CursorColumn = $F024
 
 ;; The Monitor's address of the cursor's line, at the 6502's address (2 bytes).
 ;; Also: BASL (A2RM78, A2RM79)
-AppleTextBase = $F028
+TextBase = $F028
 
 ;; The mask the Monitor puts on characters: $FF for normal, $3F for inverse.
 ;; Also: INVFLG (A2RM78, A2RM79)
-AppleInverseMask = $F032
+InverseMask = $F032
 
 ;; The 6502's A for a subroutine, and after it.
 AppleA = $F045
@@ -103,40 +103,39 @@ AppleY = $F047
 ;; The Apple's page zero, as the high byte of the Z80's address.
 APPLE_PAGE_ZERO = $F0
 
-;; The mask <AppleInverseMask> holds for normal characters.
+;; The mask <InverseMask> holds for normal characters.
 NORMAL_MASK = $FF
 
-;; The mask <AppleInverseMask> holds for inverse characters.
+;; The mask <InverseMask> holds for inverse characters.
 INVERSE_MASK = $3F
 
 ; The Monitor's routines the BIOS has the 6502 call, at the 6502's addresses.
 
 ;; <Monitor:BaseAddress>: sets the line's address for row A.
-;; Also: BASCALC (A2RM78, A2RM79)
-MONITOR_BASE_ADDRESS = $FBC1
+BaseAddress = $FBC1
 
 ;; <Monitor:AdvanceCursor>: moves the cursor right.
 ;; Also: ADVANCE (A2RM78, A2RM79)
-MONITOR_ADVANCE = $FBF4
+AdvanceCursor = $FBF4
 
 ;; <Monitor:CursorUp>: moves the cursor up.
 ;; Also: UP (A2RM78, A2RM79)
-MONITOR_UP = $FC1A
+CursorUp = $FC1A
 
 ;; <Monitor:ClearToEndOfWindow>: clears to the end of the page.
 ;; Also: CLREOP (A2RM78, A2RM79)
-MONITOR_CLEAR_TO_END = $FC42
+ClearToEndOfWindow = $FC42
 
 ;; <Monitor:Home>: clears the screen and moves the cursor to the top left.
-MONITOR_HOME = $FC58
+Home = $FC58
 
 ;; <Monitor:ClearToEndOfLine>: clears to the end of the line.
 ;; Also: CLREOL (A2RM78, A2RM79)
-MONITOR_CLEAR_LINE = $FC9C
+ClearToEndOfLine = $FC9C
 
 ;; <Monitor:ScreenOut>: prints the character in A on the screen.
 ;; Also: COUT1 (A2RM78, A2RM79)
-MONITOR_SCREEN_OUT = $FDF0
+ScreenOut = $FDF0
 
 ; Control characters.
 
@@ -189,7 +188,7 @@ CHECKSUM_SIZE = (LAST_DIRECTORY_ENTRY + 1) / 4
 ;; The bytes of a drive's allocation vector: a bit for each block.
 ALLOCATION_SIZE = (LAST_BLOCK + 1) / 8
 
-;; The length of a directory entry's four, a 128-byte record.
+;; The bytes of a record, CP/M's unit of reading and writing; it holds four directory entries.
 RECORD_SIZE = 128
 
 .org BIOS_BASE
@@ -198,11 +197,14 @@ RECORD_SIZE = 128
 .scope Bios
 
 ;; The jump table the BDOS and programs call the BIOS through, three bytes to an entry, in the order CP/M 2.2 sets. The
-;; names after each are Digital Research's (DRICPM22).
+;; names after each are the CP/M manual's (CPM22OSM); each routine's `Also:` has Digital Research's own source's.
 ;;
 ;; The cold boot's entry becomes a RET once it has run, and the last two entries are the routines themselves.
 JumpTable:
     jp ColdBoot                     ; BOOT
+
+;; The warm boot's entry, where the jump at address 0 goes.
+;; Also: wboote (DRICPM22)
 WarmBootEntry:
     jp WarmBoot                     ; WBOOT
     jp ConsoleStatus                ; CONST
@@ -241,12 +243,14 @@ WarmBootEntry:
 .endmacro
 
 ;; The disk parameter headers, one for each drive, A: to F:. <SelectDisk> returns one's address.
+;; Also: dpbase (DRICPM22)
 DiskHeaders:
     .repeat DRIVE_COUNT, Drive
     DiskHeader Drive
     .endrepeat
 
 ;; The disk parameter block, the same for all drives: a 16-sector disk with its first three tracks for the system.
+;; Also: dpblk (DRICPM22)
 DiskParameters:
     .word TRACK_RECORDS             ; SPT, the records on a track
     .byte 3, BLOCK_RECORDS - 1      ; BSH and BLM, for 1K blocks
@@ -261,7 +265,7 @@ DiskParameters:
 ;; own firmware.
 ;;
 ;; It runs at each boot, warm ones too.
-;; Uses: AF, B, DE, HL
+;; Uses: AF, DE, HL
 .proc InitializeCards
 
     ;; The ACIA's command to reset itself.
@@ -314,10 +318,10 @@ DiskParameters:
 .endproc
 
 ;; The warm boot, which ends a program: reads the CCP and the BDOS again and starts the CCP.
-;; Also: WBOOT (CPM22OSM)
+;; Also: wboot (DRICPM22)
 .proc WarmBoot
     ld sp,DEFAULT_DMA
-    ld a,[AppleTextOn]
+    ld a,[TextOn]
     ld hl,LOAD_SYSTEM_6502
     .if VERSION_220B
     call ReloadSystem
@@ -329,6 +333,7 @@ DiskParameters:
 .endproc
 
 ;; Sets up page zero and the disk routines and enters the CCP on the current disk. Both boots end here.
+;; Also: gocpm (DRICPM22)
 .proc StartCcp
     xor a
     ld [UnallocatedCount],a

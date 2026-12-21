@@ -19,8 +19,8 @@
 .ifndef VERSION_220B
 ;; 1 for version 2.20B, 0 for 2.20, both of 1980.
 ;;
-;; 2.20B redefines keys for every console device rather than the built-in keyboard only, clears the CCP's command on a
-;; warm boot, and takes one blank line out of the sign-on.
+;; 2.20B redefines keys for every console device rather than those of console input #1 only, clears the CCP's command on
+;; a warm boot, and no longer sends the terminal's code for normal characters before the sign-on.
 VERSION_220B = 0
 .endif
 .assert VERSION_220B = 0 || VERSION_220B = 1, "VERSION_220B is 0 for CP/M 2.20 or 1 for 2.20B."
@@ -38,10 +38,10 @@ APPLE_OFFSET = $1000
 
 ; The 6502's routines the Z80 calls, at the 6502's addresses.
 
-;; Reads the CCP and the BDOS again, for a warm boot: <Cpm::LoadSystemJump>.
+;; Reads the CCP and the BDOS again, for a warm boot: <LoadSystemJump>.
 LOAD_SYSTEM_6502 = $0E00
 
-;; Reads or writes a sector as <Request> says: <Cpm::TransferSector>.
+;; Reads or writes a sector as <Request> says: <TransferSector>.
 TRANSFER_SECTOR_6502 = $0E03
 
 ; The sectors on the disk.
@@ -205,13 +205,13 @@ LowercaseMask = LOW_MEMORY + $03DD
 ;; The Z80's address of the SoftCard's switch, $En00 for slot n (2 bytes): a write there gives the 6502 the bus.
 CardAddress = LOW_MEMORY + $03DE
 
-;; The request block the disk driver, <Cpm::Rwts>, reads, laid out as <DiskRequest>.
+;; The request block the disk driver, <CpmLoader:Rwts>, reads, laid out as <DiskRequest>.
 Request = LOW_MEMORY + $03E0
 
 ;; The layout of <Request>: DOS's IOB with fewer bytes, in another order.
 .struct DiskRequest
     TRACK .byte                     ;; the track, 0 to 34
-    SECTOR .byte                    ;; the sector, 0 to 15, as <Cpm::PhysicalSectors> numbers them
+    SECTOR .byte                    ;; the sector, 0 to 15, as <CpmLoader:PhysicalSectors> numbers them
     VOLUME .byte                    ;; the volume expected, or 0 for any
     VOLUME_FOUND .byte              ;; the volume found
     DRIVE .byte                     ;; the drive, 1 or 2

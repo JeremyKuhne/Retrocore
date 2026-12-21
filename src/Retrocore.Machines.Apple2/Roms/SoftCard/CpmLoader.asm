@@ -5,7 +5,7 @@
 ;; (CpmBootSector.asm) reads into $0A00-$13FF. This file assembles all of it from its parts:
 ;;
 ;; - $0A00-$0FFC, which stays: the disk driver. Its lowest layer is DOS 3.3's, so the DOS modules in ../Dos supply it,
-;;   with <SOFTCARD> choosing the few places where CP/M's copy differs; CpmRwts.asm has the rest, <Cpm::Rwts> and what
+;;   with <SOFTCARD> choosing the few places where CP/M's copy differs; CpmRwts.asm has the rest, <Rwts> and what
 ;;   it needs. The Z80's half (CpmBios.asm) calls it to move the 256-byte sector at $0800.
 ;; - $1000-$11FF, which runs once: the cold start (CpmColdStart.asm). It finds the SoftCard and the other cards, loads
 ;;   CP/M and starts the Z80. CP/M's programs then load over it, since $1000 is the Z80's address 0.

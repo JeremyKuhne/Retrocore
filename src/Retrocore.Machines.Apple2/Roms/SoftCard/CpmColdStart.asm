@@ -4,12 +4,9 @@
 ;; Runs once, on the 6502, when the boot sector has read the loader. It looks for the SoftCard by putting a small Z80
 ;; program at $1000, the Z80's address 0, and writing to every slot: only the SoftCard's makes a processor run it. On
 ;; the way it notes what card each slot has, which the BIOS uses to pick its drivers (SOFTCARD80, pages 2-26 and 2-27).
-;; Then it reads CP/M, puts a jump to the BIOS's cold boot at the Z80's address 0 and hands over.
+;; Then it puts a jump to the BIOS's cold boot at the Z80's address 0, reads CP/M and hands over.
 ;;
 ;; The Z80's program overwrites the first 14 bytes of the cold start, which have run by then.
-
-; Cpm: the cold start.
-.scope Cpm continued
 
 ;; Starts CP/M: finds the cards, loads the system and gives the Z80 the bus. The boot sector jumps here with
 ;; X = slot * 16.
@@ -318,7 +315,7 @@ Signature7:
 ;; The cards known by their ROMs.
 SIGNATURE_COUNT = Signature7 - Signature5
 
-    .byte $FF
+    .byte $FF                       ; unused
 
 ;; Writes to the slot whose page is Y, which gives the Z80 the bus when the SoftCard is there.
 ;;
@@ -336,5 +333,3 @@ SIGNATURE_COUNT = Signature7 - Signature5
 .endproc
 
     .res $1200 - *, $FF
-
-.endscope

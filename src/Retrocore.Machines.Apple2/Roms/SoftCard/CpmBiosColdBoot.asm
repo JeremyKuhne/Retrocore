@@ -11,7 +11,7 @@
 ;; Starts CP/M: fits the drivers to the cards, signs on and enters the CCP on drive A:.
 ;;
 ;; <CardTypes> says what is in each slot, as the 6502's cold start found it.
-;; Also: BOOT (CPM22OSM), boot (DRICPM22)
+;; Also: boot (DRICPM22)
 .proc ColdBoot
 
     ;; Where the stack starts.
@@ -101,7 +101,7 @@
     ld bc,VECTORS_SIZE
     ldir
 
-    ;; Clears the screen, sets normal characters and prints <SignOnText>.
+    ;; Clears the screen, in 2.20 sets normal characters, and prints <SignOnText>.
     SignOn:
     call InitializeCards
     ld a,[SoftwareScreenTable + SCREEN_FUNCTIONS + SCREEN_CLEAR]
@@ -208,7 +208,7 @@ DefaultVectors:
     .byte $21, $50, $AF, $18, $03, $21, $4A, $AF, $87, $85, $6F, $7E, $2C, $66, $6F, $C9
     .byte $B7, $F2, $70, $AF, $F5, $3A, $97, $F3, $CD, $42, $AB, $F1
 
-; Two routines past the variables, which so stay.
+; Past the variables, so these stay: a routine, and in 2.20B a second one.
 
 ;; Gives the record chosen, for <TransferRecord>.
 ;; Out: A = the record, carry = clear
@@ -322,7 +322,7 @@ DmaAddress:
     .res 2
 
 ;; The BDOS's buffer for a record of the directory.
-;; Also: dirbuf (DRICPM22)
+;; Also: dirbf (DRICPM22)
 DirectoryBuffer:
     .res RECORD_SIZE
 

@@ -15,7 +15,7 @@
 
 ;; Returns A = $FF when the console has a character waiting and 0 when not, through its vector.
 ;; Out: A = $FF or 0
-;; Also: CONST (CPM22OSM)
+;; Also: const (DRICPM22)
 .proc ConsoleStatus
     ld hl,[ConsoleStatusVector]
     jp [hl]
@@ -32,7 +32,7 @@
 
     ;; Reads the status; the cold boot changes the two bytes at <KeyboardStatus::Load> + 2.
     Load:
-    ld a,[AppleKeyboard]
+    ld a,[Keyboard]
     rla                             ; bit 7 into the carry...
     sbc a,a                         ; ...and into every bit of A
     ret
@@ -90,10 +90,10 @@
 ;; Out: A = the character, with bit 7 clear
 ;; Keeps: BC, DE, HL
 .proc ReadKeyboard
-    ld a,[AppleKeyboard]
+    ld a,[Keyboard]
     rla
     jr nc,ReadKeyboard
-    ld [AppleKeyboardStrobe],a
+    ld [KeyboardStrobe],a
     ccf                             ; bit 7 was set: puts back a clear one
     rra
     ret
@@ -125,7 +125,7 @@
 ;; Sends C to the console the IOBYTE picks: the translating <OutputCharacter> for TTY:, CRT: and UC1:, and the printer
 ;; for BAT:.
 ;; In: C = the character
-;; Also: CONOUT (CPM22OSM)
+;; Also: conout (DRICPM22)
 .proc ConsoleOutput
 
     ;; The console's two bits of the IOBYTE.
@@ -148,7 +148,7 @@
 ;; Reads the next character from the console the IOBYTE picks.
 ;; Out: A = the character
 ;; Entry: Input1 = from console input #1
-;; Also: CONIN (CPM22OSM)
+;; Also: conin (DRICPM22)
 .proc ConsoleInput
     ld a,[IoByte]
     and ConsoleOutput::FIELD
@@ -173,7 +173,7 @@
 
 ;; Sends C to the printer the IOBYTE picks.
 ;; In: C = the character
-;; Also: LIST (CPM22OSM)
+;; Also: list (DRICPM22)
 .proc ListOutput
 
     ;; The printer's two bits of the IOBYTE.
@@ -195,7 +195,7 @@
 ;;
 ;; PTP: goes to punch output #2, and UP1: and UP2: to #1; the manual says the opposite (SOFTCARD80, page 2-20).
 ;; In: C = the character
-;; Also: PUNCH (CPM22OSM)
+;; Also: punch (DRICPM22)
 .proc Punch
 
     ;; The punch's two bits of the IOBYTE.
@@ -219,7 +219,7 @@
 ;; The field's values are CP/M's own: 0 for TTY:, 1 for PTR:, 2 and 3 for UR1: and UR2:. The manual's list (SOFTCARD80,
 ;; page 2-19) gives 1 as CRT: and 2 as PTR:.
 ;; Out: A = the character
-;; Also: READER (CPM22OSM)
+;; Also: reader (DRICPM22)
 .proc Reader
 
     ;; The reader's two bits of the IOBYTE.
@@ -248,7 +248,8 @@
 ;;
 ;; A program's code is a control character, or a lead-in and a character. <SoftwareScreenTable> says which function it
 ;; is, and <HardwareScreenTable> what to send for it. The coordinates that follow a cursor address are held until both
-;; have come, then sent in the hardware's order with its offset. All else goes through as it is.
+;; have come, then sent in the hardware's order with its offset. All else goes through, without its bit 7. A lead-in is
+;; dropped when the character after it is no function's.
 ;;
 ;; The device's routine gets the function's number in B, 0 for an ordinary character, so the 40-column screen can act on
 ;; that and leave the hardware table's codes to real terminals.
@@ -432,8 +433,8 @@
     ld a,[CharacterUnderCursor]
     ld [hl],a
     call ScreenFunction
-    ld hl,[AppleTextBase]           ; the 6502's address, $0400-$07FF
-    ld a,[AppleCursorColumn]
+    ld hl,[TextBase]           ; the 6502's address, $0400-$07FF
+    ld a,[CursorColumn]
     ld e,a
     ld d,APPLE_PAGE_ZERO            ; makes it the Z80's
     add hl,de
@@ -475,7 +476,7 @@
     cp CR
     jr nz,NotReturn
     xor a
-    ld [AppleCursorColumn],a
+    ld [CursorColumn],a
     ret
 
     ;; Prints it, a lowercase letter with <LowercaseMask> exclusive-ored in.
@@ -489,7 +490,7 @@
     ;; Has the Monitor print A.
     Print:
     ld [AppleA],a
-    ld hl,MONITOR_SCREEN_OUT
+    ld hl,ScreenOut
     jr SerialOutput::Call
 
     ;; Function 4: normal characters. The two bytes after are `LD BC`'s operand.
@@ -500,7 +501,7 @@
     ;; Function 5: inverse characters.
     Inverse:
     ld a,INVERSE_MASK
-    ld [AppleInverseMask],a
+    ld [InverseMask],a
 
     ;; Function 7: nothing yet, as the coordinates are kept elsewhere. Drops <Call6502>'s address, to return at once.
     Nothing:
@@ -509,7 +510,7 @@
 
     ;; Function 9: moves the cursor right.
     Forward:
-    ld hl,MONITOR_ADVANCE
+    ld hl,AdvanceCursor
     ret
 
     ;; Function 6: moves the cursor to the top left.
@@ -517,38 +518,40 @@
     xor a
     ld l,a
     ld h,a
-    ld [AppleCursorColumn],hl       ; the column and the row
+    ld [CursorColumn],hl       ; the column and the row
 
     ;; Has the Monitor work out the address of line A.
     SetLine:
     ld [AppleA],a
-    ld hl,MONITOR_BASE_ADDRESS
+    ld hl,BaseAddress
     ret
 
     ;; Function 2: clears to the end of the page. It and the three after it make the low byte of a Monitor routine in
     ;; page $FC, each `LD BC` skipping the next one's.
     ClearToEnd:
-    ld l,<MONITOR_CLEAR_TO_END
+    ld l,<ClearToEndOfWindow
     .byte LD_BC_WORD
 
     ;; Function 3: clears to the end of the line.
     ClearLine:
-    ld l,<MONITOR_CLEAR_LINE
+    ld l,<ClearToEndOfLine
     .byte LD_BC_WORD
 
     ;; Function 8: moves the cursor up.
     Up:
-    ld l,<MONITOR_UP
+    ld l,<CursorUp
     .byte LD_BC_WORD
 
     ;; Function 1: clears the screen and moves the cursor to the top left.
     ClearScreen:
-    ld l,<MONITOR_HOME
-    ld h,>MONITOR_HOME
+    ld l,<::Home
+    ld h,>::Home
     ret
 
-    ;; Function 10: the second coordinate has come, so moves the cursor to <Cursor>, or to 0 for a coordinate off the
-    ;; screen.
+    ;; Function 10: the second coordinate has come, so moves the cursor to <Cursor>.
+    ;;
+    ;; A column off the screen becomes 0. A row off the screen should too, but only the cursor's row does: the line's
+    ;; address is worked out from the row in A, which is still the bad one, so the next character goes off the screen.
     AddressCursor:
     ld hl,[Cursor]
     ld a,l
@@ -565,7 +568,7 @@
 
     ;; Sets both.
     RowGood:
-    ld [AppleCursorColumn],hl
+    ld [CursorColumn],hl
     jr SetLine
 
     ;; The screen's columns.

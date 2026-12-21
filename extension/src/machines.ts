@@ -468,7 +468,6 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's sound: the SN76489's tones and noise, or none.
 // The TI-99/4A's choices: the expansion box with its 32K memory expansion, and its sound.
 const ti99Expansion: MachineChoice = {
     option: "memoryExpansion",

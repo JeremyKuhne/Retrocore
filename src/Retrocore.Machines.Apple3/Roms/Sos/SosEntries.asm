@@ -11,7 +11,8 @@
 ;;
 ;; The table has five bytes for each resource, in ascending order of number: the resource's number; an ID byte, which
 ;; SOS sets, for <DEALCSIR> to check; and the address of the resource's interrupt handler, low byte, high byte and
-;; X-byte, or zeros when it has none. (The Guide prints the high byte first, but SOS 1.3 takes the low one.) The Guide
+;; bank, or zeros when it has none. (The Guide prints the high byte first and calls the bank the X-byte, but SOS 1.3
+;; takes the low byte first and puts the last in the bank register, so it is a plain bank number.) The Guide
 ;; lists number $01 as the ACIA and $11-$14 as slots 1-4, with $00 and $02-$10 reserved. The table is in the driver's
 ;; bank, and a table in zero page is addressed by its page's number, not as page 0.
 ;;
@@ -24,7 +25,8 @@ ALLOCSIR = $1913
 
 ;; Releases system internal resources, all or none, that <ALLOCSIR> gave the driver, with the same table.
 ;;
-;; A driver quiets the device's interrupt first. Not for an interrupt handler to call.
+;; A driver quiets the device's interrupt first. The Guide says that an interrupt handler may not call it, but the
+;; console driver's does, when a character set's download is done.
 ;; In: A = the table's length in bytes, X/Y = its address (low, high)
 ;; Out: carry = set when a resource does not exist or is not the driver's, and then X = its number
 ;; Uses: A, X, Y
@@ -34,8 +36,8 @@ DEALCSIR = $1916
 ;; Queues an event, which SOS gives the interpreter once the event's priority is above its fence.
 ;;
 ;; The event is five bytes: its priority, of which 0 queues nothing; an ID byte; and the address of the interpreter's
-;; handler, low byte, high byte and X-byte. It is in the current bank, and an event in zero page is addressed by its
-;; page's number, not as page 0. Not for a non-maskable interrupt's handler to call.
+;; handler, low byte, high byte and bank (which the Guide calls the X-byte). It is in the current bank, and an event in
+;; zero page is addressed by its page's number, not as page 0. Not for a non-maskable interrupt's handler to call.
 ;; In: X/Y = the event's address (low, high)
 ;; Out: carry = clear
 ;; Uses: A, X, Y
@@ -51,9 +53,13 @@ QUEEVENT = $191F
 ;; Keeps: X, Y
 SELC800 = $1922
 
-;; Ends the driver's request with an error, which SOS returns to the program that made the call.
+;; Records an error, which SOS returns to the program that made the call, and ends the routine that called SYSERR.
 ;;
-;; Called with JSR, it does not return to the driver but to SOS's device manager. The Guide's codes are $20-$2E, and
-;; $30-$3F are each driver's own.
+;; Called with JSR, it drops its own return address, so it returns to the caller of the routine that called it: SOS's
+;; device manager when that is the driver's entry, which ends the request. From a routine
+;; that the entry called, it comes back into the entry. The Guide's codes are $20-$2E, and $30-$3F are each driver's
+;; own.
 ;; In: A = the error code
+;; Out: carry = set, or clear for a code of 0
+;; Keeps: A, X, Y
 SYSERR = $1928

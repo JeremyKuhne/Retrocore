@@ -92,7 +92,7 @@ DNLDINT:
 ;; Waits for a download in progress to finish, then claims the download's interrupt resources and sets the VIA's CB1 to
 ;; the falling edge of vertical blanking and CB2 to the rising edge, both masked.
 ;;
-;; If the resources are in use it ends the request with an error, dropping its own return address.
+;; If the resources are in use it drops its own return address, so the error ends the routine that called it.
 ;; Errors: XNORESRC (through <SYSERR>)
 ;; Uses: A, X, Y
 GETSIRS:

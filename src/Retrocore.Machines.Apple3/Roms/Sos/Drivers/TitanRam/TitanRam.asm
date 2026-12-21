@@ -14,8 +14,8 @@
 ;;   out as a IIe's language card is (a 4K bank 1 and a 4K bank 2 at $D000, and 8K at $E000), two pages a block.
 ;;
 ;; Each request runs at 1 MHz with interrupts off, after the driver reads a byte of the card's $Cn page; it leaves
-;; the language card reading ROM ($C082) and the environment register as the caller had it (<RAM_MAIN>). An error
-;; goes straight to <SYSERR>, leaving both as the request had them.
+;; the language card reading ROM ($C082) and the environment register as the caller had it (<RAM_MAIN>). So does an
+;; error: <SYSERR> records it and ends the request's routine, which comes back to <RAM_MAIN>.
 ;;
 ;; Requests (see <REQSTSW>):
 ;;

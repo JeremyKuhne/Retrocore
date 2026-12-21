@@ -27,9 +27,10 @@ namespace Retrocore.Machines.Chips;
 ///   for its internal clock (§2.1.2.1). The interval timer (§2.4, Figure 6) is an 8-bit counter that counts down once
 ///   each 64 internal clocks (2 in test mode) from RESET on, LDIR or not; reaching zero reloads it from the interval
 ///   register and sets TIMELP, and TIMERR too if TIMELP was still set, and clearing LDIR reloads it and starts the 64
-///   clocks again. A counter loaded with 0 wraps, so an interval register of 0 takes 256 counts (the model's
-///   reading). The data rate registers give half a bit as (RDV8 or XDV8 ? 8 : 1) times their
-///   10-bit count internal clocks (§2.1.2.3-2.1.2.4); a count of 0 is taken as 1024 (the model's reading).
+///   clocks again (a zero written to LDIR while it is already clear does nothing, the model's reading). A counter
+///   loaded with 0 wraps, so an interval register of 0 takes 256 counts (the model's reading). The data rate registers
+///   give half a bit as (RDV8 or XDV8 ? 8 : 1) times their 10-bit count internal clocks (§2.1.2.3-2.1.2.4); a count of
+///   0 is taken as 1024 (the model's reading).
 ///  </para>
 ///  <para>
 ///   Characters cross the line whole, as <see cref="Uart6402"/>'s do. The transmitter (§2.2) runs while RTS is active
@@ -40,9 +41,9 @@ namespace Retrocore.Machines.Chips;
 ///   character with <see cref="Receive"/>, paced by <see cref="ClocksPerCharacter"/>: it goes into the receive buffer
 ///   as its stop bit is sampled (§2.3), setting RBRL, with ROVER set if RBRL was still set; a whole character has
 ///   correct parity and a stop bit, so RPER and RFER clear. RIN reads 1 (the idle line) and RSBD and RFBD 0, as no
-///   character is ever part way in, in test mode too. In test mode (TSTMD) RTS drives CTS, DSR reads active and the
-///   transmitter's characters come back to the receiver; the CTS and DSR inputs and <see cref="Receive"/> still act
-///   (the model doesn't cut them off).
+///   character is ever part way in, except that in test mode a break reads RIN as 0. In test mode (TSTMD) RTS drives
+///   CTS, DSR reads active and the transmitter's characters come back to the receiver; the CTS and DSR inputs and
+///   <see cref="Receive"/> still act (the model doesn't cut them off).
 ///  </para>
 ///  <para>
 ///   The CTS and DSR inputs (<see cref="ClearToSend"/>, <see cref="DataSetReady"/>) and the RTS output
@@ -199,6 +200,9 @@ public sealed class Tms9902
 
     private int Divider => (_control & 0x08) != 0 ? 4 : 3;
 
+    // A break holds XOUT at 0 while the transmitter is active with both registers empty (§2.1.1, bit 17).
+    private bool Breaking => _breakOn && TransmitterActive && _shiftEmpty && _bufferEmpty;
+
     private bool TransmitterActive => _requestToSend && (_testMode || _clearToSend);
 
     /// <summary>
@@ -223,7 +227,7 @@ public sealed class Tms9902
         19 => _timerElapsed && _timerEnabled,
         17 => _bufferEmpty && _transmitEnabled,
         16 => _received && _receiveEnabled,
-        15 => true,
+        15 => !(_testMode && Breaking),
         11 or 9 => _overrun,
         >= 0 and <= 7 => (_receiveBuffer & (1 << select)) != 0,
         _ => false
@@ -323,10 +327,10 @@ public sealed class Tms9902
     }
 
     /// <summary>
-    ///  Resets the chip, as a write to bit 31 does (§2.1.1): interrupts disabled, the transmitter and receiver
-    ///  idle, RTS inactive, the load flags set and BRKON clear. RTSON and TSTMD clear too, and the registers, DSCH
-    ///  and the interval timer's count are kept and its 64-clock prescaler starts again (the model's reading of what
-    ///  §2.1.1 leaves unsaid).
+    ///  Resets the chip, as a write to bit 31 does (§2.1.1): interrupts disabled, the transmitter and receiver idle,
+    ///  RTS inactive, the load flags set and BRKON clear. RTSON, TSTMD and ROVER clear too, and the registers, DSCH and
+    ///  the interval timer's count are kept and its 64-clock prescaler starts again (the model's reading of what §2.1.1
+    ///  leaves unsaid).
     /// </summary>
     public void Reset()
     {

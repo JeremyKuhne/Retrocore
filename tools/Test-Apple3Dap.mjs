@@ -3,10 +3,11 @@
 // See LICENSE file in the project root for full license information
 
 // Apple III DAP integration: stops at a breakpoint in the SDK's boot ROM source at power-on, runs the diagnostics to
-// RETRY, lists the hardware, drives and memory banks, reads memory through a bank and an X-byte, and boots SOS 1.3's
-// System Utilities to their menu when the disk is present, stopping at an sos function breakpoint's call, tracing
-// another's, and stopping at a BRK that is no SOS call. With Business BASIC 1.23's disk, it stops in the
-// interpreter's source as HELLO runs.
+// RETRY, lists the hardware, drives and memory banks, reads memory through a bank and an X-byte, stops at the video
+// beam's positions, stops, disassembles and follows calls across switchable banks, and boots SOS 1.3's System
+// Utilities to their menu when the disk is present, stopping at an sos function breakpoint's call, tracing another's,
+// and stopping at a BRK that is no SOS call. With Business BASIC 1.23's disk, it stops in the interpreter's source as
+// HELLO runs.
 // The ROM is the host's choice: MAME's apple3 set from RETROCORE_APPLE3_ROMS or the cache's apple3-roms/mame/apple3,
 // or the SDK's build of the same chip from BootRom.asm.
 
@@ -133,7 +134,113 @@ try {
 
     // SOS calls are BRKs: the BRK filter stops at the rest, and an sos function breakpoint at calls.
     const filters = events.filter(message => message.event === "capabilities").at(-1).body.capabilities.exceptionBreakpointFilters;
-    assert.deepEqual(filters.map(filter => filter.filter), ["machineReset", "brk", "contracts"]);
+    assert.deepEqual(filters.map(filter => filter.filter), ["machineReset", "brk", "scanline", "contracts"]);
+    // Scanline breakpoints stop as the beam reaches a column, at the first cycle that starts once it is there: a cycle
+    // is half a column or one, and the 6502's cycles are not in step with the columns. Visible fetches are columns 0-39, so 192:0 is where vertical blanking starts.
+    async function beamStop(reason, position) {
+        await request("continue", { threadId: 1 });
+        const stop = await event("stopped");
+        assert.equal(stop.reason, reason);
+        const { scanline, column, horizontalBlank, verticalBlank } = await request("apple3/beam");
+        assert.equal(horizontalBlank, column >= 40);
+        assert.equal(verticalBlank, scanline >= 192);
+        const [line, first] = position.split(":").map(Number);
+        const late = (scanline * 65 + column) - (line * 65 + first);
+        assert.ok(late === 0 || late === 1, `stopped at ${scanline}:${column} for ${position}`);
+        assert.equal(stop.description, `The video beam reached scanline ${line}, column ${first}.`);
+    }
+
+    await request("launch", { machine: "apple3", sdkRoms, stopOnEntry: true, speed: "max" });
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("configurationDone");
+    await event("stopped");
+    const invalidBeam = await request("setFunctionBreakpoints", { breakpoints: [{ name: "scanline 262" }, { name: "scanline 0:65" }] });
+    assert.deepEqual(invalidBeam.breakpoints.map(breakpoint => breakpoint.verified), [false, false]);
+    for (const position of ["0:0", "0:39", "100:20", "191:64", "192:0", "261:64"]) {
+        const beam = await request("setFunctionBreakpoints", { breakpoints: [{ name: `scanline ${position}` }] });
+        assert.equal(beam.breakpoints[0].verified, true);
+        await beamStop("function breakpoint", position);
+    }
+
+    // Adjacent columns each stop, though one cycle can reach both; the filter without a condition is 192:0.
+    await request("setFunctionBreakpoints", { breakpoints: [{ name: "scanline 50:10" }, { name: "scanline 50:11" }] });
+    await beamStop("function breakpoint", "50:10");
+    await beamStop("function breakpoint", "50:11");
+    await request("setFunctionBreakpoints", { breakpoints: [] });
+    await request("setExceptionBreakpoints", { filters: ["scanline"] });
+    await beamStop("breakpoint", "192:0");
+    await request("setExceptionBreakpoints", { filters: [] });
+
+    // A program in the system bank calls $3000 in bank 1, which calls back to a routine that switches to bank 2 and
+    // calls $3000 there.
+    const program = join(root, "artifacts", `apple3-banks-${process.pid}.bin`);
+    const main = [
+        0xA9, 0x0F, 0x8D, 0xE3, 0xFF,       // A000 LDA #$0F, STA $FFE3: the bank register's lines are outputs
+        0xA9, 0x01, 0x8D, 0xEF, 0xFF,       // A005 LDA #1, STA $FFEF: bank 1
+        0x20, 0x00, 0x30,                   // A00A JSR $3000
+        0x4C, 0x05, 0xA0,                   // A00D JMP $A005
+        0xA9, 0x02, 0x8D, 0xEF, 0xFF,       // A010 LDA #2, STA $FFEF: bank 2
+        0x20, 0x00, 0x30,                   // A015 JSR $3000
+        0xA9, 0x01, 0x8D, 0xEF, 0xFF,       // A018 LDA #1, STA $FFEF: bank 1 again
+        0x60                                // A01D RTS
+    ];
+    writeFileSync(program, Buffer.from(main));
+    try {
+        await request("launch", { machine: "apple3", sdkRoms, stopOnEntry: true, speed: "max", program, loadAddress: 0xA000 });
+        await request("setExceptionBreakpoints", { filters: [] });
+        await request("configurationDone");
+        await event("stopped");
+        const write = (memoryReference, bytes) => request("writeMemory", { memoryReference, data: Buffer.from(bytes).toString("base64") });
+        await write("bank1:0x3000", [0x20, 0x10, 0xA0, 0xEA, 0x60]);    // JSR $A010, NOP, RTS
+        await write("bank2:0x3000", [0xE8, 0xC8, 0x60]);                // INX, INY, RTS
+        const pc = async () => (await request("evaluate", { expression: "PC" })).result.slice(0, 5);
+        const bank = async () => Buffer.from((await request("readMemory", { memoryReference: "0xFFEF", count: 1 })).data, "base64")[0] & 0x0F;
+        const go = async (command = "continue") => { await request(command, { threadId: 1 }); return await event("stopped"); };
+
+        // Each bank disassembles by name, whichever is switched in.
+        const listing = async reference => (await request("disassemble", { memoryReference: reference, instructionCount: 3 }))
+            .instructions.map(instruction => instruction.instruction);
+        assert.match((await listing("bank1:0x3000"))[0], /^JSR/);
+        assert.deepEqual((await listing("bank2:0x3000")).map(text => text.trim()), ["INX", "INY", "RTS"]);
+
+        // A breakpoint on bank 2's $3000 does not stop in bank 1's, nor one on bank 1's in bank 2's.
+        const inBank2 = await request("setFunctionBreakpoints", { breakpoints: [{ name: "bank2:$3000" }] });
+        assert.equal(inBank2.breakpoints[0].verified, true, inBank2.breakpoints[0].message);
+        for (let time = 0; time < 2; time++) {
+            assert.equal((await go()).reason, "function breakpoint");
+            assert.equal(await pc(), "$3000");
+            assert.equal(await bank(), 2);
+        }
+
+        // The call stack keeps its frames across the switches: bank 2's routine, the switching one, bank 1's, the main loop.
+        const stack = async () => (await request("stackTrace", { threadId: 1 })).stackFrames
+            .map(frame => Number.parseInt(frame.instructionPointerReference.replace(/^.*0x/, ""), 16));
+        assert.deepEqual(await stack(), [0x3000, 0xA015, 0x3000, 0xA00A]);
+        await request("setFunctionBreakpoints", { breakpoints: [] });
+        await go("stepOut");
+        assert.equal(await pc(), "$A018");
+        assert.deepEqual(await stack(), [0xA018, 0x3000, 0xA00A]);
+        await go("stepOut");
+        assert.equal(await pc(), "$3003");
+        assert.equal(await bank(), 1, "the switching routine put bank 1 back");
+        assert.deepEqual(await stack(), [0x3003, 0xA00A]);
+
+        // The same address as an instruction breakpoint, in bank 1; stepping over its call runs through bank 2.
+        const inBank1 = await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "bank1:0x3000" }] });
+        assert.equal(inBank1.breakpoints[0].verified, true, inBank1.breakpoints[0].message);
+        for (let time = 0; time < 2; time++) {
+            assert.equal((await go()).reason, "instruction breakpoint");
+            assert.equal(await pc(), "$3000");
+            assert.equal(await bank(), 1);
+        }
+
+        await go("next");
+        assert.equal(await pc(), "$3003");
+        await request("setInstructionBreakpoints", { breakpoints: [] });
+    } finally {
+        unlinkSync(program);
+    }
+
     // A disks value that is not a list, or an entry that is neither a path nor null, is refused, rather than
     // launching with the drives empty.
     await assert.rejects(request("launch", { machine: "apple3", sdkRoms, disks: utilities }), /disks must be a list/);
@@ -222,7 +329,7 @@ try {
 
     await request("disconnect");
     console.log("Apple III DAP passed: a power-on breakpoint in BootRom.asm, the diagnostics to RETRY, the hardware, "
-        + "drives and memory banks" + (existsSync(utilities) ? ", SOS 1.3's System Utilities, SOS call breakpoints and trace points, the BRK filter, and breakpoints in SOS's kernel and driver sources" : "")
+        + "drives and memory banks, scanline breakpoints, breakpoints, disassembly and calls across banks" + (existsSync(utilities) ? ", SOS 1.3's System Utilities, SOS call breakpoints and trace points, the BRK filter, and breakpoints in SOS's kernel and driver sources" : "")
         + (existsSync(businessBasic) ? ", and a breakpoint in Business BASIC's source." : "."));
 } finally {
     clearTimeout(timeout);

@@ -139,6 +139,58 @@ public class Apple3ClockTests
         sink.Frames.Should().Be(105_600);
     }
 
+    /// <summary>
+    ///  Verifies beam breaks come at the first cycle that starts once the beam is in a position's column, each position
+    ///  once a frame, in order, though one cycle can reach two of them.
+    /// </summary>
+    /// <param name="environment">The environment register: speed and video.</param>
+    [TestMethod]
+    [DataRow((byte)0xFF, DisplayName = "1 MHz")]
+    [DataRow((byte)0x5F, DisplayName = "2 MHz, video off")]
+    [DataRow((byte)0x7F, DisplayName = "2 MHz, video on")]
+    public void BeamBreaksComeAtEachPositionOnceAFrame(byte environment)
+    {
+        (Apple3Machine machine, Apple3DebugTarget target) = Machine(environment);
+        target.HasBeam.Should().BeTrue();
+        target.CycleBreak().Should().BeNull("no position is set");
+        int[] positions = [0, 1, (100 * 65) + 39, (100 * 65) + 40, (191 * 65) + 64, 192 * 65, (261 * 65) + 64];
+        target.SetBeamBreaks([.. positions.Reverse()]);
+
+        // From where the beam is, the first positions reached are the ones left in this frame.
+        int here = (machine.Line * 65) + machine.Column;
+        int[] expected = [.. positions.Where(position => position > here), .. positions.Where(position => position <= here)];
+        long start = machine.Time;
+        long frame = start - (Apple3Machine.FrameLength - machine.TimeToBeam(0, 0));
+        List<int> reached = [];
+        while (reached.Count < positions.Length * 3)
+        {
+            while (target.CycleBreak() is { } position)
+            {
+                reached.Add(position);
+                long due = (position / 65 * 912_000L) + (position % 65 * Tick);
+                ((machine.Time - frame - due) % Apple3Machine.FrameLength).Should().BeInRange(0, 14_030, "a cycle is late at most");
+            }
+
+            target.StepCycle();
+        }
+
+        reached.Should().Equal([.. expected, .. expected, .. expected]);
+        target.SetBeamBreaks([]);
+        for (int cycle = 0; cycle < 40_000; cycle++)
+        {
+            target.StepCycle();
+            target.CycleBreak().Should().BeNull();
+        }
+
+        // Cycles run without asking leave no stale break behind.
+        target.SetBeamBreaks([0]);
+        target.RunCycles(100_000);
+        target.CycleBreak().Should().BeNull();
+        while (target.CycleBreak() is null) { target.StepCycle(); }
+        machine.Line.Should().Be(0);
+        machine.Column.Should().Be(0);
+    }
+
     // A machine on a made-up ROM that loops at $F000, with the environment register set through VIA 0.
     private static (Apple3Machine Machine, Apple3DebugTarget Target) Machine(byte environment)
     {

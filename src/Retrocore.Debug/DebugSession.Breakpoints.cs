@@ -65,6 +65,7 @@ internal sealed partial class DebugSession
     private const string BrkFilter = "brk";
     private const string ContractsFilter = "contracts";
     private const string ScanlineFilter = "scanline";
+    private const string NoBeam = "Only the Apple II family and the Apple III have a video beam to stop on.";
     private const string MachineResetFilter = "machineReset";
 
     private const byte BrkFilterBit = 1 << 0;
@@ -156,8 +157,8 @@ internal sealed partial class DebugSession
             DebugMachines.Trs80Model2 => [reset, .. checks],
             DebugMachines.Kaypro2 => [reset, .. checks, .. BasicFilters],
 
-            // The Apple III has no BASIC in ROM to stop in, nor a beam position to stop at yet.
-            DebugMachines.Apple3 => [reset, sosBrk, .. checks],
+            // The Apple III has no BASIC in ROM to stop in.
+            DebugMachines.Apple3 => [reset, sosBrk, scanline, .. checks],
             DebugMachines.Apple1 => [reset, brk, .. checks, .. BasicFilters],
             DebugMachines.Coco => [reset, .. checks],
 
@@ -256,7 +257,7 @@ internal sealed partial class DebugSession
     private JsonObject FilterResponse(string id, string? condition)
     {
         if (id != ScanlineFilter) { return new JsonObject { ["verified"] = true }; }
-        string? problem = _target is not null && !Target.MainDisplay.HasBeam ? "Only the IIe has a video beam to stop on." : null;
+        string? problem = _target is not null && !Target.MainDisplay.HasBeam ? NoBeam : null;
         List<int> positions = [];
         string[] items = (condition ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         foreach (string item in items)
@@ -509,7 +510,7 @@ internal sealed partial class DebugSession
         return new JsonObject { ["breakpoints"] = responses.ToJsonArray() };
     }
 
-    // A scanline breakpoint stops when the IIe's beam reaches a scanline and column, between any two cycles: mid-
+    // A scanline breakpoint stops when the Apple II's or III's beam reaches a scanline and column, between any two cycles: mid-
     // instruction, if need be.
     private void BindBeam(BreakpointState state, int position, string? problem)
     {
@@ -519,7 +520,7 @@ internal sealed partial class DebugSession
         }
         else if (!Target.MainDisplay.HasBeam)
         {
-            state.Problem ??= "Only the IIe has a video beam to stop on.";
+            state.Problem ??= NoBeam;
         }
         else
         {

@@ -448,8 +448,8 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     ///  <para>
     ///   A column is a state of the slot clock and the 6502's cycles are not in step with it, so the break comes at the
     ///   first cycle that starts once the beam has reached the column. A cycle that spans the start of two positions'
-    ///   columns gives the second at the next call, a cycle later when the first did not stop. A break later than that
-    ///   was passed by cycles stepped without asking, as to finish a BASIC statement, and is not reported.
+    ///   columns gives the second at the next call, a cycle later when the first did not stop. A break two
+    ///   cycles late was passed by cycles stepped without asking, as to finish a BASIC statement, and is not reported.
     ///  </para>
     /// </remarks>
     public override int? CycleBreak()

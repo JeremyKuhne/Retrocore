@@ -111,13 +111,19 @@ public class Tms5220Tests
         Tms5220 chip = new([]);
         chip.Write(0x40);
         chip.TakeWaitTicks().Should().Be(3, "a write's pulse is 18.75 µs");
+        chip.Clock(3);
         chip.Write(0x40);
-        chip.TakeWaitTicks().Should().Be(10, "the load address before runs 42 µs (7 ticks) from its pulse");
-        chip.Clock(7);
+        chip.TakeWaitTicks().Should().Be(4 + 3, "the load address before runs 42 µs (7 ticks) from its access's start");
+        chip.Clock(4 + 3 + 4);
         chip.Write(0x10);
         chip.TakeWaitTicks().Should().Be(3);
+        chip.Clock(3);
         chip.Read();
-        chip.TakeWaitTicks().Should().Be(15, "Read Byte's bits take 80 µs (13 ticks), then the read's 2-tick pulse");
+        chip.TakeWaitTicks().Should().Be(12, "Read Byte's bits take 80 µs (13 ticks), then the read's 2-tick pulse");
+        chip.Clock(12 + 2);
+        chip.Write(0x40);
+        chip.Write(0x40);
+        chip.TakeWaitTicks().Should().Be(3 + 7 + 3, "the second write waits out the first's 42 µs");
     }
 
     /// <summary>

@@ -8,7 +8,8 @@ public sealed partial class Tms5220
 {
     /// <summary>
     ///  The energy (RMS) of each energy code, from the coding table of the <i>TMS5220 Voice Synthesis Processor Data
-    ///  Manual</i>; code 15 is the stop code, whose frame interpolates to zero.
+    ///  Manual</i>; code 15 is the stop code, whose frame interpolates to zero, so it is 0 here in place of the printed
+    ///  7789 (TI's patent 4,209,836 Table VI decodes it to 0).
     /// </summary>
     private static ReadOnlySpan<short> EnergyTable =>
     [

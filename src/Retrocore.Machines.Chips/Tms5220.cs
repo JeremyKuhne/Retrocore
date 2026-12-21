@@ -28,12 +28,13 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   Time is counted in ticks of ROMCLK, 160 kHz at the 8 kHz sample rate: 20 ticks to a sample, 25 samples to an
 ///   interpolation period and eight periods to a 25 ms frame (§2, Table A-1). An access holds READY for its pulse
-///   (18.75 µs for a write, Figures C-1 and C-2's 18 µs minimum in whole ticks; 12.5 µs for a read, Figure C-3's
+///   (18.75 µs for a write, Figure C-1's 18 µs minimum in whole ticks; 12.5 µs for a read, Figure C-3's
 ///   6-11 µs and the <i>Editor/Assembler</i> manual's 12 µs, §22.1.1) and, before that, for what is left of the last
 ///   command's execution time (Appendix C's twait: 42 µs for a load address or a Speak External, 287 µs for a Speak
 ///   after a load address and 56 µs without, 595 µs for a Read and Branch, 300 µs for a Reset, 80 µs for Read Byte's
 ///   bits (§6.1), 10 µs after a FIFO write and 12 µs after a read), each rounded up to whole ticks; a command's time
-///   counts from its access's start, and the times after a read or a FIFO write from the access's end.
+///   counts from its access's start, or from the end of the time its access waited out, and the times after a read
+///   or a FIFO write from the access's end.
 ///   <see cref="TakeWaitTicks"/> gives the host the ticks of READY to add to the CPU's access.
 ///  </para>
 ///  <para>
@@ -64,8 +65,8 @@ namespace Retrocore.Machines.Chips;
 ///   External (the manual's Read Byte packing would reverse it); the unused status bits read 0; a write to a full
 ///   FIFO is lost; the energy scales the excitation as RMS / 32768 (TI's patent's energy values are the manual's
 ///   RMS over 64, in 512ths); data is 14-bit two's complement and wraps; the noise is a 13-bit maximal-length
-///   shift register (x^13 + x^4 + x^3 + x + 1) stepped 20 times a sample, as the patent's figure can't be read
-///   for its taps; unvoiced frames zero the K5-K10 targets, which then interpolate as the others do; the
+///   shift register (x^13 + x^4 + x^3 + x + 1) stepped 20 times each unvoiced sample, as the patent's figure can't
+///   be read for its taps; unvoiced frames zero the K5-K10 targets, which then interpolate as the others do; the
 ///   excitation is used in the sample it is made (the patent scales it a sample ahead); a speech ROM bit with no ROM
 ///   selected reads 0; the inhibited frame's pitch counter isn't held at zero (4,189,779's reset logic 412); Reset
 ///   and the end of speech clear the filter and the interpolated values; INT is inactive after power on.
@@ -235,7 +236,7 @@ public sealed partial class Tms5220
     }
 
     /// <summary>
-    ///  Power-up clear (§6.7): as a Reset, with the timing counters cleared and INT inactive.
+    ///  Power-up clear (§7): as a Reset, with the timing counters cleared and INT inactive.
     /// </summary>
     public void PowerOn()
     {
@@ -254,7 +255,8 @@ public sealed partial class Tms5220
     }
 
     /// <summary>
-    ///  Takes the ticks of READY that the accesses since the last call held the CPU for.
+    ///  Takes the ticks of READY that the accesses since the last call held the CPU for. The host runs the chip
+    ///  through them (<see cref="Clock"/>), as the CPU's wait states pass in the chip's time too.
     /// </summary>
     /// <returns>The ticks.</returns>
     public int TakeWaitTicks()
@@ -270,18 +272,18 @@ public sealed partial class Tms5220
     /// <param name="value">The byte, in the usual weights (the manual's D7 is bit 0).</param>
     public void Write(byte value)
     {
-        _wait += _busy + WritePulse;
-        _busy = 0;
+        // The access waits out the command before it, so this one's time starts when that one ends.
+        int before = _busy;
+        _wait += before + WritePulse;
         if (_speakExternal)
         {
             WriteFifo(value);
-            _busy = WritePulse + AfterFifoWrite;
+            _busy = before + WritePulse + AfterFifoWrite;
             return;
         }
 
-        // Execution times count from READY going inactive, so they take in this access's own pulse.
         _dataPending = false;
-        _busy = (value >> 4 & 7) switch
+        _busy = before + (value >> 4 & 7) switch
         {
             1 => ReadByte(),
             3 => ReadAndBranch(),
@@ -300,7 +302,7 @@ public sealed partial class Tms5220
     public byte Read()
     {
         _wait += _busy + ReadPulse;
-        _busy = ReadPulse + AfterRead;
+        _busy += ReadPulse + AfterRead;
         if (_dataPending)
         {
             _dataPending = false;

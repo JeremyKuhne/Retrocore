@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  The MC6809's internal latch: state no instruction names, which later instructions still see. Instructions set
+///  The processor's internal latch: state no instruction names, which later instructions still see. Instructions set
 ///  it only as a side effect; a test that starts the processor in a recorded state can set it directly.
 /// </summary>
 public struct M6809Latches

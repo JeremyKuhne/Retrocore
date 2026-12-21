@@ -265,7 +265,7 @@ public sealed partial class M6809Processor<TBus>
         }
     }
 
-    private static void DecimalAdjust(ref M6809Registers r)
+    private static void DecimalAdjust(ref M6809Registers r, bool hd6309)
     {
         int correction = 0;
         bool carry = (r.CC & (byte)Carry) != 0;
@@ -277,6 +277,18 @@ public sealed partial class M6809Processor<TBus>
         if (r.A > 0x99 || carry)
         {
             correction |= 0x60;
+        }
+
+        // The HD6309 corrects an A no addition leaves with C set otherwise (Banks's 6309 wiki).
+        if (hd6309 && carry && r.A is >= 0x80 and <= 0x99)
+        {
+            correction = r.A switch
+            {
+                0x99 => (r.CC & (byte)HalfCarry) != 0 ? 0x67 : 0x68,
+                0x98 => 0x68,
+                >= 0x90 => correction + 0x10,
+                _ => correction + 0x20
+            };
         }
 
         int result = r.A + correction;
@@ -453,9 +465,9 @@ public sealed partial class M6809Processor<TBus>
         return result;
     }
 
-    private static ushort Add16(ref M6809Registers r, ushort left, ushort right)
+    private static ushort Add16(ref M6809Registers r, ushort left, ushort right, bool carryIn = false)
     {
-        uint sum = (uint)left + right;
+        uint sum = (uint)left + right + (carryIn ? 1u : 0u);
         ushort result = (ushort)sum;
         int flags = (r.CC & ~(byte)(Negative | Zero | Overflow | Carry))
             | ((result & 0x8000) != 0 ? (byte)Negative : 0)

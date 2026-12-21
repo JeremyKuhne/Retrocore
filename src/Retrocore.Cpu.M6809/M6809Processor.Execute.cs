@@ -35,6 +35,7 @@ public sealed partial class M6809Processor<TBus>
                 byte low = BusRead(0xFFFF);
                 _state.Registers.PC = (ushort)((_state.High << 8) | low);
                 _state.Registers.DP = 0;
+                _state.Registers.MD = 0;
                 _state.Registers.CC |= (byte)(InterruptMask | FastInterruptMask);
                 _state.NmiArmed = false;
                 Complete();
@@ -74,7 +75,8 @@ public sealed partial class M6809Processor<TBus>
         }
 
         // FIRQ (Postbyte == 2): 3 internal + 3 stack writes + 1 internal + 2 vector reads + 1 internal = 10 cycles.
-        if (_state.Postbyte == 2)
+        // The HD6309's MD can have it stack everything, as IRQ does.
+        if (_state.Postbyte == 2 && (r.MD & (byte)HD6309Mode.FastInterruptStacksAll) == 0)
         {
             switch (_state.Step)
             {
@@ -117,7 +119,8 @@ public sealed partial class M6809Processor<TBus>
             }
         }
 
-        // Full frame IRQ / NMI: 3 internal + 12 stack writes + 1 internal + 2 vector reads + 1 internal = 19 cycles.
+        // Full frame IRQ / NMI: 3 internal + 12 stack writes + 1 internal + 2 vector reads + 1 internal = 19 cycles;
+        // the HD6309's native mode writes E and F too.
         switch (_state.Step)
         {
             case 0:
@@ -130,11 +133,7 @@ public sealed partial class M6809Processor<TBus>
                 _state.Step = 3;
                 return;
             case 3:
-                PushFrameSlot(ref r, system: true, _state.Remaining);
-                if (++_state.Remaining == 12)
-                {
-                    _state.Step = 4;
-                }
+                if (PushFrameByte(ref r)) { _state.Step = 4; }
 
                 return;
             case 4:
@@ -163,6 +162,12 @@ public sealed partial class M6809Processor<TBus>
         {
             case M6809AddressPhase.DirectFetch:
                 _state.Effective = (ushort)((r.DP << 8) | ReadOperand(opcode: false));
+                if (SkipsAddressDelay(in r))
+                {
+                    FinishEffectiveAddress(ref r);
+                    return;
+                }
+
                 _state.Indirect = false;
                 _state.Remaining = 1;
                 _state.AddressPhase = M6809AddressPhase.InternalDelay;
@@ -173,6 +178,12 @@ public sealed partial class M6809Processor<TBus>
                 return;
             case M6809AddressPhase.ExtendedLow:
                 _state.Effective = (ushort)((_state.High << 8) | ReadOperand(opcode: false));
+                if (SkipsAddressDelay(in r))
+                {
+                    FinishEffectiveAddress(ref r);
+                    return;
+                }
+
                 _state.Indirect = false;
                 _state.Remaining = 1;
                 _state.AddressPhase = M6809AddressPhase.InternalDelay;
@@ -193,6 +204,12 @@ public sealed partial class M6809Processor<TBus>
                 return;
             case M6809AddressPhase.IndexedWordLow:
                 ushort word = (ushort)((_state.High << 8) | ReadOperand(opcode: false));
+                if (IsHD6309)
+                {
+                    ApplyHD6309IndexedWord(in r, word);
+                    return;
+                }
+
                 int mode = _state.Postbyte & 0x0F;
                 if (mode == 15)
                 {
@@ -234,6 +251,15 @@ public sealed partial class M6809Processor<TBus>
                 _state.Effective = (ushort)((_state.High << 8) | BusRead((ushort)(_state.Effective + 1)));
                 _state.AddressPhase = M6809AddressPhase.IndirectDelay;
                 return;
+            case M6809AddressPhase.LeadingOperand:
+                _state.Operand = ReadOperand(opcode: false);
+                _state.AddressPhase = _state.Page != 0 || _state.Opcode < 0x10
+                    ? M6809AddressPhase.DirectFetch
+                    : _state.Opcode < 0x70
+                        ? M6809AddressPhase.IndexedPostbyte
+                        : M6809AddressPhase.ExtendedHigh;
+
+                return;
             default:
                 FinishEffectiveAddress(ref r);
                 return;
@@ -255,6 +281,11 @@ public sealed partial class M6809Processor<TBus>
         }
 
         _state.Indirect = (postbyte & 0x10) != 0;
+        if (IsHD6309)
+        {
+            DecodeHD6309Indexed(ref r, postbyte, index);
+            return;
+        }
 
         // Auto-increment and auto-decrement of S arm NMI as loading S does (Flamand, page 9).
         if ((postbyte & 0x6C) == 0x60)
@@ -394,13 +425,15 @@ public sealed partial class M6809Processor<TBus>
                     case 1:
                         _state.Effective = (ushort)((_state.High << 8) | ReadOperand(opcode: false));
                         _state.Step = 2;
+                        if (r.IsNative) { break; }
                         return;
                     default:
-                        ApplyAlu16(ref r, _state.Effective);
-                        Complete();
-                        return;
+                        break;
                 }
 
+                ApplyAlu16(ref r, _state.Effective);
+                Complete();
+                return;
             case M6809Operation.BranchShort:
                 if (_state.Step == 0)
                 {
@@ -430,6 +463,7 @@ public sealed partial class M6809Processor<TBus>
                 {
                     _state.Postbyte = ReadOperand(opcode: false);
                     _state.Remaining = _state.Opcode == 0x1E ? (byte)6 : (byte)4;
+                    if (r.IsNative) { _state.Remaining /= 2; }
                     _state.Step = 1;
                     return;
                 }
@@ -439,7 +473,15 @@ public sealed partial class M6809Processor<TBus>
                     return;
                 }
 
-                ApplyTransferExchange(ref r, _state.Postbyte, transfer: _state.Opcode == 0x1F);
+                if (IsHD6309)
+                {
+                    ApplyHD6309TransferExchange(ref r, _state.Postbyte, transfer: _state.Opcode == 0x1F);
+                }
+                else
+                {
+                    ApplyTransferExchange(ref r, _state.Postbyte, transfer: _state.Opcode == 0x1F);
+                }
+
                 Complete();
                 return;
             case M6809Operation.StackPush:
@@ -529,13 +571,15 @@ public sealed partial class M6809Processor<TBus>
                     case 1:
                         _state.Effective = (ushort)((_state.High << 8) | BusRead((ushort)(_state.Effective + 1)));
                         _state.Step = 2;
+                        if (r.IsNative) { break; }
                         return;
                     default:
-                        ApplyAlu16(ref r, _state.Effective);
-                        Complete();
-                        return;
+                        break;
                 }
 
+                ApplyAlu16(ref r, _state.Effective);
+                Complete();
+                return;
             case M6809Operation.MemoryModify8:
                 switch (_state.Step)
                 {
@@ -560,7 +604,7 @@ public sealed partial class M6809Processor<TBus>
                         _state.High = BusRead(_state.Effective);
                         _state.Step = 1;
                         return;
-                    case 1:
+                    case 1 when !r.IsNative:
                         _state.Step = 2;
                         return;
                     default:
@@ -608,8 +652,11 @@ public sealed partial class M6809Processor<TBus>
                 // Reads up through memory a byte a cycle until RESET; no interrupt is taken.
                 _ = BusRead(r.PC++);
                 return;
-            default:
+            case M6809Operation.JumpSubroutine:
                 AdvanceJumpSubroutine(ref r);
+                return;
+            default:
+                AdvanceHD6309Operation(ref r);
                 return;
         }
     }
@@ -627,7 +674,7 @@ public sealed partial class M6809Processor<TBus>
                 _state.Status = ProcessorExecutionStatus.Waiting;
                 return;
             case 0x19:
-                DecimalAdjust(ref r);
+                DecimalAdjust(ref r, IsHD6309);
                 SetFlagGroup(M6809FlagGroup.AccumulatorADecrement);
                 Complete();
                 return;
@@ -680,7 +727,9 @@ public sealed partial class M6809Processor<TBus>
             {
                 _state.High = ReadOperand(opcode: false);
                 _state.Step = 1;
-                return;
+
+                // The native mode has ORCC in two cycles but still ANDCC in three.
+                if (_state.Opcode != 0x1A || !r.IsNative) { return; }
             }
 
             // The undocumented XANDCC ($38) is ANDCC with one more cycle.
@@ -713,19 +762,16 @@ public sealed partial class M6809Processor<TBus>
                 _state.Step = 2;
                 return;
             case 2:
-                if (_state.Page == 0)
-                {
-                    // Page-0 LBRA ($16): 1 op + 2 offset + 2 internal = 5 cycles.
-                    _state.Step = 3;
-                    return;
-                }
-
-                if (_state.Opcode == 0x21 || !BranchCondition(r.CC, (byte)(_state.Opcode & 0x0F)))
+                // Page-0 LBRA ($16): 1 op + 2 offset + 2 internal = 5 cycles.
+                if (_state.Page != 0
+                    && (_state.Opcode == 0x21 || !BranchCondition(r.CC, (byte)(_state.Opcode & 0x0F))))
                 {
                     Complete();
                     return;
                 }
 
+                // The HD6309's native mode has no second internal cycle.
+                if (r.IsNative) { goto default; }
                 _state.Step = 3;
                 return;
             default:
@@ -744,8 +790,10 @@ public sealed partial class M6809Processor<TBus>
                 _state.Step = 1;
                 return;
             case 1:
+                _state.Step = r.IsNative ? (byte)3 : (byte)2;
+                return;
             case 2:
-                _state.Step++;
+                _state.Step = 3;
                 return;
             case 3:
                 _state.Effective = (ushort)(r.PC + unchecked((sbyte)_state.High));
@@ -774,7 +822,7 @@ public sealed partial class M6809Processor<TBus>
             case 1:
                 _state.Effective = (ushort)((_state.High << 8) | ReadOperand(opcode: false));
                 _state.Effective = (ushort)(r.PC + unchecked((short)_state.Effective));
-                _state.Step = 2;
+                _state.Step = r.IsNative ? (byte)4 : (byte)2;
                 return;
             case 2:
             case 3:
@@ -799,8 +847,11 @@ public sealed partial class M6809Processor<TBus>
         switch (_state.Step)
         {
             case 0:
+                // The HD6309's native mode saves its cycle here for an indexed address, in the address for the others.
+                _state.Step = r.IsNative && _state.Opcode == 0xAD ? (byte)2 : (byte)1;
+                return;
             case 1:
-                _state.Step++;
+                _state.Step = 2;
                 return;
             case 2:
                 PushByte(ref r, system: true, (byte)r.PC);
@@ -822,7 +873,7 @@ public sealed partial class M6809Processor<TBus>
                 // PSHS and PULS arm NMI, even with no registers (Flamand, page 9).
                 _state.NmiArmed |= system;
                 _state.Postbyte = ReadOperand(opcode: false);
-                _state.Step = 1;
+                _state.Step = r.IsNative ? (byte)2 : (byte)1;
                 return;
             case 1:
             case 2:
@@ -859,7 +910,7 @@ public sealed partial class M6809Processor<TBus>
             case 0:
                 _state.NmiArmed |= system;
                 _state.Postbyte = ReadOperand(opcode: false);
-                _state.Step = 1;
+                _state.Step = r.IsNative ? (byte)2 : (byte)1;
                 return;
             case 1:
                 _state.Step = 2;
@@ -904,6 +955,7 @@ public sealed partial class M6809Processor<TBus>
                 return;
             case 2:
                 _state.Effective = (ushort)((_state.High << 8) | PullByte(ref r, system: true));
+                if (r.IsNative) { goto default; }
                 _state.Step = 3;
                 return;
             default:
@@ -930,7 +982,7 @@ public sealed partial class M6809Processor<TBus>
                 return;
             case 3:
                 r.B = PullByte(ref r, system: true);
-                _state.Step = 4;
+                _state.Step = r.IsNative ? (byte)14 : (byte)4;
                 return;
             case 4:
                 r.DP = PullByte(ref r, system: true);
@@ -968,6 +1020,14 @@ public sealed partial class M6809Processor<TBus>
                 _state.Effective = (ushort)((_state.High << 8) | PullByte(ref r, system: true));
                 _state.Step = 13;
                 return;
+            case 14:
+                r.E = PullByte(ref r, system: true);
+                _state.Step = 15;
+                return;
+            case 15:
+                r.F = PullByte(ref r, system: true);
+                _state.Step = 4;
+                return;
             default:
                 r.PC = _state.Effective;
                 Complete();
@@ -995,8 +1055,7 @@ public sealed partial class M6809Processor<TBus>
                 _state.Step = 7;
                 return;
             default:
-                PushFrameSlot(ref r, system: true, _state.Remaining);
-                if (++_state.Remaining == 12)
+                if (PushFrameByte(ref r))
                 {
                     _state.Wait = M6809WaitState.Cwai;
                     Complete();
@@ -1016,7 +1075,7 @@ public sealed partial class M6809Processor<TBus>
                 return;
             case 1:
                 // The undocumented XRES, XSWI2 and XFIRQ ($3E) stack CC without setting E.
-                if (_state.Opcode == 0x3F)
+                if (_state.Opcode == 0x3F || IsHD6309)
                 {
                     r.CC |= (byte)Entire;
                 }
@@ -1025,15 +1084,11 @@ public sealed partial class M6809Processor<TBus>
                 _state.Step = 2;
                 return;
             case 2:
-                PushFrameSlot(ref r, system: true, _state.Remaining);
-                if (++_state.Remaining == 12)
-                {
-                    _state.Step = 3;
-                }
+                if (PushFrameByte(ref r)) { _state.Step = 3; }
 
                 return;
             case 3:
-                if (_state.Page == 0 && _state.Opcode == 0x3F)
+                if ((_state.Page == 0 && _state.Opcode == 0x3F) || _state.Effective == TrapVector)
                 {
                     r.CC |= (byte)(InterruptMask | FastInterruptMask);
                 }
@@ -1133,10 +1188,25 @@ public sealed partial class M6809Processor<TBus>
             8 => r.DP,
             9 => r.B,
             10 => r.A,
-            _ => r.CC
+            11 => r.CC,
+            12 => r.F,
+            _ => r.E
         };
 
         PushByte(ref r, system, value);
+    }
+
+    // Pushes one byte of an interrupt's frame, true for the last. The HD6309's native mode has F and E (slots 12
+    // and 13) between DP and B.
+    private bool PushFrameByte(ref M6809Registers r)
+    {
+        byte slot = _state.Remaining;
+        PushFrameSlot(ref r, system: true, slot);
+        _state.Remaining = r.IsNative && slot >= 8
+            ? slot switch { 8 => (byte)12, 12 => (byte)13, 13 => (byte)9, _ => (byte)(slot + 1) }
+            : (byte)(slot + 1);
+
+        return slot == 11;
     }
 
     private void PullFrameSlot(ref M6809Registers r, bool system, byte slot)

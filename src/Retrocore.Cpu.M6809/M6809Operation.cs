@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  Active MC6809 instruction family in progress.
+///  Active MC6809 or HD6309 instruction family in progress.
 /// </summary>
 internal enum M6809Operation : byte
 {
@@ -135,7 +135,7 @@ internal enum M6809Operation : byte
     MemoryModify8,
 
     /// <summary>
-    ///  8-bit memory <c>TST</c> (read followed by two internal cycles).
+    ///  8-bit memory <c>TST</c> (read followed by two internal cycles, or one in native mode).
     /// </summary>
     MemoryTest8,
 
@@ -163,5 +163,85 @@ internal enum M6809Operation : byte
     /// <summary>
     ///  Undocumented halt and catch fire (<c>$14</c>, <c>$15</c>, <c>$CD</c>): reads up through memory until RESET.
     /// </summary>
-    HaltAndCatchFire
+    HaltAndCatchFire,
+
+    /// <summary>
+    ///  HD6309 one-register instruction on D, W, E or F, and <c>SEXW</c>.
+    /// </summary>
+    ExtendedInherent,
+
+    /// <summary>
+    ///  HD6309 register-to-register arithmetic (<c>ADDR</c> to <c>CMPR</c>).
+    /// </summary>
+    InterRegister,
+
+    /// <summary>
+    ///  HD6309 <c>PSHSW</c> and <c>PSHUW</c>.
+    /// </summary>
+    PushWord,
+
+    /// <summary>
+    ///  HD6309 <c>PULSW</c> and <c>PULUW</c>.
+    /// </summary>
+    PullWord,
+
+    /// <summary>
+    ///  HD6309 8-bit operation of E or F with an immediate or memory operand.
+    /// </summary>
+    ExtendedRead8,
+
+    /// <summary>
+    ///  HD6309 <c>STE</c> and <c>STF</c>.
+    /// </summary>
+    ExtendedWrite8,
+
+    /// <summary>
+    ///  HD6309 <c>LDW</c>.
+    /// </summary>
+    LoadWord,
+
+    /// <summary>
+    ///  HD6309 <c>STW</c>.
+    /// </summary>
+    StoreWord,
+
+    /// <summary>
+    ///  HD6309 16-bit arithmetic of D or W with an immediate or memory operand.
+    /// </summary>
+    ExtendedAlu16,
+
+    /// <summary>
+    ///  HD6309 <c>LDQ</c>.
+    /// </summary>
+    LoadQuad,
+
+    /// <summary>
+    ///  HD6309 <c>STQ</c>.
+    /// </summary>
+    StoreQuad,
+
+    /// <summary>
+    ///  HD6309 <c>MULD</c>, <c>DIVD</c> and <c>DIVQ</c>.
+    /// </summary>
+    MultiplyDivide,
+
+    /// <summary>
+    ///  HD6309 <c>OIM</c>, <c>AIM</c>, <c>EIM</c> and <c>TIM</c>.
+    /// </summary>
+    MemoryImmediate,
+
+    /// <summary>
+    ///  HD6309 bit instruction between a register and the direct page (<c>BAND</c> to <c>STBT</c>).
+    /// </summary>
+    BitTransfer,
+
+    /// <summary>
+    ///  HD6309 <c>TFM</c>.
+    /// </summary>
+    BlockTransfer,
+
+    /// <summary>
+    ///  HD6309 <c>BITMD</c> and <c>LDMD</c>.
+    /// </summary>
+    ModeImmediate
 }

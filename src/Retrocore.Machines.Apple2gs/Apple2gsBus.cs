@@ -115,11 +115,16 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
     /// <param name="expansion">
     ///  The memory expansion card's RAM in bytes: whole banks, up to 4 MB; none by default.
     /// </param>
+    /// <param name="characters">The character generator (see <see cref="Apple2gsVideo"/>), or empty for none.</param>
     /// <exception cref="ArgumentException"><paramref name="rom"/> is the wrong size.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///  <paramref name="version"/> is not a ROM, or <paramref name="expansion"/> is out of range.
     /// </exception>
-    public Apple2gsBus(Apple2gsRomVersion version, ReadOnlySpan<byte> rom, int expansion = 0)
+    public Apple2gsBus(
+        Apple2gsRomVersion version,
+        ReadOnlySpan<byte> rom,
+        int expansion = 0,
+        ReadOnlySpan<byte> characters = default)
     {
         if (!Enum.IsDefined(version)) { throw new ArgumentOutOfRangeException(nameof(version)); }
         ArgumentOutOfRangeException.ThrowIfNegative(expansion);
@@ -143,7 +148,7 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
         _boardSize = (largeBoard ? 16 : 2) * BankSize;
         _ram = new byte[_boardSize + expansion];
         _expansionRepeats = expansion is FullSmallCard or MaximumExpansion;
-        MegaII = new(Clock);
+        MegaII = new(Clock, characters);
         Speed = largeBoard ? PowerOnStatus : (byte)0;
     }
 
@@ -161,6 +166,11 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
     ///  Gets the slow side.
     /// </summary>
     public MegaII MegaII { get; }
+
+    /// <summary>
+    ///  Gets the video.
+    /// </summary>
+    public Apple2gsVideo Video => MegaII.Video;
 
     /// <summary>
     ///  Gets the fast RAM, from bank <c>$00</c>: the board's, then the expansion card's.
@@ -200,6 +210,23 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>
         DmaBank = 0;
         _motors = 0;
         MegaII.Reset();
+    }
+
+    /// <summary>
+    ///  Changes the RAM an address reads, with no time passing and no shadowing.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>Whether the address reads RAM.</returns>
+    public bool Poke(uint address, byte value)
+    {
+        Apple2gsTarget target = DecodeRead(address, vector: false);
+        switch (target.Area)
+        {
+            case Apple2gsMemoryArea.FastRam: _ram[target.Offset] = value; return true;
+            case Apple2gsMemoryArea.SlowRam: MegaII.Ram[target.Offset] = value; return true;
+            default: return false;
+        }
     }
 
     /// <summary>

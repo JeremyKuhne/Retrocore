@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  Asserted MC6809 input signals.
+///  Asserted MC6809 or HD6309 input signals.
 /// </summary>
 [Flags]
 public enum M6809Signals : byte

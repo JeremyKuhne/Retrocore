@@ -1,8 +1,8 @@
 # Backlog: the Apple IIgs
 
 Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and phase
-2 has begun with the memory map, its timing, the registers and the interrupts ([Progress](#progress)). The proposed
-decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+2, the core machine, is done ([Progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
+changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
 and ROM, or at 1 MHz whenever it touches the old machine [1 ch. 2]. Two custom chips split the work: the FPI (Fast
@@ -258,9 +258,16 @@ What is missing:
 - **Registers and interrupts** (phase 2): the ADB GLU (`AdbGlu`) with a stand-in for the keyboard microcontroller that
   answers its commands (`AdbStandIn`), the VGC's and the Mega II's interrupts, the clock chip (`MacRealTimeClock`) and
   the IWM's registers (`Iwm`), both in `Chips` for the Macintosh too. ROM 00, 01 and 03 each run from reset to "Check
-  startup device!" (`Apple2gsDeviceTests`). ROM 01 runs the same instructions as in MAME up to its first
+  startup device!" (`Apple2gsMachineTests`). ROM 01 runs the same instructions as in MAME up to its first
   look for a drive on the disk port, where MAME has some: over 600,000 of them, leaving out the loops that wait for the
   microcontroller (`Apple2gsOracleTests`).
+- **Video, speaker and game port** (phase 2): the IIe's modes in the VGC's colors with its border and the character
+  generator's eight languages (`Apple2gsVideo`), drawn by the line renderer now shared with the IIe
+  (`Apple2LineRenderer`), the speaker, the paddles and buttons, and the interfaces every machine gives its hosts. On ROM
+  00, 01 and 03 Applesoft runs at its prompt, the Monitor lists 65C816 code, and the Desk Manager's interrupt, which the
+  tests give in the microcontroller's place, opens the Control Panel (`Apple2gsMachineTests`).
+
+Phase 2 ends with those. Not started from the hosts yet: the debugger, the extension and the Desktop come in phase 8.
 
 What the documents and MAME said to phase 0's questions about memory:
 
@@ -294,6 +301,12 @@ What the ROMs and MAME said about the registers:
 - The clock chip's 256-byte battery RAM takes two command bytes, `z0111aaa` and `0aaaaa00` (ROM 01, `$FF7BB5`); the
   manuals give only the first 20 bytes' commands.
 - [2 ch. 8] has the quarter-second interrupt every 0.26667 second, which is 16 vertical blankings.
+- The character generator's dump holds eight sets of 256 characters, one for each of `$C02B`'s languages [2 App. E] in
+  their order, with a lit dot's bit set, the opposite of the IIe's ROMs.
+- The interrupt handler takes a clear bit 7 in the DOC's interrupt register for a sound interrupt, so the sound data
+  register, `$C03D`, reads all ones until phase 5.
+- The documents don't give the border's size. The frame is 704 by 240, with 32 pixels and 20 lines around Super
+  Hi-Res's 640 by 200; the IIe's 560 dots, as wide on the monitor, are shown one to a pixel in the middle.
 - Still open: the pace of the microcontroller's bytes, which phase 3 answers.
 
 ## Phases
@@ -345,7 +358,7 @@ Then, from the documents (and the dumps where they hold the answer):
 ### 2. The core machine
 
 - `Apple2gsBus` and `MegaII`: the map, slow and fast cycles, shadowing, the Speed, Shadow, State and Slot registers,
-  the IIe's switches, ROM 01, the IIe video modes through `Apple2Video`, the speaker, the game port, interrupts.
+  the IIe's switches, ROM 01, the IIe video modes, the speaker, the game port, interrupts.
 - ROM 01 from reset to the Control Panel and the boot scan's "Check startup device", with the keyboard through a
   temporary stand-in for the keyboard microcontroller; traces compared with MAME's from reset.
 - Applesoft at the `]` prompt; the Monitor's `*`, its 65C816 extensions; at 1 MHz and 2.8 MHz.

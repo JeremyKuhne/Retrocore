@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Apple2gs;
 
 /// <summary>
 ///  The Apple IIgs: a 65C816 on the <see cref="Apple2gsBus"/>, so far with its memory, time,
-///  interrupts and keyboard but not its other devices.
+///  interrupts, keyboard, the IIe's video, speaker and game port but not its other devices.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -20,7 +20,7 @@ namespace Retrocore.Machines.Apple2gs;
 ///   The keyboard microcontroller is so far <see cref="AdbStandIn"/>.
 ///  </para>
 /// </remarks>
-public sealed class Apple2gsMachine
+public sealed partial class Apple2gsMachine
 {
     // RESB is held for at least two clocks.
     private const int ResetClocks = 2;
@@ -34,9 +34,14 @@ public sealed class Apple2gsMachine
     /// <param name="version">The ROM, which chooses the logic board.</param>
     /// <param name="rom">The ROM's image (see <see cref="Apple2gsBus"/>).</param>
     /// <param name="expansion">The memory expansion card's RAM in bytes.</param>
-    public Apple2gsMachine(Apple2gsRomVersion version, ReadOnlySpan<byte> rom, int expansion = 0)
+    /// <param name="characters">The character generator (see <see cref="Apple2gsVideo"/>), or empty for none.</param>
+    public Apple2gsMachine(
+        Apple2gsRomVersion version,
+        ReadOnlySpan<byte> rom,
+        int expansion = 0,
+        ReadOnlySpan<byte> characters = default)
     {
-        Bus = new(version, rom, expansion);
+        Bus = new(version, rom, expansion, characters);
         Processor = new(Bus);
         _adb = new(Bus.MegaII.Adb);
         _nextSecond = SecondsToPeriods(1);
@@ -95,7 +100,6 @@ public sealed class Apple2gsMachine
     private void RunDevices()
     {
         MegaII megaII = Bus.MegaII;
-        megaII.Update();
         ulong now = Bus.Clock.Now;
         if (now >= _nextSecond)
         {

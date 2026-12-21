@@ -1,4 +1,4 @@
-# Requires PowerShell 7, gh, and git. Downloads only the approved MC6809 test programs and license
+# Requires PowerShell 7, gh, and git. Downloads only the approved MC6809 and HD6309 test programs and license
 # into the external processor-test cache; GPL files are never copied into the workspace.
 # The cache follows the tests' precedence: RETROCORE_TEST_CACHE, then RETROCORE_CACHE\processor-tests, then the
 # user profile's Retrocore\processor-tests.
@@ -21,12 +21,14 @@ $treeJson = gh api "repos/$repository/git/trees/$pin`?recursive=1"
 if ($LASTEXITCODE -ne 0) { throw 'Unable to fetch the pinned MC6809 fixture manifest.' }
 $files = @(($treeJson | ConvertFrom-Json).tree | Where-Object {
     $_.type -eq 'blob' -and $_.path -in @(
+        'bin/6309_functional_test.s19',
+        'bin/6309_interrupt_test.s19',
         'bin/6809_cycle_test.s19',
         'bin/6809_functional_test.s19',
         'bin/6809_interrupt_test.s19',
         'license.txt')
 })
-if ($files.Count -ne 4) { throw "Unexpected MC6809 fixture manifest: $($files.Count) files." }
+if ($files.Count -ne 6) { throw "Unexpected MC6809 fixture manifest: $($files.Count) files." }
 
 foreach ($file in $files) {
     $path = Join-Path $root ($file.path.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
@@ -44,4 +46,4 @@ foreach ($file in $files) {
 }
 
 $files | Select-Object path, sha, size | ConvertTo-Json | Set-Content (Join-Path $root 'manifest.json')
-Write-Output "Verified the approved MC6809 fixtures at $root."
+Write-Output "Verified the approved MC6809 and HD6309 fixtures at $root."

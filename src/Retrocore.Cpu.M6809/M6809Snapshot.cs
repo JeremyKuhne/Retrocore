@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  A complete captured MC6809 state, including in-flight accesses.
+///  A complete captured MC6809 or HD6309 state, including in-flight accesses.
 /// </summary>
 public readonly struct M6809Snapshot
 {

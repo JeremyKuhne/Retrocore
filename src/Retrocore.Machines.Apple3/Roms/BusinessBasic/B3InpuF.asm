@@ -534,8 +534,10 @@ ERROR_EXTRA_IGNORED = 253
     ;; program goes to its line with error <ERROR_EXTRA_IGNORED> instead.
     ;; Also: VAREND (BB13)
     ListDone:
+    .if VERSION >= 123
     lda #0
     sta InQuotes
+    .endif
     lda InputPointer
     ldy InputPointer+1
     ldx InputPointerXByte
@@ -990,6 +992,9 @@ RetryMessage:
     sta OperatorStack,y                     ; the operator
     iny
     iny
+    .if VERSION = 110
+    txa                                     ; A holds it already
+    .endif
     cmp #OPERATOR_END
     bne KeepVerbTop
     lda OperatorStack-3,y                   ; the formula's end over the bottom's zero: done

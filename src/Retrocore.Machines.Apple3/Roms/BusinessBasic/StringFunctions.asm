@@ -441,5 +441,8 @@ ADDRESS_EXPONENT = 145
     ldy FacMantissa3+1
     sty PokeAddress
     sta PokeAddress+1
+
+    ;; Returns; in 1.1 <Float::AlignAndAdd> comes here too.
+    Done:
     rts
 .endproc

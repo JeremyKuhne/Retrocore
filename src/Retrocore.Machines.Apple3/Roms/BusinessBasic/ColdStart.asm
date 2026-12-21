@@ -1,6 +1,10 @@
 ; retrocore: style=strict
 ; BASIC's cold start, where SOS starts the interpreter.
 
+; ---------------------------------------------------------------------------------------------------------------------
+; The cold start
+; ---------------------------------------------------------------------------------------------------------------------
+
 ;; BASIC's cold start, where SOS starts the interpreter: sets up memory, zero page and the console, then runs the
 ;; program `HELLO` or, when there is none, waits at the prompt (the run-time build reports the error instead).
 ;;
@@ -127,6 +131,16 @@
     .if VERSION >= 130
     jsr ProgramPrefix::SaveSos              ; 1.3: keep SOS's prefix in SosPrefix
     .endif
+    .if VERSION = 110
+
+    ;; The address SOS calls for the RESET key's interrupt (NMI): the operand of a JMP in SOS's global page.
+    ResetKeyHandler = $1911
+
+    lda #<(Console::ResetKeyPressed)        ; 1.1: the RESET key stops the program
+    ldy #>(Console::ResetKeyPressed)
+    sta ResetKeyHandler
+    sty ResetKeyHandler+1
+    .endif
     lda #<(Modules::CallBasic)
     sta ModuleCallJump+1
     lda #>(Modules::CallBasic)
@@ -200,8 +214,10 @@
     stx CurrentLine+1
     jmp ReportSosError
     .else
+    .if VERSION >= 123
     ldx CurrentLine+1                       ; Does nothing
     stx CurrentLine+1
+    .endif
     jmp CommandLoop
     .endif
 
@@ -218,11 +234,22 @@
     jsr GetCurrentCharacter                 ; Reads the H
     jmp Statements::Run
 .endproc
-
-; ---------------------------------------------------------------------------------------------------------------------
-; The console
-; ---------------------------------------------------------------------------------------------------------------------
+.if VERSION = 110
 
 .scope Console continued
 
+;; 1.1's handler for the RESET key's interrupt, which SOS calls with its own zero page in place: reports a `CONTROL-C`
+;; and a key for `ON KBD`, both waiting, as BASIC's own zero page keeps them.
+;; See: <PendingEvents>, <ColdStart::ResetKeyHandler>
+.proc ResetKeyPressed
+
+    ;; BASIC's zero page as memory: SOS gives an interpreter page $1A.
+    BasicZeroPage = $1A00
+
+    lda #Console::KEY_SEEN | Console::CONTROL_C_SEEN
+    sta BasicZeroPage+PendingEvents
+    rts
+.endproc
+
 .endscope
+.endif

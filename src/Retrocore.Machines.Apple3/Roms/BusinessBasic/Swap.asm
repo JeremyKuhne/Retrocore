@@ -29,8 +29,10 @@
     pha
     lda VariablePointerXByte
     pha
+.if VERSION >= 123
     lda ArrayElementFound                   ; array or simple
     pha
+.endif
     txa                                     ; its ValueType, as FindVariable leaves X
     pha
     lda IntegerType
@@ -52,8 +54,10 @@
     pla
     cmp ValueType
     bne ToTypeMismatch
+.if VERSION >= 123
     pla
     sta Temporary                           ; the first variable's array flag
+.endif
     pla
     sta Pointer1XByte
     pla
@@ -77,6 +81,7 @@
     ldx ValueType                           ; $FF for a string
     inx
     bne Done
+.if VERSION >= 123
     iny                                     ; Y = 0: the strings' lengths
     lda (Pointer1),Y
     bne FirstHasText
@@ -128,12 +133,27 @@
     pla
     sta AssignedVariable
     jmp AssignString::SetBackPointer
+.endif
 
     ;; Both strings have text: exchanges their three info bytes, so each points back at its new descriptor.
     ;; Also: OLDSWAP (BB13)
     BothHaveText:
     jsr Strings::PointAtInfoBytes           ; Pointer1 to the first string's info bytes
+.if VERSION = 110
+    ldx #1                                  ; and over to VariablePointer
+    lda Pointer1,X
+    ldy VariablePointer,X
+    sty Pointer1,X
+    sta VariablePointer,X
+    dex
+    bpl *-9
+    lda Pointer1XByte
+    ldy VariablePointerXByte
+    sty Pointer1XByte
+    sta VariablePointerXByte
+.else
     jsr Strings::SwapPointers               ; and over to VariablePointer
+.endif
     jsr Strings::PointAtInfoBytes           ; Pointer1 to the second string's
     ldy #STRING_INFORMATION_SIZE-1
     sty ValueType                           ; anything but $FF, so Exchange stops after these
@@ -149,6 +169,8 @@
 
 ; `SWAP`'s pointer helpers.
 .scope Strings continued
+
+.if VERSION >= 123
 
 ;; Exchanges the pointers <Pointer1> and <VariablePointer>, banks included, for `SWAP`.
 ;; Uses: A, X, Y
@@ -167,6 +189,7 @@
     sta VariablePointerXByte
     rts
 .endproc
+.endif
 
 ;; Points <Pointer1> past a string's text, at its info bytes, from the descriptor it points to.
 ;; In: Pointer1 = the descriptor

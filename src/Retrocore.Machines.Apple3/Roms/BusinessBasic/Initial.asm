@@ -69,5 +69,21 @@ SET_LINE = $19
 .endscope
 
 ; ---------------------------------------------------------------------------------------------------------------------
-; The cold start
+; Segments of memory
 ; ---------------------------------------------------------------------------------------------------------------------
+
+;; The memory segments BASIC asks SOS for: its own, for the program and its data, which <Segments::Shrink> and
+;; <Segments::Grow> change in size, and the invoked modules', and the parameter lists of those calls.
+.scope Segments
+
+;; The first page of the bank-switched window, $2000-$9FFF, through which SOS gives a segment's pages; BASIC's own
+;; page numbers count from it.
+WINDOW_PAGE = $20
+
+;; The pages in a bank.
+PAGES_PER_BANK = $80
+
+;; The bit of an X-byte that turns extended addressing on, set over the bank's number.
+X_BYTE_ON = $80
+
+.endscope

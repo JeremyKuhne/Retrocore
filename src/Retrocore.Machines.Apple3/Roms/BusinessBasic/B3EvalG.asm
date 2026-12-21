@@ -574,8 +574,10 @@
 ;; Keeps: X
 ;; Also: DECTPT (BB13)
 .proc BackUpTextPointer
+    .if VERSION >= 123
     txa
     pha
+    .endif
     lda TextPointer
     bne SamePage                            ; the page stays
     dec TextPointer+1
@@ -589,8 +591,10 @@
     ;; Also: DECTP1 (BB13)
     SamePage:
     dec TextPointer
+    .if VERSION >= 123
     pla
     tax
+    .endif
     rts
 .endproc
 

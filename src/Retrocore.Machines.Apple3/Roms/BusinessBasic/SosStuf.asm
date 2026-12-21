@@ -804,7 +804,9 @@ NewFileStorageType:
 ;; Its initial contents are whatever was in memory when Apple built SOS.INTERP.
 ;; Also: INEOF (BB13)
 NewFileEnd:
-.if VERSION = 123
+.if VERSION = 110
+    .byte $B3, $A8, $A8, $C5
+.elseif VERSION = 123
     .res 4, $A0
 .else
     .res 4
@@ -880,5 +882,8 @@ HelloPathname:
 HelloName:
     .byte "HELLO"
     .byte 0
+.if VERSION = 110
+    .byte $9A                               ; A byte nothing uses
+.endif
 
 .endscope

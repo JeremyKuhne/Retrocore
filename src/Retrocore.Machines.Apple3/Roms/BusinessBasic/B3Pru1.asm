@@ -766,7 +766,11 @@ ROUND_UP_DIGIT = 5
     CopyText:
     ldy #0
     ldx TextLength
+    .if VERSION = 110
+    beq FreeStringThenNext                  ; empty: 1.1 leaves the field short
+    .else
     beq PadAfter
+    .endif
 
     ;; Prints the string's next character.
     ;; Also: UEXACT2 (BB13)

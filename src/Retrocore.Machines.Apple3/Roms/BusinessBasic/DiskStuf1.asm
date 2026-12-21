@@ -13,6 +13,14 @@
 ;; Also: INALLWD (BB13)
 READ_LINE_LIMIT = 255
 
+.if VERSION = 110
+
+;; Ends the statement with SOS's error, for <ReadLine>, <WriteConsoleCharacter> and <Console::Initialize>.
+.proc ReadLineFailed
+    jmp ReportSosError
+.endproc
+.endif
+
 ;; Prints a prompt, then reads a line into <InputBuffer> from the console or, while `EXEC` runs, from the `EXEC` file.
 ;;
 ;; Control-C is turned off for the read (<Console::AttentionOff>) and on again after it. A line that fills all
@@ -46,7 +54,11 @@ READ_LINE_LIMIT = 255
     brk                                     ; SOS's READ, from the console
     .byte SOS_READ
     .word Console::LineParameters
+.if VERSION = 110
+    bne ReadLineFailed
+.else
     bne Files::CloseExecFile::ToReportSosError
+.endif
     sta TerminalPosition                    ; A = 0: the cursor is back at the left
     jsr Console::AttentionOn
 
@@ -89,7 +101,11 @@ READ_LINE_LIMIT = 255
     brk                                     ; SOS's WRITE
     .byte SOS_WRITE
     .word Console::CharacterParameters
+.if VERSION = 110
+    bne ReadLineFailed
+.else
     bne Files::CloseExecFile::ToReportSosError
+.endif
     lda Console::Character
     rts
 .endproc

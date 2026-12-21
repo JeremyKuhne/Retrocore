@@ -125,8 +125,12 @@ CONSTANT_SIZE = 5
 ;; Also: FADDC (BB13)
 .proc AlignAndAdd
     tay
+    .if VERSION = 110
+    beq ConvertToAddress::Done              ; a zero exponent: return
+    .else
     bne *+3                                 ; skip the return for an exponent that is not zero
     rts
+    .endif
     sec
     sbc FacExponent
     beq Combine                             ; the same exponent: no shift

@@ -42,8 +42,10 @@
 ;; See: <Modules::Load>, <Segments::FindModulesList>, <Modules::FindRecord>
 ;; Also: INVOKE (BB13)
 .proc Invoke
+    .if VERSION >= 123
     lda #0                                  ; not RUN or CHAIN
     sta ProgramLoading
+    .endif
     .if VERSION >= 130
     jsr ProgramPrefix::UseProgram           ; 1.3: use the program's prefix
     .endif
@@ -174,19 +176,8 @@
 ; BASIC's own segment
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; The memory segments BASIC asks SOS for: its own, for the program and its data, which <Segments::Shrink> and
-;; <Segments::Grow> change in size, and the invoked modules', and the parameter lists of those calls.
-.scope Segments
-
-;; The first page of the bank-switched window, $2000-$9FFF, through which SOS gives a segment's pages; BASIC's own
-;; page numbers count from it.
-WINDOW_PAGE = $20
-
-;; The pages in a bank.
-PAGES_PER_BANK = $80
-
-;; The bit of an X-byte that turns extended addressing on, set over the bank's number.
-X_BYTE_ON = $80
+; Segments: finding BASIC's own, and the parameter lists.
+.scope Segments continued
 
 ;; Finds the largest free segment for BASIC's program and data, anywhere in memory, and sets <SegmentStart> and
 ;; <MemoryTop> from it.

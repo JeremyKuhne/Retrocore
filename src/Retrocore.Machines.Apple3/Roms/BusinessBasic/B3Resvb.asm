@@ -210,7 +210,11 @@ ReservedWords:
     Keyword "A "                            ; $8A, unused
     Keyword "TEXT", TOKEN_TEXT              ; $8B
     Keyword "A "                            ; $8C, unused
+.if VERSION = 110
+    Keyword "A "                            ; $8D, unused
+.else
     Keyword "BYE"                           ; $8D
+.endif
     Keyword "A "                            ; $8E, unused
     Keyword "A "                            ; $8F, unused
     Keyword "A "                            ; $90, unused
@@ -762,12 +766,15 @@ ErrorSuffix:
     .byte " ERROR"
     .byte CHARACTER_BELL, 0
 
+.if VERSION >= 123
+
 ;; The run-time build's message after a program ends, asking for the space bar before BASIC starts again.
 ;; Also: RTMSG (BB13)
 RunTimeEndMessage:
     .byte CHARACTER_RETURN, CHARACTER_LINE_FEED, CHARACTER_LINE_FEED
     .byte "Please Press SPACE BAR"
     .byte 0
+.endif
 
 ;; " IN ", between an error message and its line number.
 ;; Also: INTXT (BB13)
@@ -778,8 +785,13 @@ LineNumberPrefix:
 ;; The message for Control-C, with the screen turned back on and a bell.
 ;; Also: BRKTXT (BB13)
 BreakMessage:
+.if VERSION = 110
+    .byte CHARACTER_RETURN, CHARACTER_SCREEN_ON
+    .byte "BREAK"
+.else
     .byte CHARACTER_RETURN, CHARACTER_LINE_FEED, CHARACTER_LINE_FEED, CHARACTER_SCREEN_ON
     .byte "PROGRAM INTERRUPTED"
+.endif
     .byte CHARACTER_BELL, 0
 
 ; ---------------------------------------------------------------------------------------------------------------------

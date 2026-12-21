@@ -560,7 +560,11 @@ StackTop = $0101
     BuildFrame:
     pla                                     ; NextStatement's return address: FOR falls into NextStatement instead
     pla
+    .if VERSION = 110
+    lda #FOR_FRAME_SIZE / 2 - 1
+    .else
     lda #FOR_FRAME_SIZE / 2
+    .endif
     jsr CheckStack                          ; room for the entry
     jsr SaveTextPointer
     jsr SkipStatement                       ; TextPointer to the FOR statement's end
@@ -637,8 +641,10 @@ StackTop = $0101
 ;; See: <ExecuteStatement>, <DispatchStatement>
 ;; Also: NEWSTT (BB13)
 .proc NextStatement
+    .if VERSION >= 123
     lda #0
     sta ProgramLoading                      ; no RUN or CHAIN pending
+    .endif
     .if VERSION >= 130
     jsr ProgramPrefix::UseSos               ; 1.3: BASIC's own prefix again
     .endif
@@ -684,7 +690,11 @@ StackTop = $0101
     tya
     adc TextPointer                         ; TextPointer to the number's high byte
     sta TextPointer
+    .if VERSION = 110
+    bcc ExecuteStatement                    ; the same page
+    .else
     bcc KeepPageInRange
+    .endif
     inc TextPointer+1
 
     ;; Brings <TextPointer>'s page back below <POINTER_PAGE_LIMIT>, moving it into the next bank.
@@ -997,6 +1007,8 @@ ERROR_BREAK = $FF
     rts
 .endproc
 
+.if VERSION >= 123
+
 ;; The `BYE` statement: closes the files and leaves BASIC through SOS's <SOS_TERMINATE> call ($65, which Apple's
 ;; listing calls `COLD.START`), which doesn't return.
 ;;
@@ -1021,6 +1033,7 @@ ERROR_BREAK = $FF
     .byte SOS_TERMINATE
     .word * - 2                             ; never returns
 .endproc
+.endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; RUN and the GOSUB entry
@@ -1043,8 +1056,10 @@ ERROR_BREAK = $FF
     cmp #','
     beq AfterComma
     jsr Files::OpenProgramToRun             ; a pathname
+    .if VERSION >= 123
     lda #1
     sta StartupDone
+    .endif
     jsr Files::LoadProgram
     jsr ClearVariables
     .if VERSION >= 130

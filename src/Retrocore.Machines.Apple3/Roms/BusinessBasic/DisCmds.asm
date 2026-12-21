@@ -371,11 +371,15 @@ DescriptorTypNumbers:
 ;; Also: LDRUN (BB13)
 .proc OpenProgramToRun
     lda #OPEN_READ                          ; read only, and the value of `RUN`'s or `CHAIN`'s flag
+    .if VERSION >= 123
     sta ProgramLoading
+    .endif
     ldx #FILE_TYPE_BASIC_PROGRAM
     jsr OpenOfType
+    .if VERSION >= 123
     lda #1
     sta StartupDone
+    .endif
     jsr GetCurrentCharacter
     beq NoLine                              ; no line number
     jsr CheckComma
@@ -776,17 +780,32 @@ DescriptorTypNumbers:
     lda DataItemDescriptor
     eor #DATA_ITEM_LONGEST_STRING           ; a 255-character string: 0, for 256
     beq Done
+    .if VERSION = 110
+    lda DataItemDescriptor
+    cmp #DATA_ITEM_STRING
+    bne MaskSize
+    ldy #0
+    lda (FacMantissa3),Y                    ; a string: its length
+    adc #1                                  ; carry is set: the length plus 2
+    bcc Done
+    .else
     eor #DATA_ITEM_STRING-DATA_ITEM_LONGEST_STRING
     bne Number
     tay                                     ; a string: A and Y are 0
     lda (FacMantissa3),Y                    ; its length
     sec
     bcs AddOne                              ; always; with AddOne's add, the length plus 2
+    .endif
 
     ;; Takes a number's length from its descriptor.
     ;; Also: CANUM (BB13)
     Number:
+    .if VERSION >= 123
     lda DataItemDescriptor
+    .endif
+
+    ;; Masks the length from the descriptor in A.
+    MaskSize:
     and #DESCRIPTOR_SIZE_MASK               ; a number's length
     clc
 
@@ -1096,7 +1115,11 @@ DescriptorTypNumbers:
 ;; Also: DSKLIN (BB13)
 .proc ReadTextLine
     ;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line, its 0 and what follows it.
+    .if VERSION = 110
+    CATALOG_LINE_COPY = 69
+    .else
     CATALOG_LINE_COPY = 79
+    .endif
 
     ldx OutputFileNumber
     jsr TakeFileNumber::FromIndex

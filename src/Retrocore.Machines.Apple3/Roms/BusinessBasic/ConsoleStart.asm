@@ -16,7 +16,14 @@
     brk
     .byte SOS_OPEN
     .word OpenParameters
+.if VERSION = 110
+    bne ReadLineFailed
+
+    ;; Ends with the SOS error of one of the calls.
+    Failed = Files::CloseExecFile::ToReportSosError
+.else
     bne Failed
+.endif
     lda a:Reference
     sta a:CharacterParameters+SosCalls::ReadList::REFERENCE
     sta a:LineParameters+SosCalls::ReadList::REFERENCE
@@ -51,11 +58,13 @@
     .word WriteParameters
     bne Failed
     rts
+.if VERSION >= 123
 
     ;; Ends with the SOS error of one of the calls.
     ;; Also: FUK2 (BB13)
     Failed:
     jmp ReportSosError
+.endif
 .endproc
 
 ;; The sign-on <Console::Initialize> writes: console codes that set the screen up, then BASIC's name, version and
@@ -66,6 +75,15 @@
 ;; See: <Console::WriteParameters>
 ;; Also: SICHRS (BB13)
 SignOn:
+.if VERSION = 110
+    .byte SET_TEXT_MODE, TEXT_MODE_80_COLUMNS, SET_TEXT_OPTIONS, TEXT_OPTIONS
+    .byte RESET_VIEWPORT
+    .byte CLEAR_VIEWPORT
+    .byte CURSOR_OFF
+    .byte CHARACTER_BELL
+    .byte CHARACTER_RETURN
+    .byte "         Apple Business BASIC v1.1  -  (C) Apple Computer 1980, 1981         "
+.else
     .byte SET_TEXT_MODE, TEXT_MODE_80_COLUMNS, SET_TEXT_OPTIONS, TEXT_OPTIONS
     .byte RESET_VIEWPORT
     .byte CLEAR_VIEWPORT
@@ -94,12 +112,15 @@ SignOn:
 .else
     .byte "       "
 .endif
+.endif
     .byte 0, 0, 0
     .byte CHARACTER_RETURN, CHARACTER_LINE_FEED, CHARACTER_LINE_FEED
 
 ;; The sign-on's length.
 ;; Also: SICLEN (BB13)
 SIGN_ON_LENGTH = * - SignOn
+.if VERSION >= 123
     .byte $DA, $19, $83                     ; Three bytes nothing uses
+.endif
 
 .endscope

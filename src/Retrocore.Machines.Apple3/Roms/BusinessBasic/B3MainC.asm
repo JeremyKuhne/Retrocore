@@ -62,8 +62,10 @@
     pla
     tax
     .endif
+    .if VERSION >= 123
     lda #0
     sta ProgramLoading
+    .endif
     lda OutputFileNumber+1                  ; Output back to the OUTPUT# device
     sta OutputFileNumber
     stx ErrorCode
@@ -254,8 +256,10 @@
 
     lda #DIRECT_LINE                        ; Direct
     sta CurrentLine+1
+    .if VERSION >= 123
     lda #1
     sta StartupDone                         ; The prompt has been reached
+    .endif
     .if VERSION >= 130
     jsr ProgramPrefix::UseSos               ; 1.3: SOS's prefix, and the program's file name stripped
     .endif
@@ -488,8 +492,13 @@
     bit TokenizeState
     bmi StoreToken                          ; Copying
     cmp #' '+1
+    .if VERSION = 110
+    bcs CheckQuestion
+    .else
     bcs NotSpace
+    .endif
     jmp Advance                             ; A space: drop it
+    .if VERSION >= 123
 
     ;; Turns `!` into `REM`, and keeps the punctuation below it.
     NotSpace:
@@ -498,6 +507,7 @@
     bne CheckQuestion
     lda #TOKEN_REM
     bcs StoreToken
+    .endif
 
     ;; Turns `?` into `PRINT` and keeps other punctuation and digits.
     ;; Also: SHORT1 (BB13)

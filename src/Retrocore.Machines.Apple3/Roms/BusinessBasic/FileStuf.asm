@@ -55,12 +55,22 @@
     jsr GetNextCharacter
     jsr Files::TakeRecordLength
     lda SosCalls::NewFileStorageType        ; a subdirectory: the size is its end of file
+.if VERSION = 110
+    beq ToCreateFile
+.else
     beq Files::CreateFile
+.endif
     lda SosCalls::NewFileAuxType
     sta SosCalls::NewFileEnd
     lda SosCalls::NewFileAuxType+1
     sta SosCalls::NewFileEnd+1
     jmp Files::CreateWithOptions
+.if VERSION = 110
+
+    ;; Makes an ordinary file.
+    ToCreateFile:
+    jmp Files::CreateFile
+.endif
 
     ;; Ends the statement with a syntax error.
     ;; Also: CRSNR (BB13)

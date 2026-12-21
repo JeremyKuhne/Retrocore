@@ -14,10 +14,9 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   The module answers SBE, the console's speech select: reads in <c>&gt;9000</c>-<c>&gt;93FF</c> read the
 ///   synthesizer and writes in <c>&gt;9000</c>-<c>&gt;97FF</c> write it, as the console decodes them; programs use
-///   <c>&gt;9000</c> and <c>&gt;9400</c> (<i>Editor/Assembler</i> §22.1.2). It
-///   holds the port's READY as the TMS 5220 holds its own (TMS5220 data manual §3.2, Appendix C). It passes every
-///   other cycle, and the interrupt line, through to what is plugged in behind it, as the expansion box's cable
-///   plugs into the module's back. Its audio goes to the console's audio input on the port (TI-99/4A Console and
+///   <c>&gt;9000</c> and <c>&gt;9400</c> (<i>Editor/Assembler</i> §22.1.2). It holds the port's READY as the
+///   TMS 5220 holds its own (TMS5220 data manual §3.2, Appendix C). It passes every other cycle, and the interrupt
+///   line, through to what is plugged in behind it, as the expansion box's cable plugs into the module's back. Its audio goes to the console's audio input on the port (TI-99/4A Console and
 ///   Peripheral Expansion System Technical Data, A.2).
 ///  </para>
 ///  <para>

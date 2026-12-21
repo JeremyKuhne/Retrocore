@@ -386,7 +386,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const text = (key: string): string | undefined => typeof configuration[key] === "string" ? configuration[key] as string : undefined;
     const disks = Array.isArray(configuration.disks) ? configuration.disks.filter((disk): disk is string => typeof disk === "string") : [];
 
-    // A Color Computer, Model I or Model III family given disks has its disk controller without saying so; kept, it is
+    // A Color Computer, TI-99/4A, Model I or Model III family given disks has its disk controller without saying so; kept, it is
     // the setting it amounts to, so the drives its saved media go in are there whatever it runs. The TRS-80s have no
     // such choice in the catalog, so theirs is kept as the launch option, an explicit one too.
     const controller = machine.choices.find(choice => choice.option === "diskController");

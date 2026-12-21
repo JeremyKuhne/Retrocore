@@ -419,7 +419,7 @@ public sealed class AltoDiskController
         if (gate)
         {
             DiabloPack? pack = drive.Seeking ? null : drive.Pack;
-            if (Writing)
+            if (writing)
             {
                 bit = (_shift >> 15) & 1;
                 pack?.Write(DiabloPack.Index(drive.Cylinder, _head, Sector), _cell, bit);

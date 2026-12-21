@@ -437,7 +437,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Disks",
             DisksText(),
             "The disk controller card in the expansion box, from the launch's diskController option or its disks "
-                + "(DSK1-DSK3, .dsk sector dumps or DMK), with MAME's ti99_fdc DSR ROM beside the console's.",
+                + "(DSK1-DSK3, .dsk sector dumps or DMK), with MAME's ti99_fdc DSR ROM in the console's ROM folder.",
             [.. _machine.DiskController?.Drives.Select(drive => drive.Id) ?? []])
     ];
 

@@ -130,7 +130,7 @@ Mini Memory board's `.rpk` or a ROM image of up to 8 KB), or with a `.wav` tape 
 expansion box's 32K memory card, and offers no programs, as projects don't build for the TMS 9900 yet. A program the
 debugger loads goes into the 256-byte scratchpad, or with the card (a launch's `memoryExpansion`) at `>A000`-`>FFFF`;
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)
-put TI's disk controller card in the box with drives DSK1-DSK3, given MAME's `ti99_fdc` DSR set beside the console's.
+put TI's disk controller card in the box with drives DSK1-DSK3, given MAME's `ti99_fdc` DSR set with the console's.
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
 `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
 whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose

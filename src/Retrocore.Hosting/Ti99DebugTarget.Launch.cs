@@ -31,8 +31,8 @@ internal sealed partial class Ti99DebugTarget
     ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, a cartridge from
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, Mini Memory's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
-    ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true or
-    ///  <c>disks</c> names disks for DSK1-DSK3, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
+    ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
+    ///  default when <c>disks</c> names disks for DSK1-DSK3, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -55,8 +55,8 @@ internal sealed partial class Ti99DebugTarget
     ///   another size is refused.
     ///  </para>
     ///  <para>
-    ///   The disk controller's DSR ROM is MAME's <c>ti99_fdc</c> set, <c>fdc_dsr.u26</c> and <c>fdc_dsr.u27</c>,
-    ///   beside the console's dumps or in their folder's <c>ti99_fdc</c> folder. A disk is a sector dump
+    ///   The disk controller's DSR ROM is MAME's <c>ti99_fdc</c> set, <c>fdc_dsr.u26</c> and <c>fdc_dsr.u27</c>, in
+    ///   the console's ROM folder or its <c>ti99_fdc</c> or <c>ti99_4a</c> folder. A disk is a sector dump
     ///   (<c>.dsk</c>, <see cref="Ti99DiskFormat"/>) or DMK.
     ///  </para>
     ///  <para>
@@ -98,7 +98,14 @@ internal sealed partial class Ti99DebugTarget
             cards.Add(new Ti99MemoryExpansion());
         }
 
-        if (args.Bool("diskController") == true || disks.Any(disk => disk is not null))
+        bool hasDisks = disks.Any(disk => disk is not null);
+        bool diskController = args.Bool("diskController") ?? hasDisks;
+        if (hasDisks && !diskController)
+        {
+            throw new ArgumentException("disks go in the disk controller's drives: leave diskController out or true.");
+        }
+
+        if (diskController)
         {
             cards.Add(new Ti99DiskController(LoadDiskDsr(romDirectory)));
         }
@@ -148,7 +155,8 @@ internal sealed partial class Ti99DebugTarget
     }
 
     /// <summary>
-    ///  Loads the disk controller's DSR ROM from the console's folder of dumps, or from its <c>ti99_fdc</c> folder.
+    ///  Loads the disk controller's DSR ROM from the console's ROM folder, or from its <c>ti99_fdc</c> folder or the
+    ///  <c>ti99_4a</c> folder the console's dumps may be in.
     /// </summary>
     /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
     /// <returns>The DSR ROM's 8 KB from <c>&gt;4000</c>.</returns>
@@ -165,11 +173,13 @@ internal sealed partial class Ti99DebugTarget
         string needed = $"the disk controller's DSR ROM, MAME's {DiskSet} set ({string.Join(" and ", s_diskDsr)})";
         if (directory is null)
         {
-            throw new ArgumentException($"The disk controller needs {needed}, beside the console's dumps.");
+            throw new ArgumentException($"The disk controller needs {needed}, in the console's ROM folder.");
         }
 
-        string set = Path.Join(directory, DiskSet);
-        string folder = !File.Exists(Path.Join(directory, s_diskDsr[0])) && Directory.Exists(set) ? set : directory;
+        string[] folders = [directory, Path.Join(directory, DiskSet), Path.Join(directory, "ti99_4a")];
+        string folder = folders.FirstOrDefault(candidate => File.Exists(Path.Join(candidate, s_diskDsr[0])))
+            ?? directory;
+
         byte[][] chips = new byte[s_diskDsr.Length][];
         for (int chip = 0; chip < chips.Length; chip++)
         {

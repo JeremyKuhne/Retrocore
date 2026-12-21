@@ -430,7 +430,8 @@ public class Ti99DebugTargetTests
     /// <summary>
     ///  A launch's <c>disks</c> put the disk controller card in the expansion box with its DSR ROM from MAME's
     ///  <c>ti99_fdc</c> set, the chip with the <c>&gt;AA</c> header at <c>&gt;4000</c>; DSK1-DSK3 are devices that take
-    ///  sector dumps, and without the DSR ROM the launch is refused.
+    ///  sector dumps; the set may be in the console's folder, and without it, or with disks but no controller, the
+    ///  launch is refused.
     /// </summary>
     [TestMethod]
     public void DisksBringTheDiskController()
@@ -472,14 +473,25 @@ public class Ti99DebugTargetTests
             target.DeviceAction(target.InstalledDevices[2], "insert", new JsonObject { ["path"] = disk });
             (target.InstalledDevices[2].Media?.Label).Should().Be(disk);
 
-            File.Delete(Path.Join(set, "fdc_dsr.u27"));
+            Action contradiction = () => Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["diskController"] = false,
+                ["disks"] = new JsonArray(disk)
+            });
+
+            contradiction.Should().Throw<ArgumentException>().WithMessage("*diskController*");
+            File.Move(Path.Join(set, "fdc_dsr.u26"), Path.Join(folder, "ti99_4a", "fdc_dsr.u26"));
+            File.Move(Path.Join(set, "fdc_dsr.u27"), Path.Join(folder, "ti99_4a", "fdc_dsr.u27"));
+            Ti99DebugTarget.LoadDiskDsr(folder)[0].Should().Be(0xAA, "the set may sit with the console's dumps");
+            File.Delete(Path.Join(folder, "ti99_4a", "fdc_dsr.u27"));
             Action missing = () => Ti99DebugTarget.Launch(new JsonObject
             {
                 ["romDirectory"] = folder,
                 ["diskController"] = true
             });
 
-            missing.Should().Throw<ArgumentException>().WithMessage("*fdc_dsr.u27*");
+            missing.Should().Throw<ArgumentException>().WithMessage("*fdc_dsr.u27 is missing*");
         }
         finally
         {

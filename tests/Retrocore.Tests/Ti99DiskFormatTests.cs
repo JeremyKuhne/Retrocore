@@ -99,11 +99,13 @@ public class Ti99DiskFormatTests
         Trs80DiskImage.ReadTi99(dmk, ".dsk").Format.Should().Be("DMK", "its header makes it DMK");
         Trs80DiskImage.ReadTi99(dmk, ".dmk").Format.Should().Be("DMK");
 
-        FloppyImageCodec.For(".dsk", ["dsk", "dmk"], Ti99DiskFormat.Name)?.Format.Should().Be(Ti99DiskFormat.Name);
-        FloppyImageCodec.For(".dmk", ["dsk", "dmk"], Ti99DiskFormat.Name)?.Format.Should().Be("DMK");
-        FloppyImageCodec? journal = FloppyImageCodec.For(Ti99DiskFormat.Name, [Ti99DiskFormat.Name]);
-        journal?.Format.Should().Be(Ti99DiskFormat.Name);
-        journal?.Encode(disk.Snapshot()).Bytes.Should().Equal(image);
+        (FloppyImageCodec.For(".dsk", ["dsk", "dmk"], Ti99DiskFormat.Name)?.Format).Should().Be(Ti99DiskFormat.Name);
+        (FloppyImageCodec.For(".dmk", ["dsk", "dmk"], Ti99DiskFormat.Name)?.Format).Should().Be("DMK");
+        FloppyImageCodec journal = FloppyImageCodec.For(Ti99DiskFormat.Name, [Ti99DiskFormat.Name])
+            ?? throw new AssertFailedException("The journal's format name has no codec.");
+
+        journal.Format.Should().Be(Ti99DiskFormat.Name);
+        journal.Encode(disk.Snapshot()).Bytes.Should().Equal(image);
     }
 
     /// <summary>

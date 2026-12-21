@@ -2201,7 +2201,7 @@
                 "anyOf": [
                   {
                     "type": "boolean",
-                    "description": "Model I: the Expansion Interface's disk controller; defaults on when disks are given, since with a controller and no disk the ROM waits for one. Model III, 4 and 4P: the FD1793, likewise on when disks are given. Color Computer: the disk controller cartridge with Disk Extended Color BASIC; defaults on when disks are given. Altair 8800: the 88-DCDD floppy controller with four 8-inch drives; defaults on when disks are given. TI-99/4A: TI's disk controller card in the Peripheral Expansion System, with three drives; on when disks are given. Needs MAME's ti99_fdc set (fdc_dsr.u26 and fdc_dsr.u27) beside the console's dumps or in their ti99_fdc folder."
+                    "description": "Model I: the Expansion Interface's disk controller; defaults on when disks are given, since with a controller and no disk the ROM waits for one. Model III, 4 and 4P: the FD1793, likewise on when disks are given. Color Computer: the disk controller cartridge with Disk Extended Color BASIC; defaults on when disks are given. Altair 8800: the 88-DCDD floppy controller with four 8-inch drives; defaults on when disks are given. TI-99/4A: TI's disk controller card in the Peripheral Expansion System, with three drives; defaults on when disks are given. Needs MAME's ti99_fdc set (fdc_dsr.u26 and fdc_dsr.u27) in romDirectory's folder or its ti99_fdc or ti99_4a folder."
                   },
                   {
                     "enum": [
@@ -2214,7 +2214,7 @@
                     ]
                   }
                 ],
-                "description": "Model I: true or false, whether the Expansion Interface has its disk controller (on by default when disks are given). Color Computer: true or false, whether the disk controller cartridge is in the slot (on by default when disks are given). Apple II: diskII or blockController, where diskImage goes (the Disk II in slot 6, or the Retrocore Block Controller in slot 7 for .po, .hdv and .2mg images); with no diskImage and no dos, that controller goes in empty."
+                "description": "Model I: true or false, whether the Expansion Interface has its disk controller (on by default when disks are given). Color Computer: true or false, whether the disk controller cartridge is in the slot (on by default when disks are given). Apple II: diskII or blockController, where diskImage goes (the Disk II in slot 6, or the Retrocore Block Controller in slot 7 for .po, .hdv and .2mg images); with no diskImage and no dos, that controller goes in empty. TI-99/4A: true or false, whether the expansion box has TI's disk controller card (on by default when disks are given)."
               },
               "lowercase": {
                 "type": "boolean",

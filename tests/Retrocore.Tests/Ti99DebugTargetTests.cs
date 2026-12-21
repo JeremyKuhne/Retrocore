@@ -54,7 +54,8 @@ public class Ti99DebugTargetTests
                 "keyboard",
                 "cartridgeRam",
                 "disks",
-                "rs232");
+                "rs232",
+                "speech");
 
             target.Hardware()[2].Value.Should().Be("none");
             target.Hardware()[3].Value.Should().Be("none");
@@ -545,6 +546,72 @@ public class Ti99DebugTargetTests
 
             bare.Hardware()[10].Value.Should().Be("none");
             bare.Hardware()[10].Devices.Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>speech</c> plugs in the Speech Synthesizer, with the expansion box behind it, and its speech ROMs
+    ///  from MAME's <c>ti99_speech</c> set, which may be in <c>romDirectory</c>, its <c>ti99_speech</c> folder or
+    ///  the <c>ti99_4a</c> folder; the first chip is the vocabulary's first 16 KB, and a chip of the wrong size or
+    ///  none is refused.
+    /// </summary>
+    [TestMethod]
+    public void TheSpeechSynthesizerTakesItsRoms()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            string set = Directory.CreateDirectory(Path.Join(folder, "ti99_speech")).FullName;
+            byte[] first = new byte[Ti99SpeechSynthesizer.RomSize];
+            first[0] = 0xAA;
+            byte[] second = new byte[Ti99SpeechSynthesizer.RomSize];
+            second[0] = 0x55;
+            File.WriteAllBytes(Path.Join(set, "cd2325a.u2a"), first);
+            File.WriteAllBytes(Path.Join(set, "cd2326a.u2b"), second);
+
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["memoryExpansion"] = true,
+                ["speech"] = true
+            });
+
+            target.Hardware()[11].Value.Should().Be("Speech Synthesizer");
+            target.Machine.Speech.Should().NotBeNull();
+            target.Machine.Speech?.Through.Should().BeSameAs(target.Machine.ExpansionBox);
+            byte[] vocabulary = Ti99DebugTarget.LoadSpeechRoms(folder);
+            vocabulary.Should().HaveCount(2 * Ti99SpeechSynthesizer.RomSize);
+            vocabulary[0].Should().Be(0xAA);
+            vocabulary[Ti99SpeechSynthesizer.RomSize].Should().Be(0x55);
+
+            File.Move(Path.Join(set, "cd2325a.u2a"), Path.Join(folder, "ti99_4a", "cd2325a.u2a"));
+            File.Move(Path.Join(set, "cd2326a.u2b"), Path.Join(folder, "ti99_4a", "cd2326a.u2b"));
+            Ti99DebugTarget.LoadSpeechRoms(folder)[0].Should().Be(0xAA, "the set may sit with the console's dumps");
+            File.WriteAllBytes(Path.Join(folder, "ti99_4a", "cd2326a.u2b"), new byte[0x2000]);
+            Action wrongSize = () => Ti99DebugTarget.LoadSpeechRoms(folder);
+            wrongSize.Should().Throw<ArgumentException>().WithMessage("*8192 bytes*");
+            File.Delete(Path.Join(folder, "ti99_4a", "cd2326a.u2b"));
+            Action missing = () => Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["speech"] = true
+            });
+
+            missing.Should().Throw<ArgumentException>().WithMessage("*cd2326a.u2b is missing*");
+
+            using Ti99DebugTarget bare = Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off"
+            });
+
+            bare.Hardware()[11].Value.Should().Be("none");
+            bare.Machine.Speech.Should().BeNull();
         }
         finally
         {

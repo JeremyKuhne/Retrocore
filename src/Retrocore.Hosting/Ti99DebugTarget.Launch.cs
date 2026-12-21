@@ -31,13 +31,18 @@ internal sealed partial class Ti99DebugTarget
     private const string Rs232Dsr = "rs232pio_dsr.u1";
     private const string Rs232Set = "ti99_rs232";
 
+    // The Speech Synthesizer's two 16K speech ROMs, by MAME's names in its ti99_speech set (mame -listroms
+    // ti99_speech), the first the vocabulary's first 16 KB (the model's reading).
+    private static readonly string[] s_speechRoms = ["cd2325a.u2a", "cd2326a.u2b"];
+    private const string SpeechSet = "ti99_speech";
+
     /// <summary>
     ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, a cartridge from
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, Mini Memory's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
     ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
-    ///  default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, and
-    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
+    ///  default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, the Speech
+    ///  Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -69,6 +74,11 @@ internal sealed partial class Ti99DebugTarget
     ///   folder or its <c>ti99_rs232</c> or <c>ti99_4a</c> folder. Its serial ports are the devices RS232/1 and
     ///   RS232/2, whose characters go to the file Record names and whose typed text reaches the card
     ///   (<see cref="Ti99SerialPort"/>).
+    ///  </para>
+    ///  <para>
+    ///   The Speech Synthesizer's vocabulary is MAME's <c>ti99_speech</c> set, <c>cd2325a.u2a</c> and
+    ///   <c>cd2326a.u2b</c>, in the console's ROM folder or its <c>ti99_speech</c> or <c>ti99_4a</c> folder. It plugs
+    ///   into the console with the expansion box, if any, behind it (<see cref="Ti99SpeechSynthesizer"/>).
     ///  </para>
     ///  <para>
     ///   A tape is a <c>.wav</c> recording, put in with PLAY up; the first time the console reads the tape input with
@@ -129,6 +139,11 @@ internal sealed partial class Ti99DebugTarget
         if (cards.Count > 0)
         {
             machine.Attach(new Ti99ExpansionBox(cards));
+        }
+
+        if (args.Bool("speech") == true)
+        {
+            machine.AttachSpeech(new Ti99SpeechSynthesizer(LoadSpeechRoms(romDirectory)));
         }
 
         for (int drive = 0; drive < disks.Length; drive++)
@@ -214,6 +229,46 @@ internal sealed partial class Ti99DebugTarget
 
         bool swapped = chips[0][0] != DsrHeader && chips[1][0] == DsrHeader;
         return swapped ? [.. chips[1], .. chips[0]] : [.. chips[0], .. chips[1]];
+    }
+
+    /// <summary>
+    ///  Loads the Speech Synthesizer's speech ROMs from the console's ROM folder, or from its <c>ti99_speech</c> folder
+    ///  or the <c>ti99_4a</c> folder the console's dumps may be in.
+    /// </summary>
+    /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <returns>The vocabulary's 32 KB, the first chip's first.</returns>
+    /// <exception cref="ArgumentException">A chip is missing or the wrong size.</exception>
+    internal static byte[] LoadSpeechRoms(string? directory)
+    {
+        string needed = $"its speech ROMs, MAME's {SpeechSet} set ({string.Join(" and ", s_speechRoms)})";
+        if (directory is null)
+        {
+            throw new ArgumentException($"The Speech Synthesizer needs {needed}: set romDirectory to their folder.");
+        }
+
+        string[] folders = [directory, Path.Join(directory, SpeechSet), Path.Join(directory, "ti99_4a")];
+        string folder = folders.FirstOrDefault(candidate => File.Exists(Path.Join(candidate, s_speechRoms[0])))
+            ?? directory;
+
+        List<byte> vocabulary = [];
+        foreach (string name in s_speechRoms)
+        {
+            string path = Path.Join(folder, name);
+            if (!File.Exists(path))
+            {
+                throw new ArgumentException($"The Speech Synthesizer needs {needed}: {path} is missing.");
+            }
+
+            byte[] chip = File.ReadAllBytes(path);
+            if (chip.Length != Ti99SpeechSynthesizer.RomSize)
+            {
+                throw new ArgumentException($"{path} has {chip.Length} bytes; each speech ROM has 16 KB.");
+            }
+
+            vocabulary.AddRange(chip);
+        }
+
+        return [.. vocabulary];
     }
 
     /// <summary>

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
 
@@ -114,11 +115,32 @@ public class Ti99SpeechSynthesizerTests
         speech.TakeReadyClocks().Should().Be(57);
         speech.Advance(131);
         speech.WriteSpeech(0x40);
-        speech.TakeReadyClocks().Should().Be(75, "131 clocks are 6 whole ticks, so the wait rounds up to the 7th, then the pulse");
+        speech.TakeReadyClocks().Should().Be(75, "6 of its 7 ticks have passed: 1 more, then the pulse");
         // The console clocks the module through the wait too.
         speech.Advance(75 + 131);
         speech.WriteSpeech(0x40);
-        speech.TakeReadyClocks().Should().Be(57, "the second load address's 7 ticks, after the 1 it waited, have passed");
+        speech.TakeReadyClocks().Should().Be(57, "the second load address's 7 ticks have passed");
+    }
+
+    /// <summary>
+    ///  Two speech accesses in one instruction, before the console takes the wait: the second waits only for what is
+    ///  left after the first's own wait, 2 ticks for the read, then 2 and the write's 3, and the instruction's clocks
+    ///  run the 5220 through them once. The last access's wait is left for those clocks, so its samples are heard.
+    /// </summary>
+    [TestMethod]
+    public void AnInstructionsAccessesWaitOnce()
+    {
+        Ti99SpeechSynthesizer speech = new([]);
+        speech.ReadSpeech();
+        speech.WriteSpeech(0x40);
+        speech.TakeReadyClocks().Should().Be(132, "7 ticks are 131.25 clocks");
+        speech.Advance(132);
+        speech.WriteSpeech(0x40);
+        speech.TakeReadyClocks().Should().Be(132, "4 of the load address's 7 ticks are left, then the pulse's 3");
+
+        speech.Advance(132);
+        speech.WriteSpeech(0x40);
+        speech.Synthesizer.TakeWaitTicks().Should().Be(7, "a lone access leaves its wait to Advance, which plays it");
     }
 
     /// <summary>
@@ -166,6 +188,9 @@ public class Ti99SpeechSynthesizerTests
         machine.Attach(box);
         machine.Console.Bus.IoPort.Should().BeSameAs(speech);
         speech.Through.Should().BeSameAs(box);
+        IMemoryInspection memory = machine;
+        memory.KindAt(0x9000).Should().Be(MemoryKind.Io);
+        memory.KindAt(0x9400).Should().Be(MemoryKind.Io);
 
         machine.Attach(box: null);
         machine.Console.Bus.IoPort.Should().BeSameAs(speech);
@@ -175,6 +200,7 @@ public class Ti99SpeechSynthesizerTests
         machine.AttachSpeech(speech: null);
         machine.Console.Bus.IoPort.Should().BeSameAs(box);
         speech.Through.Should().BeNull();
+        memory.KindAt(0x9000).Should().Be(MemoryKind.None);
 
         machine.AttachSpeech(speech);
         speech.WriteSpeech(0x60);

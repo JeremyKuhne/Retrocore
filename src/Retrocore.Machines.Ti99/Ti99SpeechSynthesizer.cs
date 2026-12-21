@@ -16,8 +16,9 @@ namespace Retrocore.Machines.Ti99;
 ///   synthesizer and writes in <c>&gt;9000</c>-<c>&gt;97FF</c> write it, as the console decodes them; programs use
 ///   <c>&gt;9000</c> and <c>&gt;9400</c> (<i>Editor/Assembler</i> §22.1.2). It holds the port's READY as the
 ///   TMS 5220 holds its own (TMS5220 data manual §3.2, Appendix C). It passes every other cycle, and the interrupt
-///   line, through to what is plugged in behind it, as the expansion box's cable plugs into the module's back. Its audio goes to the console's audio input on the port (TI-99/4A Console and
-///   Peripheral Expansion System Technical Data, A.2).
+///   line, through to what is plugged in behind it, as the expansion box's cable plugs into the module's back. Its
+///   audio goes to the console's audio input on the port (TI-99/4A Console and Peripheral Expansion System Technical
+///   Data, A.2).
 ///  </para>
 ///  <para>
 ///   The two speech ROMs answer as banks 0 and 1, so the vocabulary is the 32 KB from speech address 0 on, the
@@ -39,6 +40,10 @@ public sealed class Ti99SpeechSynthesizer : ITi99IoPort
     private const float AudioLevel = 0.5f;
 
     private long _remainder;
+
+    // The READY ticks of an instruction's earlier accesses, and those of them the next Advance has yet to pass over.
+    private long _waitTicks;
+    private long _ranAhead;
 
     /// <summary>
     ///  Creates the module.
@@ -85,10 +90,18 @@ public sealed class Ti99SpeechSynthesizer : ITi99IoPort
     public void WriteMemory(ushort address, byte value) => Through?.WriteMemory(address, value);
 
     /// <inheritdoc/>
-    public byte? ReadSpeech() => Synthesizer.Read();
+    public byte? ReadSpeech()
+    {
+        CatchUp();
+        return Synthesizer.Read();
+    }
 
     /// <inheritdoc/>
-    public void WriteSpeech(byte value) => Synthesizer.Write(value);
+    public void WriteSpeech(byte value)
+    {
+        CatchUp();
+        Synthesizer.Write(value);
+    }
 
     /// <inheritdoc/>
     public bool? ReadCru(ushort bitAddress) => Through?.ReadCru(bitAddress);
@@ -102,7 +115,9 @@ public sealed class Ti99SpeechSynthesizer : ITi99IoPort
         _remainder += clocks * Tms5220.TicksPerSecond;
         long ticks = _remainder / ProcessorHz;
         _remainder -= ticks * ProcessorHz;
-        Synthesizer.Clock((int)ticks);
+        long skip = Math.Min(ticks, _ranAhead);
+        _ranAhead -= skip;
+        Synthesizer.Clock((int)(ticks - skip));
         Through?.Advance(clocks);
     }
 
@@ -110,8 +125,22 @@ public sealed class Ti99SpeechSynthesizer : ITi99IoPort
     public long TakeReadyClocks()
     {
         // A tick is 18.75 processor clocks; the wait rounds up to whole clocks.
-        long ticks = Synthesizer.TakeWaitTicks();
+        long ticks = _waitTicks + Synthesizer.TakeWaitTicks();
         long clocks = (ticks * ProcessorHz + Tms5220.TicksPerSecond - 1) / Tms5220.TicksPerSecond;
+        _waitTicks = 0;
         return clocks + (Through?.TakeReadyClocks() ?? 0);
+    }
+
+    /// <summary>
+    ///  Runs the synthesizer through the READY that an earlier access of the same instruction held, so this one waits
+    ///  only for what is left. The next <see cref="Advance"/> passes over those ticks, so the samples made in them are
+    ///  not heard; the last access's wait is left to <see cref="Advance"/>, which plays through it.
+    /// </summary>
+    private void CatchUp()
+    {
+        int ticks = Synthesizer.TakeWaitTicks();
+        Synthesizer.Clock(ticks);
+        _waitTicks += ticks;
+        _ranAhead += ticks;
     }
 }

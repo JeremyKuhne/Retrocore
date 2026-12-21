@@ -1,0 +1,182 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Ti99;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  TI's RS232 card (<see cref="Ti99Rs232Card"/>): its DSR ROM and parallel port, its CRU bits at <c>&gt;1300</c>
+///  with the 9902s at <c>&gt;1340</c> and <c>&gt;1380</c>, and INTA [4 §5], with a made-up DSR ROM as no dumps are in
+///  the repository.
+/// </summary>
+[TestClass]
+public class Ti99Rs232CardTests
+{
+    // The card's first CRU bit address (>1300 / 2), and its 9902s' (>1340 / 2, >1380 / 2).
+    private const ushort Bit = Ti99Rs232Card.FirstCruBase >> 1;
+    private const ushort FirstUart = (Ti99Rs232Card.FirstCruBase + 0x40) >> 1;
+    private const ushort SecondUart = (Ti99Rs232Card.FirstCruBase + 0x80) >> 1;
+
+    private static byte[] Rom()
+    {
+        byte[] rom = new byte[Ti99Rs232Card.DsrRomSize];
+        for (int i = 0; i < rom.Length; i++)
+        {
+            rom[i] = (byte)(i * 5);
+        }
+
+        rom[0] = 0xAA;
+        return rom;
+    }
+
+    // LDCR: writes count bits of value, least significant first, from the first bit address.
+    private static void Ldcr(Ti99PeripheralCard card, ushort first, int value, int count)
+    {
+        for (int bit = 0; bit < count; bit++)
+        {
+            card.WriteCru((ushort)(first + bit), ((value >> bit) & 1) != 0);
+        }
+    }
+
+    // A 9902 reset and set up for 8 data bits, one stop bit and no parity, at a rate count of 1.
+    private static void SetUp(Ti99PeripheralCard card, ushort uart)
+    {
+        card.WriteCru((ushort)(uart + 31), value: true);
+        Ldcr(card, uart, 0x83, 8);
+        Ldcr(card, uart, 0x80, 8);
+        Ldcr(card, uart, 0x001, 12);
+    }
+
+    /// <summary>
+    ///  The 4 KB DSR ROM answers <c>&gt;4000</c>-<c>&gt;4FFF</c> while bit 0 is set, and the parallel port the upper
+    ///  half: a write latches its data, which reads back while it is an output, and an input with nothing on it reads
+    ///  <c>&gt;FF</c> [4 §5.8-5.9].
+    /// </summary>
+    [TestMethod]
+    public void TheRomAndTheParallelPort()
+    {
+        Ti99Rs232Card card = new(Rom());
+        card.ReadMemory(0x4000).Should().BeNull("the DSR ROM is off");
+        card.WriteCru(Bit, value: true);
+        card.ReadMemory(0x4000).Should().Be(0xAA);
+        card.ReadMemory(0x4FFF).Should().Be(Rom()[0xFFF]);
+
+        card.WriteMemory(0x5000, 0x3C);
+        card.ParallelData.Should().Be(0x3C);
+        card.ReadMemory(0x5FFF).Should().Be(0x3C, "the port answers any address in the upper half");
+        card.WriteCru(Bit + 1, value: true);
+        card.IsParallelInput.Should().BeTrue();
+        card.ReadCru(Bit + 1).Should().BeTrue("the direction's sense");
+        card.ReadMemory(0x5000).Should().Be(0xFF);
+
+        card.WriteCru(Bit, value: false);
+        card.ReadMemory(0x5000).Should().BeNull();
+        Action wrong = () => _ = new Ti99Rs232Card(new byte[0x2000]);
+        wrong.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  The card's own output bits read back as their senses: the flag (4), the CTS outputs (5, 6) and the LED (7)
+    ///  [4 §5.10.4, §5.12].
+    /// </summary>
+    [TestMethod]
+    public void TheCardsBitsReadBack()
+    {
+        Ti99Rs232Card card = new(Rom());
+        foreach (int bit in new[] { 4, 5, 6, 7 })
+        {
+            card.ReadCru((ushort)(Bit + bit)).Should().BeFalse();
+            card.WriteCru((ushort)(Bit + bit), value: true);
+            card.ReadCru((ushort)(Bit + bit)).Should().BeTrue();
+        }
+
+        card.IsLedOn.Should().BeTrue();
+        card.ReadCru(Bit + 0).Should().BeFalse("input bit 0 is spare");
+        card.ReadCru(Bit + 0x7F).Should().BeNull("nothing is at the block's last bit");
+        card.ReadCru(Bit + 0x80).Should().BeNull("the next block is another card's");
+    }
+
+    /// <summary>
+    ///  Each 9902 answers its own 32 bits: one set up and given a character sends it to its port's device, and the
+    ///  other keeps its load flags; characters from the far end reach the receiver, and either 9902's INT is INTA
+    ///  [4 §5.10.1, §5.11].
+    /// </summary>
+    [TestMethod]
+    public void TheUartsAnswerTheirBits()
+    {
+        Ti99Rs232Card card = new(Rom());
+        SetUp(card, SecondUart);
+        card.ReadCru(SecondUart + 30).Should().BeFalse("the second 9902's load flags are clear");
+        card.ReadCru(FirstUart + 30).Should().BeTrue("the first 9902 is untouched");
+
+        List<byte> sent = [];
+        card.Ports[1].Transmitted = sent.Add;
+        card.WriteCru(SecondUart + 16, value: true);
+        Ldcr(card, SecondUart, 'T', 8);
+        card.Advance(10 * 2 * 3);
+        sent.Should().Equal((byte)'T');
+
+        card.Interrupt.Should().BeFalse();
+        card.WriteCru(SecondUart + 18, value: true);
+        card.Ports[1].Sender.Send("OK"u8);
+        card.Advance(1);
+        card.Interrupt.Should().BeTrue("the receiver's interrupt is INTA");
+        card.Ports[1].Uart.Receive(0);
+        card.Ports[1].Uart.ReadBit(21).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  INTA reaches the console as EXTINT, the 9901's INT1 [3 A.5] [4 §3.3, §5.11].
+    /// </summary>
+    [TestMethod]
+    public void IntaIsTheConsolesExternalInterrupt()
+    {
+        Ti99Console console = new(Ti99ConsoleTests.Rom(), []);
+        Ti99Rs232Card card = new(Rom());
+        console.Bus.IoPort = new Ti99ExpansionBox(card);
+        console.Bus.Psi.WriteBit(1, value: true);
+        SetUp(card, FirstUart);
+        card.WriteCru(FirstUart + 19, value: true);
+        console.Step();
+        console.ExternalInterrupt.Should().BeTrue("XBRE with XBIENB interrupts");
+        console.Bus.Psi.InterruptLevel.Should().Be(1);
+
+        card.WriteCru(FirstUart + 19, value: false);
+        console.Step();
+        console.ExternalInterrupt.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Power-on resets the card's bits and both 9902s; the console's RESET clears only the DSR ROM's bit
+    ///  [4 §5.10.1].
+    /// </summary>
+    [TestMethod]
+    public void PowerOnResetsTheUarts()
+    {
+        Ti99Rs232Card card = new(Rom(), second: true);
+        card.CruBase.Should().Be(Ti99Rs232Card.SecondCruBase);
+        card.Ports.Select(port => port.Device.Id).Should().Equal("rs232-3", "rs232-4");
+        ushort uart = (Ti99Rs232Card.SecondCruBase + 0x40) >> 1;
+        SetUp(card, uart);
+        card.WriteCru((ushort)((Ti99Rs232Card.SecondCruBase >> 1) + 7), value: true);
+        card.PowerOn();
+        card.IsLedOn.Should().BeFalse();
+        card.ReadCru((ushort)(uart + 30)).Should().BeTrue("RESET sets the load flags");
+    }
+
+    /// <summary>
+    ///  A port's character time is the 9902's at its receive rate, in processor clocks, the 9902's φ.
+    /// </summary>
+    [TestMethod]
+    public void APortsCharacterTimeIsTheUarts()
+    {
+        Ti99Rs232Card card = new(Rom());
+        SetUp(card, FirstUart);
+        Tms9902 uart = card.Ports[0].Uart;
+        card.Ports[0].CyclesPerCharacter.Should().Be((int)uart.ClocksPerCharacter);
+        uart.ClocksPerCharacter.Should().Be(10L * 2 * 3);
+    }
+}

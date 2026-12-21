@@ -33,9 +33,10 @@ namespace Retrocore.Machines.Ti99;
 ///   </item>
 ///   <item>
 ///    <description>
-///     Interrupts: the VDP's INT is the 9901's INT2 and the I/O port's EXTINT its INT1 [3 A.5] [8, sheets 1, 3]. The
-///     9901's INTREQ is the processor's, whose IC0-IC3 are tied to level 1 (IC3 high, the rest low) [8, sheet 2],
-///     so every interrupt is taken at level 1 [3 A.5].
+///     Interrupts: the VDP's INT is the 9901's INT2 and the I/O port's EXTINT its INT1 [3 A.5] [8, sheets 1, 3],
+///     which the port's peripherals hold (<see cref="ITi99IoPort.Interrupt"/>), taken before each step. The 9901's
+///     INTREQ is the processor's, whose IC0-IC3 are tied to level 1 (IC3 high, the rest low) [8, sheet 2], so every
+///     interrupt is taken at level 1 [3 A.5].
 ///    </description>
 ///   </item>
 ///   <item>
@@ -157,6 +158,12 @@ public sealed class Ti99Console
     /// <returns>What the processor's step reached.</returns>
     public StepStop Step()
     {
+        // A peripheral's INTA holds EXTINT low.
+        if (Bus.IoPort is { } port && port.Interrupt != _externalInterrupt)
+        {
+            ExternalInterrupt = port.Interrupt;
+        }
+
         UpdateInterrupts();
         ulong before = Processor.Clocks;
         StepStop stop = Processor.Step();

@@ -74,6 +74,9 @@ internal sealed class Ti99RecordingPort : ITi99IoPort
     public void Advance(long clocks) => Advanced += clocks;
 
     /// <inheritdoc/>
+    public bool Interrupt { get; set; }
+
+    /// <inheritdoc/>
     public long TakeReadyClocks()
     {
         long clocks = ReadyClocks;

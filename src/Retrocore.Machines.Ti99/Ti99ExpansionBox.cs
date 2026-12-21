@@ -144,6 +144,9 @@ public sealed class Ti99ExpansionBox : ITi99IoPort
     }
 
     /// <inheritdoc/>
+    public bool Interrupt => _cards.Any(card => card.Interrupt);
+
+    /// <inheritdoc/>
     public long TakeReadyClocks()
     {
         // A card holds READY only in its own cycles, so the cards' waits add up.

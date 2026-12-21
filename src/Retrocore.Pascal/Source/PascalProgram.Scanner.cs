@@ -77,7 +77,7 @@ public sealed partial class PascalProgram
                 Next();
             }
 
-            if (_pending is { } stray) { _program.StrayDocs.Add(stray); }
+            if (_pending is { } stray) { _program._strayDocs.Add(stray); }
         }
 
         private void Unit(PascalScope scope)
@@ -238,7 +238,7 @@ public sealed partial class PascalProgram
                 {
                     Next();
                     PascalScope fields = new(scope, owner, isRecord: true);
-                    _program.Scopes.Add(fields);
+                    _program._scopes.Add(fields);
 
                     // A field's trailing comment documents the field, not the type being declared.
                     List<PascalDeclaration> outer = [.. _statement];
@@ -317,7 +317,7 @@ public sealed partial class PascalProgram
                 _declared.TryAdd(name, routine);
                 body = earlier.Body ?? new(scope, routine, isRecord: false);
                 routine.IsHeadingOnly = false;
-                _program.References.Add(new(name, scope, AfterDot: false));
+                _program._references.Add(new(name, scope, AfterDot: false));
                 TakePending(routine);
             }
             else
@@ -331,7 +331,7 @@ public sealed partial class PascalProgram
                 routine.IsInterface = interfacePart;
                 body = new(scope, routine, isRecord: false);
                 routine.Body = body;
-                _program.Scopes.Add(body);
+                _program._scopes.Add(body);
             }
 
             // A parameter's trailing comment documents the parameter; the routine's comes after its heading.
@@ -530,14 +530,14 @@ public sealed partial class PascalProgram
         {
             if (Current is not { Kind: PascalTokenKind.Identifier } token) { return; }
             bool afterDot = _at > 0 && Previous() is { } previous && previous.IsSymbol(".");
-            _program.References.Add(new(token, scope, afterDot, inWith));
+            _program._references.Add(new(token, scope, afterDot, inWith));
         }
 
         private PascalDeclaration Declare(PascalToken name, PascalDeclarationKind kind, PascalScope scope)
         {
             PascalDeclaration declaration = new(name.Text, kind, name, scope);
-            scope.Declarations.Add(declaration);
-            _program.Declarations.Add(declaration);
+            scope.AddDeclaration(declaration);
+            _program._declarations.Add(declaration);
             _declared.TryAdd(name, declaration);
             TakePending(declaration);
             _statement.Add(declaration);
@@ -570,7 +570,7 @@ public sealed partial class PascalProgram
                 }
                 else
                 {
-                    _program.StrayDocs.Add(doc);
+                    _program._strayDocs.Add(doc);
                 }
 
                 _at++;
@@ -597,13 +597,13 @@ public sealed partial class PascalProgram
                 {
                     List<PascalDeclaration> targets = StatementBefore(doc);
                     PascalDocComment parsed = PascalDocComment.Parse(doc);
-                    if (targets.Count == 0) { _program.StrayDocs.Add(parsed); }
+                    if (targets.Count == 0) { _program._strayDocs.Add(parsed); }
                     foreach (PascalDeclaration target in targets) { target.Doc = parsed; }
                     _at++;
                     continue;
                 }
 
-                if (_pending is { } stray) { _program.StrayDocs.Add(stray); }
+                if (_pending is { } stray) { _program._strayDocs.Add(stray); }
                 _pending = PascalDocComment.Parse(doc);
                 _at++;
             }
@@ -618,7 +618,7 @@ public sealed partial class PascalProgram
             // A documentation comment is pending only up to the next statement: a ";" or BEGIN that ends one drops it.
             if (_pending is not null && _at > 0 && (_tokens[_at - 1].IsSymbol(";") || _tokens[_at - 1].Is("BEGIN")))
             {
-                _program.StrayDocs.Add(_pending);
+                _program._strayDocs.Add(_pending);
                 _pending = null;
             }
         }

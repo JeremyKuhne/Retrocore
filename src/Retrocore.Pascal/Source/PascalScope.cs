@@ -9,10 +9,11 @@ namespace Retrocore.Pascal.Source;
 /// </summary>
 public sealed class PascalScope
 {
+    private readonly List<PascalDeclaration> _declarations = [];
+    private readonly Dictionary<string, PascalDeclaration> _firstByKey = [with(StringComparer.Ordinal)];
     private PascalDeclaration? _owner;
     private string? _path;
     private string? _pathKey;
-    private Tuple<int, Dictionary<string, PascalDeclaration>>? _keyIndex;
 
     /// <summary>
     ///  Creates a scope.
@@ -25,6 +26,7 @@ public sealed class PascalScope
         Parent = parent;
         _owner = owner;
         IsRecord = isRecord;
+        Declarations = _declarations.AsReadOnly();
     }
 
     /// <summary>
@@ -54,7 +56,7 @@ public sealed class PascalScope
     /// <summary>
     ///  Gets what it declares, in order.
     /// </summary>
-    public List<PascalDeclaration> Declarations { get; } = [];
+    public IReadOnlyList<PascalDeclaration> Declarations { get; }
 
     /// <summary>
     ///  Gets its path, as links qualify names: the routines and named records it is nested in, outermost first, not the
@@ -68,16 +70,25 @@ public sealed class PascalScope
     internal string PathKey => Volatile.Read(ref _pathKey) ?? CachePath(keys: true);
 
     /// <summary>
-    ///  Pre-populates the scope's immutable path strings and declaration key lookup snapshot after analysis.
+    ///  Records a declaration in this scope and indexes its first occurrence by Compiler key.
     /// </summary>
-    internal void WarmIndexes()
+    /// <param name="declaration">The declaration to add.</param>
+    internal void AddDeclaration(PascalDeclaration declaration)
+    {
+        _declarations.Add(declaration);
+        if (!IsRecord)
+        {
+            _firstByKey.TryAdd(declaration.Key, declaration);
+        }
+    }
+
+    /// <summary>
+    ///  Pre-populates the scope's immutable path strings after analysis.
+    /// </summary>
+    internal void WarmPaths()
     {
         _ = Path;
         _ = PathKey;
-        if (!IsRecord && Declarations.Count > 0)
-        {
-            _ = EnsureKeyIndex();
-        }
     }
 
     /// <summary>
@@ -113,32 +124,11 @@ public sealed class PascalScope
 
     private PascalDeclaration? FindDirect(ReadOnlySpan<char> key)
     {
-        if (Declarations.Count == 0) { return null; }
-        Dictionary<string, PascalDeclaration> map = EnsureKeyIndex();
+        if (_firstByKey.Count == 0) { return null; }
         Dictionary<string, PascalDeclaration>.AlternateLookup<ReadOnlySpan<char>> lookup =
-            map.GetAlternateLookup<ReadOnlySpan<char>>();
+            _firstByKey.GetAlternateLookup<ReadOnlySpan<char>>();
 
         return lookup.TryGetValue(key, out PascalDeclaration? found) ? found : null;
-    }
-
-    private Dictionary<string, PascalDeclaration> EnsureKeyIndex()
-    {
-        int count = Declarations.Count;
-        Tuple<int, Dictionary<string, PascalDeclaration>>? current = Volatile.Read(ref _keyIndex);
-        if (current is not null && current.Item1 == count)
-        {
-            return current.Item2;
-        }
-
-        Dictionary<string, PascalDeclaration> built = [with(count, StringComparer.Ordinal)];
-        for (int index = 0; index < count; index++)
-        {
-            PascalDeclaration declaration = Declarations[index];
-            built.TryAdd(declaration.Key, declaration);
-        }
-
-        Volatile.Write(ref _keyIndex, Tuple.Create(count, built));
-        return built;
     }
 
     private string CachePath(bool keys)

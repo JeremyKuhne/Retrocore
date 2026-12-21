@@ -209,6 +209,16 @@ public sealed class BasicAndPascalPerfTests
             _ = sampleProgram.TokenAt(sampleProgram.Root, 2, 0);
         }).Should().Be(0);
 
+        // Verify analyzed PascalProgram and PascalScope collections are genuinely read-only so precomputed indexes
+        // cannot drift out of sync with collection contents.
+        ((ICollection<PascalSourceFile>)sampleProgram.Files).IsReadOnly.Should().BeTrue();
+        ((ICollection<PascalInclude>)sampleProgram.Includes).IsReadOnly.Should().BeTrue();
+        ((ICollection<PascalScope>)sampleProgram.Scopes).IsReadOnly.Should().BeTrue();
+        ((ICollection<PascalDeclaration>)sampleProgram.Declarations).IsReadOnly.Should().BeTrue();
+        ((ICollection<PascalReference>)sampleProgram.References).IsReadOnly.Should().BeTrue();
+        ((ICollection<PascalDocComment>)sampleProgram.StrayDocs).IsReadOnly.Should().BeTrue();
+        ((ICollection<PascalDeclaration>)innerScope.Declarations).IsReadOnly.Should().BeTrue();
+
         // Verify PascalSourceFile record equality, stable hash code across lazy Lines access, and `with` invalidation.
         IReadOnlyList<PascalToken> sharedTokens = sampleProgram.Files[0].Tokens;
         PascalSourceFile recordA = new("A.TEXT", "ONE\nTWO", sharedTokens);

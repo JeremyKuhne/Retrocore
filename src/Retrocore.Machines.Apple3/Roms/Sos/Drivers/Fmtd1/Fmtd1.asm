@@ -94,8 +94,7 @@ M010:
 ; SOS: the kernel's call, error codes and the request block.
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; Returns an error from the SOS call: A = the error code. It doesn't return.
-SYSERR = $1928
+.include "../../SosEntries.asm"
 
 XCTLCODE = $21                          ;; the control or status code is invalid
 XCTLPARM = $22                          ;; the control or status parameter is invalid

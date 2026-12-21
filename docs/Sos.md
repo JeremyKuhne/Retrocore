@@ -10,6 +10,7 @@ shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources u
 | `Sos/SosKernel.asm` | SOS 1.3's `SOS.KERNEL`, 22,016 bytes. |
 | `Sos/SosBoot.asm` | Block 0 of a SOS disk: Apple's bootstrap loader 1.1, which the boot ROM reads to `$A000`. `SYSTEM_DEMO = 1` builds the System Demo disk's copy, and `ON_THREE = 1` On Three's revision. |
 | `Sos/Drivers/<Name>/<Name>.asm` | One driver, as `SOS.DRIVER` holds it. |
+| `Sos/SosEntries.asm` | Nothing: it names SOS's entry points for drivers, such as `ALLOCSIR` and `SYSERR`, as the SOS Device Driver Writer's Guide documents them. The drivers include it, and a driver of your own can. |
 | `Sos/SosDriverHeader.asm` | `SOS.DRIVER`'s header: the built-in drives, Apple's STANDARD character set and its SHOLES keyboard layout. `DRIVES` sets the drive count, 3 by default. |
 
 [`Apple3.md`](Apple3.md) covers the machine.

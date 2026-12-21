@@ -147,7 +147,8 @@ bus; the supervision timer does not run, so it keeps the bus until its `OUT ($00
 
 The Apple III debugs as the Apple II does: source breakpoints, the call stack, stepping and memory views. The boot ROM's
 source, [`BootRom.asm`](../src/Retrocore.Machines.Apple3/Roms/BootRom.asm), is a ROM module, so a breakpoint in it stops
-there. Its hardware names are in [`Apple3Equates.asm`](../src/Retrocore.Machines.Apple3/Roms/Apple3Equates.asm).
+there. Its hardware names are in [`Apple3Equates.asm`](../src/Retrocore.Machines.Apple3/Roms/Apple3Equates.asm), and SOS's entry points for drivers in
+[`SosEntries.asm`](../src/Retrocore.Machines.Apple3/Roms/Sos/SosEntries.asm).
 
 Memory references can name a bank:
 
@@ -218,7 +219,7 @@ manual where they differ.
 
 Not checked: SOS and mode-test frames against MAME, frames in Apple II mode, the Emulation disk's configuration
 menu (its slot 5 and 7 serial cards), and the paddles in Apple II mode. Host game controllers are not wired to the
-joysticks, and the equates name the hardware but not SOS's entry points.
+joysticks.
 
 ## Testing
 

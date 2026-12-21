@@ -56,15 +56,8 @@ WRTVER:
 ; SOS names
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; Kernel entry: claims system interrupt resources. A = the table's length, X/Y = its address.
-ALLOCSIR = $1913
-;; Kernel entry: gives system interrupt resources back.
-DEALCSIR = $1916
-;; Kernel entry: selects a slot's $C800 expansion space, A = the slot, or deselects it with A = 0; carry = set on
-;; failure.
-SELC800 = $1922
-;; Kernel entry: reports the error code in A to the caller of the driver and does not return.
-SYSERR = $1928
+.include "../../SosEntries.asm"
+
 ;; Where <RELCODE> runs: $18F0, reached as $F0 in the kernel's zero page.
 DO_DMA = $18F0
 ;; <DO_DMA> as the zero-page address the copy is stored through.

@@ -244,7 +244,8 @@ internal sealed partial class ExpressionEvaluator
             int size = _position < _tokens.Length ? _tokens[_position] switch { ".w" => 2, ".l" => 4, _ => 1 } : 1;
             if (size > 1) { _position++; }
 
-            // A word or long in its CPU's byte order: low byte first but on the 6800, the 6809 and the 68000.
+            // A word or long in its CPU's byte order: low byte first but on the 6800, the 6809, the 68000 and the
+            // TMS 9900.
             long value = 0;
             for (int index = 0; index < size; index++)
             {

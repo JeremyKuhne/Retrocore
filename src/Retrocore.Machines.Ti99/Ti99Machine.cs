@@ -388,10 +388,10 @@ public sealed class Ti99Machine
         address is >= 0x7000 and <= 0x7FFF && Cartridge is { Ram.IsEmpty: false };
 
     // The memory expansion's space is RAM when the box has the card. The DSR space is ROM while a card's DSR is
-    // selected, for the whole area (KindAt narrows it to the ROM's image), and the rest of the I/O port's space, the
-    // speech module's included, is unknown. The cartridge's is ROM when a cartridge with ROM is in, in either bank of
-    // the paged board, whose peek reads it, and none otherwise; Mini Memory's RAM in it is KindAt's. The sound chip,
-    // the video display processor and the GROMs are the console's devices.
+    // selected, for the whole area (KindAt narrows it to the ROM's image). The speech areas are a device with the
+    // Speech Synthesizer on the port, and nothing without it. The cartridge's is ROM when a cartridge with ROM is in,
+    // in either bank of the paged board, whose peek reads it, and none otherwise; Mini Memory's RAM in it is KindAt's.
+    // The sound chip, the video display processor and the GROMs are the console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
         Ti99MemoryArea.Cartridge => Cartridge is { } cartridge && (!cartridge.Rom.IsEmpty || !cartridge.Rom2.IsEmpty)
@@ -406,6 +406,7 @@ public sealed class Ti99Machine
             ? MemoryKind.Rom
             : MemoryKind.None,
         Ti99MemoryArea.Sound => MemoryKind.Io,
+        Ti99MemoryArea.SpeechRead or Ti99MemoryArea.SpeechWrite => Speech is null ? MemoryKind.None : MemoryKind.Io,
         Ti99MemoryArea.VideoRead or Ti99MemoryArea.VideoWrite => MemoryKind.Io,
         Ti99MemoryArea.GromRead or Ti99MemoryArea.GromWrite => MemoryKind.Io,
         _ => MemoryKind.None

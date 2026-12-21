@@ -199,8 +199,8 @@ public class Ti99ConsoleTests
 
     /// <summary>
     ///  The port's audio plays on through an instruction whose cycle a peripheral holds with READY, as a disk card
-    ///  does for many of the speech module's samples: a square wave that turns every 1,500 clocks is heard to turn
-    ///  through a 30,000-clock wait.
+    ///  behind the speech module can for many of its samples: a square wave that turns every 1,500 clocks is heard to
+    ///  turn through a 30,000-clock wait.
     /// </summary>
     [TestMethod]
     public void ThePortsAudioPlaysThroughALongWait()

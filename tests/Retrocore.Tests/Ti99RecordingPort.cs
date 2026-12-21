@@ -77,7 +77,8 @@ internal sealed class Ti99RecordingPort : ITi99IoPort
     public bool Interrupt { get; set; }
 
     /// <summary>
-    ///  Gets or sets the port's audio by the clocks it has been run for, or null for a steady <see cref="Audio"/>.
+    ///  Gets or sets a function that gives <see cref="Audio"/> from <see cref="Advanced"/>, or null to keep the level
+    ///  set.
     /// </summary>
     public Func<long, float>? AudioAt { get; set; }
 

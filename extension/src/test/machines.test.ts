@@ -67,10 +67,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         [["memoryExpansion", false], ["diskController", false], ["rs232Card", false], ["speech", false],
             ["sound", "speaker"]],
         "the expansion box's cards are off and sound on unless chosen otherwise");
-    assert.equal(
-        machineById("ti99-4a")?.programs,
-        false,
-        "projects don't build for the TMS 9900 yet");
+    assert.equal(machineById("ti99-4a")?.programs, undefined, "it takes a source file or a binary");
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });

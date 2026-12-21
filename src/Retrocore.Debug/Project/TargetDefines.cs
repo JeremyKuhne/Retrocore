@@ -151,7 +151,7 @@ internal static class TargetDefines
     // The target's RAM: its ramKilobytes, or the machine's default. The Model I's default follows its Expansion
     // Interface, which a Level II machine has unless its target says not and a Level I one only when it says so:
     // 48K with it, otherwise 16K under Level II and 4K under Level I, as the launch has it. The VIC-20's follows its
-    // ramExpansion.
+    // ramExpansion, and the TI-99/4A's its memoryExpansion.
     internal static int RamKilobytes(ProjectTarget target)
     {
         // The VIC-20's RAM is its 5K and the expansion's, whatever ramKilobytes says, which its launch does not read; an
@@ -171,6 +171,14 @@ internal static class TargetDefines
                 "32k" => 32,
                 _ => 5
             };
+        }
+
+        // The TI-99/4A's RAM is the expansion's 32K when it has one, else the scratchpad; its launch does not read
+        // ramKilobytes.
+        if (target.Machine.Machine == "ti99-4a")
+        {
+            bool expanded = target.Options["memoryExpansion"]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
+            return expanded ? 32 : target.Machine.RamKilobytes;
         }
 
         // Read as the launch reads it. One that is not a whole number leaves the define the default; a size the

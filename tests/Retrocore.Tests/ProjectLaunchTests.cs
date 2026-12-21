@@ -1488,6 +1488,66 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  A TI-99/4A target loads in the scratchpad, or at <c>$A000</c> with its <c>memoryExpansion</c>, and launches
+    ///  there, in the workspace the console's RESET sets, and runs to a breakpoint in its source.
+    /// </summary>
+    /// <param name="expanded">Whether the target has the memory expansion.</param>
+    /// <param name="address">Where the program loads.</param>
+    /// <param name="kilobytes">The RAM its build is told of.</param>
+    [TestMethod]
+    [DataRow(false, 0x8300, 1)]
+    [DataRow(true, 0xA000, 32)]
+    public void Ti99TargetsLaunchWhereTheirMapLoadsThem(bool expanded, int address, int kilobytes)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "ti", "cpu": "tms9900", "sources": ["main.s"], "entry": "Start",
+              "targets": { "t": { "machine": "ti99-4a", "environment": "bare",
+                "options": { "memoryExpansion": {{(expanded ? "true" : "false")}} } } } }
+            """);
+
+        string main = Write("main.s", """
+            Start:
+                li   R1, RC_RAM_KB * $100
+                movb R1, @$83B0
+            Loop:
+                jmp  Loop
+            """);
+
+        string roms = Ti99DebugTargetTests.RomFolder(subfolder: null);
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = Launch("t");
+            launch["romDirectory"] = roms;
+            JsonObject launched = client.Request("launch", launch);
+            ((int?)launched["project"]?["entry"]).Should().Be(address);
+            client.Request("evaluate", new JsonObject { ["expression"] = "PC" }).String("result")
+                .Should().StartWith($"${address:X4}");
+
+            client.Request("setBreakpoints", new JsonObject
+            {
+                ["source"] = new JsonObject { ["path"] = main },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 5 })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new JsonObject { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("breakpoint");
+            client.Request("evaluate", new JsonObject { ["expression"] = "WP" }).String("result")
+                .Should().StartWith("$83E0");
+
+            client.Request("evaluate", new JsonObject { ["expression"] = "[$83B0]" }).String("result")
+                .Should().Be($"${kilobytes:X} ({kilobytes})");
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A <c>dfs</c> target's launch fits the disk interface, boots its disk holding SHIFT, and stops at its entry once
     ///  !BOOT has run the program, on the model B and on a model A, whose disk interface the launch fits.
     /// </summary>

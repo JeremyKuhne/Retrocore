@@ -41,6 +41,11 @@ recorded on 2026-12-18 with:
   workspace, do not), for the debugger's memory guard, which reports the program's writes into the others. A
   target's `memoryMap` may give it on a `reserved` area it adds. The build keeps sections out of them as before.
 
+- **The TI-99/4A:** the `tms9900` CPU (`RC_CPU_TMS9900`) and `bare` targets for `ti99-4a`, with a map for the console
+  alone, `ti99-4a`, whose programs load in the scratchpad at `$8300`, and one with the target's `memoryExpansion`
+  option, `ti99-4a-32k`, whose programs load at `$A000`. `RC_RAM_KB` is 1 for the 256-byte scratchpad and 32 with the
+  expansion. It has no `cpu.inc` or `machine.inc` yet.
+
 ### Fixes
 
 - **Headers included more than once:** each `machine.inc` and `environment.inc` is now assembled once a build, however

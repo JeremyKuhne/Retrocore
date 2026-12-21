@@ -384,8 +384,6 @@ internal sealed class RetrocoreProject
             string reason = machine.Machine switch
             {
                 "alto" => "its programs are its emulator's instructions and microcode, which a project doesn't build",
-                "ti99-4a" =>
-                    "projects don't build for the TMS 9900 yet",
                 _ => "the SDK has no environment for it"
             };
 

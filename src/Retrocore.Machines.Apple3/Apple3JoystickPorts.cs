@@ -17,14 +17,17 @@ namespace Retrocore.Machines.Apple3;
 ///   clock's battery, no connection and the reference voltage.
 ///  </para>
 ///  <para>
-///   An access to <c>$C05C</c> charges the converter's capacitor to the selected input's voltage, which takes 500
-///   microseconds (the manual's 10.5, and SOS's wait), and one to <c>$C05D</c> starts the ramp: <c>$C066</c> bit 7
-///   then stays high for a time proportional to the voltage. No document gives that time, but Apple's two programs that measure it agree on it.
-///   SOS's user manager takes 360 microseconds off and divides by 8, and the Emulation disk's PREAD waits 370
-///   and counts 1 for each 8, so an input of 0 to 255 takes 360 microseconds and 8 more for each step. The boot
-///   ROM's diagnostics charge ground for about 80, and want a ramp under about 170: a shorter charge gives a ramp
-///   shorter in proportion here. The manual's joystick section (7.10) charges for only 40, which the diagnostics'
-///   short ramp shows is not enough.
+///   An access to <c>$C05C</c> charges the converter's capacitor to the selected input's voltage, which the manual
+///   gives at least 500 microseconds (10.5), as SOS does, and one to <c>$C05D</c> starts the ramp: <c>$C066</c> bit
+///   7 then stays high for a time proportional to the voltage. No document gives that time, but Apple's two
+///   programs that measure it agree on it. SOS's user manager takes 360 microseconds off and divides by 8, and the
+///   Emulation disk's PREAD waits 370 and counts 1 for each 8, so an input of 0 to 255 takes 360 microseconds and 8
+///   more for each step.
+///  </para>
+///  <para>
+///   A shorter charge gives a ramp shorter in proportion here: the boot ROM's diagnostics charge ground for about 80
+///   microseconds, and want a ramp under about 170. The manual's joystick section has the ramp's start held low, which
+///   is the charge, for only 40, which would not read an input's value here.
 ///  </para>
 ///  <para>
 ///   A stick at the end of its travel is past what those programs measure. SOS's rounding wraps to 0 for times just

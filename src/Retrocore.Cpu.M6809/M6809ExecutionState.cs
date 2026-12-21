@@ -5,8 +5,8 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  Complete internal MC6809 state, excluding the external bus, stored as a flat value type for allocation-free
-///  snapshots.
+///  Complete internal MC6809 or HD6309 state, excluding the external bus, stored as a flat value type for
+///  allocation-free snapshots.
 /// </summary>
 internal struct M6809ExecutionState
 {

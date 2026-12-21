@@ -300,7 +300,7 @@ public sealed partial class M6809Processor<TBus>
         {
             0x9F => ((ushort)0, 1),
 
-            // [n,W] is n,W with the indirection's three cycles, as neither document's figure fits the others.
+            // The three cycles every indirection adds follow for [n,W], where neither document's figure has them.
             0xAF or 0xB0 => (r.W, native ? 1 : 4),
             _ when (_state.Postbyte & 0x0F) == 13 => (r.PC, native ? 2 : 4),
             _ => (GetIndexRegister(in r, _state.Postbyte), native ? 2 : 3)
@@ -388,8 +388,8 @@ public sealed partial class M6809Processor<TBus>
                 _state.Wide = (_state.Wide << 8) | quad;
                 if (++_state.Step < 4) { return; }
 
-                // Z is from the high word alone (Banks's 6309 wiki). He has V unchanged too, which here is the
-                // immediate form's only: the functional program has the others clear it.
+                // Z is from the high word alone (Banks's 6309 wiki). He has V unchanged too; here only the
+                // immediate form leaves it, as the functional program has the others clear it.
                 r.Q = _state.Wide;
                 SetNZ16(ref r, r.D);
                 if (_state.Page != 0) { r.CC &= unchecked((byte)~Overflow); }

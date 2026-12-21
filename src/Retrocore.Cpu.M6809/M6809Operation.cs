@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  Active MC6809 instruction family in progress.
+///  Active MC6809 or HD6309 instruction family in progress.
 /// </summary>
 internal enum M6809Operation : byte
 {

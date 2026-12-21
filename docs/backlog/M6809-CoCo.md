@@ -67,10 +67,11 @@ Where the sources differ:
 
 - **The Guide over the Book's card** for `SEXW` (4 cycles), `EIM ,X` and `TIM` extended (7), the inherent instructions
   of D, E and F and `CLRW` (3, and 2 in native mode), and `n,W` (5 and 2 added cycles, where the Book has 4). The
-  card's `NEGW`, `ASRW` and `ASLW`, which the Guide does not have, trap.
+  card's `NEGW`, `ASRW` and `ASLW`, which the Guide does not have, trap: that leaves the 330 undefined
+  opcodes Banks counted.
 - **Indirect modes** add three cycles to the direct mode's emulation time. The Book agrees but for `[E,R]` and `[F,R]`
   (7, not 4) and `[n,W]` (7, not 8); the Guide has several figures too low for the pointer to be read. Native mode saves
-  nothing in them, as both documents have one figure. MAME saves a cycle in `[n,R]`.
+  nothing in them, as both documents have one figure. MAME saves a cycle in `[n16,R]`.
 - **`LDQ`** and V: Banks found it unchanged, the Book has it cleared. Here the immediate form leaves it and the others
   clear it, as the functional program expects.
 - **`TFR` and `EXG`** from an 8-bit register to a 16-bit one copy it to both bytes, as in MAME; the Guide has `TFR A,X`

@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  The MC6809 condition-code bits.
+///  The MC6809 and HD6309 condition-code bits.
 /// </summary>
 [Flags]
 public enum M6809ConditionCode : byte

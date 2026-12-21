@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  Effective-address resolution phase before a memory-addressed MC6809 operation executes.
+///  Effective-address resolution phase before a memory-addressed operation executes.
 /// </summary>
 internal enum M6809AddressPhase : byte
 {

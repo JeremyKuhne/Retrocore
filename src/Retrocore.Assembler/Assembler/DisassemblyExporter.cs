@@ -359,11 +359,13 @@ internal static class DisassemblyExporter
         }
 
         OperandForm form = instruction.Form;
-        if (form.HasPostbyte
-            && codes.Postbytes is { } codec
-            && !codec.IsCanonical(form.Field(form.AddressField), instruction.GetByte(decoded.OpcodeLength + form.AddressField)))
+        if (form.HasPostbyte && codes.Postbytes is { } codec)
         {
-            return false;
+            Span<byte> buffer = stackalloc byte[DisassembledInstruction.MaximumPostbyteField];
+            if (!codec.IsCanonical(form.Field(form.AddressField), instruction.PostbyteBytes(buffer)[0]))
+            {
+                return false;
+            }
         }
 
         for (int index = 1; index < instruction.Size; index++)

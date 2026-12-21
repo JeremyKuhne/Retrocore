@@ -190,6 +190,12 @@ public class HD6309AssemblerTests
         DisassemblyResult result = Disassembler.Disassemble(code, 0x1000, set);
         result.Instructions[0].ToString().Should().Contain("LDA").And.Contain("PCR");
         result.ExportSource().Should().Contain(".byte $A6").And.NotContain("LDA");
+        if (variant != M6809Variant.HD6309) { return; }
+
+        // OIM #1,$1010,PCR, with its postbyte after the immediate.
+        result = Disassembler.Disassemble([0x61, 0x01, 0xAC, 0x0C], 0x1000, set);
+        result.Instructions[0].ToString().Should().Contain("OIM");
+        result.ExportSource().Should().Contain(".byte $61").And.NotContain("OIM");
     }
 
     /// <summary>

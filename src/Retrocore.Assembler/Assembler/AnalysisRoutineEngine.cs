@@ -636,8 +636,8 @@ internal sealed class AnalysisRoutineEngine
     }
 
     /// <summary>
-    ///  Gets the bytes a store may write, from its operand alone: a fixed address and the byte after (three
-    ///  for the HD6309's STQ), as STA Patch+1 may patch an operand's two bytes, or every byte an index can reach
+    ///  Gets the bytes a store may write, from its operand alone: a fixed address and the byte after it (or
+    ///  the three after it, for the HD6309's STQ), as STA Patch+1 may patch an operand's two bytes, or every byte an index can reach
     ///  from a base, as STA Patch,Y, within the zero page for a zero-page form. Empty where the operand does not
     ///  say, as for a pointer, a base register, as the Z80's [IX+d], or the 6809's direct page, which DP decides.
     ///  Also empty outside the flat 16-bit address model or for a bank-qualified operand.
@@ -665,7 +665,7 @@ internal sealed class AnalysisRoutineEngine
     }
 
     // How many bytes each memory form's store may write from its operand: 2 for a fixed address (the byte and the
-    // one after), one more than an index register reaches for {},X, and 0 where a register forms the base.
+    // one after; StoredBytes counts a wider store's), one more than an index register reaches for {},X, and 0 where a register forms the base.
     private static int[] Spans(IsaDescription description)
     {
         int[] spans = new int[description.Forms.Count];

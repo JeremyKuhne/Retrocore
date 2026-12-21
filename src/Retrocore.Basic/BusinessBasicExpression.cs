@@ -13,6 +13,10 @@ namespace Retrocore.Basic;
 /// </summary>
 /// <remarks>
 ///  <para>
+///   An expression is tokenized as a program line is, so <c>AND</c> needs a separator before it as well as after, and
+///   a brace starts an escape: <c>"{{"</c> is a string of one brace.
+///  </para>
+///  <para>
 ///   Names are any length, with <c>%</c> for an integer, <c>&amp;</c> for a long integer and <c>$</c> for a string;
 ///   a name BASIC has not made yet is zero or empty. Reals and integers work as reals and long integers as exact
 ///   64-bit integers; a real mixed with a long integer is a type mismatch, as in BASIC, but a whole number written
@@ -31,6 +35,9 @@ internal sealed class BusinessBasicExpression
 {
     private const int MaximumDepth = 32;
     private const int Digits = 6;
+
+    // 2 to the 127th, just past the largest real.
+    private const float OverflowAt = 1.7014118E38f;
 
     private static readonly string[] s_operators =
         ["<>", "><", ">=", "=>", "<=", "=<", "=", "<", ">", "+", "-", "*", "/", "^", "(", ")", ","];
@@ -259,7 +266,7 @@ internal sealed class BusinessBasicExpression
 
         // The argument is stored in the variable, whose three mantissa bytes round as a single does, a half to even.
         float argument = (float)RealOnly(Close(Or())).Number;
-        if (float.IsInfinity(argument)) { throw new FormatException("?OVERFLOW ERROR."); }
+        if (Math.Abs(argument) >= OverflowAt) { throw new FormatException("?OVERFLOW ERROR."); }
         if (_variables.BusinessFormula(name) is not { } function)
         {
             throw new FormatException("?UNDEF'D FUNCTION ERROR.");

@@ -233,6 +233,7 @@ public class Apple3SosTests
         Evaluate("C& DIV 1000").Should().Be("1234567890");
         Evaluate("X(1,2)*2").Should().Be("18");
         Evaluate("N$+\"!\"").Should().Be("\"HELLO!\"");
+        Evaluate("LEN(\"{{\")").Should().Be("1", "an expression is text as a program's is");
         Evaluate("LEN(N$)=5 AND NOT A=0").Should().Be("1", "NOT takes one value: (NOT A)=0");
         Evaluate("MID$(N$,2,3)").Should().Be("\"ELL\"");
         Evaluate("UNSET").Should().Be("0");
@@ -303,6 +304,8 @@ public class Apple3SosTests
         Refused("FN SQ%(1)", "?SYNTAX*");
         Refused("FN ABS(1)", "?SYNTAX*");
         Refused("X GOTO", "?SYNTAX*");
+        Refused("1AND 1", "?SYNTAX*");
+        Refused("FN SQ(2^126*2)", "?OVERFLOW*");
 
         // A call makes an entry, all zero until its DEF runs.
         Type(machine, "PRINT FN NONE(1)\r");

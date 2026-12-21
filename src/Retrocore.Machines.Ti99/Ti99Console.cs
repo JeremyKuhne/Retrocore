@@ -151,8 +151,8 @@ public sealed class Ti99Console
     }
 
     /// <summary>
-    ///  Runs one processor step, then the clocks it took on the 9901, the video display processor, the sound chip and
-    ///  the cassette's tapes.
+    ///  Runs one processor step, then the clocks it took on the 9901, the video display processor, the sound chip,
+    ///  the cassette's tapes and the I/O port's peripherals.
     /// </summary>
     /// <returns>What the processor's step reached.</returns>
     public StepStop Step()
@@ -160,10 +160,16 @@ public sealed class Ti99Console
         UpdateInterrupts();
         ulong before = Processor.Clocks;
         StepStop stop = Processor.Step();
+        if (Bus.IoPort?.TakeReadyClocks() is > 0 and long ready)
+        {
+            Processor.AddWaitClocks((ulong)ready);
+        }
+
         long clocks = (long)(Processor.Clocks - before);
         Typing.Advance(clocks);
         Advance(clocks);
         Cassette.Advance(clocks, Bus.Psi);
+        Bus.IoPort?.Advance(clocks);
         return stop;
     }
 

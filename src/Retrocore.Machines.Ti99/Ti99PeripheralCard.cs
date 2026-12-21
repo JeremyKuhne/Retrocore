@@ -158,6 +158,20 @@ public abstract class Ti99PeripheralCard
     }
 
     /// <summary>
+    ///  Runs the card for processor clocks that have passed; a card with no clocked parts does nothing.
+    /// </summary>
+    /// <param name="clocks">The processor clocks, wait states included.</param>
+    public virtual void Advance(long clocks)
+    {
+    }
+
+    /// <summary>
+    ///  Takes the processor clocks the card has held READY low in its cycles since the last call; none by default.
+    /// </summary>
+    /// <returns>The clocks.</returns>
+    public virtual long TakeReadyClocks() => 0;
+
+    /// <summary>
     ///  Takes the console's power-on, whose system RESET deselects the DSR ROM.
     /// </summary>
     public virtual void PowerOn() => IsDsrSelected = false;

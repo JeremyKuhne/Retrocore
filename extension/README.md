@@ -1105,7 +1105,8 @@ remembers it while it stays open.
 ## Debugging on the Apple III
 
 `"machine": "apple3"` debugs an Apple III: `ramKilobytes` (128, 256 or 512), `disks` for
-.D1-.D4, `fastDisk` and `sound`. The boot ROM is `apple3.rom` from `romDirectory`,
+.D1-.D4, `fastDisk`, `sound` and `controllers`, game controllers on the joystick ports
+(on by default). The boot ROM is `apple3.rom` from `romDirectory`,
 `RETROCORE_APPLE3_ROMS` or the cache's `apple3-roms/mame/apple3`, or else assembled from
 the SDK's `BootRom.asm`, which is byte-identical to the chip and debugs as a ROM module (a
 dump that differs from it, as MAME's archived sets do at $FFC0-$FFEF, runs without its source);

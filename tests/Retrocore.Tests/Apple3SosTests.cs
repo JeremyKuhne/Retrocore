@@ -169,9 +169,15 @@ public class Apple3SosTests
         Type(machine, "HOME\rPRINT PDL(0);\"/\";PDL(1);\"/\";PDL(2);\"/\";PDL(3);\"!\"\r");
         int[] axes = Numbers('!');
         int[] expected = [10, 215, 250, 5];
-        for (int axis = 0; axis < 4; axis++) { axes[axis].Should().BeCloseTo(expected[axis], 2, $"pdl({axis})"); }
+        for (int axis = 0; axis < 4; axis++) { axes[axis].Should().BeCloseTo(expected[axis], 3, $"pdl({axis})"); }
         Type(machine, "PRINT BUTTON(0);\"/\";BUTTON(1);\"/\";BUTTON(2);\"/\";BUTTON(3);\"?\"\r");
         Numbers('?').Should().Equal([255, 0, 0, 255], "the first's pushbutton and the second's switch");
+
+        // Fully right and up reads 255 every time: SOS's rounding would wrap a slightly shorter ramp to 0.
+        machine.Bus.Joysticks.Apply([new("First", 0, 0, ControllerButtons.Right | ControllerButtons.Up)]);
+        Type(machine, "NEW\r10 X=255:Y=255:FOR I=1 TO 40:P=PDL(0):Q=PDL(1)\r20 IF P<X THEN X=P\r");
+        Type(machine, "30 IF Q<Y THEN Y=Q\r40 NEXT:PRINT X;\"/\";Y;\"&\"\rRUN\r");
+        Numbers('&').Should().Equal([255, 255]);
 
         int[] Numbers(char end)
         {

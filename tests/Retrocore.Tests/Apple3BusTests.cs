@@ -529,8 +529,9 @@ public class Apple3BusTests
     }
 
     /// <summary>
-    ///  Each analog input's ramp, after a full charge, runs 360 microseconds and 8 more for each step, by the inputs of
-    ///  the manual's table 10.4: ground, port B's X and Y, port A's X and Y, the battery, nothing and the reference.
+    ///  Each analog input's ramp, after a full charge, runs 360 microseconds and 8 more for each step, and longer at the
+    ///  top, by the inputs of the manual's table 10.4: ground, port B's X and Y, port A's X and Y, the battery, nothing
+    ///  and the reference.
     /// </summary>
     [TestMethod]
     public void AnalogInputsTimeTheirRamps()
@@ -541,7 +542,7 @@ public class Apple3BusTests
         int[] inputs = [0, 10, 200, 200, 0, 255, 0, 255];
         for (int input = 0; input < 8; input++)
         {
-            int ramp = 360 + (8 * inputs[input]);
+            int ramp = inputs[input] == 255 ? 360 + (8 * 260) : 360 + (8 * inputs[input]);
             Ramp(bus, input).Should().Be(ramp, $"input {input}");
         }
 
@@ -574,8 +575,8 @@ public class Apple3BusTests
         bus.Joysticks.Apply([Controller(10, 20, ControllerButtons.East), Controller(30, 40, ControllerButtons.South)]);
         Buttons(bus).Should().Equal([0x80, 0x80, 0x00, 0x00], "port B's switch is $C060 and port A's button $C061");
         bus.Joysticks.Apply([Controller(0, 0, ControllerButtons.Right | ControllerButtons.Up)]);
-        Ramp(bus, 1).Should().Be(360 + (8 * 255), "the d-pad pushes the stick all the way");
-        Ramp(bus, 2).Should().Be(360 + (8 * 255), "up is the top of the range");
+        Ramp(bus, 1).Should().Be(360 + (8 * 260), "the d-pad pushes the stick all the way");
+        Ramp(bus, 2).Should().Be(360 + (8 * 260), "up is the top of the range");
 
         // The Emulator's trap: the VIAs go out of sight, with I/O left on.
         bus.Joysticks.Apply([first, second]);

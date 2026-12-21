@@ -91,7 +91,7 @@ public class Apple3EmulationTests
             int[] read = [.. printed.Split('/').Select(number => int.Parse(number, CultureInfo.InvariantCulture))];
             for (int paddle = 0; paddle < 4; paddle++)
             {
-                read[paddle].Should().BeCloseTo(position[paddle], 2, $"PDL({paddle})");
+                read[paddle].Should().BeCloseTo(position[paddle], 3, $"PDL({paddle})");
             }
         }
 

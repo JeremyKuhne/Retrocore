@@ -67,9 +67,9 @@ with VS Code in the background, and the **Machine** view's **Joystick ports** ro
 | B (Circle) | the switch, `BUTTON(1)`, on while held | `BUTTON(3)` |
 | In Apple II emulation | paddles 0 and 1, buttons 0 (A) and 1 (B) | paddles 2 and 3, button 2 (A) |
 
-Apple's Emulator reads port A's stick as paddles 0 and 2 and port B's as 1 and 3, so a Joystick III is no Apple II
-joystick there. The controllers are wired for the Apple II's paddles in emulation instead. A joystick with no controller
-is centered.
+Apple's Emulator reads port A's stick as paddles 0 and 2 and port B's as 1 and 3, so an Apple III joystick is no Apple
+II joystick there. In emulation the controllers are wired for the Apple II's paddles instead. A joystick with no
+controller is centered.
 
 ## The hardware
 

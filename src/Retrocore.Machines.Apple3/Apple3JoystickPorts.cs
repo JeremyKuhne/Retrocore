@@ -26,6 +26,11 @@ namespace Retrocore.Machines.Apple3;
 ///   shorter in proportion here.
 ///  </para>
 ///  <para>
+///   A stick at the end of its travel is past what those programs measure. SOS's rounding wraps to 0 for times just
+///   under its limit, 2044 to 2047 microseconds, so the top three positions take the longest ramp, which it
+///   and PREAD both read as 255.
+///  </para>
+///  <para>
 ///   Apple's documents don't say which way the vertical input runs. Up is 255, as MAME's <c>apple3</c> driver has
 ///   it, which is also the way SOS's graphics driver counts lines.
 ///  </para>
@@ -38,7 +43,7 @@ public sealed partial class Apple3JoystickPorts
     public const int RampOffset = 360;
 
     /// <summary>
-    ///  The microseconds each step of an input adds to its ramp.
+    ///  The microseconds each step of an input adds to its ramp, below the top of the range.
     /// </summary>
     public const int RampStep = 8;
 
@@ -46,6 +51,10 @@ public sealed partial class Apple3JoystickPorts
     ///  The microseconds the capacitor needs to charge, whatever the input.
     /// </summary>
     public const int ChargeTime = 500;
+
+    // The first position the stick's end covers, and the ramp for it, well past the 2048 microseconds SOS counts.
+    private const int TopPosition = 253;
+    private const int LongestRamp = RampOffset + (RampStep * 260);
 
     private static readonly Positions s_centered = new([128, 128, 128, 128], [false, false, false, false]);
 
@@ -134,7 +143,8 @@ public sealed partial class Apple3JoystickPorts
                 break;
             case 0x5D when _charging:
                 _charging = false;
-                int full = RampOffset + (RampStep * Input(emulation));
+                byte input = Input(emulation);
+                int full = input >= TopPosition ? LongestRamp : RampOffset + (RampStep * input);
                 _ramp = full * _charge / ChargeTime;
                 break;
             case 0x5D:

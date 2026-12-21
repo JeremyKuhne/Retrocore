@@ -53,20 +53,43 @@ internal sealed partial class DebugSession
     private IBasicRuntime Interpreter =>
         BasicRuntime ?? throw new InvalidOperationException(UnsupportedBasic);
 
+    private IDebugTarget? _runtimesTarget;
+    private IBasicRuntime? _cachedBasicRuntime;
+    private PascalRuntime? _cachedPascalRuntime;
+
     // The BASIC the machine can host, or null when it hosts none the debugger knows; its Dialect is null while the
-    // machine sees none in memory, as before SOS loads the Apple III's Business BASIC. Checked before every
-    // instruction, so it indexes the list rather than enumerating it.
+    // machine sees none in memory, as before SOS loads the Apple III's Business BASIC. Cached per launched target so
+    // per-instruction boundary checks avoid scanning Runtimes.
     private IBasicRuntime? BasicRuntime
     {
         get
         {
-            IReadOnlyList<ILanguageRuntime> runtimes = Target.Runtimes;
-            for (int index = 0; index < runtimes.Count; index++)
-            {
-                if (runtimes[index] is IBasicRuntime basic) { return basic; }
-            }
+            IDebugTarget target = Target;
+            if (!ReferenceEquals(_runtimesTarget, target)) { RefreshRuntimes(); }
+            return _cachedBasicRuntime;
+        }
+    }
 
-            return null;
+    private void RefreshRuntimes()
+    {
+        IDebugTarget? current = _target;
+        _runtimesTarget = current;
+        _cachedBasicRuntime = null;
+        _cachedPascalRuntime = null;
+        if (current is null) { return; }
+
+        IReadOnlyList<ILanguageRuntime> runtimes = current.Runtimes;
+        for (int index = 0; index < runtimes.Count; index++)
+        {
+            switch (runtimes[index])
+            {
+                case IBasicRuntime basic when _cachedBasicRuntime is null:
+                    _cachedBasicRuntime = basic;
+                    break;
+                case PascalRuntime pascal when _cachedPascalRuntime is null:
+                    _cachedPascalRuntime = pascal;
+                    break;
+            }
         }
     }
 

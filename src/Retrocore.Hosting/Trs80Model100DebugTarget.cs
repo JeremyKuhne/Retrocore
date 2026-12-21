@@ -461,7 +461,7 @@ internal sealed partial class Trs80Model100DebugTarget
     // The files in RAM's directory; before the ROM has set it up, whatever its bytes say.
     private string Files()
     {
-        IReadOnlyList<Model100File> files = new Model100Files(new TargetBasicMemory(this)).List();
+        IReadOnlyList<Model100File> files = new Model100Files(BasicMemory).List();
         return files.Count == 0 ? "none" : string.Join(", ", files.Select(file => file.Name));
     }
 

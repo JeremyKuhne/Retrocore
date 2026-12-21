@@ -105,7 +105,7 @@ internal sealed class Z80CallStack : FrameTracker
     };
 
     /// <inheritdoc/>
-    protected override bool Intact(CallFrame frame) => Word(frame.Slot) == frame.Return;
+    protected override bool Intact(in CallFrame frame) => Word(frame.Slot) == frame.Return;
 
     private ushort Word(int address) => (ushort)(_memory.Peek((ushort)address) | (_memory.Peek((ushort)(address + 1)) << 8));
 }

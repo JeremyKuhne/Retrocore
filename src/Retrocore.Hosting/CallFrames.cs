@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Runtime.InteropServices;
+
 namespace Retrocore.Hosting;
 
 /// <summary>
@@ -48,10 +50,15 @@ internal sealed class CallFrames
     private readonly bool _pointsAtLastByte;
     private readonly int _returnBytes;
     private readonly int _stackMask;
-    private readonly Func<CallFrame, bool> _intact;
+    private readonly FrameIntact _intact;
     private ulong _next = 1;
     private ulong _watched;
     private FrameEnding? _ending;
+    private byte? _accessiblePage;
+    private ulong _version = 1;
+    private ulong _prunedVersion;
+    private int _prunedStackPointer;
+    private int _prunedStack;
 
     /// <summary>
     ///  Creates the frames of a CPU.
@@ -72,7 +79,7 @@ internal sealed class CallFrames
     internal CallFrames(
         bool pageStack,
         bool pointsAtLastByte,
-        Func<CallFrame, bool> intact,
+        FrameIntact intact,
         int returnBytes = 2,
         int stackMask = 0xFFFF)
     {
@@ -91,7 +98,18 @@ internal sealed class CallFrames
     /// <summary>
     ///  Gets or sets the only page reachable on the current stack, or null when the whole stack is reachable.
     /// </summary>
-    internal byte? AccessiblePage { get; set; }
+    internal byte? AccessiblePage
+    {
+        get => _accessiblePage;
+        set
+        {
+            if (_accessiblePage != value)
+            {
+                _accessiblePage = value;
+                _version++;
+            }
+        }
+    }
 
     /// <summary>
     ///  Gets the identity the next frame will have, so a step can tell the frames it begins from the ones before it.
@@ -147,7 +165,8 @@ internal sealed class CallFrames
     {
         for (int i = _frames.Count - 1; i >= 0; i--)
         {
-            if (_frames[i].Stack == stack && Overlaps(_frames[i], slot, returnBytes, wrapsPage))
+            ref readonly CallFrame existing = ref CollectionsMarshal.AsSpan(_frames)[i];
+            if (existing.Stack == stack && Overlaps(in existing, slot, returnBytes, wrapsPage))
             {
                 End(i, FrameEnding.Lost);
             }
@@ -170,6 +189,8 @@ internal sealed class CallFrames
             WrappedStackFloor = wrappedStackPointer,
             OnWrappedStack = wrappedStackPointer is not null
         });
+
+        _version++;
     }
 
     /// <summary>
@@ -189,7 +210,7 @@ internal sealed class CallFrames
         {
             for (int i = _frames.Count - 1; i >= 0; i--)
             {
-                CallFrame frame = _frames[i];
+                ref readonly CallFrame frame = ref CollectionsMarshal.AsSpan(_frames)[i];
                 if (frame.Stack != stack || !Holds(before, frame.Top) || Holds(after, frame.Top)) { continue; }
 
                 Return(i, after, stack);
@@ -236,6 +257,7 @@ internal sealed class CallFrames
                 if (normalized || extendsWrappedSide)
                 {
                     _frames[i] = frame.WithWrappedStackPointer(after);
+                    _version++;
                 }
 
                 if (!pushesFrame)
@@ -284,6 +306,8 @@ internal sealed class CallFrames
                         PulledByteMask = pulled,
                         OnWrappedStack = onWrappedStack
                     };
+
+                    _version++;
                 }
             }
 
@@ -333,11 +357,16 @@ internal sealed class CallFrames
                     && ReturnIsAccessible(frame, accessiblePage))
                 {
                     _frames[i] = frame.WithWrappedStackPointer(after);
+                    _version++;
                 }
                 else
                 {
                     bool resumes = CanResumeWrappedStack(frame, after, accessiblePage);
-                    if (resumes != frame.OnWrappedStack) { _frames[i] = frame with { OnWrappedStack = resumes }; }
+                    if (resumes != frame.OnWrappedStack)
+                    {
+                        _frames[i] = frame with { OnWrappedStack = resumes };
+                        _version++;
+                    }
                 }
             }
         }
@@ -359,7 +388,7 @@ internal sealed class CallFrames
     {
         for (int i = _frames.Count - 1; i >= 0; i--)
         {
-            if (_frames[i].Stack == stack) { End(i, FrameEnding.Lost); }
+            if (CollectionsMarshal.AsSpan(_frames)[i].Stack == stack) { End(i, FrameEnding.Lost); }
         }
     }
 
@@ -378,10 +407,55 @@ internal sealed class CallFrames
     /// <param name="stack">The stack in use.</param>
     internal void Prune(int stackPointer, int stack)
     {
+        if (_frames.Count == 0
+            || (_prunedVersion == _version && _prunedStackPointer == stackPointer && _prunedStack == stack))
+        {
+            return;
+        }
+
+        bool anySuspended = false;
         for (int i = _frames.Count - 1; i >= 0; i--)
         {
-            if (IsSuspended(_frames[i], stackPointer, stack) && !_intact(_frames[i])) { End(i, FrameEnding.Lost); }
+            ref readonly CallFrame frame = ref CollectionsMarshal.AsSpan(_frames)[i];
+            if (!IsSuspended(in frame, stackPointer, stack)) { continue; }
+            if (!_intact(in frame))
+            {
+                End(i, FrameEnding.Lost);
+            }
+            else
+            {
+                anySuspended = true;
+            }
         }
+
+        if (!anySuspended)
+        {
+            _prunedVersion = _version;
+            _prunedStackPointer = stackPointer;
+            _prunedStack = stack;
+        }
+        else
+        {
+            _prunedVersion = 0;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether any active (non-suspended) frame is an interrupt handler's frame.
+    /// </summary>
+    /// <param name="stackPointer">The stack pointer.</param>
+    /// <param name="stack">The stack in use.</param>
+    /// <returns>Whether an active interrupt frame exists.</returns>
+    internal bool HasActiveInterrupt(int stackPointer, int stack)
+    {
+        ReadOnlySpan<CallFrame> span = CollectionsMarshal.AsSpan(_frames);
+        for (int i = 0; i < span.Length; i++)
+        {
+            ref readonly CallFrame frame = ref span[i];
+            if (frame.Interrupt && !IsSuspended(in frame, stackPointer, stack)) { return true; }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -417,9 +491,10 @@ internal sealed class CallFrames
     {
         _watched = identity;
         _ending = null;
-        foreach (CallFrame frame in _frames)
+        ReadOnlySpan<CallFrame> span = CollectionsMarshal.AsSpan(_frames);
+        for (int i = 0; i < span.Length; i++)
         {
-            if (frame.Identity == identity) { return; }
+            if (span[i].Identity == identity) { return; }
         }
 
         _ending = FrameEnding.Lost;
@@ -430,8 +505,17 @@ internal sealed class CallFrames
     /// </summary>
     /// <param name="identity">The frame's identity.</param>
     /// <returns>The ending, or null.</returns>
-    internal FrameEnding? Ending(ulong identity) =>
-        identity == _watched ? _ending : _frames.Exists(frame => frame.Identity == identity) ? null : FrameEnding.Lost;
+    internal FrameEnding? Ending(ulong identity)
+    {
+        if (identity == _watched) { return _ending; }
+        ReadOnlySpan<CallFrame> span = CollectionsMarshal.AsSpan(_frames);
+        for (int i = 0; i < span.Length; i++)
+        {
+            if (span[i].Identity == identity) { return null; }
+        }
+
+        return FrameEnding.Lost;
+    }
 
     // Whether a stack pointer went up, popping: a wider one that moved up less than half its range, so that a push
     // more than half the range from a frame cannot seem to pass it.
@@ -493,14 +577,20 @@ internal sealed class CallFrames
             }
         }
 
-        if (pulled != frame.PulledByteMask) { _frames[index] = frame with { PulledByteMask = pulled }; }
+        if (pulled != frame.PulledByteMask)
+        {
+            _frames[index] = frame with { PulledByteMask = pulled };
+            _version++;
+        }
     }
 
     private bool OwnedByAnotherFrame(int index, int address, int stack)
     {
-        for (int i = _frames.Count - 1; i >= 0; i--)
+        ReadOnlySpan<CallFrame> span = CollectionsMarshal.AsSpan(_frames);
+        for (int i = span.Length - 1; i >= 0; i--)
         {
-            if (i != index && _frames[i].Stack == stack && Overlaps(_frames[i], address, returnBytes: 1, wrapsPage: false))
+            ref readonly CallFrame other = ref span[i];
+            if (i != index && other.Stack == stack && Overlaps(in other, address, returnBytes: 1, wrapsPage: false))
             {
                 return true;
             }
@@ -573,8 +663,8 @@ internal sealed class CallFrames
         // A return abandons younger frames on that stack which are not held after it.
         for (int inner = _frames.Count - 1; inner > index; inner--)
         {
-            CallFrame frame = _frames[inner];
-            if (frame.Stack == stack && IsSuspended(frame, stackPointer, stack)) { End(inner, FrameEnding.Lost); }
+            ref readonly CallFrame frame = ref CollectionsMarshal.AsSpan(_frames)[inner];
+            if (frame.Stack == stack && IsSuspended(in frame, stackPointer, stack)) { End(inner, FrameEnding.Lost); }
         }
 
         End(index, FrameEnding.Returned);
@@ -582,7 +672,8 @@ internal sealed class CallFrames
 
     private void End(int index, FrameEnding ending)
     {
-        if (_frames[index].Identity == _watched) { _ending ??= ending; }
+        if (CollectionsMarshal.AsSpan(_frames)[index].Identity == _watched) { _ending ??= ending; }
         _frames.RemoveAt(index);
+        _version++;
     }
 }

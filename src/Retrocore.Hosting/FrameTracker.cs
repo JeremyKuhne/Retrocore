@@ -84,12 +84,7 @@ internal abstract class FrameTracker : IDebugCallStack
     public bool InInterrupt()
     {
         Prune();
-        foreach (CallFrame frame in Calls.All)
-        {
-            if (frame.Interrupt && !Calls.IsSuspended(frame, StackPointer, CurrentStack)) { return true; }
-        }
-
-        return false;
+        return Calls.HasActiveInterrupt(StackPointer, CurrentStack);
     }
 
     /// <inheritdoc/>
@@ -134,5 +129,5 @@ internal abstract class FrameTracker : IDebugCallStack
     /// </summary>
     /// <param name="frame">The frame.</param>
     /// <returns>Whether it is.</returns>
-    protected abstract bool Intact(CallFrame frame);
+    protected abstract bool Intact(in CallFrame frame);
 }

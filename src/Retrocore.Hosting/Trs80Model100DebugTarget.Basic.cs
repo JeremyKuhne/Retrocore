@@ -114,7 +114,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </remarks>
     public override bool BasicInDirectMode => _inBasic is not null
         ? BasicPagedIn && BasicCurrentLine == 0xFFFF
-        : BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
+        : BasicDialect.Model100.InDirectMode(BasicMemory);
 
     /// <inheritdoc/>
     public override int BasicTextPointer => _machine.Processor.Registers.HL;
@@ -291,7 +291,7 @@ internal sealed partial class Trs80Model100DebugTarget
 
         // From here the CPU's movements say; until then, memory: at the menu, or at BASIC's prompt as a RAM image left
         // it, read where the launch left the PC (BasicInDirectMode's remarks).
-        _inBasic = InBasicsCode() && BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
+        _inBasic = InBasicsCode() && BasicDialect.Model100.InDirectMode(BasicMemory);
     }
 
     // Whether the PC is where BASIC's code runs: the main ROM, or the ROM's block in RAM.

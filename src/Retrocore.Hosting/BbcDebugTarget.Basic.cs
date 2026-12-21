@@ -85,7 +85,7 @@ internal sealed partial class BbcDebugTarget
     ///  </para>
     /// </remarks>
     public override int BasicCurrentLine =>
-        BbcBasicDialect.LineAt(new TargetBasicMemory(this), BasicTextPointer + 1) ?? 0;
+        BbcBasicDialect.LineAt(BasicMemory, BasicTextPointer + 1) ?? 0;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -105,7 +105,7 @@ internal sealed partial class BbcDebugTarget
         // A space EXECUTE_STATEMENT has just passed: the same statement.
         bool space = address == _lastStart + 1 && Peek((ushort)(address - 1)) == ' ';
         _lastStart = address;
-        _lastResult = space ? null : (BbcBasicDialect.LineAt(new TargetBasicMemory(this), address) ?? 0, address);
+        _lastResult = space ? null : (BbcBasicDialect.LineAt(BasicMemory, address) ?? 0, address);
         return _lastResult;
     }
 
@@ -120,7 +120,7 @@ internal sealed partial class BbcDebugTarget
     {
         get
         {
-            TargetBasicMemory memory = new(this);
+            TargetBasicMemory memory = BasicMemory;
             int gosubs = Math.Min((int)Peek(BbcBasicDialect.GosubLevel), BbcBasicDialect.GosubStackHigh - BbcBasicDialect.GosubStackLow);
             List<(int Order, int Line, int TextPointer, string Kind)> entries = [];
             for (int index = 0; index < gosubs; index++)
@@ -255,7 +255,7 @@ internal sealed partial class BbcDebugTarget
             int pointer = Word(PtrB) + Peek(PtrBOffset) - 1;
             int line = Peek(PtrB + 1) == BbcBasicDialect.LineBufferPage
                 ? 0
-                : BbcBasicDialect.LineAt(new TargetBasicMemory(this), pointer + 1) ?? 0;
+                : BbcBasicDialect.LineAt(BasicMemory, pointer + 1) ?? 0;
 
             string kind = _machine.Processor.Registers.Accumulator == 0xA4 ? "FN" : "PROC";
             _basicCalls.Add((line, pointer, Peek(BbcBasicDialect.GosubLevel), kind));

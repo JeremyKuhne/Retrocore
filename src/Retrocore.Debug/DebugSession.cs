@@ -1839,7 +1839,7 @@ internal sealed partial class DebugSession
         {
             Stopped("entry");
         }
-        else if (_powerOn is { } powerOn && BreaksOn(MachineResetFilter))
+        else if (_powerOn is { } powerOn && BreaksOn(MachineResetFilterBit))
         {
             // One stop at the first instruction: the reset stop, with its breakpoints checked on resuming.
             Stopped("breakpoint", description: powerOn);
@@ -1916,8 +1916,8 @@ internal sealed partial class DebugSession
     {
         _frames = null;
         _display = null;
-        _coprocessorFrames.Clear();
-        _coprocessorDisplay.Clear();
+        if (_coprocessorFrames.Count != 0) { _coprocessorFrames.Clear(); }
+        if (_coprocessorDisplay.Count != 0) { _coprocessorDisplay.Clear(); }
     }
 
     private DebugFrame FrameRegisters(int frameId)
@@ -2497,7 +2497,10 @@ internal sealed partial class DebugSession
         bool met = atBoundary && _metBoundaries.Count != 0 && FindMet(cpu, cpu.ProgramCounter) >= 0;
         bool left = false;
         if (!atBoundary && !cpu.IsIdle) { LeftBoundary(cpu); }
-        IDebugProcessor? host = cpu is IBusTakingProcessor && !IsMachineCpu(cpu) ? Target.Processor : null;
+        bool isMachineCpu = IsMachineCpu(cpu);
+        IBusTakingProcessor? busTaker = cpu as IBusTakingProcessor;
+        bool isZ80CardHost = busTaker is null && cpu is IZ80CardHost;
+        IDebugProcessor? host = busTaker is not null && !isMachineCpu ? Target.Processor : null;
 
         // A held CPU can resume on the last cycle of an interrupt response, which clears IsTakingInterrupt.
         bool responding = !instruction && !atBoundary && cpu.IsTakingInterrupt;
@@ -2535,7 +2538,7 @@ internal sealed partial class DebugSession
 
             // A reset sequence ends at its handler with neither an instruction nor an interrupt's response: the
             // watchpoints its vector reads hit stop there, as that reset's stop.
-            if (_dataHits.Count != 0 && IsMachineCpu(cpu) && cpu.IsInstructionBoundary && !DataStop(cpu))
+            if (_dataHits.Count != 0 && isMachineCpu && cpu.IsInstructionBoundary && !DataStop(cpu))
             {
                 return false;
             }
@@ -2544,7 +2547,7 @@ internal sealed partial class DebugSession
 
             if (allowMediaSkip
                 && cpu.IsInstructionBoundary
-                && IsMachineCpu(cpu)
+                && isMachineCpu
                 && MediaSpeedSettings.TrySkip(out IDevice? skipped)
                 && skipped is not null)
             {
@@ -2555,11 +2558,11 @@ internal sealed partial class DebugSession
 
             // The Z80 finishes its instruction after giving the bus back, and the 6502 runs beside it: a step that
             // starts an Apple cycle may fetch the 6502's next opcode, so a breakpoint there stops first.
-            bool startsHostCycle = cpu is IBusTakingProcessor { StartsHostCycle: true };
+            bool startsHostCycle = busTaker is { StartsHostCycle: true };
             if (startsHostCycle && !ReferenceEquals(Cpu, cpu) && Cpu.IsInstructionBoundary)
             {
                 // The rest of the Z80's instruction counts on its line, whether or not a stop comes first.
-                if (!hostLine && _busTail is null && _cycleSource is { } own && cpu is IBusTakingProcessor taker)
+                if (!hostLine && _busTail is null && _cycleSource is { } own && busTaker is { } taker)
                 {
                     _busTail = taker;
                     _busTailLine = own;
@@ -2609,7 +2612,7 @@ internal sealed partial class DebugSession
             // With no breakpoints to check, the boundaries the processors beside it reach are noted as the cycle that
             // reaches them ends, so none is left over for a breakpoint set while stopped.
             if (_breakpoints.Count == 0 && Beside.Length != 0) { BesideStops(check: false); }
-            ProcessorCycle? hostCycle = host is null ? null : ((IBusTakingProcessor)cpu).HostCycle;
+            ProcessorCycle? hostCycle = host is null ? null : busTaker?.HostCycle;
             bool hostFetched = hostCycle is { IsOpcodeFetch: true, IsStalled: false };
             if (host is not null
                 && (hostFetched || host is { IsInstructionBoundary: false, IsIdle: false })
@@ -2634,18 +2637,18 @@ internal sealed partial class DebugSession
             // own steps, the 6502's in its own or beside the Z80.
             if (_watches.Count != 0)
             {
-                if (cpu is IBusTakingProcessor taker)
+                if (busTaker is { } taker)
                 {
                     if (taker.Stepped) { WatchCoprocessor(cpu, taker); }
                     if (taker.HostCycle is { } beside) { Watch(beside, ownCycle: null, _dataHits); }
                 }
-                else if (cpu is not IZ80CardHost { Stepped: false })
+                else if (!isZ80CardHost || ((IZ80CardHost)cpu).Stepped)
                 {
                     Watch(cpu.LastCycle, ownCycle: null, _dataHits);
                 }
             }
 
-            bool endsHostCycle = hostLine && cpu is IBusTakingProcessor { StartsHostCycle: true };
+            bool endsHostCycle = hostLine && busTaker is { StartsHostCycle: true };
             if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
 
             // Either CPU's instruction may end in the other's steps; its watchpoints stop then, on its own thread.
@@ -2655,7 +2658,7 @@ internal sealed partial class DebugSession
                 return false;
             }
 
-            if (_memoryGuard is { } memoryGuard && IsMachineCpu(cpu) && !GuardWrite(memoryGuard, cpu))
+            if (_memoryGuard is { } memoryGuard && isMachineCpu && !GuardWrite(memoryGuard, cpu))
             {
                 return false;
             }
@@ -2690,7 +2693,7 @@ internal sealed partial class DebugSession
 
             // A Z80 that handed the bus back mid-instruction, as a 16-bit store to the switch does, waits there. Its
             // instruction has not finished, so the watchpoints it hit wait for its end.
-            if (cpu is IBusTakingProcessor { Running: false }) { return true; }
+            if (busTaker is { Running: false }) { return true; }
 
             // An idle CPU may stay so for any time, so its cycles go back to the run loop one at a time; the next
             // instruction is observed once the CPU goes on. An instruction that ends by waiting, as CWAI does, has
@@ -2733,7 +2736,7 @@ internal sealed partial class DebugSession
 
         // The reset abandons the interrupts it cut short, and the boundaries they would return to.
         ForgetBoundaries();
-        if (!BreaksOn(MachineResetFilter)) { return false; }
+        if (!BreaksOn(MachineResetFilterBit)) { return false; }
         if (Hit(Cpu.ProgramCounter) is { } hit)
         {
             Stopped(hit);
@@ -2816,7 +2819,7 @@ internal sealed partial class DebugSession
                 Notify("output", new JsonObject { ["category"] = "console", ["output"] = $"{message}\n" });
             }
 
-            if (_stopOnContracts || BreaksOn(ContractsFilter))
+            if (_stopOnContracts || BreaksOn(ContractsFilterBit))
             {
                 Stopped("exception", description: broken[0], exception: "contract");
                 return false;
@@ -3027,7 +3030,7 @@ internal sealed partial class DebugSession
             }
         }
 
-        if (_trapToken != here && BreaksOn(BrkFilter))
+        if (_trapToken != here && BreaksOn(BrkFilterBit))
         {
             _trapToken = here;
             if (!passed && cpu.Trap(pc) is { } trap)

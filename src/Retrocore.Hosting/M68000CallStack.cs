@@ -224,7 +224,7 @@ internal sealed class M68000CallStack : FrameTracker
         (opcode & 0xFF80) == 0x4C80 && (opcode & 0x3F) != PullFromStack && (Word(pc + 2, supervisor) & 0x8000) != 0;
 
     /// <inheritdoc/>
-    protected override bool Intact(CallFrame frame) =>
+    protected override bool Intact(in CallFrame frame) =>
         Long((uint)frame.Slot, frame.Stack == SupervisorStack) == frame.Return;
 
     // Pushes the frame an exception stacked, returning where its stacked PC says, on the supervisor stack.

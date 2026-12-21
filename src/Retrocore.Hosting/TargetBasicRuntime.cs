@@ -36,7 +36,7 @@ internal sealed class TargetBasicRuntime(DebugTargetBase target) : IBasicRuntime
     public bool Active => target.Basic is not null && target.BasicPagedIn;
 
     /// <inheritdoc/>
-    public IBasicMemory Memory { get; } = new TargetBasicMemory(target);
+    public IBasicMemory Memory => target.BasicMemory;
 
     /// <inheritdoc/>
     public BasicDialect? Dialect => target.Basic;

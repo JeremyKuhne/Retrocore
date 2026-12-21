@@ -288,13 +288,13 @@ internal sealed partial class Trs80DebugTarget
 
     /// <inheritdoc/>
     public override int BasicCurrentLine => _machine.Configuration.Rom == Trs80Rom.Level1
-        ? _level1?.LineNumber ?? Level1Dialect.CurrentLineNumber(new TargetBasicMemory(this))
+        ? _level1?.LineNumber ?? Level1Dialect.CurrentLineNumber(BasicMemory)
         : Peek(CurrentLine) | (Peek((ushort)(CurrentLine + 1)) << 8);
 
     /// <inheritdoc/>
     public override bool BasicInDirectMode => _level1 is { } level1
         ? level1.LineAddress == 0
-        : Basic is not { } dialect || dialect.InDirectMode(new TargetBasicMemory(this));
+        : Basic is not { } dialect || dialect.InDirectMode(BasicMemory);
 
     /// <inheritdoc/>
     public override (int Line, int Address)? BasicStatementStart(ushort pc)

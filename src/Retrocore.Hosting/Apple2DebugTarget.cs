@@ -840,7 +840,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public override byte Peek(uint address) => ((IMachine)_machine).Peek(address);
+    public override byte Peek(uint address) => _machine.Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
     public override Enum ReadArea(uint address) => _machine.Bus.ReadArea((ushort)address);

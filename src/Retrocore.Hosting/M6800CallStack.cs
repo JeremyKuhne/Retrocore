@@ -157,7 +157,7 @@ internal sealed class M6800CallStack : FrameTracker
     };
 
     /// <inheritdoc/>
-    protected override bool Intact(CallFrame frame) => Word(frame.Slot) == frame.Return;
+    protected override bool Intact(in CallFrame frame) => Word(frame.Slot) == frame.Return;
 
     // The 6800 stores words high byte first.
     private ushort Word(int address) =>

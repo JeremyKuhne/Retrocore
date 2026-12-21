@@ -51,8 +51,8 @@ internal sealed partial class AssemblyPreprocessor
         bool active = _conditions.Count == 0 || _conditions[^1].Active;
         if (!active && operation is not ("DO" or "IF" or "ELSE" or "FIN")) { return ""; }
         if (label.Length == 0 && operation.Length == 0) { return ""; }
-        string Name(string value) => state.Names.Resolve(value, frame?.Locals);
-        string Expression(string value) => MerlinExpression.Translate(value, state.Names, frame?.Locals);
+        string Name(string value) => state.Names.Resolve(value, frame?.TryLocals);
+        string Expression(string value) => MerlinExpression.Translate(value, state.Names, frame?.TryLocals);
         string Label()
         {
             if (label.Length == 0) { return ""; }
@@ -65,7 +65,7 @@ internal sealed partial class AssemblyPreprocessor
             }
 
             state.Names.Define(label);
-            if (label[0] == ':' && frame?.Locals.ContainsKey(label) != true)
+            if (label[0] == ':' && frame?.TryLocals?.ContainsKey(label) != true)
             {
                 return $"{state.Names.DefineLocal(label)}: ";
             }
@@ -76,7 +76,7 @@ internal sealed partial class AssemblyPreprocessor
                 return "";
             }
 
-            if (label[0] is not (':' or ']') && frame?.Locals.ContainsKey(label) != true)
+            if (label[0] is not (':' or ']') && frame?.TryLocals?.ContainsKey(label) != true)
             {
                 state.Names.Anchor = label;
             }
@@ -204,7 +204,7 @@ internal sealed partial class AssemblyPreprocessor
             if (label.Length == 0) { throw new AssemblyError(0, "A Merlin assignment requires a name."); }
             state.Names.Define(label);
             string name = Name(label);
-            if (label[0] != ']' && frame?.Locals.ContainsKey(label) != true) { state.Names.Anchor = label; }
+            if (label[0] != ']' && frame?.TryLocals?.ContainsKey(label) != true) { state.Names.Anchor = label; }
             if (operation == "EQU" && label[0] != ']')
             {
                 // EQU is textual in Merlin 32, except that * means the location of the definition, not of each use.
@@ -213,7 +213,7 @@ internal sealed partial class AssemblyPreprocessor
                 state.Equates[label] = operand = pinned;
             }
 
-            string value = MerlinExpression.Translate(operand, state.Names, frame?.Locals, expandEquates: false);
+            string value = MerlinExpression.Translate(operand, state.Names, frame?.TryLocals, expandEquates: false);
             return operation == "=" || label[0] == ']' ? $".set {name}, {value}" : $"{name} = {value}";
         }
 
@@ -403,9 +403,9 @@ internal sealed partial class AssemblyPreprocessor
             string item = items[index];
             items[index] = kind switch
             {
-                MerlinItem.Name => state.Names.Resolve(item.Trim(), frame?.Locals),
+                MerlinItem.Name => state.Names.Resolve(item.Trim(), frame?.TryLocals),
                 MerlinItem.Byte => MerlinByte(item, frame),
-                _ => MerlinExpression.Translate(item, state.Names, frame?.Locals)
+                _ => MerlinExpression.Translate(item, state.Names, frame?.TryLocals)
             };
         }
 
@@ -418,7 +418,7 @@ internal sealed partial class AssemblyPreprocessor
         string text = item.Trim();
         char selector = text.Length != 0 ? text[0] : '\0';
         string source = selector is '<' or '>' or '^' ? text[1..] : text;
-        string expression = MerlinExpression.Translate(source, state.Names, frame?.Locals);
+        string expression = MerlinExpression.Translate(source, state.Names, frame?.TryLocals);
         return selector switch
         {
             '>' => $">({expression})",
@@ -436,7 +436,7 @@ internal sealed partial class AssemblyPreprocessor
             // As in Merlin 32, < keeps the value, > shifts it right 8 bits and ^ 16, before the field keeps its low bits.
             char selector = item.Length != 0 ? item[0] : '\0';
             string source = selector is '<' or '>' or '^' ? item[1..] : item;
-            string expression = MerlinExpression.Translate(source, state.Names, frame?.Locals);
+            string expression = MerlinExpression.Translate(source, state.Names, frame?.TryLocals);
             values.Add(selector switch
             {
                 '>' => $"(({expression}) >> 8) & {mask}",

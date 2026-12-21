@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers;
+
 namespace Retrocore.Media;
 
 /// <summary>
@@ -32,6 +34,13 @@ public static class SonyGcrTrack
 
     // Four self-sync bytes and a byte of 1s.
     private const ulong SyncPattern = 0xFF3FCF_F3FCFF;
+
+    private static readonly sbyte[] s_decode = CreateDecodeTable();
+
+    /// <summary>
+    ///  Gets the 256-entry inverse lookup table for <see cref="SectorDiskConverter.Gcr"/> (<c>-1</c> for invalid bytes).
+    /// </summary>
+    internal static ReadOnlySpan<sbyte> GcrDecode => s_decode;
 
     /// <summary>
     ///  Lays out one side of a track.
@@ -117,61 +126,70 @@ public static class SonyGcrTrack
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(side, disk.Sides);
 
         // Two revolutions, at most a byte each 8 bits.
-        byte[] bytes = new byte[(2 * bitCount / 8) + 1];
-        int count = 0;
-        int register = 0;
-        for (int i = 0; i < 2 * bitCount; i++)
+        byte[] bytes = ArrayPool<byte>.Shared.Rent((2 * bitCount / 8) + 1);
+        try
         {
-            int position = i < bitCount ? i : i - bitCount;
-            int bit = (bits[position >> 3] >> (7 - (position & 7))) & 1;
-            if (register == 0 && bit == 0)
+            int count = 0;
+            int register = 0;
+            for (int pass = 0; pass < 2; pass++)
             {
-                continue;
+                for (int position = 0; position < bitCount; position++)
+                {
+                    int bit = (bits[position >> 3] >> (7 - (position & 7))) & 1;
+                    if (register == 0 && bit == 0)
+                    {
+                        continue;
+                    }
+
+                    register = (register << 1) | bit;
+                    if ((register & 0x80) != 0)
+                    {
+                        bytes[count++] = (byte)register;
+                        register = 0;
+                    }
+                }
             }
 
-            register = (register << 1) | bit;
-            if ((register & 0x80) != 0)
+            int found = 0;
+            uint seen = 0;
+            Span<byte> sector = stackalloc byte[DiskCopyImage.TagSize + DiskCopyImage.SectorSize];
+            ReadOnlySpan<byte> stream = bytes.AsSpan(0, count);
+            for (int i = 0; i + 10 <= stream.Length; i++)
             {
-                bytes[count++] = (byte)register;
-                register = 0;
+                if (stream[i] != 0xD5 || stream[i + 1] != 0xAA || stream[i + 2] != 0x96)
+                {
+                    continue;
+                }
+
+                if (!TryReadAddress(stream.Slice(i + 3, 5), out int addressTrack, out int number, out int addressSide))
+                {
+                    continue;
+                }
+
+                bool wanted = addressTrack == track && addressSide == side && number < sectors;
+                if (!wanted || (seen & (1u << number)) != 0)
+                {
+                    continue;
+                }
+
+                int data = FindDataField(stream, i + 8, number);
+                if (data < 0 || !TryReadData(stream[data..], sector))
+                {
+                    continue;
+                }
+
+                ReadOnlySpan<byte> tags = sector[..DiskCopyImage.TagSize];
+                disk.WriteSector(track, side, number, tags, sector[DiskCopyImage.TagSize..]);
+                seen |= 1u << number;
+                found++;
             }
+
+            return found;
         }
-
-        int found = 0;
-        uint seen = 0;
-        Span<byte> sector = stackalloc byte[DiskCopyImage.TagSize + DiskCopyImage.SectorSize];
-        ReadOnlySpan<byte> stream = bytes.AsSpan(0, count);
-        for (int i = 0; i + 10 <= stream.Length; i++)
+        finally
         {
-            if (stream[i] != 0xD5 || stream[i + 1] != 0xAA || stream[i + 2] != 0x96)
-            {
-                continue;
-            }
-
-            if (!TryReadAddress(stream.Slice(i + 3, 5), out int addressTrack, out int number, out int addressSide))
-            {
-                continue;
-            }
-
-            bool wanted = addressTrack == track && addressSide == side && number < sectors;
-            if (!wanted || (seen & (1u << number)) != 0)
-            {
-                continue;
-            }
-
-            int data = FindDataField(stream, i + 8, number);
-            if (data < 0 || !TryReadData(stream[data..], sector))
-            {
-                continue;
-            }
-
-            ReadOnlySpan<byte> tags = sector[..DiskCopyImage.TagSize];
-            disk.WriteSector(track, side, number, tags, sector[DiskCopyImage.TagSize..]);
-            seen |= 1u << number;
-            found++;
+            ArrayPool<byte>.Shared.Return(bytes);
         }
-
-        return found;
     }
 
     // The data field's first nibble after D5 AA AD and the sector, within 64 bytes of the address field's end.
@@ -249,7 +267,20 @@ public static class SonyGcrTrack
     }
 
     // A nibble's 6-bit value, or -1 for a byte that isn't one.
-    private static int Decode(byte nibble) => SectorDiskConverter.Gcr.IndexOf(nibble);
+    private static int Decode(byte nibble) => s_decode[nibble];
+
+    private static sbyte[] CreateDecodeTable()
+    {
+        sbyte[] table = new sbyte[256];
+        Array.Fill(table, (sbyte)-1);
+        ReadOnlySpan<byte> gcr = SectorDiskConverter.Gcr;
+        for (int index = 0; index < gcr.Length; index++)
+        {
+            table[gcr[index]] = (sbyte)index;
+        }
+
+        return table;
+    }
 
     private static void WriteSector(ref DiskBitWriter writer, DiskCopyImage disk, int track, int side, int sector)
     {

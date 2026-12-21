@@ -60,20 +60,29 @@ internal sealed partial class AssemblyPreprocessor
             return;
         }
 
-        if (!ValidateArguments(operand, invocation.Location)) { return; }
-
-        // Merlin separates arguments with ';', so an argument such as ($06),Y keeps its comma.
-        List<string> arguments = merlin ? MerlinArguments(operand) : Arguments(operand);
-        if (arguments.Count > macro.Parameters.Length)
+        Dictionary<string, string>? names = null;
+        int suppliedCount = 0;
+        if (macro.Parameters.Length != 0 || !operand.AsSpan().Trim().IsEmpty)
         {
-            Error("Too many macro arguments.", invocation.Location);
-            return;
-        }
+            if (!ValidateArguments(operand, invocation.Location)) { return; }
 
-        Dictionary<string, string> names = [with(StringComparer.Ordinal)];
-        for (int index = 0; index < macro.Parameters.Length; index++)
-        {
-            names.Add(macro.Parameters[index], index < arguments.Count ? arguments[index] : "");
+            // Merlin separates arguments with ';', so an argument such as ($06),Y keeps its comma.
+            List<string> arguments = merlin ? MerlinArguments(operand) : Arguments(operand);
+            if (arguments.Count > macro.Parameters.Length)
+            {
+                Error("Too many macro arguments.", invocation.Location);
+                return;
+            }
+
+            suppliedCount = arguments.Count;
+            if (macro.Parameters.Length != 0)
+            {
+                names = new(macro.Parameters.Length, StringComparer.Ordinal);
+                for (int index = 0; index < macro.Parameters.Length; index++)
+                {
+                    names.Add(macro.Parameters[index], index < arguments.Count ? arguments[index] : "");
+                }
+            }
         }
 
         // Each invocation gets its own call-site identity, so a debugger can tell expansions from one line apart,
@@ -88,8 +97,8 @@ internal sealed partial class AssemblyPreprocessor
         }
 
         int floor = _conditions.Count;
-        MacroFrame frame = new(++_invocation, arguments.Count);
-        if (macro.MerlinLocals is { } locals)
+        MacroFrame frame = new(++_invocation, suppliedCount);
+        if (macro.MerlinLocals is { Length: > 0 } locals)
         {
             string prefix = $"__merlin_macro_{frame.Invocation}_";
             for (int index = 0; index < locals.Length; index++)

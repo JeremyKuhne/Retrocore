@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers;
+
 namespace Retrocore.Media;
 
 /// <summary>
@@ -56,10 +58,7 @@ public static class SectorDiskReader
     public static SectorImage Decode(WozDisk disk, bool proDosOrder)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        Span<sbyte> values = stackalloc sbyte[256];
-        values.Fill(-1);
-        ReadOnlySpan<byte> gcr = SectorDiskConverter.Gcr;
-        for (int value = 0; value < gcr.Length; value++) { values[gcr[value]] = (sbyte)value; }
+        ReadOnlySpan<sbyte> values = SonyGcrTrack.GcrDecode;
 
         // The whole tracks a sector image can hold: 35, or up to the last the disk has, to 40.
         int tracks = StandardTracks;
@@ -117,32 +116,39 @@ public static class SectorDiskReader
     // The track's nibbles three times around, and the ones that start in the second time around: the first only
     // brings the reader into step with the nibbles, as the sequencer does, and the third finishes a sector across the
     // index.
-    private static List<byte> Nibbles(DiskTrack track, out int windowStart, out int windowEnd)
+    private static int FillNibbles(DiskTrack track, Span<byte> destination, out int windowStart, out int windowEnd)
     {
-        List<byte> nibbles = [with(track.BitCount * 3 / 8)];
+        int bitCount = track.BitCount;
+        ReadOnlySpan<byte> raw = track.Bits;
+        int count = 0;
         windowStart = -1;
         windowEnd = 0;
         int shift = 0;
         int start = 0;
-        for (int bit = 0; bit < track.BitCount * 3; bit++)
+        int secondStart = bitCount;
+        int thirdStart = bitCount * 2;
+        for (int pass = 0, bit = 0; pass < 3; pass++)
         {
-            if (shift == 0) { start = bit; }
-            shift = (shift << 1) | (track.ReadBit(bit % track.BitCount) ? 1 : 0);
-            if ((shift & 0x80) != 0)
+            for (int offset = 0; offset < bitCount; offset++, bit++)
             {
-                if (start >= track.BitCount && start < track.BitCount * 2)
+                if (shift == 0) { start = bit; }
+                shift = (shift << 1) | ((raw[offset >> 3] >> (7 - (offset & 7))) & 1);
+                if ((shift & 0x80) != 0)
                 {
-                    if (windowStart < 0) { windowStart = nibbles.Count; }
-                    windowEnd = nibbles.Count + 1;
-                }
+                    if (start >= secondStart && start < thirdStart)
+                    {
+                        if (windowStart < 0) { windowStart = count; }
+                        windowEnd = count + 1;
+                    }
 
-                nibbles.Add((byte)shift);
-                shift = 0;
+                    destination[count++] = (byte)shift;
+                    shift = 0;
+                }
             }
         }
 
         if (windowStart < 0) { windowStart = 0; }
-        return nibbles;
+        return count;
     }
 
     // Reads a track's 16 sectors into the image. Every address field that starts in one revolution, once the reader is
@@ -159,84 +165,96 @@ public static class SectorDiskReader
         List<string> losses,
         List<string> notes)
     {
-        List<byte> nibbles = Nibbles(bits, out int windowStart, out int windowEnd);
+        byte[] rented = ArrayPool<byte>.Shared.Rent((bits.BitCount * 3 / 8) + 1);
         int found = 0;
         int bad = 0;
         int duplicated = 0;
-        Span<byte> sector = stackalloc byte[256];
-        for (int index = windowStart; index < windowEnd && index + 14 < nibbles.Count; index++)
+        try
         {
-            if (nibbles[index] != 0xD5 || nibbles[index + 1] != 0xAA || nibbles[index + 2] != 0x96) { continue; }
-
-            int volume = FourAndFour(nibbles, index + 3);
-            int number = FourAndFour(nibbles, index + 5);
-            int physical = FourAndFour(nibbles, index + 7);
-            int check = FourAndFour(nibbles, index + 9);
-            if ((volume ^ number ^ physical ^ check) != 0) { continue; }
-
-            // Every whole address field's volume counts, whether or not its sector reads.
-            volumes.Add(volume);
-
-            // A sector whose address field is whole but names another track, or a sector past 15, has no place in a
-            // sector image.
-            if (number != track || physical > 15)
+            int nibbleCount = FillNibbles(bits, rented, out int windowStart, out int windowEnd);
+            ReadOnlySpan<byte> nibbles = rented.AsSpan(0, nibbleCount);
+            Span<byte> sector = stackalloc byte[256];
+            for (int index = windowStart; index < windowEnd && index + 14 < nibbles.Length; index++)
             {
-                losses.Add($"Track {track} has a sector that calls itself track {number}, sector {physical}, which a sector image cannot hold.");
-                index += 10;
-                continue;
-            }
+                if (nibbles[index] != 0xD5 || nibbles[index + 1] != 0xAA || nibbles[index + 2] != 0x96) { continue; }
 
-            int data = index + 11;
-            while (data + 3 < nibbles.Count
-                && data < index + 60
-                && (nibbles[data] != 0xD5 || nibbles[data + 1] != 0xAA || nibbles[data + 2] != 0xAD))
-            {
-                data++;
-            }
+                int volume = FourAndFour(nibbles, index + 3);
+                int number = FourAndFour(nibbles, index + 5);
+                int physical = FourAndFour(nibbles, index + 7);
+                int check = FourAndFour(nibbles, index + 9);
+                if ((volume ^ number ^ physical ^ check) != 0) { continue; }
 
-            if (data + 3 + 343 > nibbles.Count || nibbles[data + 2] != 0xAD) { continue; }
+                // Every whole address field's volume counts, whether or not its sector reads.
+                volumes.Add(volume);
 
-            // A bad checksum leaves the sector to another copy of it, and the scan goes on to the sectors after it.
-            index = data + 3 + 343 - 1;
-            if (!DecodeSector(nibbles, data + 3, values, sector))
-            {
-                bad |= 1 << physical;
-                continue;
-            }
+                // A sector whose address field is whole but names another track, or a sector past 15, has no place in a
+                // sector image.
+                if (number != track || physical > 15)
+                {
+                    losses.Add($"Track {track} has a sector that calls itself track {number}, sector {physical}, which a sector image cannot hold.");
+                    index += 10;
+                    continue;
+                }
 
-            int logical = physical == 15 ? 15 : physical * (proDosOrder ? 8 : 7) % 15;
-            Span<byte> place = output.Slice(logical * 256, 256);
-            if ((found & (1 << physical)) == 0)
-            {
-                sector.CopyTo(place);
-                found |= 1 << physical;
-            }
-            else if (!sector.SequenceEqual(place))
-            {
-                duplicated |= 1 << physical;
+                int data = index + 11;
+                while (data + 3 < nibbles.Length
+                    && data < index + 60
+                    && (nibbles[data] != 0xD5 || nibbles[data + 1] != 0xAA || nibbles[data + 2] != 0xAD))
+                {
+                    data++;
+                }
+
+                if (data + 3 + 343 > nibbles.Length || nibbles[data + 2] != 0xAD) { continue; }
+
+                // A bad checksum leaves the sector to another copy of it, and the scan goes on to the sectors after it.
+                index = data + 3 + 343 - 1;
+                if (!DecodeSector(nibbles, data + 3, values, sector))
+                {
+                    bad |= 1 << physical;
+                    continue;
+                }
+
+                int logical = physical == 15 ? 15 : physical * (proDosOrder ? 8 : 7) % 15;
+                Span<byte> place = output.Slice(logical * 256, 256);
+                if ((found & (1 << physical)) == 0)
+                {
+                    sector.CopyTo(place);
+                    found |= 1 << physical;
+                }
+                else if (!sector.SequenceEqual(place))
+                {
+                    duplicated |= 1 << physical;
+                }
             }
         }
-
-        // One line for each track: the sectors that never read, and those whose only copies had bad checksums.
-        List<int> missing = [.. Enumerable.Range(0, 16).Where(physical => (found & (1 << physical)) == 0 && (bad & (1 << physical)) == 0)];
-        List<int> failed = [.. Enumerable.Range(0, 16).Where(physical => (found & (1 << physical)) == 0 && (bad & (1 << physical)) != 0)];
-        if (missing.Count == 16)
+        finally
         {
-            unreadable.Add($"Track {track} has no readable sectors.");
-        }
-        else if (missing.Count + failed.Count != 0)
-        {
-            List<string> parts = [];
-            if (missing.Count != 0) { parts.Add($"no readable sector {string.Join(", ", missing)}"); }
-            if (failed.Count != 0) { parts.Add($"a bad checksum in sector {string.Join(", ", failed)}"); }
-            unreadable.Add($"Track {track} has {string.Join(" and ", parts)}.");
+            ArrayPool<byte>.Shared.Return(rented);
         }
 
-        // A sector that read from one copy though another had a bad checksum loses nothing, but says so.
-        List<int> recovered = [.. Enumerable.Range(0, 16).Where(physical => (found & bad & (1 << physical)) != 0)];
-        if (recovered.Count != 0)
+        if (found != 0xFFFF || bad != 0)
         {
-            notes.Add($"Track {track}, sector {string.Join(", ", recovered)}: a copy had a bad checksum, and another copy read.");
+            // One line for each track: the sectors that never read, and those whose only copies had bad checksums.
+            List<int> missing = [.. Enumerable.Range(0, 16).Where(physical => (found & (1 << physical)) == 0 && (bad & (1 << physical)) == 0)];
+            List<int> failed = [.. Enumerable.Range(0, 16).Where(physical => (found & (1 << physical)) == 0 && (bad & (1 << physical)) != 0)];
+            if (missing.Count == 16)
+            {
+                unreadable.Add($"Track {track} has no readable sectors.");
+            }
+            else if (missing.Count + failed.Count != 0)
+            {
+                List<string> parts = [];
+                if (missing.Count != 0) { parts.Add($"no readable sector {string.Join(", ", missing)}"); }
+                if (failed.Count != 0) { parts.Add($"a bad checksum in sector {string.Join(", ", failed)}"); }
+                unreadable.Add($"Track {track} has {string.Join(" and ", parts)}.");
+            }
+
+            // A sector that read from one copy though another had a bad checksum loses nothing, but says so.
+            List<int> recovered = [.. Enumerable.Range(0, 16).Where(physical => (found & bad & (1 << physical)) != 0)];
+            if (recovered.Count != 0)
+            {
+                notes.Add($"Track {track}, sector {string.Join(", ", recovered)}: a copy had a bad checksum, and another copy read.");
+            }
         }
 
         for (int physical = 0; physical < 16; physical++)
@@ -248,10 +266,10 @@ public static class SectorDiskReader
         }
     }
 
-    private static int FourAndFour(List<byte> nibbles, int index) => ((nibbles[index] << 1) | 1) & nibbles[index + 1];
+    private static int FourAndFour(ReadOnlySpan<byte> nibbles, int index) => ((nibbles[index] << 1) | 1) & nibbles[index + 1];
 
     // The reverse of SectorDiskConverter.EncodeSector: 342 values, each the XOR of its nibble with the one before.
-    private static bool DecodeSector(List<byte> nibbles, int start, ReadOnlySpan<sbyte> values, Span<byte> sector)
+    private static bool DecodeSector(ReadOnlySpan<byte> nibbles, int start, ReadOnlySpan<sbyte> values, Span<byte> sector)
     {
         Span<byte> decoded = stackalloc byte[342];
         int previous = 0;

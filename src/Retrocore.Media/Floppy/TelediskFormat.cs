@@ -48,6 +48,8 @@ public static class TelediskFormat
     // Teledisk 1.x packed with another scheme, which this does not read.
     private const byte FirstLzhufVersion = 20;
 
+    private static readonly ushort[] s_crcTable = CreateCrcTable();
+
     /// <summary>
     ///  Gets whether an image looks like Teledisk: it starts with <c>TD</c> or <c>td</c> and its header's CRC holds.
     /// </summary>
@@ -186,16 +188,30 @@ public static class TelediskFormat
     internal static ushort Crc(ReadOnlySpan<byte> bytes)
     {
         ushort crc = 0;
-        foreach (byte value in bytes)
+        ushort[] table = s_crcTable;
+        for (int index = 0; index < bytes.Length; index++)
         {
-            crc ^= (ushort)(value << 8);
+            crc = (ushort)((crc << 8) ^ table[(crc >> 8) ^ bytes[index]]);
+        }
+
+        return crc;
+    }
+
+    private static ushort[] CreateCrcTable()
+    {
+        ushort[] table = new ushort[256];
+        for (int entry = 0; entry < table.Length; entry++)
+        {
+            ushort crc = (ushort)(entry << 8);
             for (int bit = 0; bit < 8; bit++)
             {
                 crc = (crc & 0x8000) != 0 ? (ushort)((crc << 1) ^ 0xA097) : (ushort)(crc << 1);
             }
+
+            table[entry] = crc;
         }
 
-        return crc;
+        return table;
     }
 
     // Everything after the header, expanded when it is packed.

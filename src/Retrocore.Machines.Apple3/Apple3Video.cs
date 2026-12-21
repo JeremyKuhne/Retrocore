@@ -20,16 +20,17 @@ namespace Retrocore.Machines.Apple3;
 ///   <c>$2000-$9FFF</c>). Text modes that use both pages, for color text's characters and colors or 80 columns'
 ///   alternate bytes, swap them on page 2 (the manual's 6.2-6.8; MAME's 80 columns ignore the page). Graphics modes
 ///   that use two 8K areas have page 1 at <c>$2000</c> and <c>$4000</c> and page 2 at <c>$6000</c> and <c>$8000</c>.
-///   For 280-dot color the manual's text (6.2-6.8) instead swaps page 1's areas, but its video PROM's equations (6.29)
-///   move the page as in the other modes, and Apple's <c>.GRAFIX</c> driver and dealer diagnostics draw there.
+///   For 280-dot color the manual's text (6.2-6.8) instead swaps page 1's areas, but its diagram (6.14) and the video
+///   PROM's equations (6.29) move the page as in the other modes, and Apple's <c>.GRAFIX</c> driver and dealer
+///   diagnostics draw there.
 ///  </para>
 ///  <para>
 ///   In Apple II emulation (<see cref="Apple3Bus.AppleIIMode"/>) the switches are the Apple II's, by the video PROM's
 ///   equations (6.29): the first is TEXT, MIX gives 40-column text on the last 32 lines, there are no 80 columns or
 ///   color text, and without HIRES a text byte is two lo-res blocks. Hi-res is one page of 280 dots, whose colors come
-///   from the dots' places and each byte's bit 7: "identical to the Apple ][" (10.3), so they are drawn as
-///   <see cref="Apple2.Apple2Video"/> draws them, in the III's graphics colors. MAME draws the III's native modes there, so
-///   only 40-column text agrees.
+///   from the dots' places and each byte's bit 7: "identical to the Apple ][" (10.3), but for left-edge dots that some
+///   colors at the right edge make blink, which is left out. So they are drawn as <see cref="Apple2.Apple2Video"/> draws
+///   them, in the III's graphics colors. MAME draws the III's native modes there, so only 40-column text agrees.
 ///  </para>
 ///  <para>
 ///   Characters $00-$7F show inverse, or, where a glyph row's bit 7 is set, flash; $80-$FF show normally. Smooth

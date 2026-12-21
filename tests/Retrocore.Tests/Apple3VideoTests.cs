@@ -333,7 +333,7 @@ public class Apple3VideoTests
         target.ReadTextSurface("visibleText")?.Rows[0].Should().HaveLength(40).And.StartWith("A");
     }
 
-    // A machine on a made-up ROM, with video on, the given switches and the VIAs' color text allowed.
+    // A machine on a made-up ROM, with video on, the given switches and native mode.
     private static (Apple3Machine Machine, Apple3Bus Bus) Machine(byte switches)
     {
         byte[] rom = new byte[0x1000];

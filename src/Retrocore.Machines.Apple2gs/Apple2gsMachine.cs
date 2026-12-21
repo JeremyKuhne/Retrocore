@@ -8,18 +8,25 @@ using Retrocore.Cpu.W65C816;
 namespace Retrocore.Machines.Apple2gs;
 
 /// <summary>
-///  The Apple IIgs: a 65C816 on the <see cref="Apple2gsBus"/>, so far with its memory and time but not its devices.
+///  The Apple IIgs: a 65C816 on the <see cref="Apple2gsBus"/>, so far with its memory, time,
+///  interrupts and keyboard but not its other devices.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Built in the phases of <c>docs/backlog/AppleIIgs.md</c>. A step is one processor clock, whose length in
 ///   <see cref="Apple2gsClock"/> periods the bus gives.
 ///  </para>
+///  <para>
+///   The keyboard microcontroller is so far <see cref="AdbStandIn"/>.
+///  </para>
 /// </remarks>
 public sealed class Apple2gsMachine
 {
     // RESB is held for at least two clocks.
     private const int ResetClocks = 2;
+    private readonly AdbStandIn _adb;
+    private ulong _seconds;
+    private ulong _nextSecond;
 
     /// <summary>
     ///  Creates the machine at power-up, its processor about to take its reset.
@@ -31,6 +38,8 @@ public sealed class Apple2gsMachine
     {
         Bus = new(version, rom, expansion);
         Processor = new(Bus);
+        _adb = new(Bus.MegaII.Adb);
+        _nextSecond = SecondsToPeriods(1);
         Reset();
     }
 
@@ -55,6 +64,7 @@ public sealed class Apple2gsMachine
     public void Reset()
     {
         Bus.Reset();
+        _adb.Reset();
         Processor.ResetAsserted = true;
         for (int clock = 0; clock < ResetClocks; clock++) { StepCycle(); }
         Processor.ResetAsserted = false;
@@ -66,7 +76,35 @@ public sealed class Apple2gsMachine
     public void StepCycle()
     {
         Bus.BeginClock();
+        Processor.IrqAsserted = Bus.MegaII.InterruptRequest;
         Processor.StepCycle();
         Bus.EndClock();
+        RunDevices();
+    }
+
+    /// <summary>
+    ///  Types a key, which waits for those before it to be taken.
+    /// </summary>
+    /// <param name="code">The key's ASCII code.</param>
+    public void QueueKey(byte code) => _adb.Type(code);
+
+    // The start of a second, in clock periods from power-up, which the clock chip's count follows.
+    private static ulong SecondsToPeriods(ulong seconds) =>
+        seconds * (ulong)Apple2gsClock.Rate.Numerator / (ulong)Apple2gsClock.Rate.Denominator;
+
+    private void RunDevices()
+    {
+        MegaII megaII = Bus.MegaII;
+        megaII.Update();
+        ulong now = Bus.Clock.Now;
+        if (now >= _nextSecond)
+        {
+            _seconds++;
+            _nextSecond = SecondsToPeriods(_seconds + 1);
+            megaII.Vgc.Second();
+        }
+
+        _adb.Run(now);
+        if (_adb.ResetRequested) { Reset(); }
     }
 }

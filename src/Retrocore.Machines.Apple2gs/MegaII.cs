@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Chips;
 
 namespace Retrocore.Machines.Apple2gs;
 
@@ -23,21 +24,42 @@ namespace Retrocore.Machines.Apple2gs;
 ///   access"].
 ///  </para>
 ///  <para>
-///   Not modeled yet, and reading 0: the keyboard and mouse (<c>$C000</c>'s data, <c>$C010</c>,
-///   <c>$C024</c>-<c>$C027</c>), the clock (<c>$C033</c>, <c>$C034</c>), the VGC's and the Mega II's interrupts
-///   (<c>$C023</c>, <c>$C032</c>, <c>$C041</c>, <c>$C046</c>, <c>$C047</c>), the disk port, the serial ports, the
-///   sound chip, the game port, the test-mode registers and the slots. What a read nothing answers sees on the slow
-///   side is the video's fetch on a IIe; it reads 0 until the video is modeled.
+///   Its own interrupts, enabled in <c>$C041</c>, are at the start of vertical blanking and every 0.26667 second [2 ch.
+///   8], which this model takes to be every 16th blanking. Either sets its bit in <c>$C046</c> whether or not it is
+///   enabled, and requests the interrupt while both are set. A reset is taken to clear all of them.
+///  </para>
+///  <para>
+///   The registers of the other chips on the slow side are reached through it: the <see cref="Adb"/>'s and the
+///   <see cref="Vgc"/>'s.
+///  </para>
+///  <para>
+///   The built-in disk port's <see cref="Iwm"/> answers <c>$C0E0</c>-<c>$C0EF</c>, with no drive on it yet, while
+///   the Slot register leaves slot 6 to it [1 ch. 8, Table 8-2], and the
+///   Disk Interface register, <c>$C031</c>, keeps its two bits [1 ch. 7, Table 7-2].
+///  </para>
+///  <para>
+///   Not modeled yet, and reading 0: the serial ports, the sound chip, the game port, the Mega II's own mouse, which
+///   the machine does not use, the test-mode registers and the slots. What a read nothing answers sees on the slow side
+///   is the video's fetch on a IIe; it reads 0 until the video is modeled.
 ///  </para>
 /// </remarks>
 public sealed class MegaII
 {
     private const ushort LanguageCardStart = 0xD000;
+    private const byte QuarterSecond = 0x10;
+    private const byte Blanking = 0x08;
+    private const int BlankingsPerQuarterSecond = 16;
+
+    // The IWM's clock is 7.16 MHz, half the machine's.
+    private const int ClocksPerIwmClock = 2;
     private readonly Apple2gsClock _clock;
     private readonly byte[] _ram = new byte[0x2_0000];
     private bool _prewrite;
     private bool _internalC8;
     private bool _romBank;
+    private byte _interruptEnables;
+    private byte _interruptFlags;
+    private ulong _blankings;
 
     /// <summary>
     ///  Creates the Mega II as a reset leaves it.
@@ -86,10 +108,31 @@ public sealed class MegaII
     public byte SlotSelect { get; private set; }
 
     /// <summary>
-    ///  Gets the text color register, <c>$C022</c>: the text's color in the high four bits, the background's in the
-    ///  low four.
+    ///  Gets the ADB GLU: the keyboard, mouse and Apple Desktop Bus registers.
     /// </summary>
-    public byte TextColor { get; private set; }
+    public AdbGlu Adb { get; } = new();
+
+    /// <summary>
+    ///  Gets the Video Graphics Controller's registers, and the real-time clock on them.
+    /// </summary>
+    public Vgc Vgc { get; } = new();
+
+    /// <summary>
+    ///  Gets the disk port's controller.
+    /// </summary>
+    public Iwm Iwm { get; } = new();
+
+    /// <summary>
+    ///  Gets the Disk Interface register, <c>$C031</c>: in bit 7 the head, and in bit 6 whether the disk port is for
+    ///  3.5 drives.
+    /// </summary>
+    public byte DiskInterface { get; private set; }
+
+    /// <summary>
+    ///  Gets whether any chip requests an interrupt.
+    /// </summary>
+    public bool InterruptRequest =>
+        (_interruptFlags & _interruptEnables) != 0 || Vgc.InterruptRequest || Adb.InterruptRequest;
 
     /// <summary>
     ///  Gets the speaker's toggle state.
@@ -131,6 +174,23 @@ public sealed class MegaII
         _prewrite = false;
         _internalC8 = false;
         _romBank = false;
+        _interruptEnables = 0;
+        _interruptFlags = 0;
+        Adb.Reset();
+        Vgc.Reset();
+        Iwm.Reset();
+        DiskInterface = 0;
+    }
+
+    /// <summary>
+    ///  Follows the time: sets the interrupts that have come due.
+    /// </summary>
+    internal void Update()
+    {
+        if (_blankings == _clock.Blankings) { return; }
+        _blankings = _clock.Blankings;
+        _interruptFlags |= Blanking;
+        if (_blankings % BlankingsPerQuarterSecond == 0) { _interruptFlags |= QuarterSecond; }
     }
 
     /// <summary>
@@ -212,6 +272,7 @@ public sealed class MegaII
     /// <returns>The value.</returns>
     internal byte Peek(ushort address) => address switch
     {
+        <= 0xC010 or (>= 0xC024 and <= 0xC027) => Adb.Peek(address),
         0xC011 => Flag(LanguageCardBank2),
         0xC012 => Flag(LanguageCardRead),
         0xC013 => Flag(Has(Apple2Switches.RamRead)),
@@ -229,11 +290,14 @@ public sealed class MegaII
         0xC01D => Flag(Has(Apple2Switches.HiRes)),
         0xC01E => Flag(Has(Apple2Switches.AlternateCharacters)),
         0xC01F => Flag(Has(Apple2Switches.Column80)),
-        0xC022 => TextColor,
+        0xC022 or 0xC023 or 0xC033 or 0xC034 => Vgc.Peek(address),
         0xC029 => NewVideo,
         0xC02D => SlotSelect,
         0xC02E => (byte)(_clock.VerticalCounter >> 1),
         0xC02F => (byte)((_clock.VerticalCounter << 7) | _clock.HorizontalCounter),
+        0xC031 => DiskInterface,
+        0xC041 => _interruptEnables,
+        0xC046 => InterruptFlags,
         0xC068 => State,
         _ => 0
     };
@@ -245,7 +309,13 @@ public sealed class MegaII
     /// <returns>The value.</returns>
     internal byte Read(ushort address)
     {
-        byte value = Peek(address);
+        byte value = address switch
+        {
+            <= 0xC010 or (>= 0xC024 and <= 0xC027) => Adb.Read(address),
+            >= 0xC0E0 and <= 0xC0EF when IsDiskPort => Iwm.Read(address & 0x0F, _clock.Now / ClocksPerIwmClock),
+            _ => Peek(address)
+        };
+
         Access(address, write: false);
         return value;
     }
@@ -259,11 +329,33 @@ public sealed class MegaII
     {
         switch (address)
         {
-            case 0xC022: TextColor = value; break;
+            case >= 0xC010 and <= 0xC01F: Adb.ClearStrobe(); break;
+            case (>= 0xC021 and <= 0xC023) or (>= 0xC032 and <= 0xC034): Vgc.Write(address, value); break;
+            case 0xC026: Adb.WriteCommand(value); break;
+            case 0xC027: Adb.WriteStatus(value); break;
             case 0xC029: NewVideo = value; break;
             case 0xC02D: SlotSelect = value; break;
+            case 0xC031: DiskInterface = (byte)(value & 0xC0); break;
+            case 0xC041: _interruptEnables = (byte)(value & (QuarterSecond | Blanking)); break;
             case 0xC068: SetState(value); break;
+            case >= 0xC0E0 and <= 0xC0EF:
+                if (IsDiskPort) { Iwm.Write(address & 0x0F, value, _clock.Now / ClocksPerIwmClock); }
+                break;
             default: Access(address, write: true); break;
+        }
+    }
+
+    private bool IsDiskPort => (SlotSelect & (1 << 6)) == 0;
+
+    // Bits 7, 6, 2 and 1 are the Mega II's own mouse's [2 App. E], which the machine does not use.
+    private byte InterruptFlags
+    {
+        get
+        {
+            int flags = _interruptFlags;
+            if (!Has(Apple2Switches.DoubleHiRes)) { flags |= 0x20; }
+            if (InterruptRequest) { flags |= 0x01; }
+            return (byte)flags;
         }
     }
 
@@ -309,6 +401,9 @@ public sealed class MegaII
                 break;
             case 0xC030:
                 Speaker = !Speaker;
+                break;
+            case 0xC047:
+                _interruptFlags = 0;
                 break;
             case 0xC050 or 0xC051:
                 Set(Apple2Switches.Text, odd);

@@ -99,6 +99,11 @@ public sealed class Apple2gsClock
     public bool IsVerticalBlanking => Line >= BlankingLine;
 
     /// <summary>
+    ///  Gets how many times vertical blanking has started.
+    /// </summary>
+    public ulong Blankings { get; private set; }
+
+    /// <summary>
     ///  Moves on by some periods.
     /// </summary>
     /// <param name="periods">The periods.</param>
@@ -132,6 +137,7 @@ public sealed class Apple2gsClock
         {
             LineCycle = 0;
             if (++Line == LinesPerFrame) { Line = 0; }
+            else if (Line == BlankingLine) { Blankings++; }
         }
 
         CycleEnd += LineCycle == CyclesPerLine - 1 ? LongCyclePeriods : (uint)SlowCyclePeriods;

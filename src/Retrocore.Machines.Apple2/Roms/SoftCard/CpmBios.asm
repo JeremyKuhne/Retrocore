@@ -14,8 +14,8 @@
 ;; - CpmBiosDisk.asm: the disks, Digital Research's sector blocking and deblocking with 256-byte sectors.
 ;; - CpmBiosColdBoot.asm: the cold boot, whose memory the disk routines' variables and buffers take over afterwards.
 ;;
-;; <LoadSystem> reads the BIOS from track 2 (the disk driver's sectors 1 to 6) into the Apple's $BA00, the Z80's
-;; $AA00. Microsoft's source is not published; the code is worked out from the disks, with names from the manual
+;; <CpmLoader:LoadSystem> reads the BIOS from track 2 (the disk driver's sectors 1 to 6) into the Apple's $BA00, the
+;; Z80's $AA00. Microsoft's source is not published; the code is worked out from the disks, with names from the manual
 ;; (SOFTCARD80), and from Digital Research's sources (DRICPM22) for the jump table and the deblocking.
 ;; docs/conversions/SoftCard.md has the decisions.
 ;;
@@ -92,13 +92,16 @@ TextBase = $F028
 InverseMask = $F032
 
 ;; The 6502's A for a subroutine, and after it.
-AppleA = $F045
+;; Also: ACC (A2RM78, A2RM79)
+SavedA = $F045
 
 ;; The 6502's X for a subroutine, and after it.
-AppleX = $F046
+;; Also: XREG (A2RM78, A2RM79)
+SavedX = $F046
 
 ;; The 6502's Y for a subroutine, and after it. The manual's table (SOFTCARD80, page 2-24) swaps X and Y.
-AppleY = $F047
+;; Also: YREG (A2RM78, A2RM79)
+SavedY = $F047
 
 ;; The Apple's page zero, as the high byte of the Z80's address.
 APPLE_PAGE_ZERO = $F0
@@ -112,6 +115,7 @@ INVERSE_MASK = $3F
 ; The Monitor's routines the BIOS has the 6502 call, at the 6502's addresses.
 
 ;; <Monitor:BaseAddress>: sets the line's address for row A.
+;; Also: BASCALC (A2RM78, A2RM79)
 BaseAddress = $FBC1
 
 ;; <Monitor:AdvanceCursor>: moves the cursor right.
@@ -148,7 +152,8 @@ LF = $0A
 ;; CP/M's end of file, Control-Z.
 END_OF_FILE = $1A
 
-; Opcodes written as bytes, whose operand is the instruction after, which so is skipped or changed.
+; Opcodes written as bytes: two whose operand is the instruction after, which so is skipped, and three the BIOS stores
+; to make or change an instruction.
 
 ;; `LD BC,nn`: skips the two-byte instruction after it.
 LD_BC_WORD = $01
@@ -197,7 +202,8 @@ RECORD_SIZE = 128
 .scope Bios
 
 ;; The jump table the BDOS and programs call the BIOS through, three bytes to an entry, in the order CP/M 2.2 sets. The
-;; names after each are the CP/M manual's (CPM22OSM); each routine's `Also:` has Digital Research's own source's.
+;; names after each are the CP/M manual's (CPM22OSM); the `Also:` of each routine outside the table has the name
+;; Digital Research's source gives it.
 ;;
 ;; The cold boot's entry becomes a RET once it has run, and the last two entries are the routines themselves.
 JumpTable:

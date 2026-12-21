@@ -61,7 +61,7 @@ SaveRegisters = $FF4A
 
 .org $0A00
 
-; The low-level disk routines, DOS 3.3's, each group in a page of its own as their timing needs.
+; The low-level disk routines, DOS 3.3's, each group starting a page, which keeps their timed loops within one.
 .include "CpmDriverEquates.asm"
 .include "../Dos/PreNibble.asm"
 .include "../Dos/WriteSector.asm"

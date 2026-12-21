@@ -19,8 +19,8 @@
 .ifndef VERSION_220B
 ;; 1 for version 2.20B, 0 for 2.20, both of 1980.
 ;;
-;; 2.20B redefines keys for every console device rather than those of console input #1 only, clears the CCP's command on
-;; a warm boot, and no longer sends the terminal's code for normal characters before the sign-on.
+;; 2.20B redefines the keys of every console device, where 2.20 does only those its own keyboard routine reads, clears
+;; the CCP's command on a warm boot, and no longer sends the terminal's code for normal characters before the sign-on.
 VERSION_220B = 0
 .endif
 .assert VERSION_220B = 0 || VERSION_220B = 1, "VERSION_220B is 0 for CP/M 2.20 or 1 for 2.20B."
@@ -83,8 +83,9 @@ ReaderInput2Vector = LOW_MEMORY + $038C
 
 ;; Punch output #1. Takes the character in C.
 ;;
-;; The manual gives this one to PTP: and the next to UP1: and UP2: (SOFTCARD80, page 2-20). The BIOS, <Bios::Punch>, has
-;; them the other way round, which shows only when a program changes one: they start the same.
+;; The manual gives this one to PTP: and the next to UP1: and UP2:, where it misprints the next as reader input #2
+;; (SOFTCARD80, page 2-20). The BIOS, <Bios::Punch>, has them the other way round, which shows only when a program
+;; changes one: they start the same.
 PunchOutput1Vector = LOW_MEMORY + $038E
 
 ;; Punch output #2; see <PunchOutput1Vector>.

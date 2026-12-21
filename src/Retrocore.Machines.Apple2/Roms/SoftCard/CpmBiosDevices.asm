@@ -4,8 +4,9 @@
 ;; A character's way out has three steps. The IOBYTE picks the device, whose routine is behind a vector in the I/O
 ;; Configuration Block (CpmLayout.asm), so that a program or CONFIGIO can put its own there. For the console the BIOS
 ;; first translates terminal codes: programs send the codes of one terminal, those of the software screen function
-;; table, and the device gets those of another, the hardware table's. The vectors start at the drivers here: the
-;; keyboard and the 40-column screen, through the Monitor, and Apple's three kinds of interface card.
+;; table, and the device gets those of another, the hardware table's. The drivers here are those the vectors lead to on
+;; the disk: the keyboard and the 40-column screen, through the Monitor, and Apple's three kinds of interface card. A
+;; terminal's driver in the block (CpmConfiguration.asm) comes before the console's.
 ;;
 ;; The cold boot fits the drivers to the cards it finds, by changing the jumps in <Bios::KeyboardInput>,
 ;; <Bios::ScreenOutput>, <Bios::PrinterOutput>, <Bios::PunchOutput> and <Bios::ReaderInput>.
@@ -40,12 +41,12 @@
 
 ;; Reads a character and redefines it by <KeyTable>.
 ;;
-;; In 2.20 this is the start of console input #1, so only the keyboard's keys, or slot 3's terminal's, are redefined. In
-;; 2.20B it is the BIOS's CONIN and reads through <ConsoleInput>, so every console device's are. 2.20B's own copy of the
-;; vectors, <DefaultVectors>, still names this routine for the console input, which would call itself for ever; the
-;; disk's block names <KeyboardInput>, so the copy is not used.
+;; In 2.20 this is behind the vectors of both console inputs, so only the keyboard's keys, or slot 3's terminal's, are
+;; redefined. In 2.20B it is the BIOS's CONIN and reads through <ConsoleInput>, so every console device's are. 2.20B's
+;; own copy of the vectors, <DefaultVectors>, still names this routine for the console input, which would call itself
+;; for ever; the disk's block names <KeyboardInput>, so the copy is not used.
 ;; Out: A = the character
-;; Uses: BC, HL
+;; Uses: BC, DE, HL
 .proc RedefinedInput
     .assert * = BIOS_REDEFINED_INPUT, "The I/O Configuration Block has RedefinedInput's address."
     .if VERSION_220B
@@ -102,7 +103,7 @@
 ;; Has the 6502 call a subroutine, and waits until it returns.
 ;;
 ;; The write to the card's switch stops the Z80 and lets the 6502 run, from the store that last stopped it in
-;; <Configuration::SwitchCode>. The 6502's registers are in <AppleA>, <AppleX> and <AppleY>, before and after. The cold
+;; <Configuration::SwitchCode>. The 6502's registers are in <SavedA>, <SavedX> and <SavedY>, before and after. The cold
 ;; boot sets the switch's address.
 ;; In: HL = the subroutine's address, as the 6502 sees it
 ;; Keeps: AF, BC, DE, HL
@@ -433,7 +434,7 @@
     ld a,[CharacterUnderCursor]
     ld [hl],a
     call ScreenFunction
-    ld hl,[TextBase]           ; the 6502's address, $0400-$07FF
+    ld hl,[TextBase]                ; the 6502's address, $0400-$07FF
     ld a,[CursorColumn]
     ld e,a
     ld d,APPLE_PAGE_ZERO            ; makes it the Z80's
@@ -489,7 +490,7 @@
 
     ;; Has the Monitor print A.
     Print:
-    ld [AppleA],a
+    ld [SavedA],a
     ld hl,ScreenOut
     jr SerialOutput::Call
 
@@ -518,11 +519,11 @@
     xor a
     ld l,a
     ld h,a
-    ld [CursorColumn],hl       ; the column and the row
+    ld [CursorColumn],hl            ; the column and the row
 
     ;; Has the Monitor work out the address of line A.
     SetLine:
-    ld [AppleA],a
+    ld [SavedA],a
     ld hl,BaseAddress
     ret
 
@@ -622,7 +623,7 @@ ScreenFunctions:
 ;; Keeps: BC, DE
 .proc PrepareSerialOutput
     ld a,c
-    ld [AppleA],a
+    ld [SavedA],a
     ; Falls into SelectSerialCard.
 .endproc
 
@@ -643,11 +644,11 @@ ScreenFunctions:
 
     call CardSwitches               ; A = the slot times 16
     ld [SerialSlotTimes16],a
-    ld [AppleY],a
+    ld [SavedY],a
     ld a,[ExpansionRomOff]
     call SlotRomAddress
     sub IO_OFFSET
-    ld [AppleX],a
+    ld [SavedX],a
     ld a,[hl]                       ; an access to $Cn00 turns on the card's expansion ROM
     ret
 .endproc

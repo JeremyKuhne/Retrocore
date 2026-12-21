@@ -22,8 +22,8 @@ The sources were written in the maintained style, so there is no earlier version
 - **SOFTCARD80**: the SoftCard manual's Volume I ([Bibliography](../Bibliography.md)). Its Part II, "Software and
   Hardware Details", documents the address translation, the I/O Configuration Block, the vectors, the terminal function
   tables and how a program calls the 6502.
-- **DRICPM22**: Digital Research's CP/M 2.2 sources. The jump table's and the disk parameters' names are the skeletal
-  BIOS's, and the sector blocking is its `deblock.asm` with 256-byte sectors.
+- **DRICPM22**: Digital Research's CP/M 2.2 sources. The names of the entries' routines, in small letters, and of
+  the disk parameters are the skeletal BIOS's, and the sector blocking is its `deblock.asm` with 256-byte sectors.
 - **CPM22OSM**: the CP/M manual, for the entries' names in capitals, which the jump table's comments give,
   and their contracts.
 - **DOS33**, **DOS31**: Apple's DOS listings, for the names of the code CP/M's disk driver shares with DOS 3.3's RWTS.

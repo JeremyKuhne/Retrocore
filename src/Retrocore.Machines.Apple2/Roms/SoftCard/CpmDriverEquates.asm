@@ -32,7 +32,7 @@ CurrentTrack = $0478
 ;; Also: MONTIMEL (DOS33, DOS31)
 MotorTime = SavedX
 
-;; The high byte of the motor's count at <MotorTime>, which is 0 once a write has waited for the motor.
+;; The high byte of the motor's count at <MotorTime>. A write that turned the motor on waits for it to reach 0.
 ;; Also: MONTIMEH (DOS33, DOS31)
 MotorTimeHigh = SavedY
 

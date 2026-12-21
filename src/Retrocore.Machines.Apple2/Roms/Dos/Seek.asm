@@ -2,10 +2,10 @@
 ;; DOS 3.3 and 3.2 RWTS: moving the head
 ;;
 ;; <DiskII::MoveHead> steps the head from half-track to half-track, speeding up and slowing down with the
-;; <DiskII::OnTimes> and <DiskII::OffTimes> delays (MsWait.asm). In DOS 3.3 it calls `DiskII::SetPhase` to turn the
-;; stepper's phases on and off, and turns the last one off when it arrives; DOS 3.2's turns the phases on and off
-;; itself and leaves the last one on, for <SeekHalfTrack> to turn off before the next seek. At $B9A0-$B9FC where DOS
-;; 3.3 runs ($BA1E-$BA7E in DOS 3.2). docs/DiskII.md explains the stepper motor.
+;; <DiskII::OnTimes> and <DiskII::OffTimes> delays (MsWait.asm; CP/M's are in SoftCard/CpmRwts.asm). In DOS 3.3 it calls
+;; `DiskII::SetPhase` to turn the stepper's phases on and off, and turns the last one off when it arrives; DOS 3.2's
+;; turns the phases on and off itself and leaves the last one on, for <SeekHalfTrack> to turn off before the next seek.
+;; At $B9A0-$B9FC where DOS 3.3 runs ($BA1E-$BA7E in DOS 3.2). docs/DiskII.md explains the stepper motor.
 ;;
 ;; The two versions' head movers differ in places, which <DOS32> chooses; SetPhase is DOS 3.3's alone.
 

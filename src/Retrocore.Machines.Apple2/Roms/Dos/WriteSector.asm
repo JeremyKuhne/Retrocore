@@ -182,6 +182,11 @@
     rts
 .endproc
 
+.if .defined(SOFTCARD)
+    ; The SoftCard's CP/M has a byte between the two routines, which nothing reaches.
+    nop
+.endif
+
 ;; Writes the nibble in A to the disk, after a delay that keeps the stores 32 cycles apart.
 ;;
 ;; From the JSR to the store takes 15 cycles here, 13 at <WriteNibble::KeepCarry> and 6 at <WriteNibble::Now>; the store

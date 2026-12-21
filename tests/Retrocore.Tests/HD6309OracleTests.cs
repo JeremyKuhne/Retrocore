@@ -48,7 +48,9 @@ public sealed class HD6309OracleTests
         generator.Cases.Should().BeGreaterThan(5000);
         differences.Should().BeEmpty(string.Join(
             '\n',
-            differences.OrderBy(entry => entry.Key).Select(entry => $"{entry.Key} x{entry.Value.Count}: {entry.Value[0]}")));
+            differences
+                .OrderBy(entry => entry.Key)
+                .Select(entry => $"{entry.Key} x{entry.Value.Count}: {entry.Value[0]}")));
     }
 
     private static void Compare(
@@ -93,7 +95,8 @@ public sealed class HD6309OracleTests
                 int length = generator.Image[lastPc] is 0x10 or 0x11 ? 2 : 1;
                 string key = Convert.ToHexString(generator.Image, lastPc, length);
                 if (!differences.TryGetValue(key, out List<string>? list)) { differences[key] = list = []; }
-                list.Add($"{Convert.ToHexString(generator.Image, lastPc, 6)} after {last}\n    MAME {expected}\n    ours {actual}");
+                string bytes = Convert.ToHexString(generator.Image, lastPc, 6);
+                list.Add($"{bytes} after {last}\n    MAME {expected}\n    ours {actual}");
             }
 
             last = Describe(cpu.Registers);
@@ -270,7 +273,8 @@ public sealed class HD6309OracleTests
 
     private static string FindTool(string name)
     {
-        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        for (; directory is not null; directory = directory.Parent)
         {
             string path = Path.Join(directory.FullName, "tools", name);
             if (File.Exists(path)) { return path; }

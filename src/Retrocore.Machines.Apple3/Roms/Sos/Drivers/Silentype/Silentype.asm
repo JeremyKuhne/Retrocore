@@ -92,14 +92,7 @@ M010:
 ; SOS: the kernel's calls and error codes, and the request block in zero page.
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; Allocates system internal resources: A = the table's length, X/Y = its address.
-ALLOCSIR = $1913
-
-;; Releases system internal resources: A = the table's length, X/Y = its address.
-DEALCSIR = $1916
-
-;; Returns an error from the SOS call: A = the error code. It doesn't return.
-SYSERR = $1928
+.include "../../SosEntries.asm"
 
 XREQCODE = $20                          ;; the request code is invalid
 XCTLCODE = $21                          ;; the control or status code is invalid

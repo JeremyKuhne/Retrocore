@@ -141,9 +141,7 @@ FFDELAY:
 ; SOS calls, errors and hardware
 ; ---------------------------------------------------------------------------------------------------------------------
 
-ALLOCSIR = $1913                    ;; SOS's call that claims interrupt resources for a driver
-DEALCSIR = $1916                    ;; SOS's call that gives interrupt resources back
-SYSERR = $1928                      ;; SOS's call that ends a request with the error code in A; it does not return
+.include "../../SosEntries.asm"
 
 XREQCODE = $20                      ;; error: the request code is not one the driver takes
 XCTLCODE = $21                      ;; error: the control or status code is not one the driver takes

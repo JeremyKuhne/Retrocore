@@ -74,8 +74,7 @@ SCRNMODE = $1906
 ;; for 32K.
 GRSIZE = $1907
 
-;; Returns an error to the caller of the request: A = the error code. It does not return here.
-SYSERR = $1928
+.include "../../SosEntries.asm"
 
 ;; The X-bytes of the driver's zero page ($1800): extended addressing through a pointer at $18xx uses the byte at
 ;; SXPAGE plus the pointer's address plus 1.

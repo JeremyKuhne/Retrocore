@@ -82,14 +82,7 @@ M010:
 ; SOS: the kernel's calls, error codes and the request block.
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; Allocates system internal resources: A = the table's length, X/Y = its address; carry = set on failure.
-ALLOCSIR = $1913
-
-;; Selects a slot's $C800 expansion ROM, A = the slot, or deselects it with A = 0; carry = set on failure.
-SELC800 = $1922
-
-;; Returns an error from the SOS call: A = the error code. It doesn't return.
-SYSERR = $1928
+.include "../../SosEntries.asm"
 
 ;; SOS's extend page: the extension byte of the pointer at zero-page address n is at SXPAGE+n+1.
 SXPAGE = $1400

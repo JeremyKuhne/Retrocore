@@ -11,10 +11,7 @@ SUSPFLSH = $1902
 ;; second page, bit 1 set for 80 columns and bit 0 set for color.
 SCRNMODE = $1906
 
-ALLOCSIR = $1913                    ;; claims system interrupt resources for the driver
-DEALCSIR = $1916                    ;; releases system interrupt resources
-QUEEVENT = $191F                    ;; queues an event for the interpreter
-SYSERR = $1928                      ;; ends the request with the error code in A; it does not return
+.include "../../SosEntries.asm"
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; SOS error codes

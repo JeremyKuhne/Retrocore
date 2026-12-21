@@ -3,7 +3,7 @@
 ;;
 ;; What the driver adds to DOS 3.3's nibble routines: the delay and the tables, which are DOS's (Dos/MsWait.asm) but for
 ;; one change to the delay and where they lie; <Rwts>, DOS's RWTS (Dos/Rwts1.asm, Rwts2.asm) made smaller; and
-;; <LoadSystem>, which reads CP/M itself. The Z80 calls <LoadSystem> at $0E00 and the RWTS at
+;; <LoadSystem>, which reads CP/M itself. The Z80 calls <LoadSystem> through $0E00 and the RWTS at
 ;; $0E03, through <TransferSector>.
 ;;
 ;; Against DOS's, this RWTS takes its request from a fixed block, <Request>, rather than from an IOB and a DCT through

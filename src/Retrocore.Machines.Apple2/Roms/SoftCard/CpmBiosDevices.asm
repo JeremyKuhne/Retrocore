@@ -6,7 +6,7 @@
 ;; first translates terminal codes: programs send the codes of one terminal, those of the software screen function
 ;; table, and the device gets those of another, the hardware table's. The drivers here are those the vectors lead to on
 ;; the disk: the keyboard and the 40-column screen, through the Monitor, and Apple's three kinds of interface card. A
-;; terminal's driver in the block (CpmConfiguration.asm) comes before the console's.
+;; terminal's driver in the block (CpmConfiguration.asm) runs first, and goes on to these.
 ;;
 ;; The cold boot fits the drivers to the cards it finds, by changing the jumps in <Bios::KeyboardInput>,
 ;; <Bios::ScreenOutput>, <Bios::PrinterOutput>, <Bios::PunchOutput> and <Bios::ReaderInput>.

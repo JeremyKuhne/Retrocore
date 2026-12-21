@@ -202,8 +202,8 @@ RECORD_SIZE = 128
 .scope Bios
 
 ;; The jump table the BDOS and programs call the BIOS through, three bytes to an entry, in the order CP/M 2.2 sets. The
-;; names after each are the CP/M manual's (CPM22OSM); the `Also:` of each routine outside the table has the name
-;; Digital Research's source gives it.
+;; names after each are the CP/M manual's (CPM22OSM); Digital Research's source's are in the routines' `Also:`
+;; sections. LISTST and SECTRAN are in the table itself.
 ;;
 ;; The cold boot's entry becomes a RET once it has run, and the last two entries are the routines themselves.
 JumpTable:

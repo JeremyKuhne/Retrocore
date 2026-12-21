@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Apple2gs;
+
 namespace Retrocore.Tests;
 
 /// <summary>
@@ -21,6 +23,24 @@ internal static class Apple2gsRoms
     /// </summary>
     public static string Directory => Environment.GetEnvironmentVariable("RETROCORE_IIGS_ROMS")
         ?? Path.Join(ExternalTestData.Root, "apple2gs-roms", "extract");
+
+    /// <summary>
+    ///  Loads a machine's ROM, or ends the test inconclusive without it.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    /// <returns>The image, its lowest bank first.</returns>
+    public static byte[] LoadOrSkip(Apple2gsRomVersion version)
+    {
+        if (version != Apple2gsRomVersion.Rom03)
+        {
+            return LoadOrSkip(version == Apple2gsRomVersion.Rom01 ? Rom01 : "apple2gsr0/342-0077-a");
+        }
+
+        // The second chip's dump has its two banks the other way about: the vectors are at the end of its first half.
+        byte[] low = LoadOrSkip("apple2gs/341-0728");
+        byte[] high = LoadOrSkip("apple2gs/341-0748");
+        return [.. low, .. high.AsSpan(0x1_0000), .. high.AsSpan(0, 0x1_0000)];
+    }
 
     /// <summary>
     ///  Loads a ROM, or ends the test inconclusive without it.

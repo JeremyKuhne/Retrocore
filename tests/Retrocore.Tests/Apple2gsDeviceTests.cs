@@ -1,0 +1,417 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Apple2gs;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Apple IIgs's registers for the keyboard, the interrupts and the clock, and the interrupts through the
+///  processor, as the documents numbered in <c>docs/backlog/AppleIIgs.md</c> give them.
+/// </summary>
+[TestClass]
+public class Apple2gsDeviceTests
+{
+    private const uint AdbData = 0xC026;
+    private const uint AdbStatus = 0xC027;
+
+    // The program starts at $FF00 with the interrupt handler at $FF40, both in every bank's language card area.
+    private static byte[] Rom(ReadOnlySpan<byte> program, ReadOnlySpan<byte> handler)
+    {
+        byte[] rom = new byte[0x2_0000];
+        program.CopyTo(rom.AsSpan(0x1_FF00));
+        handler.CopyTo(rom.AsSpan(0x1_FF40));
+        rom[0x1_FFFC] = 0x00;
+        rom[0x1_FFFD] = 0xFF;
+        rom[0x1_FFFE] = 0x40;
+        rom[0x1_FFFF] = 0xFF;
+        return rom;
+    }
+
+    // A machine that does nothing but wait.
+    private static Apple2gsMachine Machine() => new(Apple2gsRomVersion.Rom01, Rom([0x4C, 0x00, 0xFF], []));
+
+    // A machine that enables an interrupt in a register and counts its interrupts at $10, clearing each.
+    private static Apple2gsMachine Counting(ushort enable, byte value, ushort clear) => new(
+        Apple2gsRomVersion.Rom01,
+        Rom(
+            [0x64, 0x10, 0xA9, value, 0x8D, (byte)enable, (byte)(enable >> 8), 0x58, 0x4C, 0x08, 0xFF],
+            [0xE6, 0x10, 0x9C, (byte)clear, (byte)(clear >> 8), 0x40]));
+
+    private static void Run(Apple2gsMachine machine, double seconds)
+    {
+        ulong end = machine.Bus.Clock.Now + (ulong)(seconds * 157_500_000 / 11);
+        while (machine.Bus.Clock.Now < end) { machine.StepCycle(); }
+    }
+
+    private static byte Read(Apple2gsMachine machine, uint address)
+    {
+        machine.Bus.Read(address, Cpu.W65C816.W65C816BusAccess.Data, out byte value);
+        return value;
+    }
+
+    private static void Write(Apple2gsMachine machine, uint address, byte value) =>
+        machine.Bus.Write(address, Cpu.W65C816.W65C816BusAccess.Data, value);
+
+    // Gives the microcontroller a command and returns its answer.
+    private static byte[] Command(Apple2gsMachine machine, params byte[] bytes)
+    {
+        foreach (byte value in bytes)
+        {
+            Write(machine, AdbData, value);
+            for (int i = 0; (Read(machine, AdbStatus) & 0x01) != 0; i++)
+            {
+                i.Should().BeLessThan(10_000, "the microcontroller takes the byte");
+                machine.StepCycle();
+            }
+        }
+
+        List<byte> answer = [];
+        for (int quiet = 0; quiet < 2_000; quiet++)
+        {
+            machine.StepCycle();
+            if ((Read(machine, AdbStatus) & 0x20) == 0) { continue; }
+            answer.Add(Read(machine, AdbData));
+            quiet = 0;
+        }
+
+        return [.. answer];
+    }
+
+    /// <summary>
+    ///  A key sets the strobe at <c>$C000</c> until <c>$C010</c> is read, and the status register's own flag until the
+    ///  key or the status is read [1 ch. 6, Table 6-7].
+    /// </summary>
+    [TestMethod]
+    public void AKeySetsTheStrobeAndTheFlag()
+    {
+        AdbGlu glu = new();
+        glu.SendKey((byte)'A');
+        glu.Peek(0xC000).Should().Be(0xC1);
+        glu.Status.Should().Be(0x08);
+        glu.Read(0xC000).Should().Be(0xC1);
+        glu.Status.Should().Be(0);
+        glu.KeyWaiting.Should().BeTrue();
+
+        glu.AnyKeyDown = true;
+        glu.Read(0xC010).Should().Be(0xC1);
+        glu.Read(0xC000).Should().Be(0x41);
+
+        glu.SendKey((byte)'B');
+        glu.Read(0xC027).Should().Be(0x08);
+        glu.Read(0xC027).Should().Be(0);
+        glu.Read(0xC000).Should().Be(0xC2);
+    }
+
+    /// <summary>
+    ///  The mouse register gives two bytes, with the status register telling which is next, and is empty after both.
+    /// </summary>
+    [TestMethod]
+    public void TheMouseRegisterGivesTwoBytes()
+    {
+        AdbGlu glu = new();
+        glu.SendMouse(0x81, 0x02);
+        glu.Status.Should().Be(0x80);
+        glu.Read(0xC024).Should().Be(0x81);
+        glu.Status.Should().Be(0x82);
+        glu.Read(0xC024).Should().Be(0x02);
+        glu.Status.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The command and data registers each have a full flag, and only the status register's enables can be written.
+    /// </summary>
+    [TestMethod]
+    public void CommandAndDataHaveFullFlags()
+    {
+        AdbGlu glu = new();
+        glu.WriteCommand(0x0D);
+        glu.Status.Should().Be(0x01);
+        glu.TakeCommand().Should().Be(0x0D);
+        glu.SendData(0x55);
+        glu.Status.Should().Be(0x20);
+        glu.Peek(0xC026).Should().Be(0x55);
+        glu.DataFull.Should().BeTrue("looking changes nothing");
+        glu.Read(0xC026).Should().Be(0x55);
+        glu.DataFull.Should().BeFalse();
+        glu.WriteStatus(0xFF);
+        glu.Status.Should().Be(0x54);
+    }
+
+    /// <summary>
+    ///  Each full register requests an interrupt only while its own enable is set.
+    /// </summary>
+    /// <param name="enable">The enable's bit.</param>
+    [TestMethod]
+    [DataRow((byte)0x40)]
+    [DataRow((byte)0x10)]
+    [DataRow((byte)0x04)]
+    public void AFullRegisterInterruptsWhenEnabled(byte enable)
+    {
+        AdbGlu glu = new();
+        glu.SendMouse(0, 0);
+        glu.SendData(0);
+        glu.SendKey(0);
+        glu.InterruptRequest.Should().BeFalse();
+        glu.WriteStatus(enable);
+        glu.InterruptRequest.Should().BeTrue();
+        switch (enable)
+        {
+            case 0x40: glu.Read(0xC024); glu.Read(0xC024); break;
+            case 0x10: glu.Read(0xC026); break;
+            default: glu.Read(0xC000); break;
+        }
+
+        glu.InterruptRequest.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Typed keys reach <c>$C000</c> one at a time, each once the last is taken.
+    /// </summary>
+    [TestMethod]
+    public void TypedKeysWaitForTheLast()
+    {
+        Apple2gsMachine machine = Machine();
+        machine.QueueKey((byte)'H');
+        machine.QueueKey((byte)'I');
+        Run(machine, 0.001);
+        Read(machine, 0xC000).Should().Be(0xC8);
+        Run(machine, 0.001);
+        Read(machine, 0xC000).Should().Be(0xC8);
+        Read(machine, 0xC010);
+        Run(machine, 0.001);
+        Read(machine, 0xC000).Should().Be(0xC9);
+    }
+
+    /// <summary>
+    ///  The microcontroller's own commands answer as [2 ch. 9] gives them.
+    /// </summary>
+    [TestMethod]
+    public void TheMicrocontrollerAnswersItsCommands()
+    {
+        Apple2gsMachine machine = Machine();
+
+        // Set and clear modes, then read them.
+        Command(machine, 0x04, 0x13).Should().BeEmpty();
+        Command(machine, 0x05, 0x02).Should().BeEmpty();
+        Command(machine, 0x0A).Should().Equal(0x11);
+
+        // Set and read the configuration.
+        Command(machine, 0x06, 0x32, 0x12, 0x24).Should().BeEmpty();
+        Command(machine, 0x0B).Should().Equal(0x32, 0x12, 0x24);
+
+        // Write and read its RAM.
+        Command(machine, 0x08, 0x51, 0xA5).Should().BeEmpty();
+        Command(machine, 0x09, 0x51, 0x00).Should().Equal(0xA5);
+
+        // Sync sets the modes and the configuration, and keeps the RAM.
+        Command(machine, 0x07, 0x01, 0x32, 0x00, 0x33).Should().BeEmpty();
+        Command(machine, 0x0A).Should().Equal(0x01);
+        Command(machine, 0x0B).Should().Equal(0x32, 0x00, 0x33);
+        Command(machine, 0x09, 0x51, 0x00).Should().Equal(0xA5);
+
+        // The character sets and the layouts: a count, then their numbers.
+        Command(machine, 0x0E).Should().Equal(8, 0, 1, 2, 3, 4, 5, 6, 7);
+        Command(machine, 0x0F).Should().Equal(10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
+
+        // Abort does nothing, and a device that is not there gives no data.
+        Command(machine, 0x01).Should().BeEmpty();
+        Command(machine, 0xF3).Should().Equal(0x80);
+    }
+
+    /// <summary>
+    ///  Its Reset System command resets the machine, which keeps its RAM.
+    /// </summary>
+    [TestMethod]
+    public void TheMicrocontrollerResetsTheMachine()
+    {
+        Apple2gsMachine machine = Machine();
+        Write(machine, 0x00_1234, 0x56);
+        Write(machine, 0xC041, 0x18);
+        Write(machine, AdbData, 0x10);
+        Run(machine, 0.001);
+        Read(machine, 0xC041).Should().Be(0);
+        Read(machine, 0x00_1234).Should().Be(0x56);
+    }
+
+    /// <summary>
+    ///  A reset in the middle of a command or an answer leaves the microcontroller ready for a new command.
+    /// </summary>
+    [TestMethod]
+    public void AResetGivesUpACommand()
+    {
+        Apple2gsMachine machine = Machine();
+        Command(machine, 0x06, 0x01).Should().BeEmpty();
+        machine.Reset();
+        Command(machine, 0x0A).Should().Equal(0x00);
+        Write(machine, AdbData, 0x0F);
+        Run(machine, 0.001);
+        machine.Reset();
+        Command(machine, 0x0A).Should().Equal(0x00);
+    }
+
+    /// <summary>
+    ///  The disk port's registers answer only while the Slot register leaves slot 6 to them [1 ch. 8, Table 8-2].
+    /// </summary>
+    [TestMethod]
+    public void TheDiskPortLeavesSlot6ToACard()
+    {
+        Apple2gsMachine machine = Machine();
+        Write(machine, 0xC02D, 0x40);
+        Read(machine, 0xC0E9);
+        Write(machine, 0xC0E1, 0);
+        machine.Bus.MegaII.Iwm.EnabledDrive.Should().Be(0);
+        machine.Bus.MegaII.Iwm.Phases.Should().Be(0);
+        Write(machine, 0xC02D, 0x00);
+        Read(machine, 0xC0E9);
+        Write(machine, 0xC0E1, 0);
+        machine.Bus.MegaII.Iwm.EnabledDrive.Should().Be(1);
+        machine.Bus.MegaII.Iwm.Phases.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  The Mega II interrupts at every blanking, and every 16th for the quarter second [2 ch. 8].
+    /// </summary>
+    /// <param name="enable">The enable's bit in <c>$C041</c>.</param>
+    /// <param name="blankings">The blankings between interrupts.</param>
+    [TestMethod]
+    [DataRow((byte)0x08, 1)]
+    [DataRow((byte)0x10, 16)]
+    public void TheMegaIIInterruptsAtBlankings(byte enable, int blankings)
+    {
+        Apple2gsMachine machine = Counting(0xC041, enable, 0xC047);
+        Run(machine, 0.6);
+        machine.Bus.Clock.Blankings.Should().BeInRange(35, 36);
+        Read(machine, 0x10).Should().Be((byte)(machine.Bus.Clock.Blankings / (ulong)blankings));
+    }
+
+    /// <summary>
+    ///  The Mega II's flags are set whether or not they are enabled, bit 0 tells of any request, and <c>$C047</c>
+    ///  clears them.
+    /// </summary>
+    [TestMethod]
+    public void TheMegaIIsFlagsNeedNoEnable()
+    {
+        Apple2gsMachine machine = Machine();
+        Run(machine, 0.3);
+        Read(machine, 0xC046).Should().Be(0x38);
+        machine.Bus.MegaII.InterruptRequest.Should().BeFalse();
+        Write(machine, 0xC041, 0xFF);
+        Read(machine, 0xC041).Should().Be(0x18);
+        Read(machine, 0xC046).Should().Be(0x39);
+        Write(machine, 0xC047, 0);
+        Read(machine, 0xC046).Should().Be(0x20);
+    }
+
+    /// <summary>
+    ///  The clock's one-second signal sets its bit in <c>$C023</c>, interrupts while enabled, and is cleared by a 0
+    ///  in <c>$C032</c> [1 ch. 4, Tables 4-1 and 4-2].
+    /// </summary>
+    [TestMethod]
+    public void TheClockInterruptsEverySecond()
+    {
+        Apple2gsMachine machine = Counting(0xC023, 0x04, 0xC032);
+        Run(machine, 2.1);
+        Read(machine, 0x10).Should().Be(2);
+        machine.Bus.MegaII.Vgc.RealTimeClock.Seconds.Should().Be(2);
+
+        Vgc vgc = new();
+        vgc.Second();
+        vgc.Interrupts.Should().Be(0x40);
+        vgc.Write(0xC023, 0xFF);
+        vgc.Interrupts.Should().Be(0xC6);
+        vgc.Write(0xC032, 0x40);
+        vgc.Interrupts.Should().Be(0xC6, "a 1 keeps the bit");
+        vgc.Write(0xC032, 0x00);
+        vgc.Interrupts.Should().Be(0x06);
+    }
+
+    /// <summary>
+    ///  Bytes pass to and from the clock chip through <c>$C033</c> and <c>$C034</c>, whose low four bits are the
+    ///  border's color [1 ch. 7, Table 7-16]; bit 5 keeps the chip enabled after a byte [2 App. E].
+    /// </summary>
+    [TestMethod]
+    public void TheClocksBytesPassThroughTheVgc()
+    {
+        Vgc vgc = new();
+
+        // Write the first byte of the seconds, then read it back: write is $01, read $81.
+        Send(0x01, last: false);
+        Send(0x5A, last: true);
+        vgc.RealTimeClock.Seconds.Should().Be(0x5A);
+        Send(0x81, last: false);
+        vgc.Write(0xC034, 0xE6);
+        vgc.Peek(0xC033).Should().Be(0x5A);
+        vgc.Peek(0xC034).Should().Be(0x66, "the transfer is over");
+        vgc.BorderColor.Should().Be(6);
+
+        // A last byte sent with bit 5 clear is taken before the chip is disabled.
+        vgc.Write(0xC034, 0x06);
+        Send(0x05, last: false);
+        vgc.Write(0xC033, 0x01);
+        vgc.Write(0xC034, 0x86);
+        vgc.RealTimeClock.Seconds.Should().Be(0x15A);
+        vgc.RealTimeClock.Enabled.Should().BeFalse();
+
+        void Send(byte value, bool last)
+        {
+            vgc.Write(0xC033, value);
+            vgc.Write(0xC034, 0xA6);
+            if (last) { vgc.Write(0xC034, 0x06); }
+        }
+    }
+
+    /// <summary>
+    ///  The colors read back where the registers have them, and <c>$C021</c> is write only [1 ch. 4].
+    /// </summary>
+    [TestMethod]
+    public void TheVgcKeepsTheColors()
+    {
+        Apple2gsMachine machine = Machine();
+        Write(machine, 0xC022, 0xF6);
+        Write(machine, 0xC034, 0x06);
+        Write(machine, 0xC021, 0x80);
+        Read(machine, 0xC022).Should().Be(0xF6);
+        Read(machine, 0xC034).Should().Be(0x06);
+        machine.Bus.MegaII.Vgc.Monochrome.Should().BeTrue();
+        Write(machine, 0xC031, 0xFF);
+        Read(machine, 0xC031).Should().Be(0xC0);
+    }
+
+    /// <summary>
+    ///  Each ROM passes its own tests, finds no disk and says so.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    [TestMethod]
+    [DataRow(Apple2gsRomVersion.Rom00)]
+    [DataRow(Apple2gsRomVersion.Rom01)]
+    [DataRow(Apple2gsRomVersion.Rom03)]
+    public void EachRomLooksForADisk(Apple2gsRomVersion version)
+    {
+        Apple2gsMachine machine = new(version, Apple2gsRoms.LoadOrSkip(version));
+        for (int i = 0; i < 40 && !Screen(machine).Contains("Check startup device!"); i++) { Run(machine, 0.25); }
+        Screen(machine).Should().Contain("Check startup device!");
+    }
+
+    // The 40-column text page, its rows in order.
+    private static string Screen(Apple2gsMachine machine)
+    {
+        const int Columns = 40;
+        const int Rows = 24;
+        char[] text = new char[Rows * (Columns + 1)];
+        for (int row = 0; row < Rows; row++)
+        {
+            int address = 0x400 + ((row & 7) * 0x80) + ((row >> 3) * Columns);
+            int start = row * (Columns + 1);
+            for (int column = 0; column < Columns; column++)
+            {
+                text[start + column] = (char)(machine.Bus.MegaII.Ram[address + column] & 0x7F);
+            }
+
+            text[start + Columns] = '\n';
+        }
+
+        return new(text);
+    }
+}

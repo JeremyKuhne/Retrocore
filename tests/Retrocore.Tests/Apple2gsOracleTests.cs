@@ -18,23 +18,24 @@ namespace Retrocore.Tests;
 ///   (<see cref="Apple2gsRoms"/>).
 ///  </para>
 ///  <para>
-///   The two are compared up to the ROM's first read of the keyboard microcontroller's data register, at
-///   <c>$FF8504</c>, since our machine has no microcontroller yet: some 43,000 instructions that switch the memory map,
-///   test the ROM and clear the banks. Only the addresses are compared. MAME starts with the stack pointer at
-///   <c>$01FF</c>, where the reset sequence's three stack cycles leave ours at <c>$01FC</c>, and reads <c>$80</c> from
-///   the Speed register after its reset, where the Hardware Reference's second chapter has it cleared.
+///   The two are compared up to where the ROM first looks for a drive on the disk port, at <c>$FF64E2</c>: MAME's
+///   machine has drives and ours none. That is some 630,000 instructions. Only the addresses are compared, and not
+///   those of the ROM's waits for the keyboard microcontroller, whose lengths follow its pace, or a block move's
+///   repeats, which MAME traces and we do not. MAME starts with the stack pointer at <c>$01FF</c>, where the reset
+///   sequence's three stack cycles leave ours at <c>$01FC</c>, and reads <c>$80</c> from the Speed register after its
+///   reset, where the Hardware Reference's second chapter has it cleared.
 ///  </para>
 /// </remarks>
 [TestClass]
 public class Apple2gsOracleTests
 {
-    private const uint FirstMicrocontrollerRead = 0xFF_8504;
+    private const uint FirstDriveCheck = 0xFF_64E2;
 
     private static string Mame => Environment.GetEnvironmentVariable("RETROCORE_MAME")
         ?? Path.Join(ExternalTestData.Root, "mame", "mame.exe");
 
     /// <summary>
-    ///  From reset to the first read of the keyboard microcontroller.
+    ///  From reset to the first look for a drive, on a machine with no expansion card.
     /// </summary>
     [TestMethod]
     [TestCategory("Conformance")]
@@ -43,15 +44,16 @@ public class Apple2gsOracleTests
         Apple2gsMachine machine = new(Apple2gsRomVersion.Rom01, Apple2gsRoms.LoadOrSkip(Apple2gsRoms.Rom01));
         if (!File.Exists(Mame)) { Assert.Inconclusive("MAME is missing (RETROCORE_MAME)."); }
 
-        List<uint> expected = Trace(seconds: 1);
-        int end = expected.IndexOf(FirstMicrocontrollerRead);
-        end.Should().BeGreaterThan(40_000, "MAME's ROM reached the microcontroller");
+        List<uint> expected = [];
+        foreach (uint address in Trace(seconds: 2.5)) { Add(expected, address); }
+        int end = expected.IndexOf(FirstDriveCheck);
+        end.Should().BeGreaterThan(600_000, "MAME's ROM reached the disk port");
         expected = expected[..(end + 1)];
 
         List<uint> actual = [];
-        for (int clocks = 0; actual.Count < expected.Count && clocks < 10_000_000; clocks++)
+        for (int clocks = 0; actual.Count < expected.Count && clocks < 20_000_000; clocks++)
         {
-            if (machine.Cpu.IsInstructionBoundary) { actual.Add(machine.Cpu.ProgramCounter); }
+            if (machine.Cpu.IsInstructionBoundary) { Add(actual, machine.Cpu.ProgramCounter); }
             machine.StepCycle();
         }
 
@@ -69,8 +71,20 @@ public class Apple2gsOracleTests
         }
     }
 
+    // Adds an instruction's address unless it repeats the last or is in one of the ROM's loops that wait for the
+    // keyboard microcontroller to take or give a byte.
+    private static void Add(List<uint> addresses, uint address)
+    {
+        bool waits = address is (>= 0xFF_83E4 and <= 0xFF_83EC)
+            or (>= 0xFF_8446 and <= 0xFF_844F)
+            or (>= 0xFF_8501 and <= 0xFF_850C)
+            or (>= 0xFF_8515 and <= 0xFF_8520);
+
+        if (!waits && (addresses.Count == 0 || addresses[^1] != address)) { addresses.Add(address); }
+    }
+
     // Runs MAME from power-up; returns the 24-bit address of each instruction.
-    private static List<uint> Trace(int seconds)
+    private static List<uint> Trace(double seconds)
     {
         string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
@@ -87,7 +101,7 @@ public class Apple2gsOracleTests
             [
                 "apple2gsr1", "-rompath", Apple2gsRoms.Directory, "-cfg_directory", work, "-nvram_directory", work,
                 "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
-                "-debug", "-debugger", "none", "-seconds_to_run", (seconds + 5).ToString(CultureInfo.InvariantCulture),
+                "-debug", "-debugger", "none", "-seconds_to_run", "8", "-ramsize", "256K",
                 "-autoboot_script", FindTool("Apple2gsOracle.lua"), "-autoboot_delay", "0"
             ];
 

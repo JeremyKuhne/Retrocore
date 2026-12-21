@@ -1,8 +1,8 @@
 # Backlog: the Apple IIgs
 
 Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and phase
-2 has begun with the memory map and its timing ([Progress](#progress)). The proposed decisions below go ahead as
-written unless Jeremy changes them; each phase ends in a review.
+2 has begun with the memory map, its timing, the registers and the interrupts ([Progress](#progress)). The proposed
+decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
 and ROM, or at 1 MHz whenever it touches the old machine [1 ch. 2]. Two custom chips split the work: the FPI (Fast
@@ -254,8 +254,13 @@ What is missing:
   the plans repository's `RetroCore/assets/apple2gs-roms`.
 - **Memory and time** (phase 2): `Apple2gsBus`, `MegaII`, `Apple2gsClock` and a machine that steps the 65C816 on them.
   Phase 2 starts before the rest of phases 0 and 1, whose parts it does not need; the shared slot-card interface waits
-  for the slots (phase 6). ROM 01 runs the same instructions as in MAME from reset to its first read of the keyboard
-  microcontroller, some 43,000 of them (`Apple2gsOracleTests`).
+  for the slots (phase 6).
+- **Registers and interrupts** (phase 2): the ADB GLU (`AdbGlu`) with a stand-in for the keyboard microcontroller that
+  answers its commands (`AdbStandIn`), the VGC's and the Mega II's interrupts, the clock chip (`MacRealTimeClock`) and
+  the IWM's registers (`Iwm`), both in `Chips` for the Macintosh too. ROM 00, 01 and 03 each run from reset to "Check
+  startup device!" (`Apple2gsDeviceTests`). ROM 01 runs the same instructions as in MAME up to its first
+  look for a drive on the disk port, where MAME has some: over 600,000 of them, leaving out the loops that wait for the
+  microcontroller (`Apple2gsOracleTests`).
 
 What the documents and MAME said to phase 0's questions about memory:
 
@@ -266,14 +271,30 @@ What the documents and MAME said to phase 0's questions about memory:
 - A full 1 MB or 4 MB card repeats in the banks above it [1 ch. 3, Figure 3-9].
 - [1 ch. 2, "I/O space addresses"] has instruction reads of the slots' firmware slow; [4 IIgs #68] says internal ROM
   runs at the fast speed, and is followed.
-- The documents don't say what a bank with no memory reads, or whether ALTZP moves `$D000`-`$FFFF` once the language card
-  is inhibited. Ours reads the bank's number, and ALTZP moves only the first two pages; MAME, asked with a script, does
-  the same.
+- The documents don't say what a bank with no memory reads, or whether ALTZP moves `$D000`-`$FFFF` once the language
+  card is inhibited. Ours reads the bank's number, and ALTZP moves only the first two pages; MAME, asked with a script,
+  does the same.
 - With bit 0 of New-Video clear, a write to bank `$E1` goes where the switches say [1 ch. 2, "Mega II auxiliary memory
   bank access"]; MAME writes bank `$E1` anyway. The document decides.
 - A reset clears the Speed register, but for the 1 MB board's power-on bit [1 ch. 2]; MAME's reads `$80` after
   one. The document decides.
+- The dump `341-0748` has its two 64 KB banks the other way about: bank `$FF`, with the vectors, is its first half.
 - Still open: the refresh's exact period, and which cycle of a line is the long one.
+
+What the ROMs and MAME said about the registers:
+
+- Sync, the microcontroller's command `$07`, takes four bytes after it, the modes and the three configuration bytes
+  (ROM 01, `$FF850D`); [2 ch. 9] calls it one byte long. The
+  book says the same of Transmit Two Bytes, which is taken to be followed by its two bytes.
+- Bit 5 of `$C034` keeps the clock chip enabled for a transfer's next byte [2 App. E], and ROM 01 clears it at the end
+  (`$FF7BDB`); [1 ch. 7, Table 7-16] has it the other way about.
+- Reading `$C011`-`$C01F` leaves the key's strobe alone, as on the IIe; [1 ch. 6, Table 6-4] has it cleared.
+- MAME's run of the microcontroller's firmware answers the character sets as 0 to 7 and the layouts as 0 to 9, and
+  keeps its RAM through Sync. The stand-in does the same; phase 3 replaces it with the firmware.
+- The clock chip's 256-byte battery RAM takes two command bytes, `z0111aaa` and `0aaaaa00` (ROM 01, `$FF7BB5`); the
+  manuals give only the first 20 bytes' commands.
+- [2 ch. 8] has the quarter-second interrupt every 0.26667 second, which is 16 vertical blankings.
+- Still open: the pace of the microcontroller's bytes, which phase 3 answers.
 
 ## Phases
 

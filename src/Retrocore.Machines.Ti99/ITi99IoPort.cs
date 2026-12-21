@@ -11,9 +11,9 @@ namespace Retrocore.Machines.Ti99;
 /// <remarks>
 ///  <para>
 ///   The port carries the address bus, D0-D7, MEMEN, DBIN, WE, MBE (predecoded for <c>&gt;4000</c>-<c>&gt;5FFF</c>),
-///   SBE, CRUCLK, CRUIN and CRUOUT (TI-99/4A Console and Peripheral Expansion System Technical Data, A.2, D.2). The
-///   port's lines carry every cycle of the 8-bit side; this model passes it only those of the memory expansion's and
-///   the DSR's spaces, <c>&gt;2000</c>-<c>&gt;5FFF</c> and <c>&gt;A000</c>-<c>&gt;FFFF</c> (A.3), since
+///   SBE, CRUCLK, CRUIN, CRUOUT and AUDIO IN (TI-99/4A Console and Peripheral Expansion System Technical Data, A.2,
+///   D.2). The port's lines carry every cycle of the 8-bit side; this model passes it only those of the memory
+///   expansion's and the DSR's spaces, <c>&gt;2000</c>-<c>&gt;5FFF</c> and <c>&gt;A000</c>-<c>&gt;FFFF</c> (A.3), since
 ///   <c>&gt;6000</c>-<c>&gt;7FFF</c> is the cartridge's and is not to be decoded on the port (B.1.2.2). A byte
 ///   cycle's address is the byte's own: the odd byte's, with A15 set, comes first.
 ///  </para>
@@ -86,6 +86,12 @@ public interface ITi99IoPort
     /// </summary>
     /// <returns>The clocks, 0 when READY stayed high.</returns>
     long TakeReadyClocks();
+
+    /// <summary>
+    ///  Gets the level on the port's audio input, which the console mixes with its own sound: -1 to 1, 0 for silence
+    ///  (Technical Data, A.2).
+    /// </summary>
+    float Audio { get; }
 
     /// <summary>
     ///  Gets whether a peripheral holds the port's EXTINT low, the 9901's INT1: the box's INTA, the one interrupt line

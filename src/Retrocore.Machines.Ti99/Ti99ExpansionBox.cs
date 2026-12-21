@@ -16,7 +16,8 @@ namespace Retrocore.Machines.Ti99;
 ///   driving the same cycle is a fault the console's software avoids, and this model doesn't merge them.
 ///  </para>
 ///  <para>
-///   The box answers no speech cycles; the Speech Synthesizer is not modeled yet.
+///   The box answers no speech cycles and gives no audio; the Speech Synthesizer plugs in ahead of it
+///   (<see cref="Ti99SpeechSynthesizer"/>).
 ///  </para>
 /// </remarks>
 public sealed class Ti99ExpansionBox : ITi99IoPort
@@ -142,6 +143,9 @@ public sealed class Ti99ExpansionBox : ITi99IoPort
             card.Advance(clocks);
         }
     }
+
+    /// <inheritdoc/>
+    public float Audio => 0;
 
     /// <inheritdoc/>
     public bool Interrupt

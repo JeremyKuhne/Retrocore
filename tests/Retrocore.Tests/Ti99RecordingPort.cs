@@ -76,6 +76,19 @@ internal sealed class Ti99RecordingPort : ITi99IoPort
     /// <inheritdoc/>
     public bool Interrupt { get; set; }
 
+    /// <summary>
+    ///  Gets or sets a function that gives <see cref="Audio"/> from <see cref="Advanced"/>, or null to keep the level
+    ///  set.
+    /// </summary>
+    public Func<long, float>? AudioAt { get; set; }
+
+    /// <inheritdoc/>
+    public float Audio
+    {
+        get => AudioAt?.Invoke(Advanced) ?? field;
+        set;
+    }
+
     /// <inheritdoc/>
     public long TakeReadyClocks()
     {

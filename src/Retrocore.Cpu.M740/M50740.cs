@@ -25,6 +25,12 @@ namespace Retrocore.Cpu.M740;
 ///   addresses with nothing at them read all ones, the I/O expander's too. The pulse output mode counts but does not
 ///   drive the CNTR pin, and the processor mode bits do nothing.
 ///  </para>
+///  <para>
+///   After <c>STP</c>, timers 1 and 2 count again as soon as the oscillator restarts, as the data sheet's Fig. 4 has
+///   them, straight from its divider; the software manual says that only timer X's registers change. A <c>BBC</c> or
+///   <c>BBS</c> right after a write of an interrupt request bit sees the new value, where the manual (section 4.2) says
+///   the old one.
+///  </para>
 /// </remarks>
 /// <typeparam name="TPins">What the ports connect to.</typeparam>
 public sealed class M50740<TPins> where TPins : IM50740Pins
@@ -198,15 +204,16 @@ public sealed class M50740<TPins> where TPins : IM50740Pins
         else
         {
             Processor.Step();
-            if (Processor.IsStopped)
-            {
-                _stopped = true;
-                ClearTimerX();
-                return;
-            }
         }
 
         if (++Cycles % CyclesPerCount == 0) { CountTimers(); }
+
+        // STP's own last cycle counts, and then the oscillator stops.
+        if (Processor.IsStopped && !_stopped)
+        {
+            _stopped = true;
+            ClearTimerX();
+        }
     }
 
     /// <summary>
@@ -348,12 +355,6 @@ public sealed class M50740<TPins> where TPins : IM50740Pins
 
     private void CountTimers()
     {
-        if (_stopped)
-        {
-            CountTimerX();
-            return;
-        }
-
         if (_prescaler12.CountPrescaler())
         {
             if (_timer1.CountTimer()) { _interruptControl |= Timer1Request; }
@@ -361,7 +362,7 @@ public sealed class M50740<TPins> where TPins : IM50740Pins
         }
 
         int mode = _timerControl & TimerXMode;
-        if (mode != EventCounterMode && (mode != PulseWidthMode || !_counterPin)) { CountTimerX(); }
+        if (_stopped || (mode != EventCounterMode && (mode != PulseWidthMode || !_counterPin))) { CountTimerX(); }
     }
 
     private void CountTimerX()

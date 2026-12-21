@@ -196,7 +196,7 @@ public class M50740Tests
     }
 
     /// <summary>
-    ///  An access of the I/O expander's addresses takes two cycles, and nothing there reads all ones.
+    ///  An access of the I/O expander's addresses takes one cycle more, and nothing there reads all ones.
     /// </summary>
     [TestMethod]
     public void TheExpanderTakesLonger()
@@ -213,18 +213,21 @@ public class M50740Tests
 
     /// <summary>
     ///  <c>STP</c> stops the oscillator until an interrupt, after which timer X counts from <c>$FF</c> and <c>$01</c>
-    ///  before the processor goes on.
+    ///  before the processor goes on; timers 1 and 2 count too once the oscillator runs.
     /// </summary>
     [TestMethod]
     public void StopRestartsThroughTimerX()
     {
-        M50740<M50740TestPins> chip = Create("3C 01 FE  58  42  E8");
-        RunInstructions(chip, 2);
+        M50740<M50740TestPins> chip = Create("3C 01 FE  3C 00 F9  3C FF FA  58  42  E8");
+        RunInstructions(chip, 4);
         Step(chip, 2);
         chip.Processor.IsStopped.Should().BeTrue();
         ulong stopped = chip.Cycles;
+        stopped.Should().Be(chip.Processor.Cycles, "STP's last cycle counts");
+        byte timer1 = chip.Read(0xFA);
         Step(chip, 1000);
         chip.Cycles.Should().Be(stopped);
+        chip.Read(0xFA).Should().Be(timer1);
         chip.InterruptPin = false;
         int waited = 0;
         while (chip.Processor.IsStopped)
@@ -234,6 +237,7 @@ public class M50740Tests
         }
 
         waited.Should().BeInRange((4 * 257) - 3, 4 * 257);
+        chip.Read(0xFA).Should().BeOneOf((byte)(timer1 - 128), (byte)(timer1 - 129));
         RunInstructions(chip, 1);
         chip.Processor.ProgramCounter.Should().Be(0x1900);
     }

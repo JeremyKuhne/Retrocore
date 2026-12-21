@@ -226,8 +226,9 @@ public sealed partial class M740Processor<TBus> where TBus : IM740Bus
 
     private void End() => _sequence = M740Sequence.Boundary;
 
-    // The manual's Fig. 6 for the M50740: the stack pointer steps down as in an interrupt's response, whose vector is
-    // the reset's.
+    // The M50740 data sheet's Fig. 6 (data book, page 3-10): the stack pointer steps down as in an interrupt's
+    // response, whose vector is the reset's. It shows the program counter and flags on the data bus, but not whether
+    // they are written; here they aren't.
     private void RunReset()
     {
         if (_cycle is >= 3 and <= 5)

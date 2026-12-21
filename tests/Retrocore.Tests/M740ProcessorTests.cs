@@ -16,7 +16,8 @@ public class M740ProcessorTests
 {
     private const ushort Start = 0x1000;
 
-    // Appendix 2's cycles by opcode, with T clear and branches not taken; "." is no instruction.
+    // Appendix 2's cycles by opcode, with T clear and branches not taken; "." is no instruction. It prints 6 for STY's
+    // absolute mode ($8C), where the instruction's own page (95), its timing diagram and the data book have the 5 here.
     private static readonly string s_cycles = """
         7674.3553222.465
         2624.4652522.575
@@ -280,12 +281,12 @@ public class M740ProcessorTests
 
     /// <summary>
     ///  An interrupt waits for the interrupt disable flag, then stacks the next instruction's address and the flags,
-    ///  with B clear, and <c>RTI</c> takes them back; <c>BRK</c> sets B.
+    ///  with B clear, and <c>RTI</c> takes them back.
     /// </summary>
     [TestMethod]
     public void InterruptsStackAndReturn()
     {
-        M740Processor<M740TestBus> cpu = Create("58 EA EA", status: 0x05);
+        M740Processor<M740TestBus> cpu = Create("58 EA EA", status: 0x15);
         cpu.Bus.Memory[0xFFFB] = 0x20;
         cpu.Bus.Memory[0x2000] = 0x40;
         cpu.Bus.InterruptPending = true;
@@ -297,6 +298,23 @@ public class M740ProcessorTests
         cpu.ProgramCounter.Should().Be(0x1001);
         cpu.Status.Should().Be(0x01);
         cpu.S.Should().Be(0x5F);
+    }
+
+    /// <summary>
+    ///  <c>BRK</c> sets B and stacks the flags with it, then sets the interrupt disable flag, and leaves D alone.
+    /// </summary>
+    /// <param name="before">The status register before it.</param>
+    /// <param name="stacked">The flags it stacks.</param>
+    /// <param name="after">The status register after it.</param>
+    [TestMethod]
+    [DataRow(0x00, 0x10, 0x14)]
+    [DataRow(0x08, 0x18, 0x1C)]
+    public void BreakSetsItsFlags(int before, int stacked, int after)
+    {
+        M740Processor<M740TestBus> cpu = Create("00", status: (byte)before);
+        Run(cpu);
+        cpu.Bus.Memory[0x5D].Should().Be((byte)stacked);
+        cpu.Status.Should().Be((byte)after);
     }
 
     /// <summary>

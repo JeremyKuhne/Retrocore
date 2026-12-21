@@ -316,10 +316,12 @@ What the documents said about the 740:
 
 - [11, p. 44]'s flag list has `BRK` leave I and set D; its operation and [10, p. 3-27] have it set I and leave D, and
   are followed.
+- [11]'s Appendix 2 gives `STY` absolute 6 cycles; its own page (95), its timing diagram and [10] give it 5, which is
+  followed.
 - The prescalers divide by their latch plus 2 [10, p. 3-9]. The timers divide by theirs plus 1, reloading on the count
   after 0 [10, p. 3-9]; MAME's reload as they reach it. The document decides.
 - The M50741's data sheet is still not found. Its firmware uses the M50740's RAM, ports and timers, and its vectors have
-  the three address bits above the chip's 13 set.
+  the three address bits above the chip's 13 set (both from disassembling the dump).
 - The IIgs clocks the microcontroller with the 3.58 MHz color reference, so its cycle is sixteen periods of the 14.31818
   MHz clock; its INT pin is the vertical blanking, and the bus is on port 2's bit 7 and CNTR, pulled low by port 3's
   bit 3 (logic board schematic, sheet 5).

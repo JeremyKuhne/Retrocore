@@ -12,6 +12,14 @@ public sealed partial class PascalProgram
     private readonly List<PascalToken> _tokens = [];
     private IReadOnlyList<string> _includeFolders = [];
     private readonly Dictionary<string, List<PascalDeclaration>> _oldNames = [with(StringComparer.Ordinal)];
+    private Tuple<int, Dictionary<string, PascalSourceFile>>? _fileIndex;
+    private Tuple<
+        int,
+        Dictionary<PascalToken, PascalDeclaration>,
+        Dictionary<string, PascalDeclaration>,
+        Dictionary<string, List<PascalDeclaration>>>? _declarationIndex;
+
+    private Tuple<int, Dictionary<PascalToken, PascalReference>>? _referenceIndex;
 
     private PascalProgram(string root) => Root = root;
 
@@ -92,6 +100,7 @@ public sealed partial class PascalProgram
 
         new Scanner(program, scanned).Run();
         program.IndexOldNames();
+        program.EnsureIndexes();
         return program;
     }
 
@@ -101,17 +110,66 @@ public sealed partial class PascalProgram
     /// </summary>
     /// <param name="text">The source's text.</param>
     /// <returns>Whether it is.</returns>
-    public static bool IsMainFile(string text) =>
-        PascalLexer.Tokenize(text, "").FirstOrDefault(token => !token.IsComment) is { } first
-            && (first.Is("PROGRAM") || first.Is("UNIT") || first.Is("SEPARATE"));
+    public static bool IsMainFile(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        int index = 0;
+        while (index < text.Length)
+        {
+            char character = text[index];
+            if (char.IsWhiteSpace(character))
+            {
+                index++;
+                continue;
+            }
+
+            if (character == '(' && index + 1 < text.Length && text[index + 1] == '*')
+            {
+                int close = text.IndexOf("*)", index + 2, StringComparison.Ordinal);
+                if (close < 0) { return false; }
+                index = close + 2;
+                continue;
+            }
+
+            if (character == '{')
+            {
+                int close = text.IndexOf('}', index + 1);
+                if (close < 0) { return false; }
+                index = close + 1;
+                continue;
+            }
+
+            if (!char.IsLetter(character)) { return false; }
+
+            int start = index;
+            while (index < text.Length && (char.IsLetterOrDigit(text[index]) || text[index] == '_'))
+            {
+                index++;
+            }
+
+            ReadOnlySpan<char> word = text.AsSpan(start, index - start);
+            Span<char> keyBuffer = stackalloc char[PascalNames.Significant];
+            if (PascalNames.TryWriteKey(word, keyBuffer, out int keyLength, out _))
+            {
+                return keyBuffer[..keyLength] is "PROGRAM" or "UNIT" or "SEPARATE";
+            }
+
+            return PascalNames.Key(word.ToString()) is "PROGRAM" or "UNIT" or "SEPARATE";
+        }
+
+        return false;
+    }
 
     /// <summary>
     ///  Gets a file of the program by path.
     /// </summary>
     /// <param name="path">The path.</param>
     /// <returns>The file, or null.</returns>
-    public PascalSourceFile? File(string path) =>
-        Files.FirstOrDefault(file => string.Equals(file.Path, path, StringComparison.OrdinalIgnoreCase));
+    public PascalSourceFile? File(string path)
+    {
+        Dictionary<string, PascalSourceFile> byPath = EnsureFileIndex();
+        return path is not null && byPath.TryGetValue(path, out PascalSourceFile? file) ? file : null;
+    }
 
     /// <summary>
     ///  Gets the token at a position in a file.
@@ -123,11 +181,35 @@ public sealed partial class PascalProgram
     public PascalToken? TokenAt(string path, int line, int column)
     {
         // Where one token ends and the next starts, as in "First.Value", the one that starts there.
-        IReadOnlyList<PascalToken> tokens = File(path)?.Tokens ?? [];
-        return tokens.FirstOrDefault(StartsHere) ?? tokens.FirstOrDefault(token => token.Contains(line, column));
+        if (File(path) is not { Tokens: { Count: > 0 } tokens }) { return null; }
 
-        bool StartsHere(PascalToken token) =>
-            token.Contains(line, column) && (token.EndLine != line || token.EndColumn != column);
+        int low = 0;
+        int high = tokens.Count;
+        while (low < high)
+        {
+            int middle = low + ((high - low) >> 1);
+            PascalToken candidate = tokens[middle];
+            if (candidate.EndLine < line || (candidate.EndLine == line && candidate.EndColumn < column))
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        PascalToken? containing = null;
+        for (int index = low; index < tokens.Count; index++)
+        {
+            PascalToken token = tokens[index];
+            if (token.Line > line || (token.Line == line && token.Column > column)) { break; }
+            if (!token.Contains(line, column)) { continue; }
+            if (token.EndLine != line || token.EndColumn != column) { return token; }
+            containing ??= token;
+        }
+
+        return containing;
     }
 
     /// <summary>
@@ -141,12 +223,12 @@ public sealed partial class PascalProgram
     public (PascalDeclaration Declaration, bool Historical)? DeclarationAt(string path, int line, int column)
     {
         if (TokenAt(path, line, column) is not { Kind: PascalTokenKind.Identifier } token) { return null; }
-        if (Declarations.FirstOrDefault(declaration => declaration.Token == token) is { } declared)
+        if (EnsureDeclarationIndexes().Item2.TryGetValue(token, out PascalDeclaration? declared))
         {
             return (declared, false);
         }
 
-        return References.FirstOrDefault(reference => reference.Token == token) is { } used ? Resolve(used) : null;
+        return EnsureReferenceIndex().TryGetValue(token, out PascalReference? used) ? Resolve(used) : null;
     }
 
     /// <summary>
@@ -157,15 +239,25 @@ public sealed partial class PascalProgram
     public (PascalDeclaration Declaration, bool Historical)? Resolve(PascalReference reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        string key = PascalNames.Key(reference.Token.Text);
         PascalDeclaration? found = reference.AfterDot ? null : reference.Scope.Find(reference.Token.Text);
 
         // A field: after a ".", or inside a WITH, whose record the scan does not follow; any record's field of that
         // name. Elsewhere a bare name is never a field.
-        if (reference.AfterDot || reference.InWith)
+        if (found is null && (reference.AfterDot || reference.InWith))
         {
-            found ??= Declarations.FirstOrDefault(
-                declaration => declaration.Kind == PascalDeclarationKind.Field && declaration.Key == key);
+            Dictionary<string, PascalDeclaration> fields = EnsureDeclarationIndexes().Item3;
+            Span<char> keyBuffer = stackalloc char[PascalNames.Significant];
+            if (PascalNames.TryWriteKey(reference.Token.Text, keyBuffer, out int keyLength, out _))
+            {
+                Dictionary<string, PascalDeclaration>.AlternateLookup<ReadOnlySpan<char>> fieldLookup =
+                    fields.GetAlternateLookup<ReadOnlySpan<char>>();
+
+                fieldLookup.TryGetValue(keyBuffer[..keyLength], out found);
+            }
+            else
+            {
+                fields.TryGetValue(PascalNames.Key(reference.Token.Text), out found);
+            }
         }
 
         if (found is not null) { return (found, false); }
@@ -205,28 +297,74 @@ public sealed partial class PascalProgram
     public PascalDeclaration? FindLink(string target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        string[] parts = target.Split('.');
-        string key = PascalNames.Key(parts[^1]);
-        string path = string.Join('.', parts[..^1].Select(PascalNames.Key));
-        return Declarations.FirstOrDefault(
-                declaration => declaration.Key == key && (parts.Length == 1 || InPath(declaration)))
-            ?? (parts.Length == 1 ? OldName(target) : null);
-
-        // Whole names: "port.WriteLine" is not "Report.WriteLine".
-        bool InPath(PascalDeclaration declaration)
+        Dictionary<string, List<PascalDeclaration>> byKey = EnsureDeclarationIndexes().Item4;
+        int lastDot = target.LastIndexOf('.');
+        if (lastDot < 0)
         {
-            string full = PathKey(declaration);
-            return full == path || full.EndsWith($".{path}", StringComparison.Ordinal);
+            Span<char> keyBuffer = stackalloc char[PascalNames.Significant];
+            if (PascalNames.TryWriteKey(target, keyBuffer, out int keyLength, out _))
+            {
+                Dictionary<string, List<PascalDeclaration>>.AlternateLookup<ReadOnlySpan<char>> lookup =
+                    byKey.GetAlternateLookup<ReadOnlySpan<char>>();
+
+                if (lookup.TryGetValue(keyBuffer[..keyLength], out List<PascalDeclaration>? matches) && matches.Count > 0)
+                {
+                    return matches[0];
+                }
+            }
+            else if (byKey.TryGetValue(PascalNames.Key(target), out List<PascalDeclaration>? matches)
+                && matches.Count > 0)
+            {
+                return matches[0];
+            }
+
+            return OldName(target);
         }
 
-        static string PathKey(PascalDeclaration declaration) =>
-            string.Join('.', declaration.Scope.Path.Split('.').Select(PascalNames.Key));
+        string[] parts = target.Split('.');
+        string key = PascalNames.Key(parts[^1]);
+        if (!byKey.TryGetValue(key, out List<PascalDeclaration>? candidates))
+        {
+            return null;
+        }
+
+        string path = string.Join('.', parts[..^1].Select(PascalNames.Key));
+        foreach (PascalDeclaration declaration in candidates)
+        {
+            string full = declaration.Scope.PathKey;
+            if (full == path
+                || (full.Length > path.Length
+                    && full[full.Length - path.Length - 1] == '.'
+                    && full.EndsWith(path, StringComparison.Ordinal)))
+            {
+                return declaration;
+            }
+        }
+
+        return null;
     }
+
+    /// <summary>
+    ///  Tests whether a token is the name token of a declaration in this program.
+    /// </summary>
+    /// <param name="token">The token to check.</param>
+    /// <returns>Whether a declaration owns it.</returns>
+    internal bool IsDeclaredToken(PascalToken token) => EnsureDeclarationIndexes().Item2.ContainsKey(token);
+
+    /// <summary>
+    ///  Looks up the reference recorded for an identifier token.
+    /// </summary>
+    /// <param name="token">The identifier token.</param>
+    /// <param name="reference">Receives the reference when found.</param>
+    /// <returns>Whether the token is a recorded reference.</returns>
+    internal bool TryGetReference(PascalToken token, out PascalReference? reference) =>
+        EnsureReferenceIndex().TryGetValue(token, out reference);
 
     private void Read(string path, string text, Func<string, string?> read, HashSet<string> reading)
     {
-        List<PascalToken> tokens = PascalLexer.Tokenize(text, path);
-        PascalSourceFile file = new(path, text, tokens);
+        string[] lines = PascalLexer.Lines(text);
+        List<PascalToken> tokens = PascalLexer.Tokenize(lines, path);
+        PascalSourceFile file = new(path, text, tokens, lines);
         Files.Add(file);
         reading.Add(path.ToUpperInvariant());
 
@@ -333,7 +471,7 @@ public sealed partial class PascalProgram
         foreach (PascalDeclaration declaration in Declarations)
         {
             if (declaration.Doc is not { } doc) { continue; }
-            foreach ((_, var also) in doc.Also)
+            foreach ((_, Documentation.DocumentationAlso? also) in doc.Also)
             {
                 if (also is null) { continue; }
                 string name = also.Name.ToUpperInvariant();
@@ -345,5 +483,104 @@ public sealed partial class PascalProgram
                 if (!owners.Contains(declaration)) { owners.Add(declaration); }
             }
         }
+    }
+
+    private void EnsureIndexes()
+    {
+        _ = EnsureFileIndex();
+        _ = EnsureDeclarationIndexes();
+        _ = EnsureReferenceIndex();
+        foreach (PascalScope scope in Scopes)
+        {
+            scope.WarmIndexes();
+        }
+    }
+
+    private Dictionary<string, PascalSourceFile> EnsureFileIndex()
+    {
+        int count = Files.Count;
+        Tuple<int, Dictionary<string, PascalSourceFile>>? current = Volatile.Read(ref _fileIndex);
+        if (current is not null && current.Item1 == count)
+        {
+            return current.Item2;
+        }
+
+        Dictionary<string, PascalSourceFile> byPath = [with(count, StringComparer.OrdinalIgnoreCase)];
+        for (int index = 0; index < count; index++)
+        {
+            PascalSourceFile file = Files[index];
+            byPath.TryAdd(file.Path, file);
+        }
+
+        Volatile.Write(ref _fileIndex, Tuple.Create(count, byPath));
+        return byPath;
+    }
+
+    private Tuple<
+        int,
+        Dictionary<PascalToken, PascalDeclaration>,
+        Dictionary<string, PascalDeclaration>,
+        Dictionary<string, List<PascalDeclaration>>> EnsureDeclarationIndexes()
+    {
+        int count = Declarations.Count;
+        Tuple<
+            int,
+            Dictionary<PascalToken, PascalDeclaration>,
+            Dictionary<string, PascalDeclaration>,
+            Dictionary<string, List<PascalDeclaration>>>? current = Volatile.Read(ref _declarationIndex);
+
+        if (current is not null && current.Item1 == count)
+        {
+            return current;
+        }
+
+        Dictionary<PascalToken, PascalDeclaration> byToken = [with(count)];
+        Dictionary<string, PascalDeclaration> fields = [with(StringComparer.Ordinal)];
+        Dictionary<string, List<PascalDeclaration>> byKey = [with(count, StringComparer.Ordinal)];
+        for (int index = 0; index < count; index++)
+        {
+            PascalDeclaration declaration = Declarations[index];
+            byToken.TryAdd(declaration.Token, declaration);
+            if (declaration.Kind == PascalDeclarationKind.Field)
+            {
+                fields.TryAdd(declaration.Key, declaration);
+            }
+
+            if (!byKey.TryGetValue(declaration.Key, out List<PascalDeclaration>? list))
+            {
+                byKey[declaration.Key] = list = [];
+            }
+
+            list.Add(declaration);
+        }
+
+        Tuple<
+            int,
+            Dictionary<PascalToken, PascalDeclaration>,
+            Dictionary<string, PascalDeclaration>,
+            Dictionary<string, List<PascalDeclaration>>> snapshot = Tuple.Create(count, byToken, fields, byKey);
+
+        Volatile.Write(ref _declarationIndex, snapshot);
+        return snapshot;
+    }
+
+    private Dictionary<PascalToken, PascalReference> EnsureReferenceIndex()
+    {
+        int count = References.Count;
+        Tuple<int, Dictionary<PascalToken, PascalReference>>? current = Volatile.Read(ref _referenceIndex);
+        if (current is not null && current.Item1 == count)
+        {
+            return current.Item2;
+        }
+
+        Dictionary<PascalToken, PascalReference> byToken = [with(count)];
+        for (int index = 0; index < count; index++)
+        {
+            PascalReference reference = References[index];
+            byToken.TryAdd(reference.Token, reference);
+        }
+
+        Volatile.Write(ref _referenceIndex, Tuple.Create(count, byToken));
+        return byToken;
     }
 }

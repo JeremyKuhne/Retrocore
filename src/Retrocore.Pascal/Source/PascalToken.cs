@@ -36,7 +36,7 @@ public sealed record PascalToken(
     /// </summary>
     /// <param name="word">The word, in upper case.</param>
     /// <returns>Whether it is.</returns>
-    public bool Is(string word) => Kind == PascalTokenKind.Keyword && PascalNames.Key(Text) == PascalNames.Key(word);
+    public bool Is(string word) => Kind == PascalTokenKind.Keyword && PascalNames.KeyEquals(Text, word);
 
     /// <summary>
     ///  Gets whether it is the given symbol.

@@ -6,6 +6,9 @@ namespace Retrocore.Basic;
 
 public sealed partial class BasicSource
 {
+    private static readonly HashSet<string> s_noForeignWords = [with(StringComparer.Ordinal)];
+    private static readonly ConditionalWeakTable<BasicDialect, HashSet<string>> s_foreignWords = [];
+
     private void Scan(BasicDialect dialect)
     {
         List<BasicSite> sites = [];
@@ -44,21 +47,36 @@ public sealed partial class BasicSource
                 sites.Add(new(BasicSiteKind.LineNumber, index, start, end, line[start..end]) { Number = number });
             }
 
-            List<(int Start, int End)> skip = [];
-            foreach ((int from, int to, string name, _, string word) in BasicProgram.LabelReferences(dialect, text.Statements, labels))
+            List<(int Start, int End)>? skip = null;
+            if (labels.Count > 0)
             {
-                if (!labels.TryGetValue(name, out BasicLabel? label)) { continue; }
-                int column = text.Column + from;
-                skip.Add((column, text.Column + to));
-                sites.Add(new(BasicSiteKind.LineReference, index, column, text.Column + to, line[column..(text.Column + to)])
+                foreach ((int from, int to, string name, _, string word) in BasicProgram.LabelReferences(dialect, text.Statements, labels))
                 {
-                    Number = label.Number,
-                    Via = word
-                });
+                    if (!labels.TryGetValue(name, out BasicLabel? label)) { continue; }
+                    int column = text.Column + from;
+                    skip ??= [];
+                    skip.Add((column, text.Column + to));
+                    sites.Add(new(BasicSiteKind.LineReference, index, column, text.Column + to, line[column..(text.Column + to)])
+                    {
+                        Number = label.Number,
+                        Via = word
+                    });
+                }
             }
 
-            ScanLine(dialect, index, line, text.Statements, sites, diagnostics, foreign, skip, ref assembling, out List<BasicStatement> starts);
-            byte[] tokens = Stored(dialect, tokenizer, text, labels, starts);
+            byte[] scanned = ScanLine(
+                dialect,
+                index,
+                line,
+                text.Statements,
+                sites,
+                diagnostics,
+                foreign,
+                skip,
+                ref assembling,
+                out List<BasicStatement> starts);
+
+            byte[] tokens = Stored(dialect, tokenizer, text, labels, starts, scanned);
             if (number < 0) { continue; }
             BasicSourceLine entry = new(index, number, start, end, tokens, starts);
             numbered.Add(entry);
@@ -90,14 +108,14 @@ public sealed partial class BasicSource
     // Words other dialects reserve that this one does not, which this one reads as variable names. Integer BASIC's
     // and Business BASIC's names are any length, so a word such as LOC is an ordinary name there; Integer BASIC's
     // tokenizer refuses another BASIC's statements itself.
-    private static HashSet<string> ForeignWords(BasicDialect dialect)
+    private static HashSet<string> ForeignWords(BasicDialect dialect) =>
+        dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect || dialect == BasicDialect.BusinessBasic
+            ? s_noForeignWords
+            : s_foreignWords.GetValue(dialect, BuildForeignWords);
+
+    private static HashSet<string> BuildForeignWords(BasicDialect dialect)
     {
         HashSet<string> foreign = [with(StringComparer.Ordinal)];
-        if (dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect || dialect == BasicDialect.BusinessBasic)
-        {
-            return foreign;
-        }
-
         HashSet<string> own = [.. dialect.AllKeywords.Select(Letters)];
         foreach (BasicDialect other in (BasicDialect[])[BasicDialect.AppleSoft, BasicDialect.Level2])
         {
@@ -119,9 +137,10 @@ public sealed partial class BasicSource
         BasicDialect tokenizer,
         BasicTextLine text,
         IReadOnlyDictionary<string, BasicLabel> labels,
-        List<BasicStatement> starts)
+        List<BasicStatement> starts,
+        byte[] scanned)
     {
-        string resolved = BasicProgram.Resolved(dialect, text, labels);
+        string resolved = labels.Count == 0 ? text.Statements : BasicProgram.Resolved(dialect, text, labels);
         if (dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect or Level1Dialect)
         {
             // Integer BASIC's, Atari BASIC's and SmartBASIC's stored tokens, and Level I's text, are not the Microsoft
@@ -152,6 +171,8 @@ public sealed partial class BasicSource
             return stored;
         }
 
+        if (resolved == text.Statements) { return scanned; }
+
         CrunchOutput output;
         try
         {
@@ -163,7 +184,6 @@ public sealed partial class BasicSource
         }
 
         byte[] bytes = output.ToArray();
-        if (resolved == text.Statements) { return bytes; }
         int[] columns = [.. Enumerable.Range(0, resolved.Length + 1)];
         BasicLineScanner scanner = new(dialect, text.Line, resolved, bytes, output.Positions, columns, []);
         List<BasicStatement> offsets = scanner.Statements();
@@ -183,7 +203,7 @@ public sealed partial class BasicSource
         List<BasicSite> sites,
         List<BasicDiagnostic> diagnostics,
         HashSet<string> foreign,
-        List<(int Start, int End)> skip,
+        List<(int Start, int End)>? skip,
         ref bool assembling,
         out List<BasicStatement> starts)
     {
@@ -202,7 +222,12 @@ public sealed partial class BasicSource
 
         byte[] bytes = output.ToArray();
         IReadOnlyList<int> positions = output.Positions;
-        int[] at = [.. columns.Select(column => column + offset)];
+        int[] at = new int[columns.Count];
+        for (int unit = 0; unit < at.Length; unit++)
+        {
+            at[unit] = columns[unit] + offset;
+        }
+
         BasicLineScanner scanner = new(dialect, index, line, bytes, positions, at, foreign, skip);
         scanner.Assembling = assembling;
         scanner.Run(sites, diagnostics);

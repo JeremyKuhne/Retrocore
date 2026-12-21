@@ -103,7 +103,7 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's expansion box with its 32K memory expansion or its disk controller, and its sound.
+    // The TI-99/4A's expansion box with its 32K memory expansion and its disk controller, and its sound.
     private static readonly MachineChoice s_ti99Expansion = new("memoryExpansion", "Memory expansion",
     [
         new("None", Value: false, "The console's own 256-byte scratchpad"),

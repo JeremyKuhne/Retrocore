@@ -468,7 +468,7 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's choices: the expansion box with its 32K memory expansion or its disk controller, and its sound.
+// The TI-99/4A's choices: the expansion box with its 32K memory expansion and its disk controller, and its sound.
 const ti99Expansion: MachineChoice = {
     option: "memoryExpansion",
     label: "Memory expansion",

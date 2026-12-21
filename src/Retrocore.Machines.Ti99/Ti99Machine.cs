@@ -127,7 +127,7 @@ public sealed class Ti99Machine
     public Ti99DiskController? DiskController { get; private set; }
 
     /// <summary>
-    ///  Gets the expansion box's RS232 cards, the first card's first, or none.
+    ///  Gets the expansion box's RS232 cards in slot order, or none.
     /// </summary>
     public IReadOnlyList<Ti99Rs232Card> Rs232Cards { get; private set; } = [];
 
@@ -143,7 +143,7 @@ public sealed class Ti99Machine
 
     /// <summary>
     ///  Gets the devices: the cassette recorders, CS1 and CS2, then the disk controller's drives, DSK1 first, when the
-    ///  expansion box has the card, then the RS232 cards' serial ports, RS232/1 first. The cartridge is
+    ///  expansion box has the card, then the RS232 cards' serial ports, by the cards' slots. The cartridge is
     ///  <see cref="Insert"/>'s, and the expansion box <see cref="Attach"/>'s.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; private set; }

@@ -496,9 +496,9 @@ public class Ti99DebugTargetTests
 
     /// <summary>
     ///  A launch's <c>rs232Card</c> puts the RS232 card in the expansion box with its DSR ROM from MAME's
-    ///  <c>ti99_rs232</c> set, which may be in its <c>ti99_rs232</c> folder or the <c>ti99_4a</c> folder with the
-    ///  console's dumps; its serial ports are the devices RS232/1 and RS232/2, and a ROM of the wrong size or none is
-    ///  refused.
+    ///  <c>ti99_rs232</c> set, which may be in <c>romDirectory</c>, its <c>ti99_rs232</c> folder or the
+    ///  <c>ti99_4a</c> folder with the console's dumps; its serial ports are the devices RS232/1 and RS232/2, and a
+    ///  ROM of the wrong size or none is refused.
     /// </summary>
     [TestMethod]
     public void TheRs232CardBringsItsPorts()

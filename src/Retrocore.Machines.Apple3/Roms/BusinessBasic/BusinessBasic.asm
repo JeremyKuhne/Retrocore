@@ -53,9 +53,17 @@ RUNTIME = 0
     .include "ZpgEqus.asm"                  ; Zero page, X-bytes, page $1E, the header, buffers, dispatch tables
     .include "B3Resvb.asm"                  ; Keywords and tokens, operators, error messages
     .include "Initial.asm"                  ; The cold start and the memory moves
+    .include "CharacterReader.asm"
+    .include "ColdStart.asm"
+    .include "ConsoleStart.asm"
+    .include "ResetState.asm"
+    .include "StackAndMoves.asm"
+    .include "MemoryGaps.asm"
+    .include "StackRoom.asm"
     .include "B3MainC.asm"                  ; Errors, the prompt, tokenizing, finding lines, NEW and CLEAR
     .include "Extras.asm"                   ; Business BASIC's added statements, ON ERR, ON KBD, ON EOF#
     .include "SosStuf.asm"                  ; SOS call parameter lists, the console, keys, CONTROL-C
+    .include "FileCalls.asm"
     .include "B3ListD.asm"                  ; LIST, FOR, the statement loop, RUN, CONT
     .include "B3GotoE.asm"                  ; GOTO, GOSUB, RETURN, ON, LET, PRINT and its output
     .include "B3InpuF.asm"                  ; INPUT, GET, READ, NEXT, the expression evaluator's first half
@@ -68,16 +76,32 @@ RUNTIME = 0
     .include "B3FreeR.asm"                  ; Freeing strings, pointer arithmetic, IF, WINDOW
     .include "LongInt.asm"                  ; Long integers and the CONV functions
     .include "B3DmpyT.asm"                  ; TEN, HEX$ and SWAP
+    .include "Swap.asm"
     .include "B3DimnH.asm"                  ; DIM and the variable search
     .include "B3UdefI.asm"                  ; Arrays' elements, FRE, POS, VPOS, DEF and FN
     .include "StrngStuf.asm"                ; String functions, PREFIX$, TIME$, DATE$
+    .include "Prefix.asm"
+    .include "Substrings.asm"
+    .include "StringFunctions.asm"
     .include "Invoke.asm"                   ; Loading invokable modules, PERFORM, EXFN
     .include "Invoke1.asm"                  ; The INVOKE statement, shrinking and growing segments
+    .include "SegmentMemory.asm"
     .include "B3Pru1.asm"                   ; PRINT USING, first part
     .include "B3Pru2.asm"                   ; PRINT USING, second part
     .include "DiskStuf1.asm"                ; Console line input, TYP, REC, CLOSE, PDL, BUTTON
+    .include "RecordFiles.asm"
     .include "DiskStuf2.asm"                ; OPEN and the open the file commands share
     .include "DisCmds.asm"                  ; READ#, WRITE#, CHAIN, OUTPUT#, EXEC
     .include "FileStuf.asm"                 ; CREATE, SAVE, LOAD, RENAME, LOCK, UNLOCK, DELETE
+    .include "CreateFile.asm"
+    .include "SaveLoad.asm"
+    .include "FileCommands.asm"
+    .include "ProgramLength.asm"
+    .include "RecordLength.asm"
+    .include "Records.asm"
+    .include "SosErrors.asm"
+    .include "RecordPositions.asm"
     .include "Catalog.asm"                  ; CATALOG, and the table of routines for modules
+    .include "CatalogSummary.asm"
+    .include "ModuleRoutines.asm"
     .include "BasicEnd.asm"                 ; Calls between BASIC and modules, and the end

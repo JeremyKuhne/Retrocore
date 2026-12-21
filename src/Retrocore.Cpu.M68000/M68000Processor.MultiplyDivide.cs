@@ -110,18 +110,15 @@ public sealed partial class M68000Processor<TBus>
             {
                 // A quotient that still overflows a word is only found at the end, after the full time.
                 int steps = 61 + (numerator < 0 ? 1 : 0) + (denominator >= 0 ? (numerator >= 0 ? -1 : 1) : 0);
-                uint bits = (uint)(absoluteNumerator / absoluteDenominator);
-                for (int index = 0; index < 15; index++)
-                {
-                    if ((short)bits >= 0) { steps++; }
-                    bits <<= 1;
-                }
-
+                (long magnitudeQuotient, long magnitudeRemainder) = Math.DivRem(absoluteNumerator, absoluteDenominator);
+                uint bits = (uint)magnitudeQuotient;
+                steps += BitOperations.PopCount(~bits & 0xFFFEu);
                 clocks = 2 * steps - 4;
-                long fullQuotient = (long)numerator / denominator;
+                long fullQuotient = (numerator ^ denominator) < 0 ? -magnitudeQuotient : magnitudeQuotient;
+                long fullRemainder = numerator < 0 ? -magnitudeRemainder : magnitudeRemainder;
                 overflow = fullQuotient is > short.MaxValue or < short.MinValue;
                 quotient = (uint)fullQuotient & 0xFFFF;
-                remainder = (uint)((long)numerator % denominator) & 0xFFFF;
+                remainder = (uint)fullRemainder & 0xFFFF;
             }
         }
         else
@@ -158,8 +155,7 @@ public sealed partial class M68000Processor<TBus>
                 }
 
                 clocks = 2 * steps - 4;
-                quotient = dividend / divisor;
-                remainder = dividend % divisor;
+                (quotient, remainder) = Math.DivRem(dividend, divisor);
             }
         }
 

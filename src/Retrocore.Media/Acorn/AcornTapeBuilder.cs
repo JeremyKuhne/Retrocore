@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media.Floppy;
+
 namespace Retrocore.Media.Acorn;
 
 /// <summary>
@@ -105,20 +107,7 @@ public static class AcornTapeBuilder
     /// </summary>
     /// <param name="bytes">The bytes.</param>
     /// <returns>The CRC.</returns>
-    public static ushort Crc(ReadOnlySpan<byte> bytes)
-    {
-        int crc = 0;
-        foreach (byte value in bytes)
-        {
-            crc ^= value << 8;
-            for (int bit = 0; bit < 8; bit++)
-            {
-                crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : crc << 1;
-            }
-        }
-
-        return (ushort)crc;
-    }
+    public static ushort Crc(ReadOnlySpan<byte> bytes) => DmkFormat.Crc(0, bytes);
 
     private static void Address(List<byte> header, uint address)
     {

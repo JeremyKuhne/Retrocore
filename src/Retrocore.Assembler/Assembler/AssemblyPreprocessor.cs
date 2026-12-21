@@ -375,20 +375,32 @@ internal sealed partial class AssemblyPreprocessor
                 ? original.Text
                 : Substitute(original.Text, substitutions, frame);
 
+            ReadOnlySpan<char> labelText = default;
+            ReadOnlySpan<char> operationText = default;
+            ReadOnlySpan<char> operandText = default;
+            bool hasSplit = false;
+
             _nativeSyntax = original.Dialect == AssemblyDialect.Native;
             if (_nativeSyntax)
             {
-                DirectiveLabel(ref original, ref text);
+                Split(text.Span, out labelText, out operationText, out operandText);
+                hasSplit = true;
+                DirectiveLabel(ref original, ref text, ref labelText, ref operationText, ref operandText);
 
                 // Native sources share ca65's text definitions, types, character map and functions, but keep
                 // native expression syntax.
                 try
                 {
-                    if (PrepareCa65(ref original, ref text)) { continue; }
+                    if (PrepareCa65(ref original, ref text, ref labelText, ref operationText, ref operandText))
+                    {
+                        continue;
+                    }
+
                     if (_ca65State is { CharactersChanged: true })
                     {
                         original = new(Ca65LineCharacters(AssemblySyntax.AsString(text)), original.Location, original.Dialect);
                         text = original.Text;
+                        hasSplit = false;
                     }
                 }
                 catch (AssemblyError failure)
@@ -410,6 +422,7 @@ internal sealed partial class AssemblyPreprocessor
                     string translated = TranslateMerlin(original, substitutions, frame, master: includeDepth == 1);
                     original = new(translated, original.Location, original.Dialect);
                     text = original.Text;
+                    hasSplit = false;
                 }
                 catch (AssemblyError failure)
                 {
@@ -421,10 +434,16 @@ internal sealed partial class AssemblyPreprocessor
             byte ca65SectionAddressSize = 0;
             if (original.Dialect == AssemblyDialect.Ca65)
             {
-                DirectiveLabel(ref original, ref text);
+                Split(text.Span, out labelText, out operationText, out operandText);
+                hasSplit = true;
+                DirectiveLabel(ref original, ref text, ref labelText, ref operationText, ref operandText);
                 try
                 {
-                    if (PrepareCa65(ref original, ref text)) { continue; }
+                    if (PrepareCa65(ref original, ref text, ref labelText, ref operationText, ref operandText))
+                    {
+                        continue;
+                    }
+
                     Action<string>? declareZeroPage = _conditions.Count == 0 || _conditions[^1].Active
                         ? _declareCa65ZeroPageImport ??= DeclareCa65ZeroPageImport
                         : null;
@@ -434,6 +453,7 @@ internal sealed partial class AssemblyPreprocessor
 
                     original = new(translated, original.Location, original.Dialect);
                     text = original.Text;
+                    hasSplit = false;
                 }
                 catch (AssemblyError failure)
                 {
@@ -447,7 +467,11 @@ internal sealed partial class AssemblyPreprocessor
                 }
             }
 
-            Split(text.Span, out ReadOnlySpan<char> labelText, out ReadOnlySpan<char> operationText, out ReadOnlySpan<char> operandText);
+            if (!hasSplit)
+            {
+                Split(text.Span, out labelText, out operationText, out operandText);
+            }
+
             if (!IsDirective(operationText))
             {
                 // Ordinary lines allocate nothing here unless a macro could match their operation.
@@ -457,7 +481,7 @@ internal sealed partial class AssemblyPreprocessor
                     && TryGetByText(_macros, operationText, out Macro? macro)
                     && (macro.Cpu is null || string.Equals(macro.Cpu, _cpu, StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (!labelText.IsEmpty) { Emit(original, labelText is ":" ? ":" : $"{labelText}:"); }
+                    if (!labelText.IsEmpty) { Emit(original, labelText is ":" ? ":" : WithColon(labelText)); }
                     ExpandMacro(
                         macro,
                         operandText.ToString(),
@@ -504,7 +528,10 @@ internal sealed partial class AssemblyPreprocessor
                                 if (local.Length != 0 && local[0] != ']') { labels.Add(local); }
                             }
 
-                            macro.MerlinLocals = [.. labels];
+                            if (labels.Count != 0)
+                            {
+                                macro.MerlinLocals = [.. labels];
+                            }
                         }
                     }
                 }
@@ -621,22 +648,48 @@ internal sealed partial class AssemblyPreprocessor
     /// </summary>
     /// <param name="original">The line, whose label is removed.</param>
     /// <param name="text">The line after substitution, whose label is removed.</param>
+    /// <param name="label">The line's leading label span, updated after removal.</param>
+    /// <param name="operation">The line's operation span, updated after removal.</param>
+    /// <param name="operand">The line's operand span, updated after removal.</param>
     /// <remarks>
     ///  As in ca65, the label names the address where the directive appears and is defined only when the code just
     ///  before the directive is assembled, so one on <c>.else</c> or <c>.endif</c> follows the block it closes.
     /// </remarks>
-    private void DirectiveLabel(ref Line original, ref ReadOnlyMemory<char> text)
+    private void DirectiveLabel(
+        ref Line original,
+        ref ReadOnlyMemory<char> text,
+        ref ReadOnlySpan<char> label,
+        ref ReadOnlySpan<char> operation,
+        ref ReadOnlySpan<char> operand)
     {
-        Split(text.Span, out ReadOnlySpan<char> label, out ReadOnlySpan<char> operation, out _);
         if (label.IsEmpty || !ConsumesLine(operation)) { return; }
 
         bool active = _conditions.Count == 0 || _conditions[^1].Active;
-        if (active) { Emit(original, label is ":" ? ":" : $"{label}:"); }
+        if (active) { Emit(original, label is ":" ? ":" : WithColon(label)); }
 
         // The line is assembled as its label is, not as the conditional directive after it would be.
         _labeledDirective = true;
         text = WithoutLabel(text);
         original = new(WithoutLabel(original.Text), original.Location, original.Dialect);
+        Split(text.Span, out label, out operation, out operand);
+    }
+
+    private static string WithColon(ReadOnlySpan<char> label)
+    {
+#if NET
+        return string.Concat(label, ":");
+#else
+        return label.ToString() + ":";
+#endif
+    }
+
+    private static string WithPrefix(string prefix, ReadOnlySpan<char> suffix)
+    {
+#if NET
+        return string.Concat(prefix, suffix);
+#else
+        return prefix + suffix.ToString();
+#endif
     }
 
     // The line after its leading label and the label's colon.

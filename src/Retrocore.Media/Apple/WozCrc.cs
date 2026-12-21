@@ -9,6 +9,8 @@ namespace Retrocore.Media;
 /// </summary>
 internal static class WozCrc
 {
+    private static readonly uint[] s_table = CreateTable();
+
     /// <summary>
     ///  Computes a WOZ checksum over all bytes following its twelve-byte header.
     /// </summary>
@@ -17,12 +19,29 @@ internal static class WozCrc
     internal static uint Compute(ReadOnlySpan<byte> data)
     {
         uint value = uint.MaxValue;
-        foreach (byte next in data)
+        uint[] table = s_table;
+        for (int index = 0; index < data.Length; index++)
         {
-            value ^= next;
-            for (int bit = 0; bit < 8; bit++) { value = (value >> 1) ^ ((value & 1) != 0 ? 0xEDB88320u : 0); }
+            value = (value >> 8) ^ table[(byte)(value ^ data[index])];
         }
 
         return ~value;
+    }
+
+    private static uint[] CreateTable()
+    {
+        uint[] table = new uint[256];
+        for (uint entry = 0; entry < table.Length; entry++)
+        {
+            uint crc = entry;
+            for (int bit = 0; bit < 8; bit++)
+            {
+                crc = (crc >> 1) ^ ((crc & 1) != 0 ? 0xEDB88320u : 0);
+            }
+
+            table[entry] = crc;
+        }
+
+        return table;
     }
 }

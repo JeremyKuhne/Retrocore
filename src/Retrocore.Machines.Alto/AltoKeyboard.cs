@@ -115,6 +115,11 @@ public sealed class AltoKeyboard
             return;
         }
 
+        if (_typing is null && _typed.Count == 0)
+        {
+            return;
+        }
+
         if (_typing is (AltoKey key, bool shift))
         {
             Release(key);
@@ -164,10 +169,10 @@ public sealed class AltoKeyboard
         switch (code)
         {
             case >= 'a' and <= 'z':
-                key = Enum.Parse<AltoKey>(((char)(code - 'a' + 'A')).ToString());
+                key = s_letterKeys[code - 'a'];
                 return true;
             case >= 'A' and <= 'Z':
-                key = Enum.Parse<AltoKey>(((char)code).ToString());
+                key = s_letterKeys[code - 'A'];
                 shift = true;
                 return true;
         }
@@ -205,6 +210,13 @@ public sealed class AltoKeyboard
     // Minus's shifted character is left out (\uFFFF, which TryMap's range check keeps any code from matching): the
     // US layout's _ is the ← key's own.
     private const string Shifted = "!@#$%^&*()\uFFFF+{}|:\"<>?";
+
+    private static readonly AltoKey[] s_letterKeys =
+    [
+        AltoKey.A, AltoKey.B, AltoKey.C, AltoKey.D, AltoKey.E, AltoKey.F, AltoKey.G, AltoKey.H, AltoKey.I,
+        AltoKey.J, AltoKey.K, AltoKey.L, AltoKey.M, AltoKey.N, AltoKey.O, AltoKey.P, AltoKey.Q, AltoKey.R,
+        AltoKey.S, AltoKey.T, AltoKey.U, AltoKey.V, AltoKey.W, AltoKey.X, AltoKey.Y, AltoKey.Z,
+    ];
 
     private static readonly AltoKey[] s_unshiftedKeys =
     [

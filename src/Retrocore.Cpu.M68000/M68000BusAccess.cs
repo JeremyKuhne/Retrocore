@@ -38,6 +38,8 @@ public readonly struct M68000BusAccess : IEquatable<M68000BusAccess>
 
     private readonly byte _bits;
 
+    private M68000BusAccess(byte bits) => _bits = bits;
+
     /// <summary>
     ///  Creates the sideband for a cycle.
     /// </summary>
@@ -115,6 +117,30 @@ public readonly struct M68000BusAccess : IEquatable<M68000BusAccess>
     /// <param name="functionCode">The function code.</param>
     /// <returns>The sideband.</returns>
     public static M68000BusAccess ForWord(M68000FunctionCode functionCode) => new(functionCode, M68000DataStrobes.Word);
+
+    /// <summary>
+    ///  Creates a byte-cycle sideband without range validation when <paramref name="functionCode"/> is known valid.
+    /// </summary>
+    /// <param name="functionCode">A valid 68000 function code.</param>
+    /// <param name="address">The byte's address; only bit 0 is used.</param>
+    /// <param name="readModifyWrite">Whether the cycle is part of a read-modify-write.</param>
+    /// <returns>The sideband.</returns>
+    internal static M68000BusAccess CreateByteUnchecked(
+        M68000FunctionCode functionCode,
+        uint address,
+        bool readModifyWrite = false)
+    {
+        M68000DataStrobes strobe = (address & 1) == 0 ? M68000DataStrobes.Upper : M68000DataStrobes.Lower;
+        return new((byte)((byte)functionCode | ((byte)strobe << StrobeShift) | (readModifyWrite ? ReadModifyWriteFlag : 0)));
+    }
+
+    /// <summary>
+    ///  Creates a word-cycle sideband without range validation when <paramref name="functionCode"/> is known valid.
+    /// </summary>
+    /// <param name="functionCode">A valid 68000 function code.</param>
+    /// <returns>The sideband.</returns>
+    internal static M68000BusAccess CreateWordUnchecked(M68000FunctionCode functionCode) =>
+        new((byte)((byte)functionCode | ((byte)M68000DataStrobes.Word << StrobeShift)));
 
     /// <summary>
     ///  Gets the byte a cycle moved on a data bus value: the upper half for UDS, the lower for LDS.

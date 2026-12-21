@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace Retrocore.Cpu.W65C816;
 
 /// <summary>
@@ -186,7 +188,15 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
         _state.CycleCount++;
         _state.FetchedOpcode = false;
         _state.StartedInstruction = false;
-        if (SampleSignals())
+        if (!_state.ResetAsserted && _state.ResetClocks == 0 && _state.Status == ProcessorExecutionStatus.Running)
+        {
+            if (_state.NmiAsserted != _state.PreviousNmi)
+            {
+                _state.NmiPending |= _state.NmiAsserted;
+                _state.PreviousNmi = _state.NmiAsserted;
+            }
+        }
+        else if (SampleSignals())
         {
             PrepareCycle(MicroStep.Idle);
             _state.Stalled = PullsReadyLow;
@@ -228,7 +238,7 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
 
                 if (response.Ending != BusEnding.Acknowledged)
                 {
-                    throw new InvalidOperationException($"A W65C816 bus access cannot end in {response.Ending}.");
+                    ThrowInvalidBusEnding(response.Ending);
                 }
 
                 // The bus has been called once. Trace only the final clock as a transfer and defer CPU changes.
@@ -277,4 +287,8 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     private void SetStackPointer(ushort value) => _state.S = _state.Emulation ? (ushort)(0x0100 | (value & byte.MaxValue)) : value;
 
     private void AdvanceProgram() => _state.Pc = unchecked((ushort)(_state.Pc + 1));
+
+    [DoesNotReturn]
+    private static void ThrowInvalidBusEnding(BusEnding ending) =>
+        throw new InvalidOperationException($"A W65C816 bus access cannot end in {ending}.");
 }

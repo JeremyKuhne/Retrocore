@@ -7,7 +7,7 @@ namespace Retrocore.Machines.Alto;
 /// <summary>
 ///  The display control board's PROMs, built from the board's schematics: the horizontal sync generator (A63), the
 ///  vertical one (A66) and the buffer control (A38). Each is byte-identical to its dump; <see cref="AltoDisplay"/> runs
-///  from these.
+///  its sync generator from A63 and A66 and computes A38's buffer comparisons directly.
 /// </summary>
 /// <remarks>
 ///  <para>

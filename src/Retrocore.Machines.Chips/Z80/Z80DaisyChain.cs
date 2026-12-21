@@ -13,7 +13,8 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   A board builds one with its devices in priority order and, each T-state, calls <see cref="Request"/> before the
-///   Z80 runs and <see cref="Observe"/> after. What stays with the board: the order, NMI, and any wait states.
+///   Z80 runs and <see cref="Observe"/> (or <see cref="ObserveFetch"/> when <c>FetchedOpcode</c> holds) after. What
+///   stays with the board: the order, NMI, and any wait states.
 ///  </para>
 ///  <para>
 ///   <c>RETI</c> is <c>ED 4D</c>. As the chips' manuals describe, the devices pair a fetch of <c>ED</c> with the next
@@ -24,6 +25,7 @@ namespace Retrocore.Machines.Chips;
 public sealed class Z80DaisyChain
 {
     private readonly IZ80DaisyDevice[] _devices;
+    private IZ80DaisyDevice[] _activeDevices;
     private IZ80DaisyDevice? _requester;
     private bool _afterEd;
 
@@ -31,7 +33,11 @@ public sealed class Z80DaisyChain
     ///  Creates the chain.
     /// </summary>
     /// <param name="devices">The devices, highest priority first.</param>
-    public Z80DaisyChain(params IZ80DaisyDevice[] devices) => _devices = [.. devices];
+    public Z80DaisyChain(params IZ80DaisyDevice[] devices)
+    {
+        _devices = [.. devices];
+        _activeDevices = FilterActive(_devices);
+    }
 
     /// <summary>
     ///  Finds the device the Z80 would serve now: the first on the chain that requests, unless one before it is being
@@ -54,15 +60,18 @@ public sealed class Z80DaisyChain
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private byte? Find(out IZ80DaisyDevice? requester)
     {
-        foreach (IZ80DaisyDevice device in _devices)
+        IZ80DaisyDevice[] devices = _activeDevices;
+        for (int index = 0; index < devices.Length; index++)
         {
-            if (device.PendingVector is { } vector)
+            IZ80DaisyDevice device = devices[index];
+            int state = device.PollInterrupt();
+            if (state >= 0)
             {
                 requester = device;
-                return vector;
+                return (byte)state;
             }
 
-            if (device.InService)
+            if (state < -1)
             {
                 break;
             }
@@ -82,16 +91,37 @@ public sealed class Z80DaisyChain
     {
         if (cycle.Operation == BusOperation.InterruptAcknowledge)
         {
-            _requester?.Acknowledge();
+            ObserveFetch(interruptAcknowledge: true, opcode: 0);
         }
         else if (cycle.IsOpcodeFetch && cycle.Operation == BusOperation.Read)
         {
-            if (_afterEd && cycle.Value == 0x4D)
+            ObserveFetch(interruptAcknowledge: false, cycle.Value);
+        }
+    }
+
+    /// <summary>
+    ///  Watches an M1 opcode fetch or interrupt acknowledge T-state without constructing a
+    ///  <see cref="ProcessorCycle"/>.
+    /// </summary>
+    /// <param name="interruptAcknowledge">Whether the T-state acknowledged a maskable interrupt.</param>
+    /// <param name="opcode">
+    ///  The fetched opcode value when <paramref name="interruptAcknowledge"/> is <see langword="false"/>.
+    /// </param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void ObserveFetch(bool interruptAcknowledge, ushort opcode)
+    {
+        if (interruptAcknowledge)
+        {
+            _requester?.Acknowledge();
+        }
+        else
+        {
+            if (_afterEd && opcode == 0x4D)
             {
                 ReturnFromInterrupt();
             }
 
-            _afterEd = cycle.Value == 0xED;
+            _afterEd = opcode == 0xED;
         }
     }
 
@@ -105,11 +135,34 @@ public sealed class Z80DaisyChain
     /// </summary>
     /// <param name="index">The place, 0 for the highest priority.</param>
     /// <param name="device">The device.</param>
-    internal void Replace(int index, IZ80DaisyDevice device) => _devices[index] = device;
+    internal void Replace(int index, IZ80DaisyDevice device)
+    {
+        _devices[index] = device;
+        _activeDevices = FilterActive(_devices);
+    }
+
+    private static IZ80DaisyDevice[] FilterActive(IZ80DaisyDevice[] devices)
+    {
+        int count = 0;
+        for (int index = 0; index < devices.Length; index++)
+        {
+            if (devices[index].CanInterrupt) { count++; }
+        }
+
+        if (count == devices.Length) { return devices; }
+        IZ80DaisyDevice[] active = new IZ80DaisyDevice[count];
+        int write = 0;
+        for (int index = 0; index < devices.Length; index++)
+        {
+            if (devices[index].CanInterrupt) { active[write++] = devices[index]; }
+        }
+
+        return active;
+    }
 
     private void ReturnFromInterrupt()
     {
-        foreach (IZ80DaisyDevice device in _devices)
+        foreach (IZ80DaisyDevice device in _activeDevices)
         {
             if (device.InService)
             {

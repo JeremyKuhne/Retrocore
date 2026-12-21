@@ -40,21 +40,20 @@ internal sealed partial class AssemblyPreprocessor
             _ => 2
         };
 
-    private bool PrepareCa65(ref Line original, ref ReadOnlyMemory<char> text)
+    private bool PrepareCa65(
+        ref Line original,
+        ref ReadOnlyMemory<char> text,
+        ref ReadOnlySpan<char> label,
+        ref ReadOnlySpan<char> op,
+        ref ReadOnlySpan<char> operand)
     {
-        Split(
-            text.Span,
-            out ReadOnlySpan<char> initialLabel,
-            out ReadOnlySpan<char> initialOperation,
-            out ReadOnlySpan<char> initialOperand);
-
-        if (!NeedsCa65Expansion(text.Span, initialLabel, initialOperation, initialOperand)) { return false; }
+        if (!NeedsCa65Expansion(text.Span, label, op, operand)) { return false; }
         bool active = _conditions.Count == 0 || _conditions[^1].Active;
         original = new(text, original.Location, original.Dialect);
-        if (Ca65Definition(original, active)) { return true; }
+        if (Ca65Definition(op, operand, active)) { return true; }
         if (!active)
         {
-            InactiveDefinedConditional(ref original, ref text, initialOperation);
+            InactiveDefinedConditional(ref original, ref text, ref label, ref op, ref operand);
             return false;
         }
 
@@ -64,9 +63,12 @@ internal sealed partial class AssemblyPreprocessor
 
         // A label before a conditional directive that a definition spells belongs to the label, as on the directive
         // written out.
-        Split(text.Span, out _, out ReadOnlySpan<char> expandedOperation, out _);
-        if (IsConditionalDirective(expandedOperation)) { DirectiveLabel(ref original, ref text); }
-        Split(text.Span, out ReadOnlySpan<char> label, out ReadOnlySpan<char> op, out ReadOnlySpan<char> operand);
+        Split(text.Span, out label, out op, out operand);
+        if (IsConditionalDirective(op))
+        {
+            DirectiveLabel(ref original, ref text, ref label, ref op, ref operand);
+        }
+
         string operation = op.ToString().ToUpperInvariant();
 
         // A function such as .defined or .sizeof of a name two used scopes define has no one answer: an error on
@@ -140,8 +142,9 @@ internal sealed partial class AssemblyPreprocessor
         if ((typeOpening || _ca65State?.Types.Count > 0) && Ca65TypeLine(original)) { return true; }
         if (operation == ".PROC" && !label.IsEmpty)
         {
-            Emit(original, $"{label}:");
-            text = $".proc {operand}".AsMemory();
+            Emit(original, WithColon(label));
+            text = WithPrefix(".proc ", operand).AsMemory();
+            Split(text.Span, out label, out op, out operand);
         }
 
         if (operation == ".TAG")
@@ -157,13 +160,24 @@ internal sealed partial class AssemblyPreprocessor
             long count = args.Count == 1 ? 1 : Ca65Value(args[1]);
             if (count < 0) { throw new AssemblyError(0, ".tag count must be nonnegative."); }
             long total = checked(size * count);
-            if (!label.IsEmpty) { Ca65.Sizes[ConstantQualified(_constantScope, label.ToString())] = total; }
-            text = (label.IsEmpty ? $".res {total}" : $"{label}: .res {total}").AsMemory();
+            if (!label.IsEmpty)
+            {
+                string labelName = label.ToString();
+                Ca65.Sizes[ConstantQualified(_constantScope, labelName)] = total;
+                text = $"{labelName}: .res {total}".AsMemory();
+            }
+            else
+            {
+                text = $".res {total}".AsMemory();
+            }
+
+            Split(text.Span, out label, out op, out operand);
         }
         else if (operation is ".BYTE" or ".BYT" or ".ASCIIZ" or ".LOBYTES" or ".HIBYTES"
             || (_nativeSyntax && operation == ".ASCII"))
         {
             text = MapCa65Data(AssemblySyntax.AsString(text)).AsMemory();
+            Split(text.Span, out label, out op, out operand);
         }
 
         return false;
@@ -175,7 +189,9 @@ internal sealed partial class AssemblyPreprocessor
     /// </summary>
     /// <param name="original">The line, replaced by its definitions' text when that is a conditional directive.</param>
     /// <param name="text">The line's text, replaced with <paramref name="original"/>.</param>
-    /// <param name="operation">The line's operation as written.</param>
+    /// <param name="label">The line's label as written, updated if replaced.</param>
+    /// <param name="operation">The line's operation as written, updated if replaced.</param>
+    /// <param name="operand">The line's operand as written, updated if replaced.</param>
     /// <remarks>
     ///  <para>
     ///   An inactive line is otherwise not expanded. ca65 expands text definitions everywhere, so with
@@ -184,14 +200,19 @@ internal sealed partial class AssemblyPreprocessor
     ///   then is a conditional directive changes; a definition that cannot be expanded leaves the line as written.
     ///  </para>
     /// </remarks>
-    private void InactiveDefinedConditional(ref Line original, ref ReadOnlyMemory<char> text, ReadOnlySpan<char> operation)
+    private void InactiveDefinedConditional(
+        ref Line original,
+        ref ReadOnlyMemory<char> text,
+        ref ReadOnlySpan<char> label,
+        ref ReadOnlySpan<char> operation,
+        ref ReadOnlySpan<char> operand)
     {
         // Only a definition in the operation's place can make the line a conditional directive.
         // A definition with parameters may be called with its arguments in parentheses, as IFX(1).
         ReadOnlySpan<char> name = operation[..AssemblySyntax.IdentifierLength(operation)];
         if (_ca65State is not { Defines.Count: > 0 } state || name.IsEmpty) { return; }
         if ((state.DefineLengths & LengthBit(name.Length)) == 0) { return; }
-        if (!state.Defines.ContainsKey(name.ToString())) { return; }
+        if (!ContainsByText(state.Defines, name)) { return; }
         string expanded;
         try
         {
@@ -202,13 +223,16 @@ internal sealed partial class AssemblyPreprocessor
             return;
         }
 
-        Split(expanded, out _, out ReadOnlySpan<char> directive, out _);
+        Split(expanded.AsSpan(), out ReadOnlySpan<char> expandedLabel, out ReadOnlySpan<char> directive, out ReadOnlySpan<char> expandedOperand);
         if (!IsConditionalDirective(directive)) { return; }
         original = new(expanded, original.Location, original.Dialect);
         text = original.Text;
+        label = expandedLabel;
+        operation = directive;
+        operand = expandedOperand;
 
         // A label before it is read as on the directive written out: split off, and not defined in a skipped block.
-        DirectiveLabel(ref original, ref text);
+        DirectiveLabel(ref original, ref text, ref label, ref operation, ref operand);
     }
 
     private static bool IsConditionalDirective(ReadOnlySpan<char> operation) =>

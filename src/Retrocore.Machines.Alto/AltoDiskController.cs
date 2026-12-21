@@ -413,22 +413,31 @@ public sealed class AltoDiskController
         }
 
         // The data: the cell is read into the shift register, or written from it.
-        DiabloPack? pack = drive.Seeking ? null : drive.Pack;
-        int index = DiabloPack.Index(drive.Cylinder, _head, Sector);
         bool gate = !_transfersOff && !FatalError && !_sectorWake;
         bool writing = gate && Writing;
-        int bit;
-        if (writing)
+        int bit = 0;
+        if (gate)
         {
-            bit = (_shift >> 15) & 1;
-            pack?.Write(index, _cell, bit);
+            DiabloPack? pack = drive.Seeking ? null : drive.Pack;
+            if (writing)
+            {
+                bit = (_shift >> 15) & 1;
+                pack?.Write(DiabloPack.Index(drive.Cylinder, _head, Sector), _cell, bit);
+                _shift = (_shift << 1) & 0xFFFF;
+            }
+            else
+            {
+                if (pack is not null)
+                {
+                    bit = pack.Track(DiabloPack.Index(drive.Cylinder, _head, Sector))[_cell];
+                }
 
-            _shift = (_shift << 1) & 0xFFFF;
+                _shift = ((_shift << 1) | bit) & 0xFFFF;
+            }
         }
         else
         {
-            bit = gate && pack is not null ? pack.Track(index)[_cell] : 0;
-            _shift = ((_shift << 1) | bit) & 0xFFFF;
+            _shift = (_shift << 1) & 0xFFFF;
         }
 
         // The word timing.

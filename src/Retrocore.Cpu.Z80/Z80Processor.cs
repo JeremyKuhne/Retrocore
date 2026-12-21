@@ -308,6 +308,17 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     public bool IsRefreshing => _state.Activity == BusOperation.Refresh;
 
     /// <summary>
+    ///  Gets whether the last T-state acknowledged a maskable interrupt. Cheaper than <see cref="LastCycle"/>.
+    /// </summary>
+    public bool AcknowledgedInterrupt => _state.Activity == BusOperation.InterruptAcknowledge;
+
+    /// <summary>
+    ///  Gets the byte transferred on the data bus during the last T-state, when that T-state transferred one.
+    ///  Cheaper than <see cref="LastCycle"/> when paired with <see cref="FetchedOpcode"/>.
+    /// </summary>
+    public byte LastBusValue => _state.Value;
+
+    /// <summary>
     ///  Advances one T-state; <see cref="LastCycle"/> then describes its bus activity.
     /// </summary>
     public void StepCycle()

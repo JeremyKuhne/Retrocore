@@ -96,10 +96,11 @@ public sealed class AdamMachine
     /// </summary>
     public void StepCycle()
     {
-        Z80Signals signals = Processor.Signals & ~(Z80Signals.NonMaskableInterrupt | Z80Signals.BusRequest);
+        Z80Signals current = Processor.Signals;
+        Z80Signals signals = current & ~(Z80Signals.NonMaskableInterrupt | Z80Signals.BusRequest);
         if (Bus.Video.InterruptRequest) { signals |= Z80Signals.NonMaskableInterrupt; }
         if (BusRequests && Bus.MasterPins.DmaRequested) { signals |= Z80Signals.BusRequest; }
-        Processor.Signals = signals;
+        if (signals != current) { Processor.Signals = signals; }
         Processor.StepCycle();
         Bus.Tick();
         _netPhase += NetClockHertz;

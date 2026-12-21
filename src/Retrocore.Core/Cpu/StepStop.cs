@@ -29,8 +29,8 @@ public enum StepStop : byte
 
     /// <summary>
     ///  A reset sequence reached the boundary: the vector is loaded, and its first instruction is next. The
-    ///  6800, 6809 and TMS 9900 report one, and the Lisa machine the 68000's; the 6502's runs on to the instruction
-    ///  after it, and the Z80's and 8080's reset takes effect at once.
+    ///  6800, 6809 and TMS 9900 report one, the Lisa machine the 68000's and the Apple IIgs the 65C816's; the 6502's
+    ///  runs on to the instruction after it, and the Z80's and 8080's reset takes effect at once.
     /// </summary>
     ResetCompleted,
 

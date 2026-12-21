@@ -30,17 +30,20 @@ namespace Retrocore.Machines.Apple2gs;
 ///  </para>
 ///  <para>
 ///   The registers of the other chips on the slow side are reached through it: the <see cref="Adb"/>'s and the
-///   <see cref="Vgc"/>'s.
+///   <see cref="Vgc"/>'s. The Command and Option keys, bits 7 and 6 of the modifier register, are the IIe's Open and
+///   Closed Apple keys, and read at <c>$C061</c> and <c>$C062</c> with the game port's buttons [1 ch. 6,
+///   Table 6-5] [2 App. E].
 ///  </para>
 ///  <para>
 ///   The built-in disk port's <see cref="Iwm"/> answers <c>$C0E0</c>-<c>$C0EF</c>, with no drive on it yet, while
-///   the Slot register leaves slot 6 to it [1 ch. 8, Table 8-2], and the
-///   Disk Interface register, <c>$C031</c>, keeps its two bits [1 ch. 7, Table 7-2].
+///   the Slot register leaves slot 6 to it [1 ch. 8, Table 8-2], and the Disk Interface register, <c>$C031</c>, keeps
+///   its two bits [1 ch. 7, Table 7-2].
 ///  </para>
 ///  <para>
-///   Not modeled yet, and reading 0: the serial ports, the sound chip, the game port, the Mega II's own mouse, which
-///   the machine does not use, the test-mode registers and the slots. What a read nothing answers sees on the slow side
-///   is the video's fetch on a IIe; it reads 0 until the video is modeled.
+///   Not modeled yet, and reading 0: the serial ports, the sound chip, but for its data register, which reads all ones,
+///   the game port's fourth switch, <c>$C060</c>, the Mega II's own mouse, which the machine does not use, the
+///   test-mode registers and the slots. A read of a switch with no state to give sees the byte the video
+///   fetched in its cycle, as on the IIe.
 ///  </para>
 /// </remarks>
 public sealed class MegaII
@@ -65,10 +68,13 @@ public sealed class MegaII
     ///  Creates the Mega II as a reset leaves it.
     /// </summary>
     /// <param name="clock">The clock its cycles and counters run from.</param>
-    internal MegaII(Apple2gsClock clock)
+    /// <param name="characters">The character generator, or empty for none.</param>
+    internal MegaII(Apple2gsClock clock, ReadOnlySpan<byte> characters)
     {
         _clock = clock;
+        Video = new(this, clock, characters);
         Reset();
+        clock.MegaII = this;
     }
 
     /// <summary>
@@ -116,6 +122,22 @@ public sealed class MegaII
     ///  Gets the Video Graphics Controller's registers, and the real-time clock on them.
     /// </summary>
     public Vgc Vgc { get; } = new();
+
+    /// <summary>
+    ///  Gets the video.
+    /// </summary>
+    public Apple2gsVideo Video { get; }
+
+    /// <summary>
+    ///  Gets the paddles and buttons.
+    /// </summary>
+    public Apple2GamePort GamePort { get; } = new();
+
+    /// <summary>
+    ///  Gets the speaker's sound, which takes a level for each Mega II cycle, 65 of them in the 912 clock periods of a
+    ///  line.
+    /// </summary>
+    public PcmIntegrator Audio { get; } = new(sampleRate: 48_000, new ClockRate(213_281_250, 209));
 
     /// <summary>
     ///  Gets the disk port's controller.
@@ -183,10 +205,14 @@ public sealed class MegaII
     }
 
     /// <summary>
-    ///  Follows the time: sets the interrupts that have come due.
+    ///  Starts one of its cycles: fetches the video's bytes, sounds the speaker and sets the interrupts that have come
+    ///  due.
     /// </summary>
-    internal void Update()
+    internal void StartCycle()
     {
+        Video.Scan();
+        float level = Speaker ? 0.5f : -0.5f;
+        Audio.Tick(level, level);
         if (_blankings == _clock.Blankings) { return; }
         _blankings = _clock.Blankings;
         _interruptFlags |= Blanking;
@@ -290,15 +316,23 @@ public sealed class MegaII
         0xC01D => Flag(Has(Apple2Switches.HiRes)),
         0xC01E => Flag(Has(Apple2Switches.AlternateCharacters)),
         0xC01F => Flag(Has(Apple2Switches.Column80)),
-        0xC022 or 0xC023 or 0xC033 or 0xC034 => Vgc.Peek(address),
+        0xC022 or 0xC023 or 0xC02B or 0xC033 or 0xC034 => Vgc.Peek(address),
         0xC029 => NewVideo,
         0xC02D => SlotSelect,
         0xC02E => (byte)(_clock.VerticalCounter >> 1),
         0xC02F => (byte)((_clock.VerticalCounter << 7) | _clock.HorizontalCounter),
         0xC031 => DiskInterface,
+
+        // The sound chip's data: with no chip yet, all ones, which in its interrupt register is no interrupt.
+        0xC03D => 0xFF,
         0xC041 => _interruptEnables,
         0xC046 => InterruptFlags,
+        0xC061 => Flag(GamePort.Button(0) || (Adb.Modifiers & 0x80) != 0),
+        0xC062 => Flag(GamePort.Button(1) || (Adb.Modifiers & 0x40) != 0),
+        0xC063 => Flag(GamePort.Button(2)),
+        >= 0xC064 and <= 0xC067 => Flag(GamePort.Timing(address & 3, _clock.Cycles)),
         0xC068 => State,
+        0xC030 or (>= 0xC050 and <= 0xC05F) or 0xC070 or (>= 0xC080 and <= 0xC08F) => Video.FloatingBus,
         _ => 0
     };
 
@@ -330,7 +364,7 @@ public sealed class MegaII
         switch (address)
         {
             case >= 0xC010 and <= 0xC01F: Adb.ClearStrobe(); break;
-            case (>= 0xC021 and <= 0xC023) or (>= 0xC032 and <= 0xC034): Vgc.Write(address, value); break;
+            case (>= 0xC021 and <= 0xC023) or 0xC02B or (>= 0xC032 and <= 0xC034): Vgc.Write(address, value); break;
             case 0xC026: Adb.WriteCommand(value); break;
             case 0xC027: Adb.WriteStatus(value); break;
             case 0xC029: NewVideo = value; break;
@@ -419,6 +453,9 @@ public sealed class MegaII
                 break;
             case 0xC05E or 0xC05F:
                 Set(Apple2Switches.DoubleHiRes, !odd);
+                break;
+            case 0xC070:
+                GamePort.Trigger(_clock.Cycles);
                 break;
             case >= 0xC080 and <= 0xC08F:
                 AccessLanguageCard(address, write);

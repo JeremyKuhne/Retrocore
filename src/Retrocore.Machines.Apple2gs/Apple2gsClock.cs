@@ -58,6 +58,12 @@ public sealed class Apple2gsClock
     public const int BlankingLine = 192;
 
     /// <summary>
+    ///  The periods of a frame.
+    /// </summary>
+    public const int PeriodsPerFrame =
+        LinesPerFrame * (((CyclesPerLine - 1) * SlowCyclePeriods) + LongCyclePeriods);
+
+    /// <summary>
     ///  Gets the periods since power-up.
     /// </summary>
     public ulong Now { get; private set; }
@@ -99,6 +105,16 @@ public sealed class Apple2gsClock
     public bool IsVerticalBlanking => Line >= BlankingLine;
 
     /// <summary>
+    ///  Gets the Mega II cycles finished since power-up.
+    /// </summary>
+    public ulong Cycles { get; private set; }
+
+    /// <summary>
+    ///  Gets or sets the Mega II, which is told of each of its cycles as it starts.
+    /// </summary>
+    internal MegaII? MegaII { get; set; }
+
+    /// <summary>
     ///  Gets how many times vertical blanking has started.
     /// </summary>
     public ulong Blankings { get; private set; }
@@ -133,6 +149,7 @@ public sealed class Apple2gsClock
     private void NextCycle()
     {
         CycleStart = CycleEnd;
+        Cycles++;
         if (++LineCycle == CyclesPerLine)
         {
             LineCycle = 0;
@@ -141,5 +158,6 @@ public sealed class Apple2gsClock
         }
 
         CycleEnd += LineCycle == CyclesPerLine - 1 ? LongCyclePeriods : (uint)SlowCyclePeriods;
+        MegaII?.StartCycle();
     }
 }

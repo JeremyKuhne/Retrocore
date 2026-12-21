@@ -11,7 +11,10 @@
 ;; fields.
 ;;
 ;; The two versions' routines differ throughout, so each has its own, chosen by <DOS32>. This is the first piece of
-;; the DiskII scope; Software/Boot13.1980.asm includes it too, for DOS 3.2.
+;; the DiskII scope; Software/Boot13.1980.asm includes it too, for DOS 3.2. The SoftCard's CP/M has a third, shorter
+;; one that makes DOS 3.3's values: SoftCard/CpmLoader.asm, which includes this file and the nibble routines after it,
+;; defines a switch to choose it. The few places where CP/M's copies of the other routines differ from DOS 3.3's test
+;; the same switch.
 
 ;; The routines that talk to the Disk II controller nibble by nibble, and their tables and buffers: Wozniak and
 ;; Wigginton's read and write routines, as DOS 3.3 and 3.2 each have them.
@@ -190,6 +193,62 @@ VALUE_MASK = $3F
     lsr a
     lsr a
     sta HighBits + 5 * GROUP_COUNT
+    rts
+.endproc
+
+.elseif .defined(SOFTCARD)
+
+;; Splits the 256 bytes at <SectorBuffer> into <HighBits> (each byte's top six bits) and <LowBits> (the low two
+;; bits, three to a value): the SoftCard CP/M's version.
+;;
+;; The values are DOS 3.3's, but for the top pairs of the first two in <LowBits>, which no byte of the buffer fills: DOS
+;; puts bytes 1 and 0 there a second time, and this leaves zeros. It clears <LowBits> first, so it needs no pass to mask
+;; the values afterwards, and takes the bytes from the last down to byte 0. X counts up to 0 rather than to a limit: it
+;; runs from <PreNibble::LAST_THIRD> to $FF for the last 84 bytes and from <PreNibble::WHOLE_THIRD> for the two runs of
+;; 86 before them.
+;; In:    SectorBuffer = the address of the 256 bytes to write
+;; Out:   HighBits = 256 six-bit values, LowBits = 86 six-bit values, A = 0, X = 0, Y = 0
+.proc PreNibble
+
+    ;; Where X starts for a run of 86 bytes: <LowBits>' first entry.
+    WHOLE_THIRD = $100 - LOW_BITS_SIZE
+
+    ;; Where X starts for the buffer's last 84 bytes: <LowBits>' third entry.
+    LAST_THIRD = WHOLE_THIRD + 2
+
+    ;; The opcode of BIT absolute, $2C, written as a byte so that the two-byte instruction after it is its operand
+    ;; and is skipped.
+    BIT_ABSOLUTE = $2C
+
+    ldx #LOW_BITS_SIZE - 1
+    lda #0
+
+    ;; Clears the next <LowBits> value.
+    Clear:
+    sta a:LowBits,x
+    dex
+    bpl Clear
+    tay                             ; Y: the buffer index, counting down from byte 255
+    ldx #LAST_THIRD
+    .byte BIT_ABSOLUTE              ; skips the LDX
+
+    ;; Starts a run of 86 bytes at <LowBits>' first entry.
+    NextThird:
+    ldx #WHOLE_THIRD
+
+    ;; Moves the next byte's low two bits into <LowBits> and its top six into <HighBits>.
+    Split:
+    dey
+    lda (SectorBuffer),y
+    lsr a                           ; bit 0 into LowBits' entry...
+    rol a:LowBits - WHOLE_THIRD,x
+    lsr a                           ; ...then bit 1, so the pair arrives swapped
+    rol a:LowBits - WHOLE_THIRD,x
+    sta a:HighBits,y                ; the six bits left
+    inx
+    bne Split
+    tya
+    bne NextThird                   ; until byte 0 is done
     rts
 .endproc
 

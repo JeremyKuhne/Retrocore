@@ -14,7 +14,9 @@ Microsoft's Z-80 SoftCard (1980) puts a Z80 on an Apple II slot card so the mach
   needs them.
 - The line-end clock stretch (69 ns a line), if a test can tell.
 - Microsoft's Premium SoftCard IIe and CP/M 3 (which wants slot 4 or 5).
-- CP/M sources: the 6502 side of the BIOS, written to assemble byte-identically, as the other ROMs are.
+- CP/M sources: the boot sector and both sides of the BIOS, the 6502's and the Z80's, are built for 2.20 and 2.20B
+  ([the log](../conversions/SoftCard.md)). Left: 2.23B (63K, 1982), whose BIOS is nearly the same code at `$DA00`; the
+  CCP and BDOS, from Digital Research's sources; and mapping a booted disk's BIOS to these sources in the debugger.
 - CP/M disks in the media library ([media](Media.md)).
 - Other Z80 cards: PCPI's AppliCard, which MAME lists for both machines.
 - ZEXDOC and ZEXALL under SoftCard CP/M, as an end-to-end check against the core's own results.

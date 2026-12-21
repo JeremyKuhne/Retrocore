@@ -11,6 +11,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The IIe internal firmware (`Roms/System/Firmware.*`) | Converted | [Firmware.md](Firmware.md) |
 | Microsoft 6502 BASIC (`src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.*`, with AppleSoft's `src/Retrocore.Machines.Apple2/Roms/AppleSoft` and PET BASIC's `src/Retrocore.Machines.Commodore/Roms/Basic`) | Converted | [Basic.md](Basic.md) |
 | DOS 3.3 and 3.2 (`Roms/Dos/`), with Boot13 and MasterCreate | Converted | [Dos.md](Dos.md) |
+| SoftCard CP/M 2.20 and 2.20B's boot sector, loader and BIOS, the 6502's half and the Z80's (`Roms/SoftCard/`) | Written in the style | [SoftCard.md](SoftCard.md) |
 | The ProFile card's and the Retrocore Block Controller's firmware (`Roms/ProFile.rom.asm`, `Roms/BlockController.rom.asm`) | Converted | [BlockDeviceFirmware.md](BlockDeviceFirmware.md) |
 | The Disk II boot ROMs and sequencers (`Roms/DiskII/`), with the language card finder | Converted | [DiskII.md](DiskII.md) |
 | The Apple II character generators (`Roms/System/CharacterGenerator.asm`) | Converted | [CharacterGenerator.md](CharacterGenerator.md) |

@@ -85,6 +85,10 @@
     bpl WaitAD
     cmp #DATA_MARK
     bne CheckD5
+    .if .defined(SOFTCARD)
+    nop                             ; the SoftCard's CP/M waits 4 cycles more
+    nop
+    .endif
 
     ; The values of LowBits, from the last down to LowBits + 0.
     lda #0                          ; the value before the first

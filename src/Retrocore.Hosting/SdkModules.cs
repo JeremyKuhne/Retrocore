@@ -520,6 +520,34 @@ internal static class SdkModules
     }
 
     /// <summary>
+    ///  Assembles a part of Microsoft's CP/M for the Z-80 SoftCard, from the <c>SoftCard</c> folder: the boot sector
+    ///  (<c>CpmBootSector.asm</c>) at $0800, the 6502's half of the BIOS (<c>CpmLoader.asm</c>) at $0A00, or the Z80's
+    ///  (<c>CpmBios.asm</c>) at the Z80's $AA00.
+    /// </summary>
+    /// <param name="part">Which part.</param>
+    /// <param name="version220B">Whether to build version 2.20B rather than 2.20; the boot sector is the same.</param>
+    /// <param name="directory">The SDK source directory; by default the copy beside the host.</param>
+    /// <returns>The assembly, one section that fills the part's sectors.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill the part's sectors.</exception>
+    internal static AssemblyResult AssembleSoftCardCpm(SoftCardCpmPart part, bool version220B, string? directory = null)
+    {
+        (string file, int origin, int size) = part switch
+        {
+            SoftCardCpmPart.BootSector => ("CpmBootSector.asm", 0x0800, 0x0100),
+            SoftCardCpmPart.Loader => ("CpmLoader.asm", 0x0A00, 0x0A00),
+            SoftCardCpmPart.Bios => ("CpmBios.asm", 0xAA00, 0x0600),
+            _ => throw new ArgumentOutOfRangeException(nameof(part), part, "Unknown part of the SoftCard's CP/M.")
+        };
+
+        string path = Path.GetFullPath(Path.Join(directory ?? RomDirectory, "SoftCard", file));
+        Dictionary<string, long> predefined = new() { ["VERSION_220B"] = version220B ? 1 : 0 };
+        AssemblyResult result = AssembleRomText(path, origin, size, new FileAssemblySourceResolver(), predefined, launchAssembly: null);
+        return result.Sections is [AssemblySection section] && section.Origin == origin && section.Size == size
+            ? result
+            : throw new InvalidDataException($"{file} must fill ${origin:X4}-${origin + size - 1:X4}.");
+    }
+
+    /// <summary>
     ///  Assembles a Disk II ROM source: a boot ROM at $C600 or a sequencer at 0.
     /// </summary>
     /// <param name="path">The source.</param>

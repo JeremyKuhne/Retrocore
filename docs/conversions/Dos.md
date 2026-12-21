@@ -69,6 +69,10 @@ boot loader and formatter. Also converted with it: `Software/MasterCreate.asm`, 
   with DOS 3.3: NSYNC, a byte DOS 3.2's gap length is not kept in, and BRETRY, the 16-sector ROM's reader offset
   ($5C, where DOS 3.2's is $5D).
 
+- X15 (2026-12-21). SoftCard CP/M's disk driver includes PreNibble, WriteSector, ReadData, ReadAddress, PostNibble and
+  Seek, as its copies are DOS 3.3's in all but four places. Those test `.defined(SOFTCARD)`, which only
+  `Roms/SoftCard/CpmLoader.asm` defines, so DOS's builds don't change ([SoftCard.md](SoftCard.md), SC-2).
+
 ## Where the drafts disagreed
 
 - K1. The IOB's fields: Type, SlotTimes16, Drive, Volume, Track, Sector, DeviceTable, Buffer, DataLength, Command,

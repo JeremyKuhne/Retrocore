@@ -34,6 +34,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | P8TRM | ProDOS 8 Technical Reference Manual | 1987 | Addison-Wesley | |
 | TRSDOS6 | The Programmer's Guide to TRSDOS Version 6 | 1983 | Tandy Corporation | |
 | CPM22OSM | CP/M 2.2 Operating System Manual, with its Interface Guide | 1982 | Digital Research | |
+| DRICPM22 | CP/M 2.2 source: the CCP (os2ccp.asm), BDOS (os3bdos.asm), MDS-800 BIOS (os4bios.asm), skeletal BIOS (cbios.asm) and blocking example (deblock.asm) | 1980 | Digital Research | <https://www.seasip.info/Cpm/software/dri.html> |
+| SOFTCARD80 | SoftCard: A Peripheral for the Apple II, with CP/M and Microsoft BASIC on diskette, Volume I | 1980 | Microsoft Consumer Products | <https://mirrors.apple2.org.za/ftp.apple.asimov.net/documentation/hardware/processors/> |
 | M6502 | BASIC M6502 8K version 1.1 source (MACRO-10), published under the MIT license | 1978 | Microsoft | <https://github.com/microsoft/BASIC-M6502> |
 | GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |

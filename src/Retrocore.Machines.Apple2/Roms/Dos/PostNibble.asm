@@ -105,7 +105,8 @@
 .else
 
 ;; Rebuilds RebuildCount bytes at SectorBuffer (256 when RebuildCount is 0) from the six-bit values
-;; <ReadDataField> left in <HighBits> and <LowBits>.
+;; <ReadDataField> left in <HighBits> and <LowBits>. The SoftCard's CP/M always rebuilds all 256, without
+;; RebuildCount.
 ;;
 ;; Byte n is HighBits + n shifted left twice, with the low two bits from LowBits + $55 - (n mod $56). Each byte
 ;; shifts two bits out of the bottom of its LowBits entry, low bit first, so the pair <PreNibble> stored swapped
@@ -135,7 +136,9 @@
     rol a
     sta (SectorBuffer),y
     iny
+    .if .not .defined(SOFTCARD)
     cpy RebuildCount
+    .endif
     bne NextByte
     rts
 .endproc

@@ -750,6 +750,9 @@ public class SdkDocumentationTests
 
         sets.Add(Set(SdkModules.AssembleDos(SdkModules.DosPath("Dos33.asm", s_inputs), master: true), "Dos33"));
         sets.Add(Set(SdkModules.AssembleDos(SdkModules.DosPath("Dos32.asm", s_inputs), master: true), "Dos32"));
+        sets.Add(Set(SdkModules.AssembleSoftCardCpm(SoftCardCpmPart.BootSector, version220B: false, s_inputs), "CpmBootSector"));
+        sets.Add(Set(SdkModules.AssembleSoftCardCpm(SoftCardCpmPart.Loader, version220B: false, s_inputs), "CpmLoader"));
+        sets.Add(Set(SdkModules.AssembleSoftCardCpm(SoftCardCpmPart.Bios, version220B: false, s_inputs), "CpmBios"));
         sets.Add(Set(SdkModules.AssembleIntegerBasic(SdkModules.IntegerBasicPath(s_inputs)), "IntegerBasic"));
         sets.Add(Set(SdkModules.AssembleProgrammersAid(SdkModules.ProgrammersAidPath(s_inputs)), "ProgrammersAid"));
 

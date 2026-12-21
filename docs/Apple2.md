@@ -91,6 +91,8 @@ Its Z80 borrows the Apple's memory while the 6502 waits:
   for a breakpoint, a BASIC or Pascal stop, or a `BRK` with its exception filter on, before the instruction runs.
 - **What it lacks.** The card has no ROM or RAM, and nothing decodes the Z80's `IN` and `OUT`. The DIP switches that
   wire the Apple's interrupts to the Z80 are left off, as CP/M expects.
+- **CP/M's source.** `Roms/SoftCard` has the boot sector and the BIOS of Microsoft's CP/M 2.20 and 2.20B, the 6502's
+  half and the Z80's, which assemble to the disks' bytes ([the log](conversions/SoftCard.md)).
 - **Switches.** In the Machine view, the card's row opens to two checkboxes: **Address translation** (on, as
   shipped) and **6502 refresh read** (on). The machine state saves them with the card.
 
@@ -377,6 +379,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | `Apple2ProFileTests` | The ProFile card's firmware run on each CPU against the emulated ProFile: STATUS, READ, WRITE, FORMAT and their errors, the startup scan booting it, and ProDOS booting from it with A2DeskTop's first disk (in `<cache>\disks\a2desktop`) |
 | `Apple2DosTests`, `SystemMasterBasicTests` | DOS 3.3's System Master on the II and II Plus, switching BASIC with FP and INT through the language card and firmware cards, and the System Masters' `FPBASIC` and `INTBASIC` files |
 | `Apple2SoftCardTests`, `Apple2CpmTests`, `Apple2SoftCardOracleTests`, `tools/Test-SoftCardDap.mjs` | The SoftCard's switch, translation, clock, refresh read, reset and IIe switches; each SoftCard CP/M disk booting to `A>` and listing its files on the II Plus and the IIe; the Z80's instructions from the first switch to CP/M's prompt against MAME (`tools/SoftCardOracle.lua`); and the Z80 thread through the debug adapter |
+| `SoftCardSourceTests` | SoftCard CP/M's boot sector, loader and BIOS source, 2.20 and 2.20B, against their digests and the disks, and booting from a disk built with them, with a small program for the CCP and BDOS |
 | `IntegerBasicTests`, `IntegerBasicSyntaxTests` | Listing Integer BASIC, and tokenizing with `IntegerBasicSyntax` against the ROM and back |
 | `SdkDocumentationTests` | The documentation lint over every source, each Monitor build linted on its own |
 | `tools/Test-IIeDap.mjs`, `tools/Test-IIDap.mjs`, `tools/Test-IIPlusDap.mjs`, `tools/Test-IntegerBasicDap.mjs` | Each model and Integer BASIC through the debug adapter, from dumps and from the SDK's ROMs |

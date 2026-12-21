@@ -107,11 +107,12 @@ Once Business BASIC is in memory, the debugger shows a **BASIC** thread, as it d
 - **Variables:** the Variables scope lists the simple variables, the Arrays scope each array's elements, and the
   Loops scope each FOR in progress, with its limit and step; values can be set, a string going into string space as
   BASIC's LET puts it. Long integers are exact. The Program scope says where the program, the arrays, the simple
-  variables and the strings are, as banked addresses such as `x81:$0201`. DEF FN functions are not listed, and
-  the `!` arrays (type `$C0`) are skipped.
+  variables and the strings are, as banked addresses such as `x81:$0201`. The Functions scope
+  lists each DEF FN function with the formula of the last DEF that ran for it. Arrays of type `$C0`, which `!` after a
+  name would make, are skipped: no program can make one, since `!` is REM.
 - **Expressions** in watches, hovers, conditions and the Debug Console are Business BASIC: names of any length with
-  `%`, `&` and `$`, `DIV` and `MOD`, and the functions that need no machine (`RND(`, `TIME$`, `EOF` and user
-  functions are refused). Numbers print as BASIC prints them, to six digits; a real mixed with a long integer is a
+  `%`, `&` and `$`, `DIV` and `MOD`, `FN`, and the functions that need no machine (`RND(`, `TIME$` and `EOF`
+  are refused). Numbers print as BASIC prints them, to six digits; a real mixed with a long integer is a
   type mismatch, as in BASIC.
 
 PERFORM and EXFN count as calls into machine code, as CALL does on the Apple II. While a program has `ON KBD`

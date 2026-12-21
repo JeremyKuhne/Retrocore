@@ -5,5 +5,5 @@ source and Apple II emulation. [Apple3.md](../Apple3.md) describes them and how 
 the Service Reference Manual. What is left:
 
 - The Apple III Plus (interlaced video, its keyboard, 256K standard), once the III is solid.
-- Business BASIC: 1.1 and 1.3 builds, invokable modules and DEF FN in the debugger ([BusinessBasic.md](BusinessBasic.md)).
+- Business BASIC: 1.1 and 1.3 builds, and invokable modules ([BusinessBasic.md](BusinessBasic.md)).
 - SOS volumes in the media library, through CiderPress2's ProDOS support ([media](Media.md)).

@@ -19,7 +19,12 @@ namespace Retrocore.Basic;
 ///   in the expression works as either. The operators, tightest first, are <c>^</c>; <c>*</c>, <c>/</c>, <c>DIV</c>
 ///   and <c>MOD</c>; <c>+</c> and <c>-</c>; the comparisons; <c>AND</c>; and <c>OR</c>. <c>NOT</c> and a sign take
 ///   one value, so <c>NOT A=B</c> is <c>(NOT A)=B</c>. A comparison is 1 or 0. Functions that read the machine or
-///   SOS, such as <c>RND(</c>, <c>TIME$</c> and <c>EOF</c>, are refused, as are user functions.
+///   SOS, such as <c>RND(</c>, <c>TIME$</c> and <c>EOF</c>, are refused.
+///  </para>
+///  <para>
+///   <c>FN</c> evaluates the formula of the last DEF that ran for a name, with its argument, a real, standing in for
+///   the argument variable. BASIC sets the variable itself for the while, so a function the formula uses sees the
+///   argument too. As in BASIC, a name can follow <c>FN</c> directly.
 ///  </para>
 /// </remarks>
 internal sealed class BusinessBasicExpression
@@ -33,11 +38,12 @@ internal sealed class BusinessBasicExpression
     private static readonly HashSet<string> s_refused =
     [
         "RND(", "FRE", "PDL(", "BUTTON(", "TYP(", "REC(", "EOF", "ERR", "ERRLIN", "KBD", "TIME$", "DATE$", "PREFIX$",
-        "HPOS", "VPOS", "EXFN.", "EXFN%.", "FN", "SPC(", "TAB("
+        "HPOS", "VPOS", "EXFN.", "EXFN%.", "SPC(", "TAB("
     ];
 
     private readonly BasicVariables _variables;
-    private readonly List<string> _tokens = [];
+    private readonly Dictionary<string, BasicValue> _arguments = [];
+    private List<string> _tokens = [];
     private int _at;
     private int _depth;
 
@@ -203,6 +209,7 @@ internal sealed class BusinessBasicExpression
             if (token[0] == '"') { return BasicValue.Of([.. token[1..^1].Select(character => (byte)character)]); }
             if (char.IsAsciiDigit(token[0]) || token[0] == '.') { return Literal(token); }
             if (!char.IsAsciiLetter(token[0])) { throw Syntax($"'{token}' does not start an expression"); }
+            if (token == "FN") { return UserFunction(); }
             if (s_refused.Contains(token)) { throw Syntax($"{token.TrimEnd('(')} needs the running machine"); }
             return token switch
             {
@@ -238,12 +245,54 @@ internal sealed class BusinessBasicExpression
         }
     }
 
+    // FN name(argument): the formula of its DEF, with the argument variable standing for the argument meanwhile.
+    private BasicValue UserFunction()
+    {
+        string name = Peek() ?? throw Syntax("a function's name is missing");
+        if (!char.IsAsciiLetter(name[0]) || !(char.IsAsciiLetterOrDigit(name[^1]) || name[^1] == '.'))
+        {
+            throw Syntax($"'{name}' is not a function's name");
+        }
+
+        _at++;
+        Expect("(");
+        BasicValue argument = RealOnly(Close(Or()));
+        if (_variables.BusinessDefinition(name) is not { } function)
+        {
+            throw new FormatException("?UNDEF'D FUNCTION ERROR.");
+        }
+
+        (List<string> tokens, int at) = (_tokens, _at);
+        bool nested = _arguments.TryGetValue(function.Parameter, out BasicValue outer);
+        _arguments[function.Parameter] = argument;
+        try
+        {
+            _tokens = [];
+            Scan(function.Body);
+            _at = 0;
+            BasicValue value = RealOnly(Or());
+            if (_at < _tokens.Count) { throw Syntax($"FN {name}'s formula has more after it"); }
+            return value;
+        }
+        finally
+        {
+            (_tokens, _at) = (tokens, at);
+            if (nested) { _arguments[function.Parameter] = outer; }
+            else { _arguments.Remove(function.Parameter); }
+        }
+    }
+
+    // A function's argument and value are reals: neither a string nor a long integer.
+    private static BasicValue RealOnly(BasicValue value) =>
+        value.IsString || value.Long is not null ? throw Mismatch() : value;
+
     // A variable or an array element; a variable BASIC has not made is zero or empty.
     private BasicValue Variable(string name)
     {
         bool text = name.EndsWith('$');
         if (!Take("("))
         {
+            if (_arguments.TryGetValue(name, out BasicValue argument)) { return argument; }
             if (_variables.Find(name) is not { } variable) { return text ? BasicValue.Of([]) : Zero(name); }
             return _variables.Read(variable.Kind, variable.ValueAddress);
         }
@@ -448,6 +497,13 @@ internal sealed class BusinessBasicExpression
                 if (s_words.Contains(word))
                 {
                     _tokens.Add(word);
+                    continue;
+                }
+
+                if (word.StartsWith("FN", StringComparison.Ordinal))
+                {
+                    _tokens.Add("FN");
+                    at = start + 2;
                     continue;
                 }
 

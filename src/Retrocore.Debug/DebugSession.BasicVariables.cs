@@ -53,7 +53,7 @@ internal sealed partial class DebugSession
             new JsonObject { ["name"] = "Arrays", ["variablesReference"] = BasicArraysScope, ["expensive"] = false }
         ];
 
-        if (Basic.Name == BasicDialect.AppleSoft.Name)
+        if (Basic.Name == BasicDialect.AppleSoft.Name || Basic == BasicDialect.BusinessBasic)
         {
             scopes.Add(new JsonObject
             {
@@ -174,11 +174,12 @@ internal sealed partial class DebugSession
     private List<JsonNode?> FunctionVariables()
     {
         List<JsonNode?> list = [];
+        string undefined = Basic == BasicDialect.BusinessBasic ? "no DEF has run" : "defined";
         foreach (BasicVariable function in BasicVariablesNow.Simple().Where(variable => variable.Kind == BasicVariableKind.Function))
         {
             string value = DefinedFunction(function.Name) is { } definition
                 ? $"FN {function.Name}({definition.Parameter}) = {definition.Body}"
-                : "defined";
+                : undefined;
 
             list.Add(new JsonObject
             {
@@ -428,9 +429,10 @@ internal sealed partial class DebugSession
         };
     }
 
-    // A DEF FN function's parameter and body, from its DEF in the program.
+    // A DEF FN function's parameter and body, from its DEF in the program: for Business BASIC the last that ran.
     private (string Parameter, string Body)? DefinedFunction(string name)
     {
+        if (Basic == BasicDialect.BusinessBasic) { return BasicVariablesNow.BusinessDefinition(name); }
         if (View() is not { } view) { return null; }
         foreach (BasicSourceLine line in view.Source.NumberedLines)
         {

@@ -126,9 +126,10 @@ red, yellow and blue. Start Machine and Run and Debug start it, bare or with a p
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare, with a cartridge (a standard, paged or
-Mini Memory board's `.rpk` or a ROM image of up to 8 KB), with a `.wav` tape in CS1, or with a disk in DSK1, with
-or without the expansion box's 32K memory card and its disk controller, and offers no programs, as projects don't build for the TMS 9900 yet. A program the
-debugger loads goes into the 256-byte scratchpad, or with the card (a launch's `memoryExpansion`) at `>A000`-`>FFFF`;
+Mini Memory board's `.rpk` or a ROM image of up to 8 KB) or with a `.wav` tape in CS1, with or without the expansion
+box's 32K memory card and its disk controller, or with a disk in DSK1, which brings the disk controller; it offers no
+programs, as projects don't build for the TMS 9900 yet. A program the debugger loads goes into the 256-byte
+scratchpad, or with the 32K card (a launch's `memoryExpansion`) at `>A000`-`>FFFF`;
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)
 put TI's disk controller card in the box with drives DSK1-DSK3, given MAME's `ti99_fdc` DSR set in
 `romDirectory` or its `ti99_fdc` or `ti99_4a` folder.

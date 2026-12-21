@@ -48,11 +48,10 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   This model's reading: the clocks advance once per processor step (an instruction, a sequence or a pass of the idle
 ///   state), so interrupts are sampled between instructions, as the processor takes them, and the other chips catch up
-///   after each. They do so in runs of at most one speech sample, each mixed at the I/O port's level before it, so the
-///   port's audio is heard at most that much late. The GROMs' clock (the VDP's GROMCLK, the master clock over 24 [22])
-///   is not modeled, since <see cref="Tmc0430"/> takes no time. The VDP's <see cref="Tms9918.CyclesPerFrame"/> counts 3
-///   master clocks a processor cycle, the ColecoVision's ratio, not the console's 3.58, so it does not give the
-///   console's frame in processor clocks.
+///   after each. They do so in runs of at most one speech sample, each mixed at the I/O port's level before it. The
+///   GROMs' clock (the VDP's GROMCLK, the master clock over 24 [22]) is not modeled, since <see cref="Tmc0430"/> takes
+///   no time. The VDP's <see cref="Tms9918.CyclesPerFrame"/> counts 3 master clocks a processor cycle, the
+///   ColecoVision's ratio, not the console's 3.58, so it does not give the console's frame in processor clocks.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Console
@@ -73,7 +72,8 @@ public sealed class Ti99Console
     public const int VideoClocksPerSoundTick = 3 * 16;
 
     /// <summary>
-    ///  The most processor clocks the I/O port and the audio run apart: one sample of the Speech Synthesizer.
+    ///  The most processor clocks <see cref="Step"/> mixes before it advances the I/O port: one sample of the Speech
+    ///  Synthesizer.
     /// </summary>
     private const long MaxPortRun = ProcessorHz * Tms5220.TicksPerSample / Tms5220.TicksPerSecond;
 

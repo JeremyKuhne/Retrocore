@@ -41,7 +41,7 @@ public sealed class Ti99SpeechSynthesizer : ITi99IoPort
 
     private long _remainder;
 
-    // READY's ticks in the instruction's accesses so far, and those of them the next Advance has yet to pass over.
+    // The READY ticks of an instruction's earlier accesses, and those of them the next Advance has yet to pass over.
     private long _waitTicks;
     private long _ranAhead;
 
@@ -92,16 +92,15 @@ public sealed class Ti99SpeechSynthesizer : ITi99IoPort
     /// <inheritdoc/>
     public byte? ReadSpeech()
     {
-        byte value = Synthesizer.Read();
-        Wait();
-        return value;
+        CatchUp();
+        return Synthesizer.Read();
     }
 
     /// <inheritdoc/>
     public void WriteSpeech(byte value)
     {
+        CatchUp();
         Synthesizer.Write(value);
-        Wait();
     }
 
     /// <inheritdoc/>
@@ -126,16 +125,18 @@ public sealed class Ti99SpeechSynthesizer : ITi99IoPort
     public long TakeReadyClocks()
     {
         // A tick is 18.75 processor clocks; the wait rounds up to whole clocks.
-        long clocks = (_waitTicks * ProcessorHz + Tms5220.TicksPerSecond - 1) / Tms5220.TicksPerSecond;
+        long ticks = _waitTicks + Synthesizer.TakeWaitTicks();
+        long clocks = (ticks * ProcessorHz + Tms5220.TicksPerSecond - 1) / Tms5220.TicksPerSecond;
         _waitTicks = 0;
         return clocks + (Through?.TakeReadyClocks() ?? 0);
     }
 
     /// <summary>
-    ///  Runs the synthesizer through the READY its access held, so an instruction's next access waits only for what
-    ///  is left; the next <see cref="Advance"/> passes over those ticks.
+    ///  Runs the synthesizer through the READY that an earlier access of the same instruction held, so this one waits
+    ///  only for what is left. The next <see cref="Advance"/> passes over those ticks, so the samples made in them are
+    ///  not heard; the last access's wait is left to <see cref="Advance"/>, which plays through it.
     /// </summary>
-    private void Wait()
+    private void CatchUp()
     {
         int ticks = Synthesizer.TakeWaitTicks();
         Synthesizer.Clock(ticks);

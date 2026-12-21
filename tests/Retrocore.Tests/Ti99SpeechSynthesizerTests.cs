@@ -125,7 +125,7 @@ public class Ti99SpeechSynthesizerTests
     /// <summary>
     ///  Two speech accesses in one instruction, before the console takes the wait: the second waits only for what is
     ///  left after the first's own wait, 2 ticks for the read, then 2 and the write's 3, and the instruction's clocks
-    ///  run the 5220 through them once.
+    ///  run the 5220 through them once. The last access's wait is left for those clocks, so its samples are heard.
     /// </summary>
     [TestMethod]
     public void AnInstructionsAccessesWaitOnce()
@@ -137,6 +137,10 @@ public class Ti99SpeechSynthesizerTests
         speech.Advance(132);
         speech.WriteSpeech(0x40);
         speech.TakeReadyClocks().Should().Be(132, "4 of the load address's 7 ticks are left, then the pulse's 3");
+
+        speech.Advance(132);
+        speech.WriteSpeech(0x40);
+        speech.Synthesizer.TakeWaitTicks().Should().Be(7, "a lone access leaves its wait to Advance, which plays it");
     }
 
     /// <summary>

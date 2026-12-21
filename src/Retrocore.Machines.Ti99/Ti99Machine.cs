@@ -93,16 +93,17 @@ public sealed class Ti99Machine
     }
 
     /// <summary>
-    ///  Gets the Peripheral Expansion System on the I/O port, or null for none.
+    ///  Gets the Peripheral Expansion System, on the I/O port or behind the Speech Synthesizer, or null for none.
     /// </summary>
     public Ti99ExpansionBox? ExpansionBox { get; private set; }
 
     /// <summary>
-    ///  Connects the Peripheral Expansion System to the I/O port, or takes it off. The box is connected with the power
-    ///  off, so the caller follows this with <see cref="PowerOn"/>, after whose RESET the console ROM searches the
-    ///  cards' DSRs; a machine not yet run needs none.
+    ///  Connects the Peripheral Expansion System to the I/O port, or behind the Speech Synthesizer when one is
+    ///  attached (<see cref="AttachSpeech"/>), or takes it off. The box is connected with the power off, so the
+    ///  caller follows this with <see cref="PowerOn"/>, after whose RESET the console ROM searches the cards' DSRs;
+    ///  a machine not yet run needs none.
     /// </summary>
-    /// <param name="box">The box, or null to leave the port empty.</param>
+    /// <param name="box">The box, or null for none.</param>
     public void Attach(Ti99ExpansionBox? box)
     {
         ExpansionBox = box;

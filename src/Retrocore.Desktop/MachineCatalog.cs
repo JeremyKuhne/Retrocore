@@ -113,7 +113,10 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_ti99DiskController = new("diskController", "Disk controller",
     [
         new("None", Value: false, "Tapes and cartridges"),
-        new("Disk controller", Value: true, "The expansion box's card with drives DSK1-DSK3, from MAME's ti99_fdc DSR ROM"),
+        new(
+            "Disk controller",
+            Value: true,
+            "The expansion box's card with drives DSK1-DSK3, from MAME's ti99_fdc DSR ROM"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Sound = new("sound", "Sound",

@@ -42,7 +42,9 @@ public class Tms6100Tests
         int value = 0;
         for (int bit = 0; bit < 8; bit++)
         {
-            value |= chip.Read() == true ? 1 << bit : 0;
+            bool? read = chip.Read();
+            read.Should().NotBeNull("a selected chip drives its bits");
+            value |= read == true ? 1 << bit : 0;
         }
 
         return value;
@@ -96,24 +98,33 @@ public class Tms6100Tests
     }
 
     /// <summary>
-    ///  Read and branch loads the address from the addressed byte and the next, the first the high byte, and needs no
-    ///  first read.
+    ///  Read and branch loads the address's low 14 bits from the addressed byte and the next, the first the high byte,
+    ///  keeps the chip select, and needs no dummy read; a chip out of its bank keeps its counter.
     /// </summary>
     [TestMethod]
     public void ReadAndBranchLoadsTheAddressFromTheRom()
     {
         byte[] contents = Contents();
-        contents[0x100] = 0x12;
+        contents[0x100] = 0xD2;
         contents[0x101] = 0x34;
-        Tms6100 chip = new(contents, bank: 0);
-        Load(chip, 0x100);
+        Tms6100 chip = new(contents, bank: 1);
+        Tms6100 other = new(contents, bank: 0);
+        for (int nibble = 0; nibble < 5; nibble++)
+        {
+            chip.LoadAddress(0x4100 >> (4 * nibble));
+            other.LoadAddress(0x4100 >> (4 * nibble));
+        }
+
         chip.ReadAndBranch();
-        chip.Counter.Should().Be(0x1234);
-        ReadByte(chip).Should().Be(contents[0x1234]);
+        other.ReadAndBranch();
+        chip.Counter.Should().Be(0x4000 | 0x1234, "the chip select stays and the top two bits of the word are dropped");
+        other.Counter.Should().Be(0x4100);
+        ReadByte(chip).Should().Be(contents[0x1234], "no dummy read comes first");
     }
 
     /// <summary>
-    ///  A load that follows a read starts again at the first nibble, and one only changes its own nibble.
+    ///  A load that follows a read starts again at the first nibble, one only changes its own nibble, and loads after
+    ///  the fifth are ignored.
     /// </summary>
     [TestMethod]
     public void ALoadChangesItsOwnNibble()
@@ -123,9 +134,25 @@ public class Tms6100Tests
         chip.LoadAddress(0xF);
         chip.Counter.Should().Be(0x123F);
         chip.Read().Should().BeNull();
+        for (int nibble = 0; nibble < 6; nibble++)
+        {
+            chip.LoadAddress(nibble == 5 ? 0xF : 0x1);
+        }
+
+        chip.Counter.Should().Be(0x11111 & 0x3FFFF, "the sixth load is ignored");
+    }
+
+    /// <summary>
+    ///  A chip holds at most 16 KB, and its bank is 0 to 15.
+    /// </summary>
+    [TestMethod]
+    public void TheConstructorChecksItsArguments()
+    {
         Action big = () => _ = new Tms6100(new byte[Tms6100.Size + 1], bank: 0);
-        Action bank = () => _ = new Tms6100([], bank: 16);
-        big.Should().Throw<ArgumentException>();
-        bank.Should().Throw<ArgumentOutOfRangeException>();
+        Action high = () => _ = new Tms6100([], bank: 16);
+        Action negative = () => _ = new Tms6100([], bank: -1);
+        big.Should().ThrowExactly<ArgumentException>();
+        high.Should().Throw<ArgumentOutOfRangeException>();
+        negative.Should().Throw<ArgumentOutOfRangeException>();
     }
 }

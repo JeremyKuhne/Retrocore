@@ -12,19 +12,27 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   From the <i>TMS 6100 Voice Synthesis Data Manual</i> (1986): M1 pulses load the address a nibble at a time, the
 ///   least significant first, five nibbles in all: nibbles A to C and the low half of D are the 14-bit address, the
-///   high half of D and the low half of E the 4-bit internal chip select, and the high half of E is ignored. After a
-///   load, a first M0 pulse starts an access; each M0 pulse after it puts the next bit on ADD8, the least significant
-///   bit first, and the address counter advances after a byte's eight bits. The chip select is the counter's top four
-///   bits, so the chip answers only while the counter is in its bank, and a run of reads carries into the next bank.
-///   M0 and M1 pulsed together (read and branch) load the counter from the addressed byte and the next and start an
-///   access, with no first pulse needed. The chip is to be initialized after power-up with a load and a read.
+///   high half of D and the low half of E the 4-bit internal chip select, and the high half of E is ignored. Each M0
+///   pulse puts the next bit on ADD8, the least significant bit first, and the address counter advances after a
+///   byte's eight bits. The chip select is the counter's top four bits, so the chip answers only while the counter is
+///   in its bank, and a run of reads carries into the next bank. M0 and M1 pulsed together (read and branch) load
+///   the counter from the addressed byte and the next and start an access, with no dummy read needed; it is for a
+///   chip used singly.
 ///  </para>
 ///  <para>
-///   The model's reading of what the manual leaves open: a load changes only its own nibble of the counter, and
-///   loads after the fifth are ignored until a read; the first byte of a read and branch is the high byte of the new
-///   14-bit address and the chip select is kept; a chip that isn't selected drives nothing; the one-bit (serial)
-///   output option is the one modeled, as the TMS 5220 reads its data serially on ADD8. The external chip select and
-///   its exclusive-OR option aren't modeled: the chip is always enabled by its external select.
+///   From the <i>TMS5220 Voice Synthesis Processor Data Manual</i>'s description of the VSM: each load puts its
+///   nibble where the load pointer is and moves the pointer up a nibble; the first read after a load (the dummy
+///   read) resets the pointer and starts the access, and transfers nothing; read and branch replaces the counter's
+///   14 low-order bits, keeping the chip select, and doesn't work with more than one VSM (bus contention).
+///  </para>
+///  <para>
+///   The model's reading of what the manuals leave open: loads after the fifth are ignored until a read; the first
+///   byte of a read and branch is the high byte of the new address, and a chip that isn't selected leaves its counter
+///   as it is; a chip that isn't selected drives nothing; the chip starts ready at address 0, as if the power-up
+///   dummy load and read had been done; the one-bit (serial) output option is the one modeled, as the TMS 5220 reads
+///   its data serially on ADD8. The VSP manual says the serial transfer starts "with the MSB" and the 6100's own
+///   manual "from LSB to MSB"; the model follows the 6100's. The external chip select and its exclusive-OR option
+///   aren't modeled: the chip is always enabled by its external select.
 ///  </para>
 /// </remarks>
 public sealed class Tms6100
@@ -126,10 +134,14 @@ public sealed class Tms6100
     /// </summary>
     public void ReadAndBranch()
     {
-        int first = IsSelected ? _contents[_counter & (Size - 1)] : 0;
-        int second = IsSelected ? _contents[(_counter + 1) & (Size - 1)] : 0;
-        int address = ((first << 8) | second) & ((1 << AddressBits) - 1);
-        _counter = (_counter & ~((1 << AddressBits) - 1)) | address;
+        if (IsSelected)
+        {
+            int first = _contents[_counter & (Size - 1)];
+            int second = _contents[(_counter + 1) & (Size - 1)];
+            int address = ((first << 8) | second) & ((1 << AddressBits) - 1);
+            _counter = (_counter & ~((1 << AddressBits) - 1)) | address;
+        }
+
         _nibble = 0;
         _bit = 0;
         _accessPending = false;

@@ -7,8 +7,8 @@ using Retrocore.Cpu.M6809;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The HD6309's traps, block transfers and register arithmetic step by step, and what the programs do not check: the
-///  indexed modes' times, and the division and multiplication results and times in David Banks's "Undocumented 6309
+///  The HD6309's traps, block transfers and register arithmetic step by step, and what the pinned programs do not check:
+///  the indexed modes' times, and the division and multiplication results and times in David Banks's "Undocumented 6309
 ///  Behaviours".
 /// </summary>
 [TestClass]

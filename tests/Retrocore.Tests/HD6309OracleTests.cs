@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The HD6309 against MAME's, an instruction at a time: random operands through the defined instructions and
 ///  addressing modes, in both modes, comparing the registers, cycles and memory each leaves. SYNC, CWAI, [n8,PCR], and
-///  register arithmetic of 8 bits or from CC or DP are left out.
+///  register arithmetic to an 8-bit register or from CC or DP are left out.
 /// </summary>
 [TestClass]
 public sealed class HD6309OracleTests

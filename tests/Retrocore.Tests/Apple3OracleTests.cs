@@ -324,7 +324,8 @@ public class Apple3OracleTests
     private static Row Normalize(Row row) => row.Pc == 0xF612 ? row with { A = (byte)(row.A & ~0x40) } : row;
 
     // Leaves out how long the analog test's ramp takes, which Y counts from $F669 on: MAME's lasts longer, and either is
-    // short enough for the test. Y keeps the count until the ROM next loads it, and A has it from TYA to AND.
+    // short enough for the test. Y keeps the count until the ROM next loads another value, and A has it from TYA to AND.
+    // Apple3BusTests checks the ramp's length.
     private static IEnumerable<Row> WithoutRamp(IEnumerable<Row> rows)
     {
         const int RampLoop = 0xF669;

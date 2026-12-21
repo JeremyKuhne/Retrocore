@@ -142,18 +142,18 @@ public class Apple3VideoTests
     }
 
     /// <summary>
-    ///  280 dots with color take a color byte per 7 dots from the other page: page 1 dots at $2000 and colors at
-    ///  $4000, page 2 the reverse, as the manual has it.
+    ///  280 dots with color take a color byte per 7 dots from the next 8K: page 1 at $2000 and $4000, page 2 at $6000
+    ///  and $8000.
     /// </summary>
     /// <param name="page2">Whether page 2 shows.</param>
     [TestMethod]
     [DataRow(data: false)]
     [DataRow(data: true)]
-    public void ColorHiresTakesColorsFromTheOtherPage(bool page2)
+    public void ColorHiresTakesColorsFromTheNextArea(bool page2)
     {
         (Apple3Machine machine, Apple3Bus bus) = Machine((byte)(Hires | Gr | (page2 ? Page2 : 0)));
-        bus.Ram[page2 ? 0x2000 : 0x0000] = 0b0000_0001;
-        bus.Ram[page2 ? 0x0000 : 0x2000] = 0xD1;                    // yellow on deep red
+        bus.Ram[page2 ? 0x4000 : 0x0000] = 0b0000_0001;
+        bus.Ram[page2 ? 0x6000 : 0x2000] = 0xD1;                    // yellow on deep red
 
         int[] frame = Render(machine);
         frame[0].Should().Be(0xFFFF00);

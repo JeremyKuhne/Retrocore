@@ -17,20 +17,23 @@ namespace Retrocore.Machines.Apple3;
 ///  </para>
 ///  <para>
 ///   Text is in the system bank (page 1 <c>$0400</c>, page 2 <c>$0800</c>), graphics in bank 0 (seen at
-///   <c>$2000-$9FFF</c>). Where two pages are used together, as color text's characters and colors or the 80-column
-///   and 560-dot modes' alternate bytes, page 2 swaps or moves them as the manual (6.2-6.8) describes; MAME's page 2
-///   differs for the three color and 560-dot graphics modes.
+///   <c>$2000-$9FFF</c>). Text modes that use both pages, for color text's characters and colors or 80 columns'
+///   alternate bytes, swap them on page 2 (the manual's 6.2-6.8; MAME's 80 columns ignore the page). Graphics modes
+///   that use two 8K areas have page 1 at <c>$2000</c> and <c>$4000</c> and page 2 at <c>$6000</c> and <c>$8000</c>.
+///   For 280-dot color the manual's text (6.2-6.8) instead swaps page 1's areas, but its video PROM's equations (6.29)
+///   move the page as in the other modes, and Apple's <c>.GRAFIX</c> driver and dealer diagnostics draw there.
 ///  </para>
 ///  <para>
 ///   In Apple II emulation (<see cref="Apple3Bus.AppleIIMode"/>) the switches are the Apple II's, by the video PROM's
 ///   equations (6.29): the first is TEXT, MIX gives 40-column text on the last 32 lines, there are no 80 columns or
 ///   color text, and without HIRES a text byte is two lo-res blocks. Hi-res is one page of 280 dots, whose colors come
 ///   from the dots' places and each byte's bit 7: "identical to the Apple ][" (10.3), so they are drawn as
-///   <see cref="Apple2.Apple2Video"/> draws them, in the III's graphics colors. MAME has only the emulation's text.
+///   <see cref="Apple2.Apple2Video"/> draws them, in the III's graphics colors. MAME draws the III's native modes there, so
+///   only 40-column text agrees.
 ///  </para>
 ///  <para>
 ///   Characters $00-$7F show inverse, or, where a glyph row's bit 7 is set, flash; $80-$FF show normally. Smooth
-///   scrolling moves graphics lines within each group of eight by <see cref="Apple3Bus.ScrollOffset"/>. With
+///   scrolling moves hi-res lines within each group of eight by <see cref="Apple3Bus.ScrollOffset"/>. With
 ///   <c>$C0DB</c> on, the character set loads from the screen holes as vertical blanking ends, as MAME does: a hole on
 ///   page 2 names the character and the hole on page 1 below it holds the row.
 ///  </para>
@@ -237,9 +240,9 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         int row = HiresRow(ly);
         if (!mix)
         {
-            // 280 dots: black and white from one page, or with a color byte per 7 dots from the other.
-            int dots = row + (page2 ? 0x2000 : 0);
-            int colors = row + (page2 ? 0 : 0x2000);
+            // 280 dots: black and white, page 2 at $4000; or with a color byte per 7 dots 8K on, page 2 at $6000.
+            int dots = row + (page2 ? (gr ? 0x4000 : 0x2000) : 0);
+            int colors = dots + 0x2000;
             for (int x = 0; x < 40; x++)
             {
                 byte b = ram[dots + x];
@@ -289,7 +292,7 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         }
     }
 
-    // The Apple II's modes: text, lo-res, hi-res, and either with four lines of text below.
+    // The Apple II's modes: text, lo-res and hi-res, each graphics mode with or without four rows of text.
     private void RenderAppleIILine(Span<byte> line, int y, Apple3VideoLine state)
     {
         bool text = (state.Switches & 1) != 0 || ((state.Switches & 2) != 0 && y >= MixedTextLine);

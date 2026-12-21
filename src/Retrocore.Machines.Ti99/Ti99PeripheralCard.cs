@@ -172,6 +172,11 @@ public abstract class Ti99PeripheralCard
     public virtual long TakeReadyClocks() => 0;
 
     /// <summary>
+    ///  Gets whether the card holds INTA low; never by default.
+    /// </summary>
+    public virtual bool Interrupt => false;
+
+    /// <summary>
     ///  Takes the console's power-on, whose system RESET deselects the DSR ROM.
     /// </summary>
     public virtual void PowerOn() => IsDsrSelected = false;

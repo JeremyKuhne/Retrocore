@@ -107,6 +107,9 @@ public sealed class Ti99Machine
     {
         ExpansionBox = box;
         Console.Bus.IoPort = box;
+
+        // The box's INTA goes with it.
+        Console.ExternalInterrupt = box?.Interrupt ?? false;
         DiskController = box?.Cards.OfType<Ti99DiskController>().FirstOrDefault();
         Devices = [Cs1Drive, Cs2Drive, .. DiskController?.Drives ?? []];
     }

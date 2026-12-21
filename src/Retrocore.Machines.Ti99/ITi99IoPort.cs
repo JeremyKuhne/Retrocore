@@ -86,4 +86,10 @@ public interface ITi99IoPort
     /// </summary>
     /// <returns>The clocks, 0 when READY stayed high.</returns>
     long TakeReadyClocks();
+
+    /// <summary>
+    ///  Gets whether a peripheral holds the port's EXTINT low, the 9901's INT1: the box's INTA, the one interrupt line
+    ///  the 99/4A takes (Peripheral Expansion System Theory of Operation, §3.3), which any card may pull low.
+    /// </summary>
+    bool Interrupt { get; }
 }

@@ -19,9 +19,13 @@ public class Ti99ConsoleTests
     private const ushort InterruptHandler = 0x0200;
     private const ushort LoadHandler = 0x0300;
 
-    // RESET's vector (WP >8300, PC >0100) and level 1's (WP >83C0, PC >0200) [1 §2.1]; at >0100 LIMI 2 then JMP $,
-    // and JMP $ at >0200 and >0300.
-    private static byte[] Rom()
+    /// <summary>
+    ///  A console ROM: RESET's vector (WP <c>&gt;8300</c>, PC <c>&gt;0100</c>) and level 1's (WP <c>&gt;83C0</c>, PC
+    ///  <c>&gt;0200</c>) [1 §2.1]; at <c>&gt;0100</c> <c>LIMI 2</c> then <c>JMP $</c>, and <c>JMP $</c> at
+    ///  <c>&gt;0200</c> and <c>&gt;0300</c>.
+    /// </summary>
+    /// <returns>The ROM.</returns>
+    internal static byte[] Rom()
     {
         byte[] rom = new byte[Ti99Bus.RomSize];
         Word(rom, 0x0000, 0x8300);

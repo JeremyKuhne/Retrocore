@@ -144,6 +144,23 @@ public sealed class Ti99ExpansionBox : ITi99IoPort
     }
 
     /// <inheritdoc/>
+    public bool Interrupt
+    {
+        get
+        {
+            foreach (Ti99PeripheralCard card in _cards)
+            {
+                if (card.Interrupt)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <inheritdoc/>
     public long TakeReadyClocks()
     {
         // A card holds READY only in its own cycles, so the cards' waits add up.

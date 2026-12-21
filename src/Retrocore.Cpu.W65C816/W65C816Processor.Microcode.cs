@@ -105,6 +105,28 @@ internal sealed partial class W65C816Processor<TBus>
         }
     }
 
+    private void AddSteps(MicroStep first)
+    {
+        _state.Program[_state.StepCount++] = first;
+    }
+
+    private void AddSteps(MicroStep first, MicroStep second)
+    {
+        int count = _state.StepCount;
+        _state.Program[count] = first;
+        _state.Program[count + 1] = second;
+        _state.StepCount = count + 2;
+    }
+
+    private void AddSteps(MicroStep first, MicroStep second, MicroStep third)
+    {
+        int count = _state.StepCount;
+        _state.Program[count] = first;
+        _state.Program[count + 1] = second;
+        _state.Program[count + 2] = third;
+        _state.StepCount = count + 3;
+    }
+
     private void AddSteps(params ReadOnlySpan<MicroStep> steps)
     {
         Span<MicroStep> program = _state.Program;

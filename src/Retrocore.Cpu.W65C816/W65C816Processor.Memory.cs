@@ -2,39 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Isa;
-
 namespace Retrocore.Cpu.W65C816;
 
 internal sealed partial class W65C816Processor<TBus>
 {
-    private static readonly (MemoryOperation Operation, MemoryAddressing Addressing)[] s_memoryEncodings = MemoryEncodings();
-
-    private static (MemoryOperation Operation, MemoryAddressing Addressing)[] MemoryEncodings()
-    {
-        InstructionSet set = W65C816Isa.Set;
-        var table = new (MemoryOperation Operation, MemoryAddressing Addressing)[256];
-        foreach (IsaEncoding encoding in set.Encodings)
-        {
-            string mnemonic = set.MnemonicName(encoding.Mnemonic);
-            if (!Enum.TryParse(mnemonic, ignoreCase: true, out MemoryOperation operation)) { continue; }
-
-            string name = set.GetForm(encoding.Form).Name;
-            if (!Enum.TryParse(name, out MemoryAddressing addressing))
-            {
-                throw new InvalidOperationException($"Unexpected W65C816 memory form: {mnemonic} {name}.");
-            }
-
-            table[encoding.Opcode] = (operation, addressing);
-        }
-
-        return table;
-    }
-
     // WDC Table 5-7 rows 1a, 4a-7, 10a-17, 23 and 24. Pointer fetch and final operand use separate banks.
     private bool TryStartMemoryOperation(byte opcode)
     {
-        (_state.MemoryOperation, _state.MemoryAddressing) = s_memoryEncodings[opcode];
+        (_state.MemoryOperation, _state.MemoryAddressing) = W65C816MemoryTable.Get(opcode);
         if (_state.MemoryOperation == MemoryOperation.None) { return false; }
 
         _state.MemoryWide = _state.MemoryOperation is MemoryOperation.Ldx

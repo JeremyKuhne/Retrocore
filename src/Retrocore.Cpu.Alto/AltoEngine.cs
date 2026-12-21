@@ -397,6 +397,21 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
     /// </summary>
     public void Step()
     {
+        try
+        {
+            StepCore();
+        }
+        catch
+        {
+            // A host that throws leaves the instruction partly carried out; a reset it asked for is dropped.
+            _inStep = false;
+            _resetPending = false;
+            throw;
+        }
+    }
+
+    private void StepCore()
+    {
         Cycles++;
         if (_memoryCycle < MemoryIdle)
         {
@@ -421,21 +436,8 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
 
         Suspended = false;
         _inStep = true;
-        bool completed = false;
-        try
-        {
-            Execute(mi, task, f1, f2, bs, constant, loadsMar, fetchesMd, storesMd);
-            completed = true;
-        }
-        finally
-        {
-            // A host that throws leaves the instruction partly carried out; a reset it asked for is dropped.
-            _inStep = false;
-            if (!completed)
-            {
-                _resetPending = false;
-            }
-        }
+        Execute(mi, task, f1, f2, bs, constant, loadsMar, fetchesMd, storesMd);
+        _inStep = false;
 
         if (_resetPending)
         {
@@ -505,7 +507,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
                 case AltoBusSource.TaskSpecific3:
                     if (controlRam)
                     {
-                        bus &= GetS(_sBank[task], rSelect);
+                        bus &= rSelect == 0 ? _m : _s[(_sBank[task] << 5) | rSelect];
                     }
 
                     break;

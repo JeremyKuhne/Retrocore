@@ -95,7 +95,6 @@ public sealed class AltoDisplay : IVideoSource
 
     private static readonly byte[] s_horizontal = AltoDisplayProms.BuildHorizontal();
     private static readonly byte[] s_vertical = AltoDisplayProms.BuildVertical();
-    private static readonly byte[] s_bufferControl = AltoDisplayProms.BuildBufferControl();
 
     private readonly byte[] _frame = new byte[Width * Height];
     private readonly ushort[] _buffer = new ushort[BufferWords];
@@ -164,9 +163,10 @@ public sealed class AltoDisplay : IVideoSource
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
-        for (int i = 0; i < _frame.Length; i++)
+        byte[] frame = _frame;
+        for (int i = 0; i < frame.Length; i++)
         {
-            output[i] = _frame[i] != 0 ? Black : White;
+            output[i] = White ^ ((uint)frame[i] * (White ^ Black));
         }
     }
 
@@ -268,8 +268,7 @@ public sealed class AltoDisplay : IVideoSource
             ClockSync();
         }
 
-        int control = s_bufferControl[AltoDisplayProms.BufferControlAddress(_read, _write)];
-        bool roomInBuffer = (control & AltoDisplayProms.StopWake) != 0;
+        bool roomInBuffer = ((_write - _read) & (BufferWords - 1)) < 12;
         bool wordTaskFree = !_wordBlocked && !_horizontalBlocked;
         _wordWakeLatched = wordTaskFree && !_verticalBlank && roomInBuffer;
         _cursorWakeLatched = _cursorLine && !_cursorBlocked;
@@ -434,8 +433,7 @@ public sealed class AltoDisplay : IVideoSource
 
     private ushort Unload()
     {
-        int control = s_bufferControl[AltoDisplayProms.BufferControlAddress(_read, _write)];
-        if ((control & AltoDisplayProms.BufferEmpty) == 0)
+        if (_read == _write)
         {
             return 0;
         }
@@ -448,21 +446,89 @@ public sealed class AltoDisplay : IVideoSource
     private void ShowLine()
     {
         Span<byte> line = _frame.AsSpan(_lineY * Width, Width);
-        int pointsPerBit = _lowResolution ? 2 : 1;
         int polarity = _polarity ? 1 : 0;
-        for (int x = 0; x < Width; x++)
-        {
-            int bit = x / pointsPerBit;
-            int slot = bit >> 4;
-            int data = slot < _lineSlots ? (_lineWords[slot] >> (15 - (bit & 0xF))) & 1 : 0;
+        byte background = (byte)polarity;
+        byte foreground = (byte)(1 ^ polarity);
+        ushort[] words = _lineWords;
+        int slots = _lineSlots;
+        int x = 0;
 
-            int cursor = x - _lineCursorX;
-            if (cursor is >= 0 and < 16)
+        if (_lowResolution)
+        {
+            int maxSlots = Math.Min(slots, (Width + 31) >> 5);
+            for (int slot = 0; slot < maxSlots; slot++)
             {
-                data |= (_lineCursorBits >> (15 - cursor)) & 1;
+                ushort word = words[slot];
+                int remaining = Width - x;
+                if (word == 0)
+                {
+                    int span = Math.Min(32, remaining);
+                    line.Slice(x, span).Fill(background);
+                    x += span;
+                    continue;
+                }
+
+                int bits = Math.Min(16, remaining >> 1);
+                for (int bit = 0; bit < bits; bit++)
+                {
+                    byte pixel = ((word >> (15 - bit)) & 1) != 0 ? foreground : background;
+                    line[x] = pixel;
+                    line[x + 1] = pixel;
+                    x += 2;
+                }
+            }
+        }
+        else
+        {
+            int fullSlots = Math.Min(slots, Width >> 4);
+            for (int slot = 0; slot < fullSlots; slot++)
+            {
+                ushort word = words[slot];
+                if (word == 0)
+                {
+                    line.Slice(x, 16).Fill(background);
+                    x += 16;
+                    continue;
+                }
+
+                for (int bit = 0; bit < 16; bit++)
+                {
+                    line[x + bit] = ((word >> (15 - bit)) & 1) != 0 ? foreground : background;
+                }
+
+                x += 16;
             }
 
-            line[x] = (byte)(data ^ polarity);
+            if (fullSlots < slots && x < Width)
+            {
+                ushort word = words[fullSlots];
+                int tailBits = Width - x;
+                for (int bit = 0; bit < tailBits; bit++)
+                {
+                    line[x + bit] = ((word >> (15 - bit)) & 1) != 0 ? foreground : background;
+                }
+
+                x = Width;
+            }
+        }
+
+        if (x < Width)
+        {
+            line[x..].Fill(background);
+        }
+
+        ushort cursorBits = _lineCursorBits;
+        if (cursorBits != 0)
+        {
+            int cursorStart = Math.Max(0, _lineCursorX);
+            int cursorEnd = Math.Min(Width, _lineCursorX + 16);
+            for (int cx = cursorStart; cx < cursorEnd; cx++)
+            {
+                if (((cursorBits >> (15 - (cx - _lineCursorX))) & 1) != 0)
+                {
+                    line[cx] = foreground;
+                }
+            }
         }
     }
 }

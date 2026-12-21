@@ -95,6 +95,10 @@ public class Tms6100Tests
         second.IsSelected.Should().BeTrue();
         ReadByte(second).Should().Be(contents[0]);
         first.Read().Should().BeNull();
+
+        Tms6100 fourth = new(contents, bank: 4);
+        Load(fourth, 0x10000);
+        fourth.IsSelected.Should().BeTrue("nibble D's high half and nibble E's low half load the chip select");
     }
 
     /// <summary>

@@ -21,18 +21,21 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   From the <i>TMS5220 Voice Synthesis Processor Data Manual</i>'s description of the VSM: each load puts its
-///   nibble where the load pointer is and moves the pointer up a nibble; the first read after a load (the dummy
-///   read) resets the pointer and starts the access, and transfers nothing; read and branch replaces the counter's
-///   14 low-order bits, keeping the chip select, and doesn't work with more than one VSM (bus contention).
+///   nibble where the load pointer is and moves the pointer up a nibble; the first read after a load (the dummy read)
+///   resets the pointer and starts the access, and transfers nothing; only the VSM that is selected drives its data,
+///   as the 6100's manual says too; read and branch replaces the counter's 14 low-order bits, keeping the chip
+///   select, and doesn't work with more than one VSM (bus contention).
 ///  </para>
 ///  <para>
-///   The model's reading of what the manuals leave open: loads after the fifth are ignored until a read; the first
-///   byte of a read and branch is the high byte of the new address, and a chip that isn't selected leaves its counter
-///   as it is on a read and branch; a chip that isn't selected drives nothing; the chip starts ready at address 0, as
-///   if the power-up dummy load and read had been done; the one-bit (serial) output option is the one modeled, as the
-///   TMS 5220 reads its data serially on ADD8. The VSP manual says the serial transfer starts "with the MSB" and the
-///   6100's own manual "from LSB to MSB"; the model follows the 6100's. The external chip select and its exclusive-OR
-///   option aren't modeled: the chip is always enabled by its external select.
+///   The model's reading of what the manuals leave open: loads after the fifth are ignored until a read or a read and
+///   branch; a single load changes its nibble, though the VSP manual says a minimum of two loads are needed to change
+///   the address; the first byte of a read and branch is the high byte of the new address, the second byte comes from
+///   the same chip (wrapping at its end), and a chip that isn't selected leaves its counter as it is on a read and
+///   branch; the chip starts ready at address 0, as if the power-up dummy load and read had been done; the one-bit
+///   (serial) output option is the one modeled, as the TMS 5220 reads its data serially on ADD8. The VSP manual says
+///   the serial transfer starts "with the MSB" and the 6100's own manual "from LSB to MSB"; the model follows the
+///   6100's. The external chip select and its exclusive-OR option aren't modeled: the chip is always enabled by its
+///   external select.
 ///  </para>
 /// </remarks>
 public sealed class Tms6100

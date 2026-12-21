@@ -39,18 +39,28 @@ public sealed class MachineBusAndPeripheralPerfTests
             foreach (bool holdClockMode in (ReadOnlySpan<bool>)[false, true])
             {
                 Tms9901 bulk = new();
-                Tms9901 oracle = new();
                 ConfigureClock(bulk, period, enableLevel3Mask: true, leaveInClockMode: holdClockMode);
-                ConfigureClock(oracle, period, enableLevel3Mask: true, leaveInClockMode: holdClockMode);
+                int oraclePrescaler = 0;
+                int oracleDecrementer = period;
+                int oracleReadRegister = 0;
+                bool oracleClockInterrupt = false;
 
                 foreach (long jump in jumps)
                 {
                     bulk.Advance(jump);
-                    StepOracleClocks(oracle, jump);
+                    StepReferenceTimerClocks(
+                        period,
+                        holdClockMode,
+                        jump,
+                        ref oraclePrescaler,
+                        ref oracleDecrementer,
+                        ref oracleReadRegister,
+                        ref oracleClockInterrupt);
 
-                    bulk.Decrementer.Should().Be(oracle.Decrementer, $"period={period} hold={holdClockMode} jump={jump}");
-                    bulk.InterruptLevel.Should().Be(oracle.InterruptLevel, $"irq period={period} jump={jump}");
-                    AssertReadRegisterEqual(bulk, oracle, holdClockMode);
+                    byte? expectedInterrupt = period != 0 && oracleClockInterrupt ? (byte)Tms9901.ClockLevel : null;
+                    bulk.Decrementer.Should().Be(oracleDecrementer, $"period={period} hold={holdClockMode} jump={jump}");
+                    bulk.InterruptLevel.Should().Be(expectedInterrupt, $"irq period={period} jump={jump}");
+                    AssertReadRegisterEqual(bulk, oracleReadRegister, holdClockMode);
                 }
 
                 // When period >= 2 and decrementer reaches 0, clearing mask bit 3 clears the clock interrupt latch;
@@ -511,27 +521,55 @@ public sealed class MachineBusAndPeripheralPerfTests
         }
     }
 
-    private static void StepOracleClocks(Tms9901 oracle, long clocks)
+    private static void StepReferenceTimerClocks(
+        int period,
+        bool holdClockMode,
+        long clocks,
+        ref int prescaler,
+        ref int decrementer,
+        ref int readRegister,
+        ref bool clockInterrupt)
     {
         for (long i = 0; i < clocks; i++)
         {
-            oracle.Advance(1);
+            if (++prescaler < Tms9901.ClocksPerDecrement)
+            {
+                continue;
+            }
+
+            prescaler = 0;
+            if (period == 0)
+            {
+                decrementer = (decrementer - 1) & 0x3FFF;
+            }
+            else
+            {
+                decrementer = decrementer == 0 ? period - 1 : decrementer - 1;
+                if (decrementer == 0)
+                {
+                    clockInterrupt = true;
+                }
+            }
+
+            if (!holdClockMode)
+            {
+                readRegister = decrementer;
+            }
         }
     }
 
-    private static void AssertReadRegisterEqual(Tms9901 actual, Tms9901 expected, bool leaveInClockMode)
+    private static void AssertReadRegisterEqual(Tms9901 actual, int expectedReadRegister, bool leaveInClockMode)
     {
         actual.WriteBit(0, value: true);
-        expected.WriteBit(0, value: true);
         for (int bit = 1; bit <= 14; bit++)
         {
-            actual.ReadBit(bit).Should().Be(expected.ReadBit(bit));
+            bool expectedBit = ((expectedReadRegister >> (bit - 1)) & 1) != 0;
+            actual.ReadBit(bit).Should().Be(expectedBit);
         }
 
         if (!leaveInClockMode)
         {
             actual.WriteBit(0, value: false);
-            expected.WriteBit(0, value: false);
         }
     }
 

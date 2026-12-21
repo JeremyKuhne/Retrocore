@@ -87,6 +87,13 @@ public sealed partial class Tms9900Processor<TBus>
     public ulong Clocks => _clocks;
 
     /// <summary>
+    ///  Adds wait clocks for READY held low longer than a bus response carries (at most 255 clocks), as a disk
+    ///  controller holding it until its data is ready; they count in <see cref="Clocks"/>.
+    /// </summary>
+    /// <param name="clocks">The clocks.</param>
+    public void AddWaitClocks(ulong clocks) => _clocks += clocks;
+
+    /// <summary>
     ///  Gets or sets the registers. Setting them drops a pending RESET or LOAD and ends the idle state; what is tested
     ///  before the next instruction stays as it was, so after the LOAD or an interrupt sequence the next instruction
     ///  still runs first. HOLD and HOLDA stay as they were.

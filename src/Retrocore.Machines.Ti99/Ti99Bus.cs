@@ -108,7 +108,9 @@ namespace Retrocore.Machines.Ti99;
 ///   <item>
 ///    <description>
 ///     The sound chip's READY time is added whole to the cycle's wait states; how much of it overlaps the byte
-///     cycle's own is not worked out. GROM READY and the I/O port's READY are not modeled.
+///     cycle's own is not worked out. The I/O port's READY, which a disk controller holds until its data is ready,
+///     is added to the instruction's clocks by the console (<see cref="ITi99IoPort.TakeReadyClocks"/>). GROM READY is
+///     not modeled.
 ///    </description>
 ///   </item>
 ///   <item>

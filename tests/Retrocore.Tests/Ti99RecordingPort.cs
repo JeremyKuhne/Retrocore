@@ -27,6 +27,16 @@ internal sealed class Ti99RecordingPort : ITi99IoPort
     /// </summary>
     public byte? Speech { get; set; }
 
+    /// <summary>
+    ///  Gets the processor clocks the port has been run for.
+    /// </summary>
+    public long Advanced { get; private set; }
+
+    /// <summary>
+    ///  Gets or sets the clocks the next <see cref="TakeReadyClocks"/> gives, as if the port had held READY low.
+    /// </summary>
+    public long ReadyClocks { get; set; }
+
     /// <inheritdoc/>
     public byte? ReadMemory(ushort address)
     {
@@ -59,4 +69,15 @@ internal sealed class Ti99RecordingPort : ITi99IoPort
 
     /// <inheritdoc/>
     public void WriteCru(ushort bitAddress, bool value) => Cycles.Add($"C {bitAddress:X3} {(value ? 1 : 0)}");
+
+    /// <inheritdoc/>
+    public void Advance(long clocks) => Advanced += clocks;
+
+    /// <inheritdoc/>
+    public long TakeReadyClocks()
+    {
+        long clocks = ReadyClocks;
+        ReadyClocks = 0;
+        return clocks;
+    }
 }

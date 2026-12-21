@@ -18,8 +18,9 @@ namespace Retrocore.Machines.Ti99;
 ///   cycle's address is the byte's own: the odd byte's, with A15 set, comes first.
 ///  </para>
 ///  <para>
-///   The port's READY, which a peripheral holds low to stretch a cycle, is not yet modeled: the cycles take the
-///   console's own wait states.
+///   The port's READY, which a peripheral holds low to stretch a cycle, adds the clocks it was held to the
+///   instruction's (<see cref="TakeReadyClocks"/>), as a wait can last far longer than a bus response carries. The
+///   port's peripherals run on the processor's clocks (<see cref="Advance"/>).
 ///  </para>
 /// </remarks>
 public interface ITi99IoPort
@@ -72,4 +73,17 @@ public interface ITi99IoPort
     /// <param name="bitAddress">The bit address on A3-A14, 0 to 4,095.</param>
     /// <param name="value">The bit.</param>
     void WriteCru(ushort bitAddress, bool value);
+
+    /// <summary>
+    ///  Runs the port's peripherals for processor clocks that have passed.
+    /// </summary>
+    /// <param name="clocks">The processor clocks, wait states included.</param>
+    void Advance(long clocks);
+
+    /// <summary>
+    ///  Takes the processor clocks the port has held READY low in its cycles since the last call, which the
+    ///  instruction adds to its clocks.
+    /// </summary>
+    /// <returns>The clocks, 0 when READY stayed high.</returns>
+    long TakeReadyClocks();
 }

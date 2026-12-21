@@ -134,6 +134,28 @@ public sealed class Ti99ExpansionBox : ITi99IoPort
         }
     }
 
+    /// <inheritdoc/>
+    public void Advance(long clocks)
+    {
+        foreach (Ti99PeripheralCard card in _cards)
+        {
+            card.Advance(clocks);
+        }
+    }
+
+    /// <inheritdoc/>
+    public long TakeReadyClocks()
+    {
+        // A card holds READY only in its own cycles, so the cards' waits add up.
+        long clocks = 0;
+        foreach (Ti99PeripheralCard card in _cards)
+        {
+            clocks += card.TakeReadyClocks();
+        }
+
+        return clocks;
+    }
+
     /// <summary>
     ///  Takes the console's power-on: each card takes it as its own reset lines do.
     /// </summary>

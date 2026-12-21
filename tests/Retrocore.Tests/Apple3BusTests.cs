@@ -546,6 +546,11 @@ public class Apple3BusTests
             Ramp(bus, input).Should().Be(ramp, $"input {input}");
         }
 
+        // The top three positions take the longest ramp, clear of the times SOS's rounding wraps to 0.
+        bus.Joysticks.Apply([Controller(252, 255 - 253)]);
+        Ramp(bus, input: 1).Should().Be(360 + (8 * 252));
+        Ramp(bus, input: 2).Should().Be(360 + (8 * 260));
+
         // The diagnostics charge ground briefly, and expect a ramp that much shorter.
         Ramp(bus, input: 0, charge: 80).Should().Be(57);
         Ramp(bus, input: 0, charge: 2000).Should().Be(360, "it charges no further");

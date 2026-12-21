@@ -168,6 +168,8 @@ public class Apple3SosTests
         machine.Bus.Joysticks.Apply([first, second]);
         Type(machine, "HOME\rPRINT PDL(0);\"/\";PDL(1);\"/\";PDL(2);\"/\";PDL(3);\"!\"\r");
         int[] axes = Numbers('!');
+
+        // SOS's polling adds up to 27 microseconds, over three steps of 8.
         int[] expected = [10, 215, 250, 5];
         for (int axis = 0; axis < 4; axis++) { axes[axis].Should().BeCloseTo(expected[axis], 3, $"pdl({axis})"); }
         Type(machine, "PRINT BUTTON(0);\"/\";BUTTON(1);\"/\";BUTTON(2);\"/\";BUTTON(3);\"?\"\r");

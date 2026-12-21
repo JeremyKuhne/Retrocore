@@ -89,6 +89,8 @@ public class Apple3EmulationTests
             Until(machine, () => Rows().Count(row => row.StartsWith(']')) == 2, seconds: 5, "RUN's end");
             string printed = Rows().Single(row => row.Contains('/'));
             int[] read = [.. printed.Split('/').Select(number => int.Parse(number, CultureInfo.InvariantCulture))];
+
+            // The Emulator's PREAD and SOS measure a few microseconds apart, so neither reads the position exactly.
             for (int paddle = 0; paddle < 4; paddle++)
             {
                 read[paddle].Should().BeCloseTo(position[paddle], 3, $"PDL({paddle})");

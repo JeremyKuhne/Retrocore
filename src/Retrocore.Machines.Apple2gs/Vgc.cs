@@ -121,7 +121,7 @@ public sealed class Vgc
     }
 
     // Bit 5 holds the chip enabled after a byte, for the transfer's next one, and clearing it ends the transfer [2
-    // App. E], as ROM 01 uses it ($FF7BDB). [1 ch. 7, Table 7-16] has it the other way about.
+    // App. E], as ROM 01 uses it ($FF7BDA). [1 ch. 7, Table 7-16] has it the other way about.
     private void WriteClockControl(byte value)
     {
         BorderColor = (byte)(value & 0x0F);

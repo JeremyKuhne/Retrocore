@@ -287,7 +287,7 @@ What the ROMs and MAME said about the registers:
   (ROM 01, `$FF850D`); [2 ch. 9] calls it one byte long. The book says the same of Transmit Two Bytes,
   `$80`-`$BF`, which is taken to be followed by its two bytes.
 - Bit 5 of `$C034` keeps the clock chip enabled for a transfer's next byte [2 App. E], and ROM 01 clears it at the end
-  (`$FF7BDB`); [1 ch. 7, Table 7-16] has it the other way about.
+  (`$FF7BDA`); [1 ch. 7, Table 7-16] has it the other way about.
 - Reading `$C011`-`$C01F` leaves the key's strobe alone, as on the IIe; [1 ch. 6, Table 6-4] has it cleared.
 - MAME's run of the microcontroller's firmware answers the character sets as 0 to 7 and the layouts as 0 to 9, and
   keeps its RAM through Sync. The stand-in does the same; phase 3 replaces it with the firmware.
@@ -347,7 +347,7 @@ Then, from the documents (and the dumps where they hold the answer):
 - `Apple2gsBus` and `MegaII`: the map, slow and fast cycles, shadowing, the Speed, Shadow, State and Slot registers,
   the IIe's switches, ROM 01, the IIe video modes through `Apple2Video`, the speaker, the game port, interrupts.
 - ROM 01 from reset to the Control Panel and the boot scan's "Check startup device", with the keyboard through a
-  temporary stand-in for the ADB GLU that only reports no key; traces compared with MAME's from reset.
+  temporary stand-in for the keyboard microcontroller; traces compared with MAME's from reset.
 - Applesoft at the `]` prompt; the Monitor's `*`, its 65C816 extensions; at 1 MHz and 2.8 MHz.
 
 ### 3. ADB

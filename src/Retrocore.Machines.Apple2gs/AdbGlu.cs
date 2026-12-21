@@ -135,7 +135,7 @@ public sealed class AdbGlu
     }
 
     /// <summary>
-    ///  Puts the interrupts off and empties the registers, as a reset does [2 ch. 10].
+    ///  Puts the interrupts off, as a reset does [2 ch. 10], and marks the registers empty, as it is taken to.
     /// </summary>
     internal void Reset()
     {

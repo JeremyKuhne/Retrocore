@@ -24,9 +24,9 @@ namespace Retrocore.Machines.Chips;
 ///   nibble where the load pointer is and moves the pointer up a nibble; the first read after a load (the dummy read)
 ///   resets the pointer and starts the access, and transfers nothing; only the VSM that is selected drives its data,
 ///   as the 6100's manual says too; read and branch replaces the counter's 14 low-order bits, keeping the chip
-///   select, and doesn't work with more than one VSM (bus contention). TI's US patent 4,209,836, on the speech ROM it
-///   describes, gives the byte order: the first byte read is the low eight bits of the new address and the next the
-///   high six.
+///   select, and doesn't work with more than one VSM (bus contention). TI's US patent 4,209,836, on the speech ROM of
+///   its embodiment, gives the byte order: the first byte read is the low eight bits of the new address and the next
+///   the high six.
 ///  </para>
 ///  <para>
 ///   The model's reading of what the manuals leave open: loads after the fifth are ignored until a read or a read and

@@ -42,6 +42,8 @@ public sealed class Trs80Model3Video : IVideoSource, ICharacterSet
         new (bool, bool, bool, bool, int)[24];
 
     private int _register;
+    private int _cycleInLine;
+    private int _scanLine;
 
     /// <summary>
     ///  Creates the video.
@@ -167,11 +169,11 @@ public sealed class Trs80Model3Video : IVideoSource, ICharacterSet
     /// </summary>
     internal void Tick()
     {
-        if (CycleInFrame % Trs80Model3Timing.CyclesPerLine == 0)
+        if (_cycleInLine == 0)
         {
             int lines = Eighty ? 10 : 12;
             int first = (Trs80Model3Timing.LinesPerFrame - (Rows * lines)) / 2;
-            int line = (CycleInFrame / Trs80Model3Timing.CyclesPerLine) - first;
+            int line = _scanLine - first;
             if (line == 0) { Array.Copy(_ram, _scanned, _ram.Length); }
             if (line >= 0 && line % lines == 0 && line / lines < Rows)
             {
@@ -179,10 +181,16 @@ public sealed class Trs80Model3Video : IVideoSource, ICharacterSet
             }
         }
 
-        if (++CycleInFrame == Trs80Model3Timing.CyclesPerFrame)
+        CycleInFrame++;
+        if (++_cycleInLine == Trs80Model3Timing.CyclesPerLine)
         {
-            CycleInFrame = 0;
-            Frames++;
+            _cycleInLine = 0;
+            if (++_scanLine == Trs80Model3Timing.LinesPerFrame)
+            {
+                _scanLine = 0;
+                CycleInFrame = 0;
+                Frames++;
+            }
         }
     }
 
@@ -193,7 +201,9 @@ public sealed class Trs80Model3Video : IVideoSource, ICharacterSet
         IVideoSource.ThrowIfNotFrame(pixels, width, Height);
 
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels)[..(width * Height)];
-        output.Fill(s_off);
+        uint on = s_on;
+        uint off = s_off;
+        output.Fill(off);
         bool eighty = scanned ? _scannedModes[0].Eighty : Eighty;
         int rows = eighty ? 24 : 16;
         int lines = eighty ? 10 : 12;
@@ -203,6 +213,7 @@ public sealed class Trs80Model3Video : IVideoSource, ICharacterSet
         int left = (width - (columns * PixelsPerCharacter)) / 2;
         int top = (Height - (rows * lines)) / 2;
         byte[] source = scanned ? _scanned : _ram;
+        int sourceMask = source.Length - 1;
         for (int row = 0; row < rows; row++)
         {
             (bool _, bool wide, bool alternate, bool inverse, int start) = scanned
@@ -213,12 +224,37 @@ public sealed class Trs80Model3Video : IVideoSource, ICharacterSet
             for (int line = 0; line < lines; line++)
             {
                 Span<uint> scan = output.Slice(((top + (row * lines) + line) * width) + left, columns * PixelsPerCharacter);
-                for (int x = 0; x < scan.Length; x++)
+                if (wide)
                 {
-                    int column = wide ? (x / (PixelsPerCharacter * 2)) * 2 : x / PixelsPerCharacter;
-                    int pixel = wide ? (x % (PixelsPerCharacter * 2)) / 2 : x % PixelsPerCharacter;
-                    byte code = source[(rowStart + column) & (source.Length - 1)];
-                    scan[x] = Lit(code, line, pixel, alternate, inverse) ? s_on : s_off;
+                    for (int column = 0; column < columns; column += 2)
+                    {
+                        byte code = source[(rowStart + column) & sourceMask];
+                        byte dots = Dots(code, line, alternate, inverse);
+                        Span<uint> cell = scan.Slice(column * PixelsPerCharacter, PixelsPerCharacter * 2);
+                        for (int pixel = 0; pixel < PixelsPerCharacter; pixel++)
+                        {
+                            uint colour = (dots & (0x80 >> pixel)) != 0 ? on : off;
+                            cell[pixel * 2] = colour;
+                            cell[(pixel * 2) + 1] = colour;
+                        }
+                    }
+                }
+                else
+                {
+                    for (int column = 0; column < columns; column++)
+                    {
+                        byte code = source[(rowStart + column) & sourceMask];
+                        byte dots = Dots(code, line, alternate, inverse);
+                        Span<uint> cell = scan.Slice(column * PixelsPerCharacter, PixelsPerCharacter);
+                        cell[0] = (dots & 0x80) != 0 ? on : off;
+                        cell[1] = (dots & 0x40) != 0 ? on : off;
+                        cell[2] = (dots & 0x20) != 0 ? on : off;
+                        cell[3] = (dots & 0x10) != 0 ? on : off;
+                        cell[4] = (dots & 0x08) != 0 ? on : off;
+                        cell[5] = (dots & 0x04) != 0 ? on : off;
+                        cell[6] = (dots & 0x02) != 0 ? on : off;
+                        cell[7] = (dots & 0x01) != 0 ? on : off;
+                    }
                 }
             }
         }
@@ -241,6 +277,25 @@ public sealed class Trs80Model3Video : IVideoSource, ICharacterSet
         if (code >= 0x80 && !Inverse) { return '\0'; }
         int low = code & 0x7F;
         return low < 0x20 ? '\0' : (char)low;
+    }
+
+    // A line of a character cell's eight pixels, the leftmost in bit 7, as Lit gives them.
+    private byte Dots(byte code, int line, bool alternate, bool inverse)
+    {
+        if (code >= 0xC0 && !inverse)
+        {
+            int glyph = alternate ? code & 0xBF : code;
+            return line < 8 ? _characterGenerator[(glyph << 3) | line] : (byte)0;
+        }
+
+        if (code >= 0x80 && !inverse)
+        {
+            int block = Math.Min(line >> 2, 2) * 2;
+            return (byte)(((code & (1 << block)) != 0 ? 0xF0 : 0) | ((code & (2 << block)) != 0 ? 0x0F : 0));
+        }
+
+        byte raw = line < 8 ? _characterGenerator[((code & 0x7F) << 3) | line] : (byte)0;
+        return inverse && code >= 0x80 ? (byte)~raw : raw;
     }
 
     // Whether a character cell's pixel is lit.

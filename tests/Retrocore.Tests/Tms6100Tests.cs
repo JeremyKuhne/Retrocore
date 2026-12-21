@@ -102,15 +102,15 @@ public class Tms6100Tests
     }
 
     /// <summary>
-    ///  Read and branch loads the address's low 14 bits from the addressed byte and the next, the first the high byte,
+    ///  Read and branch loads the address's low 14 bits from the addressed byte and the next, the first the low byte,
     ///  keeps the chip select, and needs no dummy read; a chip out of its bank keeps its counter.
     /// </summary>
     [TestMethod]
     public void ReadAndBranchLoadsTheAddressFromTheRom()
     {
         byte[] contents = Contents();
-        contents[0x100] = 0xD2;
-        contents[0x101] = 0x34;
+        contents[0x100] = 0x34;
+        contents[0x101] = 0xD2;
         Tms6100 chip = new(contents, bank: 1);
         Tms6100 other = new(contents, bank: 0);
         for (int nibble = 0; nibble < 5; nibble++)

@@ -243,8 +243,9 @@ manual where they differ.
   come 20 ms apart, since SOS takes keys by interrupt.
 - **Joysticks.** The Service Reference Manual's table (10.4) gives the A/D converter's inputs, and the Owner's Guide
   which paddles and buttons they are in emulation; MAME reads the second stick from inputs 4 and 5, not 3 and 4.
-  No document gives the ramp's length, so it is what SOS and the Emulator's PREAD both take it to be. Which
-  way the vertical input runs is MAME's: up is 255 in SOS.
+  No document gives the ramp's length, so it is what SOS and the Emulator's PREAD both take it to be, after
+  the 500 microseconds' charge of the manual's 10.5; its 7.10 says 40. Which way the vertical input runs is MAME's: up
+  is 255 in SOS.
 - **Apple II mode.** The environment is `$FC` there: 1 MHz, I/O, video, NMI, write protection, the primary stack and
   no ROM. The screen scrolls one line after CONTROL-RESET, as a II Plus's does. Its video follows the equations of the
   manual's video PROM (6.29) and is tested against Retrocore's Apple II, since MAME draws the III's native modes

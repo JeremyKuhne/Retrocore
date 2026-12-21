@@ -18,12 +18,13 @@ namespace Retrocore.Machines.Apple3;
 ///  </para>
 ///  <para>
 ///   An access to <c>$C05C</c> charges the converter's capacitor to the selected input's voltage, which takes 500
-///   microseconds, and one to <c>$C05D</c> starts the ramp: <c>$C066</c> bit 7 then stays high for a time
-///   proportional to the voltage. No document gives that time, but Apple's two programs that measure it agree on it.
+///   microseconds (the manual's 10.5, and SOS's wait), and one to <c>$C05D</c> starts the ramp: <c>$C066</c> bit 7
+///   then stays high for a time proportional to the voltage. No document gives that time, but Apple's two programs that measure it agree on it.
 ///   SOS's user manager takes 360 microseconds off and divides by 8, and the Emulation disk's PREAD waits 370
 ///   and counts 1 for each 8, so an input of 0 to 255 takes 360 microseconds and 8 more for each step. The boot
 ///   ROM's diagnostics charge ground for about 80, and want a ramp under about 170: a shorter charge gives a ramp
-///   shorter in proportion here.
+///   shorter in proportion here. The manual's joystick section (7.10) charges for only 40, which the diagnostics'
+///   short ramp shows is not enough.
 ///  </para>
 ///  <para>
 ///   A stick at the end of its travel is past what those programs measure. SOS's rounding wraps to 0 for times just
@@ -48,7 +49,7 @@ public sealed partial class Apple3JoystickPorts
     public const int RampStep = 8;
 
     /// <summary>
-    ///  The microseconds the capacitor needs to charge, whatever the input.
+    ///  The microseconds the capacitor needs to charge, whatever the input, by the Service Reference Manual (10.5).
     /// </summary>
     public const int ChargeTime = 500;
 

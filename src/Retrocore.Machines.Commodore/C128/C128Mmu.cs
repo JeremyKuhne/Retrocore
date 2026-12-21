@@ -298,18 +298,20 @@ public sealed class C128Mmu
         }
 
         int bank = Common(address) ? 0 : ProcessorBank;
-        if (ram)
+        if (ram && (page == _page0 || page == _page1))
         {
             // The comparator matches the bank byte's own bit 0; a bank byte the bottom common RAM overrides swaps
             // nothing.
-            if (page == _page0 && bank == (_page0Bank & 1) && bank == PointerBank(_page0Bank))
+            int pointer0Bank = PointerBank(_page0Bank);
+            if (page == _page0 && bank == (_page0Bank & 1) && bank == pointer0Bank)
             {
-                return PointerBank(_page0Bank) << 16 | offset;
+                return (pointer0Bank << 16) | offset;
             }
 
-            if (page == _page1 && bank == (_page1Bank & 1) && bank == PointerBank(_page1Bank))
+            int pointer1Bank = PointerBank(_page1Bank);
+            if (page == _page1 && bank == (_page1Bank & 1) && bank == pointer1Bank)
             {
-                return PointerBank(_page1Bank) << 16 | 0x100 | offset;
+                return (pointer1Bank << 16) | 0x100 | offset;
             }
         }
 
@@ -323,15 +325,14 @@ public sealed class C128Mmu
     /// <returns>Whether the RAM configuration register makes it common.</returns>
     public bool Common(int address)
     {
-        // 1K, 4K, 8K or 16K at the bottom (bit 2) and the top (bit 3).
-        int size = (_ramConfiguration & 3) switch
+        if ((_ramConfiguration & 0x0C) == 0)
         {
-            0 => 0x400,
-            1 => 0x1000,
-            2 => 0x2000,
-            _ => 0x4000
-        };
+            return false;
+        }
 
+        // 1K, 4K, 8K or 16K at the bottom (bit 2) and the top (bit 3).
+        int sizeIndex = _ramConfiguration & 3;
+        int size = sizeIndex == 0 ? 0x400 : 0x800 << sizeIndex;
         address &= 0xFFFF;
         return ((_ramConfiguration & 4) != 0 && address < size)
             || ((_ramConfiguration & 8) != 0 && address >= 0x10000 - size);

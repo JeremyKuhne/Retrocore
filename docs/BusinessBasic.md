@@ -3,7 +3,7 @@
 Apple Business BASIC is the Apple III's BASIC. SOS loads the interpreter from a disk's `SOS.INTERP` file, and its
 programs and variables live in the switchable banks, reached through extended addressing. Its SDK source,
 [`BusinessBasic/BusinessBasic.asm`](../src/Retrocore.Machines.Apple3/Roms/BusinessBasic/BusinessBasic.asm), assembles
-byte-identically to Business BASIC 1.23's `SOS.INTERP`.
+byte-identically to Business BASIC 1.23's `SOS.INTERP`, and to 1.1's.
 
 [`Apple3.md`](Apple3.md) covers the machine, and [`Sos.md`](Sos.md) the operating system.
 
@@ -14,7 +14,9 @@ structure and the comments are the SDK's. Each routine is a `.proc`, families ar
 `Float`, `Files`, `PrintUsing` ...), and each definition keeps the name Apple's listing gives it in its `Also:`
 section, so Apple's names still assemble, link and resolve in the debugger: a breakpoint or watch on `GONE` finds
 `ExecuteStatement`. [The conversion log](conversions/BusinessBasic.md) has the decisions and the rename table.
-`BusinessBasic.asm` includes the files in Apple's order:
+`BusinessBasic.asm` includes the files in Apple's order. 1.1 has parts of some of them in another order, so those are
+in files of their own, named for what they hold (`ColdStart.asm`, `SaveLoad.asm`, `CatalogSummary.asm` ...); each
+follows the Apple file it comes from, and that file's opening comment lists them. By Apple's files:
 
 | Files | What they hold |
 | --- | --- |
@@ -31,8 +33,8 @@ section, so Apple's names still assemble, link and resolve in the debugger: a br
 | `DiskStuf1.asm`, `DiskStuf2.asm`, `DisCmds.asm`, `FileStuf.asm`, `Catalog.asm` | Files: OPEN, READ#, WRITE#, LOAD, SAVE, the file commands and CATALOG. |
 | `BasicEnd.asm` | The end of the interpreter. |
 
-The file starts with SOS's interpreter header ("SOS NTRP", the load address and the length), loads at `$5200`
-and starts at `ColdStart` (Apple's `INIT`).
+The file starts with SOS's interpreter header ("SOS NTRP", the load address and the length), loads at `$5200` (1.1's at
+`$5500`) and starts at `ColdStart` (Apple's `INIT`).
 
 ## Versions
 
@@ -42,6 +44,18 @@ and starts at `ColdStart` (Apple's `INIT`).
   `SosPrefix` buffers (Apple's `SELECTOR`, `PROGPATH` and `SOSPATH`), the routines that keep the program's prefix apart
   from SOS's, the `PROGPREFIX$` keyword and the calls to them. Storage the source reserves holds whatever was in memory
   when Apple built the file, spelled out as bytes, and the file runs 21 bytes past the length its header gives.
+- `110` builds 1.1, the version of 1981 (its sign-on says "1980, 1981"). Most of its code is 1.23's, in another
+  order. What differs:
+  - It has no `BYE`, and `!` isn't `REM`.
+  - The RESET key stops a program as CONTROL-C does, and also counts as a key for `ON KBD`: BASIC puts its own handler
+    in SOS's interrupt for the key.
+  - A stopped program prints `BREAK`; later versions print `PROGRAM INTERRUPTED`.
+  - `SAVE` writes the program's length in the file's first two bytes, and `LOAD` reads it there. Later versions write
+    zeros and go by the end of file, so 1.1 loads nothing from a program they saved, and a program is at most 64K.
+  - CATALOG names the file types only up to 15, prints whatever follows the names for a later one, and marks only
+    locked files.
+  - `SWAP` of an empty string with one that isn't leaves the other's back pointer wrong, which later versions fixed;
+    `PRINT USING` prints nothing for an empty string; `FOR` asks for one less free stack level.
 - `130` builds the 1.3 source as Apple printed it, loading at `$5000`. No 1.3 binary is known, so this build is
   unchecked.
 
@@ -64,8 +78,8 @@ The BASIC library (`Retrocore.Basic`) reads Business BASIC programs as the `busi
   tokens and a zero; a zero length ends the program. BASIC's pointers are two bytes in its zero page (`$1A00`) with an
   X-byte in `$1600` beside each high byte, and their pages stay from `$02` to `$81`, so the program runs on from one
   bank pair into the next. The library reads them as flat addresses, through the X-bytes.
-- **In files.** A program file (SOS type `$09`) is two bytes BASIC ignores, which older versions set to the length
-  and 1.23's SAVE leaves zero, then the program as it lies in memory.
+- **In files.** A program file (SOS type `$09`) is two bytes, which 1.1 sets to the program's length and 1.23
+  leaves zero and ignores, then the program as it lies in memory.
 - **As text.** Reserved words are one-byte tokens, or `$FF` and a token from a second list for the functions and words
   such as `THEN` and `TO`. The tokenizer is BASIC's `Tokenize` (Apple's `CRUNCH`): a word is reserved only with a
   separator (not a letter, digit or period) before and after it, so names may hold reserved words, as `PRINTER` does;
@@ -121,9 +135,10 @@ on, the console takes every key, CONTROL-C too, for it; RUN turns it off.
 ## Testing
 
 `BusinessBasicDialectTests` checks the reserved words against the source's tables, the tokenizer, and that every program
-on the 1.23 disk lists and tokenizes back. `BusinessBasicSourceTests` pins the four builds by digest, so no disk is
-needed. With Apple's Business BASIC 1.23 disk (in `RETROCORE_APPLE3_DISKS` or `%USERPROFILE%\Retrocore\apple3-disks`),
-it also compares the 1.23 build byte for byte with the disk's `SOS.INTERP` and names the first difference. The
+on the 1.23 disk lists and tokenizes back. `BusinessBasicSourceTests` pins the five builds by digest, so no disk is
+needed. With Apple's Business BASIC disks, 1.23's and 1.1's (`Apple3BusBasic1.23.dsk` and `Apple3BusBasic.dsk` in
+`RETROCORE_APPLE3_DISKS` or `%USERPROFILE%\Retrocore\apple3-disks`), it also compares those builds byte for byte with
+the disks' `SOS.INTERP` and names the first difference. The
 documentation lint runs over the sources as the editor does. With the disk, `tools/Test-Apple3Dap.mjs` boots it and
 stops at `ExecuteStatement` as `HELLO` runs, and `tools/Test-BusinessBasicDap.mjs` types a program at the prompt and
 debugs it on the BASIC thread.

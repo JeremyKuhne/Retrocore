@@ -15,6 +15,9 @@
 ;; bytes are exchanged too; when only one has, its back pointer is rebuilt by <AssignString::SetBackPointer>. Nothing in
 ;; string space moves, so `SWAP` needs no room for a copy. After two strings with text, <ValueType> is left at
 ;; <STRING_INFORMATION_SIZE> - 1 rather than $FF.
+;;
+;; 1.1 exchanges the info bytes whether or not both strings have text, so after a swap with an empty string the other's
+;; back pointer is wrong, and three bytes wherever the empty descriptor points are changed.
 ;; In: TextPointer = past the `SWAP` token
 ;; Out: TextPointer = the statement's end
 ;; Errors: <ERROR_TYPE_MISMATCH> = the variables' types differ

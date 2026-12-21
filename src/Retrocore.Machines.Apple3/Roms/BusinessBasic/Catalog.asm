@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ; Apple's CATALOG file: the `CATALOG` command, and the catalog lines it prints, which `INPUT#` also reads from a
-; directory opened as a file. Each line is built in CatalogBuffer from the directory file's entries. Then the table of
-; BASIC's routines for invokable modules.
+; directory opened as a file. Each line is built in CatalogBuffer from the directory file's entries. CatalogSummary.asm
+; and ModuleRoutines.asm have the rest of Apple's file; Directory.asm has the constants and layouts.
 ;
 ; Each definition keeps the name Apple's Business BASIC 1.3 listing gives it in its `Also:` (BB13).
 
@@ -288,7 +288,7 @@ Stages:
     beq BlankLine                           ; always
 .endproc
 
-;; The catalog's headings, and a line feed for a blank line after them.
+;; The catalog's headings, and, but in 1.1, a line feed for a blank line after them.
 ;; Also: HDMSG (BB13)
 Headings:
     .byte " TYPE   BLKS  NAME            MODIFIED"
@@ -306,7 +306,8 @@ HEADINGS_LENGTH = *-Headings
 ;;
 ;; Deleted entries, with a name length of 0, are skipped. The access shows `*` for read only, nothing for full
 ;; access, and `+` for anything else. A type beyond <TypeNames> shows as `TYP=` and two hex digits, or `PRO=` for
-;; ProDOS's types, from $E0. At the directory's end it moves to the next stage.
+;; ProDOS's types, from $E0. 1.1 has neither: it shows nothing for any other access, and the bytes after <TypeNames> for
+;; any other type. At the directory's end it moves to the next stage.
 ;; Out: carry = clear for a line made, or as <BlankLine> leaves it
 ;; See: <ReadEntry>, <WriteDate>, <WriteTime>
 ;; Also: CMP (BB13)

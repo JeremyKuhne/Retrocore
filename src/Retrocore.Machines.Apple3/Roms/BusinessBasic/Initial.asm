@@ -1,10 +1,10 @@
 ; retrocore: style=strict
-; INITIAL: BASIC's cold start, with the console's setup, then the memory routines the rest of BASIC shares: finding a
-; FOR entry on the stack, moving blocks of memory up and down, and checking for room on the stack and below the
-; strings.
+; Values several files share, among them the console's codes and the memory segments' constants.
 ;
-; The cold start runs once. Everything from CharacterReaderTemplate to the end of ColdStart is used only at start, so
-; Apple's comments allowed it to be reused as buffer space later; everything from Console::Initialize on must stay.
+; Apple's file INITIAL also holds what CharacterReader.asm, ColdStart.asm, ConsoleStart.asm, ResetState.asm,
+; StackAndMoves.asm, MemoryGaps.asm and StackRoom.asm have here, in that order: 1.1 has them in another. The cold start
+; runs once: Apple's comments allowed everything from CharacterReaderTemplate to the end of ColdStart to be reused as
+; buffer space later; the rest must stay.
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Values several files share

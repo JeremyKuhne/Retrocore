@@ -851,7 +851,7 @@ StatementStack:
     .res 1
 
 ;; Nonzero once BASIC has reached its prompt or `RUN` or `CHAIN` has loaded a program; until then, 1.3's errors
-;; first name the program the selector started.
+;; first name the program the selector started. 1.1 never sets it.
 ;; Also: RNFLG (BB13)
 StartupDone:
     .res 1
@@ -1005,7 +1005,7 @@ ExfnNameOffset:
     .byte 0
 
 ;; Set from when `RUN` or `CHAIN` opens a program file until the statement loop starts its first statement; 1.3
-;; takes it as the sign to use the new program's prefix.
+;; takes it as the sign to use the new program's prefix. 1.1 never sets it.
 ;; Also: CMDFLG (BB13)
 ProgramLoading:
     .byte 0

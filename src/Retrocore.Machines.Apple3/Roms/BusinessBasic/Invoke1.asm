@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 ; Invoke1.asm: the `INVOKE` statement, which finds a segment for the modules and loads them; the SOS memory calls'
-; parameter lists; and shrinking and growing BASIC's segment, which give its free memory back to SOS and take it again.
+; parameter lists; and finding BASIC's own segment. SegmentMemory.asm, the rest of Apple's file, shrinks and grows it.
 ;
 ; BASIC's program and data live in one segment, ID $11, that <Segments::FindForBasic> takes at start; invoked modules
 ; live in another, ID $12, in one bank. Addresses here are BASIC's form: an offset in a bank, its page from $02 to

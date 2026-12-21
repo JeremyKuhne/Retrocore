@@ -24,6 +24,7 @@
 ;; - seeds two bytes of <RandomValue> from timers;
 ;; - calls <ResetInterpreter>, <Console::Initialize> (which opens the console and prints the sign-on) and
 ;;   <EraseProgram> (which leaves an empty program, no variables and the stack pointer at <STACK_END>);
+;; - in 1.1, has the `RESET` key call `Console::ResetKeyPressed`;
 ;; - points the <ModuleCallJump> jump at <Modules::CallBasic>, for invokable modules;
 ;; - runs `HELLO` as the direct command `RUN HELLO`, through <Statements::Run>, when
 ;; <GET_FILE_INFO at SOS_GET_FILE_INFO> finds it, and

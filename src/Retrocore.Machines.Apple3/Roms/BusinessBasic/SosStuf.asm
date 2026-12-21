@@ -1,6 +1,7 @@
 ; retrocore: style=strict
 ; SOSSTUF: BASIC's SOS calls. The parameter lists for the console, the console's events, and the one parameter list
-; every file call shares, with SosCalls::Call and SosCalls::SetUp to make a call from it.
+; every file call shares, with SosCalls::Call to make a call from it. FileCalls.asm, the rest of Apple's file, sets the
+; calls up.
 ;
 ; A SOS call is a BRK followed by the call's number and the address of its parameter list; the list starts with its
 ; count of parameters. The lists are written as BASIC runs, so this part of BASIC must not be write-protected.

@@ -1,6 +1,7 @@
 ; retrocore: style=strict
-; FILESTUF: the file commands `CREATE`, `SAVE`, `LOAD`, `RENAME`, `LOCK`, `UNLOCK` and `DELETE`, and the plumbing of
-; record files: writing a record back, moving to a record, and turning SOS's errors into BASIC's.
+; FILESTUF: `CREATE`. The rest of Apple's file, the other file commands and the plumbing of record files, is in
+; CreateFile.asm, SaveLoad.asm, FileCommands.asm, ProgramLength.asm, RecordLength.asm, Records.asm, SosErrors.asm,
+; FileInformation.asm and RecordPositions.asm, in that order.
 ;
 ; Each definition keeps the name Apple's Business BASIC 1.3 listing gives it in its `Also:` (BB13).
 

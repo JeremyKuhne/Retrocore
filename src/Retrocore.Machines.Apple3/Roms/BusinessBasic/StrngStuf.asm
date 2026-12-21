@@ -1,7 +1,6 @@
 ; retrocore: style=strict
-; StrngStuf.asm: making strings and the string functions. `STR$`, string literals and the temporary descriptors that
-; hold a result, `PREFIX$`, `TIME$` and `DATE$` from SOS, `INSTR`, `SUB$`, `CHR$`, `LEFT$`, `RIGHT$`, `MID$`, `LEN`,
-; `ASC` and `VAL`, and the helpers that read a byte or an address argument.
+; StrngStuf.asm: making strings: `STR$`, string literals and the temporary descriptors that hold a result. The string
+; functions, the rest of Apple's file, are in Prefix.asm, Substrings.asm and StringFunctions.asm.
 ;
 ; A string's descriptor is three bytes: its length, then its distance below MemoryTop, low byte first, counted in bytes
 ; through the banks as if they were one run of memory. The characters live in string space, which grows down from
@@ -254,7 +253,3 @@
 .endproc
 
 .endscope
-
-; ---------------------------------------------------------------------------------------------------------------------
-; Strings from SOS
-; ---------------------------------------------------------------------------------------------------------------------

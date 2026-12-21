@@ -17,9 +17,6 @@ ProgramHeader = UsingDigits
 ;; The size of <ProgramHeader>.
 PROGRAM_HEADER_SIZE = 2
 
-;; A record position's four bytes still to move, low byte first, shared with the record routines.
-LengthLeft = UsingDigits+2
-
 ;; The base `SET_MARK` and `SET_EOF` count the displacement forward from the mark with (SOS's `ADJMARK`).
 BASE_FORWARD_FROM_MARK = 2
 

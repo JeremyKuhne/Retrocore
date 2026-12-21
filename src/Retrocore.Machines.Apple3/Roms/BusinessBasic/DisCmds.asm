@@ -365,7 +365,7 @@ DescriptorTypNumbers:
 ;; Opens the program file `RUN` or `CHAIN` names, for reading, then reads the line number after a comma, if any.
 ;;
 ;; It sets <ProgramLoading>, which 1.3 takes as the sign to use the new program's prefix, and <StartupDone>, which says
-;; a program has run.
+;; a program has run. 1.1 sets neither.
 ;; Out: LineNumber = the line, or 0
 ;; See: <OpenOfType>, <Statements::Chain>
 ;; Also: LDRUN (BB13)
@@ -1114,7 +1114,8 @@ DescriptorTypNumbers:
 ;; See: <ReadTextLine::CatalogLine>, <Console::ReadKey>
 ;; Also: DSKLIN (BB13)
 .proc ReadTextLine
-    ;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line, its 0 and what follows it.
+    ;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line and, but in
+    ;; 1.1, its 0 and what follows it.
     .if VERSION = 110
     CATALOG_LINE_COPY = 69
     .else

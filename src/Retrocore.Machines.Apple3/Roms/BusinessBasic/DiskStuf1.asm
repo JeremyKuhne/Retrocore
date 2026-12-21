@@ -1,7 +1,6 @@
 ; retrocore: style=strict
-; DISKSTUF1: the console's line input and one-character output, the `TYP` and `REC` functions, the `CLOSE` statement,
-; the `PDL` and `BUTTON` functions, and the routines that find a file's control block from its number, take a file
-; name from the statement and move a file to a record.
+; DISKSTUF1: the console's line input and one-character output, reading an `EXEC` file's lines, and the values
+; the file routines share. RecordFiles.asm has the rest of Apple's file.
 ;
 ; Each definition keeps the name Apple's Business BASIC 1.3 listing gives it in its `Also:` (BB13).
 

@@ -761,7 +761,8 @@ ROUND_UP_DIGIT = 5
     dec RepeatCount
     bne PadBeforeLoop
 
-    ;; Prints the string's <TextLength> characters, then spaces to the field's end.
+    ;; Prints the string's <TextLength> characters, then spaces to the field's end. 1.1 prints nothing for an
+    ;; empty one.
     ;; Also: UEXACT (BB13)
     CopyText:
     ldy #0

@@ -1,10 +1,9 @@
 ; retrocore: style=strict
-;; Business BASIC: `TEN`, `HEX$` and `SWAP`
+;; Business BASIC: `TEN` and `HEX$`
 ;;
-;; The `TEN` and `HEX$` functions, which turn hexadecimal text into a number and back, and the `SWAP` statement, which
-;; exchanges two variables' values.
+;; The `TEN` and `HEX$` functions, which turn hexadecimal text into a number and back.
 ;;
-;; Apple's listing calls this file B3DMPYT. Part of BusinessBasic.asm.
+;; Apple's listing calls this file B3DMPYT; its `SWAP` statement is in Swap.asm. Part of BusinessBasic.asm.
 
 ;; Hexadecimal digits, for `TEN` and `HEX$`.
 .scope Hexadecimal

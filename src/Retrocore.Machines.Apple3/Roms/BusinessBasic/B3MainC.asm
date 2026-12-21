@@ -189,7 +189,7 @@
 ;; <CommandLoop>.
 ;;
 ;; The run-time version has no prompt: after an error it asks for the space bar, then, as when a program ends,
-;; leaves BASIC through <Statements::Bye::CloseAndTerminate>.
+;; leaves BASIC through `Statements::Bye::CloseAndTerminate`.
 ;; See: <ReportMessage>, <CommandLoop>
 ;; Also: READY (BB13)
 .proc ReadyForCommand
@@ -419,8 +419,8 @@
 ;; <ExtendedReservedWords>, become two bytes, <TOKEN_ESCAPE> and the token. A word is a keyword only with a separator
 ;; (anything but a letter, digit or period) before and after it, or when it ends in one, as `TAB(` does, so long
 ;; variable names can hold keywords. Letters may be in either case, and spaces inside a keyword are skipped. Spaces
-;; outside quotes are dropped, `?` becomes `PRINT` and `!` becomes `REM`. Quoted text, and everything after `REM`, is
-;; copied as it is.
+;; outside quotes are dropped, `?` becomes `PRINT` and `!` becomes `REM` (not in 1.1). Quoted text, and everything
+;; after `REM`, is copied as it is.
 ;;
 ;; <TokenizeState> says when to copy: bit 7 set copies characters unchanged; a colon always turns tokenizing back on,
 ;; and a comma does when bit 6 is clear. `DATA`, `IMAGE` and `CAT` copy up to the colon. In a direct line

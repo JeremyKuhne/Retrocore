@@ -1,17 +1,19 @@
 # Business BASIC: conversion log
 
 `src/Retrocore.Machines.Apple3/Roms/BusinessBasic/`: Apple's Business BASIC for the Apple III, the `SOS.INTERP` of the
-Business BASIC 1.23 disk, in 33 files that follow Apple's 1.3 source and its file names. It is the first Apple III
-source converted to the maintained style. One root, `BusinessBasic.asm`, and four builds:
+Business BASIC 1.23 disk, in files that follow Apple's 1.3 source and its file names: 33 when it was converted, and 60
+since [1.1's build](#business-basic-11) cut some of them at the routines 1.1 has in another order. It is the first
+Apple III source converted to the maintained style. One root, `BusinessBasic.asm`, and five builds:
 
 | Build | Switches | Digest test (BusinessBasicSourceTests) |
 | --- | --- | --- |
 | Business BASIC 1.23, byte for byte with the disk's `SOS.INTERP` | `VERSION` = 123, the default | `InterpreterMatchesItsDigest` (and `InterpreterMatchesTheDisk` with the disk) |
+| Business BASIC 1.1, byte for byte with its disk's `SOS.INTERP`; [added later](#business-basic-11) | `VERSION` = 110 | `FirstInterpreterMatchesItsDigest` (and `FirstInterpreterMatchesTheDisk` with the disk) |
 | Apple's 1.3 listing as printed (no binary is known) | `VERSION` = 130 | `ListingMatchesItsDigest` |
 | 1.3's run-time variant, the listing's `BASIC.RT` | `VERSION` = 130, `RUNTIME` = 1 | `RunTimeBuildMatchesItsDigest` (new with this conversion) |
 | 1.3's debugger variant, the listing's `BASIC.D`, loading at $3A00 | `VERSION` = 130, `DEBUG` = 1 | `DebugBuildMatchesItsDigest` (new with this conversion) |
 
-The root asserts these four and no other: `VERSION` is 123 or 130, `DEBUG` and `RUNTIME` are 0 or 1, at most one of
+The root asserts these five and no other: `VERSION` is 110, 123 or 130, `DEBUG` and `RUNTIME` are 0 or 1, at most one of
 them is set, and either needs `VERSION` = 130. The two new digests were computed from the unconverted source before any
 name changed. `VERSION`, `DEBUG` and `RUNTIME` keep their names: `DEBUG` and `RUNTIME` are Apple's (the listing's
 `BASIC.TEXT`, `BASIC.RT.TEXT` and `BASIC.D.TEXT` set them), and `VERSION` is the SDK's.
@@ -198,6 +200,31 @@ The conversion left seven questions (BBQ1-BBQ7), each settled by the rule or pre
 - BD18 (was BBQ7). The long-integer arithmetic stays in `LongInteger` (`LongInteger::Add` ... `LongInteger::Compare`),
   as the real arithmetic is in `Float` (`Float::AddArg`, `Float::MultiplyArg`), not `Operators`; `Operators` holds the
   routines the operator dispatch shares across types.
+
+## Business BASIC 1.1
+
+1.1's interpreter came later, from the `SOS.INTERP` of its disk (`Apple3BusBasic.dsk`): 25,600 bytes, loading at $5500,
+SHA-256 `9FF69244...3C6BC` (the digest test has it whole). No listing of 1.1 is known. The code was matched against the
+1.23 build routine by routine, and what differed was read from the disassembly.
+
+- BD19. One source, not two: 1.1 is `VERSION` = 110, with `.if VERSION` where its code differs, as 1.3's differences
+  are. Most routines are the same instruction for instruction.
+- BD20. 1.1 links the routines in another order, so Apple's files are cut where the order changes, and the root lists the
+  files once in 1.1's order and once in Apple's 1.3 order. The first piece keeps Apple's file name; the others are named
+  for what they hold, and follow it in the 1.3 order. The rename table below goes by Apple's files, so a name in it may
+  now be in one of the pieces. The cuts moved no byte of the other four builds.
+- BD21. 1.1's `SAVE` and `LOAD` share little with the later ones, so they are a file of their own, SaveLoad11.asm, with
+  the later names where the job is the same. Apple's names for 1.1's routines aren't known, so its own definitions
+  (`Console::ResetKeyPressed`, `ReadLineFailed`, `Files::PrepareHeader` ...) have no `Also:`.
+- BD22. The bytes 1.1's file holds in reserved storage and after the code are whatever was in memory, as 1.23's are, and
+  are given as bytes. The end, 227 of them, is code from an older build's file commands.
+
+Found in 1.1, and changed by 1.23 (docs/BusinessBasic.md lists what a program sees): the token $AF dispatches to $A1FF,
+the debugger's entry in 1.3's `DEBUG` build, so a program holding it jumps outside BASIC; `BackUpTextPointer` loses X
+when it steps back a page, and `NextStatement` doesn't check the page unless the line number's bytes cross one.
+
+Verified by the two tests above, with the documentation lint run over the 1.1 and 1.3 builds too, and by booting the
+disk to its prompt. Its contracts weren't checked in the debugger, which doesn't recognize 1.1 yet.
 
 ## Rename table
 

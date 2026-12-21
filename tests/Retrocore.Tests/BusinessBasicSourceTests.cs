@@ -16,7 +16,7 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   Digests pin the builds, so no disk is needed. With Apple's Business BASIC 1.23 disk (in
 ///   <c>RETROCORE_APPLE3_DISKS</c> or <c>%USERPROFILE%\Retrocore\apple3-disks</c>), the 1.23 build also compares byte
-///   for byte with its <c>SOS.INTERP</c>, which names the first difference.
+///   for byte with its <c>SOS.INTERP</c>, which names the first difference; the 1.1 build does with the 1.1 disk.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -28,6 +28,11 @@ public sealed class BusinessBasicSourceTests
 
     // 1.23 loads at $5200, after the 14-byte header.
     private const int InterpreterOrigin = 0x51F2;
+
+    // The SHA-256 of Business BASIC 1.1's SOS.INTERP, 25,600 bytes, which loads at $5500.
+    private const string FirstInterpreterHash = "9FF69244D3D11802E81EC6C8A304059EB6D68F234AE19E5B56C32073E2D3C6BC";
+    private const int FirstInterpreterSize = 25600;
+    private const int FirstInterpreterOrigin = 0x54F2;
 
     // The 1.3 listing's build, unchecked against any binary: it pins the source's 1.3 paths.
     private const string ListingHash = "665DBAC677FCB0378350E305F9D6672106FD43780E507F9BAFD0969F90B1E752";
@@ -60,6 +65,29 @@ public sealed class BusinessBasicSourceTests
         expected.Should().HaveCount(InterpreterSize);
         int first = Assemble("", InterpreterOrigin, InterpreterSize).AsSpan().CommonPrefixLength(expected);
         first.Should().Be(InterpreterSize, $"the first difference is at ${InterpreterOrigin + first:X4}");
+    }
+
+    /// <summary>
+    ///  With <c>VERSION = 110</c>, the source assembles without diagnostics to 1.1's SOS.INTERP.
+    /// </summary>
+    [TestMethod]
+    public void FirstInterpreterMatchesItsDigest()
+    {
+        byte[] bytes = Assemble("VERSION = 110", FirstInterpreterOrigin, FirstInterpreterSize);
+        Convert.ToHexString(SHA256.HashData(bytes)).Should().Be(FirstInterpreterHash);
+    }
+
+    /// <summary>
+    ///  With Apple's 1.1 disk, the source compares byte for byte with 1.1's SOS.INTERP.
+    /// </summary>
+    [TestMethod]
+    public void FirstInterpreterMatchesTheDisk()
+    {
+        byte[] expected = SosVolumeTests.Volume("Apple3BusBasic.dsk").ReadFile("SOS.INTERP");
+        expected.Should().HaveCount(FirstInterpreterSize);
+        byte[] built = Assemble("VERSION = 110", FirstInterpreterOrigin, FirstInterpreterSize);
+        int first = built.AsSpan().CommonPrefixLength(expected);
+        first.Should().Be(FirstInterpreterSize, $"the first difference is at ${FirstInterpreterOrigin + first:X4}");
     }
 
     /// <summary>
@@ -96,12 +124,21 @@ public sealed class BusinessBasicSourceTests
     }
 
     /// <summary>
-    ///  The source passes the documentation lint as the editor runs it.
+    ///  The source passes the documentation lint as the editor runs it, in each build.
     /// </summary>
+    /// <param name="definitions">The build's definitions; none for the default, 1.23.</param>
     [TestMethod]
-    public void InterpreterDocumentationIsClean()
+    [DataRow("")]
+    [DataRow("\nVERSION = 110")]
+    [DataRow("\nVERSION = 130")]
+    public void InterpreterDocumentationIsClean(string definitions)
     {
-        SourceAnalysis analysis = SourceAnalysis.Assemble(SourcePath("BusinessBasic.asm"), _ => null);
+        // The lint reads the root's default build, so another build's definitions go first in its text.
+        string root = SourcePath("BusinessBasic.asm");
+        SourceAnalysis analysis = SourceAnalysis.Assemble(
+            root,
+            path => path == root ? File.ReadAllText(root).Replace(".cpu Mos6502", $".cpu Mos6502{definitions}") : null);
+
         DocumentationResolver resolver = new(
             analysis.Documentation,
             [],

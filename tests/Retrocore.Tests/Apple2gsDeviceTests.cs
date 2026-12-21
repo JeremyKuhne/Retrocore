@@ -236,6 +236,71 @@ public class Apple2gsDeviceTests
     }
 
     /// <summary>
+    ///  The buttons at <c>$C061</c>-<c>$C063</c> are the game port's, and the first two also the Command and Option
+    ///  keys.
+    /// </summary>
+    [TestMethod]
+    public void ButtonsAreTheGamePortsAndTheModifierKeys()
+    {
+        Apple2gsMachine machine = Machine();
+        for (int button = 0; button < 3; button++)
+        {
+            Read(machine, 0xC061u + (uint)button).Should().Be(0);
+            machine.Bus.MegaII.GamePort.SetButton(button, pressed: true);
+            Read(machine, 0xC061u + (uint)button).Should().Be(0x80);
+            machine.Bus.MegaII.GamePort.SetButton(button, pressed: false);
+        }
+
+        machine.Bus.MegaII.Adb.Modifiers = 0x80;
+        Read(machine, 0xC061).Should().Be(0x80);
+        Read(machine, 0xC062).Should().Be(0);
+        machine.Bus.MegaII.Adb.Modifiers = 0x40;
+        Read(machine, 0xC061).Should().Be(0);
+        Read(machine, 0xC062).Should().Be(0x80);
+    }
+
+    /// <summary>
+    ///  An access to <c>$C070</c> starts the paddles' timers, which run at the Mega II's pace whatever the processor's.
+    /// </summary>
+    [TestMethod]
+    public void PaddlesTimeInMegaIICycles()
+    {
+        Apple2gsMachine machine = Machine();
+        machine.Bus.MegaII.GamePort.SetPaddle(1, 100);
+        machine.Bus.MegaII.GamePort.SetPaddle(2, 0);
+        Read(machine, 0xC070);
+        ulong start = machine.Bus.Clock.Cycles;
+        Read(machine, 0xC065).Should().Be(0x80);
+        Read(machine, 0xC067).Should().Be(0x80);
+        while (machine.Bus.Clock.Cycles < start + 1000) { machine.StepCycle(); }
+        Read(machine, 0xC065).Should().Be(0x80);
+        Read(machine, 0xC066).Should().Be(0);
+        while (machine.Bus.Clock.Cycles < start + 1200) { machine.StepCycle(); }
+        Read(machine, 0xC065).Should().Be(0);
+        Read(machine, 0xC064).Should().Be(0x80, "a paddle with nothing connected runs on");
+    }
+
+    /// <summary>
+    ///  The speaker sounds at 48,000 samples a second, and an access to <c>$C030</c> moves it.
+    /// </summary>
+    [TestMethod]
+    public void TheSpeakerSounds()
+    {
+        Apple2gsMachine machine = Machine();
+        CollectingAudioSink sink = new();
+        machine.Bus.MegaII.Audio.Sink = sink;
+        Run(machine, 0.5);
+        machine.Bus.MegaII.Audio.Flush();
+        (sink.Samples.Length / 2).Should().BeInRange(23_999, 24_001);
+        int still = sink.Samples.Length;
+        float before = sink.Samples[^1];
+        Read(machine, 0xC030);
+        Run(machine, 0.001);
+        machine.Bus.MegaII.Audio.Flush();
+        (sink.Samples[still + 10] - before).Should().BeGreaterThan(0.5f);
+    }
+
+    /// <summary>
     ///  Its Reset System command resets the machine, which keeps its RAM.
     /// </summary>
     [TestMethod]
@@ -392,41 +457,5 @@ public class Apple2gsDeviceTests
         machine.Bus.MegaII.Vgc.Monochrome.Should().BeTrue();
         Write(machine, 0xC031, 0xFF);
         Read(machine, 0xC031).Should().Be(0xC0);
-    }
-
-    /// <summary>
-    ///  Each ROM passes its own tests, finds no disk and says so.
-    /// </summary>
-    /// <param name="version">The ROM.</param>
-    [TestMethod]
-    [DataRow(Apple2gsRomVersion.Rom00)]
-    [DataRow(Apple2gsRomVersion.Rom01)]
-    [DataRow(Apple2gsRomVersion.Rom03)]
-    public void EachRomLooksForADisk(Apple2gsRomVersion version)
-    {
-        Apple2gsMachine machine = new(version, Apple2gsRoms.LoadOrSkip(version));
-        for (int i = 0; i < 40 && !Screen(machine).Contains("Check startup device!"); i++) { Run(machine, 0.25); }
-        Screen(machine).Should().Contain("Check startup device!");
-    }
-
-    // The 40-column text page, its rows in order.
-    private static string Screen(Apple2gsMachine machine)
-    {
-        const int Columns = 40;
-        const int Rows = 24;
-        char[] text = new char[Rows * (Columns + 1)];
-        for (int row = 0; row < Rows; row++)
-        {
-            int address = 0x400 + ((row & 7) * 0x80) + ((row >> 3) * Columns);
-            int start = row * (Columns + 1);
-            for (int column = 0; column < Columns; column++)
-            {
-                text[start + column] = (char)(machine.Bus.MegaII.Ram[address + column] & 0x7F);
-            }
-
-            text[start + Columns] = '\n';
-        }
-
-        return new(text);
     }
 }

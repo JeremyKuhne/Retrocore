@@ -46,6 +46,17 @@ public sealed class Vgc
     public byte TextColor { get; private set; }
 
     /// <summary>
+    ///  Gets the Language register, <c>$C02B</c> [2 App. E]: the character generator's language in the high three bits,
+    ///  a 50 Hz picture in bit 4, and in bit 3 the secondary language.
+    /// </summary>
+    public byte Language { get; private set; }
+
+    /// <summary>
+    ///  Gets the character generator's language, 0 to 7: the one chosen, or English while the secondary one is.
+    /// </summary>
+    public int CharacterLanguage => (Language & 0x08) != 0 ? 0 : Language >> 5;
+
+    /// <summary>
     ///  Gets the border's color, the low four bits of <c>$C034</c>.
     /// </summary>
     public byte BorderColor { get; private set; }
@@ -88,12 +99,15 @@ public sealed class Vgc
     /// <summary>
     ///  Reads one of the registers.
     /// </summary>
-    /// <param name="address">The address: <c>$C022</c>, <c>$C023</c>, <c>$C033</c> or <c>$C034</c>.</param>
+    /// <param name="address">
+    ///  The address: <c>$C022</c>, <c>$C023</c>, <c>$C02B</c>, <c>$C033</c> or <c>$C034</c>.
+    /// </param>
     /// <returns>The value.</returns>
     internal byte Peek(ushort address) => address switch
     {
         0xC022 => TextColor,
         0xC023 => Interrupts,
+        0xC02B => Language,
         0xC033 => _clockData,
         _ => (byte)(_clockControl | BorderColor)
     };
@@ -102,7 +116,8 @@ public sealed class Vgc
     ///  Writes one of the registers.
     /// </summary>
     /// <param name="address">
-    ///  The address: <c>$C021</c>, <c>$C022</c>, <c>$C023</c>, <c>$C032</c>, <c>$C033</c> or <c>$C034</c>.
+    ///  The address: <c>$C021</c>, <c>$C022</c>, <c>$C023</c>, <c>$C02B</c>, <c>$C032</c>, <c>$C033</c> or
+    ///  <c>$C034</c>.
     /// </param>
     /// <param name="value">The value.</param>
     internal void Write(ushort address, byte value)
@@ -112,6 +127,8 @@ public sealed class Vgc
             case 0xC021: Monochrome = (value & 0x80) != 0; break;
             case 0xC022: TextColor = value; break;
             case 0xC023: _enables = (byte)(value & Enables); break;
+
+            case 0xC02B: Language = value; break;
 
             // A 0 clears its bit [1 ch. 4, Table 4-2].
             case 0xC032: _status &= (byte)(value | ~(OneSecond | ScanLine)); break;

@@ -9,6 +9,7 @@ using Retrocore.Machines.Altair;
 using Retrocore.Machines.Alto;
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Apple3;
 using Retrocore.Machines.Atari;
 using Retrocore.Machines.Chips;
@@ -57,6 +58,8 @@ public class VideoSourceFrameTests
         [typeof(Trs80Model2Video)] = () => new Trs80Model2Video(new byte[0x1000]),
         [typeof(Trs80Model3Video)] = () => new Trs80Model3Video(new byte[0x1000], model4: false),
         [typeof(Trs80Video)] = () => new Trs80Video(new byte[0x1000], lowercase: false),
+        [typeof(Apple2gsVideo)] = () =>
+            new Apple2gsMachine(Apple2gsRomVersion.Rom01, new byte[0x2_0000]).Bus.Video,
         [typeof(Trs80Model100Lcd)] = () => new Trs80Model100Lcd(),
         [typeof(Ti99Video)] = () => new Ti99Video(new Tms9918(Tms9918Model.Tms9918A)),
     };

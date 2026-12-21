@@ -1,0 +1,268 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Apple2;
+
+namespace Retrocore.Machines.Apple2gs;
+
+/// <summary>
+///  The Apple IIgs's video on its RGB monitor: the IIe's modes as the Mega II scans them from the slow RAM, with the
+///  Video Graphics Controller's colored text and border.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Designed from [1 ch. 4], by the numbers of <c>docs/backlog/AppleIIgs.md</c>. Each byte is fetched at the start of
+///   its Mega II cycle, before the processor's access in the same cycle, from the address the IIe's video fetches. The
+///   16 colors are those of [4 IIgs #63, Table 1]. A lit hi-res dot between dark ones is colored and lit neighbors are
+///   white [1 ch. 4, Table 4-15]; what the monitor shows of a dark dot between two colored ones is not said, and it is
+///   filled, as <see cref="Apple2Monitor.ColorRgb"/> does.
+///  </para>
+///  <para>
+///   The frame is this model's choice, as the documents don't give the border's size: 704 pixels by 240 lines, room for
+///   Super Hi-Res's 640 by 200 with 32 pixels and 20 lines of border around it. The IIe's 560 dots take as long as the
+///   640 pixels; they are shown one to a pixel in the middle, with a wider border, rather than resampled. Their 192
+///   lines start where the 200 do.
+///  </para>
+///  <para>
+///   Super Hi-Res is not modeled yet, and is black. The composite output, whose color <c>$C021</c> turns off, is not
+///   modeled.
+///  </para>
+/// </remarks>
+public sealed class Apple2gsVideo : IVideoSource
+{
+    /// <summary>
+    ///  The frame's width in pixels.
+    /// </summary>
+    public const int Width = 704;
+
+    /// <summary>
+    ///  The frame's height in lines.
+    /// </summary>
+    public const int Height = 240;
+
+    /// <summary>
+    ///  The IIe modes' left edge in the frame.
+    /// </summary>
+    public const int DisplayLeft = (Width - Apple2Video.Width) / 2;
+
+    /// <summary>
+    ///  The display's first line in the frame.
+    /// </summary>
+    public const int DisplayTop = 20;
+
+    /// <summary>
+    ///  The size of the Mega II's character generator: 256 characters of eight lines for each of eight languages.
+    /// </summary>
+    public const int CharacterRomSize = LanguageSize * Languages;
+
+    private const int Languages = 8;
+    private const int LanguageSize = 256 * 8;
+    private const int Columns = 40;
+    private const int Rows = Apple2Video.Height;
+    private const int FirstColumnCycle = 25;
+
+    // Super Hi-Res's 640 pixels take the 40 displayed cycles.
+    private const int PixelsPerCycle = 16;
+    private const int ActiveLeft = (Width - (Columns * PixelsPerCycle)) / 2;
+    private const byte SuperHiRes = 0x80;
+    private const byte MonochromeDoubleHiRes = 0x20;
+
+    // The characters flash about every 16 frames, as the IIe's do.
+    private const int FlashShift = 4;
+    private readonly MegaII _megaII;
+    private readonly Apple2gsClock _clock;
+    private readonly Apple2LineRenderer[] _lines = new Apple2LineRenderer[Languages];
+    private readonly byte[] _main = new byte[Columns * Rows];
+    private readonly byte[] _auxiliary = new byte[Columns * Rows];
+    private readonly Apple2Switches[] _switches = new Apple2Switches[Columns * Rows];
+    private readonly bool[] _flash = new bool[Columns * Rows];
+    private readonly byte[] _textColors = new byte[Columns * Rows];
+    private readonly byte[] _newVideo = new byte[Columns * Rows];
+    private readonly byte[] _borders = new byte[Apple2gsClock.CyclesPerLine * Apple2gsClock.LinesPerFrame];
+
+    /// <summary>
+    ///  Creates the video.
+    /// </summary>
+    /// <param name="megaII">The slow RAM, the switches and the registers.</param>
+    /// <param name="clock">The clock whose cycles and lines the scan follows.</param>
+    /// <param name="characters">
+    ///  The Mega II's character generator, <see cref="CharacterRomSize"/> bytes, or empty for text with no characters.
+    /// </param>
+    /// <exception cref="ArgumentException"><paramref name="characters"/> is the wrong size.</exception>
+    internal Apple2gsVideo(MegaII megaII, Apple2gsClock clock, ReadOnlySpan<byte> characters)
+    {
+        if (characters.Length is not (0 or CharacterRomSize))
+        {
+            throw new ArgumentException(
+                $"The character generator is {CharacterRomSize} bytes, not {characters.Length}.",
+                nameof(characters));
+        }
+
+        _megaII = megaII;
+        _clock = clock;
+        byte[] glyphs = new byte[LanguageSize];
+        for (int language = 0; language < Languages; language++)
+        {
+            // The Mega II lights a dot whose bit is set, the IIe's character ROMs one whose bit is clear.
+            glyphs.AsSpan().Fill(0xFF);
+            for (int i = 0; i < glyphs.Length && !characters.IsEmpty; i++)
+            {
+                glyphs[i] = (byte)~characters[(language * LanguageSize) + i];
+            }
+
+            _lines[language] = new(glyphs, Palette) { Monitor = Apple2Monitor.ColorRgb };
+        }
+    }
+
+    /// <summary>
+    ///  Gets the byte the video fetched from main memory in this Mega II cycle, which a read that nothing answers sees.
+    /// </summary>
+    internal byte FloatingBus { get; private set; }
+
+    /// <inheritdoc/>
+    int IVideoSource.Width => Width;
+
+    /// <inheritdoc/>
+    int IVideoSource.Height => Height;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The fast cycles that fit in a frame. A program takes fewer, as its slow cycles are longer.
+    ///  </para>
+    /// </remarks>
+    int IVideoSource.CyclesPerFrame => Apple2gsClock.PeriodsPerFrame / Apple2gsClock.FastCyclePeriods;
+
+    /// <summary>
+    ///  Fetches a Mega II cycle's bytes, at its start.
+    /// </summary>
+    internal void Scan()
+    {
+        int frameCycle = (_clock.Line * Apple2gsClock.CyclesPerLine) + _clock.LineCycle;
+        _borders[frameCycle] = _megaII.Vgc.BorderColor;
+        ushort address = Apple2Video.FetchAddressAt(frameCycle, _megaII.Switches, out int cell);
+        ReadOnlySpan<byte> ram = _megaII.Ram;
+        byte main = ram[address];
+        FloatingBus = main;
+        if (cell < 0) { return; }
+        _main[cell] = main;
+        _auxiliary[cell] = ram[0x1_0000 | address];
+        _switches[cell] = _megaII.Switches;
+        _flash[cell] = FlashPhase;
+        _textColors[cell] = _megaII.Vgc.TextColor;
+        _newVideo[cell] = _megaII.NewVideo;
+    }
+
+    /// <inheritdoc/>
+    public void Render(Span<byte> pixels, bool scanned)
+    {
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
+        Span<byte> textColors = stackalloc byte[Columns];
+        Span<byte> newVideo = stackalloc byte[Columns];
+        Span<Apple2Switches> switches = stackalloc Apple2Switches[Columns];
+        Span<bool> flash = stackalloc bool[Columns];
+        textColors.Fill(_megaII.Vgc.TextColor);
+        newVideo.Fill(_megaII.NewVideo);
+        switches.Fill(_megaII.Switches);
+        flash.Fill(FlashPhase);
+        for (int line = 0; line < Height; line++)
+        {
+            Span<byte> output = pixels.Slice(line * Width * 4, Width * 4);
+            RenderBorder(output, line, scanned);
+            int row = line - DisplayTop;
+            if (row is < 0 or >= Rows) { continue; }
+            output = output.Slice(DisplayLeft * 4, Apple2Video.Width * 4);
+            if (scanned)
+            {
+                int first = row * Columns;
+                RenderRow(
+                    output,
+                    row,
+                    _main.AsSpan(first, Columns),
+                    _auxiliary.AsSpan(first, Columns),
+                    _switches.AsSpan(first, Columns),
+                    _flash.AsSpan(first, Columns),
+                    _textColors.AsSpan(first, Columns),
+                    _newVideo.AsSpan(first, Columns));
+
+                continue;
+            }
+
+            int frameCycle = (row * Apple2gsClock.CyclesPerLine) + FirstColumnCycle;
+            int address = Apple2Video.FetchAddressAt(frameCycle, _megaII.Switches, out _);
+            ReadOnlySpan<byte> ram = _megaII.Ram;
+            RenderRow(
+                output,
+                row,
+                ram.Slice(address, Columns),
+                ram.Slice(0x1_0000 | address, Columns),
+                switches,
+                flash,
+                textColors,
+                newVideo);
+        }
+    }
+
+    private bool FlashPhase => ((_clock.Blankings >> FlashShift) & 1) != 0;
+
+    private void RenderRow(
+        Span<byte> pixels,
+        int row,
+        ReadOnlySpan<byte> main,
+        ReadOnlySpan<byte> auxiliary,
+        ReadOnlySpan<Apple2Switches> switches,
+        ReadOnlySpan<bool> flash,
+        ReadOnlySpan<byte> textColors,
+        ReadOnlySpan<byte> newVideo)
+    {
+        _lines[_megaII.Vgc.CharacterLanguage].Render(pixels, row, main, auxiliary, switches, flash, textColors);
+        const Apple2Switches DoubleHiRes = Apple2Switches.HiRes | Apple2Switches.Column80 | Apple2Switches.DoubleHiRes;
+        for (int column = 0; column < Columns; column++)
+        {
+            Span<byte> cell = pixels.Slice(column * 14 * 4, 14 * 4);
+            if ((newVideo[column] & SuperHiRes) != 0)
+            {
+                for (int dot = 0; dot < 14; dot++) { SetPixel(cell, dot, color: 0); }
+                continue;
+            }
+
+            bool monochrome = (newVideo[column] & MonochromeDoubleHiRes) != 0
+                && (switches[column] & DoubleHiRes) == DoubleHiRes
+                && !Apple2LineRenderer.IsText(switches[column], row);
+
+            if (!monochrome) { continue; }
+            for (int dot = 0; dot < 14; dot++)
+            {
+                int source = dot < 7 ? auxiliary[column] : main[column];
+                SetPixel(cell, dot, ((source >> (dot % 7)) & 1) != 0 ? 15 : 0);
+            }
+        }
+    }
+
+    // The border of a line of the frame, whose top lines are the end of the scan's blanking, and the display's place on
+    // it. The border right of the display is scanned at the start of the next line's 65 cycles.
+    private void RenderBorder(Span<byte> pixels, int line, bool scanned)
+    {
+        int scanLine = line < DisplayTop ? line - DisplayTop + Apple2gsClock.LinesPerFrame : line - DisplayTop;
+        int start = (scanLine * Apple2gsClock.CyclesPerLine) + FirstColumnCycle - (ActiveLeft / PixelsPerCycle);
+        for (int x = 0; x < Width; x++)
+        {
+            int cycle = start + (x / PixelsPerCycle);
+            SetPixel(pixels, x, scanned ? _borders[cycle % _borders.Length] : _megaII.Vgc.BorderColor);
+        }
+    }
+
+    private static void SetPixel(Span<byte> pixels, int position, int color) =>
+        Palette.Slice(color * 4, 4).CopyTo(pixels.Slice(position * 4, 4));
+
+    // [4 IIgs #63, Table 1]: black, deep red, dark blue, purple, dark green, dark gray, medium blue, light blue, brown,
+    // orange, light gray, pink, light green, yellow, aquamarine and white, four bits of each of red, green and blue.
+    private static ReadOnlySpan<byte> Palette =>
+    [
+        0x00, 0x00, 0x00, 0xFF, 0xDD, 0x00, 0x33, 0xFF, 0x00, 0x00, 0x99, 0xFF, 0xDD, 0x22, 0xDD, 0xFF,
+        0x00, 0x77, 0x22, 0xFF, 0x55, 0x55, 0x55, 0xFF, 0x22, 0x22, 0xFF, 0xFF, 0x66, 0xAA, 0xFF, 0xFF,
+        0x88, 0x55, 0x00, 0xFF, 0xFF, 0x66, 0x00, 0xFF, 0xAA, 0xAA, 0xAA, 0xFF, 0xFF, 0x99, 0x88, 0xFF,
+        0x11, 0xDD, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0x44, 0xFF, 0x99, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
+    ];
+}

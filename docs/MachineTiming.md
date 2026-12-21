@@ -15,6 +15,7 @@ that runs *after* sees that access.
 | --- | --- | --- | --- | --- |
 | [Apple-1](Apple1.md) | 6502, 1.022727 MHz | One CPU cycle. | The CPU, then `Bus.Tick`: the terminal, keyboard, PIA and the ACI's cassette. | None. The terminal's busy line is a PIA bit the Monitor polls; nothing asserts RDY. |
 | [Apple II, II Plus, IIe](Apple2.md) | 6502 or 65C02, 1.020484 MHz | One CPU cycle. With a SoftCard running, `StepTState` advances half of one, a Z80 T-state. | IRQ sampled, then the video's fetch for the cycle (`ScanCycle`), then the CPU, then `Bus.Tick`: the Disk II, the other cards, the Mockingboard, the mouse and audio. | None for the 6502 alone: nothing asserts RDY. A SoftCard that owns the bus holds the 6502 at its next instruction boundary by skipping its step, and the Z80 runs a T-state in each half of the cycle. While the 6502 runs, the card holds the Z80 with WAIT. The held 6502 reads its held address once in each of the Z80's opcode-fetch refreshes, with the read's side effects. |
+| [Apple IIgs](backlog/AppleIIgs.md) | 65C816, 2.86 MHz, or 1.02 MHz at the slow speed | One CPU cycle, whose length varies: 5 periods of 14.31818 MHz fast, 10 with a refresh, and a whole Mega II cycle, 14 or 16, slow. | IRQ sampled, then the CPU, whose access moves the clock on, then the one-second signal and the keyboard's stand-in. The clock starts each Mega II cycle it passes: the video's fetch, the speaker and the blanking interrupts, before the CPU's access in the same cycle. | Clock stretching: an access to the slow side waits for the next Mega II cycle and takes it whole, and every access does at the slow speed. Nothing asserts RDY. |
 | [Apple III](Apple3.md) | 6502, 1 MHz or about 1.9 MHz | One CPU cycle, whose length varies: 14.031 dots slow, 7.516 fast. | IRQ sampled, the cycle's speed chosen, then the CPU, then the SoftCard ///'s T-states for that time, then the disk, NMI, `Bus.Advance` (the VIAs, paddles, keyboard and beep) and the line counter. The video takes a whole line at each line start. | Clock stretching: a cycle is slow while the environment register asks for 1 MHz, or while the beam is drawing with video on. A SoftCard /// that owns the bus skips the 6502's step at its next instruction boundary. Nothing asserts RDY. |
 | [Atari 400 and 800](Atari800.md) | 6502, 1.789773 MHz NTSC, 1.773447 MHz PAL | Machine cycles until the CPU has run one, so the DMA cycles before it are included. `Run(ulong)` counts machine cycles. | ANTIC's DMA for the cycle (`BeginCycle`), ANTIC's NMI, then, unless ANTIC took the cycle, IRQ, NMI and RDY set and the CPU stepped, then `Bus.Tick` (POKEY, SIO, cassette, audio, the 810s at 500 kHz), then GTIA's rendering of the cycle and the beam (`EndCycle`). | DMA: a cycle ANTIC takes (missiles, the display list, players, playfield, refresh) skips the CPU's step outright. WSYNC: a write to it holds RDY from two machine cycles later until cycle 105 of the line. The held CPU repeats its read on each held cycle, and the bus does not stop a repeated read's side effects. |
 | [Commodore 64](../src/Retrocore.Machines.Commodore/C64/C64Machine.cs) | 6510, 1.022727 MHz NTSC, 0.985248 MHz PAL | One CPU cycle, which is one VIC-II cycle. | The VIC-II's cycle (`TickVideo`), then IRQ and NMI set as the devices drove them a cycle before, and RDY, then the CPU, then `Bus.Tick`: both CIAs, the time-of-day clocks, the SID, the keyboard, the joysticks and RESTORE. A CPU write reaches the VIC-II from the next cycle. | RDY: on a bad line the VIC-II pulls BA low for cycles 12 to 54, and BA drives RDY. Writes go through, as the 6510 ignores RDY on them. While BA is low the bus reads without side effects (the RAM under the I/O area), so a repeated held read runs its side effects once, on the cycle that completes. AEC only decides what the VIC-II's fetches read. A sprite's DMA pulls BA low three cycles before its fetches, as a bad line does. |
@@ -68,7 +69,7 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
 
 | Machine | Reset |
 | --- | --- |
-| Apple-1, Apple II, CoCo, Altair, Kaypro, Model II, PET, VIC-20, C64, Model 400 | `Reset()`: the CPU's RESET and the devices the reset line reaches, keeping RAM. |
+| Apple-1, Apple II, Apple IIgs, CoCo, Altair, Kaypro, Model II, PET, VIC-20, C64, Model 400 | `Reset()`: the CPU's RESET and the devices the reset line reaches, keeping RAM. |
 | Apple III | `Reset()` as CONTROL-RESET. `PressReset(control)` is the key: with the environment's NMI enable clear it does nothing; with it set, RESET alone raises NMI, and CONTROL-RESET resets the processor, or in Apple II emulation raises NMI too. |
 | TRS-80 Model I, Model III | `Reset()` presses the reset button, which raises the Z80's NMI rather than its RESET. |
 | Atari 400 and 800 | `PowerOn()` resets the CPU. SYSTEM RESET (`AtariKeyboard.SystemReset`) is an NMI through ANTIC, not the CPU's RESET. |
@@ -85,7 +86,8 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
   mode 0 shows the response only in its acknowledge, and the 8080 loops look only at the first state after a
   boundary, as an RST instruction's internal cycle looks like a response too. A RESET edge that abandons a Z80's or
   8080's response partway still leaves the step reporting `InterruptEntered`.
-- `ResetCompleted`: a reset sequence reached the boundary. Only the 6800, the 6809 and the Lisa report it.
+- `ResetCompleted`: a reset sequence reached the boundary. Only the 6800, the 6809, the Lisa and the Apple IIgs report
+it.
 - `Waiting` or `Stopped`: the processor waits or is stopped, and nothing in its inputs resumes it.
 - `BudgetExhausted`: the budget ran out first.
 
@@ -98,6 +100,9 @@ The loops differ in a few ways, which the stop kinds don't hide:
   II and III, the Kaypro and the Altair report `InstructionRetired` for the HALT that made the processor wait, and
   `Waiting` from the next step. The Model 100, the 6809 core, the CoCo and the 6800 Model 400 report `Waiting` for
   the instruction that made it wait.
+- **The Apple IIgs** stops at the 65C816's first boundary too, and reports `InterruptEntered` for an interrupt's
+  sequence and `ResetCompleted` for a reset's. It reports `Waiting` or `Stopped` for the `WAI` or `STP` that made it so,
+  and a waiting processor runs one cycle a step.
 - **The Lisa** stops at the 68000's first boundary, as these do, and reports `InterruptEntered` for an interrupt's,
   trace's or address or bus error's sequence and `ResetCompleted` for a reset's. It reports `Waiting` for the `STOP`
   that made the 68000 wait. A prefetch refill after new registers runs on into the next instruction, and a double
@@ -109,7 +114,7 @@ The loops differ in a few ways, which the stop kinds don't hide:
 - **Default budgets**: the 6502 core takes 16 cycles and the other cores 64. Among the machines, the Apple-1, Apple II,
   Apple III, PET, VIC-20, BBC, Altair, Model 100 and 6502 Model 400 take 32, the C64 96, the CoCo, Kaypro, TRS-80
   Models I, II and III and 6800 Model 400 64, and the Atari 512 CPU cycles, as `WSYNC` can hold an instruction for
-  more than a line. The Lisa takes 1,024 68000 clocks.
+  more than a line. The Lisa takes 1,024 68000 clocks and the Apple IIgs 256 of its own.
 
 Each loop is the machine's own, as its order of chips and lines is. They share only the stop policy:
 `ProcessorExecutionResult.StopFor` names a waiting or stopped status, and `ProcessorExecutionResult.SequenceStop`
@@ -120,6 +125,8 @@ names the sequence that reached the boundary.
 Each row comes from the machine's `StepCycle` and the bus's `Tick`, `Read` and `Write`:
 
 - [`Apple2Machine`](../src/Retrocore.Machines.Apple2/Apple2Machine.cs),
+  [`Apple2gsMachine`](../src/Retrocore.Machines.Apple2gs/Apple2gsMachine.cs) and
+  [`Apple2gsClock`](../src/Retrocore.Machines.Apple2gs/Apple2gsClock.cs),
   [`Apple3Machine`](../src/Retrocore.Machines.Apple3/Apple3Machine.cs),
   [`AtariMachine`](../src/Retrocore.Machines.Atari/AtariMachine.cs) and
   [`Antic`](../src/Retrocore.Machines.Atari/Antic.cs),

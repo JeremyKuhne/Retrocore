@@ -17,13 +17,13 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A step is the processor's: an instruction, the RESET, LOAD or interrupt sequence, one pass of the idle state, or
-///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP, ST
-///   and its flag byte STF; the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad,
-///   the console's own RAM, or with the 32K memory expansion into its 24 KB at <c>&gt;A000</c>: source debugging
+///   A step is the processor's: an instruction, the RESET, LOAD or interrupt sequence, one pass of the idle state, or a
+///   clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP, ST and
+///   its flag byte STF; the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad, the
+///   console's own RAM, or with the 32K memory expansion into its 24 KB at <c>&gt;A000</c> instead: source debugging
 ///   maps a program to one memory area. Mini Memory's RAM and the expansion's 8 KB at <c>&gt;2000</c> are memory the
-///   memory view can change, not places to load a program. A launch runs the RESET sequence, so a
-///   program loaded then runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
+///   memory view can change, not places to load a program. A launch runs the RESET sequence, so a program loaded then
+///   runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
 ///  </para>
 /// </remarks>
 internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarget.ProcessorStepper>, IRecordingTarget
@@ -238,8 +238,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
 
     /// <inheritdoc/>
     /// <exception cref="ArgumentException">
-    ///  The bytes don't fit in the scratchpad, <c>&gt;8300</c>-<c>&gt;83FF</c>, or with the memory expansion in its
-    ///  24 KB, <c>&gt;A000</c>-<c>&gt;FFFF</c>.
+    ///  The bytes don't fit in the scratchpad, <c>&gt;8300</c>-<c>&gt;83FF</c>, or, with the memory expansion, which
+    ///  takes programs in the scratchpad's place, in its 24 KB, <c>&gt;A000</c>-<c>&gt;FFFF</c>.
     /// </exception>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {

@@ -1,7 +1,8 @@
 # Backlog: the Apple IIgs
 
-Status: **proposed 2026-12-18.** Nothing is built yet. The proposed decisions below go ahead as written unless Jeremy
-changes them; each phase ends in a review.
+Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and phase
+2 has begun with the memory map and its timing ([Progress](#progress)). The proposed decisions below go ahead as
+written unless Jeremy changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
 and ROM, or at 1 MHz whenever it touches the old machine [1 ch. 2]. Two custom chips split the work: the FPI (Fast
@@ -158,7 +159,7 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
    registers and ROM, and ends each 65C816 cycle as fast or slow, as [1 ch. 2] and the schematics' timing give it:
    fast cycles at the FPI's rate with refresh stalls, slow cycles waiting for the Mega II's next 1 MHz cycle. The
    W65C816 core already runs a clock at a time on a signalled bus with its cycle qualifiers (VPA, VDA), which is what
-   the FPI looks at; the bus holds RDY (or stretches the clock) to model the wait. A program's speed then differs in
+   the FPI looks at; the bus stretches the processor's clock to model the wait. A program's speed then differs in
    ROM, fast RAM and slow RAM as on the machine.
 3. **Chips are shared, in `Retrocore.Machines.Chips`.** With the Macintosh plan: `Iwm` (from the IWM documents, with
    the IIgs's Disk Interface register outside it), the Sony 3.5 drive (`SonyDrive`, moved from `LisaSonyDrive`), the
@@ -247,6 +248,33 @@ What is missing:
   supplied, before the machine relies on the core. For the 740, synthetic programs from the instruction tables [11],
   and the ADB firmware's own behavior.
 
+## Progress
+
+- **ROM sets** (phase 0, 2026-12-21): MAME 0.289's `apple2gs`, `apple2gsr1` and `apple2gsr0`, which MAME verifies, in
+  the plans repository's `RetroCore/assets/apple2gs-roms`.
+- **Memory and time** (phase 2): `Apple2gsBus`, `MegaII`, `Apple2gsClock` and a machine that steps the 65C816 on them.
+  Phase 2 starts before the rest of phases 0 and 1, whose parts it does not need; the shared slot-card interface waits
+  for the slots (phase 6). ROM 01 runs the same instructions as in MAME from reset to its first read of the keyboard
+  microcontroller, some 43,000 of them (`Apple2gsOracleTests`).
+
+What the documents and MAME said to phase 0's questions about memory:
+
+- The FPI stretches the processor's clock for a slow cycle rather than holding RDY [1 ch. 2, "Synchronization"], so
+  the bus gives each clock its length and the core sees no wait states.
+- [1 ch. 3, Table 3-2] has bits 7 and 2 of the State register reversed; [4 IIgs #30] corrects it.
+- `$C019` is set during blanking, the opposite of the IIe [4 IIgs #40].
+- A full 1 MB or 4 MB card repeats in the banks above it [1 ch. 3, Figure 3-9].
+- [1 ch. 2, "I/O space addresses"] has instruction reads of the slots' firmware slow; [4 IIgs #68] says internal ROM
+  runs at the fast speed, and is followed.
+- The documents don't say what a bank with no memory reads, or whether ALTZP moves `$D000`-`$FFFF` once the language card
+  is inhibited. Ours reads the bank's number, and ALTZP moves only the first two pages; MAME, asked with a script, does
+  the same.
+- With bit 0 of New-Video clear, a write to bank `$E1` goes where the switches say [1 ch. 2, "Mega II auxiliary memory
+  bank access"]; MAME writes bank `$E1` anyway. The document decides.
+- A reset clears the Speed register, but for the 1 MB board's power-on bit [1 ch. 2]; MAME's reads `$80` after
+  one. The document decides.
+- Still open: the refresh's exact period, and which cycle of a line is the long one.
+
 ## Phases
 
 The groundwork (phase 1) and the chips need nothing from the machine. Each machine phase ends with a review and a
@@ -286,8 +314,8 @@ Then, from the documents (and the dumps where they hold the answer):
 
 - The slot-card interface and the IIe's memory switches as shared types, with the existing cards moved onto them; the
   IIe's tests green with no change in timing (decision 6).
-- The W65C816 core made usable by a machine: a public machine-facing wrapper, RDY waits, interrupts, the stepper and
-  debug target pieces a machine needs.
+- The W65C816 core made usable by a machine: its internals open to the machine project, slow cycles by stretching the
+  clock, interrupts, the stepper and debug target pieces a machine needs.
 - `Retrocore.Cpu.M740`: the 740 instruction set and timing [11], with its tests; then the M50740's timers, ports and
   interrupts [10].
 - `Es5503` and the Sound GLU, tested from [1 ch. 5]'s register tables with synthetic wavetables.

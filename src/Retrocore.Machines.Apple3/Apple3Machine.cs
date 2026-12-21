@@ -35,13 +35,36 @@ public sealed class Apple3Machine
     /// </summary>
     public const double SlotClockHertz = 11_250_000 / 11.0;
 
-    private const int SlowCycle = 14_031;           // 912 / 65 dots
+    /// <summary>
+    ///  How long a 1 MHz cycle, the longest, lasts, in thousandths of a dot: 912 / 65 dots.
+    /// </summary>
+    public const int SlowCycle = 14_031;
+
     private const int FastCycle = 7_516;
     private const int SlotClockTick = 14_000;       // 14 dots
     private const int LineLength = 912_000;
     private const int VisibleLength = 560_000;
     private const int FrameLines = 262;
-    private const int VisibleLines = 192;
+
+    /// <summary>
+    ///  How long a frame lasts, in thousandths of a dot, as <see cref="Time"/> counts.
+    /// </summary>
+    public const long FrameLength = (long)LineLength * FrameLines;
+
+    /// <summary>
+    ///  The lines the beam draws, 0-191; the rest of the 262 are vertical blanking.
+    /// </summary>
+    public const int VisibleLines = 192;
+
+    /// <summary>
+    ///  The columns the beam draws; the rest of a line is horizontal blanking.
+    /// </summary>
+    public const int VisibleColumns = 40;
+
+    /// <summary>
+    ///  The columns of a line, each a state of the slot clock: 0-39 visible, 40-64 horizontal blanking.
+    /// </summary>
+    public const int LineColumns = 65;
 
     private const string Controller = "Apple III built-in disk controller";
 
@@ -151,6 +174,29 @@ public sealed class Apple3Machine
     ///  Gets the line the beam is on: 0-191 visible, 192-261 vertical blanking.
     /// </summary>
     public int Line => _line;
+
+    /// <summary>
+    ///  Gets the column of the line the beam is in: 0-39 visible, 40-64 horizontal blanking, whose last is stretched by
+    ///  two dots.
+    /// </summary>
+    public int Column => Math.Min(_lineTime / SlotClockTick, LineColumns - 1);
+
+    /// <summary>
+    ///  Gets how long until the beam next reaches the start of a column, in thousandths of a dot, as <see cref="Time"/>
+    ///  counts: a whole frame when it is there now.
+    /// </summary>
+    /// <param name="line">The line, 0-261.</param>
+    /// <param name="column">The column, 0-64.</param>
+    /// <returns>The time, from 1 to <see cref="FrameLength"/>.</returns>
+    public long TimeToBeam(int line, int column)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(line);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(line, FrameLines);
+        ArgumentOutOfRangeException.ThrowIfNegative(column);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(column, LineColumns);
+        long distance = ((long)(line - _line) * LineLength) + (column * SlotClockTick) - _lineTime;
+        return distance > 0 ? distance : distance + FrameLength;
+    }
 
     /// <summary>
     ///  Gets the drives: the built-in one, then the three external ones, as SOS names them .D1-.D4.

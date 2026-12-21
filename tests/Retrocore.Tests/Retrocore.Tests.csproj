@@ -32,6 +32,7 @@
     <ProjectReference Include="..\..\src\Retrocore.Machines.Trs80Model100\Retrocore.Machines.Trs80Model100.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Apple1\Retrocore.Machines.Apple1.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Apple2\Retrocore.Machines.Apple2.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Apple2gs\Retrocore.Machines.Apple2gs.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Acorn\Retrocore.Machines.Acorn.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Apple3\Retrocore.Machines.Apple3.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Atari\Retrocore.Machines.Atari.csproj" />

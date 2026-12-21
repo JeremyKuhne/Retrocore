@@ -93,23 +93,21 @@ public sealed class Ti99Machine
     }
 
     /// <summary>
-    ///  Gets the Peripheral Expansion System on the I/O port, or null for none.
+    ///  Gets the Peripheral Expansion System, on the I/O port or behind the Speech Synthesizer, or null for none.
     /// </summary>
     public Ti99ExpansionBox? ExpansionBox { get; private set; }
 
     /// <summary>
-    ///  Connects the Peripheral Expansion System to the I/O port, or takes it off. The box is connected with the power
-    ///  off, so the caller follows this with <see cref="PowerOn"/>, after whose RESET the console ROM searches the
-    ///  cards' DSRs; a machine not yet run needs none.
+    ///  Connects the Peripheral Expansion System to the I/O port, or behind the Speech Synthesizer when one is
+    ///  attached (<see cref="AttachSpeech"/>), or takes it off. The box is connected with the power off, so the
+    ///  caller follows this with <see cref="PowerOn"/>, after whose RESET the console ROM searches the cards' DSRs;
+    ///  a machine not yet run needs none.
     /// </summary>
-    /// <param name="box">The box, or null to leave the port empty.</param>
+    /// <param name="box">The box, or null for none.</param>
     public void Attach(Ti99ExpansionBox? box)
     {
         ExpansionBox = box;
-        Console.Bus.IoPort = box;
-
-        // The box's INTA goes with it.
-        Console.ExternalInterrupt = box?.Interrupt ?? false;
+        ConnectPort();
         DiskController = box?.Cards.OfType<Ti99DiskController>().FirstOrDefault();
         Rs232Cards = box?.Cards.OfType<Ti99Rs232Card>().ToArray() ?? [];
         Devices =
@@ -119,6 +117,34 @@ public sealed class Ti99Machine
             .. DiskController?.Drives ?? [],
             .. Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device)
         ];
+    }
+
+    /// <summary>
+    ///  Gets the Speech Synthesizer on the I/O port, or null for none.
+    /// </summary>
+    public Ti99SpeechSynthesizer? Speech { get; private set; }
+
+    /// <summary>
+    ///  Plugs the Speech Synthesizer into the I/O port, with the expansion box, if any, behind it, or takes it off.
+    ///  As with <see cref="Attach"/>, the caller follows this with <see cref="PowerOn"/>.
+    /// </summary>
+    /// <param name="speech">The module, or null for none.</param>
+    public void AttachSpeech(Ti99SpeechSynthesizer? speech)
+    {
+        Speech?.Through = null;
+        Speech = speech;
+        ConnectPort();
+    }
+
+    // The module plugs into the console and the box's cable into the module.
+    private void ConnectPort()
+    {
+        Speech?.Through = ExpansionBox;
+        ITi99IoPort? port = (ITi99IoPort?)Speech ?? ExpansionBox;
+        Console.Bus.IoPort = port;
+
+        // The box's INTA goes with it.
+        Console.ExternalInterrupt = port?.Interrupt ?? false;
     }
 
     /// <summary>
@@ -188,14 +214,15 @@ public sealed class Ti99Machine
     /// <summary>
     ///  Switches the console off and on, as far as this model goes: RESET reaches the processor, the TMS 9901 and the
     ///  video display processor, the scratchpad is cleared, the sound chip silenced, a paged cartridge back in its
-    ///  first bank and the expansion box's cards take it (<see cref="Ti99ExpansionBox.PowerOn"/>). The console has no
-    ///  reset button. The video display processor's memory, the GROMs' addresses, the tone periods and a pending LOAD
-    ///  are left as they were.
+    ///  first bank, the expansion box's cards take it (<see cref="Ti99ExpansionBox.PowerOn"/>) and the Speech
+    ///  Synthesizer its power-up clear. The console has no reset button. The video display processor's memory, the
+    ///  GROMs' addresses, the tone periods and a pending LOAD are left as they were.
     /// </summary>
     public void PowerOn()
     {
         Cartridge?.Bank = 0;
         ExpansionBox?.PowerOn();
+        Speech?.Synthesizer.PowerOn();
         Console.Typing.Clear();
         Console.Bus.Ram.Clear();
         Console.Bus.Sound.SetAllAttenuations(0x0F);
@@ -361,10 +388,10 @@ public sealed class Ti99Machine
         address is >= 0x7000 and <= 0x7FFF && Cartridge is { Ram.IsEmpty: false };
 
     // The memory expansion's space is RAM when the box has the card. The DSR space is ROM while a card's DSR is
-    // selected, for the whole area (KindAt narrows it to the ROM's image), and the rest of the I/O port's space, the
-    // speech module's included, is unknown. The cartridge's is ROM when a cartridge with ROM is in, in either bank of
-    // the paged board, whose peek reads it, and none otherwise; Mini Memory's RAM in it is KindAt's. The sound chip,
-    // the video display processor and the GROMs are the console's devices.
+    // selected, for the whole area (KindAt narrows it to the ROM's image). The speech areas are a device with the
+    // Speech Synthesizer on the port, and nothing without it. The cartridge's is ROM when a cartridge with ROM is in,
+    // in either bank of the paged board, whose peek reads it, and none otherwise; Mini Memory's RAM in it is KindAt's.
+    // The sound chip, the video display processor and the GROMs are the console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
         Ti99MemoryArea.Cartridge => Cartridge is { } cartridge && (!cartridge.Rom.IsEmpty || !cartridge.Rom2.IsEmpty)
@@ -379,6 +406,7 @@ public sealed class Ti99Machine
             ? MemoryKind.Rom
             : MemoryKind.None,
         Ti99MemoryArea.Sound => MemoryKind.Io,
+        Ti99MemoryArea.SpeechRead or Ti99MemoryArea.SpeechWrite => Speech is null ? MemoryKind.None : MemoryKind.Io,
         Ti99MemoryArea.VideoRead or Ti99MemoryArea.VideoWrite => MemoryKind.Io,
         Ti99MemoryArea.GromRead or Ti99MemoryArea.GromWrite => MemoryKind.Io,
         _ => MemoryKind.None

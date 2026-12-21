@@ -577,8 +577,9 @@ An explicit `.org` can fill a linear gap into the next bank; that differs from a
 start of the same bank. Disassembly takes file-order bytes from at most one program bank, not a linear span of
 multiple banks. It can verify a wrapped export internally, but `--assemble` cannot write it as a raw loadable binary.
 
-No Retrocore machine runs W65C816 code. Project targets, SDK firmware builds, and debugger patch requests
-reject W65C816 source. The debugger can [disassemble mapped program banks](Breakpoints.md#the-disassembly-view),
+No machine that can be launched runs W65C816 code; the Apple IIgs is in progress. Project targets, SDK firmware
+builds, and debugger patch requests reject W65C816 source. The debugger can
+[disassemble mapped program banks](Breakpoints.md#the-disassembly-view),
 and [inspect mapped bank windows](Memory.md), but there is no W65C816 launch target. Named storage-bank
 disassembly and Retrocore Memory's banked listing and export remain disabled for W65C816.
 

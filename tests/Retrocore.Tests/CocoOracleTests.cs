@@ -81,23 +81,27 @@ public class CocoOracleTests
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The 263-line field is MAME's after 0.289 (its raster timing, 2026-11-02, b2f889a0a); 0.289 and older count
-    ///   262, so with them the test is inconclusive, as it is with a build from master, which reports 0.289 until the
-    ///   next release.
+    ///   The 263-line field is MAME's after 0.289 (its raster timing, 2026-11-02, b2f889a0a). 0.289 and older count
+    ///   262 lines, so with them only the timer's counts are MAME's, and the lines must be MAME's 262 and one more. A
+    ///   build from master reports 0.289 until the next release and counts 263, so either is taken from 0.289.
     ///  </para>
     /// </remarks>
     [TestMethod]
     [TestCategory("Conformance")]
     public void Coco3GimeTimerAndBordersMatchMame()
     {
-        if (ExternalTestData.MameRelease(Mame(out _)) <= 289)
-        {
-            Assert.Inconclusive(
-                "MAME 0.289 and older give the GIME a 262-line field; MAME's raster timing (2026-11-02), with the 263 "
-                    + "lines Retrocore follows, comes after 0.289.");
-        }
-
-        Compare("coco3", bios: null, CocoModel.Coco3, 0, 0, GimeCountScript, finish: 64, landmark: " 9  4  263");
+        // The field's lines are the last number printed, on a line of their own with the timer's two counts.
+        bool shortField = ExternalTestData.MameRelease(Mame(out _)) <= 289;
+        Compare(
+            "coco3",
+            bios: null,
+            CocoModel.Coco3,
+            0,
+            0,
+            GimeCountScript,
+            finish: 64,
+            landmark: " 9  4  263",
+            oracleScreen: screen => shortField ? screen.Replace(" 9  4  262", " 9  4  263", StringComparison.Ordinal) : screen);
     }
 
     /// <summary>
@@ -182,7 +186,8 @@ public class CocoOracleTests
         int extended,
         (double At, string Text)[] script,
         double finish,
-        string landmark)
+        string landmark,
+        Func<string, string>? oracleScreen = null)
     {
         string mame = Mame(out string zips);
         string ram = model == CocoModel.Coco3 ? "128K" : "64K";
@@ -196,6 +201,7 @@ public class CocoOracleTests
         int cursor = (machine.Bus.Peek(CursorAddress) << 8) | machine.Bus.Peek(CursorAddress + 1);
         cursor.Should().Be(oracleCursor);
         string expected = Screen(address => address == oracleCursor ? (byte)0x60 : oracle[address]);
+        if (oracleScreen is not null) { expected = oracleScreen(expected); }
         string actual = Screen(address => address == cursor ? (byte)0x60 : machine.Bus.Peek((ushort)address));
         Console.WriteLine(expected);
         expected.Should().Contain(landmark, "MAME got through the script");

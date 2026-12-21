@@ -26,8 +26,8 @@ namespace Retrocore.Machines.Apple3;
 ///  </para>
 ///  <para>
 ///   A shorter charge gives a ramp shorter in proportion here: the boot ROM's diagnostics charge ground for about 80
-///   microseconds, and want a ramp under about 170. The manual's joystick section has the ramp's start held low, which
-///   is the charge, for only 40, which would not read an input's value here.
+///   microseconds, and want a ramp under about 170. The manual's joystick section holds the ramp's start low, the charge
+///   in this model, for only 40, which would not read an input's value here.
 ///  </para>
 ///  <para>
 ///   A stick at the end of its travel is past what those programs measure. SOS's rounding wraps to 0 for times just

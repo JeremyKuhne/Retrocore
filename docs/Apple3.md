@@ -207,13 +207,13 @@ manual where they differ.
   does with values 3-6 depends on which RAS PROM pairs with which board, which the manual does not say; here they
   wrap to banks 0-2. The X-byte's bank is four bits, as in MAME, for 512K; Apple's board has three lines.
 - **Video.** Every mode matches MAME pixel for pixel on a made-up screen, but for the differences below, and so do the
-  RETRY screen, SOS's System Utilities (but for their own characters, which MAME garbles), Business BASIC, the dealer
-  diagnostics' menu and Apple II emulation's text. The mode bits follow the manual's truth table. Page 2 of 280-dot
-  color is at `$6000`/`$8000`, where the video PROM, Apple's `.GRAFIX` driver and the dealer diagnostics have it,
-  though the manual's text says otherwise. 80-column text is white, where MAME draws it green, and page 2 swaps its
-  two halves, which MAME leaves out. Our own choices: 140-dot color uses the graphics palette (MAME, the text
-  palette), flashing toggles every 16 frames, smooth scrolling moves hi-res modes only, as in MAME, and a frame keeps
-  each line's switches but reads memory when drawn.
+  RETRY screen (but for its cursor), SOS's System Utilities (but for their own characters, which MAME garbles),
+  Business BASIC, the dealer diagnostics' menu and Apple II emulation's text. The mode bits follow the manual's truth
+  table. Page 2 of 280-dot color is at `$6000`/`$8000`, where the video PROM, Apple's `.GRAFIX` driver and the dealer
+  diagnostics have it, though the manual's text says otherwise. 80-column text is white, where MAME draws it green,
+  and page 2 swaps its two halves, which MAME leaves out. Our own choices: 140-dot color uses the graphics palette
+  (MAME, the text palette), flashing toggles every 16 frames, smooth scrolling moves hi-res modes only, as in MAME,
+  and a frame keeps each line's switches but reads memory when drawn.
 - **Disks.** The disk sequencer steps with the CPU, two clocks to a 1 MHz cycle and one to a 2 MHz cycle; SOS
   writes at 1 MHz, and drift between the two clocks lost bits. While writing, a cell is exactly 8 sequencer
   clocks, on the Apple II too.

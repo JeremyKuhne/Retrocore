@@ -428,7 +428,7 @@ public sealed class Apple3Machine
     {
         bool appleII = Bus.AppleIIMode;
         byte switches = Bus.VideoSwitches;
-        bool eighty = (switches & 0x0A) == 0x02;
+        bool eighty = !appleII && (switches & 0x0A) == 0x02;
         bool page2 = (switches & 0x04) != 0;
         int system = Bus.Ram.Length - 0x8000;
         int primary = system + (page2 ? 0x800 : 0x400);

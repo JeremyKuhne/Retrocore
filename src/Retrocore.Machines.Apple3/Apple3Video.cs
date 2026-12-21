@@ -6,7 +6,7 @@ namespace Retrocore.Machines.Apple3;
 
 /// <summary>
 ///  The Apple III's video: three text modes and four native graphics modes, on each of two pages, with a
-///  128-character set in RAM.
+///  128-character set in RAM, and the Apple II's modes in Apple II emulation.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -17,16 +17,26 @@ namespace Retrocore.Machines.Apple3;
 ///  </para>
 ///  <para>
 ///   Text is in the system bank (page 1 <c>$0400</c>, page 2 <c>$0800</c>), graphics in bank 0 (seen at
-///   <c>$2000-$9FFF</c>). Where two pages are used together, as color text's characters and colors or the 80-column
-///   and 560-dot modes' alternate bytes, page 2 swaps or moves them as the manual (6.2-6.8) describes; MAME's page 2
-///   differs for the three color and 560-dot graphics modes.
+///   <c>$2000-$9FFF</c>). Text modes that use both pages, for color text's characters and colors or 80 columns'
+///   alternate bytes, swap them on page 2 (the manual's 6.2-6.8; MAME's 80 columns ignore the page). Graphics modes
+///   that use two 8K areas have page 1 at <c>$2000</c> and <c>$4000</c> and page 2 at <c>$6000</c> and <c>$8000</c>.
+///   For 280-dot color the manual's text (6.2-6.8) instead swaps page 1's areas, but its diagram (6.14) and the video
+///   PROM's equations (6.29) move the page as in the other modes, and Apple's <c>.GRAFIX</c> driver and dealer
+///   diagnostics draw there.
 ///  </para>
 ///  <para>
-///   Characters $00-$7F show inverse, or, where a glyph row's bit 7 is set, flash; $80-$FF show normally. Color text
-///   needs VIA 1's PA6, which Apple II emulation clears. Smooth scrolling moves graphics lines within each group of
-///   eight by <see cref="Apple3Bus.ScrollOffset"/>. With <c>$C0DB</c> on, the character set loads from the screen
-///   holes as vertical blanking ends, as MAME does: a hole on page 2 names the character and the hole on page 1 below
-///   it holds the row.
+///   In Apple II emulation (<see cref="Apple3Bus.AppleIIMode"/>) the switches are the Apple II's, by the video PROM's
+///   equations (6.29): the first is TEXT, MIX gives 40-column text on the last 32 lines, there are no 80 columns or
+///   color text, and without HIRES a text byte is two lo-res blocks. Hi-res is one page of 280 dots, whose colors come
+///   from the dots' places and each byte's bit 7: "identical to the Apple ][" (10.3), but for left-edge dots that some
+///   colors at the right edge make blink, which is left out. So they are drawn as <see cref="Apple2.Apple2Video"/> draws
+///   them, in the III's graphics colors. MAME draws the III's native modes there, so only 40-column text agrees.
+///  </para>
+///  <para>
+///   Characters $00-$7F show inverse, or, where a glyph row's bit 7 is set, flash; $80-$FF show normally. Smooth
+///   scrolling moves hi-res lines within each group of eight by <see cref="Apple3Bus.ScrollOffset"/>. With
+///   <c>$C0DB</c> on, the character set loads from the screen holes as vertical blanking ends, as MAME does: a hole on
+///   page 2 names the character and the hole on page 1 below it holds the row.
 ///  </para>
 ///  <para>
 ///   The colors are MAME's, which differ between text and graphics.
@@ -35,6 +45,15 @@ namespace Retrocore.Machines.Apple3;
 public sealed class Apple3Video : IVideoSource, ICharacterSet
 {
     private const int Lines = 192;
+
+    // In Apple II emulation, MIX shows text from this line on.
+    private const int MixedTextLine = 160;
+
+    // The graphics colors of the Apple II's hi-res dots: even and odd columns, then with the byte's bit 7 set.
+    private const int Violet = 16 + 3;
+    private const int Green = 16 + 12;
+    private const int Blue = 16 + 6;
+    private const int Orange = 16 + 9;
 
     // Four bits each of red, green and blue: text colors, then graphics colors.
     private static readonly ushort[] s_palette =
@@ -170,13 +189,19 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         _bus.VideoSwitches,
         (byte)(_bus.SmoothScroll ? _bus.ScrollOffset : 0),
         (_bus.Environment & Apple3Bus.VideoEnable) != 0,
-        (_bus.BankRegister & 0x40) != 0);
+        _bus.AppleIIMode);
 
     private void RenderLine(Span<byte> line, int y, Apple3VideoLine state)
     {
         if (!state.VideoOn)
         {
             line.Clear();
+            return;
+        }
+
+        if (state.AppleII)
+        {
+            RenderAppleIILine(line, y, state);
             return;
         }
 
@@ -202,10 +227,9 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
             }
             else
             {
-                bool color = gr && state.ColorText;
                 for (int x = 0; x < 40; x++)
                 {
-                    byte colors = color ? ram[secondary + x] : (byte)0xF0;
+                    byte colors = gr ? ram[secondary + x] : (byte)0xF0;
                     Glyph(line, x * 14, ram[primary + x], glyphRow, wide: true, colors >> 4, colors & 0x0F);
                 }
             }
@@ -217,9 +241,9 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         int row = HiresRow(ly);
         if (!mix)
         {
-            // 280 dots: black and white from one page, or with a color byte per 7 dots from the other.
-            int dots = row + (page2 ? 0x2000 : 0);
-            int colors = row + (page2 ? 0 : 0x2000);
+            // 280 dots: black and white, page 2 at $4000; or with a color byte per 7 dots 8K on, page 2 at $6000.
+            int dots = row + (page2 ? (gr ? 0x4000 : 0x2000) : 0);
+            int colors = dots + 0x2000;
             for (int x = 0; x < 40; x++)
             {
                 byte b = ram[dots + x];
@@ -267,6 +291,62 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
                 for (int i = 0; i < 4; i++) { Put(line, (x * 28) + (dot * 4) + i, index); }
             }
         }
+    }
+
+    // The Apple II's modes: text, lo-res and hi-res, each graphics mode with or without four rows of text.
+    private void RenderAppleIILine(Span<byte> line, int y, Apple3VideoLine state)
+    {
+        bool text = (state.Switches & 1) != 0 || ((state.Switches & 2) != 0 && y >= MixedTextLine);
+        bool page2 = (state.Switches & 4) != 0;
+        bool hires = (state.Switches & 8) != 0;
+        ReadOnlySpan<byte> ram = _bus.Ram;
+        if (text || !hires)
+        {
+            ReadOnlySpan<byte> row = ram.Slice(ram.Length - 0x8000 + TextRow(y >> 3) + (page2 ? 0x800 : 0x400), 40);
+            for (int x = 0; x < 40; x++)
+            {
+                if (text)
+                {
+                    Glyph(line, x * 14, row[x], y & 7, wide: true, 15, 0);
+                    continue;
+                }
+
+                // A byte is two blocks, the low nibble above the high one.
+                int color = 16 + ((row[x] >> (y & 4)) & 0x0F);
+                for (int i = 0; i < 14; i++) { Put(line, (x * 14) + i, color); }
+            }
+
+            return;
+        }
+
+        int scrolled = (y & ~7) | (((y & 7) + state.Scroll) & 7);
+        ReadOnlySpan<byte> bytes = ram.Slice(HiresRow(scrolled) + (page2 ? 0x2000 : 0), 40);
+        for (int x = 0; x < Width; x++)
+        {
+            // Bit 7 delays a byte's dots by half a dot, and the dot before reaches into the gap.
+            int column = x / 14;
+            bool delayed = (bytes[column] & 0x80) != 0;
+            int within = (x % 14) - (delayed ? 1 : 0);
+            int dot = within < 0 ? (column * 7) - 1 : (column * 7) + (within / 2);
+            if (!Lit(bytes, dot))
+            {
+                Put(line, x, 0);
+                continue;
+            }
+
+            // Two dots side by side are white; a lone one has the color of its place.
+            if (Lit(bytes, dot - 1) || Lit(bytes, dot + 1))
+            {
+                Put(line, x, 15);
+                continue;
+            }
+
+            bool even = (dot & 1) == 0;
+            Put(line, x, (bytes[dot / 7] & 0x80) != 0 ? (even ? Blue : Orange) : (even ? Violet : Green));
+        }
+
+        static bool Lit(ReadOnlySpan<byte> bytes, int dot) =>
+            dot is >= 0 and < 280 && ((bytes[dot / 7] >> (dot % 7)) & 1) != 0;
     }
 
     private void Glyph(Span<byte> line, int x, byte character, int glyphRow, bool wide, int foreground, int background)

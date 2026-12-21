@@ -110,7 +110,7 @@ public class Tms5220Tests
     {
         Tms5220 chip = new([]);
         chip.Write(0x40);
-        chip.TakeWaitTicks().Should().Be(3, "a write's pulse is about 19 µs");
+        chip.TakeWaitTicks().Should().Be(3, "a write's pulse is 18.75 µs");
         chip.Write(0x40);
         chip.TakeWaitTicks().Should().Be(10, "the load address before runs 42 µs (7 ticks) from its pulse");
         chip.Clock(7);
@@ -215,7 +215,7 @@ public class Tms5220Tests
 
         chip.Clock(TicksPerFrame);
         chip.Status.Should().Be(Tms5220.BufferLow, "the stop code ended speech");
-        chip.FifoCount.Should().Be(1, "the stop code was in the eleventh byte, whose last bits weren't taken");
+        chip.FifoCount.Should().Be(1, "the stop code ends in the eleventh byte, whose padding wasn't taken");
     }
 
     /// <summary>
@@ -334,7 +334,8 @@ public class Tms5220Tests
     }
 
     /// <summary>
-    ///  A Reset after a load address passes the dummy read first, so its own dummy load lands on the low nibble.
+    ///  A Reset after a load address passes the dummy read first, so its own dummy load lands on the low nibble
+    ///  (with the TMS 6100 model's reading that a single load changes its nibble).
     /// </summary>
     [TestMethod]
     public void ResetReadsBeforeItsDummyLoad()

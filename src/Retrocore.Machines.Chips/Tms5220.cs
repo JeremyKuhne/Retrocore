@@ -32,8 +32,9 @@ namespace Retrocore.Machines.Chips;
 ///   6-11 µs and the <i>Editor/Assembler</i> manual's 12 µs, §22.1.1) and, before that, for what is left of the last
 ///   command's execution time (Appendix C's twait: 42 µs for a load address or a Speak External, 287 µs for a Speak
 ///   after a load address and 56 µs without, 595 µs for a Read and Branch, 300 µs for a Reset, 80 µs for Read Byte's
-///   bits (§6.1), 10 µs after a FIFO write and 12 µs after a read), each rounded up to whole ticks and counted from
-///   the access's start. <see cref="TakeWaitTicks"/> gives the host the ticks of READY to add to the CPU's access.
+///   bits (§6.1), 10 µs after a FIFO write and 12 µs after a read), each rounded up to whole ticks; a command's time
+///   counts from its access's start, and the times after a read or a FIFO write from the access's end.
+///   <see cref="TakeWaitTicks"/> gives the host the ticks of READY to add to the CPU's access.
 ///  </para>
 ///  <para>
 ///   The synthesis is from TI's patents, as the manual leaves it out: US 4,209,836 and 4,189,779 for the frame

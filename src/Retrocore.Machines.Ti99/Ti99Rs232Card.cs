@@ -26,8 +26,9 @@ namespace Retrocore.Machines.Ti99;
 ///   reading); a write latches it whatever the direction. The 9902s' interrupts are ORed onto INTA (§5.11), which
 ///   reaches the console as EXTINT. RESET clears the card's output bits, the DSR ROM's among them (§5.10.1), as it
 ///   clears their latch (U12, sheet 1); the 9902s have no reset pin, so RESET leaves them as they were.
-///   <see cref="PowerOn"/>, the console's only reset, clears the card's bits and resets the 9902s, with DSCH clear
-///   (the model's reading of their power-up state).
+///   <see cref="PowerOn"/>, the console's only reset, clears the card's bits and resets the 9902s, with DSCH clear,
+///   and clears the parallel port's data latch (U10, which takes no RESET), the model's reading of their power-up
+///   state.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Rs232Card : Ti99PeripheralCard

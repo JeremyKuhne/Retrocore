@@ -90,7 +90,7 @@ public sealed class Ti99SerialPort : ISerialLine
     {
         Uart.Reset();
 
-        // A write to DSCENB clears DSCH, which the inputs' settling would otherwise leave set.
+        // A write to DSCENB clears DSCH, which setting CTS and DSR in the constructor left set.
         Uart.WriteBit(21, value: false);
     }
 

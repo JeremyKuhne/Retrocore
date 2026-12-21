@@ -43,6 +43,10 @@ public static class AltoMouseProm
     // The code for MX's step (-1, 0, 1) times 3 plus MY's (-1, 0, 1), each plus 1.
     private static ReadOnlySpan<byte> Codes => [4, 1, 7, 3, 0, 6, 5, 2, 8];
 
+    // Spreads bits 3..0 of a sample into even bit positions 0, 2, 4, 6 (bit 3 in position 0).
+    private static ReadOnlySpan<byte> Spread =>
+        [0x00, 0x40, 0x10, 0x50, 0x04, 0x44, 0x14, 0x54, 0x01, 0x41, 0x11, 0x51, 0x05, 0x45, 0x15, 0x55];
+
     /// <summary>
     ///  Builds the mouse PROM.
     /// </summary>
@@ -67,18 +71,8 @@ public static class AltoMouseProm
     /// <param name="previous">The previous sample: MX1, MX2, MY1 and MY2 in bits 3 to 0.</param>
     /// <param name="sample">The new sample, the same way.</param>
     /// <returns>The address.</returns>
-    public static int Address(int previous, int sample)
-    {
-        int address = 0;
-        for (int line = 0; line < 4; line++)
-        {
-            int bit = 3 - line;
-            address |= ((sample >> bit) & 1) << (2 * line);
-            address |= ((previous >> bit) & 1) << ((2 * line) + 1);
-        }
-
-        return address;
-    }
+    public static int Address(int previous, int sample) =>
+        Spread[sample & 0xF] | (Spread[previous & 0xF] << 1);
 
     /// <summary>
     ///  Gets the lines of a quadrature pair at a position: line 1 in bit 1, line 2 in bit 0.

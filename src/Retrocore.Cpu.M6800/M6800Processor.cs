@@ -243,17 +243,20 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     /// <exception cref="InvalidOperationException">An undocumented opcode was fetched.</exception>
     public void StepCycle()
     {
-        M6800Signals rising = _state.Signals & ~_state.PreviousSignals;
-        _state.PreviousSignals = _state.Signals;
-        if ((rising & M6800Signals.NonMaskableInterrupt) != 0)
+        if ((_state.Signals | _state.PreviousSignals) != 0)
         {
-            _state.PendingNmi = true;
-        }
+            M6800Signals rising = _state.Signals & ~_state.PreviousSignals;
+            _state.PreviousSignals = _state.Signals;
+            if ((rising & M6800Signals.NonMaskableInterrupt) != 0)
+            {
+                _state.PendingNmi = true;
+            }
 
-        if ((rising & M6800Signals.Reset) != 0
-            || ((_state.Signals & M6800Signals.Reset) != 0 && !IsResetting))
-        {
-            Reset();
+            if ((rising & M6800Signals.Reset) != 0
+                || ((_state.Signals & M6800Signals.Reset) != 0 && !IsResetting))
+            {
+                Reset();
+            }
         }
 
         _state.CycleCount++;

@@ -370,7 +370,7 @@ public sealed partial class M68000Processor<TBus>
         _data = (_data & ~mask) | result;
     }
 
-    // Shifts or rotates the data latch, a bit at a time, as Shift describes.
+    // Shifts or rotates the data latch in closed form, matching the 68000's bit-by-bit semantics.
     private void Shift(int kind, int size)
     {
         int bits = size == Byte ? 8 : size == Word ? 16 : 32;
@@ -382,28 +382,111 @@ public sealed partial class M68000Processor<TBus>
         int type = (kind >> 1) & 3;
         int flags = _status & ~(Negative | Zero | Overflow | Carry);
         bool extend = (_status & Extend) != 0;
-        bool carry = false;
+        bool carry;
         bool overflow = false;
-        for (int index = 0; index < count; index++)
+
+        if (count == 0)
         {
-            bool outgoing = left ? (value & sign) != 0 : (value & 1) != 0;
-            ulong incoming = type switch
-            {
-                0 when !left => value & sign,
-                2 => extend ? (left ? 1UL : sign) : 0,
-                3 => outgoing ? (left ? 1UL : sign) : 0,
-                _ => 0
-            };
-
-            ulong before = value;
-            value = left ? ((value << 1) & mask) | incoming : (value >> 1) | incoming;
-            if (type == 0 && left && ((before ^ value) & sign) != 0) { overflow = true; }
-            carry = outgoing;
-            if (type != 3) { extend = outgoing; }
+            // With no count, C is X for a rotate through X and clear otherwise.
+            carry = type == 2 && extend;
         }
+        else
+        {
+            switch (type)
+            {
+                case 0 when left:
+                {
+                    if (count >= bits)
+                    {
+                        overflow = value != 0;
+                        carry = count == bits && (value & 1) != 0;
+                        value = 0;
+                    }
+                    else
+                    {
+                        ulong topMask = mask & ~(mask >> (count + 1));
+                        ulong top = value & topMask;
+                        overflow = top != 0 && top != topMask;
+                        carry = ((value >> (bits - count)) & 1) != 0;
+                        value = (value << count) & mask;
+                    }
 
-        // With no count, C is X for a rotate through X and clear otherwise.
-        if (count == 0) { carry = type == 2 && extend; }
+                    extend = carry;
+                    break;
+                }
+
+                case 0:
+                {
+                    bool negative = (value & sign) != 0;
+                    if (count >= bits)
+                    {
+                        carry = negative;
+                        value = negative ? mask : 0;
+                    }
+                    else
+                    {
+                        carry = ((value >> (count - 1)) & 1) != 0;
+                        value = (value >> count) | (negative ? (mask & ~(mask >> count)) : 0);
+                    }
+
+                    extend = carry;
+                    break;
+                }
+
+                case 1 when left:
+                {
+                    carry = count <= bits && ((value >> (bits - count)) & 1) != 0;
+                    value = (value << count) & mask;
+                    extend = carry;
+                    break;
+                }
+
+                case 1:
+                {
+                    carry = count <= bits && ((value >> (count - 1)) & 1) != 0;
+                    value >>= count;
+                    extend = carry;
+                    break;
+                }
+
+                case 2:
+                {
+                    int width = bits + 1;
+                    ulong xBit = 1UL << bits;
+                    ulong ringMask = (1UL << width) - 1;
+                    ulong ring = value | (extend ? xBit : 0);
+                    int mod = width == 33
+                        ? (count < 33 ? count : count - 33)
+                        : count % width;
+
+                    if (mod != 0)
+                    {
+                        ring = left
+                            ? ((ring << mod) | (ring >> (width - mod))) & ringMask
+                            : ((ring >> mod) | (ring << (width - mod))) & ringMask;
+                    }
+
+                    value = ring & mask;
+                    extend = (ring & xBit) != 0;
+                    carry = extend;
+                    break;
+                }
+
+                default:
+                {
+                    int mod = count & (bits - 1);
+                    if (mod != 0)
+                    {
+                        value = left
+                            ? ((value << mod) | (value >> (bits - mod))) & mask
+                            : ((value >> mod) | (value << (bits - mod))) & mask;
+                    }
+
+                    carry = left ? (value & 1) != 0 : (value & sign) != 0;
+                    break;
+                }
+            }
+        }
 
         if ((value & sign) != 0) { flags |= Negative; }
         if (value == 0) { flags |= Zero; }

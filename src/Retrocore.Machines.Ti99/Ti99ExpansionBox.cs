@@ -12,11 +12,11 @@ namespace Retrocore.Machines.Ti99;
 ///   The I/O port's cable takes the console's address, data and control lines to the box's slots, and each card decodes
 ///   its own memory and CRU addresses; a card's DSR ROM answers <c>&gt;4000</c>-<c>&gt;5FFF</c> only while its CRU bit
 ///   selects it (TI-99/4A Console and Peripheral Expansion System Technical Data, B.1.6, D.3). Every card sees every
-///   write. A read takes the first card in slot order that drives the byte or bit: two cards driving the same cycle is
-///   a fault the console's software avoids, and this model doesn't merge them.
+///   write and every memory read. A read takes the first card in slot order that drives the byte or bit: two cards
+///   driving the same cycle is a fault the console's software avoids, and this model doesn't merge them.
 ///  </para>
 ///  <para>
-///   The box answers no speech cycles: the speech module's are its own device's on the I/O port.
+///   The box answers no speech cycles; the Speech Synthesizer is not modeled yet.
 ///  </para>
 /// </remarks>
 public sealed class Ti99ExpansionBox : ITi99IoPort

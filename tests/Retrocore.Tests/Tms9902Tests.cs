@@ -86,13 +86,13 @@ public class Tms9902Tests
         chip.ReadBit(23).Should().BeFalse("it is being sent");
 
         long characterClocks = 10L * 2 * 417 * 3;
+        chip.WriteBit(16, value: false);
+        chip.ReadBit(26).Should().BeTrue("RTS waits for the character");
         chip.Advance(characterClocks - 3);
         sent.Should().BeEmpty();
         chip.Advance(3);
         sent.Should().Equal((byte)0x5A);
         chip.ReadBit(23).Should().BeTrue();
-
-        chip.WriteBit(16, value: false);
         chip.ReadBit(26).Should().BeFalse("nothing is left to send");
     }
 
@@ -173,15 +173,26 @@ public class Tms9902Tests
     }
 
     /// <summary>
-    ///  The timer holds still while LDIR is set, and clearing LDIR restarts it from the interval register (§2.4).
+    ///  The timer keeps counting while LDIR is set, and clearing LDIR reloads it from the interval register and starts
+    ///  the interval again (§2.4, Figure 6).
     /// </summary>
     [TestMethod]
-    public void TheTimerWaitsForLoadInterval()
+    public void ClearingLoadIntervalRestartsTheTimer()
     {
-        Tms9902 chip = new();
-        chip.WriteBit(14, value: false);
-        chip.Advance(1_000_000);
-        chip.ReadBit(25).Should().BeFalse("LDIR is set and the interval is not loaded");
+        Tms9902 chip = Configured(control: 0x83, interval: 0x10, rate: 1);
+        const long Interval = 64L * 0x10 * 3;
+        chip.Advance(Interval / 2);
+        chip.WriteBit(13, value: true);
+        chip.Advance(Interval / 2);
+        chip.ReadBit(25).Should().BeTrue("the timer ran on with LDIR set");
+
+        chip.WriteBit(20, value: false);
+        chip.Advance(Interval / 2);
+        chip.WriteBit(13, value: false);
+        chip.Advance(Interval - 3);
+        chip.ReadBit(25).Should().BeFalse("clearing LDIR started a whole interval");
+        chip.Advance(3);
+        chip.ReadBit(25).Should().BeTrue();
     }
 
     /// <summary>

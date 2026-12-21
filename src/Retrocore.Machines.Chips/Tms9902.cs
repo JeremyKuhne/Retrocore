@@ -17,17 +17,18 @@ namespace Retrocore.Machines.Chips;
 ///   register the highest flag set picks (Table 2): the control register (bits 7-0), the interval register (7-0), the
 ///   receive and transmit data rate registers (10-0, both when both flags are set), or with no flag set and BRKON
 ///   clear the transmit buffer (7-0). Writing bit 7 of the control or interval register clears its flag, and bit 10 of
-///   the receive data rate register LRDR; LXDR is cleared by writing bit 11 (Table 4). Read (§2.1.3, Table 5): 31
+///   the receive data rate register LRDR; LXDR is cleared by writing a zero to bit 11 (§2.1.1, Table 4). Read (§2.1.3, Table 5): 31
 ///   INT, 30 FLAG, 29 DSCH, 28 CTS, 27 DSR, 26 RTS, 25 TIMELP, 24 TIMERR, 23 XSRE, 22 XBRE, 21 RBRL, 20 DSCINT,
 ///   19 TIMINT, 17 XBINT, 16 RBINT, 15 RIN, 14 RSBD, 13 RFBD, 12 RFER, 11 ROVER, 10 RPER, 9 RCVERR and 7-0 the receive
 ///   buffer; 18 and 8 read 0.
 ///  </para>
 ///  <para>
 ///   <see cref="Advance"/> counts φ clocks, which the chip divides by 3, or by 4 with the control register's CLK4M,
-///   for its internal clock (§2.1.2.1). The interval timer (§2.4) counts down once each 64 internal clocks (2 in test
-///   mode) from the interval register's value, which clearing LDIR loads, and while LDIR is set it holds still; at
-///   zero it reloads and sets TIMELP, and TIMERR too if TIMELP was still set. An interval register of 0 is taken as
-///   256 counts (the model's reading). The data rate registers give half a bit as (RDV8 or XDV8 ? 8 : 1) times their
+///   for its internal clock (§2.1.2.1). The interval timer (§2.4, Figure 6) is an 8-bit counter that counts down once
+///   each 64 internal clocks (2 in test mode) from RESET on, LDIR or not; reaching zero reloads it from the interval
+///   register and sets TIMELP, and TIMERR too if TIMELP was still set, and clearing LDIR reloads it and starts the 64
+///   clocks again. A counter loaded with 0 wraps, so an interval register of 0 takes 256 counts (the model's
+///   reading). The data rate registers give half a bit as (RDV8 or XDV8 ? 8 : 1) times their
 ///   10-bit count internal clocks (§2.1.2.3-2.1.2.4); a count of 0 is taken as 1024 (the model's reading).
 ///  </para>
 ///  <para>
@@ -39,8 +40,9 @@ namespace Retrocore.Machines.Chips;
 ///   character with <see cref="Receive"/>, paced by <see cref="ClocksPerCharacter"/>: it goes into the receive buffer
 ///   as its stop bit is sampled (§2.3), setting RBRL, with ROVER set if RBRL was still set; a whole character has
 ///   correct parity and a stop bit, so RPER and RFER clear. RIN reads 1 (the idle line) and RSBD and RFBD 0, as no
-///   character is ever part way in. In test mode (TSTMD) RTS drives CTS, DSR reads active and the transmitter's
-///   characters come back to the receiver.
+///   character is ever part way in, in test mode too. In test mode (TSTMD) RTS drives CTS, DSR reads active and the
+///   transmitter's characters come back to the receiver; the CTS and DSR inputs and <see cref="Receive"/> still act
+///   (the model doesn't cut them off).
 ///  </para>
 ///  <para>
 ///   The CTS and DSR inputs (<see cref="ClearToSend"/>, <see cref="DataSetReady"/>) and the RTS output
@@ -314,10 +316,7 @@ public sealed class Tms9902
             return;
         }
 
-        if (!_loadInterval)
-        {
-            RunTimer(internalClocks);
-        }
+        RunTimer(internalClocks);
 
         UpdateTransmitter();
         RunTransmitter(internalClocks);
@@ -325,7 +324,8 @@ public sealed class Tms9902
 
     /// <summary>
     ///  Resets the chip, as a write to bit 31 does (§2.1.1): interrupts disabled, the transmitter and receiver
-    ///  idle, RTS inactive, the load flags set and BRKON clear; the registers keep their values.
+    ///  idle, RTS inactive, the load flags set and BRKON clear. RTSON and TSTMD clear too, and the registers, DSCH
+    ///  and the interval timer's count are kept (the model's reading of what §2.1.1 leaves unsaid).
     /// </summary>
     public void Reset()
     {
@@ -410,7 +410,7 @@ public sealed class Tms9902
         if (_loadInterval && !value)
         {
             // Clearing LDIR loads the interval register into the timer, starting the interval (§2.4).
-            _timer = _interval == 0 ? 256 : _interval;
+            _timer = _interval;
             _timerPrescaler = 0;
         }
 
@@ -422,17 +422,18 @@ public sealed class Tms9902
         int perCount = _testMode ? TestModeClocksPerTimerCount : ClocksPerTimerCount;
         long counts = (_timerPrescaler + internalClocks) / perCount;
         _timerPrescaler = (int)((_timerPrescaler + internalClocks) % perCount);
-        int period = _interval == 0 ? 256 : _interval;
         while (counts > 0)
         {
-            if (counts < _timer)
+            // The counts until zero: a counter at 0 wraps to 255 first.
+            int toZero = _timer == 0 ? 256 : _timer;
+            if (counts < toZero)
             {
-                _timer -= (int)counts;
+                _timer = (int)(toZero - counts);
                 return;
             }
 
-            counts -= _timer;
-            _timer = period;
+            counts -= toZero;
+            _timer = _interval;
             _timerError |= _timerElapsed;
             _timerElapsed = true;
         }

@@ -104,8 +104,8 @@ public static class Trs80DiskImage
     }
 
     /// <summary>
-    ///  Reads a TI-99/4A disk image: DMK by its extension or a header whose tracks are the whole file, and a sector
-    ///  dump (<see cref="Ti99DiskFormat"/>) otherwise, as a <c>.dsk</c> file is.
+    ///  Reads a TI-99/4A disk image: DMK by its extension or, at a length no sector dump has, a header whose tracks
+    ///  are the whole file, and a sector dump (<see cref="Ti99DiskFormat"/>) otherwise, as a <c>.dsk</c> file is.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <param name="extension">The file's extension, such as <c>.dsk</c>.</param>

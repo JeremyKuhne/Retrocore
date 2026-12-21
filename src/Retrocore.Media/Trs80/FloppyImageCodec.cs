@@ -64,7 +64,8 @@ public sealed class FloppyImageCodec : IImageCodec
     ///  raw Adam image otherwise.
     /// </param>
     /// <param name="dskFormat">
-    ///  The format a <c>dsk</c> file is on the drive where its save formats don't say, such as <c>TI99</c>, or null.
+    ///  The format a <c>dsk</c> file is on the drive, over the one the save formats would pick, such as <c>TI99</c>,
+    ///  or null.
     /// </param>
     /// <returns>The codec, or null for an extension that is not a floppy image these write.</returns>
     public static FloppyImageCodec? For(string extension, IEnumerable<string> saveFormats, string? dskFormat = null)

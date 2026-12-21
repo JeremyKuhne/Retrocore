@@ -7,9 +7,9 @@ using Retrocore.Cpu.M6809;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  What the HD6309 does that the programs and MAME do not cover: the traps, a block transfer an interrupt stops, the
-///  register arithmetic of 8 bits, and the division and multiplication results and times in David Banks's
-///  "Undocumented 6309 Behaviours".
+///  The HD6309's traps, block transfers and register arithmetic step by step, and what the programs do not check: the
+///  indexed modes' times, and the division and multiplication results and times in David Banks's "Undocumented 6309
+///  Behaviours".
 /// </summary>
 [TestClass]
 public sealed class HD6309CoreTests

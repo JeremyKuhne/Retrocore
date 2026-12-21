@@ -9,8 +9,9 @@ using System.Globalization;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The HD6309 against MAME's, an instruction at a time: random operands through every defined instruction and
-///  addressing mode, in both modes, comparing the registers, cycles and memory each leaves.
+///  The HD6309 against MAME's, an instruction at a time: random operands through the defined instructions and
+///  addressing modes, in both modes, comparing the registers, cycles and memory each leaves. SYNC, CWAI, [n8,PCR], and
+///  register arithmetic of 8 bits or from CC or DP are left out.
 /// </summary>
 [TestClass]
 public sealed class HD6309OracleTests

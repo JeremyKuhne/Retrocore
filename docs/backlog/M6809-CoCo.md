@@ -65,10 +65,11 @@ real chips. The checks:
 
 Where the sources differ:
 
-- **The Guide over the Book's card** for `SEXW` (4 cycles), `EIM ,X` and `TIM` extended (7), the inherent instructions
-  of D, E and F and `CLRW` (3, and 2 in native mode), and `n,W` (5 and 2 added cycles, where the Book has 4). The
-  card's `NEGW`, `ASRW` and `ASLW`, which the Guide does not have, trap: that leaves the 330 undefined
-  opcodes Banks counted.
+- **The Guide over the Book's card** for `SEXW` (4 cycles), `EIM ,X` and `TIM` extended (7, from the Guide's opcode
+  table; its other tables have the Book's 5 for `TIM`), the inherent instructions of D, E and F and `CLRW` (3, and 2 in
+  native mode), and `n,W` (5 and 2 added cycles, where the Book has 4). The card's `NEGW`, `ASRW` and `ASLW`, which the
+  Guide does not have, trap: that leaves the 330 undefined opcodes Banks counted.
+- **`SEXW`** extends W's sign into D, as the Guide has it; the Book has F's into W.
 - **Indirect modes** add three cycles to the direct mode's emulation time. The Book agrees but for `[E,R]` and `[F,R]`
   (7, not 4) and `[n,W]` (7, not 8); the Guide has several figures too low for the pointer to be read. Native mode saves
   nothing in them, as both documents have one figure. MAME saves a cycle in `[n16,R]`.

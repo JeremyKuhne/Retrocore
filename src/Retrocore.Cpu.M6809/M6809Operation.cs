@@ -135,7 +135,7 @@ internal enum M6809Operation : byte
     MemoryModify8,
 
     /// <summary>
-    ///  8-bit memory <c>TST</c> (read followed by two internal cycles).
+    ///  8-bit memory <c>TST</c> (read followed by two internal cycles, or one in native mode).
     /// </summary>
     MemoryTest8,
 

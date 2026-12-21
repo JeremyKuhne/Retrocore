@@ -15,8 +15,8 @@ namespace Retrocore.Tests;
 public sealed class HD6309CycleTests
 {
     // Each instruction's opcode with its emulation and native mode cycles; an indexed one's are for ,X. SEXW, EIM ,X,
-    // TIM extended, CLRW and the inherent instructions of D, E and F are the Guide's. The card's NEGW, ASRW and
-    // ASLW are left out: the Guide does not have them.
+    // TIM extended, CLRW and the inherent instructions of D, E and F are the Guide's, the TIM from its opcode table, as its
+    // other tables have the card's 5. The card's NEGW, ASRW and ASLW are left out: the Guide does not have them.
     private const string Card = """
         00 6/5  01 6/6  02 6/6  03 6/5  04 6/5  05 6/6  06 6/5  07 6/5
         08 6/5  09 6/5  0A 6/5  0B 6/6  0C 6/5  0D 6/4  0E 3/2  0F 6/5

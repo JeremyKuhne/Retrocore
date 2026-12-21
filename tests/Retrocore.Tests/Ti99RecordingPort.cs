@@ -35,6 +35,9 @@ internal sealed class Ti99RecordingPort : ITi99IoPort
     }
 
     /// <inheritdoc/>
+    public byte? PeekMemory(ushort address) => Memory.TryGetValue(address, out byte value) ? value : null;
+
+    /// <inheritdoc/>
     public void WriteMemory(ushort address, byte value) => Cycles.Add($"W {address:X4} {value:X2}");
 
     /// <inheritdoc/>

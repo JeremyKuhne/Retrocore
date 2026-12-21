@@ -160,7 +160,7 @@ test("the Model 100 and Tandy 102 restore saved media only for the same TPDD sel
     }
 });
 
-test("the TI-99/4A restores a saved machine only with the same expansion box cards", () => {
+test("the TI-99/4A restores a saved machine only with the same expansion box cards and speech", () => {
     const bare = { machine: "ti99-4a" };
     const expanded = { ...bare, memoryExpansion: true };
     const saved = { fingerprint: fingerprint(expanded), configuration: { media: {} } };

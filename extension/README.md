@@ -126,12 +126,13 @@ red, yellow and blue. Start Machine and Run and Debug start it, bare or with a p
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare, with a cartridge (a standard, paged or
-Mini Memory board's `.rpk` or a ROM image of up to 8 KB), or with a `.wav` tape in CS1, with or without the
-expansion box's 32K memory card, and offers no programs, as projects don't build for the TMS 9900 yet. A program the
-debugger loads goes into the 256-byte scratchpad, or with the card (a launch's `memoryExpansion`) at `>A000`-`>FFFF`;
-Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)
-put TI's disk controller card in the box with drives DSK1-DSK3, given MAME's `ti99_fdc` DSR set in
-`romDirectory` or its `ti99_fdc` or `ti99_4a` folder.
+Mini Memory board's `.rpk` or a ROM image of up to 8 KB) or with a `.wav` tape in CS1, with or without the expansion
+box's 32K memory card and its disk controller, or with a disk in DSK1, which brings the disk controller. It offers no
+programs, as projects don't build for the TMS 9900 yet. A program the debugger loads goes into the 256-byte
+scratchpad, or with the 32K card (a launch's `memoryExpansion`) at `>A000`-`>FFFF`; Mini Memory's 4 KB at `>7000`
+is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK) put TI's disk controller
+card in the box with drives DSK1-DSK3, given MAME's `ti99_fdc` DSR set in `romDirectory` or its `ti99_fdc` or
+`ti99_4a` folder.
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
 `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
 whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose
@@ -163,7 +164,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
      Portable Disk Drive on the RS-232 port; on the Lisa, a DiskCopy 4.2 floppy; on the Adam, its first disk drive,
-     which EOS boots);
+     which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box);
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
      Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file); on the Adam, a Data Pack (`.ddp`) in its first

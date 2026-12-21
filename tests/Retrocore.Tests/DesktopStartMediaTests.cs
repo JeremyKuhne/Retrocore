@@ -116,6 +116,15 @@ public sealed partial class DesktopStartMediaTests
         tape.Should().Be("prog.wav");
         Choice("ti99-4a", StartKind.Tape).Detail.Should().Be("Puts it in CS1, played once the console reads it with the motor on");
         Choice("ti99-4a", StartKind.Cartridge).Detail.Should().Be("Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000");
+        Choice("ti99-4a", StartKind.Disk).Detail.Should().Be("Puts it in DSK1 of the disk controller in the expansion box");
+        Choice("ti99-4a", StartKind.Disk).Formats.Should().Equal("dsk", "dmk");
+        JsonObject tiDisk = MachineCatalog.Configuration(Machine("ti99-4a"), StartKind.Disk, "volume.dsk");
+        tiDisk["disks"]?[0]?.GetValue<string>().Should().Be("volume.dsk");
+        MachineChoice tiController = Machine("ti99-4a").Choices.Single(choice => choice.Option == "diskController");
+        MachineCatalog.Value(tiController, tiDisk).Should().Be(expected: true, "a disk brings the disk controller");
+        MachineCatalog.Refusal("TI-99/4A", tiDisk, tiController, value: false)
+            .Should().Be("TI-99/4A starts with disks in its drives, so it keeps its disk controller.");
+
         Choice("alto", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
         JsonObject alto = MachineCatalog.Configuration(Machine("alto"), StartKind.Disk, "diags.dsk");
         alto["disks"]?.ToJsonString().Should().Be("""["diags.dsk"]""");
@@ -361,7 +370,7 @@ public sealed partial class DesktopStartMediaTests
                 else
                 {
                     configuration["disks"] = new JsonArray((JsonNode?)null);
-                    if (family == "coco") { configuration["diskController"] = true; }
+                    if (family is "coco" or "ti99-4a") { configuration["diskController"] = true; }
                 }
             }
 
@@ -378,6 +387,9 @@ public sealed partial class DesktopStartMediaTests
             };
 
             if (romFolder is not null) { configuration["romDirectory"] = romFolder; }
+
+            // The TI-99/4A's disk controller needs its DSR ROM, MAME's ti99_fdc set, which CI doesn't have either.
+            if (family == "ti99-4a" && romFolder is not null) { Ti99DebugTargetTests.WriteDiskDsr(romFolder); }
 
             IReadOnlyList<DeviceState> devices;
             try

@@ -468,7 +468,7 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's choices: the expansion box with its 32K memory expansion, and its sound.
+// The TI-99/4A's choices: the expansion box with its 32K memory expansion and its disk controller, and its sound.
 const ti99Expansion: MachineChoice = {
     option: "memoryExpansion",
     label: "Memory expansion",
@@ -477,6 +477,20 @@ const ti99Expansion: MachineChoice = {
         {
             label: "32K memory expansion",
             detail: "The expansion box's card, at >2000->3FFF and >A000->FFFF",
+            value: true
+        }
+    ],
+    default: false
+};
+
+const ti99DiskController: MachineChoice = {
+    option: "diskController",
+    label: "Disk controller",
+    values: [
+        { label: "None", detail: "Tapes and cartridges", value: false },
+        {
+            label: "Disk controller",
+            detail: "The expansion box's card with drives DSK1-DSK3, from MAME's ti99_fdc DSR ROM",
             value: true
         }
     ],
@@ -1250,21 +1264,22 @@ export const machines: readonly Machine[] = [
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
     // cache's ti99-roms/extract); the SDK can't build them yet. A cartridge, a standard, paged or Mini Memory .rpk or a
-    // ROM image from >6000 (8 KB), goes in the cartridge port, a .wav tape in CS1, and the expansion box's 32K card if
-    // chosen. It starts no program, as projects don't build for the TMS 9900 yet.
+    // ROM image from >6000 (8 KB), goes in the cartridge port, a .wav tape in CS1, a sector dump or DMK disk in DSK1 of
+    // the disk controller card, and the expansion box's 32K card if chosen. It starts no program, as projects don't
+    // build for the TMS 9900 yet.
     {
         id: "ti99-4a",
         label: "TI-99/4A",
         detail: "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
         configuration: { machine: "ti99-4a" },
-        diskFormats: [],
+        diskFormats: ["dsk", "dmk"],
         tapeFormats: ["wav"],
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [ti99Expansion, ti99Sound]
+        choices: [ti99Expansion, ti99DiskController, ti99Sound]
     }
 ];
 

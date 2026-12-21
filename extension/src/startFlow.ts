@@ -114,6 +114,7 @@ export function runChoices(machine: Machine): RunChoice[] {
                 ? "Puts it in a 1541 on the serial bus as device 8"
             : machine.configuration.machine === "c128" ? "Puts it in the drive on the serial bus as device 8"
             : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does"
+            : machine.configuration.machine === "ti99-4a" ? "Puts it in DSK1 of the disk controller in the expansion box"
             : machine.diskOption === "tpdd" ? "Puts it in the Portable Disk Drive on the RS-232 port" : "Boots it from the first drive";
         choices.push({ kind: "disk", label: "A disk image", detail, extensions: machine.diskFormats });
     }
@@ -385,7 +386,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const text = (key: string): string | undefined => typeof configuration[key] === "string" ? configuration[key] as string : undefined;
     const disks = Array.isArray(configuration.disks) ? configuration.disks.filter((disk): disk is string => typeof disk === "string") : [];
 
-    // A Color Computer, Model I or Model III family given disks has its disk controller without saying so; kept, it is
+    // A Color Computer, TI-99/4A, Model I or Model III family given disks has its disk controller without saying so; kept, it is
     // the setting it amounts to, so the drives its saved media go in are there whatever it runs. The TRS-80s have no
     // such choice in the catalog, so theirs is kept as the launch option, an explicit one too.
     const controller = machine.choices.find(choice => choice.option === "diskController");

@@ -439,13 +439,7 @@ public class Ti99DebugTargetTests
         string folder = RomFolder(subfolder: "ti99_4a");
         try
         {
-            string set = Directory.CreateDirectory(Path.Join(folder, "ti99_fdc")).FullName;
-            byte[] u26 = new byte[0x1000];
-            byte[] u27 = new byte[0x1000];
-            u26[0] = 0x11;
-            u27[0] = 0xAA;
-            File.WriteAllBytes(Path.Join(set, "fdc_dsr.u26"), u26);
-            File.WriteAllBytes(Path.Join(set, "fdc_dsr.u27"), u27);
+            string set = WriteDiskDsr(folder);
             byte[] image = new byte[Ti99DiskFormat.Tracks * Ti99DiskFormat.SectorsPerTrack * Ti99DiskFormat.SectorSize];
             image[0] = 0x44;
             string disk = Path.Join(folder, "volume.dsk");
@@ -844,6 +838,24 @@ public class Ti99DebugTargetTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  Writes stand-ins for MAME's <c>ti99_fdc</c> DSR chips in a <c>ti99_fdc</c> folder: <c>fdc_dsr.u26</c> starts
+    ///  with <c>&gt;11</c> and <c>fdc_dsr.u27</c> with the DSR header's <c>&gt;AA</c>, so U27 goes at <c>&gt;4000</c>.
+    /// </summary>
+    /// <param name="folder">The ROM folder to write the set's folder in.</param>
+    /// <returns>The set's folder.</returns>
+    internal static string WriteDiskDsr(string folder)
+    {
+        string set = Directory.CreateDirectory(Path.Join(folder, "ti99_fdc")).FullName;
+        byte[] u26 = new byte[0x1000];
+        byte[] u27 = new byte[0x1000];
+        u26[0] = 0x11;
+        u27[0] = 0xAA;
+        File.WriteAllBytes(Path.Join(set, "fdc_dsr.u26"), u26);
+        File.WriteAllBytes(Path.Join(set, "fdc_dsr.u27"), u27);
+        return set;
     }
 
     /// <summary>

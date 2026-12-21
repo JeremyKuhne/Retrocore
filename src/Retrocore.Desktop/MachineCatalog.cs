@@ -103,11 +103,20 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's expansion box with its 32K memory expansion, and its sound.
+    // The TI-99/4A's expansion box with its 32K memory expansion and its disk controller, and its sound.
     private static readonly MachineChoice s_ti99Expansion = new("memoryExpansion", "Memory expansion",
     [
         new("None", Value: false, "The console's own 256-byte scratchpad"),
         new("32K memory expansion", Value: true, "The expansion box's card, at >2000->3FFF and >A000->FFFF"),
+    ], Default: false);
+
+    private static readonly MachineChoice s_ti99DiskController = new("diskController", "Disk controller",
+    [
+        new("None", Value: false, "Tapes and cartridges"),
+        new(
+            "Disk controller",
+            Value: true,
+            "The expansion box's card with drives DSK1-DSK3, from MAME's ti99_fdc DSR ROM"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Sound = new("sound", "Sound",
@@ -444,7 +453,7 @@ internal static class MachineCatalog
             Options(("machine", "alto")), []),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
-            Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99Sound]),
+            Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99DiskController, s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
@@ -497,7 +506,7 @@ internal static class MachineCatalog
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk"], [], [], []),
-        ["ti99-4a"] = new([], ["wav"], ["rpk", "bin"], [], "cassette1"),
+        ["ti99-4a"] = new(["dsk", "dmk"], ["wav"], ["rpk", "bin"], [], "cassette1"),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
@@ -624,6 +633,7 @@ internal static class MachineCatalog
                 "c128" => "Puts it in the drive on the serial bus as device 8",
                 "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
+                "ti99-4a" => "Puts it in DSK1 of the disk controller in the expansion box",
                 _ => "Boots it from the first drive",
             };
 

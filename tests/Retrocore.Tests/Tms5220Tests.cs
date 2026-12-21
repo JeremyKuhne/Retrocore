@@ -121,8 +121,8 @@ public class Tms5220Tests
     }
 
     /// <summary>
-    ///  Speak External purges the FIFO and takes the writes into it; TS sets as the ninth byte goes in, which clears BL
-    ///  and BE.
+    ///  Speak External purges the FIFO and takes the writes into it; the first byte clears BE, and the ninth sets TS
+    ///  and clears BL.
     /// </summary>
     [TestMethod]
     public void SpeakExternalStartsOnTheNinthByte()
@@ -144,9 +144,9 @@ public class Tms5220Tests
     }
 
     /// <summary>
-    ///  A frame after silence holds the old values until the next frame boundary; a repeat frame then interpolates
-    ///  from there; a stop frame interpolates the energy to zero, an eighth of the way at IC1, and the boundary after
-    ///  it ends speech, clearing TS and Speak External and raising INT.
+    ///  A frame after silence holds the old values until the next frame boundary; a repeat frame then keeps K1-K10; a
+    ///  stop frame interpolates the energy to zero, an eighth of the way at IC1, and the boundary after it ends speech,
+    ///  clearing TS and Speak External and raising INT.
     /// </summary>
     [TestMethod]
     public void FramesInterpolateAndTheStopCodeEndsSpeech()
@@ -157,7 +157,7 @@ public class Tms5220Tests
         SpeakExternal(chip, data);
 
         chip.Clock(Tms5220.TicksPerSample);
-        chip.CurrentEnergy.Should().Be(0, "a frame with energy after silence holds the old values until IC0");
+        chip.CurrentEnergy.Should().Be(0);
         chip.Clock(TicksPerFrame - Tms5220.TicksPerSample);
         chip.CurrentEnergy.Should().Be(0);
         chip.Clock(Tms5220.TicksPerSample);
@@ -179,11 +179,12 @@ public class Tms5220Tests
         highest.Should().BePositive();
 
         chip.Clock(TicksPerFrame - (Tms5220.TicksPerSample * Tms5220.SamplesPerInterpolation * 4));
-        chip.CurrentEnergy.Should().Be(1385, "the stop frame's target is reached at the next IC0");
+        chip.CurrentEnergy.Should().Be(1385, "the repeat frame's target is reached as the stop frame is read");
+        chip.GetCoefficient(1).Should().Be(-227, "the repeat frame kept K1");
         chip.Status.Should().Be(Tms5220.TalkStatus | Tms5220.BufferLow);
         chip.Read();
         chip.Clock(TicksPerInterpolation);
-        chip.CurrentEnergy.Should().Be(1385 - 174, "IC1 steps an eighth of the way to zero, truncated");
+        chip.CurrentEnergy.Should().Be(1385 - 174, "IC1 steps an eighth of the way to zero, floored");
         chip.Clock(TicksPerFrame - TicksPerInterpolation);
         chip.Status.Should().Be(Tms5220.BufferLow, "the boundary after the stop frame ends speech");
         chip.Interrupt.Should().BeTrue("TS fell");
@@ -199,12 +200,22 @@ public class Tms5220Tests
     {
         Tms5220 chip = new([]);
         int[] unvoiced = [6, 4, 0, 1, 0, 6, 20, 5, 10, 5, 8, 4, 8, 4];
-        byte[] data = Pack(unvoiced, s_stopFrame);
-        data.Should().HaveCount(5);
-        SpeakExternal(chip, [.. data, 0, 0, 0, 0]);
-        chip.Clock(TicksPerFrame * 3);
+        byte[] data = Pack(s_voicedFrame, unvoiced, s_stopFrame);
+        data.Should().HaveCount(11);
+        SpeakExternal(chip, data);
+        chip.Clock(TicksPerFrame + Tms5220.TicksPerSample);
+        chip.GetCoefficient(5).Should().Be(44, "the voiced frame's K5 code 8 is 0.08533");
+        chip.Clock(TicksPerFrame);
+        chip.CurrentPitch.Should().Be(0);
+        chip.GetCoefficient(4).Should().Be(117, "K4 code 8 is 0.22843");
+        for (int k = 5; k <= 10; k++)
+        {
+            chip.GetCoefficient(k).Should().Be(0, "an unvoiced frame zeroes K5-K10");
+        }
+
+        chip.Clock(TicksPerFrame);
         chip.Status.Should().Be(Tms5220.BufferLow, "the stop code ended speech");
-        chip.FifoCount.Should().Be(5, "the stop code was in the fifth byte, whose last bits weren't taken");
+        chip.FifoCount.Should().Be(1, "the stop code was in the eleventh byte, whose last bits weren't taken");
     }
 
     /// <summary>
@@ -218,7 +229,7 @@ public class Tms5220Tests
         data.Should().HaveCount(9);
         SpeakExternal(chip, data);
         chip.Clock(Tms5220.TicksPerSample);
-        chip.Interrupt.Should().BeTrue("BL rose as the first frame took six bytes");
+        chip.Interrupt.Should().BeTrue("BL rose as the first frame emptied the first byte");
         chip.Read().Should().Be(Tms5220.TalkStatus | Tms5220.BufferLow);
         chip.Interrupt.Should().BeFalse("reading the status clears INT");
 
@@ -227,6 +238,9 @@ public class Tms5220Tests
         chip.Interrupt.Should().BeTrue();
         chip.IsSpeakingExternal.Should().BeFalse();
         chip.Output.Should().Be(Tms5220.RestingOutput);
+        chip.Write(0x60);
+        chip.FifoCount.Should().Be(0, "the write was a command");
+        chip.IsSpeakingExternal.Should().BeTrue();
     }
 
     /// <summary>
@@ -317,6 +331,19 @@ public class Tms5220Tests
         peak.Should().BeGreaterThan(64, "it speaks aloud");
         clipped.Should().BeLessThan(400, "the loudest frames clip, but not the whole phrase");
         (chip.Status & Tms5220.BufferEmpty).Should().Be(0, "the stop code, not an empty FIFO, ended it");
+    }
+
+    /// <summary>
+    ///  A Reset after a load address passes the dummy read first, so its own dummy load lands on the low nibble.
+    /// </summary>
+    [TestMethod]
+    public void ResetReadsBeforeItsDummyLoad()
+    {
+        Tms6100 memory = new([], bank: 0);
+        Tms5220 chip = new([memory]);
+        LoadAddress(chip, 0x351A);
+        chip.Write(0x70);
+        memory.Counter.Should().Be(0x3510);
     }
 
     /// <summary>

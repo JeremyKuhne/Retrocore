@@ -20,7 +20,7 @@ namespace Retrocore.Machines.Chips;
 ///   16-byte FIFO, setting BL and BE, and sends every later write to it; TS sets once nine bytes are in it, and a
 ///   Reset written meanwhile is speech data. BL is set while eight bytes or fewer are in the FIFO; BE sets as the last
 ///   bit of the last byte goes to the synthesizer, which clears TS and ends Speak External at once (§5.2, §5.4), and
-///   clears as a byte goes in (the model's reading).
+///   clears as a byte goes in (the model's reading); the frame being read as BE sets is dropped.
 ///   Reset (§6.6) halts speech, purges the FIFO, sets the read path back to the status, and gives the speech ROMs a
 ///   load address and a dummy read. <see cref="Interrupt"/> (INT, §3.3) goes active as TS falls or BL or BE rises,
 ///   and inactive when the status is read or a Reset executes.
@@ -28,31 +28,32 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   Time is counted in ticks of ROMCLK, 160 kHz at the 8 kHz sample rate: 20 ticks to a sample, 25 samples to an
 ///   interpolation period and eight periods to a 25 ms frame (§2, Table A-1). An access holds READY for its pulse
-///   (about 19 µs for a write, Appendix C Figures C-1 and C-2; 12.5 µs for a read, Figure C-3's 6-11 µs and the
-///   <i>Editor/Assembler</i> manual's 12 µs, §22.1.1) and, before that, for what is left of the last command's
-///   execution time (Appendix C's twait: 42 µs for a load address or a Speak External, 287 µs for a Speak after a
-///   load address and 56 µs without, 595 µs for a Read and Branch, 300 µs for a Reset, 80 µs for Read Byte's bits
-///   (§6.1), 10 µs after a FIFO write and 12 µs after a read), each rounded up to whole ticks.
-///   <see cref="TakeWaitTicks"/> gives the host the ticks of READY to add to the CPU's access.
+///   (18.75 µs for a write, Figures C-1 and C-2's 18 µs minimum in whole ticks; 12.5 µs for a read, Figure C-3's
+///   6-11 µs and the <i>Editor/Assembler</i> manual's 12 µs, §22.1.1) and, before that, for what is left of the last
+///   command's execution time (Appendix C's twait: 42 µs for a load address or a Speak External, 287 µs for a Speak
+///   after a load address and 56 µs without, 595 µs for a Read and Branch, 300 µs for a Reset, 80 µs for Read Byte's
+///   bits (§6.1), 10 µs after a FIFO write and 12 µs after a read), each rounded up to whole ticks and counted from
+///   the access's start. <see cref="TakeWaitTicks"/> gives the host the ticks of READY to add to the CPU's access.
 ///  </para>
 ///  <para>
 ///   The synthesis is from TI's patents, as the manual leaves it out: US 4,209,836 and 4,189,779 for the frame
 ///   decoding, the interpolation and the excitation, and US 4,209,844 for the lattice filter. A frame (§8.1, Table 3)
 ///   is energy 4 bits, repeat 1, pitch 6, K1 and K2 5 each, K3 to K7 4 each and K8 to K10 3 each, each field read most
-///   significant bit first; energy 0 is a 4-bit silent frame, energy 15 the stop code, a repeat frame keeps K1-K10,
-///   and pitch 0 (unvoiced) reads K1-K4 only and zeroes K5-K10. The codes decode through the manual's coding table
-///   (§8.1, page 27), K in 512ths. New data is read at the start of interpolation count 0 (IC0) and becomes the target
-///   that IC1 to IC7 step toward by an eighth, an eighth, an eighth, a quarter, a quarter, a half and a half of the
-///   distance left, and IC0 reaches (patent 4,209,836 Table IV; 4,189,779 column 14). A frame that changes between
-///   voiced and unvoiced, or that has energy after a silent frame, holds the old values through IC7 and jumps at IC0
-///   (4,189,779 columns 19 and 23). The voiced excitation is the chirp (4,209,836 Table VIII) addressed by a counter
-///   that steps each sample and starts over after the pitch period; the unvoiced excitation is plus or minus a half
-///   of full scale with a random sign (4,209,836 column 25). The excitation, in a 14-bit word with the chirp in its
-///   top eight bits, is scaled by the energy and goes through the ten-stage lattice of 4,209,844 Table I:
-///   Yn = Yn+1 - Kn·bn and bn+1 = bn + Kn·Yn, with b1 = Y1 the output. Products are truncated and their lowest bit
-///   forced to 1 (4,189,779 column 23). The output's top ten bits go to the DAC, clipped to 8 bits (§8.2, Table 4);
-///   with no speech it rests at -1 (§8.3). A Speak starts speech at the next frame boundary, and the frame after a
-///   stop code ends it there, when TS clears (§6.4).
+///   significant bit first; energy 0 is a 4-bit silent frame, energy 15 the stop code, a repeat frame keeps K1-K10, and
+///   pitch 0 (unvoiced) reads K1-K4 only and zeroes K5-K10. The codes decode through the manual's coding table (page
+///   27), K in 512ths. New data is read at the start of interpolation count 0 (IC0) and becomes the target that IC1 to
+///   IC7 step toward by an eighth, an eighth, an eighth, a quarter, a quarter, a half and a half of the distance left,
+///   and IC0 reaches (patent 4,209,836 Table IV; 4,189,779 column 14). A frame that changes between voiced and
+///   unvoiced, or that has energy after a silent frame, holds the old values through IC7 and jumps at IC0 (4,189,779
+///   columns 19 and 23). The voiced excitation is the chirp (4,209,836 Table VIII) addressed by a counter that steps
+///   each sample and starts over after the pitch period; the unvoiced excitation is plus or minus a half of full scale
+///   with a random sign (4,209,836 column 25). The excitation, in a 14-bit word with the chirp in its top eight bits,
+///   is scaled by the energy and goes through the ten-stage lattice of 4,209,844 Table I:
+///   Yn = Yn+1 - Kn·bn and bn+1 = bn + Kn·Yn, with b1 = Y1 the output, which goes back to the multiplier as its top
+///   ten bits (4,209,836's Y latch).
+///   Products are truncated and their lowest bit forced to 1 (4,189,779 column 23). The output's top ten bits go to the
+///   DAC, clipped to 8 bits (§8.2, Table 4); with no speech it rests at -1 (§8.3). A Speak starts speech at the next
+///   frame boundary, and the frame after a stop code ends it there, when TS clears (§6.4).
 ///  </para>
 ///  <para>
 ///   Bits leave each FIFO byte least significant first (§5.2): the <i>Editor/Assembler</i> manual's HELLO (§22.2.2)
@@ -396,6 +397,7 @@ public sealed partial class Tms5220
 
     private int Reset()
     {
+        DummyReadIfPending();
         Halt();
         PurgeFifo();
         LoadDummyAddress();

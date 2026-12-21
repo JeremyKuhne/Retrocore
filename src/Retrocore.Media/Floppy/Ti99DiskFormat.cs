@@ -12,9 +12,9 @@ namespace Retrocore.Media.Floppy;
 ///  <para>
 ///   The TI disk controller writes single density (FM), 9 sectors of 256 bytes a track, numbered 0-8, on 40 tracks a
 ///   side, or 35 on some disks (<i>Software Specification for the 99/4 Disk Peripheral</i> V2.0, §6; PHP1240 Disk
-///   Memory System manual). TI numbers a disk's sectors as if it were linear: sector 0 is track 0's sector 0 and
-///   sector 359 track 39's sector 8 (§6), and a second side's go on from the last track inward, sector 360 on side 1's
-///   last track and sector 719 on its first (PHP1240 manual). The image holds them in that order: 92,160 bytes for a
+///   Memory System manual). TI numbers a disk's sectors as if it were linear: sector 0 is track 0's sector 0 and sector
+///   359 track 39's sector 8 (§6), and a second side's go on outward from its last track, sector 360 on side 1's last
+///   track and sector 719 on its first (PHP1240 manual). The image holds them in that order: 92,160 bytes for a
 ///   single-sided disk of 40 tracks, 184,320 for a double-sided one, and 80,640 and 161,280 for 35 tracks.
 ///  </para>
 ///  <para>

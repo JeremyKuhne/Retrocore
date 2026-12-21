@@ -33,7 +33,7 @@ internal sealed class Ti99RecordingPort : ITi99IoPort
     public long Advanced { get; private set; }
 
     /// <summary>
-    ///  Gets or sets the clocks the port holds READY low for in its next cycle.
+    ///  Gets or sets the clocks the next <see cref="TakeReadyClocks"/> gives, as if the port had held READY low.
     /// </summary>
     public long ReadyClocks { get; set; }
 

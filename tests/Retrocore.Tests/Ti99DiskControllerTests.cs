@@ -80,7 +80,7 @@ public class Ti99DiskControllerTests
         card.ReadMemory(0x5FF4).Should().Be(0xFC);
         card.PeekMemory(0x5FF2).Should().Be(0xF5);
 
-        card.ReadMemory(0x5FF3).Should().BeNull("A15 gates the 1771's select");
+        card.ReadMemory(0x5FF3).Should().BeNull("A15 gates the 1771's read enable");
         card.ReadMemory(0x5FFA).Should().BeNull("a read in the write half enables nothing");
         card.WriteMemory(0x5FF2, 0x00);
         card.WriteMemory(0x5FFB, 0x00);

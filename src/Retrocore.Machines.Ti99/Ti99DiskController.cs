@@ -24,11 +24,11 @@ namespace Retrocore.Machines.Ti99;
 ///   </item>
 ///   <item>
 ///    <description>
-///     The 1771 answers even bytes only (A15 gates its select, §12.2.2), A13 and A14 on its A1 and A0. Its read and
-///     write enables come from a decoder of WE and A12 (sheet 1, U24), so it is read at <c>&gt;5FF0</c>-<c>&gt;5FF6</c>
-///     (status, track, sector, data) and written at <c>&gt;5FF8</c>-<c>&gt;5FFE</c> (command, track, sector, data);
-///     the other half selects nothing in it. Its data lines are inverted (FD1771 manual, DAL0-DAL7) and wired D0 to
-///     DAL7 (sheet 1), so the processor reads and writes each register's complement.
+///     The 1771 answers even bytes only (A15 gates its read and write enables, §12.2.2), A13 and A14 on its A1 and A0.
+///     Its read and write enables come from a decoder of WE and A12 (sheet 1, U24), so it is read at
+///     <c>&gt;5FF0</c>-<c>&gt;5FF6</c> (status, track, sector, data) and written at <c>&gt;5FF8</c>-<c>&gt;5FFE</c>
+///     (command, track, sector, data); the other half selects nothing in it. Its data lines are inverted (FD1771
+///     manual, DAL0-DAL7) and wired D0 to DAL7 (sheet 1), so the processor reads and writes each register's complement.
 ///    </description>
 ///   </item>
 ///   <item>

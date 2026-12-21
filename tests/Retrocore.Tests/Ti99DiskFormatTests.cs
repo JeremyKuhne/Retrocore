@@ -8,8 +8,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  TI-99/4A sector dumps (<see cref="Ti99DiskFormat"/>): the sectors in TI's linear numbering, track 0 sector 0
-///  first, and a second side's from its last track inward (disk peripheral software specification §6; PHP1240 manual).
+///  TI-99/4A sector dumps (<see cref="Ti99DiskFormat"/>): the sectors in TI's linear numbering, track 0 sector 0 first,
+///  and a second side's outward from its last track (disk peripheral software specification §6; PHP1240 manual).
 /// </summary>
 [TestClass]
 public class Ti99DiskFormatTests
@@ -31,8 +31,8 @@ public class Ti99DiskFormatTests
     private static int Number(FloppySector sector) => (sector.Data[0] << 8) | sector.Data[1];
 
     /// <summary>
-    ///  A double-sided image's sectors 0-359 are side 0's from track 0 out, and 360-719 side 1's from track 39 in:
-    ///  sector 360 on side 1's last track and 719 on its first, each ID naming the cylinder, the side and 0-8.
+    ///  A double-sided image's sectors 0-359 are side 0's from track 0 inward, and 360-719 side 1's from track 39
+    ///  outward: sector 360 on side 1's last track and 719 on its first, each ID naming the cylinder, the side and 0-8.
     /// </summary>
     [TestMethod]
     public void SectorsAreInTisNumbering()

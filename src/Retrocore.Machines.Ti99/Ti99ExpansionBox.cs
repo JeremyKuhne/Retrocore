@@ -144,7 +144,21 @@ public sealed class Ti99ExpansionBox : ITi99IoPort
     }
 
     /// <inheritdoc/>
-    public bool Interrupt => _cards.Any(card => card.Interrupt);
+    public bool Interrupt
+    {
+        get
+        {
+            foreach (Ti99PeripheralCard card in _cards)
+            {
+                if (card.Interrupt)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     /// <inheritdoc/>
     public long TakeReadyClocks()

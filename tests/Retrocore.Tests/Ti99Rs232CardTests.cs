@@ -83,9 +83,15 @@ public class Ti99Rs232CardTests
         card.IsParallelInput.Should().BeTrue();
         card.ReadCru(Bit + 1).Should().BeTrue("the direction's sense");
         card.ReadMemory(0x5000).Should().Be(0xFF);
+        card.WriteMemory(0x5000, 0x5A);
+        card.ParallelData.Should().Be(0x5A, "a write latches whatever the direction");
+        card.WriteCru(Bit + 1, value: false);
+        card.ReadMemory(0x5000).Should().Be(0x5A, "the latch drives the port again as an output");
 
         card.WriteCru(Bit, value: false);
         card.ReadMemory(0x5000).Should().BeNull();
+        card.WriteMemory(0x5000, 0x11);
+        card.ParallelData.Should().Be(0x5A, "the port isn't there while the DSR is off");
         Action wrong = () => _ = new Ti99Rs232Card(new byte[0x2000]);
         wrong.Should().Throw<ArgumentException>();
     }
@@ -109,7 +115,9 @@ public class Ti99Rs232CardTests
         card.ReadCru(Bit + 0).Should().BeFalse("input bit 0 is spare, grounded");
         card.ReadCru(Bit + 2).Should().BeTrue("HANDSHAKE IN is open");
         card.ReadCru(Bit + 3).Should().BeTrue("so is the spare input");
-        card.ReadCru(Bit + 0x7F).Should().BeNull("nothing is at the block's last bit");
+        card.ReadCru(Bit + 8).Should().BeNull("the model answers the card's own bits at 0-7 only");
+        card.ReadCru(Bit + 0x1F).Should().BeNull();
+        card.ReadCru(Bit + 0x7F).Should().BeNull("the model answers nothing at the block's last bit");
         card.ReadCru(Bit + 0x80).Should().BeNull("the next block is another card's");
     }
 
@@ -174,6 +182,25 @@ public class Ti99Rs232CardTests
     }
 
     /// <summary>
+    ///  Attaching a box brings its INTA to EXTINT at once, and taking it off clears EXTINT [4 §3.3].
+    /// </summary>
+    [TestMethod]
+    public void AttachingTheBoxBringsItsInta()
+    {
+        Ti99Machine machine = new(
+            new Ti99Roms(new byte[Ti99Bus.RomSize], new byte[Ti99Roms.ConsoleGroms * Tmc0430.Size]));
+
+        Ti99Rs232Card card = new(Rom());
+        SetUp(card, FirstUart);
+        card.WriteCru(FirstUart + 19, value: true);
+        card.Interrupt.Should().BeTrue();
+        machine.Attach(new Ti99ExpansionBox(card));
+        machine.Console.ExternalInterrupt.Should().BeTrue();
+        machine.Attach(box: null);
+        machine.Console.ExternalInterrupt.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  Power-on, the console's only reset, clears the card's output bits, as RESET clears their latch (sheet 1, U12),
     ///  and resets both 9902s with DSCH clear [4 §5.10.1].
     /// </summary>
@@ -194,7 +221,10 @@ public class Ti99Rs232CardTests
             card.WriteCru((ushort)(bit + output), value: true);
         }
 
+        card.WriteMemory(0x5000, 0x77);
+        card.ParallelData.Should().Be(0x77);
         card.PowerOn();
+        card.ParallelData.Should().Be(0, "power-on clears the parallel port's latch");
         card.IsDsrSelected.Should().BeFalse();
         card.IsParallelInput.Should().BeFalse();
         card.ParallelStrobe.Should().BeFalse();

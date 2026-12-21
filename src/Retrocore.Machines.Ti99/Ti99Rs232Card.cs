@@ -17,7 +17,9 @@ namespace Retrocore.Machines.Ti99;
 ///   direction, 2 HANDSHAKE IN, 3 the spare input, 4 the flag, 5 and 6 the CTS outputs' sense and 7 the LED's. Input
 ///   bit 0 is spare, grounded at the input selector (U13, sheet 1), and reads 0. HANDSHAKE IN and the spare input
 ///   come straight from the parallel port's connector, so with nothing on it they read 1, as a TTL input left open
-///   does (the model's reading).
+///   does (the model's reading). On sheet 1 the card's bit latch (U12) and input selector (U13) take only A12-A14,
+///   so its bits 0-7 may repeat through the space its PLA (U7) gives them; U7's contents aren't given, and the model
+///   answers the card's own bits at 0-7 only, with nothing from bit 8 to <c>&gt;1F</c> (the model's reading).
 ///  </para>
 ///  <para>
 ///   The 4 KB DSR ROM answers in the lower half of the DSR space, <c>&gt;4000</c>-<c>&gt;4FFF</c> (§5.9), and the

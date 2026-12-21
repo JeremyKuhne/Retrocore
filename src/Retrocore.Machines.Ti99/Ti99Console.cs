@@ -160,9 +160,13 @@ public sealed class Ti99Console
     public StepStop Step()
     {
         // A peripheral's INTA holds EXTINT low.
-        if (Bus.IoPort is { } port && port.Interrupt != _externalInterrupt)
+        if (Bus.IoPort is { } port)
         {
-            ExternalInterrupt = port.Interrupt;
+            bool interrupt = port.Interrupt;
+            if (interrupt != _externalInterrupt)
+            {
+                ExternalInterrupt = interrupt;
+            }
         }
 
         UpdateInterrupts();

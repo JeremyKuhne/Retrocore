@@ -133,8 +133,8 @@ scratchpad, or with the 32K card (a launch's `memoryExpansion`) at `>A000`-`>FFF
 is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK) put TI's disk controller
 card in the box with drives DSK1-DSK3, given MAME's `ti99_fdc` DSR set in `romDirectory` or its `ti99_fdc` or
 `ti99_4a` folder. A launch's `rs232Card` puts TI's RS232 card in the box, given MAME's `ti99_rs232` DSR ROM
-(`rs232pio_dsr.u1`) in the same places: its serial ports RS232/1 and RS232/2 send to the file Record names in Retro
-Devices.
+(`rs232pio_dsr.u1`) in `romDirectory` or its `ti99_rs232` or `ti99_4a` folder: its serial ports RS232/1 and RS232/2
+send to the file Record names in Retro Devices and take typed text.
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
 `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
 whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose

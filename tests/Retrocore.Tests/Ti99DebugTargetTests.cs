@@ -496,8 +496,9 @@ public class Ti99DebugTargetTests
 
     /// <summary>
     ///  A launch's <c>rs232Card</c> puts the RS232 card in the expansion box with its DSR ROM from MAME's
-    ///  <c>ti99_rs232</c> set, which may be in the console's folder or its <c>ti99_rs232</c> folder; its serial ports
-    ///  are the devices RS232/1 and RS232/2, and without the set the launch is refused.
+    ///  <c>ti99_rs232</c> set, which may be in its <c>ti99_rs232</c> folder or the <c>ti99_4a</c> folder with the
+    ///  console's dumps; its serial ports are the devices RS232/1 and RS232/2, and a ROM of the wrong size or none is
+    ///  refused.
     /// </summary>
     [TestMethod]
     public void TheRs232CardBringsItsPorts()
@@ -507,7 +508,7 @@ public class Ti99DebugTargetTests
         {
             string set = Directory.CreateDirectory(Path.Join(folder, "ti99_rs232")).FullName;
             byte[] dsr = new byte[Ti99Rs232Card.DsrRomSize];
-            dsr[0] = 0xAA;
+            dsr[0] = 0xAA; // a marker to find the ROM by
             File.WriteAllBytes(Path.Join(set, "rs232pio_dsr.u1"), dsr);
 
             using Ti99DebugTarget target = Ti99DebugTarget.Launch(new JsonObject

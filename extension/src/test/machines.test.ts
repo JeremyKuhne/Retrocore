@@ -62,7 +62,10 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Xerox Alto II", "TI-99/4A"
     ]);
     assert.deepEqual(machineById("ti99-4a")?.configuration, { machine: "ti99-4a" });
-    assert.equal(machineById("ti99-4a")?.programs, false, "a program loads into the scratchpad only, until the memory expansion");
+    assert.equal(
+        machineById("ti99-4a")?.programs,
+        false,
+        "Start Machine doesn't offer the memory expansion, so a program loads into the scratchpad only");
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });

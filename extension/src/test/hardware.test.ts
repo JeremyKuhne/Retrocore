@@ -160,6 +160,16 @@ test("the Model 100 and Tandy 102 restore saved media only for the same TPDD sel
     }
 });
 
+test("the TI-99/4A restores a saved machine only with the same memory expansion choice", () => {
+    const bare = { machine: "ti99-4a" };
+    const expanded = { ...bare, memoryExpansion: true };
+    const saved = { fingerprint: fingerprint(expanded), configuration: { media: {} } };
+    assert.deepEqual(restorable(saved, expanded), saved.configuration);
+    assert.equal(restorable(saved, bare), undefined, "taking the expansion away starts afresh");
+    const plain = { fingerprint: fingerprint(bare), configuration: { media: {} } };
+    assert.equal(restorable(plain, expanded), undefined, "adding the expansion starts afresh");
+});
+
 test("a saved machine's changes are what differs from the launch's own machine", () => {
     const base = { cards: { "0": "languageCard", "4": "empty", "6": "diskII16" }, media: { disk1: null, disk2: null } };
     const saved = {

@@ -385,7 +385,7 @@ internal sealed class RetrocoreProject
             {
                 "alto" => "its programs are its emulator's instructions and microcode, which a project doesn't build",
                 "ti99-4a" =>
-                    "a program loads only into the scratchpad its ROM uses, until the memory expansion",
+                    "projects don't build for the TMS 9900 yet",
                 _ => "the SDK has no environment for it"
             };
 

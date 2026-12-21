@@ -62,6 +62,10 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Xerox Alto II", "TI-99/4A"
     ]);
     assert.deepEqual(machineById("ti99-4a")?.configuration, { machine: "ti99-4a" });
+    assert.deepEqual(
+        machineById("ti99-4a")?.choices.map(choice => [choice.option, choice.default]),
+        [["memoryExpansion", false], ["diskController", false], ["rs232Card", false], ["sound", "speaker"]],
+        "the expansion box's cards are off and sound on unless chosen otherwise");
     assert.equal(
         machineById("ti99-4a")?.programs,
         false,

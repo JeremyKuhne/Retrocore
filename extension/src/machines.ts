@@ -468,7 +468,8 @@ const colecoSound: MachineChoice = {
     default: "speaker"
 };
 
-// The TI-99/4A's choices: the expansion box with its 32K memory expansion and its disk controller, and its sound.
+// The TI-99/4A's choices: the expansion box with its 32K memory expansion, its disk controller and its RS232
+// card, and its sound.
 const ti99Expansion: MachineChoice = {
     option: "memoryExpansion",
     label: "Memory expansion",
@@ -491,6 +492,20 @@ const ti99DiskController: MachineChoice = {
         {
             label: "Disk controller",
             detail: "The expansion box's card with drives DSK1-DSK3, from MAME's ti99_fdc DSR ROM",
+            value: true
+        }
+    ],
+    default: false
+};
+
+const ti99Rs232: MachineChoice = {
+    option: "rs232Card",
+    label: "RS232 card",
+    values: [
+        { label: "None", detail: "No serial ports", value: false },
+        {
+            label: "RS232 card",
+            detail: "The expansion box's card with serial ports RS232/1 and RS232/2, from MAME's ti99_rs232 DSR ROM",
             value: true
         }
     ],
@@ -1279,7 +1294,7 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         programs: false,
-        choices: [ti99Expansion, ti99DiskController, ti99Sound]
+        choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Sound]
     }
 ];
 

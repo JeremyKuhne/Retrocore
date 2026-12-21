@@ -53,7 +53,8 @@ public class Ti99DebugTargetTests
                 "sound",
                 "keyboard",
                 "cartridgeRam",
-                "disks");
+                "disks",
+                "rs232");
 
             target.Hardware()[2].Value.Should().Be("none");
             target.Hardware()[3].Value.Should().Be("none");
@@ -486,6 +487,64 @@ public class Ti99DebugTargetTests
             });
 
             missing.Should().Throw<ArgumentException>().WithMessage("*fdc_dsr.u27 is missing*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>rs232Card</c> puts the RS232 card in the expansion box with its DSR ROM from MAME's
+    ///  <c>ti99_rs232</c> set, which may be in <c>romDirectory</c>, its <c>ti99_rs232</c> folder or the
+    ///  <c>ti99_4a</c> folder with the console's dumps; its serial ports are the devices RS232/1 and RS232/2, and a
+    ///  ROM of the wrong size or none is refused.
+    /// </summary>
+    [TestMethod]
+    public void TheRs232CardBringsItsPorts()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            string set = Directory.CreateDirectory(Path.Join(folder, "ti99_rs232")).FullName;
+            byte[] dsr = new byte[Ti99Rs232Card.DsrRomSize];
+            dsr[0] = 0xAA; // a marker to find the ROM by
+            File.WriteAllBytes(Path.Join(set, "rs232pio_dsr.u1"), dsr);
+
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["rs232Card"] = true
+            });
+
+            target.InstalledDevices.Select(device => device.Id).Should().Equal("cs1", "cs2", "rs232-1", "rs232-2");
+            target.Hardware()[10].Value.Should().Be("RS232/1, RS232/2");
+            target.Hardware()[10].Devices.Should().Equal("rs232-1", "rs232-2");
+            target.Hardware()[9].Value.Should().Be("none", "no disk controller was asked for");
+
+            File.Move(Path.Join(set, "rs232pio_dsr.u1"), Path.Join(folder, "ti99_4a", "rs232pio_dsr.u1"));
+            Ti99DebugTarget.LoadRs232Dsr(folder)[0].Should().Be(0xAA, "the set may sit with the console's dumps");
+            File.WriteAllBytes(Path.Join(folder, "ti99_4a", "rs232pio_dsr.u1"), new byte[0x2000]);
+            Action wrongSize = () => Ti99DebugTarget.LoadRs232Dsr(folder);
+            wrongSize.Should().Throw<ArgumentException>().WithMessage("*8192 bytes*");
+            File.Delete(Path.Join(folder, "ti99_4a", "rs232pio_dsr.u1"));
+            Action missing = () => Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["rs232Card"] = true
+            });
+
+            missing.Should().Throw<ArgumentException>().WithMessage("*rs232pio_dsr.u1 is missing*");
+
+            using Ti99DebugTarget bare = Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off"
+            });
+
+            bare.Hardware()[10].Value.Should().Be("none");
+            bare.Hardware()[10].Devices.Should().BeEmpty();
         }
         finally
         {

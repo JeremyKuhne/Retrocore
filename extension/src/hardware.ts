@@ -135,7 +135,8 @@ const fingerprintedOptions = [
 const addedHardwareOptions = [
     "roms", "cartridge", "cartridgeUltimax", "cartridgeGroms", "gime", "serialCable", "serialBaud", "rs232Pak", "multiPak",
     "rightCartridge", "basicCartridge", "superGameModule", "rollerController", "dataPack1", "dataPack2",
-    "memoryExpander", "tpdd", "profileSize", "profile", "floppyDrive", "memoryExpansion"
+    "memoryExpander", "tpdd", "profileSize", "profile", "floppyDrive", "memoryExpansion",
+    "rs232Card"
 ] as const;
 
 /**

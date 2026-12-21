@@ -103,7 +103,8 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
-    // The TI-99/4A's expansion box with its 32K memory expansion and its disk controller, and its sound.
+    // The TI-99/4A's expansion box with its 32K memory expansion, its disk controller and its RS232 card, and its
+    // sound.
     private static readonly MachineChoice s_ti99Expansion = new("memoryExpansion", "Memory expansion",
     [
         new("None", Value: false, "The console's own 256-byte scratchpad"),
@@ -117,6 +118,15 @@ internal static class MachineCatalog
             "Disk controller",
             Value: true,
             "The expansion box's card with drives DSK1-DSK3, from MAME's ti99_fdc DSR ROM"),
+    ], Default: false);
+
+    private static readonly MachineChoice s_ti99Rs232 = new("rs232Card", "RS232 card",
+    [
+        new("None", Value: false, "No serial ports"),
+        new(
+            "RS232 card",
+            Value: true,
+            "The expansion box's card with serial ports RS232/1 and RS232/2, from MAME's ti99_rs232 DSR ROM"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Sound = new("sound", "Sound",
@@ -453,7 +463,7 @@ internal static class MachineCatalog
             Options(("machine", "alto")), []),
         new("ti99-4a", "TI-99/4A",
             "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
-            Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99DiskController, s_ti99Sound]),
+            Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];

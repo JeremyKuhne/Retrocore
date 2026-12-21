@@ -182,7 +182,8 @@ public class Ti99Rs232CardTests
     }
 
     /// <summary>
-    ///  Attaching a box brings its INTA to EXTINT at once, and taking it off clears EXTINT [4 §3.3].
+    ///  Attaching a box brings its INTA to EXTINT at once and its RS232 ports to the devices, and taking it off clears
+    ///  EXTINT and takes the ports away [4 §3.3].
     /// </summary>
     [TestMethod]
     public void AttachingTheBoxBringsItsInta()
@@ -196,8 +197,12 @@ public class Ti99Rs232CardTests
         card.Interrupt.Should().BeTrue();
         machine.Attach(new Ti99ExpansionBox(card));
         machine.Console.ExternalInterrupt.Should().BeTrue();
+        machine.Rs232Cards.Should().Equal(card);
+        machine.Devices.Select(device => device.Id).Should().Equal("cs1", "cs2", "rs232-1", "rs232-2");
         machine.Attach(box: null);
         machine.Console.ExternalInterrupt.Should().BeFalse();
+        machine.Rs232Cards.Should().BeEmpty();
+        machine.Devices.Select(device => device.Id).Should().Equal("cs1", "cs2");
     }
 
     /// <summary>

@@ -111,13 +111,25 @@ public sealed class Ti99Machine
         // The box's INTA goes with it.
         Console.ExternalInterrupt = box?.Interrupt ?? false;
         DiskController = box?.Cards.OfType<Ti99DiskController>().FirstOrDefault();
-        Devices = [Cs1Drive, Cs2Drive, .. DiskController?.Drives ?? []];
+        Rs232Cards = box?.Cards.OfType<Ti99Rs232Card>().ToArray() ?? [];
+        Devices =
+        [
+            Cs1Drive,
+            Cs2Drive,
+            .. DiskController?.Drives ?? [],
+            .. Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device)
+        ];
     }
 
     /// <summary>
     ///  Gets the expansion box's disk controller card, or null for none.
     /// </summary>
     public Ti99DiskController? DiskController { get; private set; }
+
+    /// <summary>
+    ///  Gets the expansion box's RS232 cards in slot order, or none.
+    /// </summary>
+    public IReadOnlyList<Ti99Rs232Card> Rs232Cards { get; private set; } = [];
 
     /// <summary>
     ///  Gets CS1's cassette recorder.
@@ -131,8 +143,8 @@ public sealed class Ti99Machine
 
     /// <summary>
     ///  Gets the devices: the cassette recorders, CS1 and CS2, then the disk controller's drives, DSK1 first, when the
-    ///  expansion box has the card. The cartridge is <see cref="Insert"/>'s, and the expansion box
-    ///  <see cref="Attach"/>'s.
+    ///  expansion box has the card, then the RS232 cards' serial ports, by the cards' slots. The cartridge is
+    ///  <see cref="Insert"/>'s, and the expansion box <see cref="Attach"/>'s.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; private set; }
 

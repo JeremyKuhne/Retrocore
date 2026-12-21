@@ -99,8 +99,8 @@ public sealed class Ti99Machine
 
     /// <summary>
     ///  Connects the Peripheral Expansion System to the I/O port, or takes it off. The box is connected with the power
-    ///  off, so the caller follows this with <see cref="PowerOn"/>, whose RESET runs the console's search of the cards'
-    ///  DSRs; a machine not yet run needs none.
+    ///  off, so the caller follows this with <see cref="PowerOn"/>, after whose RESET the console ROM searches the
+    ///  cards' DSRs; a machine not yet run needs none.
     /// </summary>
     /// <param name="box">The box, or null to leave the port empty.</param>
     public void Attach(Ti99ExpansionBox? box)
@@ -166,8 +166,8 @@ public sealed class Ti99Machine
     ///  Switches the console off and on, as far as this model goes: RESET reaches the processor, the TMS 9901 and the
     ///  video display processor, the scratchpad is cleared, the sound chip silenced, a paged cartridge back in its
     ///  first bank and the expansion box's cards take it (<see cref="Ti99ExpansionBox.PowerOn"/>). The console has no
-    ///  reset button. The video display processor's memory, the GROMs' addresses, the
-    ///  tone periods and a pending LOAD are left as they were.
+    ///  reset button. The video display processor's memory, the GROMs' addresses, the tone periods and a pending LOAD
+    ///  are left as they were.
     /// </summary>
     public void PowerOn()
     {
@@ -266,11 +266,17 @@ public sealed class Ti99Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The cartridge's space is ROM only as far as its ROM's image reaches, and RAM where Mini Memory's RAM is.
+    ///   The cartridge's space is ROM only as far as its ROM's image reaches, and RAM where Mini Memory's RAM is; the
+    ///   DSR space is ROM only as far as the selected card's DSR ROM reaches.
     ///  </para>
     /// </remarks>
     MemoryKind IMemoryInspection.KindAt(uint address)
     {
+        if (Ti99Bus.AreaAt((ushort)address) is Ti99MemoryArea.Dsr)
+        {
+            return ExpansionBox?.PeekMemory((ushort)address) is null ? MemoryKind.None : MemoryKind.Rom;
+        }
+
         if (Ti99Bus.AreaAt((ushort)address) is not Ti99MemoryArea.Cartridge)
         {
             return Kind(Ti99Bus.AreaAt((ushort)address));
@@ -332,10 +338,10 @@ public sealed class Ti99Machine
         address is >= 0x7000 and <= 0x7FFF && Cartridge is { Ram.IsEmpty: false };
 
     // The memory expansion's space is RAM when the box has the card. The DSR space is ROM while a card's DSR is
-    // selected, and the rest of the I/O port's space, the speech module's included, is unknown. The cartridge's is
-    // ROM when a cartridge with ROM is in, in either bank of the paged board, whose peek reads it, and none
-    // otherwise; Mini Memory's RAM in it is KindAt's. The sound chip, the video display processor and the GROMs are
-    // the console's devices.
+    // selected (KindAt narrows it to the ROM's image), and the rest of the I/O port's space, the speech module's
+    // included, is unknown. The cartridge's is ROM when a cartridge with ROM is in, in either bank of the paged board,
+    // whose peek reads it, and none otherwise; Mini Memory's RAM in it is KindAt's. The sound chip, the video display
+    // processor and the GROMs are the console's devices.
     private MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
         Ti99MemoryArea.Cartridge => Cartridge is { } cartridge && (!cartridge.Rom.IsEmpty || !cartridge.Rom2.IsEmpty)

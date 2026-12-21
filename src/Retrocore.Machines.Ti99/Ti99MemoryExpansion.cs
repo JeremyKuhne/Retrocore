@@ -16,9 +16,9 @@ namespace Retrocore.Machines.Ti99;
 ///   segments in address order: <c>&gt;2000</c>-<c>&gt;3FFF</c> first, then <c>&gt;A000</c>-<c>&gt;FFFF</c>.
 ///  </para>
 ///  <para>
-///   The card doesn't take the system RESET (§8.2), and the expansion box has its own power switch, so the console's
-///   power-on leaves it as it was. This model's reading: it starts as zeros, where a dynamic RAM's contents at power-up
-///   are whatever its cells settle to.
+///   The card doesn't take the system RESET (§8.2), so the console's power-on leaves it as it was. This model's
+///   readings: it starts as zeros, where a dynamic RAM's contents at power-up are whatever its cells settle to, and
+///   it keeps them over the console's power cycle, as the box is powered on its own.
 ///  </para>
 /// </remarks>
 public sealed class Ti99MemoryExpansion : Ti99PeripheralCard
@@ -68,7 +68,7 @@ public sealed class Ti99MemoryExpansion : Ti99PeripheralCard
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The RAM is kept: the card has no reset and the box its own power.
+    ///   The RAM is kept: the card takes no RESET.
     ///  </para>
     /// </remarks>
     public override void PowerOn()

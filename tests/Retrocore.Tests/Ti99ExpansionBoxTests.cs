@@ -100,6 +100,7 @@ public class Ti99ExpansionBoxTests
         box.ReadMemory(0x5000).Should().BeNull(because: "the image is 4 KB");
         host.Peek(0x4000).Should().Be(0xAA);
         inspection.KindAt(0x4000).Should().Be(MemoryKind.Rom);
+        inspection.KindAt(0x5000).Should().Be(MemoryKind.None, "past the image");
 
         machine.Console.Bus.ReadCru(0x0885).Should().BeTrue("the card's bit 5");
         box.ReadCru(0x0884).Should().BeNull();
@@ -120,7 +121,7 @@ public class Ti99ExpansionBoxTests
     ///  else; a debugger peeks and pokes it, and the console's power-on leaves it as it was.
     /// </summary>
     [TestMethod]
-    public void TheMemoryExpansionIsTwoBlocksOf32K()
+    public void TheMemoryExpansionIs8KAnd24K()
     {
         Ti99Machine machine = Machine(0x10FF);
         Ti99MemoryExpansion memory = new();
@@ -157,7 +158,7 @@ public class Ti99ExpansionBoxTests
         memory.Ram.Span[0x2000].Should().Be(0x5A);
 
         machine.PowerOn();
-        memory.Ram.Span[0x2000].Should().Be(0x5A, "the card has no reset and the box its own power");
+        memory.Ram.Span[0x2000].Should().Be(0x5A, "the card takes no RESET");
 
         machine.Attach(box: null);
         inspection.CanPoke(0xA000).Should().BeFalse();

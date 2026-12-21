@@ -33,6 +33,12 @@ public sealed partial class M6809Processor<TBus> : ICpuDebugView
             "DP" => r.DP,
             "CC" => r.CC,
             "PC" => r.PC,
+            "E" when IsHD6309 => r.E,
+            "F" when IsHD6309 => r.F,
+            "W" when IsHD6309 => r.W,
+            "Q" when IsHD6309 => r.Q,
+            "V" when IsHD6309 => r.V,
+            "MD" when IsHD6309 => r.MD,
             _ => null
         };
 
@@ -44,13 +50,18 @@ public sealed partial class M6809Processor<TBus> : ICpuDebugView
     bool ICpuDebugView.TrySetRegister(string name, uint value)
     {
         string register = name.ToUpperInvariant();
-        if (register is not ("A" or "B" or "D" or "X" or "Y" or "U" or "S" or "DP" or "CC" or "PC"))
+        uint maximum = register switch
         {
-            return false;
-        }
+            "A" or "B" or "DP" or "CC" => byte.MaxValue,
+            "D" or "X" or "Y" or "U" or "S" or "PC" => ushort.MaxValue,
+            "E" or "F" or "MD" when IsHD6309 => byte.MaxValue,
+            "W" or "V" when IsHD6309 => ushort.MaxValue,
+            "Q" when IsHD6309 => uint.MaxValue,
+            _ => 0
+        };
 
-        bool wide = register is "D" or "X" or "Y" or "U" or "S" or "PC";
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, wide ? ushort.MaxValue : (uint)byte.MaxValue);
+        if (maximum == 0) { return false; }
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, maximum);
 
         M6809Registers r = _state.Registers;
         switch (register)
@@ -81,6 +92,24 @@ public sealed partial class M6809Processor<TBus> : ICpuDebugView
                 break;
             case "CC":
                 r.CC = (byte)value;
+                break;
+            case "E":
+                r.E = (byte)value;
+                break;
+            case "F":
+                r.F = (byte)value;
+                break;
+            case "W":
+                r.W = (ushort)value;
+                break;
+            case "Q":
+                r.Q = value;
+                break;
+            case "V":
+                r.V = (ushort)value;
+                break;
+            case "MD":
+                r.MD = (byte)value;
                 break;
             default:
                 r.PC = (ushort)value;

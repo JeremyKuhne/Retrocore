@@ -1,8 +1,8 @@
 # Backlog: the 6809 and the TRS-80 Color Computer
 
 Status: **built**: the MC6809 and the Color Computer 1, 2 and 3, phases 0-7, ROM sources included, so the machine
-needs nothing external. What remains is the known gaps below. The next CPU after the Z80, and the machine built
-around it, following the path the Z80 and the Model I took.
+needs nothing external. What remains is the known gaps, the rest of the 6309 and OS-9, below. The next CPU after the
+Z80, and the machine built around it, following the path the Z80 and the Model I took.
 
 ## Why the 6809
 
@@ -36,7 +36,53 @@ also tests the shared ISA model where the 6502 and Z80 did not:
    cycles of indexed modes, `SYNC`, `CWAI`, `FIRQ`, `IRQ` and `NMI`, verified against the pinned MC6809
    functional, cycle-count and interrupt test suites ([`Fetch-M6809Tests.ps1`](../../tools/Fetch-M6809Tests.ps1))
    and focused per-cycle bus traces.
-4. **The 6309** later, as a variant set, as the 65C02 is to the 6502.
+4. **The 6309**, as a variant of the core: [below](#the-hitachi-6309).
+
+## The Hitachi 6309
+
+A CMOS 6809 that many CoCo owners fitted. In emulation mode it runs 6809 code cycle for cycle; its native mode is
+faster, and both have its extra registers and instructions.
+
+- **The core: built 2026-12-21**, as `M6809Variant.HD6309` of `M6809Processor`: E, F, W, Q, V, MD and the zero
+  register, every added instruction and indexed mode, native mode, the undefined instruction and division by zero
+  traps, and block transfers that an interrupt stops and that go on after it. No machine has it yet.
+- **Next:** its instruction set for the assembler and disassembler; the CPU as an option of the CoCo and in the
+  debugger.
+
+The instructions, flags and times are from "The 6309 Book" (Burke & Burke, 1993) and the "HD63B09EP Technical
+Reference Guide" (Chet Simpson and Alan DeKok), and what they leave out or have wrong from David Banks's
+[Undocumented 6309 Behaviours](https://github.com/hoglet67/6809Decoder/wiki/Undocumented-6309-Behaviours), tested on
+real chips. The checks:
+
+- the 6809 programs in emulation mode, and the pinned suite's two 6309 programs
+  ([`M6809ConformanceTests`](../../tests/Retrocore.Tests/M6809ConformanceTests.cs)). The 6809 functional program
+  expects the 6809's `DAA` of an A of `$80`-`$99` with C set, which real 6309s do otherwise;
+- the Book's programming card, in both modes
+  ([`HD6309CycleTests`](../../tests/Retrocore.Tests/HD6309CycleTests.cs));
+- MAME, an instruction at a time with random operands
+  ([`HD6309OracleTests`](../../tests/Retrocore.Tests/HD6309OracleTests.cs)). The test lists the times and flags in
+  which MAME differs from the documents.
+
+Where the sources differ:
+
+- **The Guide over the Book's card** for `SEXW` (4 cycles), `EIM ,X` and `TIM` extended (7, from the Guide's opcode
+  table; its other tables have the Book's 5 for `TIM`), the inherent instructions of D, E and F and `CLRW` (3, and 2 in
+  native mode), and `n,W` (5 and 2 added cycles, where the Book has 4). The card's `NEGW`, `ASRW` and `ASLW`, which the
+  Guide does not have, trap: that leaves the 330 undefined opcodes Banks counted.
+- **`SEXW`** extends W's sign into D, as the Guide has it; the Book has F's into W.
+- **Indirect modes** add three cycles to the direct mode's emulation time. The Book agrees but for `[E,R]` and `[F,R]`
+  (7, not 4) and `[n,W]` (7, not 8); the Guide has several figures too low for the pointer to be read. Native mode saves
+  nothing in them, as both documents have one figure. MAME saves a cycle in `[n16,R]`.
+- **`LDQ`** and V: Banks found it unchanged, the Book has it cleared. Here the immediate form leaves it and the others
+  clear it, as the functional program expects.
+- **`TFR` and `EXG`** from an 8-bit register to a 16-bit one copy it to both bytes, as in MAME; the Guide has `TFR A,X`
+  act as `TFR D,X`.
+- **`BITMD`** changes only Z, as the functional program expects; the Book also has it set N and clear V.
+- **CC and DP in 16-bit register arithmetic** read as CC in the low byte and DP in the high one, over zeros. MAME reads
+  0. Banks found an internal register under DP, which holds the last value a read-modify-write instruction wrote back,
+  among others, and which is not modelled.
+- **`SYNC` in native mode** right after a one-cycle instruction loses that instruction's flags on real chips, now and
+  then. That is not modelled.
 
 ## The CPU: undocumented behaviour (built 2026-11-12)
 
@@ -127,7 +173,7 @@ Known gaps in what is built:
   carrier detect (PIA 1's CA1) is not driven, as nothing in the ROMs reads it. The pak's terminal ROM is the SDK
   source `Rs232Pak.asm`, or its dump.
 
-OS-9 and the 6309 come after.
+OS-9 comes after, and the rest of [the 6309](#the-hitachi-6309).
 
 ## Tooling
 
@@ -143,8 +189,8 @@ The assembler, disassembler, debugger and extension need no new structure; a 680
 
 ## Testing
 
-- The CPU against the pinned MC6809 functional, cycle-count and interrupt suites (`tools\Fetch-M6809Tests.ps1`)
-  and Motorola Appendix F per-cycle bus traces.
+- The CPU against the pinned MC6809 functional, cycle-count and interrupt programs and the HD6309 functional and
+  interrupt programs (`tools\Fetch-M6809Tests.ps1`) and Motorola Appendix F per-cycle bus traces.
 - The machines against MAME's `coco`, `coco2b` and `coco3` with the same keystroke oracle the Model I uses
   ([`Trs80Oracle.lua`](../../tools/Trs80Oracle.lua) generalized).
 - The ROM sources pinned by digest.

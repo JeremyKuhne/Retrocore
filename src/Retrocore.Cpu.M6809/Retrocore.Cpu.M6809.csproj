@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Motorola MC6809: its instruction-set description and caller-clocked processor core. -->
+  <!-- The Motorola MC6809's instruction-set description, and a caller-clocked core for it and the Hitachi HD6309. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

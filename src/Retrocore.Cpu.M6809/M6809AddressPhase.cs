@@ -5,7 +5,7 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  Effective-address resolution phase before a memory-addressed MC6809 operation executes.
+///  Effective-address resolution phase before a memory-addressed operation executes.
 /// </summary>
 internal enum M6809AddressPhase : byte
 {
@@ -67,5 +67,11 @@ internal enum M6809AddressPhase : byte
     /// <summary>
     ///  Spend the single internal cycle after reading an indirect pointer.
     /// </summary>
-    IndirectDelay
+    IndirectDelay,
+
+    /// <summary>
+    ///  Fetch the byte an HD6309 instruction has before its address: the mask of <c>OIM</c>, <c>AIM</c>, <c>EIM</c>
+    ///  and <c>TIM</c>, or the bit instructions' postbyte.
+    /// </summary>
+    LeadingOperand
 }

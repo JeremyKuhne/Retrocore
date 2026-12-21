@@ -5,11 +5,16 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  Complete internal MC6809 state, excluding the external bus, stored as a flat value type for allocation-free
-///  snapshots.
+///  Complete internal MC6809 or HD6309 state, excluding the external bus, stored as a flat value type for
+///  allocation-free snapshots.
 /// </summary>
 internal struct M6809ExecutionState
 {
+    /// <summary>
+    ///  The CPU the core runs.
+    /// </summary>
+    internal M6809Variant Variant;
+
     /// <summary>
     ///  Current architectural registers.
     /// </summary>
@@ -135,6 +140,17 @@ internal struct M6809ExecutionState
     ///  Latched high byte of a 16-bit operand, pointer or vector.
     /// </summary>
     internal byte High;
+
+    /// <summary>
+    ///  The HD6309's latched first operand byte: the mask of <c>OIM</c>, <c>AIM</c>, <c>EIM</c> and <c>TIM</c>, the
+    ///  bit instructions' postbyte, or the byte <c>TFM</c> is moving.
+    /// </summary>
+    internal byte Operand;
+
+    /// <summary>
+    ///  The HD6309's latched 32-bit operand of <c>LDQ</c>.
+    /// </summary>
+    internal uint Wide;
 
     /// <summary>
     ///  The running instruction's group for the flags of an undocumented store immediate after it.

@@ -25,7 +25,7 @@ internal sealed partial class DebugSession
     private readonly Dictionary<uint, List<BreakpointSite>> _breakpoints = [];
     private readonly ulong[] _breakpointBits = new ulong[1024];
 
-    // Scanline breakpoints, each at a beam position as a cycle within the video frame.
+    // Scanline breakpoints, each at a beam position: the scanline times 65, plus the column.
     private readonly List<(int Position, BreakpointState State)> _beamBreakpoints = [];
 
     // The positions the scanline filter stops at while it is ticked, from its condition.
@@ -561,11 +561,11 @@ internal sealed partial class DebugSession
 
     /// <summary>
     ///  Reads a scanline breakpoint's name: <c>scanline S:C</c>, <c>scanline S</c> (column 0) or <c>scanline vbl</c>
-    ///  (192:0, where vertical blanking starts). Scanlines run 0-261 and columns 0-64; visible fetches start at
-    ///  column 25.
+    ///  (192:0, where vertical blanking starts). Scanlines run 0-261 and columns 0-64; a position is
+    ///  the scanline times 65, plus the column.
     /// </summary>
     /// <param name="name">The function breakpoint's name.</param>
-    /// <returns>The beam position as a cycle within the frame and why it is invalid, or null when not one.</returns>
+    /// <returns>The beam position and why it is invalid, or null when not one.</returns>
     private static (int Position, string? Problem)? BeamPosition(string name)
     {
         Match match = ScanlineBreakpoint().Match(name.Trim());

@@ -141,7 +141,7 @@ public class Apple3ClockTests
 
     /// <summary>
     ///  Verifies beam breaks come at the first cycle that starts once the beam is in a position's column, each position
-    ///  once a frame, in order, though one cycle can reach two of them.
+    ///  once a frame, in order.
     /// </summary>
     /// <param name="environment">The environment register: speed and video.</param>
     [TestMethod]
@@ -182,13 +182,51 @@ public class Apple3ClockTests
             target.CycleBreak().Should().BeNull();
         }
 
-        // Cycles run without asking leave no stale break behind.
+        // Cycles run or stepped without asking leave no stale break behind.
         target.SetBeamBreaks([0]);
         target.RunCycles(100_000);
+        target.CycleBreak().Should().BeNull();
+        long skipped = machine.Time + machine.TimeToBeam(0, 0) + Apple3Machine.FrameLength + 1_000_000;
+        while (machine.Time < skipped) { target.StepCycle(); }
         target.CycleBreak().Should().BeNull();
         while (target.CycleBreak() is null) { target.StepCycle(); }
         machine.Line.Should().Be(0);
         machine.Column.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Verifies a 1 MHz cycle that spans the start of two columns, which a cycle a little longer than a column does now
+    ///  and then, breaks at both, whether or not the machine steps between them.
+    /// </summary>
+    /// <param name="stops">Whether the debugger stops at the first and asks again before stepping.</param>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ACycleThatReachesTwoPositionsBreaksAtBoth(bool stops)
+    {
+        (Apple3Machine machine, Apple3DebugTarget target) = Machine(0xFF);
+        int first = (machine.Line * 65) + machine.Column;
+        target.SetBeamBreaks([.. Enumerable.Range(0, 262 * 65)]);
+        int doubles = 0;
+        int next = first + 1;
+        for (int cycle = 0; cycle < 600; cycle++)
+        {
+            target.StepCycle();
+            int found = 0;
+            while (target.CycleBreak() is { } position)
+            {
+                position.Should().Be(next % (262 * 65));
+                next++;
+                found++;
+                if (!stops) { break; }
+            }
+
+            // Not stopping, the second comes a cycle late, so where the machine is shows the doubles.
+            int here = (machine.Line * 65) + machine.Column;
+            if (stops ? found > 1 : here != (next - 1) % (262 * 65)) { doubles++; }
+        }
+
+        doubles.Should().BeGreaterThan(0, "a cycle 31 longer than a column spans two starts every 450 or so");
     }
 
     // A machine on a made-up ROM that loops at $F000, with the environment register set through VIA 0.

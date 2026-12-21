@@ -447,13 +447,20 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <remarks>
     ///  <para>
     ///   A column is a state of the slot clock and the 6502's cycles are not in step with it, so the break comes at the
-    ///   first cycle that starts once the beam is in the column. A cycle that spans the start of two positions' columns
-    ///   gives the second at the next call.
+    ///   first cycle that starts once the beam has reached the column. A cycle that spans the start of two positions'
+    ///   columns gives the second at the next call, a cycle later when the first did not stop. A break later than that
+    ///   was passed by cycles stepped without asking, as to finish a BASIC statement, and is not reported.
     ///  </para>
     /// </remarks>
     public override int? CycleBreak()
     {
         if (_machine.Time < _nextBeamTime) { return null; }
+        if (_machine.Time - _nextBeamTime > 2 * Apple3Machine.SlowCycle)
+        {
+            FindNextBeamBreak();
+            return null;
+        }
+
         int position = _nextBeamPosition;
         FindNextBeamBreak(_nextBeamTime);
         return position;
@@ -1039,7 +1046,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     {
         ["scanline"] = _machine.Line,
         ["column"] = _machine.Column,
-        ["cycleInFrame"] = (_machine.Line * Apple3Machine.LineColumns) + _machine.Column,
+        ["position"] = (_machine.Line * Apple3Machine.LineColumns) + _machine.Column,
         ["horizontalBlank"] = _machine.Column >= Apple3Machine.VisibleColumns,
         ["verticalBlank"] = _machine.Line >= Apple3Machine.VisibleLines,
         ["cycles"] = CycleCount

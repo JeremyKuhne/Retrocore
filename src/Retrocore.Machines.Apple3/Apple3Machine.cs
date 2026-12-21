@@ -35,7 +35,11 @@ public sealed class Apple3Machine
     /// </summary>
     public const double SlotClockHertz = 11_250_000 / 11.0;
 
-    private const int SlowCycle = 14_031;           // 912 / 65 dots
+    /// <summary>
+    ///  How long a 1 MHz cycle, the longest, lasts, in thousandths of a dot: 912 / 65 dots.
+    /// </summary>
+    public const int SlowCycle = 14_031;
+
     private const int FastCycle = 7_516;
     private const int SlotClockTick = 14_000;       // 14 dots
     private const int LineLength = 912_000;

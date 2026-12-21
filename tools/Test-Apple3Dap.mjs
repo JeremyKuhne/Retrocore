@@ -135,8 +135,9 @@ try {
     // SOS calls are BRKs: the BRK filter stops at the rest, and an sos function breakpoint at calls.
     const filters = events.filter(message => message.event === "capabilities").at(-1).body.capabilities.exceptionBreakpointFilters;
     assert.deepEqual(filters.map(filter => filter.filter), ["machineReset", "brk", "scanline", "contracts"]);
-    // Scanline breakpoints stop as the beam reaches a column, at the first cycle that starts once it is there: a cycle
-    // is half a column or one, and the 6502's cycles are not in step with the columns. Visible fetches are columns 0-39, so 192:0 is where vertical blanking starts.
+    // Scanline breakpoints stop as the beam reaches a column, at the first cycle that starts once it has: a cycle is
+    // half a column or one, and the 6502's cycles are not in step with the columns. A line starts with its visible
+    // columns, 0-39, and vertical blanking starts at 192:0.
     async function beamStop(reason, position) {
         await request("continue", { threadId: 1 });
         const stop = await event("stopped");
@@ -162,7 +163,7 @@ try {
         await beamStop("function breakpoint", position);
     }
 
-    // Adjacent columns each stop, though one cycle can reach both; the filter without a condition is 192:0.
+    // Adjacent columns each stop; the filter without a condition is 192:0.
     await request("setFunctionBreakpoints", { breakpoints: [{ name: "scanline 50:10" }, { name: "scanline 50:11" }] });
     await beamStop("function breakpoint", "50:10");
     await beamStop("function breakpoint", "50:11");

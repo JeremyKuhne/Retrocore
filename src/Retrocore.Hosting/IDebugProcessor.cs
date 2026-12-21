@@ -192,13 +192,13 @@ internal interface IDebugProcessor : IDebugMemory
     ///   Apple's.
     ///  </para>
     /// </remarks>
-    /// <param name="positions">Each a cycle within the video frame: the scanline times 65, plus the column.</param>
+    /// <param name="positions">Each a scanline times 65, plus the column.</param>
     void SetBeamBreaks(IReadOnlyCollection<int> positions);
 
     /// <summary>
     ///  Gets the beam position a scanline breakpoint stops at before the next cycle.
     /// </summary>
-    /// <returns>The position, as a cycle within the video frame, or null.</returns>
+    /// <returns>The position, the scanline times 65 plus the column, or null.</returns>
     int? CycleBreak();
 
     /// <summary>

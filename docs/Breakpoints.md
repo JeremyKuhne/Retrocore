@@ -133,7 +133,7 @@ stop's description names the position, such as `The video beam reached scanline 
 
 On the Apple II, visible fetches run from column 25 to 64 on scanlines 0 to 191. The Apple III's lines start with their
 visible part, columns 0 to 39. Its 6502 cycles last half a column or one and are not in step with the columns, so it
-stops at the first cycle that starts once the beam is in the column.
+stops at the first cycle that starts once the beam has reached the column.
 
 For a position with its own hit count, condition or log message, add a function breakpoint (**+**) named
 `scanline S:C`, `scanline S` (column 0) or `scanline vbl` (192:0); each is its own entry in the view. Other

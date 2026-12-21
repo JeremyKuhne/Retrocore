@@ -773,7 +773,9 @@ DescriptorTypNumbers:
 ;; Works out an item's length in the file from its descriptor: the descriptor and the value, with a string's length
 ;; byte and characters.
 ;; In: DataItemDescriptor = the descriptor, FacMantissa3 = the string, for a string
-;; Out: A = the length, 0 for a 255-character string's 256, DataItemLength = the same
+;;
+;; 1.1 gets a 254-character string's length wrong: 1, where the later versions give 0.
+;; Out: A = the length, 0 for the 256 of a string of 254 or 255 characters, DataItemLength = the same
 ;; Uses: Y
 ;; Also: CALCLEN (BB13)
 .proc ItemLength
@@ -786,7 +788,7 @@ DescriptorTypNumbers:
     bne MaskSize
     ldy #0
     lda (FacMantissa3),Y                    ; a string: its length
-    adc #1                                  ; carry is set: the length plus 2
+    adc #1                                  ; carry is set: the length plus 2, 256 for 254
     bcc Done
     .else
     eor #DATA_ITEM_STRING-DATA_ITEM_LONGEST_STRING
@@ -797,7 +799,7 @@ DescriptorTypNumbers:
     bcs AddOne                              ; always; with AddOne's add, the length plus 2
     .endif
 
-    ;; Takes a number's length from its descriptor.
+    ;; Takes a number's length from its descriptor. 1.1 comes here only for a 254-character string, with A = 0.
     ;; Also: CANUM (BB13)
     Number:
     .if VERSION >= 123

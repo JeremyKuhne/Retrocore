@@ -210,18 +210,18 @@ SHA-256 `9FF69244...3C6BC` (the digest test has it whole). No listing of 1.1 is 
 - BD19. One source, not two: 1.1 is `VERSION` = 110, with `.if VERSION` where its code differs, as 1.3's differences
   are. Most routines are the same instruction for instruction.
 - BD20. 1.1 links the routines in another order, so Apple's files are cut where the order changes, and the root lists the
-  files once in 1.1's order and once in Apple's 1.3 order. The first piece keeps Apple's file name; the others are named
-  for what they hold, and follow it in the 1.3 order. The rename table below goes by Apple's files, so a name in it may
+  files once in 1.1's order and once in Apple's 1.3 order. One piece keeps Apple's file name; the others are named for
+  what they hold. The rename table below goes by Apple's files, so a name in it may
   now be in one of the pieces. The cuts moved no byte of the other four builds.
 - BD21. 1.1's `SAVE` and `LOAD` share little with the later ones, so they are a file of their own, SaveLoad11.asm, with
-  the later names where the job is the same. Apple's names for 1.1's routines aren't known, so its own definitions
-  (`Console::ResetKeyPressed`, `ReadLineFailed`, `Files::PrepareHeader` ...) have no `Also:`.
+  the later names, and their `Also:`, where the job is the same. Apple's names for 1.1's routines aren't known, so its
+  own definitions (`Console::ResetKeyPressed`, `ReadLineFailed`, `Files::PrepareHeader` ...) have no `Also:`.
 - BD22. The bytes 1.1's file holds in reserved storage and after the code are whatever was in memory, as 1.23's are, and
   are given as bytes. The end, 227 of them, is code from an older build's file commands.
 
-Found in 1.1, and changed by 1.23 (docs/BusinessBasic.md lists what a program sees): the token $AF dispatches to $A1FF,
-the debugger's entry in 1.3's `DEBUG` build, so a program holding it jumps outside BASIC; `BackUpTextPointer` loses X
-when it steps back a page, and `NextStatement` doesn't check the page unless the line number's bytes cross one.
+1.1's bugs that 1.23 fixed are in docs/BusinessBasic.md, and each is noted at its routine. Two more a program can't
+see: `BackUpTextPointer` loses X when it steps back a page, and `NextStatement` checks the page only when reading the
+line number moves the pointer to the next one.
 
 Verified by the two tests above, with the documentation lint run over the 1.1 and 1.3 builds too, and by booting the
 disk to its prompt. Its contracts weren't checked in the debugger, which doesn't recognize 1.1 yet.

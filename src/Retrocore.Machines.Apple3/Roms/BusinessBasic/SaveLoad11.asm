@@ -7,8 +7,9 @@
 ; `SAVE` and `LOAD`, in 1.1
 ;
 ; A 1.1 program file (type $09) holds the program's length, two bytes, then the program as it is in memory from
-; ProgramStart up to ArraysStart, its banks run together. The length limits a program to 64K, and `SAVE` and `LOAD`
-; each move it in one call. Later versions (SaveLoad.asm) write zeros there and take the length from the end of file.
+; ProgramStart up to ArraysStart, its banks run together. The length limits a program to 64K, and `SAVE` and `LOAD` each
+; move it in one call. This file takes the place of SaveLoad.asm and ProgramLength.asm. Later versions (SaveLoad.asm)
+; write zeros there and take the length from the end of file.
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; The two bytes before the program in its file: its length, low byte first.
@@ -30,6 +31,7 @@ BASE_FORWARD_FROM_MARK = 2
 ;; The file gets the program's length in two bytes, then its bytes from <ProgramStart> up to <ArraysStart>, and its end
 ;; of file is set at the end of them.
 ;; See: <Load>, <Files::PrepareHeader>, <Files::PrepareProgram>
+;; Also: SAVE (BB13)
 .proc Save
     .using Files
     lda #OPEN_WRITE                         ; to write: OpenNamed makes the file if it is missing
@@ -43,6 +45,7 @@ BASE_FORWARD_FROM_MARK = 2
     lda #0
 
     ;; Clears the displacement's next byte.
+    ;; Also: DSP0LUP (BB13)
     ClearDisplacement:
     sta SosCalls::Displacement,Y
     dey
@@ -64,6 +67,7 @@ BASE_FORWARD_FROM_MARK = 2
 ;;   type
 ;; Out: SosCalls::Reference = the file's reference number, SosCalls::FileEnd = its end of file
 ;; See: <WrongTypeError>
+;; Also: OPENIT (BB13)
 .proc OpenOfType
     stx ForVariableType
     jsr OpenNamed
@@ -75,6 +79,7 @@ BASE_FORWARD_FROM_MARK = 2
 
 ;; Opens the named BASIC program for reading and loads it through <LoadProgram>.
 ;; See: <Statements::Load>
+;; Also: DOLOAD (BB13)
 .proc OpenAndLoadProgram
     lda #OPEN_READ
     ldx #FILE_TYPE_BASIC_PROGRAM
@@ -88,6 +93,7 @@ BASE_FORWARD_FROM_MARK = 2
 ;; The length comes from the file's first two bytes. A program that would reach <MemoryTop> in the top bank is an
 ;; out-of-memory error before anything more is read, and the file is left open.
 ;; See: <PrepareHeader>, <PrepareProgram>, <Statements::Chain>
+;; Also: DOLD2 (BB13)
 .proc LoadProgram
     jsr ClearHandlers
     jsr PrepareHeader                       ; the length
@@ -99,6 +105,7 @@ BASE_FORWARD_FROM_MARK = 2
 
 ;; Closes the file, then ends the statement with a type mismatch: the file is not of the type asked for, such as a
 ;; BASIC program.
+;; Also: NBP (BB13)
 .proc WrongTypeError
     jsr CloseSosFile
     jmp ToTypeMismatchError
@@ -187,6 +194,7 @@ BASE_FORWARD_FROM_MARK = 2
 .endproc
 
 ;; Ends the statement with an out-of-memory error.
+;; Also: OUTOFM (BB13)
 .proc ToOutOfMemoryError
     jmp ReportOutOfMemory
 .endproc
@@ -201,6 +209,7 @@ BASE_FORWARD_FROM_MARK = 2
 ;; The variables are cleared, but open files stay open (<ClearVariables::KeepFiles>, not <ClearVariables>), and `TRACE`
 ;; goes off.
 ;; See: <Files::OpenAndLoadProgram>, <Save>
+;; Also: LOAD (BB13)
 .proc Load
     jsr Files::OpenAndLoadProgram
     jsr ClearVariables::KeepFiles
@@ -214,6 +223,7 @@ BASE_FORWARD_FROM_MARK = 2
 .scope Files continued
 
 ;; Writes from the parameters in <SosCalls::Parameters>; an error closes the file and ends the statement.
+;; Also: SVWRT (BB13)
 .proc WriteBlock
     ldy #SosCalls::CALL_WRITE
     .byte $2C                               ; BIT absolute skips ReadBlock's LDY
@@ -223,6 +233,7 @@ BASE_FORWARD_FROM_MARK = 2
 ;; Reads from the parameters in <SosCalls::Parameters>, or writes from them when entered from <WriteBlock>; an error
 ;; closes the file and ends the statement.
 ;; In: Y = `WRITE`'s index, from <WriteBlock>
+;; Also: LDRED (BB13)
 .proc ReadBlock
     ldy #SosCalls::CALL_READ
     jsr SosCalls::SetUp

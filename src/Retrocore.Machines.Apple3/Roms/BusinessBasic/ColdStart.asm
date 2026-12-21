@@ -240,7 +240,10 @@
 .scope Console continued
 
 ;; 1.1's handler for the RESET key's interrupt, which SOS calls with its own zero page in place: reports a `CONTROL-C`
-;; and a key for `ON KBD`, both waiting, as BASIC's own zero page keeps them.
+;; and a key, both waiting, as BASIC's own zero page keeps them.
+;;
+;; The program stops before its next statement. <HandleBreak> takes the key's bit, still set, as the sign to stop even
+;; with `ON ERR` on, which a `CONTROL-C` alone doesn't; the `ON KBD` line isn't run.
 ;; See: <PendingEvents>, <ColdStart::ResetKeyHandler>
 .proc ResetKeyPressed
 

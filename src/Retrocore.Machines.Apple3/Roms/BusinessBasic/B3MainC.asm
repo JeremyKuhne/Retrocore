@@ -22,9 +22,9 @@
 ;; Reports error X: through `ON ERR` when the program has it in force, otherwise with a message, then goes back to
 ;; the prompt.
 ;;
-;; It clears <ProgramLoading>, sends output back to the `OUTPUT#` device (<OutputFileNumber> from <OutputFileNumber>+1,
-;; in case the error came during `PRINT#`), keeps the number in <ErrorCode> (the `ERR` function) and frees the string
-;; temporaries.
+;; It clears <ProgramLoading> (not in 1.1), sends output back to the `OUTPUT#` device (<OutputFileNumber> from
+;; <OutputFileNumber>+1, in case the error came during `PRINT#`), keeps the number in <ErrorCode> (the `ERR` function)
+;; and frees the string temporaries.
 ;;
 ;; When a program is running (<CurrentLine> is not direct), it copies <CurrentLine> to <ErrorLine> (the `ERRLIN`
 ;; function) and to <StoppedLine>, and when bit 7 of <OnErrorActive> is set (`ON ERR`) goes to <TrapError>. Otherwise,
@@ -230,11 +230,11 @@
 
 ;; The prompt: reads a line, then runs it at once or, when it starts with a line number, puts it into the program.
 ;;
-;; Each time round, it sets <CurrentLine> direct and <StartupDone>, starts a new screen line unless the cursor is at the
-;; left (from <ReadCursorPosition>, which reads <Console::CursorColumn>), and turns the console's any-key event off for
-;; the prompt: it calls D_CONTROL with priority zero in <Console::AnyKeyEvent>, then puts `ON KBD`'s priority back there
-;; for `CONT` to turn it on again. It clears <PendingEvents> and reads the line with the prompt `)` through
-;; <InputLine::WithPrompt>.
+;; Each time round, it sets <CurrentLine> direct and, but in 1.1, <StartupDone>, starts a new screen line unless the
+;; cursor is at the left (from <ReadCursorPosition>, which reads <Console::CursorColumn>), and turns the console's
+;; any-key event off for the prompt: it calls D_CONTROL with priority zero in <Console::AnyKeyEvent>, then puts
+;; `ON KBD`'s priority back there for `CONT` to turn it on again. It clears <PendingEvents> and reads the line with the
+;; prompt `)` through <InputLine::WithPrompt>.
 ;;
 ;; A blank line is ignored. A direct line is tokenized in place by <Tokenize> and run from <InputBuffer> through
 ;; <ExecuteStatement>; after its last statement the statement fetcher comes back through <ReadyForCommand>. A numbered

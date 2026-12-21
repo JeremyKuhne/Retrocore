@@ -1,7 +1,8 @@
 ; retrocore: style=strict
 ; FILESTUF: `CREATE`. The rest of Apple's file, the other file commands and the plumbing of record files, is in
 ; CreateFile.asm, SaveLoad.asm, FileCommands.asm, ProgramLength.asm, RecordLength.asm, Records.asm, SosErrors.asm,
-; FileInformation.asm and RecordPositions.asm, in that order.
+; FileInformation.asm and RecordPositions.asm, in that order. 1.1 has SaveLoad11.asm in place of SaveLoad.asm and
+; ProgramLength.asm.
 ;
 ; Each definition keeps the name Apple's Business BASIC 1.3 listing gives it in its `Also:` (BB13).
 

@@ -15,8 +15,9 @@ structure and the comments are the SDK's. Each routine is a `.proc`, families ar
 section, so Apple's names still assemble, link and resolve in the debugger: a breakpoint or watch on `GONE` finds
 `ExecuteStatement`. [The conversion log](conversions/BusinessBasic.md) has the decisions and the rename table.
 `BusinessBasic.asm` includes the files in Apple's order. 1.1 has parts of some of them in another order, so those are
-in files of their own, named for what they hold (`ColdStart.asm`, `SaveLoad.asm`, `CatalogSummary.asm` ...); each
-follows the Apple file it comes from, and that file's opening comment lists them. By Apple's files:
+in files of their own, named for what they hold (`ColdStart.asm`, `FileCommands.asm`, `CatalogSummary.asm` ...), which
+the opening comment of the Apple file they come from lists. 1.1's `SAVE` and `LOAD` are in `SaveLoad11.asm`. By Apple's
+files:
 
 | Files | What they hold |
 | --- | --- |
@@ -47,15 +48,19 @@ The file starts with SOS's interpreter header ("SOS NTRP", the load address and 
 - `110` builds 1.1, the version of 1981 (its sign-on says "1980, 1981"). Most of its code is 1.23's, in another
   order. What differs:
   - It has no `BYE`, and `!` isn't `REM`.
-  - The RESET key stops a program as CONTROL-C does, and also counts as a key for `ON KBD`: BASIC puts its own handler
-    in SOS's interrupt for the key.
+  - The RESET key stops a program, even with `ON ERR` on, which CONTROL-C doesn't: BASIC puts its own handler in SOS's
+    interrupt for the key.
   - A stopped program prints `BREAK`; later versions print `PROGRAM INTERRUPTED`.
   - `SAVE` writes the program's length in the file's first two bytes, and `LOAD` reads it there. Later versions write
     zeros and go by the end of file, so 1.1 loads nothing from a program they saved, and a program is at most 64K.
-  - CATALOG names the file types only up to 15, prints whatever follows the names for a later one, and marks only
-    locked files.
-  - `SWAP` of an empty string with one that isn't leaves the other's back pointer wrong, which later versions fixed;
-    `PRINT USING` prints nothing for an empty string; `FOR` asks for one less free stack level.
+  - CATALOG names the file types only up to 15, takes the wrong six characters for a later one, and marks only locked
+    files.
+  - `FOR` asks for one less free stack level.
+  - It has bugs that 1.23 fixed: `SWAP` of an empty string with one that isn't leaves the other's back pointer wrong,
+    and `SWAP` with a variable not yet used exchanges a byte past the values instead of them; `PRINT USING` doesn't pad
+    an empty string on its right; `INPUT#` after `INPUT` or `GET` can take a whole line for its first string; `WRITE#`
+    takes the wrong length for a 254-character string; and the statement token `$AF`, which no word gives, jumps to
+    `$A200`, the debugger's address in Apple's `DEBUG` build and the middle of an instruction in 1.1.
 - `130` builds the 1.3 source as Apple printed it, loading at `$5000`. No 1.3 binary is known, so this build is
   unchecked.
 

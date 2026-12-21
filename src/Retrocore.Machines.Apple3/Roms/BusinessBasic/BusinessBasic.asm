@@ -3,7 +3,7 @@
 ;
 ; The file starts with SOS's interpreter header, loads at LoadAddress and starts at ColdStart. Its files follow
 ; Apple's Business BASIC 1.3 source, in Apple's order and with Apple's file names; the routines 1.1 has in another
-; order are in files of their own, which follow the Apple file they come from. Every name is the SDK's, and the name
+; order are in files of their own. Every name is the SDK's, and the name
 ; Apple's listing gives each definition is kept in its `Also:` section with the key BB13 (docs/Bibliography.md), so a
 ; name from the listing still assembles, links and resolves in the debugger. docs/conversions/BusinessBasic.md logs the
 ; conversion and has the rename table.

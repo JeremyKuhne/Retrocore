@@ -159,6 +159,9 @@ ERROR_EXTRA_IGNORED = 253
 ;; The prompt is the string given, or `?`. Items are separated by commas; the last variable, when a string, takes the
 ;; rest of the line, commas and all. When the line runs out, `??` asks for more. `CONTROL-C` at the start of the line
 ;; stops the program, where `CONT` runs the `INPUT` again.
+;;
+;; 1.1 leaves <InQuotes> set after the last variable, and `INPUT#` doesn't clear it, so an `INPUT#` after an `INPUT` or
+;; a `GET` can put a whole line, commas and all, into its first string.
 ;; In: A = the character after `INPUT`, flags as <GetCurrentCharacter> sets them
 ;; Errors: ILLEGAL DIRECT in a direct line
 ;; See: <AssignVariableList>, <HandleBadInput>, <AssignVariableList::ListDone>

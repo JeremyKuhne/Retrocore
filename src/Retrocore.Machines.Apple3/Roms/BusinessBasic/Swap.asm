@@ -13,11 +13,13 @@
 ;; The two values' bytes are exchanged in place. For strings, that exchanges their descriptors, and then the info bytes
 ;; after each string's text, which point back at its descriptor, must follow: when both strings have text, their info
 ;; bytes are exchanged too; when only one has, its back pointer is rebuilt by <AssignString::SetBackPointer>. Nothing in
-;; string space moves, so `SWAP` needs no room for a copy. After two strings with text, <ValueType> is left at
+;; string space moves, so `SWAP` needs no room for a copy. After such an exchange, <ValueType> is left at
 ;; <STRING_INFORMATION_SIZE> - 1 rather than $FF.
 ;;
 ;; 1.1 exchanges the info bytes whether or not both strings have text, so after a swap with an empty string the other's
-;; back pointer is wrong, and three bytes wherever the empty descriptor points are changed.
+;; back pointer is wrong, and three bytes wherever the empty descriptor points are changed. When the second variable is
+;; new, 1.1's <Variables::Create> leaves <VariableSizes> at 0, so it exchanges one byte 255 past each value instead of
+;; the values.
 ;; In: TextPointer = past the `SWAP` token
 ;; Out: TextPointer = the statement's end
 ;; Errors: <ERROR_TYPE_MISMATCH> = the variables' types differ
@@ -67,7 +69,7 @@
     sta Pointer1+1
     pla
     sta Pointer1
-    ldy VariableSizes                       ; FindVariable leaves the value's size here
+    ldy VariableSizes                       ; the value's size (in 1.1, 0 for a new variable)
     dey
 
     ;; Exchanges Y + 1 bytes between (<Pointer1>) and (<VariablePointer>).
@@ -138,7 +140,8 @@
     jmp AssignString::SetBackPointer
 .endif
 
-    ;; Both strings have text: exchanges their three info bytes, so each points back at its new descriptor.
+    ;; Both strings have text (1.1 doesn't check): exchanges their three info bytes, so each points back at its new
+    ;; descriptor.
     ;; Also: OLDSWAP (BB13)
     BothHaveText:
     jsr Strings::PointAtInfoBytes           ; Pointer1 to the first string's info bytes

@@ -272,7 +272,7 @@ Stages:
     rts
 .endproc
 
-;; Makes the headings line, which its line feed follows with a blank one.
+;; Makes the headings line; but in 1.1, its line feed follows it with a blank one.
 ;; Out: carry = clear
 ;; Also: CHDG (BB13)
 .proc HeadingLine
@@ -304,10 +304,10 @@ HEADINGS_LENGTH = *-Headings
 ;; Makes the line for the directory's next file: its access, type, blocks, name, the dates and times it was modified
 ;; and created, and its end of file.
 ;;
-;; Deleted entries, with a name length of 0, are skipped. The access shows `*` for read only, nothing for full
-;; access, and `+` for anything else. A type beyond <TypeNames> shows as `TYP=` and two hex digits, or `PRO=` for
-;; ProDOS's types, from $E0. 1.1 has neither: it shows nothing for any other access, and the bytes after <TypeNames> for
-;; any other type. At the directory's end it moves to the next stage.
+;; Deleted entries, with a name length of 0, are skipped. The access shows `*` for read only, nothing for full access,
+;; and `+` for anything else. A type beyond <TypeNames> shows as `TYP=` and two hex digits, or `PRO=` for ProDOS's
+;; types, from $E0. 1.1 has neither: it shows nothing for any other access, and takes any other type's name from 6 times
+;; its number, kept to a byte, into <TypeNames> and what follows it. At the directory's end it moves to the next stage.
 ;; Out: carry = clear for a line made, or as <BlankLine> leaves it
 ;; See: <ReadEntry>, <WriteDate>, <WriteTime>
 ;; Also: CMP (BB13)

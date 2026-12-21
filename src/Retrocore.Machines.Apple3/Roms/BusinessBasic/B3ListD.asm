@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; B3LISTD: `LIST`, which turns the program's tokens back into text; `FOR`, which puts a loop's entry on the stack; the
 ;; statement loop, <NextStatement>, which runs the program one statement at a time; and `RESTORE`, `STOP`, `END`,
-;; `CONT`, `BYE`, `RUN` and the push of a `GOSUB` entry.
+;; `CONT`, `BYE` (not in 1.1), `RUN` and the push of a `GOSUB` entry.
 ;;
 ;; A program line in memory is a <ProgramLine>: a one-byte link (the line's length, from this byte to the next line's
 ;; link), the line number (low byte, high byte), the tokenized text, and a zero. A zero link ends the program, and a

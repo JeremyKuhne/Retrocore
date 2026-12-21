@@ -5,6 +5,7 @@
 using Retrocore.Cpu.Tms9900;
 using Retrocore.Isa;
 using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
 using System.Text.Json.Nodes;
@@ -309,6 +310,17 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             case (Ti99CassetteDrive drive, "eject"):
                 drive.Eject();
                 break;
+            case (FloppyDrive drive, "insert"):
+                // The image is read before the disk in the drive comes out, so one that cannot be read leaves it.
+                FloppyMedia.Insert(drive, path ?? throw new ArgumentException("path is required."), FloppyFamily.Ti99);
+                break;
+            case (FloppyDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (FloppyDrive drive, "writeProtect"):
+                bool locked = args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required.");
+                drive.SetWriteProtected(locked);
+                break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
@@ -419,8 +431,25 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Cartridge RAM file",
             _cartridgeRamPath ?? "none",
             "The launch's cartridgeRam option: the file that keeps Mini Memory's RAM between sessions, as its "
-                + "battery does; saved as the session ends and at checkpoints.")
+                + "battery does; saved as the session ends and at checkpoints."),
+        new(
+            "disks",
+            "Disks",
+            DisksText(),
+            "The disk controller card in the expansion box, from the launch's diskController option or its disks "
+                + "(DSK1-DSK3, .dsk sector dumps or DMK), with MAME's ti99_fdc DSR ROM in romDirectory "
+                + "or its ti99_fdc or ti99_4a folder.",
+            [.. _machine.DiskController?.Drives.Select(drive => drive.Id) ?? []])
     ];
+
+    // The disks row: none without the card, else each drive's disk.
+    private string DisksText()
+    {
+        if (_machine.DiskController is not { } controller) { return "none"; }
+        return string.Join(
+            ", ",
+            controller.Drives.Select(drive => $"{drive.Info.Name}: {Path.GetFileName(drive.Media?.Label) ?? "empty"}"));
+    }
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> Screens => DebugScreens.WithColor;

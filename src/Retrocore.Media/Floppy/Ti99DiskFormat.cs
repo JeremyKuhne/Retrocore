@@ -26,6 +26,11 @@ namespace Retrocore.Media.Floppy;
 public static class Ti99DiskFormat
 {
     /// <summary>
+    ///  The format's name.
+    /// </summary>
+    public const string Name = "TI99";
+
+    /// <summary>
     ///  The sectors on each track.
     /// </summary>
     public const int SectorsPerTrack = 9;

@@ -5,6 +5,7 @@
 using Retrocore.Machines.Alto;
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Coco;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
@@ -689,7 +690,7 @@ internal static partial class MediaActions
             AcornTape => new AcornTapeCodec(),
             FloppyDisk when extension.TrimStart('.').ToUpperInvariant() is "SSD" or "DSD" =>
                 new AcornDiskCodec(extension.TrimStart('.').ToUpperInvariant()),
-            FloppyDisk => FloppyImageCodec.For(extension, device.Info.SaveFormats),
+            FloppyDisk => FloppyImageCodec.For(extension, device.Info.SaveFormats, (device as FloppyDrive)?.DskFormat),
             CommodoreTape when device is CommodoreDatasette deck =>
                 new CommodoreTapeCodec(extension.TrimStart('.').ToUpperInvariant(), deck.TapMachine, deck.TapVideo),
             CommodoreTape => new CommodoreTapeCodec(extension.TrimStart('.').ToUpperInvariant()),

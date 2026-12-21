@@ -103,6 +103,24 @@ public static class Trs80DiskImage
         return dmk ? (DmkFormat.Read(image), "DMK") : (AdamDiskFormat.Read(image), AdamDiskFormat.Name);
     }
 
+    /// <summary>
+    ///  Reads a TI-99/4A disk image: DMK by its extension or, at a length no sector dump has, a header whose tracks
+    ///  are the whole file, and a sector dump (<see cref="Ti99DiskFormat"/>) otherwise, as a <c>.dsk</c> file is.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <param name="extension">The file's extension, such as <c>.dsk</c>.</param>
+    /// <returns>The disk and its format's name, <c>TI99</c> or <c>DMK</c>.</returns>
+    /// <exception cref="InvalidDataException">The image is not in the format it appears to be.</exception>
+    public static (FloppyDisk Disk, string Format) ReadTi99(ReadOnlySpan<byte> image, string? extension)
+    {
+        bool dmk = string.Equals(extension, ".dmk", StringComparison.OrdinalIgnoreCase)
+            || (!Ti99DiskFormat.IsImage(image.Length)
+                && DmkFormat.IsDmk(image)
+                && DmkFormat.ImageLength(image) == image.Length);
+
+        return dmk ? (DmkFormat.Read(image), "DMK") : (Ti99DiskFormat.Read(image), Ti99DiskFormat.Name);
+    }
+
     // IMD has a signature, Teledisk one with a CRC, JV3 a table whose sectors fit the file, and DMK a header whose
     // tracks are the whole file. JV1 is any whole number of 256-byte sectors, a last track cut short included. A DMK
     // image with more after its tracks comes last, as JV1's sector data can pass for its loose header.

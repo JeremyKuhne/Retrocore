@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Floppy;
 
 namespace Retrocore.Machines.Ti99;
@@ -74,7 +75,7 @@ public sealed class Ti99DiskController : Ti99PeripheralCard
     /// <summary>
     ///  The drives the card controls.
     /// </summary>
-    public const int Drives = 3;
+    public const int MaximumDrives = 3;
 
     /// <summary>
     ///  The first address of the 1771's registers, the top of the DSR ROM's space.
@@ -124,14 +125,26 @@ public sealed class Ti99DiskController : Ti99PeripheralCard
     /// <param name="connectedDrives">The drives connected to the card, 1 to 3, from drive 1.</param>
     /// <exception cref="ArgumentException"><paramref name="dsrRom"/> is longer than 8 KB.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="connectedDrives"/> is not 1 to 3.</exception>
-    public Ti99DiskController(ReadOnlyMemory<byte> dsrRom, int connectedDrives = Drives)
+    public Ti99DiskController(ReadOnlyMemory<byte> dsrRom, int connectedDrives = MaximumDrives)
         : base(CruAddress, dsrRom)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(connectedDrives, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(connectedDrives, Drives);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(connectedDrives, MaximumDrives);
         _connected = connectedDrives;
         Controller = new(ControllerHz, fd1771At1Megahertz: true);
+        List<FloppyDrive> drives = [];
+        for (int drive = 0; drive < connectedDrives; drive++)
+        {
+            drives.Add(new(Controller, drive, DriveInfo(drive), $"dsk{drive + 1}") { DskFormat = Ti99DiskFormat.Name });
+        }
+
+        Drives = drives;
     }
+
+    /// <summary>
+    ///  Gets the drives connected to the card, DSK1 first, with the ids <c>dsk1</c>-<c>dsk3</c>.
+    /// </summary>
+    public IReadOnlyList<FloppyDrive> Drives { get; }
 
     /// <summary>
     ///  Gets the card's 1771, whose drives 0-2 are drives 1-3.
@@ -166,7 +179,7 @@ public sealed class Ti99DiskController : Ti99PeripheralCard
     public void Insert(int drive, FloppyDisk? disk)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(drive);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(drive, Drives);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(drive, MaximumDrives);
         Controller.Insert(drive, disk);
     }
 
@@ -245,7 +258,7 @@ public sealed class Ti99DiskController : Ti99PeripheralCard
     protected override bool? ReadBlockBit(int bit) => bit switch
     {
         0 => Controller.IsBusy,
-        >= 1 and <= Drives => bit > _connected,
+        >= 1 and <= MaximumDrives => bit > _connected,
         4 => !MotorOn,
         5 or 6 => true,
         7 => false,
@@ -268,6 +281,21 @@ public sealed class Ti99DiskController : Ti99PeripheralCard
         _outputs = value ? (byte)(_outputs | (1 << bit)) : (byte)(_outputs & ~(1 << bit));
         UpdateDrives();
     }
+
+    private static DeviceInfo DriveInfo(int drive) => new()
+    {
+        Name = $"DSK{drive + 1}",
+        Description = "5¼-inch double-sided single-density floppy drive",
+        Controller = $"FD1771 on the disk controller card, CRU >1100 bit {FirstDriveBit + drive}",
+        Formats = ["dsk", "dmk"],
+        SaveFormats = ["dsk", "dmk"],
+        Operations = MediaOperations.Insert
+            | MediaOperations.Eject
+            | MediaOperations.WriteProtect
+            | MediaOperations.Save,
+        Tracks = Ti99DiskFormat.Tracks,
+        Sides = 2
+    };
 
     // The 1771's register for an address: A13 on its A1, A14 on its A0.
     private static int Register(ushort address) => (address >> 1) & 3;
@@ -330,7 +358,7 @@ public sealed class Ti99DiskController : Ti99PeripheralCard
     private void UpdateDrives()
     {
         int drive = -1;
-        for (int i = 0; i < Drives; i++)
+        for (int i = 0; i < MaximumDrives; i++)
         {
             if (Output(FirstDriveBit + i))
             {

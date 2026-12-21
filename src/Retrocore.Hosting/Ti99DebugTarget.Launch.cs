@@ -5,6 +5,7 @@
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -22,11 +23,16 @@ internal sealed partial class Ti99DebugTarget
 
     private const string RomsNeeded = "MAME's ti99_4a set unzipped, in its folder or alone";
 
+    // The disk controller's two 4K DSR ROMs, by MAME's names in its ti99_fdc set (mame -listroms ti99_fdc).
+    private static readonly string[] s_diskDsr = ["fdc_dsr.u26", "fdc_dsr.u27"];
+    private const string DiskSet = "ti99_fdc";
+
     /// <summary>
     ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, a cartridge from
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, Mini Memory's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
-    ///  when <c>memoryExpansion</c> is true, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
+    ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
+    ///  default when <c>disks</c> names disks for DSK1-DSK3, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -49,6 +55,11 @@ internal sealed partial class Ti99DebugTarget
     ///   another size is refused.
     ///  </para>
     ///  <para>
+    ///   The disk controller's DSR ROM is MAME's <c>ti99_fdc</c> set, <c>fdc_dsr.u26</c> and <c>fdc_dsr.u27</c>, in
+    ///   the console's ROM folder or its <c>ti99_fdc</c> or <c>ti99_4a</c> folder. A disk is a sector dump
+    ///   (<c>.dsk</c>, <see cref="Ti99DiskFormat"/>) or DMK.
+    ///  </para>
+    ///  <para>
     ///   A tape is a <c>.wav</c> recording, put in with PLAY up; the first time the console reads the tape input with
     ///   its recorder's motor running presses PLAY, and it then plays from its start while the motor runs
     ///   (<see cref="Ti99Cassette"/>).
@@ -59,7 +70,7 @@ internal sealed partial class Ti99DebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static Ti99DebugTarget Launch(JsonObject args)
     {
-        (Ti99Roms roms, _) = LaunchRoms.Choose(
+        (Ti99Roms roms, string? romDirectory) = LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
@@ -75,9 +86,41 @@ internal sealed partial class Ti99DebugTarget
             machine.Insert(Cartridge(cartridge, cartridgeGroms));
         }
 
+        string?[] disks = args.ImagePaths("disks", "disk.dsk");
+        if (disks.Length > Ti99DiskController.MaximumDrives)
+        {
+            throw new ArgumentException($"The disk controller has {Ti99DiskController.MaximumDrives} drives.");
+        }
+
+        List<Ti99PeripheralCard> cards = [];
         if (args.Bool("memoryExpansion") == true)
         {
-            machine.Attach(new Ti99ExpansionBox(new Ti99MemoryExpansion()));
+            cards.Add(new Ti99MemoryExpansion());
+        }
+
+        bool hasDisks = disks.Any(disk => disk is not null);
+        bool diskController = args.Bool("diskController") ?? hasDisks;
+        if (hasDisks && !diskController)
+        {
+            throw new ArgumentException("disks go in the disk controller's drives: leave diskController out or true.");
+        }
+
+        if (diskController)
+        {
+            cards.Add(new Ti99DiskController(LoadDiskDsr(romDirectory)));
+        }
+
+        if (cards.Count > 0)
+        {
+            machine.Attach(new Ti99ExpansionBox(cards));
+        }
+
+        for (int drive = 0; drive < disks.Length; drive++)
+        {
+            if (disks[drive] is { } disk && machine.DiskController is { } controller)
+            {
+                InsertDisk(controller.Drives[drive], disk);
+            }
         }
 
         Play(machine.Cs1Drive, args.FullPath("cassette1"));
@@ -95,6 +138,70 @@ internal sealed partial class Ti99DebugTarget
         target.Stepper.Step();
         return target;
     }
+
+    // Reads a disk image into a drive, in place of the disk there.
+    private static void InsertDisk(FloppyDrive drive, string path)
+    {
+        if (!File.Exists(path)) { throw new ArgumentException($"The disk {path} doesn't exist."); }
+        try
+        {
+            FloppyMedia.Insert(drive, path, FloppyFamily.Ti99);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException($"The disk {path} cannot be loaded: {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>
+    ///  Loads the disk controller's DSR ROM from the console's ROM folder, or from its <c>ti99_fdc</c> folder or the
+    ///  <c>ti99_4a</c> folder the console's dumps may be in.
+    /// </summary>
+    /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <returns>The DSR ROM's 8 KB from <c>&gt;4000</c>.</returns>
+    /// <exception cref="ArgumentException">A chip is missing or the wrong size.</exception>
+    /// <remarks>
+    ///  <para>
+    ///   The two chips are the low ROM at <c>&gt;4000</c> and the high one at <c>&gt;5000</c> (Peripheral Expansion
+    ///   System Theory of Operation §12.2.4). Which of MAME's names is which isn't documented, so the low one is the
+    ///   chip that starts with a DSR header's <c>&gt;AA</c> (Technical Data D.4.2), U26 when both or neither do.
+    ///  </para>
+    /// </remarks>
+    internal static byte[] LoadDiskDsr(string? directory)
+    {
+        string needed = $"the disk controller's DSR ROM, MAME's {DiskSet} set ({string.Join(" and ", s_diskDsr)})";
+        if (directory is null)
+        {
+            throw new ArgumentException($"The disk controller needs {needed}: set romDirectory to its folder.");
+        }
+
+        string[] folders = [directory, Path.Join(directory, DiskSet), Path.Join(directory, "ti99_4a")];
+        string folder = folders.FirstOrDefault(candidate => File.Exists(Path.Join(candidate, s_diskDsr[0])))
+            ?? directory;
+
+        byte[][] chips = new byte[s_diskDsr.Length][];
+        for (int chip = 0; chip < chips.Length; chip++)
+        {
+            string path = Path.Join(folder, s_diskDsr[chip]);
+            if (!File.Exists(path))
+            {
+                throw new ArgumentException($"The disk controller needs {needed}: {path} is missing.");
+            }
+
+            chips[chip] = File.ReadAllBytes(path);
+            if (chips[chip].Length != Ti99PeripheralCard.DsrSpace / 2)
+            {
+                throw new ArgumentException($"{path} has {chips[chip].Length} bytes; each DSR chip has 4 KB.");
+            }
+        }
+
+        bool swapped = chips[0][0] != DsrHeader && chips[1][0] == DsrHeader;
+        return swapped ? [.. chips[1], .. chips[0]] : [.. chips[0], .. chips[1]];
+    }
+
+    // The first byte of a DSR ROM's standard header.
+    private const byte DsrHeader = 0xAA;
 
     // Loads Mini Memory's RAM, which its battery keeps, from the launch's file when it exists, and keeps the file to
     // save it to.

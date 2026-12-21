@@ -27,5 +27,10 @@ internal enum FloppyFamily
     /// <summary>
     ///  A Coleco Adam's: raw <c>.dsk</c> images, IMD and DMK.
     /// </summary>
-    Adam
+    Adam,
+
+    /// <summary>
+    ///  A TI-99/4A's: sector dumps (<c>.dsk</c>) and DMK.
+    /// </summary>
+    Ti99
 }

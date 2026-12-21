@@ -17,8 +17,8 @@ namespace Retrocore.Machines.Apple2gs;
 ///   enabled, and the interrupt is requested while both its bits are set.
 ///  </para>
 ///  <para>
-///   A byte passes to or from the clock at once, so bit 7 of <c>$C034</c> always reads 0, for finished: the documents
-///   do not give the time. The scan-line interrupt needs Super Hi-Res, which is not modeled yet.
+///   A byte passes to or from the clock at once, so bit 7 of <c>$C034</c>, which is set until it has, always
+///   reads 0: the documents do not give the time. The scan-line interrupt needs Super Hi-Res, which is not modeled yet.
 ///  </para>
 /// </remarks>
 public sealed class Vgc

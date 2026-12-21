@@ -167,6 +167,21 @@ public class Apple2gsDeviceTests
     }
 
     /// <summary>
+    ///  Reading a switch's state at <c>$C011</c>-<c>$C01F</c> keeps the key's strobe, and writing there clears it.
+    /// </summary>
+    [TestMethod]
+    public void WritingTheSwitchesStatesClearsTheStrobe()
+    {
+        Apple2gsMachine machine = Machine();
+        machine.Bus.MegaII.Adb.SendKey((byte)'A');
+        Read(machine, 0xC011);
+        Read(machine, 0xC01F);
+        Read(machine, 0xC000).Should().Be(0xC1);
+        Write(machine, 0xC01F, 0);
+        Read(machine, 0xC000).Should().Be(0x41);
+    }
+
+    /// <summary>
     ///  Typed keys reach <c>$C000</c> one at a time, each once the last is taken.
     /// </summary>
     [TestMethod]

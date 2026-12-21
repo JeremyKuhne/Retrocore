@@ -13,8 +13,8 @@ namespace Retrocore.Machines.Apple2gs;
 ///  <para>
 ///   The commands and their lengths are from [2 ch. 9], by the numbers of <c>docs/backlog/AppleIIgs.md</c>, but for two
 ///   the book calls one byte long. ROM 01 follows Sync with the modes byte and the three configuration bytes
-///   (<c>$FF850D</c>), as the book's description of what Sync sets suggests; and Transmit Two Bytes is taken to be
-///   followed by the two bytes it sends.
+///   (<c>$FF850D</c>), as the book's description of what Sync sets suggests; and Transmit Two Bytes,
+///   <c>$80</c>-<c>$BF</c>, is taken to be followed by the two bytes it sends.
 ///  </para>
 ///  <para>
 ///   Two things were seen in MAME, which runs the firmware, when ROM 01 started on it: it lists character sets 0 to 7
@@ -23,9 +23,9 @@ namespace Retrocore.Machines.Apple2gs;
 ///  </para>
 ///  <para>
 ///   What this does not know, only the firmware does: the version number and its ROM read 0, and each byte takes
-///   <see cref="BytePeriods"/>, a guess at its pace. Receive Bytes and
-///   Poll Device get the status byte for no data, and the other commands to devices do nothing. The 10 milliseconds
-///   after which an unfinished command is given up are not modeled.
+///   <see cref="BytePeriods"/>, a guess at its pace. Receive Bytes and Poll Device get the status byte for no
+///   data, and the other commands to devices do nothing. The 10 milliseconds after which an unfinished command is given
+///   up are not modeled.
 ///  </para>
 /// </remarks>
 internal sealed class AdbStandIn

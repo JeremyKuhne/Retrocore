@@ -284,8 +284,8 @@ What the documents and MAME said to phase 0's questions about memory:
 What the ROMs and MAME said about the registers:
 
 - Sync, the microcontroller's command `$07`, takes four bytes after it, the modes and the three configuration bytes
-  (ROM 01, `$FF850D`); [2 ch. 9] calls it one byte long. The
-  book says the same of Transmit Two Bytes, which is taken to be followed by its two bytes.
+  (ROM 01, `$FF850D`); [2 ch. 9] calls it one byte long. The book says the same of Transmit Two Bytes,
+  `$80`-`$BF`, which is taken to be followed by its two bytes.
 - Bit 5 of `$C034` keeps the clock chip enabled for a transfer's next byte [2 App. E], and ROM 01 clears it at the end
   (`$FF7BDB`); [1 ch. 7, Table 7-16] has it the other way about.
 - Reading `$C011`-`$C01F` leaves the key's strobe alone, as on the IIe; [1 ch. 6, Table 6-4] has it cleared.

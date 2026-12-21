@@ -16,7 +16,7 @@ namespace Retrocore.Machines.Ti99;
 ///   a fault the console's software avoids, and this model doesn't merge them.
 ///  </para>
 ///  <para>
-///   The box answers no speech cycles: the speech module's are its own, a later device on the I/O port.
+///   The box answers no speech cycles: the speech module's are its own device's on the I/O port.
 ///  </para>
 /// </remarks>
 public sealed class Ti99ExpansionBox : ITi99IoPort

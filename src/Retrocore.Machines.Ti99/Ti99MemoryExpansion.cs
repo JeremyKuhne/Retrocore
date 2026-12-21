@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   The card doesn't take the system RESET (§8.2), so the console's power-on leaves it as it was. This model's
 ///   readings: it starts as zeros, where a dynamic RAM's contents at power-up are whatever its cells settle to, and
-///   it keeps them over the console's power cycle, as the box is powered on its own.
+///   it keeps them over the console's power cycle, which this model takes not to reach the box.
 ///  </para>
 /// </remarks>
 public sealed class Ti99MemoryExpansion : Ti99PeripheralCard

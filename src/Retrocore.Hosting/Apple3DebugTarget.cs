@@ -47,6 +47,12 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     private SosDriverModules? _sosDrivers;
     private bool _fastIo;
 
+    // The beam positions scanline breakpoints stop at, as lines times 65 plus columns, and the next one due: when, by
+    // the machine's time, the beam starts its column.
+    private int[] _beamBreaks = [];
+    private long _nextBeamTime = long.MaxValue;
+    private int _nextBeamPosition;
+
     /// <summary>
     ///  Creates the target for a launched Apple III.
     /// </summary>
@@ -60,6 +66,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? false),
+            ["apple3/beam"] = _ => Beam(),
             ["apple3/disk"] = _ => DiskState(),
             ["apple3/sound"] = args =>
             {
@@ -422,7 +429,60 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     {
         for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
         _calls.Reset();
+        FindNextBeamBreak();
         IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
+    }
+
+    /// <inheritdoc/>
+    public override bool HasBeam => true;
+
+    /// <inheritdoc/>
+    public override void SetBeamBreaks(IReadOnlyCollection<int> positions)
+    {
+        _beamBreaks = [.. positions.Distinct()];
+        FindNextBeamBreak();
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A column is a state of the slot clock and the 6502's cycles are not in step with it, so the break comes at the
+    ///   first cycle that starts once the beam has reached the column. A cycle that spans the start of two positions'
+    ///   columns gives the second at the next call, a cycle later when the first did not stop. A break two
+    ///   cycles late was passed by cycles stepped without asking, as to finish a BASIC statement, and is not reported.
+    ///  </para>
+    /// </remarks>
+    public override int? CycleBreak()
+    {
+        if (_machine.Time < _nextBeamTime) { return null; }
+        if (_machine.Time - _nextBeamTime > 2 * Apple3Machine.SlowCycle)
+        {
+            FindNextBeamBreak();
+            return null;
+        }
+
+        int position = _nextBeamPosition;
+        FindNextBeamBreak(_nextBeamTime);
+        return position;
+    }
+
+    // Finds the position the beam next reaches after a time, by default now.
+    private void FindNextBeamBreak(long? after = null)
+    {
+        long now = _machine.Time;
+        long from = after ?? now;
+        _nextBeamTime = long.MaxValue;
+        foreach (int position in _beamBreaks)
+        {
+            // From now, or a frame before that when it passed since the time asked about.
+            long time = now + _machine.TimeToBeam(position / Apple3Machine.LineColumns, position % Apple3Machine.LineColumns);
+            if (time - Apple3Machine.FrameLength > from) { time -= Apple3Machine.FrameLength; }
+            if (time < _nextBeamTime)
+            {
+                _nextBeamTime = time;
+                _nextBeamPosition = position;
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -978,6 +1038,17 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         ["width"] = _machine.Video.Width,
         ["height"] = _machine.Video.Height,
         ["pixelFormat"] = "rgba",
+        ["cycles"] = CycleCount
+    };
+
+    // Where the beam is: the line, and the column of it the slot clock is in.
+    private JsonObject Beam() => new()
+    {
+        ["scanline"] = _machine.Line,
+        ["column"] = _machine.Column,
+        ["position"] = (_machine.Line * Apple3Machine.LineColumns) + _machine.Column,
+        ["horizontalBlank"] = _machine.Column >= Apple3Machine.VisibleColumns,
+        ["verticalBlank"] = _machine.Line >= Apple3Machine.VisibleLines,
         ["cycles"] = CycleCount
     };
 

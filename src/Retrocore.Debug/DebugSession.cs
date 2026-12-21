@@ -37,6 +37,7 @@ internal sealed partial class DebugSession
         "apple2/button",
         "apple2/mouse",
         "apple2/fastDisk",
+        "apple3/beam",
         "apple3/disk",
         "apple3/sound",
         "apple3/button",

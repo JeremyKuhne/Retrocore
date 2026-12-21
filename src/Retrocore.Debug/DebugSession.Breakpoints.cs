@@ -25,7 +25,7 @@ internal sealed partial class DebugSession
     private readonly Dictionary<uint, List<BreakpointSite>> _breakpoints = [];
     private readonly ulong[] _breakpointBits = new ulong[1024];
 
-    // Scanline breakpoints, each at a beam position as a cycle within the video frame.
+    // Scanline breakpoints, each at a beam position: the scanline times 65, plus the column.
     private readonly List<(int Position, BreakpointState State)> _beamBreakpoints = [];
 
     // The positions the scanline filter stops at while it is ticked, from its condition.
@@ -65,6 +65,7 @@ internal sealed partial class DebugSession
     private const string BrkFilter = "brk";
     private const string ContractsFilter = "contracts";
     private const string ScanlineFilter = "scanline";
+    private const string NoBeam = "Only the Apple II family and the Apple III have a video beam to stop on.";
     private const string MachineResetFilter = "machineReset";
 
     private const byte BrkFilterBit = 1 << 0;
@@ -156,8 +157,8 @@ internal sealed partial class DebugSession
             DebugMachines.Trs80Model2 => [reset, .. checks],
             DebugMachines.Kaypro2 => [reset, .. checks, .. BasicFilters],
 
-            // The Apple III has no BASIC in ROM to stop in, nor a beam position to stop at yet.
-            DebugMachines.Apple3 => [reset, sosBrk, .. checks],
+            // The Apple III has no BASIC in ROM to stop in.
+            DebugMachines.Apple3 => [reset, sosBrk, scanline, .. checks],
             DebugMachines.Apple1 => [reset, brk, .. checks, .. BasicFilters],
             DebugMachines.Coco => [reset, .. checks],
 
@@ -256,7 +257,7 @@ internal sealed partial class DebugSession
     private JsonObject FilterResponse(string id, string? condition)
     {
         if (id != ScanlineFilter) { return new JsonObject { ["verified"] = true }; }
-        string? problem = _target is not null && !Target.MainDisplay.HasBeam ? "Only the IIe has a video beam to stop on." : null;
+        string? problem = _target is not null && !Target.MainDisplay.HasBeam ? NoBeam : null;
         List<int> positions = [];
         string[] items = (condition ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         foreach (string item in items)
@@ -509,7 +510,7 @@ internal sealed partial class DebugSession
         return new JsonObject { ["breakpoints"] = responses.ToJsonArray() };
     }
 
-    // A scanline breakpoint stops when the IIe's beam reaches a scanline and column, between any two cycles: mid-
+    // A scanline breakpoint stops when the Apple II's or III's beam reaches a scanline and column, between any two cycles: mid-
     // instruction, if need be.
     private void BindBeam(BreakpointState state, int position, string? problem)
     {
@@ -519,7 +520,7 @@ internal sealed partial class DebugSession
         }
         else if (!Target.MainDisplay.HasBeam)
         {
-            state.Problem ??= "Only the IIe has a video beam to stop on.";
+            state.Problem ??= NoBeam;
         }
         else
         {
@@ -560,11 +561,11 @@ internal sealed partial class DebugSession
 
     /// <summary>
     ///  Reads a scanline breakpoint's name: <c>scanline S:C</c>, <c>scanline S</c> (column 0) or <c>scanline vbl</c>
-    ///  (192:0, where vertical blanking starts). Scanlines run 0-261 and columns 0-64; visible fetches start at
-    ///  column 25.
+    ///  (192:0, where vertical blanking starts). Scanlines run 0-261 and columns 0-64; a position is
+    ///  the scanline times 65, plus the column.
     /// </summary>
     /// <param name="name">The function breakpoint's name.</param>
-    /// <returns>The beam position as a cycle within the frame and why it is invalid, or null when not one.</returns>
+    /// <returns>The beam position and why it is invalid, or null when not one.</returns>
     private static (int Position, string? Problem)? BeamPosition(string name)
     {
         Match match = ScanlineBreakpoint().Match(name.Trim());

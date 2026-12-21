@@ -32,6 +32,15 @@ public interface ITi99IoPort
     byte? ReadMemory(ushort address);
 
     /// <summary>
+    ///  Reads a byte of the memory expansion's or the DSR's space without a bus cycle, with no effect, for a debugger.
+    /// </summary>
+    /// <param name="address">The byte's address.</param>
+    /// <returns>
+    ///  The byte a read would give, or <see langword="null"/> when nothing drives it or it can't be known.
+    /// </returns>
+    byte? PeekMemory(ushort address);
+
+    /// <summary>
     ///  Writes one byte cycle of the memory expansion's or the DSR's space.
     /// </summary>
     /// <param name="address">The byte's address.</param>

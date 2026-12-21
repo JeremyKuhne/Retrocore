@@ -269,8 +269,8 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     };
 
     /// <summary>
-    ///  Reads a byte without a bus cycle: the ROM's, the scratchpad's, or what the cartridge peeks. Everything else
-    ///  gives <c>&gt;FF</c>: the devices and the I/O port are reached only by bus cycles, which can have effects.
+    ///  Reads a byte without a bus cycle: the ROM's, the scratchpad's, or what the cartridge or the I/O port's memory
+    ///  peeks. Everything else gives <c>&gt;FF</c>: the devices are reached only by bus cycles, which can have effects.
     /// </summary>
     /// <param name="address">The byte's address.</param>
     /// <returns>The byte.</returns>
@@ -279,6 +279,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         < 0x2000 => _rom[address],
         >= 0x6000 and < 0x8000 => Cartridge?.Peek(address) ?? OpenBus,
         >= 0x8000 and < 0x8400 => _ram[address & (RamSize - 1)],
+        < 0x6000 or >= 0xA000 => IoPort?.PeekMemory(address) ?? OpenBus,
         _ => OpenBus
     };
 

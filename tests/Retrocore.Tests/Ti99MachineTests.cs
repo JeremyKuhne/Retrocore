@@ -156,7 +156,9 @@ public class Ti99MachineTests
         machine.Console.Bus.IoPort = port;
         machine.Console.Bus.Read(0xA000, Cpu.Tms9900.Tms9900BusAccess.None, out ushort word);
         (word >> 8).Should().Be(0x42);
-        host.Peek(0xA000).Should().Be(0xFF);
+        port.Cycles.Clear();
+        host.Peek(0xA000).Should().Be(0x42, "a peek reaches the port's memory");
+        port.Cycles.Should().BeEmpty("a peek is no cycle");
         memory.KindAt(0xA000).Should().Be(MemoryKind.None);
     }
 

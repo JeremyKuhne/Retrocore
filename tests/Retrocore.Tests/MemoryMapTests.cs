@@ -169,8 +169,11 @@ public sealed class MemoryMapTests
     ///  A TI-99/4A program that fits only the memory expansion's RAM fails on the console alone, naming the console's
     ///  bytes it would overlap, and builds at <c>$A000</c> with the target's <c>memoryExpansion</c>.
     /// </summary>
+    /// <param name="option">The option's value, as the launch takes it.</param>
     [TestMethod]
-    public void TheMemoryExpansionChoosesTheTi99sMap()
+    [DataRow("true")]
+    [DataRow("\"true\"")]
+    public void TheMemoryExpansionChoosesTheTi99sMap(string option)
     {
         const string Source = ".section CODE\n    idle\n.section BSS\n    .res 200\n";
         Error(() => Build("ti99-4a", 32, Source, cpu: "tms9900")).Should()
@@ -178,10 +181,10 @@ public sealed class MemoryMapTests
             .And.Contain("overlaps the GPL status block")
             .And.EndWith("the free RAM there ends at $836F, 112 bytes, so it is 90 bytes over.");
 
-        Write("retrocore.json", """
+        Write("retrocore.json", $$"""
             { "sdk": "1", "name": "maps", "cpu": "tms9900", "sources": ["main.s"],
               "targets": { "t": { "machine": "ti99-4a", "environment": "bare",
-                "options": { "memoryExpansion": true } } } }
+                "options": { "memoryExpansion": {{option}} } } } }
             """);
 
         TargetBuild expanded = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));

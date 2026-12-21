@@ -215,9 +215,9 @@ the TI-99/4A's from TI's *Editor/Assembler* manual:
 | `pet-4k` to `-32k` | `$0800` | `$0400` to the top of RAM | `$00-$8C`, BASIC's, while it isn't running |
 | `bbc-32k` (model B), `bbc-16k` (model A) | `$2000` | from PAGE (`$1900` with the DFS, `$0E00`) to MODE 7's screen | `$70-$8F` |
 
-With the memory expansion, a TI-99/4A launch loads a program's bytes only at `$A000` and up: the free RAM below is for
-uninitialized data (`BSS`) and for code or data the program copies there, and a section with bytes there builds but
-does not launch.
+With the memory expansion, a TI-99/4A launch loads a program's bytes only at `$A000` and up: its other free RAM, at
+`$2000` and in the scratchpad, is for uninitialized data (`BSS`) and for code or data the program copies there, and a
+section with bytes there builds but does not launch.
 
 The `wozmon` maps, `apple1-4k` to `-32k`, are the bare Apple-1's but for their descriptions (a test checks it): a
 program typed in as hex, or read from the cassette interface's tape, loads where a bare one does, and runs with the

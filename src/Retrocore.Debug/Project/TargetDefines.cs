@@ -22,7 +22,8 @@ namespace Retrocore.Debug.Project;
 ///   <c>RC_MACHINE_&lt;family&gt;</c>, 1 for the machine's family (<c>RC_MACHINE_APPLE2</c>);
 ///   <c>RC_MODEL_&lt;machine&gt;</c>, 1 for the exact machine by its catalog id (<c>RC_MODEL_APPLE2_IIE_ENHANCED</c>,
 ///   <c>RC_MODEL_PET4032</c>); <c>RC_ENV_&lt;environment&gt;</c>, 1 for the environment (<c>RC_ENV_BARE</c>);
-///   <c>RC_RAM_KB</c>, the machine's RAM, its <c>ramKilobytes</c> option or the launch's default;
+///   <c>RC_RAM_KB</c>, the machine's RAM, its <c>ramKilobytes</c> option or the launch's default, but on the VIC-20
+///   and the TI-99/4A by their expansion's option (<see cref="RamKilobytes"/>);
 ///   <c>RC_SCREEN_COLUMNS</c> and <c>RC_SCREEN_ROWS</c>, the text screen the machine's ROM starts in; and
 ///   <c>RC_TARGET</c>, the target's name, as a textual definition of a quoted string.
 ///  </para>
@@ -177,8 +178,16 @@ internal static class TargetDefines
         // ramKilobytes.
         if (target.Machine.Machine == "ti99-4a")
         {
-            bool expanded = target.Options["memoryExpansion"]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
-            return expanded ? 32 : target.Machine.RamKilobytes;
+            try
+            {
+                if (target.Options.Bool("memoryExpansion") ?? false) { return 32; }
+            }
+            catch (ArgumentException)
+            {
+                // The launch refuses it.
+            }
+
+            return target.Machine.RamKilobytes;
         }
 
         // Read as the launch reads it. One that is not a whole number leaves the define the default; a size the

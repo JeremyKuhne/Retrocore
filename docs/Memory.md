@@ -208,12 +208,12 @@ the memory editor's banked listing and export.
   on it, and a frozen byte's value says `(frozen)`. The editor adds watches through VS Code's own **Add to Watch**
   command, as extensions have no API for it; remove them in the Watch view.
 - **RAM search**, a tab beside the inspector, finds the byte that holds a value, such as a game's lives, or the
-  16-bit word that holds a score, in the CPU's byte order: low byte first, but high byte first on the 6809.
-  **Start with all RAM** takes every byte or word a write can reach; then, after the value changes in the game,
-  keep the values that changed, did not change, rose or fell since the step before, or that equal or do not equal
-  a value (hex with `$`, binary with `%`, or decimal). Each step reads all of memory again. **Back a step** undoes
-  one, and **Start over** chooses bytes or words again; at 200 or fewer they are listed, with what they were and
-  are, to go to or watch.
+  16-bit word that holds a score, in the CPU's byte order: low byte first, but high byte first on the big-endian ones,
+  such as the 6809. **Start with all RAM** takes every byte or word a write can reach; then, after the value changes
+  in the game, keep the values that changed, did not change, rose or fell since the step before, or that equal or do
+  not equal a value (hex with `$`, binary with `%`, or decimal). Each step reads all of memory again. **Back a step**
+  undoes one, and **Start over** chooses bytes or words again; at 200 or fewer they are listed, with what they were
+  and are, to go to or watch.
 - **Freezing** holds a byte at a value while the machine runs, as for a game's lives: as each instruction that
   writes ends, any frozen byte that changed is put back, however the write reached it, so the program never reads a
   value of its own there, and the debugger writes them back before each slice it runs, every few milliseconds, for a

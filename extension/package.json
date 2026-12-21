@@ -2263,6 +2263,11 @@
                 "default": false,
                 "description": "TI-99/4A: the Peripheral Expansion System with its 32K memory expansion card, at >2000->3FFF and >A000->FFFF. A program then loads within >A000->FFFF rather than into the scratchpad."
               },
+              "rs232Card": {
+                "type": "boolean",
+                "default": false,
+                "description": "TI-99/4A: TI's RS232 card in the Peripheral Expansion System, at CRU >1300: two TMS 9902 serial ports, RS232/1 and RS232/2, and a parallel port. What a port sends goes to the file Record names in Retro Devices. Needs MAME's ti99_rs232 set (rs232pio_dsr.u1) in romDirectory's folder or its ti99_rs232 or ti99_4a folder."
+              },
               "memoryExpander": {
                 "type": "boolean",
                 "default": true,

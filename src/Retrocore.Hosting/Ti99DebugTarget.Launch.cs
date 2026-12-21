@@ -27,12 +27,17 @@ internal sealed partial class Ti99DebugTarget
     private static readonly string[] s_diskDsr = ["fdc_dsr.u26", "fdc_dsr.u27"];
     private const string DiskSet = "ti99_fdc";
 
+    // The RS232 card's 4K DSR ROM, by MAME's name in its ti99_rs232 set (mame -listroms ti99_rs232).
+    private const string Rs232Dsr = "rs232pio_dsr.u1";
+    private const string Rs232Set = "ti99_rs232";
+
     /// <summary>
     ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, a cartridge from
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, Mini Memory's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
     ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
-    ///  default when <c>disks</c> names disks for DSK1-DSK3, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
+    ///  default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, and
+    ///  <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -58,6 +63,12 @@ internal sealed partial class Ti99DebugTarget
     ///   The disk controller's DSR ROM is MAME's <c>ti99_fdc</c> set, <c>fdc_dsr.u26</c> and <c>fdc_dsr.u27</c>, in
     ///   the console's ROM folder or its <c>ti99_fdc</c> or <c>ti99_4a</c> folder. A disk is a sector dump
     ///   (<c>.dsk</c>, <see cref="Ti99DiskFormat"/>) or DMK.
+    ///  </para>
+    ///  <para>
+    ///   The RS232 card's DSR ROM is MAME's <c>ti99_rs232</c> set's <c>rs232pio_dsr.u1</c>, in the console's ROM
+    ///   folder or its <c>ti99_rs232</c> or <c>ti99_4a</c> folder. Its serial ports are the devices RS232/1 and
+    ///   RS232/2, whose characters go to the file Record names and whose typed text reaches the card
+    ///   (<see cref="Ti99SerialPort"/>).
     ///  </para>
     ///  <para>
     ///   A tape is a <c>.wav</c> recording, put in with PLAY up; the first time the console reads the tape input with
@@ -108,6 +119,11 @@ internal sealed partial class Ti99DebugTarget
         if (diskController)
         {
             cards.Add(new Ti99DiskController(LoadDiskDsr(romDirectory)));
+        }
+
+        if (args.Bool("rs232Card") == true)
+        {
+            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(romDirectory)));
         }
 
         if (cards.Count > 0)
@@ -198,6 +214,36 @@ internal sealed partial class Ti99DebugTarget
 
         bool swapped = chips[0][0] != DsrHeader && chips[1][0] == DsrHeader;
         return swapped ? [.. chips[1], .. chips[0]] : [.. chips[0], .. chips[1]];
+    }
+
+    /// <summary>
+    ///  Loads the RS232 card's DSR ROM from the console's ROM folder, or from its <c>ti99_rs232</c> folder or the
+    ///  <c>ti99_4a</c> folder the console's dumps may be in.
+    /// </summary>
+    /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <returns>The DSR ROM's 4 KB from <c>&gt;4000</c>.</returns>
+    /// <exception cref="ArgumentException">The chip is missing or the wrong size.</exception>
+    internal static byte[] LoadRs232Dsr(string? directory)
+    {
+        string needed = $"the RS232 card's DSR ROM, MAME's {Rs232Set} set ({Rs232Dsr})";
+        if (directory is null)
+        {
+            throw new ArgumentException($"The RS232 card needs {needed}: set romDirectory to its folder.");
+        }
+
+        string[] folders = [directory, Path.Join(directory, Rs232Set), Path.Join(directory, "ti99_4a")];
+        string path = folders.Select(folder => Path.Join(folder, Rs232Dsr)).FirstOrDefault(File.Exists)
+            ?? Path.Join(directory, Rs232Dsr);
+
+        if (!File.Exists(path))
+        {
+            throw new ArgumentException($"The RS232 card needs {needed}: {path} is missing.");
+        }
+
+        byte[] rom = File.ReadAllBytes(path);
+        return rom.Length == Ti99Rs232Card.DsrRomSize
+            ? rom
+            : throw new ArgumentException($"{path} has {rom.Length} bytes; the RS232 card's DSR ROM has 4 KB.");
     }
 
     // The first byte of a DSR ROM's standard header.

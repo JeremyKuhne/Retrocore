@@ -439,8 +439,21 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "The disk controller card in the expansion box, from the launch's diskController option or its disks "
                 + "(DSK1-DSK3, .dsk sector dumps or DMK), with MAME's ti99_fdc DSR ROM in romDirectory "
                 + "or its ti99_fdc or ti99_4a folder.",
-            [.. _machine.DiskController?.Drives.Select(drive => drive.Id) ?? []])
+            [.. _machine.DiskController?.Drives.Select(drive => drive.Id) ?? []]),
+        new(
+            "rs232",
+            "RS232",
+            Rs232Text(),
+            "The RS232 card in the expansion box, from the launch's rs232Card option, with MAME's ti99_rs232 DSR ROM "
+                + "in romDirectory or its ti99_rs232 or ti99_4a folder: two TMS 9902 serial ports whose characters go "
+                + "to the file Record names, and a parallel port.",
+            [.. _machine.Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device.Id)])
     ];
+
+    // The RS232 row: none without the card, else its serial ports by name.
+    private string Rs232Text() => _machine.Rs232Cards.Count == 0
+        ? "none"
+        : string.Join(", ", _machine.Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device.Info.Name));
 
     // The disks row: none without the card, else each drive's disk.
     private string DisksText()

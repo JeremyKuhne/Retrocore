@@ -28,11 +28,11 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The model's reading of what the manuals leave open: loads after the fifth are ignored until a read; the first
 ///   byte of a read and branch is the high byte of the new address, and a chip that isn't selected leaves its counter
-///   as it is; a chip that isn't selected drives nothing; the chip starts ready at address 0, as if the power-up
-///   dummy load and read had been done; the one-bit (serial) output option is the one modeled, as the TMS 5220 reads
-///   its data serially on ADD8. The VSP manual says the serial transfer starts "with the MSB" and the 6100's own
-///   manual "from LSB to MSB"; the model follows the 6100's. The external chip select and its exclusive-OR option
-///   aren't modeled: the chip is always enabled by its external select.
+///   as it is on a read and branch; a chip that isn't selected drives nothing; the chip starts ready at address 0, as
+///   if the power-up dummy load and read had been done; the one-bit (serial) output option is the one modeled, as the
+///   TMS 5220 reads its data serially on ADD8. The VSP manual says the serial transfer starts "with the MSB" and the
+///   6100's own manual "from LSB to MSB"; the model follows the 6100's. The external chip select and its exclusive-OR
+///   option aren't modeled: the chip is always enabled by its external select.
 ///  </para>
 /// </remarks>
 public sealed class Tms6100

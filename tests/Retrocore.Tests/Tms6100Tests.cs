@@ -134,12 +134,12 @@ public class Tms6100Tests
         chip.LoadAddress(0xF);
         chip.Counter.Should().Be(0x123F);
         chip.Read().Should().BeNull();
-        for (int nibble = 0; nibble < 6; nibble++)
+        for (int nibble = 0; nibble < 9; nibble++)
         {
-            chip.LoadAddress(nibble == 5 ? 0xF : 0x1);
+            chip.LoadAddress(nibble < 5 ? 0x1 : 0xF);
         }
 
-        chip.Counter.Should().Be(0x11111 & 0x3FFFF, "the sixth load is ignored");
+        chip.Counter.Should().Be(0x11111, "the sixth to ninth loads are ignored");
     }
 
     /// <summary>

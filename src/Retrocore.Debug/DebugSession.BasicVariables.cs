@@ -174,7 +174,7 @@ internal sealed partial class DebugSession
     private List<JsonNode?> FunctionVariables()
     {
         List<JsonNode?> list = [];
-        string undefined = Basic == BasicDialect.BusinessBasic ? "no DEF has run" : "defined";
+        string undefined = Basic == BasicDialect.BusinessBasic ? "undefined" : "defined";
         foreach (BasicVariable function in BasicVariablesNow.Simple().Where(variable => variable.Kind == BasicVariableKind.Function))
         {
             string value = DefinedFunction(function.Name) is { } definition

@@ -263,10 +263,11 @@ public class Apple3SosTests
         machine.RunFor(TimeSpan.FromSeconds(2));
         string program = "10 X=3:L&=5:DEF FN SQ(X)=X:DEF FN SQ(X)=X*X+1\r"
             + "20 DEF FN SUM(Y.1)=FN SQ(Y.1)+X:DEF FN ADDX(X)=FN OUTER(1)+X:DEF FN OUTER(Z)=X*10+LEN(\":\")+Z\r"
-            + "30 DIM A(20,2):A(4,1)=FN SUM(2):W=FN ADDX(7)\r";
+            + "25 DEF FNABS(X)=FNMOD(X)-2:DEF FNMOD(X)=X+LEN(\"{MOD}\"):DEF FN ROUND(X)=X-16777216\r"
+            + "30 PRINT FNABS(1);\"/\";FN ROUND(16777217);\"/\":DIM A(20,2):A(4,1)=FN SUM(2):W=FN ADDX(7)\r";
 
         Type(machine, "HOME\r" + program + "RUN\r");
-        RunUntil(machine, ")RUN", seconds: 10);
+        RunUntil(machine, "4/0/", seconds: 10);
         machine.RunFor(TimeSpan.FromSeconds(1));
 
         Apple3BasicMemory memory = new(machine.Bus);
@@ -284,6 +285,11 @@ public class Apple3SosTests
         Evaluate("FN ADDX(7)=W AND W=79").Should().Be("1", "OUTER sees ADDX's X");
         Evaluate("X").Should().Be("3");
 
+        // As the PRINT above gave: names that are reserved words when a space precedes them, a brace in a string, and
+        // an argument rounded to what its variable keeps.
+        Evaluate("FNABS(1)").Should().Be("4");
+        Evaluate("FN ROUND(16777217)").Should().Be("0");
+
         void Refused(string expression, string message)
         {
             Action evaluate = () => evaluator.Evaluate(expression);
@@ -295,6 +301,8 @@ public class Apple3SosTests
         Refused("FN NONE(1)", "?UNDEF'D FUNCTION*");
         Refused("FN SQ", "?SYNTAX*");
         Refused("FN SQ%(1)", "?SYNTAX*");
+        Refused("FN ABS(1)", "?SYNTAX*");
+        Refused("X GOTO", "?SYNTAX*");
 
         // A call makes an entry, all zero until its DEF runs.
         Type(machine, "PRINT FN NONE(1)\r");

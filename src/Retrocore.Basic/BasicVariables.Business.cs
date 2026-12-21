@@ -96,10 +96,19 @@ public sealed partial class BasicVariables
     /// </summary>
     /// <param name="name">The function's name, without FN, in either case.</param>
     /// <returns>
-    ///  The argument variable's name and the formula as LIST shows it, or null when no DEF has run for the name or its
-    ///  line is gone.
+    ///  The argument variable's name and the formula as the program's text shows it, or null when no DEF has run for the
+    ///  name or its line is gone.
     /// </returns>
-    internal (string Parameter, string Body)? BusinessDefinition(string name)
+    internal (string Parameter, string Body)? BusinessDefinition(string name) =>
+        BusinessFormula(name) is { } function ? (function.Parameter, _dialect.Detokenize(function.Formula)) : null;
+
+    /// <summary>
+    ///  Gets a Business BASIC function's argument variable and tokenized formula, as
+    ///  <see cref="BusinessDefinition(string)"/> finds them.
+    /// </summary>
+    /// <param name="name">The function's name, without FN, in either case.</param>
+    /// <returns>The argument variable's name and the formula's bytes, or null when it is not defined.</returns>
+    internal (string Parameter, byte[] Formula)? BusinessFormula(string name)
     {
         List<BasicVariable> variables = BusinessSimple();
         BasicVariable? function = variables.Find(variable => variable.Kind == BasicVariableKind.Function
@@ -131,7 +140,7 @@ public sealed partial class BasicVariables
             tokens.Add(token);
         }
 
-        return (argument.Name, _dialect.Detokenize(tokens.ToArray()));
+        return (argument.Name, tokens.ToArray());
     }
 
     private BasicValue BusinessRead(BasicVariableKind kind, int address)

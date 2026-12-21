@@ -17,6 +17,12 @@ public sealed partial class M6809Processor<TBus>
             return;
         }
 
+        if (IsHD6309)
+        {
+            DecodeHD6309Page0(opcode);
+            return;
+        }
+
         DecodeOpcode(opcode);
     }
 
@@ -58,6 +64,11 @@ public sealed partial class M6809Processor<TBus>
     private void DecodePrefixed(byte page, byte opcode)
     {
         _state.Opcode = opcode;
+        if (IsHD6309)
+        {
+            DecodeHD6309Prefixed(page, opcode);
+            return;
+        }
 
         // Only the first prefix counts; each further one costs a cycle, and no interrupt is taken between them.
         if (opcode is 0x10 or 0x11)

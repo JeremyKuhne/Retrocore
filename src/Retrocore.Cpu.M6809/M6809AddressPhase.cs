@@ -67,5 +67,11 @@ internal enum M6809AddressPhase : byte
     /// <summary>
     ///  Spend the single internal cycle after reading an indirect pointer.
     /// </summary>
-    IndirectDelay
+    IndirectDelay,
+
+    /// <summary>
+    ///  Fetch the byte an HD6309 instruction has before its address: the mask of <c>OIM</c>, <c>AIM</c>, <c>EIM</c>
+    ///  and <c>TIM</c>, or the bit instructions' postbyte.
+    /// </summary>
+    LeadingOperand
 }

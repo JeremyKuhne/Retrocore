@@ -8,7 +8,7 @@ using System.Globalization;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The MC6809 against the externally pinned functional and cycle-count programs.
+///  The MC6809 and the HD6309 against the externally pinned functional and cycle-count programs.
 /// </summary>
 [TestClass]
 public class M6809ConformanceTests
@@ -48,7 +48,39 @@ public class M6809ConformanceTests
         RunProgram("bin/6809_interrupt_test.s19");
     }
 
-    private static void RunProgram(string fixture)
+    /// <summary>
+    ///  The 6809 programs pass on the HD6309 in emulation mode, which is the 6809's cycle for cycle, but for DAA
+    ///  of the 26 values of A from $80 to $99 with C set, each with H clear and set.
+    /// </summary>
+    /// <param name="fixture">The program.</param>
+    /// <param name="expectedFailures">How many of the program's checks real chips fail.</param>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    [DataRow("bin/6809_functional_test.s19", 2 * 2 * 26)]
+    [DataRow("bin/6809_cycle_test.s19", 0)]
+    [DataRow("bin/6809_interrupt_test.s19", 0)]
+    [Timeout(120_000)]
+    public void EmulationModePassesThe6809Programs(string fixture, int expectedFailures)
+    {
+        RunProgram(fixture, M6809Variant.HD6309, expectedFailures);
+    }
+
+    /// <summary>
+    ///  The HD6309's own registers, instructions, traps and native mode interrupts pass their programs.
+    /// </summary>
+    /// <param name="fixture">The program.</param>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    [DataRow("bin/6309_functional_test.s19")]
+    [DataRow("bin/6309_interrupt_test.s19")]
+    [Timeout(120_000)]
+    public void HD6309ProgramPasses(string fixture)
+    {
+        RunProgram(fixture, M6809Variant.HD6309);
+    }
+
+    // The programs stop at a failed check in a BNE to itself. The expected failures are of DAA's result and flags.
+    private static void RunProgram(string fixture, M6809Variant variant = M6809Variant.MC6809, int expectedFailures = 0)
     {
         string fixtureRoot = Path.Join(ExternalTestData.Cache, ExternalTestData.M6809Pin);
         if (!File.Exists(Path.Join(fixtureRoot, "manifest.json")))
@@ -58,14 +90,30 @@ public class M6809ConformanceTests
 
         M6809TestBus bus = new();
         LoadSRecord(ExternalTestData.Read(ExternalTestData.M6809Pin, fixture), bus.Memory);
-        M6809Processor<M6809TestBus> cpu = new(bus);
+        M6809Processor<M6809TestBus> cpu = new(bus, variant);
         bus.CycleCount = () => cpu.CycleCount;
         bus.SetSignals = signals => cpu.Signals = signals;
         cpu.Reset();
 
+        int failures = 0;
+        ushort lastPc = 0;
         while (!bus.Exited && cpu.CycleCount < MaximumCycles)
         {
             bus.AdvanceTo(cpu.CycleCount);
+            if (failures < expectedFailures && cpu.IsInstructionBoundary)
+            {
+                M6809Registers registers = cpu.Registers;
+                if (registers.PC == lastPc && bus.Memory[lastPc] == 0x26 && bus.Memory[lastPc + 1] == 0xFE)
+                {
+                    bus.Memory[0x0100].Should().Be((byte)0x13, "DAA's test is the one expected to fail");
+                    failures++;
+                    registers.PC += 2;
+                    cpu.Registers = registers;
+                }
+
+                lastPc = registers.PC;
+            }
+
             cpu.StepCycle();
         }
 
@@ -78,6 +126,7 @@ public class M6809ConformanceTests
         }
 
         bus.ExitCode.Should().Be((byte)0, $"{fixture}; test case ${bus.Memory[0x0100]:X2}.");
+        failures.Should().Be(expectedFailures);
     }
 
     private static void LoadSRecord(ReadOnlySpan<byte> file, byte[] memory)

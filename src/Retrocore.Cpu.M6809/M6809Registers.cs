@@ -76,4 +76,64 @@ public struct M6809Registers
             B = (byte)value;
         }
     }
+
+    /// <summary>
+    ///  Gets or sets the HD6309's accumulator E. The 6809 has no such register and leaves it zero.
+    /// </summary>
+    public byte E { readonly get; set; }
+
+    /// <summary>
+    ///  Gets or sets the HD6309's accumulator F. The 6809 has no such register and leaves it zero.
+    /// </summary>
+    public byte F { readonly get; set; }
+
+    /// <summary>
+    ///  Gets or sets the HD6309's register V, which only the inter-register instructions reach and reset keeps.
+    /// </summary>
+    public ushort V { readonly get; set; }
+
+    /// <summary>
+    ///  Gets or sets the HD6309's mode and error register MD.
+    /// </summary>
+    public byte MD { readonly get; set; }
+
+    /// <summary>
+    ///  Gets or sets the HD6309's mode and error register MD as typed flags.
+    /// </summary>
+    public HD6309Mode Mode
+    {
+        readonly get => (HD6309Mode)MD;
+        set => MD = (byte)value;
+    }
+
+    /// <summary>
+    ///  Gets or sets the HD6309's combined W accumulator (E is high, F is low).
+    /// </summary>
+    public ushort W
+    {
+        readonly get => (ushort)((E << 8) | F);
+        set
+        {
+            E = (byte)(value >> 8);
+            F = (byte)value;
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets the HD6309's combined Q accumulator (D is high, W is low).
+    /// </summary>
+    public uint Q
+    {
+        readonly get => ((uint)D << 16) | W;
+        set
+        {
+            D = (ushort)(value >> 16);
+            W = (ushort)value;
+        }
+    }
+
+    /// <summary>
+    ///  Whether the HD6309 runs in native mode; always false on the 6809, whose MD stays zero.
+    /// </summary>
+    internal readonly bool IsNative => (MD & (byte)HD6309Mode.Native) != 0;
 }

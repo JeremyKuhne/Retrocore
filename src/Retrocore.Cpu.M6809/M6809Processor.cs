@@ -7,7 +7,7 @@ using static Retrocore.Cpu.M6809.M6809ConditionCode;
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  A caller-clocked Motorola MC6809 processor with a caller-owned memory bus.
+///  A caller-clocked Motorola MC6809 or Hitachi HD6309 processor with a caller-owned memory bus.
 /// </summary>
 /// <typeparam name="TBus">The memory bus implementation.</typeparam>
 /// <remarks>
@@ -36,13 +36,15 @@ public sealed partial class M6809Processor<TBus> where TBus : IBus<ushort, byte>
     private M6809ExecutionState _state;
 
     /// <summary>
-    ///  Initializes an MC6809 at an instruction boundary with reset condition-code masks (<c>I</c> and <c>F</c>).
+    ///  Initializes a processor at an instruction boundary with reset condition-code masks (<c>I</c> and <c>F</c>).
     /// </summary>
     /// <param name="bus">The caller-owned memory bus. A struct bus is stored by value.</param>
+    /// <param name="variant">The CPU: the MC6809 or the HD6309.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The variant is undefined.</exception>
     /// <exception cref="ArgumentException">
     ///  The bus implements <see cref="IOpcodeFetchBus{TAddress, TData}"/>, which only the 6502 calls.
     /// </exception>
-    public M6809Processor(TBus bus)
+    public M6809Processor(TBus bus, M6809Variant variant = M6809Variant.MC6809)
     {
         ArgumentNullException.ThrowIfNull(bus);
         if (bus is IOpcodeFetchBus<ushort, byte>)
@@ -52,10 +54,23 @@ public sealed partial class M6809Processor<TBus> where TBus : IBus<ushort, byte>
                 nameof(bus));
         }
 
+        if (variant is not (M6809Variant.MC6809 or M6809Variant.HD6309))
+        {
+            throw new ArgumentOutOfRangeException(nameof(variant));
+        }
+
         _bus = bus;
+        _state.Variant = variant;
         _state.Registers = new() { CC = (byte)(InterruptMask | FastInterruptMask) };
         _state.Status = ProcessorExecutionStatus.Running;
     }
+
+    /// <summary>
+    ///  Gets the CPU the core runs.
+    /// </summary>
+    public M6809Variant Variant => _state.Variant;
+
+    private bool IsHD6309 => _state.Variant == M6809Variant.HD6309;
 
     /// <summary>
     ///  Gets a read-only reference to the live bus, through which a struct bus's state can be read without a copy.
@@ -238,13 +253,13 @@ public sealed partial class M6809Processor<TBus> where TBus : IBus<ushort, byte>
     /// <summary>
     ///  Restores a captured state without accessing the bus or allocating.
     /// </summary>
-    /// <param name="snapshot">A snapshot returned by <see cref="CaptureState"/>.</param>
-    /// <exception cref="ArgumentException">The snapshot is uninitialized.</exception>
+    /// <param name="snapshot">A snapshot from <see cref="CaptureState"/> of a processor of the same CPU.</param>
+    /// <exception cref="ArgumentException">The snapshot is uninitialized or of the other CPU.</exception>
     public void RestoreState(M6809Snapshot snapshot)
     {
-        if (!snapshot.IsInitialized)
+        if (!snapshot.IsInitialized || snapshot.State.Variant != _state.Variant)
         {
-            throw new ArgumentException("A captured snapshot is required.", nameof(snapshot));
+            throw new ArgumentException("A snapshot captured from the same CPU is required.", nameof(snapshot));
         }
 
         _state = snapshot.State;

@@ -659,9 +659,9 @@ instead, as it does for a floppy); the disk shows its image as deleted and saves
 image or, once asked, over where it was, and `problems` says the image is gone. A launch does the same, saying in the
 Debug Console that the image is gone, unless another running session has the journal. Any other gone image still
 fails the machine, as would a gone ROM: one the journal keeps nothing of, an Atari's `executable`, or a ProFile's. A disk let go of off has no Undo, as the
-machine is built for each request. Game controllers are not opened while off; the game port's row says they are read
-while it runs. `tools/Test-OffMachine.mjs` checks that each machine lists the same hardware and devices off as
-launched.
+machine is built for each request. Game controllers are not opened while off; the game port's or the joysticks' row
+says they are read while it runs. `tools/Test-OffMachine.mjs` checks that each machine lists the same hardware and
+devices off as launched.
 
 ## The Machine and Drives views
 

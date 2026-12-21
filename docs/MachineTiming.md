@@ -86,8 +86,8 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
   mode 0 shows the response only in its acknowledge, and the 8080 loops look only at the first state after a
   boundary, as an RST instruction's internal cycle looks like a response too. A RESET edge that abandons a Z80's or
   8080's response partway still leaves the step reporting `InterruptEntered`.
-- `ResetCompleted`: a reset sequence reached the boundary. Only the 6800, the 6809, the Lisa and the Apple IIgs report
-it.
+- `ResetCompleted`: a reset sequence reached the boundary. Only the 6800, the 6809, the TMS 9900, the Lisa and the
+  Apple IIgs report it.
 - `Waiting` or `Stopped`: the processor waits or is stopped, and nothing in its inputs resumes it.
 - `BudgetExhausted`: the budget ran out first.
 

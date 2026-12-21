@@ -258,7 +258,7 @@ What is missing:
 - **Registers and interrupts** (phase 2): the ADB GLU (`AdbGlu`) with a stand-in for the keyboard microcontroller that
   answers its commands (`AdbStandIn`), the VGC's and the Mega II's interrupts, the clock chip (`MacRealTimeClock`) and
   the IWM's registers (`Iwm`), both in `Chips` for the Macintosh too. ROM 00, 01 and 03 each run from reset to "Check
-  startup device!" (`Apple2gsDeviceTests`). ROM 01 runs the same instructions as in MAME up to its first
+  startup device!" (`Apple2gsMachineTests`). ROM 01 runs the same instructions as in MAME up to its first
   look for a drive on the disk port, where MAME has some: over 600,000 of them, leaving out the loops that wait for the
   microcontroller (`Apple2gsOracleTests`).
 - **Video, speaker and game port** (phase 2): the IIe's modes in the VGC's colors with its border and the character
@@ -358,7 +358,7 @@ Then, from the documents (and the dumps where they hold the answer):
 ### 2. The core machine
 
 - `Apple2gsBus` and `MegaII`: the map, slow and fast cycles, shadowing, the Speed, Shadow, State and Slot registers,
-  the IIe's switches, ROM 01, the IIe video modes through `Apple2Video`, the speaker, the game port, interrupts.
+  the IIe's switches, ROM 01, the IIe video modes, the speaker, the game port, interrupts.
 - ROM 01 from reset to the Control Panel and the boot scan's "Check startup device", with the keyboard through a
   temporary stand-in for the keyboard microcontroller; traces compared with MAME's from reset.
 - Applesoft at the `]` prompt; the Monitor's `*`, its 65C816 extensions; at 1 MHz and 2.8 MHz.

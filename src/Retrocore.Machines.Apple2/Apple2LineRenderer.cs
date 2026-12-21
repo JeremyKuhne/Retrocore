@@ -8,7 +8,8 @@ namespace Retrocore.Machines.Apple2;
 
 /// <summary>
 ///  Draws a line of the IIe's video, 560 pixels of RGBA, from its bytes and the switches each was fetched with: for
-///  <see cref="Apple2Video"/>, whose remarks say how each mode is drawn, and for the Apple IIgs's video.
+///  <see cref="Apple2Video"/>, whose remarks say how each mode is drawn and what it was checked against, and for the
+///  Apple IIgs's video.
 /// </summary>
 internal sealed class Apple2LineRenderer
 {
@@ -284,9 +285,9 @@ internal sealed class Apple2LineRenderer
     //  - Any other dark dot is black. That includes the gap in 11011, between two white runs; AppleWin colors it, and
     //    neither the Video-7 nor Apple's card manual says which is right.
     //
-    // Only dots of columns shown as hi-res count as lit (see ShownHiresDot): where a scanned line changes mode partway, the
-    // hi-res stretch ends as it does at the screen's edges, whatever bytes the text, lo-res or double hi-res beside it
-    // hold.
+    // Only dots of columns shown as hi-res count as lit (see ShownHiresDot): where a scanned line changes mode partway,
+    // the hi-res stretch ends as it does at the screen's edges, whatever bytes the text, lo-res or double hi-res beside
+    // it hold.
     private int RgbHiresColor(
         ReadOnlySpan<byte> bytes,
         ReadOnlySpan<Apple2Switches> switches,
@@ -305,8 +306,8 @@ internal sealed class Apple2LineRenderer
     }
 
     // Whether hi-res dot 0-279 is lit, for working out its neighbours' colors: its bit is set and its column is shown
-    // as hi-res. A column shown as text, lo-res or double hi-res holds other bytes, so its bits are not hi-res dots, and
-    // a scanned line's hi-res stretch ends at a mid-line mode change as it does at the screen's edges.
+    // as hi-res. A column shown as text, lo-res or double hi-res holds other bytes, so its bits are not hi-res dots,
+    // and a scanned line's hi-res stretch ends at a mid-line mode change as it does at the screen's edges.
     private static bool ShownHiresDot(ReadOnlySpan<byte> bytes, ReadOnlySpan<Apple2Switches> switches, int row, int position)
     {
         return HiresBit(bytes, position) && IsHires(switches[position / 7], row);
@@ -349,8 +350,11 @@ internal sealed class Apple2LineRenderer
     private const int RgbOrange = 9;
     private const int RgbGreen = 12;
     private const int RgbWhite = 15;
+
     private static bool Has(Apple2Switches switches, Apple2Switches flag) => (switches & flag) != 0;
-    // A text dot: white on black on an RGB card (its text color switches set to white), else the composite monitor's text color.
+
+    // A text dot: white on black on an RGB card (its text color switches set to white), else the composite monitor's
+    // text color.
     private void SetTextPixel(Span<byte> pixels, int position, bool lit, bool rgb)
     {
         if (rgb)

@@ -68,7 +68,8 @@ public class Apple2gsMachineTests
     }
 
     /// <summary>
-    ///  Applesoft runs a line at its prompt, and the Monitor lists the 65C816's code from another bank.
+    ///  Applesoft runs a line at its prompt, and the Monitor lists the 65C816's code from another bank, at the
+    ///  fast speed and then the slow one.
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]
@@ -80,6 +81,10 @@ public class Apple2gsMachineTests
         Apple2gsMachine machine = Applesoft(version);
         Type(machine, "PRINT 355/113\r");
         RunUntil(machine, "3.14159292");
+        machine.Bus.IsFast.Should().BeTrue();
+        Type(machine, "POKE 49206,PEEK(49206)-128:PRINT 22/7\r");
+        RunUntil(machine, "3.14285714");
+        machine.Bus.IsFast.Should().BeFalse();
         Type(machine, "CALL -151\r");
         RunUntil(machine, "\n*");
         Type(machine, "E1/0000L\r");
@@ -101,7 +106,8 @@ public class Apple2gsMachineTests
     }
 
     /// <summary>
-    ///  The microcontroller's Desk Manager interrupt, which Control-Command-Escape gives [2 ch. 9, Table 9-3], opens
+    ///  The microcontroller's Desk Manager interrupt, which Control-Command-Escape gives [2 ch. 8] [2 ch. 9,
+    ///  Table 9-3], opens
     ///  the Desk Accessories menu, and its first item the Control Panel.
     /// </summary>
     /// <param name="version">The ROM.</param>

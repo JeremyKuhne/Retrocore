@@ -31,16 +31,18 @@ namespace Retrocore.Machines.Apple2gs;
 ///  <para>
 ///   The registers of the other chips on the slow side are reached through it: the <see cref="Adb"/>'s and the
 ///   <see cref="Vgc"/>'s. The Command and Option keys, bits 7 and 6 of the modifier register, are the IIe's Open and
-///   Closed Apple keys, and read at <c>$C061</c> and <c>$C062</c> with the game port's buttons [1 ch. 6].
+///   Closed Apple keys, and read at <c>$C061</c> and <c>$C062</c> with the game port's buttons [1 ch. 6,
+///   Table 6-5] [2 App. E].
 ///  </para>
 ///  <para>
 ///   The built-in disk port's <see cref="Iwm"/> answers <c>$C0E0</c>-<c>$C0EF</c>, with no drive on it yet, while
-///   the Slot register leaves slot 6 to it [1 ch. 8, Table 8-2], and the
-///   Disk Interface register, <c>$C031</c>, keeps its two bits [1 ch. 7, Table 7-2].
+///   the Slot register leaves slot 6 to it [1 ch. 8, Table 8-2], and the Disk Interface register, <c>$C031</c>, keeps
+///   its two bits [1 ch. 7, Table 7-2].
 ///  </para>
 ///  <para>
-///   Not modeled yet, and reading 0: the serial ports, the sound chip, the Mega II's own mouse, which the machine does
-///   not use, the test-mode registers and the slots. A read of a switch with no state to give sees the byte the video
+///   Not modeled yet, and reading 0: the serial ports, the sound chip, but for its data register, which reads all ones,
+///   the game port's fourth switch, <c>$C060</c>, the Mega II's own mouse, which the machine does not use, the
+///   test-mode registers and the slots. A read of a switch with no state to give sees the byte the video
 ///   fetched in its cycle, as on the IIe.
 ///  </para>
 /// </remarks>

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
 
 namespace Retrocore.Tests;
@@ -81,8 +80,8 @@ public class Apple2gsVideoTests
     }
 
     /// <summary>
-    ///  Text is in the color of <c>$C022</c>'s high four bits on that of its low four [1 ch. 4, Table 4-11], a dot of
-    ///  40 columns two pixels wide, and in 80 columns the auxiliary character before the main one.
+    ///  Text is in the color of <c>$C022</c>'s high four bits on the color of its low four [1 ch. 4, Table 4-11], a dot
+    ///  of 40 columns two pixels wide, and in 80 columns the auxiliary character before the main one.
     /// </summary>
     [TestMethod]
     public void TextIsInItsColors()
@@ -215,6 +214,25 @@ public class Apple2gsVideoTests
     }
 
     /// <summary>
+    ///  A language chosen in the middle of a frame leaves the characters above it as they were.
+    /// </summary>
+    [TestMethod]
+    public void TheScanKeepsTheLanguage()
+    {
+        Apple2gsMachine machine = Machine();
+        Write(machine, 0xC022, 0xF0);
+        for (int i = 0x400; i < 0x800; i++) { machine.Bus.MegaII.Ram[i] = 0x81; }
+        RunToLine(machine, 0);
+        RunToLine(machine, 100);
+        Write(machine, 0xC02B, 0x20);
+        RunToLine(machine, 230);
+
+        byte[] pixels = Render(machine, scanned: true);
+        Color(pixels, Apple2gsVideo.DisplayLeft, Apple2gsVideo.DisplayTop + 99).Should().Be(15);
+        Color(pixels, Apple2gsVideo.DisplayLeft, Apple2gsVideo.DisplayTop + 101).Should().Be(0);
+    }
+
+    /// <summary>
     ///  A switch with no state to give reads as the byte the video fetches in the same cycle, as on the IIe.
     /// </summary>
     [TestMethod]
@@ -241,6 +259,5 @@ public class Apple2gsVideoTests
             characters: new byte[0x800]);
 
         create.Should().Throw<ArgumentException>().WithParameterName("characters");
-        Apple2Video.Width.Should().Be(Apple2gsVideo.Width - (2 * Apple2gsVideo.DisplayLeft));
     }
 }

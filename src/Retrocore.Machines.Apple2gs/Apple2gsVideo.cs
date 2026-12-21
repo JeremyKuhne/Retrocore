@@ -15,8 +15,8 @@ namespace Retrocore.Machines.Apple2gs;
 ///   Designed from [1 ch. 4], by the numbers of <c>docs/backlog/AppleIIgs.md</c>. Each byte is fetched at the start of
 ///   its Mega II cycle, before the processor's access in the same cycle, from the address the IIe's video fetches. The
 ///   16 colors are those of [4 IIgs #63, Table 1]. A lit hi-res dot between dark ones is colored and lit neighbors are
-///   white [1 ch. 4, Table 4-15]; what the monitor shows of a dark dot between two colored ones is not said, and it is
-///   filled, as <see cref="Apple2Monitor.ColorRgb"/> does.
+///   white [1 ch. 4, Table 4-15]. The book has every dark dot black, on an NTSC monitor, and says nothing of the RGB
+///   one; this model fills a dark dot between two colored ones, as <see cref="Apple2Monitor.ColorRgb"/> does.
 ///  </para>
 ///  <para>
 ///   The frame is this model's choice, as the documents don't give the border's size: 704 pixels by 240 lines, room for
@@ -79,6 +79,7 @@ public sealed class Apple2gsVideo : IVideoSource
     private readonly bool[] _flash = new bool[Columns * Rows];
     private readonly byte[] _textColors = new byte[Columns * Rows];
     private readonly byte[] _newVideo = new byte[Columns * Rows];
+    private readonly int[] _languages = new int[Rows];
     private readonly byte[] _borders = new byte[Apple2gsClock.CyclesPerLine * Apple2gsClock.LinesPerFrame];
 
     /// <summary>
@@ -116,7 +117,8 @@ public sealed class Apple2gsVideo : IVideoSource
     }
 
     /// <summary>
-    ///  Gets the byte the video fetched from main memory in this Mega II cycle, which a read that nothing answers sees.
+    ///  Gets the byte the video fetched from main memory in this Mega II cycle, which a read of a switch with no
+    ///  state to give sees.
     /// </summary>
     internal byte FloatingBus { get; private set; }
 
@@ -152,6 +154,7 @@ public sealed class Apple2gsVideo : IVideoSource
         _flash[cell] = FlashPhase;
         _textColors[cell] = _megaII.Vgc.TextColor;
         _newVideo[cell] = _megaII.NewVideo;
+        _languages[cell / Columns] = _megaII.Vgc.CharacterLanguage;
     }
 
     /// <inheritdoc/>
@@ -179,6 +182,7 @@ public sealed class Apple2gsVideo : IVideoSource
                 RenderRow(
                     output,
                     row,
+                    _languages[row],
                     _main.AsSpan(first, Columns),
                     _auxiliary.AsSpan(first, Columns),
                     _switches.AsSpan(first, Columns),
@@ -195,6 +199,7 @@ public sealed class Apple2gsVideo : IVideoSource
             RenderRow(
                 output,
                 row,
+                _megaII.Vgc.CharacterLanguage,
                 ram.Slice(address, Columns),
                 ram.Slice(0x1_0000 | address, Columns),
                 switches,
@@ -209,6 +214,7 @@ public sealed class Apple2gsVideo : IVideoSource
     private void RenderRow(
         Span<byte> pixels,
         int row,
+        int language,
         ReadOnlySpan<byte> main,
         ReadOnlySpan<byte> auxiliary,
         ReadOnlySpan<Apple2Switches> switches,
@@ -216,7 +222,7 @@ public sealed class Apple2gsVideo : IVideoSource
         ReadOnlySpan<byte> textColors,
         ReadOnlySpan<byte> newVideo)
     {
-        _lines[_megaII.Vgc.CharacterLanguage].Render(pixels, row, main, auxiliary, switches, flash, textColors);
+        _lines[language].Render(pixels, row, main, auxiliary, switches, flash, textColors);
         const Apple2Switches DoubleHiRes = Apple2Switches.HiRes | Apple2Switches.Column80 | Apple2Switches.DoubleHiRes;
         for (int column = 0; column < Columns; column++)
         {

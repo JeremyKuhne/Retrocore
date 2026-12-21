@@ -209,8 +209,8 @@ SOS_ERROR_SEGMENT_DENIED = $E1
 ;; In: X = the `EXEC` file's reference number, A = the SOS error code
 ;; Out: zero = set (the error was the end of the file)
 ;; Entry:
-;;   ToReportSosError = ends the statement with the SOS error in A; the console's read and write branch here, or in 1.1
-;;   <Console::Initialize> does
+;;   ToReportSosError = ends the statement with the SOS error in A; the console's read and write branch here, except
+;;   in 1.1, where <Console::Initialize> does
 ;; See: <ExecFile>, <CloseSosFile>
 ;; Also: EXCCLS (BB13)
 .proc CloseExecFile

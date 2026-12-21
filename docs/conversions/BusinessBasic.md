@@ -209,10 +209,10 @@ SHA-256 `9FF69244...3C6BC` (the digest test has it whole). No listing of 1.1 is 
 
 - BD19. One source, not two: 1.1 is `VERSION` = 110, with `.if VERSION` where its code differs, as 1.3's differences
   are. Most routines are the same instruction for instruction.
-- BD20. 1.1 links the routines in another order, so Apple's files are cut where the order changes, and the root lists the
-  files once in 1.1's order and once in Apple's 1.3 order. One piece keeps Apple's file name; the others are named for
-  what they hold. The rename table below goes by Apple's files, so a name in it may
-  now be in one of the pieces. The cuts moved no byte of the other four builds.
+- BD20. 1.1 links the routines in another order, so Apple's files are cut where the order changes, and the root lists
+  the files once in 1.1's order and once in Apple's 1.3 order. One piece of each keeps Apple's file name; the others
+  are named for what they hold. The rename table below goes by Apple's files, so a name in it may now be in one of the
+  pieces. The cuts moved no byte of the other four builds.
 - BD21. 1.1's `SAVE` and `LOAD` share little with the later ones, so they are a file of their own, SaveLoad11.asm, with
   the later names, and their `Also:`, where the job is the same. Apple's names for 1.1's routines aren't known, so its
   own definitions (`Console::ResetKeyPressed`, `ReadLineFailed`, `Files::PrepareHeader` ...) have no `Also:`.

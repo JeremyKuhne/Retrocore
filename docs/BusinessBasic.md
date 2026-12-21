@@ -57,10 +57,10 @@ The file starts with SOS's interpreter header ("SOS NTRP", the load address and 
     files.
   - `FOR` asks for one less free stack level.
   - It has bugs that 1.23 fixed: `SWAP` of an empty string with one that isn't leaves the other's back pointer wrong,
-    and `SWAP` with a variable not yet used exchanges a byte past the values instead of them; `PRINT USING` doesn't pad
-    an empty string on its right; `INPUT#` after `INPUT` or `GET` can take a whole line for its first string; `WRITE#`
-    takes the wrong length for a 254-character string; and the statement token `$AF`, which no word gives, jumps to
-    `$A200`, the debugger's address in Apple's `DEBUG` build and the middle of an instruction in 1.1.
+    and `SWAP` whose second variable isn't used yet exchanges a byte past the values instead of them; `PRINT USING`
+    doesn't pad an empty string on its right; `INPUT#` after `INPUT` or `GET` can take a whole line for its first
+    string; `WRITE#` takes the wrong length for a 254-character string; and the statement token `$AF`, which no word
+    gives, jumps to `$A200`, the debugger's address in Apple's `DEBUG` build and the middle of an instruction in 1.1.
 - `130` builds the 1.3 source as Apple printed it, loading at `$5000`. No 1.3 binary is known, so this build is
   unchecked.
 

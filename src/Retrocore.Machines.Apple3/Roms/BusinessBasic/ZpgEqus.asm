@@ -1413,7 +1413,7 @@ StatementTable:
     .word Statements::Return-1              ; $AD POP
     .word Statements::Home-1                ; $AE HOME
 .if DEBUG || VERSION = 110
-    .word $A1FF                             ; $AF, the debugger's command, in the debugger build and 1.1
+    .word $A1FF                             ; $AF, the debugger build's command, which 1.1 kept
 .else
     .word SyntaxError-1                     ; $AF
 .endif

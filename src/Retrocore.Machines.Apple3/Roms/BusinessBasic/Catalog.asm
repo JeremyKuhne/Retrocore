@@ -272,7 +272,7 @@ Stages:
     rts
 .endproc
 
-;; Makes the headings line; but in 1.1, its line feed follows it with a blank one.
+;; Makes the headings line, which its line feed (not in 1.1) follows with a blank one.
 ;; Out: carry = clear
 ;; Also: CHDG (BB13)
 .proc HeadingLine
@@ -288,7 +288,7 @@ Stages:
     beq BlankLine                           ; always
 .endproc
 
-;; The catalog's headings, and, but in 1.1, a line feed for a blank line after them.
+;; The catalog's headings, and a line feed (not in 1.1) for a blank line after them.
 ;; Also: HDMSG (BB13)
 Headings:
     .byte " TYPE   BLKS  NAME            MODIFIED"
@@ -306,8 +306,8 @@ HEADINGS_LENGTH = *-Headings
 ;;
 ;; Deleted entries, with a name length of 0, are skipped. The access shows `*` for read only, nothing for full access,
 ;; and `+` for anything else. A type beyond <TypeNames> shows as `TYP=` and two hex digits, or `PRO=` for ProDOS's
-;; types, from $E0. 1.1 has neither: it shows nothing for any other access, and takes any other type's name from 6 times
-;; its number, kept to a byte, into <TypeNames> and what follows it. At the directory's end it moves to the next stage.
+;; types, from $E0. 1.1 has neither: it shows nothing for any other access, and takes six wrong characters, from
+;; <TypeNames> or what follows it, for any other type. At the directory's end it moves to the next stage.
 ;; Out: carry = clear for a line made, or as <BlankLine> leaves it
 ;; See: <ReadEntry>, <WriteDate>, <WriteTime>
 ;; Also: CMP (BB13)

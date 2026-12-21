@@ -31,7 +31,11 @@ namespace Retrocore.Machines.Chips;
 /// </remarks>
 public sealed class Z80Pio : IZ80DaisyDevice
 {
-    private readonly Z80PioPort[] _ports;
+    private readonly Z80PioPort _portA;
+    private readonly Z80PioPort _portB;
+    private int _mode3Mask;
+    private int _enabledPendingMask;
+    private int _inServiceMask;
 
     /// <summary>
     ///  Creates the PIO.
@@ -41,7 +45,8 @@ public sealed class Z80Pio : IZ80DaisyDevice
     /// <param name="outputB">Takes what port B outputs.</param>
     public Z80Pio(Func<byte> inputA, Func<byte> inputB, Action<byte>? outputB = null)
     {
-        _ports = [new(inputA, sink: null), new(inputB, outputB)];
+        _portA = new(inputA, sink: null);
+        _portB = new(inputB, outputB);
     }
 
     /// <summary>
@@ -49,7 +54,12 @@ public sealed class Z80Pio : IZ80DaisyDevice
     /// </summary>
     /// <param name="port">0 for A, 1 for B.</param>
     /// <returns>The mode.</returns>
-    public int Mode(int port) => _ports[port].Mode;
+    public int Mode(int port) => port switch
+    {
+        0 => _portA.Mode,
+        1 => _portB.Mode,
+        _ => throw new ArgumentOutOfRangeException(nameof(port))
+    };
 
     /// <summary>
     ///  Reads a register.
@@ -58,7 +68,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
     /// <returns>The value.</returns>
     public byte Read(int register)
     {
-        Z80PioPort port = _ports[register & 1];
+        Z80PioPort port = (register & 1) == 0 ? _portA : _portB;
         if ((register & 2) != 0) { return 0xFF; }
         return port.Mode switch
         {
@@ -81,18 +91,23 @@ public sealed class Z80Pio : IZ80DaisyDevice
     /// </summary>
     public void Reset()
     {
-        foreach (Z80PioPort port in _ports)
-        {
-            port.Mode = 1;
-            port.Direction = 0xFF;
-            port.Mask = 0xFF;
-            port.AwaitingDirection = false;
-            port.AwaitingMask = false;
-            port.Enabled = false;
-            port.Matched = false;
-            port.Pending = false;
-            port.InService = false;
-        }
+        ResetPort(_portA);
+        ResetPort(_portB);
+        _mode3Mask = 0;
+        _enabledPendingMask = 0;
+        _inServiceMask = 0;
+    }
+
+    private static void ResetPort(Z80PioPort port)
+    {
+        port.Mode = 1;
+        port.Direction = 0xFF;
+        port.Mask = 0xFF;
+        port.AwaitingDirection = false;
+        port.AwaitingMask = false;
+        port.Enabled = false;
+        port.Matched = false;
+        port.Pending = false;
     }
 
     /// <summary>
@@ -102,7 +117,8 @@ public sealed class Z80Pio : IZ80DaisyDevice
     /// <param name="value">The value.</param>
     public void Write(int register, byte value)
     {
-        Z80PioPort port = _ports[register & 1];
+        int bit = 1 << (register & 1);
+        Z80PioPort port = (register & 1) == 0 ? _portA : _portB;
         if ((register & 2) == 0)
         {
             port.Output = value;
@@ -149,20 +165,32 @@ public sealed class Z80Pio : IZ80DaisyDevice
         {
             port.Enabled = (value & 0x80) != 0;
         }
+
+        SyncPortMasks(bit, port);
     }
 
     /// <summary>
     ///  Watches the bit control ports' inputs, interrupting when their condition becomes true.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Tick()
     {
-        foreach (Z80PioPort port in _ports)
+        int mask = _mode3Mask;
+        if (mask == 0) { return; }
+        if ((mask & 1) != 0) { TickPort(1, _portA); }
+        if ((mask & 2) != 0) { TickPort(2, _portB); }
+    }
+
+    private void TickPort(int bit, Z80PioPort port)
+    {
+        bool match = Matches(port);
+        if (match && !port.Matched && !port.AwaitingMask)
         {
-            if (port.Mode != 3) { continue; }
-            bool match = Matches(port);
-            if (match && !port.Matched && !port.AwaitingMask) { port.Pending = true; }
-            port.Matched = match;
+            port.Pending = true;
+            if (port.Enabled) { _enabledPendingMask |= bit; }
         }
+
+        port.Matched = match;
     }
 
     // Whether a port's watched inputs satisfy its condition: any of them active, or with AND all.
@@ -170,40 +198,64 @@ public sealed class Z80Pio : IZ80DaisyDevice
     {
         byte watched = (byte)(port.Direction & ~port.Mask);
         if (watched == 0) { return false; }
-        byte active = (byte)((port.High ? port.Input() : ~port.Input()) & watched);
+        byte input = port.Input();
+        byte active = (byte)((port.High ? input : ~input) & watched);
         return port.All ? active == watched : active != 0;
     }
 
-    /// <inheritdoc/>
-    public byte? PendingVector
+    private void SyncPortMasks(int bit, Z80PioPort port)
     {
-        get
-        {
-            foreach (Z80PioPort port in _ports)
-            {
-                if (port.InService) { return null; }
-                if (port.Pending && port.Enabled) { return port.Vector; }
-            }
+        if (port.Mode == 3) { _mode3Mask |= bit; }
+        else { _mode3Mask &= ~bit; }
 
-            return null;
-        }
+        if (port.Pending && port.Enabled) { _enabledPendingMask |= bit; }
+        else { _enabledPendingMask &= ~bit; }
     }
 
     /// <inheritdoc/>
-    public bool InService => _ports[0].InService || _ports[1].InService;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int PollInterrupt()
+    {
+        int mask = _enabledPendingMask | _inServiceMask;
+        if (mask == 0) { return -1; }
+        if ((_inServiceMask & 1) != 0) { return -2; }
+        if ((_enabledPendingMask & 1) != 0) { return _portA.Vector; }
+        return (_inServiceMask & 2) != 0 ? -2 : _portB.Vector;
+    }
+
+    /// <inheritdoc/>
+    public byte? PendingVector => PollInterrupt() is >= 0 and int vector ? (byte)vector : null;
+
+    /// <inheritdoc/>
+    public bool InService => _inServiceMask != 0;
 
     /// <inheritdoc/>
     void IZ80DaisyDevice.Acknowledge()
     {
-        Z80PioPort port = _ports[0].Pending && _ports[0].Enabled ? _ports[0] : _ports[1];
-        port.Pending = false;
-        port.InService = true;
+        if ((_enabledPendingMask & 1) != 0)
+        {
+            _portA.Pending = false;
+            _enabledPendingMask &= ~1;
+            _inServiceMask |= 1;
+        }
+        else if ((_enabledPendingMask & 2) != 0)
+        {
+            _portB.Pending = false;
+            _enabledPendingMask &= ~2;
+            _inServiceMask |= 2;
+        }
     }
 
     /// <inheritdoc/>
     void IZ80DaisyDevice.ReturnFromInterrupt()
     {
-        Z80PioPort port = _ports[0].InService ? _ports[0] : _ports[1];
-        port.InService = false;
+        if ((_inServiceMask & 1) != 0)
+        {
+            _inServiceMask &= ~1;
+        }
+        else if ((_inServiceMask & 2) != 0)
+        {
+            _inServiceMask &= ~2;
+        }
     }
 }

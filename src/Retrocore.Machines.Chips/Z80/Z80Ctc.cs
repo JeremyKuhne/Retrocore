@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Numerics;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -29,9 +31,11 @@ public sealed class Z80Ctc : IZ80DaisyDevice
     private readonly Z80CtcChannel[] _channels = [new(), new(), new(), new()];
     private byte _vector;
 
-    // Bit n is set while channel n's interrupt is being serviced, so the daisy chain's per-T-state InService check
-    // reads one field.
+    // Bit n is set while channel n's interrupt is pending, being serviced, or running in timer mode, so per-T-state
+    // polling and ticking inspect bitmasks instead of scanning all four channels.
+    private int _pending;
     private int _inService;
+    private int _runningTimers;
 
     /// <summary>
     ///  Gets a channel's down counter.
@@ -61,7 +65,9 @@ public sealed class Z80Ctc : IZ80DaisyDevice
     /// <param name="value">The value.</param>
     public void Write(int channel, byte value)
     {
-        Z80CtcChannel c = _channels[channel & 3];
+        int index = channel & 3;
+        int bit = 1 << index;
+        Z80CtcChannel c = _channels[index];
         if (c.AwaitingConstant)
         {
             c.Constant = value == 0 ? 256 : value;
@@ -73,6 +79,7 @@ public sealed class Z80Ctc : IZ80DaisyDevice
 
                 // A timer waiting for a trigger starts on its edge; otherwise loading the constant starts it.
                 c.Running = (c.Control & CounterMode) != 0 || (c.Control & TriggerStart) == 0;
+                UpdateTimerMask(bit, c);
             }
 
             return;
@@ -80,28 +87,44 @@ public sealed class Z80Ctc : IZ80DaisyDevice
 
         if ((value & 1) == 0)
         {
-            if ((channel & 3) == 0) { _vector = (byte)(value & 0xF8); }
+            if (index == 0) { _vector = (byte)(value & 0xF8); }
             return;
         }
 
         c.Control = value;
-        if ((value & InterruptEnable) == 0) { c.Pending = false; }
+        if ((value & InterruptEnable) == 0)
+        {
+            _pending &= ~bit;
+        }
+
         if ((value & ResetChannel) != 0) { c.Running = false; }
         c.AwaitingConstant = (value & ConstantFollows) != 0;
+        UpdateTimerMask(bit, c);
     }
 
     /// <summary>
     ///  Advances the timers one system clock.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Tick()
     {
-        foreach (Z80CtcChannel c in _channels)
+        int mask = _runningTimers;
+        if (mask == 0) { return; }
+        TickActive(mask);
+    }
+
+    private void TickActive(int mask)
+    {
+        do
         {
-            if (!c.Running || (c.Control & CounterMode) != 0) { continue; }
+            int channel = BitOperations.TrailingZeroCount(mask);
+            mask &= mask - 1;
+            Z80CtcChannel c = _channels[channel];
             if (--c.Prescaler > 0) { continue; }
             c.Prescaler = Prescaler(c);
-            Decrement(c);
+            Decrement(1 << channel, c);
         }
+        while (mask != 0);
     }
 
     /// <summary>
@@ -116,30 +139,30 @@ public sealed class Z80Ctc : IZ80DaisyDevice
         bool edge = level != c.Input && level == ((c.Control & RisingEdge) != 0);
         c.Input = level;
         if (!edge || c.AwaitingConstant) { return; }
+        int bit = 1 << channel;
         if ((c.Control & CounterMode) != 0)
         {
-            if (c.Running) { Decrement(c); }
+            if (c.Running) { Decrement(bit, c); }
         }
         else if (!c.Running && (c.Control & TriggerStart) != 0 && c.Constant > 0)
         {
             c.Running = true;
+            UpdateTimerMask(bit, c);
         }
     }
 
     /// <inheritdoc/>
-    public byte? PendingVector
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int PollInterrupt()
     {
-        get
-        {
-            for (int channel = 0; channel < _channels.Length; channel++)
-            {
-                if ((_inService & (1 << channel)) != 0) { return null; }
-                if (_channels[channel].Pending) { return (byte)(_vector | (channel << 1)); }
-            }
-
-            return null;
-        }
+        int mask = _pending | _inService;
+        if (mask == 0) { return -1; }
+        int lowest = mask & -mask;
+        return (_inService & lowest) != 0 ? -2 : _vector | (BitOperations.TrailingZeroCount(lowest) << 1);
     }
+
+    /// <inheritdoc/>
+    public byte? PendingVector => PollInterrupt() is >= 0 and int vector ? (byte)vector : null;
 
     /// <inheritdoc/>
     public bool InService => _inService != 0;
@@ -147,16 +170,11 @@ public sealed class Z80Ctc : IZ80DaisyDevice
     /// <inheritdoc/>
     void IZ80DaisyDevice.Acknowledge()
     {
-        for (int channel = 0; channel < _channels.Length; channel++)
-        {
-            Z80CtcChannel c = _channels[channel];
-            if (c.Pending)
-            {
-                c.Pending = false;
-                _inService |= 1 << channel;
-                return;
-            }
-        }
+        if (_pending == 0) { return; }
+        int channel = BitOperations.TrailingZeroCount(_pending);
+        int bit = 1 << channel;
+        _pending &= ~bit;
+        _inService |= bit;
     }
 
     /// <inheritdoc/>
@@ -168,10 +186,25 @@ public sealed class Z80Ctc : IZ80DaisyDevice
 
     private static int Prescaler(Z80CtcChannel c) => (c.Control & Prescale256) != 0 ? 256 : 16;
 
-    private static void Decrement(Z80CtcChannel c)
+    private void UpdateTimerMask(int bit, Z80CtcChannel c)
+    {
+        if (c.Running && (c.Control & CounterMode) == 0)
+        {
+            _runningTimers |= bit;
+        }
+        else
+        {
+            _runningTimers &= ~bit;
+        }
+    }
+
+    private void Decrement(int bit, Z80CtcChannel c)
     {
         if (--c.Counter > 0) { return; }
         c.Counter = c.Constant;
-        if ((c.Control & InterruptEnable) != 0) { c.Pending = true; }
+        if ((c.Control & InterruptEnable) != 0)
+        {
+            _pending |= bit;
+        }
     }
 }

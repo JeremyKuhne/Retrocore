@@ -101,7 +101,8 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
 
     private void UpdateSignals()
     {
-        Z80Signals signals = Processor.Signals & ~(Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt);
+        Z80Signals current = Processor.Signals;
+        Z80Signals signals = current & ~(Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt);
         if (Bus.DaisyChain.Request() is { } vector)
         {
             signals |= Z80Signals.InterruptRequest;
@@ -109,12 +110,16 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
         }
 
         if (NmiRequested) { signals |= Z80Signals.NonMaskableInterrupt; }
-        Processor.Signals = signals;
+        if (signals != current) { Processor.Signals = signals; }
     }
 
     private void CompleteCycle()
     {
-        Bus.DaisyChain.Observe(Processor.LastCycle);
+        if (Processor.FetchedOpcode)
+        {
+            Bus.DaisyChain.ObserveFetch(Processor.AcknowledgedInterrupt, Processor.LastBusValue);
+        }
+
         Bus.Tick();
     }
 

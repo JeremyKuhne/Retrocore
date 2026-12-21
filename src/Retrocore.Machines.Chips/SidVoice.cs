@@ -62,9 +62,7 @@ internal sealed class SidVoice
     // digital, never fills it, and this is the figure emulators commonly use for the 6581, provisional (phase C1e).
     private const int TestFillCycles = 0x8000;
 
-    // The noise register's bits that make the noise's bits 11-4.
-    private static readonly int[] s_noiseTaps = [20, 18, 14, 11, 9, 5, 2, 0];
-
+    private int _noiseOutput = ComputeNoiseOutput(ResetNoise);
     private bool _bit19;
     private bool _shiftPending;
     private int _countIn;
@@ -198,7 +196,7 @@ internal sealed class SidVoice
         }
         else if ((Control & 8) != 0)
         {
-            Noise = ((Noise << 1) | (~(Noise >> 17) & 1)) & 0x7FFFFF;
+            SetNoise(((Noise << 1) | (~(Noise >> 17) & 1)) & 0x7FFFFF);
         }
 
         if (((Control ^ value) & 1) != 0)
@@ -220,7 +218,7 @@ internal sealed class SidVoice
             MsbRose = false;
             if (_testHeld < TestFillCycles && ++_testHeld == TestFillCycles)
             {
-                Noise = 0x7FFFFF;
+                SetNoise(0x7FFFFF);
             }
 
             return;
@@ -230,7 +228,7 @@ internal sealed class SidVoice
         {
             _shiftPending = false;
             int feedback = ((Noise >> 22) ^ (Noise >> 17)) & 1;
-            Noise = ((Noise << 1) | feedback) & 0x7FFFFF;
+            SetNoise(((Noise << 1) | feedback) & 0x7FFFFF);
         }
 
         int previous = Accumulator;
@@ -320,7 +318,7 @@ internal sealed class SidVoice
 
         if ((selected & 8) != 0)
         {
-            output &= NoiseOutput();
+            output &= _noiseOutput;
         }
 
         return output;
@@ -447,7 +445,7 @@ internal sealed class SidVoice
         Frequency = PulseWidth = 0;
         Control = AttackDecay = SustainRelease = 0;
         Accumulator = 0;
-        Noise = ResetNoise;
+        SetNoise(ResetNoise);
         _bit19 = MsbRose = _shiftPending = false;
         _shown = 0;
         _testHeld = 0;
@@ -460,26 +458,35 @@ internal sealed class SidVoice
         State = SidEnvelopeState.Release;
     }
 
-    private int NoiseOutput()
+    private void SetNoise(int value)
     {
-        int output = 0;
-        for (int bit = 0; bit < 8; bit++)
-        {
-            output |= ((Noise >> s_noiseTaps[bit]) & 1) << (11 - bit);
-        }
-
-        return output;
+        Noise = value;
+        _noiseOutput = ComputeNoiseOutput(value);
     }
+
+    // Maps noise register bits 20, 18, 14, 11, 9, 5, 2, 0 to 12-bit waveform bits 11-4.
+    private static int ComputeNoiseOutput(int noise) =>
+        ((noise >> 9) & 0x800)
+            | ((noise >> 8) & 0x400)
+            | ((noise >> 5) & 0x200)
+            | ((noise >> 3) & 0x100)
+            | ((noise >> 2) & 0x080)
+            | ((noise << 1) & 0x040)
+            | ((noise << 3) & 0x020)
+            | ((noise << 4) & 0x010);
 
     private void ClearNoise(int output)
     {
-        for (int bit = 0; bit < 8; bit++)
-        {
-            if (((output >> (11 - bit)) & 1) == 0)
-            {
-                Noise &= ~(1 << s_noiseTaps[bit]);
-            }
-        }
+        int noise = Noise;
+        if ((output & 0x800) == 0) { noise &= ~(1 << 20); }
+        if ((output & 0x400) == 0) { noise &= ~(1 << 18); }
+        if ((output & 0x200) == 0) { noise &= ~(1 << 14); }
+        if ((output & 0x100) == 0) { noise &= ~(1 << 11); }
+        if ((output & 0x080) == 0) { noise &= ~(1 << 9); }
+        if ((output & 0x040) == 0) { noise &= ~(1 << 5); }
+        if ((output & 0x020) == 0) { noise &= ~(1 << 2); }
+        if ((output & 0x010) == 0) { noise &= ~1; }
+        SetNoise(noise);
     }
 
     // The exponential divider's period follows the counter's value, set as it passes each threshold, and the counter

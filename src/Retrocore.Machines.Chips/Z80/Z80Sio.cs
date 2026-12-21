@@ -99,6 +99,12 @@ public sealed class Z80Sio : IZ80DaisyDevice
     }
 
     /// <inheritdoc/>
+    public bool CanInterrupt => false;
+
+    /// <inheritdoc/>
+    public int PollInterrupt() => -1;
+
+    /// <inheritdoc/>
     public byte? PendingVector => null;
 
     /// <inheritdoc/>

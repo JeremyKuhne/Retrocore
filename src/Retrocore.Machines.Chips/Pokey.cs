@@ -110,6 +110,7 @@ public sealed class Pokey
     private const int ShiftRow = 2;
     private const int BreakRow = 6;
     private const int ModifierColumn = 0x100;
+    private const int NoiseHistoryBits = 3;
 
     private static readonly bool[] s_poly4Bit = CreatePolyTable(bits: 4, tapA: 3, tapB: 2, period: 15);
     private static readonly bool[] s_poly5Bit = CreatePolyTable(bits: 5, tapA: 4, tapB: 2, period: 31);
@@ -767,44 +768,38 @@ public sealed class Pokey
         _pendingNoiseSteps = 0;
 
         // The 9/17-bit generator, kept as RANDOM reads it (inverted from the audio bits) and shifting right.
-        if ((_audctl & 0x80) != 0)
+        // Bulk chunks stop NoiseHistoryBits (3) steps before the target so the final single-bit steps populate
+        // _noiseHistory bits 0..2 with the exact delayed pre-shift bits for channels 2..4.
+        bool poly9 = (_audctl & 0x80) != 0;
+        int width = poly9 ? 9 : 17;
+        int period = poly9 ? 511 : 131_071;
+        int maxChunk = poly9 ? 4 : 12;
+        int postShiftMask = poly9 ? 0xFF : 0xFFFF;
+        if (poly9)
         {
             _noise &= 0x1FF;
-            int noise9Steps = steps <= 4 ? (int)steps : 4 + (int)((steps - 4) % 511);
-            while (noise9Steps > 3)
-            {
-                int chunk = Math.Min(noise9Steps - 3, 4);
-                int mask = (1 << chunk) - 1;
-                int feedback = (_noise ^ (_noise >> 5)) & mask;
-                _noise = (_noise >> chunk) | (feedback << (9 - chunk));
-                noise9Steps -= chunk;
-            }
-
-            for (int i = 0; i < noise9Steps; i++)
-            {
-                _noiseHistory = (_noiseHistory << 1) | (~_noise & 1);
-                int feedback = (_noise ^ (_noise >> 5)) & 1;
-                _noise = ((_noise >> 1) & 0xFF) | (feedback << 8);
-            }
         }
-        else
-        {
-            int noise17Steps = steps <= 4 ? (int)steps : 4 + (int)((steps - 4) % 131_071);
-            while (noise17Steps > 3)
-            {
-                int chunk = Math.Min(noise17Steps - 3, 12);
-                int mask = (1 << chunk) - 1;
-                int feedback = (_noise ^ (_noise >> 5)) & mask;
-                _noise = (_noise >> chunk) | (feedback << (17 - chunk));
-                noise17Steps -= chunk;
-            }
 
-            for (int i = 0; i < noise17Steps; i++)
-            {
-                _noiseHistory = (_noiseHistory << 1) | (~_noise & 1);
-                int feedback = (_noise ^ (_noise >> 5)) & 1;
-                _noise = (_noise >> 1) | (feedback << 16);
-            }
+        int totalSteps = steps <= NoiseHistoryBits
+            ? (int)steps
+            : NoiseHistoryBits + (int)((steps - NoiseHistoryBits) % period);
+
+        int historySteps = Math.Min(totalSteps, NoiseHistoryBits);
+        int bulkSteps = totalSteps - historySteps;
+        while (bulkSteps > 0)
+        {
+            int chunk = Math.Min(bulkSteps, maxChunk);
+            int mask = (1 << chunk) - 1;
+            int feedback = (_noise ^ (_noise >> 5)) & mask;
+            _noise = (_noise >> chunk) | (feedback << (width - chunk));
+            bulkSteps -= chunk;
+        }
+
+        for (int i = 0; i < historySteps; i++)
+        {
+            _noiseHistory = ((_noiseHistory << 1) | (~_noise & 1)) & 0x07;
+            int feedback = (_noise ^ (_noise >> 5)) & 1;
+            _noise = ((_noise >> 1) & postShiftMask) | (feedback << (width - 1));
         }
     }
 

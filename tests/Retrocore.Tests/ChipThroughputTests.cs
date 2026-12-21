@@ -34,52 +34,285 @@ public sealed class ChipThroughputTests : IAudioSink
     /// <summary>
     ///  Verifies <see cref="Pokey"/>'s lazy chunked polynomial advancement, 4/5/17-bit inter-channel history lags,
     ///  non-<c>basePulse</c> fast-path cycle skip, and cached keyboard column closure (including phantom-key
-    ///  rectangles) match bit-by-bit reference behavior with zero allocations.
+    ///  rectangles) match an independent per-cycle reference oracle on every cycle with zero allocations.
     /// </summary>
     [TestMethod]
     public void PokeyLazyPolynomialsAndFastPathMatchBitByBitReference()
     {
         Pokey pokey = new();
-        pokey.Write(15, 0x03); // Exit initialization mode (SKCTL = $03: debounce + keyboard scan).
-        pokey.Write(0, 5);
-        pokey.Write(1, 0x08); // Channel 1: poly5 + poly17/9
-        pokey.Write(2, 7);
-        pokey.Write(3, 0x48); // Channel 2: poly5 + poly4 (reads _poly5History[0] & _poly4History[0])
-        pokey.Write(4, 11);
-        pokey.Write(5, 0x88); // Channel 3: poly17/9 (reads _noiseHistory[1])
-        pokey.Write(6, 13);
-        pokey.Write(7, 0xC8); // Channel 4: poly4 (reads _poly4History[2])
-        pokey.Write(9, 0);    // STIMER
 
+        // Independent per-cycle POKEY audio/timer/polynomial reference state.
+        byte[] refAudf = new byte[4];
+        byte[] refAudc = new byte[4];
+        byte[] refCounter = new byte[4];
+        int[] refBorrow = new int[4];
+        int[] refReloadDelay = new int[4];
+        bool[] refOutput = new bool[4];
+        byte refAudctl = 0;
+        byte refSkctl = 0;
+        bool refHighPass1 = true;
+        bool refHighPass2 = true;
+        int refClock64 = 21;
+        int refClock15 = 80;
+        int refPoly4 = 0;
+        int refPoly5 = 0;
         int refNoise = 0x1FFFF;
-        byte audctl = 0;
-        Random random = new(1789773);
-        float maxOutput = 0f;
+        int refPoly4History = 0;
+        int refPoly5History = 0xFF;
+        int refNoiseHistory = 0;
 
-        for (int step = 0; step < 4_000; step++)
+        bool RefInitMode() => (refSkctl & 0x03) == 0;
+
+        void RefWrite(int register, byte value)
         {
-            int ticks = 1 + random.Next(350);
-            for (int t = 0; t < ticks; t++)
+            pokey.Write(register, value);
+            switch (register & 0x0F)
             {
-                pokey.Tick();
-                int feedback = (refNoise ^ (refNoise >> 5)) & 1;
-                refNoise = (audctl & 0x80) != 0
-                    ? ((refNoise >> 1) & 0xFF) | (feedback << 8)
-                    : (refNoise >> 1) | (feedback << 16);
-            }
+                case < 8:
+                    if ((register & 1) == 0)
+                    {
+                        refAudf[register >> 1] = value;
+                    }
+                    else
+                    {
+                        refAudc[register >> 1] = value;
+                    }
 
-            pokey.Read(10).Should().Be((byte)refNoise, $"step {step} after {ticks} ticks (AUDCTL=0x{audctl:X2})");
-            if (pokey.Output > maxOutput) { maxOutput = pokey.Output; }
+                    break;
+                case 8:
+                    refAudctl = value;
+                    refHighPass1 |= (value & 0x04) == 0;
+                    refHighPass2 |= (value & 0x02) == 0;
+                    break;
+                case 9:
+                    for (int ch = 0; ch < 4; ch++)
+                    {
+                        refReloadDelay[ch] = 4;
+                        refOutput[ch] = true;
+                    }
 
-            if (random.Next(4) == 0)
-            {
-                audctl = (byte)(random.Next(256) & ~0x60);
-                pokey.Write(8, audctl);
-                pokey.Write(random.Next(4) * 2, (byte)(2 + random.Next(30)));
+                    break;
+                case 15:
+                    bool wasInit = RefInitMode();
+                    refSkctl = value;
+                    if (RefInitMode())
+                    {
+                        refClock64 = 21;
+                        refClock15 = 80;
+                        refPoly4 = 0;
+                        refPoly5 = 0;
+                        refNoise = 0x1FFFF;
+                        refPoly4History = 0;
+                        refPoly5History = 0xFF;
+                        refNoiseHistory = 0;
+                    }
+                    else if (wasInit)
+                    {
+                        refClock64 = 21;
+                        refClock15 = 80;
+                    }
+
+                    break;
             }
         }
 
-        maxOutput.Should().BeGreaterThan(0f, "all four distortion/history channels clocked audio output");
+        bool RefCount(int ch, bool clock)
+        {
+            bool fire = refBorrow[ch] > 0 && --refBorrow[ch] == 0;
+            if (refReloadDelay[ch] > 0)
+            {
+                if (--refReloadDelay[ch] == 0)
+                {
+                    refCounter[ch] = refAudf[ch];
+                }
+
+                return fire;
+            }
+
+            if (clock && refCounter[ch]-- == 0 && refBorrow[ch] == 0)
+            {
+                refBorrow[ch] = 3;
+            }
+
+            return fire;
+        }
+
+        void RefClockAudio(int ch)
+        {
+            byte audc = refAudc[ch];
+            bool poly5 = RefInitMode() || (ch == 0 ? (refPoly5 & 0x10) != 0 : ((refPoly5History >> (ch - 1)) & 1) != 0);
+            if ((audc & 0x80) == 0 && !poly5) { return; }
+
+            if ((audc & 0x20) != 0)
+            {
+                refOutput[ch] = !refOutput[ch];
+            }
+            else if ((audc & 0x40) != 0)
+            {
+                refOutput[ch] = ch == 0 ? (refPoly4 & 0x08) != 0 : ((refPoly4History >> (ch - 1)) & 1) != 0;
+            }
+            else
+            {
+                refOutput[ch] = ch == 0 ? (refNoise & 1) == 0 : ((refNoiseHistory >> (ch - 1)) & 1) != 0;
+            }
+        }
+
+        float RefMix()
+        {
+            int sum = 0;
+            for (int ch = 0; ch < 4; ch++)
+            {
+                byte audc = refAudc[ch];
+                bool level = (audc & 0x10) != 0 || (ch switch
+                {
+                    0 => refOutput[0] ^ refHighPass1,
+                    1 => refOutput[1] ^ refHighPass2,
+                    _ => refOutput[ch],
+                });
+
+                if (level) { sum += audc & 0x0F; }
+            }
+
+            return sum;
+        }
+
+        void RefTick()
+        {
+            bool pulse64 = false;
+            bool pulse15 = false;
+            if (!RefInitMode())
+            {
+                refPoly4History = (refPoly4History << 1) | ((refPoly4 >> 3) & 1);
+                refPoly4 = ((refPoly4 << 1) | (~((refPoly4 >> 3) ^ (refPoly4 >> 2)) & 1)) & 0x0F;
+                refPoly5History = (refPoly5History << 1) | ((refPoly5 >> 4) & 1);
+                refPoly5 = ((refPoly5 << 1) | (~((refPoly5 >> 4) ^ (refPoly5 >> 2)) & 1)) & 0x1F;
+                refNoiseHistory = (refNoiseHistory << 1) | (~refNoise & 1);
+                int feedback = (refNoise ^ (refNoise >> 5)) & 1;
+                refNoise = (refAudctl & 0x80) != 0
+                    ? ((refNoise >> 1) & 0xFF) | (feedback << 8)
+                    : (refNoise >> 1) | (feedback << 16);
+
+                if (--refClock64 == 0)
+                {
+                    refClock64 = 28;
+                    pulse64 = true;
+                }
+
+                if (--refClock15 == 0)
+                {
+                    refClock15 = 114;
+                    pulse15 = true;
+                }
+            }
+
+            bool basePulse = (refAudctl & 0x01) != 0 ? pulse15 : pulse64;
+            bool linked12 = (refAudctl & 0x10) != 0;
+            bool linked34 = (refAudctl & 0x08) != 0;
+            bool fire1 = RefCount(0, (refAudctl & 0x40) != 0 || basePulse);
+            bool fire2;
+            if (linked12)
+            {
+                fire2 = RefCount(1, fire1);
+                if (fire2)
+                {
+                    refCounter[0] = refAudf[0];
+                    refCounter[1] = refAudf[1];
+                }
+            }
+            else
+            {
+                if (fire1) { refCounter[0] = refAudf[0]; }
+                fire2 = RefCount(1, basePulse);
+                if (fire2) { refCounter[1] = refAudf[1]; }
+            }
+
+            bool fire3 = RefCount(2, (refAudctl & 0x20) != 0 || basePulse);
+            bool fire4;
+            if (linked34)
+            {
+                fire4 = RefCount(3, fire3);
+                if (fire4)
+                {
+                    refCounter[2] = refAudf[2];
+                    refCounter[3] = refAudf[3];
+                }
+            }
+            else
+            {
+                if (fire3) { refCounter[2] = refAudf[2]; }
+                fire4 = RefCount(3, basePulse);
+                if (fire4) { refCounter[3] = refAudf[3]; }
+            }
+
+            if (fire1) { RefClockAudio(0); }
+            if (fire2) { RefClockAudio(1); }
+            if (fire3)
+            {
+                RefClockAudio(2);
+                if ((refAudctl & 0x04) != 0) { refHighPass1 = refOutput[0]; }
+            }
+
+            if (fire4)
+            {
+                RefClockAudio(3);
+                if ((refAudctl & 0x02) != 0) { refHighPass2 = refOutput[1]; }
+            }
+        }
+
+        // Binary volume weights (1, 2, 4, 8) make Pokey.Output uniquely identify all 4 channels' boolean outputs on
+        // every cycle without reading RANDOM (so lazy >3 T-state gaps flush via NoiseBit on channels 2..4 directly).
+        RefWrite(15, 0x03);
+        RefWrite(0, 1);
+        RefWrite(1, 0x01); // Channel 1 (weight 1): poly5 + poly17/9
+        RefWrite(2, 2);
+        RefWrite(3, 0x82); // Channel 2 (weight 2): poly17/9 lag bit 0 (_noiseHistory >> 0)
+        RefWrite(4, 3);
+        RefWrite(5, 0x04); // Channel 3 (weight 4): poly5 lag 2 + poly17/9 lag bit 1 (_noiseHistory >> 1)
+        RefWrite(6, 4);
+        RefWrite(7, 0x88); // Channel 4 (weight 8): poly17/9 lag bit 2 (_noiseHistory >> 2)
+        RefWrite(9, 0);    // STIMER (tests 4-cycle reload delay boundary)
+
+        ReadOnlySpan<byte> distortions = [0x00, 0x20, 0x40, 0x80, 0xA0, 0xC0];
+        Random random = new(1789773);
+        int outputTransitions = 0;
+        float lastOutput = pokey.Output;
+
+        for (int step = 0; step < 200; step++)
+        {
+            int ticks = 1 + random.Next(250);
+            for (int t = 0; t < ticks; t++)
+            {
+                pokey.Tick();
+                RefTick();
+                float actual = pokey.Output;
+                actual.Should().Be(RefMix(), $"step {step} tick {t} (AUDCTL=0x{refAudctl:X2})");
+                if (actual != lastOutput)
+                {
+                    outputTransitions++;
+                    lastOutput = actual;
+                }
+            }
+
+            // Read RANDOM only every fourth burst so most bursts exercise lazy AdvanceNoise() solely via channels 1..4.
+            if ((step & 3) == 0)
+            {
+                pokey.Read(10).Should().Be((byte)refNoise, $"RANDOM at step {step}");
+            }
+
+            if ((step & 1) == 0)
+            {
+                RefWrite(8, (byte)random.Next(256));
+                int ch = random.Next(4);
+                RefWrite(ch * 2, (byte)random.Next(12));
+                RefWrite((ch * 2) + 1, (byte)(distortions[random.Next(distortions.Length)] | (1 << ch)));
+                if (random.Next(8) == 0)
+                {
+                    RefWrite(9, 0);
+                }
+            }
+        }
+
+        outputTransitions.Should().BeGreaterThan(500);
 
         // Phantom key rectangle: pressing 0x08 (row 1, col 0), 0x09 (row 1, col 1), and 0x10 (row 2, col 0) closes
         // phantom fourth corner 0x11 (row 2, col 1). Release the three physical keys only after confirming debounced

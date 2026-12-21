@@ -39,21 +39,28 @@ internal static partial class SymbolReferences
         string needle = scope < 0 ? word : word[(scope + 2)..];
         if (needle.Length == 0 || targets.Count == 0) { return []; }
         Dictionary<(string Path, int Line, int Column), SymbolSite> found = [];
+        Dictionary<string[], List<(int Line, string Token, int Column)>> lineOccurrences =
+            [with(ReferenceEqualityComparer.Instance)];
+
         foreach (SourceAnalysis analysis in analyses)
         {
             foreach (string path in analysis.Members)
             {
                 string[] lines = analysis.LinesOf(path);
-                for (int line = 0; line < lines.Length; line++)
+                if (!lineOccurrences.TryGetValue(lines, out List<(int Line, string Token, int Column)>? hits))
                 {
-                    if (lines[line].IndexOf(needle, StringComparison.OrdinalIgnoreCase) < 0) { continue; }
-                    foreach ((string token, int column) in Occurrences(lines[line], needle))
-                    {
-                        if (!Resolves(analysis, sdk, lines, (path, line), token, targets)) { continue; }
-                        if (!includeDeclaration && Declares(targets, path, line, column)) { continue; }
-                        SymbolSite site = new(token, path, line, column, targets[0].Kind, targets[0].Value);
-                        found.TryAdd((path.ToUpperInvariant(), line, column), site);
-                    }
+                    hits = ScanLines(lines, needle);
+                    lineOccurrences[lines] = hits;
+                }
+
+                if (hits.Count == 0) { continue; }
+                string? upperPath = null;
+                foreach ((int line, string token, int column) in hits)
+                {
+                    if (!Resolves(analysis, sdk, lines, (path, line), token, targets)) { continue; }
+                    if (!includeDeclaration && Declares(targets, path, line, column)) { continue; }
+                    SymbolSite site = new(token, path, line, column, targets[0].Kind, targets[0].Value);
+                    found.TryAdd((upperPath ??= path.ToUpperInvariant(), line, column), site);
                 }
             }
         }
@@ -67,9 +74,32 @@ internal static partial class SymbolReferences
         ];
     }
 
+    private static List<(int Line, string Token, int Column)> ScanLines(string[] lines, string needle)
+    {
+        List<(int Line, string Token, int Column)>? hits = null;
+        for (int line = 0; line < lines.Length; line++)
+        {
+            if (lines[line].IndexOf(needle, StringComparison.OrdinalIgnoreCase) < 0) { continue; }
+            foreach ((string token, int column) in Occurrences(lines[line], needle))
+            {
+                (hits ??= []).Add((line, token, column));
+            }
+        }
+
+        return hits ?? [];
+    }
+
     // Whether an occurrence is one of the definitions.
-    private static bool Declares(IReadOnlyList<SymbolSite> targets, string path, int line, int column) =>
-        targets.Any(target => Same(target.Path, path) && target.Line == line && target.Column == column);
+    private static bool Declares(IReadOnlyList<SymbolSite> targets, string path, int line, int column)
+    {
+        for (int index = 0; index < targets.Count; index++)
+        {
+            SymbolSite target = targets[index];
+            if (target.Line == line && target.Column == column && Same(target.Path, path)) { return true; }
+        }
+
+        return false;
+    }
 
     // The names in a line that end in the needle: in its code, outside strings, and in a ;; comment's links.
     private static IEnumerable<(string Token, int Column)> Occurrences(string line, string needle)
@@ -113,16 +143,22 @@ internal static partial class SymbolReferences
         char character = line[index];
         if (character == '"') { return true; }
         if (character != '\'') { return false; }
-        return index < 2 || !line[(index - 2)..index].Equals("AF", StringComparison.OrdinalIgnoreCase);
+        return index < 2 || !line.AsSpan(index - 2, 2).Equals("AF", StringComparison.OrdinalIgnoreCase);
     }
 
     // Whether a name can start here: the line's start, or after a character that is not part of a name.
     private static bool StartsName(string line, int index) =>
         index == 0 || !(SourceText.IsNameCharacter(line[index - 1]) || line[index - 1] == ':');
 
-    private static bool EndsWith(string token, string needle) =>
-        token.Equals(needle, StringComparison.OrdinalIgnoreCase)
-            || token.EndsWith($"::{needle}", StringComparison.OrdinalIgnoreCase);
+    private static bool EndsWith(string token, string needle)
+    {
+        if (token.Equals(needle, StringComparison.OrdinalIgnoreCase)) { return true; }
+        int prefixLength = token.Length - needle.Length;
+        return prefixLength >= 2
+            && token[prefixLength - 1] == ':'
+            && token[prefixLength - 2] == ':'
+            && token.AsSpan(prefixLength).Equals(needle, StringComparison.OrdinalIgnoreCase);
+    }
 
     // Resolves a name where it is used, as going to its definition does, and tests whether that is a target.
     private static bool Resolves(
@@ -138,11 +174,39 @@ internal static partial class SymbolReferences
         if (sites.Count == 0
             && SourceText.LocalDefinition(lines, token, where.Line, SourceText.SupportsWidthAssertions(where.Path, lines, analysis)) is { } local)
         {
-            sites = [local with { Path = where.Path }];
+            return MatchesAnyTarget(where.Path, local.Line, targets);
         }
 
-        if (sites.Count == 0) { sites = [.. sdk.SelectMany(source => source.Find(token, macro10)).Take(1)]; }
-        return sites.Any(site => targets.Any(target => Same(site.Path, target.Path) && site.Line == target.Line));
+        if (sites.Count == 0)
+        {
+            for (int index = 0; index < sdk.Count; index++)
+            {
+                IReadOnlyList<SymbolSite> sdkSites = sdk[index].Find(token, macro10);
+                if (sdkSites.Count != 0)
+                {
+                    return MatchesAnyTarget(sdkSites[0].Path, sdkSites[0].Line, targets);
+                }
+            }
+
+            return false;
+        }
+
+        for (int index = 0; index < sites.Count; index++)
+        {
+            if (MatchesAnyTarget(sites[index].Path, sites[index].Line, targets)) { return true; }
+        }
+
+        return false;
+    }
+
+    private static bool MatchesAnyTarget(string path, int line, IReadOnlyList<SymbolSite> targets)
+    {
+        for (int index = 0; index < targets.Count; index++)
+        {
+            if (targets[index].Line == line && Same(path, targets[index].Path)) { return true; }
+        }
+
+        return false;
     }
 
     private static bool Same(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);

@@ -3,14 +3,14 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Debug.Project;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 using Retrocore.Isa;
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
-
-using Retrocore.Debug.Project;
 
 namespace Retrocore.Debug.Language;
 
@@ -40,6 +40,9 @@ internal sealed partial class SourceAnalysis
     // Filled lazily, and language requests run in parallel: a cache entry is computed whole and then published.
     private readonly ConcurrentDictionary<string, IReadOnlyList<IReadOnlyList<DocumentationScopes>>> _scopes = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string>? _scopeNames;
+    private StrongBox<(
+        Dictionary<string, List<SymbolSite>> ByPlainName,
+        Dictionary<string, List<(string Name, SymbolSite Site)>> DirectByScope)>? _scopedDefinitions;
     private readonly Dictionary<string, List<(string Path, int Line)>> _includedFrom = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, HashSet<int>> _usingLines = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, Dictionary<int, List<string[]>>> _invokedUsings = [with(StringComparer.OrdinalIgnoreCase)];
@@ -723,8 +726,41 @@ internal sealed partial class SourceAnalysis
             return sites;
         }
 
-        List<SymbolSite> scoped = [.. Definitions.Where(site => site.Name.EndsWith($"::{name}", StringComparison.OrdinalIgnoreCase))];
-        if (scoped.Count != 0) { return scoped; }
+        if (name.Length > 0 && name[0] != ':')
+        {
+            int separator = name.LastIndexOf("::", StringComparison.Ordinal);
+            if (separator < 0)
+            {
+                if (ScopedDefinitions().ByPlainName.TryGetValue(name, out sites)) { return sites; }
+            }
+            else
+            {
+                string suffix = name[(separator + 2)..];
+                if (suffix.Length > 0 && suffix[0] != ':')
+                {
+                    if (ScopedDefinitions().ByPlainName.TryGetValue(suffix, out List<SymbolSite>? candidates))
+                    {
+                        List<SymbolSite> matched = [];
+                        foreach (SymbolSite site in candidates)
+                        {
+                            if (EndsWithScopeSuffix(site.Name, name)) { matched.Add(site); }
+                        }
+
+                        if (matched.Count != 0) { return matched; }
+                    }
+                }
+                else
+                {
+                    List<SymbolSite> scoped = [.. Definitions.Where(site => EndsWithScopeSuffix(site.Name, name))];
+                    if (scoped.Count != 0) { return scoped; }
+                }
+            }
+        }
+        else
+        {
+            List<SymbolSite> scoped = [.. Definitions.Where(site => EndsWithScopeSuffix(site.Name, name))];
+            if (scoped.Count != 0) { return scoped; }
+        }
 
         // A historical name finds the definition whose Also: section gives it.
         return [.. Documentation.FindAlso(name, thisBuild: true)
@@ -888,23 +924,20 @@ internal sealed partial class SourceAnalysis
     /// <returns>Each name code there can write that binds to its definition, innermost directive first.</returns>
     internal IEnumerable<(string Name, SymbolSite Site)> UsedNames(string path, int line)
     {
+        Dictionary<string, List<(string Name, SymbolSite Site)>> directByScope = ScopedDefinitions().DirectByScope;
         foreach (DocumentationUsing directive in ScopesAt(path, line).SelectMany(scopes => scopes.Usings).Distinct())
         {
             foreach (string scope in directive.Targets(IsScope, OpenedBefore(path, directive)).Distinct(StringComparer.Ordinal))
             {
-                string prefix = $"{scope}::";
-                foreach (SymbolSite site in Definitions)
+                if (!directByScope.TryGetValue(scope, out List<(string Name, SymbolSite Site)>? members))
                 {
-                    if (site.Name.Length <= prefix.Length
-                        || !site.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                        || site.Name.IndexOf("::", prefix.Length, StringComparison.Ordinal) >= 0)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
+                foreach ((string name, SymbolSite site) in members)
+                {
                     // Only where the plain name binds to this definition: not one an enclosing scope's own name
                     // shadows, nor one two used scopes define, which code must qualify.
-                    string name = site.Name[prefix.Length..];
                     if (Bound(name, path, line) is { Count: > 0 } bound
                         && bound.All(found => string.Equals(found.Name, site.Name, StringComparison.OrdinalIgnoreCase)))
                     {
@@ -1073,6 +1106,71 @@ internal sealed partial class SourceAnalysis
         }
 
         return names.Contains(name);
+    }
+
+    private (
+        Dictionary<string, List<SymbolSite>> ByPlainName,
+        Dictionary<string, List<(string Name, SymbolSite Site)>> DirectByScope) ScopedDefinitions()
+    {
+        StrongBox<(
+            Dictionary<string, List<SymbolSite>> ByPlainName,
+            Dictionary<string, List<(string Name, SymbolSite Site)>> DirectByScope)>? box =
+                Volatile.Read(ref _scopedDefinitions);
+
+        if (box is null)
+        {
+            Dictionary<string, List<SymbolSite>> byPlain = [with(StringComparer.OrdinalIgnoreCase)];
+            Dictionary<string, List<(string Name, SymbolSite Site)>> byScope = [with(StringComparer.OrdinalIgnoreCase)];
+            foreach (SymbolSite site in Definitions)
+            {
+                int lastSeparator = site.Name.LastIndexOf("::", StringComparison.Ordinal);
+                if (lastSeparator < 0) { continue; }
+                string plain = site.Name[(lastSeparator + 2)..];
+                if (plain.Length != 0)
+                {
+                    if (!byPlain.TryGetValue(plain, out List<SymbolSite>? plainSites))
+                    {
+                        byPlain[plain] = plainSites = [];
+                    }
+
+                    plainSites.Add(site);
+                }
+
+                int directSeparator = lastSeparator;
+                while (directSeparator > 0 && site.Name[directSeparator - 1] == ':')
+                {
+                    directSeparator--;
+                }
+
+                string scope = site.Name[..directSeparator];
+                string member = site.Name[(directSeparator + 2)..];
+                if (scope.Length != 0 && member.Length != 0)
+                {
+                    if (!byScope.TryGetValue(scope, out List<(string Name, SymbolSite Site)>? scopeSites))
+                    {
+                        byScope[scope] = scopeSites = [];
+                    }
+
+                    scopeSites.Add((member, site));
+                }
+            }
+
+            StrongBox<(Dictionary<string, List<SymbolSite>>, Dictionary<string, List<(string, SymbolSite)>>)> created =
+                new((byPlain, byScope));
+
+            box = Interlocked.CompareExchange(ref _scopedDefinitions, created, comparand: null) ?? created;
+        }
+
+        return box.Value;
+    }
+
+    private static bool EndsWithScopeSuffix(string fullName, string suffix)
+    {
+        int prefixLength = fullName.Length - suffix.Length;
+        return prefixLength >= 2
+            && fullName[prefixLength - 1] == ':'
+            && fullName[prefixLength - 2] == ':'
+            && fullName.AsSpan(prefixLength).Equals(suffix, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string Parent(string name)

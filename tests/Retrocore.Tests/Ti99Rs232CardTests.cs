@@ -41,6 +41,18 @@ public class Ti99Rs232CardTests
         }
     }
 
+    // STCR: reads count bits from the first bit address into a value, least significant first.
+    private static int Stcr(Ti99PeripheralCard card, ushort first, int count)
+    {
+        int value = 0;
+        for (int bit = 0; bit < count; bit++)
+        {
+            value |= card.ReadCru((ushort)(first + bit)) == true ? 1 << bit : 0;
+        }
+
+        return value;
+    }
+
     // A 9902 reset and set up for 8 data bits, one stop bit and no parity, at a rate count of 1.
     private static void SetUp(Ti99PeripheralCard card, ushort uart)
     {
@@ -94,7 +106,9 @@ public class Ti99Rs232CardTests
         }
 
         card.IsLedOn.Should().BeTrue();
-        card.ReadCru(Bit + 0).Should().BeFalse("input bit 0 is spare");
+        card.ReadCru(Bit + 0).Should().BeFalse("input bit 0 is spare, grounded");
+        card.ReadCru(Bit + 2).Should().BeTrue("HANDSHAKE IN is open");
+        card.ReadCru(Bit + 3).Should().BeTrue("so is the spare input");
         card.ReadCru(Bit + 0x7F).Should().BeNull("nothing is at the block's last bit");
         card.ReadCru(Bit + 0x80).Should().BeNull("the next block is another card's");
     }
@@ -113,19 +127,29 @@ public class Ti99Rs232CardTests
         card.ReadCru(FirstUart + 30).Should().BeTrue("the first 9902 is untouched");
 
         List<byte> sent = [];
-        card.Ports[1].Transmitted = sent.Add;
+        Ti99SerialPort port = card.Ports[1];
+        port.Transmitted = sent.Add;
         card.WriteCru(SecondUart + 16, value: true);
         Ldcr(card, SecondUart, 'T', 8);
         card.Advance(10 * 2 * 3);
         sent.Should().Equal((byte)'T');
+        port.Device.Held.ToArray().Should().Equal((byte)'T');
+        card.Ports[0].Device.Held.ToArray().Should().BeEmpty();
 
         card.Interrupt.Should().BeFalse();
         card.WriteCru(SecondUart + 18, value: true);
-        card.Ports[1].Sender.Send("OK"u8);
+        port.Sender.Send("OK"u8);
         card.Advance(1);
         card.Interrupt.Should().BeTrue("the receiver's interrupt is INTA");
-        card.Ports[1].Uart.Receive(0);
-        card.Ports[1].Uart.ReadBit(21).Should().BeTrue();
+        Stcr(card, SecondUart, 8).Should().Be('O');
+        port.Sender.Pending.Should().Be(1, "the next character waits for the buffer to be read");
+
+        card.Advance(port.CyclesPerCharacter * 4L);
+        Stcr(card, SecondUart, 8).Should().Be('O', "RBRL is still set");
+        card.WriteCru(SecondUart + 18, value: true);
+        card.Advance(1);
+        Stcr(card, SecondUart, 8).Should().Be('K');
+        port.Sender.Pending.Should().Be(0);
     }
 
     /// <summary>
@@ -150,21 +174,40 @@ public class Ti99Rs232CardTests
     }
 
     /// <summary>
-    ///  Power-on resets the card's bits and both 9902s; the console's RESET clears only the DSR ROM's bit
-    ///  [4 §5.10.1].
+    ///  Power-on, the console's only reset, clears the card's output bits, as RESET clears their latch (sheet 1, U12),
+    ///  and resets both 9902s with DSCH clear [4 §5.10.1].
     /// </summary>
     [TestMethod]
-    public void PowerOnResetsTheUarts()
+    public void PowerOnResetsTheCard()
     {
         Ti99Rs232Card card = new(Rom(), second: true);
         card.CruBase.Should().Be(Ti99Rs232Card.SecondCruBase);
         card.Ports.Select(port => port.Device.Id).Should().Equal("rs232-3", "rs232-4");
-        ushort uart = (Ti99Rs232Card.SecondCruBase + 0x40) >> 1;
-        SetUp(card, uart);
-        card.WriteCru((ushort)((Ti99Rs232Card.SecondCruBase >> 1) + 7), value: true);
+        ushort bit = Ti99Rs232Card.SecondCruBase >> 1;
+        ushort first = (Ti99Rs232Card.SecondCruBase + 0x40) >> 1;
+        ushort second = (Ti99Rs232Card.SecondCruBase + 0x80) >> 1;
+        card.ReadCru((ushort)(first + 29)).Should().BeFalse("DSCH starts clear");
+        SetUp(card, first);
+        SetUp(card, second);
+        for (int output = 0; output < 8; output++)
+        {
+            card.WriteCru((ushort)(bit + output), value: true);
+        }
+
         card.PowerOn();
+        card.IsDsrSelected.Should().BeFalse();
+        card.IsParallelInput.Should().BeFalse();
+        card.ParallelStrobe.Should().BeFalse();
+        card.ParallelSpare.Should().BeFalse();
         card.IsLedOn.Should().BeFalse();
-        card.ReadCru((ushort)(uart + 30)).Should().BeTrue("RESET sets the load flags");
+        foreach (int output in new[] { 4, 5, 6 })
+        {
+            card.ReadCru((ushort)(bit + output)).Should().BeFalse();
+        }
+
+        card.ReadCru((ushort)(first + 30)).Should().BeTrue("RESET sets the load flags");
+        card.ReadCru((ushort)(second + 30)).Should().BeTrue();
+        card.ReadCru((ushort)(second + 29)).Should().BeFalse();
     }
 
     /// <summary>

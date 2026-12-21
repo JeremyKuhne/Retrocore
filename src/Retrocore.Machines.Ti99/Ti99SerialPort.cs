@@ -40,6 +40,7 @@ public sealed class Ti99SerialPort : ISerialLine
         Device = OutputDevice.SerialPort(id, name, "TI RS232 card (PHP1220)", controller);
         Sender = new(this);
         Device.Input = Sender;
+        PowerOn();
     }
 
     /// <summary>
@@ -79,6 +80,18 @@ public sealed class Ti99SerialPort : ISerialLine
     {
         Sender.Advance((int)Math.Min(clocks, int.MaxValue));
         Uart.Advance(clocks);
+    }
+
+    /// <summary>
+    ///  Resets the 9902 as power-up leaves it here, with DSCH clear (the model's reading). The far end of the line
+    ///  keeps what waits there.
+    /// </summary>
+    internal void PowerOn()
+    {
+        Uart.Reset();
+
+        // A write to DSCENB clears DSCH, which the inputs' settling would otherwise leave set.
+        Uart.WriteBit(21, value: false);
     }
 
     private void Send(byte value)

@@ -139,7 +139,8 @@ public sealed class Ti99Console
     public Ti99Cassette Cassette { get; } = new();
 
     /// <summary>
-    ///  Gets or sets whether the I/O port holds EXTINT low, the 9901's INT1 [3 A.5].
+    ///  Gets or sets whether the I/O port holds EXTINT low, the 9901's INT1 [3 A.5]. With a peripheral on the port
+    ///  (<see cref="Ti99Bus.IoPort"/>), each step sets it from the port's <see cref="ITi99IoPort.Interrupt"/>.
     /// </summary>
     public bool ExternalInterrupt
     {

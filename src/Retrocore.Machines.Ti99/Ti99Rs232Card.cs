@@ -15,16 +15,19 @@ namespace Retrocore.Machines.Ti99;
 ///   output 0 the DSR ROM, 1 the parallel port's direction (1 input), 2 its strobe (HANDSHAKE OUT), 3 its spare
 ///   output, 4 a flag for software, 5 and 6 the ports' CTS outputs (pins 5 and 13, 0 active), 7 the LED; input 1 the
 ///   direction, 2 HANDSHAKE IN, 3 the spare input, 4 the flag, 5 and 6 the CTS outputs' sense and 7 the LED's. Input
-///   bit 0 is spare and reads 0 (the model's reading), as do HANDSHAKE IN and the spare input with nothing on the
-///   parallel port.
+///   bit 0 is spare, grounded at the input selector (U13, sheet 1), and reads 0. HANDSHAKE IN and the spare input
+///   come straight from the parallel port's connector, so with nothing on it they read 1, as a TTL input left open
+///   does (the model's reading).
 ///  </para>
 ///  <para>
 ///   The 4 KB DSR ROM answers in the lower half of the DSR space, <c>&gt;4000</c>-<c>&gt;4FFF</c> (§5.9), and the
 ///   parallel port in the upper half, any address from <c>&gt;5000</c>: a write latches its data and a read gives the
 ///   port's pins (§5.8), the latch as an output, and with nothing connected <c>&gt;FF</c> as an input (the model's
-///   reading). The 9902s' interrupts are ORed onto INTA (§5.11), which reaches the console as EXTINT. RESET clears
-///   the DSR ROM's bit (§5.10.1); the 9902s have no reset pin, so the console's RESET leaves them as they were, and
-///   <see cref="PowerOn"/> resets them (the model's reading of their power-up state).
+///   reading); a write latches it whatever the direction. The 9902s' interrupts are ORed onto INTA (§5.11), which
+///   reaches the console as EXTINT. RESET clears the card's output bits, the DSR ROM's among them (§5.10.1), as it
+///   clears their latch (U12, sheet 1); the 9902s have no reset pin, so RESET leaves them as they were.
+///   <see cref="PowerOn"/>, the console's only reset, clears the card's bits and resets the 9902s, with DSCH clear
+///   (the model's reading of their power-up state).
 ///  </para>
 /// </remarks>
 public sealed class Ti99Rs232Card : Ti99PeripheralCard
@@ -154,14 +157,15 @@ public sealed class Ti99Rs232Card : Ti99PeripheralCard
         _secondClearToSend = false;
         _led = false;
         _parallelLatch = 0;
-        Ports[0].Uart.Reset();
-        Ports[1].Uart.Reset();
+        Ports[0].PowerOn();
+        Ports[1].PowerOn();
     }
 
     /// <inheritdoc/>
     protected override bool? ReadBlockBit(int bit) => bit switch
     {
         1 => _input,
+        2 or 3 => true,
         4 => _flag,
         5 => _firstClearToSend,
         6 => _secondClearToSend,

@@ -2,13 +2,7 @@
 
 The Apple III is built and reviewed: the machine, video, disks and SOS, the debugger and extension, the boot ROM's
 source and Apple II emulation. [Apple3.md](../Apple3.md) describes them and how they were checked against MAME and
-the Service Reference Manual. What is left:
-
-## Not checked or not done
-
-- The extension's editor test (`npm run test:editor`) past the machine menu, which needs the IIe ROM dumps.
-
-## Later
+the Service Reference Manual. What is left, for later:
 
 - The Apple III Plus (interlaced video, its keyboard, 256K standard), once the III is solid.
 - Business BASIC: 1.1 and 1.3 builds, invokable modules and DEF FN in the debugger ([BusinessBasic.md](BusinessBasic.md)).

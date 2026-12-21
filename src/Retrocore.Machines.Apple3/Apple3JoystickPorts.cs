@@ -21,7 +21,7 @@ namespace Retrocore.Machines.Apple3;
 ///   microseconds, and one to <c>$C05D</c> starts the ramp: <c>$C066</c> bit 7 then stays high for a time
 ///   proportional to the voltage. No document gives that time, but Apple's two programs that measure it agree on it.
 ///   SOS's user manager takes 360 microseconds off and divides by 8, and the Emulation disk's PREAD waits 370
-///   and counts in steps of 8, so an input of 0 to 255 takes 360 microseconds and 8 more for each step. The boot
+///   and counts 1 for each 8, so an input of 0 to 255 takes 360 microseconds and 8 more for each step. The boot
 ///   ROM's diagnostics charge ground for about 80, and want a ramp under about 170: a shorter charge gives a ramp
 ///   shorter in proportion here.
 ///  </para>

@@ -247,7 +247,8 @@ public sealed class SosInterpreterTests
         SosVolumeBuilder disk = SosBootDisk.Create(
             "KEYS", Apple3SdkModules.BuildSosBoot(sdk), Apple3SdkModules.BuildSosKernel(sdk), drivers, interpreter);
 
-        Apple3DebugTarget target = Apple3DebugTarget.Launch(new JsonObject { ["sdkRoms"] = sdk, ["sound"] = "off" });
+        JsonObject launch = new() { ["sdkRoms"] = sdk, ["sound"] = "off", ["controllers"] = false };
+        Apple3DebugTarget target = Apple3DebugTarget.Launch(launch);
         target.BootDrive.Insert(SectorDiskConverter.Convert(disk.Build(proDosOrder: false), proDosOrder: false), "sdk", "DSK");
         DebugInfo debug = new();
         target.AddSdkModules(debug, sdk);

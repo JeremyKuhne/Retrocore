@@ -8,7 +8,7 @@ using Retrocore.Machines.Trs80Model100;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  What buses lend of their memory and inputs: a machine's ROM is its own, and an input changes through its setter.
+///  What buses lend of their memory: a machine's ROM is its own.
 /// </summary>
 [TestClass]
 public class BusCollectionTests

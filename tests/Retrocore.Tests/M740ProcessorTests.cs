@@ -99,7 +99,7 @@ public class M740ProcessorTests
 
     /// <summary>
     ///  With T set, <c>LDA</c> takes 2 cycles more, <c>CMP</c> 1, and the rest of the accumulator's arithmetic 3
-    ///  (Appendix 2, notes 1 to 3); nothing else changes.
+    ///  (Appendix 2, notes 1 to 3); nothing else changes, branches aside, which this leaves out.
     /// </summary>
     [TestMethod]
     public void MemoryModeTakesMoreCycles()
@@ -216,7 +216,8 @@ public class M740ProcessorTests
     }
 
     /// <summary>
-    ///  Each operation gives its result and flags, on the accumulator or memory.
+    ///  Arithmetic, tests, shifts and single-bit instructions give their results and flags, on the accumulator
+    ///  or memory.
     /// </summary>
     /// <param name="code">The instruction, on the accumulator, an operand or <c>$40</c>.</param>
     /// <param name="value">The accumulator and <c>$40</c> before it.</param>
@@ -259,6 +260,136 @@ public class M740ProcessorTests
         Run(cpu);
         (cpu.Bus.Memory[0x40] != value ? cpu.Bus.Memory[0x40] : cpu.A).Should().Be((byte)result);
         cpu.Status.Should().Be((byte)flags);
+    }
+
+    /// <summary>
+    ///  Transfers, counts, loads and compares use the register they name, and all but <c>TXS</c> set the flags from
+    ///  the result.
+    /// </summary>
+    /// <param name="code">The instruction, or a few.</param>
+    /// <param name="expected">A, X, Y, S and the flags after it, from 81, 42, 00, 5F and 00.</param>
+    [TestMethod]
+    [DataRow("AA", "81 81 00 5F 80")]
+    [DataRow("A8", "81 42 81 5F 80")]
+    [DataRow("BA", "81 5F 00 5F 00")]
+    [DataRow("8A", "42 42 00 5F 00")]
+    [DataRow("A2 80 9A 38", "81 80 00 80 81")]
+    [DataRow("A2 00 A8 9A", "81 00 81 00 80")]
+    [DataRow("98", "00 42 00 5F 02")]
+    [DataRow("E8", "81 43 00 5F 00")]
+    [DataRow("C8", "81 42 01 5F 00")]
+    [DataRow("CA", "81 41 00 5F 00")]
+    [DataRow("88", "81 42 FF 5F 80")]
+    [DataRow("A9 7F", "7F 42 00 5F 00")]
+    [DataRow("A2 80", "81 80 00 5F 80")]
+    [DataRow("A0 7F", "81 42 7F 5F 00")]
+    [DataRow("E0 42", "81 42 00 5F 03")]
+    [DataRow("C0 01", "81 42 00 5F 80")]
+    [DataRow("68", "C3 42 00 60 80")]
+    [DataRow("28", "81 42 00 60 C3")]
+    public void RegistersTakeTheirResults(string code, string expected)
+    {
+        M740Processor<M740TestBus> cpu = Create(code + "FF");
+        (cpu.A, cpu.X, cpu.Y) = (0x81, 0x42, 0x00);
+        cpu.Bus.Memory[0x60] = 0xC3;
+        for (int i = 0; i < 5 && cpu.Bus.Memory[cpu.ProgramCounter] != 0xFF; i++) { Run(cpu); }
+        $"{cpu.A:X2} {cpu.X:X2} {cpu.Y:X2} {cpu.S:X2} {cpu.Status:X2}".Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  Each store writes its register, and <c>PHP</c> the flags.
+    /// </summary>
+    /// <param name="code">The instruction.</param>
+    /// <param name="address">Where it writes.</param>
+    /// <param name="expected">What it writes.</param>
+    [TestMethod]
+    [DataRow("85 40", 0x40, 0x11)]
+    [DataRow("86 40", 0x40, 0x22)]
+    [DataRow("84 40", 0x40, 0x33)]
+    [DataRow("48", 0x5F, 0x11)]
+    [DataRow("08", 0x5F, 0xC1)]
+    public void StoresWriteTheirRegisters(string code, int address, int expected)
+    {
+        M740Processor<M740TestBus> cpu = Create(code, status: 0xC1);
+        (cpu.A, cpu.X, cpu.Y) = (0x11, 0x22, 0x33);
+        Run(cpu);
+        cpu.Bus.Memory[address].Should().Be((byte)expected);
+        cpu.Status.Should().Be(0xC1);
+    }
+
+    /// <summary>
+    ///  Each flag instruction changes its flag alone.
+    /// </summary>
+    /// <param name="opcode">The instruction.</param>
+    /// <param name="flag">Its flag.</param>
+    /// <param name="set">Whether it sets it.</param>
+    [TestMethod]
+    [DataRow(0x18, 0x01, false)]
+    [DataRow(0x38, 0x01, true)]
+    [DataRow(0x58, 0x04, false)]
+    [DataRow(0x78, 0x04, true)]
+    [DataRow(0xD8, 0x08, false)]
+    [DataRow(0xF8, 0x08, true)]
+    [DataRow(0x12, 0x20, false)]
+    [DataRow(0x32, 0x20, true)]
+    [DataRow(0xB8, 0x40, false)]
+    public void FlagInstructionsChangeTheirFlag(int opcode, int flag, bool set)
+    {
+        M740Processor<M740TestBus> cpu = Create($"{opcode:X2}", (byte)(set ? 0x00 : 0xFF));
+        Run(cpu);
+        cpu.Status.Should().Be((byte)(set ? flag : 0xFF & ~flag));
+    }
+
+    /// <summary>
+    ///  Each conditional branch is taken on its flag's level alone.
+    /// </summary>
+    /// <param name="opcode">The branch.</param>
+    /// <param name="flag">Its flag.</param>
+    /// <param name="onSet">Whether it is taken with the flag set.</param>
+    [TestMethod]
+    [DataRow(0x10, 0x80, false)]
+    [DataRow(0x30, 0x80, true)]
+    [DataRow(0x50, 0x40, false)]
+    [DataRow(0x70, 0x40, true)]
+    [DataRow(0x90, 0x01, false)]
+    [DataRow(0xB0, 0x01, true)]
+    [DataRow(0xD0, 0x02, false)]
+    [DataRow(0xF0, 0x02, true)]
+    public void BranchesTestTheirFlag(int opcode, int flag, bool onSet)
+    {
+        foreach (int status in (int[])[flag, 0xFF & ~flag])
+        {
+            M740Processor<M740TestBus> cpu = Create($"{opcode:X2} 10", (byte)status);
+            Run(cpu);
+            bool taken = (status == flag) == onSet;
+            cpu.ProgramCounter.Should().Be((ushort)(taken ? 0x1012 : 0x1002));
+        }
+    }
+
+    /// <summary>
+    ///  With T set, each arithmetic instruction works on the byte X points at, and sets its flags.
+    /// </summary>
+    /// <param name="code">The instruction.</param>
+    /// <param name="result">The byte after it, from <c>$3C</c>.</param>
+    /// <param name="flags">The flags after it, from T and C.</param>
+    [TestMethod]
+    [DataRow("09 81", 0xBD, 0xA1)]
+    [DataRow("29 81", 0x00, 0x23)]
+    [DataRow("49 81", 0xBD, 0xA1)]
+    [DataRow("49 0F", 0x33, 0x21)]
+    [DataRow("69 01", 0x3E, 0x20)]
+    [DataRow("A9 81", 0x81, 0xA1)]
+    [DataRow("C9 3D", 0x3C, 0xA0)]
+    [DataRow("E9 3D", 0xFF, 0xA0)]
+    public void MemoryModeGivesItsResult(string code, int result, int flags)
+    {
+        M740Processor<M740TestBus> cpu = Create(code, status: 0x21);
+        (cpu.A, cpu.X) = (0x55, 0x40);
+        cpu.Bus.Memory[0x40] = 0x3C;
+        Run(cpu);
+        cpu.Bus.Memory[0x40].Should().Be((byte)result);
+        cpu.Status.Should().Be((byte)flags);
+        cpu.A.Should().Be(0x55);
     }
 
     /// <summary>

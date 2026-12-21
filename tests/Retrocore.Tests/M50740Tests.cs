@@ -66,11 +66,13 @@ public class M50740Tests
     [TestMethod]
     public void ResetSetsTheRegisters()
     {
-        M50740<M50740TestPins> chip = Create("3C FF E1  3C 55 E0  3C FF FE  3C FF FF  3C 12 FD");
-        RunInstructions(chip, 5);
+        const string Code = "3C FF E1  3C 55 E0  3C FF E3  3C FF E5  3C FF E9  3C FF FE  3C FF FF  3C 12 FD";
+        M50740<M50740TestPins> chip = Create(Code);
+        RunInstructions(chip, 8);
         chip.Pins.Driven[0].Should().Be((0x55, 0xFF));
         chip.Reset();
         chip.Pins.Driven[0].Should().Be((0x55, 0x00));
+        chip.Pins.Driven.Select(port => port.Outputs).Should().Equal(0, 0, 0, 0);
         ushort[] registers = [0xE1, 0xE3, 0xE5, 0xE9, 0xFC, 0xFD, 0xFE, 0xFF];
         registers.Select(chip.Read).Should().Equal(0, 0, 0, 0, 0xFF, 0x01, 0, 0);
     }
@@ -99,8 +101,8 @@ public class M50740Tests
     }
 
     /// <summary>
-    ///  Timers 1 and 2 count sixteenths of the oscillator divided by their prescaler plus 2, and request their
-    ///  interrupts as they reach 0; timer X does from its own prescaler, and stops when told.
+    ///  Timers 1 and 2 count sixteenths of the oscillator divided by their prescaler plus 2, and request an interrupt
+    ///  each time round; timer X does from its own prescaler, and stops when told.
     /// </summary>
     [TestMethod]
     public void TimersCountTheirPrescalers()
@@ -108,6 +110,8 @@ public class M50740Tests
         // LDM #1 to the timer 1 and 2 prescaler and #2 to timer 1, #4 to timer 2, #0 to timer X's prescaler, #3 to it.
         M50740<M50740TestPins> chip = Create("3C 01 F9  3C 02 FA  3C 04 FB  3C 00 FC  3C 03 FD");
         RunInstructions(chip, 5);
+        chip.Write(0xFE, 0x00);
+        chip.Write(0xFF, 0x00);
         List<ulong> timer1 = [];
         List<ulong> timer2 = [];
         List<ulong> timerX = [];
@@ -122,6 +126,12 @@ public class M50740Tests
         (timer1[1] - timer1[0]).Should().Be(4 * 3 * 3);
         (timer2[1] - timer2[0]).Should().Be(4 * 3 * 5);
         (timerX[1] - timerX[0]).Should().Be(4 * 2 * 4);
+
+        // A latch of 0 divides by 1: a request at every one of the prescaler's.
+        chip.Write(0xFA, 0x00);
+        chip.Write(0xFE, 0x00);
+        Step(chip, 4 * 3);
+        chip.Read(0xFE).Should().Be(0x20);
 
         chip.Write(0xFF, 0x20);
         byte count = chip.Read(0xFD);
@@ -193,6 +203,12 @@ public class M50740Tests
 
         chip.Read(0xFE).Should().Be(0x55);
         chip.InterruptPending.Should().BeFalse();
+
+        chip.InterruptPin = true;
+        chip.InterruptPin = false;
+        chip.Read(0xFE).Should().Be(0x57);
+        chip.Write(0xFE, 0x55);
+        chip.Read(0xFE).Should().Be(0x55, "a program can clear a request");
     }
 
     /// <summary>
@@ -218,16 +234,18 @@ public class M50740Tests
     [TestMethod]
     public void StopRestartsThroughTimerX()
     {
-        M50740<M50740TestPins> chip = Create("3C 01 FE  3C 00 F9  3C FF FA  58  42  E8");
-        RunInstructions(chip, 4);
+        M50740<M50740TestPins> chip = Create("3C 01 FE  3C 00 F9  3C FF FA  3C FF FB  58  42  E8");
+        RunInstructions(chip, 5);
         Step(chip, 2);
         chip.Processor.IsStopped.Should().BeTrue();
         ulong stopped = chip.Cycles;
         stopped.Should().Be(chip.Processor.Cycles, "STP's last cycle counts");
         byte timer1 = chip.Read(0xFA);
+        byte timer2 = chip.Read(0xFB);
         Step(chip, 1000);
         chip.Cycles.Should().Be(stopped);
         chip.Read(0xFA).Should().Be(timer1);
+        chip.Read(0xFB).Should().Be(timer2);
         chip.InterruptPin = false;
         int waited = 0;
         while (chip.Processor.IsStopped)
@@ -238,6 +256,7 @@ public class M50740Tests
 
         waited.Should().BeInRange((4 * 257) - 3, 4 * 257);
         chip.Read(0xFA).Should().BeOneOf((byte)(timer1 - 128), (byte)(timer1 - 129));
+        chip.Read(0xFB).Should().BeOneOf((byte)(timer2 - 128), (byte)(timer2 - 129));
         RunInstructions(chip, 1);
         chip.Processor.ProgramCounter.Should().Be(0x1900);
     }

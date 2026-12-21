@@ -8,8 +8,9 @@ using static Retrocore.Cpu.M740.M740Operation;
 namespace Retrocore.Cpu.M740;
 
 /// <summary>
-///  The 740 series' opcodes: Mitsubishi's MELPS 740 software manual (1989), Appendix 3, for the M50740, which has
-///  <c>FST</c> and <c>SLW</c> but not <c>WIT</c>, <c>MUL</c> or <c>DIV</c>.
+///  The 740 series' opcodes: Mitsubishi's MELPS 740 software manual (1989), Appendix 3, but for the M50740's
+///  <c>FST</c> and <c>SLW</c>, which its data book has where the manual's map has <c>DIV</c> and <c>WIT</c>, and
+///  without <c>MUL</c>.
 /// </summary>
 internal static class M740Opcodes
 {

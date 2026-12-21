@@ -60,13 +60,13 @@ internal struct M50740Timer
     /// <summary>
     ///  Counts as a timer, which reloads on the count after its 0.
     /// </summary>
-    /// <returns><see langword="true"/> as it reaches 0, which requests its interrupt.</returns>
+    /// <returns><see langword="true"/> as it reaches 0 or, with a latch of 0, stays there: its interrupt.</returns>
     public bool CountTimer()
     {
         if (Count == 0)
         {
             Count = Latch;
-            return false;
+            return Latch == 0;
         }
 
         return --Count == 0;

@@ -21,7 +21,8 @@ public interface IM50740Pins
     byte ReadPort(int port);
 
     /// <summary>
-    ///  Drives a port's pins, after a write of its data or its directions.
+    ///  Drives a port's pins, after a write of its data or its directions, and on each reset, the chip's creation
+    ///  included.
     /// </summary>
     /// <param name="port">The port, 0 to 3.</param>
     /// <param name="value">The port's latch.</param>

@@ -447,7 +447,15 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "The RS232 card in the expansion box, from the launch's rs232Card option, with MAME's ti99_rs232 DSR ROM "
                 + "in romDirectory or its ti99_rs232 or ti99_4a folder: two TMS 9902 serial ports whose characters go "
                 + "to the file Record names, and a parallel port.",
-            [.. _machine.Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device.Id)])
+            [.. _machine.Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device.Id)]),
+        new(
+            "speech",
+            "Speech",
+            _machine.Speech is null ? "none" : "Speech Synthesizer",
+            "The Speech Synthesizer on the console's I/O port, from the launch's speech option, with MAME's "
+                + "ti99_speech speech ROMs in romDirectory or its ti99_speech or ti99_4a folder: a TMS 5220 and two "
+                + "TMS 6100s, with the expansion box behind it.",
+            [])
     ];
 
     // The RS232 row: none without the card, else its serial ports by name.

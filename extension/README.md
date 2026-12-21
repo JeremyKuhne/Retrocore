@@ -127,14 +127,16 @@ instructions and microcode, which a project doesn't build, so Start Machine offe
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare, with a cartridge (a standard, paged or
 Mini Memory board's `.rpk` or a ROM image of up to 8 KB) or with a `.wav` tape in CS1, with or without the expansion
-box's 32K memory card, its disk controller and its RS232 card, or with a disk in DSK1, which brings the disk
-controller. It offers no programs, as projects don't build for the TMS 9900 yet. A program the debugger loads goes into
-the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at `>A000`-`>FFFF`; Mini Memory's 4 KB at
-`>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK) put TI's disk controller
-card in the box with drives DSK1-DSK3, given MAME's `ti99_fdc` DSR set in `romDirectory` or its `ti99_fdc` or `ti99_4a`
-folder. A launch's `rs232Card` puts TI's RS232 card in the box, given MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in
-`romDirectory` or its `ti99_rs232` or `ti99_4a` folder: its serial ports RS232/1 and RS232/2 send to the file Record
-names in Retro Devices and take typed text.
+box's 32K memory card, its disk controller and its RS232 card and the Speech Synthesizer, or with a disk in DSK1, which
+brings the disk controller. It offers no programs, as projects don't build for the TMS 9900 yet. A program the debugger
+loads goes into the 256-byte scratchpad, or with the 32K card (a launch's `memoryExpansion`) at `>A000`-`>FFFF`; Mini
+Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK) put
+TI's disk controller card in the box with drives DSK1-DSK3, given MAME's `ti99_fdc` DSR set in `romDirectory` or its
+`ti99_fdc` or `ti99_4a` folder. A launch's `rs232Card` puts TI's RS232 card in the box, given MAME's `ti99_rs232` DSR
+ROM (`rs232pio_dsr.u1`) in `romDirectory` or its `ti99_rs232` or `ti99_4a` folder: its serial ports RS232/1 and RS232/2
+send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech Synthesizer,
+given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in `romDirectory` or its `ti99_speech` or
+`ti99_4a` folder.
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
 `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
 whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose

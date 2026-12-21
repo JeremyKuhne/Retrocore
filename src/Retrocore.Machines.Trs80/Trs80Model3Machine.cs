@@ -139,13 +139,14 @@ public sealed class Trs80Model3Machine : IMachine, IMachineClock, IMachineLifecy
 
     private void UpdateSignals()
     {
-        Z80Signals signals = Processor.Signals
+        Z80Signals current = Processor.Signals;
+        Z80Signals signals = current
             & ~(Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt | Z80Signals.Wait);
 
         if (Bus.InterruptRequested) { signals |= Z80Signals.InterruptRequest; }
         if (Bus.WaitRequested) { signals |= Z80Signals.Wait; }
         if (_resetHeld > 0 || Bus.NmiRequested) { signals |= Z80Signals.NonMaskableInterrupt; }
-        Processor.Signals = signals;
+        if (signals != current) { Processor.Signals = signals; }
     }
 
     private void CompleteCycle()

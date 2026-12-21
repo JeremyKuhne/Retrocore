@@ -98,8 +98,8 @@ public sealed class Pokey
     /// </summary>
     public const byte BreakInterrupt = 0x80;
 
-    private const int BorrowDelay = 3;
-    private const int StimerReloadDelay = 4;
+    private const byte BorrowDelay = 3;
+    private const byte StimerReloadDelay = 4;
     private const int Clock64Period = 28;
     private const int Clock15Period = 114;
     private const int Clock64FirstPulse = 21;
@@ -111,15 +111,20 @@ public sealed class Pokey
     private const int BreakRow = 6;
     private const int ModifierColumn = 0x100;
 
+    private static readonly bool[] s_poly4Bit = CreatePolyTable(bits: 4, tapA: 3, tapB: 2, period: 15);
+    private static readonly bool[] s_poly5Bit = CreatePolyTable(bits: 5, tapA: 4, tapB: 2, period: 31);
+
     private FourChannels<byte> _audf;
     private FourChannels<byte> _audc;
     private FourChannels<byte> _counter;
-    private FourChannels<int> _borrow;
-    private FourChannels<int> _reloadDelay;
+    private FourChannels<byte> _borrow;
+    private FourChannels<byte> _reloadDelay;
     private FourChannels<bool> _output;
     private readonly ushort[] _matrix = new ushort[8];
+    private readonly ushort[] _connectedColumns = new ushort[8];
     private readonly byte[] _potTarget = new byte[8];
     private readonly byte[] _pot = new byte[8];
+    private bool _matrixEmpty = true;
 
     private byte _audctl;
 
@@ -143,12 +148,10 @@ public sealed class Pokey
     private int _clock64 = Clock64FirstPulse;
     private int _clock15 = Clock15FirstPulse;
 
-    private int _poly4;
-    private int _poly5;
+    private ulong _polyClock;
     private int _noise = 0x1FFFF;
-    private int _poly4History;
-    private int _poly5History = 0xFF;
     private int _noiseHistory;
+    private long _pendingNoiseSteps;
 
     private int _scanCounter;
     private int _compare;
@@ -426,12 +429,17 @@ public sealed class Pokey
     public byte Peek(int register)
     {
         register &= 0x0F;
+        if (register == 10)
+        {
+            AdvanceNoise();
+            return (byte)_noise;
+        }
+
         return register switch
         {
             < 8 => (_allPot & (1 << register)) != 0 ? (byte)_potCounter : _pot[register],
             8 => _allPot,
             9 => _kbcode,
-            10 => (byte)_noise,
             13 => _serin,
             14 => InterruptStatus,
             15 => SerialStatus,
@@ -462,6 +470,11 @@ public sealed class Pokey
 
                 break;
             case 8:
+                if (((_audctl ^ value) & 0x80) != 0)
+                {
+                    AdvanceNoise();
+                }
+
                 _audctl = value;
                 _highPass1 |= (value & 0x04) == 0;
                 _highPass2 |= (value & 0x02) == 0;
@@ -502,7 +515,8 @@ public sealed class Pokey
         bool pulse15 = false;
         if (!InitializationMode)
         {
-            StepPolynomials();
+            _polyClock++;
+            _pendingNoiseSteps++;
             if (--_clock64 == 0)
             {
                 _clock64 = Clock64Period;
@@ -514,6 +528,26 @@ public sealed class Pokey
                 _clock15 = Clock15Period;
                 pulse15 = true;
             }
+        }
+
+        bool serialLevel = SerialInputLevel;
+        bool startEdge = _inputWasHigh && !serialLevel;
+        _inputWasHigh = serialLevel;
+
+        if (!pulse64
+            && !pulse15
+            && (_audctl & 0x60) == 0
+            && (_skctl & 0x10) == 0
+            && !startEdge
+            && !_inBusy
+            && !_potScanning
+            && _potEndDelay == 0
+            && !_potPulsePending
+            && !_resyncReloaded
+            && _resync == 0
+            && (BitConverter.ToUInt32(_borrow) | BitConverter.ToUInt32(_reloadDelay)) == 0)
+        {
+            return;
         }
 
         bool basePulse = (_audctl & 0x01) != 0 ? pulse15 : pulse64;
@@ -548,8 +582,6 @@ public sealed class Pokey
         bool fire3 = false;
         bool fire4 = false;
         bool asynchronous = (_skctl & 0x10) != 0;
-        bool startEdge = _inputWasHigh && !SerialInputLevel;
-        _inputWasHigh = SerialInputLevel;
         if (asynchronous && !_inBusy && startEdge && !InitializationMode)
         {
             _inBusy = true;
@@ -715,29 +747,79 @@ public sealed class Pokey
 
     // Each generator's bit reaches channel 1 first and each later channel one cycle after (5.5).
     private bool Poly4Bit(int channel) =>
-        channel == 0 ? (_poly4 & 0x08) != 0 : ((_poly4History >> (channel - 1)) & 1) != 0;
+        _polyClock >= (ulong)channel && s_poly4Bit[(int)((_polyClock - (ulong)channel) % 15)];
 
     private bool Poly5Bit(int channel) =>
         InitializationMode
-            || (channel == 0 ? (_poly5 & 0x10) != 0 : ((_poly5History >> (channel - 1)) & 1) != 0);
+            || _polyClock < (ulong)channel
+            || s_poly5Bit[(int)((_polyClock - (ulong)channel) % 31)];
 
-    private bool NoiseBit(int channel) =>
-        channel == 0 ? (_noise & 1) == 0 : ((_noiseHistory >> (channel - 1)) & 1) != 0;
-
-    private void StepPolynomials()
+    private bool NoiseBit(int channel)
     {
-        // 4-bit 1+x^3+x^4 and 5-bit 1+x^3+x^5 XNOR generators, shifting left from zero.
-        _poly4History = (_poly4History << 1) | ((_poly4 >> 3) & 1);
-        _poly4 = ((_poly4 << 1) | (~((_poly4 >> 3) ^ (_poly4 >> 2)) & 1)) & 0x0F;
-        _poly5History = (_poly5History << 1) | ((_poly5 >> 4) & 1);
-        _poly5 = ((_poly5 << 1) | (~((_poly5 >> 4) ^ (_poly5 >> 2)) & 1)) & 0x1F;
+        AdvanceNoise();
+        return channel == 0 ? (_noise & 1) == 0 : ((_noiseHistory >> (channel - 1)) & 1) != 0;
+    }
+
+    private void AdvanceNoise()
+    {
+        long steps = _pendingNoiseSteps;
+        if (steps == 0) { return; }
+        _pendingNoiseSteps = 0;
 
         // The 9/17-bit generator, kept as RANDOM reads it (inverted from the audio bits) and shifting right.
-        _noiseHistory = (_noiseHistory << 1) | (~_noise & 1);
-        int feedback = (_noise ^ (_noise >> 5)) & 1;
-        _noise = (_audctl & 0x80) != 0
-            ? ((_noise >> 1) & 0xFF) | (feedback << 8)
-            : (_noise >> 1) | (feedback << 16);
+        if ((_audctl & 0x80) != 0)
+        {
+            _noise &= 0x1FF;
+            int noise9Steps = steps <= 4 ? (int)steps : 4 + (int)((steps - 4) % 511);
+            while (noise9Steps > 3)
+            {
+                int chunk = Math.Min(noise9Steps - 3, 4);
+                int mask = (1 << chunk) - 1;
+                int feedback = (_noise ^ (_noise >> 5)) & mask;
+                _noise = (_noise >> chunk) | (feedback << (9 - chunk));
+                noise9Steps -= chunk;
+            }
+
+            for (int i = 0; i < noise9Steps; i++)
+            {
+                _noiseHistory = (_noiseHistory << 1) | (~_noise & 1);
+                int feedback = (_noise ^ (_noise >> 5)) & 1;
+                _noise = ((_noise >> 1) & 0xFF) | (feedback << 8);
+            }
+        }
+        else
+        {
+            int noise17Steps = steps <= 4 ? (int)steps : 4 + (int)((steps - 4) % 131_071);
+            while (noise17Steps > 3)
+            {
+                int chunk = Math.Min(noise17Steps - 3, 12);
+                int mask = (1 << chunk) - 1;
+                int feedback = (_noise ^ (_noise >> 5)) & mask;
+                _noise = (_noise >> chunk) | (feedback << (17 - chunk));
+                noise17Steps -= chunk;
+            }
+
+            for (int i = 0; i < noise17Steps; i++)
+            {
+                _noiseHistory = (_noiseHistory << 1) | (~_noise & 1);
+                int feedback = (_noise ^ (_noise >> 5)) & 1;
+                _noise = (_noise >> 1) | (feedback << 16);
+            }
+        }
+    }
+
+    private static bool[] CreatePolyTable(int bits, int tapA, int tapB, int period)
+    {
+        bool[] table = new bool[period];
+        int mask = (1 << bits) - 1;
+        int state = 0;
+        for (int index = 0; index < period; index++)
+        {
+            table[index] = ((state >> tapA) & 1) != 0;
+            state = ((state << 1) | (~((state >> tapA) ^ (state >> tapB)) & 1)) & mask;
+        }
+
+        return table;
     }
 
     private void StepTwoTone(bool fire1, bool fire2)
@@ -921,7 +1003,7 @@ public sealed class Pokey
     {
         int code = _scanCounter;
         _scanCounter = (code + 1) & 0x3F;
-        int columns = ConnectedColumns(code >> 3);
+        int columns = _matrixEmpty ? 0 : _connectedColumns[code >> 3];
         bool keyDown = ((columns >> (code & 7)) & 1) != 0;
         bool modifier = (columns & ModifierColumn) != 0;
         switch (code)
@@ -1002,13 +1084,23 @@ public sealed class Pokey
 
     private void SetMatrix(int row, int column, bool pressed)
     {
-        if (pressed)
+        ushort before = _matrix[row];
+        ushort after = pressed ? (ushort)(before | column) : (ushort)(before & ~column);
+        if (after == before) { return; }
+        _matrix[row] = after;
+
+        int any = 0;
+        for (int r = 0; r < 8; r++) { any |= _matrix[r]; }
+        _matrixEmpty = any == 0;
+        if (_matrixEmpty)
         {
-            _matrix[row] |= (ushort)column;
+            Array.Clear(_connectedColumns);
+            return;
         }
-        else
+
+        for (int r = 0; r < 8; r++)
         {
-            _matrix[row] &= (ushort)~column;
+            _connectedColumns[r] = (ushort)ConnectedColumns(r);
         }
     }
 
@@ -1047,12 +1139,10 @@ public sealed class Pokey
     {
         _clock64 = Clock64FirstPulse;
         _clock15 = Clock15FirstPulse;
-        _poly4 = 0;
-        _poly5 = 0;
+        _polyClock = 0;
         _noise = 0x1FFFF;
-        _poly4History = 0;
-        _poly5History = 0xFF;
         _noiseHistory = 0;
+        _pendingNoiseSteps = 0;
         _scanCounter = 0;
         _keyState = 0;
 

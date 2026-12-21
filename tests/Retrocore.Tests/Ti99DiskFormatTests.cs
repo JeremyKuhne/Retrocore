@@ -4,6 +4,7 @@
 
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
 
 namespace Retrocore.Tests;
 
@@ -80,6 +81,29 @@ public class Ti99DiskFormatTests
         EncodedImage encoded = Ti99DiskFormat.Encode(disk);
         encoded.Losses.Should().BeEmpty();
         encoded.Bytes.Should().Equal(image);
+    }
+
+    /// <summary>
+    ///  A TI drive reads a <c>.dsk</c> file as a sector dump and a DMK image by its extension or header, and saves a
+    ///  <c>.dsk</c> as a sector dump (<see cref="FloppyImageCodec.For"/> with the drive's <c>TI99</c>), as the
+    ///  recovery journal's format name does.
+    /// </summary>
+    [TestMethod]
+    public void TiDrivesReadAndSaveSectorDumps()
+    {
+        byte[] image = Image(Ti99DiskFormat.Tracks, sides: 1);
+        (FloppyDisk disk, string format) = Trs80DiskImage.ReadTi99(image, ".dsk");
+        format.Should().Be(Ti99DiskFormat.Name);
+
+        byte[] dmk = DmkFormat.Encode(disk).Bytes;
+        Trs80DiskImage.ReadTi99(dmk, ".dsk").Format.Should().Be("DMK", "its header makes it DMK");
+        Trs80DiskImage.ReadTi99(dmk, ".dmk").Format.Should().Be("DMK");
+
+        FloppyImageCodec.For(".dsk", ["dsk", "dmk"], Ti99DiskFormat.Name)?.Format.Should().Be(Ti99DiskFormat.Name);
+        FloppyImageCodec.For(".dmk", ["dsk", "dmk"], Ti99DiskFormat.Name)?.Format.Should().Be("DMK");
+        FloppyImageCodec? journal = FloppyImageCodec.For(Ti99DiskFormat.Name, [Ti99DiskFormat.Name]);
+        journal?.Format.Should().Be(Ti99DiskFormat.Name);
+        journal?.Encode(disk.Snapshot()).Bytes.Should().Equal(image);
     }
 
     /// <summary>

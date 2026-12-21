@@ -48,7 +48,7 @@ public class Ti99DiskControllerTests
         (byte)~(card.ReadMemory(address) ?? throw new AssertFailedException($"Nothing answered >{address:X4}."));
 
     // DSR on, drive 1 selected and the motors started.
-    private static Ti99DiskController Card(FloppyDisk? disk = null, int connected = Ti99DiskController.Drives)
+    private static Ti99DiskController Card(FloppyDisk? disk = null, int connected = Ti99DiskController.MaximumDrives)
     {
         Ti99DiskController card = new(Rom(), connected);
         card.Insert(0, disk);

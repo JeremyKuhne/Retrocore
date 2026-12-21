@@ -6,6 +6,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -43,12 +44,22 @@ public class Ti99DebugTargetTests
             ((string?)target.MachineState()["machine"]).Should().Be("ti99-4a");
             string[] rows = [.. target.Hardware().Select(row => row.Id)];
             rows.Should().Equal(
-                "model", "rom", "cartridge", "cassette", "memory", "video", "sound", "keyboard", "cartridgeRam");
+                "model",
+                "rom",
+                "cartridge",
+                "cassette",
+                "memory",
+                "video",
+                "sound",
+                "keyboard",
+                "cartridgeRam",
+                "disks");
 
             target.Hardware()[2].Value.Should().Be("none");
             target.Hardware()[3].Value.Should().Be("none");
             target.Hardware()[6].Value.Should().Be("off");
             target.Hardware()[8].Value.Should().Be("none");
+            target.Hardware()[9].Value.Should().Be("none");
 
             target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");
             DebugFrame frame = target.Frame;
@@ -409,6 +420,66 @@ public class Ti99DebugTargetTests
             });
 
             missing.Should().Throw<ArgumentException>().WithMessage("*none.bin*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A launch's <c>disks</c> put the disk controller card in the expansion box with its DSR ROM from MAME's
+    ///  <c>ti99_fdc</c> set, the chip with the <c>&gt;AA</c> header at <c>&gt;4000</c>; DSK1-DSK3 are devices that take
+    ///  sector dumps, and without the DSR ROM the launch is refused.
+    /// </summary>
+    [TestMethod]
+    public void DisksBringTheDiskController()
+    {
+        string folder = RomFolder(subfolder: "ti99_4a");
+        try
+        {
+            string set = Directory.CreateDirectory(Path.Join(folder, "ti99_fdc")).FullName;
+            byte[] u26 = new byte[0x1000];
+            byte[] u27 = new byte[0x1000];
+            u26[0] = 0x11;
+            u27[0] = 0xAA;
+            File.WriteAllBytes(Path.Join(set, "fdc_dsr.u26"), u26);
+            File.WriteAllBytes(Path.Join(set, "fdc_dsr.u27"), u27);
+            byte[] image = new byte[Ti99DiskFormat.Tracks * Ti99DiskFormat.SectorsPerTrack * Ti99DiskFormat.SectorSize];
+            image[0] = 0x44;
+            string disk = Path.Join(folder, "volume.dsk");
+            File.WriteAllBytes(disk, image);
+
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["disks"] = new JsonArray(null, disk)
+            });
+
+            target.InstalledDevices.Select(device => device.Id).Should().Equal("cs1", "cs2", "dsk1", "dsk2", "dsk3");
+            Ti99DebugTarget.LoadDiskDsr(folder)[0].Should().Be(0xAA, "U27 holds the header here");
+            Ti99DebugTarget.LoadDiskDsr(folder)[0x1000].Should().Be(0x11);
+            target.Hardware()[9].Value.Should().Be("DSK1: empty, DSK2: volume.dsk, DSK3: empty");
+            target.Hardware()[9].Devices.Should().Equal("dsk1", "dsk2", "dsk3");
+            target.Hardware()[4].Value.Should().Be("256 bytes of RAM, 16 KB of video RAM", "no 32K card was asked for");
+
+            IDevice dsk2 = target.InstalledDevices[3];
+            (dsk2.Media?.Format).Should().Be(Ti99DiskFormat.Name);
+            (dsk2.Media?.Label).Should().Be(disk);
+            target.DeviceAction(dsk2, "eject", []);
+            dsk2.Media.Should().BeNull();
+            target.DeviceAction(target.InstalledDevices[2], "insert", new JsonObject { ["path"] = disk });
+            (target.InstalledDevices[2].Media?.Label).Should().Be(disk);
+
+            File.Delete(Path.Join(set, "fdc_dsr.u27"));
+            Action missing = () => Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["diskController"] = true
+            });
+
+            missing.Should().Throw<ArgumentException>().WithMessage("*fdc_dsr.u27*");
         }
         finally
         {

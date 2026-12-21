@@ -107,7 +107,14 @@ public sealed class Ti99Machine
     {
         ExpansionBox = box;
         Console.Bus.IoPort = box;
+        DiskController = box?.Cards.OfType<Ti99DiskController>().FirstOrDefault();
+        Devices = [Cs1Drive, Cs2Drive, .. DiskController?.Drives ?? []];
     }
+
+    /// <summary>
+    ///  Gets the expansion box's disk controller card, or null for none.
+    /// </summary>
+    public Ti99DiskController? DiskController { get; private set; }
 
     /// <summary>
     ///  Gets CS1's cassette recorder.
@@ -120,10 +127,11 @@ public sealed class Ti99Machine
     public Ti99CassetteDrive Cs2Drive { get; }
 
     /// <summary>
-    ///  Gets the devices: the cassette recorders, CS1 and CS2. The cartridge is <see cref="Insert"/>'s, and the
-    ///  expansion box <see cref="Attach"/>'s.
+    ///  Gets the devices: the cassette recorders, CS1 and CS2, then the disk controller's drives, DSK1 first, when the
+    ///  expansion box has the card. The cartridge is <see cref="Insert"/>'s, and the expansion box
+    ///  <see cref="Attach"/>'s.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices { get; private set; }
 
     /// <summary>
     ///  Gets nothing: a step is a whole instruction or sequence, not one bus cycle.

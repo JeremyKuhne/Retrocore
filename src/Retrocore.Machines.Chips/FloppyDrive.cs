@@ -46,6 +46,12 @@ public sealed class FloppyDrive : IDiskDrive, IMediumSlot
     /// </summary>
     public int Drive { get; }
 
+    /// <summary>
+    ///  Gets the format a <c>.dsk</c> image saves as on the drive where its save formats don't say, such as a TI-99/4A
+    ///  sector dump's <c>TI99</c>; null to go by them.
+    /// </summary>
+    public string? DskFormat { get; init; }
+
     /// <inheritdoc/>
     public string Id { get; }
 

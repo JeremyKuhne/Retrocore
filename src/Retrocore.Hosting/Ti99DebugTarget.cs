@@ -20,8 +20,9 @@ namespace Retrocore.Hosting;
 ///   A step is the processor's: an instruction, the RESET, LOAD or interrupt sequence, one pass of the idle state, or
 ///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP, ST
 ///   and its flag byte STF; the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad,
-///   the console's own RAM: source debugging maps a program to one memory area, the scratchpad. Mini Memory's RAM
-///   is memory the memory view can change, not a place to load a program. A launch runs the RESET sequence, so a
+///   the console's own RAM, or with the 32K memory expansion into its 24 KB at <c>&gt;A000</c>: source debugging
+///   maps a program to one memory area. Mini Memory's RAM and the expansion's 8 KB at <c>&gt;2000</c> are memory the
+///   memory view can change, not places to load a program. A launch runs the RESET sequence, so a
 ///   program loaded then runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
 ///  </para>
 /// </remarks>
@@ -29,6 +30,12 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
 {
     // The scratchpad as the console's ROM and programs address it: >8300-83FF, which repeats through >8000-83FF.
     private const ushort ScratchpadStart = 0x8300;
+
+    // The memory expansion's 8 KB and 24 KB blocks.
+    private const ushort LowExpansionStart = 0x2000;
+    private const int LowExpansionSize = 0x2000;
+    private const ushort HighExpansionStart = 0xA000;
+    private const int HighExpansionSize = 0x6000;
 
     // Mini Memory's RAM, on its board.
     private const ushort CartridgeRamStart = 0x7000;
@@ -140,10 +147,20 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override bool Accelerated => false;
 
     /// <inheritdoc/>
-    public override int DefaultLoadAddress => ScratchpadStart;
+    /// <remarks>
+    ///  <para>
+    ///   <c>&gt;A000</c> with the memory expansion, else the scratchpad's <c>&gt;8300</c>.
+    ///  </para>
+    /// </remarks>
+    public override int DefaultLoadAddress => HasMemoryExpansion ? HighExpansionStart : ScratchpadStart;
 
     /// <inheritdoc/>
-    public override Enum ProgramArea => Ti99MemoryArea.Scratchpad;
+    /// <remarks>
+    ///  <para>
+    ///   The memory expansion's 24 KB block with the expansion, else the scratchpad.
+    ///  </para>
+    /// </remarks>
+    public override Enum ProgramArea => HasMemoryExpansion ? Ti99MemoryArea.HighExpansion : Ti99MemoryArea.Scratchpad;
 
     /// <inheritdoc/>
     public override string ContractModel => "TI-99/4A";
@@ -164,7 +181,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <remarks>
     ///  <para>
     ///   With a cartridge's ROM, its bytes from <c>&gt;6000</c> too: on the paged board, the longer bank's. With Mini
-    ///   Memory's RAM, its bytes from <c>&gt;7000</c>.
+    ///   Memory's RAM, its bytes from <c>&gt;7000</c>. With the memory expansion, its blocks at <c>&gt;2000</c> and
+    ///   <c>&gt;A000</c>.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<DebugRegion> Regions
@@ -183,6 +201,12 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             }
 
             regions.Add(new("Scratchpad", ScratchpadStart, Ti99Bus.RamSize, "ram"));
+            if (HasMemoryExpansion)
+            {
+                regions.Add(new("Memory expansion (low)", LowExpansionStart, LowExpansionSize, "ram"));
+                regions.Add(new("Memory expansion (high)", HighExpansionStart, HighExpansionSize, "ram"));
+            }
+
             return regions;
         }
     }
@@ -214,17 +238,21 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
 
     /// <inheritdoc/>
     /// <exception cref="ArgumentException">
-    ///  The bytes don't fit in the scratchpad, <c>&gt;8300</c>-<c>&gt;83FF</c>.
+    ///  The bytes don't fit in the scratchpad, <c>&gt;8300</c>-<c>&gt;83FF</c>, or with the memory expansion in its
+    ///  24 KB, <c>&gt;A000</c>-<c>&gt;FFFF</c>.
     /// </exception>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (bytes.IsEmpty) { return; }
         int end = address + bytes.Length;
-        if (address < ScratchpadStart || end > ScratchpadStart + Ti99Bus.RamSize)
+        (int start, int size, string where) = HasMemoryExpansion
+            ? (HighExpansionStart, HighExpansionSize, "the memory expansion's >A000->FFFF")
+            : (ScratchpadStart, Ti99Bus.RamSize, "the scratchpad, >8300->83FF");
+
+        if (address < start || end > start + size)
         {
             throw new ArgumentException(
-                "A program goes in the scratchpad, >8300->83FF; its "
-                    + $"{bytes.Length} bytes at >{address:X4} don't fit.");
+                $"A program goes in {where}; its {bytes.Length} bytes at >{address:X4} don't fit.");
         }
 
         for (int index = 0; index < bytes.Length; index++)
@@ -376,10 +404,9 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         new(
             "memory",
             "Memory",
-            _machine.Cartridge is { Ram.IsEmpty: false } ram
-                ? $"256 bytes of RAM, {ram.Ram.Length / 1024}K of cartridge RAM, 16 KB of video RAM"
-                : "256 bytes of RAM, 16 KB of video RAM",
-            "The scratchpad repeats through >8000->83FF; Mini Memory's RAM is at >7000->7FFF."),
+            MemoryText(),
+            "The scratchpad repeats through >8000->83FF; Mini Memory's RAM is at >7000->7FFF; the 32K memory "
+                + "expansion, from the launch's memoryExpansion option, at >2000->3FFF and >A000->FFFF."),
         new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
         new(
             "sound",
@@ -427,6 +454,27 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     // The bytes of cartridge ROM from >6000: the longer bank's on the paged board; 0 for none.
     private static int CartridgeRomLength(Ti99Cartridge? cartridge) =>
         cartridge is null ? 0 : Math.Max(cartridge.Rom.Length, cartridge.Rom2.Length);
+
+    // Whether the expansion box has the 32K memory expansion.
+    private bool HasMemoryExpansion => _machine.ExpansionBox?.MemoryExpansion is not null;
+
+    // The memory row: the scratchpad, Mini Memory's RAM, the memory expansion and the video RAM.
+    private string MemoryText()
+    {
+        List<string> parts = ["256 bytes of RAM"];
+        if (_machine.Cartridge is { Ram.IsEmpty: false } cartridge)
+        {
+            parts.Add($"{cartridge.Ram.Length / 1024}K of cartridge RAM");
+        }
+
+        if (HasMemoryExpansion)
+        {
+            parts.Add("the 32K memory expansion");
+        }
+
+        parts.Add("16 KB of video RAM");
+        return string.Join(", ", parts);
+    }
 
     // What the cartridge holds: its ROM's size (each bank's and the one selected, when paged), its RAM's and its
     // GROMs' numbers.

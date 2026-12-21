@@ -2258,6 +2258,11 @@
                 "type": "string",
                 "description": "Coleco Adam: a .ddp Digital Data Pack image in the second Data Pack drive."
               },
+              "memoryExpansion": {
+                "type": "boolean",
+                "default": false,
+                "description": "TI-99/4A: the Peripheral Expansion System with its 32K memory expansion card, at >2000->3FFF and >A000->FFFF. A program then loads at >A000 (in >A000->FFFF) rather than into the scratchpad."
+              },
               "memoryExpander": {
                 "type": "boolean",
                 "default": true,

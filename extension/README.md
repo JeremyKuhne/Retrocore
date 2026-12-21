@@ -127,7 +127,8 @@ instructions and microcode, which a project doesn't build, so Start Machine offe
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare, with a cartridge (a standard, paged or
 Mini Memory board's `.rpk` or a ROM image of up to 8 KB), or with a `.wav` tape in CS1, and offers no programs: a
-program loads into the 256-byte scratchpad only, and Mini Memory's 4 KB at `>7000` is RAM the memory view can change.
+program loads into the 256-byte scratchpad, or with a launch's `memoryExpansion` (the expansion box's 32K card) at
+`>A000`-`>FFFF`, and Mini Memory's 4 KB at `>7000` is RAM the memory view can change.
 A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of its ROM (from `>6000`) and GROMs (from
 `G>6000`, 8 KB of space per GROM), or `cartridge` alone from a `.rpk` package of the standard board, of the paged one,
 whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose

@@ -417,6 +417,66 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
+    ///  A launch's <c>memoryExpansion</c> connects the expansion box with the 32K card [4 §8.3]: the debugger shows its
+    ///  two blocks, a program loads and runs at <c>&gt;A000</c>, which source debugging maps, and the scratchpad is
+    ///  no longer a place to load one.
+    /// </summary>
+    [TestMethod]
+    public void TheMemoryExpansionTakesPrograms()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            using Ti99DebugTarget target = Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["memoryExpansion"] = true
+            });
+
+            target.DefaultLoadAddress.Should().Be(0xA000);
+            target.ProgramArea.Should().Be(Ti99MemoryArea.HighExpansion);
+            (int, int)[] blocks =
+            [
+                .. target.Regions
+                    .Where(region => region.Name.StartsWith("Memory expansion", StringComparison.Ordinal))
+                    .Select(region => ((int)region.Start, region.Length))
+            ];
+
+            blocks.Should().Equal((0x2000, 0x2000), (0xA000, 0x6000));
+            target.Hardware()[4].Value.Should().Be(
+                "256 bytes of RAM, the 32K memory expansion, 16 KB of video RAM");
+
+            target.Load(0xA000, [(byte)(Idle >> 8), Idle & 0xFF]);
+            target.Peek(0xA001).Should().Be(Idle & 0xFF);
+            target.ProgramCounter = 0xA000;
+            target.StepCycle().Should().BeTrue("IDLE is an instruction");
+            target.ProgramCounter.Should().Be(0xA002);
+
+            Action scratchpad = () => target.Load(0x8300, [0, 0]);
+            Action end = () => target.Load(0xFFFF, [0, 0]);
+            scratchpad.Should().Throw<ArgumentException>().WithMessage("*>A000->FFFF*");
+            end.Should().Throw<ArgumentException>().WithMessage("*>A000->FFFF*");
+
+            using Ti99DebugTarget bare = Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = folder,
+                ["sound"] = "off"
+            });
+
+            bare.ProgramArea.Should().Be(Ti99MemoryArea.Scratchpad);
+            bare.Regions.Should().NotContain(
+                region => region.Name.StartsWith("Memory expansion", StringComparison.Ordinal));
+
+            bare.Peek(0xA000).Should().Be(0xFF);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The launch's <c>cartridgeRam</c> file keeps Mini Memory's RAM between sessions, as its battery does: a new file
     ///  is written as the session ends, an existing one loads at the launch, a checkpoint writes it only once the RAM
     ///  has changed, and a file of the wrong size, or the option without a cartridge with RAM, is refused.

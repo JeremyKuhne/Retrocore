@@ -25,7 +25,8 @@ internal sealed partial class Ti99DebugTarget
     /// <summary>
     ///  Builds a TI-99/4A from a launch's arguments: the console ROM and GROMs, a cartridge from
     ///  <c>cartridge</c> and <c>cartridgeGroms</c>, Mini Memory's RAM from <c>cartridgeRam</c>, tapes for CS1 and CS2
-    ///  from <c>cassette1</c> and <c>cassette2</c>, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
+    ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
+    ///  when <c>memoryExpansion</c> is true, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -72,6 +73,11 @@ internal sealed partial class Ti99DebugTarget
         if (cartridge is not null || cartridgeGroms is not null)
         {
             machine.Insert(Cartridge(cartridge, cartridgeGroms));
+        }
+
+        if (args.Bool("memoryExpansion") == true)
+        {
+            machine.Attach(new Ti99ExpansionBox(new Ti99MemoryExpansion()));
         }
 
         Play(machine.Cs1Drive, args.FullPath("cassette1"));

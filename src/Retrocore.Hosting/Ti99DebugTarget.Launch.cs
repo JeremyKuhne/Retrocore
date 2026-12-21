@@ -78,7 +78,7 @@ internal sealed partial class Ti99DebugTarget
     ///  <para>
     ///   The Speech Synthesizer's vocabulary is MAME's <c>ti99_speech</c> set, <c>cd2325a.u2a</c> and
     ///   <c>cd2326a.u2b</c>, in the console's ROM folder or its <c>ti99_speech</c> or <c>ti99_4a</c> folder. It plugs
-    ///   into the console with the expansion box behind it (<see cref="Ti99SpeechSynthesizer"/>).
+    ///   into the console with the expansion box, if any, behind it (<see cref="Ti99SpeechSynthesizer"/>).
     ///  </para>
     ///  <para>
     ///   A tape is a <c>.wav</c> recording, put in with PLAY up; the first time the console reads the tape input with

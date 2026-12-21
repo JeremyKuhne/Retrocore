@@ -454,7 +454,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             _machine.Speech is null ? "none" : "Speech Synthesizer",
             "The Speech Synthesizer on the console's I/O port, from the launch's speech option, with MAME's "
                 + "ti99_speech speech ROMs in romDirectory or its ti99_speech or ti99_4a folder: a TMS 5220 and two "
-                + "TMS 6100s, with the expansion box behind it.",
+                + "TMS 6100s, with the expansion box, if any, behind it.",
             [])
     ];
 

@@ -166,19 +166,24 @@ internal sealed partial class AssemblyNameResolver
     /// <summary>
     ///  Finds a plain name in the scopes the <c>.using</c> directives in effect name, innermost directive first.
     /// </summary>
-    /// <param name="name">The plain name.</param>
+    /// <param name="token">The plain name.</param>
     /// <param name="site">Where it is used.</param>
     /// <param name="index">The statement index.</param>
     /// <returns>The qualified name, or null when no used scope defines it.</returns>
-    private string? FindUsed(string name, Site site, int index)
+    private string? FindUsed(ReadOnlySpan<char> token, Site site, int index)
     {
+        string? materialized = null;
         for (Using? directive = site.Usings; directive is not null; directive = directive.Next)
         {
             Scope? found = null;
             string? foundName = null;
             for (int at = 0; at < directive.Targets.Length; at++)
             {
-                if (directive.Targets[at] is not { } target || !target.Definitions.Contains(name)) { continue; }
+                if (directive.Targets[at] is not { } target || !ContainsDefinition(target.Definitions, token))
+                {
+                    continue;
+                }
+
                 directive.Used[at] = true;
                 if (found is null)
                 {
@@ -187,6 +192,7 @@ internal sealed partial class AssemblyNameResolver
                 }
                 else if (!ReferenceEquals(found, target))
                 {
+                    string name = materialized ??= token.ToString();
                     // Once per statement, however often the name is used in it.
                     if (_ambiguous.Add((index, name)))
                     {
@@ -197,7 +203,10 @@ internal sealed partial class AssemblyNameResolver
                 }
             }
 
-            if (found is not null) { return found.Qualify(name); }
+            if (found is not null)
+            {
+                return found.QualifyIfScoped(token) ?? (materialized ?? token.ToString());
+            }
         }
 
         return null;

@@ -54,8 +54,12 @@ public sealed class Sid
     // The 6581's mixer's DC offset, in units of a full voice.
     private const float Offset6581 = 0.4f;
     private const float Offset8580 = 0.02f;
+    private const float VoiceScale = 1f / (2048f * 255f);
+    private const float VolumeScale = 1f / (15f * 3f);
 
-    private readonly SidVoice[] _voices = [new(), new(), new()];
+    private readonly SidVoice _voice1 = new();
+    private readonly SidVoice _voice2 = new();
+    private readonly SidVoice _voice3 = new();
     private readonly PcmIntegrator _pcm;
     private readonly double _cpuHertz;
     private readonly int _busValueCycles;
@@ -116,7 +120,7 @@ public sealed class Sid
         register &= 0x1F;
         if (register < 21)
         {
-            SidVoice voice = _voices[register / 7];
+            SidVoice voice = Voice(register / 7);
             return (register % 7) switch
             {
                 0 => (byte)voice.Frequency,
@@ -200,19 +204,16 @@ public sealed class Sid
     {
         0x19 => _potX,
         0x1A => _potY,
-        0x1B => (byte)(_voices[2].ReadWaveform(_voices[1], SyncsVoiceThreeNext()) >> 4),
-        0x1C => (byte)_voices[2].Envelope,
+        0x1B => (byte)(_voice3.ReadWaveform(_voice2, SyncsVoiceThreeNext()) >> 4),
+        0x1C => (byte)_voice3.Envelope,
         _ => _busValue
     };
 
     // Whether next cycle's sync resets voice 3, by the rule Tick applies: not when voice 2 is itself reset.
     private bool SyncsVoiceThreeNext()
     {
-        SidVoice one = _voices[0];
-        SidVoice two = _voices[1];
-        SidVoice three = _voices[2];
-        bool second = two.Syncs && one.RisesNext;
-        return three.Syncs && two.RisesNext && !second;
+        bool second = _voice2.Syncs && _voice1.RisesNext;
+        return _voice3.Syncs && _voice2.RisesNext && !second;
     }
 
     /// <summary>
@@ -244,7 +245,8 @@ public sealed class Sid
         _pendingRegister = -1;
         if (register < 21)
         {
-            SidVoice voice = _voices[register / 7];
+            int voiceIndex = register / 7;
+            SidVoice voice = Voice(voiceIndex);
             switch (register % 7)
             {
                 case 0:
@@ -260,8 +262,8 @@ public sealed class Sid
                     voice.PulseWidth = (voice.PulseWidth & 0xFF) | ((value & 0x0F) << 8);
                     break;
                 case 4:
-                    voice.WriteControl(value, _voices[((register / 7) + 2) % 3]);
-                    int bit = 1 << (register / 7);
+                    voice.WriteControl(value, RingSource(voiceIndex));
+                    int bit = 1 << voiceIndex;
                     _syncVoices = (_syncVoices & ~bit) | ((value & 2) != 0 ? bit : 0);
                     _combinedNoiseVoices = (_combinedNoiseVoices & ~bit) | (value > 0x8F ? bit : 0);
                     break;
@@ -301,9 +303,9 @@ public sealed class Sid
     /// </summary>
     public void Tick()
     {
-        SidVoice one = _voices[0];
-        SidVoice two = _voices[1];
-        SidVoice three = _voices[2];
+        SidVoice one = _voice1;
+        SidVoice two = _voice2;
+        SidVoice three = _voice3;
         one.ClockOscillator();
         two.ClockOscillator();
         three.ClockOscillator();
@@ -369,10 +371,9 @@ public sealed class Sid
     /// </summary>
     public void Reset()
     {
-        foreach (SidVoice voice in _voices)
-        {
-            voice.Reset();
-        }
+        _voice1.Reset();
+        _voice2.Reset();
+        _voice3.Reset();
 
         _cutoff = 0;
         _resonanceRouting = _modeVolume = _busValue = 0;
@@ -392,53 +393,88 @@ public sealed class Sid
     {
         float filterInput = 0;
         float direct = 0;
-        for (int index = 0; index < 3; index++)
+        byte routing = _resonanceRouting;
+        byte modeVolume = _modeVolume;
+
+        int env1 = _voice1.Envelope;
+        if (env1 != 0)
         {
-            SidVoice voice = _voices[index];
-            float level = (voice.Waveform(_voices[(index + 2) % 3]) - 0x800) * voice.Envelope / (2048f * 255f);
-            if ((_resonanceRouting & (1 << index)) != 0)
-            {
-                filterInput += level;
-            }
-            else if (index != 2 || (_modeVolume & 0x80) == 0)
-            {
-                direct += level;
-            }
+            float level1 = (_voice1.Waveform(_voice3) - 0x800) * env1 * VoiceScale;
+            if ((routing & 1) != 0) { filterInput += level1; }
+            else { direct += level1; }
         }
 
-        float highPass = filterInput - _lowPass - (_damping * _bandPass);
-        _bandPass += _frequency * highPass;
-        _lowPass += _frequency * _bandPass;
-
-        // States decaying after a sound would sink into subnormals, slow to compute with; they are silence.
-        if (MathF.Abs(_bandPass) < 1e-20f)
+        int env2 = _voice2.Envelope;
+        if (env2 != 0)
         {
-            _bandPass = 0;
+            float level2 = (_voice2.Waveform(_voice1) - 0x800) * env2 * VoiceScale;
+            if ((routing & 2) != 0) { filterInput += level2; }
+            else { direct += level2; }
         }
 
-        if (MathF.Abs(_lowPass) < 1e-20f)
+        int env3 = _voice3.Envelope;
+        if (env3 != 0)
         {
-            _lowPass = 0;
+            if ((routing & 4) != 0)
+            {
+                filterInput += (_voice3.Waveform(_voice2) - 0x800) * env3 * VoiceScale;
+            }
+            else if ((modeVolume & 0x80) == 0)
+            {
+                direct += (_voice3.Waveform(_voice2) - 0x800) * env3 * VoiceScale;
+            }
         }
 
         float filtered = 0;
-        if ((_modeVolume & 0x10) != 0)
+        if (filterInput != 0f || _lowPass != 0f || _bandPass != 0f)
         {
-            filtered += _lowPass;
+            float highPass = filterInput - _lowPass - (_damping * _bandPass);
+            _bandPass += _frequency * highPass;
+            _lowPass += _frequency * _bandPass;
+
+            // States decaying after a sound would sink into subnormals, slow to compute with; they are silence.
+            if (MathF.Abs(_bandPass) < 1e-20f)
+            {
+                _bandPass = 0;
+            }
+
+            if (MathF.Abs(_lowPass) < 1e-20f)
+            {
+                _lowPass = 0;
+            }
+
+            if ((modeVolume & 0x10) != 0)
+            {
+                filtered += _lowPass;
+            }
+
+            if ((modeVolume & 0x20) != 0)
+            {
+                filtered += _bandPass;
+            }
+
+            if ((modeVolume & 0x40) != 0)
+            {
+                filtered += highPass;
+            }
         }
 
-        if ((_modeVolume & 0x20) != 0)
-        {
-            filtered += _bandPass;
-        }
-
-        if ((_modeVolume & 0x40) != 0)
-        {
-            filtered += highPass;
-        }
-
-        return (direct + filtered + _offset) * (_modeVolume & 15) / (15f * 3f);
+        return (direct + filtered + _offset) * (modeVolume & 15) * VolumeScale;
     }
+
+    private SidVoice Voice(int index) => index switch
+    {
+        0 => _voice1,
+        1 => _voice2,
+        _ => _voice3
+    };
+
+    private SidVoice RingSource(int index) => index switch
+    {
+        0 => _voice3,
+        1 => _voice1,
+        _ => _voice2
+    };
 
     // The cutoff from 30 Hz to 12 kHz with the 11-bit register, and Q from 0.707 to 2.1 with the resonance.
     private void UpdateFilter()

@@ -80,9 +80,4 @@ internal sealed class Z80PioPort(Func<byte> input, Action<byte>? sink)
     ///  Gets or sets whether the port has an interrupt pending, which it requests while enabled.
     /// </summary>
     public bool Pending { get; set; }
-
-    /// <summary>
-    ///  Gets or sets whether the port's interrupt is being serviced.
-    /// </summary>
-    public bool InService { get; set; }
 }

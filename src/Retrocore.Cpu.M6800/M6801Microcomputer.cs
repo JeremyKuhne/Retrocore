@@ -47,6 +47,9 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     private TBus _bus;
     private TPins _pins;
     private M6800Signals _signals;
+    private int _signalKey = -1;
+    private M6800Signals _lastCpuSignals;
+    private ushort _lastInternalVector;
 
     /// <summary>
     ///  Creates a microcomputer with its on-chip parts reset and its mode read from port 2's pins. The processor
@@ -342,14 +345,30 @@ public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
 
     private void UpdateSignals()
     {
+        int key = (int)_signals | (_port3Control << 4) | (_timerControl << 12) | (_serialStatus << 20) | (Mode << 28);
+        if (key == _signalKey
+            && _cpu.Signals == _lastCpuSignals
+            && _cpu.InternalInterruptVector == _lastInternalVector)
+        {
+            return;
+        }
+
+        _signalKey = key;
         M6800Signals signals = _signals;
         if (IsSingleChip && (_port3Control & (Port3InputFlag | Port3InterruptEnable)) == (Port3InputFlag | Port3InterruptEnable))
         {
             signals |= M6800Signals.InterruptRequest;
         }
 
-        _cpu.Signals = signals;
-        _cpu.InternalInterruptVector = InternalVector();
+        if (signals != _cpu.Signals)
+        {
+            _cpu.Signals = signals;
+        }
+
+        ushort vector = InternalVector();
+        _cpu.InternalInterruptVector = vector;
+        _lastCpuSignals = signals;
+        _lastInternalVector = vector;
     }
 
     private ushort InternalVector()

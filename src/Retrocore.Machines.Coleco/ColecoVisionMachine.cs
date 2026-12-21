@@ -96,10 +96,11 @@ public sealed class ColecoVisionMachine
 
     private void UpdateSignals()
     {
-        Z80Signals signals = Processor.Signals & ~(Z80Signals.NonMaskableInterrupt | Z80Signals.InterruptRequest);
+        Z80Signals current = Processor.Signals;
+        Z80Signals signals = current & ~(Z80Signals.NonMaskableInterrupt | Z80Signals.InterruptRequest);
         if (Bus.Video.InterruptRequest) { signals |= Z80Signals.NonMaskableInterrupt; }
         if (Bus.InterruptRequest) { signals |= Z80Signals.InterruptRequest; }
-        Processor.Signals = signals;
+        if (signals != current) { Processor.Signals = signals; }
     }
 
     // Whether WAIT holds the next T-state: one wait state for each opcode fetch but the NMI's and INT's responses

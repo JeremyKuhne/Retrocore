@@ -30,30 +30,33 @@ internal sealed partial class AssemblyPreprocessor
 
             if (word[0] != '.' && !cpu) { continue; }
 
-            string token = cursor.Current.ToString();
             string? replacement = null;
-            int end = start + token.Length;
+            int end = start + word.Length;
             int opening = end;
             while (opening < text.Length && char.IsWhiteSpace(text[opening])) { opening++; }
-            if (token[0] == '.' && opening < text.Length && text[opening] == '(')
+            if (word[0] == '.' && opening < text.Length && text[opening] == '(')
             {
                 end = Ca65FunctionEnd(text, opening);
                 string args = ExpandCa65Functions(text[(opening + 1)..(end - 1)], depth + 1, expression: true);
-                replacement = Ca65Function(token.ToLowerInvariant(), args);
+                replacement = Ca65Function(word.ToString().ToLowerInvariant(), args);
                 if (replacement is null && args != text[(opening + 1)..(end - 1)])
                 {
+#if NET
                     replacement = $"{text.AsSpan(start, opening + 1 - start)}{args})";
+#else
+                    replacement = $"{text[start..(opening + 1)]}{args})";
+#endif
                 }
             }
             else if (!_nativeSyntax
-                && token.Equals(".cpu", StringComparison.OrdinalIgnoreCase)
+                && word.Equals(".cpu", StringComparison.OrdinalIgnoreCase)
                 && (expression || !source[..start].Trim().IsEmpty))
             {
                 replacement = Ca65.Cpu.ToString();
             }
-            else
+            else if (cpu)
             {
-                replacement = CpuConstant(token[0] == ':' ? token[2..] : token);
+                replacement = CpuConstant(word[0] == ':' ? word[2..] : word);
             }
 
             if (replacement is null) { continue; }
@@ -66,7 +69,7 @@ internal sealed partial class AssemblyPreprocessor
     }
 
     // ca65 predefines these symbols; the values were read from ca65 itself, so a new CPU only needs a new row.
-    private static string? CpuConstant(string name) => name switch
+    private static string? CpuConstant(ReadOnlySpan<char> name) => name switch
     {
         "CPU_ISET_NONE" or "CPU_NONE" => "1",
         "CPU_ISET_6502" or "CPU_6502" => "2",

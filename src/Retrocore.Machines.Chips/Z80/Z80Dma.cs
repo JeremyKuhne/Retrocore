@@ -458,15 +458,22 @@ public sealed class Z80Dma : IZ80DaisyDevice
     }
 
     /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int PollInterrupt()
+    {
+        if (_inService) { return -2; }
+        if (!_pending) { return -1; }
+        return (_interruptControl & 0x20) != 0 ? (_vector & 0xF9) | (_cause << 1) : _vector;
+    }
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   With status affecting the vector (the interrupt control byte's bit 5), bits 1-2 give the cause: 00 RDY, 01
     ///   a match, 10 the end of a block, 11 both. This DMA does not interrupt on RDY, so they never read 00.
     ///  </para>
     /// </remarks>
-    public byte? PendingVector => _pending && !_inService
-        ? (byte)((_interruptControl & 0x20) != 0 ? (_vector & 0xF9) | (_cause << 1) : _vector)
-        : null;
+    public byte? PendingVector => PollInterrupt() is >= 0 and int vector ? (byte)vector : null;
 
     /// <inheritdoc/>
     public bool InService => _inService;

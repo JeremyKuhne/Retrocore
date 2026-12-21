@@ -19,7 +19,12 @@
     <ProjectReference Include="..\..\src\Retrocore.Assembler\Retrocore.Assembler.csproj" />
     <!-- The language server's SDK index, with the SDK's ROM sources it copies to its output. -->
     <ProjectReference Include="..\..\src\Retrocore.Debug\Retrocore.Debug.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Cpu.Alto\Retrocore.Cpu.Alto.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Cpu.M6800\Retrocore.Cpu.M6800.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M6809\Retrocore.Cpu.M6809.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Cpu.W65C816\Retrocore.Cpu.W65C816.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Alto\Retrocore.Machines.Alto.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Media\Retrocore.Media.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Apple2\Retrocore.Machines.Apple2.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Generators\Retrocore.Generators.csproj"

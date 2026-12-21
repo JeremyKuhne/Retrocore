@@ -73,6 +73,7 @@ public static class AltoControlProms
     public static ReadOnlySpan<byte> Dispatch => s_dispatch;
 
     private static readonly byte[] s_dispatch = BuildDispatch();
+    private static readonly byte[] s_decodedDispatch = BuildDecodedDispatch();
 
     /// <summary>
     ///  Gets the bank switch PROM's file in the Alto II XM dump for a configuration: SW1K's, SW2K's or SW3K's.
@@ -152,6 +153,15 @@ public static class AltoControlProms
         int address = (acSource ? 1 : 0) | ((ReverseBits7(~ir >> 8) & 0x7F) << 1);
         return ~prom[address] & 0xF;
     }
+
+    /// <summary>
+    ///  Reads the pre-decoded dispatch for an instruction with IR[0] = 0 from the built-in dispatch PROM, U3.
+    /// </summary>
+    /// <param name="acSource">True for <c>ACSOURCE</c>, false for <c>IDISP</c>.</param>
+    /// <param name="ir">The instruction register.</param>
+    /// <returns>The value ORed onto NEXT, 0-17B.</returns>
+    internal static int DispatchBuiltIn(bool acSource, ushort ir) =>
+        s_decodedDispatch[((ir >> 7) & 0xFE) | (acSource ? 1 : 0)];
 
     /// <summary>
     ///  Reads <c>SWMODE</c>'s next bank from a bank switch PROM.
@@ -311,17 +321,28 @@ public static class AltoControlProms
         _ => AltoMicrocodeBank.Ram2,
     };
 
+    private static byte[] BuildDecodedDispatch()
+    {
+        byte[] decoded = new byte[256];
+        for (int high = 0; high < 128; high++)
+        {
+            ushort ir = (ushort)(high << 8);
+            decoded[high << 1] = (byte)DispatchFor(s_dispatch, acSource: false, ir);
+            decoded[(high << 1) | 1] = (byte)DispatchFor(s_dispatch, acSource: true, ir);
+        }
+
+        return decoded;
+    }
+
     private static int ReverseNibble(int value) =>
         ((value & 1) << 3) | ((value & 2) << 1) | ((value & 4) >> 1) | ((value & 8) >> 3);
 
     private static int ReverseBits7(int value)
     {
-        int reversed = 0;
-        for (int bit = 0; bit < 7; bit++)
-        {
-            reversed |= ((value >> bit) & 1) << (6 - bit);
-        }
-
-        return reversed;
+        int bits = value & 0x7F;
+        bits = ((bits & 0x55) << 1) | ((bits >> 1) & 0x55);
+        bits = ((bits & 0x33) << 2) | ((bits >> 2) & 0x33);
+        bits = ((bits & 0x0F) << 4) | ((bits >> 4) & 0x0F);
+        return bits >> 1;
     }
 }

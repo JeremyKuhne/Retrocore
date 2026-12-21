@@ -137,7 +137,7 @@ internal sealed partial class AssemblyPreprocessor
             }
             else if (names is null || !TryGetByText(names, token, out replacement))
             {
-                if (frame is not null) { TryGetByText(frame.Locals, token, out replacement); }
+                if (frame is { HasLocals: true }) { TryGetByText(frame.Locals, token, out replacement); }
             }
 
             if (replacement is not null)
@@ -165,6 +165,15 @@ internal sealed partial class AssemblyPreprocessor
         return dictionary.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out value);
 #else
         return dictionary.TryGetValue(name.ToString(), out value);
+#endif
+    }
+
+    private static bool ContainsByText<T>(Dictionary<string, T> dictionary, ReadOnlySpan<char> name)
+    {
+#if NET
+        return dictionary.GetAlternateLookup<ReadOnlySpan<char>>().ContainsKey(name);
+#else
+        return dictionary.ContainsKey(name.ToString());
 #endif
     }
 

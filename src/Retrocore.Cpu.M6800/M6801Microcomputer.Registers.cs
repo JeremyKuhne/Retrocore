@@ -23,6 +23,7 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
 
     private void ResetPeripherals()
     {
+        _signalKey = -1;
         Mode = _pins.ReadPort(2) & 0x07;
         Array.Clear(_direction);
         Array.Clear(_data);

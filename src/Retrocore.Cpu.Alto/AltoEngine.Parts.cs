@@ -83,7 +83,7 @@ public sealed partial class AltoEngine<THost>
     /// </summary>
     private int IrDispatch() => (_ir & 0x8000) != 0
         ? ((_ir >> 6) & 3) ^ 3
-        : AltoControlProms.DispatchFor(AltoControlProms.Dispatch, acSource: false, _ir);
+        : AltoControlProms.DispatchBuiltIn(acSource: false, _ir);
 
     /// <summary>
     ///  <c>ACSOURCE</c>'s dispatch on IR (section 3.4): the complement of the SH field for an arithmetic instruction,
@@ -92,7 +92,7 @@ public sealed partial class AltoEngine<THost>
     /// </summary>
     private int AcSourceDispatch() => (_ir & 0x8000) != 0
         ? ((_ir >> 6) & 3) ^ 3
-        : AltoControlProms.DispatchFor(AltoControlProms.Dispatch, acSource: true, _ir);
+        : AltoControlProms.DispatchBuiltIn(acSource: true, _ir);
 
     /// <summary>
     ///  Starts a memory reference. True memory is read now, both words, so that the reference's fetches return what
@@ -127,9 +127,11 @@ public sealed partial class AltoEngine<THost>
         return _fetches == 0 ? _firstWord : _secondWord;
     }
 
-    private AltoMicroinstruction Fetch(AltoMicrocodeBank bank, int address) => new(bank switch
+    private AltoMicroinstruction Fetch(AltoMicrocodeBank bank, int address) =>
+        bank == AltoMicrocodeBank.Rom0 ? new(_rom0[address]) : FetchOther(bank, address);
+
+    private AltoMicroinstruction FetchOther(AltoMicrocodeBank bank, int address) => new(bank switch
     {
-        AltoMicrocodeBank.Rom0 => _rom0[address],
         AltoMicrocodeBank.Rom1 when _rom1 is not null => _rom1[address],
         AltoMicrocodeBank.Ram1 => _ram[1][address],
         AltoMicrocodeBank.Ram2 => _ram[2][address],

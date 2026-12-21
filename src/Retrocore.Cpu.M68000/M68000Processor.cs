@@ -246,7 +246,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     {
         if (!_ready)
         {
-            throw new InvalidOperationException("Set the registers before stepping the 68000.");
+            ThrowRegistersNotSet();
         }
 
         if (_halted || (_stopped && !InterruptDue()))
@@ -376,8 +376,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         }
 
         M68000BusAccess cycle = isByte
-            ? M68000BusAccess.ForByte(FunctionCode(program), address, (access & M68000Access.Locked) != 0)
-            : M68000BusAccess.ForWord(FunctionCode(program));
+            ? M68000BusAccess.CreateByteUnchecked(FunctionCode(program), address, (access & M68000Access.Locked) != 0)
+            : M68000BusAccess.CreateWordUnchecked(FunctionCode(program));
 
         BusResponse response = _bus.Read(address & 0xFF_FFFE, cycle, out ushort value);
         _clocks += 4u + response.WaitClocks;
@@ -409,11 +409,14 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         {
             // A byte goes out on both halves of the data bus.
             word = (ushort)((word & 0xFF) * 0x0101);
-            cycle = M68000BusAccess.ForByte(FunctionCode(program: false), address, (access & M68000Access.Locked) != 0);
+            cycle = M68000BusAccess.CreateByteUnchecked(
+                FunctionCode(program: false),
+                address,
+                (access & M68000Access.Locked) != 0);
         }
         else
         {
-            cycle = M68000BusAccess.ForWord(FunctionCode(program: false));
+            cycle = M68000BusAccess.CreateWordUnchecked(FunctionCode(program: false));
         }
 
         BusResponse response = _bus.Write(address & 0xFF_FFFE, cycle, word);
@@ -438,7 +441,11 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             return;
         }
 
-        BusResponse response = _bus.Read(_pc & 0xFF_FFFE, M68000BusAccess.ForWord(FunctionCode(program: true)), out ushort value);
+        BusResponse response = _bus.Read(
+            _pc & 0xFF_FFFE,
+            M68000BusAccess.CreateWordUnchecked(FunctionCode(program: true)),
+            out ushort value);
+
         _clocks += 4u + response.WaitClocks;
         if (response.Ending == BusEnding.BusError)
         {
@@ -459,4 +466,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _irc = value;
         _pc += 2;
     }
+
+    [DoesNotReturn]
+    private static void ThrowRegistersNotSet() =>
+        throw new InvalidOperationException("Set the registers before stepping the 68000.");
 }

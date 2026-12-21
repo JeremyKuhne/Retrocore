@@ -8,9 +8,8 @@ namespace Retrocore.Assembler;
 
 internal sealed partial class AssemblyPreprocessor
 {
-    private bool Ca65Definition(Line line, bool active)
+    private bool Ca65Definition(ReadOnlySpan<char> op, ReadOnlySpan<char> text, bool active)
     {
-        Split(line.Text.Span, out _, out ReadOnlySpan<char> op, out ReadOnlySpan<char> text);
         bool define = op.Equals(".define", StringComparison.OrdinalIgnoreCase);
         if (!define && !op.Equals(".undefine", StringComparison.OrdinalIgnoreCase)) { return false; }
         if (!active) { return true; }
@@ -69,7 +68,7 @@ internal sealed partial class AssemblyPreprocessor
             }
 
             if ((state.DefineLengths & LengthBit(length)) != 0
-                && state.Defines.ContainsKey(source.Slice(index, length).ToString()))
+                && ContainsByText(state.Defines, source.Slice(index, length)))
             {
                 return true;
             }
@@ -96,7 +95,7 @@ internal sealed partial class AssemblyPreprocessor
             int start = cursor.Start;
             if (start < copied
                 || (Ca65.DefineLengths & LengthBit(cursor.Current.Length)) == 0
-                || !Ca65.Defines.TryGetValue(cursor.Current.ToString(), out TextDefinition? definition))
+                || !TryGetByText(Ca65.Defines, cursor.Current.Span, out TextDefinition? definition))
             {
                 continue;
             }

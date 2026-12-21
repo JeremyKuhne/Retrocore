@@ -100,11 +100,11 @@ try {
     const launched = queued("capabilities")[0].capabilities;
     assert.deepEqual(launched.exceptionBreakpointFilters.map(filter => filter.filter), ["machineReset", ...basicFilters]);
 
-    // A scanline breakpoint needs the IIe's video beam: on the Model I it is listed but unverified, saying why.
-    at = `A scanline breakpoint needs the IIe's video beam: on the Model I it is listed but unverified, saying why`;
+    // A scanline breakpoint needs an Apple's video beam: on the Model I it is listed but unverified, saying why.
+    at = `A scanline breakpoint needs an Apple's video beam: on the Model I it is listed but unverified, saying why`;
     const scanline = (await request("setFunctionBreakpoints", { breakpoints: [{ name: "scanline 192:0" }] })).breakpoints[0];
     assert.equal(scanline.verified, false);
-    assert.equal(scanline.message, "Only the IIe has a video beam to stop on.");
+    assert.equal(scanline.message, "Only the Apple II family and the Apple III have a video beam to stop on.");
     await request("setFunctionBreakpoints", { breakpoints: [] });
 
     // A hit count: the CALL runs once per character, so the third hit shows the third, L.

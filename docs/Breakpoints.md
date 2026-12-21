@@ -10,7 +10,7 @@ and ROM sources.
 | --- | --- | --- |
 | Source | The editor's gutter (F9), Shift+F9 for a later BASIC statement on a line, or `breakpoints` in a launch configuration | The PC reaches the line's code in a module that applies there (a line in a macro body stops in every expansion), or BASIC starts that statement. |
 | Function | **+** in the Breakpoints view: a label or an address expression, such as `DISPLAY_CHAR`, `$C600` or `COUT+3`, which may use a name from the hints file; or the gutter of Retrocore Memory's listing (F9), which names the address, such as `$6000` or `aux:$0400` | The PC reaches that address, from any code, or only while the CPU runs the named bank's code there. |
-| Scanline (Apple II) | The **Video beam reaches a scanline** checkbox in the Breakpoints view, with **Edit Condition** for the positions; or **+** with a name such as `scanline 192:0` | The video beam reaches that scanline and column, between any two cycles. See [Scanline breakpoints](#scanline-breakpoints). |
+| Scanline (Apple II, Apple III) | The **Video beam reaches a scanline** checkbox in the Breakpoints view, with **Edit Condition** for the positions; or **+** with a name such as `scanline 192:0` | The video beam reaches that scanline and column, between any two cycles. See [Scanline breakpoints](#scanline-breakpoints). |
 | SOS call (Apple III) | **+** with a name such as `sos OPEN`, `sos $C8`, or `sos` for every call | A program is about to make that SOS call. See [SOS call breakpoints](#sos-call-breakpoints). |
 | Pascal (Apple II, Apple III) | **+** with a name such as `pascal HELLO.2`, `pascal HELLO.2+$0D` or `pascal 1.2` | Apple Pascal's interpreter is about to run that p-code of the procedure, on the Pascal thread. See [Pascal breakpoints](Pascal.md#pascal-breakpoints). |
 | Instruction | The gutter of the **Disassembly** view (**Open Disassembly View** from the call stack or the editor's context menu) | The PC reaches that instruction. |
@@ -25,7 +25,7 @@ The Breakpoints view lists these checkboxes. Each one's hover says what it stops
 | --- | --- | --- | --- |
 | **Machine reset** | all | on | As the machine powers on, at the reset handler's first instruction, or at a loaded program's entry. Then at each reset: RESET on the Apple II stops at the reset vector's handler (`RESET`, or DOS's handler once booted), and the Model I's reset button at its non-maskable interrupt's handler, `NMI` at `$0066`. A BASIC file's launch boots past reset during the launch, so it stops only at later resets. With `stopOnEntry`, the entry stop is the power-on stop. |
 | **BRK instructions** | 6502 machines | on (`off` on BBC Micro) | Before a 6502 `BRK` runs. On the BBC Micro, where the MOS, BASIC and filing systems raise errors with `BRK`, it starts off. On the Apple III, it stops only before a `BRK` that SOS would refuse as a call, and before SOS's debug call: see [SOS call breakpoints](#sos-call-breakpoints). |
-| **Video beam reaches a scanline** | Apple II | off | See [Scanline breakpoints](#scanline-breakpoints). |
+| **Video beam reaches a scanline** | Apple II, Apple III | off | See [Scanline breakpoints](#scanline-breakpoints). |
 | **Routine broke its Keeps: promise** | all | off | Where a call returns having changed something its routine's `;; Keeps:` comment says it keeps. Listed when a source has such a comment and `checkContracts` is not `off`. |
 | **BASIC program start** | machines with BASIC filters | on | On the BASIC thread, at the first statement each `RUN` runs, and where `CONT` resumes. A BASIC file's launch stops on its first statement as its entry instead. |
 | **BASIC errors** | machines with BASIC filters | on | At the statement that fails, when no ONERR GOTO, ON ERROR GOTO or TRAP will take the error. |
@@ -124,13 +124,16 @@ that a reset starts over, or whose card is taken out or replaced, never finishes
 
 ## Scanline breakpoints
 
-On the Apple II family the Breakpoints view always lists **Video beam reaches a scanline**. Ticked, it stops when the video
-beam reaches a scanline and column, every frame, between any two cycles: mid-instruction if need be. Without a
-condition it stops at 192:0, where vertical blanking starts. Right-click it and choose **Edit Condition** to pick
+On the Apple II family and the Apple III the Breakpoints view always lists **Video beam reaches a scanline**. Ticked,
+it stops when the video beam reaches a scanline and column, every frame, between any two cycles: mid-instruction if
+need be. Without a condition it stops at 192:0, where vertical blanking starts. Right-click it and choose **Edit Condition** to pick
 the positions, as `scanline:column` with scanlines 0-261 and columns 0-64, such as `100:25`, or several separated
-by commas, such as `0:25, 192:0`. Visible fetches run from column 25 to 64 on scanlines 0 to 191. A condition that
-does not read leaves the checkbox unverified, saying why. The stop's description names the position, such as
-`The video beam reached scanline 192, column 0.`
+by commas, such as `0:25, 192:0`. A condition that does not read leaves the checkbox unverified, saying why. The
+stop's description names the position, such as `The video beam reached scanline 192, column 0.`
+
+On the Apple II, visible fetches run from column 25 to 64 on scanlines 0 to 191. The Apple III's lines start with their
+visible part, columns 0 to 39. Its 6502 cycles last half a column or one and are not in step with the columns, so it
+stops at the first cycle that starts once the beam has reached the column.
 
 For a position with its own hit count, condition or log message, add a function breakpoint (**+**) named
 `scanline S:C`, `scanline S` (column 0) or `scanline vbl` (192:0); each is its own entry in the view. Other

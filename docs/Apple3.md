@@ -166,6 +166,10 @@ A program calls SOS with `BRK`, a call number and its parameters' address:
 
 [Breakpoints.md](Breakpoints.md#sos-call-breakpoints) has the details.
 
+A [scanline breakpoint](Breakpoints.md#scanline-breakpoints) stops as the video beam reaches a line and column: columns
+0-39 are a line's visible part, and `192:0` is where vertical blanking starts. The call stack follows calls through routines that switch banks. A caller in a bank switched out since keeps its address,
+but its name and source line come from what the address reads now.
+
 Apple III Pascal's programs debug on a Pascal thread, by source line through the compiler's listing: see
 [Pascal.md](Pascal.md).
 
@@ -213,9 +217,8 @@ manual where they differ.
   and no ROM. The screen scrolls one line after CONTROL-RESET, as a II Plus's does.
 
 Not checked: SOS and mode-test frames against MAME, frames in Apple II mode, the Emulation disk's configuration
-menu (its slot 5 and 7 serial cards), the paddles in Apple II mode, breakpoints and disassembly qualified by bank, and the call stack
-across bank switches. Host game controllers are not wired to the joysticks, the equates name the hardware but not
-SOS's entry points, and beam breakpoints are not available on the Apple III.
+menu (its slot 5 and 7 serial cards), and the paddles in Apple II mode. Host game controllers are not wired to the
+joysticks, and the equates name the hardware but not SOS's entry points.
 
 ## Testing
 
@@ -233,5 +236,6 @@ SOS's entry points, and beam breakpoints are not available on the Apple III.
 - `SoftCard3Tests` needs no files but for its CP/M boot, which needs the SoftCard /// CP/M Master disk
   (`RETROCORE_SOFTCARD3`, by default `<cache>\softcard3`), and its PROM check, which needs MAME's `softcard3.rom` in
   that folder's `extract`. `SoftCard3OracleTests` runs MAME.
-- `node tools/Test-Apple3Dap.mjs` drives the debug host, and `node tools/Test-SoftCard3Dap.mjs` the SoftCard ///'s
-  Z80 thread, booting CP/M too when the master disk is there.
+- `node tools/Test-Apple3Dap.mjs` drives the debug host, with scanline breakpoints, and breakpoints and calls across
+  banks, and `node tools/Test-SoftCard3Dap.mjs` the SoftCard ///'s Z80 thread, booting CP/M too when the master disk is
+  there.

@@ -12,8 +12,8 @@ namespace Retrocore.Machines.Ti99;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The module answers SBE, the console's speech select: reads in <c>&gt;9000</c>-<c>&gt;93FF</c> read the
-///   synthesizer and writes in <c>&gt;9400</c>-<c>&gt;97FF</c> write it (<i>Editor/Assembler</i> §22.1.2), and it
+///   The module answers SBE, the console's speech select: reads read the synthesizer and writes write it, at the
+///   addresses the <i>Editor/Assembler</i> manual gives, <c>&gt;9000</c> and <c>&gt;9400</c> (§22.1.2), and it
 ///   holds the port's READY as the TMS 5220 holds its own (TMS5220 data manual §3.2, Appendix C). It passes every
 ///   other cycle, and the interrupt line, through to what is plugged in behind it, as the expansion box's cable
 ///   plugs into the module's back. Its audio goes to the console's audio input on the port (TI-99/4A Console and
@@ -22,8 +22,10 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   The two speech ROMs answer as banks 0 and 1, so the vocabulary is the 32 KB from speech address 0 on, the
 ///   model's reading of how the ROMs' chip selects are set; the <i>Editor/Assembler</i> manual reads the
-///   vocabulary from address 0, whose byte is <c>&gt;AA</c> (§22.1.6). The synthesizer runs at its 8 kHz sample rate (ROMCLK 160 kHz)
-///   on the processor's 3 MHz clock.
+///   vocabulary from address 0, whose byte is <c>&gt;AA</c> (§22.1.6). The module has its own clock; the model counts
+///   the synthesizer's ticks (160 kHz, 20 to each 8 kHz sample) in the processor's 3 MHz clocks. Its audio is the
+///   DAC's swing from its resting level, at half of full scale, the model's own level beside the sound chip's (a
+///   full-volume tone is a quarter).
 ///  </para>
 /// </remarks>
 public sealed class Ti99SpeechSynthesizer : ITi99IoPort
@@ -67,7 +69,8 @@ public sealed class Ti99SpeechSynthesizer : ITi99IoPort
     public ITi99IoPort? Through { get; set; }
 
     /// <inheritdoc/>
-    public float Audio => Synthesizer.Output / 128f * AudioLevel + (Through?.Audio ?? 0);
+    public float Audio =>
+        ((Synthesizer.Output - Tms5220.RestingOutput) / 128f * AudioLevel) + (Through?.Audio ?? 0);
 
     /// <inheritdoc/>
     public bool Interrupt => Through?.Interrupt ?? false;

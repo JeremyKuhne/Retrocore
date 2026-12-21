@@ -112,9 +112,12 @@ public class Ti99SpeechSynthesizerTests
         Ti99SpeechSynthesizer speech = new([]);
         speech.WriteSpeech(0x40);
         speech.TakeReadyClocks().Should().Be(57);
-        speech.Advance(132);
+        speech.Advance(131);
         speech.WriteSpeech(0x40);
-        speech.TakeReadyClocks().Should().Be(57, "the load address before has had its 7 ticks");
+        speech.TakeReadyClocks().Should().Be(75, "131 clocks are 6 ticks, so 1 is left of the 7, then the pulse");
+        speech.Advance(75 + 131);
+        speech.WriteSpeech(0x40);
+        speech.TakeReadyClocks().Should().Be(57, "the second load address's 7 ticks, after the 1 it waited, have passed");
     }
 
     /// <summary>
@@ -142,7 +145,41 @@ public class Ti99SpeechSynthesizerTests
         port.Advanced.Should().Be(30);
         speech.Interrupt.Should().BeTrue();
         speech.TakeReadyClocks().Should().Be(10);
-        speech.Audio.Should().Be((Tms5220.RestingOutput / 128f * 0.5f) + 0.25f);
+        speech.Audio.Should().Be(0.25f, "the synthesizer at rest adds nothing");
+        speech.WriteSpeech(0x10);
+        speech.ReadSpeech();
+        port.Cycles.Should().NotContain(cycle => cycle.Contains("speech"), "the module takes the speech cycles");
+    }
+
+    /// <summary>
+    ///  The module goes in front of the box whichever is attached first, and taking either off leaves the other on
+    ///  the port; a power-on clears the synthesizer.
+    /// </summary>
+    [TestMethod]
+    public void TheBoxPlugsInBehindTheModule()
+    {
+        Ti99Machine machine = Machine(0x10FF);
+        Ti99SpeechSynthesizer speech = new([]);
+        Ti99ExpansionBox box = new(new Ti99MemoryExpansion());
+        machine.AttachSpeech(speech);
+        machine.Attach(box);
+        machine.Console.Bus.IoPort.Should().BeSameAs(speech);
+        speech.Through.Should().BeSameAs(box);
+
+        machine.Attach(box: null);
+        machine.Console.Bus.IoPort.Should().BeSameAs(speech);
+        speech.Through.Should().BeNull();
+
+        machine.Attach(box);
+        machine.AttachSpeech(speech: null);
+        machine.Console.Bus.IoPort.Should().BeSameAs(box);
+        speech.Through.Should().BeNull();
+
+        machine.AttachSpeech(speech);
+        speech.WriteSpeech(0x60);
+        speech.Synthesizer.IsSpeakingExternal.Should().BeTrue();
+        machine.PowerOn();
+        speech.Synthesizer.IsSpeakingExternal.Should().BeFalse();
     }
 
     /// <summary>

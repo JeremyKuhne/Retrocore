@@ -56,9 +56,8 @@ SELC800 = $1922
 ;; Records an error, which SOS returns to the program that made the call, and ends the routine that called SYSERR.
 ;;
 ;; Called with JSR, it drops its own return address, so it returns to the caller of the routine that called it: SOS's
-;; device manager when that is the driver's entry, which ends the request. From a routine
-;; that the entry called, it comes back into the entry. The Guide's codes are $20-$2E, and $30-$3F are each driver's
-;; own.
+;; device manager when that is the driver's entry, which ends the request. From a routine that the entry called, it
+;; comes back into the entry. The Guide's codes are within $20-$2E, and $30-$3F are each driver's own.
 ;; In: A = the error code
 ;; Out: carry = set, or clear for a code of 0
 ;; Keeps: A, X, Y

@@ -265,6 +265,7 @@ public class Apple3SosTests
         string program = "10 X=3:L&=5:DEF FN SQ(X)=X:DEF FN SQ(X)=X*X+1\r"
             + "20 DEF FN SUM(Y.1)=FN SQ(Y.1)+X:DEF FN ADDX(X)=FN OUTER(1)+X:DEF FN OUTER(Z)=X*10+LEN(\":\")+Z\r"
             + "25 DEF FNABS(X)=FNMOD(X)-2:DEF FNMOD(X)=X+LEN(\"{MOD}\"):DEF FN ROUND(X)=X-16777216\r"
+            + "26 DEF FN TAIL(X)=\"AB\"=\"AB\r"
             + "30 PRINT FNABS(1);\"/\";FN ROUND(16777217);\"/\":DIM A(20,2):A(4,1)=FN SUM(2):W=FN ADDX(7)\r";
 
         Type(machine, "HOME\r" + program + "RUN\r");
@@ -290,6 +291,7 @@ public class Apple3SosTests
         // an argument rounded to what its variable keeps.
         Evaluate("FNABS(1)").Should().Be("4");
         Evaluate("FN ROUND(16777217)").Should().Be("0");
+        Evaluate("FN TAIL(0)").Should().Be("1", "the line's end closes a string");
 
         void Refused(string expression, string message)
         {
@@ -305,6 +307,8 @@ public class Apple3SosTests
         Refused("FN ABS(1)", "?SYNTAX*");
         Refused("X GOTO", "?SYNTAX*");
         Refused("1AND 1", "?SYNTAX*");
+        Refused("5MOD(3)", "?SYNTAX*'MOD ( 3 )' is left over*");
+        Refused("FN MOD(1)", "?SYNTAX*");
         Refused("FN SQ(2^126*2)", "?OVERFLOW*");
 
         // A call makes an entry, all zero until its DEF runs.

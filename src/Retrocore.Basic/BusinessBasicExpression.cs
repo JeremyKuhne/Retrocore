@@ -36,6 +36,9 @@ internal sealed class BusinessBasicExpression
     private const int MaximumDepth = 32;
     private const int Digits = 6;
 
+    // Starts a name in the scanned tokens, which can spell the same as a reserved word: FNMOD( is FN and the name MOD.
+    private const char NameMark = '@';
+
     // 2 to the 127th, just past the largest real.
     private const float OverflowAt = 1.7014118E38f;
 
@@ -45,7 +48,7 @@ internal sealed class BusinessBasicExpression
     private static readonly HashSet<string> s_refused =
     [
         "RND(", "FRE", "PDL(", "BUTTON(", "TYP(", "REC(", "EOF", "ERR", "ERRLIN", "KBD", "TIME$", "DATE$", "PREFIX$",
-        "HPOS", "VPOS", "EXFN.", "EXFN%.", "SPC(", "TAB("
+        "HPOS", "VPOS", "OUTREC", "INDENT", "EXFN.", "EXFN%.", "SPC(", "TAB("
     ];
 
     private readonly BasicVariables _variables;
@@ -71,7 +74,11 @@ internal sealed class BusinessBasicExpression
         Scan(BusinessBasicDialect.Instance.Tokenize(expression));
         _at = 0;
         BasicValue value = Or();
-        if (_at < _tokens.Count) { throw Syntax($"'{string.Join(' ', _tokens.Skip(_at))}' is left over"); }
+        if (_at < _tokens.Count)
+        {
+            throw Syntax($"'{string.Join(' ', _tokens.Skip(_at).Select(token => token.TrimStart(NameMark)))}' is left over");
+        }
+
         return new(value);
     }
 
@@ -215,6 +222,7 @@ internal sealed class BusinessBasicExpression
 
             if (token[0] == '"') { return BasicValue.Of([.. token[1..^1].Select(character => (byte)character)]); }
             if (char.IsAsciiDigit(token[0]) || token[0] == '.') { return Literal(token); }
+            if (token[0] == NameMark) { return Variable(token[1..]); }
             if (!char.IsAsciiLetter(token[0])) { throw Syntax($"'{token}' does not start an expression"); }
             if (token == "FN") { return UserFunction(); }
             if (s_refused.Contains(token)) { throw Syntax($"{token.TrimEnd('(')} needs the running machine"); }
@@ -243,7 +251,7 @@ internal sealed class BusinessBasicExpression
                 "CONV&(" => Numeric(Close(Or()), value => BasicValue.OfLong(Long(value))),
                 "CONV%(" => Numeric(Close(Or()), value => new(Whole(value, short.MinValue, short.MaxValue))),
                 _ when token.EndsWith('(') => throw Syntax($"{token.TrimEnd('(')} is not supported in the debugger"),
-                _ => Variable(token)
+                _ => throw Syntax($"'{token}' does not start an expression")
             };
         }
         finally
@@ -256,7 +264,9 @@ internal sealed class BusinessBasicExpression
     private BasicValue UserFunction()
     {
         string name = Peek() ?? throw Syntax("a function's name is missing");
-        if (!char.IsAsciiLetter(name[0]) || !(char.IsAsciiLetterOrDigit(name[^1]) || name[^1] == '.'))
+        bool plain = name[0] == NameMark && (char.IsAsciiLetterOrDigit(name[^1]) || name[^1] == '.');
+        name = name.TrimStart(NameMark);
+        if (!plain)
         {
             throw Syntax($"'{name}' is not a function's name");
         }
@@ -458,9 +468,10 @@ internal sealed class BusinessBasicExpression
             char character = (char)text[at];
             if (character == '"')
             {
+                // As in BASIC, the end of the line closes a string too.
                 int length = text[(at + 1)..].IndexOf((byte)'"');
-                if (length < 0) { throw Syntax("a string has no closing quote"); }
-                _tokens.Add(Encoding.Latin1.GetString(text.Slice(at, length + 2)));
+                if (length < 0) { length = text.Length - at - 1; }
+                _tokens.Add($"\"{Encoding.Latin1.GetString(text.Slice(at + 1, length))}\"");
                 at += length + 2;
                 continue;
             }
@@ -498,7 +509,7 @@ internal sealed class BusinessBasicExpression
             {
                 while (at < text.Length && (char.IsAsciiLetterOrDigit((char)text[at]) || text[at] == '.')) { at++; }
                 if (at < text.Length && text[at] is (byte)'%' or (byte)'&' or (byte)'$') { at++; }
-                _tokens.Add(Encoding.ASCII.GetString(text[start..at]).ToUpperInvariant());
+                _tokens.Add(NameMark + Encoding.ASCII.GetString(text[start..at]).ToUpperInvariant());
                 continue;
             }
 

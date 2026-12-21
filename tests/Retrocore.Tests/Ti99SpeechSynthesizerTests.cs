@@ -114,7 +114,8 @@ public class Ti99SpeechSynthesizerTests
         speech.TakeReadyClocks().Should().Be(57);
         speech.Advance(131);
         speech.WriteSpeech(0x40);
-        speech.TakeReadyClocks().Should().Be(75, "131 clocks are 6 ticks, so 1 is left of the 7, then the pulse");
+        speech.TakeReadyClocks().Should().Be(75, "131 clocks are 6 whole ticks, so the wait rounds up to the 7th, then the pulse");
+        // The console clocks the module through the wait too.
         speech.Advance(75 + 131);
         speech.WriteSpeech(0x40);
         speech.TakeReadyClocks().Should().Be(57, "the second load address's 7 ticks, after the 1 it waited, have passed");
@@ -180,6 +181,7 @@ public class Ti99SpeechSynthesizerTests
         speech.Synthesizer.IsSpeakingExternal.Should().BeTrue();
         machine.PowerOn();
         speech.Synthesizer.IsSpeakingExternal.Should().BeFalse();
+        speech.Synthesizer.Status.Should().Be(Tms5220.BufferLow | Tms5220.BufferEmpty);
     }
 
     /// <summary>

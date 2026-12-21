@@ -20,4 +20,24 @@ public readonly record struct ControllerState(
     short LeftY,
     ControllerButtons Buttons,
     short RightX = 0,
-    short RightY = 0);
+    short RightY = 0)
+{
+    /// <summary>
+    ///  Gets the left stick or d-pad's X as a joystick's potentiometer has it.
+    /// </summary>
+    /// <returns>0 at the left to 255 at the right, 128 centered; the d-pad pushes it all the way.</returns>
+    public byte StickX() => Axis(LeftX, ControllerButtons.Left, ControllerButtons.Right);
+
+    /// <summary>
+    ///  Gets the left stick or d-pad's Y as a joystick's potentiometer has it.
+    /// </summary>
+    /// <returns>0 at the top to 255 at the bottom, 128 centered; the d-pad pushes it all the way.</returns>
+    public byte StickY() => Axis(LeftY, ControllerButtons.Up, ControllerButtons.Down);
+
+    private byte Axis(short stick, ControllerButtons low, ControllerButtons high)
+    {
+        if (Buttons.HasFlag(low) && !Buttons.HasFlag(high)) { return 0; }
+        if (Buttons.HasFlag(high) && !Buttons.HasFlag(low)) { return 255; }
+        return (byte)((stick + 32768) >> 8);
+    }
+}

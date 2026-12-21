@@ -892,6 +892,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
                 bus.AppleIIMode ? $"${bus.Environment:X2}, Apple II mode" : $"${bus.Environment:X2}",
                 "VIA 0 port A: 1 MHz, I/O, video, reset, write protection, the primary stack and the ROM. Apple II mode, "
                     + "set by the Apple II Emulation disk, hides the VIAs, so only turning the machine off leaves it."),
+            JoystickRow(),
             Slot(1),
             Slot(2),
             Slot(3),
@@ -1289,6 +1290,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
             }
         }
 
+        target.StartControllers(args);
         return target;
     }
 }

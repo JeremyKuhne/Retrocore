@@ -4,6 +4,7 @@
 
 using Retrocore.Debug;
 using Retrocore.Machines.Apple3;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Tests;
 
@@ -525,6 +526,95 @@ public class Apple3BusTests
         bus.Write((ushort)(address + 255), 0x5A);
         bus.Ram[offset].Should().Be(0xA5);
         bus.Ram[offset + 255].Should().Be(0x5A);
+    }
+
+    /// <summary>
+    ///  Each analog input's ramp, after a full charge, runs 360 microseconds and 8 more for each step, by the inputs of
+    ///  the manual's table 10.4: ground, port B's X and Y, port A's X and Y, the battery, nothing and the reference.
+    /// </summary>
+    [TestMethod]
+    public void AnalogInputsTimeTheirRamps()
+    {
+        Apple3Bus bus = Bus();
+        SetEnvironment(bus, BaseEnvironment);
+        bus.Joysticks.Apply([Controller(10, 55), Controller(200, 255)]);
+        int[] inputs = [0, 10, 200, 200, 0, 255, 0, 255];
+        for (int input = 0; input < 8; input++)
+        {
+            int ramp = 360 + (8 * inputs[input]);
+            Ramp(bus, input).Should().Be(ramp, $"input {input}");
+        }
+
+        // The diagnostics charge ground briefly, and expect a ramp that much shorter.
+        Ramp(bus, input: 0, charge: 80).Should().Be(57);
+        Ramp(bus, input: 0, charge: 2000).Should().Be(360, "it charges no further");
+
+        // A second start without a charge has nothing to time.
+        bus.Read(0xC05D);
+        bus.Read(0xC066).Should().Be(0);
+
+        bus.Joysticks.Release();
+        Ramp(bus, input: 3).Should().Be(360 + (8 * 128), "a stick at rest is centered");
+    }
+
+    /// <summary>
+    ///  The first controller is joystick 0, port B's, and in Apple II mode the Apple II's joystick: paddles 0 and 1 and
+    ///  their buttons, which the Emulator reads from both ports.
+    /// </summary>
+    [TestMethod]
+    public void ControllersFollowTheMode()
+    {
+        Apple3Bus bus = Bus();
+        SetEnvironment(bus, BaseEnvironment);
+        ControllerState first = Controller(10, 20, ControllerButtons.South);
+        ControllerState second = Controller(30, 40, ControllerButtons.East);
+        bus.Joysticks.Apply([first, second]);
+        Buttons(bus).Should().Equal([0x00, 0x00, 0x80, 0x80], "port B's button is $C062 and port A's switch $C063");
+        Ramp(bus, 1).Should().Be(360 + (8 * 10));
+        bus.Joysticks.Apply([Controller(10, 20, ControllerButtons.East), Controller(30, 40, ControllerButtons.South)]);
+        Buttons(bus).Should().Equal([0x80, 0x80, 0x00, 0x00], "port B's switch is $C060 and port A's button $C061");
+        bus.Joysticks.Apply([Controller(0, 0, ControllerButtons.Right | ControllerButtons.Up)]);
+        Ramp(bus, 1).Should().Be(360 + (8 * 255), "the d-pad pushes the stick all the way");
+        Ramp(bus, 2).Should().Be(360 + (8 * 255), "up is the top of the range");
+
+        // The Emulator's trap: the VIAs go out of sight, with I/O left on.
+        bus.Joysticks.Apply([first, second]);
+        bus.Write(Bank, 0x00);
+        bus.Write(Via1DdrA, 0xFF);
+        bus.AppleIIMode.Should().BeTrue();
+        Buttons(bus).Should().Equal([0x00, 0x80, 0x00, 0x00], "South is pushbutton 0");
+        Ramp(bus, 3).Should().Be(360 + (8 * 10), "paddle 0 is the stick's X");
+        Ramp(bus, 1).Should().Be(360 + (8 * 20), "paddle 1 is its Y, 0 at the top");
+        Ramp(bus, 4).Should().Be(360 + (8 * 30), "paddle 2");
+        Ramp(bus, 2).Should().Be(360 + (8 * 40), "paddle 3");
+        bus.Joysticks.Apply([Controller(0, 0, ControllerButtons.East), Controller(0, 0, ControllerButtons.South)]);
+        Buttons(bus).Should().Equal([0x00, 0x00, 0x80, 0x80], "East is pushbutton 1, and the second's South pushbutton 2");
+    }
+
+    private static ControllerState Controller(int x, int y, ControllerButtons buttons = ControllerButtons.None) =>
+        new("Pad", (short)((x << 8) - 32768), (short)((y << 8) - 32768), buttons);
+
+    private static byte[] Buttons(Apple3Bus bus) =>
+        [bus.Read(0xC060), bus.Read(0xC061), bus.Read(0xC062), bus.Read(0xC063)];
+
+    // Selects an analog input, charges for some microseconds and counts the ramp's, by the VIAs' clock.
+    private static int Ramp(Apple3Bus bus, int input, int charge = 500)
+    {
+        const int Microsecond = 14_000;
+        bus.Read((ushort)(0xC058 + (input & 1)));
+        bus.Read((ushort)(0xC05E + ((input >> 1) & 1)));
+        bus.Read((ushort)(0xC05A + (input >> 2)));
+        bus.Read(0xC05C);
+        bus.Advance(charge * Microsecond);
+        bus.Read(0xC05D);
+        int time = 0;
+        while (bus.Read(0xC066) == 0x80)
+        {
+            bus.Advance(Microsecond);
+            time++;
+        }
+
+        return time;
     }
 
     private static Apple3Bus Bus(int ramKilobytes = 256) => new(Roms([0xA9]), ramKilobytes);

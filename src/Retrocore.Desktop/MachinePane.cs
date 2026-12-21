@@ -32,6 +32,7 @@ internal sealed partial class MachinePane : ScrollViewer
         ["video"] = "device-desktop",
         ["builtIn"] = "plug",
         ["gamePort"] = "game",
+        ["joysticks"] = "game",
         ["cassette"] = "record-keys",
         ["auxiliary"] = "extensions",
     };

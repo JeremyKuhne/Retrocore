@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Altair;
-using Retrocore.Machines.Apple3;
 using Retrocore.Machines.Trs80Model100;
 
 namespace Retrocore.Tests;
@@ -52,24 +51,5 @@ public class BusCollectionTests
         new AltairRoms { Dbl = Array.Empty<byte>() }.Should().Be(new AltairRoms());
         Action wrongSize = () => _ = new AltairRoms { Mbl = new byte[100] };
         wrongSize.Should().Throw<ArgumentException>();
-    }
-
-    /// <summary>
-    ///  The Apple III's joysticks start centered, and move one axis at a time through <c>SetJoystick</c>.
-    /// </summary>
-    [TestMethod]
-    public void Apple3JoysticksMoveThroughTheirSetter()
-    {
-        Apple3Bus bus = new(new Apple3Roms(new byte[0x1000], new byte[256]));
-        bus.Joysticks.ToArray().Should().Equal(127, 127, 127, 127);
-
-        bus.SetJoystick(1, 200);
-        bus.SetJoystick(3, 0);
-        bus.Joysticks.ToArray().Should().Equal(127, 200, 127, 0);
-
-        Action below = () => bus.SetJoystick(-1, 0);
-        Action above = () => bus.SetJoystick(4, 0);
-        below.Should().Throw<ArgumentOutOfRangeException>();
-        above.Should().Throw<ArgumentOutOfRangeException>();
     }
 }

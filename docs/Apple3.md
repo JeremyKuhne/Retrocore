@@ -30,6 +30,7 @@ names it with `"machine": "apple3"`:
 | `sound` | `speaker` (the default) or `off`. |
 | `screen` | The monitor: `color` (the default), or a monochrome `white`, `green` or `amber` one, which shows each pixel in the phosphor's color by its brightness. The display panel's **Screen** changes it. |
 | `proFiles` | ProFile cards, each `{ "slot": 4, "image": "profile.po" }` with slot 1-4 and an optional image ([The ProFile](#the-profile)). |
+| `controllers` | [Game controllers](#game-controllers) on the joystick ports (`true` by default), or `false` for none. |
 | `softCard3` | Microsoft's SoftCard /// in this slot, 1-4, for CP/M ([The SoftCard ///](#the-softcard-)). |
 
 With no disk, the boot ROM runs its diagnostics and shows RETRY. Press a key to try again once a disk is in.
@@ -46,8 +47,29 @@ an Apple II disk such as DOS 3.3 in the built-in drive (the **Drives** view's dr
   pages. Text is white, and hi-res shows the Apple II's colors in the III's palette.
 - CONTROL-RESET is an NMI there, which the emulation's ROM points at the Apple II's reset code, as RESET is on a
   II Plus.
+- The first [game controller](#game-controllers) is the Apple II's joystick, and ESCAPE at the menu opens the
+  configuration menu. The arrow keys pick Integer BASIC, a serial or a communications card for the III's serial port
+  (`PR#5` or `PR#7`, and `IN#`), its rate and the rest there; RETURN boots with them, and Closed Apple-RETURN saves
+  them to the Emulation disk.
 - The machine is still an Apple III underneath: the debugger shows its banks and its registers, and the panel's
   keys and sound work as before.
+
+## Game controllers
+
+Game controllers drive the two joystick ports. SDL reads Xbox, PlayStation, Switch Pro and most other controllers, even
+with VS Code in the background, and the **Machine** view's **Joystick ports** row lists them; the launch option
+`controllers: false` turns this off.
+
+| | Joystick 0 (port B), the first controller | Joystick 1 (port A), the second |
+| --- | --- | --- |
+| Left stick or d-pad | `PDL(0)` and `PDL(1)` in Business BASIC | `PDL(2)` and `PDL(3)` |
+| A (Cross) | the pushbutton, `BUTTON(0)` | `BUTTON(2)` |
+| B (Circle) | the switch, `BUTTON(1)`, on while held | `BUTTON(3)` |
+| In Apple II emulation | paddles 0 and 1, buttons 0 (A) and 1 (B) | paddles 2 and 3, button 2 (A) |
+
+Apple's Emulator reads port A's stick as paddles 0 and 2 and port B's as 1 and 3, so a Joystick III is no Apple II
+joystick there. The controllers are wired for the Apple II's paddles in emulation instead. A joystick with no controller
+is centered.
 
 ## The hardware
 
@@ -219,13 +241,18 @@ manual where they differ.
   clocks, on the Apple II too.
 - **Keyboard.** A typed capital or shifted symbol holds SHIFT, since SOS makes lowercase itself, and queued keys
   come 20 ms apart, since SOS takes keys by interrupt.
+- **Joysticks.** The Service Reference Manual's table (10.4) gives the A/D converter's inputs, and the Owner's Guide
+  which paddles and buttons they are in emulation; MAME reads the second stick from inputs 4 and 5, not 3 and 4.
+  No document gives the ramp's length, so it is what SOS and the Emulator's PREAD both take it to be. Which
+  way the vertical input runs is MAME's: up is 255 in SOS.
 - **Apple II mode.** The environment is `$FC` there: 1 MHz, I/O, video, NMI, write protection, the primary stack and
   no ROM. The screen scrolls one line after CONTROL-RESET, as a II Plus's does. Its video follows the equations of the
   manual's video PROM (6.29) and is tested against Retrocore's Apple II, since MAME draws the III's native modes
   there.
 
-Not checked: the Emulation disk's configuration menu (its slot 5 and 7 serial cards), and the paddles in Apple II
-mode. Host game controllers are not wired to the joysticks.
+  The Owner's Guide says CONTROL-RESET boots a disk there. The Service Reference Manual says it can't leave the mode
+  (8.5), and the Emulation disk's ROM agrees: its NMI and reset vectors are the same, and nothing on the way
+  looks at CONTROL.
 
 ## Testing
 

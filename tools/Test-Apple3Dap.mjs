@@ -88,8 +88,9 @@ try {
     const devices = await request("retro/devices");
     const hardware = Object.fromEntries(devices.hardware.map(row => [row.id, row]));
     assert.deepEqual(Object.keys(hardware),
-        ["model", "memory", "rom", "disk", "environment", "slot1", "slot2", "slot3", "slot4"]);
+        ["model", "memory", "rom", "disk", "environment", "joysticks", "slot1", "slot2", "slot3", "slot4"]);
     assert.equal(hardware.memory.value, "256 KB, 7 switchable banks");
+    assert.doesNotMatch(hardware.joysticks.value, /^(No controllers:|Controllers off)/, hardware.joysticks.value);
     assert.match(hardware.rom.value, /^Apple III boot ROM/, "the boot ROM, a dump or the SDK's build");
     assert.deepEqual(devices.devices.map(device => device.id), ["disk1", "disk2", "disk3", "disk4"]);
 

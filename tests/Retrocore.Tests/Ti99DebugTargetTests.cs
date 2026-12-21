@@ -480,7 +480,7 @@ public class Ti99DebugTargetTests
                 ["disks"] = new JsonArray(disk)
             });
 
-            contradiction.Should().Throw<ArgumentException>().WithMessage("*diskController*");
+            contradiction.Should().Throw<ArgumentException>().WithMessage("disks go in*diskController*");
             File.Move(Path.Join(set, "fdc_dsr.u26"), Path.Join(folder, "ti99_4a", "fdc_dsr.u26"));
             File.Move(Path.Join(set, "fdc_dsr.u27"), Path.Join(folder, "ti99_4a", "fdc_dsr.u27"));
             Ti99DebugTarget.LoadDiskDsr(folder)[0].Should().Be(0xAA, "the set may sit with the console's dumps");

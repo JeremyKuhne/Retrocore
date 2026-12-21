@@ -173,7 +173,7 @@ internal sealed partial class Ti99DebugTarget
         string needed = $"the disk controller's DSR ROM, MAME's {DiskSet} set ({string.Join(" and ", s_diskDsr)})";
         if (directory is null)
         {
-            throw new ArgumentException($"The disk controller needs {needed}, in the console's ROM folder.");
+            throw new ArgumentException($"The disk controller needs {needed}: set romDirectory to its folder.");
         }
 
         string[] folders = [directory, Path.Join(directory, DiskSet), Path.Join(directory, "ti99_4a")];

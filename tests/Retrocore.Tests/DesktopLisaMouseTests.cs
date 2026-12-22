@@ -81,6 +81,8 @@ public sealed class DesktopLisaMouseTests
         KeyMap.Code("mac128k", Key.Q, KeyModifiers.Control).Should().Be(MacKeyboard.CommandA + 16);
         KeyMap.Code("mac512k", Key.Enter, KeyModifiers.None).Should().Be(13);
         KeyMap.Code("macplus", Key.Enter, KeyModifiers.None).Should().Be(13);
+        KeyMap.Code("macplus", Key.Left, KeyModifiers.None).Should().Be(28);
+        KeyMap.Code("mac512k", Key.Left, KeyModifiers.None).Should().BeNull("its keyboard has no arrows");
         KeyMap.Code("lisa", Key.Q, KeyModifiers.Control).Should().Be(17);
     }
 

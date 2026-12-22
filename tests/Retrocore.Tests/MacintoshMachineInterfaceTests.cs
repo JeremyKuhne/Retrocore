@@ -20,6 +20,7 @@ public class MacintoshMachineInterfaceTests
     // position: found by watching memory as each changed.
     private const int KeyMap = 0x174;
     private const int KeyboardType = 0x21E;
+    private const int KeyLast = 0x184;
     private const int MouseButtonState = 0x172;
     private const int Mouse = 0x830;
 
@@ -141,6 +142,36 @@ public class MacintoshMachineInterfaceTests
         machine.Bus.Mouse.Move(-20, -10);
         RunTenth(machine);
         Pointer(machine).Horizontal.Should().BeLessThanOrEqualTo(newHorizontal - 20);
+    }
+
+    /// <summary>
+    ///  Apple's Plus ROM takes the keyboard's model, and with System 6.0.8 the arrow keys give the characters they are
+    ///  typed by, and the keypad's keys their symbols.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void PlusRomTakesItsKeyboard()
+    {
+        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
+        machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-utilities-1.img"));
+        machine.RunTo(45 * MacintoshMachine.ClocksPerSecond);
+        machine.Bus.Ram[KeyboardType].Should().Be(0x0B);
+        (MacKey Key, char Character)[] keys =
+        [
+            (MacKey.KeypadLeft, '\x1C'), (MacKey.KeypadRight, '\x1D'), (MacKey.KeypadUp, '\x1E'),
+            (MacKey.KeypadDown, '\x1F'), (MacKey.KeypadPlus, '+'), (MacKey.KeypadMultiply, '*'),
+            (MacKey.KeypadDivide, '/'), (MacKey.KeypadEquals, '='), (MacKey.Keypad5, '5'), (MacKey.A, 'a')
+        ];
+
+        foreach ((MacKey key, char character) in keys)
+        {
+            machine.Bus.Keyboard.Press(key);
+            RunTenth(machine);
+            ((char)machine.Bus.Ram[KeyLast + 1]).Should().Be(character, $"{key} types it");
+            machine.Bus.Keyboard.Release(key);
+            RunTenth(machine);
+            machine.Bus.Ram.Slice(KeyMap, 16).ToArray().Should().OnlyContain(value => value == 0);
+        }
     }
 
     private static void RunTenth(MacintoshMachine machine) => machine.Run(MacintoshMachine.ClocksPerSecond / 10);

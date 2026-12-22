@@ -8,7 +8,7 @@ namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
 ///  The classic Macintosh's disk drives on the IWM: the one inside, and another that can be plugged in, both 400K on
-///  the 128K and 512K and 800K on the Plus.
+///  the 128K and 512K and 800K on the 512K enhanced and the Plus.
 /// </summary>
 /// <remarks>
 ///  <para>

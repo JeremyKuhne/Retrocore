@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.Json.Nodes;
 using Retrocore.Debug.Project;
 using Retrocore.Hosting.Project;
 
@@ -209,6 +210,34 @@ public sealed class ProjectTestCommandTests
         code.Should().Be(0, error);
         output.Should().StartWith("game/kaypro: skipped, as the Kaypro II's CP/M 2.2 system disk");
         output.Should().EndWith("0 passed, 0 failed, 1 skipped.\n");
+    }
+
+    /// <summary>
+    ///  A target without its ROM's dump is skipped naming the ROM of its own model, here the 512K enhanced's.
+    /// </summary>
+    [TestMethod]
+    public void MissingRomsAreTheTargetsModels()
+    {
+        string roms = MacDebugTargetTests.RomFolder();
+        try
+        {
+            File.Delete(Path.Join(roms, "342-0341-c.u6d"));
+            string folder = JsonValue.Create(roms).ToJsonString();
+            Write("retrocore.json", $$"""
+                { "sdk": "1", "name": "game", "cpu": "68000", "sources": ["main.s"], "entry": "START", "targets": {
+                    "mac": { "machine": "mac512ke", "environment": "bare", "options": { "romDirectory": {{folder}} } } } }
+                """);
+
+            Write("main.s", "START:\n    NOP\n");
+            Write("tests/run.transcript", "HI\n");
+            (int code, string output, string error) = Run("--project", _folder, "--allow-missing-media");
+            code.Should().Be(0, error);
+            output.Should().Contain("game/mac: skipped").And.Contain("342-0341-c.u6d is missing");
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
     }
 
     /// <summary>

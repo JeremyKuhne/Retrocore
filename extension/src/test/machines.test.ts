@@ -60,7 +60,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
         "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Kaypro 4", "Apple Lisa 2",
-        "Macintosh 128K", "Macintosh 512K", "Macintosh Plus", "ColecoVision", "Coleco Adam",
+        "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "TI-99/4A"
     ]);
     assert.deepEqual(machineById("ti99-4a")?.configuration, { machine: "ti99-4a" });
@@ -230,7 +230,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(machineById("kaypro2")?.choices.map(choice => [choice.option, choice.default]),
         [["sound", "speaker"]], "the keyboard's sounds are on as the launch defaults them");
     assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"], ["profileSize", "none"]], "as the launch defaults them");
-    for (const id of ["mac128k", "mac512k", "macplus"]) {
+    for (const id of ["mac128k", "mac512k", "mac512ke", "macplus"]) {
         const mac = machineById(id);
         assert.deepEqual(mac?.diskFormats, ["dc42", "image", "img", "dsk"], "DiskCopy 4.2 and raw images");
         assert.deepEqual(mac?.choices.map(choice => [choice.option, choice.default]), [
@@ -288,6 +288,8 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "apple3", model: "iiiplus" })?.id, "apple3-plus");
     assert.equal(catalogMachine({ machine: "lisa" })?.id, "lisa");
     assert.equal(catalogMachine({ machine: "mac512k" })?.id, "mac512k");
+    assert.equal(catalogMachine({ machine: "mac512k", model: "512k" })?.id, "mac512k");
+    assert.equal(catalogMachine({ machine: "mac512k", model: "512ke" })?.id, "mac512ke");
     assert.equal(catalogMachine({ machine: "macplus", ramKilobytes: 4096 })?.id, "macplus");
     assert.equal(catalogMachine({ machine: "adam" })?.id, "adam");
     assert.equal(catalogMachine({ machine: "alto" })?.id, "alto");

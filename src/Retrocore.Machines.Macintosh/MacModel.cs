@@ -26,15 +26,26 @@ public sealed record MacModel(string Id, string Name, int RamSize, int RomSize)
     public static MacModel Mac512K { get; } = new("mac512k", "Macintosh 512K", 0x8_0000, 0x1_0000);
 
     /// <summary>
-    ///  Gets the Macintosh Plus of 1986: memory in sockets, a 128K ROM, a SCSI port, 800K drives and the clock with 256
-    ///  bytes of memory.
+    ///  Gets the Macintosh 512K enhanced of 1986: the 512K with the Plus's ROM, 800K drive and clock. It has the 512K's
+    ///  id, as a model of it.
+    /// </summary>
+    public static MacModel Mac512KEnhanced { get; } = new("mac512k", "Macintosh 512K enhanced", 0x8_0000, 0x2_0000)
+    {
+        HasDoubleSidedDrives = true,
+        HasExtendedClock = true
+    };
+
+    /// <summary>
+    ///  Gets the Macintosh Plus of 1986: memory in sockets, a 128K ROM, a SCSI port, 800K drives, the clock with 256
+    ///  bytes of memory, and a keyboard with the keypad built in.
     /// </summary>
     public static MacModel MacPlus { get; } = new("macplus", "Macintosh Plus", Megabyte, 0x2_0000)
     {
-        RamSizes = [Megabyte, 2 * Megabyte, 4 * Megabyte],
+        RamSizes = [Megabyte, 2 * Megabyte, 5 * Megabyte / 2, 4 * Megabyte],
         HasScsi = true,
         HasDoubleSidedDrives = true,
-        HasExtendedClock = true
+        HasExtendedClock = true,
+        HasBuiltInKeypad = true
     };
 
     /// <summary>
@@ -56,4 +67,9 @@ public sealed record MacModel(string Id, string Name, int RamSize, int RomSize)
     ///  Gets whether its clock has 256 bytes of parameter memory, and not 20.
     /// </summary>
     public bool HasExtendedClock { get; private init; }
+
+    /// <summary>
+    ///  Gets whether its keyboard has the numeric keypad and the arrow keys built in.
+    /// </summary>
+    public bool HasBuiltInKeypad { get; private init; }
 }

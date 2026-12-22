@@ -65,9 +65,9 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Model 100/Tandy 102 | RS-232 port | `serial` | What the IM6402 UART sends on the RS-232 connector at the rate and format the ROM set, to a file as the printer's are (`.txt` or `.bin`); it takes what the host **sends**, at that rate, through RST 6.5; see [Trs80Model100.md](Trs80Model100.md#the-serial-port-and-printer). |
 | Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
-| Macintosh 128K, 512K, Plus | Floppy drives | `disk1`, `disk2` | The internal drive, 400K or the Plus's 800K, and, when plugged in, the external one take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
+| Macintosh 128K, 512K, 512K enhanced, Plus | Floppy drives | `disk1`, `disk2` | The internal drive, 400K or the Plus's and the 512K enhanced's 800K, and, when plugged in, the external one take DiskCopy 4.2 `.dc42` or `.image` disks or raw `.img` or `.dsk` ones, and save to their images ([Macintosh.md](Macintosh.md)). |
 | Macintosh Plus | SCSI hard disks | `scsi0`-`scsi6` | One place, or as many as the launch's `hardDisks` has: raw `.img` or `.hda` images of 512-byte blocks, saved to their images ([Macintosh.md](Macintosh.md)). |
-| Macintosh 128K, 512K, Plus | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
+| Macintosh 128K, 512K, 512K enhanced, Plus | Serial ports | `serialA`, `serialB` | The modem and printer ports, on the Z8530's channels A and B, as the Lisa's are; what a port sends goes out while the program has RTS on ([Macintosh.md](Macintosh.md)). |
 | CoCo | Serial I/O, RS-232 Pak | `serial`; `rs232` (with `rs232Pak`, or in a `multiPak` slot) | What the serial I/O port sends bit by bit on PIA 1's PA1, read at the launch's `serialBaud` (600 by default, as `PRINT #-2` starts), and what the RS-232 Pak's 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). Both take what the host **sends**: text or a file, into PB0 on a line's cable (`serialCable` `line`) at `serialBaud`, or into the 6551 at its rate; see [Coco.md](Coco.md#serial-ports). |
 
 Cartridges are launch-time ROM inputs, not listed media devices: CoCo ROM packs use the cartridge port, the
@@ -277,8 +277,9 @@ must be one of its `formats`, then inserts it or starts the machine's RECORD act
 drive's `mountGeneration`, never writes over a file already there or into a read-only library, and refuses an image
 format that cannot hold the blank whole. **New Blank Image...** on a drive's row sends it. The Lisa's ProFile makes
 5, 10, 16 and 32 MB drives and any whole number of megabytes up to 64 (`MB`), and its floppy drive a 400K
-disk, or with the 800K drive an 800K one too ([Lisa.md](Lisa.md)). The Macintosh's drives make a 400K disk,
-and the Plus's an 800K one too; its SCSI disks are 20 MB or any whole number of megabytes up to 256 (`MB`).
+disk, or with the 800K drive an 800K one too ([Lisa.md](Lisa.md)). The Macintosh's drives make a 400K disk, and
+the Plus's and the 512K enhanced's an 800K one too; the Plus's SCSI disks are 20 MB or any whole number of megabytes
+up to 256 (`MB`).
 If an image is written but cannot be attached, the error gives its path. The image is left there so it can be
 inserted manually; Retrocore does not delete a file another process may have replaced.
 

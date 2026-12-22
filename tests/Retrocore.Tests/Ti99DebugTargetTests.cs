@@ -18,12 +18,16 @@ namespace Retrocore.Tests;
 [TestClass]
 public class Ti99DebugTargetTests
 {
+    /// <summary>
+    ///  The entry of level 1's handler in <see cref="RomFolder"/>'s ROM with interrupts.
+    /// </summary>
+    internal const byte InterruptEntry = 0x60;
+
     // The reset vector's workspace and entry, and JMP $ there.
     private const ushort ResetWorkspace = 0x83E0;
     private const ushort ResetEntry = 0x0024;
     private const ushort JumpToSelf = 0x10FF;
     private const ushort Idle = 0x0340;
-    private const byte InterruptEntry = 0x60;
 
     /// <summary>
     ///  A launch interleaves the ROM's halves, high bytes even, loads the GROMs and runs RESET's sequence to the
@@ -83,6 +87,43 @@ public class Ti99DebugTargetTests
             early.Should().Throw<InvalidOperationException>("the sequence would load PC over it");
             target.StepCycle().Should().BeFalse("RESET's sequence fetches no opcode");
             target.TakeResetStop().Should().BeTrue("the reset stops at the vector's entry");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A step gives the memory cycles its instruction ran, a byte operand's as its byte's; a run keeps none.
+    /// </summary>
+    [TestMethod]
+    public void AStepGivesItsMemoryCycles()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            using Ti99DebugTarget target = Launch(folder);
+            // MOVB R1,@>8341 in the ROM's workspace, whose R1 is at >83E2.
+            target.Load(0x8300, [0xD8, 0x01, 0x83, 0x41]);
+            target.Load(0x8340, [0xAA, 0xBB]);
+            target.Load(0x83E2, [0x07, 0x99]);
+            target.ProgramCounter = 0x8300;
+
+            target.StepCycle().Should().BeTrue();
+            target.StepCycles.ToArray()
+                .Select(cycle => (cycle.Address, (int)cycle.Value, cycle.Operation, cycle.IsWord, cycle.IsOpcodeFetch))
+                .Should().Equal(
+                    (0x8300u, 0xD801, BusOperation.Read, true, true),
+                    (0x83E2u, 0x07, BusOperation.Read, false, false),
+                    (0x8302u, 0x8341, BusOperation.Read, true, false),
+                    (0x8341u, 0xBB, BusOperation.Read, false, false),
+                    (0x8341u, 0x07, BusOperation.Write, false, false));
+
+            target.Peek(0x8340).Should().Be(0xAA);
+            target.Peek(0x8341).Should().Be(0x07);
+            target.RunCycles(100);
+            target.StepCycles.Length.Should().Be(0);
         }
         finally
         {

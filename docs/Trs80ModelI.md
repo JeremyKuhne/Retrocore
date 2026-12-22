@@ -60,7 +60,8 @@ a Level II BASIC program or a Level II SYSTEM tape. A tape that is none of these
 
 **Disks.** The FD1771 runs Types I-IV commands with their step rates, verify, rotational sector search,
 byte-timed DRQ, lost data, record-not-found and record types. Read address, read and write track, force
-interrupt and the 3-second motor timeout are emulated too. Four drives take JV1, JV3, DMK, IMD or Teledisk (TD0) images, and a disk
+interrupt and the 3-second motor timeout are emulated too. Four drives take JV1, JV3, DMK, IMD, Teledisk (TD0) or
+Applesauce A2R flux images ([Disk images](Trs80Model3And2.md#disk-images)), and a disk
 the DOS changes saves back to its image in its own format, or as another, when the debugger is asked to save it
 ([Devices.md](Devices.md#the-debug-protocol)).
 
@@ -281,7 +282,8 @@ with `stopOnEntry`. A Level II file is refused, as Level I cannot load it.
 | Test | Checks |
 | --- | --- |
 | `Trs80MachineTests`, `Trs80DiskTests`, `Trs80CassetteTests` | The machine, with test ROMs assembled in the tests. |
-| `Trs80RomTests` | Level II and Level I boot. CSAVE and CLOAD round-trip, 1.3 takes typed lines, and NEWDOS/80 boots from JV1 and JV3. |
+| `Trs80RomTests` | Level II and Level I boot. CSAVE and CLOAD round-trip, 1.3 takes typed lines, NEWDOS/80 boots from JV1 and JV3, and LDOS 5.3.1 boots from an A2R flux capture of its disk, every sector read with a good CRC, takes the date and lists its directory. |
+| `A2rFormatTests` | A2R 2 and 3 images built from the references and the FD1771 and FD179x data sheets, cell by cell: FM and MFM tracks, both densities on one track, the best of several revolutions, a CRC error kept and a misread ID left out, speed and jitter, quarter tracks, RWCP and SLVD, broken images refused, and an A2R disk saving only as another format. |
 | `Level1DialectTests` | Level I's program, as typed into the SDK's Level I ROM, read back and written in; its variables and numbers, written as its PRINT writes them; its FOR loops from `LOPVAR` and the stack; its statements, abbreviations and line references; and its CSAVE tapes, a machine-code block refused. |
 | `Trs80TapeContentsTests` | Which BASIC a tape is for, from Level II's and Level I's own recordings, the cassette's warning for the other Level's tapes, and Level I's `PRINT MEM` in 4K and 16K. |
 | `Trs80OracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua). The screens must match, and so must the BASIC program bytes; each keystroke must fire within 0.025 s, a frame and a margin, after its time, fractional seconds included. |

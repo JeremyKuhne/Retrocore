@@ -9,19 +9,21 @@ namespace Retrocore.Debug;
 
 internal sealed partial class DebugSession
 {
-    // Checks the cycle the machine's CPU just ran against the project program's memory guard: a write the program
+    // Checks the cycles the machine's CPU just ran against the project program's memory guard: a write the program
     // makes into memory its map keeps writes a warning to the debug console, and with memoryGuard stop, stops once the
     // instruction ends, as a data breakpoint does; where the instruction also hit a data breakpoint that stops, that
-    // stop is the one. Returns false when it stops.
-    private bool GuardWrite(MemoryGuard guard, IDebugProcessor cpu)
+    // stop is the one. A step of several cycles is a whole instruction, whose writes count, or else an interrupt's or
+    // RESET's sequence, whose writes are not the program's. Returns false when it stops.
+    private bool GuardStep(MemoryGuard guard, IDebugProcessor cpu, bool instruction)
     {
-        ProcessorCycle cycle = cpu.LastCycle;
-        if (cycle.Operation == BusOperation.Write
-            && !cycle.IsStalled
-            && guard.Check(_instructionStart, _instructionStack, cycle.Address, cycle.Value) is { } warning)
+        ReadOnlySpan<ProcessorCycle> cycles = cpu.StepCycles;
+        if (cycles.IsEmpty)
         {
-            Notify("output", new JsonObject { ["category"] = "console", ["output"] = $"{warning}\n" });
-            if (_stopOnMemoryGuard) { _memoryGuardHit ??= warning; }
+            GuardWrite(guard, cpu.LastCycle);
+        }
+        else if (instruction)
+        {
+            foreach (ref readonly ProcessorCycle cycle in cycles) { GuardWrite(guard, cycle); }
         }
 
         if (_memoryGuardHit is not { } hit || !cpu.IsInstructionBoundary) { return true; }
@@ -34,5 +36,20 @@ internal sealed partial class DebugSession
         // The next instruction's breakpoints are checked as it resumes, as after a data breakpoint's stop.
         _unchecked = true;
         return false;
+    }
+
+    private void GuardWrite(MemoryGuard guard, in ProcessorCycle cycle)
+    {
+        if (cycle.Operation != BusOperation.Write || cycle.IsStalled) { return; }
+        string? warning = guard.Check(
+            _instructionStart,
+            _instructionStack,
+            cycle.Address,
+            cycle.Value,
+            cycle.IsWord);
+
+        if (warning is null) { return; }
+        Notify("output", new JsonObject { ["category"] = "console", ["output"] = $"{warning}\n" });
+        if (_stopOnMemoryGuard) { _memoryGuardHit ??= warning; }
     }
 }

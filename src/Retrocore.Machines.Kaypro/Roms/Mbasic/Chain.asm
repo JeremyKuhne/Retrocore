@@ -81,7 +81,7 @@ ST_WEND:
 ;; Evaluates the WHILE condition: true runs the body with the WHILE token pushed, false continues after the WEND.
 ;; In:    HL = the condition's text, the stack = the WHILE entry without its token
 FNWEND:
-    CALL FRMEVL
+    CALL EvaluateExpression
     PUSH HL
     CALL VSIGN                      ; zero = set for false
     POP HL
@@ -158,7 +158,7 @@ ST_CALL:
     CALL PTRGET                     ; DE = the variable
     PUSH HL
     EX DE,HL
-    CALL GETYPR
+    CALL TestValueType
     CALL VMOVFM                     ; FAC = the variable's value
     CALL FRQINT                     ; HL = the routine's address
     LD [TEMPA],HL                   ; kept for CALLS_3
@@ -274,7 +274,7 @@ NTCHNM:
     .byte ','
     CP $2C
     JP Z,NTLINF                     ; no line number
-    CALL FRMEVL
+    CALL EvaluateExpression
     PUSH HL
     CALL FRQINT                     ; HL = the line number
     LD [CHNLIN],HL
@@ -807,9 +807,9 @@ ST_WRITE:
 
 ;; Evaluates and prints the next value.
 WRTMLP:
-    CALL FRMEVL
+    CALL EvaluateExpression
     PUSH HL
-    CALL GETYPR                     ; zero = set for a string
+    CALL TestValueType              ; zero = set for a string
     JP Z,WRTSTR
     CALL FOUT                       ; the number as text
     CALL STRLIT                     ; and as a string
@@ -945,11 +945,11 @@ FILSCN:
     CALL CHRGTR
     CP $23                          ; skip the #
     CALL Z,CHRGTR
-    CALL FRMEVL
+    CALL EvaluateExpression
 
 ;; Finds the block of the file whose number is in the FAC.
 FILFRM:
-    CALL CONINT                     ; A = the number
+    CALL ConvertToByte              ; A = the number
 
 ;; Finds the block of the file whose number is in A.
 FILIDX:

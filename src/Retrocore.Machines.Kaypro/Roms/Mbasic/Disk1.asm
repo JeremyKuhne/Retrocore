@@ -32,7 +32,7 @@
 
 ;; MKI$(n): the integer n as a string of its 2 bytes.
 ;;
-;; MKS$ and MKD$ enter below, setting the length for a single (4 bytes) or double (8). DOCNVF converts
+;; MKS$ and MKD$ enter below, setting the length for a single (4 bytes) or double (8). <ConvertToType> converts
 ;; the argument to that type, STRINI makes room for the string, VMOVMF copies the floating
 ;; accumulator into it, and FINBCK returns it as a temporary.
 ;;
@@ -48,7 +48,7 @@ FN_MKS:
 FN_MKD:
     LD A,$08                        ; double
     PUSH AF
-    CALL DOCNVF                     ; the argument to that type
+    CALL ConvertToType              ; the argument to that type
     POP AF
     CALL STRINI                     ; room for A bytes
     LD HL,[DSCPTR]                  ; where the string's text goes
@@ -97,7 +97,7 @@ FN_CVD:
 ;; Out:   DSCTMP = a string item, through STRLT2, FACLO = a number, through FIN
 ;; Errors: Input past end (DERRPE) at the end of the file before anything is read
 FILIND:
-    CALL GETYPR                     ; zero for a string
+    CALL TestValueType              ; zero for a string
     LD BC,DOASIG                    ; return through the assignment of the item
     LD DE,(',' << 8) | ' '          ; terminators: a space and a comma, for a number
     JP NZ,INPDOR
@@ -232,7 +232,7 @@ QUIT2B:
 ;; In:    HL = BUF-1, the item less one, VALTYP = the variable's type (VALTYP)
 ;; Out:   FACLO = the number, HL = the text
 NUMIMK:
-    CALL GETYPR                     ; carry for an integer or single
+    CALL TestValueType              ; carry for an integer or single
     PUSH AF
     CALL CHRGTR                     ; the first character
     POP AF
@@ -550,7 +550,7 @@ ST_CLOSE_4:
     LD A,[HL]
     CP '#'
     CALL Z,CHRGTR                   ; the # is optional
-    CALL GETBYT                     ; A = E = the file number
+    CALL EvaluateByte               ; A = E = the file number
     EX [SP],HL                      ; HL = the routine, the text on the stack
     PUSH HL
     LD DE,ST_CLOSE_3
@@ -608,7 +608,7 @@ LOPFLD:
     RET NZ                          ; no more fields
     PUSH DE                         ; the field's address
     PUSH BC
-    CALL GTBYTC                     ; A = the width
+    CALL SkipAndEvaluateByte        ; A = the width
     PUSH AF
     CALL SYNCHR
     .byte 'A'
@@ -664,7 +664,7 @@ ST_LSET:
     CALL PTRGET                     ; DE = v$
     CALL CHKSTR                     ; FRCSTR
     PUSH DE
-    CALL FRMEQL                     ; "=" and x$
+    CALL EvaluateAfterEqual         ; "=" and x$
     POP BC                          ; BC = v$'s descriptor
     EX [SP],HL                      ; the text under the flag
     PUSH HL                         ; the flag
@@ -814,7 +814,7 @@ FIXINP:
     .byte '$'
     CALL SYNCHR
     .byte '('
-    CALL GETBYT                     ; E = n
+    CALL EvaluateByte               ; E = n
     PUSH DE
     LD A,[HL]
     CP ','

@@ -175,7 +175,8 @@ public sealed class Ti99Machine
     public IReadOnlyList<IDevice> Devices { get; private set; }
 
     /// <summary>
-    ///  Gets nothing: a step is a whole instruction or sequence, not one bus cycle.
+    ///  Gets nothing: a step is a whole instruction or sequence, not one bus cycle. <see cref="Ti99Bus.Trace"/> lists
+    ///  the memory cycles steps make.
     /// </summary>
     public ProcessorCycle LastCycle => default;
 

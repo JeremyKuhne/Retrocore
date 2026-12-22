@@ -149,7 +149,9 @@ public class Tms9900InstructionTests
 
         core.Bus.Word(0x2000).Should().Be(0xAA07);
         core.Status.Should().Be(LogicalGreater | ArithmeticGreater | OddParity);
-        core.Bus.Cycles.Should().Contain((0x2000, Tms9900BusAccess.ReadBeforeWrite, 0xAABB, BusOperation.Read));
+        const Tms9900BusAccess OddRead = Tms9900BusAccess.ReadBeforeWrite | Tms9900BusAccess.OddByte;
+        core.Bus.Cycles.Should().Contain((0x2000, OddRead, 0xAABB, BusOperation.Read));
+        core.Bus.Cycles.Should().Contain((0x2000, Tms9900BusAccess.OddByte, 0xAA07, BusOperation.Write));
     }
 
     /// <summary>

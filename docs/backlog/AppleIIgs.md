@@ -1,8 +1,9 @@
 # Backlog: the Apple IIgs
 
 Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and
-phases 2 to 5 are done: the core machine, its keyboard and mouse, Super Hi-Res, and sound ([Progress](#progress)). The
-proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+phases 2 to 5 are done: the core machine, its keyboard and mouse, Super Hi-Res, and sound; of phase 6 the drives are
+done, and the slots are next ([Progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
+changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
 and ROM, or at 1 MHz whenever it touches the old machine [1 ch. 2]. Two custom chips split the work: the FPI (Fast
@@ -283,9 +284,16 @@ What is missing:
   blanking as in MAME.
 - **Sound** (phase 5): the DOC (`Es5503` in `Chips`) and the Sound GLU (`SoundGlu`), its interrupt, and its sound mixed
   with the speaker's by the schematic's resistors, both under the GLU's volume (`Es5503Tests`, `Apple2gsDeviceTests`).
+- **Drives** (phase 6): the IWM's reading and writing (`Iwm`), the 800K drive (`SonyDrive`), both in `Chips` for the
+  Macintosh too, and the disk port with two 5.25-inch drives, the Disk II's own (`DiskIIDrive`), and two 3.5-inch ones
+  (`DiskPort`). ROM 00, 01 and 03 each start a 5.25-inch disk and a 3.5-inch one, and the SmartPort of ROM 01 and 03
+  formats a 3.5-inch disk, writes a block and reads it back (`IwmTests`, `SonyDriveTests`, `Apple2gsDiskTests`).
+  System 6.0.2, a later unofficial release, starts from a 3.5-inch disk to the Finder on ROM 01 and 03 in about 70
+  seconds of the machine's time, and in 60 at most in MAME. Run by hand: its disk is not a fixture yet.
 
 Phases 2 to 5 are complete but for the mouse firmware's calls from a program, which wait for software that makes them
-(phase 6), and the Desktop's screen size (phase 8). Not started from the hosts yet: the debugger, the extension and the
+(phase 6), and the Desktop's screen size (phase 8). Of phase 6, the cards in the slots, ProDOS 8, System 6.0.1 and the
+self-test are to come. Not started from the hosts yet: the debugger, the extension and the
 Desktop come in phase 8.
 
 What the documents and MAME said to phase 0's questions about memory:
@@ -373,6 +381,26 @@ What the documents and MAME said about Super Hi-Res:
   bits clear may be out of order once Super Hi-Res is on; here the two maps are the same.
 - [1 ch. 4] has the palettes in bank `$E0` on page 95 and in `$E1` in Figure 4-18 and on page 91. `$E1` is right: the
   ROM and MAME have them there.
+
+What the documents and the ROM said about the disk port:
+
+- `iwm-spec-1982` has the chip take the last byte written in the first half of a cell, timed by its Q3 input from when
+  writing starts. Cells timed from each byte give the same bits for a program that writes one every 32 cycles, and are
+  what is modeled.
+- In asynchronous mode the data register clears 14 clocks after it is read. The specification doesn't say what becomes
+  of a byte that comes within them; here it stays.
+- The drive's line for a switched disk is not in Sony's specification (`sony-800k-ds-ers-699-0321-1985-08`), which has
+  the ejection's progress there. [5] gives the line, but the firmware of Apple's 3.5 controller has the level the other
+  way about: 1 once a disk goes in or out. The firmware is followed.
+- Disabling Sony's drive stops its motor (`sony-800k-ds-ers-669-0452-A-1986-09`, 3.2.4.3), and the ROM disables it after
+  every block with the IWM's timer off. The Apple 3.5 Drive's own chip, the DSIC, keeps it enabled for a second more
+  (`apple-3.5-drive-schematic`); without that, each block waits for the motor. In Apple's 1985 schematic of the chip, a
+  second that has begun goes on when the drive is selected again; in Sony's gate array it starts afresh, which is
+  followed.
+- A sector that the IIgs formats is 792 bytes long (`mac-v-iigs-sectors`), so the tracks are laid out with their spare
+  bits shared between the sectors.
+- The IWM's cell is 14 or 28 of its 7.16 MHz clocks, 1.96 or 3.91 microseconds, a little shorter than the 2 and 4 of
+  the disks. Each cell written still takes one of the disk's, so a track holds as many as it did.
 
 What the documents, the ROM and MAME said about sound:
 
@@ -469,7 +497,7 @@ Then, from the documents (and the dumps where they hold the answer):
 
 - The DOC and Sound GLU in the machine, its interrupt, mixed with the speaker; checked against MAME's audio.
 
-### 6. Disks
+### 6. Disks and slots
 
 - The IWM in Disk II mode with 5.25-inch drives (built-in slot 6), then 3.5-inch drives (built-in slot 5) with
   SmartPort; ProDOS 8 from both; the existing cards in slots; then System 6.0.1 to the Finder.

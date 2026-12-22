@@ -1,9 +1,10 @@
 # The Apple IIgs firmware's functions: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$9F88`-`$B4F1` of ROM 01's bank
-`$FF`, what the Monitor and the 80-column firmware have `CallFirmware` do but for two functions that are higher in the
-bank. It is written by the SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks it by
-SHA-256, and against the dump when it is there.
+`$FF`, most of what the Monitor and the 80-column firmware have `CallFirmware` do. Six of the functions are in the
+80-column firmware ([its log](Apple2gsFirmware.md)), and two, the devices' reset and the startup screen, are higher in
+the bank. It is written by the SDK from the ROM's bytes; no Apple listing of it is known. `Apple2gsSourceTests` checks
+it by SHA-256, and against the dump when it is there.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 3 for what the commands do and appendix D for the
 vectors in bank `$E1`; the *Apple IIGS Toolbox Reference* for the Toolbox's calls; the *Apple IIGS Hardware Reference*
@@ -34,7 +35,9 @@ for the registers.
 - `Go` runs a program that returns with `rts` over a stub on its stack: `clc`, `xce` and a `jml` to `ProgramReturn`.
 - `PowerUp` starts the Toolbox again, without end, for as long as it reports an error.
 - The disassembler and the mini-assembler use the same tables: each opcode's mode, each mode's format and length, and
-  128 mnemonics, which the odd opcodes and `$x6` and `$xE` share. The mini-assembler tries all 256 opcodes for each line.
+  128 places for mnemonics, which the odd opcodes and `$x6` and `$xE` share. The mini-assembler decodes one opcode
+  after another until one fits what was typed. When none does, it goes through all 256 a second time if the
+  operand is a number whose second byte is 0.
 - An immediate operand takes its length from the digits typed: `LDA #12` is one byte and `LDA #0012` two, whatever `m`
   and `x` are.
 - The disassembler prints the block moves as one address, the source bank and then the destination's, `MVN 0102`, and

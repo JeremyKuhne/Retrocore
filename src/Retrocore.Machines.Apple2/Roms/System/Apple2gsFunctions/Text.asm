@@ -284,7 +284,7 @@ SCREEN_LINES = 24
     rts
 .endproc
 
-;; What <ResetTextState> puts in <ShadowRegister>: all video memory is copied to the slow banks but Super Hi-Res.
+;; What <ResetTextState> puts in <ShadowRegister>: only the bit that stops the copy of Super Hi-Res.
 RESET_SHADOW = %00001000
 
 ;; Resets the text screen's state (function 9): the 80-column firmware off, annunciators 0 and 1 off and 2 and 3 on,

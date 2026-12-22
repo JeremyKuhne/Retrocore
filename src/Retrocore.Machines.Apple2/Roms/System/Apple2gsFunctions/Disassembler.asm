@@ -549,7 +549,7 @@ EVEN_OPCODES = $80
     lda Address2High
     bpl Forward
 
-    ; Backward: "-" and the offset's magnitude, its low byte first when it has two.
+    ; Backward: "-" and the offset's magnitude. An offset of two bytes is negated from its low byte.
     lda #'-'
     jsr CallCharacterOut
     clc

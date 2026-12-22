@@ -77,7 +77,7 @@
 ;; it. In memory's order it is ldx, ldy, lda, mvn and a jmp back to <MoveMemory::Copied>.
 ;; The language card's area shows RAM meanwhile, with the bank that L gives.
 ;;
-;; The count is A2 less A1, so an A2 below A1 copies nearly a whole bank.
+;; The count is A2 less A1, in 16 bits: an A2 just below A1 copies a whole bank.
 ;; In: Address1 = the first address, Address2 = the last, TypedBank = their bank, Address4 = the destination,
 ;;     DestinationBank = its bank
 .proc MoveMemory

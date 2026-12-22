@@ -2,7 +2,7 @@
 ;; The mini-assembler, $AF29-$B146: the "!" command, and the quotation mark command, which stores text.
 ;;
 ;; A line is assembled at PC. It may begin with an address and a colon, then a blank and an instruction, a colon and
-;; numbers to store, or a quotation mark and text to store. The mini-assembler finds the opcode by trying all 256: it
+;; numbers to store, or a quotation mark and text to store. The mini-assembler finds the opcode by trying them all: it
 ;; decodes each with <GetLength>, and compares the mnemonic, the format and the operand's length with what was typed.
 
 ; What the mini-assembler borrows, while it assembles a line.
@@ -117,12 +117,13 @@ FIRST_LETTER_CODE = $C2
 ;; Tries the opcode in <TriedOpcode>, and then the ones below it, until one has the mnemonic, the format and the length
 ;; that were typed.
 ;;
-;; <ParseInstruction> starts it at 0, which goes on with $FF. An immediate operand for a register may have one byte or
-;; two, whatever m and x say.
+;; <ParseInstruction> starts it at 0, which goes on with $FF. When none fits an operand whose number has 0 in
+;; bits 8 to 15, it tries them all once more, in vain. An immediate operand for a register may have one byte or two,
+;; whatever m and x say.
 ;; In: TriedOpcode = the first opcode, TypedMnemonic = the mnemonic, TypedFormat = the format, TypedLength = the length
 ;; Out: OperandLength = the operand's bytes, for the opcode that fits
 ;; Entry:
-;;   NotFound = shows an error at the character at <CommandPosition>
+;;   NotFound = shows an error below the character before <CommandPosition>
 .proc TryOpcode
     lda TriedOpcode
     jsr GetLength
@@ -177,23 +178,25 @@ FIRST_LETTER_CODE = $C2
     DropMode:
     plx
 
-    ;; Goes to the opcode below, until all 256 have been tried.
+    ;; Goes to the opcode below, until all 256 have been tried, or tried twice when <SavedOutputY> is 1.
     NextOpcode:
     dec TriedOpcode
     bne TryOpcode
-    ; It was 5 or 6, so this ends it.
     dec SavedOutputY
     beq TryOpcode
 
-    ;; Shows an error at the character at <CommandPosition>.
+    ;; Shows an error below the character before <CommandPosition>.
     ;; In: CommandPosition = the index in <InputBuffer>
     NotFound:
     ldy CommandPosition
     ; Falls into ShowError.
 .endproc
 
-;; Prints a caret below the character at Y, rings the bell, and reads another line.
-;; In: Y = the index in <InputBuffer>
+;; Prints a caret below the character before Y, rings the bell, and reads another line.
+;;
+;; The prompt takes the screen's first column, so the caret in column Y is below that character. For the line that
+;; <AssembleLine> moved down, it is one more to the left.
+;; In: Y = the index in <InputBuffer> after it
 .proc ShowError
     tya
     tax
@@ -242,8 +245,8 @@ MOVED_CHARACTERS = 32
 
 ;; Runs the "!" command (function $84): assembles the rest of its line, then the lines typed at the prompt "!".
 ;;
-;; m and x are pushed, since each operand sets them, and put back at the end. The first line is cut at
-;; <MOVED_CHARACTERS>. It does not return: the Monitor's command line starts again.
+;; m and x are pushed, since each operand sets them, and put back at the end. Only <MOVED_CHARACTERS> of the line move:
+;; in a longer one, the last of them is read twice. It does not return: the Monitor's command line starts again.
 .proc AssembleLine
     rep #%00110000
     .a16
@@ -356,12 +359,12 @@ MOVED_CHARACTERS = 32
 ;; Reads the address at the start of a line, which a colon must follow, into PC, then what is after the colon.
 ;; In: Y = 0
 ;; Entry:
-;;   Reject = shows an error at Y unless the zero flag is set
+;;   Reject = shows an error below the character before Y unless the zero flag is set
 .proc ParseAddress
     jsr ReadCommandNumber::At
     cmp #COLON_CODE
 
-    ;; Shows an error at Y unless the zero flag is set.
+    ;; Shows an error below the character before Y unless the zero flag is set.
     Reject:
     bne ParseInstruction::Error
     jsr SetPcFromA1
@@ -392,7 +395,7 @@ MOVED_CHARACTERS = 32
     cmp #FIRST_LETTER_CODE
     bcs ShiftLetter
 
-    ;; Shows an error at Y.
+    ;; Shows an error below the character before Y.
     Error:
     jmp ShowError
 
@@ -491,7 +494,7 @@ MOVED_CHARACTERS = 32
     beq StoreCount
     inx
 
-    ;; A count of 5, or 6 for a number above $FF, for <TryOpcode>.
+    ;; Stores 0 for no number, 1 for one, or 2 when its second byte is not 0.
     StoreCount:
     stx SavedOutputY
     ldx #Opcodes::OPERAND_POSITION

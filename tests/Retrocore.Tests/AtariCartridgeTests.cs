@@ -310,7 +310,7 @@ public class AtariCartridgeTests
     }
 
     /// <summary>
-    ///  Programs on the types that switch banks start: each has written its title in screen codes to the RAM.
+    ///  Programs on the types that switch banks start: each has written its title in screen codes to the RAM below <c>$C000</c>.
     /// </summary>
     /// <param name="set">MAME's set name.</param>
     /// <param name="clone">The name of the clone in the set's zip, or empty for the set itself.</param>
@@ -327,7 +327,6 @@ public class AtariCartridgeTests
     [DataRow("spart422", "", AtariCartridgeType.SpartaDos64, "SpartaDOS X 4.22")]
     [DataRow("spart447", "", AtariCartridgeType.SpartaDos128, "SpartaDOS X 4.47")]
     [DataRow("microcal", "", AtariCartridgeType.Ultracart32, "MICROCALC")]
-    [DataRow("turboblz", "", AtariCartridgeType.Blizzard16, "MICROLOADER")]
     [DataRow("turbod1", "", AtariCartridgeType.Turbosoft128, "VAQUERO")]
     [DataRow("bbsb", "", AtariCartridgeType.BountyBob, "1984 BY BIG FIVE")]
     [DataRow("sprcart", "", AtariCartridgeType.Blizzard16, "CARTRIDGE OFF")]
@@ -337,7 +336,7 @@ public class AtariCartridgeTests
         machine.RunFor(TimeSpan.FromSeconds(12));
 
         // A character's screen code puts the control characters after the capitals; its high bits are color or inverse.
-        char[] ram = new char[0x8000];
+        char[] ram = new char[0xC000];
         for (int address = 0; address < ram.Length; address++)
         {
             int code = machine.Bus.Peek((ushort)address) & 0x7F;

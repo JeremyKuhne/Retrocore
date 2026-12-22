@@ -217,7 +217,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         const atari = machineById(id);
         assert.deepEqual(atari?.configuration, { machine: "atari800", model: id });
         assert.deepEqual(atari?.diskFormats, ["atr", "xfd"]);
-        assert.deepEqual(atari?.tapeFormats, ["cas"]);
+        assert.deepEqual(atari?.tapeFormats, ["cas", "wav"]);
         assert.deepEqual(atari?.basicDialects, ["atari"]);
         assert.deepEqual(atari?.executableFormats, ["xex"]);
         assert.deepEqual(atari?.cartridgeFormats, ["rom", "car"]);

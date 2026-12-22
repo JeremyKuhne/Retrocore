@@ -566,17 +566,27 @@ internal sealed partial class AtariDebugTarget
         return MediaState();
     }
 
-    // A .cas tape, or a binary load file (.xex), which goes on a tape that boots it. The tape is read before the one in
-    // the recorder comes out, so a file that cannot be read leaves it in.
+    // A .cas tape, a WAV recording of one, or a binary load file (.xex), which goes on a tape that boots it. The tape is
+    // read before the one in the recorder comes out, so a file that cannot be read leaves it in.
     private void InsertTape(string path)
     {
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
-        bool cas = !AtariExecutable.IsExecutable(bytes);
-        AtariTape tape = cas ? AtariTape.Load(bytes) : AtariTapeBuilder.BootTape(bytes);
-        _machine.Cassette.Eject();
-        if (cas) { MediaActions.Register(tape, full, new AtariTapeCodec(), bytes); }
-        _machine.Cassette.Insert(tape, full, cas ? "CAS" : "XEX");
+        AtariTape tape;
+        if (AtariExecutable.IsExecutable(bytes))
+        {
+            tape = AtariTapeBuilder.BootTape(bytes);
+            _machine.Cassette.Eject();
+            _machine.Cassette.Insert(tape, full, "XEX");
+        }
+        else
+        {
+            (tape, AtariTapeCodec codec) = AtariTapeCodec.Load(bytes);
+            _machine.Cassette.Eject();
+            MediaActions.Register(tape, full, codec, bytes);
+            _machine.Cassette.Insert(tape, full, codec.Format);
+        }
+
         // PLAY down, so the tape moves when the OS runs the motor.
         _machine.Cassette.Play();
     }
@@ -592,12 +602,16 @@ internal sealed partial class AtariDebugTarget
         }
 
         AtariTape tape = new([], Path.GetFileName(full));
-        byte[] blank = tape.ToCas();
+
+        // A .wav path takes the recording as its sound; any other as .cas.
+        bool wave = string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase);
+        AtariTapeCodec codec = new(wave ? "WAV" : "CAS");
+        byte[] blank = codec.Encode(tape.Snapshot()).Bytes.ToArray();
         TapeMedia.Write(full, blank, isNew, authorized);
 
         cassette.Eject();
-        MediaActions.Register(tape, full, new AtariTapeCodec(), blank);
-        cassette.Insert(tape, full);
+        MediaActions.Register(tape, full, codec, blank);
+        cassette.Insert(tape, full, codec.Format);
         cassette.Record();
     }
 

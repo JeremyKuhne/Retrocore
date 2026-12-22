@@ -62,9 +62,9 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
             Description = "410 cassette recorder",
             Controller = "Serial bus, motor on PIA CA2",
             // A binary load file (.xex) goes in on a tape that boots it.
-            Formats = ["cas", "xex"],
-            SaveFormats = ["cas"],
-            Blanks = [BlankMedium.RecordingTape("cas")],
+            Formats = ["cas", "wav", "xex"],
+            SaveFormats = ["cas", "wav"],
+            Blanks = [BlankMedium.RecordingTape("cas", "wav")],
             Operations = Operations
         };
     }
@@ -104,7 +104,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     public string Label { get; set; } = "";
 
     /// <summary>
-    ///  Gets or sets the image's format, <c>CAS</c>.
+    ///  Gets or sets the image's format, <c>CAS</c> or <c>WAV</c>.
     /// </summary>
     public string Format { get; set; } = "CAS";
 

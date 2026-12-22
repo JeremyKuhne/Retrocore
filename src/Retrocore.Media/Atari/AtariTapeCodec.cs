@@ -5,12 +5,30 @@
 namespace Retrocore.Media.Atari;
 
 /// <summary>
-///  Writes an <see cref="AtariTape"/> as a <c>.cas</c> file.
+///  Writes an <see cref="AtariTape"/> as a <c>.cas</c> file, or as a WAV recording of its sound.
 /// </summary>
 public sealed class AtariTapeCodec : IImageCodec
 {
+    /// <summary>
+    ///  Creates a codec.
+    /// </summary>
+    /// <param name="format"><c>CAS</c> or <c>WAV</c>.</param>
+    public AtariTapeCodec(string format = "CAS") => Format = format is "CAS" or "WAV"
+        ? format
+        : throw new ArgumentException("An Atari tape is written as CAS or WAV.", nameof(format));
+
     /// <inheritdoc/>
-    public string Format => "CAS";
+    public string Format { get; }
+
+    /// <summary>
+    ///  Reads a tape image, <c>.cas</c> or WAV, by its contents.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <returns>The tape, and the codec that writes it back.</returns>
+    /// <exception cref="InvalidDataException">The file is neither, or can't be read.</exception>
+    public static (AtariTape Tape, AtariTapeCodec Codec) Load(ReadOnlySpan<byte> image) => WaveFile.IsWave(image)
+        ? (AtariTapeWave.Read(image), new("WAV"))
+        : (AtariTape.Load(image), new());
 
     /// <inheritdoc/>
     public EncodedImage Encode(MediumSnapshot snapshot)
@@ -18,9 +36,19 @@ public sealed class AtariTapeCodec : IImageCodec
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.Kind != AtariTape.SnapshotKind)
         {
-            throw new ArgumentException($"A .cas file holds an Atari tape, not a {snapshot.Kind} snapshot.", nameof(snapshot));
+            throw new ArgumentException($"A {Format} file holds an Atari tape, not a {snapshot.Kind} snapshot.", nameof(snapshot));
         }
 
-        return new(snapshot.Image.ToArray(), []);
+        if (Format == "CAS") { return new(snapshot.Image.ToArray(), []); }
+
+        AtariTape tape = AtariTape.Load(snapshot.Image.Span);
+        List<string> losses = [];
+        if (tape.Description.Length != 0) { losses.Add("The tape's description."); }
+        if (tape.Blocks.Any(block => block.Turbo is not null))
+        {
+            losses.Add("The turbo blocks can't be read back from the recording.");
+        }
+
+        return new(AtariTapeWave.Write(tape), losses);
     }
 }

@@ -168,11 +168,12 @@ CARD_LIGHT = 7
 SERIAL_PORT_1 = $40
 SERIAL_PORT_2 = $80
 
-; The TMS 9902's CRU outputs, by the names of its data sheet.
-LDIR = 13
+; The TMS 9902's CRU outputs, by the names of its data sheet, but for two that are instructions of other processors:
+; LOAD_INTERVAL is its LDIR, and SERIAL_RESET its RESET.
+LOAD_INTERVAL = 13
 RTSON = 16
 RIENB = 18
-RESET = 31
+SERIAL_RESET = 31
 
 ; The TMS 9902's CRU inputs.
 RCVERR = 9
@@ -355,9 +356,9 @@ Rates30:
     sbo  PIO_HANDSHAKE
     sbz  PIO_INPUT
     ai   R12, SERIAL_PORT_1
-    sbo  RESET
+    sbo  SERIAL_RESET
     ai   R12, SERIAL_PORT_2 - SERIAL_PORT_1
-    sbo  RESET
+    sbo  SERIAL_RESET
     mov  R6, R12
     sbz  CARD_LIGHT
     b    *R11
@@ -1493,9 +1494,9 @@ Ten:
     b    *R11
 
     Serial:
-    sbo  RESET
+    sbo  SERIAL_RESET
     ldcr @SERIAL_CONTROL(R4), 8
-    sbz  LDIR                       ; no interval, so that the next goes to both rates
+    sbz  LOAD_INTERVAL              ; no interval, so that the next goes to both rates
     ldcr @SERIAL_RATE(R4), 12
     movb @TAKE_INTERRUPTS(R4), R1
     jeq  Return

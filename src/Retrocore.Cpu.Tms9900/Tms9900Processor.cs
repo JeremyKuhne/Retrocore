@@ -332,9 +332,9 @@ public sealed partial class Tms9900Processor<TBus>
         return value;
     }
 
-    private void WriteWord(ushort address, ushort value)
+    private void WriteWord(ushort address, ushort value, Tms9900BusAccess access = Tms9900BusAccess.None)
     {
-        BusResponse response = _bus.Write((ushort)(address & 0xFFFE), Tms9900BusAccess.None, value);
+        BusResponse response = _bus.Write((ushort)(address & 0xFFFE), access, value);
         _clocks += response.WaitClocks;
     }
 

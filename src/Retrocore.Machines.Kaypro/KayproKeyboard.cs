@@ -7,14 +7,20 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Kaypro;
 
 /// <summary>
-///  The Kaypro II's detachable keyboard: a serial device on the SIO's channel B that sends each key's code and sounds
-///  its bell for a <c>$04</c>.
+///  The Kaypro II's detachable keyboard: a serial device on the SIO's channel B that sends each key's code, clicks as
+///  it does, and sounds its bell for a <c>$04</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Typed codes wait in a queue and go to the SIO one at a time, each a short gap after the program reads the last,
 ///   so none is lost. The real keyboard sends at 300 baud, about 30 characters a second; the gap here is shorter,
 ///   as a program cannot tell. A Ctrl+C drops the codes queued ahead of it, and one the SIO holds unread.
+///  </para>
+///  <para>
+///   What the program sends the keyboard is a command, by the lowest bit set of its bits 0-4: bit 1 a short beep,
+///   bit 2 the bell, bit 3 no more key clicks, bit 4 a <c>$AA</c> in reply, and with none of the five set, key clicks
+///   again. These are from reading the keyboard's 8048 program, as Kaypro's manuals name only the bell. Bit 0 puts the
+///   byte on the lines that select the keys' columns, which does nothing here.
 ///  </para>
 /// </remarks>
 public sealed class KayproKeyboard
@@ -29,7 +35,21 @@ public sealed class KayproKeyboard
     /// </summary>
     public static ReadOnlySpan<byte> CursorKeys => [0xF1, 0xF2, 0xF3, 0xF4];
 
+    /// <summary>
+    ///  What the keyboard answers a command with bit 4 set.
+    /// </summary>
+    public const byte Reply = 0xAA;
+
     private const byte InterruptCode = 0x03;
+
+    // The lengths of the sounds, in turns of the speaker's bit: 283, 111 and 11 ms.
+    private const int BellTurns = 255;
+    private const int BeepTurns = 100;
+    private const int ClickTurns = 10;
+
+    // A character's ten bits at 300 baud, the least between two clicks when codes are pasted.
+    private const int ClickCycles = KayproTiming.ClockHertz / 30;
+
     private const int Channel = 1;
     private const int GapCycles = 2 * KayproTiming.CyclesPerMillisecond;
 
@@ -37,6 +57,8 @@ public sealed class KayproKeyboard
     private readonly Z80Sio _sio;
     private bool _delivered;
     private int _wait;
+    private int _clickWait;
+    private bool _silentKeys;
 
     /// <summary>
     ///  Creates the keyboard on the SIO.
@@ -58,6 +80,11 @@ public sealed class KayproKeyboard
     public int Bells { get; private set; }
 
     /// <summary>
+    ///  Gets the keyboard's speaker.
+    /// </summary>
+    public KayproSpeaker Speaker { get; } = new();
+
+    /// <summary>
     ///  Types a key's code. A Ctrl+C interrupts: it drops the codes still queued, such as the rest of a paste, and
     ///  takes the place of one the SIO holds unread, so it is the next key the program reads.
     /// </summary>
@@ -76,12 +103,30 @@ public sealed class KayproKeyboard
     }
 
     /// <summary>
-    ///  Takes a byte the SIO sends the keyboard.
+    ///  Takes a command the SIO sends the keyboard.
     /// </summary>
-    /// <param name="value">The byte: <see cref="BellCode"/> sounds the bell.</param>
+    /// <param name="value">The command: <see cref="BellCode"/> sounds the bell.</param>
     internal void Receive(byte value)
     {
-        if (value == BellCode) { Bells++; }
+        switch (value & -value & 0x1F)
+        {
+            case 0x02:
+                Speaker.Sound(BeepTurns);
+                break;
+            case BellCode:
+                Bells++;
+                Speaker.Sound(BellTurns);
+                break;
+            case 0x08:
+                _silentKeys = true;
+                break;
+            case 0x10:
+                _typed.Enqueue(Reply);
+                break;
+            case 0:
+                _silentKeys = false;
+                break;
+        }
     }
 
     /// <summary>
@@ -89,6 +134,8 @@ public sealed class KayproKeyboard
     /// </summary>
     internal void Tick()
     {
+        Speaker.Tick();
+        if (_clickWait > 0) { _clickWait--; }
         if (_sio.ReceiveFull(Channel))
         {
             _delivered = true;
@@ -107,6 +154,18 @@ public sealed class KayproKeyboard
             return;
         }
 
-        if (_typed.TryDequeue(out byte code)) { _sio.Receive(Channel, code); }
+        if (_typed.TryDequeue(out byte code))
+        {
+            _sio.Receive(Channel, code);
+            Click();
+        }
+    }
+
+    // Clicks for a key, but not over another sound.
+    private void Click()
+    {
+        if (_silentKeys || _clickWait > 0 || Speaker.IsSounding) { return; }
+        Speaker.Sound(ClickTurns);
+        _clickWait = ClickCycles;
     }
 }

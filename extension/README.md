@@ -1726,6 +1726,7 @@ folder; by default the dumps when they are there. `rom` names another monitor du
   of single-sided double-density 5.25-inch disks; changes save as `.img` or DMK;
 - `fastDisk`: run as fast as possible while a drive is busy (on by default);
 - `bootSeconds`: emulated seconds the ROM runs before a program loads (0 by default);
+- `sound`: `speaker` (the default; the keyboard's bell and key clicks) or `off`;
 - `screen` (green by default, or white or amber) and `speed`.
 
 The monitor boots CP/M from the disk in drive A as the machine powers on. A program

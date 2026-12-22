@@ -51,7 +51,9 @@ letters that ESC G shows for lowercase letters.
 **Keyboard.** A serial device on the SIO's channel B. Typed codes go to the SIO one at a time, each a little after
 the program reads the last, so typing ahead and pasting lose nothing. The cursor keys send `$F1`-`$F4` (up, down,
 left, right), which the ROM's `KEYBOARD_IN` translates to `$80`-`$83`. A `$04` the program sends the keyboard sounds
-its bell.
+its bell, 450 Hz for 283 ms. The keyboard's 8048 also clicks for each key (11 ms) until it is sent a `$08`, and clicks
+again after a `$00`; a `$02` is a shorter beep (111 ms), and it answers a `$10` with `$AA`. Kaypro's manuals name only the
+bell: the rest is from reading the 8048's program ([`KayproSpeaker`](../src/Retrocore.Machines.Kaypro/KayproSpeaker.cs)).
 
 ## The SDK's sources
 

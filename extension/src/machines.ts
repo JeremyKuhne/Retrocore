@@ -257,6 +257,16 @@ const petRam: MachineChoice = {
     default: 8
 };
 
+const kayproSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "On", detail: "The keyboard's bell and key clicks", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 const lisaSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1251,7 +1261,7 @@ export const machines: readonly Machine[] = [
         // CP/M boots from drive A and the launch types MBASIC at its prompt, so the disk must have both.
         basicDisk: "A CP/M system disk with MBASIC.COM",
         dos: false,
-        choices: []
+        choices: [kayproSound]
     },
     // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
     // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.

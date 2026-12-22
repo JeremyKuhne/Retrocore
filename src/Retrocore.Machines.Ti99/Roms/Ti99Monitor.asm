@@ -14,8 +14,8 @@
 ;; operations of arithmetic set it for a result of 0, `RTN` clears it, and `RTNC` returns with it.
 ;;
 ;; The functions of floating point take their argument and leave their result in <Fac>, with <FloatError> for an error,
-;; and push numbers of eight bytes on the value stack in VDP RAM. They are computed with rational functions of
-;; polynomials, whose coefficients follow <TakeArctangent>, from the highest power, with $8000 at the end.
+;; and push numbers of eight bytes on the value stack in VDP RAM. They are computed with polynomials, some with
+;; the quotient of two, whose coefficients follow <TakeArctangent>, from the highest power, with $8000 at the end.
 ;;
 ;; The names are TI's where its documents give one (the GPL Programmer's Guide, and the Editor/Assembler manual,
 ;; section 16.2.2), as `Also:` lines, and otherwise our own, from what the code does.
@@ -25,7 +25,7 @@
 .cpu GPL
 .org $0000
 
-; FMT's instructions, which the interpreter reads after the opcode until fend. A count is 1 to 32.
+; FMT's instructions, which the interpreter reads after the opcode until fend. A count is 1 to 32, for hstr 1 to 27.
 ;; Characters to the right.
 .macro htex text
     .byte .strlen(text) - 1, text
@@ -95,7 +95,10 @@ PowerOfTen = $14
 PointCount = $15
 TextPointer = $16
 PointPointer = $17
-KeepsZeros = $18
+KeepsPoint = $18
+
+;; The number's first byte before it is rounded.
+FirstExponent = $18
 SineQuadrant = $16
 SavedNumber = $1A
 
@@ -110,9 +113,15 @@ Fac = $4A
 
 ;; An error's number, 1 for an overflow to 7 for a trigonometric function's argument.
 FloatError = Fac + 10
+
+;; The length of a device's name, in a word.
+DeviceNameLength = Fac + 10
+
+;; The word's low byte. For <ConvertNumber>, the form of the text, and then its address.
 NameLength = Fac + 11
 
-;; The address of a device's name in a peripheral access block (PAB) in VDP RAM.
+;; The address in VDP RAM of the length of a device's name in a peripheral access block (PAB), and for the device's
+;; routine, the address after the name.
 NamePointer = Fac + 12
 
 ;; The other floating-point number.
@@ -128,6 +137,14 @@ MenuName = $6A
 
 ;; The tone that <MonitorEntries::Accept> and <MonitorEntries::Reject> play.
 ToneAddress = $58
+
+; The menu's: the stack's first item, for which the search starts again, and the chosen program's kind, 0 for GROM.
+FirstMenuItem = $02
+ProgramKind = $78
+
+; The character sets' loaders' place in GROM, and how many characters are left.
+CharacterSource = $D0
+CharactersLeft = $D2
 
 ; <CallDevice>'s place in a name, and its count of characters.
 NameScan = $52
@@ -148,6 +165,10 @@ TapeLength = $5C
 TapeAddress = $5E
 MessageNumber = $62
 MessagePlace = $64
+
+;; I/O's operation for a record.
+TapeTransfer = $62
+LeaderSeconds = $62
 MotorBit = $66
 MotorCru = $68
 MotorValue = $6C
@@ -446,7 +467,7 @@ CharacterSets:
     MOVE 11,@Scratchpad,@KeyboardNumber
     MOVE 8,@Scratchpad,@InterruptFlags
 
-    ; The TMS 9901's outputs and masks 3 to 10 are 0, as is the keyboard's 16
+    ; The TMS 9901's outputs and masks 3 to 10 are 0, as is the reserved output 16
     DST $308,@CruBase+1
     IO @CruBase,WRITE_CRU
     DST $1001,@CruBase+1
@@ -604,7 +625,7 @@ CharacterSets:
     ST LIST_PROGRAMS,@DsrListOffset
     CLR @DsrMatches
 
-    ; The cartridge's first 30 bytes, from two sets of GROMs, in the pattern table
+    ; The cartridge's first 30 bytes, from two sets of GROMs, to VDP RAM below the patterns
     CLR @GromBase
     MOVE 30,ROM($6000),RAM($400)
     ST 4,@GromBase
@@ -627,7 +648,7 @@ CharacterSets:
     BR FindInRom
 
     HasMoreSets:
-    ; They differ, so there is more than one: REVIEW MODULE LIBRARY is the first item
+    ; They differ, so there is more than one: REVIEW MODULE LIBRARY is the first on the stack, and the menu's last item
     INCT @DataStack
     DCLR *DataStack
     INCT @DataStack
@@ -660,7 +681,7 @@ CharacterSets:
     DECT @DataStack
 
     ; Sets of GROMs without a header at G$6000 are passed over
-    DCEQ ReviewItem,@CruBase
+    DCEQ ReviewItem,@FirstMenuItem
     BR DrawMenu
     MOVE 1,ROM($6000),@MenuDigit+1
     CEQ $AA,@MenuDigit+1
@@ -747,14 +768,14 @@ CharacterSets:
     SUB @KeyCode,@DsrMatches
     DEC @DsrMatches
     SLL @DsrMatches,2
-    ST *DsrMatches,@RandomByte
+    ST *DsrMatches,@ProgramKind
     INCT @DsrMatches
     DST *DsrMatches,@MenuKind
     DINCT @MenuKind
 
     ; The stacks are empty, but for the program's address
     DST $9E80,@DataStack
-    CZ @RandomByte
+    CZ @ProgramKind
     BS StartInGrom
     DST @CpuMemory(MenuKind),@ProgramStart
     BR ClearMemory
@@ -785,7 +806,7 @@ CharacterSets:
     DCLR @ProgramStart+2
 
     ; A program in ROM is machine code
-    CZ @RandomByte
+    CZ @ProgramKind
     BS StartProgram
     DECT @SubroutineStack
     DST @ProgramStart,@Scratchpad
@@ -824,15 +845,15 @@ CharacterSets:
 ;;
 ;; In: Fac = the address in VDP RAM.
 .proc LoadCapitalSet
-    DST SmallCapitals,@SearchPlace
-    ST 64,@SearchLink
+    DST SmallCapitals,@CharacterSource
+    ST 64,@CharactersLeft
 
     NextCharacter:
     CLR RAM(@Fac)
-    MOVE 7,ROM(0(SearchPlace)),RAM(1(Fac))
+    MOVE 7,ROM(0(CharacterSource)),RAM(1(Fac))
     DADD 8,@Fac
-    DADD 7,@SearchPlace
-    DEC @SearchLink
+    DADD 7,@CharacterSource
+    DEC @CharactersLeft
     BR NextCharacter
     RTN
 .endproc
@@ -841,8 +862,8 @@ CharacterSets:
 ;;
 ;; In: Fac = the address in VDP RAM.
 .proc LoadLowerCase
-    DST LowerCase,@SearchPlace
-    ST 31,@SearchLink
+    DST LowerCase,@CharacterSource
+    ST 31,@CharactersLeft
     B LoadCapitalSet::NextCharacter
 .endproc
 
@@ -868,7 +889,7 @@ CharacterSets:
 ;; Out: NamePointer = the address after the name, for the routine; GplStatus = the condition when there's no such name.
 .proc CallDevice
     FETCH @DsrListOffset
-    CLR @FloatError
+    CLR @DeviceNameLength
     ST RAM(@NamePointer),@NameLength
     CLR @NameCount
     DST @NamePointer,@NameScan
@@ -888,13 +909,13 @@ CharacterSets:
     ST @NameCount,@NameLength
     CGE 8,@NameLength
     BS NotFound
-    CLR @FloatError
+    CLR @DeviceNameLength
     DCLR @SearchPlace
 
     ; A name of 1 to 7 characters
     DINC @NamePointer
-    MOVE @FloatError,RAM(@NamePointer),@Fac
-    DADD @FloatError,@NamePointer
+    MOVE @DeviceNameLength,RAM(@NamePointer),@Fac
+    DADD @DeviceNameLength,@NamePointer
     XML SEARCH_CARDS
 
     ;; Calls a GROM's routine for the name at <Fac>, of <NameLength> characters.
@@ -957,8 +978,8 @@ Use16K:
 ScreenOn:
     .byte $60                               ; the screen and its interrupt on
 
-;; The VDP's registers: the screen at $0000, the colors at $0380, the patterns at $0800, and the sprites at $0300 and
-;; $0400.
+;; The VDP's registers: the screen at $0000, the colors at $0380, the patterns at $0800, the sprites at $0300 and
+;; their patterns at $0000.
 DefaultRegisters:
     .byte $00, $20, $F0, $0E, $F9, $86, $F8, $F7
 
@@ -1182,8 +1203,12 @@ SignPatterns:
 
 ;; Converts <Fac> to text.
 ;;
-;; In: Fac = the number; NameLength = 0 for TI BASIC's form, else the text has a fixed form, with NamePointer = how many
-;; digits it has at most, and its next byte the digits after the decimal point, or negative for as many as there are.
+;; In: Fac = the number; NameLength = 0 for TI BASIC's form, else a fixed form's most digits.
+;;
+;; For the fixed form, the byte after <NamePointer>'s first is the digits after the decimal point, or negative for as
+;; many as there are. <NamePointer>'s first byte is for a number that doesn't fit: how many digits it has in the form
+;; with an exponent, or 0 for a text of Es when it is too large and 0 when it is too small.
+;;
 ;; Out: NameLength = the text's address; NamePointer = its length.
 .proc ConvertNumber
     CALL SaveVariables
@@ -1232,11 +1257,11 @@ SignPatterns:
     INC @DigitPointer
     CGE Fac+8,@DigitPointer
     BR NextFraction
-    CLR @KeepsZeros
+    CLR @KeepsPoint
     BR ChooseForm
 
     NotInteger:
-    ; Up to ten digits, and fewer for a small number, whose zeros take their places
+    ; Six digits for a power above 9 or below -4, and otherwise ten, or less for each zero after the point
     ST 5,@DigitCount
     CGT 9,@DecimalExponentLow
     BS Round
@@ -1250,7 +1275,7 @@ SignPatterns:
 
     Round:
     CALL RoundNumber
-    ST $FF,@KeepsZeros
+    ST $FF,@KeepsPoint
 
     ChooseForm:
     CGT 9,@DecimalExponentLow
@@ -1433,7 +1458,7 @@ SignPatterns:
 
 ;; Rounds <Fac> to a number of decimal digits, and clears those after them.
 ;;
-;; In: DigitCount = the digits; DecimalExponent = the power of ten.
+;; In: DigitCount = the digits to keep, less one; DecimalExponent, PowerOfTen = <GetPower>'s.
 .proc RoundNumber
     SUB @DigitCount,@DecimalExponentLow
     SUB @PowerOfTen,@DigitCount
@@ -1451,7 +1476,7 @@ SignPatterns:
     ST Fac,@PowerOfTen
     DCLR @FloatSign
     ST @Fac,@DecimalExponentLow
-    ST @Fac,@KeepsZeros
+    ST @Fac,@FirstExponent
     ADD @DigitCount,@PowerOfTen
     ADD @DigitPointer,*PowerOfTen
     ST @DigitCount,@FloatError
@@ -1459,7 +1484,7 @@ SignPatterns:
     CLR @DigitCount
     CEQ Fac+1,@PowerOfTen
     BR ClearRest
-    CEQ @Fac,@KeepsZeros
+    CEQ @Fac,@FirstExponent
     BR NextDigit
 
     ClearRest:
@@ -1503,7 +1528,7 @@ SignPatterns:
 
 ;; Writes <Fac>'s digits with a decimal point and without an exponent, with zeros after the point for a small number.
 ;;
-;; In: DigitCount = how many digits; DecimalExponentLow = the power of ten; PowerOfTen = <GetPower>'s.
+;; In: DigitCount = as for <WriteDigits>; DecimalExponentLow = the power of ten; PowerOfTen = <GetPower>'s.
 .proc WritePlain
     SUB @PowerOfTen,@DecimalExponentLow
     ST @DecimalExponentLow,@PointCount
@@ -1520,7 +1545,8 @@ SignPatterns:
 
 ;; Writes <Fac>'s digits, two for each byte, with the point where <PointCount> counts down to 0.
 ;;
-;; In: DigitCount = how many, with two more; PointCount = the place of the point, with two more.
+;; In: DigitCount = how many, and one more; PointCount = how many before the point, and one more. A 0 before the first
+;; digit, when its pair is less than 10, counts in both.
 .proc WriteDigits
     DCLR @Fac+8
     ST Fac+1,@DigitCount+1
@@ -1588,7 +1614,7 @@ SignPatterns:
     CEQ '0',*TextPointer
     BS DropZeros
     INC @TextPointer
-    CZ @KeepsZeros
+    CZ @KeepsPoint
     BR WriteDigit::EndText
     ST @PointPointer,@TextPointer
     BR WriteDigit::EndText
@@ -2309,7 +2335,7 @@ ReverseCode:
     .dbyt $0261, $4000                      ; ori  R1, $4000
     .dbyt $D0EF, $FBFE                      ; movb @-$0402(R15), R3
     .dbyt $0205, $0008                      ; li   R5, 8
-    .dbyt $0914                             ; srl  R4, 1: a bit out of R3 on the left, into R4
+    .dbyt $0914                             ; srl  R4, 1: the next lines put R3's left bit into R4
     .dbyt $0A13                             ; sla  R3, 1
     .dbyt $1702                             ; jnc  over the ai
     .dbyt $0224, $8000                      ; ai   R4, $8000
@@ -2350,7 +2376,7 @@ MessageItem:
 
 ;; The routine for CS1 and CS2, which asks for the cassette recorder's keys and does what the PAB says.
 ;;
-;; In: NamePointer = the address after the name, in VDP RAM; FloatError = the name's length, in a word.
+;; In: NamePointer = the address after the name, in VDP RAM; DeviceNameLength.
 .proc CassetteDevice
     DST 22,@MotorBit                        ; CS1's motor, output 22
     BR Prepare
@@ -2362,7 +2388,7 @@ MessageItem:
     ST @SubroutineStack,@StackAtStart
 
     ; Back to the PAB, whose error is cleared
-    DSUB @FloatError,@NamePointer
+    DSUB @DeviceNameLength,@NamePointer
     AND $1F,RAM(PAB_FLAGS(NamePointer))
 
     Again:
@@ -2376,12 +2402,12 @@ MessageItem:
     BR OpenTape                             ; RESTORE
     BR LoadProgram                          ; LOAD
     BR SaveProgram                          ; SAVE
-    BR CloseTape                            ; DELETE
-    BR DeviceError                          ; SCRATCH RECORD
+    BR CloseTape                            ; DELETE, which only stops the recorder
+    BR IllegalOperation                     ; SCRATCH RECORD
     BR GetTapeStatus                        ; STATUS
 
-    ;; Ends with error 3, a device error.
-    DeviceError:
+    ;; Ends with error 3, an illegal operation.
+    IllegalOperation:
     OR $60,RAM(PAB_FLAGS(NamePointer))
 
     MotorOnAndReturn:
@@ -2397,8 +2423,8 @@ MessageItem:
     End:
     CALL MonitorEntries::Return
 
-    ;; Ends with error 6, a file error, after the recorder's STOP key.
-    FileError:
+    ;; Ends with error 6, a device error, after the recorder's STOP key.
+    DeviceError:
     OR $C0,RAM(PAB_FLAGS(NamePointer))
     CALL ShowMessage
     .byte PRESS_STOP
@@ -2423,9 +2449,9 @@ MessageItem:
     CLOG $15,@TapeFlags
     BS OpenOutput
     CEQ 23,@MotorBit+1
-    BS DeviceError
+    BS IllegalOperation
     CLOG $13,@TapeFlags
-    BR DeviceError
+    BR IllegalOperation
     CALL AskForRewind
     CALL ShowMessage
     .byte PRESS_PLAY
@@ -2433,7 +2459,7 @@ MessageItem:
 
     OpenOutput:
     CLOG 2,@TapeFlags
-    BS DeviceError
+    BS IllegalOperation
     CALL AskForRewind
     CALL ShowMessage
     .byte PRESS_RECORD
@@ -2448,25 +2474,25 @@ MessageItem:
     BR ClearLineAndReturn
 
     ReadRecord:
-    ST READ_TAPE,@MessageNumber
+    ST READ_TAPE,@TapeTransfer
     ST @TapeRecordLength,RAM(PAB_COUNT(NamePointer))
     BR Transfer
 
     WriteRecord:
-    ST WRITE_TAPE,@MessageNumber
+    ST WRITE_TAPE,@TapeTransfer
 
     Transfer:
     CLR @TapeLength
     ST RAM(PAB_RECORD_LENGTH(NamePointer)),@TapeLength+1
     CALL MotorOn
-    IO @TapeLength,@MessageNumber
-    BS FileError
+    IO @TapeLength,@TapeTransfer
+    BS DeviceError
     CALL MotorOff
     BR End
 
     LoadProgram:
     CEQ 23,@MotorBit+1
-    BS DeviceError
+    BS IllegalOperation
     CALL AskForRewind
     CALL AskForPlay
     .byte READING
@@ -2562,14 +2588,16 @@ MessageItem:
     B CloseTape
 .endproc
 
-;; Asks for the recorder's RECORD key, starts the motor, and shows the message whose number follows the CALL.
+;; Asks for the recorder's RECORD key, starts the motor, and goes on into <ShowMessage>, for the message whose number
+;; follows this CALL.
 .proc AskForRecord
     CALL ShowMessage
     .byte PRESS_RECORD
     BR AskForPlay::StartMotor
 .endproc
 
-;; Asks for the recorder's PLAY key, starts the motor, and shows the message whose number follows the CALL.
+;; Asks for the recorder's PLAY key, starts the motor, and goes on into <ShowMessage>, for the message whose number
+;; follows this CALL.
 .proc AskForPlay
     CALL ShowMessage
     .byte PRESS_PLAY
@@ -2579,8 +2607,9 @@ MessageItem:
     CALL MotorOn
 .endproc
 
-;; Scrolls the screen up two rows, and shows the message whose number follows the CALL on its last row but one, by the
-;; subprogram <MessageItem>. One about the recorder's keys ends with the unit's name, and most then ask for ENTER.
+;; Scrolls the screen up two rows, and shows a * and the message whose number follows the CALL on its last row, by the
+;; subprogram <MessageItem>. One about the recorder's keys ends with the unit's name, and most then ask for ENTER on a
+;; further row.
 .proc ShowMessage
     MOVE 22*SCREEN_COLUMNS,RAM(2*SCREEN_COLUMNS),RAM(0)
     FMT
@@ -2599,7 +2628,7 @@ MessageItem:
     ShowNumber:
     DST 23*SCREEN_COLUMNS+4,@MessagePlace
     ST TAPE_MESSAGE,@TapeOperation
-    DST 1,@FloatError
+    DST 1,@DeviceNameLength
     ST LIST_SUBPROGRAMS,@DsrListOffset
     DCLR @SearchPlace
     CALL MonitorEntries::CallGromDevice
@@ -2664,7 +2693,7 @@ MessageItem:
     ST @SubroutineStack,@SavedStack
     ST @StackAtStart,@SubroutineStack
     CEQ 'E',@KeyCode
-    BS CassetteDevice::FileError
+    BS CassetteDevice::DeviceError
     CEQ 'C',@KeyCode
     BS CassetteDevice::CheckTape
     CEQ 'R',@KeyCode
@@ -2699,7 +2728,7 @@ MessageItem:
 
 ;; Waits eleven seconds, for the start of the tape to pass.
 .proc PassLeader
-    CLR @MessageNumber
+    CLR @LeaderSeconds
 
     NextSecond:
     CLR @VdpTimer
@@ -2707,8 +2736,8 @@ MessageItem:
     Second:
     CGT 60,@VdpTimer
     BR Second
-    INC @MessageNumber
-    CGT 10,@MessageNumber
+    INC @LeaderSeconds
+    CGT 10,@LeaderSeconds
     BR NextSecond
     RTN
 .endproc

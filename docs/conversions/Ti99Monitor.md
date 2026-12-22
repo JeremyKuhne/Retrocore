@@ -6,7 +6,7 @@ in GPL. It assembles byte for byte to MAME's `ti99_4a` set's `994a_grom0.u500` (
 ## Sources and citations
 
 - **TIGPL**, the GPL Programmer's Guide ([Bibliography](../Bibliography.md)): the language, the header of a GROM and its
-  lists (appendix B), the peripheral access block and what the cassette does for each operation (appendix I), and I/O's
+  lists (appendix H), the peripheral access block and what the cassette does for each operation (appendix I), and I/O's
   operations (appendix F).
 - **TIEA81**, the Editor/Assembler manual: the routines that a program can call in this GROM (section 16.2.2), with their
   names, their arguments and the errors, and the scratchpad of 24.3.1.
@@ -34,6 +34,9 @@ The IDs are TIMON.
 - TIMON-5. The TMS 9900 code that turns around the bits of characters is in words with the instructions as comments, since
   it runs in the scratchpad and the source is GPL.
 - TIMON-6. The coefficients of the functions' polynomials stay as bytes in TI's format, a digit in base 100 each.
+
+- TIMON-7. The errors have the Editor/Assembler manual's meanings (section 18.2: 3 is an illegal operation, 6 a device
+  error). The GPL guide's appendix I numbers them differently.
 
 ## Open questions
 

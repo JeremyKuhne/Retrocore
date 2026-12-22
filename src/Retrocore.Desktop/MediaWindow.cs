@@ -198,6 +198,12 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
+    ///  Raised with an image's path once this window has written its file, as a machine's drive may hold the disk as it
+    ///  was before.
+    /// </summary>
+    internal event EventHandler<string>? ImageWritten;
+
+    /// <summary>
     ///  Gets the left pane, for the tour.
     /// </summary>
     internal MediaPane Left => _left;
@@ -607,7 +613,14 @@ internal sealed class MediaWindow : Window
         ShowPreview();
     }
 
-    private void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
+    /// <summary>
+    ///  Shows a notification at the bottom right.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <param name="icon"><c>error</c>, <c>warning</c> or <c>info</c>.</param>
+    /// <param name="actions">The notification's buttons, first the primary one; or none.</param>
+    internal void Notify(string message, string icon = "error", IReadOnlyList<(string Label, Action Act)>? actions = null) =>
+        Notification.Show(_notifications, message, icon, actions);
 
     // Opens a place in the pane given, or the one active as it is asked for, though another may be by the time it is
     // read. Of several asked for in turn, the last shows, and the others are tabs behind it.
@@ -876,6 +889,7 @@ internal sealed class MediaWindow : Window
         byte[] image = await Task.Run(write);
         ImageEdits.Replace(path, image);
         await Changed(path);
+        ImageWritten?.Invoke(this, path);
         if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder)
         {
             await _left.FolderChanged(folder);
@@ -1454,8 +1468,12 @@ internal sealed class MediaWindow : Window
 
     private static string Count(int files) => $"{files:N0} {(files == 1 ? "file" : "files")}";
 
-    // Writes an image, asking first when its file is another than was read. Gives whether it was written.
-    private async Task<bool> Save(ImageEdit edit)
+    /// <summary>
+    ///  Writes an image, asking first when its file is another than was read.
+    /// </summary>
+    /// <param name="edit">The image.</param>
+    /// <returns>Whether it was written.</returns>
+    internal async Task<bool> Save(ImageEdit edit)
     {
         bool saved = false;
         await Work(async () =>
@@ -1463,6 +1481,8 @@ internal sealed class MediaWindow : Window
             (ImageWrite write, string? note) = await Task.Run(() => edit.Save());
             if (write.Outcome == "conflict")
             {
+                // The question is in this window, though the main window may have asked for the save.
+                Activate();
                 string? answer = await Dialog.Ask(
                     _overlay,
                     write.Revision is null
@@ -1482,6 +1502,7 @@ internal sealed class MediaWindow : Window
 
             if (note is not null) { Notify(note, saved ? "info" : "error"); }
             await Changed(edit.Path);
+            if (saved) { ImageWritten?.Invoke(this, edit.Path); }
         });
 
         return saved;

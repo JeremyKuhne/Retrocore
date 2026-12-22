@@ -95,6 +95,7 @@ internal sealed record MachineFileStart(
         {
             file = MachineFile.Read(path);
             launch = file.Launch(folders, workspace, withRun: !project);
+            LaunchMedia.Place(launch, System.IO.Path.GetDirectoryName(path) ?? path, workspace);
             references = MediaReferences.For(path, folders, problems);
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)

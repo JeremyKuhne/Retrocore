@@ -1,0 +1,229 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media.Volumes;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  Chooses the machine a disk, tape, cartridge or program is for, for Open a Disk or Game: by its contents where they
+///  say, then by its extension.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The contents are a disk's file system, as <see cref="MediaRecognizer"/> reads it, and where a Commodore disk's
+///   first program loads, which is where each Commodore's BASIC starts (docs/C64.md, docs/C128.md, docs/Vic20.md and
+///   docs/Pet.md). An extension several makers' machines share, such as <c>.rom</c>, with contents that do not say, is
+///   for the person to choose.
+///  </para>
+/// </remarks>
+internal static class StartFile
+{
+    // A larger file's contents are not read to choose a machine: the largest hard disk made here is far smaller.
+    private const long Longest = 64 * 1024 * 1024;
+
+    // A 5.25-inch Apple disk of 35 tracks of 16 sectors.
+    private const int AppleFloppy = 35 * 16 * 256;
+
+    private static readonly string[] s_archives = ["zip", "gz", "7z", "rar", "lha", "lzh", "tar"];
+
+    /// <summary>
+    ///  Gets the machines that take a file by its extension, in the catalog's order.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>Each machine and what the file is to it; none when no machine takes it.</returns>
+    internal static IReadOnlyList<StartFileChoice> Choices(string path)
+    {
+        string extension = Extension(path);
+        return [.. MachineCatalog.Machines.SelectMany(machine => MachineCatalog.StartChoices(machine)
+            .Where(choice => choice.Formats.Contains(extension, StringComparer.OrdinalIgnoreCase))
+            .Select(choice => new StartFileChoice(machine, choice.Kind)))];
+    }
+
+    /// <summary>
+    ///  Gets the machine a file is most likely for.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The machine and what the file is to it, or null when it could as well be another's.</returns>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static StartFileChoice? Best(string path)
+    {
+        IReadOnlyList<StartFileChoice> choices = Choices(path);
+        if (choices.Count <= 1) { return choices.FirstOrDefault(); }
+        byte[] image = new FileInfo(path).Length <= Longest ? File.ReadAllBytes(path) : [];
+        string? machine = MachineFor(Extension(path), image);
+
+        // A program is a tape's before it is a cartridge's, which only its address could tell.
+        return choices.Where(choice => choice.Machine.Id == machine)
+            .OrderBy(choice => choice.Kind == StartKind.Cartridge && Extension(path) == "prg")
+            .FirstOrDefault();
+    }
+
+    /// <summary>
+    ///  Gets why no machine starts with a file.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The reason, or null when one does.</returns>
+    internal static string? Refusal(string path)
+    {
+        string file = Path.GetFileName(path);
+        string extension = Extension(path);
+        if (s_archives.Contains(extension))
+        {
+            return $"{file} is an archive. Extract it, then open the disk, tape or cartridge image inside it.";
+        }
+
+        return Choices(path).Count != 0
+            ? null
+            : extension.Length == 0
+                ? $"{file} has no extension, such as .d64 or .woz, to say what kind of image it is."
+                : $"No machine here starts with a .{extension} file, so {file} cannot be opened.";
+    }
+
+    /// <summary>
+    ///  Gets the launch configuration that starts a machine with a file.
+    /// </summary>
+    /// <param name="choice">The machine, and what the file is to it.</param>
+    /// <param name="path">The file.</param>
+    /// <returns>The configuration.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   An Atari starts a disk or a program without BASIC, as holding OPTION does, since a game that boots needs its
+    ///   memory; the machine's BASIC setting puts it back.
+    ///  </para>
+    /// </remarks>
+    internal static JsonObject Configuration(StartFileChoice choice, string path)
+    {
+        JsonObject configuration = MachineCatalog.Configuration(choice.Machine, choice.Kind, path);
+        if (choice.Machine.Configuration["machine"] == "atari800" && choice.Kind is StartKind.Disk or StartKind.Executable)
+        {
+            configuration["basicCartridge"] = "none";
+        }
+
+        return configuration;
+    }
+
+    /// <summary>
+    ///  Gets the command that loads what a machine starts with, on a machine that waits at its prompt for one.
+    /// </summary>
+    /// <param name="machine">The machine's launch name, such as <c>c64</c>.</param>
+    /// <param name="kind">What it starts with.</param>
+    /// <returns>The command, or null when the machine starts it by itself or its command depends on the file.</returns>
+    internal static string? LoadCommand(string machine, StartKind kind) => (machine, kind) switch
+    {
+        // The first program on the disk in device 8, at its own address; a PET's LOAD always uses the file's.
+        ("c64" or "c128" or "vic20", StartKind.Disk) => "LOAD\"*\",8,1",
+        ("pet", StartKind.Disk) => "LOAD\"*\",8",
+        ("c64" or "c128" or "vic20" or "pet", StartKind.Tape) => "LOAD",
+        _ => null,
+    };
+
+    private static string Extension(string path) => Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+
+    private static string? MachineFor(string extension, byte[] image)
+    {
+        switch (extension)
+        {
+            case "d64" or "g64" or "prg":
+                return Commodore(extension, image);
+            case "t64" or "tap":
+                return "c64";
+            case "crt":
+                return image.AsSpan().StartsWith("VIC20"u8) ? "vic20" : "c64";
+            case "d71" or "g71":
+                return "c128";
+            case "d67":
+                return "pet4032";
+            case "a0" or "b0" or "20" or "40" or "60" or "70":
+                return "vic20";
+            case "d13":
+                return "apple2-iie-enhanced";
+            case "woz":
+                // The INFO chunk's disk type, its second byte: 1 for 5.25 inches, 2 for 3.5 (the WOZ specification).
+                return image is { Length: > 21 } && image[21] == 2 ? "apple2gs" : "apple2-iie-enhanced";
+            case "2mg" or "hdv":
+                return "apple2gs";
+            case "jv1":
+                return "trs80-model1-level2";
+            case "atr" or "xfd" or "xex" or "car":
+                return "atari800xl";
+            case "cas":
+                return image.AsSpan().StartsWith("FUJI"u8) ? "atari800xl" : null;
+            case "ssd" or "dsd" or "uef":
+                return "bbcb";
+            case "ccc":
+                return "coco2";
+            case "dgn":
+                return "dragon64";
+            case "col":
+                return "colecovision";
+            case "ddp":
+                return "adam";
+            case "rpk":
+                return "ti99-4a";
+            case "pdd1" or "ba" or "co":
+                return "trs80-model100";
+            case "pdd2":
+                return "tandy102";
+            case "do" when image.Length != AppleFloppy:
+                return "trs80-model100";
+        }
+
+        // The sector images many makers' machines share, by the file system on them.
+        string system = Volumes(extension, image).FirstOrDefault()?.FileSystem ?? "";
+        bool floppy = image.Length <= AppleFloppy;
+        return system switch
+        {
+            "SOS" => "apple3",
+            "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => floppy ? "apple2-iie-enhanced" : "apple2gs",
+            "MFS" or "HFS" => "macplus",
+            "RS-DOS" => "coco2",
+            _ when system.StartsWith("CP/M (Altair", StringComparison.Ordinal) => "altair",
+            "CP/M (Kaypro II)" => "kaypro2",
+            "CP/M (Kaypro 4)" => "kaypro4",
+            _ when system.StartsWith("CP/M (TRS-80 Model 4", StringComparison.Ordinal) => "trs80-model4",
+            _ when system.StartsWith("TRSDOS 6", StringComparison.Ordinal) || system.StartsWith("LS-DOS", StringComparison.Ordinal) => "trs80-model4",
+            _ when system.StartsWith("LDOS", StringComparison.Ordinal) => "trs80-model3",
+            _ => (extension, image.Length) switch
+            {
+                // A game's disk often has no file system, but only Apple's 5.25-inch disks are this size.
+                ("dsk" or "do" or "po", AppleFloppy) => "apple2-iie-enhanced",
+                ("po", _) => "apple2gs",
+                ("dsk", 337_568 or 337_664) => "altair",
+                _ => null,
+            },
+        };
+    }
+
+    // Where the first program loads: BASIC's start on each Commodore, else a 64's, which has most of the software.
+    private static string Commodore(string extension, byte[] image)
+    {
+        long? address = extension == "prg"
+            ? image is [byte low, byte high, ..] ? low | (high << 8) : null
+            : Volumes(extension, image).SelectMany(volume => volume.List()).FirstOrDefault(file => file.Address is not null)?.Address;
+
+        return address switch
+        {
+            0x0401 => extension == "g64" || extension == "d64" ? "pet4032" : "pet2001-basic2",
+            0x1001 or 0x1201 => "vic20",
+            0x1C01 => "c128",
+            _ => "c64",
+        };
+    }
+
+    // A damaged image is refused by the machine it is put in, which says why.
+    private static IReadOnlyList<IMediaVolume> Volumes(string extension, byte[] image)
+    {
+        try
+        {
+            return [.. MediaRecognizer.Read(image, extension).SelectMany(reading => reading.Volumes)];
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or ArgumentException or NotSupportedException)
+        {
+            return [];
+        }
+    }
+}

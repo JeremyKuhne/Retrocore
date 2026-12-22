@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
 
-// The Machine Library: New Machine and Open Machine File, then the machine files the app can show, as the extension's
+// The Machine Library: Open a Disk or Game, New Machine and Open Machine File, then the machine files the app can show, as the extension's
 // Machines view lists them: Recent (the quick starts, not yet saved), Starred, and Saved (each data folder's), with
 // their stars and Save as Machine....
 internal sealed partial class MachinePane
@@ -33,11 +33,18 @@ internal sealed partial class MachinePane
     /// </summary>
     internal Control Library { get; }
 
-    // New Machine and Open Machine File at the top, as VS Code's empty Explorer has its buttons, over the sections.
+    // Open a Disk or Game, New Machine and Open Machine File at the top, as VS Code's empty Explorer has its buttons,
+    // over the sections.
     private ScrollViewer LibraryView()
     {
-        FlatButton create = FlatButton.Text("New Machine", primary: true, "Create a new machine");
+        FlatButton game = FlatButton.Text(
+            "Open a Disk or Game",
+            primary: true,
+            "Start a disk, tape, cartridge or program in the machine it is for. You can also drop the file on the window.");
+
+        FlatButton create = FlatButton.Text("New Machine", primary: false, "Create a new machine");
         FlatButton open = FlatButton.Text("Open Machine File", primary: false, $"Open a machine file ({MachineFile.Extension})");
+        game.Click += (_, _) => _ = OpenDiskOrGame();
         create.Click += (_, _) => _ = NewMachine();
         open.Click += (_, _) => _ = OpenMachineFile();
         _saved.SetActions([new("refresh", "Refresh", RefreshMachines)]);
@@ -49,7 +56,12 @@ internal sealed partial class MachinePane
             {
                 Children =
                 {
-                    new StackPanel { Spacing = 8, Margin = new Thickness(20, 4, 12, 12), Children = { create, open } },
+                    new StackPanel
+                    {
+                        Spacing = 8,
+                        Margin = new Thickness(20, 4, 12, 12),
+                        Children = { game, create, open },
+                    },
                     _recent,
                     _starredSection,
                     _saved,
@@ -203,6 +215,7 @@ internal sealed partial class MachinePane
             items.Add(new(Icon: null, "Save as Machine...", () => _ = SaveAsMachine(file, _session.Name)));
         }
 
+        items.Add(new(Icon: null, "Copy Disks into Its Folder...", () => _ = BringMedia(asked: true)));
         yield return items;
     }
 
@@ -284,10 +297,62 @@ internal sealed partial class MachinePane
         Try(() => moved = _session.SaveAsMachine(path, given.Trim()));
         if (moved is not null)
         {
-            _window.Notify($"Saved {given.Trim()} to {Path.GetDirectoryName(moved)}.", "info");
+            // Another machine than the one shown keeps its images where they are until it is shown.
+            bool shown = _session.MachineFile is { } file && DesktopMachines.PathComparer.Equals(file, Path.GetFullPath(moved));
+            bool brought = shown && await BringMedia(asked: false);
+            _window.Notify(
+                $"Saved {given.Trim()} to {Path.GetDirectoryName(moved)}.{(brought ? " Its disks are in that folder too, so you can copy or move it whole." : "")}",
+                "info");
         }
 
         RefreshMachines();
+    }
+
+    // Offers to copy the images the machine shown uses from elsewhere into its own folder, so the folder is all of it.
+    // Whether they are all there now. Asked for by the person, it says when there is nothing to copy or no way to.
+    private async Task<bool> BringMedia(bool asked)
+    {
+        if (asked && _session.Running)
+        {
+            _window.Notify($"Stop {_session.Name} before copying its disks into its folder.", "info");
+            return false;
+        }
+
+        MachineHost host = _session.Host;
+        IReadOnlyList<string> outside = _session.OutsideMedia();
+        if (outside.Count == 0)
+        {
+            if (asked) { _window.Notify($"{_session.Name} uses no disks outside its folder.", "info"); }
+            return false;
+        }
+
+        string files = string.Join(", ", outside.Select(Path.GetFileName));
+        bool one = outside.Count == 1;
+        string? answer = await _window.Ask(
+            $"{_session.Name} uses {files} from {(one ? "another folder" : "other folders")}. Copy {(one ? "it" : "them")} into the machine's folder, so you can move or share it whole? The {(one ? "original stays as it is" : "originals stay as they are")}, and the machine uses {(one ? "the copy" : "the copies")}.",
+            ["Copy into Folder", "Leave Where They Are"]);
+
+        if (answer != "Copy into Folder") { return false; }
+        if (!ReferenceEquals(host, _session.Host) || _session.Running)
+        {
+            _window.Notify("The machine changed while you were asked, so nothing was copied.", "warning");
+            return false;
+        }
+
+        IReadOnlyList<string>? left = null;
+        Try(() => left = _session.BringMedia());
+        if (left is null) { return false; }
+        if (left.Count != 0)
+        {
+            _window.Notify(
+                $"{string.Join(", ", left.Select(Path.GetFileName))} could not be copied with {(left.Count == 1 ? "its" : "their")} unsaved changes whole, so the machine still uses {(left.Count == 1 ? "it" : "them")} where {(left.Count == 1 ? "it is" : "they are")}. Save As from its drive picks a format that keeps them.",
+                "warning");
+
+            return false;
+        }
+
+        if (asked) { _window.Notify($"Copied {files} into {Path.GetDirectoryName(_session.MachineFile)}.", "info"); }
+        return true;
     }
 
     // A data folder as people read it: its own name, or the whole path for a drive's root.

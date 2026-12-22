@@ -102,7 +102,7 @@ internal sealed class ScreenView : Control
             Array.Clear(_latched);
             _heldKeys.Clear();
 
-            // Keypad keys held as another machine came in are not sent again: their keyup may not be a 64's.
+            // Joystick keys held as another machine came in are not sent again: their keyup may not be a 64's.
             _stickKeys.Clear();
             _mouseDown = false;
             _buttonsDown = 0;
@@ -611,7 +611,7 @@ internal sealed class ScreenView : Control
 
         _heldKeys.ReleaseAll();
 
-        // A key let go while the screen lacks the keyboard never says so, so a held Apple key or the keypad's joystick
+        // A key let go while the screen lacks the keyboard never says so, so a held Apple key or the joystick
         // lets go here.
         for (int button = 0; button < 2; button++)
         {
@@ -634,8 +634,8 @@ internal sealed class ScreenView : Control
     }
 
     /// <summary>
-    ///  Gets or sets the 64's, the Atari's or the TI's port the numeric keypad drives as a joystick, 1 or 2, or 0 for
-    ///  none. Changing it lets go of the old port's switches.
+    ///  Gets or sets the 64's, the Atari's or the TI's port the arrow keys and numeric keypad drive as a joystick, 1 or 2,
+    ///  or 0 for none, which leaves the arrows to the cursor. Changing it lets go of the old port's switches.
     /// </summary>
     internal int JoystickPort
     {
@@ -648,8 +648,8 @@ internal sealed class ScreenView : Control
         }
     }
 
-    // The keypad's keys and what each pushes, by physical key so Num Lock does not matter: 8, 2, 4 and 6 a direction,
-    // 7, 9, 1 and 3 two, and 0, 5 or the keypad's Enter fire.
+    // The joystick's keys and what each pushes, by physical key so Num Lock does not matter: the arrows a direction and
+    // Ctrl fire, and on the keypad 8, 2, 4 and 6 a direction, 7, 9, 1 and 3 two, and 0, 5 or its Enter fire.
     private static readonly Dictionary<PhysicalKey, CommodoreJoystick> s_stick = new()
     {
         [PhysicalKey.NumPad8] = CommodoreJoystick.Up,
@@ -662,8 +662,21 @@ internal sealed class ScreenView : Control
         [PhysicalKey.NumPad3] = CommodoreJoystick.Down | CommodoreJoystick.Right,
         [PhysicalKey.NumPad0] = CommodoreJoystick.Fire,
         [PhysicalKey.NumPad5] = CommodoreJoystick.Fire,
-        [PhysicalKey.NumPadEnter] = CommodoreJoystick.Fire
+        [PhysicalKey.NumPadEnter] = CommodoreJoystick.Fire,
+        [PhysicalKey.ArrowUp] = CommodoreJoystick.Up,
+        [PhysicalKey.ArrowDown] = CommodoreJoystick.Down,
+        [PhysicalKey.ArrowLeft] = CommodoreJoystick.Left,
+        [PhysicalKey.ArrowRight] = CommodoreJoystick.Right,
+        [PhysicalKey.ControlLeft] = CommodoreJoystick.Fire,
+        [PhysicalKey.ControlRight] = CommodoreJoystick.Fire
     };
+
+    /// <summary>
+    ///  Gets whether a key is the joystick's now, rather than typed.
+    /// </summary>
+    /// <param name="key">The physical key.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool IsStickKey(PhysicalKey key) => _joystickPort != 0 && _host.HasKeyJoystick && s_stick.ContainsKey(key);
 
     // The ColecoVision's first controller: the arrows its joystick, Space or Z the left fire button and X the right,
     // by retro/joystick's names; its keypad's digits, * and # are typed.
@@ -681,12 +694,12 @@ internal sealed class ScreenView : Control
     private int _joystickPort;
     private readonly HashSet<PhysicalKey> _stickKeys = [];
 
-    // Whether a key is the keypad's joystick, or the ColecoVision's controller, now, and the keys held then push the
+    // Whether a key is the joystick's, or the ColecoVision's controller, now, and the keys held then push the
     // port's stick.
     private bool StickKey(KeyEventArgs e, bool down)
     {
         bool coleco = _host.KeyMapName == "colecovision" && s_coleco.ContainsKey(e.PhysicalKey);
-        if (!coleco && (_joystickPort == 0 || !_host.HasKeypadJoystick || !s_stick.ContainsKey(e.PhysicalKey)))
+        if (!coleco && !IsStickKey(e.PhysicalKey))
         {
             return false;
         }

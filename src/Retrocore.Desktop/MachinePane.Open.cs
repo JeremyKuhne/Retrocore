@@ -1,0 +1,255 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Avalonia.Platform.Storage;
+using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Desktop;
+
+// Open a Disk or Game: a file on its own, chosen or dropped on the window, starts in the machine it is for, with the
+// command that loads it typed.
+internal sealed partial class MachinePane
+{
+    // The load command being typed into a machine, until it is done, the person types or the machine is replaced.
+    private (MachineHost Host, LoadTyping Typing)? _loading;
+
+    // The file last opened, and the machine file it opened in, so a restart can load it again.
+    private (string Machine, string Path, string? Command)? _opened;
+
+    /// <summary>
+    ///  Asks for a disk, tape, cartridge or program, and opens it.
+    /// </summary>
+    /// <returns>A task that completes once it is done or refused.</returns>
+    internal async Task OpenDiskOrGame()
+    {
+        string[] formats = [.. MachineCatalog.Machines.SelectMany(MachineCatalog.StartChoices).SelectMany(choice => choice.Formats).Distinct().Order()];
+        IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Open a Disk or Game",
+            AllowMultiple = false,
+            FileTypeFilter = [.. Filters("Disks, tapes, cartridges and programs", formats), FilePickerFileTypes.All],
+        });
+
+        if (files.Count == 0) { return; }
+        if (files[0].TryGetLocalPath() is not { } local)
+        {
+            _window.Notify($"Cannot open {files[0].Name}: only local files are supported.");
+            return;
+        }
+
+        await OpenFile(local);
+    }
+
+    /// <summary>
+    ///  Opens a file: a machine file is shown, and a disk, tape, cartridge or program starts in the machine it is most
+    ///  likely for, which is asked when it could as well be another's.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>A task that completes once it is done or refused.</returns>
+    internal async Task OpenFile(string path)
+    {
+        if (path.EndsWith(MachineFile.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            await ShowFromLibrary(path);
+            return;
+        }
+
+        if (Directory.Exists(path))
+        {
+            _window.Notify($"{Path.GetFileName(path)} is a folder. Open a disk, tape or cartridge image in it.");
+            return;
+        }
+
+        if (StartFile.Refusal(path) is { } refusal)
+        {
+            _window.Notify(refusal);
+            return;
+        }
+
+        StartFileChoice? choice = null;
+        try
+        {
+            choice = StartFile.Best(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _window.Notify($"Cannot open {Path.GetFileName(path)}: {exception.Message}");
+            return;
+        }
+
+        choice ??= await PickMachine(path);
+        if (choice is not null) { await OpenIn(choice, path); }
+    }
+
+    // Asks which of the machines that take a file it is for.
+    private async Task<StartFileChoice?> PickMachine(string path)
+    {
+        IReadOnlyList<StartFileChoice> choices = StartFile.Choices(path);
+        QuickPickItem<StartFileChoice>? picked = await _window.Pick(
+            [.. choices.Select(choice => new QuickPickItem<StartFileChoice>
+            {
+                Label = choice.Machine.Label,
+                Description = choice.Kind switch
+                {
+                    StartKind.Disk => "as a disk",
+                    StartKind.Tape => "as a tape",
+                    StartKind.Cartridge => "as a cartridge",
+                    _ => "as a program",
+                },
+                Detail = choice.Machine.Detail,
+                Value = choice,
+            })],
+            $"Open {Path.GetFileName(path)}",
+            "Select the machine it is for");
+
+        return picked?.Value;
+    }
+
+    private async Task OpenIn(StartFileChoice choice, string path)
+    {
+        if (!await SavedForMachine(path)) { return; }
+        JsonObject? configuration = null;
+        Try(() => configuration = StartFile.Configuration(choice, path));
+        if (configuration is null) { return; }
+        bool started = false;
+        await Release("starting another machine", () =>
+        {
+            _session.Switch(configuration);
+            _session.Start();
+            started = true;
+        }, keeping: _session.KeepsMachines);
+
+        if (!started) { return; }
+        MachineHost host = _session.Host;
+        string? command = StartFile.LoadCommand(choice.Machine.Configuration["machine"], choice.Kind);
+        _opened = _session.MachineFile is { } machine ? (machine, path, command) : null;
+        if (command is not null) { _loading = (host, new LoadTyping(command)); }
+        int port = _window.UseJoystick();
+        _window.ShowScreen();
+
+        List<string> said = [$"Opened {Path.GetFileName(path)} in {choice.Machine.Label}."];
+        if (command is not null) { said.Add($"Typing {command} for you; typing yourself stops it."); }
+        if (port != 0)
+        {
+            said.Add($"The arrow keys and Ctrl are the joystick in port {port}; Joystick in the status bar changes that.");
+        }
+
+        List<(string, Action)> actions = [];
+        if (StartFile.Choices(path).Count > 1)
+        {
+            actions.Add(("Use Another Machine...", () => _ = OpenInAnother(path)));
+        }
+
+        _window.Notify(string.Join(" ", said), "info", actions);
+    }
+
+    private async Task OpenInAnother(string path)
+    {
+        if (await PickMachine(path) is { } choice) { await OpenIn(choice, path); }
+    }
+
+    /// <summary>
+    ///  Types the load command of a file opened, when the machine is ready for it.
+    /// </summary>
+    internal void TypeLoad()
+    {
+        if (_loading is not { } loading) { return; }
+        if (!ReferenceEquals(loading.Host, _session.Host) || !loading.Host.Running || loading.Host.Stopped is not null)
+        {
+            _loading = null;
+            return;
+        }
+
+        if (loading.Typing.Next(loading.Host.ScreenText()) is { } text) { loading.Host.Type(text); }
+        if (loading.Typing.Done) { _loading = null; }
+    }
+
+    /// <summary>
+    ///  Stops typing a load command, as the person types.
+    /// </summary>
+    internal void StopTyping() => _loading = null;
+
+    /// <summary>
+    ///  Gets the other video standard the machine shown can have.
+    /// </summary>
+    /// <returns>The setting, its value now and the other one; or null for a machine with one standard.</returns>
+    internal (MachineChoice Choice, ChoiceValue Now, ChoiceValue Other)? OtherVideo()
+    {
+        if (_session.CatalogMachine?.Choices.FirstOrDefault(choice => choice.Option == "video") is not { } video)
+        {
+            return null;
+        }
+
+        object now = MachineCatalog.Value(video, _session.Configuration);
+        return video.Values.FirstOrDefault(value => Equals(value.Value, now)) is { } is_
+            && video.Values.FirstOrDefault(value => !Equals(value.Value, now)) is { } other
+                ? (video, is_, other)
+                : null;
+    }
+
+    /// <summary>
+    ///  Restarts the machine with its other video standard, and loads the file it was opened with again when its disk is
+    ///  still in the drive.
+    /// </summary>
+    /// <returns>A task that completes once it is done or refused.</returns>
+    internal async Task RestartWithOtherVideo()
+    {
+        if (OtherVideo() is not { } video) { return; }
+        bool started = false;
+        await Release("restarting", () =>
+        {
+            _session.Stop();
+            _session.SetSetting(video.Choice, video.Other.Value);
+            _session.Start();
+            started = true;
+        }, keeping: true);
+
+        if (!started) { return; }
+        MachineHost host = _session.Host;
+        _window.UseJoystick();
+        _window.ShowScreen();
+        if (_opened is not { Command: { } command } opened
+            || _session.MachineFile is not { } machine
+            || !DesktopMachines.PathComparer.Equals(machine, opened.Machine))
+        {
+            return;
+        }
+
+        if (DrivesWith(host, opened.Path).Any())
+        {
+            _loading = (host, new LoadTyping(command));
+        }
+        else
+        {
+            _window.Notify(
+                $"Restarted as {video.Other.Label}. {Path.GetFileName(opened.Path)}, which it started with, is not in the drive now.",
+                "info",
+                [("Start From It", () => _ = PutBack(host, opened.Path, command))]);
+        }
+    }
+
+    // Puts the file a machine was opened with back in the drive that has another of its disks, and loads it.
+    private async Task PutBack(MachineHost host, string path, string command)
+    {
+        string format = Path.GetExtension(path).TrimStart('.');
+        if (!ReferenceEquals(host, _session.Host)
+            || host.DeviceStates().FirstOrDefault(drive => drive.Kind != DeviceKind.Cartridge
+                && drive.Can(MediaOperations.Insert)
+                && InsertFormats(drive).Contains(format, StringComparer.OrdinalIgnoreCase)) is not { } drive)
+        {
+            _window.Notify($"The machine changed since, so {Path.GetFileName(path)} was not put in.", "info");
+            return;
+        }
+
+        if (!await SavedForMachine(path)) { return; }
+        await Send(args => _session.Device(drive.Id, "insert", args), new JsonObject { ["path"] = path });
+        if (ReferenceEquals(host, _session.Host) && DrivesWith(host, path).Any())
+        {
+            _loading = (host, new LoadTyping(command));
+            _window.ShowScreen();
+        }
+    }
+}

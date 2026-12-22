@@ -274,10 +274,10 @@ internal static class MachineCatalog
         new("SIO", "sio", "Commands answered at once, at the bus's speed"),
     ], "atari810");
 
-    // Paddles need a game controller's sticks, which the desktop app does not read.
+    // Paddles are not offered, as only a game controller's sticks turn them.
     private static readonly MachineChoice s_atariControllers = new("controllerType", "Controllers",
     [
-        new("Joysticks", "joystick", "The numeric keypad is a joystick, in port 1 or 2"),
+        new("Joysticks", "joystick", "Game controllers, or the arrow keys or numeric keypad in port 1 or 2"),
         new("Light pen", "lightPen", "The pointer over the picture is the pen, in port 1"),
     ], "joystick");
 
@@ -972,7 +972,7 @@ internal static class MachineCatalog
         JsonObject without = OffMachine.WithoutGoneImages(configuration, gone, []);
 
         // What that keeps, an executable, or a disk image for a card the launch names itself, goes too.
-        foreach (string option in s_startOptions.Where(option => GonePath(without[option], option == "tpdd") is not null))
+        foreach (string option in LaunchMedia.StartOptions.Where(option => GonePath(without[option], option == "tpdd") is not null))
         {
             if (ReferenceEquals(without, configuration)) { without = (JsonObject)configuration.DeepClone(); }
             without.Remove(option);
@@ -984,19 +984,16 @@ internal static class MachineCatalog
         return without;
     }
 
-    // The launch options that name one start file each.
-    private static readonly string[] s_startOptions = ["diskImage", "cassette", "cassette1", "cassette2", "tpdd", "dataPack1", "dataPack2", "cartridge", "executable"];
-
     // The full paths of the start files a configuration names that are not there.
     private static List<string> GoneMedia(JsonObject configuration)
     {
         List<string> gone = [];
-        foreach (string option in s_startOptions)
+        foreach (string option in LaunchMedia.StartOptions)
         {
             if (GonePath(configuration[option], option == "tpdd") is { } path) { gone.Add(path); }
         }
 
-        foreach (string option in (string[])["disks", "hardDisks"])
+        foreach (string option in LaunchMedia.StartLists)
         {
             if (configuration[option] is not JsonArray disks) { continue; }
             foreach (JsonNode? disk in disks)

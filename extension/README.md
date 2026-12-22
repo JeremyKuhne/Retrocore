@@ -149,7 +149,7 @@ press its keys, and Ctrl with a letter its CTRL, but for Ctrl+M, which is ENTER.
 ERASE, REDO, PROC'D and BACK too. QUIT, which resets the console, has none. The panel's **Joystick** button makes the
 numeric keypad joystick 1, then joystick 2, then off: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the
 keypad's Enter fire. The first game controller is joystick 1 too and a second joystick 2, unless `controllers` is
-false: the left stick or d-pad, with A, B, X or Y to fire. Its call stack follows `BL` to the `B` that
+false: the left stick or d-pad, with A, B, X or Y to fire. The machine's call stack follows `BL` to the `B` that
 returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each

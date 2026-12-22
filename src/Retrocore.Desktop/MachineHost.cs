@@ -747,6 +747,31 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Reads the disk in a drive as an image, with what the machine has written to it. The machine waits only while the
+    ///  disk is copied, not while the image is made.
+    /// </summary>
+    /// <param name="id">The drive's id.</param>
+    /// <param name="again">Reads the drive again, from the machine that is on then.</param>
+    /// <returns>The image.</returns>
+    /// <exception cref="InvalidDataException">The drive is empty, or no image format it has holds the disk.</exception>
+    internal MediaImage DiskImage(string id, Func<MediaImage> again)
+    {
+        string name = id;
+        Func<(byte[] Bytes, string Extension)?>? make;
+        using (Gate())
+        {
+            IDevice? device = _target.Devices.Installed.FirstOrDefault(each => each.Id == id);
+            name = device?.Info.Name ?? name;
+            make = device is null ? null : MediaActions.ImageOf(device);
+        }
+
+        if (make is null) { throw new InvalidDataException($"{name} is empty."); }
+        return make() is { } image
+            ? new($"{Name}: {name}", path: null, image.Bytes, image.Extension, again)
+            : throw new InvalidDataException($"{name}'s disk fits no image format that Retrocore can read.");
+    }
+
+    /// <summary>
     ///  Gets whether the machine keeps its changed disks and tapes past stopping and closing, in its recovery journal:
     ///  it has one, and the journal's last commit went through, so Stop, Restart and closing need not ask about them.
     /// </summary>

@@ -1,0 +1,13 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  What a place in the media window holds, as it was read.
+/// </summary>
+/// <param name="Items">Its rows, in the place's own order.</param>
+/// <param name="Summary">What it is and its room, for the line under the list.</param>
+/// <param name="Problems">What of it did not read.</param>
+internal sealed record MediaListing(IReadOnlyList<MediaItem> Items, string Summary, IReadOnlyList<string> Problems);

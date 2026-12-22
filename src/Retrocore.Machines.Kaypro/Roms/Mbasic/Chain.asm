@@ -132,7 +132,7 @@ FNDWN3:
     INC HL
     LD H,[HL]
     LD L,A
-    CALL DCOMPR
+    CALL CompareHlDe
     POP HL
     LD BC,$0006                     ; the rest of a WHILE entry
     RET Z                           ; this WEND's
@@ -154,16 +154,16 @@ WEERR:
 ;; Errors: Out of memory if the stack has no room for the parameters
 ST_CALL:
     LD A,$80
-    LD [SUBFLG],A                   ; PTRGET: no array, and no new variable
-    CALL PTRGET                     ; DE = the variable
+    LD [SUBFLG],A                   ; FindVariable: no array, and no new variable
+    CALL FindVariable               ; DE = the variable
     PUSH HL
     EX DE,HL
     CALL TestValueType
     CALL VMOVFM                     ; FAC = the variable's value
-    CALL FRQINT                     ; HL = the routine's address
+    CALL ConvertToAddress           ; HL = the routine's address
     LD [TEMPA],HL                   ; kept for CALLS_3
     LD C,$20                        ; room for 32 words
-    CALL GETSTK
+    CALL CheckStackRoom
     POP DE                          ; DE = the text
     LD HL,$FFC0                     ; 64 bytes for the parameters' addresses
     ADD HL,SP
@@ -174,7 +174,7 @@ ST_CALL:
     CALL CHRGTR
     LD [TEMP],HL                    ; the text to continue at, if there are none
     JP Z,CALLS_3                    ; no parameters
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte '('
 
 ;; Stores the next parameter's address in the parameter block.
@@ -182,7 +182,7 @@ ST_CALL:
 CALLS_1:
     PUSH BC
     PUSH DE
-    CALL PTRGET                     ; DE = the parameter's value
+    CALL FindVariable               ; DE = the parameter's value
     EX [SP],HL                      ; HL = the block's next word
     LD [HL],E
     INC HL
@@ -200,7 +200,7 @@ CALLS_1:
 
 ;; Loads the first three parameters' addresses into HL, DE and BC, or points BC at the third and the rest.
 CALLS_2:
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ')'
     LD [TEMP],HL                    ; the text to continue at
     LD A,$21
@@ -270,13 +270,13 @@ NTCHNM:
     DEC HL
     CALL CHRGTR
     JP Z,NTCHAL                     ; nothing more
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     CP $2C
     JP Z,NTLINF                     ; no line number
     CALL EvaluateExpression
     PUSH HL
-    CALL FRQINT                     ; HL = the line number
+    CALL ConvertToAddress           ; HL = the line number
     LD [CHNLIN],HL
     POP HL
     DEC HL
@@ -285,19 +285,19 @@ NTCHNM:
 
 ;; Reads CHAIN's ALL and DELETE options.
 NTLINF:
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     LD DE,$00AA                     ; the DELETE token
     CP E
     JP Z,CHMWDL
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte 'A'
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte 'L'
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte 'L'
     JP Z,DNCMDA                     ; ALL: keep every variable
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     CP E
     JP NZ,SNERR                     ; only DELETE may follow ALL
@@ -311,7 +311,7 @@ CHMWDL:
     CALL CHRGTR
     CALL SCNLIN                     ; BC = the first line, the stack = the last's number
     PUSH BC
-    CALL DEPTR                      ; line pointers back to numbers
+    CALL RestoreLineNumbers         ; line pointers back to numbers
     POP BC
     POP DE                          ; DE = the last line's number
     PUSH BC
@@ -324,7 +324,7 @@ CHMWDL:
     LD E,L
     LD [CMEPTR],HL                  ; the line after the range
     POP HL
-    CALL DCOMPR                     ; the start must come before the end
+    CALL CompareHlDe                ; the start must come before the end
 
 ;; Gives an Illegal function call error for a bad DELETE range, else goes on.
 CHNFCG:
@@ -381,14 +381,14 @@ DOCOMM:
 NXTCOM:
     PUSH HL
     LD A,$01
-    LD [SUBFLG],A                   ; PTRGTN: look for an array
-    CALL PTRGTN                     ; zero = set if the array exists
+    LD [SUBFLG],A                   ; FindExistingVariable: look for an array
+    CALL FindExistingVariable       ; zero = set if the array exists
     JP Z,FNDAAY
     LD A,B
     OR $80                          ; marked already?
     LD B,A
     XOR A
-    CALL ERSFIN                     ; search the arrays for the marked name
+    CALL FindArrayToErase           ; search the arrays for the marked name
     LD A,$00
     LD [SUBFLG],A
     JP NZ,NTFN2T
@@ -407,7 +407,7 @@ NTFN2T:
 ;; Looks the name up as a simple variable, marked or not, and marks it.
 SCNSMP:
     POP HL                          ; the name again
-    CALL PTRGTN                     ; DE = the variable, or 0
+    CALL FindExistingVariable       ; DE = the variable, or 0
     LD A,D
     OR E
     JP NZ,COMFNS
@@ -416,11 +416,11 @@ SCNSMP:
     LD B,A
     LD DE,COMPT2
     PUSH DE
-    LD DE,PTRGTR                    ; NOARYS returns through PTRGTR to COMPT2
+    LD DE,FindExistingVariable::AfterSearch ; FindSimpleVariable returns through it to COMPT2
     PUSH DE
     LD A,[VALTYP]
     LD D,A
-    JP NOARYS                       ; search the simple variables
+    JP FindSimpleVariable           ; search the simple variables
 
 ;; Gives an Illegal function call error for a COMMON variable that does not exist, else marks it.
 ;; In:    DE = the variable's value, or 0
@@ -475,13 +475,13 @@ BCKUCM:
 ;; Skips the parentheses after a COMMON array's name.
 COMADY:
     CALL CHRGTR
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ')'
     JP Z,AFTCOM
 
 ;; Checks for the comma before the next COMMON variable.
 CHKCST:
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     JP NXTCOM
 
@@ -496,7 +496,7 @@ CLPFIN:
 
 ;; Checks the next simple variable, deleting it unless it is marked.
 CLPSLP:
-    CALL DCOMPR
+    CALL CompareHlDe
     JP Z,DNCMDS                     ; the end of the simple variables
     PUSH HL
     LD C,[HL]                       ; C = the type, the value's length
@@ -508,7 +508,7 @@ CLPSLP:
     AND $7F                         ; clear it
     LD [HL],A
     INC HL
-    CALL IADAHL                     ; skip the rest of the name
+    CALL SkipCountedName            ; skip the rest of the name
     LD B,$00
     ADD HL,BC                       ; HL = the next variable
     POP AF
@@ -532,7 +532,7 @@ VARDLS:
 
 ;; Moves the bytes from DE up to STREND down to BC.
 DLSVLP:
-    CALL DCOMPR
+    CALL CompareHlDe
     LD A,[DE]
     LD [BC],A
     INC DE
@@ -559,7 +559,7 @@ DNCMDS:
 
 ;; Checks the next array, deleting it unless it is marked.
 CLPAKP:
-    CALL DCOMPR
+    CALL CompareHlDe
     JP Z,DNCMDA                     ; the end of the arrays
     PUSH HL
     INC HL
@@ -570,7 +570,7 @@ CLPAKP:
     AND $7F                         ; clear it
     LD [HL],A
     INC HL
-    CALL IADAHL                     ; skip the rest of the name
+    CALL SkipCountedName            ; skip the rest of the name
     LD C,[HL]                       ; BC = the array's length
     INC HL
     LD B,[HL]
@@ -594,14 +594,14 @@ CSVAR:
     EX DE,HL
     LD HL,[ARYTAB]
     EX DE,HL
-    CALL DCOMPR
+    CALL CompareHlDe
     JP Z,CAYVAR                     ; on to the arrays
     LD A,[HL]                       ; the type
     INC HL
     INC HL
     INC HL
     PUSH AF
-    CALL IADAHL                     ; skip the rest of the name
+    CALL SkipCountedName            ; skip the rest of the name
     POP AF
     CP $03                          ; a string?
     JP NZ,CSKPVA
@@ -624,14 +624,14 @@ CAYVAR:
     EX DE,HL
     LD HL,[STREND]
     EX DE,HL
-    CALL DCOMPR
+    CALL CompareHlDe
     JP Z,DNCCLS                     ; all done
     LD A,[HL]                       ; the type
     INC HL
     INC HL
     PUSH AF
     INC HL
-    CALL IADAHL                     ; skip the rest of the name
+    CALL SkipCountedName            ; skip the rest of the name
     LD C,[HL]                       ; BC = the array's length
     INC HL
     LD B,[HL]
@@ -654,7 +654,7 @@ CAYSTR:
     EX DE,HL
     LD HL,[TEMP3]
     EX DE,HL
-    CALL DCOMPR
+    CALL CompareHlDe
     JP Z,CAYVAR
     LD BC,CAYSTR                    ; come back for the next element
     PUSH BC
@@ -676,12 +676,12 @@ CDVARS:
     RET Z                           ; an empty string
     PUSH HL
     LD HL,[VARTAB]
-    CALL DCOMPR
+    CALL CompareHlDe
     POP HL
     RET C                           ; in string space
     PUSH HL
     LD HL,[TXTTAB]
-    CALL DCOMPR
+    CALL CompareHlDe
     POP HL
     RET NC                          ; in a buffer
     PUSH HL
@@ -689,7 +689,7 @@ CDVARS:
     DEC HL
     DEC HL
     PUSH HL
-    CALL STRCPY                     ; copy the string into DSCTMP
+    CALL CopyString                 ; copy the string into DSCTMP
     POP HL
     LD B,$03
     CALL MOVE1                      ; the new descriptor over the old
@@ -698,7 +698,7 @@ CDVARS:
 
 ;; Moves the variables up into the top of string space, deletes the DELETE range, and loads the new program.
 DNCCLS:
-    CALL GARBA2                     ; collect the unused strings
+    CALL CollectGarbage             ; collect the unused strings
     LD HL,[STREND]
     LD B,H
     LD C,L                          ; BC = the end of the variables
@@ -715,7 +715,7 @@ DNCCLS:
     LD [TEMP9],HL                   ; kept for CHNRET
     LD HL,[FRETOP]
     LD [SAVFRE],HL                  ; FRETOP, restored by CHNRET
-    CALL BLTUC                      ; move the variables up below FRETOP
+    CALL CopyBlockUp                ; move the variables up below FRETOP
     LD H,B
     LD L,C
     DEC HL
@@ -727,7 +727,7 @@ DNCCLS:
     LD B,H
     LD C,L
     LD HL,[CMEPTR]
-    CALL DEL                        ; delete the range
+    CALL RemoveText                 ; delete the range
     LD [ARYTAB],HL                  ; no variables, in case loading fails
     LD [STREND],HL
     CALL LINKER                     ; link the lines again
@@ -765,7 +765,7 @@ CHNRET:
 
 ;; Moves the variables down, from DE up to HL, to BC.
 MVBKVR:
-    CALL DCOMPR
+    CALL CompareHlDe
     LD A,[DE]
     LD [BC],A
     INC DE
@@ -812,7 +812,7 @@ WRTMLP:
     CALL TestValueType              ; zero = set for a string
     JP Z,WRTSTR
     CALL FOUT                       ; the number as text
-    CALL STRLIT                     ; and as a string
+    CALL ScanString                 ; and as a string
     LD HL,[FACLO]                   ; its descriptor
     INC HL
     LD E,[HL]                       ; DE = its text
@@ -830,7 +830,7 @@ WRTMLP:
 
 ;; Prints the number.
 WRTNEG:
-    CALL STRPRT
+    CALL PrintStringValue
 
 ;; Goes on after a value: the end of the statement, or a comma or semicolon and the next value.
 NXTWRV:
@@ -840,7 +840,7 @@ NXTWRV:
     JP Z,WRTFIN
     CP $3B                          ; a semicolon?
     JP Z,WASEMI
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     DEC HL                          ; for the CHRGTR that follows
 
@@ -848,16 +848,16 @@ NXTWRV:
 WASEMI:
     CALL CHRGTR
     LD A,$2C
-    CALL OUTDO
+    CALL PrintCharacter
     JP WRTMLP
 
 ;; Prints a string value in quotes.
 WRTSTR:
     LD A,$22
-    CALL OUTDO
-    CALL STRPRT
+    CALL PrintCharacter
+    CALL PrintStringValue
     LD A,$22
-    CALL OUTDO
+    CALL PrintCharacter
     JP NXTWRV
 
 ;; Ends WRITE with a new line, first filling the rest of a random file's record with spaces.
@@ -884,7 +884,7 @@ WRTFIN:
 ;; Prints HL spaces.
 NXTWSP:
     LD A,$20
-    CALL OUTDO
+    CALL PrintCharacter
     DEC HL
     LD A,H
     OR L
@@ -893,7 +893,7 @@ NXTWSP:
 ;; Prints the new line and sends output back to the console.
 NTRNDW:
     POP HL
-    CALL CRDO
+    CALL PrintNewLine
     JP FINPRT
 
 ;; Reads a #file number, if there is one, for a statement that reads a sequential file, and points PTRFIL at it.
@@ -921,7 +921,7 @@ FILGET:
 
 ;; Checks for the comma after the file number and sets PTRFIL.
 GDFILM:
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
 
 ;; Points PTRFIL at the file block in BC.

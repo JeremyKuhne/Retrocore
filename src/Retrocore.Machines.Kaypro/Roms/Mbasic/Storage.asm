@@ -146,12 +146,12 @@ HighestFile:
 NameLength:
     .byte 0
 
-;; The characters of the variable name being looked up past its first two, which <PTRGET> compares.
+;; The characters of the variable name being looked up past its first two, which <FindVariable> compares.
 ;; Also: NAMBUF (GWBAS)
 NameBuffer:
     .res 38
 
-;; <PTRGET>'s work word while it saves a long name.
+;; <FindVariable>'s work word while it saves a long name.
 ;; Also: NAMTMP (GWBAS)
 NameWork:
     .word 0
@@ -228,7 +228,7 @@ InputEnd:
 CursorColumn:
     .byte 0
 
-;; Nonzero while <PTRGET> looks up an array for `DIM`.
+;; Nonzero while <FindVariable> looks up an array for `DIM`.
 ;; Also: DIMFLG (GWBAS)
 Dimensioning:
     .byte 0
@@ -322,7 +322,7 @@ ForText:
 DataLine:
     .word 0
 
-;; Nonzero when <PTRGET> is not to take a subscript: `FOR` and user functions.
+;; Nonzero when <FindVariable> is not to take a subscript: `FOR` and user functions.
 ;; Also: SUBFLG (GWBAS)
 SubscriptMode:
     .byte 0
@@ -446,7 +446,7 @@ PreviousParameters:
 ParameterLength:
     .word 0
 
-;; The active function's parameters, which <PTRGET> searches before the simple variables.
+;; The active function's parameters, which <FindVariable> searches before the simple variables.
 ;; Also: PARM1 (GWBAS)
 ActiveParameters:
     .res 100
@@ -466,18 +466,18 @@ NewParameterLength:
 NewParameters:
     .res 100
 
-;; Nonzero while <PTRGET> searches <ActiveParameters>, before the simple variables.
+;; Nonzero while <FindVariable> searches <ActiveParameters>, before the simple variables.
 ;; Also: PRMFLG (GWBAS)
 SearchingParameters:
     .byte 0
 
-;; Where <PTRGET>'s search of simple variables stops: <ArraysStart>, or the end of <ActiveParameters>.
+;; Where <FindVariable>'s search of simple variables stops: <ArraysStart>, or the end of <ActiveParameters>.
 ;; Garbage collection keeps a pointer here too. Its high byte is read at <SearchLimit>+1.
 ;; Also: ARYTA2 (GWBAS)
 SearchLimit:
     .word 0
 
-;; Zero when no user function is active, so <PTRGET> need not search <ActiveParameters>.
+;; Zero when no user function is active, so <FindVariable> need not search <ActiveParameters>.
 ;; Also: NOFUNS (GWBAS)
 NoFunctions:
     .byte 0

@@ -177,7 +177,7 @@ internal sealed partial class TiBasicDialect
                 throw new InvalidDataException($"The table at ${entry:X4} has a line {number}, which TI BASIC can't have.");
             }
 
-            if lines.Count > 0 && number <= lines[^1].Number)
+            if (lines.Count > 0 && number <= lines[^1].Number)
             {
                 throw new InvalidDataException(
                     $"Line {number} does not follow the one before it in the table at ${entry:X4}.");

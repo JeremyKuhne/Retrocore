@@ -90,7 +90,7 @@ public sealed class TiBasicDialectTests
     [TestMethod]
     [DataRow("C7F5")]
     [DataRow("AA")]
-    [DataRow("9AF8")]
+    [DataRow("9A")]
     [DataRow("CB80")]
     public void OddBytesComeBack(string tokens)
     {

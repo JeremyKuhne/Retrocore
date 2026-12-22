@@ -25,7 +25,7 @@ AppleSoft program too. A launch configuration with `"machine": "apple2gs"` does 
 }
 ```
 
-The SDK has the source of the ROMs' AppleSoft only, so a launch needs MAME's sets, unzipped, in the folder
+The SDK has the source of the ROMs' AppleSoft and Monitor but not of the rest, so a launch needs MAME's sets, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in
 that folder or in its set's folder there:
 
@@ -117,6 +117,18 @@ on. `SCRN(` there loses the lowest bit of the color in an even column, so 9 read
 it takes a column up to 79 too. And there is no cassette port: `LOAD`, `SAVE`, `STORE`, `RECALL` and `SHLOAD` jump to
 the ampersand vector at `$03F5`.
 
+## The Monitor
+
+The SDK also has the source of the Monitor, `$F800`-`$FFFF` of bank `$FF`, for each ROM
+([`Apple2gsMonitor.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor.asm) with `ROM_VERSION` 0, 1 or
+3), so the debugger shows its source and knows its names: a breakpoint on `COUT` or `CharacterOut` stops as a program
+in bank `$00` prints. The firmware calls some of the same routines in bank `$FF`, where they show their source too.
+
+It has the IIe Monitor's entry points, at the same addresses, but most of the work is in the rest of bank `$FF`: a
+routine loads a function's number into Y and goes to `CallFirmware`, which switches to native mode and the fast speed.
+[`FirmwareFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor/FirmwareFunctions.asm) lists the
+functions. Stepping into one goes on in the disassembly.
+
 ## Projects
 
 A [Retrocore project](../sdk/1/README.md) targets it as `apple2gs` (ROM 01) or `apple2gs-rom03`, in the `bare`
@@ -141,6 +153,6 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- A source of the ROMs but for AppleSoft.
+- A source of the ROMs but for AppleSoft and the Monitor.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

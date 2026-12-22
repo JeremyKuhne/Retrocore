@@ -17,6 +17,9 @@ internal sealed partial class Apple2gsDebugTarget
     // The machine time the firmware has to look at the startup devices, and how often to look at its screen.
     private const double StartupSeconds = 30;
     private const double StartupLookSeconds = 0.1;
+
+    // The ROM bank that bank $00 shows at $D000-$FFFF.
+    private const int FirmwareBank = 0xFF_0000;
     private const string NoStartupDevice = "startup device";
 
     private readonly AppleSoftInterpreter _appleSoft;
@@ -24,11 +27,22 @@ internal sealed partial class Apple2gsDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The SDK has the source of the ROM's AppleSoft, which is the same in ROMs 00, 01 and 03, and not of the rest.
+    ///   The SDK has the source of the ROM's Monitor, one build for each of ROMs 00, 01 and 03, and of its AppleSoft,
+    ///   which is the same in all three, and not of the rest. The Monitor's code runs in bank <c>$00</c> for programs
+    ///   and in bank <c>$FF</c> for the rest of the firmware, so it is a module in each; its symbols name bank
+    ///   <c>$00</c>'s first.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        string monitorPath = SdkModules.Apple2gsMonitorPath(directory);
+        if (File.Exists(monitorPath))
+        {
+            AssemblyResult monitor = SdkModules.AssembleApple2gsMonitor(monitorPath, _version);
+            debug.Add(new SourceMapModule(monitor, Apple2gsMemoryArea.Rom));
+            debug.Add(new SourceMapModule(monitor, Apple2gsMemoryArea.Rom, relocation: FirmwareBank));
+        }
+
         string path = SdkModules.AppleSoftPath(directory);
         if (!File.Exists(path)) { return; }
         AssemblyResult basic = SdkModules.AssembleApple2gsAppleSoft(path);

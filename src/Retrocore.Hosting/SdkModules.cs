@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Apple2gs;
 using System.Globalization;
 
 namespace Retrocore.Hosting;
@@ -661,6 +662,46 @@ internal static class SdkModules
         }
 
         return AssembleRomText(full, origin, size, new FileAssemblySourceResolver(), predefined, launchAssembly);
+    }
+
+    /// <summary>
+    ///  Gets the root of the Apple IIgs Monitor's source.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path of <c>Apple2gsMonitor.asm</c>.</returns>
+    internal static string Apple2gsMonitorPath(string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", "Apple2gsMonitor.asm");
+
+    /// <summary>
+    ///  Assembles the Apple IIgs's Monitor, byte-identical to $F800-$FFFF of the ROM's bank $FF, which bank $00 shows
+    ///  too.
+    /// </summary>
+    /// <param name="path">The <c>Apple2gsMonitor.asm</c> source.</param>
+    /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
+    /// <returns>The assembly, at the Monitor's addresses in bank $00.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleApple2gsMonitor(string path, Apple2gsRomVersion version)
+    {
+        int number = version switch
+        {
+            Apple2gsRomVersion.Rom00 => 0,
+            Apple2gsRomVersion.Rom01 => 1,
+            Apple2gsRomVersion.Rom03 => 3,
+            _ => throw new ArgumentOutOfRangeException(nameof(version))
+        };
+
+        string full = Path.GetFullPath(path);
+        AssemblyOptions options = new(ProcessorVariant.Mos6502, MonitorOrigin, MonitorSize)
+        {
+            SourceResolver = new FileAssemblySourceResolver(),
+            PredefinedSymbols = new Dictionary<string, long> { ["ROM_VERSION"] = number }
+        };
+
+        // Assembled directly, as SourceBuild.AssembleForMachine is for machines without the W65C816 it names.
+        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(full), full), options);
+        return result.Success
+            ? result
+            : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
     }
 
     /// <summary>

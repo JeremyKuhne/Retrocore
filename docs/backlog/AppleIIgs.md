@@ -329,6 +329,10 @@ What is missing:
   which is the same in ROM 00, 01 and 03, with `APPLE2GS` (`AppleSoftTests`), and the debugger steps programs with it
   (`Apple2gsBasicTests`). It is the enhanced IIe's but for double low resolution, written from the ROM's bytes, and the
   cassette's statements, which go to the ampersand vector ([AppleIIgs.md](../AppleIIgs.md#applesoft)).
+- **The Monitor** (phase 9): `Apple2gsMonitor.asm` builds bank `$FF`'s `$F800`-`$FFFF` of ROM 00, 01 and 03
+  (`Apple2gsSourceTests`). It shares the IIe Monitor's lo-res graphics, which are the same bytes, and page zero; the rest
+  is written from the ROMs' bytes with [2 ch. 3 and App. C]'s names and contracts
+  ([its log](../conversions/Apple2gsMonitor.md)). The debugger maps it in banks `$00` and `$FF`.
 
 Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with
@@ -497,7 +501,6 @@ Then, from the documents (and the dumps where they hold the answer):
 - The clock chip: that the IIgs's is the Mac's 256-byte part [2], so one model serves both.
 - The VGC's interrupts' exact moments, and Super Hi-Res's line timing against the Mega II's [1 ch. 4] [4 IIgs #39].
 - The Control Panel's battery RAM layout [2 App. G].
-- How much of ROM 01's bank `$FF` matches the SDK's IIe firmware and Monitor sources.
 - Whether MAME's `apple2gsr1` and `apple2gs` reach the Finder of System 6.0.1 and pass the self-test (their status is
   the oracle's limit).
 

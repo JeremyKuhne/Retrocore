@@ -97,6 +97,12 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         0x77e683, 0x80e170, 0x92d56b, 0xacc466, 0xeaac71, 0xffa385, 0xff95c1, 0xffffff
     ];
 
+    private static readonly uint[] s_rgbColors = BuildRgbColors();
+    private static readonly uint[] s_compositeColors = BuildCompositeColors(s_composite, gray: false);
+    private static readonly uint[] s_compositeInvertedColors = BuildCompositeColors(s_compositeInverted, gray: false);
+    private static readonly uint[] s_compositeGrayColors = BuildCompositeColors(s_composite, gray: true);
+    private static readonly uint[] s_compositeInvertedGrayColors = BuildCompositeColors(s_compositeInverted, gray: true);
+
     private readonly CocoBus _bus;
     private readonly CocoGime _gime;
     private readonly bool _rgb;
@@ -113,7 +119,6 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private readonly byte[] _lineBytes = new byte[CocoTiming.Coco3LinesPerField * MaximumBytes];
     private readonly uint[] _linePalettes = new uint[CocoTiming.Coco3LinesPerField * 16];
     private readonly uint[] _lineBorders = new uint[CocoTiming.Coco3LinesPerField];
-    private readonly byte[] _lineRawPalettes = new byte[CocoTiming.Coco3LinesPerField * 16];
     private readonly int[] _writes = new int[CocoTiming.Coco3LinesPerField * MaximumWrites];
     private readonly byte[] _writeCounts = new byte[CocoTiming.Coco3LinesPerField];
     private readonly uint[] _segment = new uint[640 + (2 * BorderX)];
@@ -167,6 +172,11 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     ///  Gets the FS level; low from line 245 to line 249, each edge at the vertical border interrupt's point.
     /// </summary>
     public bool FieldSync { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the current body line's picture has not yet been captured.
+    /// </summary>
+    internal bool PicturePending => _picturePending;
 
     /// <summary>
     ///  Gets the line the beam is on, 0-262.
@@ -336,28 +346,27 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             int line = rowIndex + FirstRowLine;
             if (line < 0) { line += CocoTiming.Coco3LinesPerField; }
             Span<uint> row = output.Slice(rowIndex * width, width);
-            LineState state;
-            uint border;
-            bool body;
             if (scanned)
             {
-                state = _lines[line];
-                body = _body[line];
-                border = _lineBorders[line];
-                _lineBytes.AsSpan(line * MaximumBytes, MaximumBytes).CopyTo(bytes);
-                _linePalettes.AsSpan(line * 16, 16).CopyTo(palette);
-            }
-            else
-            {
-                // Lines before the field's first belong to the one before, whose body has ended.
-                body = rowIndex >= -FirstRowLine && Step(ref scan, line);
-                state = body ? Capture(ref scan, bytes) : default;
-                border = BorderColor(scan.Legacy);
-                CapturePalette(palette);
+                LineState scannedState = _lines[line];
+                bool scannedBody = _body[line];
+                ReadOnlySpan<byte> lineBytes = _lineBytes.AsSpan(line * MaximumBytes, MaximumBytes);
+                ReadOnlySpan<uint> linePalette = _linePalettes.AsSpan(line * 16, 16);
+                DrawLine(row, scannedState, lineBytes, linePalette, _lineBorders[line], scannedBody);
+                if (_writeCounts[line] != 0)
+                {
+                    DrawWrites(row, line, scannedState, lineBytes, linePalette, scannedBody);
+                }
+
+                continue;
             }
 
+            // Lines before the field's first belong to the one before, whose body has ended.
+            bool body = rowIndex >= -FirstRowLine && Step(ref scan, line);
+            LineState state = body ? Capture(ref scan, bytes) : default;
+            uint border = BorderColor(scan.Legacy);
+            CapturePalette(palette);
             DrawLine(row, state, bytes, palette, border, body);
-            if (scanned && _writeCounts[line] != 0) { DrawWrites(row, line, state, bytes, body); }
         }
     }
 
@@ -381,24 +390,50 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
 
     // Draws, from each write's dot to the line's end, the line as the writes so far leave it: a palette entry, the
     // border, or in the compatible mode the VDG's color set, as gime.cpp flushes its record of the line before each.
-    private void DrawWrites(Span<uint> row, int line, LineState state, ReadOnlySpan<byte> bytes, bool body)
+    private void DrawWrites(
+        Span<uint> row,
+        int line,
+        LineState state,
+        ReadOnlySpan<byte> bytes,
+        ReadOnlySpan<uint> initialPalette,
+        bool body)
     {
-        Span<byte> raw = stackalloc byte[16];
-        _lineRawPalettes.AsSpan(line * 16, 16).CopyTo(raw);
         Span<uint> palette = stackalloc uint[16];
+        if (body)
+        {
+            initialPalette.CopyTo(palette);
+        }
+
         Span<uint> segment = _segment;
         int count = _writeCounts[line];
+        int baseIndex = line * MaximumWrites;
         for (int index = 0; index < count; index++)
         {
-            int write = _writes[(line * MaximumWrites) + index];
+            int write = _writes[baseIndex + index];
             int x = write & 0x3FF;
             int kind = (write >> 10) & 0x1F;
             byte value = (byte)(write >> 16);
-            if (kind < 16) { raw[kind] = value; }
-            else if (kind == BorderWrite) { state = state with { Border = value }; }
-            else { state = state with { VdgMode = (byte)((state.VdgMode & 0xF7) | value) }; }
+            if (kind < 16)
+            {
+                if (body)
+                {
+                    palette[kind] = Color(value, state.Mode);
+                }
+            }
+            else if (kind == BorderWrite)
+            {
+                state = state with { Border = value };
+            }
+            else
+            {
+                state = state with { VdgMode = (byte)((state.VdgMode & 0xF7) | value) };
+            }
 
-            for (int entry = 0; entry < 16; entry++) { palette[entry] = Color(raw[entry], state.Mode); }
+            if (index + 1 < count && (_writes[baseIndex + index + 1] & 0x3FF) == x)
+            {
+                continue;
+            }
+
             uint border = BorderColor(state.Legacy, state.VdgMode, state.Border, state.Mode);
             DrawLine(segment, state, bytes, palette, border, body);
             segment[x..].CopyTo(row[x..]);
@@ -495,9 +530,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         _writeCounts[_line] = 0;
         for (int index = 0; index < 16; index++)
         {
-            byte color = _gime.Palette(index);
-            _lineRawPalettes[(_line * 16) + index] = color;
-            _beamPalette[index] = color;
+            _beamPalette[index] = _gime.Palette(index);
         }
 
         _beamBorder = _gime.Border;
@@ -1013,15 +1046,71 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         };
 
         int width = row.Length / (bytesPerRow * 8 / bits);
+        if (bits == 4 && width == 2)
+        {
+            int x = 0;
+            for (int index = 0; index < bytesPerRow; index++)
+            {
+                byte value = bytes[index];
+                uint high = palette[value >> 4];
+                uint low = palette[value & 0x0F];
+                row[x] = high;
+                row[x + 1] = high;
+                row[x + 2] = low;
+                row[x + 3] = low;
+                x += 4;
+            }
+
+            return;
+        }
+
+        if (bits == 1 && width == 1)
+        {
+            uint off = palette[0];
+            uint on = palette[1];
+            int x = 0;
+            for (int index = 0; index < bytesPerRow; index++)
+            {
+                byte value = bytes[index];
+                row[x] = (value & 0x80) != 0 ? on : off;
+                row[x + 1] = (value & 0x40) != 0 ? on : off;
+                row[x + 2] = (value & 0x20) != 0 ? on : off;
+                row[x + 3] = (value & 0x10) != 0 ? on : off;
+                row[x + 4] = (value & 0x08) != 0 ? on : off;
+                row[x + 5] = (value & 0x04) != 0 ? on : off;
+                row[x + 6] = (value & 0x02) != 0 ? on : off;
+                row[x + 7] = (value & 0x01) != 0 ? on : off;
+                x += 8;
+            }
+
+            return;
+        }
+
+        if (bits == 2 && width == 1)
+        {
+            int x = 0;
+            for (int index = 0; index < bytesPerRow; index++)
+            {
+                byte value = bytes[index];
+                row[x] = palette[(value >> 6) & 3];
+                row[x + 1] = palette[(value >> 4) & 3];
+                row[x + 2] = palette[(value >> 2) & 3];
+                row[x + 3] = palette[value & 3];
+                x += 4;
+            }
+
+            return;
+        }
+
         int mask = (1 << bits) - 1;
-        int x = 0;
+        int pos = 0;
         for (int index = 0; index < bytesPerRow; index++)
         {
             byte value = bytes[index];
             for (int shift = 8 - bits; shift >= 0; shift -= bits)
             {
-                row.Slice(x, width).Fill(palette[(value >> shift) & mask]);
-                x += width;
+                row.Slice(pos, width).Fill(palette[(value >> shift) & mask]);
+                pos += width;
             }
         }
     }
@@ -1280,24 +1369,50 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     // average of the three, while bit 4 is.
     private uint Color(byte color, byte mode)
     {
-        uint rgb;
+        int index = color & 0x3F;
         if (_rgb)
+        {
+            return s_rgbColors[index];
+        }
+
+        return (mode & 0x30) switch
+        {
+            0x10 => s_compositeGrayColors[index],
+            0x20 => s_compositeInvertedColors[index],
+            0x30 => s_compositeInvertedGrayColors[index],
+            _ => s_compositeColors[index],
+        };
+    }
+
+    private static uint[] BuildRgbColors()
+    {
+        uint[] table = new uint[64];
+        for (int color = 0; color < table.Length; color++)
         {
             int red = (((color >> 4) & 2) | ((color >> 2) & 1)) * 0x55;
             int green = (((color >> 3) & 2) | ((color >> 1) & 1)) * 0x55;
             int blue = (((color >> 2) & 2) | (color & 1)) * 0x55;
-            rgb = (uint)((red << 16) | (green << 8) | blue);
-        }
-        else
-        {
-            rgb = ((mode & 0x20) != 0 ? s_compositeInverted : s_composite)[color & 0x3F];
-            if ((mode & 0x10) != 0)
-            {
-                uint gray = (((rgb >> 16) & 0xFF) + ((rgb >> 8) & 0xFF) + (rgb & 0xFF)) / 3;
-                rgb = (gray << 16) | (gray << 8) | gray;
-            }
+            table[color] = 0xFF000000u | (uint)(blue << 16) | (uint)(green << 8) | (uint)red;
         }
 
-        return 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
+        return table;
+    }
+
+    private static uint[] BuildCompositeColors(uint[] source, bool gray)
+    {
+        uint[] table = new uint[64];
+        for (int color = 0; color < table.Length; color++)
+        {
+            uint rgb = source[color];
+            if (gray)
+            {
+                uint luma = (((rgb >> 16) & 0xFF) + ((rgb >> 8) & 0xFF) + (rgb & 0xFF)) / 3;
+                rgb = (luma << 16) | (luma << 8) | luma;
+            }
+
+            table[color] = 0xFF000000u | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
+        }
+
+        return table;
     }
 }

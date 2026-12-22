@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Runtime.InteropServices;
+
 namespace Retrocore.Machines.Apple3;
 
 /// <summary>
@@ -64,6 +66,7 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         0x850, 0xF60, 0xAAA, 0xF98, 0x1D0, 0xFF0, 0x4F9, 0xFFF
     ];
 
+    private static readonly uint[] s_rgbaPalette = BuildRgbaPalette();
     private static readonly int[] s_screenHoles = [0x478, 0x4F8, 0x578, 0x5F8, 0x678, 0x6F8, 0x778, 0x7F8];
 
     private readonly Apple3Bus _bus;
@@ -107,10 +110,12 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
+        Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
         Apple3VideoLine now = Capture();
+        bool flashOn = ((_frames >> 4) & 1) != 0;
         for (int y = 0; y < Lines; y++)
         {
-            RenderLine(pixels.Slice(y * Width * 4, Width * 4), y, scanned ? _lines[y] : now);
+            RenderLine(output.Slice(y * Width, Width), y, scanned ? _lines[y] : now, flashOn);
         }
     }
 
@@ -191,7 +196,7 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         (_bus.Environment & Apple3Bus.VideoEnable) != 0,
         _bus.AppleIIMode);
 
-    private void RenderLine(Span<byte> line, int y, Apple3VideoLine state)
+    private void RenderLine(Span<uint> line, int y, Apple3VideoLine state, bool flashOn)
     {
         if (!state.VideoOn)
         {
@@ -201,7 +206,7 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
 
         if (state.AppleII)
         {
-            RenderAppleIILine(line, y, state);
+            RenderAppleIILine(line, y, state, flashOn);
             return;
         }
 
@@ -210,6 +215,7 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         bool page2 = (state.Switches & 4) != 0;
         bool hires = (state.Switches & 8) != 0;
         ReadOnlySpan<byte> ram = _bus.Ram;
+        uint[] palette = s_rgbaPalette;
         if (!hires)
         {
             int system = ram.Length - 0x8000;
@@ -219,10 +225,12 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
             int secondary = text + (page2 ? 0x400 : 0x800);
             if (mix)
             {
+                uint white = palette[15];
+                uint black = palette[0];
                 for (int x = 0; x < 40; x++)
                 {
-                    Glyph(line, x * 14, ram[primary + x], glyphRow, wide: false, 15, 0);
-                    Glyph(line, (x * 14) + 7, ram[secondary + x], glyphRow, wide: false, 15, 0);
+                    Glyph(line, x * 14, ram[primary + x], glyphRow, flashOn, wide: false, white, black);
+                    Glyph(line, (x * 14) + 7, ram[secondary + x], glyphRow, flashOn, wide: false, white, black);
                 }
             }
             else
@@ -230,7 +238,15 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
                 for (int x = 0; x < 40; x++)
                 {
                     byte colors = gr ? ram[secondary + x] : (byte)0xF0;
-                    Glyph(line, x * 14, ram[primary + x], glyphRow, wide: true, colors >> 4, colors & 0x0F);
+                    Glyph(
+                        line,
+                        x * 14,
+                        ram[primary + x],
+                        glyphRow,
+                        flashOn,
+                        wide: true,
+                        palette[colors >> 4],
+                        palette[colors & 0x0F]);
                 }
             }
 
@@ -244,16 +260,20 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
             // 280 dots: black and white, page 2 at $4000; or with a color byte per 7 dots 8K on, page 2 at $6000.
             int dots = row + (page2 ? (gr ? 0x4000 : 0x2000) : 0);
             int colors = dots + 0x2000;
+            uint bwOn = palette[15];
+            uint bwOff = palette[0];
             for (int x = 0; x < 40; x++)
             {
                 byte b = ram[dots + x];
-                int on = gr ? 16 + (ram[colors + x] >> 4) : 15;
-                int off = gr ? 16 + (ram[colors + x] & 0x0F) : 0;
+                uint on = gr ? palette[16 + (ram[colors + x] >> 4)] : bwOn;
+                uint off = gr ? palette[16 + (ram[colors + x] & 0x0F)] : bwOff;
+                int offset = x * 14;
                 for (int bit = 0; bit < 7; bit++)
                 {
-                    int index = ((b >> bit) & 1) != 0 ? on : off;
-                    Put(line, (x * 14) + (bit * 2), index);
-                    Put(line, (x * 14) + (bit * 2) + 1, index);
+                    uint pixel = ((b >> bit) & 1) != 0 ? on : off;
+                    line[offset] = pixel;
+                    line[offset + 1] = pixel;
+                    offset += 2;
                 }
             }
 
@@ -265,12 +285,17 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         if (!gr)
         {
             // 560 dots: 7 from the primary byte, then 7 from the secondary.
+            uint white = palette[15];
+            uint black = palette[0];
             for (int x = 0; x < 40; x++)
             {
+                byte b0 = ram[first + x];
+                byte b1 = ram[second + x];
+                int offset = x * 14;
                 for (int bit = 0; bit < 7; bit++)
                 {
-                    Put(line, (x * 14) + bit, ((ram[first + x] >> bit) & 1) != 0 ? 15 : 0);
-                    Put(line, (x * 14) + 7 + bit, ((ram[second + x] >> bit) & 1) != 0 ? 15 : 0);
+                    line[offset + bit] = ((b0 >> bit) & 1) != 0 ? white : black;
+                    line[offset + 7 + bit] = ((b1 >> bit) & 1) != 0 ? white : black;
                 }
             }
 
@@ -285,21 +310,29 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
                 | ((ram[first + (2 * x) + 1] & 0x7F) << 14)
                 | ((ram[second + (2 * x) + 1] & 0x7F) << 21);
 
+            int baseOffset = x * 28;
             for (int dot = 0; dot < 7; dot++)
             {
-                int index = 16 + ((bits >> (dot * 4)) & 0x0F);
-                for (int i = 0; i < 4; i++) { Put(line, (x * 28) + (dot * 4) + i, index); }
+                uint pixel = palette[16 + ((bits >> (dot * 4)) & 0x0F)];
+                int offset = baseOffset + (dot * 4);
+                line[offset] = pixel;
+                line[offset + 1] = pixel;
+                line[offset + 2] = pixel;
+                line[offset + 3] = pixel;
             }
         }
     }
 
     // The Apple II's modes: text, lo-res and hi-res, each graphics mode with or without four rows of text.
-    private void RenderAppleIILine(Span<byte> line, int y, Apple3VideoLine state)
+    private void RenderAppleIILine(Span<uint> line, int y, Apple3VideoLine state, bool flashOn)
     {
         bool text = (state.Switches & 1) != 0 || ((state.Switches & 2) != 0 && y >= MixedTextLine);
         bool page2 = (state.Switches & 4) != 0;
         bool hires = (state.Switches & 8) != 0;
         ReadOnlySpan<byte> ram = _bus.Ram;
+        uint[] palette = s_rgbaPalette;
+        uint white = palette[15];
+        uint black = palette[0];
         if (text || !hires)
         {
             ReadOnlySpan<byte> row = ram.Slice(ram.Length - 0x8000 + TextRow(y >> 3) + (page2 ? 0x800 : 0x400), 40);
@@ -307,13 +340,13 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
             {
                 if (text)
                 {
-                    Glyph(line, x * 14, row[x], y & 7, wide: true, 15, 0);
+                    Glyph(line, x * 14, row[x], y & 7, flashOn, wide: true, white, black);
                     continue;
                 }
 
                 // A byte is two blocks, the low nibble above the high one.
-                int color = 16 + ((row[x] >> (y & 4)) & 0x0F);
-                for (int i = 0; i < 14; i++) { Put(line, (x * 14) + i, color); }
+                uint color = palette[16 + ((row[x] >> (y & 4)) & 0x0F)];
+                line.Slice(x * 14, 14).Fill(color);
             }
 
             return;
@@ -330,42 +363,53 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
             int dot = within < 0 ? (column * 7) - 1 : (column * 7) + (within / 2);
             if (!Lit(bytes, dot))
             {
-                Put(line, x, 0);
+                line[x] = black;
                 continue;
             }
 
             // Two dots side by side are white; a lone one has the color of its place.
             if (Lit(bytes, dot - 1) || Lit(bytes, dot + 1))
             {
-                Put(line, x, 15);
+                line[x] = white;
                 continue;
             }
 
             bool even = (dot & 1) == 0;
-            Put(line, x, (bytes[dot / 7] & 0x80) != 0 ? (even ? Blue : Orange) : (even ? Violet : Green));
+            line[x] = palette[(bytes[dot / 7] & 0x80) != 0 ? (even ? Blue : Orange) : (even ? Violet : Green)];
         }
 
         static bool Lit(ReadOnlySpan<byte> bytes, int dot) =>
             dot is >= 0 and < 280 && ((bytes[dot / 7] >> (dot % 7)) & 1) != 0;
     }
 
-    private void Glyph(Span<byte> line, int x, byte character, int glyphRow, bool wide, int foreground, int background)
+    private void Glyph(
+        Span<uint> line,
+        int x,
+        byte character,
+        int glyphRow,
+        bool flashOn,
+        bool wide,
+        uint foreground,
+        uint background)
     {
         byte dots = _characters[((character & 0x7F) * 8) + glyphRow];
-        bool flashOn = ((_frames >> 4) & 1) != 0;
         bool inverse = (character & 0x80) == 0 && ((dots & 0x80) == 0 || flashOn);
-        for (int bit = 0; bit < 7; bit++)
+        if (wide)
         {
-            bool lit = ((dots >> bit) & 1) != 0;
-            int index = lit != inverse ? foreground : background;
-            if (wide)
+            for (int bit = 0; bit < 7; bit++)
             {
-                Put(line, x + (bit * 2), index);
-                Put(line, x + (bit * 2) + 1, index);
+                bool lit = ((dots >> bit) & 1) != 0;
+                uint pixel = lit != inverse ? foreground : background;
+                line[x + (bit * 2)] = pixel;
+                line[x + (bit * 2) + 1] = pixel;
             }
-            else
+        }
+        else
+        {
+            for (int bit = 0; bit < 7; bit++)
             {
-                Put(line, x + bit, index);
+                bool lit = ((dots >> bit) & 1) != 0;
+                line[x + bit] = lit != inverse ? foreground : background;
             }
         }
     }
@@ -376,13 +420,20 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
     // A hi-res line's offset in bank 0, for page 1 at $2000.
     private static int HiresRow(int line) => ((line & 7) << 10) + (((line >> 3) & 7) << 7) + ((line >> 6) * 40);
 
-    private static void Put(Span<byte> line, int x, int index)
+    private static uint[] BuildRgbaPalette()
     {
-        ushort color = s_palette[index];
-        int offset = x * 4;
-        line[offset] = (byte)(((color >> 8) & 0x0F) * 17);
-        line[offset + 1] = (byte)(((color >> 4) & 0x0F) * 17);
-        line[offset + 2] = (byte)((color & 0x0F) * 17);
-        line[offset + 3] = 0xFF;
+        uint[] palette = new uint[s_palette.Length];
+        Span<byte> bytes = stackalloc byte[4];
+        bytes[3] = 0xFF;
+        for (int i = 0; i < s_palette.Length; i++)
+        {
+            ushort color = s_palette[i];
+            bytes[0] = (byte)(((color >> 8) & 0x0F) * 17);
+            bytes[1] = (byte)(((color >> 4) & 0x0F) * 17);
+            bytes[2] = (byte)((color & 0x0F) * 17);
+            palette[i] = MemoryMarshal.Read<uint>(bytes);
+        }
+
+        return palette;
     }
 }

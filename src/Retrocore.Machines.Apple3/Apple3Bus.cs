@@ -94,6 +94,7 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
 
     private const int KeyInterval = 286_363_620;         // 20 ms between queued keys
     private const int FastKeyInterval = 14_318_180;      // 1 ms for SOS's keyboard interrupt to finish
+    private static readonly float[] s_dacLevels = BuildDacLevels();
 
     private readonly byte[] _ram;
     private readonly byte[] _rom;
@@ -556,7 +557,7 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
             Via0.Tick();
             Via1.Tick();
             Joysticks.Tick();
-            float dac = (Via1.PortBOutput & 0x3F) / 63f;
+            float dac = s_dacLevels[Via1.PortBOutput & 0x3F];
             Audio.Tick(Speaker, dac, dac);
         }
 
@@ -1097,5 +1098,16 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
         // The next queued key comes a typist's beat later, not at once: SOS's console driver takes keys on VIA 1's
         // interrupt, and a key arriving inside its handler would have its flag cleared with the last one's.
         if (_keys.Count != 0 && _keyDelay == 0) { _keyDelay = FastTyping ? FastKeyInterval : KeyInterval; }
+    }
+
+    private static float[] BuildDacLevels()
+    {
+        float[] levels = new float[64];
+        for (int i = 0; i < levels.Length; i++)
+        {
+            levels[i] = i / 63f;
+        }
+
+        return levels;
     }
 }

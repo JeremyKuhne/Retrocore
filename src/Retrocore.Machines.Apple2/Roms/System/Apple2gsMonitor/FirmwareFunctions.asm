@@ -116,7 +116,8 @@ FIRMWARE_SHOW_REGISTERS = $92
 ;; 16-bit registers.
 FIRMWARE_NATIVE_MODE = $91
 
-;; The firmware function that runs the "#" command: adds the Monitor to the classic desk accessories.
+;; The firmware function that runs the "#" command: adds the Monitor and the Memory Peeker to the classic desk
+;; accessories.
 FIRMWARE_INSTALL_ACCESSORIES = $92
 .endif
 
@@ -183,7 +184,8 @@ FIRMWARE_SHOW_REGISTERS = $A5
 .endif
 .if ROM_VERSION = 3
 
-;; The firmware function that turns the copying of text page two on or off, for <ToggleTextPage2Copy>.
+;; The firmware function that turns the copying of text page two on or off, by the hardware or a heartbeat task, for
+;; <ToggleTextPage2Copy>.
 FIRMWARE_TOGGLE_TEXT_PAGE_2_COPY = $A6
 
 ;; The firmware function that turns the hardware's shadowing of text page two on or off, as <ToggleTextPage2Copy> left

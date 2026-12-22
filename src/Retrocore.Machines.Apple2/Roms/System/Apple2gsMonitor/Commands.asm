@@ -17,6 +17,7 @@ WIDE_LINE_WIDTH = 72
 ;; In: Address1/Address1High = the first address
 ;; Entry:
 ;;   Range = shows memory from A1 to A2
+;; Also: XAM8 (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ExamineLine
     ; The line ends at A1's last address with the same high bits.
     jsr GetLineMask
@@ -27,12 +28,14 @@ WIDE_LINE_WIDTH = 72
 
     ;; Shows memory from A1 to A2.
     ;; In: Address1/Address1High = the first address, Address2/Address2High = the last, Y = 0
+    ;; Also: XAM (A2RM78, A2RM79, IIEROM82, IIETRM85)
     Range:
     jmp RunFirmwareCommand
 .endproc
 
 ;; Ends a number with a blank or a carriage return, for every waiting command but ":": shows memory, or does arithmetic.
 ;; In: A = the waiting command, or 0 for none, Y = 0
+;; Also: XAMPM (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ExamineOrCalculate
     pha
     pla
@@ -198,6 +201,7 @@ LETTER_OFFSET = 'A' - '9' - 1
 ;; A carriage return is alone when it is the line's first character, so that <CommandPosition>, the index after it,
 ;; counts down to 0.
 ;; In: A = the waiting command, or 0, X = 1 after a number, 0 when none, Y = 0
+;; Also: BL1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ExamineNextOrBlank
     dec CommandPosition
     beq ExamineLine
@@ -210,6 +214,7 @@ LETTER_OFFSET = 'A' - '9' - 1
 ;; ":" stores the number. Any other waiting command, or none, goes to <Commands::ExamineOrCalculate>. With no number
 ;; before it, the waiting command stays waiting.
 ;; In: A = the waiting command, or 0, X = 1 after a number, 0 when none, Y = 0
+;; Also: BLANK (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Blank
     dex
     bne SetMode::FromA
@@ -298,7 +303,7 @@ LETTER_OFFSET = 'A' - '9' - 1
 SavedStackPointers = $010100
 .endif
 
-;; Resets the serial ports, the interrupt vectors and the keyboard, then the screen and the hooks
+;; Resets the serial ports, the Monitor's modes and the ADB devices, then the screen and the hooks
 ;; (<ResetScreenAndHooks>), for <Startup::Reset>.
 ;;
 ;; ROM 00 and 01 keep the stack pointer they start with for main and for auxiliary memory: from X in ROM 00, and from A
@@ -544,7 +549,8 @@ TEXT_INVERSE = $3F
 SLOT_NUMBER_MASK = $0F
 
 ;; Sets the hook at X to the ROM of the slot in <Address2>, $Cn00, or for slot 0 to the Monitor's routine whose low byte
-;; is in Y. The firmware then puts in the Monitor's page for slot 0.
+;; is in Y. The firmware then puts in the Monitor's page for slot 0, or, for the
+;; input hook while the output goes to slot 3, the 80-column firmware's input routine.
 ;; In: X = the hook's address in page zero, <OutputHook> or <InputHook>, Y = the Monitor routine's low byte, Address2 =
 ;;     the slot
 ;; Entry:
@@ -597,7 +603,7 @@ SLOT_NUMBER_MASK = $0F
     .byte $00, $00
 .else
 
-;; "#": adds the Monitor to the classic desk accessories.
+;; "#": adds the Monitor and the Memory Peeker to the classic desk accessories.
 .proc InstallAccessories
     bra CountAccessories
 .endproc
@@ -713,12 +719,16 @@ WarmStartJump = $03D0
     iny
 .endproc
 
-;; S: steps a program.
+;; S: calls the step vector in bank $E1, which a debugger may set. The ROM's own does nothing, and the Monitor prints
+;; "Step".
+;; Also: STEPZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Step
     iny
 .endproc
 
-;; T: traces a program.
+;; T: calls the trace vector in bank $E1, which a debugger may set. The ROM's own does nothing, and the Monitor prints
+;; "Trace".
+;; Also: TRACE (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Trace
     iny
 .endproc
@@ -749,6 +759,9 @@ WarmStartJump = $03D0
     bra RunFirmwareCommand
 .endproc
 .assert FindPattern + 1 - CallTool = FIRMWARE_CALL_TOOL - FIRMWARE_EXAMINE, "The commands count their numbers."
+.if ROM_VERSION != 0
+.assert FindPattern + 1 - NativeMode = FIRMWARE_NATIVE_MODE - FIRMWARE_EXAMINE, "The commands count their numbers."
+.endif
 
 ;; Control-R: gives the saved registers their standard values.
 ;; Entry:

@@ -267,7 +267,7 @@ NextVerticalRow:
 ;; Out: A = the color number (0-15), LowResBase/LowResBaseHigh = the base address of the row's text line
 ;; Keeps: X, Y
 ;; Entry:
-;;   Nibble = takes the high or low nibble of a byte; <Monitor:Disassembler::Decode> uses it too
+;;   Nibble = takes the high or low nibble of a byte; the IIe's <Monitor:Disassembler::Decode> uses it too
 ;; Also: SCRN (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ReadColor
     .assert * = $F871, "ReadColor must stay at $F871."
@@ -277,7 +277,7 @@ NextVerticalRow:
     lda (LowResBase),y
     plp
 
-    ;; Takes the high or low nibble of a byte; the disassembler's <Monitor:Disassembler::Decode> uses it too.
+    ;; Takes the high or low nibble of a byte; the IIe's disassembler, <Monitor:Disassembler::Decode>, uses it too.
     ;;
     ;; In: A = the byte, carry = set for the high nibble, clear for the low
     ;; Out: A = the nibble (0-15), zero = set when it is 0

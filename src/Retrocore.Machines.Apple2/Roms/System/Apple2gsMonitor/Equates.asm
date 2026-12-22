@@ -24,8 +24,8 @@ KeyboardMouseStatus = $C027
 ;; What <KeyboardMouseStatus> has set to let the ADB microcontroller's data interrupt.
 ADB_DATA_INTERRUPT = %00010000
 
-;; The video graphics controller's register: bit 7 shows Super Hi-Res, and bit 0 selects how bank $01's hi-res memory is
-;; addressed.
+;; The video graphics controller's register: bit 7 shows Super Hi-Res, and bit 0 lets the bank address choose the
+;; auxiliary memory.
 VideoMode = $C029
 
 ;; The bit of <VideoMode> that shows Super Hi-Res.
@@ -135,7 +135,7 @@ FIRMWARE_STATE = $E10135
 FIRMWARE_STATE = $E10134
 .endif
 
-;; The character that Control-^ gave the cursor, or 0 for the firmware's own.
+;; The character that Control-^ gave the cursor, or the firmware's own: $FF in 40 columns and 0 in 80.
 CursorCharacter = FIRMWARE_STATE
 
 ;; What the output routine does with the next character.
@@ -156,9 +156,9 @@ TypedBank = $E1013E
 ;; The bank of a command's destination, which "<" sets: the bank of <Address4>.
 DestinationBank = $E1013F
 
-;; Bit 7: whether the Option key was down when the firmware looked at the keyboard at power-up.
+;; Bit 7: whether the Option key was down when the firmware reset the keyboard.
 ;;
-;; The Monitor's commands use the byte for a number's third and fourth bytes later.
+;; The Monitor's commands use the byte for a number's fourth byte later.
 OptionKeyAtPowerUp = $E10141
 .if ROM_VERSION = 3
 

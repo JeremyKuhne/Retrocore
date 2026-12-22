@@ -199,6 +199,10 @@ AuthorName:
     XBlanks:
     .assert * = $F94A, "PrintThreeBlanks::XBlanks must stay at $F94A."
     lda #' '
+
+    ;; Prints A, then blanks for the rest of X's count.
+    ;; Also: PRBL3 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Print:
     jsr CharacterOut
     dex
     bne XBlanks
@@ -247,7 +251,8 @@ AuthorName:
 ;;
 ;; At $F962. The Mega II shows text page two from bank $E0, and the hardware copies what is written to page one there,
 ;; but not to page two. The firmware's heartbeat task copies page two at every vertical blanking interrupt instead. The
-;; interrupts stay on when the copying is turned off. In ROM 03 the firmware does it all.
+;; interrupts stay on when the copying is turned off. In ROM 03 the firmware's function does it, and on a machine whose
+;; hardware can copy page two too, it turns that on or off instead.
 ;; Uses: A, X, Y
 ;; Also: TEXT2COPY (IIGSFR87)
 .proc ToggleTextPage2Copy

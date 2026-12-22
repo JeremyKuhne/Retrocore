@@ -11,17 +11,18 @@ do; the IIe Monitor's source for what kept its place.
 
 - G1. `Monitor/LowRes.asm` is byte-identical in the IIgs, so both Monitors include it. Its link to the disassembler
   names the IIe's module (`<Monitor:Disassembler::Decode>`), since the IIgs's disassembler is in the firmware.
-- G2. Same job, same name: an entry that kept its address and its job has the IIe Monitor's name, with that name's
-  `Also:` citations, and IIGSFR87 when appendix C lists it. A name that only appendix C has cites it alone.
+- G2. Same job, same name: a routine that kept its job has the IIe Monitor's name, with that name's `Also:` citations,
+  though its address or its code may differ, and IIGSFR87 when appendix C lists it. A name that only appendix C has
+  cites it alone.
 - G3. The numbers a routine passes to the firmware in Y are `FIRMWARE_*` constants in `FirmwareFunctions.asm`, each with
   what the function does. ROM 00 numbers a few of them differently.
 - G4. The commands from `FindPattern` to `NativeMode` are each one `iny`, and fall through to the end: the count is the
-  function's number less `$80`. An `.assert` ties the first and the last to their numbers.
+  function's number less `$80`. `.assert`s tie the ends to their numbers.
 - G5. Addresses outside the 2 KB are equates in `Apple2gsMonitor/Equates.asm`, by ROM, until those parts have sources.
 
 ## Found in the code
 
-- Bytes that nothing reaches are kept as `; Unused.`, among them `$FFD3`'s `$EF` and the word at `$FFF6` that differs in
+- Bytes that nothing reaches are kept as `; Unused.`, among them `$FFD0`'s `$EF` and the word at `$FFF6` that differs in
   each ROM, where the 65C816 has no vector.
 - `$FC9C`, `$F88E` and, in ROM 01, `ToggleTextPage2Copy` skip an instruction by a branch opcode that is never taken,
   whose displacement is the instruction.

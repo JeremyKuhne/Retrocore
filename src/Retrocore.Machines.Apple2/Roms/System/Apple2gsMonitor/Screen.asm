@@ -119,6 +119,7 @@ MachineIdentity:
     ldy #TITLE_LENGTH
 
     ;; Copies a character of the title to the top line, from the last.
+    ;; Also: STITLE (A2RM79, IIEROM82, IIETRM85)
     Loop:
     lda a:Title - 1,y
     sta TextPage1 + TITLE_COLUMN - 1,y
@@ -135,13 +136,13 @@ MachineIdentity:
 .endproc
 .if ROM_VERSION != 0
 
-;; The offsets in a slot's ROM where <Startup::SerialSignature> is compared. The firmware's power-up looks for cards
-;; with the signature.
-SerialSignatureOffsets:
+;; The offsets in a slot's ROM where <Startup::MouseSignature> is compared. The firmware's power-up looks for the
+;; mouse's firmware in the slots, and clears the byte at $07F8 plus its slot.
+MouseSignatureOffsets:
     .byte $05, $07, $0B, $FB
 
-;; What a card with the SmartPort's extended identification has at <Startup::SerialSignatureOffsets>.
-SerialSignature:
+;; What the mouse's firmware has at <Startup::MouseSignatureOffsets>; the last byte is the mouse's own.
+MouseSignature:
     .byte $38, $18, $01, $D6
 .endif
 
@@ -248,7 +249,7 @@ SerialSignature:
 ;; The model identification byte: $06, as on the IIe.
 ;;
 ;; At $FBB3. Programs tell the Apple IIgs from the Enhanced IIe with <IdentifyMachine>.
-;; Also: VERSION (IIEROM82, IIETRM85, IIGSFR87)
+;; Also: VERSION (IIEROM82, IIETRM85, IIGSFR87), F8VERSION (IIEROM82, IIETRM85)
 ModelId:
 .assert * = $FBB3, "ModelId must stay at $FBB3."
     .byte $06
@@ -257,7 +258,8 @@ ModelId:
 .scope Escape continued
 
 ;; Escape 8: turns the 80-column firmware on, when slot 3 has it, by printing a character for
-;; <CheckOutputState> to act on.
+;; <CheckOutputState> to act on. When slot 3 does not have it, <Escape::Command> gets a byte of that slot's ROM in place
+;; of the key.
 .proc TurnOnFirmware
     jsr Startup::CheckSlot3Rom
     bne Command
@@ -267,13 +269,21 @@ ModelId:
 
 .endscope
 
-;; The identification bytes that mark an Enhanced IIe or later: 0 at $FBBF and $E0 at $FBC0.
+;; The first of the identification bytes that mark an Enhanced IIe or later: 0.
 ;;
 ;; At $FBBF.
 ;; Also: ZIDBYTE2 (IIGSFR87)
 EnhancedId:
 .assert * = $FBBF, "EnhancedId must stay at $FBBF."
-    .byte $00, $E0
+    .byte $00
+
+;; The second of the identification bytes that mark an Enhanced IIe or later: $E0.
+;;
+;; At $FBC0.
+;; Also: ZIDBYTE (IIGSFR87)
+EnhancedId2:
+.assert * = $FBC0, "EnhancedId2 must stay at $FBC0."
+    .byte $E0
 
 ;; Computes a text line's base address on page one, in 40 columns.
 ;;
@@ -340,7 +350,7 @@ EnhancedId:
     .assert * = $FBE2, "The second bell entry must stay at $FBE2."
     bra Always
 
-    ;; Rings the bell, from where the earlier Monitors' tone starts with a count in Y.
+    ;; Rings the bell. The earlier Monitors started their tone here with a count in Y, which is ignored.
     ;;
     ;; At $FBE4.
     ;; Keeps: X
@@ -634,11 +644,13 @@ COMMAND_PAIR_STEP = $100 - 3
 
 ;; The end of <ScreenOut>: applies <InverseMask> to a printable character, then prints it.
 ;; In: A = the character, carry = clear for a control character; the character pushed
+;; Also: DOCOUT1 (IIETRM85)
 .proc ApplyInverse
     bcc Print
     and InverseMask
 
     ;; Prints it, its push already done.
+    ;; Also: DOCOUT2 (IIETRM85)
     Print:
     jmp ScreenOutNoInverse::Pushed
 .endproc
@@ -699,10 +711,11 @@ CURSOR_TAKEN = $01
 ;; Prints the address in PC and decodes its instruction, through the firmware. Nothing here comes this way.
 ;; Entry:
 ;;   ToFirmware = goes to the firmware function in Y
+;; Also: INSDS1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc PrintPcAndDecode
     ldy #FIRMWARE_PRINT_PC_AND_DECODE
 
-    ;; Goes to the firmware function in Y; <KeyboardIn>, <Escape::ReadEscapeKey> and <TurnOn80> branch here.
+    ;; Goes to the firmware function in Y; <Escape::ReadEscapeKey> and <TurnOn80> branch here.
     ToFirmware:
     bra SetLineBase::ToFirmware
 .endproc

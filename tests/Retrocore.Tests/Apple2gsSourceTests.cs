@@ -154,7 +154,7 @@ public sealed class Apple2gsSourceTests
     }
 
     /// <summary>
-    ///  With the user's ROMs, each routine whose comment says it keeps registers does, called as a program calls it, in
+    ///  With the user's ROMs, each routine whose comment says it keeps A, X or Y does, called as a program calls it, in
     ///  40 columns and in 80: much of the work is in the rest of the ROM, which has no source.
     /// </summary>
     /// <param name="version">The ROM.</param>
@@ -185,8 +185,13 @@ public sealed class Apple2gsSourceTests
                 string name = module.Label(address) ?? "";
                 if (address < SdkModules.MonitorOrigin || contract.Registers.Count == 0) { continue; }
 
-                // This one waits for a paddle's timer to run, and nothing starts it.
-                if (name == "ReadPaddle::Waiting") { continue; }
+                // Two wait for a paddle's timer to run, and nothing starts it. RunCommand goes to a command's routine.
+                if (name is "ReadPaddle::Waiting" or "WaitForPaddle" or "Commands::RunCommand") { continue; }
+                if (name is "ReadKey" or "ReadKey::NoCursor" or "ReadKeyFromHook" or "KeyboardIn" or "ReadCharacter")
+                {
+                    machine.QueueKey((byte)'A');
+                }
+
                 called++;
                 W65C816Registers after = Call(name, address);
                 foreach (string register in contract.Registers)
@@ -205,7 +210,7 @@ public sealed class Apple2gsSourceTests
             }
         }
 
-        broken.Should().BeEmpty();
+        string.Join('\n', broken).Should().BeEmpty();
         called.Should().BeGreaterThan(80);
 
         W65C816Registers Call(string name, uint address)
@@ -213,12 +218,16 @@ public sealed class Apple2gsSourceTests
             machine.Bus.Write(0x01FE, W65C816BusAccess.Data, unchecked((byte)(Return - 1)));
             machine.Bus.Write(0x01FF, W65C816BusAccess.Data, (Return - 1) >> 8);
             machine.Bus.Write(Return, W65C816BusAccess.Data, 0xEA);
+
+            // This entry's caller has pushed a character.
+            bool pushed = name == "ScreenOutNoInverse::Pushed";
+            if (pushed) { machine.Bus.Write(0x01FD, W65C816BusAccess.Data, 0xC1); }
             while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
             machine.Processor.Registers = new(
                 Accumulator: 5,
                 X: 2,
                 Y: 3,
-                StackPointer: 0x01FD,
+                StackPointer: (ushort)(pushed ? 0x01FC : 0x01FD),
                 DirectPage: 0,
                 DataBank: 0,
                 ProgramBank: 0,

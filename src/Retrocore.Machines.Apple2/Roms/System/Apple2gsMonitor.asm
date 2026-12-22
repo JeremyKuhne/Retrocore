@@ -24,6 +24,8 @@
 ;; ROM's bank $FF. The source uses the names of the IIe's Monitor for what kept its place and its job, and shares its
 ;; lo-res graphics (Monitor/LowRes.asm), which did not change, and its page zero and soft switches (IIeEquates.asm).
 ;;
+;; The address ranges at the top of the files are ROM 01's; those of the others start or end a few bytes away in places.
+;;
 ;; Maintained by hand. Apple2gsSourceTests checks that every build assembles byte-identically, and the root refuses any
 ;; other `ROM_VERSION`.
 

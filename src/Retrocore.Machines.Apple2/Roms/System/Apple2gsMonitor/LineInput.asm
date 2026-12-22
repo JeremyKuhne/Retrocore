@@ -79,6 +79,7 @@ UPPERCASE_MASK = $DF
 ;; In: Y = the index in <InputBuffer>
 ;; Out: A = the character, Y = the index after it
 ;; Keeps: X
+;; Also: UPMON (IIETRM85)
 .proc NextInputCharacter
     lda InputBuffer,y
     iny
@@ -160,6 +161,7 @@ UPPERCASE_MASK = $DF
 ;; Out: A = the key
 ;; Entry:
 ;;   ToFirmware = goes to the firmware function in Y
+;; Also: RDESC (IIEROM82, IIETRM85)
 .proc ReadEscapeKey
     jsr ReadKey
     ldy #FIRMWARE_ESCAPE_KEY
@@ -294,6 +296,7 @@ INPUT_WARNING = $F8
 ;; Runs the user's interrupt handler, through <UserIrqVector>. The firmware's interrupt code jumps here.
 ;;
 ;; At $FD3D.
+;; Also: IRQUSER (IIETRM85)
 .proc CallUserIrq
     .assert * = $FD3D, "CallUserIrq must stay at $FD3D, where the firmware jumps."
     jmp (UserIrqVector)
@@ -304,6 +307,7 @@ INPUT_WARNING = $F8
 
 ;; Control-U in 80 columns: has the firmware get the character under the cursor, stores it in the line, then echoes it.
 ;; In: X = the position in <InputBuffer>
+;; Also: PICKFIX (IIETRM85)
 .proc PickUnderCursor
     ldy #FIRMWARE_CHARACTER_UNDER_CURSOR
     jsr CallFirmware

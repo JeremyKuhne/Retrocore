@@ -58,9 +58,9 @@ PASCAL_SIGNATURE_2 = $18
     ; Falls into RestoreSlotsAndSpeed.
 .endproc
 
-;; Lets the keyboard interrupt, puts the Control Panel's slot settings in <SlotRomSelect>, and gives the speed
-;; register the program's speed and the slots whose disk motors slow the machine down: those of 4 to 7 with a Disk II
-;; controller.
+;; Lets the ADB microcontroller's data interrupt, puts the Control Panel's slot settings in <SlotRomSelect>, and gives
+;; the speed register the program's speed and the slots whose disk motors slow the machine down: those of 4 to 7 with a
+;; Disk II controller.
 .proc RestoreSlotsAndSpeed
     sei
     lda #ADB_DATA_INTERRUPT
@@ -245,6 +245,10 @@ PASCAL_SIGNATURE_2 = $18
     .endif
     jsr ResetDevices
     .if ROM_VERSION = 0
+
+    ;; Turns the first two annunciators off.
+    ;; Also: INITAN (A2RM79, IIEROM82, IIETRM85)
+    Annunciators:
     lda Annunciator0Off
     lda Annunciator1Off
     .else
@@ -265,6 +269,7 @@ PASCAL_SIGNATURE_2 = $18
     jsr TurnOn80
 
     ;; Rings the bell, then checks the soft entry vector.
+    ;; Also: NEWMON (A2RM79, IIEROM82, IIETRM85)
     Forty:
     jsr ResetBell
     lda SoftEntryVector + 1
@@ -297,6 +302,10 @@ PASCAL_SIGNATURE_2 = $18
 .proc PowerUp
     .assert * = $FAA6, "Startup::PowerUp must stay at $FAA6."
     jsr PrepareMachine
+
+    ;; Sets the vectors to their defaults.
+    ;; Also: SETPG3 (A2RM79, IIEROM82, IIETRM85)
+    SetVectors:
     ldx #POWER_UP_VECTOR_BYTES
 
     ;; Copies a byte of the defaults to <BreakVector>, <SoftEntryVector> and <SoftEntryCheck>, from the last.
@@ -361,6 +370,7 @@ PASCAL_SIGNATURE_2 = $18
 .scope Startup continued
 
 ;; Goes on with the program that set the soft entry vector.
+;; Also: NOFIX (A2RM79, IIEROM82, IIETRM85)
 .proc WarmStart
     jsr RestoreMachine
     jmp (SoftEntryVector)

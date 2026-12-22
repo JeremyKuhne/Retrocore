@@ -2,11 +2,10 @@
 ;; The way into the rest of the Apple IIgs's firmware and back ($F882-$F8F3): <CallFirmware>, the entries that only
 ;; load a function's number for it, small routines for the firmware in this bank, and two that AppleSoft calls.
 
-;; Sets the data bank for the firmware in this bank: to $E1, where its memory is. In ROM 00, the first of the two bytes
-;; it pushes is $E1 and the second $00.
+;; Sets the data bank for the firmware in this bank to $E1, where its memory is.
 ;;
-;; At $F882, a near call for code in this bank. It pushes two bytes at once, and pulls both into the data bank: the
-;; second one stays.
+;; At $F882, a near call for code in this bank. It pushes two bytes at once, and pulls both into the data bank. In ROM
+;; 00 the first one pulled is 0, and the second $E1; in the others both are $E1.
 ;; Keeps: A, X, Y, carry
 .proc SetFirmwareDataBank
     .if ROM_VERSION = 0
@@ -21,8 +20,8 @@
 
 ;; Reads a number and the character after it from the input line, through the firmware, for <CommandLine>.
 ;;
-;; Numbers have up to 8 digits, a bank and a slash may come before an address, and text in quotation marks is a number.
-;; In: Y = the index in <InputBuffer>
+;; It starts at <CommandPosition> in <InputBuffer>. Numbers have up to 8 digits, a bank and a slash may come before an
+;; address, and text in quotation marks is a number.
 ;; Out: A = the character's code, as <Commands::Keys> holds it, Y = the index after it
 .proc ReadCommandNumber
     ldy #FIRMWARE_READ_NUMBER
@@ -97,10 +96,12 @@
 ;; Runs a function of the firmware: goes to native mode with 8-bit registers and the fast speed, calls the firmware's
 ;; dispatcher in its own bank, and puts the speed and emulation mode back.
 ;;
-;; The function gets A and X as they were, and what it returns in A, X, Y and the flags comes back to the caller.
+;; The function gets A and X as they were, and what it returns in A, X, Y and the carry comes back to the
+;; caller.
 ;; In: Y = the function's number
 ;; Entry:
 ;;   EmulationReturn = goes back to emulation mode, keeps the flags, and returns
+;; Also: GOTOCX (IIEROM82, IIETRM85)
 .proc CallFirmware
     ; clc and xce are native mode; the flags come back from the stack.
     php

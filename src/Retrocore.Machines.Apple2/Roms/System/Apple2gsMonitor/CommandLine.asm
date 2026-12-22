@@ -69,7 +69,7 @@
     jsr StartLine
 
     ;; Reads a number and the character after it, and runs that command.
-    ;; In: Y = the index in <InputBuffer>
+    ;; In: CommandPosition = the index in <InputBuffer>
     ;; Also: NXTITM (A2RM78, A2RM79, IIEROM82, IIETRM85)
     NextItem:
     jsr ReadCommandNumber

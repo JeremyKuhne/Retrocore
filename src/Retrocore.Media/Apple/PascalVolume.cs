@@ -147,7 +147,7 @@ public sealed class PascalVolume
     }
 
     /// <summary>
-    ///  Writes a file onto a Pascal volume in an image, replacing any file of the same name, in the first run of free
+    ///  Writes a file onto a Pascal volume in an image, replacing a file of the same name, in the first run of free
     ///  blocks long enough for it, as the Filer does.
     /// </summary>
     /// <param name="image">The 140K image, which is changed.</param>
@@ -174,7 +174,7 @@ public sealed class PascalVolume
     ///  Writes a file onto this volume, in its image.
     /// </summary>
     /// <param name="replaced">The place in <see cref="Files"/> of the file it replaces, or -1.</param>
-    /// <param name="name">The file's name, 1-15 characters.</param>
+    /// <param name="name">A new file's name, 1-15 characters. One replaced keeps its own.</param>
     /// <param name="kind">What the file holds.</param>
     /// <param name="data">Its contents.</param>
     /// <param name="modified">The date to give it, or none.</param>
@@ -184,8 +184,12 @@ public sealed class PascalVolume
         name = name.ToUpperInvariant();
         List<PascalFileEntry> files = [.. Files];
         List<byte[]> entries = Entries();
+        byte[] entry = new byte[EntrySize];
+        SetName(entry, name);
         if (replaced >= 0)
         {
+            // The length and characters of the name stay as they are, in any case.
+            entries[replaced].AsSpan(6, 16).CopyTo(entry.AsSpan(6));
             files.RemoveAt(replaced);
             entries.RemoveAt(replaced);
         }
@@ -218,11 +222,9 @@ public sealed class PascalVolume
             DiskBlocks.Write(_image, _proDosOrder, start + block, content);
         }
 
-        byte[] entry = new byte[EntrySize];
         SetWord(entry, 0, start);
         SetWord(entry, 2, start + blocks);
         SetWord(entry, 4, (int)kind);
-        SetName(entry, name);
         SetWord(entry, 22, data.Length == 0 ? 0 : data.Length - ((blocks - 1) * DiskBlocks.BlockSize));
         SetWord(entry, 24, modified is { } date ? date.Month | (date.Day << 4) | ((date.Year % 100) << 9) : 0);
         entries.Insert(position, entry);
@@ -266,6 +268,9 @@ public sealed class PascalVolume
         int index = volume.IndexOf(name);
         if (index < 0) { return false; }
         volume.DeleteFile(index);
+
+        // A damaged directory can have the name again.
+        _ = DeleteFile(image, proDosOrder, name);
         return true;
     }
 
@@ -369,9 +374,9 @@ public sealed class PascalVolume
         int next = DirectoryBlock + DirectoryBlocks;
         foreach (PascalFileEntry file in Files)
         {
-            if (file.FirstBlock < next || file.NextBlock <= file.FirstBlock || file.NextBlock > Blocks)
+            if (file.FirstBlock < next || file.NextBlock < file.FirstBlock || file.NextBlock > Blocks)
             {
-                return $"{file.Name}'s blocks, {file.FirstBlock} to {file.NextBlock - 1}, are not after the file's before it and on the disk.";
+                return $"{file.Name} has the blocks from {file.FirstBlock} to before {file.NextBlock}, which do not follow the file before it or are not on the disk.";
             }
 
             next = file.NextBlock;

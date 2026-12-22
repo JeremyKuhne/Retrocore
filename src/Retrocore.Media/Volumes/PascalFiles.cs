@@ -104,13 +104,13 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
         return image(changed);
     }
 
-    // The Filer takes $, = and ? for its workfile and wildcards, a comma between names, a colon after a volume's and [
+    // The Filer reads $, = and ? as standing for names, a comma as between two, a colon as after a volume's and [ as
     // before a size, and drops spaces and control characters.
     private static void ValidateName(string name)
     {
         if (name.Length is 0 or > 15 || name.Any(character => character is <= ' ' or > '~' or '$' or '=' or '?' or ',' or ':' or '['))
         {
-            throw new ArgumentException($"'{name}' is not a Pascal name: 1-15 characters, with no space and none of $ = ? , : [", nameof(name));
+            throw new ArgumentException($"'{name}' is not a Pascal name: 1-15 ASCII characters, with no spaces or control characters and none of $ = ? , : [", nameof(name));
         }
     }
 

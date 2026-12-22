@@ -104,12 +104,25 @@ public sealed class PascalChangeTests
         volume.Invoking(there => there.Write("C", [1], new("BIN"))).Should().Throw<ArgumentException>().WithMessage("*no file type 'BIN'*");
         volume.Invoking(there => there.SetLocked("A", locked: true)).Should().Throw<NotSupportedException>();
 
+        // A's name is in a mix of cases, which a file that replaces it keeps, and then A has no blocks at all.
+        byte[] mixed = [.. image];
+        byte[] names = DiskBlocks.Read(mixed, proDosOrder: false, 2);
+        names[26 + 7] = (byte)'a';
+        DiskBlocks.Write(mixed, proDosOrder: false, 2, names);
+        mixed = Open(mixed).Write("A", [1], overwrite: true);
+        Open(mixed).List()[0].Name.Should().Be("a");
+        names = DiskBlocks.Read(mixed, proDosOrder: false, 2);
+        names[26 + 2] = 6;
+        DiskBlocks.Write(mixed, proDosOrder: false, 2, names);
+        Open(mixed).Problems.Should().BeEmpty();
+        PascalVolume.Read(Open(mixed).Write("C", new byte[1024]), proDosOrder: false).Files[1].FirstBlock.Should().Be(6);
+
         // A's entry says that it ends inside B.
         byte[] block = DiskBlocks.Read(image, proDosOrder: false, 2);
         block[26 + 2] = 9;
         DiskBlocks.Write(image, proDosOrder: false, 2, block);
         volume = Open(image);
-        volume.Problems.Should().ContainSingle().Which.Should().Contain("B's blocks, 8 to 9");
+        volume.Problems.Should().ContainSingle().Which.Should().Contain("B has the blocks from 8 to before 10");
         volume.Invoking(there => there.Delete("A")).Should().Throw<InvalidDataException>().WithMessage("*damaged*");
     }
 

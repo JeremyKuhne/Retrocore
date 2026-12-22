@@ -281,8 +281,9 @@ internal sealed class MediaWindow : Window
     /// </summary>
     /// <param name="ask">Whether to ask for the folder.</param>
     /// <param name="move">Whether to delete them from their own image, as one change with the copy.</param>
+    /// <param name="readable">Whether text and BASIC programs become text files to read here.</param>
     /// <returns>When they are copied.</returns>
-    internal async Task Copy(bool ask = false, bool move = false)
+    internal async Task Copy(bool ask = false, bool move = false, bool readable = false)
     {
         MediaPane from = _active;
         IReadOnlyList<MediaItem> items = from.Selected;
@@ -326,7 +327,7 @@ internal sealed class MediaWindow : Window
         {
             IReadOnlyList<IStorageFolder> picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "Copy To"
+                Title = readable ? "Copy as Text To" : "Copy To"
             });
 
             if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path) { return; }
@@ -335,7 +336,7 @@ internal sealed class MediaWindow : Window
 
         await Work(async () =>
         {
-            bool all = await CopyTo(items, folder);
+            bool all = await CopyTo(items, folder, readable);
             await _left.FolderChanged(folder);
             await _right.FolderChanged(folder);
             if (source is null) { return; }
@@ -1090,7 +1091,12 @@ internal sealed class MediaWindow : Window
             copies.Add(new(Icon: null, "Copy to the Other Pane", () => _ = Copy()));
         }
 
-        if (files) { copies.Add(new(Icon: null, "Copy To…", () => _ = Copy(ask: true))); }
+        if (files)
+        {
+            copies.Add(new(Icon: null, "Copy To…", () => _ = Copy(ask: true)));
+            copies.Add(new(Icon: null, "Copy as Text To…", () => _ = Copy(ask: true, readable: true)));
+        }
+
         ImageLocation? on = IsFiles(_active) ? _active.Location as ImageLocation : null;
         if (files && on is not null)
         {
@@ -1294,7 +1300,7 @@ internal sealed class MediaWindow : Window
 
             VolumeEditor editor = new(edit, to.Number ?? 1);
             VolumeEditor? originals = moved is null ? null : moved == edit ? editor : new(moved, source?.Number ?? 1);
-            VolumeImport import = new(editor, Taken);
+            VolumeImport import = new(editor, Taken, path => Converts(path, to.Volume?.FileSystem ?? "The other system"));
             import.Files([.. items.Select(item => item.LocalPath).OfType<string>(), .. paths], to.Directory);
             foreach (IGrouping<IMediaVolume?, MediaItem> volume in items.GroupBy(item => item.Volume))
             {
@@ -1319,6 +1325,11 @@ internal sealed class MediaWindow : Window
             notes.Add($"{to.Volume?.FileSystem} keeps no types or addresses, so {Count(import.Untyped)} lost theirs.");
         }
 
+        if (import.Conversions != 0)
+        {
+            notes.Add($"{Count(import.Conversions)} converted to {to.Volume?.FileSystem}'s form of text or BASIC.");
+        }
+
         int kept = source is null ? 0 : items.Count - import.Copied.Count;
         if (kept != 0)
         {
@@ -1329,6 +1340,7 @@ internal sealed class MediaWindow : Window
         Say($"{verb} {Count(import.Copies)} to {to.Image.Name}{(changed.Count == 0 ? "" : ", not saved yet")}.", notes, import.Problems);
 
         NameTaken Taken(string path) => answer ??= Dispatcher.UIThread.InvokeAsync(() => AskTaken(path)).GetAwaiter().GetResult();
+        bool Converts(string path, string system) => Dispatcher.UIThread.InvokeAsync(() => AskConvert(path, system)).GetAwaiter().GetResult();
     });
 
     private static string Count(int files) => $"{files:N0} {(files == 1 ? "file" : "files")}";
@@ -1399,7 +1411,7 @@ internal sealed class MediaWindow : Window
 
     // Copies files, of one volume or of several as a search finds them, off the window's thread, asking there once what
     // to do about names that are taken. Gives whether every file was copied, with nothing wrong.
-    private async Task<bool> CopyTo(IReadOnlyList<MediaItem> items, string folder)
+    private async Task<bool> CopyTo(IReadOnlyList<MediaItem> items, string folder, bool readable)
     {
         NameTaken? answer = null;
         List<VolumeCopy> copies = [];
@@ -1411,7 +1423,7 @@ internal sealed class MediaWindow : Window
                 foreach (IGrouping<IMediaVolume?, MediaItem> volume in items.GroupBy(item => item.Volume))
                 {
                     if (volume.Key is not { } from) { continue; }
-                    VolumeCopy copy = new(from, Taken, copies.LastOrDefault());
+                    VolumeCopy copy = new(from, Taken, copies.LastOrDefault()) { Readable = readable };
                     copies.Add(copy);
                     copy.Files(volume.Select(item => item.File).OfType<MediaFile>(), folder);
                 }
@@ -1449,6 +1461,17 @@ internal sealed class MediaWindow : Window
         "Keep Both" => NameTaken.KeepBoth,
         "Replace" => NameTaken.Replace,
         "Skip" => NameTaken.Skip,
+        _ => throw new OperationCanceledException()
+    };
+
+    // Whether text and BASIC programs of another system get this one's form. Cancel stops the copy.
+    private async Task<bool> AskConvert(string path, string system) => await Dialog.Ask(
+        _overlay,
+        $"{path} is text or BASIC that {system} does not read as it is stored. Convert such files to {system}'s text? A program in a BASIC that it does not have becomes a listing.",
+        ["Convert", "Copy as Stored"]).WaitAsync(_closed.Token) switch
+    {
+        "Convert" => true,
+        "Copy as Stored" => false,
         _ => throw new OperationCanceledException()
     };
 

@@ -249,6 +249,7 @@ internal static class TestCommand
         {
             DebugMachines.Ti99 => Ti99DebugTarget.MissingRoms(options),
             DebugMachines.Apple2gs => Apple2gsDebugTarget.MissingRoms(options),
+            DebugMachines.Dragon => CocoDebugTarget.MissingDragonRoms(options),
             _ => MacDebugTarget.MissingRoms(machine, options)
         };
 

@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The TRS-80 Color Computer 1, 2 or 3 as the debugger sees it: a 6809 or 6309, the SAM's or GIME's memory map, the
+///  The TRS-80 Color Computer 1, 2 or 3, or the Dragon 32, as the debugger sees it: a 6809 or 6309, the SAM's or GIME's memory map, the
 ///  text screen, keyboard, cassette, sound and disks.
 /// </summary>
 internal sealed partial class CocoDebugTarget
@@ -68,6 +68,7 @@ internal sealed partial class CocoDebugTarget
     {
         CocoModel.Coco1 => $"CoCo 1 {CpuNumber}",
         CocoModel.Coco2 => $"CoCo 2 {CpuNumber}",
+        CocoModel.Dragon32 => $"Dragon 32 {CpuNumber}",
         _ => $"CoCo 3 {CpuNumber}"
     };
 
@@ -175,12 +176,18 @@ internal sealed partial class CocoDebugTarget
             CocoMemoryArea.Ram => region with { Name = "RAM, which the map puts over the ROM", Kind = "ram" },
             CocoMemoryArea.ExtendedBasic => region with { Name = Coco3 ? "Internal ROM, lower half" : ExtendedName },
             CocoMemoryArea.ColorBasic => region with { Name = Coco3 ? "Internal ROM, upper half" : ColorName },
+            CocoMemoryArea.DragonBasic => region with
+            {
+                Name = region.Start < 0xA000 ? "BASIC ROM, lower half" : "BASIC ROM, upper half"
+            },
             CocoMemoryArea.Cartridge => region with { Name = "Cartridge ROM" },
             _ => region with { Name = "No ROM mapped here", Kind = "none" }
         })
     ];
 
     private const string ExtendedName = "Extended Color BASIC ROM", ColorName = "Color BASIC ROM";
+
+    private bool Dragon => _machine.Configuration.Board.IsDragon;
 
     private bool Coco3 => _machine.Model == CocoModel.Coco3;
 
@@ -293,11 +300,13 @@ internal sealed partial class CocoDebugTarget
     ///   <c>Rs232Pak.asm</c>. A CoCo 3's ROM debugs against the CoCo 3's build of <c>ExtendedBasic.asm</c> and
     ///   <c>ColorBasic.asm</c> and against <c>Coco3.asm</c>. The CoCo 3 copies its ROM, and Disk BASIC's, into RAM
     ///   and runs it there, patched, so its modules apply wherever the memory map puts those bytes, and the patched
-    ///   places show the patches' source, in <c>Coco3.asm</c>.
+    ///   places show the patches' source, in <c>Coco3.asm</c>. The Dragon's BASIC has no source yet.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        if (Dragon) { return; }
+
         string sdk = CocoSdkModules.SdkDirectory(directory);
         bool coco3 = _machine.Model == CocoModel.Coco3;
         if (coco3 && CocoSdkModules.IsCoco3Rom(_machine.Bus.Coco3Rom) && File.Exists(Path.Join(sdk, "Coco3.asm")))
@@ -369,7 +378,7 @@ internal sealed partial class CocoDebugTarget
     /// <inheritdoc/>
     public override JsonObject MachineState() => new()
     {
-        ["machine"] = DebugMachines.Coco,
+        ["machine"] = Dragon ? DebugMachines.Dragon : DebugMachines.Coco,
         ["model"] = ModelName,
         ["cycles"] = CycleCount
     };
@@ -435,6 +444,7 @@ internal sealed partial class CocoDebugTarget
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
+        if (Dragon) { return DragonHardware(); }
         CocoConfiguration configuration = _machine.Configuration;
         bool coco3 = configuration.Model == CocoModel.Coco3;
         string gime = configuration.GimeRevision == CocoGimeRevision.Gime1987 ? "1987 GIME" : "1986 GIME";
@@ -589,6 +599,7 @@ internal sealed partial class CocoDebugTarget
     {
         CocoModel.Coco1 => "Color Computer 1",
         CocoModel.Coco2 => "Color Computer 2",
+        CocoModel.Dragon32 => "Dragon 32",
         _ => "Color Computer 3"
     };
 

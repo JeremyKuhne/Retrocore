@@ -43,6 +43,15 @@ public sealed class CocoCassette
     // before the data. Between blocks that follow one another there are only the two that end and start them.
     private const int LeaderRun = 32;
 
+    // The $55 bytes of the leaders Color BASIC writes, which one a .cas file has cut short is played with.
+    private const int LeaderLength = 128;
+
+    // The type and the length of a tape's name block, and where its data has the gap flag: not 0 for a file whose
+    // writer stopped the motor after every block.
+    private const int NameBlock = 0;
+    private const int NameLength = 15;
+    private const int GapFlag = 10;
+
     private CassetteImage? _tape;
 
     // A recording that plays: its comparator levels, a bit a sample, its samples a second, and how far it has played,
@@ -53,14 +62,21 @@ public sealed class CocoCassette
     private int _rate;
     private double _waveUnits;
 
-    // Where the tape's leaders start, found by walking its blocks, and the length of tape they were found for.
-    private HashSet<int>? _leaders;
+    // Where the tape's leaders start, found by walking its blocks, with the $55 bytes to play before each one's own and
+    // whether the trailer the silence goes after is to be played too, and the length of tape they were found for.
+    private Dictionary<int, (int Bytes, bool Trailer)>? _leaders;
     private int _leadersLength;
     private int _byteIndex;
     private int _bitIndex;
     private double _phase;
     private double _cycleLength;
     private bool _inGap;
+
+    // The leader being played, by where it starts, the bits still to play before its own, and how many of them are left
+    // when its silence comes, or -1 once it has.
+    private int _leaderAt;
+    private int _leaderBits;
+    private int _silenceAt;
     private double _sinceCrossing;
     private bool _wasHigh;
     private int _recordByte;
@@ -209,6 +225,9 @@ public sealed class CocoCassette
         _phase = 0;
         _cycleLength = 0;
         _inGap = false;
+        _leaderAt = -1;
+        _leaderBits = 0;
+        _silenceAt = -1;
         _sinceCrossing = 0;
         _wasHigh = false;
         _recordByte = 0;
@@ -231,20 +250,30 @@ public sealed class CocoCassette
     // LeaderRun $55 bytes between blocks, and one at the tape's start. The $55 straight after a block's checksum is its
     // trailer, which CSAVE writes before it stops the motor, so the silence goes after it, as on a real tape: the
     // checksum's last cycle then ends on the trailer's edges, whichever edge Color BASIC times cycles from (CBTPHA),
-    // not half a second later. A trailer is passed over only where a whole leader still follows it, so a leader of just
-    // LeaderRun $55 bytes with no trailer before it keeps its silence; on a tape without trailers, which the bytes
-    // cannot tell from one with them, the silence comes one $55 into each longer leader, which still leaves it long.
+    // not half a second later. Where the motor is not known to have stopped, a trailer is not passed over if that would
+    // leave a leader one short of LeaderRun, so a leader of just LeaderRun $55 bytes with no trailer before it keeps its
+    // silence; on a tape without trailers, which the bytes cannot tell from one with them, the silence comes one $55 into
+    // each longer leader, which still leaves it long.
     // Where a run is not followed by a whole block's sync byte, the run and the one byte after it are passed over, and
     // the walk goes on from there. A $55 inside a block is never one.
-    private static HashSet<int> Leaders(IReadOnlyList<byte> bytes)
+    //
+    // Many .cas files have had their leaders cut to a byte or a few, which no ROM could read from a real tape: BASIC
+    // stops the motor after the name block, and the data would pass before it listens again. So where BASIC writes a
+    // leader (before a name block, after one, and before every block of a file with gaps) and there is a shorter run,
+    // the silence is played and what is missing of the leader before what there is of it, and where not even the trailer is
+    // left, a trailer before the silence. The file is not changed.
+    private static Dictionary<int, (int Bytes, bool Trailer)> Leaders(IReadOnlyList<byte> bytes)
     {
-        HashSet<int> leaders = [];
+        Dictionary<int, (int Bytes, bool Trailer)> leaders = [];
         int at = 0;
+        bool trailer = true;
+        bool stopped = true;
+        bool gapped = false;
         while (at < bytes.Count)
         {
             int run = at;
             while (run < bytes.Count && bytes[run] == 0x55) { run++; }
-            if (run - at >= LeaderRun || (at == 0 && run > 0)) { leaders.Add(at); }
+            if (run - at >= LeaderRun || (at == 0 && run > 0)) { leaders.Add(at, (0, false)); }
             if (run >= bytes.Count) { break; }
             if (bytes[run] != 0x3C || run + 2 >= bytes.Count)
             {
@@ -252,20 +281,31 @@ public sealed class CocoCassette
                 continue;
             }
 
+            bool name = bytes[run + 1] == NameBlock && bytes[run + 2] >= NameLength;
+            if (run - at < LeaderLength && (stopped || name))
+            {
+                leaders[at] = (LeaderLength - (run - at), !trailer && run == at);
+            }
+
             // The sync byte, the type, the length, the data and the checksum, then the trailer.
-            at = run + 3 + bytes[run + 2] + 1;
-            if (at < bytes.Count && bytes[at] == 0x55 && LeaderFollows(bytes, at + 1)) { at++; }
+            int data = run + 3;
+            at = data + bytes[run + 2] + 1;
+            if (name && data + GapFlag < bytes.Count) { gapped = bytes[data + GapFlag] != 0; }
+            stopped = name || gapped;
+            int follow = Run(bytes, at);
+            trailer = follow != 0 && (stopped || follow != LeaderRun);
+            if (trailer) { at++; }
         }
 
         return leaders;
     }
 
-    // Whether a leader's run of $55 bytes starts at an index.
-    private static bool LeaderFollows(IReadOnlyList<byte> bytes, int at)
+    // How many $55 bytes there are at an index, counted as far as one past the fewest that make a leader.
+    private static int Run(IReadOnlyList<byte> bytes, int at)
     {
         int run = at;
-        while (run < bytes.Count && run - at < LeaderRun && bytes[run] == 0x55) { run++; }
-        return run - at >= LeaderRun;
+        while (run < bytes.Count && run - at <= LeaderRun && bytes[run] == 0x55) { run++; }
+        return run - at;
     }
 
     private void Play(CassetteImage tape, int units)
@@ -288,17 +328,26 @@ public sealed class CocoCassette
                     _leadersLength = bytes.Count;
                 }
 
-                bool leaderStarts = _bitIndex == 0 && _leaders.Contains(_byteIndex);
+                if (_bitIndex == 0
+                    && _leaderAt != _byteIndex
+                    && _leaders.TryGetValue(_byteIndex, out (int Bytes, bool Trailer) before))
+                {
+                    _leaderAt = _byteIndex;
+                    _silenceAt = before.Bytes * 8;
+                    _leaderBits = _silenceAt + (before.Trailer ? 8 : 0);
+                }
 
-                if (leaderStarts && !_inGap)
+                if (_leaderBits == _silenceAt)
                 {
                     _inGap = true;
+                    _silenceAt = -1;
                     _cycleLength = _gapUnits;
                 }
                 else
                 {
+                    // $55's bits, least significant first, are a 1 then a 0.
                     _inGap = false;
-                    bool one = (bytes[_byteIndex] & (1 << _bitIndex)) != 0;
+                    bool one = _leaderBits > 0 ? (_leaderBits & 1) == 0 : (bytes[_byteIndex] & (1 << _bitIndex)) != 0;
                     _cycleLength = one ? _oneCycleUnits : _zeroCycleUnits;
                 }
             }
@@ -307,6 +356,12 @@ public sealed class CocoCassette
             _phase -= _cycleLength;
             _cycleLength = 0;
             if (_inGap) { continue; }
+            if (_leaderBits > 0)
+            {
+                _leaderBits--;
+                continue;
+            }
+
             if (++_bitIndex == 8)
             {
                 _bitIndex = 0;

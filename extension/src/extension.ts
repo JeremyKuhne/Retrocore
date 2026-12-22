@@ -322,7 +322,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "osi400"
             || machine === "pet" || machine === "lisa" || machine === "mac128k" || machine === "mac512k" || machine === "macplus" || machine === "macse" || machine === "alto" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
-                : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
+                : machine === "dragon" || machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
                     || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "apple2gs"
                     ? "coco" : "apple2";
         // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.

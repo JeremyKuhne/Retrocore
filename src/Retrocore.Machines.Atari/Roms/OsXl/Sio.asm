@@ -1,7 +1,7 @@
 ;; SERIAL I/O, SIO ($E95C-$EE10)
 ;;
 ;; SIOINV's initialization and the serial bus driver, which SIOV reaches when no device on the parallel bus takes the
-;; call (<PARALLEL_SIO_ENTRY>), with the device control block at DDEVIC filled in.
+;; call (`PARALLEL_SIO_ENTRY`), with the device control block at DDEVIC filled in.
 ;;
 ;; - For a bus device, <SIO_MAIN> sends the four-byte command frame (CDEVIC-CAUX2) with the command line asserted,
 ;;   and waits for ACK; it sends the data frame, if any, and waits for ACK again; then it waits for COMPLETE (or
@@ -260,8 +260,13 @@ SIO_SEND_FRAME:
     sty CHKSNT
     sty XMTDON
     lda (BUFRLO),y
+.if VERSION = VERSION_800XE
+    sta CHKSUM                      ; before the interrupt can add the next byte to it
+    sta SEROUT
+.else
     sta SEROUT
     sta CHKSUM
+.endif
 SIO_SEND_FRAME_WAIT:
     lda BRKKEY
     bne SIO_SEND_FRAME_CHECK

@@ -56,6 +56,26 @@ IRQ_BREAK_ENTRY = 0                 ;; BREAK's entry in <IRQ_SOURCE_BITS>
 
 FINE_SCROLL_LINES = 8               ;; the scan lines of a text row, and so the steps of a fine scroll
 
+;; Sets up the PIA: port A an input for the joysticks, and port B an output, with every bit 1; the cassette's motor off
+;; and the serial bus's command line high.
+;; Uses: A
+.macro PIA_SET_UP
+    lda #PIA_SELECT_PORT            ; set the port's bits before making it an output, so none falls to 0
+    sta PBCTL
+    lda #PORTB_START
+    sta PORTB
+    lda #PIA_SELECT_DIRECTION
+    sta PACTL
+    sta PBCTL
+    lda #$00                        ; port A: every line an input, for the joysticks
+    sta PORTA
+    lda #$FF                        ; port B: every line an output
+    sta PORTB
+    lda #PIA_SELECT_PORT
+    sta PACTL
+    sta PBCTL
+.endmacro
+
 ;; The checksum of the ROM's first half, which <CHECKSUM_ROM_1> compares: the 16-bit sum of the bytes of $C002-$CFFF,
 ;; the self-test and the floating point package.
 ROM_1_CHECKSUM:
@@ -67,13 +87,18 @@ ROM_1_CHECKSUM:
 ROM_1_IDENTITY:
     .byte ROM_DAY, ROM_MONTH, ROM_YEAR
     .byte $00                       ; the option byte
+.if OS_1200XL
+    .byte "AA", $00, $00, ROM_PART  ; the part number
+.else
     .byte "BB", $00, $00, ROM_PART  ; the part number
+.endif
     .byte VERSION
 
 ;; Sets up the interrupt hardware: enables the vertical blank NMI (and no display list interrupts), and notes whether a
 ;; cartridge is in, for the vertical blank to watch.
 ;;
-;; INTINV jumps here, at power-up and SYSTEM RESET. <CLEAR_HARDWARE> has set up the PIA already.
+;; INTINV jumps here, at power-up and SYSTEM RESET. <CLEAR_HARDWARE> has set up the PIA already, but for the 1200XL,
+;; which does it here.
 ;; Out: GINTLK = TRIG3, 1 with a cartridge in
 ;; Uses: A
 ;; Keeps: X, Y
@@ -81,6 +106,9 @@ ROM_1_IDENTITY:
 INIT_INTERRUPTS:
     lda #NMI_VBLANK
     sta NMIEN
+.if OS_1200XL
+    PIA_SET_UP
+.endif
     lda TRIG3
     sta GINTLK
     rts
@@ -137,11 +165,13 @@ IRQ_HANDLER:
 IRQ_HANDLER_SCAN:
     txa
     pha
+.if OS_1200XL = 0
     lda PDVREG                      ; a device on the parallel bus with a handler: its bit is set
     and PDIMSK
     beq IRQ_HANDLER_POKEY
     jmp (VPIRQ)
 IRQ_HANDLER_POKEY:
+.endif
     ldx #IRQ_SCAN_FIRST
 IRQ_HANDLER_LOOP:
     lda IRQ_SOURCE_BITS,x
@@ -257,10 +287,11 @@ IRQ_SOURCE_VECTORS:
     .byte VSERIN - VDSLST
 
 ;; Stops the machine, once a cartridge has gone in or come out with the power on: only RESET or the power gets out. The
-;; 600XL waits instead, about a fifth of a second with the vertical blank off, and starts the machine again itself.
+;; 1200XL and 600XL wait instead, about a fifth of a second with the vertical blank off, and start the machine again
+;; themselves.
 ;; See: <SYSTEM_VBLANK>, <WARM_START>
 CARTRIDGE_CHANGED:
-.if VERSION = VERSION_600XL
+.if (VERSION = VERSION_600XL) | OS_1200XL
     lda #$00
     sta NMIEN
     sei

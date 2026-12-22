@@ -28,7 +28,7 @@ public class AtariXlTests
         });
 
     /// <summary>
-    ///  Makes a machine on the dumps, or on the SDK's builds without them; the 1200XL, which has none, stops the test.
+    ///  Makes a machine on the dumps, or on the SDK's builds without them.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The machine at power-on.</returns>
@@ -36,21 +36,25 @@ public class AtariXlTests
     {
         string directory = SetDirectory(model);
         if (Directory.Exists(directory)) { return new(AtariRoms.LoadXlFromDirectory(directory), model); }
-        if (model == AtariModel.Atari1200XL) { Assert.Inconclusive($"{directory} is missing."); }
         return SdkMachine(model);
     }
 
-    // A machine on the SDK's builds of its OS and of the revision of Atari BASIC it was sold with.
+    // A machine on the SDK's builds of its OS and of the revision of Atari BASIC it was sold with, if any.
     private static AtariMachine SdkMachine(AtariModel model)
     {
         string sources = AtariSdkModules.SdkDirectory(directory: null);
-        bool is600XL = model == AtariModel.Atari600XL;
-        int os = is600XL ? AtariSdkModules.Os600XL : AtariSdkModules.Os800XL;
+        int os = model switch
+        {
+            AtariModel.Atari1200XL => AtariSdkModules.Os1200XL,
+            AtariModel.Atari600XL => AtariSdkModules.Os600XL,
+            _ => AtariSdkModules.Os800XL
+        };
+
         char basic = model is AtariModel.Atari65XE or AtariModel.Atari130XE ? 'C' : 'B';
         return new(
             new AtariRoms(
                 AtariSdkModules.AssembleXlOs(sources, os).Sections[0].Bytes.Span,
-                basic: AtariMachineTests.Basic(basic).Rom),
+                basic: model.HasBuiltInBasic ? AtariMachineTests.Basic(basic).Rom : default),
             model);
     }
 

@@ -100,7 +100,7 @@ internal static class DebugMachines
     internal const string Trs80Model100 = "trs80-model100";
 
     /// <summary>
-    ///  The Atari 800, 400, 600XL, 800XL, 65XE or 130XE; the launch's <c>model</c> says which.
+    ///  The Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE; the launch's <c>model</c> says which.
     /// </summary>
     internal const string Atari = "atari800";
 

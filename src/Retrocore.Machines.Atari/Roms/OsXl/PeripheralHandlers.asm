@@ -406,4 +406,8 @@ HANDLER_REMOVE_FAILED:
 
 ; SIO's entry at the address of rev. B's SIO_MAIN, for programs that call it there.
     .assert * = SIO_REV_B, "The JMP is at rev. B's address."
+.if OS_1200XL
+    jmp SIO_MAIN
+.else
     jmp PARALLEL_SIO_ENTRY
+.endif

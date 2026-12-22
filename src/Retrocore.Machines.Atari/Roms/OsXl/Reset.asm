@@ -56,6 +56,7 @@ PAL_MASK = %00001110                ;; PAL's bits, all 0 on a PAL machine
 ; The hardware's set-up.
 
 PORTB_START = $FF                   ;; PORTB: the OS ROM on, and BASIC, the self-test and the extra banks off
+SKCTL_FAST_PADDLES = %00000100      ;; SKCTL's bit for a scan of the paddles in two lines, for the 1200XL's jumpers
 SKCTL_START = $22                   ;; SKCTL: the keyboard's scan, and the serial port's sending mode
 AUDC_START = $A0                    ;; AUDC3 and AUDC4: a pure tone at volume 0
 AUDCTL_START = $28                  ;; AUDCTL: channel 3 clocked at 1.79 MHz and joined to channel 4
@@ -116,12 +117,17 @@ COLD_START:
     lda #$00                        ; WARMST = 0, a power-up start
 COLD_START_FLAG:
     sta WARMST
-    sei
+.if OS_1200XL = 0
+    sei                             ; for a program's jump to COLDSV, which leaves IRQs on in the 1200XL's
+.endif
     cld
     ldx #$FF
     txs
     jsr TEST_MEMORY
-.if VERSION = VERSION_600XL
+.if OS_1200XL
+    jsr CLEAR_HARDWARE
+.endif
+.if (VERSION = VERSION_600XL) | OS_1200XL
     lda WARMST
     bne COLD_START_WARM_CLEAR
     lda #$01                        ; no fault found yet
@@ -201,6 +207,7 @@ COLD_START_WARM_CLEAR_ZERO_PAGE:
     bpl COLD_START_WARM_CLEAR_ZERO_PAGE
 
 COLD_START_SET_UP:
+.if OS_1200XL = 0
     ldx #$00
     lda PORTB
     and #PORTB_BASIC_OFF
@@ -208,6 +215,7 @@ COLD_START_SET_UP:
     inx
 COLD_START_BASIC_FLAG:
     stx BASICF                      ; 0 with BASIC on, 1 with it off, for the next warm start
+.endif
     lda #POWER_UP_1
     sta PUPBT1
     lda #POWER_UP_2
@@ -239,14 +247,39 @@ COLD_START_VECTORS:
     sta VDSLST,x
     dex
     bpl COLD_START_VECTORS
+.if OS_1200XL
+    jsr INIT_OS
+.endif
     ldx #BOOT_ERROR_MESSAGE - DEFAULT_HANDLERS - 1
 COLD_START_HANDLERS:
     lda DEFAULT_HANDLERS,x
     sta HATABS,x
     dex
     bpl COLD_START_HANDLERS
+.if OS_1200XL
+    lda SSKCTL                      ; read the jumpers, which are on paddles 4 to 7's lines, by a fast scan
+    ora #SKCTL_FAST_PADDLES
+    sta SKCTL
+    sta WSYNC                       ; the scan takes two lines
+    sta WSYNC
+    sta WSYNC
+    ldx #POT7 - POT4
+COLD_START_JUMPERS:
+    lda POT4,x
+    asl A                           ; carry = 1 with the line open, which counts to 228: no jumper
+    rol JMPERS
+    dex
+    bpl COLD_START_JUMPERS
+    lda SSKCTL
+    sta SKCTL
+    cli
+    lda JMPERS
+    ror A
+    bcs COLD_START_CARTRIDGE        ; no jumper J1: no self-test, whatever the faults
+.else
     jsr INIT_OS
     cli
+.endif
     lda NGFLAG
     bne COLD_START_CARTRIDGE        ; the ROM and RAM are good
     lda PORTB                       ; a fault: to the self-test's memory test, which shows it
@@ -260,6 +293,11 @@ COLD_START_HANDLERS:
 COLD_START_CARTRIDGE:
     ldx #$00
     stx TRAMSZ                      ; no cartridge yet
+.if OS_1200XL
+    lda TRIG3
+    ror A
+    bcc COLD_START_OPEN_EDITOR      ; no cartridge
+.endif
 COLD_START_LEFT_CART:
     ldx RAMSIZ
     cpx #LEFT_SLOT_RAM
@@ -386,6 +424,7 @@ TEST_MEMORY:
     bpl TEST_MEMORY_BASIC           ; not a diagnostic cartridge
     jmp (CARTAD)
 TEST_MEMORY_BASIC:
+.if OS_1200XL = 0
     jsr CLEAR_HARDWARE
     lda PORTB                       ; BASIC off
     ora #PORTB_BASIC_OFF
@@ -403,6 +442,7 @@ TEST_MEMORY_BASIC_ON:
     lda PORTB
     and #~PORTB_BASIC_OFF & $FF
     sta PORTB
+.endif
 TEST_MEMORY_SIZE:
     lda #<MEMORY_TEST_START
     tay
@@ -455,28 +495,19 @@ CLEAR_HARDWARE_LOOP:
     sta HPOSP0,x
     sta DMACTL,x
     sta AUDF1,x
+.if OS_1200XL = 0
     cpx #PORTB - PORTA
     beq CLEAR_HARDWARE_NEXT
+.endif
     sta PORTA,x
 CLEAR_HARDWARE_NEXT:
     inx
     bne CLEAR_HARDWARE_LOOP
-    lda #PIA_SELECT_PORT            ; set the port's bits before making it an output, so none falls to 0
-    sta PBCTL
-    lda #PORTB_START
-    sta PORTB
-    lda #PIA_SELECT_DIRECTION
-    sta PACTL
-    sta PBCTL
-    lda #$00                        ; port A: every line an input, for the joysticks
-    sta PORTA
-    lda #$FF                        ; port B: every line an output
-    sta PORTB
-    lda #PIA_SELECT_PORT
-    sta PACTL
-    sta PBCTL
+.if OS_1200XL = 0
+    PIA_SET_UP
     lda PORTB                       ; reading the ports clears their interrupts
     lda PORTA
+.endif
     lda #SKCTL_START
     sta SKCTL
     lda #AUDC_START
@@ -496,7 +527,7 @@ CLEAR_HARDWARE_NEXT:
 ;; display, the keyboard, the printer and the cassette.
 ;; Out: CKEY = 1 when START is held, otherwise 0
 ;; Uses: A, X, Y
-;; See: <COLD_START>, <CIOINV>, <SIOINV>, <INTINV>, <DISKIV>, <PARALLEL_INIT>
+;; See: <COLD_START>, <CIOINV>, <SIOINV>, <INTINV>, <DISKIV>, `PARALLEL_INIT`
 INIT_OS:
     dec BRKKEY                      ; 0 after the clearing, so $FF
     lda #<BREAK_KEY_HANDLER
@@ -521,11 +552,13 @@ INIT_OS:
     jsr SIOINV
     jsr INTINV
     jsr DISKIV
+.if OS_1200XL = 0
     lda #<PARALLEL_IRQ
     sta VPIRQ
     lda #>PARALLEL_IRQ
     sta VPIRQ+1
     jsr PARALLEL_INIT_ENTRY
+.endif
     lda CONSOL
     and #CONSOL_START
     eor #CONSOL_START
@@ -734,3 +767,7 @@ CASSETTE_BOOT_DONE:
 ;; See: <CASINI>
 CALL_CASINI:
     jmp (CASINI)
+
+.if OS_1200XL
+    .res 17, $00                    ; unused
+.endif

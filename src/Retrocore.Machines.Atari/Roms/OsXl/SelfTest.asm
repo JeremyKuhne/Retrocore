@@ -37,8 +37,10 @@ SELF_TEST_FILL_POINTER = $9E        ;; the next byte to fill (2 bytes); also a t
 SELF_TEST_FILL_END = $A0            ;; the byte to stop filling at (2 bytes)
 SELF_TEST_FLASH = $A2               ;; counts for the flash of the menu's choice, which bit 5 turns on
 SELF_TEST_ROWS = $A3                ;; a shape's rows left
+SELF_TEST_STEP = $A6                ;; the shape the audio-visual test draws, in `SELF_TEST_STEP_NOTES`; revision 3
+SELF_TEST_BANK = $A9                ;; the bank under test, in `SELF_TEST_BANK_BITS`; revision 3
 SELF_TEST_LIGHTS = $A4              ;; the lights' bits in PORTB, swapped for each block
-SELF_TEST_LIGHTS_NEW = $A5          ;; the bits <SELF_TEST_SET_LIGHTS> stores
+SELF_TEST_LIGHTS_NEW = $A5          ;; the bits `SELF_TEST_SET_LIGHTS` stores
 
 ; The menu's lines, the low nibble of SELF_TEST_CHOICE.
 
@@ -52,9 +54,15 @@ SELF_TEST_IDLE_LIMIT = $FA          ;; the high byte of SELF_TEST_IDLE at which 
 
 SELF_TEST_SCREEN = $3000            ;; the screen of every test, its first line of text
 SELF_TEST_DIGIT = $300B             ;; the voice's number, after "VOICE #"
+.if VERSION = VERSION_800XE
+SELF_TEST_START_NAME = $3025        ;; S, which the interrupt shows for START
+SELF_TEST_SELECT_NAME = $3028       ;; S, for SELECT
+SELF_TEST_OPTION_NAME = $302B       ;; O, for OPTION
+.else
 SELF_TEST_START_NAME = $301C        ;; S, which the interrupt shows for START
 SELF_TEST_SELECT_NAME = $301E       ;; S, for SELECT
 SELF_TEST_OPTION_NAME = $3020       ;; O, for OPTION
+.endif
 SELF_TEST_KEY_SEARCH = $3021        ;; where the search for a pressed key's name starts
 SELF_TEST_TAB_NAME = $3052          ;; TAB's two arrows
 SELF_TEST_RETURN_NAME = $306D       ;; RETURN's two letters
@@ -104,10 +112,12 @@ DL_LINE = $0E                       ;; ANTIC mode 14, 160 dots of four colours, 
     .org $D000
     .logicalorg $5000
 
+.if VERSION != VERSION_800XE
 ;; The self-test's start, SLFTSV's target: shows the menu.
-;; See: <SLFTSV>, <SELF_TEST>
+;; See: <SLFTSV>, `SELF_TEST`
 SELF_TEST_START:
     jmp SELF_TEST_BEGIN
+.endif
 
 ;; The memory test's start, where a power-up that finds bad ROM or RAM comes.
 ;; See: <COLD_START>
@@ -117,6 +127,9 @@ SELF_TEST_MEMORY_ENTRY:
 
 ; The menu: waits for START, with the interrupt moving the choice.
 SELF_TEST_BEGIN:
+.if VERSION = VERSION_800XE
+SELF_TEST_START = SELF_TEST_BEGIN   ;; the self-test's start, SLFTSV's target
+.endif
     jsr SELF_TEST_SET_UP
 SELF_TEST_MENU:
     lda #$00
@@ -291,11 +304,17 @@ SELF_TEST_MENU_NEXT:
 SELF_TEST_MENU_IDLE:
     lda SELF_TEST_IDLE+1
     cmp #SELF_TEST_IDLE_LIMIT
+.if VERSION = VERSION_800XE
+    bne SELF_TEST_MENU_LINE
+.else
     bne SELF_TEST_MENU_GO_ON
+.endif
     cli
     jmp SELF_TEST_RUN_ALL           ; leaves the interrupt's bytes on the stack
+.if VERSION != VERSION_800XE
 SELF_TEST_MENU_GO_ON:
     jmp SELF_TEST_MENU_LINE
+.endif
 
     SCREEN_CODES
 
@@ -337,7 +356,7 @@ SELF_TEST_MENU_HELP:
     .byte "    [select],[start]OR[reset]   "
 
 ;; The memory test's display list: the title, "ROM" and its bars, "RAM" and four rows of its blocks, the last always
-;; empty.
+;; empty but in revision 3, which has the extra memory's there.
 SELF_TEST_MEMORY_LIST:
     .byte DL_BLANK_8, DL_BLANK_8, DL_BLANK_8
     .byte DL_LMS | DL_TEXT_20
@@ -401,8 +420,9 @@ SELF_TEST_AUDIO_TITLE:
 ;; The memory test: checks the ROM's two halves against their checksums and tests the RAM 1K at a time, showing each
 ;; good or bad in its colour, for ever, or on to the audio-visual test when all the tests run.
 ;;
-;; Each page of a block is filled with each of 256 patterns of rising bytes and read back. The blocks that hold zero
-;; page and the stack, the screen and the self-test's own ROM only wait and pass. A block once bad isn't tested again.
+;; Each page of a block is filled with each of 256 patterns of rising bytes and read back; revision 3's test is in
+;; SelfTestBanks.asm. The blocks that hold zero page and the stack, the screen and the self-test's own ROM only wait and
+;; pass. A block once bad isn't tested again.
 SELF_TEST_MEMORY:
     ldx #<SELF_TEST_MEMORY_LIST
     ldy #>SELF_TEST_MEMORY_LIST
@@ -444,6 +464,9 @@ SELF_TEST_MEMORY_ROM_2_BAD:
     lda #SELF_TEST_BAD
 SELF_TEST_MEMORY_ROM_2_SHOW:
     jsr SELF_TEST_FILL_ROM_2
+.if VERSION = VERSION_800XE
+.include "SelfTestBanks.asm"
+.else
 SELF_TEST_MEMORY_RAM:
     lda #$C0                        ; the left half of the first byte
     sta SELF_TEST_NIBBLE
@@ -539,6 +562,7 @@ SELF_TEST_MEMORY_RIGHT:
     lda #$0C
     sta SELF_TEST_NIBBLE
     bne SELF_TEST_MEMORY_ADVANCE    ; always
+.endif
 
 ;; Fills the bar of the ROM's first half with a mark.
 ;; In: A = the mark
@@ -560,6 +584,23 @@ SELF_TEST_FILL_ROM_2:
     sta SELF_TEST_ROM_2_BAR+3
     rts
 
+.if VERSION = VERSION_800XE
+;; Sets the mark of the block under test.
+;; In: A = the mark, in both halves
+;; Uses: A, X
+SELF_TEST_SET_MARK:
+    pha
+    ldx SELF_TEST_MARK
+    lda SELF_TEST_NIBBLE
+    eor #$FF
+    and SELF_TEST_RAM_BAR,x
+    sta SELF_TEST_RAM_BAR,x
+    pla
+    and SELF_TEST_NIBBLE
+    ora SELF_TEST_RAM_BAR,x
+    sta SELF_TEST_RAM_BAR,x
+    rts
+.else
 ;; Sets the 1200XL's two lights, each on when its bit is 0.
 ;; In: A = PORTB_LED_1 and PORTB_LED_2, for each light that is off
 ;; Uses: A
@@ -570,6 +611,7 @@ SELF_TEST_SET_LIGHTS:
     ora SELF_TEST_LIGHTS_NEW
     sta PORTB
     rts
+.endif
 
 ;; Waits about a second.
 ;; Uses: X, Y
@@ -595,6 +637,7 @@ SELF_TEST_WAIT_LINE:
     bne SELF_TEST_WAIT
     rts
 
+.if VERSION != VERSION_800XE
 ;; Sets the mark of the block under test.
 ;; In: A = the mark, in both halves
 ;; Uses: A, X
@@ -610,6 +653,7 @@ SELF_TEST_SET_MARK:
     ora SELF_TEST_RAM_BAR,x
     sta SELF_TEST_RAM_BAR,x
     rts
+.endif
 
 ;; The tests' display list interrupt, above the line of help: colours it, goes back to the menu when HELP was pressed,
 ;; and in the keyboard test shows START, SELECT and OPTION in inverse video while they are up, with a tone while one is
@@ -626,8 +670,10 @@ SELF_TEST_DLI:
     beq SELF_TEST_DLI_CONSOLE
     lda #$00
     sta HELPFG
+.if VERSION != VERSION_800XE
     lda #SELF_TEST_LIGHTS_OFF
     jsr SELF_TEST_SET_LIGHTS
+.endif
     cli
     jmp SELF_TEST_MENU
 SELF_TEST_DLI_CONSOLE:
@@ -676,6 +722,7 @@ SELF_TEST_DLI_DONE:
     pla
     rti
 
+.if VERSION != VERSION_800XE
 ;; The first pages of the blocks the memory test leaves alone: zero page and the stack's, the self-test's ROM's two, and
 ;; the screen's.
 SELF_TEST_SKIPPED_BLOCKS:
@@ -683,6 +730,7 @@ SELF_TEST_SKIPPED_BLOCKS:
     .byte $50, $54
     .byte >SELF_TEST_SCREEN, >SELF_TEST_SCREEN, >SELF_TEST_SCREEN
 SELF_TEST_SKIPPED_COUNT = * - SELF_TEST_SKIPPED_BLOCKS ;; the entries in <SELF_TEST_SKIPPED_BLOCKS>
+.endif
 
 ;; The keyboard test: turns each key's name over, between normal and inverse video, while it is held, with a
 ;; tone, for ever.
@@ -718,7 +766,9 @@ SELF_TEST_KEYBOARD_WAIT:
     beq SELF_TEST_KEYBOARD_WAIT
     cmp #KEY_CONTROL_SHIFT
     bcs SELF_TEST_KEYBOARD_WAIT     ; CTRL and SHIFT together
+.if VERSION != VERSION_800XE
     lda CH
+.endif
 SELF_TEST_KEYBOARD_SHOW:
     ldx #KEY_NONE
     stx CH
@@ -743,8 +793,10 @@ SELF_TEST_KEYBOARD_KEY:
     beq SELF_TEST_KEYBOARD_SPACE
     cmp #KEY_CODE_TAB
     beq SELF_TEST_KEYBOARD_TAB
+.if VERSION != VERSION_800XE
     cmp #KEY_CODE_BACK_SPACE
     beq SELF_TEST_KEYBOARD_BACK_SPACE
+.endif
     cmp #KEY_CODE_RETURN
     beq SELF_TEST_KEYBOARD_RETURN
     tax                             ; any other key: find its name on the screen and turn its video over
@@ -760,7 +812,9 @@ SELF_TEST_KEYBOARD_FIND:
     iny
     cmp (SELF_TEST_KEY_POINTER),y
     bne SELF_TEST_KEYBOARD_FIND
+.if VERSION != VERSION_800XE
     lda (SELF_TEST_KEY_POINTER),y
+.endif
     eor #DISPLAY_INVERSE
     sta (SELF_TEST_KEY_POINTER),y
 SELF_TEST_KEYBOARD_SOUND:
@@ -782,6 +836,7 @@ SELF_TEST_KEYBOARD_RELEASE:
     jsr SELF_TEST_SILENCE
     jmp SELF_TEST_KEYBOARD_REDRAW
 
+.if VERSION != VERSION_800XE
 ;; Starts a pressed key's tone, on channel 1.
 ;; Uses: A
 SELF_TEST_KEY_TONE:
@@ -800,14 +855,19 @@ SELF_TEST_SILENCE:
     sta AUDC3
     sta AUDC4
     rts
+.endif
 SELF_TEST_KEYBOARD_SPACE:
     ldx #3
     jsr SELF_TEST_DRAW_TEXT
+.if VERSION = VERSION_800XE
+    beq SELF_TEST_KEYBOARD_SOUND    ; always
+.else
     jmp SELF_TEST_KEYBOARD_SOUND
 SELF_TEST_KEYBOARD_BACK_SPACE:
     ldx #6
     jsr SELF_TEST_DRAW_TEXT
     jmp SELF_TEST_KEYBOARD_SOUND
+.endif
 SELF_TEST_KEYBOARD_TAB:
     lda #$7F                        ; TAB's arrow
     sta SELF_TEST_TAB_NAME
@@ -820,19 +880,44 @@ SELF_TEST_KEYBOARD_RETURN:
     sta SELF_TEST_RETURN_NAME+1
     bne SELF_TEST_KEYBOARD_SOUND    ; always
 
-;; The key codes the keyboard test presses by itself: "Copyright 1983 Atari", without the spaces, or on the 600XL
-;; "Michael Colburn".
+;; The key codes the keyboard test presses by itself: "Copyright 1983 Atari" (1985 in revision 3), without the spaces,
+;; or on the 1200XL and 600XL "Michael Colburn".
 SELF_TEST_AUTOMATIC_KEYS:
-.if VERSION = VERSION_600XL
+.if (VERSION = VERSION_600XL) | OS_1200XL
     .byte KEY_SHIFT | $25, $0D, $12, $39, $3F, $2A, $00 ; Michael
     .byte $21                       ; the space bar
     .byte KEY_SHIFT | $12, $08, $00, $15, $0B, $28, $23 ; Colburn
 .else
     .byte KEY_SHIFT | $12, $08, $0A, $2B, $28, $0D, $3D, $39, $2D ; Copyright
+.if VERSION = VERSION_800XE
+    .byte $1F, $30, $35, $1D        ; 1985
+.else
     .byte $1F, $30, $35, $1A        ; 1983
+.endif
     .byte KEY_SHIFT | $3F, $2D, $3F, $28, $0D ; Atari
 .endif
 SELF_TEST_AUTOMATIC_KEY_COUNT = * - SELF_TEST_AUTOMATIC_KEYS ;; the keys in <SELF_TEST_AUTOMATIC_KEYS>
+
+.if VERSION = VERSION_800XE
+;; Starts a pressed key's tone, on channel 1.
+;; Uses: A
+SELF_TEST_KEY_TONE:
+    lda #$64
+    sta AUDF1
+    lda #SIO_AUDC_NOISY
+    sta AUDC1
+    rts
+
+;; Turns all four channels off.
+;; Uses: A
+SELF_TEST_SILENCE:
+    lda #$00
+    sta AUDC1
+    sta AUDC2
+    sta AUDC3
+    sta AUDC4
+    rts
+.endif
 
 ;; The audio-visual test: draws a staff with a clef, then plays six notes, drawing each as it sounds, on each of the
 ;; four voices in turn, for ever, or once when all the tests run.
@@ -890,6 +975,38 @@ SELF_TEST_AUDIO_CLEF:
     cmp #SELF_TEST_CLEF_PIECES * 2
     bne SELF_TEST_AUDIO_CLEF
     jsr SELF_TEST_WAIT_SECOND
+.if VERSION = VERSION_800XE
+    ldx #0
+    stx SELF_TEST_STEP
+SELF_TEST_AUDIO_STEP:
+    lda SELF_TEST_STEP_NOTES,x
+    pha
+    lda SELF_TEST_STEP_SHAPES,x
+    pha
+    lda SELF_TEST_STEP_HIGH,x
+    tay
+    lda SELF_TEST_STEP_LOW,x
+    tax
+    pla
+    jsr SELF_TEST_DRAW_SHAPE
+    pla
+    beq SELF_TEST_AUDIO_NEXT_STEP
+    ldy SELF_TEST_VOICE
+    sta AUDF1,y
+    lda #SIO_AUDC_NOISY
+    sta AUDC1,y
+    ldx SELF_TEST_NOTE
+    lda SELF_TEST_NOTE_LENGTHS,x
+    tax
+    jsr SELF_TEST_WAIT
+    inc SELF_TEST_NOTE
+    jsr SELF_TEST_SILENCE
+SELF_TEST_AUDIO_NEXT_STEP:
+    inc SELF_TEST_STEP
+    ldx SELF_TEST_STEP
+    cpx #SELF_TEST_STEP_COUNT
+    bne SELF_TEST_AUDIO_STEP
+.else
     ldx #$54                        ; G
     ldy #$31
     lda #SELF_TEST_NOTE_UP - SELF_TEST_SHAPES
@@ -954,6 +1071,7 @@ SELF_TEST_AUDIO_CLEF:
     jsr SELF_TEST_DRAW_SHAPE
     lda #$35
     jsr SELF_TEST_PLAY_NOTE
+.endif
     jsr SELF_TEST_WAIT_LONG
     inc SELF_TEST_VOICE
     inc SELF_TEST_VOICE
@@ -969,6 +1087,43 @@ SELF_TEST_AUDIO_DONE:
     jsr SELF_TEST_WAIT_LONG
     jmp SELF_TEST_KEYBOARD
 
+.if VERSION = VERSION_800XE
+;; The notes the audio-visual test plays, a step for each shape it draws: the note's divider, to play when the shape is
+;; drawn, or 0 to go on to the next shape.
+;; See: <SELF_TEST_STEP_SHAPES>, <SELF_TEST_STEP_LOW>, <SELF_TEST_STEP_HIGH>
+SELF_TEST_STEP_NOTES:
+    .byte $51                       ; G
+    .byte $5B                       ; F
+    .byte 0, 0, $44                 ; B flat
+    .byte 0, 0, $3C                 ; C, half as long
+    .byte 0, 0, $2D                 ; F, half as long
+    .byte 0, $35                    ; D
+SELF_TEST_STEP_COUNT = * - SELF_TEST_STEP_NOTES ;; the steps in <SELF_TEST_STEP_NOTES>
+
+;; The shape each of <SELF_TEST_STEP_NOTES>'s steps draws.
+SELF_TEST_STEP_SHAPES:
+    .byte SELF_TEST_NOTE_UP - SELF_TEST_SHAPES
+    .byte SELF_TEST_NOTE_UP - SELF_TEST_SHAPES
+    .byte SELF_TEST_HEAD - SELF_TEST_SHAPES
+    .byte SELF_TEST_FLAT - SELF_TEST_SHAPES
+    .byte SELF_TEST_STEM_DOWN - SELF_TEST_SHAPES
+    .byte SELF_TEST_HEAD - SELF_TEST_SHAPES
+    .byte SELF_TEST_STEM_DOWN - SELF_TEST_SHAPES
+    .byte SELF_TEST_TAIL - SELF_TEST_SHAPES
+    .byte SELF_TEST_HEAD - SELF_TEST_SHAPES
+    .byte SELF_TEST_STEM_DOWN - SELF_TEST_SHAPES
+    .byte SELF_TEST_TAIL - SELF_TEST_SHAPES
+    .byte SELF_TEST_HEAD - SELF_TEST_SHAPES
+    .byte SELF_TEST_STEM_DOWN - SELF_TEST_SHAPES
+
+;; Where each step's shape goes, the address's low byte.
+SELF_TEST_STEP_LOW:
+    .byte $54, $86, $F8, $C7, $48, $CA, $1A, $CA, $3C, $8C, $3C, $9E, $EE
+
+;; Where each step's shape goes, the address's high byte.
+SELF_TEST_STEP_HIGH:
+    .byte $31, $31, $30, $30, $32, $30, $32, $31, $30, $31, $31, $30, $31
+.else
 ;; Plays a note on the voice under test, for as long as <SELF_TEST_NOTE_LENGTHS> says.
 ;; In: A = the note's divider
 ;; Uses: A, X, Y
@@ -984,6 +1139,7 @@ SELF_TEST_PLAY_NOTE:
     inc SELF_TEST_NOTE
     jsr SELF_TEST_SILENCE
     rts
+.endif
 
 ;; Draws a shape over what is on the screen: its first byte sixteen times, down the screen, then its other five below.
 ;;
@@ -1003,7 +1159,17 @@ SELF_TEST_DRAW_SHAPE_ROW:
     lda SELF_TEST_SHAPES,x
     ora (SELF_TEST_DOTS),y
     sta (SELF_TEST_DOTS),y
+.if VERSION = VERSION_800XE
+    clc
+    lda SELF_TEST_DOTS
+    adc #SELF_TEST_ROW_SIZE
+    sta SELF_TEST_DOTS
+    bcc SELF_TEST_DRAW_SHAPE_REPEAT
+    inc SELF_TEST_DOTS+1
+SELF_TEST_DRAW_SHAPE_REPEAT:
+.else
     jsr SELF_TEST_NEXT_ROW
+.endif
     dec SELF_TEST_REPEATS
     bne SELF_TEST_DRAW_SHAPE_ROW
     inc SELF_TEST_REPEATS
@@ -1012,6 +1178,7 @@ SELF_TEST_DRAW_SHAPE_ROW:
     bne SELF_TEST_DRAW_SHAPE_ROW
     rts
 
+.if VERSION != VERSION_800XE
 ;; Moves SELF_TEST_DOTS down a row.
 ;; Uses: A
 SELF_TEST_NEXT_ROW:
@@ -1023,6 +1190,7 @@ SELF_TEST_NEXT_ROW:
     inc SELF_TEST_DOTS+1
 SELF_TEST_NEXT_ROW_DONE:
     rts
+.endif
 
 ;; The six notes' lengths, for <SELF_TEST_WAIT>.
 SELF_TEST_NOTE_LENGTHS:
@@ -1175,16 +1343,24 @@ SELF_TEST_COLOUR_4:
 
     SCREEN_CODES
 
-;; Each key's name on the screen, by its key code, 0 for a code no key gives. RETURN's, BACK S's, TAB's and HELP's are
-;; never looked up.
+;; Each key's name on the screen, by its key code, 0 for a code no key gives. RETURN's, TAB's and HELP's are never
+;; looked up, nor is BACK S's, but as DELETE in revision 3.
 SELF_TEST_KEY_NAMES:
     .byte "LJ;", $91, $92, "K+*"    ; $00: F1 and F2
     .byte "O PUr", "I-="            ; $08: RETURN
     .byte "VhC", $93, $94, "BXZ"    ; $10: HELP, F3 and F4
     .byte "4 36", $5B, "521"        ; $18: ESC
+.if VERSION = VERSION_800XE
+    .byte ", .N M/", $48            ; $20: the space bar has none; the inverse video key
+.else
     .byte ", .N M/a"                ; $20: the space bar has none; the Atari key
+.endif
     .byte "R EY", $FF, "TWQ"        ; $28: TAB
+.if VERSION = VERSION_800XE
+    .byte "9 07d8<>"                ; $30: DELETE
+.else
     .byte "9 07b8<>"                ; $30: BACK S
+.endif
     .byte "FHD cGSA"                ; $38: CAPS
 
     ASCII_CODES
@@ -1192,7 +1368,11 @@ SELF_TEST_KEY_NAMES:
 ;; The ranges <SELF_TEST_FILL> fills, each a first byte and the byte after the last. This first is the screen.
 SELF_TEST_RANGES:
 SELF_TEST_SCREEN_RANGE:
+.if VERSION = VERSION_800XE
+    .word SELF_TEST_SCREEN, $3EEF
+.else
     .word SELF_TEST_SCREEN, $3EFF
+.endif
 
 ;; The bar of the ROM's first half.
 SELF_TEST_ROM_1_RANGE:
@@ -1206,33 +1386,13 @@ SELF_TEST_ROM_2_RANGE:
 SELF_TEST_RULE_RANGE:
     .word SELF_TEST_SCREEN, SELF_TEST_SCREEN + $20
 
-;; The lengths of the texts in <SELF_TEST_TEXT>, by number.
-SELF_TEST_TEXT_LENGTHS:
-    .byte SELF_TEST_RAM_TEXT - SELF_TEST_MEMORY_TEXT
-    .byte SELF_TEST_KEYBOARD_TEXT - SELF_TEST_RAM_TEXT
-    .byte SELF_TEST_KEYS_TEXT - SELF_TEST_KEYBOARD_TEXT
-    .byte SELF_TEST_SHIFT_TEXT - SELF_TEST_SPACE_BAR_TEXT
-    .byte SELF_TEST_BACK_SPACE_TEXT - SELF_TEST_SHIFT_TEXT
-    .byte SELF_TEST_BACK_SPACE_TEXT - SELF_TEST_SHIFT_TEXT
-    .byte SELF_TEST_CONTROL_TEXT - SELF_TEST_BACK_SPACE_TEXT
-    .byte SELF_TEST_SPACE_BAR_TEXT - SELF_TEST_KEYS_TEXT
-    .byte SELF_TEST_VOICE_TEXT - SELF_TEST_CONTROL_TEXT
-    .byte SELF_TEST_TEXT_END - SELF_TEST_VOICE_TEXT
-
-;; The places of the texts in <SELF_TEST_TEXT>, by number, from the top of the screen.
-SELF_TEST_TEXT_POSITIONS:
-    .byte $00                       ; the memory test's title
-    .byte $28                       ; RAM
-    .byte $00                       ; the keyboard test's title
-    .byte $B7                       ; the space bar
-    .byte $92                       ; the left SHIFT
-    .byte $AB                       ; the right SHIFT
-    .byte $4C                       ; BACK S
-    .byte $22                       ; the keyboard
-    .byte $72                       ; CTRL
-    .byte $04                       ; VOICE #
-.if VERSION = VERSION_600XL
+.if VERSION != VERSION_800XE
+.include "SelfTestTextPlaces.asm"
+.endif
+.if (VERSION = VERSION_600XL) | OS_1200XL
     .byte $00, $00, $00             ; unused
+.elseif VERSION = VERSION_800XE
+    .res 14, $00                    ; unused
 .endif
     .assert * = $5800, "The self-test fills $5000-$57FF."
     .logicalorg

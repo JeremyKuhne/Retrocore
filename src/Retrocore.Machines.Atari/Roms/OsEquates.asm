@@ -15,6 +15,12 @@
 XL = 0
 .endif
 
+; OS_1200XL = 1, with XL, selects the 1200XL's database, which has no parallel bus.
+
+.ifndef OS_1200XL
+OS_1200XL = 0
+.endif
+
 ; ---------------------------------------------------------------------------------------------------------------------
 ; GTIA (CTIA on early machines), $D000-$D01F
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -336,7 +342,9 @@ LCOUNT = $0233                      ;; the relocating loader's count of a record
 LPENH = $0234                       ;; the shadow of PENH
 LPENV = $0235                       ;; the shadow of PENV
 BRKKY = $0236                       ;; the BREAK key interrupt's vector, in rev. B (2 bytes)
-.if XL
+.if OS_1200XL
+RELADR = $0238                      ;; the relocating loader's text address, before relocation (2 bytes)
+.elseif XL
 VPIRQ = $0238                       ;; the parallel bus's interrupt vector, for a device PDIMSK allows (2 bytes)
 .endif
 CDEVIC = $023A                      ;; the command frame's device: DDEVIC + DUNIT - 1
@@ -357,7 +365,9 @@ DSKTIM = $0246                      ;; the disk's format timeout, in seconds, fr
 PDVMSK = $0247                      ;; the devices on the parallel bus that the start-up found, a bit each
 SHPDVS = $0248                      ;; the shadow of PDVREG, the parallel bus's selected device
 PDIMSK = $0249                      ;; the devices on the parallel bus whose interrupts VPIRQ takes, a bit each
+.if OS_1200XL = 0
 RELADR = $024A                      ;; the relocating loader's text address, before relocation (2 bytes)
+.endif
 PPTMPA = $024C                      ;; the parallel handler's byte
 PPTMPX = $024D                      ;; the parallel handler's IOCB offset
 CHSALT = $026B                      ;; the page of the other character set, which CTRL+F4 swaps with CHBAS

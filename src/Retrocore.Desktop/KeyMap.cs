@@ -202,7 +202,7 @@ internal static class KeyMap
         },
         // The Atari types ATASCII: BACK S is $7E, TAB $7F, CLEAR $7D and the cursor keys $1C-$1F; the keys that type
         // nothing are the debug host's codes from $F0, F2-F4 for START, SELECT and OPTION, Pause for BREAK, and F1 for the
-        // XL's HELP.
+        // XL's HELP. F5-F8 are the 1200XL's own F1-F4, which the others refuse.
         ["atari800"] = new()
         {
             [Key.Enter] = 13,
@@ -219,6 +219,10 @@ internal static class KeyMap
             [Key.F2] = 0xF0,
             [Key.F3] = 0xF1,
             [Key.F4] = 0xF2,
+            [Key.F5] = 0xF6,
+            [Key.F6] = 0xF7,
+            [Key.F7] = 0xF8,
+            [Key.F8] = 0xF9,
             [Key.Pause] = 0xF3
         },
         ["altair"] = new()

@@ -2006,7 +2006,7 @@
                   "The Ohio Scientific Model 400 Superboard: a 6502 or 6800, 1 KB, OSI's serial monitor in PROM and a terminal on the ACIA; model says which CPU (6502 by default).",
                   "The Kaypro II or Kaypro 4: a 2.5 MHz Z80, 64 KB, 80x24 and two drives, running CP/M 2.2; model says which (2 by default).",
                   "The BBC Micro, Model B or A; model says which (bbcb by default).",
-                  "The Atari 800, 400, 600XL, 800XL, 65XE or 130XE; model says which (atari800 by default).",
+                  "The Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE; model says which (atari800 by default).",
                   "The Apple Lisa 2: a 68000, 1 MB behind its MMU, the 720x364 screen, a 400K floppy drive and a ProFile, on MAME's lisa2, lisa2fdc and lisavideo sets or the SDK's build of them (see romDirectory and roms).",
                   "The Macintosh 128K: a 68000, 128 KB, the 512x342 screen, the keyboard and mouse, one or two 400K floppy drives and two serial ports, on MAME's mac128k set from romDirectory, RETROCORE_MAC_ROMS or the cache.",
                   "The Macintosh 512K: the 128K with 512 KB, on MAME's mac512k set.",
@@ -2646,6 +2646,7 @@
                   "bbca",
                   "atari800",
                   "atari400",
+                  "atari1200xl",
                   "atari600xl",
                   "atari800xl",
                   "atari65xe",
@@ -2679,6 +2680,7 @@
                   "The BBC Micro Model A: MOS 1.20, BASIC II and 16 KB, with no disk interface.",
                   "The Atari 800: OS rev. B, Atari BASIC rev. C in the left slot, a right slot and 48 KB.",
                   "The Atari 400: the 800 with one cartridge slot and 16 KB.",
+                  "The Atari 1200XL: the XL OS rev. 11, F1 to F4, 64 KB and Atari BASIC rev. C in its cartridge slot, as it had none built in.",
                   "The Atari 600XL: the XL OS rev. 1, built-in Atari BASIC rev. B and 16 KB.",
                   "The Atari 800XL: the XL OS rev. 2, built-in Atari BASIC rev. B and 64 KB.",
                   "The Atari 65XE: the XL OS rev. 2, built-in Atari BASIC rev. C and 64 KB.",
@@ -2695,7 +2697,7 @@
                   "Model 400: a 6800, OSI's 415A kit, with the 68A serial monitor."
                 ],
                 "default": "iie-enhanced",
-                "description": "Apple II: which model of the family. Color Computer: coco1, coco2 or coco3. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 (the default), atari400, atari600xl, atari800xl, atari65xe or atari130xe. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out. kaypro2: 2 or 4, 2 when left out; the default shown is the Apple II's."
+                "description": "Apple II: which model of the family. Color Computer: coco1, coco2 or coco3. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 (the default), atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out. kaypro2: 2 or 4, 2 when left out; the default shown is the Apple II's."
               },
               "basicRevision": {
                 "enum": [
@@ -2927,7 +2929,7 @@
                     }
                   }
                 ],
-                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Atari: a left cartridge (.rom or .car), in BASIC's place, or an XL's or XE's one cartridge, over its built-in BASIC: basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0, game.b0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge). Adam: the same, started as the cartridge reset switch does; without one the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts SmartWriter. TI-99/4A: a .rpk package of the standard board (ROM and GROMs), the paged one (two ROM banks, as Extended BASIC's) or Mini Memory's (ROM, 4 KB of RAM at >7000 and GROM), or the cartridge ROM's image from >6000, up to 8 KB, with its GROMs in cartridgeGroms. Cartridges are launch inputs here; unsupported hardware is refused and volatile cartridge state remains launch-only, with no save-back, except Mini Memory's RAM in cartridgeRam."
+                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot; with a disk controller or the RS-232 Pak, in slot 3 of a Multi-Pak whose switch selects it, so the disk controller in slot 4 answers once software gives its slot SCS (POKE 65407,35). Atari: a left cartridge (.rom or .car), in BASIC's place, or an XL's or XE's one cartridge, over its built-in BASIC (the 1200XL has none): basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0, game.b0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button. ColecoVision: a cartridge image (.col, .rom or .bin, up to 2 MB), or a list of its chips' files put together in order, as MAME's software list splits them. Up to 32 KB it is the ROM from $8000; over that its size picks the board, as MAME picks it: 1 or 2 MB an X-in-1 multicart (32 KB games, the last first), anything else a MegaCart (16 KB banks, the last fixed at $8000 and the selected one at $C000; one of two banks or fewer reads its first 32 KB, as a plain cartridge). Adam: the same, started as the cartridge reset switch does; without one the Adam boots a disk in a disk drive or a pack in its first Data Pack drive, or else starts SmartWriter. TI-99/4A: a .rpk package of the standard board (ROM and GROMs), the paged one (two ROM banks, as Extended BASIC's) or Mini Memory's (ROM, 4 KB of RAM at >7000 and GROM), or the cartridge ROM's image from >6000, up to 8 KB, with its GROMs in cartridgeGroms. Cartridges are launch inputs here; unsupported hardware is refused and volatile cartridge state remains launch-only, with no save-back, except Mini Memory's RAM in cartridgeRam."
               },
               "rightCartridge": {
                 "type": "string",
@@ -2944,10 +2946,10 @@
                   "Atari BASIC rev. C.",
                   "Atari BASIC rev. B.",
                   "Atari BASIC rev. A, as the first 400s and 800s had.",
-                  "No BASIC: the left slot is empty, or holds the cartridge given; an XL or XE starts with its built-in BASIC off, as OPTION held does."
+                  "No BASIC: the left slot is empty, or holds the cartridge given; an XL or XE with BASIC built in starts with it off, as OPTION held does."
                 ],
                 "default": "c",
-                "description": "Atari: the revision of Atari BASIC, in the 800's and 400's left slot or built in the XL and XE, from the dumps in romDirectory (basic-revc.rom, -revb or -reva, there or in its basic folder, or an XL's or XE's own chip) or built from the SDK's source. By default c, but b on the 600XL and 800XL, and none when cartridge is given, or an executable on an XL or XE."
+                "description": "Atari: the revision of Atari BASIC, in the 800's, 400's and 1200XL's left slot or built in the other XLs and the XEs, from the dumps in romDirectory (basic-revc.rom, -revb or -reva, there or in its basic folder, or an XL's or XE's own chip) or built from the SDK's source. By default c, but b on the 600XL and 800XL, and none when cartridge is given, or an executable on a machine with BASIC built in."
               },
               "video": {
                 "enum": [
@@ -3018,14 +3020,18 @@
               "os": {
                 "enum": [
                   "b",
-                  "a"
+                  "a",
+                  "2",
+                  "3"
                 ],
                 "enumDescriptions": [
                   "OS rev. B.",
-                  "OS rev. A, the first."
+                  "OS rev. A, the first.",
+                  "The XE's OS rev. 2, the default there.",
+                  "The last XEs' OS rev. 3."
                 ],
                 "default": "b",
-                "description": "Atari 800 and 400 on NTSC: the OS ROM's revision. A PAL machine has the PAL OS, and an XL or XE one of its own."
+                "description": "Atari 800 and 400 on NTSC: the OS ROM's revision, b or a; a PAL one has the PAL OS. 65XE and 130XE: 2 (the default) or 3, the last XEs'. An XL has one of its own."
               },
               "chip": {
                 "enum": [

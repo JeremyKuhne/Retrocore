@@ -131,9 +131,12 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("alto"), ["machine", "disk"], "the Alto boots packs; its programs aren't Retrocore's to build");
     assert.deepEqual(setupConfiguration({ machineId: "alto", kind: "disk", path: "diags.dsk", options: {} }).disks, ["diags.dsk"]);
     assert.equal(runChoices(machine("alto")).find(choice => choice.kind === "disk")?.detail, "Boots it from the first drive");
-    for (const id of ["atari800", "atari400", "atari600xl", "atari800xl", "atari65xe", "atari130xe"]) {
+    for (const id of ["atari800", "atari400", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"]) {
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "executable", "cartridge", "disk", "tape"]);
     }
+    const cartridgeOf = (id: string): string => runChoices(machine(id)).find(choice => choice.kind === "cartridge")?.detail ?? "";
+    assert.equal(cartridgeOf("atari1200xl"), cartridgeOf("atari800"), "the 1200XL's BASIC is a cartridge");
+    assert.notEqual(cartridgeOf("atari1200xl"), cartridgeOf("atari800xl"));
     assert.match(runChoices(machine("atari800")).find(choice => choice.kind === "basic")?.detail ?? "", /Atari BASIC/);
     assert.deepEqual(runChoices(machine("atari800")).find(choice => choice.kind === "executable")?.extensions, ["xex"]);
     assert.deepEqual(runChoices(machine("atari800")).find(choice => choice.kind === "cartridge")?.extensions, ["rom", "car"]);
@@ -255,7 +258,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 47);
+    assert.equal(machines.length, 48);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {

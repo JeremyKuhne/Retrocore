@@ -156,6 +156,8 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.notEqual(fingerprint({ ...xl, basicCartridge: "c" }), fingerprint(xl));
     const xe = { machine: "atari800", model: "atari130xe" };
     assert.equal(fingerprint({ ...xe, basicCartridge: "c" }), fingerprint(xe));
+    const xl1200 = { machine: "atari800", model: "atari1200xl", executable: "a.xex" };
+    assert.equal(fingerprint({ ...xl1200, basicCartridge: "c" }), fingerprint(xl1200), "the 1200XL's BASIC is a cartridge");
     const program = { ...xe, executable: "a.xex" };
     assert.equal(fingerprint({ ...program, basicCartridge: "none" }), fingerprint(program));
     assert.notEqual(fingerprint({ ...program, basicCartridge: "c" }), fingerprint(program));

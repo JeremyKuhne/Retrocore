@@ -95,9 +95,13 @@ CIOV:
     jmp CIO_MAIN
 
 ;; SIO's entry: carries out the serial bus operation the device control block describes, or a parallel device's.
-;; See: <PARALLEL_SIO_ENTRY>, <SIO_MAIN>, <DDEVIC>
+;; See: `PARALLEL_SIO_ENTRY`, <SIO_MAIN>, <DDEVIC>
 SIOV:
+.if OS_1200XL
+    jmp SIO_MAIN
+.else
     jmp PARALLEL_SIO_ENTRY
+.endif
 
 ;; Sets a system timer, or the vertical blank vectors, so that no vertical blank sees half of the value.
 ;; See: <SET_VBLANK_VECTOR>
@@ -161,13 +165,13 @@ RBLOKV:
 CSOPIV:
     jmp CASSETTE_OPEN_READ
 
-;; Starts what the machine shows with nothing to run, the self-test on these machines, where the 1200XL shows its logo.
-;; DOSVEC points at the routine itself.
+;; Starts what the machine shows with nothing to run, the self-test, or on the 1200XL its logo. DOSVEC points at the
+;; routine itself.
 ;; See: <POWER_UP_DISPLAY>
 PUPDIV:
     jmp POWER_UP_DISPLAY
 
-;; Starts the self-test, with its ROM already at $5000, as <SELF_TEST> leaves it.
+;; Starts the self-test, with its ROM already at $5000, as `SELF_TEST` leaves it.
 ;; See: <SELF_TEST_START>
 SLFTSV:
     jmp SELF_TEST_START
@@ -187,6 +191,10 @@ PHUNLV:
 PHINIV:
     jmp HANDLER_ADD_AT
 
+.if OS_1200XL
+    .res 3, $00                     ; unused
+.include "HandlerAtOpen.asm"
+.else
 ;; The parallel bus's generic CIO handler's vector table, for a device's initialization to list in HATABS.
 ;; See: <PARALLEL_HANDLER>
 GPDVV:
@@ -196,13 +204,18 @@ GPDVV:
 ;; See: <PARALLEL_INIT>
 PARALLEL_INIT_ENTRY:
     jmp PARALLEL_INIT
+    .assert GPDVV = $E48F, "GPDVV is at $E48F."
+.if VERSION = VERSION_800XE
+
+.include "SelfTestTextPlaces.asm"
+.endif
+.endif
 
     .assert PUPDIV = $E480, "PUPDIV is at $E480."
     .assert SLFTSV = $E483, "SLFTSV is at $E483."
     .assert PENTV = $E486, "PENTV is at $E486."
     .assert PHUNLV = $E489, "PHUNLV is at $E489."
     .assert PHINIV = $E48C, "PHINIV is at $E48C."
-    .assert GPDVV = $E48F, "GPDVV is at $E48F."
 
     .res $E4C0 - *, $00             ; unused
 

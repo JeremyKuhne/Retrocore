@@ -41,6 +41,16 @@ internal static class AtariSdkModules
     internal const int Os800XL = 2;
 
     /// <summary>
+    ///  The 800XE's and the last 65XEs' and 130XEs' OS, revision 3.
+    /// </summary>
+    internal const int Os800XE = 3;
+
+    /// <summary>
+    ///  The 1200XL's OS, revision 11.
+    /// </summary>
+    internal const int Os1200XL = 11;
+
+    /// <summary>
     ///  Atari BASIC rev. A.
     /// </summary>
     internal const int BasicRevisionA = 1;
@@ -92,7 +102,9 @@ internal static class AtariSdkModules
     private static readonly Dictionary<string, int> s_xlOs = new(StringComparer.Ordinal)
     {
         ["01FD400F0CB80EB786A219BC637FF7E99B0B227C1CEE1C5E3C7BF2AF7A994A11"] = Os600XL,
-        ["A77050B2D81DB2D11EAA3DBAFD8EC2531B478ABCC3BCC4B0D846B634E885EDB1"] = Os800XL
+        ["A77050B2D81DB2D11EAA3DBAFD8EC2531B478ABCC3BCC4B0D846B634E885EDB1"] = Os800XL,
+        ["942B8038A8B88F4914BD624CE107835058DDAA7C85CE9D431C667E5813FF4FFB"] = Os800XE,
+        ["FD56422E23F3CB99B5F732A1963FB1518C90B982FAD3E68E2411D550440BEA0D"] = Os1200XL
     };
 
     private static readonly Dictionary<string, int> s_basic = new(StringComparer.Ordinal)
@@ -159,7 +171,9 @@ internal static class AtariSdkModules
     ///  Assembles the XL's OS, which has the floating point package in it.
     /// </summary>
     /// <param name="directory">The Atari's sources.</param>
-    /// <param name="version">The build: <see cref="Os600XL"/> or <see cref="Os800XL"/>.</param>
+    /// <param name="version">
+    ///  The build: <see cref="Os600XL"/>, <see cref="Os800XL"/>, <see cref="Os800XE"/> or <see cref="Os1200XL"/>.
+    /// </param>
     /// <returns>The assembly, its one section the ROM's 16K.</returns>
     internal static AssemblyResult AssembleXlOs(string directory, int version) =>
         Assemble(Path.Join(directory, "OsXl.asm"), XlOsOrigin, Machines.Atari.AtariRoms.XlSize, version);

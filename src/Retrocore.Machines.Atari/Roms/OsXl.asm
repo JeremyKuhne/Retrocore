@@ -1,17 +1,18 @@
-;; ATARI 600XL AND 800XL OPERATING SYSTEM ($C000-$FFFF)
+;; ATARI XL AND XE OPERATING SYSTEM ($C000-$FFFF)
 ;;
-;; The operating system of the Atari XL and XE computers: a 16K ROM at $C000-$FFFF, but for the page of the hardware's
-;; registers, with the floating point package in it. It does most of what the 400's and 800's does (Os.asm), of whose
-;; rev. B most of its routines are a copy, and adds the RESET key's start-up, the self-test, HELP and the function keys,
-;; fine scrolling, an international character set, devices on the parallel bus and handlers that load from their
-;; peripherals. It has no blackboard mode, right cartridge or controller ports 3 and 4. The ROM is in parts, each in its
-;; own file in OsXl unless another folder is named, in the order they sit in the ROM, at the 800XL's addresses:
+;; The operating system of the Atari 1200XL, 600XL, 800XL, 65XE, 130XE and 800XE: a 16K ROM at $C000-$FFFF, but for the
+;; page of the hardware's registers, with the floating point package in it. It does most of what the 400's and 800's
+;; does (Os.asm), of whose rev. B most of its routines are a copy, and adds the RESET key's start-up, the self-test,
+;; HELP and the function keys, fine scrolling, an international character set, devices on the parallel bus and handlers
+;; that load from their peripherals. It has no blackboard mode, right cartridge or controller ports 3 and 4. The ROM is
+;; in parts, each in its own file in OsXl unless another folder is named, in the order they sit in the ROM, at the
+;; 800XL's addresses; the 1200XL's and revision 3's own parts are after them:
 ;;
 ;; - Interrupts.asm ($C000-$C28F): the first half's identity, the IRQ and NMI handlers, the vertical blank and SETVBV.
 ;; - Reset.asm ($C290-$C6A2): the start-up, warm and cold, and the boots.
 ;; - Disk.asm ($C6A3-$C744): the resident disk handler, DSKINV.
 ;; - HandlerLoader.asm ($C745-$C8FB): the relocating loader of the peripherals' handlers.
-;; - ParallelDevices.asm ($C8FC-$CA56): SIO and CIO for devices on the parallel bus.
+;; - ParallelDevices.asm ($C8FC-$CA28): SIO and CIO for devices on the parallel bus.
 ;; - SelfTestText.asm ($CA57-$CBFF): the self-test's text, and a loaded handler's checksum.
 ;; - InternationalCharacterSet.asm ($CC00-$CFFF): the 128 characters with accented letters.
 ;; - SelfTest.asm ($D000-$D7FF): the self-test, which runs at $5000.
@@ -34,10 +35,24 @@
 ;; - Cassette.asm ($FCD8-$FE98): the cassette handler, C:.
 ;; - Printer.asm ($FE99-$FF72): the printer handler, P:.
 ;; - Checksum.asm ($FF73-$FFFF): the ROM's checksums, the second half's identity and the 6502's vectors.
+;; - HandlerAtOpen.asm ($CA29-$CA56): the loading of a peripheral's handler at an open; the 1200XL's is in Vectors.asm.
+;; - Logo.asm: the 1200XL's logo, in the place of ParallelDevices.asm.
+;; - SelfTestBanks.asm: revision 3's test of the RAM and the 130XE's extra memory, in SelfTest.asm.
+;; - SelfTestTextPlaces.asm: the places of the self-test's texts, in SelfTest.asm, or revision 3's Vectors.asm.
 ;;
-;; VERSION selects the build, and is the revision the ROM gives itself: VERSION_800XL (the default) for revision 2
-;; (co61598b), which the 800XL, 65XE and 130XE have, and VERSION_600XL for revision 1 (co62024), the 600XL's. Revision 2
-;; changed revision 1 in these ways:
+;; VERSION selects the build, and is the revision the ROM gives itself, though the 1200XL's came first: VERSION_1200XL
+;; for revision 11 (co60616b and co60617b), the 1200XL's; VERSION_800XL (the default) for revision 2 (co61598b), which
+;; the 800XL, 65XE and 130XE have; VERSION_600XL for revision 1 (co62024), the 600XL's; and VERSION_800XE for revision 3
+;; (c300717), the 800XE's. The 1200XL's revision 10 (co60616a and co60617a), whose routines are in another order, isn't
+;; built here.
+;;
+;; Revision 1 changed the 1200XL's in these ways:
+;;
+;; - It has the parallel bus, whose handlers replace the logo. With nothing to run it goes to the self-test at once.
+;; - It has the built-in BASIC, which OPTION held at power-up turns off.
+;; - A fault that the start-up finds always leads to the self-test; the 1200XL looks for its jumper J1 first.
+;;
+;; Revision 2 changed revision 1 in these ways:
 ;;
 ;; - A cartridge that goes in or comes out with the power on stops the machine, which revision 1 starts again after a
 ;;   short wait. That code is 14 bytes shorter, so all from there to SelfTestText.asm's last text is 14 bytes lower.
@@ -46,21 +61,30 @@
 ;; - The self-test's keyboard test presses the keys of "Copyright 1983 Atari" itself when it runs with the other tests,
 ;;   where revision 1 presses those of "Michael Colburn".
 ;;
+;; Revision 3 changed revision 2 in these ways:
+;;
+;; - The self-test's memory test covers the 130XE's extra memory, though only half of it (`SELF_TEST_BANK_BITS`), and is
+;;   quicker. Its keyboard test shows the XE's keys, with no function keys.
+;; - SIO starts a frame's checksum before it sends the first byte, not after.
+;;
 ;; Names follow Atari's documentation where it gives them: the XL Addendum and the OS User's Manual name the vectors and
 ;; the database, which OsEquates.asm defines with the registers. Other labels are named after what the code does, and
 ;; are Os.asm's where the code is. In the parts' comments, rev. A and rev. B are the 400's and 800's OS's.
 ;;
-;; Maintained by hand. AtariXlOsSourceTests check that each build assembles byte-identically to its chip.
+;; Maintained by hand. AtariXlOsSourceTests check that each build assembles byte-identically to its chips.
 
 .cpu Mos6502
 
 VERSION_600XL = 1                   ;; revision 1, the 600XL's
 VERSION_800XL = 2                   ;; revision 2, the 800XL's, 65XE's and 130XE's
+VERSION_800XE = 3                   ;; revision 3, the 800XE's and the last 65XE's and 130XE's
+VERSION_1200XL = 11                 ;; revision 11, the 1200XL's
 
 .ifndef VERSION
 VERSION = VERSION_800XL
 .endif
-.assert (VERSION = VERSION_600XL) | (VERSION = VERSION_800XL), "VERSION is 600XL or 800XL."
+OS_1200XL = VERSION = VERSION_1200XL ;; 1 for the 1200XL's OS, 0 for the later machines'
+.assert (VERSION <= VERSION_800XE) | OS_1200XL, "VERSION is 1, 2, 3 or 11."
 
 ; The identities' bytes (<ROM_1_IDENTITY>), and the checksums, which a changed source makes wrong: the start-up then
 ; goes to the self-test, and its memory test shows the bad ROM.
@@ -71,6 +95,18 @@ ROM_MONTH = $03                     ;; its month
 ROM_PART = $00                      ;; the part number's last two digits
 ROM_1_SUM = $9BBF                   ;; the first half's checksum, <CHECKSUM_ROM_1>'s
 ROM_2_SUM = $6B18                   ;; the second half's, <CHECKSUM_ROM_2>'s
+.elseif VERSION = VERSION_1200XL
+ROM_DAY = $23                       ;; the date's day, in BCD
+ROM_MONTH = $12                     ;; its month
+ROM_PART = $01                      ;; the part number's last two digits
+ROM_1_SUM = $9462                   ;; the first half's checksum, <CHECKSUM_ROM_1>'s
+ROM_2_SUM = $7740                   ;; the second half's, <CHECKSUM_ROM_2>'s
+.elseif VERSION = VERSION_800XE
+ROM_DAY = $01                       ;; the date's day, in BCD
+ROM_MONTH = $03                     ;; its month
+ROM_PART = $01                      ;; the part number's last two digits
+ROM_1_SUM = $8976                   ;; the first half's checksum, <CHECKSUM_ROM_1>'s
+ROM_2_SUM = $7075                   ;; the second half's, <CHECKSUM_ROM_2>'s
 .else
 ROM_DAY = $10                       ;; the date's day, in BCD
 ROM_MONTH = $05                     ;; its month
@@ -78,7 +114,13 @@ ROM_PART = $01                      ;; the part number's last two digits
 ROM_1_SUM = $9211                   ;; the first half's checksum, <CHECKSUM_ROM_1>'s
 ROM_2_SUM = $6C8C                   ;; the second half's, <CHECKSUM_ROM_2>'s
 .endif
+.if OS_1200XL
+ROM_YEAR = $82                      ;; the date's year, in BCD
+.elseif VERSION = VERSION_800XE
+ROM_YEAR = $85                      ;; the date's year, in BCD
+.else
 ROM_YEAR = $83                      ;; the date's year, in BCD
+.endif
 
 XL = 1                              ;; selects the XL's database and floating point package
 
@@ -91,7 +133,12 @@ XL = 1                              ;; selects the XL's database and floating po
 .include "OsXl/Reset.asm"
 .include "OsXl/Disk.asm"
 .include "OsXl/HandlerLoader.asm"
+.if OS_1200XL
+.include "OsXl/Logo.asm"
+.else
 .include "OsXl/ParallelDevices.asm"
+.include "OsXl/HandlerAtOpen.asm"
+.endif
 .include "OsXl/SelfTestText.asm"
 .include "OsXl/InternationalCharacterSet.asm"
 .include "OsXl/SelfTest.asm"

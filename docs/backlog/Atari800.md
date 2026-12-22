@@ -1,12 +1,12 @@
 # Backlog: the Atari 400, 800, XL and XE
 
-Status: **built.** The 400, 800, 600XL, 800XL, 65XE and 130XE, the 410, the 810, the 1050, the ROM sources, the debugger, the
-extension and the Desktop are done ([the guide](../Atari800.md)). What is left is below.
+Status: **built.** The 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the 410, the 810, the 1050, the ROM sources, the
+debugger, the extension and the Desktop are done ([the guide](../Atari800.md)). What is left is below.
 
 ## Later
 
-- The XL and XE: left are the 1200XL's OS and the 800XE's (rev. 3) as `VERSION` builds of `OsXl.asm`, launching the
-  1200XL and its function keys.
+- The 1200XL's lights and its keyboard's jumpers, and its first OS, revision 10, as a build of `OsXl.asm`: many of its
+  routines are in another order than revision 11's.
 - The 850 interface, printers and other serial bus devices.
 - Atari DOS 2.0S as an SDK source, as DOS 3.3 is.
 - The 810's and 1050's 6507 as a second processor in the debugger.

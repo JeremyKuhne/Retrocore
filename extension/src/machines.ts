@@ -631,6 +631,9 @@ const atariChoices: MachineChoice[] = [
 
 // The XL and XE's choices are the 400 and 800's, but that BASIC is built in, of the revision each was sold with, and
 // one OS serves both video standards.
+const xlVideo = (choice: MachineChoice): MachineChoice => choice.option === "video"
+    ? { ...choice, values: [{ label: "NTSC", detail: "60 Hz", value: "ntsc" }, { label: "PAL", detail: "50 Hz", value: "pal" }] }
+    : choice;
 const builtInBasicChoices = (sold: string): MachineChoice[] => atariChoices.map(choice => choice.option === "basicCartridge"
     ? {
         ...choice,
@@ -642,19 +645,27 @@ const builtInBasicChoices = (sold: string): MachineChoice[] => atariChoices.map(
         ],
         default: sold
     }
-    : choice.option === "video"
-        ? { ...choice, values: [{ label: "NTSC", detail: "60 Hz", value: "ntsc" }, { label: "PAL", detail: "50 Hz", value: "pal" }] }
-        : choice);
+    : xlVideo(choice));
 const atariXlChoices = builtInBasicChoices("b");
 const atariXeChoices = builtInBasicChoices("c");
 
-/** Whether a launch configuration's machine is an Atari XL or XE, whose BASIC is built in. */
+// The 1200XL has the XL's OS but no BASIC of its own: a cartridge, as on the 400 and 800.
+const atari1200XlChoices = atariChoices.map(choice => choice.option === "basicCartridge"
+    ? {
+        ...choice,
+        values: choice.values.map(each => each.value === "none"
+            ? { ...each, detail: "The cartridge slot is empty, and the OS starts its rainbow logo or boots a disk" }
+            : each)
+    }
+    : xlVideo(choice));
+
+/** Whether a launch configuration's machine is an Atari XL or XE with BASIC built in: all but the 1200XL. */
 export const hasBuiltInAtariBasic = (configuration: Record<string, unknown>): boolean =>
-    configuration.machine === "atari800" && typeof configuration.model === "string" && /x[le]$/.test(configuration.model);
+    configuration.machine === "atari800" && typeof configuration.model === "string" && /(?<!1200)x[le]$/.test(configuration.model);
 
 /**
  * The basicCartridge an Atari's launch has without giving one, as the debug host decides (AtariDebugTarget.Launch.cs):
- * none with a cartridge, or an executable on an XL or XE; otherwise the BASIC the machine was sold with.
+ * none with a cartridge, or an executable on an XL or XE with BASIC built in; otherwise the BASIC the machine was sold with.
  */
 export function atariBasicDefault(configuration: Record<string, unknown>): string {
     const builtIn = hasBuiltInAtariBasic(configuration);
@@ -1190,6 +1201,19 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["rom", "car"],
         dos: false,
         choices: atariChoices
+    },
+    {
+        id: "atari1200xl",
+        label: "Atari 1200XL",
+        detail: "6502C at 1.79 MHz, the XL OS rev. 11, F1 to F4, Atari BASIC rev. C and 64 KB",
+        configuration: { machine: "atari800", model: "atari1200xl" },
+        diskFormats: ["atr", "xfd"],
+        tapeFormats: ["cas"],
+        basicDialects: ["atari"],
+        executableFormats: ["xex"],
+        cartridgeFormats: ["rom", "car"],
+        dos: false,
+        choices: atari1200XlChoices
     },
     {
         id: "atari600xl",

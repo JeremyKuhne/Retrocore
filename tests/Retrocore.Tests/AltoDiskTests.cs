@@ -42,8 +42,8 @@ public class AltoDiskTests
     [TestMethod]
     public void ImageRoundTrips()
     {
-        byte[] image = new byte[DiabloPack.ImageBytes];
-        for (int sector = 0; sector < DiabloPack.SectorCount; sector++)
+        byte[] image = new byte[DiabloModel.Model31.ImageBytes];
+        for (int sector = 0; sector < DiabloModel.Model31.SectorCount; sector++)
         {
             int start = sector * DiabloPack.ImageSectorWords * 2;
             image[start] = (byte)sector;
@@ -71,22 +71,22 @@ public class AltoDiskTests
     public void TrackFormatsAndDecodes()
     {
         ushort[] words = SectorWords(5);
-        DiabloTrack track = DiabloTrack.Format(words);
+        DiabloTrack track = DiabloTrack.Format(DiabloModel.Model31, words);
         track.Written.Should().BeFalse();
-        track[DiabloTrack.HeaderSync].Should().Be(1);
-        Enumerable.Range(0, DiabloTrack.HeaderSync).Should().OnlyContain(cell => track[cell] == 0);
+        track[DiabloModel.Model31.HeaderSync].Should().Be(1);
+        Enumerable.Range(0, DiabloModel.Model31.HeaderSync).Should().OnlyContain(cell => track[cell] == 0);
 
         // The header's second word comes first.
-        ReadWord(track, DiabloTrack.HeaderSync + 1).Should().Be(words[1]);
-        ReadWord(track, DiabloTrack.HeaderSync + 17).Should().Be(words[0]);
-        ReadWord(track, DiabloTrack.HeaderSync + 33).Should().Be(DiabloTrack.Checksum(words.AsSpan(0, 2)));
+        ReadWord(track, DiabloModel.Model31.HeaderSync + 1).Should().Be(words[1]);
+        ReadWord(track, DiabloModel.Model31.HeaderSync + 17).Should().Be(words[0]);
+        ReadWord(track, DiabloModel.Model31.HeaderSync + 33).Should().Be(DiabloTrack.Checksum(words.AsSpan(0, 2)));
         DiabloTrack.Checksum([]).Should().Be(0x151, "521B");
 
         ushort[] decoded = new ushort[words.Length];
         track.TryDecode(decoded).Should().BeTrue();
         decoded.Should().Equal(words);
 
-        track[DiabloTrack.DataSync + 100] ^= 1;
+        track[DiabloModel.Model31.DataSync + 100] ^= 1;
         track.Written.Should().BeTrue();
         Array.Clear(decoded);
         track.TryDecode(decoded).Should().BeFalse();
@@ -95,12 +95,17 @@ public class AltoDiskTests
 
     /// <summary>
     ///  ROM0 writes a whole sector exactly as <see cref="DiabloTrack.Format"/> lays it out, which pins the sync
-    ///  positions, and the pack's words then hold what was written.
+    ///  positions, and the pack's words then hold what was written. The write fits in either model's sector, the
+    ///  status good at the next mark.
     /// </summary>
+    /// <param name="modelName">The drive's model.</param>
     [TestMethod]
-    public void Rom0WritesTheFormat()
+    [DataRow("Model 31")]
+    [DataRow("Model 44")]
+    public void Rom0WritesTheFormat(string modelName)
     {
-        DiabloPack pack = new();
+        DiabloModel model = modelName == DiabloModel.Model44.Name ? DiabloModel.Model44 : DiabloModel.Model31;
+        DiabloPack pack = new(model);
         AltoMachine alto = StartWithPack(pack);
         ushort[] words = SectorWords(9);
         int address = DiskAddress(sector: 3, cylinder: 0, head: 0);
@@ -110,12 +115,12 @@ public class AltoDiskTests
 
         int index = DiabloPack.Index(0, 0, 3);
         DiabloTrack written = pack.Track(index);
-        DiabloTrack expected = DiabloTrack.Format(words);
+        DiabloTrack expected = DiabloTrack.Format(model, words);
 
         // The write gate opens with the disk address KSEC left in KDATA, which goes out in the preamble ahead of
         // the header's zeros; from there on the bits are the format's.
-        int[] differences = [.. Enumerable.Range(0, DiabloTrack.Bits).Where(cell => written[cell] != expected[cell])];
-        differences.Should().OnlyContain(cell => cell < DiabloTrack.HeaderSync - 400);
+        int[] differences = [.. Enumerable.Range(0, model.SectorBits).Where(cell => written[cell] != expected[cell])];
+        differences.Should().OnlyContain(cell => cell < model.HeaderSync - 400);
         pack.Words(index).ToArray().Should().Equal(words);
     }
 
@@ -205,7 +210,7 @@ public class AltoDiskTests
         DiabloPack pack = new();
         int index = DiabloPack.Index(0, 0, 2);
         pack.SetWords(index, SectorWords(1));
-        pack.Track(index)[DiabloTrack.DataSync + 40] ^= 1;
+        pack.Track(index)[DiabloModel.Model31.DataSync + 40] ^= 1;
         AltoMachine alto = StartWithPack(pack);
 
         int status = Run(alto, ReadAll, DiskAddress(sector: 2, cylinder: 0, head: 0));
@@ -232,6 +237,76 @@ public class AltoDiskTests
         drive.Seek(203, restore: false).Should().BeFalse();
         drive.Seek(256, restore: false).Should().BeTrue();
         drive.Cylinder.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A Model 44 takes a 9-bit track address and refuses one past 407; its packs share the arm, and the fixed pack is
+    ///  ready only with the removable one loaded.
+    /// </summary>
+    [TestMethod]
+    public void TheModel44SharesItsArm()
+    {
+        AltoDiskController disk = new(DiabloModel.Model44);
+        DiabloDrive removable = disk.Drives[0];
+        DiabloDrive fixedPack = disk.Drives[1];
+        fixedPack.Insert(new DiabloPack(DiabloModel.Model44), "fixed", DiabloPackCodec.Name);
+        fixedPack.Ready.Should().BeFalse();
+        removable.Insert(new DiabloPack(DiabloModel.Model44), "removable", DiabloPackCodec.Name);
+        fixedPack.Ready.Should().BeTrue();
+
+        removable.Seek(405, restore: false).Should().BeTrue();
+        fixedPack.Cylinder.Should().Be(405);
+        fixedPack.Seeking.Should().BeTrue();
+
+        // 8 + 3 x 405^0.5 ms, in 170 ns cycles.
+        int cycles = 0;
+        while (fixedPack.Seeking)
+        {
+            disk.Step();
+            cycles++;
+        }
+
+        cycles.Should().Be(402_199);
+        fixedPack.Seek(407, restore: false).Should().BeTrue();
+        fixedPack.Seek(408, restore: false).Should().BeFalse();
+        removable.Cylinder.Should().Be(407);
+
+        Action wrong = () => removable.Insert(new DiabloPack(), "a Model 31 pack", DiabloPackCodec.Name);
+        wrong.Should().Throw<ArgumentException>().WithMessage("*Model 31*Model 44*");
+        removable.Pack?.Model.Should().Be(DiabloModel.Model44);
+    }
+
+    /// <summary>
+    ///  ROM0 writes the second drive's sector, or a Model 44's fixed pack's, for a disk address with bit 14, on the
+    ///  pack's last cylinder, reads it back, and leaves the first drive's pack alone.
+    /// </summary>
+    /// <param name="modelName">The drive's model.</param>
+    [TestMethod]
+    [DataRow("Model 31")]
+    [DataRow("Model 44")]
+    public void TheSecondDriveTransfers(string modelName)
+    {
+        DiabloModel model = modelName == DiabloModel.Model44.Name ? DiabloModel.Model44 : DiabloModel.Model31;
+        DiabloPack first = new(model);
+        DiabloPack second = new(model);
+        AltoMachine alto = StartWithPack(first);
+        alto.Disk.Drives[1].Insert(second, "second", DiabloPackCodec.Name);
+        ushort[] words = SectorWords(7);
+        LoadRecords(alto, words);
+
+        int cylinder = model.Cylinders - 1;
+        int address = DiskAddress(sector: 11, cylinder, head: 1) | 2;
+        (Run(alto, WriteAll, address) & 0x00FF).Should().Be(0);
+        first.IsDirty.Should().BeFalse();
+        second.Words(model.SectorCount - 1).ToArray().Should().Equal(words);
+
+        LoadRecords(alto, new ushort[words.Length]);
+        (Run(alto, ReadAll, address) & 0x00FF).Should().Be(0);
+        ReadRecords(alto).Should().Equal(words);
+
+        byte[] image = second.ToImage();
+        image.Length.Should().Be(model.ImageBytes);
+        DiabloPack.FromImage(image).Model.Should().Be(model);
     }
 
     /// <summary>
@@ -352,7 +427,7 @@ public class AltoDiskTests
 
     private static AltoMachine StartWithPack(DiabloPack pack)
     {
-        AltoMachine alto = AltoDisplayTests.StartIdle();
+        AltoMachine alto = AltoDisplayTests.StartIdle(pack.Model);
         alto.Disk.Drives[0].Insert(pack, "pack", DiabloPackCodec.Name);
         AltoDisplayTests.RunFor(alto, 20_000);
         return alto;

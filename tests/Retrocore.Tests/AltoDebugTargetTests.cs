@@ -205,6 +205,83 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  The launch's drives are the model it names, or the one its packs are for; the other model's pack is refused.
+    /// </summary>
+    [TestMethod]
+    public void LaunchPicksTheDrives()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"alto-drives-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string pack31 = Path.Join(folder, "small.dsk");
+            File.WriteAllBytes(pack31, new DiabloPack().ToImage());
+            string pack44 = Path.Join(folder, "large.dsk44");
+            File.WriteAllBytes(pack44, new DiabloPack(DiabloModel.Model44).ToImage());
+
+            Drives([]).Should().Be(DiabloModel.Model31);
+            Drives(new() { ["diabloModel"] = "44" }).Should().Be(DiabloModel.Model44);
+            Drives(new() { ["disks"] = new JsonArray(pack31) }).Should().Be(DiabloModel.Model31);
+            JsonObject second = new() { ["disks"] = new JsonArray(null, pack44), ["diabloModel"] = "auto" };
+            Drives(second).Should().Be(DiabloModel.Model44);
+
+            Action mixed = () => Drives(new() { ["disks"] = new JsonArray(pack31, pack44) });
+            mixed.Should().Throw<ArgumentException>().WithMessage("disks?0?:*Model 31*Model 44*");
+            Action refused = () => Drives(new() { ["disks"] = new JsonArray(pack44), ["diabloModel"] = "31" });
+            refused.Should().Throw<ArgumentException>().WithMessage("*Model 44*Model 31*");
+            Action unknown = () => Drives(new() { ["diabloModel"] = "33" });
+            unknown.Should().Throw<ArgumentException>();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static DiabloModel Drives(JsonObject launch)
+        {
+            using AltoDebugTarget target = AltoDebugTarget.Launch(launch);
+            return target.Machine.Disk.Model;
+        }
+    }
+
+    /// <summary>
+    ///  Each model's drive makes its own blank pack: a new image of every sector, zeroed, in the drive and unchanged.
+    /// </summary>
+    /// <param name="model">The launch's <c>diabloModel</c>, and the blank's id.</param>
+    /// <param name="bytes">The image's size.</param>
+    [TestMethod]
+    [DataRow("31", 2_601_648)]
+    [DataRow("44", 5_203_296)]
+    public void MakesBlankPacks(string model, int bytes)
+    {
+        string path = Path.Join(Path.GetTempPath(), $"alto-blank-{Guid.NewGuid():N}.dsk");
+        try
+        {
+            using AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["diabloModel"] = model });
+            DiabloDrive drive = target.Machine.Disk.Drives[1];
+            drive.Info.Blanks.Select(blank => blank.Id).Should().Equal(model);
+            target.Requests["retro/media"](new()
+            {
+                ["device"] = "disk",
+                ["action"] = "createBlank",
+                ["drive"] = 1,
+                ["blank"] = model,
+                ["path"] = path,
+                ["mountGeneration"] = drive.MountGeneration
+            });
+
+            drive.Pack.Should().NotBeNull();
+            drive.Media?.Changed.Should().BeFalse();
+            File.ReadAllBytes(path).Should().HaveCount(bytes);
+            drive.Pack?.Words(DiabloPack.Index(100, 1, 3)).ToArray().Should().OnlyContain(word => word == 0);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     ///  The Diablo drives are devices: retro/media loads a pack into either, write-protects it and saves a change to
     ///  it back to its file, and a file that isn't a pack leaves the drive's pack in.
     /// </summary>
@@ -222,7 +299,7 @@ public class AltoDebugTargetTests
 
             using AltoDebugTarget target = AltoDebugTarget.Launch([]);
             target.InstalledDevices.Select(device => device.Id).Should().Equal("disk0", "disk1");
-            target.InstalledDevices.Should().AllSatisfy(device => device.Info.Formats.Should().Equal("dsk"));
+            target.InstalledDevices.Should().AllSatisfy(device => device.Info.Formats.Should().Equal("dsk", "dsk44"));
             Func<JsonObject, JsonObject> media = target.Requests["retro/media"];
 
             // A retro/media action on drive 1, with its argument.

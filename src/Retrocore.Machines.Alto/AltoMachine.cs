@@ -16,7 +16,7 @@ namespace Retrocore.Machines.Alto;
 ///   display and cursor tasks, and the keyboard (<see cref="AltoKeyboard"/>) and the mouse and keyset
 ///   (<see cref="AltoMouse"/>) answer their I/O addresses and <c>&lt;-MOUSE</c>. The disk controller
 ///   (<see cref="AltoDiskController"/>) wakes the disk sector and word tasks and answers their functions, for two
-///   Diablo drives. The Ethernet task's device is not fitted yet, so its functions read all ones onto the bus and
+///   Diablo Model 31 drives or a Model 44. The Ethernet task's device is not fitted yet, so its functions read all ones onto the bus and
 ///   change nothing.
 ///  </para>
 ///  <para>
@@ -35,8 +35,10 @@ public sealed partial class AltoMachine : IAltoEngineHost
     ///  Creates the machine and boots it.
     /// </summary>
     /// <param name="extendedMemory">Whether the extended memory option is fitted, as on the Alto II XM.</param>
-    public AltoMachine(bool extendedMemory = true)
+    /// <param name="diskModel">The model of the disk drives, or <see langword="null"/> for two Model 31s.</param>
+    public AltoMachine(bool extendedMemory = true, DiabloModel? diskModel = null)
     {
+        Disk = new AltoDiskController(diskModel);
         Memory = new AltoMemory(extendedMemory);
         (uint[] rom0, ushort[] constants, _) = s_sdkMicrocode.Value;
         Engine = new AltoEngine<AltoMachine>(AltoControlStoreConfiguration.OneKRam, rom0, [], constants, this);
@@ -86,7 +88,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
     /// <summary>
     ///  Gets the disk controller, with its two Diablo drives.
     /// </summary>
-    public AltoDiskController Disk { get; } = new();
+    public AltoDiskController Disk { get; }
 
     /// <inheritdoc/>
     public ushort WakeupRequests => (ushort)(Display.Wakeups | Disk.Wakeups);

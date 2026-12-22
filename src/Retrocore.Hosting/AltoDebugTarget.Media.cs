@@ -48,9 +48,11 @@ internal sealed partial class AltoDebugTarget
     {
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
-        if (bytes.Length != DiabloPack.ImageBytes)
+        if (DiabloModel.ForImage(bytes.Length) is null)
         {
-            throw new ArgumentException($"{full} is {bytes.Length} bytes; a Diablo pack image is {DiabloPack.ImageBytes}.");
+            throw new ArgumentException(
+                $"{full} is {bytes.Length} bytes; a Diablo pack image is {DiabloModel.Model31.ImageBytes} (Model 31) or "
+                    + $"{DiabloModel.Model44.ImageBytes} (Model 44).");
         }
 
         (DiabloPack pack, DiabloPackCodec codec) = DiabloPackCodec.Load(bytes);

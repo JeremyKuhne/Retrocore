@@ -234,10 +234,11 @@ public class AltoDisplayTests
     /// <summary>
     ///  Creates a machine whose emulator is about to run <c>JMP .</c> at 1000B, PC in R6, from ROM0's main loop.
     /// </summary>
+    /// <param name="diskModel">The disk drives' model, or <see langword="null"/> for two Model 31s.</param>
     /// <returns>The machine, not yet stepped.</returns>
-    internal static AltoMachine StartIdle()
+    internal static AltoMachine StartIdle(DiabloModel? diskModel = null)
     {
-        AltoMachine alto = new();
+        AltoMachine alto = new(diskModel: diskModel);
 
         // JMP . at Idle, PC is R6, NWW is R4.
         alto.Memory.Bank(0)[Idle] = 0x0100;

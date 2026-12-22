@@ -9,15 +9,15 @@ namespace Retrocore.Machines.Alto;
 
 /// <summary>
 ///  The Alto II's disk controller: the hardware under the disk sector task (KSEC) and disk word task (KWD), for up
-///  to two Diablo Model 31 drives.
+///  to two Diablo Model 31 drives or one Model 44.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   From the <i>Alto Hardware Manual</i> (May 1979), section 6.1's tables of the tasks' F1, F2 and bus functions,
 ///   and the disk control board's schematics (drawing 216389H, sheets 10-18). The board's crystal is 3,330 kHz for
-///   the Model 31 and is halved for the bit clock ("Data Handling", sheet 14): a bit cell is 600.6 ns, a sector 5,550
-///   cells (<see cref="DiabloTrack"/>). Time is kept exactly, in units of 1/33,300 µs: a 170 ns processor cycle is
-///   5,661, a bit cell 20,000, a sector 111,000,000.
+///   the Model 31 and 5,000 kHz for the Model 44, and is halved for the bit clock ("Data Handling", sheet 14): a bit
+///   cell is 600.6 ns or 400 ns, a sector 5,550 or 5,500 cells (<see cref="DiabloModel"/>). Time is kept exactly, in
+///   units of 1/33,300 µs: a 170 ns processor cycle is 5,661 and a bit cell 20,000 or 13,320.
 ///  </para>
 ///  <para>
 ///   <b>Sectors</b> ("Sector, Error Wakeups", sheet 16). Each sector mark wakes KSEC until it blocks, and starts a
@@ -82,8 +82,6 @@ public sealed class AltoDiskController
     public const int DriveCount = 2;
 
     private const long UnitsPerCycle = 5_661;
-    private const long UnitsPerBit = 20_000;
-    private const int SectorLateBits = 144;
     private const long ErrorWakeCycles = 2_000_000 / NanosecondsPerCycle;
     private const int StrobeCycles = 133;
 
@@ -108,6 +106,7 @@ public sealed class AltoDiskController
     // MAP (section 6.1, RECNO).
     private static readonly int[] s_recordMap = [0, 2, 3, 1];
 
+    private readonly DiabloArm[] _arms;
     private long _units;
     private int _cell;
 
@@ -142,10 +141,21 @@ public sealed class AltoDiskController
     /// <summary>
     ///  Creates the controller, with its two drives empty.
     /// </summary>
-    public AltoDiskController() => Drives = [new(this, 0), new(this, 1)];
+    /// <param name="model">The drives' model, or <see langword="null"/> for the Model 31.</param>
+    public AltoDiskController(DiabloModel? model = null)
+    {
+        Model = model ?? DiabloModel.Model31;
+        _arms = Model == DiabloModel.Model44 ? [new(Model)] : [new(Model), new(Model)];
+        Drives = [new(this, 0, _arms[0]), new(this, 1, _arms[^1])];
+    }
 
     /// <summary>
-    ///  The drives.
+    ///  The drives' model.
+    /// </summary>
+    public DiabloModel Model { get; }
+
+    /// <summary>
+    ///  The drives, or the removable and the fixed pack of a Model 44.
     /// </summary>
     public DiabloDrive[] Drives { get; }
 
@@ -257,9 +267,9 @@ public sealed class AltoDiskController
     /// </summary>
     public void Step()
     {
-        foreach (DiabloDrive drive in Drives)
+        foreach (DiabloArm arm in _arms)
         {
-            drive.Step();
+            arm.Step();
         }
 
         if (_strobeCycles > 0)
@@ -284,9 +294,9 @@ public sealed class AltoDiskController
         _sectorWake |= _notReady;
         _sinceClearStatus = ErrorWakeCycles;
         _units += UnitsPerCycle;
-        while (_units >= UnitsPerBit)
+        while (_units >= Model.UnitsPerBit)
         {
-            _units -= UnitsPerBit;
+            _units -= Model.UnitsPerBit;
             BitCell(selected);
         }
     }
@@ -404,14 +414,14 @@ public sealed class AltoDiskController
 
     private void BitCell(DiabloDrive drive)
     {
-        if (++_cell == DiabloTrack.Bits)
+        if (++_cell == Model.SectorBits)
         {
             _cell = 0;
             Sector = (Sector + 1) % DiabloPack.Sectors;
             _sectorWake = true;
         }
 
-        if (_cell == SectorLateBits && _sectorWake)
+        if (_cell == Model.SectorLateBits && _sectorWake)
         {
             _late = true;
         }
@@ -422,7 +432,8 @@ public sealed class AltoDiskController
         int bit = 0;
         if (gate)
         {
-            DiabloPack? pack = drive.Seeking ? null : drive.Pack;
+            // A Model 44 has two cylinders past the pack's, which hold nothing.
+            DiabloPack? pack = drive.Seeking || drive.Cylinder >= Model.Cylinders ? null : drive.Pack;
             if (writing)
             {
                 bit = (_shift >> 15) & 1;
@@ -445,7 +456,7 @@ public sealed class AltoDiskController
         }
 
         // The word timing.
-        if (_cell < SectorLateBits)
+        if (_cell < Model.SectorLateBits)
         {
             _counter = 0;
         }

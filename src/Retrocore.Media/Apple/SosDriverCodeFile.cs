@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using System.Text;
 
 namespace Retrocore.Media;
@@ -20,8 +21,10 @@ namespace Retrocore.Media;
 ///   adds the driver's load address to.
 ///  </para>
 ///  <para>
-///   The code runs from the entry to its last relocated word, after which the assembler pads to a word. A driver
-///   that has a comment starts with its comment record: $FFFF, the comment's length and its text.
+///   The code runs from the entry to the lists, with the byte the assembler pads it to a word with, if any: the System
+///   Configuration Program copies that byte to SOS.DRIVER too. A driver that has a comment starts with its comment
+///   record: $FFFF, the comment's length and its text. The addresses in the file then count from the record, and in
+///   SOS.DRIVER from the code after it.
 ///  </para>
 /// </remarks>
 public static class SosDriverCodeFile
@@ -51,8 +54,7 @@ public static class SosDriverCodeFile
         int listEnd = procedure.Attributes - 2 - (2 * (procedure.Relocations.Count + procedure.Relocations.Sum(list => list.Count)));
         int entry = procedure.Entry;
         int[] relocations = [.. procedure.Relocations[2].Order()];
-        int end = relocations.Length == 0 ? listEnd : relocations[^1] + 2;
-        ReadOnlySpan<byte> driver = segment.Code.AsSpan(entry..end);
+        ReadOnlySpan<byte> driver = segment.Code.AsSpan(entry..listEnd);
         string comment = "";
         int offset = 0;
         if (driver.Length >= 4 && driver[0] == 0xFF && driver[1] == 0xFF)
@@ -62,9 +64,14 @@ public static class SosDriverCodeFile
             offset = 4 + size;
         }
 
-        return new SosDriver(
-            comment,
-            driver[offset..].ToArray(),
-            [.. relocations.Select(relocation => relocation - entry - offset)]);
+        byte[] code = driver[offset..].ToArray();
+        relocations = [.. relocations.Select(relocation => relocation - entry - offset)];
+        foreach (int relocation in relocations)
+        {
+            Span<byte> word = code.AsSpan(relocation, 2);
+            BinaryPrimitives.WriteUInt16LittleEndian(word, (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(word) - offset));
+        }
+
+        return new SosDriver(comment, code, relocations);
     }
 }

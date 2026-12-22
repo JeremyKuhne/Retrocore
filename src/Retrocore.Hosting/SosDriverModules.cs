@@ -39,6 +39,7 @@ internal sealed class SosDriverModules
         [".SILENTYPE"] = ["Silentype"],
         [".PROFILE"] = ["Profile"],
         [".FMTD1"] = ["Fmtd1"],
+        [".TCLOCK"] = ["Tclock"],
         [".RAM"] = ["Ram", "TitanRam"]
     };
 

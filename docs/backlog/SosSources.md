@@ -14,10 +14,10 @@ What is left:
 
 - **The `.PROFILE` driver 1.00** by MicroMagic and Quark, 2,210 bytes, on another Business BASIC disk
   (`Apple3BusBasic.dsk`). It isn't Apple's.
-- **Apple's Thunderclock driver**, `.TCLOCK` 1.30, from `TCLOCK.DRIVER` on the REVISION.A01 disk.
 - **Apple's programs that run as `SOS.INTERP`**: the Pascal III interpreters and the System Utilities.
-- **Not found online**: a RAM disk driver from Apple (the 1988 Apple III drivers list has none), and On Three's 512K RAM
-  disk driver 0.2.0.
+- **Not found online**: a RAM disk driver from Apple (the 1988 Apple III drivers list has none), On Three's 512K RAM
+  disk driver 0.2.0, and `.TCLOCK` 1.01, whose only copy (`ThunderClock.po` on apple3.org) has lost a byte everywhere it
+  had a carriage return.
 
 ## Rules
 

@@ -102,12 +102,13 @@ drivers on Apple's disks, by version:
 | `.GRAFIX` | `Grafix` | 1.30, and 1.10 (System Demo, Business BASIC 1.1 and Pascal 1.0) with `VERSION = 110` |
 | `.AUDIO` | `Audio` | Release $1000 |
 | `.SILENTYPE` | `Silentype` | 1.04, and 1.00 (Business BASIC 1.0) with `VERSION = 100` |
+| `.TCLOCK` | `Tclock` | Apple's driver for the Thunderclock Plus clock card, 1.30 |
 | `.RAM` | `Ram` | D A DataSystems' RAM disk for Titan's III+IIe card (System Utilities) |
 | `.RAM` | `TitanRam` | Harmony Systems' 280-block RAM disk for Titan's III+IIe card, 1.00 (Titan's startup disk) |
 
 Labels follow Apple's driver listings for the drivers that have one: the console, RS-232, both printer, ProFile and
 formatter drivers. David T. Craig published the listings, which are on [apple3.org](https://www.apple3.org). For
-`.GRAFIX`, `.AUDIO`, `.SILENTYPE` and the two `.RAM` drivers the names are ours.
+`.GRAFIX`, `.AUDIO`, `.SILENTYPE`, `.TCLOCK` and the two `.RAM` drivers the names are ours.
 
 The `.RAM` drivers are not Apple's; both keep a RAM disk in the memory of Titan's III+IIe card. Titan's own, by
 Harmony Systems, is a whole 280-block disk: 24 blocks inside the driver, which hold a formatted volume each time
@@ -123,6 +124,10 @@ The parallel printer driver's listing is of 1.31; the disks have 1.30. Its optio
 return compares each byte with a zero-page location instead of with 13, so it can drop the wrong ones, or none; 1.31 fixes that.
 The emulator has no Universal Parallel Interface Card, so with that driver a write to `.PRINTER` waits for a printer
 that never gets ready.
+
+The Thunderclock driver is in `TCLOCK.DRIVER`, a driver file for the System Configuration Program on a disk of new
+drivers, REVISION.A01, with no slot set. It reads and sets the clock as a line of digits, `MMDDWHHMMSS` and a carriage
+return. The emulator has no Thunderclock card, so with that driver the time it reads is not a time.
 
 A driver with a comment, as SCP shows it, starts with its comment record: `$FFFF`, the comment's length and its
 text. `SOS.DRIVER` keeps the comment apart from the code, so the code's addresses count from the driver's first DIB.
@@ -176,9 +181,10 @@ go on with the builder's `Add`. `SosBootDisk.Create` does the same from the four
 - `SosSourceTests` pins the kernel and the bootstrap loader by digest, and with Apple's disks
   (`RETROCORE_APPLE3_DISKS`) compares them with `SOS.KERNEL` and block 0.
 - `SosDriverSourceTests` pins each driver build's code, and with the disks compares its code, relocation table and
-  comment with the driver in that disk's `SOS.DRIVER`.
+  comment with the driver on that disk: in its `SOS.DRIVER`, or in a driver file for the System Configuration
+  Program.
 - `SosVolumeTests` reads SOS volumes and driver files.
-- `SosDriverHeaderTests` pins the header by digest and compares it with the disks' headers. It checks that each Apple
+- `SosDriverHeaderTests` pins the header by digest and compares it with the disks' headers. It checks that each
   driver build (`Apple3SdkModules.BuildSosDriver`) has the disk's code, relocations and comment, and that
   `SosDriverFile.Write` writes files that read back and rewrites the disks' `SOS.DRIVER` byte for byte.
 - `SosBootDiskTests` and `SosInterpreterTests` build boot disks from the SDK's sources and read them back. Under

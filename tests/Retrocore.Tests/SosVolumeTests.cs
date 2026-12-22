@@ -74,6 +74,7 @@ public class SosVolumeTests
         console.Comment.Should().BeEmpty();
         console.Relocations.Should().NotBeEmpty().And.BeInAscendingOrder();
         console.Relocations[^1].Should().BeLessThan(console.Code.Length - 1);
+        console.Code[^2..].Should().Equal([0x60, 0x00], "the code ends with an RTS and the byte that pads it");
     }
 
     /// <summary>

@@ -53,6 +53,9 @@ public class Apple2gsAdbTests
     {
         Apple2gsMachine machine = Applesoft(version);
         machine.Type("PRINT 355/113\r");
+        machine.Screen().Should().NotContain("PRINT");
+        while (((IKeyboard)machine).Pending != 0) { machine.StepCycle(); }
+        machine.Screen().Should().Contain("PRINT 355/113", "the program has taken every key");
         machine.RunUntil("3.14159292");
         ((IKeyboard)machine).Pending.Should().Be(0);
     }
@@ -103,12 +106,22 @@ public class Apple2gsAdbTests
         machine.RunUntil("]aaaaaaaa");
         Keyboard(machine).SetKey(0x00, down: false);
         machine.Run(seconds: 0.2);
-        string screen = machine.Screen();
+        int typed = machine.Screen().Count(character => character == 'a');
         machine.Run(seconds: 1);
-        machine.Screen().Replace('\x60', ' ').TrimEnd().Length.Should().BeLessThanOrEqualTo(screen.Length);
+        machine.Screen().Count(character => character == 'a').Should().Be(typed);
         machine.Bus.MegaII.Adb.AnyKeyDown.Should().BeFalse();
 
+        // The Apple keys hold the buttons whatever else is down, and their register follows with no key down.
         machine.Bus.Peek(0x00_C061).Should().BeLessThan(0x80);
+        Keyboard(machine).SetKey(AdbKeyboard.LeftArrow, down: true);
+        machine.Run(seconds: 0.1);
+        Keyboard(machine).SetKey(AdbKeyboard.Option, down: true);
+        machine.Run(seconds: 0.05);
+        machine.Bus.Peek(0x00_C062).Should().BeGreaterThanOrEqualTo(0x80);
+        Keyboard(machine).SetKey(AdbKeyboard.Option, down: false);
+        Keyboard(machine).SetKey(AdbKeyboard.LeftArrow, down: false);
+        machine.Run(seconds: 0.1);
+        machine.Bus.Peek(0x00_C062).Should().BeLessThan(0x80);
         Keyboard(machine).SetKey(AdbKeyboard.Command, down: true);
         Keyboard(machine).SetKey(AdbKeyboard.Shift, down: true);
         machine.Run(seconds: 0.1);

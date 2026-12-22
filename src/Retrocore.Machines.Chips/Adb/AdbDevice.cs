@@ -16,8 +16,8 @@ namespace Retrocore.Machines.Chips;
 ///   and is a 1 when the line is low for less than half of it.
 ///  </para>
 ///  <para>
-///   The two books disagree about the SendReset command: the first has it reset one device and the second all of them.
-///   The specification settles it for the second.
+///   A Listen of register 3 changes the address and the service request's enable with the handler, unless the handler
+///   is a reserved one (<em>Inside Macintosh</em>, volume V, page 365).
 ///  </para>
 ///  <para>
 ///   Not modeled: the 50 microsecond bits of the specification's high speed mode, which neither book has.
@@ -30,8 +30,8 @@ public abstract class AdbDevice
     /// </summary>
     protected const int MaximumBytes = 8;
 
-    // The times in microseconds. An answer comes 140 to 260 after the command, and a stop bit whose low lasts 140 to 260
-    // beyond its cell's end asks for service: this is the middle of each.
+    // The times in microseconds. An answer comes 140 to 260 after the command, and a stop bit whose low lasts 140 to
+    // 260 beyond its cell's end asks for service: this is the middle of each.
     private const double ResetTime = 2800;
     private const double AttentionTime = 560;
     private const double LongestCell = 130;
@@ -101,9 +101,9 @@ public abstract class AdbDevice
     protected virtual bool Activated => false;
 
     /// <summary>
-    ///  Gets whether it has an exceptional event to report: a keyboard's Reset key is down.
+    ///  Gets register 3's bit 14, an exceptional event, which is set in a device with no use for it.
     /// </summary>
-    protected virtual bool ExceptionalEvent => false;
+    protected virtual bool ExceptionalEvent => true;
 
     /// <summary>
     ///  Gives the bytes a Talk of register 0 to 2 answers with.
@@ -131,7 +131,7 @@ public abstract class AdbDevice
     }
 
     /// <summary>
-    ///  Drops the data waiting to be sent, for the Flush command and a reset.
+    ///  Drops the data waiting to be sent, for the Flush command, a reset and power-up.
     /// </summary>
     protected abstract void Flush();
 
@@ -255,7 +255,7 @@ public abstract class AdbDevice
         {
             Execute(now);
         }
-        else if (_phase == AdbDevicePhase.Sending && low > After(0, (IsZero ? ZeroLowTime : OneLowTime) + CollisionTime))
+        else if (_phase == AdbDevicePhase.Sending && low > After(0, LowTime + CollisionTime))
         {
             // Another device held the line after this one let it go.
             Collide();
@@ -275,12 +275,16 @@ public abstract class AdbDevice
                 break;
             case AdbDevicePhase.Sending when PullsLow:
                 PullsLow = false;
-                _deadline = After(now, CellTime - (IsZero ? ZeroLowTime : OneLowTime));
+                _deadline = After(now, CellTime - LowTime);
+                break;
+            case AdbDevicePhase.Sending when !_line:
+                Collide();
                 break;
             case AdbDevicePhase.Sending:
                 if (_bitCount == _bits + 1)
                 {
                     GoIdle();
+                    _collided = false;
                     if ((_command & 3) != 3) { Sent(_command & 3); }
                     break;
                 }
@@ -349,10 +353,12 @@ public abstract class AdbDevice
         _bitCount > _bits
             || (_bitCount != 0 && (_data[(_bitCount - 1) >> 3] & (0x80 >> ((_bitCount - 1) & 7))) == 0);
 
+    private double LowTime => IsZero ? ZeroLowTime : OneLowTime;
+
     private void BeginBit(ulong now)
     {
         PullsLow = true;
-        _deadline = After(now, IsZero ? ZeroLowTime : OneLowTime);
+        _deadline = After(now, LowTime);
     }
 
     private void Collide()
@@ -387,11 +393,10 @@ public abstract class AdbDevice
         }
     }
 
-    // Register 3. The address sent is a random one, so that two devices at one address collide: the sequence keeps the
-    // high halves of the devices' numbers apart.
+    // Register 3. The address sent is a random one, so that two devices at one address collide: the sequence keeps
+    // apart the high halves of the numbers of devices that have been asked as often.
     private int TalkStatus()
     {
-        _collided = false;
         _random = (byte)((_random * 5) + 1);
         _data[0] = (byte)((ExceptionalEvent ? 0x40 : 0) | (ServiceRequestEnabled ? 0x20 : 0) | (_random >> 4));
         _data[1] = Handler;
@@ -403,22 +408,19 @@ public abstract class AdbDevice
         byte address = (byte)(high & 0x0F);
         switch (handler)
         {
-            case 0x00:
-                Address = address;
-                ServiceRequestEnabled = (high & 0x20) != 0;
-                break;
             case 0xFD:
                 if (Activated) { Address = address; }
                 break;
             case 0xFE:
                 if (!_collided) { Address = address; }
-                _collided = false;
                 break;
             case 0xFF:
                 // The self-test passes.
                 break;
             default:
-                if (Supports(handler)) { Handler = handler; }
+                Address = address;
+                ServiceRequestEnabled = (high & 0x20) != 0;
+                if (handler != 0 && Supports(handler)) { Handler = handler; }
                 break;
         }
     }

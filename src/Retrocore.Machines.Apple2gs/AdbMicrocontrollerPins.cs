@@ -15,7 +15,8 @@ namespace Retrocore.Machines.Apple2gs;
 ///  <para>
 ///   The wiring is the logic board schematic's, sheet 5. Port 0 is the GLU's data; port 2's bits 0 to 3 choose one of
 ///   its registers and bit 4 is its strobe; bit 5 is the reset line, pulled low by a 0; bit 7 reads the bus's line,
-///   which port 3's bit 3 pulls low. Port 1 and port 3's bits 0 to 2, 6 and 7 are for a built-in keyboard, as in a
+///   which port 3's bit 3 pulls low. Port 3's bits 5 and 4 hold the lines of the game port's first two buttons for the
+///   Open Apple and Option keys. Port 1 and port 3's bits 0 to 2, 6 and 7 are for a built-in keyboard, as in a
 ///   converted IIe, and read as they do without one.
 ///  </para>
 ///  <para>
@@ -24,14 +25,17 @@ namespace Retrocore.Machines.Apple2gs;
 ///   the strobe goes low, and reads the command at 1 and the flags at 4.
 ///  </para>
 /// </remarks>
-/// <param name="glu">The registers.</param>
+/// <param name="megaII">The Mega II, which has the registers and the buttons.</param>
 /// <param name="bus">The Apple Desktop Bus.</param>
-internal sealed class AdbMicrocontrollerPins(AdbGlu glu, AdbBus bus) : IM50740Pins
+internal sealed class AdbMicrocontrollerPins(MegaII megaII, AdbBus bus) : IM50740Pins
 {
+    private const byte OpenApple = 0x20;
+    private const byte Option = 0x10;
     private const byte Strobe = 0x10;
     private const byte ResetLine = 0x20;
     private const byte BusLine = 0x80;
     private const byte BusPull = 0x08;
+    private readonly AdbGlu _glu = megaII.Adb;
     private readonly byte[] _levels = [0xFF, 0xFF, 0xFF, 0x00];
     private byte _command;
     private byte _mouseY;
@@ -62,7 +66,12 @@ internal sealed class AdbMicrocontrollerPins(AdbGlu glu, AdbBus bus) : IM50740Pi
         byte before = _levels[port];
         _levels[port] = (byte)(port == 3 ? value & outputs : value | ~outputs);
         if (port == 2 && (before & ~_levels[2] & Strobe) != 0) { StrobeRegister(_levels[0]); }
-        if (port == 3) { bus.HostPullsLow = (_levels[3] & BusPull) != 0; }
+        if (port == 3)
+        {
+            bus.HostPullsLow = (_levels[3] & BusPull) != 0;
+            megaII.OpenApple = (_levels[3] & OpenApple) != 0;
+            megaII.Option = (_levels[3] & Option) != 0;
+        }
     }
 
     private void StrobeRegister(byte data)
@@ -70,15 +79,15 @@ internal sealed class AdbMicrocontrollerPins(AdbGlu glu, AdbBus bus) : IM50740Pi
         switch (_levels[2] & 0x0F)
         {
             case 0:
-                glu.SendKey(data);
+                _glu.SendKey(data);
                 KeysSent++;
                 break;
-            case 1: _command = glu.TakeCommand(); break;
-            case 2: glu.SendMouse(data, _mouseY); break;
+            case 1: _command = _glu.TakeCommand(); break;
+            case 2: _glu.SendMouse(data, _mouseY); break;
             case 3: _mouseY = data; break;
-            case 5: glu.AnyKeyDown = (data & 0x80) != 0; break;
-            case 6: glu.Modifiers = data; break;
-            case 7: glu.SendData(data); break;
+            case 5: _glu.AnyKeyDown = (data & 0x80) != 0; break;
+            case 6: _glu.Modifiers = data; break;
+            case 7: _glu.SendData(data); break;
         }
     }
 
@@ -92,10 +101,10 @@ internal sealed class AdbMicrocontrollerPins(AdbGlu glu, AdbBus bus) : IM50740Pi
     private byte ReadFlags()
     {
         int flags = 0;
-        if (glu.MouseFull) { flags |= 0x80; }
-        if (glu.CommandFull) { flags |= 0x40; }
-        if (glu.DataFull) { flags |= 0x20; }
-        if (glu.KeyWaiting) { flags |= 0x10; }
+        if (_glu.MouseFull) { flags |= 0x80; }
+        if (_glu.CommandFull) { flags |= 0x40; }
+        if (_glu.DataFull) { flags |= 0x20; }
+        if (_glu.KeyWaiting) { flags |= 0x10; }
         return (byte)flags;
     }
 }

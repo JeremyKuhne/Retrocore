@@ -134,6 +134,16 @@ public sealed class MegaII
     public Apple2GamePort GamePort { get; } = new();
 
     /// <summary>
+    ///  Gets or sets whether the keyboard microcontroller holds the first button's line for the Open Apple key.
+    /// </summary>
+    public bool OpenApple { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the keyboard microcontroller holds the second button's line for the Option key.
+    /// </summary>
+    public bool Option { get; set; }
+
+    /// <summary>
     ///  Gets the speaker's sound, which takes a level for each Mega II cycle, 65 of them in the 912 clock periods of a
     ///  line.
     /// </summary>
@@ -327,8 +337,8 @@ public sealed class MegaII
         0xC03D => 0xFF,
         0xC041 => _interruptEnables,
         0xC046 => InterruptFlags,
-        0xC061 => Flag(GamePort.Button(0) || (Adb.Modifiers & 0x80) != 0),
-        0xC062 => Flag(GamePort.Button(1) || (Adb.Modifiers & 0x40) != 0),
+        0xC061 => Flag(GamePort.Button(0) || OpenApple),
+        0xC062 => Flag(GamePort.Button(1) || Option),
         0xC063 => Flag(GamePort.Button(2)),
         >= 0xC064 and <= 0xC067 => Flag(GamePort.Timing(address & 3, _clock.Cycles)),
         0xC068 => State,

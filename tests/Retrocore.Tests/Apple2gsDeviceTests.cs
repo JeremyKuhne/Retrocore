@@ -251,10 +251,11 @@ public class Apple2gsDeviceTests
             machine.Bus.MegaII.GamePort.SetButton(button, pressed: false);
         }
 
-        machine.Bus.MegaII.Adb.Modifiers = 0x80;
+        machine.Bus.MegaII.OpenApple = true;
         Read(machine, 0xC061).Should().Be(0x80);
         Read(machine, 0xC062).Should().Be(0);
-        machine.Bus.MegaII.Adb.Modifiers = 0x40;
+        machine.Bus.MegaII.OpenApple = false;
+        machine.Bus.MegaII.Option = true;
         Read(machine, 0xC061).Should().Be(0);
         Read(machine, 0xC062).Should().Be(0x80);
     }

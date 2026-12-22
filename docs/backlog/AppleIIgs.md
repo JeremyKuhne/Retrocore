@@ -339,8 +339,12 @@ What the documents and Apple's firmware said about ADB:
   bits choose one and bit 4 strobes it. It writes the key at 0, the mouse's X at 2 and Y at 3, whether a key is down at
   5, the modifiers at 6 and data at 7, and reads the command at 1 and the registers' flags at 4.
 - The mouse's X is the half that `$C024` gives first: ROM 01 reads it so (`$FFC4D2`), as [2 ch. 10] has it.
-- [1 ch. 6] has the SendReset command reset one device; the Macintosh books and Apple's 1985 specification have it reset
-  all, and are followed.
+- [1 ch. 6] has the SendReset command reset all devices where it describes the commands, and speaks of a "Device Reset
+  command" for one device under "Global Reset"; the Macintosh books and Apple's 1985 specification know only the first.
+- Bit 14 of a mouse's register 3 is set, as the Macintosh books have a device with no use for it; [1 ch. 6, Table 6-12]
+  gives only its use in the keyboard.
+- A Flush has the keyboard send the keys that are down again, by Apple's keyboard specification (in
+  `freeport-supplemental-documentation-1986-12`), which the firmware counts on: it forgets the modifiers as it flushes.
 - [1 ch. 6] calls bit 12 of a device's register 3 the service request's enable in one place and bit 13 in Table 6-12;
   bit 13 is right, as in the 1985 specification's figure.
 - As it starts, the firmware fills the mouse's registers, so `$C027` shows a movement waiting before there is one.

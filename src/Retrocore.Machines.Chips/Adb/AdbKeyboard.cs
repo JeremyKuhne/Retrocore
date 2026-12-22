@@ -9,9 +9,13 @@ namespace Retrocore.Machines.Chips;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   From the <em>Guide to the Macintosh Family Hardware</em>, second edition (1990), Tables 8-7 and 8-8 and Figure 8-9,
-///   whose key codes the Apple IIGS keyboard shares. The Reset key's code, <c>$7F</c>, fills both halves of register 0,
-///   as the Apple IIGS's microcontroller looks for it.
+///   From the <em>Guide to the Macintosh Family Hardware</em>, second edition (1990), Tables 8-7 and 8-8 and Figure
+///   8-9, whose key codes the Apple IIGS keyboard shares, and the excerpts of Apple's keyboard specification in its
+///   <em>FreePort</em> documentation (December 1986). The Reset key's code, <c>$7F</c>, fills both halves of register
+///   0, as the Apple IIGS's microcontroller looks for it.
+///  </para>
+///  <para>
+///   Not modeled: the specification's two-key lockout, by which a third key held with two others is not seen.
 ///  </para>
 /// </remarks>
 public sealed class AdbKeyboard : AdbDevice
@@ -88,6 +92,9 @@ public sealed class AdbKeyboard : AdbDevice
 
     private const byte Released = 0x80;
     private const byte NoKey = 0xFF;
+
+    // In the order of register 2's bits, from bit 8 up; Delete is the next.
+    private static readonly byte[] s_modifiers = [Command, Option, Shift, Control, ResetKey, CapsLock];
     private readonly bool[] _down = new bool[128];
     private readonly Queue<byte> _transitions = [];
     private int _sending;
@@ -102,6 +109,9 @@ public sealed class AdbKeyboard : AdbDevice
 
     /// <inheritdoc/>
     protected override bool HasData => _transitions.Count != 0;
+
+    /// <inheritdoc/>
+    protected override bool Activated => _down[Command];
 
     /// <inheritdoc/>
     protected override bool ExceptionalEvent => _down[ResetKey];
@@ -151,11 +161,22 @@ public sealed class AdbKeyboard : AdbDevice
         for (; _sending > 0 && _transitions.Count != 0; _sending--) { _transitions.Dequeue(); }
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    ///  Drops the transitions waiting to be sent, and sends the keys that are down again, the modifiers first.
+    /// </summary>
     protected override void Flush()
     {
         _transitions.Clear();
         _sending = 0;
+        foreach (byte key in s_modifiers)
+        {
+            if (_down[key]) { _transitions.Enqueue(key); }
+        }
+
+        for (byte key = 0; key < _down.Length; key++)
+        {
+            if (_down[key] && !s_modifiers.Contains(key)) { _transitions.Enqueue(key); }
+        }
     }
 
     // Register 2's high byte, whose bits are 0 for the keys that are down.
@@ -163,11 +184,10 @@ public sealed class AdbKeyboard : AdbDevice
     {
         get
         {
-            ReadOnlySpan<byte> keys = [Command, Option, Shift, Control, ResetKey, CapsLock, Delete];
-            int bits = 0xFF;
-            for (int i = 0; i < keys.Length; i++)
+            int bits = _down[Delete] ? 0xBF : 0xFF;
+            for (int i = 0; i < s_modifiers.Length; i++)
             {
-                if (_down[keys[i]]) { bits &= ~(1 << i); }
+                if (_down[s_modifiers[i]]) { bits &= ~(1 << i); }
             }
 
             return (byte)bits;

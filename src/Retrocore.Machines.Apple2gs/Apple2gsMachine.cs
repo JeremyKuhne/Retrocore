@@ -50,8 +50,8 @@ public sealed partial class Apple2gsMachine
     {
         Bus = new(version, rom, expansion, characters);
         Processor = new(Bus);
-        AdbGlu glu = Bus.MegaII.Adb;
-        _adb = adbFirmware.IsEmpty ? new AdbStandIn(glu) : new AdbMicrocontroller(glu, Bus.Clock, adbFirmware);
+        _adb = new AdbStandIn(Bus.MegaII.Adb);
+        if (!adbFirmware.IsEmpty) { _adb = new AdbMicrocontroller(Bus.MegaII, Bus.Clock, adbFirmware); }
         _nextSecond = SecondsToPeriods(1);
         Reset();
     }

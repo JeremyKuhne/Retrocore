@@ -119,12 +119,12 @@ public class AdbDeviceTests
     {
         AdbMouse mouse = new();
         AdbTestHost host = new(mouse);
-        host.Talk(0x3F).Should().MatchRegex("^2.01$");
-        host.Listen(0x3B, 0x0002);
+        host.Talk(0x3F).Should().MatchRegex("^6.01$");
+        host.Listen(0x3B, 0x2302);
         mouse.Handler.Should().Be(2);
-        host.Listen(0x3B, 0x0033);
+        host.Listen(0x3B, 0x0333);
         mouse.Handler.Should().Be(2, "it has no such handler");
-        mouse.Address.Should().Be(3, "only a reserved handler moves it");
+        mouse.ServiceRequestEnabled.Should().BeFalse("the rest of the register changes");
 
         host.Listen(0x3B, 0x08FD);
         mouse.Address.Should().Be(3, "its button is up");
@@ -132,7 +132,7 @@ public class AdbDeviceTests
         host.Listen(0x3B, 0x08FD);
         mouse.Address.Should().Be(8);
         host.Talk(0x3F).Should().BeEmpty();
-        host.Talk(0x8F).Should().MatchRegex("^2.02$");
+        host.Talk(0x8F).Should().MatchRegex("^4.02$");
         host.Listen(0x8B, 0x0900, pause: 20);
         host.Send(0x01);
         mouse.Address.Should().Be(9, "an Attention ends the data as well as a pause does");
@@ -160,7 +160,14 @@ public class AdbDeviceTests
         first.Move(1, 0);
         second.Move(2, 0);
         host.Talk(0x3C).Should().Be("8081");
+        host.Listen(0x3B, 0x29FE);
+        (first.Address, second.Address).Should().Be(((byte)9, (byte)3), "the second lost the line");
+        host.Listen(0x9B, 0x23FE);
         host.Talk(0x3C).Should().Be("8082");
+        host.Listen(0x3B, 0x29FE);
+        (first.Address, second.Address).Should().Be(((byte)9, (byte)9), "an answer sent whole clears the collision");
+        host.Pull(3000);
+        host.Wait(10);
 
         host.Talk(0x3F).Should().NotBeEmpty();
         host.Listen(0x3B, 0x28FE);
@@ -171,7 +178,8 @@ public class AdbDeviceTests
     }
 
     /// <summary>
-    ///  Flush drops a keyboard's waiting transitions.
+    ///  Flush drops a keyboard's waiting transitions, and sends the keys that are still down again, the modifiers
+    ///  first.
     /// </summary>
     [TestMethod]
     public void FlushEmptiesTheKeyboard()
@@ -182,6 +190,14 @@ public class AdbDeviceTests
         host.Send(0x31);
         host.Talk(0x3E);
         host.StopTime.Should().BeGreaterThan(100, "another address was flushed");
+        host.Send(0x21);
+        host.Talk(0x2C).Should().Be("00FF");
+        keyboard.SetKey(AdbKeyboard.Shift, down: true);
+        host.Talk(0x2C).Should().Be("38FF");
+        host.Send(0x21);
+        host.Talk(0x2C).Should().Be("3800");
+        keyboard.SetKey(0x00, down: false);
+        keyboard.SetKey(AdbKeyboard.Shift, down: false);
         host.Send(0x21);
         host.Talk(0x2C).Should().BeEmpty();
     }

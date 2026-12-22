@@ -52,16 +52,16 @@ internal sealed class AdbMicrocontroller : IAdbController
     /// <summary>
     ///  Creates the microcontroller at power-up.
     /// </summary>
-    /// <param name="glu">The registers it shares with the 65C816.</param>
+    /// <param name="megaII">The Mega II, with the registers it shares with the 65C816.</param>
     /// <param name="clock">The machine's time.</param>
     /// <param name="firmware">Its ROM, 3K or the M50741's 4K.</param>
-    public AdbMicrocontroller(AdbGlu glu, Apple2gsClock clock, ReadOnlySpan<byte> firmware)
+    public AdbMicrocontroller(MegaII megaII, Apple2gsClock clock, ReadOnlySpan<byte> firmware)
     {
-        _glu = glu;
+        _glu = megaII.Adb;
         _clock = clock;
         _bus.Connect(Keyboard);
         _bus.Connect(Mouse);
-        _chip = new(firmware, new AdbMicrocontrollerPins(glu, _bus));
+        _chip = new(firmware, new AdbMicrocontrollerPins(megaII, _bus));
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ internal sealed class AdbMicrocontroller : IAdbController
     public M50740<AdbMicrocontrollerPins> Chip => _chip;
 
     /// <inheritdoc/>
-    public int KeysWaiting => _typed.Count + (_glu.KeyWaiting ? 1 : 0);
+    public int KeysWaiting => _typed.Count + (IsPressing || _glu.KeyWaiting ? 1 : 0);
 
     /// <inheritdoc/>
     public bool HoldsReset => _chip.Pins.HoldsReset;
@@ -108,11 +108,14 @@ internal sealed class AdbMicrocontroller : IAdbController
         }
     }
 
+    // Whether a typed key is down that the firmware has not yet given the 65C816.
+    private bool IsPressing => _typing && _chip.Pins.KeysSent == _keysSent;
+
     private void RunTyping()
     {
         if (_typing)
         {
-            if (_chip.Pins.KeysSent == _keysSent && _next < _typeAt) { return; }
+            if (IsPressing && _next < _typeAt) { return; }
 
             _typing = false;
             _typeAt = _next + ReleaseTime;

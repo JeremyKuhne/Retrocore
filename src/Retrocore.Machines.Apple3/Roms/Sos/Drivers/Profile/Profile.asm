@@ -21,16 +21,17 @@
 ;; After the last block the driver makes one more handshake and sends command $FF (<GOODEXIT>), which lets the
 ;; ProFile finish any update to its table of spare blocks.
 ;;
-;; Data moves a byte at a time where the caller's buffer starts or ends partway into a page, and otherwise in
-;; pages by the ROM's pseudo-DMA loop at $F800, which the driver reaches through a few bytes it copies to $18F0
-;; (<RELCODE>) so that the loop can reach any bank (<GO_DMA>). The driver slows the machine to 1 MHz only while it
-;; talks to the card (<S2M> returns to 2 MHz). Parity errors and refused handshakes are retried, and a ProFile
-;; that stops answering is reset once (<RESET_PIPPIN>) before the driver reports an I/O error.
+;; Data moves a byte at a time for a few bytes at the start or end of a block, where the caller's buffer doesn't start
+;; on a page, and otherwise up to a page at a time by the ROM's pseudo-DMA loop at $F800, which the driver reaches
+;; through a few bytes it copies to $18F0 (<RELCODE>) so that the loop can reach any bank (<GO_DMA>). The driver slows
+;; the machine to 1 MHz only while it talks to the card (<S2M> returns to 2 MHz). Parity errors and refused handshakes
+;; are retried, and a ProFile that stops answering is reset once (<RESET_PIPPIN>) before the driver reports an I/O
+;; error.
 ;;
 ;; Requests (see <SW_TABLE>):
 ;;
 ;; - 0, read (<DREAD>), and 1, write (<DWRITE>): whole blocks, the byte count a multiple of 512.
-;; - 2, status (<DSTATUS>): code 0 gives the busy and online bits, code 1 the last four status bytes, and code $FE,
+;; - 2, status (<DSTATUS>): code 0 gives the busy and no-drive bits, code 1 the last four status bytes, and code $FE,
 ;;   which formatters ask, gives $FFFF.
 ;; - 3, control (<FDCONTROL>): codes 0 (reset) and $FE (format) are accepted and do nothing, since the ProFile
 ;;   comes formatted.

@@ -198,8 +198,8 @@ but its name and source line come from what the address reads now.
 Apple III Pascal's programs debug on a Pascal thread, by source line through the compiler's listing: see
 [Pascal.md](Pascal.md).
 
-SOS itself debugs at its source: the SDK has the kernels of SOS 1.3, 1.1 and 1.0, their bootstrap loader and Apple's
-drivers, each byte-identical to Apple's disks, and the debugger maps the drivers as SOS loads them. [Sos.md](Sos.md)
+SOS itself debugs at its source: the SDK has the kernels of SOS 1.3, 1.1 and 1.0, their bootstrap loader and
+drivers, each byte-identical to the disks', and the debugger maps the drivers as SOS loads them. [Sos.md](Sos.md)
 covers them.
 
 The SDK also has the source of Business BASIC's interpreter, byte-identical to the `SOS.INTERP` of the 1.23, 1.1 and 1.3

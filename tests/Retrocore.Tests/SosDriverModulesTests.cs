@@ -44,7 +44,7 @@ public sealed class SosDriverModulesTests
     [DataRow("Tclock", 0, "CLKNIB", false, "")]
     [DataRow("Grafix", 110, "PLOT_RIGHT", false, "")]
     [DataRow("Grafix10", 0, "OTHER_PAGE", false, "")]
-    [DataRow("Profile", 0, "LDAXIO", false, "")]
+    [DataRow("Profile", 0, "INIT_ENT", false, "")]
     [DataRow("ProfileCache", 0, "FIND_CACHED", false, "")]
     [DataRow("Silentype", 100, "MECHBYTE", false, "")]
     public void DriverIsTheOneInMemory(string folder, int version, string handler, bool hasFlag, string name)

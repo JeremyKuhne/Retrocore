@@ -162,9 +162,12 @@ CHEKBYTS:
 ;; The environment register as the caller had it, with the screen bit clear.
 SVENV:
     .byte $00
-;; The page count passed to the pseudo-DMA loop.
+;; The count passed to the pseudo-DMA loop, in its steps of 4 bytes; $FF runs it to the end of its 64 steps, a page.
 DMA_CNT:
     .byte $00
+
+;; The kernel's zero page, $18, restored in the zero-page register after a pseudo-DMA transfer.
+SOS_ZPAGE = $18
 
 ; The driver's zero-page locations.
 ADRLO = $CA                         ;; The buffer pointer.
@@ -383,7 +386,7 @@ DI_ERR3:
     sta a:IERROR
     jsr SYSERR
 
-;; The status request: code 0 gives a byte with bit 7 = busy and bit 4 = online, code 1 the four status bytes
+;; The status request: code 0 gives a byte with bit 7 = busy and bit 4 = no drive, code 1 the four status bytes
 ;; from the last transfer, and code $FE gives $FFFF.
 ;; In: SOS_STCODE = the code, SOS_STLIST = where to put the answer
 ;; Out: carry = clear

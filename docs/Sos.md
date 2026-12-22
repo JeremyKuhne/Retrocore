@@ -1,8 +1,8 @@
 # SOS sources
 
-SOS is the Apple III's operating system. The SDK has its sources: the kernel, 1.3, 1.1 and 1.0, the bootstrap loader that
-starts it, and Apple's drivers. Each assembles byte-identically to the files on Apple's disks, so the debugger
-shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources under
+SOS is the Apple III's operating system. The SDK has its sources: the kernel, 1.3, 1.1 and 1.0, the bootstrap loader
+that starts it, and its drivers, Apple's and three by others. Each assembles byte-identically to the files on the disks,
+so the debugger shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources under
 [`Roms/Sos`](../src/Retrocore.Machines.Apple3/Roms/Sos):
 
 | Path | What it builds |
@@ -147,12 +147,13 @@ drivers on Apple's disks, by version:
 
 Labels follow Apple's driver listings for the drivers that have one: the console, RS-232, both printer, ProFile and
 formatter drivers. David T. Craig published the listings, which are on [apple3.org](https://www.apple3.org). For
-`.GRAFIX`, `.AUDIO`, `.SILENTYPE`, `.TCLOCK` and the two `.RAM` drivers the names are ours.
+`.GRAFIX`, `.AUDIO`, `.SILENTYPE`, `.TCLOCK` and the two `.RAM` drivers the names are ours. Where a listing differs from
+the disk's bytes, the source follows the bytes and says so.
 
 The ProFile driver 1.00 is not Apple's, though more than two thirds of its code is the same as in Apple's 1.30. It has a
-cache of up to 32 blocks, in memory that a program finds and gives it with its own control codes `$32`-`$34`. If a write
-gets no answer from the drive, it calls a variable instead of the routine that resets the drive. `ProfileCache.asm`
-describes the cache.
+cache of up to 32 blocks, in memory that a program finds and gives it with its own control codes `$32`-`$34`. If the
+drive refuses or doesn't answer a write, the driver runs a variable instead of the routine that resets the drive, and SOS
+stops with a system failure. `ProfileCache.asm` describes the cache and what else goes wrong with it.
 
 The `.RAM` drivers are not Apple's; both keep a RAM disk in the memory of Titan's III+IIe card. Titan's own, by
 Harmony Systems, is a whole 280-block disk: 24 blocks inside the driver, which hold a formatted volume each time
@@ -160,8 +161,8 @@ SOS loads it, and the rest in the card's 128K. Titan's startup disk carries it i
 for the System Configuration Program. The System Utilities disk's, by D A DataSystems, is built from it with all
 its blocks on the card. The debugger tells the two apart by their code, as it does the printer and ProFile drivers.
 
-Three drivers have no source here, because we found no good copy of them: Apple's RAM disk driver, which its 1988 list of
-Apple III drivers doesn't have; On Three's driver 0.2.0 for its 512K memory; and `.TCLOCK` 1.01, whose only copy
+We found no good copy online of three other drivers: a RAM disk driver from Apple, if there was one (its 1988 list of
+Apple III drivers has none); On Three's driver 0.2.0 for its 512K memory; and `.TCLOCK` 1.01, whose only copy
 (`ThunderClock.po` on apple3.org) has lost a byte everywhere it had a carriage return.
 
 Each source with more than one release says what the older ones do differently. In 40 columns the console 1.12 can

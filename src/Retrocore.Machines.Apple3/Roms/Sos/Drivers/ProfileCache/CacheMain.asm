@@ -134,7 +134,8 @@ LONGWAIT:
     .byte $00
 WAITTIME:
     .byte $00
-;; Counts up from $FF; the first failed handshake resets the ProFile, a later one is an I/O error.
+;; Counts up from $FF; a read's first failed handshake resets the ProFile, and a later one is an I/O error. A write's
+;; first calls this byte as if it were the routine <RESET_PIPPIN> (<DW_ERR1>).
 PIPPIN_RESET:
     .byte $00
 ;; The ProFile's four status bytes from the last transfer, which status request 1 returns; the driver ORs its own
@@ -161,7 +162,7 @@ CHEKBYTS:
     .word $00
     .word $00
     .word $00
-;; The page count passed to the pseudo-DMA loop.
+;; The count passed to the pseudo-DMA loop, in its steps of 4 bytes; $FF runs it to the end of its 64 steps, a page.
 DMA_CNT:
     .byte $00
 ;; The number of blocks in the cache, 0-32 (control and status $34).
@@ -414,7 +415,7 @@ DRELEASE:
     ldy a:SIRADDR+$01
     jmp DEALCSIR
 
-;; The status request: code 0 gives a byte with bit 7 = busy and bit 4 = online, code 1 the four status bytes
+;; The status request: code 0 gives a byte with bit 7 = busy and bit 4 = no drive, code 1 the four status bytes
 ;; from the last transfer, code $FE gives $FFFF, and code $34 the number of blocks in the cache.
 ;; In: SOS_STCODE = the code, SOS_STLIST = where to put the answer
 ;; Uses: A, X, Y
@@ -473,9 +474,11 @@ FCODE:
 
 ;; The control request: codes 0 (reset) and $FE (format) have nothing to do, and three codes run the cache.
 ;;
-;; - $32 sets the cache's memory: its address (low, high, X-byte) and its size in blocks, 32 at most. The first three
-;;   are already set when the size is refused, and the blocks in the cache stay.
-;; - $33 sets how many of the blocks that are read next go into the cache. With those in it they must fit its memory.
+;; - $32 sets the cache's memory: its address (low, high, X-byte) and its size in blocks, 32 at most. The address is
+;;   already set when the size is refused. The driver goes on counting the blocks it has as cached, though their data
+;;   isn't at the new address, and goes on adding what $33 allowed. $33 and $34 with 0 first avoid both.
+;; - $33 sets how many of the blocks that are read next go into the cache. With those in it they must fit its memory,
+;;   but a sum past 255 is taken less 256, and so passes.
 ;; - $34 sets the number of blocks in the cache, no more than are in it.
 ;; In: SOS_STCODE = the code, SOS_STLIST = the control list
 ;; Uses: A, Y

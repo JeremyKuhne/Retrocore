@@ -101,8 +101,11 @@ GETB_ERR:
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; Points <CACHEPTR> at a slot of the cache's memory.
+;;
+;; The memory must not cross the end of the 64K its X-byte reaches: the address starts again from 0 there, and the
+;; carry says that the block isn't in the cache.
 ;; In: A = the slot, 0-31
-;; Out: CACHEPTR = its address, with the X-byte, carry = clear
+;; Out: CACHEPTR = its address, with the X-byte, carry = clear unless the address went past the end
 ;; Uses: A
 SLOT_ADDRESS:
     asl a                               ; 512 bytes to a slot
@@ -201,7 +204,8 @@ READ_CACHED:
 ;; The read request: reads whole blocks from the cache or the ProFile into the caller's buffer.
 ;;
 ;; A block that comes from the ProFile goes into the cache too while <CACHE_ADD> says so. It is copied from the buffer.
-;; This copy doesn't go through the next bank for a buffer in the last two pages of its 64K, as <READ_CACHED>'s does.
+;; For a buffer that starts in page $FE of extended memory, but not on the page, the copy runs past the end of the
+;; buffer's 64K, so the end of the cached block is wrong. <READ_CACHED> goes through the next bank to avoid that.
 ;;
 ;; A parity error retries the block twice; a refused or unanswered handshake resets the ProFile once.
 ;; In: SOS_BUF = the buffer, SOS_BYTES = the byte count, SOS_BLOCK = the first block, SOS_BYTRD = where to put
@@ -422,10 +426,11 @@ COPY_TO_CACHE:
     rts
 
 ;; The write request: writes whole blocks from the caller's buffer to the ProFile, verifying them when <WRTVER>
-;; says so. A block that is in the cache is changed there first.
+;; says so. A block that is in the cache is changed there first, and stays changed when the write then fails.
 ;;
-;; A parity error retries the block twice. A refused or unanswered handshake should reset the ProFile once,
-;; but the driver calls the variable <PIPPIN_RESET> instead of the routine, and the CPU runs the zero there, a BRK.
+;; A parity error retries the block twice. After that, or after a refused or unanswered handshake, the driver should
+;; reset the ProFile once. But it calls the variable <PIPPIN_RESET> instead of the routine, and the CPU runs the zero
+;; there, a BRK, which stops SOS with a system failure.
 ;; In: SOS_BUF = the buffer, SOS_BYTES = the byte count, SOS_BLOCK = the first block
 ;; Uses: A, X, Y
 ;; See: <SNDCMD>, <DATRANS>
@@ -697,7 +702,7 @@ MVDONE:
 ;; An extension byte with bit 7 clear means the current bank; otherwise its low four bits pick the bank, and $8F
 ;; counts as an ordinary address in bank 0.
 ;; In: SOS_BUF = the buffer, its extension byte
-;; Out: ADRLO = the buffer's address, ORGADR = the same, ORGBNK = its bank, ADDRDMA = its pseudo-DMA address,
+;; Out: ADRLO = the buffer's address, ORGADR = the same, ORGBNK = its extension byte, ADDRDMA = its pseudo-DMA address,
 ;;   BANKDMA = its bank, ADMODE = the addressing mode
 ;; Uses: A
 ;; Keeps: X, Y

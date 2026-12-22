@@ -1,7 +1,7 @@
 ;; The rest of the ProFile handshakes (<SNDCMD>), the same in both ProFile drivers' sources: the waits, commands,
 ;; status and the card's lines.
 
-;; Waits for BSY high, about half a second at most.
+;; Waits for BSY high, about 0.7 seconds at most.
 ;; Out: carry = set on a timeout, X = the slot times 16
 ;; Uses: A, Y
 WAITBSYHI:
@@ -20,7 +20,7 @@ ALOOP:
 BSYHIRET:
     rts
 
-;; Waits for BSY low, the ProFile ready, about half a second at most, or 16 times longer when <LONGWAIT> is set.
+;; Waits for BSY low, the ProFile ready, about 0.7 seconds at most, or 16 times longer when <LONGWAIT> is set.
 ;; Out: carry = set on a timeout, X = the slot times 16
 ;; Uses: A, Y
 WAITBSYLO:

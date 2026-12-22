@@ -11,8 +11,8 @@
 ;;    most. The caller finds the memory, 512 bytes for each block.
 ;; 2. Control $33 says how many of the blocks that are read next go into the cache (<CACHE_ADD>). Until it is used up,
 ;;    each block that is read from the ProFile is copied to the cache's next slot.
-;; 3. From then on a block in the cache is read from memory (<READ_CACHED>). A write goes both to the cache's copy
-;;    and to the ProFile. Nothing leaves the cache to make room for other blocks.
+;; 3. From then on a block in the cache is read from memory (<READ_CACHED>). A write goes to the cache's copy
+;;    and then to the ProFile. Nothing leaves the cache to make room for other blocks.
 ;; 4. Control $34 cuts the cache to the first blocks put in it, and 0 empties it. Status $34 gives the number of blocks
 ;;    in it (<CACHE_COUNT>).
 ;;
@@ -25,11 +25,15 @@
 ;; - An error of the initialize request is given for a later initialize request too, and a slot that <SELC800> refuses
 ;;   ends that request before it starts (<MAIN>).
 ;;
-;; Two things go wrong:
+;; These things go wrong:
 ;;
-;; - When a write runs into a refused or unanswered handshake, the driver calls the variable <PIPPIN_RESET> where 1.30
-;;   calls the routine <RESET_PIPPIN>, so it runs its data as code (<DW_ERR1>).
+;; - When a write runs into a refused or unanswered handshake or too many parity errors, the driver calls the variable
+;;   <PIPPIN_RESET> where 1.30 calls the routine <RESET_PIPPIN>. That runs a BRK, which stops SOS (<DW_ERR1>).
 ;; - A block read from the cache can count as 768 bytes, not 512, in the count of bytes read (<READ_CACHED>).
+;; - The end of a block can go into the cache wrong, and later reads give it (<DREAD>).
+;; - After a write that fails, the cache has the new data and the ProFile may not (<DWRITE>).
+;; - Control $33 can accept too many blocks, and control $32 doesn't empty the cache, so the driver can take other data
+;;   for cached blocks, or write past the cache's memory and its own tables (<FDCONTROL>).
 ;;
 ;; The names that 1.30 has too follow Apple's listing of that release. The others and the comments are ours.
 ;;

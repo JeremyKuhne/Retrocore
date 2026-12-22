@@ -52,10 +52,9 @@ M010:
 DO_DMA = $18F0
 ;; <DO_DMA> as the zero-page address the copy is stored through.
 INDDMA = $F0
-;; The low byte of the JSR's target in the copy of <RELCODE>, set to enter the ROM's pseudo-DMA loop partway.
+;; The low byte of the JSR's target in the copy of <RELCODE>, which picks where to enter the ROM's pseudo-DMA loop:
+;; 1.30 can enter it partway, 1.00 always at its start.
 VECTLO = DO_DMA+$07
-;; The kernel's zero page, $18, restored in the zero-page register after a pseudo-DMA transfer.
-SOS_ZPAGE = $18
 
 XREQCODE = $20                      ;; Error: bad request code.
 XCTLCODE = $21                      ;; Error: bad control or status code.

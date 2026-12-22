@@ -358,7 +358,7 @@ MVDONE:
 ;; An extension byte with bit 7 clear means the current bank; otherwise its low four bits pick the bank, and $8F
 ;; counts as an ordinary address in bank 0.
 ;; In: SOS_BUF = the buffer, its extension byte
-;; Out: ADRLO = the buffer's address, ORGADR = the same, ORGBNK = its bank, ADDRDMA = its pseudo-DMA address,
+;; Out: ADRLO = the buffer's address, ORGADR = the same, ORGBNK = its extension byte, ADDRDMA = its pseudo-DMA address,
 ;;   BANKDMA = its bank, ADMODE = the addressing mode
 ;; Uses: A
 ;; Keeps: X, Y

@@ -277,6 +277,48 @@ public class AltoDiskTests
     }
 
     /// <summary>
+    ///  Drives of no given model are the packs': a pack of the other model changes empty drives, or takes the place of the
+    ///  only pack, but is refused while the other drive has one. The blanks offered are of the models that go in.
+    /// </summary>
+    [TestMethod]
+    public void TheDrivesFollowThePacks()
+    {
+        AltoDiskController disk = new();
+        DiabloDrive first = disk.Drives[0];
+        DiabloDrive second = disk.Drives[1];
+        disk.Model.Should().Be(DiabloModel.Model31);
+        first.Insert(new DiabloPack(), "31", DiabloPackCodec.Name);
+        first.Info.Blanks.Select(blank => blank.Id).Should().Equal("31", "44");
+        second.Info.Blanks.Select(blank => blank.Id).Should().Equal("31");
+
+        DiabloPack large = new(DiabloModel.Model44);
+        Action mixed = () => second.Mount(large, "44", DiabloPackCodec.Name);
+        mixed.Should().Throw<ArgumentException>();
+        disk.Model.Should().Be(DiabloModel.Model31);
+
+        // Past the last cell of a Model 44's sector, which is shorter in cells.
+        while (disk.Cell < DiabloModel.Model44.SectorBits + 10)
+        {
+            disk.Step();
+        }
+
+        first.Mount(large, "44", DiabloPackCodec.Name);
+        disk.Model.Should().Be(DiabloModel.Model44);
+        second.IsFixed.Should().BeTrue();
+        int sector = disk.Sector;
+        for (int cycle = 0; cycle < 13_000; cycle++)
+        {
+            disk.Step();
+        }
+
+        disk.Sector.Should().Be((sector + 1) % DiabloPack.Sectors, "sectors go on, 2.2 ms each");
+
+        first.Eject();
+        second.Mount(new DiabloPack(), "31", DiabloPackCodec.Name);
+        disk.Model.Should().Be(DiabloModel.Model31);
+    }
+
+    /// <summary>
     ///  ROM0 writes the second drive's sector, or a Model 44's fixed pack's, for a disk address with bit 14, on the
     ///  pack's last cylinder, reads it back, and leaves the first drive's pack alone.
     /// </summary>

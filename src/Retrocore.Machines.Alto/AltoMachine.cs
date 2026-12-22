@@ -35,7 +35,9 @@ public sealed partial class AltoMachine : IAltoEngineHost
     ///  Creates the machine and boots it.
     /// </summary>
     /// <param name="extendedMemory">Whether the extended memory option is fitted, as on the Alto II XM.</param>
-    /// <param name="diskModel">The model of the disk drives, or <see langword="null"/> for two Model 31s.</param>
+    /// <param name="diskModel">
+    ///  The model of the disk drives, or <see langword="null"/> for the packs' model (<see cref="AltoDiskController"/>).
+    /// </param>
     public AltoMachine(bool extendedMemory = true, DiabloModel? diskModel = null)
     {
         Disk = new AltoDiskController(diskModel);
@@ -86,7 +88,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
     public AltoMouse Mouse { get; } = new();
 
     /// <summary>
-    ///  Gets the disk controller, with its two Diablo drives.
+    ///  Gets the disk controller, with its Diablo drives.
     /// </summary>
     public AltoDiskController Disk { get; }
 

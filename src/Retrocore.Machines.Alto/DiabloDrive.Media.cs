@@ -48,7 +48,7 @@ public sealed partial class DiabloDrive : IDiskDrive, IMediumSlot, IBlankMediumS
         Controller = "the disk controller, KADR's drive bit",
         Formats = s_formats,
         SaveFormats = s_formats,
-        Blanks = [Model == DiabloModel.Model31 ? s_blank31 : s_blank44],
+        Blanks = Blanks,
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = Model.Cylinders,
         Sides = DiabloPack.Heads
@@ -175,16 +175,21 @@ public sealed partial class DiabloDrive : IDiskDrive, IMediumSlot, IBlankMediumS
         }
 
         return size is null
-            ? new DiabloPack(Model)
+            ? new DiabloPack(kind == s_blank44.Id ? DiabloModel.Model44 : DiabloModel.Model31)
             : throw new ArgumentException("A blank pack has one size.", nameof(size));
     }
 
+    // The blanks of the models whose packs the drive takes now, its own first.
+    private BlankMedium[] Blanks => Model == DiabloModel.Model31
+        ? _controller.Takes(this, DiabloModel.Model44) ? [s_blank31, s_blank44] : [s_blank31]
+        : _controller.Takes(this, DiabloModel.Model31) ? [s_blank44, s_blank31] : [s_blank44];
+
     private void ThrowIfNotTaken(DiabloPack pack)
     {
-        if (pack.Model != Model)
+        if (!_controller.Takes(this, pack.Model))
         {
             throw new ArgumentException(
-                $"This is a pack for a Diablo {pack.Model.Name}, and this Alto's drive is a {Model.Name}.",
+                $"This is a pack for a Diablo {pack.Model.Name}, and this Alto has {(Model == DiabloModel.Model31 ? "Model 31 drives" : "a Model 44")}.",
                 nameof(pack));
         }
     }
@@ -193,6 +198,7 @@ public sealed partial class DiabloDrive : IDiskDrive, IMediumSlot, IBlankMediumS
     {
         ThrowIfNotTaken(pack);
         Eject();
+        _controller.Use(pack.Model);
         Pack = pack;
         _label = label;
         _format = format;

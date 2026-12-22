@@ -106,7 +106,8 @@ public sealed class AltoDiskController
     // MAP (section 6.1, RECNO).
     private static readonly int[] s_recordMap = [0, 2, 3, 1];
 
-    private readonly DiabloArm[] _arms;
+    private readonly bool _followsPacks;
+    private DiabloArm[] _arms;
     private long _units;
     private int _cell;
 
@@ -141,18 +142,22 @@ public sealed class AltoDiskController
     /// <summary>
     ///  Creates the controller, with its two drives empty.
     /// </summary>
-    /// <param name="model">The drives' model, or <see langword="null"/> for the Model 31.</param>
+    /// <param name="model">
+    ///  The drives' model, or <see langword="null"/> for the packs' model: a pack of the other one, put in with no other
+    ///  pack in the drives, changes them to its own. They start as Model 31s.
+    /// </param>
     public AltoDiskController(DiabloModel? model = null)
     {
+        _followsPacks = model is null;
         Model = model ?? DiabloModel.Model31;
-        _arms = Model == DiabloModel.Model44 ? [new(Model)] : [new(Model), new(Model)];
-        Drives = [new(this, 0, _arms[0]), new(this, 1, _arms[^1])];
+        _arms = Arms(Model);
+        Drives = [new(this, 0), new(this, 1)];
     }
 
     /// <summary>
     ///  The drives' model.
     /// </summary>
-    public DiabloModel Model { get; }
+    public DiabloModel Model { get; private set; }
 
     /// <summary>
     ///  The drives, or the removable and the fixed pack of a Model 44.
@@ -255,6 +260,43 @@ public sealed class AltoDiskController
 
         return Writing ? DeviceActivity.Writing : DeviceActivity.Reading;
     }
+
+    /// <summary>
+    ///  Gets a drive's arm, which a Model 44's two packs share.
+    /// </summary>
+    /// <param name="drive">The drive's number.</param>
+    /// <returns>The arm.</returns>
+    internal DiabloArm ArmOf(int drive) => _arms[Math.Min(drive, _arms.Length - 1)];
+
+    /// <summary>
+    ///  Gets whether a drive takes a model's packs: they are the drives' own, or the drives may change to it because they
+    ///  follow the packs and the other one is empty.
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <param name="model">The model.</param>
+    /// <returns>Whether it does.</returns>
+    internal bool Takes(DiabloDrive drive, DiabloModel model) =>
+        model == Model || (_followsPacks && Drives[1 - drive.Number].Pack is null);
+
+    /// <summary>
+    ///  Changes the drives to a model, their arms on cylinder 0 at a sector's mark, unless they are that model already.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    internal void Use(DiabloModel model)
+    {
+        if (model == Model)
+        {
+            return;
+        }
+
+        Model = model;
+        _arms = Arms(model);
+        _units = 0;
+        _cell = 0;
+    }
+
+    private static DiabloArm[] Arms(DiabloModel model) =>
+        model == DiabloModel.Model44 ? [new(model)] : [new(model), new(model)];
 
     /// <summary>
     ///  Resets what the boot resets: sheet 16's RESET sets the sector task's wakeup, so KSEC runs its reset code

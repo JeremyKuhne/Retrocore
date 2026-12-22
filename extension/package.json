@@ -2562,7 +2562,7 @@
                   "44"
                 ],
                 "enumDescriptions": [
-                  "A Model 44 when one of disks is a Model 44 pack's image (5,203,296 bytes), otherwise two Model 31s.",
+                  "The model the packs are for: a Model 44 for a Model 44 pack's image (5,203,296 bytes), otherwise two Model 31s. A pack of the other model put in the empty drives changes them.",
                   "Two Diablo Model 31 drives, each with a removable pack of 203 cylinders.",
                   "One Diablo Model 44, with a removable pack, which is drive 0, and a fixed one, drive 1, of 406 cylinders each."
                 ],

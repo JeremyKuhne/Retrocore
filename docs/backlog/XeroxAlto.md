@@ -706,13 +706,14 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   without an Ethernet board reads. Phase 3 is complete.
 - **Phase 4a, the second drive, blank packs and the Diablo 44** (2026-12-22): `DiabloModel` has each drive's geometry
   and timing. The launch's `diabloModel` (Start Machine's and the Desktop's "Disk drives") picks two Model 31s or one
-  Model 44, or follows the packs, whose size gives their model. The Model 44 has 406 cylinders a pack, figure 7's seek
+  Model 44, or follows the packs, whose size gives their model: a pack of the other model put in the empty drives changes
+  them. The Model 44 has 406 cylinders a pack, figure 7's seek
   times and a bit clock from the board's 5,000 kHz crystal (sheet 14); its removable pack is drive 0 and its fixed one
   drive 1, under one arm, with nine track address lines and Logical Address Interlock past cylinder 407 (the Diablo
   *Series 40* manual, 81603, section 4.2, fetched from Bitsavers). New makes a blank pack for either. Xerox's CopyDisk,
-  which goes on without the Ethernet when Swat is told to proceed, checks it all: it finds 203 or 406 cylinders, and
-  copies the diagnostics pack from drive 0 onto a blank in drive 1 with every sector alike
-  (`AltoDiagnosticsTests.CopyDiskWritesABlankPack`). One thing the documents leave open: at figure 7's 25 ms a turn, a
+  which goes on without the Ethernet when Swat is told to proceed, shows 203 or 406 cylinders, and copies the
+  diagnostics pack from drive 0 onto a blank in drive 1 with every sector alike, on a Model 44 with formatted, empty
+  sectors after the Model 31's to fill the pack (`AltoDiagnosticsTests.CopyDiskWritesABlankPack`). One thing the documents leave open: at figure 7's 25 ms a turn, a
   sector is 5,208 bit cells, too short for ROM0's write of one after the 86 µs that sheet 16's one-shot holds the word
   timing clear, and the drawings and the parts list give that one-shot the same parts for both drives. ContrAlto 2
   times both models as a Model 31, so it doesn't settle it. The sector here is 5,500 cells, a turn 26.4 ms. The fixed

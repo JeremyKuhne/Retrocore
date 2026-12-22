@@ -226,7 +226,7 @@ public class AltoDebugTargetTests
             Drives(second).Should().Be(DiabloModel.Model44);
 
             Action mixed = () => Drives(new() { ["disks"] = new JsonArray(pack31, pack44) });
-            mixed.Should().Throw<ArgumentException>().WithMessage("disks?0?:*Model 31*Model 44*");
+            mixed.Should().Throw<ArgumentException>().WithMessage("disks?1?:*Model 44*Model 31*");
             Action refused = () => Drives(new() { ["disks"] = new JsonArray(pack44), ["diabloModel"] = "31" });
             refused.Should().Throw<ArgumentException>().WithMessage("*Model 44*Model 31*");
             Action unknown = () => Drives(new() { ["diabloModel"] = "33" });
@@ -259,7 +259,7 @@ public class AltoDebugTargetTests
         {
             using AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["diabloModel"] = model });
             DiabloDrive drive = target.Machine.Disk.Drives[1];
-            drive.Info.Blanks.Select(blank => blank.Id).Should().Equal(model);
+            drive.Info.Blanks.Select(blank => blank.Id).Should().Equal(model, "a launch that names the model has its blanks alone");
             target.Requests["retro/media"](new()
             {
                 ["device"] = "disk",
@@ -273,7 +273,7 @@ public class AltoDebugTargetTests
             drive.Pack.Should().NotBeNull();
             drive.Media?.Changed.Should().BeFalse();
             File.ReadAllBytes(path).Should().HaveCount(bytes);
-            drive.Pack?.Words(DiabloPack.Index(100, 1, 3)).ToArray().Should().OnlyContain(word => word == 0);
+            drive.Pack?.ToImage().Should().Equal(new DiabloPack(target.Machine.Disk.Model).ToImage(), "every word is 0");
         }
         finally
         {

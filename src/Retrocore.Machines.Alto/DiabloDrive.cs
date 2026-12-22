@@ -19,8 +19,8 @@ namespace Retrocore.Machines.Alto;
 ///   seek past the drive's last cylinder is refused with Logical Address Interlock and the arm stays.
 ///  </para>
 ///  <para>
-///   A Model 44's packs share its arm, and it is File Ready only with the removable pack loaded. Its fixed pack is always
-///   in a real one; here it is an image like any other, and without one the drive isn't ready when it is selected.
+///   A Model 44's packs share its arm, and neither is File Ready without the removable one loaded. The fixed pack is
+///   always in a real one; here it is an image like any other, and without one the drive isn't ready when it is selected.
 ///  </para>
 ///  <para>
 ///   The pack's rotation, sector marks and bit cells are the controller's (<see cref="AltoDiskController"/>), as both
@@ -30,18 +30,15 @@ namespace Retrocore.Machines.Alto;
 public sealed partial class DiabloDrive
 {
     private readonly AltoDiskController _controller;
-    private readonly DiabloArm _arm;
 
     /// <summary>
     ///  Creates a drive on a controller.
     /// </summary>
     /// <param name="controller">The controller.</param>
     /// <param name="number">The drive's number, 0 or 1, as <c>KADR&lt;-</c> selects it.</param>
-    /// <param name="arm">The drive's arm.</param>
-    internal DiabloDrive(AltoDiskController controller, int number, DiabloArm arm)
+    internal DiabloDrive(AltoDiskController controller, int number)
     {
         _controller = controller;
-        _arm = arm;
         Number = number;
         Id = $"disk{number}";
     }
@@ -55,6 +52,8 @@ public sealed partial class DiabloDrive
     ///  The drive's model.
     /// </summary>
     public DiabloModel Model => _controller.Model;
+
+    private DiabloArm Arm => _controller.ArmOf(Number);
 
     /// <summary>
     ///  Whether this is a Model 44's fixed pack.
@@ -74,17 +73,17 @@ public sealed partial class DiabloDrive
     /// <summary>
     ///  Whether the drive is Ready to Seek, Read or Write: File Ready, and not seeking.
     /// </summary>
-    public bool ReadyToSeekReadWrite => Ready && !_arm.Seeking;
+    public bool ReadyToSeekReadWrite => Ready && !Arm.Seeking;
 
     /// <summary>
     ///  Whether a seek is under way.
     /// </summary>
-    public bool Seeking => Ready && _arm.Seeking;
+    public bool Seeking => Ready && Arm.Seeking;
 
     /// <summary>
     ///  The cylinder the arm is on, or moving to.
     /// </summary>
-    public int Cylinder => _arm.Cylinder;
+    public int Cylinder => Arm.Cylinder;
 
     /// <summary>
     ///  Moves the arm: to <paramref name="cylinder"/>, or to cylinder 0 for a restore.
@@ -100,5 +99,5 @@ public sealed partial class DiabloDrive
     ///  description (section 4.7) says a restore takes precedence over the track address; the circuit description is
     ///  followed.
     /// </returns>
-    public bool Seek(int cylinder, bool restore) => !Ready || _arm.Seek(cylinder, restore);
+    public bool Seek(int cylinder, bool restore) => !Ready || Arm.Seek(cylinder, restore);
 }

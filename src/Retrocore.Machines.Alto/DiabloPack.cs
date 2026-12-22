@@ -236,7 +236,7 @@ public sealed class DiabloPack : IMedium
     /// <summary>
     ///  The image's index of a sector.
     /// </summary>
-    /// <param name="cylinder">The cylinder, 0-202, or 0-405 on a Model 44 pack.</param>
+    /// <param name="cylinder">The cylinder, 0-202 on a Model 31 pack, 0-405 (as this checks) on a Model 44's.</param>
     /// <param name="head">The head, 0-1.</param>
     /// <param name="sector">The sector, 0-11.</param>
     /// <returns>The index, 0-4871, or 0-9743 on a Model 44 pack.</returns>

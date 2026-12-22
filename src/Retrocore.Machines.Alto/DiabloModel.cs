@@ -21,8 +21,8 @@ namespace Retrocore.Machines.Alto;
 ///   Error Wakeups", sheet 16) holds the word timing clear, so the data's last words would run past the next sector's
 ///   mark, where writing stops. The drawings and the board's parts list give that one-shot one value for both drives,
 ///   and it can't be much shorter, as the sector task needs up to about 70 µs. No document found says how the two fit,
-///   so <see cref="SectorBits"/> is made as long as a write needs with its delay after the data (about 5,430 cells), at
-///   26.4 ms a turn, and everything else is as documented.
+///   so <see cref="SectorBits"/> is 5,500, 26.4 ms a turn: a write also counts five words after the data, and needs about
+///   5,440 cells to end before the next mark. Everything else is as documented.
 ///  </para>
 /// </remarks>
 public sealed class DiabloModel

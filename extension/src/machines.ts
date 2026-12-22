@@ -1687,7 +1687,7 @@ export const machines: readonly Machine[] = [
     {
         id: "alto",
         label: "Xerox Alto II",
-        detail: "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and two Diablo drives",
+        detail: "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and Diablo disk drives",
         configuration: { machine: "alto" },
         diskFormats: ["dsk", "dsk44"],
         tapeFormats: [],

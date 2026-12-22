@@ -135,8 +135,8 @@ internal static class ProjectScaffold
         bool atRoot = relative == ".";
 
         // The workflow is build.yml in a new repository; beside the repository's own workflows, it has a name of its own.
-        // A target built on the user's own boot media, which a CI runner has not, builds its program alone there, and one
-        // that runs only on dumps of its ROMs is not played there.
+        // A target built on the user's own boot media, which a CI runner has not, builds its program alone there, and
+        // one that runs only on dumps of its ROMs is not played there.
         bool usersMedia = targets.Any(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true);
         bool usersRoms = targets.Any(target => target.Machine.NeedsDumps);
         string buildOptions = usersMedia || usersRoms ? " --allow-missing-media" : "";
@@ -268,10 +268,11 @@ internal static class ProjectScaffold
     // The README's paragraph on the targets whose machine runs only on dumps of its ROMs.
     private static string RomsText(IReadOnlyList<ScaffoldTarget> targets)
     {
-        string list = string.Join(", ", targets.Where(target => target.Machine.NeedsDumps).Select(target => $"`{target.Name}`"));
-        return $"\nThe SDK can't build the ROMs of these targets' machines: {list}. They build without them, but run, under the "
-            + "debugger or `retrocore test`, only with dumps in the folder the SDK's README names. These commands, and the "
-            + "workflow, which has no such dumps, give `--allow-missing-media`, which skips the play.\n";
+        IEnumerable<string> names = targets.Where(target => target.Machine.NeedsDumps).Select(target => $"`{target.Name}`");
+        return $"\nThe SDK can't build the ROMs of these targets' machines: {string.Join(", ", names)}. They build without "
+            + "them, but run, under the debugger or `retrocore test`, only with dumps of the ROMs: without them, "
+            + "`retrocore test` says where it looks. These commands, and the workflow, which has no such dumps, give "
+            + "`--allow-missing-media`, which skips the play.\n";
     }
 
     // The project's retrocore.json, written as the samples' are: one line per target.
@@ -305,8 +306,13 @@ internal static class ProjectScaffold
     private static string DefinesText(IEnumerable<KeyValuePair<string, long>> defines) =>
         "{ " + string.Join(", ", defines.Select(define => $"{Quote(define.Key)}: {define.Value}")) + " }";
 
-    private static string OptionsText(JsonObject options) =>
-        "{ " + string.Join(", ", options.Select(option => $"{Quote(option.Key)}: {option.Value?.ToJsonString() ?? "null"}")) + " }";
+    private static string OptionsText(JsonObject options)
+    {
+        IEnumerable<string> pairs =
+            options.Select(option => $"{Quote(option.Key)}: {option.Value?.ToJsonString() ?? "null"}");
+
+        return "{ " + string.Join(", ", pairs) + " }";
+    }
 
     private static string Quote(string text) => "\"" + JsonEncodedText.Encode(text, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).Value + "\"";
 

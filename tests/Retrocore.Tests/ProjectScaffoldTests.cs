@@ -42,8 +42,9 @@ public sealed class ProjectScaffoldTests
 
     /// <summary>
     ///  The templates ship beside the host: the 6502 template builds for the five starting machines, the 64 and the
-    ///  VIC-20, the Apple II under DOS 3.3 first and ProDOS as well; the 6809 template for the Color Computer under Color BASIC and Disk BASIC;
-    ///  the TMS 9900 template for the bare TI-99/4A; and the Z80 template for the TRS-80 under Level II, TRSDOS and CP/M, the Kaypro II and the SoftCard under CP/M.
+    ///  VIC-20, the Apple II under DOS 3.3 first and ProDOS as well; the 6809 template for the Color Computer under
+    ///  Color BASIC and Disk BASIC; the TMS 9900 template for the bare TI-99/4A; and the Z80 template for the TRS-80
+    ///  under Level II, TRSDOS and CP/M, the Kaypro II and the SoftCard under CP/M.
     /// </summary>
     [TestMethod]
     public void TheTemplatesShipBesideTheHost()
@@ -220,7 +221,8 @@ public sealed class ProjectScaffoldTests
         using StringWriter played = new();
         using StringWriter failures = new();
         string? missing = Ti99DebugTarget.MissingRoms([]);
-        TestCommand.Run(["--project", project, "--allow-missing-media"], played, failures).Should().Be(0, failures.ToString());
+        code = TestCommand.Run(["--project", project, "--allow-missing-media"], played, failures);
+        code.Should().Be(0, failures.ToString());
         played.ToString().ReplaceLineEndings("\n").Should().EndWith(
             missing is null ? "1 passed, 0 failed, 0 skipped.\n" : "0 passed, 0 failed, 1 skipped.\n");
     }
@@ -315,7 +317,9 @@ public sealed class ProjectScaffoldTests
             "The 6502 template's apple2 environment prodos does not build for apple2-ii; it builds for apple2-iie-enhanced, apple2-iie, apple2-iiplus.");
 
         Refusal("6502", "my game", "--output", other).Should().Contain("'my game' cannot name a project");
-        Refusal("pdp11", "game", "--output", other).Should().Contain("There is no template 'pdp11'; the templates are 6502, 6809, tms9900, z80.");
+        Refusal("pdp11", "game", "--output", other).Should().Contain(
+            "There is no template 'pdp11'; the templates are 6502, 6809, tms9900, z80.");
+
         Run(init: false, "6502").Code.Should().Be(2);
 
         // A folder where a repository file goes, or a file where one of its folders goes, is refused before anything

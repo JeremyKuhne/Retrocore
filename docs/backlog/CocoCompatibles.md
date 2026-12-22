@@ -39,16 +39,17 @@ ROM differences are bytes that differ from the nearest Tandy ROM at the same add
 | Dragon 64 | Dragon Data, 1983 | A Dragon 32 with 64 KB, a 6551 serial port and a second BASIC ROM for 64K mode | Two of 16 KB; the first is the 32's with fixes and serial code |
 | Tano Dragon 64 | Tano, 1983 | The Dragon 64 for the US, NTSC | The 64's but for 2 bytes at `$BFF0` |
 | Dragon 200 | Eurohard (Spain), 1985 | A Dragon 64 in another case | The Tano's |
-| Dragon 200-E | Eurohard, 1985 | A Dragon 200 with a Spanish keyboard and a character ROM with lowercase | BASIC 1.4, and a 4 KB character ROM |
-| CP 400 Color, Color II | Prológica (Brazil), 1983 and 1985 | The Color II's keyboard has four more keys | Color BASIC 1.1 (43 bytes differ) and Extended 1.1 (80) |
-| MX-1600 | Dynacom (Brazil), 1984 | Its own connectors | Color BASIC 1.2 (42) and Extended 1.1 (38) |
-| Color 64 | LZ / Novo Tempo (Brazil), 1983 | None found yet | Color BASIC 1.1 (22) and Extended 1.0 (50) |
-| CD-6809 | Codimex (Brazil), 1983 and 1984 | None found yet | Color BASIC 1.1 (44) and Extended 1.0 (80); its own Disk BASIC |
+| Dragon 200-E | Eurohard, 1985 | A Dragon 200 with a Spanish keyboard and a character ROM with lowercase and accents, on a board under the VDG | BASIC 1.4, and a 4 KB character ROM |
+| CP 400 Color, Color II | Prológica (Brazil), 1983 and 1985 | PAL-M video. The Color II has 64 KB and four more keys, PA1-PA3 and CTRL, with no function [10] | Color BASIC 1.1 (43 bytes differ) and Extended 1.1 (80) |
+| MX-1600 | Dynacom (Brazil), 1984 | PAL-M video, its own joystick and serial connectors [10] | Color BASIC 1.2 (42) and Extended 1.1 (38) |
+| Color 64 | LZ / Novo Tempo (Brazil), 1983 | Monitor output, with a TV modulator as an extra; otherwise none in its manual [10] | Color BASIC 1.1 (22) and Extended 1.0 (50) |
+| CD-6809 | Codimex (Brazil), 1983 and 1984 | PAL-M video, and a numeric keypad wired across the same keys [10] | Color BASIC 1.1 (44) and Extended 1.0 (80); its own Disk BASIC |
 | Micro-SEP 1600 | ILCE / SEP (Mexico), 1987 | A 32 KB ROM | Color BASIC 1.2 (28), Extended 1.1 (439), and a Spanish BASIC (`BASICO CINVESTAV-IPN 1.0`) at `$F000-$FEFF`; `$C000-$EFFF` is blank |
 | Micro-SEP Model 3 | ILCE / SEP, 1987 | A CoCo 3, with a GIME | The CoCo 3's 32 KB ROM with 223 bytes changed |
 
-Years, makers and the ROM sets are MAME 0.289's `-listxml`. The Color II's keys, the MX-1600's connectors and the
-200-E's character ROM are from web search summaries of secondary pages, to be confirmed in phase 0.
+Years, makers and the ROM sets are MAME 0.289's `-listxml`. The schematics of the CP 400 and CD-6809 [10] show the
+CoCo's keyboard matrix. PAL-M has NTSC's 525 lines and about 60 fields a second and differs in color coding, so the
+PAL-M machines should keep the CoCo's clock and field. The Color 64's manual does not name its video standard.
 
 ### Not in this plan
 
@@ -97,6 +98,11 @@ writes commands at `$FF48` and the latch at `$FF40`. SuperDOS E6, in the TOSEC s
 keeps the chip's registers at `$FF40-$FF43` and its latch at `$FF44`. Cumana's controller drawing is in hand [8]; its
 ROM is not yet looked at.
 
+**The 200-E's characters.** An article that traced the board from photographs [11] says that the VDG's data bits 0-6 are
+the ROM's address bits 0-6, its INT/EXT line is bit 7, and a counter of the character's 12 rows bits 8-11; semigraphics
+and graphics still come from the VDG. The ROM's dump has that layout: with bit 7 clear codes 0 to 31 are lowercase and
+accented letters, and with it set they are the VDG's inverse capitals.
+
 **Media.** Tapes are `.cas`, as the CoCo's; that the two machines read each other's blocks is to be tested. Disks are
 `.vdk`: the eight in the TOSEC set [6] have a header of 12 bytes and a name (`dk`, the header's length, versions, tracks
 and sides), then 40 tracks of 18 256-byte sectors. Cartridges are `.dgn`, with a 16-byte header, or bare ROM images.
@@ -110,7 +116,7 @@ and sides), then 40 tracks of 18 256-byte sectors. Cartridges are `.dgn`, with a
 2. **Two names in a launch.** The Dragons are `"machine": "dragon"` with `model` `dragon32`, `dragon64` (the default),
    `tano64`, `dragon200` and `dragon200e`: they have their own BASIC, disks and software. The Brazilian and Mexican
    machines are more models of `"machine": "coco"`, as they run the CoCo's software, disks and paks.
-3. **The Dragon first.** It has the most software and the only documentation in hand. The Brazilian machines follow the
+3. **The Dragon first.** It has the most software and the fullest documentation. The Brazilian machines follow the
    groundwork at any point, as they depend on nothing else.
 4. **The CoCo keeps its speed.** The bus and video are hot paths, and the bundled Desktop profile includes the CoCo 2 at
    its prompt. Board choices are read from fields set at construction, never through an interface, and phase 1 measures
@@ -142,7 +148,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 5. BASIC | `DragonBasicDialect`, tokenizing as the ROM does; the BASIC thread, breakpoints and variables | Typed lines are stored as the library tokenizes them, and a program steps |
 | 6. Brazilian and Mexican machines | CP 400, MX-1600, Color 64 and CD-6809 as `coco` models, with Prológica's and Codimex's disk ROMs, then the Micro-SEP 1600's 32 KB ROM and the Model 3 as a CoCo 3 | Each boots, loads a CoCo tape and disk, and matches MAME's screens |
 | 7. ROM sources | The Brazilian and Mexican conditions, the 1600's Spanish BASIC and the Codimex and Prológica disk ROMs; then the Dragon 32's BASIC, the 64's two, DragonDOS, and the 200-E's | Each builds to its dump's bytes, and launches and tests fall back to the build |
-| 8. Dragon 200-E | Its character ROM and Spanish keyboard | Its lowercase and accents show as in MAME |
+| 8. Dragon 200-E | Its character ROM ([layout](#the-dragon)) and Spanish keyboard | Its lowercase and accents show as in MAME |
 
 After these, if wanted: OS-9 for the Dragon 64 (the disks are in hand [9]) and FLEX (none found), the Dragon
 Professional, the sound and speech cartridges MAME lists, and the SDK's `dragon` target header.
@@ -152,16 +158,16 @@ Professional, the sound and speech cartridges MAME lists, and the SDK's `dragon`
 1. Whether the Dragon 32 was built with the 14.32 MHz crystal of its drawing or the 64's 14.218 MHz, which MAME uses for
    both.
 2. What a PAL Dragon shows for the 256-dot two-color modes that make artifact colors on NTSC.
-3. How the 200-E's character ROM is selected, and its keyboard's matrix.
-4. The video standard and keyboard of each Brazilian machine. MAME runs them at NTSC rates; a search summary says the
-   CP 400 is PAL-M, whose field is the NTSC one in all but color coding.
-5. How the Micro-SEP 1600's ROM at `$F000-$FEFF`, which its lower half jumps to, shares `$C000-$FEFF` with a cartridge
+3. The 200-E's keyboard matrix.
+4. How a PAL-M set shows the 256-dot two-color modes, whose artifact colors depend on NTSC's.
+5. The Color 64's video standard, which its manual does not name.
+6. How the Micro-SEP 1600's ROM at `$F000-$FEFF`, which its lower half jumps to, shares `$C000-$FEFF` with a cartridge
    such as the disk controller.
 
 ## Documents and dumps
 
-In the plans repository's `RetroCore/assets`, each folder with a `README.txt` of sources and digests. The text beside a
-scan is OCR, to be checked against it.
+In the plans repository's `RetroCore/assets`, each folder with a `README.txt` of sources; `SHA256SUMS` has the digests.
+The text beside a scan is OCR, to be checked against it.
 
 1. `docs/dragon/inside-the-dragon-1983`: Smeed and Sommerville, *Inside the Dragon* (Addison-Wesley, 1983): input and
    output (chapter 8), the chips' data sheets (appendixes 1-4), the Dragon 64 (5), the PIAs, tokens and ROM entry points
@@ -176,6 +182,9 @@ scan is OCR, to be checked against it.
 8. `docs/dragon/schematics`: Dragon Data's drawings of the Dragon 32 (SA2120, 1982) and 64 (CD 41505, 1983) boards, and
    the DragonDOS and Cumana controllers.
 9. `dragon-os9`: OS-9 Level One 1.2 for the Dragon 64, and its user guide. Proprietary, never shipped.
+10. `docs/coco-clones`: the CP 400's technical manual and schematic, the Color II's, MX-1600's, CD-6809's and Color 64's
+    manuals, and the CD-6809's schematics, from datassette.org. In Portuguese.
+11. go4retro, [Expanding the MC6847: Deciphering the Interface, Part 2](https://www.go4retro.com/2024/11/), 2024.
 
-Still to find: schematics of the Tano and 200-E, and any manual or schematic for the Brazilian and Mexican machines. The
-[Dragon Archive](https://archive.worldofdragon.org/) is where 8, 9 and the DragonDOS manual came from.
+Still to find: schematics of the Tano, 200-E, MX-1600 and Color 64, and any manual or schematic for the Micro-SEP
+machines. The [Dragon Archive](https://archive.worldofdragon.org/) is where 8, 9 and the DragonDOS manual came from.

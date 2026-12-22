@@ -298,12 +298,20 @@ internal static class KeyMap
             [Key.Tab] = 9
         },
 
-        // The Macintosh's keyboard types through its keys (MacKeyboard); it has no Escape, and arrow keys only on
-        // the Plus's.
+        // The Macintosh's keyboard types through its keys (MacKeyboard); it has arrow keys only on the Plus's and the
+        // Macintosh SE's, and Escape on the SE's.
         ["mac128k"] = s_macintosh,
         ["mac512k"] = s_macintosh,
         ["macplus"] = new(s_macintosh)
         {
+            [Key.Left] = 28,
+            [Key.Right] = 29,
+            [Key.Up] = 30,
+            [Key.Down] = 31
+        },
+        ["macse"] = new(s_macintosh)
+        {
+            [Key.Escape] = 27,
             [Key.Left] = 28,
             [Key.Right] = 29,
             [Key.Up] = 30,
@@ -391,8 +399,9 @@ internal static class KeyMap
         // comes as text; only Ctrl alone makes a control letter, as the display panel has it.
         if ((modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == KeyModifiers.Control && key is >= Key.A and <= Key.Z)
         {
-            // The Macintosh has a Command key and no Control: Command with the letter.
-            return key - Key.A + (machine is "mac128k" or "mac512k" or "macplus" ? MacKeyboard.CommandA : 1);
+            // The Macintosh's shortcuts are Command's, so Ctrl is Command with the letter; the SE's Control isn't
+            // mapped yet.
+            return key - Key.A + (machine is "mac128k" or "mac512k" or "macplus" or "macse" ? MacKeyboard.CommandA : 1);
         }
 
         return s_maps.TryGetValue(machine, out Dictionary<Key, int>? map) && map.TryGetValue(key, out int code) ? code : null;

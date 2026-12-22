@@ -125,6 +125,11 @@ internal static class DebugMachines
     internal const string MacPlus = "macplus";
 
     /// <summary>
+    ///  The Macintosh SE, with one or two 800K internal floppy drives, the Apple Desktop Bus and SCSI hard disks.
+    /// </summary>
+    internal const string MacSE = "macse";
+
+    /// <summary>
     ///  The ColecoVision, with a cartridge; the launch's <c>video</c> chooses NTSC or PAL.
     /// </summary>
     internal const string ColecoVision = "colecovision";
@@ -179,6 +184,7 @@ internal static class DebugMachines
         Mac128K => Mac128K,
         Mac512K => Mac512K,
         MacPlus => MacPlus,
+        MacSE => MacSE,
         ColecoVision => ColecoVision,
         Adam => Adam,
         Alto => Alto,
@@ -188,6 +194,6 @@ internal static class DebugMachines
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple2gs}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
                 + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
-                + $"\"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{ColecoVision}\", \"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
+                + $"\"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{MacSE}\", \"{ColecoVision}\", \"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
     };
 }

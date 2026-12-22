@@ -101,6 +101,10 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_macPlusDrive = new("externalDrive", "External drive",
         [new("None", Value: false), new("800K", Value: true, "The Macintosh 800K External Drive")], Default: false);
 
+    private static readonly MachineChoice s_macSEDrive = new("upperDrive", "Second internal drive",
+        [new("None", Value: false), new("800K", Value: true, "Above the first, where a hard disk could be fitted")],
+        Default: false);
+
     private static readonly MachineChoice s_macPlusRam = new("ramKilobytes", "Memory",
         [new("1 MB", 1024), new("2 MB", 2048), new("2.5 MB", 2560), new("4 MB", 4096)], 1024);
 
@@ -566,6 +570,9 @@ internal static class MachineCatalog
         new("macplus", "Macintosh Plus",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, a mouse, an 800K floppy drive and SCSI hard disks",
             Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macSound]),
+        new("macse", "Macintosh SE",
+            "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, ADB, 800K floppy drives and SCSI hard disks",
+            Options(("machine", "macse")), [s_macPlusRam, s_macSEDrive, s_macPlusDrive, s_macSound]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
@@ -642,6 +649,7 @@ internal static class MachineCatalog
         ["mac512k"] = new(s_macDisks, [], [], []),
         ["mac512ke"] = new(s_macDisks, [], [], []),
         ["macplus"] = new(s_macDisks, [], [], []),
+        ["macse"] = new(s_macDisks, [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk"], [], [], []),
@@ -1036,10 +1044,12 @@ internal static class MachineCatalog
     {
         JsonObject changed = (JsonObject)configuration.DeepClone();
 
-        // A Macintosh's external drive takes its disk with it.
-        if (choice.Option == "externalDrive" && value is false && changed["disks"] is JsonArray { Count: 2 } disks)
+        // A Macintosh's external or upper drive takes its disk with it.
+        if (value is false && changed["disks"] is JsonArray disks)
         {
-            disks.RemoveAt(1);
+            if (choice.Option == "externalDrive" && disks.Count == 2) { disks.RemoveAt(1); }
+            else if (choice.Option == "externalDrive" && disks.Count == 3) { disks[1] = null; }
+            else if (choice.Option == "upperDrive" && disks.Count == 3) { disks.RemoveAt(2); }
         }
 
         if (Equals(value, Implied(choice, changed)))
@@ -1095,13 +1105,14 @@ internal static class MachineCatalog
     /// <param name="configuration">The launch configuration; what it gives the setting itself doesn't matter.</param>
     /// <returns>
     ///  The setting's default, except that disks given bring their disk controller, a Macintosh's second disk its
-    ///  external drive, an Atari cartridge takes BASIC's place, and an executable leaves an XL's or XE's built-in BASIC
+    ///  external drive and its third the upper one, an Atari cartridge takes BASIC's place, and an executable leaves an XL's or XE's built-in BASIC
     ///  off.
     /// </returns>
     internal static object Implied(MachineChoice choice, JsonObject configuration)
     {
         if (choice.Option == "diskController" && StartsWithDisks(configuration)) { return true; }
-        if (choice.Option == "externalDrive" && NamesSecondDisk(configuration)) { return true; }
+        if (choice.Option == "externalDrive" && NamesDisks(configuration, 2)) { return true; }
+        if (choice.Option == "upperDrive" && NamesDisks(configuration, 3)) { return true; }
 
         bool basicOff = choice.Option == "basicCartridge"
             && (Text(configuration["cartridge"]) is not null
@@ -1110,8 +1121,10 @@ internal static class MachineCatalog
         return basicOff ? "none" : choice.Default;
     }
 
-    // A Macintosh's second entry in disks plugs its external drive in.
-    private static bool NamesSecondDisk(JsonObject configuration) => configuration["disks"] is JsonArray { Count: 2 };
+    // A Macintosh's second entry in disks plugs its external drive in, and the Macintosh SE's third puts in its upper
+    // internal one.
+    private static bool NamesDisks(JsonObject configuration, int count) =>
+        configuration["disks"] is JsonArray disks && disks.Count >= count;
 
     // A JSON value as the catalog's values are: a string, a whole number or a bool.
     private static object? Plain(JsonValue value)

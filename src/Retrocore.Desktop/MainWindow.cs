@@ -889,7 +889,7 @@ internal sealed class MainWindow : Window
                 Reset("Ctrl-Reset", "Control-Reset (Ctrl+F12 or Ctrl+Break; hold Open Apple to reboot)");
                 break;
             case "lisa":
-            case "mac128k" or "mac512k" or "macplus":
+            case "mac128k" or "mac512k" or "macplus" or "macse":
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "colecovision":
@@ -1006,6 +1006,7 @@ internal sealed class MainWindow : Window
                 "apple2gs" => "Left/Right Alt: Open Apple/Option · Alt with Ctrl+F12: reboot · Ctrl+F12: Control-Reset",
                 "lisa" => "Ctrl+F12: Reset",
                 "mac128k" or "mac512k" or "macplus" => "Ctrl+Letter: Command-Letter · Ctrl+F12: Reset",
+                "macse" => "Ctrl+Letter: Command-Letter · Esc: ESC · Ctrl+F12: Reset",
                 "alto" => "Mouse: left/middle/right = red/yellow/blue · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
                 "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
                 "ti99-4a" => "F1–F9: FCTN 1–9 · Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle",

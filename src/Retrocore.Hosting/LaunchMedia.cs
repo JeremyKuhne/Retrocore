@@ -9,9 +9,9 @@ using Retrocore.Machines.Macintosh;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The media a launch reads before restoring saved state: the Lisa's floppy and ProFile, the Macintosh Plus's places
-///  for hard disks, and the Apple II's and Apple IIgs's Retrocore Block Controller, whose card the launch installs with
-///  its block <c>diskImage</c> or empty.
+///  The media a launch reads before restoring saved state: the Lisa's floppy and ProFile, the Macintosh Plus's and SE's
+///  places for hard disks, and the Apple II's and Apple IIgs's Retrocore Block Controller, whose card the launch
+///  installs with its block <c>diskImage</c> or empty.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -37,9 +37,9 @@ internal static class LaunchMedia
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="saved">The saved machine, or null; a node that is not one gives nothing.</param>
     /// <returns>
-    ///  The configuration, or a copy with saved Lisa drives, as many <c>hardDisks</c> as a Macintosh Plus had, CoCo and Coleco cartridges, or the saved slot 7 block
-    ///  image in place of the launch's own, so a superseded launch image need not be read. Cartridge slots are ROM-only;
-    ///  split-file launches stay their own.
+    ///  The configuration, or a copy with saved Lisa drives, as many <c>hardDisks</c> as a Macintosh Plus or SE had,
+    ///  CoCo and Coleco cartridges, or the saved slot 7 block image in place of the launch's own, so a superseded
+    ///  launch image need not be read. Cartridge slots are ROM-only; split-file launches stay their own.
     /// </returns>
     internal static JsonObject WithSaved(JsonObject configuration, JsonNode? saved)
     {
@@ -74,7 +74,11 @@ internal static class LaunchMedia
             return configuration;
         }
 
-        if (Text(configuration, "machine") == DebugMachines.MacPlus) { return HardDiskPlaces(configuration, media); }
+        if (Text(configuration, "machine") is DebugMachines.MacPlus or DebugMachines.MacSE)
+        {
+            return HardDiskPlaces(configuration, media);
+        }
+
         JsonObject moved = Cartridges(configuration, media);
         bool iigs = Text(configuration, "machine") == DebugMachines.Apple2gs;
         if (media[BlockController] is not JsonObject slot
@@ -109,7 +113,8 @@ internal static class LaunchMedia
         return moved;
     }
 
-    // Gives a Macintosh Plus the places on its SCSI port that its saved media go in, those the launch doesn't have empty.
+    // Gives a Macintosh Plus or SE the places on its SCSI port that its saved media go in, those the launch doesn't
+    // have empty.
     private static JsonObject HardDiskPlaces(JsonObject configuration, JsonObject media)
     {
         JsonArray? given = configuration["hardDisks"] as JsonArray;

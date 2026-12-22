@@ -8,11 +8,15 @@
 ;; the track is written again. It then reads every sector's data field, each once. A rewrite starts just after sector
 ;; 15, to put sector 0 back where it was. Capping the rewrites keeps the track from creeping round the disk, which
 ;; could move a bad spot out of a gap and into a sector.
+;;
+;; Releases before 1.30 don't cap the rewrites. NSYNC shrinks by two while it is over <GOODSYNC>, and once more by two
+;; after track 0 is good.
 ;; In: TRK = the track, NSYNC = the gap's self-sync nibbles, the head on the track, the sector image encoded
-;; Out: carry = set if the disk is write-protected, the track won't verify, or NSYNC fell below <DCB_MINSYNC>,
+;; Out: carry = set if the disk is write-protected, the track won't verify, or NSYNC fell below the least there can be,
 ;;   NSYNC = the gap that fit
 ;; Uses: A, X, Y, NSECT, RETRYCNT, TRKRETRY, FOUND
 WT16:
+    .if VERSION >= 130
     lda a:DCB_TRKRETRY
     sta TRKRETRY
 
@@ -22,6 +26,12 @@ WTRETRY:
     lda #$00
     sta NSECT
     jmp WSECT0
+    .else
+    lda #$00
+    sta NSECT
+    ldy #128
+    bne WSECT0
+    .endif
 
 ;; Writes the next sector, with a gap of NSYNC self-sync nibbles.
 WSECT:
@@ -43,7 +53,11 @@ WSECT0_020:
     bcc WSECT
     ldy #16-$01                         ; verify: sixteen sectors to find
     sty NSECT
+    .if VERSION >= 130
     lda a:DCB_SECTRETRY
+    .else
+    lda #MAXSECTRETRY
+    .endif
     sta RETRYCNT
 
 ;; Marks every sector not found yet: <FOUND> gets the retry count, which is positive.
@@ -51,19 +65,31 @@ CLRFOUND:
     sta a:FOUND,y
     dey
     bpl CLRFOUND
+    .if VERSION >= 130
     lda NSYNC
     sec
     sbc #$05                            ; two nibbles have passed, and five are left for the read to sync
     tay
+    .else
+    ldy NSYNC
+    .endif
 
-;; Waits 40 cycles for each self-sync nibble of the gap after sector 15, so that a gap too small to be found shows.
+;; Waits 40 cycles, or 50 before 1.30, for each self-sync nibble of the gap after sector 15, so that a gap too small to
+;; be found shows.
 S0DELAY:
     jsr WEXIT2
     jsr WEXIT2
+    .if VERSION >= 130
     pha
     pla
     nop
     nop
+    .else
+    jsr WEXIT2
+    pha
+    pla
+    nop
+    .endif
     dey
     bne S0DELAY
     ldx #$60
@@ -71,9 +97,18 @@ S0DELAY:
     bcs REWRITE
     lda SECT
     beq VDATA                           ; sector 0 came first
+    .if VERSION >= 130
     dec NSYNC                           ; the gaps are too large: shrink them
     lda NSYNC
     cmp a:DCB_MINSYNC
+    .else
+    lda #GOODSYNC                       ; the gaps are too large: shrink them, by 2 while over GOODSYNC
+    cmp NSYNC
+    lda NSYNC
+    sbc #$01
+    sta NSYNC
+    cmp #MINSYNC
+    .endif
     bcs REWRITE
     sec                                 ; too small: the drive is too fast
     rts
@@ -88,6 +123,7 @@ VSECT:
 VDATA:
     ldx #$60
     jsr READ16
+.if VERSION >= 130
     bcs VERR1
     ldy SECT
     lda a:FOUND,y
@@ -147,3 +183,57 @@ VFYDELAY:
     dex
     bne VFYDELAY
     jmp WTRETRY
+.else
+    bcc VFOUND
+
+;; Counts a failed read: retries while reads are left, then rewrites the track.
+VERR1:
+    dec RETRYCNT
+    bne VSECT
+
+;; Finds sector 15 and reads it, to rewrite the track starting just after it.
+REWRITE:
+    ldx #$60
+    jsr RDADR16
+    bcs NOTS15
+    lda SECT
+    cmp #15
+    bne NOTS15
+    ldx #$60
+    jsr READ16
+    bcs NOTS15
+    jmp WT16
+NOTS15:
+    dec RETRYCNT
+    bne REWRITE
+    sec                                 ; sector 15 wasn't found
+
+;; Returns; also 12 cycles of delay when called.
+WEXIT2:
+    rts
+
+;; Marks the sector found, and reads on until all sixteen are. After track 0 it shrinks the gap by two, unless it is
+;; under <GOODSYNC>.
+;; Out: carry = clear
+VFOUND:
+    ldy SECT
+    lda a:FOUND,y
+    bmi VERR1                           ; found already
+    lda #$FF
+    sta a:FOUND,y
+    dec NSECT
+    bpl VSECT
+    lda TRK
+    bne WEXIT1
+    lda NSYNC
+    cmp #GOODSYNC
+    bcc WEXIT2
+    dec NSYNC
+    dec NSYNC
+
+;; Returns: the track is good.
+;; Out: carry = clear
+WEXIT1:
+    clc
+    rts
+.endif

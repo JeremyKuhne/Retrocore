@@ -1,4 +1,4 @@
-;; SOS .FMTD1 DRIVER 1.30: THE DISK /// FORMATTER
+;; SOS .FMTD1 DRIVER 1.30, 1.10 AND 1.00: THE DISK /// FORMATTER
 ;;
 ;; Formats a disk in one of the Disk /// drives, .D1-.D4, through four devices, .FMTD1-.FMTD4, one DIB each. A
 ;; program asks for a format with D_CONTROL code $FE, the control list holding the address of a 256-byte sector
@@ -14,20 +14,43 @@
 ;; - D_STATUS $FE answers $FFFF: the driver has no preference for where the volume's bitmap starts.
 ;; - D_INIT does nothing; D_READ, D_WRITE, D_OPEN and D_CLOSE return XBADOP.
 ;;
-;; The DIBs have device type $11, subtype $01, release 1.30, 280 blocks, and no configuration block. The first DIB is
-;; page-aligned and comes first; the other three come last. After the first DIB, four bytes set the formatter's limits
-;; (<DCB_MINSYNC>). The comment record "(C) Apple Computer, 1983.  Disk /// Formatter Driver." leads the source.
+;; The DIBs have device type <DEVTYPE>, subtype $01, version <RELEASE>, 280 blocks, and no configuration block. The
+;; first DIB is page-aligned and comes first; the other three come last. After the first DIB, four bytes set the
+;; formatter's limits (<DCB_MINSYNC>). The comment record "(C) Apple Computer, 1983.  Disk /// Formatter Driver." leads the source.
+;;
+;; One source builds three releases of the driver. By default it builds 1.30, from the System Utilities disk. With
+;; <VERSION> set to 110 it builds 1.10, from SOS 1.1's System Utilities, and with 100, 1.00, from SOS 1.0's. Those two
+;; are the same code: 1.00 has another <DEVTYPE>, and marks .FMTD3 and .FMTD4 inactive. They differ from 1.30 in these
+;; ways:
+;;
+;; - They have no comment record and no limits after the first DIB; the limits are in the code (<MAXSECTRETRY>).
+;; - They run with either of two boot ROMs, which have the disk routines at different addresses: <FMTSTARTUP> finds out
+;;   which one the machine has, and fails with XDEVSPEC for any other. 1.30 calls the later ROM's directly.
+;; - They start with gaps of 40 self-sync nibbles and shrink them by two at a time down to 16. They don't check the
+;;   gaps against a drive that is too slow or too fast, and return XIOERR in their place.
+;; - <WT16> rewrites a track that won't verify until it does, or until sector 15 can't be found.
+;; - A control request 0 returns XCTLCODE.
 ;;
 ;; Labels follow Apple's listing, "Apple /// Disk /// Floppy Disk Formatter Driver 1.30 Source Code Listing", and the
 ;; comments are our own. Labels inside routines are named after the routine (<FMTCTRL_020>). The listing's source
 ;; files are included in its order: FmtData.asm, FmtRead.asm, FmtWrAddr.asm, FmtFormat.asm and FmtWTrack.asm.
 ;;
-;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .FMTD1 1.30.
+;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .FMTD1 1.30, 1.10 and
+;; 1.00.
 
 .cpu Mos6502
 
-;; The device type: a formatter.
+;; Picks the release: 130, the default, 110 or 100.
+.ifndef VERSION
+VERSION = 130
+.endif
+
+;; The device type: a formatter. Release 1.00 has $E0.
+.if VERSION >= 110
 DEVTYPE = $11
+.else
+DEVTYPE = $E0
+.endif
 
 ;; The subtype: for the Disk ///.
 SUBTYPE = $01
@@ -35,12 +58,19 @@ SUBTYPE = $01
 ;; The manufacturer: Apple.
 APPLE = $01
 
-;; The driver's release, 1.30.
+;; The driver's release as SOS reports it, in BCD: $1300 for 1.30, $1100 for 1.10, $1000 for 1.00.
+.if VERSION >= 130
 RELEASE = $1300
+.elseif VERSION >= 110
+RELEASE = $1100
+.else
+RELEASE = $1000
+.endif
 
 ;; The blocks on a formatted disk.
 DEVBLKS = 280
 
+.if VERSION >= 130
 ;; The times <WT16> rewrites a track that won't verify before giving up.
 MAXTRKRETRY = 3
 
@@ -61,6 +91,19 @@ MINSYNC = GOODSYNC-DELTAF
 
 ;; The most self-sync nibbles in a gap: this many or more means the drive is too slow.
 MAXSYNC = GOODSYNC+DELTAS
+.else
+;; The address fields read while looking for a sector, and the reads that can fail in a track's verify.
+MAXSECTRETRY = 48
+
+;; The self-sync nibbles <WT16> starts with in the gaps between sectors, and shrinks.
+FIRSTSYNC = 40
+
+;; The gap down to which <WT16> shrinks by two nibbles at a time, and by one below it.
+GOODSYNC = 16
+
+;; The fewest self-sync nibbles in a gap: with fewer, the format gives up.
+MINSYNC = 5
+.endif
 
 ;; Performs an N-way branch on a switch index, through a table of addresses less one.
 ;;
@@ -120,6 +163,7 @@ CSLIST = SOSINT+$03                     ;; status/control: the list's address, w
 ; The comment record and the first DIB.
 ; ---------------------------------------------------------------------------------------------------------------------
 
+.if VERSION >= 130
 ;; The comment record SOS.DRIVER keeps apart from the code: $FFFF, the text's length, the text.
 DRIVER_COMMENT:
     .word $FFFF
@@ -128,6 +172,7 @@ DRIVER_COMMENT:
     .byte "Disk /// Formatter Driver."
 DRIVER_COMMENT_END:
     .logicalorg * - (DRIVER_COMMENT_END - DRIVER_COMMENT)
+.endif
 
 ;; .FMTD1's device information block, first so that the driver is page-aligned.
 DIBD1:
@@ -145,6 +190,7 @@ DIBD1:
     .word RELEASE
     .word $00                           ; no configuration block
 
+.if VERSION >= 130
 ;; The fewest self-sync nibbles in a gap before the drive is too fast (<MINSYNC>).
 DCB_MINSYNC:
     .byte MINSYNC
@@ -160,6 +206,7 @@ DCB_TRKRETRY:
 ;; The address fields read while looking for a sector (<MAXSECTRETRY>).
 DCB_SECTRETRY:
     .byte MAXSECTRETRY
+.endif
 
     .include "FmtData.asm"
     .include "FmtRead.asm"
@@ -194,18 +241,22 @@ REQSTSW:
     .word BADREQ-1                      ; 7: close
     .word FMTINIT-1                     ; 8: initialize
 
-;; Answers a control request: code 0 (reset) does nothing, and code $FE formats the unit's drive.
+;; Answers a control request: code 0 (reset) does nothing (before 1.30 it is an error), and code $FE formats the unit's
+;; drive.
 ;; In: CTLSTAT = the control code, UNITNUM = the unit, CSLIST = the address of the 256-byte sector image
 ;; Errors: XCTLCODE = another code, XWPROT = write-protected, XIOERR = the disk won't format,
-;;   XDEVSPEC+3 = the drive is too slow, XDEVSPEC+4 = the drive is too fast
+;;   XDEVSPEC+3 = the drive is too slow, XDEVSPEC+4 = the drive is too fast (1.30), XDEVSPEC = an unknown boot ROM
+;;   (before 1.30)
 ;; Uses: A, X, Y
 ;; See: <DSKFORM>
 FMTCTRL:
     lda CTLSTAT
+    .if VERSION >= 130
     cmp #$00
     bne FMTCTRL_005
     rts                                 ; reset: nothing to do
 FMTCTRL_005:
+    .endif
     cmp #$FE
     beq FMTCTRL_020
     lda #XCTLCODE
@@ -233,14 +284,18 @@ FMTCTRL_030:
     lda #XWPROT
     jsr SYSERR
 FMTCTRL_040:
+    .if VERSION >= 130
     cmp #$01
     bne FMTCTRL_050
+    .endif
     lda #XIOERR
     jsr SYSERR
+    .if VERSION >= 130
 FMTCTRL_050:
     clc
     adc #XDEVSPEC                       ; 3, too slow, or 4, too fast
     jsr SYSERR
+    .endif
 
 ;; Fails a control request: the drive is invalid. Nothing branches here.
 BADDRIVE:
@@ -297,7 +352,11 @@ DIBD3:
     .word FMTMAIN
     .byte 6
     .byte ".FMTD3         "
+    .if VERSION >= 110
     .byte $80                           ; active
+    .else
+    .byte $00                           ; not active
+    .endif
     .byte $00, $02                      ; slot and unit
     .byte DEVTYPE
     .byte SUBTYPE
@@ -313,7 +372,11 @@ DIBD4:
     .word FMTMAIN
     .byte 6
     .byte ".FMTD4         "
+    .if VERSION >= 110
     .byte $80                           ; active
+    .else
+    .byte $00                           ; not active
+    .endif
     .byte $00, $03                      ; slot and unit
     .byte DEVTYPE
     .byte SUBTYPE

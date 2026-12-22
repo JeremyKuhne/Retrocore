@@ -1,7 +1,7 @@
 # Backlog: SOS sources
 
 The SDK has sources for the kernels of SOS 1.3 and of SOS 1.1 of early 1982, the bootstrap loader, SOS 1.3's
-drivers and most of SOS 1.1's, each byte-identical to Apple's disks, and the debugger maps them where SOS loads them.
+drivers and SOS 1.1's, each byte-identical to Apple's disks, and the debugger maps them where SOS loads them.
 [Sos.md](../Sos.md) describes them. What is left:
 
 - **SOS 1.1's earlier kernel**, of 4 September 1981 (Business BASIC 1.1), as a build of the same source. It differs from
@@ -13,8 +13,6 @@ drivers and most of SOS 1.1's, each byte-identical to Apple's disks, and the deb
   | --- | --- | --- | --- |
   | `.CONSOLE` | 1.00 | 3,988 | SOS 1.0 System Utilities, Business BASIC 1.0 |
   | `.GRAFIX` | 1.00 | 3,958 | Business BASIC 1.0 |
-  | `.FMTD1` | 1.10 and 1.00 | 1,188 | SOS 1.1 and 1.0 System Utilities |
-  | `.SILENTYPE` | 1.00 | 3,676 | Business BASIC 1.0 |
 
 - **The `.PROFILE` driver 1.00** by MicroMagic and Quark, 2,210 bytes, on another Business BASIC disk
   (`Apple3BusBasic.dsk`). It isn't Apple's.

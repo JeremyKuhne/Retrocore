@@ -144,7 +144,7 @@ internal sealed class SosDriverModules
     {
         string text = File.ReadAllText(root);
         string path = root;
-        if (folder is "Console" or "Rs232" or "Printer" or "Grafix")
+        if (folder is "Console" or "Rs232" or "Printer" or "Grafix" or "Silentype" or "Fmtd1")
         {
             int version = ((release >> 12) * 100) + (((release >> 8) & 0x0F) * 10) + ((release >> 4) & 0x0F);
             path = Path.Join(Path.GetDirectoryName(root), $"_{folder}{version}.asm");

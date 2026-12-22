@@ -1,4 +1,4 @@
-;; SOS .SILENTYPE DRIVER, RELEASE $1040
+;; SOS .SILENTYPE DRIVER 1.04 AND 1.00
 ;;
 ;; The Apple III's driver for Apple's Silentype, a thermal printer with a head of seven heating elements. The printer
 ;; has no controller of its own on the Apple III: the driver runs the mechanism. It builds each character from its own
@@ -27,8 +27,8 @@
 ;;
 ;; Commands are the command character (<CMDCHAR>, Escape at first), a letter, and for some an argument byte:
 ;;
-;; - less-than and greater-than print in both directions or left to right only, `E` and `e` turn auto line feed on and off, and `C`
-;;   and `c` truncate long lines or wrap them.
+;; - less-than and greater-than print in both directions or left to right only, `E` and `e` turn auto line feed on and
+;;   off, and `C` and `c` truncate long lines or wrap them.
 ;; - `J` n and `K` n set the left and right margins to n character cells; `.` n sets the dots between characters, `^` n
 ;;   the paper steps per line and `L` n the lines in a form feed, each 0-15.
 ;; - `H` n moves along the line n dots and `V` n moves the paper n steps, n signed.
@@ -48,17 +48,38 @@
 ;;   and 4 do nothing.
 ;; - D_INIT marks the device closed and loads the default settings.
 ;;
-;; One DIB, .SILENTYPE: device type $41, subtype $02, Apple's (manufacturer 1), release $1040, with a 17-byte
+;; One DIB, .SILENTYPE: device type $41, subtype $02, Apple's (manufacturer 1), version <DIBVERSION>, with a 17-byte
 ;; configuration block (<DEFAULTS>). The copyright text in the code is part of it, not a SOS.DRIVER comment record.
+;;
+;; One source builds two releases of the driver. By default it builds 1.04, from the Business BASIC 1.23 disk. With
+;; <VERSION> set to 100 it builds 1.00, from the Business BASIC 1.0 disk. Release 1.00 differs in these ways:
+;;
+;; - Its default <HEATTIME> is $0A80 cycles, not $0A40.
+;; - It keeps <LINESTYLE> and <EXTRAHEAT> in zero page, where another driver can change them between two writes that
+;;   make up a line.
+;; - <LATCH> doesn't switch to 1 MHz itself while it uses the D VIA.
+;; - <FINDHOME> takes the margin switch's first reading each way, where 1.04 reads it again after a wait to make sure.
 ;;
 ;; The names are ours; the standard parts follow the SOS Device Driver Writer's Guide
 ;; (https://archive.org/details/Apple_III_SOS_Device_Driver_Writers_Guide), and the joystick port's switches are named
 ;; as MAME's Apple III has them.
 ;;
-;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .SILENTYPE.
+;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .SILENTYPE 1.04 and 1.00.
 
 .cpu Mos6502
 .include <ascii.inc>
+
+;; Picks the release: 104, the default, or 100.
+.ifndef VERSION
+VERSION = 104
+.endif
+
+;; The driver's release as SOS reports it, in BCD: $1040 for 1.04, $1000 for 1.00.
+.if VERSION >= 104
+DIBVERSION = $1040
+.else
+DIBVERSION = $1000
+.endif
 
 ;; Performs an N-way branch on a switch index, through a table of addresses less one.
 ;;
@@ -126,7 +147,8 @@ WRITECOUNT = SOSINT+$08
 XPAGE = $1400
 
 ; ---------------------------------------------------------------------------------------------------------------------
-; The driver's zero page, $E0-$FE, used only while it runs.
+; The driver's zero page, $E0-$FE, used only while it runs. Release 1.00 also counts on two things there staying as they
+; are between writes.
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; The font table column <GLYPHCOLUMN> reads.
@@ -190,6 +212,16 @@ NEWDOTS = $F5
 
 ;; The cycles <DELAY> waits, low byte first.
 DELAYTIME = $F6
+
+.if VERSION < 104
+;; <FONT>, <STYLE> and <CHARSPACE> as they are where the line starts.
+;; See: <SAVESTYLE>, <RESTSTYLE>
+LINESTYLE = $F8
+
+;; Heating time added to each column while it is positive: <LINEHEAT> at each line's start, less 4 for each column
+;; of dots printed right to left, low byte first.
+EXTRAHEAT = $FC
+.endif
 
 ;; The column of dots <COLUMN> prints, the top dot in bit 7; a glyph column in bits 0-6 after <GLYPHCOLUMN>.
 DOTS = $FB
@@ -363,7 +395,7 @@ SILENTYPE_DIB:
     .byte $00
     .word $0000                         ; no blocks
     .word $0001                         ; the manufacturer: Apple
-    .word $1040                         ; the release
+    .word DIBVERSION                    ; the release
     .word CONFIGLEN                     ; the configuration block's length
 
 ;; The configuration block: the default settings, which <LOADDEFAULTS> copies to <SETTINGS>, laid out as they are.
@@ -377,7 +409,11 @@ DEFAULTS:
     .byte $00                           ; MODES: both directions, no auto line feed, wrap
     .byte 10                            ; FORMLEN: ten lines a form feed
     .byte $1B                           ; CMDCHAR: Escape
+    .if VERSION >= 104
     .word $0A40                         ; HEATTIME
+    .else
+    .word $0A80                         ; HEATTIME
+    .endif
     .word $0280                         ; PREHEAT
     .word $0200                         ; STEPTIME
     .assert * - DEFAULTS == CONFIGLEN
@@ -416,10 +452,12 @@ DIRECTION:
 HEADPOS:
     .word $0000
 
+.if VERSION >= 104
 ;; Heating time added to each column while it is positive: <LINEHEAT> at each line's start, less 4 for each column
 ;; of dots printed right to left.
 EXTRAHEAT:
     .word $0000
+.endif
 
 ;; Bit 7 set while .SILENTYPE is open.
 OPENFLG:
@@ -461,10 +499,12 @@ LINESTART:
 VMOVE:
     .byte $00
 
+.if VERSION >= 104
 ;; <FONT>, <STYLE> and <CHARSPACE> as they are where the line starts.
 ;; See: <SAVESTYLE>, <RESTSTYLE>
 LINESTYLE:
     .byte $00, $00, $00
+.endif
 
 ;; Apple's copyright.
 COPYRIGHT:

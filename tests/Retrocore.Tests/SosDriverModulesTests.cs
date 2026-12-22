@@ -37,6 +37,7 @@ public sealed class SosDriverModulesTests
     [DataRow("Parallel", 0, "LP_INTR", false, ".PARALLEL")]
     [DataRow("Rs232", 0, "RS_IN", false, "")]
     [DataRow("Rs232", 101, "RS_IN", false, "")]
+    [DataRow("Silentype", 100, "MECHBYTE", false, "")]
     public void DriverIsTheOneInMemory(string folder, int version, string handler, bool hasFlag, string name)
     {
         string sdk = SosBootDiskTests.SdkDirectory;
@@ -61,7 +62,7 @@ public sealed class SosDriverModulesTests
         IDebugModule module = debug.Modules.Single(module => module.TryResolve(handler, out _));
         AssemblyResult source = SosDriverSourceTests.Assemble(folder, version, 0);
         module.TryResolve(handler, out long address).Should().BeTrue();
-        module.TryResolve("IDBLK", out long start).Should().BeTrue();
+        module.TryResolve(folder == "Silentype" ? "SILENTYPE_DIB" : "IDBLK", out long start).Should().BeTrue();
         (address - start).Should().Be(source.SymbolDefinitions.Single(symbol => symbol.Name == handler).Value);
         debug.Modules.Any(module => module.TryResolve("XMIT", out _)).Should().Be(hasFlag);
         if (version != 0)

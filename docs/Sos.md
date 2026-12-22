@@ -73,10 +73,10 @@ drivers on Apple's disks, by version:
 | `.PRINTER` | `Printer` | The serial printer driver, 1.10 (Business BASIC 1.1 and 1.23, and the System Demo), 1.30 (Business BASIC 1.3) with `VERSION = 130`, and 1.00 (Business BASIC 1.0) with `VERSION = 100` |
 | `.PRINTER` | `Parallel` | The driver for a printer on Apple's Universal Parallel Interface Card, 1.30 (Pascal 1.1; the Business BASIC 1.3 disk calls it `.PARALLEL`) |
 | `.PROFILE` | `Profile` | 1.30 |
-| `.FMTD1` | `Fmtd1` | The Disk III formatter, 1.30 |
+| `.FMTD1` | `Fmtd1` | The Disk III formatter, 1.30, 1.10 (SOS 1.1 System Utilities) with `VERSION = 110`, and 1.00 (SOS 1.0 System Utilities) with `VERSION = 100` |
 | `.GRAFIX` | `Grafix` | 1.30, and 1.10 (System Demo, Business BASIC 1.1 and Pascal 1.0) with `VERSION = 110` |
 | `.AUDIO` | `Audio` | Release $1000 |
-| `.SILENTYPE` | `Silentype` | Release $1040 |
+| `.SILENTYPE` | `Silentype` | 1.04, and 1.00 (Business BASIC 1.0) with `VERSION = 100` |
 | `.RAM` | `Ram` | D A DataSystems' RAM disk for Titan's III+IIe card (System Utilities) |
 | `.RAM` | `TitanRam` | Harmony Systems' 280-block RAM disk for Titan's III+IIe card, 1.00 (Titan's startup disk) |
 

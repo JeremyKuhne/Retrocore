@@ -79,12 +79,67 @@ Q7H = $C08F                             ;; write mode
 
 ; The boot ROM's disk routines.
 
+.if VERSION >= 130
 RDADR16 = $F1B9                         ;; reads an address field into CSSTV; carry set on an error
 WRITE16 = $F216                         ;; writes a data field from the nibble buffers; carry set when write-protected
 PRENIB16 = $F2C4                        ;; encodes the data at BUF into the nibble buffers
 SEEK = $F400                            ;; moves the head to half track A from CURTRK
 MSWAIT = $F456                          ;; waits, counting the motor-on time in MONTIME
 DNIBL = $F300                           ;; the table that decodes disk nibbles to six-bit values
+.else
+; Release 1.10 finds out which boot ROM the machine has, and calls the routines through jumps (<FMTSTARTUP>).
+
+;; The ROM's table that decodes disk nibbles to six-bit values. The page is not real: <FMTSTARTUP> puts the ROM's in
+;; the instructions that read the table.
+DNIBL = $9900
+
+;; The address of <DNIBL> in the first boot ROM, and in the second.
+DNIBLS:
+    .word $F300
+    .word $F300
+
+;; The jumps to the first boot ROM's disk routines, for <ROMJUMPS>.
+ROM1JUMPS:
+    jmp $F1BD                           ; RDADR16
+    jmp $F219                           ; WRITE16
+    jmp $F2C6                           ; PRENIB16
+    jmp $F400                           ; SEEK
+    jmp $F456                           ; MSWAIT
+
+;; The jumps to the second boot ROM's disk routines, for <ROMJUMPS>.
+ROM2JUMPS:
+    jmp $F1B9                           ; RDADR16
+    jmp $F216                           ; WRITE16
+    jmp $F2C4                           ; PRENIB16
+    jmp $F400                           ; SEEK
+    jmp $F456                           ; MSWAIT
+
+;; The jumps the formatter calls the boot ROM's disk routines through. Each jumps to itself until <FMTSTARTUP> copies
+;; the machine's ROM's here.
+ROMJUMPS:
+
+;; Reads an address field into <CSSTV>.
+;; Out: carry = set on an error
+RDADR16:
+    jmp RDADR16
+
+;; Writes a data field from the nibble buffers.
+;; Out: carry = set when write-protected
+WRITE16:
+    jmp WRITE16
+
+;; Encodes the data at <BUF> into the nibble buffers.
+PRENIB16:
+    jmp PRENIB16
+
+;; Moves the head to half track A from <CURTRK>.
+SEEK:
+    jmp SEEK
+
+;; Waits, counting the motor-on time in <MONTIME>.
+MSWAIT:
+    jmp MSWAIT
+.endif
 
 ;; The ROM's zero page, $80-$9F, while the formatter runs.
 ZEROSAVE:

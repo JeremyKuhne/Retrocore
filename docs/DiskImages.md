@@ -270,7 +270,8 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 - Edited in hex instead: every other file; files of records, which have zeros among their text; programs whose lines are
   out of order; the programs of TRSDOS 6's BASIC; and Pascal's text with bytes that its Editor does not write. With
   **Hex** chosen over the preview, F4 opens any file so.
-- Files on systems that Retrocore does not write, and damaged ones, are not edited.
+- Files on systems that Retrocore does not write, damaged ones, and those that the disk could not take back, such as
+  CP/M's own, are not edited; the preview shows their bytes.
 
 The hex editor shows 16 bytes to a row, with their addresses where the file has one. Under them is the byte at the
 caret, or the first one selected, as a number and a character, and the word that starts there. Tab goes between the

@@ -377,7 +377,7 @@ internal sealed class HexView : Control
             Key.End when control => _document.Length,
 
             // A selection ends after the row's last byte, which is where the next row starts.
-            Key.End when shift => Caret == row && Caret > _anchor ? Caret : row + RowLength,
+            Key.End when shift => row + RowLength,
             Key.End => row + RowLength - 1,
             _ => null
         };

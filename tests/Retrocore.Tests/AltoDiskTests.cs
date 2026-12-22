@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.Alto;
 using Retrocore.Machines.Alto;
 
 namespace Retrocore.Tests;
@@ -249,6 +250,51 @@ public class AltoDiskTests
         status = Run(alto, ReadAll, DiskAddress(sector: 0, cylinder: 0, head: 0));
         (status & NotReady).Should().NotBe(0);
         (status & NotReadyToSeekReadWrite).Should().NotBe(0, "S[9] follows the drive's Ready to Seek, Read or Write");
+    }
+
+    /// <summary>
+    ///  The not ready latch wakes KSEC about 2 ms after CLRSTAT while the missing drive is selected, but at once when
+    ///  a ready drive is selected with the latch still set, or when the missing drive is selected after a ready one (the
+    ///  disk control board's sheets 11 and 16).
+    /// </summary>
+    [TestMethod]
+    public void NotReadyLatchWakesAtOnceForAReadyDrive()
+    {
+        AltoDiskController disk = new();
+        disk.Drives[0].Insert(new DiabloPack(), "pack", DiabloPackCodec.Name);
+
+        Select(drive: 1);
+        SectorTask(0xC);
+        WakesAfterBlock().Should().BeFalse("the one-shot CLRSTAT started is running");
+
+        Select(drive: 0);
+        WakesAfterBlock().Should().BeTrue();
+        WakesAfterBlock().Should().BeTrue("the latch is still set");
+        (disk.Status & NotReady).Should().NotBe(0);
+
+        SectorTask(0xC);
+        WakesAfterBlock().Should().BeFalse();
+        (disk.Status & NotReady).Should().Be(0);
+
+        Select(drive: 1);
+        WakesAfterBlock().Should().BeTrue("the ready drive held the one-shot clear");
+
+        // KDATA[14] is the drive; KADR<- takes it.
+        void Select(int drive)
+        {
+            SectorTask(0xF, (ushort)(drive << 1));
+            SectorTask(0xE);
+        }
+
+        bool WakesAfterBlock()
+        {
+            SectorTask(AltoFunction1.Block);
+            disk.Step();
+            return (disk.Wakeups & (1 << AltoTasks.DiskSector)) != 0;
+        }
+
+        void SectorTask(int function1, ushort bus = 0) =>
+            disk.Execute(new AltoTaskFunctions(AltoTasks.DiskSector, 0, function1, 0), bus);
     }
 
     /// <summary>

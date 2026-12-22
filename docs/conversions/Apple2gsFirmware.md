@@ -18,8 +18,8 @@ Toolbox Reference* for the Event Manager's calls; IIETRM85's listing, through th
   both include.
 - F3. Most of the functions that the Monitor calls through `CallFirmware` are lower in the bank and have no source yet,
   so a comment that says what one does with a routine says so without a link. Six are routines here:
-  `CharacterIo::Output`, `CursorLeft`, `CursorToLineEnd` and, in 80 columns, `Control::ScrollUp`, `Control::ClearToEndOfLine` and
-  `Control::ClearToEndOfWindow`.
+  `CharacterIo::Output`, `CursorLeft`, `CursorToLineEnd` and, while the firmware is on for BASIC, `Control::ScrollUp`,
+  `Control::ClearToEndOfLine` and `Control::ClearToEndOfWindow`.
 
 ## Found in the code
 

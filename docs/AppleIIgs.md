@@ -127,8 +127,8 @@ in bank `$00` prints. The firmware calls some of the same routines in bank `$FF`
 It has the IIe Monitor's entry points, at the same addresses, but most of the work is in the rest of bank `$FF`: a
 routine loads a function's number into Y and goes to `CallFirmware`, which switches to native mode and the fast speed.
 [`FirmwareFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor/FirmwareFunctions.asm) lists the
-functions. Stepping into one goes on in the disassembly, but for the few functions, and the routines they call, that
-are in the 80-column firmware.
+functions. Stepping into one goes on in the disassembly, but for the few functions that are in the 80-column
+firmware, and the routines there that the others call.
 
 ## The 80-column firmware
 

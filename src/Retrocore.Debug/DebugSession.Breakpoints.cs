@@ -558,11 +558,11 @@ internal sealed partial class DebugSession
     }
 
     // The system whose calls a breakpoint or a placeholder starts with: one of the machine's, or before it launches any.
-    // Elsewhere sos still means SOS, while tool and gsos can be labels.
+    // Elsewhere sos still means SOS, while tool, gsos and trap can be labels.
     private SystemCallSet? CallSet(string id)
     {
         IReadOnlyList<SystemCallSet> sets = _target is null
-            ? [SosCalls.Set, ToolboxCalls.Set, GsOsCalls.Set]
+            ? [SosCalls.Set, ToolboxCalls.Set, GsOsCalls.Set, MacTraps.Set]
             : [.. Target.Processor.SystemCallSets, SosCalls.Set];
 
         return sets.FirstOrDefault(set => set.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
@@ -1219,7 +1219,10 @@ internal sealed partial class DebugSession
         {
             foreach ((SystemCallSet set, int? number, BreakpointState state) in _systemCallBreakpoints)
             {
-                if (set != call.Set || (number is { } only && only != call.Number) || !seen.Add(state) || state.MetToken == here)
+                if (set != call.Set
+                    || (number is { } only && !set.Same(only, call.Number))
+                    || !seen.Add(state)
+                    || state.MetToken == here)
                 {
                     continue;
                 }
@@ -1500,6 +1503,7 @@ internal sealed partial class DebugSession
     ///  shows as hex like <c>$1F</c>; <c>{expression,d}</c> shows decimal, <c>,x</c> bare hex, <c>,b</c> binary
     ///  and <c>,c</c> the ASCII character. <c>{sos}</c> describes the SOS call about to be made, such as
     ///  <c>OPEN ".CONSOLE"</c>, and on the Apple IIgs <c>{tool}</c> and <c>{gsos}</c> a Toolbox or GS/OS call.
+    ///  On the Macintosh <c>{trap}</c> describes a trap's, such as <c>GetResource 'CODE' 1</c>.
     /// </summary>
     /// <param name="message">The log message.</param>
     /// <returns>The text.</returns>
@@ -1579,7 +1583,7 @@ internal sealed partial class DebugSession
         RegexOptions.IgnoreCase)]
     private static partial Regex ScanlineBreakpoint();
 
-    [GeneratedRegex(@"^(?<set>sos|tool|gsos)(?:\s+(?<call>.+))?$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?<set>sos|tool|gsos|trap)(?:\s+(?<call>.+))?$", RegexOptions.IgnoreCase)]
     private static partial Regex SystemCallBreakpoint();
 
     // How many bytes a memory expression reads: a byte, a word for .w or a long for .l.

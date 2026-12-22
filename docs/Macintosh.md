@@ -102,8 +102,12 @@ its name. A step out of a Toolbox routine stops after the word. The ROM's dispat
 itself, so there the macro is on the dispatcher's frame, and a step out stops in the dispatcher first. A word with
 `,AUTOPOP`, which returns to the caller of the routine that holds it, is a jump to its routine, and a step over stops
 there. A routine that pulls its return address into a register to drop its arguments, as many of the Toolbox's do, stays
-in the call stack until it returns. The names cover the 128K ROM's traps too, which the 64 KB ROMs have only with
-a system that adds them, such as one with HFS. The Memory view shows trap words as data.
+in the call stack until it returns. The names cover the later ROMs' traps too, which an older ROM has only with a system
+that adds them, such as one with HFS, and the Macintosh II's, which none of these machines has. The Memory view shows
+trap words as data.
+
+A function breakpoint such as `trap GetNextEvent` stops at a trap by its name, and with a log message `{trap}` traces
+the calls with their main parameters ([Breakpoints.md](Breakpoints.md#trap-breakpoints)).
 
 The system's low-memory globals, such as `Ticks` at `$016A` and `ResErr` at `$0A60`, have *Inside Macintosh*'s names in
 expressions and, once the ROM has turned the overlay off, in the Memory view and its listing, from the SDK's

@@ -229,7 +229,6 @@ What it reuses:
 
 What is missing:
 
-- the names of the traps that [25] adds, such as the ADB Manager's;
 - blank SCSI images with partitions;
 - MFS and HFS readers.
 
@@ -273,10 +272,13 @@ What is missing:
   `macse`, with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `disks`, `externalDrive`, `upperDrive`,
   `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and RAM, and programs loaded
   once the ROM has set up the system (`MacDebugTargetTests`).
-- **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's and IV's appendices [23] [24], whose two
-  tables each agree. The Disassembly view writes trap words as macros, and the call stack takes one as a call that
-  returns after it and names the routine it reached. A routine that returns through an address register, as Pascal's
-  do, is followed until it returns (`MacTrapsTests`, `M68000CallStackTests`, `MacDebugTargetTests`).
+- **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's, IV's and V's appendices [23] [24] [25],
+  whose two tables each agree, but for the numbers of V's `_SIntInstall` and `_DTInstall`, which neither the ROMs nor
+  System 6.0.8 on these machines have a routine for. The Disassembly view writes trap words as macros, and the call
+  stack takes one as a call that returns after it and names the routine it reached. A routine that returns through an
+  address register, as Pascal's do, is followed until it returns. Breakpoints and log messages name traps too
+  ([Breakpoints.md](../Breakpoints.md#trap-breakpoints)) (`MacTrapsTests`, `M68000CallStackTests`,
+  `MacDebugTargetTests`).
 - **The low-memory globals' names** (phase 5): `LowMemory.asm` in the SDK, from the same volumes' appendices, 142 names
   that the Memory view, its listing and expressions use (`MacDebugTargetTests`). `LowMemory128KRom.asm` has the 128K
   ROM's own, most of them from `$0B00`, where the 64K ROM's system heap starts, and `LowMemory256KRom.asm` the ones of
@@ -419,7 +421,7 @@ Then, from the documents (and the dumps where they hold the answer):
 - `MacDebugTarget` as the Lisa's: the 68000's registers, memory through the bus without side effects, the call stack,
   the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save. Built.
 - Trap names in the disassembler and call stack, and low-memory globals' names, built [3] [4].
-- Breakpoints on a trap by name, as the Apple III has on SOS's calls.
+- Breakpoints on a trap by name, and `{trap}` in log messages, built.
 
 ### 6. Media and software
 

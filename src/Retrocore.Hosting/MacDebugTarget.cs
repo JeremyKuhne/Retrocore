@@ -175,10 +175,31 @@ internal sealed partial class MacDebugTarget
     ///  </para>
     /// </remarks>
     public override string? SystemCallMade(in DebugFrame caller) =>
-        MacTraps.Name((ushort)((Peek(caller.ProgramCounter) << 8) | Peek(caller.ProgramCounter + 1)));
+        MacTraps.Name(WordAt(caller.ProgramCounter));
 
     /// <inheritdoc/>
     public override string? SystemCallWord(ushort word) => MacTraps.Name(word);
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<SystemCallSet> SystemCallSets { get; } = [MacTraps.Set];
+
+    /// <inheritdoc/>
+    public override SystemCall? SystemCall(uint address)
+    {
+        ushort word = WordAt(address);
+        return MacTraps.IsTrap(word) ? new(MacTraps.Set, word) : null;
+    }
+
+    /// <inheritdoc/>
+    public override string? DescribeSystemCall(uint address)
+    {
+        M68000Registers registers = _machine.Processor.Registers;
+        return SystemCall(address) is { } call
+            ? MacTraps.Describe(call, registers.A0, registers.D0, registers.A7, Peek)
+            : null;
+    }
+
+    private ushort WordAt(uint address) => (ushort)((Peek(address) << 8) | Peek(address + 1));
 
     /// <inheritdoc cref="IProgramLoader.Load"/>
     /// <remarks>

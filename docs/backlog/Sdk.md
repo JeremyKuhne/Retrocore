@@ -772,7 +772,7 @@ only where the program loads, not how far they grow. `dfs` puts them on its disk
 routines and `CALL`s them, 256 bytes or more above its end, TOP, where its variables start (`sample/basic-menu-bbc`).
 The other environments, `bare`, `wozmon`, `sos`, `trsdos` and `cpm`, refuse a `basic` source.
 
-Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
+Apple Pascal, which has its own [guide](../Pascal.md), comes after BASIC.
 
 ## Versions of the SDK
 

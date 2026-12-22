@@ -197,7 +197,7 @@ public sealed class Antic
 
     /// <summary>
     ///  Latches the beam's place in the light pen registers, as a trigger line pulled low does: a light pen's, when it
-    ///  sees the beam, or a joystick's button (Hardware Manual, II.32 and III.19).
+    ///  sees the beam, or a joystick's button (Hardware Manual, II.32 and III.23).
     /// </summary>
     /// <param name="clock">The colour clock on the current scan line, 0-227.</param>
     internal void LatchPen(int clock)

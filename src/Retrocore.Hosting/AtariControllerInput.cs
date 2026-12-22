@@ -25,6 +25,8 @@ namespace Retrocore.Hosting;
 /// <param name="bus">The machine's bus.</param>
 internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
 {
+    private const string ControllersOff = "controllers off";
+
     /// <summary>
     ///  The controller ports: four, on the 400 and 800.
     /// </summary>
@@ -185,6 +187,15 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     }
 
     /// <summary>
+    ///  Gets the controllers row of a machine that is off, which still says what the ports hold.
+    /// </summary>
+    /// <param name="text">The row's value, as <see cref="Text"/> gives it with the game controllers off.</param>
+    /// <returns>The value, or <see langword="null"/> for a row that is not the Atari's.</returns>
+    internal static string? OffText(string text) => text.EndsWith(": " + ControllersOff, StringComparison.Ordinal)
+        ? text[..^ControllersOff.Length] + "controllers, read while it runs"
+        : null;
+
+    /// <summary>
     ///  Gets the Machine view's controllers row: the game controllers, or why none can be read, and what the ports hold.
     /// </summary>
     /// <returns>The row's value.</returns>
@@ -192,7 +203,7 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     {
         string controllers = _monitor switch
         {
-            null => "controllers off",
+            null => ControllersOff,
             { Error: { } error } => "no controllers: " + error,
             { Names.Count: 0 } => "no controller",
             { } monitor => string.Join("; ", monitor.Names)

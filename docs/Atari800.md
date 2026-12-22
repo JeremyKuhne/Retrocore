@@ -39,7 +39,7 @@ and a GTIA trigger. A paddle reads 228 turned all the way counterclockwise down 
 none in it 228, and its trigger is the port's left or right line. ANTIC latches the beam's place in `PENH` and `PENV`
 when a trigger line is pulled low, by a joystick's button or by the light pen as the beam passes it, and the pen's own
 button is the port's up line. The pen sees only a lit part of the picture, and its place reads 19 color clocks to the
-right, as Atari's OS manual gives the codes for the screen's edges.
+right, as Atari's OS manual gives the code for the screen's left edge.
 
 **Sound.** POKEY's four channels and the console speaker, through the TV.
 
@@ -123,14 +123,15 @@ An error stops at its statement with its number and message, unless TRAP takes i
 buttons hold START, SELECT, OPTION, BREAK and SYSTEM RESET for a tenth of a second. The debugger's reset (Ctrl+F12)
 powers the machine off and on.
 
-**Controllers.** The first game controller is in port 1, the second in port 2 and so on. As a joystick, its left stick
-or d-pad is the stick, and any of A, B, X and Y the trigger. As paddles, its left stick turns the left one, whose
-trigger is A, X or the left shoulder button, and its right stick the right one, whose trigger is B, Y or the right
-shoulder button. With `lightPen`, the pointer over the display's picture is the pen, in port 1, and its left button the
-pen's; game controllers are joysticks from port 2 on. The key bar's **Joystick** makes the numeric keypad a joystick, in
-port 1 and then port 2: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's Enter fire. The debug
-host's requests for these are `retro/joystick` (a `port` from 1 to 4, and `up`, `down`, `left`, `right` and `fire`) and
-`atari/pen` (`x` and `y`, each from 0 to 1 across and down the picture, or `lifted`, and `pressed`).
+**Controllers.** Without a light pen, the first game controller is in port 1, the second in port 2 and so on. As a
+joystick, its left stick or d-pad is the stick, and any of A, B, X and Y the trigger. As paddles, its left stick turns
+the left one, whose trigger is A, X or the left shoulder button, and its right stick the right one, whose trigger is B,
+Y or the right shoulder button. With `lightPen`, the pointer over the display's picture is the pen, in port 1, and its
+left button the pen's; game controllers are joysticks from port 2 on. The key bar's **Joystick** makes the numeric
+keypad a joystick, in port 1 and then port 2: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's
+Enter fire. The debug host's requests for these are `retro/joystick` (a `port` from 1 to 4, and `up`, `down`, `left`,
+`right` and `fire`) and `atari/pen` (`x` and `y`, each from 0 to 1 across and down the picture, or `lifted`, and
+`pressed`).
 
 ## Testing
 

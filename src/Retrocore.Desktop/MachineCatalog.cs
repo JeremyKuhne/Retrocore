@@ -230,10 +230,10 @@ internal static class MachineCatalog
         new("SIO", "sio", "Commands answered at once, at the bus's speed"),
     ], "atari810");
 
+    // Paddles need a game controller's sticks, which the desktop app does not read.
     private static readonly MachineChoice s_atariControllers = new("controllerType", "Controllers",
     [
-        new("Joysticks", "joystick", "Game controllers, or the numeric keypad, are the joysticks"),
-        new("Paddles", "paddles", "Each game controller's two sticks are a port's pair of paddles"),
+        new("Joysticks", "joystick", "The numeric keypad is a joystick, in port 1 or 2"),
         new("Light pen", "lightPen", "The pointer over the picture is the pen, in port 1"),
     ], "joystick");
 

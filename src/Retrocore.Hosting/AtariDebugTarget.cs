@@ -456,10 +456,11 @@ internal sealed partial class AtariDebugTarget
                 "Controller ports",
                 _input.Text(),
                 "The launch's controllerType option: joystick, paddles or lightPen. Game controllers drive the ports, the "
-                    + "first port 1 and so on: as a joystick, the left stick or d-pad and any of A, B, X and Y; as a pair "
-                    + "of paddles, the left stick and A or X, and the right stick and B or Y. The display's pointer is "
-                    + "the light pen, in port 1, and its keys can be a joystick. The launch option controllers: false "
-                    + "turns the game controllers off."),
+                    + "first port 1 and so on, or port 2 with a light pen: as a joystick, the left stick or d-pad and "
+                    + "any of A, B, X and Y; as a pair of paddles, the left stick and A, X or the left shoulder button, "
+                    + "and the right stick and B, Y or the right shoulder button. With lightPen, the display's pointer "
+                    + "is the pen, in port 1. The display's keys can be a joystick. The launch option "
+                    + "controllers: false turns the game controllers off."),
             new("cassette", "Cassette", "410 Program Recorder", "The serial bus's cassette, at 600 baud.", [_machine.Cassette.Id]),
             new(
                 "disk",

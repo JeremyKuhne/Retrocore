@@ -1666,8 +1666,9 @@ default, or `atari400`), with the same source debugging, call stack, cycle count
 - `cassette`, a `.cas` tape or an `.xex` on a boot tape; `fastCassette` (on by
   default) and `sound` (`speaker` or `off`);
 - `controllerType`: `joystick`, `paddles` or `lightPen`. Game controllers drive the
-  ports, the first port 1, unless `controllers` is false: each is a joystick, or a pair
-  of paddles, one on each stick. The pointer over the picture is the light pen.
+  ports, the first port 1 (port 2 with a light pen), unless `controllers` is false: each
+  is a joystick, or a pair of paddles, one on each stick. With `lightPen`, the pointer
+  over the picture is the pen, in port 1.
 
 The OS, the floating point package, Atari BASIC and the 810's firmware are built from the
 SDK's sources, so both models need nothing else, and debugging steps into the sources.

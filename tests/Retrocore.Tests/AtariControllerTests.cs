@@ -51,8 +51,8 @@ public sealed class AtariControllerTests
     }
 
     /// <summary>
-    ///  Over the lit screen, the pen's place is what appendix L's codes say: 67 at the left edge, one a colour clock, back
-    ///  to 0 after 227, and 16 at the top, one for two lines.
+    ///  Over the lit screen, the pen's place is appendix L's codes at the left edge and the top, 67 and 16, and goes on
+    ///  one a colour clock across and one for two lines down.
     /// </summary>
     /// <param name="column">The pen's column on a screen of 160.</param>
     /// <param name="line">Its line on a screen of 192.</param>
@@ -212,6 +212,17 @@ public sealed class AtariControllerTests
         Action wrong = () => Launch(("controllerType", "mouse")).Dispose();
         wrong.Should().Throw<ArgumentException>().WithMessage("controllerType must be joystick, paddles or lightPen.");
     }
+
+    /// <summary>
+    ///  A machine that is off says what its ports hold, and that game controllers are read once it runs.
+    /// </summary>
+    /// <param name="text">The row's value from the machine.</param>
+    /// <param name="off">The value with the machine off.</param>
+    [TestMethod]
+    [DataRow("Paddles: controllers off", "Paddles: controllers, read while it runs")]
+    [DataRow("controllers off", null)]
+    public void OffRowKeepsThePortsType(string text, string? off) =>
+        AtariControllerInput.OffText(text).Should().Be(off);
 
     // An Atari 800 on the SDK's ROMs, with no game controllers read.
     private static AtariDebugTarget Launch(params ReadOnlySpan<(string Name, string Value)> options)

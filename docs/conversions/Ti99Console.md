@@ -7,8 +7,9 @@ version.
 
 ## Sources and citations
 
-- **TIEA81**, the Editor/Assembler manual ([Bibliography](../Bibliography.md)): the routines of section 16.2.3 and the
-  ones that 24.4.8 lists, the scratchpad of 24.3.1, and the keyboard and CRU facts.
+- **TIEA81**, the Editor/Assembler manual ([Bibliography](../Bibliography.md)): the ROM's routines of section
+  16.2.3, the memory, the ports and the keyboard scan of 16.3 to 16.5, the names 24.4.8 lists, and the scratchpad of
+  24.3.1.
 - **TIGPL**, the GPL Programmer's Guide: what each GPL instruction does, the names of the instructions, and the
   floating-point routines of appendix K with their XML numbers.
 - Our own reading of the code, for everything else. TI never published a listing. *TI Intern* and others' commented

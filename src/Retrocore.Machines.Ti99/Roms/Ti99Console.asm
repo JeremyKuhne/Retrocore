@@ -18,15 +18,15 @@
 ;; R15 the VDP's write address port. The byte 1 in R14 and the port addresses make many instructions one word, and many
 ;; of the constants are the bytes of instructions elsewhere in the ROM, which `Name+2` stands for.
 ;;
-;; The names are TI's where its documents give one (the Editor/Assembler manual, sections 16.2.3 and 24.3 to 24.4.8,
-;; and the GPL Programmer's Guide), as `Also:` lines, and otherwise our own, from what the code does.
+;; The names are TI's where its documents give one (the Editor/Assembler manual, sections 16.2.3 to 16.5 and 24.3 to
+;; 24.4.8, and the GPL Programmer's Guide), as `Also:` lines, and otherwise our own, from what the code does.
 ;;
 ;; Maintained by hand. Ti99RomSourceTests check that it assembles byte-identically to the ROM.
 
 .cpu tms9900
 .org $0000
 
-;; A jump to the next instruction, which gives the VDP time between two accesses.
+;; A jump to the next instruction, which gives the VDP or a GROM time between two accesses.
 .macro nop
     jmp  *+2
 .endmacro
@@ -46,7 +46,7 @@ ValueStackLimit = $831A
 ;; TI BASIC: the string space that <CallServices> found.
 NewString = $831C
 
-;; TI BASIC: an ERROR_ or REQUEST_ value for <BasicServices>.
+;; TI BASIC: an ERROR_ or REQUEST_ value for <BasicServices>, or 0 for the program's end.
 BasicError = $8322
 BasicRequest = BasicError + 1
 
@@ -163,7 +163,7 @@ GromFlag = $8389
 InterruptWs = $83C0
 RandomSeed = $83C0
 
-;; $80 for no work at the VDP's interrupt, $40 no sprites, $20 no sound, $10 no QUIT.
+;; At the VDP's interrupt: $80 for no sprites, sound or QUIT, $40 no sprites, $20 no sound, $10 no QUIT.
 InterruptFlags = $83C2
 
 ;; A program's own routine for the VDP's interrupt, or 0.
@@ -189,7 +189,7 @@ SearchPlace = $83D0
 ;; The place in its list.
 SearchLink = $83D2
 
-;; What the VDP's register 1 has.
+;; What the VDP's register 1 has while the interrupt hasn't blanked the screen.
 VdpRegister1 = $83D4
 
 ;; Counts up to 0, when the screen goes blank.
@@ -250,8 +250,10 @@ PERIPHERAL_INTERRUPT = 1
 VDP_INTERRUPT = 2
 TIMER_INTERRUPT = 3
 
-;; From the CRU's base 0: a key row, whose other bits <KEY_ROWS> starts at.
+;; From the CRU's base 0: the key row that the ALPHA LOCK key is in.
 ALPHA_LOCK_INPUT = 7
+
+;; From the CRU's base 0: an input with nothing on it.
 UNUSED_INTERRUPT = 12
 
 ;; The output that reads the ALPHA LOCK key.
@@ -334,8 +336,10 @@ LDCR_INDIRECT_R2 = $3012
 RANDOM_FACTOR = $6FE5
 RANDOM_STEP = $7AB9
 
-; The keyboard scan's tables in GROM 0, by eight times the key's column plus its row.
+;; The Y and X of a joystick, in GROM 0, by twice its four directions' bits.
 GROM_JOYSTICKS = $16E0
+
+; The keyboard scan's tables in GROM 0, by eight times the key's column plus its row.
 GROM_KEYS = $1700
 GROM_KEYS_SHIFT = $1730
 GROM_KEYS_FUNCTION = $1760
@@ -381,6 +385,12 @@ TOKEN_LINE_NUMBER = $C9
 ; <BasicError>'s values: what the parser wants from GPL, and the errors that stop a program.
 REQUEST_BREAK = 1
 
+;; To show the number of the program's line.
+REQUEST_TRACE = 2
+
+;; To show the warning for a number out of range.
+REQUEST_WARNING = 4
+
 ;; The operator ^.
 REQUEST_POWER = 5
 
@@ -390,11 +400,14 @@ REQUEST_FUNCTION = 6
 ;; <StringSize> bytes for a string.
 REQUEST_STRING_SPACE = 7
 REQUEST_CONCATENATE = 8
+
+;; Room for the value stack.
+REQUEST_VALUE_STACK = 9
 ERROR_INCORRECT_STATEMENT = $0003
 ERROR_MEMORY_FULL = $0103
 ERROR_BAD_VALUE = $0203
 ERROR_BAD_LINE_NUMBER = $0303
-ERROR_FOR_NEXT = $0403
+ERROR_CANT_DO_THAT = $0403
 ERROR_BAD_SUBSCRIPT = $0503
 ERROR_STRING_NUMBER_MISMATCH = $0603
 
@@ -824,6 +837,9 @@ QuitKeysMask:
 .endproc
 
 ;; GPL's MUL: the product, twice the operands' size, goes to the destination and what follows it.
+;;
+;; A byte source of $80 or more is taken as negative, though the instruction is unsigned: the product's high byte is
+;; then too small by the destination.
 .proc OpMultiply
     mov  R2, R8
     movb R5, R5
@@ -848,7 +864,8 @@ QuitKeysMask:
 
 ;; GPL's DIV: divides the destination, twice the operands' size, and stores the quotient, then the remainder.
 ;;
-;; It sets the overflow bit when the quotient doesn't fit. The status' other bits are lost.
+;; It sets the overflow bit when the quotient doesn't fit a word. A byte's quotient over $FF loses its high byte
+;; without setting it. A byte divisor of $80 or more is taken as $FF80 or more. The status' other bits are lost.
 .proc OpDivide
     movb R5, @GplStatus
     mov  R2, R8
@@ -900,7 +917,7 @@ QuitKeysMask:
     ;; Stores a byte or a word, and steps R3 past it.
     ;;
     ;; In: R2 = the value; R3 = the address; R4 = not 0 in its first byte for VDP RAM; R5 = the same for a word.
-    ;; Out: R3 = the address after it.
+    ;; Out: R3 = the address after it, with <VDP_WRITE> in it for VDP RAM.
     Store:
     movb R4, R4
     jeq  ToPad
@@ -1194,7 +1211,7 @@ QuitKeysMask:
     sb   @LoadCondition+2, R0       ; $20
 
     AlphaLockOff:
-    sbo  21
+    sbo  ALPHA_LOCK
 
     KeyboardRules:
     mov  R3, R3
@@ -1204,7 +1221,7 @@ QuitKeysMask:
     bl   @InRange
     .byte $10, $1F
     jeq  NoKey
-    cb   R0, @OpFormat::ReadIndirect+3; $5F
+    cb   R0, @OpFormat::SetRowOrColumn+3; $5F
     jh   NoKey
 
     NotTi994:
@@ -1396,7 +1413,7 @@ QuitKeysMask:
     jeq  EndLoop
     jgt  Text
 
-    ; A string from memory, an offset for the characters, or the row or column
+    ; An offset for the characters, from memory or GROM, or the row or column
     mov  R13, R1
     ci   R8, ~FORMAT_OFFSET_IN_MEMORY
     jeq  OffsetFromMemory
@@ -1404,8 +1421,9 @@ QuitKeysMask:
     bl   @EndOpFormat::SetRowAndColumn
     neg  R8
 
-    ReadIndirect:
-    movb *R13, @Arg+2+1(R8)
+    SetRowOrColumn:
+    ; $1F for the row or $20 for the column
+    movb *R13, @ScreenRow - $1F(R8)
     bl   @ScreenAddress
     jmp  NextFormat
 
@@ -1438,7 +1456,7 @@ QuitKeysMask:
     jne  Fill
 .endproc
 
-;; The end of FMT: keeps the place in <ScreenRow> and <ScreenColumn>, and goes on.
+;; The end of FMT and ALL: keeps the place in <ScreenRow> and <ScreenColumn>, and goes on.
 .proc EndOpFormat
     li   R11, Interpreter::Next
 
@@ -1502,8 +1520,8 @@ QuitKeysMask:
     jmp  StartSound::Done
 .endproc
 
-;; GPL's XML: calls a routine in machine code, by its number in a table of the table that the opcode's first digit
-;; chooses in <XmlTables>.
+;; GPL's XML: calls a routine in machine code, by the byte after the opcode: its first digit chooses a table in
+;; <XmlTables>, and its second the routine there.
 .proc OpXml
     movb *R13, R9
     mov  R9, R4
@@ -1588,7 +1606,8 @@ QuitKeysMask:
     jmp  ByteDone
 
     WriteVdpRegister:
-    ; Register 1 takes the 16K bit where the console has 16K of RAM, and a copy for the keyboard scan
+    ; Register 1 takes the 16K bit where the console has 16K of RAM, and a copy for the keyboard scan and the
+    ; interrupt
     cb   @GplWs+5, R14
     jne  WriteRegister
     coc  @Eight, R14
@@ -1694,7 +1713,8 @@ QuitKeysMask:
     jmp  OpMove::Done
 .endproc
 
-;; Reads one of MOVE's addresses, by two bits of the opcode that it shifts out of R9.
+;; Reads one of MOVE's addresses, by the opcode's bits, of which it shifts one out of R9, and a second when the
+;; first is 0.
 ;;
 ;; In: R4 = 0; R9 = the opcode's bits at the top.
 ;; Out: R1 = the address; R4 = 0 for CPU memory, 1 for GROM or 2 for VDP RAM.
@@ -1874,13 +1894,14 @@ QuitKeysMask:
 .endproc
 
 ;; Sends the VDP the address of <ScreenRow> and <ScreenColumn>, to write there. In multicolor mode the row and column
-;; are a block's, and the address is that of the pattern it is in.
+;; are a block's, and the address is that of the pattern it is in, always to read; for <StoreResult::ScreenWritten> it
+;; also writes <CharacterBuffer>'s color to the block, and ends that routine.
 ;;
 ;; Out: R7 = the address.
 .proc ScreenAddress
     li   R10, VDP_WRITE
 
-    ;; In: R10 = <VDP_WRITE> to write or 0 to read.
+    ;; In: R10 = <VDP_WRITE> to write or 0 to read, but in multicolor mode.
     Set:
     movb @ScreenColumn, R7
     coc  @Interpreter::Next+2, R14  ; $0002
@@ -1947,7 +1968,8 @@ QuitKeysMask:
 ;; The console's interrupt: a peripheral's goes to the interrupt routines in the peripherals' ROMs, and the VDP's,
 ;; sixty times a second, moves the sprites, plays the sound list, tests for QUIT and calls the program's routine.
 ;;
-;; The first bits of <InterruptFlags> skip all of the VDP's part, the sprites, the sound and QUIT, in that order.
+;; The first bit of <InterruptFlags> skips the sprites, the sound and QUIT together, and the next three one each. The
+;; VDP's status, the screen's timeout, <VdpTimer> and the program's routine always have their turn.
 .proc Interrupt
     limi 0
     lwpi GplWs
@@ -2234,11 +2256,11 @@ QuitKeysMask:
     jmp  NextName
 .endproc
 
-;; Ends <SearchCards> and <SearchGroms>.
+;; Ends <SearchCards>, and <SearchGroms> when it finds nothing.
 ;;
 ;; Both take a GROM address off the subroutine stack. <SearchGroms> put its own there, and GPL goes on after the XML.
 ;; <SearchCards> put none, so after a routine that did the work, GPL goes on after the CALL of the GPL subroutine that
-;; has the XML. When it finds none, it leaves the stack alone, and GPL goes on after the XML.
+;; has the XML. When <SearchCards> finds none, it leaves the stack alone, and GPL goes on after the XML.
 .proc FoundInCard
     sbz  0
     jmp  RestoreGrom
@@ -2385,7 +2407,7 @@ QuitKeysMask:
     b    @$401C
 .endproc
 
-;; XOP 0 goes to the card, in a workspace of its RAM.
+;; XOP 0 goes to the card, in a workspace at $2800.
 .proc EnterDebuggerCard
     lwpi $2800
     bl   @SelectDebuggerCard
@@ -2721,7 +2743,7 @@ XmlTable0:
     cb   *R5, R9
     jl   NextSum
     sb   R9, *R5
-    ab   R8, @VDP_WRITE_DATA+1(R5)
+    ab   R8, @-1(R5)
 
     NextSum:
     dec  R5
@@ -2761,7 +2783,7 @@ XmlTable0:
     jgt  NextDifference
     jeq  NextDifference
     ab   R9, *R5
-    sb   R8, @VDP_WRITE_DATA+1(R5)
+    sb   R8, @-1(R5)
 
     NextDifference:
     dec  R5
@@ -3179,7 +3201,7 @@ XmlTable0:
     cb   *R11, @LoadBase+3          ; $64
     jl   NextDivisorDigit
     sb   @LoadBase+3, *R11          ; $64
-    ab   @AddNumbers::MoveDigitDown+3, @VDP_WRITE_DATA+1(R11); $01
+    ab   @AddNumbers::MoveDigitDown+3, @-1(R11); $01
 
     NextDivisorDigit:
     dec  R11
@@ -3194,7 +3216,7 @@ XmlTable0:
     b    @NormalizeNumber
 .endproc
 
-;; The first digit after the point of a half: 50.
+;; The first digit of a fraction that rounds up: 50, half of 100.
 RoundingHalf:
     .byte $32
 
@@ -3331,11 +3353,11 @@ IntegerOverflow:
     SkipFraction:
     bl   *R3
     ci   R8, '0'
-    jl   NoExponent
+    jl   FractionEnds
     ci   R8, '9'
     jle  SkipFraction
 
-    NoExponent:
+    FractionEnds:
     c    R6, R2
     jeq  ReadExponent::Zero
 
@@ -3511,7 +3533,7 @@ RadixWord:
     b    *R11
 .endproc
 
-;; The bit of R14's flags that makes <VerifyTape::ReadTape> only compare.
+;; The bit of R14's flags that <VerifyTape> sets, for the code it shares with <VerifyTape::ReadTape> to compare.
 VerifyFlag:
     .dbyt $0010
 
@@ -3590,7 +3612,7 @@ VerifyFlag:
 ;;
 ;; In: R0 = 0 to read VDP RAM and $4000 to write it; R1 = the operands' address;
 ;; R3 = the timer's value, and 1 to set it.
-;; Out: R5 = the number of 64-byte records; R10 = the VDP RAM address; R1 = 0.
+;; Out: R5 = the number of 64-byte records; R0 and R10 = the VDP RAM address, with R0's $4000; R1 = 0.
 .proc SetUpTape
     mov  *R1+, R5
     ai   R5, 63
@@ -3686,7 +3708,7 @@ TapeFoundStatus:
     bl   @SetUpTape
     mov  R10, R7
 
-    ; R0 is 0 until the number of records is read
+    ; R0 is 0 until the tape's start is found
     clr  R0
 
     SetNotFound:
@@ -3830,7 +3852,8 @@ TapeFoundStatus:
     coc  @VerifyFlag, R14
     jne  StoreByte
 
-    ; The last record may have bytes from after the block, so a difference in it doesn't count
+    ; The last record may have bytes from after the block, so a difference in its first copy
+    ; doesn't count
     sb   @VDP_READ_DATA(R15), R4
     jeq  CountByte
     ci   R5, 1
@@ -4595,7 +4618,7 @@ Unused1A08:
 
 ;; Has a warning shown for a number out of range, and goes on.
 .proc Warning
-    mov  @OperatorLess::Greater+2, @BasicError; $0004
+    mov  @OperatorLess::Greater+2, @BasicError; <REQUEST_WARNING>
     li   R11, ContinueForGpl::Continue - 2
 .endproc
 
@@ -4610,21 +4633,21 @@ Unused1A08:
 
 ;; Has a line's number shown.
 .proc Trace
-    mov  @Interpreter::Next+2, @BasicError; $0002
+    mov  @Interpreter::Next+2, @BasicError; <REQUEST_TRACE>
     li   R11, ExecuteProgram::AfterTrace - 2
     jmp  CallServices
 .endproc
 
 ;; Evaluates a number in the program.
 .proc ValueNumber
-    mov  @ProgramPointer, @Fac+12
+    mov  @ProgramPointer, @StringPointer
     swpb R8
     a    R8, @ProgramPointer
     clr  @FloatError
     bl   @SaveParserState::SaveStackPointer
     bl   @ConvertToNumberFrom
     bl   @LoadParserState
-    c    @Fac+12, @ProgramPointer
+    c    @StringPointer, @ProgramPointer
     jne  SyntaxError
     bl   @GetCharacter
     movb @FloatError, R0
@@ -4848,7 +4871,7 @@ Unused1C0A:
     bl   @PopValue
     cb   @Fac+2, @StatementIf::LoopMark+1; $67
     jeq  TestVariable
-    b    @PopValue::LoopError
+    b    @PopValue::CantDoThat
 
     TestVariable:
     c    R4, @Fac
@@ -4997,7 +5020,7 @@ OperatorTable:
     dect R2
     jmp  TwoTokens
 
-    ;; TI BASIC's >.
+    ;; TI BASIC's > and >=.
     Greater:
     li   R2, 4
 
@@ -5272,7 +5295,7 @@ ComparisonTable:
     jle  PopValue::Return
     inct R9
     mov  R0, *R9
-    movb @ParseForGpl::RequestMemory, @BasicRequest; $09
+    movb @ParseForGpl::RequestMemory, @BasicRequest; <REQUEST_VALUE_STACK>
     bl   @CallServices
 
     LoopSize:
@@ -5301,7 +5324,7 @@ ComparisonTable:
     li   R2, Fac
     mov  @ValueStack, R1
     c    R1, @ValueStackBase
-    jle  LoopError
+    jle  CantDoThat
     movb @GplWs+3, *R15
     li   R0, 8
     movb R1, *R15
@@ -5327,8 +5350,8 @@ ComparisonTable:
     Return:
     b    *R0
 
-    LoopError:
-    li   R0, ERROR_FOR_NEXT
+    CantDoThat:
+    li   R0, ERROR_CANT_DO_THAT
     jmp  PushValue::GoServices
 .endproc
 

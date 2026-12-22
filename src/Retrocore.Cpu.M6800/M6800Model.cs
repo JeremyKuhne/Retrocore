@@ -18,5 +18,12 @@ public enum M6800Model
     ///  The MC6801's processor (also the MC6803's), with its added instructions, its cycle counts and its
     ///  cycle-by-cycle bus activity. The on-chip ports, timer, serial interface and RAM are not part of this model.
     /// </summary>
-    Mc6801
+    Mc6801,
+
+    /// <summary>
+    ///  The HD6301V1's processor (also the HD6303R's): the MC6801's instructions with AIM, OIM, EIM, TIM, XGDX and
+    ///  SLP, its own cycle counts, many of them shorter, and the TRAP interrupt on an undefined opcode or a fetch from
+    ///  outside memory.
+    /// </summary>
+    Hd6301V1
 }

@@ -164,12 +164,14 @@ public static class MediaRecognizer
                 ? throw new IOException("The 2MG image is locked, so it is not changed.")
                 : TwoImgContainer.Replace(image, changed);
 
+            if (MacDisk(data, "2MG") is { } blocks) { return [blocks]; }
             return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG", Replace)] : []);
         }
 
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {
             byte[] data = copy.Data.ToArray();
+            if (MacDisk(data, "DiskCopy 4.2") is { } macintosh) { return [macintosh]; }
             return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2", changed => DiskCopyImage.Replace(image, changed))] : []);
         }
 
@@ -207,7 +209,19 @@ public static class MediaRecognizer
         if (T64Format.IsT64(image)) { return Or("T64", []); }
         if (TapFormat.IsTap(image)) { return Or("TAP", []); }
         if (UefFormat.IsUef(image)) { return Or("UEF", []); }
-        return image.AsSpan().StartsWith("RIFF"u8) ? Or("WAV", []) : null;
+        if (image.AsSpan().StartsWith("RIFF"u8)) { return Or("WAV", []); }
+
+        // A Macintosh volume's signature is only two bytes, in block 2, so it counts when the volume opens.
+        return MacDisk(image, "Macintosh blocks") is { } raw && raw.Volumes.Count != 0 ? [raw] : null;
+    }
+
+    // The Macintosh volumes in a disk's blocks, or null when they have none.
+    private static MediaReading? MacDisk(byte[] blocks, string format)
+    {
+        List<string> notes = [];
+        return Macintosh.MacDisk.Read(blocks, notes) is { } volumes && volumes.Count + notes.Count != 0
+            ? new(format, volumes, notes)
+            : null;
     }
 
     private static List<MediaReading> Or(string format, List<MediaReading> readings, IReadOnlyList<string>? notes = null) =>

@@ -544,15 +544,19 @@ internal static class MediaCommand
         output.WriteLine(Describe(volume));
         string unit = volume.Space?.Unit ?? "units";
         int type = Math.Max(4, files.Select(file => file.Type.Length).DefaultIfEmpty().Max());
-        output.WriteLine($"  {"type".PadRight(type)}  {unit,8}  {"bytes",9}  {"address",9}  name");
+
+        // A Macintosh file has no address, and a second fork.
+        bool forks = volume.FileSystem is "MFS" or "HFS";
+        output.WriteLine($"  {"type".PadRight(type)}  {unit,8}  {"bytes",9}  {(forks ? "resources" : "address"),9}  name");
         foreach (MediaFile file in files)
         {
             // An Acorn address has a processor's bits past the first 16; the Apple's and Commodore's have none.
             string address = file.Address is not { } at ? "" : at > 0xFFFF ? $"${at:X8}" : $"${at:X4}";
+            string second = forks ? $"{file.ResourceLength}" : address;
             string locked = file.Locked ? "*" : " ";
             string problem = file.Problem is null ? "" : $"  ({file.Problem})";
             string hidden = file.Hidden ? "  (hidden)" : "";
-            output.WriteLine($"{locked} {file.Type.PadRight(type)}  {file.Sectors,8}  {file.Length,9}  {address,9}  {Printable(file.Path)}{hidden}{problem}");
+            output.WriteLine($"{locked} {file.Type.PadRight(type)}  {file.Sectors,8}  {file.Length,9}  {second,9}  {Printable(file.Path)}{hidden}{problem}");
         }
 
         Warn(volume, reading, output);
@@ -761,6 +765,7 @@ internal static class MediaCommand
         if (file.TypeCode is { } code) { entry["typeCode"] = code; }
         if (file.Length is { } length) { entry["length"] = length; }
         if (file.Sectors is { } sectors) { entry["sectors"] = sectors; }
+        if (file.ResourceLength is { } resources) { entry["resourceLength"] = resources; }
         if (file.Address is { } address) { entry["address"] = address; }
         if (file.ExecutionAddress is { } execution) { entry["executionAddress"] = execution; }
         if (file.Modified is { } modified)

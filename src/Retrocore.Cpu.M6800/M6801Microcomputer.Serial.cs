@@ -70,8 +70,9 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         _serialStatus = (byte)((_serialStatus & SerialFlags) | (value & ~SerialFlags));
         if ((enabled & TransmitEnable) != 0)
         {
-            // A preamble of nine 1s, after which the transmitter sends what the data register holds.
-            _preambleBits = Preamble;
+            // A preamble of 1s, nine bits on the MC6801 and ten on the HD6301V1, after which the transmitter sends what
+            // the data register holds.
+            _preambleBits = _isHd6301 ? Preamble + 1 : Preamble;
             _transmitBit = 0;
             _transmitLevel = true;
         }

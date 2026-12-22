@@ -43,7 +43,7 @@ internal static class CocoTestRoms
     /// <returns>The ROMs.</returns>
     internal static CocoRoms Load(CocoModel model, int color = 12, int extended = 11)
     {
-        if (model == CocoModel.Dragon32) { return Dragon32(); }
+        if (new CocoConfiguration { Model = model }.Board.IsDragon) { return Dragon(model); }
         if (Dumps is { } directory) { return CocoRoms.Load(model, directory, color, extended); }
         if (model == CocoModel.Coco3) { return CocoRoms.ForCoco3(s_coco3.Value); }
         byte[] colorBasic = Built("ColorBasic.asm", color);
@@ -52,18 +52,19 @@ internal static class CocoTestRoms
     }
 
     /// <summary>
-    ///  Gets the Dragon 32's BASIC from the dumps in <c>RETROCORE_DRAGON_ROMS</c> or the cache's
+    ///  Gets a Dragon's BASIC from the dumps in <c>RETROCORE_DRAGON_ROMS</c> or the cache's
     ///  <c>dragon-roms/extract</c>, or ends the test as inconclusive: it has no SDK source yet.
     /// </summary>
+    /// <param name="model">The model.</param>
     /// <returns>The ROMs.</returns>
-    internal static CocoRoms Dragon32()
+    internal static CocoRoms Dragon(CocoModel model = CocoModel.Dragon32)
     {
         string directory = Environment.GetEnvironmentVariable("RETROCORE_DRAGON_ROMS")
             ?? Path.Join(ExternalTestData.Root, "dragon-roms", "extract");
 
         try
         {
-            return CocoRoms.Load(CocoModel.Dragon32, directory);
+            return CocoRoms.Load(model, directory);
         }
         catch (FileNotFoundException missing)
         {

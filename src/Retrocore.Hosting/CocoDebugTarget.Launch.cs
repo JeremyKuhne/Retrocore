@@ -51,13 +51,7 @@ internal sealed partial class CocoDebugTarget
 
         int color = Version(args.String("colorBasic") ?? "1.2", "colorBasic", "1.0", "1.1", "1.2", "1.3");
         int extended = Version(args.String("extendedBasic") ?? "1.1", "extendedBasic", "none", "1.0", "1.1");
-        CocoArtifactColors artifacts = (args.String("artifacts") ?? "blue-red") switch
-        {
-            "blue-red" => CocoArtifactColors.BlueRed,
-            "red-blue" => CocoArtifactColors.RedBlue,
-            "none" => CocoArtifactColors.None,
-            _ => throw new ArgumentException("artifacts must be blue-red, red-blue or none.")
-        };
+        CocoArtifactColors artifacts = ArtifactColors(args);
 
         bool rgb = (args.String("monitor") ?? "composite") switch
         {
@@ -199,6 +193,15 @@ internal sealed partial class CocoDebugTarget
             return null;
         }
     }
+
+    // The artifact colors a launch names.
+    private static CocoArtifactColors ArtifactColors(JsonObject args) => (args.String("artifacts") ?? "blue-red") switch
+    {
+        "blue-red" => CocoArtifactColors.BlueRed,
+        "red-blue" => CocoArtifactColors.RedBlue,
+        "none" => CocoArtifactColors.None,
+        _ => throw new ArgumentException("artifacts must be blue-red, red-blue or none.")
+    };
 
     // Disk BASIC built from DiskBasic.asm.
     private static byte[] DiskBasicRom(string sdk, int version) =>

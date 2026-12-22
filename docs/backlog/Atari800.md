@@ -5,7 +5,7 @@ debugger, the extension and the Desktop are done ([the guide](../Atari800.md)). 
 
 ## Later
 
-- The 850 interface's serial ports, `R1:` to `R4:`, and other serial bus devices.
+- Serial bus devices besides the drives, the 410 and the 850.
 
 ## Known gaps
 

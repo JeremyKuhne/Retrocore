@@ -85,6 +85,10 @@ public sealed class AtariMachine
     ///  How the disk drives are emulated: by default as 810s, which needs the 810's firmware in <paramref name="roms"/>, as
     ///  1050s need the 1050's.
     /// </param>
+    /// <param name="serialPorts">
+    ///  Whether the 850 Interface Module's serial ports, <c>R1:</c> to <c>R4:</c>, are on the serial bus. With no disk
+    ///  drive, the OS then boots their handler.
+    /// </param>
     public AtariMachine(
         AtariRoms roms,
         AtariModel model = AtariModel.Atari800,
@@ -94,12 +98,20 @@ public sealed class AtariMachine
         AtariVideoStandard standard = AtariVideoStandard.Ntsc,
         AtariGraphicsChip chip = AtariGraphicsChip.Gtia,
         int diskDrives = 0,
-        AtariDiskDriveKind driveKind = AtariDiskDriveKind.Atari810)
+        AtariDiskDriveKind driveKind = AtariDiskDriveKind.Atari810,
+        bool serialPorts = false)
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
-        Bus = new(roms, model, ramSize ?? model.DefaultRamSize, standard, chip, left, right, diskDrives, driveKind);
-        Devices = [Bus.Cassette, .. Bus.Drives, Bus.PrinterPort.Device];
+        Bus = new(roms, model, ramSize ?? model.DefaultRamSize, standard, chip, left, right, diskDrives, driveKind, serialPorts);
+        Devices =
+        [
+            Bus.Cassette,
+            .. Bus.Drives,
+            Bus.PrinterPort.Device,
+            .. Bus.SerialPorts?.Ports.Select(port => port.Device) ?? []
+        ];
+
         Bus.Keyboard.ShiftLock = () => Bus.Peek(0x02BE);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         if (model.IsXl) { Bus.Keyboard.ResetLine = Reset; }
@@ -154,7 +166,7 @@ public sealed class AtariMachine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The cassette recorder, the disk drives, then the printer.
+    ///   The cassette recorder, the disk drives, the printer, then the 850's serial ports.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices { get; }
@@ -170,6 +182,8 @@ public sealed class AtariMachine
     {
         if (Model.IsXl) { Bus.ClearRam(); }
         Bus.ResetCartridges();
+        Bus.Sio.PowerOn();
+        Bus.SerialPorts?.PowerOn();
         Reset();
     }
 

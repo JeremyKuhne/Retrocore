@@ -21,14 +21,28 @@ public sealed class DragonDebugTargetTests
     private readonly string _folder = RomFolder();
 
     /// <summary>
-    ///  Makes a folder with a blank BASIC in MAME's folder for the Dragon 32.
+    ///  Makes a folder with blank ROMs in MAME's folder for each Dragon.
     /// </summary>
     /// <returns>The folder, for the caller to delete.</returns>
     internal static string RomFolder()
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-dragon-").FullName;
-        Directory.CreateDirectory(Path.Join(folder, "dragon32"));
-        File.WriteAllBytes(Path.Join(folder, "dragon32", "d32.rom"), new byte[CocoRoms.DragonBasicSize]);
+        foreach (string file in (string[])
+        [
+            "dragon32/d32.rom",
+            "dragon64/d64_1.rom",
+            "dragon64/d64_2.rom",
+            "tanodr64/tano_1.ic18",
+            "tanodr64/tano_2.ic17",
+            "dragon200/ic18.rom",
+            "dragon200/ic17.rom"
+        ])
+        {
+            string path = Path.Join(folder, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? folder);
+            File.WriteAllBytes(path, new byte[CocoRoms.DragonBasicSize]);
+        }
+
         return folder;
     }
 
@@ -46,12 +60,12 @@ public sealed class DragonDebugTargetTests
     }
 
     /// <summary>
-    ///  With no model it is a Dragon 32, whose rows name its parts and its printer, and which hosts no BASIC yet.
+    ///  A Dragon 32's rows name its parts and its printer, and it hosts no BASIC yet.
     /// </summary>
     [TestMethod]
     public void LaunchesADragon32()
     {
-        using CocoDebugTarget target = Launch();
+        using CocoDebugTarget target = Launch(("model", "dragon32"));
         target.Machine.Model.Should().Be(CocoModel.Dragon32);
         target.HostsBasic.Should().BeFalse();
         target.Basic.Should().BeNull();
@@ -70,9 +84,91 @@ public sealed class DragonDebugTargetTests
         target.Regions.Where(region => region.Name.StartsWith("BASIC ROM", StringComparison.Ordinal))
             .Select(region => region.Start).Should().Equal(0x8000, 0xA000);
 
-        using CocoDebugTarget other = Launch(("model", "dragon32"), ("ramKilobytes", 64), ("cpu", "6309"), ("diskController", false));
+        (string, JsonNode?)[] options =
+        [
+            ("model", "dragon32"),
+            ("ramKilobytes", 64),
+            ("cpu", "6309"),
+            ("diskController", false),
+            ("artifacts", false)
+        ];
+
+        using CocoDebugTarget other = Launch(options);
         other.Machine.Configuration.RamBytes.Should().Be(64 * 1024);
         other.Machine.Configuration.Cpu.Should().Be(M6809Variant.HD6309);
+    }
+
+    /// <summary>
+    ///  With no model it is a Dragon 64, which has a serial port, as the machines built like it do. The Tano's is NTSC, and
+    ///  takes a choice of artifact colors.
+    /// </summary>
+    /// <param name="model">The model, or null for none.</param>
+    /// <param name="name">Its name.</param>
+    /// <param name="clock">Its clock's row.</param>
+    /// <param name="video">Its video's row.</param>
+    [TestMethod]
+    [DataRow(null, "Dragon 64", "0.889 MHz", "PAL")]
+    [DataRow("dragon64", "Dragon 64", "0.889 MHz", "PAL")]
+    [DataRow("tano64", "Tano Dragon 64", "0.895 MHz", "NTSC")]
+    [DataRow("dragon200", "Dragon 200", "0.889 MHz", "PAL")]
+    public void LaunchesTheDragon64AndItsKin(string? model, string name, string clock, string video)
+    {
+        using CocoDebugTarget target = Launch(("model", model));
+        target.ThreadName.Should().Be($"{name} 6809");
+        target.HostsBasic.Should().BeFalse();
+        target.Hardware().Select(row => (row.Id, row.Value)).Should().Equal(
+            ("model", name),
+            ("cpu", $"6809E at {clock}"),
+            ("rom", $"{name} BASIC and its 64K mode's"),
+            ("memory", "64 KB"),
+            ("video", $"MC6847 VDG, {video}"),
+            ("cassette", "Cassette recorder"),
+            ("cartridge", "none"),
+            ("printer", "Parallel printer"),
+            ("serial", "RS-232 port, a 6551 ACIA"));
+
+        string[] devices = [.. target.Devices.Installed.Select(device => device.Id)];
+        target.Hardware().SelectMany(row => row.Devices ?? []).Should().BeSubsetOf(devices);
+
+        Func<CocoDebugTarget> colors = () => Launch(("model", model), ("artifacts", "red-blue"));
+        if (model != "tano64")
+        {
+            colors.Should().Throw<ArgumentException>();
+            return;
+        }
+
+        using CocoDebugTarget colored = colors();
+        colored.Machine.Configuration.ArtifactColors.Should().Be(CocoArtifactColors.RedBlue);
+    }
+
+    /// <summary>
+    ///  The ROMs load by either of the names MAME's sets have had, from the folder or the set's own.
+    /// </summary>
+    [TestMethod]
+    public void LoadsEitherSetsNames()
+    {
+        byte[] first = new byte[CocoRoms.DragonBasicSize];
+        byte[] second = new byte[CocoRoms.DragonBasicSize];
+        first[0] = 1;
+        second[0] = 2;
+        string older = Path.Join(_folder, "older");
+        Directory.CreateDirectory(older);
+        File.WriteAllBytes(Path.Join(older, "d64_1.rom"), first);
+        File.WriteAllBytes(Path.Join(older, "d64_2.rom"), second);
+        foreach (CocoModel model in (CocoModel[])[CocoModel.Dragon64, CocoModel.Tano64])
+        {
+            CocoRoms roms = CocoRoms.Load(model, older);
+            roms.ExtendedBasic.Span[0].Should().Be(1);
+            roms.Basic64.Span[0].Should().Be(2);
+        }
+
+        File.WriteAllBytes(Path.Join(older, "dragon_data_ltd_1-0.ic18"), first[..CocoRoms.BasicSize]);
+        File.WriteAllBytes(Path.Join(older, "dragon_data_ltd_1-1.ic17"), second[..CocoRoms.BasicSize]);
+        CocoRoms halves = CocoRoms.Load(CocoModel.Dragon32, older);
+        halves.ExtendedBasic.Span[0].Should().Be(1);
+        halves.ColorBasic.Span[0].Should().Be(2);
+
+        ((Action)(() => CocoRoms.Load(CocoModel.Dragon200, older))).Should().Throw<FileNotFoundException>();
     }
 
     /// <summary>
@@ -89,7 +185,7 @@ public sealed class DragonDebugTargetTests
     [DataRow("artifacts", "\"none\"", "artifacts is a Color Computer option*")]
     [DataRow("disks", "[\"game.vdk\"]", "*no disk controller*")]
     [DataRow("roms", "\"sdk\"", "*no SDK build yet*")]
-    [DataRow("ramKilobytes", "16", "*")]
+    [DataRow("ramKilobytes", "32", "A Dragon 64 has 64 KB of RAM.")]
     public void RefusesWhatADragonLacks(string name, string value, string message)
     {
         Action launch = () => Launch((name, JsonNode.Parse(value))).Dispose();
@@ -103,9 +199,11 @@ public sealed class DragonDebugTargetTests
     public void SaysWhenItsRomIsMissing()
     {
         CocoDebugTarget.MissingDragonRoms(new() { ["romDirectory"] = _folder }).Should().BeNull();
-        CocoDebugTarget.MissingDragonRoms(new() { ["roms"] = "sdk" }).Should().Contain("dragon32 set");
+        CocoDebugTarget.MissingDragonRoms(new() { ["roms"] = "sdk" }).Should().Contain("dragon64 set");
         File.Delete(Path.Join(_folder, "dragon32", "d32.rom"));
-        CocoDebugTarget.MissingDragonRoms(new() { ["romDirectory"] = _folder }).Should().Contain("dragon32 set");
+        CocoDebugTarget.MissingDragonRoms(new() { ["romDirectory"] = _folder }).Should().BeNull();
+        CocoDebugTarget.MissingDragonRoms(new() { ["romDirectory"] = _folder, ["model"] = "dragon32" })
+            .Should().Contain("dragon32 set");
     }
 
     /// <summary>
@@ -192,8 +290,8 @@ public sealed class DragonDebugTargetTests
 
     private static CocoDebugTarget LaunchDump((string Name, string Path) media)
     {
-        _ = CocoTestRoms.Dragon32();
-        JsonObject args = new() { ["machine"] = "dragon", [media.Name] = media.Path };
+        _ = CocoTestRoms.Dragon();
+        JsonObject args = new() { ["machine"] = "dragon", ["model"] = "dragon32", [media.Name] = media.Path };
         if (Environment.GetEnvironmentVariable("RETROCORE_DRAGON_ROMS") is null)
         {
             args["romDirectory"] = Path.Join(ExternalTestData.Root, "dragon-roms", "extract");

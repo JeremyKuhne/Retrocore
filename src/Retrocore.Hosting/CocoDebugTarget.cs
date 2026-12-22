@@ -11,8 +11,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The TRS-80 Color Computer 1, 2 or 3, or the Dragon 32, as the debugger sees it: a 6809 or 6309, the SAM's or GIME's memory map, the
-///  text screen, keyboard, cassette, sound and disks.
+///  The TRS-80 Color Computer 1, 2 or 3, or a Dragon, as the debugger sees it: a 6809 or 6309, the SAM's or
+///  GIME's memory map, the text screen, keyboard, cassette, sound and disks.
 /// </summary>
 internal sealed partial class CocoDebugTarget
     : MachineDebugTarget<M6809Stepper<CocoDebugTarget.Core>>
@@ -68,8 +68,8 @@ internal sealed partial class CocoDebugTarget
     {
         CocoModel.Coco1 => $"CoCo 1 {CpuNumber}",
         CocoModel.Coco2 => $"CoCo 2 {CpuNumber}",
-        CocoModel.Dragon32 => $"Dragon 32 {CpuNumber}",
-        _ => $"CoCo 3 {CpuNumber}"
+        CocoModel.Coco3 => $"CoCo 3 {CpuNumber}",
+        _ => $"{ModelName} {CpuNumber}"
     };
 
     private bool IsHD6309 => _machine.Processor.Variant == M6809Variant.HD6309;
@@ -599,8 +599,8 @@ internal sealed partial class CocoDebugTarget
     {
         CocoModel.Coco1 => "Color Computer 1",
         CocoModel.Coco2 => "Color Computer 2",
-        CocoModel.Dragon32 => "Dragon 32",
-        _ => "Color Computer 3"
+        CocoModel.Coco3 => "Color Computer 3",
+        _ => _machine.Configuration.Board.Name
     };
 
     private JsonObject VideoObject() => new JsonObject

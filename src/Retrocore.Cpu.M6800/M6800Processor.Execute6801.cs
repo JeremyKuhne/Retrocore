@@ -128,11 +128,16 @@ public sealed partial class M6800Processor<TBus>
             ReadRestartVector();
         }
 
-        if (cycle != total)
+        if (cycle == total)
         {
-            return;
+            ExecuteInherent6801(opcode);
         }
+    }
 
+    // The register work of the inherent instructions the MC6801 adds, or runs in more than two cycles.
+    private void ExecuteInherent6801(byte opcode)
+    {
+        ref M6800Registers r = ref _state.Registers;
         switch (opcode)
         {
             case 0x04:
@@ -200,18 +205,25 @@ public sealed partial class M6800Processor<TBus>
                 r.PC = cycle == 4 ? (ushort)(value << 8) : (ushort)(r.PC | value);
                 break;
             default:
-                switch (cycle)
-                {
-                    case 4: r.CC = (byte)(value | Reserved); break;
-                    case 5: r.B = value; break;
-                    case 6: r.A = value; break;
-                    case 7: r.X = (ushort)(value << 8); break;
-                    case 8: r.X |= value; break;
-                    case 9: r.PC = (ushort)(value << 8); break;
-                    default: r.PC |= value; break;
-                }
+                PullFrameByte(value, cycle - 4);
 
                 break;
+        }
+    }
+
+    // Takes the byte RTI pulled at an index of the seven it pulls.
+    private void PullFrameByte(byte value, int index)
+    {
+        ref M6800Registers r = ref _state.Registers;
+        switch (index)
+        {
+            case 0: r.CC = (byte)(value | Reserved); break;
+            case 1: r.B = value; break;
+            case 2: r.A = value; break;
+            case 3: r.X = (ushort)(value << 8); break;
+            case 4: r.X |= value; break;
+            case 5: r.PC = (ushort)(value << 8); break;
+            default: r.PC |= value; break;
         }
     }
 

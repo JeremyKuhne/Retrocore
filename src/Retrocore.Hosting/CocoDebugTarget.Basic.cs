@@ -70,7 +70,7 @@ internal sealed partial class CocoDebugTarget
     /// </remarks>
     public override BasicDialect? Basic => _machine.Model switch
     {
-        CocoModel.Dragon32 => null,
+        _ when Dragon => null,
         CocoModel.Coco3 => BasicDialect.SuperExtendedColorBasicWith(DiskBasicVersion),
         _ => BasicDialect.ColorBasicWith(_machine.Bus.HasExtendedBasic, DiskBasicVersion)
     };

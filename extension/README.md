@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Dragon 32, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Dragon 32, 64 and 200, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -115,7 +115,7 @@ character ROM, the Atari 400, 800, XL and XE their OS, floating point package, A
 810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K, 512K, 512K enhanced, Plus and SE need MAME's `mac128k`,
-`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), and the Dragon 32 MAME's `dragon32` ([its guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
+`mac512k`, `mac512ke`, `macplus` and `macse` dumps ([the Macintosh guide](../docs/Macintosh.md)), and the Dragons MAME's `dragon32`, `dragon64`, `tanodr64` and `dragon200` ([their guide](../docs/Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
@@ -160,7 +160,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Dragon 32, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Dragon 32, Dragon 64, Tano Dragon 64 and Dragon 200, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus and SE, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -179,7 +179,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Portable Disk Drive on the RS-232 port; on the Apple IIgs, in the first drive of
      its size, a larger one in slot 7; on the Lisa and the Macintosh, a DiskCopy 4.2 floppy, on the Macintosh a raw one too; on the Adam, its first disk drive,
      which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box);
-   - a tape, on the Model I, the Apple-1, the Color Computer, the Dragon 32, the BBC Micro, the Atari,
+   - a tape, on the Model I, the Apple-1, the Color Computer, the Dragon, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
      Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file); on the Adam, a Data Pack (`.ddp`) in its first
      Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge; on the TI-99/4A, a `.wav`
@@ -288,7 +288,7 @@ warning.
 - From a `.cpu Z80` line to the next `.cpu` of another CPU, the Z80's mnemonics
   (including `SLL`), its registers anywhere in an operand (`AF'` included) and
   the condition after a jump, call or return.
-- From a `.cpu M6800`, `.cpu M6801`, `.cpu M6809` or `.cpu HD6309` line to the next
+- From a `.cpu M6800`, `.cpu M6801`, `.cpu HD6301`, `.cpu M6809` or `.cpu HD6309` line to the next
   `.cpu`, the selected CPU's mnemonics and registers.
 - From a `.cpu I8080` or `.cpu I8085` line to the next `.cpu` of another CPU,
   Intel's mnemonics and registers, `M` and `PSW` included.
@@ -442,8 +442,8 @@ The native dialect, Retrocore's own, is specified in
 
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
-- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `M6809`, `HD6309`,
-  `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
+- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `HD6301`, `M6809`,
+  `HD6309`, `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
   [assembly with explicit immediate widths and disassembly](../docs/NativeAssembly.md#w65c816-tooling) and mnemonic
   completions; an Apple IIgs launch runs it, and a project targets it as `w65c816`. For standalone editor analysis of code above `$FFFF`, give it a section at
   the desired address.
@@ -1372,10 +1372,11 @@ ejected; the direct or CTS-selected slot says **reset to start**. An unselected 
 controller or RS-232 Pak in a slot is launch-only and never replaced by a ROM action. Cartridge images are not saved
 back.
 
-`"machine": "dragon"` debugs a Dragon 32, a Color Computer relative with a PAL display and a parallel printer port, in
-the same way, with `ramKilobytes` (32 or 64), `cpu`, `cartridge` (a ROM image or a `.dgn` file), `autostart`,
-`cassette`, `fastCassette` and `sound`. It needs MAME's `dragon32` set, and its BASIC does not debug yet. See the
-[Dragon guide](../docs/Dragon.md).
+`"machine": "dragon"` debugs a Dragon, a Color Computer relative with a parallel printer port and,
+except on the Tano, a PAL display, in the same way. `model` is `dragon64`, the default, `dragon32`, `tano64` (the 64 for
+NTSC) or `dragon200`. It takes `cpu`, `cartridge` (a ROM image or a `.dgn` file), `autostart`, `cassette`,
+`fastCassette`, `sound`, on the Dragon 32 `ramKilobytes` (32 or 64), and on the Tano `artifacts`. It needs MAME's set for
+the model, and its BASIC does not debug yet. See the [Dragon guide](../docs/Dragon.md).
 
 ## Debugging on the ColecoVision
 
@@ -1685,6 +1686,7 @@ checks. The machine is configured by:
 - `executable`, an `.xex` that boots from drive 1 on a disk built for it;
 - `cassette`, a `.cas` tape, a `.wav` recording of one or an `.xex` on a boot tape; `fastCassette` (on by
   default) and `sound` (`speaker` or `off`);
+- `serialPorts`, for the 850 Interface Module's serial ports, `R1:` to `R4:`, off by default;
 - `selfTestJumper`, on the 1200XL, for its option jumper J1;
 - `controllerType`: `joystick`, `paddles` or `lightPen`. Game controllers drive the
   ports, the first port 1 (port 2 with a light pen), unless `controllers` is false: each

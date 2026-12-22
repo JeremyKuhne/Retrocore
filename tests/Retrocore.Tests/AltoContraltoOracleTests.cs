@@ -27,17 +27,7 @@ public class AltoContraltoOracleTests
     [TestMethod]
     public void EmulatorCyclesMatchContralto()
     {
-        string directory = Environment.GetEnvironmentVariable("RETROCORE_ALTO_ORACLE") is { Length: > 0 } configured
-            ? configured
-            : Path.Join(ExternalTestData.Root, "alto-oracle");
-
-        string path = Path.Join(directory, "alto-emulator.json");
-        if (!File.Exists(path))
-        {
-            Assert.Inconclusive($"The ContrAlto 2 suite is not at {path}.");
-        }
-
-        using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(path));
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(OracleFile("alto-emulator.json")));
         ushort[] constants = Words(document.RootElement.GetProperty("constants"));
         List<string> failures = [];
         int count = 0;
@@ -53,6 +43,26 @@ public class AltoContraltoOracleTests
 
         count.Should().BePositive();
         failures.Should().BeEmpty($"{failures.Count} of {count} tests differ");
+    }
+
+    /// <summary>
+    ///  The path of a file the ContrAlto 2 runner wrote; the test is inconclusive without it.
+    /// </summary>
+    /// <param name="name">The file's name.</param>
+    /// <returns>The path.</returns>
+    internal static string OracleFile(string name)
+    {
+        string directory = Environment.GetEnvironmentVariable("RETROCORE_ALTO_ORACLE") is { Length: > 0 } configured
+            ? configured
+            : Path.Join(ExternalTestData.Root, "alto-oracle");
+
+        string path = Path.Join(directory, name);
+        if (!File.Exists(path))
+        {
+            Assert.Inconclusive($"ContrAlto 2's results are not at {path}.");
+        }
+
+        return path;
     }
 
     private static string? Run(JsonElement test, ushort[] constants)

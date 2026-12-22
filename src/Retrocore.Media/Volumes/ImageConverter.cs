@@ -117,6 +117,7 @@ public static class ImageConverter
             "2MG" => TwoImg(image),
             "DiskCopy 4.2" => DiskCopy(DiskCopyImage.Load(image)),
             "ProDOS blocks" => Blocks(Wrap(image, locked: false), locked: false),
+            "Macintosh blocks" when image.Length % BlockSize == 0 => Blocks(Wrap(image, locked: false), locked: false),
             "JV1" or "JV3" or "JVC" => Floppy(Whole(image, reading.Format), []),
             "DMK" => Floppy(Whole(image, reading.Format), [], RestNote(image, DmkFormat.ImageLength(image))),
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),

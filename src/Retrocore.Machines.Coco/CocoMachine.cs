@@ -44,14 +44,17 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(roms);
         configuration.Validate();
-        if (roms.IsCoco3 != (configuration.Model == CocoModel.Coco3) || roms.IsDragon != configuration.Board.IsDragon)
+        CocoBoard board = configuration.Board;
+        if (roms.IsCoco3 != (configuration.Model == CocoModel.Coco3)
+            || roms.IsDragon != board.IsDragon
+            || roms.Basic64.IsEmpty == board.IsDragon64)
         {
             throw new ArgumentException("The ROMs are not this model's.", nameof(roms));
         }
 
         Configuration = configuration;
-        _timeRate = configuration.Board.TimeRate;
-        _referenceHertz = (int)Math.Round(configuration.Board.ClockHertz);
+        _timeRate = board.TimeRate;
+        _referenceHertz = (int)Math.Round(board.ClockHertz);
         Bus = new(configuration, roms) { DiskController = diskController };
         CartridgeSlots = new(Bus);
         Processor = new(Bus, configuration.Cpu);
@@ -92,7 +95,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
 
     /// <summary>
     ///  Gets the devices: the cassette recorder, the current disk controller's drives, the serial I/O port's output
-    ///  or a Dragon's printer, the RS-232 Pak's, and the cartridge slots.
+    ///  or a Dragon's printer and its serial port, the RS-232 Pak's, and the cartridge slots.
     /// </summary>
     public IReadOnlyList<IDevice> Devices
     {
@@ -109,6 +112,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
                 List<IDevice> devices = [Cassette];
                 if (controller is not null) { devices.AddRange(controller.Drives); }
                 devices.Add(Bus.Printer?.Device ?? Bus.SerialPort.Device);
+                if (Bus.DragonSerial is { } serial) { devices.Add(serial.Device); }
                 if (pak is not null) { devices.Add(pak.Device); }
                 devices.AddRange(cartridges);
                 _devices = [.. devices];

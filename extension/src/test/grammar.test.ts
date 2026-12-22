@@ -532,6 +532,21 @@ test("after .cpu M6801, the 6800's and the 6801's mnemonics are highlighted", ()
     assert.ok(!scopeAt(lines[4], result[4], "PSHS").includes(scope.opcode));
 });
 
+test("after .cpu HD6301, its own mnemonics are highlighted", () => {
+    const lines = [
+        ".cpu HD6301",
+        "        OIM #$80,5,X",
+        "        XGDX",
+        "        SLP"
+    ];
+    const result = lineTokens(lines);
+    assert.ok(scopeAt(lines[0], result[0], "HD6301").includes("constant.language.processor.retrocore"));
+    assert.ok(scopeAt(lines[1], result[1], "OIM").includes(scope.opcode));
+    assert.ok(scopeAt(lines[1], result[1], "X").includes(scope.register));
+    assert.ok(scopeAt(lines[2], result[2], "XGDX").includes(scope.opcode));
+    assert.ok(scopeAt(lines[3], result[3], "SLP").includes(scope.flow));
+});
+
 test("after .cpu M6800, Motorola 6800 family mnemonics and registers are highlighted, not the 6809's", () => {
     const lines = [
         ".cpu M6800",

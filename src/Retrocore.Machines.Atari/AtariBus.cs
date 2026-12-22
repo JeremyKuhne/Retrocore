@@ -115,6 +115,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     /// <param name="right">The 800's right cartridge, or null.</param>
     /// <param name="diskDrives">How many disk drives are on the serial bus, 0-4: <c>D1:</c> and up.</param>
     /// <param name="driveKind">How the disk drives are emulated.</param>
+    /// <param name="serialPorts">Whether the 850 Interface Module's serial ports are on the serial bus.</param>
     /// <exception cref="ArgumentException">
     ///  Hardware-level drives are asked for and <paramref name="roms"/> has no firmware for them, or the ROMs or a
     ///  cartridge are not the model's.
@@ -128,7 +129,8 @@ public sealed class AtariBus : IBus<ushort, byte>
         AtariCartridge? left,
         AtariCartridge? right,
         int diskDrives,
-        AtariDiskDriveKind driveKind)
+        AtariDiskDriveKind driveKind,
+        bool serialPorts)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(diskDrives);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(diskDrives, 4);
@@ -215,6 +217,7 @@ public sealed class AtariBus : IBus<ushort, byte>
         Drives = drives;
         PrinterPort = new(this);
         Sio.Attach(PrinterPort);
+        if (serialPorts) { SerialPorts = new(this, bootable: diskDrives == 0); }
         _810s = [.. drives.OfType<Atari810>()];
         _1050s = [.. drives.OfType<Atari1050>()];
         _driveHertz = _810s.Length != 0 ? Atari810.ClockHertz : _1050s.Length != 0 ? Atari1050.ClockHertz : 0;
@@ -334,6 +337,11 @@ public sealed class AtariBus : IBus<ushort, byte>
     ///  Gets the 850 Interface Module's printer port on the serial bus.
     /// </summary>
     public AtariPrinterPort PrinterPort { get; }
+
+    /// <summary>
+    ///  Gets the serial ports of the 850 Interface Module on the serial bus, or null when they aren't there.
+    /// </summary>
+    public Atari850? SerialPorts { get; }
 
     /// <summary>
     ///  Gets the machine cycles since power-on, DMA included.

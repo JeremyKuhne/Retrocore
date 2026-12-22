@@ -60,11 +60,13 @@ public sealed partial class M68000Processor<TBus>
                 Exception(IllegalInstructionVector, atOpcode: true);
                 return true;
             case 0x4E70:
-                // RESET: 132 clocks in all, 128 idle (the RESET line held for 124 of them) then the prefetch; the
-                // bus has no reset signal yet, so only the time shows.
+                // RESET: 132 clocks in all, 128 idle then the prefetch. The RESET line is low for 124 of the idle ones;
+                // the manual doesn't say which, so the first are taken.
                 if (PrivilegeViolation()) { return true; }
 
-                Idle(128);
+                Idle(124);
+                Act(M68000Action.ResetDevices);
+                Idle(4);
                 Emit(M68000MicroKind.PrefetchLast);
                 return true;
             case 0x4E72:

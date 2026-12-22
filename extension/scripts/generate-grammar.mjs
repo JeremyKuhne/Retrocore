@@ -163,7 +163,7 @@ if (m6800Instructions.size < 50) throw new Error("The M6800 description lists to
 const m6800Flow = [...m6800Instructions].filter(name => m6800FlowInstructions.has(name));
 const m6800Ordinary = [...m6800Instructions].filter(name => !m6800FlowInstructions.has(name));
 const m6800Registers = ["PC", "CC", "A", "B", "X", "S"];
-const m6800Cpus = "(?i:M6800|M6801)";
+const m6800Cpus = "(?i:M6800|M6801|HD6301)";
 
 // The 8080 and 8085 share one description; both sets' mnemonics highlight after either .cpu.
 const i8080Definitions = readFileSync(resolve(extension, "..", "src", "Retrocore.Cpu.I8080", "I8080Isa.txt"), "utf8");
@@ -433,7 +433,7 @@ const grammar = {
                     end: "$",
                     patterns: [
                         { include: "#comments" },
-                        { match: `\\b${alternatives([...variants.keys(), "65SC02", "Z80", "M6800", "M6801", "M6809", "HD6309", "M68000", "TMS9900", "GPL", "I8080", "I8085"])}\\b`, name: "constant.language.processor.retrocore" },
+                        { match: `\\b${alternatives([...variants.keys(), "65SC02", "Z80", "M6800", "M6801", "HD6301", "M6809", "HD6309", "M68000", "TMS9900", "GPL", "I8080", "I8085"])}\\b`, name: "constant.language.processor.retrocore" },
                         ...operands
                     ]
                 },
@@ -568,4 +568,4 @@ const grammar = {
 
 const output = resolve(extension, "syntaxes", "retrocore.tmLanguage.json");
 writeGenerated(output, JSON.stringify(grammar, null, 2) + "\n", "Assembly grammar is stale. Run npm run generate:grammar.");
-console.log(`Retrocore grammar: ${instructions.size} 6502 family mnemonics from ${variants.size} complete CPU maps, ${z80Instructions.size} Z80 mnemonics, ${m6800Instructions.size} 6800 and 6801 mnemonics, ${m6809.flow.length + m6809.ordinary.length} M6809 mnemonics, ${hd6309.flow.length + hd6309.ordinary.length} HD6309 mnemonics and ${i8080Instructions.size} 8080 and 8085 mnemonics.`);
+console.log(`Retrocore grammar: ${instructions.size} 6502 family mnemonics from ${variants.size} complete CPU maps, ${z80Instructions.size} Z80 mnemonics, ${m6800Instructions.size} 6800, 6801 and 6301 mnemonics, ${m6809.flow.length + m6809.ordinary.length} M6809 mnemonics, ${hd6309.flow.length + hd6309.ordinary.length} HD6309 mnemonics and ${i8080Instructions.size} 8080 and 8085 mnemonics.`);

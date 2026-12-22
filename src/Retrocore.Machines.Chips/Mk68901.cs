@@ -35,7 +35,7 @@ namespace Retrocore.Machines.Chips;
 /// </remarks>
 public sealed partial class Mk68901
 {
-    // The registers, by the number on A5 to A1 (figure 2).
+    // The registers, by the number on A5 to A1 (figure 4).
     private const int GeneralPurposeData = 0x00;
     private const int ActiveEdge = 0x01;
     private const int DataDirection = 0x02;

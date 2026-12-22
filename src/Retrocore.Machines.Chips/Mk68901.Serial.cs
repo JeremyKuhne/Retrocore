@@ -91,8 +91,8 @@ public sealed partial class Mk68901 : ISerialLine
     // The serial clocks in a bit.
     private int BitClocks => (_usartControl & 0x80) != 0 ? 16 : 1;
 
-    // The serial clocks in a character: a start bit, the word, a parity bit if enabled, and 1, 1.5 or 2 stop bits. 0 for
-    // the synchronous format.
+    // The serial clocks in a character: a start bit, the word, a parity bit if enabled, and 1, 1.5 or 2 stop bits (the
+    // half is lost with one clock to a bit). 0 for the synchronous format.
     private int CharacterClocks
     {
         get
@@ -146,7 +146,10 @@ public sealed partial class Mk68901 : ISerialLine
     {
         _syncCharacter = _usartControl = _receiverStatus = 0;
         _transmitterStatus &= unchecked((byte)~(Underrun | SendBreak | TransmitterEnable));
-        _overrunWaiting = _breakWaiting = _breakRead = _underrunArmed = false;
+        _overrunWaiting = _breakWaiting = _breakRead = false;
+
+        // A character the reset leaves in the buffer still has its underrun to come.
+        _underrunArmed = (_transmitterStatus & TransmitBufferEmpty) == 0;
         _sending = Sending.Nothing;
         _sendingClocks = 0;
         FollowLine();

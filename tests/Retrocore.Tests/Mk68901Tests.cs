@@ -497,6 +497,26 @@ public class Mk68901Tests
     }
 
     /// <summary>
+    ///  A character still in the buffer at a reset is sent once the transmitter is set up again, and then underruns.
+    /// </summary>
+    [TestMethod]
+    public void ACharacterKeptThroughAResetUnderruns()
+    {
+        Mk68901 chip = Serial(out List<byte> sent);
+        chip.Write(Udr, 0x41);
+        chip.Reset();
+        chip.Read(Tsr).Should().Be(0);
+        chip.Write(Ucr, 0x88);
+        chip.Write(Tcdcr, 0x01);
+        chip.Write(Tsr, 0x01);
+        chip.Advance(10_000);
+        sent.Should().Equal([0x41]);
+        chip.Read(Tsr).Should().Be(0xC1);
+        chip.Advance(10_000);
+        chip.Read(Tsr).Should().Be(0x81, "one underrun for each load");
+    }
+
+    /// <summary>
     ///  The control register sets the word, parity and stop bits, and so a character's time, and masks what is sent
     ///  and received.
     /// </summary>

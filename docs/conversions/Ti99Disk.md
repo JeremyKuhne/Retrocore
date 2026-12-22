@@ -35,15 +35,18 @@ The IDs are TIDISK.
 - TIDISK-3. The routines that the code calls through the stack in VDP RAM, and the one that pushes, pops and sets the
   VDP's address, are used through macros (`call`, `push`, `pop`, `vread`, `vwrite`), since the word after each call is
   its operand.
-- TIDISK-4. The controller's data lines are inverted on the card, so the commands and the status bits are written as the
-  processor sees them, with the FD1771's own value in the comment.
+- TIDISK-4. The controller's data lines are inverted on the card, so the commands are written as the processor
+  sends them, with the FD1771's own value in the comment. The code inverts the status before it tests it.
 - TIDISK-5. The constants that are bytes of other instructions are written as in the console's ROM (TI99-2).
 
 ## Where the ROM and the specifications differ
 
-- A file that isn't on the disk gives error 2 (bad attribute) when it is opened for INPUT, not an error of its own.
+- A file that isn't on the disk gives error 2 (bad attribute) when it is opened for INPUT, not the
+  specification's error 7 (file error).
 - STATUS shows a file of type DISPLAY with records of fixed length as one of variable length, unless it is protected.
   The status bits themselves are as in the Editor/Assembler manual.
+- STATUS gives the physical end of the disk only for records of fixed length. A file of variable length is at its
+  logical end, also on a full disk.
 
 ## Open questions
 

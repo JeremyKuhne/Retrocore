@@ -402,7 +402,7 @@ public sealed partial class DesktopStartMediaTests
 
             if (romFolder is not null) { configuration["romDirectory"] = romFolder; }
 
-            // The TI-99/4A's disk controller needs its DSR ROM, MAME's ti99_fdc set, which CI doesn't have either.
+            // Stand-ins for the TI-99/4A's disk controller's DSR ROM save building it.
             if (family == "ti99-4a" && romFolder is not null) { Ti99DebugTargetTests.WriteDiskDsr(romFolder); }
 
             IReadOnlyList<DeviceState> devices;

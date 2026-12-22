@@ -10,7 +10,7 @@ byte for byte to the disk's records (`KayproCpmTests`):
 | `Bdos.asm`, with five modules | `$EC00-$F9FF` | Records 17-44 | Digital Research's BDOS, which programs call at `$0005` |
 | `KayproBios.asm` | `$FA00-$FBFF` | Records 45-48 | Kaypro's BIOS, which the BDOS calls |
 
-The records are counted from track 0's first, 40 to a track; on track 1 the directory's 16 come first.
+The records are counted from track 0's first, 40 to a track; the directory's 16, the first of track 1, are left out.
 `CpmEquates.asm` has what the parts share: page zero, the BDOS's functions, the file control block and where each part
 lies.
 
@@ -87,4 +87,5 @@ The IDs are CP.
   parsed had, and that was none.
 - A function that logs a drive in, as the first to use it does, leaves `$FF` as its result when the user has a file there
   whose name starts with a dollar sign. That is how the CCP learns of a SUBMIT file, but a sequential read or write of
-  another drive's file then returns it too, the write without writing. A program that opens its files first never sees it.
+  another drive's file then returns it too, the write without writing. A program that opens its files first
+  doesn't see it, unless it resets a drive.

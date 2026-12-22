@@ -773,7 +773,7 @@ internal sealed class MediaWindow : Window
             return;
         }
 
-        await Task.Run(() => NewImageFile.Write(path, kind, name, kilobytes, system, overwrite: true));
+        ImageEdits.Replace(path, await Task.Run(() => NewImageFile.Write(path, kind, name, kilobytes, system, overwrite: true)));
         await Changed(path);
         await OpenAsync(() => MediaLocation.Of(path), path, into);
     });

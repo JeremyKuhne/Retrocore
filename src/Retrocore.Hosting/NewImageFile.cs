@@ -20,11 +20,12 @@ internal static class NewImageFile
     /// <param name="kilobytes">What it holds, in K, or null for a floppy's.</param>
     /// <param name="system">The image of a disk whose system it takes, or null for none.</param>
     /// <param name="overwrite">Whether it may replace a file, which is kept as its backup.</param>
+    /// <returns>The image's bytes.</returns>
     /// <exception cref="ArgumentException">There is no such disk, or the other has no system for it.</exception>
-    /// <exception cref="InvalidDataException">The other disk does not read, or its system is damaged.</exception>
+    /// <exception cref="InvalidDataException">The other disk does not read, or not all of it does.</exception>
     /// <exception cref="IOException">It cannot be written, or a file is there already.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder or the other disk may not be used.</exception>
-    internal static void Write(string path, NewImageKind kind, string? name, int? kilobytes, string? system, bool overwrite)
+    internal static byte[] Write(string path, NewImageKind kind, string? name, int? kilobytes, string? system, bool overwrite)
     {
         path = Path.GetFullPath(path);
         string file = Path.GetFileName(path);
@@ -42,10 +43,19 @@ internal static class NewImageFile
             string why = outcome == "conflict" ? "changed meanwhile, so it is left as it is" : "or its folder is read-only";
             throw new IOException($"{file} {why}.");
         }
+
+        return image;
     }
 
-    // The first volume of a disk, which is the one that starts.
-    private static IMediaVolume System(string path) =>
-        MediaRecognizer.Read(File.ReadAllBytes(path), Path.GetExtension(path)).SelectMany(reading => reading.Volumes).FirstOrDefault()
-            ?? throw new InvalidDataException($"{Path.GetFileName(path)} holds no file system that Retrocore reads.");
+    // The first volume of a disk, which is the one that starts. What did not read could be the system's.
+    private static IMediaVolume System(string path)
+    {
+        string file = Path.GetFileName(path);
+        MediaReading reading = MediaRecognizer.Read(File.ReadAllBytes(path), Path.GetExtension(path)).FirstOrDefault(reading => reading.Volumes.Count != 0)
+            ?? throw new InvalidDataException($"{file} holds no file system that Retrocore reads.");
+
+        return reading.Notes is [string lost, ..]
+            ? throw new InvalidDataException($"Not all of {file} reads, so its system is not copied. {lost}")
+            : reading.Volumes[0];
+    }
 }

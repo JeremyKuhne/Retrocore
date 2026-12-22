@@ -245,6 +245,10 @@ public class MediaCommandTests
         Run(0, "put", disk, Write("PRODOS", [1, 2]), "--type", "SYS");
         Run(0, "put", disk, Write("BASIC.SYSTEM", [3]), "--type", "SYS");
         string start = Path.Join(_folder, "start.po");
+        Run(1, "new", start, "prodos", "--system", disk).Should().Contain("no system to copy");
+        byte[] boots = File.ReadAllBytes(disk);
+        boots[64] = 0x01;
+        File.WriteAllBytes(disk, boots);
         Run(0, "new", start, "prodos", "--system", disk).Should().Contain("a startable ProDOS or SOS disk");
         Run(0, "ls", start).Should().Contain("\"BLANK\"").And.Contain("PRODOS").And.Contain("BASIC.SYSTEM");
         Run(0, "new", start, "dos33", "--overwrite");

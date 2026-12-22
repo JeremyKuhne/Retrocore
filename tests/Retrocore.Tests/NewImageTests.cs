@@ -109,6 +109,10 @@ public sealed class NewImageTests
             proDos = Open(proDos.Write(name, [(byte)name.Length], new(type, 0x2000, Locked: name == "PRODOS")), ".po");
         }
 
+        Refused("prodos", ".po", proDos, "*no system to copy*");
+        byte[] boots = proDos.SetLocked("NOTES", locked: true);
+        boots[0] = 0x01;
+        proDos = Open(boots, ".po");
         IEditableVolume made = Open(NewImage.Create(Kind("prodos"), ".2mg", system: proDos), ".2mg");
         made.List().Select(file => (file.Name, file.Type, file.Address, file.Locked))
             .Should().Equal(("PRODOS", "SYS", 0x2000L, true), ("A.SYSTEM", "SYS", 0x2000L, false));

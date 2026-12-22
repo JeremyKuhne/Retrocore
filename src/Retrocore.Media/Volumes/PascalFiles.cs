@@ -91,6 +91,7 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
         // The boot is blocks 0 and 1, which reads SYSTEM.APPLE.
         if (system is not PascalFiles other) { throw NewImage.OtherSystem(system, FileSystem); }
         if (!other.SystemFiles.Contains("SYSTEM.APPLE")) { throw NewImage.NoSystem(system); }
+        NewImage.CheckBoot(system, other.Block(0));
         byte[] changed = [.. disk];
         for (int block = 0; block < 2; block++) { DiskBlocks.Write(changed, proDosOrder, block, other.Block(block)); }
         return image(changed);

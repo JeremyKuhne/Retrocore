@@ -228,6 +228,21 @@ public class WesternDigitalFloppyDiskControllerTests
         controller.Track.Should().Be((byte)after);
     }
 
+    /// <summary>
+    ///  With no drive selected nothing says that a head is at track 0, so the track register follows a seek.
+    /// </summary>
+    [TestMethod]
+    public void SteppingOutWithNoDriveKeepsTheTrack()
+    {
+        WesternDigitalFloppyDiskController controller = new(1_000_000, wd179x: true);
+        controller.SelectTimed(-1, 0, doubleDensity: true);
+        controller.Write(1, 20);
+        controller.Write(3, 17);
+        controller.Write(0, 0x18);
+        for (int cycle = 0; cycle < 1_000_000 && controller.IsBusy; cycle++) { controller.Tick(); }
+        controller.Track.Should().Be(17);
+    }
+
     private static void Tick(WesternDigitalFloppyDiskController controller, int cycles)
     {
         for (int cycle = 0; cycle < cycles; cycle++) { controller.Tick(); }

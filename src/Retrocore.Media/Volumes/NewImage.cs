@@ -128,11 +128,11 @@ public static class NewImage
     ///  Refuses a disk whose first sector, which starts its machine, has one byte throughout, as a data disk's does.
     /// </summary>
     /// <param name="system">The disk's volume.</param>
-    /// <param name="tracks">Its system tracks.</param>
+    /// <param name="boot">Its boot, or all of its system tracks.</param>
     /// <exception cref="ArgumentException">It has no system.</exception>
-    internal static void CheckBoot(IMediaVolume system, ReadOnlySpan<byte> tracks)
+    internal static void CheckBoot(IMediaVolume system, ReadOnlySpan<byte> boot)
     {
-        if (!tracks[..DosDisk.SectorSize].ContainsAnyExcept(tracks[0])) { throw NoSystem(system); }
+        if (!boot[..DosDisk.SectorSize].ContainsAnyExcept(boot[0])) { throw NoSystem(system); }
     }
 
     /// <summary>
@@ -144,13 +144,18 @@ public static class NewImage
         new($"The {system.FileSystem} disk has no system to copy.", nameof(system));
 
     /// <summary>
-    ///  Makes the refusal of a disk of another system.
+    ///  Makes the refusal of a disk of another system or size, or in a format that is only read.
     /// </summary>
     /// <param name="system">Its volume.</param>
     /// <param name="wanted">The system it should be of.</param>
     /// <returns>The exception.</returns>
-    internal static ArgumentException OtherSystem(IMediaVolume system, string wanted) =>
-        new($"A {wanted} disk does not take its system from a {system.FileSystem} one.", nameof(system));
+    internal static ArgumentException OtherSystem(IMediaVolume system, string wanted) => new(
+        system.FileSystem != wanted
+            ? $"A {wanted} disk does not take its system from a {system.FileSystem} one."
+            : system is IEditableVolume
+                ? $"The {wanted} disk is of another size, so its system does not fit."
+                : $"The {wanted} disk is in a format that Retrocore only reads, so its system is not copied. Save it in another first.",
+        nameof(system));
 
     // The volume's name as its system takes it, or a plain one.
     private static string Name(NewImageKind kind, string? name)

@@ -132,12 +132,13 @@ format. `media new` alone lists the kinds:
 
 - `--size` is what a ProDOS or SOS volume holds, in K: 140 unless it is given, 800 for a 3.5-inch disk, or up to a hard
   disk's 32,767. Only PO, 2MG and HDV hold more than 140K.
-- A volume whose name is not given is `BLANK`.
+- A volume that has a name is `BLANK` when none is given.
 - `--system` copies the system from another disk of the same kind, so that the new one starts its machine: the boot
   tracks; on Apple Pascal the `SYSTEM.` files; for ProDOS `PRODOS` and `BASIC.SYSTEM`, or the first other `.SYSTEM`
   file; and for SOS its kernel, interpreter and driver files. Retrocore has no system of its own to give. LDOS, TRSDOS 6
   and LS-DOS disks that start their machine are made with the system's own `BACKUP`, and Disk BASIC is in the Color
-  Computer's ROM.
+  Computer's ROM. A disk of which something does not read, or in a format that is only read, such as Teledisk or A2R,
+  gives no system.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
 
 ## The media window

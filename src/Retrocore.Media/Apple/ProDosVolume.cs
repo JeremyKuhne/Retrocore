@@ -161,6 +161,7 @@ public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume
         // The boot is blocks 0 and 1.
         if (system is not ProDosVolume other) { throw NewImage.OtherSystem(system, FileSystem); }
         if (((ISystemVolume)other).SystemFiles.Count == 0) { throw NewImage.NoSystem(system); }
+        NewImage.CheckBoot(system, other._image);
         byte[] changed = [.. _image];
         other._image.AsSpan(0, 2 * BlockSize).CopyTo(changed);
         return _container(changed);

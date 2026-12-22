@@ -127,6 +127,27 @@ public sealed class Apple2gsDebugTargetTests
     });
 
     /// <summary>
+    ///  <c>retrocore test</c> asks after each model's own ROMs: they are missing where the folder lacks them, and a chip
+    ///  of the wrong size is a fault.
+    /// </summary>
+    [TestMethod]
+    public void MissingRomsAreTheModels() => WithRoms((args, folder) =>
+    {
+        Apple2gsDebugTarget.MissingRoms(null, args).Should().BeNull();
+        Apple2gsDebugTarget.MissingRoms("rom01", args).Should().BeNull();
+        Apple2gsDebugTarget.MissingRoms("rom03", args).Should().BeNull();
+        const string Missing = "342-0077-a is missing; romDirectory needs MAME's apple2gsr0 set unzipped";
+        Apple2gsDebugTarget.MissingRoms("rom00", args).Should().Be(Missing);
+
+        File.WriteAllBytes(Path.Join(folder, "apple2gs", "341-0728"), [0]);
+        Action wrong = () => Apple2gsDebugTarget.MissingRoms("rom03", args);
+        wrong.Should().Throw<ArgumentException>().WithMessage("*341-0728*");
+
+        args["roms"] = "sdk";
+        Apple2gsDebugTarget.MissingRoms("rom01", args).Should().StartWith("The SDK has no source of the Apple IIgs's ROMs yet");
+    });
+
+    /// <summary>
     ///  <c>diskController</c> puts the block controller in for a small image too, and a hard disk whose image is gone
     ///  or was exchanged for a small one still finds its controller at the next launch.
     /// </summary>

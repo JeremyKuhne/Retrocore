@@ -8,15 +8,16 @@ namespace Retrocore.Hosting;
 
 internal sealed partial class Apple3DebugTarget
 {
-    // Where SYSGLOB has SOS's version, such as "SOS 1.3   01-NOV-82", in 1.3 and 1.1.
+    // Where SYSGLOB has SOS's version, such as "SOS 1.3   01-NOV-82": the first is 1.3's and 1.1's, the second 1.0's.
     private const ushort SosVersionAddress = 0x1990;
+    private const ushort Sos10VersionAddress = 0x1982;
 
     // The modules of the SOS kernels, in the order the session has them: the one in memory is first, and 1.3's while
     // none is.
     private (int Version, SourceMapModule Module)[] _sosKernels = [];
 
     /// <summary>
-    ///  Gets the release of SOS in memory the SDK's source builds: 130, 110, 109, or 0 for none.
+    ///  Gets the release of SOS in memory the SDK's source builds: 130, 110, 109, 100, or 0 for none.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -28,15 +29,16 @@ internal sealed partial class Apple3DebugTarget
     {
         get
         {
-            if (Reads(0, "SOS 1.3"u8)) { return 130; }
-            if (!Reads(0, "SOS 1.1"u8)) { return 0; }
-            return Reads(17, "82"u8) ? 110 : Reads(10, "04-SEP-81"u8) ? 109 : 0;
+            if (Reads(SosVersionAddress, "SOS 1.3"u8)) { return 130; }
+            if (Reads(Sos10VersionAddress, "SOS 1.0  21-NOV-80"u8)) { return 100; }
+            if (!Reads(SosVersionAddress, "SOS 1.1"u8)) { return 0; }
+            return Reads(SosVersionAddress + 17, "82"u8) ? 110 : Reads(SosVersionAddress + 10, "04-SEP-81"u8) ? 109 : 0;
 
-            bool Reads(int offset, ReadOnlySpan<byte> text)
+            bool Reads(int address, ReadOnlySpan<byte> text)
             {
                 for (int index = 0; index < text.Length; index++)
                 {
-                    if (Peek((ushort)(SosVersionAddress + offset + index)) != text[index]) { return false; }
+                    if (Peek((ushort)(address + index)) != text[index]) { return false; }
                 }
 
                 return true;
@@ -47,11 +49,11 @@ internal sealed partial class Apple3DebugTarget
     // The release whose names the session shows: the one in memory, and 1.3 before any is and with any other SOS.
     private int ShownSos => SosInMemory is int version and not 0 ? version : 130;
 
-    // Adds the releases' kernels, 1.3's first. They share most of their code, from the same source files, but parts of
+    // Adds the releases' kernels, 1.3's first. They share much of their code, from the same source files, but parts of
     // it are elsewhere. So each applies only while it is the release shown. Returns the kernels, assembled.
     private (int Version, AssemblyResult Kernel)[] AddSosKernels(DebugInfo debug, string path)
     {
-        ReadOnlySpan<int> versions = [130, 110, 109];
+        ReadOnlySpan<int> versions = [130, 110, 109, 100];
         var kernels = new (int Version, AssemblyResult Kernel)[versions.Length];
         var modules = new (int Version, SourceMapModule Module)[versions.Length];
         for (int i = 0; i < versions.Length; i++)

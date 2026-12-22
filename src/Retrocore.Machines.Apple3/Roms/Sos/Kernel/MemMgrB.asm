@@ -9,9 +9,17 @@
 ;; Uses: A, X
 ;; See: <NXTFRSEG>, <NXTFRPG>, <FIND_SEG>
 NXTFRSEG_I:
+    .if VERSION >= 109
     lda a:VRT_LIM
+    .else
+    lda VRT_LIM
+    .endif
     sta CFS_PTR
+    .if VERSION >= 109
     lda a:VRT_LIM+1
+    .else
+    lda VRT_LIM+1
+    .endif
     sta CFS_PTR+1
     lda #0
     sta CFS_PREV
@@ -19,9 +27,17 @@ NXTFRSEG_I:
     stx CFS_NEXT
 FRSGI010:
     beq FRSGI_EXIT
+    .if VERSION >= 109
     lda a:VRT_LIM
+    .else
+    lda VRT_LIM
+    .endif
     cmp ST_LIML,x
+    .if VERSION >= 109
     lda a:VRT_LIM+1
+    .else
+    lda VRT_LIM+1
+    .endif
     sbc ST_LIMH,x
     bcs FRSGI020
     stx CFS_PREV
@@ -31,9 +47,17 @@ FRSGI010:
     jmp FRSGI010
 FRSGI020:
     lda ST_LIML,x
+    .if VERSION >= 109
     cmp a:VRT_LIM
+    .else
+    cmp VRT_LIM
+    .endif
     lda ST_LIMH,x
+    .if VERSION >= 109
     sbc a:VRT_LIM+1
+    .else
+    sbc VRT_LIM+1
+    .endif
     bcc FRSGI_EXIT
     jsr NXTFRPG
 FRSGI_EXIT:
@@ -314,8 +338,13 @@ CHGS052:
     ldy #>VRT_BASE
     jmp CHGS056
 CHGS054:
+    .if VERSION >= 109
     ldx a:VRT_LIM
     ldy a:VRT_LIM+1
+    .else
+    ldx VRT_LIM
+    ldy VRT_LIM+1
+    .endif
 CHGS056:
     stx CHG_NEW
     sty CHG_NEW+1

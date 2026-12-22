@@ -14,9 +14,10 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   SOS's loader relocates each driver in SOS.DRIVER into a bank of its choosing and enters its devices in the
-///   device manager's system device table: where each device's DIB has its name, and its bank. A driver's code starts with its first
-///   DIB, so that DIB's name says which source it is and its address where the code starts. The source is assembled
-///   there and maps in that bank; as everywhere, a line applies only where memory holds its bytes.
+///   device manager's system device table: where each device's DIB has its name, and its bank. (SOS 1.0 puts them all
+///   in the system bank, and its table has no banks.) A driver's code starts with its first DIB, so that DIB's name
+///   says which source it is and its address where the code starts. The source is assembled there and maps in that
+///   bank; as everywhere, a line applies only where memory holds its bytes.
 ///  </para>
 /// </remarks>
 internal sealed class SosDriverModules
@@ -77,9 +78,17 @@ internal sealed class SosDriverModules
         {
             var symbols = kernel.SymbolDefinitions.ToDictionary(symbol => symbol.Name, symbol => symbol.Value);
             ushort highest = Symbol(symbols, "DEVMGR::MAX_DNUM");
+            if (version == 100)
+            {
+                // SOS 1.0 keeps the addresses as words, and loads every driver into the system bank.
+                ushort words = Symbol(symbols, "DEVMGR::SDT_DIB");
+                _tables.Add(version, new(highest, words, (ushort)(words + 1), DibStride: 2, Symbol(symbols, "SYSGLOB::SYSBANK"), BankStride: 0));
+                continue;
+            }
+
             ushort low = Symbol(symbols, "DEVMGR::SDT_DIBL");
             ushort high = Symbol(symbols, "DEVMGR::SDT_DIBH");
-            _tables.Add(version, new(highest, low, high, Symbol(symbols, "DEVMGR::SDT_BANK")));
+            _tables.Add(version, new(highest, low, high, DibStride: 1, Symbol(symbols, "DEVMGR::SDT_BANK"), BankStride: 1));
         }
     }
 
@@ -97,7 +106,7 @@ internal sealed class SosDriverModules
         {
             // The table points at each DIB's name, 4 bytes into it.
             ushort dib = (ushort)(NameAddress(table, device) - DibName);
-            byte bank = _bus.Peek((ushort)(table.Bank + device));
+            byte bank = Bank(table, device);
             if (dib is < 0x2000 or > 0x9FE0) { continue; }
 
             string name = DeviceName(bank, dib);
@@ -118,7 +127,7 @@ internal sealed class SosDriverModules
                     Console = SosConsoleInput.Create(_target, driver, dib, bank, release, () =>
                         RunningTable is { } running
                             && slot <= _bus.Peek(running.Highest)
-                            && _bus.Peek((ushort)(running.Bank + slot)) == bank
+                            && Bank(running, slot) == bank
                             && NameAddress(running, slot) == dib + DibName
                             && DeviceName(bank, dib) == ".CONSOLE");
                 }
@@ -137,7 +146,12 @@ internal sealed class SosDriverModules
 
     // Where a device's DIB has its name, as the table points at it.
     private int NameAddress(SosDeviceTable table, int device) =>
-        _bus.Peek((ushort)(table.DibLow + device)) | (_bus.Peek((ushort)(table.DibHigh + device)) << 8);
+        _bus.Peek((ushort)(table.DibLow + (device * table.DibStride)))
+            | (_bus.Peek((ushort)(table.DibHigh + (device * table.DibStride))) << 8);
+
+    // The bank a device's driver is in.
+    private byte Bank(SosDeviceTable table, int device) =>
+        _bus.Peek((ushort)(table.Bank + (device * table.BankStride)));
 
     private string DeviceName(byte bank, ushort dib)
     {

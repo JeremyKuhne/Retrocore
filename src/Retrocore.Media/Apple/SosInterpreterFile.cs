@@ -13,7 +13,7 @@ namespace Retrocore.Media;
 ///   The file starts with <c>SOS NTRP</c>, then a header: a 2-byte count and that many bytes, which SOS's loader
 ///   skips. Then come the address the code runs at and its length, 2 bytes each, and the code. The loader moves the
 ///   code to that address in the system bank and starts it at its first byte; the code must end at or below the
-///   kernel, at <c>$B800</c>. Nothing is relocated. Bytes after the code are ignored.
+///   kernel, at <c>$B800</c> (<c>$C000</c> in SOS 1.0). Nothing is relocated. Bytes after the code are ignored.
 ///  </para>
 /// </remarks>
 /// <param name="LoadAddress">The address the code runs at, and its entry point.</param>

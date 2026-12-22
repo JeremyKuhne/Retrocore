@@ -300,9 +300,17 @@ RGN010:
     lda #1
     bne RGN040
 RGN020:
+    .if VERSION >= 109
     lda a:VRT_LIM
+    .else
+    lda VRT_LIM
+    .endif
     cmp RGN_BKPG
+    .if VERSION >= 109
     lda a:VRT_LIM+1
+    .else
+    lda VRT_LIM+1
+    .endif
     sbc RGN_BKPG+1
     bcc RGN_ERR                         ; past the end of virtual memory
     lda #0

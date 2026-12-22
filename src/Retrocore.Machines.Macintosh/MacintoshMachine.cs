@@ -9,7 +9,7 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The Macintosh 128K, 512K and Plus: the 68000 on the <see cref="ClassicMacBus"/>, with its memory, screen, timing,
+///  The Macintosh 128K, 512K, 512K enhanced and Plus: the 68000 on the <see cref="ClassicMacBus"/>, with its memory, screen, timing,
 ///  interrupts, real-time clock, sound, keyboard, mouse, disk drives and serial ports, and the Plus's SCSI port.
 /// </summary>
 /// <remarks>

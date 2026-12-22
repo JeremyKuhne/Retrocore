@@ -19,16 +19,17 @@ internal sealed partial class MacDebugTarget
     /// <summary>
     ///  Gets how long to run the ROM before a program loads. The 64K ROMs have tested memory, set up the system and
     ///  first looked for a disk by 2.4 seconds; the Plus's does it by 8.8 seconds with 1 MB, 16.0 with 2 MB and 30.6
-    ///  with 4 MB. The times here leave a few seconds more.
+    ///  with 4 MB. The times here leave a few seconds more, for 512 KB and 2.5 MB too.
     /// </summary>
-    internal double StartupSeconds => HasLargeRom ? 5 + (_machine.Bus.Ram.Length / 0x10_0000 * 8) : 5;
+    internal double StartupSeconds => HasLargeRom ? 5 + (_machine.Bus.Ram.Length * 8.0 / 0x10_0000) : 5;
 
     // The clock chip counts from the start of 1904.
     private static readonly DateTime s_epoch = new(1904, 1, 1);
 
     /// <summary>
-    ///  Builds a Macintosh 128K, 512K or Plus, which the launch's <c>machine</c> says, from its arguments: the ROM, the
-    ///  Plus's memory in <c>ramKilobytes</c>, the floppy disks in <c>disks</c>, for the internal drive and then the
+    ///  Builds a Macintosh 128K, 512K or Plus, which the launch's <c>machine</c> says, from its arguments: the 512K's
+    ///  <c>model</c>, <c>512k</c> (the default) or <c>512ke</c>, the enhanced one, the ROM, the Plus's memory in
+    ///  <c>ramKilobytes</c>, the floppy disks in <c>disks</c>, for the internal drive and then the
     ///  external one, which <c>externalDrive</c> or a second entry plugs in, the Plus's SCSI hard disks in
     ///  <c>hardDisks</c>, by their IDs from 0, the clock chip's parameter RAM from the <c>parameterMemory</c> file,
     ///  which keeps it between sessions (see <see cref="SaveRecordings"/>), the clock from <c>time</c> or the host's, and
@@ -36,7 +37,7 @@ internal sealed partial class MacDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROM is MAME's <c>mac128k</c>, <c>mac512k</c> or <c>macplus</c> set's two chips, in <c>romDirectory</c>,
+    ///   The ROM is MAME's <c>mac128k</c>, <c>mac512k</c>, <c>mac512ke</c> or <c>macplus</c> set's two chips, in <c>romDirectory</c>,
     ///   <c>RETROCORE_MAC_ROMS</c> or the cache's <c>mac-roms/extract</c> folder, each in the folder or its set's. The
     ///   SDK has no source for it yet, so <c>roms</c> can't be <c>sdk</c>.
     ///  </para>
@@ -46,7 +47,7 @@ internal sealed partial class MacDebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static MacDebugTarget Launch(JsonObject args)
     {
-        MacModel model = ModelOf(args.String("machine"));
+        MacModel model = ModelOf(args.String("machine"), args.String("model"));
         int memory = args.Int("ramKilobytes") ?? model.RamSize / 1024;
         if (!model.RamSizes.Contains(memory * 1024))
         {
@@ -90,14 +91,14 @@ internal sealed partial class MacDebugTarget
     ///  Says why a launch would find no ROM. Another fault, such as a chip of the wrong size, is still an exception.
     /// </summary>
     /// <param name="machine">The launch's machine, <c>mac128k</c>, <c>mac512k</c> or <c>macplus</c>.</param>
-    /// <param name="args">The launch's other arguments.</param>
+    /// <param name="args">The launch's other arguments, the <c>model</c> among them.</param>
     /// <returns>The reason, without its full stop, or null when the ROM is there.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
     internal static string? MissingRoms(string machine, JsonObject args)
     {
         try
         {
-            ChooseRom(args, ModelOf(machine));
+            ChooseRom(args, ModelOf(machine, args.String("model")));
             return null;
         }
         catch (MissingRomsException exception)
@@ -106,28 +107,35 @@ internal sealed partial class MacDebugTarget
         }
     }
 
-    private static MacModel ModelOf(string? machine) => machine switch
+    private static MacModel ModelOf(string? machine, string? model) => machine switch
     {
-        DebugMachines.Mac512K => MacModel.Mac512K,
+        DebugMachines.Mac512K => model switch
+        {
+            null or "" or "512k" => MacModel.Mac512K,
+            "512ke" => MacModel.Mac512KEnhanced,
+            _ => throw new ArgumentException($"The Macintosh 512K's model is 512k or 512ke, not {model}.")
+        },
         DebugMachines.MacPlus => MacModel.MacPlus,
         _ => MacModel.Mac128K
     };
 
     /// <summary>
-    ///  Gets the names of a model's ROM chips in MAME's set, the high bytes' and the low bytes'.
+    ///  Gets MAME's set of a model's ROM, and the names of its chips there, the high bytes' and the low bytes'.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <returns>The two names.</returns>
-    internal static (string High, string Low) RomChips(MacModel model) => model.Id switch
+    /// <returns>The set and the two names.</returns>
+    internal static (string Set, string High, string Low) RomChips(MacModel model) => model.Id switch
     {
-        DebugMachines.Mac512K => ("342-0220-b.u6d", "342-0221-b.u8d"),
-        DebugMachines.MacPlus => ("342-0341-c.u6d", "342-0342-b.u8d"),
-        _ => ("342-0220-a.u6d", "342-0221-a.u8d")
+        DebugMachines.Mac512K when model.RomSize == MacModel.MacPlus.RomSize =>
+            ("mac512ke", "342-0341-c.u6d", "342-0342-b.u8d"),
+        DebugMachines.Mac512K => (model.Id, "342-0220-b.u6d", "342-0221-b.u8d"),
+        DebugMachines.MacPlus => (model.Id, "342-0341-c.u6d", "342-0342-b.u8d"),
+        _ => (model.Id, "342-0220-a.u6d", "342-0221-a.u8d")
     };
 
     private static byte[] ChooseRom(JsonObject args, MacModel model)
     {
-        string needed = $"MAME's {model.Id} set unzipped, in its folder or alone";
+        string needed = $"MAME's {RomChips(model).Set} set unzipped, in its folder or alone";
         return LaunchRoms.Choose(
             args,
             RomVariable,
@@ -163,9 +171,9 @@ internal sealed partial class MacDebugTarget
     // Loads the ROM's two chips, the high bytes' and the low bytes', from the folder or the set's.
     private static byte[] LoadRom(string directory, MacModel model)
     {
-        (string highName, string lowName) = RomChips(model);
-        byte[] high = Chip(directory, model, highName);
-        byte[] low = Chip(directory, model, lowName);
+        (string set, string highName, string lowName) = RomChips(model);
+        byte[] high = Chip(directory, set, highName, model.RomSize / 2);
+        byte[] low = Chip(directory, set, lowName, model.RomSize / 2);
         byte[] rom = new byte[model.RomSize];
         for (int index = 0; index < high.Length; index++)
         {
@@ -176,15 +184,15 @@ internal sealed partial class MacDebugTarget
         return rom;
     }
 
-    private static byte[] Chip(string directory, MacModel model, string name)
+    private static byte[] Chip(string directory, string set, string name, int size)
     {
-        string path = Trs80Model3DebugTarget.Find(directory, [model.Id], name)
+        string path = Trs80Model3DebugTarget.Find(directory, [set], name)
             ?? throw new FileNotFoundException($"{name} is missing.", Path.Join(directory, name));
 
         byte[] chip = File.ReadAllBytes(path);
-        return chip.Length == model.RomSize / 2
+        return chip.Length == size
             ? chip
-            : throw new InvalidDataException($"{name} has {chip.Length} bytes, not {model.RomSize / 2}.");
+            : throw new InvalidDataException($"{name} has {chip.Length} bytes, not {size}.");
     }
 
     // Loads the parameter RAM, which the battery keeps, from the launch's file when it exists, and keeps the file to

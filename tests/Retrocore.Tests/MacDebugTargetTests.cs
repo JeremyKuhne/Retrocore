@@ -15,7 +15,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Macintosh 128K, 512K and Plus under the debugger: the launch from a folder of ROMs, stopping at the 68000's
+///  The Macintosh 128K, 512K, 512K enhanced and Plus under the debugger: the launch from a folder of ROMs, stopping at the 68000's
 ///  reset entry, breakpoints and the call stack in the ROM, programs in RAM, the disks, the clock and its parameter
 ///  RAM. A
 ///  synthetic ROM stands in for Apple's in most tests; Apple's runs from MAME's sets (see <see cref="MacRoms"/>).
@@ -126,6 +126,46 @@ public sealed class MacDebugTargetTests
 
         MacDebugTarget Launch(string id) =>
             MacDebugTarget.Launch(new() { ["machine"] = id, ["romDirectory"] = folder });
+    }
+
+    /// <summary>
+    ///  The 512K's <c>model</c> makes it the enhanced one, with the 128K ROM of its own set, 800K drives and no SCSI
+    ///  port; another model is refused.
+    /// </summary>
+    [TestMethod]
+    public void ModelMakesThe512KEnhanced()
+    {
+        string folder = RomFolder();
+        try
+        {
+            JsonObject args = new() { ["machine"] = "mac512k", ["model"] = "512ke", ["romDirectory"] = folder };
+            MacDebugTarget target = MacDebugTarget.Launch(args);
+            target.ContractModel.Should().Be("Macintosh 512K enhanced");
+            target.MachineState()["machine"]?.GetValue<string>().Should().Be("mac512k");
+            target.Machine.Bus.Ram.Length.Should().Be(0x8_0000);
+            target.Machine.Bus.Scsi.Should().BeNull();
+            target.Machine.Bus.Keyboard.HasBuiltInKeypad.Should().BeFalse();
+            target.Hardware()[0].Description.Should().Contain("1986");
+            target.Hardware()[1].Description.Should().Contain("mac512ke");
+            target.Hardware().Select(row => row.Id).Should().NotContain("hardDisk");
+
+            Directory.CreateDirectory(Path.Join(folder, "mac512ke"));
+            string chip = Path.Join(folder, "mac512ke", "342-0341-c.u6d");
+            File.Move(Path.Join(folder, "342-0341-c.u6d"), chip);
+            MacDebugTarget.MissingRoms("mac512k", args).Should().BeNull();
+            File.Delete(chip);
+            MacDebugTarget.MissingRoms("mac512k", args).Should().Contain("342-0341-c.u6d is missing");
+
+            args["model"] = "512k";
+            MacDebugTarget.Launch(args).ContractModel.Should().Be("Macintosh 512K");
+            args["model"] = "plus";
+            Action launch = () => MacDebugTarget.Launch(args);
+            launch.Should().Throw<ArgumentException>().WithMessage("*512k or 512ke, not plus.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>
@@ -296,7 +336,7 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
-    ///  The Plus takes 1, 2 or 4 MB of memory, and the 512K only its own.
+    ///  The Plus takes 1, 2, 2.5 or 4 MB of memory, and the 512K only its own.
     /// </summary>
     [TestMethod]
     public void PlusTakesItsMemorySizes()
@@ -312,7 +352,7 @@ public sealed class MacDebugTargetTests
             Action launch = () => MacDebugTarget.Launch(args);
             args["ramKilobytes"] = 512;
             launch.Should().Throw<ArgumentException>()
-                .WithMessage("The Macintosh Plus's ramKilobytes is 1024, 2048, 4096, not 512.");
+                .WithMessage("The Macintosh Plus's ramKilobytes is 1024, 2048, 2560, 4096, not 512.");
 
             args["machine"] = "mac512k";
             args["ramKilobytes"] = 1024;
@@ -517,14 +557,17 @@ public sealed class MacDebugTargetTests
     /// </summary>
     /// <param name="id">The machine.</param>
     /// <param name="kilobytes">Its memory, or null for the model's own.</param>
+    /// <param name="variant">The launch's <c>model</c>, or null for none.</param>
     [TestMethod]
     [DataRow("mac128k")]
     [DataRow("mac512k")]
     [DataRow("macplus")]
+    [DataRow("macplus", 2560)]
     [DataRow("macplus", 4096)]
-    public void ProgramRunsOnceTheRomIsReady(string id, int? kilobytes = null)
+    [DataRow("mac512k", null, "512ke")]
+    public void ProgramRunsOnceTheRomIsReady(string id, int? kilobytes = null, string? variant = null)
     {
-        MacModel model = Model(id);
+        MacModel model = variant is null ? Model(id) : MacModel.Mac512KEnhanced;
         MacRoms.LoadMachineOrSkip(model);
         string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
         try
@@ -547,6 +590,7 @@ public sealed class MacDebugTargetTests
             };
 
             if (kilobytes is { } size) { launch["ramKilobytes"] = size; }
+            if (variant is not null) { launch["model"] = variant; }
             client.Request("launch", launch);
 
             client.Request("configurationDone", []);
@@ -767,26 +811,31 @@ public sealed class MacDebugTargetTests
     }
 
     /// <summary>
-    ///  The 128K ROM's own globals have their names on the Plus alone, where the 64K ROM has its heap.
+    ///  The 128K ROM's own globals have their names on the Plus and the 512K enhanced, and not on the 512K, where the
+    ///  64K ROM has its heap.
     /// </summary>
     /// <param name="id">The machine.</param>
+    /// <param name="variant">The launch's <c>model</c>.</param>
     [TestMethod]
-    [DataRow("mac512k")]
-    [DataRow("macplus")]
-    public void LargeRomsGlobalsAreThePluss(string id)
+    [DataRow("mac512k", "")]
+    [DataRow("mac512k", "512ke")]
+    [DataRow("macplus", "")]
+    public void LargeRomsGlobalsHaveNames(string id, string variant)
     {
         string folder = RomFolder();
         try
         {
-            MacDebugTarget target = MacDebugTarget.Launch(new() { ["machine"] = id, ["romDirectory"] = folder });
+            bool isLarge = id == "macplus" || variant == "512ke";
+            JsonObject args = new() { ["machine"] = id, ["model"] = variant, ["romDirectory"] = folder };
+            MacDebugTarget target = MacDebugTarget.Launch(args);
             DebugInfo debug = new();
             target.AddSdkModules(debug, directory: null);
             debug.Resolve("Ticks").Should().Be(0x16A);
             Func<long> font = () => debug.Resolve("SysFontFam");
-            if (id == "macplus") { font().Should().Be(0xBA6); }
+            if (isLarge) { font().Should().Be(0xBA6); }
             else { font.Should().Throw<FormatException>(); }
 
-            target.Regions[1].Length.Should().Be(id == "macplus" ? 0x1300 : 0xA00);
+            target.Regions[1].Length.Should().Be(isLarge ? 0x1300 : 0xA00);
         }
         finally
         {

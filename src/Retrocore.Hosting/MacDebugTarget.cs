@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a Macintosh 128K, 512K or Plus: its 68000 and memory, the screen, the keyboard, the mouse, the floppy
+///  Debugs a Macintosh 128K, 512K, 512K enhanced or Plus: its 68000 and memory, the screen, the keyboard, the mouse, the floppy
 ///  drives, the Plus's SCSI hard disks, the serial ports and the clock with its parameter RAM.
 /// </summary>
 /// <remarks>
@@ -316,26 +316,26 @@ internal sealed partial class MacDebugTarget
         bool hasScsi = _machine.Model.HasScsi;
         string parameterBytes = _machine.Model.HasExtendedClock ? "256" : "20";
         string kilobytes = _machine.Model.HasDoubleSidedDrives ? "800K" : "400K";
-        (string high, string low) = RomChips(_machine.Model);
+        (string set, string high, string low) = RomChips(_machine.Model);
         List<HardwareRow> rows =
         [
             new(
                 "model",
                 "Model",
                 _machine.Model.Name,
-                $"Apple's Macintosh of {(hasScsi ? 1986 : 1984)}: a 68000 at 7.8336 MHz."),
+                $"Apple's Macintosh of {(HasLargeRom ? 1986 : 1984)}: a 68000 at 7.8336 MHz."),
             new(
                 "rom",
                 "ROM",
                 $"{ChipName(high)} and {ChipName(low)}",
-                $"MAME's {_machine.Model.Id} set, from romDirectory, RETROCORE_MAC_ROMS or the cache's "
+                $"MAME's {set} set, from romDirectory, RETROCORE_MAC_ROMS or the cache's "
                     + "mac-roms/extract folder."),
             new(
                 "memory",
                 "Memory",
                 $"{_machine.Bus.Ram.Length / 1024} KB",
                 "RAM, which the screen and the sound are read from too."
-                    + (hasScsi ? " The launch's ramKilobytes option: 1024, 2048 or 4096." : "")),
+                    + (hasScsi ? " The launch's ramKilobytes option: 1024, 2048, 2560 or 4096." : "")),
             new(
                 "chips",
                 "Peripherals",

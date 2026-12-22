@@ -115,7 +115,7 @@ internal static class DebugMachines
     internal const string Mac128K = "mac128k";
 
     /// <summary>
-    ///  The Macintosh 512K, the 128K with more memory.
+    ///  The Macintosh 512K, the 128K with more memory, and by its <c>model</c> the 512K enhanced.
     /// </summary>
     internal const string Mac512K = "mac512k";
 

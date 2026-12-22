@@ -1,6 +1,6 @@
 # Backlog: the early Macintosh (128K, 512K, Plus and SE)
 
-Status: **phase 2 started 2026-12-22.** The 128K, 512K and Plus start the Finder and run in the
+Status: **phases 2, 3 and 5 started 2026-12-22.** The 128K, 512K, 512K enhanced and Plus start the Finder and run in the
 debugger; the [progress](#progress) section has the detail. The proposed decisions below go ahead as written unless
 Jeremy changes them; each phase ends in a review.
 
@@ -270,9 +270,10 @@ What is missing:
 - **The serial ports** (phases 1 and 2): `SccSerialPort`, shared with the Lisa and the IIgs, on both channels, and
   the SCC's W/REQ as a request, on PA7. The ROM's serial driver, called by a program on a test disk, sends and receives
   at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
-- **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k`, `mac512k` or
-  `macplus`, with the `ramKilobytes`, `hardDisks`, `disks`, `externalDrive`, `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and
-  RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
+- **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k`, `mac512k` or `macplus`,
+  with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `disks`, `externalDrive`, `parameterMemory`, `time` and
+  `sound` options, breakpoints and the call stack in the ROM and RAM, and programs loaded once the ROM has set up the
+  system (`MacDebugTargetTests`).
 - **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's and IV's appendices [23] [24], whose two
   tables each agree. The Disassembly view writes trap words as macros, and the call stack takes one as a call that
   returns after it and names the routine it reached. A routine that returns through an address register, as Pascal's
@@ -283,13 +284,17 @@ What is missing:
 - **The SCSI chips** (phase 1): `Ncr5380`, `ScsiBus` and `ScsiHardDisk`, which has the ST225N's commands and is ready
   at once: Apple's package [33] says that the Plus can't start from a disk that answers a reset with Unit Attention
   (`Ncr5380Tests`, `ScsiHardDiskTests`).
-- **The Plus's board** (phase 3): `MacModel.MacPlus` on `ClassicMacBus`, with 1, 2 or 4 MB, the 128K ROM, the 5380,
+- **The Plus's board** (phase 3): `MacModel.MacPlus` on `ClassicMacBus`, with 1, 2, 2.5 or 4 MB, the 128K ROM, the 5380,
   the 800K drives and the clock with 256 bytes. Apple's ROM (revision 3) starts the Finder of System 1.1 from a 400K
   disk and of Systems 4.1 and 6.0.8 from 800K ones, with MAME's screens. Apple's HD SC Setup initializes a hard disk,
   the Finder copies a System Folder to it, and the ROM starts from it (`MacPlusTests`). The debugger's launch takes
-  its memory size and its hard disks' images, and raw floppy images. Left: 2.5 MB, the M0110A keyboard with its built-in keypad, and the 512Ke.
-- **The clients:** the three models are in the extension's and the Desktop's catalogs and can be projects' machines, with the
-  mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or Command held with the
+  its memory size and its hard disks' images, and raw floppy images. Its keyboard has the keypad and the arrow keys
+  built in, with the codes of [1]'s Figure 7-6. With 2.5 MB the ROM finds it all, and the screen is where [24] has it;
+  in MAME's machine the ROM finds only 512 KB then.
+- **The 512Ke** (phase 3): `MacModel.Mac512KEnhanced`, `mac512k` with the `model` option of `512ke`. Its ROM starts the
+  Finder of System 6.0.8 with MAME's screen and finds no SCSI port, where in MAME's machine it finds one.
+- **The clients:** the four models are in the extension's and the Desktop's catalogs and can be projects' machines, with
+  the mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or Command held with the
   mouse, are left.
 
 ### What phase 0 found
@@ -313,8 +318,10 @@ What is missing:
   is high once they have: a 0 is 97 of a line's 352 clocks, and 255 all of them. PB7 holds them clear. PA0-PA2 switch
   resistors in parallel with a fixed one, so volume 0 isn't silent.
 - **The keyboard.** The U.S. keyboard's Y sends `$21` [6], not the `$13` of [2]'s figure. Its answer to Model Number,
-  which the documents don't give, is `$03`, and `$13` with the keypad, from Apple's firmware in MAME. The keyboard
-  takes about 3 ms to start a command there; the documents give no time, and here it is 330 µs.
+  which the documents don't give, is `$03`, `$13` with the keypad, and `$0B` from the Plus's, from Apple's firmware in
+  MAME. The Plus's says that Shift is down before its keypad's `=` too, as [24] has it of
+  all the shifted keys, though [1] names only `+`, `*` and `/`. The keyboard takes about 3 ms to start a command
+  there; the documents give no time, and here it is 330 µs.
 - **The 400K drive's speed.** The ASG PAL's six-bit register [32] takes from 4 to 44 of a line's 44 steps of eight
   clocks to end the pulse for the ROM's values, and /PWM is low for the rest: 91% of the line at most, one of the two
   duty cycles that the drive's specification gives speeds for [12, 2.17.1]. The speed goes up in a line between them.
@@ -355,7 +362,6 @@ Then, from the documents (and the dumps where they hold the answer):
 - What the BBU's SCSI handshake waits for, beyond DRQ [28].
 - The real-time clock's commands, write protect and test register, and how the 256-byte part addresses its parameter
   RAM (no chip specification has been found: from [1 ch. 3] [23] [24] and the ROMs' own clock code).
-- The M0110A keyboard's key codes [1 ch. 7].
 - The ADB transceiver: that it is a PIC1654 (its 1 KB dump, if it holds 512 12-bit words in 16 bits each, against the
   PIC1654's 512 × 12 ROM [27]), that its firmware follows the states on ST0/ST1 that [28] gives, and whether it runs
   without anything else.

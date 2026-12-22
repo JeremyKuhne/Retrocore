@@ -7,6 +7,7 @@ namespace Retrocore.Machines.Macintosh;
 /// <summary>
 ///  A key of the U.S. keyboard or, with <see cref="MacKeyboard.KeypadKey"/> set, of the numeric keypad, by the byte it
 ///  sends as it goes down, from figure 9 of <em>Inside Macintosh</em>'s "The Macintosh Hardware" (February 1985 draft).
+///  The four keys that only the Plus's keypad has are from figure 7-6 of the <em>Guide to the Macintosh Family Hardware</em>.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -302,12 +303,12 @@ public enum MacKey
     KeypadPeriod = MacKeyboard.KeypadKey | 0x03,
 
     /// <summary>
-    ///  The keypad's right arrow.
+    ///  The right arrow, on the separate keypad or the Plus's keyboard.
     /// </summary>
     KeypadRight = MacKeyboard.KeypadKey | 0x05,
 
     /// <summary>
-    ///  The keypad's left arrow.
+    ///  The left arrow, on the separate keypad or the Plus's keyboard.
     /// </summary>
     KeypadLeft = MacKeyboard.KeypadKey | 0x0D,
 
@@ -317,7 +318,7 @@ public enum MacKey
     KeypadClear = MacKeyboard.KeypadKey | 0x0F,
 
     /// <summary>
-    ///  The keypad's down arrow.
+    ///  The down arrow, on the separate keypad or the Plus's keyboard.
     /// </summary>
     KeypadDown = MacKeyboard.KeypadKey | 0x11,
 
@@ -327,7 +328,7 @@ public enum MacKey
     KeypadEnter = MacKeyboard.KeypadKey | 0x19,
 
     /// <summary>
-    ///  The keypad's up arrow.
+    ///  The up arrow, on the separate keypad or the Plus's keyboard.
     /// </summary>
     KeypadUp = MacKeyboard.KeypadKey | 0x1B,
 
@@ -384,5 +385,25 @@ public enum MacKey
     /// <summary>
     ///  The keypad's 9.
     /// </summary>
-    Keypad9 = MacKeyboard.KeypadKey | 0x39
+    Keypad9 = MacKeyboard.KeypadKey | 0x39,
+
+    /// <summary>
+    ///  The * of the Plus's keypad.
+    /// </summary>
+    KeypadMultiply = MacKeyboard.ShiftedKey | KeypadRight,
+
+    /// <summary>
+    ///  The + of the Plus's keypad.
+    /// </summary>
+    KeypadPlus = MacKeyboard.ShiftedKey | KeypadLeft,
+
+    /// <summary>
+    ///  The = of the Plus's keypad.
+    /// </summary>
+    KeypadEquals = MacKeyboard.ShiftedKey | KeypadDown,
+
+    /// <summary>
+    ///  The / of the Plus's keypad.
+    /// </summary>
+    KeypadDivide = MacKeyboard.ShiftedKey | KeypadUp
 }

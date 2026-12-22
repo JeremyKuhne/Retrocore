@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
@@ -18,6 +19,11 @@ public class MacPlusTests
     private const uint ScsiDma = 0x58_0200;
     private const uint ViaPortADirection = 0xEF_E1FE + (3 << 9);
     private const uint ViaPortA = 0xEF_E1FE + (15 << 9);
+
+    // The ROM's globals.
+    private const int MemTop = 0x108;
+    private const int ScreenBase = 0x824;
+    private const int HardwareFlags = 0xB22;
 
     // The Finder of System 1.1 with its disk's icon, and that of 4.1 and 6.0.8 with theirs: MAME's screens.
     private const string Finder11 = "6f0396bbaa87018574af4832fddb43b09519fddeb5184f2b83fb925bac8bbc03";
@@ -96,6 +102,32 @@ public class MacPlusTests
         small.Should().Throw<ArgumentOutOfRangeException>();
         Action wrongRom = () => _ = new ClassicMacBus(MacModel.MacPlus, new byte[0x1_0000]);
         wrongRom.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  With 2.5 MB, the last half a megabyte repeats through the second 2 MB, and the screen is at its end, where
+    ///  <em>Inside Macintosh</em> IV has it.
+    /// </summary>
+    [TestMethod]
+    public void TwoAndAHalfMegabytes()
+    {
+        ClassicMacBus bus = new(MacModel.MacPlus, new byte[MacModel.MacPlus.RomSize], 0x28_0000);
+        ClassicMacBusTests.WriteByte(bus, ViaPortADirection, 0x10);
+        ClassicMacBusTests.WriteByte(bus, ViaPortA, 0x00);
+        bus.Video.ScreenAddress.Should().Be(0x27_A700);
+        for (uint address = 0; address < 0x28_0000; address += 0x8_0000)
+        {
+            bus.Write(address + 0x1234, s_word, (ushort)(address >> 16));
+        }
+
+        for (uint address = 0; address < 0x40_0000; address += 0x8_0000)
+        {
+            bus.Read(address + 0x1234, s_word, out ushort value);
+            value.Should().Be((ushort)(Math.Min(address, 0x20_0000) >> 16));
+            bus.Peek(address + 0x1235).Should().Be((byte)value);
+        }
+
+        bus.Peek(0x3F_FFFF).Should().Be(bus.Ram[0x27_FFFF]);
     }
 
     /// <summary>
@@ -198,6 +230,37 @@ public class MacPlusTests
         MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip(name));
         ShowsWithinAMinute(machine, screen).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Apple's ROM finds 2.5 MB of memory, and starts the Finder with its screen at the end.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void RomFindsTwoAndAHalfMegabytes()
+    {
+        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus, 0x28_0000);
+        machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img"));
+        ShowsWithinAMinute(machine, Finder41).Should().BeTrue();
+        BinaryPrimitives.ReadUInt32BigEndian(machine.Bus.Ram[MemTop..]).Should().Be(0x28_0000);
+        BinaryPrimitives.ReadUInt32BigEndian(machine.Bus.Ram[ScreenBase..]).Should().Be(0x27_A700);
+    }
+
+    /// <summary>
+    ///  The 512K enhanced, the 512K's board with the Plus's ROM, starts the Finder from an 800K disk, with the screen
+    ///  that MAME's machine has, and the ROM finds that it has no SCSI controller, the ROM repeating at <c>$420000</c>.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void EnhancedStartsTheFinder()
+    {
+        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.Mac512KEnhanced);
+        machine.Bus.Scsi.Should().BeNull();
+        machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img"));
+        ShowsWithinAMinute(machine, Finder41).Should().BeTrue();
+        machine.Bus.Area(0x42_0000).Should().Be(MacMemoryArea.Rom);
+        (machine.Bus.Ram[HardwareFlags] & 0x80).Should().Be(0, "it has no SCSI port");
+        machine.Bus.RealTimeClock.Ram.Length.Should().Be(256);
     }
 
     /// <summary>

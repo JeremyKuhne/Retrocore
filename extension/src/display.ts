@@ -713,10 +713,10 @@ const keys={
     'kaypro2':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowUp:0xF1,ArrowDown:0xF2,ArrowLeft:0xF3,ArrowRight:0xF4},
     // The Lisa's keyboard has Return, Backspace and Tab, and no Escape or arrow keys.
     'lisa':{Enter:13,Backspace:8,Tab:9},
-    // The Macintosh's has the same ones; its Command is Ctrl, below.
+    // The Macintosh's has the same ones, and the Plus's the arrow keys too; its Command is Ctrl, below.
     'mac128k':{Enter:13,Backspace:8,Tab:9},
     'mac512k':{Enter:13,Backspace:8,Tab:9},
-    'macplus':{Enter:13,Backspace:8,Tab:9},
+    'macplus':{Enter:13,Backspace:8,Tab:9,ArrowLeft:28,ArrowRight:29,ArrowUp:30,ArrowDown:31},
     // The Alto types ASCII: Return, BS, TAB, ESC and DEL are keys of its own.
     'alto':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
     // The Adam's keys that type no character are 128 plus their place in its matrix, as MAME maps a PC's keys to

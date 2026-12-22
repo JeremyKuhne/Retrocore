@@ -1,10 +1,10 @@
 ; retrocore: style=strict
 ;; The 128K ROM's own low-memory globals
 ;;
-;; The variables that only the Macintosh Plus's ROM and its system keep, where the 64K ROM has the start of the system
-;; heap, by the names and at the addresses of *Inside Macintosh*, Volume IV's appendix C (INSIDEMAC4). The descriptions
-;; are Retrocore's. Where no size is given, the variable is a long, most often the address of what is described or a
-;; handle to it. The rest are in `LowMemory.asm`.
+;; The variables that only the 128K ROM (the Macintosh Plus's and the 512K enhanced's) and its system keep, where the
+;; 64K ROM has the start of the system heap, by the names and at the addresses of *Inside Macintosh*, Volume IV's
+;; appendix C (INSIDEMAC4). The descriptions are Retrocore's. Where no size is given, the variable is a long, most often
+;; the address of what is described or a handle to it. The rest are in `LowMemory.asm`.
 
 .cpu M68000
 

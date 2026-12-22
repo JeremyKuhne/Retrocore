@@ -317,6 +317,7 @@ const macPlusRam: MachineChoice = {
     values: [
         { label: "1 MB", value: 1024 },
         { label: "2 MB", value: 2048 },
+        { label: "2.5 MB", value: 2560 },
         { label: "4 MB", value: 4096 }
     ],
     default: 1024
@@ -1461,9 +1462,9 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [lisaSound, lisaProFile]
     },
-    // The Macintosh 128K, 512K and Plus run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
+    // The Macintosh 128K, 512K, 512K enhanced and Plus run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
     // the cache's mac-roms/extract); the SDK can't build them yet. A disk is a DiskCopy 4.2 or raw image, in the
-    // internal drive, of a 400K disk or, on the Plus, an 800K one too.
+    // internal drive, of a 400K disk or, on the Plus and the 512K enhanced, an 800K one too.
     {
         id: "mac128k",
         label: "Macintosh 128K",
@@ -1485,6 +1486,17 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [macDrive, macSound]
+    },
+    {
+        id: "mac512ke",
+        label: "Macintosh 512K enhanced",
+        detail: "The 512K of 1986 with the Plus's 128K ROM and an 800K floppy drive",
+        configuration: { machine: "mac512k", model: "512ke" },
+        diskFormats: ["dc42", "image", "img", "dsk"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [macPlusDrive, macSound]
     },
     {
         id: "macplus",
@@ -1586,6 +1598,7 @@ const models: Record<string, Record<string, string>> = {
     bbc: { "": "bbcb" },
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
+    mac512k: { "512k": "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },

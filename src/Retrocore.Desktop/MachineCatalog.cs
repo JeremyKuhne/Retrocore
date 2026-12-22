@@ -90,7 +90,7 @@ internal static class MachineCatalog
         [new("None", Value: false), new("800K", Value: true, "The Macintosh 800K External Drive")], Default: false);
 
     private static readonly MachineChoice s_macPlusRam = new("ramKilobytes", "Memory",
-        [new("1 MB", 1024), new("2 MB", 2048), new("4 MB", 4096)], 1024);
+        [new("1 MB", 1024), new("2 MB", 2048), new("2.5 MB", 2560), new("4 MB", 4096)], 1024);
 
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
@@ -543,6 +543,8 @@ internal static class MachineCatalog
             Options(("machine", "mac128k")), [s_macDrive, s_macSound]),
         new("mac512k", "Macintosh 512K", "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
             Options(("machine", "mac512k")), [s_macDrive, s_macSound]),
+        new("mac512ke", "Macintosh 512K enhanced", "The 512K of 1986 with the Plus's 128K ROM and an 800K floppy drive",
+            Options(("machine", "mac512k"), ("model", "512ke")), [s_macPlusDrive, s_macSound]),
         new("macplus", "Macintosh Plus",
             "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, a mouse, an 800K floppy drive and SCSI hard disks",
             Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macSound]),
@@ -617,6 +619,7 @@ internal static class MachineCatalog
         ["lisa"] = new(["image", "dc42"], [], [], []),
         ["mac128k"] = new(s_macDisks, [], [], []),
         ["mac512k"] = new(s_macDisks, [], [], []),
+        ["mac512ke"] = new(s_macDisks, [], [], []),
         ["macplus"] = new(s_macDisks, [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
@@ -634,6 +637,7 @@ internal static class MachineCatalog
         ["bbc"] = new() { [""] = "bbcb" },
         ["atari800"] = new() { [""] = "atari800" },
         ["osi400"] = new() { [""] = "6502" },
+        ["mac512k"] = new() { ["512k"] = "" },
         ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
         ["trs80-model3"] = new()
         {

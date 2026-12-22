@@ -82,18 +82,17 @@ internal sealed partial class Apple2gsDebugTarget
     }
 
     /// <summary>
-    ///  Says why a launch would find no ROMs for a model. Another fault, such as a chip of the wrong size, is still an
+    ///  Says why a launch would find no ROMs for its model. Another fault, such as a chip of the wrong size, is still an
     ///  exception.
     /// </summary>
-    /// <param name="model">The launch's <c>model</c>, or null for the default.</param>
     /// <param name="args">The launch's arguments.</param>
     /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
-    internal static string? MissingRoms(string? model, JsonObject args)
+    internal static string? MissingRoms(JsonObject args)
     {
         try
         {
-            ChooseRoms(args, Model(model), expansion: 0);
+            ChooseRoms(args, Model(args.String("model")), expansion: 0);
             return null;
         }
         catch (MissingRomsException exception)

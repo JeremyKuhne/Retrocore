@@ -133,18 +133,21 @@ public sealed class Apple2gsDebugTargetTests
     [TestMethod]
     public void MissingRomsAreTheModels() => WithRoms((args, folder) =>
     {
-        Apple2gsDebugTarget.MissingRoms(model: null, args).Should().BeNull();
-        Apple2gsDebugTarget.MissingRoms("rom01", args).Should().BeNull();
-        Apple2gsDebugTarget.MissingRoms("rom03", args).Should().BeNull();
-        const string Missing = "342-0077-a is missing; romDirectory needs MAME's apple2gsr0 set unzipped";
-        Apple2gsDebugTarget.MissingRoms("rom00", args).Should().Be(Missing);
+        Apple2gsDebugTarget.MissingRoms(args).Should().BeNull();
+        args["model"] = "rom01";
+        Apple2gsDebugTarget.MissingRoms(args).Should().BeNull();
+        args["model"] = "rom03";
+        Apple2gsDebugTarget.MissingRoms(args).Should().BeNull();
+        args["model"] = "rom00";
+        Apple2gsDebugTarget.MissingRoms(args).Should().Be("342-0077-a is missing; romDirectory needs MAME's apple2gsr0 set unzipped");
 
         File.WriteAllBytes(Path.Join(folder, "apple2gs", "341-0728"), [0]);
-        Action wrong = () => Apple2gsDebugTarget.MissingRoms("rom03", args);
+        args["model"] = "rom03";
+        Action wrong = () => Apple2gsDebugTarget.MissingRoms(args);
         wrong.Should().Throw<ArgumentException>().WithMessage("*341-0728*");
 
         args["roms"] = "sdk";
-        Apple2gsDebugTarget.MissingRoms("rom01", args).Should().StartWith("The SDK has no source of the Apple IIgs's ROMs yet");
+        Apple2gsDebugTarget.MissingRoms(args).Should().StartWith("The SDK has no source of the Apple IIgs's ROMs yet");
     });
 
     /// <summary>

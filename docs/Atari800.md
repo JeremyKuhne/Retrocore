@@ -75,7 +75,7 @@ locking or unlocking it is a change to save; an `.xfd` has no header, so its dis
 
 The printer, `P:`, is one on an 850 Interface Module's parallel port, always there and on: `LPRINT` and `LIST "P:"` go
 to the file that **Record** names, held until then. As through an 850, an end of line comes out as a carriage return with
-no line feed, a second one straight after it as a blank and another, and the 820's double width and sideways lines are
+no line feed, a second one straight after it as a blank and another, and the OS's double width and sideways lines are
 refused. The 850's four serial ports aren't there.
 
 **Cartridges.** 8K and 16K cartridges, the 800's right cartridge, and the bank-switched kinds a `.car` header names:
@@ -130,7 +130,7 @@ Launch with `"machine": "atari800"`. The options:
 | `disks` | `.atr` and `.xfd` images, or an `.xex`, for D1: to D4:. |
 | `executable` | An `.xex`, which boots from drive 1, with an XL's or XE's built-in BASIC off unless `basicCartridge` says. |
 | `cassette` | A `.cas` tape, a `.wav` recording of one, or an `.xex` on a tape that boots it. |
-| `selfTestJumper` | On the 1200XL, whether the jumper J1 is on: the OS then goes to its self-test when its power-up test fails, which it always does (`OsXl/Reset.asm`). |
+| `selfTestJumper` | On the 1200XL, whether the jumper J1 is on: the OS then goes to its self-test when its power-up test fails, which it always does (`OsXl/Reset.asm`). A program then loads over the self-test. |
 | `controllerType` | What the controller ports hold: `joystick` (the default), `paddles` or `lightPen`. |
 | `controllers` | Whether game controllers drive the ports; on by default. |
 | `sound` | `speaker` (the default) or `off`. |

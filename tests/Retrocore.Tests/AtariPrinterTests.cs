@@ -55,7 +55,7 @@ public class AtariPrinterTests
         port.Accept((byte)'W', 0).Should().Be(40);
         port.Accept((byte)'S', 0).Should().Be(0);
         port.Execute((byte)'S', 0, [], 0).Data.Should().Equal(0x80, 0, 30, 0);
-        port.Accept((byte)'W', 'S').Should().BeNull("the 820's sideways lines aren't 40 characters");
+        port.Accept((byte)'W', 'S').Should().BeNull("sideways lines aren't 40 characters");
         port.Execute((byte)'S', 0, [], 0).Data[0].Should().Be(0x81);
         port.Execute((byte)'S', 0, [], 0).Data[0].Should().Be(0x80);
         port.Accept((byte)'R', 0).Should().BeNull();

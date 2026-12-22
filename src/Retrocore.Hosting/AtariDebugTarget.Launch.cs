@@ -250,7 +250,8 @@ internal sealed partial class AtariDebugTarget
         while (MachineTicks < end)
         {
             // With nothing to run, the XL's OS goes on to its self-test, or the 1200XL's to its logo, which takes the
-            // screen and the interrupts: a program loads before it does.
+            // screen and the interrupts: a program loads before it does. The 1200XL's jumper J1 starts the self-test
+            // another way, which doesn't stop here.
             if (_machine.Model.IsXl && AtSelfTest()) { return; }
             RunWithinMachineTicks(end - MachineTicks, _machine.Model.IsXl ? 1 : 4096);
         }

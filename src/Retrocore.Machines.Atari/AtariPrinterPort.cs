@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Atari;
 /// </remarks>
 public sealed class AtariPrinterPort : IAtariSioDevice
 {
-    // The characters in a line's frame. The 820's double width and sideways lines are shorter, and refused.
+    // The characters in a line's frame. The OS's double width and sideways lines are shorter, and refused.
     private const int LineLength = 40;
 
     // The status's first byte: the last operation done, or its command refused.

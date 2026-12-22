@@ -174,7 +174,7 @@ public sealed class AtariXlDebugTests
 
         // The Chips scope's PIA has the lights, and the XL's memory switches.
         DebugChip pia = target.Chips.Single(chip => chip.Name == "PIA");
-        pia.Summary().Should().StartWith("L1 off (keyboard disabled), L2 off (international characters); cassette motor off");
+        pia.Summary().Should().StartWith("L1, keyboard disabled: off; L2, international characters: off; cassette motor off");
         pia.Registers().Should().Contain(register => register.Name == "Lights");
 
         using AtariDebugTarget other = Launch(("model", "atari800xl"));

@@ -22,7 +22,7 @@ internal sealed class AtariPiaView(AtariMachine machine)
     private static string OnOff(bool on) => on ? "on" : "off";
 
     /// <summary>
-    ///  Gets the PIA's summary: the 1200XL's lights, or the serial bus's command line and the cassette's motor.
+    ///  Gets the PIA's summary: the 1200XL's lights, the cassette's motor and the serial bus's command line.
     /// </summary>
     /// <returns>The text.</returns>
     internal string Summary() => machine.Model == AtariModel.Atari1200XL ? $"{Lights()}; {Serial()}" : Serial();
@@ -34,10 +34,13 @@ internal sealed class AtariPiaView(AtariMachine machine)
     internal IReadOnlyList<DebugChipRegister> Registers()
     {
         string portB = machine.Model.IsXl ? Memory() : "controller ports 3 and 4";
+
+        // Port B reads its outputs from the register, whatever holds the pins.
+        int readB = (_pia.PortBOutput & _pia.PortBDirection) | (_pia.PortBInput & ~_pia.PortBDirection);
         List<DebugChipRegister> registers =
         [
             new("$D300 Port A (PORTA)", $"${_pia.PortAOutput & _pia.PortAInput:X2}: controller ports 1 and 2", 0xD300),
-            new("$D301 Port B (PORTB)", $"${_pia.PortBOutput & _pia.PortBInput:X2}: {portB}", 0xD301),
+            new("$D301 Port B (PORTB)", $"${readB:X2}: {portB}", 0xD301),
             new("$D302 Port A control (PACTL)", $"${_pia.ControlA:X2}: cassette motor {OnOff(Motor)}", 0xD302),
             new(
                 "$D303 Port B control (PBCTL)",
@@ -58,12 +61,12 @@ internal sealed class AtariPiaView(AtariMachine machine)
     private string Serial() => $"cassette motor {OnOff(Motor)}, command line {(Command ? "low" : "high")}";
 
     private string Lights() =>
-        $"L1 {OnOff(machine.Bus.KeyboardLight)} (keyboard disabled), L2 {OnOff(machine.Bus.InternationalLight)} (international characters)";
+        $"L1, keyboard disabled: {OnOff(machine.Bus.KeyboardLight)}; L2, international characters: {OnOff(machine.Bus.InternationalLight)}";
 
     private string Memory()
     {
         byte value = _pia.PortBOutput;
-        string text = $"OS ROM {OnOff((value & 0x01) != 0)}, self-test {OnOff((value & 0x80) == 0)}";
+        string text = $"OS ROM {OnOff((value & 0x01) != 0)}, self-test {OnOff((value & 0x81) == 0x01)}";
         if (machine.Model != AtariModel.Atari1200XL) { text += $", BASIC {OnOff((value & 0x02) == 0)}"; }
         if (machine.Model != AtariModel.Atari130XE) { return text; }
         return $"{text}, bank {(value >> 2) & 3} for {((value & 0x30) switch

@@ -200,7 +200,19 @@ internal static class MediaCommand
         name ??= own;
         options = new(options.Type ?? type, options.Address ?? address);
         byte[] contents = File.ReadAllBytes(file);
-        Change(image, number, volume => volume.Write(name, contents, options, overwrite));
+        Change(image, number, volume =>
+        {
+            byte[] changed = volume.Write(name, contents, options, overwrite);
+
+            // A file replaced keeps its name, whatever the case of the one given.
+            IReadOnlyList<MediaFile> files = volume.List();
+            name = files.FirstOrDefault(there => there.Path == name)?.Path
+                ?? files.FirstOrDefault(there => there.Path.Equals(name, StringComparison.OrdinalIgnoreCase))?.Path
+                ?? name;
+
+            return changed;
+        });
+
         output.WriteLine($"Copied {file}, {contents.Length} bytes, to {Printable(name)}.");
         return 0;
     }

@@ -200,6 +200,7 @@ public class MediaCommandTests
         Run(1, "rm", disk, "COOKED").Should().Contain("locked");
         Run(1, "put", disk, raw, "MAZE").Should().Contain("--overwrite");
         File.ReadAllBytes(disk).Should().Equal(before);
+        Run(0, "put", disk, raw, "maze", "--overwrite").Should().EndWith("to MAZE.\n");
         Run(0, "unlock", disk, "COOKED").Should().Be("Unlocked COOKED.\n");
 
         // A change goes through a link to the image, and leaves a read-only one alone.

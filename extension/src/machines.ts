@@ -530,7 +530,7 @@ const ti99DiskController: MachineChoice = {
         { label: "None", detail: "Tapes and cartridges", value: false },
         {
             label: "Disk controller",
-            detail: "The expansion box's card with drives DSK1-DSK3, from MAME's ti99_fdc DSR ROM",
+            detail: "The expansion box's card with drives DSK1-DSK3",
             value: true
         }
     ],

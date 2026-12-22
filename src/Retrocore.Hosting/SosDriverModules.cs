@@ -26,16 +26,13 @@ internal sealed class SosDriverModules
     private const int DibName = 4;
     private const int DibRelease = 0x1E;
 
-    // How many of a driver's first bytes must match memory for its source to be the one loaded.
-    private const int Sample = 256;
-
     // Each driver's first device, and the folders of the sources that can be it under Sos/Drivers: more than one
-    // when drivers share a name, as the RAM disk drivers for Titan's card do.
+    // when drivers share a name, as the serial and parallel printer drivers and Titan's card's RAM disk drivers do.
     private static readonly Dictionary<string, string[]> s_sources = new(StringComparer.Ordinal)
     {
         [".CONSOLE"] = ["Console"],
         [".RS232"] = ["Rs232"],
-        [".PRINTER"] = ["Printer"],
+        [".PRINTER"] = ["Printer", "Parallel"],
         [".GRAFIX"] = ["Grafix"],
         [".AUDIO"] = ["Audio"],
         [".SILENTYPE"] = ["Silentype"],
@@ -105,7 +102,7 @@ internal sealed class SosDriverModules
             {
                 string root = Path.Join(_drivers, folder, folder + ".asm");
                 if (!File.Exists(root) || Assemble(root, folder, dib, release) is not { } driver) { continue; }
-                if (folders.Length > 1 && !Matches(driver, bank, dib)) { continue; }
+                if (folders.Length > 1 && !LoadedCode.Matches(driver, _bus, bank)) { continue; }
 
                 debug.Add(new SourceMapModule(driver, _bus.BankArea(bank)));
                 if (name == ".CONSOLE" && release is 0x1300 or 0x1310)
@@ -125,22 +122,6 @@ internal sealed class SosDriverModules
         }
 
         return added;
-    }
-
-    // Whether memory holds the driver's first bytes, after its comment record when it has one. SOS sets some of a
-    // DIB's fields as it chains and starts devices, so nine in ten matching is enough.
-    private bool Matches(AssemblyResult driver, byte bank, ushort dib)
-    {
-        ReadOnlySpan<byte> bytes = driver.Sections[0].Bytes.Span;
-        int start = bytes[0] == 0xFF && bytes[1] == 0xFF ? 4 + (bytes[2] | (bytes[3] << 8)) : 0;
-        int count = Math.Min(Sample, Math.Min(bytes.Length - start, 0xA000 - dib));
-        int same = 0;
-        for (int index = 0; index < count; index++)
-        {
-            if (_bus.PeekBank(bank, (ushort)(dib + index)) == bytes[start + index]) { same++; }
-        }
-
-        return same * 10 >= count * 9;
     }
 
     // SOS 1.3's kernel is in place once SYSGLOB's version text is.
@@ -166,14 +147,15 @@ internal sealed class SosDriverModules
         return new string(name);
     }
 
-    // The driver's source assembled with its code at the DIB's address; the console's 1.30 is a build of its own.
+    // The driver's source assembled with its code at the DIB's address. The console's and the serial printer's sources
+    // build 1.30 with a symbol set.
     private static AssemblyResult? Assemble(string root, string folder, ushort origin, int release)
     {
         string text = File.ReadAllText(root);
         string path = root;
-        if (folder == "Console" && release == 0x1300)
+        if (folder is "Console" or "Printer" && release == 0x1300)
         {
-            path = Path.Join(Path.GetDirectoryName(root), "_Console130.asm");
+            path = Path.Join(Path.GetDirectoryName(root), $"_{folder}130.asm");
             text = $"RELEASE_130 = 1\n.include \"{Path.GetFileName(root)}\"\n";
         }
 

@@ -28,6 +28,8 @@ public sealed class SosDriverSourceTests
 {
     private const string Basic = "Apple3BusBasic1.23.dsk";
     private const string Utilities = "Apple3SOS1.3SysUtils.dsk";
+    private const string Basic13 = "APPLE-3-WAP-bsb-19a.dsk";
+    private const string Pascal = "Apple3Pascal1.1Disk1.dsk";
 
     // Titan's startup disk, whose RAMDISK.DRIVER is a driver code file for the System Configuration Program.
     private const string Titan = "Titan III Plus IIe Startup Disk.dsk";
@@ -119,6 +121,8 @@ public sealed class SosDriverSourceTests
         ["Console", "RELEASE_130", Basic, ".CONSOLE", "DBA2F45DE8826D6FC190B7378250B772B33546403DEFB387FFCA516C38E01DC3", 4007],
         ["Rs232", "", Basic, ".RS232", "41DCCD6404C16C93BFFFF07C5EFE73EA5BE3810F00B98D7FD4FB4D204B45EA2A", 1887],
         ["Printer", "", Basic, ".PRINTER", "4AF9B8303D91AB816F53C8BB0AD3F2BF0EDE4901E97573CF9EC8427A371AE77A", 746],
+        ["Printer", "RELEASE_130", Basic13, ".PRINTER", "C6E8CB94F0C32F0AC14A5AFF99B18520EA4DF6207F42DACEE15CB96BC162B16C", 740],
+        ["Parallel", "", Pascal, ".PRINTER", "346CF9CA00563F82BE7CF79114F8AA2C046923EED0A06ED528FF0697480C72FA", 886],
         ["Profile", "", Utilities, ".PROFILE", "B6AEBBA0490D3091553CA7998EC8F0183A741F608FC02AC69CCF2B4FF08BBDFB", 1981],
         ["Fmtd1", "", Utilities, ".FMTD1", "C8719107C4D9A6376F4ABFE673774CE4F3BA19F8B8E53922A6D396E76B83EE2E", 1127],
         ["Audio", "", Basic, ".AUDIO", "C01264A4BD4AEE7EBE07D92F163518CBC7837BF79A32CFBC9575699D34DB13E2", 552],

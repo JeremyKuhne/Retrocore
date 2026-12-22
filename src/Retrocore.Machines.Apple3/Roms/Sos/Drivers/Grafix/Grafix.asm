@@ -14,7 +14,7 @@
 ;; - 3: 140 by 192, 16 colors, seven 4-bit dots in each group of four bytes, two at $2000 and two at $4000
 ;;   ($6000/$8000).
 ;;
-;; The pages are in the system bank, which the driver reaches with extended addressing (<GRAPHICS_XBYTE>). SOS must
+;; The pages are in bank 0, which the driver reaches with extended addressing (<GRAPHICS_XBYTE>). SOS must
 ;; have set aside enough of it (GRSIZE); otherwise a write returns <XNOGRMEM>. Y counts up from the bottom row, as in
 ;; Business BASIC. Writing a dot goes through the transfer mode (store, OR, XOR or BIC, each optionally inverted) and,
 ;; once a program has changed it, the color operator table, which gives the color for each pair of pen color and
@@ -70,7 +70,7 @@ RELEASE = $1300
 ;; mode switches (<VMODE0>, <VMODE1>, <VMODE2>) to touch.
 SCRNMODE = $1906
 
-;; The graphics memory set aside from $2000 in the system bank, in 256-byte pages: $20 for 8K, $40 for 16K, $80
+;; The graphics memory set aside from $2000 in bank 0, in 256-byte pages: $20 for 8K, $40 for 16K, $80
 ;; for 32K.
 GRSIZE = $1907
 
@@ -83,7 +83,7 @@ SXPAGE = $1400
 ;; The environment register SOS restores when the request ends; bit 5 set = the screen on.
 E_SAVE = $01FE
 
-;; The X-byte that points a zero-page pointer at the system bank's graphics pages.
+;; The X-byte that points a zero-page pointer at bank 0's graphics pages.
 GRAPHICS_XBYTE = $8F
 
 ; ---------------------------------------------------------------------------------------------------------------------

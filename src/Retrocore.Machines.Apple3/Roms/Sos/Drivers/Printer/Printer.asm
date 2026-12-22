@@ -1,4 +1,4 @@
-;; SOS .PRINTER DRIVER 1.10 (SERIAL)
+;; SOS .PRINTER DRIVER 1.10 AND 1.30 (SERIAL)
 ;;
 ;; The SOS character device driver for a printer on the Apple III's built-in serial port, a 6551 ACIA at
 ;; $C0F0-$C0F3. It only writes. SOS loads it from SOS.DRIVER and calls it through the entry point in its device
@@ -22,28 +22,34 @@
 ;;
 ;; The driver has one device, .PRINTER (<IDBLK>). Its configuration block, from <DRATE> to <FFDELAY>, holds the
 ;; settings the System Configuration Program can change: 1200 baud, seven data bits with odd parity, and no delays.
-;; This release has no comment record, so its code starts with the device information block.
 ;;
-;; Labels follow Apple's listing of a later release, "Apple /// Serial Printer Port Driver 1.30 Source Code Listing"
-;; (https://www.apple3.org/Documents/SourceCode/Apple%203%20Serial%20Driver.pdf), and the comments are our own. This
-;; source builds the driver on Apple's disks, release 1.10, which the listing's revision history dates 14 April 1981.
-;; Release 1.30 changed it in these ways, each noted where it falls:
+;; One source builds two releases of the driver. By default it builds 1.10, from the Business BASIC and System Demo
+;; disks, which the listing's revision history dates 14 April 1981. With <RELEASE_130> set to 1 it builds 1.30, of
+;; 1983, from a later disk of drivers. Release 1.30 changed it in these ways, each noted where it falls:
 ;;
-;; - 1.30 adds a comment record before the code, and a transmit-in-progress flag, XMIT, after <OPENFLG>, which moves
-;;   every later variable up a byte. The write sets XMIT when it starts the transmitter, and the interrupt handler
-;;   clears it only on the second interrupt that finds the buffer empty, giving the last byte time to go. Close and
-;;   reset wait for XMIT to clear; here they wait for the buffer count (<SP_CLOSE>, <CNTL00>), and the write asks
-;;   the ACIA's command register whether the transmit interrupt is on (<SP_WRITE>).
-;; - 1.30 keeps its copyright text in <LOCBUF>'s first bytes, which output overwrites. Here the text, which says
-;;   1980, follows the configuration block, and the buffer starts empty.
-;; - 1.30's close and reset turn interrupts off while they reprogram the ACIA, and close switches to 1 MHz first.
-;; - Open clears the buffer count here, where 1.30 clears XMIT (<SP_OPEN>).
+;; - It adds a comment record before the code, and a transmit-in-progress flag, `XMIT`. The write sets it when it starts
+;;   the transmitter, and the interrupt handler clears it only on the second interrupt that finds the buffer empty,
+;;   giving the last byte time to go. Close and reset wait for it to clear, where 1.10 waits for the buffer count
+;;   (<SP_CLOSE>, <CNTL00>), and a write goes by it, where 1.10 asks the ACIA's command register whether the transmit
+;;   interrupt is on (<SP_WRITE>).
+;; - Its copyright text is in <LOCBUF>'s first bytes, which output overwrites. 1.10's, which says 1980, follows the
+;;   configuration block, and its buffer starts empty.
+;; - Its close and reset turn interrupts off while they reprogram the ACIA, and close switches to 1 MHz first.
+;; - Open clears `XMIT`, where 1.10 clears the buffer count (<SP_OPEN>).
 ;; - The interrupt handler's code is arranged differently (<ACIAMIH>).
 ;;
-;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .PRINTER 1.10.
+;; Labels follow Apple's listing, "Apple /// Serial Printer Port Driver 1.30 Source Code Listing"
+;; (https://www.apple3.org/Documents/SourceCode/Apple%203%20Serial%20Driver.pdf), and the comments are our own.
+;;
+;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .PRINTER 1.10 and 1.30.
 
 .cpu Mos6502
 .include <ascii.inc>
+
+;; Set to 1 to build release 1.30 of the driver; 0, the default, builds 1.10.
+.ifndef RELEASE_130
+RELEASE_130 = 0
+.endif
 
 ;; The device type in the device information block: a character device that writes.
 DEVTYPE = $41
@@ -54,8 +60,12 @@ SUBTYPE = $01
 ;; The manufacturer in the device information block: 1 for Apple.
 APPLE = $01
 
-;; The driver's release, 1.10, as SOS reports it.
+;; The driver's release as SOS reports it, in BCD: $1100 for 1.10, $1300 for 1.30.
+.if RELEASE_130
+RELEASE = $1300
+.else
 RELEASE = $1100
+.endif
 
 ;; Jumps to the routine a table gives for an index: the table holds each routine's address minus one, and the
 ;; jump is an RTS to the address it pushes.
@@ -90,8 +100,19 @@ M3579:
 .endmacro
 
 ; ---------------------------------------------------------------------------------------------------------------------
-; Device information and configuration blocks
+; Comment record, and device information and configuration blocks
 ; ---------------------------------------------------------------------------------------------------------------------
+
+.if RELEASE_130
+;; Release 1.30's comment record: $FFFF, the text's length and the text, which SOS.DRIVER keeps apart from the code.
+DRIVER_COMMENT:
+    .word $FFFF
+    .word DRIVER_COMMENT_END - DRIVER_COMMENT - 4
+    .byte "Serial Printer Driver -- "
+    .byte "Copyright (C) 1983 by Apple Computer Inc."
+DRIVER_COMMENT_END:
+    .logicalorg * - (DRIVER_COMMENT_END - DRIVER_COMMENT)
+.endif
 
 ;; The device information block for .PRINTER: the link to the next device's block (none), the entry point, the
 ;; name's length and the name, the device number, slot and unit, the type and subtype, a reserved byte, the block
@@ -134,8 +155,9 @@ LFDELAY:
 FFDELAY:
     .byte $00
 
-    ; 1.30 has no text here; its copyright is in LOCBUF.
+    .if .not RELEASE_130
     .byte "(C) 1980 by Apple Computer Inc."
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; SOS calls, errors and hardware
@@ -212,9 +234,17 @@ MIHBANK:
 ;; The length of <SIRTABLE>.
 SIRCOUNT = *-SIRTABLE
 
-;; Bit 7 set while the printer is open. Release 1.30 puts its XMIT flag after this byte.
+;; Bit 7 set while the printer is open.
 OPENFLG:
     .byte FALSE
+
+.if RELEASE_130
+;; Release 1.30's flag that output is going out: bits 7 and 6 from when a write starts the transmitter; bit 7 alone once
+;; the buffer is empty, while its last byte goes; and 0 when that is done.
+;; See: <ACIAMIH>
+XMIT:
+    .byte FALSE
+.endif
 
 ;; Interrupts to let pass before the next byte goes out, after a carriage return, line feed or form feed.
 DLYCNT:
@@ -235,9 +265,12 @@ BUFTAIL:
 ;; The size of <LOCBUF>.
 BUFSIZE = 110
 
-;; The output ring buffer.
+;; The output ring buffer. Release 1.30 starts with its copyright here.
 LOCBUF:
-    .res BUFSIZE, $00
+    .if RELEASE_130
+    .byte "Copyright (C) 1983 by Apple Computer Inc."
+    .endif
+    .res LOCBUF+BUFSIZE-*, $00
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Requests
@@ -299,7 +332,7 @@ SP_INIT:
 
 ;; Open: claims the ACIA's interrupt, empties the buffer and resets the port.
 ;;
-;; Release 1.30 clears its XMIT flag here instead of the buffer count.
+;; Release 1.30 clears `XMIT` here instead of the buffer count.
 ;; Errors: XNOTAVIL = the printer is already open, XNORESRC = another driver has the ACIA's interrupt
 ;; Uses: A, X, Y
 ;; See: <CNTL00>
@@ -317,8 +350,12 @@ SP_OPEN:
     ldy a:SIRADDR+$01
     jsr ALLOCSIR
     bcs @L020
-    lda #$00
+    lda #<FALSE
+    .if RELEASE_130
+    sta a:XMIT
+    .else
     sta a:BUFCNT
+    .endif
     jsr CNTL00
     lda #<TRUE
     sta a:OPENFLG
@@ -329,7 +366,7 @@ SP_OPEN:
 
 ;; Close: waits for the buffer to empty, resets the ACIA and gives the interrupt back.
 ;;
-;; The last byte may still be leaving the ACIA when the reset comes. Release 1.30 waits for its XMIT flag instead,
+;; In 1.10 the last byte may still be leaving the ACIA when the reset comes. Release 1.30 waits for `XMIT` instead,
 ;; which clears an interrupt later, and resets the ACIA at 1 MHz with interrupts off.
 ;; Errors: XNOTOPEN = the printer is not open
 ;; Uses: A, X, Y
@@ -338,9 +375,23 @@ SP_CLOSE:
     bcs @L010
     jmp NOTOPEN
 @L010:
+    .if RELEASE_130
+    bit a:XMIT
+    bmi @L010
+    php
+    sei
+    lda E_REG
+    tax
+    ora #<BITON7
+    sta E_REG
+    sta ACIASTAT
+    stx E_REG
+    plp
+    .else
     lda a:BUFCNT
     bne @L010
     sta ACIASTAT
+    .endif
     lda #<SIRCOUNT
     ldx a:SIRADDR
     ldy a:SIRADDR+$01
@@ -362,7 +413,7 @@ SP_READ:
 ;; Each pass moves up to half the buffer, 55 bytes, waiting until there is room for them, then starts the
 ;; transmitter unless its interrupt is already on, by calling the interrupt handler with the ACIA's status. Before a
 ;; pass it moves the caller's pointer back by $80 into the next bank when it is in page $FF, so that the pass cannot
-;; run off the end of the bank. Release 1.30 decides whether to start the transmitter by its XMIT flag instead.
+;; run off the end of the bank. Release 1.30 decides whether to start the transmitter by `XMIT` instead.
 ;; In: BUFFER = the caller's buffer, REQCNT = the number of bytes
 ;; Errors: XNOTOPEN = the printer is not open
 ;; Uses: A, X, Y, BUFFER, REQCNT, MOVCNT
@@ -414,11 +465,26 @@ SP_WRITE:
     lda a:BUFCNT
     adc MOVCNT
     sta a:BUFCNT
+    .if RELEASE_130
+    bit a:XMIT                      ; V = output is going out already
+    bvs @L070
+    lda #$C0
+    sta a:XMIT
     lda E_REG
     pha
     ora #<BITON7
     sta E_REG
-    lda ACIACMD                     ; 1.30 tests and sets XMIT here
+    ldy ACIASTAT
+    jsr ACIAMIH
+    pla
+    sta E_REG
+@L070:
+    .else
+    lda E_REG
+    pha
+    ora #<BITON7
+    sta E_REG
+    lda ACIACMD
     and #$0C
     cmp #$04
     beq @L070
@@ -427,6 +493,7 @@ SP_WRITE:
 @L070:
     pla
     sta E_REG
+    .endif
     plp
     clc
     lda BUFFER
@@ -451,9 +518,8 @@ SP_WRITE:
 ;; interrupt on while there is more to send.
 ;;
 ;; DSR or DCD false, or an empty buffer, turns the transmit interrupt off. While a delay is counting down, each
-;; interrupt only counts it. A carriage return, line feed or form feed starts its delay. Release 1.30 puts the code
-;; that turns the interrupt off at the handler's end, and when the buffer empties it leaves the interrupt on for one
-;; more, turning it off and clearing XMIT on the next.
+;; interrupt only counts it. A carriage return, line feed or form feed starts its delay. When release 1.30 finds the
+;; buffer empty it leaves the interrupt on for one more, and turns it off and clears `XMIT` on the next.
 ;; In: Y = the ACIA's status, read by SOS's interrupt dispatcher or by <SP_WRITE>
 ;; Uses: A, X
 ACIAMIH:
@@ -462,6 +528,9 @@ ACIAMIH:
     sta E_REG
     tya
     and #$60
+    .if RELEASE_130
+    bne @L080
+    .else
     beq @L005
 @L080:
     lda ACIACMD
@@ -470,6 +539,7 @@ ACIAMIH:
     sta ACIACMD
     rts
 @L005:
+    .endif
     tya
     and #<BITON4
     beq @L060
@@ -479,7 +549,11 @@ ACIAMIH:
     jmp @L060
 @L010:
     lda a:BUFCNT
+    .if RELEASE_130
+    beq @L070
+    .else
     beq @L080
+    .endif
     ldx a:BUFHEAD
     lda a:LOCBUF,x
     sta ACIADATA
@@ -512,6 +586,17 @@ ACIAMIH:
     ora #$07
     sta ACIACMD
     rts
+    .if RELEASE_130
+@L070:
+    asl a:XMIT                      ; N = this is the first interrupt with the buffer empty
+    bmi @L060
+@L080:
+    lda ACIACMD
+    and #$E0
+    ora #$0B
+    sta ACIACMD
+    rts
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Status and control
@@ -582,15 +667,25 @@ CNTLSW:
 ;; Control code 0: waits for the buffer to empty and any delay to pass, then resets the ACIA and sets it up.
 ;;
 ;; The ACIA gets the baud rate and data format, with DTR and RTS true and both its interrupts off. Release 1.30
-;; waits for its XMIT flag instead, and turns interrupts off while it sets the ACIA up.
+;; waits for `XMIT` instead, and turns interrupts off while it sets the ACIA up.
 ;; Uses: A, X
 CNTL00:
 @L010:
+    .if RELEASE_130
+    bit a:XMIT
+    bmi @L010
+    lda #$00
+    .else
     lda a:BUFCNT
     ora a:DLYCNT
     bne @L010
+    .endif
     sta a:BUFHEAD
     sta a:BUFTAIL
+    .if RELEASE_130
+    php
+    sei
+    .endif
     lda E_REG
     tax
     ora #<BITON7
@@ -608,6 +703,9 @@ CNTL00:
     ora #$0B
     sta ACIACMD
     stx E_REG
+    .if RELEASE_130
+    plp
+    .endif
     rts
 
 ;; Control code 1: does nothing.

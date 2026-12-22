@@ -179,7 +179,7 @@
     lda ProgramStackTop+1
     sta StringList+1
 
-    ; Overflow when it reaches the heap.
+    ; Overflow when it goes below the heap's top.
     sec
     lda ProgramStackTop
     sbc HeapTop

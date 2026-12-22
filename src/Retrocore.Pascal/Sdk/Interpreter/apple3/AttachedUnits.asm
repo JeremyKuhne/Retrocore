@@ -407,7 +407,7 @@ AttachedDleFlags:
     sta SosParameter
     lda PrefixAddress+1
     sta SosParameter+1
-    lda #MAX_PATHNAME
+    lda #PREFIX_SIZE
     sta SosParameter+2
     SosCall SOS_GET_PREFIX, SosParameters
     rts

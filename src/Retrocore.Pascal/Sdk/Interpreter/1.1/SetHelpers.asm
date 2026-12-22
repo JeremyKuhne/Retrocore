@@ -134,7 +134,8 @@
     rts
 .endproc
 
-;; Compares the two sets on the stack for equality, popping both. The BEQ that skips its compare loop is bank 1's last
+;; Compares the two sets on the stack for equality. It pulls the bytes of the top one that it
+;; compares, and leaves the rest for its caller to drop. The BEQ that skips its compare loop is bank 1's last
 ;; byte; its offset, <SetsEqualOffset>, is the first byte of $E000-$FFFF, and the loop goes on there.
 ;;
 ;; The sets are under its return address, so it pulls that into Return for <PopSets>, and its rest returns by
@@ -152,7 +153,7 @@
     pla
     sta Return+1
 
-    ; Pop the sets: X = the second set's first byte, and Y = the shorter's size.
+    ; Find the sets: X = the second set's first byte, and Y = the shorter's size.
     jsr PopSets
     ldx PopSets::LowerSet
     ldy PopSets::Shorter

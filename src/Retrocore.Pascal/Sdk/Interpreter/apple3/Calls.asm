@@ -18,7 +18,8 @@ FRAME_START = FRAME_BELOW
 FRAME_START = 0
 .endif
 
-;; The new frame, once <FindProcedure> returns: <LocalFrame> from 1.2, and <Mark> before it, which hold the same.
+;; The new frame, once <FindProcedure> returns: <LocalFrame> from 1.2, and before it <Mark>, which then
+;; holds the same.
 .if VERSION >= 120
 NewFrame = LocalFrame
 .else
@@ -233,8 +234,8 @@ NewFrame = Mark
     pha
     jmp (NativeEntry)
 
-    ;; Where an assembled procedure returns: gives its segment back, when it was called with
-    ;; <CXP at Pcodes::CallExternalProcedure>, and runs the next p-code.
+    ;; Where an assembled procedure returns: gives its segment back, when it was called by its segment's
+    ;; number, as <CXP at Pcodes::CallExternalProcedure> does, and runs the next p-code.
     NativeReturn:
     lda CallerBank
     sta BANK_REGISTER
@@ -532,7 +533,7 @@ NewFrame = Mark
     lda NewSeg+1
     sta ProcedureDictionary+1
 
-    ; Overflow when the frame reaches the heap.
+    ; Overflow when the frame goes below the heap's top.
     sec
     lda ProgramStackTop
     sbc HeapTop

@@ -58,7 +58,7 @@ KeyboardDataAddress:
 HasModifiers:
     .byte 0
 
-;; The console's keyboard mode, as <UnitRequest> last set it: not 0 when each key gives two bytes.
+;; The console's keyboard mode, which <UnitRequest> and <SetConsoleModes> set: not 0 when each key gives two bytes.
 KeyboardMode:
     .byte 0
 

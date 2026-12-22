@@ -9,7 +9,7 @@
 
 ; The types EQU to GEQ compare, their first operand.
 
-;; Two reals, which `CompareReals` compares.
+;; Two reals, which `CompareReals` compares; the System Utilities' interpreter has it unimplemented.
 COMPARE_REAL = 2
 
 ;; Two strings, either of which may be a character.
@@ -277,8 +277,8 @@ COMPARE_WORDS = 12
     lda #COMPARISON_LESS
     bpl Test
 
-    ;; Tests for an unordered outcome: one of the reals is no number. Any comparison but one for equality is an invalid
-    ;; operation.
+    ;; Tests for an unordered outcome: one of the reals is no number, or in the projective mode one is an
+    ;; infinity and the other a number. Any comparison but one for equality is an invalid operation.
     Unordered:
     lda Comparison
     cmp #COMPARISON_EQUAL

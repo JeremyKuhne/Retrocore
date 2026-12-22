@@ -501,10 +501,10 @@ what they point to (`LocalFrame` for MP, `InstructionPointer` for IPC). Its conv
 [PascalInterpreter.md](conversions/PascalInterpreter.md), says where each name came from.
 
 Apple III Pascal's interpreter, `SOS.INTERP`, is in
-[`Sdk/Interpreter/apple3`](../src/Retrocore.Pascal/Sdk/Interpreter/apple3), shipped as `Pascal/Interpreter/apple3/`, with
-the same names for what both have. `VERSION` picks 1.0, 1.1 (the default) or 1.2, and `SYSTEM_UTILITIES = 1` the
-interpreter on the System Utilities disks of SOS 1.1 and 1.3, which are Pascal programs; each assembles byte for byte to
-its disk's file. Its folder's README has the commands, and
+[`Sdk/Interpreter/apple3`](../src/Retrocore.Pascal/Sdk/Interpreter/apple3), shipped as `Pascal/Interpreter/apple3/`,
+with the same names for the p-code handlers, standard procedures and registers. `VERSION` picks 1.0, 1.1 (the default)
+or 1.2, and `SYSTEM_UTILITIES = 1` the interpreter on the System Utilities disks of SOS 1.1 and 1.3, which are Pascal
+programs; each assembles byte for byte to its disk's file. Its folder's README has the commands, and
 [Apple3PascalInterpreter.md](conversions/Apple3PascalInterpreter.md) what differs between the releases.
 
 ## The SDK's Pascal sources

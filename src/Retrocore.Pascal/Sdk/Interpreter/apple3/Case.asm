@@ -116,7 +116,7 @@ XJP_TABLE = 7
     sta InstructionPointer+1
     jmp Fetch::Next
 
-    ;; Runs the <UJP> after the bounds: the index is out of their range.
+    ;; Runs the <UJP> after the bounds: the value is out of their range.
     OutOfRange:
     lda InstructionPointer
     clc

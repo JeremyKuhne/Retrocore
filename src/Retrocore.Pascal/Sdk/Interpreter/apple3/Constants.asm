@@ -53,7 +53,8 @@ FIRST_TABLE_OPCODE = $80
     ;; Also: MSIPC (A3PTRM, UCSD20)
     INSTRUCTION_POINTER .word
 
-    ;; The 6502 stack pointer once the call has pulled the parameters, for the return to put back.
+    ;; The 6502 stack pointer once the call has pulled the parameters, and in a base procedure's pushed the old
+    ;; <GlobalFrame>, for the return to put back.
     ;; Also: MSSP (A3PTRM)
     STACK_POINTER .byte
 
@@ -296,8 +297,8 @@ COMPARISON_LESS = 2
 ;; The outcome greater: the lower operand is greater than the top one. The kind <GRT at Pcodes::Greater> tests for.
 COMPARISON_GREATER = 4
 
-;; The outcome unordered: one of the reals is not a number. No kind has it, so every
-;; comparison pushes false for it, <NEQ at Pcodes::NotEqual> too.
+;; The outcome unordered: one of the reals is not a number, or in the projective mode one is an infinity and the
+;; other a number. No kind has it, so every comparison pushes false for it, <NEQ at Pcodes::NotEqual> too.
 COMPARISON_UNORDERED = 8
 
 ;; The kind <LEQ at Pcodes::LessOrEqual> tests for: less or equal.

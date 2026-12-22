@@ -9,7 +9,7 @@ BUFFER_SEGMENT_ID = $16
 ;; The size of <SystemFileBuffer>, in pages: what SOS's open wants for a file's buffer.
 BUFFER_PAGES = 4
 
-;; The bank SOS names the interpreter's own switched pages by.
+;; The bank number SOS gives pages $00-$1F, which are always switched in.
 INTERPRETER_PAGES_BANK = $0F
 
 ;; The segment identification for the two pages of segment tables, at <SegmentUses>.
@@ -229,7 +229,7 @@ BreakFlagPointer:
     bne BufferFailed
 
     ; Point SystemFileBuffer at it. In a bank's first two pages, go through the bank before, whose X-byte reaches it at
-    ; $8000: an indirect address in page 0 or 1 of a bank does not.
+    ; $8000: an indirect address in page 0 of a bank reaches zero page instead. (Page 1 has no need of it.)
     lda CallParameter+5
     sec
     sbc #BANK_PAGE

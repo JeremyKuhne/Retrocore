@@ -44,9 +44,6 @@ SOS_OPEN = $C8
 ;; length of 0 has it read nothing there.
 NO_LIST = $5000
 
-;; The longest pathname SOS takes, in characters.
-MAX_PATHNAME = 80
-
 ;; `READ`: reads from an open file.
 SOS_READ = $CA
 

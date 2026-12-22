@@ -56,7 +56,7 @@ TOP_REAL_SIGN = 4
 
 ; NaNs.
 
-;; An unpacked NaN's bit, in its mantissa's high byte, for one that signals: using it is <EXCEPTION_INVALID>.
+;; An unpacked NaN's bit, in its mantissa's high byte, for one that signals: from 1.1, using it is <EXCEPTION_INVALID>.
 NAN_SIGNALING = $40
 
 ;; The middle byte of the mantissa of the NaN from adding infinities with no sum.
@@ -68,7 +68,8 @@ NAN_DIVIDE = 4
 ;; The same, from multiplying 0 by an infinity.
 NAN_MULTIPLY = 8
 
-;; The same, from a warning mode result that lost less than its denormalized operand had: its low bits mean nothing.
+;; The same, from a warning mode result that lost none of the places its denormalized operand had, or
+;; from 1.1 fewer than it had: its low bits mean nothing.
 NAN_UNNORMALIZED = $0C
 
 ; How SyscomRecord::REAL_ROUNDING says to round: 0 is toward 0.
@@ -119,7 +120,7 @@ Left = Buffer
 ;; How many places a result must be shifted right to be denormalized, or 0.
 ShiftsNeeded = Work3
 
-;; In the warning mode, how many places the last denormalized operand was shifted left to normalize it; or $FF for a
+;; In the warning mode, how many places the denormalized operands were shifted left to normalize them; or $FF for a
 ;; result <NormalizeResult> found no room in the exponent to normalize.
 OperandShifts = Work3 + 1
 
@@ -259,8 +260,8 @@ OperandShifts = Work3 + 1
     rts
 .endproc
 
-;; Clears <Result> and the shift counts, and looks for a NaN among the operands. A signaling one is
-;; <EXCEPTION_INVALID>, which ends the handler when it is trapped, and is made quiet.
+;; Clears <Result> and the shift counts, and looks for a NaN among the operands. From 1.1 a
+;; signaling one is <EXCEPTION_INVALID>, which ends the handler when it is trapped, and is made quiet.
 ;; Out: Carry = set when there is a NaN; X = it, or of two the one with the greater middle byte
 .proc CheckNans
     lda #0
@@ -636,7 +637,8 @@ OperandShifts = Work3 + 1
 .endproc
 
 ;; Rounds <Result> by its guard byte, as <SyscomRecord::REAL_ROUNDING> says. A guard byte other than 0 is
-;; <EXCEPTION_INEXACT>, which ends the handler when it is trapped, dropping two return addresses.
+;; <EXCEPTION_INEXACT>, which ends the handler when it is trapped, dropping two words: return
+;; addresses, or for a handler that calls this itself, its own and one below.
 ;; Out: Carry = set when the mantissa went over to 0
 .proc RoundResult
     clc
@@ -1532,7 +1534,7 @@ OperandShifts = Work3 + 1
     lda Integer+1
     beq Return
 
-    ; -32768 has no magnitude in 16 bits: it is minus 2 to the 15th.
+    ; -32768's magnitude has its top bit set, which the shifting below would lose: it is minus 2 to the 15th.
     cmp #REAL_NEGATIVE
     bne NotSpecial
     sta Result+REAL_SIGN
@@ -2048,7 +2050,7 @@ PowersOfTen:
 .endscope
 
 ;; The reals' comparison: pops two, and goes to the test for the lower one's being less than, equal to or greater than
-;; the top one, or <Pcodes::Equal::Unordered> when one is a NaN.
+;; the top one, or <Pcodes::Equal::Unordered>, from 1.1, when one is a NaN. 1.0 takes a NaN for an infinity.
 ;;
 ;; In the projective mode an infinity equals any infinity, and is unordered with a number. In the affine mode they are
 ;; in order.

@@ -110,7 +110,8 @@ SEGMENT_ID = $20
 ;;
 ;; It is read from SYSTEM.PASCAL or another open SOS file, or from a disk drive through <DiskReadToBank>. When the
 ;; memory runs on into the next bank and the segment has an assembled procedure, it gives the memory back and reads the
-;; segment again into memory that does not. An error gives the segment's use back, and is a system I/O error.
+;; segment again into memory that does not. A read error gives the segment's use back, but
+;; for segment 0's, and is a system I/O error.
 ;; In: A = the segment, LoadSegment::TableEntry = its entry, LoadSegment::Index = the segment times 2
 ;; Out: Dictionary = the segment's last word, ReadSegment::Address = where it starts
 .proc ReadSegment

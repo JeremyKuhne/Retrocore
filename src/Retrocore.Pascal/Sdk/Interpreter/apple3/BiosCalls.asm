@@ -412,10 +412,11 @@ OpenDeviceParameters:
     rts
 .endproc
 
-;; What <UNITSTATUS at StandardProcedures::UnitStatus> does for unit 0. A control word of 0 gives the SOS device number
-;; of each unit, a byte each: units 1 to 20, then 128 to 147. 1 sets the console's modes again and clears the screen.
+;; What <UNITSTATUS at StandardProcedures::UnitStatus> does for unit 0. A control word whose low byte is 0 gives the
+;; SOS device number of each unit, a byte each: units 1 to 20, then 128 to 147. 1 sets the console's modes again and
+;; clears the screen.
 ;; In: Stack = under the return address: the list's address, then the control word
-;; Out: X = the I/O result, <IO_BAD_REQUEST> for any other control word
+;; Out: X = the I/O result, <IO_BAD_REQUEST> for any other low byte
 .proc DeviceTable
 
     ;; The return address.

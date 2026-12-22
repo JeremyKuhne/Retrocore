@@ -280,9 +280,9 @@
 .endproc
 .endscope
 
-;; Divides one integer by another: makes both positive, remembering whether the quotient is negative, and divides
-;; the magnitudes by shifting the divisor right a bit each round and subtracting it where it fits. A dividend
-;; below 256 takes 8 rounds, and any other 16. Reports <ERROR_DIVIDE_BY_ZERO> when the divisor is 0.
+;; Divides one integer by another: makes both positive, remembering whether the quotient is negative, and divides the
+;; magnitudes by shifting the divisor right a bit each round and subtracting it where it fits. A dividend below 256
+;; takes 8 rounds, any other 16, and one below the divisor none. Reports <ERROR_DIVIDE_BY_ZERO> when the divisor is 0.
 ;; In: Divide::Divisor = the divisor, Divide::Remainder = the dividend
 ;; Out:
 ;;   Divide::Quotient = the magnitudes' quotient

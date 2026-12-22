@@ -301,9 +301,14 @@ DeviceNameAddress:
 
 .if VERSION >= 110
 
+; SOS's prefix.
+
+;; How many characters <Prefix> has room for.
+PREFIX_SIZE = 80
+
 ;; The pathname <SetEmptyPrefix> gives SOS, its length first: always empty.
 Prefix:
-    .res 1 + MAX_PATHNAME
+    .res 1 + PREFIX_SIZE
 
 ;; The address of <Prefix>.
 PrefixAddress:

@@ -38,12 +38,15 @@ public sealed class SosDriverSourceTests
     // Titan's startup disk, whose RAMDISK.DRIVER is a driver code file for the System Configuration Program.
     private const string Titan = "Titan III Plus IIe Startup Disk.dsk";
 
+    // Release 1.30 of Apple's drivers, as driver code files for the System Configuration Program.
+    private const string NewDrivers = "REVISION.A01.dsk";
+
     /// <summary>
     ///  Each driver build's code matches its digest.
     /// </summary>
     /// <param name="folder">The driver's folder, which holds its root of the same name.</param>
     /// <param name="version">The release to build, or 0 for the source's default.</param>
-    /// <param name="disk">The disk whose SOS.DRIVER has this build.</param>
+    /// <param name="disk">The disk that has this build.</param>
     /// <param name="device">The driver's first device.</param>
     /// <param name="hash">The SHA-256 of the driver's code.</param>
     /// <param name="length">The driver's code length.</param>
@@ -62,7 +65,7 @@ public sealed class SosDriverSourceTests
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
     /// <param name="version">The release to build, or 0 for the source's default.</param>
-    /// <param name="disk">The disk whose SOS.DRIVER has this build.</param>
+    /// <param name="disk">The disk that has this build.</param>
     /// <param name="device">The driver's first device.</param>
     /// <param name="hash">The SHA-256 of the driver's code.</param>
     /// <param name="length">The driver's code length.</param>
@@ -71,8 +74,7 @@ public sealed class SosDriverSourceTests
     public void DriverMatchesTheDisk(string folder, int version, string disk, string device, string hash, int length)
     {
         _ = hash;
-        SosVolume volume = SosVolumeTests.Volume(disk);
-        SosDriver expected = disk == Titan ? SosDriverCodeFile.Read(volume.ReadFile("RAMDISK.DRIVER")) : FromDriverFile();
+        SosDriver expected = Shipped(disk, device);
         (byte[] Code, int[] Relocations, string Comment) actual = Build(folder, version, length);
 
         int first = actual.Code.AsSpan().CommonPrefixLength(expected.Code);
@@ -80,12 +82,6 @@ public sealed class SosDriverSourceTests
         actual.Code.Should().HaveCount(expected.Code.Length);
         actual.Relocations.Should().Equal(expected.Relocations);
         actual.Comment.Should().Be(expected.Comment);
-
-        SosDriver FromDriverFile()
-        {
-            SosDriverFile file = SosDriverFile.Read(volume.ReadFile("SOS.DRIVER"));
-            return file.Drivers.Single(driver => driver.Name == device);
-        }
     }
 
     /// <summary>
@@ -139,9 +135,41 @@ public sealed class SosDriverSourceTests
         ["Grafix", 110, Demo, ".GRAFIX", "A91F9D162C035FF487ADD98752FB3A159C03B11FFE22A04E27C1BD3329169964", 4508],
         ["Silentype", 0, Basic, ".SILENTYPE", "9D2AF575EEBB97A1D3F28ECB13D880EB3B4AD4852A1EE9C0767A3ED0F331790A", 3756],
         ["Silentype", 100, Basic10, ".SILENTYPE", "2C47757ACAA4DBDF7DD276449D1A641982C68B0F20E83FE067C9C68FBE72F343", 3676],
+        ["Tclock", 0, NewDrivers, ".TCLOCK", "C163F71BBEBC9E295010EB87BFB92C9E80EFBE5656D83D2F8EF2E9F48577AAF1", 846],
         ["Ram", 0, Utilities, ".RAM", "B66781AB32607257F05FEA51A0C670EA7AD457872E54F9DA47434260EC8E66CF", 1400],
-        ["TitanRam", 0, Titan, ".RAM", "0EEFA6FE35511C1CE2AAC5CF602D1CE4057CCDC99F72F2A200B4BDA88F21238D", 12943],
+        ["TitanRam", 0, Titan, ".RAM", "95E6F902D442CF9C333FE85AB1E90E2F7A542CC670BDAAF49AF156477668ACC4", 12944],
     ];
+
+    /// <summary>
+    ///  Reads a driver from a disk: from its SOS.DRIVER, or from a driver code file on the disks that have the driver
+    ///  only there.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="device">The driver's first device.</param>
+    /// <returns>The driver.</returns>
+    internal static SosDriver Shipped(string disk, string device)
+    {
+        SosVolume volume = SosVolumeTests.Volume(disk);
+        return disk switch
+        {
+            Titan => SosDriverCodeFile.Read(volume.ReadFile("RAMDISK.DRIVER")),
+            NewDrivers => SosDriverCodeFile.Read(Blocks(disk).Read("NEW.DRIVERS/TCLOCK.DRIVER")),
+            _ => SosDriverFile.Read(volume.ReadFile("SOS.DRIVER")).Drivers.Single(driver => driver.Name == device)
+        };
+    }
+
+    // The disk as ProDOS's volume reader has it, which goes into subdirectories.
+    private static ProDosVolume Blocks(string disk)
+    {
+        byte[] image = File.ReadAllBytes(Path.Join(SosVolumeTests.Disks, disk));
+        List<byte> blocks = [];
+        for (int block = 0; block < image.Length / SosVolume.BlockSize; block++)
+        {
+            blocks.AddRange(DiskBlocks.Read(image, proDosOrder: false, block));
+        }
+
+        return ProDosVolume.Read(blocks.ToArray());
+    }
 
     // Assembles the driver at two origins: its code from the first, and the words that move between them.
     private static (byte[] Code, int[] Relocations, string Comment) Build(string folder, int version, int length)

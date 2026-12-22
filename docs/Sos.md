@@ -102,12 +102,13 @@ drivers on Apple's disks, by version:
 | `.GRAFIX` | `Grafix` | 1.30, and 1.10 (System Demo, Business BASIC 1.1 and Pascal 1.0) with `VERSION = 110` |
 | `.AUDIO` | `Audio` | Release $1000 |
 | `.SILENTYPE` | `Silentype` | 1.04, and 1.00 (Business BASIC 1.0) with `VERSION = 100` |
+| `.TCLOCK` | `Tclock` | Apple's driver for the Thunderclock Plus clock card, 1.30 |
 | `.RAM` | `Ram` | D A DataSystems' RAM disk for Titan's III+IIe card (System Utilities) |
 | `.RAM` | `TitanRam` | Harmony Systems' 280-block RAM disk for Titan's III+IIe card, 1.00 (Titan's startup disk) |
 
 Labels follow Apple's driver listings for the drivers that have one: the console, RS-232, both printer, ProFile and
 formatter drivers. David T. Craig published the listings, which are on [apple3.org](https://www.apple3.org). For
-`.GRAFIX`, `.AUDIO`, `.SILENTYPE` and the two `.RAM` drivers the names are ours.
+`.GRAFIX`, `.AUDIO`, `.SILENTYPE`, `.TCLOCK` and the two `.RAM` drivers the names are ours.
 
 The `.RAM` drivers are not Apple's; both keep a RAM disk in the memory of Titan's III+IIe card. Titan's own, by
 Harmony Systems, is a whole 280-block disk: 24 blocks inside the driver, which hold a formatted volume each time
@@ -123,6 +124,10 @@ The parallel printer driver's listing is of 1.31; the disks have 1.30. Its optio
 return compares each byte with a zero-page location instead of with 13, so it can drop the wrong ones, or none; 1.31 fixes that.
 The emulator has no Universal Parallel Interface Card, so with that driver a write to `.PRINTER` waits for a printer
 that never gets ready.
+
+The Thunderclock driver is in `TCLOCK.DRIVER`, a driver file for the System Configuration Program on a disk of new
+drivers, REVISION.A01, with no slot set. It reads and sets the clock as a line of digits, `MMDDWHHMMSS` and a carriage
+return. The emulator has no Thunderclock card, so with that driver the time it reads is not a time.
 
 A driver with a comment, as SCP shows it, starts with its comment record: `$FFFF`, the comment's length and its
 text. `SOS.DRIVER` keeps the comment apart from the code, so the code's addresses count from the driver's first DIB.

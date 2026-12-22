@@ -9,7 +9,7 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  A TRS-80 Color Computer: an MC6809E stepped one bus cycle at a time with its bus, video and keyboard.
+///  A TRS-80 Color Computer: an MC6809E, or an HD6309E in its place, stepped one bus cycle at a time with its bus, video and keyboard.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -29,7 +29,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     /// <summary>
     ///  Builds a Color Computer and starts its reset sequence.
     /// </summary>
-    /// <param name="configuration">The model, RAM and video chip.</param>
+    /// <param name="configuration">The model, RAM, CPU and video chip.</param>
     /// <param name="roms">The ROMs, which must suit the model.</param>
     /// <param name="diskController">The disk controller cartridge, or null for none.</param>
     /// <exception cref="ArgumentException">
@@ -48,7 +48,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         Configuration = configuration;
         Bus = new(configuration, roms) { DiskController = diskController };
         CartridgeSlots = new(Bus);
-        Processor = new(Bus);
+        Processor = new(Bus, configuration.Cpu);
         Bus.Pia0.CycleCount = Bus.Pia1.CycleCount = () => Processor.CycleCount;
         Processor.Reset();
         Cassette = new(Bus);

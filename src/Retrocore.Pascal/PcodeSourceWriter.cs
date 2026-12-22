@@ -249,8 +249,32 @@ public static partial class PcodeSourceWriter
         return true;
     }
 
-    private static string Bytes(ReadOnlySpan<byte> data) =>
-        "        .byte " + string.Join(", ", data.ToArray().Select(value => $"${value:X2}"));
+    private static string Bytes(ReadOnlySpan<byte> data)
+    {
+        const string Prefix = "        .byte ";
+        const string Hex = "0123456789ABCDEF";
+        if (data.IsEmpty) { return Prefix; }
+
+        int totalLength = 12 + (data.Length * 5);
+        Span<char> buffer = totalLength <= 128 ? stackalloc char[128] : new char[totalLength];
+        Prefix.CopyTo(buffer);
+        int position = Prefix.Length;
+        for (int index = 0; index < data.Length; index++)
+        {
+            if (index > 0)
+            {
+                buffer[position++] = ',';
+                buffer[position++] = ' ';
+            }
+
+            byte value = data[index];
+            buffer[position++] = '$';
+            buffer[position++] = Hex[value >> 4];
+            buffer[position++] = Hex[value & 0x0F];
+        }
+
+        return new string(buffer[..position]);
+    }
 
     // Bytes as data, a row of up to 12 at a time, printable runs as text, with labels where the labels name offsets.
     private static void Data(List<string> lines, ReadOnlySpan<byte> data, int offset, Dictionary<int, string>? labels)

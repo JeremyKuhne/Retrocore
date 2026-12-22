@@ -217,7 +217,12 @@ internal static class TargetDefines
         return target.Machine.RamKilobytes;
     }
 
-    // The CPU whose folder holds the family's shared header: the NMOS 6502 for every 65C02, the 8080 for the 8085.
-    private static ProjectCpu CpuFamily(ProjectCpu cpu) =>
-        cpu.Runs(ProjectCpu.Mos6502) ? ProjectCpu.Mos6502 : cpu.Runs(ProjectCpu.I8080) && cpu != ProjectCpu.Z80 ? ProjectCpu.I8080 : cpu;
+    // The CPU whose folder holds the family's shared header: the NMOS 6502 for every 65C02, the 6809 for the 6309, the
+    // 8080 for the 8085.
+    private static ProjectCpu CpuFamily(ProjectCpu cpu)
+    {
+        if (cpu.Runs(ProjectCpu.Mos6502)) { return ProjectCpu.Mos6502; }
+        if (cpu.Runs(ProjectCpu.M6809)) { return ProjectCpu.M6809; }
+        return cpu.Runs(ProjectCpu.I8080) && cpu != ProjectCpu.Z80 ? ProjectCpu.I8080 : cpu;
+    }
 }

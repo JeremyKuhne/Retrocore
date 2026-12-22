@@ -1378,7 +1378,24 @@ internal static partial class AssemblyCompiler
             for (int output = 0; output < form.FieldCount; output++)
             {
                 int field = form.EncodedFieldIndex(output);
-                long value = Value(expressions[field], symbols, statement.Address, statement.Line, out ExpressionAddressKind kind);
+                if (OperandForm.IsPostbyte(form.Field(field)))
+                {
+                    // A postbyte is the last field, as in the HD6309's OIM #$80,5,X.
+                    EmitPostbyteField(
+                        codes,
+                        image.AsSpan(offset, first + statement.Size - offset),
+                        form.Field(field),
+                        in statement,
+                        expressions[field],
+                        symbols);
+
+                    return;
+                }
+
+                long value = statement.HasNarrowForm && field == form.AddressField
+                    ? EmittedLayoutValue(in statement, expressions[field], symbols, out ExpressionAddressKind kind)
+                    : Value(expressions[field], symbols, statement.Address, statement.Line, out kind);
+
                 offset = EmitField(image, offset, field, value, kind, in fields);
             }
 
@@ -1522,6 +1539,20 @@ internal static partial class AssemblyCompiler
                 image[offset + 1] = (byte)(address >> InstructionEncoding.BitsPerByte);
                 image[offset + (big ? 0 : 2)] = (byte)(address >> (2 * InstructionEncoding.BitsPerByte));
                 return offset + 3;
+            case OperandFieldKind.DoubleWord:
+                // A negative value emits its two's-complement form, as .dword does.
+                if (value is < int.MinValue or > uint.MaxValue)
+                {
+                    throw new AssemblyError(line, "Operand is outside the 32-bit range.");
+                }
+
+                for (int part = 0; part < sizeof(uint); part++)
+                {
+                    int shift = (big ? sizeof(uint) - 1 - part : part) * InstructionEncoding.BitsPerByte;
+                    image[offset + part] = (byte)(value >> shift);
+                }
+
+                return offset + sizeof(uint);
             default:
                 throw new AssemblyError(line, $"The {field} operand field cannot be assembled.");
         }
@@ -1572,6 +1603,7 @@ internal static partial class AssemblyCompiler
             }
             else if (field is not (OperandFieldKind.Byte
                 or OperandFieldKind.Word
+                or OperandFieldKind.DoubleWord
                 or OperandFieldKind.Displacement8
                 or OperandFieldKind.BitNumber
                 or OperandFieldKind.Restart
@@ -1662,6 +1694,18 @@ internal static partial class AssemblyCompiler
 
             statement.EncodingOperand = statement.EncodingOperand[1..].TrimStart();
         }
+        else if (codes.Description.AngleWidths
+            && !statement.ForcesAbsolute
+            && !statement.ForcesZeroPage
+            && matcher.AddressStart(codes, statement.Mnemonic, span) is > 0 and int start
+            && span[start..] is ['<' or '>', ..] prefixed
+            && codes.Postbytes?.HasSyntax(OperandFieldKind.IndexedPostbyte, prefixed) != true)
+        {
+            // The width prefix of an address after an immediate, as in the HD6309's OIM #$80,<FLAGS.
+            statement.ForcesZeroPage = prefixed[0] == '<';
+            statement.ForcesAbsolute = !statement.ForcesZeroPage;
+            statement.EncodingOperand = (span[..start].ToString() + prefixed[1..].TrimStart().ToString()).AsMemory();
+        }
 
         statement.Form = matcher.Classify(
             codes,
@@ -1702,6 +1746,10 @@ internal static partial class AssemblyCompiler
         ClassifyOperand(codes, matcher, ref statement);
         ReadOnlyMemory<char> operand = statement.EncodingOperand;
         prefixLength = compact.Length - operand.Length;
+
+        // A width prefix after an immediate, as in OIM #$80,<FLAGS, moves only the address.
+        int removed = prefixLength;
+        if (removed != 0 && compact.Span[0] == '#' && operand.Span[0] == '#') { prefixLength = 0; }
         int formId = statement.Form;
         if (!codes.TryGet(mnemonic, formId, out int encoding))
         {
@@ -1714,10 +1762,21 @@ internal static partial class AssemblyCompiler
         if (form.FieldCount == 0) { return 0; }
         if (form.HasPostbyte && codes.Postbytes is { } postbytes)
         {
-            bool matched = postbytes.TryParse(form.Field(0), operand, out PostbyteOperand parsed, out _)
-                && TryExpressionRange(operand.Span, parsed.Expression.Span, prefixLength, out ranges[0]);
+            int leading = form.AddressField;
+            ReadOnlyMemory<char> field = operand;
+            if (leading != 0)
+            {
+                if (matcher.ExpressionRanges(operand.Span, form.Id, ranges) != form.FieldCount) { return -1; }
+                field = operand[ranges[leading]];
+                ReadOnlyMemory<char> immediate = operand[ranges[0]];
+                if (!TryExpressionRange(operand.Span, immediate.Span, prefixLength, out ranges[0])) { return -1; }
+            }
 
-            return !matched ? -1 : parsed.Expression.IsEmpty ? 0 : 1;
+            // A postbyte's own < or > stays in its text, so nothing was removed before it.
+            bool matched = postbytes.TryParse(form.Field(leading), field, out PostbyteOperand parsed, out _)
+                && TryExpressionRange(operand.Span, parsed.Expression.Span, prefixLength, out ranges[leading]);
+
+            return !matched ? -1 : parsed.Expression.IsEmpty ? leading : leading + 1;
         }
 
         int count = matcher.ExpressionRanges(operand.Span, form.Id, ranges);
@@ -1735,7 +1794,8 @@ internal static partial class AssemblyCompiler
                 expression = parsed.Expression;
             }
 
-            if (!TryExpressionRange(operand.Span, expression.Span, prefixLength, out ranges[field])) { return -1; }
+            int moved = field == form.AddressField ? removed : prefixLength;
+            if (!TryExpressionRange(operand.Span, expression.Span, moved, out ranges[field])) { return -1; }
         }
 
         return count;
@@ -1811,7 +1871,7 @@ internal static partial class AssemblyCompiler
         {
             OperandForm narrowForm = codes.Forms[narrow];
             if (!TryValue(expression, symbols, address, statement.Line, out long value, out bool contextual)
-                || SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(narrowForm.Size, value), in statement) != form)
+                || SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(narrowForm, value), in statement) != form)
             {
                 return false;
             }
@@ -1819,7 +1879,7 @@ internal static partial class AssemblyCompiler
             if (!contextual) { return true; }
             bool known = TryValue(expression, firstPassSymbols, address, statement.Line, out long firstValue);
             needsNarrowPrefix = SelectAddressForm(
-                codes, mnemonic, wide, narrow, known && FitsNarrowOperand(narrowForm.Size, firstValue), in statement) != form;
+                codes, mnemonic, wide, narrow, known && FitsNarrowOperand(narrowForm, firstValue), in statement) != form;
 
             return !needsNarrowPrefix;
         }
@@ -1831,7 +1891,7 @@ internal static partial class AssemblyCompiler
     }
 
     /// <summary>
-    ///  Lays out an instruction whose one field is a postbyte, which its instruction set's codec parses and sizes.
+    ///  Lays out an instruction with a postbyte field, which its instruction set's codec parses and sizes.
     /// </summary>
     /// <param name="postbytes">The instruction set's postbyte codec.</param>
     /// <param name="codes">The instruction set.</param>
@@ -1851,9 +1911,14 @@ internal static partial class AssemblyCompiler
         bool allowShrink)
     {
         IsaEncoding value = codes.Encodings[encoding];
-        OperandFieldKind kind = codes.Forms[value.Form].Field(0);
-        int opcodeLength = value.OpcodeLength;
-        if (!postbytes.TryParse(kind, statement.EncodingOperand, out PostbyteOperand operand, out string? error))
+        OperandForm form = codes.Forms[value.Form];
+        OperandFieldKind kind = form.Field(form.AddressField);
+        int start = value.OpcodeLength + form.FieldOffset(form.AddressField);
+        ReadOnlyMemory<char> text = form.AddressField == 0
+            ? statement.EncodingOperand
+            : OperandFormMatcher.Get(codes.Description).Expression(statement.EncodingOperand, form.Id);
+
+        if (!postbytes.TryParse(kind, text, out PostbyteOperand operand, out string? error))
         {
             throw new AssemblyError(statement.Line, error);
         }
@@ -1866,14 +1931,14 @@ internal static partial class AssemblyCompiler
         }
 
         // A field written before its operand's value settles keeps its first length, as other forms do.
-        int previous = statement.Size - opcodeLength;
+        int previous = statement.Size - start;
         if (statement.SourceOrder && previous > 0)
         {
             return statement.Size;
         }
 
-        int size = postbytes.LayoutSize(in operand, known, result, (address + opcodeLength) & ushort.MaxValue);
-        return opcodeLength + (!allowShrink && previous > size ? previous : size);
+        int size = postbytes.LayoutSize(in operand, known, result, (address + start) & ushort.MaxValue);
+        return start + (!allowShrink && previous > size ? previous : size);
     }
 
     /// <summary>
@@ -1992,12 +2057,15 @@ internal static partial class AssemblyCompiler
             }
 
             bool keepWide = !allowShrink && statement.Encoding is { } previous && codes.Encodings[previous].Form == form;
-            bool small = known && !keepWide && FitsNarrowOperand(codes.Forms[narrow].Size, value);
+            bool small = known && !keepWide && FitsNarrowOperand(codes.Forms[narrow], value);
             form = SelectAddressForm(codes, mnemonic, form, narrow, small, in statement);
         }
 
         return form;
     }
+
+    private static bool FitsNarrowOperand(OperandForm narrow, long value) =>
+        FitsNarrowOperand(OperandForm.FieldSize(narrow.Field(narrow.AddressField)), value);
 
     private static bool FitsNarrowOperand(int byteCount, long value) =>
         value >= 0 && value <= (1L << (byteCount * InstructionEncoding.BitsPerByte)) - 1;

@@ -14,8 +14,8 @@ using Outcome = (
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The MC6809 description's <c>effects</c> lines, with the registers its postbytes name, checked against
-///  execution, as <see cref="InstructionEffectsTests"/> checks the 6502 family's.
+///  The MC6809 and HD6309 descriptions' <c>effects</c> lines, with the registers their postbytes name, checked
+///  against execution, as <see cref="InstructionEffectsTests"/> checks the 6502 family's.
 /// </summary>
 [TestClass]
 public class M6809EffectsTests
@@ -24,9 +24,14 @@ public class M6809EffectsTests
     // postbyte's registers vary from case to case.
     private const int CasesPerEncoding = 1024;
 
+    // Cycles past the longest instruction the test runs, a block transfer of $1FF bytes (W of $1xx with any
+    // F) at 3 a byte.
+    private const int LongestTransfer = 4096;
+
     // The registers a test can set and read one at a time: those without parts, but CC, whose bits are the flags,
-    // and PC, which the flow lines describe.
-    private static readonly (string Name, uint Mask, int Bits)[] s_leaves = Leaves();
+    // and PC, which the flow lines describe. Set for the CPU under test, with its description.
+    private (string Name, uint Mask, int Bits)[] _leaves = [];
+    private IsaDescription _description = M6809Isa.Description;
 
     /// <summary>
     ///  Every MC6809 encoding has effects; those with a register list, pair or indexed postbyte depend on it, and
@@ -208,20 +213,27 @@ public class M6809EffectsTests
     }
 
     /// <summary>
-    ///  Runs every MC6809 encoding, with random valid postbytes, from random states on the core, which the
+    ///  Runs every encoding of a CPU, with random valid postbytes, from random states on the core, which the
     ///  functional, cycle and interrupt programs and the undocumented-behaviour tests check, and checks the data
     ///  both ways, as the 6502 family's test does: what is not written keeps its value, constants take theirs,
     ///  the stack moves by what is pushed and pulled; a register or flag not read changes nothing else, on the bus
     ///  or in the result; and each one read or written makes a difference in some case. The data is checked against
     ///  the union of an encoding's postbytes' effects, so a register claimed for some postbytes and used by others
-    ///  is not caught.
+    ///  is not caught. The HD6309 runs in both its modes; a division by zero, which traps, is left out, as the
+    ///  effects leave it out, and block transfers are short.
     /// </summary>
+    /// <param name="variant">The CPU.</param>
     [TestMethod]
-    public void M6809EffectsMatchExecution()
+    [DataRow(M6809Variant.MC6809)]
+    [DataRow(M6809Variant.HD6309)]
+    public void M6809EffectsMatchExecution(M6809Variant variant)
     {
-        InstructionSet set = M6809Isa.InstructionSet;
+        bool hd6309 = variant == M6809Variant.HD6309;
+        InstructionSet set = hd6309 ? HD6309Isa.InstructionSet : M6809Isa.InstructionSet;
+        _description = set.Description;
+        _leaves = Leaves(_description);
         RecordingBus<ushort, byte> bus = new();
-        M6809Processor<RecordingBus<ushort, byte>> cpu = new(bus);
+        M6809Processor<RecordingBus<ushort, byte>> cpu = new(bus, variant);
         M6809Snapshot baseline = cpu.CaptureState();
         Random random = new(6809);
         byte[] template = new byte[0x10000];
@@ -231,18 +243,36 @@ public class M6809EffectsTests
         {
             IsaEncoding value = set.GetEncoding(encoding);
             OperandForm form = set.GetForm(value.Form);
-            string label = $"{set.MnemonicName(value.Mnemonic)} {form.Name} ({Hex(value)})";
+            string mnemonic = set.MnemonicName(value.Mnemonic);
+            string label = $"{mnemonic} {form.Name} ({Hex(value)})";
+            int postbyteOffset = value.OpcodeLength + form.AddressField;
             random.NextBytes(template);
             template.CopyTo(bus.Memory, 0);
             Observed observed = default;
             InstructionEffects union = default;
             int before = failures.Count;
-            for (int index = 0; index < CasesPerEncoding && failures.Count == before; index++)
+
+            // The HD6309's compares and register operations have more cases, for a low byte or one register of its
+            // fifteen to matter.
+            bool rare = hd6309 && mnemonic.StartsWith("CMP", StringComparison.Ordinal);
+            int cases = CasesPerEncoding * (form.Name == "Operands" || rare ? 8 : 1);
+            for (int index = 0; index < cases && failures.Count == before; index++)
             {
                 int size = Encode(set, encoding, random, bytes);
-                InstructionEffects effects = set.Effects(encoding, bytes[value.OpcodeLength]);
+                InstructionEffects effects = set.Effects(encoding, bytes[postbyteOffset]);
                 union = Union(union, effects);
-                M6809Registers start = RandomState(random);
+                M6809Registers start = RandomState(random, hd6309);
+                if (hd6309)
+                {
+                    // The zeros of W and D and the carries between W's bytes, which random values seldom show: the
+                    // postbytes of ,W++ and ,--W are $CF, $D0, $EF and $F0.
+                    if (index % 32 == 2) { start.W = 0; }
+                    else if (index % 32 == 3) { start.D = 0; }
+                    if (form.HasPostbyte && bytes[postbyteOffset] is 0xCF or 0xD0) { start.F = 0xFF; }
+                    else if (form.HasPostbyte && bytes[postbyteOffset] is 0xEF or 0xF0) { start.F = 0; }
+                    if (mnemonic == "TFM") { start.W = (ushort)(random.Next(8) + (index % 32 == 5 ? 0x100 : 0)); }
+                }
+
 
                 // Every eighth case, A is the immediate operand's high byte, where a 16-bit compare's low byte counts.
                 if (index % 8 == 1 && size > value.OpcodeLength) { start.A = bytes[value.OpcodeLength]; }
@@ -254,11 +284,19 @@ public class M6809EffectsTests
                 }
 
                 Outcome outcome = Run(cpu, bus, baseline, template, start);
+
+                // A division writes nothing unless it traps.
+                if (mnemonic.StartsWith("DIV", StringComparison.Ordinal)
+                    && outcome.Accesses.Exists(access => access.Operation == BusOperation.Write))
+                {
+                    continue;
+                }
+
                 string name = $"{label} {Convert.ToHexString(bytes, 0, size)} case {index}";
-                byte postbyte = bytes[value.OpcodeLength];
-                bool indexed = form.HasPostbyte && form.Field(0) == OperandFieldKind.IndexedPostbyte;
+                byte postbyte = bytes[postbyteOffset];
+                bool indexed = form.HasPostbyte && form.Field(form.AddressField) == OperandFieldKind.IndexedPostbyte;
                 bool autoStack = indexed && (postbyte & 0xE0) == 0xE0 && (postbyte & 0x0F) <= 3;
-                CheckOutcome(effects, start, outcome, autoStack, name, failures, ref observed);
+                CheckOutcome(effects, start, outcome, autoStack, hd6309, name, failures, ref observed);
                 Perturb(cpu, bus, baseline, template, effects, start, outcome, random, name, failures, ref observed);
             }
 
@@ -269,11 +307,12 @@ public class M6809EffectsTests
     }
 
     // What the data says, checked against one execution from a start state.
-    private static void CheckOutcome(
+    private void CheckOutcome(
         InstructionEffects effects,
         M6809Registers start,
         Outcome outcome,
         bool autoStack,
+        bool hd6309,
         string label,
         List<string> failures,
         ref Observed observed)
@@ -283,15 +322,15 @@ public class M6809EffectsTests
         {
             // A copy leaves its destination with the source's value from before the instruction.
             effects.GetCopy(index, out int destination, out int source);
-            string to = M6809Isa.Description.EffectRegisters[destination];
-            string from = M6809Isa.Description.EffectRegisters[source];
+            string to = _description.EffectRegisters[destination];
+            string from = _description.EffectRegisters[source];
             if (to is not ("PC" or "CC") && from is not ("PC" or "CC") && Get(end, to) != Get(start, from))
             {
                 failures.Add($"{label}: {to} is ${Get(end, to):X2}, not {from}'s ${Get(start, from):X2}.");
             }
         }
 
-        foreach ((string name, uint mask, _) in s_leaves)
+        foreach ((string name, uint mask, _) in _leaves)
         {
             int before = Get(start, name);
             int after = Get(end, name);
@@ -320,11 +359,14 @@ public class M6809EffectsTests
         bool moves = (effects.Pushed | effects.Pulled | effects.MayPush | effects.MayPull) != 0;
         if (moves && outcome.Stop == StepStop.InstructionRetired && !autoStack)
         {
-            string stack = M6809Isa.Description.EffectRegisters[effects.StackRegister];
+            string stack = _description.EffectRegisters[effects.StackRegister];
             int from = Get(start, stack);
             int to = Get(end, stack);
             ushort always = (ushort)(from - effects.Pushed + effects.Pulled);
             ushort taken = (ushort)(always - effects.MayPush + effects.MayPull);
+
+            // Emulation mode's RTI leaves out the two bytes, E and F, that native mode's pulls.
+            if (hd6309 && effects.MayPull > 2 && (start.MD & 1) == 0) { taken -= 2; }
             if (to != always && to != taken)
             {
                 failures.Add($"{label}: {stack} went from ${from:X4} to ${to:X4}; expected ${always:X4} or ${taken:X4}.");
@@ -333,7 +375,7 @@ public class M6809EffectsTests
     }
 
     // Changes each register and flag in turn: one not read must change nothing but itself.
-    private static void Perturb(
+    private void Perturb(
         M6809Processor<RecordingBus<ushort, byte>> cpu,
         RecordingBus<ushort, byte> bus,
         M6809Snapshot baseline,
@@ -346,9 +388,10 @@ public class M6809EffectsTests
         List<string> failures,
         ref Observed observed)
     {
-        foreach ((string name, uint mask, int bits) in s_leaves)
+        foreach ((string name, uint mask, int bits) in _leaves)
         {
-            int change = random.Next(1, 1 << bits);
+            // A block transfer's length, W, stays short: E is its high byte.
+            int change = name == "E" && label.StartsWith("TFM", StringComparison.Ordinal) ? 1 : random.Next(1, 1 << bits);
             M6809Registers changed = Set(start, name, Get(start, name) ^ change);
             Outcome other = Run(cpu, bus, baseline, template, changed);
             M6809Registers expected = outcome.Registers;
@@ -382,9 +425,9 @@ public class M6809EffectsTests
     }
 
     // Each register and flag the data says, in some case, is read or written made a difference in some case.
-    private static void CheckObserved(InstructionEffects effects, Observed observed, string label, List<string> failures)
+    private void CheckObserved(InstructionEffects effects, Observed observed, string label, List<string> failures)
     {
-        foreach ((string name, uint mask, _) in s_leaves)
+        foreach ((string name, uint mask, _) in _leaves)
         {
             if (effects.ReadsAny(mask) && (observed.ReadRegisters & mask) == 0)
             {
@@ -421,9 +464,9 @@ public class M6809EffectsTests
         FlagsMayWrite = (byte)(first.FlagsMayWrite | second.FlagsMayWrite)
     };
 
-    private static bool Same(M6809Registers expected, M6809Registers actual, uint skipRegisters, byte skipFlags, Outcome first, Outcome second)
+    private bool Same(M6809Registers expected, M6809Registers actual, uint skipRegisters, byte skipFlags, Outcome first, Outcome second)
     {
-        foreach ((string name, uint mask, _) in s_leaves)
+        foreach ((string name, uint mask, _) in _leaves)
         {
             if ((skipRegisters & mask) == 0 && Get(expected, name) != Get(actual, name)) { return false; }
         }
@@ -454,7 +497,7 @@ public class M6809EffectsTests
         cpu.RestoreState(baseline);
         bus.Accesses.Clear();
         cpu.Registers = start;
-        ProcessorExecutionResult result = cpu.StepInstruction();
+        ProcessorExecutionResult result = cpu.StepInstruction(LongestTransfer);
         List<(ushort Address, byte Value, BusOperation Operation)> accesses = [.. bus.Accesses];
         foreach ((ushort address, _, BusOperation operation) in accesses)
         {
@@ -480,6 +523,19 @@ public class M6809EffectsTests
         }
     }
 
+    private static M6809Registers RandomState(Random random, bool hd6309)
+    {
+        M6809Registers registers = RandomState(random);
+        if (hd6309)
+        {
+            registers.W = (ushort)random.Next(0x10000);
+            registers.V = (ushort)random.Next(0x10000);
+            registers.MD = (byte)random.Next(256);
+        }
+
+        return registers;
+    }
+
     private static M6809Registers RandomState(Random random) => new()
     {
         A = (byte)random.Next(256),
@@ -502,7 +558,11 @@ public class M6809EffectsTests
         "U" => registers.U,
         "S" => registers.S,
         "DP" => registers.DP,
-        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Not an MC6809 register the test sets.")
+        "E" => registers.E,
+        "F" => registers.F,
+        "V" => registers.V,
+        "MD" => registers.MD,
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Not a register the test sets.")
     };
 
     private static M6809Registers Set(M6809Registers registers, string name, int value)
@@ -516,21 +576,24 @@ public class M6809EffectsTests
             case "U": registers.U = (ushort)value; break;
             case "S": registers.S = (ushort)value; break;
             case "DP": registers.DP = (byte)value; break;
-            default: throw new ArgumentOutOfRangeException(nameof(name), name, "Not an MC6809 register the test sets.");
+            case "E": registers.E = (byte)value; break;
+            case "F": registers.F = (byte)value; break;
+            case "V": registers.V = (ushort)value; break;
+            case "MD": registers.MD = (byte)value; break;
+            default: throw new ArgumentOutOfRangeException(nameof(name), name, "Not a register the test sets.");
         }
 
         return registers;
     }
 
-    private static (string Name, uint Mask, int Bits)[] Leaves()
+    private static (string Name, uint Mask, int Bits)[] Leaves(IsaDescription description)
     {
-        IsaDescription description = M6809Isa.Description;
         List<(string, uint, int)> leaves = [];
         for (int bit = 0; bit < description.EffectRegisters.Count; bit++)
         {
             string name = description.EffectRegisters[bit];
             if (name is "CC" or "PC" || description.RegisterMask(name) != 1u << bit) { continue; }
-            leaves.Add((name, 1u << bit, name is "X" or "Y" or "U" or "S" ? 16 : 8));
+            leaves.Add((name, 1u << bit, name is "X" or "Y" or "U" or "S" or "V" ? 16 : 8));
         }
 
         return [.. leaves];

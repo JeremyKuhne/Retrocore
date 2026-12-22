@@ -71,6 +71,7 @@ public sealed class OperandForm
         }
 
         _size = size;
+        AddressField = MainField(patterns, _fields);
 
         // Where the canonical (first) pattern's holes are, so formatting never searches for them.
         List<int> holes = [];
@@ -127,10 +128,32 @@ public sealed class OperandForm
         && !IsRegisterRelative;
 
     /// <summary>
-    ///  Gets whether the first plain field can carry an address rather than a displacement or other value.
+    ///  Gets the index of the field that holds the operand's address or postbyte: the first, except after a leading
+    ///  immediate, as in the HD6309's <c>OIM #{},{}</c>.
+    /// </summary>
+    public int AddressField { get; }
+
+    private static int MainField(IReadOnlyList<string> patterns, OperandFieldKind[] fields)
+    {
+        for (int index = 0; index < fields.Length; index++)
+        {
+            if (IsPostbyte(fields[index])) { return index; }
+        }
+
+        bool immediateFirst = fields.Length == 2
+            && fields[0] == OperandFieldKind.Byte
+            && fields[1] is OperandFieldKind.Byte or OperandFieldKind.Word
+            && patterns.Count != 0
+            && patterns[0].StartsWith("#{},{}", StringComparison.Ordinal);
+
+        return immediateFirst ? 1 : 0;
+    }
+
+    /// <summary>
+    ///  Gets whether the address field can carry an address rather than a displacement or other value.
     /// </summary>
     internal bool HasAddressOperand => _fields.Length != 0
-        && _fields[0] is OperandFieldKind.Byte
+        && _fields[AddressField] is OperandFieldKind.Byte
             or OperandFieldKind.Word
             or OperandFieldKind.Long
             or OperandFieldKind.Relative8
@@ -265,13 +288,13 @@ public sealed class OperandForm
     ///  selects. An <see cref="OperandFieldKind.Extended"/> field's length depends on its bits too, which decoding
     ///  sizes through the set's <see cref="ExtensionWordCodec"/>.
     /// </summary>
-    public bool HasVariableSize => _fields.Length == 1 && _fields[0] == OperandFieldKind.IndexedPostbyte;
+    public bool HasVariableSize => _fields.Length != 0 && _fields[AddressField] == OperandFieldKind.IndexedPostbyte;
 
     /// <summary>
-    ///  Gets whether the form's one field is a postbyte field, which the instruction set's
-    ///  <see cref="PostbyteCodec"/> decodes, sizes, formats and encodes.
+    ///  Gets whether the form's last field, <see cref="AddressField"/>, is a postbyte field, which the instruction
+    ///  set's <see cref="PostbyteCodec"/> decodes, sizes, formats and encodes.
     /// </summary>
-    public bool HasPostbyte => _fields.Length == 1 && IsPostbyte(_fields[0]);
+    public bool HasPostbyte => _fields.Length != 0 && IsPostbyte(_fields[AddressField]);
 
     /// <summary>
     ///  Gets whether a field kind is a postbyte field.
@@ -281,7 +304,14 @@ public sealed class OperandForm
     public static bool IsPostbyte(OperandFieldKind field) => field is OperandFieldKind.IndexedPostbyte
         or OperandFieldKind.RegisterPair
         or OperandFieldKind.SystemStackMask
-        or OperandFieldKind.UserStackMask;
+        or OperandFieldKind.UserStackMask
+        or OperandFieldKind.RegisterOperands
+        or OperandFieldKind.BlockUp
+        or OperandFieldKind.BlockDown
+        or OperandFieldKind.BlockOut
+        or OperandFieldKind.BlockIn
+        or OperandFieldKind.BitLoad
+        or OperandFieldKind.BitStore;
 
     /// <summary>
     ///  Gets the number of bytes a field encodes as (minimum size for variable-length postbytes, and none for a
@@ -292,8 +322,12 @@ public sealed class OperandForm
     /// <returns>Its size.</returns>
     public static int FieldSize(OperandFieldKind field) => field switch
     {
-        OperandFieldKind.Word or OperandFieldKind.Relative16 => 2,
+        OperandFieldKind.Word
+            or OperandFieldKind.Relative16
+            or OperandFieldKind.BitLoad
+            or OperandFieldKind.BitStore => 2,
         OperandFieldKind.Long => 3,
+        OperandFieldKind.DoubleWord => 4,
         OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX =>
             throw new InvalidOperationException("The field size depends on CPU mode."),
         OperandFieldKind.BitNumber or OperandFieldKind.Restart or OperandFieldKind.RestartNumber => 0,

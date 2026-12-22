@@ -284,6 +284,75 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  A target whose code is for the 6309 has it in its Color Computer without asking; a launch may put it under a
+    ///  6809 target, but not the 6809 under a 6309 one.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <param name="cpu">The launch's <c>cpu</c>, or null for none.</param>
+    /// <param name="fitted">The number of the CPU the machine has, or null when the launch is refused.</param>
+    [TestMethod]
+    [DataRow("old", null, "6809")]
+    [DataRow("old", "6309", "6309")]
+    [DataRow("new", null, "6309")]
+    [DataRow("new", "6309", "6309")]
+    [DataRow("new", "6809", null)]
+    public void ColorComputerHasTheTargetsCpu(string target, string? cpu, string? fitted)
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "6809", "sources": ["main.s"], "targets": {
+                "old": { "machine": "coco2", "environment": "bare" },
+                "new": { "machine": "coco2", "environment": "bare", "cpu": "6309" } } }
+            """);
+
+        Write("main.s", "rts");
+        JsonObject launch = Launch(target);
+        if (cpu is not null) { launch["cpu"] = cpu; }
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        if (fitted is null)
+        {
+            Action refused = () => client.Request("launch", launch);
+            refused.Should().Throw<Exception>().WithMessage("*its 6309 code does not run on the 6809 its launch gives.*");
+            return;
+        }
+
+        client.Request("launch", launch);
+        ((string?)client.Request("threads", [])["threads"]?[0]?["name"]).Should().Be($"CoCo 2 {fitted}");
+    }
+
+    /// <summary>
+    ///  A step runs a whole block transfer, 16 KB in one instruction, and stops after it.
+    /// </summary>
+    [TestMethod]
+    public void StepRunsABlockTransfer()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "6309", "sources": ["main.s"], "targets": {
+                "coco": { "machine": "coco3", "environment": "bare" } } }
+            """);
+
+        Write("main.s", "orcc #$50\nldx #$8000\nldy #$4000\nldw #$4000\ntfm x+,y+\nrts");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", Launch("coco"));
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        string[] stops = ["$3002", "$3005", "$3009", "$300D", "$3010"];
+        foreach (string at in stops)
+        {
+            client.Request("next", new JsonObject { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be("step");
+            Register("PC").Should().StartWith(at);
+        }
+
+        Register("W").Should().StartWith("$0 ");
+        Register("Y").Should().StartWith("$8000");
+
+        string? Register(string name) =>
+            client.Request("evaluate", new JsonObject { ["expression"] = name }).String("result");
+    }
+
+    /// <summary>
     ///  A target's cards go in its machine's slots.
     /// </summary>
     [TestMethod]

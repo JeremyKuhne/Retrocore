@@ -10,18 +10,36 @@ namespace Retrocore.Cpu.M6809;
 ///  The MC6809's postbyte fields: indexed addressing, the <c>TFR</c> and <c>EXG</c> register pair, and the
 ///  <c>PSHS</c>/<c>PULS</c> and <c>PSHU</c>/<c>PULU</c> register lists.
 /// </summary>
-internal sealed class M6809PostbyteCodec : PostbyteCodec
+internal class M6809PostbyteCodec : PostbyteCodec
 {
-    // PostbyteOperand.Detail: the indexed kind in bits 0-1, indirection in bit 2, the forced width in bits 4-5.
-    private const int IndirectDetail = 0x04;
-    private const int WidthShift = 4;
+    /// <summary>
+    ///  The bit of a parsed operand's detail set when it is indirect; bits 0 and 1 hold the indexed kind.
+    /// </summary>
+    private protected const int IndirectDetail = 0x04;
 
-    private const string ByteRange = "Operand is outside the byte range; use < or > for extraction.";
+    /// <summary>
+    ///  Where a parsed operand's detail has the forced offset width, in bits 4 and 5.
+    /// </summary>
+    private protected const int WidthShift = 4;
+
+    /// <summary>
+    ///  The diagnostic of a value too large for a byte.
+    /// </summary>
+    private protected const string ByteRange = "Operand is outside the byte range; use < or > for extraction.";
+
     private const string WordRange = "Operand is outside the 16-bit address range.";
 
-    private M6809PostbyteCodec()
+    /// <summary>
+    ///  Creates a codec, for the one instance and the HD6309's.
+    /// </summary>
+    private protected M6809PostbyteCodec()
     {
     }
+
+    /// <summary>
+    ///  Gets the registers that can index, as a diagnostic lists them.
+    /// </summary>
+    private protected virtual string IndexRegisters => "X, Y, U, S or PCR";
 
     /// <summary>
     ///  Gets the one instance; the codec holds no state.
@@ -52,6 +70,10 @@ internal sealed class M6809PostbyteCodec : PostbyteCodec
                 return true;
         }
     }
+
+    /// <inheritdoc/>
+    public override bool IsCanonical(OperandFieldKind kind, byte postbyte) =>
+        kind != OperandFieldKind.IndexedPostbyte || !M6809Postbyte.IsPcRelative(postbyte) || (postbyte & 0x60) == 0;
 
     /// <inheritdoc/>
     public override uint Decode(OperandFieldKind kind, ReadOnlySpan<byte> operand, uint nextAddress) =>
@@ -110,7 +132,7 @@ internal sealed class M6809PostbyteCodec : PostbyteCodec
         switch (kind)
         {
             case OperandFieldKind.IndexedPostbyte:
-                if (!M6809Postbyte.TryParseIndexed(text, out M6809IndexedOperand indexed, out error))
+                if (!M6809Postbyte.TryParseIndexed(text, IndexRegisters, out M6809IndexedOperand indexed, out error))
                 {
                     error ??= "Invalid indexed operand.";
                     return false;
@@ -374,12 +396,23 @@ internal sealed class M6809PostbyteCodec : PostbyteCodec
 
     private static M6809IndexedKind IndexedKind(in PostbyteOperand operand) => (M6809IndexedKind)(operand.Detail & 0x03);
 
-    private static bool IsIndirect(in PostbyteOperand operand) => (operand.Detail & IndirectDetail) != 0;
+    /// <summary>
+    ///  Gets whether a parsed operand is indirect.
+    /// </summary>
+    /// <param name="operand">The operand.</param>
+    /// <returns>Whether it is in brackets.</returns>
+    private protected static bool IsIndirect(in PostbyteOperand operand) => (operand.Detail & IndirectDetail) != 0;
 
     private static M6809OffsetWidth Width(in PostbyteOperand operand) =>
         (M6809OffsetWidth)((operand.Detail >> WidthShift) & 0x03);
 
-    private static byte ByteAt(ReadOnlySpan<byte> operand, int index) => index < operand.Length ? operand[index] : (byte)0;
+    /// <summary>
+    ///  Gets a byte of an operand.
+    /// </summary>
+    /// <param name="operand">The operand's bytes.</param>
+    /// <param name="index">Which byte.</param>
+    /// <returns>The byte, or 0 past the end.</returns>
+    private protected static byte ByteAt(ReadOnlySpan<byte> operand, int index) => index < operand.Length ? operand[index] : (byte)0;
 
     // The signed distance from the next instruction to a target, wrapping across $FFFF/$0000.
     private static int SignedRelativeDelta(long target, int next)

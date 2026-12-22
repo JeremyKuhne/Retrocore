@@ -569,13 +569,15 @@
 ;; At the start of a page it steps the page back, then calls <Memory::WrapPage>, which only brings a page past the
 ;; window down. So backing up from the first byte of an X-byte's window (page <POINTER_PAGE_FIRST>) leaves page 1, which
 ;; banked pointers cannot reach, where <Memory::PreviousPage> would have gone on at the last page of the X-byte before:
-;; a bug of the original, which matters only for program text that crosses from one X-byte to the next.
+;; a bug of the original, which matters only for program text that crosses from one X-byte to the next. 1.1 loses X
+;; when it steps the page back; later versions keep it.
 ;; Uses: A, Y
-;; Keeps: X
 ;; Also: DECTPT (BB13)
 .proc BackUpTextPointer
+    .if VERSION >= 123
     txa
     pha
+    .endif
     lda TextPointer
     bne SamePage                            ; the page stays
     dec TextPointer+1
@@ -589,8 +591,10 @@
     ;; Also: DECTP1 (BB13)
     SamePage:
     dec TextPointer
+    .if VERSION >= 123
     pla
     tax
+    .endif
     rts
 .endproc
 

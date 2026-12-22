@@ -1227,10 +1227,4 @@ LONG_SIZE = 8
     rts
 .endproc
 
-;; Ends the statement with an out-of-memory error, for <Statements::Invoke>.
-;; Also: INVERR1 (BB13)
-.proc ToOutOfMemoryErrorForInvoke
-    jmp ReportOutOfMemory
-.endproc
-
 .endscope

@@ -10,9 +10,9 @@ namespace Retrocore.Isa;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The postbyte field kinds are <see cref="OperandFieldKind.IndexedPostbyte"/>,
-///   <see cref="OperandFieldKind.RegisterPair"/>, <see cref="OperandFieldKind.SystemStackMask"/> and
-///   <see cref="OperandFieldKind.UserStackMask"/>. The instruction-set description names them; the CPU's
+///   The postbyte field kinds (<see cref="OperandForm.IsPostbyte"/>) are
+///   <see cref="OperandFieldKind.IndexedPostbyte"/>, <see cref="OperandFieldKind.RegisterPair"/>, the two stack
+///   masks, and the HD6309's register operands, block transfers and bit transfers. The instruction-set description names them; the CPU's
 ///   project supplies the codec that knows their bytes, one per instruction set, so a variant such as the
 ///   HD6309 can read the same kinds differently.
 ///  </para>
@@ -35,6 +35,15 @@ public abstract class PostbyteCodec
     /// <param name="size">Receives the field's length, postbyte included.</param>
     /// <returns>Whether the postbyte is valid for this instruction set.</returns>
     public abstract bool TryGetSize(OperandFieldKind kind, ReadOnlySpan<byte> operand, out int size);
+
+    /// <summary>
+    ///  Gets whether a valid postbyte is the one its syntax assembles to, not one with other values in bits the CPU
+    ///  ignores, as the MC6809's PC-relative modes have.
+    /// </summary>
+    /// <param name="kind">The field kind.</param>
+    /// <param name="postbyte">The postbyte.</param>
+    /// <returns>Whether the instruction's text keeps its bytes.</returns>
+    public virtual bool IsCanonical(OperandFieldKind kind, byte postbyte) => true;
 
     /// <summary>
     ///  Gets a decoded field's value: its target or pointer address, a constant offset, or the postbyte itself.

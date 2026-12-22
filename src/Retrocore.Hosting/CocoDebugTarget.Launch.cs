@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Machines.Chips;
+using Retrocore.Cpu.M6809;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
@@ -70,6 +71,13 @@ internal sealed partial class CocoDebugTarget
             _ => throw new ArgumentException("gime must be 1986 or 1987.")
         };
 
+        M6809Variant cpu = (args.String("cpu") ?? "6809") switch
+        {
+            "6809" => M6809Variant.MC6809,
+            "6309" => M6809Variant.HD6309,
+            _ => throw new ArgumentException("cpu must be 6809 or 6309.")
+        };
+
         // The GIME and the monitor it drives are the CoCo 3's; their defaults are accepted on any model.
         if (gime != CocoGimeRevision.Gime1986 && model != CocoModel.Coco3)
         {
@@ -88,7 +96,8 @@ internal sealed partial class CocoDebugTarget
             LowercaseVdg = args.Bool("lowercase") ?? false,
             ArtifactColors = artifacts,
             RgbMonitor = rgb,
-            GimeRevision = gime
+            GimeRevision = gime,
+            Cpu = cpu
         };
 
         string? sdkRoms = args.FullPath("sdkRoms");

@@ -100,6 +100,18 @@ internal static class ProjectLaunch
             if (!launch.ContainsKey(option)) { launch[option] = value?.DeepClone(); }
         }
 
+        // Code for the CPU the machine can have instead runs on that CPU; a launch may give it for other code too.
+        if (target.Cpu == target.Machine.Upgrade)
+        {
+            if (launch.String("cpu") is { } fitted && fitted != target.Cpu.Name)
+            {
+                throw new ProjectException(
+                    $"{target.Project.File}: target {target.Name}: its {target.Cpu} code does not run on the {fitted} its launch gives.");
+            }
+
+            launch["cpu"] = target.Cpu.Name;
+        }
+
         // The target's machine file, unless the launch gives its own.
         if (target.MachineFile is { } machineFile && !launch.ContainsKey("machineFile"))
         {

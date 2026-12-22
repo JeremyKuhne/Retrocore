@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M6809;
+using Retrocore.Debug.Language;
 using Retrocore.Isa;
 
 namespace Retrocore.Debug;
@@ -45,7 +46,7 @@ internal static class InstructionCycles
     {
         InstructionSet set = instruction.InstructionSet;
         bool m6502 = ReferenceEquals(set.Description, M6502Isa.Description);
-        bool m6809 = ReferenceEquals(set.Description, M6809Isa.Description);
+        bool m6809 = InstructionDocs.IsM6809(set);
         if (!m6502 && !m6809)
         {
             IsaEncoding encoding = instruction.Encoding;
@@ -62,14 +63,18 @@ internal static class InstructionCycles
         int? second;
         if (m6809)
         {
-            // RTI pulls every register or only CC and PC as the stacked CC's E flag says, which the instruction
-            // does not show.
-            if (string.Equals(instruction.Mnemonic, "RTI", StringComparison.OrdinalIgnoreCase)) { return null; }
+            // RTI pulls every register or only CC and PC as the stacked CC's E flag says, and the HD6309's TFM moves
+            // as many bytes as W has, neither of which the instruction shows.
+            if (instruction.InstructionName is "RTI" or "TFM") { return null; }
+            M6809Variant variant = ReferenceEquals(set.Description, HD6309Isa.Description)
+                ? M6809Variant.HD6309
+                : M6809Variant.MC6809;
+
             int? fewest = null;
             int? most = null;
             foreach (byte flags in s_m6809Flags)
             {
-                if (Run6809(bytes, (ushort)instruction.Address, flags) is not { } cycles) { return null; }
+                if (Run6809(bytes, (ushort)instruction.Address, variant, flags) is not { } cycles) { return null; }
                 fewest = Math.Min(fewest ?? cycles, cycles);
                 most = Math.Max(most ?? cycles, cycles);
             }
@@ -87,9 +92,9 @@ internal static class InstructionCycles
                 if ((ushort)(zeroPage - (ushort)instruction.Address) >= bytes.Length) { tested = zeroPage; }
             }
 
-            ProcessorVariant variant = M6502Isa.VariantOf(set);
-            first = Run6502(bytes, (ushort)instruction.Address, variant, flags: false, tested: null);
-            second = Run6502(bytes, (ushort)instruction.Address, variant, flags: true, tested);
+            ProcessorVariant m6502Variant = M6502Isa.VariantOf(set);
+            first = Run6502(bytes, (ushort)instruction.Address, m6502Variant, flags: false, tested: null);
+            second = Run6502(bytes, (ushort)instruction.Address, m6502Variant, flags: true, tested);
         }
 
         if (first is not { } clear || second is not { } flagged) { return null; }
@@ -154,10 +159,13 @@ internal static class InstructionCycles
     }
 
     // Runs a 6809 instruction once, with its stacks well away from it, giving its cycles, or null where it does not
-    // finish, as SYNC and CWAI do not.
-    private static int? Run6809(byte[] bytes, ushort address, byte flags)
+    // finish, as SYNC and CWAI do not. The HD6309 is in emulation mode, as after reset. Its memory is not
+    // zeros, so that a division from memory divides 0 by a number, which neither traps nor overflows; a division by an
+    // immediate 0 traps.
+    private static int? Run6809(byte[] bytes, ushort address, M6809Variant variant, byte flags)
     {
-        M6809Processor<FlatBus<ushort, byte>> processor = new(Holding(bytes, address));
+        byte fill = variant == M6809Variant.HD6309 ? (byte)1 : (byte)0;
+        M6809Processor<FlatBus<ushort, byte>> processor = new(Holding(bytes, address, fill), variant);
         M6809Registers registers = processor.Registers;
         registers.PC = address;
         registers.CC = (byte)(M6809Masked | flags);

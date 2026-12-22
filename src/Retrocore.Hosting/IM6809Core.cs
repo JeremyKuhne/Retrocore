@@ -13,6 +13,11 @@ namespace Retrocore.Hosting;
 internal interface IM6809Core
 {
     /// <summary>
+    ///  Gets whether it is an HD6309.
+    /// </summary>
+    bool IsHD6309 { get; }
+
+    /// <summary>
     ///  Gets the 6809's registers.
     /// </summary>
     M6809Registers Registers { get; }

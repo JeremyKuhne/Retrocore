@@ -138,6 +138,27 @@ public sealed class ProjectBuildTests
     }
 
     /// <summary>
+    ///  A Color Computer target whose CPU is raised to the 6309 builds its instructions, finds the 6809's header and
+    ///  defines both CPUs; the 6809 target beside it refuses them.
+    /// </summary>
+    [TestMethod]
+    public void ColorComputerTargetCanBeA6309s()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "6809", "sources": ["main.s"], "targets": {
+                "6809": { "machine": "coco2", "environment": "bare" },
+                "6309": { "machine": "coco2", "environment": "bare", "cpu": "6309" } } }
+            """);
+
+        Write("main.s", ".include <cpu.inc>\n.if .defined(RC_CPU_6309) && .defined(RC_CPU_6809)\ntfm x+,y+\nldx TrapVector\n.endif\nrts");
+        RetrocoreProject project = RetrocoreProject.Load(_folder);
+        File.ReadAllBytes(ProjectBuild.Build(project.Target("6309")).Binary).Should().Equal(0x11, 0x38, 0x12, 0xBE, 0xFF, 0xF0, 0x39);
+        File.ReadAllBytes(ProjectBuild.Build(project.Target("6809")).Binary).Should().Equal(0x39);
+        Write("main.s", ".cpu HD6309\ntfm x+,y+\nrts");
+        Error(() => ProjectBuild.Build(project.Target("6809"))).Should().Contain("its machine, coco2, runs 6809 code");
+    }
+
+    /// <summary>
     ///  A source's <c>.cpu</c> may switch to another CPU its machine has, but one the machine lacks is an error
     ///  naming the target and the machine.
     /// </summary>

@@ -116,5 +116,48 @@ public enum OperandFieldKind : byte
     /// <summary>
     ///  A fixed one-byte instruction signature, not an address.
     /// </summary>
-    Signature
+    Signature,
+
+    /// <summary>
+    ///  A 32-bit value in the CPU's byte order.
+    /// </summary>
+    DoubleWord,
+
+    /// <summary>
+    ///  The register-pair postbyte of an HD6309 operation between registers, such as <c>ADDR A,X</c>, which takes
+    ///  the pair an 8-bit accumulator is in where the other register has 16 bits.
+    /// </summary>
+    RegisterOperands,
+
+    /// <summary>
+    ///  An HD6309 <c>TFM</c> postbyte naming two registers that both count up, as in <c>TFM X+,Y+</c>.
+    /// </summary>
+    BlockUp,
+
+    /// <summary>
+    ///  An HD6309 <c>TFM</c> postbyte naming two registers that both count down, as in <c>TFM X-,Y-</c>.
+    /// </summary>
+    BlockDown,
+
+    /// <summary>
+    ///  An HD6309 <c>TFM</c> postbyte naming two registers of which the first counts up, as in <c>TFM X+,Y</c>.
+    /// </summary>
+    BlockOut,
+
+    /// <summary>
+    ///  An HD6309 <c>TFM</c> postbyte naming two registers of which the second counts up, as in <c>TFM X,Y+</c>.
+    /// </summary>
+    BlockIn,
+
+    /// <summary>
+    ///  An HD6309 postbyte naming a register, its bit and a memory bit, then a direct-page address, for an
+    ///  instruction that changes the register, as in <c>LDBT A,7,FLAGS,2</c>.
+    /// </summary>
+    BitLoad,
+
+    /// <summary>
+    ///  The same operand as <see cref="BitLoad"/> with the postbyte's two bit numbers exchanged, for
+    ///  <c>STBT</c>, which changes memory.
+    /// </summary>
+    BitStore
 }

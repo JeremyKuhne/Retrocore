@@ -1,8 +1,8 @@
 # Backlog: the 6809 and the TRS-80 Color Computer
 
 Status: **built**: the MC6809 and the Color Computer 1, 2 and 3, phases 0-7, ROM sources included, so the machine
-needs nothing external. What remains is the known gaps, the rest of the 6309 and OS-9, below. The next CPU after the
-Z80, and the machine built around it, following the path the Z80 and the Model I took.
+needs nothing external. The Hitachi 6309 is an option of each. What remains is the known gaps and OS-9, below. The
+next CPU after the Z80, and the machine built around it, following the path the Z80 and the Model I took.
 
 ## Why the 6809
 
@@ -23,8 +23,9 @@ also tests the shared ISA model where the 6502 and Z80 did not:
    `$11` prefix pages and postbyte operand fields (`indexed`, `pair`, `sysmask`, `usermask`) drive the assembler,
    disassembler, flow analyzer and documentation checks. The shared code knows those fields only through
    `PostbyteCodec`; [`M6809PostbyteCodec`](../../src/Retrocore.Cpu.M6809/M6809PostbyteCodec.cs) supplies the
-   MC6809's, one per instruction set, so the 6309 can bring its own (its `W` indexed modes and extra `TFR`
-   registers).
+   MC6809's, one per instruction set, and
+   [`HD6309PostbyteCodec`](../../src/Retrocore.Cpu.M6809/HD6309PostbyteCodec.cs) the 6309's (its `W` indexed modes and
+   extra `TFR` registers).
 2. **The native syntax.**
    - `LDA [,X]`, `LDA 5,X`, `LDA ,X++`, `LEAX -2,U`, `LEAY Table,PCR`, `JMP [$FFFE]`;
    - immediate `#`;
@@ -45,9 +46,13 @@ faster, and both have its extra registers and instructions.
 
 - **The core: built 2026-12-21**, as `M6809Variant.HD6309` of `M6809Processor`: E, F, W, Q, V, MD and the zero
   register, every added instruction and indexed mode, native mode, the undefined instruction and division by zero
-  traps, and block transfers that an interrupt stops and that go on after it. No machine has it yet.
-- **Next:** its instruction set for the assembler and disassembler; the CPU as an option of the CoCo and in the
-  debugger.
+  traps, and block transfers that an interrupt stops and that go on after it.
+- **The instruction set: built 2026-12-21**, as `.cpu HD6309` in the assembler and disassembler, with hovers,
+  highlighting and register and flag effects ([`HD6309Isa.txt`](../../src/Retrocore.Cpu.M6809/HD6309Isa.txt),
+  [operands](../NativeAssembly.md#hd6309-operands)). Cycles are emulation mode's.
+- **The CoCo's option: built 2026-12-21**: `cpu` of the launch, Start Machine and the Desktop, or a project target whose
+  `cpu` is `6309`. The debugger lists the added registers and follows native mode's frames and the traps
+  ([Coco.md](../Coco.md#debugging)).
 
 The instructions, flags and times are from "The 6309 Book" (Burke & Burke, 1993) and the "HD63B09EP Technical
 Reference Guide" (Chet Simpson and Alan DeKok), and what they leave out or have wrong from David Banks's
@@ -73,6 +78,9 @@ Where the sources differ:
 - **Indirect modes** add three cycles to the direct mode's emulation time. The Book agrees but for `[E,R]` and `[F,R]`
   (7, not 4) and `[n,W]` (7, not 8); the Guide has several figures too low for the pointer to be read. Native mode saves
   nothing in them, as both documents have one figure. MAME saves a cycle in `[n16,R]`.
+- **The bit instructions.** Their postbyte has the source's bit number in bits 3-5 and the destination's in bits 0-2,
+  as the Guide says, so `STBT` alone has the register's in bits 3-5; the Book has memory's there for `STBT`
+  too. `BAND` to `BIEOR` change the register, as the Book says; the Guide's `BOR` example changes memory.
 - **`LDQ`** and V: Banks found it unchanged, the Book has it cleared. Here the immediate form leaves it and the others
   clear it, as the functional program expects.
 - **`TFR` and `EXG`** from an 8-bit register to a 16-bit one copy it to both bytes, as in MAME; the Guide has `TFR A,X`
@@ -173,7 +181,7 @@ Known gaps in what is built:
   carrier detect (PIA 1's CA1) is not driven, as nothing in the ROMs reads it. The pak's terminal ROM is the SDK
   source `Rs232Pak.asm`, or its dump.
 
-OS-9 comes after, and the rest of [the 6309](#the-hitachi-6309).
+OS-9 comes after.
 
 ## Tooling
 

@@ -45,11 +45,13 @@ internal static class M6809Postbyte
     ///  Parses an MC6809 indexed operand into its structural parts and inner expression slice.
     /// </summary>
     /// <param name="operand">The compact operand.</param>
+    /// <param name="registers">The registers that can index, for the diagnostic of another one.</param>
     /// <param name="parsed">Receives the parsed structure.</param>
     /// <param name="error">Receives a diagnostic message when the syntax is malformed.</param>
     /// <returns>Whether parsing succeeded.</returns>
     public static bool TryParseIndexed(
         ReadOnlyMemory<char> operand,
+        string registers,
         out M6809IndexedOperand parsed,
         out string? error)
     {
@@ -153,7 +155,7 @@ internal static class M6809Postbyte
         if (!TryIndexRegisterCode(regSpan, out byte reg))
         {
             string unknownRegister = right.ToString();
-            error = $"Unknown MC6809 index register '{unknownRegister}'; expected X, Y, U, S or PCR.";
+            error = $"Unknown index register '{unknownRegister}'; expected {registers}.";
             return false;
         }
 
@@ -168,7 +170,7 @@ internal static class M6809Postbyte
 
             if (indirect && autoMode is 0 or 2)
             {
-                error = "Single-step auto-increment and auto-decrement cannot be indirect on MC6809.";
+                error = "Single-step auto-increment and auto-decrement cannot be indirect.";
                 return false;
             }
 
@@ -244,11 +246,14 @@ internal static class M6809Postbyte
     }
 
     /// <summary>
-    ///  Gets the encoded byte length (1-3) of a canonical MC6809 indexed postbyte and its trailing bytes.
+    ///  Gets the encoded byte length (1-3) of an MC6809 indexed postbyte and its trailing bytes.
     /// </summary>
     /// <param name="postbyte">The indexed postbyte.</param>
     /// <param name="size">Receives the postbyte-plus-offset byte length.</param>
-    /// <returns>Whether the postbyte is a valid, canonical MC6809 indexed postbyte.</returns>
+    /// <returns>
+    ///  Whether the postbyte has a mode Motorola defines. One relative to PC may have any value in bits 5 and 6, which
+    ///  the CPU ignores.
+    /// </returns>
     public static bool TryGetIndexedSize(byte postbyte, out int size)
     {
         if ((postbyte & 0x80) == 0)
@@ -695,7 +700,13 @@ internal static class M6809Postbyte
 
     private static bool IsTransferRegister(int code) => code is (>= 0 and <= 5) or (>= 8 and <= 11);
 
-    private static bool TryTransferRegisterCode(ReadOnlySpan<char> name, out byte code)
+    /// <summary>
+    ///  Gets the <c>TFR</c> and <c>EXG</c> code of an MC6809 register.
+    /// </summary>
+    /// <param name="name">The register's name, in any case.</param>
+    /// <param name="code">Receives its code.</param>
+    /// <returns>Whether the MC6809 can transfer the register.</returns>
+    internal static bool TryTransferRegisterCode(ReadOnlySpan<char> name, out byte code)
     {
         if (name.Length == 1)
         {
@@ -764,7 +775,13 @@ internal static class M6809Postbyte
         _ => "?"
     };
 
-    private static bool TryIndexRegisterCode(ReadOnlySpan<char> name, out byte code)
+    /// <summary>
+    ///  Gets an index register's code in an indexed postbyte.
+    /// </summary>
+    /// <param name="name">The register's name, in any case.</param>
+    /// <param name="code">Receives its code, before the shift to bits 5 and 6.</param>
+    /// <returns>Whether the register is X, Y, U or S.</returns>
+    internal static bool TryIndexRegisterCode(ReadOnlySpan<char> name, out byte code)
     {
         if (name.Length == 1)
         {
@@ -821,7 +838,12 @@ internal static class M6809Postbyte
         return M6809OffsetWidth.Automatic;
     }
 
-    private static int LastTopLevelComma(ReadOnlySpan<char> text)
+    /// <summary>
+    ///  Finds the last comma outside parentheses, brackets and quotes.
+    /// </summary>
+    /// <param name="text">The operand.</param>
+    /// <returns>Its position, or -1.</returns>
+    internal static int LastTopLevelComma(ReadOnlySpan<char> text)
     {
         int depth = 0;
         char quote = '\0';
@@ -861,7 +883,14 @@ internal static class M6809Postbyte
         }
     }
 
-    private static void AppendHex(Span<char> buffer, ref int length, ushort value, int digits)
+    /// <summary>
+    ///  Appends a hexadecimal number with its <c>$</c>.
+    /// </summary>
+    /// <param name="buffer">The text.</param>
+    /// <param name="length">How much of it is used.</param>
+    /// <param name="value">The number.</param>
+    /// <param name="digits">How many digits to write.</param>
+    internal static void AppendHex(Span<char> buffer, ref int length, ushort value, int digits)
     {
         buffer[length++] = '$';
         for (int shift = (digits - 1) * 4; shift >= 0; shift -= 4)
@@ -870,7 +899,13 @@ internal static class M6809Postbyte
         }
     }
 
-    private static void AppendLiteral(Span<char> buffer, ref int length, string text)
+    /// <summary>
+    ///  Appends a string.
+    /// </summary>
+    /// <param name="buffer">The text.</param>
+    /// <param name="length">How much of it is used.</param>
+    /// <param name="text">The string.</param>
+    internal static void AppendLiteral(Span<char> buffer, ref int length, string text)
     {
         text.AsSpan().CopyTo(buffer[length..]);
         length += text.Length;

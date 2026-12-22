@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Cpu.W65C816;
+using Retrocore.Machines.Chips;
 
 namespace Retrocore.Machines.Apple2gs;
 
@@ -17,14 +18,16 @@ namespace Retrocore.Machines.Apple2gs;
 ///   <see cref="Apple2gsClock"/> periods the bus gives.
 ///  </para>
 ///  <para>
-///   The keyboard microcontroller is so far <see cref="AdbStandIn"/>.
+///   The keyboard microcontroller runs Apple's firmware, with a keyboard and a mouse on its Apple Desktop Bus, or
+///   without a dump of it is modeled from its documented commands, with only typed keys.
 ///  </para>
 /// </remarks>
 public sealed partial class Apple2gsMachine
 {
     // RESB is held for at least two clocks.
     private const int ResetClocks = 2;
-    private readonly AdbStandIn _adb;
+    private readonly IAdbController _adb;
+    private bool _heldInReset;
     private ulong _seconds;
     private ulong _nextSecond;
 
@@ -35,15 +38,20 @@ public sealed partial class Apple2gsMachine
     /// <param name="rom">The ROM's image (see <see cref="Apple2gsBus"/>).</param>
     /// <param name="expansion">The memory expansion card's RAM in bytes.</param>
     /// <param name="characters">The character generator (see <see cref="Apple2gsVideo"/>), or empty for none.</param>
+    /// <param name="adbFirmware">
+    ///  The keyboard microcontroller's firmware, 3K for ROM 00 and 01 and 4K for ROM 03, or empty for none.
+    /// </param>
     public Apple2gsMachine(
         Apple2gsRomVersion version,
         ReadOnlySpan<byte> rom,
         int expansion = 0,
-        ReadOnlySpan<byte> characters = default)
+        ReadOnlySpan<byte> characters = default,
+        ReadOnlySpan<byte> adbFirmware = default)
     {
         Bus = new(version, rom, expansion, characters);
         Processor = new(Bus);
-        _adb = new(Bus.MegaII.Adb);
+        _adb = new AdbStandIn(Bus.MegaII.Adb);
+        if (!adbFirmware.IsEmpty) { _adb = new AdbMicrocontroller(Bus.MegaII, Bus.Clock, adbFirmware); }
         _nextSecond = SecondsToPeriods(1);
         Reset();
     }
@@ -59,6 +67,16 @@ public sealed partial class Apple2gsMachine
     public ICpuDebugView Cpu => Processor;
 
     /// <summary>
+    ///  Gets the keyboard on the Apple Desktop Bus, or <see langword="null"/> without the microcontroller's firmware.
+    /// </summary>
+    public AdbKeyboard? Keyboard => (_adb as AdbMicrocontroller)?.Keyboard;
+
+    /// <summary>
+    ///  Gets the mouse on the Apple Desktop Bus, or <see langword="null"/> without the microcontroller's firmware.
+    /// </summary>
+    public AdbMouse? Mouse => (_adb as AdbMicrocontroller)?.Mouse;
+
+    /// <summary>
     ///  Gets the 65C816.
     /// </summary>
     internal W65C816Processor<Apple2gsBus> Processor { get; }
@@ -72,7 +90,7 @@ public sealed partial class Apple2gsMachine
         _adb.Reset();
         Processor.ResetAsserted = true;
         for (int clock = 0; clock < ResetClocks; clock++) { StepCycle(); }
-        Processor.ResetAsserted = false;
+        Processor.ResetAsserted = _heldInReset;
     }
 
     /// <summary>
@@ -109,6 +127,16 @@ public sealed partial class Apple2gsMachine
         }
 
         _adb.Run(now);
-        if (_adb.ResetRequested) { Reset(); }
+        if (_adb.HoldsReset == _heldInReset) { return; }
+
+        // The microcontroller moved the reset line.
+        _heldInReset = _adb.HoldsReset;
+        if (_heldInReset)
+        {
+            Bus.Reset();
+            _adb.Reset();
+        }
+
+        Processor.ResetAsserted = _heldInReset;
     }
 }

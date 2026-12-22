@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M6809;
+using Retrocore.Isa;
 using System.Globalization;
 
 namespace Retrocore.Tests;
@@ -106,6 +107,44 @@ public sealed class HD6309CycleTests
         }
 
         differences.Should().BeEmpty(string.Join('\n', differences));
+    }
+
+    /// <summary>
+    ///  The instruction set's description gives every instruction the card's emulation mode time. Those left out
+    ///  above take a time that their operands, a condition, the stacked flags or an interrupt decide.
+    /// </summary>
+    [TestMethod]
+    public void TheDescriptionHasTheCardsCycles()
+    {
+        List<string> differences = [];
+        InstructionSet set = HD6309Isa.InstructionSet;
+        string[] fields = Card.Split((char[])[' ', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+        HashSet<int> listed = [];
+        for (int index = 0; index < fields.Length; index += 2)
+        {
+            byte[] bytes = [.. Convert.FromHexString(fields[index]), 0x84, 0, 0, 0];
+            int expected = int.Parse(fields[index + 1].Split('/')[0], CultureInfo.InvariantCulture);
+            if (!set.TryDecode(bytes, out int encoding))
+            {
+                differences.Add($"{fields[index]}: not described");
+                continue;
+            }
+
+            listed.Add(encoding);
+            int actual = set.GetEncoding(encoding).Cycles;
+            if (actual != expected) { differences.Add($"{fields[index]}: card {expected}, description {actual}"); }
+        }
+
+        differences.Should().BeEmpty(string.Join('\n', differences));
+        string[] others = [.. Enumerable.Range(0, set.Encodings.Count)
+            .Where(encoding => !listed.Contains(encoding))
+            .Select(encoding => set.MnemonicName(set.GetEncoding(encoding).Mnemonic))
+            .Distinct()
+            .Order(StringComparer.Ordinal)];
+
+        others.Should().Equal(
+            "CWAI", "LBCC", "LBCS", "LBEQ", "LBGE", "LBGT", "LBHI", "LBLE", "LBLS", "LBLT", "LBMI", "LBNE", "LBPL", "LBVC", "LBVS",
+            "PSHS", "PSHU", "PULS", "PULU", "RTI", "SYNC", "TFM");
     }
 
     // Runs one instruction with operands that fit it as an immediate, as a direct or extended address in RAM and as the

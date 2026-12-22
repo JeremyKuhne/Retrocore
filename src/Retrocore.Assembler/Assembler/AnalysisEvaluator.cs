@@ -104,8 +104,9 @@ internal sealed class AnalysisEvaluator
                 M6800Processor<AnalysisEvaluationBus> m6800 = new(bus);
                 M6800Snapshot m6800Start = m6800.CaptureState();
                 return new(m6800, () => m6800.StepInstruction(), () => m6800.RestoreState(m6800Start), bus, set.Description);
-            case "M6809":
-                M6809Processor<AnalysisEvaluationBus> m6809 = new(bus);
+            case "M6809" or "HD6309":
+                M6809Variant m6809Variant = set.Name[0] is 'H' or 'h' ? M6809Variant.HD6309 : M6809Variant.MC6809;
+                M6809Processor<AnalysisEvaluationBus> m6809 = new(bus, m6809Variant);
                 M6809Snapshot m6809Start = m6809.CaptureState();
                 return new(m6809, () => m6809.StepInstruction(), () => m6809.RestoreState(m6809Start), bus, set.Description);
             case "I8080" or "I8085":

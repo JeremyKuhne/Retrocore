@@ -46,8 +46,8 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     private readonly bool[] _heldAtReset = new bool[3];
     private ulong _resetHoldEnd;
 
-    // The cards that answer in the slots. Slot six's is DiskII, which has no firmware until it is installed, whenever no
-    // other card is there.
+    // The cards that answer in the slots. Slot six has DiskII, which does not answer until it has its firmware, unless
+    // another card was put there.
     private readonly Apple2Slots _slots = new();
 
     // The Disk II card in each slot, by slot number; slot six's is DiskII. A card answers only once it has firmware.
@@ -193,8 +193,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
             ?? throw new InvalidOperationException($"Slot {slot} has no Disk II card.");
 
         card.RemoveFirmware();
-        if (slot != 6) { _diskCards[slot] = null; }
-        Empty(slot);
+        if (slot != 6)
+        {
+            _diskCards[slot] = null;
+            Empty(slot);
+        }
+
         CardsChanged();
     }
 

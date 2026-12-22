@@ -117,6 +117,23 @@ public sealed class Apple2SlotTests
         withBlocks.Bus.IsSlotFree(7).Should().BeFalse("slot 7 holds the Retrocore Block Controller");
     }
 
+    /// <summary>
+    ///  Slot 6's own Disk II card can get its firmware while another card is in the slot; taking it out again leaves the
+    ///  other card where it is.
+    /// </summary>
+    [TestMethod]
+    public void TakingOutTheDiskIILeavesAnotherCardInSlotSix()
+    {
+        Apple2Machine machine = Machine();
+        machine.Bus.InstallMouse(slot: 6);
+        machine.Bus.DiskII.SetFirmware(Firmware());
+        byte[] page = [.. Enumerable.Range(0xC600, 256).Select(address => machine.Bus.Peek((ushort)address))];
+        page.Should().Contain(value => value != 0xFF, "the mouse card's firmware is in slot six");
+        machine.Bus.RemoveDiskII(slot: 6);
+        byte[] after = [.. Enumerable.Range(0xC600, 256).Select(address => machine.Bus.Peek((ushort)address))];
+        after.Should().Equal(page);
+    }
+
     private static Apple2Machine Machine() => new(Apple2Model.IIeEnhanced, Roms());
 
     private static Apple2Roms Roms() => SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs);

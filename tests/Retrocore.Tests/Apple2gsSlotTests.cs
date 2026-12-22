@@ -43,7 +43,7 @@ public class Apple2gsSlotTests
     /// <summary>
     ///  A card's page and its ports answer once the Slot register gives it the slot, and until then the built-in ROM
     ///  does at the page. The ports of slots 3 and 4 always answer, and slot 3's page follows SLOTC3ROM
-    ///  [1 ch. 8, Table 8-2].
+    ///  [1 ch. 8, Table 8-2 and the note before it].
     /// </summary>
     /// <param name="slot">The slot.</param>
     [TestMethod]
@@ -86,7 +86,7 @@ public class Apple2gsSlotTests
     ///  Giving slot 6 to its card takes its ports from the built-in disk port.
     /// </summary>
     [TestMethod]
-    public void SlotSixsCardReplacesTheDiskPort()
+    public void ACardInSlotSixReplacesTheDiskPort()
     {
         Apple2gsBus bus = Bus();
         DiskIIController card = bus.MegaII.Slots.InstallDiskII(slot: 6, SdkModules.BuildDiskII(sectors: 16, s_inputs));
@@ -179,7 +179,7 @@ public class Apple2gsSlotTests
     }
 
     /// <summary>
-    ///  Each Mockingboard's sound is in the machine's.
+    ///  Each Mockingboard's sound is in the machine's, and as loud as the other's.
     /// </summary>
     [TestMethod]
     public void MockingboardsAreHeard()
@@ -192,8 +192,23 @@ public class Apple2gsSlotTests
         SetVolume(page: 0xC400);
         float one = bus.MegaII.Slots.MixSound();
         one.Should().BePositive();
+        CollectingAudioSink sink = new();
+        bus.MegaII.Audio.Sink = sink;
+
+        // Long enough for the output's filter to settle, then the second card's step.
+        RunCycles(500_000);
+        int still = sink.Samples.Length;
+        float before = sink.Samples[^1];
         SetVolume(page: 0xC500);
         bus.MegaII.Slots.MixSound().Should().BeApproximately(2 * one, 0.001f);
+        RunCycles(1000);
+        (sink.Samples[still + 10] - before).Should().BeApproximately(one / 8, 0.005f);
+
+        void RunCycles(int cycles)
+        {
+            for (int i = 0; i < cycles; i++) { bus.Clock.FinishCycle(); }
+            bus.MegaII.Audio.Flush();
+        }
 
         // Turns off the tone and noise of the left sound chip's channels, which leaves each at its volume, and turns
         // the first up.
@@ -330,6 +345,7 @@ public class Apple2gsSlotTests
         }
 
         machine.RunUntil("PRODOS BASIC", seconds: 40);
+        if (card == "diskII") { (machine.Bus.Speed & (1 << (slot - 4))).Should().NotBe(0, "the detector is on"); }
         machine.Type("10 PRINT 355/113\rSAVE PI\rNEW\rCAT\r");
         machine.RunUntil("BLOCKS FREE", seconds: 30);
         machine.Screen().Should().Contain(" PI              BAS");

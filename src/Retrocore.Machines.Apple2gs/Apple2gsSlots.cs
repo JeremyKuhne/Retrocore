@@ -14,9 +14,9 @@ namespace Retrocore.Machines.Apple2gs;
 /// <remarks>
 ///  <para>
 ///   Each slot but 3 has a built-in device too, and the Slot register, <c>$C02D</c>, which the Control Panel sets,
-///   chooses which of the two answers: a card in a slot whose bit is clear is not seen at its <c>$Cn00</c> page nor,
-///   but in slot 4, at its ports. Slot 3's page follows the IIe's SLOTC3ROM switch, and its ports always answer
-///   [1 ch. 8, Table 8-2]. A card's interrupt, and its clock, need no such choice.
+///   chooses which of the two answers at the slot's <c>$Cn00</c> page and at its ports. The ports of slots 3 and 4
+///   always go to the card, and slot 3's page follows the IIe's SLOTC3ROM switch [1 ch. 8, Table 8-2 and the note
+///   before it]. A card's interrupt, and its clock, need no such choice.
 ///  </para>
 ///  <para>
 ///   The mouse card and the 3.5 controller that Retrocore's own firmware runs stand in for devices that the IIgs has
@@ -28,6 +28,8 @@ public sealed class Apple2gsSlots
     // The slots whose ports answer whatever the Slot register says.
     private const byte AlwaysAtPorts = (1 << 3) | (1 << 4);
     private readonly Apple2Slots _slots = new();
+
+    // Each card's drives, or null for an empty slot.
     private readonly List<IDevice>?[] _devices = new List<IDevice>?[Apple2Slots.Last + 1];
     private readonly IApple2SlotHost _host;
     private IApple2SlotCard[] _cards = [];
@@ -40,7 +42,8 @@ public sealed class Apple2gsSlots
     internal Apple2gsSlots(IApple2SlotHost host) => _host = host;
 
     /// <summary>
-    ///  Gets the drives on the cards, by slot. The list is a new one after a card goes in or comes out.
+    ///  Gets the drives on the cards, by slot, but for the 3.5 controller's, which are its own to give
+    ///  (<see cref="Apple2SuperDriveCard.GetDrive"/>). The list is a new one after a card goes in or comes out.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; private set; } = [];
 
@@ -65,7 +68,7 @@ public sealed class Apple2gsSlots
     /// </summary>
     /// <param name="slot">The slot, 1 to 7.</param>
     /// <returns>Whether a card can go in.</returns>
-    public bool IsFree(int slot) => slot is >= 1 and <= Apple2Slots.Last && _slots[slot] is null;
+    public bool IsFree(int slot) => slot is >= 1 and <= Apple2Slots.Last && _devices[slot] is null;
 
     /// <summary>
     ///  Puts a Disk II card in a slot.
@@ -144,7 +147,7 @@ public sealed class Apple2gsSlots
     /// <exception cref="InvalidOperationException">The slot has no card.</exception>
     public void Remove(int slot)
     {
-        if (slot is < 1 or > Apple2Slots.Last || _slots[slot] is null)
+        if (slot is < 1 or > Apple2Slots.Last || _devices[slot] is null)
         {
             throw new InvalidOperationException($"Slot {slot} has no card.");
         }

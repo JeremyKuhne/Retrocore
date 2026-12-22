@@ -11,9 +11,9 @@ namespace Retrocore.Machines.Apple2gs;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A slot's setting is at <c>$20</c> plus its number, as an example of Apple's reads two of them [4 IIgs #18]:
-///   0 for the built-in device and 1 for the card. The firmware takes the settings at power-up only when their checksum
-///   is right, and otherwise writes the standard ones [2 App. G].
+///   A slot's setting is at <c>$20</c> plus its number, 0 for the built-in device and 1 for the card. The firmware
+///   takes the settings at power-up only when their checksum is right, and otherwise writes the standard ones
+///   [2 App. G].
 ///  </para>
 ///  <para>
 ///   No document here gives the checksum. It was worked out from what ROM 01 and ROM 03 write, and both agree: from

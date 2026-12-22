@@ -37,8 +37,8 @@ namespace Retrocore.Machines.Apple2gs;
 ///  <para>
 ///   The built-in disk port's <see cref="Iwm"/> answers <c>$C0E0</c>-<c>$C0EF</c>, with its <see cref="Disks"/>, while
 ///   the Slot register leaves slot 6 to it [1 ch. 8, Table 8-2], and the Disk Interface register, <c>$C031</c>, keeps
-///   its two bits [1 ch. 7, Table 7-2]. The cards in the <see cref="Slots"/> answer at the other slots' ports, and at
-///   slot 6's once the Slot register gives it to its card.
+///   its two bits [1 ch. 7, Table 7-2]. The cards in the <see cref="Slots"/> answer at the slots' ports, those
+///   of slots 1, 2, 5, 6 and 7 once the Slot register gives them to their cards.
 ///  </para>
 ///  <para>
 ///   The speaker and the sound chip meet in the amplifier, whose volume the Sound GLU sets [6, sheet 8]. The chip's
@@ -70,8 +70,8 @@ public sealed class MegaII
     private const float SpeakerLevel = 0.25f;
     private const float DocLevel = SpeakerLevel * (10f / 10) / (5f / 470);
 
-    // A Mockingboard has its own two outputs, which the volume does not change. Their mean has half the speaker's swing
-    // at the highest volume, as each has on the IIe.
+    // A Mockingboard has its own two outputs, from 0 to 1, which the volume does not change. By this level their sum
+    // swings half as far as the speaker at the highest volume, as each does against the speaker on the IIe.
     private const float CardLevel = SpeakerLevel / 2;
     private readonly Apple2gsClock _clock;
     private readonly byte[] _ram = new byte[0x2_0000];

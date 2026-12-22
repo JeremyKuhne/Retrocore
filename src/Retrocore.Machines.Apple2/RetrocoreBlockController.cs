@@ -8,8 +8,8 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  The Retrocore Block Controller: Retrocore's own ProDOS block device card in slot 7, installed when the machine is
-///  made with a disk for it, or asked to have it empty.
+///  The Retrocore Block Controller: Retrocore's own ProDOS block device card, for slot 7. An Apple II is made with
+///  it, holding a disk or empty; it goes in an Apple IIgs at any time.
 /// </summary>
 /// <remarks>
 ///  <para>

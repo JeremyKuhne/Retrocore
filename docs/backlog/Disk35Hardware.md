@@ -162,8 +162,8 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 - `ReadWriteTagged`'s media check indexes `MediaKind` by a leftover Y, effectively drive 1's.
 - Should the hardware mode support UniDisk 3.5s on the bus (`Bus::PassCommand`, $F812)? That is a second processor
   per drive.
-- A IIgs is not a Retrocore machine yet, so its paths ($C036 speed, `[dp],Y` transfers) would be tested only once one
-  is.
+- The host firmware's IIgs paths ($C036 speed, `[dp],Y` transfers) are tested only by ProDOS 8 starting, saving and
+  running a program on an Apple IIgs with ROM 01 and 03 (`Apple2gsSlotTests`), not one by one.
 
 ## Not part of this
 

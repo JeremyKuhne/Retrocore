@@ -297,8 +297,8 @@ COMPARISON_LESS = 2
 ;; The outcome greater: the lower operand is greater than the top one. The kind <GRT at Pcodes::Greater> tests for.
 COMPARISON_GREATER = 4
 
-;; The outcome unordered: one of the reals is not a number, or in the projective mode one is an infinity and the
-;; other a number. No kind has it, so every comparison pushes false for it, <NEQ at Pcodes::NotEqual> too.
+;; The outcome unordered: from 1.1, one of the reals is not a number, or in the projective mode one is an
+;; infinity and the other a number. No kind has it, so every comparison pushes false for it, <NEQ at Pcodes::NotEqual> too.
 COMPARISON_UNORDERED = 8
 
 ;; The kind <LEQ at Pcodes::LessOrEqual> tests for: less or equal.

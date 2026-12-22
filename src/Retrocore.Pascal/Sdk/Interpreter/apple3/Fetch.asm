@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 ;; The fetch: every handler ends by jumping to one of these entries, which step <InstructionPointer> past the p-code it
-;; ran and run the next. <Next> puts the opcode's offset in <OpcodeTable> into the JMP it ends with. From
+;; ran and run the next. <Fetch::Next> puts the opcode's offset in <OpcodeTable> into the JMP it ends with. From
 ;; 1.2 the entries that step do so themselves, unless the step crosses a page.
 .scope Fetch
 

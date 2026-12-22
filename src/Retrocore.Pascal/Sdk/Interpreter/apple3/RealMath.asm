@@ -120,8 +120,8 @@ Left = Buffer
 ;; How many places a result must be shifted right to be denormalized, or 0.
 ShiftsNeeded = Work3
 
-;; In the warning mode, how many places the denormalized operands were shifted left to normalize them; or $FF for a
-;; result <NormalizeResult> found no room in the exponent to normalize.
+;; In the warning mode, how many places the denormalized operands were shifted left to normalize them. <NormalizeResult>
+;; takes one off, which makes 0 into $FF, for a result it finds no room in the exponent to normalize.
 OperandShifts = Work3 + 1
 
 ;; Pops a real into an unpacked real, and clears its guard byte. It gives a denormalized real the exponent 1, its
@@ -638,7 +638,7 @@ OperandShifts = Work3 + 1
 
 ;; Rounds <Result> by its guard byte, as <SyscomRecord::REAL_ROUNDING> says. A guard byte other than 0 is
 ;; <EXCEPTION_INEXACT>, which ends the handler when it is trapped, dropping two words: return
-;; addresses, or for a handler that calls this itself, its own and one below.
+;; addresses, or for a handler that calls this itself, its own and a word of the program's.
 ;; Out: Carry = set when the mantissa went over to 0
 .proc RoundResult
     clc

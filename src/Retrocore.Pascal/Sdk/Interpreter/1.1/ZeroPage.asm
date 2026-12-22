@@ -31,7 +31,7 @@ InstructionPointer = $58
 HeapTop = $5A
 
 ;; ProgramStackTop: the program stack's bottom. Each call takes its frame below it, and the stack overflows when
-;; ProgramStackTop comes down to <HeapTop>.
+;; ProgramStackTop goes below <HeapTop>.
 ;; Also: KP (A2POSRM), PSKPTR (WK11)
 ProgramStackTop = $5C
 

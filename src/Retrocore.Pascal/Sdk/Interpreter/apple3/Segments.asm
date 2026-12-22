@@ -110,8 +110,8 @@ SEGMENT_ID = $20
 ;;
 ;; It is read from SYSTEM.PASCAL or another open SOS file, or from a disk drive through <DiskReadToBank>. When the
 ;; memory runs on into the next bank and the segment has an assembled procedure, it gives the memory back and reads the
-;; segment again into memory that does not. A read error gives the segment's use back, but
-;; for segment 0's, and is a system I/O error.
+;; segment again into memory that does not. A read error is a system I/O error, and gives
+;; the segment's use back, except segment 0's.
 ;; In: A = the segment, LoadSegment::TableEntry = its entry, LoadSegment::Index = the segment times 2
 ;; Out: Dictionary = the segment's last word, ReadSegment::Address = where it starts
 .proc ReadSegment
@@ -271,7 +271,7 @@ SEGMENT_ID = $20
     bcs CheckHeap
     jmp ExecutionError::StackOverflow
 
-    ; It must not reach the heap, once the heap's directory is given back.
+    ; It must not go below the heap's top, once the heap's directory is given back.
     CheckHeap:
     sec
     lda ProgramStackTop

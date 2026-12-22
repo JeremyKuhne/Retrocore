@@ -89,7 +89,7 @@ internal sealed class BusinessBasicModules
             (string Source, int Origin, byte Bank) key = (source, origin, bank);
             // INVOKE can leave a stale copy of the records before the ones it moved, so a record can come twice.
             if (found.ContainsKey(key)) { continue; }
-            if (Assemble(source, origin) is not { } code || !Matches(code, bank)) { continue; }
+            if (Assemble(source, origin) is not { } code || !LoadedCode.Matches(code, _bus, bank)) { continue; }
             if (!_mapped.TryGetValue(key, out SourceMapModule? module))
             {
                 module = new SourceMapModule(code, _bus.BankArea(bank));
@@ -114,7 +114,7 @@ internal sealed class BusinessBasicModules
 
     // The sources BASIC's records name, and where each one's code starts. While INVOKE loads a file, what is there
     // may not be records yet, or may still have a procedure's number for its address, so the list ends at anything
-    // else, and Matches checks the code.
+    // else, and LoadedCode checks the code.
     private List<(string Source, int Origin)> Loaded(ushort records, byte bank)
     {
         List<(string Source, int Origin)> loaded = [];
@@ -152,29 +152,5 @@ internal sealed class BusinessBasicModules
 
         _assembled[(source, origin)] = result;
         return result;
-    }
-
-    // Whether memory holds a source's code: another module can have a procedure of the same name. The data changes as
-    // the module runs, and BASIC leaves its relocation tables in memory, so only the instructions tell, and nine in ten
-    // are enough, as a program can have changed some.
-    private bool Matches(AssemblyResult code, byte bank)
-    {
-        ReadOnlySpan<byte> bytes = code.Sections[0].Bytes.Span;
-        int instructions = 0, same = 0;
-        foreach (AssemblySourceMapEntry entry in code.SourceMap)
-        {
-            if (string.IsNullOrEmpty(entry.AddressMode)) { continue; }
-            if (entry.Address + entry.Size > WindowEnd) { return false; }
-            instructions++;
-            bool held = true;
-            for (int index = 0; held && index < entry.Size; index++)
-            {
-                held = _bus.PeekBank(bank, (ushort)(entry.Address + index)) == bytes[entry.Offset + index];
-            }
-
-            if (held) { same++; }
-        }
-
-        return same * 10 >= instructions * 9;
     }
 }

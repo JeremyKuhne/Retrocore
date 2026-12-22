@@ -226,6 +226,25 @@ line number moves the pointer to the next one.
 Verified by the two tests above, with the documentation lint run over the 1.1 and 1.3 builds too, and by booting the
 disk to its prompt. The debugger recognizes 1.1 too; the routines' contracts were checked in it on 1.23 only.
 
+## The invokable modules
+
+READCRT.INV, TIMESET.INV, VOLUMES.INV and DOWNLOAD.INV came from their files on the 1.23 disk (the 1.1 disk's are the
+same bytes), read from the disassembly with the disk's programs and `.DOC` programs that use them. No listing of them is
+known. The System Demo disk has another READCRT.INV, 104 bytes of code to this one's 82, which isn't converted.
+
+- BD23. The names in `Also:` (BBINV) are those the files keep: each procedure's, cut to 8 characters as `PERFORM`
+  compares them, and the labels one procedure exports to another (`.DEF` and `.REF` records: CLRBUF, CURDEVNU, BUFPNTR,
+  BUFFER and DOARRAY2). All other names are ours, and those of BASIC's memory are its source's.
+- BD24. A source assembles what `INVOKE` leaves in memory, with the relocation tables zero, so it can be read, linked
+  and debugged at its address. `BusinessBasicModule` fills the tables. A built file isn't Apple's byte for byte: where
+  Apple's links a word in one procedure to a label in another by name, ours lists the word as relative to the module,
+  which loads the same, as it does a pointer in the bank to the same procedure; and it leaves out the assembler's
+  comment and what its last buffers held.
+- **Verification:** `BusinessBasicModuleTests` pins each source's bytes by the digest of Apple's code, loaded at $3000
+  with its tables cleared; loads each built file at three addresses, as `INVOKE` does, and compares it with the source;
+  compares it with Apple's file when the disk is there; and boots a disk built from the SDK's sources, where a program
+  invokes the four and calls every procedure.
+
 ## Rename table
 
 One row per old name, by file group in Apple's order, in source order within each: 2,312 rows. **Old** is Apple's

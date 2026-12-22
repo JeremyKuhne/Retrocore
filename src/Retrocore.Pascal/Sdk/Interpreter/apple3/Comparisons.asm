@@ -277,7 +277,7 @@ COMPARE_WORDS = 12
     lda #COMPARISON_LESS
     bpl Test
 
-    ;; Tests for an unordered outcome: from 1.1, one of the reals is no number, or in the projective mode
+    ;; Tests for an unordered outcome: one of the reals is no number (from 1.1), or in the projective mode
     ;; one is an infinity and the other a number. Any comparison but one for equality is an invalid operation.
     Unordered:
     lda Comparison

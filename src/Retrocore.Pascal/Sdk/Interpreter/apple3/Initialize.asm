@@ -229,8 +229,7 @@ BreakFlagPointer:
     bne BufferFailed
 
     ; Point SystemFileBuffer at it. In a bank's first two pages, go through the bank before, whose X-byte reaches it at
-    ; $8000: an indirect address in page 0 of a bank reaches zero page instead. (Page 1 has no need of it, but
-    ; goes the same way.)
+    ; $8000: an indirect address in page 0 of a bank reaches zero page instead.
     lda CallParameter+5
     sec
     sbc #BANK_PAGE

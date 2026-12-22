@@ -41,7 +41,7 @@ namespace Retrocore.Machines.Chips;
 ///   going quiet; the real lines fade, which is not modelled. A noise register TEST holds leaks to all ones on the
 ///   chip, which the netlist cannot show; here it fills at once after <c>$8000</c> cycles held, so a player's TEST
 ///   still restores noise a combined waveform locked up. These, RING with the source's bit 23 set, and the 8580,
-///   which gets the same rules unchecked, stay provisional (phase C1e).
+///   which gets the same rules unchecked, stay provisional (docs/backlog/Commodore.md).
 ///  </para>
 /// </remarks>
 internal sealed class SidVoice
@@ -59,7 +59,7 @@ internal sealed class SidVoice
     private const int ResetRateCounter = 0x7FFE;
 
     // The cycles TEST holds the noise register before it reads all ones, as its charge leaks: the netlist, being
-    // digital, never fills it, and this is the figure emulators commonly use for the 6581, provisional (phase C1e).
+    // digital, never fills it, and this is the figure emulators commonly use for the 6581, provisional.
     private const int TestFillCycles = 0x8000;
 
     private int _noiseOutput = ComputeNoiseOutput(ResetNoise);

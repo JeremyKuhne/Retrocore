@@ -33,6 +33,7 @@ and European and UK 102s (B20F). A Y2K-patched US ROM has the checksum A2CC, whe
 ## Later
 
 - The modem's telephone line (`$A0`), and the bar-code wand on RST 5.5 and port C bit 3.
+- DTR, CTS and DSR as lines the host sees or drives, and the carrier. CTS and DSR read not asserted.
 - A low battery and the power failing, which drives TRAP.
 - Hover help for Model 100 BASIC's words.
 - Saving the RAM image from the **Drives** view on demand. It is saved as the session ends and at the recovery
@@ -45,6 +46,8 @@ and European and UK 102s (B20F). A Y2K-patched US ROM has the checksum A2CC, whe
 - **Both drives:** the disk-change condition is never set. The utility disks' system files, which have no sector
   chain, read on past the chain's last sector toward the block's last; a real drive may stop at the chain's end. A data
   disk with no directory, such as Sardine's dictionary, is listed as whatever its sector 0 holds.
+- **Files read from a tape's recording:** an empty text, which the ROM saves as a header alone, is left out, and so is
+  a file whose recording has noise that looks like the start of a data block.
 - **Speed against MAME.** A BASIC loop printing numbers runs within a line of MAME's in three seconds, a little slower.
   MAME's 8085 counts TRAP's and RST 5.5 to 7.5's entries as 11 states and this core as 12. The 8155's count registers
   read back the counts left, where the chip counts by twos, and the LCD's busy times are not modeled. A longer timed

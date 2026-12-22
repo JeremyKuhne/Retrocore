@@ -13,7 +13,7 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 1571 (<see cref="Cbm1571"/>) on the 128's serial bus: its 1541 mode (phase D3a) and the fast bus with its
+///  The 1571 (<see cref="Cbm1571"/>) on the 128's serial bus: its 1541 mode and the fast bus with its
 ///  1571 mode (D3b).
 /// </summary>
 /// <remarks>

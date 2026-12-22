@@ -31,7 +31,19 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 - EasyFlash's flash is read as ROM, so nothing can be written to it, and its boot jumper is not modeled.
 - The Action Replay's Mk2 to Mk4 boards, and other freezers.
 - The Terminator 2 multicart (a 512 KB Ocean cartridge) has not been seen to start.
+- Whether a Final Cartridge III's freeze selects bank 0. Here it keeps its bank. The Final Cartridge's and the III's
+  freezes are tested on the bus alone, not through their ROMs as the Action Replay's is.
+- The SID, where it has not been checked against the chip. perfect6581, the netlist its voices were checked against,
+  simulates voice 3 and the digital parts alone, which leaves:
+  - combined waveforms, kept as the AND of their parts, where measured 6581s differ;
+  - sync, which needs voices 1 and 2, and ring modulation by a source whose bit 23 is set;
+  - how a voice with no waveform fades (it holds its level here), and how long TEST takes to fill the noise register;
+  - the filter's curves, the same for both models, the DAC's non-linearity and the DC offset's size;
+  - the 8580, which gets the 6581's rules for all of these.
+- Which of CIA 1's PA6 and PA7 connects which port's paddles to the SID, taken from the 64's references.
 - The SID's EXT IN pin.
+- `C64Machine` and `C128Machine` are internal, where the VIC-20's and the PET's are public. The 64 was to stay so until
+  it had its tapes and cartridges, which it now has, so whether to make them public is open.
 - The keypad joystick and the key bar have not been tried in a real editor window.
 
 **128 and 1571**
@@ -44,6 +56,7 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   jobs where ours succeed.
 - The debugger and the clients cannot put an MFM disk in a 1571. `Cbm1571.InsertFloppy` takes one, but a GCR disk put
   in later takes it out without handing it to anyone, which must be fixed first.
+- What the 1571's VIA 1 drives with PA6, which its DOS makes an output.
 - What the high nibble of the color RAM reads as. `C128Bus` reads `$F`; the 64 reads the VIC-II's last fetch there.
 - A Retrocore project can target the `c128` with the `bare` environment, but there is no `machine.inc` for it yet.
 - The WD1770's status bits 7 (motor on) and 5 (spin-up done), its spin-up sequence and its track 0 input. DOS 3.0

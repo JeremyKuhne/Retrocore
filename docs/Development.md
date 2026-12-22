@@ -328,9 +328,10 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 
 ### ROMs: dumps or the SDK's build
 
-Every machine whose ROMs the SDK can build chooses between dumps and that build by one rule,
-[`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
-never decide for themselves. The launch's `roms` is `auto` (the default), `sdk` or `dumps`. The dumps come from:
+Every machine whose ROMs the SDK can build, but for the OSI 400 ([its guide](Osi400.md)), chooses between dumps and that
+build by one rule, [`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the Desktop, the tests and
+the DAP scripts never decide for themselves. The launch's `roms` is `auto` (the default), `sdk` or `dumps`. The dumps
+come from:
 
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;

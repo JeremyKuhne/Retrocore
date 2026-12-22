@@ -39,7 +39,7 @@ The 6809 already uses brackets for indirection, which the native dialect's conve
 
 ## 8080 and 8085 dialects
 
-The native dialect already uses Intel's mnemonics and operands ([backlog](I8080.md)), so these front ends
+The native dialect already uses Intel's mnemonics and operands ([8080 and 8085](../I8080.md)), so these front ends
 change only the directives, numbers and labels around them:
 
 | Dialect | Why |
@@ -49,11 +49,11 @@ change only the directives, numbers and labels around them:
 
 ## 68000 dialects
 
-With the 68000 ([backlog](M68000-Lisa.md)) the native dialect writes memory operands in brackets, as it does the
-Z80's: `[A0]`, `[A0]+`, `-[A0]`, `[8,A0,D1.W]`, `[Label,PC]`. Existing sources and books use Motorola's
-parentheses (`(A0)+`, `8(A0,D1.W)`), so each front end below, to be chosen with a `; retrocore: dialect=` line
-such as `dialect=devpac` once it exists, tells an operand from a grouped expression by the instruction's forms,
-as the Zilog front end will.
+For the 68000 ([its operands](../NativeAssembly.md#68000-operands)) the native dialect writes memory operands in
+brackets, as it does the Z80's: `[A0]`, `[A0]+`, `-[A0]`, `[8,A0,D1.W]`, `[Label,PC]`. Existing sources and books use
+Motorola's parentheses (`(A0)+`, `8(A0,D1.W)`), so each front end below, to be chosen with a `; retrocore: dialect=`
+line such as `dialect=devpac` once it exists, tells an operand from a grouped expression by the instruction's forms, as
+the Zilog front end will.
 
 | Dialect | Why |
 | --- | --- |

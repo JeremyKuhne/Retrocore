@@ -50,8 +50,8 @@ Dropping the build's file cache frees nothing, as everything in it is also reach
 
 ETW traces of `Index` over every root, through filtrace's `Capture-BenchmarkTrace.ps1 -Profiler ETW` and
 `filtrace classify --native-symbols`, at the baseline (run `20261124-183310-87def9d1`) and after step 12 (run
-`20261125-041157-d3315fd5`). Profiling slows each run, so the times below are the profiled runs'; the progress table's
-are not profiled. Allocations are BenchmarkDotNet's, exact either way.
+`20261125-041157-d3315fd5`). Profiling slows each run, so the times below are the profiled runs'; those in the status
+above are not profiled. Allocations are BenchmarkDotNet's, exact either way.
 
 | | Baseline | After step 12 |
 | --- | --- | --- |

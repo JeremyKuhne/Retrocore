@@ -24,6 +24,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | ADAMTRM | ADAM Technical Reference Manual, preliminary release | 1984 | Coleco Industries | <https://archive.org/details/coleco-adam-technical-reference-manual> |
 | SBM | ADAM SmartBASIC Manual, revised edition | 1983 | Coleco Industries | <https://archive.org/details/coleco-adam-smart-basic-manual> |
 | TIEA81 | TI-99/4A Editor/Assembler manual | 1981 | Texas Instruments | <https://archive.org/details/editor-assembler-manual> |
+| TIGPL | Graphics Programming Language: Programmer's Guide | 1979 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/gpl_programmers_guide-OCRed.pdf> |
 | WD279X | WD279X-02 Floppy Disk Formatter/Controller Family data sheet, in the Storage Management Products Handbook (pages 111-136) | 1984 | Western Digital | <https://bitsavers.trailing-edge.com/components/westernDigital/_dataBooks/wd1984storageProducts_01.pdf> |
 | MC6801RM | MC6801 8-Bit Single-Chip Microcomputer Reference Manual, MC6801RM(AD2) | May 1984 | Motorola | <https://bitsavers.trailing-edge.com/components/motorola/6801/MC6801RM_AD2_MC6801_Reference_Manual_May84.pdf> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
@@ -106,7 +107,10 @@ SYSTEM.APPLE, which is byte-identical to Apple Pascal 1.1's. The full method, wi
   p-codes and standard procedures by their numbers, and registers, fields, attributes and errors by what it says each is.
 - **UCSD20IO:** the unit numbers, the unit I/O calls and the BIOS entry points, matched by function.
 - **TIEA81:** the Internet Archive's OCR text: the names of its predefined symbols (section 16.3-16.5) and its equates
-  (section 24.4.8), by address, for the scratchpad, the ports and the keyboard scan.
+  (section 24.4.8), by address, for the scratchpad, the ports and the keyboard scan. For the console ROM's source, the
+  routines its section 16.2.2 describes and the ones 24.4.8 only names, by what the code does.
+- **TIGPL:** the PDF's OCR text: the floating-point and stack routines of appendix K, by the XML numbers it gives and
+  the ROM's own tables for them, and the scratchpad's names.
 
 ## How the BASIC documents were checked
 

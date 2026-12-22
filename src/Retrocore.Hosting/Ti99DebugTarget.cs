@@ -281,9 +281,13 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     }
 
     /// <inheritdoc/>
-    public override void AddSdkModules(DebugInfo debug, string? directory)
-    {
-    }
+    /// <remarks>
+    ///  <para>
+    ///   The console ROM's source, when the ROM is the one it assembles to.
+    ///  </para>
+    /// </remarks>
+    public override void AddSdkModules(DebugInfo debug, string? directory) =>
+        Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom);
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

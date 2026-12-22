@@ -205,6 +205,8 @@ drives' firmware and BASIC. `AtariXlTests` covers the XL and XE, on their dumps 
 `Atari810SourceTests` and `Atari1050SourceTests` pin each source's builds by digest, compare them with dumps when they
 are there, and lint them; all but `AtariXlOsSourceTests` and `Atari1050SourceTests` run the machine on their builds (the
 OS's with the floating point dump).
+`AtariDosSourceTests` pins `Dos2.asm`'s bytes and lints it, and with the master disk compares it and debugs the DOS it
+boots.
 `AtariBasicDialectTests` checks the dialect against the ROM running on the machine. `AtariOracleTests` compares traces
 with MAME's when it finds MAME (`RETROCORE_MAME`, or `<cache>\mame\mame.exe`), leaving out interrupts, repeats of a
 waiting loop and what timed registers read.

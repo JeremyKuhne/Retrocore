@@ -50,6 +50,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("Volumes", 790, "259253007B6E334EFEB71729E15E3D44756DD9DE243F43842E9FD376B244CD15")]
     [DataRow("Request", 1184, "32AC97592152B94D1EFA3AE3844796F3241571ACA4FE5C89E9038F30EF4C692E")]
     [DataRow("Bgraf", 3442, "F5C24EA34E35C87825528285D371AC8D95C842A9A287A38CB0F224EB854C30A8")]
+    [DataRow("Renumber", 4694, "00001F9A9BAFE1B894CE22288F28D0AFDC2FC1D41F59B87D298C2651FAE6E5EB")]
     [DataRow("Download", 750, "6077DCA191B75B3DC3AD861BF7A72B1975AC4A61E50EBD8DD6D155EC1BE93AD8")]
     public void SourceMatchesItsDigest(string source, int size, string digest)
     {
@@ -69,6 +70,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("Download")]
     [DataRow("Request")]
     [DataRow("Bgraf")]
+    [DataRow("Renumber")]
     public void BuiltFileRelocates(string source)
     {
         byte[] file = BusinessBasicModule.Build(SourcePath(source));
@@ -121,6 +123,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("Download", "DOWNLOAD.INV")]
     [DataRow("Request", "REQUEST.INV")]
     [DataRow("Bgraf", "BGRAF.INV")]
+    [DataRow("Renumber", "RENUMBER.INV")]
     public void BuiltFileMatchesTheDisk(string source, string name)
     {
         (byte[] Code, string[] Procedures) apple = Load(SosVolumeTests.Volume("Apple3BusBasic1.23.dsk").ReadFile(name), Origin);
@@ -150,7 +153,14 @@ public sealed class BusinessBasicModuleTests
             "DataPointer", "OnErrorText", "ErrorText", "SegmentStart", "SegmentStartXByte", "POINTER_PAGE_FIRST",
             "POINTER_PAGE_LIMIT", "SOS_OPEN", "SOS_SET_MARK",
             "FacMantissa3XByte", "FileControlBlocks", "FILE_CONTROL_BLOCK_SIZE", "ERROR_ILLEGAL_QUANTITY",
-            "SOS_NEWLINE", "SOS_WRITE", "X_BYTE_OFFSET", "ERROR_OUT_OF_DATA", "ERROR_BAD_SUBSCRIPT", "ERROR_TYPE_MISMATCH", "SOS_READ", "SOS_CLOSE"
+            "SOS_NEWLINE", "SOS_WRITE", "X_BYTE_OFFSET", "ERROR_OUT_OF_DATA", "ERROR_BAD_SUBSCRIPT", "ERROR_TYPE_MISMATCH", "SOS_READ", "SOS_CLOSE",
+            "LineNumber", "DestinationEnd", "SourceEnd", "DestinationEndXByte", "SourceEndXByte", "OutputRecordLength",
+            "ERROR_OUT_OF_MEMORY", "ERROR_UNDEFINED_STATEMENT", "ERROR_RANGE", "ERROR_STRING_TOO_LONG",
+            "ERROR_DUPLICATE_FILE", "TOKEN_GOTO", "TOKEN_GOSUB", "TOKEN_ELSE", "TOKEN_ESCAPE", "TOKEN_TO", "TOKEN_USING",
+            "TOKEN_THEN", "CHARACTER_RETURN", "CHARACTER_LINE_FEED", "FILE_TYPE_TEXT", "FILE_TYPE_BASIC_PROGRAM",
+            "SOS_FIND_SEGMENT", "SOS_RELEASE_SEGMENT", "SOS_CREATE", "SOS_GET_FILE_INFO", "SOS_GET_MARK",
+            "SOS_SET_LEVEL", "SOS_GET_LEVEL", "SOS_ERROR_FILE_NOT_FOUND", "SOS_ERROR_OUT_OF_MEMORY",
+            "SOS_ERROR_NOT_BLOCK_DEVICE"
         ];
 
         foreach (string name in names)
@@ -172,9 +182,11 @@ public sealed class BusinessBasicModuleTests
     [DataRow("Download")]
     [DataRow("Request")]
     [DataRow("Bgraf")]
+    [DataRow("Renumber")]
     public void DocumentationIsClean(string source)
     {
         SourceAnalysis analysis = SourceAnalysis.Assemble(SourcePath(source), _ => null);
+        analysis.Result.Diagnostics.Should().BeEmpty();
         DocumentationResolver resolver = new(
             analysis.Documentation,
             [],
@@ -276,6 +288,123 @@ public sealed class BusinessBasicModuleTests
         rows[..9].Should().Equal("5 10 20", "2 15 17", "5 19 17", "-1 -1 0", "5 17 17", "1234 77", "DONE", ")", "");
     }
 
+    /// <summary>
+    ///  <c>RENUMBER.INV</c>, built from its source, renumbers a program, and BASIC runs and lists what it wrote. The
+    ///  number after <c>RUN</c> stays as it was.
+    /// </summary>
+    [TestMethod]
+    public void BasicRenumbers()
+    {
+        string[] rows = Run(
+            BasicDisk("Renumber"),
+            _ => true,
+            "10 GOTO 30",
+            "20 PRINT\"DONE\":LIST:END",
+            "30 GOSUB 50:X=2:ON X GOTO 10,20",
+            "40 REM GOTO 10",
+            "45 RUN 20:IF X THEN GOTO 20:LIST 10-20,30 TO 40:DEL 10,20:PRINT USING 50;X",
+            "50 PRINT\"GOTO 10\":RETURN",
+            "SAVE P",
+            "NEW",
+            "1 INVOKE\"RENUMBER.INV\":HOME:I$=\"P\":O$=\"Q\":C$=\".CONSOLE\"",
+            "2 PERFORM RENUM(@I$,@O$,%10,%100,%100,%5):PERFORM XLIST(@O$,@C$):RUN O$");
+
+        Printed(rows)[..16].Should().Equal(
+            "100     110 120 120",
+            "105     110 120 120 120",
+            "110     100 120",
+            "115     120",
+            "120",
+            "125     110 120",
+            "GOTO 10",
+            "DONE",
+            " 100   GOTO 110",
+            " 105   PRINT\"DONE\":LIST:END",
+            " 110   GOSUB 125:X=2:ON X GOTO 100,105",
+            " 115   REM GOTO 10",
+            " 120   RUN 20:IF X THEN GOTO 105:LIST 100-105,110 TO 115:DEL 100,105:PRINT USIN",
+            "       G 125;X",
+            " 125   PRINT\"GOTO 10\":RETURN",
+            ")");
+    }
+
+    /// <summary>
+    ///  <c>RESEQNCE</c> moves lines, up to the ending number but not its line, and <c>XREF</c> lists a program's
+    ///  references, those to no line last.
+    /// </summary>
+    [TestMethod]
+    public void BasicMovesLines()
+    {
+        string[] rows = Run(
+            BasicDisk("Renumber"),
+            _ => true,
+            "10 PRINT\"DONE\":LIST:END",
+            "20 GOTO 30",
+            "30 GOTO 10",
+            "SAVE P",
+            "NEW",
+            "15 GOTO 40:GOTO 15",
+            "SAVE R",
+            "NEW",
+            "1 INVOKE\"RENUMBER.INV\":HOME:I$=\"P\":O$=\"Q\":R$=\"R\":C$=\".CONSOLE\"",
+            "2 PERFORM RESEQNCE(@I$,@O$,%10,%20,%200,%5):PERFORM XREF(@R$,@C$):RUN O$");
+
+        Printed(rows)[..7].Should().Equal(
+            "15      15",
+            "?       40",
+            "DONE",
+            " 20   GOTO 30",
+            " 30   GOTO 200",
+            " 200   PRINT\"DONE\":LIST:END",
+            ")");
+    }
+
+    /// <summary>
+    ///  <c>APPEND</c> joins the program in memory, which has no name, and another, and <c>MERGE</c> mixes two. A
+    ///  first program in a new file the module wrote, with 255 its last line, can't be merged: its end counts as line
+    ///  65535, as the second's does.
+    /// </summary>
+    [TestMethod]
+    public void BasicJoinsPrograms()
+    {
+        string[] rows = Run(
+            BasicDisk("Renumber"),
+            _ => true,
+            "10 GOTO 20",
+            "20 REM",
+            "SAVE P",
+            "NEW",
+            "15 GOTO 10",
+            "30 REM",
+            "SAVE R",
+            "NEW",
+            "1 INVOKE\"RENUMBER.INV\":HOME:N$=\"\":I$=\"P\":R$=\"R\":O$=\"Q\":S$=\"S\":T$=\"T\":C$=\".CONSOLE\"",
+            "2 PERFORM MERGE(@I$,@R$,@O$):PERFORM XLIST(@O$,@C$):PRINT\"--\"",
+            "3 PERFORM APPEND(@N$,@O$,@T$):PERFORM XLIST(@T$,@C$):PRINT\"--\"",
+            "4 PERFORM RENUM(@I$,@S$,%0,%100,%254,%1):PERFORM MERGE(@S$,@R$,@T$)");
+
+        Printed(rows)[..16].Should().Equal(
+            "10      15",
+            "15",
+            "20      10",
+            "30",
+            "--",
+            "1",
+            "2",
+            "3",
+            "4",
+            "10      15",
+            "15",
+            "20      10",
+            "30",
+            "--",
+            "?RANGE ERROR IN 4",
+            ")");
+    }
+
+    // The rows with something on them: a list ends its lines with a line feed too on the console.
+    private static string[] Printed(string[] rows) => [.. rows.Where(row => row.Length > 0)];
+
     // A SOS disk with Business BASIC 1.23 and modules, all built from the SDK's sources.
     private static SosVolumeBuilder BasicDisk(params string[] sources) => BasicDisk(["Console"], sources);
 
@@ -302,14 +431,26 @@ public sealed class BusinessBasicModuleTests
         Apple3DebugTarget target = new(machine);
         machine.Drives[0].Insert(SectorDiskConverter.Convert(disk.Build(proDosOrder: false), proDosOrder: false).Writable(), "sdk", "DSK");
         Wait(() => Rows().Any(row => row.StartsWith(')')), 90, "BASIC's prompt");
-        foreach (string line in (string[])[.. program, "RUN"])
+        foreach (string line in program)
         {
-            foreach (char key in $"{line}\r") { target.Key(key).Should().BeTrue(); }
+            // Waits for the next prompt, as the console holds only 128 keys while BASIC uses the disk.
+            Type(line);
+            Wait(() => !AtPrompt(), 10, "the line's first character");
+            Wait(AtPrompt, 60, $"the prompt after {line}");
         }
+
+        Type("RUN");
 
         // Stops at an error too, for the screen to tell it.
         Wait(() => Ended(Rows()), 60, "the program's end");
         return Rows();
+
+        void Type(string line)
+        {
+            foreach (char key in $"{line}\r") { target.Key(key).Should().BeTrue(); }
+        }
+
+        bool AtPrompt() => Rows().LastOrDefault(row => row.Length > 0) == ")";
 
         bool Ended(string[] rows)
         {
@@ -326,7 +467,7 @@ public sealed class BusinessBasicModuleTests
     // The module's code as BASIC has it in memory, with its attribute tables empty.
     private static byte[] Assemble(string source, int origin)
     {
-        AssemblyResult result = Apple3SdkModules.Assemble(SourcePath(source), origin, 0x1000);
+        AssemblyResult result = Apple3SdkModules.Assemble(SourcePath(source), origin, 0x2000);
         result.Diagnostics.Should().BeEmpty();
         return result.Sections[0].Bytes[..(int)(result.Symbols["LinkerRecords"] - origin)].ToArray();
     }

@@ -58,6 +58,11 @@ export const cards: Card[] = [
         args: { action: "addDisk35" }
     },
     {
+        label: "3.5 disk controller, Apple's firmware",
+        detail: "Apple's card in full: its firmware on its own 65C02, driving two SuperDrives",
+        args: { action: "addSuperDrive" }
+    },
+    {
         label: "Z80 SoftCard", detail: "Microsoft's Z80 card, for CP/M; one at a time",
         args: { action: "addSoftCard" }
     },
@@ -136,7 +141,7 @@ const addedHardwareOptions = [
     "roms", "cartridge", "cartridgeUltimax", "cartridgeGroms", "gime", "serialCable", "serialBaud", "rs232Pak", "multiPak",
     "rightCartridge", "basicCartridge", "superGameModule", "rollerController", "dataPack1", "dataPack2",
     "memoryExpander", "tpdd", "profileSize", "profile", "floppyDrive", "memoryExpansion",
-    "rs232Card", "speech", "cpu"
+    "rs232Card", "speech", "cpu", "disk35Mode"
 ] as const;
 
 /**

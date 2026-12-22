@@ -39,8 +39,8 @@ The file starts with SOS's interpreter header ("SOS NTRP", the load address and 
 
 ### Invokable modules
 
-`INVOKE` loads modules of machine code, `.INV` files, and `PERFORM` calls their procedures. The sources of six of the
-seven on Apple's 1.23 disk are in
+`INVOKE` loads modules of machine code, `.INV` files, and `PERFORM` calls their procedures. The sources of the seven
+on Apple's 1.23 disk are in
 [`BusinessBasic/Modules`](../src/Retrocore.Machines.Apple3/Roms/BusinessBasic/Modules):
 
 | File | Procedures |
@@ -51,6 +51,7 @@ seven on Apple's 1.23 disk are in
 | `Download.asm` | `GETFONT(@NAME$,@ARRAY$)` reads a font file into an array, and `LOADFONT(@ARRAY$)` shows it. |
 | `Request.asm` | `CONTROL(%REQUEST,@LIST$) NAME$` and `STATUS(%REQUEST,@LIST$) NAME$` make a request of a device, `DEVINFO(@INFO$) NAME$` tells what it is, and `FILREAD(%FILE,@ARRAY$,%BYTES,@COUNT%)` and `FILWRITE(%FILE,@ARRAY$,%BYTES)` read and write an array in an open file. |
 | `Bgraf.asm` | Graphics through SOS's `.GRAFIX` driver: `GRAFIXMODE(%MODE,%PAGE)`, `INITGRAFIX` and `GRAFIXON`; `MOVETO`, `DOTAT`, `LINETO`, and `MOVEREL`, `DOTREL`, `LINEREL` for distances, each `(%X,%Y)`; `PENCOLOR(%C)`, `FILLCOLOR(%C)`, `FILLPORT`, `VIEWPORT(%LEFT,%RIGHT,%BOTTOM,%TOP)`, `XFROPTION(%OPTION)` and `SETCTAB(%PEN,%SCREEN,%RESULT)`; `DRAWIMAGE`, `NEWFONT` and `SYSFONT`; `GSAVE.NAME$`, `GLOAD.NAME$` and `RELEASE`; and the functions `EXFN%.XYCOLOR`, `EXFN%.XLOC` and `EXFN%.YLOC`. |
+| `Renumber.asm` | `RENUM(@IN$,@OUT$,%BEGIN,%END,%START,%INC)` renumbers a program file, and `RESEQNCE`, with the same arguments, can move the lines too; `APPEND(@FIRST$,@SECOND$,@OUT$)` joins two programs end to end, and `MERGE`, with the same arguments, mixes their lines; `XREF(@IN$,@OUT$)` lists the lines that refer to each line, and `XLIST` lists the other lines too. |
 
 A source assembles a module as BASIC has it in memory, byte for byte Apple's but for the tables BASIC relocates it by.
 `ModuleCalls.asm` has what a module needs of BASIC and SOS, and the macros for the parts `INVOKE` reads: each
@@ -65,6 +66,14 @@ string of 255 characters, with what was in its buffer after the status, and `FIL
 BASIC's reads from the file, even a data file. An error in `GSAVE` once its file is open, such as a full disk, leaves
 the file open, and the next procedures write the screen to it again, not their commands to the driver. `MOVEREL`,
 `DOTREL` and `LINEREL` make -1 of a sum below -32768.
+
+In RENUMBER, a name with no characters is the program in memory. The line numbered `%END` keeps its number, though
+RENUMBER.DOC calls it the ending line number; the number after `RUN` is never changed; and a reference to a line whose
+new number is 0 is written with no digits. The number after the last line's new one must be below 64000 too. `XREF` and
+`XLIST` look past the end of their table, so a list can have numbers that aren't references: when the program has no
+references, when its last is to a line it doesn't have, or when what was in memory there matches a line. A file written
+over keeps its old length. `MERGE` and `APPEND` give a `RANGE ERROR` for a first program that RENUMBER wrote to a new
+file and whose last line's number has a low byte of 255, as 255 has.
 
 ## Versions
 

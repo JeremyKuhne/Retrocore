@@ -80,7 +80,7 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
 
     /// <inheritdoc/>
     public MediaState? Media => Disk is { } disk
-        ? new(_label, _format, disk.IsWriteProtected, disk.IsDirty || Drive.IsWriting)
+        ? new(_label, _format, disk.IsWriteProtected, disk.IsDirty || Drive.IsTrackWritten)
         : null;
 
     /// <inheritdoc/>

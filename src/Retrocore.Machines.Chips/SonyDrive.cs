@@ -23,7 +23,8 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   A track's sectors and speed go by its zone of 16 [1, Appendix B]. A step takes 6 ms, and the drive is ready 36 ms
 ///   after it starts, or 152 where the speed changes, and 600 ms after the motor starts, which are the longest that
-///   699-0452-A allows. The disk goes out at once, and stops at once with the motor.
+///   699-0452-A allows. The disk goes out at once, and stops at once with the motor, but for its turn as it
+///   goes in.
 ///  </para>
 ///  <para>
 ///   A bit cell is 2 microseconds as it is read. A controller whose clock makes its cells a little shorter or longer
@@ -48,11 +49,11 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   The single-sided drive [5] has fewer lines: it says it has one side, and a line it only takes the command to
-///   eject on, and two it has reserved, read 1. Its motor doesn't start without a disk. A step takes it 12 ms. It
-///   turns as fast as the computer has it (<see cref="Speed"/>), and at its zone's speed 489,600 bits pass the head
-///   in a second, so they come faster or slower as it turns faster or slower. What it writes takes a cell each all
-///   the same, as if it turned at its zone's speed. The computer has to hold LSTRB for 750 ms to eject a disk; here
-///   the disk goes out as LSTRB rises.
+///   eject on, and two it has reserved, read 1. Its motor doesn't start without a disk, and [5] doesn't have it turn a
+///   disk by itself as it goes in. A step takes it 12 ms. It turns as fast as the computer has it (<see
+///   cref="Speed"/>), and at its zone's speed 489,600 bits pass the head in a second, so they come faster or slower as
+///   it turns faster or slower. What it writes takes a cell each all the same, as if it turned at its zone's speed.
+///   The computer has to hold LSTRB for 750 ms to eject a disk; here the disk goes out as LSTRB rises.
 ///  </para>
 ///  <para>
 ///   References: [1] <em>3.5 Inch Double Sided Disk Drive Specification</em>, 699-0321 and 699-0452-A (Apple, 1985 and
@@ -95,11 +96,11 @@ public sealed class SonyDrive
     private int _writeClocks;
     private bool _isWritten;
     private int _lines;
-    private bool _isEnabled;
     private bool _isStrobed;
     private long _now;
     private long _stepped;
     private long _ready;
+    private long _insertionTurnEnd;
 
     /// <summary>
     ///  Creates an empty drive.
@@ -171,9 +172,19 @@ public sealed class SonyDrive
     public bool IsMotorOn { get; private set; }
 
     /// <summary>
+    ///  Gets whether the controller selects the drive.
+    /// </summary>
+    public bool IsEnabled { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the controller is writing.
+    /// </summary>
+    public bool IsWriting { get; private set; }
+
+    /// <summary>
     ///  Gets whether the track has been written since <see cref="Store"/> last put its sectors in the disk.
     /// </summary>
-    public bool IsWriting => _isWritten;
+    public bool IsTrackWritten => _isWritten;
 
     /// <summary>
     ///  Gets whether a step moves the head outward, to track 0.
@@ -198,7 +209,7 @@ public sealed class SonyDrive
     /// <summary>
     ///  Gets the line that CA0-CA2 and SEL choose, 1 while the drive is not enabled.
     /// </summary>
-    public bool Sense => !_isEnabled || Line;
+    public bool Sense => !IsEnabled || Line;
 
     private bool Line => _lines switch
     {
@@ -221,7 +232,9 @@ public sealed class SonyDrive
         _ => false
     };
 
-    private bool IsTurning => IsMotorOn && Medium is not null;
+    // The motor turns a disk by itself for up to 2 seconds as it goes in (699-0452-A, 3.6), but not when it goes in
+    // while the drive is not enabled (3.8's note, on a disk put back by hand).
+    private bool IsTurning => Medium is not null && (IsMotorOn || _now < _insertionTurnEnd);
 
     private bool IsIndex => IsMfm && IsTurning && _position < BitsOn(Track) / IndexParts;
 
@@ -263,11 +276,14 @@ public sealed class SonyDrive
         _image = image;
         _sides = IsSingleSided ? 1 : sides;
         IsSwitched = true;
+        if (IsEnabled && !IsSingleSided) { _insertionTurnEnd = _now + Clocks(milliseconds: 2000); }
         SetReadyIn(milliseconds: 600);
     }
 
     /// <summary>
-    ///  Takes the disk out, with its changes in it unsaved.
+    ///  Takes the disk out, with its changes in it unsaved. The motor stops. That is inferred: a controller turns
+    ///  it off before it ejects a disk (699-0452-A, 3.4.7), and Apple's 3.5 controller sets the drive's mode for a new
+    ///  disk only when it turns the motor on.
     /// </summary>
     /// <returns>The disk, or null for an empty drive.</returns>
     public IMedium? Eject()
@@ -286,8 +302,8 @@ public sealed class SonyDrive
         _bits = null;
         _bitTrack = -1;
         _tracks.Clear();
+        IsMotorOn = false;
         IsSwitched = true;
-        if (IsSingleSided) { IsMotorOn = false; }
         return disk;
     }
 
@@ -301,9 +317,9 @@ public sealed class SonyDrive
     {
         bool strobed = enabled && (phases & Strobe) != 0 && !_isStrobed;
         _isStrobed = (phases & Strobe) != 0;
-        if (enabled != _isEnabled || Side != (select ? 1 : 0)) { EndWrite(); }
+        if (enabled != IsEnabled || Side != (select ? 1 : 0)) { EndWrite(); }
         _lines = (phases & 7) | (select ? Select : 0);
-        _isEnabled = enabled;
+        IsEnabled = enabled;
         if (!enabled)
         {
             IsMotorOn = false;
@@ -412,7 +428,7 @@ public sealed class SonyDrive
 
     /// <summary>
     ///  Lets time pass with nothing read or written, whether the drive is enabled or not. The head ends its step, and the
-    ///  disk turns if the motor is on.
+    ///  disk turns if the motor is on, or if it has just gone in.
     /// </summary>
     /// <param name="clocks">The clocks.</param>
     public void Wait(ulong clocks)
@@ -436,6 +452,7 @@ public sealed class SonyDrive
     public void Write(int clocks, bool transition)
     {
         _now += clocks;
+        IsWriting = true;
         if (!IsTurning) { return; }
         byte[] bits = LoadTrack();
         _writeClocks += clocks;
@@ -510,6 +527,7 @@ public sealed class SonyDrive
     private void EndWrite()
     {
         _writeClocks = 0;
+        IsWriting = false;
         Store();
     }
 

@@ -204,6 +204,33 @@ public class SonyDriveTests
     }
 
     /// <summary>
+    ///  A disk turns by itself for 2 seconds as it goes in an enabled drive, and one taken out by hand leaves the motor off.
+    /// </summary>
+    [TestMethod]
+    public void AnInsertedDiskTurnsAndARemovedOneStopsTheMotor()
+    {
+        SonyDrive drive = Drive();
+        drive.SetLines(phases: 0, select: false, enabled: false);
+        drive.Insert(Disk());
+        Turn(drive, 600 * ClocksPerMillisecond);
+        Sense(drive, NotReady).Should().BeTrue("a drive that is not enabled does not turn it");
+
+        drive.Insert(Disk());
+        Turn(drive, 600 * ClocksPerMillisecond);
+        Sense(drive, MotorOff).Should().BeTrue();
+        Sense(drive, NotReady).Should().BeFalse();
+        Turn(drive, 1400 * ClocksPerMillisecond);
+        Sense(drive, NotReady).Should().BeTrue();
+
+        Command(drive, MotorOff);
+        Turn(drive, 600 * ClocksPerMillisecond);
+        Sense(drive, NotReady).Should().BeFalse();
+        drive.Eject();
+        Sense(drive, MotorOff).Should().BeTrue();
+        Sense(drive, NotReady).Should().BeTrue();
+    }
+
+    /// <summary>
     ///  The tachometer gives 60 pulses a turn at each zone's speed.
     /// </summary>
     /// <param name="track">The track.</param>

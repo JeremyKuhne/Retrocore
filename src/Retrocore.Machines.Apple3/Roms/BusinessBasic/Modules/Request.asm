@@ -57,7 +57,7 @@ NEWLINE_ON = $80
     ToError:
     jmp DeviceInformation::EndWithError
 
-    ;; D_CONTROL's parameters: the device, the request, and where the string is.
+    ;; `D_CONTROL`'s parameters: the device, the request, and where the string is.
     ControlList:
     .byte 3
 
@@ -125,7 +125,7 @@ NEWLINE_ON = $80
     ToError:
     jmp DeviceInformation::EndWithError
 
-    ;; D_STATUS's parameters: the device, the request, and where the status goes.
+    ;; `D_STATUS`'s parameters: the device, the request, and where the status goes.
     StatusList:
     .byte 3
 
@@ -141,7 +141,7 @@ NEWLINE_ON = $80
     ;; <DeviceControl::Buffer>'s address as a pointer in the bank.
     ;; Also: BUFPNT (BBINV)
     BufferAddress:
-    .word DeviceControl::Buffer-WINDOW_START
+    BankPointer DeviceControl::Buffer
     EndProcedure 8
 .endproc
 
@@ -299,7 +299,7 @@ NEWLINE_ON = $80
     CopyDone:
     rts
 
-    ;; GET_DEV_NUM's parameters: the device's name, and where its number goes.
+    ;; `GET_DEV_NUM`'s parameters: the device's name, and where its number goes.
     NumberList:
     .byte 2
     .word DeviceControl::Buffer
@@ -363,7 +363,7 @@ NEWLINE_ON = $80
     pha
     rts
 
-    ;; READ's parameters: the file, where the bytes go, how many to read and how many it read.
+    ;; `READ`'s parameters: the file, where the bytes go, how many to read and how many it read.
     ReadList:
     .byte 4
 
@@ -397,7 +397,7 @@ NEWLINE_ON = $80
     .word NewlineList
     rts
 
-    ;; NEWLINE's parameters: the file, whether reads stop, and the character they stop at.
+    ;; `NEWLINE`'s parameters: the file, whether reads stop, and the character they stop at.
     NewlineList:
     .byte 3
 
@@ -526,7 +526,7 @@ NEWLINE_ON = $80
     bcc TooSmall
     rts
 
-    ;; Ends the statement with TYPE MISMATCH.
+    ;; Ends the statement with `TYPE MISMATCH`.
     StringArray:
     ldx #ERROR_TYPE_MISMATCH
     bne ToError                             ; always
@@ -627,7 +627,7 @@ NEWLINE_ON = $80
     pha
     rts
 
-    ;; WRITE's parameters: the file, where the bytes are, and how many.
+    ;; `WRITE`'s parameters: the file, where the bytes are, and how many.
     WriteList:
     .byte 3
 

@@ -391,27 +391,29 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     /// <summary>
-    ///  Gets the 3.5 disk controller, which answers in <see cref="Disk35Slot"/> once <see cref="InstallDisk35"/> puts it
-    ///  in.
+    ///  Gets the 3.5 disk controller that answers calls itself, in <see cref="Disk35Slot"/> once
+    ///  <see cref="InstallDisk35"/> puts it in.
     /// </summary>
     public Apple2Disk35Card Disk35 { get; }
 
     /// <summary>
-    ///  Gets the slot the 3.5 disk controller is in, or 0 when it is out.
+    ///  Gets the slot <see cref="Disk35"/> is in, or 0 when it is out.
     /// </summary>
     public int Disk35Slot => Disk35.Slot;
 
     /// <summary>
-    ///  Puts the 3.5 disk controller in a free slot. Its firmware answers at once at $Cn00, so <c>PR#</c> boots it and
-    ///  the startup scan finds it, and its ports at $C080 plus 16 times the slot. Its drives keep their disks.
+    ///  Puts <see cref="Disk35"/> in a free slot. Its firmware answers at once at $Cn00, so <c>PR#</c> boots it and the
+    ///  startup scan finds it, and its ports at $C080 plus 16 times the slot. Its drives keep their disks.
     /// </summary>
     /// <param name="slot">The slot: 1 to 7, though 3 only on the II Plus.</param>
-    /// <exception cref="InvalidOperationException">The slot is not free, or the card is already in another.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The slot is not free, or a 3.5 controller of either kind is already in.
+    /// </exception>
     public void InstallDisk35(int slot)
     {
-        if (Disk35Slot != 0)
+        if (Disk35ControllerSlot is not 0 and var other)
         {
-            throw new InvalidOperationException($"The 3.5 controller is already in slot {Disk35Slot}.");
+            throw new InvalidOperationException($"A 3.5 controller is already in slot {other}.");
         }
 
         if (!IsSlotFree(slot))
@@ -426,7 +428,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     /// <summary>
-    ///  Moves the 3.5 disk controller to another free slot, its disks still in its drives, as if it had been taken out
+    ///  Moves <see cref="Disk35"/> to another free slot, its disks still in its drives, as if it had been taken out
     ///  and put back.
     /// </summary>
     /// <param name="slot">The slot: 1 to 7, though 3 only on the II Plus.</param>
@@ -447,7 +449,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     /// <summary>
-    ///  Takes the 3.5 disk controller out, ejecting its disks.
+    ///  Takes <see cref="Disk35"/> out, ejecting its disks.
     /// </summary>
     /// <exception cref="InvalidOperationException">The card is not in.</exception>
     public void RemoveDisk35()
@@ -459,6 +461,16 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         Disk35.Reset();
         CardChanges++;
     }
+
+    /// <summary>
+    ///  Gets the slot either kind of 3.5 controller is in, or 0 when there is none. A machine has only one.
+    /// </summary>
+    public int Disk35ControllerSlot => _superDrive?.Slot ?? Disk35Slot;
+
+    /// <summary>
+    ///  Gets the drives of the 3.5 controller in <see cref="Disk35ControllerSlot"/>, none when there is no controller.
+    /// </summary>
+    public IReadOnlyList<Apple2Disk35Drive> Disk35Drives => _superDrive?.Drives ?? (Disk35Slot != 0 ? Disk35.Drives : []);
 
     /// <summary>
     ///  Gets the 3.5 controller that runs Apple's own firmware on its own processor, or null when none is installed.
@@ -473,10 +485,10 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// <param name="rom">The card's 32K EPROM, 341-0438-A.</param>
     /// <returns>The card.</returns>
     /// <exception cref="ArgumentException">The EPROM is not 32K.</exception>
-    /// <exception cref="InvalidOperationException">The slot is not free, or there already is such a card.</exception>
+    /// <exception cref="InvalidOperationException">The slot is not free, or there is a 3.5 controller.</exception>
     public Apple2SuperDriveCard InstallSuperDrive(int slot, ReadOnlySpan<byte> rom)
     {
-        if (_superDrive is not null || !IsSlotFree(slot))
+        if (Disk35ControllerSlot != 0 || !IsSlotFree(slot))
         {
             throw new InvalidOperationException($"Slot {slot} is not free for a 3.5 controller.");
         }
@@ -488,13 +500,35 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     /// <summary>
-    ///  Takes out the 3.5 controller that runs Apple's own firmware.
+    ///  Moves the 3.5 controller that runs Apple's own firmware to another free slot, its disks still in its drives, as
+    ///  if a reset followed.
+    /// </summary>
+    /// <param name="slot">The slot: 1 to 7, though 3 only on the II Plus.</param>
+    /// <exception cref="InvalidOperationException">There is no such card, or the slot is not free.</exception>
+    public void MoveSuperDrive(int slot)
+    {
+        if (_superDrive is null) { throw new InvalidOperationException("No such 3.5 controller is installed."); }
+        if (!IsSlotFree(slot))
+        {
+            throw new InvalidOperationException($"Slot {slot} is not free for a card.");
+        }
+
+        Empty(_superDrive.Slot);
+        _superDrive.Slot = slot;
+        _slots.Set(slot, _superDrive);
+        _superDrive.Reset();
+        CardChanges++;
+    }
+
+    /// <summary>
+    ///  Takes out the 3.5 controller that runs Apple's own firmware, ejecting its disks.
     /// </summary>
     /// <exception cref="InvalidOperationException">There is no such card.</exception>
     public void RemoveSuperDrive()
     {
         if (_superDrive is null) { throw new InvalidOperationException("No such 3.5 controller is installed."); }
         Empty(_superDrive.Slot);
+        foreach (Apple2Disk35Drive drive in _superDrive.Drives) { drive.Eject(); }
         _superDrive = null;
         CardChanges++;
     }

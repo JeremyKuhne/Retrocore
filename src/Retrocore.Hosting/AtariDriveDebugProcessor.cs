@@ -25,12 +25,13 @@ internal sealed class AtariDriveDebugProcessor : DebugProcessorBase, IAreaScoped
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
 
-    // The most of the computer's steps one of the drive's cycles takes: a few, whatever ANTIC does.
+    // The most of the computer's cycles one of the drive's takes is a few; the bound only guards against a machine that
+    // stops stepping its drives.
     private const int MaximumSteps = 64;
 
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
-    private readonly IDebugTarget _host;
+    private readonly AtariDebugTarget _host;
     private readonly IAtariDriveProcessor _drive;
     private readonly DebugCallStack _calls;
     private readonly bool _is1050;
@@ -43,7 +44,7 @@ internal sealed class AtariDriveDebugProcessor : DebugProcessorBase, IAreaScoped
     /// </summary>
     /// <param name="host">The Atari.</param>
     /// <param name="drive">The drive.</param>
-    internal AtariDriveDebugProcessor(IDebugTarget host, IAtariDriveProcessor drive)
+    internal AtariDriveDebugProcessor(AtariDebugTarget host, IAtariDriveProcessor drive)
     {
         _host = host;
         _drive = drive;
@@ -195,7 +196,7 @@ internal sealed class AtariDriveDebugProcessor : DebugProcessorBase, IAreaScoped
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   One of the drive's cycles: the computer's until the drive has run its next one.
+    ///   One of the drive's cycles: the computer's, ANTIC's DMA cycles one at a time, until the drive has run its next.
     ///  </para>
     /// </remarks>
     public override bool StepCycle()
@@ -204,7 +205,7 @@ internal sealed class AtariDriveDebugProcessor : DebugProcessorBase, IAreaScoped
         _fetched = false;
         for (int count = 0; count < MaximumSteps && _drive.CycleCount == before; count++)
         {
-            _host.Processor.StepCycle();
+            if (!_host.RunDmaCycle()) { _host.StepCycle(); }
         }
 
         return _fetched;

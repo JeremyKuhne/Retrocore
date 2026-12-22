@@ -31,7 +31,7 @@ internal sealed partial class AtariDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Each drive's address space, named as its view's bank is, such as <c>drive1:$0180</c>.
+    ///   Each drive's address space, named as its view's bank is, such as <c>drive1:0x0180</c>.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<DebugMemoryBank> Banks => _banks ??= [.. DriveProcessors.Select(view => view.Bank)];

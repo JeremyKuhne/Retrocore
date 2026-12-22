@@ -22,7 +22,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class AtariDebugTarget
-    : MachineDebugTarget<Mos6502Stepper<AtariDebugTarget.Core>>
+    : MachineDebugTarget<Mos6502Stepper<AtariDebugTarget.Core>>, IDmaHeldProcessor
 {
     private const byte JsrOpcode = 0x20;
 
@@ -192,6 +192,9 @@ internal sealed partial class AtariDebugTarget
     ///  </para>
     /// </remarks>
     public override bool IsHeld => (_machine.Processor.Signals & ProcessorSignals.ReadyStall) != 0;
+
+    /// <inheritdoc/>
+    public bool RunDmaCycle() => _machine.RunDmaCycle();
 
     /// <inheritdoc/>
     public override ulong MachineTicks => (ulong)_machine.Bus.Cycles;

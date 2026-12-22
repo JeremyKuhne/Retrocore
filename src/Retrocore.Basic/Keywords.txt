@@ -1009,11 +1009,11 @@ POINT|1|POINT(x, y)|1 when the graphics block at x, y is on, else 0; P. is short
 # Atari BASIC: six-byte decimal reals, strings of any length that DIM sizes, names of any length, true as 1, and eight files (IOCBs) numbered 0 to 7: 0 is the screen editor, GRAPHICS uses 6, and LPRINT, LIST, LOAD, SAVE and ENTER use 7.
 REM|t|REM text|A remark: the rest of the line is ignored.
 DATA|t|DATA item [, item ...]|Holds constants for READ, apart by commas. Quotes are not special: they are read as part of a string.
-INPUT|t|INPUT [#file {, or ;}] v [, v ...]|Reads values typed at the keyboard, or a record from a file, into variables. It prints ? itself and takes no prompt; a string gets the rest of the line, commas and all.
+INPUT|t|INPUT [#file {, or ;}] v [, v ...]|Reads values typed at the keyboard, or a record from a file, into variables. From the keyboard it prints ? itself and takes no prompt; a string gets the rest of the line, commas and all.
 COLOR|t|COLOR n|Chooses what PLOT and DRAWTO draw with: a color number in a graphics mode, a character's code in a text mode.
 LIST|t|LIST ["device:name"] [, first [, last]] / LIST [first [, last]]|Lists the program, a line or a range of lines, on the screen or to a file or device ("P:" is the printer), as text that ENTER reads back.
 ENTER|t|ENTER "device:name"|Reads lines that LIST wrote, as if they were typed: they join the program in memory, replacing lines with the same numbers.
-LET|t|[LET] v = expression|Assigns a value; LET itself can be left out, unless the name starts with a reserved word.
+LET|t|[LET] v = expression|Assigns a value; LET itself can be left out, unless the name starts with a statement's name.
 IF|t|IF condition THEN line / IF condition THEN statements|Goes to the line, or runs the rest of the line, when the condition is not zero; otherwise goes on with the next line.
 FOR|t|FOR v = start TO end [STEP increment]|Starts a loop: sets v to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
 NEXT|t|NEXT v|Ends the FOR loop of the variable, which must be named: adds the step and loops back while the variable has not passed the end.
@@ -1050,9 +1050,9 @@ STOP|t|STOP|Stops the program with STOPPED AT LINE, leaving its files open and i
 POP|t|POP|Forgets the last GOSUB or FOR, so that a program can leave a subroutine or a loop by GOTO.
 GET|t|GET #file, v|Reads one byte from a file into a numeric variable: a key's code from "K:".
 PUT|t|PUT #file, value|Writes one byte to a file.
-GRAPHICS|t|GRAPHICS mode|Sets a screen mode and clears it, with a four-line text window except in mode 0 and modes 9-11. Adding 16 leaves the window out, and adding 32 keeps what the screen's memory holds.
+GRAPHICS|t|GRAPHICS mode|Sets a screen mode and clears it, with a four-line text window except in mode 0 and modes 9-11. Adding 16 leaves the window out, and in a mode other than 0 adding 32 keeps what the screen's memory holds.
 PLOT|t|PLOT x, y|Plots a point in COLOR's color, from the screen's top left corner, 0, 0.
-POSITION|t|POSITION x, y|Sets where the screen's next PRINT, PUT, GET or DRAWTO starts. The cursor is not seen to move until then.
+POSITION|t|POSITION x, y|Sets where the screen's next PRINT, PUT or GET starts. The cursor is not seen to move until then.
 DOS|t|DOS|Goes to the disk operating system's menu, or where BYE does when no DOS was booted.
 DRAWTO|t|DRAWTO x, y|Draws a line in COLOR's color from the last point to this one.
 SETCOLOR|t|SETCOLOR register, hue, luminance|Sets a color register: 0-3 are the playfields and 4 the background and border. The hue is 0-15 and the luminance 0-14, in even steps.
@@ -1066,7 +1066,7 @@ STEP|t|FOR v = start TO end STEP increment|Gives a FOR loop's increment, which m
 THEN|t|IF condition THEN line / IF condition THEN statements|Starts what IF runs when its condition holds; a line number alone goes there.
 NOT|t|NOT x|Logical not: 1 when x is 0, else 0.
 OR|t|a OR b|1 when either is not 0, else 0.
-AND|t|a AND b|1 when neither is 0, else 0.
+AND|t|a AND b|1 when neither is 0, else 0. The ROM compares only the exponents, so 1 AND 0.01 is 0.
 <=|t|a <= b|1 when a is at most b, else 0; strings compare by their characters' codes.
 <>|t|a <> b|1 when they differ, else 0; strings compare by their characters' codes.
 >=|t|a >= b|1 when a is at least b, else 0; strings compare by their characters' codes.
@@ -1095,7 +1095,7 @@ EXP|t|EXP(x)|e to the power x.
 LOG|t|LOG(x)|The natural logarithm of x.
 CLOG|t|CLOG(x)|The common logarithm of x, to base 10.
 SQR|t|SQR(x)|The square root of x.
-SGN|t|SGN(x)|-1, 0 or 1 for a negative number, 0 or a positive number.
+SGN|t|SGN(x)|1 when x is positive, -1 when it is negative and 0 when it is 0.
 ABS|t|ABS(x)|The absolute value of x.
 INT|t|INT(x)|The greatest whole number not above x, so INT(-3.5) is -4.
 PADDLE|t|PADDLE(n)|A paddle's position, 0-228, for paddles 0-7 (0-3 on the XL and XE).

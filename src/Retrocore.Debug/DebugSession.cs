@@ -2567,6 +2567,30 @@ internal sealed partial class DebugSession
                 return false;
             }
 
+            // While DMA has the bus, the processors beside this one run on: their boundaries are met a cycle at a time,
+            // as this one's step would run them all, and pass many.
+            if (Beside.Length != 0 && cpu is IDmaHeldProcessor held)
+            {
+                while (held.RunDmaCycle())
+                {
+                    if (_breakpoints.Count == 0) { BesideStops(check: false); }
+                    if (steppedBeside is not null
+                        && steppedBeside.Boundaries != steppedBoundaries
+                        && stepped is { IsInstructionBoundary: true })
+                    {
+                        _steppedFinished = true;
+                        return true;
+                    }
+
+                    if (_breakpoints.Count != 0 && !BesideStops(check: true))
+                    {
+                        _unchecked = cpu.IsInstructionBoundary;
+                        _besideUnchecked = true;
+                        return false;
+                    }
+                }
+            }
+
             // A processor beside this one, such as one of the Adam's 6801s, stops at its breakpoints wherever this one
             // is, as a beam break does; it reached them in the cycles stepped before.
             if (Beside.Length != 0 && !BesideStops(check: _breakpoints.Count != 0))

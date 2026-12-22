@@ -34,7 +34,11 @@ internal sealed class AnticViews(AtariBus bus)
 
     private static string Hex(ushort address) => $"${address:X4}";
 
-    private bool Displaying => _antic.Line is >= AtariTiming.FirstDisplayLine and < AtariTiming.VerticalBlankLine;
+    private bool InVerticalBlank =>
+        _antic.Line is < AtariTiming.FirstDisplayLine or >= AtariTiming.VerticalBlankLine;
+
+    // Whether this frame's list has started: ANTIC fetches its first instruction on the first display line's cycle 1.
+    private bool Displaying => !InVerticalBlank && (_antic.Line > AtariTiming.FirstDisplayLine || _antic.Cycle > 1);
 
     private ushort ListStart => Displaying ? _antic.FrameDisplayList : _antic.DisplayList;
 
@@ -43,7 +47,7 @@ internal sealed class AnticViews(AtariBus bus)
     /// </summary>
     /// <returns>The text.</returns>
     internal string Summary() =>
-        $"line {_antic.Line}, cycle {_antic.Cycle}{(Displaying ? "" : ", vertical blank")}"
+        $"line {_antic.Line}, cycle {_antic.Cycle}{(InVerticalBlank ? ", vertical blank" : "")}"
             + (_antic.HoldsCpu ? "; WSYNC holds the 6502" : "");
 
     /// <summary>
@@ -64,7 +68,7 @@ internal sealed class AnticViews(AtariBus bus)
             _ => "wide playfield"
         };
 
-        // Player DMA brings the missiles' with it.
+        // Player DMA brings the missiles with it.
         string players = (dma & 0x0C) switch
         {
             0 => "no players or missiles",

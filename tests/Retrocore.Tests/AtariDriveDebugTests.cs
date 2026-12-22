@@ -29,7 +29,7 @@ public sealed class AtariDriveDebugTests
         client.Request("initialize", []);
         client.Request("launch", Arguments(drive));
         string path = Path.GetFullPath(Path.Join(AtariSdkModules.SdkDirectory(directory: null), source));
-        int line = Array.IndexOf(File.ReadAllLines(path), "COMMAND_READ_SECTOR:") + 2;
+        int line = ReadSectorLine(path);
         line.Should().BeGreaterThan(1);
         JsonObject set = client.Request("setBreakpoints", new()
         {
@@ -67,6 +67,86 @@ public sealed class AtariDriveDebugTests
         frames[0].Int("line").Should().NotBe(line);
         frames[1].Int("line").Should().Be(line);
         Frames(client, 1)[0].String("instructionPointerReference").Should().NotStartWith("drive1:");
+    }
+
+    /// <summary>
+    ///  Stepping a drive's thread by instruction runs one at a time, though ANTIC's DMA for a line of text holds the 6502
+    ///  while the drive runs many: each stop is where the instruction at the last leads.
+    /// </summary>
+    /// <param name="drive">The launch's <c>diskDrive</c>.</param>
+    /// <param name="source">Its firmware's source.</param>
+    [TestMethod]
+    [DataRow("atari810", "Atari810.asm")]
+    [DataRow("atari1050", "Atari1050.asm")]
+    [Timeout(120000)]
+    public void StepsRunOneInstruction(string drive, string source)
+    {
+        using DapTestClient client = new();
+        int thread = StopReadingASector(client, drive, source);
+        uint from = Address(Frames(client, thread)[0]);
+        for (int step = 0; step < 600; step++)
+        {
+            byte[] code = Convert.FromBase64String(client.Request("readMemory", new()
+            {
+                ["memoryReference"] = $"drive1:0x{from:X4}",
+                ["count"] = 3
+            }).String("data") ?? "");
+
+            client.Request("stepIn", new() { ["threadId"] = thread, ["granularity"] = "instruction" });
+            client.Event("stopped").Int("threadId").Should().Be(thread);
+            uint to = Address(Frames(client, thread)[0]);
+            uint after = from + (uint)Length(code[0]);
+            uint word = (uint)(code[1] | (code[2] << 8));
+            uint[] leads = code[0] switch
+            {
+                // RTS goes anywhere.
+                0x20 or 0x4C => [word],
+                0x60 => [to],
+                _ when (code[0] & 0x1F) == 0x10 => [after, (uint)(after + (sbyte)code[1])],
+                _ => [after]
+            };
+
+            leads.Should().Contain(to, $"step {step} is ${code[0]:X2} at ${from:X4}");
+            from = to;
+        }
+    }
+
+    /// <summary>
+    ///  Running ANTIC's DMA cycles one at a time changes nothing of what the machine does, and in none of them does a
+    ///  drive reach more than one instruction.
+    /// </summary>
+    [TestMethod]
+    public void DmaCyclesRunOneAtATime()
+    {
+        using AtariDebugTarget whole = AtariDebugTarget.Launch(Arguments("atari1050"));
+        using AtariDebugTarget split = AtariDebugTarget.Launch(Arguments("atari1050"));
+        AtariDriveDebugProcessor view = split.DriveProcessors[0];
+        AtariDriveDebugProcessor other = whole.DriveProcessors[0];
+
+        // Until the OS has given up on the empty drive and shows it.
+        split.RunCycles(4_000_000);
+        whole.RunCycles(4_000_000);
+        int most = 0;
+        for (int step = 0; step < 100_000; step++)
+        {
+            int held = 0;
+            for (ulong before = view.Boundaries; split.RunDmaCycle(); before = view.Boundaries)
+            {
+                (view.Boundaries - before).Should().BeLessThanOrEqualTo(1);
+                held++;
+            }
+
+            most = Math.Max(most, held);
+            split.StepCycle();
+            whole.StepCycle();
+        }
+
+        most.Should().BeGreaterThan(40, "the screen is on");
+        split.MachineTicks.Should().Be(whole.MachineTicks);
+        split.Machine.Processor.Registers.Should().BeEquivalentTo(whole.Machine.Processor.Registers);
+        view.Boundaries.Should().Be(other.Boundaries);
+        view.ProgramCounter.Should().Be(other.ProgramCounter);
+        split.RenderVideo().SequenceEqual(whole.RenderVideo()).Should().BeTrue();
     }
 
     /// <summary>
@@ -121,6 +201,49 @@ public sealed class AtariDriveDebugTests
         ["stopOnEntry"] = true,
         ["speed"] = "max",
         ["sound"] = "off"
+    };
+
+    // Launches, and stops drive 1 at the start of its firmware's reading of the boot sector; gets its thread.
+    private static int StopReadingASector(DapTestClient client, string drive, string source)
+    {
+        client.Request("initialize", []);
+        client.Request("launch", Arguments(drive));
+        string path = Path.GetFullPath(Path.Join(AtariSdkModules.SdkDirectory(directory: null), source));
+        client.Request("setBreakpoints", new()
+        {
+            ["source"] = new JsonObject { ["path"] = path },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = ReadSectorLine(path) })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped");
+        client.Request("continue", new() { ["threadId"] = 1 });
+        int thread = client.Event("stopped").Int("threadId") ?? 0;
+        client.Request("setBreakpoints", new()
+        {
+            ["source"] = new JsonObject { ["path"] = path },
+            ["breakpoints"] = new JsonArray()
+        });
+
+        return thread;
+    }
+
+    private static int ReadSectorLine(string path) => Array.IndexOf(File.ReadAllLines(path), "COMMAND_READ_SECTOR:") + 2;
+
+    private static uint Address(JsonObject frame) =>
+        Convert.ToUInt32((frame.String("instructionPointerReference") ?? "")["drive1:0x".Length..], 16);
+
+    // The length of a documented 6502 instruction, by its opcode's low five bits.
+    private static int Length(byte opcode) => opcode switch
+    {
+        0x20 => 3,
+        0x00 or 0x40 or 0x60 => 1,
+        _ => (opcode & 0x1F) switch
+        {
+            0x08 or 0x0A or 0x18 or 0x1A => 1,
+            0x0C or 0x0D or 0x0E or 0x19 or 0x1C or 0x1D or 0x1E => 3,
+            _ => 2
+        }
     };
 
     private static JsonObject[] Frames(DapTestClient client, int thread)

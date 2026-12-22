@@ -3,9 +3,9 @@
 ; TI-99/4A console GROM 0: the title screen, the menu, the functions of floating point, and the cassette's routines
 ;
 ;; The first of the console's three GROMs, G$0000-$17FF, in GPL. The console ROM's interpreter starts it at <PowerUp>
-;; with a reset, and it has what every program can use: the table of entries at <Entries>, the character sets, the tones,
-;; the numbers' conversion to text, the functions of floating point and the devices CS1 and CS2. TI BASIC is in the
-;; other two.
+;; with a reset, and it has what every program can use: the table of entries at <MonitorEntries>, the character sets,
+;; the tones, the numbers' conversion to text, the functions of floating point and the devices CS1 and CS2. TI BASIC is
+;; in the other two.
 ;;
 ;; GPL addresses the CPU's memory from $8300, the scratchpad's start, and VDP RAM as `RAM(...)`. Most of the names of
 ;; the scratchpad's bytes are those of [the console ROM](Ti99Console.asm), whose <OpFormat> and others run this code.
@@ -15,7 +15,7 @@
 ;;
 ;; The functions of floating point take their argument and leave their result in <Fac>, with <FloatError> for an error,
 ;; and push numbers of eight bytes on the value stack in VDP RAM. They are computed with rational functions of
-;; polynomials, whose coefficients follow <Atn>, from the highest power, with $8000 at the end.
+;; polynomials, whose coefficients follow <TakeArctangent>, from the highest power, with $8000 at the end.
 ;;
 ;; The names are TI's where its documents give one (the GPL Programmer's Guide, and the Editor/Assembler manual,
 ;; section 16.2.2), as `Also:` lines, and otherwise our own, from what the code does.
@@ -85,9 +85,8 @@
 ; The scratchpad, from $8300.
 Scratchpad = $00
 
-;; Bytes which <PowerUp> uses for the CRU: a base, the number of bits, and the address of their values.
+;; What <PowerUp> gives I/O for the CRU: the address of a bit, in a word, then how many bits and where their values are.
 CruBase = $02
-CruCount = $04
 
 ;; Numbers for <ConvertNumber>, and other variables of the functions, whose first values <SaveVariables> keeps.
 DigitPointer = $10
@@ -97,7 +96,7 @@ PointCount = $15
 TextPointer = $16
 PointPointer = $17
 KeepsZeros = $18
-Quadrant = $16
+SineQuadrant = $16
 SavedNumber = $1A
 
 ;; The first two bytes of the cartridge's GROM.
@@ -127,7 +126,7 @@ MenuDigit = $58
 MenuKind = $5C
 MenuName = $6A
 
-;; The tone that <Entries::Accept> and <Entries::Reject> play.
+;; The tone that <MonitorEntries::Accept> and <MonitorEntries::Reject> play.
 ToneAddress = $58
 
 ; <CallDevice>'s place in a name, and its count of characters.
@@ -175,8 +174,8 @@ KeyCode = $75
 FloatSign = KeyCode
 
 ;; A number's power of ten, in a word.
-Exponent = $76
-ExponentLow = $77
+DecimalExponent = $76
+DecimalExponentLow = $77
 RandomByte = $78
 VdpTimer = $79
 
@@ -219,7 +218,6 @@ CpuMemory = $7D00
 
 ; VDP RAM.
 SCREEN_COLUMNS = 32
-SCREEN_SIZE = 24 * SCREEN_COLUMNS
 ColorTable = $0380
 
 ;; Where <SaveVariables> keeps 26 bytes, from <DigitPointer>.
@@ -275,7 +273,7 @@ LIST_SUBPROGRAMS = 10
 ;; The subprogram that shows the cassette's messages, by its name of one byte.
 TAPE_MESSAGE = 3
 
-; The cassette's messages, by their addresses' places in <Messages>.
+; The cassette's messages, by their addresses' places in <TapeMessages>.
 READING = 0
 DATA_ERROR = 2
 PRESS_STOP = 4
@@ -317,7 +315,7 @@ GromHeader:
 ;; Calls a device or a subprogram by the name in a PAB, from a card or a GROM: <CallDevice>.
 ;;
 ;; Also: DSR (TIGPL)
-.proc Entries
+.proc MonitorEntries
     BR CallDevice
 
     ;; Ends a device's or a subprogram's routine: <EndDevice>.
@@ -353,38 +351,38 @@ GromHeader:
 
     ;; Also: INT (TIEA81)
     GreatestInteger:
-    BR Int
+    BR TakeInteger
 
     Involution:
-    BR Power
+    BR RaiseToPower
 
     ;; Also: SQR (TIEA81)
     SquareRoot:
-    BR Sqr
+    BR TakeSquareRoot
 
     ;; Also: EXP (TIEA81)
     Exponential:
-    BR Exp
+    BR TakeExponential
 
     ;; Also: LOG (TIEA81)
     Logarithm:
-    BR Log
+    BR TakeLogarithm
 
     ;; Also: COS (TIEA81)
     Cosine:
-    BR Cos
+    BR TakeCosine
 
     ;; Also: SIN (TIEA81)
     Sine:
-    BR Sin
+    BR TakeSine
 
     ;; Also: TAN (TIEA81)
     Tangent:
-    BR Tan
+    BR TakeTangent
 
     ;; Also: ATN (TIEA81)
     Arctangent:
-    BR Atn
+    BR TakeArctangent
 
     ;; <PlayAcceptTone>.
     Accept:
@@ -497,8 +495,8 @@ CharacterSets:
     CLR RAM(0)
     MOVE $0FFF,RAM(0),RAM(1)
     MOVE 32,ROM(TitleColors),RAM(ColorTable)
-    MOVE 512,ROM(TitleSet),RAM($900)
-    MOVE 80,ROM(SignPatterns),RAM($808)
+    MOVE 512,ROM(TitleSet),RAM(Patterns+32*8)
+    MOVE 80,ROM(SignPatterns),RAM(Patterns+1*8)
 .endproc
 
 ;; The title screen.
@@ -554,7 +552,7 @@ CharacterSets:
     htex "READY-PRESS ANY KEY TO BEGIN"
     fend
     MOVE 17,ROM(CompanyName),RAM(9*SCREEN_COLUMNS+8)
-    MOVE 24,ROM(Copyright),RAM(22*SCREEN_COLUMNS+4)
+    MOVE 24,ROM(CopyrightText),RAM(22*SCREEN_COLUMNS+4)
     MOVE 13,ROM(ComputerName),RAM(11*SCREEN_COLUMNS+10)
 
     ; A cartridge can go on from here, at G$6010
@@ -980,7 +978,7 @@ BadTone:
     .byte 6, $BF, $DF, $FF, $80, $20, $90, 10
     .byte 1, $9F, 0
 
-Copyright:
+CopyrightText:
     .byte 10, "1981  "                      ; with the copyright sign
 
 CompanyName:
@@ -1223,7 +1221,7 @@ SignPatterns:
     BR FixedForm
 
     ; TI BASIC's form. An integer of up to ten digits is written whole
-    CHE 10,@ExponentLow
+    CHE 10,@DecimalExponentLow
     BS NotInteger
     ST @Fac,@DigitPointer
     ADD 12,@DigitPointer
@@ -1240,26 +1238,26 @@ SignPatterns:
     NotInteger:
     ; Up to ten digits, and fewer for a small number, whose zeros take their places
     ST 5,@DigitCount
-    CGT 9,@ExponentLow
+    CGT 9,@DecimalExponentLow
     BS Round
-    CGE -4,@ExponentLow
+    CGE -4,@DecimalExponentLow
     BR Round
     ST 9,@DigitCount
-    CGT -2,@ExponentLow
+    CGT -2,@DecimalExponentLow
     BS Round
     INC @DigitCount
-    ADD @ExponentLow,@DigitCount
+    ADD @DecimalExponentLow,@DigitCount
 
     Round:
     CALL RoundNumber
     ST $FF,@KeepsZeros
 
     ChooseForm:
-    CGT 9,@ExponentLow
+    CGT 9,@DecimalExponentLow
     BS WithExponent
-    CGT -6,@ExponentLow
+    CGT -6,@DecimalExponentLow
     BS PlainForm
-    CGE -10,@ExponentLow
+    CGE -10,@DecimalExponentLow
     BR WithExponent
 
     ; A small number is written without an exponent when its digits fit
@@ -1280,7 +1278,7 @@ SignPatterns:
     DEC @DigitCount
 
     LastDigit:
-    CGT @ExponentLow,@DigitCount
+    CGT @DecimalExponentLow,@DigitCount
     BS WithExponent
 
     PlainForm:
@@ -1301,19 +1299,19 @@ SignPatterns:
     CALL WriteDigits
     CALL DropZeros
     DST $452B,*TextPointer                  ; "E+"
-    CZ @Exponent
+    CZ @DecimalExponent
     BS TwoDigits
     DST $452D,*TextPointer                  ; "E-"
-    DABS @Exponent
+    DABS @DecimalExponent
 
     TwoDigits:
     INCT @TextPointer
     DST $2A2A,*TextPointer
-    CHE 100,@ExponentLow
+    CHE 100,@DecimalExponentLow
     BS ExponentWritten
-    DIV 10,@Exponent
-    DADD $3030,@Exponent
-    DST @Exponent,*TextPointer
+    DIV 10,@DecimalExponent
+    DADD $3030,@DecimalExponent
+    DST @DecimalExponent,*TextPointer
 
     ExponentWritten:
     INCT @TextPointer
@@ -1364,7 +1362,7 @@ SignPatterns:
 
     FixedForm:
     ; The fixed form
-    CGE @NameLength,@ExponentLow
+    CGE @NameLength,@DecimalExponentLow
     BS TooLong
     CALL CountDigits
     CGE $FF,@DigitCount
@@ -1376,7 +1374,7 @@ SignPatterns:
 
     RoundFixed:
     CALL RoundNumber
-    CGE @NameLength,@ExponentLow
+    CGE @NameLength,@DecimalExponentLow
     BS TooLong
     CALL CountDigits
     ADD 3,@DigitCount
@@ -1402,7 +1400,7 @@ SignPatterns:
     ST @NamePointer+1,@DigitCount
 
     AddPower:
-    ADD @ExponentLow,@DigitCount
+    ADD @DecimalExponentLow,@DigitCount
     RTN
 
     TooLong:
@@ -1435,9 +1433,9 @@ SignPatterns:
 
 ;; Rounds <Fac> to a number of decimal digits, and clears those after them.
 ;;
-;; In: DigitCount = the digits; Exponent = the power of ten.
+;; In: DigitCount = the digits; DecimalExponent = the power of ten.
 .proc RoundNumber
-    SUB @DigitCount,@ExponentLow
+    SUB @DigitCount,@DecimalExponentLow
     SUB @PowerOfTen,@DigitCount
     SRL @DigitCount,1
     INCT @DigitCount
@@ -1445,14 +1443,14 @@ SignPatterns:
     CGT 7,@DigitCount
     BS GetPower
     ST 49,@DigitPointer
-    CLOG 1,@ExponentLow
+    CLOG 1,@DecimalExponentLow
     BS AddHalf
     ST 4,@DigitPointer
 
     AddHalf:
     ST Fac,@PowerOfTen
     DCLR @FloatSign
-    ST @Fac,@ExponentLow
+    ST @Fac,@DecimalExponentLow
     ST @Fac,@KeepsZeros
     ADD @DigitCount,@PowerOfTen
     ADD @DigitPointer,*PowerOfTen
@@ -1485,17 +1483,18 @@ SignPatterns:
 ;; Finds the power of ten of a number's first digit.
 ;;
 ;; In: Fac = the number, positive.
-;; Out: Exponent = the power, in a word; PowerOfTen = 1 when the first of its digits in base 100 is 10 or more, else 0.
+;; Out: DecimalExponent = the power, in a word; PowerOfTen = 1 when the first of its digits in base 100 is 10 or more,
+;; else 0.
 .proc GetPower
     ; An exponent of 100, with $40 added
-    ST @Fac,@Exponent
-    SUB $40,@Exponent
-    SLL @Exponent,1
-    DSRA @Exponent,8
+    ST @Fac,@DecimalExponent
+    SUB $40,@DecimalExponent
+    SLL @DecimalExponent,1
+    DSRA @DecimalExponent,8
     CLR @PowerOfTen
     CGE 10,@Fac+1
     BR Done
-    INC @ExponentLow
+    INC @DecimalExponentLow
     INC @PowerOfTen
 
     Done:
@@ -1504,17 +1503,17 @@ SignPatterns:
 
 ;; Writes <Fac>'s digits with a decimal point and without an exponent, with zeros after the point for a small number.
 ;;
-;; In: DigitCount = how many digits; ExponentLow = the power of ten; PowerOfTen = <GetPower>'s.
+;; In: DigitCount = how many digits; DecimalExponentLow = the power of ten; PowerOfTen = <GetPower>'s.
 .proc WritePlain
-    SUB @PowerOfTen,@ExponentLow
-    ST @ExponentLow,@PointCount
+    SUB @PowerOfTen,@DecimalExponentLow
+    ST @DecimalExponentLow,@PointCount
     ADD 3,@PointCount
-    CGE 0,@ExponentLow
+    CGE 0,@DecimalExponentLow
     BS WriteDigits
 
     ; A fraction starts with the point and zeros
     ST -1,@DigitPointer
-    SUB @ExponentLow,@DigitPointer
+    SUB @DecimalExponentLow,@DigitPointer
     CALL WriteZeros
     CLR @PointCount
 .endproc
@@ -1613,7 +1612,7 @@ SignPatterns:
 ;;
 ;; In: Fac = the power; the number on the value stack.
 ;; Out: Fac = the result; FloatError = 1 for an overflow or 5 for a negative number to a power that isn't an integer.
-.proc Power
+.proc RaiseToPower
     CALL PopArgument
     DCZ @Fac
     BS ReturnOne
@@ -1622,7 +1621,7 @@ SignPatterns:
     DADD 8,@ValueStack
     CLR @FloatSign
     CALL PushNumber
-    CALL Int
+    CALL TakeInteger
     CLR @FloatSign
     CALL ExchangeNumber
     XML STACK_COMPARE
@@ -1695,9 +1694,9 @@ SignPatterns:
     ST @FloatSign,RAM(PowersLeft+1)
     CALL ExchangeNumber
     DABS @Fac
-    CALL Log
+    CALL TakeLogarithm
     XML STACK_MULTIPLY
-    CALL Exp
+    CALL TakeExponential
     CGE 0,RAM(PowersLeft+1)
     BS SignSet
     DNEG @Fac
@@ -1712,7 +1711,7 @@ SignPatterns:
     RTN
 
     ReturnOne:
-    MOVE 8,ROM(One),@Fac
+    MOVE 8,ROM(FloatOne),@Fac
     RTN
 
     Overflow:
@@ -1730,7 +1729,7 @@ SignPatterns:
 ;; The square root of <Fac>, by a rational function and three steps of Newton's method.
 ;;
 ;; Out: FloatError = 4 for a negative number.
-.proc Sqr
+.proc TakeSquareRoot
     CALL SaveVariables
     XML GET_STATUS
     BS ConvertNumber::RestoreVariables
@@ -1759,12 +1758,12 @@ SignPatterns:
     CALL PushNumber
     XML FLOAT_DIVIDE
     XML STACK_ADD
-    MOVE 8,ROM(Half),@Arg
+    MOVE 8,ROM(FloatHalf),@Arg
     XML FLOAT_MULTIPLY
     DEC @DigitCount
     BR NextStep
     DADD -8,@ValueStack
-    BR Exp::ScaleResult
+    BR TakeExponential::ScaleResult
 
     NegativeRoot:
     ST 4,@FloatError
@@ -1774,12 +1773,12 @@ SignPatterns:
 ;; The exponential of <Fac>, as ten to the power of the argument divided by the logarithm of 10.
 ;;
 ;; Out: FloatError = 1 for an overflow.
-.proc Exp
+.proc TakeExponential
     CALL SaveVariables
     MOVE 8,ROM(LogOfE),@Arg
     XML FLOAT_MULTIPLY
     CALL PushNumber
-    CALL Int
+    CALL TakeInteger
     MOVE 8,ROM(LargestPower),@Arg
     XML FLOAT_COMPARE
     BS InRange
@@ -1793,7 +1792,7 @@ SignPatterns:
     OutOfRange:
     ; An overflow, or 0 for a negative argument
     DADD -8,@ValueStack
-    DST @Fac,@Exponent
+    DST @Fac,@DecimalExponent
     CLR @FloatSign
     XML CHECK_RANGE
     B ConvertNumber::RestoreVariables
@@ -1806,7 +1805,7 @@ SignPatterns:
     CALL PopNumber
     DSLL @PowerOfTen,1
     XML STACK_SUBTRACT
-    MOVE 8,ROM(Half),@Arg
+    MOVE 8,ROM(FloatHalf),@Arg
     XML FLOAT_COMPARE
     GT
     BS BelowHalf
@@ -1841,7 +1840,7 @@ SignPatterns:
     XML FLOAT_MULTIPLY
 
     WholePower:
-    MOVE 8,ROM(One),@Arg
+    MOVE 8,ROM(FloatOne),@Arg
     CLOG 2,@PointCount
     BS SetExponent
     ST 10,@Arg+1
@@ -1856,7 +1855,7 @@ SignPatterns:
 ;; The natural logarithm of <Fac>.
 ;;
 ;; Out: FloatError = 6 for a number that isn't positive.
-.proc Log
+.proc TakeLogarithm
     XML GET_STATUS
     BS NotPositive
     GT
@@ -1867,17 +1866,17 @@ SignPatterns:
     BR GetFraction
 
     ; The first digit in base 100 becomes 10 or more
-    MOVE 8,ROM(One),@Arg
+    MOVE 8,ROM(FloatOne),@Arg
     ST 10,@Arg+1
     XML FLOAT_MULTIPLY
     CALL GetPower
-    DDEC @Exponent
+    DDEC @DecimalExponent
 
     GetFraction:
     ; The number is from .1 to 1, times the square root of 10
-    DINC @Exponent
+    DINC @DecimalExponent
     ST $3F,@Fac
-    DST @Exponent,RAM(FloatVariable)
+    DST @DecimalExponent,RAM(FloatVariable)
     MOVE 8,ROM(RootOfTen),@Arg
     XML FLOAT_MULTIPLY
     CALL MinusOneOverPlusOne
@@ -1906,7 +1905,7 @@ SignPatterns:
     DNEG @Arg
 
     AddPower:
-    MOVE 8,ROM(Half),@Fac
+    MOVE 8,ROM(FloatHalf),@Fac
     XML FLOAT_SUBTRACT
     MOVE 8,ROM(LnOfTen),@Arg
     XML FLOAT_MULTIPLY
@@ -1925,7 +1924,7 @@ SignPatterns:
 .endproc
 
 ;; The cosine of <Fac>: the sine of the argument with half of pi added.
-.proc Cos
+.proc TakeCosine
     MOVE 8,ROM(HalfPi),@Arg
     XML FLOAT_ADD
 .endproc
@@ -1933,7 +1932,7 @@ SignPatterns:
 ;; The sine of <Fac>.
 ;;
 ;; Out: FloatError = 7 for an argument too large to have a quadrant.
-.proc Sin
+.proc TakeSine
     CALL SaveVariables
     MOVE 8,ROM(TwoOverPi),@Arg
     XML FLOAT_MULTIPLY
@@ -1947,47 +1946,47 @@ SignPatterns:
     GetQuadrant:
     ; The integer of the argument divided by half of pi, whose last digit in base 100 gives the quadrant
     CALL PushNumber
-    CALL Int
-    CLR @Quadrant
+    CALL TakeInteger
+    CLR @SineQuadrant
     DCZ @Fac
     BS QuadrantFound
-    ST @Fac,@ExponentLow
-    SUB $46,@ExponentLow
-    CGT 0,@ExponentLow
+    ST @Fac,@DecimalExponentLow
+    SUB $46,@DecimalExponentLow
+    CGT 0,@DecimalExponentLow
     BS LastTwoBits
-    ADD Fac+1+6,@ExponentLow
-    ST *ExponentLow,@Quadrant
+    ADD Fac+1+6,@DecimalExponentLow
+    ST *DecimalExponentLow,@SineQuadrant
 
     LastTwoBits:
-    AND 3,@Quadrant
+    AND 3,@SineQuadrant
 
     QuadrantFound:
     XML STACK_SUBTRACT
-    CLOG 1,@Quadrant
+    CLOG 1,@SineQuadrant
     BS EvenQuadrant
-    MOVE 8,ROM(One),@Arg
+    MOVE 8,ROM(FloatOne),@Arg
     XML FLOAT_SUBTRACT
 
     EvenQuadrant:
-    SRL @Quadrant,1
-    CZ @Quadrant
+    SRL @SineQuadrant,1
+    CZ @SineQuadrant
     BS FirstHalf
     INV RAM(FloatVariable)
 
     FirstHalf:
     DST SinCoefficients,@DigitCount
     CALL EvaluateOdd
-    BR Atn::SetSign
+    BR TakeArctangent::SetSign
 .endproc
 
 ;; The tangent of <Fac>: its sine divided by its cosine.
 ;;
-;; Out: FloatError = 7 as for <Sin>, or 1 when the cosine is 0.
-.proc Tan
+;; Out: FloatError = 7 as for <TakeSine>, or 1 when the cosine is 0.
+.proc TakeTangent
     CALL PushNumber
-    CALL Sin
+    CALL TakeSine
     CALL ExchangeNumber
-    CALL Cos
+    CALL TakeCosine
     CALL PopArgument
     CEQ 7,@FloatError
     BS Done
@@ -2005,7 +2004,7 @@ SignPatterns:
 .endproc
 
 ;; The arctangent of <Fac>.
-.proc Atn
+.proc TakeArctangent
     CALL SaveVariables
     ST @Fac,RAM(FloatVariable)
     DABS @Fac
@@ -2025,7 +2024,7 @@ SignPatterns:
     BS MiddleRange
 
     ; Else -1 / x, and half of pi to add
-    MOVE 8,ROM(One),@Arg
+    MOVE 8,ROM(FloatOne),@Arg
     DST $BFFF,@Arg
     XML FLOAT_DIVIDE
     DST HalfPi,@TextPointer
@@ -2054,7 +2053,7 @@ SignPatterns:
 LargestPower:
     .byte $41, $01, $1B, $00, $00, $00, $00, $00
 
-Half:
+FloatHalf:
     .byte $3F, 50
 
 ZeroDigits:
@@ -2091,7 +2090,7 @@ SqrNumerator:
     .byte $3E, $3A, $51, $14, $00, $00, $00, $00
     .dbyt $8000
 
-One:
+FloatOne:
 
 SqrDenominator:
     .byte $40, $01, $00, $00, $00, $00, $00, $00
@@ -2157,7 +2156,7 @@ AtnCoefficients:
     CALL SubtractHalf
     CALL SubtractHalf
     CALL ExchangeNumber
-    MOVE 8,ROM(One),@Arg
+    MOVE 8,ROM(FloatOne),@Arg
     XML FLOAT_ADD
     XML STACK_DIVIDE
     RTN
@@ -2165,7 +2164,7 @@ AtnCoefficients:
 
 ;; Takes a half from <Fac>.
 .proc SubtractHalf
-    MOVE 8,ROM(Half),@Arg
+    MOVE 8,ROM(FloatHalf),@Arg
     DNEG @Arg
     XML FLOAT_ADD
     RTN
@@ -2233,18 +2232,18 @@ AtnCoefficients:
 ;; The greatest integer that isn't greater than <Fac>.
 ;;
 ;; Out: Fac = the integer; FloatError = 0; FloatSign = the number's first byte.
-.proc Int
+.proc TakeInteger
     ST @Fac,@FloatSign
     DABS @Fac
-    ST @Fac,@ExponentLow
-    CLR @Exponent
-    CGE $40,@ExponentLow
+    ST @Fac,@DecimalExponentLow
+    CLR @DecimalExponent
+    CGE $40,@DecimalExponentLow
     BR Fraction
 
     ; Digits in base 100 after the point become 0
-    CGT $45,@ExponentLow
+    CGT $45,@DecimalExponentLow
     BS RestoreSign
-    ST @ExponentLow,@NameLength
+    ST @DecimalExponentLow,@NameLength
     SUB $46,@NameLength
     ST @NameLength,@FloatError
     CLR @NamePointer
@@ -2396,7 +2395,7 @@ MessageItem:
     ST @StackAtStart,@SubroutineStack
 
     End:
-    CALL Entries::Return
+    CALL MonitorEntries::Return
 
     ;; Ends with error 6, a file error, after the recorder's STOP key.
     FileError:
@@ -2603,7 +2602,7 @@ MessageItem:
     DST 1,@FloatError
     ST LIST_SUBPROGRAMS,@DsrListOffset
     DCLR @SearchPlace
-    CALL Entries::CallGromDevice
+    CALL MonitorEntries::CallGromDevice
 
     ; The unit's name, at the row's end
     CZ @KeyCode
@@ -2643,7 +2642,7 @@ MessageItem:
     DST @TapeBytes,@TapeLength
 
     Beep:
-    B Entries::Accept
+    B MonitorEntries::Accept
 .endproc
 
 ;; Scrolls the screen up a row.
@@ -2720,7 +2719,7 @@ MessageItem:
 ;; added to each character.
 ;; Out: KeyCode = 0 for a message with nothing after it, <THEN_ENTER> or <THEN_NOTHING>.
 .proc ShowTapeMessage
-    MOVE 2,ROM(Messages(MessageNumber)),@MessageAddress
+    MOVE 2,ROM(TapeMessages(MessageNumber)),@MessageAddress
     MOVE 2,ROM(0(MessageAddress)),@MessageNumber
     ST @MessageNumber+1,@KeyCode
     DSRL @MessageNumber,8
@@ -2732,11 +2731,11 @@ MessageItem:
     DINC @MessagePlace
     DCGE @MessageNumber,@MessagePlace
     BR NextCharacter
-    CALL Entries::Return
+    CALL MonitorEntries::Return
 .endproc
 
 ;; The cassette's messages, each with its length and what follows it. A message's number is its address' place here.
-Messages:
+TapeMessages:
     .dbyt ReadingText
     .dbyt DataErrorText
     .dbyt PressStopText
@@ -2813,7 +2812,7 @@ JoystickCodes:
     .byte $00, $00, $00, $04, $00, $FC, $00, $00
 
 ;; The keys' codes, by the keyboard's columns, from the one of =, SPACE and ENTER.
-Keys:
+PlainKeys:
     .byte $FF, $FF, $FF, $FF, $FF, $0D, $20, $3D
     .byte $78, $77, $73, $32, $39, $6F, $6C, $2E
     .byte $63, $65, $64, $33, $38, $69, $6B, $2C

@@ -67,6 +67,8 @@ public sealed class DesktopOpenFileTests
     [DataRow("game.d71", 349_696, "c128")]
     [DataRow("game.dsk", 143_360, "apple2-iie-enhanced")]
     [DataRow("game.po", 819_200, "apple2-iie-enhanced")]
+    [DataRow("game.2mg", 819_264, "apple2-iie-enhanced")]
+    [DataRow("game.hdv", 33_553_920, "apple2-iie-enhanced")]
     [DataRow("game.dsk", 337_568, "altair")]
     [DataRow("game.atr", 92_176, "atari800xl")]
     [DataRow("game.ssd", 102_400, "bbcb")]
@@ -87,13 +89,19 @@ public sealed class DesktopOpenFileTests
     [DataRow(0x0801, "c64")]
     [DataRow(0xC000, "c64")]
     [DataRow(0x1201, "vic20")]
+    [DataRow(0x1001, "vic20")]
     [DataRow(0x1C01, "c128")]
     [DataRow(0x0401, "pet4032")]
     public void ACommodoreDiskGoesByWhereItLoads(int address, string machine)
     {
         CbmDosDisk disk = CbmDosDisk.Format("GAME", "GA");
         disk.AddProgram("GAME", [(byte)address, (byte)(address >> 8), 0, 0]);
-        (StartFile.Best(Write("where.d64", disk.ToD64()))?.Machine.Id).Should().Be(machine);
+        string path = Write("where.d64", disk.ToD64());
+        StartFileChoice best = StartFile.Best(path) ?? throw new AssertFailedException("No machine.");
+        best.Machine.Id.Should().Be(machine);
+
+        // $1201 is where a VIC-20's BASIC starts with 8 KB or more added.
+        ((string?)StartFile.Configuration(best, path)["ramExpansion"]).Should().Be(address == 0x1201 ? "8k" : null);
     }
 
     /// <summary>
@@ -120,6 +128,24 @@ public sealed class DesktopOpenFileTests
         StartFile.Refusal("game.zip").Should().Contain("Extract it");
         StartFile.Refusal("letter.docx").Should().Contain(".docx");
         StartFile.Refusal("game").Should().Contain("no extension");
+    }
+
+    /// <summary>
+    ///  A Lisa's ProFile image that is not there is left to the launch, which makes it.
+    /// </summary>
+    [TestMethod]
+    public void ANewProFileIsNotGone()
+    {
+        JsonObject lisa = new()
+        {
+            ["machine"] = "lisa",
+            ["profile"] = Path.Join(s_root, "new.image"),
+            ["profileSize"] = "5MB",
+        };
+
+        List<string> problems = [];
+        MachineCatalog.WithoutGoneMedia(lisa, problems).Should().BeSameAs(lisa);
+        problems.Should().BeEmpty();
     }
 
     /// <summary>

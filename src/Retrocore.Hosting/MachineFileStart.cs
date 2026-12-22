@@ -172,6 +172,12 @@ internal sealed record MachineFileStart(
     private JsonObject? _expectedState = File.State;
 
     /// <summary>
+    ///  Takes the file's state as this launch has it, after the machine's own session changed it in the file itself.
+    /// </summary>
+    /// <param name="state">The state now in the file.</param>
+    internal void Expect(JsonObject? state) => _expectedState = state;
+
+    /// <summary>
     ///  Gets whether an image in a library the machine was launched with was written since the file last kept its
     ///  hash, as by a save, so the file is to keep its new hash though the machine's configuration is the same.
     /// </summary>

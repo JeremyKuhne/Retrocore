@@ -561,6 +561,65 @@ public sealed class DesktopMachineFileTests
     }
 
     /// <summary>
+    ///  A disk the machine's file names with a variable, or relative to nothing in its folder, is brought along too.
+    /// </summary>
+    [TestMethod]
+    public void ADiskNamedWithAVariableIsBrought()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string home = user.Places.Folders.UserProfile;
+        Directory.CreateDirectory(home);
+        string woz = Path.Join(home, $"variable-{Guid.NewGuid():N}.woz");
+        File.Move(Woz("variable.woz"), woz);
+        string path;
+        using (MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, woz)))
+        {
+            Quiet(session);
+            path = session.SaveAsMachine(session.MachineFile ?? throw new InvalidOperationException("No machine file."), "Variable");
+        }
+
+        string named = File.ReadAllText(path).Replace(woz.Replace("\\", "\\\\"), "${userHome}/" + Path.GetFileName(woz), StringComparison.OrdinalIgnoreCase);
+        named.Should().Contain("${userHome}");
+        File.WriteAllText(path, named);
+        using (MachineSession session = Open(user, path))
+        {
+            session.OutsideMedia().Should().Equal(woz);
+            session.BringMedia().Should().BeEmpty();
+            Media(State(session)).Label.Should().StartWith(Path.GetDirectoryName(path));
+        }
+
+        File.ReadAllText(path).Should().NotContain("${userHome}");
+    }
+
+    /// <summary>
+    ///  When an image cannot be copied, the machine is as it was, and copying again brings them all.
+    /// </summary>
+    [TestMethod]
+    public void AFailedCopyLeavesTheMachine()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string first = Woz("first.woz");
+        string second = Woz("second.woz");
+        using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, first));
+        Quiet(session);
+        string path = session.SaveAsMachine(session.MachineFile ?? throw new InvalidOperationException("No machine file."), "Partly");
+        string other = session.Host.DeviceStates().First(device => device.Kind == State(session).Kind && device.Id != Drive).Id;
+        session.Device(other, "insert", new JsonObject { ["path"] = second });
+        using (new FileStream(second, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            session.Invoking(each => each.BringMedia()).Should().Throw<IOException>();
+        }
+
+        string copies = Path.Join(Path.GetDirectoryName(path), "Disks");
+        Media(State(session)).Label.Should().Be(first);
+        session.OutsideMedia().Should().BeEquivalentTo(first, second);
+        Directory.GetFiles(copies).Should().BeEmpty();
+        session.BringMedia().Should().BeEmpty();
+        session.OutsideMedia().Should().BeEmpty();
+        Directory.GetFiles(copies).Should().HaveCount(2);
+    }
+
+    /// <summary>
     ///  A machine whose disk was moved says which is missing, and Locate puts it back in its drive and in the machine's
     ///  file, so the machine finds it the next time.
     /// </summary>
@@ -600,6 +659,13 @@ public sealed class DesktopMachineFileTests
             session.Problems.Should().NotContain(problem => problem.Contains(woz, StringComparison.OrdinalIgnoreCase));
             Media(State(session)).Label.Should().Be(moved);
             session.Invoking(each => each.Locate(missing, moved)).Should().Throw<InvalidOperationException>("it is not missing now");
+
+            // Taken out, it is not missing; and the file still takes the machine's changes.
+            session.Device(Drive, "eject", []);
+            State(session).Media.Should().BeNull();
+            session.Missing().Should().BeEmpty();
+            session.Device(Drive, "insert", new JsonObject { ["path"] = moved });
+            session.TakeOutputNotes().Should().BeEmpty();
         }
 
         using MachineSession again = Open(user, path);

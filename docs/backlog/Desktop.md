@@ -339,7 +339,8 @@ were beside it are found with it.
 asks to save it first, and saving one there that a drive holds says that the drive still has it as it was, with **Read
 It Again**.
 
-**Sound, 2026-12-22.** Display and Sound's **Sound** and the machine's Sound setting are one, kept in the machine's file.
+**Sound, 2026-12-22.** Display and Sound's **Sound** and the machine's Sound setting are one, kept in the machine's file;
+a machine without that setting, such as the Altair, keeps its sound while the app is open.
 A Mockingboard added while the sound is on is heard at once.
 
 **Starting a machine with media, built 2026-12-05.** Start Machine asks, after the machine, what to start it with, as

@@ -53,8 +53,7 @@ internal static class StartFile
     {
         IReadOnlyList<StartFileChoice> choices = Choices(path);
         if (choices.Count <= 1) { return choices.FirstOrDefault(); }
-        byte[] image = new FileInfo(path).Length <= Longest ? File.ReadAllBytes(path) : [];
-        string? machine = MachineFor(Extension(path), image);
+        string? machine = MachineFor(Extension(path), Contents(path));
 
         // A program is a tape's before it is a cartridge's, which only its address could tell.
         return choices.Where(choice => choice.Machine.Id == machine)
@@ -89,10 +88,12 @@ internal static class StartFile
     /// <param name="choice">The machine, and what the file is to it.</param>
     /// <param name="path">The file.</param>
     /// <returns>The configuration.</returns>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     /// <remarks>
     ///  <para>
     ///   An Atari starts a disk or a program without BASIC, as holding OPTION does, since a game that boots needs its
-    ///   memory; the machine's BASIC setting puts it back.
+    ///   memory; the machine's BASIC setting puts it back. A VIC-20 gets the memory its first program loads into.
     ///  </para>
     /// </remarks>
     internal static JsonObject Configuration(StartFileChoice choice, string path)
@@ -101,6 +102,15 @@ internal static class StartFile
         if (choice.Machine.Configuration["machine"] == "atari800" && choice.Kind is StartKind.Disk or StartKind.Executable)
         {
             configuration["basicCartridge"] = "none";
+        }
+
+        // With 8 KB or more added, a VIC-20's BASIC starts at $1201 instead of $1001.
+        if (choice.Machine.Id == "vic20"
+            && choice.Kind is StartKind.Disk or StartKind.Tape
+            && Extension(path) is "d64" or "g64" or "prg"
+            && FirstAddress(Extension(path), Contents(path)) == 0x1201)
+        {
+            configuration["ramExpansion"] = "8k";
         }
 
         return configuration;
@@ -120,6 +130,8 @@ internal static class StartFile
         ("c64" or "c128" or "vic20" or "pet", StartKind.Tape) => "LOAD",
         _ => null,
     };
+
+    private static byte[] Contents(string path) => new FileInfo(path).Length <= Longest ? File.ReadAllBytes(path) : [];
 
     private static string Extension(string path) => Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
 
@@ -141,12 +153,12 @@ internal static class StartFile
                 return "vic20";
             case "d13":
                 return "apple2-iie-enhanced";
-            case "woz":
+            case "woz" when image is { Length: > 21 } && image[21] == 2:
                 // The INFO chunk's disk type, its second byte: 1 for 5.25 inches, 2 for 3.5 (the WOZ specification).
-                return image is { Length: > 21 } && image[21] == 2 ? "apple2gs" : "apple2-iie-enhanced";
+                return "apple2gs";
             case "2mg" or "hdv":
-                // ProDOS's larger disks start an Apple IIe from slot 7. A IIgs, which GS/OS needs, has no ROMs but dumps
-                // (docs/AppleIIgs.md), so it is left to Use Another Machine.
+                // ProDOS's larger disks start an Apple IIe from slot 7. An Apple IIgs, which GS/OS needs, has no ROMs but dumps
+                // (docs/AppleIIgs.md), so that is left to Use Another Machine.
                 return "apple2-iie-enhanced";
             case "jv1":
                 return "trs80-model1-level2";
@@ -191,7 +203,7 @@ internal static class StartFile
             _ => (extension, image.Length) switch
             {
                 // A game's disk often has no file system, but only Apple's 5.25-inch disks are this size.
-                ("po", _) or ("dsk" or "do", AppleFloppy) => "apple2-iie-enhanced",
+                ("po" or "woz", _) or ("dsk" or "do", AppleFloppy) => "apple2-iie-enhanced",
                 ("dsk", 337_568 or 337_664) => "altair",
                 _ => null,
             },
@@ -201,11 +213,7 @@ internal static class StartFile
     // Where the first program loads: BASIC's start on each Commodore, else a 64's, which has most of the software.
     private static string Commodore(string extension, byte[] image)
     {
-        long? address = extension == "prg"
-            ? image is [byte low, byte high, ..] ? low | (high << 8) : null
-            : Volumes(extension, image).SelectMany(volume => volume.List()).FirstOrDefault(file => file.Address is not null)?.Address;
-
-        return address switch
+        return FirstAddress(extension, image) switch
         {
             0x0401 => extension == "g64" || extension == "d64" ? "pet4032" : "pet2001-basic2",
             0x1001 or 0x1201 => "vic20",
@@ -213,6 +221,11 @@ internal static class StartFile
             _ => "c64",
         };
     }
+
+    // Where a program, or the first on a disk, loads, or null when the file does not say.
+    private static long? FirstAddress(string extension, byte[] image) => extension == "prg"
+        ? image is [byte low, byte high, ..] ? low | (high << 8) : null
+        : Volumes(extension, image).SelectMany(volume => volume.List()).FirstOrDefault(file => file.Address is not null)?.Address;
 
     // A damaged image is refused by the machine it is put in, which says why.
     private static IReadOnlyList<IMediaVolume> Volumes(string extension, byte[] image)

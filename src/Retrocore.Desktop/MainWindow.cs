@@ -253,8 +253,8 @@ internal sealed class MainWindow : Window
             RoutingStrategies.Tunnel);
 
         // The screen's context menu pastes, as the panel's does.
-        _screen.ContextMenu = ViewTree.Menu([[new TreeAction(Icon: null, "Paste", () => _ = _screen.PasteAsync())]]);
-        _screen.PasteRequested += (_, _) => _ = _screen.PasteAsync();
+        _screen.ContextMenu = ViewTree.Menu([[new TreeAction(Icon: null, "Paste", Paste)]]);
+        _screen.PasteRequested += (_, _) => Paste();
         _screen.KeysChanged += (_, _) => PaintKeys();
 
         // A click in the screen collapses the side pane, so the whole picture is the machine's.
@@ -938,7 +938,18 @@ internal sealed class MainWindow : Window
     private FlatButton KeyItem(string label, string tip, Action press) => StatusItem(new TextBlock
     {
         Text = label
-    }, tip, press);
+    }, tip, () =>
+    {
+        _machinePane.StopTyping();
+        press();
+    });
+
+    // Pasting takes over from a load command being typed, as typing does.
+    private void Paste()
+    {
+        _machinePane.StopTyping();
+        _ = _screen.PasteAsync();
+    }
 
     // The display a machine with more than one shows, as the 128's monitor switch picks it.
     private static string ShownLabel(MachineHost host) => $"Display: {host.Displays[host.ShownDisplay]}";

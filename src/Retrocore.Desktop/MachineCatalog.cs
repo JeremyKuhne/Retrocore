@@ -603,7 +603,7 @@ internal static class MachineCatalog
             Options(("machine", "ti99-4a")), [s_ti99Expansion, s_ti99DiskController, s_ti99Rs232, s_ti99Speech, s_ti99Sound]),
     ];
 
-    private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
+    private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13", "2mg", "hdv"];
     private static readonly string[] s_iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz"];
     private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd", "td0", "a2r"];
     private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "a2r"];
@@ -972,7 +972,7 @@ internal static class MachineCatalog
         JsonObject without = OffMachine.WithoutGoneImages(configuration, gone, []);
 
         // What that keeps, an executable, or a disk image for a card the launch names itself, goes too.
-        foreach (string option in LaunchMedia.StartOptions.Where(option => GonePath(without[option], option == "tpdd") is not null))
+        foreach (string option in s_goneOptions.Where(option => GonePath(without[option], option == "tpdd") is not null))
         {
             if (ReferenceEquals(without, configuration)) { without = (JsonObject)configuration.DeepClone(); }
             without.Remove(option);
@@ -984,11 +984,14 @@ internal static class MachineCatalog
         return without;
     }
 
+    // A Lisa's ProFile is not one of them: a launch makes one that is not there (docs/Lisa.md), or refuses it.
+    private static readonly string[] s_goneOptions = [.. LaunchMedia.StartOptions.Where(option => option != "profile")];
+
     // The full paths of the start files a configuration names that are not there.
     private static List<string> GoneMedia(JsonObject configuration)
     {
         List<string> gone = [];
-        foreach (string option in LaunchMedia.StartOptions)
+        foreach (string option in s_goneOptions)
         {
             if (GonePath(configuration[option], option == "tpdd") is { } path) { gone.Add(path); }
         }

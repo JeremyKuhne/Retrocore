@@ -63,6 +63,12 @@ internal sealed partial class MachinePane
             return;
         }
 
+        if (!File.Exists(path))
+        {
+            _window.Notify($"There is no file {path}.");
+            return;
+        }
+
         if (StartFile.Refusal(path) is { } refusal)
         {
             _window.Notify(refusal);
@@ -184,9 +190,9 @@ internal sealed partial class MachinePane
         }
 
         object now = MachineCatalog.Value(video, _session.Configuration);
-        return video.Values.FirstOrDefault(value => Equals(value.Value, now)) is { } is_
+        return video.Values.FirstOrDefault(value => Equals(value.Value, now)) is { } current
             && video.Values.FirstOrDefault(value => !Equals(value.Value, now)) is { } other
-                ? (video, is_, other)
+                ? (video, current, other)
                 : null;
     }
 
@@ -209,7 +215,6 @@ internal sealed partial class MachinePane
 
         if (!started) { return; }
         MachineHost host = _session.Host;
-        _window.UseJoystick();
         _window.ShowScreen();
         if (_opened is not { Command: { } command } opened
             || !DesktopMachines.PathComparer.Equals(_session.MachineFile, opened.Machine))
@@ -244,6 +249,12 @@ internal sealed partial class MachinePane
         }
 
         if (!await SavedForMachine(path)) { return; }
+        if (!ReferenceEquals(host, _session.Host))
+        {
+            _window.Notify($"The machine changed while you were asked, so {Path.GetFileName(path)} was not put in.", "warning");
+            return;
+        }
+
         await Send(args => _session.Device(drive.Id, "insert", args), new JsonObject { ["path"] = path });
         if (ReferenceEquals(host, _session.Host) && DrivesWith(host, path).Any())
         {

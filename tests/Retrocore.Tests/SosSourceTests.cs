@@ -10,13 +10,14 @@ using System.Security.Cryptography;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's SOS sources: the SOS 1.3 and 1.1 kernels, <c>Sos/SosKernel.asm</c>.
+///  Verifies the SDK's SOS sources: the SOS 1.3, 1.1 and 1.0 kernels, <c>Sos/SosKernel.asm</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A digest pins the build, so no disk is needed. With Apple's Business BASIC 1.23 and System Demo disks
-///   (in <c>RETROCORE_APPLE3_DISKS</c> or <c>%USERPROFILE%\Retrocore\apple3-disks</c>), the builds also compare byte
-///   for byte with their <c>SOS.KERNEL</c>, which names the first difference.
+///   A digest pins the build, so no disk is needed. With Apple's Business BASIC 1.23 and 1.1, System Demo
+///   and SOS 1.0 System Utilities disks (in <c>RETROCORE_APPLE3_DISKS</c> or
+///   <c>%USERPROFILE%\Retrocore\apple3-disks</c>), the builds also compare byte for byte with their
+///   <c>SOS.KERNEL</c>, which names the first difference.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -25,12 +26,13 @@ public sealed class SosSourceTests
     // The file loads at $1E00, and the source places it at $2000, where Apple's build did.
     private const int KernelOrigin = 0x2000;
     private const int KernelSize = 22016;
+    private const int Kernel10Size = 18944;
 
     /// <summary>
     ///  The kernel assembles without diagnostics to SOS.KERNEL's 22,016 bytes: SOS 1.3's, the same file on the
     ///  Business BASIC 1.23 and System Utilities disks, and with <c>VERSION = 110</c> SOS 1.1's of 1 February 1982, on
     ///  the System Demo and Pascal 1.0 disks, and with <c>VERSION = 109</c> SOS 1.1's of 4 September 1981, on the Business
-    ///  BASIC 1.1 disk.
+    ///  BASIC 1.1 disk. With <c>VERSION = 100</c> it is SOS 1.0's 18,944 bytes, on its System Utilities disk.
     /// </summary>
     /// <param name="version">The version, or 0 for the default.</param>
     /// <param name="hash">The SHA-256 of the file.</param>
@@ -39,12 +41,13 @@ public sealed class SosSourceTests
     [DataRow(130, "6A8593274AF167B2BFD48CE556C907F5E30C0749EB1221BEE0970B3E19CB2F2D")]
     [DataRow(110, "8FC5D966835AD1E1E08F9C9D4EC2B027401C5B7370BC74EBC81B92AB12A9A196")]
     [DataRow(109, "F270E30E95051D18BA43831A8B9489D06376DDD5ABF040EFC6EC579F4F0D1A2B")]
+    [DataRow(100, "BEBE1E148EF78A8CE1EB5AC0C18E0B4C68D24F1B67CDE946B08F213EF66DE9EC")]
     public void KernelMatchesItsDigest(int version, string hash)
     {
         AssemblyResult result = AssembleKernel(version);
         result.Diagnostics.Should().BeEmpty();
         ReadOnlySpan<byte> bytes = result.Sections[0].Bytes.Span;
-        bytes.Length.Should().Be(KernelSize);
+        bytes.Length.Should().Be(Size(version));
         Convert.ToHexString(SHA256.HashData(bytes)).Should().Be(hash);
     }
 
@@ -57,22 +60,29 @@ public sealed class SosSourceTests
     [DataRow(130, "Apple3BusBasic1.23.dsk")]
     [DataRow(110, "Apple3SystemDemoUnProtected.dsk")]
     [DataRow(109, "Apple3BusBasic1.1.dsk")]
+    [DataRow(100, "Apple3SOS1.0SysUtils.dsk")]
     public void KernelMatchesTheDisk(int version, string disk)
     {
         byte[] expected = SosVolumeTests.Volume(disk).ReadFile("SOS.KERNEL");
-        expected.Should().HaveCount(KernelSize);
+        expected.Should().HaveCount(Size(version));
         ReadOnlySpan<byte> actual = AssembleKernel(version).Sections[0].Bytes.Span;
         int first = actual.CommonPrefixLength(expected);
-        first.Should().Be(KernelSize, $"the first difference is at file offset ${first:X4}");
+        first.Should().Be(Size(version), $"the first difference is at file offset ${first:X4}");
     }
 
     /// <summary>
     ///  The kernel's sources pass the documentation lint as the editor runs it.
     /// </summary>
+    /// <param name="version">The version, or 0 for the default. SOS 1.0 has files of its own.</param>
     [TestMethod]
-    public void KernelDocumentationIsClean()
+    [DataRow(0)]
+    [DataRow(100)]
+    public void KernelDocumentationIsClean(int version)
     {
-        SourceAnalysis analysis = SourceAnalysis.Assemble(SourcePath("SosKernel.asm"), _ => null);
+        string root = SourcePath("SosKernel.asm");
+        if (version != 0) { root = Path.Join(Path.GetDirectoryName(root), $"_VERSION_{version}.asm"); }
+        string build = $"VERSION = {version}\n.include \"SosKernel.asm\"\n";
+        SourceAnalysis analysis = SourceAnalysis.Assemble(root, path => path == root && version != 0 ? build : null);
         DocumentationResolver resolver = new(
             analysis.Documentation,
             [],
@@ -157,6 +167,8 @@ public sealed class SosSourceTests
         return result.Sections[0].Bytes.ToArray();
     }
 
+    private static int Size(int version) => version == 100 ? Kernel10Size : KernelSize;
+
     private static AssemblyResult AssembleKernel(int version)
     {
         string root = SourcePath("SosKernel.asm");
@@ -164,7 +176,7 @@ public sealed class SosSourceTests
         string path = version != 0 ? Path.Join(Path.GetDirectoryName(root), $"_VERSION_{version}.asm") : root;
         return new Assembler.Assembler().Assemble(
             new AssemblySource(text, path),
-            new AssemblyOptions(ProcessorVariant.Mos6502, KernelOrigin, KernelSize)
+            new AssemblyOptions(ProcessorVariant.Mos6502, KernelOrigin, Size(version))
             {
                 SourceResolver = new FileAssemblySourceResolver()
             });

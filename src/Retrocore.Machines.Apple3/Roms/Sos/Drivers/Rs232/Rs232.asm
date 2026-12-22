@@ -218,7 +218,7 @@ DRIVER_COMMENT_END:
 .endif
 
 ;; The device information block for .RS232: the link to the next device's block (none), the entry point, the name's
-;; length and the name, the device number, slot and unit, the type and subtype, a reserved byte, the block count
+;; length and the name, the flag byte, slot and unit, the type and subtype, a reserved byte, the block count
 ;; (none for a character device), the manufacturer and the release.
 ;; See: <CNFGBLK>
 IDBLK:

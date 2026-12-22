@@ -193,7 +193,8 @@ public partial class Cbm1571Tests
             "30 PRINT#15,\"U0\"CHR$(144)CHR$(5)CHR$(13)",
             "40 FORA=768TO771:GOSUB90:NEXT:PRINT:CLOSE15:END");
 
-        // The next ID field on side 2 at track 0: track 0, side 1, a sector of 10-19, 512 bytes.
+        // The next ID field on side 2 at track 0: track 0, side 0 (as Kaypro 4 disks have it), a sector of 10-19,
+        // 512 bytes.
         StringAssert.Matches(screen, SecondSideHeader());
         int at = ((((5 * 2) + 1) * KayproFormat.SectorsPerTrack) + 3) * KayproFormat.SectorSize;
         StringAssert.Contains(screen, $" {image[at]}  {image[at + 1]}  {image[at + 2]}  {image[at + 3]}");
@@ -308,8 +309,8 @@ public partial class Cbm1571Tests
     [GeneratedRegex(" 161  0  0  [0-9]  2 ")]
     private static partial Regex FirstSideHeader();
 
-    // The ID field of a Kaypro 4 disk's second side: track 0, side 1, sectors 10-19, 512 bytes.
-    [GeneratedRegex(" 0  1  1[0-9]  2 ")]
+    // The ID field of a Kaypro 4 disk's second side: track 0, side 0, sectors 10-19, 512 bytes.
+    [GeneratedRegex(" 0  0  1[0-9]  2 ")]
     private static partial Regex SecondSideHeader();
 
     // The screen's first line with text, trimmed.

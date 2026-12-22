@@ -9,6 +9,7 @@ using Retrocore.Machines.Atari;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Vic20;
+using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Trs80Model100;
 
 namespace Retrocore.Tests;
@@ -43,6 +44,8 @@ public sealed class AudioFrameRateTests
             roms.Fit(0, new byte[16384]);
             return new BbcMachine(roms);
         },
+        ["kaypro2"] = () => new KayproMachine(
+            new KayproRoms(new byte[KayproRoms.MonitorSize], new byte[KayproRoms.CharacterGeneratorSize])),
         ["pet"] = () => new PetMachine(new PetRoms(new byte[0x7000], new byte[0x800])),
         ["trs80-model100"] = () => new Trs80Model100Machine(
             new Trs80Model100Configuration(),

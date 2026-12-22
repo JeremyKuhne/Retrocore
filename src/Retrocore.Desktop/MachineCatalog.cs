@@ -64,6 +64,9 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_model100Sound = new("sound", "Sound",
         [new("On", "speaker", "Piezo buzzer"), new("Off", "off")], "speaker");
 
+    private static readonly MachineChoice s_kayproSound = new("sound", "Sound",
+        [new("On", "speaker", "The keyboard's bell and key clicks"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_lisaSound = new("sound", "Sound",
         [new("On", "speaker", "Built-in speaker"), new("Off", "off")], "speaker");
 
@@ -474,7 +477,7 @@ internal static class MachineCatalog
                 new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),
             ]),
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
-            Options(("machine", "kaypro2")), []),
+            Options(("machine", "kaypro2")), [s_kayproSound]),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("colecovision", "ColecoVision",

@@ -5,6 +5,7 @@
 using System.Security.Cryptography;
 using Retrocore.Assembler;
 using Retrocore.Hosting;
+using Retrocore.Machines;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
@@ -168,6 +169,123 @@ public sealed class KayproTests
     }
 
     /// <summary>
+    ///  The keyboard's sounds are 450 Hz tones as long as its 8048's program makes them, for the command's lowest bit.
+    /// </summary>
+    /// <param name="command">The byte sent to the keyboard.</param>
+    /// <param name="halfCycles">The half cycles of the sound, 900 a second.</param>
+    [TestMethod]
+    [DataRow(0x04, 255)]
+    [DataRow(0x44, 255)]
+    [DataRow(0x02, 99)]
+    [DataRow(0x06, 99)]
+    [DataRow(0x01, 0)]
+    [DataRow(0x05, 0)]
+    [DataRow(0x08, 0)]
+    [DataRow(0x00, 0)]
+    public void KeyboardSounds(int command, int halfCycles)
+    {
+        KayproMachine machine = Create();
+        machine.Bus.Out(0x05, (byte)command);
+        int length = 0;
+        while (machine.Bus.Keyboard.Speaker.IsSounding)
+        {
+            machine.Bus.Tick();
+            length++;
+        }
+
+        length.Should().BeCloseTo(halfCycles * (KayproTiming.ClockHertz / 900), (uint)halfCycles);
+
+        // The square wave crosses zero between its half cycles.
+        CollectingAudioSink sink = new();
+        ((IAudioSource)machine).Attach(sink);
+        machine.Bus.Out(0x05, (byte)command);
+        for (int tick = 0; tick < length; tick++) { machine.Bus.Tick(); }
+        ((IAudioSource)machine).Flush();
+        float[] left = [.. sink.Samples.ToArray().Where((_, index) => index % 2 == 0)];
+        left.Skip(1).Zip(left).Count(pair => pair.First * pair.Second < 0).Should().Be(Math.Max(0, halfCycles - 1));
+    }
+
+    /// <summary>
+    ///  A key clicks as its code goes to the program, unless a command with bit 3 set has turned clicks off; one with
+    ///  bits 0-4 clear turns them on again.
+    /// </summary>
+    [TestMethod]
+    public void KeysClick()
+    {
+        KayproMachine machine = Create();
+        Clicks().Should().BeTrue();
+        machine.Bus.Out(0x05, 0x08);
+        Clicks().Should().BeFalse();
+        machine.Bus.Out(0x05, 0x20);
+        Clicks().Should().BeTrue();
+
+        // The bell goes on under a key, for all its 283 ms.
+        machine.Bus.Out(0x05, KayproKeyboard.BellCode);
+        Type(machine, "A");
+        for (int tick = 0; tick < KayproTiming.CyclesPerMillisecond * 280; tick++) { machine.Bus.Tick(); }
+        machine.Bus.Keyboard.Speaker.IsSounding.Should().BeTrue();
+
+        bool Clicks()
+        {
+            Type(machine, "A");
+            for (int tick = 0; tick < KayproTiming.CyclesPerMillisecond * 5; tick++) { machine.Bus.Tick(); }
+            bool sounding = machine.Bus.Keyboard.Speaker.IsSounding;
+            machine.Bus.In(0x05).Should().Be((byte)'A');
+            for (int tick = 0; tick < KayproTiming.CyclesPerMillisecond * 40; tick++) { machine.Bus.Tick(); }
+            machine.Bus.Keyboard.Speaker.IsSounding.Should().BeFalse("a click is 10 ms");
+            return sounding;
+        }
+    }
+
+    /// <summary>
+    ///  A Ctrl+C that takes the place of a code the SIO holds unread clicks as any key does.
+    /// </summary>
+    [TestMethod]
+    public void CtrlCClicks()
+    {
+        KayproMachine machine = Create();
+        Type(machine, "A");
+        for (int tick = 0; tick < KayproTiming.CyclesPerMillisecond * 40; tick++) { machine.Bus.Tick(); }
+        machine.Bus.Keyboard.Speaker.IsSounding.Should().BeFalse();
+        machine.Bus.Keyboard.Type(0x03);
+        machine.Bus.Keyboard.Speaker.IsSounding.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Codes pasted faster than the keyboard could send them click no more often than its 30 characters a second.
+    /// </summary>
+    [TestMethod]
+    public void PastedKeysClickAtTheKeyboardsRate()
+    {
+        KayproMachine machine = Create();
+        Type(machine, new string('A', 100));
+        int clicks = 0;
+        bool sounding = false;
+        for (int tick = 0; tick < KayproTiming.CyclesPerMillisecond * 100; tick++)
+        {
+            machine.Bus.Tick();
+            if (tick % KayproTiming.CyclesPerMillisecond == 0) { machine.Bus.In(0x05); }
+            bool now = machine.Bus.Keyboard.Speaker.IsSounding;
+            if (now && !sounding) { clicks++; }
+            sounding = now;
+        }
+
+        clicks.Should().Be(3);
+    }
+
+    /// <summary>
+    ///  The keyboard answers a command with bit 4 set with <c>$AA</c>.
+    /// </summary>
+    [TestMethod]
+    public void KeyboardAnswers()
+    {
+        KayproMachine machine = Create();
+        machine.Bus.Out(0x05, 0x10);
+        machine.Bus.Tick();
+        machine.Bus.In(0x05).Should().Be(KayproKeyboard.Reply);
+    }
+
+    /// <summary>
     ///  The ROM's console handles its cursor addressing, clearing and scrolling as CP/M's programs use them.
     /// </summary>
     [TestMethod]
@@ -261,6 +379,23 @@ public sealed class KayproTests
         format.Should().Be("IMG");
         disk.Track(39, 0).Should().HaveCount(10);
         disk.Track(0, 0)[0].Sector.Should().Be(0);
+        EncodedImage encoded = KayproFormat.Encode(disk);
+        encoded.Losses.Should().BeEmpty();
+        encoded.Bytes.Should().Equal(image);
+    }
+
+    /// <summary>
+    ///  A Kaypro 4's image has side 1's sectors 10-19 after each cylinder's side 0, and their IDs say side 0.
+    /// </summary>
+    [TestMethod]
+    public void DoubleSidedImagesRoundTrip()
+    {
+        byte[] image = new byte[KayproFormat.DoubleSidedLength];
+        Random.Shared.NextBytes(image);
+        FloppyDisk disk = KayproFormat.Read(image);
+        FloppySector sector = disk.Track(3, 1)[2];
+        (sector.Track, sector.Side, sector.Sector).Should().Be((3, 0, 12));
+        sector.Data.ToArray().Should().Equal(image.AsSpan((((3 * 2) + 1) * 5120) + (2 * 512), 512).ToArray());
         EncodedImage encoded = KayproFormat.Encode(disk);
         encoded.Losses.Should().BeEmpty();
         encoded.Bytes.Should().Equal(image);

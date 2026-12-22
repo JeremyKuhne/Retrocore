@@ -247,10 +247,18 @@ NMIENBL:
     sta E_REG
     rts
 
+    .if VERSION < 109
+;; The stack pointer <NMIDBUG> saves while the monitor runs, for <NMICONT> to restore; later releases have it in the
+;; global page.
+NMISPSV:
+    .byte $00
+
+    .endif
 ;; A keyboard NMI handler that enters the boot ROM's monitor, for debugging.
 ;;
-;; SOS's NMI jump, KYBDNMI, can be pointed here. It saves the stack pointer in NMISPSV, selects the monitor's zero page
-;; (page 3) and the ROM, and calls the monitor at $F901. The monitor goes back by running <NMICONT>.
+;; SOS's NMI jump, KYBDNMI (USERNMI in SOS 1.0), can be pointed here. It saves the stack pointer in NMISPSV, selects
+;; the monitor's zero page (page 3) and the ROM, and calls the monitor at $F901. The monitor goes back by running
+;; <NMICONT>.
 ;; See: <NMICONT>, <NMI_RCVR>
 NMIDBUG:
     tsx
@@ -271,6 +279,11 @@ NMICONT:
     sta E_REG
     ldx NMISPSV
     txs
+    .if VERSION < 109
+;; Returns at once: the default keyboard NMI vector.
+;; Keeps: A, X, Y
+NMIEXIT:
+    .endif
     rts
 
 ;; Puts an event in the event queue, after the active events of its priority or higher, to be run by <DISPATCH>.
@@ -339,6 +352,9 @@ Q_EXIT:
 Q_FULL:
     lda #<EVQOVFL
     jsr SYSDEATH
+    .if VERSION < 109
+    .include "../Kernel10/IplInit.asm"
+    .endif
 ZZEND:
 ZZLEN = ZZEND-ZZORG
     .assert ZZLEN == LENIPL, "SOSORG gives the module another length"

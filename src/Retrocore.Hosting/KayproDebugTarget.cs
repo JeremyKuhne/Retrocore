@@ -35,7 +35,12 @@ internal sealed partial class KayproDebugTarget
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/media"] = Media,
-            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true)
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["retro/sound"] = args =>
+            {
+                SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
+                return new JsonObject { ["mode"] = SoundMode };
+            }
         };
     }
 
@@ -122,6 +127,9 @@ internal sealed partial class KayproDebugTarget
 
     /// <inheritdoc/>
     public override IReadOnlyList<DebugMemoryBank> Banks => field ??= CreateBanks();
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
 
     /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
@@ -290,6 +298,11 @@ internal sealed partial class KayproDebugTarget
             "Z80 SIO and two Z80 PIOs",
             "The keyboard is on the SIO's channel B. The serial port (channel A) and the printer send to a file named with Record, and hold what they get until there is one.",
             [_machine.Bus.Printer.Id, _machine.Bus.Serial.Id]),
+        new(
+            "sound",
+            "Sound",
+            SoundMode == "off" ? "off" : "keyboard speaker",
+            "The launch's sound option: the keyboard's bell and key clicks."),
         new(
             "disk",
             "Disk controller",

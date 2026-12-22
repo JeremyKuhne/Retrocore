@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Atari;
 
 /// <summary>
-///  The parts of the Atari 400 and 800's address space, for the debugger's memory views.
+///  The parts of an Atari 8-bit computer's address space, for the debugger's memory views.
 /// </summary>
 public enum AtariMemoryArea
 {
@@ -35,12 +35,27 @@ public enum AtariMemoryArea
     FloatingPoint,
 
     /// <summary>
-    ///  The operating system, <c>$E000-$FFFF</c>.
+    ///  The operating system, <c>$E000-$FFFF</c>, and on the XL and XE <c>$C000-$CFFF</c>.
     /// </summary>
     OperatingSystem,
 
     /// <summary>
-    ///  Nothing: reads <c>$00</c> at <c>$C000-$CFFF</c> and <c>$FF</c> elsewhere.
+    ///  Nothing: reads <c>$00</c> at the 400's and 800's <c>$C000-$CFFF</c> and <c>$FF</c> elsewhere.
     /// </summary>
-    None
+    None,
+
+    /// <summary>
+    ///  The XL and XE's built-in Atari BASIC, <c>$A000-$BFFF</c>.
+    /// </summary>
+    BuiltInBasic,
+
+    /// <summary>
+    ///  The XL OS's self-test, the part of its ROM under the chips' registers, at <c>$5000-$57FF</c>.
+    /// </summary>
+    SelfTest,
+
+    /// <summary>
+    ///  The 130XE's second 64 KB, a 16 KB bank of it at <c>$4000-$7FFF</c>.
+    /// </summary>
+    ExtendedRam
 }

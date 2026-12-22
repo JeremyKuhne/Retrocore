@@ -1,13 +1,13 @@
 # SOS sources
 
-SOS is the Apple III's operating system. The SDK has its sources: the kernel, 1.3 and 1.1, the bootstrap loader that
+SOS is the Apple III's operating system. The SDK has its sources: the kernel, 1.3, 1.1 and 1.0, the bootstrap loader that
 starts it, and Apple's drivers. Each assembles byte-identically to the files on Apple's disks, so the debugger
 shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources under
 [`Roms/Sos`](../src/Retrocore.Machines.Apple3/Roms/Sos):
 
 | Path | What it builds |
 | --- | --- |
-| `Sos/SosKernel.asm` | SOS 1.3's `SOS.KERNEL`, 22,016 bytes. `VERSION = 110` builds SOS 1.1's of 1 February 1982, and `VERSION = 109` SOS 1.1's of 4 September 1981, both the same size. |
+| `Sos/SosKernel.asm` | SOS 1.3's `SOS.KERNEL`, 22,016 bytes. `VERSION = 110` builds SOS 1.1's of 1 February 1982, and `VERSION = 109` SOS 1.1's of 4 September 1981, both the same size. `VERSION = 100` builds SOS 1.0's, 18,944 bytes. |
 | `Sos/SosBoot.asm` | Block 0 of a SOS disk: Apple's bootstrap loader 1.1, which the boot ROM reads to `$A000`. `SYSTEM_DEMO = 1` builds the System Demo disk's copy, and `ON_THREE = 1` On Three's revision. |
 | `Sos/Drivers/<Name>/<Name>.asm` | One driver, as `SOS.DRIVER` holds it. |
 | `Sos/SosEntries.asm` | Nothing: it names SOS's entry points for drivers, such as `ALLOCSIR` and `SYSERR`, as the SOS Device Driver Writer's Guide documents them. The drivers include it, and a driver of your own can. |
@@ -86,6 +86,42 @@ in these:
 - OPRMSG runs at `$DDFC`, IPL at `$DF56`, UMGR at `$E482`, DISK3 at `$E890`, SYSERR at `$EDF0` and DEVMGR at `$EEC4`. The
   modules after them are where they are in 1.3.
 
+SOS 1.0's kernel, of 21 November 1980, is on its System Utilities disk. `VERSION = 100` builds it. SOS 1.2 was never
+released. 1.0's kernel runs from `$C000`, so an interpreter can reach up to `$BFFF`. About half its code is in the later
+kernels too: the file, memory, buffer and system call managers and the interrupt code are builds of the same sources.
+The loader, the utility manager, the disk driver, the device manager, the character file manager and the start of the
+interrupt system are its own, in `Kernel10`. There is no INIT, as each manager starts itself, and no OPRMSG. Its modules
+run at:
+
+| Module | Runs at | Module | Runs at |
+| --- | --- | --- | --- |
+| SOSLDR (`Kernel10/Loader.asm`) | `$1E00` | SYSERR | `$ED14` |
+| SYSGLOB | `$18FC` | SCMGR | `$EDEA` |
+| BFM | `$C000` | FMGR | `$F06C` |
+| BFM.INIT2 | `$DC00` | CFMGR (`Kernel10/CfMgr.asm`) | `$F0B0` |
+| IPL | `$E000` | DEVMGR (`Kernel10/DevMgr.asm`) | `$F2F4` |
+| UMGR (`Kernel10/UMgr.asm`) | `$E5A6` | BUFMGR | `$F512` |
+| DISK3 (`Kernel10/Disk3.asm`) | `$E9D2` | MEMMGR | `$F82F` |
+
+What a program or a driver can notice:
+
+- There are no file levels, and SOS never asks for a volume that isn't in a drive: the call fails.
+- Without a clock, `GET_TIME` gives eighteen zeros and files are dated with zeros. `SET_TIME` keeps nothing, and sets the
+  weekday it is given.
+- `JOYSTICK` steadies a reading against the axis's last one, so a change of less than 5 usually shows as none. An axis not
+  asked for gives 0.
+- Every driver is in the system bank with the interpreter, and the device manager calls it with no change of bank. The
+  global page has no debugger hook and no count of unclaimed interrupts, and its version text is at `$1982`, not `$1990`.
+- The disk driver uses the boot ROM's block routine instead of code of its own.
+- `SYSDEATH` copies the stack page to `$0200`, which later kernels copy to `$1700`.
+- On a volume of more than 4,096 blocks, a search for a free block that leaves one bitmap block with no changes to write
+  looks at the same one again, so it can report a full disk with blocks free in later ones. On a volume of a multiple of
+  4,096 blocks, the free count includes the bits of the block after the bitmap.
+- `SET_EOF` frees no blocks, and the new end of file reaches the disk only if the file is written to before it is closed.
+- With three or more disk drives in use, SOS can stop responding while it looks for a buffer for a drive's bitmap
+  (`FNDBMAP` in `Kernel/Alloc.asm`).
+- A pointer SOS refuses in a call's parameters sets the error code, but the call still goes ahead.
+
 ## Drivers
 
 A driver's source builds its code for address 0, as `SOS.DRIVER` stores it; SOS relocates it when it loads it. The
@@ -102,12 +138,13 @@ drivers on Apple's disks, by version:
 | `.GRAFIX` | `Grafix` | 1.30, and 1.10 (System Demo, Business BASIC 1.1 and Pascal 1.0) with `VERSION = 110` |
 | `.AUDIO` | `Audio` | Release $1000 |
 | `.SILENTYPE` | `Silentype` | 1.04, and 1.00 (Business BASIC 1.0) with `VERSION = 100` |
+| `.TCLOCK` | `Tclock` | Apple's driver for the Thunderclock Plus clock card, 1.30 |
 | `.RAM` | `Ram` | D A DataSystems' RAM disk for Titan's III+IIe card (System Utilities) |
 | `.RAM` | `TitanRam` | Harmony Systems' 280-block RAM disk for Titan's III+IIe card, 1.00 (Titan's startup disk) |
 
 Labels follow Apple's driver listings for the drivers that have one: the console, RS-232, both printer, ProFile and
 formatter drivers. David T. Craig published the listings, which are on [apple3.org](https://www.apple3.org). For
-`.GRAFIX`, `.AUDIO`, `.SILENTYPE` and the two `.RAM` drivers the names are ours.
+`.GRAFIX`, `.AUDIO`, `.SILENTYPE`, `.TCLOCK` and the two `.RAM` drivers the names are ours.
 
 The `.RAM` drivers are not Apple's; both keep a RAM disk in the memory of Titan's III+IIe card. Titan's own, by
 Harmony Systems, is a whole 280-block disk: 24 blocks inside the driver, which hold a formatted volume each time
@@ -123,6 +160,10 @@ The parallel printer driver's listing is of 1.31; the disks have 1.30. Its optio
 return compares each byte with a zero-page location instead of with 13, so it can drop the wrong ones, or none; 1.31 fixes that.
 The emulator has no Universal Parallel Interface Card, so with that driver a write to `.PRINTER` waits for a printer
 that never gets ready.
+
+The Thunderclock driver is in `TCLOCK.DRIVER`, a driver file for the System Configuration Program on a disk of new
+drivers, REVISION.A01, with no slot set. It reads and sets the clock as a line of digits, `MMDDWHHMMSS` and a carriage
+return. The emulator has no Thunderclock card, so with that driver the time it reads is not a time.
 
 A driver with a comment, as SCP shows it, starts with its comment record: `$FFFF`, the comment's length and its
 text. `SOS.DRIVER` keeps the comment apart from the code, so the code's addresses count from the driver's first DIB.
@@ -164,7 +205,7 @@ go on with the builder's `Add`. `SosBootDisk.Create` does the same from the four
 
 - **The kernel** maps wherever memory holds its bytes: the loader and INIT while they run, and the rest in the
   system bank once the loader has moved it. A breakpoint in `ScMgr.asm` stops at every SOS call. Names and positions are
-  those of the kernel in memory, and 1.3's when it is none of the three.
+  those of the kernel in memory, and 1.3's when it is none of the four.
 - **The bootstrap loader** maps at `$A000` while it runs.
 - **Drivers** map as SOS loads them. The debugger reads the device manager's table, assembles each driver's source
   for the address and bank SOS put it in, and maps it there. A breakpoint set in a driver's source before SOS boots
@@ -176,9 +217,10 @@ go on with the builder's `Add`. `SosBootDisk.Create` does the same from the four
 - `SosSourceTests` pins the kernel and the bootstrap loader by digest, and with Apple's disks
   (`RETROCORE_APPLE3_DISKS`) compares them with `SOS.KERNEL` and block 0.
 - `SosDriverSourceTests` pins each driver build's code, and with the disks compares its code, relocation table and
-  comment with the driver in that disk's `SOS.DRIVER`.
+  comment with the driver on that disk: in its `SOS.DRIVER`, or in a driver file for the System Configuration
+  Program.
 - `SosVolumeTests` reads SOS volumes and driver files.
-- `SosDriverHeaderTests` pins the header by digest and compares it with the disks' headers. It checks that each Apple
+- `SosDriverHeaderTests` pins the header by digest and compares it with the disks' headers. It checks that each
   driver build (`Apple3SdkModules.BuildSosDriver`) has the disk's code, relocations and comment, and that
   `SosDriverFile.Write` writes files that read back and rewrites the disks' `SOS.DRIVER` byte for byte.
 - `SosBootDiskTests` and `SosInterpreterTests` build boot disks from the SDK's sources and read them back. Under

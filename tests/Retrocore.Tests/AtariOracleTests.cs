@@ -21,13 +21,13 @@ using Row = (
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Atari 800 against MAME: from power-on, the OS (and BASIC) must run the same instructions with the same
+///  The Atari 800, the XL and the XE against MAME: from power-on, the OS (and BASIC) must run the same instructions with the same
 ///  registers.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   MAME (<c>RETROCORE_MAME</c>, or <c>%USERPROFILE%\Retrocore\mame\mame.exe</c>) runs <c>tools\AtariOracle.lua</c>,
-///   which traces with its debugger. MAME's 800 runs with 48 KB and nothing on the serial bus, as ours does. The tests
+///   which traces with its debugger. MAME's 800 runs with 48 KB, the XL and XE as they were sold, and nothing on the serial bus, as ours does. The tests
 ///   are inconclusive without MAME or the ROM sets.
 ///  </para>
 ///  <para>
@@ -40,8 +40,8 @@ namespace Retrocore.Tests;
 [TestClass]
 public class AtariOracleTests
 {
-    // The chips' registers whose values depend on time: VCOUNT, NMIST, RANDOM, IRQST, SKSTAT and KBCODE, and
-    // CONSOL, whose speaker bit the vertical blank interrupt sets.
+    // The chips' registers whose values depend on time: VCOUNT, NMIST, RANDOM, IRQST, SKSTAT and KBCODE,
+    // and CONSOL, whose speaker bit the vertical blank interrupt sets.
     private static readonly HashSet<ushort> s_timed = [0xD40B, 0xD40F, 0xD20A, 0xD20E, 0xD20F, 0xD209, 0xD01F];
 
     /// <summary>
@@ -70,6 +70,42 @@ public class AtariOracleTests
         List<Row> actual = Collapse(Normalize(WithoutInterrupts(RunMachine(machine, seconds: 4), machine)));
         expected.Count.Should().BeGreaterThan(5_000, "MAME ran the OS");
 
+        Compare(expected, actual);
+    }
+
+    /// <summary>
+    ///  An XL or XE from power-on through its OS's checks of RAM and ROM, its look for peripherals and a disk, and the
+    ///  built-in BASIC's start to <c>READY</c>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   MAME's XL reads 1 on the last trigger, the cartridge sense, with no cartridge, which sends its OS to look for
+    ///   one; the script has it read 0.
+    ///  </para>
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <param name="set">MAME's name for it.</param>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    [DataRow(AtariModel.Atari600XL, "a600xl")]
+    [DataRow(AtariModel.Atari800XL, "a800xl")]
+    [DataRow(AtariModel.Atari130XE, "a130xe")]
+    public void XlBootMatchesMame(AtariModel model, string set)
+    {
+        string mame = Environment.GetEnvironmentVariable("RETROCORE_MAME")
+            ?? Path.Join(ExternalTestData.Root, "mame", "mame.exe");
+
+        string roms = Path.Join(Path.GetDirectoryName(Path.GetDirectoryName(AtariMachineTests.RomDirectory)), "mame");
+        if (!File.Exists(mame) || !File.Exists(Path.Join(roms, set + ".zip")))
+        {
+            Assert.Inconclusive("MAME or the Atari ROM sets are missing.");
+        }
+
+        AtariMachine machine = AtariXlTests.Machine(model);
+        List<Row> mameRows = RunMame(mame, roms, seconds: 5, cartridge: null, set: set);
+        List<Row> expected = Collapse(Normalize(WithoutInterrupts(mameRows, machine)));
+        List<Row> actual = Collapse(Normalize(WithoutInterrupts(RunMachine(machine, seconds: 5), machine)));
+        expected.Count.Should().BeGreaterThan(5_000, "MAME ran the OS");
         Compare(expected, actual);
     }
 
@@ -412,9 +448,10 @@ public class AtariOracleTests
         bool instruction = machine.Processor.CurrentOpCode is not null;
         for (int index = 0; index < 1024; index++)
         {
+            bool taking = machine.Processor.IsTakingInterrupt;
             machine.StepCycle();
             ProcessorCycle cycle = machine.LastCycle;
-            if (cycle.Operation == BusOperation.Read && !cycle.IsStalled && cycle.Address is 0xFFFA or 0xFFFE)
+            if (taking && cycle.Operation == BusOperation.Read && !cycle.IsStalled && cycle.Address is 0xFFFA or 0xFFFE)
             {
                 vector = (ushort)cycle.Address;
             }
@@ -433,7 +470,8 @@ public class AtariOracleTests
         string? cartridge,
         string? disk = null,
         string? sio = null,
-        string? cpu = null)
+        string? cpu = null,
+        string set = "a800")
     {
         string work = Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
@@ -449,7 +487,7 @@ public class AtariOracleTests
 
             string[] arguments =
             [
-                "a800", "-ramsize", "48K", "-sio", sio ?? (disk is null ? "" : "fdc"), "-rompath", roms, "-cfg_directory", work,
+                set, .. (string[])(set == "a800" ? ["-ramsize", "48K"] : []), "-sio", sio ?? (disk is null ? "" : "fdc"), "-rompath", roms, "-cfg_directory", work,
                 "-nvram_directory", work, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
                 "-debug", "-debugger", "none", "-seconds_to_run", (seconds + 5).ToString(CultureInfo.InvariantCulture),
                 "-autoboot_script", FindTool("AtariOracle.lua"), "-autoboot_delay", "0"
@@ -473,6 +511,7 @@ public class AtariOracleTests
 
             start.Environment["RETRO_END"] = seconds.ToString(CultureInfo.InvariantCulture);
             start.Environment["RETRO_OUT"] = output;
+            if (set != "a800") { start.Environment["RETRO_NO_CARTRIDGE"] = "1"; }
             if (cpu is not null) { start.Environment["RETRO_CPU"] = cpu; }
             using (Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start."))
             {

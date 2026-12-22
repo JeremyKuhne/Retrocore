@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Starts Retrocore Desktop: <c>retrocore-desktop [machine file] [--machine json] [--start] [--smoke-seconds n]</c>.
+///  Starts Retrocore Desktop: <c>retrocore-desktop [machine file] [--machine json] [--start] [--media path] [--smoke-seconds n]</c>.
 /// </summary>
 internal static class Program
 {
@@ -20,7 +20,8 @@ internal static class Program
     /// <param name="args">
     ///  A machine file to open, as the file association gives it; <c>--machine</c>, a launch configuration as JSON,
     ///  set up as a new quick start when no file is given or the file cannot be shown; <c>--start</c>, to start the
-    ///  machine as the app opens; and <c>--smoke-seconds</c>, to run for that long, report and exit. A file or
+    ///  machine as the app opens; <c>--media</c>, an image or folder to show in the media window; and
+    ///  <c>--smoke-seconds</c>, to run for that long, report and exit. A file or
     ///  <c>--machine</c> opens the machine's view; without either, the Machine Library opens, with the machine shown last
     ///  set up behind it, or a new quick start of the Apple IIe. Either way the machine waits, off, for Start, unless
     ///  <c>--start</c> is given.
@@ -36,6 +37,8 @@ internal static class Program
         double? smokeSeconds = null;
         string? tour = null;
         string? tourDisk = null;
+        string? media = null;
+        string? mediaTour = null;
         string composition = "lowLatency";
         string? theme = null;
         int? zoom = null;
@@ -67,6 +70,14 @@ internal static class Program
                     tourDisk = Path.GetFullPath(value);
                     index++;
                     break;
+                case "--media" when value is not null:
+                    media = Path.GetFullPath(value);
+                    index++;
+                    break;
+                case "--media-tour" when value is not null:
+                    mediaTour = value;
+                    index++;
+                    break;
                 case "--composition" when value is "lowLatency" or "default":
                     composition = value;
                     index++;
@@ -95,7 +106,7 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--tour folder [--tour-disk image]]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder]");
                     return 1;
             }
         }
@@ -106,7 +117,7 @@ internal static class Program
         }
 
         // A smoke run neither reads nor writes the user's settings, so it measures the same every time.
-        bool trial = smokeSeconds is not null || tour is not null;
+        bool trial = smokeSeconds is not null || tour is not null || mediaTour is not null;
         DesktopSettings settings = DesktopSettings.Load(trial ? null : DesktopSettings.DefaultPath);
         if (theme is not null) { settings.ThemeName = theme; }
         if (fastDrives is { } fast)
@@ -143,7 +154,9 @@ internal static class Program
             smokeSeconds,
             tour is null ? null : (tour, tourDisk),
             start || trial,
-            first)).UsePlatformDetect();
+            first,
+            media,
+            mediaTour)).UsePlatformDetect();
 
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's
         // default composition keeps to its own timer.

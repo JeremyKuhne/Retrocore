@@ -94,7 +94,7 @@ DRIVER_COMMENT_END:
     .logicalorg * - (DRIVER_COMMENT_END - DRIVER_COMMENT)
 
 ;; The device information block for .PRINTER: the link to the next device's block (none), the entry point, the
-;; name's length and the name, the device number, slot (<SLOT>) and unit, the type and subtype, a reserved byte, the
+;; name's length and the name, the flag byte, slot (<SLOT>) and unit, the type and subtype, a reserved byte, the
 ;; block count (none for a character device), the manufacturer and the release. The configuration block's length, 5,
 ;; follows it.
 IDBLK:

@@ -15,8 +15,8 @@ namespace Retrocore.Machines.Apple2gs;
 ///  <para>
 ///   Each slot but 3 has a built-in device too, and the Slot register, <c>$C02D</c>, which the Control Panel sets,
 ///   chooses which of the two answers at the slot's <c>$Cn00</c> page and at its ports. The ports of slots 3 and 4
-///   always go to the card, and slot 3's page follows the IIe's SLOTC3ROM switch [1 ch. 8, Table 8-2 and the note
-///   before it]. A card's interrupt, and its clock, need no such choice.
+///   always go to the card, and slot 3's page follows the IIe's SLOTC3ROM switch [1 ch. 8, Table 8-2 and the notes
+///   around it]. A card's interrupt, and its clock, need no such choice.
 ///  </para>
 ///  <para>
 ///   The mouse card and the 3.5 controller that Retrocore's own firmware runs stand in for devices that the IIgs has
@@ -42,7 +42,7 @@ public sealed class Apple2gsSlots
     internal Apple2gsSlots(IApple2SlotHost host) => _host = host;
 
     /// <summary>
-    ///  Gets the drives on the cards, by slot, but for the 3.5 controller's, which are its own to give
+    ///  Gets the drives on the cards, in the slots' order, but for the 3.5 controller's, which are its own to give
     ///  (<see cref="Apple2SuperDriveCard.GetDrive"/>). The list is a new one after a card goes in or comes out.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; private set; } = [];

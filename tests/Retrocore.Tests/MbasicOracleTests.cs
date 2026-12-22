@@ -122,7 +122,9 @@ public sealed class MbasicOracleTests
             "A=.0012345:B=.0000015:C=.00012345:D=.000012345:E=.0123456:F=.00123456",
             "A=9.312021E29:B=.000006051399:C=7.429975E-25:D=8.796106E12:E=.000000008475869",
             "A=2.4999999%:B=2.4999%:C=.5%:D=.4999999%:E=.49999999%:F=1.5%:G=32766.5%:H=123.4567%:I=12345.678901%",
-            "A=5E-38:B=9.5E-39:C=3E-38"
+            "A=5E-38:B=9.5E-39:C=3E-38",
+            "A=.00018895054!:B=.00024560995!:C=.0000021592874!:D=4298507041900.!:E=8432513832955450232377.5#",
+            "A=8.50843E+35:B=8.41001E-32:C=8.5447E+32:D=9.0262E+35:E=8.50844E+35"
         ];
 
         Random random = new(5021);
@@ -155,19 +157,24 @@ public sealed class MbasicOracleTests
     }
 
     /// <summary>
-    ///  Every constant a program can have lists as one that crunches back to it, and not as its bytes.
+    ///  Constants of up to 20 digits list as ones that crunch back to them, and not as their bytes.
     /// </summary>
     [TestMethod]
-    public void EveryConstantHasAListing()
+    public void ConstantsHaveAListing()
     {
         BasicDialect dialect = BasicDialect.Mbasic;
         Random random = new(521);
         List<string> failures = [];
         for (int count = 0; count < 4000; count++)
         {
-            string line = count % 4 == 0
-                ? $"A={Digits(random, 20)}D{random.Next(-37, 18)}"
-                : $"A={Digits(random, 7)}E{random.Next(-30, 31)}";
+            string line = "A=" + (count % 5) switch
+            {
+                0 => $"{Digits(random, 20)}D{random.Next(-37, 18)}",
+                1 => $".{new string('0', random.Next(8))}{Digits(random, 9).Replace(".", "")}!",
+                2 => $"{Digits(random, 14)}!",
+                3 => $"{Digits(random, 20)}#",
+                _ => $"{Digits(random, 7)}E{random.Next(-30, 31)}"
+            };
 
             byte[] tokens = dialect.Tokenize(line);
             string listed = dialect.Detokenize(tokens);
@@ -188,6 +195,7 @@ public sealed class MbasicOracleTests
     [TestMethod]
     [DataRow("A=1.25D-100")]
     [DataRow("A=1.8E38")]
+    [DataRow("A=17014118000000000000000000000000000000.0!")]
     [DataRow("A=32767.49999%")]
     public void OverflowsAreErrors(string line)
     {

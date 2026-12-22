@@ -431,35 +431,25 @@ internal sealed class MbasicDialect : BasicDialect
         };
     }
 
-    // A single as LIST writes it, in six digits, or when that does not crunch back to its bytes, in more that do: LIST
+    // A single as LIST writes it, in six digits, or when that does not crunch back to its bytes, in others that do: LIST
     // writes 1234567 as 1.23457E+06.
     private static string Single(ReadOnlySpan<byte> bytes)
     {
-        const int First = 6;
-        double value = BasicNumbers.ReadFloat(bytes, exponentFirst: false);
-        string listed = "";
-        for (int digits = First; digits <= First + 3; digits++)
-        {
-            string text = Typed(Fraction(value, digits) ?? BasicNumbers.Format(value, digits), '!', isDouble: false);
-            if (digits == First) { listed = text; }
-            if (CrunchesTo(text, SingleConstant, bytes)) { return text; }
-        }
-
-        return Constant(bytes, SingleConstant, mostDigits: 12) ?? listed;
+        string listed = Typed(MbasicSingle.Read(bytes).Format(), '!', isDouble: false);
+        return CrunchesTo(listed, SingleConstant, bytes) ? listed : Constant(bytes, SingleConstant) ?? listed;
     }
 
-    // A double as LIST writes it, in 16 digits, or when that does not crunch back to its bytes, in some that do.
+    // A double as LIST writes it, in 16 digits, or when that does not crunch back to its bytes, in others that do.
     private static string Double(ReadOnlySpan<byte> bytes)
     {
         string listed = Typed(MbasicDouble.Read(bytes).Format(), '#', isDouble: true);
-        return CrunchesTo(listed, DoubleConstant, bytes)
-            ? listed
-            : Constant(bytes, DoubleConstant, mostDigits: 20) ?? listed;
+        return CrunchesTo(listed, DoubleConstant, bytes) ? listed : Constant(bytes, DoubleConstant) ?? listed;
     }
 
     // Finds a constant that crunches to a single's or double's bytes, in few digits if it can.
-    private static string? Constant(ReadOnlySpan<byte> bytes, byte type, int mostDigits)
+    private static string? Constant(ReadOnlySpan<byte> bytes, byte type)
     {
+        int mostDigits = type == SingleConstant ? 12 : 20;
         for (int digits = 1; digits <= mostDigits; digits++)
         {
             string text = Exact(bytes, digits);
@@ -472,24 +462,38 @@ internal sealed class MbasicDialect : BasicDialect
 
         // FIN's scaling is off by some of the mantissa's last bits, more than the last digits stand for, so the number
         // typed may be that far to either side. It goes a quarter of a bit at a time, 40 bits being more than FIN was
-        // seen to miss by. Many numbers have no constant at all, as FIN can't reach them; a program's have.
-        for (int quarters = 1; quarters <= 160; quarters++)
+        // seen to miss by. Many numbers have no constant at all, as FIN can't reach them. A number a program has almost
+        // always has one here.
+        const int MostQuarters = 160;
+        for (int quarters = 1; quarters <= MostQuarters; quarters++)
         {
             // A single with an exponent has at most seven digits, and is a double with more.
-            if (type == SingleConstant && Offset(bytes, 7, quarters) is string seven) { return seven; }
+            if (type == SingleConstant && Offset(bytes, 7, quarters, plain: false) is string seven) { return seven; }
             for (int digits = mostDigits - 4; digits < mostDigits; digits++)
             {
-                if (Offset(bytes, digits, quarters) is string text) { return text; }
+                if (Offset(bytes, digits, quarters, plain: false) is string text) { return text; }
+            }
+        }
+
+        // Without an exponent a number is scaled another way: a large one by its digits, and a small single from more of
+        // them than it can have with an exponent.
+        int before = Magnitude(bytes) + 1;
+        (int first, int last) = before > 0 ? (before, before + 2) : (8, 11);
+        for (int quarters = 0; quarters <= MostQuarters; quarters++)
+        {
+            for (int digits = first; digits <= last; digits++)
+            {
+                if (Offset(bytes, digits, quarters, plain: true) is string text) { return text; }
             }
         }
 
         return null;
 
-        string? Offset(ReadOnlySpan<byte> bytes, int digits, int quarters)
+        string? Offset(ReadOnlySpan<byte> bytes, int digits, int quarters, bool plain)
         {
-            string above = Exact(bytes, digits, quarters);
+            string above = Exact(bytes, digits, quarters, zeros: plain, plain);
             if (CrunchesTo(above, type, bytes)) { return above; }
-            string below = Exact(bytes, digits, -quarters);
+            string below = Exact(bytes, digits, -quarters, zeros: plain, plain);
             return CrunchesTo(below, type, bytes) ? below : null;
         }
     }
@@ -511,24 +515,20 @@ internal sealed class MbasicDialect : BasicDialect
     }
 
     // A single's or double's value from its bytes, exactly, written with some significant digits (rounded half up) as LIST
-    // writes numbers: plainly from .001 to the digits' reach, else with an E or D exponent. The value can be moved by some
-    // quarters of the mantissa's last bit, and the zeros at the digits' end kept.
-    private static string Exact(ReadOnlySpan<byte> bytes, int digits, int quarters = 0, bool zeros = false)
+    // writes numbers: plainly from .001 to the digits' reach or if asked to, else with an E or D exponent. The value can be
+    // moved by some quarters of the mantissa's last bit, and the zeros at the digits' end kept.
+    private static string Exact(
+        ReadOnlySpan<byte> bytes,
+        int digits,
+        int quarters = 0,
+        bool zeros = false,
+        bool plain = false)
     {
         bool isDouble = bytes.Length == 8;
         char indicator = isDouble ? '#' : '!';
         if (bytes[^1] == 0) { return $"0{indicator}"; }
-        BigInteger mantissa = bytes[^2] | 0x80;
-        for (int index = bytes.Length - 3; index >= 0; index--) { mantissa = (mantissa << 8) | bytes[index]; }
-        mantissa = (mantissa * 4) + quarters;
-        int shift = bytes[^1] - 128 - (8 * (bytes.Length - 1)) - 2;
-        BigInteger numerator = shift >= 0 ? mantissa << shift : mantissa;
-        BigInteger denominator = shift >= 0 ? BigInteger.One : BigInteger.One << -shift;
-
-        // The decimal exponent: 10^exponent <= value < 10^(exponent + 1).
-        int exponent = (int)Math.Floor(BigInteger.Log10(numerator) - BigInteger.Log10(denominator));
-        while (Below(numerator, denominator, exponent)) { exponent--; }
-        while (!Below(numerator, denominator, exponent + 1)) { exponent++; }
+        (BigInteger numerator, BigInteger denominator) = Value(bytes, quarters);
+        int exponent = Magnitude(numerator, denominator);
 
         // The digits, rounded half up; rounding up to a power of ten gains a digit.
         int scale = exponent - digits + 1;
@@ -546,7 +546,7 @@ internal sealed class MbasicDialect : BasicDialect
         if (significant.Length == 0) { significant = "0"; }
         string sign = (bytes[^2] & 0x80) != 0 ? "-" : "";
         string text;
-        if (exponent >= digits || exponent < -3)
+        if (!plain && (exponent >= digits || exponent < -3))
         {
             string fraction = significant.Length > 1 ? "." + significant[1..] : "";
             text = $"{significant[0]}{fraction}{(isDouble ? 'D' : 'E')}{(exponent < 0 ? "-" : "+")}{Math.Abs(exponent):D2}";
@@ -569,24 +569,36 @@ internal sealed class MbasicDialect : BasicDialect
             : text;
     }
 
+    // A single's or double's value as a fraction, moved by some quarters of the mantissa's last bit.
+    private static (BigInteger Numerator, BigInteger Denominator) Value(ReadOnlySpan<byte> bytes, int quarters)
+    {
+        BigInteger mantissa = bytes[^2] | 0x80;
+        for (int index = bytes.Length - 3; index >= 0; index--) { mantissa = (mantissa << 8) | bytes[index]; }
+        mantissa = (mantissa * 4) + quarters;
+        int shift = bytes[^1] - 128 - (8 * (bytes.Length - 1)) - 2;
+        return shift >= 0 ? (mantissa << shift, BigInteger.One) : (mantissa, BigInteger.One << -shift);
+    }
+
+    private static int Magnitude(ReadOnlySpan<byte> bytes)
+    {
+        (BigInteger numerator, BigInteger denominator) = Value(bytes, quarters: 0);
+        return Magnitude(numerator, denominator);
+    }
+
+    // A value's decimal exponent: 10^exponent <= value < 10^(exponent + 1).
+    private static int Magnitude(BigInteger numerator, BigInteger denominator)
+    {
+        int exponent = (int)Math.Floor(BigInteger.Log10(numerator) - BigInteger.Log10(denominator));
+        while (Below(numerator, denominator, exponent)) { exponent--; }
+        while (!Below(numerator, denominator, exponent + 1)) { exponent++; }
+        return exponent;
+    }
+
     // Whether numerator / denominator is below 10^exponent.
     private static bool Below(BigInteger numerator, BigInteger denominator, int exponent) =>
         exponent >= 0
             ? numerator < denominator * BigInteger.Pow(10, exponent)
             : numerator * BigInteger.Pow(10, -exponent) < denominator;
-
-    // A number below .01 without an exponent, as LIST writes one whose zeros and digits fit (.001), or null.
-    private static string? Fraction(double value, int digits)
-    {
-        if (value is <= 0 or >= 0.01) { return null; }
-        string scientific = value.ToString($"E{digits - 1}", System.Globalization.CultureInfo.InvariantCulture);
-        int exponent = int.Parse(scientific[(scientific.IndexOf('E', StringComparison.Ordinal) + 1)..], System.Globalization.CultureInfo.InvariantCulture);
-        string significant = scientific[..scientific.IndexOf('E', StringComparison.Ordinal)].Replace(".", "", StringComparison.Ordinal).TrimEnd('0');
-        int zeros = -exponent - 1;
-
-        // LIST has room for seven places after the point, though it writes six digits.
-        return zeros + significant.Length <= Math.Max(digits, 7) ? "." + new string('0', zeros) + significant : null;
-    }
 
     // A single or double as LIST writes it: its type character unless a point (for a single) or exponent says it.
     private static string Typed(string number, char indicator, bool isDouble)

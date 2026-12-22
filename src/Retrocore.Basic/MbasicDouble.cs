@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Globalization;
 using System.Numerics;
 
 namespace Retrocore.Basic;
@@ -55,13 +54,11 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
     }
 
     /// <summary>
-    ///  Reads a single-precision number's magnitude from its four bytes, the exponent last.
+    ///  Gets the number of a single-precision one.
     /// </summary>
-    /// <param name="bytes">The bytes.</param>
+    /// <param name="value">The single-precision number.</param>
     /// <returns>The number.</returns>
-    public static MbasicDouble ReadSingle(ReadOnlySpan<byte> bytes) => bytes[3] == 0
-        ? default
-        : new((((ulong)bytes[2] | 0x80) << 48) | ((ulong)bytes[1] << 40) | ((ulong)bytes[0] << 32), bytes[3]);
+    public static MbasicDouble Of(MbasicSingle value) => new((ulong)value.Mantissa << 32, value.Exponent);
 
     /// <summary>
     ///  Writes the number as its eight bytes, the exponent last.
@@ -89,13 +86,25 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
     }
 
     /// <summary>
-    ///  Gets the value of a number that has no fraction.
+    ///  Rounds the number to single precision (<c>DoubleToSingle</c>).
     /// </summary>
-    /// <returns>The value.</returns>
-    public BigInteger ToWhole()
+    /// <returns>The number.</returns>
+    /// <exception cref="FormatException">It is too large.</exception>
+    public MbasicSingle ToSingle() =>
+        MbasicSingle.Rounded((uint)(Mantissa >> 32) + (uint)((Mantissa >> 31) & 1), Exponent);
+
+    /// <summary>
+    ///  Multiplies by a power of ten as FIN does, one ten at a time.
+    /// </summary>
+    /// <param name="power">The power, negative to divide.</param>
+    /// <returns>The product.</returns>
+    /// <exception cref="FormatException">It is too large.</exception>
+    public MbasicDouble Scale(int power)
     {
-        int shift = Exponent - 128 - MantissaBits;
-        return shift >= 0 ? new BigInteger(Mantissa) << shift : Mantissa >> -shift;
+        MbasicDouble value = this;
+        for (; power > 0; power--) { value = value.TimesTen(); }
+        for (; power < 0; power++) { value = value.OverTen(); }
+        return value;
     }
 
     /// <summary>
@@ -106,18 +115,9 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
     /// <exception cref="FormatException">It is too large.</exception>
     public int ToInteger()
     {
-        const int DroppedBits = MantissaBits - 24;
-        MbasicDouble sum = Add(s_half);
-        ulong mantissa = (sum.Mantissa >> DroppedBits) + ((sum.Mantissa >> (DroppedBits - 1)) & 1);
-        int exponent = sum.Exponent;
-        if (mantissa == 1UL << 24)
-        {
-            mantissa >>= 1;
-            exponent++;
-        }
-
-        return exponent < 0x90
-            ? (int)(mantissa >> (24 + 128 - exponent))
+        MbasicSingle sum = Add(s_half).ToSingle();
+        return sum.Exponent < 0x90
+            ? (int)(sum.Mantissa >> (24 + 128 - sum.Exponent))
             : throw new FormatException("?Overflow: an integer is at most 32767.");
     }
 
@@ -184,21 +184,7 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
         // Half more, and the fraction dropped.
         MbasicDouble rounded = value.Add(s_half);
         ulong whole = rounded.Mantissa >> (128 + MantissaBits - rounded.Exponent);
-        string digits = whole.ToString(CultureInfo.InvariantCulture).PadLeft(Digits, '0');
-        string significant = digits.TrimEnd('0');
-
-        // The digits before the point. A number under .01 has an exponent, unless that is above -16 and the zeros and
-        // digits after the point come to 16 or fewer.
-        int before = Digits + scale;
-        if (before > Digits || (before < -1 && (before < -14 || significant.Length - before > Digits)))
-        {
-            int exponent = before - 1;
-            string fraction = significant.Length > 1 ? "." + significant[1..] : "";
-            return $"{significant[0]}{fraction}D{(exponent < 0 ? '-' : '+')}{Math.Abs(exponent):D2}";
-        }
-
-        if (before <= 0) { return $".{new string('0', -before)}{significant}"; }
-        return significant.Length <= before ? digits[..before] : $"{significant[..before]}.{significant[before..]}";
+        return MbasicNumbers.Text(whole, scale, Digits, places: Digits, 'D');
     }
 
     // Scales the number to 16 digits before the point (ScaleToDigits), with the powers of ten divided out of it.

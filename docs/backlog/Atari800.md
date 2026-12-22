@@ -5,8 +5,8 @@ done ([Atari 400 and 800](../Atari800.md)). What is left is below.
 
 ## Later
 
-- The XL and XE: the machines are built, and run the dumps. Left are the XL OS as an SDK source (rev. 1 of the 600XL,
-  rev. 2 of the 800XL, 65XE and 130XE, and the 1200XL's), launching and debugging them, HELP and the function keys in the
+- The XL and XE: the machines are built, and so is the SDK source of the 600XL's and 800XL's OS. Left are the 1200XL's OS
+  and the 800XE's (rev. 3) as `VERSION` builds of it, launching and debugging them, HELP and the function keys in the
   clients, and the 1050.
 - The 850 interface, printers and other serial bus devices.
 - Atari DOS 2.0S as an SDK source, as DOS 3.3 is.

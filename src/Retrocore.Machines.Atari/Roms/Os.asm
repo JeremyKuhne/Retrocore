@@ -62,6 +62,7 @@ VERSION = VERSION_B
 
 .org $E000
 
+.include "Os/Glyphs.asm"
 .include "Os/CharacterSet.asm"
 .include "Os/Vectors.asm"
 .include "Os/Cio.asm"

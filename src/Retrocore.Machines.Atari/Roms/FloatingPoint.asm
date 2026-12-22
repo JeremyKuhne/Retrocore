@@ -12,6 +12,8 @@
 ;; The registers and buffers it uses (FR0-FR2, FRE, LBUFF and the rest) are in OsEquates.asm, with the number format.
 ;; Names follow the manual for the entry points and the database; other labels are named after what the code does.
 ;;
+;; The XL's and XE's OS (OsXl.asm) includes the parts too, with the few bytes that XL = 1 changes in LOG_COMMON.
+;;
 ;; Maintained by hand. AtariFloatingPointSourceTests check that it assembles byte-identically to the chip.
 
 .cpu Mos6502

@@ -67,30 +67,31 @@ here; their bank state is not saved back.
 
 ## ROMs
 
-The 400 and 800's ROMs, the 810's firmware and the XL and XE's BASIC are SDK sources, each assembling byte-identically
-to its chip, with `;;` documentation and IntelliSense:
+The 400 and 800's ROMs, the XL and XE's OS and BASIC and the 810's firmware are SDK sources, each assembling
+byte-identically to its chip, with `;;` documentation and IntelliSense:
 
 | Source | Covers |
 | --- | --- |
 | [`Os.asm`](../src/Retrocore.Machines.Atari/Roms/Os.asm) | The OS, `$E000-$FFFF`: rev. B by default, rev. A and the PAL OS as `VERSION` builds; its character set is [`Os/CharacterSet.asm`](../src/Retrocore.Machines.Atari/Roms/Os/CharacterSet.asm). |
 | [`FloatingPoint.asm`](../src/Retrocore.Machines.Atari/Roms/FloatingPoint.asm) | The floating point package, `$D800-$DFFF`. |
+| [`OsXl.asm`](../src/Retrocore.Machines.Atari/Roms/OsXl.asm) | The XL and XE's OS, `$C000-$FFFF`, with the self-test and the floating point package: revision 2 (the 800XL, 65XE and 130XE) by default, revision 1 (the 600XL) as a `VERSION` build. |
 | [`AtariBasic.asm`](../src/Retrocore.Machines.Atari/Roms/AtariBasic.asm) | Atari BASIC, `$A000-$BFFF`: rev. C by default, rev. B and rev. A as `VERSION` builds. |
 | [`Atari810.asm`](../src/Retrocore.Machines.Atari/Roms/Atari810.asm) | The 810 disk drive's firmware: revision C by default, revision B as a `VERSION` build. |
 
-The XL OS is not one yet, so an XL or XE needs its dumps, which `AtariRoms.LoadXlFromDirectory` loads. Without dumps,
-the debugger and the tests build the 400 and 800's ROMs from these sources. The debugger's launch chooses by `roms`, as
-for every machine: `auto` (the default) loads MAME's `a800` or `a800pal` chips (`co12399b.rom`, `co12499b.rom`,
-`co14599b.rom`, ...) from `romDirectory`, else `RETROCORE_ATARI_ROMS`, else the cache's `atari8-roms/extract` when they
-load from it, and otherwise builds them; `sdk` always builds them; `dumps` refuses the launch without them. The folder
-may be the one holding `a800` and `a800pal`, or either set's own, beside which the other is found, so one folder serves
-both video standards; a folder named by `romDirectory` or the variable must hold the chips, and a chip missing from the
-cache's folder, or the wrong size, builds them. Atari BASIC follows them: with the dumps, `basic-revc.rom` (or `-reva`,
-`-revb`) in their folder or its `basic` folder when it is there, else its source, which the Machine view's ROM row then
-says of BASIC alone; one that is not 8 KB or cannot be read refuses the launch from a folder the launch names and is
-passed over for the build in the cache's. The 810's firmware is the drive's: MAME's `atari810` set in an `atari810`
-folder beside the dumps or in the folder they are looked for in, whatever `roms` says, else its source. A firmware chip
-that cannot be read, or is not 2 KB, refuses the launch from a folder the launch names and is passed over from the
-cache's.
+The 1200XL's OS and the 800XE's revision 3 are not sources yet, so those need their dumps;
+`AtariRoms.LoadXlFromDirectory` loads any XL's or XE's. Without dumps, the debugger and the tests build the 400 and
+800's ROMs from these sources. The debugger's launch chooses by `roms`, as for every machine: `auto` (the default) loads
+MAME's `a800` or `a800pal` chips (`co12399b.rom`, `co12499b.rom`, `co14599b.rom`, ...) from `romDirectory`, else
+`RETROCORE_ATARI_ROMS`, else the cache's `atari8-roms/extract` when they load from it, and otherwise builds them; `sdk`
+always builds them; `dumps` refuses the launch without them. The folder may be the one holding `a800` and `a800pal`, or
+either set's own, beside which the other is found, so one folder serves both video standards; a folder named by
+`romDirectory` or the variable must hold the chips, and a chip missing from the cache's folder, or the wrong size,
+builds them. Atari BASIC follows them: with the dumps, `basic-revc.rom` (or `-reva`, `-revb`) in their folder or its
+`basic` folder when it is there, else its source, which the Machine view's ROM row then says of BASIC alone; one that is
+not 8 KB or cannot be read refuses the launch from a folder the launch names and is passed over for the build in the
+cache's. The 810's firmware is the drive's: MAME's `atari810` set in an `atari810` folder beside the dumps or in the
+folder they are looked for in, whatever `roms` says, else its source. A firmware chip that cannot be read, or is not 2
+KB, refuses the launch from a folder the launch names and is passed over from the cache's.
 
 ## Debugging
 
@@ -150,9 +151,10 @@ Enter fire. The debug host's requests for these are `retro/joystick` (a `port` f
 `AtariMachineTests`, `AtariControllerTests`, `PokeyTests`, `AtariTimingTests`, `AtariDiskTests`, `Atari810Tests`,
 `AtariTapeTests` and `AtariCartridgeTests` cover the 400 and 800, on MAME's `a800` set and Atari BASIC's cartridges when
 they are there and otherwise on the SDK's builds of the OS, the floating point package, the 810's firmware and BASIC.
-`AtariXlTests` covers the XL and XE, whose starts need the dumps. `AtariOsSourceTests`, `AtariFloatingPointSourceTests`,
-`AtariBasicSourceTests` and `Atari810SourceTests` pin each source's builds by digest, compare them with dumps when they
-are there, lint them, and run the machine on their builds (the OS's with the floating point dump).
+`AtariXlTests` covers the XL and XE, on their dumps or else the SDK's builds; the 1200XL's start needs its dump.
+`AtariOsSourceTests`, `AtariXlOsSourceTests`, `AtariFloatingPointSourceTests`, `AtariBasicSourceTests` and
+`Atari810SourceTests` pin each source's builds by digest, compare them with dumps when they are there, and lint them;
+all but `AtariXlOsSourceTests` run the machine on their builds (the OS's with the floating point dump).
 `AtariBasicDialectTests` checks the dialect against the ROM running on the machine. `AtariOracleTests` compares traces
 with MAME's when it finds MAME (`RETROCORE_MAME`, or `<cache>\mame\mame.exe`), leaving out interrupts, repeats of a
 waiting loop and what timed registers read.

@@ -10,7 +10,7 @@ using NativeAssembler = Retrocore.Assembler.Assembler;
 namespace Retrocore.Tests;
 
 // Historical names of the members of a .struct, .union or .enum, each documented by a ;; block of its own
-// (docs/backlog/MemberDocumentation.md).
+// (docs/DocComments.md).
 public sealed partial class HistoricalNameTests
 {
     // The backlog item's probe: documented struct fields and enum members, with old names code uses.

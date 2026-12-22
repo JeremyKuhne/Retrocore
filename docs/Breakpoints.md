@@ -191,6 +191,10 @@ reused while it was suspended, abandoned when an outer call returned, a 6502 sta
 calls) stops there and says so. A step out, or a step over a call, whose call never comes back, as when it switches to
 another task's stack, runs until that stack is reused or the step's budget pauses it.
 
+Calls are followed from the instructions the CPU fetched and the interrupts it took, so a call made another way, such as
+a Z80 `PUSH` and `JP` or a 6502 `PHA`, `PHA` and `RTS`, is not one. A suspended caller is also lost when a bank switch
+maps its stack away, as its return address no longer reads back.
+
 A device that holds the CPU for a while, as a disk controller's HALT or the VIC-II's bus requests do, lets it go in
 its own time, and a step waits for the hold to end; a breakpoint where the hold ends is checked first. A step that
 starts while the CPU is held then runs the held instruction; one that meets a hold on the way is judged where the

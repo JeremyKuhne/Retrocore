@@ -47,7 +47,8 @@ The language server checks documentation and style under 19 rule IDs (`Documenta
 `sections`, `historical-name`, `deprecated`, `using-shadow`, `undocumented-export`, `placement` and `exclusion`.
 Registers and flags in `In:`, `Out:`, `Keeps:` and `Uses:` are checked against the routine's CPU, and `Entry:`
 labels must lie inside the routine. `; retrocore: ignore=` turns a rule off for a file, a line or a `;;` block, may
-be narrowed to names, and is itself reported when it turns nothing off ([LintExclusions.md](LintExclusions.md)).
+be narrowed to names, and is itself reported when it turns nothing off
+([AssemblyStyle.md](../AssemblyStyle.md#turning-a-rule-off)).
 `SdkDocumentationTests.EveryRepositorySourceIsCleanInTheEditor` lints every source under `src` and `sample` in CI.
 
 ### Contracts, checked at run time
@@ -196,10 +197,10 @@ warnings, which most assemblers have many of; Retrocore's are [just started](#th
 ### Gaps others have filled
 
 1. **A warning tier in the assembler.** Named, ignorable assembler warnings, through the same rule IDs and
-   `ignore=` as the lint. Everything below needs it; [LintExclusions.md](LintExclusions.md) left it out of scope.
+   `ignore=` as the lint. Everything below needs it.
    Started: see [The assembler's warnings](#the-assemblers-warnings).
 2. **Unused and shadowed symbols:** labels, constants and macros nothing uses, in the editor, where
-   [Using.md](Using.md)'s name resolution already knows each use.
+   [`.using`](../NativeAssembly.md#using-a-scopes-names)'s name resolution already knows each use.
 3. **CPU pitfalls:** NMOS `JMP ($xxFF)`, a zero-page pointer at $FF, undocumented or unstable opcodes on a CPU
    that has them, and, opted into like `.page`, a branch that crosses a page in timed code. Started: NMOS
    `JMP ($xxFF)`, in [The assembler's warnings](#the-assemblers-warnings).

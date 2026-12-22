@@ -43,10 +43,11 @@ NOFIND:
 ;; NOFREE set, for CREATE. When there is none and CFLAG is set, a full subdirectory is extended by a block,
 ;; and the parent's entry for it updated; the root directory's size is fixed.
 ;;
-;; The kernel of September 1981 has no CFLAG: it never extends a directory. It has CREATE test D_ENTNUM instead of
-;; NOFREE. <PREPROOT> clears that once, for the root directory, but going down to a subdirectory clears only NOFREE.
-;; So a free entry passed on the way down stays in D_ENTBLK and D_ENTNUM when the last directory is full. That kernel
-;; also gives CPTERR for a subdirectory whose password-enable byte does not have exactly five bits set.
+;; The kernels before February 1982 have no CFLAG: they never extend a directory. They have CREATE test D_ENTNUM
+;; instead of NOFREE. <PREPROOT> clears that once, for the root directory, but going down to a subdirectory clears only
+;; NOFREE. So a free entry passed on the way down stays in D_ENTBLK and D_ENTNUM when the last directory is full. They
+;; also give CPTERR for a subdirectory whose password-enable byte does not have exactly five bits set. SOS 1.0 gives
+;; SYSDIRERR instead of DIRERR.
 ;;
 ;; A pathname that names only a volume gives BADPATH, with a made-up entry for the volume directory in DFIL
 ;; that OPEN can use.
@@ -119,7 +120,11 @@ DCRENTH:
     dec ENTCNTH
     bpl LOOKFIL2
 ERRDIR:
+    .if VERSION >= 109
     lda #DIRERR                     ; the file count and the blocks disagree
+    .else
+    lda #SYSDIRERR                  ; the file count and the blocks disagree
+    .endif
 FNDERR:
     sec
     rts
@@ -425,14 +430,15 @@ LOKNAM2:
 
 ;; Finds the volume the parsed pathname starts with and reads its root directory into GBUF.
 ;;
-;; It looks first among the logged-in volumes (<FINDVOL>), then in every block device (<LOOKVOL>). When the
-;; volume has open files but its drive holds another disk, it asks for the volume to be put back. It clears the
-;; directory variables (D_DEV on), copies the volume's status and the root header's fields (V_STATUS on), and
-;; steps PATHNML past the volume name.
+;; It looks first among the logged-in volumes (<FINDVOL>), then in every block device (<LOOKVOL>). When the volume has
+;; open files but its drive holds another disk, it asks for the volume to be put back (SOS 1.0 returns XDISKSW). It
+;; clears the directory variables (D_DEV on), copies the volume's status and the root header's fields (V_STATUS on),
+;; and steps PATHNML past the volume name.
 ;; In:    PATHNML = the parsed pathname
 ;; Out:
 ;;   carry   = set for an error
-;;   A       = the error: VNFERR, DUPVOL, NOTSOS (September 1981), XIOERROR, or one from the device
+;;   A       = the error: VNFERR, DUPVOL, NOTSOS (before February 1982), DIRERR (SOS 1.0),
+;;             XIOERROR, or one from the device
 ;;   VCBPTR  = the volume's VCB entry
 ;;   DEVNUM  = its device, also in D_DEV
 ;;   D_HEAD  = the root directory's first block, also in BLOKNML/BLOKNMH
@@ -445,7 +451,11 @@ PREPROOT:
     bcc ROOT1
 ROOT0:
     jsr LOOKVOL
+    .if VERSION >= 109
     bcs SRITZ
+    .else
+    bcs ROOTERR
+    .endif
 ROOT1:
     lda #0
     ldy #42
@@ -468,14 +478,25 @@ CLRDSP:
     lda (VCBPTR),y
     sta BLOKNMH
     sta D_HEAD+1
+    .if VERSION < 109
+ROOTRD:
+    .endif
     jsr RDGBUF
     bcc ROOT2
     pha
     ldy #VCBSTAT
     lda (VCBPTR),y
     asl a                           ; carry = files are open
+    .if VERSION < 109
+    lda #0
+    sta SERR
+    .endif
     pla
     bcs ROOTERR                     ; report the error for a volume in use
+    .if VERSION < 109
+    cmp #XDISKSW
+    beq ROOTRD                      ; the disk was switched: read it again
+    .endif
     bne ROOT0                       ; otherwise look in the other devices
 ROOT2:
     jsr CHKROOT
@@ -483,9 +504,14 @@ ROOT2:
     ldy #VCBSTAT
     lda (VCBPTR),y
     bpl ROOT0
+    .if VERSION >= 109
     jsr USRREQ                      ; files are open: ask for the volume
     bcc ROOT1
     lda #VNFERR
+    .else
+    lda #XDISKSW                    ; files are open: <BFMGR> checks the volume and tries again
+    sec
+    .endif
 SRITZ:
     rts
 ROOT3:
@@ -533,7 +559,8 @@ NOTROOT:
 ; Finding and logging in volumes
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; Looks for the volume named at PATHNML among the VCB entries, swapping it in if it was swapped out.
+;; Looks for the volume named at PATHNML among the VCB entries, swapping it in if it was swapped out. SOS
+;; 1.0 has no swapping.
 ;; In:    PATHNML = the volume name
 ;; Out:
 ;;   carry   = set when it is not there, or with A = XIOERROR when it was not put back
@@ -569,6 +596,7 @@ VOLNAM:
     bne VOLNAM
     pla
     sta VCBPTR
+    .if VERSION >= 109
     tax
     lda VCB+VCBSWAP,x
     beq FOUNDVOL
@@ -576,6 +604,7 @@ VOLNAM:
     bcc FOUNDVOL
     lda #XIOERROR
     rts
+    .endif
 FOUNDVOL:
     clc
     rts
@@ -588,24 +617,30 @@ NXTVCB:
 
 ;; Looks for the volume named at PATHNML in every block device, logging in what each device holds.
 ;;
-;; It goes through the block device list (BLKDLST, copied to SCRTCH), skipping D_DEV, the device already tried.
-;; A device with a logged-in volume that has no open files is read again and logged in again; one whose volume
-;; has open files is only checked for a switched disk holding the volume wanted (<SNSWIT1>). A device with no
-;; volume gets a free VCB entry, or one with no open files (<FREEVCB>). A device that cannot be read loses its
-;; VCB entry. When every VCB entry has open files it returns with carry set but no error code in A.
+;; It goes through the block device list (BLKDLST, copied to SCRTCH; SOS 1.0 has the device manager write it there),
+;; skipping D_DEV, the device already tried. A device with a logged-in volume that has no open files is read again and
+;; logged in again; one whose volume has open files is only checked for a switched disk holding the volume wanted
+;; (<SNSWIT1>). A device with no volume gets a free VCB entry, or one with no open files (<FREEVCB>). A device that
+;; cannot be read loses its VCB entry. When every VCB entry has open files it returns with carry set but no error code
+;; in A.
 ;;
 ;; The kernel of September 1981 does not take over an entry with no open files, so it returns that way as soon as no
 ;; entry is free. It also gives NOTSOS at the first disk that is not a SOS volume, without trying the devices after it,
 ;; unless files are open on the volume last seen in that drive.
+;;
+;; SOS 1.0 passes over a device whose volume has open files. It stops with VCBERR when no entry is free, and gives
+;; NOTSOS only for a Pascal disk whose volume name is the one wanted. A disk that isn't a SOS volume but has the name
+;; where a SOS directory keeps it gives DIRERR.
 ;; In:    PATHNML = the volume name, D_DEV = a device to skip, or 0
 ;; Out:
 ;;   carry   = set for an error
-;;   A       = the error: VNFERR, DUPVOL, NOTSOS, XIOERROR, or one from the device
+;;   A       = the error: VNFERR, DUPVOL, NOTSOS, DIRERR (SOS 1.0), XIOERROR, or one from the device
 ;;   VCBPTR  = the volume's VCB entry
 ;;   DEVNUM  = its device
 ;; Uses:  X, Y, SCRTCH, TOTDEVS, GBUF
 ;; See:   <PREPROOT>, <LOGVCB>, <CHKROOT>
 LOOKVOL:
+    .if VERSION >= 109
     ldx #12
 LOOKVOL1:
     lda BLKDLST,x
@@ -614,6 +649,15 @@ LOOKVOL1:
     bpl LOOKVOL1
     sta TOTDEVS                     ; the count, from the list's first byte
     inx
+    .else
+    lda #9                          ; the device manager lists the block devices
+    ldx #<SCRTCH
+    ldy #>SCRTCH
+    jsr BLKDLIST
+    ldx SCRTCH
+    stx TOTDEVS
+    ldx #0
+    .endif
 LOKDEV1:
     inx
     stx SCRTCH                      ; SCRTCH is now the index of the device being tried
@@ -643,7 +687,12 @@ ENTVCB2:
     adc #VCBSIZE
     bcc ENTVCB2
     .endif
+    .if VERSION < 109
+    lda #VCBERR                     ; no entry is free: SOS 1.0 stops
+    jsr SYSDEATH
+    .else
     rts                             ; no entry can be used: carry set
+    .endif
 CHKVLOG:
     ldy #0
     lda (VCBPTR),y
@@ -667,7 +716,11 @@ FREEVCB:
 LOKVOL1:
     ldy #VCBSTAT
     lda (VCBPTR),y
+    .if VERSION >= 109
     bmi SNSWIT                      ; files are open on it
+    .else
+    bmi NXTDEV                      ; files are open on it: its name was looked at already
+    .endif
     ldy #VCBROOT+1
     lda (VCBPTR),y
     tax
@@ -678,6 +731,9 @@ GETROOT:
     bcc LOKVOL2
     lda #0
     tay
+    .if VERSION < 109
+    sta SERR
+    .endif
     sta (VCBPTR),y                  ; unreadable: the entry is freed
     beq NXTDEV
 LOKVOL2:
@@ -695,6 +751,7 @@ NXTDEV:
     bcc LOKDEV1
     lda #VNFERR
     rts
+    .if VERSION >= 109
 SNSWIT:
     ldy #VCBDEV
     lda (VCBPTR),y
@@ -767,8 +824,30 @@ SNSWIT6:
 NONSOS:
     lda #NOTSOS
     rts
+    .else
+NONSOS:
+    ldy #0                          ; a Pascal disk whose volume name is the one wanted?
+    lda (PATHNML),y
+    tay
+NONSOS1:
+    lda (PATHNML),y
+    cmp GBUF+6,y                    ; Pascal's directory keeps the name there, length first
+    bne NONSOS2
+    dey
+    bpl NONSOS1
+    ldx DEVNUM
+    lda #NOTSOS
+    sec
+    rts
+NONSOS2:
+    jsr CHKROOT                     ; or that name where SOS keeps it? then DIRERR
+    bne NXTDEV
+    lda #DIRERR
+    sec
+    rts
+    .endif
 
-;; Finds the logged-in VCB entry for device DEVNUM, passing over swapped-out volumes.
+;; Finds the logged-in VCB entry for device DEVNUM, passing over swapped-out volumes (SOS 1.0 has none).
 ;; In:    DEVNUM = the device, VCBPTR+1 = the VCB page
 ;; Out:   carry = clear when found, VCBPTR = the entry, X = the same
 ;; Uses:  A
@@ -780,8 +859,10 @@ DVCB1:
     tax
     lda VCB,x
     beq DVCB2
+    .if VERSION >= 109
     lda VCB+VCBSWAP,x
     bne DVCB2
+    .endif
     lda VCB+VCBDEV,x
     cmp DEVNUM
     beq FOUNDEV
@@ -795,7 +876,7 @@ DVCB2:
 ;; Looks for another VCB entry with the name of the volume in GBUF, before that volume is logged in at VCBPTR.
 ;;
 ;; Such an entry with no open files is freed. One with open files stops the login: DUPLFLAG is set and the entry
-;; is kept in VCBENTRY.
+;; is kept in VCBENTRY (not in SOS 1.0).
 ;; In:    VCBPTR = the entry being logged in, GBUF = the volume's first directory block
 ;; Out:   carry = set for a duplicate with open files, VCBPTR = unchanged
 ;; Uses:  A, Y, DUPLFLAG, VCBENTRY
@@ -829,8 +910,10 @@ FNDDUP1:
 FOUNDDUP:
     sta DUPLFLAG
     sec
+    .if VERSION >= 109
     lda VCBPTR
     sta VCBENTRY
+    .endif
     bcs FNDDUP1
 
 ;; Logs the volume whose root directory is in GBUF into the VCB entry at VCBPTR, unless it is already there.
@@ -838,7 +921,7 @@ FOUNDDUP:
 ;; The entry gets the volume's name, device, size, root block and bitmap block, and the device's unchanged
 ;; bitmap buffers are dropped (CLEARBMS). When an open volume of the same name is on the same device, that entry
 ;; is used instead and swapped in, VCBPTR pointing at it; when it is on another device, the entry is left free
-;; and DUPLFLAG set.
+;; and DUPLFLAG set. SOS 1.0 doesn't drop the bitmap buffers, and leaves the entry free on whichever device.
 ;; In:    VCBPTR = the entry, GBUF = the root directory's first block, BLOKNML/BLOKNMH = its block number,
 ;;        DEVNUM = the device
 ;; Out:   carry = set when it is not a SOS volume, VCBPTR = the volume's entry
@@ -878,7 +961,9 @@ MOVOLNM:
     ldy #VCBDEV
     lda DEVNUM
     sta (VCBPTR),y
+    .if VERSION >= 109
     jsr CLEARBMS
+    .endif
     lda GBUF+VTBLK+4
     ldy #VCBTBLK
     sta (VCBPTR),y
@@ -897,11 +982,16 @@ MOVOLNM:
     lda GBUF+VBMAP+5
     iny
     sta (VCBPTR),y
+    .if VERSION < 109
+NOTLOG0:
+    .endif
     clc
 VCBLOGD:
     rts
+    .if VERSION >= 109
 NOTLOG0:
     jmp NOTLOG1
+    .endif
 
 ;; Compares the volume name in the root directory header in GBUF with the VCB entry at VCBPTR.
 ;; In:    GBUF = the root directory's first block, VCBPTR = the entry
@@ -928,13 +1018,14 @@ VCBCMP1:
 ;; Checks that the volume at VCBPTR is the one in device DEVNUM, by reading its root directory (block 2).
 ;; In:    VCBPTR = the volume's VCB entry, DEVNUM = the device
 ;; Out:   carry = clear when it is; when not, A = VNFERR if the block could not be read, 0 if it holds another
-;;        volume
+;;        volume (SOS 1.0: the device's error, or 2)
 ;; Uses:  X, Y, BLOKNML, BLOKNMH, GBUF
 ;; See:   <CMPVCB>, <BFMGR>
 VERFYVOL:
     ldx #0
     lda #2
     jsr GETROT0
+    .if VERSION >= 109
     bcs NOVRFY1
     jsr CMPVCB
     bcc NOVRFY
@@ -944,8 +1035,20 @@ NOVRFY:
 NOVRFY1:
     lda #VNFERR
     rts
+    .else
+    bcs NOVRFY
+    jsr CMPVCB
+    lda #2                          ; not the volume: <BFMGR> knows this code
+    bcs NOVRFY
+    ldy #VCBSTAT                    ; it is, so the disk is no longer in doubt
+    lda (VCBPTR),y
+    and #$FF-DSWITCH
+    sta (VCBPTR),y
+NOVRFY:
+    rts
+    .endif
 
-;; Reads a block of device DEVNUM into GBUF.
+;; Reads a block of device DEVNUM into GBUF. SOS 1.0 reads it again, once, when the disk was switched.
 ;; In:    A = the block number's low byte, X = its high byte, DEVNUM = the device
 ;; Out:   carry = set for an error, A = the error
 ;; Uses:  X, Y, BLOKNML, BLOKNMH
@@ -953,12 +1056,27 @@ NOVRFY1:
 GETROT0:
     sta BLOKNML
     stx BLOKNMH
+    .if VERSION < 109
+    lda #2
+    sta RDTRIES
+GETROT1:
+    lda #0
+    sta SERR
     jsr RDGBUF
     bcc RETROT2
+    cmp #XDISKSW
+    bne NOTSAME
+    dec RDTRIES
+    bne GETROT1
+    .else
+    jsr RDGBUF
+    bcc RETROT2
+    .endif
 NOTSAME:
     sec
 RETROT2:
     rts
+    .if VERSION >= 109
 NOTLOG1:
     ldx VCBPTR                      ; an open volume of this name is at VCBENTRY
     lda VCBENTRY
@@ -980,6 +1098,7 @@ NOTLOG2:
     sta VCBPTR
     clc
     rts
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Free blocks
@@ -989,7 +1108,8 @@ NOTLOG2:
 ;;
 ;; A free count of 0 in the VCB entry means it is not known. Then it writes back the bitmap in memory (UPBMAP),
 ;; reads each of the volume's bitmap blocks into GBUF and counts its set bits, and stores the count and the first
-;; bitmap block with free space (VCBCMAP) in the entry. Each bitmap block covers 4096 blocks.
+;; bitmap block with free space (VCBCMAP) in the entry. Each bitmap block covers 4096 blocks. On a volume of 4,096
+;; blocks or a multiple, SOS 1.0 counts the block after the bitmap too.
 ;; In:    VCBPTR = the volume, REQL/REQH = the blocks wanted
 ;; Out:   carry = set for an error, A = OVRERR when there are too few, or an error from the device
 ;; Uses:  X, Y, SCRTCH, BMCNT, NOFREE, BLOKNML, BLOKNMH, GBUF
@@ -1002,6 +1122,7 @@ TSFRBLK:
     bne CMPFREB
     dey
     lda (VCBPTR),y
+    .if VERSION >= 109
     tax
     dey
     lda (VCBPTR),y
@@ -1009,11 +1130,12 @@ TSFRBLK:
     dex
 TSFR01:
     txa
+    .endif
     lsr a
     lsr a
     lsr a
     lsr a
-    sta BMCNT                       ; the bitmap blocks, less one
+    sta BMCNT                       ; the bitmap blocks, less one (SOS 1.0: one more on a multiple of 4,096)
     lda #0
     sta SCRTCH
     sta SCRTCH+1
@@ -1039,7 +1161,11 @@ BMAPRD:
     inc BLOKNML                     ; the bitmap blocks follow each other
     bne BMAPRD
     inc BLOKNMH
+    .if VERSION >= 109
     jmp BMAPRD
+    .else
+    bne BMAPRD
+    .endif
 CHGVCB:
     ldy #VCBCMAP
     lda NOFREE
@@ -1069,7 +1195,8 @@ TFBERR:
 
 ;; Adds the set bits of the bitmap block in GBUF, its free blocks, to the count in SCRTCH, and records in NOFREE
 ;; the first bitmap block that has any. The kernel of September 1981 takes the size's high byte as it is, not less 1,
-;; so on a volume of 4,096 blocks or a multiple the number it records is one too high.
+;; so on a volume of 4,096 blocks or a multiple the number it records is one too high. SOS 1.0 does so too, but
+;; <TSFRBLK> does the same there, so the number is right.
 ;; In:    GBUF = the bitmap block, SCRTCH/SCRTCH+1 = the count so far, BMCNT = the bitmap blocks left after this
 ;; Out:   SCRTCH/SCRTCH+1 = the new count, NOFREE = the first bitmap block with space, once there is one
 ;; Uses:  A, X, Y

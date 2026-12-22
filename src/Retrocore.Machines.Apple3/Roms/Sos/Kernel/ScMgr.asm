@@ -5,6 +5,9 @@
 ; Names follow Apple's SOS 1.3 listing.
 
 ZZORG:
+    .if VERSION < 109
+    .byte $00                       ; between the modules of SOS 1.0
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Parameter description tables
@@ -17,10 +20,14 @@ ZZORG:
 ; - bits 1-0: the parameter's length in bytes, less one.
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; The highest request number of the file calls ($C0-$D3), the last entry of <FSC_TBL>.
+;; The highest request number of the file calls ($C0-$D3; $C0-$D1 in SOS 1.0), the last entry of <FSC_TBL>.
+    .if VERSION >= 109
 FSC_CNT = $13
+    .else
+FSC_CNT = $11
+    .endif
 
-;; The parameter descriptions of the file calls, $C0-$D3, four bytes each.
+;; The parameter descriptions of the file calls, $C0-$D3 ($C0-$D1 in SOS 1.0), four bytes each.
 ;; See: <MOVE_PARMS>, <FMGR>
 FSC_TBL:
     .byte $3, $5D, $00, $00                 ; $C0 CREATE
@@ -41,8 +48,10 @@ FSC_TBL:
     .byte $2, $0B, $00, $00                 ; $CF GET_MARK
     .byte $3, $00, $30, $00                 ; $D0 SET_EOF
     .byte $2, $0B, $00, $00                 ; $D1 GET_EOF
+    .if VERSION >= 109
     .byte $1, $00, $00, $00                 ; $D2 SET_LEVEL
     .byte $1, $80, $00, $00                 ; $D3 GET_LEVEL
+    .endif
 
 ;; The highest request number of the device calls ($80-$85), the last entry of <DSC_TBL>.
 DSC_CNT = 5
@@ -85,20 +94,25 @@ MSC_TBL:
     .byte $2, $18, $00, $00                 ; $44 GET_SEG_NUM
     .byte $1, $00, $00, $00                 ; $45 RELEASE_SEG
 
-;; The call number that calls <DBUGBRK>, the debugger's hook, before the call is checked.
+;; The call number that calls DBUGBRK, the debugger's hook, before the call is checked. SOS 1.0 has no such call.
 DBUG = $FE
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Registers, the interrupt receiver's saved state, and zero page
 ; ---------------------------------------------------------------------------------------------------------------------
 
+B_REG = $FFEF                       ;; the bank register: which bank of memory is at $2000-$9FFF
 Z_REG = $FFD0                       ;; the zero-page register: which page of memory is zero page
 SP_SAVE = $01FF                     ;; the caller's stack pointer, which IRQ_RCVR saved on the SOS stack
 Z_SAVE = $01FD                      ;; the caller's zero-page register, saved on the SOS stack
 B_SAVE = $01FC                      ;; the caller's bank register, saved on the SOS stack
 
 ADR_LOW = $2000                     ;; the lowest address a caller's pointer may hold
+    .if VERSION >= 109
 ADR_HIGH = $B800                    ;; the address above the highest a caller's pointer may hold
+    .else
+ADR_HIGH = $C000                    ;; the address above the highest a caller's pointer may hold
+    .endif
 ADR_MID = $A000                     ;; the end of the switched bank ($2000-$9FFF); higher addresses are never switched
 
 ;; SCMGR's own zero-page locations, in SOS zero page.
@@ -135,7 +149,7 @@ PARM_CNT = MOVE_VARS+8              ;; the parameters left to copy
 ;;
 ;; The call number's top bits pick the manager, and the rest is the request number:
 ;;
-;; - $C0-$D3, file calls: <FMGR>, with the parameters at <F_TPARMX>.
+;; - $C0-$D3 ($C0-$D1 in SOS 1.0), file calls: <FMGR>, with the parameters at <F_TPARMX>.
 ;; - $80-$85, device calls: <DMGR>, with the parameters at <D_TPARMX>.
 ;; - $60-$65, utility calls: <UMGR>, with the parameters at <U_TPARMX>.
 ;; - $40-$45, memory calls: <MMGR>, with the parameters at <M_TPARMX>.
@@ -143,7 +157,7 @@ PARM_CNT = MOVE_VARS+8              ;; the parameters left to copy
 ;; The manager is jumped to, so it returns to SCMGR's caller, <IRQ_RCVR>, which hands the error code back to the
 ;; program in A. The caller's zero page must be SOS's user zero page, $1A (CZPAGE).
 ;; In: SP_SAVE = the caller's stack pointer, Z_SAVE = the caller's zero page, B_SAVE = the caller's bank
-;; Out: SERR = 0 or the error code, carry = set for an error
+;; Out: SERR = 0 or the error code, carry = set for an error (in SOS 1.0, not dependable for OPEN of a device)
 ;; Errors: BADCZPAGE, BADSCNUM, BADSCPCNT, BADXBYTE, BADSCBNDS (returned through <SYSERR>)
 ;; See: <MOVE_PARMS>, <POINTER>, <IRQ_RCVR>, <SYSERR>
 SCMGR:
@@ -176,12 +190,14 @@ SCM010:
 SCM020:
     ldy #0
     lda (SCPTR),y
+    .if VERSION >= 109
     cmp #DBUG
     bne SCM025
     .if VERSION >= 110
     jsr DBUGBRK
     .else
     jmp DBUGBRK
+    .endif
     .endif
 SCM025:
     sta SCNUM
@@ -255,6 +271,9 @@ SCM_ERR1:
 ;;   result straight there.
 ;; - A pointer goes through <POINTER>. A pointer to an output list is skipped, and its two zero-page bytes left
 ;;   alone, when the length parameter after it is 0.
+;;
+;; In SOS 1.0 a pointer's error ends the copying but comes back with carry clear, so <SCMGR> calls the manager all the
+;; same, with the parameters copied so far; SERR has the error until the manager changes it.
 ;; In: A = the table's highest request number, X/Y = the table's address (low, high), SCRNUM = the request number,
 ;;   SCPTR = the caller's parameter list, TPARMX = where the parameters go
 ;; Out: carry = set for an error
@@ -360,8 +379,13 @@ REFERENCE:
     beq ENDLOOP0
 REF1:
     ldy SCPTRX
+    .if VERSION >= 109
     jsr POINTER
     bcs PARM_ERR
+    .else
+    jsr POINTER
+    bcs PARM_EXIT
+    .endif
 ENDLOOP0:
     inx
     inc SCPTRX
@@ -374,6 +398,10 @@ ENDLOOP1:
     bmi PARM_EXIT                   ; a call with no parameters (COLD_START)
     jmp PARMLOOP
 PARM_EXIT:
+    .if VERSION < 109
+    lda SYSBANK                     ; the managers run with the system bank selected
+    sta B_REG
+    .endif
     clc
 PARM_ERR:
     rts
@@ -392,6 +420,10 @@ PARM_ERR:
 ;;
 ;; Last, an extended address in page $01 moves to page $81 of the bank pair below, the same memory, because the block
 ;; file manager can't use page $01 there; $80:01xx has no such pair and is an error.
+;;
+;; SOS 1.0's kernel starts at $C000, so its limit is $BFFF, not $B7FF. A plain address in page $20 is an error; bank 0
+;; is X byte $80, as the other banks are $8n; and with X byte $80-$8E every address from page $81 up moves to the next
+;; bank pair, $8000 lower.
 ;;
 ;; The result goes in the two zero-page bytes at X, with its X byte at SXPAGE+1,X.
 ;; In: SCPTR,Y = the caller's pointer (two bytes), X = the zero-page location for the result
@@ -433,6 +465,7 @@ PTR_X8F:
     bcs PTR_ERR
     bcc PTR_EXIT
 PTR_X808E:
+    .if VERSION >= 109
     cpy #$80
     bcc PTR_X0
     cmp #0
@@ -467,6 +500,35 @@ PTR030:
     bne PATCH
     dey                             ; $8n:00xx is $8n-1:80xx
     lda #$80
+    .else
+    cpy #$80
+    bcc PTR_X0
+    cmp #$81
+    bcc PTR020
+    iny                             ; $8n:81xx up is $8n+1:01xx up
+    and #$7F
+PTR020:
+    cmp #0
+    beq PTR_ERR
+    bne PATCH
+PTR_X0:
+    cpy #0
+    bne PTR_ERR1
+    cmp #>ADR_LOW+1                 ; page $20 is refused
+    bcc PTR_ERR
+    cmp #>ADR_HIGH
+    bcs PTR_ERR
+    cmp #>ADR_MID
+    bcs PTR_EXIT
+    sec
+    sbc #$20                        ; bank n: $2100-$9FFF is $8n:0100-7FFF, for bank 0 too
+    pha
+    lda B_REG                       ; the caller's bank, still selected
+    and #$0F
+    ora #$80
+    tay
+    pla
+    .endif
 PATCH:
     cpy #$80
     bcc PTR_EXIT
@@ -475,7 +537,11 @@ PATCH:
     cpy #$80
     beq PTR_ERR
     dey                             ; $8n:01xx is $8n-1:81xx
+    .if VERSION >= 109
     lda #$81
+    .else
+    ora #$80
+    .endif
 PTR_EXIT:
     sta 1,x
     tya

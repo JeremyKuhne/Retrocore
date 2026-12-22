@@ -285,7 +285,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 lisa colecovision adam ti99-4a">
+<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa colecovision adam ti99-4a">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -841,6 +841,7 @@ function showKeys(){
         :machine()==='apple2'?'Audio output (speaker, plus Mockingboard when in slot 4)'
         :machine()==='pet'?'Audio output (user port speaker)'
         :machine()==='c64'||machine()==='c128'?'Audio output (SID sound)'
+        :machine()==='kaypro2'?'Audio output (keyboard speaker)'
         :machine()==='lisa'?'Audio output (speaker)'
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'

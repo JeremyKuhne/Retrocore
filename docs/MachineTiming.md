@@ -74,6 +74,7 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
 | Apple III | `Reset()` as CONTROL-RESET. `PressReset(control)` is the key: with the environment's NMI enable clear it does nothing; with it set, RESET alone raises NMI, and CONTROL-RESET resets the processor, or in Apple II emulation raises NMI too. |
 | TRS-80 Model I, Model III | `Reset()` presses the reset button, which raises the Z80's NMI rather than its RESET. |
 | Atari 400 and 800 | `PowerOn()` resets the CPU. SYSTEM RESET (`AtariKeyboard.SystemReset`) is an NMI through ANTIC, not the CPU's RESET. |
+| Atari XL and XE | `PowerOn()` clears RAM and resets the machine. RESET (`AtariKeyboard.SystemReset`) resets the CPU, the PIA and ANTIC, keeping RAM. |
 | BBC Micro | `PressBreak()`: BREAK resets the CPU and the user VIA. |
 | TRS-80 Model 100 | `Reset()` is `PowerOn()`, as its RESET button is. |
 | Apple Lisa | `PressReset()`: the reset switch, which resets the system as a double bus fault does: the boards, the floppy disk controller's 6504 and the 68000, keeping memory. |

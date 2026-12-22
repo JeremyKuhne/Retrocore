@@ -189,6 +189,7 @@ public static class MediaRecognizer
     {
         IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk), Trs80Volumes.RsDos(disk)];
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
+        if (found.Count == 0 && Attempt(() => Kaypro(CpmSectorOrder.Kaypro(disk))) is { } kaypro) { found.Add(kaypro); }
         if (found.Count == 0 && Attempt(() => CpmVolumes.Read("Model 4", CpmSectorOrder.Model4(disk), CpmGeometry.Model4)) is { } cpm)
         {
             found.Add(cpm);
@@ -196,6 +197,11 @@ public static class MediaRecognizer
 
         return found;
     }
+
+    // The CP/M disk of a Kaypro II, or by its length of a Kaypro 4, or null.
+    private static IMediaVolume? Kaypro(byte[] image) => image.Length < KayproFormat.DoubleSidedLength
+        ? CpmVolumes.Read("Kaypro II", image, CpmGeometry.KayproII)
+        : CpmVolumes.Read("Kaypro 4", image, CpmGeometry.Kaypro4);
 
     // The CP/M disk of a machine whose image is known by its size, or null.
     private static MediaReading? CpmBySize(byte[] image)
@@ -207,10 +213,10 @@ public static class MediaRecognizer
             format = "Altair 8-inch";
             volume = CpmVolumes.Read("Altair", CpmSectorOrder.Altair(image), CpmGeometry.Altair);
         }
-        else if (KayproFormat.IsImage(image.Length) && image.Length < KayproFormat.DoubleSidedLength)
+        else if (KayproFormat.IsImage(image.Length))
         {
             format = "Kaypro sectors";
-            volume = CpmVolumes.Read("Kaypro II", image, CpmGeometry.KayproII);
+            volume = Kaypro(image);
         }
 
         return volume is null ? null : new(format, [volume], []);

@@ -35,6 +35,7 @@ internal sealed partial class Apple3DebugTarget
 
     // The start of SOS's kernel in the system bank.
     private const int SosKernelStart = 0xB800;
+    private const int Sos10KernelStart = 0xC000;
 
     // The end of the switchable banks' window.
     private const int SwitchableEnd = 0xA000;

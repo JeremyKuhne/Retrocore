@@ -222,6 +222,8 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "controllerType", "sound"]);
     }
     const lisa = machineById("lisa");
+    assert.deepEqual(machineById("kaypro2")?.choices.map(choice => [choice.option, choice.default]),
+        [["sound", "speaker"]], "the keyboard's sounds are on as the launch defaults them");
     assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"], ["profileSize", "none"]], "as the launch defaults them");
     const coleco = machineById("colecovision");
     assert.deepEqual(coleco?.cartridgeFormats, ["col", "rom", "bin"]);

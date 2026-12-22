@@ -85,7 +85,7 @@ public class MachineCapabilityTests
     private static readonly Dictionary<string, int> s_channels = new()
     {
         ["apple2"] = 1, ["apple2-mockingboard"] = 2, ["apple3"] = 1, ["atari800"] = 1, ["bbc"] = 1,
-        ["c64"] = 1, ["coco"] = 1, ["pet"] = 1, ["trs80-model100"] = 1, ["vic20"] = 1
+        ["c64"] = 1, ["coco"] = 1, ["kaypro2"] = 1, ["pet"] = 1, ["trs80-model100"] = 1, ["vic20"] = 1
     };
 
     // The largest key code each machine types; the others type ASCII.

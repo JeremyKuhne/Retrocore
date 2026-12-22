@@ -37,7 +37,7 @@ MOVMRK:
 
 ;; SET_MARK: moves the open file's position, which must stay within the end of file.
 ;; In: FCBPTR = the file's FCB, C_BASE = what the position is relative to (see <ADJMARK>), C_MARK = the position
-;; Out: carry = set on an error, A = the error code (POSNERR for a position beyond the end of file)
+;; Out: carry = set on an error, A = the error code (POSNERR for a position beyond the end of file; EOFERR in SOS 1.0)
 ;; Uses: X, Y
 ;; See: <ADJMARK>, <RDPOSN>, <GETMARK>
 SETMARK:
@@ -55,23 +55,33 @@ CMPEOF:
     dey
     dex
     bpl CMPEOF
+    .if VERSION >= 109
     bmi CKSAMBLK                    ; at the end of file
+    .else
+    bcs CKSAMBLK
+    .endif
 ERRMEOF:
+    .if VERSION >= 109
     lda #POSNERR
+    .else
+    lda #EOFERR
+    .endif
     rts
 
 ;; Works out the position a SET_MARK or SET_EOF call asks for, in TPOSLL, TPOSLH and TPOSHI.
 ;;
-;; The call's position is a four-byte number whose top byte must be 0. By C_BASE, it is the position itself (0), a
-;; distance back from the end of file (1), forward from the mark (2) or back from the mark (3). A result below 0 or
-;; beyond three bytes is an error.
+;; The call's position is a four-byte number whose top byte must be 0 (SOS 1.0 ignores it). By C_BASE, it is the
+;; position itself (0), a distance back from the end of file (1), forward from the mark (2) or back from the mark (3).
+;; A result below 0 or beyond three bytes is an error.
 ;; In: FCBPTR = the file's FCB, C_BASE = the base, C_MARK = the number
 ;; Out: carry = set on an error, A = POSNERR, TPOSLL/TPOSLH/TPOSHI = the position
 ;; Uses: X, Y
 ;; See: <SETMARK>, <SETEOF>
 ADJMARK:
+    .if VERSION >= 109
     lda C_MARK+3
     bne ERRPOSN
+    .endif
     ldx #$FD                        ; counts up to 0 over the three bytes
     ldy #FCBMARK
     lda C_BASE
@@ -122,7 +132,8 @@ ADJMRK1:
 ;; stops the walk: its bit (and those below it) is set in FCBSTAT and the buffers below it are zeroed, ready for
 ;; WRITE to allocate them. Directory files move a block at a time along their links instead (<DIRMARK>).
 ;;
-;; The old mark is kept in <OLDMARK>, and POSPTR is set to the buffer page of the position.
+;; The old mark is kept in OLDMARK, and POSPTR is set to the buffer page of the position. SOS 1.0 doesn't check the
+;; volume or keep the old mark.
 ;; In: FCBPTR = the file's FCB, TPOSLL/TPOSLH/TPOSHI = the position, DATPTR and TINDX = the file's buffers
 ;; Out: carry = set on an error, A = the error code, FCBMARK = the position, POSPTR = its page in the data buffer
 ;; Uses: X, Y, LEVELS, SCRTCH, CNTENT, DEVNUM, BLOKNML/BLOKNMH
@@ -150,8 +161,13 @@ TYPMARK:
     lda (FCBPTR),y
     beq FERRTYP                     ; no storage type: not a real FCB
     cmp #4
+    .if VERSION >= 109
     bcc CHKDSKSW                    ; seed, sapling or tree
+    .else
+    bcc TREPOS                      ; seed, sapling or tree
+    .endif
     jmp DIRMARK
+    .if VERSION >= 109
 CHKDSKSW:
     ldy #FCBDEVN
     lda (FCBPTR),y
@@ -166,6 +182,7 @@ CHKDSKS1:
     bcc CHKDSKS1
     lda #VNFERR
     rts
+    .endif
 FERRTYP:
     ldy #FCBREFN
     sta (FCBPTR),y                  ; free the FCB
@@ -255,7 +272,11 @@ POSINDEX:
     dec TINDX+1
 NOIDXDAT:
     lda #IDXALC+DATALC
+    .if VERSION >= 109
     jmp NODATA
+    .else
+    bne NODATA
+    .endif
 SAPLEVEL:
     sta BLOKNML
     lda (TINDX),y
@@ -295,7 +316,11 @@ ZPIDX1:
     iny
     bne ZPIDX1
     dec TINDX+1
+    .if VERSION >= 109
     jmp SVMARK
+    .else
+    bcs SVMARK
+    .endif
 
 ;; Zeroes the data buffer, both pages at DATPTR.
 ;; In: DATPTR = the buffer
@@ -323,11 +348,15 @@ POSNEW3:
 RNEWPOS:
     sta BLOKNMH
     jsr RFCBDAT
+    .if VERSION >= 109
     bcs PRITZ
+    .else
+    bcs POSERR
+    .endif
     jsr CLRSTATS                    ; every level of the position exists
 
-;; Sets the open file's mark to TPOSLL/TPOSLH/TPOSHI, keeping the old one in <OLDMARK>, and points POSPTR at the page
-;; of the data buffer the position is in.
+;; Sets the open file's mark to TPOSLL/TPOSLH/TPOSHI, keeping the old one in OLDMARK (not in SOS 1.0), and points
+;; POSPTR at the page of the data buffer the position is in.
 ;; In: FCBPTR = the file's FCB, DATPTR = its data buffer
 ;; Out: carry = clear, POSPTR = the page
 ;; Uses: A, X, Y
@@ -336,8 +365,10 @@ SVMARK:
     ldy #FCBMARK+2
     ldx #2
 SVMRK1:
+    .if VERSION >= 109
     lda (FCBPTR),y
     sta OLDMARK-FCBMARK,y
+    .endif
     lda TPOSLL,x
     sta (FCBPTR),y
     dey
@@ -353,9 +384,11 @@ SVMRK1:
     lda SISDATP
     sta SISPOSP
     rts
+    .if VERSION >= 109
 PRITZ:
     sec
     rts
+    .endif
 
 ;; Clears FCBSTAT's bits that say a data, index or top index block is missing for the position.
 ;; In: FCBPTR = the file's FCB
@@ -372,7 +405,8 @@ CLRSTATS:
 ;; Positions a directory file, reading block by block along its links from the buffered block to the new one.
 ;;
 ;; Each directory block starts with the previous block's number and the next one's. Other storage types are not
-;; compatible with this SOS and fail with CPTERR, through <SYSERR>. A missing link is EOFERR.
+;; compatible with this SOS and fail with CPTERR, through <SYSERR> (SOS 1.0 stops, through <SYSDEATH>). A missing link
+;; is EOFERR.
 ;; In: A = the storage type, SCRTCH = how many pages forward (negative for back) the position is
 ;; Out: carry = set on an error, A = the error code
 ;; See: <RDPOSN>
@@ -380,7 +414,11 @@ DIRMARK:
     cmp #DIRTYP
     beq DIRPOS
     lda #CPTERR
+    .if VERSION >= 109
     jsr SYSERR
+    .else
+    jsr SYSDEATH
+    .endif
 DIRPOS:
     lda SCRTCH
     lsr a
@@ -519,29 +557,38 @@ FILEIO1:
 
 ;; Reads or writes one 512-byte block through the device manager, its command, buffer and block already set.
 ;;
-;; A disk-switch error (XDISKSW) from the driver repeats the request with the parameters saved in <RPTBLOK>; other
-;; errors are returned. IOACCESS is set, to say that a full request has gone to the device, so that later blocks may
-;; use the repeat command. The count of bytes read goes to <TRASH>.
+;; A disk-switch error (XDISKSW) from the driver repeats the request with the parameters saved in RPTBLOK; other errors
+;; are returned. SOS 1.0 returns that one too. IOACCESS is set, to say that a full request has gone to the device, so
+;; that later blocks may use the repeat command. The count of bytes read goes to TRASH ($0200 in SOS 1.0).
 ;; In: DHPCMD = the command, DBUFPL/DBUFPH and SISBPH = the buffer, BLOKNML/BLOKNMH = the block, DEVNUM = the device
 ;; Out: carry = set on an error, A = the error code
 ;; Uses: Y
 ;; Entry: RPEATIO1 = only sets the unit from DEVNUM, the count and buffer already set, RPEATIO0 = calls the device
-;;   manager with the parameters at DEVICE as they are
+;;   manager with the parameters at DEVICE as they are (not in SOS 1.0)
 ;; See: <DMGR>, <DOFILEIO>
 FILEIO2:
     lda #2
     sta RQCNTH                      ; 512 bytes
+    .if VERSION < 109
+    sta BRDPTR+1                    ; the count of bytes read goes to $0200
+    .endif
     sta IOACCESS
+    .if VERSION >= 109
     lda #<TRASH
     sta BRDPTR
     lda #>TRASH
     sta BRDPTR+1
+    .endif
     lda #0
     sta RQCNTL
+    .if VERSION < 109
+    sta BRDPTR
+    .endif
     sta SSBRDPH
 RPEATIO1:
     lda DEVNUM
     sta UNITNUM
+    .if VERSION >= 109
 RPEATIO0:
     ldy #$9
 SAVPRMS:
@@ -593,17 +640,23 @@ RPTBLOK:
     .else
     .byte $A5, $C6, $9F, $A5, $C8, $C8, $C4, $D2, $85, $A0
     .endif
+    .else
+    jmp DMGR
+    .endif
 
-;; Writes the index buffer to the open file's first block, after making sure the device's bitmap is on the disk.
+;; Writes the index buffer to the open file's first block, after making sure the device's bitmap is on the disk (SOS 1.0
+;; doesn't).
 ;; In: FCBPTR = the file's FCB, TINDX = its index buffer
 ;; Out: carry = set on an error, A = the error code
 ;; Uses: X, Y
 ;; See: <UPBMAP>, <DOFILEIO>, <RFCBFST>
 WFCBFST:
+    .if VERSION >= 109
     ldy #FCBDEVN
     lda (FCBPTR),y
     tax
     jsr UPBMAP
+    .endif
     ldx #TINDX
     ldy #FCBFRST
     lda #WRTCMD
@@ -621,20 +674,27 @@ WFCBDAT:
     jsr DOFILEIO
     bcs FILIOERR
     lda #$FF-DATMOD
+    .if VERSION >= 109
     jmp FCBUPDAT
+    .else
+    bne FCBUPDAT
+    .endif
 
 ;; Writes the open file's index buffer to its current index block and clears the changed bit, IDXMOD.
 ;;
-;; The device's bitmap is written out first, so that a block the index names is never free on the disk.
+;; The device's bitmap is written out first, so that a block the index names is never free on the disk. SOS 1.0
+;; doesn't do that.
 ;; In: FCBPTR = the file's FCB, TINDX = its index buffer
 ;; Out: carry = set on an error, A = the error code
 ;; Uses: X, Y
 ;; See: <WFCBDAT>, <UPBMAP>, <DOFILEIO>
 WFCBIDX:
+    .if VERSION >= 109
     ldy #FCBDEVN
     lda (FCBPTR),y
     tax
     jsr UPBMAP
+    .endif
     ldx #TINDX
     ldy #FCBIDXB
     lda #WRTCMD
@@ -807,9 +867,11 @@ FCBUFFER:
     ldy #FCBREFN
     lda CNTENT
     sta (FCBPTR),y                  ; the reference number claims the FCB
+    .if VERSION >= 109
     ldy #FCBLEVL
     lda LEVEL
     sta (FCBPTR),y
+    .endif
     ldy #FCBSTYP
     lda (FCBPTR),y
     cmp #TRETYP+1
@@ -870,7 +932,11 @@ OPENDONE:
 ;; Uses: A, X, Y, FCBPTR
 ;; See: <OPEN>, <DESTROY>, <RENAME>
 TSTOPEN:
+    .if VERSION >= 109
     lda a:FCBADDRH
+    .else
+    lda FCBADDRH
+    .endif
     sta FCBPTR+1
     lda FCBANKNM
     sta SISFCBP
@@ -886,18 +952,27 @@ TSTOPN1:
 TSTOPN2:
     ldy #FCBREFN
     lda (FCBPTR),y
+    .if VERSION >= 109
     bne CHKACTV
+    .else
+    bne CHKOWNER
+    .endif
     txa
     bne TSNXFCB
     lda FCBPTR
     sta DATPTR
     lda FCBPTR+1
     sta DATPTR+1
+    .if VERSION >= 109
     jmp TSNXFCB
 CHKACTV:
     ldy #FCBSWAP
     lda (FCBPTR),y
     bne TSNXFCB
+    .else
+    bne TSNXFCB
+CHKOWNER:
+    .endif
     ldy #FCBENTN
 WHOWNS:
     lda (FCBPTR),y
@@ -919,7 +994,11 @@ TSNXFCB:
     bcc TSTOPN1
     ldx FCBPTR+1
     inc FCBPTR+1
+    .if VERSION >= 109
     cpx a:FCBADDRH
+    .else
+    cpx FCBADDRH
+    .endif
     beq TSTOPN1                     ; on to the second page
     clc
     rts

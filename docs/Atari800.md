@@ -2,10 +2,10 @@
 
 Retrocore's Atari is [`AtariMachine`](../src/Retrocore.Machines.Atari/AtariMachine.cs): a 6502 sharing its bus with
 ANTIC, cycle by cycle, with GTIA, POKEY and the PIA, the 400's and 800's memory maps and cartridge slots, the 410
-Program Recorder and up to four disk drives on the serial bus. Every ROM it runs—the 810 drive's firmware included—is a
-documented SDK source, and stepping into the OS, BASIC, or floating-point package on the host 6502 debugs at its source.
-This guide covers what it emulates, its ROMs, and how to debug on it. [The backlog](backlog/Atari800.md) has what is
-left.
+Program Recorder and up to four disk drives on the serial bus. Every ROM the 400 and 800 run—the 810 drive's firmware
+included—is a documented SDK source, and stepping into the OS, BASIC, or floating-point package on the host 6502 debugs
+at its source. This guide covers what it emulates, its ROMs, and how to debug on it. [The backlog](backlog/Atari800.md)
+has what is left.
 
 ## The machine
 
@@ -20,6 +20,16 @@ left.
 | ANTIC | `$D400-$D40F` | The display list, DMA, WSYNC, VCOUNT and the NMIs. |
 | Floating point ROM | `$D800-$DFFF` | The floating point package. |
 | OS ROM | `$E000-$FFFF` | The character set and the OS, rev. A, rev. B or the PAL OS. |
+
+**XL and XE.** `AtariMachine` is also a 1200XL, 600XL, 800XL, 65XE or 130XE, given its 16 KB OS and, but for the 1200XL,
+its built-in Atari BASIC; the debug host and the apps don't launch them yet. They have 64 KB of RAM, under the ROMs too
+(the 600XL has 16 KB, or 64 KB expanded), and the PIA's port B, no longer a controller port, switches ROM over it: bit 0
+set, the OS at `$C000-$CFFF` and `$D800-$FFFF`; bit 1 clear, BASIC at `$A000-$BFFF`; bit 7 clear, with the OS's ROM on,
+the self-test at `$5000-$57FF`. The 130XE has 64 KB more, of which bits 2 and 3 choose a 16 KB bank for `$4000-$7FFF`,
+seen by the CPU while bit 4 is clear and by ANTIC while bit 5 is clear. A write to ROM goes nowhere. A cartridge goes
+before BASIC, and GTIA's `TRIG3` reads 1 with one at `$A000`. RESET is a real reset, of the CPU, the PIA and ANTIC. The
+600XL, 800XL and 130XE run MAME's instructions from power-on to BASIC's `READY`, compared as below (Testing). The
+1200XL's lights and its keyboard's option jumpers, and the parallel bus, aren't emulated.
 
 **CPU.** The NMOS 6502 runs at 1.79 MHz (NTSC) or 1.77 MHz (PAL). ANTIC takes whole cycles for its display and memory
 refresh DMA, and holds the CPU's RDY line from a write to `WSYNC` until cycle 105, of that line or, for a write on cycle
@@ -57,7 +67,8 @@ here; their bank state is not saved back.
 
 ## ROMs
 
-The ROMs are SDK sources, each assembling byte-identically to its chip, with `;;` documentation and IntelliSense:
+The 400 and 800's ROMs, the 810's firmware and the XL and XE's BASIC are SDK sources, each assembling byte-identically
+to its chip, with `;;` documentation and IntelliSense:
 
 | Source | Covers |
 | --- | --- |
@@ -66,7 +77,8 @@ The ROMs are SDK sources, each assembling byte-identically to its chip, with `;;
 | [`AtariBasic.asm`](../src/Retrocore.Machines.Atari/Roms/AtariBasic.asm) | Atari BASIC, `$A000-$BFFF`: rev. C by default, rev. B and rev. A as `VERSION` builds. |
 | [`Atari810.asm`](../src/Retrocore.Machines.Atari/Roms/Atari810.asm) | The 810 disk drive's firmware: revision C by default, revision B as a `VERSION` build. |
 
-Without dumps, the debugger and the tests build the ROMs from these sources. The debugger's launch chooses by `roms`, as
+The XL OS is not one yet, so an XL or XE needs its dumps, which `AtariRoms.LoadXlFromDirectory` loads. Without dumps,
+the debugger and the tests build the 400 and 800's ROMs from these sources. The debugger's launch chooses by `roms`, as
 for every machine: `auto` (the default) loads MAME's `a800` or `a800pal` chips (`co12399b.rom`, `co12499b.rom`,
 `co14599b.rom`, ...) from `romDirectory`, else `RETROCORE_ATARI_ROMS`, else the cache's `atari8-roms/extract` when they
 load from it, and otherwise builds them; `sdk` always builds them; `dumps` refuses the launch without them. The folder
@@ -136,13 +148,14 @@ Enter fire. The debug host's requests for these are `retro/joystick` (a `port` f
 ## Testing
 
 `AtariMachineTests`, `AtariControllerTests`, `PokeyTests`, `AtariTimingTests`, `AtariDiskTests`, `Atari810Tests`,
-`AtariTapeTests` and `AtariCartridgeTests` cover the machine, on MAME's `a800` set and Atari BASIC's cartridges when
+`AtariTapeTests` and `AtariCartridgeTests` cover the 400 and 800, on MAME's `a800` set and Atari BASIC's cartridges when
 they are there and otherwise on the SDK's builds of the OS, the floating point package, the 810's firmware and BASIC.
-`AtariOsSourceTests`, `AtariFloatingPointSourceTests`, `AtariBasicSourceTests` and `Atari810SourceTests` pin each
-source's builds by digest, compare them with dumps when they are there, lint them, and run the machine on their builds
-(the OS's with the floating point dump). `AtariBasicDialectTests` checks the dialect against the ROM running on the
-machine. `AtariOracleTests` compares traces with MAME's when it finds MAME (`RETROCORE_MAME`, or
-`<cache>\mame\mame.exe`).
+`AtariXlTests` covers the XL and XE, whose starts need the dumps. `AtariOsSourceTests`, `AtariFloatingPointSourceTests`,
+`AtariBasicSourceTests` and `Atari810SourceTests` pin each source's builds by digest, compare them with dumps when they
+are there, lint them, and run the machine on their builds (the OS's with the floating point dump).
+`AtariBasicDialectTests` checks the dialect against the ROM running on the machine. `AtariOracleTests` compares traces
+with MAME's when it finds MAME (`RETROCORE_MAME`, or `<cache>\mame\mame.exe`), leaving out interrupts, repeats of a
+waiting loop and what timed registers read.
 
 [`tools/Test-AtariDap.mjs`](../tools/Test-AtariDap.mjs) runs the debugger with nothing external: on the SDK's sources
 (`roms` `sdk`), an Atari BASIC file on the BASIC thread and breakpoints in `AtariBasic/Execution.asm` and

@@ -389,6 +389,35 @@ public static class RsDosDisk
         return used;
     }
 
+    /// <summary>
+    ///  Gets a file's granules, as far as the table leads.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>The granules, in its order.</returns>
+    internal static IReadOnlyList<int> GranulesOf(ReadOnlySpan<byte> image, RsDosEntry file)
+    {
+        ReadOnlySpan<byte> table = Table(image);
+        List<int> granules = [];
+        for (int granule = file.FirstGranule; granule < Granules && !granules.Contains(granule); granule = table[granule])
+        {
+            granules.Add(granule);
+        }
+
+        return granules;
+    }
+
+    /// <summary>
+    ///  Gets a granule's sectors.
+    /// </summary>
+    /// <param name="granule">The granule.</param>
+    /// <returns>Their places in an image.</returns>
+    internal static IEnumerable<int> SectorsOf(int granule)
+    {
+        (int track, int sector) = Start(granule);
+        return Enumerable.Range(Offset(track, sector) / SectorSize, GranuleSectors);
+    }
+
     // A file's granules, in its order.
     private static List<int> Chain(ReadOnlySpan<byte> image, int first)
     {

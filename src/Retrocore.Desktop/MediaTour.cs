@@ -281,6 +281,7 @@ internal static class MediaTour
         await Settle(window);
         Expect(File.ReadAllBytes(disk).SequenceEqual(before), "each file's edit is undone as one change");
         await EditBytes(window, disk, shot);
+        await EditSectors(window, disk, shot);
 
         async Task<TextFileEditor> Open()
         {
@@ -321,6 +322,58 @@ internal static class MediaTour
         Press(window, Key.S, KeyModifiers.Control);
         await Settle(window);
         Expect(window.Editor is null && File.ReadAllBytes(disk).SequenceEqual(before), "the edit is undone as one change");
+    }
+
+    // Shows the disk's map, edits a sector of a file and one that the disk cannot do without, and undoes both.
+    private static async Task EditSectors(MediaWindow window, string disk, Func<string, Task> shot)
+    {
+        byte[] before = File.ReadAllBytes(disk);
+        window.Left.SelectRow("MAZE");
+        window.ShowMap();
+        await Settle(window);
+        DiskMapPanel map = window.Map ?? throw new TourCheckException("Expected the map.");
+        Expect(map.Said.Contains("MAZE", StringComparison.Ordinal), "the map goes to the selected file's first sector");
+        await shot("m12-map");
+        map.View.Focus();
+        map.View.Select(map.Selected.Index + 1);
+        Press(window, Key.Enter);
+        await Settle(window);
+        HexFileEditor editor = window.Editor as HexFileEditor ?? throw new TourCheckException("Expected the hex editor.");
+        Expect(editor.Contents.Length == DosDisk.SectorSize, "Enter edits the selected sector");
+        Press(window, Key.End, KeyModifiers.Control);
+        editor.View.Type("00");
+        Expect(!editor.IsChanged, "typing past a sector's end does nothing");
+        Press(window, Key.Home, KeyModifiers.Control);
+        editor.View.Type("FF");
+        await shot("m12a-edit-sector");
+        Press(window, Key.Escape);
+        await Settle(window);
+        Expect(window.Editor is null && map.View.IsFocused, "Escape puts the sector in the image and goes back to the map");
+        byte[] changed = MediaImage.Open(disk).Bytes;
+        Expect(changed.Zip(before).Count(pair => pair.First != pair.Second) == 1, "only its byte changed");
+
+        // Without DOS's table of contents the disk is none that reads.
+        map.View.Select(17 * 16);
+        Press(window, Key.F4);
+        await Settle(window);
+        editor = window.Editor as HexFileEditor ?? throw new TourCheckException("Expected the hex editor.");
+        Press(window, Key.A, KeyModifiers.Control);
+        Press(window, Key.Home, KeyModifiers.Control);
+        editor.View.Type(string.Concat(Enumerable.Repeat("FF", DosDisk.SectorSize)));
+        Press(window, Key.Escape);
+        await Settle(window);
+        await shot("m12b-unreadable");
+        Expect(window.Map is null && window.PreviewText.Contains("no file system", StringComparison.Ordinal), "the map says that the volume is gone");
+        await window.Undo();
+        await Settle(window);
+        await window.Undo();
+        await Settle(window);
+        Expect(window.Left.Rows.Any(item => item.Name == "MAZE"), "Undo brings back a disk that no longer read");
+        Expect(MediaImage.Open(disk).Bytes.SequenceEqual(before), "and every byte of it");
+        window.ShowAs(kind: null);
+        await Settle(window);
+        Expect(window.Map is null, "the preview goes back to the file");
+        window.Left.FocusList();
     }
 
     // Copies a file into the image and moves one off it, undoes that, and saves; the image is then as it was again.

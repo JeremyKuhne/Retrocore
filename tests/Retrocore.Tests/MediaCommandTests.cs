@@ -49,6 +49,22 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  A volume's sectors are shown by what has them, and a file's own when it is named.
+    /// </summary>
+    [TestMethod]
+    public void MapsSectors()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        string[] lines = Run(0, "map", disk, "maze").TrimEnd().Split('\n');
+        lines.Should().HaveCount(2 + 35);
+        lines[2].Should().Be("  0  SSSSSSSSSSSSSSSS");
+        lines[2 + 17].Should().Be(" 17  DDDDDDDDDDDDDDDD");
+        string.Concat(lines.Skip(2)).Count(letter => letter == '@').Should().Be(3);
+        string.Concat(lines.Skip(2)).Count(letter => letter == '#').Should().Be(4);
+        Run(1, "map", Write("work.ssd", MediaExplorerFixtures.Ssd())).Should().Contain("does not map");
+    }
+
+    /// <summary>
     ///  <c>get</c> names a copy in a folder by its type and address, writes it to a path given, and replaces a file only
     ///  when asked.
     /// </summary>

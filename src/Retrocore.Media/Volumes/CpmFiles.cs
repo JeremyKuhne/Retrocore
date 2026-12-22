@@ -24,7 +24,7 @@ namespace Retrocore.Media.Volumes;
 /// <param name="image">Makes the image of a disk with changed records.</param>
 internal sealed class CpmFiles(
     FlatVolume files,
-    IReadOnlyList<(int User, string Name, string Type)> names,
+    List<(int User, string Name, string Type)> names,
     byte[] records,
     CpmGeometry geometry,
     Func<byte[], byte[]> image) : FlatFiles(files), ISystemVolume
@@ -145,6 +145,58 @@ internal sealed class CpmFiles(
         ? names[index]
         : throw new IOException($"'{Files.List()[index].Path}' is the system's, a user's over {LastUser}, so it is not changed.");
 
+    /// <inheritdoc/>
+    protected override (int Count, int Size) Shape => (records.Length / CpmDisk.RecordSize, CpmDisk.RecordSize);
+
+    /// <inheritdoc/>
+    protected override byte[] Sector(int index) => records.AsSpan(index * CpmDisk.RecordSize, CpmDisk.RecordSize).ToArray();
+
+    /// <inheritdoc/>
+    protected override byte[] WithSector(int index, byte[] contents) => image(With(records, index * CpmDisk.RecordSize, contents));
+
+    /// <inheritdoc/>
+    public override SectorMap Map()
+    {
+        SectorMapBuilder map = new(Shape.Count);
+        IReadOnlyList<IReadOnlyList<string>> paths = Paths();
+        for (int index = 0; index < geometry.DirectoryEntries; index++)
+        {
+            ReadOnlySpan<byte> entry = records.AsSpan(DirectoryStart + (index * EntryBytes), EntryBytes);
+            int file = CpmDisk.KeyOf(entry) is { } key ? names.IndexOf(key) : -1;
+            if (file < 0) { continue; }
+            foreach (byte block in entry[(EntryBytes / 2)..])
+            {
+                if (block != 0 && geometry.HasBlock(block))
+                {
+                    Each(Block(block), record => map.Claim(record, paths[file]));
+                }
+            }
+        }
+
+        int end = geometry.BlockOffset(geometry.Blocks - 1) + geometry.BlockSize;
+        foreach (Range part in System)
+        {
+            Each(part, record => map.MarkUnclaimed(record, SectorKind.System));
+        }
+
+        Each(DirectoryStart..geometry.BlockOffset(DirectoryBlocks), record => map.Mark(record, SectorKind.Directory));
+        Each(end..records.Length, record => map.Mark(record, SectorKind.Outside));
+        return new("record", HasTracks: true, geometry.TrackBytes / CpmDisk.RecordSize, First: 0, CpmDisk.RecordSize, map.Build());
+
+        Range Block(int block) => geometry.BlockOffset(block)..(geometry.BlockOffset(block) + geometry.BlockSize);
+
+        static void Each(Range bytes, Action<int> use)
+        {
+            for (int at = bytes.Start.Value; at < bytes.End.Value; at += CpmDisk.RecordSize)
+            {
+                use(at / CpmDisk.RecordSize);
+            }
+        }
+    }
+
+    // The blocks that the directory's entries are in.
+    private int DirectoryBlocks => ((geometry.DirectoryEntries * EntryBytes) + geometry.BlockSize - 1) / geometry.BlockSize;
+
     // The system is on the reserved tracks, and on some machines goes on in the blocks after the directory's that no file
     // may take.
     private IEnumerable<Range> System
@@ -152,10 +204,9 @@ internal sealed class CpmFiles(
         get
         {
             yield return ..DirectoryStart;
-            int directory = ((geometry.DirectoryEntries * EntryBytes) + geometry.BlockSize - 1) / geometry.BlockSize;
-            if (directory < geometry.DirectoryBlocks)
+            if (DirectoryBlocks < geometry.DirectoryBlocks)
             {
-                yield return geometry.BlockOffset(directory)..geometry.BlockOffset(geometry.DirectoryBlocks);
+                yield return geometry.BlockOffset(DirectoryBlocks)..geometry.BlockOffset(geometry.DirectoryBlocks);
             }
         }
     }

@@ -109,6 +109,79 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         return image(changed);
     }
 
+    /// <inheritdoc/>
+    protected override (int Count, int Size) Shape => (disk.Length / DosDisk.SectorSize, DosDisk.SectorSize);
+
+    /// <inheritdoc/>
+    protected override byte[] Sector(int index) => disk.AsSpan(index * DosDisk.SectorSize, DosDisk.SectorSize).ToArray();
+
+    /// <inheritdoc/>
+    protected override byte[] WithSector(int index, byte[] contents) => image(With(disk, index * DosDisk.SectorSize, contents));
+
+    /// <inheritdoc/>
+    public override SectorMap Map()
+    {
+        SectorMapBuilder map = new(Shape.Count);
+        ReadOnlySpan<byte> table = disk.AsSpan(At(DosDisk.CatalogTrack, 0) * DosDisk.SectorSize, DosDisk.SectorSize);
+        for (int index = 0; index < Shape.Count; index++)
+        {
+            // Four bytes a track, the highest sector in the first byte's top bit.
+            int entry = DosDiskLayout.FreeMap + (index / sectorsPerTrack * 4);
+            int bit = 16 - sectorsPerTrack + (index % sectorsPerTrack);
+            bool free = entry + 1 < table.Length && (((table[entry] << 8) | table[entry + 1]) & (1 << bit)) != 0;
+            map.Mark(index, free ? SectorKind.Free : SectorKind.Used);
+        }
+
+        map.Mark(At(DosDisk.CatalogTrack, 0), SectorKind.Directory);
+        foreach (int sector in Chain(table[1], table[2]))
+        {
+            map.Mark(sector, SectorKind.Directory);
+        }
+
+        IReadOnlyList<DosCatalogEntry> catalog = DosDisk.Catalog(disk, sectorsPerTrack, out _);
+        IReadOnlyList<IReadOnlyList<string>> paths = Paths();
+        for (int file = 0; file < catalog.Count; file++)
+        {
+            foreach (int sector in Chain(catalog[file].Track, catalog[file].Sector))
+            {
+                map.Claim(sector, paths[file]);
+                ReadOnlySpan<byte> list = disk.AsSpan(sector * DosDisk.SectorSize, DosDisk.SectorSize);
+                for (int pair = DosDiskLayout.FirstPair; pair < list.Length; pair += 2)
+                {
+                    if ((list[pair] | list[pair + 1]) != 0)
+                    {
+                        map.Claim(At(list[pair], list[pair + 1]), paths[file]);
+                    }
+                }
+            }
+        }
+
+        // DOS is on tracks 0 to 2, but a disk without it can give them to files.
+        for (int index = 0; index < DosDisk.DosTrackCount * sectorsPerTrack; index++)
+        {
+            map.MarkUnclaimed(index, SectorKind.System);
+        }
+
+        return new("sector", HasTracks: true, sectorsPerTrack, First: 0, DosDisk.SectorSize, map.Build());
+    }
+
+    // A sector's place, or -1 when the disk has none there.
+    private int At(int track, int sector) =>
+        sector < sectorsPerTrack && ((track + 1) * sectorsPerTrack) <= Shape.Count ? (track * sectorsPerTrack) + sector : -1;
+
+    // The sectors that lead on from one, each naming the next, as far as they can be followed.
+    private List<int> Chain(int track, int sector)
+    {
+        List<int> chain = [];
+        while (track != 0 && At(track, sector) is >= 0 and int at && !chain.Contains(at))
+        {
+            chain.Add(at);
+            (track, sector) = (disk[(at * DosDisk.SectorSize) + 1], disk[(at * DosDisk.SectorSize) + 2]);
+        }
+
+        return chain;
+    }
+
     private DosDiskEditor Editor() => Problems.Count == 0
         ? new(disk, sectorsPerTrack)
         : throw new InvalidDataException($"The disk is damaged, so it is not changed. {Problems[0]}");

@@ -59,6 +59,7 @@ internal static class MediaCommand
                retrocore media get <image> <name> [output] [--text] [--volume <number>] [--overwrite]
                retrocore media get <image> --all <folder> [--text] [--volume <number>] [--overwrite]
                retrocore media view <image> <name> [--hex | --text | --code] [--volume <number>]
+               retrocore media map <image> [name] [--volume <number>]
                retrocore media find <text> <image or folder>... [--contents] [--json]
                retrocore media put <image> <file> [name] [--text] [--type <type>] [--address <address>] [--volume <number>] [--overwrite]
                retrocore media rm <image> <name> [--volume <number>]
@@ -183,6 +184,10 @@ internal static class MediaCommand
                     return View(Open(image, number), name, hex, text, code, output, error);
                 case ["find", { Length: > 0 } sought, _, ..] when !all && !overwrite && number is null:
                     return Search(sought, names[2..], contents, json, output);
+                case ["map", string image] when !all && !overwrite && !json:
+                    return Map(Open(image, number), name: null, output);
+                case ["map", string image, string name] when !all && !overwrite && !json:
+                    return Map(Open(image, number), name, output);
                 case ["info", string image] when !all && !overwrite && number is null:
                     return Info(image, json, output);
                 case ["ls", string image] when !all && !overwrite:
@@ -642,6 +647,58 @@ internal static class MediaCommand
         if (file.Problem is not null) { error.WriteLine($"{Printable(name)}: {file.Problem}"); }
         Warn(volume, reading, error);
         return 0;
+    }
+
+    // Shows a volume's sectors, a letter for each, and what is wrong with them; or, with a name, which are the file's.
+    private static int Map((IMediaVolume Volume, MediaReading Reading) source, string? name, TextWriter output)
+    {
+        (IMediaVolume volume, MediaReading reading) = source;
+        if (volume is not ISectorVolume sectors)
+        {
+            throw new NotSupportedException($"Retrocore does not map a {volume.FileSystem} volume's sectors.");
+        }
+
+        string? path = name is null ? null : Find(volume, name).Path;
+        SectorMap map = sectors.Map();
+        output.WriteLine(Describe(volume));
+        output.WriteLine($"Each letter is a {map.Unit}: # a file's, . free, D the directory's, S the system's, ? in use by no file, - outside the volume, ! a problem{(path is null ? "" : $", and @ {Printable(path)}'s")}");
+        int digits = $"{map.Sectors.Count}".Length;
+        for (int start = 0; start < map.Sectors.Count; start += map.PerTrack)
+        {
+            output.Write($"{(map.HasTracks ? start / map.PerTrack : start)}  ".PadLeft(digits + 2));
+            for (int index = start; index < Math.Min(start + map.PerTrack, map.Sectors.Count); index++)
+            {
+                output.Write(Letter(map.Sectors[index]));
+            }
+
+            output.WriteLine();
+        }
+
+        for (int index = 0; index < map.Sectors.Count; index++)
+        {
+            if (map.Sectors[index] is { Problem: { } problem } use)
+            {
+                string files = string.Join(", ", use.Files.Select(Printable));
+                output.WriteLine($"{map.NameOf(index)}: {problem} ({files})");
+            }
+        }
+
+        Warn(volume, reading, output);
+        return 0;
+
+        char Letter(SectorUse use)
+        {
+            if (use.Problem is not null) { return '!'; }
+            if (use.Files.Count != 0) { return use.Files[0] == path ? '@' : '#'; }
+            return use.Kind switch
+            {
+                SectorKind.Free => '.',
+                SectorKind.Used => '?',
+                SectorKind.Directory => 'D',
+                SectorKind.System => 'S',
+                _ => '-'
+            };
+        }
     }
 
     private static string Terminated(string text) => text.Length == 0 || text[^1] == '\n' ? text : $"{text}\n";

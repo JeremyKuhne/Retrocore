@@ -97,7 +97,7 @@ internal static class Trs80Volumes
         }
 
         // Another system's table and directory may have more in them than Retrocore keeps.
-        return image is null || system == OtherSystem ? volume : new LdosFiles(volume, files, image);
+        return image is null || system == OtherSystem ? volume : new LdosFiles(volume, files, layout, image);
     }
 
     /// <summary>

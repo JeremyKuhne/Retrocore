@@ -1,0 +1,64 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  Collects what has each of a volume's sectors.
+/// </summary>
+/// <remarks>
+///  <para>
+///   One that nothing is said of is used when a file has it and free when none does, as on a file system that keeps no
+///   table of what is free.
+///  </para>
+/// </remarks>
+/// <param name="count">How many sectors there are.</param>
+internal sealed class SectorMapBuilder(int count)
+{
+    private readonly SectorKind?[] _kinds = new SectorKind?[count];
+    private readonly IReadOnlyList<string>?[] _files = new IReadOnlyList<string>?[count];
+
+    /// <summary>
+    ///  Says what the volume says of a sector.
+    /// </summary>
+    /// <param name="index">The sector. One past the disk is ignored.</param>
+    /// <param name="kind">What it is.</param>
+    internal void Mark(int index, SectorKind kind)
+    {
+        if (index >= 0 && index < count) { _kinds[index] = kind; }
+    }
+
+    /// <summary>
+    ///  Says what a sector is when no file has it, once the files' are claimed.
+    /// </summary>
+    /// <param name="index">The sector. One past the disk is ignored.</param>
+    /// <param name="kind">What it is.</param>
+    internal void MarkUnclaimed(int index, SectorKind kind)
+    {
+        if (index >= 0 && index < count && _files[index] is null) { _kinds[index] = kind; }
+    }
+
+    /// <summary>
+    ///  Gives a file a sector.
+    /// </summary>
+    /// <param name="index">The sector. One past the disk is ignored.</param>
+    /// <param name="file">The file's path alone, the same list for each of its sectors.</param>
+    internal void Claim(int index, IReadOnlyList<string> file)
+    {
+        if (index < 0 || index >= count) { return; }
+        IReadOnlyList<string>? others = _files[index];
+        _files[index] = others is null ? file : others.Contains(file[0]) ? others : [.. others, .. file];
+    }
+
+    /// <summary>
+    ///  Gets what has each sector.
+    /// </summary>
+    /// <returns>Each one's use.</returns>
+    internal IReadOnlyList<SectorUse> Build() =>
+    [
+        .. Enumerable.Range(0, count).Select(index => new SectorUse(
+            _kinds[index] ?? (_files[index] is null ? SectorKind.Free : SectorKind.Used),
+            _files[index] ?? []))
+    ];
+}

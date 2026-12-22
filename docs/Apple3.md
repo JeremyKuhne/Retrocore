@@ -201,8 +201,8 @@ Apple III Pascal's programs debug on a Pascal thread, by source line through the
 SOS itself debugs at its source: the SDK has SOS 1.3's kernel, its bootstrap loader and Apple's drivers, each
 byte-identical to Apple's disks, and the debugger maps the drivers as SOS loads them. [Sos.md](Sos.md) covers them.
 
-The SDK also has the source of Business BASIC's interpreter, byte-identical to the `SOS.INTERP` of the 1.23, 1.1 and
-1.3 disks, and debugs at that source where SOS loads it. Programs in Business BASIC debug on a BASIC thread, statement by
+The SDK also has the source of Business BASIC's interpreter, byte-identical to the `SOS.INTERP` of the 1.23, 1.1 and 1.3
+disks, and debugs at that source where SOS loads it. Programs in Business BASIC debug on a BASIC thread, statement by
 statement. [BusinessBasic.md](BusinessBasic.md) covers both.
 
 The display panel shows the screen, with **Disk speed**, **Sound** and its volume, and buttons for Ctrl, CONTROL-C,

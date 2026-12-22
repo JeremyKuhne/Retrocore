@@ -548,14 +548,16 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   What plays the ROM's part: the boot ROM, SOS's kernel from $B800 up, and Business BASIC's interpreter,
-    ///   while it is in memory. Invokable modules and drivers, in the switchable banks, are machine code: below <c>$A000</c> the interpreter counts only while its own bank is in the window, not a module's that
-    ///   PERFORM or EXFN switched in.
+    ///   What plays the ROM's part: the boot ROM, SOS's kernel from $B800 up, and Business BASIC's interpreter, while it
+    ///   is in memory. Invokable modules and drivers, in the switchable banks, are machine code: below <c>$A000</c>
+    ///   the interpreter counts only while its own bank is in the window, not a module's that PERFORM or EXFN switched
+    ///   in.
     ///  </para>
     /// </remarks>
+    // No version starts below 1.3, so that address spares the look for one in memory.
     public override bool InRom(uint address) => ReadArea(address) is Apple3MemoryArea.Rom
         || address >= SosKernelStart
-        || (address >= Apple3SdkModules.BusinessBasic13Origin && InBusinessBasic(address)); // 1.3 starts lowest
+        || (address >= Apple3SdkModules.BusinessBasic13Origin && InBusinessBasic(address));
 
     /// <inheritdoc/>
     /// <exception cref="ArgumentException">The address reads ROM, I/O or nothing.</exception>

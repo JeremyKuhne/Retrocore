@@ -7,8 +7,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  A serial port on a channel of an <see cref="Scc8530"/>, as the other end of its line sees it: one of the Lisa's two
-///  RS-232 ports, or of the Apple IIgs's two.
+///  A serial port on a channel of an <see cref="Scc8530"/>, as the other end of its line sees it: one of the two
+///  ports of the Lisa (RS-232), the Apple IIgs or the Macintosh (RS-422).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -23,14 +23,17 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The far end is a ready device by default (<see cref="FarEndReady"/>): it asserts the port's DCD and CTS, as
 ///   LisaEm's generic port does, so software that waits for carrier or clear to send, or sets the controller's auto
-///   enables, sends and receives. Not ready, it asserts neither, as with nothing plugged in. The port's DTR and RTS
-///   outputs are <see cref="DataTerminalReady"/> and <see cref="RequestToSend"/>; the far end does not act on them.
+///   enables, sends and receives. Not ready, it asserts neither, as with nothing plugged in. A board that wires those
+///   inputs another way, as the Macintosh's does, drives them itself, and says what each means there. The port's DTR
+///   and RTS outputs are <see cref="DataTerminalReady"/> and <see cref="RequestToSend"/>; the far end does not act on
+///   them.
 ///  </para>
 /// </remarks>
 public sealed class SccSerialPort : ISerialLine
 {
     private readonly Scc8530 _scc;
     private readonly bool _channelB;
+    private readonly Action? _readyChanged;
 
     /// <summary>
     ///  Creates the port on a channel of the serial controller.
@@ -40,9 +43,20 @@ public sealed class SccSerialPort : ISerialLine
     /// <param name="id">Its device's identifier, such as <c>serialA</c>.</param>
     /// <param name="name">Its device's name, such as <c>Serial port A</c>.</param>
     /// <param name="description">What its device is, such as <c>RS-232 serial port</c>.</param>
-    public SccSerialPort(Scc8530 scc, bool channelB, string id, string name, string description)
+    /// <param name="readyChanged">
+    ///  Drives the channel's modem inputs when <see cref="FarEndReady"/> is set, on a board that doesn't take both from
+    ///  the port; null has a ready far end assert DCD and CTS.
+    /// </param>
+    public SccSerialPort(
+        Scc8530 scc,
+        bool channelB,
+        string id,
+        string name,
+        string description,
+        Action? readyChanged = null)
     {
         ArgumentNullException.ThrowIfNull(scc);
+        _readyChanged = readyChanged;
         _scc = scc;
         _channelB = channelB;
         string controller = $"Z8530 SCC channel {(channelB ? 'B' : 'A')}";
@@ -54,7 +68,7 @@ public sealed class SccSerialPort : ISerialLine
 
     /// <summary>
     ///  Gets or sets whether the far end of the line is a ready device, asserting the port's DCD and CTS; otherwise it
-    ///  asserts neither, as with nothing plugged in.
+    ///  asserts neither, as with nothing plugged in. A board that drives those inputs itself gives them their levels.
     /// </summary>
     public bool FarEndReady
     {
@@ -62,7 +76,8 @@ public sealed class SccSerialPort : ISerialLine
         set
         {
             field = value;
-            _scc.SetModemInputs(_channelB, carrierDetect: value, clearToSend: value);
+            if (_readyChanged is not null) { _readyChanged(); }
+            else { _scc.SetModemInputs(_channelB, carrierDetect: value, clearToSend: value); }
         }
     }
 
@@ -72,7 +87,7 @@ public sealed class SccSerialPort : ISerialLine
     public bool DataTerminalReady => _scc.DataTerminalReady(_channelB);
 
     /// <summary>
-    ///  Gets whether the port asserts RTS, as the channel's WR5 bit 1 sets it.
+    ///  Gets whether the port asserts RTS (<see cref="Scc8530.RequestToSend"/>).
     /// </summary>
     public bool RequestToSend => _scc.RequestToSend(_channelB);
 

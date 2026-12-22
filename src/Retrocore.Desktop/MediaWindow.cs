@@ -802,7 +802,7 @@ internal sealed class MediaWindow : Window
         IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = title,
-            SuggestedFileName = $"{HostFile.SafeName(Path.GetFileNameWithoutExtension(image.Name))}.{chosen.Extension}",
+            SuggestedFileName = $"{HostFile.SafeName(image.Path is null ? image.Name : Path.GetFileNameWithoutExtension(image.Name))}.{chosen.Extension}",
             FileTypeChoices = [ImageFilter($".{chosen.Extension}")],
             ShowOverwritePrompt = true
         });
@@ -814,7 +814,7 @@ internal sealed class MediaWindow : Window
     {
         [] => "Keeps all the data.",
         [string only] => $"Loses: {only}",
-        _ => $"Loses {losses.Count} things, such as: {losses[0]}"
+        _ => $"Loses: {losses[0]} (And {losses.Count - 1} more.)"
     };
 
     /// <summary>

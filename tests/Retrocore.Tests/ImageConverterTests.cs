@@ -143,6 +143,10 @@ public sealed class ImageConverterTests
         const string Said = "Track 0, side 0 has no data for sector 2.";
         MediaRecognizer.Read(imd, ".imd")[0].Notes.Should().Contain(Said);
         Convert(imd, ".imd", "dmk").Image.Losses.Should().Equal(Said);
+
+        // Another copy of the sector that has its data.
+        byte[] twice = [.. "IMD 1.18"u8, 0x1A, 0, 0, 0, 2, 0, 2, 2, 2, 0xE5, 0];
+        Convert(twice, ".imd", "dmk").Image.IsLossless.Should().BeTrue();
     }
 
     /// <summary>
@@ -155,7 +159,7 @@ public sealed class ImageConverterTests
         FloppyDisk disk = new();
         foreach ((int cylinder, int side, IReadOnlyList<FloppySector> sectors) in whole.Tracks())
         {
-            foreach (FloppySector sector in sectors.Where(sector => cylinder != 5 || sector.Sector != 3))
+            foreach (FloppySector sector in sectors.Where(sector => cylinder != 7 && (cylinder != 5 || sector.Sector != 3)))
             {
                 disk.Add(cylinder, side, sector);
             }
@@ -163,7 +167,9 @@ public sealed class ImageConverterTests
 
         MediaReading reading = MediaRecognizer.Read(DmkFormat.Encode(disk).Bytes, ".dmk")[0];
         reading.Volumes.Should().ContainSingle().Which.FileSystem.Should().Be("Acorn DFS");
-        reading.Notes.Should().Equal("Track 5, side 0 is missing sectors, which read as zeros.");
+        reading.Notes.Should().Equal(
+            "Track 5, side 0 is missing sectors, which read as zeros.",
+            "Track 7, side 0 is missing sectors, which read as zeros.");
     }
 
     /// <summary>

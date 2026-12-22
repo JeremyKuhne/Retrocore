@@ -233,9 +233,10 @@ public static class MediaRecognizer
     // say so of each file.
     private static IEnumerable<string> AcornGaps(IMediaVolume volume, FloppyDisk disk) => volume.FileSystem != "Acorn DFS"
         ? []
-        : disk.Tracks()
-            .Where(track => track.Sectors.Count(sector => sector.Sector < 10) < 10)
-            .Select(track => $"Track {track.Cylinder}, side {track.Side} is missing sectors, which read as zeros.");
+        : from cylinder in Enumerable.Range(0, disk.Cylinders)
+          from side in Enumerable.Range(0, disk.Sides)
+          where disk.Track(cylinder, side).Select(sector => sector.Sector).Where(number => number < 10).Distinct().Count() < 10
+          select $"Track {cylinder}, side {side} is missing sectors, which read as zeros.";
 
     private static List<IMediaVolume> FloppyVolumes(byte[] image, FloppyDisk disk, string format)
     {

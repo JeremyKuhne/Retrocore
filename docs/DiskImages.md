@@ -68,9 +68,9 @@ only the changed sectors' data is written, into the tracks as they are.
   characters and line ends.
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given. A locked file is not replaced, renamed or deleted.
-- On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory has
-  the computer's date and time. A volume with a file of GS/OS's extended kind, with a resource fork, takes renames and
-  locks, but no other change yet.
+- On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory
+  has the computer's date and time. A volume with a file of GS/OS's extended kind, with a resource fork, takes renames
+  and locks, but no other change yet.
 - A disk whose catalog is damaged is not changed. A sector that a file uses is never given to another, though the disk
   says that it is free.
 

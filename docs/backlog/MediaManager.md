@@ -4,9 +4,10 @@ Status: **approved 2026-12-21; phases 1 and 2 built, phase 3 started.** Phase 1'
 directory commands of the emulated DOS 3.3, ProDOS, SOS (Business BASIC), Apple Pascal, LDOS, TRSDOS 6, LS-DOS, Color
 Computer, Commodore 4040, Acorn DFS, and the SoftCard's, Altair's and Kaypro II's CP/M; the Portable Disk Drive's is
 still to check. Of phase 3, files change on DOS 3.3 and 3.2 disks and on ProDOS and SOS volumes, from the command line;
-GS/OS's extended files still keep a volume from more than a rename or a lock. What reads, the commands and the window are
-in [disk images](../DiskImages.md). The media manager is a two-pane file explorer for disk, hard disk and tape images. It
-moves files between images and the local file system, converts them on the way, and edits text, BASIC and binary files in place. It is built on the [media library](Media.md), whose explorers this plan replaces.
+GS/OS's extended files still keep a volume from more than a rename or a lock. What reads, the commands and the window
+are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer for disk, hard disk and tape
+images. It moves files between images and the local file system, converts them on the way, and edits text, BASIC and
+binary files in place. It is built on the [media library](Media.md), whose explorers this plan replaces.
 
 ## What it does
 

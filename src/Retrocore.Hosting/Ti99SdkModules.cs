@@ -10,7 +10,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the ROMs of the TI-99/4A's console, disk controller and RS232 card, and for the
-///  console's first GROM, byte-identical to the chips.
+///  console's three GROMs, byte-identical to the chips.
 /// </summary>
 internal static class Ti99SdkModules
 {
@@ -18,6 +18,21 @@ internal static class Ti99SdkModules
     ///  Gets how many bytes a GROM has, of the 8K it takes in the GROMs' address space.
     /// </summary>
     internal const int GromSize = 0x1800;
+
+    /// <summary>
+    ///  Gets the source file name of the second and third console GROMs, TI BASIC's.
+    /// </summary>
+    internal const string BasicSource = "Ti99Basic.asm";
+
+    /// <summary>
+    ///  Gets the first address of TI BASIC in the GROMs' address space.
+    /// </summary>
+    internal const int BasicStart = 0x2000;
+
+    /// <summary>
+    ///  Gets the first address of TI BASIC's second GROM.
+    /// </summary>
+    internal const int BasicSecondStart = 0x4000;
 
     /// <summary>
     ///  Gets the source file name of the first console GROM, the monitor's.
@@ -71,6 +86,18 @@ internal static class Ti99SdkModules
     /// <returns>The 6K assembly, in GPL, byte-identical to the GROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleMonitor(string path) => Assemble(path, 0, GromSize, GplIsa.Name);
+
+    /// <summary>
+    ///  Assembles the second and third of the console's three GROMs, TI BASIC's.
+    /// </summary>
+    /// <param name="path">The <c>Ti99Basic.asm</c> source.</param>
+    /// <returns>
+    ///  The assembly, in GPL, from <see cref="BasicStart"/>: a GROM's 6K, the 2K of zeros up to
+    ///  <see cref="BasicSecondStart"/>, and the other's 6K, each byte-identical to its GROM.
+    /// </returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleBasic(string path) =>
+        Assemble(path, BasicStart, BasicSecondStart - BasicStart + GromSize, GplIsa.Name);
 
     /// <summary>
     ///  Assembles the disk controller's DSR ROM.

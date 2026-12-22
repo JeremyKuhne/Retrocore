@@ -11,8 +11,8 @@ using Retrocore.Machines.Ti99;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's TI-99/4A ROM sources assemble to the console's ROM, the disk controller's and the RS232 card's, and the
-///  debugger shows them where the machine runs those ROMs.
+///  The SDK's TI-99/4A ROM sources assemble to the console's ROM and GROMs, the disk controller's ROM and the RS232
+///  card's, and the debugger shows the ROMs' where the machine runs them.
 /// </summary>
 [TestClass]
 public sealed class Ti99RomSourceTests
@@ -28,6 +28,12 @@ public sealed class Ti99RomSourceTests
 
     // Of MAME's 994a_grom0.u500.
     private const string MonitorHash = "55A65EBBB33F7F3B41D14C97C807F8706A2BB21470D28CC9C6E00EE2531872B5";
+
+    // Of MAME's 994a_grom1.u501.
+    private const string BasicHash = "727FAEBB577CA3FFF4C907965B9DF9676F5AA15327C66ABF3DD37502D94B2F97";
+
+    // Of MAME's 994a_grom2.u502.
+    private const string BasicSecondHash = "D3D499B1EC1A1ECF8DC48B5D95387F743ED952578404C72BB3529E909C19842A";
 
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99");
 
@@ -166,6 +172,21 @@ public sealed class Ti99RomSourceTests
         ReadOnlySpan<byte> grom = monitor.Sections[0].Bytes.Span;
         grom.Length.Should().Be(Ti99SdkModules.GromSize);
         Convert.ToHexString(SHA256.HashData(grom)).Should().Be(MonitorHash);
+    }
+
+    /// <summary>
+    ///  TI BASIC's source, in GPL, assembles to its two GROMs, with zeros between them.
+    /// </summary>
+    [TestMethod]
+    public void BasicSourceMatchesTheGroms()
+    {
+        AssemblyResult basic = Ti99SdkModules.AssembleBasic(Path.Join(Inputs, Ti99SdkModules.BasicSource));
+        ReadOnlySpan<byte> groms = basic.Sections[0].Bytes.Span;
+        const int Second = Ti99SdkModules.BasicSecondStart - Ti99SdkModules.BasicStart;
+        groms.Length.Should().Be(Second + Ti99SdkModules.GromSize);
+        Convert.ToHexString(SHA256.HashData(groms[..Ti99SdkModules.GromSize])).Should().Be(BasicHash);
+        groms[Ti99SdkModules.GromSize..Second].ContainsAnyExcept((byte)0).Should().BeFalse();
+        Convert.ToHexString(SHA256.HashData(groms[Second..])).Should().Be(BasicSecondHash);
     }
 
     private static DebugInfo Modules(byte[] rom, out Ti99DebugTarget target)

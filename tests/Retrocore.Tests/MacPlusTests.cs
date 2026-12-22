@@ -6,6 +6,7 @@ using System.Buffers.Binary;
 using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -324,6 +325,20 @@ public class MacPlusTests
         MacDrivesTests.Point(machine, x: 471, y: 110);
         machine.Bus.Mouse.ButtonPressed = false;
         Seconds(machine, 90);
+
+        // HD SC Setup's partitions hold the volume, with what the Finder copied.
+        byte[] image = new byte[(int)blocks.BlockCount * 512];
+        for (uint block = 0; block < blocks.BlockCount; block++)
+        {
+            blocks.ReadBlock(block, image.AsSpan((int)block * 512, 512));
+        }
+
+        MediaReading reading = MediaRecognizer.Read(image, "hda").Should().ContainSingle().Which;
+        IMediaVolume volume = reading.Volumes.Should().ContainSingle().Which;
+        volume.Name.Should().Be("HD");
+        volume.Problems.Should().BeEmpty();
+        volume.List("System Folder").Should().Contain(file => file.Name == "Finder")
+            .Which.Problem.Should().BeNull();
 
         machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
         machine.Bus.HardDisks[0].Insert(blocks);

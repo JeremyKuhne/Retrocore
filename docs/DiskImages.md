@@ -30,6 +30,23 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media view <image> <name>` | Shows a file: text, a BASIC program's listing, or bytes in hex |
 | `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
 
+A Macintosh's disk is a DiskCopy 4.2 image, its raw sectors, or a SCSI hard disk's blocks with their partitions. Its
+volumes, MFS or HFS, are read but not changed. `ls` shows a file's type and creator, and the length of its resource fork
+in place of an address; `view` and `find --contents` read its data fork. A `/` in a
+Macintosh's name shows as `:`, which no such name has, since `/` divides directories here.
+
+```text
+> retrocore media ls "System Tools.img"
+HFS "System Tools", 55 of 1594 blocks free
+  type         blocks      bytes  resources  name
+  FNDR ERIK        13          0       4965  Desktop  (hidden)
+  APPL cfbj       253          0     129214  Installer
+  cfbj cfbj        88          0      44959  Installer Script
+  ttro ttxt        12       5366        344  Read Me
+  DIR                                        System Folder
+  APPL ttxt        38          0      19044  TeachText
+```
+
 `info`, `ls` and `find` take `--json`. `ls`, `get` and `view` take `--volume <number>`, one of `info`'s numbers, for an
 image with several volumes; the first is the default. `get` replaces a file only with `--overwrite`.
 
@@ -164,6 +181,7 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Apple II, 5.25-inch | WOZ, DSK, DO, PO, 2MG; WOZ and D13 for DOS 3.2 |
 | Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K and 800K |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
+| Macintosh, raw sectors | PO, HDV, 2MG; DC42 of 400K and 800K |
 | TRS-80, Color Computer and Kaypro | DMK, IMD, JV3, JVC (which is what `.dsk` means), JV1, a Kaypro's IMG; from Teledisk and A2R |
 | Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
 | Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
@@ -244,6 +262,7 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 | Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
 | CP/M of the Altair 8-inch disk, the Kaypro II and 4 and the TRS-80 Model 4 | The Altair's and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
+| Macintosh MFS and HFS, each partition a volume | DiskCopy 4.2, 2MG, raw sectors, SCSI disks' blocks |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 
 A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free
@@ -273,6 +292,8 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
   file that is not code, text or data has only its name. [`tools/DosDisk`](Dos.md#building-disks) puts text, BASIC and
   binary files named so back on a disk.
 - An Acorn file has an `.inf` file beside it with its addresses and lock.
+- A Macintosh file is `NAME.bin`, a MacBinary II file, which has its two forks, its type and creator, the Finder's flags
+  and its icon's place, and when it was made and changed. A `TEXT` file with no resource fork is copied as it is, under its own name.
 - A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.
 

@@ -20,6 +20,7 @@ namespace Retrocore.Media;
 /// <param name="Hidden">Whether the system's own directory command leaves it out unless asked.</param>
 /// <param name="Modified">When it was last changed, when the filesystem says, in the machine's own time.</param>
 /// <param name="Problem">Why it does not read whole, or null when nothing is wrong with it.</param>
+/// <param name="ResourceLength">Its resource fork's length in bytes, on a Macintosh volume.</param>
 public sealed record MediaFile(
     string Name,
     string Path,
@@ -33,4 +34,5 @@ public sealed record MediaFile(
     int? TypeCode = null,
     bool Hidden = false,
     DateTime? Modified = null,
-    string? Problem = null);
+    string? Problem = null,
+    long? ResourceLength = null);

@@ -600,7 +600,7 @@ SavedProgramCounter = $E1013A
 ;; The firmware's stack pointer while a program that <Go> or <Execute> called runs, a word.
 FirmwareStack = $E1013C
 
-;; How many bytes <CallTool> pushes for the function: over <FirmwareStack>.
+;; How many bytes <CallTool> pushes for the function. It is at the address of <FirmwareStack>.
 ToolParameterBytes = $E1013C
 
 ;; How many bytes the function leaves for <CallTool> to print.

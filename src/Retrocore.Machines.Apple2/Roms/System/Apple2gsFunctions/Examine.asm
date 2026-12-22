@@ -58,7 +58,7 @@ LAST_COLUMN = 39
     PrintIt:
     tay
     lda CursorColumn
-    beq Columns80
+    beq NotLastColumn
     cmp #LAST_COLUMN
     php
     tya
@@ -68,8 +68,8 @@ LAST_COLUMN = 39
     jsr CallCursorUp
     bra CheckKey
 
-    ;; 80 columns: the Monitor's column is 0 all along the line.
-    Columns80:
+    ;; Not in the last column of 40: in 80 columns the Monitor's column is always 0.
+    NotLastColumn:
     tya
     jsr CallCharacterOut
 

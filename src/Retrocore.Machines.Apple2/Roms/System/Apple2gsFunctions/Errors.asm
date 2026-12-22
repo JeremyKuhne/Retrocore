@@ -176,7 +176,7 @@ KEY_CONTROL_N = Ascii::SO | $80
     bra NextRight
 .endproc
 
-;; Waits for the end of the next vertical blanking, and shows the credits when Control-N is down with both Apple keys.
+;; Waits for the end of the vertical blanking, this one or the next, and shows the credits when Control-N is down with both Apple keys.
 ;;
 ;; The Apple IIgs's <DrawingState> is the other way round from the IIe's: bit 7 is set during the blanking.
 ;; Keeps: Y

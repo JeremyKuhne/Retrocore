@@ -11,7 +11,7 @@ RomToolsVersion = $F80008
 RomToolsStart = $F80020
 
 ;; Starts the tools of a ROM in bank $F8 that begins with <RomToolsName>.
-;; Out: A = the word at $F80008, carry = set when there is no such ROM, else as the ROM's routine leaves it
+;; Out: A = the word at $F80008 when there is one, carry = set when there is no such ROM, else as the ROM's routine leaves it
 .proc FindRomTools
     .a16
     .i16

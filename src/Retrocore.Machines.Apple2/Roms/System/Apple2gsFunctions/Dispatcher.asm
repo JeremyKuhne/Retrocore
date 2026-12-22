@@ -128,6 +128,6 @@ CommandFunctions:
     .word BellTone - 1, Calculate - 1, TurnOn80 - 1, ResetDevices - 1
     .word ShowCopyright - 1, ShowRegisters - 1
 
-; The tables end at the Monitor's last function numbers.
+; The tables end at the Monitor's last function numbers. The 10 bytes of ReturnFromFunction are between the first two.
 .assert (* - CommandFunctions) / 2 = FIRMWARE_SHOW_REGISTERS + 1 - FIRMWARE_EXAMINE, "Each command has an entry."
 .assert (TextFunctions80 - TextFunctions - 10) / 2 = FIRMWARE_SET_HOOK + 1, "Each text function has an entry."

@@ -27,8 +27,8 @@ internal sealed partial class Apple2gsDebugTarget
     // The firmware takes the settings from the battery RAM only as the power comes on [2 App. G]; a reset starts the
     // machine again with those it has.
     private const string SettingNote =
-        "The slot changes to Your Card in the Control Panel's settings with it. The firmware reads them as the power comes "
-            + "on, so unless the slot was a card's already, it finds one added while the machine runs from the next start.";
+        "Going in, it sets the slot to Your Card in the Control Panel's settings, which the firmware reads as the power comes "
+            + "on: a slot that was a card's at the last start uses it at once, and another waits for the next start.";
 
     // The sectors a track has with each Disk II card's ROMs, by slot.
     private readonly Dictionary<int, int> _diskSectors = [];

@@ -303,7 +303,7 @@ internal static class OffMachine
                 }
 
                 // A card that goes in or comes out changes its slot's setting, which the Apple IIgs's battery RAM keeps.
-                if (changed && target is Apple2gsDebugTarget iigs)
+                if (changed && keptInFile && parameters.String("request") == "hardware" && target is Apple2gsDebugTarget iigs)
                 {
                     try
                     {

@@ -1645,14 +1645,14 @@ public sealed class ProjectLaunchTests
         launch["romDirectory"] = Apple2gsRoms.Directory;
         client.Request("launch", launch);
         Cards().Should().Be("""{"1":"empty","2":"empty","3":"empty","4":"diskII16","5":"mockingboard","6":"proFile","7":"empty"}""");
-        Evaluate("[$C02D].b").Should().StartWith("$F0");
+        Evaluate("[$C02D]").Should().StartWith("$F0");
 
         launch = Launch("t");
         launch["romDirectory"] = Apple2gsRoms.Directory;
         launch["machineState"] = new JsonObject { ["cards"] = new JsonObject { ["5"] = "diskII13", ["6"] = "empty" } };
         client.Request("launch", launch);
         Cards().Should().Be("""{"1":"empty","2":"empty","3":"empty","4":"diskII16","5":"diskII13","6":"empty","7":"empty"}""");
-        Evaluate("[$C02D].b").Should().StartWith("$B0");
+        Evaluate("[$C02D]").Should().StartWith("$B0");
 
         string? Cards() => client.Request("retro/devices", [])["configuration"]?["cards"]?.ToJsonString();
         string Evaluate(string expression) =>

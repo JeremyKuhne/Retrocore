@@ -1179,7 +1179,7 @@ internal sealed partial class DebugSession
 
     // Puts a project target's cards in the machine's slots, as a saved machine's go in: every one must, or the launch
     // fails naming the target. A Disk II and the Retrocore Block Controller come with their media from the launch's
-    // options, which a saved machine leaves to the launch, so they cannot be cards, but for the Apple IIgs's Disk IIs.
+    // options, which a saved machine leaves to the launch, so they cannot be cards, except a Disk II on the Apple IIgs.
     private void PutCards(ProjectTarget target, JsonObject cards)
     {
         if (Target.Devices.Cards() is null)

@@ -226,6 +226,12 @@ public sealed class Apple2gsCardTests
         HasCard(4).Should().BeTrue();
         HasCard(6).Should().BeTrue();
 
+        // The slot stays a card's while the machine runs, whichever card is in it.
+        next.HardwareAction("slot6", Removed, []);
+        next.HardwareAction("slot6", "addMockingboard", []);
+        next.Machine.Run(seconds: 1);
+        HasCard(6).Should().BeTrue();
+
         bool HasCard(int slot) => (megaII.SlotSelect & (1 << slot)) != 0;
     }
 

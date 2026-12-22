@@ -140,7 +140,7 @@ public sealed class SwimTests
         swim.IwmSetup.Should().Be(0x40);
         swim.Write(Ones, 0x08, now: 0);
         swim.Write(Crc, 0x80, now: 0);
-        swim.IwmSetup.Should().Be(0x40, "a write under way sends the CRC");
+        swim.IwmSetup.Should().Be(0x40, "with a read or a write under way the register is the CRC's");
         swim.Reset();
         swim.IwmSetup.Should().Be(0);
         swim.IsIsm.Should().BeFalse();

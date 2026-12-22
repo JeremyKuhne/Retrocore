@@ -1,7 +1,8 @@
 # Backlog: the 3.5 controller at the hardware level
 
 Status: **in progress since 2026-12-22.** Phases 1 to 5 are built: `Apple2SuperDriveCard` runs Apple's firmware, which
-finds its two SuperDrives and reads, writes and formats 400K, 800K, 720K and 1440K disks in them.
+finds its two SuperDrives and reads, writes and formats 400K, 800K, 720K and 1440K disks in them. Booting ProDOS 8
+through it is not tested yet.
 `Apple2Bus.InstallSuperDrive` puts it in a slot; no launch option does yet.
 The compatible card is built (see [Apple2.md](../Apple2.md#debugging), "The 3.5 disk controller"). This plan is for a
 second mode that runs Apple's own EPROM on an emulated card, for full fidelity: real timing, the diagnostics, the

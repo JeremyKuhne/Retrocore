@@ -16,7 +16,7 @@ public enum IsmSetups : byte
     None = 0,
 
     /// <summary>
-    ///  Makes the Q3 input the head select output.
+    ///  Makes the Q3 input the head select output, which the 44-pin chip also has on a pin of its own.
     /// </summary>
     HeadSelectOutput = 0x01,
 

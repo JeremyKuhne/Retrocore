@@ -206,7 +206,8 @@ $C080 plus 16 times the slot, as the mouse card does. Writes change the disks in
 view ([Devices.md](Devices.md)).
 
 **Apple's card's EPROM** (341-0438-A, 32 KB) is an SDK source too, `Roms/Disk35/Disk35Controller.asm`, which assembles
-byte-identically to the chip (`Apple2Disk35Tests`); the emulator runs its own 256-byte slot ROM rather than this EPROM.
+byte-identically to the chip (`Apple2Disk35Tests`); `disk35` runs the emulator's own 256-byte slot
+ROM rather than this EPROM.
 The card is two computers: its own 65C02 at 2 MHz with 32 KB of RAM drives a SWIM through its I/O page at $0A00, and
 copies the host's code out of the EPROM into the RAM the Apple II sees at $Cn00, $C800-$CBFF (one of 16 banks, latched
 through $C080+$n0) and $CC00-$CFFF. The host spins on branches in its slot page whose offsets the card rewrites when it
@@ -238,8 +239,9 @@ It is the reference the emulated card follows:
 | Timing | A block from a new track takes a revolution, about 100-150 ms; one cached from the same track, none | Every call at once |
 | Diagnostics, $CnFB-$CnFF before the card is ready, the IIgs paths | Present | Not modeled: `Cn0DG` returns |
 
-A mode that runs Apple's EPROM on an emulated 65C02 and SWIM, closing these differences, is planned in
-[the backlog](backlog/Disk35Hardware.md).
+A second card, `Apple2SuperDriveCard`, closes these differences: it runs Apple's EPROM on an emulated 65C02 and SWIM.
+`Apple2Bus.InstallSuperDrive` puts it in a slot, but no launch option does yet; [the backlog](backlog/Disk35Hardware.md)
+has what is left.
 
 The Retrocore activity bar's **Machine** view lists each model's slots, and **Add Card** puts a card in a free one; [Devices.md](Devices.md)
 describes the view and its requests. Each launch configuration remembers the cards and disks it last ran with.
@@ -291,7 +293,7 @@ Each of the emulated cards' firmware debugs at its source: a breakpoint in it st
 lines. The mouse, ProFile and 3.5 controller cards' firmware reaches nothing inside itself by an absolute address, so
 the same bytes work in any slot, and the debugger maps the source to whichever slot holds the card, its labels (such
 as `SetMouse`, `ProFileDriver` or `SmartPortEntry`, and a historical name such as `SETMOUSE`) resolving to that slot's
-page. Apple's 3.5 controller EPROM is a reference; the emulator doesn't run it.
+page. Apple's 3.5 controller EPROM runs only on `Apple2SuperDriveCard`, on its own processor.
 
 Names follow Apple's listings where Apple published them: the Apple II Reference Manual of 1978
 ([archive.org](https://archive.org/details/Apple_II_Redbook)) for the original Monitor, the Mini-Assembler, SWEET16

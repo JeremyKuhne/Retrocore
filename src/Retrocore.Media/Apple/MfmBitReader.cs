@@ -12,7 +12,7 @@ namespace Retrocore.Media;
 internal ref struct MfmBitReader(ReadOnlySpan<byte> bits, int bitCount)
 {
     /// <summary>
-    ///  $A1 as a mark, without the clock before its last 0: a pattern that no other bytes make.
+    ///  $A1 as a mark, without the clock in the middle of its four 0s: a pattern that no other bytes make.
     /// </summary>
     public const uint SyncMark = 0x4489;
 

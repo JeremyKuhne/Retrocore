@@ -22,18 +22,19 @@ namespace Retrocore.Machines.Chips;
 ///   The ISM's registers are at A0-A2, written with A3 clear and read with it set [2, pp. 20-26]. A program sets the
 ///   mode's <see cref="IsmModes.Action"/> to start a read or a write, and takes or gives its bytes through a FIFO of
 ///   two, each with whether it is a mark, or, for a write, whether it stands for the two bytes of the CRC. The CRC
-///   starts again at each run of marks [3, 5.2]. A read goes on through errors; one in a write clears the action bit.
+///   starts again at each run of marks [3, 6.2.1]. A read goes on through errors; one in a write clears the action bit.
 ///  </para>
 ///  <para>
 ///   The disk turns only as far as the last access, or <see cref="Run"/>, so whatever else changes the drives has to
 ///   call that first.
 ///  </para>
 ///  <para>
-///   Not modeled: the ISM's GCR, its correction of uneven pulses, whose register reads 0, and its motor timer; and the
-///   bits that change how the IWM's timer and latch work, written at the CRC register, which are only kept. Phase lines
-///   that a program makes inputs read 0, as nothing drives them. The chip has no read/write line, so a processor's
-///   read of a write address, or write of a read one, would write what is on the bus or read into it; here they do
-///   nothing.
+///   Not modeled: the ISM's GCR, its correction of uneven pulses, whose register reads 0, its half clock and its motor
+///   timer; its choice of pulses or transitions, as the drives here give and take the time of either; and the bits that
+///   change how the IWM's timer and latch work, written at the CRC register, which are only kept. Phase lines that a
+///   program makes inputs read 0, as nothing drives them. The chip has no read/write line, so a processor's read of a
+///   write address, or write of a read one, would write what is on the bus or read into it; here such a read gives $FF
+///   and such a write does nothing.
 ///  </para>
 ///  <para>
 ///   References: [1] <em>SWIM Chip Specification</em> (Apple, September 1987); [2] <em>SWIM Chip User's Reference</em>,
@@ -121,9 +122,15 @@ public sealed class Swim
     /// <summary>
     ///  Gets the drive that is enabled, 1 or 2, or 0 for none.
     /// </summary>
-    public int EnabledDrive => !IsIsm
-        ? Iwm.EnabledDrive
-        : (Mode & IsmModes.MotorOn) == 0 ? 0 : (Mode & IsmModes.Drive1) != 0 ? 1 : (Mode & IsmModes.Drive2) != 0 ? 2 : 0;
+    public int EnabledDrive
+    {
+        get
+        {
+            if (!IsIsm) { return Iwm.EnabledDrive; }
+            if ((Mode & IsmModes.MotorOn) == 0) { return 0; }
+            return (Mode & IsmModes.Drive1) != 0 ? 1 : (Mode & IsmModes.Drive2) != 0 ? 2 : 0;
+        }
+    }
 
     /// <summary>
     ///  Gets the IWM half.

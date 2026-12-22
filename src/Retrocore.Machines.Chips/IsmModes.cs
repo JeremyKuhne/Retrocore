@@ -16,7 +16,7 @@ public enum IsmModes : byte
     None = 0,
 
     /// <summary>
-    ///  Clears the FIFO and starts the CRC again, when set and then cleared.
+    ///  Clears the FIFO and starts the CRC again as it is set. A program then clears it.
     /// </summary>
     ClearFifo = 0x01,
 
@@ -41,7 +41,8 @@ public enum IsmModes : byte
     Write = 0x10,
 
     /// <summary>
-    ///  The level of the head select output, if <see cref="IsmSetups.HeadSelectOutput"/> makes it one.
+    ///  The level of the head select output: a pin of its own on the 44-pin chip, and on the 28-pin one the Q3 pin if
+    ///  <see cref="IsmSetups.HeadSelectOutput"/> makes it one.
     /// </summary>
     HeadSelect = 0x20,
 

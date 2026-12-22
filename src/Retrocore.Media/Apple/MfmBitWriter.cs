@@ -45,7 +45,7 @@ internal ref struct MfmBitWriter(Span<byte> bits)
     }
 
     /// <summary>
-    ///  Appends the mark before an address or data field, $A1 without the clock before its last 0.
+    ///  Appends the mark before an address or data field, $A1 without the clock in the middle of its four 0s.
     /// </summary>
     public void SyncMark() => Pattern(MfmBitReader.SyncMark, last: 1);
 

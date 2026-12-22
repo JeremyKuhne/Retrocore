@@ -71,9 +71,8 @@ public sealed class SwimTransferTests
         WriteField();
         PlayBack();
 
-        // A pulse moved by two units in the field's data.
-        int moved = _drives.Pulses.Count - 25;
-        _drives.Pulses.RemoveAt(moved);
+        // A pulse is lost near the end of the field.
+        _drives.Pulses.RemoveAt(_drives.Pulses.Count - 25);
         StartReading();
         int last = 0;
         for (int i = 0, count = 0; i < 400 && count < 8; i++)

@@ -12,9 +12,10 @@ namespace Retrocore.Machines.Apple2;
 /// <remarks>
 ///  <para>
 ///   The SWIM's 3.5SEL output gives the enable lines to these drives, and otherwise to the SmartPort bus, which has
-///   nothing on it here. Its HDSEL output, set for MFM, gives it the crystal's 15.6672 MHz as its clock, and half that
-///   for GCR. No document says so; the firmware sets the output for MFM, with the SWIM's timer slowed to match, and its
-///   timing parameters and IWM mode fit those two clocks. MAME's a2superdrive.cpp has it as well.
+///   nothing on it here. Its HDSEL output, on a pin of its own, gives it the crystal's 15.6672 MHz as its clock when
+///   high, for MFM, and half that for GCR. No document says so; the firmware sets the output for MFM, with the SWIM's
+///   timer slowed to match, and its timing parameters and IWM mode fit those two clocks. MAME's a2superdrive.cpp has
+///   it as well.
 ///  </para>
 ///  <para>
 ///   A drive stays enabled for about a second after the SWIM deselects it, or until the other is selected, as the

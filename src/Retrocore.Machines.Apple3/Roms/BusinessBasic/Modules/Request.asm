@@ -70,7 +70,8 @@ NEWLINE_ON = $80
     .byte 0
     .word Pointer1
 
-    ;; Where the procedures build and copy their strings: the first byte is <DeviceInformation::CopyString>'s length.
+    ;; Where the procedures build and copy their strings. The first byte is the length <DeviceInformation::CopyString>
+    ;; gives a string, or the first of a device's information.
     ;; Also: BUF (BBINV)
     Buffer:
     .res 1
@@ -312,7 +313,7 @@ NEWLINE_ON = $80
 ;; `PERFORM FILREAD(%FILE,@ARRAY$,%BYTES,@COUNT%)`: reads bytes from a file into an array, and sets an integer variable
 ;; to how many it read.
 ;;
-;; A carriage return doesn't end the read, as it does one of BASIC's from a text file. Afterwards it ends reads from any
+;; A carriage return doesn't end the read, though it ends BASIC's from a text file. Afterwards it ends reads from any
 ;; file, a data file too, which BASIC had opened without that.
 ;; In: ReferencePointersXByte = the bank of `ARRAY$`'s variable, ReferencePointers+2 = `COUNT%`'s variable, with its
 ;;   X-byte; the arguments are on the stack

@@ -110,7 +110,7 @@ FileControlBlocks = $1E6B
 ;; Also: FCBLEN (BB13)
 FILE_CONTROL_BLOCK_SIZE = 14
 
-;; Evaluates the expression <TextPointer> is at, and passes it: <ValueType> = the kind it must have.
+;; Evaluates the expression <TextPointer> is at, which must be of <ValueType>'s kind, and passes it.
 ROUTINE_EVALUATE = 0
 
 ;; Finds the variable whose name <TextPointer> is at, making it when it does not exist.

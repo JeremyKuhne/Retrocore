@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; The dispatch tables: the routine for each opcode from <FIRST_TABLE_OPCODE> up, and for each standard procedure.
 
-;; An entry of <OpcodeTable> for an opcode that works on real numbers, which the System Utilities' interpreter does not
-;; have.
+;; An entry of <OpcodeTable> for an opcode that works on real numbers, which the later System Utilities' interpreter
+;; does not have.
 ;; Parameters:
 ;;   number = the opcode
 ;;   routine = the routine that runs it
@@ -14,8 +14,8 @@
     .endif
 .endmacro
 
-;; An entry of <CspTable> for a standard procedure that works on real numbers, which the System Utilities' interpreter
-;; does not have.
+;; An entry of <CspTable> for a standard procedure that works on real numbers, which the later System Utilities'
+;; interpreter does not have.
 ;; Parameters:
 ;;   number = the standard procedure's number
 ;;   routine = the routine that runs it
@@ -27,10 +27,16 @@
     .endif
 .endmacro
 
-    ; Fetch puts an opcode's offset in the low byte of its JMP's address, so the table starts a page. In 1.0's builds
+    ; Fetch puts an opcode's offset in the low byte of its JMP's address, so the table starts a page. Before 1.1
     ; what was in memory before Apple built them is in the space before it, and nothing uses it.
 .if VERSION >= 110
     .align 256
+.elseif VERSION < 100
+    ; The end of an older GraphicsWrite's table, its GraphicsInit's start, and the BIOS's name, with Sara, the
+    ; Apple III's code name.
+    .byte $00, $05, $01, $01, $01, $00, $00, $04, $04, $04, $00, $00, $00, $00, $00
+    .byte $A9, $00, $8D, $5A, $8C
+    .byte "SARABIOS", $0B, $00, $01, $00, $00, $00, $00, $00, $53
 .elseif SYSTEM_UTILITIES
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $44, $0B, $00, $00, $02, $00, $01
     .byte $01, $86, $A9, $00, $85, $01, $4C, $E4, $86, $00, $00, $00, $00, $00, $00, $00
@@ -178,7 +184,7 @@ CspTable:
     StandardProcedure CSP::UREAD, StandardProcedures::UnitRead
     StandardProcedure CSP::UWRITE, StandardProcedures::UnitWrite
 .if SYSTEM_UTILITIES
-    ; The Compiler's searches, which the System Utilities do not have.
+    ; The Compiler's searches, which the later System Utilities do not have.
     StandardProcedure CSP::IDS, NoIdentifierSearch
     StandardProcedure CSP::TRS, NoTreeSearch
 .else
@@ -205,8 +211,13 @@ CspTable:
     StandardProcedure CSP::RSEG, StandardProcedures::ReleaseSegment
     RealProcedure CSP::TNC, StandardProcedures::Truncate
     RealProcedure CSP::RND, StandardProcedures::Round
-    ; SIN, COS, LOG, ATAN, LN, EXP and SQT: the TRANSCEND unit, in SYSTEM.LIBRARY, has these.
+    ; SIN, COS, LOG, ATAN, LN, EXP and SQT: the TRANSCEND unit, in SYSTEM.LIBRARY, has these. Before 1.0, SIN's number
+    ; is another procedure's.
+.if VERSION >= 100
     StandardProcedure CSP::SIN, ExecutionError::Unimplemented
+.else
+    StandardProcedure CSP::SIN, StandardProcedures::SetSegmentFile
+.endif
     StandardProcedure CSP::COS, ExecutionError::Unimplemented
     StandardProcedure CSP::LOG, ExecutionError::Unimplemented
     StandardProcedure CSP::ATAN, ExecutionError::Unimplemented

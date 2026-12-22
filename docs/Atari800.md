@@ -1,4 +1,4 @@
-# The Atari 400 and 800
+# The Atari 400, 800, XL and XE
 
 Retrocore's Atari is [`AtariMachine`](../src/Retrocore.Machines.Atari/AtariMachine.cs): a 6502 sharing its bus with
 ANTIC, cycle by cycle, with GTIA, POKEY and the PIA, the 400's and 800's memory maps and cartridge slots, the 410
@@ -22,14 +22,14 @@ has what is left.
 | OS ROM | `$E000-$FFFF` | The character set and the OS, rev. A, rev. B or the PAL OS. |
 
 **XL and XE.** `AtariMachine` is also a 1200XL, 600XL, 800XL, 65XE or 130XE, given its 16 KB OS and, but for the 1200XL,
-its built-in Atari BASIC; the debug host and the apps don't launch them yet. They have 64 KB of RAM, under the ROMs too
-(the 600XL has 16 KB, or 64 KB expanded), and the PIA's port B, no longer a controller port, switches ROM over it: bit 0
-set, the OS at `$C000-$CFFF` and `$D800-$FFFF`; bit 1 clear, BASIC at `$A000-$BFFF`; bit 7 clear, with the OS's ROM on,
-the self-test at `$5000-$57FF`. The 130XE has 64 KB more, of which bits 2 and 3 choose a 16 KB bank for `$4000-$7FFF`,
-seen by the CPU while bit 4 is clear and by ANTIC while bit 5 is clear. A write to ROM goes nowhere. A cartridge goes
-before BASIC, and GTIA's `TRIG3` reads 1 with one at `$A000`. RESET is a real reset, of the CPU, the PIA and ANTIC. The
-600XL, 800XL and 130XE run MAME's instructions from power-on to BASIC's `READY`, compared as below (Testing). The
-1200XL's lights and its keyboard's option jumpers, and the parallel bus, aren't emulated.
+its built-in Atari BASIC; the debug host and the apps launch all but the 1200XL. They have 64 KB of RAM, under the ROMs
+too (the 600XL has 16 KB, or 64 KB expanded), and the PIA's port B, no longer a controller port, switches ROM over it:
+bit 0 set, the OS at `$C000-$CFFF` and `$D800-$FFFF`; bit 1 clear, BASIC at `$A000-$BFFF`; bit 7 clear, with the OS's
+ROM on, the self-test at `$5000-$57FF`. The 130XE has 64 KB more, of which bits 2 and 3 choose a 16 KB bank for
+`$4000-$7FFF`, seen by the CPU while bit 4 is clear and by ANTIC while bit 5 is clear. A write to ROM goes nowhere. A
+cartridge goes before BASIC, and GTIA's `TRIG3` reads 1 with one at `$A000`. RESET is a real reset, of the CPU, the PIA
+and ANTIC. The 600XL, 800XL and 130XE run MAME's instructions from power-on to BASIC's `READY`, compared as below
+(Testing). The 1200XL's lights and its keyboard's option jumpers, and the parallel bus, aren't emulated.
 
 **CPU.** The NMOS 6502 runs at 1.79 MHz (NTSC) or 1.77 MHz (PAL). ANTIC takes whole cycles for its display and memory
 refresh DMA, and holds the CPU's RDY line from a write to `WSYNC` until cycle 105, of that line or, for a write on cycle
@@ -78,20 +78,21 @@ byte-identically to its chip, with `;;` documentation and IntelliSense:
 | [`AtariBasic.asm`](../src/Retrocore.Machines.Atari/Roms/AtariBasic.asm) | Atari BASIC, `$A000-$BFFF`: rev. C by default, rev. B and rev. A as `VERSION` builds. |
 | [`Atari810.asm`](../src/Retrocore.Machines.Atari/Roms/Atari810.asm) | The 810 disk drive's firmware: revision C by default, revision B as a `VERSION` build. |
 
-The 1200XL's OS and the 800XE's revision 3 are not sources yet, so those need their dumps;
-`AtariRoms.LoadXlFromDirectory` loads any XL's or XE's. Without dumps, the debugger and the tests build the 400 and
-800's ROMs from these sources. The debugger's launch chooses by `roms`, as for every machine: `auto` (the default) loads
-MAME's `a800` or `a800pal` chips (`co12399b.rom`, `co12499b.rom`, `co14599b.rom`, ...) from `romDirectory`, else
-`RETROCORE_ATARI_ROMS`, else the cache's `atari8-roms/extract` when they load from it, and otherwise builds them; `sdk`
-always builds them; `dumps` refuses the launch without them. The folder may be the one holding `a800` and `a800pal`, or
-either set's own, beside which the other is found, so one folder serves both video standards; a folder named by
-`romDirectory` or the variable must hold the chips, and a chip missing from the cache's folder, or the wrong size,
-builds them. Atari BASIC follows them: with the dumps, `basic-revc.rom` (or `-reva`, `-revb`) in their folder or its
-`basic` folder when it is there, else its source, which the Machine view's ROM row then says of BASIC alone; one that is
-not 8 KB or cannot be read refuses the launch from a folder the launch names and is passed over for the build in the
-cache's. The 810's firmware is the drive's: MAME's `atari810` set in an `atari810` folder beside the dumps or in the
-folder they are looked for in, whatever `roms` says, else its source. A firmware chip that cannot be read, or is not 2
-KB, refuses the launch from a folder the launch names and is passed over from the cache's.
+An XL or XE takes its OS from its MAME set (`a600xl`, `a800xl`, `a65xe` or `a130xe`, the last three of which hold the
+same chip) in the same way, and its BASIC as the 800's, or else from the set's own chip. The 1200XL's OS and the 800XE's
+revision 3 are not sources yet, so those need their dumps, which `AtariRoms.LoadXlFromDirectory` loads. Without dumps,
+the debugger and the tests build the ROMs from these sources. The debugger's launch chooses by `roms`, as for every
+machine: `auto` (the default) loads MAME's `a800` or `a800pal` chips (`co12399b.rom`, `co12499b.rom`, `co14599b.rom`,
+...) from `romDirectory`, else `RETROCORE_ATARI_ROMS`, else the cache's `atari8-roms/extract` when they load from it,
+and otherwise builds them; `sdk` always builds them; `dumps` refuses the launch without them. The folder may be the one
+holding `a800` and `a800pal`, or either set's own, beside which the other is found, so one folder serves both video
+standards; a folder named by `romDirectory` or the variable must hold the chips, and a chip missing from the cache's
+folder, or the wrong size, builds them. Atari BASIC follows them: with the dumps, `basic-revc.rom` (or `-reva`, `-revb`)
+in their folder or its `basic` folder when it is there, else its source, which the Machine view's ROM row then says of
+BASIC alone; one that is not 8 KB or cannot be read refuses the launch from a folder the launch names and is passed over
+for the build in the cache's. The 810's firmware is the drive's: MAME's `atari810` set in an `atari810` folder beside
+the dumps or in the folder they are looked for in, whatever `roms` says, else its source. A firmware chip that cannot be
+read, or is not 2 KB, refuses the launch from a folder the launch names and is passed over from the cache's.
 
 ## Debugging
 
@@ -99,16 +100,16 @@ Launch with `"machine": "atari800"`. The options:
 
 | Option | Values |
 | --- | --- |
-| `model` | `atari800` (the default) or `atari400`. |
-| `video` | `ntsc` (the default) or `pal`, which runs the PAL OS. |
-| `os` | `b` (the default) or `a`. |
-| `chip` | `gtia` (the default) or `ctia`. |
-| `ramKilobytes` | 8 to 48 in 8 KB steps. |
-| `basicCartridge` | `c` (the default), `b`, `a` or `none`: Atari BASIC's revision in the left slot. |
-| `cartridge`, `rightCartridge` | A cartridge image for the left slot, which then holds no BASIC, or the 800's right slot (an 8 KB `.rom`, or a `.car` of the right-slot type). |
+| `model` | `atari800` (the default), `atari400`, `atari600xl`, `atari800xl`, `atari65xe` or `atari130xe`. |
+| `video` | `ntsc` (the default) or `pal`, on which the 400 and 800 run the PAL OS. |
+| `os` | `b` (the default) or `a`, on the 400 and 800 only. |
+| `chip` | `gtia` (the default) or, on the 400 and 800, `ctia`. |
+| `ramKilobytes` | 8 to 48 in 8 KB steps on the 400 and 800; 16 (the default) or 64 on the 600XL. |
+| `basicCartridge` | `c` (the default), `b`, `a` or `none`: Atari BASIC's revision in the left slot, or built in the XL and XE (`b` by default on the 600XL and 800XL), where `none` starts with it off. |
+| `cartridge`, `rightCartridge` | A cartridge image for the left slot, which then holds no BASIC (or an XL's or XE's one slot, over its BASIC), or the 800's right slot (an 8 KB `.rom`, or a `.car` of the right-slot type). |
 | `diskDrives`, `diskDrive` | 0 to 4 drives, by default as many as `disks` names, or 1 for an `executable`; `atari810` (the default) or `sio`. |
 | `disks` | `.atr` and `.xfd` images, or an `.xex`, for D1: to D4:. |
-| `executable` | An `.xex`, which boots from drive 1. |
+| `executable` | An `.xex`, which boots from drive 1, with an XL's or XE's built-in BASIC off unless `basicCartridge` says. |
 | `cassette` | A `.cas` tape, or an `.xex` on a tape that boots it. |
 | `controllerType` | What the controller ports hold: `joystick` (the default), `paddles` or `lightPen`. |
 | `controllers` | Whether game controllers drive the ports; on by default. |
@@ -116,6 +117,10 @@ Launch with `"machine": "atari800"`. The options:
 | `fastCassette` | Whether the machine runs flat out while the tape moves; on by default. |
 | `roms` | `auto` (the default), `sdk` or `dumps`: the ROMs' dumps or the SDK's build, as above. |
 | `romDirectory` | The dumps' folder, in place of `RETROCORE_ATARI_ROMS` and the cache's. |
+
+**The XL's and XE's BASIC.** With `basicCartridge` `none` and no cartridge the debug host holds OPTION for the first half second each
+time it powers the machine on, as a person does to run without BASIC. With nothing to boot, the OS then runs its
+self-test.
 
 A 6502 `source` or `program` loads once the OS and BASIC have run for two seconds, so CIO and the screen are set up:
 [`sample/atari/hello.asm`](../sample/atari/hello.asm) prints through CIO.
@@ -133,8 +138,8 @@ it would make, its variables numbered in the order the file names them. LIST's s
 An error stops at its statement with its number and message, unless TRAP takes it.
 
 **Keys.** The display panel types ATASCII: Backspace is BACK S, Home CLEAR, and the arrows are the cursor keys. Its
-buttons hold START, SELECT, OPTION, BREAK and SYSTEM RESET for a tenth of a second. The debugger's reset (Ctrl+F12)
-powers the machine off and on.
+buttons hold START, SELECT, OPTION, BREAK and SYSTEM RESET, and the XL's and XE's HELP, for a tenth of a second; F1 is
+HELP in the Desktop. The debugger's reset (Ctrl+F12) powers the machine off and on.
 
 **Controllers.** Without a light pen, the first game controller is in port 1, the second in port 2 and so on. As a
 joystick, its left stick or d-pad is the stick, and any of A, B, X and Y the trigger. As paddles, its left stick turns
@@ -142,7 +147,7 @@ the left one, whose trigger is A, X or the left shoulder button, and its right s
 Y or the right shoulder button. With `lightPen`, the pointer over the display's picture is the pen, in port 1, and its
 left button the pen's; game controllers are joysticks from port 2 on. The key bar's **Joystick** makes the numeric
 keypad a joystick, in port 1 and then port 2: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's
-Enter fire. The debug host's requests for these are `retro/joystick` (a `port` from 1 to 4, and `up`, `down`, `left`,
+Enter fire. The debug host's requests for these are `retro/joystick` (a `port` from 1 to 4, or to 2 on an XL or XE, and `up`, `down`, `left`,
 `right` and `fire`) and `atari/pen` (`x` and `y`, each from 0 to 1 across and down the picture, or `lifted`, and
 `pressed`).
 

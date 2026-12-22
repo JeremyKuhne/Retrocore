@@ -88,6 +88,13 @@ internal abstract class FrameTracker : IDebugCallStack
     }
 
     /// <inheritdoc/>
+    public bool IsInterrupted(int index)
+    {
+        IReadOnlyList<CallFrame> all = Calls.All;
+        return index >= 1 && index <= all.Count && all[all.Count - index].Interrupt;
+    }
+
+    /// <inheritdoc/>
     public int Depth()
     {
         Prune();

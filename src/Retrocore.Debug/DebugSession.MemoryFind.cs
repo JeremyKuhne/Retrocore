@@ -61,8 +61,7 @@ internal sealed partial class DebugSession
             }
 
             string text = instruction.ToString();
-            (int? target, int? shown) = ListingOperands.OperandAddress(instruction, directPage);
-            string named = ListingOperands.Named(text, target, shown, names);
+            string named = ListingOperands.Named(instruction, directPage, names);
             if (matcher.IsMatch(Normalized(text)) || matcher.IsMatch(Normalized(named)))
             {
                 return new JsonObject { ["address"] = offset, ["size"] = instruction.Size, ["text"] = named };

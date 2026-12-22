@@ -119,6 +119,7 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
                 break;
             case "executable":
                 launch["executable"] = Path;
+
                 break;
             case "cartridge":
                 launch["cartridge"] = Path;

@@ -292,7 +292,8 @@ internal sealed partial class MachinePane : ScrollViewer
     {
         object value = MachineCatalog.Value(choice, _session.Configuration);
         ChoiceValue? chosen = choice.Values.FirstOrDefault(candidate => Equals(candidate.Value, value));
-        string standard = choice.Values.FirstOrDefault(candidate => Equals(candidate.Value, choice.Default))?.Label ?? choice.Default.ToString() ?? "";
+        object implied = MachineCatalog.Implied(choice, _session.Configuration);
+        string standard = choice.Values.FirstOrDefault(candidate => Equals(candidate.Value, implied))?.Label ?? implied.ToString() ?? "";
         string tooltip = $"**{Tip.Escape(choice.Label)}**: {Tip.Escape(chosen?.Label ?? value.ToString() ?? "")}";
         if (chosen?.Detail is { } detail) { tooltip += $"\n\n{Tip.Escape(detail)}"; }
         tooltip += $"\n\nDefault: {Tip.Escape(standard)}.";
@@ -1610,12 +1611,13 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         object current = MachineCatalog.Value(choice, _session.Configuration);
+        object implied = MachineCatalog.Implied(choice, _session.Configuration);
         QuickPickItem<ChoiceValue>? picked = await _window.Pick(
             [.. choice.Values.Select(candidate => new QuickPickItem<ChoiceValue>
             {
                 Label = candidate.Label,
                 Detail = candidate.Detail,
-                Description = Equals(candidate.Value, choice.Default) ? "default" : null,
+                Description = Equals(candidate.Value, implied) ? "default" : null,
                 Picked = Equals(candidate.Value, current),
                 Value = candidate,
             })],

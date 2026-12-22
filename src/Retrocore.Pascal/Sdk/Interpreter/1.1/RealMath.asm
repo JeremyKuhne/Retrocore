@@ -7,6 +7,9 @@
 ;; <REAL_BIAS> (bits 14-7), and the mantissa's top 7 bits; the low word holds its low 16 bits. The mantissa's top
 ;; bit, always 1, is not stored, and a real with exponent 0 is 0.0. The routines unpack reals into 6 bytes of zero
 ;; page (see <REAL_SIGN>) to work on them.
+;;
+;; The first interpreter for the Apple III has the same floating point, but for negating 0.0: its
+;; SOS.INTERP.asm includes this file.
 
 ; Reals.
 
@@ -826,9 +829,11 @@ CallerReturn = Work2
     jmp Fetch::Skip1
 .endproc
 
-;; <NGR at Pcodes::NegateReal>: flips the sign bit of the real on top of the stack, unless it is 0.0.
+;; <NGR at Pcodes::NegateReal>: flips the sign bit of the real on top of the stack, unless it is 0.0. Apple III Pascal's
+;; first interpreter flips that of 0.0 too, by defining `NEGATE_ZERO`.
 ;; Also: NGR (A2POSRM, UCSD20, WK11)
 .proc NegateReal
+.ifndef NEGATE_ZERO
 
     ;; The real's high word's low byte: the exponent's low bit, then the mantissa's top 7 bits.
     ExponentLow = Pointer
@@ -845,6 +850,9 @@ CallerReturn = Work2
     rol ExponentLow
     rol Exponent
     beq Done
+.else
+    tsx
+.endif
 
     ; Flip the sign bit, in the high byte, TOP_REAL_SIGN past S.
     inx

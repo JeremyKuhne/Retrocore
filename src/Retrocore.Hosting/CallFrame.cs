@@ -76,6 +76,12 @@ internal readonly record struct CallFrame(
     internal int PulledByteMask { get; init; }
 
     /// <summary>
+    ///  Gets or initializes the register its routine pulled its return address into, as the CPU's tracker numbers them,
+    ///  or null while the address is on the stack.
+    /// </summary>
+    internal int? HeldIn { get; init; }
+
+    /// <summary>
     ///  Gets whether the frame still owns a byte of its saved return address.
     /// </summary>
     /// <param name="offset">The byte offset from the slot.</param>

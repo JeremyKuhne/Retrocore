@@ -48,6 +48,8 @@
 ;; - In 40 columns a shift right of two or more columns, but less than the viewport's width, goes wrong: it takes the
 ;;   color for the column (<SHIFT1>).
 ;;
+;; Release 1.00 has a source of its own, ../Console10/Console10.asm.
+;;
 ;; Labels follow Apple's listing, "Apple /// Console Driver 1.31 Source Code Listing"; the comments are our own.
 ;;
 ;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .CONSOLE 1.31, 1.30 and
@@ -73,36 +75,7 @@ RELEASE = $1300
 RELEASE = $1120
 .endif
 
-;; Jumps through a table of routine addresses, indexed by a value from 0 to 127.
-;;
-;; The table holds each routine's address less one, which the macro pushes so that an RTS enters it. With a bound,
-;; an index above it skips the jump and leaves carry set. With * as the fourth argument the macro only pushes the
-;; address, so the caller can do more before its own RTS jumps there.
-;; Parameters: p1 = where to load the index from, or blank when it is already in A,
-;;   p2 = the highest valid index, or blank for no check, p3 = the table, p4 = * to push without jumping
-;; Uses: A, Y
-.macro SWITCH p1, p2, p3, p4
-    .ifnblank p1
-    lda p1
-    .endif
-    .ifnblank p2
-    cmp #<(p2+$01)
-    bcs :+
-    .endif
-    asl a
-    tay
-    lda p3+$01,y
-    pha
-    lda p3,y
-    pha
-    .if .not .xmatch({p4}, {*})
-    rts
-    .endif
-    .ifnblank p2
-:
-    .endif
-.endmacro
-
+    .include "ConsEqu.asm"
     .include "ConsDat1.asm"
     .include "ConsDat2.asm"
     .include "ConsDat3.asm"

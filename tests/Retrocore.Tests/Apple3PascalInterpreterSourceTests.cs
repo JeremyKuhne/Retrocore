@@ -32,7 +32,7 @@ public sealed class Apple3PascalInterpreterSourceTests
     ///  the header gives.
     /// </summary>
     /// <param name="version">The version, or 0 for the default build.</param>
-    /// <param name="utilities">Whether it is the System Utilities' interpreter.</param>
+    /// <param name="utilities">Whether it is the System Utilities' interpreter that leaves things out.</param>
     /// <param name="size">The header's and the code's size.</param>
     /// <param name="hash">The SHA-256 of the header and the code.</param>
     [TestMethod]
@@ -41,6 +41,7 @@ public sealed class Apple3PascalInterpreterSourceTests
     [DataRow(110, false, 16959, "D270017D38B04880738FF638D4F92F1A4A677FFDCE3274ADB9125A024CA458BC")]
     [DataRow(120, false, 17314, "CD4EB4B96A1756F0284140BF8CAC402B36F99F26C8F6B7E5BEEBBFA9950E52A2")]
     [DataRow(100, true, 13568, "7DC4CED31C47BE60A5814F8343498EA9C691ACB65EF1436ADD70C909AEDFD77F")]
+    [DataRow(90, false, 15121, "C0909174FCEF86ECD1740404EA8D4FD7EB17FDF63ED88A5ACB95B561B21156D1")]
     [DataRow(110, true, 13360, "BE9115FA9E27FD0B53A7AD3683ACF07031E5D18D32238086160BCA7121BF1188")]
     public void InterpreterMatchesItsDigest(int version, bool utilities, int size, string hash)
     {
@@ -56,7 +57,7 @@ public sealed class Apple3PascalInterpreterSourceTests
     ///  header gives: the rest of its last block is not part of the interpreter.
     /// </summary>
     /// <param name="version">The version.</param>
-    /// <param name="utilities">Whether it is the System Utilities' interpreter.</param>
+    /// <param name="utilities">Whether it is the System Utilities' interpreter that leaves things out.</param>
     /// <param name="disk">The disk.</param>
     [TestMethod]
     [DataRow(100, false, "Apple3Pascal1.0Disk1BadFiler.dsk")]
@@ -64,6 +65,7 @@ public sealed class Apple3PascalInterpreterSourceTests
     [DataRow(120, false, "Apple3Pascal1.2UpdateDisk1.dsk")]
     [DataRow(100, true, "Apple3SOS1.1SysUtils.dsk")]
     [DataRow(110, true, "Apple3SOS1.3SysUtils.dsk")]
+    [DataRow(90, false, "Apple3SOS1.0SysUtils.dsk")]
     public void InterpreterMatchesTheDisk(int version, bool utilities, string disk)
     {
         ReadOnlySpan<byte> expected = SosVolumeTests.Volume(disk).ReadFile("SOS.INTERP");
@@ -80,13 +82,14 @@ public sealed class Apple3PascalInterpreterSourceTests
     ///  assembles its comment.
     /// </summary>
     /// <param name="version">The version, or 0 for the default build.</param>
-    /// <param name="utilities">Whether it is the System Utilities' interpreter.</param>
+    /// <param name="utilities">Whether it is the System Utilities' interpreter that leaves things out.</param>
     [TestMethod]
     [DataRow(0, false)]
     [DataRow(100, false)]
     [DataRow(120, false)]
     [DataRow(100, true)]
     [DataRow(110, true)]
+    [DataRow(90, false)]
     public void InterpreterDocumentationIsClean(int version, bool utilities)
     {
         string source = SourcePath();
@@ -121,10 +124,12 @@ public sealed class Apple3PascalInterpreterSourceTests
             symbols);
     }
 
-    // Where each build's header goes, the page its code starts in, so that nothing comes before it in the output.
+    // Where each build's header goes, or the start of the page its code starts in, so that nothing comes before it in
+    // the output.
     private static int Origin(int version, bool utilities) => (version, utilities) switch
     {
         (_, true) => 0x8300,
+        (90, _) => 0x84EF,
         (100, _) => 0x7600,
         (120, _) => 0x7200,
         _ => 0x7300

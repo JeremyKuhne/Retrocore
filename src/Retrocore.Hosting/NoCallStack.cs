@@ -38,6 +38,9 @@ internal sealed class NoCallStack : IDebugCallStack
     public bool InInterrupt() => false;
 
     /// <inheritdoc/>
+    public bool IsInterrupted(int index) => false;
+
+    /// <inheritdoc/>
     public int Depth() => 0;
 
     /// <inheritdoc/>

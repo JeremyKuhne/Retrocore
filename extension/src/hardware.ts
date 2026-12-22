@@ -4,6 +4,8 @@
 
 // The installed hardware the Machine view lists: each built-in part, slot or option, from retro/devices.
 
+import { atariBasicDefault } from "./machines";
+
 /** A row of a machine's installed hardware, as the debug host's retro/devices describes it. */
 export interface HardwareRow {
     id: string;
@@ -165,8 +167,8 @@ export function fingerprint(configuration: Record<string, unknown>): string {
 
     // An added option a launch gives follows, by name, so a launch without one keeps the fingerprint it always had.
     // basicCartridge counts only where it differs from what the debug host gives without it
-    // (AtariDebugTarget.Launch.cs): none beside a cartridge, as Start Machine's cartridge launch gives it, otherwise c.
-    const basicDefault = typeof configuration.cartridge === "string" ? "none" : "c";
+    // (atariBasicDefault), such as none beside a cartridge, as Start Machine's cartridge launch gives it.
+    const basicDefault = atariBasicDefault(configuration);
     const added = addedHardwareOptions.filter(option =>
         configuration[option] !== undefined && configuration[option] !== null
         && !(option === "basicCartridge" && configuration[option] === basicDefault));

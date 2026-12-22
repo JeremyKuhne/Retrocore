@@ -9,7 +9,8 @@
 // stops at its statement. A breakpoint in BASIC's cartridge (AtariBasic/Execution.asm) and one in the OS (Os/Editor.asm)
 // stop as BASIC runs a typed line. Then, on the ROMs the debug host chooses (MAME's dumps from RETROCORE_ATARI_ROMS or
 // the cache's atari8-roms/extract, never committed, or the SDK's build of the same chips), the machine starts from a
-// binary load file (.xex) and from a disk, booted by the 810, and the 6502 sample runs.
+// binary load file (.xex) and from a disk, booted by the 810, and the 6502 sample runs. An 800XL then runs the BASIC
+// file, stops in its own OS's source and starts from the .xex.
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";
@@ -237,7 +238,24 @@ try {
     await request("configurationDone");
     await screen(text => text.includes("HELLO FROM THE 6502"), "the sample's line");
 
-    console.log("Atari DAP passed: an Atari BASIC file stops on entry, steps, stops in a GOSUB with its caller below, shows its variables, FOR loop and memory, reads and writes its program and stops on an error and at STOP; breakpoints in AtariBasic/Execution.asm and Os/Editor.asm stop; and the machine runs an .xex with a raw ROM in the right slot, works the recorder's keys, saves its tape and disk, boots a disk through the 810 and runs the 6502 sample, the BASIC parts from the SDK's sources and the rest on the ROMs the debug host chose.");
+    // The 800XL runs the same BASIC file on its built-in BASIC, stops in its own OS, and boots the .xex with BASIC off.
+    await request("launch", { machine: "atari800", model: "atari800xl", sdkRoms, roms: "sdk", basic: file, stopOnEntry: true });
+    await request("configurationDone");
+    await stopped("entry");
+    assert.equal((await frames(2))[0].name, "20: A=1");
+    const xlSource = join(sdkRoms, "OsXl", "Editor.asm");
+    const inXl = await request("setBreakpoints", { source: { path: xlSource }, breakpoints: [{ line: after(xlSource, "EDITOR_PUT") }] });
+    assert.equal(inXl.breakpoints[0].verified, true, JSON.stringify(inXl.breakpoints[0]));
+    await request("continue", { threadId: 1 });
+    await stopped("breakpoint");
+    assert.equal((await frames(1))[0].source.path.toLowerCase(), xlSource.toLowerCase());
+    await request("setBreakpoints", { source: { path: xlSource }, breakpoints: [] });
+
+    await request("launch", { machine: "atari800", model: "atari800xl", sdkRoms, executable: xex, stopOnEntry: false, speed: "max" });
+    await request("configurationDone");
+    await screen(text => text.startsWith("HI"), "the .xex's HI on the 800XL");
+
+    console.log("Atari DAP passed: an Atari BASIC file stops on entry, steps, stops in a GOSUB with its caller below, shows its variables, FOR loop and memory, reads and writes its program and stops on an error and at STOP; breakpoints in AtariBasic/Execution.asm and Os/Editor.asm stop; and the machine runs an .xex with a raw ROM in the right slot, works the recorder's keys, saves its tape and disk, boots a disk through the 810 and runs the 6502 sample, and an 800XL runs the BASIC file, stops in OsXl/Editor.asm and runs the .xex, the BASIC parts from the SDK's sources and the rest on the ROMs the debug host chose.");
 } catch (error) {
     fail(error);
 } finally {

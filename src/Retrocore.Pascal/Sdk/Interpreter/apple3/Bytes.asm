@@ -340,8 +340,8 @@ TREE_GREATER = 1
 .endscope
 
 .if SYSTEM_UTILITIES
-;; What <CspTable> has for the Compiler's tree search, which the System Utilities do not have: reports
-;; <ERROR_UNIMPLEMENTED>.
+;; What <CspTable> has for the Compiler's tree search, which the later System Utilities do not have:
+;; reports <ERROR_UNIMPLEMENTED>.
 .if VERSION < 110
 NoTreeSearch:
     jmp ExecutionError::Unimplemented

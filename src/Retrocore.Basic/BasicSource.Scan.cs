@@ -111,8 +111,8 @@ public sealed partial class BasicSource
     private static HashSet<string> ForeignWords(BasicDialect dialect) =>
         dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect or TiBasicDialect
             || dialect == BasicDialect.BusinessBasic
-            ? s_noForeignWords
-            : s_foreignWords.GetValue(dialect, BuildForeignWords);
+                ? s_noForeignWords
+                : s_foreignWords.GetValue(dialect, BuildForeignWords);
 
     private static HashSet<string> BuildForeignWords(BasicDialect dialect)
     {

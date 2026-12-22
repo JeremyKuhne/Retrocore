@@ -162,7 +162,11 @@ internal sealed partial class TiBasicDialect
             int text = BasicProgram.Word(memory, entry + 2) & ~Breakpoint;
             int length = text > end && text <= top ? memory.Read(text - 1) : 0;
             byte[] tokens = new byte[Math.Max(0, length - 1)];
-            for (int index = 0; index < tokens.Length && text + index <= top; index++) { tokens[index] = memory.Read(text + index); }
+            for (int index = 0; index < tokens.Length && text + index <= top; index++)
+            {
+                tokens[index] = memory.Read(text + index);
+            }
+
             if (length == 0 || text + length - 1 > top || memory.Read(text + length - 1) != 0)
             {
                 throw new InvalidDataException($"Line {number} at VDP RAM ${text:X4} is not a TI BASIC line.");
@@ -170,7 +174,8 @@ internal sealed partial class TiBasicDialect
 
             if (number > LastLineNumber || (lines.Count > 0 && number <= lines[^1].Number))
             {
-                throw new InvalidDataException($"Line {number} does not follow the one before it in the table at ${entry:X4}.");
+                throw new InvalidDataException(
+                    $"Line {number} does not follow the one before it in the table at ${entry:X4}.");
             }
 
             lines.Add(new(number, tokens));
@@ -194,7 +199,11 @@ internal sealed partial class TiBasicDialect
     /// <exception cref="InvalidDataException">The header or a line is not a TI BASIC program's.</exception>
     internal BasicProgram FromImage(ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length < HeaderSize) { throw new InvalidDataException("The file is too short for a TI BASIC program."); }
+        if (bytes.Length < HeaderSize)
+        {
+            throw new InvalidDataException("The file is too short for a TI BASIC program.");
+        }
+
         int check = BinaryPrimitives.ReadUInt16BigEndian(bytes);
         int last = BinaryPrimitives.ReadUInt16BigEndian(bytes[2..]);
         int first = BinaryPrimitives.ReadUInt16BigEndian(bytes[4..]);
@@ -202,7 +211,8 @@ internal sealed partial class TiBasicDialect
         if (check != (first ^ last) || first > last || last > top || top >= VideoMemory)
         {
             throw new InvalidDataException(
-                $"The file is not a TI BASIC program: its header is ${check:X4}, ${last:X4}, ${first:X4} and ${top:X4}.");
+                $"The file is not a TI BASIC program: its header is "
+                    + $"${check:X4}, ${last:X4}, ${first:X4} and ${top:X4}.");
         }
 
         if (first < top && bytes.Length < HeaderSize + top - first + 1)
@@ -265,7 +275,8 @@ internal sealed partial class TiBasicDialect
         int first = layout.Length == 0 ? top : top - layout.Length + 1;
         for (int index = 0; index < layout.Length; index++) { memory.Write(first + index, layout[index]); }
         BasicProgram.WriteWord(memory, FirstLine, first);
-        BasicProgram.WriteWord(memory, LastLine, layout.Length == 0 ? top : first + (program.Lines.Count * EntrySize) - 1);
+        int last = layout.Length == 0 ? top : first + (program.Lines.Count * EntrySize) - 1;
+        BasicProgram.WriteWord(memory, LastLine, last);
         Clear(memory);
     }
 
@@ -331,7 +342,8 @@ internal sealed partial class TiBasicDialect
         if (first == 0 || last <= first || last >= top || top >= VideoMemory || (last + 1 - first) % EntrySize != 0)
         {
             throw new InvalidDataException(
-                $"TI BASIC is not set up: its line number table is from ${first:X4} to ${last:X4}, and its memory ends at ${top:X4}.");
+                $"TI BASIC is not set up: its line number table is from ${first:X4} to ${last:X4}, "
+                    + $"and its memory ends at ${top:X4}.");
         }
 
         return (first, last + 1);

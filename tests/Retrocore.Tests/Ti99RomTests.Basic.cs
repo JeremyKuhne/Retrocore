@@ -10,15 +10,13 @@ using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
-/// <summary>
-///  The TI BASIC dialect against TI BASIC on the console.
-/// </summary>
+// The TI BASIC dialect against TI BASIC on the console.
 public partial class Ti99RomTests
 {
     // Lines TI BASIC takes: each part of its tokens, and what is odd in them.
     private static readonly string[] s_typedLines =
     [
-        "10 REM  Remark, \"of\" things:  x",
+        "10 REM  Remark, \"of\" things:  xyz",
         "20 REM",
         "30 remark=1",
         "40 rem lower case",
@@ -95,17 +93,29 @@ public partial class Ti99RomTests
             machine.Run(Second);
             (int number, string text) = Split(line);
             string made = Tokens(dialect, text);
-            BasicLine? stored = BasicProgram.Read(memory, dialect).Lines.FirstOrDefault(stored => stored.Number == number);
-            string kept = stored is null ? Message(machine) : Convert.ToHexString(stored.Tokens.Span);
+            BasicLine[] lines = [.. BasicProgram.Read(dialect, memory).Lines.Where(stored => stored.Number == number)];
+            string kept = lines is [BasicLine stored] ? Convert.ToHexString(stored.Tokens.Span) : Message(machine);
             if (made != kept) { differences.Add($"{line}: TI BASIC {kept}, the dialect {made}"); }
-            if (stored is null) { continue; }
-            expected.Add($"{number}{Encoding.ASCII.GetString(TiBasicListing.List(stored.Tokens.Span) ?? [])}");
-            dialect.Tokenize(dialect.Detokenize(stored.Tokens.Span)).Should().Equal(stored.Tokens.ToArray(), line);
+            if (lines.Length == 0) { continue; }
+            byte[] tokens = lines[0].Tokens.ToArray();
+            expected.Add($"{number}{Encoding.ASCII.GetString(TiBasicListing.List(tokens) ?? [])}");
+            string source = dialect.Detokenize(tokens);
+            if (Tokens(dialect, source) != kept) { differences.Add($"{line}: {kept} comes back as {source}"); }
         }
 
         differences.Should().BeEmpty();
+
+        // The line just fills its row, and the next row has none of it: TI BASIC reads five blanks there.
+        Type(machine, "10 REM 890123456789012345678\r");
+        machine.Run(Second);
+        byte[] remark = BasicProgram.Read(dialect, memory).Lines[0].Tokens.ToArray();
+        Encoding.ASCII.GetString(remark.AsSpan(1)).Should().Be(" 890123456789012345678     ");
+        dialect.Tokenize(dialect.Detokenize(remark)).Should().Equal(remark);
+        expected[0] = $"10{Encoding.ASCII.GetString(TiBasicListing.List(remark) ?? [])}";
         Type(machine, "LIST \"RS232\"\r");
-        machine.Run(10 * Second);
+
+        // At 300 baud
+        for (int before = -1; before < sent.Count; machine.Run(3 * Second)) { before = sent.Count; }
 
         // A line longer than the printer's goes on in the next.
         string listing = Encoding.ASCII.GetString([.. sent.Select(value => (byte)(value & 0x7F))]);
@@ -141,7 +151,8 @@ public partial class Ti99RomTests
     {
         Ti99Machine machine = Start(args: new JsonObject { ["diskController"] = true });
         FloppyDisk disk = Ti99DiskFormat.Read(FormattedDisk());
-        machine.DiskController!.Insert(0, disk);
+        machine.DiskController.Should().NotBeNull();
+        machine.DiskController.Insert(0, disk);
         IBasicMemory memory = Memory(machine);
         const string Source = "10 A$=\"WRIT\"\n20 FOR I=1 TO 2\n30 A$=A$&\"E\"\n40 NEXT I\n50 PRINT A$;I\n";
         BasicProgram program = BasicProgram.Parse(Source, BasicDialect.TiBasic).Program
@@ -153,7 +164,7 @@ public partial class Ti99RomTests
         machine.Run(Second);
         Screen(machine).Should().Contain("WRITEE 3").And.Contain("MORE");
         BasicDialect.TiBasic.InDirectMode(memory).Should().BeTrue();
-        BasicProgram read = BasicProgram.Read(memory, BasicDialect.TiBasic);
+        BasicProgram read = BasicProgram.Read(BasicDialect.TiBasic, memory);
         read.ToText().Should().Be(Source + "60 PRINT \"MORE\"\n");
 
         Type(machine, "NEW\r" + read.ToText().Replace('\n', '\r'));
@@ -165,9 +176,9 @@ public partial class Ti99RomTests
 
         Type(machine, "SAVE DSK1.WRITTEN\r");
         machine.Run(10 * Second);
-        byte[] saved = Ti99DiskFormat.Write(disk);
+        byte[] saved = Ti99DiskFormat.Encode(disk).Bytes;
         saved.AsSpan().IndexOf(image).Should().BeGreaterThan(0, "the file is on the disk");
-        BasicProgram.FromImage(image, BasicDialect.TiBasic).ToText().Should().Be(read.ToText());
+        BasicProgram.FromImage(BasicDialect.TiBasic, image).ToText().Should().Be(read.ToText());
     }
 
     private static (int Number, string Text) Split(string line)
@@ -200,7 +211,9 @@ public partial class Ti99RomTests
     }
 
     private static DelegateBasicMemory Memory(Ti99Machine machine) => new(
-        address => address < 0x4000 ? machine.Console.Bus.Video.Memory[address] : machine.Console.Bus.Peek((ushort)address),
+        address => address < 0x4000
+            ? machine.Console.Bus.Video.Memory[address]
+            : machine.Console.Bus.Peek((ushort)address),
         (address, value) =>
         {
             if (address < 0x4000) { machine.Console.Bus.Video.Memory[address] = value; }

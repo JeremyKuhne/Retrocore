@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Runtime.InteropServices;
+using System.Globalization;
 using System.Text;
+using Touki.Text;
 
 namespace Retrocore.Basic;
 
@@ -15,12 +16,12 @@ namespace Retrocore.Basic;
 ///   The SDK's <c>Ti99Basic.asm</c> has the code this follows. A line has one statement. Its reserved words, operators
 ///   and separators are tokens from $81, and a variable is its name. A string in quotes is $C7, its length and its
 ///   characters; one without them, which a number, an item of DATA and the name after CALL are, is $C8 with the same;
-///   and a line's number is $C9 and a word. The tokens are the high byte's first in every word, as the processor is.
+///   and a line's number is $C9 and a word. Words have their high byte first.
 ///  </para>
 ///  <para>
 ///   The program is in VDP RAM, from its end (<see cref="MemoryTop"/>) down: the lines' texts, each with its length
 ///   before it and a 0 at its end, and below them the line number table, which has the last line first: four bytes a
-///   line, its number and its text's address. A set high bit of the number's address is a breakpoint. A text's place
+///   line, its number and its text's address. A set high bit of the text's address is a breakpoint. A text's place
 ///   comes from when the line was typed: a new one goes below the others. The pointers are in the scratchpad, so that
 ///   an address here is VDP RAM's below $4000 and the processor's from there, where the console has no RAM but the
 ///   scratchpad's.
@@ -58,22 +59,89 @@ internal sealed partial class TiBasicDialect : BasicDialect
     /// </summary>
     internal const int LastLineNumber = 32767;
 
+    /// <summary>
+    ///  The token of <c>ELSE</c>.
+    /// </summary>
     internal const byte Else = 0x81;
+
+    /// <summary>
+    ///  The token of <c>GO</c>.
+    /// </summary>
     internal const byte Go = 0x85;
+
+    /// <summary>
+    ///  The token of <c>GOTO</c>.
+    /// </summary>
     internal const byte Goto = 0x86;
+
+    /// <summary>
+    ///  The token of <c>GOSUB</c>.
+    /// </summary>
     internal const byte Gosub = 0x87;
+
+    /// <summary>
+    ///  The token of <c>BREAK</c>.
+    /// </summary>
     internal const byte Break = 0x8E;
+
+    /// <summary>
+    ///  The token of <c>UNBREAK</c>.
+    /// </summary>
     internal const byte Unbreak = 0x8F;
+
+    /// <summary>
+    ///  The token of <c>DATA</c>.
+    /// </summary>
     internal const byte Data = 0x93;
+
+    /// <summary>
+    ///  The token of <c>RESTORE</c>.
+    /// </summary>
     internal const byte Restore = 0x94;
+
+    /// <summary>
+    ///  The token of <c>REM</c>.
+    /// </summary>
     internal const byte Rem = 0x9A;
+
+    /// <summary>
+    ///  The token of <c>CALL</c>.
+    /// </summary>
     internal const byte Call = 0x9D;
+
+    /// <summary>
+    ///  The token of <c>SUB</c>.
+    /// </summary>
     internal const byte Sub = 0xA1;
+
+    /// <summary>
+    ///  The token of <c>THEN</c>.
+    /// </summary>
     internal const byte Then = 0xB0;
+
+    /// <summary>
+    ///  The token of <c>TO</c>.
+    /// </summary>
     internal const byte To = 0xB1;
+
+    /// <summary>
+    ///  The token of the comma.
+    /// </summary>
     internal const byte Comma = 0xB3;
+
+    /// <summary>
+    ///  The token of the semicolon.
+    /// </summary>
     internal const byte Semicolon = 0xB4;
+
+    /// <summary>
+    ///  The token of <c>)</c>.
+    /// </summary>
     internal const byte RightParenthesis = 0xB6;
+
+    /// <summary>
+    ///  The token of <c>(</c>.
+    /// </summary>
     internal const byte LeftParenthesis = 0xB7;
 
     // The screen's four rows of 28 characters, the line's number with them.
@@ -322,13 +390,14 @@ internal sealed partial class TiBasicDialect : BasicDialect
     private static void Digits(int number, ReadOnlySpan<int> text, int source, CrunchOutput output)
     {
         while (text[source] == '0') { source++; }
-        foreach (char digit in number.ToString(System.Globalization.CultureInfo.InvariantCulture)) { output.Add(digit, source++); }
+        foreach (char digit in number.ToString(CultureInfo.InvariantCulture)) { output.Add(digit, source++); }
     }
 
     // A refused line in the Microsoft form, by its words alone, so that a line being typed still has sites.
     private static CrunchOutput Approximate(ReadOnlySpan<int> text)
     {
         CrunchOutput output = new(text.Length);
+        Span<char> buffer = stackalloc char[32];
         int at = 0;
         while (at < text.Length)
         {
@@ -354,7 +423,7 @@ internal sealed partial class TiBasicDialect : BasicDialect
                 if (end < text.Length && text[end] == '$') { end++; }
             }
 
-            StringBuilder name = new(end - at);
+            using ValueStringBuilder name = new(buffer);
             foreach (int character in text[at..end]) { name.Append((char)TiBasicCruncher.Capital((byte)character)); }
             string word = name.ToString();
             byte token = 0;

@@ -14,7 +14,9 @@ namespace Retrocore.Basic;
 ///  <para>
 ///   This follows <c>CrunchLine</c> in <c>Ti99Basic.asm</c>, and the routines it calls, step by step. A line on the
 ///   screen has a blank after its last character, which TI BASIC reads too: it ends a name or a number, and REM keeps
-///   it. Only a line that fills its four rows, 112 characters with its number, has none, which isn't followed here.
+///   it. Two cases that depend on the line's place on the screen aren't followed here: a line that fills its four rows,
+///   112 characters with its number, has no blank; and one whose last row, after a full one, has fewer than four
+///   characters has blanks up to the row's fifth, as <c>ReadLine</c> puts the line's end four too far when it scrolls.
 ///  </para>
 /// </remarks>
 internal sealed class TiBasicCruncher
@@ -177,9 +179,16 @@ internal sealed class TiBasicCruncher
                 throw Refused(start == 0 ? "CAN'T DO THAT" : "INCORRECT STATEMENT", from);
         }
 
-        bool numbers = token is TiBasicDialect.Then or TiBasicDialect.Else or TiBasicDialect.Sub or TiBasicDialect.Gosub
-            or TiBasicDialect.Goto or TiBasicDialect.Break or TiBasicDialect.Unbreak or TiBasicDialect.Restore
-            || (token == TiBasicDialect.To && start > 0 && _tokens[start - 1] == TiBasicDialect.Go);
+        bool numbers = token is TiBasicDialect.Then
+            or TiBasicDialect.Else
+            or TiBasicDialect.Sub
+            or TiBasicDialect.Gosub
+            or TiBasicDialect.Goto
+            or TiBasicDialect.Break
+            or TiBasicDialect.Unbreak
+            or TiBasicDialect.Restore;
+
+        if (token == TiBasicDialect.To) { numbers = start > 0 && _tokens[start - 1] == TiBasicDialect.Go; }
 
         return !numbers || LineNumbers();
     }
@@ -350,11 +359,19 @@ internal sealed class TiBasicCruncher
         return true;
     }
 
-    // CheckNameCharacter: a digit, a letter, @, [, \, ] or _.
-    internal static bool IsNameCharacter(byte character) =>
-        character is (>= (byte)'0' and <= (byte)'9') or (>= (byte)'@' and <= (byte)'_' and not (byte)'^')
-            or (>= (byte)'a' and <= (byte)'z');
+    /// <summary>
+    ///  Checks for a character of a name, as CheckNameCharacter: a digit, a letter, @, [, \, ] or _.
+    /// </summary>
+    /// <param name="character">The character.</param>
+    /// <returns>Whether a name can have it.</returns>
+    internal static bool IsNameCharacter(byte character) => char.IsAsciiLetterOrDigit((char)character)
+        || character is (byte)'@' or (byte)'[' or (byte)'\\' or (byte)']' or (byte)'_';
 
+    /// <summary>
+    ///  Changes a small letter to its capital.
+    /// </summary>
+    /// <param name="character">The character.</param>
+    /// <returns>The capital, or any other character as it is.</returns>
     internal static byte Capital(byte character) =>
         character is >= (byte)'a' and <= (byte)'z' ? (byte)(character - ('a' - 'A')) : character;
 

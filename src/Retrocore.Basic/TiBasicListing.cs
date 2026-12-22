@@ -27,8 +27,9 @@ internal static class TiBasicListing
     /// </summary>
     /// <param name="line">The tokens, without the 0 that ends them.</param>
     /// <param name="source">
-    ///  Whether to leave out what LIST adds to a remark, the space after REM, and the blank the remark ends with, so
-    ///  that the text typed again gives the same tokens. The space after the line's number is left out too.
+    ///  Whether the text is to give the same tokens when it is typed again: without the space that LIST adds after REM
+    ///  and the blank a remark ends with, and with the space that ends a list of lines before a number. The space
+    ///  after the line's number is left out too.
     /// </param>
     /// <returns>
     ///  The characters after the line's number, or null for tokens TI BASIC doesn't have or a text that is cut off.
@@ -38,6 +39,7 @@ internal static class TiBasicListing
         List<byte> listed = [];
         bool spaceBefore = true;
         bool afterWord = false;
+        bool afterLine = false;
         int at = 0;
         while (at < line.Length)
         {
@@ -47,8 +49,19 @@ internal static class TiBasicListing
             // A name, a number, a string without quotes or a word: not an operator, a separator or a quoted string
             bool word = token is < FirstSeparator or >= TiBasicDialect.Unquoted;
             if (word && afterWord && listed is not [.., (byte)' ']) { listed.Add((byte)' '); }
+
+            // A line's number ends its list at a space, so that the next is a number as any other.
+            if (source
+                && afterLine
+                && token == TiBasicDialect.Comma
+                && line[(at + 1)..] is [TiBasicDialect.Unquoted, ..])
+            {
+                listed.Add((byte)' ');
+            }
+
             spaceBefore = false;
             afterWord = word;
+            afterLine = token == TiBasicDialect.LineNumber;
             if (token < BasicDialect.FirstToken)
             {
                 while (at < line.Length && line[at] < BasicDialect.FirstToken) { listed.Add(line[at++]); }

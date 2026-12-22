@@ -26,7 +26,7 @@ public sealed class TiBasicDialectTests
     {
         BasicDialect.FromName("TiBasic").Should().BeSameAs(Dialect);
         Dialect.Name.Should().Be("tibasic");
-        BasicProgram.Parse("#dialect tibasic\n10 CALL CLEAR\n").Dialect.Should().BeSameAs(Dialect);
+        BasicProgram.Parse("REM retrocore tibasic\n10 CALL CLEAR\n").Dialect.Should().BeSameAs(Dialect);
     }
 
     /// <summary>
@@ -39,11 +39,11 @@ public sealed class TiBasicDialectTests
             Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99", Ti99SdkModules.BasicSource));
 
         ReadOnlySpan<byte> grom = source.Sections[0].Bytes.Span;
-        int origin = (int)source.Sections[0].Address;
+        const int Origin = 0x2000;
         List<(string, byte)> words = [];
         for (int length = 1; length <= 10; length++)
         {
-            for (int at = (int)source.Symbols[$"Words{length}"] - origin; grom[at] != 0xFF; at += length + 1)
+            for (int at = (int)source.Symbols[$"Words{length}"] - Origin; grom[at] != 0xFF; at += length + 1)
             {
                 words.Add((Encoding.ASCII.GetString(grom.Slice(at, length)), grom[at + length]));
             }
@@ -59,11 +59,15 @@ public sealed class TiBasicDialectTests
     /// <summary>
     ///  Lines become TI BASIC's tokens and come back as text that gives the same tokens.
     /// </summary>
+    /// <param name="line">The line as typed, after its number.</param>
+    /// <param name="tokens">Its tokens, in hexadecimal.</param>
+    /// <param name="listed">The line the tokens give.</param>
     [TestMethod]
     [DataRow("REM X", "9A205820", "REM X")]
     [DataRow("goto 100", "86C90064", "GOTO 100")]
     [DataRow("PRINT \"a\"\"b\"", "9CC703612262", "PRINT \"a\"\"b\"")]
     [DataRow("CALL screen(12)", "9DC80653435245454EB7C8023132B6", "CALL SCREEN(12)")]
+    [DataRow("ON X GOTO 10 , 20", "9B5886C9000AB3C8023230", "ON X GOTO 10 ,20")]
     [DataRow("DATA a b , c", "93C803612062B3C80163", "DATA a b,c")]
     [DataRow("IF A=1 THEN 20 ELSE 300", "8441BEC80131B0C9001481C9012C", "IF A=1 THEN 20 ELSE 300")]
     public void LinesBecomeTokensAndBack(string line, string tokens, string listed)
@@ -75,13 +79,14 @@ public sealed class TiBasicDialectTests
     }
 
     /// <summary>
-    ///  Bytes that no line gives come back escaped, and give themselves again.
+    ///  Bytes that no line gives come back escaped.
     /// </summary>
+    /// <param name="tokens">The bytes, in hexadecimal.</param>
     [TestMethod]
-    [DataRow("C705")]
+    [DataRow("C7F5")]
     [DataRow("AA")]
-    [DataRow("9A58")]
-    [DataRow("00")]
+    [DataRow("9AF8")]
+    [DataRow("CB80")]
     public void OddBytesComeBack(string tokens)
     {
         byte[] stored = Convert.FromHexString(tokens);
@@ -112,7 +117,7 @@ public sealed class TiBasicDialectTests
         Convert.ToHexString(image).Should().Be(
             "001B3FF53FEE3FFF" + "00143FF7000A3FFA" + "028B00" + "0641BEC8013100");
 
-        BasicProgram.FromImage([.. image, .. new byte[100]], Dialect).ToText().Should().Be(program.ToText());
+        BasicProgram.FromImage(Dialect, [.. image, .. new byte[100]]).ToText().Should().Be(program.ToText());
     }
 
     /// <summary>
@@ -129,10 +134,10 @@ public sealed class TiBasicDialectTests
 
         byte[] empty = Parse("").ToImage();
         Convert.ToHexString(empty).Should().Be("00003FFF3FFF3FFF");
-        BasicProgram.FromImage(empty, Dialect).Lines.Should().BeEmpty();
+        BasicProgram.FromImage(Dialect, empty).Lines.Should().BeEmpty();
 
         static void Refuses(byte[] bytes) =>
-            ((Action)(() => BasicProgram.FromImage(bytes, Dialect))).Should().Throw<InvalidDataException>();
+            ((Action)(() => BasicProgram.FromImage(Dialect, bytes))).Should().Throw<InvalidDataException>();
     }
 
     /// <summary>
@@ -154,7 +159,9 @@ public sealed class TiBasicDialectTests
         const string Text = "10 LONGER_NAME1=LONGER_NAME2+X@(1)\n20 CALL HCHAR(ROW,3,A$)\n30 RESTORE 10\n";
         BasicSource source = BasicSource.Analyze(Text, Dialect);
         source.Diagnostics.Should().BeEmpty();
-        source.Sites.Where(site => site.Kind == BasicSiteKind.Variable).Select(site => site.Name).Should().Equal("LONGER_NAME1", "LONGER_NAME2", "X@(", "ROW", "A$");
+        source.Sites.Where(site => site.Kind == BasicSiteKind.Variable)
+            .Select(site => site.Name)
+            .Should().Equal("LONGER_NAME1", "LONGER_NAME2", "X@", "ROW", "A$");
     }
 
     private static BasicProgram Parse(string text) =>

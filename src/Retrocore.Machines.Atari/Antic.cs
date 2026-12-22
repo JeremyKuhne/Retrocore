@@ -117,6 +117,16 @@ public sealed class Antic
     public ushort DisplayList => _displayList;
 
     /// <summary>
+    ///  Gets where this frame's display list started: the pointer as the first display line began.
+    /// </summary>
+    public ushort FrameDisplayList { get; private set; }
+
+    /// <summary>
+    ///  Gets the address of the last display list instruction fetched.
+    /// </summary>
+    public ushort InstructionAddress { get; private set; }
+
+    /// <summary>
     ///  Gets the memory scan counter.
     /// </summary>
     public ushort MemoryScan => _memoryScan;
@@ -185,9 +195,31 @@ public sealed class Antic
     }
 
     /// <summary>
+    ///  Gets <c>PENH</c>: the colour clock, 0-227, at which a controller port's trigger line was last pulled low.
+    /// </summary>
+    public byte PenHorizontal { get; private set; }
+
+    /// <summary>
+    ///  Gets <c>PENV</c>: <c>VCOUNT</c> when a controller port's trigger line was last pulled low; <c>$FF</c> before
+    ///  one has been.
+    /// </summary>
+    public byte PenVertical { get; private set; } = 0xFF;
+
+    /// <summary>
+    ///  Latches the beam's place in the light pen registers, as a trigger line pulled low does: a light pen's, when it
+    ///  sees the beam, or a joystick's button (Hardware Manual, II.32 and III.23).
+    /// </summary>
+    /// <param name="clock">The colour clock on the current scan line, 0-227.</param>
+    internal void LatchPen(int clock)
+    {
+        PenHorizontal = (byte)clock;
+        PenVertical = VerticalCount;
+    }
+
+    /// <summary>
     ///  Gets whether the next CPU cycle is held by <c>WSYNC</c> (the RDY line).
     /// </summary>
-    internal bool HoldsCpu => _wsyncFrom >= 0 && _bus.Cycles >= _wsyncFrom;
+    public bool HoldsCpu => _wsyncFrom >= 0 && _bus.Cycles >= _wsyncFrom;
 
     /// <summary>
     ///  Takes a pending NMI edge, which the CPU latches.
@@ -208,8 +240,8 @@ public sealed class Antic
     public byte Read(int register) => (register & 0x0F) switch
     {
         0x0B => VerticalCount,
-        0x0C => 0x00,
-        0x0D => 0xFF,
+        0x0C => PenHorizontal,
+        0x0D => PenVertical,
         0x0F => (byte)(NmiStatus | 0x1F),
         _ => 0xFF
     };
@@ -364,11 +396,23 @@ public sealed class Antic
         {
             _waitForVerticalBlank = false;
             _modeLineDone = true;
+            FrameDisplayList = _displayList;
         }
 
         _gtia.StartLine(line);
         _playfieldLine = false;
     }
+
+    /// <summary>
+    ///  Gets how many scan lines an instruction's mode line has, before vertical scrolling.
+    /// </summary>
+    /// <param name="instruction">The instruction.</param>
+    /// <returns>The scan lines, 1-16.</returns>
+    public static int Height(byte instruction) => (instruction & 0x0F) switch
+    {
+        0 => ((instruction >> 4) & 7) + 1,
+        int mode => s_heights[mode]
+    };
 
     // Cycle 1: a new mode line fetches its instruction.
     private bool FetchInstruction(bool display)
@@ -379,6 +423,7 @@ public sealed class Antic
         bool fetched = false;
         if (!_waitForVerticalBlank && (DmaControl & 0x20) != 0)
         {
+            InstructionAddress = _displayList;
             _instruction = _bus.DmaRead(_displayList);
             _displayList = NextDisplayListAddress(_displayList);
             fetched = true;
@@ -389,12 +434,7 @@ public sealed class Antic
         _hires = _mode is 2 or 3 or 0x0F;
 
         bool verticalScroll = _mode >= 2 && (_instruction & 0x20) != 0;
-        int height = _mode switch
-        {
-            0 => ((_instruction >> 4) & 7) + 1,
-            1 => 1,
-            _ => s_heights[_mode]
-        };
+        int height = Height(_instruction);
 
         _row = verticalScroll && !_previousVerticalScroll ? VerticalScroll : 0;
         _endRow = !verticalScroll && _previousVerticalScroll ? VerticalScroll : (height - 1) & 0x0F;
@@ -480,6 +520,33 @@ public sealed class Antic
         }
     }
 
+    // The cycles a mode line's playfield fetches span, by the fetch width, 1-3.
+    private static int FetchWindow(int fetchWidth) => 48 + (fetchWidth * 16);
+
+    // The cycles from one playfield fetch to the next, by mode.
+    private static int FetchStep(int mode) => mode switch
+    {
+        <= 5 => 2,
+        6 or 7 => 4,
+        8 or 9 => 8,
+        0x0A or 0x0B or 0x0C => 4,
+        _ => 2
+    };
+
+    /// <summary>
+    ///  Gets how many bytes of screen memory an instruction's mode line reads.
+    /// </summary>
+    /// <param name="instruction">The instruction.</param>
+    /// <param name="dmaControl"><c>DMACTL</c>, whose bits 0-1 are the playfield's width.</param>
+    /// <returns>The bytes, 0 for blank lines, jumps and a playfield that's off.</returns>
+    public static int PlayfieldBytes(byte instruction, byte dmaControl)
+    {
+        int mode = instruction & 0x0F;
+        int width = dmaControl & 3;
+        if (mode < 2 || width == 0) { return 0; }
+        return FetchWindow((instruction & 0x10) != 0 && width < 3 ? width + 1 : width) / FetchStep(mode);
+    }
+
     // Cycle 8: plan the line's playfield DMA from DMACTL, HSCROL and the mode.
     private void SetUpPlayfield()
     {
@@ -499,18 +566,9 @@ public sealed class Antic
             _ => (0x2C, 0xDE)
         };
 
-        int window = 48 + (fetchWidth * 16);
         bool character = _mode <= 7;
-        int step = _mode switch
-        {
-            <= 5 => 2,
-            6 or 7 => 4,
-            8 or 9 => 8,
-            0x0A or 0x0B or 0x0C => 4,
-            _ => 2
-        };
-
-        int count = window / step;
+        int step = FetchStep(_mode);
+        int count = FetchWindow(fetchWidth) / step;
         if (character)
         {
             int start = 34 - (fetchWidth * 8) + delay;
@@ -731,7 +789,11 @@ public sealed class Antic
         }
     }
 
-    // The display list counter's low 10 bits count; the top 6 don't.
-    private static ushort NextDisplayListAddress(ushort address) =>
+    /// <summary>
+    ///  Gets the display list address after one: the counter's low 10 bits count, and the top 6 don't.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The next.</returns>
+    public static ushort NextDisplayListAddress(ushort address) =>
         (ushort)((address & 0xFC00) | ((address + 1) & 0x03FF));
 }

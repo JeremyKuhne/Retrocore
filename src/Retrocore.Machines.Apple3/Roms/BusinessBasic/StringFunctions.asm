@@ -318,6 +318,8 @@
 ;; the reading stops there. <Functions::Len> leaves the <Fac> 0 and zero set only for an empty string it frees, a
 ;; temporary; an empty string held in a variable is not caught, and <Float::ReadNumber> reads wherever its descriptor
 ;; points.
+;;
+;; 1.0 does put a zero after them, and the byte back when the number is read; an empty string gives 0 there.
 ;; Out: Fac = the number
 ;; See: <Float::ReadNumber>, <Functions::ParseStringWith>
 ;; Also: VAL (BB13)
@@ -330,14 +332,24 @@
 ;; Calls the routine at Y,A with <TextPointer> at the string's characters, then puts <TextPointer> back.
 ;;
 ;; For an empty temporary the routine is not called, and the <Fac> is left 0.
+;;
+;; 1.0 calls it for an empty string too, and frees a temporary string afterwards.
 ;; In: A = the routine's low byte, Y = its high byte, FacMantissa3 = the string's descriptor
 ;; See: <SetTextPointer>
 ;; Also: VALSTR (BB13)
 .proc ParseStringWith
     sta FunctionJump+1
     sty FunctionJump+2
+    .if VERSION = 100
+
+    ;; The byte after the string, kept while a zero takes its place.
+    ByteAfter = Result3
+
+    jsr FindArgument                        ; A = the length
+    .else
     jsr Len                                 ; the Fac is the length: 0 for an empty string
     beq SetTextPointer::Done
+    .endif
     ldx TextPointer
     ldy TextPointer+1
     stx SecondStringPointer
@@ -346,12 +358,38 @@
     stx SecondStringPointerXByte
     ldx Pointer1
     stx TextPointer
+    .if VERSION = 100
+    clc                                     ; Pointer2: the byte after the string
+    adc Pointer1
+    sta Pointer2
+    .endif
     ldx Pointer1XByte
     stx TextPointerXByte
     ldy Pointer1+1
     sty TextPointer+1
+    .if VERSION = 100
+    bcc HaveEnd
+    iny
+    jsr Memory::WrapPage
+
+    ;; Puts a zero after the string, to stop the reading, and the byte back when it is read.
+    HaveEnd:
+    sty Pointer2+1
+    stx Pointer2XByte
+    ldy #0
+    lda (Pointer2),Y
+    sta ByteAfter
+    lda #0
+    sta (Pointer2),Y
+    .endif
     jsr GetCurrentCharacter
     jsr FunctionJump
+    .if VERSION = 100
+    lda ByteAfter
+    ldy #0
+    sta (Pointer2),Y
+    jsr Len::FreeArgument
+    .endif
     ; Falls into SetTextPointer.
 .endproc
 
@@ -442,7 +480,7 @@ ADDRESS_EXPONENT = 145
     sty PokeAddress
     sta PokeAddress+1
 
-    ;; Returns; in 1.1 <Float::AlignAndAdd> comes here too.
+    ;; Returns; before 1.23 <Float::AlignAndAdd> comes here too.
     Done:
     rts
 .endproc

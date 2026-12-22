@@ -188,6 +188,17 @@
     jsr Strings::FromText
     jmp SetTextPointer
 .endproc
+.if VERSION = 100
+
+;; Takes a unary minus, or else expects a formula in parentheses.
+;; In: A = the operand's first character
+;; See: <ApplyMinus>, <EvaluateParenthesized>
+.proc EvaluateMinusOrParentheses
+    cmp #'-'
+    beq ApplyMinus
+    jmp EvaluateParenthesized
+.endproc
+.endif
 
 .scope Operators continued
 
@@ -221,6 +232,8 @@
 
 .endscope
 
+.if VERSION >= 110
+
 ;; Takes a unary minus, or else expects a formula in parentheses.
 ;; In: A = the operand's first character
 ;; See: <ApplyMinus>, <EvaluateParenthesized>
@@ -230,6 +243,7 @@
     beq ApplyMinus
     jmp EvaluateParenthesized
 .endproc
+.endif
 
 ;; Takes an escape token: reads the byte after it and moves <TextPointer> past both, then goes to <CallFunction> with
 ;; the byte.
@@ -251,8 +265,13 @@
 .proc EvaluateReservedWord
     cmp #TOKEN_FRE
     bcc ApplyMinus::ToSyntaxError
+    .if VERSION = 100
+    cmp #TOKEN_EXFN_INTEGER+1
+    bcs ApplyMinus::ToSyntaxError
+    .else
     cmp #TOKEN_POP
     bcs ApplyMinus::ToSyntaxError
+    .endif
     asl
     tax
     jsr GetNextCharacter
@@ -280,18 +299,25 @@
 ;; scope is in pieces through the files.
 .scope Functions
 
-;; The value of `ERRLIN`: the line number of the last error, from <ErrorLine>.
+;; The value of `ERRLIN`: the line number of the last error, from <ErrorLine>. 1.0 gives a line from 32768 up less
+;; 65536.
 ;; Out: Fac = the line number, as a real
 ;; Also: DOERRLN (BB13)
 .proc ErrLin
     lda ErrorLine+1
     ldy ErrorLine
+    .if VERSION = 100
+    jmp ReturnSignedWord
+    .else
     sta FacMantissa1
     sty FacMantissa1+1
     ldx #Float::WORD_EXPONENT
     sec                                     ; positive
     jmp Float::ConvertWord
+    .endif
 .endproc
+
+.if VERSION >= 110
 
 ;; The value of `OUTREC`: the column at which `LIST` wraps its lines (0 for none), from <OutputRecordLength>.
 ;; Out: Fac = the column, as a real
@@ -308,6 +334,7 @@
     ldy ListIndent
     jmp ReturnByte
 .endproc
+.endif
 
 ;; The value of `KBD`: the last key read, from <LastKey>.
 ;; Out: Fac = the key, as a real
@@ -400,7 +427,11 @@
 ;; See: <EvaluateExpression::KeepingStacks>, <FormulaTooComplexError>
 ;; Also: DOPAR (BB13)
 .proc EvaluateSubexpression
+    .if VERSION = 100
+    .assert EndOfFileNumber - OperatorStack = OPERATOR_STACK_SIZE, "OPERATOR_STACK_SIZE must be OperatorStack's size."
+    .else
     .assert EndOfFileHandlers - OperatorStack = OPERATOR_STACK_SIZE, "OPERATOR_STACK_SIZE must be OperatorStack's size."
+    .endif
 
     lda #0
     ldy OperatorStackTop
@@ -569,12 +600,12 @@
 ;; At the start of a page it steps the page back, then calls <Memory::WrapPage>, which only brings a page past the
 ;; window down. So backing up from the first byte of an X-byte's window (page <POINTER_PAGE_FIRST>) leaves page 1, which
 ;; banked pointers cannot reach, where <Memory::PreviousPage> would have gone on at the last page of the X-byte before:
-;; a bug of the original, which matters only for program text that crosses from one X-byte to the next. 1.1 loses X
-;; when it steps the page back; later versions keep it.
+;; a bug of the original, which matters only for program text that crosses from one X-byte to the next. 1.0 and 1.1 lose
+;; X when they step the page back; later versions keep it.
 ;; Uses: A, Y
 ;; Also: DECTPT (BB13)
 .proc BackUpTextPointer
-    .if VERSION >= 123
+    .if VERSION >= 120
     txa
     pha
     .endif
@@ -591,7 +622,7 @@
     ;; Also: DECTP1 (BB13)
     SamePage:
     dec TextPointer
-    .if VERSION >= 123
+    .if VERSION >= 120
     pla
     tax
     .endif

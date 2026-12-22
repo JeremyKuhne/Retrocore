@@ -24,9 +24,10 @@ public class Apple3MachineTests
     /// <summary>
     ///  Makes a machine at power-on, on the dumps or, without them, the SDK's builds.
     /// </summary>
+    /// <param name="plus">Whether it is an Apple III Plus.</param>
     /// <param name="ramKilobytes">128, 256 or 512.</param>
     /// <returns>The machine.</returns>
-    internal static Apple3Machine Machine(int ramKilobytes = 256) => new(Roms(), ramKilobytes);
+    internal static Apple3Machine Machine(int ramKilobytes = 256, bool plus = false) => new(Roms(), ramKilobytes, plus);
 
     /// <summary>
     ///  Gets the boot ROM and the disk sequencer: MAME's <c>apple3</c> set, or without it the SDK's builds of

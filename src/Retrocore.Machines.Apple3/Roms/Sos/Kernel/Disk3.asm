@@ -72,7 +72,7 @@ E_IER = $FFEE                           ;; the system VIA's interrupt enable reg
 ;; How many times <SECTORIO> recalibrates before it gives up on a sector.
 ;;
 ;; It must not be 0: SECTORIO stores this count in <E1908> as the flag that keeps the mouse driver from interrupting,
-;; and 0 would leave the mouse free to.
+;; and 0 would leave the mouse free to. (The kernel of September 1981 does not set it.)
 R_RECAL = 1
 R_FIND = 3                              ;; revolutions <FINDSECT> looks for a sector in, 16 address fields each
 R_IOERR = 4                             ;; read errors <SECTORIO> takes before it recalibrates
@@ -126,7 +126,7 @@ D_BYTRD = $00C8                         ;; for read: where to return the count o
 ;; The device information block for .D1, the built-in drive, and the head of the list of the driver's DIBs.
 ;;
 ;; Each DIB holds: the next DIB's address (0 ends the list), the driver's entry point (<MAIN>), the name's length
-;; and the name padded to 15 characters, the device number ($80 here: active), the slot (0: none), the unit number
+;; and the name padded to 15 characters, the flag byte ($80 here: active), the slot (0: none), the unit number
 ;; (0-3), the device type $E1 (bit 7 set: a block device) and subtype 1 with a spare byte, the size in blocks
 ;; (280: 35 tracks of 8 blocks), the manufacturer (1: Apple) and the version ($1100: 1.1).
 ;; See: <DIB2>, <DIB3>, <DIB4>

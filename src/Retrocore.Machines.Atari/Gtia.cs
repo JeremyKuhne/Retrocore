@@ -108,6 +108,20 @@ public sealed class Gtia
     public byte Triggers { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether <c>TRIG3</c> is held at 0 because an XL's or XE's cartridge slot, whose sense it reads, has no
+    ///  cartridge at <c>$A000</c>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   It is apart from <see cref="Triggers"/>, which the host sets from its own thread.
+    ///  </para>
+    /// </remarks>
+    internal bool NoCartridge { get; set; }
+
+    // The trigger lines that are low.
+    private int LowTriggers => NoCartridge ? Triggers | 0x08 : Triggers;
+
+    /// <summary>
     ///  Gets the console speaker's level: <c>CONSOL</c> bit 3 as written.
     /// </summary>
     public bool Speaker => (_consoleOutput & 0x08) != 0;
@@ -160,7 +174,7 @@ public sealed class Gtia
             <= 0x07 => _playerToPlayfield[register - 4],
             <= 0x0B => _missileToPlayer[register - 8],
             <= 0x0F => _playerToPlayer[register - 12],
-            <= 0x13 => (byte)(((GraphicsControl & 4) != 0 ? _triggerLatch : ~Triggers) >> (register - 0x10) & 1),
+            <= 0x13 => (byte)(((GraphicsControl & 4) != 0 ? _triggerLatch : ~LowTriggers) >> (register - 0x10) & 1),
             0x14 => _standard == AtariVideoStandard.Pal ? (byte)0x01 : (byte)0x0F,
             0x1F => (byte)(~ConsoleKeys & ~_consoleOutput & 0x0F),
             _ => 0x0F
@@ -190,6 +204,28 @@ public sealed class Gtia
         }
 
         Apply(register, value);
+    }
+
+    /// <summary>
+    ///  Pulls a trigger line low for a moment, too short for <c>TRIG0</c>-<c>TRIG3</c> to be read low but enough for
+    ///  their latches when <c>GRACTL</c> has them on.
+    /// </summary>
+    /// <param name="port">The controller port, 0-3.</param>
+    internal void PulseTrigger(int port)
+    {
+        if ((GraphicsControl & 4) != 0) { _triggerLatch &= (byte)~(1 << port); }
+    }
+
+    /// <summary>
+    ///  Gets whether a pixel of the frame, as the beam last drew it, is bright enough for a light pen to see.
+    /// </summary>
+    /// <param name="x">The pixel's column in the frame.</param>
+    /// <param name="y">The pixel's line in the frame.</param>
+    /// <returns>Whether its brightest component is at least a quarter of the brightest there is.</returns>
+    internal bool IsLit(int x, int y)
+    {
+        ReadOnlySpan<byte> pixel = _frame.AsSpan(((y * FrameWidth) + x) * 4, 3);
+        return Math.Max(pixel[0], Math.Max(pixel[1], pixel[2])) >= 0x40;
     }
 
     /// <summary>
@@ -249,7 +285,7 @@ public sealed class Gtia
         _ = line;
 
         // With latching off (GRACTL bit 2 clear) the latches are held reset.
-        if ((GraphicsControl & 4) != 0) { _triggerLatch &= (byte)~Triggers; }
+        if ((GraphicsControl & 4) != 0) { _triggerLatch &= (byte)~LowTriggers; }
 
         // A delayed write still pending is due past the line's last clock: its delay runs on into the next line, so a
         // position or size written in cycle 113 takes effect at that line's clock 1 (section 6.10 times the delays

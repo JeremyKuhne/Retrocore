@@ -25,11 +25,17 @@ internal sealed partial class DebugSession
     private readonly Dictionary<uint, List<BreakpointSite>> _breakpoints = [];
     private readonly ulong[] _breakpointBits = new ulong[1024];
 
+    // Where the machine goes on to code it has just loaded; their bits are set too, though most have no breakpoint.
+    private uint[] _loadPoints = [];
+
     // Scanline breakpoints, each at a beam position: the scanline times 65, plus the column.
     private readonly List<(int Position, BreakpointState State)> _beamBreakpoints = [];
 
     // The positions the scanline filter stops at while it is ticked, from its condition.
     private int[] _scanlinePositions = [192 * 65];
+
+    // The Apple III Plus's lines a frame, the most of the machines with a beam.
+    private const int MostBeamLines = 263;
     private readonly List<DataWatch> _watches = [];
 
     // Logpoints write at most this many lines a second, so one in a loop cannot flood the Debug Console; the launch
@@ -202,6 +208,9 @@ internal sealed partial class DebugSession
             // The Lisa has no BASIC; its ROMs have no source to stop in.
             DebugMachines.Lisa => [reset, .. checks],
 
+            // Nor has the Macintosh.
+            DebugMachines.Mac128K or DebugMachines.Mac512K => [reset, .. checks],
+
             // The Atari has no beam position to stop at yet.
             DebugMachines.Atari => [reset, brk, .. checks, .. BasicFilters],
             _ => [reset, brk, scanline, .. checks, .. BasicFilters]
@@ -288,7 +297,13 @@ internal sealed partial class DebugSession
     private void ApplyBeamBreaks()
     {
         if (_target is null || !Target.MainDisplay.HasBeam) { return; }
-        IEnumerable<int> filter = BreaksOn(ScanlineFilterBit) ? _scanlinePositions : [];
+
+        // Positions read before the launch may be past the machine's last line, which the beam never reaches.
+        int positions = Target.MainDisplay.BeamLines * 65;
+        IEnumerable<int> filter = BreaksOn(ScanlineFilterBit)
+            ? _scanlinePositions.Where(position => position < positions)
+            : [];
+
         Target.Processor.SetBeamBreaks([.. _beamBreakpoints.Select(beam => beam.Position).Concat(filter)]);
     }
 
@@ -341,7 +356,7 @@ internal sealed partial class DebugSession
         _pascalBreakpoints.Clear();
         _states.Clear();
         _breakpoints.Clear();
-        Array.Clear(_breakpointBits);
+        ClearBreakpointBits();
         _basicSites.Clear();
         _watches.Clear();
         _dataHits.Clear();
@@ -563,21 +578,24 @@ internal sealed partial class DebugSession
 
     /// <summary>
     ///  Reads a scanline breakpoint's name: <c>scanline S:C</c>, <c>scanline S</c> (column 0) or <c>scanline vbl</c>
-    ///  (192:0, where vertical blanking starts). Scanlines run 0-261 and columns 0-64; a position is
-    ///  the scanline times 65, plus the column.
+    ///  (192:0, where vertical blanking starts). Scanlines run 0-261, or 0-262 on the
+    ///  Apple III Plus, and columns 0-64; a position is the scanline times 65, plus the column.
     /// </summary>
     /// <param name="name">The function breakpoint's name.</param>
     /// <returns>The beam position and why it is invalid, or null when not one.</returns>
-    private static (int Position, string? Problem)? BeamPosition(string name)
+    private (int Position, string? Problem)? BeamPosition(string name)
     {
         Match match = ScanlineBreakpoint().Match(name.Trim());
         if (!match.Success) { return null; }
         if (match.Groups["vbl"].Success) { return (192 * 65, null); }
         int scanline = int.Parse(match.Groups["scanline"].Value, CultureInfo.InvariantCulture);
         int column = match.Groups["column"].Success ? int.Parse(match.Groups["column"].Value, CultureInfo.InvariantCulture) : 0;
-        return scanline < 262 && column < 65
+
+        // Before the launch, the most lines a machine has: a filter's condition is not read again after it.
+        int lines = _target is { MainDisplay: { HasBeam: true } display } ? display.BeamLines : MostBeamLines;
+        return scanline < lines && column < 65
             ? ((scanline * 65) + column, null)
-            : (0, "A scanline is 0-261 and a column 0-64.");
+            : (0, $"A scanline is 0-{lines - 1} and a column 0-64.");
     }
 
     // Stops for the scanline breakpoints at the beam's position, if their conditions and hit counts say to.
@@ -1018,7 +1036,7 @@ internal sealed partial class DebugSession
             _breakpoints.Remove(address);
         }
 
-        Array.Clear(_breakpointBits);
+        ClearBreakpointBits();
         foreach (uint address in _breakpoints.Keys)
         {
             SetBreakpointBit(address);
@@ -1035,6 +1053,20 @@ internal sealed partial class DebugSession
         }
 
         sites.Add(site);
+    }
+
+    // Sets where the machine goes on to code it has just loaded, for Hit to look for its modules there.
+    private void SetLoadPoints(IReadOnlyList<uint> addresses)
+    {
+        _loadPoints = [.. addresses];
+        foreach (uint address in _loadPoints) { SetBreakpointBit(address); }
+    }
+
+    // Clears every bit but the load points'.
+    private void ClearBreakpointBits()
+    {
+        Array.Clear(_breakpointBits);
+        foreach (uint address in _loadPoints) { SetBreakpointBit(address); }
     }
 
     private void SetBreakpointBit(uint address) =>
@@ -1098,6 +1130,11 @@ internal sealed partial class DebugSession
     /// <returns>The stop, or null.</returns>
     private BreakpointStop? Hit(uint pc, IDebugProcessor cpu)
     {
+        if (_loadPoints.Length != 0 && HasBreakpointBit(pc) && _loadPoints.Contains(pc) && IsMachineCpu(cpu))
+        {
+            AddLoadedModules();
+        }
+
         List<BreakpointSite> sites = SitesAt(pc);
         if (sites.Count == 0 && _systemCallBreakpoints.Count == 0) { return null; }
 

@@ -309,7 +309,7 @@ public class LisaMachineTests
     ///  the Macintosh system starts the Finder. The Macintosh's <c>CurApName</c> (<c>$910</c>, Inside Macintosh volume
     ///  II, chapter 2, The Segment Loader) names the application that is running.
     /// </summary>
-    /// <param name="folder">The image's folder in <see cref="MacWorksDirectory"/>.</param>
+    /// <param name="folder">The image's folder in <see cref="MacWorksDisks"/>.</param>
     /// <param name="image">The MacWorks disk's file name.</param>
     [TestMethod]
     [TestCategory("Conformance")]
@@ -317,7 +317,7 @@ public class LisaMachineTests
     [DataRow("MacWorks XL", "MacWorks XL 3.0.dc42", DisplayName = "MacWorks XL 3.0")]
     public void MacWorksStartsTheFinder(string folder, string image)
     {
-        string directory = MacWorksDirectory();
+        string directory = MacWorksDisks.Directory();
         LisaMachine machine = LisaRoms.CreateMachine();
         LisaSonyDrive drive = machine.Bus.Floppy.Drive;
         drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, folder, image))));
@@ -357,7 +357,7 @@ public class LisaMachineTests
     [DataRow("macworksplus_boot_1.1H.dc42", DisplayName = "MacWorks Plus 1.1h")]
     public void MacWorksPlusWaitsForASystemDisk(string image)
     {
-        string directory = MacWorksDirectory();
+        string directory = MacWorksDisks.Directory();
         LisaMachine machine = LisaRoms.CreateMachine();
         LisaSonyDrive drive = machine.Bus.Floppy.Drive;
         drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, "macworksPlus", image))));
@@ -392,7 +392,7 @@ public class LisaMachineTests
     [TestCategory("Conformance")]
     public void MacWorksPlusStartsTheFinderFromAn800KDisk()
     {
-        string directory = Path.Join(MacWorksDirectory(), "macworksPlus");
+        string directory = Path.Join(MacWorksDisks.Directory(), "macworksPlus");
         LisaMachine machine = LisaRoms.CreateMachine(doubleSided: true);
         LisaSonyDrive drive = machine.Bus.Floppy.Drive;
         drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, "macworksplus_boot_1.1H.dc42"))));
@@ -424,18 +424,6 @@ public class LisaMachineTests
     // Where MacWorks Plus puts the Macintosh Plus ROM and its own patches to it, in the Macintosh's memory.
     private const uint MacWorksPlusRom = 0x40_0000;
     private const uint MacWorksPlusRomEnd = 0x44_0000;
-
-    // The MacWorks images sit beside the TOSEC images, in the plans repository's assets/lisa-disks/macworks.
-    private static string MacWorksDirectory()
-    {
-        string directory = Path.GetFullPath(Path.Join(LisaDiskController.DiskDirectory(), "..", "macworks"));
-        if (!Directory.Exists(directory))
-        {
-            Assert.Inconclusive("Put the MacWorks images in a macworks folder beside RETROCORE_LISA_DISKS.");
-        }
-
-        return directory;
-    }
 
     // The Macintosh's CurApName, a Pascal string at $910 in the Macintosh's memory, which MacWorks maps at 0 in the
     // MMU's current context (a user-mode read).

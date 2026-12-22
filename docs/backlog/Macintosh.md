@@ -1,8 +1,8 @@
 # Backlog: the early Macintosh (128K, 512K, Plus and SE)
 
-Status: **phase 2 started 2026-12-22.** The 128K and 512K run Apple's ROMs to their request for a disk; the
-[progress](#progress) section has the detail. The proposed decisions below go ahead as written unless Jeremy changes
-them; each phase ends in a review.
+Status: **phase 2 started 2026-12-22.** The 128K and 512K start the Finder from a System disk and run in the
+debugger; the [progress](#progress) section has the detail. The proposed decisions below go ahead as written unless
+Jeremy changes them; each phase ends in a review.
 
 The original Macintosh (1984) is a 68000 at 7.8336 MHz with 128 KB of memory, 64 KB of ROM, a 512-by-342
 black-and-white screen drawn from main memory, a sound generator that also reads main memory, a 6522 VIA for the
@@ -118,6 +118,9 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
 31. `patents/`: Apple's ADB patents US 4,875,158, 4,910,655, 4,912,627 and 4,918,598 (scans).
 32. `pals/`: hardware evidence, not documents: the JEDEC fuse maps of the PALs of a 1983 128K production prototype and
     a 512K prototype, and notes on the Plus's 341-0522-A HAL (third-party, unverified).
+33. In `docs/scsi`: `scsi-1-ansi-x3.131-1986`: *Small Computer System Interface (SCSI)*, ANSI X3.131-1986, the
+    `apple-scsi-development-package-1.0-1986` (Apple, APDA, 1986): the driver and partition maps, and what the Plus's
+    ROM asks of a disk, and the `seagate-st225n-product-manual-1986-02`: the commands of a 20 MB disk of the time.
 
 Not found (searched December 2026: archive.org, Bitsavers, vintageapple.org): the *Macintosh Family Hardware
 Reference* (1988; archive.org lends it only, and [1] supersedes it), and any specification of the real-time clock chip
@@ -180,12 +183,12 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
    so a program's timing in RAM differs from its timing in ROM as on the machine [2] [1 ch. 5]. The phase read and
    the SCC's phase shift are kept as documented, with the clocks always in phase.
 3. **Chips are shared, in `Retrocore.Machines.Chips`.** The existing `Via6522` and `Scc8530` (which gains what the Mac
-   uses and it lacked: the status-modified vector in RR2, now built, and W/REQ [18]; its DCD interrupts, which the
+   uses and it lacked: the status-modified vector in RR2 and W/REQ, now built [18]; its DCD interrupts, which the
    mouse uses, already exist); a new `Iwm` from the IWM specification and drawing [8] [9] [10] [11], which the SWIM of
    the 3.5 controller's hardware mode ([Apple2.md](../Apple2.md#apples-card-in-full)) contains and a later IIc also needs;
    `SonyDrive`, moved from `LisaSonyDrive` (which has the 400K drive's speed byte and the 800K drive's zones and sides)
    and given the Mac's source of the 400K drive's speed, the PWM value from RAM [12] [13]; a new `Ncr5380` with a
-   `ScsiBus` and a SCSI hard disk over `IBlockDevice` [17]; and a new `MacRealTimeClock` [2] [1 ch. 3].
+   `ScsiBus` and a SCSI hard disk over `IBlockDevice` [17] [33]; and a new `MacRealTimeClock` [2] [1 ch. 3].
 4. **Keyboards at the protocol level; the ADB transceiver runs its firmware.** The serial keyboards and keypad are
    modeled from their protocol [2] [6] [1 ch. 7], which is all the Mac sees of them; their 8021 firmware is not run.
    The SE's ADB transceiver sits between the ROM's ADB Manager and the bus with timing the ROM depends on, so it runs
@@ -209,9 +212,9 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
 
 A new machine project, `Retrocore.Machines.Macintosh`, with `MacintoshMachine`, `MacModel`, `ClassicMacBus`,
 `MacSeBus`, `MacVideo` (video, sound and disk-speed fetches), `MacAudio`, `MacKeyboard` (the serial protocol),
-`MacMouse`, `AdbTransceiver`, `AdbKeyboard` and `AdbMouse`, and `MacDebugTarget`; in `Retrocore.Machines.Chips`,
-`Iwm`, `SonyDrive`, `Ncr5380`, `ScsiBus`, `ScsiHardDisk` and `MacRealTimeClock`; and, for the SE, a new CPU project
-for the PIC1654S if decision 4 stands.
+`MacMouse`, `AdbTransceiver`, `AdbKeyboard` and `AdbMouse`; `MacDebugTarget` in `Retrocore.Hosting`; in
+`Retrocore.Machines.Chips`, `Iwm`, `SonyDrive`, `Ncr5380`, `ScsiBus`, `ScsiHardDisk` and `MacRealTimeClock`; and, for the
+SE, a new CPU project for the PIC1654S if decision 4 stands.
 
 What it reuses:
 
@@ -227,12 +230,8 @@ What it reuses:
 What is missing:
 
 - the BBU's map and timing;
-- the 400K drive's speed taken from the PWM value in RAM;
-- the NCR 5380, a SCSI bus and hard disk, and partitioned disk images;
-- the real-time clock's parameter RAM file;
+- the 5380's place in the Plus and SE, and partitioned disk images;
 - the ADB transceiver (and a PIC1654S core), the ADB keyboard and mouse;
-- the SCC's W/REQ;
-- trap names for the debugger and disassembler;
 - MFS and HFS readers.
 
 ## Evidence
@@ -254,17 +253,44 @@ What is missing:
 ## Progress
 
 - **The 128K's and 512K's board** (phases 0 and 2): `MacintoshMachine` with `ClassicMacBus`, `MacVideo`, `MacModel`
-  and the real-time clock's 20-byte part, without the drives and serial ports. Apple's ROMs for both test the machine
-  and reach the disk with the blinking question mark, whose two screens are the same as MAME's
-  (`MacintoshMachineTests`). From reset to where the 128K's ROM first lets interrupts in, some 928,000 instructions,
-  it runs the same ones as in MAME (`MacOracleTests`), leaving out its beep's waits for vertical blanking. MAME's
-  machine has no memory waits, so the clocks aren't compared: the waits the board gives are checked against the PALs,
-  and those of the VIA's cycles against the 68000's manual.
+  and the real-time clock's 20-byte part. Apple's ROMs for both test the machine and reach the disk with the blinking
+  question mark, whose two screens are the same as MAME's (`MacintoshMachineTests`). From reset to where the 128K's
+  ROM first lets interrupts in, some 928,000 instructions, it runs the same ones as in MAME (`MacOracleTests`),
+  leaving out its beep's waits for vertical blanking. MAME's machine has no memory waits, so the clocks aren't
+  compared: the waits the board gives are checked against the PALs, and those of the VIA's cycles against the 68000's
+  manual.
 - **Sound, the keyboard, the keypad and the mouse** (phase 2): `MacAudio`, `MacKeyboard` and `MacMouse`. With Apple's
   ROM, the beep is MAME's 602 Hz for the same time, the keys, the button and the pointer reach low memory, and the
   keyboard's model, `$03`, is what Apple's own keyboard firmware gives in MAME.
-- **The SCC's vector** (phase 1): RR2 read on channel B has the interrupt's status, high or low. W/REQ is still to
-  come.
+- **The 400K drives** (phases 1 and 2): `SonyDrive` as the 400K drive, `MacDrives` on the IWM and `MacDiskSpeed`, with
+  the disks as DiskCopy images, whose tags the Mac uses. Apple's ROMs start the Finder of the MacWorks XL System Disk
+  on both models, with the same screen as MAME's, and the Finder initializes a blank disk in the external drive
+  (`MacDrivesTests`).
+- **The SCC's vector** (phase 1): RR2 read on channel B has the interrupt's status, high or low.
+- **The serial ports** (phases 1 and 2): `SccSerialPort`, shared with the Lisa and the IIgs, on both channels, and
+  the SCC's W/REQ as a request, on PA7. The ROM's serial driver, called by a program on a test disk, sends and receives
+  at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
+- **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k` or `mac512k`, with the
+  `disks`, `externalDrive`, `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and
+  RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
+- **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's and IV's appendices [23] [24], whose two
+  tables each agree. The Disassembly view writes trap words as macros, and the call stack takes one as a call that
+  returns after it and names the routine it reached. A routine that returns through an address register, as Pascal's
+  do, is followed until it returns (`MacTrapsTests`, `M68000CallStackTests`, `MacDebugTargetTests`).
+- **The low-memory globals' names** (phase 5): `LowMemory.asm` in the SDK, from the same volumes' appendices, 142 names
+  that the Memory view, its listing and expressions use (`MacDebugTargetTests`). The 128K ROM's own, from `$0B00`, where
+  the 64K ROM's system heap starts, come with that ROM.
+- **The SCSI chips** (phase 1): `Ncr5380`, `ScsiBus` and `ScsiHardDisk`, which has the ST225N's commands and is ready
+  at once: Apple's package [33] says that the Plus can't start from a disk that answers a reset with Unit Attention
+  (`Ncr5380Tests`, `ScsiHardDiskTests`).
+- **The Plus's board** (phase 3): `MacModel.MacPlus` on `ClassicMacBus`, with 1, 2 or 4 MB, the 128K ROM, the 5380,
+  the 800K drives and the clock with 256 bytes. Apple's ROM (revision 3) starts the Finder of System 1.1 from a 400K
+  disk and of Systems 4.1 and 6.0.8 from 800K ones, with MAME's screens. Apple's HD SC Setup initializes a hard disk,
+  the Finder copies a System Folder to it, and the ROM starts from it (`MacPlusTests`). It isn't in the debugger or
+  the clients yet. Left: 2.5 MB, the M0110A keyboard with its built-in keypad, and the 512Ke.
+- **The clients:** both models are in the extension's and the Desktop's catalogs and can be projects' machines, with the
+  mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or Command held with the
+  mouse, are left.
 
 ### What phase 0 found
 
@@ -289,6 +315,17 @@ What is missing:
 - **The keyboard.** The U.S. keyboard's Y sends `$21` [6], not the `$13` of [2]'s figure. Its answer to Model Number,
   which the documents don't give, is `$03`, and `$13` with the keypad, from Apple's firmware in MAME. The keyboard
   takes about 3 ms to start a command there; the documents give no time, and here it is 330 µs.
+- **The 400K drive's speed.** The ASG PAL's six-bit register [32] takes from 4 to 44 of a line's 44 steps of eight
+  clocks to end the pulse for the ROM's values, and /PWM is low for the rest: 91% of the line at most, one of the two
+  duty cycles that the drive's specification gives speeds for [12, 2.17.1]. The speed goes up in a line between them.
+  The ROM times the tachometer at two settings and works out the others, so the drive's own two speeds don't matter to
+  it.
+- **The serial ports' handshake.** The SCC's CTS pin follows the port's handshake input without inversion [2] [7], so a
+  ready device, whose line is at a positive voltage, leaves CTS off, and the ROM's driver holds its output while CTS is
+  on. The driver compares the SCC's status with the last interrupt's, which starts as `$FF`, so it takes the first
+  change on each port for the end of a break and misses it if it is the handshake's, unless the mouse has moved:
+  sideways for the modem port, up or down for the printer port. RTS turns on a port's line driver [2], so what the SCC
+  sends with the pin off doesn't leave the port.
 - **PB6.** The documents say horizontal blanking, and the prototype's PAL gives a bit of its word counter; the
   documents are followed.
 
@@ -318,7 +355,6 @@ Then, from the documents (and the dumps where they hold the answer):
 - What the BBU's SCSI handshake waits for, beyond DRQ [28].
 - The real-time clock's commands, write protect and test register, and how the 256-byte part addresses its parameter
   RAM (no chip specification has been found: from [1 ch. 3] [23] [24] and the ROMs' own clock code).
-- The 400K drive's speed: how the PWM byte maps to the motor's speed [12], and how the ROM's speed table finds it.
 - The M0110A keyboard's key codes [1 ch. 7].
 - The ADB transceiver: that it is a PIC1654 (its 1 KB dump, if it holds 512 12-bit words in 16 bits each, against the
   PIC1654's 512 × 12 ROM [27]), that its firmware follows the states on ST0/ST1 that [28] gives, and whether it runs
@@ -335,11 +371,11 @@ Then, from the documents (and the dumps where they hold the answer):
   a GCR track read and written back through it.
 - `SonyDrive`: moved out of the Lisa with its registers, speeds and sides, and given the 400K drive's speed from a PWM
   value and the 800K drive's PWM gating of read data [12] [13]; the Lisa keeps its behavior (its tests stay green).
-- `Scc8530`: the status-modified vector (WR9's VIS and status high/low; built) and W/REQ [18].
+- `Scc8530`: the status-modified vector (WR9's VIS and status high/low) and W/REQ, both built [18].
 - `MacRealTimeClock`: the command protocol, seconds, parameter RAM, write protect and the one-second interrupt [2]
   [1 ch. 3], with its parameter RAM saved as a machine file.
-- `Ncr5380`, `ScsiBus` and `ScsiHardDisk`: arbitration, selection, the phases, the pseudo-DMA mode and the commands a
-  Mac's driver sends (Inquiry, Read, Write, Read Capacity, Mode Sense, Format), from [17] and the SCSI-1 standard.
+- `Ncr5380`, `ScsiBus` and `ScsiHardDisk`: arbitration, selection, the phases, the DMA mode and the commands a Mac's
+  driver sends (Inquiry, Read, Write, Read Capacity, Mode Sense, Format), all built [17] [33].
 
 ### 2. The 128K and 512K
 
@@ -364,14 +400,16 @@ Then, from the documents (and the dumps where they hold the answer):
 ### 5. The debugger
 
 - `MacDebugTarget` as the Lisa's: the 68000's registers, memory through the bus without side effects, the call stack,
-  the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save.
-- Trap names in the disassembler and call stack, and low-memory globals' names [3] [4].
+  the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save. The 128K's and 512K's
+  target is built; the SCSI disks come with the Plus.
+- Trap names in the disassembler and call stack, and low-memory globals' names, built [3] [4].
+- Breakpoints on a trap by name, as the Apple III has on SOS's calls.
 
 ### 6. Media and software
 
 - MFS and HFS volumes read for listing and extracting files, raw and DiskCopy images converted, partitioned SCSI images
   created blank.
-- The serial ports on `ISerialLine` (a terminal, and a printer port for a later ImageWriter).
+- The serial ports in the clients as more than files: a terminal, and a printer port for a later ImageWriter.
 
 ### 7. ROM sources
 

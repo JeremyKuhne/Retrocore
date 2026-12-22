@@ -90,7 +90,7 @@ internal static class DebugMachines
     internal const string Bbc = "bbc";
 
     /// <summary>
-    ///  The Kaypro II, running CP/M.
+    ///  The Kaypro II or 4, running CP/M; the launch's <c>model</c> says which.
     /// </summary>
     internal const string Kaypro2 = "kaypro2";
 
@@ -100,7 +100,7 @@ internal static class DebugMachines
     internal const string Trs80Model100 = "trs80-model100";
 
     /// <summary>
-    ///  The Atari 800 or 400; the launch's <c>model</c> says which.
+    ///  The Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE; the launch's <c>model</c> says which.
     /// </summary>
     internal const string Atari = "atari800";
 
@@ -108,6 +108,16 @@ internal static class DebugMachines
     ///  The Apple Lisa 2, with its 400K floppy drive (or Sun Remarketing's 800K one) and a ProFile.
     /// </summary>
     internal const string Lisa = "lisa";
+
+    /// <summary>
+    ///  The Macintosh 128K, with one 400K floppy drive or two.
+    /// </summary>
+    internal const string Mac128K = "mac128k";
+
+    /// <summary>
+    ///  The Macintosh 512K, the 128K with more memory.
+    /// </summary>
+    internal const string Mac512K = "mac512k";
 
     /// <summary>
     ///  The ColecoVision, with a cartridge; the launch's <c>video</c> chooses NTSC or PAL.
@@ -155,6 +165,8 @@ internal static class DebugMachines
         Bbc => Bbc,
         Atari => Atari,
         Lisa => Lisa,
+        Mac128K => Mac128K,
+        Mac512K => Mac512K,
         ColecoVision => ColecoVision,
         Adam => Adam,
         Alto => Alto,
@@ -164,6 +176,6 @@ internal static class DebugMachines
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
                 + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
-                + $"\"{ColecoVision}\", \"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
+                + $"\"{Mac128K}\", \"{Mac512K}\", \"{ColecoVision}\", \"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
     };
 }

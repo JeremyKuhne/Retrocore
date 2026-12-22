@@ -16,13 +16,15 @@
     brk
     .byte SOS_OPEN
     .word OpenParameters
-.if VERSION = 110
+.if VERSION < 120
     bne ReadLineFailed
+.else
+    bne Failed
+.endif
+.if VERSION < 123
 
     ;; Ends with the SOS error of one of the calls.
     Failed = Files::CloseExecFile::ToReportSosError
-.else
-    bne Failed
 .endif
     lda a:Reference
     sta a:CharacterParameters+SosCalls::ReadList::REFERENCE
@@ -71,18 +73,25 @@
 ;; copyright.
 ;;
 ;; It sets 80-column text mode and the text options, resets the viewport to the whole screen, clears it, turns the
-;; cursor off and beeps. After the text come three zeros, then a carriage return and two line feeds.
+;; cursor off and beeps. After the text come three zeros, then a carriage return and two line feeds;
+;; in 1.0, only a carriage return and a line feed.
 ;; See: <Console::WriteParameters>
 ;; Also: SICHRS (BB13)
 SignOn:
-.if VERSION = 110
+.if VERSION < 123
     .byte SET_TEXT_MODE, TEXT_MODE_80_COLUMNS, SET_TEXT_OPTIONS, TEXT_OPTIONS
     .byte RESET_VIEWPORT
     .byte CLEAR_VIEWPORT
     .byte CURSOR_OFF
     .byte CHARACTER_BELL
     .byte CHARACTER_RETURN
+.if VERSION = 100
+    .byte "APPLE BUSINESS BASIC V 1.0 - (C) APPLE COMPUTER INC. 11/20/80"
+.elseif VERSION = 110
     .byte "         Apple Business BASIC v1.1  -  (C) Apple Computer 1980, 1981         "
+.else
+    .byte "       Apple Business BASIC v1.2  -  (C) Apple Computer 1980, 1981, 1982       "
+.endif
 .else
     .byte SET_TEXT_MODE, TEXT_MODE_80_COLUMNS, SET_TEXT_OPTIONS, TEXT_OPTIONS
     .byte RESET_VIEWPORT
@@ -113,8 +122,12 @@ SignOn:
     .byte "       "
 .endif
 .endif
+.if VERSION = 100
+    .byte CHARACTER_RETURN, CHARACTER_LINE_FEED
+.else
     .byte 0, 0, 0
     .byte CHARACTER_RETURN, CHARACTER_LINE_FEED, CHARACTER_LINE_FEED
+.endif
 
 ;; The sign-on's length.
 ;; Also: SICLEN (BB13)

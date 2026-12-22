@@ -1,4 +1,4 @@
-;; The first part of the .PROFILE driver: its comment record and device information block, the names it uses, its
+;; The first part of the .PROFILE driver: its comment record and device information block, its
 ;; variables, the main entry point and the initialize, status, control, repeat and read requests.
 
 ;; The driver's comment record, which SOS.DRIVER keeps apart from the code: $FFFF, the text's length and the text.
@@ -15,7 +15,7 @@ DRIVER_COMMENT_END:
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; The device information block of .PROFILE, the driver's one device: no next block, the entry point, the name,
-;; the device number, slot and unit, the type and subtype, the block count, the manufacturer, the release and the
+;; the flag byte, slot and unit, the type and subtype, the block count, the manufacturer, the release and the
 ;; size of the configuration block that follows.
 DIB_LINK1:
     .word $00
@@ -25,7 +25,7 @@ DIB_NAME1:
     .byte $08
     .byte ".PROFILE"
     .res $07, $00
-;; The device number byte: $80, active, with no need for page-aligned buffers.
+;; The flag byte, which Apple's listing calls the device number: $80, active, with no need to start on a page.
 DIB_DNUM1:
     .byte $80
 ;; The slot of the ProFile interface card. Apple's listing has $FF, no slot; the System Configuration Program set
@@ -51,63 +51,6 @@ DIB_DCBCNT1:
 ;; The configuration block's one byte: nonzero to verify each write (command 2), zero for plain writes (command 1).
 WRTVER:
     .byte $FF
-
-; ---------------------------------------------------------------------------------------------------------------------
-; SOS names
-; ---------------------------------------------------------------------------------------------------------------------
-
-.include "../../SosEntries.asm"
-
-;; Where <RELCODE> runs: $18F0, reached as $F0 in the kernel's zero page.
-DO_DMA = $18F0
-;; <DO_DMA> as the zero-page address the copy is stored through.
-INDDMA = $F0
-;; The low byte of the JSR's target in the copy of <RELCODE>, set to enter the ROM's pseudo-DMA loop partway.
-VECTLO = DO_DMA+$07
-;; The kernel's zero page, $18, restored in the zero-page register after a pseudo-DMA transfer.
-SOS_ZPAGE = $18
-
-XREQCODE = $20                      ;; Error: bad request code.
-XCTLCODE = $21                      ;; Error: bad control or status code.
-XNORESRC = $25                      ;; Error: the slot's interrupt resource is taken.
-XBADOP = $26                        ;; Error: bad operation.
-XIOERROR = $27                      ;; Error: an I/O error.
-XNODRIVE = $28                      ;; Error: no ProFile, or no card in the slot.
-XNOWRITE = $2B                      ;; Error: write-protected; the driver never returns it.
-XBYTECNT = $2C                      ;; Error: the byte count is not a multiple of 512, or runs past the last block.
-XBLKNUM = $2D                       ;; Error: the block number is past the last block.
-BADOLDDATA = $27                    ;; Error: the block held bad data; the driver never returns it.
-SPTBLOVFLW = $27                    ;; Error: the spare table is full; the driver never returns it.
-
-; ---------------------------------------------------------------------------------------------------------------------
-; Hardware
-; ---------------------------------------------------------------------------------------------------------------------
-
-BANK_REG = $FFEF                    ;; The bank register: which bank is at $2000-$9FFF.
-E_REG = $FFDF                       ;; The environment register; bit 7 = 1 MHz.
-Z_REG = $FFD0                       ;; The zero-page register.
-PSUEDO_DMA = $F800                  ;; The ROM's pseudo-DMA loop.
-WR_PORT = $C080                     ;; Card, plus slot*16: writes a byte to the ProFile.
-RD_PORT = $C081                     ;; Card, plus slot*16: reads a byte from the ProFile.
-BUSY = $C082                        ;; Card, plus slot*16: bit 7 = BSY low, bit 6 = parity error, bit 0 = no drive.
-CLR_PARITY = $C083                  ;; Card, plus slot*16: a write clears the parity error.
-
-; The card's $CN00 locations, read through (<INDRCN>),Y: each switches one of its lines.
-NOTCMD = $00                        ;; CMD low.
-SETCMD = $04                        ;; CMD high.
-SETWRT = $01                        ;; The card's direction line low, for writing.
-SETRD = $05                         ;; The card's direction line high, for reading.
-INTDSABL = $02                      ;; The card's interrupts off.
-INTENABL = $06                      ;; The card's interrupts on.
-RWLO = $03                          ;; The port's read/write line low, for writing.
-RWHI = $07                          ;; The port's read/write line high, for reading.
-RST = $0C                           ;; The ProFile's reset line on.
-CLRRST = $08                        ;; The ProFile's reset line off.
-
-WDGTRD = $00                        ;; ProFile command: read a block.
-WDGTWRTVER = $02                    ;; ProFile command: write a block and verify it.
-WDGTSTAT = $03                      ;; ProFile command: status; the driver does not send it.
-WDGTWRT = $01                       ;; ProFile command: write a block.
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Variables
@@ -219,20 +162,12 @@ CHEKBYTS:
 ;; The environment register as the caller had it, with the screen bit clear.
 SVENV:
     .byte $00
-;; The page count passed to the pseudo-DMA loop.
+;; The count passed to the pseudo-DMA loop, in its steps of 4 bytes; $FF runs it to the end of its 64 steps, a page.
 DMA_CNT:
     .byte $00
 
-; SOS's driver parameters.
-SOS_REQCODE = $C0                   ;; The request code.
-SOS_UNIT = $C1                      ;; The unit.
-SOS_BUF = $C2                       ;; Read or write: the buffer's address.
-SOS_BYTES = $C4                     ;; Read or write: the byte count.
-SOS_BLOCK = $C6                     ;; Read or write: the first block.
-SOS_BYTRD = $C8                     ;; Read: where to put the count of bytes read.
-SOS_STCODE = $C2                    ;; Status or control: the code.
-SOS_STLIST = $C3                    ;; Status or control: the list's address.
-SOS_XPAGE = $1400                   ;; The extension page of the kernel's zero page.
+;; The kernel's zero page, $18, restored in the zero-page register after a pseudo-DMA transfer.
+SOS_ZPAGE = $18
 
 ; The driver's zero-page locations.
 ADRLO = $CA                         ;; The buffer pointer.
@@ -451,7 +386,7 @@ DI_ERR3:
     sta a:IERROR
     jsr SYSERR
 
-;; The status request: code 0 gives a byte with bit 7 = busy and bit 4 = online, code 1 the four status bytes
+;; The status request: code 0 gives a byte with bit 7 = busy and bit 4 = no drive, code 1 the four status bytes
 ;; from the last transfer, and code $FE gives $FFFF.
 ;; In: SOS_STCODE = the code, SOS_STLIST = where to put the answer
 ;; Out: carry = clear
@@ -636,7 +571,8 @@ CALCHEK:
 
 ;; The read request: reads whole blocks from the ProFile into the caller's buffer.
 ;;
-;; A parity error retries the block twice; a refused or unanswered handshake resets the ProFile once.
+;; A parity error retries the block twice. A third, an unanswered handshake, a second refused one, or a second status
+;; with bit 7 set resets the ProFile once.
 ;; In: SOS_BUF = the buffer, SOS_BYTES = the byte count, SOS_BLOCK = the first block, SOS_BYTRD = where to put
 ;;   the count of bytes read
 ;; Uses: A, X, Y

@@ -34,6 +34,7 @@ internal sealed class MainWindow : Window
     private readonly ScreenView _screen;
     private readonly MachinePane _machinePane;
     private readonly DockPanel _root = new();
+    private MediaWindow? _media;
 
     // Whether the window may close: set once its changed disks are saved or let go.
     private bool _mayClose;
@@ -74,6 +75,7 @@ internal sealed class MainWindow : Window
     private readonly Control _settingsView;
     private readonly ActivityButton _libraryButton;
     private readonly ActivityButton _machineButton;
+    private readonly ActivityButton _mediaButton;
     private readonly ActivityButton _settingsButton;
     private readonly GridSplitter _splitter = new()
     {
@@ -176,9 +178,12 @@ internal sealed class MainWindow : Window
         };
 
         _machineButton = new ActivityButton(MachineIcon.Activity(Palette.ActivityInactive), "Machine");
+        _mediaButton = new ActivityButton(Codicon.Create("files", Palette.ActivityInactive, 24), "Media Window");
         _settingsButton = new ActivityButton(Codicon.Create("settings-gear", Palette.ActivityInactive, 24), "Settings");
         _libraryButton.Click += (_, _) => ShowView(PaneView.Library);
         _machineButton.Click += (_, _) => ShowView(PaneView.Machine);
+        _mediaButton.Click += (_, _) => ShowMedia();
+        Closed += (_, _) => _media?.Close();
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
         _zoomStatus = StatusItem(_zoomStatusText, "Reset Zoom (Ctrl+0)", () => ZoomTo(0));
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText, 14), "Keyboard", () => _screen.Focus());
@@ -330,6 +335,25 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
+    ///  Shows the media window, making it the first time and after it is closed.
+    /// </summary>
+    /// <returns>The window.</returns>
+    internal MediaWindow ShowMedia()
+    {
+        if (_media is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            open.Activate();
+            return open;
+        }
+
+        MediaWindow media = _media = new MediaWindow(_session, _settings);
+        media.Closed += (_, _) => _media = null;
+        media.Show();
+        return media;
+    }
+
+    /// <summary>
     ///  Shows the machine's view in the side pane, where its Drives section is, as Review does.
     /// </summary>
     internal void ShowDrives() => Reveal(PaneView.Machine);
@@ -370,6 +394,7 @@ internal sealed class MainWindow : Window
         if (level == _settings.Zoom) { return; }
         _settings.Zoom = level;
         ApplyZoom();
+        _media?.ApplyZoom();
         _settings.Save();
     }
 
@@ -512,8 +537,9 @@ internal sealed class MainWindow : Window
         DockPanel bar = new() { Width = 48 };
         DockPanel.SetDock(_libraryButton, Dock.Top);
         DockPanel.SetDock(_machineButton, Dock.Top);
+        DockPanel.SetDock(_mediaButton, Dock.Top);
         DockPanel.SetDock(_settingsButton, Dock.Bottom);
-        bar.Children.AddRange([_libraryButton, _machineButton, _settingsButton, new Panel()]);
+        bar.Children.AddRange([_libraryButton, _machineButton, _mediaButton, _settingsButton, new Panel()]);
         _activityZoom.Child = bar;
         _activityZoom.VerticalAlignment = VerticalAlignment.Stretch;
         return new Border { Child = _activityZoom, BorderThickness = new Thickness(0, 0, 1, 0) }
@@ -752,7 +778,7 @@ internal sealed class MainWindow : Window
     // The display a machine with more than one shows, as the 128's monitor switch picks it.
     private static string ShownLabel(MachineHost host) => $"Display: {host.Displays[host.ShownDisplay]}";
 
-    // The 64's Joystick button's label: the port the numeric keypad drives, or off.
+    // The Joystick button's label: the port the numeric keypad drives, or off.
     private string JoystickLabel() => _screen.JoystickPort == 0 ? "Joystick: off" : $"Joystick: port {_screen.JoystickPort}";
 
     // The machine's own keys, as the display panel's key bar has them for each machine.
@@ -768,6 +794,21 @@ internal sealed class MainWindow : Window
         void Clear() => _keys.Children.Add(KeyItem("Clear Screen", machine == "apple1"
             ? "Clear screen"
             : "Clear screen (^Z)", host.ClearScreen));
+
+        // The 64's, the Atari's and the TI's keypad joystick: off, the port most games read, then the other.
+        void Joystick(int first)
+        {
+            TextBlock joystick = new() { Text = JoystickLabel() };
+            string tip = $"Cycle keypad joystick: Off, Port {first}, Port {3 - first}. "
+                + "Numpad arrows and corners move; 0, 5, or Enter fires.";
+
+            _keys.Children.Add(StatusItem(joystick, tip, () =>
+            {
+                int port = _screen.JoystickPort;
+                _screen.JoystickPort = port == 0 ? first : port == first ? 3 - first : 0;
+                joystick.Text = JoystickLabel();
+            }));
+        }
 
         switch (machine)
         {
@@ -829,6 +870,7 @@ internal sealed class MainWindow : Window
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "lisa":
+            case "mac128k" or "mac512k":
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "colecovision":
@@ -839,6 +881,7 @@ internal sealed class MainWindow : Window
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "ti99-4a":
+                Joystick(first: 1);
                 Reset("Power Cycle", "Power cycle (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "alto":
@@ -879,15 +922,7 @@ internal sealed class MainWindow : Window
                 Code("Stop+Restore", 257, "Run/Stop + Restore (warm reset)");
                 Code("Clr", 147, "Clear screen");
                 Code("C= Shift", 258, "Switch character set (Shift+Commodore)");
-                TextBlock joystick = new() { Text = JoystickLabel() };
-                string tip = "Cycle keypad joystick: Off, Port 2, Port 1. Numpad arrows and corners move; 0, 5, or Enter fires.";
-
-                _keys.Children.Add(StatusItem(joystick, tip, () =>
-                {
-                    _screen.JoystickPort = _screen.JoystickPort switch { 0 => 2, 2 => 1, _ => 0 };
-                    joystick.Text = JoystickLabel();
-                }));
-
+                Joystick(first: 2);
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "c128":
@@ -918,6 +953,13 @@ internal sealed class MainWindow : Window
                 Code("Option", 0xF2, "Option (F4)");
                 Code("Break", 0xF3, "Break (Pause)");
                 Code("System Reset", 0xF4, "System Reset (warm reset)");
+                if (HasHelp(host)) { Code("Help", 0xF5, "Help (F1)"); }
+                if (HasFunctionKeys(host))
+                {
+                    for (int key = 0; key < 4; key++) { Code($"F{key + 1}", 0xF6 + key, $"F{key + 1} (F{key + 5})"); }
+                }
+
+                Joystick(first: 1);
                 Reset("Power", "Cold power cycle (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "coco":
@@ -943,9 +985,10 @@ internal sealed class MainWindow : Window
                 "pet" => "Esc: Stop · Home: Home · Backspace: Del · Insert: Inst · Ctrl+F12: Reset",
                 "kaypro2" => "Ctrl+Letter: control char · Esc: Esc · Ctrl+F12: Reset",
                 "lisa" => "Ctrl+F12: Reset",
+                "mac128k" or "mac512k" => "Ctrl+Letter: Command-Letter · Ctrl+F12: Reset",
                 "alto" => "Mouse: left/middle/right = red/yellow/blue · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
                 "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
-                "ti99-4a" => "Letters, digits and symbols type; FCTN editing keys not yet · Ctrl+F12: Power cycle",
+                "ti99-4a" => "F1–F9: FCTN 1–9 · Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle",
                 "colecovision" => "Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset",
                 "trs80-model100" => "F1–F8: function keys · Pause: Pause · Grph/Code/Num latch for next key · Ctrl+F12: Reset",
                 "apple3" => "Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset",
@@ -955,7 +998,7 @@ internal sealed class MainWindow : Window
                 "c64" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Numpad: joystick · Ctrl+F12: Reset",
                 "c128" => "Esc: Run/Stop · Tab: Tab · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
                 "bbc" => "Esc: Escape · End: Copy · F1–F9, F10: f1–f9, f0 · Ctrl+F12: Break",
-                "atari800" => "Backspace: Back S · Home: Clear · F2–F4: Start/Select/Option · Pause: Break · Ctrl+F12: Power",
+                "atari800" => $"Backspace: Back S · Home: Clear · {(HasHelp(host) ? "F1: Help · " : "")}F2–F4: Start/Select/Option · {(HasFunctionKeys(host) ? "F5–F8: F1–F4 · " : "")}Pause: Break · Numpad: joystick · Ctrl+F12: Power",
                 _ => "",
             };
 
@@ -963,6 +1006,13 @@ internal sealed class MainWindow : Window
         ToolTip.SetTip(_keyboardStatus, hint.Length == 0 ? common : $"{hint} · {common}");
         PaintKeys();
     }
+
+    // Whether an Atari is the 1200XL, with F1 to F4.
+    private static bool HasFunctionKeys(MachineHost host) => host.Model == "Atari 1200XL";
+
+    // Whether an Atari has the XL's and XE's HELP key.
+    private static bool HasHelp(MachineHost host) => host.Model is { } model
+        && (model.EndsWith("XL", StringComparison.Ordinal) || model.EndsWith("XE", StringComparison.Ordinal));
 
     // The latched keys show as down, in the accent colour, as the panel's pressed buttons do.
     private void PaintKeys()

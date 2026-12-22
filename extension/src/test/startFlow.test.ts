@@ -9,7 +9,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { machineById, machines } from "../machines";
 import {
-    basicRomRefusal, crowdsCartridge, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
+    atariBasicRefusal, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
     type Setup
 } from "../startFlow";
 
@@ -89,6 +89,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.match(runChoices(machine("c128")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 7\.0 \(128\)/);
     assert.deepEqual(runChoices(machine("coco2")).find(choice => choice.kind === "program")?.extensions, ["bin"], "other machines load binaries");
     assert.deepEqual(kinds("kaypro2"), ["machine", "source", "program", "basic", "disk"], "the Kaypro II boots CP/M disks and runs MBASIC");
+    assert.deepEqual(kinds("mac128k"), ["machine", "source", "program", "disk"], "the Macintosh starts from floppies");
     assert.deepEqual(kinds("lisa"), ["machine", "source", "program", "disk"], "the Lisa boots floppies and has no BASIC");
     assert.deepEqual(kinds("colecovision"), ["machine", "source", "program", "cartridge"], "the ColecoVision's games are cartridges");
     assert.match(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /cartridge slot/);
@@ -109,6 +110,10 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(optionValue(machine("ti99-4a"), tiDisk, "diskController"), true, "a disk brings the disk controller");
     assert.match(refusal(machine("ti99-4a"), tiDisk, "diskController", false) ?? "", /keeps its disk controller/);
     assert.equal(setupFromConfiguration({ machine: "ti99-4a", disks: ["volume.dsk"] })?.options.diskController, true);
+    assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"] }),
+        { machineId: "mac128k", kind: "disk", path: "a.dc42", options: { externalDrive: true } }, "a second disk's drive stays");
+    assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42"] })?.options, {});
+    assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"], externalDrive: false })?.options, {});
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });
     assert.equal(game.cartridge, "game.col");
     assert.equal(Object.hasOwn(game, "basicCartridge"), false, "the ColecoVision has no BASIC to take out");
@@ -126,9 +131,12 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("alto"), ["machine", "disk"], "the Alto boots packs; its programs aren't Retrocore's to build");
     assert.deepEqual(setupConfiguration({ machineId: "alto", kind: "disk", path: "diags.dsk", options: {} }).disks, ["diags.dsk"]);
     assert.equal(runChoices(machine("alto")).find(choice => choice.kind === "disk")?.detail, "Boots it from the first drive");
-    for (const id of ["atari800", "atari400"]) {
+    for (const id of ["atari800", "atari400", "atari1200xl", "atari600xl", "atari800xl", "atari65xe", "atari130xe"]) {
         assert.deepEqual(kinds(id), ["machine", "source", "program", "basic", "executable", "cartridge", "disk", "tape"]);
     }
+    const cartridgeOf = (id: string): string => runChoices(machine(id)).find(choice => choice.kind === "cartridge")?.detail ?? "";
+    assert.equal(cartridgeOf("atari1200xl"), cartridgeOf("atari800"), "the 1200XL's BASIC is a cartridge");
+    assert.notEqual(cartridgeOf("atari1200xl"), cartridgeOf("atari800xl"));
     assert.match(runChoices(machine("atari800")).find(choice => choice.kind === "basic")?.detail ?? "", /Atari BASIC/);
     assert.deepEqual(runChoices(machine("atari800")).find(choice => choice.kind === "executable")?.extensions, ["xex"]);
     assert.deepEqual(runChoices(machine("atari800")).find(choice => choice.kind === "cartridge")?.extensions, ["rom", "car"]);
@@ -178,6 +186,10 @@ test("each kind of setup becomes the launch options that run it, which package.j
             { machine: "adam", basic: "a.smartbasic.bas", dataPack1: "smartbas.ddp", disks: undefined }],
         [{ machineId: "atari800", kind: "executable", path: "game.xex", options: {} }, { machine: "atari800", executable: "game.xex", stopOnEntry: false }],
         [{ machineId: "atari800", kind: "cartridge", path: "star.rom", options: { basicCartridge: "b" } }, { cartridge: "star.rom", basicCartridge: "none" }],
+        [{ machineId: "atari800xl", kind: "executable", path: "a.xex", options: {} },
+            { model: "atari800xl", executable: "a.xex", basicCartridge: undefined }],
+        [{ machineId: "atari130xe", kind: "cartridge", path: "a.car", options: {} },
+            { model: "atari130xe", cartridge: "a.car", basicCartridge: "none" }],
         [{ machineId: "atari400", kind: "disk", path: "dos.atr", options: { video: "pal", diskDrive: "sio" } },
             { machine: "atari800", model: "atari400", disks: ["dos.atr"], video: "pal", diskDrive: "sio" }],
         [{ machineId: "atari800", kind: "tape", path: "game.cas", options: { sound: "off" } }, { cassette: "game.cas", sound: "off" }]
@@ -246,7 +258,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 40);
+    assert.equal(machines.length, 49);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {
@@ -269,9 +281,22 @@ test("a cartridge keeps BASIC out of its slot", () => {
     const atari = machine("atari800");
     const cartridge: Setup = { machineId: "atari800", kind: "cartridge", path: "star.rom", options: {} };
     assert.equal(optionValue(atari, cartridge, "basicCartridge"), "none");
-    assert.ok(crowdsCartridge(setupConfiguration(cartridge), "basicCartridge", "c"));
-    assert.ok(!crowdsCartridge(setupConfiguration(cartridge), "basicCartridge", "none"));
-    assert.ok(!crowdsCartridge(setupConfiguration({ ...cartridge, kind: "machine" }), "basicCartridge", "c"));
+    assert.match(atariBasicRefusal("It", setupConfiguration(cartridge), "basicCartridge", "c") ?? "", /BASIC's slot/);
+    assert.equal(atariBasicRefusal("It", setupConfiguration(cartridge), "basicCartridge", "none"), undefined);
+    assert.equal(atariBasicRefusal("It", setupConfiguration({ ...cartridge, kind: "machine" }), "basicCartridge", "c"), undefined);
+    const built = { ...cartridge, machineId: "atari800xl" };
+    assert.match(atariBasicRefusal("It", setupConfiguration(built), "basicCartridge", "b") ?? "", /covers the built-in BASIC/);
+
+    // An XL's executable leaves its built-in BASIC off unless the launch turns it on, which its setup keeps.
+    const xl = machineById("atari800xl")!;
+    const program: Setup = { machineId: "atari800xl", kind: "executable", path: "a.xex", options: {} };
+    assert.equal(optionValue(xl, program, "basicCartridge"), "none");
+    assert.equal(optionDefault(xl, program, "basicCartridge"), "none");
+    const on = withOption(xl, program, "basicCartridge", "b");
+    assert.deepEqual(on.options, { basicCartridge: "b" });
+    assert.deepEqual(setupFromConfiguration(setupConfiguration(on))?.options, { basicCartridge: "b" });
+    assert.deepEqual(withOption(xl, on, "basicCartridge", "none").options, {});
+    assert.deepEqual(withOption(xl, program, "video", "pal").options, { video: "pal" });
 });
 
 test("a setup's ROM moves it between the Levels' machines, keeping what still fits", () => {

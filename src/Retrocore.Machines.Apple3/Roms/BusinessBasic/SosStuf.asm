@@ -576,8 +576,10 @@ CursorLine:
     lda #CONTROL_C_SEEN
     ora PendingEvents
     sta PendingEvents
+    .if VERSION >= 110
     lda Reference
     sta KeyReference
+    .endif
     ; Falls into Console::ReadKey.
 .endproc
 
@@ -586,14 +588,32 @@ CursorLine:
 ;; When `EXEC`'s file reaches its end, it is closed and the key is read from the console instead (other errors are
 ;; reported);
 ;; when it fails in `GET#`, the error goes to the end-of-file handling in <Files::ReadTextLine::ReadFailed>.
-;; Out: zero = set for a key read
+;;
+;; 1.0 has the one end for both, the end-of-file handling, and an event's key comes from the console.
+;; Out: zero = set for a key read (in 1.0, clear)
 ;; Also: DOAGET (BB13)
 .proc ReadKey
+    .if VERSION = 100
+    lda CurrentLine                         ; 1.0: a key read by an event sets ERRLIN too
+    sta ErrorLine
+    lda CurrentLine+1
+    sta ErrorLine+1
+    lda LineParameters+SosCalls::ReadList::REFERENCE
+    sta KeyReference
+
+    ;; Reads the key from the file <KeyReference> already names; `GET` enters here in 1.0.
+    FromKeyReference:
+    .endif
     jsr EchoOff
     jsr AttentionOff
     brk
     .byte SOS_READ
     .word KeyParameters
+    .if VERSION = 100
+    beq EchoOn
+    jsr Files::ReadTextLine::ReadFailed
+    ; Falls into Console::EchoOn.
+    .else
     pha                                     ; the error code
     jsr EchoOn
     pla
@@ -609,6 +629,7 @@ CursorLine:
     ldx LineParameters+SosCalls::ReadList::REFERENCE
     stx KeyReference
     bne ReadKey                             ; always
+    .endif
 .endproc
 
 ;; Turns the console's echo on, then arms the attention event again.
@@ -802,11 +823,15 @@ NewFileStorageType:
 
 ;; `CREATE`'s end of file, which `CREATE` sets from its size (zero without one).
 ;;
-;; Its initial contents are whatever was in memory when Apple built SOS.INTERP.
+;; Its initial contents are whatever was in memory when Apple built SOS.INTERP (in 1.0, zeros).
 ;; Also: INEOF (BB13)
 NewFileEnd:
-.if VERSION = 110
+.if VERSION = 100
+    .res 4
+.elseif VERSION = 110
     .byte $B3, $A8, $A8, $C5
+.elseif VERSION = 120
+    .byte $A0, $C3, $A1, $AE
 .elseif VERSION = 123
     .res 4, $A0
 .elseif DEBUG = 0 && RUNTIME = 0
@@ -860,7 +885,7 @@ FileBlocks:
 
 ;; `OPEN`'s option list: the access requested: 1 to read (`LOAD`, `CATALOG`, `EXEC`, `INVOKE`, `RUN`, `CHAIN`, and
 ;; `OPEN ... AS INPUT`), 2 to write (`SAVE`), 3 to read and write (`OPEN ... AS OUTPUT` or `AS EXTENSION`), or 0 for
-;; any (`OPEN` without `AS`).
+;; any (`OPEN` without `AS`; in 1.0 `AS OUTPUT` and `AS EXTENSION` too).
 ;; Also: INREQ (BB13)
 OpenAccess:
     .byte 0
@@ -885,7 +910,7 @@ HelloPathname:
 HelloName:
     .byte "HELLO"
     .byte 0
-.if VERSION = 110
+.if VERSION >= 110 && VERSION < 123
     .byte $9A                               ; A byte nothing uses
 .endif
 

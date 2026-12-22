@@ -15,6 +15,9 @@
 ; Names follow Apple's SOS 1.3 listing.
 
 ZZORG:                                  ;; the module's first address, for the length check at the end of MemMgrC.asm
+    .if VERSION < 109
+    .byte $00                           ; between the modules of SOS 1.0
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The segment table.
@@ -25,13 +28,27 @@ ZZORG:                                  ;; the module's first address, for the l
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; MMGR_INIT sets it.
 ;; See: <ST_FLINK>, <GET_FREE>
 ST_FREE:
+    .if VERSION >= 110
     .res 1, $A0
+    .elseif VERSION >= 109
+    .res 1, $C3
+    .else
+    .res 1, $A0
+    .endif
 ;; The first allocated segment, the one at the highest address, or 0 when there are none.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; MMGR_INIT sets it.
 ;; See: <ST_FLINK>, <ST_BLINK>
 ST_ENTRY:
+    .if VERSION >= 130
     .res 1, $A0
+    .elseif VERSION >= 110
+    .res 1, $81
+    .elseif VERSION >= 109
+    .res 1, $80
+    .else
+    .res 1, $D2
+    .endif
 ST_SIZ = 7                              ;; bytes per segment table entry
 ST_CNT = 32                             ;; segment table entries; entry 0 is not a segment
 ;; The segment table: for each segment number 1-31, seven fields, each its own 32-byte array.
@@ -46,6 +63,7 @@ ST_CNT = 32                             ;; segment table entries; entry 0 is not
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; MMGR_INIT links every entry into the
 ;; free list.
 ST_TBL:
+    .if VERSION >= 130
     .byte $A9, $A0, $C5, $AF, $A0, $A0, $E0, $A0, $C3, $A0, $A0, $BA, $D5, $A0, $D4, $A0
     .byte $A0, $C3, $A0, $A0, $90, $A0, $A0, $9E, $A0, $A0, $E0, $A0, $9D, $9E, $A0, $9F
     .byte $A0, $A0, $A7, $A0, $A0, $80, $A0, $A0, $F0, $A0, $D5, $EE, $AE, $A0, $A0, $D3
@@ -60,6 +78,52 @@ ST_TBL:
     .byte $C6, $A0, $85, $A0, $A0, $8A, $A0, $A0, $A0, $A0, $A0, $85, $A0, $A0, $82, $A0
     .byte $A6, $A0, $A0, $81, $A0, $C5, $9A, $A0, $A0, $CC, $AE, $C3, $8E, $AE, $D3, $C8
     .byte $A0, $A2, $A0, $A0, $C2, $A0, $A0, $D3, $A0, $A0, $90, $A0, $A0, $CC, $A0, $D3
+    .elseif VERSION >= 110
+    .byte $A0, $AA, $AE, $80, $D2, $D6, $80, $A0, $BA, $D5, $80, $CD, $A5, $A0, $BA, $F9
+    .byte $A0, $A0, $82, $A0, $A0, $A0, $A0, $A0, $8D, $A0, $95, $A0, $A0, $9C, $A0, $A0
+    .byte $A8, $A0, $A0, $E0, $A0, $A0, $A5, $A0, $A0, $81, $A0, $A0, $A0, $C4, $CE, $A0
+    .byte $CC, $80, $A0, $A0, $A9, $A0, $A0, $E0, $A0, $D0, $FA, $A0, $9F, $A0, $A0, $9E
+    .byte $A0, $A0, $80, $A0, $A0, $F0, $A0, $A0, $C5, $A0, $A0, $A0, $A0, $A0, $A0, $BA
+    .byte $CC, $AE, $C6, $C4, $A0, $A0, $CD, $A0, $A0, $D2, $A0, $85, $A0, $A0, $C2, $A0
+    .byte $A0, $CC, $A0, $A0, $99, $A0, $A0, $C8, $A0, $A0, $80, $A0, $85, $A0, $A0, $C2
+    .byte $A0, $CC, $96, $AE, $A0, $C9, $C3, $D2, $CE, $C2, $D4, $C5, $CD, $D5, $A0, $A0
+    .byte $F9, $AE, $D5, $A5, $A0, $80, $80, $A0, $80, $A2, $A0, $95, $CA, $A0, $88, $A0
+    .byte $A0, $A0, $A0, $A0, $80, $A0, $FF, $82, $A0, $89, $FD, $A0, $C3, $A0, $A0, $A0
+    .byte $A0, $C3, $D0, $D2, $D3, $C5, $C7, $FF, $C2, $C4, $D3, $91, $D2, $91, $A0, $A0
+    .byte $87, $A0, $A0, $F5, $A0, $A0, $A1, $A0, $A0, $A2, $A0, $9D, $B1, $A0, $85, $A0
+    .byte $A0, $F0, $A0, $A0, $A3, $A0, $A0, $C5, $A0, $A0, $AA, $A0, $A0, $D4, $D6, $C5
+    .byte $A0, $A0, $8A, $A0, $A0, $A0, $A0, $A0, $86, $A0, $A0, $82, $A0, $9D, $A0, $A0
+    .elseif VERSION >= 109
+    .byte $C5, $95, $A0, $EE, $B1, $A0, $AA, $D2, $B0, $C6, $A0, $A0, $85, $A0, $A0, $A0
+    .byte $A0, $B6, $C5, $A0, $C3, $C1, $A0, $81, $A0, $A0, $C9, $A0, $AE, $D0, $CF, $CD
+    .byte $A0, $A0, $A0, $AF, $A0, $81, $AA, $A0, $82, $AA, $A0, $A1, $A0, $A0, $E6, $A0
+    .byte $BA, $B8, $AA, $C6, $D8, $A0, $85, $A0, $A0, $A0, $D4, $A0, $D2, $BA, $A0, $D0
+    .byte $A0, $C5, $C5, $A0, $A0, $D3, $A0, $C1, $A0, $A0, $C1, $A0, $A0, $9F, $A0, $A0
+    .byte $9E, $AE, $B6, $80, $B6, $B1, $83, $A0, $A9, $A0, $A0, $A0, $A0, $A0, $A0, $D4
+    .byte $C1, $CC, $A0, $C5, $C4, $B4, $CC, $A0, $B7, $C4, $D1, $A0, $CC, $A0, $A0, $CC
+    .byte $A0, $A0, $CF, $B0, $9A, $99, $A0, $A5, $A0, $A0, $D1, $A0, $C5, $85, $A0, $80
+    .byte $E2, $A0, $80, $95, $B0, $95, $C9, $A0, $A0, $A0, $A0, $D4, $A0, $A0, $D5, $A0
+    .byte $80, $D6, $CF, $80, $CC, $A0, $C3, $C5, $A0, $D4, $A0, $A0, $A0, $A0, $A0, $85
+    .byte $A0, $A0, $B1, $A0, $B8, $85, $B3, $84, $A0, $B0, $AA, $D8, $A0, $CC, $A0, $A0
+    .byte $D2, $A0, $A0, $C2, $A0, $A0, $C5, $A0, $D3, $A0, $A0, $D2, $CE, $AE, $D2, $D9
+    .byte $A0, $C5, $A0, $A0, $86, $A0, $E5, $85, $A0, $8D, $A0, $A0, $CA, $A0, $A0, $94
+    .byte $A0, $A0, $94, $D3, $B6, $87, $B1, $C8, $80, $A0, $CE, $D9, $A0, $CF, $A0, $A0
+    .else
+    .byte $90, $85, $A9, $81, $C6, $A0, $A0, $A0, $A0, $A0, $A5, $A2, $D8, $A0, $A0, $A0
+    .byte $A0, $83, $A2, $89, $A0, $A0, $AE, $D2, $A0, $A5, $A5, $85, $C3, $A0, $A0, $A0
+    .byte $A0, $87, $CC, $95, $A0, $A0, $A0, $A0, $A0, $E9, $85, $C9, $D5, $A0, $D2, $A0
+    .byte $A0, $99, $90, $83, $CF, $A0, $A0, $A0, $A0, $AE, $94, $AD, $A0, $A0, $A0, $A0
+    .byte $A0, $A3, $FF, $85, $A5, $A0, $A0, $A0, $A0, $A0, $A5, $85, $CA, $D8, $D5, $A0
+    .byte $A0, $A0, $85, $A9, $AE, $A0, $A0, $A0, $A0, $A0, $FD, $D2, $C9, $A0, $A0, $A0
+    .byte $A0, $A0, $95, $CC, $8A, $D8, $A0, $A0, $A0, $A0, $A5, $CC, $C6, $A0, $A0, $D2
+    .byte $D2, $A0, $95, $A5, $89, $CF, $CF, $A0, $A0, $A0, $AA, $AC, $FE, $A0, $A0, $A0
+    .byte $A0, $A0, $A8, $AA, $80, $96, $A0, $CD, $A0, $A0, $A0, $E5, $A0, $87, $D8, $A0
+    .byte $A0, $A0, $A0, $C9, $8A, $C8, $A0, $A0, $A0, $A0, $A0, $89, $A5, $FF, $A0, $A0
+    .byte $A0, $A0, $A0, $88, $AC, $9E, $D8, $BA, $A0, $A0, $A0, $B9, $85, $85, $A0, $A0
+    .byte $A0, $A0, $A0, $A2, $D3, $F0, $A0, $A0, $A0, $A0, $A0, $C9, $83, $D0, $C6, $A0
+    .byte $A0, $A0, $A0, $A5, $CC, $89, $93, $A0, $CD, $A0, $A0, $A0, $81, $A5, $8A, $D8
+    .byte $A0, $A0, $A0, $A0, $B1, $85, $CC, $A0, $A0, $A0, $AE, $AE, $B1, $89, $83, $A0
+    .endif
     .assert * - ST_TBL == ST_SIZ*ST_CNT
 ST_BLINK = ST_TBL                       ;; each segment's link to the next one up in memory
 ST_FLINK = ST_BLINK+ST_CNT              ;; each segment's link to the next one down; bit 7 set in a free entry
@@ -130,7 +194,15 @@ RLS_NUM = M_TPARMX+1                    ;; RELEASE_SEG: the segment number, 0 fo
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 RGN_BKPG:
+    .if VERSION >= 130
     .byte $A0, $91
+    .elseif VERSION >= 110
+    .byte $A0, $A0
+    .elseif VERSION >= 109
+    .byte $95, $A0
+    .else
+    .res 2, $C9
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The calls.
@@ -173,6 +245,55 @@ MMGR050:
     jmp GET_SEG_NUM
 MMGR060:
     jmp RELEASE_SEG
+
+    .if VERSION < 109
+;; Empties the memory manager's segment table and works out how much bank-switched memory there is. Later releases
+;; have it in Init.asm.
+;;
+;; The segment table's entries are all linked into the free list. <VRT_LIM> becomes the number of pages of
+;; bank-switched memory less 1: (MEMSIZE - 2) * 64 - 1. With less than 64K (MEMSIZE under 4), it stops with
+;; SYSDEATH.
+;; Out:   carry = clear
+;; Uses:  A, X, Y
+;; See:   <MEMSIZE>, <ST_FLINK>
+MMGR_INIT:
+    lda #0
+    sta ST_ENTRY
+    lda #$81
+    sta ST_FREE
+    ldx #ST_CNT-2
+    ldy #$80+ST_CNT-1
+MEMI010:
+    tya
+    sta ST_FLINK,x
+    dey
+    dex
+    bne MEMI010
+    lda #$80                            ; the last entry's link is null
+    sta ST_FLINK+ST_CNT-1
+    lda MEMSIZE
+    cmp #4
+    bcc MEMI_ERR
+    sec
+    lda MEMSIZE
+    sbc #2
+    sta VRT_LIM+1                       ; times 256, shifted right twice: 64 pages for each 16K
+    lda #0
+    sta VRT_LIM
+    lsr VRT_LIM+1
+    ror VRT_LIM
+    lsr VRT_LIM+1
+    ror VRT_LIM
+    bne MEMI020
+    dec VRT_LIM+1
+MEMI020:
+    dec VRT_LIM
+    clc
+    rts
+MEMI_ERR:
+    lda #MEM2SML
+    jsr SYSDEATH
+    .endif
 
 ;; REQUEST_SEG: allocates a segment at the banks and pages the caller names, if they are free.
 ;;

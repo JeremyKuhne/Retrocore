@@ -132,6 +132,10 @@
 ;;
 ;; The access mode goes in the top of the control block's type byte (<Files::ACCESS_MASK>): <Files::ACCESS_READ> to
 ;; read only, <Files::ACCESS_WRITE> to write only, that and <Files::ACCESS_END> to write at the end, 0 for both.
+;;
+;; In 1.0 `AS OUTPUT` and `AS EXTENSION` open the file with whatever access it allows, as no `AS` does; a file with no
+;; `AS` has both <Files::ACCESS_READ> and <Files::ACCESS_WRITE>; and `AS EXTENSION` starts after the last record's end
+;; mark, when the record isn't full, which hides what is written from `READ#`.
 ;; See: <Files::OpenNamed>, <Files::PrepareDataFile>, <Directory::Prepare>, <Files::TakeRecordLength>
 ;; Also: DOPEN (BB13)
 .proc Open
@@ -159,7 +163,11 @@
     ;; Looks for `AS INPUT`, `AS OUTPUT` or `AS EXTENSION`.
     ;; Also: DOP2 (BB13)
     TakeMode:
+    .if VERSION = 100
+    ldx #ACCESS_READ | ACCESS_WRITE         ; no AS
+    .else
     ldx #$00                                ; no AS
+    .endif
     lda #TOKEN_AS
     jsr MatchTwoByteToken
     bne SetMode
@@ -169,7 +177,7 @@
     ldx #ACCESS_READ                        ; INPUT: read only
 
     ;; Takes `AS OUTPUT` or `AS EXTENSION`, after `AS INPUT` was looked for.
-    ;; In: A = the token after `AS`, X = <Files::ACCESS_READ> for `INPUT`, otherwise 0
+    ;; In: A = the token after `AS`, X = <Files::ACCESS_READ> for `INPUT`, otherwise 0 (in 1.0, both access bits)
     ;; Also: AS1 (BB13)
     TryOutput:
     cmp #TOKEN_OUTPUT
@@ -188,8 +196,13 @@
     ;; In: X = the mode
     ;; Also: AS3 (BB13)
     CheckMode:
+    .if VERSION = 100
+    cpx #ACCESS_READ | ACCESS_WRITE
+    beq ToSyntaxError
+    .else
     txa
     beq ToSyntaxError
+    .endif
     jsr GetNextCharacter
 
     ;; Takes the mode into the control block and `OPEN`'s access (<Files::OPEN_READ> for `INPUT`, otherwise any or to
@@ -206,7 +219,11 @@
     lsr
     cmp #OPEN_WRITE
     bcc StoreAccess
+    .if VERSION = 100
+    lda #OPEN_ANY                           ; whatever the file allows
+    .else
     lda #OPEN_READ_WRITE                    ; `OUTPUT` and `EXTENSION` read their records too
+    .endif
     StoreAccess:
     sta SosCalls::OpenAccess
     jsr CheckComma
@@ -370,6 +387,7 @@
     plp
     beq TextAtEnd
     jsr RecordFromEnd                       ; the last record, and the bytes in it
+    .if VERSION >= 110
     lda Remainder
     tay
     ora Remainder+1
@@ -379,6 +397,7 @@
     dec Remainder+1
     BackOne:
     dec Remainder                           ; back to the record's end mark
+    .endif
 
     ;; Reads the last record and sets the buffer's offset to the place in <Remainder>.
     ;; Also: OPGOT (BB13)

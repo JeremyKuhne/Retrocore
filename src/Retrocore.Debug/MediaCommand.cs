@@ -4,13 +4,14 @@
 
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
+///  Shows what a disk image holds, lists its files, copies them out and changes them, whatever computer the image is of.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -27,14 +28,36 @@ namespace Retrocore.Debug;
 ///   off, is reported too, and also makes the exit code 1, since files may be missing; so are sectors that the image
 ///   marks bad or that do not decode from its tracks, which do not.
 ///  </para>
+///  <para>
+///   <c>view image name</c> shows a file as a BASIC listing, text or hex, as its type says (<see cref="FilePreview"/>);
+///   <c>--hex</c> or <c>--text</c> shows it as that. <c>find text</c> lists the files, on images and on the images in
+///   folders, whose names have the text or fit it with a <c>*</c> or <c>?</c>, and with <c>--contents</c> those that hold
+///   it too (<see cref="MediaSearch"/>); the exit code is 1 when there are none.
+///  </para>
+///  <para>
+///   <c>put image file [name]</c> copies a file onto the image, <c>rm</c> deletes one, <c>mv</c> renames one, and
+///   <c>lock</c> and <c>unlock</c> do so, where the volume is an <see cref="IEditableVolume"/>. A file named as
+///   <c>get</c> names an Apple II's copies gets back its name, type and address; <c>--type</c> and <c>--address</c> say
+///   them instead. The image is written whole, once the change is made, and the one
+///   it replaces is kept as its backup (<see cref="ImageWriter"/>).
+///  </para>
 /// </remarks>
 internal static class MediaCommand
 {
+    private const string OverwriteHint = "Use --overwrite to replace it.";
+
     private const string Usage = """
         Usage: retrocore media info <image> [--json]
                retrocore media ls <image> [directory] [--volume <number>] [--json]
                retrocore media get <image> <name> [output] [--volume <number>] [--overwrite]
                retrocore media get <image> --all <folder> [--volume <number>] [--overwrite]
+               retrocore media view <image> <name> [--hex | --text] [--volume <number>]
+               retrocore media find <text> <image or folder>... [--contents] [--json]
+               retrocore media put <image> <file> [name] [--type <type>] [--address <address>] [--volume <number>] [--overwrite]
+               retrocore media rm <image> <name> [--volume <number>]
+               retrocore media mv <image> <name> <new name> [--volume <number>]
+               retrocore media lock|unlock <image> <name> [--volume <number>]
+               retrocore media mkdir <image> <directory> [--volume <number>]
         """;
 
     /// <summary>
@@ -50,7 +73,12 @@ internal static class MediaCommand
         bool json = false;
         bool all = false;
         bool overwrite = false;
+        bool hex = false;
+        bool text = false;
+        bool contents = false;
         int? number = null;
+        string? type = null;
+        int? address = null;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
@@ -64,9 +92,25 @@ internal static class MediaCommand
                 case "--overwrite":
                     overwrite = true;
                     break;
+                case "--hex":
+                    hex = true;
+                    break;
+                case "--text":
+                    text = true;
+                    break;
+                case "--contents":
+                    contents = true;
+                    break;
                 case "--volume" when index + 1 < args.Length
                     && int.TryParse(args[index + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int value):
                     number = value;
+                    index++;
+                    break;
+                case "--type" when index + 1 < args.Length:
+                    type = args[++index];
+                    break;
+                case "--address" when index + 1 < args.Length && Address(args[index + 1]) is { } at:
+                    address = at;
                     index++;
                     break;
                 case string option when option.StartsWith("--", StringComparison.Ordinal):
@@ -78,10 +122,22 @@ internal static class MediaCommand
             }
         }
 
+        // Only view takes --hex or --text, only find --contents, and only put --type and --address.
+        bool viewing = names is ["view", ..];
+        if ((hex && text) || ((hex || text) && !viewing) || (contents && names is not ["find", ..]) || ((type ?? (object?)address) is not null && names is not ["put", ..]))
+        {
+            error.WriteLine(Usage);
+            return 2;
+        }
+
         try
         {
             switch (names)
             {
+                case ["view", string image, string name] when !all && !overwrite && !json:
+                    return View(Open(image, number), name, hex, text, output, error);
+                case ["find", { Length: > 0 } sought, _, ..] when !all && !overwrite && number is null:
+                    return Search(sought, names[2..], contents, json, output);
                 case ["info", string image] when !all && !overwrite && number is null:
                     return Info(image, json, output);
                 case ["ls", string image] when !all && !overwrite:
@@ -94,6 +150,29 @@ internal static class MediaCommand
                     return Get(Open(image, number), name, ".", overwrite, output, error);
                 case ["get", string image, string name, string target] when !all && !json:
                     return Get(Open(image, number), name, target, overwrite, output, error);
+                case ["put", string image, string file] when !all && !json:
+                    return Put(image, number, file, name: null, new(type, address), overwrite, output, error);
+                case ["put", string image, string file, string name] when !all && !json:
+                    return Put(image, number, file, name, new(type, address), overwrite, output, error);
+                case ["rm", string image, string name] when !all && !overwrite && !json:
+                    Change(image, number, error, volume => volume.Delete(name = Find(volume, name).Path));
+                    output.WriteLine($"Deleted {Printable(name)}.");
+                    return 0;
+                case ["mv", string image, string name, string renamed] when !all && !overwrite && !json:
+                    Change(image, number, error, volume => volume.Rename(name = Find(volume, name).Path, renamed = renamed.TrimEnd(' ')));
+                    output.WriteLine($"Renamed {Printable(name)} to {Printable(renamed)}.");
+                    return 0;
+                case ["mkdir", string image, string directory] when !all && !overwrite && !json:
+                    Change(image, number, error, volume => volume is IDirectoryVolume tree
+                        ? tree.MakeDirectory(directory)
+                        : throw new NotSupportedException($"A {volume.FileSystem} volume has no directories."));
+
+                    output.WriteLine($"Made the directory {Printable(directory)}.");
+                    return 0;
+                case [("lock" or "unlock") and string action, string image, string name] when !all && !overwrite && !json:
+                    Change(image, number, error, volume => volume.SetLocked(name = Find(volume, name).Path, action == "lock"));
+                    output.WriteLine($"{(action == "lock" ? "Locked" : "Unlocked")} {Printable(name)}.");
+                    return 0;
                 default:
                     error.WriteLine(Usage);
                     return 2;
@@ -106,13 +185,94 @@ internal static class MediaCommand
         }
     }
 
+    // An address in decimal, or in hex after a $ or 0x.
+    private static int? Address(string text)
+    {
+        bool hex = text.StartsWith('$') || text.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
+        string digits = !hex ? text : text[(text[0] == '$' ? 1 : 2)..];
+        NumberStyles style = hex ? NumberStyles.AllowHexSpecifier : NumberStyles.None;
+        return int.TryParse(digits, style, CultureInfo.InvariantCulture, out int value) && value >= 0 ? value : null;
+    }
+
+    // Copies a file onto a volume, by the name, type and address given, or else by those in the file's name.
+    private static int Put(
+        string image,
+        int? number,
+        string file,
+        string? name,
+        MediaFileOptions options,
+        bool overwrite,
+        TextWriter output,
+        TextWriter error)
+    {
+        (string own, string? type, int? address) = HostFile.ParseName(Path.GetFileName(file));
+        bool given = name is not null;
+        name = (name ?? own).TrimEnd(' ');
+        byte[] contents = File.ReadAllBytes(file);
+        Change(image, number, error, volume =>
+        {
+            // Into a directory that was named, under the file's own name. A file replaced keeps its name, whatever the case given.
+            if (given && volume is IDirectoryVolume)
+            {
+                if (name.TrimEnd('/').Equals($"/{volume.Name}", StringComparison.OrdinalIgnoreCase))
+                {
+                    name = own;
+                }
+                else if (Seek(volume, name.TrimEnd('/')) is { IsDirectory: true } directory)
+                {
+                    name = $"{directory.Path}/{own}";
+                }
+                else if (name.EndsWith('/'))
+                {
+                    name += own;
+                }
+            }
+
+            MediaFile? there = Seek(volume, name);
+            if (volume.HasAppleTypes) { options = new(options.Type ?? type, options.Address ?? address); }
+            byte[] changed = volume.Write(name, contents, options, overwrite);
+            name = there?.Path ?? volume.Listed(name);
+            return changed;
+        });
+
+        output.WriteLine($"Copied {file}, {contents.Length} bytes, to {Printable(name)}.");
+        return 0;
+    }
+
+    // Changes a volume, and writes the image it gives as a save does: over the image as it was read, through a link, and
+    // keeping the one it replaces as its backup. An image the machines would not write is left alone.
+    private static void Change(string image, int? number, TextWriter error, Func<IEditableVolume, byte[]> change)
+    {
+        ImageEdit edit = new(image, File.ReadAllBytes(image));
+        edit.CheckWritable();
+        (IMediaVolume volume, MediaReading reading) = Open(image, MediaRecognizer.Read(edit.Bytes, Path.GetExtension(image)), number);
+        if (volume is not IEditableVolume editable)
+        {
+            throw new NotSupportedException($"Retrocore does not change {volume.FileSystem} files in this kind of image yet ({reading.Format}).");
+        }
+
+        // As when an unchanged disk is saved, nothing is written, so the backup still has the image before the last change.
+        if (!edit.Apply("Change", change(editable))) { return; }
+        (ImageWrite written, string? note) = edit.Save();
+        if (written.Outcome != "written")
+        {
+            throw new IOException(written.Outcome == "conflict"
+                ? $"{edit.Name} changed on disk meanwhile, so it is left as it is."
+                : $"{edit.Name} could not be written: it or its folder is read-only.");
+        }
+
+        if (note is not null) { error.WriteLine(note); }
+    }
+
     private static IReadOnlyList<MediaReading> Read(string image) =>
         MediaRecognizer.Read(File.ReadAllBytes(image), Path.GetExtension(image));
 
     // The volume of a number, and the reading it is in.
-    private static (IMediaVolume Volume, MediaReading Reading) Open(string image, int? number)
+    private static (IMediaVolume Volume, MediaReading Reading) Open(string image, int? number) =>
+        Open(image, Read(image), number);
+
+    private static (IMediaVolume Volume, MediaReading Reading) Open(string image, IReadOnlyList<MediaReading> readings, int? number)
     {
-        IReadOnlyList<MediaReading> readings = Read(image);
         (IMediaVolume, MediaReading)[] volumes = [.. readings.SelectMany(reading => reading.Volumes.Select(volume => (volume, reading)))];
         if (volumes.Length == 0)
         {
@@ -219,7 +379,12 @@ internal static class MediaCommand
         (IMediaVolume volume, MediaReading reading) = source;
         HostFile file = volume.Export(name);
         string path = Directory.Exists(target) || Path.EndsInDirectorySeparator(target) ? Path.Join(target, file.Name) : target;
-        Write(file, path, overwrite);
+        if (!overwrite && VolumeCopy.Taken(path, file) is { } there)
+        {
+            throw new IOException($"{there} already exists.{(File.Exists(there) ? $" {OverwriteHint}" : "")}");
+        }
+
+        VolumeCopy.Write(file, path, overwrite);
         output.WriteLine($"Copied {Printable(name)}, {file.Contents.Length} bytes, to {path}.");
         if (file.Problem is not null) { error.WriteLine($"{Printable(name)}: {file.Problem}"); }
         Warn(volume, reading, error);
@@ -234,66 +399,117 @@ internal static class MediaCommand
         TextWriter error)
     {
         (IMediaVolume volume, MediaReading reading) = source;
-        // Names are compared without case, as Windows and macOS compare them.
-        HashSet<string> written = [with(StringComparer.OrdinalIgnoreCase)];
-        int copied = 0;
-        int failed = 0;
-        void WarnOf(MediaFile file, string problem) =>
-            error.WriteLine($"{Printable(file.Path)}: copied, but something is wrong with it. {problem}");
-
-        string Unique(string target, string name)
+        VolumeCopy copy = new(volume, overwrite ? NameTaken.Replace : NameTaken.Refuse);
+        copy.Directory("", folder);
+        foreach (VolumeCopyProblem problem in copy.Problems)
         {
-            string path = Path.Join(target, name);
-            for (int next = 2; !written.Add(path); next++) { path = Path.Join(target, $"{name} ({next})"); }
-            return path;
+            string what = problem.Copied ? "copied, but something is wrong with it. " : "";
+            string hint = problem.Taken ? $" {OverwriteHint}" : "";
+            error.WriteLine($"{Printable(problem.Path)}: {what}{problem.Problem}{hint}");
         }
 
-        void Copy(string directory, string target)
-        {
-            IReadOnlyList<MediaFile> files = volume.List(directory);
-            Directory.CreateDirectory(target);
-            foreach (MediaFile file in files)
-            {
-                try
-                {
-                    if (file.IsDirectory)
-                    {
-                        Copy(file.Path, Unique(target, HostFile.SafeName(file.Name)));
-                        if (file.Problem is not null) { WarnOf(file, file.Problem); }
-                        continue;
-                    }
-
-                    HostFile copy = volume.Export(file.Path);
-                    Write(copy, Unique(target, copy.Name), overwrite);
-                    copied++;
-                    if (copy.Problem is not null) { WarnOf(file, copy.Problem); }
-                }
-                catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
-                {
-                    error.WriteLine($"{Printable(file.Path)}: {exception.Message}");
-                    failed++;
-                }
-            }
-        }
-
-        Copy("", folder);
+        int copied = copy.Copies.Count;
+        int failed = copy.Problems.Count(problem => !problem.Copied);
         output.WriteLine($"Copied {copied} files to {folder}{(failed == 0 ? "." : $"; {failed} failed.")}");
         Warn(volume, reading, error);
         return failed == 0 && volume.Problems.Count == 0 ? 0 : 1;
     }
 
-    // Writes a copy, and its .inf file beside it, never over a file unless asked.
-    private static void Write(HostFile file, string path, bool overwrite)
+    // Shows a file: as what its type says, or as its bytes or text when asked.
+    private static int View(
+        (IMediaVolume Volume, MediaReading Reading) source,
+        string name,
+        bool hex,
+        bool text,
+        TextWriter output,
+        TextWriter error)
     {
-        string inf = $"{path}.inf";
-        if (!overwrite && (File.Exists(path) || (file.Inf is not null && File.Exists(inf))))
+        (IMediaVolume volume, MediaReading reading) = source;
+        MediaFile file = Find(volume, name);
+        byte[] contents = volume.Read(file.Path);
+        string shown = (hex, text) switch
         {
-            throw new IOException($"{path} already exists; use --overwrite to replace it.");
+            (true, _) => FilePreview.Bytes(volume.FileSystem, file, contents).Text,
+            (_, true) => FilePreview.AsText(volume.FileSystem, file, contents),
+            _ => FilePreview.Of(volume.FileSystem, file, contents).Text
+        };
+
+        output.Write(Terminated(shown));
+        if (file.Problem is not null) { error.WriteLine($"{Printable(name)}: {file.Problem}"); }
+        Warn(volume, reading, error);
+        return 0;
+    }
+
+    private static string Terminated(string text) => text.Length == 0 || text[^1] == '\n' ? text : $"{text}\n";
+
+    // A file by its path, in any case when none has it as it is.
+    private static MediaFile Find(IMediaVolume volume, string path) => Seek(volume, path)
+        ?? throw new FileNotFoundException($"The volume has no file '{path}'.", path);
+
+    // The same, or null when there is none.
+    private static MediaFile? Seek(IMediaVolume volume, string path)
+    {
+        // A ProDOS path can start with the volume's name, which alone is the volume directory and no file.
+        if (volume.FileSystem is "ProDOS" or "SOS" && path is ['/', ..])
+        {
+            string root = $"/{volume.Name}/";
+            if ($"{path}/".Equals(root, StringComparison.OrdinalIgnoreCase)) { return null; }
+            path = path.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? path[root.Length..] : path[1..];
         }
 
-        if (Path.GetDirectoryName(path) is { Length: > 0 } folder) { Directory.CreateDirectory(folder); }
-        File.WriteAllBytes(path, file.Contents);
-        if (file.Inf is not null) { File.WriteAllText(inf, file.Inf); }
+        int slash = path.LastIndexOf('/');
+        MediaFile? InDirectory(string directory)
+        {
+            IReadOnlyList<MediaFile> files;
+            try
+            {
+                files = volume.List(directory);
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
+            }
+
+            return files.FirstOrDefault(file => file.Path == path)
+                ?? files.FirstOrDefault(file => string.Equals(file.Path, path, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // A slash can be in a name, as in LDOS's BASIC/CMD, as well as between directories.
+        return InDirectory("")
+            ?? (slash > 0 ? InDirectory(path[..slash]) : null)
+            ?? (volume.Listed(path) is { } listed && listed != path ? Seek(volume, listed) : null);
+    }
+
+    private static int Search(string text, IReadOnlyList<string> places, bool contents, bool json, TextWriter output)
+    {
+        foreach (string place in places)
+        {
+            if (!Path.Exists(place)) { throw new FileNotFoundException($"{place} is not there.", place); }
+        }
+
+        JsonArray entries = [];
+        int found = 0;
+        foreach (MediaMatch match in MediaSearch.Find(text, places, contents))
+        {
+            found++;
+            if (json)
+            {
+                JsonObject entry = Json(match.File);
+                entry["image"] = match.Image;
+                entry["volume"] = match.Volume;
+                entry["fileSystem"] = match.FileSystem;
+                if (match.Line is not null) { entry["line"] = match.Line; }
+                entries.Add((JsonNode)entry);
+                continue;
+            }
+
+            string volume = match.Volume == 1 ? "" : $" volume {match.Volume}";
+            string line = match.Line is null ? "" : $"  {Printable(match.Line.Trim())}";
+            output.WriteLine($"{match.Image}{volume}: {Printable(match.File.Path)}{line}");
+        }
+
+        if (json) { output.WriteLine(entries.ToJsonString()); }
+        return found == 0 ? 1 : 0;
     }
 
     private static string Describe(IMediaVolume volume)

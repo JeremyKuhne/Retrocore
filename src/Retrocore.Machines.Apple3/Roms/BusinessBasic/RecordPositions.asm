@@ -59,7 +59,11 @@
     beq RecordPosition::Return
     cmp #SOS_ERROR_NOT_BLOCK_DEVICE         ; not a block device
     beq RecordPosition::Return
+    .if VERSION = 100
+    cmp #SOS_ERROR_END_OF_FILE
+    .else
     cmp #SOS_ERROR_POSITION_OUT_OF_RANGE    ; a position past the end of file
+    .endif
     beq PastEnd
     jmp ReportSosError
     PastEnd:

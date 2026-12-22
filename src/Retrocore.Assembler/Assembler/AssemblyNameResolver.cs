@@ -720,7 +720,19 @@ internal sealed partial class AssemblyNameResolver
         while (references.MoveNext())
         {
             ReadOnlySpan<char> token = references.Current.Span;
-            if (references.Start < copied) { continue; }
+            int start = references.Start;
+            if (start < copied) { continue; }
+
+            // Where a CPU writes an address as @Name, the @ is the addressing mode's and the name follows it; a cheap
+            // local there is @@name.
+            if (token[0] == '@'
+                && count > 0
+                && StartsExpression(expressions[..count], CompactedOffset(operand, compact, start) + 1))
+            {
+                token = token[1..];
+                start++;
+            }
+
             if (token.Equals(".sizeof", StringComparison.OrdinalIgnoreCase))
             {
                 int nameStart = references.Start + token.Length;
@@ -789,7 +801,6 @@ internal sealed partial class AssemblyNameResolver
             }
 
             if (token[0] == '.') { continue; }
-            int start = references.Start;
             if (node.Kind == AssemblyStatementKind.Section && text[..start].IndexOf(',') < 0) { continue; }
             if (instruction)
             {
@@ -830,7 +841,7 @@ internal sealed partial class AssemblyNameResolver
             }
             else if (token.IndexOf("::@".AsSpan(), StringComparison.Ordinal) >= 0)
             {
-                string tokenName = references.Current.ToString();
+                string tokenName = token.ToString();
                 _errors.Add(new(index, $"Cheap local '{tokenName}' cannot be qualified."));
                 continue;
             }
@@ -884,6 +895,16 @@ internal sealed partial class AssemblyNameResolver
         foreach (Range range in expressions)
         {
             if (start >= range.Start.Value && start + length <= range.End.Value) { return true; }
+        }
+
+        return false;
+    }
+
+    private static bool StartsExpression(ReadOnlySpan<Range> expressions, int start)
+    {
+        foreach (Range range in expressions)
+        {
+            if (range.Start.Value == start) { return true; }
         }
 
         return false;

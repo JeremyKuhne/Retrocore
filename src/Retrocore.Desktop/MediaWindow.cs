@@ -1,0 +1,1314 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Runtime.CompilerServices;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
+using Retrocore.Media;
+using Retrocore.Media.Volumes;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  The media window: the files of disk images, of whatever computer, beside those of local folders. It has the places
+///  to open on the left, two panes of tabs and a preview of the selected file under them. It copies files into images
+///  and out of them, and changes those on them.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Images are read whole as they open. Files copied to one, deleted, renamed and so on change the window's own copy,
+///   which each tab on the image shows, until Save writes it; Undo takes any change back, those saved too. A machine's
+///   disk is shown as it was when it was read, the
+///   machine's writes to it included; Read Again shows it as it is now.
+///  </para>
+/// </remarks>
+internal sealed class MediaWindow : Window
+{
+    // As much of a preview as is shown: laying out more takes longer than anyone waits for a glance.
+    private const int LongestPreview = 256 * 1024;
+
+    private static readonly FontFamily s_fixed = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace");
+
+    // Cancelled as the window closes.
+    private readonly CancellationTokenSource _closed = new();
+    private readonly MachineSession _session;
+    private readonly DesktopSettings _settings;
+    private readonly MediaPane _left = new("Left pane");
+    private readonly MediaPane _right = new("Right pane");
+    private readonly ViewTree _places = new();
+    private readonly LayoutTransformControl _zoom = new();
+    private readonly Grid _panes = new();
+    private readonly GridSplitter _between = new()
+    {
+        ResizeDirection = GridResizeDirection.Columns, Background = Brushes.Transparent
+    };
+
+    private readonly Grid _body = new();
+    private readonly GridSplitter _split = new()
+    {
+        ResizeDirection = GridResizeDirection.Rows, Background = Brushes.Transparent
+    };
+
+    private readonly Panel _overlay = new();
+    private readonly StackPanel _notifications = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Bottom,
+        Margin = new Thickness(0, 0, 12, 12),
+    };
+
+    private readonly TextBox _search = new()
+    {
+        PlaceholderText = "Search images (Ctrl+Shift+F)",
+        Width = 260,
+        FontSize = 13,
+        MinHeight = 26,
+        Height = 26,
+        Padding = new Thickness(6, 3),
+        CornerRadius = new CornerRadius(2),
+        VerticalContentAlignment = VerticalAlignment.Center,
+    };
+
+    private readonly CheckBox _contents = new()
+    {
+        Content = "Contents", FontSize = 12, MinHeight = 0, Margin = new Thickness(8, 0)
+    };
+    private readonly TextBlock _previewTitle = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _preview = new()
+    {
+        IsReadOnly = true,
+        AcceptsReturn = true,
+        FontFamily = s_fixed,
+        FontSize = 13,
+        BorderThickness = new Thickness(0),
+        Background = Brushes.Transparent,
+        Padding = new Thickness(12, 4),
+        TextWrapping = TextWrapping.NoWrap,
+    };
+
+    private readonly (FilePreviewKind? Kind, FlatButton Button)[] _forms;
+    private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
+    private MediaPane _active;
+    private FilePreviewKind? _form;
+    private int _previews;
+    private bool _finding;
+    private List<(string Label, string Path, string Icon)> _local = [];
+    private List<(string Label, string Path, string Icon)> _libraries = [];
+
+    // While files are copied or an image is changed or saved, which are done one at a time, and before the window closes.
+    private bool _working;
+    private bool _closing;
+
+    /// <summary>
+    ///  Creates the window, at the home folder in both panes.
+    /// </summary>
+    /// <param name="session">The machine whose drives it shows, and the images opened last.</param>
+    /// <param name="settings">The zoom.</param>
+    internal MediaWindow(MachineSession session, DesktopSettings settings)
+    {
+        _session = session;
+        _settings = settings;
+        _active = _left;
+        _left.Active = true;
+        Title = "Retrocore Media";
+        Width = 1180;
+        Height = 780;
+        MinWidth = 480;
+        MinHeight = 320;
+        this.Themed(BackgroundProperty, Palette.Editor);
+
+        foreach (MediaPane pane in new[] { _left, _right })
+        {
+            pane.Focused += (_, _) => Activate(pane);
+            pane.SelectionChanged += (_, _) =>
+            {
+                if (pane == _active) { ShowPreview(); }
+            };
+
+            pane.Failed += (_, message) => Notify(message);
+            pane.ImageOpened += (_, path) => OpenedImage(path);
+            pane.Viewed += (_, _) =>
+            {
+                if (_panes.IsVisible) { TogglePreview(); }
+            };
+
+            pane.Menu = RowMenu;
+            DragDrop.SetAllowDrop(pane, value: true);
+            pane.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = !CanDrop(pane, e.DataTransfer)
+                ? DragDropEffects.None
+                : IsMove(e) ? DragDropEffects.Move : DragDropEffects.Copy);
+
+            pane.AddHandler(DragDrop.DropEvent, (_, e) => Drop(pane, e.DataTransfer, IsMove(e)));
+        }
+
+        _forms =
+        [
+            (null, Form("Auto", "Show the file as its type says", kind: null)),
+            (FilePreviewKind.Text, Form("Text", "Show the file as text", FilePreviewKind.Text)),
+            (FilePreviewKind.Bytes, Form("Hex", "Show the file's bytes", FilePreviewKind.Bytes))
+        ];
+
+        _zoom.Child = Layout();
+        ApplyZoom();
+        Content = new Panel { Children = { _zoom, _overlay, _notifications } };
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        LocalLocation start = new(home.Length == 0 ? Path.GetFullPath(".") : home);
+        _left.OpenTab(start);
+        _right.OpenTab(start);
+        PaintForms();
+        ShowPlaces();
+        _refresh.Tick += (_, _) => ShowPlaces();
+        Opened += (_, _) =>
+        {
+            _refresh.Start();
+            _active.FocusList();
+        };
+
+        // The folders and libraries, as they are each time the window comes to the front.
+        Activated += (_, _) => FindPlaces();
+        Closed += (_, _) =>
+        {
+            _refresh.Stop();
+            _left.Stop();
+            _right.Stop();
+            _closed.Cancel();
+            ImageEdits.Clear();
+        };
+    }
+
+    /// <summary>
+    ///  Gets the left pane, for the tour.
+    /// </summary>
+    internal MediaPane Left => _left;
+
+    /// <summary>
+    ///  Gets the right pane, for the tour.
+    /// </summary>
+    internal MediaPane Right => _right;
+
+    /// <summary>
+    ///  Gets the places' tree, for the tour.
+    /// </summary>
+    internal ViewTree Places => _places;
+
+    /// <summary>
+    ///  Gets the preview's text, for the tour.
+    /// </summary>
+    internal string PreviewText => _preview.Text ?? "";
+
+    /// <summary>
+    ///  Gets the messages of the notifications showing now, for the tour.
+    /// </summary>
+    internal IEnumerable<string?> Notifications => _notifications.Children.Select(AutomationProperties.GetName);
+
+    /// <summary>
+    ///  Gets whether a drive's medium can be opened: a disk, as tapes' files are not read yet.
+    /// </summary>
+    /// <param name="device">The drive.</param>
+    /// <returns>Whether it can.</returns>
+    internal static bool CanBrowse(DeviceState device) =>
+        device.Media is not null && device.Generation is not null && device.Kind is not (DeviceKind.Cartridge or DeviceKind.TapeDrive);
+
+    /// <summary>
+    ///  Takes the zoom from the settings.
+    /// </summary>
+    internal void ApplyZoom() => _zoom.LayoutTransform = new ScaleTransform(_settings.Scale, _settings.Scale);
+
+    private bool TwoPanes => _left.IsVisible && _right.IsVisible;
+
+    private MediaPane Other => _active == _left ? _right : _left;
+
+    /// <summary>
+    ///  Opens a local folder or an image in the active pane.
+    /// </summary>
+    /// <param name="path">Its path.</param>
+    internal void OpenPath(string path) => _ = OpenAsync(() => MediaLocation.Of(path), path);
+
+    /// <summary>
+    ///  Opens the disk in one of the machine's drives in the active pane.
+    /// </summary>
+    /// <param name="id">The drive's id.</param>
+    internal void OpenDrive(string id)
+    {
+        string machine = _session.Host.Name;
+        _ = OpenAsync(() => ImageLocation.Of(Read()), path: null);
+
+        // The machine is another object each time it stops, so reading again asks the session's.
+        MediaImage Read()
+        {
+            MachineHost host = _session.Host;
+            return host.Name == machine
+                ? host.DiskImage(id, Read)
+                : throw new InvalidDataException($"The machine is not {machine} now.");
+        }
+    }
+
+    /// <summary>
+    ///  Searches the image or folder the active pane shows, and shows what it finds in a tab.
+    /// </summary>
+    /// <param name="text">The text sought.</param>
+    /// <param name="contents">Whether to search what files hold too.</param>
+    internal void Search(string text, bool contents)
+    {
+        if (text.Length == 0) { return; }
+        if (_active.Location?.SearchPath is not { } place)
+        {
+            Notify("A machine's disk cannot be searched. Save it as an image, and search that.", "info");
+            return;
+        }
+
+        ShowPanes();
+        _active.OpenTab(new SearchLocation(text, place, contents));
+        _active.FocusList();
+    }
+
+    /// <summary>
+    ///  Copies the active pane's selected files to the folder or image the other pane shows, or to a folder asked for.
+    /// </summary>
+    /// <param name="ask">Whether to ask for the folder.</param>
+    /// <param name="move">Whether to delete them from their own image, as one change with the copy.</param>
+    /// <returns>When they are copied.</returns>
+    internal async Task Copy(bool ask = false, bool move = false)
+    {
+        MediaPane from = _active;
+        IReadOnlyList<MediaItem> items = from.Selected;
+        if (items.Count == 0 || IsWorking()) { return; }
+
+        // The place as it is now, as the pane can show another before the copy is done.
+        ImageLocation? source = move ? from.Location as ImageLocation : null;
+        if (move && source?.CanChange != true)
+        {
+            Notify("Files are moved only from an image that Retrocore changes. Copy these with F5.", "info");
+            return;
+        }
+
+        if (items.All(item => item.File is null && item.LocalPath is null))
+        {
+            Notify("Open a volume, and select files on it.", "info");
+            return;
+        }
+
+        MediaLocation? to = !ask && TwoPanes ? Other.Location : null;
+        if (to is ImageLocation { Number: not null } image)
+        {
+            await CopyIn(items, paths: [], image, source);
+            return;
+        }
+
+        if (items.Any(item => item.File is null))
+        {
+            Notify("Open an image in the other pane to copy these to, or select files on an image.", "info");
+            return;
+        }
+
+        string? folder = (to as LocalLocation)?.Folder;
+        if (to is not null && folder is null)
+        {
+            Notify("Show a local folder or an image's files in the other pane, or use Copy To….", "info");
+            return;
+        }
+
+        if (folder is null)
+        {
+            IReadOnlyList<IStorageFolder> picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = "Copy To"
+            });
+
+            if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path) { return; }
+            folder = path;
+        }
+
+        await Work(async () =>
+        {
+            bool all = await CopyTo(items, folder);
+            await _left.FolderChanged(folder);
+            await _right.FolderChanged(folder);
+            if (source is null) { return; }
+
+            // A copy that lacks anything leaves the originals.
+            if (!all)
+            {
+                Notify("Nothing was deleted, as not every file was copied whole.", "info");
+                return;
+            }
+
+            await Delete(source, items);
+        });
+    }
+
+    /// <summary>
+    ///  Deletes the active pane's selected files from their image.
+    /// </summary>
+    /// <returns>When they are deleted.</returns>
+    internal async Task Delete()
+    {
+        if (OnImage("Files are deleted only") is not { } on) { return; }
+        IReadOnlyList<MediaItem> items = _active.Selected;
+        await Work(() => Delete(on, items));
+    }
+
+    /// <summary>
+    ///  Renames the selected file on its image, asking for the name.
+    /// </summary>
+    /// <returns>When it is renamed.</returns>
+    internal async Task Rename()
+    {
+        if (OnImage("Files are renamed only") is not { } on || _active.Selected is not [{ File: { } file }]) { return; }
+        string? name = await InputBox.Show(_overlay, $"Rename {file.Name}", "The new name.", file.Name, _ => null);
+        if (name is null || name == file.Name) { return; }
+        await Change(on, $"Rename {file.Name}", editor => editor.Change(volume => volume.Rename(file.Path, name)));
+    }
+
+    /// <summary>
+    ///  Makes a directory where the active pane is, asking for its name.
+    /// </summary>
+    /// <returns>When it is made.</returns>
+    internal async Task MakeDirectory()
+    {
+        if (OnImage("Directories are made only") is not { } on) { return; }
+        if (on.Volume is not IDirectoryVolume)
+        {
+            Notify($"Retrocore makes no directories on a {on.Volume?.FileSystem} volume.", "info");
+            return;
+        }
+
+        string? name = await InputBox.Show(_overlay, "New Directory", "The directory's name.", "", _ => null);
+        if (string.IsNullOrEmpty(name)) { return; }
+        string path = on.Directory.Length == 0 ? name : $"{on.Directory}/{name}";
+        await Change(on, $"Make {name}", editor => editor.Change(volume => ((IDirectoryVolume)volume).MakeDirectory(path)));
+    }
+
+    /// <summary>
+    ///  Takes back the last change to the image the active pane shows, or makes one taken back again.
+    /// </summary>
+    /// <param name="redo">Whether to make it again.</param>
+    /// <returns>When it is shown.</returns>
+    internal async Task Undo(bool redo = false)
+    {
+        if ((_active.Location as ImageLocation)?.Image.Path is not { } path || ImageEdits.Find(path) is not { } edit)
+        {
+            return;
+        }
+
+        if ((redo ? edit.NextUndone : edit.LastDone) is null) { return; }
+        await Work(async () =>
+        {
+            IReadOnlyCollection<ImageEdit> changed = await Task.Run(() => redo ? ImageEdits.Redo(edit) : ImageEdits.Undo(edit));
+            foreach (ImageEdit each in changed) { await Changed(each.Path); }
+        });
+    }
+
+    /// <summary>
+    ///  Saves the image the active pane shows.
+    /// </summary>
+    /// <returns>When it is saved.</returns>
+    internal async Task Save()
+    {
+        string? path = (_active.Location as ImageLocation)?.Image.Path;
+        if (path is not null && ImageEdits.Find(path) is { } edit && edit.IsChanged) { _ = await Save(edit); }
+    }
+
+    /// <summary>
+    ///  Shows only the active pane, with the folders of its place in the tree, or both.
+    /// </summary>
+    internal void ToggleSinglePane()
+    {
+        ShowPanes();
+        bool single = TwoPanes;
+        Other.IsVisible = !single;
+        _between.IsVisible = !single;
+        int hidden = Other == _left ? 0 : 2;
+        _panes.ColumnDefinitions[hidden].Width = single ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        ShowPlaces();
+        _active.FocusList();
+    }
+
+    /// <summary>
+    ///  Gives the preview the panes' room, or gives it back.
+    /// </summary>
+    internal void TogglePreview()
+    {
+        bool grow = _panes.IsVisible;
+        _panes.IsVisible = !grow;
+        _split.IsVisible = !grow;
+        _body.RowDefinitions[0].Height = grow ? new GridLength(0) : new GridLength(3, GridUnitType.Star);
+        if (grow) { _preview.Focus(); } else { _active.FocusList(); }
+    }
+
+    /// <summary>
+    ///  Shows the preview in a form.
+    /// </summary>
+    /// <param name="kind">Text or bytes, or null for what the file's type says.</param>
+    internal void ShowAs(FilePreviewKind? kind)
+    {
+        _form = kind;
+        PaintForms();
+        ShowPreview();
+    }
+
+    private DockPanel Layout()
+    {
+        FlatButton open = FlatButton.Icon("folder-opened", "Open Image… (Ctrl+O)");
+        FlatButton save = FlatButton.Icon("save", "Save Image (Ctrl+S)");
+        FlatButton undo = FlatButton.Icon("discard", "Undo (Ctrl+Z)");
+        FlatButton redo = FlatButton.Icon("redo", "Redo (Ctrl+Y)");
+        FlatButton copy = FlatButton.Icon("files", "Copy to the Other Pane (F5)");
+        FlatButton panes = FlatButton.Icon("split-horizontal", "One Pane or Two (F9)");
+        FlatButton view = FlatButton.Icon("screen-full", "Large Preview (F3)");
+        open.Click += (_, _) => _ = PickImage();
+        save.Click += (_, _) => _ = Save();
+        undo.Click += (_, _) => _ = Undo();
+        redo.Click += (_, _) => _ = Undo(redo: true);
+        copy.Click += (_, _) => _ = Copy();
+        panes.Click += (_, _) => ToggleSinglePane();
+        view.Click += (_, _) => TogglePreview();
+        AutomationProperties.SetName(_search, "Search images");
+        ToolTip.SetTip(_contents, "Search what files hold too, as text and BASIC listings");
+        _search.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) { _active.FocusList(); }
+            if (e.Key == Key.Enter) { Search(_search.Text?.Trim() ?? "", _contents.IsChecked == true); }
+            e.Handled = e.Key is Key.Escape or Key.Enter;
+        };
+
+        StackPanel left = new()
+        {
+            Orientation = Orientation.Horizontal, Spacing = 4, Children = { open, save, undo, redo, copy, panes, view }
+        };
+
+        StackPanel right = new() { Orientation = Orientation.Horizontal, Children = { _contents, _search } };
+        DockPanel tools = new() { Height = 38, Margin = new Thickness(10, 0) };
+        DockPanel.SetDock(left, Dock.Left);
+        DockPanel.SetDock(right, Dock.Right);
+        tools.Children.AddRange([left, right, new Panel()]);
+
+        _panes.ColumnDefinitions = ColumnDefinitions.Parse("*,Auto,*");
+        _between.Width = 5;
+        Grid.SetColumn(_between, 1);
+        Grid.SetColumn(_right, 2);
+        _panes.Children.AddRange([_left, _between, _right]);
+
+        _previewTitle.Themed(TextBlock.ForegroundProperty, Palette.Text);
+        StackPanel forms = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        forms.Children.AddRange(_forms.Select(form => form.Button));
+        DockPanel heading = new() { Height = 30, Margin = new Thickness(12, 0) };
+        DockPanel.SetDock(forms, Dock.Right);
+        heading.Children.AddRange([forms, _previewTitle]);
+        AutomationProperties.SetName(_preview, "Preview");
+        ScrollViewer.SetHorizontalScrollBarVisibility(_preview, ScrollBarVisibility.Auto);
+        Palette.Alias(
+            _preview,
+            ("TextControlBackground", Palette.Editor),
+            ("TextControlBackgroundPointerOver", Palette.Editor),
+            ("TextControlBackgroundFocused", Palette.Editor));
+
+        DockPanel preview = new();
+        DockPanel.SetDock(heading, Dock.Top);
+        preview.Children.AddRange([heading, _preview]);
+        Border previewed = new Border { Child = preview, BorderThickness = new Thickness(0, 1, 0, 0) }
+            .Themed(Border.BorderBrushProperty, Palette.Border);
+
+        _body.RowDefinitions = RowDefinitions.Parse("3*,Auto,2*");
+        _split.Height = 5;
+        Grid.SetRow(_split, 1);
+        Grid.SetRow(previewed, 2);
+        _body.Children.AddRange([_panes, _split, previewed]);
+
+        Border places = new Border
+        {
+            Child = new ScrollViewer { Content = _places, Padding = new Thickness(0, 6) },
+            BorderThickness = new Thickness(0, 0, 1, 0)
+        }.Themed(Border.BackgroundProperty, Palette.SideBar).Themed(Border.BorderBrushProperty, Palette.Border);
+
+        GridSplitter side = new()
+        {
+            Width = 4, ResizeDirection = GridResizeDirection.Columns, Background = Brushes.Transparent
+        };
+
+        Grid middle = new()
+        {
+            ColumnDefinitions = [new(new GridLength(210))
+            {
+                MinWidth = 120
+            }, new(GridLength.Auto), new(GridLength.Star)]
+        };
+
+        Grid.SetColumn(side, 1);
+        Grid.SetColumn(_body, 2);
+        middle.Children.AddRange([places, side, _body]);
+
+        TextBlock keys = new TextBlock
+        {
+            Text = "Enter Open   Backspace Up   Tab Other pane   F2 Rename   F3 View   F5 Copy   F6 Move   F7 New directory   F8 Delete   F9 One pane   Ctrl+Z Undo   Ctrl+S Save",
+            FontSize = 12,
+            Margin = new Thickness(12, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        }.Themed(TextBlock.ForegroundProperty, Palette.StatusText);
+
+        Border status = new Border { Height = 24, Child = keys, BorderThickness = new Thickness(0, 1, 0, 0) }
+            .Themed(Border.BackgroundProperty, Palette.StatusBar)
+            .Themed(Border.BorderBrushProperty, Palette.Border);
+
+        DockPanel.SetDock(tools, Dock.Top);
+        DockPanel.SetDock(status, Dock.Bottom);
+        return new DockPanel { Children = { tools, status, middle } };
+    }
+
+    private FlatButton Form(string title, string tip, FilePreviewKind? kind)
+    {
+        FlatButton button = FlatButton.Text(title, primary: false, tip);
+        button.MinWidth = 0;
+        button.Height = 22;
+        button.Padding = new Thickness(8, 0);
+        button.Click += (_, _) => ShowAs(kind);
+        return button;
+    }
+
+    private void PaintForms()
+    {
+        foreach ((FilePreviewKind? kind, FlatButton button) in _forms) { button.Down = kind == _form; }
+    }
+
+    private void Activate(MediaPane pane)
+    {
+        if (_active == pane) { return; }
+        _active = pane;
+        _left.Active = pane == _left;
+        _right.Active = pane == _right;
+        ShowPlaces();
+        ShowPreview();
+    }
+
+    private void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
+
+    // Opens a place in the pane given, or the one active as it is asked for, though another may be by the time it is
+    // read. Of several asked for in turn, the last shows, and the others are tabs behind it.
+    private async Task OpenAsync(Func<MediaLocation> open, string? path, MediaPane? into = null)
+    {
+        MediaPane pane = into ?? _active;
+        int asked = pane.Ask();
+        try
+        {
+            MediaLocation location = await Task.Run(open);
+            if (path is not null && location is ImageLocation) { OpenedImage(Path.GetFullPath(path)); }
+            bool last = pane.IsLast(asked);
+
+            // Its pane may have been hidden since. It is then a tab in the other, behind what that one shows.
+            if (!pane.IsVisible)
+            {
+                pane = _active;
+                last = false;
+            }
+
+            pane.OpenTab(location, last);
+            if (!last || pane != _active) { return; }
+            ShowPanes();
+            pane.FocusList();
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        {
+            Notify(exception.Message);
+        }
+    }
+
+    // Gives the panes their room back from the preview.
+    private void ShowPanes()
+    {
+        if (!_panes.IsVisible) { TogglePreview(); }
+    }
+
+    private void OpenedImage(string path)
+    {
+        _session.AddRecentImage(path);
+        ShowPlaces();
+    }
+
+    private async Task PickImage()
+    {
+        MediaPane pane = _active;
+        IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Open Image",
+            AllowMultiple = true,
+        });
+
+        foreach (IStorageFile file in files)
+        {
+            if (file.TryGetLocalPath() is { } path)
+            {
+                await OpenAsync(() => MediaLocation.Of(path), path, pane);
+            }
+        }
+    }
+
+    // The places on the left. Drawing the same ones again draws nothing, so this runs each second for the drives.
+    private void ShowPlaces()
+    {
+        List<TreeNode> roots = [];
+        if (!TwoPanes && _active.Location is not SearchLocation) { roots.Add(Folders()); }
+        List<TreeNode> unsaved = [.. ImageEdits.Unsaved.Select(edit => PathNode("unsaved", edit.Name, edit.Path, "save"))];
+        if (unsaved.Count != 0) { roots.Add(Section("unsaved", "Unsaved", unsaved)); }
+        roots.Add(Section("local", "Local", Nodes("local", _local)));
+        if (_libraries.Count != 0) { roots.Add(Section("libraries", "Libraries", Nodes("library", _libraries))); }
+        MachineHost host = _session.Host;
+        List<TreeNode> drives =
+        [
+            .. host.DeviceStates()
+                .Where(device => CanBrowse(device))
+                .Select(device => new TreeNode
+                {
+                    Id = $"drive/{device.Id}",
+                    Label = device.Info.Name,
+                    Description = device.Media is { } media ? Path.GetFileName(media.Label) : null,
+                    Icon = "device-desktop",
+                    RefreshKey = $"{RuntimeHelpers.GetHashCode(host)}",
+                    Command = () => OpenDrive(device.Id)
+                })
+        ];
+
+        if (drives.Count != 0) { roots.Add(Section("machine", host.Name, drives)); }
+        List<TreeNode> recent = [.. _session.RecentImages.Select(path => PathNode("recent", Path.GetFileName(path), path, "save"))];
+        if (recent.Count != 0) { roots.Add(Section("recent", "Recent", recent)); }
+        _places.Show(roots);
+    }
+
+    private List<TreeNode> Nodes(string kind, IReadOnlyList<(string Label, string Path, string Icon)> places) =>
+        [.. places.Select(place => PathNode(kind, place.Label, place.Path, place.Icon))];
+
+    // Looks for the folders, drives and libraries off the window's thread: a network drive that is gone can take
+    // seconds to say so.
+    private async void FindPlaces()
+    {
+        if (_finding) { return; }
+        _finding = true;
+        (_local, _libraries) = await Task.Run(() => (Local(), Libraries()));
+        _finding = false;
+        ShowPlaces();
+    }
+
+    private static List<(string Label, string Path, string Icon)> Libraries()
+    {
+        try
+        {
+            return [.. MediaLibrary.Find(RetrocorePlaces.Current, []).Select(library => (library.Name, library.Root, "library"))];
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        {
+            return [];
+        }
+    }
+
+    private static List<(string Label, string Path, string Icon)> Local()
+    {
+        List<(string Label, string Path, string Icon)> places = [];
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        void Add(string label, string path, string icon = "folder")
+        {
+            if (path.Length != 0 && places.All(place => place.Path != path) && Directory.Exists(path))
+            {
+                places.Add((label, path, icon));
+            }
+
+        }
+
+        Add("Home", home);
+        Add("Desktop", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+        Add("Documents", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+        if (home.Length != 0) { Add("Downloads", Path.Join(home, "Downloads")); }
+        foreach (string drive in Environment.GetLogicalDrives())
+        {
+            // Elsewhere than Windows these are every file system mounted, all under the root.
+            if (OperatingSystem.IsWindows() || drive == "/") { Add(drive, drive, "database"); }
+        }
+
+        return places;
+    }
+
+    // The folders over the active pane's place, down to it, and the folders in it.
+    private TreeNode Folders()
+    {
+        List<MediaItem> inside = [.. (_active.Tab?.Listing?.Items ?? []).Where(item => item.Kind is MediaItemKind.Folder or MediaItemKind.Volume)];
+        IReadOnlyList<TreeNode> children =
+        [
+            .. inside.Select(item => new TreeNode
+            {
+                Id = $"folder/{_active.Location?.Path}/{item.Name}",
+                Label = item.Name,
+                Icon = item.Kind == MediaItemKind.Volume ? "database" : "folder",
+                RefreshKey = RuntimeHelpers.GetHashCode(item).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Command = () =>
+                {
+                    ShowPanes();
+                    _active.Open(item);
+                }
+            })
+        ];
+
+        for (MediaLocation? at = _active.Location; at is not null; at = at.Parent?.Location)
+        {
+            MediaLocation here = at;
+            string label = here.Parent is { } parent ? parent.Name : here.Title;
+            children =
+            [
+                new TreeNode
+                {
+                    Id = $"folder/{here.Path}",
+                    Label = label,
+                    Icon = here == _active.Location ? "folder-opened" : here.Icon,
+                    State = children.Count == 0 ? TreeState.None : TreeState.Expanded,
+                    Children = children,
+                    RefreshKey = RuntimeHelpers.GetHashCode(_active.Location).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Command = () =>
+                    {
+                        ShowPanes();
+                        if (here != _active.Location) { _active.Go(here); }
+                    }
+                }
+
+            ];
+        }
+
+        return Section("folders", "Folders", children);
+    }
+
+    private static TreeNode Section(string id, string label, IReadOnlyList<TreeNode> children) =>
+        new() { Id = id, Label = label, State = TreeState.Expanded, Children = children };
+
+    private TreeNode PathNode(string kind, string label, string path, string icon) => new()
+    {
+        Id = $"{kind}/{path}",
+        Label = label,
+        Icon = icon,
+        Tooltip = Tip.Escape(path),
+        Command = () => OpenPath(path)
+    };
+
+    // Shows the active pane's first selected file, read off the window's thread. Of several asked for in turn, only the
+    // last shows.
+    private async void ShowPreview()
+    {
+        int asked = ++_previews;
+        if (!TwoPanes) { ShowPlaces(); }
+        IReadOnlyList<MediaItem> selected = _active.Selected;
+        if (selected.Count == 0)
+        {
+            Show("", "");
+            return;
+        }
+
+        MediaItem item = selected[0];
+        string title = selected.Count > 1 ? $"{item.Name}, first of {selected.Count:N0} selected" : item.Name;
+        FilePreviewKind? form = _form;
+        try
+        {
+            FilePreview? preview = await Task.Run(() => item.Preview(form));
+            if (asked != _previews) { return; }
+            string text = preview?.Text ?? "";
+            string dialect = preview?.Dialect is { } basic ? $"  ·  {basic}" : "";
+            string size = item.Size is { } length ? $"  ·  {length:N0} bytes" : "";
+            string cut = text.Length > LongestPreview ? "  ·  the start only" : "";
+            Show($"{title}{dialect}{size}{cut}", cut.Length == 0 ? text : text[..LongestPreview]);
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        {
+            if (asked == _previews) { Show(title, exception.Message); }
+        }
+
+        void Show(string title, string text)
+        {
+            _previewTitle.Text = title;
+            _preview.Text = text;
+            _preview.CaretIndex = 0;
+        }
+    }
+
+    private List<IReadOnlyList<TreeAction>> RowMenu()
+    {
+        IReadOnlyList<MediaItem> selected = _active.Selected;
+        List<IReadOnlyList<TreeAction>> menu = [];
+        if (selected is [{ Open: not null } item])
+        {
+            menu.Add([new(Icon: null, "Open", () => _active.Open(item))]);
+        }
+
+        bool files = selected.Count != 0 && selected.All(each => each.File is not null);
+        List<TreeAction> copies = [];
+        if (files || Other.Location is ImageLocation { Number: not null })
+        {
+            copies.Add(new(Icon: null, "Copy to the Other Pane", () => _ = Copy()));
+        }
+
+        if (files) { copies.Add(new(Icon: null, "Copy To…", () => _ = Copy(ask: true))); }
+        ImageLocation? on = IsFiles(_active) ? _active.Location as ImageLocation : null;
+        if (files && on is not null)
+        {
+            copies.Add(new(Icon: null, "Move to the Other Pane", () => _ = Copy(move: true)));
+        }
+
+        if (copies.Count != 0 && selected.Count != 0) { menu.Add(copies); }
+        if (on is not null)
+        {
+            List<TreeAction> changes = [];
+            if (selected is [{ File: not null }])
+            {
+                changes.Add(new(Icon: null, "Rename…", () => _ = Rename()));
+            }
+
+            if (files)
+            {
+                bool locked = selected.All(each => each.Locked);
+                changes.Add(new(Icon: null, locked ? "Unlock" : "Lock", () => _ = SetLocked(!locked)));
+                changes.Add(new(Icon: null, "Delete", () => _ = Delete()));
+            }
+
+            if (on.Volume is IDirectoryVolume)
+            {
+                changes.Add(new(Icon: null, "New Directory…", () => _ = MakeDirectory()));
+            }
+
+            if (changes.Count != 0) { menu.Add(changes); }
+        }
+
+        if (_active.Location is ImageLocation { Image.Path: { } path } && ImageEdits.Find(path) is { } edit)
+        {
+            List<TreeAction> steps = [];
+            if (edit.LastDone is { } done)
+            {
+                steps.Add(new(Icon: null, $"Undo {done.Name}", () => _ = Undo()));
+            }
+
+            if (edit.NextUndone is { } undone)
+            {
+                steps.Add(new(Icon: null, $"Redo {undone.Name}", () => _ = Undo(redo: true)));
+            }
+
+            if (edit.IsChanged)
+            {
+                steps.Add(new(Icon: null, $"Save {edit.Name}", () => _ = Save()));
+            }
+
+            if (steps.Count != 0) { menu.Add(steps); }
+        }
+
+        menu.Add(
+        [
+            new(Icon: null, "New Tab", _active.Duplicate),
+            new(Icon: null, "Read Again", () => _ = _active.ReadAgain()),
+            new(Icon: null, "Select All", _active.SelectAll)
+        ]);
+
+        return menu;
+    }
+
+    // A local folder takes files dragged from an image in the other pane, and an image takes any; either pane opens
+    // images and folders dropped from the system, but for an image's files, which they are copied among.
+    private static bool CanDrop(MediaPane pane, IDataTransfer data) => data.TryGetValue(MediaPane.Dragged) is { } from
+        ? from != pane && (IsFiles(pane) || (pane.Location is LocalLocation && from.Selected.All(item => item.File is not null)))
+        : data.Contains(DataFormat.File);
+
+    private static bool IsFiles(MediaPane pane) => pane.Location is ImageLocation { CanChange: true };
+
+    // Files dragged from an image with Shift are moved.
+    private static bool IsMove(DragEventArgs e) => e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+        && e.DataTransfer.TryGetValue(MediaPane.Dragged)?.Location is ImageLocation { CanChange: true };
+
+    private void Drop(MediaPane pane, IDataTransfer data, bool move)
+    {
+        if (!CanDrop(pane, data)) { return; }
+        if (data.TryGetValue(MediaPane.Dragged) is { } from)
+        {
+            Activate(from);
+            _ = Copy(move: move);
+            return;
+        }
+
+        Activate(pane);
+        string[] paths = [.. (data.TryGetFiles() ?? []).Select(item => item.TryGetLocalPath()).OfType<string>()];
+        if (IsFiles(pane) && pane.Location is ImageLocation on)
+        {
+            _ = CopyIn([], paths, on, source: null);
+            return;
+        }
+
+        foreach (string path in paths) { OpenPath(path); }
+    }
+
+    // The place whose files the active pane's commands change, or null with a word on why there is none.
+    private ImageLocation? OnImage(string what)
+    {
+        if (IsWorking()) { return null; }
+        if (_active.Location is ImageLocation on && on.Number is not null) { return on; }
+        Notify($"{what} on an image here. Open one first.", "info");
+        return null;
+    }
+
+    private async Task SetLocked(bool locked)
+    {
+        if (OnImage($"Files are {(locked ? "locked" : "unlocked")} only") is not { } on) { return; }
+        MediaFile[] files = [.. _active.Selected.Select(item => item.File).OfType<MediaFile>()];
+        await Change(on, $"{(locked ? "Lock" : "Unlock")} {Named(files)}", editor =>
+        {
+            foreach (MediaFile file in files)
+            {
+                editor.Change(volume => volume.SetLocked(file.Path, locked));
+            }
+
+        });
+    }
+
+    private async Task Delete(ImageLocation on, IReadOnlyList<MediaItem> items)
+    {
+        MediaFile[] files = [.. items.Select(item => item.File).OfType<MediaFile>()];
+        if (files.Length == 0) { return; }
+        await ChangeNow(on, $"Delete {Named(files)}", editor => editor.Delete(files, on.Directory));
+    }
+
+    private static string Named(MediaFile[] files) => files is [{ } only] ? only.Name : $"{files.Length:N0} Files";
+
+    // Makes one change to an image, off the window's thread, and shows it. All of it is made, or none.
+    private Task Change(ImageLocation on, string name, Action<VolumeEditor> change) => Work(() => ChangeNow(on, name, change));
+
+    private async Task ChangeNow(ImageLocation on, string name, Action<VolumeEditor> change)
+    {
+        ImageEdit edit = await Task.Run(() =>
+        {
+            ImageEdit edit = ImageEdits.For(on.Image);
+            VolumeEditor editor = new(edit, on.Number ?? 1);
+            change(editor);
+            editor.Commit(name);
+            return edit;
+        });
+
+        await Changed(edit.Path);
+    }
+
+    // Gives whether files are being copied or images changed, with a word on it.
+    private bool IsWorking()
+    {
+        if (_working) { Notify("Files are still being copied, changed or saved. Do this once that is done.", "info"); }
+        return _working;
+    }
+
+    // Does one thing to files at a time, and says why it could not.
+    private async Task Work(Func<Task> work)
+    {
+        if (IsWorking()) { return; }
+        _working = true;
+        try
+        {
+            await work();
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped by its question, with nothing changed.
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        {
+            Notify(exception.Message);
+        }
+        finally
+        {
+            _working = false;
+        }
+    }
+
+    // Shows an image as it is now, wherever it is open.
+    private async Task Changed(string path)
+    {
+        await _left.ImageChanged(path);
+        await _right.ImageChanged(path);
+        ShowPlaces();
+    }
+
+    // Copies files, those of the rows and those at the paths, to a volume's directory, as one change; and when they are
+    // moved, deletes those copied whole from the place they are in, as one with it. All of that is done, or none.
+    private async Task CopyIn(IReadOnlyList<MediaItem> items, IReadOnlyList<string> paths, ImageLocation to, ImageLocation? source) => await Work(async () =>
+    {
+        NameTaken? answer = null;
+        List<ImageEdit> changed = [];
+        VolumeImport import = await Task.Run(() =>
+        {
+            ImageEdit edit = ImageEdits.For(to.Image);
+            ImageEdit? moved = source is null ? null : ImageEdits.For(source.Image);
+            if (moved == edit)
+            {
+                if (source?.Number != to.Number)
+                {
+                    throw new IOException("Files are not moved between the volumes of one image. Copy them, then delete them.");
+                }
+
+                VolumeImport.CheckMove([.. items.Select(item => item.File).OfType<MediaFile>()], source?.Directory ?? "", to.Directory);
+            }
+
+            VolumeEditor editor = new(edit, to.Number ?? 1);
+            VolumeEditor? originals = moved is null ? null : moved == edit ? editor : new(moved, source?.Number ?? 1);
+            VolumeImport import = new(editor, Taken);
+            import.Files([.. items.Select(item => item.LocalPath).OfType<string>(), .. paths], to.Directory);
+            foreach (IGrouping<IMediaVolume?, MediaItem> volume in items.GroupBy(item => item.Volume))
+            {
+                if (volume.Key is { } from)
+                {
+                    import.Files(from, volume.Select(item => item.File).OfType<MediaFile>(), to.Directory);
+                }
+            }
+
+            originals?.Delete(import.Copied, source?.Directory ?? "");
+            string name = $"{(source is null ? "Copy" : "Move")} {(import.Copies == 1 ? "1 File" : $"{import.Copies:N0} Files")}";
+            editor.Commit(name, changed);
+            if (originals != editor) { originals?.Commit(name, changed); }
+            return import;
+        });
+
+        foreach (ImageEdit edit in changed) { await Changed(edit.Path); }
+        if (changed.Count == 0 && import.Problems.Count == 0) { return; }
+        List<string> notes = [.. import.Renamed.Select(each => $"{each.From} is {each.To} there.")];
+        if (import.Untyped != 0)
+        {
+            notes.Add($"{to.Volume?.FileSystem} keeps no types or addresses, so {Count(import.Untyped)} lost theirs.");
+        }
+
+        int kept = source is null ? 0 : items.Count - import.Copied.Count;
+        if (kept != 0)
+        {
+            notes.Add($"{kept:N0} of the {items.Count:N0} selected stayed where they were, skipped or not copied whole.");
+        }
+
+        string verb = source is null || import.Copied.Count == 0 ? "Copied" : "Moved";
+        Say($"{verb} {Count(import.Copies)} to {to.Image.Name}{(changed.Count == 0 ? "" : ", not saved yet")}.", notes, import.Problems);
+
+        NameTaken Taken(string path) => answer ??= Dispatcher.UIThread.InvokeAsync(() => AskTaken(path)).GetAwaiter().GetResult();
+    });
+
+    private static string Count(int files) => $"{files:N0} {(files == 1 ? "file" : "files")}";
+
+    // Writes an image, asking first when its file is another than was read. Gives whether it was written.
+    private async Task<bool> Save(ImageEdit edit)
+    {
+        bool saved = false;
+        await Work(async () =>
+        {
+            (ImageWrite write, string? note) = await Task.Run(() => edit.Save());
+            if (write.Outcome == "conflict")
+            {
+                string? answer = await Dialog.Ask(
+                    _overlay,
+                    write.Revision is null
+                        ? $"{edit.Name} is no longer there. Save it again?"
+                        : $"{edit.Name} changed on disk since it was opened here. Replace it with yours? The one there is kept as its backup.",
+                    [write.Revision is null ? "Save" : "Replace"]).WaitAsync(_closed.Token);
+
+                if (answer is null) { return; }
+                (write, note) = await Task.Run(() => edit.Save(new Overwrite(write.Revision?.Sha256)));
+            }
+
+            saved = write.Outcome == "written";
+            if (!saved)
+            {
+                note = $"{edit.Name} could not be written: it or its folder is read-only, or it changed again.";
+            }
+
+            if (note is not null) { Notify(note, saved ? "info" : "error"); }
+            await Changed(edit.Path);
+        });
+
+        return saved;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_closing || (!_working && ImageEdits.Unsaved.Count == 0)) { return; }
+        e.Cancel = true;
+        if (_overlay.Children.Count != 0) { return; }
+        if (!IsWorking()) { _ = CloseAsync(); }
+    }
+
+    // Asks what to do about the images with changes, and closes the window unless that is to stay.
+    private async Task CloseAsync()
+    {
+        IReadOnlyList<ImageEdit> unsaved = ImageEdits.Unsaved;
+        string names = string.Join(", ", unsaved.Take(5).Select(edit => edit.Name)) + (unsaved.Count > 5 ? "…" : "");
+        string? answer = await Dialog.Ask(_overlay, $"Save the changes to {names}?", ["Save", "Don't Save"]);
+        if (answer is null) { return; }
+        if (answer == "Save")
+        {
+            foreach (ImageEdit edit in unsaved)
+            {
+                if (!await Save(edit)) { return; }
+            }
+
+            if (ImageEdits.Unsaved.Count != 0) { return; }
+        }
+
+        _closing = true;
+        Close();
+    }
+
+    // Copies files, of one volume or of several as a search finds them, off the window's thread, asking there once what
+    // to do about names that are taken. Gives whether every file was copied, with nothing wrong.
+    private async Task<bool> CopyTo(IReadOnlyList<MediaItem> items, string folder)
+    {
+        NameTaken? answer = null;
+        List<VolumeCopy> copies = [];
+        bool stopped = false;
+        try
+        {
+            await Task.Run(() =>
+            {
+                foreach (IGrouping<IMediaVolume?, MediaItem> volume in items.GroupBy(item => item.Volume))
+                {
+                    if (volume.Key is not { } from) { continue; }
+                    VolumeCopy copy = new(from, Taken, copies.LastOrDefault());
+                    copies.Add(copy);
+                    copy.Files(volume.Select(item => item.File).OfType<MediaFile>(), folder);
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            stopped = true;
+        }
+
+        int copied = copies.Sum(copy => copy.Copies.Count);
+        VolumeCopyProblem[] problems = [.. copies.SelectMany(copy => copy.Problems)];
+        string files = Count(copied);
+        string said = stopped ? $"Stopped after copying {files} to {folder}." : $"Copied {files} to {folder}.";
+        Say(said, [], problems);
+        return !stopped && problems.Length == 0 && copies.Sum(copy => copy.Skipped) == 0;
+
+        NameTaken Taken(string path) => answer ??= Dispatcher.UIThread.InvokeAsync(() => AskTaken(path)).GetAwaiter().GetResult();
+    }
+
+    // Says what a copy came to, with the first few notes and problems.
+    private void Say(string said, IReadOnlyList<string> notes, IReadOnlyList<VolumeCopyProblem> problems)
+    {
+        string[] lines = [.. notes, .. problems.Select(problem => $"{problem.Path}{(problem.Copied ? " (copied)" : "")}: {problem.Problem}")];
+        string rest = lines.Length > 5 ? $"\n…and {lines.Length - 5:N0} more." : "";
+        Notify($"{string.Join("\n", [said, .. lines.Take(5)])}{rest}", problems.Count == 0 ? "info" : "warning");
+    }
+
+    // Once the window has closed no one can answer, which stops the copy as Cancel does.
+    private async Task<NameTaken> AskTaken(string path) => await Dialog.Ask(
+        _overlay,
+        $"{Path.GetFileName(path)} is already there. What should happen to files whose names are taken?",
+        ["Keep Both", "Replace", "Skip"]).WaitAsync(_closed.Token) switch
+    {
+        "Keep Both" => NameTaken.KeepBoth,
+        "Replace" => NameTaken.Replace,
+        "Skip" => NameTaken.Skip,
+        _ => throw new OperationCanceledException()
+    };
+
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        // A dialog has its own keys, and so does a box being typed in, but for the window's own.
+        if (_overlay.Children.Count != 0) { return; }
+
+        // What acts on the panes brings them back from under the large preview first.
+        if (e is { KeyModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }
+            or { KeyModifiers: KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift), Key: Key.Tab }
+            or { KeyModifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right or Key.Up })
+        {
+            ShowPanes();
+        }
+
+        bool typing = FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false };
+        bool list = _active.IsKeyboardFocusWithin && !typing;
+        switch (e.Key, e.KeyModifiers)
+        {
+            case (Key.F3, KeyModifiers.None):
+                TogglePreview();
+                break;
+            case (Key.Escape, KeyModifiers.None) when !_panes.IsVisible:
+                TogglePreview();
+                break;
+            case (Key.F5, KeyModifiers.None):
+                _ = Copy();
+                break;
+            case (Key.F6, KeyModifiers.None):
+                _ = Copy(move: true);
+                break;
+            case (Key.F2, KeyModifiers.None):
+                _ = Rename();
+                break;
+            case (Key.F7, KeyModifiers.None):
+                _ = MakeDirectory();
+                break;
+            case (Key.F8, KeyModifiers.None):
+            case (Key.Delete, KeyModifiers.None) when list:
+                _ = Delete();
+                break;
+            case (Key.S, KeyModifiers.Control):
+                _ = Save();
+                break;
+            case (Key.Z, KeyModifiers.Control) when !typing:
+                _ = Undo();
+                break;
+            case (Key.Y, KeyModifiers.Control) when !typing:
+            case (Key.Z, KeyModifiers.Control | KeyModifiers.Shift) when !typing:
+                _ = Undo(redo: true);
+                break;
+            case (Key.F9, KeyModifiers.None) when _panes.IsVisible:
+                ToggleSinglePane();
+                break;
+            case (Key.Tab, KeyModifiers.None) when list && TwoPanes:
+                Activate(Other);
+                _active.FocusList();
+                break;
+            case (Key.O, KeyModifiers.Control):
+                _ = PickImage();
+                break;
+            case (Key.F, KeyModifiers.Control):
+                _active.FocusFilter();
+                break;
+            case (Key.F, KeyModifiers.Control | KeyModifiers.Shift):
+                _search.Focus();
+                _search.SelectAll();
+                break;
+            case (Key.R, KeyModifiers.Control):
+                _ = _active.ReadAgain();
+                break;
+            case (Key.T, KeyModifiers.Control):
+                _active.Duplicate();
+                break;
+            case (Key.W, KeyModifiers.Control):
+                _active.CloseTab();
+                break;
+            case (Key.Tab, KeyModifiers.Control):
+                _active.NextTab(1);
+                break;
+            case (Key.Tab, KeyModifiers.Control | KeyModifiers.Shift):
+                _active.NextTab(-1);
+                break;
+            case (Key.Left, KeyModifiers.Alt) when !typing:
+                _active.Back();
+                break;
+            case (Key.Right, KeyModifiers.Alt) when !typing:
+                _active.Forward();
+                break;
+            case (Key.Up, KeyModifiers.Alt) when !typing:
+                _active.Up();
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+}

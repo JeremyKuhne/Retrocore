@@ -29,7 +29,7 @@ public class MacKeyboardTests
 
     private const double Millisecond = MacintoshMachine.ClocksPerSecond / 1000.0;
 
-    private readonly ClassicMacBus _bus = new(new byte[MacModel.Mac128K.RomSize], MacModel.Mac128K.RamSize);
+    private readonly ClassicMacBus _bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
     private ulong _clock;
 
     private MacKeyboard Keyboard => _bus.Keyboard;
@@ -178,6 +178,9 @@ public class MacKeyboardTests
             0x71, 0x01, 0x81, 0xF1,
             0x71, 0x59, 0xD9, 0xF1,
             0x49, 0xC9);
+
+        // Command with Q.
+        Type("\u0091").Should().Equal(0x6F, 0x19, 0x99, 0xEF);
 
         Keyboard.Press(MacKey.B);
         Type("bc").Should().Equal(0x17, 0x11, 0x91);

@@ -14,6 +14,8 @@
 ; Business BASIC's added statements.
 .scope Statements continued
 
+.if VERSION >= 110
+
 ;; The `OUTREC = n` statement: sets <OutputRecordLength>, `LIST`'s right margin.
 ;; See: <Statements::GetEqualsByte>
 ;; Also: SOUTREC (BB13)
@@ -40,12 +42,20 @@
     jsr CheckEquals
     jmp EvaluateByte
 .endproc
+.endif
 
 ;; The `HPOS = n` statement: moves the cursor to column n, counting from 1, and records it in <TerminalPosition>.
+;;
+;; 1.0 adds n to the column recorded before.
 ;; See: <Statements::MoveToColumn>
 ;; Also: HTAB (BB13)
 .proc HPos
     jsr MoveToColumn
+    .if VERSION = 100
+    txa                                     ; 1.0 adds the column as given, from 1, to the old one
+    clc
+    adc TerminalPosition
+    .endif
     sta TerminalPosition                    ; The column, from 0
     rts
 .endproc
@@ -181,7 +191,8 @@
 ;; It puts the stack pointer back to <StatementStack>, where the failing statement started, so `FOR` and `GOSUB` entries
 ;; stay; keeps <StoppedText>, the failing statement's start, in <ErrorText> and <ErrorTextXByte> for `RESUME`; then sets
 ;; <TextPointer> and <CurrentLine> from <OnErrorText> and goes on at the statement after `ON ERR`, through
-;; <NextStatement::CheckEvents>. <ReportError> has already set <ErrorCode> and <ErrorLine>. The handler stays in force.
+;; <NextStatement::CheckEvents>. <ReportError> has already set <ErrorCode> and <ErrorLine>, though 1.0's `INPUT`
+;; comes here itself, without setting them. The handler stays in force.
 ;; See: <Statements::OnErr>, <Statements::Resume>
 ;; Also: HNDLERR (BB13)
 .proc TrapError
@@ -211,7 +222,8 @@
 
 ;; The `RESUME` statement: runs the statement that failed again, from <ErrorText> in line <ErrorLine>.
 ;;
-;; When no error has been handled (<ErrorTextXByte> zero) it does nothing.
+;; When no error has been handled (<ErrorTextXByte> zero) it does nothing; 1.0 never clears that, so an earlier run's
+;; error counts.
 ;; Errors: ILLEGAL DIRECT outside a program
 ;; See: <TrapError>
 ;; Also: RESUME (BB13)
@@ -510,7 +522,15 @@ KEYBOARD = 11
     lda PendingEvents
     and #$7F
     sta PendingEvents
+    .if VERSION = 100
+    lda #>(NextStatement - 1)               ; RETURN's own RTS goes to NextStatement
+    pha
+    lda #<(NextStatement - 1)
+    pha
+    jsr PushGoSubEntry
+    .else
     jsr PushGoSubEntryHereChecked
+    .endif
     ldx #END_OF_FILE_HANDLERS_SIZE          ; Handler 11, times 3
     bne EndOfFile::GoToHandler              ; Always
 .endproc
@@ -642,7 +662,7 @@ KEYBOARD = 11
 ;; Entry: Done = returns
 ;; Also: MSETTXT (BB13)
 .proc Text
-.if VERSION = 110
+.if VERSION < 123
     Done = Home::Done
 .endif
 
@@ -657,7 +677,7 @@ KEYBOARD = 11
     jsr WriteConsoleCharacter
     inx
     bne NextCode
-.if VERSION = 110
+.if VERSION < 123
     rts
 
     ;; Clears the viewport, for `HOME`, which comes next.
@@ -679,7 +699,7 @@ KEYBOARD = 11
 ;; In: zero = set at the end of the statement
 ;; Also: HOME (BB13)
 .proc Home
-.if VERSION = 110
+.if VERSION < 123
     beq Text::ClearViewport
 
     ;; Returns, for `TEXT` too.
@@ -693,13 +713,18 @@ KEYBOARD = 11
 .endproc
 
 ;; The console codes `TEXT` writes, ending in a zero: 80-column text mode with the cursor off, the text options,
-;; normal video and the whole screen as the viewport, the screen on, and a carriage return.
+;; normal video and the whole screen as the viewport, the screen on, and (but for 1.0) a carriage
+;; return.
 ;; See: <Statements::Text>
 ;; Also: TXTCHRS (BB13)
 TextCodes:
     .byte Console::SET_TEXT_MODE, Console::TEXT_MODE_80_COLUMNS, Console::CURSOR_OFF
     .byte Console::SET_TEXT_OPTIONS, Console::TEXT_OPTIONS
     .byte Console::NORMAL_VIDEO, Console::RESET_VIEWPORT
+.if VERSION = 100
+    .byte CHARACTER_SCREEN_ON, 0
+.else
     .byte CHARACTER_SCREEN_ON, CHARACTER_RETURN, 0
+.endif
 
 .endscope

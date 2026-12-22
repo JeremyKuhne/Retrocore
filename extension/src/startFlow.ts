@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { catalogMachine, defaultValue, dropsDoubleSidedDrive, impliedValue, isLevel1, launchConfiguration, machineById, settingValue, withSetting, type Machine } from "./machines";
+import { catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, impliedValue, isLevel1, launchConfiguration, machineById, settingValue, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -98,7 +98,9 @@ export function runChoices(machine: Machine): RunChoice[] {
                 detail = "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does";
                 break;
             case "atari800":
-                detail = "Plugs it into the left slot in place of BASIC";
+                detail = hasBuiltInAtariBasic(machine.configuration)
+                    ? "Plugs it into the cartridge slot, over the built-in BASIC"
+                    : "Plugs it into the left slot in place of BASIC";
                 break;
             case "ti99-4a":
                 detail = "Plugs it in the cartridge port: a standard, paged or Mini Memory .rpk, or a ROM image of up to 8 KB at >6000";
@@ -276,9 +278,20 @@ export function removesDrives(setup: Setup, option: string, value: string | numb
     return setup.kind === "disk" && driveOptions.has(option) && value === false;
 }
 
-/** Whether a change would put Atari BASIC in the left slot, which the configuration's cartridge holds. */
-export function crowdsCartridge(configuration: Record<string, unknown>, option: string, value: string | number | boolean): boolean {
-    return option === "basicCartridge" && value !== "none" && typeof configuration.cartridge === "string";
+/**
+ * Why a configuration keeps Atari BASIC out, if a change would put it in: its cartridge holds the left slot, or covers an
+ * XL's or XE's built-in BASIC.
+ */
+export function atariBasicRefusal(
+    name: string,
+    configuration: Record<string, unknown>,
+    option: string,
+    value: string | number | boolean
+): string | undefined {
+    if (option !== "basicCartridge" || value === "none" || typeof configuration.cartridge !== "string") return undefined;
+    return hasBuiltInAtariBasic(configuration)
+        ? `${name} starts with a cartridge, which covers the built-in BASIC.`
+        : `${name} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
 }
 
 /**
@@ -288,7 +301,8 @@ export function crowdsCartridge(configuration: Record<string, unknown>, option: 
  */
 export function refusal(machine: Machine, setup: Setup, option: string, value: string | number | boolean): string | undefined {
     const choice = machine.choices.find(candidate => candidate.option === option);
-    if (crowdsCartridge(setupConfiguration(setup), option, value)) return `${machine.label} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
+    const basicOut = atariBasicRefusal(machine.label, setupConfiguration(setup), option, value);
+    if (basicOut !== undefined) return basicOut;
     if (removesDrives(setup, option, value)) return `${machine.label} starts from a disk, so it keeps its ${choice?.label.toLowerCase() ?? option}.`;
     if (dropsDoubleSidedDrive(setupConfiguration(setup), option, value)) return `${machine.label} starts with a double-sided disk, so it keeps its 1571.`;
     if (choice === undefined || option !== "rom" || (setup.kind !== "disk" && setup.kind !== "basic")) return undefined;
@@ -308,8 +322,11 @@ function chosenOptions(machine: Machine, configuration: Record<string, unknown>)
         const option = choice.option === "rom" ? "revision" : choice.option;
         const value = configuration[option];
         if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") continue;
-        // A setup's default is the choice's, except the Model I's memory and Expansion Interface, which follow its ROM.
-        const standard = machine.configuration.machine === "trs80-model1" ? impliedValue(choice, configuration) : choice.default;
+        // A setup's default is the choice's, except the Model I's memory and Expansion Interface, which follow its ROM,
+        // and an Atari's BASIC, which an XL's or XE's executable leaves off.
+        const follows = machine.configuration.machine === "trs80-model1"
+            || (choice.option === "basicCartridge" && typeof configuration.executable === "string");
+        const standard = follows ? impliedValue(choice, configuration) : choice.default;
         if (choice.option === "rom" || value !== standard) options[option] = value;
     }
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
@@ -393,6 +410,10 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
     const implied = controller !== undefined ? controller.default === false : trs80;
     if (implied && disks.length !== 0 && configuration.diskController === undefined) options.diskController = true;
+
+    // A Macintosh's second disk brings its external drive likewise; the setup's run is the first disk alone.
+    const external = machine.choices.find(choice => choice.option === "externalDrive");
+    if (external !== undefined && settingValue(external, configuration) === true) options.externalDrive = true;
 
     const source = text("source");
     if (source !== undefined) {

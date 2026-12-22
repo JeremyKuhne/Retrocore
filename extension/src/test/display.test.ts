@@ -5,7 +5,7 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import { Script, createContext } from "node:vm";
-import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "../display";
+import { panelJoystick, panelKeyCode, panelMatrixKey, panelPen, webviewHtml } from "../display";
 
 function panelScript(focusOnLoad = true): string {
     const html = webviewHtml("NONCE", focusOnLoad);
@@ -70,6 +70,9 @@ class Element {
     height = 0;
     clientWidth = 0;
     clientHeight = 0;
+    getBoundingClientRect(): { left: number; top: number; width: number; height: number } {
+        return { left: 0, top: 0, width: this.clientWidth, height: this.clientHeight };
+    }
     offsetHeight = 0;
     constructor(readonly dataset: Record<string, string> = {}) {}
     addEventListener(type: string, listener: Listener): void { this.listeners.set(type, [...this.listeners.get(type) ?? [], listener]); }
@@ -96,7 +99,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "ti99-joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -217,6 +220,25 @@ test("on the Lisa, a click locks the pointer and the mouse moves the Lisa's mous
     assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }]);
     screen.dispatch("mousedown", { button: 0 });
     assert.deepEqual(posted.splice(0), [{ mouse: { pressed: true } }]);
+});
+
+test("on the Macintosh, the mouse moves in dots, and Ctrl with a letter is Command with it", () => {
+    const { posted, screen, window, frames, byId } = loadPanel();
+    screen.clientWidth = 1024;
+    screen.clientHeight = 684;
+    window.dispatch("message", { data: {
+        machine: "mac512k", rows: [], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    assert.match((byId.get("mouseState") as Element).textContent, /^Macintosh mouse · click the screen to capture/);
+    screen.dispatch("mousedown", { button: 0 });
+    posted.splice(0);
+    screen.dispatch("mousemove", { movementX: 7, movementY: -4 });
+    frames.splice(0).forEach(callback => callback());
+    assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }]);
+    screen.dispatch("keydown", { key: "q", code: "KeyQ", ctrlKey: true });
+    screen.dispatch("keydown", { key: "[", code: "BracketLeft", ctrlKey: true });
+    assert.deepEqual(posted.splice(0), [{ code: 0x91 }], "Command-Q, and nothing for a symbol");
 });
 
 test("on the Alto, the mouse moves in its display's points and its three buttons are the left, middle and right", () => {
@@ -643,7 +665,7 @@ test("the PET's key bar has Stop and Clr, the shifted HOME", () => {
     assert.match(bar, /data-code="3"[^>]*>Stop</);
     assert.match(bar, /data-code="147"[^>]*>Clr</);
     assert.match(bar, /id="pet-reset"[^>]*>Reset</);
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 lisa colecovision adam ti99-4a"/, "the machines with sound, the Lisa among them, have the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k colecovision adam ti99-4a"/, "the machines with sound, the Lisa among them, have the Sound button");
 });
 
 test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, HOME, the Commodore key and f1-f8", () => {
@@ -658,6 +680,71 @@ test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, H
     const keys = [...bar.matchAll(/data-code="(\d+)"[^>]*>f(\d)</g)].map(match => [Number(match[2]), Number(match[1])]);
     assert.deepEqual(keys.sort((a, b) => a[0] - b[0]).map(key => key[1]), [133, 137, 134, 138, 135, 139, 136, 140], "f1-f8 in PETSCII");
     assert.match(bar, /id="vic20-reset"[^>]*>Reset</);
+});
+
+test("only the Atari XL and XE have a HELP key, and the 1200XL function keys", () => {
+    const { byId, window } = loadPanel();
+    const hidden = (model: string, id = "atari-help"): boolean => {
+        window.dispatch("message", { data: {
+            machine: "atari800", model, rows: [""], cycles: 1, running: true,
+            video: { width: 1, height: 1, pixelFormat: "rgba", pixels: "AAAAAA==" }
+        } });
+        return (byId.get(id) as Element).hidden;
+    };
+    assert.deepEqual(["Atari 800", "Atari 600XL", "Atari 130XE", "Atari 1200XL", "Atari 400"].map(model => hidden(model)), [true, false, false, false, true]);
+    assert.deepEqual(["Atari 800", "Atari 1200XL", "Atari 800XL"].map(model => hidden(model, "atari-functions")), [true, false, true]);
+});
+
+test("the Atari's numeric keypad is a joystick, from port 1, and with a light pen the pointer is the pen", () => {
+    const { posted, screen, byId, window, frames } = loadPanel();
+    const frame = (lightPen: boolean): void => window.dispatch("message", { data: {
+        machine: "atari800", model: "Atari 800", rows: [""], cycles: 1, running: true, lightPen,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: "AAAAAA==" }
+    } });
+    frame(false);
+    posted.splice(0);
+    const joystick = byId.get("atari-joystick") as Element;
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 1");
+    screen.dispatch("keydown", { key: "4", code: "Numpad4" });
+    screen.dispatch("keyup", { key: "4", code: "Numpad4" });
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 2");
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: off");
+    assert.deepEqual(posted.splice(0), [
+        { joystick: { port: 1, left: true } }, { joystick: { port: 1 } }, { joystick: { port: 1 } }, { joystick: { port: 2 } }
+    ]);
+
+    screen.clientWidth = 400;
+    screen.clientHeight = 200;
+    const flush = (): void => { for (const callback of frames.splice(0)) callback(); };
+    flush();
+    posted.splice(0);
+    screen.dispatch("mousemove", { clientX: 100, clientY: 100 });
+    flush();
+    assert.deepEqual(posted.splice(0), [], "joysticks leave the pointer alone");
+    frame(true);
+    flush();
+    posted.splice(0);
+    screen.dispatch("mousemove", { clientX: 50, clientY: 50 });
+    screen.dispatch("mousemove", { clientX: 100, clientY: 100 });
+    assert.deepEqual(posted, [], "at most once a frame");
+    flush();
+    screen.dispatch("mousedown", { button: 0, clientX: 200, clientY: 100 });
+    window.dispatch("mouseup", { button: 0 });
+    screen.dispatch("mousemove", { clientX: 390, clientY: 100 });
+    screen.dispatch("mouseleave");
+    flush();
+    assert.deepEqual(posted.splice(0), [
+        { pen: { x: 0.25, y: 0.5 } }, { pen: { x: 0.5, y: 0.5, pressed: true } }, { pen: { pressed: false } }, { pen: { lifted: true } }
+    ], "a movement still waiting as the pointer leaves is dropped");
+
+    // The extension passes on only a place in the picture, that the pen is lifted, and its button.
+    assert.deepEqual(panelPen({ pen: { x: 0.5, y: 1, pressed: true, other: 1 } }), { x: 0.5, y: 1, pressed: true });
+    assert.deepEqual(panelPen({ pen: { lifted: true, x: 0, y: 0 } }), { lifted: true });
+    assert.equal(panelPen({ pen: { x: 2, y: 0 } }), undefined);
+    assert.equal(panelPen({ code: 3 }), undefined);
 });
 
 test("the 64's key bar has the VIC-20's keys, Joystick and Freeze", () => {
@@ -1138,17 +1225,17 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
         { code: 13 }, { code: 27 }, { code: 126 }, { code: 127 }, { code: 125 }, { code: 28 }, { code: 29 }, { code: 30 },
         { code: 31 }, { code: 243 }, { code: 97 }, { command: "reset" }
     ]);
-    assert.match((byId.get("hint") as Element).textContent, /Pause: BREAK · Ctrl\+F12: Power cycle/);
+    assert.match((byId.get("hint") as Element).textContent, /Pause: BREAK · Numpad: joystick · Ctrl\+F12: Power cycle/);
     assert.equal((byId.get("disk") as Element).textContent, "D1: cylinder 3 · selected", "the Atari's drives are D1: to D4:");
     assert.deepEqual(JSON.parse(JSON.stringify(sharpSize("atari800", 1600, 1000, 1))), { width: 1504, height: 960, scale: 2 },
         "376 dots by 240 lines, each two by two at 1x");
 
     const html = webviewHtml("NONCE");
     const bar = html.slice(html.indexOf('<span class="keys" data-machine="atari800">'));
-    for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"]] as const) {
+    for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"], [245, "Help"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 lisa colecovision adam ti99-4a"/, "the Atari has the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k colecovision adam ti99-4a"/, "the Atari has the Sound button");
 });
 
 test("the Adam's keys that type nothing are 128 plus their place in its matrix, and its smart keys are buttons", () => {
@@ -1174,18 +1261,34 @@ test("the Adam's keys that type nothing are 128 plus their place in its matrix, 
     }
 });
 
-test("the TI-99/4A types Enter and its characters, and its key bar power cycles it", () => {
+test("the TI-99/4A types its characters and FCTN keys, and its key bar has the rest and power cycles it", () => {
     const { posted, screen, byId, window } = loadPanel();
     window.dispatch("message", { data: {
         machine: "ti99-4a", rows: [""], cycles: 1, running: true,
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
     } });
     posted.splice(0);
-    for (const key of ["Enter", "a", "A"]) {
+    for (const key of ["Enter", "a", "A", "Escape", "Delete", "Insert", "Tab", "Backspace", "ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home"]) {
         screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: key === "A" });
     }
-    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code), [13, 97, 65]);
-    assert.match((byId.get("hint") as Element).textContent, /FCTN editing keys not yet/);
+    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code),
+        [13, 97, 65, 130, 131, 132, 129, 136, 136, 137, 138, 139, 142]);
+    assert.match((byId.get("hint") as Element).textContent, /Esc: CLEAR/);
+
+    // The Joystick button makes the numeric keypad joystick 1, then 2, then types with it again.
+    const joystick = byId.get("ti99-joystick") as Element;
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 1");
+    screen.dispatch("keydown", { key: "9", code: "Numpad9" });
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 2");
+    screen.dispatch("keydown", { key: "0", code: "Numpad0" });
+    joystick.dispatch("click");
+    screen.dispatch("keydown", { key: "9", code: "Numpad9" });
+    assert.deepEqual(posted.splice(0), [
+        { joystick: { port: 1, up: true, right: true } }, { joystick: { port: 1 } },
+        { joystick: { port: 2, fire: true } }, { joystick: { port: 2 } }, { code: 57 }
+    ]);
     byId.get("ti99-reset")?.dispatch("click", { shiftKey: false });
     assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
 });

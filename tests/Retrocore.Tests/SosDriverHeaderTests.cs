@@ -106,22 +106,22 @@ public sealed class SosDriverHeaderTests
     }
 
     /// <summary>
-    ///  Each of Apple's drivers the build makes from the SDK's source has the code SosDriverSourceTests pins: the code
+    ///  Each driver the build makes from the SDK's source has the code SosDriverSourceTests pins: the code
     ///  after its comment record, to the last byte its source emits, padded to a word as Apple's SOS.DRIVER files
     ///  hold it.
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
-    /// <param name="define">A symbol to set for a build other than the default, or empty.</param>
+    /// <param name="version">The release to build, or 0 for the source's default.</param>
     /// <param name="disk">Unused.</param>
     /// <param name="device">The driver's first device.</param>
     /// <param name="hash">The SHA-256 of the driver's code.</param>
     /// <param name="length">The driver's code length.</param>
     [TestMethod]
-    [DynamicData(nameof(AppleBuilds))]
-    public void BuiltDriverMatchesItsDigest(string folder, string define, string disk, string device, string hash, int length)
+    [DynamicData(nameof(SosDriverSourceTests.Builds), typeof(SosDriverSourceTests))]
+    public void BuiltDriverMatchesItsDigest(string folder, int version, string disk, string device, string hash, int length)
     {
         _ = disk;
-        SosDriver driver = Apple3SdkModules.BuildSosDriver(SosBootDiskTests.SdkDirectory, folder, define);
+        SosDriver driver = Apple3SdkModules.BuildSosDriver(SosBootDiskTests.SdkDirectory, folder, version);
         driver.Name.Should().Be(device);
         driver.Code.Should().HaveCount(length);
         Convert.ToHexString(SHA256.HashData(driver.Code)).Should().Be(hash);
@@ -129,27 +129,21 @@ public sealed class SosDriverHeaderTests
     }
 
     /// <summary>
-    ///  Gets SosDriverSourceTests' builds of Apple's drivers, without Titan's RAM disk driver, which comes from a
-    ///  driver code file rather than a SOS.DRIVER, so its length is not one the build pads.
-    /// </summary>
-    public static IEnumerable<object[]> AppleBuilds => SosDriverSourceTests.Builds.Where(build => (string)build[0] != "TitanRam");
-
-    /// <summary>
-    ///  With Apple's disks, each Apple driver build has the code, relocations and comment of the disk's driver.
+    ///  With the disks, each driver build has the code, relocations and comment of the disk's driver.
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
-    /// <param name="define">A symbol to set for a build other than the default, or empty.</param>
-    /// <param name="disk">The disk whose SOS.DRIVER has this build.</param>
+    /// <param name="version">The release to build, or 0 for the source's default.</param>
+    /// <param name="disk">The disk that has this build.</param>
     /// <param name="device">The driver's first device.</param>
     /// <param name="hash">Unused.</param>
     /// <param name="length">Unused.</param>
     [TestMethod]
-    [DynamicData(nameof(AppleBuilds))]
-    public void BuiltDriverMatchesTheDisk(string folder, string define, string disk, string device, string hash, int length)
+    [DynamicData(nameof(SosDriverSourceTests.Builds), typeof(SosDriverSourceTests))]
+    public void BuiltDriverMatchesTheDisk(string folder, int version, string disk, string device, string hash, int length)
     {
         _ = (hash, length);
-        SosDriver expected = SosDriverFile.Read(SosVolumeTests.Volume(disk).ReadFile("SOS.DRIVER")).Drivers.Single(driver => driver.Name == device);
-        SosDriver actual = Apple3SdkModules.BuildSosDriver(SosBootDiskTests.SdkDirectory, folder, define);
+        SosDriver expected = SosDriverSourceTests.Shipped(disk, device);
+        SosDriver actual = Apple3SdkModules.BuildSosDriver(SosBootDiskTests.SdkDirectory, folder, version);
         actual.Code.Should().Equal(expected.Code);
         actual.Relocations.Should().Equal(expected.Relocations);
         actual.Comment.Should().Be(expected.Comment);

@@ -104,6 +104,12 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(savedLisa, { ...lisa, profile: "B.dc42" }), undefined, "a different ProFile image starts afresh");
     assert.equal(restorable(savedLisa, { ...lisa, floppyDrive: "800K" }), undefined, "a different Lisa floppy starts afresh");
 
+    // A Macintosh's saved machine belongs to the drives it was saved with.
+    const mac = { machine: "mac128k", externalDrive: true };
+    const savedMac = { fingerprint: fingerprint(mac), configuration: { media: { disk2: { path: "A.dc42" } } } };
+    assert.deepEqual(restorable(savedMac, mac), savedMac.configuration);
+    assert.equal(restorable(savedMac, { ...mac, externalDrive: false }), undefined, "without the external drive it starts afresh");
+
     // A 64's saved machine belongs to the cartridge it was saved with.
     const c64 = { machine: "c64", cartridge: "a.crt" };
     const saved64 = { fingerprint: fingerprint(c64), configuration: { cards: { "8": "1541" } } };
@@ -143,6 +149,18 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(plain, { ...atari, rightCartridge: "right.rom" }), undefined,
         "a right cartridge starts it afresh");
     assert.equal(restorable(plain, { ...atari, basicCartridge: "none" }), undefined, "so does taking BASIC out");
+
+    // An XL's and XE's default is the BASIC it was sold with, or none with an executable.
+    const xl = { machine: "atari800", model: "atari800xl" };
+    assert.equal(fingerprint({ ...xl, basicCartridge: "b" }), fingerprint(xl));
+    assert.notEqual(fingerprint({ ...xl, basicCartridge: "c" }), fingerprint(xl));
+    const xe = { machine: "atari800", model: "atari130xe" };
+    assert.equal(fingerprint({ ...xe, basicCartridge: "c" }), fingerprint(xe));
+    const xl1200 = { machine: "atari800", model: "atari1200xl", executable: "a.xex" };
+    assert.equal(fingerprint({ ...xl1200, basicCartridge: "c" }), fingerprint(xl1200), "the 1200XL's BASIC is a cartridge");
+    const program = { ...xe, executable: "a.xex" };
+    assert.equal(fingerprint({ ...program, basicCartridge: "none" }), fingerprint(program));
+    assert.notEqual(fingerprint({ ...program, basicCartridge: "c" }), fingerprint(program));
 });
 
 test("the Model 100 and Tandy 102 restore saved media only for the same TPDD selection", () => {

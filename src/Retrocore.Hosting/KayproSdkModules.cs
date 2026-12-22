@@ -3,20 +3,17 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Machines.Kaypro;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the Kaypro II's ROMs, each byte-identical to the chips: the 81-149C monitor ROM and
-///  the 81-146A character generator; and for MBASIC 5.21, byte-identical to MBASIC.COM.
+///  The SDK's native sources for the Kaypro II's and Kaypro 4's ROMs, each byte-identical to the chips: the 81-149C and
+///  81-232 monitor ROMs and the 81-146A character generator; for MBASIC 5.21, byte-identical to MBASIC.COM; and for CP/M 2.2, byte-identical to
+///  the system on Kaypro's disk.
 /// </summary>
 internal static class KayproSdkModules
 {
-    /// <summary>
-    ///  Gets the size of the monitor ROM.
-    /// </summary>
-    internal const int MonitorSize = 0x800;
-
     /// <summary>
     ///  Gets the size of the character generator.
     /// </summary>
@@ -48,6 +45,11 @@ internal static class KayproSdkModules
     internal const int MbasicSize = 0x5F00;
 
     /// <summary>
+    ///  Gets the folder of CP/M's sources.
+    /// </summary>
+    internal const string CpmFolder = "Cpm";
+
+    /// <summary>
     ///  Gets the SDK's Kaypro ROM source directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Kaypro");
@@ -67,9 +69,13 @@ internal static class KayproSdkModules
     ///  Assembles the monitor ROM.
     /// </summary>
     /// <param name="path">The <c>Kaypro2.asm</c> source.</param>
-    /// <returns>The 2K assembly, byte-identical to the 81-149C ROM.</returns>
+    /// <param name="model">The model, given to the source as <c>MODEL</c>: 2 or 4.</param>
+    /// <returns>The assembly, byte-identical to the Kaypro II's 2K 81-149C or the Kaypro 4's 4K 81-232.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleMonitor(string path) => Assemble(path, MonitorSize);
+    internal static AssemblyResult AssembleMonitor(string path, KayproModel model = KayproModel.KayproII) => Assemble(
+        path,
+        KayproRoms.MonitorSizeOf(model),
+        symbols: new Dictionary<string, long> { ["MODEL"] = model == KayproModel.Kaypro4 ? 4 : 2 });
 
     /// <summary>
     ///  Assembles the character generator.
@@ -87,10 +93,40 @@ internal static class KayproSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleMbasic(string path) => Assemble(path, MbasicSize, MbasicOrigin);
 
-    private static AssemblyResult Assemble(string path, int size, int origin = 0)
+    /// <summary>
+    ///  Assembles a part of the Kaypro II's CP/M 2.2.
+    /// </summary>
+    /// <param name="part">The part.</param>
+    /// <param name="folder">The <see cref="CpmFolder"/> folder.</param>
+    /// <returns>The assembly, byte-identical to the part of the system on Kaypro's disk, where it runs.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleCpm(KayproCpmPart part, string folder)
+    {
+        (string file, int origin, int size) = part switch
+        {
+            KayproCpmPart.BootRecord => ("KayproBootRecord.asm", 0xFA00, 0x0080),
+            KayproCpmPart.CommandProcessor => ("Ccp.asm", 0xE400, 0x0800),
+            KayproCpmPart.Bdos => ("Bdos.asm", 0xEC00, 0x0E00),
+            KayproCpmPart.Bios => ("KayproBios.asm", 0xFA00, 0x0200),
+            _ => throw new ArgumentOutOfRangeException(nameof(part), part, "Unknown part of the Kaypro II's CP/M.")
+        };
+
+        return Assemble(Path.Join(folder, file), size, origin);
+    }
+
+    private static AssemblyResult Assemble(
+        string path,
+        int size,
+        int origin = 0,
+        IReadOnlyDictionary<string, long>? symbols = null)
     {
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new("Z80", origin, size) { SourceResolver = new FileAssemblySourceResolver() };
+        AssemblyOptions options = new("Z80", origin, size)
+        {
+            SourceResolver = new FileAssemblySourceResolver(),
+            PredefinedSymbols = symbols ?? new Dictionary<string, long>()
+        };
+
         AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
         return result.Success
             ? result

@@ -50,6 +50,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     private string? _cartridgeRamPath;
     private byte[]? _savedCartridgeRam;
     private readonly byte[] _pixels;
+    private readonly Ti99ScreenText _text;
     private string _screen = DebugScreens.Color;
 
     /// <summary>
@@ -62,6 +63,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         _machine = machine;
         Stepper = new(machine);
         _pixels = new byte[machine.Video.Width * machine.Video.Height * 4];
+        _text = new(machine.Console.Bus.Groms[0].Contents);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
@@ -69,7 +71,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
                 return new JsonObject { ["mode"] = SoundMode };
-            }
+            },
+            ["retro/joystick"] = Joystick
         };
     }
 
@@ -278,8 +281,19 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The sources of the console's ROM and of the RS232 card's, for each ROM that is the one its source assembles
+    ///   to.
+    ///  </para>
+    /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom);
+        if (_machine.ExpansionBox?.Cards.OfType<Ti99Rs232Card>().FirstOrDefault() is { } card)
+        {
+            Ti99SdkModules.AddRs232(debug, directory, card.DsrRom.Span);
+        }
     }
 
     /// <inheritdoc/>
@@ -440,7 +454,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Sound",
             SoundMode == "off" ? "off" : "SN76489",
             "Three tones and a noise channel; the launch's sound option: speaker or off."),
-        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT or FCTN as needed."),
+        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT, FCTN or CTRL as needed."),
         new(
             "cartridgeRam",
             "Cartridge RAM file",
@@ -460,7 +474,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "RS232",
             Rs232Text(),
             "The RS232 card in the expansion box, from the launch's rs232Card option, with MAME's ti99_rs232 DSR ROM "
-                + "in romDirectory or its ti99_rs232 or ti99_4a folder: two TMS 9902 serial ports whose characters go "
+                + "in romDirectory or its ti99_rs232 or ti99_4a folder, or else the SDK's build of it: two TMS 9902 serial ports whose characters go "
                 + "to the file Record names, and a parallel port.",
             [.. _machine.Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device.Id)]),
         new(
@@ -470,7 +484,13 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "The Speech Synthesizer on the console's I/O port, from the launch's speech option, with MAME's "
                 + "ti99_speech speech ROMs in romDirectory or its ti99_speech or ti99_4a folder: a TMS 5220 and two "
                 + "TMS 6100s, with the expansion box, if any, behind it.",
-            [])
+            []),
+        new(
+            "joysticks",
+            "Joysticks",
+            JoysticksText(),
+            "The first game controller is joystick 1 and the second joystick 2, unless the launch's controllers "
+                + "option is false. The display's keys can move them too.")
     ];
 
     // The RS232 row: none without the card, else its serial ports by name.
@@ -485,6 +505,26 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         return string.Join(
             ", ",
             controller.Drives.Select(drive => $"{drive.Info.Name}: {Path.GetFileName(drive.Media?.Label) ?? "empty"}"));
+    }
+
+    /// <inheritdoc/>
+    public override DebugTextSurface? ReadTextSurface(string surface)
+    {
+        if (surface is not ("visibleText" or "textMemory")) { return null; }
+
+        Tms9918 video = _machine.Console.Bus.Video;
+        if (_text.Rows(video) is not { } rows) { return null; }
+
+        bool enabled = (video.Registers[1] & 0x40) != 0;
+        return new(
+            DebugMachines.Ti99,
+            ContractModel,
+            enabled ? "text" : "blank",
+            rows[0].Length,
+            rows.Length,
+            0,
+            enabled || surface == "textMemory" ? rows : [],
+            "consolePatterns");
     }
 
     /// <inheritdoc/>

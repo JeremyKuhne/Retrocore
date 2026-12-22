@@ -214,6 +214,7 @@ public class SdkDocumentationTests
         ["iie"] = "Retrocore.Machines.Apple2",
         ["portable"] = "Retrocore.Machines.Apple2",
         ["portable-6809"] = "Retrocore.Machines.Coco",
+        ["portable-tms9900"] = "Retrocore.Machines.Ti99",
         ["portable-z80"] = "Retrocore.Machines.Trs80",
         ["project"] = "Retrocore.Machines.Apple2",
         ["softcard"] = "Retrocore.Machines.Apple2",
@@ -226,6 +227,7 @@ public class SdkDocumentationTests
     {
         ["6502"] = "Retrocore.Machines.Apple2",
         ["6809"] = "Retrocore.Machines.Coco",
+        ["tms9900"] = "Retrocore.Machines.Ti99",
         ["z80"] = "Retrocore.Machines.Trs80"
     };
 
@@ -438,7 +440,20 @@ public class SdkDocumentationTests
         string folder = Path.Join(s_inputs, "Kaypro");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
         string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
-        names.Should().Contain(["Kaypro2.asm", "Kaypro2CharacterGenerator.asm", "Mbasic.asm"]);
+        names.Should().Contain(["Kaypro2.asm", "Kaypro2CharacterGenerator.asm", "Mbasic.asm", "KayproBootRecord.asm", "Ccp.asm", "Bdos.asm", "KayproBios.asm"]);
+        List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
+        problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
+    ///  The TI-99/4A's console ROM source passes the lint as the editor runs it.
+    /// </summary>
+    [TestMethod]
+    public void Ti99DocumentationIsCleanInTheEditor()
+    {
+        string folder = Path.Join(s_inputs, "Ti99");
+        List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().Contain(["Ti99Console.asm", "Ti99Rs232.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }

@@ -22,6 +22,11 @@ public sealed partial class WesternDigitalFloppyDiskController
         public bool ExternalIndex;
 
         /// <summary>
+        ///  The track 0 line a board with its sensor outside supplies.
+        /// </summary>
+        public bool TrackZeroLine;
+
+        /// <summary>
         ///  Whether the machine holds the motor on.
         /// </summary>
         public bool MotorHeld;

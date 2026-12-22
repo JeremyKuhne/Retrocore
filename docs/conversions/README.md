@@ -20,9 +20,11 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | Programmer's Aid #1 (`Roms/ProgrammersAid/`) | Converted | [ProgrammersAid.md](ProgrammersAid.md) |
 | The 3.5 disk controller (`Roms/Disk35/`, Apple's EPROM, and the emulator's `Roms/Disk35.rom.asm`) | Converted | [Disk35.md](Disk35.md) |
 | Apple III Business BASIC (`src/Retrocore.Machines.Apple3/Roms/BusinessBasic/`), as its own source (the shared Microsoft modules not used yet) | Converted | [BusinessBasic.md](BusinessBasic.md) |
+| CP/M 2.2 for the Kaypro II: the CCP, the BDOS, Kaypro's BIOS and the boot record (`src/Retrocore.Machines.Kaypro/Roms/Cpm/`) | Written in the style | [Cpm.md](Cpm.md) |
 | MBASIC 5.21 for CP/M (`src/Retrocore.Machines.Kaypro/Roms/Mbasic/`), with Microsoft's names and where each came from | Converted | [Mbasic.md](Mbasic.md) |
 | The TRS-80 Model 100's and Tandy 102's ROM (`src/Retrocore.Machines.Trs80Model100/Roms/`), named in part | Named in part, not converted | [Model100.md](Model100.md) |
 | Apple Pascal 1.1's interpreter, SYSTEM.APPLE (`src/Retrocore.Pascal/Sdk/Interpreter/1.1/`) | Converted | [PascalInterpreter.md](PascalInterpreter.md), [renames](PascalInterpreterRenames.md) |
+| Apple III Pascal 1.0's, 1.1's and 1.2's interpreter, SOS.INTERP, and the SOS 1.0, 1.1 and 1.3 System Utilities' (`src/Retrocore.Pascal/Sdk/Interpreter/apple3/`) | Written in the style | [Apple3PascalInterpreter.md](Apple3PascalInterpreter.md) |
 | Apple Pascal 1.3's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.3/`) | Converted | [PascalCompiler13.md](PascalCompiler13.md), [renames](PascalCompiler13Renames.md) |
 | Apple Pascal 1.2's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.2/`) | Converted | [PascalCompiler12.md](PascalCompiler12.md), [renames](PascalCompiler12Renames.md) |
 | Apple Pascal 1.1's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.1/`) | Converted | [PascalCompiler11.md](PascalCompiler11.md), [renames](PascalCompiler11Renames.md) |
@@ -38,6 +40,8 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The 2040's DOS 1.2 (`src/Retrocore.Machines.Commodore/Roms/Ieee488/Dos2040*.asm`) | Converted | [Dos2040.md](Dos2040.md) |
 | The Color Computer's Deluxe RS-232 Program Pak's terminal ROM (`src/Retrocore.Machines.Coco/Roms/Rs232Pak*.asm`) | Converted | [Rs232Pak.md](Rs232Pak.md) |
 | The Lisa 2's boot ROM, revision H (`src/Retrocore.Machines.Lisa/Roms/BootRom*.asm`) | Converted | [LisaBootRom.md](LisaBootRom.md) |
+| The TI-99/4A's console ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Console.asm`) | Written in the style | [Ti99Console.md](Ti99Console.md) |
+| The TI-99/4A's RS232 card's ROM (`src/Retrocore.Machines.Ti99/Roms/Ti99Rs232.asm`) | Written in the style | [Ti99Rs232.md](Ti99Rs232.md) |
 | OS7, the ColecoVision's and the Adam's ROM (`src/Retrocore.Machines.Coleco/Roms/Os7.asm`), with Coleco's names | Named, not converted | [Os7.md](Os7.md) |
 | EOS 6, the Adam's operating system (`src/Retrocore.Machines.Coleco/Roms/Eos.asm`), with Coleco's names | Named, not converted | [Eos.md](Eos.md) |
 | SmartWriter revision 57, the Adam's word processor (`src/Retrocore.Machines.Coleco/Roms/SmartWriter.asm`), with the SDK's names | Named, not converted | [SmartWriter.md](SmartWriter.md) |

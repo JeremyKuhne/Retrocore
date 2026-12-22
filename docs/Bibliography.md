@@ -24,10 +24,15 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | ADAMTRM | ADAM Technical Reference Manual, preliminary release | 1984 | Coleco Industries | <https://archive.org/details/coleco-adam-technical-reference-manual> |
 | SBM | ADAM SmartBASIC Manual, revised edition | 1983 | Coleco Industries | <https://archive.org/details/coleco-adam-smart-basic-manual> |
 | TIEA81 | TI-99/4A Editor/Assembler manual | 1981 | Texas Instruments | <https://archive.org/details/editor-assembler-manual> |
+| TIGPL | Graphics Programming Language: Programmer's Guide | 1979 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/gpl_programmers_guide-OCRed.pdf> |
+| TIRS232 | TI-99/4 Home Computer EIA RS232C Peripheral General Software Interface and Operational Specification, version 2.0 | 1983 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/> |
+| TIRS232D | TI-99/4 Home Computer EIA RS232C Peripheral Detailed Software Functional Specification, version 2.0 | 1983 | Texas Instruments | <https://archive.org/details/rs-232-detailed-specs> |
 | WD279X | WD279X-02 Floppy Disk Formatter/Controller Family data sheet, in the Storage Management Products Handbook (pages 111-136) | 1984 | Western Digital | <https://bitsavers.trailing-edge.com/components/westernDigital/_dataBooks/wd1984storageProducts_01.pdf> |
 | MC6801RM | MC6801 8-Bit Single-Chip Microcomputer Reference Manual, MC6801RM(AD2) | May 1984 | Motorola | <https://bitsavers.trailing-edge.com/components/motorola/6801/MC6801RM_AD2_MC6801_Reference_Manual_May84.pdf> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
 | LHRM83 | Lisa Hardware Reference Manual | May 1983 | Apple Computer | <https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple> |
+| INSIDEMAC3 | Inside Macintosh, Volume III | 1985 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_III_1985.pdf> |
+| INSIDEMAC4 | Inside Macintosh, Volume IV | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_IV_1986.pdf> |
 | RS232PAK83 | Deluxe RS-232 Program Pak Operation Manual (26-2226) | 1983 | Tandy Corporation | <https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf> |
 | OSIPM | PROM monitor instructions for the 65V and 65A, with checkout with the 65A (manual pages B-11 to B-16) | | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI_PROM_Monitor.pdf> |
 | OSI68A | OSI 68A 8K PROM Monitor, with the 68A2 note and the PROM's listing | 1976 | Ohio Scientific Instruments | <https://osi.marks-lab.com/reference/files/OSI%2068A%208K%20PROM%20Monitor.pdf> |
@@ -77,6 +82,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | BBINV | The invokable modules' code files on the Apple /// Business BASIC 1.23 disk, which keep the names their procedures are called and linked by | | Apple Computer | |
 | A2POSRM | Apple II Apple Pascal Operating System Reference Manual (A2L0028, 030-0100-00) | 1980 | Apple Computer | <https://archive.org/details/Apple_Pascal_Operating_System_Reference_Manual> |
 | A2PBIOS | ATTACH-BIOS Document for Apple II Pascal 1.1, by Barry Haynes (January 12, 1980) | 1980 | Apple Computer | <https://archive.org/details/Apple_II_Pascal_ATTACH> |
+| A3PTRM | Apple III Pascal Technical Reference Manual | 1983 | Apple Computer | <https://archive.org/details/Apple_III_Pascal_Technical_Reference_Manual> |
 | WK11 | Apple ][ Pascal 1.1 P-Code Interpreter 6502 Disassembly, by Willi Kusche (1990s) | | | <https://archive.org/details/Apple_2_Pascal_11_PCodeIntDism> |
 | UCSD20 | UCSD Pascal II.0 system source listings (scanned May 2006) | 1979 | University of California, San Diego | <https://archive.org/details/UCSD_PASCAL_II.0_Listing> |
 | UCSD20IO | UCSD Pascal II.0 I/O System | 1978 | University of California, San Diego | <https://archive.org/details/UCSD_PASCAL_II.0_IO_System_Dec78> |
@@ -101,9 +107,18 @@ SYSTEM.APPLE, which is byte-identical to Apple Pascal 1.1's. The full method, wi
   execution errors by what it says each is.
 - **UCSD20:** the OCR text. SYSCOMREC's offsets computed from its declaration (identifier lists allocated
   backward, as its own comment says); the Compiler's p-code and standard-procedure comments by their numbers.
+- **A3PTRM:** the scan's OCR text, for Apple III Pascal's interpreter (`src/Retrocore.Pascal/Sdk/Interpreter/apple3`):
+  p-codes and standard procedures by their numbers, and registers, fields, attributes and errors by what it says each is.
 - **UCSD20IO:** the unit numbers, the unit I/O calls and the BIOS entry points, matched by function.
 - **TIEA81:** the Internet Archive's OCR text: the names of its predefined symbols (section 16.3-16.5) and its equates
-  (section 24.4.8), by address, for the scratchpad, the ports and the keyboard scan.
+  (section 24.4.8), by address, for the scratchpad, the ports and the keyboard scan. For the console ROM's source, the
+  routines its section 16.2.3 describes and the ones 24.4.8 only names, by what the code does.
+- **TIGPL:** the PDF's OCR text: the floating-point and stack routines of appendix K, by the XML numbers it gives and
+  the ROM's own tables for them, and the scratchpad's names.
+- **TIRS232, TIRS232D:** the scans' OCR text, for the RS232 card's ROM: the devices, the options, the errors, the
+  editing characters, the protocol of LOAD and SAVE and the interrupts' input buffer, each found in the code; the detailed
+  one's listing of the CRC routine is the ROM's, instruction for instruction. Its text has blocks of 254 bytes and
+  ACK as 4, where the ROM has 256 and 6.
 
 ## How the BASIC documents were checked
 

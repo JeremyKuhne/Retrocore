@@ -4,7 +4,6 @@
 
 using Retrocore.Assembler;
 using Retrocore.Machines.Apple3;
-using System.Text;
 
 namespace Retrocore.Hosting;
 
@@ -15,9 +14,10 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   SOS's loader relocates each driver in SOS.DRIVER into a bank of its choosing and enters its devices in the
-///   device manager's system device table: where each device's DIB has its name, and its bank. A driver's code starts with its first
-///   DIB, so that DIB's name says which source it is and its address where the code starts. The source is assembled
-///   there and maps in that bank; as everywhere, a line applies only where memory holds its bytes.
+///   device manager's system device table: where each device's DIB has its name, and its bank. (SOS 1.0 puts them all
+///   in the system bank, and its table has no banks.) A driver's code starts with its first DIB, so that DIB's name
+///   says which source it is and its address where the code starts. The source is assembled there and maps in that
+///   bank; as everywhere, a line applies only where memory holds its bytes.
 ///  </para>
 /// </remarks>
 internal sealed class SosDriverModules
@@ -26,34 +26,33 @@ internal sealed class SosDriverModules
     private const int DibName = 4;
     private const int DibRelease = 0x1E;
 
-    // How many of a driver's first bytes must match memory for its source to be the one loaded.
-    private const int Sample = 256;
-
     // Each driver's first device, and the folders of the sources that can be it under Sos/Drivers: more than one
-    // when drivers share a name, as the RAM disk drivers for Titan's card do.
+    // when drivers share a name, as the serial and parallel printer drivers and Titan's card's RAM disk drivers do, or
+    // when a release has a source of its own, as the console and graphics drivers 1.00 do. The ProFile
+    // driver is Apple's or MicroMagic and Quark's.
+    // The Business BASIC 1.3 disk has both printer drivers, and calls the parallel one .PARALLEL.
     private static readonly Dictionary<string, string[]> s_sources = new(StringComparer.Ordinal)
     {
-        [".CONSOLE"] = ["Console"],
+        [".CONSOLE"] = ["Console", "Console10"],
         [".RS232"] = ["Rs232"],
-        [".PRINTER"] = ["Printer"],
-        [".GRAFIX"] = ["Grafix"],
+        [".PRINTER"] = ["Printer", "Parallel"],
+        [".PARALLEL"] = ["Parallel"],
+        [".GRAFIX"] = ["Grafix", "Grafix10"],
         [".AUDIO"] = ["Audio"],
         [".SILENTYPE"] = ["Silentype"],
-        [".PROFILE"] = ["Profile"],
+        [".PROFILE"] = ["Profile", "ProfileCache"],
         [".FMTD1"] = ["Fmtd1"],
+        [".TCLOCK"] = ["Tclock"],
         [".RAM"] = ["Ram", "TitanRam"]
     };
 
     private readonly Apple3DebugTarget _target;
     private readonly Apple3Bus _bus;
     private readonly string _drivers;
-    private readonly ushort _maxDeviceNumber;
-    private readonly ushort _dibLow;
-    private readonly ushort _dibHigh;
-    private readonly ushort _bank;
-    private readonly ushort _version;
-    private readonly byte[] _versionText;
-    private readonly HashSet<(string Name, ushort Dib, byte Bank)> _mapped = [];
+
+    // Where each release's kernel has its device table.
+    private readonly Dictionary<int, SosDeviceTable> _tables = [];
+    private readonly HashSet<(string Name, ushort Dib, byte Bank, int Release)> _mapped = [];
 
     /// <summary>
     ///  Gets the discovered console input profile, if one has been loaded.
@@ -61,23 +60,38 @@ internal sealed class SosDriverModules
     internal SosConsoleInput? Console { get; private set; }
 
     /// <summary>
-    ///  Prepares to map drivers for a kernel.
+    ///  Prepares to map drivers for whichever kernel is in memory.
     /// </summary>
     /// <param name="target">The machine running SOS.</param>
-    /// <param name="kernel">SOS's kernel, assembled, for the device table's addresses.</param>
+    /// <param name="kernels">
+    ///  The releases of SOS's kernel (<see cref="Apple3DebugTarget.SosInMemory"/>), assembled, for the device table's
+    ///  addresses in each.
+    /// </param>
     /// <param name="drivers">The <c>Sos/Drivers</c> folder.</param>
-    internal SosDriverModules(Apple3DebugTarget target, AssemblyResult kernel, string drivers)
+    internal SosDriverModules(
+        Apple3DebugTarget target,
+        ReadOnlySpan<(int Version, AssemblyResult Kernel)> kernels,
+        string drivers)
     {
         _target = target;
         _bus = target.Machine.Bus;
         _drivers = drivers;
-        Dictionary<string, long> symbols = kernel.SymbolDefinitions.ToDictionary(symbol => symbol.Name, symbol => symbol.Value);
-        _maxDeviceNumber = Symbol(symbols, "DEVMGR::MAX_DNUM");
-        _dibLow = Symbol(symbols, "DEVMGR::SDT_DIBL");
-        _dibHigh = Symbol(symbols, "DEVMGR::SDT_DIBH");
-        _bank = Symbol(symbols, "DEVMGR::SDT_BANK");
-        _version = Symbol(symbols, "SYSGLOB::SOSVER");
-        _versionText = Encoding.ASCII.GetBytes("SOS 1.3");
+        foreach ((int version, AssemblyResult kernel) in kernels)
+        {
+            var symbols = kernel.SymbolDefinitions.ToDictionary(symbol => symbol.Name, symbol => symbol.Value);
+            ushort highest = Symbol(symbols, "DEVMGR::MAX_DNUM");
+            if (version == 100)
+            {
+                // SOS 1.0 keeps the addresses as words, and loads every driver into the system bank.
+                ushort words = Symbol(symbols, "DEVMGR::SDT_DIB");
+                _tables.Add(version, new(highest, words, (ushort)(words + 1), DibStride: 2, Symbol(symbols, "SYSGLOB::SYSBANK"), BankStride: 0));
+                continue;
+            }
+
+            ushort low = Symbol(symbols, "DEVMGR::SDT_DIBL");
+            ushort high = Symbol(symbols, "DEVMGR::SDT_DIBH");
+            _tables.Add(version, new(highest, low, high, DibStride: 1, Symbol(symbols, "DEVMGR::SDT_BANK"), BankStride: 1));
+        }
     }
 
     /// <summary>
@@ -87,35 +101,36 @@ internal sealed class SosDriverModules
     /// <returns>Whether it added any.</returns>
     internal bool Scan(DebugInfo debug)
     {
-        if (!KernelIsRunning()) { return false; }
-        int devices = _bus.Peek(_maxDeviceNumber);
+        if (RunningTable is not { } table) { return false; }
+        int devices = _bus.Peek(table.Highest);
         bool added = false;
         for (int device = 1; device <= devices && device < 25; device++)
         {
             // The table points at each DIB's name, 4 bytes into it.
-            ushort dib = (ushort)((_bus.Peek((ushort)(_dibLow + device)) | (_bus.Peek((ushort)(_dibHigh + device)) << 8)) - DibName);
-            byte bank = _bus.Peek((ushort)(_bank + device));
+            ushort dib = (ushort)(NameAddress(table, device) - DibName);
+            byte bank = Bank(table, device);
             if (dib is < 0x2000 or > 0x9FE0) { continue; }
 
             string name = DeviceName(bank, dib);
-            if (!s_sources.TryGetValue(name, out string[]? folders) || !_mapped.Add((name, dib, bank))) { continue; }
-
             int release = _bus.PeekBank(bank, (ushort)(dib + DibRelease)) | (_bus.PeekBank(bank, (ushort)(dib + DibRelease + 1)) << 8);
+            if (!s_sources.TryGetValue(name, out string[]? folders)) { continue; }
+            if (!_mapped.Add((name, dib, bank, release))) { continue; }
+
             foreach (string folder in folders)
             {
                 string root = Path.Join(_drivers, folder, folder + ".asm");
                 if (!File.Exists(root) || Assemble(root, folder, dib, release) is not { } driver) { continue; }
-                if (folders.Length > 1 && !Matches(driver, bank, dib)) { continue; }
+                if (!LoadedCode.Matches(driver, _bus, bank)) { continue; }
 
                 debug.Add(new SourceMapModule(driver, _bus.BankArea(bank)));
                 if (name == ".CONSOLE" && release is 0x1300 or 0x1310)
                 {
                     int slot = device;
                     Console = SosConsoleInput.Create(_target, driver, dib, bank, release, () =>
-                        KernelIsRunning()
-                            && slot <= _bus.Peek(_maxDeviceNumber)
-                            && _bus.Peek((ushort)(_bank + slot)) == bank
-                            && (_bus.Peek((ushort)(_dibLow + slot)) | (_bus.Peek((ushort)(_dibHigh + slot)) << 8)) == dib + DibName
+                        RunningTable is { } running
+                            && slot <= _bus.Peek(running.Highest)
+                            && Bank(running, slot) == bank
+                            && NameAddress(running, slot) == dib + DibName
                             && DeviceName(bank, dib) == ".CONSOLE");
                 }
 
@@ -127,32 +142,18 @@ internal sealed class SosDriverModules
         return added;
     }
 
-    // Whether memory holds the driver's first bytes, after its comment record when it has one. SOS sets some of a
-    // DIB's fields as it chains and starts devices, so nine in ten matching is enough.
-    private bool Matches(AssemblyResult driver, byte bank, ushort dib)
-    {
-        ReadOnlySpan<byte> bytes = driver.Sections[0].Bytes.Span;
-        int start = bytes[0] == 0xFF && bytes[1] == 0xFF ? 4 + (bytes[2] | (bytes[3] << 8)) : 0;
-        int count = Math.Min(Sample, Math.Min(bytes.Length - start, 0xA000 - dib));
-        int same = 0;
-        for (int index = 0; index < count; index++)
-        {
-            if (_bus.PeekBank(bank, (ushort)(dib + index)) == bytes[start + index]) { same++; }
-        }
+    // The device table of the kernel in memory, which is in place once SYSGLOB's version text is; null for none.
+    private SosDeviceTable? RunningTable =>
+        _tables.TryGetValue(_target.SosInMemory, out SosDeviceTable table) ? table : null;
 
-        return same * 10 >= count * 9;
-    }
+    // Where a device's DIB has its name, as the table points at it.
+    private int NameAddress(SosDeviceTable table, int device) =>
+        _bus.Peek((ushort)(table.DibLow + (device * table.DibStride)))
+            | (_bus.Peek((ushort)(table.DibHigh + (device * table.DibStride))) << 8);
 
-    // SOS 1.3's kernel is in place once SYSGLOB's version text is.
-    private bool KernelIsRunning()
-    {
-        for (int index = 0; index < _versionText.Length; index++)
-        {
-            if (_bus.Peek((ushort)(_version + index)) != _versionText[index]) { return false; }
-        }
-
-        return true;
-    }
+    // The bank a device's driver is in.
+    private byte Bank(SosDeviceTable table, int device) =>
+        _bus.Peek((ushort)(table.Bank + (device * table.BankStride)));
 
     private string DeviceName(byte bank, ushort dib)
     {
@@ -166,15 +167,18 @@ internal sealed class SosDriverModules
         return new string(name);
     }
 
-    // The driver's source assembled with its code at the DIB's address; the console's 1.30 is a build of its own.
+    // The driver's source assembled with its code at the DIB's address, as the build the DIB's release names when the
+    // source has several: $1120 is 1.12, VERSION 112. A release the source doesn't have gets the build before it, or
+    // the oldest, which the code in memory then decides on.
     private static AssemblyResult? Assemble(string root, string folder, ushort origin, int release)
     {
         string text = File.ReadAllText(root);
         string path = root;
-        if (folder == "Console" && release == 0x1300)
+        if (folder is "Console" or "Rs232" or "Printer" or "Grafix" or "Silentype" or "Fmtd1")
         {
-            path = Path.Join(Path.GetDirectoryName(root), "_Console130.asm");
-            text = $"RELEASE_130 = 1\n.include \"{Path.GetFileName(root)}\"\n";
+            int version = ((release >> 12) * 100) + (((release >> 8) & 0x0F) * 10) + ((release >> 4) & 0x0F);
+            path = Path.Join(Path.GetDirectoryName(root), $"_{folder}{version}.asm");
+            text = $"VERSION = {version}\n.include \"{Path.GetFileName(root)}\"\n";
         }
 
         AssemblyOptions options = new("Mos6502", origin, 0x10000 - origin)

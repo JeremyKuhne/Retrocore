@@ -25,9 +25,15 @@
 ; Sizes and the load address
 ; ---------------------------------------------------------------------------------------------------------------------
 
+.if VERSION = 100
+;; Where the stack pointer starts when BASIC resets its stack.
+;; Also: STKEND (BB13)
+STACK_END = $F8
+.else
 ;; Where the stack pointer starts when BASIC resets its stack.
 ;; Also: STKEND (BB13)
 STACK_END = $FE
+.endif
 
 ;; The size of <EndOfFileHandlers>: three bytes for each of files 1-10 and `ON KBD`.
 ;; Also: EOFSIZ (BB13)
@@ -39,10 +45,18 @@ END_OF_FILE_HANDLERS_SIZE = 3 * (FILE_COUNT + 1)
 ;; Also: B3PRT1 (BB13)
 LoadAddress = $3A00
 .else
-.if VERSION = 110
+.if VERSION = 100
+;; Where SOS.INTERP's code loads.
+;; Also: B3PRT1 (BB13)
+LoadAddress = $5F00
+.elseif VERSION = 110
 ;; Where SOS.INTERP's code loads.
 ;; Also: B3PRT1 (BB13)
 LoadAddress = $5500
+.elseif VERSION = 120
+;; Where SOS.INTERP's code loads.
+;; Also: B3PRT1 (BB13)
+LoadAddress = $5400
 .elseif VERSION = 123
 ;; Where SOS.INTERP's code loads.
 ;; Also: B3PRT1 (BB13)
@@ -53,7 +67,7 @@ LoadAddress = $5200
 LoadAddress = $5000
 .endif
 .endif
-; BASIC runs from its load address up to $B7FF.
+; BASIC runs from its load address up to $B7FF, or 1.0 up to $BFFF.
 
 ;; The value 1.3's program selector leaves in locations 0 and 1, to say it started BASIC.
 ;; Also: SELFLG (BB13)
@@ -129,7 +143,7 @@ PATH_BUFFER_SIZE = 80
 NAME_BUFFER_SIZE = 128
 
 ;; The size of <CatalogBuffer>.
-.if VERSION = 110
+.if VERSION < 123
 CATALOG_BUFFER_SIZE = 70
 .else
 CATALOG_BUFFER_SIZE = 80
@@ -218,7 +232,7 @@ IntegerType:
 ;; While a line is crunched into tokens, whether keywords are crunched: bit 7 set stops it until the next colon, and
 ;; bit 6 clear until the next comma.
 ;;
-;; `DATA` and some file commands set it so their unquoted text stays as typed.
+;; `DATA` (not in 1.0) and some file commands set it so their unquoted text stays as typed.
 ;; See: <Tokenize>
 ;; Also: DORES (BB13)
 TokenizeState:
@@ -403,10 +417,10 @@ Pointer2:
 
 ;; The start of the program, with its X-byte at <ProgramStartXByte>.
 ;;
-;; The first line starts here. Each line is one byte of length, which is the offset to the next line, the two-byte
-;; line number, the line's tokens, then a zero; a length of zero ends the program. The byte before ProgramStart is
-;; always zero, which <RewindTextPointer> sees to. <ColdStart> sets ProgramStart one byte into the memory segment SOS
-;; gives BASIC.
+;; The first line starts here. Each line is one byte of length, which is the offset to the next line, the two-byte line
+;; number, the line's tokens, then a zero; a length of zero ends the program. The byte before ProgramStart is always
+;; zero, which <RewindTextPointer> sees to. <ColdStart> sets ProgramStart one byte into the memory segment SOS gives
+;; BASIC. In 1.0 <ResetInterpreter> writes the zero and sets ProgramStart.
 ;; See: <ArraysStart>, <FindLine>
 ;; Also: TXTTAB (BB13)
 ProgramStart:
@@ -851,7 +865,7 @@ StatementStack:
     .res 1
 
 ;; Nonzero once BASIC has reached its prompt or `RUN` or `CHAIN` has loaded a program; until then, 1.3's errors
-;; first name the program the selector started. 1.1 never sets it.
+;; first name the program the selector started. The versions before 1.23 never set it.
 ;; Also: RNFLG (BB13)
 StartupDone:
     .res 1
@@ -963,7 +977,18 @@ Divisor = Multiplicand
 ;; Also: BITS (BB13)
 ShiftFill:
     .byte 0
+.if VERSION = 100
+
+;; The bytes of a random number: a real number.
+RANDOM_VALUE_SIZE = 5
+
+;; The random number generator's state, which `RND` works from, a real number; <ResetInterpreter> copies its seed here
+;; from <RandomSeed>.
+RandomValue:
+    .res RANDOM_VALUE_SIZE
+.else
     .res 5
+.endif
 
 ;; Where the program or line is being read, with its X-byte at <TextPointerXByte>: the operand of the LDA in
 ;; <GetCurrentCharacter>, seven bytes into the routine.
@@ -972,10 +997,10 @@ TextPointer = * + 7
 
 ;; Takes the next character of the program or the line, skipping spaces.
 ;;
-;; <ColdStart> copies the routine here from <CharacterReaderTemplate>; what is assembled here only sets out the
-;; addresses. The character is read with an absolute LDA whose address, <TextPointer>, is the instruction's own operand
-;; in zero page. The Apple III extends an access whose address is read from zero page, so this LDA reads through
-;; <TextPointerXByte>'s bank like an indirect one would.
+;; <ColdStart> (in 1.0, <ResetInterpreter>) copies the routine here from <CharacterReaderTemplate>; what is assembled
+;; here only sets out the addresses. The character is read with an absolute LDA whose address, <TextPointer>, is the
+;; instruction's own operand in zero page. The Apple III extends an access whose address is read from zero page, so this
+;; LDA reads through <TextPointerXByte>'s bank like an indirect one would.
 ;; Out: A = the character, zero = set at the end of a statement (a zero or a colon), carry = clear for a digit
 ;; Also: CHRGET (BB13)
 .proc GetNextCharacter
@@ -994,18 +1019,23 @@ TextPointer = * + 7
 .endproc
 .assert TextPointer = GetCurrentCharacter + 1, "TextPointer is the LDA's operand."
 
+.if VERSION = 100
+    .res 8
+.else
+
 ;; The random number generator's state, which `RND` works from; <ColdStart> seeds it from the system's counters.
 ;; Also: RNDX (BB13)
 RandomValue:
     .res 8
+.endif
 
-;; Where the name of the routine `EXFN` calls starts in <NameBuffer>, for an `EXFN` inside another.
+;; Where the name of the routine `EXFN` calls starts in <NameBuffer>, for an `EXFN` inside another. 1.0 doesn't use it.
 ;; Also: NAMPNT (BB13)
 ExfnNameOffset:
     .byte 0
 
 ;; Set from when `RUN` or `CHAIN` opens a program file until the statement loop starts its first statement; 1.3
-;; takes it as the sign to use the new program's prefix. 1.1 never sets it.
+;; takes it as the sign to use the new program's prefix. The versions before 1.23 never set it.
 ;; Also: CMDFLG (BB13)
 ProgramLoading:
     .byte 0
@@ -1020,6 +1050,10 @@ ProgramLoading:
 
     .dum $E4
 
+.if VERSION = 100
+    .res 4                                  ; ModuleCallJump and ModuleRoutineNumber are in page $1E
+.else
+
 ;; A JMP to <Modules::CallBasic>, through which a module calls a routine of BASIC's by its number in
 ;; <ModuleRoutineNumber>.
 ;; Also: DISPATCH (BB13)
@@ -1030,6 +1064,7 @@ ModuleCallJump:
 ;; Also: PASSAREG (BB13)
 ModuleRoutineNumber:
     .byte 0
+.endif
 
 ;; Pointers to the variables a module was passed by reference, each with its X-byte at <ReferencePointersXByte>.
 ;; Also: BANKPNT (BB13)
@@ -1051,8 +1086,20 @@ ReferencePointers:
 WorkPage = $1E00
     .dend
     .dum WorkPage
-    jmp Modules::CallBasic                  ; A JMP to Modules::CallBasic; nothing here writes it
+.if VERSION = 100
+
+;; A JMP to <Modules::CallBasic>, through which a module calls a routine of BASIC's by its number in
+;; <ModuleRoutineNumber>.
+ModuleCallJump:
+    .res 3
+
+;; The number of the routine of BASIC's a module calls through <ModuleCallJump>: its place in <ModuleRoutines>.
+ModuleRoutineNumber:
     .byte 0
+.else
+    jmp Modules::CallBasic                  ; A JMP to Modules::CallBasic, as 1.0 has here; nothing writes it
+    .byte 0                                 ; as 1.0's ModuleRoutineNumber
+.endif
 
 ;; The return address `PERFORM`'s caller left, kept here while the module runs, then the bank that was switched in.
 ;; See: <Modules::CallModule>
@@ -1077,6 +1124,13 @@ SegmentStartXByte:
 OperatorStack:
     .res OPERATOR_STACK_SIZE
 
+.if VERSION = 100
+
+;; The number of the file that last reached its end, which `EOF` gives.
+EndOfFileNumber:
+    .byte 0
+.endif
+
 ;; Where each file's `ON EOF#` goes, three bytes for each file from 1, the last for `ON KBD`: the X-byte, then the
 ;; address, made relative to <ProgramStart>.
 ;;
@@ -1084,7 +1138,11 @@ OperatorStack:
 ;; See: <Statements::OnEof>, <Handlers::EndOfFile>, <EndOfFileHandlerLines>
 ;; Also: EOFPTRS (BB13)
 EndOfFileHandlers:
+.if VERSION = 100
+    .res END_OF_FILE_HANDLERS_SIZE - 1      ; ON KBD's last byte is also the first of EndOfFileHandlerLines
+.else
     .res END_OF_FILE_HANDLERS_SIZE
+.endif
 
 ;; The line number of each <EndOfFileHandlers> entry's handler, at the same offset.
 ;; Also: EOFLINS (BB13)
@@ -1123,26 +1181,29 @@ ArrayElementFound:
 OperandStack:
     .res OPERAND_STACK_SIZE
 
-;; The SOS error code for a SOS CALL error.
+;; The SOS error code for a SOS CALL error; 1.0 doesn't use it.
 ;; See: <ReportSosError>
 ;; Also: SOSLOC (BB13)
 SosError:
     .byte 0
 
-;; The right margin `LIST` wraps at, which `OUTREC` sets and gives; 0 turns wrapping off.
+;; The right margin `LIST` wraps at, which `OUTREC` sets and gives; 0 turns wrapping off. 1.0 doesn't use it.
 ;; Also: OUTREC (BB13)
 OutputRecordLength:
     .byte 0
 
-;; How many spaces `LIST` indents each `FOR` loop's lines, which `INDENT` sets and gives.
+;; How many spaces `LIST` indents each `FOR` loop's lines, which `INDENT` sets and gives. 1.0 doesn't use it.
 ;; Also: INDENT (BB13)
 ListIndent:
     .byte 0
+
+.if VERSION >= 110
 
 ;; The number of the file that last reached its end, which `EOF` gives.
 ;; Also: EOFSV (BB13)
 EndOfFileNumber:
     .res 1
+.endif
     .dend
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -1195,12 +1256,14 @@ SosPrefix:
     .res PATH_BUFFER_SIZE, 0
 .endif
 
-;; A pathname or a routine's name, as a file command or `PERFORM` reads it, with its length first.
+;; A pathname or (but for 1.0) a routine's name, as a file command or `PERFORM` reads it, with its length first.
 ;;
-;; Its initial contents are whatever was in memory when Apple built SOS.INTERP.
+;; Its initial contents are whatever was in memory when Apple built SOS.INTERP (in 1.0, zeros).
 ;; Also: NAMBUF (BB13)
 NameBuffer:
-.if VERSION = 110
+.if VERSION = 100
+    .res NAME_BUFFER_SIZE
+.elseif VERSION = 110
     .byte $A0, $A0, $C5, $AE, $D5, $AA, $CC, $E1, $D2, $C6, $E1, $A0, $BA, $D5, $C2, $C7
     .byte $A5, $A0, $BA, $92, $A0, $C6, $82, $A0, $C5, $A0, $AE, $CF, $8D, $CC, $95, $A0
     .byte $B3, $9C, $A0, $C5, $A6, $A0, $A0, $E0, $A0, $C3, $A5, $AE, $D3, $81, $D4, $A0
@@ -1209,6 +1272,15 @@ NameBuffer:
     .byte $C4, $A0, $A0, $BA, $CC, $A0, $C6, $D3, $A0, $C5, $CD, $AE, $CF, $D0, $C9, $85
     .byte $A0, $B3, $C2, $A0, $C5, $CC, $A0, $A0, $99, $A0, $C3, $C8, $AE, $D3, $80, $D5
     .byte $85, $A0, $C4, $C2, $A0, $CC, $96, $A0, $A0, $B5, $AE, $D2, $CE, $AE, $D9, $C5
+.elseif VERSION = 120
+    .byte $AF, $AF, $CD, $C9, $AF, $A1, $C9, $D5, $A1, $A1, $A1, $A1, $A1, $A1, $A1, $A1
+    .byte $C5, $AF, $A1, $CB, $B3, $AF, $A1, $FF, $C9, $A1, $A1, $D5, $A1, $A1, $CF, $A1
+    .byte $CB, $AF, $AF, $CD, $FF, $C7, $BB, $A1, $CF, $C7, $A1, $A1, $D5, $A1, $AF, $C9
+    .byte $A1, $CF, $FF, $A1, $B3, $FF, $CF, $C5, $A1, $A1, $A5, $A1, $A1, $CD, $A1, $AF
+    .byte $A5, $A1, $A1, $CD, $A1, $AF, $A5, $AF, $D3, $AB, $A1, $C3, $C7, $A1, $CD, $A1
+    .byte $A1, $C5, $A1, $AF, $CB, $AF, $AF, $FF, $EF, $C9, $FF, $A1, $A1, $A1, $A1, $C9
+    .byte $A1, $A1, $D5, $A1, $A1, $CF, $A1, $D3, $81, $B3, $F5, $A1, $A1, $BB, $A1, $A1
+    .byte $C7, $A1, $A1, $D5, $AF, $AF, $C9, $C1, $C7, $A1, $A1, $B3, $A1, $A1, $C5, $A1
 .elseif VERSION = 123
     .byte $A0, $E5, $C4, $A0, $A0, $A0, $A0, $FC, $A0, $A0, $D0, $A0, $80, $A0, $AD, $83
     .byte $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $FF, $A0, $A0, $FF, $A0, $E5
@@ -1235,15 +1307,23 @@ NameBuffer:
 
 ;; `CATALOG`'s line buffer, and the buffer GET_PREFIX fills.
 ;;
-;; Its initial contents are whatever was in memory when Apple built SOS.INTERP.
+;; Its initial contents are whatever was in memory when Apple built SOS.INTERP (in 1.0, zeros).
 ;; Also: CATBUF (BB13)
 CatalogBuffer:
-.if VERSION = 110
+.if VERSION = 100
+    .res CATALOG_BUFFER_SIZE
+.elseif VERSION = 110
     .byte $A0, $C6, $88, $A0, $C5, $F0, $A0, $CF, $90, $C8, $CF, $A0, $B3, $A0, $A0, $C5
     .byte $C3, $A0, $A0, $D3, $A0, $C3, $D0, $AE, $D3, $E3, $D0, $85, $A0, $C2, $8D, $A0
     .byte $CC, $E6, $A0, $A0, $E5, $A0, $D2, $A9, $AE, $85, $A1, $CD, $C5, $A0, $A0, $98
     .byte $A0, $C9, $C1, $A0, $A0, $C3, $AE, $D5, $AA, $C9, $D3, $D3, $C9, $C5, $A0, $BA
     .byte $A4, $A0, $C6, $CD, $A0, $C5
+.elseif VERSION = 120
+    .byte $A1, $A1, $C5, $A1, $A1, $CB, $A1, $AF, $FF, $AF, $C9, $FF, $CD, $A1, $A1, $FD
+    .byte $C9, $A1, $A1, $C5, $A1, $A1, $CF, $A1, $D3, $81, $AF, $D7, $FF, $D5, $BB, $A1
+    .byte $B3, $D3, $FF, $A1, $BB, $A1, $A1, $C7, $A1, $A1, $D5, $A1, $AF, $C9, $A1, $C9
+    .byte $FF, $A1, $B3, $FF, $A1, $C5, $A1, $A1, $A5, $A1, $A1, $CD, $A1, $AF, $A5, $A1
+    .byte $C5, $FF, $A1, $C3, $C7, $A1
 .elseif VERSION = 123
     .byte $B0, $A0, $AD, $80, $AD, $A0, $80, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $EE
     .byte $A0, $A0, $F2, $A0, $AD, $A0, $A0, $AD, $A0, $B7, $A0, $A0, $A0, $F9, $AD, $A0
@@ -1269,13 +1349,19 @@ LongTextLength:
 ;; The digits of a number for `PRINT USING`, one to a byte; <Float::FormatFac>'s output buffer, <NumberBuffer>, is in
 ;; its upper part.
 ;;
-;; Its initial contents are whatever was in memory when Apple built SOS.INTERP.
+;; Its initial contents are whatever was in memory when Apple built SOS.INTERP (in 1.0, zeros).
 ;; Also: BCDSTR (BB13)
 UsingDigits:
-.if VERSION = 110
+.if VERSION = 100
+    .res USING_DIGITS_SIZE
+.elseif VERSION = 110
     .byte $A0, $A0, $A0, $C5, $AE, $D2, $A0, $AE, $CE, $D4, $C9, $F9, $A0, $A0, $98, $A0
     .byte $C9, $A5, $A0, $A0, $A0, $A0, $D5, $E6, $D2, $C6, $A1, $C4, $B1, $A0, $BA, $C5
     .byte $A0, $C6, $A6, $A0, $C5, $ED, $AE, $CF, $AA, $C6, $C2, $A0, $B3, $D3, $A0, $C5
+.elseif VERSION = 120
+    .byte $A1, $FF, $C1, $A1, $A1, $A1, $A1, $A1, $A1, $A1, $A1, $D5, $AF, $A1, $CF, $D5
+    .byte $C1, $A1, $B3, $C5, $A1, $A1, $D5, $A1, $A1, $C9, $AF, $B3, $FF, $AF, $B3, $FF
+    .byte $D7, $C5, $A1, $FF, $A1, $BB, $A1, $A1, $D7, $FF, $A1, $BB, $A1, $A1, $C7, $A1
 .elseif VERSION = 123
     .byte $81, $AD, $A0, $F4, $A0, $A0, $A0, $EE, $A0, $A0, $FC, $A0, $F4, $A0, $F0, $FC
     .byte $A0, $80, $AD, $A0, $A0, $AD, $A0, $A0, $A0, $AD, $A0, $A0, $B0, $AA, $A0, $A0
@@ -1300,8 +1386,12 @@ NumberBuffer = UsingDigits + 28
 ;; The byte before <NumberBuffer>.
 ;; Also: LOFBUF (BB13)
 NumberBufferPrefix = NumberBuffer - 1
-.if VERSION = 110
+.if VERSION = 100
+    .res 3                                  ; The new line's length and number go here
+.elseif VERSION = 110
     .byte $A5, $C5, $C3                     ; The new line's length and number go here
+.elseif VERSION = 120
+    .byte $C1, $A1, $B3                     ; The new line's length and number go here
 .elseif VERSION = 123
     .byte $AD, $AD, $AA                     ; The new line's length and number go here
 .elseif DEBUG = 0 && RUNTIME = 0
@@ -1316,11 +1406,13 @@ PrefixBufferEnd = NumberBufferPrefix
 
 ;; The input line: the line typed, or read from a file, which <Tokenize> then turns into tokens in place.
 ;;
-;; Its initial contents are whatever was in memory when Apple built SOS.INTERP.
+;; Its initial contents are whatever was in memory when Apple built SOS.INTERP (in 1.0, zeros).
 ;; See: <Console::LineParameters>
 ;; Also: BUF (BB13)
 InputBuffer:
-.if VERSION = 110
+.if VERSION = 100
+    .res INPUT_BUFFER_SIZE
+.elseif VERSION = 110
     .byte $D5, $CF, $82, $A0, $C5, $A0, $AE, $CF, $AA, $B1, $E6, $A0, $B3, $80, $AC, $C5
     .byte $A6, $A0, $A0, $E0, $A0, $C3, $C6, $AE, $D3, $81, $D4, $A3, $C2, $C2, $C6, $CC
     .byte $CC, $C5, $A0, $A0, $F9, $A0, $CC, $C8, $A0, $A0, $85, $AE, $D2, $84, $AE, $CA
@@ -1337,6 +1429,23 @@ InputBuffer:
     .byte $CF, $AA, $B1, $95, $A0, $B3, $A9, $A0, $C5, $A6, $A0, $A0, $E0, $A0, $C3, $A5
     .byte $AE, $D3, $81, $D4, $A0, $A0, $C2, $CE, $A0, $CC, $90, $A0, $A0, $A9, $A0, $D2
     .byte $E0, $AE, $D0, $9E, $D2, $9F, $A0, $A0, $A7, $A0, $C9, $80, $A0, $A0, $9B, $AE
+.elseif VERSION = 120
+    .byte $A1, $A1, $D5, $A1, $AF, $CF, $A1, $D3, $95, $A1, $C7, $FF, $A1, $BB, $A1, $A1
+    .byte $C7, $A1, $A1, $D5, $AF, $A1, $C9, $D5, $D9, $A1, $A1, $B3, $A1, $A1, $C5, $A1
+    .byte $A1, $A5, $AF, $AF, $CD, $CD, $AF, $A1, $C5, $C5, $A1, $A1, $C3, $A1, $A1, $CD
+    .byte $A1, $A1, $C5, $A1, $A1, $CB, $C5, $AF, $A1, $FF, $D3, $A1, $A1, $A1, $A1, $A1
+    .byte $C9, $A1, $A1, $D5, $AF, $AF, $CF, $C5, $D3, $A1, $B3, $D3, $A1, $A1, $BB, $A1
+    .byte $A1, $A1, $A1, $A1, $D5, $AF, $A1, $C9, $D3, $D3, $A1, $A1, $B3, $A1, $A1, $CD
+    .byte $A1, $AF, $A1, $AF, $D3, $AB, $B3, $C3, $F5, $CF, $CD, $A1, $A1, $C5, $A1, $AF
+    .byte $CB, $AF, $AF, $FF, $AF, $C9, $FF, $A1, $A1, $A1, $FF, $C9, $A1, $A1, $C5, $A1
+    .byte $A1, $CF, $A1, $D3, $81, $AF, $D7, $FF, $A1, $EB, $AB, $AF, $D3, $FF, $A1, $BB
+    .byte $A1, $A1, $C7, $A1, $A1, $D5, $A1, $AF, $C9, $AF, $C9, $FF, $A1, $B3, $FF, $A1
+    .byte $C5, $A1, $A1, $A5, $A1, $A1, $CD, $A1, $A1, $A5, $A1, $C5, $FF, $A1, $C3, $A1
+    .byte $A1, $CD, $A1, $A1, $C5, $A1, $A1, $CB, $C9, $AF, $A1, $FF, $C9, $A1, $A1, $A1
+    .byte $A1, $A1, $C9, $A1, $A1, $D5, $AF, $A1, $CF, $D1, $D7, $A1, $B3, $D1, $A1, $A1
+    .byte $BB, $A1, $A1, $C7, $A1, $A1, $D5, $AF, $AF, $C9, $CD, $C5, $A1, $A1, $CF, $A1
+    .byte $A1, $C5, $A1, $A1, $A5, $AF, $AF, $CD, $C9, $AF, $A1, $C9, $D5, $A1, $A1, $A1
+    .byte $A1, $BB, $A1, $A1, $F5, $A1, $A1, $BB, $A1, $A1, $C7, $A1, $A1, $D5, $AF, $AF
 .elseif VERSION = 123
     .byte $A0, $FF, $A0, $A0, $A0, $E9, $A0, $E7, $A0, $FC, $A0, $AD, $B0, $A0, $AD, $8F
     .byte $A0, $A0, $8F, $A0, $A0, $A0, $B2, $A0, $A0, $A0, $A0, $A0, $B1, $A0, $A0, $A0
@@ -1390,8 +1499,8 @@ LastKey:
 ;; address and returns to it.
 ;;
 ;; A keyword that isn't a statement, such as `FRE` or a token with no keyword, gives a syntax error (<SyntaxError>),
-;; except $AF in 1.1. Some keywords share a routine: `POP`'s is `RETURN`'s, `CAT`'s is `CATALOG`'s, and `IMAGE` and
-;; `ELSE` are skipped like `REM`.
+;; except $AF in 1.0 and 1.1. Some keywords share a routine: `POP`'s is `RETURN`'s, `CAT`'s is `CATALOG`'s, and `IMAGE`
+;; and `ELSE` are skipped like `REM`.
 ;; See: <ReservedWords>, <ValueWordTable>
 ;; Also: STMDSP (BB13)
 StatementTable:
@@ -1408,7 +1517,7 @@ StatementTable:
     .word SyntaxError-1                     ; $8A
     .word Statements::Text-1                ; $8B TEXT
     .word SyntaxError-1                     ; $8C
-.if VERSION = 110
+.if VERSION < 120
     .word SyntaxError-1                     ; $8D
 .else
     .word Statements::Bye-1                 ; $8D BYE
@@ -1435,8 +1544,13 @@ StatementTable:
     .word Statements::Prefix-1              ; $A1 PREFIX$, as a statement
     .word SyntaxError-1                     ; $A2 EXFN.
     .word SyntaxError-1                     ; $A3 EXFN%.
+.if VERSION = 100
+    .word SyntaxError-1                     ; $A4
+    .word SyntaxError-1                     ; $A5
+.else
     .word Statements::OutRec-1              ; $A4 OUTREC
     .word Statements::Indent-1              ; $A5 INDENT
+.endif
 .if VERSION >= 130
     .word Statements::ProgPrefix-1          ; $A6 PROGPREFIX$
 .else
@@ -1450,7 +1564,9 @@ StatementTable:
     .word SyntaxError-1                     ; $AC
     .word Statements::Return-1              ; $AD POP
     .word Statements::Home-1                ; $AE HOME
-.if DEBUG || VERSION = 110
+.if VERSION = 100
+    .word $A9FF                             ; $AF, the debugger build's command, which 1.0 kept, in 1.0's place for it
+.elseif DEBUG || VERSION < 120
     .word $A1FF                             ; $AF, the debugger build's command, which 1.1 kept
 .else
     .word SyntaxError-1                     ; $AF
@@ -1510,7 +1626,7 @@ StatementTable:
 ;; `PROGPREFIX$`, which <EvaluateReservedWord> jumps to.
 ;;
 ;; `FRE`'s routine (<Functions::Fre>) comes first; then `HPOS`, `VPOS`, `ERRLIN`, `ERR`, `KBD`, `EOF`, `TIME$`, `DATE$`,
-;; `PREFIX$`, `EXFN.`, `EXFN%.`, `OUTREC` and `INDENT`, and in 1.3 `PROGPREFIX$`.
+;; `PREFIX$`, `EXFN.`, `EXFN%.`, but for 1.0 `OUTREC` and `INDENT`, and in 1.3 `PROGPREFIX$`.
 ;; Also: RESTBL (BB13)
 ValueWordTable:
     .word Functions::Fre                    ; $98 FRE
@@ -1525,8 +1641,10 @@ ValueWordTable:
     .word Functions::Prefix                 ; $A1 PREFIX$
     .word Functions::ExFn                   ; $A2 EXFN.
     .word Functions::ExFnInteger            ; $A3 EXFN%.
+.if VERSION >= 110
     .word Functions::OutRec                 ; $A4 OUTREC
     .word Functions::Indent                 ; $A5 INDENT
+.endif
 .if VERSION >= 130
     .word Functions::ProgPrefix             ; $A6 PROGPREFIX$
 .endif
@@ -1554,7 +1672,11 @@ FunctionTable:
     .word SyntaxError                       ; $AB
     .word SyntaxError                       ; $AC
     .word Functions::Pdl                    ; $AD PDL(
+.if VERSION = 100
+    .word SyntaxError                       ; $AE
+.else
     .word Functions::Button                 ; $AE BUTTON(
+.endif
     .word Functions::Sqr                    ; $AF SQR(
     .word Functions::Rnd                    ; $B0 RND(
     .word Functions::Log                    ; $B1 LOG(

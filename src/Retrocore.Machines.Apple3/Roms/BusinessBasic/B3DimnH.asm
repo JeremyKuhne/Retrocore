@@ -442,7 +442,7 @@ SIZE_FUNCTION = 6
     sta (VariableSearchPointer),Y
     tay
     dey                                     ; the value's last byte
-.if VERSION >= 123
+.if VERSION >= 120
     ldx VariableSizes                       ; the value's size
 .endif
     lda #0
@@ -452,7 +452,7 @@ SIZE_FUNCTION = 6
     ClearValue:
     sta (VariableSearchPointer),Y
     dey
-.if VERSION = 110
+.if VERSION < 120
     dec VariableSizes                       ; the value's size
 .else
     dex
@@ -691,8 +691,10 @@ MinimumInteger:
     clc
     adc #2
     sta VariableSizes+1                     ; the name's length plus 3: the length bytes and the type
+    .if VERSION >= 110
     lda SubscriptMode
     bne Search                              ; no subscripts to read
+    .endif
     lda Dimensioning
     ora IntegerType
     pha
@@ -872,6 +874,7 @@ MinimumInteger:
 
 ;; Not found. From an expression (<TokenizeState> set), the array is not made: the subscripts are dropped and
 ;; <VariablePointer> points to <ZeroValue>, so the element reads as zero or an empty string.
+;; 1.0 drops only one subscript, so with more it returns to an address made of the next, and BASIC is lost.
 ;; See: <Variables::CreateArray>
 ;; Also: NOTFFD (BB13)
 .proc ArrayNotFound
@@ -887,8 +890,10 @@ MinimumInteger:
     DropSubscript:
     pla
     pla
+    .if VERSION >= 110                      ; 1.0 drops only one
     dec Counter
     bne DropSubscript
+    .endif
     lda #0                                  ; ZeroValue's bank
     jmp ElementAddress::SetArrayFlags
 .endproc
@@ -951,6 +956,7 @@ MinimumInteger:
     bcc MoveSimpleVariables
     iny
     bne KeepHigh
+    TooLarge:
     jmp ReportOutOfMemory                   ; 64K or more
 
     ;; Keeps the size's high byte.
@@ -970,6 +976,9 @@ MinimumInteger:
     lda VariablesEnd+1
     sta SourceEnd+1
     adc LinearIndex+1
+    .if VERSION = 100
+    bcs TooLarge
+    .endif
     ldy VariablesEndXByte
     sty SourceEndXByte
     jsr Memory::NormalizeAfterAdd

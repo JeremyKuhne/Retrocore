@@ -50,7 +50,9 @@ internal sealed partial class DebugSession
         "osi400/clearScreen",
         "trs80m2/key",
         "lisa/mouse",
-        "alto/mouse"
+        "mac/mouse",
+        "alto/mouse",
+        "atari/pen"
     ];
 
     private readonly object _gate = new();
@@ -1324,6 +1326,7 @@ internal sealed partial class DebugSession
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
             DebugMachines.Atari => LaunchAtari(args, loads),
             DebugMachines.Lisa => LisaDebugTarget.Launch(args, writesMedia: false),
+            DebugMachines.Mac128K or DebugMachines.Mac512K => MacDebugTarget.Launch(args),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             DebugMachines.Alto => AltoDebugTarget.Launch(args),
@@ -1375,6 +1378,13 @@ internal sealed partial class DebugSession
             OpenJournal(args);
             lisa.CreateMissingProfileImage();
             if (args.Double("bootSeconds") is > 0 and var seconds) { lisa.Boot(seconds); }
+        }
+        else if (Target is MacDebugTarget mac)
+        {
+            // A program loads once the ROM has tested memory, which it would clear, and taken the overlay off it.
+            OpenJournal(args);
+            double seconds = args.Double("bootSeconds") ?? (loads ? MacDebugTarget.StartupSeconds : 0);
+            if (seconds > 0) { mac.Boot(seconds); }
         }
 
         _basicVersion = null;
@@ -1512,7 +1522,7 @@ internal sealed partial class DebugSession
         }
 
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
-        if (Target is not LisaDebugTarget) { OpenJournal(args); }
+        if (Target is not (LisaDebugTarget or MacDebugTarget)) { OpenJournal(args); }
 
         // A project target whose environment boots its image boots it now, over them, to its program's entry (BootImage).
         if (built is not null && booted)
@@ -1566,6 +1576,7 @@ internal sealed partial class DebugSession
         string? sdkRoms = args.FullPath("sdkRoms");
         _firstSdkModule = _debug.Modules.Count;
         Target.Program.AddSdkModules(_debug, sdkRoms);
+        SetLoadPoints(Target.Program.LoadPoints);
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
 
@@ -1966,6 +1977,16 @@ internal sealed partial class DebugSession
             // CPU has moved away from is suspended, and comes back once the stack does.
             string name = line?.Name ?? _debug.Label(processor, pc) ?? $"${Hex(pc)}";
             bool suspended = cpu != 0 && (stackPointer is { } shown ? calls.IsSuspended(cpu, shown) : calls.IsSuspended(cpu));
+
+            // The routine an operating system call reached is named with the call, such as a CP/M program's OPEN_FILE.
+            DebugFrame[] callers = FramesOf(thread);
+            if (cpu + 1 < callers.Length
+                && !calls.IsInterrupted(cpu + 1)
+                && processor.SystemCallMade(callers[cpu + 1]) is { } made)
+            {
+                name += $" ({made})";
+            }
+
             if (suspended) { name += " (suspended)"; }
             frames.Add(new JsonObject
             {
@@ -2050,8 +2071,11 @@ internal sealed partial class DebugSession
         }
 
         // The module whose definition the value came from, as evaluation resolves it: the first that defines the
-        // name. Its documentation, or none, describes it; another module's same name is a different symbol.
-        IDebugModule? defining = _debug.Modules.FirstOrDefault(module => module.TryResolve(name, out _));
+        // name, in the case given or else in any. Its documentation, or none, describes it; another module's same name
+        // is a different symbol.
+        IDebugModule? defining = _debug.Modules.FirstOrDefault(module => module.Spells(name))
+            ?? _debug.Modules.FirstOrDefault(module => module.TryResolve(name, out _));
+
         return defining is null ? null : SymbolSummary(defining, name);
     }
 
@@ -2148,7 +2172,8 @@ internal sealed partial class DebugSession
             return value > 0xFF ? $"${value:X4}" : $"${value:X2}";
         }
 
-        foreach (IDebugModule module in _debug.Modules)
+        // The modules that spell the name as it is given come first, as in DebugInfo.Resolve.
+        foreach (IDebugModule module in _debug.Modules.OrderByDescending(module => module.Spells(name)))
         {
             if (module.TryResolve(name, out long address) && address is >= 0 and <= 0xFFFF)
             {
@@ -2268,10 +2293,9 @@ internal sealed partial class DebugSession
         // A step passes the boundary it starts at, as continuing does.
         if (!check && boundary && running) { PassBoundary(cpu, start); }
 
-        // A processor beside the one with the bus passes the boundary its step starts at too, unless a stop in the
-        // middle of the CPU's cycles left it unchecked; the others' boundaries are met as the step runs, as their
-        // breakpoints stop it.
-        if (!ResumeBeside() && boundary && !running) { MetBeside(cpu); }
+        // A processor beside the one with the bus passes the boundary its step starts at too, unless the last stop left
+        // it unchecked; the others' boundaries are met as the step runs, as their breakpoints stop it.
+        if (!_besideUnchecked && boundary && !running) { MetBeside(cpu); }
 
         DebugPosition? position = _debug.Position(cpu, start);
         int hiddenNow = ThreadOf(cpu) == _stoppedThread ? _hidden : 0;
@@ -2543,12 +2567,28 @@ internal sealed partial class DebugSession
             }
 
             // A processor beside this one, such as one of the Adam's 6801s, stops at its breakpoints wherever this one
-            // is, as a beam break does; it reached them in the cycles stepped before.
-            if (Beside.Length != 0 && !BesideStops(check: _breakpoints.Count != 0))
+            // is, as a beam break does; it reached them in the cycles stepped before. While DMA has the bus those beside
+            // run on: their boundaries are met a cycle at a time, as this one's step would run them all, and pass many.
+            IDmaHeldProcessor? held = Beside.Length == 0 ? null : cpu as IDmaHeldProcessor;
+            while (Beside.Length != 0)
             {
-                _unchecked = cpu.IsInstructionBoundary;
-                _besideUnchecked = true;
-                return false;
+                if (!BesideStops(check: _breakpoints.Count != 0))
+                {
+                    _unchecked = cpu.IsInstructionBoundary;
+                    _besideUnchecked = true;
+                    return false;
+                }
+
+                if (held is null || !held.RunDmaCycle()) { break; }
+                if (steppedBeside is not null
+                    && steppedBeside.Boundaries != steppedBoundaries
+                    && stepped is { IsInstructionBoundary: true })
+                {
+                    if (_breakpoints.Count == 0) { BesideStops(check: false); }
+                    _steppedFinished = true;
+                    _besideUnchecked = true;
+                    return true;
+                }
             }
 
             // A reset sequence ends at its handler with neither an instruction nor an interrupt's response: the
@@ -2625,8 +2665,14 @@ internal sealed partial class DebugSession
             CountBusTail();
 
             // With no breakpoints to check, the boundaries the processors beside it reach are noted as the cycle that
-            // reaches them ends, so none is left over for a breakpoint set while stopped.
-            if (_breakpoints.Count == 0 && Beside.Length != 0) { BesideStops(check: false); }
+            // reaches them ends, so none is left over for a breakpoint set while stopped. With some, a stop before the
+            // next cycle leaves them for resuming to check.
+            if (Beside.Length != 0)
+            {
+                if (_breakpoints.Count == 0) { BesideStops(check: false); }
+                else { _besideUnchecked = true; }
+            }
+
             ProcessorCycle? hostCycle = host is null ? null : busTaker?.HostCycle;
             bool hostFetched = hostCycle is { IsOpcodeFetch: true, IsStalled: false };
             if (host is not null
@@ -2851,9 +2897,9 @@ internal sealed partial class DebugSession
     {
         bool check = Resume(Cpu.IsInstructionBoundary && !Cpu.IsWaiting);
 
-        // Continuing passes the boundaries the processors beside the CPU are at, as it passes the CPU's, unless a stop
-        // in the middle of the CPU's cycles left some unchecked.
-        if (!ResumeBeside()) { PassBeside(); }
+        // Continuing passes the boundaries the processors beside the CPU are at, as it passes the CPU's, unless the
+        // last stop left some unchecked.
+        if (!_besideUnchecked) { PassBeside(); }
         bool trapReported = _exception is ("brk", _);
         RetireWorker();
         CancellationTokenSource source = new();

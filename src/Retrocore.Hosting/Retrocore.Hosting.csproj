@@ -30,6 +30,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Coleco\Retrocore.Machines.Coleco.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Kaypro\Retrocore.Machines.Kaypro.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Lisa\Retrocore.Machines.Lisa.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Macintosh\Retrocore.Machines.Macintosh.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Alto\Retrocore.Machines.Alto.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Ti99\Retrocore.Machines.Ti99.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.Tms9900\Retrocore.Cpu.Tms9900.csproj" />
@@ -59,16 +60,21 @@
     <None Include="..\Retrocore.Machines.Apple2\Roms\ProgrammersAid\*" Link="Sdk\Roms\ProgrammersAid\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Trs80\Roms\*.asm" Link="Sdk\Roms\Trs80\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Kaypro\Roms\*.asm" Link="Sdk\Roms\Kaypro\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Ti99\Roms\*.asm" Link="Sdk\Roms\Ti99\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Coleco\Roms\*.asm" Link="Sdk\Roms\Coleco\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Altair\Roms\*.asm" Link="Sdk\Roms\Altair\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Osi\Roms\*.asm" Link="Sdk\Roms\Osi\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Kaypro\Roms\Mbasic\*.asm" Link="Sdk\Roms\Kaypro\Mbasic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Kaypro\Roms\Cpm\*.asm" Link="Sdk\Roms\Kaypro\Cpm\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Trs80Model100\Roms\*.asm" Link="Sdk\Roms\Trs80Model100\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple3\Roms\*.asm" Link="Sdk\Roms\Apple3\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Lisa\Roms\*.asm" Link="Sdk\Roms\Lisa\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Lisa\Roms\BootRom.cfg" Link="Sdk\Roms\Lisa\BootRom.cfg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Macintosh\Roms\*.asm" Link="Sdk\Roms\Macintosh\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Pcode.asm" Link="Sdk\Pascal\Pcode.asm" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Sdk\Interpreter\1.1\*" Link="Sdk\Pascal\Interpreter\1.1\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Pascal\Sdk\Interpreter\apple3\*" Link="Sdk\Pascal\Interpreter\apple3\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Pascal\Sdk\Interpreter\apple3\Sos10\*" Link="Sdk\Pascal\Interpreter\apple3\Sos10\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Sdk\Compiler\apple2-1.3\*" Link="Sdk\Pascal\Compiler\apple2-1.3\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Sdk\Compiler\apple2-1.2\*" Link="Sdk\Pascal\Compiler\apple2-1.2\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Sdk\Compiler\apple2-1.1\*" Link="Sdk\Pascal\Compiler\apple2-1.1\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -87,6 +93,7 @@
     <None Include="..\Retrocore.Machines.Apple3\Roms\BusinessBasic\*.asm" Link="Sdk\Roms\Apple3\BusinessBasic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple3\Roms\BusinessBasic\Modules\*.asm" Link="Sdk\Roms\Apple3\BusinessBasic\Modules\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple3\Roms\Sos\Kernel\*.asm" Link="Sdk\Roms\Apple3\Sos\Kernel\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Apple3\Roms\Sos\Kernel10\*.asm" Link="Sdk\Roms\Apple3\Sos\Kernel10\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple3\Roms\Sos\Drivers\**\*.asm" Link="Sdk\Roms\Apple3\Sos\Drivers\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple1\Roms\*.asm" Link="Sdk\Roms\Apple1\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple1\Roms\Basic\*.asm" Link="Sdk\Roms\Apple1\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -98,6 +105,7 @@
     <None Include="..\Retrocore.Machines.Commodore\Roms\**\*.asm;..\Retrocore.Machines.Commodore\Roms\**\*.mac" Link="Sdk\Roms\Pet\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Atari\Roms\*.asm" Exclude="..\Retrocore.Machines.Atari\Roms\*.rom.asm" Link="Sdk\Roms\Atari\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Atari\Roms\Os\*.asm" Link="Sdk\Roms\Atari\Os\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Atari\Roms\OsXl\*.asm" Link="Sdk\Roms\Atari\OsXl\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Atari\Roms\FloatingPoint\*.asm" Link="Sdk\Roms\Atari\FloatingPoint\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Atari\Roms\AtariBasic\*.asm" Link="Sdk\Roms\Atari\AtariBasic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The SDK's headers for projects, by major version: sdk/1/ is Sdk/1/, which a target's includes search, and its memory

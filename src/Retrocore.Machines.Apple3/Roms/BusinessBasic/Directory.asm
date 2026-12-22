@@ -35,9 +35,11 @@ DATE_LENGTH = 8
 ;; The length of each name in <TypeNames>.
 TYPE_NAME_LENGTH = 6
 
-;; The count of names in <TypeNames>: the SOS file types from 0 to 21, or to 15 in 1.1.
-.if VERSION = 110
+;; The count of names in <TypeNames>: the SOS file types from 0 to 21, or to 15 before 1.2 and 17 in 1.2.
+.if VERSION < 120
 TYPE_NAME_COUNT = 16
+.elseif VERSION = 120
+TYPE_NAME_COUNT = 18
 .else
 TYPE_NAME_COUNT = 22
 .endif

@@ -9,17 +9,18 @@ namespace Retrocore.Media;
 
 /// <summary>
 ///  The ProDOS filesystem over 512-byte blocks, including subdirectories and seedling, sapling and tree files.
-///  The volume shares its directory and index layout with <see cref="SosVolume"/>; it is not an SOS file writer.
+///  SOS has the same directories and files, so its volumes read and change here too.
 ///  The root uses its existing directory chain and is never extended.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   An entry that cannot be used is listed with its <see cref="MediaFile.Problem"/>, and the others read.
-///   <see cref="Inject"/> refuses a volume that has an entry of an unknown storage type, two entries of one name, or
-///   a block that two files use.
+///   <see cref="Write"/> refuses a volume that has an entry of an unknown storage type, two entries of one name, or
+///   a block that two files use, and so do <see cref="Delete"/> and <see cref="MakeDirectory"/>: what is free is known
+///   only when every file reads. That goes for a file with a resource fork too, which is not read yet.
 ///  </para>
 /// </remarks>
-public sealed class ProDosVolume : IMediaVolume
+public sealed class ProDosVolume : IDirectoryVolume
 {
     private const int BlockSize = 512;
     private const int Root = 2;
@@ -43,7 +44,16 @@ public sealed class ProDosVolume : IMediaVolume
         (0x10, "RPSDAT"), (0x11, "RPSIDX"), (0x12, "AFDISC"), (0x13, "ASMOD"), (0x14, "AFRPT"), (0x15, "SCNLIB")
     ];
 
+    private static readonly NameRule s_names = NameRule.Whole(15, IsNameCharacter, fromLetter: true);
+
+    // The access bits that LOCK takes away: destroy, rename and write; and the one that says a file has changed since it
+    // was last backed up.
+    private const int Unlocked = 0xC2;
+    private const int Changed = 0x20;
+
     private readonly byte[] _image;
+    private readonly Func<byte[], byte[]> _container;
+    private readonly TimeProvider _clock;
     private bool? _isSos;
     private readonly HashSet<int> _directories = [];
     private readonly HashSet<int> _claimed = [];
@@ -51,9 +61,11 @@ public sealed class ProDosVolume : IMediaVolume
     // The place of the entry that holds each subdirectory, by its key block; null until something asks.
     private Dictionary<int, (int Block, int Offset)>? _holders;
 
-    private ProDosVolume(byte[] image)
+    private ProDosVolume(byte[] image, Func<byte[], byte[]> container, TimeProvider clock)
     {
         _image = image;
+        _container = container;
+        _clock = clock;
         byte[] header = Block(Root);
         Name = Text(header, 4);
         Bitmap = Word(header, 0x27);
@@ -82,6 +94,9 @@ public sealed class ProDosVolume : IMediaVolume
     ///  <c>ProDOS</c>: the two share a file system.
     /// </summary>
     public string FileSystem => IsSos ? "SOS" : "ProDOS";
+
+    /// <inheritdoc/>
+    public bool HasAppleTypes => true;
 
     /// <inheritdoc/>
     public VolumeSpace? Space
@@ -138,15 +153,19 @@ public sealed class ProDosVolume : IMediaVolume
     ///  Reads a volume from blocks in ProDOS order.
     /// </summary>
     /// <param name="image">The blocks, copied for the volume.</param>
+    /// <param name="container">
+    ///  Makes the image that a change gives of the changed blocks, or null when the blocks are the image.
+    /// </param>
+    /// <param name="clock">The clock that dates a change, or null for the computer's.</param>
     /// <returns>The volume.</returns>
-    public static ProDosVolume Read(ReadOnlySpan<byte> image)
+    public static ProDosVolume Read(ReadOnlySpan<byte> image, Func<byte[], byte[]>? container = null, TimeProvider? clock = null)
     {
         if (!IsVolume(image) || image.Length / BlockSize > 65536)
         {
             throw new InvalidDataException("A ProDOS volume is 3-65535 addressable blocks with a directory at block 2.");
         }
 
-        return new(image.ToArray());
+        return new(image.ToArray(), container ?? (blocks => blocks), clock ?? TimeProvider.System);
     }
 
     /// <summary>
@@ -201,40 +220,27 @@ public sealed class ProDosVolume : IMediaVolume
         return new(name, contents, Problem: ProblemOf(entry) ?? ProblemOf(entry.Name, part));
     }
 
-    /// <summary>
-    ///  Adds or replaces a file, without modifying this volume.
-    /// </summary>
-    /// <param name="path">Its path, relative to the root.</param>
-    /// <param name="contents">The file's bytes.</param>
-    /// <param name="options">Type and auxiliary type.</param>
-    /// <param name="overwrite">Whether an unlocked file may be replaced.</param>
-    /// <returns>A new image.</returns>
-    public byte[] Inject(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A new file is binary unless it is given a type. This volume is not changed, here or by the other changes.
+    ///  </para>
+    /// </remarks>
+    public byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
         options ??= new();
-        string clean = PathOf(path);
-        if (clean.Length == 0) { throw new ArgumentException("A file name is required.", nameof(path)); }
-        int slash = clean.LastIndexOf('/');
-        string parent = slash < 0 ? "" : clean[..slash];
-        string name = clean[(slash + 1)..];
-        ValidateName(name);
-        (int directory, int parentKey) = Directory(parent);
-        ProDosEntry? existing = Entries(directory).FirstOrDefault(entry => MediaFileRules.Same(entry.Name, name));
-        if (existing is not null)
+        (string parent, string name, int directory, int parentKey, ProDosEntry? existing) = Place(path);
+        if (existing is null)
+        {
+            RequireRoom(directory);
+        }
+        else
         {
             MediaFileRules.Exists(Info(existing, parent), overwrite);
         }
-        else if (directory == Root && Word(Block(directory), 0x25) >= RootCapacity())
-        {
-            throw new IOException($"The ProDOS volume directory is full ({RootCapacity()} files).");
-        }
-        else if (Word(Block(directory), 0x25) == 65535)
-        {
-            throw new IOException("The ProDOS directory is full.");
-        }
 
         int type = options.Type is null ? existing?.Type ?? 6 : Type(options.Type);
-        if (type == 15) { throw new NotSupportedException("Creating ProDOS directories is not supported."); }
+        if (type == 15) { throw new ArgumentException("A file cannot have a directory's type.", nameof(options)); }
         long aux = options.Address ?? existing?.Aux ?? 0;
         if (aux is < 0 or > 65535)
         {
@@ -243,27 +249,13 @@ public sealed class ProDosVolume : IMediaVolume
 
         if (options.ExecutionAddress is not null)
         {
-            throw new NotSupportedException("ProDOS files have no execution address.");
+            throw new ArgumentException("A ProDOS file has no execution address.", nameof(options));
         }
 
         if (contents.Length > 0xFFFFFF) { throw new IOException("A ProDOS file is at most 16,777,215 bytes."); }
 
-        ProDosVolume work = new((byte[])_image.Clone());
-        work.Directory(parent);
-        List<int> old = existing is null ? [] : work.Owned(existing);
-        work.Claim(existing);
-        int directoryBlock = old.FirstOrDefault(work._directories.Contains, -1);
-        if (directoryBlock >= 0)
-        {
-            throw new InvalidDataException($"ProDOS block {directoryBlock} is shared by '{name}' and a directory.");
-        }
-
-        int shared = old.FirstOrDefault(work._claimed.Contains, -1);
-        if (shared >= 0)
-        {
-            throw new InvalidDataException($"ProDOS block {shared} is shared by '{name}' and another file.");
-        }
-
+        ProDosVolume work = Copy();
+        List<int> old = work.Take(existing);
         int dataBlocks = Math.Max(1, (contents.Length + BlockSize - 1) / BlockSize);
         int storage = contents.Length <= BlockSize ? 1 : dataBlocks <= IndexSize ? 2 : 3;
         int needed = storage == 1 ? 1 : storage == 2 ? dataBlocks + 1 : dataBlocks + ((dataBlocks + IndexSize - 1) / IndexSize) + 1;
@@ -310,14 +302,16 @@ public sealed class ProDosVolume : IMediaVolume
         if (existing is null)
         {
             entry.Clear();
-            entry[0] = (byte)((storage << 4) | name.Length);
-            Encoding.ASCII.GetBytes(name.ToUpperInvariant(), entry[1..]);
+            PutName(entry, name);
             entry[0x1E] = 0xE3;
             Put(entry, 0x25, directory);
+            Stamp(entry[0x18..]);
         }
 
         entry[0] = (byte)((storage << 4) | (entry[0] & 15));
-        if (options.Locked) { entry[0x1E] &= unchecked((byte)~0x82); }
+        if (options.Locked) { entry[0x1E] &= unchecked((byte)~Unlocked); }
+        entry[0x1E] |= Changed;
+        Stamp(entry[0x21..]);
         entry[0x10] = (byte)type;
         Put(entry, 0x11, allocated[0]);
         Put(entry, 0x13, needed);
@@ -326,7 +320,203 @@ public sealed class ProDosVolume : IMediaVolume
         entry[0x17] = (byte)(contents.Length >> 16);
         Put(entry, 0x1F, (int)aux);
         if (existing is null) { Put(work.WriteBlock(directory), 0x25, Word(work.Block(directory), 0x25) + 1); }
-        return work._image;
+        return _container(work._image);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A directory is deleted only when it is empty, as ProDOS and SOS do.
+    ///  </para>
+    /// </remarks>
+    public byte[] Delete(string path)
+    {
+        string clean = PathOf(path);
+        (ProDosEntry entry, string part) = Locate(clean);
+        RequireUnlocked(entry, part, 0x80);
+        ProDosVolume work = Copy();
+        if (entry.Storage == 13)
+        {
+            (int key, _) = Directory(clean);
+            if (Entries(key).Any()) { throw new IOException($"The directory '{part}' is not empty."); }
+            work.Claim(except: null);
+            foreach (int block in DirectoryChain(key))
+            {
+                RequireOwn(block, entry.Name, work._claimed, "another file");
+                work.Mark(block, free: true);
+            }
+        }
+        else
+        {
+            foreach (int block in work.Take(entry)) { work.Mark(block, free: true); }
+        }
+
+        int directory = Directory(ParentOf(clean).Parent).Key;
+        int files = Word(Block(directory), 0x25);
+        if (files == 0) { throw new InvalidDataException("The ProDOS directory counts no files, but has some."); }
+        work.WriteBlock(entry.Block)[entry.Offset] = 0;
+        Put(work.WriteBlock(directory), 0x25, files - 1);
+        return _container(work._image);
+    }
+
+    /// <inheritdoc/>
+    public byte[] Rename(string path, string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ValidateName(name);
+        string clean = PathOf(path);
+        (ProDosEntry entry, string part) = Locate(clean);
+        RequireUnlocked(entry, part, 0x40);
+        if (Entries(Directory(ParentOf(clean).Parent).Key, strict: false).Any(
+            other => MediaFileRules.Same(other.Name, name) && (other.Block, other.Offset) != (entry.Block, entry.Offset)))
+        {
+            throw new IOException($"The directory already has '{name.ToUpperInvariant()}'.");
+        }
+
+        ProDosVolume work = Copy();
+        Span<byte> renamed = work.WriteBlock(entry.Block).Slice(entry.Offset, EntrySize);
+        PutName(renamed, name);
+        renamed[0x1E] |= Changed;
+
+        // A directory's own header has its name too.
+        if (entry.Storage == 13) { PutName(work.WriteBlock(Directory(clean).Key)[4..], name); }
+        return _container(work._image);
+    }
+
+    /// <inheritdoc/>
+    public byte[] SetLocked(string path, bool locked)
+    {
+        (ProDosEntry entry, _) = Locate(PathOf(path));
+        ProDosVolume work = Copy();
+        int access = locked ? entry.Access & ~Unlocked : entry.Access | Unlocked;
+        if (access != entry.Access) { work.WriteBlock(entry.Block)[entry.Offset + 0x1E] = (byte)(access | Changed); }
+        return _container(work._image);
+    }
+
+    /// <inheritdoc/>
+    public byte[] MakeDirectory(string path)
+    {
+        (string parent, string name, int directory, int parentKey, ProDosEntry? existing) = Place(path);
+        if (existing is not null) { throw new IOException($"The volume already has '{Info(existing, parent).Path}'."); }
+        RequireRoom(directory);
+        ProDosVolume work = Copy();
+        work.Claim(except: null);
+        ProDosEntry slot = work.Slot(directory, parentKey);
+        int key = work.Allocate();
+        Span<byte> entry = work.WriteBlock(slot.Block).Slice(slot.Offset, EntrySize);
+        entry.Clear();
+        entry[0] = 0xD0;
+        PutName(entry, name);
+        entry[0x10] = 0x0F;
+        Put(entry, 0x11, key);
+        Put(entry, 0x13, 1);
+        PutThree(entry, 0x15, BlockSize);
+        Stamp(entry[0x18..]);
+        entry[0x1E] = 0xE3;
+        Stamp(entry[0x21..]);
+        Put(entry, 0x25, directory);
+
+        Span<byte> block = work.WriteBlock(key);
+        block.Clear();
+        Span<byte> header = block[4..];
+        header[0] = 0xE0;
+        PutName(header, name);
+
+        // ProDOS wants this byte in a subdirectory's header; SOS reserves it.
+        header[0x10] = 0x75;
+        Stamp(header[0x18..]);
+        header[0x1E] = 0xE3;
+        header[0x1F] = EntrySize;
+        header[0x20] = (byte)PerBlock(Block(directory));
+
+        // The entry's place, counting a block's entries from 1; a first block's header is one of them.
+        Put(header, 0x23, slot.Block);
+        header[0x25] = (byte)(((slot.Offset - 4) / EntrySize) + 1);
+        header[0x26] = EntrySize;
+        Put(work.WriteBlock(directory), 0x25, Word(work.Block(directory), 0x25) + 1);
+        return _container(work._image);
+    }
+
+    // The volume to make a change in, unless this one is damaged.
+    private ProDosVolume Copy() => Problems is [string problem, ..]
+        ? throw new InvalidDataException($"The volume is damaged, so it is not changed. {problem}")
+        : new((byte[])_image.Clone(), _container, _clock);
+
+    private static (string Parent, string Name) ParentOf(string path)
+    {
+        int slash = path.LastIndexOf('/');
+        return slash < 0 ? ("", path) : (path[..slash], path[(slash + 1)..]);
+    }
+
+    // Where a new file or directory goes, and what has its name there.
+    private (string Parent, string Name, int Directory, int ParentKey, ProDosEntry? Existing) Place(string path)
+    {
+        string clean = PathOf(path);
+        if (clean.Length == 0) { throw new ArgumentException("A file name is required.", nameof(path)); }
+        (string parent, string name) = ParentOf(clean);
+        ValidateName(name);
+        (int directory, int parentKey) = Directory(parent);
+        return (parent, name, directory, parentKey, Entries(directory).FirstOrDefault(entry => MediaFileRules.Same(entry.Name, name)));
+    }
+
+    private void RequireRoom(int directory)
+    {
+        int files = Word(Block(directory), 0x25);
+        if (directory == Root && files >= RootCapacity())
+        {
+            throw new IOException($"The ProDOS volume directory is full ({RootCapacity()} files).");
+        }
+
+        if (files == 65535) { throw new IOException("The ProDOS directory is full."); }
+    }
+
+    // Finds what every other file and directory uses, and gives the blocks of the file to be changed, which must be its
+    // own; none when it is new.
+    private List<int> Take(ProDosEntry? file)
+    {
+        List<int> blocks = file is null ? [] : Owned(file);
+        Claim(file);
+        foreach (int block in blocks)
+        {
+            RequireOwn(block, file?.Name, _directories, "a directory");
+            RequireOwn(block, file?.Name, _claimed, "another file");
+        }
+
+        return blocks;
+    }
+
+    // Refuses a file that lists as locked, or whose access has not the bit that a change needs.
+    private static void RequireUnlocked(ProDosEntry entry, string part, int bit)
+    {
+        if (IsLocked(entry) || (entry.Access & bit) == 0) { throw new IOException($"'{part}' is locked."); }
+    }
+
+    private static bool IsLocked(ProDosEntry entry) => (entry.Access & 0x82) != 0x82;
+
+    private static void RequireOwn(int block, string? name, HashSet<int> others, string other)
+    {
+        if (others.Contains(block))
+        {
+            throw new InvalidDataException($"ProDOS block {block} is shared by '{name}' and {other}.");
+        }
+    }
+
+    // Names an entry or a directory's header, which keeps its storage type. GS/OS keeps which letters of a name are in
+    // lower case in the two version bytes, when the second's high bit is set; that is of the old name, so it goes.
+    private static void PutName(Span<byte> entry, string name)
+    {
+        entry[0] = (byte)((entry[0] & 0xF0) | name.Length);
+        entry.Slice(1, 15).Clear();
+        Encoding.ASCII.GetBytes(name.ToUpperInvariant(), entry[1..]);
+        if ((entry[0x1D] & 0x80) != 0) { entry.Slice(0x1C, 2).Clear(); }
+    }
+
+    // Puts the time, as Date reads it.
+    private void Stamp(Span<byte> at)
+    {
+        DateTime now = _clock.GetLocalNow().DateTime;
+        Put(at, 0, ((now.Year % 100) << 9) | (now.Month << 5) | now.Day);
+        Put(at, 2, (now.Hour << 8) | now.Minute);
     }
 
     private (int Key, int Parent) Directory(string path)
@@ -711,7 +901,7 @@ public sealed class ProDosVolume : IMediaVolume
             return block;
         }
 
-        throw new IOException($"The ProDOS volume '{Name}' has no free blocks.");
+        throw new IOException($"The volume '{Name}' has no free blocks.");
     }
 
     private bool Available(int block)
@@ -797,7 +987,7 @@ public sealed class ProDosVolume : IMediaVolume
         entry.Storage == 13 ? "DIR" : TypeName(entry.Type),
         entry.Storage == 13 ? null : entry.Length,
         entry.Storage == 13,
-        (entry.Access & 0x82) != 0x82,
+        IsLocked(entry),
         entry.Aux,
         Sectors: entry.Blocks,
         TypeCode: entry.Type,
@@ -893,9 +1083,21 @@ public sealed class ProDosVolume : IMediaVolume
             ? value : throw new ArgumentException($"'{type}' is not a ProDOS file type.", nameof(type));
     }
 
+    /// <inheritdoc/>
+    public string FitName(string name, int number = 1)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return number == 1 && IsName(name) ? name : s_names.Fit(name, number);
+    }
+
+    private static bool IsName(string name) =>
+        name.Length is >= 1 and <= 15 && char.IsAsciiLetter(name[0]) && name.All(IsNameCharacter);
+
+    private static bool IsNameCharacter(char character) => char.IsAsciiLetterOrDigit(character) || character == '.';
+
     private static void ValidateName(string name)
     {
-        if (name.Length is < 1 or > 15 || !char.IsAsciiLetter(name[0]) || !name.All(c => char.IsAsciiLetterOrDigit(c) || c == '.'))
+        if (!IsName(name))
         {
             throw new ArgumentException($"'{name}' is not a ProDOS name: 1-15 letters, digits and periods, from a letter.", nameof(name));
         }

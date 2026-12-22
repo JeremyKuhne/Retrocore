@@ -11,8 +11,8 @@ using Retrocore.Media;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the debugger's support of Business BASIC's versions, 1.23, 1.1 and 1.3, each booted from a SOS disk built
-///  from the SDK's sources.
+///  Verifies the debugger's support of Business BASIC's versions, 1.23, 1.0, 1.1, 1.2 and 1.3, each booted from a SOS
+///  disk built from the SDK's sources.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -32,27 +32,21 @@ public sealed class Apple3BusinessBasicTests
 
     /// <summary>
     ///  With each version in memory, the debugger finds its hooks and its source, not another's, stops at an error
-    ///  with its message, and reads the program and its variables.
+    ///  with its message, and reads the program, its variables, and its GOSUB and FOR entries.
     /// </summary>
     /// <param name="version">The version, as its source's <c>VERSION</c> has it.</param>
-    /// <param name="signOn">Its sign-on's version.</param>
+    /// <param name="signOn">How its sign-on starts.</param>
     [TestMethod]
-    [DataRow(123, "v1.23")]
-    [DataRow(110, "v1.1")]
-    [DataRow(130, "v1.3")]
+    [DataRow(123, "Apple Business BASIC v1.23 ")]
+    [DataRow(100, "APPLE BUSINESS BASIC V 1.0 ")]
+    [DataRow(110, "Apple Business BASIC v1.1 ")]
+    [DataRow(120, "Apple Business BASIC v1.2 ")]
+    [DataRow(130, "Apple Business BASIC v1.3 ")]
     public void DebuggerFindsTheVersionInMemory(int version, string signOn)
     {
         string sdk = SosBootDiskTests.SdkDirectory;
         string source = Path.Join(Apple3SdkModules.Directory(sdk), "BusinessBasic", "BusinessBasic.asm");
-        AssemblyResult interpreter = version switch
-        {
-            110 => Apple3SdkModules.AssembleBusinessBasic11(source),
-            130 => Apple3SdkModules.AssembleBusinessBasic13(source),
-            _ => Apple3SdkModules.AssembleBusinessBasic(source),
-        };
-
-        SosInterpreterFile code = SosInterpreterFile.Read(interpreter.Sections[0].Bytes.ToArray());
-        SosVolumeBuilder disk = Apple3SdkModules.BuildSosBootDisk(sdk, "BASIC", code.LoadAddress, code.Code);
+        (SosVolumeBuilder disk, AssemblyResult interpreter) = BootDisk(version);
 
         Apple3Machine machine = Apple3MachineTests.Machine();
         Apple3DebugTarget target = new(machine);
@@ -63,7 +57,7 @@ public sealed class Apple3BusinessBasicTests
         target.Basic.Should().BeNull("SOS has not loaded BASIC yet");
 
         // BASIC signs on, finds no HELLO, and prompts.
-        bool SignsOn(string row) => row.Contains($"Apple Business BASIC {signOn} ", StringComparison.Ordinal);
+        bool SignsOn(string row) => row.Contains(signOn, StringComparison.Ordinal);
         bool Prompts()
         {
             string[] rows = machine.ReadTextScreen();
@@ -97,7 +91,11 @@ public sealed class Apple3BusinessBasicTests
         machine.Bus.Write(BankRegister, bank);
         debug.Position(target, gone).Should().Be(statement);
 
-        foreach (char key in "10 A=6*7\r20 GOTO 999\rRUN\r") { target.Key(key).Should().BeTrue(); }
+        foreach (char key in "10 GOSUB 20\r20 FOR A=42 TO 43:GOSUB 30\r30 GOTO 999\rRUN\r")
+        {
+            target.Key(key).Should().BeTrue();
+        }
+
         RunTo(rom.Gone);
         debug.Resolve("ExecuteStatement", target).Should().Be(gone);
 
@@ -123,11 +121,18 @@ public sealed class Apple3BusinessBasicTests
         RunTo(rom.Error);
         Apple3BasicMemory memory = new(machine.Bus);
         target.BasicError().Message.Should().Be("?UNDEF'D STATEMENT ERROR");
-        BasicProgram.Read(BasicDialect.BusinessBasic, memory).ToText().Should().Be("10 A=6*7\n20 GOTO 999\n");
+        BasicProgram.Read(BasicDialect.BusinessBasic, memory).ToText().Should().Be("10 GOSUB 20\n20 FOR A=42 TO 43:GOSUB 30\n30 GOTO 999\n");
         BasicVariables variables = new(BasicDialect.BusinessBasic, memory);
         BasicVariable a = variables.Simple().Single();
         a.Name.Should().Be("A");
         variables.Read(a.Kind, a.ValueAddress).Number.Should().Be(42);
+
+        // The stack has both GOSUBs, the newest first, and the FOR between them.
+        target.BasicGosubs.Should().NotBeNull();
+        target.BasicGosubs.Select(entry => entry.Line).Should().Equal(20, 10);
+        BasicLoop loop = variables.Loops(target.BasicStack, target.BasicForSize, target.BasicGosubSize).Single();
+        loop.Limit.Should().Be(43);
+        loop.Line.Should().Be(20);
 
         bool InBasic(IDebugModule module) => module.TryResolve("ExecuteStatement", out _);
 
@@ -140,5 +145,38 @@ public sealed class Apple3BusinessBasicTests
                 target.StepCycle();
             }
         }
+    }
+
+    /// <summary>
+    ///  Starts a SOS disk that boots a version of Business BASIC, all from the SDK's sources: on SOS 1.3, or SOS 1.0 for
+    ///  BASIC 1.0, whose code reaches past where the later kernels start.
+    /// </summary>
+    /// <param name="version">BASIC's version, as its source's <c>VERSION</c> has it.</param>
+    /// <returns>The disk, and BASIC's interpreter.</returns>
+    internal static (SosVolumeBuilder Disk, AssemblyResult Interpreter) BootDisk(int version)
+    {
+        string sdk = SosBootDiskTests.SdkDirectory;
+        string roms = Apple3SdkModules.Directory(sdk);
+        string source = Path.Join(roms, "BusinessBasic", "BusinessBasic.asm");
+        AssemblyResult interpreter = version switch
+        {
+            100 => Apple3SdkModules.AssembleBusinessBasic10(source),
+            110 => Apple3SdkModules.AssembleBusinessBasic11(source),
+            120 => Apple3SdkModules.AssembleBusinessBasic12(source),
+            130 => Apple3SdkModules.AssembleBusinessBasic13(source),
+            _ => Apple3SdkModules.AssembleBusinessBasic(source)
+        };
+
+        byte[] file = interpreter.Sections[0].Bytes.ToArray();
+        if (version == 100)
+        {
+            string path = Path.Join(roms, "Sos", "SosKernel.asm");
+            byte[] kernel = Apple3SdkModules.AssembleSosKernel(path, version: 100).Sections[0].Bytes.ToArray();
+            byte[] drivers = Apple3SdkModules.BuildSosDriverFile(sdk, drives: 1, ["Console"]);
+            return (SosBootDisk.Create("BASIC", Apple3SdkModules.BuildSosBoot(sdk), kernel, drivers, file), interpreter);
+        }
+
+        SosInterpreterFile code = SosInterpreterFile.Read(file);
+        return (Apple3SdkModules.BuildSosBootDisk(sdk, "BASIC", code.LoadAddress, code.Code), interpreter);
     }
 }

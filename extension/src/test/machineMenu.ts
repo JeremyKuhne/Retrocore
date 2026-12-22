@@ -47,6 +47,7 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
     const configurations = await vscode.commands.executeCommand<vscode.DebugConfiguration[]>("retrocore.machine.configurations");
     assert.deepEqual(configurations.map(configuration => configuration.name), [
         "Apple IIe (enhanced) (Retrocore)", "Apple IIe (Retrocore)", "Apple II Plus (Retrocore)", "Apple II (Retrocore)", "Apple III (Retrocore)",
+        "Apple III Plus (Retrocore)",
         "TRS-80 Model I (Level II) (Retrocore)", "TRS-80 Model I (Level I) (Retrocore)", "TRS-80 Model III (Retrocore)",
         "TRS-80 Model III (Level I) (Retrocore)",
         "TRS-80 Model 4 (Retrocore)", "TRS-80 Model 4P (Retrocore)", "TRS-80 Model II (Retrocore)", "TRS-80 Model 12 (Retrocore)",
@@ -57,8 +58,10 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
         "Commodore 64 (Retrocore)",
         "Commodore 128 (Retrocore)",
         "BBC Micro Model B (Retrocore)", "BBC Micro Model A (Retrocore)", "Atari 800 (Retrocore)", "Atari 400 (Retrocore)",
+        "Atari 1200XL (Retrocore)", "Atari 600XL (Retrocore)", "Atari 800XL (Retrocore)", "Atari 65XE (Retrocore)", "Atari 130XE (Retrocore)",
         "MITS Altair 8800 (Retrocore)", "OSI Model 400 (6502) (Retrocore)", "OSI Model 400 (6800) (Retrocore)",
-        "Kaypro II (Retrocore)", "Apple Lisa 2 (Retrocore)", "ColecoVision (Retrocore)", "Coleco Adam (Retrocore)",
+        "Kaypro II (Retrocore)", "Kaypro 4 (Retrocore)", "Apple Lisa 2 (Retrocore)", "Macintosh 128K (Retrocore)", "Macintosh 512K (Retrocore)",
+        "ColecoVision (Retrocore)", "Coleco Adam (Retrocore)",
         "Xerox Alto II (Retrocore)", "TI-99/4A (Retrocore)"
     ]);
     assert.ok(configurations.every(configuration => configuration.debugHost === undefined), "the packaged host runs them");

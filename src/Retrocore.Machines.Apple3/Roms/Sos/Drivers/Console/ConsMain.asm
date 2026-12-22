@@ -236,8 +236,8 @@ KIHBFCH:
 
 ;; Takes the next key from the type-ahead buffer, waiting for one unless no-wait is on.
 ;;
-;; Before it waits it turns the video on, and it shrinks the buffer to one key and unmasks the keyboard interrupt. In
-;; escape mode it shows a plus sign at the cursor while it waits.
+;; Before it waits it turns the video on (1.12 leaves that to <CNSLREAD>), and it shrinks the buffer to one key and
+;; unmasks the keyboard interrupt. In escape mode it shows a plus sign at the cursor while it waits.
 ;; In: E_IER = the keyboard interrupt masked, interrupt = clear
 ;; Out: carry = clear for a key and set for none (no-wait found the buffer empty, or the attention key ended the read),
 ;;   A = the key's character, X = its modifier byte
@@ -245,6 +245,7 @@ KIHBFCH:
 GETKEY:
     lda a:KEYCNT
     bne @L030
+    .if VERSION >= 130
     php
     sei
     lda SCRNMODE
@@ -254,6 +255,7 @@ GETKEY:
     ora #<BITON5                    ; the video on
     sta E_REG
     plp
+    .endif
     bit a:NOWAIT
     bpl @L010
     asl a:READING                   ; carry set: no key

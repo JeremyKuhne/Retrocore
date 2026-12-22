@@ -22,7 +22,7 @@
 ;; Reports error X: through `ON ERR` when the program has it in force, otherwise with a message, then goes back to
 ;; the prompt.
 ;;
-;; It clears <ProgramLoading> (not in 1.1), sends output back to the `OUTPUT#` device (<OutputFileNumber> from
+;; It clears <ProgramLoading> (from 1.23 on), sends output back to the `OUTPUT#` device (<OutputFileNumber> from
 ;; <OutputFileNumber>+1, in case the error came during `PRINT#`), keeps the number in <ErrorCode> (the `ERR` function)
 ;; and frees the string temporaries.
 ;;
@@ -34,12 +34,16 @@
 ;; it closes any `EXEC` file and goes to <ReadyForCommand>.
 ;;
 ;; The number is the message's place in <ErrorMessages>, from 1 (<ERROR_NEXT_WITHOUT_FOR>). A SOS error with no number
-;; of BASIC's own comes through <ReportSosError> as SOS CALL (<ERROR_SOS_CALL>), with SOS's code in <SosError>.
+;; of BASIC's own comes through <ReportSosError> as SOS CALL (<ERROR_SOS_CALL>), with SOS's code in <SosError> (1.0
+;; doesn't keep it).
 ;; `INPUT`'s errors 253 (extra ignored) and 254 (bad input) come here only when `ON ERR` can take them, and
 ;; `CONTROL-C`'s 255 goes to <TrapError> from <HandleBreak>.
 ;;
 ;; In 1.3, before a program has reached the prompt (<StartupDone> clear), it first prints the name of the program the
 ;; selector started.
+;;
+;; 1.0 sets <StoppedLine> only when the program stops, so `CONT` after an error goes on with the last stop's line, and
+;; empties the stack after an error in a program. Its `INPUT` errors don't come here.
 ;; In: X = the error number
 ;; See: <ReportMessage>, <TrapError>, <ReportSosError>
 ;; Also: ERROR (BB13)
@@ -86,10 +90,14 @@
     beq Untrapped
     dey
     sty ErrorLine+1
+    .if VERSION >= 110
     sty StoppedLine+1
+    .endif
     ldy CurrentLine
     sty ErrorLine
+    .if VERSION >= 110
     sty StoppedLine
+    .endif
     bit OnErrorActive
     bpl Untrapped
     jmp TrapError                           ; ON ERR takes it
@@ -152,6 +160,15 @@
     pla
     cmp #$80
     bcc PrintMessage
+    .if VERSION = 100
+    ldy CurrentLine+1                       ; 1.0: an error in a program empties the stack
+    iny
+    beq PrintSuffix                         ; Direct
+    jsr ResetStack
+
+    ;; Prints the end of the message.
+    PrintSuffix:
+    .endif
     lda #<(ErrorSuffix)
     ldy #>(ErrorSuffix)
     ldx #TemporaryDescriptors
@@ -163,7 +180,7 @@
 ;; Prints a message, then ` IN ` and the line when a program was running, ends the line, closes any `EXEC` file and
 ;; goes to <ReadyForCommand>.
 ;;
-;; BREAK and `INPUT`'s EXTRA IGNORED come here with their own messages.
+;; BREAK and, but for 1.0, `INPUT`'s EXTRA IGNORED come here with their own messages.
 ;; In: A = the message's low byte, Y = its high byte, X = its bank; the message ends with a zero
 ;; See: <ReportError>, <Statements::StopOrEnd>
 ;; Also: ERRFIN (BB13)
@@ -230,8 +247,9 @@
 
 ;; The prompt: reads a line, then runs it at once or, when it starts with a line number, puts it into the program.
 ;;
-;; Each time round, it sets <CurrentLine> direct and, but in 1.1, <StartupDone>, starts a new screen line unless the
-;; cursor is at the left (from <ReadCursorPosition>, which reads <Console::CursorColumn>), and turns the console's
+;; Each time round, it sets <CurrentLine> direct and, from 1.23 on, <StartupDone>, starts a new screen line unless the
+;; cursor is at the left (from <ReadCursorPosition>, which reads <Console::CursorColumn>; 1.0 goes by
+;; <TerminalPosition>), and turns the console's
 ;; any-key event off for the prompt: it calls D_CONTROL with priority zero in <Console::AnyKeyEvent>, then puts
 ;; `ON KBD`'s priority back there for `CONT` to turn it on again. It clears <PendingEvents> and reads the line with the
 ;; prompt `)` through <InputLine::WithPrompt>.
@@ -266,9 +284,13 @@
     .if DEBUG || RUNTIME
     jsr ProgramPrefix::StripFileName        ; Apple's 1.3 source has this, but the 1.3 file on the disk doesn't
     .endif
+    .if VERSION >= 110
     jsr ReadCursorPosition
     lda a:Console::CursorColumn
     sta TerminalPosition
+    .else
+    lda TerminalPosition
+    .endif
     beq AtLeft                              ; At the left already
     jsr PrintNewline
 
@@ -390,6 +412,9 @@
     Terminate:
     lda #0
     sta InputBuffer,X
+    .if VERSION = 100
+    sta TerminalPosition                    ; The RETURN put the cursor at the left; `INPUT#` moves nothing
+    .endif
     lda #0
     sta SavedY
     ldx #<(InputBuffer-1)
@@ -419,11 +444,14 @@
 ;; <ExtendedReservedWords>, become two bytes, <TOKEN_ESCAPE> and the token. A word is a keyword only with a separator
 ;; (anything but a letter, digit or period) before and after it, or when it ends in one, as `TAB(` does, so long
 ;; variable names can hold keywords. Letters may be in either case, and spaces inside a keyword are skipped. Spaces
-;; outside quotes are dropped, `?` becomes `PRINT` and `!` becomes `REM` (not in 1.1). Quoted text, and everything
+;; outside quotes are dropped, `?` becomes `PRINT` and `!` becomes `REM` (from 1.2 on). Quoted text, and everything
 ;; after `REM`, is copied as it is.
 ;;
+;; In 1.0 a period separates words too, and `DATA`'s text is tokenized like any other; and a name that starts with
+;; `DATA` after a separator is the keyword.
+;;
 ;; <TokenizeState> says when to copy: bit 7 set copies characters unchanged; a colon always turns tokenizing back on,
-;; and a comma does when bit 6 is clear. `DATA`, `IMAGE` and `CAT` copy up to the colon. In a direct line
+;; and a comma does when bit 6 is clear. `DATA` (not in 1.0), `IMAGE` and `CAT` copy up to the colon. In a direct line
 ;; (<SourceStart>+1 = $FF), `INVOKE` and `RENAME` copy up to the colon, the other disk commands from `LOAD` to `CATALOG`
 ;; up to the next comma or colon, and `OPEN` tokenizes up to its first comma and copies after it, which bit 7 of
 ;; <IntegerType> marks.
@@ -492,13 +520,16 @@
     bit TokenizeState
     bmi StoreToken                          ; Copying
     cmp #' '+1
-    .if VERSION = 110
+    .if VERSION = 100
+    bcc Advance                             ; A space: drop it
+    .elseif VERSION = 110
     bcs CheckQuestion
+    jmp Advance                             ; A space: drop it
     .else
     bcs NotSpace
-    .endif
     jmp Advance                             ; A space: drop it
-    .if VERSION >= 123
+    .endif
+    .if VERSION >= 120
 
     ;; Turns `!` into `REM`, and keeps the punctuation below it.
     NotSpace:
@@ -571,11 +602,17 @@
     and #$7F
     jsr Tokenizer::IsSeparator
     bcc CheckBefore
+    .if VERSION = 100
+    lda Counter                             ; Or is it DATA or FN?
+    cmp #TOKEN_DATA
+    beq CheckBefore
+    .else
     lda Counter                             ; Or is it EXFN. or EXFN%., or FN?
     cmp #TOKEN_EXFN_INTEGER-1
     beq CheckBefore
     cmp #TOKEN_EXFN_INTEGER
     beq CheckBefore
+    .endif
     cmp #TOKEN_FN
     bne ToNextKeyword
     bit Counter+1                           ; FN is in the second list
@@ -621,8 +658,10 @@
     inx
     cmp #TOKEN_REM
     beq CopyRemark
+    .if VERSION >= 110
     cmp #TOKEN_DATA
     beq CopyToColon
+    .endif
     cmp #'"'                                ; A quote
     beq CopyUntil
     cmp #TOKEN_IMAGE+2
@@ -739,7 +778,9 @@
     bne ToTryKeyword
     ldx Temporary                           ; No keyword: store the character
     lda InputBuffer,X
+    .if VERSION >= 110
     and #$7F
+    .endif
     jmp StoreToken
 
     ;; Ends the tokens with two zeros and points <TextPointer> at <InputBuffer>-1.
@@ -766,7 +807,7 @@
 ; The tokenizer's helpers, continued.
 .scope Tokenizer continued
 
-;; Tells whether a character separates words: anything but a letter, a digit or a period does.
+;; Tells whether a character separates words: anything but a letter, a digit or a period does (in 1.0 a period too).
 ;; In: A = the character
 ;; Out: carry = clear for a separator
 ;; Keeps: A, X, Y
@@ -779,8 +820,10 @@
     bcs Separator
     cmp #'0'
     bcs Done
+    .if VERSION >= 110
     cmp #'.'
     beq Done
+    .endif
 
     ;; Returns with carry clear: a separator.
     ;; Also: CKRT1 (BB13)
@@ -856,11 +899,15 @@
     inx
     cpx #POINTER_PAGE_LIMIT
     bcc FromPage
+    .if VERSION = 100
+    ldx #POINTER_PAGE_FIRST                 ; Into the next bank pair
+    .else
     pha                                     ; Into the next bank pair
     txa
     sbc #POINTER_PAGE_LIMIT-POINTER_PAGE_FIRST
     tax
     pla
+    .endif
     inc SourceStartXByte
     bne FromPage                            ; Always
     bcs FromAddress                         ; Never reached
@@ -886,7 +933,7 @@
 ;; their addresses by token. The scope is in pieces through the files, in Apple's order.
 .scope Statements
 
-;; The `NEW` statement: deletes the program and its variables, closing all files.
+;; The `NEW` statement: deletes the program and its variables, closing all files (1.0 only forgets them).
 ;;
 ;; With anything after `NEW` it returns at once, and the statement fetcher reports SYNTAX.
 ;; See: <EraseProgram>
@@ -900,10 +947,14 @@
 
 ;; Deletes the program and its variables: closes all files, resets BASIC's state with <ResetInterpreter>, then
 ;; clears everything as <ResetProgramState> does. <ColdStart> calls it.
+;;
+;; 1.0 leaves the files to <ResetInterpreter>, which forgets them without closing them.
 ;; See: <ResetInterpreter>, <ResetProgramState>
 ;; Also: SCRTCH (BB13)
 .proc EraseProgram
+    .if VERSION >= 110
     jsr Files::CloseAll
+    .endif
     jsr ResetInterpreter
     ; Falls into ResetProgramState.
 .endproc
@@ -935,8 +986,8 @@
 
 .endscope
 
-;; Closes all files and clears the variables, arrays and strings, `ERR`, `ERRLIN`, `KBD` and `EOF`, then takes back
-;; all memory, points `DATA` at the program's start and resets the stack.
+;; Closes all files and clears the variables, arrays and strings, `ERR`, `ERRLIN`, `KBD` and `EOF` (in 1.0 only `EOF`),
+;; then takes back all memory, points `DATA` at the program's start and resets the stack.
 ;;
 ;; The strings start again at <MemoryTop>, and the simple variables and the end of the variables (<VariablesStart> and
 ;; <VariablesEnd>) go back to <ArraysStart>, the program's end. Memory comes back with <Segments::Grow>, `DATA` with
@@ -968,11 +1019,16 @@
     sty VariablesEnd+1
     stx VariablesEndXByte
     lda #0
+    .if VERSION = 100
+    sta EndOfFileNumber                     ; EOF
+    sta ErrorText+1                         ; Meant to leave no error to RESUME, which tests ErrorTextXByte
+    .else
     sta LastKey                             ; KBD
     sta ErrorCode                           ; ERR
     sta ErrorLine                           ; ERRLIN
     sta ErrorLine+1
     sta EndOfFileNumber                     ; EOF
+    .endif
 
     ;; Takes back all memory with <Segments::Grow>, points `DATA` at the program's start with <Statements::Restore>, and
     ;; resets the stack.
@@ -987,8 +1043,9 @@
 ;; Empties the stack, keeping only the caller's return address, and resets the formula evaluator's stacks.
 ;;
 ;; The stack pointer goes to <STACK_END> and into <StatementStack>; `GOSUB` and `FOR` entries are gone. The byte above,
-;; the zero <ColdStart> pushed, stays at the bottom for <FindForFrame>. Apple's comment said it also frees the string
-;; temporaries and forbids `CONT`; the code does neither.
+;; the zero <ColdStart> pushed, stays at the bottom for <FindForFrame>. In 1.0 the byte above is left from an address
+;; <ColdStart>'s call of <EraseProgram> pushed, which is no entry's token either. Apple's comment said it also frees the
+;; string temporaries and forbids `CONT`; the code does neither.
 ;; Entry: Done = returns, for `CLEAR` with something after it
 ;; Also: STKINI (BB13)
 .proc ResetStack
@@ -1014,8 +1071,8 @@
     rts
 .endproc
 
-;; Points <TextPointer> at the byte before the program, writing the zero there, then turns off the program's handlers
-;; as <ClearHandlers> does.
+;; Points <TextPointer> at the byte before the program, writing the zero there (but for 1.0), then turns off the
+;; program's handlers as <ClearHandlers> does.
 ;; See: <ClearHandlers>
 ;; Also: STXTPT (BB13)
 .proc RewindTextPointer
@@ -1031,9 +1088,11 @@
     tya
     sbc #0
     sta TextPointerXByte
+    .if VERSION >= 110
     ldy #0
     tya
     sta (TextPointer),Y                     ; The zero before the first line
+    .endif
     ; Falls into ClearHandlers.
 .endproc
 
@@ -1042,6 +1101,9 @@
 ;;
 ;; It turns off the console's any-key event with <Statements::OffKbd>, clears every handler in <EndOfFileHandlers>, and
 ;; clears <OnErrorActive> and <ErrorTextXByte>. `LOAD` calls it too.
+;;
+;; 1.0 leaves <ErrorTextXByte>, so once an error has been handled, `RESUME` in a later run goes to page 0, as
+;; <ClearVariables> has cleared the address's high byte.
 ;; Out: A = 0, Y = 0
 ;; Also: CLEARONS (BB13)
 .proc ClearHandlers
@@ -1057,6 +1119,8 @@
     dey
     bne ClearNext
     sty OnErrorActive                       ; No ON ERR
+    .if VERSION >= 110
     sty ErrorTextXByte                      ; No error to RESUME
+    .endif
     rts
 .endproc

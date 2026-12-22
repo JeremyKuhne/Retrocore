@@ -79,6 +79,14 @@ internal interface IDebugCallStack
     bool InInterrupt();
 
     /// <summary>
+    ///  Gets whether a caller's frame was left by an interrupt rather than a call it made, as <see cref="InInterrupt"/>
+    ///  counts them.
+    /// </summary>
+    /// <param name="index">The frame's place in <see cref="Frames"/>, from 1.</param>
+    /// <returns>Whether it was.</returns>
+    bool IsInterrupted(int index);
+
+    /// <summary>
     ///  Gets how many calls are in progress, suspended ones among them.
     /// </summary>
     /// <returns>The depth.</returns>

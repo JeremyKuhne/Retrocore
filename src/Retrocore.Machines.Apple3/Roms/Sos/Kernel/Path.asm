@@ -1,4 +1,4 @@
-; SOS 1.3 kernel, block file manager: the call dispatcher, pathname parsing, SET_PREFIX and GET_PREFIX, finding an
+; SOS kernel, block file manager: the call dispatcher, pathname parsing, SET_PREFIX and GET_PREFIX, finding an
 ; open file's control block, and finding the volume in a named device.
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -11,10 +11,13 @@
 ;; before the call's own routine runs: parse its pathname (<SETPATH>), find its open file (<FINDFCB>), and read
 ;; the date and time. Before a call that uses a volume whose disk may have been switched (<DSWITCH>), it checks
 ;; that the right disk is in the drive and asks for it until it is. When the call's routine fails with XDISKSW,
-;; it marks the volume, if it has open files, and starts the call again.
+;; it marks the volume, if it has open files, and starts the call again. SOS 1.0 doesn't ask for the disk: it gives
+;; XDISKSW.
 ;;
 ;; It resets the call's state first: no error in SERR, no disk switch, no duplicate volume, not a CREATE, no
-;; parent directory, the backup bit to set in changed entries, and the bank bytes of its pointers cleared.
+;; parent directory, the backup bit to set in changed entries, and the bank bytes of its pointers cleared. The kernels
+;; before February 1982 do not extend directories, so they have no CREATE flag or parent directory to reset. Of all
+;; these, SOS 1.0 clears only the bank bytes.
 ;; An error goes through SYSERR, which records it in SERR and returns from BFMGR.
 ;; In:    COMMAND = the call number (0-$11), PAR+1.. = the call's parameters
 ;; Out:   carry = set for an error, A = the error, SERR = the error
@@ -33,6 +36,7 @@ BFMGR:
     sta CMDADR+1
     lda #>VCB
     sta VCBPTR+1
+    .if VERSION >= 109
     lda #BKBITVAL
     sta BKBITFLG
     ldy #MAXTEMPS
@@ -40,21 +44,35 @@ BFMGR:
     sta SERR
     sta DSWGLOB
     sta DUPLFLAG
+    .else
+    ldy #MAXTEMPS
+    lda #0
+    .endif
+    .if VERSION >= 110
     sta CFLAG
     sta BLOKSAVE
     sta BLOKSAVE+1
+    .endif
 CLRSIS:
     sta SISTEMPS,y                  ; clear the pointers' bank bytes; the carry is untouched
     dey
     bpl CLRSIS
     bcc NOPATH
     jsr SETPATH
+    .if VERSION >= 109
     bcs ERRORSYS
+    .else
+    bcs ERRSYS1
+    .endif
 NOPATH:
     asl CMDTEMP                     ; carry = PREREF
     bcc NOPREREF
     jsr FINDFCB
+    .if VERSION >= 109
     bcs ERRORSYS
+    .else
+    bcs BFMERR
+    .endif
 NOPREREF:
     asl CMDTEMP                     ; carry = PRETIME
     bcc TSWVRFY
@@ -62,7 +80,11 @@ NOPREREF:
     jsr DATETIME
 TSWVRFY:
     ldx COMMAND
+    .if VERSION >= 109
     lda #PREPATH+PREREF+PRETIME     ; a call with none of these has not chosen a volume
+    .else
+    lda #PREPATH+PREREF             ; a call with neither has not chosen a volume
+    .endif
     and DISPTCH,x
     beq EXECUTE
     ldy #VCBSTAT
@@ -74,19 +96,30 @@ TSWVRFY:
     sta DEVNUM
 DVERIFY:
     jsr VERFYVOL
+    .if VERSION >= 109
     bcc CLRDSWT
     jsr USRREQ                      ; ask for the volume; carry set if the user declines
     bcc DVERIFY
     lda #VNFERR
+    .if VERSION >= 110
     bne ERRORSYS
+    .else
+    jmp ERRORSYS
+    .endif
 CLRDSWT:
     ldy #VCBSTAT
     lda (VCBPTR),y
     and #$FF-DSWITCH
     sta (VCBPTR),y
+    .else
+    bcs ERRORSYS
+    .endif
 EXECUTE:
     jsr GOCMD
     bcc GOODOP
+    .if VERSION < 109
+BFMERR:
+    .endif
     cmp #XDISKSW
     bne ERRORSYS
     ldy #VCBSTAT
@@ -98,6 +131,12 @@ ERRCMD:
     sta (VCBPTR),y
     jmp BFMGR                       ; try the call again
 ERRORSYS:
+    .if VERSION < 109
+    cmp #$02                        ; <VERFYVOL> found another disk
+    bne ERRSYS1
+    lda #XDISKSW
+ERRSYS1:
+    .endif
     jsr SYSERR
 GOODOP:
     rts
@@ -128,6 +167,9 @@ CMDTABLE:
     .word GETMARK
     .word SETEOF
     .word GETEOF
+    .if VERSION < 109
+    .word BFM_INIT                  ; not a call a program can make
+    .endif
 
 ;; Each call's dispatch byte: its number, plus the flags for the work <BFMGR> does before the call.
 ;;
@@ -153,6 +195,9 @@ DISPTCH:
     .byte PREREF+$F                 ; GET_MARK
     .byte PREREF+$10                ; SET_EOF
     .byte PREREF+$11                ; GET_EOF
+    .if VERSION < 109
+    .byte $12                       ; BFM_INIT
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Pathnames
@@ -236,6 +281,9 @@ PREVOLM1:
     sta DVNAMP+1
     lda #0
     sta SISTER+DVNAMP+1
+    .if VERSION < 109
+    sta DUPLFLAG
+    .endif
     jsr SRCHDEV
     bcc PREVOLM2
     cmp #VNFERR
@@ -275,8 +323,13 @@ SPTHERR:
     sec
     rts
 ADPREFIX:
+    .if VERSION >= 109
     lda a:PFIXPTR                   ; a partial pathname starts with the prefix
     ldy a:PFIXPTR+1
+    .else
+    lda PFIXPTR
+    ldy PFIXPTR+1
+    .endif
 NOPREFX:
     sta PATHNML
     sty PATHNMH
@@ -388,7 +441,11 @@ SETPREFX:
     txa
     rts
 RESETPFX:
+    .if VERSION >= 109
     sta a:PFIXPTR
+    .else
+    sta PFIXPTR
+    .endif
     clc
     rts
 SETPRFX1:
@@ -406,7 +463,11 @@ SETPRFX3:
     tay                             ; Y = the offset of the last character
 SETPRFX4:
     eor #$FF                        ; $FF minus that: where the prefix starts so it ends at $10FF
+    .if VERSION >= 109
     sta a:PFIXPTR
+    .else
+    sta PFIXPTR
+    .endif
     sta WRKPATH
 MOVPRFX:
     lda (PATHNML),y
@@ -425,7 +486,11 @@ MOVPRFX:
 ;; See:   <SETPREFX>, <PFIXPTR>
 GETPREFX:
     clc
+    .if VERSION >= 109
     lda a:PFIXPTR
+    .else
+    lda PFIXPTR
+    .endif
     eor #$FF                        ; the prefix's length less one
     adc #2                          ; the pathname's length: the prefix's, and a closing '/'
     cmp C_MAXPTH
@@ -439,7 +504,11 @@ SENDPRFX:
     dey
     beq NULPREFX
     iny
+    .if VERSION >= 109
     ldx a:PFIXPTR
+    .else
+    ldx PFIXPTR
+    .endif
     dex
     stx WRKPATH                     ; one byte before the prefix, so the same Y reads and writes
     lda #>PATHBUF
@@ -478,11 +547,15 @@ GOTPRFX:
 ;;   DATPTR  = the data block buffer
 ;;   TINDX   = the index block buffer
 ;;   VCBPTR  = the volume's VCB entry
-;;   DEVNUM  = the file's device, also in D_DEV
+;;   DEVNUM  = the file's device, also in D_DEV (from February 1982 on)
 ;; Uses:  X, Y
 ;; See:   <GTBUFFRS>, <BFMGR>
 FINDFCB:
+    .if VERSION >= 109
     lda a:FCBADDRH
+    .else
+    lda FCBADDRH
+    .endif
     sta FCBPTR+1
     lda #0
     sta FCBPTR
@@ -518,7 +591,7 @@ SVFCBLO:
 ;;   DATPTR  = the data block buffer
 ;;   TINDX   = the index block buffer
 ;;   VCBPTR  = the volume's VCB entry
-;;   DEVNUM  = the file's device, also in D_DEV
+;;   DEVNUM  = the file's device, also in D_DEV (from February 1982 on)
 ;; Uses:  X, Y
 ;; See:   <GTBUFFRS>
 FNDFCBUF:
@@ -529,7 +602,8 @@ FNDFCBUF:
 ;;
 ;; A file's buffer holds its data block and then, two pages on, its index block. The volume is the VCB entry on
 ;; the file's device whose swap byte matches the FCB's (<FCBSWAP>), so a file is found on its own volume even when
-;; another volume has since been put in the drive. If that volume is swapped out, SWAPIN asks for it.
+;; another volume has since been put in the drive. If that volume is swapped out, SWAPIN asks for it. SOS 1.0 has no
+;; swapping: it takes the first volume it has for the device.
 ;; In:    A = the buffer's number, FCBPTR = the file's FCB
 ;; Out:
 ;;   carry   = set for an error
@@ -537,7 +611,7 @@ FNDFCBUF:
 ;;   DATPTR  = the data block buffer
 ;;   TINDX   = the index block buffer
 ;;   VCBPTR  = the volume's VCB entry
-;;   DEVNUM  = the file's device, also in D_DEV
+;;   DEVNUM  = the file's device, also in D_DEV (from February 1982 on)
 ;; Uses:  X, Y
 ;; See:   <FINDFCB>, <SVCBADR>
 GTBUFFRS:
@@ -552,15 +626,18 @@ GTBUFFRS:
     lda SISDATP
     sta SSTIDXH
     ldy #FCBDEVN
+    .if VERSION >= 110
     lda (FCBPTR),y
     sta D_DEV
     sta DEVNUM
+    .endif
     lda #0
 FNDFVOL:
     tax
     lda VCB+VCBDEV,x
     cmp (FCBPTR),y
     bne FNDFV1
+    .if VERSION >= 109
     ldy #FCBSWAP
     lda VCB+VCBSWAP,x
     cmp (FCBPTR),y
@@ -576,6 +653,10 @@ FNDFVOL:
     rts
 FNDFV_1:
     ldy #FCBDEVN
+    .else
+    lda VCB,x
+    bne FVOLFOUND
+    .endif
 FNDFV1:
     txa
     clc
@@ -613,6 +694,55 @@ FVOLFOUND:
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Devices and volumes
 ; ---------------------------------------------------------------------------------------------------------------------
+    .if VERSION < 109
+;; VOLUME: returns the name, size and free space of the volume in the named device, logging the volume in.
+;;
+;; The caller's buffers get the volume name (a length byte and characters) at C_OUTVOL, and the volume's total
+;; and free block counts, two bytes each, at C_OUTBLK. Later releases have a longer VOLUME (Volume.asm), which always
+;; reads the disk.
+;; In:    C_DNAMP = the device name
+;; Out:
+;;   carry   = set for an error
+;;   A       = the error, from <SRCHDEV>
+;;   VCBPTR  = the volume's VCB entry
+;; Uses:  X, Y, REQL, REQH, GBUF
+;; See:   <SRCHDEV>, <TSFRBLK>
+VOLUME:
+    lda C_DNAMP
+    sta DVNAMP
+    lda C_DNAMP+1
+    sta DVNAMP+1
+    lda SISTER+C_DNAMP+1
+    sta SISTER+DVNAMP+1
+    jsr SRCHDEV
+    bcs VOLRET
+    stx VCBPTR
+    lda #0
+    sta REQL
+    sta REQH
+    jsr TSFRBLK
+    ldx VCBPTR
+    ldy #0
+VINFO1:
+    lda VCB+VCBTBLK,x               ; the total and free block counts
+    sta (C_OUTBLK),y
+    inx
+    iny
+    cpy #4
+    bne VINFO1
+    ldy #0
+    lda (VCBPTR),y
+    tay
+VINFO2:
+    lda (VCBPTR),y                  ; the name and its length
+    sta (C_OUTVOL),y
+    dey
+    bpl VINFO2
+    clc
+VOLRET:
+    rts
+    .else
+
 
 ;; Asks the device manager for the number of the device named at DVNAMP, into SCRTCH+1.
 ;;
@@ -636,6 +766,7 @@ GETDNUM:
     sta DHPCMD
     jsr RPEATIO0
     rts
+    .endif
 
 ;; Finds the volume in the device named at DVNAMP, logging it in if it is new: for pathnames that start with a
 ;; device name.
@@ -643,30 +774,55 @@ GETDNUM:
 ;; If the device's volume is known and has open files, it checks the disk is still the same one. If another SOS
 ;; disk has been put in, it logs that volume into a free VCB entry and swaps the old one out (<SNSWIT1>). If the
 ;; volume has no open files, or the device has no volume yet, it reads the device's root directory again into
-;; the device's own VCB entry, a free one, or one with no open files, and logs in what it finds (<FREEVCB>).
+;; the device's own VCB entry, a free one, or one with no open files, and logs in what it finds (<FREEVCB>). The
+;; kernels before February 1982 do not look for an entry with no open files: when none is free, they give VNFERR.
+;; SOS 1.0 has no swapped-out volumes, and returns a volume that has open files without checking the disk.
 ;; In:    DVNAMP = the device name
 ;; Out:
 ;;   carry   = set for an error
 ;;   A       = the error: NOTBLKDEV, VNFERR, DUPVOL, NOTSOS, or one from the device
 ;;   X       = the volume's VCB entry
 ;;   VCBPTR  = the same entry
-;;   DEVNUM  = the device
-;; Uses:  Y, SCRTCH, TOTDEVS, PATHNML, NFOPEN
+;;   DEVNUM  = the device (SOS 1.0: not set for a volume with open files)
+;; Uses:  Y, SCRTCH, TOTDEVS, PATHNML, NFOPEN (from February 1982 on)
 ;; See:   <SYNPATH>, <GETDNUM>, <VERFYVOL>
 SRCHDEV:
+    .if VERSION >= 109
     jsr GETDNUM
+    .else
+    lda #<(SCRTCH+1)
+    sta DVDNUM
+    lda #SCRHIGH
+    sta DVDNUM+1
+    lda #0
+    sta SISTER+DVDNUM+1
+    sta VCBPTR+1
+    lda #4                          ; the request for a device's number
+    sta DHPCMD
+    jsr DMGR
+    .endif
+    .if VERSION >= 109
     bcs VOLERR1
+    .else
+    bcs VOLRET
+    .endif
     bpl ERRNOTBLK
     lda #0
+    .if VERSION >= 110
     sta NFOPEN
+    .endif
 VOLOOK:
     tax
+    .if VERSION >= 110
     lda VCB+VCBSTAT,x
     bne VLOOK00
     stx NFOPEN                      ; remember an entry with no open files
 VLOOK00:
+    .endif
+    .if VERSION >= 109
     lda VCB+VCBSWAP,x
     bne VNOTEQ                      ; a swapped-out volume is not the one in the drive
+    .endif
     lda VCB+VCBDEV,x
     eor SCRTCH+1
     beq VLOOK0
@@ -679,6 +835,7 @@ VLOOK0:
     jsr SVCBADR                     ; the device's volume
     lda VCB+VCBSTAT,x
     bpl VLOOK3                      ; no open files: log in whatever is there now
+    .if VERSION >= 109
     lda SCRTCH+1
     sta DEVNUM
     txa
@@ -695,12 +852,14 @@ VLOOK0:
     pla
     ldx VCBPTR
     rts
+    .if VERSION >= 110
 
 ;; SRCHDEV's choice of a VCB entry with no open files, to use when no entry is free.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SRCHDEV sets it.
 NFOPEN:
     .res 1, $A0
+    .endif
 VNOSWIT:
     clc
     pla
@@ -724,6 +883,9 @@ KNOTSOS:
 VLOOK7:
     pla
     jmp NOVOLM
+    .else
+    rts
+    .endif
 VLOOK1:
     jsr SVCBADR
 VLOOK2:
@@ -731,10 +893,12 @@ VLOOK2:
     clc
     adc #VCBSIZE
     bcc VOLOOK
+    .if VERSION >= 110
     ldx VCBPTR+1
     bne VLOOK3                      ; an entry was chosen
     ldx NFOPEN
     jsr SVCBADR
+    .endif
 VLOOK3:
     lda VCBPTR+1
     beq NOVOLM
@@ -752,14 +916,26 @@ VLOOK3:
     stx PATHNML                     ; point the "pathname" at the VCB's name, so the name check passes
     sta VCB,x                       ; free the entry, then log in what is in the drive
     jsr FREEVCB
+    .if VERSION >= 109
     bcs RTVOLNAM
+    .else
+    bcs SRCHERR
+    .endif
     ldx VCBPTR
     lda VCB,x
+    .if VERSION >= 109
     beq NOVOLM
     rts
+    .else
+    bcc SRCHRET                     ; always: FREEVCB returned with no error
+    .endif
 NOVOLM:
     lda #VNFERR
+    .if VERSION < 109
+SRCHERR:
+    .endif
     sec
+    .if VERSION >= 109
 RTVOLNAM:
     tax
     lda DUPLFLAG
@@ -767,5 +943,13 @@ RTVOLNAM:
     ldx #DUPVOL                     ; it would not log in because an open volume has its name
 RTV1:
     txa
+    .else
+SRCHRET:
+    .endif
     rts
+    .if VERSION >= 109
     .include "Volume.asm"
+    .endif
+    .if VERSION < 109
+    .include "Create.asm"
+    .endif

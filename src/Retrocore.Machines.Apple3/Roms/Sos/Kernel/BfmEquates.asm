@@ -1,5 +1,5 @@
-; SOS 1.3 kernel, block file manager: the names the BFM shares across its files, the layouts of its control blocks
-; and directory headers, its zero-page parameter and work areas, and its work variables at $00-$3E.
+; SOS kernel, block file manager: the names the BFM shares across its files, the layouts of its control blocks
+; and directory headers, its zero-page parameter and work areas, and its work variables at $00-$3E ($00-$3D in SOS 1.0).
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Constants
@@ -14,7 +14,7 @@ HEDTYP = $E                         ;; storage type: a subdirectory's header; th
 RDCMD = $0                          ;; device request: read a block
 WRTCMD = $1                         ;; device request: write a block
 RPTCMD = $9                         ;; device request: repeat the unit's last read or write, at the block now given
-STATCMD = $02                       ;; device request: status; bit 0 of the reply means write-protected
+STATCMD = $02                       ;; device request: status; bit 1 of the reply means write-protected
 STATSUB = $0                        ;; the status code STATCMD asks for
 
 ;; Dispatch flag: the call needs the current date and time in <DATELO>..<TIMEHI> before it runs.
@@ -39,6 +39,12 @@ SISTER = $1400
 ;; volume before the next call that uses it.
 ;; See: <VCBSTAT>, <BFMGR>
 DSWITCH = $40
+    .if VERSION < 109
+
+;; The error for a directory whose file count and blocks disagree. Only SOS 1.0 uses it.
+;; See: <LOOKFILE>
+SYSDIRERR = $0D
+    .endif
 
 ; File status bits, in an FCB's FCBSTAT byte.
 DATALC = $1                         ;; the current data block is not allocated yet
@@ -54,7 +60,11 @@ FCBMOD = $80                        ;; the FCB or its directory entry changed an
 ; File access attribute bits, in a directory entry and an FCB's FCBATTR byte.
 READEN = $1                         ;; the file may be read
 WRITEN = $2                         ;; the file may be written
+.if VERSION >= 110
 NLINEN = $10                        ;; newline mode is on: reads stop at the newline character
+.else
+NLINEN = $20                        ;; newline mode is on; the same bit as <BKBITVAL>
+.endif
 BKBITVAL = $20                      ;; the file changed since its last backup
 RENAMEN = $40                       ;; the file may be renamed
 DSTROYEN = $80                      ;; the file may be destroyed
@@ -139,7 +149,7 @@ C_OUTREF = PAR+3                    ;; OPEN: the pointer for the reference numbe
 C_XLIST = PAR+3                     ;; CREATE: the pointer to the option list
 C_MAXPTH = PAR+3                    ;; GET_PREFIX: the size of the caller's buffer
 C_MARK = PAR+3                      ;; SET_MARK: the position
-C_NEWEOF = PAR+3                    ;; SET_EOF: the base for the new end of file
+C_NEWEOF = PAR+3                    ;; SET_EOF: the new end of file's position
 C_BYTES = PAR+4                     ;; READ, WRITE: the byte count
 C_FILSTLN = PAR+5                   ;; GET_FILE_INFO, SET_FILE_INFO: the list's length
 C_OUTBLK = PAR+5                    ;; VOLUME: the pointer for the block counts
@@ -234,12 +244,12 @@ GBUF = $1200
 ; Initialization values, for the BFM's setup code.
 BFMFCB1 = $1C                       ;; the page of the first eight FCBs
 BFMFCB2 = $1D                       ;; the page of the other eight
-BMAPAGE = >($B800)                  ;; the page of bitmap buffer A
-BMBPAGE = >($BA00)                  ;; the page of bitmap buffer B
+BMAPAGE = >(ORGBFMI)                ;; the page of bitmap buffer A
+BMBPAGE = BMAPAGE+2                 ;; the page of bitmap buffer B
 FCBZPP = FCBPTR                     ;; the FCB pointer, for the setup code
 
 ; ---------------------------------------------------------------------------------------------------------------------
-; The BFM's work variables, at $00-$3E.
+; The BFM's work variables, at $00-$3E ($00-$3D in SOS 1.0).
 ; ---------------------------------------------------------------------------------------------------------------------
 
 DATBLKL = $0000                     ;; CREATE: the number of data blocks to allocate, low byte
@@ -287,6 +297,10 @@ RWREQH = $002E                      ;; the count's high byte
 BULKCNT = $002F                     ;; a count of whole pages to move
 NLCHAR = $0030                      ;; the newline character of the file being read
 NPATHDEV = $0031                    ;; RENAME: the new pathname's device and directory header block (3 bytes)
+    .if VERSION < 109
+RDTRIES = $0034                     ;; how many tries <GETROT0> has left to read a block, when the disk was switched
+    .endif
+    .if VERSION >= 109
 IOACCESS = $0034                    ;; nonzero once the call has reached the device manager
 DEVNUM = $0035                      ;; the device number of the drive being used
 TOTDEVS = $0036                     ;; the number of block devices to look through
@@ -298,4 +312,15 @@ TIMEHI = $003B                      ;; the time, high byte
 DUPLFLAG = $003C                    ;; nonzero when a volume could not be logged in for an open one of its name
 ZPGTEMP = $003D                     ;; a byte for brief use
 VCBENTRY = $003E                    ;; the offset of a VCB entry kept aside (see <TSTDUPVOL>)
+    .else
+IOACCESS = $0035                    ;; nonzero once the call has reached the device manager
+DEVNUM = $0036                      ;; the device number of the drive being used
+TOTDEVS = $0037                     ;; the number of block devices to look through
+CMDTEMP = $0038                     ;; the call's dispatch flags, shifted out one at a time by <BFMGR>
+DATELO = $0039                      ;; the date, low byte; must be here for the date call
+DATEHI = $003A                      ;; the date, high byte
+TIMELO = $003B                      ;; the time, low byte
+TIMEHI = $003C                      ;; the time, high byte
+DUPLFLAG = $003D                    ;; nonzero when a volume could not be logged in for an open one of its name
+    .endif
     .include "Path.asm"

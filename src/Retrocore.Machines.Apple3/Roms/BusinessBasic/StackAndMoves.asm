@@ -21,8 +21,8 @@ FOR_FRAME_SIZE = $14
 ;;
 ;; It starts above its caller's and the statement fetcher's return addresses. A `FOR` entry starts with <TOKEN_FOR>,
 ;; then the variable's type and its address (<ForFrame>); the search stops at the first entry that isn't a `FOR` (a
-;; `GOSUB` entry, or the zero <ColdStart> pushed at the bottom). When <AssignedVariable> is zero, it takes the top
-;; entry's variable into <AssignedVariable>, <ForVariableType>, <IntegerType> and <ArrayElementFound>.
+;; `GOSUB` entry, or the byte at the bottom, which <ResetStack> tells of). When <AssignedVariable> is zero, it takes the
+;; top entry's variable into <AssignedVariable>, <ForVariableType>, <IntegerType> and <ArrayElementFound>.
 ;; In: AssignedVariable = the variable's address, or zero, ForVariableType = its type
 ;; Out: zero = set when found, X = the entry's offset from the stack's page, less 1 (its <TOKEN_FOR> is at $0101,X)
 ;; Keeps: Y
@@ -112,6 +112,22 @@ FOR_FRAME_SIZE = $14
     ;; Moves the block: whole pages while a page or more is left, then the rest.
     ;; Also: BLTUC (BB13)
     Unchecked:
+    .if VERSION = 100
+    lda SourceEnd+1                         ; How many pages are left to move
+    ldx SourceStartXByte
+    cpx SourceEndXByte
+    bcs SubtractStart                       ; The same X-byte
+    adc #POINTER_PAGE_LIMIT-POINTER_PAGE_FIRST
+    bcs MovePage                            ; Over a page, whatever the start's page
+
+    ;; Subtracts the start from the end, for less than a page left.
+    SubtractStart:
+    ldy SourceEnd
+    cpy SourceStart
+    sbc SourceStart+1
+    beq MoveRest                            ; Less than a page
+    bcc MoveRest
+    .else
     ldy SourceEnd                           ; How much is left to move
     cpy SourceStart
     lda SourceEnd+1
@@ -123,6 +139,7 @@ FOR_FRAME_SIZE = $14
     bne MovePage
     cmp #1
     bcc MoveRest                            ; Less than a page
+    .endif
 
     ;; Moves the top page of what is left down from <SourceEnd> to <DestinationEnd>, lowering both by a page.
     ;; Also: MV256 (BB13)

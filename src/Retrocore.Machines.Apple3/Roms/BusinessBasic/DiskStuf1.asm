@@ -12,9 +12,10 @@
 ;; Also: INALLWD (BB13)
 READ_LINE_LIMIT = 255
 
-.if VERSION = 110
+.if VERSION < 123
 
-;; Ends the statement with SOS's error, for <ReadLine>, <WriteConsoleCharacter> and <Console::Initialize>.
+;; Ends the statement with SOS's error, for <ReadLine>, <WriteConsoleCharacter> and, in 1.0 and 1.1,
+;; <Console::Initialize>.
 .proc ReadLineFailed
     jmp ReportSosError
 .endproc
@@ -53,12 +54,14 @@ READ_LINE_LIMIT = 255
     brk                                     ; SOS's READ, from the console
     .byte SOS_READ
     .word Console::LineParameters
-.if VERSION = 110
+.if VERSION < 123
     bne ReadLineFailed
 .else
     bne Files::CloseExecFile::ToReportSosError
 .endif
+    .if VERSION >= 110
     sta TerminalPosition                    ; A = 0: the cursor is back at the left
+    .endif
     jsr Console::AttentionOn
 
     ;; Cancels a line that filled the whole read, or finishes it.
@@ -79,10 +82,14 @@ READ_LINE_LIMIT = 255
     ClearRestOfLine:
     lda #CLEAR_TO_LINE_END
     jsr WriteConsoleCharacter
+    .if VERSION = 100
+    jmp PrintNewline
+    .else
     lda #CHARACTER_RETURN
     jsr WriteConsoleCharacter
     lda #CHARACTER_LINE_FEED
     ; Falls into WriteConsoleCharacter.
+    .endif
 .endproc
 
 ;; Writes one character to the console with SOS's `WRITE`, ending the statement if the write fails.
@@ -100,7 +107,7 @@ READ_LINE_LIMIT = 255
     brk                                     ; SOS's WRITE
     .byte SOS_WRITE
     .word Console::CharacterParameters
-.if VERSION = 110
+.if VERSION < 123
     bne ReadLineFailed
 .else
     bne Files::CloseExecFile::ToReportSosError
@@ -123,8 +130,8 @@ FILE_CONSOLE = $FF
 ;; The bits of a control block's <FileControlBlock::TYPE_AND_ACCESS> that hold the file's type.
 TYPE_MASK = $0F
 
-;; The bits of a control block's <FileControlBlock::TYPE_AND_ACCESS> that hold the access `OPEN` asked for; none means
-;; any access.
+;; The bits of a control block's <FileControlBlock::TYPE_AND_ACCESS> that hold the access `OPEN` asked for; none (in
+;; 1.0, both reading and writing) means any access.
 ACCESS_MASK = $F0
 
 ;; <FileControlBlock::TYPE_AND_ACCESS>'s bit for a file opened `AS INPUT`, to read only.
@@ -149,7 +156,10 @@ TEXT_SEGMENT = $FF
 ;; The size of a file position (a mark or an end of file) in bytes.
 POSITION_SIZE = 4
 
-;; SOS's `OPEN` access, in <SosCalls::OpenAccess>: to read only.
+;; SOS's `OPEN` access, in <SosCalls::OpenAccess>: whatever the file allows.
+OPEN_ANY = 0
+
+;; SOS's `OPEN` access: to read only.
 OPEN_READ = 1
 
 ;; SOS's `OPEN` access: to write only.
@@ -200,17 +210,22 @@ SOS_ERROR_SEGMENT_DENIED = $E1
     .word Console::LineParameters
     sty Console::LineParameters+1
     beq ReadLine::CheckLength
+    .if VERSION >= 110
     jsr CloseExecFile
     beq ReadLine::FromConsole               ; always: CloseExecFile returns only at the end of the file
+    .endif
+    ; In 1.0, falls into CloseExecFile, which goes on to the console.
 .endproc
 
 ;; Closes the `EXEC` file and stops `EXEC`, then ends the statement with the error that stopped it unless it was the
 ;; end of the file.
+;;
+;; In 1.0 it goes back to <ReadLine::FromConsole> after the end of the file.
 ;; In: X = the `EXEC` file's reference number, A = the SOS error code
 ;; Out: zero = set (the error was the end of the file)
 ;; Entry:
 ;;   ToReportSosError = ends the statement with the SOS error in A; the console's read and write branch here, except
-;;   in 1.1, where <Console::Initialize> does
+;;   before 1.23, where <Console::Initialize> does
 ;; See: <ExecFile>, <CloseSosFile>
 ;; Also: EXCCLS (BB13)
 .proc CloseExecFile
@@ -221,14 +236,20 @@ SOS_ERROR_SEGMENT_DENIED = $E1
     jsr CloseSosFile
     pla
     cmp #SOS_ERROR_END_OF_FILE
+    .if VERSION = 100
+    beq ReadLine::FromConsole
+    .else
     beq Return
+    .endif
 
     ;; Ends the statement with the SOS error in A.
     ;; Also: FUK1 (BB13)
     ToReportSosError:
     jmp ReportSosError
+    .if VERSION >= 110
     Return:
     rts
+    .endif
 .endproc
 
 .endscope

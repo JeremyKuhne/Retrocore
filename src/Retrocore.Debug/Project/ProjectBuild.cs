@@ -20,9 +20,9 @@ namespace Retrocore.Debug.Project;
 ///  <para>
 ///   <c>retrocore build</c> and a <c>project</c> launch (<see cref="ProjectLaunch"/>) both build through here, so the
 ///   bytes the debugger loads are the bytes CI builds. Every environment's program is one binary, loaded at its
-///   memory map's load address, so the sections that emit bytes must make one block, with no gap between them. Its
-///   environment then writes its own file and its image beside it (<see cref="TargetEnvironment"/>), such as the Woz
-///   Monitor's hex and an ACI tape for <c>wozmon</c>.
+///   memory map's load address, so the sections that emit bytes must make one block, with no gap between them but the
+///   bytes that align one. Its environment then writes its own file and its image beside it
+///   (<see cref="TargetEnvironment"/>), such as the Woz Monitor's hex and an ACI tape for <c>wozmon</c>.
 ///  </para>
 ///  <para>
 ///   The build starts at the target's CPU (its <c>cpu</c>, or the project's), as a <c>source</c> launch starts at the
@@ -208,14 +208,14 @@ internal static partial class ProjectBuild
         if (target.LinkerConfiguration is not null
             || target.MemoryMap(SdkModules.SdkDirectory) is not { } map
             || map.High is not { } last
-            || map.HighLoad(result) is not { } high)
+            || map.HighLoad(target, result) is not { } high)
         {
             return null;
         }
 
         MemoryMap placed = map.At(high);
         AssemblyResult relinked = link(placed, Options(target, resolver, linkerConfiguration: null, placed));
-        return !relinked.Success || placed.End(relinked) <= last ? (placed, relinked) : null;
+        return !relinked.Success || placed.End(target, relinked) <= last ? (placed, relinked) : null;
     }
 
     // One past the target's CPU's highest address: $10000 for the 8-bit CPUs and the TMS 9900, $1000000 for the 68000's
@@ -351,14 +351,16 @@ internal static partial class ProjectBuild
         File.WriteAllText(build.Record, record.ToJsonString(new() { WriteIndented = true }));
     }
 
-    // A program's binary is one block: each segment must start where the one below it ends.
+    // A program's binary is one block: each segment must start where the one below it ends, but for the bytes that
+    // align it, which are 0 in the binary.
     private static void RequireOneBlock(ProjectTarget target, List<(int Address, ReadOnlyMemory<byte> Bytes)> segments)
     {
         List<(int Address, ReadOnlyMemory<byte> Bytes)> ordered = [.. segments.OrderBy(segment => segment.Address)];
         for (int index = 1; index < ordered.Count; index++)
         {
             int end = ordered[index - 1].Address + ordered[index - 1].Bytes.Length;
-            if (ordered[index].Address != end)
+            int gap = ordered[index].Address - end;
+            if (gap < 0 || gap >= MemoryMap.Alignment(target))
             {
                 throw new ProjectException(
                     $"{target.Project.File}: target {target.Name}: a program's binary is one block, but its code and data end at ${end - 1:X4} and the next part starts at ${ordered[index].Address:X4}.");

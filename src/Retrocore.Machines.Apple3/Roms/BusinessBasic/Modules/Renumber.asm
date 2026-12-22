@@ -2141,8 +2141,8 @@ LevelList:
 Level:
     .byte 0
 
-;; Writes where the output program ends in the file's first two bytes. BASIC 1.1 has the program's length there, 2 less,
-;; and later versions 0.
+;; Writes where the output program ends in the file's first two bytes. BASIC 1.0, 1.1 and 1.2 have the program's
+;; length there, 2 less, and later versions 0.
 ;; In: OutputPointer = <OutputLine>
 ;; Uses: A, Y, Pointer1
 ;; Errors: SOS's

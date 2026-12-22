@@ -278,7 +278,17 @@ internal sealed class ProjectTemplate
             throw new ProjectException($"{file}: family '{family}''s '{name}' does not build for '{machine}'.");
         }
 
-        return new TemplateEnvironment(name, Text(file, entry, "suffix"), machine, machines);
+        JsonObject? options = entry["options"] switch
+        {
+            null => null,
+            JsonObject given => given,
+            _ => throw new ProjectException($"{file}: family '{family}''s '{name}' gives 'options' that are no object.")
+        };
+
+        return new TemplateEnvironment(name, Text(file, entry, "suffix"), machine, machines)
+        {
+            Options = options
+        };
     }
 
     private static string Text(string file, JsonObject json, string field) =>

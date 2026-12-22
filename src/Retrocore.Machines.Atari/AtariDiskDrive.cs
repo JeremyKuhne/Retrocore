@@ -14,8 +14,9 @@ namespace Retrocore.Machines.Atari;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   <see cref="Atari810"/> is the 810 at the hardware level, the default; <see cref="AtariSioDiskDrive"/> answers
-///   the same commands from the image at the command level, and reads double-density disks too.
+///   <see cref="Atari810"/> is the 810 at the hardware level, the default, and <see cref="Atari1050"/> the 1050;
+///   <see cref="AtariSioDiskDrive"/> answers the 810's commands from the image at the command level, and reads
+///   double-density disks too.
 ///  </para>
 /// </remarks>
 public abstract class AtariDiskDrive : IDiskDrive, IMediumSlot

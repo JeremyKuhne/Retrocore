@@ -19,8 +19,9 @@ internal static class Trs80Volumes
     ///  Reads an LDOS, TRSDOS 6 or LS-DOS disk.
     /// </summary>
     /// <param name="disk">The disk.</param>
+    /// <param name="image">Makes the image of the disk with a change, or null when the image is only read.</param>
     /// <returns>The volume, or null when the disk is not one of theirs that Retrocore reads.</returns>
-    internal static IMediaVolume? Ldos(FloppyDisk disk)
+    internal static IMediaVolume? Ldos(FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? image)
     {
         LdosLayout layout;
         byte[] table;
@@ -62,7 +63,10 @@ internal static class Trs80Volumes
         FlatVolume volume = new(
             system,
             Encoding.ASCII.GetString(table, 0xD0, 8).TrimEnd(' ', '\0', '\r'),
-            system == OtherSystem ? null : space);
+            system == OtherSystem ? null : space)
+        {
+            Listing = LdosFiles.Listing
+        };
 
         foreach (LdosFile file in files)
         {
@@ -77,15 +81,14 @@ internal static class Trs80Volumes
                 problem = exception.Message;
             }
 
-            // Protection levels 5 to 7, READ, EXEC and NO, let nobody write without the password; the directory leaves
-            // out invisible files and the system's.
+            // The directory leaves out invisible files and the system's.
             volume.Add(
                 new(
                     file.FullName,
                     file.FullName,
                     file.Extension,
                     file.Length,
-                    Locked: (file.Attributes & 0x07) >= 5,
+                    Locked: file.Locked,
                     Sectors: (file.Sectors + layout.SectorsPerGranule - 1) / layout.SectorsPerGranule,
                     Hidden: (file.Attributes & 0x48) != 0,
                     Problem: problem),
@@ -93,15 +96,17 @@ internal static class Trs80Volumes
                 file.FullName.Replace('/', '.'));
         }
 
-        return volume;
+        // Another system's table and directory may have more in them than Retrocore keeps.
+        return image is null || system == OtherSystem ? volume : new LdosFiles(volume, files, image);
     }
 
     /// <summary>
     ///  Reads an RS-DOS disk's first 35 tracks.
     /// </summary>
     /// <param name="disk">The disk.</param>
+    /// <param name="make">Makes the image of the disk with a change, or null when the image is only read.</param>
     /// <returns>The volume, or null when the disk is not RS-DOS's.</returns>
-    internal static IMediaVolume? RsDos(FloppyDisk disk)
+    internal static IMediaVolume? RsDos(FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make)
     {
         byte[] image = new byte[RsDosDisk.Tracks * RsDosDisk.SectorsPerTrack * RsDosDisk.SectorSize];
         int missing = 0;
@@ -140,7 +145,11 @@ internal static class Trs80Volumes
         bool named = entries.Any(entry => IsPrintable(entry.Name) && entry.FirstGranule < RsDosDisk.Granules);
         if (free != RsDosDisk.Granules && !named) { return null; }
 
-        FlatVolume volume = new("RS-DOS", "", new(free, RsDosDisk.Granules, 9 * RsDosDisk.SectorSize, "granules"));
+        FlatVolume volume = new("RS-DOS", "", new(free, RsDosDisk.Granules, 9 * RsDosDisk.SectorSize, "granules"))
+        {
+            Listing = RsDosFiles.Listing
+        };
+
         if (missing != 0) { volume.Report($"{missing} of the disk's sectors are missing, and read as zeros."); }
         foreach (RsDosEntry entry in entries)
         {
@@ -179,7 +188,7 @@ internal static class Trs80Volumes
                 contents);
         }
 
-        return volume;
+        return make is null ? volume : new RsDosFiles(volume, entries, image, make);
     }
 
     private static bool IsPrintable(string name) => name.Length != 0 && name.All(character => character is >= ' ' and <= '~');

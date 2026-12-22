@@ -99,9 +99,39 @@ internal sealed class CompletionHandler
         {
             items.AddRange(CachedNames(analysis, macros: false, out Dictionary<string, string> summaries));
             items.AddRange(UsedNames(analysis, path, line, summaries));
+            if (AddressedName(lines, line, before.Length, path, analysis) is { } range)
+            {
+                items = [.. items.Select(item => item.Replacing(range))];
+            }
         }
 
         return Task.FromResult(items);
+    }
+
+    // What may come after the operand being typed for its line to assemble: nothing, a second operand, or a count.
+    private static readonly string[] s_operandEndings = ["", ",R0", ",1"];
+
+    // The typed part of a name after an addressing mode's @, as in the TMS 9900's bl @Name, or null for any other. An
+    // editor's words, for cheap locals, take in the @, which no name's completion would then match.
+    private static LspRange? AddressedName(string[] lines, int line, int column, string path, SourceAnalysis analysis)
+    {
+        if (line >= lines.Length
+            || SourceText.WordAt(lines[line], column) is not ({ Length: > 1 } word, int start)
+            || word[0] != '@')
+        {
+            return null;
+        }
+
+        string[] ended = [.. lines];
+        foreach (string ending in s_operandEndings)
+        {
+            ended[line] = $"{lines[line][..(start + word.Length)]}{ending}";
+            if (!SourceText.IsAddressingMark(ended, line, start, path, analysis)) { continue; }
+            int name = SourceText.Unmarked(word, start).Start;
+            return name > column ? null : new(new(line, name), new(line, column));
+        }
+
+        return null;
     }
 
     private CompletionItem[] CachedNames(

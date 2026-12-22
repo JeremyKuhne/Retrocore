@@ -148,6 +148,18 @@ try {
         const top = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
         assert.match(top.source?.path ?? "", /Kaypro2\.asm$/);
         assert.equal(top.name, "READ");
+
+        // DIR's search is a BDOS call: it stops in CP/M's source, and the call stack names the function.
+        drop("stopped");
+        await request("setFunctionBreakpoints", { breakpoints: [{ name: "SearchNext" }] });
+        await request("continue", { threadId: 1 });
+        await event("stopped");
+        const bdos = (await request("stackTrace", { threadId: 1 })).stackFrames;
+        assert.match(bdos[0].source?.path ?? "", /BdosDirectory\.asm$/);
+        assert.equal(bdos[0].name, "SearchNext");
+        assert.ok(bdos.some(frame => frame.name.endsWith("(BDOS 17, SEARCH_FOR_FIRST)")), bdos.map(frame => frame.name).join(", "));
+        assert.ok(bdos.some(frame => /Ccp\.asm$/.test(frame.source?.path ?? "")), "the CCP that called it");
+        log("stopped in the BDOS");
         await request("setFunctionBreakpoints", { breakpoints: [] });
         await request("continue", { threadId: 1 });
         await screen("MBASIC");
@@ -191,7 +203,7 @@ try {
         // RUN turns the program's line numbers into pointers, but it is still the launched file.
         const stale = events.filter(message => message.event === "output" && /no longer matches/.test(message.body?.output ?? ""));
         assert.equal(stale.length, 0, "the program in memory still matches squares.mbasic.bas after it runs");
-        console.log("Kaypro II DAP passed: the ROM's sign-on, thread, hardware, source, banks, a program under the ROM and reset stop, CP/M's boot, a breakpoint in READ, and MBASIC.");
+        console.log("Kaypro II DAP passed: the ROM's sign-on, thread, hardware, source, banks, a program under the ROM and reset stop, CP/M's boot, a breakpoint in READ, a BDOS call in the call stack, and MBASIC.");
     } else {
         console.log(`Kaypro II DAP passed: the ROM's sign-on, thread, hardware, source, banks, a program under the ROM and reset stop (no disks in ${disks}).`);
     }

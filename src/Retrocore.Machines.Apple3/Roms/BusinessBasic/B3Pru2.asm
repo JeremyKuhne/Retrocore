@@ -55,11 +55,13 @@
     cpy #COUNT_LIMIT                        ; would RepeatCount times 10 pass 255?
     bcc TimesTen
 
-    ;; Frees the mask and ends the statement with an illegal quantity error.
+    ;; Frees the mask and ends the statement with an illegal quantity error. 1.0 doesn't free it.
     ;; See: <FreeMask>, <IllegalQuantityError>
     ;; Also: UIQERR (BB13)
     FreeMaskThenIllegalQuantity:
+    .if VERSION >= 110
     jsr FreeMask
+    .endif
     jmp IllegalQuantityError
 
     ;; Multiplies the count by 10 and adds the digit.
@@ -110,11 +112,13 @@
     dey
     bpl SearchLoop
 
-    ;; Frees the mask and ends the statement with a syntax error.
+    ;; Frees the mask and ends the statement with a syntax error. 1.0 doesn't free it.
     ;; See: <FreeMask>, <ToSyntaxError>
     ;; Also: UGERRX (BB13)
     FreeMaskThenSyntaxError:
+    .if VERSION >= 110
     jsr FreeMask
+    .endif
     jmp ToSyntaxError
 
     ;; Returns the type of the format character found at Y.
@@ -201,11 +205,14 @@ FORMAT_CHARACTER_COUNT = FormatTypes - FormatCharacters
 FillCharacters:
     .byte "0   "
 
+.if VERSION >= 110
+
 ;; The comma flag, by digit class less <FIELD_ZERO_FILLED>: <FILL_COMMAS> for &, which puts commas in.
 ;; Also: CMATBL (BB13)
 CommaFlags:
     .byte 0, 0, 0, FILL_COMMAS
 .assert CommaFlags - FillCharacters = FIELD_COMMAS - FIELD_ZERO_FILLED + 1, "A fill for each digit class."
+.endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Numeric fields
@@ -305,7 +312,9 @@ CommaFlags:
     bcs InRange
     cmp #EXPONENT_MAX+1
     bcc InRange
+    .if VERSION >= 110
     jsr FreeMask
+    .endif
     jmp IllegalQuantityError
 
     ;; Fills in a fixed sign, then edits the field: with an exponent at <FormatScientific>, otherwise here.

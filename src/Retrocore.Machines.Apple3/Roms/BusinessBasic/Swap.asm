@@ -16,9 +16,9 @@
 ;; string space moves, so `SWAP` needs no room for a copy. After such an exchange, <ValueType> is left at
 ;; <STRING_INFORMATION_SIZE> - 1 rather than $FF.
 ;;
-;; 1.1 exchanges the info bytes whether or not both strings have text, so after a swap with an empty string the other's
-;; back pointer is wrong, and three bytes wherever the empty descriptor points are changed. When the second is a
-;; simple variable not used before, 1.1's <Variables::Create> leaves <VariableSizes> at 0, so it exchanges one byte 255
+;; 1.0 and 1.1 exchange the info bytes whether or not both strings have text, so after a swap with an empty string the
+;; other's back pointer is wrong, and three bytes wherever the empty descriptor points are changed. When the second is a
+;; simple variable not used before, their <Variables::Create> leaves <VariableSizes> at 0, so it exchanges one byte 255
 ;; past each value instead of the values.
 ;; In: TextPointer = past the `SWAP` token
 ;; Out: TextPointer = the statement's end
@@ -34,7 +34,7 @@
     pha
     lda VariablePointerXByte
     pha
-.if VERSION >= 123
+.if VERSION >= 120
     lda ArrayElementFound                   ; array or simple
     pha
 .endif
@@ -59,7 +59,7 @@
     pla
     cmp ValueType
     bne ToTypeMismatch
-.if VERSION >= 123
+.if VERSION >= 120
     pla
     sta Temporary                           ; the first variable's array flag
 .endif
@@ -69,7 +69,7 @@
     sta Pointer1+1
     pla
     sta Pointer1
-    ldy VariableSizes                       ; the value's size (1.1: 0 for a new variable)
+    ldy VariableSizes                       ; the value's size (before 1.2, 0 for a new variable)
     dey
 
     ;; Exchanges Y + 1 bytes between (<Pointer1>) and (<VariablePointer>).
@@ -86,7 +86,7 @@
     ldx ValueType                           ; $FF for a string
     inx
     bne Done
-.if VERSION >= 123
+.if VERSION >= 120
     iny                                     ; Y = 0: the strings' lengths
     lda (Pointer1),Y
     bne FirstHasText
@@ -140,12 +140,12 @@
     jmp AssignString::SetBackPointer
 .endif
 
-    ;; Both strings have text (1.1 doesn't check): exchanges their three info bytes, so each points back at its new
-    ;; descriptor.
+    ;; Both strings have text (1.0 and 1.1 don't check): exchanges their three info bytes, so each points back at its
+    ;; new descriptor.
     ;; Also: OLDSWAP (BB13)
     BothHaveText:
     jsr Strings::PointAtInfoBytes           ; Pointer1 to the first string's info bytes
-.if VERSION = 110
+.if VERSION < 120
     ldx #1                                  ; and over to VariablePointer
     lda Pointer1,X
     ldy VariablePointer,X
@@ -176,7 +176,7 @@
 ; `SWAP`'s pointer helpers.
 .scope Strings continued
 
-.if VERSION >= 123
+.if VERSION >= 120
 
 ;; Exchanges the pointers <Pointer1> and <VariablePointer>, banks included, for `SWAP`.
 ;; Uses: A, X, Y

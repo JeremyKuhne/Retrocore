@@ -1,18 +1,14 @@
-# Backlog: the Atari 400 and 800
+# Backlog: the Atari 400, 800, XL and XE
 
-Status: **built.** The 400 and 800, the 410, the 810, the ROM sources, the debugger, the extension and the Desktop are
-done ([Atari 400 and 800](../Atari800.md)). What is left is below.
+Status: **built.** The 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the 410, the 810, the 1050, the ROM sources, the
+debugger, the extension and the Desktop are done ([the guide](../Atari800.md)). What is left is below.
 
 ## Later
 
-- The XL and XE (the 6502C SALLY, the XL OS with its self-test, built-in BASIC, banked RAM in the 130XE) and the 1050.
+- The 1200XL's lights and its keyboard's jumpers, and its first OS, revision 10, as a build of `OsXl.asm`: many of its
+  routines are in another order than revision 11's.
 - The 850 interface, printers and other serial bus devices.
 - Atari DOS 2.0S as an SDK source, as DOS 3.3 is.
-- Joysticks from the host. The PIA reads them (`AtariBus.SetJoystick`), but no client drives them.
-- Paddles and the light pen. POKEY's pot counters are built (`Pokey.SetPot`), but the machine connects nothing to them.
-- The 810's 6507 as a second processor in the debugger.
-- A display list view, beyond the memory views and `Os.asm`'s names for ANTIC's registers.
-- Hover help for Atari BASIC's words in `Keywords.txt`.
 
 ## Known gaps
 
@@ -25,7 +21,6 @@ done ([Atari 400 and 800](../Atari800.md)). What is left is below.
   chunks of newer `.cas` files are not read, and the 410's audio track is not played.
 - **Disks:** an `.atr` image holds no bad or weak sectors and no timing, so copy protection fails. APE's and Altirra's
   extensions to the format do.
-- **The 810:** revision E of its ROM, with its download commands, is not built. The firmware times the motor's run-on
-  after a command with two FD1771 Restores that no track 0 sensor ends. The emulated FD1771 ends them at once, so the
-  motor stops sooner than a real one.
-- **Speed:** an idle 810 runs its firmware all the time; letting it sleep would save that.
+- **The 810:** revision E of its ROM, with its download commands, is not built.
+- **The 1050:** an image has one density, track 0's, so a track a program writes in the other isn't kept.
+- **Speed:** an idle 810 or 1050 runs its firmware all the time; letting it sleep would save that.

@@ -658,7 +658,7 @@ RELATION_GREATER = 1
 
 ;; Shifts a long integer in zero page left one bit, the carry in.
 ;; In: A = the number's zero page address, carry = the bit to shift in
-;; Out: Y = the new top byte, negative = its bit 7, carry = the bit shifted out
+;; Out: Y = the new top byte (in 1.0, 0), negative = its bit 7 (in 1.0, clear), carry = the bit shifted out
 ;; Uses: X
 ;; Keeps: A
 ;; Also: LSHFTLC (BB13)
@@ -673,7 +673,9 @@ RELATION_GREATER = 1
     dex
     dey
     bne RotateLoop
+    .if VERSION >= 110
     ldy BYTE_COUNT,X
+    .endif
     rts
 .endproc
 
@@ -846,12 +848,19 @@ RELATION_GREATER = 1
     ;; Also: LDIVE3 (BB13)
     BitLoop:
     lda #<(Fac)
+    .if VERSION = 100
+    NextBit:
+    .endif
     bit Fac
     bmi TooFar
     bvs Done
     jsr ShiftLeft
     inc KeptY
+    .if VERSION = 100
+    bne NextBit                             ; always
+    .else
     bne BitLoop                             ; always
+    .endif
 
     ;; Shifts the one bit right that went too far.
     ;; Also: LDIVTOFAR (BB13)
@@ -991,6 +1000,10 @@ RELATION_GREATER = 1
     sbc KeptY
     sta KeptY                               ; the bits to convert, from bit 63
     jsr ClearArg
+
+    .if VERSION = 100
+    ldy #>(Fac)
+    .endif
 
     ;; Converts one bit: shifts it out of <Fac> and doubles the decimal number with the bit added.
     ;; Also: LCONVBCD (BB13)
@@ -1254,7 +1267,7 @@ RELATION_GREATER = 1
 ;; <LongInteger::LoadFac> is called to move the integer from <Arg> without Y, the address's high byte, being set. After
 ;; the bit loop Y is <Arg>'s top byte, as <LongInteger::ShiftLeftWithCarry> leaves it, which is 0 only for a size below
 ;; 2^56: from 2^56 on, the eight bytes are read from that page instead of from <Arg>, and the result is wrong. For a
-;; zero, which skips the loop, Y is what <Int> left.
+;; zero, which skips the loop, Y is what <Int> left. In 1.0 Y is 0 after the loop, and the result is right.
 ;; In: Fac = the value, ValueType = its type
 ;; Out: Fac = the long integer, ValueType = <VALUE_TYPE_LONG_INTEGER> (for an empty string, a real 0)
 ;; Errors: <ERROR_OVERFLOW> = a real of 2^63 or more in size
@@ -1278,6 +1291,10 @@ RELATION_GREATER = 1
     bcc *+5
     jmp Float::OverflowError
     lda #<(Arg)
+
+    .if VERSION = 100
+    ldy #>(Arg)
+    .endif
 
     ;; Moves the integer's bits from the real's mantissa into <Arg>, one at a time.
     ;; Also: PASSABIT (BB13)

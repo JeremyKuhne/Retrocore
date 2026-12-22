@@ -13,4 +13,5 @@ namespace Retrocore.Media.Trs80;
 /// <param name="Ascii">Whether the file is text, as the ASCII flag says.</param>
 /// <param name="FirstGranule">The first granule.</param>
 /// <param name="LastBytes">The bytes the file uses of its last sector.</param>
-internal sealed record RsDosEntry(string Name, string Extension, byte Type, bool Ascii, byte FirstGranule, int LastBytes);
+/// <param name="Index">The entry's place in the directory, from 0.</param>
+internal sealed record RsDosEntry(string Name, string Extension, byte Type, bool Ascii, byte FirstGranule, int LastBytes, int Index);

@@ -21,7 +21,8 @@ public enum Ti99MemoryArea
     LowExpansion,
 
     /// <summary>
-    ///  The paged-in card's DSR ROM, at <c>&gt;4000</c>-<c>&gt;5FFF</c>, on the I/O port.
+    ///  The paged-in card's DSR ROM, for a card with no area of its own, at <c>&gt;4000</c>-<c>&gt;5FFF</c>, on
+    ///  the I/O port.
     /// </summary>
     Dsr,
 
@@ -73,5 +74,10 @@ public enum Ti99MemoryArea
     /// <summary>
     ///  The memory expansion's 24 KB block, at <c>&gt;A000</c>-<c>&gt;FFFF</c>, on the I/O port.
     /// </summary>
-    HighExpansion
+    HighExpansion,
+
+    /// <summary>
+    ///  The RS232 card's DSR ROM, at <c>&gt;4000</c>-<c>&gt;5FFF</c> while that card is the one paged in.
+    /// </summary>
+    Rs232Dsr
 }

@@ -43,10 +43,11 @@ namespace Retrocore.Hosting.Project;
 ///  A part of a kilobyte counts as one: the TI-99/4A's 256-byte scratchpad is 1.
 /// </param>
 /// <param name="Columns">
-///  The text screen's columns as the machine's ROM starts it: the Model 4 and 4P start in the Model III's 64 by 16, the
-///  Model II, 12 and 16 in 80 by 24, the Altair's, Model 400's and Kaypro's terminals are 80 by 24, and the Model
-///  100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30 rows of 12 of its
-///  720 by 364 bitmap's lines. The ColecoVision's is the video chip's 32 by 24 pattern names.
+///  The text screen's columns as the machine's ROM starts it: the Model 4 and 4P start in the Model III's 64 by 16,
+///  the Model II, 12 and 16 in 80 by 24, the Altair's, Model 400's and Kaypro's terminals are 80 by 24, and the Model
+///  100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30 rows of 12 of
+///  its 720 by 364 bitmap's lines, and the Macintosh 64 of 8 by 28 of 12 of its 512 by 342. The ColecoVision's is the
+///  video chip's 32 by 24 pattern names.
 /// </param>
 /// <param name="Rows">The text screen's rows, as <paramref name="Columns"/> gives them.</param>
 /// <param name="Environments">
@@ -88,6 +89,7 @@ internal sealed record CatalogMachine(
         Of("apple2-iiplus", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "iiplus", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
         Of("apple2-ii", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "ii", ram: 48, screen: (40, 24), environments: ["dos33", "cpm"], header: true),
         Of("apple3", "apple3", "apple3", ProjectCpu.Mos6502, 0x2000, ram: 256, screen: (40, 24), environments: ["sos"], header: true),
+        Of("apple3-plus", "apple3", "apple3", ProjectCpu.Mos6502, 0x2000, model: "iiiplus", ram: 256, screen: (40, 24), environments: ["sos"], header: true),
         Of("trs80-model1-level2", "trs80-model1", "trs80", ProjectCpu.Z80, 0x7000, ram: 48, screen: (64, 16), environments: ["level2", "trsdos"], header: true),
         Of("trs80-model1-level1", "trs80-model1", "trs80", ProjectCpu.Z80, 0x7000, rom: "level1", ram: 4, screen: (64, 16)),
         Of("trs80-model3", "trs80-model3", "trs80", ProjectCpu.Z80, 0x7000, model: "3", ram: 48, screen: (64, 16), environments: ["level2", "trsdos"], header: true),
@@ -114,11 +116,19 @@ internal sealed record CatalogMachine(
         Of("bbca", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbca", ram: 16, screen: (40, 25), environments: ["dfs"], header: true),
         Of("atari800", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari800", ram: 48, screen: (40, 24)),
         Of("atari400", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari400", ram: 16, screen: (40, 24)),
+        Of("atari1200xl", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari1200xl", ram: 64, screen: (40, 24)),
+        Of("atari600xl", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari600xl", ram: 16, screen: (40, 24)),
+        Of("atari800xl", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari800xl", ram: 64, screen: (40, 24)),
+        Of("atari65xe", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari65xe", ram: 64, screen: (40, 24)),
+        Of("atari130xe", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari130xe", ram: 128, screen: (40, 24)),
         Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
         Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502", ram: 1, screen: (80, 24)),
         Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800", ram: 1, screen: (80, 24)),
         Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
+        Of("kaypro4", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, model: "4", ram: 64, screen: (80, 24)),
         Of("lisa", "lisa", "lisa", ProjectCpu.M68000, 0x2_0000, ram: 1024, screen: (90, 30)),
+        Of("mac128k", "mac128k", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 128, screen: (64, 28)),
+        Of("mac512k", "mac512k", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 512, screen: (64, 28)),
         Of("colecovision", "colecovision", "coleco", ProjectCpu.Z80, 0x8000, ram: 1, screen: (32, 24)),
         Of("adam", "adam", "coleco", ProjectCpu.Z80, 0x8000, ram: 64, screen: (32, 24)),
         // The Alto's load address is its debug target's default (word 1000B); no project loads a program there.
@@ -127,6 +137,12 @@ internal sealed record CatalogMachine(
         // screen is the TMS9918A's 32x24 names, as the ColecoVision's.
         Of("ti99-4a", "ti99-4a", "ti99", ProjectCpu.Tms9900, 0x8300, ram: 1, screen: (32, 24), header: true)
     ];
+
+    /// <summary>
+    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the TI-99/4A and the
+    ///  Macintosh.
+    /// </summary>
+    internal bool NeedsDumps => Machine is DebugMachines.Ti99 or DebugMachines.Mac128K or DebugMachines.Mac512K;
 
     /// <summary>
     ///  Gets every machine a project can target: the catalog's, but the ones without a project CPU.

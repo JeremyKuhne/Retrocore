@@ -55,4 +55,7 @@ internal sealed class FakeDisplay(string id, DisplayKind kind, byte shade) : IDi
 
     /// <inheritdoc/>
     public bool HasBeam => false;
+
+    /// <inheritdoc/>
+    public int BeamLines => 0;
 }

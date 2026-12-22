@@ -60,7 +60,11 @@ INT_INIT:
     sta E_DDRA
     lda #$00
     sta E_ACR
+    .if VERSION >= 110
     lda #$63
+    .else
+    lda #$62                        ; the clock interrupts on its falling edge, not its rising one
+    .endif
     sta E_PCR
     lda #$7F
     sta E_IFR
@@ -133,7 +137,8 @@ CLKICR = $11                        ;; the clock chip's interrupt control regist
 CLKSTBY = $16                       ;; the clock chip's standby interrupt register, selected through Z_REG
 CLOCK = $C070                       ;; the clock chip's data address
 
-;; Sets the pseudo clock from the copy saved in the RAM under the D 6522, and turns off the clock chip's interrupts.
+;; Sets the pseudo clock from the copy saved in the RAM under the D 6522, and turns off the clock chip's interrupts
+;; (not in the kernel of September 1981).
 ;;
 ;; The saved copy is 10 bytes at $FFD0 in the hidden RAM ($8F:FFD0), then a checksum byte: $A5 exclusive-ORed with
 ;; each of the 10. If the checksum is wrong the pseudo clock is cleared. The clock chip's register is chosen by the
@@ -166,6 +171,7 @@ CLK020:
     sta PCLOCK,y
     bne CLK020
 CLK030:
+    .if VERSION >= 110
     lda E_REG
     pha
     ora #$80                        ; 1 MHz for the clock chip
@@ -181,6 +187,7 @@ CLK030:
     sty Z_REG
     pla
     sta E_REG
+    .endif
     rts
 
 ;; Marks every character file control block free.
@@ -204,7 +211,13 @@ DNUM = D_TPARMX+$01                 ;; the device number
 ;;
 ;; Its initial value is whatever was in memory when Apple built SOS.KERNEL; DMGR_INIT sets it at run time.
 DNUM_TEMP:
+    .if VERSION >= 130
     .res 1, $C3
+    .elseif VERSION >= 110
+    .res 1, $85
+    .else
+    .res 1, $95
+    .endif
 
 ;; Initializes every device in the system device table, the last first, with the D_INIT request (8).
 ;;

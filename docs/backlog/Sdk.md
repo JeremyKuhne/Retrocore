@@ -870,7 +870,8 @@ media writers can go alongside them, each in its own change.
    one's ROM or system console ([the SDK's README](../../sdk/1/README.md#portable-macros)), with `sample/portable`
    building and testing one program on thirteen targets; on the Z80 machines, the TRS-80 under Level II, LDOS and
    TRSDOS 6 and CP/M on the Z80 machines, with `sample/portable-z80`; and on the Color Computer under Color BASIC and
-   Disk BASIC, with `sample/portable-6809`.
+   Disk BASIC, with `sample/portable-6809`. Since 2026-12-22, on the TI-99/4A with the memory expansion too, with
+   `sample/portable-tms9900`.
 9. **BASIC sources**, which load routines the same project assembles. As built on 2026-12-19: `dos33`, `prodos`
    under BASIC.SYSTEM, the Commodores' `basic` from disk, `level2`, `colorbasic`, `diskbasic` and `dfs`
    ([languages](#languages)), with `sample/basic-menu`, `sample/basic-menu-commodore`, `sample/basic-menu-trs80`,

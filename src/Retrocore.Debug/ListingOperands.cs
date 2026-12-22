@@ -30,6 +30,20 @@ internal static class ListingOperands
     {
         OperandForm form = instruction.Form;
         int? target;
+        if (instruction.InstructionSet.HasOpcodePatterns)
+        {
+            // An ext field says itself whether it is an address; where two are, as in the 68000's
+            // MOVE.L [$016A].W,[$010000], a branch's or PC-relative target or else the first is the one to go to.
+            uint? address = instruction.RelativeTarget ?? instruction.DirectTarget;
+            for (int index = 0; address is null && index < form.FieldCount; index++)
+            {
+                if (instruction.GetExtensionReference(index) == ExtensionReference.None) { continue; }
+                address = instruction.Field(index);
+            }
+
+            return ((int?)address, (int?)address);
+        }
+
         if (form.FieldCount == 0)
         {
             // An opcode that implies its target, as the 8080's RST 1 does for $0008: the text may show the target
@@ -66,6 +80,52 @@ internal static class ListingOperands
         else { target = (int)instruction.Operand; }
 
         return (target, target);
+    }
+
+    /// <summary>
+    ///  Gets an instruction's text with the addresses its operands name given by their labels: the one that
+    ///  <see cref="OperandAddress"/> gives, or each ext field's, as the 68000's
+    ///  <c>MOVE.L [Ticks].W,[Start]</c>.
+    /// </summary>
+    /// <param name="instruction">The instruction.</param>
+    /// <param name="directPage">The direct page, as <see cref="OperandAddress"/> takes it.</param>
+    /// <param name="names">The labels by address.</param>
+    /// <param name="applies">Whether the names apply at an address, or null where they apply at any.</param>
+    /// <returns>The text, with the labels there are.</returns>
+    public static string Named(
+        in DisassembledInstruction instruction,
+        int? directPage,
+        SortedDictionary<int, string> names,
+        Func<int, bool>? applies = null)
+    {
+        if (!instruction.InstructionSet.HasOpcodePatterns)
+        {
+            (int? target, int? shown) = OperandAddress(instruction, directPage);
+            string plain = instruction.ToString();
+            return target is { } only && applies?.Invoke(only) == false ? plain : Named(plain, target, shown, names);
+        }
+
+        // Each ext field's own text, as an immediate or an offset from a register, such as #$016A or [$016A,A0], can
+        // have the value of an address beside it; from the last back, so that the ranges before it hold.
+        int count = instruction.Form.FieldCount;
+        Span<char> buffer = stackalloc char[Disassembler.InstructionTextBufferSize];
+        Span<Range> fields = stackalloc Range[count];
+        if (!Disassembler.TryFormat(in instruction, buffer, out int length, fields)) { return instruction.ToString(); }
+        string text = buffer[..length].ToString();
+        for (int index = count - 1; index >= 0; index--)
+        {
+            if (instruction.GetExtensionReference(index) == ExtensionReference.None) { continue; }
+            int address = (int)instruction.Field(index);
+            if (applies?.Invoke(address) == false || !names.TryGetValue(address, out string? name)) { continue; }
+            (int start, int size) = fields[index].GetOffsetAndLength(text.Length);
+            int number = text.IndexOf('$', start, size);
+            if (number < 0) { continue; }
+            int after = number + 1;
+            while (after < start + size && char.IsAsciiHexDigit(text[after])) { after++; }
+            text = string.Concat(text.AsSpan(0, number), name, text.AsSpan(after));
+        }
+
+        return text;
     }
 
     /// <summary>

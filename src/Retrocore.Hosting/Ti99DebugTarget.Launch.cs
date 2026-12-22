@@ -42,14 +42,15 @@ internal sealed partial class Ti99DebugTarget
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
     ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
     ///  default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, the Speech
-    ///  Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
+    ///  Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>. Game
+    ///  controllers move the joysticks unless <c>controllers</c> is false.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_TI99_ROMS</c> or the cache's
     ///   <c>ti99-roms/extract</c> folder, alone or in its <c>ti99_4a</c> folder: the ROM's halves
     ///   <c>994a_rom_hb.u610</c> and <c>994a_rom_lb.u611</c>, and <c>994a_grom0.u500</c>-<c>994a_grom2.u502</c>.
-    ///   The SDK has no source for them yet, so <c>roms</c> can't be <c>sdk</c>.
+    ///   The SDK has no source for the GROMs yet, so <c>roms</c> can't be <c>sdk</c>.
     ///  </para>
     ///  <para>
     ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):
@@ -71,7 +72,8 @@ internal sealed partial class Ti99DebugTarget
     ///  </para>
     ///  <para>
     ///   The RS232 card's DSR ROM is MAME's <c>ti99_rs232</c> set's <c>rs232pio_dsr.u1</c>, in the console's ROM
-    ///   folder or its <c>ti99_rs232</c> or <c>ti99_4a</c> folder. Its serial ports are the devices RS232/1 and
+    ///   folder or its <c>ti99_rs232</c> or <c>ti99_4a</c> folder, else the SDK's build of it, which
+    ///   <c>roms</c> <c>dumps</c> refuses. Its serial ports are the devices RS232/1 and
     ///   RS232/2, whose characters go to the file Record names and whose typed text reaches the card
     ///   (<see cref="Ti99SerialPort"/>).
     ///  </para>
@@ -91,15 +93,7 @@ internal sealed partial class Ti99DebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static Ti99DebugTarget Launch(JsonObject args)
     {
-        (Ti99Roms roms, string? romDirectory) = LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            dumps => LaunchRoms.Load(() => LoadRoms(dumps), RomsNeeded),
-            () => throw new ArgumentException(
-                $"The TI-99/4A needs its ROMs, which the SDK can't build yet: set romDirectory or {RomVariable} to "
-                    + $"{RomsNeeded}."));
-
+        (Ti99Roms roms, string? romDirectory) = ChooseRoms(args);
         Ti99Machine machine = new(roms, Tms9918Model.Tms9918A);
         string? cartridge = args.FullPath("cartridge"), cartridgeGroms = args.FullPath("cartridgeGroms");
         if (cartridge is not null || cartridgeGroms is not null)
@@ -133,7 +127,10 @@ internal sealed partial class Ti99DebugTarget
 
         if (args.Bool("rs232Card") == true)
         {
-            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(romDirectory)));
+            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(
+                romDirectory,
+                build: args.String("roms") != "dumps",
+                args.FullPath("sdkRoms"))));
         }
 
         if (cards.Count > 0)
@@ -167,8 +164,39 @@ internal sealed partial class Ti99DebugTarget
         // The RESET sequence, which loads WP and PC from the vector, so that a launch's program can be given its
         // address and run with the ROM's workspace.
         target.Stepper.Step();
+
+        // After every step that can refuse the launch, as nothing disposes a target whose launch throws.
+        target.StartControllers(args);
         return target;
     }
+
+    /// <summary>
+    ///  Says why a launch would find no ROMs. Another fault, such as a chip of the wrong size, is still an exception.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    internal static string? MissingRoms(JsonObject args)
+    {
+        try
+        {
+            ChooseRoms(args);
+            return null;
+        }
+        catch (MissingRomsException exception)
+        {
+            return exception.Message.TrimEnd('.');
+        }
+    }
+
+    private static (Ti99Roms Roms, string? Directory) ChooseRoms(JsonObject args) => LaunchRoms.Choose(
+        args,
+        RomVariable,
+        RomFolder,
+        dumps => LaunchRoms.Load(() => LoadRoms(dumps), RomsNeeded),
+        () => throw new MissingRomsException(
+            $"The TI-99/4A needs its ROMs, which the SDK can't build yet: set romDirectory or {RomVariable} to "
+                + $"{RomsNeeded}."));
 
     // Reads a disk image into a drive, in place of the disk there.
     private static void InsertDisk(FloppyDrive drive, string path)
@@ -273,17 +301,23 @@ internal sealed partial class Ti99DebugTarget
 
     /// <summary>
     ///  Loads the RS232 card's DSR ROM from the console's ROM folder, or from its <c>ti99_rs232</c> folder or the
-    ///  <c>ti99_4a</c> folder the console's dumps may be in.
+    ///  <c>ti99_4a</c> folder the console's dumps may be in; without the dump, builds it from the SDK's source.
     /// </summary>
     /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <param name="build">Whether the SDK's build may take a missing dump's place.</param>
+    /// <param name="sources">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The DSR ROM's 4 KB from <c>&gt;4000</c>.</returns>
-    /// <exception cref="ArgumentException">The chip is missing or the wrong size.</exception>
-    internal static byte[] LoadRs232Dsr(string? directory)
+    /// <exception cref="ArgumentException">
+    ///  The chip is the wrong size, or missing with no build to take its place.
+    /// </exception>
+    internal static byte[] LoadRs232Dsr(string? directory, bool build, string? sources = null)
     {
         string needed = $"the RS232 card's DSR ROM, MAME's {Rs232Set} set ({Rs232Dsr})";
         if (directory is null)
         {
-            throw new ArgumentException($"The RS232 card needs {needed}: set romDirectory to its folder.");
+            return build
+                ? Ti99SdkModules.BuildRs232(sources)
+                : throw new ArgumentException($"The RS232 card needs {needed}: set romDirectory to its folder.");
         }
 
         string[] folders = [directory, Path.Join(directory, Rs232Set), Path.Join(directory, "ti99_4a")];
@@ -292,7 +326,9 @@ internal sealed partial class Ti99DebugTarget
 
         if (!File.Exists(path))
         {
-            throw new ArgumentException($"The RS232 card needs {needed}: {path} is missing.");
+            return build
+                ? Ti99SdkModules.BuildRs232(sources)
+                : throw new ArgumentException($"The RS232 card needs {needed}: {path} is missing.");
         }
 
         byte[] rom = File.ReadAllBytes(path);

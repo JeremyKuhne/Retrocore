@@ -11,7 +11,8 @@ namespace Retrocore.Machines.Kaypro;
 
 /// <summary>
 ///  The Kaypro II (1982): a 2.5 MHz Z80 with 64K of RAM, a 2K monitor ROM, an 80 by 24 text screen, a serial
-///  keyboard and two single-sided double-density 5¼-inch drives, running CP/M 2.2.
+///  keyboard and two single-sided double-density 5¼-inch drives, running CP/M 2.2. Also the first Kaypro 4 (1983), the
+///  same machine with a 4K monitor ROM and double-sided drives.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -19,7 +20,7 @@ namespace Retrocore.Machines.Kaypro;
 ///   wants a byte or has finished, which is how the ROM moves each byte with <c>HALT</c> then <c>INI</c>.
 ///  </para>
 /// </remarks>
-public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
+public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     /// <summary>
     ///  The drives.
@@ -35,29 +36,35 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     public KayproMachine(KayproRoms roms)
     {
         ArgumentNullException.ThrowIfNull(roms);
+        Model = roms.Model;
         Bus = new(roms);
         Processor = new(Bus);
         List<FloppyDrive> drives = [];
         for (int drive = 0; drive < DriveCount; drive++)
         {
-            drives.Add(new(Bus.Disks, drive, DriveInfo(drive)));
+            drives.Add(new(Bus.Disks, drive, DriveInfo(drive, Model == KayproModel.Kaypro4)));
         }
 
         Drives = drives;
         Devices = [.. drives, Bus.Printer, Bus.Serial];
     }
 
-    private static DeviceInfo DriveInfo(int drive) => new()
+    private static DeviceInfo DriveInfo(int drive, bool doubleSided) => new()
     {
         Name = $"Drive {(char)('A' + drive)}",
-        Description = "5¼-inch single-sided double-density floppy drive, built in",
+        Description = $"5¼-inch {(doubleSided ? "double" : "single")}-sided double-density floppy drive, built in",
         Controller = "FD1793, selected by the system port's bits 0 and 1",
         Formats = ["img", "dsk", "imd", "dmk"],
         SaveFormats = ["img", "imd", "dmk"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = 40,
-        Sides = 1
+        Sides = doubleSided ? 2 : 1
     };
+
+    /// <summary>
+    ///  Gets the model.
+    /// </summary>
+    public KayproModel Model { get; }
 
     /// <summary>
     ///  Gets the drives, A and B.
@@ -234,6 +241,18 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
 
     /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Bus.Keyboard.Speaker.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Keyboard.Speaker.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Bus.Keyboard.Speaker.Flush();
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The cursor keys send <c>$F1</c>-<c>$F4</c> and the keypad's keys from <c>$B1</c> to <c>$E4</c>.
@@ -256,12 +275,12 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The ROM's window is wider than the 2K monitor, and reads nothing past it.
+    ///   The ROM's window is wider than the monitor ROM, and reads nothing past it.
     ///  </para>
     /// </remarks>
     MemoryKind IMemoryInspection.KindAt(uint address) => Bus.Area((ushort)address) switch
     {
-        KayproMemoryArea.Rom when (ushort)address >= KayproRoms.MonitorSize => MemoryKind.None,
+        KayproMemoryArea.Rom when (ushort)address >= KayproRoms.MonitorSizeOf(Model) => MemoryKind.None,
         KayproMemoryArea area => Kind(area)
     };
 

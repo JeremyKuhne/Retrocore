@@ -59,6 +59,6 @@ SELC800 = $1922
 ;; device manager when that is the driver's entry, which ends the request. From a routine that the entry called, it
 ;; comes back into the entry. The Guide's codes are within $20-$2E, and $30-$3F are each driver's own.
 ;; In: A = the error code
-;; Out: carry = set, or clear for a code of 0
+;; Out: carry = set, or clear for a code of 0 (set in SOS 1.0)
 ;; Keeps: A, X, Y
 SYSERR = $1928

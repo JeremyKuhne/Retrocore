@@ -26,6 +26,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         State state = new()
         {
             ExternalIndex = _externalIndex,
+            TrackZeroLine = TrackZeroLine,
             MotorHeld = _motorHeld,
             Selected = _selected,
             DoorsOpened = _doorsOpened,
@@ -64,6 +65,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         _idleTicks = 0;
         State state = snapshot.State;
         _externalIndex = state.ExternalIndex;
+        TrackZeroLine = state.TrackZeroLine;
         _motorHeld = state.MotorHeld;
         _selected = state.Selected;
         _doorsOpened = state.DoorsOpened;

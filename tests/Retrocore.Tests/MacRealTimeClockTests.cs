@@ -107,6 +107,25 @@ public class MacRealTimeClockTests
     }
 
     /// <summary>
+    ///  The part with 256 bytes has the smaller one's 20 at <c>$10</c>-<c>$1F</c> and <c>$08</c>-<c>$0B</c>, by the
+    ///  same commands.
+    /// </summary>
+    [TestMethod]
+    public void LargePartHasTheSmallOnes20Bytes()
+    {
+        MacRealTimeClock clock = new();
+        for (int i = 0; i < 20; i++)
+        {
+            byte command = (byte)(i < 16 ? 0x41 | (i << 2) : 0x21 | ((i & 3) << 2));
+            Command(clock, command, (byte)(0x80 + i));
+            clock.Ram[i < 16 ? 0x10 + i : i - 8].Should().Be((byte)(0x80 + i));
+            Query(clock, (byte)(command | 0x80)).Should().Be((byte)(0x80 + i));
+        }
+
+        clock.Ram.Count((byte)0).Should().Be(236);
+    }
+
+    /// <summary>
     ///  Commands <c>z0010001</c> to <c>z0011101</c> reach the seconds too: the Macintosh's ROM reads them so to check
     ///  the others.
     /// </summary>

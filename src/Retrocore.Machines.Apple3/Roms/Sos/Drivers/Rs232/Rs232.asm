@@ -1,4 +1,4 @@
-;; SOS .RS232 DRIVER 1.30
+;; SOS .RS232 DRIVER 1.30 AND 1.01
 ;;
 ;; The SOS character device driver for the Apple III's built-in serial port, a 6551 ACIA at $C0F0-$C0F3. SOS loads
 ;; it from SOS.DRIVER and calls it through the entry point in its device information block, <RS_MAIN>, with the
@@ -35,11 +35,26 @@
 ;; <DRIVER_COMMENT>, comes first; SOS.DRIVER keeps it apart from the code, whose addresses count from the device
 ;; information block.
 ;;
+;; One source builds two releases of the driver. By default it builds 1.30, of 1983, from the Business BASIC 1.23 disk.
+;; With <VERSION> set to 101 it builds 1.01, of 1981, from the System Demo and Business BASIC 1.1 disks. Release 1.01
+;; differs in these ways:
+;;
+;; - It has no comment record, and its copyright says 1981 (<DCB>).
+;; - Open clears the states that stop output, <NO_OUTPUT>, <CHAR_OUT> and <IN_PROG1>, and a reset clears only the first
+;;   of them, but resets the ACIA by writing its status register (<CNTL00>).
+;; - Close waits for the output buffer but not for a delay, then resets the port before it turns it off (<RS_CLOSE>).
+;; - When the last character waiting is a carriage return, line feed or form feed, the interrupt handler turns the
+;;   transmit interrupt off with it, so its delay isn't counted until a character comes in or there is more to send.
+;;   With the hardware handshake, DSR or DCD false turns it off even during a delay (<RS_OUT>).
+;; - Status code 1 leaves interrupts on while it copies and clears the latched conditions (<STAT01>), close sets the
+;;   ACIA's command with them on, and <RS_READ> and <CNTL03> change the machine's speed and mask interrupts in another
+;;   order.
+;;
 ;; Labels follow Apple's listing of the driver, "Apple /// RS-232 Serial Port Driver 1.30 Source Code Listing"
 ;; (https://www.apple3.org/Documents/SourceCode/Apple%203%20RS232%20Driver.pdf), and the comments are our own. Labels
 ;; inside routines that the listing leaves to local labels are named after the routine (<RS_READ_099>).
 ;;
-;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .RS232 1.30.
+;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .RS232 1.30 and 1.01.
 
 .cpu Mos6502
 .include <ascii.inc>
@@ -53,8 +68,17 @@ SUBTYPE = $01
 ;; The manufacturer in the device information block: 1 for Apple.
 MANID = $01
 
-;; The driver's release, 1.30, as SOS reports it.
+;; Picks the release: 130, the default, or 101.
+.ifndef VERSION
+VERSION = 130
+.endif
+
+;; The driver's release as SOS reports it, in BCD: $1300 for 1.30, $1010 for 1.01.
+.if VERSION >= 130
 RELEASE = $1300
+.else
+RELEASE = $1010
+.endif
 
 ;; Jumps to the routine a table gives for an index: the table holds each routine's address minus one, and the
 ;; jump is an RTS to the address it pushes.
@@ -182,6 +206,7 @@ ASC_CR = Ascii::CR                   ;; carriage return
 ; Comment record and device information block
 ; ---------------------------------------------------------------------------------------------------------------------
 
+.if VERSION >= 130
 ;; The driver's comment record: $FFFF, the text's length and the text, which SOS.DRIVER keeps apart from the code.
 DRIVER_COMMENT:
     .word $FFFF
@@ -190,9 +215,10 @@ DRIVER_COMMENT:
     .byte "Built-in Serial Port RS-232 Driver."
 DRIVER_COMMENT_END:
     .logicalorg * - (DRIVER_COMMENT_END - DRIVER_COMMENT)
+.endif
 
 ;; The device information block for .RS232: the link to the next device's block (none), the entry point, the name's
-;; length and the name, the device number, slot and unit, the type and subtype, a reserved byte, the block count
+;; length and the name, the flag byte, slot and unit, the type and subtype, a reserved byte, the block count
 ;; (none for a character device), the manufacturer and the release.
 ;; See: <CNFGBLK>
 IDBLK:
@@ -232,7 +258,11 @@ DCB:
 ;; The configuration block's length.
 DCB_LN = *-DCB
 
+    .if VERSION >= 130
     .byte "(C) Apple Computer Inc. 1983"
+    .else
+    .byte "(C) Apple Computer Inc. 1981"
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; SOS's driver parameters and the driver's zero page
@@ -496,6 +526,11 @@ RS_OPEN:
     sta a:RD_IMMEDIATE
     sta a:IN_PROG
     sta a:SEND_XON
+    .if VERSION < 130
+    sta a:NO_OUTPUT
+    sta a:CHAR_OUT
+    sta a:IN_PROG1
+    .endif
     jsr CNTL00
     lda #<TRUE
     sta a:OPENFLG
@@ -505,7 +540,7 @@ RS_OPEN:
     jsr SYSERR
 
 ;; Close: waits for the output buffer to empty and any delay to pass, turns the ACIA's interrupts, DTR and RTS off,
-;; and gives the interrupt back.
+;; and gives the interrupt back. Release 1.01 waits for no delay, and resets the port first (<CNTL00>).
 ;; Errors: XNOTOPEN = the port is not open
 ;; Uses: A, X, Y
 RS_CLOSE:
@@ -514,16 +549,23 @@ RS_CLOSE:
     jmp NOTOPEN
 @L05:
     lda a:OBUFCNT
+    .if VERSION >= 130
     ora a:DLYCNT
     bne @L05
     php
     sei
+    .else
+    bne @L05
+    jsr CNTL00
+    .endif
     SET_1MHZ
     lda ACIACMD
     and #$F0
     sta ACIACMD
+    .if VERSION >= 130
     lda ACIASTAT
     plp
+    .endif
     lda #<SIRCOUNT
     ldx a:SIRADDR
     ldy a:SIRADDR+$01
@@ -582,17 +624,28 @@ RS_READ_020:
     bmi RS_READ_022
     bit a:RTS_FALSE
     bpl RS_READ_025
+    .if VERSION >= 130
     php
     sei
     SET_1MHZ
+    .else
+    SET_1MHZ
+    php
+    sei
+    .endif
     lda ACIACMD
     and #$F2
     ora #$05
     sta ACIACMD
     lda #$00
     sta a:RTS_FALSE
+    .if VERSION >= 130
     SET_2MHZ
     plp
+    .else
+    plp
+    SET_2MHZ
+    .endif
     jmp RS_READ_025
 RS_READ_022:
     lda #$80
@@ -701,8 +754,10 @@ STAT01:
     jsr SYSERR
 @L01:
     ldy #<(CNTL_LN-$01)
+    .if VERSION >= 130
     php
     sei
+    .endif
 @L05:
     lda a:CNTL_PARAM,y
     sta (CSLIST),y
@@ -710,7 +765,9 @@ STAT01:
     bpl @L05
     iny
     sty a:STAT_LATCH
+    .if VERSION >= 130
     plp
+    .endif
     rts
 
 ;; Status code 2: returns the newline mode, then the newline character.
@@ -775,7 +832,8 @@ CNTLSW:
 ;;
 ;; If XOFF went out it sends XON and waits for it to go. Then it empties both buffers, clears the delay, break,
 ;; handshake, ENQ and latched states, and sets the ACIA up from <BAUD> and <DFORMAT>, with two stop bits at 110 baud,
-;; the receiver and its interrupt on, DTR and RTS true and the transmit interrupt off.
+;; the receiver and its interrupt on, DTR and RTS true and the transmit interrupt off. Release 1.01 leaves the ENQ
+;; states alone, and resets the ACIA.
 ;; Uses: A, X
 CNTL00:
     bit a:IN_PROG
@@ -804,8 +862,12 @@ CNTL00:
     sta IPRODPTR
     sta a:RTS_FALSE
     sta a:NO_OUTPUT
+    .if VERSION >= 130
     sta a:CHAR_OUT
     sta a:IN_PROG1
+    .else
+    sta ACIASTAT
+    .endif
     sta a:STAT_LATCH
     lda ACIASTAT
     sta a:STAT_REG
@@ -881,9 +943,15 @@ CNTL03:
     cmp #101
     bcs @L050
     sta a:BRK_CNT
+    .if VERSION >= 130
     php
     sei
     SET_1MHZ
+    .else
+    SET_1MHZ
+    php
+    sei
+    .endif
     lda ACIACMD
     ora #$0C
     sta ACIACMD
@@ -1015,6 +1083,9 @@ RS_IN:
 ;; counted down, then the output buffer's next character, unless a received XOFF stopped output or an ENQ is waiting
 ;; for its ACK. With ENQ/ACK, an ENQ goes out after each run of characters. A carriage return, line feed or form feed
 ;; starts its delay.
+;;
+;; Release 1.01 turns the transmit interrupt off for DSR or DCD even during a delay, and turns it off with a carriage
+;; return, line feed or form feed that empties the buffer.
 ;; Uses: A, X
 RS_OUT:
     lda a:BRK_CNT
@@ -1030,8 +1101,10 @@ RS_OUT:
     lda a:STAT_REG
     and #$60
     beq @L003
+    .if VERSION >= 130
     lda a:DLYCNT
     bne @L011
+    .endif
     jmp D_XMIT
 @L003:
     lda #<BITON4
@@ -1100,6 +1173,10 @@ RS_OUT:
     lda a:FFDELAY
 @L024:
     sta a:DLYCNT
+    .if VERSION < 130
+    lda a:OBUFCNT
+    beq D_XMIT
+    .endif
 
 ;; Turns the transmit interrupt on, with RTS and DTR true, leaving the machine at 1 MHz.
 ;; Uses: A

@@ -1,9 +1,9 @@
-;; KAYPRO II MONITOR ROM 81-149C ($0000-$07FF)
+;; KAYPRO II MONITOR ROM 81-149C ($0000-$07FF) AND KAYPRO 4 MONITOR ROM 81-232 ($0000-$0FFF)
 ;;
-;; The Kaypro II's only ROM: 2K at $0000, banked in with the 4K of video RAM at $3000 while the system port's bit 7
-;; is set. It sets up the SIO, the PIOs and the screen, then boots CP/M from drive A: it reads the disk's first
-;; 128-byte sector to $FA00, which says where the system loads, where it starts and how many sectors it has, reads
-;; those sectors from track 0 and track 1, and jumps to it.
+;; The Kaypro II's only ROM, unless MODEL = 4 (below): 2K at $0000, banked in with the 4K of video RAM at $3000 while
+;; the system port's bit 7 is set. It sets up the SIO, the PIOs and the screen, then boots CP/M from drive A: it reads
+;; the disk's first 128-byte sector to $FA00, which says where the system loads, where it starts and how many sectors
+;; it has, reads those sectors from track 0 and track 1, and jumps to it.
 ;;
 ;; CP/M's BIOS calls the ROM for everything it does with the hardware, through the jump table at $0000. The table's
 ;; disk entries are those of the CP/M 2.2 BIOS (SELDSK, SETTRK, SETSEC, SETDMA, READ, WRITE, SECTRAN), and READ and
@@ -13,8 +13,12 @@
 ;; (eighteen 128-byte sectors a track, as an 8-inch CP/M disk's) when that fails.
 ;;
 ;; The ROM copies its disk parameter headers and blocks and the routines that move bytes to and from the disk into
-;; the top of RAM at $FE71-$FF53, where they work with the ROM banked out: BDOS reads the parameters there, and the
+;; the top of RAM, at $FE71-$FF53, where they work with the ROM banked out: BDOS reads the parameters there, and the
 ;; transfer routines can reach the RAM under the ROM.
+;;
+;; With MODEL = 4 it is the first Kaypro 4's ROM, 81-232, a revision for double-sided drives that fills little more than
+;; half of its 4K. It takes a disk for double-sided when side 1 has sectors numbered 10 to 19, and then an odd track
+;; is side 1 of its cylinder. Its tables and routines go to $FE79-$FF57.
 ;;
 ;; The floppy disk controller is an FD1793. Its interrupt and data requests reach the Z80's NMI only while the Z80 is
 ;; halted, so the ROM moves each byte with HALT then INI or OUTI, and waits for a command to end with HALT. The NMI
@@ -27,10 +31,16 @@
 ;; The labels are our own, named after what each routine does, and after the CP/M BIOS entries and Digital
 ;; Research's deblocking names where the code is theirs.
 ;;
-;; Maintained by hand. KayproRomSourceTests check that it assembles byte-identically to the ROM.
+;; Maintained by hand. KayproTests check that it assembles byte-identically to both ROMs.
 
 .cpu Z80
 .include <ascii.inc>
+
+.ifndef MODEL
+;; The Kaypro whose ROM this is: 2 for the Kaypro II's 81-149C, or 4 for the Kaypro 4's 81-232.
+MODEL = 2
+.endif
+.assert MODEL = 2 || MODEL = 4, "MODEL is 2 or 4."
 
 ; Ports.
 SERIAL_BAUD_PORT = $00              ;; the serial port's baud rate generator: a rate from 0 (50) to 15 (19200)
@@ -54,6 +64,7 @@ SYSTEM_CONTROL_PORT = $1D
 ; System port bits.
 SYSTEM_DRIVE_A = 0                  ;; selects drive A
 SYSTEM_DRIVE_B = 1                  ;; selects drive B
+SYSTEM_SIDE = 2                     ;; the Kaypro 4's: set for side 1, clear for side 0
 SYSTEM_PRINTER_READY = 3            ;; input: clear while the printer is busy
 SYSTEM_PRINTER_STROBE = 4
 SYSTEM_SINGLE_DENSITY = 5           ;; set for single density (FM), clear for double (MFM)
@@ -69,7 +80,7 @@ SIO_TRANSMIT_EMPTY = 2              ;; the transmitter can take one
 ; FD1793 commands and status.
 FDC_RESTORE = $00                   ;; to track 0, at the fastest stepping rate
 FDC_SEEK = $10                      ;; to the track in the data register
-FDC_READ = $88                      ;; one sector, with its side checked
+FDC_READ = $88                      ;; one sector, with no check of its side
 FDC_WRITE = $AC                     ;; one sector, after the head settles, with no write precompensation
 FDC_READ_ADDRESS = $C4              ;; the next ID field, after the head settles; its track goes in the sector register
 FDC_FORCE_INTERRUPT = $D0           ;; ends a command with no interrupt
@@ -110,10 +121,11 @@ GREEK_CHARACTERS = $1F              ;; lowercase letters as the Greek letters at
 SECTOR_SIZE = 128                   ;; a CP/M record
 HOST_SIZE = 512                     ;; a double-density sector
 HOST_SECTORS = 10                   ;; double-density sectors on a track
+SINGLE_RECORDS = 18                 ;; the records a single-density track holds
 CPM_SECTORS = HOST_SECTORS * HOST_SIZE / SECTOR_SIZE ;; CP/M records a double-density track holds
 SECTOR_MASK = HOST_SIZE / SECTOR_SIZE - 1
 SECTOR_SHIFT = 2                    ;; log2 of CP/M records in a host sector
-UNALLOCATED_RECORDS = 8             ;; the records in an allocation block, which a new block's writes skip reading
+UNALLOCATED_RECORDS = 8             ;; a 1K block's records, whose writes need no read; half a 2K block's
 WRITE_ALLOCATED = 0                 ;; WRITE's type in C: to an allocated block
 WRITE_DIRECTORY = 1                 ;; to the directory, written at once
 WRITE_UNALLOCATED = 2               ;; to the first record of an unallocated block
@@ -151,21 +163,46 @@ WRTYPE: .res 1                      ;; WRITE's type
 DMAADR: .res 2                      ;; where CP/M's record goes
 HSTBUF: .res HOST_SIZE              ;; the host buffer
 FDC_DRIVE: .res 1                   ;; the drive the controller has selected, $FF for none
+.if MODEL = 4
+DRIVE_STATE:                        ;; its state, DRIVE_STATE_SIZE bytes
+TRACK: .res 1                       ;; its head's cylinder
+.endif
 DENSITY: .res 1                     ;; its density: SINGLE_DENSITY, or 0 for double
+.if MODEL = 4
+;; Nonzero for a double-sided disk. A single-density disk's first select doesn't clear it, a bug: after a double-sided
+;; disk in the other drive, SEEK halves the single-density disk's tracks.
+DOUBLE_SIDED: .res 1
+DRIVE_STATE_SIZE = * - DRIVE_STATE
+STATE_A: .res DRIVE_STATE_SIZE      ;; drive A's state while B is selected; its first byte $FF before its first select
+STATE_B: .res DRIVE_STATE_SIZE      ;; and drive B's
+.else
 TRACK_A: .res 1                     ;; the track register for drive A while B is selected, $FF before its first select
 TRACK_B: .res 1                     ;; and for drive B
+.endif
 .dend
 .assert HSTBUF + HOST_SIZE = FDC_DRIVE, "The drive state follows the host buffer."
 
 ; CP/M's scratch areas, used by BDOS.
+.if MODEL = 4
+CSV_A = $FE20                       ;; drive A's directory checksums
+ALV_A = $FE30                       ;; drive A's allocation bits
+CSV_B = $FE4A
+ALV_B = $FE5A
+DIRBUF = $FF6D                      ;; BDOS's directory buffer
+.else
 CSV_A = $FE1A                       ;; drive A's directory checksums
 ALV_A = $FE2A                       ;; drive A's allocation bits
 CSV_B = $FE43
 ALV_B = $FE53
 DIRBUF = $FF73                      ;; BDOS's directory buffer
+.endif
 
 ; Console variables.
+.if MODEL = 4
+.dum $FE74
+.else
 .dum $FE6C
+.endif
 ESCAPE_STATE: .res 1                ;; 0, or ESCAPE_STATE_* while an escape sequence is under way
 CURSOR_LINE: .res 1                 ;; the line of an ESC = sequence, plus 32
 CURSOR_ADDRESS: .res 2              ;; the cursor's place in video RAM
@@ -176,16 +213,29 @@ ESCAPE_STATE_LINE = 2               ;; ESC = came last: the line follows
 ESCAPE_STATE_COLUMN = 3             ;; and then the column
 
 ; Where the ROM copies its tables and transfer routines.
+.if MODEL = 4
+DPH_A = $FE79                       ;; drive A's disk parameter header, and an unused byte
+.else
 DPH_A = $FE71                       ;; drive A's disk parameter header, and its density at DPH_DENSITY
+.endif
 DPH_B = DPH_A + DPH_SIZE
 DPH_SIZE = 17
 DPH_DPB = 10                        ;; offset of the disk parameter block's address
+.if MODEL = 2
 DPH_DENSITY = 16                    ;; offset of the drive's density, past CP/M's 16 bytes
+.endif
 DPB_SINGLE = DPH_B + DPH_SIZE       ;; the single-density disk parameter block
 DPB_DOUBLE = DPB_SINGLE + DPB_SIZE  ;; the double-density one
 DPB_SIZE = 15
 XLT_SINGLE = DPB_DOUBLE + DPB_SIZE  ;; the single-density sector translation
+.if MODEL = 4
+ID_FIELD = $FECB                    ;; the last ID field READ_ADDRESS read: cylinder, side, sector, size, two CRC bytes
+ID_FIELD_SECTOR = ID_FIELD + 2
+ID_FIELD_SIZE = 6
+RELOCATED = $FED1                   ;; the transfer routines
+.else
 RELOCATED = $FECD                   ;; the transfer routines
+.endif
 
 .org $0000
 
@@ -253,8 +303,12 @@ COLD:
     JR SIGN_ON
 
 ; Unused bytes before the NMI vector.
+.if MODEL = 4
+    .byte $3D, $C3, $3B, $2B, $AF, $32, $13
+.else
     .byte $3D
     .res 6,0
+.endif
 
 ;; The NMI the floppy disk controller raises while the Z80 is halted: it only ends the HALT.
 NMI:
@@ -264,7 +318,11 @@ NMI:
 ;; Shows the sign-on and boots the system from drive A's first records.
 SIGN_ON:
     CALL PRINT
+.if MODEL = 4
+    .byte ESCAPE, "=", 10 + 32, 31 + 32, "*     KAYPRO      *"
+.else
     .byte ESCAPE, "=", 10 + 32, 31 + 32, "*    KAYPRO II    *"
+.endif
     .byte ESCAPE, "=", 13 + 32, 20 + 32, " Please place your diskette into Drive A", BACKSPACE, 0
     LD C,0
     CALL SELDSK
@@ -322,18 +380,22 @@ BOOT_FAILED_STOP:
 
 ;; The disk parameter headers, blocks and single-density sector translation that DISK_RESET copies to DPH_A on.
 DISK_TABLES:
-    ; Drive A: no translation until a disk is found to be single density, BDOS's scratch, and its density.
+    ; Drive A: no translation until a disk is found to be single density, BDOS's scratch, and a byte that is the
+    ; drive's density on the Kaypro II.
     .word 0, 0, 0, 0, DIRBUF, DPB_DOUBLE, CSV_A, ALV_A
     .byte 0
     ; Drive B.
     .word 0, 0, 0, 0, DIRBUF, DPB_DOUBLE, CSV_B, ALV_B
     .byte 0
     ; Single density: 18 records a track, 1K blocks, 83 of them, 32 directory entries, 3 system tracks.
-    .word 18
+    .word SINGLE_RECORDS
     .byte 3, 7, 0
     .word 82, 31
     .byte $80, $00
     .word 8, 3
+.if MODEL = 4
+DPB_SINGLE_SIDED:
+.endif
     ; Double density: 40 records a track, 1K blocks, 195 of them, 64 directory entries, 1 system track.
     .word CPM_SECTORS
     .byte 3, 7, 0
@@ -343,7 +405,17 @@ DISK_TABLES:
     ; The single-density records in the order they are read, six apart.
     .byte 1, 6, 11, 16, 3, 8, 13, 18, 5, 10, 15, 2, 7, 12, 17, 4, 9, 14
 DISK_TABLES_END:
-.assert DISK_TABLES_END - DISK_TABLES = 2 * DPH_SIZE + 2 * DPB_SIZE + 18, "The tables are as DPH_A on lays them out."
+.assert DISK_TABLES_END - DISK_TABLES = 2 * DPH_SIZE + 2 * DPB_SIZE + SINGLE_RECORDS, "The tables lie as DPH_A on."
+.if MODEL = 4
+;; The double-density parameter block for a double-sided disk, which SELECT_DRIVE copies to DPB_DOUBLE: 2K blocks, 197
+;; of them, 64 directory entries, 1 system track. A track is one side of a cylinder.
+DPB_DOUBLE_SIDED:
+    .word CPM_SECTORS
+    .byte 4, 15, 1
+    .word 196, 63
+    .byte $C0, $00
+    .word 16, 1
+.endif
 
 ;; Copies the transfer routines and disk tables to the top of RAM and forgets every drive's state.
 DISK_RESET:
@@ -362,8 +434,13 @@ DISK_RESET:
     LD [DENSITY],A
     LD A,$FF
     LD [FDC_DRIVE],A
+.if MODEL = 4
+    LD [STATE_A],A
+    LD [STATE_B],A
+.else
     LD [TRACK_A],A
     LD [TRACK_B],A
+.endif
     RET
 
 ;; CP/M's SELDSK: selects a drive.
@@ -375,7 +452,7 @@ SELDSK:
     JP SELECT_DRIVE
 
 ;; CP/M's SETSEC: sets the record to read or write.
-;; In: C = the record, from 0
+;; In: C = the record, from 0, or for a single-density disk the sector, from 1
 SETSEC:
     LD A,C
     LD [SEKSEC],A
@@ -399,7 +476,8 @@ SETTRK:
     JP NZ,SEEK                      ; a single-density disk seeks at once
     RET
 
-;; CP/M's HOME: moves the selected drive's head to track 0, first writing the host buffer if a write is pending.
+;; CP/M's HOME: moves the selected drive's head to track 0, first forgetting the sector in the host buffer
+;; unless it has a write pending.
 HOME_DISK:
     LD A,[DENSITY]
     OR A
@@ -428,7 +506,7 @@ READ:
 
 ;; CP/M's WRITE: writes the record SETTRK and SETSEC set from the DMA address.
 ;; In: C = WRITE_ALLOCATED, WRITE_DIRECTORY or WRITE_UNALLOCATED
-;; Out: A = 0, or 1 after an error
+;; Out: A = 0, or nonzero after an error
 WRITE:
     LD A,[DENSITY]
     OR A
@@ -439,7 +517,7 @@ WRITE:
     LD [WRTYPE],A
     CP WRITE_UNALLOCATED
     JP NZ,CHKUNA
-    ; The first record of a new block: the block's records need not be read before they are written.
+    ; The first record of a new block: UNALLOCATED_RECORDS from it need not be read before they are written.
     LD A,UNALLOCATED_RECORDS
     LD [UNACNT],A
     LD A,[SEKDSK]
@@ -585,9 +663,14 @@ SEKTRKCMP:
     CP [HL]
     RET
 
-;; Selects a drive for the controller, saving the track register of the one it leaves. The first time a drive is
-;; selected, it is restored to track 0 and its disk's density is found by reading an ID field: double density if one
-;; reads, single otherwise.
+;; Selects a drive for the controller, saving the track register of the one it leaves, or on the Kaypro 4 its
+;; DRIVE_STATE. The first time a drive is selected, it is restored to track 0 and its disk's density is found by
+;; reading an ID field: double density if one reads, single otherwise. The Kaypro 4 finds a double-density disk's sides
+;; too.
+;;
+;; The Kaypro 4 has a bug: after a drive's first select fails, as with an unformatted disk, the next select of the
+;; other drive puts that drive's saved state in the failed one's place, and leaves the failed one's, single density, in
+;; DRIVE_STATE.
 ;; In: C = the drive
 ;; Out: HL = its disk parameter header, or 0 for no such drive
 SELECT_DRIVE:
@@ -607,6 +690,50 @@ SELECT_DRIVE_HEADER:
     LD [FDC_DRIVE],A
     OR A
     PUSH HL
+.if MODEL = 4
+    ; Save the state for the other drive.
+    LD HL,DRIVE_STATE
+    LD DE,STATE_B
+    JR Z,SELECT_DRIVE_SAVE
+    LD DE,STATE_A
+SELECT_DRIVE_SAVE:
+    LD A,[DE]
+    CP $FF
+    JR Z,SELECT_DRIVE_RESTORE
+    PUSH BC
+    LD BC,DRIVE_STATE_SIZE
+    LDIR
+    POP BC
+    LD DE,DRIVE_STATE
+SELECT_DRIVE_RESTORE:
+    LD A,C
+    OR A
+    LD HL,STATE_A
+    JR Z,SELECT_DRIVE_STATE
+    LD HL,STATE_B
+SELECT_DRIVE_STATE:
+    LD A,[HL]
+    CP $FF
+    JR Z,SELECT_DRIVE_FIRST
+    LD BC,DRIVE_STATE_SIZE
+    LDIR
+    ; Both drives' double-density disks use DPB_DOUBLE, so it is made this disk's at each select.
+    LD BC,DPB_SIZE
+    LD DE,DPB_DOUBLE
+    LD HL,DPB_SINGLE_SIDED
+    LD A,[DOUBLE_SIDED]
+    OR A
+    JR Z,SELECT_DRIVE_PARAMETERS
+    LD HL,DPB_DOUBLE_SIDED
+SELECT_DRIVE_PARAMETERS:
+    LDIR
+    LD A,[TRACK]
+    OUT [FDC_TRACK_PORT],A
+    POP HL
+    RET
+SELECT_DRIVE_FIRST:
+    POP HL
+.else
     LD DE,DPH_DENSITY
     ADD HL,DE
     LD A,[HL]
@@ -634,6 +761,87 @@ SELECT_DRIVE_TRACK:
     POP HL
     CP $FF
     RET NZ
+.endif
+.if MODEL = 4
+    ; The drive's first select.
+    LD A,0
+    LD [DENSITY],A
+    CALL FDC_SELECT
+    CALL HOME_DISK
+    CALL READ_ADDRESS
+    JR Z,SELECT_DRIVE_DOUBLE
+    LD A,SINGLE_DENSITY
+    LD [DENSITY],A
+    CALL FDC_SELECT
+    CALL READ_ADDRESS
+    RET NZ
+    JR SELECT_DRIVE_SINGLE
+SELECT_DRIVE_DOUBLE:
+    PUSH HL
+    PUSH DE
+    LD DE,0                         ; no translation
+    LD [HL],E
+    INC HL
+    LD [HL],D
+    LD DE,DPH_DPB - 1
+    ADD HL,DE
+    LD DE,DPB_DOUBLE
+    LD [HL],E
+    INC HL
+    LD [HL],D
+    ; A disk with an ID field on side 1 whose sector is one of that side's, 10 to 19, is double-sided.
+    IN A,[SYSTEM_PORT]
+    OR 1 << SYSTEM_SIDE
+    OUT [SYSTEM_PORT],A
+    CALL READ_ADDRESS
+    LD BC,DPB_SIZE
+    LD DE,DPB_DOUBLE
+    LD HL,DPB_SINGLE_SIDED
+    LD A,0
+    JR NZ,SELECT_DRIVE_SIDES
+    LD A,[ID_FIELD_SECTOR]
+    CP HOST_SECTORS
+    LD A,0
+    JR C,SELECT_DRIVE_SIDES
+    LD HL,DPB_DOUBLE_SIDED
+    LD A,$FF
+SELECT_DRIVE_SIDES:
+    LD [DOUBLE_SIDED],A
+    LDIR
+    IN A,[SYSTEM_PORT]
+    AND ~(1 << SYSTEM_SIDE) & $FF
+    OUT [SYSTEM_PORT],A
+    JR SELECT_DRIVE_FOUND
+SELECT_DRIVE_SINGLE:
+    PUSH HL
+    PUSH DE
+    LD DE,XLT_SINGLE
+    LD [HL],E
+    INC HL
+    LD [HL],D
+    LD DE,DPH_DPB - 1
+    ADD HL,DE
+    LD DE,DPB_SINGLE
+    LD [HL],E
+    INC HL
+    LD [HL],D
+SELECT_DRIVE_FOUND:
+    ; Keep the state for the drive too, so that it is no longer the first select.
+    LD HL,DRIVE_STATE
+    LD DE,STATE_A
+    LD A,[FDC_DRIVE]
+    OR A
+    JR Z,SELECT_DRIVE_KEEP
+    LD DE,STATE_B
+SELECT_DRIVE_KEEP:
+    PUSH BC
+    LD BC,DRIVE_STATE_SIZE
+    LDIR
+    POP BC
+    POP DE
+    POP HL
+    RET
+.else
     ; The drive's first select.
     CALL FDC_SELECT
     CALL HOME_DISK
@@ -695,39 +903,94 @@ SELECT_DRIVE_FOUND:
     OUT [FDC_TRACK_PORT],A
     LD [DE],A
     RET
+.endif
 
 ;; Reads the next ID field under the head.
-;; Out: zero = one was found
+;; Out: zero = one was found, or the drive isn't ready, as with no disk in it
 READ_ADDRESS:
+.if MODEL = 4
+    PUSH HL
+    PUSH BC
+    LD HL,ID_FIELD
+    LD BC,ID_FIELD_SIZE << 8 | FDC_DATA_PORT
+    LD A,FDC_READ_ADDRESS
+    OUT [FDC_COMMAND_PORT],A
+READ_ADDRESS_BYTE:
+    HALT
+    INI
+    JR NZ,READ_ADDRESS_BYTE
+    CALL FDC_WAIT
+    BIT FDC_NOT_FOUND,A
+    POP BC
+    POP HL
+.else
     LD A,FDC_READ_ADDRESS
     OUT [FDC_COMMAND_PORT],A
     CALL FDC_WAIT
     BIT FDC_NOT_FOUND,A
+.endif
     RET
 
 ;; Moves the selected drive's head to track 0.
 ;; Out: A = the controller's status
 RESTORE:
     CALL FDC_SELECT
+.if MODEL = 4
+    IN A,[SYSTEM_PORT]
+    AND ~(1 << SYSTEM_SIDE) & $FF
+    OUT [SYSTEM_PORT],A
+    XOR A
+    LD [TRACK],A
+.endif
     LD A,FDC_RESTORE
     OUT [FDC_COMMAND_PORT],A
     JR FDC_WAIT
 
 ;; Moves the selected drive's head to a track.
-;; In: C = the track
+;; In: C = the track; on a double-sided disk, twice the cylinder, plus 1 for side 1
 ;; Out: A = the controller's status
 SEEK:
     CALL FDC_SELECT
+.if MODEL = 4
+    LD A,[DOUBLE_SIDED]
+    OR A
+    JR Z,SEEK_CYLINDER
+    ; An odd track is side 1 of its cylinder.
     LD A,C
+    RRA
+    LD C,A
+    IN A,[SYSTEM_PORT]
+    JR C,SEEK_SIDE_1
+    AND ~(1 << SYSTEM_SIDE) & $FF
+    JR SEEK_SIDE
+SEEK_SIDE_1:
+    OR 1 << SYSTEM_SIDE
+SEEK_SIDE:
+    OUT [SYSTEM_PORT],A
+SEEK_CYLINDER:
+    LD A,C
+    LD [TRACK],A
+.else
+    LD A,C
+.endif
     OUT [FDC_DATA_PORT],A
     LD A,FDC_SEEK
     OUT [FDC_COMMAND_PORT],A
     JR FDC_WAIT
 
 ;; Sets the sector to read or write.
-;; In: C = the sector
+;; In: C = the sector: 0 to 9 in double density, on either side, or 1 to 18 in single
 SET_SECTOR:
+.if MODEL = 4
+    IN A,[SYSTEM_PORT]
+    BIT SYSTEM_SIDE,A
     LD A,C
+    JR Z,SET_SECTOR_NUMBER
+    ADD A,HOST_SECTORS              ; side 1's are 10 to 19
+SET_SECTOR_NUMBER:
+.else
+    LD A,C
+.endif
     OUT [FDC_SECTOR_PORT],A
     RET
 
@@ -758,10 +1021,16 @@ FDC_SELECT:
     LD A,[FDC_DRIVE]
     LD E,A
     IN A,[SYSTEM_PORT]
+.if MODEL = 4
+    AND ~(SYSTEM_DRIVES | SINGLE_DENSITY) & $FF
+    OR E
+    INC A                           ; drive 0 is bit 0, drive 1 bit 1
+.else
     AND ~SYSTEM_DRIVES & $FF
     OR E
     INC A                           ; drive 0 is bit 0, drive 1 bit 1
     AND ~SINGLE_DENSITY & $FF
+.endif
     LD HL,DENSITY
     OR [HL]
     OUT [SYSTEM_PORT],A
@@ -1020,10 +1289,14 @@ DEVICE_TABLE:
     .byte SERIAL_CONTROL_PORT, $03, SERIAL_CONTROL_PORT, $E1
     .byte SERIAL_CONTROL_PORT, $05, SERIAL_CONTROL_PORT, $E8
     .byte SERIAL_CONTROL_PORT, $01, SERIAL_CONTROL_PORT, $00
-    ; The system port: no interrupts, the ROM in and drive A selected, bits 2 and 3 inputs.
+    ; The system port: no interrupts, the ROM in and drive A selected, bit 3 an input, and on the Kaypro II bit 2 too.
     .byte SYSTEM_CONTROL_PORT, $03
     .byte SYSTEM_PORT, 1 << SYSTEM_ROM | 1 << SYSTEM_DRIVE_A
+.if MODEL = 4
+    .byte SYSTEM_CONTROL_PORT, $CF, SYSTEM_CONTROL_PORT, $08
+.else
     .byte SYSTEM_CONTROL_PORT, $CF, SYSTEM_CONTROL_PORT, $0C
+.endif
     ; The printer port as outputs and the general-purpose port B as inputs.
     .byte PRINTER_CONTROL_PORT, $03, PRINTER_CONTROL_PORT, $0F
     .byte GENERAL_B_CONTROL_PORT, $03, GENERAL_B_CONTROL_PORT, $4F
@@ -1547,5 +1820,9 @@ PRINT:
     JR PRINT
 
 ; Unused.
+.if MODEL = 4
+.res $1000 - *, $FF
+.else
     .byte $FF, $00
 .assert * = $0800, "The ROM is 2K."
+.endif

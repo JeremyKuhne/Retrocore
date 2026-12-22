@@ -4,7 +4,7 @@
 
 // Apple III DAP integration: stops at a breakpoint in the SDK's boot ROM source at power-on, runs the diagnostics to
 // RETRY, lists the hardware, drives and memory banks, reads memory through a bank and an X-byte, stops at the video
-// beam's positions, stops, disassembles and follows calls across switchable banks, and boots SOS 1.3's System
+// beam's positions, on the Apple III Plus too, stops, disassembles and follows calls across switchable banks, and boots SOS 1.3's System
 // Utilities to their menu when the disk is present, stopping at an sos function breakpoint's call, tracing another's,
 // and stopping at a BRK that is no SOS call. With Business BASIC 1.23's disk, it stops in the interpreter's source as
 // HELLO runs.
@@ -151,6 +151,24 @@ try {
         assert.ok(late === 0 || late === 1, `stopped at ${scanline}:${column} for ${position}`);
         assert.equal(stop.description, `The video beam reached scanline ${line}, column ${first}.`);
     }
+
+    // The Apple III Plus: its frame's last line, 262, and its interlace switch.
+    await request("launch", { machine: "apple3", model: "iiiplus", sdkRoms, stopOnEntry: true, speed: "max" });
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("configurationDone");
+    await event("stopped");
+    const lastLine = await request("setFunctionBreakpoints",
+        { breakpoints: [{ name: "scanline 262:5" }, { name: "scanline 263" }] });
+
+    assert.deepEqual(lastLine.breakpoints.map(breakpoint => breakpoint.verified), [true, false]);
+    await beamStop("function breakpoint", "262:5");
+    const switched = await request("retro/hardware",
+        { id: "video", action: "setSetting", setting: "interlace", value: true });
+
+    assert.equal(switched.hardware.find(row => row.id === "video").settings[0].value, true);
+    await beamStop("function breakpoint", "262:5");
+    assert.equal((await request("retro/video")).height, 384);
+    await request("setFunctionBreakpoints", { breakpoints: [] });
 
     await request("launch", { machine: "apple3", sdkRoms, stopOnEntry: true, speed: "max" });
     await request("setExceptionBreakpoints", { filters: [] });
@@ -327,9 +345,9 @@ try {
         assert.equal(basicFrame.source.path.toLowerCase(), listd.toLowerCase());
         assert.equal(basicFrame.line, lineOf("ExecuteStatement", listd));
 
-        // ExecuteStatement in 1.23, or in 1.1 or 1.3 when its disk is the one.
+        // ExecuteStatement in 1.23, or in 1.0, 1.1, 1.2 or 1.3 when its disk is the one.
         const executeStatement = (await request("evaluate", { expression: "PC" })).result;
-        assert.ok(["$683E (26686)", "$6A10 (27152)", "$67F7 (26615)"].includes(executeStatement), executeStatement);
+        assert.ok(["$683E (26686)", "$7364 (29540)", "$6A10 (27152)", "$690B (26891)", "$67F7 (26615)"].includes(executeStatement), executeStatement);
 
         // The name is bound to the version in memory by now, so its breakpoint stops at the next statement.
         await request("setBreakpoints", { source: { path: listd }, breakpoints: [] });
@@ -343,7 +361,7 @@ try {
 
     await request("disconnect");
     console.log("Apple III DAP passed: a power-on breakpoint in BootRom.asm, the diagnostics to RETRY, the hardware, "
-        + "drives and memory banks, scanline breakpoints, breakpoints, disassembly and calls across banks" + (existsSync(utilities) ? ", SOS 1.3's System Utilities, SOS call breakpoints and trace points, the BRK filter, and breakpoints in SOS's kernel and driver sources" : "")
+        + "drives and memory banks, scanline breakpoints, the Apple III Plus's interlace switch, breakpoints, disassembly and calls across banks" + (existsSync(utilities) ? ", SOS 1.3's System Utilities, SOS call breakpoints and trace points, the BRK filter, and breakpoints in SOS's kernel and driver sources" : "")
         + (existsSync(businessBasic) ? ", and a breakpoint in Business BASIC's source." : "."));
 } finally {
     clearTimeout(timeout);

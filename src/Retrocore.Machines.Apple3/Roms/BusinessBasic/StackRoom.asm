@@ -28,7 +28,7 @@
 ;; it is not.
 ;;
 ;; Around the collection it keeps <DestinationEnd> through <SourceStart> and their X-bytes, which a block move may be
-;; using.
+;; using. 1.0 leaves out <SourceStart>'s address and <DestinationStartXByte>.
 ;; In: A = the address's low byte, Y = its high byte, X = its X-byte
 ;; Keeps: A, X, Y
 ;; Errors: OUT OF MEMORY when the address is still too high
@@ -50,18 +50,25 @@
     pha
     txa
     pha
+    .if VERSION = 100
+    ldx #8+1                                ; 1.0 leaves SourceStart out
+    .else
     ldx #10+1
+    .endif
     tya
 
-    ;; Pushes Y, then <DestinationEnd> through <SourceStart>+1, eleven bytes.
+    ;; Pushes Y, then <DestinationEnd> through <SourceStart>+1, eleven bytes (in 1.0, nine, up to
+    ;; <SourceStart>).
     ;; Also: REASAV (BB13)
     SaveScratch:
     pha
     lda DestinationEnd-1,X
     dex
     bpl SaveScratch
+    .if VERSION >= 110
     lda DestinationStartXByte
     pha
+    .endif
     lda SourceStartXByte
     pha
     lda DestinationEndXByte
@@ -75,15 +82,23 @@
     sta DestinationEndXByte
     pla
     sta SourceStartXByte
+    .if VERSION = 100
+    ldx #$F7                                ; -9; the index wraps within zero page
+    .else
     pla
     sta DestinationStartXByte
     ldx #$F5                                ; -11; the index wraps within zero page
+    .endif
 
-    ;; Pulls <DestinationEnd> through <SourceStart>+1 back.
+    ;; Pulls <DestinationEnd> on back.
     ;; Also: REASTO (BB13)
     RestoreScratch:
     pla
+    .if VERSION = 100
+    sta DestinationEnd+8+1,X
+    .else
     sta DestinationEnd+10+1,X
+    .endif
     inx
     bmi RestoreScratch
     pla
@@ -111,7 +126,7 @@
 ;; Also: OSERR (BB13)
 .proc StackOverflowError
     ldx #ERROR_STACK_OVERFLOW
-.if VERSION = 110
+.if VERSION < 123
     jmp ReportError
 .else
     bne ReportError

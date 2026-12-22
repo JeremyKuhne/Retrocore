@@ -191,9 +191,9 @@ TOKEN_NEW = $E0
 
 ;; The keywords with one-byte tokens, from $80 to $E0, each with the last character's bit 7 set.
 ;;
-;; The statements' routines are in <StatementTable>, in the same order. `FRE` to `INDENT` (`PROGPREFIX$` in 1.3)
-;; give a value with no parentheses, through <ValueWordTable>; some of them are statements as well. From `LOAD` to
-;; <TOKEN_LAST_FILE_COMMAND> are the file commands, whose file names <Tokenize> leaves as typed.
+;; The statements' routines are in <StatementTable>, in the same order. `FRE` to `INDENT` (`PROGPREFIX$` in 1.3,
+;; `EXFN%.` in 1.0) give a value with no parentheses, through <ValueWordTable>; some of them are statements as well.
+;; From `LOAD` to <TOKEN_LAST_FILE_COMMAND> are the file commands, whose file names <Tokenize> leaves as typed.
 ;; See: <ExtendedReservedWords>, <StatementTable>, <Tokenize>
 ;; Also: RESLST (BB13)
 ReservedWords:
@@ -210,7 +210,7 @@ ReservedWords:
     Keyword "A "                            ; $8A, unused
     Keyword "TEXT", TOKEN_TEXT              ; $8B
     Keyword "A "                            ; $8C, unused
-.if VERSION = 110
+.if VERSION < 120
     Keyword "A "                            ; $8D, unused
 .else
     Keyword "BYE"                           ; $8D
@@ -237,8 +237,13 @@ ReservedWords:
     Keyword "PREFIX$"                       ; $A1
     Keyword "EXFN."                         ; $A2
     Keyword "EXFN%.", TOKEN_EXFN_INTEGER    ; $A3
+.if VERSION = 100
+    Keyword "A "                            ; $A4, unused
+    Keyword "A "                            ; $A5, unused
+.else
     Keyword "OUTREC"                        ; $A4
     Keyword "INDENT"                        ; $A5
+.endif
 .if VERSION >= 130
     Keyword "PROGPREFIX$"                   ; $A6
 .else
@@ -476,7 +481,11 @@ ExtendedReservedWords:
     Keyword "A "                            ; $AB, unused
     Keyword "A "                            ; $AC, unused
     Keyword "PDL("                          ; $AD
+.if VERSION = 100
+    Keyword "A "                            ; $AE, unused
+.else
     Keyword "BUTTON("                       ; $AE
+.endif
     Keyword "SQR("                          ; $AF
     Keyword "RND("                          ; $B0
     Keyword "LOG("                          ; $B1
@@ -601,7 +610,7 @@ ERROR_INVOKE = 11
 ;; Also: ERRSK (BB13)
 ERROR_STACK_OVERFLOW = 12
 
-;; `REDIM'D ARRAY`.
+;; `REDIM'D ARRAY`; in 1.0, `REDIM`.
 ;; Also: ERRDD (BB13)
 ERROR_REDIMENSIONED_ARRAY = 13
 
@@ -637,7 +646,7 @@ ERROR_UNDEFINED_FUNCTION = 20
 ;; Also: ERRVA (BB13)
 ERROR_VARIABLE = 21
 
-;; `SOS CALL`: a SOS error with no message of its own, its code in <SosError>.
+;; `SOS CALL`: a SOS error with no message of its own, its code in <SosError> (but for 1.0).
 ;; Also: SSSSSS (BB13)
 ERROR_SOS_CALL = 22
 
@@ -653,7 +662,7 @@ ERROR_NOT_SOS = 24
 ;; Also: ERRIO (BB13)
 ERROR_IO = 25
 
-;; `FILE TOO LARGE`.
+;; `FILE TOO LARGE`; 1.0 never gives it.
 ;; Also: ERRCR (BB13)
 ERROR_FILE_TOO_LARGE = 26
 
@@ -697,7 +706,7 @@ ERROR_FILE_LOCKED = 35
 ;; Also: ERRNO (BB13)
 ERROR_FILE_NOT_OPEN = 36
 
-;; `DEVICE DISCONNECTED`.
+;; `DEVICE DISCONNECTED`, which 1.0 misspells.
 ;; Also: ERRDO (BB13)
 ERROR_DEVICE_DISCONNECTED = 37
 
@@ -731,7 +740,11 @@ ErrorMessages:
     ErrorMessage ERROR_RANGE, "RANGE"
     ErrorMessage ERROR_INVOKE, "INVOKE"
     ErrorMessage ERROR_STACK_OVERFLOW, "STACK OVERFLOW"
+.if VERSION = 100
+    ErrorMessage ERROR_REDIMENSIONED_ARRAY, "REDIM"
+.else
     ErrorMessage ERROR_REDIMENSIONED_ARRAY, "REDIM'D ARRAY"
+.endif
     ErrorMessage ERROR_DIVISION_BY_ZERO, "DIVISION BY ZERO"
     ErrorMessage ERROR_ILLEGAL_DIRECT, "ILLEGAL DIRECT"
     ErrorMessage ERROR_TYPE_MISMATCH, "TYPE MISMATCH"
@@ -744,7 +757,11 @@ ErrorMessages:
     ErrorMessage ERROR_FILES_BUSY, "FILES BUSY"
     ErrorMessage ERROR_NOT_SOS, "NOT SOS"
     ErrorMessage ERROR_IO, "I/O"
+.if VERSION = 100
+    ErrorMessage ERROR_FILE_TOO_LARGE, "A "
+.else
     ErrorMessage ERROR_FILE_TOO_LARGE, "FILE TOO LARGE"
+.endif
     ErrorMessage ERROR_WRITE_PROTECT, "WRITE PROTECT"
     ErrorMessage ERROR_DISK_SWITCHED, "DISK SWITCHED"
     ErrorMessage ERROR_BAD_PATH, "BAD PATH"
@@ -755,7 +772,11 @@ ErrorMessages:
     ErrorMessage ERROR_DISK_FULL, "DISK FULL"
     ErrorMessage ERROR_FILE_LOCKED, "FILE LOCKED"
     ErrorMessage ERROR_FILE_NOT_OPEN, "FILE NOT OPEN"
+.if VERSION = 100
+    ErrorMessage ERROR_DEVICE_DISCONNECTED, "DEVICE DISCONECTED"
+.else
     ErrorMessage ERROR_DEVICE_DISCONNECTED, "DEVICE DISCONNECTED"
+.endif
     ErrorMessage ERROR_RESOURCE_UNAVAILABLE, "RESOURCE UNAVAILABLE"
     ErrorMessage ERROR_DIRECTORY_FULL, "DIRECTORY FULL"
     ErrorMessage ERROR_DUPLICATE_VOLUME, "DUPLICATE VOLUME"
@@ -785,7 +806,7 @@ LineNumberPrefix:
 ;; The message for Control-C, with the screen turned back on and a bell.
 ;; Also: BRKTXT (BB13)
 BreakMessage:
-.if VERSION = 110
+.if VERSION < 123
     .byte CHARACTER_RETURN, CHARACTER_SCREEN_ON
     .byte "BREAK"
 .else
@@ -803,6 +824,8 @@ BreakMessage:
 ;;
 ;; The search stops at the first code higher than the one it has. A code not here gives `SOS CALL`
 ;; (<ERROR_SOS_CALL>), with the code in <SosError>. SOS's not a block device gives a `TYPE MISMATCH`.
+;;
+;; 1.0 has no entry for that error or for a position out of range, and doesn't keep the code.
 ;; See: <ReportSosError>
 ;; Also: ERRTBL (BB13)
 SosErrors:
@@ -820,14 +843,18 @@ SosErrors:
     SosErrorEntry SOS_ERROR_DUPLICATE_FILE, ERROR_DUPLICATE_FILE
     SosErrorEntry SOS_ERROR_DISK_FULL, ERROR_DISK_FULL
     SosErrorEntry SOS_ERROR_DIRECTORY_FULL, ERROR_DIRECTORY_FULL
+.if VERSION >= 110
     SosErrorEntry SOS_ERROR_POSITION_OUT_OF_RANGE, ERROR_FILE_TOO_LARGE
+.endif
     SosErrorEntry SOS_ERROR_ACCESS_NOT_ALLOWED, ERROR_FILE_LOCKED
     SosErrorEntry SOS_ERROR_FILE_BUSY, ERROR_FILES_BUSY
     SosErrorEntry SOS_ERROR_DIRECTORY_ERROR, ERROR_NOT_SOS
     SosErrorEntry SOS_ERROR_NOT_SOS_VOLUME, ERROR_NOT_SOS
     SosErrorEntry SOS_ERROR_OUT_OF_MEMORY, ERROR_OUT_OF_MEMORY
     SosErrorEntry SOS_ERROR_DUPLICATE_VOLUME, ERROR_DUPLICATE_VOLUME
+.if VERSION >= 110
     SosErrorEntry SOS_ERROR_NOT_BLOCK_DEVICE, ERROR_TYPE_MISMATCH
+.endif
     .byte $FF                               ; The end
 
 ; ---------------------------------------------------------------------------------------------------------------------

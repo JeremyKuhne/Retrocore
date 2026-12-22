@@ -17,4 +17,18 @@ internal sealed record CatalogMachine(
     string Label,
     string Detail,
     IReadOnlyDictionary<string, string> Configuration,
-    IReadOnlyList<MachineChoice> Choices);
+    IReadOnlyList<MachineChoice> Choices)
+{
+    /// <summary>
+    ///  Gets whether the machine is an Atari XL or XE whose BASIC is built in rather than a cartridge: all but the 1200XL.
+    /// </summary>
+    internal bool HasBuiltInAtariBasic => HasBuiltInBasic(Id);
+
+    /// <summary>
+    ///  Gets whether a launch's <c>model</c> is an Atari XL or XE with BASIC built in.
+    /// </summary>
+    /// <param name="model">The model, if the launch names one.</param>
+    /// <returns><see langword="true"/> for one of the four.</returns>
+    internal static bool HasBuiltInBasic(string? model) =>
+        model is "atari600xl" or "atari800xl" or "atari65xe" or "atari130xe";
+}

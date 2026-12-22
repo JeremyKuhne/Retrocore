@@ -140,6 +140,60 @@ public static class CpmSectorOrder
     }
 
     /// <summary>
+    ///  Gets the records of a Kaypro II's or 4's CP/M disk: each cylinder's side 0, its sectors 0-9, then on a Kaypro
+    ///  4's its side 1, 10-19, as the disk's raw image has them.
+    /// </summary>
+    /// <param name="disk">The disk; its cylinders past the 40th are left out.</param>
+    /// <returns>The records, 40 or 80 tracks of 40.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  The disk has fewer than 40 cylinders, or lacks one of their sectors.
+    /// </exception>
+    public static byte[] Kaypro(FloppyDisk disk)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if (disk.Cylinders < KayproFormat.Tracks)
+        {
+            throw new InvalidDataException($"The disk has {disk.Cylinders} cylinders; a Kaypro's has {KayproFormat.Tracks}.");
+        }
+
+        byte[] records = new byte[disk.Sides * KayproFormat.SingleSidedLength];
+        for (int index = 0; index < records.Length / KayproFormat.SectorSize; index++)
+        {
+            KayproSector(disk, index).Data.CopyTo(records.AsSpan(index * KayproFormat.SectorSize));
+        }
+
+        return records;
+    }
+
+    /// <summary>
+    ///  Puts a Kaypro CP/M disk's records back on it, in the order <see cref="Kaypro(FloppyDisk)"/> reads them, writing
+    ///  only the sectors that differ.
+    /// </summary>
+    /// <param name="disk">The disk, which is changed.</param>
+    /// <param name="records">The records.</param>
+    /// <exception cref="ArgumentException">The records are not the disk's length.</exception>
+    /// <exception cref="InvalidDataException">The disk lacks one of the sectors; nothing is written then.</exception>
+    public static void Kaypro(FloppyDisk disk, ReadOnlySpan<byte> records)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if (records.Length != disk.Sides * KayproFormat.SingleSidedLength)
+        {
+            throw new ArgumentException(
+                $"The records are {records.Length} bytes; the disk's are {disk.Sides * KayproFormat.SingleSidedLength}.", nameof(records));
+        }
+
+        FloppySector[] sectors = [.. Enumerable.Range(0, records.Length / KayproFormat.SectorSize).Select(index => KayproSector(disk, index))];
+        for (int index = 0; index < sectors.Length; index++)
+        {
+            ReadOnlySpan<byte> data = records.Slice(index * KayproFormat.SectorSize, KayproFormat.SectorSize);
+            if (!sectors[index].Data.SequenceEqual(data))
+            {
+                disk.Write(sectors[index], data, sectors[index].DataAddressMark);
+            }
+        }
+    }
+
+    /// <summary>
     ///  Gets the records of an Altair 8-inch CP/M 2.2b disk, as its BIOS reads them: CP/M's record n is the BIOS's
     ///  translated sector, and on the data tracks, from track 6, an odd one is the hard sector 16 from it; its 128
     ///  bytes are from offset 3 of the 137-byte sector on the system tracks, and offset 7 on the data tracks.
@@ -238,6 +292,17 @@ public static class CpmSectorOrder
         {
             throw new InvalidDataException($"The disk has {disk.Cylinders} tracks; CP/M's Model 4 disk has {Model4Tracks}.");
         }
+    }
+
+    private static FloppySector KayproSector(FloppyDisk disk, int index)
+    {
+        int track = index / KayproFormat.SectorsPerTrack;
+        int cylinder = track / disk.Sides;
+        int side = track % disk.Sides;
+        int number = (side * KayproFormat.SectorsPerTrack) + (index % KayproFormat.SectorsPerTrack);
+        return disk.Track(cylinder, side)
+            .FirstOrDefault(found => found.Sector == number && found.Data.Length == KayproFormat.SectorSize)
+            ?? throw new InvalidDataException($"The disk has no 512-byte sector {number} on cylinder {cylinder}, side {side}.");
     }
 
     private static FloppySector Model4Sector(FloppyDisk disk, int track, int sector)

@@ -257,6 +257,16 @@ const petRam: MachineChoice = {
     default: 8
 };
 
+const kayproSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "On", detail: "The keyboard's bell and key clicks", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 const lisaSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -279,6 +289,26 @@ const lisaProFile: MachineChoice = {
         { label: "32 MB", detail: "Blank (max for MacWorks Plus 1.0.18)", value: "32MB" }
     ],
     default: "none"
+};
+
+const macDrive: MachineChoice = {
+    option: "externalDrive",
+    label: "External drive",
+    values: [
+        { label: "None", value: false },
+        { label: "400K", detail: "The Macintosh External Disk Drive", value: true }
+    ],
+    default: false
+};
+
+const macSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The sound buffer's 370 samples a frame", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
 };
 
 const petSound: MachineChoice = {
@@ -514,7 +544,7 @@ const ti99Rs232: MachineChoice = {
         { label: "None", detail: "No serial ports", value: false },
         {
             label: "RS232 card",
-            detail: "The expansion box's card with serial ports RS232/1 and RS232/2, from MAME's ti99_rs232 DSR ROM",
+            detail: "The expansion box's card with serial ports RS232/1 and RS232/2",
             value: true
         }
     ],
@@ -573,9 +603,20 @@ const atariChoices: MachineChoice[] = [
         label: "Disk drives",
         values: [
             { label: "Atari 810", detail: "The 810's own 6507 and firmware, at the hardware level", value: "atari810" },
+            { label: "Atari 1050", detail: "The 1050's own 6507 and firmware, with enhanced density (130 KB) too", value: "atari1050" },
             { label: "SIO", detail: "Drives that answer the serial bus's commands, without the 810's firmware", value: "sio" }
         ],
         default: "atari810"
+    },
+    {
+        option: "controllerType",
+        label: "Controllers",
+        values: [
+            { label: "Joysticks", detail: "Game controllers, or the numeric keypad, are the joysticks", value: "joystick" },
+            { label: "Paddles", detail: "Each game controller's two sticks are a port's pair of paddles", value: "paddles" },
+            { label: "Light pen", detail: "The pointer over the picture is the pen, in port 1", value: "lightPen" }
+        ],
+        default: "joystick"
     },
     {
         option: "sound",
@@ -587,6 +628,50 @@ const atariChoices: MachineChoice[] = [
         default: "speaker"
     }
 ];
+
+// The XL and XE's choices are the 400 and 800's, but that BASIC is built in, of the revision each was sold with, and
+// one OS serves both video standards.
+const xlVideo = (choice: MachineChoice): MachineChoice => choice.option === "video"
+    ? { ...choice, values: [{ label: "NTSC", detail: "60 Hz", value: "ntsc" }, { label: "PAL", detail: "50 Hz", value: "pal" }] }
+    : choice;
+const builtInBasicChoices = (sold: string): MachineChoice[] => atariChoices.map(choice => choice.option === "basicCartridge"
+    ? {
+        ...choice,
+        values: [
+            { label: "Atari BASIC rev. C", detail: "The last revision, the XE's", value: "c" },
+            { label: "Atari BASIC rev. B", detail: "The 600XL's and 800XL's", value: "b" },
+            { label: "Atari BASIC rev. A", detail: "The first, the cartridge's", value: "a" },
+            { label: "Off", detail: "As holding OPTION at power-on leaves it, or under a cartridge; with nothing to run, the self-test", value: "none" }
+        ],
+        default: sold
+    }
+    : xlVideo(choice));
+const atariXlChoices = builtInBasicChoices("b");
+const atariXeChoices = builtInBasicChoices("c");
+
+// The 1200XL has the XL's OS but no BASIC of its own: a cartridge, as on the 400 and 800.
+const atari1200XlChoices = atariChoices.map(choice => choice.option === "basicCartridge"
+    ? {
+        ...choice,
+        values: choice.values.map(each => each.value === "none"
+            ? { ...each, detail: "The cartridge slot is empty, and the OS starts its rainbow logo or boots a disk" }
+            : each)
+    }
+    : xlVideo(choice));
+
+/** Whether a launch configuration's machine is an Atari XL or XE with BASIC built in: all but the 1200XL. */
+export const hasBuiltInAtariBasic = (configuration: Record<string, unknown>): boolean =>
+    configuration.machine === "atari800" && typeof configuration.model === "string" && /(?<!1200)x[le]$/.test(configuration.model);
+
+/**
+ * The basicCartridge an Atari's launch has without giving one, as the debug host decides (AtariDebugTarget.Launch.cs):
+ * none with a cartridge, or an executable on an XL or XE with BASIC built in; otherwise the BASIC the machine was sold with, or the last.
+ */
+export function atariBasicDefault(configuration: Record<string, unknown>): string {
+    const builtIn = hasBuiltInAtariBasic(configuration);
+    if (typeof configuration.cartridge === "string" || (builtIn && typeof configuration.executable === "string")) return "none";
+    return builtIn && String(configuration.model).endsWith("xl") ? "b" : "c";
+}
 
 /** The machines, in the order the dropdown and Start Machine list them. */
 export const machines: readonly Machine[] = [
@@ -686,6 +771,28 @@ export const machines: readonly Machine[] = [
                 values: [
                     { label: "256 KB", value: 256 },
                     { label: "128 KB", detail: "The first Apple III", value: 128 },
+                    { label: "512 KB", detail: "With a third-party upgrade", value: 512 }
+                ],
+                default: 256
+            }
+        ]
+    },
+    {
+        id: "apple3-plus",
+        label: "Apple III Plus",
+        detail: "The Apple III of 1983: 256 KB and video that can be interlaced",
+        configuration: { machine: "apple3", model: "iiiplus" },
+        diskFormats: ["dsk", "do", "po", "woz"],
+        tapeFormats: [],
+        basicDialects: ["business"],
+        basicDisk: "The Business BASIC disk",
+        dos: false,
+        choices: [
+            {
+                option: "ramKilobytes",
+                label: "Memory",
+                values: [
+                    { label: "256 KB", value: 256 },
                     { label: "512 KB", detail: "With a third-party upgrade", value: 512 }
                 ],
                 default: 256
@@ -1090,7 +1197,7 @@ export const machines: readonly Machine[] = [
         choices: [bbcSound]
     },
     // Without dumps, the Atari 400 and 800 build their ROMs from the SDK's sources: the OS, the floating point package,
-    // Atari BASIC and the 810's firmware.
+    // Atari BASIC and the disk drives' firmware.
     {
         id: "atari800",
         label: "Atari 800",
@@ -1116,6 +1223,71 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["rom", "car"],
         dos: false,
         choices: atariChoices
+    },
+    {
+        id: "atari1200xl",
+        label: "Atari 1200XL",
+        detail: "6502C at 1.79 MHz, the XL OS rev. 11, F1 to F4, Atari BASIC rev. C and 64 KB",
+        configuration: { machine: "atari800", model: "atari1200xl" },
+        diskFormats: ["atr", "xfd"],
+        tapeFormats: ["cas"],
+        basicDialects: ["atari"],
+        executableFormats: ["xex"],
+        cartridgeFormats: ["rom", "car"],
+        dos: false,
+        choices: atari1200XlChoices
+    },
+    {
+        id: "atari600xl",
+        label: "Atari 600XL",
+        detail: "6502C at 1.79 MHz, the XL OS rev. 1, built-in Atari BASIC rev. B and 16 KB",
+        configuration: { machine: "atari800", model: "atari600xl" },
+        diskFormats: ["atr", "xfd"],
+        tapeFormats: ["cas"],
+        basicDialects: ["atari"],
+        executableFormats: ["xex"],
+        cartridgeFormats: ["rom", "car"],
+        dos: false,
+        choices: atariXlChoices
+    },
+    {
+        id: "atari800xl",
+        label: "Atari 800XL",
+        detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. B and 64 KB",
+        configuration: { machine: "atari800", model: "atari800xl" },
+        diskFormats: ["atr", "xfd"],
+        tapeFormats: ["cas"],
+        basicDialects: ["atari"],
+        executableFormats: ["xex"],
+        cartridgeFormats: ["rom", "car"],
+        dos: false,
+        choices: atariXlChoices
+    },
+    {
+        id: "atari65xe",
+        label: "Atari 65XE",
+        detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. C and 64 KB",
+        configuration: { machine: "atari800", model: "atari65xe" },
+        diskFormats: ["atr", "xfd"],
+        tapeFormats: ["cas"],
+        basicDialects: ["atari"],
+        executableFormats: ["xex"],
+        cartridgeFormats: ["rom", "car"],
+        dos: false,
+        choices: atariXeChoices
+    },
+    {
+        id: "atari130xe",
+        label: "Atari 130XE",
+        detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. C and 128 KB",
+        configuration: { machine: "atari800", model: "atari130xe" },
+        diskFormats: ["atr", "xfd"],
+        tapeFormats: ["cas"],
+        basicDialects: ["atari"],
+        executableFormats: ["xex"],
+        cartridgeFormats: ["rom", "car"],
+        dos: false,
+        choices: atariXeChoices
     },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
     {
@@ -1241,7 +1413,19 @@ export const machines: readonly Machine[] = [
         // CP/M boots from drive A and the launch types MBASIC at its prompt, so the disk must have both.
         basicDisk: "A CP/M system disk with MBASIC.COM",
         dos: false,
-        choices: []
+        choices: [kayproSound]
+    },
+    {
+        id: "kaypro4",
+        label: "Kaypro 4",
+        detail: "The Kaypro II of 1983 with double-sided drives: 390 KB a disk, running CP/M 2.2",
+        configuration: { machine: "kaypro2", model: "4" },
+        diskFormats: ["img", "dsk", "imd", "dmk"],
+        tapeFormats: [],
+        basicDialects: ["mbasic"],
+        basicDisk: "A CP/M system disk with MBASIC.COM",
+        dos: false,
+        choices: [kayproSound]
     },
     // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
     // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
@@ -1255,6 +1439,31 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [lisaSound, lisaProFile]
+    },
+    // The Macintosh 128K and 512K run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or the
+    // cache's mac-roms/extract); the SDK can't build them yet. A disk is a DiskCopy 4.2 image of a 400K disk, in the
+    // internal drive.
+    {
+        id: "mac128k",
+        label: "Macintosh 128K",
+        detail: "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
+        configuration: { machine: "mac128k" },
+        diskFormats: ["dc42", "image"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [macDrive, macSound]
+    },
+    {
+        id: "mac512k",
+        label: "Macintosh 512K",
+        detail: "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
+        configuration: { machine: "mac512k" },
+        diskFormats: ["dc42", "image"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [macDrive, macSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in
@@ -1339,11 +1548,13 @@ export function launchConfiguration(machine: Machine, name = `${machine.label} (
 // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
 const models: Record<string, Record<string, string>> = {
     apple2: { "": "iie-enhanced", enhanced: "iie-enhanced", original: "iie" },
+    apple3: { iii: "" },
     coco: { "": "coco2" },
     pet: { "": "pet2001-basic2" },
     bbc: { "": "bbcb" },
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
+    kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },
     "trs80-model100": { "": "100", m100: "100", model100: "100", t102: "102", tandy102: "102" }
@@ -1448,7 +1659,7 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given bring theirs, an Atari cartridge takes BASIC's place in the left slot, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given bring theirs, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
@@ -1456,7 +1667,9 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
     if (slots !== undefined) return slots.includes("diskController");
     if (choice.option === "diskController" && startsWithDisks(configuration)) return true;
-    if (choice.option === "basicCartridge" && typeof configuration.cartridge === "string") return "none";
+    // A Macintosh's second entry in disks plugs its external drive in.
+    if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length === 2;
+    if (choice.option === "basicCartridge") return atariBasicDefault(configuration);
     if (choice.option === "rom" && isRomMachine(configuration)) return "level2";
     if (configuration.machine === "trs80-model1") {
         if (choice.option === "expansionInterface") return !isLevel1(configuration);
@@ -1483,7 +1696,7 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * keeping what still fits: a Model I given more than 16 KB gets its Expansion Interface, and one given more whose
  * interface comes out gets 16 KB; with no size given, its memory is what the host gives without the interface. A
  * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and the memory
- * follows the new ROM's unless the launch gives its own.
+ * follows the new ROM's unless the launch gives its own. A Macintosh's external drive takes its disk with it.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
@@ -1502,6 +1715,8 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         }
     } else {
         changed[choice.option] = value;
+        // A Macintosh's external drive takes its disk with it.
+        if (choice.option === "externalDrive" && value === false && Array.isArray(changed.disks)) changed.disks = changed.disks.slice(0, 1);
     }
 
     if (changed.machine === "trs80-model1") {

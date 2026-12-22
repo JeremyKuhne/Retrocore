@@ -17,7 +17,7 @@ internal sealed partial class AtariDebugTarget
     private const string RomFolder = "atari8-roms/extract";
 
     /// <summary>
-    ///  Launches an Atari 400 or 800 from a launch request's arguments.
+    ///  Launches an Atari 400, 800, XL or XE from a launch request's arguments.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -26,15 +26,28 @@ internal sealed partial class AtariDebugTarget
     ///   cache's <c>atari8-roms/extract</c>, each holding MAME's <c>a800</c> or <c>a800pal</c> chips in the folder or
     ///   its <c>a800</c> or <c>a800pal</c> folder. Atari BASIC follows them: with the dumps, it is
     ///   <c>basic-revc.rom</c> (or <c>-reva</c>, <c>-revb</c>) in the dumps' folder or its <c>basic</c> folder when it
-    ///   is there, else the SDK's build. The 810's firmware, which is the drive's and not the machine's, is MAME's
-    ///   <c>atari810</c> set beside the dumps, or in an <c>atari810</c> folder in the folder the dumps are looked for
-    ///   in whatever <c>roms</c> says (<see cref="LaunchRoms.Folder"/>), else the SDK's build. A BASIC or 810 dump
-    ///   that cannot be read or is the wrong size refuses the launch from a folder it names (<c>romDirectory</c> or
+    ///   is there, else the SDK's build. The 810's or 1050's firmware, which is the drive's and not the machine's, is
+    ///   MAME's <c>atari810</c> or <c>atari1050</c> set beside the dumps, or in a folder of that name in the folder the
+    ///   dumps are looked for in whatever <c>roms</c> says (<see cref="LaunchRoms.Folder"/>), else the SDK's build. A
+    ///   BASIC or drive dump that cannot be read or is the wrong size refuses the launch from a folder it names (<c>romDirectory</c> or
     ///   <c>RETROCORE_ATARI_ROMS</c>), and is passed over for the SDK's build in the cache's folder.
     ///  </para>
     ///  <para>
-    ///   Atari BASIC is in the left slot unless <c>basicCartridge</c> is <c>none</c> or <c>cartridge</c> names another.
+    ///   An XL's or XE's OS is its own set's (<c>a600xl</c>, or <c>a800xl</c>, <c>a65xe</c> or <c>a130xe</c>, whose OS
+    ///   is the same, <c>a800xe</c>'s for an XE with <c>os</c> <c>3</c>, or the 1200XL's two chips in <c>a1200xl</c>),
+    ///   else the SDK's build of <c>OsXl.asm</c>. All but the 1200XL have Atari BASIC built in, where
+    ///   <c>basicCartridge</c> says its revision, by default the one it was sold with, and <c>none</c>, the
+    ///   default with an <c>executable</c>, holds OPTION as the power comes on, which is how its OS leaves BASIC off. A
+    ///   <c>cartridge</c> covers it, and OPTION is left alone for the cartridge to read.
+    ///  </para>
+    ///  <para>
+    ///   Atari BASIC is in the 400's, 800's and 1200XL's left slot unless <c>basicCartridge</c> is <c>none</c> or
+    ///   <c>cartridge</c> names another.
     ///   An <c>executable</c> (an <c>.xex</c>) goes in drive 1 on a disk that boots it, as does a disk image.
+    ///  </para>
+    ///  <para>
+    ///   <c>controllerType</c> is what is in the controller ports: joysticks unless it says paddles or a light pen. Game
+    ///   controllers drive them unless <c>controllers</c> is false.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -49,7 +62,13 @@ internal sealed partial class AtariDebugTarget
         {
             "atari800" => AtariModel.Atari800,
             "atari400" => AtariModel.Atari400,
-            _ => throw new ArgumentException("model must be atari800 or atari400.")
+            "atari1200xl" => AtariModel.Atari1200XL,
+            "atari600xl" => AtariModel.Atari600XL,
+            "atari800xl" => AtariModel.Atari800XL,
+            "atari65xe" => AtariModel.Atari65XE,
+            "atari130xe" => AtariModel.Atari130XE,
+            _ => throw new ArgumentException(
+                "model must be atari800, atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe.")
         };
 
         AtariVideoStandard standard = (args.String("video") ?? "ntsc") switch
@@ -66,14 +85,24 @@ internal sealed partial class AtariDebugTarget
             _ => throw new ArgumentException("chip must be gtia or ctia.")
         };
 
-        int os = standard == AtariVideoStandard.Pal ? AtariSdkModules.OsPal : (args.String("os") ?? "b") switch
-        {
-            "b" => AtariSdkModules.OsRevisionB,
-            "a" => AtariSdkModules.OsRevisionA,
-            _ => throw new ArgumentException("os must be a or b; a PAL machine has the PAL OS.")
-        };
+        bool xl = model.IsXl;
+        if (xl && chip == AtariGraphicsChip.Ctia) { throw new ArgumentException("The XL and XE have no CTIA."); }
+        bool builtIn = model.HasBuiltInBasic;
+        int os = xl
+            ? XlOs(model, args.String("os"))
+            : standard == AtariVideoStandard.Pal ? AtariSdkModules.OsPal : (args.String("os") ?? "b") switch
+            {
+                "b" => AtariSdkModules.OsRevisionB,
+                "a" => AtariSdkModules.OsRevisionA,
+                _ => throw new ArgumentException("os must be a or b on a 400 or 800; a PAL machine has the PAL OS.")
+            };
 
-        int? basic = (args.String("basicCartridge") ?? (args.String("cartridge") is null ? "c" : "none")) switch
+        string? executable = args.String("executable");
+        string basicDefault = args.String("cartridge") is not null || (builtIn && executable is not null)
+            ? "none"
+            : model is AtariModel.Atari600XL or AtariModel.Atari800XL ? "b" : "c";
+
+        int? basic = (args.String("basicCartridge") ?? basicDefault) switch
         {
             "c" => AtariSdkModules.BasicRevisionC,
             "b" => AtariSdkModules.BasicRevisionB,
@@ -82,7 +111,7 @@ internal sealed partial class AtariDebugTarget
             _ => throw new ArgumentException("basicCartridge must be c, b, a or none.")
         };
 
-        if (basic is not null && args.String("cartridge") is not null)
+        if (!builtIn && basic is not null && args.String("cartridge") is not null)
         {
             throw new ArgumentException("The left slot holds one cartridge: give basicCartridge none with a cartridge.");
         }
@@ -90,12 +119,14 @@ internal sealed partial class AtariDebugTarget
         AtariDiskDriveKind kind = (args.String("diskDrive") ?? "atari810") switch
         {
             "atari810" => AtariDiskDriveKind.Atari810,
+            "atari1050" => AtariDiskDriveKind.Atari1050,
             "sio" => AtariDiskDriveKind.CommandLevel,
-            _ => throw new ArgumentException("diskDrive must be atari810 or sio.")
+            _ => throw new ArgumentException("diskDrive must be atari810, atari1050 or sio.")
         };
 
+        AtariControllerType controllers = AtariControllerInput.ParseType(args);
+
         JsonNode?[] disks = args["disks"] is JsonArray given ? [.. given] : [];
-        string? executable = args.String("executable");
         if (executable is not null && disks.Length != 0 && disks[0] is not null)
         {
             throw new ArgumentException("An executable boots from drive 1, which disks also names.");
@@ -118,36 +149,46 @@ internal sealed partial class AtariDebugTarget
             args,
             RomVariable,
             RomFolder,
-            folder => LoadImage(folder, os),
+            folder => xl ? LoadXlImage(folder, model, os) : LoadImage(folder, os),
             () => null);
 
-        byte[] image = dumps ?? AtariSdkModules.BuildImage(sdk, os);
+        byte[] image = dumps ?? (xl
+            ? AtariSdkModules.AssembleXlOs(sdk, os).Sections[0].Bytes.ToArray()
+            : AtariSdkModules.BuildImage(sdk, os));
 
-        // The 810's firmware is the drive's: found in the folders the dumps are looked for in, whatever roms says.
+        // The drive's firmware is its own: found in the folders the dumps are looked for in, whatever roms says.
         byte[]? firmware = null;
-        if (drives != 0 && kind == AtariDiskDriveKind.Atari810)
+        if (drives != 0 && kind != AtariDiskDriveKind.CommandLevel)
         {
-            firmware = DriveFirmware(args, directory) ?? AtariSdkModules.Assemble810(sdk, 'C').Sections[0].Bytes.ToArray();
+            firmware = DriveFirmware(args, directory, kind);
+            firmware ??= (kind == AtariDiskDriveKind.Atari1050
+                ? AtariSdkModules.Assemble1050(sdk, 'L')
+                : AtariSdkModules.Assemble810(sdk, 'C')).Sections[0].Bytes.ToArray();
         }
 
-        AtariCartridge? left = null;
+        // An XL's BASIC is in it even when OPTION leaves it off.
+        byte[]? basicRom = null;
         bool basicBuilt = false;
-        if (args.String("cartridge") is { } cartridge)
-        {
-            left = AtariCartridge.Load(Path.GetFullPath(cartridge));
-        }
-        else if (basic is { } revision)
+        if ((basic ?? (builtIn ? SoldBasic(model) : null)) is { } revision)
         {
             // BASIC follows the machine's ROMs: the dumps' when they are there, else the SDK's build.
-            byte[]? dump = directory is null ? null : BasicDump(args, directory, revision);
-            left = new AtariCartridge(dump ?? AtariSdkModules.AssembleBasic(sdk, revision).Sections[0].Bytes.ToArray());
-            basicBuilt = dump is null;
+            basicRom = directory is null ? null : BasicDump(args, directory, revision, builtIn);
+            basicBuilt = basicRom is null;
+            basicRom ??= AtariSdkModules.AssembleBasic(sdk, revision).Sections[0].Bytes.ToArray();
         }
+
+        AtariCartridge? left = args.String("cartridge") is { } cartridge
+            ? AtariCartridge.Load(Path.GetFullPath(cartridge))
+            : !builtIn && basicRom is not null ? new AtariCartridge(basicRom) : null;
 
         AtariCartridge? right = null;
         if (args.String("rightCartridge") is { } rightCartridge)
         {
-            if (model == AtariModel.Atari400) { throw new ArgumentException("The 400 has one cartridge slot."); }
+            if (model != AtariModel.Atari800)
+            {
+                throw new ArgumentException("Only the 800 has a right cartridge slot.");
+            }
+
             // A raw 8 KB image given for the right slot is a right-slot cartridge; a .car says its own type.
             byte[] bytes = File.ReadAllBytes(Path.GetFullPath(rightCartridge));
             right = bytes.AsSpan().StartsWith("CART"u8)
@@ -156,7 +197,7 @@ internal sealed partial class AtariDebugTarget
         }
 
         AtariMachine machine = new(
-            new AtariRoms(image, firmware ?? []),
+            new AtariRoms(image, firmware ?? [], builtIn ? basicRom : null),
             model,
             args.Int("ramKilobytes") is { } kilobytes ? kilobytes * 1024 : null,
             left,
@@ -171,8 +212,11 @@ internal sealed partial class AtariDebugTarget
             FastCassette = args.Bool("fastCassette") ?? true,
             GraphicsChip = chip,
             SdkRoms = directory is null,
-            SdkBasic = basicBuilt
+            SdkBasic = basicBuilt,
+            BasicOff = builtIn && basic is null && left is null
         };
+
+        target.HoldOption();
 
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.String("cassette") is { } cassette) { target.InsertTape(cassette); }
@@ -185,6 +229,8 @@ internal sealed partial class AtariDebugTarget
             }
         }
 
+        // After every step that can refuse the launch, as nothing disposes a target whose launch throws.
+        target._input.Start(controllers, args.Bool("controllers") ?? true);
         return target;
     }
 
@@ -195,8 +241,24 @@ internal sealed partial class AtariDebugTarget
     internal void Boot(double seconds)
     {
         ulong end = MachineTicks + (ulong)(seconds * ClockHertz);
-        while (MachineTicks < end) { RunWithinMachineTicks(end - MachineTicks, 4096); }
+        while (MachineTicks < end)
+        {
+            // With nothing to run, the XL's OS goes on to its self-test, or the 1200XL's to its logo, which takes the
+            // screen and the interrupts: a program loads before it does.
+            if (_machine.Model.IsXl && AtSelfTest()) { return; }
+            RunWithinMachineTicks(end - MachineTicks, _machine.Model.IsXl ? 1 : 4096);
+        }
+
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
+    }
+
+    // Whether the CPU is about to run what DOSVEC points at when it is the ROM's, the self-test or the 1200XL's logo.
+    private bool AtSelfTest()
+    {
+        ushort at = (ushort)ProgramCounter;
+        return _machine.Processor.IsInstructionBoundary
+            && _machine.Bus.Area(at) == AtariMemoryArea.OperatingSystem
+            && at == Word(Dosvec);
     }
 
     /// <inheritdoc cref="IDeviceService.DeviceAction"/>
@@ -290,21 +352,99 @@ internal sealed partial class AtariDebugTarget
         },
         os == AtariSdkModules.OsPal ? "MAME's a800pal set" : "MAME's a800 set");
 
-    // The 810's firmware, MAME's atari810 set: beside the dumps the launch runs, or in an atari810 folder in, beside or
-    // the folder the dumps are looked for in; null for none. A chip that cannot be read, or is the wrong size, refuses
-    // the launch from a folder it names (romDirectory or the variable), and is passed over for the build from the
-    // cache's.
-    private static byte[]? DriveFirmware(JsonObject args, string? dumps)
+    // The BASIC an XL or XE was sold with.
+    private static int SoldBasic(AtariModel model) => model is AtariModel.Atari600XL or AtariModel.Atari800XL
+        ? AtariSdkModules.BasicRevisionB
+        : AtariSdkModules.BasicRevisionC;
+
+    // The build of the XL's OS that a model has: its own, or the last XEs' when the launch asks for revision 3.
+    private static int XlOs(AtariModel model, string? asked) => (model, asked) switch
     {
+        (AtariModel.Atari1200XL, null) => AtariSdkModules.Os1200XL,
+        (AtariModel.Atari600XL, null) => AtariSdkModules.Os600XL,
+        (AtariModel.Atari65XE or AtariModel.Atari130XE, "3") => AtariSdkModules.Os800XE,
+        (_, null) or (AtariModel.Atari65XE or AtariModel.Atari130XE, "2") => AtariSdkModules.Os800XL,
+        (AtariModel.Atari65XE or AtariModel.Atari130XE, _) => throw new ArgumentException("os must be 2 or 3 on an XE."),
+        _ => throw new ArgumentException("os chooses the 400's, 800's or XE's OS; an XL has one of its own.")
+    };
+
+    // The sets that hold an XL's or XE's OS, its own first: the 800XL, 65XE and 130XE have the same chip.
+    private static string[] XlSets(AtariModel model, int os) => model switch
+    {
+        _ when os == AtariSdkModules.Os800XE => ["a800xe", "a65xe", "a130xe"],
+        AtariModel.Atari1200XL => ["a1200xl"],
+        AtariModel.Atari600XL => ["a600xl"],
+        AtariModel.Atari65XE => ["a65xe", "a130xe", "a800xl"],
+        AtariModel.Atari130XE => ["a130xe", "a65xe", "a800xl"],
+        _ => ["a800xl", "a65xe", "a130xe"]
+    };
+
+    // The chips an XL's or XE's OS is in, by address.
+    private static string[] XlChips(int os) => os switch
+    {
+        AtariSdkModules.Os1200XL => ["co60616b.rom", "co60617b.rom"],
+        AtariSdkModules.Os600XL => ["co62024.rom"],
+        AtariSdkModules.Os800XE => ["c300717.rom"],
+        _ => ["co61598b.rom"]
+    };
+
+    // An XL's or XE's OS: in the folder, a set's folder in it, or a set's folder beside it.
+    private static byte[] LoadXlImage(string directory, AtariModel model, int os) => LaunchRoms.Load<byte[]>(
+        () =>
+        {
+            if (!Directory.Exists(directory))
+            {
+                throw new DirectoryNotFoundException($"Could not find a part of the path '{directory}'.");
+            }
+
+            string[] chips = XlChips(os);
+            int size = AtariRoms.XlSize / chips.Length;
+            string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(directory)) ?? directory;
+            string[] sets = XlSets(model, os);
+            string[] folders =
+                [directory, .. sets.Select(set => Path.Join(directory, set)), .. sets.Select(set => Path.Join(parent, set))];
+
+            foreach (string folder in folders)
+            {
+                if (!chips.All(chip => File.Exists(Path.Join(folder, chip)))) { continue; }
+                return
+                [
+                    .. chips.SelectMany(chip =>
+                    {
+                        byte[] bytes = File.ReadAllBytes(Path.Join(folder, chip));
+                        return bytes.Length == size
+                            ? bytes
+                            : throw new InvalidDataException($"{chip} is {bytes.Length} bytes, not {size}.");
+                    })
+                ];
+            }
+
+            throw new FileNotFoundException("The XL's OS is missing.", Path.Join(directory, chips.First(chip => !File.Exists(Path.Join(directory, chip)))));
+        },
+        $"MAME's {XlSets(model, os)[0]} set");
+
+    // The drive's firmware, MAME's atari810 or atari1050 set: beside the dumps the launch runs, or in a folder of the
+    // set's name in, beside or the folder the dumps are looked for in; null for none. A chip that cannot be read, or is
+    // the wrong size, refuses the launch from a folder it names (romDirectory or the variable), and is passed over for
+    // the build from the cache's.
+    private static byte[]? DriveFirmware(JsonObject args, string? dumps, AtariDiskDriveKind kind)
+    {
+        bool is1050 = kind == AtariDiskDriveKind.Atari1050;
+        string set = is1050 ? "atari1050" : "atari810";
+        int size = is1050 ? Atari1050.RomSize : Atari810.RomSize;
+        string[] names = is1050
+            ? [.. "LKJH".Select(Atari1050Firmware.File)]
+            : [Atari810Firmware.RevisionCFile, Atari810Firmware.RevisionBFile];
+
         string? folder = dumps ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
         if (folder is null) { return null; }
         bool named = NamesDumps(args);
 
         string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)) ?? folder;
-        string[] folders = [Path.Join(folder, "atari810"), Path.Join(parent, "atari810"), folder];
+        string[] folders = [Path.Join(folder, set), Path.Join(parent, set), folder];
         foreach (string candidate in folders)
         {
-            foreach (string name in (string[])[Atari810Firmware.RevisionCFile, Atari810Firmware.RevisionBFile])
+            foreach (string name in names)
             {
                 string path = Path.Join(candidate, name);
                 if (Directory.Exists(path)) { continue; }
@@ -313,8 +453,8 @@ internal sealed partial class AtariDebugTarget
                 {
                     // Read rather than ask File.Exists first, which answers false for a chip it may not read.
                     byte[] rom = File.ReadAllBytes(path);
-                    if (rom.Length == Atari810.RomSize) { return rom; }
-                    problem = $"{name} is {rom.Length} bytes, not {Atari810.RomSize}.";
+                    if (rom.Length == size) { return rom; }
+                    problem = $"{name} is {rom.Length} bytes, not {size}.";
                 }
                 catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
                 {
@@ -340,13 +480,27 @@ internal sealed partial class AtariDebugTarget
     }
 
     // Atari BASIC's dump for a revision, in the directory or its basic folder, or null for its build. One that is not
-    // 8 KB or cannot be read refuses the launch from a folder the launch names, and is passed over in the cache's.
-    private static byte[]? BasicDump(JsonObject args, string directory, int revision)
+    // 8 KB or cannot be read refuses the launch from a folder the launch names, and is passed over in the cache's. The
+    // XL and XE's sets hold it as a chip of their own, rev. B or C.
+    private static byte[]? BasicDump(JsonObject args, string directory, int revision, bool xl)
     {
         bool named = NamesDumps(args);
-        string name = $"basic-rev{(char)('a' + revision - 1)}.rom";
-        foreach (string candidate in (string[])[Path.Join(directory, name), Path.Join(directory, "basic", name)])
+        string file = $"basic-rev{(char)('a' + revision - 1)}.rom";
+        List<string> candidates = [Path.Join(directory, file), Path.Join(directory, "basic", file)];
+        if (xl && revision != AtariSdkModules.BasicRevisionA)
         {
+            bool c = revision == AtariSdkModules.BasicRevisionC;
+            string chip = c ? "co24947a.rom" : "co60302a.rom";
+            string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(directory)) ?? directory;
+            string[] sets = c ? ["a130xe", "a65xe"] : ["a800xl", "a600xl"];
+            candidates.Add(Path.Join(directory, chip));
+            candidates.AddRange(sets.Select(set => Path.Join(directory, set, chip)));
+            candidates.AddRange(sets.Select(set => Path.Join(parent, set, chip)));
+        }
+
+        foreach (string candidate in candidates)
+        {
+            string name = Path.GetFileName(candidate);
             if (Directory.Exists(candidate)) { continue; }
             string problem;
             try

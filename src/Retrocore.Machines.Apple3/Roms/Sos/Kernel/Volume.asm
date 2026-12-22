@@ -1,4 +1,4 @@
-; SOS 1.3 kernel, block file manager: the VOLUME call, which reports the volume in a device.
+; SOS kernel, block file manager: the VOLUME call, which reports the volume in a device.
 
 ;; VOLUME: returns the name, size and free space of the volume in the named device, logging the volume in.
 ;;
@@ -56,7 +56,11 @@ VLOGGED:
     bcc VFOUND
     jsr VNXTVCB
     bcc VLOGGED
+    .if VERSION >= 110
     bcs VNEW
+    .else
+    jmp VNEW
+    .endif
 VFOUND:
     ldy #VCBSWAP
     lda (VCBPTR),y
@@ -170,7 +174,11 @@ VNS2:
     jsr VNXTVCB
     bcc VNOTSOS
     lda #NOTSOS
+    .if VERSION >= 110
     bne VOLERR
+    .else
+    jmp VOLERR
+    .endif
 
 ;; Steps VCBPTR to the next VCB entry.
 ;; In:    VCBPTR = a VCB entry

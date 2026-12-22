@@ -10,12 +10,41 @@ namespace Retrocore.Media;
 /// <param name="sectorsPerTrack">16 for DOS 3.3, 13 for DOS 3.2.</param>
 internal sealed class DosDiskLayout(int sectorsPerTrack)
 {
-    private const int PairsPerList = 122;
-    private const int EntriesPerSector = 7;
-    private const int EntrySize = 35;
-    private const int FirstEntry = 0x0B;
-    private const int FirstPair = 0x0C;
-    private const int FreeMap = 0x38;
+    /// <summary>
+    ///  The track and sector pairs in a track/sector list.
+    /// </summary>
+    internal const int PairsPerList = 122;
+
+    /// <summary>
+    ///  The files in a catalog sector.
+    /// </summary>
+    internal const int EntriesPerSector = 7;
+
+    /// <summary>
+    ///  The bytes of a file's catalog entry.
+    /// </summary>
+    internal const int EntrySize = 35;
+
+    /// <summary>
+    ///  The first file's entry in a catalog sector.
+    /// </summary>
+    internal const int FirstEntry = 0x0B;
+
+    /// <summary>
+    ///  The first pair in a track/sector list.
+    /// </summary>
+    internal const int FirstPair = 0x0C;
+
+    /// <summary>
+    ///  The VTOC's last track allocated, before the direction allocation goes in.
+    /// </summary>
+    internal const int LastTrack = 0x30;
+
+    /// <summary>
+    ///  The VTOC's map of free sectors.
+    /// </summary>
+    internal const int FreeMap = 0x38;
+
     private const int SectorSize = DosDisk.SectorSize;
     private const int CatalogTrack = DosDisk.CatalogTrack;
 
@@ -104,7 +133,8 @@ internal sealed class DosDiskLayout(int sectorsPerTrack)
     }
 
     /// <summary>
-    ///  Writes the VTOC as INIT does, with the free-sector map: a 1 bit for each free sector, four bytes a track.
+    ///  Writes the VTOC as INIT does, with the free-sector map: a 1 bit for each free sector, four bytes a track, the
+    ///  highest sector in the first byte's top bit.
     /// </summary>
     /// <param name="volume">The volume number.</param>
     public void WriteVtoc(byte volume)
@@ -116,8 +146,8 @@ internal sealed class DosDiskLayout(int sectorsPerTrack)
         vtoc[3] = (byte)(sectorsPerTrack == 16 ? 3 : 2);
         vtoc[6] = volume;
         vtoc[0x27] = PairsPerList;
-        vtoc[0x30] = (byte)_lastTrack;
-        vtoc[0x31] = (byte)_direction;
+        vtoc[LastTrack] = (byte)_lastTrack;
+        vtoc[LastTrack + 1] = (byte)_direction;
         vtoc[0x34] = DosDisk.TrackCount;
         vtoc[0x35] = (byte)sectorsPerTrack;
         vtoc[0x36] = 0;
@@ -127,7 +157,7 @@ internal sealed class DosDiskLayout(int sectorsPerTrack)
             uint free = 0;
             for (int sector = 0; sector < sectorsPerTrack; sector++)
             {
-                if (!_used[(track * sectorsPerTrack) + sector]) { free |= 1u << (sector + 16); }
+                if (!_used[(track * sectorsPerTrack) + sector]) { free |= 1u << (sector + 32 - sectorsPerTrack); }
             }
 
             int map = FreeMap + (track * 4);
@@ -167,8 +197,15 @@ internal sealed class DosDiskLayout(int sectorsPerTrack)
     private Span<byte> Sector(int track, int sector) =>
         Image.AsSpan(((track * sectorsPerTrack) + sector) * SectorSize, SectorSize);
 
-    // A name as the catalog stores it: 30 characters with bit 7 set, padded with spaces.
-    private static byte[] EncodeName(string name)
+    /// <summary>
+    ///  Encodes a name as the catalog stores it: 30 characters with bit 7 set, padded with spaces. DOS's commands want
+    ///  a letter first, but its catalogs have names that do not start with one, so those are taken, and so are control
+    ///  characters, which programs were hidden with, but not a return, which ends a command.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>Its 30 bytes.</returns>
+    /// <exception cref="ArgumentException">The name is too long, or a DOS command could not hold it.</exception>
+    internal static byte[] EncodeName(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         if (name.Length > DosFile.MaximumNameLength)
@@ -180,7 +217,7 @@ internal sealed class DosDiskLayout(int sectorsPerTrack)
         for (int index = 0; index < encoded.Length; index++)
         {
             char character = index < name.Length ? name[index] : ' ';
-            if (character is < ' ' or > '~' || character == ',')
+            if (character is > '\x7F' or ',' or '\r')
             {
                 throw new ArgumentException($"'{name}' has a character DOS can't use in a name.", nameof(name));
             }

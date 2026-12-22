@@ -4,6 +4,9 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
+using Retrocore.Hosting;
+using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
 
 namespace Retrocore.Tests;
 
@@ -113,7 +116,7 @@ public class MediaCommandTests
 
         Directory.GetFiles(folder, "CHILD#040000", SearchOption.AllDirectories).Should().HaveCount(2);
         File.ReadAllText(Path.Join(folder, "OLD#062000")).Should().Be("OLD");
-        File.ReadAllText(Path.Join(folder, "OLD#062000 (2)")).Should().Be("NEW");
+        File.ReadAllText(Path.Join(folder, "OLD (2)#062000")).Should().Be("NEW");
 
         // A catalog that breaks off may have lost files.
         image = MediaVolumeTests.Dos();
@@ -132,16 +135,178 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  <c>view</c> shows a file as its type says, or as asked.
+    /// </summary>
+    [TestMethod]
+    public void ShowsAFile()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        Run(0, "view", disk, "MAZE").Should().StartWith("2000  ").And.Contain("\n2120  20 21 ");
+        string notes = Run(0, "view", disk, "notes");
+        notes.Should().EndWith("\n").And.NotStartWith("0000  ");
+        Run(0, "view", disk, "NOTES", "--hex").Should().StartWith("0000  ");
+        Run(0, "view", disk, "NOTES", "--text").Should().Be(notes);
+        Run(1, "view", disk, "NONE").Should().Contain("no file 'NONE'");
+        Run(0, "view", Write("dir.po", MediaExplorerFixtures.ProDos(280)), "dir/child").Should().NotBeEmpty();
+        Run(0, "view", Write("ldos.dmk", MediaExplorerFixtures.Trs("DMK").Image), "OLD/CMD").Should().Be("OLD\n");
+    }
+
+    /// <summary>
+    ///  <c>find</c> lists the files, on an image and the images in a folder, whose names or contents have the text.
+    /// </summary>
+    [TestMethod]
+    public void FindsFiles()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        string folder = Path.GetDirectoryName(disk) ?? "";
+        string ldos = Write("ldos.dmk", MediaExplorerFixtures.Trs("DMK").Image);
+        Write("notes.txt", "MAZE"u8.ToArray());
+        Run(0, "find", "maz", disk).Should().Be($"{disk}: MAZE\n");
+        Run(0, "find", "*e*", folder).Should().Be($"{disk}: MAZE\n{disk}: NOTES\n");
+        Run(1, "find", "zebra", folder).Should().BeEmpty();
+        Run(0, "find", "old", folder).Should().Be($"{ldos}: OLD/CMD\n");
+        string[] held = Run(0, "find", "OLD", ldos, "--contents", "--json").Split('\n');
+        ((string?)JsonNode.Parse(held[0])?[0]?["path"]).Should().Be("OLD/CMD");
+        Run(1, "find", "maze", Path.Join(folder, "none.dsk")).Should().Contain("is not there");
+
+        // By contents: the file's name does not have the text, and its first line that does is shown.
+        Run(1, "find", "hell", disk).Should().BeEmpty();
+        Run(0, "find", "hell", disk, "--contents").Should().Be($"{disk}: NOTES  HELLO\n");
+    }
+
+    /// <summary>
+    ///  <c>put</c>, <c>rm</c>, <c>mv</c>, <c>lock</c> and <c>unlock</c> change the image, a copy that <c>get</c> made goes
+    ///  back as it was, and a change that is refused leaves the image alone.
+    /// </summary>
+    [TestMethod]
+    public void ChangesAnImage()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        string folder = Folder("out");
+        Run(0, "get", disk, "MAZE", folder);
+        Run(0, "get", disk, "A/B", folder);
+        string listing = Run(0, "ls", disk);
+        Run(0, "rm", disk, "MAZE").Should().Be("Deleted MAZE.\n");
+        Run(0, "rm", disk, "A/B");
+        Run(0, "put", disk, Path.Join(folder, "MAZE#062000")).Should().EndWith("300 bytes, to MAZE.\n");
+        Run(0, "put", disk, Path.Join(folder, "A%2FB#FC0801"));
+        Run(0, "ls", disk).Should().Be(listing);
+
+        string raw = Path.Join(folder, "raw");
+        File.WriteAllBytes(raw, [1, 2]);
+        Run(0, "put", disk, raw, "RAW", "--type", "BIN", "--address", "$300");
+        Run(0, "mv", disk, "RAW", "COOKED").Should().Be("Renamed RAW to COOKED.\n");
+        Run(0, "lock", disk, "COOKED").Should().Be("Locked COOKED.\n");
+        Run(0, "ls", disk).Should().Contain("* B            2          2      $0300  COOKED");
+
+        // A change that changes nothing keeps the backup of the last one that did.
+        string backup = LocalData.BackupFor(disk);
+        byte[] kept = File.ReadAllBytes(backup);
+        Run(0, "lock", disk, "COOKED");
+        File.ReadAllBytes(backup).Should().Equal(kept);
+
+        byte[] before = File.ReadAllBytes(disk);
+        kept.Should().NotEqual(before);
+        Run(1, "rm", disk, "COOKED").Should().Contain("locked");
+        Run(1, "put", disk, raw, "MAZE").Should().Contain("--overwrite");
+        File.ReadAllBytes(disk).Should().Equal(before);
+        Run(0, "put", disk, raw, "maze", "--overwrite").Should().EndWith("to MAZE.\n");
+        Run(0, "unlock", disk, "COOKED").Should().Be("Unlocked COOKED.\n");
+
+        // A change goes through a link to the image, and leaves a read-only one alone.
+        if (!OperatingSystem.IsWindows())
+        {
+            string link = Path.Join(folder, "link.dsk");
+            File.CreateSymbolicLink(link, disk);
+            Run(0, "rm", link, "COOKED");
+            Run(0, "ls", disk).Should().NotContain("COOKED");
+            new FileInfo(link).LinkTarget.Should().Be(disk);
+        }
+
+        File.SetAttributes(disk, FileAttributes.ReadOnly);
+        Run(1, "rm", disk, "MAZE").Should().Contain("read-only");
+        File.SetAttributes(disk, FileAttributes.Normal);
+
+        string other = Write("other.d64", MediaExplorerFixtures.D64(errors: false));
+        Run(1, "rm", other, "ANY").Should().Contain("does not change");
+        Run(1, "mkdir", disk, "GAMES").Should().Contain("DOS 3.3 volume has no directories");
+    }
+
+    /// <summary>
+    ///  Directories are made and deleted on a ProDOS volume, and <c>put</c> takes one, or a path that ends in a slash, for
+    ///  the place to copy to.
+    /// </summary>
+    [TestMethod]
+    public void ChangesDirectories()
+    {
+        string disk = Write("work.po", MediaExplorerFixtures.ProDos(280));
+        string file = Write("MAZE#062000", [1, 2, 3]);
+        Run(0, "mkdir", disk, "/WORK/GAMES").Should().Contain("Made the directory /WORK/GAMES.");
+        Run(1, "mkdir", disk, "GAMES").Should().Contain("already has 'GAMES'");
+        Run(0, "put", disk, file, "games").Should().Contain("3 bytes, to GAMES/MAZE.");
+        Run(1, "put", disk, file, "GAMES/").Should().Contain("--overwrite");
+        Run(0, "put", disk, file, "GAMES/", "--overwrite");
+        Run(0, "put", disk, file, "/work").Should().Contain("to MAZE.");
+        Run(0, "mkdir", disk, "WORK");
+        Run(0, "put", disk, file, "/WORK/", "--overwrite").Should().Contain("to MAZE.");
+        Run(0, "put", disk, file, "WORK").Should().Contain("to WORK/MAZE.");
+        Run(0, "rm", disk, "WORK/MAZE");
+        Run(1, "rm", disk, "/WORK").Should().Contain("no file '/WORK'");
+        Run(0, "rm", disk, "/WORK/WORK");
+        Run(1, "put", disk, Write("GAMES", [1])).Should().Contain("'GAMES' is a directory");
+        Run(0, "put", disk, file, "/work/games/other", "--type", "TXT");
+        Run(1, "put", disk, file, "NONE/").Should().Contain("no directory 'NONE'");
+        Run(0, "ls", disk, "GAMES").Should().Contain("$2000  GAMES/MAZE").And.Contain("GAMES/OTHER");
+        Run(1, "rm", disk, "GAMES").Should().Contain("not empty");
+        Run(0, "mv", disk, "GAMES", "PLAY");
+        Run(0, "lock", disk, "PLAY/MAZE");
+        Run(1, "rm", disk, "PLAY/MAZE").Should().Contain("'MAZE' is locked");
+        Run(0, "unlock", disk, "PLAY/MAZE");
+        Run(0, "rm", disk, "PLAY/MAZE");
+        Run(0, "rm", disk, "PLAY/OTHER");
+        Run(0, "rm", disk, "PLAY").Should().Contain("Deleted PLAY.");
+        Run(0, "ls", disk).Should().NotContain("PLAY");
+    }
+
+    /// <summary>
+    ///  A TRS-80 disk's files go by either mark before an extension, and an exact copy of an Apple file by its name alone.
+    /// </summary>
+    [TestMethod]
+    public void ChangesATrs80Disk()
+    {
+        FloppyDisk blank = TrsdosMediaTests.Blank();
+        LdosDisk.Add(blank, "FIRST", "TXT", [1]);
+        string disk = Write("work.dmk", DmkFormat.Write(blank));
+        Run(0, "put", disk, Write("MAZE.CMD#062000", [1, 2, 3])).Should().Contain("to MAZE/CMD.");
+        Run(1, "put", disk, Write("maze.cmd", [1])).Should().Contain("--overwrite");
+        Run(0, "mv", disk, "maze.cmd", "play.cmd").Should().Contain("Renamed MAZE/CMD to play.cmd.");
+        Run(1, "lock", disk, "PLAY.CMD").Should().Contain("password");
+        Run(0, "unlock", disk, "PLAY.CMD");
+        Run(0, "rm", disk, "play.cmd").Should().Contain("Deleted PLAY/CMD.");
+    }
+
+    /// <summary>
     ///  Arguments it does not take show the usage.
     /// </summary>
     /// <param name="args">The arguments.</param>
     [TestMethod]
     [DataRow]
+    [DataRow("put", "a")]
+    [DataRow("put", "a", "b", "--address", "x")]
+    [DataRow("rm", "a", "b", "--overwrite")]
+    [DataRow("mv", "a", "b")]
+    [DataRow("lock", "a")]
+    [DataRow("ls", "a", "--type", "B")]
     [DataRow("ls")]
     [DataRow("info", "a", "b")]
     [DataRow("ls", "a", "--volume")]
     [DataRow("get", "a")]
     [DataRow("ls", "a", "--other")]
+    [DataRow("ls", "a", "--hex")]
+    [DataRow("view", "a", "b", "--hex", "--text")]
+    [DataRow("view", "a", "b", "--contents")]
+    [DataRow("find", "a")]
+    [DataRow("find", "", "b")]
     public void ShowsUsage(params string[] args) => Run(2, args).Should().StartWith("Usage: retrocore media");
 
     private static string Run(int code, params string[] args)

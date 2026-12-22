@@ -37,7 +37,7 @@ internal sealed class Apple2SuperDrivePort : IIwmDrives
     private const int Strobe = 8;
 
     private static readonly ClockRate s_crystal = new(CrystalHertz, Denominator: 1);
-    private readonly SonyDrive[] _drives = [new(s_crystal, isSuperDrive: true), new(s_crystal, isSuperDrive: true)];
+    private readonly SonyDrive[] _drives = [new(s_crystal, SonyDriveKind.SuperDrive), new(s_crystal, SonyDriveKind.SuperDrive)];
     private readonly Swim _swim;
     private int _phases;
     private int _selected;

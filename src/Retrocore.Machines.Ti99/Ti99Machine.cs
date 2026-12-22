@@ -240,7 +240,7 @@ public sealed class Ti99Machine
 
     byte IMachine.Peek(uint address) => Console.Bus.Peek((ushort)address);
 
-    int IMachine.MemoryArea(uint address) => (int)Ti99Bus.AreaAt((ushort)address);
+    int IMachine.MemoryArea(uint address) => (int)OfSelectedCard(Ti99Bus.AreaAt((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((Ti99MemoryArea)area);
@@ -249,12 +249,12 @@ public sealed class Ti99Machine
     void IMachine.QueueKey(byte code) => Console.Typing.Type(code);
 
     /// <inheritdoc/>
-    int IKeyboard.MaximumCode => 0x7F;
+    int IKeyboard.MaximumCode => Ti99Typing.MaximumCode;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   <see cref="Ti99Typing"/> says which characters have keys.
+    ///   <see cref="Ti99Typing"/> says which key each code types.
     ///  </para>
     /// </remarks>
     bool IKeyboard.Type(int code) => Console.Typing.Type(code);
@@ -309,10 +309,10 @@ public sealed class Ti99Machine
     void IAudioSource.Flush() => Console.Audio.Flush();
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(uint address) => Ti99Bus.AreaAt((ushort)address);
+    Enum IMemoryInspection.ReadArea(uint address) => OfSelectedCard(Ti99Bus.AreaAt((ushort)address));
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(uint address) => Ti99Bus.WriteAreaAt((ushort)address);
+    Enum IMemoryInspection.WriteArea(uint address) => OfSelectedCard(Ti99Bus.WriteAreaAt((ushort)address));
 
     /// <inheritdoc/>
     /// <remarks>
@@ -388,6 +388,11 @@ public sealed class Ti99Machine
     private bool IsCartridgeRam(uint address) =>
         address is >= 0x7000 and <= 0x7FFF && Cartridge is { Ram.IsEmpty: false };
 
+    // The selected card's own area in the DSR space, which stays Dsr with no card selected.
+    private Ti99MemoryArea OfSelectedCard(Ti99MemoryArea area) => area is Ti99MemoryArea.Dsr
+        ? ExpansionBox?.Cards.FirstOrDefault(card => card.IsDsrSelected)?.DsrArea ?? area
+        : area;
+
     // The memory expansion's space is RAM when the box has the card. The DSR space is ROM while a card's DSR is
     // selected, for the whole area (KindAt narrows it to the ROM's image). The speech areas are a device with the
     // Speech Synthesizer on the port, and nothing without it. The cartridge's is ROM when a cartridge with ROM is in,
@@ -406,6 +411,7 @@ public sealed class Ti99Machine
         Ti99MemoryArea.Dsr => ExpansionBox?.Cards.Any(card => card.IsDsrSelected) == true
             ? MemoryKind.Rom
             : MemoryKind.None,
+        Ti99MemoryArea.Rs232Dsr => OfSelectedCard(Ti99MemoryArea.Dsr) == area ? MemoryKind.Rom : MemoryKind.None,
         Ti99MemoryArea.Sound => MemoryKind.Io,
         Ti99MemoryArea.SpeechRead or Ti99MemoryArea.SpeechWrite => Speech is null ? MemoryKind.None : MemoryKind.Io,
         Ti99MemoryArea.VideoRead or Ti99MemoryArea.VideoWrite => MemoryKind.Io,

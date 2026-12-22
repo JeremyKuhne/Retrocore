@@ -79,7 +79,12 @@ READ3:
     sta RWREQH
     lda C_OUTBUF
     sta USRBUF
+    .if VERSION >= 130
     ldx #C_OUTBUF
+    .else
+    lda C_OUTBUF+1
+    ldy SISTER+C_OUTBUF+1
+    .endif
     jsr WRAPADJ
     sta USRBUF+1
     sty SISUSRBF
@@ -148,8 +153,10 @@ RDFAST2:
     cmp (TINDX),y
     bne REALRD
     cmp #0
+    .if VERSION >= 110
     bne REALRD
     sta IOACCESS                    ; a sparse block: RDPOSN zeroes it, and the next goes through RDPOSN too
+    .endif
     beq NOSTUF
 REALRD:
     lda (TINDX),y
@@ -375,7 +382,7 @@ ERRDRD:
 ;; The device must not be write-protected. For each block, the position is moved to it with <RDPOSN>, and the blocks
 ;; it lacks are allocated after checking that the volume has room for them all (<TSFRBLK>): a top index
 ;; (<TOPDOWN>), a sapling index (<SAPDOWN>) and the data block, which goes into the index. On an error, the old end of
-;; file and mark are put back. Directory files cannot be written (ACCSERR).
+;; file and mark are put back, except in SOS 1.0. Directory files cannot be written (ACCSERR).
 ;; In: FCBPTR = the file's FCB, C_OUTBUF = the buffer, C_BYTES = the count
 ;; Out: carry = set on an error, A = the error code
 ;; Uses: X, Y
@@ -422,8 +429,10 @@ WADJEOF:
     clc
     ldy #FCBEOF
 WRTADJEOF:
+    .if VERSION >= 109
     lda (FCBPTR),y
     sta OLDEOF-FCBEOF,y             ; kept in case of an error
+    .endif
     lda SCRTCH-FCBEOF,y
     sta (FCBPTR),y                  ; the new end of file
     iny
@@ -474,6 +483,7 @@ TWRTALC:
     jsr TOPDOWN
     bcc DBLOKALC
 WRITERROR:
+    .if VERSION >= 109
     pha
     ldy #FCBEOF
 WRITERR01:
@@ -494,6 +504,9 @@ WRITERR02:
     rts
 TWRITEGO:
     bvc TWRITE                      ; a step back for a branch out of range
+    .else
+    rts
+    .endif
 TSTSAPWR:
     lda (FCBPTR),y
     and #IDXALC
@@ -526,11 +539,17 @@ DBLOKALC:
     and #$FF-DATALC-IDXALC-TOPALC
     sta (FCBPTR),y
 TREWRT1:
+    .if VERSION >= 130
     ldx #USRBUF
     jsr WRAPADJ
+    .endif
     jsr PREPRW
     jsr WRTPART
+    .if VERSION >= 109
     bvc TWRITEGO                    ; the buffer is full: the next block
+    .else
+    bvc TWRITE                      ; the buffer is full: the next block
+    .endif
 WRITDONE:
     jmp RDPOSN
 
@@ -603,7 +622,9 @@ WRPRTDNE:
     bcc WRPART4
     inc USRBUF+1
 WRPART4:
+    .if VERSION >= 109
     jsr FCBUSED
+    .endif
     plp
     rts
 
@@ -752,14 +773,19 @@ TSTWPROT:
     lda (FCBPTR),y
     and #USEMOD+DATMOD+IDXMOD+EOFMOD
     clc
+    .if VERSION >= 109
     bne ALUSERR                     ; written already: the device was fine
+    .else
+    bne WPROTRET                    ; written already: the device was fine
+    .endif
     ldy #FCBDEVN
     lda (FCBPTR),y
     sta DEVNUM
 
 ;; Asks a block device for its status, to learn whether it is write-protected and whether its disk was changed.
 ;;
-;; A disk-switch error from the driver is not an error here: it is noted in <DSWGLOB>, for the BFM to check the volume.
+;; A disk-switch error from the driver is not an error here: it is noted in DSWGLOB, for the BFM to check the volume.
+;; SOS 1.0 returns it like any other error.
 ;; In: DEVNUM = the device
 ;; Out: carry = set when the device is write-protected or on an error, clear after a disk switch,
 ;;   A = XNOWRITE after a status, or the error code
@@ -770,6 +796,7 @@ TWRPROT1:
     sta DHPCMD
     lda #STATSUB
     sta DSTATREQ
+    .if VERSION >= 109
     lda #<TWRCODE
     sta DSTATBFL
     lda #>TWRCODE
@@ -782,9 +809,21 @@ TWRPROT1:
     jsr DMGR
     bcs WPROTRET
     lda TWRCODE
+    .else
+    lda #<SCRTCH
+    sta DSTATBFL
+    lda #>SCRTCH
+    sta DSTATBFH
+    lda #0
+    sta SISDSTAT
+    jsr RPEATIO1
+    bcs WPROTRET
+    lda SCRTCH
+    .endif
     lsr a
     lsr a                           ; bit 1, write-protected, into carry
     lda #XNOWRITE
+    .if VERSION >= 109
     rts
 WPROTRET:
     cmp #XDISKSW
@@ -794,30 +833,43 @@ WPROTRET:
     rts
 WPROT1:
     sec
+    .else
+WPROTRET:
+    .endif
     rts
 
+    .if VERSION >= 109
 ;; Non-zero when a status call saw the disk switched, during the current BFM call; the BFM's dispatcher clears it.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 ;; See: <TWRPROT1>, <RDPOSN>, <FLUSH>
 DSWGLOB:
+    .if VERSION >= 130
     .res 1, $85
+    .else
+    .res 1, $A0
+    .endif
 
 ;; The status byte <TWRPROT1> asks the device for.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 TWRCODE:
     .res 1, $A0
+    .endif
 
 ;; Moves an extended pointer whose high byte is $82 or more down by $8000 into the next bank pair, where it names
 ;; the same memory, so that a block transfer from it does not run off the end of its bank pair.
 ;;
 ;; Pointers without bit 7 of their X-byte set, and those with X-byte $8F, are left as they are.
-;; In: X = the pointer's address in page zero, its X-byte at SISTER+1,X
+;;
+;; Before SOS 1.3 the caller loads the pointer and stores it.
+;; In: X = the pointer's address in page zero, its X-byte at SISTER+1,X (SOS 1.3)
+;; In: A = the pointer's high byte, Y = its X-byte (before SOS 1.3)
 ;; Out: A = the pointer's high byte, Y = its X-byte
 ;; Keeps: X
 ;; See: <FILEIO1>, <READ>, <WRITE>
 WRAPADJ:
+    .if VERSION >= 130
     lda 1,x
     ldy SISTER+1,x
     bpl WRAPDNE                     ; not an extended pointer
@@ -829,6 +881,16 @@ WRAPADJ:
     sta 1,x
     inc SISTER+1,x
     iny
+    .else
+    cmp #$82
+    bcc WRAPDNE
+    cpy #$80
+    bcc WRAPDNE                     ; not an extended pointer
+    cpy #$8F
+    bcs WRAPDNE
+    iny
+    and #$7F
+    .endif
 WRAPDNE:
     rts
     .include "CloseEof.asm"

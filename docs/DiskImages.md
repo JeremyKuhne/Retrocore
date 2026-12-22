@@ -1,7 +1,9 @@
 # Disk images
 
 `retrocore media` shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
-It changes nothing on the image. From a build of this repository, run it as `Retrocore.Debug media`.
+It also [changes the files](#changing-an-image) on some. Retrocore Desktop's [media window](#the-media-window) shows
+images beside your folders, and changes none. From a build of this repository, run the command as
+`Retrocore.Debug media`.
 
 ```text
 > retrocore media info games.dsk
@@ -25,9 +27,123 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media ls <image> [directory]` | A directory's files; `*` marks a locked one |
 | `media get <image> <name> [output]` | Copies a file to a folder, the current one by default, or to a new file's path |
 | `media get <image> --all <folder>` | Copies every file, with directories as folders |
+| `media view <image> <name>` | Shows a file: text, a BASIC program's listing, or bytes in hex |
+| `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
 
-`info` and `ls` take `--json`. `ls` and `get` take `--volume <number>`, one of `info`'s numbers, for an image with
-several volumes; the first is the default. `get` replaces a file only with `--overwrite`.
+`info`, `ls` and `find` take `--json`. `ls`, `get` and `view` take `--volume <number>`, one of `info`'s numbers, for an
+image with several volumes; the first is the default. `get` replaces a file only with `--overwrite`.
+
+`view` chooses the form from the file's type and contents; `--text` and `--hex` say which instead. Text shows a byte
+that is no character as `\x` and its code. `find` looks for the text anywhere in a name, or matches the whole name when
+the text has `*` or `?`, and ignores case. With `--contents` it also looks in the files, as text and as listings, and
+shows the line. It exits with 1 when it finds nothing.
+
+## Changing an image
+
+```text
+> retrocore media put games.dsk files/MAZE#062000
+Copied files/MAZE#062000, 300 bytes, to MAZE.
+
+> retrocore media put games.dsk maze.bin MAZE --type B --address 0x2000 --overwrite
+Copied maze.bin, 300 bytes, to MAZE.
+```
+
+| Command | Does |
+| --- | --- |
+| `media put <image> <file> [name]` | Copies a file onto the image |
+| `media rm <image> <name>` | Deletes a file, or an empty directory |
+| `media mv <image> <name> <new name>` | Renames a file |
+| `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
+| `media mkdir <image> <directory>` | Makes a directory on a ProDOS or SOS volume |
+
+They change the files of these systems, and take `--volume` as `ls` does:
+
+| System | Images |
+| --- | --- |
+| Apple DOS 3.3 and 3.2, Apple Pascal, SoftCard CP/M | DSK, DO, PO, 2MG, WOZ; D13 for DOS 3.2 |
+| ProDOS, SOS | DSK, DO, PO, 2MG, WOZ, HDV, DiskCopy 4.2 |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | DMK, JV1, JV3, IMD |
+| Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), DMK, IMD |
+| Altair (8-inch) CP/M | Raw sectors |
+| Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
+| TRS-80 Model 4 CP/M | DMK, JV3, IMD |
+
+The image is written only once the whole change is made, and the one it replaces is kept as its
+[backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
+WOZ, DMK or JV3, is not changed, nor is a WOZ with a sector that does not read, or whose tracks are not 16 sectors. Only
+the changed sectors' data is written, into the image as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum
+is not given to a new file.
+
+- `put` takes the name from the file's, and for Apple's own systems, not CP/M, the type and address from a [copy's
+  name](#copies), such as `MAZE#062000`; a name after the file, `--type` and `--address` say them instead. For those a
+  type is one that `ls` shows for a program, text or data, or a ProDOS type such as `TXT` or `'$06'` where the disk's
+  system has one like it. A file with neither is binary, at address 0; a Pascal file's type is below. The contents are
+  copied as they are, so text needs the machine's own characters and line ends.
+- `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
+  given. A locked file is not replaced, renamed or deleted.
+- On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory
+  has the computer's date and time. A volume with a file of GS/OS's extended kind, with a resource fork, takes renames
+  and locks, but no other change yet.
+- On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
+  new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` or the copy's
+  name says another kind. There are no locks.
+- On a CP/M disk the user number goes before a name, as in `3:NAME.TYP`, and `mv` with another one gives the file to
+  that user. A name's end is its only type, and there is no address. A file fills whole 128-byte records, the last with
+  `$1A` after its end. A locked file is a read-only one. A user's file over 15, such as the SoftCard III's system, is
+  not changed. A SoftCard disk with no more than eight directory entries reads in either sector order, so its extension
+  must be right: `.po` for ProDOS's order, `.dsk` or `.do` for DOS's.
+- On an LDOS, TRSDOS 6 or LS-DOS disk a name is `NAME/EXT`, or `NAME.EXT` for it. A locked file is one that needs a
+  password to be deleted. `unlock` takes its passwords away; `lock` is left to the systems' own `ATTRIB`. The system's
+  own `SYS` files are not changed. A file that is written has no date, as the systems' dates end before today's.
+- On an RS-DOS disk `--type` is `BASIC`, `data`, `machine` or `text`, with ` ASCII` after it for a file of text. Without
+  it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and is ASCII when
+  all of it is text, except for `.BIN`. There are no locks, and no address but in a machine-language file's own
+  contents.
+- A disk whose catalog is damaged is not changed. A change that would write over a sector with a bad checksum on an
+  LDOS, TRSDOS 6, LS-DOS or RS-DOS disk is refused too. On ProDOS and SOS a damaged file or subdirectory stops every
+  change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory
+  alone says what is free, a sector that a file uses is never given to another, though the disk says that it is free.
+
+## The media window
+
+The files button in Retrocore Desktop's activity bar opens the media window, **Browse Files** in a drive's menu opens it
+on that drive's disk, and `retrocore-desktop --media <image or folder>` opens it on a path. Two panes each show a
+folder, an image or a drive in tabs, with the selected file's preview below.
+
+- **Places** on the left are your folders and drives, the media libraries, the machine's drives with a disk in them, and
+  the images opened last.
+- **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
+  sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
+- **The preview** takes the form `media view` would; **Text** and **Hex** choose one, and F3 gives it the
+  panes' room too.
+- **Copying** goes from an image or a drive to the folder the other pane shows, or to one you choose, with the names
+  [below](#copies), and from a folder, an image or a drive to the image the other pane shows. Files can be dragged too,
+  also from the system's own windows to an image's list. It asks once when names are taken.
+- **On an image** files can also be moved to the other pane, renamed, deleted and locked, and on ProDOS and SOS
+  directories made, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
+- **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved** in the places lists such
+  images. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
+  about what is not saved. When something else changed the file meanwhile, saving asks before it replaces that.
+- **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
+- **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
+  the menu, or Ctrl+R, reads it again.
+
+| Key | Does |
+| --- | --- |
+| Enter, Backspace | Opens a folder, an image or a file's preview; goes up |
+| Alt+Left, Alt+Right | Back and forward |
+| Tab | The other pane |
+| F2 | Renames the selected file |
+| F3 | The preview over both panes, and back |
+| F5, F6 | Copies or moves the selected files to the other pane |
+| F7 | Makes a directory |
+| F8, Delete | Deletes the selected files from their image |
+| F9 | One pane, with a tree of its folders, or two |
+| Ctrl+T, Ctrl+W, Ctrl+Tab | A new tab, close it, the next one |
+| Ctrl+Z, Ctrl+Y | Undoes the last change to the image; makes it again |
+| Ctrl+S | Saves the image |
+| Ctrl+O, Ctrl+R | Opens an image; reads the place again |
+| Ctrl+F, Ctrl+Shift+F | Filters the pane by name; searches |
 
 ## What reads
 
@@ -41,7 +157,7 @@ several volumes; the first is the default. `get` replaces a file only with `--ov
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
-| CP/M of the Altair 8-inch disk, the Kaypro II and the TRS-80 Model 4 | The Altair's and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
+| CP/M of the Altair 8-inch disk, the Kaypro II and 4 and the TRS-80 Model 4 | The Altair's and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 
 A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free
@@ -74,10 +190,19 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
 - A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.
 
+The window copies such files back to an image with that type and address. A file with none in its name gets a name in
+capitals, and the image's usual type, or that of a text file for `.txt` on DOS and ProDOS; its bytes are copied as they
+are. Where the image takes no such name, the nearest one it does take is used, such as `MY.FILE` for `my file` on
+ProDOS. The window says which names changed, and which types and locks the image has no place for.
+
 A character that a local file system refuses becomes `%` and its code in hex: `A/B` is `A%2FB`.
 
 ## The library
 
 The commands are over `Retrocore.Media.Volumes`. `MediaRecognizer.Read` gives the ways an image reads, each with its
-`IMediaVolume`s, which list and read files and make the copies. The window that will use them is planned in
-[the media manager](backlog/MediaManager.md).
+`IMediaVolume`s, which list and read files and make the copies. One that is an `IEditableVolume` also changes files:
+each change gives a new image, and leaves the old one as it was. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
+copies files and directories to a folder and settles names already taken; `FilePreview`, the forms `view` shows; and
+`MediaSearch`. For changes it has `ImageEdit`, an image with its steps to undo and its save; `VolumeEditor`, which makes
+several changes one step; and `VolumeImport`, which copies files in. The commands and the window share these. What comes
+next is in [the media manager](backlog/MediaManager.md).

@@ -3,20 +3,22 @@
 `src/Retrocore.Machines.Apple3/Roms/BusinessBasic/`: Apple's Business BASIC for the Apple III, the `SOS.INTERP` of the
 Business BASIC 1.23 disk, in files that follow Apple's 1.3 source and its file names: 33 when it was converted, and 60
 since [1.1's build](#business-basic-11) cut some of them at the routines 1.1 has in another order. It is the first
-Apple III source converted to the maintained style. One root, `BusinessBasic.asm`, and five builds:
+Apple III source converted to the maintained style. One root, `BusinessBasic.asm`, and seven builds:
 
 | Build | Switches | Digest test (BusinessBasicSourceTests) |
 | --- | --- | --- |
 | Business BASIC 1.23, byte for byte with the disk's `SOS.INTERP` | `VERSION` = 123, the default | `InterpreterMatchesItsDigest` (and `InterpreterMatchesTheDisk` with the disk) |
+| Business BASIC 1.0, byte for byte with its disk's `SOS.INTERP`; [added later](#business-basic-10) | `VERSION` = 100 | `OriginalInterpreterMatchesItsDigest` (and `OriginalInterpreterMatchesTheDisk` with the disk) |
 | Business BASIC 1.1, byte for byte with its disk's `SOS.INTERP`; [added later](#business-basic-11) | `VERSION` = 110 | `FirstInterpreterMatchesItsDigest` (and `FirstInterpreterMatchesTheDisk` with the disk) |
+| Business BASIC 1.2, byte for byte with the `SOS.INTERP` of a Washington Apple Pi disk; [added later](#business-basic-12) | `VERSION` = 120 | `SecondInterpreterMatchesItsDigest` (and `SecondInterpreterMatchesTheDisk` with the disk) |
 | Business BASIC 1.3, byte for byte with the `SOS.INTERP` of a Washington Apple Pi disk; the listing as printed until [that disk was found](#business-basic-13) | `VERSION` = 130 | `LastInterpreterMatchesItsDigest` (and `LastInterpreterMatchesTheDisk` with the disk) |
 | 1.3's run-time variant, the listing's `BASIC.RT` | `VERSION` = 130, `RUNTIME` = 1 | `RunTimeBuildMatchesItsDigest` (new with this conversion) |
 | 1.3's debugger variant, the listing's `BASIC.D`, loading at $3A00 | `VERSION` = 130, `DEBUG` = 1 | `DebugBuildMatchesItsDigest` (new with this conversion) |
 
-The root asserts these five and no other: `VERSION` is 110, 123 or 130, `DEBUG` and `RUNTIME` are 0 or 1, at most one of
-them is set, and either needs `VERSION` = 130. The two new digests were computed from the unconverted source before any
-name changed. `VERSION`, `DEBUG` and `RUNTIME` keep their names: `DEBUG` and `RUNTIME` are Apple's (the listing's
-`BASIC.TEXT`, `BASIC.RT.TEXT` and `BASIC.D.TEXT` set them), and `VERSION` is the SDK's.
+The root asserts these seven and no other: `VERSION` is 100, 110, 120, 123 or 130, `DEBUG` and `RUNTIME` are 0 or 1, at
+most one of them is set, and either needs `VERSION` = 130. The two new digests were computed from the unconverted
+source before any name changed. `VERSION`, `DEBUG` and `RUNTIME` keep their names: `DEBUG` and `RUNTIME` are Apple's
+(the listing's `BASIC.TEXT`, `BASIC.RT.TEXT` and `BASIC.D.TEXT` set them), and `VERSION` is the SDK's.
 
 The owner's decision for this pass: Business BASIC is converted as its own source. Its float package is not folded into
 the shared Microsoft modules ([Basic.md](Basic.md)); routines that do the same job as the converted AppleSoft and
@@ -219,9 +221,9 @@ SHA-256 `9FF69244...3C6BC` (the digest test has it whole). No listing of 1.1 is 
 - BD22. The bytes 1.1's file holds in reserved storage and after the code are whatever was in memory, as 1.23's are, and
   are given as bytes. The end, 227 of them, is code from an older build's file commands.
 
-1.1's bugs that 1.23 fixed are in docs/BusinessBasic.md, and each is noted at its routine. Two more a program can't
-see: `BackUpTextPointer` loses X when it steps back a page, and `NextStatement` checks the page only when reading the
-line number moves the pointer to the next one.
+1.1's bugs that later versions fixed are in docs/BusinessBasic.md, and each is noted at its routine. Two more a program
+can't see: `BackUpTextPointer` loses X when it steps back a page, and `NextStatement` checks the page only when reading
+the line number moves the pointer to the next one.
 
 Verified by the two tests above, with the documentation lint run over the 1.1 and 1.3 builds too, and by booting the
 disk to its prompt. The debugger recognizes 1.1 too; the routines' contracts were checked in it on 1.23 only.
@@ -239,6 +241,47 @@ printed, now builds it.
 
 Verified by the two tests in the table above, the lint over the 1.3 build, and `Apple3BusinessBasicTests`, which boots
 each version from an SDK-built disk and debugs a program in it.
+
+## Business BASIC 1.2
+
+1.2's interpreter is on Washington Apple Pi's disk pcl-06b (`APPLE-3-WAP-pcl-06b.dsk`): 25,600 bytes, loading at $5400,
+SHA-256 `29E2247B...7BCF6D6` (the digest test has it whole). No listing of it is known.
+
+- BD27. `VERSION` = 120 builds it from the files in 1.1's order. Nearly every routine is 1.1's or 1.23's instruction for
+  instruction, so most of the work was moving 1.1's conditions: `VERSION = 110` where 1.2 already has the later code,
+  `VERSION < 123` where it has 1.1's. Only its load address, its sign-on and sign-off, its count of file type names, its
+  first ProDOS file type ($C0) and where the branch after `Console::Initialize`'s first call goes are its own.
+- BD28. The bytes in reserved storage and the 13 after the end its header gives are whatever was in memory, as in the
+  other versions, and are given as bytes.
+
+Verified by the two tests in the table above, the lint over the 1.2 build, and `Apple3BusinessBasicTests` and
+`BusinessBasicModuleDebugTests`, which boot it from an SDK-built disk.
+
+## Business BASIC 1.0
+
+1.0's interpreter is on its own disk (`Apple3BusBasic1.0.dsk`, with SOS 1.0): 25,088 bytes, loading at $5F00, SHA-256
+`CB7ABD1C...07E76A3E` (the digest test has it whole). No listing of it is known.
+
+- BD29. `VERSION` = 100 builds it from the files in 1.1's order, with `.if VERSION` where its code differs. It differs
+  in more than 200 places, most of them a few instructions that 1.1 corrected, so each routine's comment is 1.1's, and
+  says what 1.0 does instead where that changes what the routine does for its callers.
+- BD30. 1.0 explains three things in the later versions. The JMP to `Modules::CallBasic` and the byte after it at
+  `WorkPage` ($1E00), which nothing there uses, are where 1.0's modules call BASIC. The two bytes `NEW` writes after
+  the first zero are left from a `ProgramStart` one byte lower. And the `RESET` handler was 1.0's.
+- BD31. Its page $1E has `EndOfFileNumber` before `EndOfFileHandlers`, which is one byte higher than later, and `ON
+  KBD`'s handler ends on the first byte of `EndOfFileHandlerLines`. `END_OF_FILE_HANDLERS_SIZE` stays the size
+  `ClearHandlers` clears, so 1.0's table is reserved one byte short.
+- BD32. Slips kept and noted at their code: `RestoreOutput` stores the address of `OutputFileNumber`+1, not its value;
+  a page crossing in `PRINT USING`'s quoted text steps the bank for the page.
+- BD33. `Modules::TestCharacter`, at the end of the code, is a patch: `Modules::CallByName` jumps to it and it jumps
+  back. The zeros after it run to the end the header gives, $BFFF, and the 243 bytes after that are part of an Apple
+  II's Monitor, given as bytes.
+
+The debugger needed two things for it: its `GOSUB` leaves the statement's return address under the entry, so an entry
+is eight bytes, and its stack starts at $F8 (`STACK_END`).
+
+Verified by the two tests in the table above, the lint over the 1.0 build, and `Apple3BusinessBasicTests` and
+`BusinessBasicModuleDebugTests`, which boot it on SOS 1.0, both built from the SDK's sources.
 
 ## The invokable modules
 

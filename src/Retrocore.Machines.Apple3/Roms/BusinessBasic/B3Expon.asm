@@ -6,7 +6,8 @@
 ;; read with all five bytes; a variable keeps only the first four.
 ;;
 ;; `EXP`, `COS`, `SIN`, `TAN`, `ATN` and the polynomial evaluators are Microsoft's, as AppleSoft has them, and carry
-;; the same names; `RND` is Business BASIC's own, a Lehmer generator on long integers. Apple's listing calls this file
+;; the same names; `RND` is Business BASIC's own, a Lehmer generator on long integers,
+;; but for 1.0, which has Microsoft's older one with four-byte constants. Apple's listing calls this file
 ;; B3EXPON.
 ;;
 ;; Part of BusinessBasic.asm.
@@ -201,6 +202,74 @@ ExponentialPolynomial:
 
 .endscope
 
+.if VERSION = 100
+
+;; The random number generator behind 1.0's `RND`, Microsoft's older one.
+;;
+;; <RandomValue>, a real, is multiplied by <Random::Multiplier> and <Random::Addend> is added; then two bytes of the
+;; mantissa are swapped and the exponent is made that of a number between 0 and 1.
+.scope Random
+
+;; The real the last number is multiplied by, about 1.19E+07.
+Multiplier:
+    .byte $98, $35, $44, $77
+
+;; The real added to the product, about 3.9E-08.
+Addend:
+    .byte $68, $28, $B1, $20
+
+.endscope
+
+; `RND`.
+.scope Functions continued
+
+;; The `RND` function: the next pseudo-random number, between 0 and 1.
+;;
+;; `RND(0)` repeats the last number, a negative argument starts a new sequence from it, and a positive one takes the
+;; next number.
+;; In: Fac = the argument
+;; Out: Fac = the number
+;; See: <Random>, <RandomValue>
+.proc Rnd
+    lda FacExponent
+    sta Temporary
+    lda FacSign
+    bmi Next                                ; negative: from the argument
+    lda #RandomValue
+    ldx #RANDOM_VALUE_X_BYTE
+    ldy #>(RandomValue)
+    jsr Float::LoadFac
+    lda Temporary
+    beq *-28                                ; RND(0): the RTS before the constants
+
+    ;; Makes the next number from the <Fac>.
+    Next:
+    lda #<(Random::Multiplier)
+    ldy #>(Random::Multiplier)
+    jsr Float::MultiplyPacked
+    lda #<(Random::Addend)
+    ldy #>(Random::Addend)
+    jsr Float::AddPacked
+    ldx FacMantissa4                        ; swap the mantissa's first and last bytes
+    lda FacMantissa1
+    sta FacMantissa4
+    stx FacMantissa1
+    lda #0
+    sta FacSign
+    lda FacExponent
+    sta FacExtension
+    lda #Float::EXPONENT_BIAS
+    sta FacExponent
+    jsr Float::Normalize
+    lda #RANDOM_VALUE_X_BYTE
+    tay
+    ldx #RandomValue
+    jmp Float::StoreFac
+.endproc
+
+.endscope
+.else
+
 ;; The random number generator behind `RND`: the Lehmer "minimal standard".
 ;;
 ;; The seed, a long integer in <RandomValue>, is multiplied by 16807 and reduced modulo 2^31-1, and `RND` gives the new
@@ -327,6 +396,7 @@ Scale:
 .endproc
 
 .endscope
+.endif
 
 ; `COS`, `SIN` and `TAN`.
 .scope Functions continued

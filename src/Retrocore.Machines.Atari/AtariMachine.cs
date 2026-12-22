@@ -9,14 +9,16 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Atari;
 
 /// <summary>
-///  A caller-clocked Atari 400 or 800, independent of UI and debugger protocols.
+///  A caller-clocked Atari 400, 800, XL or XE, independent of UI and debugger protocols.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   An NMOS 6502 at 1.79 MHz (NTSC) or 1.77 MHz (PAL) sharing its bus with ANTIC, which takes whole cycles for
 ///   DMA and holds the CPU's RDY line for <c>WSYNC</c>. ANTIC's NMIs and the IRQs of POKEY and the PIA go to the
 ///   CPU. SYSTEM RESET on the 400 and 800 is an NMI through ANTIC (<see cref="AtariKeyboard.SystemReset"/>), not a
-///   reset; <see cref="PowerOn"/> is the only full reset.
+///   reset; <see cref="PowerOn"/> is the only full reset. The XL and XE's RESET key is one too, of the CPU, the PIA and ANTIC,
+///   and the OS tells it from a power-on by what RAM holds. Their 6502C (SALLY) is an NMOS 6502 with the 400 and 800's
+///   DMA logic on the chip.
 ///  </para>
 /// </remarks>
 public sealed class AtariMachine
@@ -47,10 +49,23 @@ public sealed class AtariMachine
     /// </summary>
     public const int SystemResetKey = 0xF4;
 
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for the XL and XE's HELP.
+    /// </summary>
+    public const int HelpKey = 0xF5;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for the 1200XL's F1; F2 to F4 follow it.
+    /// </summary>
+    public const int F1Key = 0xF6;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<AtariMemoryArea>();
 
     private bool _irq;
     private bool _nmi;
+
+    // Whether ANTIC has begun the next cycle and left it to the CPU.
+    private bool _begun;
 
     /// <summary>
     ///  Constructs a machine at power-on.
@@ -58,7 +73,8 @@ public sealed class AtariMachine
     /// <param name="roms">The OS ROM.</param>
     /// <param name="model">The model.</param>
     /// <param name="ramSize">
-    ///  The RAM in bytes, 8 KB to 48 KB in 8 KB steps; by default 48 KB on the 800 and 16 KB on the 400.
+    ///  The RAM in bytes, by default the model's: 48 KB on the 800 and 16 KB on the 400, which take 8 KB to 48 KB in
+    ///  8 KB steps, 16 KB on the 600XL, which also takes 64 KB, 128 KB on the 130XE and 64 KB on the others.
     /// </param>
     /// <param name="left">The left (or the 400's only) cartridge, or null.</param>
     /// <param name="right">The 800's right cartridge, or null.</param>
@@ -66,7 +82,8 @@ public sealed class AtariMachine
     /// <param name="chip">GTIA or the earlier CTIA.</param>
     /// <param name="diskDrives">How many disk drives are on the serial bus, 0-4.</param>
     /// <param name="driveKind">
-    ///  How the disk drives are emulated: by default as 810s, which needs the 810's firmware in <paramref name="roms"/>.
+    ///  How the disk drives are emulated: by default as 810s, which needs the 810's firmware in <paramref name="roms"/>, as
+    ///  1050s need the 1050's.
     /// </param>
     public AtariMachine(
         AtariRoms roms,
@@ -81,11 +98,11 @@ public sealed class AtariMachine
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
-        int ram = ramSize ?? (model == AtariModel.Atari400 ? 0x4000 : 0xC000);
-        Bus = new(roms, model, ram, standard, chip, left, right, diskDrives, driveKind);
+        Bus = new(roms, model, ramSize ?? model.DefaultRamSize, standard, chip, left, right, diskDrives, driveKind);
         Devices = [Bus.Cassette, .. Bus.Drives];
         Bus.Keyboard.ShiftLock = () => Bus.Peek(0x02BE);
         Processor = new(Bus, ProcessorVariant.Mos6502);
+        if (model.IsXl) { Bus.Keyboard.ResetLine = Reset; }
         PowerOn();
     }
 
@@ -146,14 +163,21 @@ public sealed class AtariMachine
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
-    ///  Powers the machine off and on: the CPU and the PIA reset and ANTIC clears <c>NMIEN</c> and <c>DMACTL</c>; RAM
-    ///  keeps what it held.
+    ///  Powers the machine off and on: the CPU and the PIA reset and ANTIC clears <c>NMIEN</c> and <c>DMACTL</c>. The
+    ///  400's and 800's RAM keeps what it held; the XL and XE's does not, as their OS tells a power-on from RESET by it.
     /// </summary>
     public void PowerOn()
     {
-        Bus.Antic.PowerOn();
-        Bus.Pia.Reset();
+        if (Model.IsXl) { Bus.ClearRam(); }
         Bus.ResetCartridges();
+        Reset();
+    }
+
+    // The reset line, which the XL and XE's RESET key also pulls. It does not reach the cartridge slot.
+    private void Reset()
+    {
+        Bus.Antic.PowerOn();
+        Bus.ResetPia();
         Processor.Signals = ProcessorSignals.None;
         _irq = false;
         _nmi = false;
@@ -320,8 +344,35 @@ public sealed class AtariMachine
     // One machine cycle: returns whether the CPU ran.
     private bool MachineCycle()
     {
+        bool dma = !_begun && Bus.Antic.BeginCycle();
+        _begun = false;
+        FinishCycle(dma);
+        return !dma;
+    }
+
+    /// <summary>
+    ///  Runs one machine cycle if ANTIC takes it for DMA, so that a debugger can look at what runs beside the CPU between
+    ///  the cycles <see cref="StepCycle"/> runs as one.
+    /// </summary>
+    /// <returns>Whether it did: false when the cycle is the CPU's, which the next step runs.</returns>
+    public bool RunDmaCycle()
+    {
+        if (_begun) { return false; }
+        if (Bus.Antic.BeginCycle())
+        {
+            FinishCycle(dma: true);
+            return true;
+        }
+
+        // The CPU's cycle goes on from here.
+        _begun = true;
+        return false;
+    }
+
+    // Runs the rest of a machine cycle ANTIC has begun: the CPU, unless ANTIC took the bus, and everything else.
+    private void FinishCycle(bool dma)
+    {
         Antic antic = Bus.Antic;
-        bool dma = antic.BeginCycle();
         if (antic.TakeNmi()) { _nmi = true; }
         if (!dma)
         {
@@ -345,8 +396,6 @@ public sealed class AtariMachine
             Bus.Keyboard.Frame();
             Frames++;
         }
-
-        return !dma;
     }
 
     /// <inheritdoc/>
@@ -417,7 +466,8 @@ public sealed class AtariMachine
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(uint address) => Bus.Area((ushort)address) == AtariMemoryArea.Ram;
+    bool IMemoryInspection.CanPoke(uint address) =>
+        Bus.Area((ushort)address) is AtariMemoryArea.Ram or AtariMemoryArea.ExtendedRam;
 
     /// <inheritdoc/>
     void IMemoryInspection.Poke(uint address, byte value)
@@ -432,7 +482,7 @@ public sealed class AtariMachine
     /// <inheritdoc/>
     void IKeyMatrix.Release(int key) => Hold(key, held: false);
 
-    // Holds or lets go of a console key, BREAK or SYSTEM RESET.
+    // Holds or lets go of a console key, BREAK, SYSTEM RESET, HELP or a function key.
     private bool Hold(int key, bool held)
     {
         AtariConsoleKeys console = key switch
@@ -455,6 +505,10 @@ public sealed class AtariMachine
         {
             Keyboard.SystemReset = held;
         }
+        else if (Scanned(key) is { } scanned)
+        {
+            if (held) { Keyboard.Press(scanned); } else { Keyboard.Release(scanned); }
+        }
         else
         {
             return false;
@@ -463,9 +517,20 @@ public sealed class AtariMachine
         return true;
     }
 
+    // The key POKEY scans for a code past SYSTEM RESET's, on the models that have it.
+    private AtariKey? Scanned(int key) => key switch
+    {
+        HelpKey when Model.IsXl => AtariKey.Help,
+        F1Key when Model == AtariModel.Atari1200XL => AtariKey.F1,
+        F1Key + 1 when Model == AtariModel.Atari1200XL => AtariKey.F2,
+        F1Key + 2 when Model == AtariModel.Atari1200XL => AtariKey.F3,
+        F1Key + 3 when Model == AtariModel.Atari1200XL => AtariKey.F4,
+        _ => null
+    };
+
     private static MemoryKind Kind(AtariMemoryArea area) => area switch
     {
-        AtariMemoryArea.Ram => MemoryKind.Ram,
+        AtariMemoryArea.Ram or AtariMemoryArea.ExtendedRam => MemoryKind.Ram,
         AtariMemoryArea.Io => MemoryKind.Io,
         AtariMemoryArea.None => MemoryKind.None,
         _ => MemoryKind.Rom

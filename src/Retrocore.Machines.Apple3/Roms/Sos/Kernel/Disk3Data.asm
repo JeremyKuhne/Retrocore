@@ -5,18 +5,32 @@
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; the init request sets it.
 ;; See: <PREVCMD>, <MAIN>
 PREVUNIT:
+    .if VERSION >= 110
     .res 1, $A0
+    .else
+    .res 1, $CC
+    .endif
 ;; The last request's code, which a repeat request does again if it was a read or a write.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; the first request sets it.
 ;; See: <PREVUNIT>, <MAIN>
 PREVCMD:
+    .if VERSION >= 130
     .res 1, $99
+    .else
+    .res 1, $A0
+    .endif
 ;; The caller's environment register, without the screen bit, restored by <EXIT>.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; <MAIN> sets it.
 ESAVE:
+    .if VERSION >= 130
     .res 1, $CE
+    .elseif VERSION >= 110
+    .res 1, $A4
+    .else
+    .res 1, $C9
+    .endif
 ;; The system VIA's vertical-blanking interrupt enable bits, saved while a seek or a sector transfer has them off.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
@@ -46,19 +60,37 @@ MTIMES:
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; the init request clears it.
 ;; See: <UNITSEL>, <EXTDESEL>, <ADDTIME>
 DRIVESEL:
+    .if VERSION >= 130
     .byte $A0, $C3, $A0, $CC
+    .elseif VERSION >= 110
+    .byte $B8, $A5, $C8, $A0
+    .else
+    .byte $A0, $A0, $AA, $A0
+    .endif
 ;; For each drive .D1-.D4, how long its motor has been on, in units of about 25 ms, up to just over a second.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; the init request clears it.
 ;; See: <ADDTIME>, <UNITSEL>, <MTIMES>
 UPTIME:
+    .if VERSION >= 130
     .byte $A0, $A0, $91, $A0
+    .elseif VERSION >= 110
+    .byte $85, $A0, $A0, $E0
+    .else
+    .byte $A0, $8E, $A0, $A0
+    .endif
 ;; For each drive .D1-.D4, the track its head is on.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; the init request sets it.
 ;; See: <MYSEEK>, <RECAL>, <INIT>
 DRVTRACK:
+    .if VERSION >= 130
     .byte $E0, $99, $A0, $AC
+    .elseif VERSION >= 110
+    .byte $84, $B0, $92, $85
+    .else
+    .byte $D3, $90, $A0, $BA
+    .endif
     .if REV0ROM
 ;; The jump table to the boot ROM's disk routines, which the init request fills from <REV0> or <REV1>.
 ;;

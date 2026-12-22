@@ -733,8 +733,8 @@ public sealed class LaunchRomsTests
 
     /// <summary>
     ///  The BBC Micro's and the Atari's dumps are a whole set, which a named folder must hold: a chip it lacks, or one
-    ///  of the wrong size, refuses the launch rather than mixing in the SDK's build. The 810's firmware, the drive's,
-    ///  is found beside the dumps whatever <c>roms</c> says.
+    ///  of the wrong size, refuses the launch rather than mixing in the SDK's build. The drive's firmware, the 810's
+    ///  or the 1050's, is found beside the dumps whatever <c>roms</c> says.
     /// </summary>
     [TestMethod]
     public void TakesWholeSetsOnTheBbcAndTheAtari()
@@ -782,6 +782,25 @@ public sealed class LaunchRomsTests
                 target.SdkRoms.Should().BeTrue();
                 Value(target.Hardware(), "disk").Should().Be("1 × 810, firmware rev. ?");
             }
+
+            // The 1050's firmware is found the same way, and built without its set.
+            JsonObject With1050() => Args(atari, ("roms", "sdk"), ("diskDrives", 1), ("diskDrive", "atari1050"));
+            using (AtariDebugTarget target = AtariDebugTarget.Launch(With1050()))
+            {
+                Value(target.Hardware(), "disk").Should().Be("1 × 1050, firmware rev. L", "there is no atari1050 folder");
+            }
+
+            Directory.CreateDirectory(Path.Join(atari, "atari1050"));
+            File.WriteAllBytes(Path.Join(atari, "atari1050", "1050-revk.rom"), new byte[4096]);
+            using (AtariDebugTarget target = AtariDebugTarget.Launch(With1050()))
+            {
+                Value(target.Hardware(), "disk").Should().Be("1 × 1050, firmware rev. ?");
+            }
+
+            File.WriteAllBytes(Path.Join(atari, "atari1050", "1050-revk.rom"), new byte[2048]);
+            Action short1050 = () => AtariDebugTarget.Launch(With1050()).Dispose();
+            short1050.Should().Throw<ArgumentException>()
+                .WithMessage("romDirectory's chips cannot be read: 1050-revk.rom is 2048 bytes, not 4096.");
 
             Action pal = () => AtariDebugTarget.Launch(Args(atari, ("video", "pal"))).Dispose();
             pal.Should().Throw<ArgumentException>().WithMessage("co15199.rom is missing; romDirectory needs MAME's a800pal set.");

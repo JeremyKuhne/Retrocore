@@ -1,0 +1,306 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media;
+using Retrocore.Media.Volumes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  Copies files into a volume, from local folders or from another volume.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The bytes are copied as they are. An Apple II file's type and address go with it, from the volume it is on or from
+///   the name of its exact copy (<see cref="HostFile"/>), to a volume that has them; so does a lock. A name the volume
+///   does not take becomes the nearest that it does (<see cref="IEditableVolume.FitName"/>).
+///  </para>
+///  <para>
+///   A file that cannot be copied is reported, and the rest are copied.
+///  </para>
+/// </remarks>
+/// <param name="editor">The volume.</param>
+/// <param name="taken">
+///  What to do about a name that a file from before the copy has, given its path. It can stop the copy with an
+///  <see cref="OperationCanceledException"/>.
+/// </param>
+internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> taken)
+{
+    private readonly HashSet<string> _written = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly List<VolumeCopyProblem> _problems = [];
+    private readonly List<MediaFile> _copied = [];
+    private readonly List<(string From, string To)> _renamed = [];
+
+    /// <summary>
+    ///  Gets how many files were copied, without directories.
+    /// </summary>
+    internal int Copies { get; private set; }
+
+    /// <summary>
+    ///  Gets what was wrong with the files, in order.
+    /// </summary>
+    internal IReadOnlyList<VolumeCopyProblem> Problems => _problems;
+
+    /// <summary>
+    ///  Gets the files that have another name than they had, with it.
+    /// </summary>
+    internal IReadOnlyList<(string From, string To)> Renamed => _renamed;
+
+    /// <summary>
+    ///  Gets how many files had a type or an address that the volume has no place for.
+    /// </summary>
+    internal int Untyped { get; private set; }
+
+    /// <summary>
+    ///  Gets the files and directories given that were copied, with all in them and nothing damaged, for a move to
+    ///  delete.
+    /// </summary>
+    internal IReadOnlyList<MediaFile> Copied => _copied;
+
+    /// <summary>
+    ///  Copies local files, and folders with all in them.
+    /// </summary>
+    /// <param name="paths">Their paths.</param>
+    /// <param name="directory">The volume's directory they go in, or an empty string for its root.</param>
+    internal void Files(IEnumerable<string> paths, string directory)
+    {
+        foreach (string path in paths) { _ = Try(path, () => Local(path, directory)); }
+    }
+
+    /// <summary>
+    ///  Copies files from another volume, a directory with all in it.
+    /// </summary>
+    /// <param name="from">The volume they are on.</param>
+    /// <param name="files">The files, as it lists them.</param>
+    /// <param name="directory">The directory they go in, or an empty string for the root.</param>
+    internal void Files(IMediaVolume from, IEnumerable<MediaFile> files, string directory)
+    {
+        foreach (MediaFile file in files)
+        {
+            if (Try(file.Path, () => On(from, file, directory))) { _copied.Add(file); }
+        }
+    }
+
+    // Whether a file, or a directory and all in it, was copied whole.
+    private bool Try(string path, Func<bool> copy)
+    {
+        try
+        {
+            return copy();
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
+        {
+            _problems.Add(new(path, exception.Message, Copied: false));
+            return false;
+        }
+    }
+
+    private bool Local(string path, string directory)
+    {
+        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        if (System.IO.Directory.Exists(path))
+        {
+            if (Directory(path, name.ToUpperInvariant(), directory) is not { } inside) { return false; }
+
+            // A link to a folder may lead back over this one.
+            bool all = true;
+            foreach (FileSystemInfo entry in new DirectoryInfo(path).EnumerateFileSystemInfos().OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                if (entry is DirectoryInfo { LinkTarget: not null }) { continue; }
+                all &= Try(entry.FullName, () => Local(entry.FullName, inside));
+            }
+
+            return all;
+        }
+
+        if (editor.Volume.Space is { } space && new FileInfo(path).Length > (long)space.Total * space.UnitBytes)
+        {
+            throw new IOException("It is larger than the volume.");
+        }
+
+        (string own, string? type, int? address) = HostFile.ParseName(name);
+        bool apple = editor.Volume.HasAppleTypes;
+
+        // Pascal's text files have a page of their own before the text, so there a name does not make one.
+        if (apple && type is null && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && editor.Volume.FileSystem != "Apple Pascal")
+        {
+            type = "TXT";
+        }
+
+        // A type in the name says that the file came from an Apple, with its name in the case it had there.
+        return File(
+            path,
+            own == name ? name.ToUpperInvariant() : apple ? own : name,
+            System.IO.File.ReadAllBytes(path),
+            apple ? new(type, address) : new(),
+            directory);
+    }
+
+    private bool On(IMediaVolume from, MediaFile file, string directory)
+    {
+        if (file.IsDirectory)
+        {
+            if (Directory(file.Path, file.Name, directory) is not { } inside) { return false; }
+            bool all = true;
+            foreach (MediaFile each in from.List(file.Path)) { all &= Try(each.Path, () => On(from, each, inside)); }
+            return all;
+        }
+
+        // CP/M's user number is in a file's path, not its name, and only CP/M has them.
+        string name = file.Name;
+        if (!editor.Volume.HasAppleTypes && file.Path.EndsWith($":{name}", StringComparison.Ordinal))
+        {
+            string user = file.Path[..^name.Length];
+            if (editor.Volume.FitName(file.Path).StartsWith(user, StringComparison.Ordinal)) { name = file.Path; }
+        }
+
+        HostFile copy = from.Export(file.Path);
+        (_, string? type, int? address) = HostFile.ParseName(copy.Name);
+        bool untyped = type is not null && !editor.Volume.HasAppleTypes;
+        if (untyped) { (type, address) = (null, null); }
+
+        // RS-DOS's types are not in its names, and only it has them.
+        if (from.FileSystem == editor.Volume.FileSystem && from.FileSystem == "RS-DOS") { type = file.Type; }
+        if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
+        if (!File(file.Path, name, copy.Contents, new(type, address, Locked: file.Locked), directory)) { return false; }
+        if (untyped) { Untyped++; }
+        return copy.Problem is null;
+    }
+
+    // Copies one file, unless its name is taken and it is not to go there.
+    private bool File(string from, string name, byte[] contents, MediaFileOptions options, string directory)
+    {
+        if (Place(from, name, directory, isDirectory: false) is not { } place) { return false; }
+        string path = Joined(directory, place.Name);
+        Write(from, path, contents, options, place.Replaces);
+        Placed(name, place.Name, path);
+        Copies++;
+        return true;
+    }
+
+    // Makes a directory, or joins one that is there, and gives its path.
+    private string? Directory(string from, string name, string directory)
+    {
+        if (editor.Volume is not IDirectoryVolume)
+        {
+            throw new NotSupportedException($"It is a directory, and a {editor.Volume.FileSystem} volume has none.");
+        }
+
+        if (Place(from, name, directory, isDirectory: true) is not { } place) { return null; }
+        string path = Joined(directory, place.Name);
+        if (!place.Replaces) { editor.Change(volume => ((IDirectoryVolume)volume).MakeDirectory(path)); }
+        Placed(name, place.Name, path);
+        return path;
+    }
+
+    private void Placed(string name, string given, string path)
+    {
+        _written.Add(path);
+        if (!string.Equals(name, given, StringComparison.OrdinalIgnoreCase)) { _renamed.Add((name, path)); }
+    }
+
+    // Writes a file with its type and lock, or as near as the volume has them, saying what it lacks.
+    private void Write(string from, string path, byte[] contents, MediaFileOptions options, bool replaces)
+    {
+        string system = editor.Volume.FileSystem;
+        MediaFileOptions given = options;
+
+        // Bytes at an address are what a file of a type the volume lacks still is; Pascal has not even those.
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Change(options);
+                break;
+            }
+            catch (ArgumentException) when (options.Type is not null && editor.Volume.HasAppleTypes)
+            {
+                options = attempt == 0 ? options with { Type = "BIN" } : options with { Type = null, Address = null };
+            }
+        }
+
+        if (options != given)
+        {
+            _problems.Add(new(from, $"{system} has no type {given.Type}, so the copy has another.", Copied: true));
+        }
+
+        void Change(MediaFileOptions options)
+        {
+            try
+            {
+                editor.Change(volume => volume.Write(path, contents, options, replaces));
+            }
+            catch (NotSupportedException) when (options.Locked)
+            {
+                editor.Change(volume => volume.Write(path, contents, options with { Locked = false }, replaces));
+                _problems.Add(new(from, $"Its lock is not one that {system} keeps.", Copied: true));
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Refuses to move files of a volume to where deleting the originals would delete the copies too.
+    /// </summary>
+    /// <param name="files">The files.</param>
+    /// <param name="from">The directory they are in, or an empty string for the root.</param>
+    /// <param name="to">The directory they would be moved to.</param>
+    /// <exception cref="IOException">They are there already, or would go into one moved.</exception>
+    internal static void CheckMove(IReadOnlyList<MediaFile> files, string from, string to)
+    {
+        if (IsWithin(from, to) && IsWithin(to, from)) { throw new IOException("The files are there already."); }
+        foreach (MediaFile directory in files.Where(file => file.IsDirectory))
+        {
+            if (IsWithin(to, directory.Path))
+            {
+                throw new IOException($"{directory.Path} cannot be moved into itself.");
+            }
+
+            // Its files would go among those it is one of, and could go into itself from there.
+            string joined = Joined(to, directory.Name);
+            if (IsWithin(from, joined))
+            {
+                throw new IOException($"{directory.Path} would join {joined}, which it is in. Copy it, then delete it.");
+            }
+        }
+
+        static bool IsWithin(string path, string directory) =>
+            directory.Length == 0 ? path.Length == 0 : $"{path}/".StartsWith($"{directory}/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Where a file or directory goes, and whether something there is replaced or joined, or null when it goes nowhere.
+    // Two of one copy never take the same name.
+    private (string Name, bool Replaces)? Place(string from, string name, string directory, bool isDirectory)
+    {
+        NameTaken? answer = null;
+        for (int number = 1; ; number++)
+        {
+            string fitted = editor.Volume.FitName(name, number);
+            string path = Joined(directory, fitted);
+            string listed = editor.Volume.Listed(path);
+            MediaFile? there = editor.Volume.List(directory).FirstOrDefault(file => IsAt(file, listed) || IsAt(file, path));
+            if (there is null) { return (fitted, false); }
+            if (_written.Contains(path)) { continue; }
+            if (isDirectory && there.IsDirectory) { return (fitted, true); }
+
+            // Asked once for a file: a number that is taken too means the next.
+            answer ??= taken(there.Path);
+            switch (answer)
+            {
+                case NameTaken.KeepBoth:
+                    continue;
+                case NameTaken.Replace when !isDirectory && !there.IsDirectory:
+                    return (fitted, true);
+                case NameTaken.Skip:
+                    return null;
+                default:
+                    _problems.Add(new(from, $"The volume already has '{there.Path}'.", Copied: false, Taken: !isDirectory && !there.IsDirectory));
+                    return null;
+            }
+        }
+    }
+
+    private static bool IsAt(MediaFile file, string path) => string.Equals(file.Path, path, StringComparison.OrdinalIgnoreCase);
+
+    private static string Joined(string directory, string name) => directory.Length == 0 ? name : $"{directory}/{name}";
+}

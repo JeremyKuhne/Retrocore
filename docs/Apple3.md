@@ -1,14 +1,14 @@
 # The Apple III
 
-Retrocore emulates the Apple III of 1980: its banked memory and extended addressing, video modes, built-in and
-external drives, keyboard and sound. It boots Apple's SOS 1.3 disks: the System Utilities, Business BASIC and the
-rest. The boot ROM's documented SDK source assembles byte-identically to Apple's chip, so stepping into the boot ROM
-debugs at its source whether built from the SDK or loaded from a matching dump.
+Retrocore emulates the Apple III of 1980, and [its Plus](#the-apple-iii-plus) of 1983: banked memory and extended
+addressing, video modes, built-in and external drives, keyboard and sound. It boots Apple's SOS 1.3 disks: the System
+Utilities, Business BASIC and the rest. The boot ROM's documented SDK source assembles byte-identically to Apple's chip,
+so stepping into the boot ROM debugs at its source whether built from the SDK or loaded from a matching dump.
 
 ## Starting one
 
-Pick **Apple III** in the Run and Debug dropdown, or use **Retrocore: Start Machine**. A launch configuration
-names it with `"machine": "apple3"`:
+Pick **Apple III** or **Apple III Plus** in the Run and Debug dropdown, or use **Retrocore: Start Machine**. A launch
+configuration names it with `"machine": "apple3"`:
 
 ```json
 {
@@ -22,6 +22,8 @@ names it with `"machine": "apple3"`:
 
 | Option | Meaning |
 | --- | --- |
+| `model` | `iii` (the default) or `iiiplus`, the [Apple III Plus](#the-apple-iii-plus). |
+| `interlace` | The Apple III Plus's interlace switch, `false` by default. |
 | `ramKilobytes` | 128, 256 (the default) or 512 (third-party upgrades). |
 | `disks` | Images for .D1, the built-in drive, then the external .D2-.D4: DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or WOZ. Disks load with their images' locks ([the default lock](Devices.md#the-default-lock)); the machine writes an unlocked one in memory, and **Save** saves it. |
 | `roms` | `auto` (the default): MAME's `apple3` set when it is found, else the SDK's build of the same chip; `sdk` builds from the sources whatever dumps there are; `dumps` refuses the launch without them. A dump whose bytes differ from the build, as MAME's archived sets do at `$FFC0-$FFEF`, runs without `BootRom.asm`'s source, and the Machine view's ROM row says so. |
@@ -34,6 +36,23 @@ names it with `"machine": "apple3"`:
 | `softCard3` | Microsoft's SoftCard /// in this slot, 1-4, for CP/M ([The SoftCard ///](#the-softcard-)). |
 
 With no disk, the boot ROM runs its diagnostics and shows RETRY. Press a key to try again once a disk is in.
+
+## The Apple III Plus
+
+The Apple III Plus (`"model": "iiiplus"`), which Apple shipped from December 1983, is an Apple III with 256 KB, a
+clock, a new keyboard and video that can be interlaced. Its other ROMs are the III's, so SOS and every program run as on
+a III, whose emulation already has the clock.
+
+- **Interlaced video.** A switch on the back interlaces the picture: `interlace` in the launch configuration, or the
+  **Video** row's **Interlace** in the **Machine** view, which changes it while the machine runs. The picture has 384
+  rows, two for each line. With the switch off, both show the line. With it on, page 1 fills the space between the
+  lines, so text and graphics on page 1 look the same here, where neither has gaps; and when a program shows page 2, its
+  lines alternate with page 1's below them, for 560 by 384 dots: "merge pages 1 and 2 of screen memory", as Apple's
+  letter to developers has it. A program that draws on one page while it shows the other wants the switch off. Apple II
+  emulation's modes show the chosen page on both rows.
+- **Keyboard.** It has the Apple IIe's keys and a numeric pad, with a Delete key the III lacks. Here Delete sends `$7F`,
+  as the IIe's does, on either machine: none of our documents gives the Plus's code. On the III's own keyboard
+  CONTROL-backslash sends it (Service Reference Manual, 8.6).
 
 ## Apple II emulation
 
@@ -198,12 +217,13 @@ but its name and source line come from what the address reads now.
 Apple III Pascal's programs debug on a Pascal thread, by source line through the compiler's listing: see
 [Pascal.md](Pascal.md).
 
-SOS itself debugs at its source: the SDK has SOS 1.3's kernel, its bootstrap loader and Apple's drivers, each
-byte-identical to Apple's disks, and the debugger maps the drivers as SOS loads them. [Sos.md](Sos.md) covers them.
+SOS itself debugs at its source: the SDK has the kernels of SOS 1.3, 1.1 and 1.0, their bootstrap loader and
+drivers, each byte-identical to the disks', and the debugger maps the drivers as SOS loads them. [Sos.md](Sos.md)
+covers them.
 
-The SDK also has the source of Business BASIC's interpreter, byte-identical to the `SOS.INTERP` of the 1.23, 1.1 and 1.3
-disks, and debugs at that source where SOS loads it. Programs in Business BASIC debug on a BASIC thread, statement by
-statement. [BusinessBasic.md](BusinessBasic.md) covers both.
+The SDK also has the source of Business BASIC's interpreter, byte-identical to the `SOS.INTERP` of the 1.23, 1.0, 1.1,
+1.2 and 1.3 disks, and debugs at that source where SOS loads it. Programs in Business BASIC debug on a BASIC thread,
+statement by statement. [BusinessBasic.md](BusinessBasic.md) covers both.
 
 The display panel shows the screen, with **Disk speed**, **Sound** and its volume, and buttons for Ctrl, CONTROL-C,
 CONTROL-RESET, Esc and the Apple keys. Left Alt is Open Apple, right Alt Solid Apple, and Ctrl+F12 CONTROL-RESET.
@@ -221,8 +241,8 @@ manual where they differ.
   drive does, so ours reaches RETRY a little later. MAME's tracer is unsafe here: a debugger read of zero page
   latches an X-byte in its driver, so the oracle script (`tools\Apple3Oracle.lua`) traces registers only.
 - **Timing.** A line is 65 states of 1 MHz, 25 of them horizontal blanking, one stretched by 2 dots: 912 dots (MAME
-  uses 910). A frame is 262 lines, 70 of them vertical blanking. The 2 MHz clock is MAME's measured 1.905 MHz, a
-  little above the manual's 1.8 MHz maximum.
+  uses 910). A frame is 262 lines, 70 of them vertical blanking, and one more on the Apple III Plus. The 2 MHz clock is
+  MAME's measured 1.905 MHz, a little above the manual's 1.8 MHz maximum.
 - **Banks.** The memory board's decode equations (the 128K board's RAS and CAS PROMs) make bank number 7, 15 with
   512K, bank 0 with the system RAM, from the bank register or an X-byte; MAME gives that view to X-byte `$8F` only,
   and SOS's `CNVRT.ADR` relies on it. An extended access to the last bank wraps its partner to bank 0. What 128K
@@ -236,6 +256,16 @@ manual where they differ.
   and page 2 swaps its two halves, which MAME leaves out. Our own choices: 140-dot color uses the graphics palette
   (MAME, the text palette), flashing toggles every 16 frames, smooth scrolling moves hi-res modes only, as in MAME,
   and a frame keeps each line's switches but reads memory when drawn.
+- **The Apple III Plus.** Its only new ROM is the sync ROM, 342-0145-A for the III's 342-0030. The manual's sheet of it
+  (5.9) and the Interlace Kit's instructions, which fit the ROM and the switch to a III, give the wiring: the switch
+  joins the ROM's field output to its field input, and to the FORCPAGE line of the video mode ROM, 342-0032. The dump
+  of 342-0145-A holds the half with the field input low, which the switch leaves in use when it is off. There the
+  vertical counter reloads at 248, not 250, and skips 508, for 263 lines, and the vertical sync starts half a line later
+  than the III's. The field output goes high as vertical blanking starts, which selects the other half, not dumped: we
+  take it to be the III's 262 lines and sync, since 263 and 262 make the 525 lines of an interlaced picture. The second
+  field's vertical sync is then half a line nearer its picture, which puts its lines above the first's. 342-0032's
+  contents show page 1 in the III's modes while FORCPAGE is low, in the first field, and the chosen page while it is
+  high. MAME has no Apple III Plus.
 - **Disks.** The disk sequencer steps with the CPU, two clocks to a 1 MHz cycle and one to a 2 MHz cycle; SOS
   writes at 1 MHz, and drift between the two clocks lost bits. While writing, a cell is exactly 8 sequencer
   clocks, on the Apple II too.
@@ -257,7 +287,7 @@ manual where they differ.
 
 ## Testing
 
-- `Apple3BusTests` and `Apple3VideoTests` need no files.
+- `Apple3BusTests`, `Apple3VideoTests` and `Apple3PlusTests` need no files.
 - `Apple3RomSourceTests` pins the boot ROM source by SHA-256.
 - `Apple3MachineTests`, `Apple3SosTests` and `Apple3EmulationTests` run on MAME's `apple3` set
   (`RETROCORE_APPLE3_ROMS`, by default `<cache>\apple3-roms\mame\apple3`) when it is there and otherwise on the SDK's

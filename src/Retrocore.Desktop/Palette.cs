@@ -411,6 +411,27 @@ internal static class Palette
         application.Resources.ThemeDictionaries[ThemeVariant.Light] = Colours(dark: false);
     }
 
+    /// <summary>
+    ///  Gives Avalonia's own resources these colours within one control, where giving them to every control would
+    ///  change others that share them.
+    /// </summary>
+    /// <param name="control">The control.</param>
+    /// <param name="resources">Each resource and the colour it takes.</param>
+    internal static void Alias(Control control, params (string Fluent, string Ours)[] resources)
+    {
+        foreach (bool dark in new[] { true, false })
+        {
+            ResourceDictionary aliases = [];
+            foreach ((string fluent, string ours) in resources)
+            {
+                (_, string darkColour, string lightColour) = s_colours.First(colour => colour.Key == ours);
+                aliases[fluent] = Brush(dark ? darkColour : lightColour);
+            }
+
+            control.Resources.ThemeDictionaries[dark ? ThemeVariant.Dark : ThemeVariant.Light] = aliases;
+        }
+    }
+
     private static ResourceDictionary Colours(bool dark)
     {
         ResourceDictionary resources = [];

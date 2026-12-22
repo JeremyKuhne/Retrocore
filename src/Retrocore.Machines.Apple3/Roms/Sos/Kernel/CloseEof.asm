@@ -4,9 +4,10 @@
 ; FLUSH writes what an open file has in its buffers, updates its directory entry from its FCB and writes out its
 ; volume's bitmap. CLOSE flushes the file and then gives up its buffer and FCB. Both take reference number 0 to mean
 ; every open file (CLOSE: those opened at or above the current file level); then an error does not stop the others,
-; and the last one kept in <CFERR> is returned at the end.
+; and the last one kept in CFERR is returned at the end. SOS 1.0 has no file levels, and stops at the first error.
 ; ---------------------------------------------------------------------------------------------------------------------
 
+    .if VERSION >= 109
 ;; CLOSE: closes an open file, or with reference number 0 every file opened at or above the current file level.
 ;;
 ;; Each file is flushed (<FLUSH>), its buffer released and its FCB freed. Its volume's open count goes down, and the
@@ -58,7 +59,13 @@ C3:
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 ;; See: <GLBERR>, <CLOSE>, <FLUSH>
 CFERR:
+    .if VERSION >= 130
     .res 1, $C6
+    .elseif VERSION >= 110
+    .res 1, $80
+    .else
+    .res 1, $A0
+    .endif
 CLOSE1:
     jsr FLUSH1
     bcs CLOSERR
@@ -171,6 +178,138 @@ FLUSH2B:
     lda #XDISKSW
     sec
     rts
+    .else
+;; CLOSE: closes an open file, or with reference number 0 every open file. SOS 1.0 has no file levels, and stops at
+;; the first error.
+;; In: C_REFNUM = the reference number or 0
+;; Out: carry = set on an error, A = the error code
+;; Uses: X, Y
+;; See: <FLUSH>, <OPEN>, <RELBUF>
+CLOSE:
+    lda C_REFNUM
+    bne CLOSE1
+    jsr GFCBADR
+CLOSALL:
+    lda #0
+CLSALL1:
+    sta FCBPTR
+    ldy #FCBREFN
+    lda (FCBPTR),y
+    beq NXTCLOS                     ; a free FCB
+    jsr FLUSH2
+    bcs CLOSERR
+    jsr CLOSE2
+    bcs CLOSERR
+NXTCLOS:
+    lda FCBPTR
+    clc
+    adc #$20
+    bcc CLSALL1
+    lda FCBPTR+1
+    inc FCBPTR+1
+    cmp FCBADDRH
+    beq CLOSALL                     ; on to the second page
+    clc
+    rts
+CLOSE1:
+    jsr FLUSH1
+    bcs CLOSERR
+
+;; Frees an open file's buffer and FCB and counts it closed on its volume.
+;; In: FCBPTR = the file's FCB
+;; Out: carry = set on an error, A = the error code
+;; Uses: X, Y, DEVNUM, VCBPTR
+;; See: <CLOSE>, <DEVVCB>
+CLOSE2:
+    ldy #FCBBUFN
+    lda (FCBPTR),y
+    jsr RELBUF
+    bcs CLOSERR
+    ldy #FCBREFN
+    lda #0
+    sta (FCBPTR),y
+    iny
+    lda (FCBPTR),y
+    sta DEVNUM
+    jsr DEVVCB
+    ldx VCBPTR
+    dec VCB+VCBOPNC,x
+    bne CLOSEND
+    lda VCB+VCBSTAT,x
+    and #$07                        ; no files open on the volume, and no disk switch
+    sta VCB+VCBSTAT,x
+CLOSEND:
+    clc
+CLOSERR:
+    rts
+
+;; FLUSH: writes an open file's buffers and directory entry to its volume, or with reference number 0 every open
+;; file's, up to the first error.
+;; In: C_REFNUM = the reference number or 0
+;; Out: carry = set on an error, A = the error code
+;; Uses: X, Y
+;; See: <FLUSH2>, <CLOSE>
+FLUSH:
+    lda C_REFNUM
+    bne FLUSH1
+    jsr GFCBADR
+FLSHALL:
+    lda #0
+FLSHAL1:
+    sta FCBPTR
+    ldy #FCBREFN
+    lda (FCBPTR),y
+    beq NXFLUSH
+    jsr FLUSH2
+    bcs FLSHERR
+    bcs CLOSERR
+NXFLUSH:
+    lda FCBPTR
+    clc
+    adc #$20
+    bcc FLSHAL1
+    lda FCBPTR+1
+    inc FCBPTR+1
+    cmp FCBADDRH
+    beq FLSHALL
+FLUSHEND:
+    clc
+FLSHERR:
+    rts
+
+;; Flushes one open file: writes its changed data and index blocks, updates its directory entry and writes out its
+;; volume's bitmap if it has changes.
+;;
+;; A file opened only for reading, or not written since it was opened, needs nothing. When the volume's disk may have
+;; been switched (<DSWITCH>), it is checked first.
+;; In: FCBPTR = the file's FCB
+;; Out: carry = set on an error, A = the error code
+;; Uses: X, Y
+;; Entry: FLUSH1 = finds the FCB for C_REFNUM first, FLUSH2A = with the buffers and VCB already found
+;; See: <FLUSH>, <WFCBDAT>, <WFCBIDX>, <DREVISE>, <FNDFCBUF>
+FLUSH2:
+    jsr FNDFCBUF
+    bcc FLUSH2A
+    rts
+FLUSH1:
+    jsr FINDFCB
+    bcs FLSHERR
+FLUSH2A:
+    ldy #FCBATTR
+    lda (FCBPTR),y
+    and #WRITEN
+    beq FLUSHEND                    ; read only
+    ldy #FCBSTAT
+    lda (FCBPTR),y
+    and #USEMOD+EOFMOD+DATMOD
+    beq FLUSHEND                    ; nothing written
+    ldy #VCBSTAT
+    lda (VCBPTR),y
+    and #DSWITCH
+    beq FLUSH2C
+    jsr VERFYVOL
+    bcs FLSHERR
+    .endif
 FLUSH2C:
     ldy #FCBSTAT
     lda (FCBPTR),y
@@ -212,6 +351,9 @@ FLSHEBLK:
     sta BLOKNML
     sty BLOKNMH
     jsr RDGBUF                      ; the entry's block
+    .if VERSION < 109
+    bcs FLUSHERR
+    .endif
 FLUSH5:
     jsr ENTCALC
     jsr MOVENTRY
@@ -247,10 +389,14 @@ EOFUPDTE:
     sta DFIL+D_STOR
     jsr DREVISE
     bcs FLUSHERR
+    .if VERSION >= 109
     ldy #FCBDIRTY
     lda (FCBPTR),y
     and #$FF-FCBMOD
     sta (FCBPTR),y
+    .else
+EOFUPD1:                            ; <CREATE> ends here
+    .endif
     ldx #0
     lda D_DEV
     cmp BMADEV
@@ -275,6 +421,7 @@ BMAPUP:
     sta BMASTAT,x
 FLSHEND1:
     clc
+    .if VERSION >= 109
     rts
 
 ;; Returns an error from CLOSE or FLUSH: at once for one file, or for every file kept in <CFERR> with carry clear,
@@ -290,6 +437,10 @@ GLBERR:
     sta CFERR
 GLBERR1:
     rts
+    .else
+FLUSHERR:
+    rts
+    .endif
 
 ;; Points FCBPTR's high byte and bank at the FCB pages, for a scan of every FCB.
 ;; Uses: A
@@ -298,8 +449,13 @@ GLBERR1:
 GFCBADR:
     lda FCBANKNM
     sta SISFCBP
+    .if VERSION >= 109
     lda a:FCBADDRH
+    .else
+    lda FCBADDRH
+    .endif
     sta FCBPTR+1
+    .if VERSION >= 109
     rts
 
 ;; Returns ACCSERR from SET_EOF.
@@ -308,6 +464,7 @@ GFCBADR:
 SETERR:
     lda #ACCSERR
     sec
+    .endif
 EOFRETN:
     rts
 
@@ -317,7 +474,8 @@ EOFRETN:
 ;; the error is ACCSERR. The new end of file is worked out as SET_MARK's position is (<ADJMARK>), and a mark beyond it
 ;; moves to it. When it is lower than before, a sapling file's data blocks after the one holding its last byte are
 ;; freed and its size set to the blocks left plus the index. A seed has nothing to free, and a tree's blocks are not
-;; freed.
+;; freed. SOS 1.0 frees nothing, and only sets the end of file in the FCB: a file not written to while it was open
+;; keeps the old one on the disk.
 ;; In: FCBPTR = the file's FCB, C_BASE = the base, C_NEWEOF = the position (C_MARK's place)
 ;; Out: carry = set on an error, A = the error code, C_NEWEOF = the new end of file
 ;; Uses: X, Y
@@ -333,6 +491,7 @@ SETEOF:
     beq SETERR
     jsr TSTWPROT
     bcs SETERR
+    .if VERSION >= 109
     ldy #FCBEOF+2
     ldx #2
 SETSAVE:
@@ -341,8 +500,13 @@ SETSAVE:
     dey
     dex
     bpl SETSAVE
+    .endif
     jsr ADJMARK
+    .if VERSION >= 109
     bcs EOFRETN
+    .else
+    bcs OUTRTS
+    .endif
     ldx #2
 NEOFPOS:
     lda TPOSLL,x
@@ -361,7 +525,11 @@ NEOFTST:
     bpl NEOFTST
 SETEOF0:
     jsr RDPOSN                      ; move the mark to the new end of file
+    .if VERSION >= 109
     bcs EOFRETN
+    .else
+    bcs OUTRTS
+    .endif
 SETEOF1:
     ldx #2
     ldy #FCBEOF+2
@@ -371,6 +539,7 @@ SETEOF2:
     dey
     dex
     bpl SETEOF2
+    .if VERSION >= 109
     jsr FCBUSED
     ldx #2
 PURTEST:
@@ -474,23 +643,41 @@ PURLRTS:
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 PURUSE:
+    .if VERSION >= 130
     .res 1, $90
+    .elseif VERSION >= 110
+    .res 1, $AA
+    .else
+    .res 1, $A0
+    .endif
 
 ;; The entry <PURLBLKS> is at while <DEALLOC> runs.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 PURPLACE:
+    .if VERSION >= 130
     .res 1, $C3
+    .elseif VERSION >= 110
+    .res 1, $AD
+    .else
+    .res 1, $A0
+    .endif
 
 ;; Where SET_EOF would free a tree file's blocks; it frees none.
 ;; Out: carry = clear
 ;; See: <SETEOF>
 TRELEASE:
     jmp EOFOUT
+    .else
+EOFOUT:
+    clc
+OUTRTS:
+    rts
+    .endif
 
 ;; GET_EOF: returns an open file's end of file, three bytes.
 ;;
-;; The loop ends at OFFRTS, NEWLINE's return in Destroy.asm.
+;; The loop ends at OFFRTS, NEWLINE's return in Destroy.asm (in SOS 1.0, at EOFOUT, SET_EOF's return).
 ;; In: FCBPTR = the file's FCB, C_OUTEOF = where the end of file goes
 ;; Out: carry = clear
 ;; Uses: A, X, Y, C_OUTEOF
@@ -503,9 +690,23 @@ OUTEOF:
     sta (C_OUTEOF,x)
     iny
     cpy #FCBEOF+3
+    .if VERSION >= 109
     beq OFFRTS
+    .else
+    beq EOFOUT
+    .endif
     inc C_OUTEOF
     bne OUTEOF
     inc C_OUTEOF+1
     bne OUTEOF
+    .if VERSION < 109
+
+;; Returns ACCSERR from SET_EOF.
+;; Out: carry = set, A = ACCSERR
+;; See: <SETEOF>
+SETERR:
+    lda #ACCSERR
+    sec
+    rts
+    .endif
     .include "Destroy.asm"

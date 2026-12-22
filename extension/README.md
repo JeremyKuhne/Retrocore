@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II, the Apple Lisa 2, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -111,10 +111,11 @@ No launch.json is needed to start a machine. Without dumps, the Apple II family 
 TRS-80s run ROMs assembled from the SDK's sources, so there is nothing else to set up; the
 Color Computer 1, 2 and 3 run Color, Extended and Disk BASIC and the CoCo 3's ROM from
 their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC Micro its MOS, BASIC, DFS and
-character ROM, the Atari 400 and 800 their OS, floating point package, Atari BASIC and the
-810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 builds
+character ROM, the Atari 400, 800, XL and XE their OS, floating point package, Atari BASIC and the
+810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
-([the Lisa guide](../docs/Lisa.md)). The ColecoVision, NTSC or PAL, runs OS7
+([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K and 512K need MAME's `mac128k` and `mac512k` dumps
+([the Macintosh guide](../docs/Macintosh.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
@@ -125,7 +126,8 @@ emulated instructions, shown in octal, and takes the display's mouse, whose left
 red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
-`ti99-roms/extract`; the SDK can't build it yet. Start Machine starts it bare, with a source file or binary program,
+`ti99-roms/extract`; the SDK can't build its GROMs yet, but it has the console ROM's source, which the debugger shows
+and steps through by name. Start Machine starts it bare, with a source file or binary program,
 with a cartridge (a standard, paged or Mini Memory board's `.rpk` or a ROM image of up to 8 KB) or with a `.wav` tape
 in CS1, with or without the expansion box's 32K memory card, its disk controller and its RS232 card, and with or
 without the Speech Synthesizer on the console's I/O port, or with a disk in DSK1, which brings the disk controller. A
@@ -133,8 +135,9 @@ program the debugger loads goes into the 256-byte scratchpad, or with the 32K ca
 `>A000`-`>FFFF`. A [project](#projects) with `tms9900` as its CPU targets it as `ti99-4a`, in the `bare` environment.
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)
 put TI's disk controller card in the box with drives DSK1-DSK3, given MAME's `ti99_fdc` DSR set in `romDirectory` or
-its `ti99_fdc` or `ti99_4a` folder. A launch's `rs232Card` puts TI's RS232 card in the box, given MAME's `ti99_rs232`
-DSR ROM (`rs232pio_dsr.u1`) in `romDirectory` or its `ti99_rs232` or `ti99_4a` folder: its serial ports RS232/1 and
+its `ti99_fdc` or `ti99_4a` folder. A launch's `rs232Card` puts TI's RS232 card in the box, with MAME's `ti99_rs232`
+DSR ROM (`rs232pio_dsr.u1`) in `romDirectory` or its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it,
+whose source the debugger shows: its serial ports RS232/1 and
 RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech` plugs in the Speech
 Synthesizer, given MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in `romDirectory` or its
 `ti99_speech` or `ti99_4a` folder.
@@ -143,16 +146,20 @@ A launch's `cartridge` and `cartridgeGroms` plug in a cartridge from images of i
 whose two banks of up to 8 KB a write to `>6000` or `>6002` selects, as Extended BASIC's, or of Mini Memory's, whose
 RAM a `cartridgeRam` file keeps between sessions; other boards come later. `cassette1` and `cassette2` put `.wav`
 recordings on CS1 and CS2, which wait with PLAY up until the console first reads the tape input with their motors
-running, then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed letters,
-digits, most SHIFT symbols and FCTN's `{ } [ ]` press its keys; FCTN's editing keys, the SHIFT symbols on 1, 6, 8 and
-`/`, and the other symbols on the keys' fronts can't be typed yet. Its call stack follows `BL` to the `B` that returns
-from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
+running, then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed characters
+press its keys, and Ctrl with a letter its CTRL, but for Ctrl+M, which is ENTER. The arrow keys, Delete, Insert, Esc
+(CLEAR, which stops a TI BASIC program), Tab (AID) and Home (BEGIN) are its FCTN keys, and the panel has buttons for
+ERASE, REDO, PROC'D and BACK too. QUIT, which resets the console, has none. The panel's **Joystick** button makes the
+numeric keypad joystick 1, then joystick 2, then off: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the
+keypad's Enter fire. The first game controller is joystick 1 too and a second joystick 2, unless `controllers` is
+false: the left stick or d-pad, with A, B, X or Y to fire. The TMS 9900's call stack follows `BL` to the `B` that
+returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
-machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
+machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -164,11 +171,11 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a source file, which is assembled and loaded, then stops at its start;
    - a binary program, loaded at the machine's usual address (on the PET and the
      VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
-   - a BASIC file, for the machine's own BASIC (on the Apple III and the Kaypro II, with the disk that BASIC boots
+   - a BASIC file, for the machine's own BASIC (on the Apple III and the Kaypros, with the disk that BASIC boots
      from; on the Adam, with SmartBASIC's Data Pack);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
-     Portable Disk Drive on the RS-232 port; on the Lisa, a DiskCopy 4.2 floppy; on the Adam, its first disk drive,
+     Portable Disk Drive on the RS-232 port; on the Lisa and the Macintosh, a DiskCopy 4.2 floppy; on the Adam, its first disk drive,
      which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box);
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
@@ -176,7 +183,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge; on the TI-99/4A, a `.wav`
      in CS1, which plays when the console first reads the tape input with CS1's motor running;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
-     for it, or a cartridge (`.rom` or `.car`), in the left slot in place of BASIC; on
+     for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
      cartridge port; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard, paged or
      Mini Memory board's `.rpk` or a ROM image of up to 8 KB in its cartridge port;
@@ -192,7 +199,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      recent ones, and **Save as Machine...** keeps one.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives and sound, the Lisa's sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Kaypros' and the Lisa's sound, the Macintosh's external drive and sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its
@@ -1029,7 +1036,7 @@ for later sessions on machines that have it.
 
 With a mouse card in, a strip under the screen says so. Click the screen to capture
 your mouse for it: the strip and the screen's border light up and say **press Esc to
-release it**. The Lisa always has its mouse, which you capture the same way.
+release it**. The Lisa and the Macintosh always have their mice, which you capture the same way.
 
 **Speed** on the key bar runs the machine at 1x (its real speed), 2x, 4x or 8x its
 clock, or Max, as fast as the host can, from the moment you pick it; the `speed`
@@ -1110,7 +1117,8 @@ remembers it while it stays open.
 
 ## Debugging on the Apple III
 
-`"machine": "apple3"` debugs an Apple III: `ramKilobytes` (128, 256 or 512), `disks` for
+`"machine": "apple3"` debugs an Apple III, or with `"model": "iiiplus"` an Apple III Plus, whose
+`interlace` sets its interlace switch: `ramKilobytes` (128, 256 or 512), `disks` for
 .D1-.D4, `fastDisk`, `sound` and `controllers`, game controllers on the joystick ports
 (on by default). The boot ROM is `apple3.rom` from `romDirectory`,
 `RETROCORE_APPLE3_ROMS` or the cache's `apple3-roms/mame/apple3`, or else assembled from
@@ -1648,32 +1656,39 @@ Lock** and **40/80** (which lock down until pressed again), **Clr**, **Home**, *
 The Machine view lists the Datasette and the drives; its **Add Card** puts a 1571 or a 1541 on
 a free device, 8 to 11. **Start Machine** takes a tape or a disk for the 128 too.
 
-## Debugging on the Atari 400 and 800
+## Debugging on the Atari 400, 800, XL and XE
 
-`"machine": "atari800"` debugs an Atari 800 or 400, chosen by `model` (`atari800`, the
-default, or `atari400`), with the same source debugging, call stack, cycle counts and
-`Keeps:` checks. The machine is configured by:
+`"machine": "atari800"` debugs an Atari 800, 400, 1200XL, 600XL, 800XL, 65XE or 130XE,
+chosen by `model` (`atari800`, the default, `atari400`, `atari1200xl`, `atari600xl`,
+`atari800xl`, `atari65xe` or `atari130xe`), with the same source debugging, call stack, cycle counts and `Keeps:`
+checks. The machine is configured by:
 
-- `video` (`ntsc` or `pal`, which runs the PAL OS), `os` (`b` or `a`) and `chip`
-  (`gtia` or `ctia`);
-- `ramKilobytes`: 8 to 48 in steps of 8, 48 on the 800 and 16 on the 400 by default;
-- `basicCartridge`: Atari BASIC's revision in the left slot, `c`, `b`, `a` or `none`;
+- `video` (`ntsc` or `pal`, on which the 400 and 800 run the PAL OS), `os` (`b` or `a` on the 400 and
+  800, `2` or `3` on the 65XE and 130XE) and `chip` (`gtia` or `ctia`, the 400's and 800's only);
+- `ramKilobytes`: 8 to 48 in steps of 8, 48 on the 800 and 16 on the 400 by default; on
+  the 600XL 16 (the default) or 64;
+- `basicCartridge`: Atari BASIC's revision in the left slot, `c`, `b`, `a` or `none`; on an
+  XL or XE but the 1200XL, the built-in BASIC's revision, or `none` to start with it off;
 - `cartridge`, a left cartridge (`.rom` or `.car`), which then holds no BASIC, and
   `rightCartridge`, the 800's right slot (an 8 KB `.rom` or a right-slot `.car`);
-- `diskDrives` (0 to 4), `diskDrive` (`atari810`, the 810 at the hardware level, or
-  `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
+- `diskDrives` (0 to 4), `diskDrive` (`atari810` or `atari1050`, the drives at the
+  hardware level, or `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
 - `executable`, an `.xex` that boots from drive 1 on a disk built for it;
 - `cassette`, a `.cas` tape or an `.xex` on a boot tape; `fastCassette` (on by
-  default) and `sound` (`speaker` or `off`).
+  default) and `sound` (`speaker` or `off`);
+- `controllerType`: `joystick`, `paddles` or `lightPen`. Game controllers drive the
+  ports, the first port 1 (port 2 with a light pen), unless `controllers` is false: each
+  is a joystick, or a pair of paddles, one on each stick. With `lightPen`, the pointer
+  over the picture is the pen, in port 1.
 
-The OS, the floating point package, Atari BASIC and the 810's firmware are built from the
-SDK's sources, so both models need nothing else, and debugging steps into the sources.
+The OS, the floating point package, Atari BASIC and the drives' firmware are built from the
+SDK's sources, so every model needs nothing else, and debugging steps into the sources.
 The OS, the floating point package and each cartridge slot are memory areas of their own,
 so a breakpoint in BASIC stops only while its cartridge is in. MAME's dumps (such as
 `co12399b.rom`), from `romDirectory`, `RETROCORE_ATARI_ROMS` or the cache's
 `atari8-roms/extract`, replace the sources' ROMs when the debug host finds them, and
 `roms` chooses, as on the PET; BASIC's dump, `basic-revc.rom` (or `-revb` or `-reva`),
-goes with them, and the 810's firmware, the drive's, is found in an `atari810` folder
+goes with them, and the drive's firmware is found in an `atari810` or `atari1050` folder
 beside them whatever `roms` says. A program (`source` or `program`) runs
 after the OS and BASIC have started for `bootSeconds` (2 by default);
 [the sample](../sample/atari/hello.asm) prints through CIO.
@@ -1681,7 +1696,9 @@ after the OS and BASIC have started for `bootSeconds` (2 by default);
 The panel shows the screen and takes ATASCII: **Backspace** for BACK S, **Home** for
 CLEAR, **Tab** for TAB, arrows for the cursor keys and **Pause** for BREAK. VS Code keeps
 the function keys, so START, SELECT, OPTION, BREAK and SYSTEM RESET are on the key bar;
-each is held for a tenth of a second. **Ctrl+F12** or **Ctrl+Break** turns the machine
+each is held for a tenth of a second. The XL and XE have HELP there too, and the
+1200XL F1 to F4. **Joystick** makes the numeric keypad a joystick, in
+port 1 and then port 2. **Ctrl+F12** or **Ctrl+Break** turns the machine
 off and on. See the [Atari guide](../docs/Atari800.md) for what is emulated.
 
 ## Debugging on the TRS-80 Model III, 4 and II
@@ -1706,21 +1723,23 @@ again about every 64 ms; other keys type their character, and buttons send HOLD,
 F2. Pasted text is typed. See the [Model III, 4 and II guide](../docs/Trs80Model3And2.md)
 for what is emulated.
 
-## Debugging on the Kaypro II
+## Debugging on the Kaypro II and 4
 
-`"machine": "kaypro2"` debugs a Kaypro II, a 2.5 MHz Z80 with 64 KB running CP/M 2.2,
+`"machine": "kaypro2"` debugs a Kaypro II, or with `"model": "4"` a Kaypro 4, a 2.5 MHz Z80 with 64 KB running CP/M 2.2,
 with the same source debugging, cycle counts, `Keeps:` checks and I/O port watchpoints as
 the other Z80 machines. Without dumps it runs the SDK's builds of its monitor ROM and
 character generator (`Kaypro2.asm` and `Kaypro2CharacterGenerator.asm`; `sdkRoms` names
 another copy's directory); `roms` chooses between that build and MAME's dumps,
-`81-149c.u47` (or `81-149c.rom`) and `81-146.u43` (or `81-146a.bin`), from `romDirectory`,
-`RETROCORE_KAYPRO_ROMS` or the cache's `kaypro` folder, in the folder or its `kayproii`
-folder; by default the dumps when they are there. `rom` names another monitor dump there. The options are:
+`81-149c.u47` (or `81-149c.rom`; `81-232.u47` or `81-232.rom` for the Kaypro 4) and
+`81-146.u43` (or `81-146a.bin`), from `romDirectory`, `RETROCORE_KAYPRO_ROMS` or the
+cache's `kaypro` folder, in the folder or its `kayproii` or `kayproiv` folder; by default the dumps when they are there. `rom` names another monitor dump there. The options are:
 
-- `disks`: images for drive A, then drive B: raw `.img` (or `.dsk`), IMD or DMK images
-  of single-sided double-density 5.25-inch disks; changes save as `.img` or DMK;
+- `model`: `2` (the default) or `4`;
+- `disks`: images for drive A, then drive B: raw `.img` (or `.dsk`), IMD or DMK images of
+  double-density 5.25-inch disks, single-sided, or on the Kaypro 4 double-sided too; changes save as `.img`, IMD or DMK;
 - `fastDisk`: run as fast as possible while a drive is busy (on by default);
 - `bootSeconds`: emulated seconds the ROM runs before a program loads (0 by default);
+- `sound`: `speaker` (the default; the keyboard's bell and key clicks) or `off`;
 - `screen` (green by default, or white or amber) and `speed`.
 
 The monitor boots CP/M from the disk in drive A as the machine powers on. A program
@@ -1736,7 +1755,8 @@ the [Drives view](#machine-and-drives), where disks go in and out and are saved.
 default; `B:MBASIC` when it is on drive B) starts MBASIC, the program goes into memory
 and RUN starts it. While MBASIC runs, a BASIC thread steps by statement with the GOSUB
 call stack, variables, arrays and FOR loops, as on the TRS-80, and the CPU thread steps
-through MBASIC's source (`Mbasic/`).
+through MBASIC's source (`Mbasic/`). It steps through CP/M's too (`Cpm/`), and the call
+stack names the BDOS function a program called, such as `(BDOS 15, OPEN_FILE)`.
 
 ## Breakpoints
 
@@ -1900,7 +1920,7 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
 `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas` and `.smartbasic.bas` files are AppleSoft,
 Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the
-Kaypro II's CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC and SmartBASIC (the Coleco Adam's,
+Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC and SmartBASIC (the Coleco Adam's,
 which a launch loads from the Data Pack in `dataPack1`). Business BASIC, MBASIC and SmartBASIC take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
@@ -2031,7 +2051,8 @@ CR and Backspace as BS, at the port's line rate. The Command Palette opens the o
 a card's or pak's port before the machine's own. When the debug session ends, the terminal says so and keeps what
 it showed; opening the port's terminal again, as after a restart, opens a new one.
 
-A serial port the machine receives on (the Color Computer's serial I/O port on a line's cable, and its RS-232 Pak) also
+A serial port the machine receives on (such as the Kaypros', and the Color Computer's serial I/O port on a line's
+cable and its RS-232 Pak) also
 has **Send File...** while the machine runs: the file goes into the port at its line's rate, as the far end of the line
 would send it, as text with its line endings as CR or as its bytes, as you pick (a text file's extension offers text
 first). The row says how many characters wait, and **Stop Sending** forgets them. A port that cannot take anything as

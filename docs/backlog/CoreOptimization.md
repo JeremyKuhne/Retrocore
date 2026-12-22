@@ -1563,8 +1563,12 @@ configurations, these among them, for 12 seconds of the machine's clock (4 for t
 counter and picture along the way and the 64K the processor sees at the end were the same in each,
 leaving out the Apple III's $C000-$CFFF, where its clock reads the host's time.
 
-Kept. No loss is over 3%; the idle IIe, which the corpus does not train, comes nearest. The TI-99/4A is not measured: its ROMs were not on
-this machine.
+Kept. No loss is over 3%; the idle IIe, which the corpus does not train, comes nearest. The TI-99/4A is not measured:
+its ROMs were not on this machine. The Macintosh joined the Desktop later and is neither trained nor measured.
+
+Merged with `f27095b4`, whose later changes the profile was not trained on, the same comparison still gained, and no
+`RunCycles` rate fell by more than 4%. The Kaypro II gained less, 57% idle and 53-55% in CP/M (52.9 to 83.1 MHz idle):
+its serial input, keyboard sound and second model came after the training, so the next refresh should regain some.
 
 What training taught, the first point from two trainings of this corpus and the rest from throwaway profiles of an idle
 console harness:

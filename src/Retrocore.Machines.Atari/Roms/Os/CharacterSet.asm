@@ -6,25 +6,6 @@
 ;; eight bytes from its top row, bit 7 at the left. Each open of the screen sets CHBAS to this page, $E0. Characters
 ;; $80-$FF are these shown in inverse video. Every revision has the same characters.
 
-;; Starts a character: checks that it lands at its place in the set.
-;;
-;; Parameters: code = the character's internal code, $00-$7F
-;; See: <ROW>
-.macro GLYPH code
-    .assert * = DISPLAY_CHARACTER_SET + (code) * 8, "A GLYPH is out of order."
-.endmacro
-
-;; One row of dots: eight characters from left to right, # for a lit dot and . for a dark one.
-;;
-;; Parameters: dots = the row's dots
-;; See: <GLYPH>
-.macro ROW dots
-    .assert .strlen(dots) = 8, "A ROW has eight dots."
-    Lit .set ((.strat(dots, 0) = '#') << 7) | ((.strat(dots, 1) = '#') << 6) | ((.strat(dots, 2) = '#') << 5)
-    Lit .set Lit | ((.strat(dots, 3) = '#') << 4) | ((.strat(dots, 4) = '#') << 3) | ((.strat(dots, 5) = '#') << 2)
-    .byte Lit | ((.strat(dots, 6) = '#') << 1) | (.strat(dots, 7) = '#')
-.endmacro
-
 ;; The character set, whose page the editor's open stores in CHBAS. Each GLYPH's comment gives its ATASCII code.
 DISPLAY_CHARACTER_SET:
 

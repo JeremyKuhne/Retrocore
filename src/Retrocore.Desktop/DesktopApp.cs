@@ -24,13 +24,17 @@ namespace Retrocore.Desktop;
 ///  for Start.
 /// </param>
 /// <param name="first">The view the side pane opens with.</param>
+/// <param name="media">An image or folder to show in the media window as the app opens, or null.</param>
+/// <param name="mediaTour">For a tour of the media window, the folder its pictures go in; null for none.</param>
 internal sealed class DesktopApp(
     MachineSession session,
     DesktopSettings settings,
     double? smokeSeconds,
     (string Folder, string? Disk)? tour,
     bool start,
-    PaneView first) : Application
+    PaneView first,
+    string? media = null,
+    string? mediaTour = null) : Application
 {
     /// <inheritdoc/>
     public override void Initialize()
@@ -62,6 +66,13 @@ internal sealed class DesktopApp(
 
             // The machines set aside for another, with what their journals keep.
             window.OfferSetAside();
+
+            // Once the main window shows, so the media window opens over it.
+            if (mediaTour is not null)
+            {
+                MediaTour.Start(window, session, mediaTour, media, desktop);
+            }
+            else if (media is not null) { window.Opened += (_, _) => window.ShowMedia().OpenPath(media); }
 
             if (smokeSeconds is { } seconds) { SmokeRun.Start(window, session, seconds, desktop); }
             if (tour is { } walk) { Tour.Start(window, session, walk.Folder, walk.Disk, desktop); }

@@ -127,4 +127,7 @@ internal sealed class C128VdcDisplay(C128Vdc vdc) : IDisplay
 
     /// <inheritdoc/>
     public bool HasBeam => false;
+
+    /// <inheritdoc/>
+    public int BeamLines => 0;
 }

@@ -8,6 +8,19 @@
 ;; "The database") names and describes each OS variable. Where a register reads as one thing and writes as another,
 ;; both names are here at the same address.
 
+; XL = 1 selects the XL's and XE's OS database, for their OS; it moves some of the 400's and 800's variables. By default
+; the names are the 400's and 800's.
+
+.ifndef XL
+XL = 0
+.endif
+
+; OS_1200XL = 1, with XL, selects the 1200XL's database, which has no VPIRQ, as it has no parallel bus.
+
+.ifndef OS_1200XL
+OS_1200XL = 0
+.endif
+
 ; ---------------------------------------------------------------------------------------------------------------------
 ; GTIA (CTIA on early machines), $D000-$D01F
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -53,6 +66,9 @@ HITCLR = $D01E                      ;; clears the collision registers (write)
 ;; The console register: reads START (bit 0), SELECT (bit 1) and OPTION (bit 2), each 0 while held, and writes the
 ;; console keys' pull-ups and the speaker (bit 3), which the OS clicks for keys and buzzes for the cassette's beeps.
 CONSOL = $D01F
+CONSOL_START = $01                  ;; START, 0 while held
+CONSOL_SELECT = $02                 ;; SELECT, 0 while held
+CONSOL_OPTION = $04                 ;; OPTION, 0 while held
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; POKEY, $D200-$D20F
@@ -102,9 +118,17 @@ SKSTAT = SKCTL                      ;; serial port and keyboard status, each bit
 ; ---------------------------------------------------------------------------------------------------------------------
 
 PORTA = $D300                       ;; joysticks 0 and 1, four bits each, 0 for each direction pushed
-PORTB = $D301                       ;; joysticks 2 and 3
+PORTB = $D301                       ;; joysticks 2 and 3; on the XL and XE, the memory map
 PACTL = $D302                       ;; port A's control: bit 3 is CA2, the cassette motor, on when 0
 PBCTL = $D303                       ;; port B's control: bit 3 is CB2, the serial bus's command line, asserted when 0
+
+; The XL's and XE's PORTB.
+
+PORTB_OS_ROM = %00000001            ;; 1 with the OS ROM on, at $C000-$CFFF and $D800-$FFFF
+PORTB_BASIC_OFF = %00000010         ;; 0 with the built-in BASIC on, at $A000-$BFFF
+PORTB_LED_1 = %00000100             ;; 0 to light the 1200XL's light 1, for the keyboard off; the 130XE's bank's low bit
+PORTB_LED_2 = %00001000             ;; 0 to light the 1200XL's light 2, for the other characters; the bank's high bit
+PORTB_SELF_TEST_OFF = %10000000     ;; 0 with the self-test on, at $5000-$57FF
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; ANTIC, $D400-$D40F
@@ -131,14 +155,27 @@ NMIST = $D40F
 NMIRES = NMIST                      ;; clears NMIST (write)
 
 ; ---------------------------------------------------------------------------------------------------------------------
+; The parallel bus, $D1FF, on the XL
+; ---------------------------------------------------------------------------------------------------------------------
+
+.if XL
+PDVREG = $D1FF                      ;; selects a device on the parallel bus, a bit each (write); their interrupts (read)
+.endif
+
+; ---------------------------------------------------------------------------------------------------------------------
 ; Zero page, $0000-$007F
 ; ---------------------------------------------------------------------------------------------------------------------
 
+.if XL
+LNFLG = $00                         ;; used while an OS was developed; no routine of the ROM uses it
+NGFLAG = $01                        ;; 1 while the start-up has found no fault, else 0, as always on the 1200XL
+.else
 LINZBS = $00                        ;; reserved for the linkage of multi-processor systems (2 bytes)
+.endif
 CASINI = $02                        ;; where a cassette boot's program initializes, then on SYSTEM RESET (2 bytes)
 RAMLO = $04                         ;; the start-up's RAM clear and test pointer; then the boot's load address (2 bytes)
 TRAMSZ = $06                        ;; the start-up's RAM size, in pages; then whether a left cartridge is there
-TSTDAT = $07                        ;; rev. A's and PAL's memory test byte; then whether a right cartridge is there
+TSTDAT = $07                        ;; rev. A's and PAL's memory test byte; then the right cartridge flag; not the XL's
 WARMST = $08                        ;; the warm start flag: 0 on power-up, $FF after SYSTEM RESET
 
 ;; The boot flags: bit 0 set after a disk boot succeeded and bit 1 after a cassette boot, so that SYSTEM RESET calls
@@ -155,10 +192,14 @@ BUFADR = $15                        ;; the disk handler's buffer pointer (2 byte
 ICCOMT = $17                        ;; the command CIO is running, with any device-specific command as $0E
 DSKFMS = $18                        ;; DOS's file manager's pointer (2 bytes)
 DSKUTL = $1A                        ;; DOS's utility pointer (2 bytes)
+.if XL
+ABUFPT = $1C                        ;; reserved (4 bytes)
+.else
 PTIMOT = $1C                        ;; the printer's timeout, from its status
 PBPNT = $1D                         ;; the printer buffer's position
 PBUFSZ = $1E                        ;; the printer buffer's size: 40 normally, 29 sideways, 20 for double width
 PTEMP = $1F                         ;; the printer handler's character being written
+.endif
 
 ; The zero-page IOCB: CIO copies the IOCB in use here for the handler, and back when it returns.
 
@@ -186,8 +227,12 @@ BUFRLO = $32                        ;; the next byte's address in the buffer, lo
 BUFRHI = $33                        ;; the next byte's address in the buffer, high byte
 BFENLO = $34                        ;; the address after the buffer's last byte, low byte
 BFENHI = $35                        ;; the address after the buffer's last byte, high byte
+.if XL
+LTEMP = $36                         ;; the relocating loader's pointer to the byte it stores or relocates (2 bytes)
+.else
 CRETRY = $36                        ;; the command frame's retries left, from 13
 DRETRY = $37                        ;; the whole command's retries left, from 1
+.endif
 BUFRFL = $38                        ;; set when all but the checksum of a received frame is in
 RECVDN = $39                        ;; set when the last byte of a received frame is in
 XMTDON = $3A                        ;; set when the last byte of a sent frame is out
@@ -203,8 +248,12 @@ FREQ = $40                          ;; the beep count, for the cassette's prompt
 SOUNDR = $41                        ;; 0 for quiet serial I/O, otherwise SIO plays it on channel 4 (and 1, 2 for tape)
 CRITIC = $42                        ;; nonzero in a critical section, when the vertical blank does only its first stage
 FMSZPG = $43                        ;; DOS's file manager's zero page (7 bytes)
+.if XL
+ZCHAIN = $4A                        ;; the pointer to a loaded handler as the chain of them is followed (2 bytes)
+.else
 CKEY = $4A                          ;; set when START was held at power-up, to boot the cassette
 CASSBT = $4B                        ;; set during a cassette boot
+.endif
 DSTAT = $4C                         ;; the display handler's status
 ATRACT = $4D                        ;; attract mode: counts every 4 s without a key; dims the colours when negative
 DRKMSK = $4E                        ;; the mask attract mode ANDs with each colour: $FE normally, $F6 when dimmed
@@ -221,8 +270,13 @@ OLDROW = $5A                        ;; the row of the last point drawn, where DR
 OLDCOL = $5B                        ;; the column of the last point drawn (2 bytes)
 OLDCHR = $5D                        ;; the data under the text cursor
 OLDADR = $5E                        ;; the address of the text cursor in screen memory (2 bytes)
+.if XL
+FKDEF = $60                         ;; the function keys' 8 characters, <FUNCTION_KEY_DEFINITIONS> (2 bytes)
+PALNTS = $62                        ;; the video standard: 0 for NTSC, 1 for PAL
+.else
 NEWROW = $60                        ;; the row DRAWTO goes to
 NEWCOL = $61                        ;; the column DRAWTO goes to (2 bytes)
+.endif
 LOGCOL = $63                        ;; the cursor's column in its logical line, 0-119
 ADRESS = $64                        ;; the display handler's working pointer (2 bytes)
 TOADR = $66                         ;; the display handler's working pointer and multiply result (2 bytes)
@@ -237,8 +291,12 @@ COLAC = $72                         ;; DRAWTO's column accumulator (2 bytes)
 ENDPT = $74                         ;; DRAWTO's count of points, the larger of the changes (2 bytes)
 DELTAR = $76                        ;; DRAWTO's change in rows
 DELTAC = $77                        ;; DRAWTO's change in columns (2 bytes)
+.if XL
+KEYDEF = $79                        ;; the keyboard's definition, 192 characters, <KEYBOARD_DEFINITIONS> (2 bytes)
+.else
 ROWINC = $79                        ;; DRAWTO's row step, 1 or -1
 COLINC = $7A                        ;; DRAWTO's column step, 1 or -1
+.endif
 SWPFLG = $7B                        ;; $FF while the text window's variables are swapped in for a split screen
 HOLDCH = $7C                        ;; the keyboard's character before the CTRL and SHIFT tests
 INSDAT = $7D                        ;; the display handler's working byte for inserts and deletes
@@ -278,9 +336,17 @@ SDMCTL = $022F                      ;; the shadow of DMACTL, which the vertical 
 SDLSTL = $0230                      ;; the shadow of DLISTL
 SDLSTH = $0231                      ;; the shadow of DLISTH
 SSKCTL = $0232                      ;; the shadow of SKCTL, which the OS writes along with it
+.if XL
+LCOUNT = $0233                      ;; the relocating loader's count of a record's bytes
+.endif
 LPENH = $0234                       ;; the shadow of PENH
 LPENV = $0235                       ;; the shadow of PENV
 BRKKY = $0236                       ;; the BREAK key interrupt's vector, in rev. B (2 bytes)
+.if OS_1200XL
+RELADR = $0238                      ;; the relocating loader's text address, before relocation (2 bytes)
+.elseif XL
+VPIRQ = $0238                       ;; the parallel bus's interrupt vector, for a device PDIMSK allows (2 bytes)
+.endif
 CDEVIC = $023A                      ;; the command frame's device: DDEVIC + DUNIT - 1
 CCOMND = $023B                      ;; the command frame's command, from DCOMND
 CAUX1 = $023C                       ;; the command frame's first auxiliary byte, from DAUX1
@@ -291,8 +357,26 @@ DFLAGS = $0240                      ;; the first boot sector's flags byte
 DBSECT = $0241                      ;; the number of boot sectors, from the first boot sector
 BOOTAD = $0242                      ;; where the boot sectors load, from the first boot sector (2 bytes)
 COLDST = $0244                      ;; nonzero until the start-up has finished, so that SYSTEM RESET starts again
+.if XL
+RECLEN = $0245                      ;; the length of the relocating loader's record
+.endif
 DSKTIM = $0246                      ;; the disk's format timeout, in seconds, from its status; other commands take 7
+.if XL
+PDVMSK = $0247                      ;; the devices on the parallel bus that the start-up found, a bit each
+SHPDVS = $0248                      ;; the shadow of PDVREG, the parallel bus's selected device
+PDIMSK = $0249                      ;; the devices on the parallel bus whose interrupts VPIRQ takes, a bit each
+.if OS_1200XL = 0
+RELADR = $024A                      ;; the relocating loader's text address, before relocation (2 bytes)
+.endif
+PPTMPA = $024C                      ;; the parallel handler's byte
+PPTMPX = $024D                      ;; the parallel handler's IOCB offset
+CHSALT = $026B                      ;; the page of the other character set, which CTRL+F4 swaps with CHBAS
+VSFLAG = $026C                      ;; the scan lines left of a fine scroll
+KEYDIS = $026D                      ;; $FF while CTRL+F1 has the keyboard off, otherwise 0
+FINE = $026E                        ;; $FF for fine scrolling, set before the editor's open, otherwise 0
+.else
 LINBUF = $0247                      ;; the screen editor's buffer for a line it moves (40 bytes)
+.endif
 GPRIOR = $026F                      ;; the shadow of PRIOR
 PADDL0 = $0270                      ;; the shadow of POT0; PADDL0-PADDL7 are read each vertical blank
 PADDL1 = $0271                      ;; the shadow of POT1
@@ -318,15 +402,26 @@ STRIG0 = $0284                      ;; the shadow of TRIG0
 STRIG1 = $0285                      ;; the shadow of TRIG1
 STRIG2 = $0286                      ;; the shadow of TRIG2
 STRIG3 = $0287                      ;; the shadow of TRIG3
+.if XL
+HIBYTE = $0288                      ;; the relocating loader's record type, and the high byte it relocates
+.else
 CSTAT = $0288                       ;; the cassette's status
+.endif
 WMODE = $0289                       ;; the cassette's mode: $80 when writing, 0 when reading
 BLIM = $028A                        ;; the number of data bytes in the cassette buffer
+.if XL
+NEWADR = $028E                      ;; the relocating loader's text address, relocated (2 bytes)
+.endif
 TXTROW = $0290                      ;; the text window's cursor row
 TXTCOL = $0291                      ;; the text window's cursor column (2 bytes)
 TINDEX = $0293                      ;; the text window's display mode
 TXTMSC = $0294                      ;; the text window's screen address (2 bytes)
 TXTOLD = $0296                      ;; the text window's OLDROW, OLDCOL, OLDCHR and OLDADR (6 bytes)
+.if XL
+CRETRY = $029C                      ;; the command frame's retries left, from 13
+.else
 TMPX1 = $029C                       ;; the display handler's working byte
+.endif
 HOLD3 = $029D                       ;; the display handler's working byte
 SUBTMP = $029E                      ;; the display handler's working byte
 HOLD2 = $029F                       ;; the display handler's working byte
@@ -341,7 +436,11 @@ TMPROW = $02B8                      ;; the display handler's working row
 TMPCOL = $02B9                      ;; the display handler's working column (2 bytes)
 SCRFLG = $02BB                      ;; the number of lines scrolled off the top during a logical line's insertion
 HOLD4 = $02BC                       ;; the display handler's working byte
+.if XL
+DRETRY = $02BD                      ;; the whole command's retries left, from 1
+.else
 HOLD5 = $02BD                       ;; the display handler's working byte
+.endif
 SHFLOK = $02BE                      ;; the caps lock: 0 for lower case, $40 for upper, $80 for CTRL
 BOTSCR = $02BF                      ;; the number of text lines on the screen: 24, or 4 in a split screen
 PCOLR0 = $02C0                      ;; the shadow of COLPM0
@@ -353,11 +452,31 @@ COLOR1 = $02C5                      ;; the shadow of COLPF1
 COLOR2 = $02C6                      ;; the shadow of COLPF2
 COLOR3 = $02C7                      ;; the shadow of COLPF3
 COLOR4 = $02C8                      ;; the shadow of COLBK
+.if XL
+RUNADR = $02C9                      ;; the relocating loader's routine, then the program's run address (2 bytes)
+HIUSED = $02CB                      ;; the address after the highest the relocating loader has filled (2 bytes)
+ZHIUSE = $02CD                      ;; the address after the highest it has filled in zero page (2 bytes)
+GBYTEA = $02CF                      ;; the relocating loader's routine that gets a byte of the file (2 bytes)
+LOADAD = $02D1                      ;; where the relocating loader loads the program (2 bytes)
+ZLOADA = $02D3                      ;; where the program's zero-page variables go (2 bytes)
+DSCTLN = $02D5                      ;; the disk's sector size, 128 at start-up (2 bytes)
+ACMISR = $02D7                      ;; reserved (2 bytes)
+KRPDEL = $02D9                      ;; the vertical blanks before a held key repeats
+KEYREP = $02DA                      ;; the vertical blanks between repeats of a held key
+NOCLIK = $02DB                      ;; $FF when CTRL+F3 has turned the click of the keys off, otherwise 0
+HELPFG = $02DC                      ;; HELP's key code, with SHIFT's and CTRL's bits, once pressed; programs clear it
+DMASAV = $02DD                      ;; SDMCTL's value while CTRL+F2 has the screen off
+PBPNT = $02DE                       ;; the printer buffer's position
+PBUFSZ = $02DF                      ;; the printer buffer's size: 40 normally, 29 sideways, 20 for double width
+.endif
 RUNAD = $02E0                       ;; where a binary load file runs, once loaded (2 bytes)
 INITAD = $02E2                      ;; what a binary load file calls after a segment (2 bytes)
 RAMSIZ = $02E4                      ;; the top of RAM, in pages, as the start-up test found it
 MEMTOP = $02E5                      ;; the top of free memory, below the screen (2 bytes)
 MEMLO = $02E7                       ;; the bottom of free memory, above the OS and DOS (2 bytes)
+.if XL
+HNDLOD = $02E9                      ;; nonzero: CIO's OPEN polls without HATABS, and a first use loads the handler
+.endif
 DVSTAT = $02EA                      ;; the status a STATUS command returns from the device (4 bytes)
 CBAUDL = $02EE                      ;; the cassette's baud rate as POKEY's divider, low byte
 CBAUDH = $02EF                      ;; the cassette's baud rate as POKEY's divider, high byte
@@ -366,6 +485,12 @@ KEYDEL = $02F1                      ;; the keyboard's debounce count
 CH1 = $02F2                         ;; the previous key's code, for the debounce
 CHACT = $02F3                       ;; the shadow of CHACTL
 CHBAS = $02F4                       ;; the shadow of CHBASE
+.if XL
+NEWROW = $02F5                      ;; the row DRAWTO goes to
+NEWCOL = $02F6                      ;; the column DRAWTO goes to (2 bytes)
+ROWINC = $02F8                      ;; DRAWTO's row step, 1 or -1
+COLINC = $02F9                      ;; DRAWTO's column step, 1 or -1
+.endif
 CHAR = $02FA                        ;; the internal code of the last character read or written
 ATACHR = $02FB                      ;; the ATASCII character being read or written, or the colour to draw
 CH = $02FC                          ;; the key's code from KBCODE, or $FF for none
@@ -390,11 +515,20 @@ DBYTHI = $0309                      ;; the device control block's byte count, hi
 DAUX1 = $030A                       ;; the device control block's first auxiliary byte, the sector's low byte for a disk
 DAUX2 = $030B                       ;; the device control block's second auxiliary byte
 TIMER1 = $030C                      ;; the cassette's baud timing: VCOUNT and RTCLOK at the first speed byte (2 bytes)
+.if XL
+JMPERS = $030E                      ;; the 1200XL's option jumpers, a bit each
+.else
 ADDCOR = $030E                      ;; the cassette's baud calculation's correction
+.endif
 CASFLG = $030F                      ;; set by a cassette read, and left set until SIO's next bus command
 TIMER2 = $0310                      ;; the cassette's baud timing after SIO_BAUD_EDGES changes of the input (2 bytes)
 TEMP1 = $0312                       ;; SIO's working storage (2 bytes)
+.if XL
+TEMP2 = $0313                       ;; the peripheral handlers' working byte, the second of TEMP1's
+PTIMOT = $0314                      ;; the printer's timeout, from its status
+.else
 TEMP2 = $0314                       ;; SIO's working byte
+.endif
 TEMP3 = $0315                       ;; SIO's working byte
 SAVIO = $0316                       ;; the serial port's input level, which the cassette's baud measurement watches
 TIMFLG = $0317                      ;; SIO's timeout flag, cleared by system timer 1 when an operation takes too long
@@ -404,6 +538,15 @@ TSTAT = $0319                       ;; SIO's working status
 ;; The handler address table: up to 12 devices, each a one-letter name and the address of its handler's table of
 ;; vectors, ending with a 0. The OS puts P:, C:, E:, S: and K: here at power-up, and DOS adds D:.
 HATABS = $031A
+
+.if XL
+; Three bytes that a start-up sets, and a reset finds as they were unless the power went off. They leave the XL's HATABS
+; room for 11 entries and part of a twelfth.
+
+PUPBT1 = $033D                      ;; $5C after a start-up
+PUPBT2 = $033E                      ;; $93 after a start-up
+PUPBT3 = $033F                      ;; $25 after a start-up
+.endif
 
 ; Each IOCB is 16 bytes; IOCB 0 is the screen editor's, opened by the OS.
 
@@ -427,6 +570,18 @@ IOCB_SIZE = $10                     ;; the size of an IOCB
 IOCB_COUNT = 8                      ;; the number of IOCBs, $0340-$03BF
 
 PRNBUF = $03C0                      ;; the printer handler's buffer (40 bytes)
+.if XL
+SUPERF = $03E8                      ;; nonzero while the editor obeys a function key's cursor move
+CKEY = $03E9                        ;; set when START was held at power-up, to boot the cassette
+CASSBT = $03EA                      ;; set during a cassette boot
+CARTCK = $03EB                      ;; the sum of the cartridge's end, <CHECKSUM_CARTRIDGE>'s
+DERRF = $03EC                       ;; the status of a screen open that failed, while the editor's is opened instead
+ACMVAR = $03ED                      ;; reserved, and kept by a warm start (11 bytes)
+BASICF = $03F8                      ;; 0 with the built-in BASIC on, nonzero with it off, for a warm start
+MINTLK = $03F9                      ;; reserved
+GINTLK = $03FA                      ;; TRIG3 as the start-up found it, 1 with a cartridge in
+CHLINK = $03FB                      ;; the first of the chain of loaded handlers, 0 for none (2 bytes)
+.endif
 CASBUF = $03FD                      ;; the cassette's buffer: two speed bytes, a control byte, 128 data bytes
 
 ; ---------------------------------------------------------------------------------------------------------------------

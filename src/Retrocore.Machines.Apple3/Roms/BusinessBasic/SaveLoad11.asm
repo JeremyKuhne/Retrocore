@@ -1,12 +1,12 @@
 ; retrocore: style=strict
-; `SAVE` and `LOAD` as Business BASIC 1.1 has them, with the program's length in its file.
+; `SAVE` and `LOAD` as Business BASIC 1.0, 1.1 and 1.2 have them, with the program's length in its file.
 
 .scope Files continued
 
 ; ---------------------------------------------------------------------------------------------------------------------
-; `SAVE` and `LOAD`, in 1.1
+; `SAVE` and `LOAD`, before 1.23
 ;
-; A 1.1 program file (type $09) holds the program's length, two bytes, then the program as it is in memory from
+; Their program file (type $09) holds the program's length, two bytes, then the program as it is in memory from
 ; ProgramStart up to ArraysStart, its banks run together. The length limits a program to 64K, and `SAVE` and `LOAD` each
 ; move it in one call. This file takes the place of SaveLoad.asm and ProgramLength.asm. Later versions (SaveLoad.asm)
 ; write zeros there and take the length from the end of file.
@@ -36,7 +36,14 @@ BASE_FORWARD_FROM_MARK = 2
     .using Files
     lda #OPEN_WRITE                         ; to write: OpenNamed makes the file if it is missing
     ldx #FILE_TYPE_BASIC_PROGRAM
+    .if VERSION = 100
+    jsr OpenNamed
+    lda SosCalls::FileType
+    cmp #FILE_TYPE_BASIC_PROGRAM
+    bne WrongTypeError
+    .else
     jsr OpenOfType
+    .endif
     jsr PrepareHeader                       ; the length
     jsr WriteBlock
     jsr PrepareProgram                      ; then the program
@@ -62,6 +69,8 @@ BASE_FORWARD_FROM_MARK = 2
 ; Files: opening and loading a program.
 .scope Files continued
 
+.if VERSION >= 110
+
 ;; Opens the named file through <OpenNamed>, and closes it with a type mismatch unless its type is the one asked for.
 ;; In: A = the access: <OPEN_READ> to read, or <OPEN_WRITE> to write, making the file if it is missing; X = the file
 ;;   type
@@ -76,14 +85,19 @@ BASE_FORWARD_FROM_MARK = 2
     bne WrongTypeError
     rts
 .endproc
+.endif
 
 ;; Opens the named BASIC program for reading and loads it through <LoadProgram>.
 ;; See: <Statements::Load>
 ;; Also: DOLOAD (BB13)
 .proc OpenAndLoadProgram
     lda #OPEN_READ
+    .if VERSION = 100
+    jsr OpenNamed
+    .else
     ldx #FILE_TYPE_BASIC_PROGRAM
     jsr OpenOfType
+    .endif
     ; Falls into LoadProgram.
 .endproc
 
@@ -95,6 +109,11 @@ BASE_FORWARD_FROM_MARK = 2
 ;; See: <PrepareHeader>, <PrepareProgram>, <Statements::Chain>
 ;; Also: DOLD2 (BB13)
 .proc LoadProgram
+    .if VERSION = 100
+    lda SosCalls::FileType                  ; <OpenNamed> takes a file of any type
+    cmp #FILE_TYPE_BASIC_PROGRAM
+    bne WrongTypeError
+    .endif
     jsr ClearHandlers
     jsr PrepareHeader                       ; the length
     jsr ReadBlock
@@ -207,13 +226,15 @@ BASE_FORWARD_FROM_MARK = 2
 ;; `LOAD`: loads a BASIC program and returns to the prompt; `LOAD name`.
 ;;
 ;; The variables are cleared, but open files stay open (<ClearVariables::KeepFiles>, not <ClearVariables>), and `TRACE`
-;; goes off.
+;; goes off (1.0 leaves it on).
 ;; See: <Files::OpenAndLoadProgram>, <Save>
 ;; Also: LOAD (BB13)
 .proc Load
     jsr Files::OpenAndLoadProgram
     jsr ClearVariables::KeepFiles
+    .if VERSION >= 110
     lsr TraceMode                           ; TRACE off
+    .endif
     jmp CommandLoop
 .endproc
 

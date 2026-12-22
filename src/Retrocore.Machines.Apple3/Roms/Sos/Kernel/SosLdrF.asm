@@ -462,7 +462,11 @@ MONNAME:
 
 ;; Apple's copyright line, at the bottom of the welcome screen.
 CMSG:
+    .if VERSION >= 110
     .hiascii "(C)1980,1981,1982 BY APPLE COMPUTER INC."
+    .else
+    .hiascii "(C) 1980,1981 BY APPLE COMPUTER INC."
+    .endif
 CMSGL = * - CMSG
 CMSGADR = (((40-CMSGL)/2)+$7D0)     ;; centered on the 24th line, the last
 
@@ -490,10 +494,22 @@ OPEN_LIST:
 ;;
 ;; The initial 64 bytes are whatever was in memory when Apple built SOS.KERNEL; the loader sets them at run time.
 PATH:
+    .if VERSION >= 130
     .byte $A0, $86, $A0, $CD, $BD, $A0, $A0, $A3, $A0, $A0, $9A, $A0, $81, $A0, $A0, $CF
     .byte $A0, $A0, $81, $A0, $A0, $95, $A0, $A0, $90, $A0, $A0, $D0, $A0, $85, $A0, $A0
     .byte $A0, $A0, $A0, $A5, $A0, $A0, $83, $A0, $A0, $A0, $A0, $80, $A0, $A0, $AE, $A0
     .byte $A0, $F2, $A0, $A0, $C1, $A0, $A0, $85, $A0, $A0, $D0, $A0, $A0, $A9, $D3, $CC
+    .elseif VERSION >= 110
+    .byte $A5, $A0, $A0, $A0, $A0, $A0, $AA, $A0, $95, $A0, $A0, $A9, $A0, $A0, $C5, $A0
+    .byte $CF, $E0, $A0, $A0, $C6, $A0, $A0, $81, $A0, $C9, $A0, $A0, $CE, $A0, $A0, $80
+    .byte $A0, $A0, $9E, $A0, $A0, $E0, $A0, $9D, $9E, $A0, $9F, $A0, $A0, $A7, $A0, $A0
+    .byte $95, $A0, $A0, $F0, $A0, $A0, $ED, $A0, $A0, $A0, $A0, $D3, $A0, $A0, $CC, $A0
+    .else
+    .byte $A0, $90, $A0, $A0, $F0, $D2, $A0, $95, $A0, $C5, $E5, $C5, $AD, $F3, $A0, $B1
+    .byte $A9, $A0, $B1, $A0, $C5, $D3, $A0, $A0, $C5, $A0, $A0, $A0, $A0, $B0, $D2, $B6
+    .byte $C5, $D4, $AA, $CC, $AA, $AA, $C6, $A0, $A0, $A5, $A0, $A0, $85, $A0, $A0, $A9
+    .byte $D2, $8C, $A0, $CF, $ED, $A0, $C5, $ED, $A0, $A0, $D3, $AE, $C3, $D5, $AE, $D3
+    .endif
 ;; The label SOS.INTERP must start with.
 I_LABEL:
     .byte "SOS NTRP"
@@ -583,22 +599,54 @@ DATETIME:
 ; ---------------------------------------------------------------------------------------------------------------------
 
 SLOP = <($F8-*)                     ;; the padding's length, to put INITMODULE at an address ending in $F8
+    .if VERSION >= 130
     .byte $A0, $CC, $B1, $A0, $E5, $BF, $A0, $CE, $A0, $A0, $86, $A0, $CD, $BD, $A0, $A0
     .byte $A3, $A0, $A0, $C5, $A0, $81, $A0, $A0, $E5, $A0, $A0, $81, $A0, $A0, $95, $A0
     .byte $A0, $90, $A0, $A0, $D0, $A0, $85, $A0, $A0, $A0, $A0, $A0, $A5, $A0, $A0, $83
     .byte $A0, $A0, $A0, $A0, $80, $A8, $A0, $AE, $A0, $A0, $CD, $A0, $A0, $C1, $A0, $A0
     .byte $85, $A0, $A0, $D0, $AE, $A0, $A9, $D3, $CC, $A0, $BA, $98, $A0, $C6, $86, $A0
-; INITMODULE: the $200 bytes the loader keeps for INIT (Init.asm), which runs here at ORGINIT. INIT is $1B2 bytes;
-; padding fills the rest.
+    .elseif VERSION >= 110
+    .byte $A0, $D0, $A0, $A0, $A9, $D3, $CC, $A0, $BA, $98, $A0, $C6, $E8, $A0, $C5, $B1
+    .byte $D3, $CF, $85, $D2, $8E, $A0, $CF, $A5, $A0, $C5, $B0, $AE, $A0, $CE, $AE, $C3
+    .byte $CC, $AE, $D3, $A0, $C4, $C8, $A0, $A0, $A4, $A0, $A0, $81, $A0, $80, $98, $A0
+    .byte $80, $82, $A0, $A0, $AA, $A0, $80, $A0, $A0, $84, $A0, $A0, $AC, $A0, $80, $E6
+    .byte $D3, $80, $C5, $A0, $C5, $C5, $A0, $A0, $A0, $A0, $D2, $A0, $A0, $C4, $A0, $FF
+    .else
+    .byte $83, $91, $C6, $87, $A0, $C5, $A0, $A0, $A0, $D2, $A0, $A0, $C9, $CF, $B0, $D0
+    .byte $B5, $D4, $D3, $A0, $D2, $AA, $A0, $C7, $AA, $AA, $C9, $AA, $A0, $A5, $A0, $C5
+    .byte $86, $A0, $88, $A0, $A0, $8A, $A0, $C5, $A9, $A0, $A0, $A9, $AE, $C3, $8A, $AE
+    .byte $D3, $C5, $C4, $CE, $A0, $D3, $D2, $A0, $CC, $CF, $AE, $A0, $D3, $C3, $D2, $C2
+    .byte $C6, $C1, $80, $C9, $96, $A0, $A0, $94, $D2, $D5, $A6, $AE, $A2, $CC, $D3, $80
+    .byte $85, $BA, $D6, $D5
+    .endif
+; INITMODULE: the $200 bytes the loader keeps for INIT (Init.asm), which runs here at ORGINIT. INIT is
+; LENINIT bytes; padding fills the rest.
 INITMODULE:
 .scope INIT
     .include "Init.asm"
 .endscope
+    .if VERSION >= 130
     .byte $8E, $BF, $A0, $CE, $A0, $C5, $86, $A0, $CD, $C9, $A0, $A0, $A3, $A0, $A0, $C5
     .byte $A0, $81, $A0, $A0, $E5, $A0, $A0, $81, $A0, $A0, $95, $A0, $A0, $A5, $A0, $A0
     .byte $D0, $A0, $D1, $A0, $A0, $A0, $A0, $A0, $A5, $A0, $A0, $9D, $A0, $A0, $A0, $A0
     .byte $83, $A8, $A0, $AE, $A0, $A0, $CD, $A0, $A0, $C1, $A0, $A0, $85, $A0, $A0, $E0
     .byte $AE, $A0, $A9, $D3, $99, $A0, $BA, $98, $A0, $C6, $86, $A0, $C5, $FD
+    .elseif VERSION >= 110
+    .byte $A0, $AA, $A0, $80, $D2, $A0, $80, $A0, $A0, $D5, $C2, $A0, $A0, $A0, $A0, $92
+    .byte $A0, $A0, $82, $A0, $A0, $85, $A0, $A0, $8D, $A0, $A1, $A0, $A0, $9C, $A0, $A0
+    .byte $A8, $A0, $A0, $D8, $A0, $C5, $A5, $A0, $BA, $A5, $A0, $A0, $A0, $A0, $D0, $A0
+    .byte $A0, $C5, $A0, $A0, $A9, $A0, $A0, $A5, $A0, $D0, $FA, $A0, $D0, $A0, $A0, $9E
+    .byte $A0, $A0, $80, $A0, $A0, $A2, $A0, $A0, $C5, $A0, $8C, $99, $A0, $A0
+    .else
+    .byte $A0, $A0, $A0, $A0, $C5, $A0, $FF, $C9, $A0, $FF, $80, $C3, $C1, $C4, $D2, $D3
+    .byte $A0, $CF, $95, $A0, $A0, $9C, $AE, $C3, $A7, $AE, $D3, $95, $C4, $90, $A0, $D3
+    .byte $E0, $A0, $CC, $95, $AE, $A0, $80, $C3, $D2, $CD, $A0, $CD, $D2, $A0, $C1, $A0
+    .byte $A0, $CF, $A0, $A0, $80, $CF, $CC, $CE, $CF, $A0, $E6, $A0, $8A, $A1, $A0, $A4
+    .byte $CC, $A0, $E5, $CF, $D4, $85, $C9, $A0, $D3, $A0, $C5, $D0, $A0, $C8, $A0, $B0
+    .byte $C9, $D3, $A0, $C3, $A0, $A0, $81, $AA, $BA, $D4, $AA, $AA, $C5, $AA, $C2, $AA
+    .byte $A0, $E6, $C3, $A0, $D1, $A0, $A0, $A0, $A0, $D2, $A5, $C1, $FC, $83, $CC, $88
+    .byte $A0, $A0, $80
+    .endif
 ; LDREND: the end of the loader. In bank 0 the open file's 1K buffer follows it, and then the file buffer, FILE.
 LDREND:
 FILE = * - $2000+$400               ;; where SOS.INTERP and SOS.DRIVER are read to, as an address under X byte $80

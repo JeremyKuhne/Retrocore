@@ -21,16 +21,17 @@
 ;; After the last block the driver makes one more handshake and sends command $FF (<GOODEXIT>), which lets the
 ;; ProFile finish any update to its table of spare blocks.
 ;;
-;; Data moves a byte at a time where the caller's buffer starts or ends partway into a page, and otherwise in
-;; pages by the ROM's pseudo-DMA loop at $F800, which the driver reaches through a few bytes it copies to $18F0
-;; (<RELCODE>) so that the loop can reach any bank (<GO_DMA>). The driver slows the machine to 1 MHz only while it
-;; talks to the card (<S2M> returns to 2 MHz). Parity errors and refused handshakes are retried, and a ProFile
-;; that stops answering is reset once (<RESET_PIPPIN>) before the driver reports an I/O error.
+;; Data moves a byte at a time for a few bytes at the start or end of a block, where the caller's buffer doesn't start
+;; on a page, and otherwise up to a page at a time by the ROM's pseudo-DMA loop at $F800, which the driver reaches
+;; through a few bytes it copies to $18F0 (<RELCODE>) so that the loop can reach any bank (<GO_DMA>). The driver slows
+;; the machine to 1 MHz only while it talks to the card (<S2M> returns to 2 MHz). Parity errors and refused handshakes
+;; are retried, and a ProFile that stops answering is reset once (<RESET_PIPPIN>) before the driver reports an I/O
+;; error.
 ;;
 ;; Requests (see <SW_TABLE>):
 ;;
 ;; - 0, read (<DREAD>), and 1, write (<DWRITE>): whole blocks, the byte count a multiple of 512.
-;; - 2, status (<DSTATUS>): code 0 gives the busy and online bits, code 1 the last four status bytes, and code $FE,
+;; - 2, status (<DSTATUS>): code 0 gives the busy and no-drive bits, code 1 the last four status bytes, and code $FE,
 ;;   which formatters ask, gives $FFFF.
 ;; - 3, control (<FDCONTROL>): codes 0 (reset) and $FE (format) are accepted and do nothing, since the ProFile
 ;;   comes formatted.
@@ -44,6 +45,9 @@
 ;; writes are verified. Its comment record, <DRIVER_COMMENT>, comes first; SOS.DRIVER keeps it apart from the
 ;; code, whose addresses count from the device information block.
 ;;
+;; ProfileEqu.asm and ProfileCmd.asm are shared with ../ProfileCache, a driver by MicroMagic and Quark that has much
+;; of this one's code and keeps blocks in memory.
+;;
 ;; Labels follow Apple's listing of the driver, "Apple /// ProFile Hard Disk Driver 1.30 Source Code Listing"
 ;; (https://www.apple3.org/Documents/SourceCode/apple3_SRC_Profile_Driver.pdf), and the comments are our own.
 ;;
@@ -51,11 +55,7 @@
 
 .cpu Mos6502
 
-;; The device type in the device information block: a block device, the ProFile.
-DEVTYPE = $D1
-
-;; The device subtype in the device information block.
-SUBTYPE = $01
+    .include "ProfileEqu.asm"
 
 ;; The manufacturer in the device information block: 1 for Apple.
 MANUF = $01
@@ -63,40 +63,6 @@ MANUF = $01
 ;; The driver's release, 1.30, as SOS reports it.
 RELEASE = $1300
 
-;; The ProFile's size in 512-byte blocks, 9,728 (4,980,736 bytes), not counting the blocks it keeps as spares.
-MAXBLOCK = $2600
-
-;; Jumps to the routine a table gives for an index: the table holds each routine's address minus one, and the
-;; jump is an RTS to the address it pushes.
-;;
-;; When the index is out of range the macro falls through to the code after it. A fourth argument of * leaves
-;; out the RTS, so the code after the macro makes the jump.
-;; Parameters:
-;;   p1 = the index, loaded into A first when given
-;;   p2 = the highest index, checked when given
-;;   p3 = the table of addresses minus one
-;;   p4 = * to leave the jump to the code that follows
-;; Uses: A, Y
-.macro SWITCH p1, p2, p3, p4, p5, p6
-    .local M010
-    .ifnblank p1
-    lda p1
-    .endif
-    .ifnblank p2
-    cmp #<(p2+$01)
-    bcs M010
-    .endif
-    asl a
-    tay
-    lda a:p3+$01,y
-    pha
-    lda a:p3,y
-    pha
-    .if .not .xmatch({p4}, {*})
-    rts
-    .endif
-M010:
-.endmacro
-
     .include "ProfileA.asm"
     .include "ProfileB.asm"
+    .include "ProfileCmd.asm"

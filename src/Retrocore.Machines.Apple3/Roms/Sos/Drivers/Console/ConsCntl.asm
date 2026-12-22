@@ -150,28 +150,36 @@ CCNTL05:
 
 ;; Control 6: sets the attention event and its key from the list's six bytes.
 CCNTL06:
+    .if VERSION >= 130
     php
     sei
+    .endif
     ldy #$05
 @L010:
     lda (SCLIST),y
     sta a:ATTNEVNT,y
     dey
     bpl @L010
+    .if VERSION >= 130
     plp
+    .endif
     rts
 
 ;; Control 8: sets the any-key event from the list's five bytes.
 CCNTL08:
+    .if VERSION >= 130
     php
     sei
+    .endif
     ldy #$04
 @L010:
     lda (SCLIST),y
     sta a:ANYKYEVNT,y
     dey
     bpl @L010
+    .if VERSION >= 130
     plp
+    .endif
     rts
 
 ;; Control 10: sets the no-wait flag.
@@ -212,10 +220,11 @@ CCNTL15:
 
 ;; Control 18: restores the viewport's contents from a list that status 18 filled. The list's hardware mode and viewport
 ;; size must match the screen's. An empty viewport's list does nothing, and nothing is restored while control characters
-;; are being shown.
+;; are being shown. Release 1.12 has neither exception: it refuses an empty viewport's list, and always restores.
 ;; Errors: XCTLPARM (through <SYSERR>)
 ;; See: <CSTAT18>
 CCNTL18:
+    .if VERSION >= 130
     bit a:DSPLYCTL
     bmi @L020
     iny
@@ -237,6 +246,20 @@ CCNTL18:
     bne @L030
 @L020:
     rts
+    .else
+    eor a:HMODE
+    bmi @L030
+    iny
+    lda (SCLIST),y
+    cmp a:VPHMAX
+    bne @L030
+    iny
+    lda (SCLIST),y
+    cmp a:VPVMAX
+    bne @L030
+    lda #$80
+    jmp SCRNDUMP
+    .endif
 @L030:
     lda #<XCTLPARM
     jsr SYSERR

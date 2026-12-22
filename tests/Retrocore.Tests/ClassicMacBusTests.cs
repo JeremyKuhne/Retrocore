@@ -38,7 +38,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void OverlayPutsTheRomAtZero()
     {
-        ClassicMacBus bus = new(PatternRom(), MacModel.Mac128K.RamSize);
+        ClassicMacBus bus = new(MacModel.Mac128K, PatternRom());
         bus.IsOverlaid.Should().BeTrue();
         bus.Area(0).Should().Be(MacMemoryArea.Rom);
         bus.Area(0x40_0000).Should().Be(MacMemoryArea.Rom);
@@ -370,7 +370,7 @@ public class ClassicMacBusTests
     [TestMethod]
     public void MouseLines()
     {
-        ClassicMacBus bus = new(new byte[MacModel.Mac128K.RomSize], MacModel.Mac128K.RamSize);
+        ClassicMacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
         (ReadByte(bus, ViaPortB) & 0x38).Should().Be(0x08);
         (ReadByte(bus, SccReadControlA) & 0x08).Should().Be(0x08);
         (ReadByte(bus, SccReadControlB) & 0x08).Should().Be(0x08);
@@ -431,18 +431,24 @@ public class ClassicMacBusTests
         return (byte)value;
     }
 
-    private static ClassicMacBus WithoutOverlay(MacModel? model = null)
+    /// <summary>
+    ///  Makes a board with a ROM of a pattern, and turns its overlay off.
+    /// </summary>
+    /// <param name="model">The model, or null for the 128K.</param>
+    /// <returns>The board.</returns>
+    internal static ClassicMacBus WithoutOverlay(MacModel? model = null)
     {
-        ClassicMacBus bus = new(PatternRom(), (model ?? MacModel.Mac128K).RamSize);
+        model ??= MacModel.Mac128K;
+        ClassicMacBus bus = new(model, PatternRom(model.RomSize));
         WriteByte(bus, ViaPortADirection, 0x10);
         WriteByte(bus, ViaPortA, 0x00);
         bus.IsOverlaid.Should().BeFalse();
         return bus;
     }
 
-    private static byte[] PatternRom()
+    private static byte[] PatternRom(int size = 0x1_0000)
     {
-        byte[] rom = new byte[MacModel.Mac128K.RomSize];
+        byte[] rom = new byte[size];
         for (int i = 0; i < rom.Length; i++) { rom[i] = (byte)i; }
         return rom;
     }
@@ -463,8 +469,13 @@ public class ClassicMacBusTests
         return (byte)((address & 1) == 0 ? value >> 8 : value);
     }
 
-    // The 68000 drives a byte on both halves of the bus.
-    private static void WriteByte(ClassicMacBus bus, uint address, byte value) => bus.Write(
+    /// <summary>
+    ///  Writes a byte, which the 68000 drives on both halves of the bus.
+    /// </summary>
+    /// <param name="bus">The bus.</param>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The byte.</param>
+    internal static void WriteByte(ClassicMacBus bus, uint address, byte value) => bus.Write(
         address & ~1u,
         M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, address),
         (ushort)(value * 0x101));

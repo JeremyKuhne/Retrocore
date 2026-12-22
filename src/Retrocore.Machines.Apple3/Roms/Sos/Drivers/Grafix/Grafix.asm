@@ -1,4 +1,4 @@
-;; SOS .GRAFIX DRIVER, RELEASE 1.30
+;; SOS .GRAFIX DRIVER 1.30 AND 1.10
 ;;
 ;; The Apple III's graphics driver, as Business BASIC and other programs use it. A program opens .GRAFIX and writes
 ;; to it: printable characters are drawn on the graphics screen at the pen, in the current character set, and control
@@ -14,7 +14,7 @@
 ;; - 3: 140 by 192, 16 colors, seven 4-bit dots in each group of four bytes, two at $2000 and two at $4000
 ;;   ($6000/$8000).
 ;;
-;; The pages are in the system bank, which the driver reaches with extended addressing (<GRAPHICS_XBYTE>). SOS must
+;; The pages are in bank 0, which the driver reaches with extended addressing (<GRAPHICS_XBYTE>). SOS must
 ;; have set aside enough of it (GRSIZE); otherwise a write returns <XNOGRMEM>. Y counts up from the bottom row, as in
 ;; Business BASIC. Writing a dot goes through the transfer mode (store, OR, XOR or BIC, each optionally inverted) and,
 ;; once a program has changed it, the color operator table, which gives the color for each pair of pen color and
@@ -34,131 +34,43 @@
 ;; Every other control character is ignored. Characters 32-127 and 160-255 are drawn as they are; 128-159 are drawn
 ;; as the character set's characters 0-31.
 ;;
-;; The DIB (<GRAFIX_DIB>) names the device .GRAFIX, type $62, subtype $01, release 1.30. The configuration block
+;; The DIB (<GRAFIX_DIB>) names the device .GRAFIX, type $62, subtype $01, version <RELEASE>. The configuration block
 ;; (<DCB>) holds the settings <CONTROL_RESET> restores; the System Configuration Program can change them.
 ;;
-;; The driver's data is laid out from <GRAFIX_DIB>, the code's address 0, which is where SOS relocates it from. Labels
-;; and comments are ours: Apple published no source for this driver. The file is split into three: this one (the
-;; DIB, the data and the requests), GrafixWrite.asm (writing: characters, control codes, clearing the viewport) and
-;; GrafixDraw.asm (blocks of dots, line clipping, screen addresses and the dot routines).
+;; One source builds two releases of the driver. By default it builds 1.30, from the Business BASIC 1.23 disk. With
+;; <VERSION> set to 110 it builds 1.10, from the System Demo, Business BASIC 1.1 and Pascal 1.0 disks. That differs only
+;; in its version number, in having no comment record, and in <APPLY_STATE>, where it makes every character set whose
+;; <FONTORDER> is 0 seven by eight dots, not just the system's.
 ;;
-;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .GRAFIX 1.30.
+;; Release 1.00 has a source of its own, ../Grafix10/Grafix10.asm.
+;;
+;; The driver's data is laid out from <GRAFIX_DIB>, the code's address 0, which is where SOS relocates it from. Labels
+;; and comments are ours: Apple published no source for this driver. The file is split into four: this one (the
+;; DIB, the data and the requests), GrafixEqu.asm (what it shares with 1.00), GrafixWrite.asm (writing: characters,
+;; control codes, clearing the viewport) and GrafixDraw.asm (blocks of dots, line clipping, screen addresses and the dot
+;; routines).
+;;
+;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .GRAFIX 1.30 and 1.10.
 
 .cpu Mos6502
+
+    .include "GrafixEqu.asm"
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The DIB's values
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; The device type: a character device for graphics.
-DEVTYPE = $62
+;; Picks the release: 130, the default, or 110.
+.ifndef VERSION
+VERSION = 130
+.endif
 
-;; The device subtype.
-SUBTYPE = $01
-
-;; The manufacturer: Apple.
-MANID = $0001
-
-;; The driver's release, 1.30.
+;; The driver's release as SOS reports it, in BCD: $1300 for 1.30, $1100 for 1.10.
+.if VERSION >= 130
 RELEASE = $1300
-
-; ---------------------------------------------------------------------------------------------------------------------
-; SOS
-; ---------------------------------------------------------------------------------------------------------------------
-
-;; The screen mode: bit 7 set = the screen is on, bit 6 set = the graphics driver owns it, bits 0-2 = the display
-;; mode switches (<VMODE0>, <VMODE1>, <VMODE2>) to touch.
-SCRNMODE = $1906
-
-;; The graphics memory set aside from $2000 in the system bank, in 256-byte pages: $20 for 8K, $40 for 16K, $80
-;; for 32K.
-GRSIZE = $1907
-
-.include "../../SosEntries.asm"
-
-;; The X-bytes of the driver's zero page ($1800): extended addressing through a pointer at $18xx uses the byte at
-;; SXPAGE plus the pointer's address plus 1.
-SXPAGE = $1400
-
-;; The environment register SOS restores when the request ends; bit 5 set = the screen on.
-E_SAVE = $01FE
-
-;; The X-byte that points a zero-page pointer at the system bank's graphics pages.
-GRAPHICS_XBYTE = $8F
-
-; ---------------------------------------------------------------------------------------------------------------------
-; Errors
-; ---------------------------------------------------------------------------------------------------------------------
-
-;; Error: an unknown request.
-XREQCODE = $20
-
-;; Error: an unknown status or control code.
-XCTLCODE = $21
-
-;; Error: a status or control list of the wrong length.
-XCTLPARM = $22
-
-;; Error: the device is not open.
-XNOTOPEN = $23
-
-;; Error: the device is already open.
-XNOTAVAIL = $24
-
-;; Error: SOS has not set aside the graphics memory the mode needs (<GRSIZE>).
-XNOGRMEM = $30
-
-; ---------------------------------------------------------------------------------------------------------------------
-; Requests and the request block
-; ---------------------------------------------------------------------------------------------------------------------
-
-D_READ = 0                                  ;; Read: the color under the pen.
-D_WRITE = 1                                 ;; Write characters and control codes.
-D_STATUS = 2                                ;; A status request.
-D_CONTROL = 3                               ;; A control request.
-D_OPEN = 6                                  ;; Open the device.
-D_CLOSE = 7                                 ;; Close the device.
-D_INIT = 8                                  ;; Initialize the driver, once, when SOS starts.
-
-;; The request block, which SOS fills in zero page.
-SOSINT = $C0
-
-;; The request: <D_READ> to <D_INIT>.
-REQCODE = SOSINT + $00
-
-;; D_READ and D_WRITE: the buffer, through extended addressing.
-BUFFER = SOSINT + $02
-
-;; D_READ and D_WRITE: the number of bytes.
-REQCNT = SOSINT + $04
-
-;; D_READ: the pointer to where the number of bytes read goes.
-RTNCNT = SOSINT + $08
-
-;; D_WRITE: the number of bytes taken so far, kept where D_READ's <RTNCNT> is.
-WRITTEN = SOSINT + $08
-
-;; D_STATUS and D_CONTROL: the status or control code.
-CTLSTAT = SOSINT + $02
-
-;; D_STATUS and D_CONTROL: the pointer to the status or control list.
-CSLIST = SOSINT + $03
-
-; ---------------------------------------------------------------------------------------------------------------------
-; The hardware
-; ---------------------------------------------------------------------------------------------------------------------
-
-;; Black and white when touched; color at VMODE0+1.
-VMODE0 = $C050
-
-;; 40 columns when touched; 80 columns at VMODE1+1.
-VMODE1 = $C052
-
-;; The first screen page when touched; the second at VMODE2+1.
-VMODE2 = $C054
-
-;; Text when touched; graphics at VMODE3+1.
-VMODE3 = $C056
+.else
+RELEASE = $1100
+.endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Zero page: the drawing position and settings, kept in ZPSAVE between requests
@@ -234,7 +146,7 @@ ROUNDX = $DB
 ;; <FIND_EDGE>: the bits shifted out when halving the Y sum.
 ROUNDY = $DD
 
-;; <FIND_EDGE>: the edges both ends of the segment are past.
+;; <FIND_EDGE>: the edges that <SEG_A> is past and <SEG_B> is not, as bits 4-7 of an <OUTCODE>.
 INSIDE = $DF
 
 ;; <COPY_POINT>: the number of bytes left to copy.
@@ -334,27 +246,18 @@ BITINDEX = $F3
 SRCBITS = $F4
 
 ; ---------------------------------------------------------------------------------------------------------------------
-; Macros
-; ---------------------------------------------------------------------------------------------------------------------
-
-;; The default color operator table: 16 rows of 8 bytes, each row's pen color in both nibbles of every byte, so the
-;; pen's color replaces any screen color.
-.macro DEFAULT_COLORS
-.repeat 16, COLOR
-    .res 8, COLOR * $11
-.endrepeat
-.endmacro
-
-; ---------------------------------------------------------------------------------------------------------------------
 ; The comment record, then the driver
 ; ---------------------------------------------------------------------------------------------------------------------
 
+.if VERSION >= 130
+;; Release 1.30's comment record: $FFFF, the text's length and the text, which SOS.DRIVER keeps apart from the code.
 DRIVER_COMMENT:
     .word $FFFF
     .word DRIVER_COMMENT_END - DRIVER_COMMENT - 4
     .byte "Copyright (C) 1983 Apple Computer, Inc.  Graphics Driver."
 DRIVER_COMMENT_END:
     .logicalorg * - (DRIVER_COMMENT_END - DRIVER_COMMENT)
+.endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The device information block and the configuration block
@@ -893,7 +796,8 @@ GR_READ_3:
 
 ;; Brings the driver's zero page back from <ZPSAVE> and points <ROW_A> and <ROW_B> at the graphics pages.
 ;;
-;; The other X-bytes of $CA-$FF are cleared, so the other pointers address memory normally until set.
+;; The other X-bytes from <SXPAGE>+<ROW_A> to SXPAGE+$FF are cleared, so the other pointers address memory normally
+;; until set.
 ;; Out: ROW_A..BITORDER, SXPAGE+ROW_A..SXPAGE+$FF
 ;; Uses: A, X
 LOAD_ZPAGE:
@@ -932,7 +836,7 @@ SAVE_ZPAGE_1:
 ;; - The transfer mode is cut to 0-7, and gives <OPERATION> and <DRAWFLAGS>; BIC is AND with the color inverted.
 ;; - DRAWFLAGS bit 6 is set when the color operator table differs from the default.
 ;; - The character set gives <BM_ROWBYTES> and <CHARSIZE>, and <BITORDER>. The system character set ($0C00, X-byte
-;;   0) is always 7 by 8, from bit 0.
+;;   0) is always 7 by 8, from bit 0. Release 1.10 makes every set whose <FONTORDER> is 0 that size.
 ;; - A negative viewport edge becomes 0, an edge past the screen becomes the screen's, and a left edge right of the
 ;;   right one, or a bottom above the top, is swapped with it.
 ;; - When the graphics driver has the screen (<SCRNMODE> bit 6), the screen is turned on or off as SCRNMODE bit 7
@@ -1038,6 +942,7 @@ APPLY_STATE_9:
     cmp #$0C
     bne APPLY_STATE_10
     lda a:FONT+2
+    .if VERSION >= 130
     bne APPLY_STATE_10
     sta BITORDER                        ; the system set: from bit 0
     bne APPLY_STATE_11                  ; retrocore: ignore=never-taken -- never: A is 0, as the original has it
@@ -1049,6 +954,18 @@ APPLY_STATE_9:
 APPLY_STATE_10:
     lda a:FONTORDER
     sta BITORDER
+    .else
+    beq :+                              ; the system set: A is 0, from bit 0
+APPLY_STATE_10:
+    lda a:FONTORDER
+:
+    sta BITORDER
+    bne APPLY_STATE_11
+    ldx #$07
+    stx a:CHARWIDTH
+    inx
+    stx a:CHARHEIGHT
+    .endif
 APPLY_STATE_11:
     ldx a:CHARWIDTH                     ; the bytes in a row of a character
     beq APPLY_STATE_12

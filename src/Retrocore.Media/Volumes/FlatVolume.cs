@@ -35,6 +35,11 @@ internal sealed class FlatVolume : IMediaVolume
     /// <inheritdoc/>
     public VolumeSpace? Space { get; }
 
+    /// <summary>
+    ///  Gets what makes a path the one that the volume lists, from another way that its system takes it, or null.
+    /// </summary>
+    internal Func<string, string>? Listing { get; init; }
+
     /// <inheritdoc/>
     public IReadOnlyList<string> Problems => _problems;
 
@@ -67,17 +72,57 @@ internal sealed class FlatVolume : IMediaVolume
             : throw new FileNotFoundException($"{FileSystem} has no directories, so the volume has no '{directory}'.", directory);
     }
 
+    /// <summary>
+    ///  Finds a file's place in the list.
+    /// </summary>
+    /// <param name="path">
+    ///  Its path, in any case, or another way the system takes it, when no file has it as it is.
+    /// </param>
+    /// <returns>Its place, or -1 when the volume has no such file.</returns>
+    internal int Find(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        int index = _files.FindIndex(file => file.File.Path == path);
+        if (index < 0) { index = _files.FindIndex(file => MediaFileRules.Same(file.File.Path, path)); }
+        return index < 0 && Listed(path) is { } listed && listed != path ? Find(listed) : index;
+    }
+
+    /// <summary>
+    ///  Finds the place in the list of a file, other than one, that has a name in any case.
+    /// </summary>
+    /// <param name="path">The path the name makes.</param>
+    /// <param name="index">The place of the file to leave out.</param>
+    /// <returns>Its place, or -1 when no other file has the name.</returns>
+    internal int FindOther(string path, int index)
+    {
+        path = Listed(path);
+        for (int place = 0; place < _files.Count; place++)
+        {
+            if (place != index && MediaFileRules.Same(_files[place].File.Path, path)) { return place; }
+        }
+
+        return -1;
+    }
+
+    /// <inheritdoc/>
+    public string Listed(string path) => Listing?.Invoke(path) ?? path;
+
+    /// <summary>
+    ///  Finds the place in the list of a file that must be there.
+    /// </summary>
+    /// <param name="path">Its path, in any case when no file has it as it is.</param>
+    /// <returns>Its place.</returns>
+    /// <exception cref="FileNotFoundException">The volume has no such file.</exception>
+    internal int Require(string path) =>
+        Find(path) is >= 0 and int index ? index : throw new FileNotFoundException($"The volume has no file '{path}'.", path);
+
     /// <inheritdoc/>
     public byte[] Read(string path) => Export(path).Contents;
 
     /// <inheritdoc/>
     public HostFile Export(string path)
     {
-        ArgumentNullException.ThrowIfNull(path);
-        int index = _files.FindIndex(file => file.File.Path == path);
-        if (index < 0) { index = _files.FindIndex(file => MediaFileRules.Same(file.File.Path, path)); }
-        if (index < 0) { throw new FileNotFoundException($"The volume has no file '{path}'.", path); }
-        (MediaFile file, byte[]? contents, string hostName, string? inf) = _files[index];
+        (MediaFile file, byte[]? contents, string hostName, string? inf) = _files[Require(path)];
         return contents is null
             ? throw new InvalidDataException($"'{file.Path}' does not read. {file.Problem}")
             : new(HostFile.SafeName(hostName), (byte[])contents.Clone(), inf, file.Problem);

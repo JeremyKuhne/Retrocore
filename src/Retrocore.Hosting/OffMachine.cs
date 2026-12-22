@@ -708,6 +708,7 @@ internal static class OffMachine
             DebugMachines.Kaypro2 => KayproDebugTarget.Launch(args),
             DebugMachines.Trs80Model100 => Trs80Model100DebugTarget.Launch(args),
             DebugMachines.Lisa => LisaDebugTarget.Launch(args, writesMedia: false),
+            DebugMachines.Mac128K or DebugMachines.Mac512K => MacDebugTarget.Launch(args),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             DebugMachines.Alto => AltoDebugTarget.Launch(args),
@@ -716,10 +717,10 @@ internal static class OffMachine
         };
     }
 
-    // The rows as the machine will have them when it runs: the game port, or the Apple III's, the 64's or the
-    // ColecoVision's joysticks, read controllers then, unless the launch turns them off.
+    // The rows as the machine will have them when it runs: the game port, or the Apple III's, the 64's, the
+    // ColecoVision's or the TI-99/4A's joysticks, read controllers then, unless the launch turns them off.
     private static IEnumerable<HardwareRow> Off(IEnumerable<HardwareRow> rows, JsonObject configuration) =>
         rows.Select(row => row.Id is "gamePort" or "joysticks" && (configuration.Bool("controllers") ?? true)
-            ? row with { Value = "Controllers, read while it runs" }
+            ? row with { Value = AtariControllerInput.OffText(row.Value) ?? "Controllers, read while it runs" }
             : row);
 }

@@ -383,6 +383,50 @@ public sealed class DefaultLockTests
     }
 
     /// <summary>
+    ///  <c>retrocore media</c> keeps a changed image's new hash in its library's item, and does not change an image in a
+    ///  read-only library.
+    /// </summary>
+    /// <param name="readOnly">Whether the library is read-only.</param>
+    [TestMethod]
+    [DoNotParallelize]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void MediaCommandKeepsTheLibrarysRules(bool readOnly)
+    {
+        WithLibraries(
+            (_, archive) =>
+            {
+                // The image is a link out of the library, where the system lets one be made without asking.
+                string image = Path.Join(archive, "a.dsk");
+                byte[] before = MediaVolumeTests.Dos();
+                bool linked = !OperatingSystem.IsWindows();
+                string real = linked ? Path.Join(s_root, "real.dsk") : image;
+                File.WriteAllBytes(real, before);
+                if (linked) { File.CreateSymbolicLink(image, real); }
+                string library = Path.Join(archive, MediaLibrary.FileName);
+                File.WriteAllText(library, """{ "format": 1, "name": "Archive", "items": { "a.dsk": { "sha256": "old" } } }""");
+                using StringWriter output = new();
+                Retrocore.Debug.MediaCommand.Run(["rm", image, "MAZE"], output, output).Should().Be(readOnly ? 1 : 0, output.ToString());
+                byte[] after = File.ReadAllBytes(image);
+                after.AsSpan().SequenceEqual(before).Should().Be(readOnly);
+                string sha256 = readOnly ? "old" : Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(after));
+                File.ReadAllText(library).Should().Contain($"\"{sha256}\"");
+
+                // A link from outside to an image in the library.
+                if (!linked || readOnly) { return; }
+                File.Delete(image);
+                File.Move(real, image);
+                File.CreateSymbolicLink(real, image);
+                Retrocore.Debug.MediaCommand.Run(["rm", real, "A/B"], output, output).Should().Be(0, output.ToString());
+                sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(image)));
+                File.ReadAllText(library).Should().Contain($"\"{sha256}\"");
+                File.Delete(real);
+            },
+            readOnly,
+            nested: false);
+    }
+
+    /// <summary>
     ///  An image in libraries one inside another is in the innermost; a read-only library stays read-only inside a
     ///  writable one, even when it is not used because another has its name, and no save's hash is written into it;
     ///  a save's new hash goes to the item with the hash the image had when the image moved from the item's path, not to
@@ -456,6 +500,8 @@ public sealed class DefaultLockTests
                 Directory.CreateDirectory(Path.Join(software, "Games"));
                 File.Move(Sectors("lode.dsk"), Path.Join(software, "Games", "lode.dsk"));
                 File.Move(Sectors("gs.dsk"), Path.Join(software, "Games", "gs.dsk"));
+                File.Move(Sectors("sos.dsk"), Path.Join(software, "Games", "sos.dsk"));
+                File.Move(Sectors("plus.dsk"), Path.Join(software, "Games", "plus.dsk"));
                 File.Move(Sectors("tape.cas"), Path.Join(software, "tape.cas"));
                 File.Move(Sectors("odd.dsk"), Path.Join(software, "odd.dsk"));
                 File.Move(Sectors("dos.dsk"), Path.Join(masters, "dos.dsk"));
@@ -465,6 +511,8 @@ public sealed class DefaultLockTests
                       "items": {
                         "Games/lode.dsk": { "title": "Lode Runner", "tags": ["game"], "hardware": { "machines": ["apple2-iie"] } },
                         "Games/gs.dsk": { "hardware": { "machines": ["apple2-iigs"] } },
+                        "Games/sos.dsk": { "hardware": { "machines": ["apple3"] } },
+                        "Games/plus.dsk": { "hardware": { "machines": ["apple3-plus"] } },
                         "odd.dsk": { "hardware": "IIe" }
                       }
                     }
@@ -485,6 +533,17 @@ public sealed class DefaultLockTests
                     "Software:odd.dsk:odd",
                     "masters:dos.dsk:" + Path.GetFileNameWithoutExtension("dos.dsk"));
 
+                // The Apple III Plus runs the III's software, and not the other way around.
+                string?[] Offered(string machine) =>
+                [
+                    .. (MediaLibraries.Images(new JsonObject { ["machine"] = machine })["images"]?.AsArray() ?? [])
+                        .Select(image => image?["path"]?.GetValue<string>())
+                        .Where(path => path?.StartsWith("Games/", StringComparison.Ordinal) is true)
+                ];
+
+                Offered("apple3-plus").Should().BeEquivalentTo("Games/sos.dsk", "Games/plus.dsk");
+                Offered("apple3").Should().Equal("Games/sos.dsk");
+
                 JsonObject tapes = MediaLibraries.Images(new JsonObject
                 {
                     ["formats"] = new JsonArray(".cas"),
@@ -492,7 +551,7 @@ public sealed class DefaultLockTests
                 });
 
                 (tapes["images"]?.AsArray().Select(image => image?["path"]?.GetValue<string>())).Should().Equal("tape.cas");
-                (MediaLibraries.Images([])["images"]?.AsArray().Count).Should().Be(5);
+                (MediaLibraries.Images([])["images"]?.AsArray().Count).Should().Be(7);
 
                 // The data folder's own library, marked read-only, is listed so.
                 Locations marked = new();

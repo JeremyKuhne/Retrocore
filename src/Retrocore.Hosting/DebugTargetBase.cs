@@ -301,6 +301,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     /// <inheritdoc cref="IDisplay.HasBeam"/>
     public virtual bool HasBeam => false;
 
+    /// <inheritdoc cref="IDisplay.BeamLines"/>
+    public virtual int BeamLines => 0;
+
     /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public virtual ICharacterSet? CharacterSet => null;
 
@@ -329,6 +332,9 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
 
     /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     public virtual bool AddLoadedModules(DebugInfo debug) => false;
+
+    /// <inheritdoc cref="IProgramService.LoadPoints"/>
+    public virtual IReadOnlyList<uint> LoadPoints => [];
 
     /// <inheritdoc cref="IProgramLoader.CollapsesMacros"/>
     public virtual bool CollapsesMacros(AssemblyDialect? dialect) => dialect == AssemblyDialect.Macro10;

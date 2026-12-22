@@ -40,8 +40,8 @@ export function panelMatrixKey(input: unknown): PanelMatrixKey | undefined {
 export interface PanelJoystick { port: 1 | 2; up: boolean; down: boolean; left: boolean; right: boolean; fire: boolean; fire2?: true }
 
 /**
- * The 64's joystick in a message from the display panel, as the numeric keypad holds it while the Joystick button
- * names a port, or undefined for another message: a port, 1 or 2, and each switch, held when true.
+ * The 64's, the Atari's or the TI-99/4A's joystick in a message from the display panel, as the numeric keypad holds it
+ * while the Joystick button names a port, or undefined for another message: a port, 1 or 2, and each switch, held when true.
  */
 export function panelJoystick(input: unknown): PanelJoystick | undefined {
     if (typeof input !== "object" || input === null || !("joystick" in input)) return undefined;
@@ -51,6 +51,26 @@ export function panelJoystick(input: unknown): PanelJoystick | undefined {
     const joystick: PanelJoystick = { port: stick.port, up: held("up"), down: held("down"), left: held("left"), right: held("right"), fire: held("fire") };
     if (held("fire2")) joystick.fire2 = true;
     return joystick;
+}
+
+/** The Atari's light pen as the display panel's pointer holds it, for atari/pen. */
+export interface PanelPen { x?: number; y?: number; lifted?: true; pressed?: boolean }
+
+/**
+ * The Atari's light pen in a message from the display panel, or undefined for another message: where it touches the
+ * picture, each of x and y from 0 to 1, or that it is lifted, and its button when that changed.
+ */
+export function panelPen(input: unknown): PanelPen | undefined {
+    if (typeof input !== "object" || input === null || !("pen" in input)) return undefined;
+    const pen = input.pen;
+    if (typeof pen !== "object" || pen === null) return undefined;
+    const { x, y, lifted, pressed } = pen as Record<string, unknown>;
+    const fraction = (value: unknown): value is number => typeof value === "number" && value >= 0 && value <= 1;
+    const result: PanelPen = {};
+    if (lifted === true) result.lifted = true;
+    else if (fraction(x) && fraction(y)) Object.assign(result, { x, y });
+    if (typeof pressed === "boolean") result.pressed = pressed;
+    return Object.keys(result).length === 0 ? undefined : result;
 }
 
 /**
@@ -140,7 +160,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="27" title="Escape (Esc)">Esc</button>
 <button id="kaypro-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
-<span class="keys" data-machine="lisa">
+<span class="keys" data-machine="lisa mac128k mac512k">
 <button id="lisa-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="alto">
@@ -150,6 +170,14 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button id="coleco-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="ti99-4a">
+<button data-code="130" title="CLEAR, FCTN 4 (Esc)">Clear</button>
+<button data-code="135" title="ERASE, FCTN 3">Erase</button>
+<button data-code="129" title="AID, FCTN 7 (Tab)">Aid</button>
+<button data-code="134" title="REDO, FCTN 8">Redo</button>
+<button data-code="142" title="BEGIN, FCTN 5 (Home)">Begin</button>
+<button data-code="140" title="PROC'D, FCTN 6">Proc'd</button>
+<button data-code="143" title="BACK, FCTN 9">Back</button>
+<button id="ti99-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 <button id="ti99-reset" title="Power cycle (Ctrl+F12 or Ctrl+Break)">Power Cycle</button>
 </span>
 <span class="keys" data-machine="adam">
@@ -191,6 +219,9 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="242" title="Option">Option</button>
 <button data-code="243" title="Break (Pause)">Break</button>
 <button data-code="244" title="System Reset (warm reset; Ctrl+F12 for cold power cycle)">System Reset</button>
+<button id="atari-help" data-code="245" title="Help" hidden>Help</button>
+<span id="atari-functions" hidden><button data-code="246" title="F1 (cursor up)">F1</button><button data-code="247" title="F2 (cursor down)">F2</button><button data-code="248" title="F3 (cursor left)">F3</button><button data-code="249" title="F4 (cursor right)">F4</button></span>
+<button id="atari-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 </span>
 <span class="keys" data-machine="coco">
 <button data-code="1" title="Break (Esc)">Break</button>
@@ -257,7 +288,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 lisa colecovision adam ti99-4a">
+<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k colecovision adam ti99-4a">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -284,12 +315,13 @@ const api=acquireVsCodeApi();
 window.addEventListener('error',event=>api.postMessage({error:event.message}));
 const screen=document.getElementById('screen');
 let lastFrame;
+const isMac=name=>name==='mac128k'||name==='mac512k';
 // The IIe's 560 dots span its 280-dot-wide picture; the Model I's 384x192 and the Color Computer's picture, with its
 // border, fill a 4:3 screen. The PET's 320x200 dots are square, and the Atari's 376 dots by 240
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
-// are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092.
-const aspect={'lisa':'1440/1092','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
+// are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
+const aspect={'lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -616,8 +648,8 @@ overlay.addEventListener('change',()=>{
 });
 // The 64's frame's lines, as a frame gives them: 235, the 6567R8's, for a frame that gives none.
 const c64Lines=frame=>Number.isInteger(frame?.video?.height)&&frame.video.height>0?frame.video.height:235;
-// The 64's joystick on the numeric keypad, by key code, while the Joystick button names a port: the keys held now,
-// sent whole to retro/joystick at each change.
+// The 64's, the Atari's or the TI's joystick on the numeric keypad, by key code, while the Joystick button names a port:
+// the keys held now, sent whole to retro/joystick at each change.
 let joystickPort=0;
 const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['right'],Numpad7:['up','left'],Numpad9:['up','right'],
     Numpad1:['down','left'],Numpad3:['down','right'],Numpad0:['fire'],Numpad5:['fire'],NumpadEnter:['fire']};
@@ -626,7 +658,7 @@ const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['righ
 const colecoKeys={ArrowUp:['up'],ArrowDown:['down'],ArrowLeft:['left'],ArrowRight:['right'],Space:['fire'],KeyZ:['fire'],
     KeyX:['fire2']};
 const stickHeld=new Set();
-const stickKey=event=>machine()==='c64'?joystickPort!==0&&event.code in stickKeys
+const stickKey=event=>machine()==='c64'||machine()==='atari800'||machine()==='ti99-4a'?joystickPort!==0&&event.code in stickKeys
     :machine()==='colecovision'&&event.code in colecoKeys;
 function sendStick(){
     const coleco=machine()==='colecovision';
@@ -681,6 +713,9 @@ const keys={
     'kaypro2':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowUp:0xF1,ArrowDown:0xF2,ArrowLeft:0xF3,ArrowRight:0xF4},
     // The Lisa's keyboard has Return, Backspace and Tab, and no Escape or arrow keys.
     'lisa':{Enter:13,Backspace:8,Tab:9},
+    // The Macintosh's has the same ones; its Command is Ctrl, below.
+    'mac128k':{Enter:13,Backspace:8,Tab:9},
+    'mac512k':{Enter:13,Backspace:8,Tab:9},
     // The Alto types ASCII: Return, BS, TAB, ESC and DEL are keys of its own.
     'alto':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127},
     // The Adam's keys that type no character are 128 plus their place in its matrix, as MAME maps a PC's keys to
@@ -688,9 +723,10 @@ const keys={
     // LOCK; its smart keys, WILD CARD, UNDO and HOME are the buttons, as F1-F11 stay with VS Code.
     'adam':{Enter:13,Backspace:8,Tab:9,Escape:27,ArrowUp:192,ArrowRight:193,ArrowDown:194,ArrowLeft:195,Insert:189,Home:190,
         PageUp:191,Delete:197,End:198,PageDown:199,CapsLock:216},
-    // The TI-99/4A types Enter; its other keys are characters. FCTN's editing keys and the symbols the guide's scan
-    // doesn't show are not typed yet.
-    'ti99-4a':{Enter:13},
+    // The TI-99/4A's FCTN keys are 128 plus the BASIC keyboard's codes: Tab AID, the Editor's tab, Esc CLEAR, Delete
+    // DEL, Insert INS, Backspace the left arrow and Home BEGIN.
+    'ti99-4a':{Enter:13,Tab:129,Escape:130,Delete:131,Insert:132,Backspace:136,ArrowLeft:136,ArrowRight:137,ArrowDown:138,
+        ArrowUp:139,Home:142},
     // The Apple-1's back arrow is the underscore, which the Monitor takes as a backspace.
     'apple1':{Enter:13,Backspace:95,ArrowLeft:95,Escape:27},
     'coco':{Enter:13,Backspace:8,ArrowLeft:8,ArrowRight:9,ArrowUp:11,ArrowDown:10,Home:31,Escape:1},
@@ -721,6 +757,8 @@ const hints={
     'trs80-model2':'Esc: BREAK · Caps Lock: CAPS · Alt or the Repeat button: REPEAT · Ctrl+F12: Reset',
     'kaypro2':'Ctrl+Letter: control char · Esc: ESC · Ctrl+F12: Reset',
     'lisa':'Ctrl+F12: Reset',
+    'mac128k':'Ctrl+Letter: Command-Letter · Ctrl+F12: Reset',
+    'mac512k':'Ctrl+Letter: Command-Letter · Ctrl+F12: Reset',
     'alto':'Click the screen for the mouse: left, middle and right buttons are red, yellow and blue · Ctrl+F12: Boot',
     'trs80-model100':'Pause: PAUSE · Buttons: F1–F8, LABEL, PRINT, PASTE, BREAK, GRPH/CODE/NUM · Ctrl+F12: Reset',
     'apple3':'Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset',
@@ -733,9 +771,9 @@ const hints={
     'c64':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Numpad: joystick · Ctrl+F12: Reset',
     'c128':'Esc: RUN/STOP · Tab: TAB · Home: HOME · Backspace: DEL · Insert: INST · Buttons: ESC, ALT, HELP, 40/80 · Ctrl+F12: Reset',
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
-    'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Ctrl+F12: Power cycle',
+    'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Numpad: joystick · Ctrl+F12: Power cycle',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
-    'ti99-4a':'Letters, digits and symbols type; FCTN editing keys not yet · Ctrl+F12: Power cycle',
+    'ti99-4a':'Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard
@@ -751,10 +789,10 @@ const ctrl=document.getElementById('ctrl');
 // Atari's 376 dots by 240 lines to 752x480, a little wider than 4:3. The VIC-20's dots are three wide by two tall,
 // 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square (and the 128's VIC-IIe's): 768x470 on
 // NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. The Lisa's dots are 2 wide by
-// 3 tall, 1440x1092; the ColecoVision's 280x216 frame doubles to 560x432, a little narrower than 4:3. A panel smaller than that fits the picture
+// 3 tall, 1440x1092; the Macintosh's are square; the ColecoVision's 280x216 frame doubles to 560x432, a little narrower than 4:3. A panel smaller than that fits the picture
 // instead. Sizes are in CSS pixels for
 // the display's scaling, ratio physical pixels to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'alto':[606,808],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'alto':[606,808],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
@@ -800,6 +838,10 @@ function showKeys(){
     stickHeld.clear();
     if(machine()!=='trs80-model2'){model2Held.clear();unlatchModel2Repeat();}
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
+    // Only the XL and XE have a HELP key, and only the 1200XL F1 to F4.
+    const xl=machine()==='atari800'&&/X[LE]$/.test(lastFrame?.model??'');
+    document.getElementById('atari-help').hidden=!xl;
+    document.getElementById('atari-functions').hidden=!(xl&&lastFrame.model==='Atari 1200XL');
     const hint=board()?boardHint:(hints[machine()]??'');
     document.getElementById('hint').textContent=hint+' · Right-click or Shift+Insert: Paste · F1–F11 and Ctrl+Shift+P stay with VS Code';
     // The Apple keys' buttons name what they are on this model: the Apple III's second is Solid Apple, and its
@@ -812,7 +854,8 @@ function showKeys(){
         :machine()==='apple2'?'Audio output (speaker, plus Mockingboard when in slot 4)'
         :machine()==='pet'?'Audio output (user port speaker)'
         :machine()==='c64'||machine()==='c128'?'Audio output (SID sound)'
-        :machine()==='lisa'?'Audio output (speaker)'
+        :machine()==='kaypro2'?'Audio output (keyboard speaker)'
+        :machine()==='lisa'||isMac(machine())?'Audio output (speaker)'
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
         :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
@@ -884,6 +927,11 @@ screen.addEventListener('keydown',event=>{
     // CONTROL with @, a letter or [ \\ ] ^ _ is that character less 64.
     if(event.ctrlKey&&!event.altKey&&event.key.length===1){
         const upper=event.key.toUpperCase().charCodeAt(0);
+        // The Macintosh has a Command key and no Control: Command with a letter is $80 and the letter's place.
+        if(isMac(machine())){
+            if(upper>=65&&upper<=90){api.postMessage({code:128+(upper&31)});event.preventDefault();}
+            return;
+        }
         if(upper>=64&&upper<=95){api.postMessage({code:upper&31});event.preventDefault();}
         return;
     }
@@ -925,15 +973,18 @@ model2RepeatButton.addEventListener('click',()=>{
     if(![...model2Held].some(held=>model2Keys[held]==='REPEAT'))holdModel2('REPEAT',model2Repeat);
     screen.focus();
 });
-// The 64's joystick button: off, then control port 2, then port 1. Changing port lets go of the old one's switches.
-document.getElementById('joystick').addEventListener('click',()=>{
+// The 64's, the Atari's and the TI's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the Atari
+// and the TI, then the other. Changing port lets go of the old one's switches.
+const joystickButtons=[['joystick',2],['atari-joystick',1],['ti99-joystick',1]].map(([id,first])=>({button:document.getElementById(id),first}));
+for(const {button,first} of joystickButtons)button.addEventListener('click',()=>{
     const old=joystickPort;
     stickHeld.clear();
     if(old!==0)api.postMessage({joystick:{port:old}});
-    joystickPort=old===0?2:old===2?1:0;
-    const button=document.getElementById('joystick');
-    button.textContent='Joystick: '+(joystickPort===0?'off':'port '+joystickPort);
-    button.setAttribute('aria-pressed',String(joystickPort!==0));
+    joystickPort=old===0?first:old===first?3-first:0;
+    for(const {button:each} of joystickButtons){
+        each.textContent='Joystick: '+(joystickPort===0?'off':'port '+joystickPort);
+        each.setAttribute('aria-pressed',String(joystickPort!==0));
+    }
     screen.focus();
 });
 for(const button of document.querySelectorAll('[data-button]')){
@@ -965,17 +1016,18 @@ for(const id of ['restart','startMachine','close']){
     document.getElementById(id).addEventListener('click',()=>api.postMessage({command:id}));
 }
 document.getElementById('basic').addEventListener('click',()=>api.postMessage({command:'basic'}));
-// The mouse card, or the Lisa's mouse: a click on the screen locks the pointer to it, so the mouse moves the
+// The mouse card, or the Lisa's or the Macintosh's mouse: a click on the screen locks the pointer to it, so the mouse moves the
 // machine's mouse and its left button is the machine's; Escape lets go. Movement goes at most once a frame, in the
 // card's picture's 280 by 192 dots, or in the Lisa's mouse's steps, each about one and a half of its 720 dots
-// across and one of its 364 lines down, as the Office System moves its pointer, or in the Alto's display's points,
-// whose three buttons are the left, middle and right.
+// across and one of its 364 lines down, as the Office System moves its pointer, or in the Macintosh's or the Alto's display's points,
+// the Alto's three buttons being the left, middle and right.
 let mouseX=0,mouseY=0,mouseQueued=false;
 // A machine that has ended keeps its last frame, but no longer its mouse.
 const lisaMouse=()=>off.hidden&&lastFrame?.machine==='lisa';
 // The Alto's mouse has three buttons: the left, middle and right are its red, yellow and blue.
 const altoMouse=()=>off.hidden&&lastFrame?.machine==='alto';
-const mouseCard=()=>lisaMouse()||altoMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
+const macMouse=()=>off.hidden&&isMac(lastFrame?.machine);
+const mouseCard=()=>lisaMouse()||macMouse()||altoMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
 const mouseLocked=()=>document.pointerLockElement===screen;
 function sendMouse(){
     mouseQueued=false;
@@ -997,15 +1049,49 @@ screen.addEventListener('mouseup',event=>{
 screen.addEventListener('contextmenu',event=>{if(mouseLocked()&&altoMouse())event.preventDefault();});
 screen.addEventListener('mousemove',event=>{
     if(!mouseLocked()||!mouseCard()||!screen.clientWidth||!screen.clientHeight)return;
-    const lisa=lisaMouse(),alto=altoMouse();
-    mouseX+=event.movementX*(alto?606:lisa?480:280)/screen.clientWidth;
-    mouseY+=event.movementY*(alto?808:lisa?364:192)/screen.clientHeight;
+    const lisa=lisaMouse(),mac=macMouse(),alto=altoMouse();
+    mouseX+=event.movementX*(alto?606:mac?512:lisa?480:280)/screen.clientWidth;
+    mouseY+=event.movementY*(alto?808:mac?342:lisa?364:192)/screen.clientHeight;
     if(!mouseQueued){mouseQueued=true;requestAnimationFrame(sendMouse);}
 });
 document.addEventListener('pointerlockchange',()=>{
     if(!mouseLocked()&&altoMouse())for(const button of [0,1,2])api.postMessage({mouse:{pressed:false,button}});
     else if(!mouseLocked()&&mouseCard())api.postMessage({mouse:{pressed:false}});
     showMouse();
+});
+// The Atari's light pen, when the launch puts one in port 1: the pointer is where it touches the picture and its left
+// button is the pen's, at most once a frame, and off the picture the pen is lifted.
+const lightPen=()=>off.hidden&&lastFrame?.machine==='atari800'&&lastFrame?.lightPen===true;
+let penAt,penQueued=false,penPressed=false;
+function sendPen(){
+    penQueued=false;
+    if(penAt!==undefined&&lightPen())api.postMessage({pen:penAt});
+}
+function penPlace(event){
+    const box=screen.getBoundingClientRect();
+    if(!box.width||!box.height)return undefined;
+    const x=(event.clientX-box.left)/box.width,y=(event.clientY-box.top)/box.height;
+    return x>=0&&x<=1&&y>=0&&y<=1?{x,y}:undefined;
+}
+screen.addEventListener('mousedown',event=>{
+    if(!lightPen()||event.button!==0)return;
+    penPressed=true;
+    api.postMessage({pen:{...penPlace(event),pressed:true}});
+});
+// Anywhere, as the pointer can leave the screen with the button down.
+window.addEventListener('mouseup',event=>{
+    if(!penPressed||event.button!==0)return;
+    penPressed=false;
+    api.postMessage({pen:{pressed:false}});
+});
+screen.addEventListener('mousemove',event=>{
+    if(!lightPen())return;
+    penAt=penPlace(event);
+    if(!penQueued){penQueued=true;requestAnimationFrame(sendPen);}
+});
+screen.addEventListener('mouseleave',()=>{
+    penAt=undefined;
+    if(lightPen())api.postMessage({pen:{lifted:true}});
 });
 // Whether the mouse card has the pointer, and how to give it or take it back: a strip under the screen, and the
 // screen's border, which lights while the pointer is captured.
@@ -1023,10 +1109,10 @@ function showMouse(){
     state.classList.toggle('captured',captured);
     document.getElementById('bezel').classList.toggle('captured',captured);
     if(!card)return;
-    const owner=lisaMouse()?'the Lisa':altoMouse()?'the Alto':'the mouse card in slot '+lastFrame.mouse;
+    const owner=lisaMouse()?'the Lisa':macMouse()?'the Macintosh':altoMouse()?'the Alto':'the mouse card in slot '+lastFrame.mouse;
     const text=captured
         ?'Mouse captured by '+owner+' · press Esc to release it'
-        :(lisaMouse()?'Lisa mouse':altoMouse()?'Alto mouse':'Mouse card in slot '+lastFrame.mouse)
+        :(lisaMouse()?'Lisa mouse':macMouse()?'Macintosh mouse':altoMouse()?'Alto mouse':'Mouse card in slot '+lastFrame.mouse)
             +' · click the screen to capture the mouse';
     if(state.textContent!==text)state.textContent=text;
 }

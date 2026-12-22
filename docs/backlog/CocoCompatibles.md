@@ -1,10 +1,9 @@
 # Backlog: the Dragon and other Color Computer compatibles
 
-Status: **phase 1 built, 2026-12-22.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
+Status: **phases 1 and 2 built, 2026-12-22.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
 2026-12-22 to build it; the decisions below go ahead as written unless he changes them. The board is
-[`CocoBoard`](../../src/Retrocore.Machines.Coco/CocoBoard.cs), with the Dragon 32's beside the Color Computer's, so that
-its settings have a second machine to prove them. In the tests the Dragon 32 signs on and runs a program with
-MAME's screens, prints, and saves and loads a tape; nothing launches it yet.
+[`CocoBoard`](../../src/Retrocore.Machines.Coco/CocoBoard.cs), and the [Dragon 32](../Dragon.md) launches, loads tapes
+and cartridges, and prints. Phase 3, the Dragon 64, is next.
 
 Motorola published a reference design for the MC6809E, MC6883 SAM, MC6847 VDG and two MC6821 PIAs. Tandy's Color
 Computer follows it, and so do the Welsh Dragon 32 and 64 and a group of Brazilian and Mexican machines. Retrocore's
@@ -145,7 +144,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | --- | --- | --- |
 | 0. Documents | Answer the [questions](#questions-for-phase-0). The documents and ROM sets in hand are already in the plans repository. | Each question has a cited answer, or is Jeremy's to decide |
 | 1. The board | Built: `CocoBoard`, with the clock, field, keyboard rows, printer or serial port and RAM strap, and the Dragon 32's. | Done: the CoCo tests pass, one of them with the Dragon ROM added to its list of memory areas, and the CoCo 2 and 3 run at their speed before it (29.4 against 29.2 ns a cycle, and 41.1 against 40.8, the best of 80 runs of 2 million cycles each, within the runs' noise) |
-| 2. Dragon 32 | The launch's default model until phase 3; ROM loading; tapes and cartridges (`.dgn`); the `dragon` launch, debugger, extension and Desktop entries, with the Dragon's key map | Its ROM boots and types the same screens as MAME; a tape and a cartridge from the TOSEC set run; `LLIST` prints |
+| 2. Dragon 32 | Built: the `dragon` launch, whose default model it is until phase 3; ROM loading; tapes, with cut leaders made whole, and cartridges (`.dgn`); the debugger, extension and Desktop entries | Done: its ROM boots and types the same screens as MAME; TOSEC's Chuckie Egg and Donkey King load from tape and start, and two cartridges start; `LLIST` prints |
 | 3. Dragon 64, Tano, 200 | The ACIA, the second ROM and 64K mode; the Tano's NTSC board | `EXEC 48000` reaches 64K mode and survives a reset; serial `LLIST` and `DLOAD` work |
 | 4. DragonDOS | The cartridge and its WD2797, with the side select and `L` flag; `.vdk` as a codec that keeps its header; SuperDOS E6 on the same cartridge, then E7T on a board with Tandy's decode | `DIR`, `SAVE`, `LOAD` and `DSKINIT` match MAME's disk images byte for byte; changed disks save |
 | 5. BASIC | `DragonBasicDialect`, tokenizing as the ROM does; the BASIC thread, breakpoints and variables | Typed lines are stored as the library tokenizes them, and a program steps |

@@ -250,7 +250,7 @@ internal sealed class CocoCartridgeSlot : ICartridgeSlot<CocoCartridge>
                 Name = _slot == 0 ? "Cartridge" : $"Multi-Pak slot {_slot}",
                 Description = hardware ? Hardware(pak) : "ROM pack at $C000-$FEFF; reset to start a selected change.",
                 Controller = _slot == 0 ? "Cartridge port" : $"Multi-Pak Interface, slot {_slot}",
-                Formats = hardware ? [] : ["ccc", "rom"]
+                Formats = hardware ? [] : _bus.Printer is null ? ["ccc", "rom"] : ["dgn", "rom"]
             },
             capabilities,
             initial,

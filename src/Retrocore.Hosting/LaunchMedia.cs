@@ -38,7 +38,7 @@ internal static class LaunchMedia
     /// <param name="saved">The saved machine, or null; a node that is not one gives nothing.</param>
     /// <returns>
     ///  The configuration, or a copy with saved Lisa drives, as many <c>hardDisks</c> as a Macintosh Plus or SE had,
-    ///  CoCo and Coleco cartridges, or the saved slot 7 block image in place of the launch's own, so a superseded
+    ///  CoCo, Dragon and Coleco cartridges, or the saved slot 7 block image in place of the launch's own, so a superseded
     ///  launch image need not be read. Cartridge slots are ROM-only; split-file launches stay their own.
     /// </returns>
     internal static JsonObject WithSaved(JsonObject configuration, JsonNode? saved)
@@ -133,7 +133,8 @@ internal static class LaunchMedia
     private static JsonObject Cartridges(JsonObject configuration, JsonObject media)
     {
         string? machine = Text(configuration, "machine");
-        if (machine is not ("coco" or "colecovision")) { return configuration; }
+        bool ports = machine is "coco" or "dragon";
+        if (!ports && machine != "colecovision") { return configuration; }
         JsonObject moved = (JsonObject)configuration.DeepClone();
         bool changed = false;
         if (machine == "coco" && configuration["multiPak"] is JsonObject layout && layout["slots"] is JsonArray slots)
@@ -198,11 +199,11 @@ internal static class LaunchMedia
                 };
             }
         }
-        else if (machine == "coco" && configuration["multiPak"] is null
+        else if (ports && configuration["multiPak"] is null
             || machine == "colecovision" && configuration["cartridge"] is not JsonArray { Count: > 1 })
         {
             if (media.ContainsKey(CartridgeSlotIds.Cartridge)
-                && (machine != "coco"
+                && (!ports
                     || configuration["cartridge"] is not null
                     || (!DiskController(configuration) && configuration.Bool("rs232Pak") != true))
                 && Cartridge(media[CartridgeSlotIds.Cartridge], out JsonNode? value))
@@ -211,7 +212,7 @@ internal static class LaunchMedia
                 else if (value is JsonObject pack)
                 {
                     moved["cartridge"] = pack["path"]?.DeepClone();
-                    if (machine == "coco" && pack["autostart"] is { } autostart)
+                    if (ports && pack["autostart"] is { } autostart)
                     {
                         moved["autostart"] = autostart.DeepClone();
                     }

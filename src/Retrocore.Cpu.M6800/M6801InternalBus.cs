@@ -9,7 +9,7 @@ namespace Retrocore.Cpu.M6800;
 /// </summary>
 /// <typeparam name="TBus">The external bus.</typeparam>
 /// <typeparam name="TPins">What the ports' pins connect to.</typeparam>
-public readonly struct M6801InternalBus<TBus, TPins> : IBus<ushort, byte>
+public readonly struct M6801InternalBus<TBus, TPins> : IBus<ushort, byte>, IFetchCheckBus
     where TBus : IBus<ushort, byte>
     where TPins : IM6801Pins
 {
@@ -26,4 +26,7 @@ public readonly struct M6801InternalBus<TBus, TPins> : IBus<ushort, byte>
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value) => _owner.Write(address, value);
+
+    /// <inheritdoc/>
+    bool IFetchCheckBus.CanFetch(ushort address) => _owner.CanFetch(address);
 }

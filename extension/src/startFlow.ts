@@ -89,6 +89,7 @@ export function runChoices(machine: Machine): RunChoice[] {
                 detail = "Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only";
                 break;
             case "coco":
+            case "dragon":
                 detail = "Plugs it into the cartridge port at launch; a ROM pack can start itself";
                 break;
             case "colecovision":

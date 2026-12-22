@@ -12,6 +12,11 @@
 # SUBD, and changes 75 of the MC6800's 197 cycle counts; CPX sets carry. Reference: Motorola MC6801 Reference
 # Manual, second edition (1983), Figure 4-2, Table 4-1 and Appendix F; the cycles were also compared with MAME's
 # m6801 cycles_6803 table.
+#
+# The HD6301 set is the HD6301V1's (also the HD6303R's): the MC6801's with AIM, OIM, EIM and TIM, which work on a byte
+# of memory with an immediate value, XGDX and SLP. Reference: Hitachi HD6301/HD6303 Series Handbook (1989), the
+# HD6301V1's Tables 3-2-1 to 3-2-4 and 3-3-1. Those counts leave out an instruction's own opcode fetch and include
+# the next one's, which overlaps it.
 
 [isa]
 endian big
@@ -34,12 +39,12 @@ flow jump BRA JMP
 flow indirect-jump JMP:Indexed
 flow call BSR JSR
 flow return RTS RTI
-flow wait WAI
+flow wait WAI SLP
 flow break SWI
 access write STAA STAB STS STX STD
-access read-write NEG COM LSR ROR ASR ASL ROL DEC INC CLR
+access read-write NEG COM LSR ROR ASR ASL ROL DEC INC CLR AIM OIM EIM
 
-effects :Indexed reads X
+effects :Indexed :ImmediateIndexed reads X
 effects ADDA reads A writes A half-carry negative zero overflow carry
 effects ADDB reads B writes B half-carry negative zero overflow carry
 effects ADCA reads A carry writes A half-carry negative zero overflow carry
@@ -58,6 +63,10 @@ effects LDAA writes A negative zero overflow=0
 effects LDAB writes B negative zero overflow=0
 effects CPX reads X writes negative zero overflow
 effects in M6801 CPX reads X writes negative zero overflow carry
+effects in HD6301 CPX reads X writes negative zero overflow carry
+effects AIM OIM EIM TIM writes negative zero overflow=0
+effects XGDX reads A B X writes A B X
+effects SLP none
 effects ADDD SUBD reads A B writes A B negative zero overflow carry
 effects LDD writes A B negative zero overflow=0
 effects STD reads A B writes negative zero overflow=0
@@ -146,6 +155,9 @@ effects BRA BRN JMP NOP none
 
 [forms]
 Implied     ""
+# Before the immediates, whose pattern would take the whole operand.
+ImmediateIndexed "#{},{},X" fields=byte,byte memory indexed register-relative
+ImmediateDirect "#{},{}" fields=byte,byte memory
 Immediate8  "#{}"   fields=byte
 Immediate16 "#{}"   fields=word
 Relative8   "{}"    fields=rel8 exclusive
@@ -561,6 +573,238 @@ F0 SUBB Extended t=4
 F1 CMPB Extended t=4
 F2 SBCB Extended t=4
 F3 ADDD Extended t=6
+F4 ANDB Extended t=4
+F5 BITB Extended t=4
+F6 LDAB Extended t=4
+F7 STAB Extended t=4
+F8 EORB Extended t=4
+F9 ADCB Extended t=4
+FA ORAB Extended t=4
+FB ADDB Extended t=4
+FC LDD Extended t=5
+FD STD Extended t=5
+FE LDX Extended t=5
+FF STX Extended t=5
+
+[HD6301]
+01 NOP Implied t=1
+04 LSRD Implied t=1
+05 ASLD Implied t=1
+06 TAP Implied t=1
+07 TPA Implied t=1
+08 INX Implied t=1
+09 DEX Implied t=1
+0A CLV Implied t=1
+0B SEV Implied t=1
+0C CLC Implied t=1
+0D SEC Implied t=1
+0E CLI Implied t=1
+0F SEI Implied t=1
+10 SBA Implied t=1
+11 CBA Implied t=1
+16 TAB Implied t=1
+17 TBA Implied t=1
+18 XGDX Implied t=2
+19 DAA Implied t=2
+1A SLP Implied t=4
+1B ABA Implied t=1
+20 BRA Relative8 t=3
+21 BRN Relative8 t=3
+22 BHI Relative8 t=3
+23 BLS Relative8 t=3
+24 BCC Relative8 t=3
+25 BCS Relative8 t=3
+26 BNE Relative8 t=3
+27 BEQ Relative8 t=3
+28 BVC Relative8 t=3
+29 BVS Relative8 t=3
+2A BPL Relative8 t=3
+2B BMI Relative8 t=3
+2C BGE Relative8 t=3
+2D BLT Relative8 t=3
+2E BGT Relative8 t=3
+2F BLE Relative8 t=3
+30 TSX Implied t=1
+31 INS Implied t=1
+32 PULA Implied t=3
+33 PULB Implied t=3
+34 DES Implied t=1
+35 TXS Implied t=1
+36 PSHA Implied t=4
+37 PSHB Implied t=4
+38 PULX Implied t=4
+39 RTS Implied t=5
+3A ABX Implied t=1
+3B RTI Implied t=10
+3C PSHX Implied t=5
+3D MUL Implied t=7
+3E WAI Implied t=9
+3F SWI Implied t=12
+40 NEGA Implied t=1
+43 COMA Implied t=1
+44 LSRA Implied t=1
+46 RORA Implied t=1
+47 ASRA Implied t=1
+48 ASLA Implied t=1
+49 ROLA Implied t=1
+4A DECA Implied t=1
+4C INCA Implied t=1
+4D TSTA Implied t=1
+4F CLRA Implied t=1
+50 NEGB Implied t=1
+53 COMB Implied t=1
+54 LSRB Implied t=1
+56 RORB Implied t=1
+57 ASRB Implied t=1
+58 ASLB Implied t=1
+59 ROLB Implied t=1
+5A DECB Implied t=1
+5C INCB Implied t=1
+5D TSTB Implied t=1
+5F CLRB Implied t=1
+60 NEG Indexed t=6
+61 AIM ImmediateIndexed t=7
+62 OIM ImmediateIndexed t=7
+63 COM Indexed t=6
+64 LSR Indexed t=6
+65 EIM ImmediateIndexed t=7
+66 ROR Indexed t=6
+67 ASR Indexed t=6
+68 ASL Indexed t=6
+69 ROL Indexed t=6
+6A DEC Indexed t=6
+6B TIM ImmediateIndexed t=5
+6C INC Indexed t=6
+6D TST Indexed t=4
+6E JMP Indexed t=3
+6F CLR Indexed t=5
+70 NEG Extended t=6
+71 AIM ImmediateDirect t=6
+72 OIM ImmediateDirect t=6
+73 COM Extended t=6
+74 LSR Extended t=6
+75 EIM ImmediateDirect t=6
+76 ROR Extended t=6
+77 ASR Extended t=6
+78 ASL Extended t=6
+79 ROL Extended t=6
+7A DEC Extended t=6
+7B TIM ImmediateDirect t=4
+7C INC Extended t=6
+7D TST Extended t=4
+7E JMP Extended t=3
+7F CLR Extended t=5
+80 SUBA Immediate8 t=2
+81 CMPA Immediate8 t=2
+82 SBCA Immediate8 t=2
+83 SUBD Immediate16 t=3
+84 ANDA Immediate8 t=2
+85 BITA Immediate8 t=2
+86 LDAA Immediate8 t=2
+88 EORA Immediate8 t=2
+89 ADCA Immediate8 t=2
+8A ORAA Immediate8 t=2
+8B ADDA Immediate8 t=2
+8C CPX Immediate16 t=3
+8D BSR Relative8 t=5
+8E LDS Immediate16 t=3
+90 SUBA Direct t=3
+91 CMPA Direct t=3
+92 SBCA Direct t=3
+93 SUBD Direct t=4
+94 ANDA Direct t=3
+95 BITA Direct t=3
+96 LDAA Direct t=3
+97 STAA Direct t=3
+98 EORA Direct t=3
+99 ADCA Direct t=3
+9A ORAA Direct t=3
+9B ADDA Direct t=3
+9C CPX Direct t=4
+9D JSR Direct t=5
+9E LDS Direct t=4
+9F STS Direct t=4
+A0 SUBA Indexed t=4
+A1 CMPA Indexed t=4
+A2 SBCA Indexed t=4
+A3 SUBD Indexed t=5
+A4 ANDA Indexed t=4
+A5 BITA Indexed t=4
+A6 LDAA Indexed t=4
+A7 STAA Indexed t=4
+A8 EORA Indexed t=4
+A9 ADCA Indexed t=4
+AA ORAA Indexed t=4
+AB ADDA Indexed t=4
+AC CPX Indexed t=5
+AD JSR Indexed t=5
+AE LDS Indexed t=5
+AF STS Indexed t=5
+B0 SUBA Extended t=4
+B1 CMPA Extended t=4
+B2 SBCA Extended t=4
+B3 SUBD Extended t=5
+B4 ANDA Extended t=4
+B5 BITA Extended t=4
+B6 LDAA Extended t=4
+B7 STAA Extended t=4
+B8 EORA Extended t=4
+B9 ADCA Extended t=4
+BA ORAA Extended t=4
+BB ADDA Extended t=4
+BC CPX Extended t=5
+BD JSR Extended t=6
+BE LDS Extended t=5
+BF STS Extended t=5
+C0 SUBB Immediate8 t=2
+C1 CMPB Immediate8 t=2
+C2 SBCB Immediate8 t=2
+C3 ADDD Immediate16 t=3
+C4 ANDB Immediate8 t=2
+C5 BITB Immediate8 t=2
+C6 LDAB Immediate8 t=2
+C8 EORB Immediate8 t=2
+C9 ADCB Immediate8 t=2
+CA ORAB Immediate8 t=2
+CB ADDB Immediate8 t=2
+CC LDD Immediate16 t=3
+CE LDX Immediate16 t=3
+D0 SUBB Direct t=3
+D1 CMPB Direct t=3
+D2 SBCB Direct t=3
+D3 ADDD Direct t=4
+D4 ANDB Direct t=3
+D5 BITB Direct t=3
+D6 LDAB Direct t=3
+D7 STAB Direct t=3
+D8 EORB Direct t=3
+D9 ADCB Direct t=3
+DA ORAB Direct t=3
+DB ADDB Direct t=3
+DC LDD Direct t=4
+DD STD Direct t=4
+DE LDX Direct t=4
+DF STX Direct t=4
+E0 SUBB Indexed t=4
+E1 CMPB Indexed t=4
+E2 SBCB Indexed t=4
+E3 ADDD Indexed t=5
+E4 ANDB Indexed t=4
+E5 BITB Indexed t=4
+E6 LDAB Indexed t=4
+E7 STAB Indexed t=4
+E8 EORB Indexed t=4
+E9 ADCB Indexed t=4
+EA ORAB Indexed t=4
+EB ADDB Indexed t=4
+EC LDD Indexed t=5
+ED STD Indexed t=5
+EE LDX Indexed t=5
+EF STX Indexed t=5
+F0 SUBB Extended t=4
+F1 CMPB Extended t=4
+F2 SBCB Extended t=4
+F3 ADDD Extended t=5
 F4 ANDB Extended t=4
 F5 BITB Extended t=4
 F6 LDAB Extended t=4

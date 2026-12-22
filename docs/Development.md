@@ -183,7 +183,7 @@ to hot code (Windows, .NET 11, PowerShell 7.6 or later, Git, and `dotnet-trace` 
 The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for the IIe's
 math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
 ([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
-adds the other machines but the CoCo 3, TI-99/4A and Macintosh idling at their prompts, runs the JIT application with
+adds the other machines but the CoCo 3, TI-99/4A, Macintosh and Dragon idling at their prompts, runs the JIT application with
 instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the 1541 use the ROM
 dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step needs PowerShell
 7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one custom disk, or any
@@ -219,6 +219,7 @@ Code, and normal terminals.
 | `RETROCORE_TRS80_DOS` | A NEWDOS/80 JV1 disk image for `tools\Test-Trs80Dap.mjs` (default `<cache>\trs80-disks\NEWDOS_80sssd_jv1.DSK`). |
 | `RETROCORE_TRS80M100_ROMS` | Model 100 and Tandy 102 ROMs (`m100rom.m12` and `m102rom.m12`, or `m100.bin` and `t102.bin`; default `<cache>\trs80m100-roms`, where the debug host also looks); optional, as the ROM is built from the SDK's source without them (`roms` chooses); the ROM's source tests need them only to name a first difference. |
 | `RETROCORE_COCO_ROMS` | Color Computer ROM dumps under MAME's names (default `<cache>\coco-roms\extract`, where the debug host also looks); optional for debugging, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
+| `RETROCORE_DRAGON_ROMS` | MAME's `dragon32` set (`d32.rom`) unzipped, in the folder or its `dragon32` (default `<cache>\dragon-roms\extract`, where the debug host also looks). The Dragon 32 needs it, as the SDK has no source for its ROM yet. |
 | `RETROCORE_BBC_ROMS` | BBC Micro ROM dumps: MAME's `bbcb` set unzipped (default `<cache>\bbc-roms\extract\bbcb` for tests; the debug host looks in `<cache>\bbc-roms\extract` and its `bbcb`, `bbc_acorn8271` and `saa5050` folders); optional for the BBC Micro, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`, where the debug host also looks); optional for PET machines themselves, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 4040 and 2040 drives use `c4040` and `c2040`. |
 | `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`, where the debug host also looks); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 1541 and 1540 drives use `c1541` and `c1540`. |
@@ -340,7 +341,7 @@ or `dumps`. The dumps come from:
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;
 3. else the SDK's build is used, which `dumps` refuses. The TI-99/4A's launch doesn't use the SDK's
-   build of the console yet, and the Macintosh and the Apple IIgs have no source, so these machines
+   build of the console yet, and the Macintosh, the Apple IIgs and the Dragon have no source, so these machines
    need their dumps.
 
 Under `auto`, a chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's build. A
@@ -377,7 +378,7 @@ The VICE C64 files are optional even though the checked-in C64 T64 test runs wit
 | [`Retrocore.Cpu.Cop400`](../src/Retrocore.Cpu.Cop400) | National Semiconductor's COP421 4-bit microcontroller ([`Cop421Processor`](../src/Retrocore.Cpu.Cop400/Cop421Processor.cs)), one instruction cycle per step, following MAME's core; the Lisa's keyboard, mouse and clock chip runs its 341-0064A firmware on it, which the SDK's `CopRom.asm` builds. |
 | [`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080) | State-exact Intel 8080 and 8085, with the 8085's interrupts, `RIM`/`SIM`, and undocumented instructions and flags ([guide](I8080.md), [instruction set](../src/Retrocore.Cpu.I8080/I8080Isa.txt)). |
 | [`Retrocore.Cpu.M6502`](../src/Retrocore.Cpu.M6502) | Cycle-exact 6502 family: NMOS 6502, WDC 65C02, and Rockwell 65C02 ([opcode tables](../src/Retrocore.Cpu.M6502/OpcodeTables.txt)). |
-| [`Retrocore.Cpu.M6800`](../src/Retrocore.Cpu.M6800) | Caller-clocked Motorola MC6800 with documented instructions, interrupts, and `WAI` ([instruction set](../src/Retrocore.Cpu.M6800/M6800Isa.txt)). Instruction cycle counts and representative bus accesses are checked against Motorola's tables, but bus timing has not been verified against hardware traces. The Model 400's 6800 build uses it. |
+| [`Retrocore.Cpu.M6800`](../src/Retrocore.Cpu.M6800) | Caller-clocked Motorola MC6800 with documented instructions, interrupts, and `WAI`, with the MC6801 and Hitachi's HD6301V1 as variants, each a processor and a single-chip microcomputer ([instruction set](../src/Retrocore.Cpu.M6800/M6800Isa.txt)). Instruction cycle counts and representative bus accesses are checked against Motorola's tables, but bus timing has not been verified against hardware traces. The Model 400's 6800 build uses it. |
 | [`Retrocore.Cpu.M6809`](../src/Retrocore.Cpu.M6809) | Cycle-exact Motorola MC6809 with indexed postbytes, interrupts, and `SYNC`/`CWAI`, and the Hitachi HD6309 as a variant (instruction sets: [MC6809](../src/Retrocore.Cpu.M6809/M6809Isa.txt), [HD6309](../src/Retrocore.Cpu.M6809/HD6309Isa.txt)). |
 | [`Retrocore.Cpu.M68000`](../src/Retrocore.Cpu.M68000) | The Motorola MC68000: its bus sideband ([`M68000BusAccess`](../src/Retrocore.Cpu.M68000/M68000BusAccess.cs)), instruction-set description ([`M68000Isa.txt`](../src/Retrocore.Cpu.M68000/M68000Isa.txt)), which the disassembler formats and the native assembler assembles in bracket syntax, and a cycle-exact core ([`M68000Processor`](../src/Retrocore.Cpu.M68000/M68000Processor.cs)) that runs the whole instruction set with its exceptions, address and bus errors, trace, interrupts and reset; what is left is in the [68000 backlog](backlog/M68000-Lisa.md). |
 | [`Retrocore.Cpu.M740`](../src/Retrocore.Cpu.M740) | Mitsubishi's 740-series processor ([`M740Processor`](../src/Retrocore.Cpu.M740/M740Processor.cs)), one cycle of its internal clock per step, and the M50740 microcontroller around it with its RAM, ROM, ports, timers and interrupts ([`M50740`](../src/Retrocore.Cpu.M740/M50740.cs)), for the Apple IIgs's keyboard and mouse. |

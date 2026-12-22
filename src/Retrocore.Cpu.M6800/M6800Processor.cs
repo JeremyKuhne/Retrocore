@@ -20,6 +20,13 @@ namespace Retrocore.Cpu.M6800;
 ///   and Table 4-1, and each instruction's bus activity from Appendix F, including the reads of $FFFF on its
 ///   internal cycles. TST's last cycle, which the table lists as a write, is idle.
 ///  </para>
+///  <para>
+///   The HD6301V1 model follows the HD6301V1's chapters of Hitachi's HD6301/HD6303 Series Handbook (1989). That
+///   processor fetches the next opcode while it finishes an instruction, and the handbook counts an instruction from
+///   the cycle after its opcode's fetch to the next opcode's. Here an instruction starts with its own fetch, so
+///   the counts and the order of the accesses are the handbook's (Table 3-3-1), except that DAA, XGDX, PULA, PULB,
+///   PULX, MUL and WAI fetch the next opcode after their other accesses, not before.
+///  </para>
 /// </remarks>
 /// <typeparam name="TBus">The memory bus implementation.</typeparam>
 public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
@@ -31,9 +38,12 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     private const byte InterruptMask = 0x10;
     private const byte HalfCarry = 0x20;
     private const byte Reserved = 0xC0;
+    private const ushort TrapVector = 0xFFEE;
     private static readonly byte[] s_cycles = CreateCycles(M6800Isa.InstructionSet);
     private static readonly byte[] s_cycles6801 = CreateCycles(M6800Isa.M6801InstructionSet);
+    private static readonly byte[] s_cycles6301 = CreateCycles(M6800Isa.HD6301InstructionSet);
     private readonly byte[] _cycles;
+    private readonly IFetchCheckBus? _fetchCheck;
     private TBus _bus;
     private M6800ExecutionState _state;
 
@@ -54,7 +64,7 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     public M6800Processor(TBus bus, M6800Model model)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        if (model is not (M6800Model.Mc6800 or M6800Model.Mc6801))
+        if (model is not (M6800Model.Mc6800 or M6800Model.Mc6801 or M6800Model.Hd6301V1))
         {
             throw new ArgumentOutOfRangeException(nameof(model));
         }
@@ -66,7 +76,15 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
 
         _bus = bus;
         Model = model;
-        _cycles = model == M6800Model.Mc6801 ? s_cycles6801 : s_cycles;
+        _cycles = model switch
+        {
+            M6800Model.Mc6801 => s_cycles6801,
+            M6800Model.Hd6301V1 => s_cycles6301,
+            _ => s_cycles
+        };
+
+        // A struct bus is boxed as it is now: it can only pass the question on.
+        _fetchCheck = model == M6800Model.Hd6301V1 ? bus as IFetchCheckBus : null;
         _state.Registers.CC = Reserved | InterruptMask;
     }
 
@@ -166,9 +184,14 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     public bool IsWaiting => _state.Waiting;
 
     /// <summary>
+    ///  Gets whether SLP has stopped an HD6301V1, until an interrupt request or a reset.
+    /// </summary>
+    public bool IsSleeping => _state.Sleeping;
+
+    /// <summary>
     ///  Gets the processor's execution status.
     /// </summary>
-    public ProcessorExecutionStatus Status => IsWaiting ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.Running;
+    public ProcessorExecutionStatus Status => IsWaiting || IsSleeping ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.Running;
 
     /// <summary>
     ///  Gets elapsed clocks.
@@ -204,6 +227,7 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
         _state.Sequence = M6800Sequence.Reset;
         _state.Cycle = 0;
         _state.Waiting = false;
+        _state.Sleeping = false;
         _state.PendingNmi = false;
         _state.PendingHaltedIrq = false;
         _state.BoundarySampled = false;
@@ -240,7 +264,9 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
     /// <summary>
     ///  Advances one clock and records its bus operation in <see cref="LastCycle"/>.
     /// </summary>
-    /// <exception cref="InvalidOperationException">An undocumented opcode was fetched.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  An undocumented opcode was fetched; an HD6301V1 traps it instead.
+    /// </exception>
     public void StepCycle()
     {
         if ((_state.Signals | _state.PreviousSignals) != 0)
@@ -277,6 +303,12 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
 
         if (_state.Sequence == M6800Sequence.Instruction)
         {
+            if (_state.Sleeping)
+            {
+                if (!IsWakeRequested) { return; }
+                _state.Sleeping = false;
+            }
+
             if (_state.Cycle + 1 == _state.TotalCycles) { SampleBoundary(); }
             AdvanceInstruction();
             return;
@@ -308,7 +340,7 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
 
         if (resumed) { pendingNmi = _state.PendingNmi; }
         bool suppressIrq = _state.IrqDelay != 0;
-        if (suppressIrq && !_state.Waiting)
+        if (suppressIrq && !_state.Waiting && Model != M6800Model.Hd6301V1)
         {
             _state.IrqDelay--;
         }
@@ -340,7 +372,28 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
         byte opcode = ReadPc();
         _state.OpcodeFetch = true;
         byte cycles = _cycles[opcode];
-        if (cycles == 0)
+        if (Model == M6800Model.Hd6301V1)
+        {
+            if (cycles == 0 || _fetchCheck?.CanFetch(address) == false)
+            {
+                // An undefined opcode, or one from outside memory: TRAP stacks the opcode's own address.
+                _state.Registers.PC = address;
+                _state.Vector = TrapVector;
+                _state.Prestacked = false;
+                _state.Sequence = M6800Sequence.Interrupt;
+                _state.Cycle = 1;
+                return;
+            }
+
+            _state.IrqDelay -= Math.Min(_state.IrqDelay, cycles);
+            if (cycles == 1)
+            {
+                SampleBoundary();
+                AdvanceInherent6301(opcode, cycle: 1, total: 1);
+                return;
+            }
+        }
+        else if (cycles == 0)
         {
             string name = Model == M6800Model.Mc6801 ? "MC6801" : "MC6800";
             throw new InvalidOperationException($"Undocumented {name} opcode ${opcode:X2} at ${address:X4}.");
@@ -351,6 +404,11 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
         _state.Cycle = 1;
         _state.Sequence = M6800Sequence.Instruction;
     }
+
+    // What ends SLP: a request that reaches the processor, even one the I bit masks. A source whose own enable bit is
+    // clear makes no request.
+    private bool IsWakeRequested =>
+        _state.PendingNmi || (_state.Signals & M6800Signals.InterruptRequest) != 0 || _state.InternalVector != 0;
 
     private void SampleBoundary()
     {
@@ -381,6 +439,11 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
             bool irq = (_state.PendingHaltedIrq || sampledIrq || irqLine || _state.InternalVector != 0)
                 && (_state.Registers.CC & InterruptMask) == 0
                 && _state.IrqDelay == 0;
+
+            if (IsSleeping && !pendingNmi && !IsWakeRequested && (_state.Signals & M6800Signals.Reset) == 0)
+            {
+                return new() { Stop = StepStop.Waiting, Cycles = CycleCount - start };
+            }
 
             if (IsWaiting
                 && IsInstructionBoundary
@@ -420,7 +483,8 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
             StepCycle();
         }
 
-        return new() { Stop = IsWaiting ? StepStop.Waiting : StepStop.BudgetExhausted, Cycles = cycleBudget };
+        bool stopped = IsWaiting || IsSleeping;
+        return new() { Stop = stopped ? StepStop.Waiting : StepStop.BudgetExhausted, Cycles = cycleBudget };
     }
 
     private static byte[] CreateCycles(InstructionSet set)
@@ -466,9 +530,9 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
         {
             PushFrameByte(cycle - 3);
         }
-        else if (cycle == total - 2 && Model == M6800Model.Mc6801 && _state.Vector != 0xFFFC)
+        else if (cycle == total - 2 && Model != M6800Model.Mc6800 && _state.Vector is not (0xFFFC or TrapVector))
         {
-            // The MC6801 serves the highest priority request recognized by the sequence's tenth cycle, not
+            // The MC6801, and the HD6301V1 as the model reads it, serves the highest priority request recognized by the sequence's tenth cycle, not
             // necessarily the one that started it (Reference Manual 5.3): an NMI first, then IRQ1 (its line as it is
             // now: its flip-flop isn't modeled), then IRQ2's highest pending source, or the SCI's vector, the
             // encoder's default, if none is. An NMI latched in an earlier cycle counts as one by the ninth. After
@@ -491,7 +555,7 @@ public sealed partial class M6800Processor<TBus> where TBus : IBus<ushort, byte>
         else if (cycle == total - 1)
         {
             // A higher priority IRQ2 source is served even if it arrives in the eleventh cycle.
-            if (Model == M6800Model.Mc6801 && _state.Vector is not (0xFFFC or 0xFFF8) && _state.InternalVector != 0)
+            if (Model != M6800Model.Mc6800 && _state.Vector is not (0xFFFC or 0xFFF8 or TrapVector) && _state.InternalVector != 0)
             {
                 _state.Vector = _state.InternalVector;
             }

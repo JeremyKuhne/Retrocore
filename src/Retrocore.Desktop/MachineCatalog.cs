@@ -440,6 +440,13 @@ internal static class MachineCatalog
                 s_cocoDisk,
                 s_cocoSound,
             ]),
+        new("dragon32", "Dragon 32", "6809, Extended Color BASIC, a parallel printer port and 32 KB, on PAL",
+            Options(("machine", "dragon"), ("model", "dragon32")),
+            [
+                new("ramKilobytes", "Memory", [new("32 KB", 32), new("64 KB", 64, "A later board's")], 32),
+                s_cocoCpu,
+                s_cocoSound,
+            ]),
         new("pet2001-basic2", "Commodore PET 2001 with BASIC 2", "6502, BASIC 2 (the upgrade ROMs), two Datasettes and 8 KB",
             Options(("machine", "pet"), ("model", "pet2001-basic2")),
             [s_petRam, s_petSnowOff, s_petSound]),
@@ -623,6 +630,7 @@ internal static class MachineCatalog
         ["coco1"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
         ["coco2"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
         ["coco3"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
+        ["dragon32"] = new([], ["cas", "wav"], ["dgn", "rom"], []),
         ["pet2001-basic2"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet2001"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet4032"] = new(s_petDisks, s_commodoreTapes, [], [], "cassette1"),
@@ -662,6 +670,7 @@ internal static class MachineCatalog
         ["apple2"] = new() { [""] = "iie-enhanced", ["enhanced"] = "iie-enhanced", ["original"] = "iie" },
         ["apple3"] = new() { ["iii"] = "" },
         ["coco"] = new() { [""] = "coco2" },
+        ["dragon"] = new() { [""] = "dragon32" },
         ["pet"] = new() { [""] = "pet2001-basic2" },
         ["apple2gs"] = new() { [""] = "rom01" },
         ["bbc"] = new() { [""] = "bbcb" },
@@ -763,7 +772,7 @@ internal static class MachineCatalog
             {
                 "vic20" => "Plugs it into the expansion port; one that starts itself runs at power-on",
                 "c64" => "Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only",
-                "coco" => "Plugs it into the cartridge port at launch; a ROM pack can start itself",
+                "coco" or "dragon" => "Plugs it into the cartridge port at launch; a ROM pack can start itself",
                 "colecovision" => "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once",
                 "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
                 "atari800" when machine.HasBuiltInAtariBasic => "Plugs it into the cartridge slot, over the built-in BASIC",
@@ -823,7 +832,7 @@ internal static class MachineCatalog
     ///  Gets the launch configuration that starts a machine with a file, as the extension's <c>setupConfiguration</c>
     ///  makes it: a disk goes in its <c>diskOption</c>, the first of <c>disks</c> unless a machine says otherwise,
     ///  which a BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's cartridge goes
-    ///  in the expansion port beside BASIC, a CoCo's in its cartridge port, a ColecoVision's or Adam's in its slot,
+    ///  in the expansion port beside BASIC, a CoCo's or Dragon's in its cartridge port, a ColecoVision's or Adam's in its slot,
     ///  and an Atari's takes BASIC's slot (<c>basicCartridge: "none"</c>).
     /// </summary>
     /// <param name="machine">The machine.</param>

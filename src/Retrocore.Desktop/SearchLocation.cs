@@ -40,7 +40,10 @@ internal sealed class SearchLocation(string text, string place, bool contents) :
         foreach (MediaMatch match in MediaSearch.Find(text, [place], contents, cancellation))
         {
             // One image's matches come together.
-            if (image?.Path != match.Image) { image = MediaImage.Open(match.Image); }
+            if (image?.Path != match.Image) { image = Open(match.Image); }
+
+            // Gone, or changed, since the search read it.
+            if (image is null || match.Volume > image.Volumes.Count) { continue; }
             MediaItem item = MediaItem.Of(image, match.Volume, match.File);
             string where = System.IO.Path.GetRelativePath(Directory.Exists(place) ? place : System.IO.Path.GetDirectoryName(place) ?? "", match.Image);
             string line = match.Line is null ? "" : $"  {match.Line.Trim()}";
@@ -50,5 +53,17 @@ internal sealed class SearchLocation(string text, string place, bool contents) :
 
         string more = items.Count == Most ? "The first " : "";
         return new(items, $"{more}{Count(items)} found", []);
+    }
+
+    private static MediaImage? Open(string path)
+    {
+        try
+        {
+            return MediaImage.Open(path);
+        }
+        catch (Exception exception) when (IsReadFailure(exception))
+        {
+            return null;
+        }
     }
 }

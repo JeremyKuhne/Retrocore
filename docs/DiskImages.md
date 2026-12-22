@@ -48,16 +48,16 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 - **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
 - **The preview** takes the form `media view` would; **Text** and **Hex** choose one, and F3 gives it the
-  whole window.
+  panes' room too.
 - **Copying** goes from an image or a drive to the folder the other pane shows, or to one you choose, with the names
   [below](#copies). It asks once when names are taken.
 - **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
-- **A machine's drive** shows the disk as it was when read, with what the machine had written to it. Refresh reads it
-  again.
+- **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
+  the menu, or Ctrl+R, reads it again.
 
 | Key | Does |
 | --- | --- |
-| Enter, Backspace | Opens the selected item; goes up |
+| Enter, Backspace | Opens a folder, an image or a file's preview; goes up |
 | Alt+Left, Alt+Right | Back and forward |
 | Tab, F6 | The other pane |
 | F3 | The preview over both panes, and back |

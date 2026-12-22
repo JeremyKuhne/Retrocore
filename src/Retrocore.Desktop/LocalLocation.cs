@@ -49,8 +49,8 @@ internal sealed class LocalLocation(string folder) : MediaLocation
     /// <inheritdoc/>
     internal override MediaListing List(CancellationToken cancellation)
     {
-        // A file that cannot be asked about is left out, as the system's own hidden ones are.
-        EnumerationOptions options = new() { IgnoreInaccessible = true };
+        // The system's own hidden files are left out. A folder that cannot be read says so.
+        EnumerationOptions options = new() { IgnoreInaccessible = false };
         List<MediaItem> items = [];
         foreach (FileSystemInfo entry in new DirectoryInfo(Folder).EnumerateFileSystemInfos("*", options))
         {
@@ -63,14 +63,12 @@ internal sealed class LocalLocation(string folder) : MediaLocation
                 isFolder ? MediaItemKind.Folder : isImage ? MediaItemKind.Image : MediaItemKind.File,
                 entry.Name,
                 isFolder ? "" : System.IO.Path.GetExtension(entry.Name).TrimStart('.').ToUpperInvariant(),
-                (entry as FileInfo)?.Length)
+                entry is FileInfo { Exists: true } file ? file.Length : null)
             {
                 Detail = changed.ToString("g", CultureInfo.CurrentCulture),
                 DetailOrder = changed.Ticks,
                 LocalPath = path,
-
-                // Any file can be tried as an image; one that is none says so.
-                Open = () => Of(path)
+                Open = isFolder || isImage ? () => Of(path) : null
             });
         }
 

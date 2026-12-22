@@ -37,9 +37,8 @@ internal sealed class MediaWindow : Window
 
     private static readonly FontFamily s_fixed = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace");
 
-    // The system's drives, asked for once: a network one can take seconds to answer.
-    private static readonly Lazy<string[]> s_drives = new(() => [.. Environment.GetLogicalDrives().Where(drive => OperatingSystem.IsWindows() || drive == "/")]);
-
+    // Cancelled as the window closes.
+    private readonly CancellationTokenSource _closed = new();
     private readonly MachineSession _session;
     private readonly DesktopSettings _settings;
     private readonly MediaPane _left = new("Left pane");
@@ -100,6 +99,10 @@ internal sealed class MediaWindow : Window
     private MediaPane _active;
     private FilePreviewKind? _form;
     private int _previews;
+    private int _opens;
+    private bool _finding;
+    private List<(string Label, string Path, string Icon)> _local = [];
+    private List<(string Label, string Path, string Icon)> _libraries = [];
     private bool _copying;
 
     /// <summary>
@@ -130,6 +133,11 @@ internal sealed class MediaWindow : Window
 
             pane.Failed += (_, message) => Notify(message);
             pane.ImageOpened += (_, path) => OpenedImage(path);
+            pane.Viewed += (_, _) =>
+            {
+                if (_panes.IsVisible) { TogglePreview(); }
+            };
+
             pane.Menu = RowMenu;
             DragDrop.SetAllowDrop(pane, value: true);
             pane.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = CanDrop(pane, e.DataTransfer) ? DragDropEffects.Copy : DragDropEffects.None);
@@ -161,7 +169,15 @@ internal sealed class MediaWindow : Window
             _active.FocusList();
         };
 
-        Closed += (_, _) => _refresh.Stop();
+        // The folders and libraries, as they are each time the window comes to the front.
+        Activated += (_, _) => FindPlaces();
+        Closed += (_, _) =>
+        {
+            _refresh.Stop();
+            _left.Stop();
+            _right.Stop();
+            _closed.Cancel();
+        };
     }
 
     /// <summary>
@@ -205,8 +221,17 @@ internal sealed class MediaWindow : Window
     /// <param name="id">The drive's id.</param>
     internal void OpenDrive(string id)
     {
-        MachineHost host = _session.Host;
-        _ = OpenAsync(() => ImageLocation.Of(host.DiskImage(id)), path: null);
+        string machine = _session.Host.Name;
+        _ = OpenAsync(() => ImageLocation.Of(Read()), path: null);
+
+        // The machine is another object each time it stops, so reading again asks the session's.
+        MediaImage Read()
+        {
+            MachineHost host = _session.Host;
+            return host.Name == machine
+                ? host.DiskImage(id, Read)
+                : throw new InvalidDataException($"The machine is not {machine} now.");
+        }
     }
 
     /// <summary>
@@ -223,6 +248,7 @@ internal sealed class MediaWindow : Window
             return;
         }
 
+        ShowPanes();
         _active.OpenTab(new SearchLocation(text, place, contents));
         _active.FocusList();
     }
@@ -440,23 +466,33 @@ internal sealed class MediaWindow : Window
 
     private void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
 
+    // Opens a place in the pane that is active now, whichever is once it has been read. Of several asked for in turn,
+    // the last shows, and the others are tabs behind it.
     private async Task OpenAsync(Func<MediaLocation> open, string? path)
     {
+        MediaPane pane = _active;
+        int asked = ++_opens;
         try
         {
             MediaLocation location = await Task.Run(open);
             if (path is not null && location is ImageLocation) { OpenedImage(Path.GetFullPath(path)); }
-            _active.OpenTab(location);
-            _active.FocusList();
+            bool last = asked == _opens;
+            pane.OpenTab(location, last);
+            if (!last || pane != _active) { return; }
+            ShowPanes();
+            pane.FocusList();
         }
-        catch (Exception exception) when (IsReadFailure(exception))
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
             Notify(exception.Message);
         }
     }
 
-    private static bool IsReadFailure(Exception exception) =>
-        exception is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException or ArgumentException;
+    // Gives the panes their room back from the preview.
+    private void ShowPanes()
+    {
+        if (!_panes.IsVisible) { TogglePreview(); }
+    }
 
     private void OpenedImage(string path)
     {
@@ -483,13 +519,8 @@ internal sealed class MediaWindow : Window
     {
         List<TreeNode> roots = [];
         if (!TwoPanes && _active.Location is not SearchLocation) { roots.Add(Folders()); }
-        roots.Add(Section("local", "Local", Local()));
-        List<TreeNode> libraries =
-        [
-            .. MediaLibrary.Find(RetrocorePlaces.Current, []).Select(library => PathNode("library", library.Name, library.Root, "library"))
-        ];
-
-        if (libraries.Count != 0) { roots.Add(Section("libraries", "Libraries", libraries)); }
+        roots.Add(Section("local", "Local", Nodes("local", _local)));
+        if (_libraries.Count != 0) { roots.Add(Section("libraries", "Libraries", Nodes("library", _libraries))); }
         MachineHost host = _session.Host;
         List<TreeNode> drives =
         [
@@ -512,15 +543,41 @@ internal sealed class MediaWindow : Window
         _places.Show(roots);
     }
 
-    private List<TreeNode> Local()
+    private List<TreeNode> Nodes(string kind, IReadOnlyList<(string Label, string Path, string Icon)> places) =>
+        [.. places.Select(place => PathNode(kind, place.Label, place.Path, place.Icon))];
+
+    // Looks for the folders, drives and libraries off the window's thread: a network drive that is gone can take
+    // seconds to say so.
+    private async void FindPlaces()
     {
-        List<TreeNode> places = [];
+        if (_finding) { return; }
+        _finding = true;
+        (_local, _libraries) = await Task.Run(() => (Local(), Libraries()));
+        _finding = false;
+        ShowPlaces();
+    }
+
+    private static List<(string Label, string Path, string Icon)> Libraries()
+    {
+        try
+        {
+            return [.. MediaLibrary.Find(RetrocorePlaces.Current, []).Select(library => (library.Name, library.Root, "library"))];
+        }
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+        {
+            return [];
+        }
+    }
+
+    private static List<(string Label, string Path, string Icon)> Local()
+    {
+        List<(string Label, string Path, string Icon)> places = [];
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         void Add(string label, string path, string icon = "folder")
         {
-            if (path.Length != 0 && Directory.Exists(path) && places.All(place => place.Id != $"local/{path}"))
+            if (path.Length != 0 && places.All(place => place.Path != path) && Directory.Exists(path))
             {
-                places.Add(PathNode("local", label, path, icon));
+                places.Add((label, path, icon));
             }
 
         }
@@ -529,7 +586,12 @@ internal sealed class MediaWindow : Window
         Add("Desktop", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
         Add("Documents", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         if (home.Length != 0) { Add("Downloads", Path.Join(home, "Downloads")); }
-        foreach (string drive in s_drives.Value) { Add(drive, drive, "database"); }
+        foreach (string drive in Environment.GetLogicalDrives())
+        {
+            // Elsewhere than Windows these are every file system mounted, all under the root.
+            if (OperatingSystem.IsWindows() || drive == "/") { Add(drive, drive, "database"); }
+        }
+
         return places;
     }
 
@@ -610,7 +672,7 @@ internal sealed class MediaWindow : Window
             string cut = text.Length > LongestPreview ? "  ·  the start only" : "";
             Show($"{title}{dialect}{size}{cut}", cut.Length == 0 ? text : text[..LongestPreview]);
         }
-        catch (Exception exception) when (IsReadFailure(exception))
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
             if (asked == _previews) { Show(title, exception.Message); }
         }
@@ -685,7 +747,7 @@ internal sealed class MediaWindow : Window
                 foreach (IGrouping<IMediaVolume?, MediaItem> volume in items.GroupBy(item => item.Volume))
                 {
                     if (volume.Key is not { } from) { continue; }
-                    VolumeCopy copy = new(from, Taken);
+                    VolumeCopy copy = new(from, Taken, copies.LastOrDefault());
                     copies.Add(copy);
                     copy.Files(volume.Select(item => item.File).OfType<MediaFile>(), folder);
                 }
@@ -716,10 +778,11 @@ internal sealed class MediaWindow : Window
         NameTaken Taken(string path) => answer ??= Dispatcher.UIThread.InvokeAsync(() => AskTaken(path)).GetAwaiter().GetResult();
     }
 
+    // Once the window has closed no one can answer, which stops the copy as Cancel does.
     private async Task<NameTaken> AskTaken(string path) => await Dialog.Ask(
         _overlay,
         $"{Path.GetFileName(path)} is already there. What should happen to files whose names are taken?",
-        ["Keep Both", "Replace", "Skip"]) switch
+        ["Keep Both", "Replace", "Skip"]).WaitAsync(_closed.Token) switch
     {
         "Keep Both" => NameTaken.KeepBoth,
         "Replace" => NameTaken.Replace,

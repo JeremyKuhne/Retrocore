@@ -74,6 +74,14 @@ internal abstract class MediaLocation
     }
 
     /// <summary>
+    ///  Gets whether reading a file, a folder or an image can fail so, which is told, and is no fault of the app's.
+    /// </summary>
+    /// <param name="exception">What was thrown.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsReadFailure(Exception exception) =>
+        exception is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException or ArgumentException;
+
+    /// <summary>
     ///  Counts rows as the line under a list does.
     /// </summary>
     /// <param name="items">The rows.</param>

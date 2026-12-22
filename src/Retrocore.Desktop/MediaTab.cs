@@ -54,6 +54,11 @@ internal sealed class MediaTab(MediaLocation location)
     internal bool CanGoForward => _forward.Count != 0;
 
     /// <summary>
+    ///  Gets or sets the rows selected, which stay selected as the rows are sorted and filtered and other tabs show.
+    /// </summary>
+    internal IReadOnlyList<MediaItem> Selected { get; set; } = [];
+
+    /// <summary>
     ///  Gets the rows as sorted and filtered, folders first.
     /// </summary>
     internal IReadOnlyList<MediaItem> Rows
@@ -103,6 +108,7 @@ internal sealed class MediaTab(MediaLocation location)
         Listing = null;
         Filter = "";
         Select = select;
+        Selected = [];
     }
 
     /// <summary>

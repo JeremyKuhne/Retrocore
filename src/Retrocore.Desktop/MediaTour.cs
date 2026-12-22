@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
@@ -92,6 +93,26 @@ internal static class MediaTour
         await Shot("m03-hex");
         Expect(window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "a binary file shows its bytes at its address");
 
+        window.Left.SortBy(MediaSort.Size);
+        window.Left.SortBy(MediaSort.Size);
+        Expect(window.Left.Rows.First().Name == "MAZE", "sorting down by size puts the largest first");
+        window.Left.SelectRow("README");
+        window.Left.SortBy(MediaSort.Size);
+        Expect(window.Left.Selected.Single().Name == "README", "sorting keeps the selection");
+        window.Left.FocusList();
+        Press(window, Key.Enter);
+        Expect(!window.Left.IsEffectivelyVisible, "Enter on a file gives the preview the panes' room");
+        Press(window, Key.Escape);
+        window.Left.FocusList();
+        window.FocusManager?.GetFocusedElement()?.RaiseEvent(new ContextRequestedEventArgs
+        {
+            RoutedEvent = Control.ContextRequestedEvent
+        });
+
+        await Settle(window);
+        Expect(window.Left.RowMenu is { IsOpen: true, ItemCount: > 3 }, "the keyboard opens the menu");
+        window.Left.RowMenu?.Close();
+        await Settle(window);
         window.Left.SelectAll();
         Press(window, Key.F5);
         await Shot("m04-copied");
@@ -127,6 +148,11 @@ internal static class MediaTour
             await Shot("m06-drive");
             Expect(window.Left.Location?.Title.StartsWith(session.Host.Name, StringComparison.Ordinal) == true, "the machine's drive opens");
             Expect(window.Left.Rows.Count() == 3, "the machine's disk lists its files");
+            File.WriteAllBytes(disk, DosDisk.Create(new byte[3 * 16 * DosDisk.SectorSize], [DosFile.Text("OTHER", "X\n")], 16));
+            session.Device(drive, "insert", new JsonObject { ["path"] = disk });
+            window.OpenDrive(drive);
+            await Settle(window);
+            Expect(window.Left.Rows.Single().Name == "OTHER", "opening the drive again shows the disk in it now");
         }
 
         Press(window, Key.F9);

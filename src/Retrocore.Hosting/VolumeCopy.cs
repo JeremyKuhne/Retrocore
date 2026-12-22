@@ -23,9 +23,10 @@ namespace Retrocore.Hosting;
 ///  What to do about a name that something from before the copy has, given its path. It can stop the copy with an
 ///  <see cref="OperationCanceledException"/>, which leaves the files copied so far.
 /// </param>
-public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTaken> taken)
+/// <param name="after">The copy from another volume that this one goes on from, as one copy with it, or null.</param>
+public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTaken> taken, VolumeCopy? after = null)
 {
-    private readonly HashSet<string> _written = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<string> _written = after?._written ?? [with(StringComparer.OrdinalIgnoreCase)];
     private readonly List<VolumeCopyProblem> _problems = [];
 
     /// <summary>

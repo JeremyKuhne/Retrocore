@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Selection;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -66,6 +67,9 @@ internal sealed class MediaPane : Border
     };
 
     private CancellationTokenSource? _reading;
+
+    // While rows are put in the list, which drops the selection to make it again.
+    private bool _filling;
     private int _shown;
     private PointerPressedEventArgs? _pressed;
     private Point _pressedAt;
@@ -138,13 +142,20 @@ internal sealed class MediaPane : Border
             ("SystemControlHighlightListAccentMediumBrush", Palette.ListSelection),
             ("SystemControlHighlightListAccentHighBrush", Palette.ListSelection));
 
-        _list.SelectionChanged += (_, _) => SelectionChanged?.Invoke(this, EventArgs.Empty);
+        _list.SelectionChanged += (_, _) =>
+        {
+            if (_filling) { return; }
+            Tab?.Selected = Selected;
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        };
+
         _list.DoubleTapped += (_, e) =>
         {
-            if (e.Source is Control { DataContext: MediaItem item }) { Open(item); }
+            if (e.Source is Control { DataContext: MediaItem item }) { OpenRow(item); }
         };
 
         _list.AddHandler(KeyDownEvent, OnListKey, RoutingStrategies.Tunnel);
+        _list.AddHandler(ContextRequestedEvent, OnMenu, RoutingStrategies.Tunnel);
         _list.AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         _list.AddHandler(PointerMovedEvent, OnMoved, RoutingStrategies.Tunnel);
         _list.AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -191,6 +202,11 @@ internal sealed class MediaPane : Border
     internal event EventHandler<string>? ImageOpened;
 
     /// <summary>
+    ///  Raised when a file is opened, which the preview shows.
+    /// </summary>
+    internal event EventHandler? Viewed;
+
+    /// <summary>
     ///  Gets or sets whether this is the pane commands act on, which its border shows.
     /// </summary>
     internal bool Active
@@ -217,9 +233,7 @@ internal sealed class MediaPane : Border
     ///  Gets the rows selected, in the list's order.
     /// </summary>
     internal IReadOnlyList<MediaItem> Selected =>
-        _list.SelectedItems is { Count: > 0 } selected
-            ? [.. selected.OfType<MediaItem>().OrderBy(item => _list.Items.IndexOf(item))]
-            : [];
+        [.. _list.Selection.SelectedItems.OfType<MediaItem>()];
 
     /// <summary>
     ///  Gets the rows shown, for the tour.
@@ -232,15 +246,21 @@ internal sealed class MediaPane : Border
     internal Task Settled { get; private set; } = Task.CompletedTask;
 
     /// <summary>
+    ///  Gets the rows' context menu as it last opened, for the tour.
+    /// </summary>
+    internal ContextMenu? RowMenu { get; private set; }
+
+    /// <summary>
     ///  Gets what the rows' context menu does, asked each time it opens.
     /// </summary>
     internal Func<IReadOnlyList<IReadOnlyList<TreeAction>>>? Menu { get; set; }
 
     /// <summary>
-    ///  Opens a place in a new tab, or shows the tab that has it.
+    ///  Opens a place in a new tab, or in the tab that has it, which then shows it as it is now.
     /// </summary>
     /// <param name="location">The place.</param>
-    internal void OpenTab(MediaLocation location)
+    /// <param name="show">Whether to show the tab.</param>
+    internal void OpenTab(MediaLocation location, bool show = true)
     {
         int at = _tabs.FindIndex(tab => tab.Location.Path == location.Path);
         if (at < 0)
@@ -248,9 +268,18 @@ internal sealed class MediaPane : Border
             _tabs.Add(new MediaTab(location));
             at = _tabs.Count - 1;
         }
+        else
+        {
+            _tabs[at].Show(location);
+        }
 
-        ShowTab(at);
+        ShowTab(show ? at : _shown);
     }
+
+    /// <summary>
+    ///  Stops reading, as the window closes.
+    /// </summary>
+    internal void Stop() => _reading?.Cancel();
 
     /// <summary>
     ///  Opens a tab at the place shown.
@@ -318,7 +347,7 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
-    ///  Opens a row: a folder, an image or a volume. A file that opens nothing is left to the preview.
+    ///  Opens a row that is a place: a folder, an image or a volume.
     /// </summary>
     /// <param name="item">The row.</param>
     internal void Open(MediaItem item)
@@ -334,6 +363,15 @@ internal sealed class MediaPane : Border
             Go(to);
             await Settled;
         }
+    }
+
+    /// <summary>
+    ///  Opens a row as Enter and a double click do: a place shows, and a file goes to the preview.
+    /// </summary>
+    /// <param name="item">The row.</param>
+    private void OpenRow(MediaItem item)
+    {
+        if (item.Open is null) { Viewed?.Invoke(this, EventArgs.Empty); } else { Open(item); }
     }
 
     /// <summary>
@@ -361,6 +399,16 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
+    ///  Sorts the rows by a column: up, then down, then as they were listed.
+    /// </summary>
+    /// <param name="sort">The column.</param>
+    internal void SortBy(MediaSort sort)
+    {
+        Tab?.SortBy(sort);
+        Fill();
+    }
+
+    /// <summary>
     ///  Selects every row.
     /// </summary>
     internal void SelectAll() => _list.SelectAll();
@@ -381,7 +429,7 @@ internal sealed class MediaPane : Border
         {
             return await Task.Run(action);
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
         {
             Failed?.Invoke(this, exception.Message);
             return null;
@@ -414,7 +462,7 @@ internal sealed class MediaPane : Border
             {
                 return;
             }
-            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
+            catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
             {
                 listing = new([], "", [exception.Message]);
             }
@@ -500,6 +548,7 @@ internal sealed class MediaPane : Border
         }
 
         IReadOnlyList<MediaItem> rows = tab.Rows;
+        _filling = true;
         _list.ItemsSource = rows;
         MediaListing? listing = tab.Listing;
         string problems = listing is { Problems.Count: > 0 } ? $"⚠ {string.Join(" ", listing.Problems)}" : "";
@@ -509,10 +558,23 @@ internal sealed class MediaPane : Border
         _empty.IsVisible = rows.Count == 0;
         if (rows.Count != 0)
         {
-            int select = tab.Select is null ? 0 : Math.Max(0, rows.ToList().FindIndex(item => item.Name == tab.Select));
-            _list.SelectedIndex = select;
-            _list.ScrollIntoView(select);
+            HashSet<MediaItem> kept = [with(ReferenceEqualityComparer.Instance), .. tab.Selected];
+            int[] select = [.. Enumerable.Range(0, rows.Count).Where(index => kept.Contains(rows[index]))];
+            if (select.Length == 0)
+            {
+                select = [Math.Max(0, rows.ToList().FindIndex(item => item.Name == tab.Select))];
+            }
+
+            _list.SelectedIndex = select[0];
+            using (_list.Selection.BatchUpdate())
+            {
+                foreach (int index in select) { _list.Selection.Select(index); }
+            }
+
+            _list.ScrollIntoView(select[0]);
         }
+
+        _filling = false;
 
         // New rows take the keyboard back once they are laid out.
         if (focused) { Dispatcher.UIThread.Post(FocusList, DispatcherPriority.Loaded); }
@@ -538,8 +600,7 @@ internal sealed class MediaPane : Border
 
             heading.Click += (_, _) =>
             {
-                Tab?.SortBy(sort);
-                Fill();
+                SortBy(sort);
             };
 
             Grid.SetColumn(heading, column);
@@ -607,7 +668,7 @@ internal sealed class MediaPane : Border
         switch (e.Key)
         {
             case Key.Enter when e.KeyModifiers == KeyModifiers.None && Selected is [{ } item]:
-                Open(item);
+                OpenRow(item);
                 break;
             case Key.Back when e.KeyModifiers == KeyModifiers.None:
                 Up();
@@ -619,16 +680,25 @@ internal sealed class MediaPane : Border
         e.Handled = true;
     }
 
+    // The menu for what is selected as it opens, by the mouse or the keyboard.
+    private void OnMenu(object? sender, ContextRequestedEventArgs e)
+    {
+        if (Menu is not { } menu) { return; }
+        RowMenu = ViewTree.Menu(menu());
+        if (!e.TryGetPosition(_list, out _)) { RowMenu.Placement = PlacementMode.Center; }
+        RowMenu.Open(_list);
+        e.Handled = true;
+    }
+
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
         Focused?.Invoke(this, EventArgs.Empty);
         PointerPointProperties properties = e.GetCurrentPoint(_list).Properties;
         MediaItem? item = (e.Source as Control)?.DataContext as MediaItem;
-        if (properties.IsRightButtonPressed && Menu is { } menu)
+        if (properties.IsRightButtonPressed)
         {
             // The row under the pointer is the one meant, unless it is among several selected.
             if (item is not null && !Selected.Contains(item)) { _list.SelectedItem = item; }
-            _list.ContextMenu = ViewTree.Menu(menu());
             return;
         }
 

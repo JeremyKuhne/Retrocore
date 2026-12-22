@@ -164,7 +164,7 @@ internal sealed class DesktopSettings
             tapeSpeed,
             diskSpeed);
 
-        if (path is not null && Read(path).Root?["desktop"]?["recentImages"] is JsonArray recent)
+        if (path is not null && Read(path).Root?["desktop"] is JsonObject saved && saved["recentImages"] is JsonArray recent)
         {
             settings.RecentImages.AddRange(recent
                 .OfType<JsonValue>()

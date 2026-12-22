@@ -45,6 +45,13 @@ public class MediaLocationTests
         listing.Items[2].Preview(kind: null)?.Text.Should().Contain("Volume 1: ProDOS \"WORK\"");
         listing.Items[2].Preview(FilePreviewKind.Bytes)?.Kind.Should().Be(FilePreviewKind.Bytes);
 
+        // A link to nothing lists, and so does the rest.
+        if (!OperatingSystem.IsWindows())
+        {
+            File.CreateSymbolicLink(Path.Join(_folder, "nothing.dsk"), Path.Join(_folder, "gone.dsk"));
+            FluentActions.Invoking(() => Open(List(folder), "nothing.dsk")).Should().Throw<IOException>();
+        }
+
         // A document can end in an image's extension.
         Write("letter.do", "DEAR SIR\n"u8.ToArray());
         List(folder).Items.Single(item => item.Name == "letter.do").Preview(kind: null)?.Text.Should().Be("DEAR SIR\n");
@@ -56,6 +63,8 @@ public class MediaLocationTests
         MediaItem child = List(directory).Items.Single();
         (child.Name, child.Type, child.Size).Should().Be(("CHILD", "TXT", 5L));
         child.Preview(kind: null)?.Text.Should().Be("CHILD");
+
+        listing.Items[0].Open.Should().BeNull("a file that is no image is only previewed");
 
         // Up, a step at a time, each naming what it came from.
         (directory.Parent?.Location.Path, directory.Parent?.Name).Should().Be((disk, "DIR"));
@@ -201,6 +210,10 @@ public class MediaLocationTests
         user.Settings.AddRecentImage("/disks/5.dsk");
         DesktopSettings.Load(user.Places.Settings).RecentImages.Should().Equal(
             new[] { 5, 11, 10, 9, 8, 7, 6, 4, 3, 2 }.Select(index => $"/disks/{index}.dsk"));
+
+        // Settings that are not what they should be give none.
+        File.WriteAllText(user.Places.Settings, """{ "desktop": [1] }""");
+        DesktopSettings.Load(user.Places.Settings).RecentImages.Should().BeEmpty();
     }
 
     private static MediaListing List(MediaLocation location) => location.List(CancellationToken.None);

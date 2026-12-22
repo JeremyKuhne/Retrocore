@@ -183,6 +183,7 @@ internal sealed class MainWindow : Window
         _libraryButton.Click += (_, _) => ShowView(PaneView.Library);
         _machineButton.Click += (_, _) => ShowView(PaneView.Machine);
         _mediaButton.Click += (_, _) => ShowMedia();
+        Closed += (_, _) => _media?.Close();
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
         _zoomStatus = StatusItem(_zoomStatusText, "Reset Zoom (Ctrl+0)", () => ZoomTo(0));
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText, 14), "Keyboard", () => _screen.Focus());
@@ -348,7 +349,6 @@ internal sealed class MainWindow : Window
 
         MediaWindow media = _media = new MediaWindow(_session, _settings);
         media.Closed += (_, _) => _media = null;
-        Closed += (_, _) => media.Close();
         media.Show();
         return media;
     }

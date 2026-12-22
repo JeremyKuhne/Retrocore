@@ -751,9 +751,10 @@ internal sealed class MachineHost : DisposableBase
     ///  disk is copied, not while the image is made.
     /// </summary>
     /// <param name="id">The drive's id.</param>
+    /// <param name="again">What reads the drive again, which the machine then on may not be this one for.</param>
     /// <returns>The image.</returns>
     /// <exception cref="InvalidDataException">The drive is empty, or no image format it has holds the disk.</exception>
-    internal MediaImage DiskImage(string id)
+    internal MediaImage DiskImage(string id, Func<MediaImage> again)
     {
         string name = id;
         Func<(byte[] Bytes, string Extension)?>? make;
@@ -766,7 +767,7 @@ internal sealed class MachineHost : DisposableBase
 
         if (make is null) { throw new InvalidDataException($"{name} is empty."); }
         return make() is { } image
-            ? new($"{Name}: {name}", path: null, image.Bytes, image.Extension, () => DiskImage(id))
+            ? new($"{Name}: {name}", path: null, image.Bytes, image.Extension, again)
             : throw new InvalidDataException($"{name}'s disk fits no image format that Retrocore can read.");
     }
 

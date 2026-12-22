@@ -175,7 +175,7 @@ public sealed class Ti99RomSourceTests
     }
 
     /// <summary>
-    ///  TI BASIC's source, in GPL, assembles to its two GROMs, with nothing between them.
+    ///  TI BASIC's source, in GPL, assembles to its two GROMs, with zeros between them.
     /// </summary>
     [TestMethod]
     public void BasicSourceMatchesTheGroms()

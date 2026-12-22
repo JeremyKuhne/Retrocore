@@ -33,7 +33,8 @@ The IDs are TIBAS.
 - TIBAS-4. The tokens have the names of the console ROM's source.
 - TIBAS-5. A scratchpad byte that routines use for different things has a name in each routine, as in GROM 0
   (TIMON-3). Only those with one use everywhere are at the top of the source.
-- TIBAS-6. The messages are in a macro's text, `message`, which adds the length and the screen's offset of `$60`.
+- TIBAS-6. The messages are written with the macro `messagetext`, which adds the length and the screen's offset of
+  `$60`.
 
 ## Open questions
 

@@ -165,7 +165,7 @@ NumberStep = $48
 ;; Also: FAC (TIEA81, TIGPL)
 Fac = $4A
 
-;; <TYPE_STRING> for a string. A number's exponent is less.
+;; <TYPE_STRING> for a string. A number has its second digit in base 100 here, which is less.
 ValueType = Fac + 2
 
 ;; A string's address in VDP RAM, and its length, in a word.
@@ -175,9 +175,10 @@ StringLength = Fac + 6
 ;; An error's number in floating point.
 FloatError = Fac + 10
 
-;; A name's length for the console ROM's search. <ConvertNumber> leaves the text's address in the scratchpad here, and
-;; in the next byte its length.
+;; A name's length for the console ROM's search.
 NameLength = Fac + 15
+
+;; Where <ConvertNumber> leaves its text in the scratchpad, and the text's length.
 TextAddress = Fac + 11
 TextLength = Fac + 12
 
@@ -591,8 +592,8 @@ Grom1Header:
     NextLine:
     BR LineError
 
-    ;; <CommandNew::NoProgram>.
-    NoProgramLeft:
+    ;; <CommandNew::Clear>: the program stays.
+    ForgetAndRead:
     BR CommandNew::Clear
 
     ;; <LoadScreen::LoadPatterns>.
@@ -890,6 +891,7 @@ ScreenRegisters:
     NewStep = $1E
     RenumberedToken = $4A
     SearchedLine = $4C
+    ProductLow = $4C
     NewNumber = $4E
     SkippedLength = $50
 
@@ -902,7 +904,7 @@ ScreenRegisters:
     DSUB @FirstLine,@Fac
     DSRL @Fac,2
     DMUL @NewStep,@Fac
-    CZ @Fac+1                               ; more than 65535?
+    CZ @Fac+1                               ; more than 65535? The highest byte isn't tested
     BS NumbersFit
 
     TooHigh:
@@ -911,7 +913,7 @@ ScreenRegisters:
     BR ReadCommands::ReadLine
 
     NumbersFit:
-    DADD @SearchedLine,@NewFirst
+    DADD @ProductLow,@NewFirst
     CARRY
     BS TooHigh
     CH $7F,@NewFirst
@@ -1182,6 +1184,7 @@ DisplayRegister:
     WordLength = $0C
     HeldNumber = $4E
     AfterName = $5C
+    LineNumberWord = $5C
 
     CLR @WordLength
     DCLR @ProgramRuns
@@ -1281,7 +1284,7 @@ DisplayRegister:
     BR AfterItem
 
     FindWord:
-    ; The words of this length, each before its token, are compared from <NameLength> on
+    ; The words of this length, each before its token, are compared from <Fac> on
     DST @WordLength,@WordSize
     INCT @WordSize+1
     SLL @WordLength+1,1
@@ -1323,7 +1326,7 @@ DisplayRegister:
     BR TryLineWord
 
     NextLineWord:
-    CEQ @WordStart,@AfterName
+    CEQ @WordStart,@LineNumberWord
     BR TryLineWord
     CEQ TOKEN_TO,@WordStart
     BR LineNumberFollows
@@ -1361,9 +1364,9 @@ DisplayRegister:
     BR MaybeLineNumber
 
     TryLineWord:
-    MOVE 1,ROM(0(Arg+2)),@AfterName
+    MOVE 1,ROM(0(Arg+2)),@LineNumberWord
     DINC @Arg+2
-    CEQ END_OF_WORDS,@AfterName
+    CEQ END_OF_WORDS,@LineNumberWord
     BR NextLineWord
     BR NextItem
 
@@ -1418,7 +1421,7 @@ LineNumberWords:
     BR CrunchData::Start
 .endproc
 
-;; <CrunchItems> for INPUT, of the line at <ScreenPlace>. It returns with the condition for an error.
+;; The items of INPUT, as <CrunchItems>, from the line at <ScreenPlace>. It returns with the condition for an error.
 ;;
 ;; Out: CrunchData::ItemCount = how many commas there are.
 .proc CrunchData
@@ -1727,7 +1730,7 @@ LineNumberWords:
     CALL LoadSmallCapitals
     BACK 7
 
-    ; The space's color set, and those of the characters without patterns
+    ; The first color set, and those of the characters without patterns
     DST $D000,RAM(ColorTable)
     MOVE 13,RAM(ColorTable+1),RAM(ColorTable+2)
     ST $17,RAM(ColorTable+15)
@@ -2444,6 +2447,8 @@ Words10:
 ;;
 ;; Out: Fac = the number, in a word; GplStatus = the condition, set if it is more than 32767.
 .proc ReadInteger
+    ProductLow = $4C
+
     DCLR @Fac
 
     NextDigit:
@@ -2455,7 +2460,7 @@ Words10:
     DCZ @Fac
     BR SkipSpaces::LineEnds
     ST @CurrentToken,@Fac+1
-    DADD @ValueType,@Fac
+    DADD @ProductLow,@Fac
     CARRY
     BS SkipSpaces::LineEnds
     CGE 0,@Fac
@@ -2522,8 +2527,8 @@ Words10:
     B ProgramEntries::Scroll
 .endproc
 
-;; Shows an error's message, whose address follows the call. For a command that is all; a program or a statement ends,
-;; with its files closed and the value stack without FOR's and the functions' items.
+;; Shows an error's message, whose address follows the call. For a command that is all. A statement also ends, and
+;; the functions' items leave the value stack. A program's files are closed, and its loops leave the stack too.
 .proc ShowError
     FETCH @MessageAddress
     FETCH @MessageAddress+1
@@ -2832,7 +2837,8 @@ Words10:
 ;; Finds a line in the line number table.
 ;;
 ;; In: ProgramRuns = the number.
-;; Out: LinePointer = the line, or the first after it; GplStatus = the condition, set if it is the line.
+;; Out: LinePointer = the line, or else the first after it, or without one the last line; GplStatus = the condition, set
+;; if it is the line.
 .proc FindLine
     DST @LastLine,@LinePointer
     DSUB 3,@LinePointer
@@ -3262,11 +3268,13 @@ Unused2FAB:
 
 ;; Makes the symbol of the name in the program, if there isn't one, and checks that it is used as before.
 ;;
-;; <EnterSymbol::Enter> makes it for a function's parameter, and <EnterSymbol::FromName> has the name's first character
+;; <EnterSymbol::Enter> makes one of the length in <NameLength>, 0 for a function without a parameter, and
+;; <EnterSymbol::FromName> has the name's first character
 ;; already.
 ;;
 ;; In: EnterSymbol::ScanFlags = the SCAN_ flags.
-;; Out: SymbolTable = the symbol, if it is new; CurrentToken = the token after the name, or after the subscripts.
+;; Out: SymbolTable = the symbol, if it is new; CurrentToken = the token after the name, for DIM
+;; after its subscripts, and for the use of an array or a function the one after the left parenthesis.
 .proc EnterSymbol
     Depth = $00
     OldCount = $00
@@ -3623,7 +3631,7 @@ Unused2FAB:
 
     MaybeSmall:
     CHE '_',@CurrentToken
-    BR Good
+    BR NotInName
     CHE 'a',@CurrentToken
     BR MaybeAccent
     CHE 'z' + 1,@CurrentToken
@@ -3632,11 +3640,11 @@ Unused2FAB:
 
     MaybeAccent:
     CEQ '`',@CurrentToken
-    BS Good
+    BS NotInName
     CHE 'z' + 1,@CurrentToken
     BR SkipSpaces::LineEnds
 
-    Good:
+    NotInName:
     RTN
 .endproc
 
@@ -3753,7 +3761,8 @@ Unused350C:
 SoundClock:
     .byte $42, $0B, $12, $22, $00, $00, $00, $00
 
-;; The sound list for a note: a table of one byte, off, and then the tones' bytes to play before its end.
+;; The sound list for a note: a table with the noise's volume, off unless there is one, for the note's time, and then
+;; one that turns all off.
 SilentList:
     .byte $01, $FF, $01, $04, $9F, $BF, $DF, $FF
     .byte $00
@@ -3762,10 +3771,12 @@ SilentList:
 ;; the duration is negative.
 .proc CallSound
     ToneBytes = $00
-    NoiseVolume = $09
+    NoiseControl = $09
     TonePlace = $0A
     VolumePlace = $0B
+    AfterVolumes = $0C
     LargestArgument = $10
+    SentByte = $10
 
     MOVE 9,ROM(SilentList),RAM(SoundList)
     CALL StartArguments
@@ -3817,8 +3828,8 @@ SilentList:
     BR ToIncorrectStatement
     XML GET_TOKEN
     SRL @Fac,4
-    CEQ 6,@12                               ; all three tones are given?
-    CEQ 6,@TonePlace
+    CEQ 6,@AfterVolumes                     ; no use: the next compare sets the condition
+    CEQ 6,@TonePlace                        ; all three tones are given?
     BR NextTone
 
     AfterThree:
@@ -3828,20 +3839,20 @@ SilentList:
     BS ToIncorrectStatement
 
     Noise:
-    CEQ $FF,@NoiseVolume                    ; there is no noise yet?
+    CEQ $FF,@NoiseControl                   ; there is no noise yet?
     BR ToIncorrectStatement
     DNEG @Fac
     DST 8,@LargestArgument
     CALL TakePositive
     DEC @Fac+1
-    ST @Fac+1,@NoiseVolume
-    OR $E0,@NoiseVolume
+    ST @Fac+1,@NoiseControl
+    OR $E0,@NoiseControl
     CALL ReadVolume
     ST @Fac+1,RAM(SoundList+1)
     BR MaybeMore
 
     Wait:
-    CLR @LargestArgument
+    CLR @SentByte
 
     WaitNote:
     CZ @SoundTimer
@@ -3855,9 +3866,9 @@ SilentList:
     B DoService::Stop
 
     Send:
-    ST *LargestArgument,@SoundPort
-    INC @LargestArgument
-    CEQ 10,@LargestArgument
+    ST *SentByte,@SoundPort
+    INC @SentByte
+    CEQ 10,@SentByte
     BR Send
     DST $3E2,@Fac
     IO @Fac,1
@@ -3916,7 +3927,7 @@ SilentList:
     B NextCharacter
 .endproc
 
-;; CALL CHAR: a character's pattern, as text of hexadecimal digits. The characters from 144 on have their patterns where
+;; CALL CHAR: a character's pattern, as text of hexadecimal digits. The characters from 128 on have their patterns where
 ;; the value stack is, which moves up for them.
 .proc CallChar
     MoveFrom = $00
@@ -4823,7 +4834,7 @@ Unused37FA:
     BR Assign
 
     Number:
-    ; A number has to be 8 bytes, of which the last seven are less than 100, and the first two not too small
+    ; A number has to be 8 bytes, of which the last seven are less than 100, and the first of those not 0
     CEQ 8,@StringSize+1
     BR FileError
     MOVE @StringSize,RAM(@ItemPlace),@Fac
@@ -5219,7 +5230,7 @@ Unused37FA:
     CALL StartProgramFile
     DST @FileBlock,@ImagePlace
     DADD RAM(FILE_OFFSET(FileBlock)),@ImagePlace
-    DADD FILE_NAME - SYMBOL_NAME,@ImagePlace
+    DADD FILE_NAME - FILE_OPERATION,@ImagePlace
     DST @MemoryTop,RAM(FILE_RECORD(FileBlock))
     DSUB @ImagePlace,RAM(FILE_RECORD(FileBlock))
     DINC RAM(FILE_RECORD(FileBlock))
@@ -5431,7 +5442,7 @@ MessageCheckProgram:
     CALL EndRecord
     CALL DoFileOperation
     .byte PAB_CLOSE
-    B BasicEntries::NoProgramLeft
+    B BasicEntries::ForgetAndRead
 
     EndList:
     B BasicEntries::CommandLoop
@@ -6567,46 +6578,47 @@ Unused4D86:
 .endproc
 
 ;; The GPL routines of the statements and functions, for the console ROM's tables <StatementTable> and <ValueTable>.
-GplTable:
-    .dbyt StatementFor                      ; FOR
-    .dbyt StatementBreak                    ; BREAK
-    .dbyt StatementUnbreak                  ; UNBREAK
-    .dbyt StatementTrace                    ; TRACE
-    .dbyt StatementUntrace                  ; UNTRACE
-    .dbyt FileEntries::Read                 ; READ
-    .dbyt FileEntries::Print                ; PRINT
-    .dbyt StatementCall                     ; CALL
-    .dbyt ValueString                       ; a string in quotes
-    .dbyt FileEntries::Restore              ; RESTORE
-    .dbyt StatementRandomize                ; RANDOMIZE
-    .dbyt FileEntries::Input                ; INPUT
-    .dbyt FileEntries::Open                 ; OPEN
-    .dbyt FileEntries::Close                ; CLOSE
-    .dbyt ValueParentheses                  ; (
-    .dbyt ValuePlus                         ; +
-    .dbyt ValueMinus                        ; -
-    .dbyt FunctionAbs                       ; ABS
-    .dbyt FunctionAtn                       ; ATN
-    .dbyt FunctionCos                       ; COS
-    .dbyt FunctionExp                       ; EXP
-    .dbyt FunctionInt                       ; INT
-    .dbyt FunctionLog                       ; LOG
-    .dbyt FunctionSgn                       ; SGN
-    .dbyt FunctionSin                       ; SIN
-    .dbyt FunctionSqr                       ; SQR
-    .dbyt FunctionTan                       ; TAN
-    .dbyt FunctionLen                       ; LEN
-    .dbyt FunctionChr                       ; CHR$
-    .dbyt FunctionRnd                       ; RND
-    .dbyt FileEntries::Display              ; DISPLAY
-    .dbyt FileEntries::Delete               ; DELETE
-    .dbyt FunctionSeg                       ; SEG$
-    .dbyt FunctionStr                       ; STR$
-    .dbyt FunctionVal                       ; VAL
-    .dbyt FunctionPos                       ; POS
-    .dbyt FunctionAsc                       ; ASC
+.proc GplTable
+    BR StatementFor                         ; FOR
+    BR StatementBreak                       ; BREAK
+    BR StatementUnbreak                     ; UNBREAK
+    BR StatementTrace                       ; TRACE
+    BR StatementUntrace                     ; UNTRACE
+    BR FileEntries::Read                    ; READ
+    BR FileEntries::Print                   ; PRINT
+    BR StatementCall                        ; CALL
+    BR ValueString                          ; a string in quotes
+    BR FileEntries::Restore                 ; RESTORE
+    BR StatementRandomize                   ; RANDOMIZE
+    BR FileEntries::Input                   ; INPUT
+    BR FileEntries::Open                    ; OPEN
+    BR FileEntries::Close                   ; CLOSE
+    BR ValueParentheses                     ; (
+    BR ValuePlus                            ; +
+    BR ValueMinus                           ; -
+    BR FunctionAbs                          ; ABS
+    BR FunctionAtn                          ; ATN
+    BR FunctionCos                          ; COS
+    BR FunctionExp                          ; EXP
+    BR FunctionInt                          ; INT
+    BR FunctionLog                          ; LOG
+    BR FunctionSgn                          ; SGN
+    BR FunctionSin                          ; SIN
+    BR FunctionSqr                          ; SQR
+    BR FunctionTan                          ; TAN
+    BR FunctionLen                          ; LEN
+    BR FunctionChr                          ; CHR$
+    BR FunctionRnd                          ; RND
+    BR FileEntries::Display                 ; DISPLAY
+    BR FileEntries::Delete                  ; DELETE
+    BR FunctionSeg                          ; SEG$
+    BR FunctionStr                          ; STR$
+    BR FunctionVal                          ; VAL
+    BR FunctionPos                          ; POS
+    BR FunctionAsc                          ; ASC
+.endproc
 
-;; EOF, the last of the table: its entry of two bytes would not have been enough for the console ROM's address.
+;; EOF, the table's last entry.
 .proc ToFunctionEof
     B FileEntries::Eof
 .endproc
@@ -6902,7 +6914,7 @@ GplTable:
 
     ; Compared with the limit, by the step's sign: the loop may not run at all
     DST RAM(4(ValueStack)),@VariableValue
-    MOVE 8,RAM(@VariableValue),@StackItem
+    MOVE 8,RAM(@VariableValue),@Arg
     MOVE 8,RAM(-16(ValueStack)),@Fac
     XML FLOAT_COMPARE
     BS Runs
@@ -7489,7 +7501,7 @@ FloatOne:
     DSUB @OldString,@PartSize
     DSUB @StringBytes,@PartSize
     DINC @PartSize
-    BS Overlaps
+    BS InPlace
     DCHE @StringBytes,@PartSize
     BR MovePart
     DST @StringBytes,@PartSize
@@ -7504,7 +7516,7 @@ FloatOne:
     BR NextPart
     RTN
 
-    Overlaps:
+    InPlace:
     DSUB @StringBytes,@NewPlace
     RTN
 .endproc
@@ -7519,7 +7531,8 @@ FloatOne:
     CONT
 .endproc
 
-;; BREAK: stops the program, or marks lines to stop before them, with the first bit of their numbers.
+;; BREAK: stops the program, or marks lines to stop before them, with the first bit of their texts' addresses in the
+;; table.
 .proc StatementBreak
     SetsBreaks = $00
 
@@ -7594,14 +7607,14 @@ FloatOne:
 .proc FunctionService
     ScanFlags = $16
     FunctionFlags = $4C
-    ArgumentText = $5E
+    ArgumentType = $5E
     FunctionSymbol = $64
     ArgumentCount = $66
 
     CLR @StringLength+1
     DCLR @BasicError
-    CLR @ArgumentText
-    CLR @FunctionFlags
+    CLR @ArgumentType
+    CLR @ValueType
     CEQ TOKEN_LEFT_PARENTHESIS,@CurrentToken
     BR NoArgument
     XML PUSH_VALUE
@@ -7670,8 +7683,8 @@ FloatOne:
     XML PUSH_VALUE
     MOVE 8,@Arg,@Fac
 
-    ; A variable's string gets a copy
-    CEQ TYPE_STRING,@FunctionFlags
+    ; A variable's string may have moved: its address is read again
+    CEQ TYPE_STRING,@ValueType
     BR GiveArgument
     DCEQ TEMPORARY_STRING,@Fac
     BS GiveArgument
@@ -7681,7 +7694,7 @@ FloatOne:
     XML GET_TOKEN
     XML ASSIGN_VALUE
     PARSE 0
-    CEQ TYPE_STRING,@FunctionFlags
+    CEQ TYPE_STRING,@ValueType
     BR Number
     CZ RAM(3(ValueStack))
     BS StringNumberMismatch
@@ -8022,8 +8035,8 @@ FloatOne:
     RTN
 .endproc
 
-;; <CallSound>'s first values: the three tones' bytes, the volumes of all four, the last off for no noise, a byte that
-;; ends the list, and the places of the first tone and volume.
+;; <CallSound>'s first values: the three tones' bytes, their volumes, a byte for no noise yet, and the places of the
+;; first tone and volume.
 SoundBytes:
     .byte $80, $00, $A0, $00, $C0, $00
     .byte $9F, $BF, $DF, $FF, $00, $06
@@ -8059,7 +8072,7 @@ Unused57AC:
     Show:
     CALL EditorEntries::Error
     .dbyt MessageIoError
-    B BasicEntries::NoProgramLeft
+    B BasicEntries::ForgetAndRead
 .endproc
 
 .proc FileError

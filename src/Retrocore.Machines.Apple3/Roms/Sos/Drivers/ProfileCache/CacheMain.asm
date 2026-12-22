@@ -165,7 +165,7 @@ CHEKBYTS:
 ;; The count passed to the pseudo-DMA loop, in its steps of 4 bytes; $FF runs it to the end of its 64 steps, a page.
 DMA_CNT:
     .byte $00
-;; The number of blocks in the cache, 0-32 (control and status $34).
+;; The number of blocks in the cache (control and status $34): 0-32, unless control $33 let in too many.
 CACHE_COUNT:
     .byte $00
 ;; The address of the cache's memory, low and high byte (control $32). A high byte of 0 turns adding to it off.

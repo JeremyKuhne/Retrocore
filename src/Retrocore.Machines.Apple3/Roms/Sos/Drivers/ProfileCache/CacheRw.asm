@@ -102,10 +102,10 @@ GETB_ERR:
 
 ;; Points <CACHEPTR> at a slot of the cache's memory.
 ;;
-;; The memory must not cross the end of the 64K its X-byte reaches: the address starts again from 0 there, and the
-;; carry says that the block isn't in the cache.
+;; The memory must not cross the end of the 64K its X-byte reaches. The address starts again from 0 there, and once a
+;; slot starts past the end, the carry this leaves misleads both <FIND_CACHED> and the count of bytes read.
 ;; In: A = the slot, 0-31
-;; Out: CACHEPTR = its address, with the X-byte, carry = clear unless the address went past the end
+;; Out: CACHEPTR = its address, with the X-byte, carry = clear unless the slot starts past the end
 ;; Uses: A
 SLOT_ADDRESS:
     asl a                               ; 512 bytes to a slot
@@ -204,7 +204,7 @@ READ_CACHED:
 ;; The read request: reads whole blocks from the cache or the ProFile into the caller's buffer.
 ;;
 ;; A block that comes from the ProFile goes into the cache too while <CACHE_ADD> says so. It is copied from the buffer.
-;; For a buffer that starts in page $FE of extended memory, but not on the page, the copy runs past the end of the
+;; For a buffer that starts past $FE00 in extended memory, the copy runs past the end of the
 ;; buffer's 64K, so the end of the cached block is wrong. <READ_CACHED> goes through the next bank to avoid that.
 ;;
 ;; A parity error retries the block twice; a refused or unanswered handshake resets the ProFile once.
@@ -628,7 +628,7 @@ MOVIT:
 ;; page and bank for the new address.
 ;; In: MVCNT = the bytes moved minus one, the buffer as <ARBADR> sets it
 ;; Out: CNTLO = the count left, ADRLO = the next address, ADDRDMA = its pseudo-DMA address, BANKDMA = its bank, carry =
-;;   set when the next address is in page $80 of extended memory
+;;   set when the next address is in page $80 of extended memory or went past $FFFF
 ;; Uses: A, X
 ;; Keeps: Y
 ADJ_ADR:

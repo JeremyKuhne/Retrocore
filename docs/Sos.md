@@ -151,8 +151,8 @@ formatter drivers. David T. Craig published the listings, which are on [apple3.o
 the disk's bytes, the source follows the bytes and says so.
 
 The ProFile driver 1.00 is not Apple's, though more than two thirds of its code is the same as in Apple's 1.30. It has a
-cache of up to 32 blocks, in memory that a program finds and gives it with its own control codes `$32`-`$34`. If the
-drive refuses or doesn't answer a write, the driver runs a variable instead of the routine that resets the drive, and SOS
+cache of up to 32 blocks, in memory that a program finds and gives it with its own control codes `$32`-`$34`. When a
+write fails in a way that should reset the drive, the driver runs a variable instead of the routine that does it, and SOS
 stops with a system failure. `ProfileCache.asm` describes the cache and what else goes wrong with it.
 
 The `.RAM` drivers are not Apple's; both keep a RAM disk in the memory of Titan's III+IIe card. Titan's own, by

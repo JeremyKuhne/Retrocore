@@ -97,6 +97,8 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
     M50740-XXXSP's data sheet, the ADB microcontroller of ROM 00 and 01.
 11. `mitsubishi-740-series-software-manual-1989`: Mitsubishi's *Series 740 Software User's Manual* (1989): the 740
     family's instruction set, a superset of the 6502's.
+12. `toolbox-quick-reference-c-1989`: *Apple IIGS C Toolbox Quick Reference* (Apple, 1989): the names and numbers of the
+    tool sets' calls, those of the *Toolbox Reference*'s volumes 1 and 2 with them.
 
 Shared with the Macintosh plan, in `RetroCore/assets/docs/macintosh`: the IWM's specification, drawing and notes
 (`iwm-spec-1982`, `iwm-343-0041-A-drawing-1984`, `iwm-undocumented-features`, `software-control-of-iwm`); the 800K
@@ -191,7 +193,7 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
    starts. Once a ROM has a source, the launch and the tests take the SDK's build when the dump is missing, as every
    other machine's do.
 8. **The debugger learns the Toolbox and GS/OS.** A `JSL $E10000` with X holding a tool set and function disassembles
-   and steps as the tool's name (from the Toolbox References [9] and the volumes still to find), a `JSL $E100A8` as
+   and steps as the tool's name (from the Toolbox Reference [9] and the quick reference [12]), a `JSL $E100A8` as
    the GS/OS or ProDOS 16 call it names [8], and the call stack steps through the dispatcher; banks `$E0` and `$E1`
    get the firmware's names [2 App. H]. Names come from Apple's documents; Dave Lyons's Nifty List, already noted in
    [StaticAnalysis.md](StaticAnalysis.md), is used only once its license is checked.
@@ -311,9 +313,14 @@ What is missing:
   ROM 01 and ROM 03; and the display's keys, held by their place on the keyboard, and its mouse (`Apple2gsDebugTargetTests`, `DesktopApple2gsTests`,
   `tools/Test-AppleIIgsDap.mjs`). System 6.0.1 was run to the Finder in a debugging session by hand.
 
+- **The Toolbox's and GS/OS's calls** (decision 8) have their names in the Disassembly view, breakpoints and log
+  messages (`ToolboxCalls`, `GsOsCalls`), with the vectors at the start of bank `$E1`
+  ([Breakpoints.md](../Breakpoints.md#toolbox-and-gsos-call-breakpoints)). The copy of [8] ends before its appendix A,
+  so the calls as ProDOS 16 took them show without their parameters.
+
 Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
-Of phase 8, the names of the Toolbox's and GS/OS's calls (decision 8), project targets (a W65C816 project CPU and a
-`machine.inc`), **Add Card** and the card options, and line-by-line debugging of its Applesoft are to come.
+Of phase 8, project targets (a W65C816 project CPU and a `machine.inc`), **Add Card** and the card options, names for
+the firmware's memory in banks `$E0` and `$E1`, and line-by-line debugging of its Applesoft are to come.
 
 What the documents and MAME said to phase 0's questions about memory:
 

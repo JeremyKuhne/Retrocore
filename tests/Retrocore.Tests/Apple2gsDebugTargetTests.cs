@@ -291,6 +291,135 @@ public sealed class Apple2gsDebugTargetTests
     });
 
     /// <summary>
+    ///  A listing names the Toolbox and GS/OS calls a program makes, with the parameters after an inline GS/OS call,
+    ///  and breakpoints and log messages name them as the program makes them.
+    /// </summary>
+    [TestMethod]
+    public void SystemCallsAreNamed() => WithRoms((args, folder) =>
+    {
+        string source = Path.Join(folder, "main.asm");
+        File.WriteAllText(source, """
+                        .cpu W65C816
+                        .org $2000
+                Main:   clc
+                        xce
+                        rep #$30
+                        .a16
+                        .i16
+                        ldx #$0E09
+                        jsl $E10000
+                        ldx #$090E
+                        nop
+                        jsl $E10000
+                        jsl $E100A8
+                        .word $2010
+                        .dword Block
+                        pea 0
+                        pea Close
+                        pea $2014
+                        jsl $E100B0
+                        jsl $E10064
+                        ldx #$0109
+                        jsl $E10000
+                Done:   bra Done
+                Block:  .word 2, 0
+                        .dword Name
+                Name:   .word 5
+                        .byte "NOTES"
+                Close:  .word 1, 3
+            """);
+
+        args["machine"] = "apple2gs";
+        args["source"] = source;
+        args["stopOnEntry"] = true;
+        args["bootSeconds"] = 0.01;
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", args.DeepClone().AsObject());
+        Apple2gsDebugTarget target = (Apple2gsDebugTarget)(typeof(DebugSession)
+            .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.GetValue(client.Session) ?? throw new AssertFailedException("No target field."));
+
+        // The system's side: the dispatcher and the stack call return, and the inline call returns past its parameters.
+        byte[] inline =
+        [
+            0xA3, 0x01, // lda 1,s
+            0x18, // clc
+            0x69, 0x06, 0x00, // adc #6
+            0x83, 0x01, // sta 1,s
+            0x6B // rtl
+        ];
+
+        target.Program.Load(0xE1_0000, [0x6B]);
+        target.Program.Load(0xE1_0064, [0x6B]);
+        target.Program.Load(0x03_0000, inline);
+        target.Program.Load(0xE1_00A8, [0x5C, 0x00, 0x00, 0x03]);
+        target.Program.Load(0xE1_00B0, [0x6B]);
+
+        string[] rows = [.. (client.Request("disassemble", new JsonObject
+        {
+            ["memoryReference"] = "0x2000",
+            ["instructionCount"] = 18
+        }).Array("instructions") ?? []).OfType<JsonObject>().Select(row => row.String("instruction") ?? "")];
+
+        rows.Should().Equal(
+            "CLC",
+            "XCE",
+            "REP #$30",
+            "LDX #$0E09",
+            "JSL $E10000 ; tool SyncADBReceive",
+            "LDX #$090E",
+            "NOP",
+            "JSL $E10000 ; DISPATCH1",
+            "JSL $E100A8 ; gsos Open",
+            ".word $2010",
+            $".dword ${Label("Block"):X8}",
+            "PEA $0000",
+            $"PEA ${Label("Close"):X4}",
+            "PEA $2014",
+            "JSL $E100B0",
+            "JSL $E10064 ; INCBUSYFLG",
+            "LDX #$0109",
+            "JSL $E10000 ; tool $0109");
+
+        client.Request("setFunctionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(
+                new JsonObject { ["name"] = "tool sync adb receive" },
+                new JsonObject { ["name"] = "gsos $2010" },
+                new JsonObject { ["name"] = "gsos", ["logMessage"] = "{gsos}, {tool}" },
+                new JsonObject { ["name"] = "tool $0109" },
+                new JsonObject { ["name"] = "tool nothing" },
+                new JsonObject { ["name"] = "sos OPEN" })
+        }).Array("breakpoints")?.OfType<JsonObject>().Select(breakpoint => breakpoint.Bool("verified"))
+            .Should().Equal(true, true, true, true, false, false);
+
+        ContinueTo("Toolbox call SyncADBReceive ($0E09) at $002007.");
+        ContinueTo("GS/OS call Open ($2010) at $002013.", "Open \"NOTES\", {tool: no Toolbox call is made here}");
+        target.SystemCall(0x2013).Should().Be(new SystemCall(GsOsCalls.Set, 0x2010));
+        target.DescribeSystemCall(0x2013).Should().Be("Open \"NOTES\"");
+        target.CallAt(0x2013).Should().Be((0xE1_00A8u, 10));
+        client.Request("next", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("step");
+        target.ProgramCounter.Should().Be(0x201Du, "a step over the call goes past its parameters");
+        ContinueTo("Toolbox call $0109 at $002031.", "Close ref 3, {tool: no Toolbox call is made here}");
+
+        int Label(string name)
+        {
+            JsonObject arguments = new() { ["expression"] = name };
+            string value = client.Request("evaluate", arguments).String("result") ?? "";
+            return Convert.ToInt32(value.Split(' ')[0].TrimStart('$'), fromBase: 16);
+        }
+
+        void ContinueTo(string description, string? logged = null)
+        {
+            client.Request("continue", new JsonObject { ["threadId"] = 1 });
+            if (logged is not null) { client.Event("output").String("output").Should().Contain(logged); }
+            client.Event("stopped").String("description").Should().Be(description);
+        }
+    });
+
+    /// <summary>
     ///  With Apple's ROM, the disk of ProDOS 8 starts, a key pressed by its code types, and a program that BASIC saves
     ///  changes the disk that the host sees.
     /// </summary>

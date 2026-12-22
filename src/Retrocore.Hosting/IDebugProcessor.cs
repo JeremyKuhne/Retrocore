@@ -175,15 +175,21 @@ internal interface IDebugProcessor : IDebugMemory
     string? Trap(uint address);
 
     /// <summary>
-    ///  Names the operating system call an instruction makes, such as an Apple III program's BRK into SOS.
+    ///  Gets the operating systems whose calls it can name, such as the Apple III's SOS.
+    /// </summary>
+    IReadOnlyList<SystemCallSet> SystemCallSets { get; }
+
+    /// <summary>
+    ///  Finds the operating system call an instruction makes with the registers as they are, such as an Apple III
+    ///  program's BRK into SOS.
     /// </summary>
     /// <param name="address">The instruction's address.</param>
-    /// <returns>The call's name and number, or null when it makes none.</returns>
-    (string Name, byte Number)? SystemCall(uint address);
+    /// <returns>The call, or null when it makes none.</returns>
+    SystemCall? SystemCall(uint address);
 
     /// <summary>
     ///  Describes the operating system call an instruction makes with its main parameters, for a log message's
-    ///  <c>{sos}</c>.
+    ///  <c>{sos}</c>, <c>{tool}</c> or <c>{gsos}</c>.
     /// </summary>
     /// <param name="address">The instruction's address.</param>
     /// <returns>The description, or null when it makes none.</returns>

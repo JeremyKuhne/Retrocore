@@ -163,7 +163,7 @@ The BASIC library (`Retrocore.Basic`) reads Business BASIC programs as the `busi
   bank pair into the next. The library reads them as flat addresses, through the X-bytes.
 - **In files.** A program file (SOS type `$09`) is two bytes, which 1.0, 1.1 and 1.2 set to the program's length and
   later ones leave zero and ignore, then the program as it lies in memory. The library writes the length, so its files
-  load in every version.
+  of up to 64K load in every version.
 - **As text.** Reserved words are one-byte tokens, or `$FF` and a token from a second list for the functions and words
   such as `THEN` and `TO`. The tokenizer is BASIC's `Tokenize` (Apple's `CRUNCH`): a word is reserved only with a
   separator (not a letter, digit or period) before and after it, so names may hold reserved words, as `PRINTER` does;
@@ -171,7 +171,7 @@ The BASIC library (`Retrocore.Basic`) reads Business BASIC programs as the `busi
 
 `--basic list file --dialect business` lists a program file, and `--basic tokenize file.business.bas out` writes
 one. [`retrocore media`](DiskImages.md#changing-an-image) puts it on a SOS disk image, where BASIC can `LOAD` or `RUN` it
-(`HELLO` in the disk's root runs when BASIC starts), and lists the programs already there:
+(`HELLO` in the boot disk's root runs when BASIC starts), and lists the programs already there:
 
 ```text
 > retrocore --basic tokenize menu.business.bas menu.bin

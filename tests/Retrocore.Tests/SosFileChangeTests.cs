@@ -58,6 +58,7 @@ public sealed class SosFileChangeTests
         IDirectoryVolume volume = Open(built.Export());
         IDirectoryVolume Next(byte[] image) => volume = Open(image);
         Next(volume.Write("HELLO", Program(Hello), new("BASIC")));
+        int? free = volume.Space?.Free;
         Next(volume.MakeDirectory("WORK"));
         Next(volume.MakeDirectory("WORK/EMPTY"));
         Next(volume.Write("WORK/NOTE", "KEPT AS A FILE\r"u8, new("TEXT")));
@@ -100,12 +101,14 @@ public sealed class SosFileChangeTests
             catalog.Should().Contain(row => row.Contains(file.Type) && row.Contains(file.Name), string.Join('\n', catalog));
         }
 
-        // Everything here can be deleted, so SOS and the volume agree on whose each block is.
+        // Everything here can be deleted, which frees every block again, so SOS and the volume agree on whose each is.
         Next(volume.SetLocked("WORK/COPY", locked: false));
         foreach (string name in (string[])["/INNER/SAVED", "/INNER", "/OLDER", "/NOTE", "/PROGRAM", "/COPY", ""])
         {
             Next(volume.Delete($"WORK{name}"));
         }
+
+        volume.Space?.Free.Should().Be(free).And.BePositive();
 
         bool Row(string start) => machine.ReadTextScreen().Any(row => row.StartsWith(start, StringComparison.Ordinal));
         bool Prompts() => machine.ReadTextScreen().LastOrDefault(row => row.Trim().Length > 0)?.Trim() is ")";

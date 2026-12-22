@@ -62,12 +62,12 @@ namespace Retrocore.Machines.Chips;
 ///   again.
 ///  </para>
 ///  <para>
-///   The reset values are MAME's (<c>z80scc.cpp</c>, which takes them from the SCC user's manual) but for WR3's and the
-///   hardware reset's WR14, where MAME sets <c>$30</c>, loopback on: RR0
+///   The reset values are MAME's (<c>z80scc.cpp</c>, which takes them from the SCC user's manual) but for WR3's and
+///   the hardware reset's WR9 and WR14, where MAME keeps WR9's bits 2-5 and sets WR14 to <c>$30</c>, loopback on: RR0
 ///   <c>$44</c> (transmit buffer empty, transmit underrun), RR1 <c>$07</c> (all sent, residue code 3), and after a
-///   hardware reset WR14 <c>$20</c>, local loopback off; a reset clears WR3's receiver enable and keeps its other bits,
-///   as the manual's table gives it, where MAME keeps the enable alone. WR9's reset command bits 6-7 reset channel B
-///   (1), channel A (2) or the whole chip (3).
+///   hardware reset WR14 <c>$20</c>, local loopback off, and WR9 <c>$C0</c> with its bits 0-1 kept; a reset clears
+///   WR3's receiver enable and keeps its other bits, as the manual's table gives it, where MAME keeps the enable
+///   alone. WR9's reset command bits 6-7 reset channel B (1), channel A (2) or the whole chip (3).
 ///  </para>
 ///  <para>
 ///   What this takes from MAME follows MAME 0.289's <c>z80scc.cpp</c> (BSD-3-Clause, copyright holder Joakim
@@ -225,8 +225,14 @@ public sealed partial class Scc8530
     }
 
     /// <summary>
-    ///  Resets the chip, as its reset input or WR9's hardware reset command does.
+    ///  Resets the chip, as its reset input does: RD and WR together.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   WR9's hardware reset command does the same, but for WR9 itself, which keeps what the command wrote,
+    ///   its unused bit 5 clear.
+    ///  </para>
+    /// </remarks>
     public void Reset()
     {
         // Both channels reset, then the registers whose hardware reset values differ.
@@ -239,7 +245,7 @@ public sealed partial class Scc8530
             write[14] = (byte)((write[14] & 0xC0) | 0x20);
         }
 
-        _masterControl = (byte)((_masterControl & 0x3C) | 0xC0);
+        _masterControl = (byte)((_masterControl & 0x03) | 0xC0);
     }
 
     /// <summary>
@@ -295,6 +301,7 @@ public sealed partial class Scc8530
                         break;
                     case 3:
                         Reset();
+                        _masterControl = (byte)(value & 0xDF);
                         break;
                 }
 

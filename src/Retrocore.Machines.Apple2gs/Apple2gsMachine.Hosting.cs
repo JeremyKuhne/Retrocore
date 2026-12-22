@@ -13,6 +13,7 @@ public sealed partial class Apple2gsMachine
     // The fast rate, before the RAM's refresh and the slow cycles take their share.
     private const int ReferenceHertz = 2_863_636;
     private static readonly string[] s_memoryAreas = Enum.GetNames<Apple2gsMemoryArea>();
+    private IReadOnlyList<Devices.IDevice>? _devices;
 
     /// <summary>
     ///  Runs a number of processor clocks.
@@ -66,7 +67,8 @@ public sealed partial class Apple2gsMachine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    IReadOnlyList<Devices.IDevice> IMachine.Devices => [];
+    IReadOnlyList<Devices.IDevice> IMachine.Devices => _devices ??=
+        [Bus.MegaII.PrinterPort.Device, Bus.MegaII.ModemPort.Device];
 
     /// <inheritdoc/>
     ProcessorCycle IMachine.LastCycle => Processor.LastCycle;

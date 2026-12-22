@@ -30,6 +30,11 @@ namespace Retrocore.Hosting;
 /// <param name="Dialect">The BASIC a listing is in, or null.</param>
 public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dialect = null)
 {
+    /// <summary>
+    ///  Where the characters start that stand for bytes with no character, in Unicode's private use area.
+    /// </summary>
+    internal const char Odd = '\uE000';
+
     private const byte EndOfText = 0x1A;
 
     /// <summary>
@@ -64,7 +69,10 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         AsText(fileSystem, file, contents, controls: false);
 
     /// <inheritdoc cref="AsText(string, MediaFile, ReadOnlySpan{byte})"/>
-    /// <param name="controls">Whether a control code stays as it is, but for a Commodore's.</param>
+    /// <param name="controls">
+    ///  Whether a control code stays as it is, and a byte that is no character of Unicode's is <see cref="Odd"/> and its
+    ///  value, as a Commodore's control codes are too.
+    /// </param>
     internal static string AsText(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents, bool controls)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
@@ -99,7 +107,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             }
 
             char? character = commodore ? Petscii(value, cased) : value is >= 0x20 and < 0x7F or (byte)'\t' ? (char)value : null;
-            if (character is null && controls && !commodore && value < 0x80) { character = (char)value; }
+            if (controls) { character ??= value < 0x80 && !commodore ? (char)value : (char)(Odd + value); }
             if (character is { } shown)
             {
                 text.Append(shown);

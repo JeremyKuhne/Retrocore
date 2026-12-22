@@ -245,7 +245,7 @@ public class MediaCommandTests
         Run(0, "put", disk, listing, "--text").Should().EndWith("to HELLO.\n");
         Run(0, "view", disk, "HELLO").Should().Contain("10 PRINT 1");
         Run(0, "put", disk, Write("notes.txt", "One\n“Two”\n"u8.ToArray()), "NOTES", "--text").Should().Contain("became '?'");
-        Run(1, "put", disk, Write("raw.txt", [0xFF]), "--text").Should().Contain("not a UTF-8 text file");
+        Run(1, "put", disk, Write("raw.txt", [0xFF]), "--text").Should().Contain("not UTF-8 text");
         Run(0, "get", disk, "--all", Path.Join(_folder, "text"), "--text");
         File.ReadAllText(Path.Join(_folder, "text", "HELLO.bas")).Should().Be("REM retrocore applesoft\n10 PRINT 1\n");
         Run(0, "get", disk, "notes", Path.Join(_folder, "text", "n"), "--text");

@@ -294,9 +294,10 @@ Copied 1 files to listings.
 ```
 
 `--text` makes `get`'s copies of text and BASIC programs ones to read here: UTF-8 in a `.txt` file, and a program's
-listing in a `.bas` file, whose first line names its dialect, such as `applesoft`. Other files, and damaged ones, are
-copied as above, and so is a text file with zeros in it, which holds records. **Copy as Text To…** in the window's menu
-does the same.
+listing in a `.bas` file, whose first line names its dialect, such as `applesoft`. A program that was saved as text
+stays as it is, in a `.bas` file if it has that name. A byte that is no character, such as a graphics one, becomes
+`\x8F`, with a warning. Other files, and damaged ones, are copied as above, and so is a text file with zeros in it,
+which holds records. **Copy as Text To…** in the window's menu does the same.
 
 `put --text` goes the other way, and the window does so for every `.txt` and `.bas` file it copies to an image:
 
@@ -315,12 +316,15 @@ does the same.
   program for DOS, ProDOS or SOS loses the `.bas` from its name.
 - A listing with an error, or in a BASIC the system does not have, is copied as text with a warning. So is one for CP/M
   that has lines without numbers and names no dialect, as CBASIC's source files do.
+- TRSDOS 6 and Pascal have no BASIC that Retrocore checks a listing against. One that names a dialect is copied as that
+  program's text, with a warning that the dialect is another.
 - A character that the system does not have becomes `?`, with a warning.
 - A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is
   by the window, and refused by `put --text`.
 
 Between two images the window copies files as they are stored where both systems keep them alike. It asks once whether
-to convert the others: text to the other system's, and a program whose BASIC the other does not have to its listing.
+to convert the others: text to the other system's, and a program whose BASIC the other does not have to its listing. A
+move leaves the original of one that did not convert whole.
 
 ## The library
 

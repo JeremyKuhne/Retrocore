@@ -3,10 +3,10 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
-using System.Text.RegularExpressions;
 using Retrocore.Basic;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
+using Touki.Text;
 
 namespace Retrocore.Hosting;
 
@@ -20,7 +20,7 @@ namespace Retrocore.Hosting;
 ///   the tokens of the BASIC that the system starts, as its <c>SAVE</c> writes them.
 ///  </para>
 /// </remarks>
-public static partial class TextConversion
+public static class TextConversion
 {
     private const byte EndOfText = 0x1A;
     private const int CpmRecord = 128;
@@ -39,7 +39,7 @@ public static partial class TextConversion
         ArgumentNullException.ThrowIfNull(file);
         HostFile copy = volume.Export(file.Path);
         if (copy.Problem is not null) { return copy; }
-        string name = AppleType().Replace(copy.Name, "");
+        (string name, string? type, _) = HostFile.ParseName(copy.Name);
         if (volume.FileSystem.StartsWith("Commodore", StringComparison.Ordinal))
         {
             // Its type, such as .prg.
@@ -48,14 +48,34 @@ public static partial class TextConversion
 
         if (FilePreview.Program(volume.FileSystem, file, copy.Contents) is { } program)
         {
-            return Copy(EndsWith(name, ".bas") ? name : $"{name}.bas", program.ToText(pragma: true));
+            return Copy(EndsWith(name, ".bas") ? name : $"{name}.bas", program.ToText(pragma: true), problem: null);
         }
 
         if (Plain(volume.FileSystem, file, copy.Contents) is not { } text) { return copy; }
         if (EndsWith(name, ".TEXT")) { name = name[..^".TEXT".Length]; }
-        return Copy(EndsWith(name, ".txt") || EndsWith(name, ".bas") ? name : $"{name}.txt", text);
+        using ValueStringBuilder shown = new(stackalloc char[256]);
+        int odd = 0;
+        foreach (char character in text)
+        {
+            if (character is < FilePreview.Odd or > (char)(FilePreview.Odd + 0xFF))
+            {
+                shown.Append(character);
+                continue;
+            }
 
-        static HostFile Copy(string name, string text) => new(name, Encoding.UTF8.GetBytes(text));
+            shown.Append($"\\x{character - FilePreview.Odd:X2}");
+            odd++;
+        }
+
+        string? problem = odd == 0
+            ? null
+            : $"{(odd == 1 ? "A byte that is no character is" : $"{odd:N0} bytes that are no characters are")} written as \\x and the value in hex.";
+
+        return Copy(EndsWith(name, ".txt") || EndsWith(name, ".bas") ? name : $"{name}.txt", shown.ToString(), problem);
+
+        // An Apple II file's own name can be one that is refused here without its type.
+        HostFile Copy(string name, string text, string? problem) =>
+            new(type is null ? name : HostFile.SafeName(name), Encoding.UTF8.GetBytes(text), Problem: problem);
     }
 
     /// <summary>
@@ -65,7 +85,8 @@ public static partial class TextConversion
     /// <remarks>
     ///  <para>
     ///   A listing that is not a program of a BASIC the system has is copied as text, with what is wrong with it. So is
-    ///   one for CP/M that names no dialect and has lines without numbers, as other BASICs' source files there do.
+    ///   one for CP/M that names no dialect and has lines without numbers, as other BASICs' source files there do. One
+    ///   for a system whose BASIC Retrocore does not have is text, and is checked only when it names its dialect.
     ///  </para>
     /// </remarks>
     /// <param name="fileSystem">The volume's <see cref="IMediaVolume.FileSystem"/>.</param>
@@ -75,6 +96,7 @@ public static partial class TextConversion
     ///  The converted file, or null when the file is to be copied as it is: it is not UTF-8 text, or has the zeros or
     ///  the end marks of a system's own files, or the system's form is not one that Retrocore writes.
     /// </returns>
+    /// <exception cref="InvalidDataException">A line, or the program, is longer than the system keeps.</exception>
     public static ConvertedFile? FromLocal(string fileSystem, string name, byte[] contents)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
@@ -90,34 +112,37 @@ public static partial class TextConversion
         if (named is not null) { stem = Path.GetFileNameWithoutExtension(stem); }
         name = to is TextFamily.Dos or TextFamily.ProDos ? stem : $"{stem}.BAS";
         BasicDialect[] dialects = Dialects(fileSystem);
-        if (dialects.Length == 0) { return AsText(fileSystem, to, name, WithoutPragma(text)); }
-        BasicParseResult result = BasicProgram.Parse(text, named ?? dialects[0]);
-        string? problem = null;
+        string[] lines = [.. Lines(text).Split('\n').Where(line => !string.IsNullOrWhiteSpace(line))];
+        bool isNamed = named is not null || (lines.Length != 0 && BasicText.Pragma(lines[0], out _) is not null);
+        bool isNumbered = Array.TrueForAll(lines, line => char.IsAsciiDigit(line.TrimStart()[0]));
+        if (!isNamed && (dialects.Length == 0 || (to == TextFamily.Cpm && !isNumbered)))
+        {
+            // Other BASICs' source files under CP/M have no numbers, and Pascal has no BASIC.
+            return AsText(fileSystem, to, name, text, isNumbered || to == TextFamily.Pascal
+                ? null
+                : "It has lines without numbers and names no dialect, so it was copied as text.");
+        }
+
+        BasicParseResult result = BasicProgram.Parse(text, named ?? (dialects.Length == 0 ? null : dialects[0]));
         if (result.Program is not { } program)
         {
             BasicDiagnostic error = result.Diagnostics.First(diagnostic => diagnostic.Severity == BasicSeverity.Error);
-            problem = $"Line {error.Line + 1}: {error.Message} It was copied as text.";
-        }
-        else if (Array.TrueForAll(dialects, dialect => dialect.Name != program.Dialect.Name))
-        {
-            problem = $"It is {program.Dialect.DisplayName}, which {fileSystem} does not have, so it was copied as text.";
-        }
-        else if (to == TextFamily.Cpm && named is null && !IsNumbered(text))
-        {
-            problem = "It has lines without numbers and names no dialect, so it was copied as text.";
-        }
-        else if (program.Lines.Count != 0)
-        {
-            (byte[] stored, string? type, int? address) = Stored(to, program);
-            string? warning = result.Diagnostics.Count == 0
-                ? null
-                : $"Line {result.Diagnostics[0].Line + 1}: {result.Diagnostics[0].Message}";
-
-            return new(name, stored, type, address, warning);
+            return AsText(fileSystem, to, name, text, $"Line {error.Line + 1}: {error.Message} It was copied as text.");
         }
 
-        ConvertedFile copy = AsText(fileSystem, to, name, text);
-        return copy with { Problem = problem ?? copy.Problem };
+        if (!Array.Exists(dialects, dialect => dialect.Name == program.Dialect.Name))
+        {
+            string problem = $"It is {program.Dialect.DisplayName}, which {fileSystem} does not have, so it was copied as text.";
+            return AsText(fileSystem, to, name, Listing(program), problem);
+        }
+
+        if (program.Lines.Count == 0) { return AsText(fileSystem, to, name, text); }
+        (byte[] stored, string? type, int? address) = Stored(to, program);
+        string? warning = result.Diagnostics.Count == 0
+            ? null
+            : $"Line {result.Diagnostics[0].Line + 1}: {result.Diagnostics[0].Message}";
+
+        return new(name, stored, type, address, warning);
     }
 
     /// <summary>
@@ -133,6 +158,7 @@ public static partial class TextConversion
     ///  The converted file, or null when a copy as stored serves: the file is neither, or both systems keep it the same
     ///  way, or the other's way is not one that Retrocore writes.
     /// </returns>
+    /// <exception cref="InvalidDataException">A line is longer than the other system keeps.</exception>
     public static ConvertedFile? Between(string from, MediaFile file, byte[] contents, string to, string name)
     {
         ArgumentNullException.ThrowIfNull(from);
@@ -146,7 +172,7 @@ public static partial class TextConversion
         {
             return Array.Exists(Dialects(to), dialect => dialect.Name == program.Dialect.Name)
                 ? null
-                : AsText(to, family, name, program.ToText());
+                : AsText(to, family, name, Listing(program));
         }
 
         // ProDOS keeps Pascal's text files as Pascal does.
@@ -210,15 +236,18 @@ public static partial class TextConversion
         if (!FilePreview.IsPlainText(fileSystem, file, contents)) { return null; }
 
         // Pascal's pages end in zeros.
-        ReadOnlySpan<byte> text = contents.AsSpan().TrimEnd((byte)0);
+        // After a CP/M file's end is what its last records held before.
+        ReadOnlySpan<byte> text = contents;
+        int end = FilePreview.IsCpm(fileSystem) ? text.IndexOf(EndOfText) : -1;
+        text = (end < 0 ? text : text[..end]).TrimEnd((byte)0);
         return text.Contains((byte)0) && !FilePreview.IsPascalText(fileSystem, file)
             ? null
             : FilePreview.AsText(fileSystem, file, text, controls: true);
     }
 
-    private static ConvertedFile AsText(string fileSystem, TextFamily family, string name, string text)
+    private static ConvertedFile AsText(string fileSystem, TextFamily family, string name, string text, string? problem = null)
     {
-        text = text.ReplaceLineEndings("\n");
+        text = Lines(text);
         int lost = 0;
         int first = -1;
         char[] characters = text.ToCharArray();
@@ -232,19 +261,26 @@ public static partial class TextConversion
             lost++;
         }
 
-        string? problem = null;
         if (first >= 0)
         {
             int line = text.AsSpan(0, first).Count('\n') + 1;
             string which = lost == 1 ? $"A character on line {line} is" : $"{lost:N0} characters, the first on line {line}, are";
-            problem = $"{which} not in {fileSystem}'s text, and became '?'.";
+            string marked = $"{which} not in {fileSystem}'s text, and became '?'.";
+            problem = problem is null ? marked : $"{problem} {marked}";
         }
 
         text = new(characters);
         if (family == TextFamily.Pascal)
         {
             if (EndsWith(name, ".txt")) { name = name[..^".txt".Length]; }
-            return new(EndsWith(name, ".TEXT") ? name : $"{name}.TEXT", PascalTextFile.Write(text), "TEXT", Problem: problem);
+            try
+            {
+                return new(EndsWith(name, ".TEXT") ? name : $"{name}.TEXT", PascalTextFile.Write(text), "TEXT", Problem: problem);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new InvalidDataException("It has a line longer than the 1,024 bytes that a page of Pascal's text holds.", exception);
+            }
         }
 
         bool apple = family is TextFamily.Dos or TextFamily.ProDos;
@@ -274,23 +310,29 @@ public static partial class TextConversion
         return bytes.ContainsAny((byte)0, EndOfText) || !System.Text.Unicode.Utf8.IsValid(bytes) ? null : Encoding.UTF8.GetString(bytes);
     }
 
-    // Whether the text names its dialect, or every line of it starts with a number.
-    private static bool IsNumbered(string text)
-    {
-        string[] lines = [.. text.ReplaceLineEndings("\n").Split('\n').Where(line => !string.IsNullOrWhiteSpace(line))];
-        return (lines.Length != 0 && BasicText.Pragma(lines[0], out _) is not null)
-            || Array.TrueForAll(lines, line => char.IsAsciiDigit(line.TrimStart()[0]));
-    }
+    // Text with a line feed after each line. A form feed is within one, as systems keep it.
+    private static string Lines(string text) =>
+        text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
-    // A listing without the line that names its dialect, which has no number, so that a BASIC which loads text takes it.
-    private static string WithoutPragma(string text)
+    // A program's lines with the bytes themselves that the text form has escapes for. Those that no text file has within
+    // a line stand for themselves as in FilePreview.
+    private static string Listing(BasicProgram program)
     {
-        int end = text.IndexOf('\n', StringComparison.Ordinal);
-        return end >= 0 && BasicText.Pragma(text[..end], out bool numbered) is not null && !numbered ? text[(end + 1)..] : text;
+        using ValueStringBuilder listing = new(stackalloc char[256]);
+        foreach (string line in program.ToText().Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            foreach (int unit in BasicText.Parse(line, zero: true))
+            {
+                byte value = (byte)unit;
+                bool kept = value is < 0x80 and not (0 or (byte)'\n' or (byte)'\r' or EndOfText);
+                listing.Append(kept ? (char)value : (char)(FilePreview.Odd + value));
+            }
+
+            listing.Append('\n');
+        }
+
+        return listing.ToString();
     }
 
     private static bool EndsWith(string name, string end) => name.EndsWith(end, StringComparison.OrdinalIgnoreCase);
-
-    [GeneratedRegex("#[0-9A-F]{6}$")]
-    private static partial Regex AppleType();
 }

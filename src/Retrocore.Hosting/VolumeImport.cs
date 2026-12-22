@@ -138,10 +138,8 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if ((text || name.EndsWith(".bas", StringComparison.OrdinalIgnoreCase))
             && TextConversion.FromLocal(editor.Volume.FileSystem, name, contents) is { } converted)
         {
-            // One that has the system's form already is not said to be converted.
-            return converted.Contents.AsSpan().SequenceEqual(contents)
-                ? File(path, converted.Name.ToUpperInvariant(), contents, new(converted.Type, converted.Address), directory)
-                : Converted(path, converted.Name.ToUpperInvariant(), converted, locked: false, directory);
+            converted = converted with { Name = converted.Name.ToUpperInvariant() };
+            return Converted(path, converted, locked: false, directory);
         }
 
         // Pascal's text files have a page of their own before the text, so there a name does not make one.
@@ -175,11 +173,23 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         }
 
         HostFile copy = from.Export(file.Path);
-        if (convert is not null
-            && TextConversion.Between(from.FileSystem, file, copy.Contents, editor.Volume.FileSystem, name) is { } converted
-            && (_converts ??= convert(file.Path)))
+        ConvertedFile? converted = null;
+        if (convert is not null && _converts != false)
         {
-            return Converted(file.Path, converted.Name, converted, file.Locked, directory);
+            try
+            {
+                converted = TextConversion.Between(from.FileSystem, file, copy.Contents, editor.Volume.FileSystem, name);
+            }
+            catch (InvalidDataException exception)
+            {
+                _problems.Add(new(file.Path, $"{exception.Message} It was copied as it is stored.", Copied: true));
+            }
+        }
+
+        if (converted is not null && (_converts ??= convert?.Invoke(file.Path)) == true)
+        {
+            // One that lost something is not the original's equal, which a move then leaves.
+            return Converted(file.Path, converted, file.Locked, directory, name) && converted.Problem is null;
         }
 
         (_, string? type, int? address) = HostFile.ParseName(copy.Name);
@@ -194,22 +204,23 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         return copy.Problem is null;
     }
 
-    // Copies a file in the volume's form, saying what of it did not convert.
-    private bool Converted(string from, string name, ConvertedFile file, bool locked, string directory)
+    // Copies a file in the volume's form, saying what of it did not convert, and that its name is another than it had.
+    private bool Converted(string from, ConvertedFile file, bool locked, string directory, string? name = null)
     {
-        if (!File(from, name, file.Contents, new(file.Type, file.Address, Locked: locked), directory)) { return false; }
+        MediaFileOptions options = new(file.Type, file.Address, Locked: locked);
+        if (!File(from, file.Name, file.Contents, options, directory, name)) { return false; }
         Conversions++;
         if (file.Problem is not null) { _problems.Add(new(from, file.Problem, Copied: true)); }
         return true;
     }
 
     // Copies one file, unless its name is taken and it is not to go there.
-    private bool File(string from, string name, byte[] contents, MediaFileOptions options, string directory)
+    private bool File(string from, string name, byte[] contents, MediaFileOptions options, string directory, string? before = null)
     {
         if (Place(from, name, directory, isDirectory: false) is not { } place) { return false; }
         string path = Joined(directory, place.Name);
         Write(from, path, contents, options, place.Replaces);
-        Placed(name, place.Name, path);
+        Placed(before ?? name, place.Name, path);
         Copies++;
         return true;
     }

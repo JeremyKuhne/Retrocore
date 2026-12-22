@@ -376,7 +376,8 @@ internal static class MediaCommand
             if (text)
             {
                 ConvertedFile converted = TextConversion.FromLocal(volume.FileSystem, own, contents)
-                    ?? throw new NotSupportedException($"{file} is not a UTF-8 text file that {volume.FileSystem} has a form for.");
+                    ?? throw new NotSupportedException(
+                        $"{file} does not convert: it is not UTF-8 text, or has a zero or a $1A in it, or {volume.FileSystem} files are not written. Leave out --text.");
 
                 (own, contents, problem) = (converted.Name.ToUpperInvariant(), converted.Contents, converted.Problem);
                 if (!given) { name = own; }

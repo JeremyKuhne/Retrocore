@@ -194,6 +194,70 @@ public class TextConversionTests
     }
 
     /// <summary>
+    ///  Page breaks stay, and what a CP/M file's last records held before does not count.
+    /// </summary>
+    [TestMethod]
+    public void TextKeepsItsPages()
+    {
+        MediaFile file = new("A.DOC", "A.DOC", "DOC", 128);
+        byte[] contents = [.. "One\r\n\fTwo\r\n\x1A"u8, 0, 0, 0x41, 0x1A];
+        ConvertedFile copy = TextConversion.Between("CP/M (SoftCard)", file, contents, "RS-DOS", "A.DOC") ?? throw new AssertFailedException("It was not converted.");
+        copy.Contents.Should().Equal("One\r\fTwo\r"u8.ToArray());
+        copy.Problem.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  Bytes that are no characters are said, and a move leaves the original of a file that lost some.
+    /// </summary>
+    [TestMethod]
+    public void WhatAnotherSystemLacksIsSaid()
+    {
+        ImageEdit coco = New("rsdos", ".dsk");
+        VolumeEditor editor = new(coco, 1);
+        editor.Change(volume => volume.Write("BOX.TXT", [0x8F, 0x41, 0x0D], new("TEXT ASCII")));
+        editor.Change(volume => volume.Write("PLAIN.TXT", [0x41, 0x0D], new("TEXT ASCII")));
+        editor.Commit("Files");
+        IMediaVolume from = Volume(coco);
+        HostFile readable = TextConversion.Readable(from, Find(from, "BOX.TXT"));
+        Encoding.UTF8.GetString(readable.Contents).Should().Be("\\x8FA\n");
+        readable.Problem.Should().StartWith("A byte that is no character");
+
+        VolumeImport import = Import(New("cpm-altair", ".dsk"), copy => copy.Files(from, from.List(), ""), _ => true);
+        import.Conversions.Should().Be(2);
+        import.Copied.Select(file => file.Name).Should().Equal("PLAIN.TXT");
+        import.Problems.Should().ContainSingle().Which.Problem.Should().Contain("became '?'");
+    }
+
+    /// <summary>
+    ///  A program that becomes text has its own characters there, not the escapes of the text form.
+    /// </summary>
+    [TestMethod]
+    public void AListingHasTheProgramsOwnCharacters()
+    {
+        byte[] listing = Encoding.UTF8.GetBytes("' retrocore level2\n10 PRINT \"{{{$8F}\"\n");
+        ConvertedFile text = Converted("LS-DOS 6.3", "A.bas", listing);
+        text.Contents.Should().Equal("10 PRINT \"{?\"\r"u8.ToArray());
+        text.Problem.Should().Be("It is Level II BASIC, which LS-DOS 6.3 does not have, so it was copied as text. A character on line 1 is not in LS-DOS 6.3's text, and became '?'.");
+        Converted("LS-DOS 6.3", "A.bas", Encoding.UTF8.GetBytes("PRINT 1\n")).Problem.Should().Contain("without numbers");
+    }
+
+    /// <summary>
+    ///  A line too long for Pascal's pages leaves the file as it is stored, and a name that changes is said.
+    /// </summary>
+    [TestMethod]
+    public void PascalTakesNoLongLines()
+    {
+        ImageEdit dos = New("dos33", ".dsk");
+        Import(dos, copy => copy.Files([Write("LONG#040000", new string('A', 2000)), Write("NOTES#040000", "A\r")], ""));
+        IMediaVolume from = Volume(dos);
+        ImageEdit pascal = New("pascal", ".po");
+        VolumeImport import = Import(pascal, copy => copy.Files(from, from.List(), ""), _ => true);
+        import.Copies.Should().Be(2);
+        import.Problems[0].Problem.Should().Contain("1,024 bytes").And.EndWith("copied as it is stored.");
+        import.Renamed.Should().Contain(("NOTES", "NOTES.TEXT"));
+    }
+
+    /// <summary>
     ///  A file that is neither text nor a program keeps its exact copy, and so does a text file of records.
     /// </summary>
     [TestMethod]
@@ -293,7 +357,7 @@ public class TextConversionTests
     {
         IEditableVolume volume = (IEditableVolume)MediaRecognizer.Read(image, extension)[0].Volumes[0];
         ConvertedFile file = Converted(volume.FileSystem, "SUM.bas", Encoding.ASCII.GetBytes($"REM retrocore {Dialect(volume.FileSystem)}\n{Sum}"));
-        file.Problem.Should().BeNull();
+        if (!volume.FileSystem.StartsWith("TRSDOS", StringComparison.Ordinal)) { file.Problem.Should().BeNull(); }
         return volume.Write(file.Name, file.Contents, new(file.Type, file.Address));
     }
 

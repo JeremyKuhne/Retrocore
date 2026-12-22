@@ -855,7 +855,7 @@ POLL_CLEAR:
 ;; Checks the command frame: its drive number against the switches, its command against COMMANDS, and, for a read or
 ;; write, its sector number, 1 to 720 or 1,040 as the disk's density has it.
 ;; Out: RESULT = RESULT_FAILED for another drive, RESULT_REFUSED for a command or sector this drive hasn't,
-;; RESULT_DATA_FOLLOWS or 0, COMMAND_INDEX = the command's place in COMMANDS
+;;   RESULT_DATA_FOLLOWS or 0, COMMAND_INDEX = the command's place in COMMANDS
 ;; Uses: A, X, Y
 CHECK_COMMAND:
     lda RIOT_PORTA
@@ -1708,7 +1708,7 @@ FORMAT_SINGLE_NEXT:
 ;; than a turn of the disk at 288 rpm, 208 ms, so the last gap closes over the first. If the controller ends the command
 ;; sooner, or a byte comes late, tries again, COUNT times.
 ;; In: FORMAT_ID = the last of the ID field's bytes in reverse, BUFFER_AFTER_CRC = the first of the data field's in
-;; reverse
+;;   reverse
 ;; Out: RESULT = 0, or RESULT_FAILED
 ;; Uses: A, X, Y, COUNT, FORMAT_SECTOR
 WRITE_TRACK_SINGLE:
@@ -1890,7 +1890,7 @@ FORMAT_ENHANCED_NEXT:
 
 ;; Formats the track under the head in enhanced density (MFM), as WRITE_TRACK_SINGLE does in single.
 ;; In: FORMAT_ID = the last of the ID field's bytes in reverse, BUFFER_AFTER_CRC = the first of the data field's in
-;; reverse
+;;   reverse
 ;; Out: RESULT = 0, or RESULT_FAILED
 ;; Uses: A, X, Y, COUNT, FORMAT_SECTOR
 ;; See: <WRITE_TRACK_SINGLE>
@@ -2248,7 +2248,7 @@ COMMAND_DIAGNOSE_END:
 ;; Each pass writes and reads the tracks from outside in and from inside out, then from both ends by turns in to the
 ;; middle: long seeks as well as short.
 ;; In: DIAGNOSE_VALUE = the passes, low byte first (256 too many run if that is 0), DIAGNOSE_HEADER = ten bytes to keep
-;; in the log
+;;   in the log
 ;; See: <START_LOG>, <WRITE_TRACK_TEST>, <READ_TRACK_TEST>
 BURN_IN:
 .if VERSION < VERSION_K
@@ -2587,7 +2587,7 @@ FILL_BUFFER_LOOP:
 ;; A sector that isn't found is written again, if it was being read, and tried once more before it counts; when that
 ;; write fails, it counts at once, though before revision K the sector is tried again all the same.
 ;; In: WRITING = $FF for a write, 0 for a read, Y = the caller's place in FORMAT_ORDER, NOT_FOUND_ONCE = 0 for the
-;; sector's first error
+;;   sector's first error
 ;; Out: TRY_AGAIN = $FF for the caller to try the sector again, or 0
 ;; Uses: A, X
 ;; Keeps: Y

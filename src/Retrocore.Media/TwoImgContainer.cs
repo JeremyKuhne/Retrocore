@@ -88,6 +88,22 @@ public sealed class TwoImgContainer
     }
 
     /// <summary>
+    ///  Gets the volume number that an image gives its DOS 3.3 disk.
+    /// </summary>
+    /// <param name="image">The image, which is a 2MG.</param>
+    /// <returns>The number, in the flags' low byte, or null when their bit 8 is clear.</returns>
+    internal static byte? DiskVolume(ReadOnlySpan<byte> image) =>
+        (image[FlagsOffset + 1] & 1) != 0 ? image[FlagsOffset] : null;
+
+    /// <summary>
+    ///  Gets whether an image has a comment or its creator's data after its blocks.
+    /// </summary>
+    /// <param name="image">The image, which is a 2MG.</param>
+    /// <returns>Whether it has either.</returns>
+    internal static bool HasExtraData(ReadOnlySpan<byte> image) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(image[36..]) != 0 || BinaryPrimitives.ReadUInt32LittleEndian(image[44..]) != 0;
+
+    /// <summary>
     ///  Gets whether a 2MG file's disk is locked.
     /// </summary>
     /// <param name="image">The file.</param>
@@ -152,8 +168,7 @@ public sealed class TwoImgContainer
         blocks = DataAt(image, out int start);
         return new(image[..start].ToArray(), image[(start + blocks.Length)..].ToArray())
         {
-            HasExtras = BinaryPrimitives.ReadUInt32LittleEndian(image[36..]) != 0
-                || BinaryPrimitives.ReadUInt32LittleEndian(image[44..]) != 0,
+            HasExtras = HasExtraData(image),
         };
     }
 

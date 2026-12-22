@@ -144,7 +144,10 @@ internal abstract class DebugProcessorBase : DisposableBase, IDebugProcessor
     public abstract string? Trap(uint address);
 
     /// <inheritdoc/>
-    public virtual (string Name, byte Number)? SystemCall(uint address) => null;
+    public virtual IReadOnlyList<SystemCallSet> SystemCallSets => [];
+
+    /// <inheritdoc/>
+    public virtual SystemCall? SystemCall(uint address) => null;
 
     /// <inheritdoc/>
     public virtual string? DescribeSystemCall(uint address) => null;

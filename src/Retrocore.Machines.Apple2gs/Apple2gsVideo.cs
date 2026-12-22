@@ -139,6 +139,13 @@ public sealed class Apple2gsVideo : IVideoSource
     }
 
     /// <summary>
+    ///  Gets whether the Super Hi-Res screen is shown with 640 dots across, as its middle line's control byte says,
+    ///  whose pointer moves by a dot of the frame rather than by two.
+    /// </summary>
+    public bool ShowsNarrowDots =>
+        (_megaII.NewVideo & SuperHiRes) != 0 && (_megaII.Ram[SuperHiResControls + (SuperHiResRows / 2)] & Narrow) != 0;
+
+    /// <summary>
     ///  Gets the byte the video fetched from main memory in this Mega II cycle, which a read of a switch with no
     ///  state to give sees.
     /// </summary>

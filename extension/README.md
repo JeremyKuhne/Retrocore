@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced and Plus, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced and Plus, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -120,7 +120,7 @@ from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is na
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
-the debugger shows OS7, EOS and SmartWriter sources. The Xerox Alto II needs no dumps: its microcode is built from
+the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs needs MAME's sets ([its guide](../docs/AppleIIgs.md)). The Xerox Alto II needs no dumps: its microcode is built from
 the SDK's ROM0 source. It boots the Diablo pack in its first drive (Save writes a pack back to its image), steps its
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
 red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
@@ -160,7 +160,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, Apple III Plus, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced and Plus, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced and Plus, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -176,7 +176,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      from; on the Adam, with SmartBASIC's Data Pack);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
-     Portable Disk Drive on the RS-232 port; on the Lisa and the Macintosh, a DiskCopy 4.2 floppy, on the Macintosh a raw one too; on the Adam, its first disk drive,
+     Portable Disk Drive on the RS-232 port; on the Apple IIgs, in the first drive of
+     its size, a larger one in slot 7; on the Lisa and the Macintosh, a DiskCopy 4.2 floppy, on the Macintosh a raw one too; on the Adam, its first disk drive,
      which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box);
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
@@ -200,7 +201,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      recent ones, and **Save as Machine...** keeps one.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Kaypros' and the Lisa's sound, the Macintosh's external drive and sound, the Plus's memory, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Apple IIgs's memory and sound, the Kaypros' and the Lisa's sound, the Macintosh's external drive and sound, the Plus's memory, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its
@@ -444,7 +445,7 @@ The native dialect, Retrocore's own, is specified in
 - `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `M6809`, `HD6309`,
   `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
   [assembly with explicit immediate widths and disassembly](../docs/NativeAssembly.md#w65c816-tooling) and mnemonic
-  completions, but no machine launch. For standalone editor analysis of code above `$FFFF`, give it a section at
+  completions; an Apple IIgs launch runs it, and projects cannot target it. For standalone editor analysis of code above `$FFFF`, give it a section at
   the desired address.
 - 8080 and 8085 operands are Intel's: `MOV A,M`, `LXI H,Table`, `PUSH PSW`, and `RST` with its number 0-7.
 - The 6502 chooses zero page by value, with `a:`, `!`, `.w` and `z:` to force a width.
@@ -1037,7 +1038,8 @@ for later sessions on machines that have it.
 
 With a mouse card in, a strip under the screen says so. Click the screen to capture
 your mouse for it: the strip and the screen's border light up and say **press Esc to
-release it**. The Lisa and the Macintosh always have their mice, which you capture the same way.
+release it**. The Lisa, the Apple IIgs and the Macintosh always have their mice, which you capture the same
+way.
 
 **Speed** on the key bar runs the machine at 1x (its real speed), 2x, 4x or 8x its
 clock, or Max, as fast as the host can, from the moment you pick it; the `speed`

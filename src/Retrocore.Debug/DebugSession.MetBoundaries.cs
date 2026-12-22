@@ -46,7 +46,7 @@ internal sealed partial class DebugSession
             site.Breakpoint.MetToken = here;
         }
 
-        foreach ((_, BreakpointState state) in _systemCallBreakpoints) { state.MetToken = here; }
+        foreach ((_, _, BreakpointState state) in _systemCallBreakpoints) { state.MetToken = here; }
         if (IsMachineCpu(cpu))
         {
             _basicToken = here;
@@ -130,7 +130,7 @@ internal sealed partial class DebugSession
             if (state.MetToken == token && !breakpoints.Contains(state)) { breakpoints.Add(state); }
         }
 
-        foreach ((_, BreakpointState state) in _systemCallBreakpoints)
+        foreach ((_, _, BreakpointState state) in _systemCallBreakpoints)
         {
             if (state.MetToken == token && !breakpoints.Contains(state)) { breakpoints.Add(state); }
         }

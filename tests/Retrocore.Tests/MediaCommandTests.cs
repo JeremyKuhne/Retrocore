@@ -5,6 +5,7 @@
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
 using Retrocore.Hosting;
+using Retrocore.Media;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 
@@ -230,6 +231,36 @@ public class MediaCommandTests
         string other = Write("other.d64", MediaExplorerFixtures.D64(errors: false));
         Run(1, "rm", other, "ANY").Should().Contain("does not change");
         Run(1, "mkdir", disk, "GAMES").Should().Contain("DOS 3.3 volume has no directories");
+    }
+
+    /// <summary>
+    ///  Converting an image writes another beside it, lists the formats there are, and writes none that loses something
+    ///  unless told to.
+    /// </summary>
+    [TestMethod]
+    public void Converts()
+    {
+        string disk = Path.Join(_folder, "disk.dsk");
+        string woz = Path.Join(_folder, "disk.woz");
+        Run(0, "new", disk, "dos33");
+        Run(0, "convert", disk).Should().Contain("WOZ  .woz  keeps all the data").And.NotContain("DSK");
+        Run(0, "convert", disk, woz).Should().Contain($"Wrote {woz}, a WOZ image.");
+        Run(1, "convert", disk, woz).Should().Contain("--overwrite");
+        Run(0, "convert", disk, woz, "--overwrite");
+        Run(0, "info", woz).Should().Contain("DOS 3.3");
+        Run(0, "convert", woz, Path.Join(_folder, "disk.bin"), "--format", "po").Should().Contain("a PO image");
+        Run(1, "convert", woz, Path.Join(_folder, "disk")).Should().Contain("Use --format");
+        Run(1, "convert", disk, Path.Join(_folder, "disk.d64")).Should().Contain("not written as D64");
+        Run(2, "convert", disk, "--lossy");
+        Run(2, "info", disk, "--format", "po");
+
+        File.WriteAllBytes(woz, SectorDiskConverter.Convert(File.ReadAllBytes(disk), proDosOrder: false, volume: 7).Export());
+        string lost = Path.Join(_folder, "lost.dsk");
+        Run(0, "convert", woz).Should().Contain("DSK  .dsk  loses:").And.Contain("volume is 7");
+        Run(1, "convert", woz, lost).Should().Contain("volume is 7").And.Contain("Use --lossy");
+        File.Exists(lost).Should().BeFalse();
+        Run(0, "convert", woz, lost, "--lossy").Should().Contain("volume is 7").And.Contain($"Wrote {lost}");
+        File.ReadAllBytes(lost).Should().Equal(File.ReadAllBytes(disk));
     }
 
     /// <summary>

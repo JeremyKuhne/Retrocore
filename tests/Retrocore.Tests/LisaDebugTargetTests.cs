@@ -261,7 +261,7 @@ public sealed class LisaDebugTargetTests
 
             File.WriteAllBytes(path, new byte[16]);
             Action wrong = () => LisaDebugTarget.Launch(Args());
-            wrong.Should().Throw<ArgumentException>().WithMessage("*has 16 bytes; the disk controller's RAM has 1024.");
+            wrong.Should().Throw<ArgumentException>().WithMessage($"The parameter memory {path} has 16 bytes; the disk controller's RAM has 1024.");
         }
         finally
         {

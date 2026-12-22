@@ -37,7 +37,7 @@ public sealed class MacAudio
     // The loudest wave from all low to all high spans this much of the PCM's range of 2.
     private const double Span = 1.0;
 
-    private const double TicksPerSecond = (double)MacintoshMachine.ClocksPerSecond / ClassicMacBus.ClocksPerViaCycle;
+    private const double TicksPerSecond = (double)MacintoshMachine.ClocksPerSecond / MacBus.ClocksPerViaCycle;
 
     // The first filter's coefficients of s and s squared, and the second's of s: products of the parts' values.
     private const double FirstLinear = 470e-12 * 2 * 47e3;

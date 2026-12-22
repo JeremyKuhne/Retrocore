@@ -17,7 +17,12 @@ internal static partial class W65C816Isa
     internal const string Name = "W65C816";
 
     /// <summary>
+    ///  Gets the description: the registers, the flags and the instruction set.
+    /// </summary>
+    internal static IsaDescription Description { get; } = IsaParser.Parse(DescriptionText);
+
+    /// <summary>
     ///  Gets the instruction set.
     /// </summary>
-    internal static InstructionSet Set { get; } = IsaParser.Parse(DescriptionText).InstructionSets[Name];
+    internal static InstructionSet Set { get; } = Description.InstructionSets[Name];
 }

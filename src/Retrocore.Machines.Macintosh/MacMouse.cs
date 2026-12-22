@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Chips;
+
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
@@ -18,6 +20,9 @@ namespace Retrocore.Machines.Macintosh;
 ///   Reference: [1] <em>Inside Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985), "The
 ///   Mouse".
 ///  </para>
+///  <para>
+///   The Macintosh SE's mouse is on the Apple Desktop Bus instead, and sends its steps from the next poll on.
+///  </para>
 /// </remarks>
 public sealed class MacMouse
 {
@@ -31,21 +36,36 @@ public sealed class MacMouse
     private int _stepRight;
     private int _stepDown;
     private bool _halfway;
+    private readonly AdbMouse? _adb;
+
+    /// <summary>
+    ///  Creates the mouse.
+    /// </summary>
+    /// <param name="adb">The one on the Macintosh SE's Apple Desktop Bus that this one's moves go to, or null.</param>
+    internal MacMouse(AdbMouse? adb = null) => _adb = adb;
 
     /// <summary>
     ///  Gets or sets whether the button is pressed.
     /// </summary>
-    public bool ButtonPressed { get; set; }
+    public bool ButtonPressed
+    {
+        get;
+        set
+        {
+            field = value;
+            _adb?.Button = value;
+        }
+    }
 
     /// <summary>
     ///  Gets the steps to the right still to move; negative to the left.
     /// </summary>
-    public long PendingRight => _right;
+    public long PendingRight => _adb?.Pending.X ?? _right;
 
     /// <summary>
     ///  Gets the steps down still to move; negative up.
     /// </summary>
-    public long PendingDown => _down;
+    public long PendingDown => _adb?.Pending.Y ?? _down;
 
     /// <summary>
     ///  Gets the level of X1, the serial controller's DCDA.
@@ -79,6 +99,12 @@ public sealed class MacMouse
     /// <param name="down">The steps down; negative up.</param>
     public void Move(int right, int down)
     {
+        if (_adb is not null)
+        {
+            _adb.Move(right, down);
+            return;
+        }
+
         _right += right;
         _down += down;
         if (NextEvent == ulong.MaxValue && (_right != 0 || _down != 0)) { NextEvent = 0; }
@@ -89,6 +115,7 @@ public sealed class MacMouse
     /// </summary>
     public void Stop()
     {
+        _adb?.Stop();
         _right = 0;
         _down = 0;
         _halfway = false;

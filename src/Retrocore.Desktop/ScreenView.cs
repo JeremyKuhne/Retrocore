@@ -10,6 +10,8 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 
 namespace Retrocore.Desktop;
@@ -18,8 +20,8 @@ namespace Retrocore.Desktop;
 ///  The machine's screen: draws its latest frame on each of the display's frames, scaled sharp or to fit, and types
 ///  the keys pressed while it has the focus, with the display panel's special keys: Ctrl+F12 or Ctrl+Break for reset,
 ///  the Alt keys for the Apple keys, Shift+Insert to paste, a click to give the mouse to a mouse card, and the pointer
-///  over the picture as the Lisa's, the Macintosh's or the Alto's mouse (the Alto's middle and right buttons too, a
-///  right click over the picture of a running Alto being its blue button).
+///  over the picture as the Lisa's, the Alto's, the Macintosh's or the Apple IIgs's mouse (the Alto's middle and
+///  right buttons too, a right click over the picture of a running Alto being its blue button).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -45,6 +47,9 @@ internal sealed class ScreenView : Control
     private readonly bool[] _held = new bool[2];
     private readonly bool[] _latched = new bool[2];
 
+    // The Apple IIgs's keys, held while they are down rather than typed.
+    private readonly HeldKeys _heldKeys;
+
     // The mouse card's mouse: whether its button is down, and whether the pointer is hidden over the picture while
     // the program has the mouse on and draws its own. The Alto's mouse has three buttons, so which are down is kept
     // too, bit 0 the left (red), 1 the middle (yellow) and 2 the right (blue).
@@ -53,8 +58,8 @@ internal sealed class ScreenView : Control
     private bool _pointerHidden;
     private static readonly Cursor s_hidden = new(StandardCursorType.None);
 
-    // The Lisa's, the Macintosh's or the Alto's mouse: where the pointer last was over the picture, or anywhere while
-    // a button is down, and the steps not yet sent, as fractions of one.
+    // The Lisa's, the Alto's, the Macintosh's or the Apple IIgs's mouse: where the pointer last was over the
+    // picture, or anywhere while a button is down, and the steps not yet sent, as fractions of one.
     private Point? _lastPointer;
     private double _stepsRight;
     private double _stepsDown;
@@ -67,6 +72,12 @@ internal sealed class ScreenView : Control
     {
         _session = session;
         _host = session.Host;
+        _heldKeys = new(key =>
+        {
+            _host.HoldKey(key.Code, key.Down);
+            KeysChanged?.Invoke(this, EventArgs.Empty);
+        });
+
         _onFrame = OnFrame;
         _copyFrame = Copy;
         Focusable = true;
@@ -89,6 +100,7 @@ internal sealed class ScreenView : Control
             _frameSeen = 0;
             Array.Clear(_held);
             Array.Clear(_latched);
+            _heldKeys.Clear();
 
             // Keypad keys held as another machine came in are not sent again: their keyup may not be a 64's.
             _stickKeys.Clear();
@@ -172,6 +184,40 @@ internal sealed class ScreenView : Control
     {
         _latched[button] = !_latched[button];
         SendButton(button);
+    }
+
+    /// <summary>
+    ///  Gets whether one of the Apple IIgs's keys is down, held or latched.
+    /// </summary>
+    /// <param name="code">The key's Apple Desktop Bus code.</param>
+    /// <returns>True while it is down.</returns>
+    internal bool IsKeyHeld(byte code) => _heldKeys.IsDown(code);
+
+    /// <summary>
+    ///  Latches one of the Apple IIgs's keys down, or lets it go, as the panel's buttons do.
+    /// </summary>
+    /// <param name="code">The key's Apple Desktop Bus code.</param>
+    internal void ToggleHeldKey(byte code) => _heldKeys.ToggleLatch(code);
+
+    /// <summary>
+    ///  Presses Open Apple-Control-Esc, which opens the Apple IIgs's Control Panel and which the host's own shortcuts
+    ///  can take first, long enough for the keyboard to be read.
+    /// </summary>
+    internal void OpenControlPanel()
+    {
+        MachineHost host = _host;
+        byte[] chord = [AdbKeyboard.Command, AdbKeyboard.Control, AdbKeyboard.Escape];
+        byte[] pressed = [.. chord.Where(code => !_heldKeys.IsDown(code))];
+        foreach (byte code in pressed) { host.HoldKey(code, down: true); }
+        DispatcherTimer.RunOnce(
+            () =>
+            {
+                foreach (byte code in pressed.Reverse())
+                {
+                    if (_host != host || !_heldKeys.IsDown(code)) { host.HoldKey(code, down: false); }
+                }
+            },
+            TimeSpan.FromMilliseconds(100));
     }
 
     /// <summary>
@@ -316,7 +362,8 @@ internal sealed class ScreenView : Control
     // the 64's dots double, square, 384 by 235 lines on NTSC and 272 on PAL, as the 128's 40 columns do, and its VDC's
     // 640x200 shows each line twice; the Lisa's dots are 2 wide by 3 tall, as
     // its screen's dots are two-thirds as wide as tall; the ColecoVision's, Adam's and TI-99/4A's 280x216 frame
-    // doubles; the Macintosh's 512x342 and the Alto's 606x808 dots are square.
+    // doubles; the Macintosh's 512x342 and the Alto's 606x808 dots are square; the Apple IIgs's 704x240 shows each
+    // line twice.
     private static (double Across, double Down) SharpBase(string machine, bool other, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
@@ -332,6 +379,7 @@ internal sealed class ScreenView : Control
         "c128" => other ? (640, 400) : (width * 2, height * 2),
         "atari800" => (752, 480),
         "lisa" => (1440, 1092),
+        "apple2gs" => (704, 480),
         "mac128k" or "mac512k" or "macplus" => (512, 342),
         "colecovision" or "adam" or "ti99-4a" => (560, 432),
         "alto" => (606, 808),
@@ -358,6 +406,7 @@ internal sealed class ScreenView : Control
             or "vic20"
             or "colecovision"
             or "adam"
+            or "apple2gs"
             or "ti99-4a" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         "lisa" => 1440.0 / 1092.0,
@@ -483,11 +532,11 @@ internal sealed class ScreenView : Control
         return true;
     }
 
-    // The Lisa's and the Macintosh's mice move by steps, not to a place: the pointer's movement over the picture, or
-    // anywhere while the button is down, becomes steps, each about one and a half of the Lisa's dots across and one
-    // down, as the Office System moves its pointer (see LisaMouse), and a dot each way on the others. The machine
-    // draws its own pointer, so the window's is hidden over the picture; the two can drift apart where the machine's
-    // stops at the screen's edge.
+    // The mice of the Lisa, the Macintosh, the Alto and the Apple IIgs move by steps, not to a place: the pointer's
+    // movement over the picture, or anywhere while the button is down, becomes steps, each about one and a half of the
+    // Lisa's dots across and one down, as the Office System moves its pointer (see LisaMouse), and a dot each way on
+    // the others. The machine draws its own pointer, so the window's is hidden over the picture; the two can drift
+    // apart where the machine's stops at the screen's edge.
     private bool StepMouse(PointerEventArgs e, WriteableBitmap bitmap, bool? pressed, int button)
     {
         double dotsPerStepAcross = _host.KeyMapName == "lisa" ? LisaDotsPerStepAcross : 1;
@@ -557,6 +606,8 @@ internal sealed class ScreenView : Control
 
             _buttonsDown = 0;
         }
+
+        _heldKeys.ReleaseAll();
 
         // A key let go while the screen lacks the keyboard never says so, so a held Apple key or the keypad's joystick
         // lets go here.
@@ -689,7 +740,15 @@ internal sealed class ScreenView : Control
         // Shift+Insert pastes, as the screen's Paste does. Ctrl+V is CONTROL-V, like any other Ctrl letter.
         if (e.Key == Key.Insert && e.KeyModifiers == KeyModifiers.Shift)
         {
+            // The Shift held for it is not part of the text.
+            _heldKeys.ReleaseAll();
             PasteRequested?.Invoke(this, EventArgs.Empty);
+            e.Handled = true;
+            return;
+        }
+
+        if (_host.HoldsKeys && _heldKeys.Press(e.PhysicalKey))
+        {
             e.Handled = true;
             return;
         }
@@ -708,6 +767,12 @@ internal sealed class ScreenView : Control
     protected override void OnKeyUp(KeyEventArgs e)
     {
         if (StickKey(e, down: false)) { return; }
+
+        if (_heldKeys.Release(e.PhysicalKey))
+        {
+            e.Handled = true;
+            return;
+        }
 
         if (e.Key is Key.LeftAlt or Key.RightAlt && _host.HasButtons)
         {

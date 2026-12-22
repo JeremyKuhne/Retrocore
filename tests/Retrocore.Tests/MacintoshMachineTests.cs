@@ -28,7 +28,7 @@ public class MacintoshMachineTests
     [TestMethod]
     public void ProgramTurnsTheOverlayOff()
     {
-        MacintoshMachine machine = new(MacModel.Mac128K, ClassicMacBusTests.Rom("""
+        MacintoshMachine machine = new(MacModel.Mac128K, MacBusTests.Rom("""
                     .cpu M68000
                     .org 0
                     .dbyt $0000, $8000
@@ -76,7 +76,7 @@ public class MacintoshMachineTests
     [TestMethod]
     public void VerticalBlankingInterrupts()
     {
-        MacintoshMachine machine = new(MacModel.Mac512K, ClassicMacBusTests.Rom("""
+        MacintoshMachine machine = new(MacModel.Mac512K, MacBusTests.Rom("""
                     .cpu M68000
                     .org 0
                     .dbyt $0060, $8000
@@ -105,7 +105,7 @@ public class MacintoshMachineTests
     [TestMethod]
     public void DoubleFaultHaltsUntilReset()
     {
-        MacintoshMachine machine = new(MacModel.Mac128K, ClassicMacBusTests.Rom("""
+        MacintoshMachine machine = new(MacModel.Mac128K, MacBusTests.Rom("""
                     .cpu M68000
                     .org 0
                     .dbyt $0060, $8001

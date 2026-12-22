@@ -8,7 +8,7 @@
 ;; width, last zone and TAB column. GW-BASIC's entry is `LINE`, a different spelling, so <LineInputStatement>
 ;; is not cited.
 ;;
-;; - <PrintStatement> picks the output with <FILGET> for `PRINT` #, and <PrintStatement::PrintNextItem> and
+;; - <PrintStatement> picks the output with <ReadFileNumber> for `PRINT` #, and <PrintStatement::PrintNextItem> and
 ;;   <PrintStatement::PrintItem> take the items in turn: USING goes to `PRINT` USING (<PrintUsing>), TAB( and SPC( to
 ;;   <TabOrSpaces>, a comma to <NextPrintZone>'s next 14-column zone, and an expression is evaluated by
 ;;   <EvaluateExpression> and printed by <PrintString>, after a new line if it would not fit. <FinishPrint> puts the
@@ -47,7 +47,7 @@
 ;; Also: ST_PRINT (L2BAS)
 .proc PrintStatement
     LD C,$02                        ; the mode PRINT # needs: sequential output
-    CALL FILGET                     ; PRINT #n, sets the file to print to
+    CALL ReadFileNumber             ; PRINT #n, sets the file to print to
     ;; Also: NEWCHR (GWBAS)
     PrintNextItem:
     DEC HL                          ; fetch the character again
@@ -338,7 +338,7 @@
 
 ;; Runs LINE INPUT: reads a whole line, prompt and all, into a string variable.
 ;;
-;; LINE INPUT # goes to the disk code (<DLINE>). Commas and quotes are part of the line.
+;; LINE INPUT # goes to the disk code (<LineInputFromFile>). Commas and quotes are part of the line.
 ;;
 ;; In:    HL = the text after LINE, A = its first character
 ;; Out:   HL = the end of the statement
@@ -347,7 +347,7 @@
     CALL CheckCharacter             ; INPUT must follow LINE
     .byte TOKEN_INPUT               ; the INPUT token
     CP '#'                          ; LINE INPUT # reads a file
-    JP Z,DLINE
+    JP Z,LineInputFromFile
     CALL CheckSemicolon             ; a semicolon: no new line after the reply
     CALL PrintPrompt                ; print a quoted prompt
     CALL FindVariable               ; DE = the variable
@@ -429,7 +429,7 @@
 ;; In:    HL = the text at the #
 ;; Also: FILSTI (GWBAS)
 .proc InputFromFile
-    CALL FILINP                     ; the file, which must be open for input
+    CALL ReadInputFileNumber        ; the file, which must be open for input
     PUSH HL
     LD HL,InputComma                ; the comma before the buffer
     JP StartAssigning
@@ -707,7 +707,7 @@
 ;; Continues at <AfterValue> once the value is assigned.
 ;;
 ;; A quoted string ends at its quote. An unquoted one ends at a comma, or for `READ` a colon too. Files go to
-;; <FILIND>.
+;; <InputFileItem>.
 ;;
 ;; In:    HL = the comma before a value, or a DATA token just found; the variable and the variable list are
 ;;   on the stack
@@ -720,7 +720,7 @@
     XOR A                           ; zero: scan only
     LD [InputPass],A
     CALL IsOutputToFile             ; a file has its own rules
-    JP NZ,FILIND
+    JP NZ,InputFileItem
     CALL TestValueType              ; the variable's type
     PUSH AF
     JP NZ,ScanNumber                ; a number

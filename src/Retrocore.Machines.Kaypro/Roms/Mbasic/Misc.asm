@@ -42,7 +42,7 @@
     LD [DE],A                       ; its mode: closed
     DEC B
     JP NZ,NextFile
-    CALL CLSALL                     ; close all files
+    CALL CloseAllFiles              ; close all files
     XOR A                           ; zero set, so NEW's RET NZ falls through
 .endproc
 
@@ -143,7 +143,7 @@
     LD [ArraysEnd],HL               ; no arrays
     LD A,[Merging]                  ; a CHAIN MERGE leaves the files open
     OR A
-    CALL Z,CLSALL
+    CALL Z,CloseAllFiles
 .endproc
 
 ;; Resets the stack, discarding FOR, GOSUB and WHILE entries, and the string temporaries.
@@ -293,7 +293,7 @@
 .proc EndStatement
     RET NZ                          ; END takes no argument
     PUSH AF
-    CALL Z,CLSALL
+    CALL Z,CloseAllFiles
     POP AF                          ; zero again: no message
 .endproc
 

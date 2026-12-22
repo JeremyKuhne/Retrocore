@@ -4,7 +4,7 @@
 ;; The interpreter's own variables, at $0774-$0C3F, with the values MBASIC.COM starts them at, and the four
 ;; messages after them, to $0C4F. GW-BASIC declares them in GWDATA.ASM, nearly in this order; the terminal's
 ;; width is in GWRAM.ASM there. Unlike a ROM BASIC, MBASIC needs no copy of initial values: they are part of
-;; the program, and <INIT> sets the rest from the command line and CP/M.
+;; the program, and <Initialize> sets the rest from the command line and CP/M.
 ;;
 ;; In order: the output and console state, the pointers to the program and the current line, the disk files,
 ;; the line buffers, the interpreter's state, the user-defined functions' parameters, `FOR` and `NEXT`,
@@ -89,17 +89,17 @@ ActiveFile:
 
 ; The program's memory.
 
-;; The top of the stack, below string space. <INIT> and `CLEAR` set it.
+;; The top of the stack, below string space. <Initialize>, <LayOutMemory> and `CLEAR` set it.
 ;; Also: TOPMEM (GWBAS)
 StackTop:
     .word $60A3
 
-;; The line being run: $FFFF in direct mode, $FFFE while <INIT> runs a program.
+;; The line being run: $FFFF in direct mode, $FFFE while BASIC starts up.
 ;; Also: CURLIN (GWBAS)
 CurrentLine:
     .word $FFFE
 
-;; The program's first line. <INIT> sets it above the files' buffers.
+;; The program's first line. <LayOutMemory> sets it above the files' buffers.
 ;; Also: TXTTAB (GWBAS)
 ProgramStart:
     .word $6040
@@ -130,7 +130,7 @@ RandomWrite:
 ProgramFile:
     .word 0
 
-;; Each file's data block, files 0 to 15. <INIT> allocates <HighestFile> of them after file 0, which is the
+;; Each file's data block, files 0 to 15. <LayOutMemory> allocates <HighestFile> of them after file 0, which is the
 ;; program's. No checked document names this table.
 ;; Also: FILPTR (UNKN)
 FileBlocks:
@@ -156,10 +156,10 @@ NameBuffer:
 NameWork:
     .word 0
 
-;; The first 16 bytes of a second file control block, which `NAME` uses for the new name. The rename reads
+;; The first 16 bytes of a second file control block, which `NAME` uses for the file's old name. The rename reads
 ;; the old name here and the new one in <FileControlBlock>, 16 bytes on.
 ;; Also: FILNA2 (GWBAS)
-NewFileName:
+OldFileName:
     .res 16
 
 ;; The file control block of the file being opened. This byte is its drive, 0 for the current one. The name
@@ -307,7 +307,7 @@ StringsBottom:
 Work3:
     .word 0
 
-;; A work word for garbage collection, and <INIT>'s pointer to the file to run.
+;; A work word for garbage collection, and <Initialize>'s pointer to the file to run.
 ;; Also: TEMP8 (GWBAS)
 Work8:
     .word 0
@@ -544,7 +544,7 @@ WorkA:
 SavedStringBottom:
     .word 0
 
-;; The longest random record. <INIT> sets it from `/S:`, and it is 128 when the switch is not given.
+;; The longest random record. <Initialize> sets it from `/S:`, and it is 128 when the switch is not given.
 LongestRecord:
     .word 0
 

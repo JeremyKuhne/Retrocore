@@ -13,9 +13,9 @@
 ;;   line, or finds the message in <ErrorMessages> and prints it through <ReportMessage>.
 ;; - <ReadyForCommand> prints Ok and falls into <CommandLoop>, the command loop. <CommandLoop> reads a line, with the
 ;;   next AUTO line number as its prompt, and crunches it (<EnterLine>). A line without a number runs at once
-;;   (<DIRDO>, then <ExecuteStatement>); one with a number replaces the program line with that number, or is inserted
-;;   before the next higher one (<EnterLine::ToLineNumbers> to <FinishProgramChange>), after which the variables are
-;;   cleared (<ResetProgramState>).
+;;   (<RunDirectStatement>, then <ExecuteStatement>); one with a number replaces the program line with that number, or
+;;   is inserted before the next higher one (<EnterLine::ToLineNumbers> to <FinishProgramChange>), after which the
+;;   variables are cleared (<ResetProgramState>).
 ;; - <LinkFromLine> (and <LinkProgram>, from the start) rebuilds the lines' links. <ReadLineRange> reads a line range
 ;;   for LIST and DELETE, and <FindLine> finds a line by its number.
 ;; - <Tokenize> tokenizes a line into <CrunchBuffer>: reserved words through <ReservedWordIndex>, with functions as
@@ -87,7 +87,7 @@ CrunchBufferLength = $013E
 
 ;; Resets the stack from <StatementStack> and goes to <ShowReady>, which prints Ok and enters <CommandLoop>.
 ;;
-;; Remarks: <INIT> hands this address to <INITSA> as where BASIC starts.
+;; Remarks: <LayOutMemory> loads this address for <FinishStartup>, which does not use it.
 ;; Also: READYR (GWBAS)
 .proc ResetStackAndPrompt
     LD BC,ShowReady                 ; where ReportError::RestoreStack goes on
@@ -377,8 +377,8 @@ CrunchBufferLength = $013E
 ;; Prints the message at HL, then " in " and the error's line unless in direct mode, then Ok.
 ;;
 ;; Remarks: The error's line number is on the stack's top. A message that starts with a question mark is a gap in
-;; <ErrorMessages>, printed as Unprintable error instead. Line $FFFE marks an error during <INIT>: BASIC then returns
-;; to CP/M through <CPMEXT>.
+;; <ErrorMessages>, printed as Unprintable error instead. Line $FFFE marks an error during <Initialize>: BASIC then
+;; returns to CP/M through <ExitToCpm>.
 ;;
 ;; In:    HL = the message
 ;; Also: ERRFIN (GWBAS)
@@ -393,10 +393,10 @@ CrunchBufferLength = $013E
     PrintAndLine:
     CALL PrintText                  ; print the message
     POP HL                          ; HL = the error's line
-    LD DE,$FFFE                     ; INIT's line
+    LD DE,$FFFE                     ; Initialize's line
     CALL CompareHlDe
-    CALL Z,PrintNewLine             ; during INIT: end the line
-    JP Z,CPMEXT                     ; and return to CP/M
+    CALL Z,PrintNewLine             ; during Initialize: end the line
+    JP Z,ExitToCpm                  ; and return to CP/M
     LD A,H
     AND L
     INC A                           ; zero in direct mode, line $FFFF
@@ -412,17 +412,18 @@ CrunchBufferLength = $013E
 
 ;; Finishes any printer and file output, prints Ok and enters <CommandLoop>, editing the line of a Syntax error.
 ;;
-;; Remarks: The CALL that prints Ok is CALL $0000, a CP/M warm boot, until <INIT> stores <PrintText>'s address in
-;; <ReadyForCommand::PrintOkCall>. After a Syntax error in a program line, <EditErrorLine> starts EDIT on that line.
+;; Remarks: The CALL that prints Ok is CALL $0000, a CP/M warm boot, until <LayOutMemory> stores <PrintText>'s address
+;;   in <ReadyForCommand::PrintOkCall>. After a Syntax error in a program line, <EditErrorLine> starts EDIT on that
+;;   line.
 ;; Also: READY (GWBAS)
 .proc ReadyForCommand
     CALL FinishPrinter              ; finish any line on the printer
     XOR A
     LD [OutputSuppressed],A         ; end any Control-O
-    CALL PRGFIN                     ; finish any file output
+    CALL CloseProgramFile           ; finish any file output
     CALL StartNewLine               ; start a new line if needed
     LD HL,ReadyMessage              ; "Ok"
-    ;; The address <ReadyForCommand> calls to print Ok: 0 until <INIT> stores <PrintText>'s in it
+    ;; The address <ReadyForCommand> calls to print Ok: 0 until <LayOutMemory> stores <PrintText>'s in it
     PrintOkCall = * + 1
     CALL $0000
     LD A,[LastError]                ; the last error's code
@@ -502,10 +503,10 @@ CrunchBufferLength = $013E
 ;;
 ;; Remarks: The caller has pushed AF with carry set when the line has a number. Such a line replaces the line with
 ;; that number, or is inserted before the next higher one. A number alone deletes its line, with an Undefined line
-;; number error (<UndefinedLine>) when there is none. A protected program (<PROCHK>) can't be changed. The program's
-;; line pointers are made line numbers again first (<RestoreLineNumbers>), and the variables are cleared after
-;; (<ResetProgramState>). <ResetProgramState> closes the files, so file 0, which LOAD reads a program from, is made to
-;; look closed while it runs, and the current file (<ActiveFile>) is kept. It does not return: it ends in
+;; number error (<UndefinedLine>) when there is none. A protected program (<CheckProtection>) can't be changed. The
+;; program's line pointers are made line numbers again first (<RestoreLineNumbers>), and the variables are cleared
+;; after (<ResetProgramState>). <ResetProgramState> closes the files, so file 0, which LOAD reads a program from, is
+;; made to look closed while it runs, and the current file (<ActiveFile>) is kept. It does not return: it ends in
 ;; <ExecuteStatement> or <CommandLoop>.
 ;;
 ;; In:    HL = the line, past any line number, DE = the line number
@@ -516,10 +517,10 @@ CrunchBufferLength = $013E
     POP DE
     POP AF                          ; carry = the line has a number
     LD [StatementText],HL           ; for resuming a direct statement
-    JP NC,DIRDO                     ; none: run it
+    JP NC,RunDirectStatement        ; none: run it
     PUSH DE                         ; the line number
     PUSH BC                         ; and the length
-    CALL PROCHK                     ; a protected program can't be listed or changed
+    CALL CheckProtection            ; a protected program can't be listed or changed
     CALL GetNextCharacter           ; zero when only the number was typed
     OR A
     PUSH AF

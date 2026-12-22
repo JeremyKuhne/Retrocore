@@ -1,92 +1,103 @@
-;; MBASIC 5.21: START-UP (GWINIT)
+; retrocore: style=strict
+;; MBASIC 5.21: STARTUP (GWINIT)
 ;;
 ;; Starts BASIC when CP/M runs MBASIC.COM, from the JP at $0100, as GW-BASIC's GWINIT.ASM does, step for step.
-;; Runs at $5D6F-$5FFF, the top of the image. In order, INIT:
+;; Runs at $5D6F-$5FFF, the top of the image. In order, <Initialize>:
 ;;
 ;; - sets up a stack, the console hooks that call CP/M's BIOS directly (its CONST, CONIN, CONOUT and LIST
 ;;   entries, found through the warm-start vector at $0001), and the record functions for the CP/M version
-;;   (CPMVR1), and clears BASIC's flags;
-;; - takes the top of memory from the BDOS address at $0006 and reads the command line in DefaultDma,
-;;   MBASIC [file] [/F:files] [/M:memory] [/S:record size], where a number may be decimal or &H or &O
-;;   (<ReadSwitchNumber>). The file name gets a quote before it, for RUN, and TEMP8 points at it. /F: sets MAXFIL (3 by
-;;   default, at most 15), /M: the highest address BASIC may use, /S: the largest random record (128 by default);
-;; - lays out the file data blocks from FILDB0 up: file 0's, of FileData::RECORD_LENGTH bytes, then MAXFIL blocks of
-;;   FileData::FIELD bytes and a FIELD buffer of the record size each, filling FILPTR. The program's text starts after
-;;   them;
-;; - puts the stack an eighth of the free memory, at most 512 bytes, below the top, with string space under it
-;;   (DONCMD, SMLSTK), and prints HEDING, the free bytes and BYTFRE;
-;; - goes to INITSA, which closes the files and runs the file named on the command line (LRUN), or goes to READY.
+;;   (<Initialize::SetRecordFunctions>), and clears BASIC's flags;
+;; - takes the top of memory from the BDOS address at $0006 and reads the command line in <DefaultDma>, MBASIC [file]
+;;   [/F:files] [/M:memory] [/S:record size], where a number may be decimal or &H or &O (<ReadSwitchNumber>). The file
+;;   name gets a quote before it, for RUN, and <Work8> points at it. /F: sets <HighestFile> (3 by default, at most
+;;   15), /M: the highest address BASIC may use, /S: the largest random record (128 by default);
+;; - lays out the file data blocks from <FirstFileBlock> up: file 0's, of <FileData::RECORD_LENGTH> bytes, then
+;;   <HighestFile> blocks of <FileData::FIELD> bytes and a FIELD buffer of the record size each, filling <FileBlocks>.
+;;   The program's text starts after them;
+;; - gives the stack an eighth of the free memory, at most 512 bytes, at the top, with string space under it
+;;   (<LayOutMemory>, <LayOutMemory::PlaceStack>), and prints <SignOnText>, the free bytes and <BytesFreeText>;
+;; - goes to <FinishStartup>, which closes the files and runs the file named on the command line (<RunFile>), or goes
+;;   to <ReadyForCommand>.
 ;;
-;; INIT, its messages and its command-line scan sit above INITSA so that they can be reclaimed once BASIC has
-;; started: file 0's block starts at FILDB0, just below INIT, and the blocks and then the program's text cover the
-;; rest. The variables TEMPB, FLDPTR, SECPTR and PUTFLG, of FIELD and the random GET and PUT (Disk2.asm), and
-;; INITSA itself, stay below FILDB0.
+;; <Initialize>, its messages and its command-line scan sit above <FinishStartup> so that they can be reclaimed once
+;; BASIC has started: file 0's block starts at <FirstFileBlock>, just below <Initialize>, and the blocks and then the
+;; program's text cover the rest. The variables <FieldTotalOrRecord>, <FieldPointer>, <RecordPointer> and <IsPut>, of
+;; FIELD and the random GET and PUT (Disk2.asm), and <FinishStartup> itself, stay below <FirstFileBlock>.
 
 ;; FIELD: the total width of the fields so far; GET and PUT: the CP/M record (sector) being read or written.
-TEMPB:
+;; Also: TEMPB (GWBAS), RECRD (GWBAS)
+FieldTotalOrRecord:
     .byte $00, $00
 
 ;; GET and PUT: where the record's next byte is in the FIELD buffer.
-FLDPTR:
+;; Also: LBUFF (GWBAS)
+FieldPointer:
     .byte $00, $00
 
 ;; GET and PUT: where the record's next byte is in the sector buffer.
-SECPTR:
+;; Also: PBUFF (GWBAS)
+RecordPointer:
     .byte $00, $00
 
 ;; GET and PUT: nonzero for PUT, zero for GET.
-PUTFLG:
+;; Also: PGTFLG (GWBAS)
+IsPut:
     .byte $00
 
 ;; Finishes start-up: clears every file's data block and runs the program named on the command line, if any.
 ;;
 ;; <InitializeFiles> clears each data block's mode and closes the files. The zero before the program's text is set;
-;; TEMP8 points at the command line's file name, after a quote that INIT put there, or at the zero in DSEGZ.
+;; <Work8> points at the command line's file name, at the quote that <Initialize> put before it, or at a zero when there
+;; is none.
 ;;
-;; It ends at LRUN, with HL at the name, or at READY.
+;; It ends at <RunFile>, with HL at the quote before the name, or at <ReadyForCommand>.
 ;;
-;; In:    TEMP8 = the command line's file name, or a zero
-INITSA:
+;; In:    Work8 = the quote before the command line's file name, or a zero
+;; Also: INITSA (GWBAS)
+.proc FinishStartup
     CALL InitializeFiles            ; clear and close the data blocks
-    LD HL,[TXTTAB]
+    LD HL,[ProgramStart]
     DEC HL
     LD [HL],$00                     ; the zero before the program
-    LD HL,[TEMP8]
+    LD HL,[Work8]
     LD A,[HL]
     OR A
-    JP NZ,LRUN                      ; RUN "file
-    JP READY
+    JP NZ,RunFile                   ; RUN "file
+    JP ReadyForCommand
+.endproc
 
-;; The start of file 0's data block, which goes on over INIT once BASIC has started.
-FILDB0:
+;; The start of file 0's data block, which goes on over <Initialize> once BASIC has started.
+FirstFileBlock:
     .byte $00, $00
 
 ;; Starts BASIC: reads the command line, lays out memory and the file blocks, and prints the sign-on banner.
 ;;
-;; CURLIN is $FFFE while starting up. LOAD makes it $FFFF, a direct line, when it opens the command line's file
-;; (NOTINI, Disk1.asm), so that a Control-C while that program loads does not leave BASIC. The BIOS's jump table is
-;; found from the warm-start vector at $0001; BASIC calls its console routines directly, through the CALL operands it
-;; patches here (<NextStatement::StatusCall>, <CheckForKey::ConstCall> and <InkeyFunction::ConstCall> for the status,
-;; <ReadKey::ConinCall> for input, <PrintOnConsole::ConoutCall> for output, <SendToPrinter::ListCall> for the
-;; printer). Before CP/M 2 (BDOS_VERSION returns 0), random files are read and written with the sequential functions.
+;; <CurrentLine> is $FFFE while starting up. LOAD makes it $FFFF, a direct line, when it opens the command line's file
+;; (<LoadStatement::ReadHeader>, Disk1.asm), so that a Control-C while that program loads does not leave BASIC. The
+;; BIOS's jump table is found from the warm-start vector at $0001; BASIC calls its console routines directly, through
+;; the CALL operands it patches here (<NextStatement::StatusCall>, <CheckForKey::ConstCall> and
+;; <InkeyFunction::ConstCall> for the status, <ReadKey::ConinCall> for input, <PrintOnConsole::ConoutCall> for output,
+;; <SendToPrinter::ListCall> for the printer). Before CP/M 2 (<BDOS_VERSION> returns 0), random files are read and
+;; written with the sequential functions.
 ;;
-;; It ends at INITSA.
+;; It ends at <FinishStartup>.
 ;;
-;; Errors: Syntax error for an unknown switch, Illegal function call (FCERR) for /F: above 15, Out of memory
-;;   (<OutOfMemoryError>) if the blocks or the stack do not fit
-INIT:
+;; Errors: Syntax error for an unknown switch, Illegal function call (<IllegalFunctionCall>) for /F: above 15, Out of
+;;   memory (<OutOfMemoryError>) if the blocks or the stack do not fit
+;; Also: INIT (GWBAS)
+.proc Initialize
     LD HL,$603F                     ; a stack above the image, until memory is laid out
     LD SP,HL
     XOR A
-    LD [PROFLG],A                   ; not protected
-    LD [TOPMEM],HL
+    LD [ProtectedProgram],A         ; not protected
+    LD [StackTop],HL
     LD SP,HL
-    LD HL,KBUF-1
-    LD [HL],':'                     ; a colon before KBUF, so direct statements restart
+    LD HL,CrunchBuffer-1
+    LD [HL],':'                     ; a colon before CrunchBuffer, so direct statements restart
     CALL ResetStack                 ; A = 0
-    LD [TTYPOS],A
-    LD [SAVSTK],HL
-    LD HL,[BiosWarmBoot]                  ; the BIOS's warm-start entry, at its jump table's +3
+    LD [CursorColumn],A
+    LD [StatementStack],HL
+    LD HL,[BiosWarmBoot]            ; the BIOS's warm-start entry, at its jump table's +3
     LD BC,$0004
     ADD HL,BC                       ; HL = the address in JP CONST
     LD E,[HL]
@@ -121,161 +132,171 @@ INIT:
     EX DE,HL
     LD [SendToPrinter::ListCall],HL ; the printer call
     LD C,BDOS_VERSION
-    CALL Bdos                     ; BDOS: the version
-    LD [CPMVRN],A
+    CALL Bdos                       ; BDOS: the version
+    LD [CpmVersion],A
     OR A
-    LD HL,(BDOS_WRITE << 8) | BDOS_READ   ; CP/M 1: sequential records
-    JP Z,CPMVR1
+    LD HL,(BDOS_WRITE << 8) | BDOS_READ ; CP/M 1: sequential records
+    JP Z,SetRecordFunctions
     LD HL,(BDOS_WRITE_RANDOM << 8) | BDOS_READ_RANDOM ; CP/M 2: random records
-CPMVR1:
-    LD [CPMREA],HL                  ; the read function, then the write function (CPMWRI)
+    ;; Also: CPMVR1 (GWBAS)
+    SetRecordFunctions:
+    LD [ReadFunction],HL            ; the read function, then the write function (WriteFunction)
     LD HL,$FFFE
-    LD [CURLIN],HL                  ; starting up
+    LD [CurrentLine],HL             ; starting up
     XOR A
-    LD [CNTOFL],A
-    LD [ENDBUF],A
-    LD [CHNFLG],A                   ; no CHAIN
-    LD [MRGFLG],A                   ; no CHAIN MERGE
-    LD [ERRFLG],A                   ; no EDIT after an error
+    LD [OutputSuppressed],A
+    LD [InputEnd],A
+    LD [Chaining],A                 ; no CHAIN
+    LD [Merging],A                  ; no CHAIN MERGE
+    LD [LastError],A                ; no EDIT after an error
     LD HL,$0000
-    LD [LPTPOS],HL
+    LD [PrinterColumn],HL
     LD HL,RECORD_SIZE
-    LD [LongestRecord],HL                  ; the largest record: 128 bytes
-    LD HL,TEMPST
-    LD [TEMPPT],HL                  ; no string temporaries
-    LD HL,PRMSTK
-    LD [PRMPRV],HL                  ; PRMPRV = PRMSTK: no parameter blocks
-    LD HL,[TopOfTpa]                  ; the BDOS's address: the top of the memory programs may use
-    LD [MEMSIZ],HL
+    LD [LongestRecord],HL           ; the largest record: 128 bytes
+    LD HL,TemporaryDescriptors
+    LD [NextTemporary],HL           ; no string temporaries
+    LD HL,PreviousParameters
+    LD [ParameterChain],HL          ; ParameterChain = PreviousParameters: no parameter blocks
+    LD HL,[TopOfTpa]                ; the BDOS's address: the top of the memory programs may use
+    LD [MemoryTop],HL
     LD A,$03
-    LD [MAXFIL],A                   ; 3 files
-    LD HL,DSEGZ
-    LD [TEMP8],HL                   ; no file to run
-    LD A,[CMDDON]
+    LD [HighestFile],A              ; 3 files
+    LD HL,EmptyFileName
+    LD [Work8],HL                   ; no file to run
+    LD A,[CommandLineRead]
     OR A
-    JP NZ,DONCMD                    ; started again: the command line is gone
+    JP NZ,LayOutMemory              ; started again: the command line is gone
     INC A
-    LD [CMDDON],A
+    LD [CommandLineRead],A
     LD HL,DefaultDma
     LD A,[HL]                       ; the command line's length
     OR A
-    LD [TEMP8],HL
-    JP Z,DONCMD                     ; none
+    LD [Work8],HL
+    JP Z,LayOutMemory               ; none
     LD B,[HL]
     INC HL
-TBFLP:
+    ;; Also: TBFLP (GWBAS)
+    MoveByte:
     LD A,[HL]                       ; move the line down over its length
     DEC HL
     LD [HL],A
     INC HL
     INC HL
     DEC B
-    JP NZ,TBFLP
+    JP NZ,MoveByte
     DEC HL
-    LD [HL],$00                     ; and end it, for CHRGTR
-    LD [TEMP8],HL                   ; no file yet: this zero
+    LD [HL],$00                     ; and end it, for GetNextCharacter
+    LD [Work8],HL                   ; no file yet: this zero
     LD HL,DefaultDma-1
-    CALL CHRGTR                     ; the first character, past spaces
+    CALL GetNextCharacter           ; the first character, past spaces
     OR A
-    JP Z,DONCMD                     ; only spaces
+    JP Z,LayOutMemory               ; only spaces
     CP '/'
-    JP Z,FNDSLH                     ; a switch, no file
+    JP Z,EndFileName                ; a switch, no file
     DEC HL
     LD [HL],'"'                     ; a quote before the name, for RUN
-    LD [TEMP8],HL
+    LD [Work8],HL
     INC HL
-ISSLH:
+    ;; Also: ISSLH (GWBAS)
+    SkipFileName:
     CP '/'
-    JP Z,FNDSLH
-    CALL CHRGTR                     ; through the file name
+    JP Z,EndFileName
+    CALL GetNextCharacter           ; through the file name
     OR A
-    JP NZ,ISSLH
-    JP DONCMD
-FNDSLH:
+    JP NZ,SkipFileName
+    JP LayOutMemory
+    ;; Also: FNDSLH (GWBAS)
+    EndFileName:
     LD [HL],$00                     ; end the name at the slash
-    CALL CHRGTR
-SCANS1:
+    CALL GetNextCharacter
+    ;; Also: SCANS1 (GWBAS)
+    ReadSwitch:
     CALL ReadUppercase              ; the switch in capitals
     CP 'S'
-    JP Z,WASS
+    JP Z,SetRecordSize
     CP 'M'
     PUSH AF                         ; zero for /M:
-    JP Z,WASMF
+    JP Z,ReadNumber
     CP 'F'
-    JP NZ,SNERR
-WASMF:
-    CALL CHRGTR
+    JP NZ,SyntaxError
+    ReadNumber:
+    CALL GetNextCharacter
     CALL CheckCharacter
     .byte ':'
     CALL ReadSwitchNumber           ; DE = the number
     POP AF
-    JP Z,WASM
+    JP Z,SetMemory
     LD A,D                          ; /F:
     OR A
-    JP NZ,FCERR
+    JP NZ,IllegalFunctionCall
     LD A,E
     CP 16
-    JP NC,FCERR                     ; at most 15 files
-    LD [MAXFIL],A
-    JP FOK
-WASM:
+    JP NC,IllegalFunctionCall       ; at most 15 files
+    LD [HighestFile],A
+    JP NextSwitch
+    SetMemory:
     EX DE,HL
-    LD [MEMSIZ],HL                  ; the top of memory to use
+    LD [MemoryTop],HL               ; the top of memory to use
     EX DE,HL
-FOK:
+    ;; Also: FOK (GWBAS)
+    NextSwitch:
     DEC HL
-    CALL CHRGTR
-    JP Z,DONCMD                     ; the end of the line
+    CALL GetNextCharacter
+    JP Z,LayOutMemory               ; the end of the line
     CALL CheckCharacter
     .byte '/'
-    JP SCANS1                       ; the next switch
-WASS:
-    CALL CHRGTR
+    JP ReadSwitch                   ; the next switch
+    ;; Also: WASS (GWBAS)
+    SetRecordSize:
+    CALL GetNextCharacter
     CALL CheckCharacter
     .byte ':'
     CALL ReadSwitchNumber           ; DE = the record size
     EX DE,HL
-    LD [LongestRecord],HL                  ; the largest record
+    LD [LongestRecord],HL           ; the largest record
     EX DE,HL
-    JP FOK
+    JP NextSwitch
+.endproc
 
-;; A zero for TEMP8 to point at when there is no file to run.
-DSEGZ:
+;; A zero for <Work8> to point at when there is no file to run.
+;; Also: DSEGZ (GWBAS)
+EmptyFileName:
     .byte $00
 
-;; Nonzero once INIT has read the command line, so that starting again does not read what is left of it.
-CMDDON:
+;; Nonzero once <Initialize> has read the command line, so that starting again does not read what is left of it.
+CommandLineRead:
     .byte $00
 
 ;; Lays out memory once the command line is read: the file data blocks, the program, strings and the stack.
 ;;
-;; The top byte of memory is left unused, since VAL puts a zero after its string. The blocks are laid from FILDB0 up:
-;; file 0's FileData::RECORD_LENGTH bytes, then FileData::FIELD bytes and the record size for each of files 1 to
-;; MAXFIL. The stack takes an eighth of what is left, but no more than 512 bytes (SMLSTK), at the top, with string
-;; space below it down to MEMSIZ. <CheckMemoryRoom> checks MEMSIZ against FRETOP. The free bytes are MEMSIZ - TXTTAB -
-;; 2.
+;; The top byte of memory is left unused, since <ValFunction> puts a zero after its string. The blocks are laid from
+;; <FirstFileBlock> up: file 0's <FileData::RECORD_LENGTH> bytes, then <FileData::FIELD> bytes and the record size for
+;; each of files 1 to <HighestFile>. The stack takes an eighth of what is left, but no more than 512 bytes
+;; (<LayOutMemory::PlaceStack>), at the top, with string space below it, from <MemoryTop> down. <CheckMemoryRoom> checks
+;; <MemoryTop> against <StringsBottom>. The free bytes are <MemoryTop> - <ProgramStart> - 2.
 ;;
-;; It sets TXTTAB, MEMSIZ, TOPMEM, FRETOP and SP, and ends at INITSA.
+;; It sets <ProgramStart>, <MemoryTop>, <StackTop>, <StringsBottom> and SP, and ends at <FinishStartup>.
 ;;
-;; In:    MEMSIZ = the top of memory, MAXFIL = the files (MAXFIL), LongestRecord = the largest record
+;; In:    MemoryTop = the top of memory, HighestFile = the number of files, LongestRecord = the largest record
 ;; Errors: Out of memory (<OutOfMemoryError>)
-DONCMD:
+;; Also: DONCMD (GWBAS)
+.proc LayOutMemory
     DEC HL                          ; no effect: HL is loaded next
-    LD HL,[MEMSIZ]
+    LD HL,[MemoryTop]
     DEC HL                          ; leave the top byte unused
-    LD [MEMSIZ],HL
+    LD [MemoryTop],HL
     DEC HL                          ; the stack's top
     PUSH HL
-    LD A,[MAXFIL]
-    LD HL,FILDB0
-    LD [ProgramFile],HL                  ; file 0's block
-    LD DE,FILPTR
-    LD [MAXFIL],A
-    INC A                           ; files 0 to MAXFIL
-    LD BC,FileData::RECORD_LENGTH                   ; file 0's block is the shortest
-DONCMD_1:
+    LD A,[HighestFile]
+    LD HL,FirstFileBlock
+    LD [ProgramFile],HL             ; file 0's block
+    LD DE,FileBlocks
+    LD [HighestFile],A
+    INC A                           ; files 0 to HighestFile
+    LD BC,FileData::RECORD_LENGTH   ; file 0's block is the shortest
+    NextFile:
     EX DE,HL
-    LD [HL],E                       ; the block's address into FILPTR
+    LD [HL],E                       ; the block's address into FileBlocks
     INC HL
     LD [HL],D
     INC HL
@@ -289,10 +310,10 @@ DONCMD_1:
     LD C,L
     POP HL
     DEC A
-    JP NZ,DONCMD_1
+    JP NZ,NextFile
     INC HL
-    LD [TXTTAB],HL                  ; the program after the blocks
-    LD [SAVSTK],HL
+    LD [ProgramStart],HL            ; the program after the blocks
+    LD [StatementStack],HL
     POP DE                          ; the stack's top
     LD A,E
     SUB L
@@ -302,7 +323,7 @@ DONCMD_1:
     LD H,A                          ; HL = the memory left
     JP C,OutOfMemoryError           ; none: OutOfMemoryError
     LD B,$03
-DONCMD_2:
+    HalveSize:
     OR A
     LD A,H
     RRA
@@ -311,12 +332,13 @@ DONCMD_2:
     RRA
     LD L,A
     DEC B
-    JP NZ,DONCMD_2                  ; HL = an eighth of it
+    JP NZ,HalveSize                 ; HL = an eighth of it
     LD A,H
     CP $02
-    JP C,SMLSTK                     ; under 512 bytes
+    JP C,PlaceStack                 ; under 512 bytes
     LD HL,$0200                     ; at most 512
-SMLSTK:
+    ;; Also: SMLSTK (GWBAS)
+    PlaceStack:
     LD A,E
     SUB L
     LD L,A
@@ -324,13 +346,13 @@ SMLSTK:
     SBC A,H
     LD H,A                          ; HL = the stack's top less its size
     JP C,OutOfMemoryError
-    LD [MEMSIZ],HL                  ; strings below the stack
+    LD [MemoryTop],HL               ; strings below the stack
     EX DE,HL
-    LD [TOPMEM],HL
-    LD [FRETOP],HL
+    LD [StackTop],HL
+    LD [StringsBottom],HL
     LD SP,HL
-    LD [SAVSTK],HL
-    LD HL,[TXTTAB]
+    LD [StatementStack],HL
+    LD HL,[ProgramStart]
     EX DE,HL
     CALL CheckMemoryRoom
     LD A,L
@@ -342,31 +364,34 @@ SMLSTK:
     DEC HL
     DEC HL                          ; HL = the bytes free
     PUSH HL
-    LD HL,HEDING
+    LD HL,SignOnText
     CALL PrintText                  ; the banner
     POP HL
     CALL PrintInteger
-    LD HL,BYTFRE
+    LD HL,BytesFreeText
     CALL PrintText
     LD HL,PrintText
-    LD [ReadyForCommand::PrintOkCall],HL                  ; READY prints "Ok" from now on
+    LD [ReadyForCommand::PrintOkCall],HL ; ReadyForCommand prints "Ok" from now on
     CALL PrintNewLine
-    LD HL,READYR                    ; unused: INITSA loads HL itself
-    JP INITSA
+    LD HL,ResetStackAndPrompt       ; unused: FinishStartup loads HL itself
+    JP FinishStartup
+.endproc
 
-; A message nothing prints, perhaps for an OEM's or owner's name to be patched in.
+    ; A message nothing prints, perhaps for an OEM's or owner's name to be patched in.
     .byte Ascii::CR, Ascii::LF, Ascii::LF, "Owned by Microsoft", Ascii::CR, Ascii::LF, 0
 
 ;; The message after the free bytes count.
-BYTFRE:
+;; Also: WORDS (GWBAS)
+BytesFreeText:
     .byte " Bytes free", 0
 
 ;; The sign-on banner.
-HEDING:
+;; Also: HEDING (GWBAS)
+SignOnText:
     .byte "BASIC-80 Rev. 5.21", Ascii::CR, Ascii::LF
     .byte "[CP/M Version]", Ascii::CR, Ascii::LF
     .byte "Copyright 1977-1981 (C) by Microsoft", Ascii::CR, Ascii::LF
     .byte "Created: 28-Jul-81", Ascii::CR, Ascii::LF, 0
 
-; The rest of the image's last record.
+    ; The rest of the image's last record.
     .byte $00, $00, $00, $00, $00, $00, $00

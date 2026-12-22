@@ -2,18 +2,16 @@
 
 `src/Retrocore.Machines.Kaypro/Roms/Mbasic/`: Microsoft's BASIC-80 5.21 for CP/M, `MBASIC.COM`, in 19 modules and
 `Equates.asm`, assembling byte for byte to the program (`KayproTests.MbasicSourceMatchesMbasicCom`). The modules' labels
-are converted to the maintained style ([ConvertingSources.md](../ConvertingSources.md)), except
-`Chain.asm`, `Disk1.asm`, `Disk2.asm` and `Init.asm`, which are **named but not yet converted**: each of their labels is
-Microsoft's own name where one is known, not a current name with the old one in `Also:`. For the converted modules, see
+are converted to the maintained style ([ConvertingSources.md](../ConvertingSources.md)), module by module:
 [Equates converted](#equates-converted-2026-12-09),
 [Tables and variables converted](#tables-and-variables-converted-2026-12-09),
 [Interpreter and statements converted](#interpreter-and-statements-converted-2026-12-10),
 [PRINT, LINE INPUT, INPUT and READ converted](#print-line-input-input-and-read-converted-2026-12-10),
 [The evaluator converted](#the-evaluator-converted-2026-12-22),
-[LIST to strings converted](#list-variables-small-statements-console-line-input-and-strings-converted-2026-12-22) and
-[The math package converted](#the-math-package-converted-2026-12-22). This log records where each name came from, so
-that the conversion can cite the right document for each `Also:`, and knows which names are the SDK's and which
-Microsoft names are in doubt.
+[LIST to strings converted](#list-variables-small-statements-console-line-input-and-strings-converted-2026-12-22),
+[The math package converted](#the-math-package-converted-2026-12-22) and
+[CHAIN, the disk and the startup converted](#chain-the-disk-and-the-startup-converted-2026-12-22). This log records
+where each name came from, which names are the SDK's, and which Microsoft names are in doubt.
 
 ## Sources and citations
 
@@ -157,9 +155,8 @@ conversion should confirm each before citing it.
 - `MRGFLG` and `CHNFLG`: which is which, from how CHAIN MERGE sets them.
 - `RUNFLG` or `LSTFRE` for `$079E`.
 - The file data block's offsets under Microsoft's names (`F_BREM`, `FD_SIZ`, `FD_OPS` and the rest).
-- The conversion itself: current names, with the names here in `Also:` citing GW, L2 or Memory. The equates, the
-  dispatch tables, the interpreter's variables, the interpreter, the statements, PRINT, LINE INPUT, INPUT and READ,
-  and the evaluator are converted (below); the other modules are not.
+- The conversion itself: current names, with the names here in `Also:` citing GW, L2 or Memory. All of it is
+  converted (below).
 
 ## Open questions settled (2026-12-09)
 
@@ -429,3 +426,29 @@ The bytes are unchanged (`KayproTests.MbasicSourceMatchesMbasicCom`).
   GW-BASIC's EXP makes the same test before its pops. A double divide whose combined exponent comes to $FF wraps without
   an overflow: `PRINT 1D38/.25#` gives 3.454467422037778D-39. A positive double that overflows in rounding becomes the
   largest negative number: `PRINT 1.7014118346046923D38+2D21` gives -1.701411834604693D+38.
+
+## CHAIN, the disk and the startup converted (2026-12-22)
+
+`Chain.asm`, `Disk1.asm`, `Disk2.asm` and `Init.asm` are in the maintained style, the last of the modules. The bytes are
+unchanged (`KayproTests.MbasicSourceMatchesMbasicCom`).
+
+- MB29. The names settled on 2026-12-17 are cited, inner points included. A statement's or function's handler cites
+  GW-BASIC's label for it (`WHILE`, `CHAIN`, `OPEN`, `GET`), which here is a plain name. The `MKI$` functions cite
+  nothing, since GW-BASIC's labels have the `$`. `CALL` is GW-BASIC's `CALLS`. `REDREC` and `OUTSEC` have only the `$`
+  names `$READS` and `$WRITS`, so `ReadFileRecord` and `WriteFileBuffer` cite nothing.
+- MB30. `INPDOR`, the middle of LINE INPUT # in Microsoft's source, is a routine of its own, `ReadFileItem`, into which
+  `LineInputFromFile` falls and to which `InputFileItem` jumps. The code after `NAMDOT` that pads the rest of a file
+  name is also a routine, `PadFileName`, and goes back into `ParseFileName`.
+- MB31. `FieldTotalOrRecord` holds FIELD's running total in one use and the CP/M record of a GET or PUT in the other,
+  and cites both of GW-BASIC's names, `TEMPB` and `RECRD`.
+- MB32. Comments that were false for the code were corrected. EOF of a random file is not always 0: it is -1 while the
+  file's buffer is empty, which `PRINT EOF(1)` showed on the Kaypro after OPEN and after PUT. A random write's results
+  other than 3 and 5 all become 2, a full disk, rather than going up by 1. CHAIN's DELETE checks that the range's last
+  line exists, not its first. CALL has room for 32 parameters but does not refuse more.
+- MB33. Two more bugs of Microsoft's are kept and noted at the code; each was run on the Kaypro. LSET and RSET into a
+  variable that still points at a literal in the program, from a temporary such as `X$+""`, lose the program when the
+  free space is less than the variable's length: `KeepSourceString` calls `MakeTemporary`, which is only ever jumped to
+  elsewhere, and the return goes to a pair of string lengths. The program `10 A$="..."` with 50 characters, 39 bytes
+  free and `LSET A$=X$+""` ends in CP/M's `Bdos Err On C: Select`; `LSET A$=X$` does not. WRITE # to a random file whose
+  record has only the 2 bytes for the line end left goes on to fill 65,536 spaces: with a record length of 10,
+  `WRITE #1,"ABCDEF"` gives FIELD overflow. GW-BASIC's source has both.

@@ -666,7 +666,7 @@
     RET
 .endproc
 
-;; Runs RUN: runs the program from its start or from a line, or loads and runs a file (<LRUN>).
+;; Runs RUN: runs the program from its start or from a line, or loads and runs a file (<RunFile>).
 ;;
 ;; In:    A = the character after RUN, zero = set for the end of the statement, HL = the text at it
 ;; Also: ST_RUN (L2BAS)
@@ -675,7 +675,7 @@
     CP LINE_NUMBER                  ; LINE_NUMBER: a line number
     JP Z,ClearAndGoto
     CP LINE_POINTER
-    JP NZ,LRUN                      ; a file name
+    JP NZ,RunFile                   ; a file name
 .endproc
 
 ;; Clears the variables and the stack, then goes to the line number at HL, returning to <NextStatement>.

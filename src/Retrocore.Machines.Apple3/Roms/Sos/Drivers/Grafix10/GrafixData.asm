@@ -66,7 +66,8 @@ OPERATION = $CF
 DRAWFLAGS = $D0
 
 ;; What <DRAW_BITMAP> knows of characters. Bit 7 set = the character set is not the system's, bit 6 set = Character Set
-;; was used in mode 3, both from <XFERMODE>. Bit 0 set = a character is being drawn, not a block; bit 1 counts its rows.
+;; was used in graphics mode 3, both from <XFERMODE>. Bit 0 set = a character is being drawn, not a block; bit 1 counts
+;; its rows.
 CHARFLAGS = $D1
 
 ;; The high byte of the mode's first screen page (<PAGE_TABLE>). The second page is 8K after it.
@@ -194,7 +195,8 @@ GMODE:
 ;; The transfer mode, 0-3: store, OR, XOR, BIC.
 ;;
 ;; The driver keeps flags of its own in the high bits: bit 7 set = the color operator table has changed
-;; (<SET_COLORS>), bit 6 = the character set is not the system's, bit 5 = Character Set was used in mode 3 (<SET_FONT>).
+;; (<SET_COLORS>), bit 6 = the character set is not the system's, bit 5 = Character Set was used in graphics mode 3
+;; (<SET_FONT>).
 XFERMODE:
     .byte 0
 
@@ -226,7 +228,7 @@ VPTOP:
 PENCOLOR:
     .byte 15
 
-;; The fill color, 0-15: for clearing the viewport and, but in mode 1, the 0 bits of characters and blocks.
+;; The fill color, 0-15: for clearing the viewport and for the 0 bits of characters and blocks, except in mode 1.
 FILLCOLOR:
     .byte 0
 

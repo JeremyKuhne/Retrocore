@@ -1,6 +1,6 @@
 # Backlog: SOS sources
 
-The SDK has sources for the kernels of SOS 1.3, 1.1 and 1.0, the bootstrap loader, and Apple's drivers of each, all
+The SDK has sources for the kernels of SOS 1.3, 1.1 and 1.0, the bootstrap loader, and Apple's drivers for each, all
 byte-identical to Apple's disks, and the debugger maps them where SOS loads them. [Sos.md](../Sos.md) describes them.
 What is left:
 

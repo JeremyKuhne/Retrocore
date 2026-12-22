@@ -1,6 +1,6 @@
 ;; SOS .GRAFIX DRIVER 1.00
 ;;
-;; The first release of the Apple III's graphics driver for SOS, of 1980, from the Business BASIC 1.0 and SOS 1.0
+;; The first release of the Apple III's graphics driver for SOS, from the Business BASIC 1.0 and SOS 1.0
 ;; System Utilities disks. ../Grafix has 1.10 and 1.30, and its Grafix.asm describes what .GRAFIX does: the modes, the
 ;; requests and the control codes. GrafixEqu.asm has what the two sources share.
 ;;
@@ -20,7 +20,7 @@
 ;;   configuration block has no color operator table.
 ;; - Reversed viewport edges are swapped, and a negative one becomes 0. Here one takes the other's place, a negative
 ;;   left or bottom edge too (<APPLY_STATE>).
-;; - X = 507-511 in 560-dot mode is drawn in its place. Here it is 255 dots to the left (<SET_COLUMN>).
+;; - In 560-dot mode, a dot at X = 507-511 is drawn there. Here it is drawn 255 dots to the left (<SET_COLUMN>).
 ;; - Characters 160-255 can be another half of the character set. Here they are 32-127 again (<DRAW_CHAR>).
 ;; - A write fails when SOS has not set aside the mode's graphics memory. Here nothing checks (<GR_WRITE>).
 ;; - Characters and blocks are cut right at the viewport's right and bottom edges. <DRAW_BITMAP> says what goes wrong

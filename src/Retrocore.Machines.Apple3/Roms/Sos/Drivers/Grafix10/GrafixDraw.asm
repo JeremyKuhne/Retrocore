@@ -29,8 +29,8 @@ DRAWBLOCK:
 ;; - A block wholly below the viewport is not left out: its rows count down past 0.
 ;; - When a color comes from the color operator table, <SCRNCOLOR> overwrites <LASTBIT>, so the row ends in the wrong
 ;;   place.
-;; - Once Character Set was used in mode 3, a character has every row but its first drawn twice, in the same place
-;;   (<SET_FONT>).
+;; - Once Character Set was used in graphics mode 3, a character has every row but its first drawn twice, in the same
+;;   place (<SET_FONT>).
 ;; - A character left out for being wholly outside the viewport leaves bit 0 of <CHARFLAGS> set. The next character then
 ;;   counts as a block, and a block drawn next as a character.
 ;;
@@ -295,7 +295,7 @@ DRAW_BITMAP:
     sta SRCBITS
     jmp @L160
 @L200:
-    lda #$01                            ; a character, and Character Set was used in mode 3?
+    lda #$01                            ; a character, and Character Set was used in graphics mode 3?
     bit CHARFLAGS
     beq @L210
     bvc @L210

@@ -78,6 +78,11 @@ too, and from 800K ones, up to System 6.0.8 at least, from which the 512K enhanc
 disks, of System 4.1 and 6.0.8. Its ROM waits some 13 seconds for a hard disk before it reads a floppy one, and tries
 the upper drive last: the Finder shows some 70 seconds after the power comes on from there.
 
+### Files on disks
+
+[`retrocore media`](DiskImages.md) and the desktop app's media window list the files on a floppy or hard disk's image
+and copy them out, with both of a file's forks. They don't change them.
+
 ### SCSI hard disks
 
 A hard disk's image is the whole disk, its blocks from 0: the driver descriptor, the partition map, the driver and then

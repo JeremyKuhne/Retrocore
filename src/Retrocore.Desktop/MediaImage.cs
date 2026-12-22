@@ -13,14 +13,14 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class MediaImage
 {
-    // The largest volume read is 32 MB, a ProDOS hard disk's. A larger image, as a Macintosh's can be, isn't opened.
-    private const long Longest = 64 * 1024 * 1024;
+    // The largest blank disk made is a Macintosh's of 256 MB. A larger image isn't opened.
+    private const long Longest = 256 * 1024 * 1024;
 
     private static readonly HashSet<string> s_extensions =
     [
         with(StringComparer.OrdinalIgnoreCase),
         ".2mg", ".a2r", ".adf", ".atr", ".cas", ".d13", ".d64", ".d67", ".d71", ".d81", ".dc42", ".dmk", ".do", ".dsd", ".dsk",
-        ".g64", ".g71", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".nib", ".pdd1", ".pdd2", ".po", ".ssd", ".t64", ".tap",
+        ".g64", ".g71", ".hda", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".nib", ".pdd1", ".pdd2", ".po", ".ssd", ".t64", ".tap",
         ".td0", ".uef", ".woz", ".xfd"
     ];
 
@@ -122,7 +122,7 @@ internal sealed class MediaImage
         if (ImageEdits.Find(path) is { IsChanged: true } changed) { return Of(changed.Bytes); }
         if (file.Length > Longest)
         {
-            throw new InvalidDataException($"{file.Name} is larger than the 64 MB opened here.");
+            throw new InvalidDataException($"{file.Name} is larger than the 256 MB opened here.");
         }
 
         return Of(File.ReadAllBytes(path));

@@ -43,6 +43,11 @@ NOFIND:
 ;; NOFREE set, for CREATE. When there is none and CFLAG is set, a full subdirectory is extended by a block,
 ;; and the parent's entry for it updated; the root directory's size is fixed.
 ;;
+;; The kernel of September 1981 has no CFLAG: it never extends a directory. It has CREATE test D_ENTNUM instead of
+;; NOFREE. <PREPROOT> clears that once, for the root directory, but going down to a subdirectory clears only NOFREE.
+;; So a free entry passed on the way down stays in D_ENTBLK and D_ENTNUM when the last directory is full. That kernel
+;; also gives CPTERR for a subdirectory whose password-enable byte does not have exactly five bits set.
+;;
 ;; A pathname that names only a volume gives BADPATH, with a made-up entry for the volume directory in DFIL
 ;; that OPEN can use.
 ;; In:    PATHNML = the parsed pathname, CFLAG = nonzero to extend a full directory
@@ -98,7 +103,11 @@ LOOKFIL1:
     lda #0
     sta TOTENT
     jsr LOOKNAM
+    .if VERSION >= 110
     bcc NAMFOJMP
+    .else
+    bcc NAMFOUND
+    .endif
     lda ENTCNTL                     ; take this block's files from those left to see
     sbc TOTENT
     bcc DCRENTH
@@ -114,8 +123,10 @@ ERRDIR:
 FNDERR:
     sec
     rts
+    .if VERSION >= 110
 NAMFOJMP:
     jmp NAMFOUND
+    .endif
 LOOKFIL2:
     sta ENTCNTL
     lda #GBUF/256
@@ -131,6 +142,7 @@ NXTDIR0:
     jsr RDGBUF
     bcc LOOKFIL1
     rts
+    .if VERSION >= 110
 TELFREEX:
     jmp TELFREE
 FNF0X:
@@ -161,7 +173,9 @@ BLOKSAVE:
     .else
     .byte $A0, $C3
     .endif
+    .endif
 ERRFNF:
+    .if VERSION >= 110
     lda NOFREE
     bne FNF0X                       ; a free entry was found
     lda GBUF+2
@@ -224,13 +238,23 @@ ERRFNF:
     sta BLOKNML
     jsr RDGBUF
     jmp ERRFNF                      ; now the new block follows
+    .else
+    lda NOFREE
+    bne FNF0                        ; a free entry was found
+    lda GBUF+2
+    bne TELFREE
+    cmp GBUF+3
+    beq FNF0                        ; the last block: the directory is full
+    .endif
 TELFREE:
     sta D_ENTBLK                    ; the next block's first entry is free
     lda GBUF+3
     sta D_ENTBLK+1
     lda #1
     sta D_ENTNUM
+    .if VERSION >= 110
     sta NOFREE
+    .endif
 FNF0:
     ldy #0
     lda (PATHNML),y
@@ -255,6 +279,7 @@ NAMFOUND:
     lda PATHBUF,y
     beq FILFOUND                    ; that was the last name
     sty PATHNML
+    .if VERSION >= 110
     lda DRBUFPL
     sta DEBUPTR
     lda DRBUFPH
@@ -263,6 +288,7 @@ NAMFOUND:
     sta BLOKSAVE
     lda BLOKNMH
     sta BLOKSAVE+1
+    .endif
     ldy #D_STOR
     lda (DRBUFPL),y
     and #$F0
@@ -283,7 +309,23 @@ NAMFOUND:
     lda GBUF+HCENT+5
     sta ENTCNTH
     lda GBUF+HCMP+4
+    .if VERSION >= 110
     beq MOVHEAD
+    .else
+    bne ERRCOMP
+    lda GBUF+HPENAB+4               ; the password-enable byte must have five bits set
+    ldx #0
+    sec                             ; a marker bit: the byte is done when only it has been shifted out
+    rol a
+PENAB1:
+    bcc PENAB2
+    inx
+PENAB2:
+    asl a
+    bne PENAB1
+    cpx #5
+    beq MOVHEAD
+    .endif
 ERRCOMP:
     lda #CPTERR
 NONAME:
@@ -390,7 +432,7 @@ LOKNAM2:
 ;; In:    PATHNML = the parsed pathname
 ;; Out:
 ;;   carry   = set for an error
-;;   A       = the error: VNFERR, DUPVOL, XIOERROR, or one from the device
+;;   A       = the error: VNFERR, DUPVOL, NOTSOS (September 1981), XIOERROR, or one from the device
 ;;   VCBPTR  = the volume's VCB entry
 ;;   DEVNUM  = its device, also in D_DEV
 ;;   D_HEAD  = the root directory's first block, also in BLOKNML/BLOKNMH
@@ -551,6 +593,10 @@ NXTVCB:
 ;; has open files is only checked for a switched disk holding the volume wanted (<SNSWIT1>). A device with no
 ;; volume gets a free VCB entry, or one with no open files (<FREEVCB>). A device that cannot be read loses its
 ;; VCB entry. When every VCB entry has open files it returns with carry set but no error code in A.
+;;
+;; The kernel of September 1981 does not take over an entry with no open files, so it returns that way as soon as no
+;; entry is free. It also gives NOTSOS at the first disk that is not a SOS volume, without trying the devices after it,
+;; unless files are open on the volume last seen in that drive.
 ;; In:    PATHNML = the volume name, D_DEV = a device to skip, or 0
 ;; Out:
 ;;   carry   = set for an error
@@ -586,6 +632,7 @@ ENTVCB:
     clc
     adc #VCBSIZE
     bcc ENTVCB
+    .if VERSION >= 110
     lda #0
 ENTVCB2:
     tax
@@ -595,6 +642,7 @@ ENTVCB2:
     clc
     adc #VCBSIZE
     bcc ENTVCB2
+    .endif
     rts                             ; no entry can be used: carry set
 CHKVLOG:
     ldy #0
@@ -634,7 +682,11 @@ GETROOT:
     beq NXTDEV
 LOKVOL2:
     jsr LOGVCB
+    .if VERSION >= 110
     bcs NXTDEV                      ; not a SOS volume
+    .else
+    bcs NONSOS
+    .endif
     jsr CHKROOT
     beq CHKVLOG
 NXTDEV:
@@ -1016,7 +1068,8 @@ TFBERR:
     rts
 
 ;; Adds the set bits of the bitmap block in GBUF, its free blocks, to the count in SCRTCH, and records in NOFREE
-;; the first bitmap block that has any.
+;; the first bitmap block that has any. The kernel of September 1981 takes the size's high byte as it is, not less 1,
+;; so on a volume of 4,096 blocks or a multiple the number it records is one too high.
 ;; In:    GBUF = the bitmap block, SCRTCH/SCRTCH+1 = the count so far, BMCNT = the bitmap blocks left after this
 ;; Out:   SCRTCH/SCRTCH+1 = the new count, NOFREE = the first bitmap block with space, once there is one
 ;; Uses:  A, X, Y
@@ -1041,8 +1094,10 @@ FRCNT2:
     beq FRCNT3
     ldy #VCBTBLK+1
     lda (VCBPTR),y
+    .if VERSION >= 110
     sec
     sbc #$01
+    .endif
     lsr a
     lsr a
     lsr a

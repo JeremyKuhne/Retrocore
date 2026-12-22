@@ -474,7 +474,7 @@ WRTBMAP:
 
 ;; Writes the general buffer, GBUF, to block BLOKNML/BLOKNMH.
 ;; In: BLOKNML/BLOKNMH = the block, DEVNUM = the device
-;; Out: carry = set on an error, A = the error code, TTLINK = the block
+;; Out: carry = set on an error, A = the error code, TTLINK = the block (from February 1982 on)
 ;; Uses: X, Y
 ;; See: <RDGBUF>
 WRTGBUF:
@@ -483,19 +483,21 @@ WRTGBUF:
 
 ;; Reads block BLOKNML/BLOKNMH into the general buffer, GBUF.
 ;;
-;; The block's number is kept in <TTLINK>, for extending a directory.
+;; The block's number is kept in <TTLINK>, for extending a directory, from February 1982 on.
 ;; In: BLOKNML/BLOKNMH = the block, DEVNUM = the device
-;; Out: carry = set on an error, A = the error code, TTLINK = the block
+;; Out: carry = set on an error, A = the error code, TTLINK = the block (from February 1982 on)
 ;; Uses: X, Y
 ;; See: <WRTGBUF>
 RDGBUF:
     lda #RDCMD
 SVGCMD:
     sta DHPCMD
+    .if VERSION >= 110
     lda BLOKNML
     sta TTLINK
     lda BLOKNMH
     sta TTLINK+1
+    .endif
     lda #GBUF/256
     ldx #0                          ; GBUF is not in a bank
 
@@ -511,6 +513,7 @@ DOIDX:
     lda #0
     sta DBUFPL
     jmp FILEIO2
+    .if VERSION >= 110
 
 ;; The block the general buffer last read or wrote, for extending a directory.
 ;;
@@ -521,6 +524,7 @@ TTLINK:
     .byte $A0, $85
     .else
     .byte $A0, $C2
+    .endif
     .endif
 
 ;; Writes the index buffer, TINDX, to the index block IDXADRL/IDXADRH.

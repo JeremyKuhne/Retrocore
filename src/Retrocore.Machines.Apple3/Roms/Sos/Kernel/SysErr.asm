@@ -9,7 +9,7 @@ Z_REG = $FFD0                       ;; the zero-page register
 B_REG = $FFEF                       ;; the bank register
 
 ; The offsets of SDEATH_REGS, where SYSDEATH saves the machine's state (SYSERR also keeps its dropped return address
-; there).
+; there, or, in the kernel of September 1981, at these addresses in zero page).
 S_SAVE = $09                        ;; the stack pointer
 PCH_SAVE = $08                      ;; the return address, high byte
 PCL_SAVE = $07                      ;; the return address, low byte: the last byte of the JSR
@@ -40,17 +40,24 @@ MSGLEN = * - MSG
 ;;
 ;; SYSERR must be called with JSR. It drops its own return address, keeping it in SDEATH_REGS for debugging, so its
 ;; RTS returns to whoever called the routine that called SYSERR: an error ends that routine at once. An error code of
-;; 0 returns with carry clear. X and Y are not changed.
+;; 0 returns with carry clear. X and Y are not changed. The kernel of September 1981 leaves out SDEATH_REGS, so the
+;; address goes over zero page $07 and $08.
 ;; In: A = the error code
 ;; Out: SERR = the error code, A = the same, carry = set unless it is 0
-;; Uses: SDEATH_REGS+PCL_SAVE, SDEATH_REGS+PCH_SAVE
+;; Uses: SDEATH_REGS+PCL_SAVE, SDEATH_REGS+PCH_SAVE, $07, $08
 ;; See: <SYSDEATH>
 SYSERR:
     sta SERR
     pla
+    .if VERSION >= 110
     sta SDEATH_REGS+PCL_SAVE
     pla
     sta SDEATH_REGS+PCH_SAVE
+    .else
+    sta PCL_SAVE                    ; without SDEATH_REGS: zero page, not the saved registers
+    pla
+    sta PCH_SAVE
+    .endif
     sec
     lda SERR
     bne SERR_EXIT
@@ -161,6 +168,9 @@ PRNT100:
 PRNT110:
     sta MSGBASE-1,x
     rts
+    .if VERSION < 110
+    .res 1, $00                     ; spare
+    .endif
 ZZEND:
 ZZLEN = ZZEND-ZZORG
     .assert ZZLEN == LENSERR, "SOSORG gives the module another length"

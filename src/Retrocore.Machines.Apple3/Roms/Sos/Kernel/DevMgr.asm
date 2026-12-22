@@ -25,8 +25,10 @@ SDT_SIZE = 25
 MAX_DNUM:
     .if VERSION >= 130
     .res 1, $A6
-    .else
+    .elseif VERSION >= 110
     .res 1, $A0
+    .else
+    .res 1, $B4
     .endif
 
 ;; The low bytes of each device's device information block (DIB) address, which points at the device's name: a
@@ -36,9 +38,12 @@ SDT_DIBL:
     .if VERSION >= 130
     .byte $D5, $C3, $AE, $A0, $D3, $D3, $89, $A0, $A0, $A4, $A0, $A0, $CD, $A0, $A0, $A2
     .byte $A0, $A0, $E5, $A0, $A7, $A0, $A0, $A2, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $C3, $A0, $A0, $A0, $A0, $A0, $D0, $A0, $A0, $C5, $A0, $85, $A0, $A0, $E5, $A0
     .byte $CC, $96, $A0, $A0, $E5, $A0, $A0, $9F, $A0
+    .else
+    .byte $A0, $A0, $A0, $A0, $C9, $A0, $A0, $A5, $AA, $C5, $86, $B5, $88, $AA, $AA, $8A
+    .byte $AA, $A0, $A9, $A0, $A0, $A9, $D3, $BA, $8A
     .endif
     .assert * - SDT_DIBL == SDT_SIZE
 
@@ -48,9 +53,12 @@ SDT_DIBH:
     .if VERSION >= 130
     .byte $A0, $C7, $A5, $A0, $A0, $8D, $A0, $C3, $E5, $A0, $D3, $A5, $B3, $80, $96, $C4
     .byte $AF, $90, $CC, $F3, $A0, $A0, $A9, $D2, $D2
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $A6, $A0, $A0, $ED, $A0, $A0, $A9, $A0, $C2, $A0, $A0, $D3, $A0, $A0, $D0
     .byte $A0, $A0, $C5, $AE, $C3, $80, $C3, $D3, $80
+    .else
+    .byte $AA, $A0, $A0, $CC, $A0, $C5, $D4, $B5, $FD, $D3, $A0, $FF, $C5, $A0, $C1, $D3
+    .byte $A0, $D3, $C4, $BA, $CE, $AA, $C5, $9C, $AA
     .endif
     .assert * - SDT_DIBH == SDT_SIZE
 
@@ -60,9 +68,12 @@ SDT_ADRL:
     .if VERSION >= 130
     .byte $99, $A0, $CC, $99, $A0, $A0, $C9, $A0, $D2, $CE, $A0, $91, $85, $C9, $8A, $A0
     .byte $A0, $85, $A0, $D5, $90, $CD, $FF, $B6, $D3
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $A0, $AC, $A0, $A0, $A9, $A0, $A0, $FF, $A0, $D3, $A0, $A0, $C5, $A0, $A0
     .byte $D2, $A0, $A0, $D2, $A0, $A0, $86, $A0, $A0
+    .else
+    .byte $A0, $8F, $A0, $BA, $90, $AA, $C5, $D3, $A0, $D2, $A0, $A0, $D5, $C6, $A0, $CE
+    .byte $D3, $A0, $A0, $A0, $A0, $D0, $A0, $CE, $C4
     .endif
     .assert * - SDT_ADRL == SDT_SIZE
 
@@ -72,9 +83,12 @@ SDT_ADRH:
     .if VERSION >= 130
     .byte $A0, $A0, $A0, $8E, $A0, $D3, $A2, $A0, $CC, $A2, $A0, $A0, $D5, $A0, $D2, $A0
     .byte $A0, $B1, $83, $A0, $C5, $A0, $A0, $D4, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $86, $A0, $80, $98, $A0, $80, $C5, $A0, $A0, $CA, $C9, $E5, $AE, $A0, $8A, $A0
     .byte $A0, $AC, $A0, $80, $A9, $A0, $80, $85, $A0
+    .else
+    .byte $A0, $C5, $C9, $A0, $A0, $C5, $A0, $D4, $A0, $A0, $D5, $B2, $80, $D6, $A0, $80
+    .byte $C9, $A0, $C3, $C5, $A0, $D4, $A0, $A0, $E5
     .endif
     .assert * - SDT_ADRH == SDT_SIZE
 
@@ -84,9 +98,12 @@ SDT_BANK:
     .if VERSION >= 130
     .byte $D2, $FF, $D3, $FF, $FE, $CB, $FF, $9A, $A0, $D2, $9A, $C9, $D0, $A0, $A0, $C1
     .byte $AE, $D5, $C5, $C4, $A0, $F9, $A0, $D5, $E9
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $E6, $A0, $A0, $85, $A0, $D5, $80, $D3, $CA, $A1, $A0, $85, $A0, $A0, $A5
     .byte $A0, $A0, $D0, $A0, $A0, $FE, $A0, $A0, $FD
+    .else
+    .byte $CF, $A0, $85, $C5, $A0, $A0, $A0, $A0, $C5, $B2, $C3, $C1, $A0, $81, $A0, $A0
+    .byte $C9, $A0, $A0, $D0, $C4, $A0, $D3, $A0, $A0
     .endif
     .assert * - SDT_BANK == SDT_SIZE
 
@@ -97,9 +114,12 @@ SDT_UNIT:
     .if VERSION >= 130
     .byte $B1, $83, $A0, $80, $A0, $A0, $D4, $A0, $A0, $86, $A0, $A0, $80, $A0, $A0, $A0
     .byte $A0, $B1, $A0, $A0, $A9, $A0, $A0, $C8, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $CC, $A0, $D2, $A0, $D2, $B1, $83, $A0, $C5, $A0, $A0, $D4, $A0, $A0, $86, $A0
     .byte $A0, $A0, $A0, $A0, $A0, $A0, $A9, $B1, $A0
+    .else
+    .byte $80, $A0, $A0, $C5, $A0, $A0, $A0, $A0, $B2, $A0, $B6, $A0, $CC, $A0, $C5, $A0
+    .byte $A0, $80, $A0, $A0, $C4, $A0, $A0, $98, $A0
     .endif
     .assert * - SDT_UNIT == SDT_SIZE
 
@@ -114,8 +134,10 @@ BLKDLST:
     .byte $00
     .if VERSION >= 130
     .byte $A0, $E0, $A0, $A0, $A6, $A0, $A0, $90, $A0, $A0, $A5, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $86, $A0, $A0, $FD, $A0, $A0, $85, $A0, $90, $A0, $A0, $A5
+    .else
+    .byte $D6, $A0, $80, $CC, $B0, $C3, $C5, $A0, $D4, $A0, $CC, $A0
     .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -311,6 +333,9 @@ SETUP_SDT:
     ldy #0
     sty SXPAGE+SDTP+1
     rts
+    .if VERSION < 110
+    .res 21, $00                    ; spare
+    .endif
 ZZEND:
 ZZLEN = ZZEND-ZZORG
     .assert ZZLEN == LENDMGR, "SOSORG gives the module another length"

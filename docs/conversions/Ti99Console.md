@@ -2,11 +2,12 @@
 
 `src/Retrocore.Machines.Ti99/Roms/Ti99Console.asm`: the TI-99/4A's 8K console ROM (`$0000`-`$1FFF`). It assembles byte
 for byte to MAME's `ti99_4a` set's `994a_rom_hb.u610` and `994a_rom_lb.u611`, a byte of each in turn
-(`Ti99RomSourceTests`). It was written in the maintained style ([AssemblyStyle.md](../AssemblyStyle.md)) from the start.
+(`Ti99RomSourceTests`). It has been in the maintained style ([AssemblyStyle.md](../AssemblyStyle.md)) since its first
+version.
 
 ## Sources and citations
 
-- **TIEA81**, the Editor/Assembler manual ([Bibliography](../Bibliography.md)): the routines of section 16.2.2 and the
+- **TIEA81**, the Editor/Assembler manual ([Bibliography](../Bibliography.md)): the routines of section 16.2.3 and the
   ones that 24.4.8 lists, the scratchpad of 24.3.1, and the keyboard and CRU facts.
 - **TIGPL**, the GPL Programmer's Guide: what each GPL instruction does, the names of the instructions, and the
   floating-point routines of appendix K with their XML numbers.

@@ -13,12 +13,12 @@
 ;; - $15D6 - the parts of TI BASIC that have to be fast: the symbols, the expressions, and GOTO, GOSUB, IF, LET and
 ;;   NEXT. The rest of TI BASIC is in GROM.
 ;;
-;; The interpreter's workspace is <GplWs>, and all of the ROM but the interrupt's first instructions runs in it. R13
-;; has the GROM's read data port, R14 a byte 1 and flags, and R15 the VDP's write address port. The byte 1 in R14 and
-;; the port addresses make many instructions one word, and many of the constants are the bytes of instructions
-;; elsewhere in the ROM, which `Name+2` stands for.
+;; The interpreter's workspace is <GplWs>, and nearly all of the ROM runs in it: only parts of the interrupt, of the
+;; cassette's and of the debugger card's routines don't. R13 has the GROM's read data port, R14 a byte 1 and flags, and
+;; R15 the VDP's write address port. The byte 1 in R14 and the port addresses make many instructions one word, and many
+;; of the constants are the bytes of instructions elsewhere in the ROM, which `Name+2` stands for.
 ;;
-;; The names are TI's where its documents give one (the Editor/Assembler manual, sections 16.2.2 and 24.3 to 24.4.8,
+;; The names are TI's where its documents give one (the Editor/Assembler manual, sections 16.2.3 and 24.3 to 24.4.8,
 ;; and the GPL Programmer's Guide), as `Also:` lines, and otherwise our own, from what the code does.
 ;;
 ;; Maintained by hand. Ti99RomSourceTests check that it assembles byte-identically to the ROM.
@@ -100,7 +100,7 @@ StringPointer = Fac + 12
 ;; Also: ARG (TIEA81, TIGPL)
 Arg = $835C
 
-;; How many of <SearchCards>' routines were called.
+;; How many items <SearchGroms> has found.
 DsrMatches = $836C
 
 ;; Which of a header's lists a search reads.
@@ -199,6 +199,8 @@ ScreenTimeout = $83D6
 ScanReturn = $83D8
 
 ;; The interpreter's workspace.
+;;
+;; Also: GPLWS (TIEA81)
 GplWs = $83E0
 
 ; Ports.
@@ -248,7 +250,7 @@ PERIPHERAL_INTERRUPT = 1
 VDP_INTERRUPT = 2
 TIMER_INTERRUPT = 3
 
-;; From <KEY_ROWS>' base, 0: a key row.
+;; From the CRU's base 0: a key row, whose other bits <KEY_ROWS> starts at.
 ALPHA_LOCK_INPUT = 7
 UNUSED_INTERRUPT = 12
 
@@ -340,8 +342,8 @@ GROM_KEYS_FUNCTION = $1760
 GROM_KEYS_CONTROL = $1790
 GROM_KEYS_SPLIT = $17C0
 
-;; The rows of a column that both halves of the keyboard have.
-MAIN_KEYS = $0F00
+;; The rows of the first column that aren't shift keys: =, space and ENTER.
+UNSHIFTED_KEYS = $0F00
 
 ;; The rows to leave out for the left half.
 LEFT_KEYS = $0FFF
@@ -420,7 +422,7 @@ Level2Vector:
 ;; The byte that starts a cartridge's or a peripheral's header, in the word's second half.
 HeaderByte:
     .byte $30
-    .byte $AA                               ; HEADER_MARK
+    .byte $AA                               ; the mark
 
 ;; The keyboard scan's fixed address, for programs in machine code: see <Scan>.
 ;;
@@ -481,7 +483,7 @@ XopVectors:
     .dbyt $FFD8, $FFF8
     .dbyt $83A0, Pad
 
-;; The bits of key column 0 that FCTN, SHIFT and = pull: QUIT's, pressed together.
+;; The bits of key column 0 that FCTN and = pull: QUIT's, pressed together.
 QuitKeysMask:
     .dbyt $1100
 
@@ -499,7 +501,8 @@ QuitKeysMask:
 ;; routine for its opcode. The routines come back to one of the labels here.
 ;;
 ;; The registers through all of it: R13 = the GROM read data port, R14 = a byte 1 and the flags in the low byte,
-;; R15 = the VDP write address port. The CPU takes interrupts only between two GPL instructions.
+;; R15 = the VDP write address port. The CPU takes interrupts only between two GPL instructions,
+;; but in EXEC, between two of TI BASIC's lines, and in the cassette's routines.
 .proc Interpreter
     ; A dummy read, which makes the GROM take its address
     movb *R13, R4
@@ -548,7 +551,7 @@ QuitKeysMask:
     ci   R9, $A000
     jl   OneOperand
 
-    ; The source: an immediate, whose second byte GetOperand's end reads from GROM as well
+    ; The source: an immediate, whose second byte <ByteOperand::GetRest> reads from GROM as well
     coc  @PowerUp::LoadStart, R9    ; $0200
     jne  GeneralSource
     mov  R13, R1
@@ -845,7 +848,7 @@ QuitKeysMask:
 
 ;; GPL's DIV: divides the destination, twice the operands' size, and stores the quotient, then the remainder.
 ;;
-;; It sets only the overflow bit, when the quotient doesn't fit.
+;; It sets the overflow bit when the quotient doesn't fit. The status' other bits are lost.
 .proc OpDivide
     movb R5, @GplStatus
     mov  R2, R8
@@ -1029,7 +1032,7 @@ QuitKeysMask:
     movb @WholeKeyboard+5(R5), @GplWs+7
 
     Directions:
-    ; The directions choose the row of JoyTable's X and Y in GROM
+    ; The directions choose the Y and X in GROM
     sla  R4, 1
     ai   R4, GROM_JOYSTICKS
     movb R4, @GROM_WRITE_ADDRESS(R13)
@@ -1060,7 +1063,7 @@ QuitKeysMask:
     movb R4, R7
 
     ; the first column's space, ENTER and =, without the shift keys
-    andi R4, MAIN_KEYS
+    andi R4, UNSHIFTED_KEYS
 
     MaskKeys:
     szc  R0, R4
@@ -1240,7 +1243,7 @@ QuitKeysMask:
     b    *R11
 .endproc
 
-;; Waits about 12 ms for a key's contacts to settle.
+;; Waits about 8 ms for a key's contacts to settle.
 .proc Debounce
     li   R12, DEBOUNCE_COUNT
 
@@ -1440,7 +1443,7 @@ QuitKeysMask:
     li   R11, Interpreter::Next
 
     ;; In: R7 = a place on the screen.
-    ;; Out: ScreenRow = its row; ScreenColumn = its column; R7 = both.
+    ;; Out: ScreenRow = its row; ScreenColumn = its column.
     SetRowAndColumn:
     sla  R7, 3
     movb R7, @ScreenRow
@@ -1514,7 +1517,8 @@ QuitKeysMask:
     jmp  StartSound::Done
 .endproc
 
-;; GPL's MOVE: copies bytes between any two of CPU memory, VDP RAM, GROM and the VDP's registers.
+;; GPL's MOVE: copies bytes from CPU memory, VDP RAM or GROM to any of them that can be written, or to
+;; the VDP's registers.
 .proc OpMove
     ; The count: an immediate, or an operand's word
     movb R14, R5                    ; not 0 in its first byte, for a word
@@ -1767,7 +1771,8 @@ QuitKeysMask:
     b    *R11
 
     Long:
-    ; Two bytes: bits for an index, VDP RAM and an indirect address, then 12 bits, or 16 in two more bytes
+    ; Two bytes: bits for an index, VDP RAM and an indirect address, then 12 bits. For 16, the
+    ; address is the second byte and one more
     movb *R13, @GplWs+3
     mov  R1, R10
     andi R1, OPERAND_ADDRESS
@@ -1983,7 +1988,7 @@ QuitKeysMask:
     b    @Return
 
     Vdp:
-    sbo  VDP_INTERRUPT              ; clears it
+    sbo  VDP_INTERRUPT              ; enables it
 
     ; What the program doesn't want
     movb @InterruptFlags, R1
@@ -2134,7 +2139,7 @@ QuitKeysMask:
     sla  R1, 1
     joc  Status
 
-    ; FCTN, SHIFT and = together reset the console
+    ; FCTN and = together reset the console
     li   R12, KEY_SELECT
     ldcr @Eight, 3                  ; column 0
     src  R12, 7
@@ -2229,7 +2234,11 @@ QuitKeysMask:
     jmp  NextName
 .endproc
 
-;; Ends <SearchCards> and <SearchGroms> with the GROM address back as it was.
+;; Ends <SearchCards> and <SearchGroms>.
+;;
+;; Both take a GROM address off the subroutine stack. <SearchGroms> put its own there, and GPL goes on after the XML.
+;; <SearchCards> put none, so after a routine that did the work, GPL goes on after the CALL of the GPL subroutine that
+;; has the XML. When it finds none, it leaves the stack alone, and GPL goes on after the XML.
 .proc FoundInCard
     sbz  0
     jmp  RestoreGrom
@@ -2248,7 +2257,7 @@ QuitKeysMask:
 ;;
 ;; In: SearchPlace = 0 to start, or the GROM base to go on from; SearchLink = the place in it; DsrListOffset =
 ;; the list's offset in the header; NameLength = 0 for any name, else <Fac> = the name.
-;; Out: GplStatus = the condition bit when it found one, whose address and base <Interpreter> goes on with.
+;; Out: GplStatus = the condition bit when it found one, whose address is on the data stack; R13 = its base.
 .proc SearchGroms
     li   R7, SearchLink
     li   R8, SearchPlace
@@ -2515,8 +2524,8 @@ InputOutputTable:
     .dbyt VerifyTape::ReadTape
     .dbyt VerifyTape
 
-;; <OpXml>'s tables: two in this ROM, then those of cartridges, the memory expansion, the peripherals' ROMs and the
-;; scratchpad.
+;; <OpXml>'s tables: two in this ROM, then those of the memory expansion, the peripherals' ROMs, cartridges, the
+;; memory expansion again and the scratchpad.
 XmlTables:
     .dbyt XmlTable0
     .dbyt XmlTable1
@@ -2573,7 +2582,7 @@ XmlTable0:
 
     ;; Compares the number on the value stack, which it takes off, with <Fac>.
     ;;
-    ;; Also: SCOMP (TIGPL)
+    ;; Also: SCOMP (TIEA81, TIGPL)
     CompareStack:
     li   R3, ReturnStatus::KeepStatus
     mov  R11, R10
@@ -3185,7 +3194,7 @@ XmlTable0:
     b    @NormalizeNumber
 .endproc
 
-;; The first guard digit of a half.
+;; The first digit after the point of a half: 50.
 RoundingHalf:
     .byte $32
 
@@ -3196,8 +3205,8 @@ IntegerOverflow:
 ;; Reads the digits of an exponent for <ConvertToNumber>, whose registers it shares.
 ;;
 ;; In: R3 = the routine that gets a character.
-;; Out: R4 = the exponent; R8 = the character after it. With no digits, and for an exponent out of range, it returns to
-;; <ConvertToNumber>'s caller.
+;; Out: R4 = the exponent; R8 = the character after it, less '0'. With no digits, and for an exponent out of
+;; range, it returns to <ConvertToNumber>'s caller.
 .proc ReadExponent
     clr  R4
     clr  R0
@@ -3408,8 +3417,8 @@ XmlTable1:
     .dbyt FindSymbolForGpl
     .dbyt PushValueForGpl                   ; VPUSH
     .dbyt PopValue                          ; VPOP
-    .dbyt SearchCards                       ; SROM
-    .dbyt SearchGroms                       ; SGROM
+    .dbyt SearchCards
+    .dbyt SearchGroms
     .dbyt GetCharacterForGpl
 
 ;; Converts <Fac> to an integer, rounded to the nearest one, and up from a half.
@@ -3502,7 +3511,7 @@ RadixWord:
     b    *R11
 .endproc
 
-;; The bit of <InterruptFlags>' register that makes <VerifyTape::ReadTape> only compare.
+;; The bit of R14's flags that makes <VerifyTape::ReadTape> only compare.
 VerifyFlag:
     .dbyt $0010
 
@@ -3657,7 +3666,8 @@ TapeFoundStatus:
 ;; Compares the cassette with a block of VDP RAM, for <OpInputOutput>.
 ;;
 ;; In: R1 = the address of the operands, the number of bytes and the VDP RAM address.
-;; Out: GplStatus = the condition bit for a difference, and <TapeFoundStatus> when the tape was found.
+;; Out: GplStatus = the condition bit for a difference or an error, as <TapeFoundStatus> has it once the
+;; tape was found; 0 when they match.
 .proc VerifyTape
     soc  @VerifyFlag, R14
     clr  R0
@@ -4358,7 +4368,7 @@ AfterStatement:
 
 ;; GPL's PARSE. Evaluates an expression, and goes on in GROM after the instruction's operand.
 ;;
-;; In: R8 = the token; the operand = the level, a token: it stops at the ones up to it.
+;; In: CurrentToken = the token; the operand = the level, a token: it stops at the ones up to it.
 ;; Out: Fac = the value.
 .proc ParseForGpl
     bl   @LoadParserState
@@ -4871,7 +4881,7 @@ Unused1C0A:
     jgt  Done
 
     Again:
-    ; The FOR's entries stay, and its line is the next one
+    ; The FOR's entries stay, and the program goes on after its line
     a    @PushValue::LoopSize, @ValueStack; $0018
     mov  @ValueStack, R3
     ai   R3, 6

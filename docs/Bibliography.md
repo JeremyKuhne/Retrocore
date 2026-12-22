@@ -108,7 +108,7 @@ SYSTEM.APPLE, which is byte-identical to Apple Pascal 1.1's. The full method, wi
 - **UCSD20IO:** the unit numbers, the unit I/O calls and the BIOS entry points, matched by function.
 - **TIEA81:** the Internet Archive's OCR text: the names of its predefined symbols (section 16.3-16.5) and its equates
   (section 24.4.8), by address, for the scratchpad, the ports and the keyboard scan. For the console ROM's source, the
-  routines its section 16.2.2 describes and the ones 24.4.8 only names, by what the code does.
+  routines its section 16.2.3 describes and the ones 24.4.8 only names, by what the code does.
 - **TIGPL:** the PDF's OCR text: the floating-point and stack routines of appendix K, by the XML numbers it gives and
   the ROM's own tables for them, and the scratchpad's names.
 

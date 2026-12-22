@@ -117,7 +117,7 @@ public sealed class FloppyDisk : IImageLock
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The controller checks the write-protect notch as the command starts, so the disk takes the write as given.
+    ///   The controller checks the write-protect notch, so the disk takes the write as given.
     ///  </para>
     /// </remarks>
     /// <param name="sector">A sector of this disk.</param>

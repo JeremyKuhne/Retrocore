@@ -11,7 +11,7 @@ namespace Retrocore.Hosting;
 
 // The joysticks in the control ports: game controllers, which SDL reads on a thread of its own whatever window has
 // focus, and the display's keys, through retro/joystick. A port's stick is the two together, so either moves it.
-internal sealed partial class C64DebugTarget
+internal sealed partial class C64DebugTarget : IControllerTarget
 {
     // A controller's stick, past which it pushes the joystick's switch: half way.
     private const short StickThreshold = 16384;
@@ -32,9 +32,11 @@ internal sealed partial class C64DebugTarget
     /// <param name="args">The launch's arguments.</param>
     private void StartControllers(JsonObject args)
     {
-        if (!(args.Bool("controllers") ?? true)) { return; }
-        _controllers = new(ApplyControllers);
+        if (args.Bool("controllers") ?? true) { ReadControllers(); }
     }
+
+    /// <inheritdoc/>
+    public void ReadControllers() => _controllers ??= new(ApplyControllers);
 
     /// <summary>
     ///  Sets the joysticks the game controllers hold: the first in <see cref="ControllerPort"/>, the second in the

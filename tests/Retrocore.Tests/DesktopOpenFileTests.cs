@@ -7,6 +7,7 @@ using Retrocore.Media.Commodore;
 using Retrocore.Media.Volumes;
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -65,7 +66,7 @@ public sealed class DesktopOpenFileTests
     [DataRow("game.t64", 1000, "c64")]
     [DataRow("game.d71", 349_696, "c128")]
     [DataRow("game.dsk", 143_360, "apple2-iie-enhanced")]
-    [DataRow("game.po", 819_200, "apple2gs")]
+    [DataRow("game.po", 819_200, "apple2-iie-enhanced")]
     [DataRow("game.dsk", 337_568, "altair")]
     [DataRow("game.atr", 92_176, "atari800xl")]
     [DataRow("game.ssd", 102_400, "bbcb")]
@@ -187,6 +188,37 @@ public sealed class DesktopOpenFileTests
 
         screen.Should().Contain("RUN\nHELLO FROM DISK");
         session.Stop();
+    }
+
+    /// <summary>
+    ///  A machine built off reads game controllers once it starts, unless its configuration turns them off.
+    /// </summary>
+    /// <param name="id">The catalog machine.</param>
+    /// <param name="row">Its hardware row for the ports.</param>
+    [TestMethod]
+    [DataRow("c64", "joysticks")]
+    [DataRow("apple2-iie-enhanced", "gamePort")]
+    [DataRow("atari800xl", "joysticks")]
+    [DataRow("ti99-4a", "joysticks")]
+    [DataRow("colecovision", "joysticks")]
+    public void AStartedMachineReadsControllers(string id, string row)
+    {
+        CatalogMachine machine = MachineCatalog.ById(id) ?? throw new AssertFailedException(id);
+        foreach (bool read in (bool[])[true, false])
+        {
+            JsonObject configuration = MachineCatalog.Configuration(machine);
+            if (!read) { configuration["controllers"] = false; }
+            using MachineHost host = new(configuration, saved: null);
+            host.SoundOn = false;
+            if (read) { Text(host).Should().ContainEquivalentOf("read while it runs"); }
+            host.Start();
+
+            // A computer without SDL says why it cannot read them.
+            Text(host).Contains("controllers off", StringComparison.OrdinalIgnoreCase).Should().Be(!read, Text(host));
+            Text(host).Should().NotContainEquivalentOf("read while it runs");
+        }
+
+        string Text(MachineHost host) => host.Hardware().First(each => each.Id == row).Value;
     }
 
     private static string Write(string name, byte[] bytes)

@@ -145,7 +145,9 @@ internal static class StartFile
                 // The INFO chunk's disk type, its second byte: 1 for 5.25 inches, 2 for 3.5 (the WOZ specification).
                 return image is { Length: > 21 } && image[21] == 2 ? "apple2gs" : "apple2-iie-enhanced";
             case "2mg" or "hdv":
-                return "apple2gs";
+                // ProDOS's larger disks start an Apple IIe from slot 7. A IIgs, which GS/OS needs, has no ROMs but dumps
+                // (docs/AppleIIgs.md), so it is left to Use Another Machine.
+                return "apple2-iie-enhanced";
             case "jv1":
                 return "trs80-model1-level2";
             case "atr" or "xfd" or "xex" or "car":
@@ -174,11 +176,10 @@ internal static class StartFile
 
         // The sector images many makers' machines share, by the file system on them.
         string system = Volumes(extension, image).FirstOrDefault()?.FileSystem ?? "";
-        bool floppy = image.Length <= AppleFloppy;
         return system switch
         {
             "SOS" => "apple3",
-            "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => floppy ? "apple2-iie-enhanced" : "apple2gs",
+            "DOS 3.3" or "DOS 3.2" or "ProDOS" or "Apple Pascal" or "CP/M (SoftCard)" => "apple2-iie-enhanced",
             "MFS" or "HFS" => "macplus",
             "RS-DOS" => "coco2",
             _ when system.StartsWith("CP/M (Altair", StringComparison.Ordinal) => "altair",
@@ -190,8 +191,7 @@ internal static class StartFile
             _ => (extension, image.Length) switch
             {
                 // A game's disk often has no file system, but only Apple's 5.25-inch disks are this size.
-                ("dsk" or "do" or "po", AppleFloppy) => "apple2-iie-enhanced",
-                ("po", _) => "apple2gs",
+                ("po", _) or ("dsk" or "do", AppleFloppy) => "apple2-iie-enhanced",
                 ("dsk", 337_568 or 337_664) => "altair",
                 _ => null,
             },

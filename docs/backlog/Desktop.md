@@ -82,8 +82,8 @@ closing or dragging it never moves or resizes the machine's picture.
   small computer as the extension's) for the shown machine. Each opens its view in the side pane, as VS Code's
   activity bar does; clicking the open view's icon collapses the pane. The files icon under them opens the
   [media window](../DiskImages.md#the-media-window), and a gear at the bottom opens the settings.
-- **The Machine Library** is the view the app opens with. **New Machine** (the Switch Machine picker, for a new
-  quick start) and **Open Machine File** are at its top, above three sections:
+- **The Machine Library** is the view the app opens with. **Open a Disk or Game**, **New Machine** (the Switch Machine
+  picker, for a new quick start) and **Open Machine File** are at its top, above three sections:
   - **Recent**: the quick starts, newest first, which are not saved yet;
   - **Starred**: the starred machines from Recent and Saved;
   - **Saved**: the machines in the data folder, or, when there is more than one data folder, one group per folder.
@@ -265,12 +265,14 @@ What the extension's views and panel do, the desktop app does, with the extensio
 | A session that ended: its last picture dimmed, with Restart and Start Machine | An off machine's last picture dimmed over black, with Start This Machine and Switch Machine |
 
 `--tour folder` walks the window through these (running, a row selected, off, Switch Machine, a setting, a card
-added, a dialog, a notification, the light theme, the settings and a TRS-80) and saves a picture of the window at
+added, a dialog, a notification, the light theme, the settings, a TRS-80 and a crashed 64) and saves a picture of the window at
 each, so the look can be checked without a person at the keyboard; `--tour-disk image` adds a disk inserted, booted
 from and stopped. On the TRS-80 it checks the printer's file lifecycle as Send to File... drives it: Level II's
 `LPRINT` reaches the open file as the frames run, a file locked by another handle (on Windows) shows on the row as
 not written and the next file named gets those bytes, eject closes the file with its bytes, and stopping the machine
-says the bytes held for no file in a notification. A failed check ends the tour with exit code 1. `--media-tour folder`
+says the bytes held for no file in a notification. It opens a `.d64` it makes as Open a Disk or Game does, and checks
+that a 64 loads and runs its program, that the program's crash is explained, and that Restart as PAL loads it again. A
+failed check ends the tour with exit code 1. `--media-tour folder`
 walks the [media window](../DiskImages.md#the-media-window) the same way. The smoke run also
 lists the Machine and Drives sections' rows.
 
@@ -278,7 +280,6 @@ Not yet here, each needing more than these views:
 
 - **The Memory row** and its banks, which open Retrocore Memory, an editor of its own.
 - **Opening the BASIC program**, which edits it in an editor; the row shows its summary.
-- **Game controllers**: the game port reads none yet, so it says "Controllers off".
 - **The beam overlay**, which marks the beam while a debugger has the machine stopped, and so has nothing to show
   here.
 
@@ -313,6 +314,34 @@ the machine.
 **Machine Library, 2026-12-16.** The pane's Machines section became a view of its own, the **Machine Library**, which
 the app opens with: New Machine and Open Machine File at its top, then Recent, Starred and Saved, with unsaved machines
 marked by a dot. Machines no longer start by themselves; `--start` starts one ([the window](#the-window)).
+
+**Opening a disk or game, built 2026-12-22.** **Open a Disk or Game**, first in the library, starts a disk, tape,
+cartridge or program without asking for a machine first; dropping the file on the window, or naming it on the command
+line, does the same, and a machine file dropped is shown. `StartFile` picks the machine: by a disk's file system, by where
+a Commodore disk's first program loads, and by the extension; it asks when several makers' machines take the extension
+and the contents do not say, as for a `.rom`. The notification says which machine it chose, with **Use Another
+Machine...**. On a 64, 128, VIC-20 or PET it types the load command at `READY.` and then `RUN` when `READY.` comes back
+(`LoadTyping`), and stops when the person types or the program starts itself. On the 64, Atari and TI the arrow keys and
+Ctrl become the joystick, as the status bar's **Joystick** makes them. An Atari's disk or program starts without BASIC.
+
+**A machine whose processor stopped** says so over its picture: what happened, that the real machine would stop too, and
+**Reset**; one with a video standard also offers to restart as PAL or NTSC, and loads what Open a Disk or Game opened
+again.
+
+**A saved machine's disks, 2026-12-22.** Save as Machine... offers to copy the images the machine uses from elsewhere
+into its folder (`Disks`, `Tapes` and `Cartridges`), leaving the originals as they are and saving unsaved changes to
+the copies; the Machine section's **...** menu has **Copy Disks into Its Folder...** for later. The file then names them
+relative to its folder, in its drives, its `run` and its options, so the folder can be moved or copied whole. An image
+that is not where the file says is named in a notification with **Locate...**, also on its drive's row; the others that
+were beside it are found with it.
+
+**The media window and the drives, 2026-12-22.** Putting an image with unsaved changes in the media window into a machine
+asks to save it first, and saving one there that a drive holds says that the drive still has it as it was, with **Read
+It Again**.
+
+**Sound, 2026-12-22.** Display and Sound's **Sound** and the machine's Sound setting are one, kept in the machine's file.
+A Mockingboard added while the sound is on is heard at once.
+
 **Starting a machine with media, built 2026-12-05.** Start Machine asks, after the machine, what to start it with, as
 the extension's second quick pick does: **Just the machine**, then **An executable**, **A cartridge**, **A disk image**
 and **A tape**, each only where the machine takes one, with the extension's details (an Atari's cartridge takes BASIC's

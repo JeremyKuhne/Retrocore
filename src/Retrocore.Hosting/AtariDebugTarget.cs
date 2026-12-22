@@ -22,7 +22,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class AtariDebugTarget
-    : MachineDebugTarget<Mos6502Stepper<AtariDebugTarget.Core>>, IDmaHeldProcessor
+    : MachineDebugTarget<Mos6502Stepper<AtariDebugTarget.Core>>, IDmaHeldProcessor, IControllerTarget
 {
     private const byte JsrOpcode = 0x20;
 
@@ -142,6 +142,9 @@ internal sealed partial class AtariDebugTarget
     ///  Gets whether an XL's or XE's built-in BASIC is left off, by holding OPTION as the power comes on.
     /// </summary>
     internal bool BasicOff { get; init; }
+
+    /// <inheritdoc/>
+    public void ReadControllers() => _input.Read();
 
     /// <inheritdoc/>
     public override string ThreadName => $"{ShortName} 6502";

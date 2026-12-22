@@ -16,8 +16,8 @@ internal sealed partial class MachinePane
     // The load command being typed into a machine, until it is done, the person types or the machine is replaced.
     private (MachineHost Host, LoadTyping Typing)? _loading;
 
-    // The file last opened, and the machine file it opened in, so a restart can load it again.
-    private (string Machine, string Path, string? Command)? _opened;
+    // The file last opened, and the machine file it opened in, or null for a machine kept in none, so a restart can load it again.
+    private (string? Machine, string Path, string? Command)? _opened;
 
     /// <summary>
     ///  Asks for a disk, tape, cartridge or program, and opens it.
@@ -125,7 +125,7 @@ internal sealed partial class MachinePane
         if (!started) { return; }
         MachineHost host = _session.Host;
         string? command = StartFile.LoadCommand(choice.Machine.Configuration["machine"], choice.Kind);
-        _opened = _session.MachineFile is { } machine ? (machine, path, command) : null;
+        _opened = (_session.MachineFile, path, command);
         if (command is not null) { _loading = (host, new LoadTyping(command)); }
         int port = _window.UseJoystick();
         _window.ShowScreen();
@@ -143,7 +143,7 @@ internal sealed partial class MachinePane
             actions.Add(("Use Another Machine...", () => _ = OpenInAnother(path)));
         }
 
-        _window.Notify(string.Join(" ", said), "info", actions);
+        _window.Notify(string.Join(" ", said), "info", actions, brief: true);
     }
 
     private async Task OpenInAnother(string path)
@@ -212,8 +212,7 @@ internal sealed partial class MachinePane
         _window.UseJoystick();
         _window.ShowScreen();
         if (_opened is not { Command: { } command } opened
-            || _session.MachineFile is not { } machine
-            || !DesktopMachines.PathComparer.Equals(machine, opened.Machine))
+            || !DesktopMachines.PathComparer.Equals(_session.MachineFile, opened.Machine))
         {
             return;
         }

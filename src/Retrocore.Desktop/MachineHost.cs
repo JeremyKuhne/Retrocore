@@ -443,6 +443,14 @@ internal sealed class MachineHost : DisposableBase
     {
         if (!_thread.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)) { return; }
         if (_target is LisaDebugTarget lisa) { lisa.CreateMissingProfileImage(); }
+
+        // The machine was built off, which reads no game controllers. SDL sets them up here, before the run thread first
+        // opens the sound.
+        if (_target is IControllerTarget ports && (Configuration.Bool("controllers") ?? true))
+        {
+            ports.ReadControllers();
+        }
+
         if (_journal is { } journal)
         {
             try
@@ -1341,7 +1349,7 @@ internal sealed class MachineHost : DisposableBase
         using (Gate())
         {
             IReadOnlyList<IDevice> installed = _target.Devices.Installed;
-            IReadOnlyList<HardwareRow> hardware = _target.Devices.Hardware();
+            IReadOnlyList<HardwareRow> hardware = HardwareNow();
             List<DeviceState> devices = [];
             HashSet<string> fromImageIds = [];
             List<(DeviceState Drive, string Ejected, string Label)> unsavedEjected = [];
@@ -1488,8 +1496,12 @@ internal sealed class MachineHost : DisposableBase
     /// <returns>The rows.</returns>
     internal IReadOnlyList<HardwareRow> Hardware()
     {
-        using (Gate()) { return _target.Devices.Hardware(); }
+        using (Gate()) { return HardwareNow(); }
     }
+
+    private IReadOnlyList<HardwareRow> HardwareNow() => _started
+        ? _target.Devices.Hardware()
+        : [.. OffMachine.Off(_target.Devices.Hardware(), Configuration)];
 
     /// <summary>
     ///  Gets the text on the machine's screen, as the display panel's text rows give it.

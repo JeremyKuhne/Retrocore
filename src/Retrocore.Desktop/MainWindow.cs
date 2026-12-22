@@ -302,6 +302,11 @@ internal sealed class MainWindow : Window
     internal Panel OffControls => _off;
 
     /// <summary>
+    ///  Gets the explanation shown over a machine whose processor stopped, for the tour, or null while there is none.
+    /// </summary>
+    internal string? CrashText => _crashZoom.IsVisible ? $"{_crashTitle.Text} {_crashText.Text} {(_crashVideo.IsVisible ? _crashVideo.Text : "")}" : null;
+
+    /// <summary>
     ///  Gets the machine's side pane.
     /// </summary>
     internal MachinePane Pane => _machinePane;
@@ -409,14 +414,18 @@ internal sealed class MainWindow : Window
     /// <param name="actions">The notification's buttons, first the primary one; or none.</param>
     /// <param name="dismissed">What to do when the user dismisses the notification, or it is evicted.</param>
     /// <param name="dismissLabel">The close button's accessible name, or the default notification label.</param>
+    /// <param name="brief">
+    ///  Whether it closes by itself after a while though it has buttons, as a note about what was just done.
+    /// </param>
     internal void Notify(
         string message,
         string icon = "error",
         IReadOnlyList<(string Label, Action Act)>? actions = null,
         Action? dismissed = null,
-        string? dismissLabel = null)
+        string? dismissLabel = null,
+        bool brief = false)
     {
-        Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel);
+        Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel, brief);
     }
 
     /// <summary>

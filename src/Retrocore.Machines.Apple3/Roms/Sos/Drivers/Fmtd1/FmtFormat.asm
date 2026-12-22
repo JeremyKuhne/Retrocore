@@ -77,7 +77,7 @@ FMTSTARTUP_040:
 ;; back to track 0. With interrupts off it writes each track (<WT16>), checks that the drive's speed kept the gaps
 ;; between <DCB_MINSYNC> and <DCB_MAXSYNC>, and finds sector 0 again to line the next track up. It then stops the
 ;; motor, returns the head to track 0, and restores what it saved and the caller's interrupt flag and environment.
-;; Releases before 1.30 don't check the gaps.
+;; Releases before 1.30 don't check here for gaps too small or too large.
 ;; In: X = the drive, 1-4, USERBUF = the sector image's address and extension byte
 ;; Out: A = 0 = formatted, 1 = the disk won't format, 2 = write-protected, 3 = the drive is too slow,
 ;;   4 = the drive is too fast (3 and 4 only in 1.30)

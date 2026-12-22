@@ -10,7 +10,7 @@
 ;;
 ;; - D_CONTROL $FE formats the drive; D_CONTROL 0 (reset) does nothing. A format fails with XWPROT for a
 ;;   write-protected disk, XIOERR for a disk that won't verify, and XDEVSPEC+3 or XDEVSPEC+4 ($33, $34) for a drive
-;;   that spins too slowly or too fast.
+;;   that spins too slowly or too fast (1.30).
 ;; - D_STATUS $FE answers $FFFF: the driver has no preference for where the volume's bitmap starts.
 ;; - D_INIT does nothing; D_READ, D_WRITE, D_OPEN and D_CLOSE return XBADOP.
 ;;
@@ -148,7 +148,8 @@ XNOTAVAIL = $24                         ;; the device is not available
 XBADOP = $26                            ;; the operation is invalid
 XIOERR = $27                            ;; an I/O error: the disk won't format
 XWPROT = $2B                            ;; the disk is write-protected
-XDEVSPEC = $30                          ;; the first of the driver's own errors: +3 too slow, +4 too fast; before 1.30, an unknown ROM
+;; The first of the driver's own errors: +3 too slow, +4 too fast. Before 1.30 it is the only one, for an unknown boot ROM.
+XDEVSPEC = $30
 
 TRUE = $80                              ;; a true flag
 FALSE = $00                             ;; a false flag

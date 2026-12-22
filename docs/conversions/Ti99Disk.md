@@ -43,7 +43,7 @@ The IDs are TIDISK.
 
 - A file that isn't on the disk gives error 2 (bad attribute) when it is opened for INPUT, not an error of its own.
 - STATUS shows a file of type DISPLAY with records of fixed length as one of variable length, unless it is protected.
-  The bits are the Editor/Assembler manual's.
+  The status bits themselves are as in the Editor/Assembler manual.
 
 ## Open questions
 

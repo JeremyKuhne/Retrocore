@@ -86,7 +86,7 @@
     .dbyt register | 2
 .endmacro
 
-;; Sets the VDP to write to the address in a register: <AT_R0> to <AT_R10>.
+;; Sets the VDP to write to the address in a register: <AT_R0> to <AT_R11>.
 .macro vwrite register
     blwp @VDP_SERVICE(R9)
     .dbyt register | 3
@@ -428,8 +428,8 @@ Dsk3Item:
     b    *R11
 .endproc
 
-;; What the console's search of the cards at power-up has at <VDP_SERVICE_STATUS>, for the next card: its list is at +4
-;; in a header. The stack's service has changed it.
+;; The place of the power-up list in a header, +4, in both halves. The console's search needs it at
+;; <VDP_SERVICE_STATUS> to go on to the next card, and the stack's service has changed it.
 PowerUpListOffset:
     .dbyt $0404
 
@@ -447,7 +447,7 @@ PowerUpListOffset:
 .endproc
 
 ;; Reads or writes a sector, and checks a sector that it wrote. After an error that can go away it tries
-;; again, up to ten times in all, and with the head from track 0 for the last five.
+;; again. It makes ten attempts at most, the last five with the head from track 0.
 ;;
 ;; In: SECTOR = the sector; DRIVE = the drive; READING = 0 to write; BUFFER = the 256 bytes in VDP RAM.
 ;; Out: RESULT = 0, or the error.
@@ -1361,8 +1361,8 @@ VdpServices:
 ;; Makes the file that the PAB or <SetName> names, or empties one that exists, and opens it. The caller fills in the
 ;; descriptor record.
 ;;
-;; In: R2 = the characters left in the PAB's name; R3 = the address of the period before the file's name, the first of
-;; them; R6 = the drive.
+;; In: R2 = the characters left in the PAB's name; R3 = the address of the first of these, the
+;; period before the file's name; R6 = the drive.
 ;; Out: FILE = the file's block.
 .proc CreateFile
     call OpenFile
@@ -2162,8 +2162,8 @@ MarkByte:
 
 ;; Looks for the PAB's file among the open ones.
 ;;
-;; In: R2 = the characters left in the PAB's name; R3 = the address of the period before the file's name, the first of
-;; them; R6 = the drive.
+;; In: R2 = the characters left in the PAB's name; R3 = the address of the first of these, the
+;; period before the file's name; R6 = the drive.
 ;; Out: R4 = 0 if it is open; R1 = the byte before its descriptor record; R3 = the number of files that can be open.
 .proc FindOpenFile
     mov  @VOLUME(R9), R1
@@ -2207,8 +2207,8 @@ MarkByte:
 
 ;; Opens the PAB's file: takes a free block, and reads the descriptor record into it. An open file is an error.
 ;;
-;; In: R2 = the characters left in the PAB's name; R3 = the address of the period before the file's name, the first of
-;; them; R6 = the drive.
+;; In: R2 = the characters left in the PAB's name; R3 = the address of the first of these, the
+;; period before the file's name; R6 = the drive.
 ;; Out: FILE = the block, with the index in its buffer; R4 = 0 if the file exists; R8 = its place in the index, or the
 ;; one that it would have.
 .proc OpenFile
@@ -3035,8 +3035,8 @@ CatalogOperations:
 
 ;; Gets the PAB's file, which must be open.
 ;;
-;; In: R2 = the characters left in the PAB's name; R3 = the address of the period before the file's name, the first of
-;; them; R6 = the drive.
+;; In: R2 = the characters left in the PAB's name; R3 = the address of the first of these, the
+;; period before the file's name; R6 = the drive.
 ;; Out: FILE = the file's block; R0 = the PAB's flags, in the high half.
 .proc GetOpenFile
     call FindOpenFile

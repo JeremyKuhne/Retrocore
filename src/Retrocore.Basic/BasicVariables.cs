@@ -82,6 +82,7 @@ public sealed partial class BasicVariables
     public IReadOnlyList<BasicVariable> Simple()
     {
         if (SmartBasic) { return SmartBasicSimple(); }
+        if (TiBasic) { return TiSimple(); }
         if (IntegerBasic) { return IntegerSimple(); }
         if (AtariBasic) { return AtariSimple(); }
         if (BusinessBasic) { return BusinessSimple(); }
@@ -135,6 +136,7 @@ public sealed partial class BasicVariables
     public IReadOnlyList<BasicArray> Arrays()
     {
         if (SmartBasic) { return SmartBasicArrays(); }
+        if (TiBasic) { return TiArrays(); }
         if (IntegerBasic) { return IntegerArrays(); }
         if (AtariBasic) { return AtariArrays(); }
         if (BusinessBasic) { return BusinessArrays(); }
@@ -203,6 +205,7 @@ public sealed partial class BasicVariables
     public BasicValue Read(BasicVariableKind kind, int address)
     {
         if (SmartBasic) { return SmartBasicRead(kind, address); }
+        if (TiBasic) { return TiRead(kind, address); }
         if (IntegerBasic) { return IntegerRead(kind, address); }
         if (AtariBasic) { return AtariRead(kind, address); }
         if (BusinessBasic) { return BusinessRead(kind, address); }
@@ -260,6 +263,12 @@ public sealed partial class BasicVariables
         if (SmartBasic)
         {
             SmartBasicWrite(kind, address, value);
+            return;
+        }
+
+        if (TiBasic)
+        {
+            TiWrite(kind, address, value);
             return;
         }
 
@@ -327,6 +336,7 @@ public sealed partial class BasicVariables
 
         if (AtariBasic) { return Simple().FirstOrDefault(variable => AtariNamed(variable.Name, name)); }
         if (SmartBasic) { return Simple().FirstOrDefault(variable => SmartBasicNamed(variable.Name, name)); }
+        if (TiBasic) { return Simple().FirstOrDefault(variable => variable.Name == name.ToUpperInvariant()); }
 
         if (BusinessBasic)
         {
@@ -358,6 +368,7 @@ public sealed partial class BasicVariables
 
         if (AtariBasic) { return Arrays().FirstOrDefault(array => AtariNamed(array.Name, name.TrimEnd('('))); }
         if (SmartBasic) { return Arrays().FirstOrDefault(array => SmartBasicNamed(array.Name, name.TrimEnd('('))); }
+        if (TiBasic) { return Arrays().FirstOrDefault(array => array.Name == name.ToUpperInvariant()); }
 
         if (BusinessBasic)
         {
@@ -390,6 +401,11 @@ public sealed partial class BasicVariables
         }
 
         if (Find(name) is { } existing) { return existing; }
+        if (TiBasic)
+        {
+            throw new InvalidOperationException("TI BASIC makes variables only from a program's text, before it runs.");
+        }
+
         if (IntegerBasic) { return IntegerCreate(name); }
         if (AtariBasic)
         {
@@ -450,6 +466,7 @@ public sealed partial class BasicVariables
     public IReadOnlyList<BasicLoop> Loops(int stack, int forSize, int gosubSize)
     {
         if (SmartBasic) { return SmartBasicLoops(stack); }
+        if (TiBasic) { return TiLoops(stack); }
         if (IntegerBasic) { return IntegerLoops(); }
         if (AtariBasic) { return AtariLoops(); }
         if (BusinessBasic) { return BusinessLoops(stack, forSize, gosubSize); }
@@ -500,6 +517,8 @@ public sealed partial class BasicVariables
         BasicVariableKind.Integer or BasicVariableKind.String when Bbc => 4,
         BasicVariableKind.Real or BasicVariableKind.String when AtariBasic => AtariNumbers.Size,
         BasicVariableKind.String when SmartBasic => SmartBasicIntegerSize,
+        BasicVariableKind.String when TiBasic => 2,
+        _ when TiBasic => TiBasicNumbers.Size,
         BasicVariableKind.Real when Level1Basic => Level1Dialect.NumberSize,
         BasicVariableKind.String when Level1Basic => Level1Dialect.StringSize,
         BasicVariableKind.Integer => 2,

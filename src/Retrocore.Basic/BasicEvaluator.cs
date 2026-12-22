@@ -110,6 +110,11 @@ public sealed partial class BasicEvaluator
             return new AtariBasicExpression(_variables, _memory).Evaluate(expression);
         }
 
+        if (_dialect is TiBasicDialect)
+        {
+            return new TiBasicExpression(_variables, _functions).Evaluate(expression);
+        }
+
         if (_dialect is Level1Dialect)
         {
             return new Level1BasicExpression(_variables).Evaluate(expression);
@@ -173,6 +178,7 @@ public sealed partial class BasicEvaluator
         if (_dialect == BasicDialect.BusinessBasic) { return BusinessBasicExpression.Format(result.Value); }
         if (_dialect is AtariBasicDialect) { return AtariBasicExpression.Format(result.Value); }
         if (_dialect is Level1Dialect) { return Level1BasicExpression.Format(result.Value); }
+        if (_dialect is TiBasicDialect) { return TiBasicExpression.Format(result.Value); }
         if (result.Value.Text is { } text)
         {
             StringBuilder builder = new("\"");

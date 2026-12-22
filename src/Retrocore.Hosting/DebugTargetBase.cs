@@ -233,6 +233,12 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     /// <inheritdoc cref="IBasicRuntime.PressesReturnForPrompt"/>
     public virtual bool PressesReturnForPrompt => true;
 
+    /// <inheritdoc cref="IBasicRuntime.PromptKey"/>
+    public virtual char BasicPromptKey => '\r';
+
+    /// <inheritdoc cref="IBasicRuntime.Place"/>
+    public virtual ushort BasicPlace(ushort pc) => pc;
+
     /// <inheritdoc cref="IBasicRuntime.Rom"/>
     public virtual BasicRom? BasicRom => null;
 

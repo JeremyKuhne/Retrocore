@@ -95,6 +95,26 @@ internal interface IBasicRuntime : ILanguageRuntime
     int CurrentLine { get; }
 
     /// <summary>
+    ///  Gets the character a basic launch types where <see cref="PressesReturnForPrompt"/> says it types one: RETURN,
+    ///  or the 1 that picks TI BASIC from the TI-99/4A's menu.
+    /// </summary>
+    char PromptKey { get; }
+
+    /// <summary>
+    ///  Gets where in BASIC's code an instruction is, as <see cref="Rom"/> gives its addresses.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   It is the instruction's own address, except in a BASIC that is partly in another language: TI BASIC's prompt,
+    ///   errors and commands are in GPL, so where the GPL interpreter fetches an instruction, this is that
+    ///   instruction's address in GROM.
+    ///  </para>
+    /// </remarks>
+    /// <param name="pc">The instruction's address.</param>
+    /// <returns>The place.</returns>
+    ushort Place(ushort pc);
+
+    /// <summary>
     ///  Gets the statement that starts at an instruction: its line's number and the address of its first byte.
     /// </summary>
     /// <remarks>
@@ -151,7 +171,10 @@ internal interface IBasicRuntime : ILanguageRuntime
     /// <summary>
     ///  Describes the error being reported, at <see cref="BasicRom.Error"/>.
     /// </summary>
-    /// <returns>The error's code as BASIC gives it, its message, and whether an error handler will take it.</returns>
+    /// <returns>
+    ///  The error's code as BASIC gives it, or -1 where it gives none; its message; and whether an error handler will
+    ///  take it.
+    /// </returns>
     (int Code, string Message, bool Handled) Error();
 
     /// <summary>

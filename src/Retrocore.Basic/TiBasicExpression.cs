@@ -1,0 +1,395 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Retrocore.Basic;
+
+/// <summary>
+///  Evaluates a TI BASIC expression against a machine's variables, as the debugger's watches, conditions and Debug
+///  Console take them.
+/// </summary>
+/// <remarks>
+///  <para>
+///   As the console's parser: an operator takes what binds tighter than itself to its right, from ^ by way of * and /,
+///   + and -, the six comparisons, which give -1 and 0, to &amp;, the loosest. A sign takes everything tighter than -
+///   or, for +, than +: -2^2 is -4. A comparison of strings takes a character above 127 as negative. RND and EOF,
+///   which need the machine to run, are refused. Arithmetic is in double precision, which has more digits than TI
+///   BASIC's 13 or 14.
+///  </para>
+/// </remarks>
+internal sealed partial class TiBasicExpression
+{
+    private const int MaximumDepth = 32;
+    private const int AutomaticSubscript = 10;
+    private const int LongestString = 255;
+
+    // The tokens of the operators, which are their precedences too, but for those that share one.
+    private const byte Concatenate = 0xB8;
+    private const byte Equal = 0xBE;
+    private const byte Less = 0xBF;
+    private const byte Greater = 0xC0;
+    private const byte Multiply = 0xC3;
+    private const byte Divide = 0xC4;
+    private const byte Power = 0xC5;
+
+    private readonly BasicVariables _variables;
+    private readonly Func<string, (string Parameter, string Body)?>? _functions;
+    private readonly Dictionary<string, BasicValue> _bound = [with(StringComparer.Ordinal)];
+    private byte[] _tokens = [];
+    private int _at;
+    private int _depth;
+
+    /// <summary>
+    ///  Creates an evaluator.
+    /// </summary>
+    /// <param name="variables">The machine's variables.</param>
+    /// <param name="functions">
+    ///  Finds a DEF function's parameter, empty for none, and body by its name; null for none.
+    /// </param>
+    internal TiBasicExpression(BasicVariables variables, Func<string, (string Parameter, string Body)?>? functions)
+    {
+        _variables = variables;
+        _functions = functions;
+    }
+
+    // The token here, or 0 at the end.
+    private byte Token => _at < _tokens.Length ? _tokens[_at] : (byte)0;
+
+    /// <summary>
+    ///  Evaluates an expression.
+    /// </summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The result.</returns>
+    /// <exception cref="FormatException">The expression is not TI BASIC's, or is refused.</exception>
+    internal BasicResult Evaluate(string expression)
+    {
+        (byte[] tokens, int at) = (_tokens, _at);
+        if (++_depth > MaximumDepth) { throw new FormatException("MEMORY FULL: the expression is too deep."); }
+        try
+        {
+            // The words of a statement are those of an expression after one that takes one.
+            _tokens = TiBasicDialect.Instance.Tokenize($"PRINT {expression}")[1..];
+            _at = 0;
+            BasicValue value = Parse(0);
+            return _at < _tokens.Length ? throw Incorrect() : new(value);
+        }
+        catch (BasicSyntaxException exception)
+        {
+            throw new FormatException(exception.Message, exception);
+        }
+        finally
+        {
+            _depth--;
+            (_tokens, _at) = (tokens, at);
+        }
+    }
+
+    /// <summary>
+    ///  Writes a result as STR$ does; a string is quoted, each quotation mark in it doubled.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The text.</returns>
+    internal static string Format(BasicValue value)
+    {
+        if (value.Text is not { } text) { return TiBasicNumbers.Format(value.Number); }
+        StringBuilder builder = new("\"");
+        foreach (byte character in text)
+        {
+            if (character == '"') { builder.Append('"'); }
+            BasicText.AppendCharacter(builder, character);
+        }
+
+        return builder.Append('"').ToString();
+    }
+
+    // PARSE: a value, and the operators after it that bind tighter than a level.
+    private BasicValue Parse(byte level)
+    {
+        BasicValue left = Value();
+        while (Token > level && Token is >= Concatenate and <= Power)
+        {
+            byte operation = Token;
+            _at++;
+            left = operation switch
+            {
+                Concatenate => Join(left, Parse(Concatenate)),
+                Equal or Less or Greater => Compare(left, operation),
+                TiBasicDialect.Plus => new(Number(left) + Number(Parse(TiBasicDialect.Minus))),
+                TiBasicDialect.Minus => new(Number(left) - Number(Parse(TiBasicDialect.Minus))),
+                Multiply => new(Number(left) * Number(Parse(Divide))),
+                Divide => Quotient(Number(left), Number(Parse(Divide))),
+                Power => new(Raise(Number(left), Number(Parse(Power)))),
+                _ => throw Incorrect()
+            };
+        }
+
+        return left;
+    }
+
+    private BasicValue Value()
+    {
+        byte token = Token;
+        switch (token)
+        {
+            case TiBasicDialect.Quoted:
+                return BasicValue.Of(Text());
+            case TiBasicDialect.Unquoted:
+                return Converted(Encoding.ASCII.GetString(Text())) is { } number ? new(number) : throw Incorrect();
+            case TiBasicDialect.LeftParenthesis:
+                _at++;
+                BasicValue inner = Parse(TiBasicDialect.LeftParenthesis);
+                Expect(TiBasicDialect.RightParenthesis);
+                return inner;
+            case TiBasicDialect.Minus:
+                _at++;
+                return new(-Number(Parse(TiBasicDialect.Minus)));
+            case TiBasicDialect.Plus:
+                _at++;
+                return new(Number(Parse(TiBasicDialect.Plus)));
+            case 0:
+                throw Incorrect();
+            case < 0x80:
+                return Variable();
+        }
+
+        string word = TiBasicDialect.Instance.Keywords[token - 0x80];
+        _at++;
+        return Function(word);
+    }
+
+    private BasicValue Variable()
+    {
+        int start = _at;
+        while (Token is > 0 and < 0x80) { _at++; }
+        string name = Encoding.ASCII.GetString(_tokens, start, _at - start);
+        List<BasicValue>? subscripts = Token == TiBasicDialect.LeftParenthesis ? Arguments() : null;
+        if (subscripts is null && _bound.TryGetValue(name, out BasicValue bound)) { return bound; }
+        if (_variables.Find(name) is { } variable)
+        {
+            if (variable.Kind == BasicVariableKind.Function) { return Defined(name, subscripts); }
+            return subscripts is null ? _variables.Read(variable.Kind, variable.ValueAddress) : throw Conflict(name);
+        }
+
+        if (_variables.FindArray(name) is { } array)
+        {
+            if (subscripts is null) { throw Conflict(name); }
+            try
+            {
+                int[] places = [.. subscripts.Select(Integer)];
+                return _variables.Read(array.Kind, array.ElementAddress(places));
+            }
+            catch (ArgumentOutOfRangeException exception)
+            {
+                throw new FormatException("BAD SUBSCRIPT.", exception);
+            }
+        }
+
+        // A name the program doesn't have would be a new variable, or an array for subscripts to 10.
+        if (subscripts?.Any(subscript => Integer(subscript) is < 0 or > AutomaticSubscript) == true)
+        {
+            throw new FormatException("BAD SUBSCRIPT.");
+        }
+
+        return name.EndsWith('$') ? BasicValue.Of([]) : new(0);
+    }
+
+    // A function of DEF, whose parameter has the argument while its expression is evaluated, and no other function's
+    // parameter has a value.
+    private BasicValue Defined(string name, List<BasicValue>? arguments)
+    {
+        if (_functions?.Invoke(name) is not { } function)
+        {
+            throw new FormatException($"{name} has no DEF in the program.");
+        }
+
+        if ((arguments?.Count ?? 0) != (function.Parameter.Length == 0 ? 0 : 1)) { throw Incorrect(); }
+        KeyValuePair<string, BasicValue>[] saved = [.. _bound];
+        _bound.Clear();
+        if (arguments is not null)
+        {
+            if (arguments[0].IsString != function.Parameter.EndsWith('$')) { throw Mismatch(); }
+            _bound[function.Parameter] = arguments[0];
+        }
+
+        try
+        {
+            BasicValue value = Evaluate(function.Body).Value;
+            return value.IsString == name.EndsWith('$') ? value : throw Mismatch();
+        }
+        finally
+        {
+            _bound.Clear();
+            foreach ((string parameter, BasicValue value) in saved) { _bound[parameter] = value; }
+        }
+    }
+
+    private BasicValue Function(string word)
+    {
+        if (word is "RND" or "EOF") { throw new FormatException($"{word} cannot be evaluated without running BASIC."); }
+        if (Token != TiBasicDialect.LeftParenthesis) { throw Incorrect(); }
+        List<BasicValue> arguments = Arguments();
+        int count = word switch
+        {
+            "SEG$" or "POS" => 3,
+            _ => 1
+        };
+
+        if (arguments.Count != count) { throw Incorrect(); }
+        BasicValue first = arguments[0];
+        return word switch
+        {
+            "ABS" => new(Math.Abs(Number(first))),
+            "ATN" => new(Math.Atan(Number(first))),
+            "COS" => new(Math.Cos(Number(first))),
+            "EXP" => new(Math.Exp(Number(first))),
+            "INT" => new(Math.Floor(Number(first))),
+            "LOG" => Number(first) > 0 ? new(Math.Log(Number(first))) : throw BadArgument(),
+            "SGN" => new(Math.Sign(Number(first))),
+            "SIN" => new(Math.Sin(Number(first))),
+            "SQR" => Number(first) >= 0 ? new(Math.Sqrt(Number(first))) : throw BadArgument(),
+            "TAN" => new(Math.Tan(Number(first))),
+            "LEN" => new(Characters(first).Length),
+            "ASC" => Characters(first) is [byte character, ..] ? new(character) : throw BadArgument(),
+            "CHR$" => BasicValue.Of([(byte)Limited(first, 0)]),
+            "STR$" => BasicValue.Of(Encoding.ASCII.GetBytes(TiBasicNumbers.Format(Number(first)))),
+            "VAL" => ValueOf(Characters(first)),
+            "SEG$" => Part(Characters(first), Limited(arguments[1], 1), Limited(arguments[2], 0)),
+            "POS" => new(Position(Characters(first), Characters(arguments[1]), Limited(arguments[2], 1))),
+            _ => throw Incorrect()
+        };
+    }
+
+    // The values in parentheses, with commas between them.
+    private List<BasicValue> Arguments()
+    {
+        List<BasicValue> arguments = [];
+        do
+        {
+            _at++;
+            arguments.Add(Parse(TiBasicDialect.LeftParenthesis));
+        }
+        while (Token == TiBasicDialect.Comma);
+
+        Expect(TiBasicDialect.RightParenthesis);
+        return arguments;
+    }
+
+    // The text after a token of one, and its length.
+    private byte[] Text()
+    {
+        int start = _at + 2;
+        _at = start + _tokens[_at + 1];
+        return _tokens[start.._at];
+    }
+
+    // OperatorLess, whose signs may be two: <>, <=, >=.
+    private BasicValue Compare(BasicValue left, byte operation)
+    {
+        bool less = operation == Less;
+        bool greater = operation == Greater;
+        bool equal = operation == Equal;
+        if (less && Token == Greater)
+        {
+            greater = true;
+            _at++;
+        }
+        else if (!equal && Token == Equal)
+        {
+            equal = true;
+            _at++;
+        }
+
+        BasicValue right = Parse(Greater);
+        if (left.IsString != right.IsString) { throw Mismatch(); }
+        int order = left.IsString
+            ? Order(Characters(left), Characters(right))
+            : Number(left).CompareTo(Number(right));
+
+        return new((less && order < 0) || (equal && order == 0) || (greater && order > 0) ? -1 : 0);
+    }
+
+    // CompareStrings, whose CB is for signed bytes, the lengths' too.
+    private static int Order(byte[] left, byte[] right)
+    {
+        int count = (sbyte)left.Length < (sbyte)right.Length ? left.Length : right.Length;
+        for (int index = 0; index < Math.Min(count, Math.Min(left.Length, right.Length)); index++)
+        {
+            int order = ((sbyte)left[index]).CompareTo((sbyte)right[index]);
+            if (order != 0) { return order; }
+        }
+
+        return ((sbyte)left.Length).CompareTo((sbyte)right.Length);
+    }
+
+    private static BasicValue Join(BasicValue left, BasicValue right)
+    {
+        byte[] joined = [.. Characters(left), .. Characters(right)];
+        return BasicValue.Of(joined.Length > LongestString ? joined[..LongestString] : joined);
+    }
+
+    private static BasicValue Quotient(double dividend, double divisor) => divisor == 0
+        ? throw new FormatException("NUMBER TOO BIG: a division by 0.")
+        : new(dividend / divisor);
+
+    private static double Raise(double left, double right)
+    {
+        double power = Math.Pow(left, right);
+        return double.IsNaN(power) ? throw new FormatException("BAD VALUE.") : power;
+    }
+
+    private static BasicValue ValueOf(byte[] text) =>
+        Converted(Encoding.ASCII.GetString(text).Trim(' ')) is { } number ? new(number) : throw BadArgument();
+
+    private static double? Converted(string text) =>
+        NumberText().IsMatch(text) ? double.Parse(text, CultureInfo.InvariantCulture) : null;
+
+    private static BasicValue Part(byte[] text, int start, int length) =>
+        BasicValue.Of([.. text.Skip(start - 1).Take(length)]);
+
+    // POS: 0 for an empty string or a start past its end; an empty one is found where the search starts.
+    private static int Position(byte[] text, byte[] find, int start)
+    {
+        if (start > text.Length) { return 0; }
+        int found = text.AsSpan(start - 1).IndexOf(find);
+        return found < 0 ? 0 : found + start;
+    }
+
+    private static int Limited(BasicValue value, int least)
+    {
+        int integer = Integer(value);
+        return integer >= least ? integer : throw new FormatException("BAD VALUE.");
+    }
+
+    // A number as an integer, a half up.
+    private static int Integer(BasicValue value)
+    {
+        double rounded = Math.Floor(Number(value) + 0.5);
+        if (rounded is not (>= short.MinValue and <= short.MaxValue)) { throw new FormatException("BAD VALUE."); }
+        return (int)rounded;
+    }
+
+    private void Expect(byte token)
+    {
+        if (Token != token) { throw Incorrect(); }
+        _at++;
+    }
+
+    private static double Number(BasicValue value) => value.IsString ? throw Mismatch() : value.Number;
+
+    private static byte[] Characters(BasicValue value) => value.Text ?? throw Mismatch();
+
+    private static FormatException Incorrect() => new("INCORRECT STATEMENT.");
+
+    private static FormatException Mismatch() => new("STRING-NUMBER MISMATCH.");
+
+    private static FormatException BadArgument() => new("BAD ARGUMENT.");
+
+    private static FormatException Conflict(string name) => new($"NAME CONFLICT: {name}.");
+
+    [GeneratedRegex(@"^[-+]?(\d+\.?\d*|\.\d+)(E[-+]?\d+)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex NumberText();
+}

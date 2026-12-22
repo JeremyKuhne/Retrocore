@@ -66,6 +66,12 @@ internal sealed record BasicRom(
     internal const string StopOrBreak = "STOPBREAK";
 
     /// <summary>
+    ///  The stop TI BASIC's BREAK statement shares with the CLEAR key and the breakpoints that <c>BREAK 100</c> sets:
+    ///  each prints BREAKPOINT AT and the line.
+    /// </summary>
+    internal const string Breakpoint = "BREAKPOINT";
+
+    /// <summary>
     ///  Gets the addresses from a ROM's assembled symbols.
     /// </summary>
     /// <param name="symbols">The symbols; null when the ROM's source was not assembled.</param>

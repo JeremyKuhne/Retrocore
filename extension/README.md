@@ -1684,6 +1684,7 @@ checks. The machine is configured by:
 - `executable`, an `.xex` that boots from drive 1 on a disk built for it;
 - `cassette`, a `.cas` tape, a `.wav` recording of one or an `.xex` on a boot tape; `fastCassette` (on by
   default) and `sound` (`speaker` or `off`);
+- `serialPorts`, for the 850 Interface Module's serial ports, `R1:` to `R4:`, off by default;
 - `selfTestJumper`, on the 1200XL, for its option jumper J1;
 - `controllerType`: `joystick`, `paddles` or `lightPen`. Game controllers drive the
   ports, the first port 1 (port 2 with a light pen), unless `controllers` is false: each

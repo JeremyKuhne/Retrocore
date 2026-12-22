@@ -1333,7 +1333,7 @@ internal sealed class MediaWindow : Window
         }
         catch (OperationCanceledException)
         {
-            // The window closed on its question.
+            // The window closed before the changes were back; they are still kept.
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

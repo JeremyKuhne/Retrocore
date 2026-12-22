@@ -165,9 +165,19 @@ public sealed partial class LanguageAnalysisTests
             (await Replaced(11, 15, "Cursor")).Should().BeNull();
             (await Replaced(4, 12, "Cursor")).Should().BeNull();
 
-            // A line that is still being typed, which the analysis hasn't seen.
-            workspace.Update(path, $"{Text}\n    a    R1, @Cu");
-            (await Replaced(12, 16, "Cursor")).Should().Be((14, 16));
+            // A line that is still being typed, which the analysis hasn't seen, and may want its other operand.
+            (string Typed, int? Name)[] typed =
+            [
+                ("    a    R1, @Cu", 14), ("    mov  @Cu", 10), ("    mov  @Cu,", 10), ("    mov  @Cu, R", 10),
+                ("    ldcr @Cu", 10), ("    li   R1, Cu", null), ("    jmp  @Cu", null)
+            ];
+
+            foreach ((string text, int? name) in typed)
+            {
+                workspace.Update(path, $"{Text}\n{text}");
+                int column = text.IndexOf("Cu", StringComparison.Ordinal) + 2;
+                (await Replaced(12, column, "Cursor")).Should().Be(name is { } start ? (start, column) : null, text);
+            }
         }
         finally
         {

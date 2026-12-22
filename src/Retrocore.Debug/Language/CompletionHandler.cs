@@ -108,20 +108,31 @@ internal sealed class CompletionHandler
         return Task.FromResult(items);
     }
 
+    // What can follow the operand being typed, for an instruction that isn't one without it: nothing, a second operand,
+    // or a count.
+    private static readonly string[] s_operandEndings = ["", ",R0", ",1"];
+
     // The typed part of a name after an addressing mode's @, as in the TMS 9900's bl @Name, or null for any other. An
     // editor's words, for cheap locals, take in the @, which no name's completion would then match.
     private static LspRange? AddressedName(string[] lines, int line, int column, string path, SourceAnalysis analysis)
     {
         if (line >= lines.Length
-            || SourceText.WordAt(lines[line], column) is not { } word
-            || SourceText.NameAt(lines, line, column, path, analysis) is not { } name
-            || name.Start == word.Start
-            || name.Start > column)
+            || SourceText.WordAt(lines[line], column) is not ({ Length: > 1 } word, int start)
+            || word[0] != '@')
         {
             return null;
         }
 
-        return new(new(line, name.Start), new(line, column));
+        string[] ended = [.. lines];
+        foreach (string ending in s_operandEndings)
+        {
+            ended[line] = $"{lines[line][..(start + word.Length)]}{ending}";
+            if (!SourceText.IsAddressingMark(ended, line, start, path, analysis)) { continue; }
+            int name = SourceText.Unmarked(word, start).Start;
+            return name > column ? null : new(new(line, name), new(line, column));
+        }
+
+        return null;
     }
 
     private CompletionItem[] CachedNames(

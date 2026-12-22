@@ -88,7 +88,7 @@ public sealed class SosFileChangeTests
         volume.Read("WORK/COPY").Should().Equal("KEPT AS A FILE\r"u8.ToArray());
         volume.List("WORK").Single(file => file.Name == "COPY").Locked.Should().BeTrue();
         MediaFile saved = volume.List("WORK/INNER").Should().ContainSingle().Subject;
-        saved.Type.Should().Be("BASIC");
+        (saved.Type, saved.Address).Should().Be(("BASIC", 0x200));
 
         // SAVE writes what the library does, but that 1.23 and 1.3 leave the length zero.
         byte[] expected = Program($"{text}120 PRINT \"ADDED\"\n");

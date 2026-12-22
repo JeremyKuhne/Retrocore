@@ -43,7 +43,11 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
         ArgumentNullException.ThrowIfNull(file);
-        if (Listing(fileSystem, file, contents) is { } listing) { return listing; }
+        if (Program(fileSystem, file, contents) is { } program)
+        {
+            return new(FilePreviewKind.Listing, program.ToText(), program.Dialect.DisplayName);
+        }
+
         if (IsText(fileSystem, file) is { } declared)
         {
             return declared
@@ -217,7 +221,14 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         _ => null
     };
 
-    private static FilePreview? Listing(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    /// <summary>
+    ///  Reads the BASIC program that a file holds, as its type or its form says.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents, as its volume reads them.</param>
+    /// <returns>The program, or null when the file holds none with any lines.</returns>
+    internal static BasicProgram? Program(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
     {
         // The BASIC a file may be in, and where its program starts.
         (BasicDialect? dialect, int start) = fileSystem switch
@@ -266,7 +277,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
                 return null;
             }
 
-            return program.Lines.Count == 0 ? null : new(FilePreviewKind.Listing, program.ToText(), dialect.DisplayName);
+            return program.Lines.Count == 0 ? null : program;
         }
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException or FormatException or IndexOutOfRangeException)
         {

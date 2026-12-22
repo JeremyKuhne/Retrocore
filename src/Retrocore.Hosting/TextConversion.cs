@@ -87,7 +87,7 @@ public static class TextConversion
     ///   A listing that is not a program of a BASIC the system has is copied as text, with what is wrong with it. So is
     ///   one for CP/M that names no dialect and has lines without numbers, as other BASICs' source files there do. One
     ///   for a system whose BASIC Retrocore does not have is text, and is checked only when it names its dialect; one that
-    ///   does not, and has lines without numbers, is copied with a warning.
+    ///   does not, and has lines without numbers, is copied with a warning, but for Pascal, which has no BASIC.
     ///  </para>
     /// </remarks>
     /// <param name="fileSystem">The volume's <see cref="IMediaVolume.FileSystem"/>.</param>
@@ -194,16 +194,15 @@ public static class TextConversion
     }
 
     // What is said of the bytes that follow a program in its file, as machine code can, and that its listing lacks; or
-    // null for none. Zeros do not count, nor a stray byte or two, nor the rest of a CP/M file's last record.
+    // null for none. Zeros at the file's end do not count, nor a stray byte or two, nor the rest of a CP/M record.
     private static string? AfterEnd(string fileSystem, BasicProgram program, byte[] contents)
     {
         const int Stray = 2;
-        bool cpm = FilePreview.IsCpm(fileSystem);
         int end = Stored(TextFamily.ProDos, program).Contents.Length + FilePreview.ProgramStart(fileSystem);
-        end = cpm ? (end + CpmRecord - 1) / CpmRecord * CpmRecord : end;
+        if (FilePreview.IsCpm(fileSystem)) { end = (end + CpmRecord - 1) / CpmRecord * CpmRecord; }
         if (end >= contents.Length) { return null; }
         int length = contents.AsSpan(end).TrimEnd([(byte)0, EndOfText]).Length;
-        return length <= (cpm ? 0 : Stray) ? null : $"The {length:N0} bytes after the program's end are not in its listing.";
+        return length <= Stray ? null : $"The {length:N0} bytes after the program's end are not in its listing.";
     }
 
     private static TextFamily FamilyOf(string fileSystem) => fileSystem switch

@@ -704,10 +704,11 @@ PlotSameRow = $F80E
 ;; Also: GBASCALC (A2RM78, A2RM79, IIEROM82, IIETRM85)
 RowAddress = $F847
 
-;; Reads the line of an `HLIN`, in the Apple IIgs's Monitor: two endpoints below 80, where
-;; `ReadLowResCoordinates` takes a second coordinate only below 48. It goes on into `ReadLowResLine::Order`.
-;; Out: LowResFirst = the leftmost column, HorizontalLineEnd = the rightmost, X = the row, below 80
-;; Errors: ILLEGAL QUANTITY for a value of 80 or more
+;; Reads the line of an `HLIN`, in the Apple IIgs's Monitor: two endpoints, where `ReadLowResCoordinates` takes a
+;; second one only below 48. It goes on into `ReadLowResLine::Order`. It compares the second with 80 too but does not
+;; act on it: the caller checks the higher endpoint.
+;; Out: LowResFirst = the lower endpoint, HorizontalLineEnd = the higher, X = the row, below 80
+;; Errors: ILLEGAL QUANTITY for a first endpoint or a row of 80 or more
 ReadHorizontalLine = $F8D9
 
 ;; Reads the state of annunciator 3 from the Apple IIgs's interrupt flags, $C046, in the Apple IIgs's Monitor.
@@ -748,6 +749,7 @@ Home = $FC58
 ;; Also: MWAIT (UNKN)
 Delay = $FCA8
 
+.if .not APPLE2GS
 ;; The Monitor's cassette bit reader, in its <Monitor:Cassette> family, that the shape-table load calls.
 .scope Cassette
 
@@ -756,6 +758,7 @@ Delay = $FCA8
 ReadBit = $FCFA
 
 .endscope
+.endif
 
 ;; Inherit: <Monitor:ReadKey>
 ;; Also: RDKEY (A2RM78, A2RM79, IIEROM82, IIETRM85), CQINCH (M6502)
@@ -781,6 +784,7 @@ SetInput = $FE8B
 ;; Also: OUTPORT (A2RM78, A2RM79, IIEROM82, IIETRM85), OUTPOR (UNKN)
 SetOutput = $FE95
 
+.if .not APPLE2GS
 ;; Inherit: <Monitor:WriteCassette>
 ;; Also: WRITE (A2RM78, A2RM79, IIEROM82, IIETRM85), MWRITE (UNKN), CQCOUT (M6502)
 WriteCassette = $FECD
@@ -788,6 +792,7 @@ WriteCassette = $FECD
 ;; Inherit: <Monitor:ReadCassette>
 ;; Also: MREAD (UNKN), CQCSIN (M6502)
 ReadCassette = $FEFD
+.endif
 
 ; Microsoft's LINWID names $25 too, but it is the Monitor's cursor line, not a width; LINWID is not defined.
 ;; Inherit: <Monitor:CV>
@@ -802,8 +807,10 @@ CursorColumn = $057B
 
 .endscope
 
+.if .not APPLE2GS
 ;; Inherit: <Firmware:AppleSoftCassette>
 ;; Also: BASTAPE (UNKN), C5ROM (UNKN)
 AppleSoftCassette = $C500
+.endif
 
 .org $D000

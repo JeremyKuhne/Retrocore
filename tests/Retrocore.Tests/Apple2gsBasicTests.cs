@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2gs;
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -56,9 +57,13 @@ public sealed class Apple2gsBasicTests
 
             """);
 
+        JsonObject capabilities = client.Event("capabilities");
+        JsonArray offered = capabilities["capabilities"]?["exceptionBreakpointFilters"] as JsonArray ?? [];
+        offered.Select(filter => filter?["filter"]?.GetValue<string>()).Should().Contain(["basicErrors", "basicStop"]);
+
         client.Request("configurationDone", []);
         Stop(client, "entry");
-        client.Request("threads", [])["threads"]?[1]?["name"]?.GetValue<string>().Should().Be("BASIC");
+        (client.Request("threads", [])["threads"]?[1]?["name"]?.GetValue<string>() ?? "").Should().Be("BASIC");
         Frames(client).Should().Equal("10: A=1");
         Step(client, "next");
         Frames(client).Should().Equal("10: B=2");
@@ -96,10 +101,18 @@ public sealed class Apple2gsBasicTests
     [TestMethod]
     public void AProgramAtInputIsReplaced()
     {
-        using DapTestClient client = Launch("rom01", "10 INPUT A$\n", stopOnEntry: false);
+        using DapTestClient client = Launch("rom01", "10 INPUT \"WAITING\";A$\n", stopOnEntry: false);
         client.Request("configurationDone", []);
+        Stopwatch elapsed = Stopwatch.StartNew();
+        while (!client.Request("retro/text", []).ToJsonString().Contains("WAITING", StringComparison.Ordinal))
+        {
+            elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(60), "the program reaches INPUT");
+            Thread.Sleep(50);
+        }
+
         JsonObject written = client.Request("retro/basic/write", new() { ["text"] = "10 GOTO 999\n" });
         written.Bool("success").Should().BeTrue();
+        written.Bool("returnedToPrompt").Should().BeTrue();
         client.Request("retro/basic/program", []).String("text").Should().Be("10 GOTO 999\n");
         client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("basicErrors") });
         foreach (char key in "RUN\r")

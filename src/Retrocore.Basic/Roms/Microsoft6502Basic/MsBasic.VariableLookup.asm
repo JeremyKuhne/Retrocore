@@ -30,8 +30,8 @@
     ;; An absent scalar read by the expression evaluator can return a shared zero without setting <VariablePointer>.
     ;; The array check ORs the following character with <SubscriptMode> before comparing it with '('. PET rejects a
     ;; percent suffix for any nonzero flag; AppleSoft tests bit 7 instead and, when bit 7 is clear, uses bit 6
-    ;; for the cassette `STORE` and `RECALL` existing-array lookup. That lookup returns carry set without an element
-    ;; address, or reports OUT OF DATA when the array is absent.
+    ;; for the existing-array lookup of the cassette `STORE` and `RECALL`, which the Apple IIgs does not have. That
+    ;; lookup returns carry set without an element address, or reports OUT OF DATA when the array is absent.
     ;; In: TextPointer = first character, SubscriptMode = subscript mode, decimal = clear
     ;; Out: A = low value address and Y = high value address for a scalar or an array element,
     ;;   TextPointer = next non-space character,

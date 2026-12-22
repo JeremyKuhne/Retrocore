@@ -778,7 +778,7 @@ Enhanced IIe (the default) and 0 for the original, and `APPLE2GS` as 1 too gives
 in an Apple II launch to assemble and debug Microsoft's `m6502.asm` (MIT, with its
 `LICENSE` in `Microsoft6502Basic`) plus `applesoft.mac`, Apple's changes as an overlay. `AppleSoftTests` pin
 the II Plus, both IIe and the Apple IIgs ROMs by digest, and compare against your dumps when
-`RETROCORE_IIE_ROMS` is set.
+`RETROCORE_IIE_ROMS` or `RETROCORE_IIGS_ROMS` is set.
 
 The shared sources live in `src/Retrocore.Basic/Roms/Microsoft6502Basic` in the
 repository and `Sdk/Roms/Microsoft6502Basic` when shipped. The debug host resolves
@@ -1833,7 +1833,7 @@ protocol.
 ## BASIC programs
 
 **Retrocore: Open BASIC Program** opens the BASIC program in the running machine as
-text: AppleSoft on the Apple II Plus and IIe, Integer BASIC on the II, Level II on the
+text: AppleSoft on the Apple II Plus, IIe and IIgs, Integer BASIC on the II, Level II on the
 Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, and SmartBASIC on the Adam once it is loaded. It is in three places besides the Command Palette:

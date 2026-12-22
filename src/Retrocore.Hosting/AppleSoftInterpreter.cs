@@ -45,7 +45,8 @@ internal sealed class AppleSoftInterpreter(DebugTargetBase target)
     private const ushort CurrentLineHigh = 0x76;
     private const ushort ErrorFlag = 0xD8;
 
-    // The text pointer, inside CHRGET, which runs from $B1 to its RTS at $C8 (CHRRTS); the stack pointer NEWSTT saves (REMSTK); the current line (CURLIN).
+    // The text pointer, inside CHRGET, which runs from $B1 to its RTS at $C8 (CHRRTS); the
+    // stack pointer NEWSTT saves (REMSTK); the current line (CURLIN).
     private const ushort TextPointerAddress = 0xB8;
     private const ushort CharacterFetch = 0xB1;
     private const ushort CharacterFetchReturn = 0xC8;

@@ -119,8 +119,8 @@ internal sealed partial class Apple2gsDebugTarget
             RomFolder,
             directory => LaunchRoms.Load(() => Build(version, directory, expansion), needed),
             () => throw new MissingRomsException(
-                $"The SDK has no source of the Apple IIgs's ROMs yet: set romDirectory or {RomVariable} to a folder with "
-                    + $"{needed}."));
+                $"The SDK has the source of the Apple IIgs's AppleSoft only: set romDirectory or {RomVariable} to a folder "
+                    + $"with {needed}."));
     }
 
     private static Apple2gsRomVersion Model(string? model) => model switch
@@ -295,6 +295,7 @@ internal sealed partial class Apple2gsDebugTarget
         ulong end = Clock.Ticks + (ulong)(seconds * Clock.TicksPerSecond.Hertz);
         while (Clock.Ticks < end || !_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
         Stepper.Forget();
+        _appleSoft.Forget();
         if (!forProgram) { return; }
         SetEmulationRegisters(_machine.Processor.Registers.ProgramCounter, stackPointer: 0x01FF);
     }

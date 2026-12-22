@@ -79,7 +79,8 @@ FLASH_MASK_FLASH = $40
 ;; Reads two comma-separated low-resolution coordinates, the first below <FIRST_COORDINATE_LIMIT> and the second below
 ;; <LOW_RES_ROWS>.
 ;; Out: LowResFirst = the first coordinate, X = the second, HorizontalLineEnd = VerticalLineEnd = the second
-;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more, or on the Apple IIgs a first one of 80 or more
+;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more; on the Apple IIgs, for a first one of 80 or more or a
+;;   second one of 48 or more
 ;; Also: PLOTFN (UNKN), PLOTFNS (ASTIL)
 .proc ReadLowResCoordinates
     jsr EvaluateByte
@@ -107,8 +108,8 @@ FLASH_MASK_FLASH = $40
 
 ;; Reads a low-resolution line's two endpoints, ordering them, then `AT` and its coordinate.
 ;; Out: LowResFirst = the lower endpoint, HorizontalLineEnd = VerticalLineEnd = the higher, X = the `AT` coordinate
-;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more, or on the Apple IIgs a first one or an `AT` one of 80 or
-;;   more
+;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more; on the Apple IIgs, for a first endpoint or an `AT`
+;;   coordinate of 80 or more or a second endpoint of 48 or more
 ;; Entry:
 ;;   Order = orders two endpoints already read, X and <LowResFirst>; the Apple IIgs's Monitor jumps here
 ;; Also: LINFNS (UNKN)

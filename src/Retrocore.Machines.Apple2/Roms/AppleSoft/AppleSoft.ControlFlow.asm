@@ -1,8 +1,9 @@
 ; retrocore: style=strict
 ; APPLESOFT: STATEMENT DISPATCH AND CONTROL FLOW
 ;
-; The statement dispatcher, FOR and GOSUB frames, program transfers and cassette commands. The FOR stack
-; search and NEXT are in other modules; LET and PRINT follow in AppleSoft.Assignment.asm and AppleSoft.Print.asm.
+; The statement dispatcher, FOR and GOSUB frames, program transfers and cassette commands. The Apple IIgs, which has no
+; cassette port, has its input helpers and the clearing of low resolution in their space. The FOR stack search and NEXT
+; are in other modules; LET and PRINT follow in AppleSoft.Assignment.asm and AppleSoft.Print.asm.
 
 .include "../Microsoft6502Basic/MsBasic.For.asm"
 .include "../Microsoft6502Basic/MsBasic.ProgramTransfers.asm"

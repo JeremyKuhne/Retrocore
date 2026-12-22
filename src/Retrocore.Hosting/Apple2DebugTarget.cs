@@ -1290,7 +1290,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         }
 
         ProcessorRegisters registers = _machine.Processor.Registers;
-        registers.ProgramCounter = _appleSoft.SetStatement(line, textPointer, registers.ProgramCounter);
+        ushort next = _appleSoft.SetStatement(line, textPointer, registers.ProgramCounter);
+
+        // Setting the registers also forgets an interrupt the last instruction found, so only when they change.
+        if (next == registers.ProgramCounter) { return; }
+        registers.ProgramCounter = next;
         _machine.Processor.Registers = registers;
     }
 

@@ -60,7 +60,8 @@ internal sealed partial class Apple2gsDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The Toolbox's and the firmware's code in banks <c>$E0</c> and <c>$E1</c> counts as the ROM's.
+    ///   Banks <c>$E0</c> and up, with the ROM, have no program of BASIC's: the Toolbox's and the firmware's code in the
+    ///   RAM of <c>$E0</c> and <c>$E1</c> counts as the ROM's.
     ///  </para>
     /// </remarks>
     public override bool InRom(uint address) =>
@@ -143,6 +144,7 @@ internal sealed partial class Apple2gsDebugTarget
         }
 
         Stepper.Forget();
+        _appleSoft.Forget();
 
         bool AtPrompt()
         {

@@ -111,10 +111,11 @@ file and runs it:
 With no disk to start from, the firmware stops at **Check startup device!**, and the launch presses Control-Reset, which
 goes from there to AppleSoft. With a ProDOS 8 disk the program runs under BASIC.SYSTEM.
 
-It is the enhanced IIe's AppleSoft with two differences. With 80 columns on and annunciator 3 off, `GR`, `PLOT`, `HLIN`,
-`VLIN` and `SCRN(` work in double low resolution, 80 columns across: `PR#3` and `POKE 49246,0` turn it on. `SCRN(` there
-loses the lowest bit of the color in an even column, so 9 reads as 8. And there is no cassette port: `LOAD`, `SAVE`,
-`STORE`, `RECALL` and `SHLOAD` jump to the ampersand vector at `$03F5`.
+It is the enhanced IIe's AppleSoft with two differences. With 80 columns and 80STORE on and annunciator 3 off, `GR`,
+`PLOT`, `HLIN`, `VLIN` and `SCRN(` work in double low resolution, 80 columns across: `PR#3` and `POKE 49246,0` turn it
+on. `SCRN(` there loses the lowest bit of the color in an even column, so 9 reads as 8, and in ordinary low resolution
+it takes a column up to 79 too. And there is no cassette port: `LOAD`, `SAVE`, `STORE`, `RECALL` and `SHLOAD` jump to
+the ampersand vector at `$03F5`.
 
 ## Projects
 

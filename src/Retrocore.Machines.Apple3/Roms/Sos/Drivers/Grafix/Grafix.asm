@@ -38,8 +38,8 @@
 ;; (<DCB>) holds the settings <CONTROL_RESET> restores; the System Configuration Program can change them.
 ;;
 ;; One source builds two releases of the driver. By default it builds 1.30, from the Business BASIC 1.23 disk. With
-;; <VERSION> set to 110 it builds 1.10, from the System Demo and Business BASIC 1.1 disks, which differs only in its
-;; version number, in having no comment record, and in <APPLY_STATE>, where it makes every character set whose
+;; <VERSION> set to 110 it builds 1.10, from the System Demo, Business BASIC 1.1 and Pascal 1.0 disks. That differs only
+;; in its version number, in having no comment record, and in <APPLY_STATE>, where it makes every character set whose
 ;; <FONTORDER> is 0 seven by eight dots, not just the system's.
 ;;
 ;; The driver's data is laid out from <GRAFIX_DIB>, the code's address 0, which is where SOS relocates it from. Labels
@@ -949,7 +949,7 @@ SAVE_ZPAGE_1:
 ;; - The transfer mode is cut to 0-7, and gives <OPERATION> and <DRAWFLAGS>; BIC is AND with the color inverted.
 ;; - DRAWFLAGS bit 6 is set when the color operator table differs from the default.
 ;; - The character set gives <BM_ROWBYTES> and <CHARSIZE>, and <BITORDER>. The system character set ($0C00, X-byte
-;;   0) is always 7 by 8, from bit 0. Release 1.10 makes every set that goes from bit 0 that size.
+;;   0) is always 7 by 8, from bit 0. Release 1.10 makes every set whose <FONTORDER> is 0 that size.
 ;; - A negative viewport edge becomes 0, an edge past the screen becomes the screen's, and a left edge right of the
 ;;   right one, or a bottom above the top, is swapped with it.
 ;; - When the graphics driver has the screen (<SCRNMODE> bit 6), the screen is turned on or off as SCRNMODE bit 7

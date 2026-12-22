@@ -187,7 +187,8 @@ SHFTRT:
 @L060:
     .else
     ; 1.12 branches back to the TAY, which then makes the color the column. A color of $01-$80 loops for good. Any
-    ; other ends the loop: only the last column that comes in is cleared, and a byte that far past the line's start.
+    ; other ends the loop after clearing the last column that comes in and the byte the color gives: column 0 for 0,
+    ; otherwise one $81-$FF past the line's start.
 @L060:
     tay
     .endif

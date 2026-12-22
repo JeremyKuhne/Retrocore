@@ -43,10 +43,12 @@
 ;; - Open clears the states that stop output, <NO_OUTPUT>, <CHAR_OUT> and <IN_PROG1>, and a reset clears only the first
 ;;   of them, but resets the ACIA by writing its status register (<CNTL00>).
 ;; - Close waits for the output buffer alone and sets the port up again before it turns it off (<RS_CLOSE>).
-;; - The interrupt handler turns the transmit interrupt off with the last character sent, so a delay after it isn't
-;;   counted until there is more to send; and DSR or DCD false turns it off during a delay (<RS_OUT>).
-;; - Status code 1 leaves interrupts on while it copies and clears the latched conditions (<STAT01>), and the places
-;;   that change the machine's speed and mask interrupts do so in another order.
+;; - When the last character waiting is a carriage return, line feed or form feed, the interrupt handler turns the
+;;   transmit interrupt off with it, so its delay isn't counted until there is more to send. With the hardware
+;;   handshake, DSR or DCD false turns it off even during a delay (<RS_OUT>).
+;; - Status code 1 leaves interrupts on while it copies and clears the latched conditions (<STAT01>), close sets the
+;;   ACIA's command with them on, and <RS_READ> and <CNTL03> change the machine's speed and mask interrupts in another
+;;   order.
 ;;
 ;; Labels follow Apple's listing of the driver, "Apple /// RS-232 Serial Port Driver 1.30 Source Code Listing"
 ;; (https://www.apple3.org/Documents/SourceCode/Apple%203%20RS232%20Driver.pdf), and the comments are our own. Labels
@@ -1081,6 +1083,9 @@ RS_IN:
 ;; counted down, then the output buffer's next character, unless a received XOFF stopped output or an ENQ is waiting
 ;; for its ACK. With ENQ/ACK, an ENQ goes out after each run of characters. A carriage return, line feed or form feed
 ;; starts its delay.
+;;
+;; Release 1.01 turns the transmit interrupt off for DSR or DCD even during a delay, and turns it off with a carriage
+;; return, line feed or form feed that empties the buffer.
 ;; Uses: A, X
 RS_OUT:
     lda a:BRK_CNT

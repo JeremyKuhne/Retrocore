@@ -138,8 +138,8 @@ internal sealed class SosDriverModules
     }
 
     // The driver's source assembled with its code at the DIB's address, as the build the DIB's release names when the
-    // source has several: $1120 is 1.12, VERSION 112. A release the source doesn't have gets its nearest build, which
-    // the code in memory then decides on.
+    // source has several: $1120 is 1.12, VERSION 112. A release the source doesn't have gets the build before it, or
+    // the oldest, which the code in memory then decides on.
     private static AssemblyResult? Assemble(string root, string folder, ushort origin, int release)
     {
         string text = File.ReadAllText(root);

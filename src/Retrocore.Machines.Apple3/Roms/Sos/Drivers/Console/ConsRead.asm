@@ -208,7 +208,7 @@ TSTLNDEL:
     jmp CNSLLOOP
 
 ;; The copy key, when echo and copy are on: reads the character under the cursor in its place, with bit 7 set for a
-;; control character.
+;; control character, except in 1.12.
 TSTCHCPY:
     bit a:ECHO
     bpl CNSLRDY

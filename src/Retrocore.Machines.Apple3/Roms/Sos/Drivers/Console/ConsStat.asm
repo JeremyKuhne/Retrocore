@@ -22,7 +22,7 @@ CBADCTL:
     lda #<XCTLCODE
     jsr SYSERR
 
-;; The status codes' routines, less one, for <SWITCH>: codes 0-18, of which 7 is an error.
+;; The status codes' routines, less one, for <SWITCH>: codes 0-18, of which 7 is an error, as 9 is in 1.12.
 CSTATSW:
     .word CSTAT00-$01
     .word CSTAT01-$01

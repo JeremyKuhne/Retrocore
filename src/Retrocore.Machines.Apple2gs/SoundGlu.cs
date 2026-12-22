@@ -13,8 +13,8 @@ namespace Retrocore.Machines.Apple2gs;
 ///  <para>
 ///   Designed from [1 ch. 5], by the numbers of <c>docs/backlog/AppleIIgs.md</c>. A read of the data register gives the
 ///   byte the read before it fetched, and fetches the one at the address [1 ch. 5, "Read operation"]; the ROM reads the
-///   chip's registers twice as well as the RAM. The volume can't be read [2 App. E].
-///   Its bits, and the reserved one above them, read as ones, which is taken from MAME 0.289's <c>apple2gs.cpp</c>
+///   chip's registers twice as well as the RAM. The volume can't be read [2 App. E];
+///   that its bits, and the reserved one above them, read as ones is taken from MAME 0.289's <c>apple2gs.cpp</c>
 ///   (BSD-3-Clause, R. Belmont, whose license THIRD-PARTY-NOTICES carries).
 ///  </para>
 ///  <para>

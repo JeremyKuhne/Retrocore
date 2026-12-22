@@ -347,8 +347,41 @@ public class Apple2gsDeviceTests
     }
 
     /// <summary>
-    ///  The sound chip serves an oscillator every eight clocks of 7.16 MHz, and with all 32 enabled plays 26,320 samples
-    ///  a second [1 ch. 5]. It is heard, and its interrupt is the machine's.
+    ///  Two reads of the sound chip's interrupt register, which the ROM takes for each interrupt as a read is one
+    ///  behind, get one interrupt and leave the next, however the services fall between them.
+    /// </summary>
+    [TestMethod]
+    public void TwoReadsTakeOneInterrupt()
+    {
+        for (int delay = 0; delay < 120; delay++)
+        {
+            Apple2gsMachine machine = Machine();
+            Es5503 doc = machine.Bus.MegaII.Sound.Doc;
+            doc.Write(0xE1, 0x3E);
+            for (byte i = 0; i < 32; i++) { doc.Write((byte)(0xA0 + i), 0x0A); }
+            Run(machine, 0.0001);
+            for (int i = 0; i < delay; i++) { machine.StepCycle(); }
+            bool[] seen = new bool[32];
+            for (int i = 0; i < 32; i++)
+            {
+                doc.InterruptRequest.Should().BeTrue();
+                Write(machine, 0xC03E, 0xE0);
+                Read(machine, 0xC03D);
+                for (int cycle = 0; cycle < 4; cycle++) { machine.StepCycle(); }
+                byte value = Read(machine, 0xC03D);
+                (value & 0x80).Should().Be(0);
+                seen[(value >> 1) & 0x1F] = true;
+                Run(machine, 0.00005);
+            }
+
+            seen.Should().AllBeEquivalentTo(expectation: true);
+            doc.InterruptRequest.Should().BeFalse();
+        }
+    }
+
+    /// <summary>
+    ///  The sound chip serves an oscillator every eight clocks of 7.16 MHz, and with all 32 enabled plays 26,320
+    ///  samples a second [1 ch. 5]. It is heard, and its interrupt is the machine's.
     /// </summary>
     [TestMethod]
     public void TheSoundChipPlays()

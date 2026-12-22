@@ -64,6 +64,7 @@ public class Es5503Tests
     public void AScanIsTheOscillatorsAndTwoMore(byte value, int oscillators)
     {
         Es5503 chip = Chip(oscillators: 32);
+        for (int i = 0; i < 32; i++) { chip.Memory[(i << 8) | 1] = 0x99; }
         chip.Write(Enable, value);
         chip.EnabledOscillators.Should().Be(oscillators);
         chip.Write((byte)(Control + oscillators - 1), FreeRun);
@@ -73,9 +74,7 @@ public class Es5503Tests
         for (int i = 0; i < oscillators + 1; i++) { chip.Service(); }
         chip.Read(data).Should().Be(1, "two services are nobody's");
         chip.Service();
-        chip.Read(data).Should().Be(1, "it is the second byte's own value");
-        Scan(chip);
-        chip.Read(data).Should().Be(2);
+        chip.Read(data).Should().Be(0x99);
     }
 
     /// <summary>
@@ -186,8 +185,8 @@ public class Es5503Tests
     }
 
     /// <summary>
-    ///  An even oscillator in one-shot mode plays its table again while its mate is in swap mode, at its end or at a
-    ///  sample of 0, as MAME has it from the hardware. The odd one does not.
+    ///  An even oscillator in one-shot mode plays its table again while its mate is in swap mode, as MAME has it from
+    ///  the hardware, and, by this model's own reading, at a sample of 0 too. The odd one does not.
     /// </summary>
     [TestMethod]
     public void AOneShotRepeatsBesideASwap()
@@ -204,8 +203,8 @@ public class Es5503Tests
         chip.Memory[0x0002] = 0;
         Scan(chip, 2);
         chip.Read(Data).Should().Be(0);
-        chip.Read(Interrupts).Should().Be(0x41);
         Scan(chip, 2);
+        chip.Read(Interrupts).Should().Be(0x41);
         chip.Read(Control).Should().Be(OneShot | InterruptAtEnd);
         chip.Read(Data).Should().Be(1);
 
@@ -216,8 +215,9 @@ public class Es5503Tests
     }
 
     /// <summary>
-    ///  Setting the halt bit of a running oscillator in swap mode clears its mate's [2, "Control register"], with its
-    ///  interrupt. In free-run mode it only halts, and an oscillator already halted does nothing more.
+    ///  Setting the halt bit of a running oscillator in swap mode clears its mate's [2, "Control register"]. It
+    ///  interrupts if that was and stays enabled, as in MAME. Halted into free-run mode an oscillator only halts, and
+    ///  one already halted does nothing more.
     /// </summary>
     [TestMethod]
     public void AProgramsHaltSwaps()
@@ -230,8 +230,17 @@ public class Es5503Tests
         chip.Read(Control + 1).Should().Be(Swap);
         Scan(chip);
         chip.Read(Data + 1).Should().Be(1);
+        chip.InterruptRequest.Should().BeFalse();
+        chip.Write(Control + 1, Swap | InterruptAtEnd);
+        chip.Write(Control + 1, OneShot | InterruptAtEnd | Halted);
+        chip.Read(Control).Should().Be(Swap | InterruptAtEnd);
+        Scan(chip);
+        chip.Read(Interrupts).Should().Be(0x43);
+        chip.Write(Control, Swap | InterruptAtEnd | Halted);
+        Scan(chip, 4);
         chip.Read(Interrupts).Should().Be(0x41);
 
+        chip.Write(Control + 1, FreeRun | InterruptAtEnd);
         chip.Write(Control + 1, FreeRun | InterruptAtEnd | Halted);
         chip.Read(Control).Should().Be(Swap | InterruptAtEnd | Halted);
         chip.Level.Should().Be(0);
@@ -356,8 +365,9 @@ public class Es5503Tests
     }
 
     /// <summary>
-    ///  The registers read back but for the data and a table size's bit 7, as the self-test of Apple's ROM 01 expects
-    ///  (its masks are at <c>$FF7E79</c>), the converter reads silence, and a reset halts every oscillator.
+    ///  The bits of the registers that the self-test of Apple's ROM 01 checks read back (its masks are at
+    ///  <c>$FF7E79</c>, and leave out the data, a table size's bit 7, and the control's halt and interrupt bits), the
+    ///  converter reads silence, and a reset halts every oscillator.
     /// </summary>
     [TestMethod]
     public void RegistersReadBack()

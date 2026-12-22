@@ -822,8 +822,8 @@ in this repository.
 
    src/Retrocore.Machines.Chips/Es5503.cs takes three behaviors from MAME 0.289's src/devices/sound/es5503.cpp that
    the documents it was written from don't give: the highest oscillator's part in the services after it, a one-shot
-   oscillator's repeating beside one in swap mode, and a program's halt ending an oscillator as its table does. src/Retrocore.Machines.Apple2gs/SoundGlu.cs takes the volume's reading as ones from
-   src/mame/apple/apple2gs.cpp.
+   oscillator's repeating beside one in swap mode, and what a program's halting an oscillator does.
+   src/Retrocore.Machines.Apple2gs/SoundGlu.cs takes the volume's reading as ones from src/mame/apple/apple2gs.cpp.
 
    BSD-3-Clause License
 

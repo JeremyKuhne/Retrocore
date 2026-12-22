@@ -41,10 +41,11 @@ namespace Retrocore.Machines.Apple2gs;
 ///  </para>
 ///  <para>
 ///   The speaker and the sound chip meet in the amplifier, whose volume the Sound GLU sets [6, sheet 8]. The chip's
-///   output swings 10 volts through 10 kilohms and the speaker's line 5 through 470, so a full-scale scan is 94 times
-///   the speaker, and one of 32 oscillators at full volume nearly three times. The amplifier would clip long before
-///   that, and here the sum is clipped, with the speaker alone at a quarter of full scale at the highest volume. The
-///   volume's steps are taken to be equal, as the curve of the amplifier's control is in no document here.
+///   output swings 10 volts [1 ch. 5, Table 5-8] through 10 kilohms and the speaker's line 5 through 470 kilohms, so a
+///   full-scale scan is 94 times the speaker, and one of 32 oscillators at full volume nearly three times. The
+///   amplifier would clip long before that, and here the sum is clipped, with the speaker alone at a quarter of full
+///   scale at the highest volume. The volume's steps are taken to be equal, as the curve of the amplifier's control is
+///   in no document here.
 ///  </para>
 ///  <para>
 ///   Not modeled yet, and reading 0: the serial ports, the game port's fourth switch, <c>$C060</c>, the Mega II's own
@@ -161,8 +162,8 @@ public sealed class MegaII
     public SoundGlu Sound { get; } = new();
 
     /// <summary>
-    ///  Gets the speaker's and the sound chip's sound, which takes a level for each Mega II cycle, 65 of them in the 912
-    ///  clock periods of a line.
+    ///  Gets the speaker's and the sound chip's sound, which takes a level for each Mega II cycle, 65 of them in the
+    ///  912 clock periods of a line.
     /// </summary>
     public PcmIntegrator Audio { get; } = new(sampleRate: 48_000, new ClockRate(213_281_250, 209));
 
@@ -236,8 +237,8 @@ public sealed class MegaII
     }
 
     /// <summary>
-    ///  Starts one of its cycles: fetches the video's bytes, runs the sound chip, gives its sound and the speaker's, and
-    ///  sets the interrupts that have come due.
+    ///  Starts one of its cycles: fetches the video's bytes, runs the sound chip, gives its sound and the speaker's,
+    ///  and sets the interrupts that have come due.
     /// </summary>
     internal void StartCycle()
     {

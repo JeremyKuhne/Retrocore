@@ -26,16 +26,17 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   Three behaviors are taken from MAME 0.289's <c>es5503.cpp</c> (BSD-3-Clause, R. Belmont, whose license
-///   THIRD-PARTY-NOTICES carries), which has them from tests of the hardware and from the data sheet, read after this
-///   was written from the documents. The highest oscillator enabled sounds through the scan's two more services too. An
-///   even oscillator in one-shot mode plays again, rather than halt, while its mate is in swap mode. And a program that
-///   halts an oscillator in one-shot or swap mode has it end as at the table's end, with the interrupt; [2] gives only
-///   that this starts the other of a pair in swap mode.
+///   THIRD-PARTY-NOTICES carries), read after this was written from the documents. The highest oscillator enabled
+///   sounds through the scan's two more services too. An even oscillator in one-shot mode plays again, rather than
+///   halt, while its mate is in swap mode; that a sample of 0 has it start its table again is this model's reading.
+///   And an oscillator that a program halts, with one-shot or swap mode in the value written, interrupts if it could
+///   before and still can, and starts its mate if it was in swap mode; [2] gives only the mate's start.
 ///  </para>
 ///  <para>
 ///   The interrupt register shows one interrupt at a time. Here it takes one from the first oscillator served that has
-///   one waiting, and reading it clears it. The documents do not say how a second is kept; Apple's ROM reads the
-///   register 35 times to clear them all, so each read clears one.
+///   one waiting, and reading it clears it. The documents do not say how a second is kept. For each interrupt Apple's
+///   ROM reads the register twice, as the machine's reads come one late, and would lose an interrupt that came
+///   between, so this model lets none come for the time of <see cref="HoldOffServices"/>.
 ///  </para>
 ///  <para>
 ///   Not modeled: the pins of the channel in the control register's high four bits, the amplitude modulation that [2]
@@ -58,6 +59,12 @@ public sealed class Es5503
     ///  The size of the memory the samples are in.
     /// </summary>
     public const int MemorySize = 0x1_0000;
+
+    /// <summary>
+    ///  The services after a read that clears an interrupt in which no new interrupt shows: more than fit in the
+    ///  longest instruction Apple's ROM reads it again with, five cycles at 1 MHz.
+    /// </summary>
+    public const int HoldOffServices = 6;
 
     private const int Oscillators = 32;
     private const int IdleServices = 2;
@@ -84,6 +91,7 @@ public sealed class Es5503
     private byte _enable;
     private byte _interrupt;
     private int _service;
+    private int _holdOff;
     private int _sum;
 
     /// <summary>
@@ -101,8 +109,8 @@ public sealed class Es5503
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   [1] has the register hold twice the number, up to 64, which its five bits [2] can't. Apple's ROM writes
-    ///   <c>$3E</c> for all 32.
+    ///   [1] has the register hold twice the number, up to 64, and [2] a number up to 31. Apple's ROM writes
+    ///   <c>$3E</c>, twice 31, for all 32.
     ///  </para>
     /// </remarks>
     public int EnabledOscillators => ((_enable >> 1) & 0x1F) + 1;
@@ -113,7 +121,7 @@ public sealed class Es5503
     public bool InterruptRequest => (_interrupt & 0x80) == 0;
 
     /// <summary>
-    ///  Gets the sound's level: 1 would be every service of a scan at full volume and the highest sample.
+    ///  Gets the sound's level: -1 is every service of a scan at full volume and the lowest sample.
     /// </summary>
     public float Level
     {
@@ -140,6 +148,7 @@ public sealed class Es5503
         _enable = 0;
         _interrupt = 0xFF;
         _service = 0;
+        _holdOff = 0;
         _sum = 0;
     }
 
@@ -178,7 +187,12 @@ public sealed class Es5503
     public byte Read(byte register)
     {
         byte value = Peek(register);
-        if (register == InterruptRegister) { _interrupt |= 0x80; }
+        if (register == InterruptRegister && InterruptRequest)
+        {
+            _interrupt |= 0x80;
+            _holdOff = HoldOffServices;
+        }
+
         return value;
     }
 
@@ -227,12 +241,14 @@ public sealed class Es5503
         int oscillator = _service;
         int enabled = EnabledOscillators;
         if (oscillator < enabled) { Serve(oscillator); }
+        if (_holdOff > 0) { _holdOff--; }
         _service = oscillator + 1 >= enabled + IdleServices ? 0 : oscillator + 1;
     }
 
     private void WriteControl(int oscillator, byte value)
     {
-        bool wasHalted = (_controls[oscillator] & Halted) != 0;
+        byte old = _controls[oscillator];
+        bool wasHalted = (old & Halted) != 0;
         _controls[oscillator] = value;
         if ((value & Halted) == 0)
         {
@@ -240,14 +256,16 @@ public sealed class Es5503
             return;
         }
 
-        if (!wasHalted && (value & OneShotMode) != 0) { Halt(oscillator); }
         SetLevel(oscillator, level: 0);
+        if (wasHalted || (value & OneShotMode) == 0) { return; }
+        if ((old & InterruptEnable) != 0) { Interrupt(oscillator); }
+        if ((old & ModeMask) == ModeMask) { StartMate(oscillator); }
     }
 
     private void Serve(int oscillator)
     {
         if ((_controls[oscillator] & Halted) == 0) { Step(oscillator); }
-        if (_waiting[oscillator] && !InterruptRequest)
+        if (_waiting[oscillator] && !InterruptRequest && _holdOff == 0)
         {
             _waiting[oscillator] = false;
 
@@ -324,10 +342,14 @@ public sealed class Es5503
         _controls[oscillator] |= Halted;
         SetLevel(oscillator, level: 0);
         Interrupt(oscillator);
-        if ((_controls[oscillator] & ModeMask) != ModeMask) { return; }
-        int other = oscillator ^ 1;
-        _controls[other] &= unchecked((byte)~Halted);
-        Start(other);
+        if ((_controls[oscillator] & ModeMask) == ModeMask) { StartMate(oscillator); }
+    }
+
+    private void StartMate(int oscillator)
+    {
+        int mate = oscillator ^ 1;
+        _controls[mate] &= unchecked((byte)~Halted);
+        Start(mate);
     }
 
     private void Start(int oscillator)

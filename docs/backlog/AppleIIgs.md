@@ -378,7 +378,7 @@ What the documents, the ROM and MAME said about sound:
 
 - [Toolbox Reference vol. 3, ch. 47] describes the DOC's registers and modes, which no data sheet at hand does.
 - The Oscillator Enable register holds one less than the number of oscillators, doubled: ROM 01 writes `$3E` for 32
-  (`$FF3ECD`). [1 ch. 5] has twice the number, up to 64, which does not fit its bits.
+  (`$FF3ECD`). [1 ch. 5] has twice the number, up to 64, and the Toolbox Reference 0 to 31.
 - A 0 sample halts an oscillator in any mode [1 ch. 5]. The Toolbox Reference has a free-running one interrupt at a 0,
   without saying that it halts, but also warns that a 0 halts the Note Synthesizer's timer, which runs free.
 - An oscillator starts at its table's first byte [1 ch. 5], so its first service adds no frequency, though Figure 5-8's
@@ -386,11 +386,15 @@ What the documents, the ROM and MAME said about sound:
 - The gap that [4 IIgs #11] describes, when the odd oscillator of a swapping pair hands over to the even one, follows
   from serving them in order.
 - Table 5-5 has sync mode halt at the end, where the text has the pair start its tables again together. MAME has it go
-  on, and so does this model, as a halted pair would have nothing to synchronize. MAME gives the odd oscillator's mate
-  as the one below it; the book's pairs are followed.
+  on, and so does this model, as a halted pair would have nothing to synchronize. MAME has an even
+  oscillator start the one below it again; the book's pairs, an even one and the one above it, are followed.
 - Sync mode with amplitude modulation is only named by the Toolbox Reference. MAME has an odd oscillator set the volume
   of the next one up. Not modeled.
-- The ROM clears waiting interrupts by reading the interrupt register 35 times (`$FF7F60`), so a read clears one.
+- The ROM clears the interrupts by reading the interrupt register 35 times (`$FF7F6F`), so a read clears one. Its
+  handler (`$FFB915`) reads the register twice for one interrupt, as the GLU gives a byte one read late, and loses what
+  the second read fetches. No document says why that is never another oscillator's interrupt. Here none shows for six
+  services after a read that clears one. At the fast speed the 35 reads come closer together than that, so they clear
+  only some of 32 waiting interrupts.
 - The volume works the amplifier's control pin through four resistors [6, sheet 8], for the speaker too. The control's
   curve is in no document here, so its 16 steps are taken as equal.
 

@@ -95,6 +95,154 @@ public sealed class MbasicOracleTests
             "X=&O1 7+& 17+&H1F"
         ];
 
+        CompareLines(lines, halfSeconds: 1);
+    }
+
+    /// <summary>
+    ///  Double-precision constants crunch to MBASIC's bits and list as it lists them, however they are scaled: chosen
+    ///  ones, then random ones of 1 to 20 digits.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   None is zero: MBASIC leaves a zero's mantissa as the number before it left the accumulator.
+    ///  </para>
+    /// </remarks>
+    [TestMethod]
+    public void DoublesCrunchAndListAsMbasicDoes()
+    {
+        List<string> lines =
+        [
+            "A=.1#:B=8.7388#:C=1D-5:D=1D-15:E=1D-16:F=12D-15:G=123.456#:H=1D16:I=1D15:J=9999999999999999#",
+            "A=1D38:B=1.7D38:C=1D-38:D=3D-39:E=.05#:F=.005#:G=.01234567890123456#",
+            "A=9007199254740993#:B=72057594037927935#:C=72057594037927937#:D=123456789012345678901234567890#",
+            "A=1.2345678901!:B=123456789!:C=99999999!:D=1234567.8E5:E=12345678.9:F=.00000012345678",
+            "A=1E5#:B=1D5!:C=1E2%",
+            "A=.123456789!:B=12345.678901!:C=1.0:D=1.10:E=5.00:F=3.1415926!:G=.10000:H=1234567:I=16777217!:J=1.7E38:K=1E-38:L=2.5E-30",
+            "A=1D012:B=1D-012:C=1E+07:D=1D 1 2:E=5.00#:F=9811221362.0#",
+            "A=.0012345:B=.0000015:C=.00012345:D=.000012345:E=.0123456:F=.00123456",
+            "A=9.312021E29:B=.000006051399:C=7.429975E-25:D=8.796106E12:E=.000000008475869",
+            "A=2.4999999%:B=2.4999%:C=.5%:D=.4999999%:E=.49999999%:F=1.5%:G=32766.5%:H=123.4567%:I=12345.678901%",
+            "A=5E-38:B=9.5E-39:C=3E-38",
+            "A=.00018895054!:B=.00024560995!:C=.0000021592874!:D=4298507041900.!:E=8432513832955450232377.5#",
+            "A=8.50843E+35:B=8.41001E-32:C=8.5447E+32:D=9.0262E+35:E=8.50844E+35"
+        ];
+
+        Random random = new(5021);
+        for (int line = 0; line < 30; line++)
+        {
+            List<string> statements = [];
+            for (int constant = 0; constant < 8; constant++)
+            {
+                string number = Digits(random, 20);
+                statements.Add($"{(char)('A' + constant)}={number}{(random.Next(3) == 0 ? "#" : $"D{random.Next(-37, 18)}")}");
+            }
+
+            lines.Add(string.Join(':', statements));
+        }
+
+        for (int line = 0; line < 20; line++)
+        {
+            List<string> statements = [];
+            for (int constant = 0; constant < 8; constant++)
+            {
+                string exponent = random.Next(3) == 0 ? "" : $"E{random.Next(-30, 31)}";
+                statements.Add($"{(char)('A' + constant)}={Digits(random, 7)}{exponent}");
+            }
+
+            lines.Add(string.Join(':', statements));
+        }
+
+        // The Z80 takes some seconds over the lines whose constants have to be scaled the most.
+        CompareLines(lines, halfSeconds: 16);
+    }
+
+    /// <summary>
+    ///  Constants of up to 20 digits list as ones that crunch back to them, and not as their bytes.
+    /// </summary>
+    [TestMethod]
+    public void ConstantsHaveAListing()
+    {
+        BasicDialect dialect = BasicDialect.Mbasic;
+        Random random = new(521);
+        List<string> failures = [];
+
+        // First, some that FIN misses by the most.
+        string[] far = ["8.0668839245940595D-28", "3.14415810355045144D-27", "16483732666345375652D-37", "6.2823352363279380194D-30"];
+        for (int count = 0; count < 4000; count++)
+        {
+            string line = "A=" + (count % 5) switch
+            {
+                _ when count < far.Length => far[count],
+                0 => $"{Digits(random, 20)}D{random.Next(-37, 18)}",
+                1 => $".{new string('0', random.Next(8))}{Digits(random, 9).Replace(".", "")}!",
+                2 => $"{Digits(random, 14)}!",
+                3 => $"{Digits(random, 20)}#",
+                _ => $"{Digits(random, 7)}E{random.Next(-30, 31)}"
+            };
+
+            byte[] tokens = dialect.Tokenize(line);
+            string listed = dialect.Detokenize(tokens);
+            bool plain = listed.All(character => "0123456789ADE=.+-!#".Contains(character));
+            if (!plain || !dialect.Tokenize(listed).AsSpan().SequenceEqual(tokens))
+            {
+                failures.Add($"{line} lists as {listed}");
+            }
+        }
+
+        failures.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  MBASIC prints Overflow for these, the first because it keeps the power of ten in a byte.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    [TestMethod]
+    [DataRow("A=1.25D-100")]
+    [DataRow("A=1.8E38")]
+    [DataRow("A=17014118000000000000000000000000000000.0!")]
+    [DataRow("A=32767.49999%")]
+    public void OverflowsAreErrors(string line)
+    {
+        Action tokenize = () => BasicDialect.Mbasic.Tokenize(line);
+        tokenize.Should().Throw<FormatException>();
+
+        KayproMachine machine = StartMbasic();
+        Command(machine, "10 " + line, halfSeconds: 4);
+        KayproTests.Screen(machine).Should().Contain("Overflow");
+    }
+
+    /// <summary>
+    ///  A single whose last division by ten starts from an exponent byte of 5 or less is zero, as MBASIC prints it,
+    ///  though it is large enough for the format.
+    /// </summary>
+    [TestMethod]
+    public void SmallestSinglesAreZero()
+    {
+        BasicDialect.Mbasic.Tokenize("A=5E-39")[^5..].Should().Equal(0x1D, 0, 0, 0, 0);
+
+        KayproMachine machine = StartMbasic();
+        Command(machine, "PRINT 5E-39;9.5E-39", halfSeconds: 4);
+        KayproTests.Screen(machine).Should().Contain(" 0  9.5E-39");
+    }
+
+    // A number of up to some digits, with a point among them.
+    private static string Digits(Random random, int most)
+    {
+        string digits;
+        do
+        {
+            int length = random.Next(1, most + 1);
+            digits = string.Concat(Enumerable.Range(0, length).Select(_ => (char)('0' + random.Next(10))));
+        }
+        while (digits.All(digit => digit == '0'));
+
+        int point = random.Next(0, digits.Length + 1);
+        return $"{digits[..point]}.{digits[point..]}";
+    }
+
+    // Types each line at MBASIC, and compares its tokens and its listing with the dialect's.
+    private static void CompareLines(IEnumerable<string> lines, int halfSeconds)
+    {
         KayproMachine machine = StartMbasic();
         BasicDialect dialect = BasicDialect.Mbasic;
         List<string> failures = [];
@@ -103,8 +251,8 @@ public sealed class MbasicOracleTests
             // MBASIC reads and drops what is typed while it works, as it looks for CONTROL-C, so each command waits
             // for the one before it.
             Command(machine, "NEW");
-            Command(machine, "10 " + line);
-            Command(machine, "LIST");
+            Command(machine, "10 " + line, halfSeconds);
+            Command(machine, "LIST", halfSeconds);
             byte[] stored = FirstLine(machine);
             byte[] crunched = dialect.Tokenize(line);
             if (!crunched.AsSpan().SequenceEqual(stored))
@@ -118,7 +266,12 @@ public sealed class MbasicOracleTests
             string listed = dialect.Detokenize(stored);
             string[] screen = KayproTests.Screen(machine).Split('\n');
             int shown = Array.LastIndexOf(screen, "LIST") + 1;
-            string theirs = shown > 0 && shown < screen.Length ? dialect.SplitLineNumber(screen[shown], out _) : "";
+
+            // A line of over 80 characters goes on in the next row.
+            string theirs = shown > 0
+                ? dialect.SplitLineNumber(string.Concat(screen.Skip(shown).TakeWhile(row => row != "Ok")), out _)
+                : "";
+
             bool theirsRoundTrips = dialect.Tokenize(theirs).AsSpan().SequenceEqual(stored);
             if (theirsRoundTrips ? listed != theirs : !dialect.Tokenize(listed).AsSpan().SequenceEqual(stored))
             {
@@ -230,11 +383,12 @@ public sealed class MbasicOracleTests
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="text">The command, without its RETURN.</param>
-    internal static void Command(KayproMachine machine, string text)
+    /// <param name="halfSeconds">The time to carry it out.</param>
+    internal static void Command(KayproMachine machine, string text, int halfSeconds = 1)
     {
         KayproTests.Type(machine, text + "\r");
         while (machine.Bus.Keyboard.IsTyping) { machine.Run(KayproTiming.ClockHertz / 100); }
-        machine.Run(KayproTiming.ClockHertz / 2);
+        for (int half = 0; half < halfSeconds; half++) { machine.Run(KayproTiming.ClockHertz / 2); }
     }
 
     // The first line's tokens, between its number and its zero.

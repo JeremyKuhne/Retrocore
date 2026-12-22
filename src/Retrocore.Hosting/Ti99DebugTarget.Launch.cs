@@ -50,7 +50,8 @@ internal sealed partial class Ti99DebugTarget
     ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_TI99_ROMS</c> or the cache's
     ///   <c>ti99-roms/extract</c> folder, alone or in its <c>ti99_4a</c> folder: the ROM's halves
     ///   <c>994a_rom_hb.u610</c> and <c>994a_rom_lb.u611</c>, and <c>994a_grom0.u500</c>-<c>994a_grom2.u502</c>.
-    ///   The launch doesn't use the SDK's build of them yet, so <c>roms</c> can't be <c>sdk</c>.
+    ///   Without them, or with <c>roms</c> as <c>sdk</c>, they are the SDK's build (<see cref="LaunchRoms"/>), from
+    ///   <c>sdkRoms</c> or the sources beside the host.
     ///  </para>
     ///  <para>
     ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):
@@ -169,33 +170,12 @@ internal sealed partial class Ti99DebugTarget
         return target;
     }
 
-    /// <summary>
-    ///  Says why a launch would find no ROMs. Another fault, such as a chip of the wrong size, is still an exception.
-    /// </summary>
-    /// <param name="args">The launch's arguments.</param>
-    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
-    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
-    internal static string? MissingRoms(JsonObject args)
-    {
-        try
-        {
-            ChooseRoms(args);
-            return null;
-        }
-        catch (MissingRomsException exception)
-        {
-            return exception.Message.TrimEnd('.');
-        }
-    }
-
     private static (Ti99Roms Roms, string? Directory) ChooseRoms(JsonObject args) => LaunchRoms.Choose(
         args,
         RomVariable,
         RomFolder,
         dumps => LaunchRoms.Load(() => LoadRoms(dumps), RomsNeeded),
-        () => throw new MissingRomsException(
-            $"The TI-99/4A needs its ROMs, which the SDK can't build yet: set romDirectory or {RomVariable} to "
-                + $"{RomsNeeded}."));
+        () => Ti99SdkModules.BuildConsole(args.FullPath("sdkRoms")));
 
     // Reads a disk image into a drive, in place of the disk there.
     private static void InsertDisk(FloppyDrive drive, string path)

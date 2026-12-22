@@ -141,11 +141,10 @@ internal sealed record CatalogMachine(
     ];
 
     /// <summary>
-    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the TI-99/4A and the
+    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the
     ///  Macintosh.
     /// </summary>
-    internal bool NeedsDumps => Machine is DebugMachines.Ti99
-        or DebugMachines.Mac128K
+    internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
         or DebugMachines.MacPlus;
 

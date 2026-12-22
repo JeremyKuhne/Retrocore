@@ -135,11 +135,9 @@ internal static class ProjectScaffold
         bool atRoot = relative == ".";
 
         // The workflow is build.yml in a new repository; beside the repository's own workflows, it has a name of its own.
-        // A target built on the user's own boot media, which a CI runner has not, builds its program alone there, and
-        // one that runs only on dumps of its ROMs is not played there.
+        // A target built on the user's own boot media, which a CI runner has not, builds its program alone there.
         bool usersMedia = targets.Any(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true);
-        bool usersRoms = targets.Any(target => target.Machine.NeedsDumps);
-        string buildOptions = usersMedia || usersRoms ? " --allow-missing-media" : "";
+        string buildOptions = usersMedia ? " --allow-missing-media" : "";
         bool ownWorkflow = atRoot && !File.Exists(Path.Join(repository, ".github", "workflows", "build.yml"));
         string workflowName = atRoot ? name : relative.Replace('/', '-');
         string workflow = ownWorkflow ? ".github/workflows/build.yml" : $".github/workflows/retrocore-{workflowName}.yml";
@@ -154,7 +152,7 @@ internal static class ProjectScaffold
             ["buildOptions"] = buildOptions,
             ["notes"] = string.Concat(template.Notes.Select(line => (line.StartsWith(' ') ? "" : "- ") + line + "\n")),
             ["example"] = template.Example,
-            ["media"] = (usersMedia ? MediaText(targets) : "") + (usersRoms ? RomsText(targets) : ""),
+            ["media"] = usersMedia ? MediaText(targets) : "",
             ["projectOption"] = atRoot ? "" : $" --project {relative}",
             ["workflow"] = workflow,
             ["projectFolder"] = atRoot ? "" : relative + "/"
@@ -263,16 +261,6 @@ internal static class ProjectScaffold
             + "`retrocore build` finds each by its hash in the target's `bootImage` folder or in `RETROCORE_CACHE`, and adds the "
             + "program to a copy of it; the SDK's README names each disk. Without it the build fails, so these commands, and the "
             + "workflow, which has no such disk, give `--allow-missing-media`, which builds the program alone and skips its play.\n";
-    }
-
-    // The README's paragraph on the targets whose machine runs only on dumps of its ROMs.
-    private static string RomsText(IReadOnlyList<ScaffoldTarget> targets)
-    {
-        IEnumerable<string> names = targets.Where(target => target.Machine.NeedsDumps).Select(target => $"`{target.Name}`");
-        return $"\nThe SDK can't build the ROMs of these targets' machines: {string.Join(", ", names)}. They build without "
-            + "them, but run, under the debugger or `retrocore test`, only with dumps of the ROMs: without them, "
-            + "`retrocore test` says how to give them. These commands, and the workflow, which has no such dumps, give "
-            + "`--allow-missing-media`, which skips the play.\n";
     }
 
     // The project's retrocore.json, written as the samples' are: one line per target.

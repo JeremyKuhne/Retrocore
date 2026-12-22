@@ -245,10 +245,7 @@ internal static class TestCommand
         // The model is the machine's, which the project's options can't give.
         JsonObject options = (JsonObject)target.Options.DeepClone();
         if (target.Machine.Model is { } model) { options["model"] = model; }
-        string? reason = machine == DebugMachines.Ti99
-            ? Ti99DebugTarget.MissingRoms(options)
-            : MacDebugTarget.MissingRoms(machine, options);
-
+        string? reason = MacDebugTarget.MissingRoms(machine, options);
         return reason is null ? null : $"its machine can't run: {reason}";
     }
 

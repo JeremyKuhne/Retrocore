@@ -99,9 +99,8 @@ These placeholders in the text files are filled in: `{{name}}`, `{{cpu}}`, `{{ve
 (the README's rows), `{{firstTarget}}`, `{{workflow}}` (the workflow's path in the repository), `{{projectOption}}`
 (` --project <folder>` when the project is below the repository's root), `{{projectFolder}}` (that folder and a
 `/`), `{{notes}}` and `{{example}}` (the template's), `{{buildOptions}}` (` --allow-missing-media` when a target needs
-files of the user's own, which a CI runner has not: the boot media a `prodos`, `trsdos` or `cpm` image is built on, or
-the ROM images of a machine the SDK has no ROM source for, as the TI-99/4A) and `{{media}}` (the README's paragraphs
-naming those targets, or nothing).
+files of the user's own, which a CI runner has not: the boot media a `prodos`, `trsdos` or `cpm` image is built on) and
+`{{media}}` (the README's paragraph naming those targets, or nothing).
 
 | File | `retrocore new` | `retrocore init` |
 | --- | --- | --- |

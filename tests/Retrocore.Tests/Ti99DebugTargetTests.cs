@@ -946,18 +946,23 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  Without the dumps, or asked for the SDK's build, which doesn't exist yet, the launch is refused.
+    ///  A folder without the dumps is refused. Asked for the SDK's build, the launch runs the console ROM and GROMs
+    ///  that the SDK's sources assemble to.
     /// </summary>
     [TestMethod]
-    public void RefusesALaunchWithoutDumps()
+    public void LaunchesOnTheSdksBuildOfTheConsole()
     {
         string empty = Directory.CreateTempSubdirectory().FullName;
         try
         {
             Action missing = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = empty });
             missing.Should().Throw<ArgumentException>().WithMessage("*994a_rom_hb.u610*");
-            Action sdk = () => Ti99DebugTarget.Launch(new() { ["roms"] = "sdk" });
-            sdk.Should().Throw<ArgumentException>().WithMessage("*can't build*");
+            using Ti99DebugTarget sdk = Ti99DebugTarget.Launch(new() { ["roms"] = "sdk", ["controllers"] = false });
+            Ti99Bus bus = sdk.Machine.Console.Bus;
+            Ti99Roms built = Ti99SdkModules.BuildConsole();
+            bus.Rom.SequenceEqual(built.Rom.Span).Should().BeTrue();
+            bus.Groms.Should().HaveCount(Ti99Roms.ConsoleGroms);
+            built.Groms.Select(grom => grom[0]).Should().Equal(0xAA, 0xAA, 0x42);
             DebugMachines.Require("ti99-4a").Should().Be(DebugMachines.Ti99);
         }
         finally

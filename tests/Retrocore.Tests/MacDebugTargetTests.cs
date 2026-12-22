@@ -212,6 +212,10 @@ public sealed class MacDebugTargetTests
             MacDebugTarget.MissingRoms("mac128k", args).Should().StartWith("The Macintosh 128K needs its ROM");
 
             args["roms"] = "auto";
+            args["romDirectory"] = Path.Join(folder, "none");
+            MacDebugTarget.MissingRoms("mac128k", args).Should().StartWith("romDirectory's chips cannot be read: ");
+
+            args["romDirectory"] = folder;
             File.WriteAllBytes(Path.Join(folder, "342-0221-a.u8d"), [0]);
             Action wrong = () => MacDebugTarget.MissingRoms("mac128k", args);
             wrong.Should().Throw<ArgumentException>().WithMessage("*has 1 bytes*");

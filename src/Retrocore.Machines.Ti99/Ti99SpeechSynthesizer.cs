@@ -23,7 +23,8 @@ namespace Retrocore.Machines.Ti99;
 ///  <para>
 ///   The two speech ROMs answer as banks 0 and 1, so the vocabulary is the 32 KB from speech address 0 on, the
 ///   model's reading of how the ROMs' chip selects are set; the <i>Editor/Assembler</i> manual reads the
-///   vocabulary from address 0, whose byte Read Byte gives as <c>&gt;AA</c> (§22.1.6). The module has its own clock; the model counts
+///   vocabulary from address 0, whose byte Read Byte gives as <c>&gt;AA</c> (§22.1.6).
+///   The module has its own clock; the model counts
 ///   the synthesizer's ticks (160 kHz, 20 to each 8 kHz sample) in the processor's 3 MHz clocks. Its audio is the
 ///   DAC's swing from its resting level, at half of full scale, the model's own level beside the sound chip's (a
 ///   full-volume tone is a quarter).

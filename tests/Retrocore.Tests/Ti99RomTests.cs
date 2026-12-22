@@ -11,8 +11,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TI-99/4A on its own ROMs: MAME's <c>ti99_4a</c>, <c>ti99_fdc</c>, <c>ti99_rs232</c> and <c>ti99_speech</c> sets,
-///  unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in <c>RETROCORE_TI99_ROMS</c> (the plans
+///  The TI-99/4A on its own ROMs: MAME's <c>ti99_4a</c>, <c>ti99_fdc</c>, <c>ti99_rs232</c> and
+///  <c>ti99_speech</c> sets, unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in <c>RETROCORE_TI99_ROMS</c> (the plans
 ///  repository's <c>RetroCore/assets/ti99-roms/extract</c>). A test whose ROMs are missing is inconclusive.
 /// </summary>
 [TestClass]
@@ -94,6 +94,7 @@ public class Ti99RomTests
             chips => new Ti99Cartridge(chips[2], chips[3], chips[4]));
 
         Type(machine, "CALL INIT\rCALL LOAD(-24576,85)\rCALL PEEK(-24576,A)\rPRINT A\r");
+        machine.Run(Second);
         Screen(machine).Should().Contain(" 85 ");
 
         Type(machine, "CALL SAY(\"HELLO\")");
@@ -126,7 +127,7 @@ public class Ti99RomTests
         {
             if (!File.Exists(Path.Join(RomRoot, dump)))
             {
-                Assert.Inconclusive($"Set RETROCORE_TI99_ROMS to a folder with MAME's TI-99/4A sets unzipped ({dump}).");
+                Assert.Inconclusive($"Set RETROCORE_TI99_ROMS to a folder with MAME's TI-99/4A sets ({dump}).");
             }
         }
 
@@ -182,8 +183,8 @@ public class Ti99RomTests
     }
 
     /// <summary>
-    ///  An empty 90 KB disk, as the disk manager formats one: the volume information block, with sectors 0 and 1 in use,
-    ///  and an empty directory.
+    ///  An empty 90 KB disk, as the disk manager formats one: the volume information block, with sectors 0 and 1 in
+    ///  use, and an empty directory.
     /// </summary>
     private static byte[] FormattedDisk()
     {

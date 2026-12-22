@@ -130,8 +130,8 @@ public sealed class Ti99Keyboard
     public void ForgetReads() => LinesRead = 0;
 
     /// <summary>
-    ///  Notes that the program reads one of the 9901's inputs: one of the rows, INT3-INT10, reads the selected line, except
-    ///  in clock mode, when those bits read the timer.
+    ///  Notes that the program reads one of the 9901's inputs: one of the rows, INT3-INT10, reads the selected
+    ///  line, except in clock mode, when those bits read the timer.
     /// </summary>
     /// <param name="psi">The 9901.</param>
     /// <param name="input">The input's CRU bit.</param>

@@ -688,14 +688,18 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   in its shape, and a three-button mouse that steps a dot at a time (left, middle and right are red, yellow and blue,
   and a right click over the picture is the blue button, not the screen's menu).
 - **Phase 3g, the boots against ContrAlto 2** (2026-12-22): the plans repository's runner has a `boot` mode that boots
-  a pack on ContrAlto 2 from reset for 60 million cycles and writes what ROM0 ran, the disk commands and the screen.
-  `AltoContraltoBootTests` (with `RETROCORE_ALTO_ORACLE` and `RETROCORE_ALTO_MEDIA`) boots the six Bitsavers packs and
-  finds each screen the same point for point, the disk commands the same in the same order (472 to 560 a pack), and
-  the last three instructions of every run of eight microinstructions within a task that both ran (about 1,800 to
-  1,900 a pack) taking the same cycles. The machines don't run in step cycle for cycle, because their devices keep
-  different time, and the documents decide for ours: a line is 224 cycles (section 4's 875 lines at 60 fields a
-  second), where ContrAlto's is about 234, and the Diablo's seeks follow its manual's figure 7. The boots also differ
-  in a few branches, for three reasons: ContrAlto lets the disk word task run once after WDINHIB (section 6.1 has it
-  keep the task from awakening), doesn't report the drive not ready during a seek (section 6.1's SWRNRDY), and
-  interrupts BITBLTs at other times. No fault was found in Retrocore's Alto. The runner gives ContrAlto host address
-  377B, which the Alto without an Ethernet board reads. Phase 3 is complete.
+  a pack on ContrAlto 2 from reset for 60 million cycles and writes what ROM0 ran, the disk transfers and seeks, and
+  the screen. `AltoContraltoBootTests` (with `RETROCORE_ALTO_ORACLE` and `RETROCORE_ALTO_MEDIA`) boots the six
+  Bitsavers packs and finds each screen the same point for point; the transfers and seeks the same in the same order,
+  but for one; and the last three instructions of every run of eight microinstructions within a task that both ran
+  (about 1,800 to 1,900 a pack) taking the same cycles. The machines don't run in step cycle for cycle, because their
+  devices keep different time, and the documents decide for ours: a line is 224 cycles (section 4's 875 lines at 60
+  fields a second), where ContrAlto's is about 234, and seeks take the hardware manual's figure 7's time. The one seek
+  that differs is the operating system's try for cylinder 203, which the Model 31 lacks, made while the arm still
+  moves: here the not ready latch, left set by its try for a missing drive 1, ends the command first, as the disk
+  control board's sheets 11 and 15 have it. The boots also differ in a few branches: ContrAlto lets the disk word task
+  run once after WDINHIB (section 6.1 has it keep the task from awakening), doesn't report the drive not ready during
+  a seek (section 6.1's SWRNRDY), interrupts BITBLTs at other times, and has the Ethernet task. Checking the latch
+  against sheet 16 found one fault here, fixed: once a ready drive is selected, a latch left set by the other wakes
+  the disk sector task at once, not at the next sector. The runner gives ContrAlto host address 377B, which the Alto
+  without an Ethernet board reads. Phase 3 is complete.

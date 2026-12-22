@@ -28,9 +28,11 @@ internal sealed class AltoBootRecorder
     private const int CostBits = 8;
     private const uint CostsMask = (1u << (CostedInstructions * CostBits)) - 1;
 
-    // ROM0's KsecComplete, and the registers it finds: the command with its seal removed (R31B), the disk address
-    // (R33B) and the command block (R34B).
-    private const int KsecComplete = 0x3A3;
+    // ROM0's KsecStartWords and KsecStrobe, which start a disk command's transfer and its seek, and the registers they
+    // find: the command with its seal removed (R31B), the disk address (R33B) and the command block (R34B). The disk
+    // word task uses R31B and R33B for its own words once a transfer has started.
+    private const int KsecStartWords = 0x377;
+    private const int KsecStrobe = 0x3B4;
     private const int Command = 0x19;
     private const int DiskAddress = 0x1B;
     private const int CommandBlock = 0x1C;
@@ -64,7 +66,7 @@ internal sealed class AltoBootRecorder
     public HashSet<(int Task, int From, int To)> Branches { get; } = [];
 
     /// <summary>
-    ///  Each disk command as the disk sector task completes it, in order: the command, the disk address and the
+    ///  Each transfer and seek as the disk sector task starts it, in order: the command, the disk address and the
     ///  command block.
     /// </summary>
     public List<(int Command, int DiskAddress, int CommandBlock)> Commands { get; } = [];
@@ -124,7 +126,7 @@ internal sealed class AltoBootRecorder
         _task = task;
         _address = address;
         _cycles = 1;
-        if (task == AltoTasks.DiskSector && address == KsecComplete)
+        if (task == AltoTasks.DiskSector && address is KsecStartWords or KsecStrobe)
         {
             Commands.Add((_engine.R[Command], _engine.R[DiskAddress], _engine.R[CommandBlock]));
         }

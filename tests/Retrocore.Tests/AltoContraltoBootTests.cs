@@ -10,7 +10,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Alto booting Bitsavers' packs from reset against ContrAlto 2 run as an oracle: the microinstructions ROM0's
-///  tasks run and the cycles they take, the disk commands, and the screen the boot ends on.
+///  tasks run and the cycles they take, the disk transfers and seeks, and the screen the boot ends on.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -51,8 +51,8 @@ public class AltoContraltoBootTests
     ];
 
     /// <summary>
-    ///  Each pack boots to ContrAlto 2's screen, point for point, through the same disk commands in the same order,
-    ///  its microinstructions following one another and taking cycles as ContrAlto 2's do.
+    ///  Each pack boots to ContrAlto 2's screen, point for point, through the same disk transfers and seeks in the
+    ///  same order, its microinstructions following one another and taking cycles as ContrAlto 2's do.
     /// </summary>
     /// <param name="pack">The pack's name.</param>
     [TestMethod]
@@ -91,9 +91,10 @@ public class AltoContraltoBootTests
 
         // ContrAlto 2 ran on after its screen appeared, so it has more commands.
         recorder.Commands.Should().HaveCountGreaterThan(450);
-        recorder.Commands.Should().Equal(Triples(oracle, "commands").Take(recorder.Commands.Count));
+        recorder.Commands.Should().Equal(
+            Triples(oracle, "commands").Where(command => !IsProbe(command)).Take(recorder.Commands.Count));
 
-        // The runs that only one took are cut differently by task switches.
+        // The runs only one took are cut differently by task switches or are of the branches below.
         Dictionary<UInt128, HashSet<uint>> runs = [];
         foreach (int[] list in Lists(oracle, "runs"))
         {
@@ -115,6 +116,13 @@ public class AltoContraltoBootTests
         branches.SymmetricExceptWith(recorder.Branches);
         branches.Where(branch => branch.Task != AltoTasks.Ethernet).Except(s_explained).Should().BeEmpty();
     }
+
+    // The operating system asks drive 0 for cylinder 203, which the Model 31 lacks, just after sending it to cylinder 0
+    // and asking for drive 1. The arm is still moving and drive 1's not ready latch is still set, a fatal error, so
+    // KsecNotReady ends the command before KsecStrobe (sheets 11 and 15 of the disk control board's schematics).
+    // ContrAlto doesn't report the moving arm, so it strobes the seek, which then fails.
+    private static bool IsProbe((int Command, int DiskAddress, int CommandBlock) command) =>
+        ((command.DiskAddress >> 3) & 0x1FF) == 203;
 
     private static IEnumerable<int[]> Lists(JsonElement oracle, string name) =>
         oracle.GetProperty(name).EnumerateArray()

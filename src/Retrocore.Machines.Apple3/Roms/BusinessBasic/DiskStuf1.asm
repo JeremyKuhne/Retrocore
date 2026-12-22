@@ -14,7 +14,7 @@ READ_LINE_LIMIT = 255
 
 .if VERSION < 123
 
-;; Ends the statement with SOS's error, for <ReadLine>, <WriteConsoleCharacter> and <Console::Initialize>.
+;; Ends the statement with SOS's error, for <ReadLine>, <WriteConsoleCharacter> and, in 1.1, <Console::Initialize>.
 .proc ReadLineFailed
     jmp ReportSosError
 .endproc

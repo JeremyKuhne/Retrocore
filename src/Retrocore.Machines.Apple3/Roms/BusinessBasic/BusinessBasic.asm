@@ -17,7 +17,7 @@
 ;   names of the later file types; the RESET key stops its programs, and its program files hold the program's length
 ;   (SaveLoad11.asm). Storage the source reserves and the end of the file's last block hold whatever was in memory.
 ; - 120 builds 1.2 byte for byte, in 1.1's order. It has `BYE`, `!` for `REM`, two more names of file types and most of
-;   1.23's corrections; its program files, its messages and its CATALOG headings are 1.1's. Storage the source reserves
+;   1.23's corrections; its program files, its `BREAK` and its CATALOG headings are 1.1's. Storage the source reserves
 ;   and the end of the file's last block hold whatever was in memory.
 ; - 130 builds 1.3 byte for byte. Storage the source reserves holds whatever was in memory, and the listing's source has
 ;   one call more, in CommandLoop.

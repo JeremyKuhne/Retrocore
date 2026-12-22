@@ -1,6 +1,7 @@
 ; retrocore: style=strict
 ;; What the hardware's vectors in bank $00 go to. While I/O shadowing is on, the I/O space of bank $00 shows the ROM at
-;; $C071-$C07F, so an interrupt finds this code there. A program that turns the shadowing off copies it to RAM.
+;; $C071-$C07F, so an interrupt finds this code there. A program that turns the shadowing off must copy it to
+;; RAM to use it.
 
 .a8
 .i8

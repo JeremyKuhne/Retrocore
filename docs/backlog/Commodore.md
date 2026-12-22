@@ -20,9 +20,9 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
 
 **All three**
 
-- The debugger and the clients drive the 64's joysticks only. The VIC-20 and the 128 model theirs, with nothing to move
-  them.
-- A 1571 joins the 128 only. The 64 and the VIC-20, where it would run as a 1541, take 1540s and 1541s.
+- The debugger and the clients drive the 64's joysticks only. The VIC-20's bus models its joystick, with
+  nothing to move it. The 128's has none yet.
+- A 1571 joins the 128 only. The 64 takes 1541s and the VIC-20 1540s and 1541s; a 1571 would run there as a 1541.
 
 **VIC-20**
 

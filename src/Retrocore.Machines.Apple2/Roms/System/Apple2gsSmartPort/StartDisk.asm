@@ -1,9 +1,10 @@
 ; retrocore: style=strict
 ;; The start from a disk, and SmartPort's own ($6FC8-$70A9).
 
-;; Reads block 0 of the first device to $0800, for the start of the machine and `PR#5`. Falls into <ShowStartError> when
-;; it is not a boot block, whose first byte is 1 and whose second is not 0.
+;; Reads block 0 of the first device to $0800, for the start of the machine and `PR#5`. Goes to <ShowStartError> after
+;; an error, and when it is not a boot block, whose first byte is 1 and whose second is not 0.
 ;; Out: carry = clear, with X = <PRODOS_UNIT>, the unit for the boot block; set when nothing starts, with A = <ERROR_IO>
+;; Out: DBR = $E1, or 0 after a message
 .proc StartFromDisk
     lda #BUS_READY
     sta l:BusState
@@ -52,6 +53,7 @@
 ;; <SlotPointer> is at the slot's ROM page then.
 ;; In: DiskError = the error
 ;; Out: A = <ERROR_IO>, carry = set
+;; Out: DBR = 0 after a message, and otherwise the caller's
 .proc ShowStartError
     clc
     xce

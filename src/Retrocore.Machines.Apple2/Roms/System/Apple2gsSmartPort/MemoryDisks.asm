@@ -60,7 +60,7 @@
     lda #ERROR_IO
     sta PacketStatus
 
-    ;; The error that the function left counts, not its carry.
+    ;; A carry gave <ERROR_IO>. Without one, the error that the function left counts.
     Done:
     clc
     lda PacketStatus
@@ -75,6 +75,7 @@
 ;; Finds the bank of a buffer in bank 0 or $E0 for a caller that has auxiliary memory turned on: bank 1 or $E1 when the
 ;; buffer is in the part that switches. The switches are turned off, for the RAM disk's code uses whole banks.
 ;; In: BufferPointer = the buffer, DBR = $E1
+;; Keeps: DBR
 .proc FindBufferBank
     lda BufferPointer + 2
     beq CheckAddress

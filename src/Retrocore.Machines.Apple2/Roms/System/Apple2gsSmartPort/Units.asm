@@ -152,6 +152,8 @@
 
 ;; Makes the device that the Control Panel starts from unit 1, and moves those before it up by one: the RAM disk or the
 ;; ROM disk, or the first drive when neither is chosen.
+;; In: DBR = $E1
+;; Keeps: DBR
 .proc MapUnits
     ldx #1
     lda a:DeviceCount
@@ -188,7 +190,8 @@
     StartDrive:
     lda a:FirstDriveUnit
 
-    ;; The device is unit 1. Without the RAM disk or the ROM disk that was chosen, unit 1 has no device.
+    ;; The device is unit 1. Without the RAM disk or the ROM disk that was chosen, unit 1 is 0, which <UnitCall> takes
+    ;; for a disk that is not there.
     SetFirst:
     sta a:UnitMap
     tax
@@ -208,7 +211,7 @@
     rts
 .endproc
 
-;; Keeps what the caller gets in X and Y.
+;; Stores what the caller gets in X and Y at the end.
 ;; In: A = X's, Y = Y's
 .proc SetCounts
     sta ReturnedCounts

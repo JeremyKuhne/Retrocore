@@ -4,8 +4,9 @@
 ;; Slot 5's ROM page comes here, in native mode with 8-bit registers, and gets back with RTL.
 ;; In: carry = set to start from the disk
 ;; In: SmartPortCallKind = the kind of call
-;; Out: A = the error or 0, carry = set for an error
+;; Out: A = the error or 0, carry = set for an error, or what <StartFromDisk> gives for a start
 ;; Out: X, Y = the count of bytes given, low byte first
+;; Out: DBR = $E1
 .proc SmartPortCall
     phk
     plb
@@ -18,10 +19,11 @@
 ;;
 ;; A SmartPort call has its command after the jsr, then the address of its list, 2 bytes or an extended call's 4. ProDOS
 ;; has its parameters in page zero. The caller's page zero from <SavedPage> on is put back at the end, but a SmartPort
-;; call has changed <ListPointer>'s 3 bytes before it is saved.
+;; call has changed <ListPointer>'s 4 bytes before it is saved.
 ;; In: SmartPortCallKind = the kind of call
 ;; Out: A = the error or 0, carry = set for an error
 ;; Out: X, Y = the count of bytes given, low byte first
+;; Out: DBR = $E1
 .proc RunCall
     cld
     lda SmartPortCallKind
@@ -287,7 +289,7 @@
 
 ;; A call to a device: finds which it is by <UnitMap> and calls the RAM disk's, the ROM disk's or the 3.5-inch drives'
 ;; code, or goes on to <BusCall>.
-;; In: ParameterCount = the caller's unit, Unit = the list's count of parameters
+;; In: ParameterCount = the caller's unit, ListCount = the list's count of parameters
 .proc UnitCall
     lda DeviceCount
     tax
@@ -376,8 +378,8 @@
     bra StoreCounts
 .endproc
 
-;; A call to a device on the bus: sends the command, the contents that go with it, and receives the answer. A failure
-;; starts the call again, 3 times.
+;; A call to a device on the bus: sends the command, the contents that go with it, and receives the answer. Without a
+;; good answer the call starts again, up to 3 times.
 ;; In: Command = the command, ParameterCount = its count, and the parameters
 ;; In: Unit = the unit, PacketPointer = <Command>'s address, PacketSize = 9
 .proc BusCall
@@ -505,6 +507,7 @@
 ;; In: PacketStatus = the error or 0
 ;; Out: A = the error or 0, carry = set for an error
 ;; Out: X, Y = the count of bytes given, low byte first
+;; Out: DBR = $E1
 ;; Entry:
 ;;   SetError = with the error in A
 ;;   Finish = with the error in A that the caller gets, and DBR = $E1

@@ -40,7 +40,7 @@ PageLastBytes:
     inc GroupPointer + 1
     lda #0
 
-    ;; The size's second half: from the first page on, or the last 128 bytes of one.
+    ;; The second half of the whole pages: the second page, or the last 128 bytes of one.
     SetHalf:
     clc
     adc PacketPointer

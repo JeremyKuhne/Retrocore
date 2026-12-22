@@ -6,7 +6,7 @@
     jmp InitializeSmartPort
 .endproc
 
-;; The 3.5-inch disk firmware comes here while it waits: <ServeInterrupts>.
+;; The 3.5-inch disk firmware comes here after each side of a track that it formats: <ServeInterrupts>.
 .proc SmartPortService
     jmp ServeInterrupts
 .endproc
@@ -34,7 +34,8 @@
     lda MotorOn,x
     ldy #80
 
-    ;; Turns the phase before off, and the next one on: the drive steps out 80 half tracks from wherever it is.
+    ;; Turns the phase before off, and the next one on: the drive steps out 81 times, which reaches track 0 from
+    ;; wherever it is.
     NextPhase:
     lda Phase0Off,x
     tya
@@ -106,7 +107,8 @@
 .endproc
 
 ;; Shows the message "Not a startup disk!" for slot 6's ROM page, as <ShowStartError> does.
-;; Out: carry = set
+;; Out: A = <ERROR_IO>, carry = set
+;; Out: DBR = 0 after a message, and otherwise the caller's
 .proc ShowNoDisk
     lda #0
     sta DiskError

@@ -254,7 +254,7 @@
 .endproc
 
 ;; Receives a packet from the bus: waits for the device's ACK, raises REQ, reads the packet, and lowers REQ once ACK has
-;; fallen. Interrupts are let in while it waits.
+;; fallen. After a bad packet REQ stays high. Interrupts are let in while it waits.
 ;; In: PacketPointer = where the contents go
 ;; Out: carry = set for an error, with A = <BAD_CHECKSUM> or <NO_PACKET_END>, or without a packet
 ;; Out: PacketStatus = the device's error or 0
@@ -280,7 +280,7 @@
     ldx #IWM_SWITCHES
     bra WaitDevice
 
-    ;; Raises REQ, and looks at up to 255 bytes for the packet's start.
+    ;; Raises REQ, and reads the latch up to 255 times for the packet's start.
     DeviceReady:
     lda Phase0On,x
     ldy #0
@@ -336,7 +336,7 @@
     cpy OddBytes
     bcc NextOdd
 
-    ;; The groups. <PacketGroups> is kept on the stack for <GetPacketSize>.
+    ;; The groups. <PacketGroups> is kept on the stack, and is back at the end.
     Groups:
     ldy #0
     lda PacketGroups
@@ -464,9 +464,9 @@
 
 ;; Reads the next byte from the bus.
 ;; Out: A = the byte, with bit 7 set
-;; Keeps: X, Y, DBR
+;; Keeps: X, Y
 .proc ReadByte
-    ; The switches are in bank $E1. The other byte of the word is the bank for the return.
+    ; The switches are in bank $E1. The other byte of the word is $FF, the data bank for the return.
     pea (MEMORY_BANK >> 16) | $FF00
     plb
 

@@ -22,8 +22,9 @@
 ;; it. ACK, the device's answer, is the sense line when it is high.
 ;;
 ;; It runs in bank $FF, in native mode with 8-bit registers but where a routine says otherwise, with interrupts off and
-;; at the fast speed, which the IWM's motor makes slow. The source assembles in bank $00, and <FIRMWARE_BANK> is in the
-;; addresses that need the bank. A routine leaves the data bank $FF unless it says otherwise.
+;; at the fast speed, which slot 6's motor does not change while <SPEED_SLOT_6_MOTOR> is off. The source assembles in
+;; bank $00, and <FIRMWARE_BANK> is in the addresses that need the bank. A routine leaves the data bank $FF unless its
+;; "Out:" or "Keeps:" line says otherwise.
 ;;
 ;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
 ;;

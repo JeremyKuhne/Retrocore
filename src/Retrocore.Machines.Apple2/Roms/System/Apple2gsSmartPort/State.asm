@@ -109,6 +109,7 @@
 ;; Gets ready to call the code of a device that is not on the bus. ProDOS's status goes to <DeviceParameters>, for
 ;; <EndCall>.
 ;; In: DBR = $E1
+;; Keeps: DBR
 ;; Out: A = the count of parameters, X = the unit
 .proc PrepareDriver
     lda a:SmartPortCallKind

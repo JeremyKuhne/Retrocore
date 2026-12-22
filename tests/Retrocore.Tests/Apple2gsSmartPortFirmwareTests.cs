@@ -45,15 +45,15 @@ public class Apple2gsSmartPortFirmwareTests
         Bytes(machine, Buffer, 8).Should().Equal(2, 0, 0, 0, 0, 0, 0, 0);
         machine.Processor.Registers.X.Should().Be(8);
         machine.Processor.Registers.Y.Should().Be(0);
-        Poke(machine, 0x57, [0xA5, 0xA5, 0xA5]);
+        Poke(machine, 0x57, [0xA5, 0xA5, 0xA5, 0xA5]);
         Call(machine, Status, unit: 0, [1]).Should().Be((0x21, true));
 
         // A call that gives no count leaves its return address in X and Y, and ROMs 00 and 01 leave it at $57 too: the
         // last byte of the JSR, which is the program's first instruction.
         machine.Processor.Registers.X.Should().Be(0x02);
         machine.Processor.Registers.Y.Should().Be(0x03);
-        Bytes(machine, 0x57, 3).Should().Equal(
-            version == Apple2gsRomVersion.Rom03 ? [0xA5, 0xA5, 0xA5] : [0x02, 0x03, 0x00]);
+        Bytes(machine, 0x57, 4).Should().Equal(
+            version == Apple2gsRomVersion.Rom03 ? [0xA5, 0xA5, 0xA5, 0xA5] : [0x02, 0x03, 0x00, 0x00]);
 
         // An extended call's list has the buffer in four bytes, here in bank $01.
         Call(machine, Extended | Status, unit: 0, [0x01, 0x00, 0]).Should().Be((0, false));
@@ -64,6 +64,10 @@ public class Apple2gsSmartPortFirmwareTests
         Call(machine, Control, unit: 0, [2]).Should().Be((0x21, true));
         Call(machine, ReadBlock, unit: 0, [0, 0, 0]).Should().Be((0x11, true));
 
+        // The firmware's count of devices is wrong until Init.
+        Poke(machine, 0xE1_0FB8, [7]);
+        Call(machine, Status, unit: 0, [0]).Should().Be((0, false));
+        Bytes(machine, Buffer, 1).Should().Equal(7);
         Poke(machine, List, [1, 0]);
         CallList(machine, Init).Should().Be((0, false));
         Call(machine, Status, unit: 0, [0]).Should().Be((0, false));

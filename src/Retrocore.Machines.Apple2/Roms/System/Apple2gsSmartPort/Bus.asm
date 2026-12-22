@@ -3,6 +3,7 @@
 
 ;; Lets the interrupts in for a moment, when the caller had them on, with the caller's page zero and speed.
 ;; In: DBR = $E1
+;; Keeps: DBR
 .proc ServeInterrupts
     lda a:CallerStatus
     and #STATUS_NO_INTERRUPTS
@@ -23,7 +24,7 @@
     jsr SaveZeroPage
     jsr RestoreOwnZeroPage
 
-    ;; The caller keeps its interrupts.
+    ;; The interrupts are off again, or were not let in.
     Return:
     rts
 .endproc
@@ -123,7 +124,7 @@
 .endproc
 
 ;; Sends the contents of a write or of a control list, in up to 1,000 tries. When none succeeds, finds the bus's devices
-;; again.
+;; again, and the data bank is $E1.
 ;; In: PacketPointer = the contents, PacketSize = their size
 ;; In: Unit = the unit, PacketType = the packet's type
 ;; Out: carry = set when the device did not take it
@@ -156,7 +157,7 @@
     phk
     plb
 
-    ; The size, which the tries have changed.
+    ; The size, whose place <FindDevices> used.
     lda SavedSize
     sta PacketSize
     lda SavedSize + 1
@@ -220,7 +221,7 @@
     ldy #1
     jsr WaitMilliseconds
 
-    ; Lowers REQ.
+    ; Meant to lower REQ, but the data bank is $FF, where the switches are not.
     jsr SendPacket::Fail
     lda ReceiveTries
     dec a

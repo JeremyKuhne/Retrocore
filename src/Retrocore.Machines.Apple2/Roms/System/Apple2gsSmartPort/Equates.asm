@@ -39,7 +39,7 @@ STATUS_ZERO = %00000010
 IWM_MODE_BUS = $07
 
 ;; The mode that <ReleaseIwm> writes before the mode 0: latched data, an asynchronous handshake, a delay for the motor,
-;; 2-microsecond bits, and bit 5, a test mode.
+;; 2-microsecond bits, and bit 5, the IWM's test mode.
 IWM_MODE_RELEASE = $2B
 
 ;; The bits of the status register that have the mode.
@@ -307,10 +307,10 @@ GroupBits = $5F
 ;; The first byte of the checksum received.
 ChecksumBits = $5F
 
-;; The list's count of parameters.
+;; The list's count of parameters, until <UnitCall> puts it in <ParameterCount>.
 ListCount = $60
 
-;; The unit of the device.
+;; The unit of the device, in place of <ListCount>.
 Unit = $60
 
 ;; The type of the packet to send.
@@ -345,7 +345,7 @@ ReceiveTries = DiskError
 ReturnedError = $E10FB2
 
 ;; What the caller gets in X and Y, the count of bytes. It starts as a SmartPort call's return address, which a call
-;; that gives no count leaves there.
+;; that ends before it gets to a device leaves there.
 ReturnedCounts = $E10FB4
 
 ;; <SMARTPORT_VALID> while the devices have their units. The 3.5-inch drives' code looks for its drives again when it is
@@ -370,7 +370,7 @@ RamDiskUnit = $E10FBC
 ;; The ROM disk's unit, or 0 for none.
 RomDiskUnit = $E10FBD
 
-;; The unit of the first 3.5-inch drive, or the one that it would have.
+;; The unit of the first 3.5-inch drive, or the one that it would have; 1 when there is no drive and nothing on the bus.
 FirstDriveUnit = $E10FBE
 
 ;; The unit of the first device on the bus, or the one that it would have.

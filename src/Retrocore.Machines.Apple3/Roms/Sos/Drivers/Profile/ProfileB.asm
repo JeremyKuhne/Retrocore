@@ -7,8 +7,8 @@
 ;; The write request: writes whole blocks from the caller's buffer to the ProFile, verifying them when <WRTVER>
 ;; says so.
 ;;
-;; A parity error retries the block twice. A third, an unanswered handshake, a second refused one, or a second status with
-;; bit 7 set resets the ProFile once.
+;; A parity error retries the block twice. A third, an unanswered handshake, a second refused one, or a second status
+;; with bit 7 set resets the ProFile once.
 ;; In: SOS_BUF = the buffer, SOS_BYTES = the byte count, SOS_BLOCK = the first block
 ;; Uses: A, X, Y
 ;; See: <SNDCMD>, <DATRANS>

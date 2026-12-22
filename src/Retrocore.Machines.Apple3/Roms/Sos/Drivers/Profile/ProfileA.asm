@@ -571,8 +571,8 @@ CALCHEK:
 
 ;; The read request: reads whole blocks from the ProFile into the caller's buffer.
 ;;
-;; A parity error retries the block twice. A third, an unanswered handshake, a second refused one, or a second status with
-;; bit 7 set resets the ProFile once.
+;; A parity error retries the block twice. A third, an unanswered handshake, a second refused one, or a second status
+;; with bit 7 set resets the ProFile once.
 ;; In: SOS_BUF = the buffer, SOS_BYTES = the byte count, SOS_BLOCK = the first block, SOS_BYTRD = where to put
 ;;   the count of bytes read
 ;; Uses: A, X, Y

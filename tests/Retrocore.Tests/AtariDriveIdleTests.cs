@@ -76,7 +76,7 @@ public class AtariDriveIdleTests
                     break;
             }
 
-            // Sometimes the line changes for less than an instruction and back.
+            // Sometimes the line changes for a cycle or three and back, which may fall within an instruction.
             if (random.Next(4) == 0)
             {
                 Set(sleeping, !data, command);

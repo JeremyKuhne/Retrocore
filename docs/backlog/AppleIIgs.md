@@ -238,9 +238,10 @@ What is missing:
   `apple2gsr0`) as the trace, screen and sound oracle, run as a program with a Lua script like the Lisa's
   `LisaOracle.lua` that logs each instruction from reset with its bank and the cycle count, and the frames. Where MAME
   and the documents differ, the documents win and the plan records what each says.
-- **The ROM's own self-test.** The ROM has built-in diagnostics; [2] calls them manufacturing test routines and
-  documents none of their entry points, beyond the DIAGTYPE byte; phase 0 looks for how they start, what they test and
-  their failure codes. If found, a passing self-test on ROM 01 is a milestone of phase 6.
+- **The ROM's own self-test**, which Open Apple, Option and Control-Reset start [4 IIgs #95]: twelve tests, of the ROM,
+  the RAM, the soft switches, the RAM's addressing, the speeds, the serial ports, the clock, the battery RAM, the Apple
+  Desktop Bus, shadowing, the interrupts and the sound chip. It ends in `System Good`, or in `System Bad` and a code
+  whose first byte is the test's number.
 - **The IIe's software.** ProDOS 8 and the IIe's existing disk set (the same ones Retrocore's IIe boots) are a
   known-good set for the IIe side, in emulation mode at both speeds.
 - **System software and Apple's demos**: System 6.0.1 to the Finder; and MAME's `apple2gs` software lists, each list's
@@ -290,11 +291,15 @@ What is missing:
   formats a 3.5-inch disk, writes a block and reads it back (`IwmTests`, `SonyDriveTests`, `Apple2gsDiskTests`).
   System 6.0.2, a later unofficial release, starts from a 3.5-inch disk to the Finder on ROM 01 and 03 in about 70
   seconds of the machine's time, and in 60 at most in MAME. Run by hand: its disk is not a fixture yet.
+- **Serial ports** (phase 7): the SCC (`Scc8530`) with the schematic's clocks, and its two ports with the Lisa's port
+  class (`SccSerialPort`, both in `Chips`). The firmware prints on port 1 at 9600 bits a second with `PR#1` and takes
+  what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).
+- **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSerialTests`, with `RETROCORE_IIGS_SELF_TEST`).
 
 Phases 2 to 5 are complete but for the mouse firmware's calls from a program, which wait for software that makes them
-(phase 6), and the Desktop's screen size (phase 8). Of phase 6, the cards in the slots, ProDOS 8, System 6.0.1 and the
-self-test are to come. Not started from the hosts yet: the debugger, the extension and the
-Desktop come in phase 8.
+(phase 6), and the Desktop's screen size (phase 8). Of phase 6, the cards in the slots, ProDOS 8 and System 6.0.1 are
+to come; of phase 7, saving the clock's battery RAM, which comes with the launch in phase 8. Not started from the hosts
+yet: the debugger, the extension and the Desktop come in phase 8.
 
 What the documents and MAME said to phase 0's questions about memory:
 
@@ -458,7 +463,7 @@ Then, from the documents (and the dumps where they hold the answer):
   the ADB GLU's registers meet its ports; find the M50741's data sheet.
 - The clock chip: that the IIgs's is the Mac's 256-byte part [2], so one model serves both.
 - The VGC's interrupts' exact moments, and Super Hi-Res's line timing against the Mega II's [1 ch. 4] [4 IIgs #39].
-- The self-test's codes; the Control Panel's battery RAM layout [2 App. G].
+- The Control Panel's battery RAM layout [2 App. G].
 - How much of ROM 01's bank `$FF` matches the SDK's IIe firmware, Applesoft and Monitor sources.
 - Whether MAME's `apple2gsr1` and `apple2gs` reach the Finder of System 6.0.1 and pass the self-test (their status is
   the oracle's limit).

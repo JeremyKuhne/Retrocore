@@ -66,7 +66,8 @@ public sealed partial class Apple2gsMachine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    IReadOnlyList<Devices.IDevice> IMachine.Devices => [];
+    IReadOnlyList<Devices.IDevice> IMachine.Devices =>
+        [Bus.MegaII.PrinterPort.Device, Bus.MegaII.ModemPort.Device];
 
     /// <inheritdoc/>
     ProcessorCycle IMachine.LastCycle => Processor.LastCycle;

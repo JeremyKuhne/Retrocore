@@ -36,10 +36,9 @@ internal static class TpddVolumes
                 directory.Banks == 1 ? "" : $"Bank {bank}",
                 new(directory.FreeSectors(bank), directory.Disk.SectorCount - directory.Banks, TpddDisk.SectorSize, "sectors"));
 
-            foreach (TpddEntry entry in directory.List(bank))
+            foreach ((TpddEntry entry, byte[] contents) in directory.Files(bank))
             {
-                byte error = directory.Read(bank, entry.Name, out byte[] contents);
-                bool whole = error == TpddError.None && contents.Length == entry.Size;
+                bool whole = contents.Length == entry.Size;
                 volume.Add(
                     new(
                         entry.Text,
@@ -51,12 +50,18 @@ internal static class TpddVolumes
                         Problem: whole ? null : $"Only {contents.Length} of its {entry.Size} bytes have sectors on the disk."),
                     whole ? contents : null,
                     // The Model 100 pads a name to six characters before its extension.
-                    entry.Text.Replace(" ", "", StringComparison.Ordinal));
+                    Unpadded(entry.Text));
             }
 
             volumes.Add(volume);
         }
 
         return volumes;
+    }
+
+    private static string Unpadded(string name)
+    {
+        int dot = name.LastIndexOf('.');
+        return dot < 0 ? name : $"{name[..dot].TrimEnd(' ')}{name[dot..]}";
     }
 }

@@ -14,8 +14,9 @@ namespace Retrocore.Media;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Listing and reading pass over an entry they cannot use, which is listed with its
-///   <see cref="MediaFile.Problem"/>; <see cref="Inject"/> refuses a volume that has one.
+///   An entry that cannot be used is listed with its <see cref="MediaFile.Problem"/>, and the others read.
+///   <see cref="Inject"/> refuses a volume that has an entry of an unknown storage type, two entries of one name, or
+///   a block that two files use.
 ///  </para>
 /// </remarks>
 public sealed class ProDosVolume : IMediaVolume
@@ -127,13 +128,19 @@ public sealed class ProDosVolume : IMediaVolume
     {
         string clean = PathOf(path);
         (int key, _) = Directory(clean);
-        HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
         List<MediaFile> files = [];
-        foreach (ProDosEntry entry in Entries(key, strict: false))
+        foreach ((ProDosEntry entry, string part) in Parts(key))
         {
             MediaFile file = Info(entry, clean);
-            const string Repeated = "An earlier file in the directory has its name.";
-            files.Add(names.Add(entry.Name) ? file : file with { Problem = Repeated });
+            if (part != entry.Name)
+            {
+                bool repeated = part.StartsWith($"{entry.Name}#", StringComparison.Ordinal);
+                string problem = repeated ? "An earlier file in the directory has its name." : "Its name is not one ProDOS takes.";
+                string whole = clean.Length == 0 ? part : $"{clean}/{part}";
+                file = file with { Path = whole, Problem = file.Problem ?? problem };
+            }
+
+            files.Add(file);
         }
 
         return files;
@@ -147,7 +154,7 @@ public sealed class ProDosVolume : IMediaVolume
     public byte[] Read(string path)
     {
         string clean = PathOf(path);
-        (ProDosEntry entry, _, _) = Locate(clean);
+        ProDosEntry entry = Locate(clean);
         if (entry.Storage == 13) { throw new InvalidDataException($"'{path}' is a directory."); }
         if (entry.Storage is 4 or 5)
         {
@@ -166,7 +173,7 @@ public sealed class ProDosVolume : IMediaVolume
     public HostFile Export(string path)
     {
         byte[] contents = Read(path);
-        (ProDosEntry entry, _, _) = Locate(PathOf(path));
+        ProDosEntry entry = Locate(PathOf(path));
         return new(HostFile.SafeName($"{entry.Name}#{entry.Type:X2}{entry.Aux:X4}"), contents);
     }
 
@@ -303,14 +310,20 @@ public sealed class ProDosVolume : IMediaVolume
         int key = Root;
         int parent = Root;
         if (path.Length == 0) { return (key, parent); }
+        HashSet<int> seen = [Root];
         foreach (string name in path.Split('/'))
         {
-            ProDosEntry entry = Entries(key, strict: false).FirstOrDefault(file => MediaFileRules.Same(file.Name, name))
+            ProDosEntry entry = Find(key, name)
                 ?? throw new FileNotFoundException($"The volume has no directory '{path}'.", path);
 
             if (entry.Storage != 13) { throw new InvalidDataException($"'{entry.Name}' is not a ProDOS directory."); }
             parent = key;
             key = entry.Key;
+            if (!seen.Add(key))
+            {
+                throw new InvalidDataException($"'{entry.Name}' leads back to a ProDOS directory that holds it.");
+            }
+
             RejectReservedDirectoryBlock(key);
             byte[] header = Block(key);
             if ((header[4] >> 4) != 14 || header[0x23] != EntrySize || header[0x24] != PerBlock)
@@ -322,15 +335,38 @@ public sealed class ProDosVolume : IMediaVolume
         return (key, parent);
     }
 
-    private (ProDosEntry Entry, string Parent, int Key) Locate(string path)
+    private ProDosEntry Locate(string path)
     {
         if (path.Length == 0) { throw new FileNotFoundException("The volume root is not a file.", path); }
         int slash = path.LastIndexOf('/');
         string parent = slash < 0 ? "" : path[..slash];
         string name = path[(slash + 1)..];
         (int key, _) = Directory(parent);
-        return (Entries(key, strict: false).FirstOrDefault(entry => MediaFileRules.Same(entry.Name, name))
-            ?? throw new FileNotFoundException($"The volume has no file '{path}'.", path), parent, key);
+        return Find(key, name) ?? throw new FileNotFoundException($"The volume has no file '{path}'.", path);
+    }
+
+    private ProDosEntry? Find(int key, string part)
+    {
+        foreach ((ProDosEntry entry, string own) in Parts(key))
+        {
+            if (MediaFileRules.Same(own, part)) { return entry; }
+        }
+
+        return null;
+    }
+
+    // A directory's entries, each with its own part of a path: its name, unless an earlier entry has it or no path can
+    // hold it. No name of ProDOS's has the characters that tell these apart.
+    private IEnumerable<(ProDosEntry Entry, string Part)> Parts(int key)
+    {
+        HashSet<string> parts = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach (ProDosEntry entry in Entries(key, strict: false))
+        {
+            string name = entry.Name is "" or "." or ".." || entry.Name.Contains('/') ? HostFile.SafeName(entry.Name) : entry.Name;
+            string part = name;
+            for (int copy = 2; !parts.Add(part); copy++) { part = $"{name}#{copy}"; }
+            yield return (entry, part);
+        }
     }
 
     // A directory's entries. One with a storage type ProDOS does not have, or a name an earlier one has, is an error

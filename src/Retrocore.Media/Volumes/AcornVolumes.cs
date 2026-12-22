@@ -64,7 +64,15 @@ internal static class AcornVolumes
 
         int end = title.IndexOf('\0');
         string name = title[..(end < 0 ? title.Length : end)].TrimEnd(' ').ToString();
-        int used = 2 + entries.Sum(entry => SectorsFor(entry.Entry.File.Data.Length));
+        int used = 2;
+        for (int index = 0; index < entries.Count; index++)
+        {
+            // From the catalogue, since an entry with a problem has no contents: the sectors it has on the disk.
+            ReadOnlySpan<byte> info = side.AsSpan(SectorSize + 8 + (index * 8), 8);
+            int length = (((info[6] >> 4) & 3) << 16) | (info[5] << 8) | info[4];
+            used += Math.Clamp(sectors - entries[index].Entry.StartSector, 0, SectorsFor(length));
+        }
+
         FlatVolume volume = new("Acorn DFS", name, new(Math.Max(0, sectors - used), sectors, SectorSize, "sectors"));
         foreach ((AcornDfsEntry entry, string? problem) in entries)
         {

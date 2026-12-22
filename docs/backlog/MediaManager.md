@@ -1,6 +1,6 @@
 # Backlog: the media manager
 
-Status: **approved 2026-12-21; phase 1 built, but for CP/M volumes.** What phase 1 reads and its commands are in
+Status: **approved 2026-12-21; phase 1 built, except for CP/M volumes.** What phase 1 reads and its commands are in
 [disk images](../DiskImages.md). The media manager is a two-pane file explorer for disk, hard disk and tape images. It
 moves files between images and the local file system, converts them on the way, and edits text, BASIC and binary files
 in place. It is built on the [media library](Media.md), whose explorers this plan replaces.

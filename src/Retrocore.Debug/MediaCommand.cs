@@ -22,7 +22,8 @@ namespace Retrocore.Debug;
 ///   <c>ls image [directory]</c> lists a directory's files, and <c>get image name [output]</c> copies one out. The output
 ///   is a folder, the current one by default, or a new file's path. In a folder, the copy's name keeps the file's type
 ///   and address (<see cref="HostFile"/>). <c>get image --all folder</c> copies every file, its directories as folders;
-///   a file that does not read is reported, the rest are copied, and the exit code is 1.
+///   a file that does not read is reported, the rest are copied, and the exit code is 1. A file that reads though
+///   something is wrong with it is copied, with a warning.
 ///  </para>
 /// </remarks>
 internal static class MediaCommand
@@ -88,9 +89,9 @@ internal static class MediaCommand
                 case ["get", string image, string folder] when all && !json:
                     return GetAll(Volume(image, number), folder, overwrite, output, error);
                 case ["get", string image, string name] when !all && !json:
-                    return Get(Volume(image, number), name, ".", overwrite, output);
+                    return Get(Volume(image, number), name, ".", overwrite, output, error);
                 case ["get", string image, string name, string target] when !all && !json:
-                    return Get(Volume(image, number), name, target, overwrite, output);
+                    return Get(Volume(image, number), name, target, overwrite, output, error);
                 default:
                     error.WriteLine(Usage);
                     return 2;
@@ -108,10 +109,12 @@ internal static class MediaCommand
 
     private static IMediaVolume Volume(string image, int? number)
     {
-        IMediaVolume[] volumes = [.. Read(image).SelectMany(reading => reading.Volumes)];
+        IReadOnlyList<MediaReading> readings = Read(image);
+        IMediaVolume[] volumes = [.. readings.SelectMany(reading => reading.Volumes)];
         if (volumes.Length == 0)
         {
-            throw new InvalidDataException($"{Path.GetFileName(image)} holds no file system that Retrocore reads.");
+            string notes = string.Concat(readings.SelectMany(reading => reading.Notes).Select(note => $" {note}"));
+            throw new InvalidDataException($"{Path.GetFileName(image)} holds no file system that Retrocore reads.{notes}");
         }
 
         return number is null or >= 1 && (number ?? 1) <= volumes.Length
@@ -189,12 +192,13 @@ internal static class MediaCommand
         return 0;
     }
 
-    private static int Get(IMediaVolume volume, string name, string target, bool overwrite, TextWriter output)
+    private static int Get(IMediaVolume volume, string name, string target, bool overwrite, TextWriter output, TextWriter error)
     {
         HostFile file = volume.Export(name);
         string path = Directory.Exists(target) || Path.EndsInDirectorySeparator(target) ? Path.Join(target, file.Name) : target;
         Write(file, path, overwrite);
         output.WriteLine($"Copied {Printable(name)}, {file.Contents.Length} bytes, to {path}.");
+        if (file.Problem is not null) { error.WriteLine($"{Printable(name)}: {file.Problem}"); }
         return 0;
     }
 
@@ -206,7 +210,9 @@ internal static class MediaCommand
         int failed = 0;
         void Copy(string directory, string target)
         {
-            foreach (MediaFile file in volume.List(directory))
+            IReadOnlyList<MediaFile> files = volume.List(directory);
+            Directory.CreateDirectory(target);
+            foreach (MediaFile file in files)
             {
                 try
                 {
@@ -225,6 +231,10 @@ internal static class MediaCommand
 
                     Write(copy, path, overwrite);
                     copied++;
+                    if (copy.Problem is not null)
+                    {
+                        error.WriteLine($"{Printable(file.Path)}: copied, but something is wrong with it. {copy.Problem}");
+                    }
                 }
                 catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
                 {

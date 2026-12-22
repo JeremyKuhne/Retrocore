@@ -15,7 +15,7 @@ namespace Retrocore.Media;
 /// <param name="Locked">Whether the filesystem protects it from replacement.</param>
 /// <param name="Address">A load address or auxiliary type, when the filesystem gives one.</param>
 /// <param name="ExecutionAddress">A DFS execution address, when present.</param>
-/// <param name="Sectors">The sectors or blocks the directory assigns to it, when known.</param>
+/// <param name="Sectors">The sectors it takes, or the larger units its volume counts, when known.</param>
 /// <param name="TypeCode">A numeric filesystem type, when it has one.</param>
 /// <param name="Hidden">Whether the system's own directory command leaves it out unless asked.</param>
 /// <param name="Modified">When it was last changed, when the filesystem says, in the machine's own time.</param>

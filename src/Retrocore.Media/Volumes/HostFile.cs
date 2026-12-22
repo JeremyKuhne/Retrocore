@@ -21,7 +21,8 @@ namespace Retrocore.Media.Volumes;
 /// <param name="Name">The file's name, one every local file system takes.</param>
 /// <param name="Contents">The file's contents.</param>
 /// <param name="Inf">The text of an <c>.inf</c> file to go beside it, or null.</param>
-public sealed record HostFile(string Name, byte[] Contents, string? Inf = null)
+/// <param name="Problem">What is wrong with the file, though it read, or null.</param>
+public sealed record HostFile(string Name, byte[] Contents, string? Inf = null, string? Problem = null)
 {
     private static readonly string[] s_devices = ["CON", "PRN", "AUX", "NUL"];
 

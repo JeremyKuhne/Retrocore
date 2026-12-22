@@ -9,9 +9,9 @@ namespace Retrocore.Media.Volumes;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Damage does not stop a volume from opening. A file that does not read is listed with a
-///   <see cref="MediaFile.Problem"/>, what is wrong with the volume itself is in <see cref="Problems"/>, and the other
-///   files read.
+///   A damaged file does not stop a volume from opening: it is listed with a <see cref="MediaFile.Problem"/>, and the
+///   other files read. What is wrong with the volume itself is in <see cref="Problems"/>, but a volume whose directory
+///   cannot be followed at all does not open.
 ///  </para>
 ///  <para>
 ///   Paths are the ones <see cref="List"/> gives. Only a volume with directories splits them at <c>/</c>; in any other, a

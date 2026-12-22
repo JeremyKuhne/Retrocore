@@ -32,7 +32,7 @@ internal static class AppleVolumes
             int? address = null;
             try
             {
-                DosFile file = DosDisk.ReadFile(disk, sectorsPerTrack, entry);
+                DosFile file = DosDisk.ReadFile(disk, sectorsPerTrack, entry, holes: true);
                 if (file.TryGetBinary(out int load, out ReadOnlyMemory<byte> data))
                 {
                     contents = data.ToArray();
@@ -52,7 +52,7 @@ internal static class AppleVolumes
                     }
                     else if (entry.Type is DosFileType.Binary or DosFileType.AppleSoft or DosFileType.IntegerBasic)
                     {
-                        problem = "Its length runs past its sectors, which read whole.";
+                        problem = "Its length does not fit its sectors, so it reads as all of them, length included.";
                     }
                 }
             }
@@ -131,7 +131,8 @@ internal static class AppleVolumes
         return volume;
     }
 
-    // A type's letter in the CATALOG, and the ProDOS type of a copy, as CiderPress II gives one.
+    // A type's letter in the CATALOG, but in lower case for the second types that DOS shows as A and B, and the ProDOS
+    // type of a copy, as CiderPress II gives one.
     private static (string Letter, int ProDosType) Type(DosFileType type) => type switch
     {
         DosFileType.Text => ("T", 0x04),

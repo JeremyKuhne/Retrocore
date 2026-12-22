@@ -15,7 +15,7 @@ DOS 3.3 "254", 489 of 560 sectors free
 * T            2          6             NOTES
   A            2          4             A/B
 
-> retrocore media get games.dsk MAZE files
+> retrocore media get games.dsk MAZE files/
 Copied MAZE, 300 bytes, to files/MAZE#062000.
 ```
 
@@ -34,7 +34,7 @@ several volumes; the first is the default. `get` replaces a file only with `--ov
 | File system | Images |
 | --- | --- |
 | DOS 3.3 and 3.2 | DSK, DO, PO, WOZ (16-sector tracks), 2MG, D13 |
-| ProDOS and SOS, with directories | The same but D13, HDV and other block images, and DiskCopy 4.2 |
+| ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | JV1, JV3, DMK, IMD, Teledisk |
 | RS-DOS, 35 tracks | JVC (DSK), DMK, IMD, Teledisk |
@@ -42,19 +42,20 @@ several volumes; the first is the default. `get` replaces a file only with `--ov
 | Acorn DFS, each side a volume | SSD, DSD |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 
-An image is recognized by its contents, so a wrong extension does no harm. The extension only orders the readings when
-an image fits more than one, and says whether an Acorn image has two sides. `info` shows every reading. An image of
-another file system shows its format and no volumes.
+An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
+for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
+image of another file system shows its format and no volumes.
 
-A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest.
+A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest. One
+that reads in spite of its damage is copied with a warning.
 
 ## Copies
 
 A copy holds the file's contents, without what the file system stores among them, such as the address and length that
 start a DOS 3.3 binary file. Its name keeps the type and address:
 
-- An Apple II file is `NAME#TTAAAA`, its ProDOS type and auxiliary type in hex, as CiderPress II names files and
-  [`tools/DosDisk`](Dos.md#building-disks) reads them.
+- An Apple II file is `NAME#TTAAAA`, its ProDOS type and auxiliary type in hex, as CiderPress II names files.
+  [`tools/DosDisk`](Dos.md#building-disks) puts text, BASIC and binary files named so back on a disk.
 - An Acorn file has an `.inf` file beside it with its addresses and lock.
 - A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.

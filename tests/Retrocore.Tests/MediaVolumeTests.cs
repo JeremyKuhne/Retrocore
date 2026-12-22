@@ -125,6 +125,10 @@ public class MediaVolumeTests
 
         image[entry + 2] = (byte)DosFileType.TypeS;
         Single(image, "dsk", "DOS order").Read("RECORDS").Should().HaveCount(512);
+
+        // The older reader of whole files keeps to the sectors before the first zero pair.
+        image[entry + 2] = (byte)DosFileType.Text;
+        DosDisk.ReadFiles(image).Should().ContainSingle().Which.Contents.Length.Should().Be(512);
     }
 
     /// <summary>
@@ -202,11 +206,39 @@ public class MediaVolumeTests
         files[2].Problem.Should().Contain("unknown storage type $9");
         files[3].Problem.Should().Contain("500");
         files[4].Problem.Should().Contain("earlier file");
+        files[4].Path.Should().Be("OLD#2");
+        volume.Read("OLD#2").Should().Equal(image.AsSpan(20 * 512, 3).ToArray()).And.NotEqual(volume.Read("OLD"));
         volume.Read("OLD").Should().Equal("OLD"u8.ToArray());
         Action odd = () => volume.Read("ODD");
         odd.Should().Throw<InvalidDataException>();
         Action write = () => ProDosVolume.Read(image).Inject("NEW", [1]);
         write.Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  A ProDOS name no path can hold still has a path that reads, and a volume whose root directory is broken has a
+    ///  note instead of a volume.
+    /// </summary>
+    [TestMethod]
+    public void ProDosOddNamesReadAndABrokenRootIsNoted()
+    {
+        byte[] image = MediaExplorerFixtures.ProDos(280);
+        Span<byte> root = MediaExplorerFixtures.Block(image, 2);
+        "THE BLOCK"u8.CopyTo(image.AsSpan(20 * 512));
+        MediaExplorerFixtures.Entry(root.Slice(4 + (3 * 0x27), 0x27), "..", 1, 20, 1, 9, 6, 0, 0xE3);
+        MediaExplorerFixtures.Entry(root.Slice(4 + (4 * 0x27), 0x27), "A/B", 1, 20, 1, 9, 6, 0, 0xE3);
+        IMediaVolume volume = Single(image, "po", "ProDOS order");
+        foreach (MediaFile file in volume.List().Skip(2))
+        {
+            file.Problem.Should().Contain("not one ProDOS takes");
+            volume.Read(file.Path).Should().Equal("THE BLOCK"u8.ToArray());
+        }
+
+        MediaExplorerFixtures.Word(root, 2, 2);
+        MediaReading reading = MediaRecognizer.Read(image, "po").Should().ContainSingle().Subject;
+        reading.Format.Should().Be("ProDOS order");
+        reading.Volumes.Should().BeEmpty();
+        reading.Notes.Should().ContainSingle().Which.Should().Contain("does not open").And.Contain("loops");
     }
 
     /// <summary>
@@ -358,7 +390,17 @@ public class MediaVolumeTests
 
         image[256 + 8 + 7] = 0xFF;
         image[256 + 8 + 6] = 0x03;
-        Single(image, "ssd", "SSD").List()[0].Problem.Should().Contain("outside the disk's");
+        IMediaVolume damaged = Single(image, "ssd", "SSD");
+        damaged.List()[0].Problem.Should().Contain("outside the disk's");
+        damaged.Space?.Free.Should().Be(398);
+
+        // An entry that runs past the end has the sectors up to it.
+        (image[256 + 8 + 5], image[256 + 8 + 6], image[256 + 8 + 7]) = (0x14, 0x01, 390 - 256);
+        Single(image, "ssd", "SSD").Space?.Free.Should().Be(388);
+
+        // A title may start as another format does.
+        "IMD"u8.CopyTo(image);
+        Single(image, "ssd", "SSD").Name.Should().StartWith("IMD");
     }
 
     /// <summary>
@@ -384,6 +426,31 @@ public class MediaVolumeTests
         MediaFile file = reading.Volumes[^1].List().Should().ContainSingle().Subject;
         (file.Name, file.Length, file.Sectors).Should().Be(("NOTE  .DO", 2000, 2));
         reading.Volumes[^1].Export("NOTE  .DO").Name.Should().Be("NOTE.DO");
+    }
+
+    /// <summary>
+    ///  Two Portable Disk Drive files of one name each read their own sectors, and only the padding before an extension
+    ///  leaves a copy's name.
+    /// </summary>
+    [TestMethod]
+    public void PortableDiskDriveNamesKeepTheirSpaces()
+    {
+        TpddDisk disk = TpddDisk.Create(TpddModel.Tpdd1);
+        TpddDirectory directory = new(disk);
+        directory.Format().Should().Be(TpddError.None);
+        foreach ((string name, byte[] contents) in new (string, byte[])[] { ("MY A  .DO", [1]), ("MY B  .DO", [2, 3]) })
+        {
+            directory.Create(0, TpddNames.FromText(name), (byte)'F').Should().Be(TpddError.None);
+            directory.Append(contents).Should().Be(TpddError.None);
+            directory.EndWrite();
+        }
+
+        disk.WriteData(0, 31, disk.Data(0)[..24].ToArray());
+        IMediaVolume volume = MediaRecognizer.Read(disk.Snapshot().Image.ToArray(), extension: null)[0].Volumes[0];
+        volume.List().Select(file => file.Path).Should().Equal("MY A  .DO", "MY A  .DO#2");
+        volume.Read("MY A  .DO").Should().Equal(1);
+        volume.Read("MY A  .DO#2").Should().Equal(2, 3);
+        volume.Export("MY A  .DO").Name.Should().Be("MY A.DO");
     }
 
     /// <summary>

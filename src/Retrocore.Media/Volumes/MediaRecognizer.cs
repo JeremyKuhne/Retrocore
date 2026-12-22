@@ -16,8 +16,9 @@ namespace Retrocore.Media.Volumes;
 /// <remarks>
 ///  <para>
 ///   The contents decide first: a format's signature, then the size of an image that has none together with a directory
-///   that reads as its file system's. The extension only orders readings that all fit, such as a 140K image that has a
-///   directory in both sector orders, and lets an Acorn image say how many sides it has, which nothing in it does.
+///   that reads as its file system's. The extension orders readings that all fit, such as a 140K image that has a
+///   directory in both sector orders. Only an Acorn image needs it: <c>.dsd</c> says that it has two sides, which
+///   nothing in it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size.
 ///  </para>
 ///  <para>
 ///   Tapes are recognized by their formats, but their files are not listed yet.
@@ -54,9 +55,9 @@ public static class MediaRecognizer
         {
             readings.Add(new("D13", [AppleVolumes.Dos(image, 13)], []));
         }
-        else if (BlockVolume(image) is { } blocks)
+        else if (ProDosVolume.IsVolume(image))
         {
-            readings.Add(new("ProDOS blocks", [blocks], []));
+            readings.Add(BlockReading(image, "ProDOS blocks"));
         }
 
         if (D64Format.IsD64(image) && CommodoreVolumes.Read(image) is { } commodore)
@@ -118,16 +119,22 @@ public static class MediaRecognizer
                 return Or("2MG", AppleSectors(data, [proDosOrder], [], _ => "2MG"));
             }
 
-            return Or("2MG", BlockVolume(data) is { } volume ? [new("2MG", [volume], [])] : []);
+            return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG")] : []);
         }
 
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {
-            return Or("DiskCopy 4.2", BlockVolume(copy.Data.ToArray()) is { } volume ? [new("DiskCopy 4.2", [volume], [])] : []);
+            byte[] data = copy.Data.ToArray();
+            return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2")] : []);
         }
 
-        if (ImdFormat.IsImd(image)) { return Floppy(() => ImdFormat.Read(image), "IMD"); }
-        if (TelediskFormat.IsTeledisk(image)) { return Floppy(() => TelediskFormat.Read(image), "TD0"); }
+        // These two start as an Acorn disk's title could, so one is its format only when it reads.
+        if (ImdFormat.IsImd(image) && Attempt(() => ImdFormat.Read(image)) is { } imd) { return Floppy(imd, "IMD"); }
+        if (TelediskFormat.IsTeledisk(image) && Attempt(() => TelediskFormat.Read(image)) is { } teledisk)
+        {
+            return Floppy(teledisk, "TD0");
+        }
+
         if (G64Format.IsG64(image))
         {
             (byte[] Image, IReadOnlyList<string> Unreadable)? sectors = Attempt<(byte[], IReadOnlyList<string>)?>(() => D64Format.Write(G64Format.Read(image)));
@@ -148,10 +155,10 @@ public static class MediaRecognizer
     private static List<MediaReading> Or(string format, List<MediaReading> readings, IReadOnlyList<string>? notes = null) =>
         readings.Count != 0 ? readings : [new(format, [], notes ?? [])];
 
-    private static List<MediaReading> Floppy(Func<FloppyDisk> read, string format)
+    private static List<MediaReading> Floppy(FloppyDisk disk, string format)
     {
         List<MediaReading> readings = [];
-        if (Attempt(read) is { } disk) { AddFloppy(readings, disk, format); }
+        AddFloppy(readings, disk, format);
         return Or(format, readings);
     }
 
@@ -167,24 +174,27 @@ public static class MediaRecognizer
     {
         bool? dos = Best(orders, order => DiskIIImage.DosScore(image, order));
         bool? proDos = Best(orders, order => DiskIIImage.ProDosScore(image, order));
-        bool? pascal = Best(orders, order => DiskIIImage.PascalScore(image, order));
+        bool? pascal = image.Length == DiskBlocks.DiskSize ? Best(orders, order => DiskIIImage.PascalScore(image, order)) : null;
         List<MediaReading> readings = [];
         foreach (bool order in orders)
         {
             List<IMediaVolume> volumes = [];
+            List<string> found = [.. notes];
             byte[] sectors = order ? DosDisk.FromProDosOrder(image) : image;
             if (dos == order) { volumes.Add(AppleVolumes.Dos(sectors, 16)); }
-            if (proDos == order && Attempt(() => ProDosVolume.Read(Blocks(image, order))) is { } blocks)
+            if (proDos == order)
             {
-                volumes.Add(blocks);
+                MediaReading blocks = BlockReading(Blocks(image, order), "");
+                volumes.AddRange(blocks.Volumes);
+                found.AddRange(blocks.Notes);
             }
 
-            if (pascal == order && Attempt(() => PascalVolume.Read(image[..DiskBlocks.DiskSize], order)) is { } disk)
+            if (pascal == order && Attempt(() => PascalVolume.Read(image, order)) is { } disk)
             {
                 volumes.Add(AppleVolumes.Pascal(disk));
             }
 
-            if (volumes.Count != 0) { readings.Add(new(format(order), volumes, notes)); }
+            if (volumes.Count != 0 || found.Count != notes.Count) { readings.Add(new(format(order), volumes, found)); }
         }
 
         return readings;
@@ -222,7 +232,18 @@ public static class MediaRecognizer
         return blocks;
     }
 
-    private static ProDosVolume? BlockVolume(byte[] blocks) => ProDosVolume.IsVolume(blocks) ? Attempt(() => ProDosVolume.Read(blocks)) : null;
+    // Blocks with a ProDOS volume directory: its volume, or a note of why that does not open.
+    private static MediaReading BlockReading(byte[] blocks, string format)
+    {
+        try
+        {
+            return new(format, [ProDosVolume.Read(blocks)], []);
+        }
+        catch (InvalidDataException exception)
+        {
+            return new(format, [], [$"The ProDOS volume does not open: {exception.Message}"]);
+        }
+    }
 
     // Whether a 13-sector disk's track 17, sector 0 is a VTOC: its catalog's place, 122 pairs a list, and the disk's shape.
     private static bool IsThirteenSectorVtoc(byte[] image)

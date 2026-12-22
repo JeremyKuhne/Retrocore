@@ -200,7 +200,7 @@ public static class DosDisk
         byte[] disk = sectorsPerTrack == 16 && proDosOrder ? FromProDosOrder(image) : image.ToArray();
         IReadOnlyList<DosCatalogEntry> catalog = Catalog(disk, sectorsPerTrack, out string? problem);
         if (problem is not null) { throw new InvalidDataException(problem); }
-        return [.. catalog.Select(entry => ReadFile(disk, sectorsPerTrack, entry))];
+        return [.. catalog.Select(entry => ReadFile(disk, sectorsPerTrack, entry, holes: false))];
     }
 
     /// <summary>
@@ -262,13 +262,17 @@ public static class DosDisk
     /// <param name="disk">The disk's sectors, in DOS's order.</param>
     /// <param name="sectorsPerTrack">16 or 13.</param>
     /// <param name="entry">The file's catalog entry.</param>
+    /// <param name="holes">
+    ///  Whether a text file's sectors that were never written read as zeros, which keeps a random-access file's records
+    ///  in place. If not, only the sectors a list names before its first such place are read.
+    /// </param>
     /// <returns>The file.</returns>
     /// <exception cref="InvalidDataException">The lists loop, or name a sector that is not on the disk.</exception>
-    internal static DosFile ReadFile(byte[] disk, int sectorsPerTrack, DosCatalogEntry entry)
+    internal static DosFile ReadFile(byte[] disk, int sectorsPerTrack, DosCatalogEntry entry, bool holes)
     {
         List<byte> data = [];
         HashSet<int> seen = [];
-        int holes = 0;
+        int empty = 0;
         (int track, int sector) = (entry.Track, entry.Sector);
         while (track != 0)
         {
@@ -284,15 +288,14 @@ public static class DosDisk
                 int dataSector = list[13 + (pair * 2)];
                 if (dataTrack == 0 && dataSector == 0)
                 {
-                    // A random-access text file has no sector where nothing was written: its later records stay in
-                    // place when that sector reads as zeros. Any other file's sectors end here.
-                    if (entry.Type != DosFileType.Text) { break; }
-                    holes++;
+                    // Only a random-access text file goes on after a sector it does not have.
+                    if (!holes || entry.Type != DosFileType.Text) { break; }
+                    empty++;
                     continue;
                 }
 
                 ReadOnlySpan<byte> contents = Sector(disk, sectorsPerTrack, dataTrack, dataSector);
-                for (; holes > 0; holes--) { data.AddRange(new byte[SectorSize]); }
+                for (; empty > 0; empty--) { data.AddRange(new byte[SectorSize]); }
                 data.AddRange(contents);
             }
 

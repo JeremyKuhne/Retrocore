@@ -74,7 +74,7 @@ internal static class Trs80Volumes
                     file.Extension,
                     file.Length,
                     Locked: (file.Attributes & 0x07) >= 5,
-                    Sectors: file.Sectors,
+                    Sectors: (file.Sectors + layout.SectorsPerGranule - 1) / layout.SectorsPerGranule,
                     Hidden: (file.Attributes & 0x48) != 0,
                     Problem: problem),
                 contents,

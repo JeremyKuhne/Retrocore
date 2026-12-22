@@ -68,16 +68,10 @@ internal sealed class FlatVolume : IMediaVolume
     }
 
     /// <inheritdoc/>
-    public byte[] Read(string path) => Find(path).Contents;
+    public byte[] Read(string path) => Export(path).Contents;
 
     /// <inheritdoc/>
     public HostFile Export(string path)
-    {
-        (byte[] contents, string name, string? inf) = Find(path);
-        return new(HostFile.SafeName(name), contents, inf);
-    }
-
-    private (byte[] Contents, string HostName, string? Inf) Find(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
         int index = _files.FindIndex(file => file.File.Path == path);
@@ -86,6 +80,6 @@ internal sealed class FlatVolume : IMediaVolume
         (MediaFile file, byte[]? contents, string hostName, string? inf) = _files[index];
         return contents is null
             ? throw new InvalidDataException($"'{file.Path}' does not read. {file.Problem}")
-            : ((byte[])contents.Clone(), hostName, inf);
+            : new(HostFile.SafeName(hostName), (byte[])contents.Clone(), inf, file.Problem);
     }
 }

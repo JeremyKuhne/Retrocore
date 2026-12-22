@@ -7,9 +7,9 @@ namespace Retrocore.Media.Volumes;
 /// <summary>
 ///  One way an image reads: its format and the volumes it holds that way.
 /// </summary>
-/// <param name="Format">The image's format, such as <c>WOZ</c> or <c>DSK, DOS order</c>.</param>
+/// <param name="Format">The image's format, such as <c>WOZ</c> or <c>DOS order</c>.</param>
 /// <param name="Volumes">
-///  The volumes, none when the image's file system is not one Retrocore reads. A two-sided Acorn disk has one a side,
+///  The volumes, none when the image's file system is not one Retrocore reads. A two-sided Acorn disk has one for each side,
 ///  and a disk made to hold two file systems has both.
 /// </param>
 /// <param name="Notes">What of the image did not read, such as a sector with a bad checksum.</param>

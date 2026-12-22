@@ -88,6 +88,34 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  <c>get --all</c> stops at a ProDOS directory that leads back to itself, copies each file of one name, and warns
+    ///  of a file that reads though its length is wrong.
+    /// </summary>
+    [TestMethod]
+    public void CopiesWhatADamagedDiskHas()
+    {
+        byte[] image = MediaExplorerFixtures.ProDos(280);
+        Span<byte> root = MediaExplorerFixtures.Block(image, 2);
+        int directory = root[4 + 0x27 + 0x11] | (root[4 + 0x27 + 0x12] << 8);
+        Span<byte> block = MediaExplorerFixtures.Block(image, directory);
+        MediaExplorerFixtures.Entry(block.Slice(4 + (2 * 0x27), 0x27), "LOOP", 13, directory, 1, 512, 15, 0, 0xE3);
+        "NEW"u8.CopyTo(image.AsSpan(20 * 512));
+        MediaExplorerFixtures.Entry(root.Slice(4 + (3 * 0x27), 0x27), "OLD", 1, 20, 1, 3, 6, 0x2000, 0xE3);
+        string folder = Folder("loop");
+        Run(1, "get", Write("loop.po", image), "--all", folder).Should().Contain("DIR/LOOP: 'LOOP' leads back").And.Contain("Copied 3 files");
+        File.ReadAllText(Path.Join(folder, "OLD#062000")).Should().Be("OLD");
+        File.ReadAllText(Path.Join(folder, "OLD#062000 (2)")).Should().Be("NEW");
+
+        image = MediaVolumeTests.Dos();
+        int entry = (((17 * 16) + 15) * 256) + 11;
+        int list = ((image[entry] * 16) + image[entry + 1]) * 256;
+        image[(((image[list + 12] * 16) + image[list + 13]) * 256) + 3] = 5;
+        folder = Folder("length");
+        Run(0, "get", Write("length.dsk", image), "--all", folder).Should().Contain("MAZE: copied, but something is wrong");
+        Run(0, "get", Write("length.dsk", image), "MAZE", folder, "--overwrite").Should().Contain("Its length does not fit");
+    }
+
+    /// <summary>
     ///  Arguments it does not take show the usage.
     /// </summary>
     /// <param name="args">The arguments.</param>

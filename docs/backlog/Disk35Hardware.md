@@ -151,8 +151,9 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 
 ## Open questions
 
-- A disk is formatted only as the kind its image is. A format as another kind writes its tracks, which stay until the
-  disk is taken out, but the image keeps its size and its blocks.
+- An image keeps its size whatever kind it is formatted as. A format in the other encoding, GCR or MFM, writes tracks
+  that stay until the disk is taken out, and the image keeps its blocks. An 800K disk formatted as 400K has the blocks
+  of its first side cleared, and a 400K one cannot be formatted as 800K.
 - Settled: on Apple's card, `ReadWriteTagged` ($DE50) sends READ ($08) down its write path, since it reads only for
   command 1, and its dead read path copies from $0E00 though the sector was read into $0C00. The owner settled it as a
   firmware bug that the compatible card does not reproduce (docs/conversions/Disk35.md, Q1); running the code would

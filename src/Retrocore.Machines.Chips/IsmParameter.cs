@@ -16,7 +16,7 @@ internal enum IsmParameter
     Minimum,
 
     /// <summary>
-    ///  How far each half clock of error counts.
+    ///  How much each clock counts, in 256ths, as the sync field's cells are measured for the correction.
     /// </summary>
     Multiplier,
 

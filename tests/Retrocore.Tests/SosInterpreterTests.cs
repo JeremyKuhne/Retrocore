@@ -231,7 +231,7 @@ public sealed class SosInterpreterTests
     }
 
     /// <summary>
-    ///  Both shipped SOS console releases accept at IRQ ring commit and return the input to a real SOS READ caller.
+    ///  The SOS console's 1.30 and 1.31 accept at IRQ ring commit and return the input to a real SOS READ caller.
     /// </summary>
     /// <param name="version">The driver's release, or 0 for the source's default.</param>
     /// <param name="profile">The expected verified input profile.</param>

@@ -45,7 +45,8 @@
 ;;   the cursor stays on the screen while they copy (<SCRNDUMP>).
 ;; - Control 6 and 8 change the events with interrupts on, and so does <VERIFY> the video switches. Close doesn't
 ;;   wait for a download.
-;; - In 40 columns a shift right of two or more columns goes wrong: it takes the color for the column (<SHIFT1>).
+;; - In 40 columns a shift right of two or more columns, but less than the viewport's width, goes wrong: it takes the
+;;   color for the column (<SHIFT1>).
 ;;
 ;; Labels follow Apple's listing, "Apple /// Console Driver 1.31 Source Code Listing"; the comments are our own.
 ;;

@@ -91,7 +91,8 @@ for the System Configuration Program. The System Utilities disk's, by D A DataSy
 its blocks on the card. The debugger tells the two apart by their code, as it does the printer drivers.
 
 Each source with more than one release says what the older ones do differently. In 40 columns the console 1.12 can
-hang on a shift of the viewport to the right by two or more columns: it takes the color for the column.
+hang on a shift of the viewport to the right by two or more columns, but less than its width: it takes the color for
+the column.
 
 The parallel printer driver's listing is of 1.31; the disks have 1.30. Its option to drop a line feed after a carriage
 return compares each byte with a zero-page location instead of with 13, so it can drop the wrong ones, or none; 1.31 fixes that.

@@ -42,10 +42,10 @@
 ;; - It has no comment record, and its copyright says 1981 (<DCB>).
 ;; - Open clears the states that stop output, <NO_OUTPUT>, <CHAR_OUT> and <IN_PROG1>, and a reset clears only the first
 ;;   of them, but resets the ACIA by writing its status register (<CNTL00>).
-;; - Close waits for the output buffer alone and sets the port up again before it turns it off (<RS_CLOSE>).
+;; - Close waits for the output buffer but not for a delay, then resets the port before it turns it off (<RS_CLOSE>).
 ;; - When the last character waiting is a carriage return, line feed or form feed, the interrupt handler turns the
-;;   transmit interrupt off with it, so its delay isn't counted until there is more to send. With the hardware
-;;   handshake, DSR or DCD false turns it off even during a delay (<RS_OUT>).
+;;   transmit interrupt off with it, so its delay isn't counted until a character comes in or there is more to send.
+;;   With the hardware handshake, DSR or DCD false turns it off even during a delay (<RS_OUT>).
 ;; - Status code 1 leaves interrupts on while it copies and clears the latched conditions (<STAT01>), close sets the
 ;;   ACIA's command with them on, and <RS_READ> and <CNTL03> change the machine's speed and mask interrupts in another
 ;;   order.

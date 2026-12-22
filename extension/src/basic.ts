@@ -9,7 +9,7 @@
 
 import { basename } from "node:path";
 import * as vscode from "vscode";
-import { type BasicDisk, type DiskPlace, diskExtensions, diskPrograms, diskTargets, savesToDisk } from "./basicDisk";
+import { type BasicDisk, type DiskPlace, diskExtensions, diskPrograms, diskTargets, isDiskImage, savesToDisk } from "./basicDisk";
 
 export const basicScheme = "retrocore-basic";
 const machineScheme = "retrocore-basic-machine";
@@ -391,6 +391,8 @@ export function registerBasic(context: vscode.ExtensionContext): BasicPrograms {
                     if (programs.length === 0) throw new Error(`${basename(path)} has no programs in the machine's BASIC.`);
                     place = (await vscode.window.showQuickPick(programs, { title: `Import a program from ${basename(path)}` }))?.place;
                     if (place === undefined) return undefined;
+                } else if (isDiskImage(path)) {
+                    throw new Error(`${basename(path)} has no file system that Retrocore reads.`);
                 }
             }
             const result = await session.customRequest("retro/basic/import", { path, ...place }) as BasicWrite;
@@ -475,6 +477,6 @@ async function chooseDiskFile(session: vscode.DebugSession): Promise<{ path: str
         title: `Export onto ${basename(path)}`,
         prompt: "The new file's name",
         validateInput: name => name.trim() === "" ? "Give the file a name." : undefined
-    }))?.trim();
+    }))?.trim().toUpperCase();
     return file === undefined ? undefined : { path, place: { ...target, file } };
 }

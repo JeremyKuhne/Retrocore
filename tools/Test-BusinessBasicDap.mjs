@@ -191,9 +191,9 @@ try {
 
         // Export writes it as a file on a disk image, which the image then lists, and Import reads it back.
         copyFileSync(disk, image);
-        const exported = await request("retro/basic/export", { path: image, volume: 1, file: "new.program" });
-        assert.equal(exported.file, "NEW.PROGRAM");
-        await assert.rejects(request("retro/basic/export", { path: image, file: "NEW.PROGRAM" }), /NEW\.PROGRAM/);
+        await request("retro/basic/export", { path: image, volume: 1, file: "new.program" });
+        await assert.rejects(request("retro/basic/import", { path: image }), /disk image/);
+        await assert.rejects(request("retro/basic/export", { path: image, file: "NEW.PROGRAM" }), /already has NEW\.PROGRAM/);
         const volume = (await request("retro/basic/disk", { path: image })).volumes[0];
         assert.deepEqual([volume.fileSystem, volume.writable], ["SOS", true]);
         assert.ok(volume.files.some(item => item.path === "NEW.PROGRAM"));
@@ -221,8 +221,8 @@ try {
     await request("disconnect");
     console.log("Business BASIC DAP passed: a typed program read back from banked memory, a breakpoint in a GOSUB with "
         + "its caller below, variables, loops, expressions and a condition, stepping out and over, Set Next Statement, the "
-        + "program scope, stops at an error, STOP and CONTROL-C, a program written into memory, and a basic launch of a "
-        + "workspace file with a label.");
+        + "program scope, stops at an error, STOP and CONTROL-C, a program written into memory, a basic launch of a "
+        + "workspace file with a label, and a program exported to a disk image and imported from it.");
 } catch (error) {
     fail(error);
 } finally {

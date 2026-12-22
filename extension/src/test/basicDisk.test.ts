@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { type BasicVolume, diskPrograms, diskTargets } from "../basicDisk";
+import { type BasicVolume, diskPrograms, diskTargets, isDiskImage } from "../basicDisk";
 
 const volumes: BasicVolume[] = [
     { number: 1, fileSystem: "SOS", name: "BASIC", writable: true, files: [{ path: "HELLO", locked: true }, { path: "WORK/MENU", locked: false }] },
@@ -24,4 +24,11 @@ test("Export offers a new file and the unlocked programs, where the disk takes t
         { label: "New file…", description: "SOS BASIC", place: { volume: 1 } },
         { label: "Replace WORK/MENU", description: "SOS BASIC", place: { volume: 1, file: "WORK/MENU" } }
     ]);
+});
+
+test("A disk image is told from a program by its extension", () => {
+    assert.ok(isDiskImage("/disks/WORK.DSK"));
+    assert.ok(isDiskImage("C:\\disks\\work.woz"));
+    assert.ok(!isDiskImage("/work/PROGRAM#fc0801"));
+    assert.ok(!isDiskImage("/work/program.bin"));
 });

@@ -15,9 +15,9 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A program reads from any disk whose files <see cref="FilePreview"/> knows as this BASIC's. It is written, as
-///   <c>SAVE</c> does, to DOS 3.3, DOS 3.2, ProDOS and SOS disks, for AppleSoft, Integer BASIC and Business BASIC. The
-///   volumes are numbered as <see cref="MediaCommand"/> numbers them.
+///   A program reads from any disk whose files <see cref="FilePreview"/> knows as this BASIC's. AppleSoft and Integer
+///   BASIC programs are written to DOS 3.3, DOS 3.2 and ProDOS disks, and Business BASIC's to SOS and ProDOS disks, with
+///   the type and address <c>SAVE</c> gives. The volumes are numbered as <see cref="MediaCommand"/> numbers them.
 ///  </para>
 /// </remarks>
 internal static class BasicDiskFiles
@@ -29,6 +29,13 @@ internal static class BasicDiskFiles
 
     // Where AppleSoft's programs start, which ProDOS keeps with a program.
     private const int AppleSoftStart = 0x0801;
+
+    /// <summary>
+    ///  Tells whether a file is the image of a disk that Retrocore reads.
+    /// </summary>
+    /// <param name="path">The file's path.</param>
+    /// <returns><see langword="true"/> when a volume reads.</returns>
+    internal static bool IsDisk(string path) => MediaCommand.Read(path).Any(reading => reading.Volumes.Count != 0);
 
     /// <summary>
     ///  Lists the volumes of an image with the programs of a BASIC on each.
@@ -76,8 +83,11 @@ internal static class BasicDiskFiles
         IMediaVolume volume = MediaCommand.Open(image, number).Volume;
         MediaFile file = MediaCommand.Find(volume, path);
         BasicProgram? program = file.IsDirectory ? null : FilePreview.Program(volume.FileSystem, file, volume.Read(file.Path));
+
+        // The machine's own dialect, as one name can be several machines', such as Commodore's, which keep a program at
+        // different places.
         return program?.Dialect.Name == dialect.Name
-            ? program
+            ? new(dialect, program.Lines)
             : throw new InvalidOperationException(program is null
                 ? $"{file.Path} is not a BASIC program."
                 : $"{file.Path} is a program in {program.Dialect.DisplayName}, not {dialect.DisplayName}.");
@@ -91,14 +101,14 @@ internal static class BasicDiskFiles
     /// <param name="path">The file's path on the volume.</param>
     /// <param name="program">The program.</param>
     /// <param name="overwrite">Whether an unlocked file may be replaced.</param>
-    /// <returns>The file's path as the volume lists it, and what the save has to say, or null.</returns>
+    /// <returns>What the save has to say, or null.</returns>
     /// <exception cref="ArgumentException">The file system takes no such name.</exception>
     /// <exception cref="InvalidDataException">The image has no such volume, or the volume is damaged.</exception>
     /// <exception cref="IOException">
     ///  The volume has the file, or no room for it, or the image is locked or could not be written.
     /// </exception>
     /// <exception cref="NotSupportedException">BASIC does not save to such a disk.</exception>
-    internal static (string Path, string? Note) Write(string image, int? number, string path, BasicProgram program, bool overwrite)
+    internal static string? Write(string image, int? number, string path, BasicProgram program, bool overwrite)
     {
         using StringWriter notes = new();
         MediaCommand.Change(image, number, notes, volume =>
@@ -106,25 +116,26 @@ internal static class BasicDiskFiles
             MediaFileOptions options = Options(volume, program.Dialect)
                 ?? throw new NotSupportedException($"{program.Dialect.DisplayName} programs are not written to {volume.FileSystem} disks.");
 
-            return volume.Write(path, program.ToImage(), options, overwrite);
+            return !overwrite && MediaCommand.Seek(volume, path) is { } there
+                ? throw new IOException($"The disk already has {there.Path}.")
+                : volume.Write(path, program.ToImage(), options, overwrite);
         });
 
-        // The name is the disk's, whatever the case given.
-        path = MediaCommand.Find(MediaCommand.Open(image, number).Volume, path).Path;
         string note = notes.ToString().Trim();
-        return (path, note.Length == 0 ? null : note);
+        return note.Length == 0 ? null : note;
     }
 
     // What SAVE says of a program's file on a volume, or null where the BASIC has no such disks.
-    private static MediaFileOptions? Options(IMediaVolume volume, BasicDialect dialect) => (volume.FileSystem, dialect) switch
-    {
-        ("DOS 3.2" or "DOS 3.3", _) when dialect == BasicDialect.AppleSoft => new("A"),
-        ("DOS 3.2" or "DOS 3.3", _) when dialect == BasicDialect.Integer => new("I"),
-        ("ProDOS", _) when dialect == BasicDialect.AppleSoft => new("BAS", AppleSoftStart),
-        ("ProDOS", _) when dialect == BasicDialect.Integer => new("INT"),
-        ("ProDOS" or "SOS", _) when dialect == BasicDialect.BusinessBasic => new(BusinessType, BusinessRecord),
-        _ => null
-    };
+    private static MediaFileOptions? Options(IMediaVolume volume, BasicDialect dialect) =>
+        (volume.FileSystem, dialect.Name) switch
+        {
+            ("DOS 3.2" or "DOS 3.3", "applesoft") => new("A"),
+            ("DOS 3.2" or "DOS 3.3", "integer") => new("I"),
+            ("ProDOS", "applesoft") => new("BAS", AppleSoftStart),
+            ("ProDOS", "integer") => new("INT"),
+            ("ProDOS" or "SOS", "business") => new(BusinessType, BusinessRecord),
+            _ => null
+        };
 
     private static IEnumerable<MediaFile> Programs(IMediaVolume volume, BasicDialect dialect, string directory)
     {

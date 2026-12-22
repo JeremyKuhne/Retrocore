@@ -151,7 +151,18 @@ internal sealed partial class DebugSession
             ? Level1Dialect.IsImage(bytes)
             : bytes.AsSpan().IndexOf((byte)0) >= 0;
 
-        if (image) { return StoreBasic(BasicProgram.FromImage(dialect, bytes), []); }
+        if (image)
+        {
+            // A disk's own first bytes can read as a program, often an empty one, which would replace the one in memory.
+            // Only Business BASIC's programs can be larger than 64K.
+            if ((bytes.Length > 0x10000 && dialect is not BusinessBasicDialect) || BasicDiskFiles.IsDisk(path))
+            {
+                throw new InvalidDataException($"{Path.GetFileName(path)} is a disk image or other large file, not a BASIC program.");
+            }
+
+            return StoreBasic(BasicProgram.FromImage(dialect, bytes), []);
+        }
+
         return WriteBasic(File.ReadAllText(path));
     }
 
@@ -197,12 +208,12 @@ internal sealed partial class DebugSession
     private JsonObject ExportBasicToDisk(string image, int? volume, string file, bool overwrite)
     {
         BasicProgram program = BasicProgram.Read(Basic, Interpreter.Memory);
-        (string path, string? note) = BasicDiskFiles.Write(image, volume, file, program, overwrite);
+        string? note = BasicDiskFiles.Write(image, volume, file, program, overwrite);
         return new JsonObject
         {
             ["path"] = image,
             ["format"] = "disk",
-            ["file"] = path,
+            ["file"] = file,
             ["lines"] = program.Lines.Count,
             ["note"] = note
         };

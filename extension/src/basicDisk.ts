@@ -2,10 +2,17 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+import { extname } from "node:path";
+
 // The choices Import and Export offer for a BASIC program that is a file on a disk image.
 
 /** The extensions of the disk images that hold BASIC programs. */
-export const diskExtensions = ["dsk", "do", "po", "d13", "2mg", "woz", "hdv", "image", "dc", "dmk", "jv1", "jv3", "imd", "ssd", "dsd", "d64", "d71", "d81"];
+export const diskExtensions = ["dsk", "do", "po", "d13", "2mg", "woz", "hdv", "image", "img", "dc42", "dmk", "jvc", "jv1", "jv3", "imd", "td0", "a2r", "ssd", "dsd", "d64", "g64", "pdd1", "pdd2"];
+
+/** Whether a file's extension is a disk image's. Import never takes one from its dialog as a program itself. */
+export function isDiskImage(path: string): boolean {
+    return diskExtensions.includes(extname(path).slice(1).toLowerCase());
+}
 
 /** The dialects whose programs Export writes to disk images. */
 export const savesToDisk: ReadonlySet<string> = new Set(["applesoft", "integer", "business"]);

@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Retrocore.Basic;
 using Retrocore.Debug;
 using Retrocore.Media;
+using Retrocore.Media.Commodore;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
@@ -34,6 +35,7 @@ public class BasicDiskFilesTests
     /// <param name="address">Its address or auxiliary type, or -1 for none.</param>
     [TestMethod]
     [DataRow("DOS 3.3", "applesoft", "A", -1)]
+    [DataRow("DOS 3.3", "applesoft original", "A", -1)]
     [DataRow("DOS 3.3", "integer", "I", -1)]
     [DataRow("ProDOS", "applesoft", "BAS", 0x0801)]
     [DataRow("ProDOS", "integer", "INT", 0)]
@@ -45,7 +47,7 @@ public class BasicDiskFilesTests
         string disk = Disk(fileSystem);
         BasicProgram program = Program("10 PRINT \"ONE\"\n20 GOTO 10\n", basic);
 
-        BasicDiskFiles.Write(disk, number: null, "MENU", program, overwrite: false).Path.Should().Be("MENU");
+        BasicDiskFiles.Write(disk, number: null, "MENU", program, overwrite: false).Should().BeNull();
         IMediaVolume volume = MediaCommand.Open(disk, number: null).Volume;
         MediaFile file = volume.List().Single(file => file.Name == "MENU");
         file.Type.Should().Be(type);
@@ -56,8 +58,9 @@ public class BasicDiskFilesTests
 
         BasicProgram second = Program("10 END\n", basic);
         Action again = () => BasicDiskFiles.Write(disk, number: null, "MENU", second, overwrite: false);
-        again.Should().Throw<IOException>();
-        BasicDiskFiles.Write(disk, number: null, "menu", second, overwrite: true).Path.Should().Be("MENU");
+        again.Should().Throw<IOException>().WithMessage("The disk already has MENU.");
+        BasicDiskFiles.Write(disk, number: null, "menu", second, overwrite: true).Should().BeNull();
+        Listed(disk, basic).Should().Equal("MENU");
         BasicDiskFiles.Read(disk, number: null, "MENU", basic).ToText().Should().Be(second.ToText());
     }
 
@@ -86,6 +89,22 @@ public class BasicDiskFilesTests
     }
 
     /// <summary>
+    ///  A PET's program on a Commodore disk becomes the machine's own BASIC's, which has its program elsewhere.
+    /// </summary>
+    [TestMethod]
+    public void AProgramBecomesTheMachinesOwn()
+    {
+        CbmDosDisk disk = CbmDosDisk.Format("DISK", "01");
+        disk.AddProgram("MENU", [0x01, 0x04, .. Program("10 END\n", BasicDialect.PetBasic4).ToImage()]);
+        string path = Path.Join(_folder, "disk.d64");
+        File.WriteAllBytes(path, disk.ToD64());
+        Listed(path, BasicDialect.C64Basic).Should().Equal("MENU");
+        BasicProgram program = BasicDiskFiles.Read(path, number: null, "MENU", BasicDialect.C64Basic);
+        program.Dialect.Should().BeSameAs(BasicDialect.C64Basic);
+        program.ToText().Should().Be("10 END\n");
+    }
+
+    /// <summary>
     ///  A file that is no disk image has no volumes.
     /// </summary>
     [TestMethod]
@@ -107,6 +126,7 @@ public class BasicDiskFilesTests
     private static BasicDialect Dialect(string name) => name switch
     {
         "applesoft" => BasicDialect.AppleSoft,
+        "applesoft original" => BasicDialect.AppleSoftOriginal,
         "integer" => BasicDialect.Integer,
         _ => BasicDialect.BusinessBasic
     };

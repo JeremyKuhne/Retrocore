@@ -1841,10 +1841,10 @@ BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, and SmartBASIC on the A
   a machine-code program that starts itself does, is refused. An exported AppleSoft program is named in CiderPress2's form, such as
   `PROGRAM#fc0801`. Both also take a file on a disk image: **Import** lists the
   programs in the machine's BASIC on any disk image that `retrocore media view` can
-  list them from, and **Export** writes AppleSoft, Integer BASIC and Business BASIC
-  programs to DOS 3.3, DOS 3.2, ProDOS and SOS images, as SAVE does. The image file
-  changes at once, and the one it replaces is kept as its backup; a disk that is in a
-  drive keeps what the machine has until you load it again.
+  list them from, and **Export** writes AppleSoft and Integer BASIC programs to DOS
+  3.3, DOS 3.2 and ProDOS images, and Business BASIC's to SOS and ProDOS images. The
+  image file changes at once, and the one it replaces is kept as its backup; a disk
+  that is in a drive keeps what the machine has until you load it again.
 
 When the session ends, an editor with no unsaved edits closes. One with edits
 becomes an unsaved copy, and a message offers **Save As…**, so nothing typed is lost.

@@ -211,6 +211,9 @@ public sealed partial class DesktopStartMediaTests
         Started("atari800", StartKind.Executable, "/games/game.xex")
             .Should().Be("executable=/games/game.xex");
 
+        Started("atari130xe", StartKind.Executable, "/games/game.xex")
+            .Should().Be("executable=/games/game.xex");
+
         // An extension in capitals is the same format: GAME.CRT is a .crt.
         JsonObject named = MachineCatalog.Configuration(Machine("c64"), StartKind.Cartridge, "/carts/GAME.CRT");
         Text(named, "name").Should().Be("Commodore 64: GAME.CRT");
@@ -310,6 +313,16 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("Atari 800", atari, basic, value: "c").Should().Be("Atari 800 starts with a cartridge in BASIC's slot, so BASIC stays out.");
         MachineCatalog.Refusal("Atari 800", atari, basic, value: "none").Should().BeNull();
         MachineCatalog.Refusal("Atari 800", MachineCatalog.Configuration(Machine("atari800")), basic, value: "c").Should().BeNull();
+
+        JsonObject xe = MachineCatalog.Configuration(Machine("atari65xe"), StartKind.Executable, "/games/game.xex");
+        MachineChoice builtIn = Machine("atari65xe").Choices.Single(choice => choice.Option == "basicCartridge");
+        MachineCatalog.Value(builtIn, xe).Should().Be("none", "an executable leaves the built-in BASIC off");
+        JsonObject on = MachineCatalog.WithSetting(xe, builtIn, "c");
+        ((string?)on["basicCartridge"]).Should().Be("c", "turning it on is not the executable's default");
+        MachineCatalog.WithSetting(on, builtIn, "none").ContainsKey("basicCartridge").Should().BeFalse();
+        xe = MachineCatalog.Configuration(Machine("atari65xe"), StartKind.Cartridge, "/carts/star.rom");
+        MachineCatalog.Refusal("Atari 65XE", xe, builtIn, value: "c").Should().Contain("covers the built-in BASIC");
+        MachineCatalog.Refusal("Atari 65XE", xe, builtIn, value: "none").Should().BeNull();
 
         // The 64's cartridge goes in the expansion port, beside BASIC, so its settings are its own.
         JsonObject c64 = MachineCatalog.Configuration(Machine("c64"), StartKind.Cartridge, "/carts/game.crt");

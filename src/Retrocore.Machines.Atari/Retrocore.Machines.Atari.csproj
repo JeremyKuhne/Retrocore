@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Atari 400 and 800: ANTIC, GTIA, POKEY, the PIA, the keyboard and the cartridge slots. The 810 shares the
+  <!-- Atari 400, 800, XL and XE: ANTIC, GTIA, POKEY, the PIA, the keyboard and the cartridge slots. The 810 shares the
        TRS-80's FD1771, as the Color Computer shares it for its WD1793. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>

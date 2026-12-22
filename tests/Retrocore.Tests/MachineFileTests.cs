@@ -335,6 +335,7 @@ public sealed partial class MachineFileTests
     [DataRow("colecovision", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "colecovision", "stopOnEntry": false, "cartridge": "a.col" }""")]
     [DataRow("adam", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "adam", "stopOnEntry": false, "cartridge": "a.col" }""")]
     [DataRow("atari400", """{ "kind": "executable", "path": "a.xex" }""", """{ "machine": "atari800", "model": "atari400", "stopOnEntry": false, "executable": "a.xex" }""")]
+    [DataRow("atari800xl", """{ "kind": "executable", "path": "a.xex" }""", """{ "machine": "atari800", "model": "atari800xl", "stopOnEntry": false, "executable": "a.xex" }""")]
     [DataRow("apple1", """{ "kind": "source", "path": "a.asm" }""", """{ "machine": "apple1", "stopOnEntry": true, "source": "a.asm" }""")]
     [DataRow("altair", """{ "kind": "program", "path": "a.com" }""", """{ "machine": "altair", "stopOnEntry": true, "program": "a.com" }""")]
     [DataRow("altair", """{ "kind": "basic", "path": "a.bas", "basicDisk": "basic.dsk" }""", """{ "machine": "altair", "stopOnEntry": true, "basic": "a.bas", "disks": ["basic.dsk"] }""")]

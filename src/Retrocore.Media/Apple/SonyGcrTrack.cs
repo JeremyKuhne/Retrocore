@@ -23,7 +23,7 @@ namespace Retrocore.Media;
 ///   A track is as long as the drive makes a revolution, which the caller gives. Each sector starts with 20 self-sync
 ///   bytes, where MAME's start with 384 bits of sync (32 self-sync bytes and eight bytes of 1s), so that a sector fits
 ///   the Lisa's shorter tracks (<c>LisaSonyDrive.BitCount</c>); the rest of the track is self-sync before the first
-///   sector. Its sectors are interleaved 2:1, as MAME's are.
+///   sector, or shared between them all, as a formatted disk has it. Its sectors are interleaved 2:1, as MAME's are.
 ///  </para>
 /// </remarks>
 public static class SonyGcrTrack
@@ -49,8 +49,9 @@ public static class SonyGcrTrack
     /// <param name="track">The track, 0-79.</param>
     /// <param name="side">The side, 0 or 1.</param>
     /// <param name="bits">The bits in a revolution, enough for the track's sectors.</param>
+    /// <param name="spread">Whether the sectors share the spare bits, rather than the first having them all.</param>
     /// <returns>The track's bits, most significant bit of each byte first.</returns>
-    public static byte[] Build(DiskCopyImage disk, int track, int side, int bits)
+    public static byte[] Build(DiskCopyImage disk, int track, int side, int bits, bool spread = false)
     {
         ArgumentNullException.ThrowIfNull(disk);
         ArgumentOutOfRangeException.ThrowIfNegative(side);
@@ -60,7 +61,10 @@ public static class SonyGcrTrack
         byte[] data = new byte[(bits + 7) / 8];
         DiskBitWriter writer = new(data);
 
+        // Whole patterns of 48 bits, so that every sector's self-sync goes on from them.
         int gap = bits - (SectorBits * sectors);
+        int share = spread ? gap / sectors / 48 : 0;
+        gap -= share * 48 * sectors;
         int partial = gap % 48;
         if (partial >= 24)
         {
@@ -91,6 +95,7 @@ public static class SonyGcrTrack
 
         for (int slot = 0; slot < sectors; slot++)
         {
+            for (int i = 0; i < share; i++) { Write(ref writer, 48, SyncPattern); }
             WriteSector(ref writer, disk, track, side, order[slot]);
         }
 

@@ -346,18 +346,7 @@ public sealed partial class DiskIIController
             if (magnets != _magnets)
             {
                 _magnets = magnets;
-                int target = MagnetPosition[magnets];
-                if (target >= 0)
-                {
-                    DiskIIDrive drive = _drives[_selected];
-                    int direction = (target - drive.Rotor + 8) & 7;
-                    if (direction > 4) { direction -= 8; }
-                    if (direction != 4)
-                    {
-                        drive.Step(direction);
-                        drive.Rotor = target;
-                    }
-                }
+                _drives[_selected].Attract(magnets);
             }
 
             return;
@@ -387,6 +376,4 @@ public sealed partial class DiskIIController
                 break;
         }
     }
-
-    private static ReadOnlySpan<sbyte> MagnetPosition => [-1,0,2,1,4,-1,3,-1,6,7,-1,-1,5,-1,-1,-1];
 }

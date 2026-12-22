@@ -167,6 +167,11 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
     ///  Counts cycles without running them, for a machine that knows they would leave the processor and all it reaches
     ///  as they are, such as whole turns of an idle loop.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Nothing but <see cref="CycleCount"/> changes: the caller moves on whatever else keeps time with the clock.
+    ///  </para>
+    /// </remarks>
     /// <param name="cycles">The cycles.</param>
     public void SkipCycles(ulong cycles) => _state.CycleCount += cycles;
 

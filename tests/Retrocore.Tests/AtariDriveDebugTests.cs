@@ -4,6 +4,7 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
+using Retrocore.Machines.Atari;
 
 namespace Retrocore.Tests;
 
@@ -164,6 +165,20 @@ public sealed class AtariDriveDebugTests
         client.Request("configurationDone", []);
         client.Event("stopped");
         client.Request("continue", new() { ["threadId"] = 1 });
+
+        // Drive 2 has nothing to do from the start.
+        AtariDebugTarget target = client.Session.Launched as AtariDebugTarget
+            ?? throw new AssertFailedException("The Atari wasn't launched.");
+
+        AtariDiskDrive idle = target.Machine.Drives[1];
+        int asleep = 0;
+        for (int look = 0; look < 100; look++)
+        {
+            Thread.Sleep(2);
+            if (idle is Atari810 { IsAsleep: true } or Atari1050 { IsAsleep: true }) { asleep++; }
+        }
+
+        asleep.Should().BeGreaterThan(50, "with no breakpoints the drive sleeps in a session too");
         string path = Path.GetFullPath(Path.Join(AtariSdkModules.SdkDirectory(directory: null), source));
         int line = Array.IndexOf(File.ReadAllLines(path), "POLL:") + 2;
         line.Should().BeGreaterThan(1);

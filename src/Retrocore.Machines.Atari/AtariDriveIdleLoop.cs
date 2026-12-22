@@ -112,7 +112,9 @@ internal sealed class AtariDriveIdleLoop
         }
 
         // The timer changes what the firmware and the controller see when it runs out, and not after that.
-        _marked = !_riot.TimerCounting && !_fdc.IsBusy;
+        // Nor may an edge of the controller's request, which both drives wire to PA7, be still to reach the 6532.
+        bool settled = _fdc.DataRequest == ((_riot.PortAInput & 0x80) != 0);
+        _marked = settled && !_riot.TimerCounting && !_fdc.IsBusy;
         if (!_marked) { return; }
         _markedCycle = cycle;
         _markedBoundaries = boundaries;

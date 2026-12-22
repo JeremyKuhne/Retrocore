@@ -37,11 +37,16 @@ public class AtariDriveIdleTests
         Follow(stepped);
         Random random = new(seed);
         long slept = 0;
+        int starts = 0;
+        int stops = 0;
         long cycles = 0;
         bool data = true;
         bool command = false;
+        bool motor = false;
         for (int step = 0; step < 400; step++)
         {
+            if (step % 50 == 10) { SendReadCommand(); }
+            if (step % 100 == 60) { Rest(); }
             switch (random.Next(8))
             {
                 case 0:
@@ -69,23 +74,67 @@ public class AtariDriveIdleTests
                     break;
             }
 
-            // Mostly less than a turn or a few turns of the loop, sometimes long enough for a motor to stop.
+            // Mostly less than a turn or a few turns of the loop, sometimes far more.
             int length = random.Next(20) == 0 ? random.Next(1_000_000) : random.Next(random.Next(2) == 0 ? 60 : 20_000);
             Set(sleeping, data, command);
             Set(stepped, data, command);
-            for (int cycle = 0; cycle < length; cycle++)
+            Run(length);
+            if (stepped.Head.Motor != motor)
             {
-                if (IsAsleep(sleeping)) { slept++; }
-                StepCycle(sleeping);
-                StepCycle(stepped);
+                motor = !motor;
+                (starts, stops) = motor ? (starts + 1, stops) : (starts, stops + 1);
             }
 
-            cycles += length;
             IsAsleep(stepped).Should().BeFalse();
             StateOf(sleeping).Should().Be(StateOf(stepped), $"step {step}, after {cycles} cycles");
         }
 
         slept.Should().BeGreaterThan(cycles / 20, "an idle drive sleeps");
+        starts.Should().BeGreaterThan(0);
+        stops.Should().BeGreaterThan(0);
+
+        void Run(int length)
+        {
+            cycles += length;
+            for (; length != 0; length--)
+            {
+                if (IsAsleep(sleeping)) { slept++; }
+                StepCycle(sleeping);
+                StepCycle(stepped);
+            }
+        }
+
+        // The computer's command to read sector 1 of D1:, at 19,200 baud. The drive runs its motor, reads and sends.
+        void SendReadCommand()
+        {
+            int bit = (is1050 ? Atari1050.ClockHertz : Atari810.ClockHertz) / 19_200;
+            Line(level: true, 20 * bit);
+            foreach (int value in (ReadOnlySpan<int>)[0x31, 0x52, 0x01, 0x00, 0x84])
+            {
+                // A start bit, the byte from its low bit up, and a stop bit.
+                for (int bits = (value << 1) | 0x200; bits != 0; bits >>= 1) { Line((bits & 1) != 0, bit); }
+            }
+
+            Line(level: true, 10 * bit);
+            Set(sleeping, data: true, command: false);
+            Set(stepped, data: true, command: false);
+            Run(random.Next(200_000));
+        }
+
+        // Twelve seconds with nothing on the bus, long enough for the motor to stop.
+        void Rest()
+        {
+            Set(sleeping, data: true, command: false);
+            Set(stepped, data: true, command: false);
+            Run(12 * (is1050 ? Atari1050.ClockHertz : Atari810.ClockHertz));
+        }
+
+        void Line(bool level, int length)
+        {
+            Set(sleeping, level, command: true);
+            Set(stepped, level, command: true);
+            Run(length);
+        }
     }
 
     /// <summary>
@@ -108,7 +157,7 @@ public class AtariDriveIdleTests
     }
 
     /// <summary>
-    ///  A machine whose drives may sleep boots DOS and runs exactly as one whose drives may not.
+    ///  A machine whose drives may sleep boots a disk and runs exactly as one whose drives may not.
     /// </summary>
     /// <param name="kind">The drives.</param>
     [TestMethod]
@@ -135,7 +184,7 @@ public class AtariDriveIdleTests
     }
 
     /// <summary>
-    ///  Advancing a 6532's timer many clocks at once leaves it as as many single ones do, wherever it runs out.
+    ///  Advancing a 6532's timer many clocks at once leaves it where that many single ones do, wherever it runs out.
     /// </summary>
     [TestMethod]
     public void TheTimerAdvancesAsItTicks()
@@ -198,6 +247,7 @@ public class AtariDriveIdleTests
             ? (atari1050.Riot, atari1050.Fdc, atari1050.Ram.ToArray())
             : (((Atari810)drive).Riot, ((Atari810)drive).Fdc, ((Atari810)drive).Ram.ToArray());
 
+        bool serialOutput = drive is Atari1050 { SerialOutput: true } or Atari810 { SerialOutput: true };
         IAtariDriveProcessor processor = (IAtariDriveProcessor)drive;
         ProcessorRegisters registers = processor.Registers;
         ProcessorCycle last = processor.LastCycle;
@@ -210,7 +260,7 @@ public class AtariDriveIdleTests
             $"{last.Number} {last.Operation} {last.Address:X4} {last.Value:X2}",
             $"{riot.Peek(0):X2} {riot.Peek(2):X2} {riot.Peek(4):X2} {riot.Peek(5):X2} {riot.InterruptRequested}",
             $"{fdc.Peek(0):X2} {fdc.Peek(1):X2} {fdc.Peek(2):X2} {fdc.Peek(3):X2} {fdc.InterruptRequest} {fdc.DataRequest}",
-            $"{drive.Head} {drive.Activity}",
+            $"{drive.Head} {drive.Activity} {serialOutput}",
             Convert.ToHexString(ram),
             Convert.ToHexString(riot.Ram));
     }

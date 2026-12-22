@@ -63,7 +63,7 @@ public interface IAtariDriveProcessor
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   While its firmware has nothing to do a drive doesn't run it, and nothing is called. Reading any other member
+    ///   While its firmware has nothing to do a drive doesn't run it, and nothing is called. Reading its state
     ///   brings the drive up to date first, for which it runs at most one turn of its firmware's idle loop; the whole
     ///   turns before that one changed nothing.
     ///  </para>

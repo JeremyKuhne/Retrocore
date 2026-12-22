@@ -333,6 +333,7 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
         int inputs = Inputs();
         if (_idle.Sleeps(inputs)) { return; }
         CatchUp();
+        if (inputs != _inputs) { _idle.Forget(); }
         _inputs = inputs;
         RunCycle();
 
@@ -435,6 +436,11 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     /// <summary>
     ///  Sets the levels the RIOT reads: the controller, the switches and the serial bus.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The levels from outside are those the last cycle took, so the debugger sees what the firmware saw.
+    ///  </para>
+    /// </remarks>
     internal void UpdateInputs()
     {
         int code = Number switch

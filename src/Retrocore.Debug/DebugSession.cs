@@ -704,6 +704,11 @@ internal sealed partial class DebugSession
         return result;
     }
 
+    /// <summary>
+    ///  Gets the machine launched, for tests to look at, or null.
+    /// </summary>
+    internal IDebugTarget? Launched => _target;
+
     private IDebugTarget Target => _target ?? throw new InvalidOperationException("No machine has been launched.");
 
     /// <summary>

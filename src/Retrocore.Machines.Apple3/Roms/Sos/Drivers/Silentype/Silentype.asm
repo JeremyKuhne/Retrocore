@@ -55,8 +55,8 @@
 ;; <VERSION> set to 100 it builds 1.00, from the Business BASIC 1.0 disk. Release 1.00 differs in these ways:
 ;;
 ;; - Its default <HEATTIME> is $0A80 cycles, not $0A40.
-;; - It keeps <LINESTYLE> and <EXTRAHEAT> in zero page, where another driver can change them between two writes that
-;;   make up a line.
+;; - It keeps <LINESTYLE> and <EXTRAHEAT> in zero page, where another driver can change them between writes: the style
+;;   a line starts with, from the end of the line before it until it prints, and the extra heat of graphics.
 ;; - <LATCH> doesn't switch to 1 MHz itself while it uses the D VIA.
 ;; - <FINDHOME> takes the margin switch's first reading each way, where 1.04 reads it again after a wait to make sure.
 ;;

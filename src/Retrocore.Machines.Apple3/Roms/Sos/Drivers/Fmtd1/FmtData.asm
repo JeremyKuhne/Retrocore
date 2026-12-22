@@ -87,7 +87,7 @@ SEEK = $F400                            ;; moves the head to half track A from C
 MSWAIT = $F456                          ;; waits, counting the motor-on time in MONTIME
 DNIBL = $F300                           ;; the table that decodes disk nibbles to six-bit values
 .else
-; Release 1.10 finds out which boot ROM the machine has, and calls the routines through jumps (<FMTSTARTUP>).
+; Releases before 1.30 find out which boot ROM the machine has, and call the routines through jumps (<FMTSTARTUP>).
 
 ;; The ROM's table that decodes disk nibbles to six-bit values. The page is not real: <FMTSTARTUP> puts the ROM's in
 ;; the instructions that read the table.

@@ -16,7 +16,8 @@
 ;;
 ;; The DIBs have device type <DEVTYPE>, subtype $01, version <RELEASE>, 280 blocks, and no configuration block. The
 ;; first DIB is page-aligned and comes first; the other three come last. After the first DIB, four bytes set the
-;; formatter's limits (<DCB_MINSYNC>). The comment record "(C) Apple Computer, 1983.  Disk /// Formatter Driver." leads the source.
+;; formatter's limits (<DCB_MINSYNC>). The comment record "(C) Apple Computer, 1983.  Disk /// Formatter Driver."
+;; leads the source.
 ;;
 ;; One source builds three releases of the driver. By default it builds 1.30, from the System Utilities disk. With
 ;; <VERSION> set to 110 it builds 1.10, from SOS 1.1's System Utilities, and with 100, 1.00, from SOS 1.0's. Those two
@@ -26,17 +27,17 @@
 ;; - They have no comment record and no limits after the first DIB; the limits are in the code (<MAXSECTRETRY>).
 ;; - They run with either of two boot ROMs, which have the disk routines at different addresses: <FMTSTARTUP> finds out
 ;;   which one the machine has, and fails with XDEVSPEC for any other. 1.30 calls the later ROM's directly.
-;; - They start with gaps of 40 self-sync nibbles and shrink them by two at a time down to 16. They don't check the
-;;   gaps against a drive that is too slow or too fast, and return XIOERR in their place.
-;; - <WT16> rewrites a track that won't verify until it does, or until sector 15 can't be found.
+;; - They start with gaps of 40 self-sync nibbles, and shrink them by two at a time down to 16 and by one below that.
+;;   Gaps under 5 fail with XIOERR, and there is no check for gaps that are too large.
+;; - <WT16> doesn't limit how often it rewrites a track that won't verify.
 ;; - A control request 0 returns XCTLCODE.
 ;;
 ;; Labels follow Apple's listing, "Apple /// Disk /// Floppy Disk Formatter Driver 1.30 Source Code Listing", and the
 ;; comments are our own. Labels inside routines are named after the routine (<FMTCTRL_020>). The listing's source
 ;; files are included in its order: FmtData.asm, FmtRead.asm, FmtWrAddr.asm, FmtFormat.asm and FmtWTrack.asm.
 ;;
-;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .FMTD1 1.30, 1.10 and
-;; 1.00.
+;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .FMTD1 1.30, 1.10
+;; and 1.00.
 
 .cpu Mos6502
 
@@ -92,7 +93,8 @@ MINSYNC = GOODSYNC-DELTAF
 ;; The most self-sync nibbles in a gap: this many or more means the drive is too slow.
 MAXSYNC = GOODSYNC+DELTAS
 .else
-;; The address fields read while looking for a sector, and the reads that can fail in a track's verify.
+;; The address fields read while looking for a sector, and the reads that can fail in a track's verify. After a verify
+;; that failed, 256 are read while looking for sector 15.
 MAXSECTRETRY = 48
 
 ;; The self-sync nibbles <WT16> starts with in the gaps between sectors, and shrinks.
@@ -146,7 +148,7 @@ XNOTAVAIL = $24                         ;; the device is not available
 XBADOP = $26                            ;; the operation is invalid
 XIOERR = $27                            ;; an I/O error: the disk won't format
 XWPROT = $2B                            ;; the disk is write-protected
-XDEVSPEC = $30                          ;; the first of the driver's own errors: +3 too slow, +4 too fast
+XDEVSPEC = $30                          ;; the first of the driver's own errors: +3 too slow, +4 too fast; before 1.30, an unknown ROM
 
 TRUE = $80                              ;; a true flag
 FALSE = $00                             ;; a false flag

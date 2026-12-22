@@ -9,8 +9,8 @@
 ;; 15, to put sector 0 back where it was. Capping the rewrites keeps the track from creeping round the disk, which
 ;; could move a bad spot out of a gap and into a sector.
 ;;
-;; Releases before 1.30 don't cap the rewrites. NSYNC shrinks by two while it is over <GOODSYNC>, and once more by two
-;; after track 0 is good.
+;; Releases before 1.30 don't cap the rewrites. NSYNC shrinks by two while it is over <GOODSYNC> and by one from there,
+;; and once more by two after track 0 is good, unless it is under GOODSYNC by then.
 ;; In: TRK = the track, NSYNC = the gap's self-sync nibbles, the head on the track, the sector image encoded
 ;; Out: carry = set if the disk is write-protected, the track won't verify, or NSYNC fell below the least there can be,
 ;;   NSYNC = the gap that fit
@@ -110,7 +110,7 @@ S0DELAY:
     cmp #MINSYNC
     .endif
     bcs REWRITE
-    sec                                 ; too small: the drive is too fast
+    sec                                 ; too small: the drive is too fast (before 1.30, a failure like any other)
     rts
 
 ;; Reads the next address field, to verify its sector.
@@ -214,7 +214,7 @@ WEXIT2:
 
 ;; Marks the sector found, and reads on until all sixteen are. After track 0 it shrinks the gap by two, unless it is
 ;; under <GOODSYNC>.
-;; Out: carry = clear
+;; Out: carry = clear when all sixteen are found
 VFOUND:
     ldy SECT
     lda a:FOUND,y

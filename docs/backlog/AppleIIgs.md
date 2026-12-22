@@ -358,9 +358,9 @@ What the documents and Apple's firmware said about ADB:
 
 What the documents and MAME said about Super Hi-Res:
 
-- A scan-line interrupt comes "at the beginning of the scan line" [1 ch. 4, Table 4-19], and when the beam "reaches the
-  right side of the scan line" [2 ch. 8]. Both fit the start of the line's 65 cycles, whose blanking comes before its
-  pixels, if the right side is that of the line before. MAME has it there too.
+- A scan line begins, and its interrupt comes, at the start of the right border of the line above it [1 ch. 4, Figure
+  4-2], which is the first of its 65 cycles. MAME has the interrupt a few cycles later in the same blanking, from tests
+  of the hardware that its source mentions.
 - In a byte of four 640-mode pixels the first takes colors 8 to 11 of the palette, the second 12 to 15, the third 0 to 3
   and the fourth 4 to 7 [1 ch. 4, Table 4-21]. MAME 0.289 has 0 to 3 first. The book is followed; the standard color
   table [4 IIgs #63, Table 2] repeats after eight colors, so software that uses it looks the same either way.

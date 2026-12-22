@@ -8,7 +8,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Apple IIgs's video as the documents numbered in <c>docs/backlog/AppleIIgs.md</c> give it: the IIe's modes in
-///  the Video Graphics Controller's colors, and the border around them.
+///  the Video Graphics Controller's colors, the border around them, and Super Hi-Res.
 /// </summary>
 [TestClass]
 public class Apple2gsVideoTests

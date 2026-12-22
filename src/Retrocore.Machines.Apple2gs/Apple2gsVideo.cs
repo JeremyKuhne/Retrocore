@@ -25,12 +25,11 @@ namespace Retrocore.Machines.Apple2gs;
 ///   lines start where the 200 do.
 ///  </para>
 ///  <para>
-///   A Super Hi-Res line's control byte is read as its 65 cycles start, in the blanking before its pixels, and its
-///   interrupt set then: [1 ch. 4, Table 4-19] has that at the beginning of the line, and [2 ch. 8] as the beam
-///   reaches the right side, taken to be that of the line before. The palette and the line's mode, Super Hi-Res or
-///   the IIe's, are taken as its pixels start; the documents give neither's moment. Its pixels are fetched four bytes
-///   in a cycle. Color Fill on a line that starts with color 0, which [1 ch. 4] has undetermined, starts with the
-///   palette's color 0.
+///   A Super Hi-Res line's control byte is read as its 65 cycles start, at the right border of the line above, and
+///   its interrupt set then [1 ch. 4, Figure 4-2]. The palette and the line's mode, Super Hi-Res or the IIe's, are
+///   taken as its pixels start; the documents give neither's moment. Its pixels are fetched four bytes in a cycle.
+///   Color Fill on a line that starts with color 0, which [1 ch. 4] has undetermined, starts with the palette's color
+///   0.
 ///  </para>
 ///  <para>
 ///   Not modeled: the composite output, whose color <c>$C021</c> turns off, and the other map of the Super Hi-Res

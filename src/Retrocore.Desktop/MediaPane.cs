@@ -285,7 +285,7 @@ internal sealed class MediaPane : Border
 
         // Not asked for last, so it does not count as asked for now.
         BuildTabs();
-        if (Tab is { Listing: null } shown) { Settled = ReadAsync(shown); }
+        if (at == _shown) { Settled = ReadAsync(_tabs[at]); }
     }
 
     /// <summary>

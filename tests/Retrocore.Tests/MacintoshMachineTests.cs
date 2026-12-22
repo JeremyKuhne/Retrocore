@@ -55,6 +55,8 @@ public class MacintoshMachineTests
     {
         byte[] rom = new byte[MacModel.Mac128K.RomSize];
         for (int i = 0; i < rom.Length; i += 2) { (rom[i], rom[i + 1]) = (0x4E, 0x71); }
+
+        // The reset vector's program counter must be even; the test then sets its own.
         rom[7] = 0x70;
         CountNops(new(MacModel.Mac128K, rom), 0x40_0008).Should().BeInRange(
             MacVideo.ClocksPerFrame / 4 - 1,

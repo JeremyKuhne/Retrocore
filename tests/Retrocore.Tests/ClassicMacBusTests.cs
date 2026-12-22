@@ -157,6 +157,49 @@ public class ClassicMacBusTests
     }
 
     /// <summary>
+    ///  A VPA cycle, the VIA's, the phase bit's or an interrupt acknowledge's, ends with a fall of E at least ten
+    ///  clocks on: 10 clocks at best and 19 at worst (the 68000's manual, figures B-4 and B-5).
+    /// </summary>
+    /// <param name="clock">The clock it starts at.</param>
+    /// <param name="length">Its clocks.</param>
+    [TestMethod]
+    [DataRow(1000, 10)]
+    [DataRow(1001, 19)]
+    [DataRow(1004, 16)]
+    [DataRow(1009, 11)]
+    public void PeripheralCyclesWaitForE(int clock, int length)
+    {
+        ClassicMacBus bus = WithoutOverlay();
+        bus.RunTo((ulong)clock);
+        (4 + Wait(bus, ViaPortB)).Should().Be(length);
+        (4 + Wait(bus, 0xF8_0000)).Should().Be(length);
+        (4 + bus.Read(0xF0_0000, s_word, out _).WaitClocks).Should().Be(length);
+        M68000BusAccess acknowledge = new(M68000FunctionCode.CpuSpace, M68000DataStrobes.Lower);
+        (4 + bus.Read(0xFFFF_FFF3, acknowledge, out _).WaitClocks).Should().Be(length);
+    }
+
+    /// <summary>
+    ///  The VIA gives what it has in the E cycle a read ends with: the timer read a clock after a fall of E is one
+    ///  count further than one read at that fall.
+    /// </summary>
+    [TestMethod]
+    public void ViaIsReadInTheLastCycleOfE()
+    {
+        ReadTimerAt(2000).Should().Be((byte)(ReadTimerAt(2001) + 1));
+        ReadTimerAt(2009).Should().Be(ReadTimerAt(2001));
+        ReadTimerAt(2010).Should().Be(ReadTimerAt(2001));
+
+        static byte ReadTimerAt(ulong clock)
+        {
+            ClassicMacBus bus = WithoutOverlay();
+            WriteByte(bus, ViaBase + (4 << 9), 0xFF);
+            WriteByte(bus, ViaBase + (5 << 9), 0xFF);
+            bus.RunTo(clock);
+            return ReadByte(bus, ViaBase + (4 << 9));
+        }
+    }
+
+    /// <summary>
     ///  On a blank line only the sound's word, at its start, holds memory up.
     /// </summary>
     [TestMethod]
@@ -312,8 +355,12 @@ public class ClassicMacBusTests
         ReadClock(bus, 0x81).Should().Be(0x00);
         ReadClock(bus, 0x85).Should().Be(0x01);
 
+        bus.RunTo(5 * MacintoshMachine.ClocksPerSecond);
+        bus.RealTimeClock.Seconds.Should().Be(0x104, "one call counts every second it passes");
+
         bus.RealTimeClock.Ram[0x12] = 0x9A;
         ReadClock(bus, 0xA9).Should().Be(0x9A);
+        (ReadByte(bus, ViaPortB) & 1).Should().Be(1, "the clock, disabled, leaves its line high");
     }
 
     /// <summary>

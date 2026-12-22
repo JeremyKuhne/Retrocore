@@ -27,8 +27,10 @@ namespace Retrocore.Machines.Macintosh;
 ///   follows memory's slots of four clocks [2]: main memory's at the end of the first slot, at least four clocks after
 ///   the cycle starts, that neither the screen nor the sound has (see <see cref="MacVideo"/>); the ROM's, the disk
 ///   controller's and an undecoded address's at the end of the first slot of any kind; and the serial controller's at
-///   the end of every other slot, at least five clocks on. So a program runs faster in the ROM than in memory. VPA
-///   cycles keep the E clock's time, a tenth of the 68000's, which is also the VIA's.
+///   the end of every other slot, at least five clocks on. So a program runs faster in the ROM than in memory. The
+///   68000 ends a VPA cycle itself, in time with its E clock, a tenth of its own and the VIA's: with the first of E's
+///   falls at least ten clocks after the cycle starts, so in 10 to 19 clocks [5]. Where E's falls are from power-up
+///   isn't documented; here one is at clock 0.
 ///  </para>
 ///  <para>
 ///   The serial controller and the VIA are on the high half of the bus, the disk controller on the low half [1]. The
@@ -46,8 +48,9 @@ namespace Retrocore.Machines.Macintosh;
 ///   References: [1] schematic 050-0073-C (Apple, 1983); [2] the equations of the board's PALs, decoded from the fuse
 ///   maps of a 1983 prototype and run as the schematic wires them (the plans repository's
 ///   <c>docs/macintosh/pals/sim</c>); [3] <em>Guide to the Macintosh Family Hardware</em>, second edition (Apple,
-///   1990), chapter 3; [4] <em>Z8030/Z8530 SCC Technical Manual</em> (Zilog, 1986), the pin descriptions; and
-///   <em>Inside Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985), for the VIA's lines.
+///   1990), chapter 3; [4] <em>Z8030/Z8530 SCC Technical Manual</em> (Zilog, 1986), the pin descriptions; [5]
+///   <em>M68000 Microprocessors User's Manual</em>, revision 8 (Motorola, 1993), appendix B; and <em>Inside
+///   Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985), for the VIA's lines.
 ///  </para>
 /// </remarks>
 public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
@@ -170,7 +173,8 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   IPL0 is the VIA's request only while the serial controller has none (the TSG PAL), so level 3 isn't seen.
+    ///   IPL0 is the VIA's request only while the serial controller has none (the TSG PAL). Level 3, which the Guide's
+    ///   table 3-1 says shows very briefly as that takes hold, isn't modeled.
     ///  </para>
     /// </remarks>
     public int InterruptLevel =>
@@ -231,20 +235,17 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <summary>
     ///  Runs the video, the VIA, the serial controller and the clock's seconds to a clock.
     /// </summary>
-    /// <param name="clock">The 68000 clocks since power-up.</param>
+    /// <param name="clock">
+    ///  The 68000 clocks since power-up. A call that runs past a whole vertical sync doesn't show it to the VIA.
+    /// </param>
     public void RunTo(ulong clock)
     {
-        while (_nextVia <= clock)
-        {
-            _viaClock.Advance();
-            _nextVia += ClocksPerViaCycle;
-        }
-
+        RunViaTo(clock);
         Video.RunTo(clock);
         bool sync = Video.VerticalSync;
         if (sync != Via.CA1) { Via.CA1 = sync; }
 
-        if (clock >= _nextHalfSecond)
+        while (_nextHalfSecond <= clock)
         {
             // Two halves make a second whose clocks, 7,833,600, are even.
             _nextHalfSecond += MacintoshMachine.ClocksPerSecond / 2;
@@ -269,7 +270,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
             value = 0;
             LastOperation = BusOperation.InterruptAcknowledge;
             LastValue = 0;
-            return BusResponse.Peripheral;
+            return PeripheralResponse;
         }
 
         BusResponse response;
@@ -294,16 +295,17 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 response = BusResponse.AcknowledgedAfter(SlotWait);
                 break;
             case MacMemoryArea.Via:
+                RunViaTo(_clock + (ulong)PeripheralClocks - ClocksPerViaCycle);
                 Via.PortBInput = PortB;
                 value = (ushort)((Via.Read((byte)Register(address)) << 8) | LowByte(address));
-                response = BusResponse.Peripheral;
+                response = PeripheralResponse;
                 break;
             case MacMemoryArea.Phase:
                 value = (ushort)(0xFF00 | LowByte(address));
-                response = BusResponse.Peripheral;
+                response = PeripheralResponse;
                 break;
             default:
-                response = IsPeripheral(address) ? BusResponse.Peripheral : BusResponse.AcknowledgedAfter(SlotWait);
+                response = IsPeripheral(address) ? PeripheralResponse : BusResponse.AcknowledgedAfter(SlotWait);
                 break;
         }
 
@@ -338,12 +340,13 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 Iwm.Write(Register(address), low, _clock);
                 return BusResponse.AcknowledgedAfter(SlotWait);
             case MacMemoryArea.Via:
+                RunViaTo(_clock + (ulong)PeripheralClocks - ClocksPerViaCycle);
                 Via.PortBInput = PortB;
                 Via.Write((byte)Register(address), high);
                 OutputsChanged();
-                return BusResponse.Peripheral;
+                return PeripheralResponse;
             default:
-                return IsPeripheral(address) ? BusResponse.Peripheral : BusResponse.AcknowledgedAfter(SlotWait);
+                return IsPeripheral(address) ? PeripheralResponse : BusResponse.AcknowledgedAfter(SlotWait);
         }
     }
 
@@ -405,6 +408,18 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         return true;
     }
 
+    // The clocks of a VPA cycle that starts now: to the first of E's falls at least ten on.
+    private int PeripheralClocks
+    {
+        get
+        {
+            int sinceFall = (int)(_clock % ClocksPerViaCycle);
+            return sinceFall == 0 ? ClocksPerViaCycle : (2 * ClocksPerViaCycle) - sinceFall;
+        }
+    }
+
+    private BusResponse PeripheralResponse => BusResponse.Peripheral.Delayed(PeripheralClocks - ShortestCycle);
+
     // The clocks to the end of the first slot a whole cycle fits before.
     private int SlotWait => (int)((0u - (uint)_clock) & (MacVideo.SlotClocks - 1));
 
@@ -416,6 +431,16 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
             int start = (int)(_clock % SccSlotClocks);
             int end = (start + SccShortestCycle + SccSlotClocks - 1) & ~(SccSlotClocks - 1);
             return end - start - ShortestCycle;
+        }
+    }
+
+    // Runs the VIA to a clock, which for its own access is the start of the E cycle that ends with the access.
+    private void RunViaTo(ulong clock)
+    {
+        while (_nextVia <= clock)
+        {
+            _viaClock.Advance();
+            _nextVia += ClocksPerViaCycle;
         }
     }
 
@@ -474,6 +499,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Video.ReadsAlternateSound = (a & AlternateSoundOff) == 0;
 
         RealTimeClock.Enabled = (b & ClockDisable) == 0;
+        if (!RealTimeClock.Enabled) { _clockOutput = true; }
         bool clock = (b & ClockClock) != 0;
         if (clock == _clockLine) { return; }
         _clockLine = clock;

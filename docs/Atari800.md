@@ -61,17 +61,17 @@ right, as Atari's OS manual gives the code for the screen's left edge.
 The 410 Program Recorder plays and records tapes at 600 baud, as `.cas` files or as WAV recordings of the tape's
 sound: its data tones, 5,327 Hz for a 1 and 3,995 Hz for a 0. A stereo recording's data is on its right channel, as on
 Atari's own tapes, or on its left when the right is all but silent. With the data on the right, the left is the tape's
-sound, which plays through the TV while the motor runs; set `fastCassette` off to hear it at its speed. A tape that
-the recovery journal brings back, and any saved, has only the data. A recording takes at least 16,000 samples a second. A save writes
-only the data's tones, so Save doesn't go back over a stereo recording, whose sound it would lose; Save As writes
-another file. The `pwm` chunks of a `.cas` file, the pulses of tapes for turbo recorders, play as the levels a turbo
-recorder gives, which the OS can't read: it takes the turbo's own loader. A WAV holds them as a square wave, and those
-of a recording are read as their lengths, which is all the loader needs: a stretch of it is taken for turbo by the
-halves of its pulses, which are longer than the tones'. The disk drives are 810s or 1050s at the hardware level, or
-drives that answer SIO commands at the command level. An 810 is its own 6507, 6532 and FD1771 running the 810's
-firmware on a 288 rpm disk; a 1050 its own 6507, 6532 and WD2793 with the 1050's firmware, which also reads, writes
-and formats enhanced density (MFM, 26 sectors a track, 1,040 on a disk: 130 KB) and tells a disk's density when it
-goes in.
+sound, unless it is the data too; the sound plays through the TV while the motor runs; set `fastCassette` off to hear
+it at its speed. A tape that the recovery journal brings back, and any saved, has only the data. A recording takes at
+least 16,000 samples a second. A save writes only the data's tones, so Save doesn't go back over a stereo recording,
+whose sound it would lose; Save As writes another file. The `pwm` chunks of a `.cas` file, the pulses of tapes for
+turbo recorders, play as the levels a turbo recorder gives, which the OS can't read: it takes the turbo's own loader.
+A WAV holds them as a square wave, and those of a recording are read as their lengths, which is all the loader needs:
+a stretch of it is taken for turbo by the halves of its pulses, which are longer than the tones'. The disk drives are
+810s or 1050s at the hardware level, or drives that answer SIO commands at the command level. An 810 is its own 6507,
+6532 and FD1771 running the 810's firmware on a 288 rpm disk; a 1050 its own 6507, 6532 and WD2793 with the 1050's
+firmware, which also reads, writes and formats enhanced density (MFM, 26 sectors a track, 1,040 on a disk: 130 KB) and
+tells a disk's density when it goes in.
 They read and write `.atr` and `.xfd` images. A disk loads with its `.atr`'s lock (bit 0 of the
 header's flags, at offset 15, APE's read-only flag; atari800 takes any bit set there), which a save writes back, so
 locking or unlocking it is a change to save; an `.xfd` has no header, so its disk loads unlocked. A binary load file

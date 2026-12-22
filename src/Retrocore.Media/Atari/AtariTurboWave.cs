@@ -24,8 +24,9 @@ namespace Retrocore.Media.Atari;
 internal static class AtariTurboWave
 {
     // Longer halves than this, in seconds, aren't a tone's: a third over the space tone's, for a slow recorder and noise.
-    // Those past the second are hum.
     private const double LongHalf = 1.35 / (2 * AtariTapeWave.SpaceHertz);
+
+    // Halves longer than this, in seconds, are hum's or a noise's, not a turbo tape's.
     private const double LongestHalf = 0.003;
 
     // The mark tone's half, how far one may be from it, and how much of it, in seconds, is a gap.
@@ -44,7 +45,8 @@ internal static class AtariTurboWave
     private const double SilenceShare = 0.15;
     private const double LeastSound = 256;
 
-    // A block has this many long halves at least, which are this much of its time, and this much of them are in pairs.
+    // A block has this many long halves at least. Between its gaps they are this much of the time, and this much of them
+    // are in pairs.
     private const int FewestLong = 32;
     private const double LongShare = 0.15;
     private const double PairedShare = 0.7;

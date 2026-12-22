@@ -525,7 +525,7 @@ public class AtariTapeTests
         byte[] twice = [.. stereo];
         for (int frame = 0; frame < mono.Frames; frame++)
         {
-            WaveFile.Put(twice, frame * 2L, (short)(mono.Sample(frame) * 0.9));
+            WaveFile.Put(twice, frame * 2L, (short)(mono.Sample(frame) * 0.5));
         }
 
         AtariTapeWave.Read(twice).Sound.Should().BeNull("both channels are the data's");
@@ -724,7 +724,7 @@ public class AtariTapeTests
     public void TurboRecordingReadsBack(int rate, bool fallsFirst, double speed, double noise, int zero)
     {
         // A pilot of 0.8 ms pulses, a short one, and bits, 0.55 ms for a 1, with runs of 0s in the middle and at the end.
-        // 0s of 0.2 ms are as the mark tone's.
+        // 0s of 0.2 ms, 8 units, are as the mark tone's.
         const int Unit = 40_000;
         AtariTurboSettings settings = new(Unit, fallsFirst, HighBitFirst: true);
         byte[] bytes = [0x00, 0xFF, 0xA5, .. new byte[100], .. Enumerable.Range(0, 256).Select(value => (byte)value), .. new byte[40]];

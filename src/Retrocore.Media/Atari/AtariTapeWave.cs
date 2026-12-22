@@ -22,7 +22,7 @@ namespace Retrocore.Media.Atari;
 ///  <para>
 ///   An Atari tape is stereo, with its sound on the left and the data on the right, so a stereo recording's right
 ///   channel is read, unless it is all but silent, and its left kept as the tape's <see cref="AtariTape.Sound"/>
-///   unless both have the same.
+///   unless it is the data too.
 ///  </para>
 /// </remarks>
 public static class AtariTapeWave
@@ -141,28 +141,23 @@ public static class AtariTapeWave
         return moves[1] * 16 < moves[0] ? 0 : 1;
     }
 
-    // Whether both channels are the data, as in a mono recording saved as stereo.
+    // Whether both channels are the data, however strong each is, as in a mono recording saved as stereo: whether their
+    // steps from sample to sample correlate.
     private static bool Alike(WaveFile file)
     {
-        long moves = 0;
-        long differences = 0;
-        int last = 0;
-        int lastDifference = 0;
-        for (int frame = 0; frame < file.Frames; frame++)
+        double left = 0;
+        double right = 0;
+        double both = 0;
+        for (int frame = 1; frame < file.Frames; frame++)
         {
-            int data = file.Sample(frame, channel: 1);
-            int difference = file.Sample(frame, channel: 0) - data;
-            if (frame != 0)
-            {
-                moves += Math.Abs(data - last);
-                differences += Math.Abs(difference - lastDifference);
-            }
-
-            last = data;
-            lastDifference = difference;
+            double leftStep = file.Sample(frame, channel: 0) - file.Sample(frame - 1, channel: 0);
+            double rightStep = file.Sample(frame, channel: 1) - file.Sample(frame - 1, channel: 1);
+            left += leftStep * leftStep;
+            right += rightStep * rightStep;
+            both += leftStep * rightStep;
         }
 
-        return differences * 4 < moves;
+        return both * both > 0.8 * left * right;
     }
 
     // The times, in seconds, at which the tone changes, the first to space. The list has an even count: the recording's

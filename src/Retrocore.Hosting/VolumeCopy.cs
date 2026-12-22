@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.RegularExpressions;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
 
@@ -14,12 +15,12 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   A file that does not read or write is reported and the rest are copied. Two files of one copy never take the same
-///   name, compared without case as Windows and macOS compare them: the second gets a number after it.
+///   name, compared without case as Windows and macOS compare them: the second gets a number.
 ///  </para>
 /// </remarks>
 /// <param name="volume">The volume.</param>
-/// <param name="taken">What to do about a name that a file from before the copy has.</param>
-public sealed class VolumeCopy(IMediaVolume volume, NameTaken taken = NameTaken.Refuse)
+/// <param name="taken">What to do about a name that something from before the copy has.</param>
+public sealed partial class VolumeCopy(IMediaVolume volume, NameTaken taken = NameTaken.Refuse)
 {
     private readonly HashSet<string> _written = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly List<VolumeCopyProblem> _problems = [];
@@ -65,14 +66,14 @@ public sealed class VolumeCopy(IMediaVolume volume, NameTaken taken = NameTaken.
             {
                 if (file.IsDirectory)
                 {
-                    Directory(file.Path, Unique(folder, HostFile.SafeName(file.Name)));
+                    if (Place(file, folder, HostFile.SafeName(file.Name), copy: null) is not { } inner) { continue; }
+                    Directory(file.Path, inner);
                     if (file.Problem is not null) { _problems.Add(new(file.Path, file.Problem, Copied: true)); }
                     continue;
                 }
 
                 HostFile copy = volume.Export(file.Path);
-                string? path = Place(Unique(folder, copy.Name), copy);
-                if (path is null) { continue; }
+                if (Place(file, folder, copy.Name, copy) is not { } path) { continue; }
                 Write(copy, path);
                 Copies.Add(path);
                 if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
@@ -96,7 +97,7 @@ public sealed class VolumeCopy(IMediaVolume volume, NameTaken taken = NameTaken.
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(path);
-        if (!overwrite && IsTaken(path, file)) { throw new IOException($"{path} already exists."); }
+        if (!overwrite && Taken(path, file) is { } there) { throw new IOException($"{there} already exists."); }
         if (Path.GetDirectoryName(path) is { Length: > 0 } folder) { System.IO.Directory.CreateDirectory(folder); }
         Write(file, path);
     }
@@ -107,34 +108,52 @@ public sealed class VolumeCopy(IMediaVolume volume, NameTaken taken = NameTaken.
         if (file.Inf is not null) { File.WriteAllText($"{path}.inf", file.Inf); }
     }
 
-    private static bool IsTaken(string path, HostFile file) => Path.Exists(path) || (file.Inf is not null && Path.Exists($"{path}.inf"));
-
-    // A name no other file of this copy has.
-    private string Unique(string folder, string name)
+    /// <summary>
+    ///  Finds what is already where a copy would go.
+    /// </summary>
+    /// <param name="path">The copy's path.</param>
+    /// <param name="file">The copy.</param>
+    /// <returns>The path that is taken, the copy's or its <c>.inf</c> file's, or null when neither is.</returns>
+    public static string? Taken(string path, HostFile file)
     {
-        string path = Path.Join(folder, name);
-        for (int next = 2; !_written.Add(path); next++) { path = Path.Join(folder, $"{name} ({next})"); }
-        return path;
+        ArgumentNullException.ThrowIfNull(file);
+        string inf = $"{path}.inf";
+        return Path.Exists(path) ? path : file.Inf is not null && Path.Exists(inf) ? inf : null;
     }
 
-    // Where a copy goes when a file from before may be there, or null when it is to be skipped.
-    private string? Place(string path, HostFile copy)
+    // Where a copy goes, or a directory when there is no copy, or null when it does not go anywhere. A directory joins
+    // one that is there.
+    private string? Place(MediaFile file, string folder, string name, HostFile? copy)
     {
-        if (!IsTaken(path, copy)) { return path; }
-        switch (taken)
+        for (int number = 1; ; number++)
         {
-            case NameTaken.Replace:
-                return path;
-            case NameTaken.Skip:
-                return null;
-            case NameTaken.KeepBoth:
-                string folder = Path.GetDirectoryName(path) ?? "";
-                string name = Path.GetFileName(path);
-                string free = path;
-                while (IsTaken(free, copy)) { free = Unique(folder, name); }
-                return free;
-            default:
-                throw new IOException($"{path} already exists.");
+            string path = Path.Join(folder, number == 1 ? name : Numbered(name, number, copy));
+            string inf = $"{path}.inf";
+            if (_written.Contains(path) || (copy?.Inf is not null && _written.Contains(inf))) { continue; }
+            string? there = copy is not null ? Taken(path, copy) : File.Exists(path) ? path : null;
+            if (there is not null && taken == NameTaken.KeepBoth) { continue; }
+            _written.Add(path);
+            if (copy?.Inf is not null) { _written.Add(inf); }
+            if (there is null || taken == NameTaken.Replace) { return path; }
+            if (taken == NameTaken.Refuse)
+            {
+                _problems.Add(new(file.Path, $"{there} already exists.", Copied: false, Taken: true));
+            }
+
+            return null;
         }
     }
+
+    // A name with a number, before the type and address of an Apple's file or the extension of another's, which say what
+    // the file is. A directory's name and an Acorn's have neither.
+    private static string Numbered(string name, int number, HostFile? copy)
+    {
+        int type = copy is null or { Inf: not null } ? 0 : Path.GetExtension(name).Length;
+        if (AppleType().IsMatch(name)) { type = "#TTAAAA".Length; }
+        int end = name.Length - type;
+        return $"{name[..end]} ({number}){name[end..]}";
+    }
+
+    [GeneratedRegex("#[0-9A-F]{6}$")]
+    private static partial Regex AppleType();
 }

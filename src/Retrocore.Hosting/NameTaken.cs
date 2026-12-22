@@ -15,12 +15,12 @@ public enum NameTaken
     Refuse,
 
     /// <summary>
-    ///  Replaces the file that is there.
+    ///  Replaces the file that is there. A directory does not replace a file, nor a file a directory.
     /// </summary>
     Replace,
 
     /// <summary>
-    ///  Copies under the name with a number after it.
+    ///  Copies under the name with a number, before its type or extension so that the copy keeps it.
     /// </summary>
     KeepBoth,
 

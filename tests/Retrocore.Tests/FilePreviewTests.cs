@@ -29,6 +29,7 @@ public class FilePreviewTests
     [DataRow("SOS", "BASIC", "business", "", 0)]
     [DataRow("RS-DOS", "BASIC", "colorbasic", "FF0010", 0)]
     [DataRow("LDOS 5.3", "BAS", "level2", "FF", 0)]
+    [DataRow("TRS-80 DOS", "BAS", "level2", "FF", 0)]
     [DataRow("CP/M (SoftCard)", "BAS", "mbasic", "FF", 0)]
     [DataRow("Acorn DFS", "", "bbcbasic", "", 0)]
     [DataRow("Commodore DOS 2", "PRG", "cbmbasic", "0104", 0x401)]
@@ -56,6 +57,15 @@ public class FilePreviewTests
         FilePreview.Of("DOS 3.3", new("A", "A", "A"), []).Kind.Should().Be(FilePreviewKind.Bytes);
         byte[] code = [0x01, 0x08, 0xA9, 0x00, 0x60, 0xFF];
         FilePreview.Of("Commodore DOS 2", new("A", "A", "PRG", Address: 0x801), code).Kind.Should().Be(FilePreviewKind.Bytes);
+
+        // Code whose first bytes read as one line of a program, with a link to nowhere.
+        code = [0x01, 0x08, 0xA9, 0x05, 0x8D, 0x20, 0xD0, 0x60, 0x00, 0x00, 0x00];
+        FilePreview.Of("Commodore DOS 2", new("A", "A", "PRG", Address: 0x801), code).Kind.Should().Be(FilePreviewKind.Bytes);
+        FilePreview.Of("LDOS 5.3", new("A/CMD", "A/CMD", "CMD"), [0xFF, 1, 2, 3, 4, 5, 0, 0, 0]).Kind.Should().Be(FilePreviewKind.Bytes);
+
+        // A damaged DOS file still has its length before its program.
+        MediaFile damaged = new("A", "A", "A", Problem: "Its length does not fit.");
+        FilePreview.Of("DOS 3.3", damaged, [0xFF, 0xFF, 9, 8, 10, 0, 0xBA, 0, 0, 0]).Kind.Should().Be(FilePreviewKind.Bytes);
         FilePreview.Of("CP/M (Altair)", new("A.BAS", "A.BAS", "BAS"), "10 END\r\n\x1A"u8).Text.Should().Be("10 END\n");
     }
 
@@ -75,7 +85,8 @@ public class FilePreviewTests
         FilePreview.Of("CP/M (SoftCard)", new("F", "F", "COM"), [0x41, 0x1A, .. new byte[1024]]).Kind.Should().Be(FilePreviewKind.Bytes);
         Text("Commodore DOS 2", "SEQ", "HI 5\r"u8).Should().Be("HI 5\n");
         Text("Commodore DOS 2", "SEQ", [0xC8, 0x49, 0x5C, 0x0D]).Should().Be("Hi£\n");
-        Text("Apple Pascal", "Text", PascalTextFile.Write("  HI\nA\n")).Should().Be("  HI\nA\n");
+        Text("Apple Pascal", "Text", PascalTextFile.Write("  HI\nA\x1B\n")).Should().Be("  HI\nA\\x1B\n");
+        Text("SOS", "PASTXT", PascalTextFile.Write("  HI\n")).Should().Be("  HI\n");
     }
 
     /// <summary>
@@ -92,7 +103,12 @@ public class FilePreviewTests
             "2010  48 49                                            HI");
 
         FilePreview.Of("Commodore DOS 2", new("M", "M", "PRG", Address: 0xC000), [0x00, 0xC0, 0x60]).Text.Should().StartWith("BFFE  00 C0 60 ");
-        FilePreview.Bytes(new("M", "M", ""), new byte[0x10001]).Text.Should().StartWith("00000000  00");
+        FilePreview.Bytes("CP/M", new("M", "M", ""), new byte[0x10001]).Text.Should().StartWith("00000000  00");
+
+        // An auxiliary type that is not an address is not shown as one, and an Acorn's addresses end at 32 bits.
+        FilePreview.Bytes("ProDOS", new("R", "R", "TXT", Address: 128), [1]).Text.Should().StartWith("0000  01");
+        FilePreview.Bytes("ProDOS", new("R", "R", "BIN", Address: 128), [1]).Text.Should().StartWith("0080  01");
+        FilePreview.Bytes("Acorn DFS", new("R", "R", "", Address: 0xFFFFFFFF), new byte[17]).Text.Should().Contain("\n0000000F  00");
     }
 
     private static string Text(string fileSystem, string type, ReadOnlySpan<byte> contents)

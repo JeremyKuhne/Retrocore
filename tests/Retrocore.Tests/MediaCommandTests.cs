@@ -113,7 +113,7 @@ public class MediaCommandTests
 
         Directory.GetFiles(folder, "CHILD#040000", SearchOption.AllDirectories).Should().HaveCount(2);
         File.ReadAllText(Path.Join(folder, "OLD#062000")).Should().Be("OLD");
-        File.ReadAllText(Path.Join(folder, "OLD#062000 (2)")).Should().Be("NEW");
+        File.ReadAllText(Path.Join(folder, "OLD (2)#062000")).Should().Be("NEW");
 
         // A catalog that breaks off may have lost files.
         image = MediaVolumeTests.Dos();

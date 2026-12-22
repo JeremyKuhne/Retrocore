@@ -10,4 +10,5 @@ namespace Retrocore.Hosting;
 /// <param name="Path">The file's path in its volume.</param>
 /// <param name="Problem">What is wrong.</param>
 /// <param name="Copied">Whether the file was copied all the same.</param>
-public sealed record VolumeCopyProblem(string Path, string Problem, bool Copied);
+/// <param name="Taken">Whether it was not copied because its name was taken.</param>
+public sealed record VolumeCopyProblem(string Path, string Problem, bool Copied, bool Taken = false);

@@ -37,6 +37,8 @@ namespace Retrocore.Debug;
 /// </remarks>
 internal static class MediaCommand
 {
+    private const string OverwriteHint = "Use --overwrite to replace it.";
+
     private const string Usage = """
         Usage: retrocore media info <image> [--json]
                retrocore media ls <image> [directory] [--volume <number>] [--json]
@@ -252,9 +254,9 @@ internal static class MediaCommand
         (IMediaVolume volume, MediaReading reading) = source;
         HostFile file = volume.Export(name);
         string path = Directory.Exists(target) || Path.EndsInDirectorySeparator(target) ? Path.Join(target, file.Name) : target;
-        if (!overwrite && Path.Exists(path))
+        if (!overwrite && VolumeCopy.Taken(path, file) is { } there)
         {
-            throw new IOException($"{path} already exists; use --overwrite to replace it.");
+            throw new IOException($"{there} already exists. {OverwriteHint}");
         }
 
         VolumeCopy.Write(file, path, overwrite);
@@ -277,7 +279,8 @@ internal static class MediaCommand
         foreach (VolumeCopyProblem problem in copy.Problems)
         {
             string what = problem.Copied ? "copied, but something is wrong with it. " : "";
-            error.WriteLine($"{Printable(problem.Path)}: {what}{problem.Problem}");
+            string hint = problem.Taken ? $" {OverwriteHint}" : "";
+            error.WriteLine($"{Printable(problem.Path)}: {what}{problem.Problem}{hint}");
         }
 
         int copied = copy.Copies.Count;
@@ -301,7 +304,7 @@ internal static class MediaCommand
         byte[] contents = volume.Read(file.Path);
         string shown = (hex, text) switch
         {
-            (true, _) => FilePreview.Bytes(file, contents).Text,
+            (true, _) => FilePreview.Bytes(volume.FileSystem, file, contents).Text,
             (_, true) => FilePreview.AsText(volume.FileSystem, file, contents),
             _ => FilePreview.Of(volume.FileSystem, file, contents).Text
         };
@@ -317,10 +320,27 @@ internal static class MediaCommand
     // A file by its path, in any case when none has it as it is.
     private static MediaFile Find(IMediaVolume volume, string path)
     {
-        int slash = path.TrimEnd('/').LastIndexOf('/');
+        // A ProDOS path can start with the volume's name.
+        string whole = path;
+        if (volume.FileSystem is "ProDOS" or "SOS" && path is ['/', ..])
+        {
+            string root = $"/{volume.Name}/";
+            path = path.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? path[root.Length..] : path[1..];
+        }
+
+        int slash = path.LastIndexOf('/');
         MediaFile? InDirectory(string directory)
         {
-            IReadOnlyList<MediaFile> files = volume.List(directory);
+            IReadOnlyList<MediaFile> files;
+            try
+            {
+                files = volume.List(directory);
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
+            }
+
             return files.FirstOrDefault(file => file.Path == path)
                 ?? files.FirstOrDefault(file => string.Equals(file.Path, path, StringComparison.OrdinalIgnoreCase));
         }
@@ -328,7 +348,7 @@ internal static class MediaCommand
         // A slash can be in a name, as in LDOS's BASIC/CMD, as well as between directories.
         return InDirectory("")
             ?? (slash > 0 ? InDirectory(path[..slash]) : null)
-            ?? throw new FileNotFoundException($"The volume has no file '{path}'.", path);
+            ?? throw new FileNotFoundException($"The volume has no file '{whole}'.", whole);
     }
 
     private static int Search(string text, IReadOnlyList<string> places, bool contents, bool json, TextWriter output)

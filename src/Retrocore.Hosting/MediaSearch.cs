@@ -15,11 +15,11 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   A name matches when it has the text sought in it, or fits it when that has a <c>*</c> or <c>?</c>. Contents are
 ///   searched as <see cref="FilePreview"/> shows them, a program in its listing, and the bytes of any other file as
-///   characters, with their top bits left out. Case never counts.
+///   characters, with their top bits left out; there a <c>*</c> or <c>?</c> is only itself. Case never counts.
 ///  </para>
 ///  <para>
 ///   A folder is searched with the folders in it. An image is searched the first way it reads that has a volume. A file
-///   that is not an image, or that cannot be opened, is passed over.
+///   that is not an image, that cannot be opened or that a folder has hidden is passed over.
 ///  </para>
 /// </remarks>
 public static class MediaSearch

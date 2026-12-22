@@ -10,7 +10,7 @@ namespace Retrocore.Hosting;
 ///  A file on a disk image that <see cref="MediaSearch"/> found.
 /// </summary>
 /// <param name="Image">The image's path.</param>
-/// <param name="Volume">The volume's number in its image, from 1, over every way the image reads.</param>
+/// <param name="Volume">The volume's number in its image, from 1, as <c>retrocore media info</c> gives it.</param>
 /// <param name="FileSystem">The volume's file system.</param>
 /// <param name="File">The file.</param>
 /// <param name="Line">The line that holds the text, a long one cut about it, or null when the name matched.</param>

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using Retrocore.Assembler;
 using Retrocore.Debug.Language;
@@ -28,8 +29,12 @@ public sealed class AtariDosSourceTests
     private const int BootSectors = 3;
     private const int HeaderSize = 16;
 
-    // Where the boot sectors run on into DOS.SYS's own first bytes, which it loads over them.
+    private const int DirectorySector = 361;
+    private const int EntrySize = 16;
+
+    // Where the boot sectors run on into DOS.SYS's own first bytes, which it loads over them, and the end of DOS.SYS.
     private const int DosFile = 0x07CB;
+    private const int DosEnd = 0x1AD6;
 
     /// <summary>
     ///  The source assembles without diagnostics to DOS as it is in memory, pinned by its SHA-256.
@@ -40,12 +45,12 @@ public sealed class AtariDosSourceTests
         ReadOnlySpan<byte> bytes = Assemble();
         bytes.Length.Should().Be(AtariSdkModules.DosSize);
         Convert.ToHexString(SHA256.HashData(bytes))
-            .Should().Be("41F292010E3BD6147F6C7E560FA5EFB76B1E4B7834C18DCD076AABED1088AD0E");
+            .Should().Be("FB245871B2F3860BDCCEFF5F4BD38A6463A7D9A18FF76241632B217171F173CC");
     }
 
     /// <summary>
-    ///  The build is the master disk's: its boot sectors, and its DOS.SYS, followed through its sectors' links from the
-    ///  one the boot record names.
+    ///  The build is the master disk's: its boot sectors, its DOS.SYS, from the sector the boot record names, and its
+    ///  DUP.SYS, a binary file with one segment and then the address to run.
     /// </summary>
     [TestMethod]
     public void BuildMatchesTheMasterDisk()
@@ -55,17 +60,17 @@ public sealed class AtariDosSourceTests
         image.AsSpan(HeaderSize, BootSectors * SectorSize).SequenceEqual(build.AsSpan(0, BootSectors * SectorSize))
             .Should().BeTrue("the boot sectors are the build's first 384 bytes");
 
-        List<byte> file = [];
-        for (int sector = build[0x0F] | build[0x10] << 8; sector != 0;)
-        {
-            ReadOnlySpan<byte> data = image.AsSpan(HeaderSize + (sector - 1) * SectorSize, SectorSize);
-            file.AddRange(data[..data[127]]);
-            sector = (data[125] & 0x03) << 8 | data[126];
-        }
+        byte[] dos = ReadFile(image, build[0x0F] | build[0x10] << 8);
+        CompareWithBuild(build, DosFile, dos);
+        (DosFile + dos.Length).Should().Be(DosEnd);
 
-        int first = build.AsSpan(DosFile - AtariSdkModules.DosOrigin).CommonPrefixLength([.. file]);
-        first.Should().Be(file.Count, $"the first difference is at ${DosFile + first:X4}");
-        (DosFile + file.Count).Should().Be(AtariSdkModules.DosOrigin + AtariSdkModules.DosSize);
+        byte[] menu = ReadFile(image, FirstSector(image, "DUP     SYS"));
+        int end = AtariSdkModules.DosOrigin + AtariSdkModules.DosSize;
+        const int Start = AtariSdkModules.DosMenuOrigin;
+        byte[] header = [0xFF, 0xFF, Start & 0xFF, Start >> 8, (byte)((end - 1) & 0xFF), (byte)((end - 1) >> 8)];
+        menu.AsSpan(0, 6).ToArray().Should().Equal(header);
+        CompareWithBuild(build, Start, menu.AsSpan(6, end - Start));
+        menu.AsSpan(6 + end - Start).ToArray().Should().Equal([0xE0, 0x02, 0xE1, 0x02, 0x75, 0x20], "RUNAD is DUP_START");
     }
 
     /// <summary>
@@ -92,8 +97,8 @@ public sealed class AtariDosSourceTests
     }
 
     /// <summary>
-    ///  A breakpoint in the source, set before the disk boots, stops the machine in the DOS it loads: where the OS
-    ///  goes for DOS's menu.
+    ///  Breakpoints in the source, set before the disk boots, stop the machine in the DOS it loads: where the OS goes for
+    ///  DOS's menu, and then in the menu, which DOS.SYS loads.
     /// </summary>
     [TestMethod]
     [Timeout(120000)]
@@ -115,28 +120,75 @@ public sealed class AtariDosSourceTests
             ["speed"] = "max"
         });
 
-        string path = Path.GetFullPath(Path.Join(AtariSdkModules.SdkDirectory(directory: null), "Dos2", "Resident.asm"));
-        string[] text = File.ReadAllLines(path);
+        int entry = SetBreakpoint(client, "Resident.asm", "DOS_ENTRY:");
+        int menu = SetBreakpoint(client, "DupMenu.asm", "DRAW_MENU:");
+        client.Request("configurationDone", []);
+        client.Event("stopped");
+        RunTo(client, "Resident.asm", entry);
+        RunTo(client, "DupMenu.asm", menu);
+    }
 
-        // The instruction after the label, with lines from 1.
-        int line = Array.IndexOf(text, "DOS_ENTRY:") + 2;
+    // Sets a breakpoint at the instruction after a label, and returns its line.
+    private static int SetBreakpoint(DapTestClient client, string file, string label)
+    {
+        string path = Path.GetFullPath(Path.Join(AtariSdkModules.SdkDirectory(directory: null), "Dos2", file));
+
+        // Lines count from 1, and the instruction is on the one after the label's.
+        int line = Array.IndexOf(File.ReadAllLines(path), label) + 2;
         client.Request("setBreakpoints", new()
         {
             ["source"] = new JsonObject { ["path"] = path },
             ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = line })
         });
 
-        client.Request("configurationDone", []);
-        client.Event("stopped");
+        return line;
+    }
+
+    private static void RunTo(DapTestClient client, string file, int line)
+    {
         client.Request("continue", new() { ["threadId"] = 1 });
         client.Event("stopped").String("reason").Should().Be("breakpoint");
         JsonArray? frames = client.Request("stackTrace", new() { ["threadId"] = 1 })["stackFrames"] as JsonArray;
         JsonObject top = frames?[0] as JsonObject ?? [];
         top.Int("line").Should().Be(line);
-        Path.GetFileName((top["source"] as JsonObject)?.String("path")).Should().Be("Resident.asm");
+        Path.GetFileName((top["source"] as JsonObject)?.String("path")).Should().Be(file);
     }
 
     private static string SourcePath() => Path.Join(AtariSdkModules.SdkDirectory(directory: null), "Dos2.asm");
+
+    // The bytes of a file, followed through its sectors' links.
+    private static byte[] ReadFile(byte[] image, int sector)
+    {
+        List<byte> file = [];
+        while (sector != 0)
+        {
+            ReadOnlySpan<byte> data = image.AsSpan(HeaderSize + (sector - 1) * SectorSize, SectorSize);
+            file.AddRange(data[..data[127]]);
+            sector = (data[125] & 0x03) << 8 | data[126];
+        }
+
+        return [.. file];
+    }
+
+    // The first sector of the file the disk's directory has under a name.
+    private static int FirstSector(byte[] image, string name)
+    {
+        for (int at = HeaderSize + (DirectorySector - 1) * SectorSize; image[at] != 0; at += EntrySize)
+        {
+            if (Encoding.ASCII.GetString(image, at + 5, name.Length) == name)
+            {
+                return image[at + 3] | image[at + 4] << 8;
+            }
+        }
+
+        throw new FileNotFoundException(name);
+    }
+
+    private static void CompareWithBuild(byte[] build, int address, ReadOnlySpan<byte> file)
+    {
+        int first = build.AsSpan(address - AtariSdkModules.DosOrigin).CommonPrefixLength(file);
+        first.Should().Be(file.Length, $"the first difference is at ${address + first:X4}");
+    }
 
     private static byte[] Assemble()
     {

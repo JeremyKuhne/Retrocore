@@ -191,8 +191,8 @@ RESET clears both latches. A selected drive that is not ready interrupts the IFM
   vary with their phase. Running both CPUs gives them; there is no constant to look up.
 - **After `OUT $FD`** the IFM asks for HOLD at the next trailing edge of the computer's φ2, and keeps it until its
   firmware reads the byte at `$1400` [2 pp. 2-7 to 2-9]. An idle controller reads it on its next pass of the scan loop.
-  One in the middle of a command reads it only when the command is finished, so a second `OUT $FD` holds the computer
-  until then.
+  One that is seeking or moving a sector reads it only when that command is finished, so an `OUT $FD` then holds the
+  computer until the end of the command.
 - **Each DMA byte** asks for HOLD at a trailing edge of φ2, and waits for HLDA. One φ2 later the strobe goes out, and
   one more later the IFM's READY follows the computer's. The IFM's CPU then finishes its access, and HOLD ends unless a
   command byte is waiting [2 pp. 2-8 and 2-9].
@@ -200,9 +200,9 @@ RESET clears both latches. A selected drive that is not ready interrupts the IFM
   the state after T3 otherwise, and finishes T4 and T5 meanwhile. After HOLD it resumes with the next machine cycle [11
   p. 2-13]. A halted 8080 acknowledges too.
 - **A stopped computer** has READY low, so it acknowledges nothing, and each machine cycle the panel lets through frees
-  at most one DMA byte. EXAMINE lets three through, and the boot first writes `JMP 0`, three bytes, so EXAMINE may be
-  needed more than once; phase 3 measures how often. After RUN the computer loops on that jump while the loader is
-  written behind it, until the firmware changes the jump's low byte [2, listing `$0015`-`$0033`].
+  at most one DMA byte. EXAMINE lets three through. The boot first writes `JMP 0`, three bytes, and whether one EXAMINE
+  is enough depends on how soon each is ready; phase 3 measures it. After RUN the computer loops on that jump while the
+  loader is written behind it, until the firmware changes the jump's low byte [2, listing `$0015`-`$0033`].
 
 ### The front panel's controls
 

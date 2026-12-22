@@ -276,15 +276,48 @@ public abstract partial class BasicDialect
     /// <returns>Whether it is a prefix: by default, the <see cref="FunctionPrefix"/>.</returns>
     internal virtual bool IsPrefix(byte value) => value == FunctionPrefix;
 
+    private int _stackForToken = -2;
+    private int _stackGosubToken = -2;
+    private HashSet<string>? _allKeywordSet;
+
+    /// <summary>
+    ///  Tests whether a word is among <see cref="AllKeywords"/>.
+    /// </summary>
+    /// <param name="word">The word to check.</param>
+    /// <returns>Whether the dialect reserves it.</returns>
+    internal bool HasKeyword(string word)
+    {
+        HashSet<string>? set = Volatile.Read(ref _allKeywordSet);
+        if (set is null)
+        {
+            HashSet<string> built = [.. AllKeywords];
+            set = Interlocked.CompareExchange(ref _allKeywordSet, built, comparand: null) ?? built;
+        }
+
+        return set.Contains(word);
+    }
+
     /// <summary>
     ///  Gets the token that marks a FOR entry on BASIC's stack.
     /// </summary>
-    internal virtual int StackForToken => FirstToken + Keywords.ToList().IndexOf("FOR");
+    internal virtual int StackForToken =>
+        _stackForToken != -2 ? _stackForToken : (_stackForToken = FirstToken + IndexOfKeyword(Keywords, "FOR"));
 
     /// <summary>
     ///  Gets the token that marks a GOSUB entry on BASIC's stack.
     /// </summary>
-    internal virtual int StackGosubToken => FirstToken + Keywords.ToList().IndexOf("GOSUB");
+    internal virtual int StackGosubToken =>
+        _stackGosubToken != -2 ? _stackGosubToken : (_stackGosubToken = FirstToken + IndexOfKeyword(Keywords, "GOSUB"));
+
+    private static int IndexOfKeyword(IReadOnlyList<string> keywords, string target)
+    {
+        for (int index = 0; index < keywords.Count; index++)
+        {
+            if (keywords[index] == target) { return index; }
+        }
+
+        return -1;
+    }
 
     /// <summary>
     ///  Finds a dialect by its <see cref="Name"/> or one of its <see cref="Aliases"/>.

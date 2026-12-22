@@ -57,6 +57,12 @@ public sealed class AtariTapeCodec : IImageCodec
             losses.Add($"Tones shorter than 0.{AtariTapeWave.ShortestTone} ms can't be read back from the recording.");
         }
 
+        const int FastestBaud = 10_000 / AtariTapeWave.ShortestTone;
+        if (tape.Blocks.Any(block => block.Data.Length != 0 && block.Baud > FastestBaud))
+        {
+            losses.Add($"Records faster than {FastestBaud} baud can't be read back from the recording.");
+        }
+
         return new(AtariTapeWave.Write(tape), losses);
     }
 }

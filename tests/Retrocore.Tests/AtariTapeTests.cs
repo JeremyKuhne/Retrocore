@@ -647,5 +647,11 @@ public class AtariTapeTests
         new AtariTapeCodec("WAV").Encode(tape.Snapshot()).IsLossless.Should().BeTrue();
         AtariTape tones = new([new(100, 600, [], [40, 2, 40])]);
         new AtariTapeCodec("WAV").Encode(tones.Snapshot()).Losses.Should().ContainSingle().Which.Should().Contain("0.4 ms");
+        AtariTape fast = new([new(100, 2500, [0x55, 0x55, 0xFC, 0x12], Durations: null)]);
+        wave = new AtariTapeCodec("WAV").Encode(fast.Snapshot());
+        wave.IsLossless.Should().BeTrue();
+        AtariTapeCodec.Load(wave.Bytes).Tape.Blocks[0].Data.Should().Equal(fast.Blocks[0].Data);
+        fast = new([new(100, 19_200, [0x55, 0x55, 0xFC, 0x12], Durations: null)]);
+        new AtariTapeCodec("WAV").Encode(fast.Snapshot()).Losses.Should().ContainSingle().Which.Should().Contain("2500 baud");
     }
 }

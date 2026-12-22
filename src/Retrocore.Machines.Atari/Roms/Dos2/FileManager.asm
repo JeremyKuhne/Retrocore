@@ -293,8 +293,8 @@ SETFCB:
 
 ;; Sets a file's control block up to read it from its start, and reads its first sector.
 ;; In: X = the file's control block, CDIRD = its directory entry
+;; Out: carry = set when the file is empty, X = CURFCB
 ;; Uses: A, Y
-;; Keeps: X
 ;; See: <RDNSO>
 DFRDSU:
     jsr SETFCB
@@ -807,7 +807,7 @@ TLF:
 ;; Moves an open file to a place that <XNOTE> gave.
 ;; In: X = the IOCB's offset, ICAX3/ICAX4 = the sector, ICAX5 = the byte in its data
 ;; Errors: the file is new or being appended to (171), the place isn't in a sector of the file (166; or 164 for another
-;; file's sector)
+;;   file's sector)
 XPOINT:
     lda FCBFLG,x
     bmi PERR1
@@ -1083,7 +1083,7 @@ CVDY:
 
 ;; Puts a number's highest digit in the line.
 ;; In: A = the number's high byte, Y = its low byte, X = the digit's place value, 100 or 10, FMSTEMP4 = where in the
-;; line
+;;   line
 ;; Out: A = the rest's high byte, Y = its low byte, FMSTEMP4 = the next place
 ;; Uses: X
 CVDIGIT:

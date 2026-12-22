@@ -105,8 +105,8 @@ LOAD_FILE_WITH:
 ;; of the file: a later segment in DUP.SYS's memory then neither puts the user's memory back nor has DUP.SYS loaded
 ;; again.
 ;; In: LOAD_FLAGS, LOAD_ONLY = how, ICBAL+IOCB_SIZE, ICBAH+IOCB_SIZE = the name's address
-;; Out: A, X = 0 when it was loaded; 1 when it couldn't be opened, 3 when it isn't a binary file, or Y = X = A = the
-;; status of an error in reading it
+;; Out: A, X = 0 when it was loaded, 1 when it couldn't be opened, 3 when it isn't a binary file, or the status of an
+;;   error in reading it, Y = the same status after that error
 ;; Uses: INITAD, RUNAD, ICCOM, ICAX1
 LOAD_FILE:
     lda #<DEFAULT_ROUTINE
@@ -497,11 +497,11 @@ FIND_MEMSAV:
 ;; Writes the binary file that DUP.SYS's option K, or H for DUP.SYS, has opened and started: its one segment, then a
 ;; segment each for INITAD and RUNAD, if the user gave them.
 ;;
-;; DUP.SYS sets the three operands below. The first is nonzero after option K gets a segment that starts below $3200: the
-;; user's memory is then put back before the segment is written, and DUP.SYS loaded again after, when MEM.SAV has it.
-;; Only that case undoes the count here, so a save without MEM.SAV leaves the operand for the next save.
+;; DUP.SYS sets the three operands below. The first is nonzero after option K gets a segment that starts below $3200:
+;; the user's memory is then put back before the segment is written, and DUP.SYS loaded again after, when MEM.SAV has
+;; it. Only that case undoes the count here, so a save without MEM.SAV leaves the operand for the next save.
 ;; In: IOCB 1 = the file, with the segment's address and length, SAVE_NEEDS_MEMORY+1, SAVE_INIT+1, SAVE_RUN+1 = what to
-;; do, INITAD, RUNAD = the addresses
+;;   do, INITAD, RUNAD = the addresses
 SAVE_FILE:
 SAVE_NEEDS_MEMORY:
     lda #0                          ; the operand: nonzero to put the user's memory back
@@ -548,7 +548,7 @@ SAVE_DONE:
 
 ;; Writes a two-byte segment that sets INITAD or RUNAD.
 ;; In: A = the vector's high byte, X = its low byte, VECTOR_SEGMENT = its low byte, VECTOR_VALUE = its value, IOCB 1 =
-;; the file, set to put bytes
+;;   the file, set to put bytes
 ;; Out: Y = the status, X = IOCB 1's offset
 PUT_VECTOR:
     sta VECTOR_SEGMENT+1

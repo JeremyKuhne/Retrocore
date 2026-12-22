@@ -11,7 +11,7 @@
 ;; Out: FNAME = the name, Y = the offset of the character that ended it, X = CURFCB
 ;; Uses: A, ZBUFP
 ;; Errors: no colon in the second or third character, or a name that starts with a digit or anything else but a letter,
-;; a wild card or a period (165)
+;;   a wild card or a period (165)
 ;; See: <FNDCNX>
 FNDCODE:
     lda ICBAL,x
@@ -110,8 +110,8 @@ FDSC2:
 ;; entry a new file can have, in DHOLES, DHOLED and DHFNUM.
 ;; In: FNAME = the name, with a question mark matching any character
 ;; Out: carry = clear when it found one, set when not, CDIRS, CDIRD = its sector and offset, Y = the same offset plus
-;; <NAME_SIZE>, SFNUM = its number, DHOLES = the sector of the free entry it passed, or $FF when it passed none, X =
-;; CURFCB
+;;   <NAME_SIZE>, SFNUM = its number, DHOLES = the sector of the free entry it passed, or $FF when it passed none, X =
+;;   CURFCB
 ;; Uses: A
 ;; See: <CSFDIR>
 SFDIR:
@@ -124,7 +124,7 @@ SFDIR:
 
 ;; Searches on from the last file found, for the next.
 ;; In: SFNUM, CDIRS, CDIRD = the last file found
-;; Out: carry = clear when it found one, set when not, with the rest as <SFDIR> leaves it
+;; Out: X, Y = as <SFDIR> leaves them, and the variables too, carry = clear when it found one, set when not
 ;; Uses: A
 ;; See: <SFDIR>
 CSFDIR:
@@ -183,9 +183,8 @@ SDRTN:
 ;; Finishes with a file's sector and goes on to the next: writes a new file's sector and starts another, or writes a
 ;; sector that was updated and reads the next.
 ;; In: X = the file's control block
-;; Out: carry = set at the end of a file being updated
+;; Out: carry = set at the end of a file being updated, X = CURFCB
 ;; Uses: A, Y
-;; Keeps: X
 ;; Errors: SIO's, after closing the file if it was in writing; the disk is full (162); and <RDNSO>'s
 WRTNXS:
     lda FCBFLG,x
@@ -203,9 +202,8 @@ WRTN1:
 
 ;; Writes a new file's sector, linked to the one in FCBLSN, and starts an empty one.
 ;; In: X = the file's control block, FCBLSN = the next sector, 0 for none
-;; Out: carry = clear
+;; Out: carry = clear, X = CURFCB
 ;; Uses: A, Y
-;; Keeps: X
 ;; Errors: SIO's, after closing the file
 WRTLSEC:
     lda FCBDLN,x
@@ -215,9 +213,8 @@ WRTLSEC:
 ;; Writes the sector in the buffer with its count of bytes as it is, linked to the one in FCBLSN, and starts an empty
 ;; one.
 ;; In: X = the file's control block, FCBLSN = the next sector, 0 for none
-;; Out: carry = clear
+;; Out: carry = clear, X = CURFCB
 ;; Uses: A, Y
-;; Keeps: X
 ;; Errors: SIO's, after closing the file
 WRTN2:
     ; The link: the file's number and the sector's high bits, then its low byte.
@@ -287,9 +284,8 @@ MVLSN:
 
 ;; Goes on to a file's next sector to read, first finishing with the one that is there if the file is open to write.
 ;; In: X = the file's control block
-;; Out: carry = set at the end of the file
+;; Out: carry = set at the end of the file, X = CURFCB
 ;; Uses: A, Y
-;; Keeps: X
 ;; Errors: SIO's, or the sector is another file's (164)
 ;; See: <WRTNXS>
 RDNXTS:
@@ -299,9 +295,8 @@ RDNXTS:
 
 ;; Reads the sector in FCBLSN.
 ;; In: X = the file's control block
-;; Out: carry = set at the end of the file, when FCBLSN is 0
+;; Out: carry = set at the end of the file, when FCBLSN is 0, X = CURFCB
 ;; Uses: A, Y
-;; Keeps: X
 ;; Errors: SIO's, or the sector is another file's (164), unless the command is a delete: that ends it there
 RDNSO:
     lda FCBLSN,x
@@ -564,7 +559,7 @@ GSERR:
 ;; Sets a command up: where to return to, and the file's drive and sector buffer.
 ;; In: X = the IOCB's offset, ICDNOZ = the drive
 ;; Out: CURFCB = X, ENTSTK = the stack as the command's own return needs it, ZDRVA = the drive's VTOC buffer, ZSBA =
-;; the file's sector buffer, DRVTYP, DRVMDL, DRVLBT = the drive's type and its sectors' offsets, DUNIT = the drive
+;;   the file's sector buffer, DRVTYP, DRVMDL, DRVLBT = the drive's type and its sectors' offsets, DUNIT = the drive
 ;; Uses: A, Y
 ;; Keeps: X
 ;; Errors: no such drive (160), no buffer free (161)

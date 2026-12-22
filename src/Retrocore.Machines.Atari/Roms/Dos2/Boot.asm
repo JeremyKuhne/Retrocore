@@ -118,7 +118,7 @@ INCBA:
 
 ;; Reads or writes a sector: <BSIOR> for a given sector.
 ;; In: A = the sector's high byte, Y = its low byte, X = the drive type (<DRVTBL>), carry = set to write, DUNIT = the
-;; drive, DBUFLO/DBUFHI = the buffer
+;;   drive, DBUFLO/DBUFHI = the buffer
 ;; Out: A = the status, negative = set on an error, X = CURFCB
 ;; Uses: Y, RETRY
 BSIO:
@@ -127,7 +127,7 @@ BSIO:
 
 ;; Reads or writes the sector the device control block names.
 ;; In: X = the drive type (<DRVTBL>), carry = set to write, DUNIT = the drive, DAUX1/DAUX2 = the sector, DBUFLO/DBUFHI
-;; = the buffer
+;;   = the buffer
 ;; Out: A = the status, negative = set on an error, X = CURFCB
 ;; Uses: Y, RETRY
 BSIOR:
@@ -144,7 +144,7 @@ DSIO1:
 
 ;; Does the device control block's disk command, with 4 tries, through the OS's SIO.
 ;; In: A = the bus ID, Y = the timeout in seconds, X = the drive type (<DRVTBL>), DCOMND = the command, DSTATS = the
-;; direction
+;;   direction
 ;; Out: A = the status, negative = set on an error, X = CURFCB
 ;; Uses: Y, RETRY
 ;; See: <BSIO>, <XFORMAT>

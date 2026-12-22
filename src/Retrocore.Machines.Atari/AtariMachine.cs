@@ -74,7 +74,8 @@ public sealed class AtariMachine
     /// <param name="chip">GTIA or the earlier CTIA.</param>
     /// <param name="diskDrives">How many disk drives are on the serial bus, 0-4.</param>
     /// <param name="driveKind">
-    ///  How the disk drives are emulated: by default as 810s, which needs the 810's firmware in <paramref name="roms"/>.
+    ///  How the disk drives are emulated: by default as 810s, which needs the 810's firmware in <paramref name="roms"/>, as
+    ///  1050s need the 1050's.
     /// </param>
     public AtariMachine(
         AtariRoms roms,

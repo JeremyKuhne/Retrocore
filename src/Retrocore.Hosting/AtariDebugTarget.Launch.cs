@@ -26,10 +26,10 @@ internal sealed partial class AtariDebugTarget
     ///   cache's <c>atari8-roms/extract</c>, each holding MAME's <c>a800</c> or <c>a800pal</c> chips in the folder or
     ///   its <c>a800</c> or <c>a800pal</c> folder. Atari BASIC follows them: with the dumps, it is
     ///   <c>basic-revc.rom</c> (or <c>-reva</c>, <c>-revb</c>) in the dumps' folder or its <c>basic</c> folder when it
-    ///   is there, else the SDK's build. The 810's firmware, which is the drive's and not the machine's, is MAME's
-    ///   <c>atari810</c> set beside the dumps, or in an <c>atari810</c> folder in the folder the dumps are looked for
-    ///   in whatever <c>roms</c> says (<see cref="LaunchRoms.Folder"/>), else the SDK's build. A BASIC or 810 dump
-    ///   that cannot be read or is the wrong size refuses the launch from a folder it names (<c>romDirectory</c> or
+    ///   is there, else the SDK's build. The 810's or 1050's firmware, which is the drive's and not the machine's, is
+    ///   MAME's <c>atari810</c> or <c>atari1050</c> set beside the dumps, or in a folder of that name in the folder the
+    ///   dumps are looked for in whatever <c>roms</c> says (<see cref="LaunchRoms.Folder"/>), else the SDK's build. A
+    ///   BASIC or drive dump that cannot be read or is the wrong size refuses the launch from a folder it names (<c>romDirectory</c> or
     ///   <c>RETROCORE_ATARI_ROMS</c>), and is passed over for the SDK's build in the cache's folder.
     ///  </para>
     ///  <para>
@@ -119,8 +119,9 @@ internal sealed partial class AtariDebugTarget
         AtariDiskDriveKind kind = (args.String("diskDrive") ?? "atari810") switch
         {
             "atari810" => AtariDiskDriveKind.Atari810,
+            "atari1050" => AtariDiskDriveKind.Atari1050,
             "sio" => AtariDiskDriveKind.CommandLevel,
-            _ => throw new ArgumentException("diskDrive must be atari810 or sio.")
+            _ => throw new ArgumentException("diskDrive must be atari810, atari1050 or sio.")
         };
 
         AtariControllerType controllers = AtariControllerInput.ParseType(args);
@@ -155,11 +156,14 @@ internal sealed partial class AtariDebugTarget
             ? AtariSdkModules.AssembleXlOs(sdk, XlOs(model)).Sections[0].Bytes.ToArray()
             : AtariSdkModules.BuildImage(sdk, os));
 
-        // The 810's firmware is the drive's: found in the folders the dumps are looked for in, whatever roms says.
+        // The drive's firmware is its own: found in the folders the dumps are looked for in, whatever roms says.
         byte[]? firmware = null;
-        if (drives != 0 && kind == AtariDiskDriveKind.Atari810)
+        if (drives != 0 && kind != AtariDiskDriveKind.CommandLevel)
         {
-            firmware = DriveFirmware(args, directory) ?? AtariSdkModules.Assemble810(sdk, 'C').Sections[0].Bytes.ToArray();
+            firmware = DriveFirmware(args, directory, kind);
+            firmware ??= (kind == AtariDiskDriveKind.Atari1050
+                ? AtariSdkModules.Assemble1050(sdk, 'L')
+                : AtariSdkModules.Assemble810(sdk, 'C')).Sections[0].Bytes.ToArray();
         }
 
         // An XL's BASIC is in it even when OPTION leaves it off.
@@ -395,21 +399,28 @@ internal sealed partial class AtariDebugTarget
         },
         $"MAME's {XlSets(model)[0]} set");
 
-    // The 810's firmware, MAME's atari810 set: beside the dumps the launch runs, or in an atari810 folder in, beside or
-    // the folder the dumps are looked for in; null for none. A chip that cannot be read, or is the wrong size, refuses
-    // the launch from a folder it names (romDirectory or the variable), and is passed over for the build from the
-    // cache's.
-    private static byte[]? DriveFirmware(JsonObject args, string? dumps)
+    // The drive's firmware, MAME's atari810 or atari1050 set: beside the dumps the launch runs, or in a folder of the
+    // set's name in, beside or the folder the dumps are looked for in; null for none. A chip that cannot be read, or is
+    // the wrong size, refuses the launch from a folder it names (romDirectory or the variable), and is passed over for
+    // the build from the cache's.
+    private static byte[]? DriveFirmware(JsonObject args, string? dumps, AtariDiskDriveKind kind)
     {
+        bool is1050 = kind == AtariDiskDriveKind.Atari1050;
+        string set = is1050 ? "atari1050" : "atari810";
+        int size = is1050 ? Atari1050.RomSize : Atari810.RomSize;
+        string[] names = is1050
+            ? [.. "LKJH".Select(Atari1050Firmware.File)]
+            : [Atari810Firmware.RevisionCFile, Atari810Firmware.RevisionBFile];
+
         string? folder = dumps ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
         if (folder is null) { return null; }
         bool named = NamesDumps(args);
 
         string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)) ?? folder;
-        string[] folders = [Path.Join(folder, "atari810"), Path.Join(parent, "atari810"), folder];
+        string[] folders = [Path.Join(folder, set), Path.Join(parent, set), folder];
         foreach (string candidate in folders)
         {
-            foreach (string name in (string[])[Atari810Firmware.RevisionCFile, Atari810Firmware.RevisionBFile])
+            foreach (string name in names)
             {
                 string path = Path.Join(candidate, name);
                 if (Directory.Exists(path)) { continue; }
@@ -418,8 +429,8 @@ internal sealed partial class AtariDebugTarget
                 {
                     // Read rather than ask File.Exists first, which answers false for a chip it may not read.
                     byte[] rom = File.ReadAllBytes(path);
-                    if (rom.Length == Atari810.RomSize) { return rom; }
-                    problem = $"{name} is {rom.Length} bytes, not {Atari810.RomSize}.";
+                    if (rom.Length == size) { return rom; }
+                    problem = $"{name} is {rom.Length} bytes, not {size}.";
                 }
                 catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
                 {

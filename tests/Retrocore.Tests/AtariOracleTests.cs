@@ -192,20 +192,88 @@ public class AtariOracleTests
 
         // POKEY's output bit powers on in no fixed state; MAME's is low.
         machine.Bus.Pokey.SerialDataBit = false;
-        List<Row> actual = Collapse(WithoutDataOut(RunDrive(machine, drive, Seconds)));
+        List<Row> traced = RunDrive(
+            machine,
+            drive.Bus.Peek,
+            () => drive.Processor.Registers,
+            registers => drive.Processor.Registers = registers,
+            trace => drive.InstructionStarting = trace,
+            Seconds);
+
+        List<Row> actual = Collapse(WithoutDataOut(traced));
         int end = expected.FindIndex(row => row.Pc == 0x0C30);
         end.Should().BeGreaterThan(40_000, "MAME ran the drive's start-up");
         actual.Count.Should().BeGreaterThan(end);
         Compare(expected[..(end + 1)], actual[..(end + 1)]);
     }
 
-    private static List<Row> RunDrive(AtariMachine machine, Atari810 drive, int seconds)
+    /// <summary>
+    ///  A 1050 on the serial bus, switched on with the computer: its 6507 runs the same instructions with the same
+    ///  registers as MAME's <c>atari1050</c> through its self-test (the RIOT's ports, the WD2793's registers and step
+    ///  timing, the ROM's checksum and the RAM), the motor's start and the head stepped in ten tracks.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The comparison ends at the firmware's first read of the track 0 line (<c>$F1C9</c>): MAME's 1050 has no floppy
+    ///   drive attached. Disk operations are tested in <see cref="Atari1050Tests"/> and <see cref="AtariDiskTests"/>.
+    ///  </para>
+    /// </remarks>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void Atari1050PowerOnMatchesMame()
+    {
+        string mame = Environment.GetEnvironmentVariable("RETROCORE_MAME")
+            ?? Path.Join(ExternalTestData.Root, "mame", "mame.exe");
+
+        string roms = Path.Join(Path.GetDirectoryName(Path.GetDirectoryName(AtariMachineTests.RomDirectory)), "mame");
+        string chip = Path.Join(AtariMachineTests.RomDirectory, "co12399b.rom");
+        if (!File.Exists(mame) || !File.Exists(Path.Join(roms, "atari1050.zip")) || !File.Exists(chip))
+        {
+            Assert.Inconclusive("MAME or the Atari and 1050 ROM sets are missing.");
+        }
+
+        const int Seconds = 1;
+        List<Row> expected = RunMame(mame, roms, Seconds, cartridge: null, sio: "a1050", cpu: ":sio:a1050:fdcpu");
+        AtariRoms atariRoms = new(AtariRoms.LoadImageFromDirectory(AtariMachineTests.RomDirectory), AtariMachineTests.Firmware1050());
+        AtariMachine machine = new(atariRoms, diskDrives: 1, driveKind: AtariDiskDriveKind.Atari1050);
+        Atari1050 drive = (Atari1050)machine.Drives[0];
+        drive.PowerOn();
+        machine.PowerOn();
+        List<Row> actual = RunDrive(
+            machine,
+            drive.Bus.Peek,
+            () => drive.Processor.Registers,
+            registers => drive.Processor.Registers = registers,
+            trace => drive.InstructionStarting = trace,
+            Seconds);
+
+        // MAME wires nothing to port A, so its DRQ line (PA7) reads high throughout, and the computer's data-out line (PB6)
+        // changes when the OS first sets SKCTL, some milliseconds apart in the two. The firmware's reads leave them in the
+        // accumulator, the sign and overflow, so bits 7 and 6 of both are left out.
+        expected = Collapse(expected.Select(WithoutLines));
+        actual = Collapse(actual.Select(WithoutLines));
+        int end = expected.FindIndex(row => row.Pc == 0xF1C9);
+        end.Should().BeGreaterThan(100, "MAME ran the drive's start-up");
+        actual.Count.Should().BeGreaterThan(end);
+        Compare(expected[..(end + 1)], actual[..(end + 1)]);
+
+        static Row WithoutLines(Row row) => row with { A = (byte)(row.A & 0x3F), P = (byte)(row.P & 0x3F) };
+    }
+
+    // Traces a drive's 6507 while the machine runs for some seconds.
+    private static List<Row> RunDrive(
+        AtariMachine machine,
+        Func<ushort, byte> peek,
+        Func<ProcessorRegisters> get,
+        Action<ProcessorRegisters> set,
+        Action<Action?> trace,
+        int seconds)
     {
         OpCode[] opcodes = OpcodeTable.Get(ProcessorVariant.Mos6502).ToArray();
         List<Row> rows = [];
-        drive.InstructionStarting = () =>
+        trace(() =>
         {
-            ProcessorRegisters r = drive.Processor.Registers;
+            ProcessorRegisters r = get();
             if (rows.Count == 0)
             {
                 // The registers' power-on contents are happenstance; take MAME's.
@@ -214,17 +282,17 @@ public class AtariOracleTests
                 r.Y = 0;
                 r.StackPointer = 0xFD;
                 r.Status = (StatusRegister)0x36;
-                drive.Processor.Registers = r;
+                set(r);
             }
 
             byte status = (byte)((byte)r.Status & 0xEF);
-            OpCode opcode = opcodes[drive.Bus.Peek(r.ProgramCounter)];
+            OpCode opcode = opcodes[peek(r.ProgramCounter)];
             rows.Add((r.ProgramCounter, r.Accumulator, r.X, r.Y, status, r.StackPointer, opcode.Instruction, 0));
-        };
+        });
 
         long end = (long)seconds * AtariTiming.CpuHertz(AtariVideoStandard.Ntsc);
         while (machine.Bus.Cycles < end) { machine.StepCycle(); }
-        drive.InstructionStarting = null;
+        trace(obj: null);
         return rows;
     }
 

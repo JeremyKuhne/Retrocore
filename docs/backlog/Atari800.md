@@ -1,15 +1,15 @@
 # Backlog: the Atari 400, 800, XL and XE
 
-Status: **built.** The 400, 800, 600XL, 800XL, 65XE and 130XE, the 410, the 810, the ROM sources, the debugger, the
+Status: **built.** The 400, 800, 600XL, 800XL, 65XE and 130XE, the 410, the 810, the 1050, the ROM sources, the debugger, the
 extension and the Desktop are done ([the guide](../Atari800.md)). What is left is below.
 
 ## Later
 
 - The XL and XE: left are the 1200XL's OS and the 800XE's (rev. 3) as `VERSION` builds of `OsXl.asm`, launching the
-  1200XL and its function keys, and the 1050.
+  1200XL and its function keys.
 - The 850 interface, printers and other serial bus devices.
 - Atari DOS 2.0S as an SDK source, as DOS 3.3 is.
-- The 810's 6507 as a second processor in the debugger.
+- The 810's and 1050's 6507 as a second processor in the debugger.
 - A display list view, beyond the memory views and `Os.asm`'s names for ANTIC's registers.
 - Hover help for Atari BASIC's words in `Keywords.txt`.
 
@@ -24,7 +24,6 @@ extension and the Desktop are done ([the guide](../Atari800.md)). What is left i
   chunks of newer `.cas` files are not read, and the 410's audio track is not played.
 - **Disks:** an `.atr` image holds no bad or weak sectors and no timing, so copy protection fails. APE's and Altirra's
   extensions to the format do.
-- **The 810:** revision E of its ROM, with its download commands, is not built. The firmware times the motor's run-on
-  after a command with two FD1771 Restores that no track 0 sensor ends. The emulated FD1771 ends them at once, so the
-  motor stops sooner than a real one.
-- **Speed:** an idle 810 runs its firmware all the time; letting it sleep would save that.
+- **The 810:** revision E of its ROM, with its download commands, is not built.
+- **The 1050:** an image has one density, track 0's, so a track a program writes in the other isn't kept.
+- **Speed:** an idle 810 or 1050 runs its firmware all the time; letting it sleep would save that.

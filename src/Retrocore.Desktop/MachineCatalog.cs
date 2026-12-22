@@ -243,6 +243,7 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_atariDrives = new("diskDrive", "Disk drives",
     [
         new("Atari 810", "atari810", "The drive's own 6507 runs its firmware, at the 810's speed"),
+        new("Atari 1050", "atari1050", "The drive's own 6507 runs its firmware; reads and writes enhanced density (130 KB) too"),
         new("SIO", "sio", "Commands answered at once, at the bus's speed"),
     ], "atari810");
 

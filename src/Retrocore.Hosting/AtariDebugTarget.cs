@@ -530,7 +530,7 @@ internal sealed partial class AtariDebugTarget
                 "disk",
                 "Disk drives",
                 _machine.Drives.Count == 0 ? "none" : $"{_machine.Drives.Count} × {DriveText()}",
-                "The launch's diskDrives option, 0 to 4, and diskDrive: atari810 or sio.",
+                "The launch's diskDrives option, 0 to 4, and diskDrive: atari810, atari1050 or sio.",
                 _machine.Drives.Count != 0 ? [.. _machine.Drives.Select(drive => drive.Id)] : null)
         ];
     }
@@ -592,8 +592,13 @@ internal sealed partial class AtariDebugTarget
         return string.Join(", ", names) + (SdkRoms ? ", from the SDK's sources" : "");
     }
 
-    // The drives' kind: an 810 with its firmware's revision, or the command-level drive.
-    private string DriveText() => _machine.Drives[0] is Atari810 drive ? $"810, firmware rev. {drive.Revision}" : "SIO disk drive";
+    // The drives' kind: an 810 or a 1050 with its firmware's revision, or the command-level drive.
+    private string DriveText() => _machine.Drives[0] switch
+    {
+        Atari810 drive => $"810, firmware rev. {drive.Revision}",
+        Atari1050 drive => $"1050, firmware rev. {drive.Revision}",
+        _ => "SIO disk drive"
+    };
 
     // Presses or lets go of a key that types nothing.
     private void Hold(int code, bool held)

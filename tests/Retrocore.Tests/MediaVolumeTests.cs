@@ -181,7 +181,7 @@ public class MediaVolumeTests
             volume.Space.Should().Be(new VolumeSpace(total - 10, total, 512, "blocks"));
         }
 
-        byte[] sos = ProDosVolume.Read(small).Inject("SOS.KERNEL", [1]);
+        byte[] sos = ProDosVolume.Read(small).Write("SOS.KERNEL", [1]);
         Single(sos, "po", "ProDOS order").FileSystem.Should().Be("SOS");
     }
 
@@ -193,7 +193,7 @@ public class MediaVolumeTests
     {
         byte[] image = MediaExplorerFixtures.ProDos(280);
         MediaExplorerFixtures.Block(image, 2)[0x24] = 12;
-        for (int file = 0; file < 12; file++) { image = ProDosVolume.Read(image).Inject($"FILE{file}", [(byte)file]); }
+        for (int file = 0; file < 12; file++) { image = ProDosVolume.Read(image).Write($"FILE{file}", [(byte)file]); }
 
         // The first block has the header and 11 entries, so the rest start the next, and nothing is past its twelfth.
         MediaExplorerFixtures.Block(image, 2)[4 + (12 * 0x27)].Should().Be(0);
@@ -203,9 +203,9 @@ public class MediaVolumeTests
         volume.List().Should().HaveCount(14);
         volume.List()[1].Type.Should().Be("BINARY");
         volume.Read("FILE11").Should().Equal(11);
-        byte[] typed = ProDosVolume.Read(image).Inject("PROGRAM", [1], new MediaFileOptions { Type = "BASIC" });
+        byte[] typed = ProDosVolume.Read(image).Write("PROGRAM", [1], new MediaFileOptions { Type = "BASIC" });
         ProDosVolume.Read(typed).List()[^1].TypeCode.Should().Be(9);
-        typed = ProDosVolume.Read(image).Inject("PROGRAM", [1], new MediaFileOptions { Type = "BAS" });
+        typed = ProDosVolume.Read(image).Write("PROGRAM", [1], new MediaFileOptions { Type = "BAS" });
         ProDosVolume.Read(typed).List()[^1].TypeCode.Should().Be(9);
     }
 
@@ -236,7 +236,7 @@ public class MediaVolumeTests
         volume.Read("OLD").Should().Equal("OLD"u8.ToArray());
         Action odd = () => volume.Read("ODD");
         odd.Should().Throw<InvalidDataException>();
-        Action write = () => ProDosVolume.Read(image).Inject("NEW", [1]);
+        Action write = () => ProDosVolume.Read(image).Write("NEW", [1]);
         write.Should().Throw<InvalidDataException>();
     }
 

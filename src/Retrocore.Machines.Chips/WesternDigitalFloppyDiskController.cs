@@ -58,6 +58,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     private readonly bool _sensorsWired;
     private readonly bool _fd1771At1Megahertz;
     private readonly bool _wd1770;
+    private readonly bool _readyTied;
     private bool _externalIndex;
     private bool _motorHeld;
     private int _selected = -1;
@@ -120,6 +121,11 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  the Atari 810's are, rather than the 2 MHz step rates (6-20 ms) and the 15 ms delay the controller otherwise
     ///  uses.
     /// </param>
+    /// <param name="readyTied">
+    ///  Whether the board ties READY true with the other drive lines wired, as the Color Computer's does. The
+    ///  controller then takes a command with no drive selected, no disk in it or its motor stopped, and searches: with
+    ///  no index pulse to count it goes on until the disk turns or a force interrupt ends it.
+    /// </param>
     public WesternDigitalFloppyDiskController(
         int clockHertz,
         bool wd179x = false,
@@ -127,7 +133,8 @@ public sealed partial class WesternDigitalFloppyDiskController
         int rotationsPerMinute = 0,
         bool sensorsWired = true,
         bool fd1771At1Megahertz = false,
-        bool wd1770 = false)
+        bool wd1770 = false,
+        bool readyTied = false)
     {
         _clockHertz = clockHertz;
         _wd179x = wd179x;
@@ -135,6 +142,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         _sensorsWired = sensorsWired;
         _fd1771At1Megahertz = fd1771At1Megahertz;
         _wd1770 = wd1770;
+        _readyTied = readyTied;
         _cyclesPerMillisecond = clockHertz / 1000;
         int usual = eightInch ? clockHertz / 6 : 200 * _cyclesPerMillisecond;
         _rotationCycles = rotationsPerMinute == 0 ? usual : (int)((long)clockHertz * 60 / rotationsPerMinute);
@@ -528,9 +536,12 @@ public sealed partial class WesternDigitalFloppyDiskController
     }
 
     // The 810 ties READY true, so its controller searches an empty drive until the index pulses time it out.
-    private bool Ready => !_sensorsWired || (Current is not null && _motorCycles > 0);
+    private bool Ready => !_sensorsWired || _readyTied || Turning;
 
-    private bool Index => _sensorsWired ? Ready && _rotation < _indexPulseCycles : _externalIndex;
+    // Whether the selected drive has a disk and its motor runs.
+    private bool Turning => Current is not null && _motorCycles > 0;
+
+    private bool Index => _sensorsWired ? Turning && _rotation < _indexPulseCycles : _externalIndex;
 
     // A WD1770's internal sync cycles before it starts a command; none for the other chips.
     private int SyncCycles => _wd1770 ? (_doubleDensity ? 24 : 48) * _cyclesPerMillisecond / 1000 : 0;

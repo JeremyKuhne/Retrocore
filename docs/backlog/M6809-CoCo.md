@@ -1,8 +1,9 @@
 # Backlog: the 6809 and the TRS-80 Color Computer
 
 Status: **built**: the MC6809 and the Color Computer 1, 2 and 3, phases 0-7, ROM sources included, so the machine
-needs nothing external. The Hitachi 6309 is an option of each. What remains is the known gaps and OS-9, below. The
-next CPU after the Z80, and the machine built around it, following the path the Z80 and the Model I took.
+needs nothing external. The Hitachi 6309 is an option of each, and OS-9 runs from its own disks. What remains is the
+known gaps below. The next CPU after the Z80, and the machine built around it, following the path the Z80 and the
+Model I took.
 
 ## Why the 6809
 
@@ -181,7 +182,9 @@ Known gaps in what is built:
   carrier detect (PIA 1's CA1) is not driven, as nothing in the ROMs reads it. The pak's terminal ROM is the SDK
   source `Rs232Pak.asm`, or its dump.
 
-OS-9 comes after.
+OS-9 (done, 2026-12-22): Level One, Level Two and Multi-Vue boot from their disks and run
+([Coco.md](../Coco.md#os-9)). It took two changes: the disk controller's READY is tied true, and headerless images of
+two-sided OS-9 disks are read as such.
 
 ## Tooling
 

@@ -134,7 +134,10 @@ public static class MediaRecognizer
 
         if (A2rImage.IsA2r(image))
         {
-            return Attempt(() => A2rFormat.Read(image)) is { } flux ? Floppy(flux, "A2R") : Or("A2R", []);
+            (FloppyDisk Disk, IReadOnlyList<A2rTrack> Tracks)? flux = Attempt<(FloppyDisk, IReadOnlyList<A2rTrack>)?>(
+                () => A2rFormat.Decode(image));
+
+            return flux is { } read ? Floppy(read.Disk, "A2R", LostSectors(read.Tracks)) : Or("A2R", []);
         }
 
         // These two start as an Acorn disk's title could, so one is its format only when it reads.
@@ -165,16 +168,41 @@ public static class MediaRecognizer
     private static List<MediaReading> Or(string format, List<MediaReading> readings, IReadOnlyList<string>? notes = null) =>
         readings.Count != 0 ? readings : [new(format, [], notes ?? [])];
 
-    private static List<MediaReading> Floppy(FloppyDisk disk, string format)
+    // A disk whose format is known, so its notes stand though no volume reads.
+    private static List<MediaReading> Floppy(FloppyDisk disk, string format, params IReadOnlyList<string> lost)
     {
-        List<MediaReading> readings = [];
-        AddFloppy(readings, disk, format);
-        return Or(format, readings);
+        List<string> notes = [.. lost, .. BadChecksums(disk)];
+        return Or(format, [.. FloppyVolumes(disk).Select(volume => new MediaReading(format, [volume], notes))], notes);
     }
 
     private static void AddFloppy(List<MediaReading> readings, FloppyDisk disk, string format)
     {
+        List<string> notes = BadChecksums(disk);
+        foreach (IMediaVolume volume in FloppyVolumes(disk)) { readings.Add(new(format, [volume], notes)); }
+    }
+
+    private static IEnumerable<IMediaVolume> FloppyVolumes(FloppyDisk disk)
+    {
         IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk), Trs80Volumes.RsDos(disk)];
+        return volumes.OfType<IMediaVolume>();
+    }
+
+    // The sectors of a flux image that the disk leaves out.
+    private static List<string> LostSectors(IReadOnlyList<A2rTrack> tracks)
+    {
+        List<string> notes = [];
+        foreach (A2rTrack track in tracks)
+        {
+            string place = $"Track {track.Cylinder}, side {track.Side}, sectors";
+            if (track.IdCrcErrors != 0) { notes.Add($"{place}: {track.IdCrcErrors} with a bad checksum in the ID did not read."); }
+            if (track.MissingData != 0) { notes.Add($"{place}: {track.MissingData} with no data did not read."); }
+        }
+
+        return notes;
+    }
+
+    private static List<string> BadChecksums(FloppyDisk disk)
+    {
         List<string> notes = [];
         foreach ((int cylinder, int side, IReadOnlyList<FloppySector> sectors) in disk.Tracks())
         {
@@ -184,7 +212,7 @@ public static class MediaRecognizer
             }
         }
 
-        foreach (IMediaVolume volume in volumes.OfType<IMediaVolume>()) { readings.Add(new(format, [volume], notes)); }
+        return notes;
     }
 
     // The sectors that a D64 image's error codes, when it has them, mark damaged.

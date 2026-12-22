@@ -38,8 +38,8 @@ public sealed class ProDosVolume : IMediaVolume
     // directory, which it calls CAT. Any other shows as its number.
     private static readonly (int Code, string Name)[] s_sosTypes =
     [
-        (0x01, "BAD"), (0x02, "PASCOD"), (0x03, "PASTXT"), (0x04, "TEXT"), (0x05, "PASDTA"), (0x06, "BINARY"),
-        (0x07, "FONT"), (0x08, "FOTO"), (0x09, "BASIC"), (0x0A, "DATA"), (0x0B, "WPTEXT"), (0x0C, "SYSTEM"),
+        (0x00, "UNKNWN"), (0x01, "BAD"), (0x02, "PASCOD"), (0x03, "PASTXT"), (0x04, "TEXT"), (0x05, "PASDTA"),
+        (0x06, "BINARY"), (0x07, "FONT"), (0x08, "FOTO"), (0x09, "BASIC"), (0x0A, "DATA"), (0x0B, "WPTEXT"), (0x0C, "SYSTEM"),
         (0x10, "RPSDAT"), (0x11, "RPSIDX"), (0x12, "AFDISC"), (0x13, "ASMOD"), (0x14, "AFRPT"), (0x15, "SCNLIB")
     ];
 

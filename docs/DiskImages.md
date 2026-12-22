@@ -51,8 +51,8 @@ image of another file system shows its format and no volumes.
 CP/M disks have their own command for now, [`--cpm`](Apple2.md#slots-and-cards).
 
 A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest. One
-that reads in spite of its damage is copied with a warning. Sectors that the image itself marks bad, or
-that do not decode from a WOZ or G64 image's tracks, are reported for the whole image, not for the files that use them.
+that reads in spite of its damage is copied with a warning. Sectors that the image itself marks bad, or that do not
+decode from a WOZ, G64 or A2R image's tracks, are reported for the whole image, not for the files that use them.
 
 ## Copies
 

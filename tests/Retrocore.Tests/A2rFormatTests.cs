@@ -238,13 +238,13 @@ public class A2rFormatTests
     }
 
     /// <summary>
-    ///  A flux image's files list as those of any other image of the disk do.
+    ///  A flux image's files list as those of any other image of the disk do, and the sectors it lost are noted.
     /// </summary>
     [TestMethod]
     public void ItsVolumeLists()
     {
         FloppyDisk disk = DmkFormat.Read(MediaExplorerFixtures.Trs("DMK").Image);
-        (int, int[], int)[] tracks =
+        (int, int[], int)[] Tracks(bool lost) =>
         [
             .. disk.Tracks().Select(track => (
                 track.Cylinder * 4,
@@ -255,16 +255,19 @@ public class A2rFormatTests
                         sector.Sector,
                         sector.DataAddressMark,
                         sector.Data.ToArray(),
-                        false,
+                        lost && sector.Sector == 17,
                         false))),
                     MfmCellTicks,
                     revolutions: 1),
                 1))
         ];
 
-        MediaReading reading = MediaRecognizer.Read(Version2(driveType: 1, tracks), "a2r").Should().ContainSingle().Subject;
+        MediaReading reading = MediaRecognizer.Read(Version2(driveType: 1, Tracks(lost: false)), "a2r").Should().ContainSingle().Subject;
         reading.Format.Should().Be("A2R");
         reading.Volumes.Should().ContainSingle().Which.Read("OLD/CMD").Should().Equal("OLD"u8.ToArray());
+        reading.Notes.Should().BeEmpty();
+        reading = MediaRecognizer.Read(Version2(driveType: 1, Tracks(lost: true)), "a2r").Should().ContainSingle().Subject;
+        reading.Notes.Should().HaveCount(40).And.Contain("Track 3, side 0, sectors: 1 with a bad checksum in the ID did not read.");
         MediaRecognizer.Read(Version2(driveType: 1), "a2r").Should().ContainSingle().Which.Format.Should().Be("A2R");
     }
 

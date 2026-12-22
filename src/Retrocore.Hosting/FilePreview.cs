@@ -1,0 +1,236 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Basic;
+using Retrocore.Media;
+using Touki.Text;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  A file of a disk image as something to read: a BASIC program's listing, text, or its bytes in hex.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The file's type decides where its file system gives one: a program lists in its BASIC's words, and a file the
+///   system calls text is text. A file that does not say, as on a CP/M, TRS-80 or Acorn disk, is a program when it has
+///   its BASIC's form, text when nearly all of it is characters and line ends, and bytes otherwise.
+///  </para>
+///  <para>
+///   Text has the machine's line ends made line feeds, and shows a byte that is no character as <c>\x</c> and its code
+///   in hex. It ends at a CP/M file's end mark, <c>$1A</c>. An Apple's text may have its top bits set, which are left
+///   out. A Commodore's has the case the lower case character set shows once it has a letter from that set's capitals,
+///   and is in capitals otherwise.
+///  </para>
+/// </remarks>
+/// <param name="Kind">What the file shows as.</param>
+/// <param name="Text">The listing, text or hex, its lines ending in line feeds.</param>
+/// <param name="Dialect">The BASIC a listing is in, or null.</param>
+public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dialect = null)
+{
+    private const byte EndOfText = 0x1A;
+
+    /// <summary>
+    ///  Shows a file.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents, as its volume reads them.</param>
+    /// <returns>The preview.</returns>
+    public static FilePreview Of(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(file);
+        if (Listing(fileSystem, file, contents) is { } listing) { return listing; }
+        if (IsText(fileSystem, file) is { } declared)
+        {
+            return declared ? new(FilePreviewKind.Text, AsText(fileSystem, file, contents)) : Bytes(file, contents);
+        }
+
+        return LooksLikeText(fileSystem, contents)
+            ? new(FilePreviewKind.Text, AsText(fileSystem, file, contents))
+            : Bytes(file, contents);
+    }
+
+    /// <summary>
+    ///  Shows a file as text, whatever its type.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents.</param>
+    /// <returns>The text.</returns>
+    public static string AsText(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(file);
+        if (fileSystem == "Apple Pascal" && file.Type == nameof(PascalFileKind.Text))
+        {
+            return PascalTextFile.Read(contents).ReplaceLineEndings("\n");
+        }
+
+        bool commodore = IsCommodore(fileSystem);
+        bool apple = IsApple(fileSystem);
+        bool cased = false;
+        int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
+        if (end >= 0) { contents = contents[..end]; }
+        foreach (byte value in contents) { cased |= value is >= 0xC1 and <= 0xDA; }
+        using ValueStringBuilder text = new(stackalloc char[256]);
+        for (int index = 0; index < contents.Length; index++)
+        {
+            byte value = contents[index];
+            if (apple) { value &= 0x7F; }
+            if (value is (byte)'\r' or (byte)'\n')
+            {
+                // A line ends in a carriage return, a line feed, or both in either order.
+                byte other = value == '\r' ? (byte)'\n' : (byte)'\r';
+                int next = index + 1 < contents.Length ? contents[index + 1] & (apple ? 0x7F : 0xFF) : -1;
+                if (next == other) { index++; }
+                text.Append('\n');
+                continue;
+            }
+
+            char? character = commodore ? Petscii(value, cased) : value is >= 0x20 and < 0x7F or (byte)'\t' ? (char)value : null;
+            if (character is { } shown)
+            {
+                text.Append(shown);
+            }
+            else
+            {
+                text.Append($"\\x{value:X2}");
+            }
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>
+    ///  Shows a file's bytes, 16 to a line, with their addresses or, for a file without one, their offsets.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents.</param>
+    /// <returns>The preview.</returns>
+    public static FilePreview Bytes(MediaFile file, ReadOnlySpan<byte> contents)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        // A Commodore program's contents start with its address, so its bytes load two places before their offsets.
+        long first = (file.Address ?? 0) - (IsPrg(file) && file.Address is not null ? 2 : 0);
+        int digits = first < 0 || first + contents.Length <= 0x10000 ? 4 : 8;
+        using ValueStringBuilder text = new(stackalloc char[256]);
+        for (int offset = 0; offset < contents.Length; offset += 16)
+        {
+            ReadOnlySpan<byte> line = contents[offset..Math.Min(offset + 16, contents.Length)];
+            long address = digits == 4 ? (first + offset) & 0xFFFF : first + offset;
+            text.Append(address.ToString($"X{digits}", System.Globalization.CultureInfo.InvariantCulture));
+            text.Append(' ');
+            for (int index = 0; index < 16; index++)
+            {
+                text.Append(index < line.Length ? $" {line[index]:X2}" : "   ");
+            }
+
+            text.Append("  ");
+            foreach (byte value in line)
+            {
+                int character = value & 0x7F;
+                text.Append(character is >= 0x20 and < 0x7F ? (char)character : '.');
+            }
+
+            text.Append('\n');
+        }
+
+        return new(FilePreviewKind.Bytes, text.ToString());
+    }
+
+    private static bool IsCommodore(string fileSystem) => fileSystem.StartsWith("Commodore", StringComparison.Ordinal);
+
+    private static bool IsCpm(string fileSystem) => fileSystem.StartsWith("CP/M", StringComparison.Ordinal);
+
+    private static bool IsApple(string fileSystem) => fileSystem is "DOS 3.2" or "DOS 3.3" or "ProDOS" or "SOS";
+
+    private static bool IsPrg(MediaFile file) => file.Type == "PRG";
+
+    // Whether the file system says that a file is text, or null when it says nothing.
+    private static bool? IsText(string fileSystem, MediaFile file) => fileSystem switch
+    {
+        "DOS 3.2" or "DOS 3.3" => file.Type == "T",
+        "ProDOS" => file.Type == "TXT",
+        "SOS" => file.Type == "TEXT",
+        "Apple Pascal" => file.Type == nameof(PascalFileKind.Text),
+        "RS-DOS" when file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
+        _ when IsCommodore(fileSystem) && IsPrg(file) => false,
+        _ => null
+    };
+
+    // Whether the bytes are characters and line ends, with no zero among them and no more than one in 50 anything else, as
+    // a printer's codes are. A CP/M text file ends at its mark, which is within its last block: a program can have one
+    // anywhere.
+    private static bool LooksLikeText(string fileSystem, ReadOnlySpan<byte> contents)
+    {
+        bool commodore = IsCommodore(fileSystem);
+        int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
+        if (end >= 0 && end >= contents.Length - 1024) { contents = contents[..end]; }
+        int others = 0;
+        foreach (byte value in contents)
+        {
+            if (value == 0) { return false; }
+            bool character = commodore ? Petscii(value, cased: true) is not null : value is >= 0x20 and < 0x7F;
+            if (!character && value is not ((byte)'\r' or (byte)'\n' or (byte)'\t' or (byte)'\f')) { others++; }
+        }
+
+        return contents.Length != 0 && others <= contents.Length / 50;
+    }
+
+    // PETSCII's letters, digits and marks. In the lower case character set $41 is a and $C1 is A; in the other, $41 is A.
+    private static char? Petscii(byte value, bool cased) => value switch
+    {
+        >= 0x41 and <= 0x5A => (char)(cased ? value + 0x20 : value),
+        >= 0xC1 and <= 0xDA => (char)(value - 0x80),
+        0x5C => '£',
+        0x5E => '↑',
+        0x5F => '←',
+        >= 0x20 and < 0x5E => (char)value,
+        _ => null
+    };
+
+    private static FilePreview? Listing(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    {
+        // The BASIC a file may be in, and where its program starts.
+        (BasicDialect? dialect, int start) = fileSystem switch
+        {
+            "DOS 3.2" or "DOS 3.3" when file.Type == "A" => (BasicDialect.AppleSoft, 0),
+            "DOS 3.2" or "DOS 3.3" when file.Type == "I" => (BasicDialect.Integer, 0),
+            "ProDOS" when file.Type == "BAS" => (BasicDialect.AppleSoft, 0),
+            "ProDOS" when file.Type == "INT" => (BasicDialect.Integer, 0),
+            "SOS" when file.Type == "BASIC" => (BasicDialect.BusinessBasic, 0),
+
+            // Disk BASIC's file starts with $FF and the program's length.
+            "RS-DOS" when file.Type == "BASIC" && contents is [0xFF, _, _, ..] => (BasicDialect.ColorBasic, 3),
+            "Acorn DFS" when contents is [0x0D, .., 0x0D, 0xFF] => (BasicDialect.BbcBasic, 0),
+            "Portable Disk Drive" when file.Name.EndsWith(".BA", StringComparison.OrdinalIgnoreCase) => (BasicDialect.Model100, 0),
+            _ when fileSystem.StartsWith("LDOS", StringComparison.Ordinal) && contents is [0xFF, ..] => (BasicDialect.Level2, 0),
+            _ when IsCpm(fileSystem) && file.Type == "BAS" && contents is [0xFF, ..] => (BasicDialect.Mbasic, 0),
+            _ when IsCommodore(fileSystem) && IsPrg(file) => (file.Address switch
+            {
+                0x0401 => BasicDialect.PetBasic4,
+                0x0801 => BasicDialect.C64Basic,
+                0x1001 or 0x1201 => BasicDialect.Vic20Basic,
+                0x1C01 => BasicDialect.Basic7,
+                _ => null
+            }, 2),
+            _ => ((BasicDialect?)null, 0)
+        };
+
+        if (dialect is null || contents.Length <= start) { return null; }
+        try
+        {
+            BasicProgram program = BasicProgram.FromImage(dialect, contents[start..]);
+            return program.Lines.Count == 0 ? null : new(FilePreviewKind.Listing, program.ToText(), dialect.DisplayName);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or FormatException or IndexOutOfRangeException)
+        {
+            // Not a program after all, as a machine-code program that loads where BASIC's do.
+            return null;
+        }
+    }
+}

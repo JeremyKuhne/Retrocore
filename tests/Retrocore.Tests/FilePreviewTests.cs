@@ -1,0 +1,104 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Basic;
+using Retrocore.Hosting;
+using Retrocore.Media;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  A file of a disk image shows as a listing, text or bytes, by its type and what it holds.
+/// </summary>
+[TestClass]
+public class FilePreviewTests
+{
+    /// <summary>
+    ///  A program lists in the BASIC that its file system, type or load address gives.
+    /// </summary>
+    /// <param name="fileSystem">The file system.</param>
+    /// <param name="type">The file's type.</param>
+    /// <param name="dialect">The BASIC's name.</param>
+    /// <param name="prefix">What the file has before the program, in hex.</param>
+    /// <param name="address">The file's address, or 0 for none.</param>
+    [TestMethod]
+    [DataRow("DOS 3.3", "A", "applesoft", "", 0)]
+    [DataRow("DOS 3.2", "I", "integer", "", 0)]
+    [DataRow("ProDOS", "BAS", "applesoft", "", 0x801)]
+    [DataRow("SOS", "BASIC", "business", "", 0)]
+    [DataRow("RS-DOS", "BASIC", "colorbasic", "FF0010", 0)]
+    [DataRow("LDOS 5.3", "BAS", "level2", "FF", 0)]
+    [DataRow("CP/M (SoftCard)", "BAS", "mbasic", "FF", 0)]
+    [DataRow("Acorn DFS", "", "bbcbasic", "", 0)]
+    [DataRow("Commodore DOS 2", "PRG", "cbmbasic", "0104", 0x401)]
+    [DataRow("Commodore DOS 2", "PRG", "basic7", "011C", 0x1C01)]
+    public void ProgramsList(string fileSystem, string type, string dialect, string prefix, int address)
+    {
+        BasicDialect basic = BasicDialect.FromName(dialect) ?? throw new InvalidOperationException(dialect);
+        BasicProgram program = BasicProgram.Parse("10 PRINT \"HELLO\"\n20 GOTO 10\n", basic).Program
+            ?? throw new InvalidOperationException("The program does not parse.");
+
+        byte[] contents = [.. Convert.FromHexString(prefix), .. program.ToImage()];
+        FilePreview preview = FilePreview.Of(fileSystem, new("HELLO", "HELLO", type, Address: address == 0 ? null : address), contents);
+        preview.Kind.Should().Be(FilePreviewKind.Listing);
+        preview.Text.Should().Contain("PRINT").And.Contain("\"HELLO\"").And.Contain("GOTO");
+        preview.Dialect.Should().NotBeNullOrEmpty();
+    }
+
+    /// <summary>
+    ///  Something of a program's type that is not one shows as its bytes, or as text on a system whose files do not say.
+    /// </summary>
+    [TestMethod]
+    public void BrokenProgramsDoNotList()
+    {
+        FilePreview.Of("DOS 3.3", new("A", "A", "A"), [1, 2, 3, 4, 5]).Kind.Should().Be(FilePreviewKind.Bytes);
+        FilePreview.Of("DOS 3.3", new("A", "A", "A"), []).Kind.Should().Be(FilePreviewKind.Bytes);
+        byte[] code = [0x01, 0x08, 0xA9, 0x00, 0x60, 0xFF];
+        FilePreview.Of("Commodore DOS 2", new("A", "A", "PRG", Address: 0x801), code).Kind.Should().Be(FilePreviewKind.Bytes);
+        FilePreview.Of("CP/M (Altair)", new("A.BAS", "A.BAS", "BAS"), "10 END\r\n\x1A"u8).Text.Should().Be("10 END\n");
+    }
+
+    /// <summary>
+    ///  Text has its line ends made line feeds and its character set made Unicode, and shows other bytes as escapes.
+    /// </summary>
+    [TestMethod]
+    public void TextReads()
+    {
+        Text("DOS 3.3", "T", [0xC8, 0xC9, 0x8D, 0xC1, 0x84]).Should().Be("HI\nA\\x04");
+        Text("ProDOS", "TXT", "HI\rA"u8).Should().Be("HI\nA");
+        Text("CP/M (SoftCard)", "TXT", "HI\r\nA\x1AJUNK\0"u8).Should().Be("HI\nA");
+        Text("LDOS 5.3", "TXT", "HI\r\rA"u8).Should().Be("HI\n\nA");
+        Text("Acorn DFS", "", "HI\n\rA"u8).Should().Be("HI\nA");
+        Text("RS-DOS", "BASIC ASCII", "\r10 END\r"u8).Should().Be("\n10 END\n");
+        Text("LDOS 5.3", "TXT", [.. Enumerable.Repeat((byte)'A', 60), 0x0E]).Should().EndWith("A\\x0E");
+        FilePreview.Of("CP/M (SoftCard)", new("F", "F", "COM"), [0x41, 0x1A, .. new byte[1024]]).Kind.Should().Be(FilePreviewKind.Bytes);
+        Text("Commodore DOS 2", "SEQ", "HI 5\r"u8).Should().Be("HI 5\n");
+        Text("Commodore DOS 2", "SEQ", [0xC8, 0x49, 0x5C, 0x0D]).Should().Be("Hi£\n");
+        Text("Apple Pascal", "Text", PascalTextFile.Write("  HI\nA\n")).Should().Be("  HI\nA\n");
+    }
+
+    /// <summary>
+    ///  Bytes show with the addresses they load at, a Commodore program's after the two that give it.
+    /// </summary>
+    [TestMethod]
+    public void BytesShowTheirAddresses()
+    {
+        string[] lines = FilePreview.Of("DOS 3.3", new("M", "M", "B", Address: 0x2000), [.. Enumerable.Range(0x38, 18).Select(value => (byte)value)])
+            .Text.TrimEnd('\n').Split('\n');
+
+        lines.Should().Equal(
+            "2000  38 39 3A 3B 3C 3D 3E 3F 40 41 42 43 44 45 46 47  89:;<=>?@ABCDEFG",
+            "2010  48 49                                            HI");
+
+        FilePreview.Of("Commodore DOS 2", new("M", "M", "PRG", Address: 0xC000), [0x00, 0xC0, 0x60]).Text.Should().StartWith("BFFE  00 C0 60 ");
+        FilePreview.Bytes(new("M", "M", ""), new byte[0x10001]).Text.Should().StartWith("00000000  00");
+    }
+
+    private static string Text(string fileSystem, string type, ReadOnlySpan<byte> contents)
+    {
+        FilePreview preview = FilePreview.Of(fileSystem, new("T", "T", type), contents);
+        preview.Kind.Should().Be(FilePreviewKind.Text);
+        return preview.Text;
+    }
+}

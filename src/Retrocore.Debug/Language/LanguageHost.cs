@@ -417,12 +417,9 @@ internal static partial class LanguageHost
     internal static IReadOnlyList<SymbolSite> SitesAt(LanguageWorkspace workspace, string path, Position position)
     {
         string[] lines = workspace.LinesOf(path);
-        if (position.Line >= lines.Length || SourceText.WordAt(lines[position.Line], position.Character) is not { } word)
-        {
-            return [];
-        }
-
+        if (position.Line >= lines.Length) { return []; }
         SourceAnalysis? analysis = workspace.AnalysisOf(path);
+        if (SourceText.NameAt(lines, position.Line, position.Character, path, analysis) is not { } word) { return []; }
         bool macro10 = analysis?.UsesMacro10(path) ?? SourceText.Macro10Dialect(path, lines) == true;
         if (analysis?.Find(word.Word, path, position.Line, macro10) is { Count: > 0 } sites) { return sites; }
 

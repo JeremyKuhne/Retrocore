@@ -89,7 +89,7 @@ internal sealed class HoverHandler
             return Task.FromResult(LinkAt(analysis, lines, path, line, request.Position.Character, comment));
         }
 
-        if (SourceText.WordAt(lines[line], request.Position.Character) is not { } word)
+        if (SourceText.NameAt(lines, line, request.Position.Character, path, analysis) is not { } word)
         {
             return Task.FromResult(none);
         }

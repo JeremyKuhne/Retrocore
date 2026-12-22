@@ -159,7 +159,7 @@ public class Apple3PlusTests
         machine.Bus.Write(0xFFEF, 0x00);
         machine.Bus.AppleIIMode.Should().BeTrue();
 
-        // Page 2 is at $4000, which FillPages leaves clear, and page 1 lit.
+        // Page 2, at $4000, lit and page 1, at $2000, clear; then the other way around.
         machine.Bus.Ram[0x2000..0x4000].Fill(0x7F);
         Rows(machine, scanned: true)[..2].Should().Equal(uint.MaxValue, uint.MaxValue);
         machine.Bus.Ram[0x2000..0x4000].Clear();
@@ -295,7 +295,7 @@ public class Apple3PlusTests
     {
         if (scanned)
         {
-            // Two fields, so an interlaced picture has both.
+            // The rest of this frame, then two fields, so an interlaced picture has both.
             for (int field = 0; field < 3; field++) { NextFrame(machine); }
         }
 

@@ -46,7 +46,7 @@ namespace Retrocore.Machines.Apple3;
 ///  <para>
 ///   The Apple III Plus's picture has two rows for each line, both drawn alike until its interlace switch
 ///   is on. Then each field draws one of them: the second field the upper, as its vertical sync comes half a line
-///   earlier before it. The switch also puts the field on the FORCPAGE line of the video mode ROM, 342-0032, whose
+///   nearer its picture. The switch also puts the field on the FORCPAGE line of the video mode ROM, 342-0032, whose
 ///   contents show page 1 in the III's own modes while the line is low, whichever page the program chose. So page 1
 ///   shows on both rows, filling the space between lines, and when the program shows page 2, page 1 is on the rows
 ///   between: the two pages make a picture of 384 rows. Apple II emulation's modes ignore the line.

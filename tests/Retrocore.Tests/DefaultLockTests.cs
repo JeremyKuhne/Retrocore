@@ -500,6 +500,8 @@ public sealed class DefaultLockTests
                 Directory.CreateDirectory(Path.Join(software, "Games"));
                 File.Move(Sectors("lode.dsk"), Path.Join(software, "Games", "lode.dsk"));
                 File.Move(Sectors("gs.dsk"), Path.Join(software, "Games", "gs.dsk"));
+                File.Move(Sectors("sos.dsk"), Path.Join(software, "Games", "sos.dsk"));
+                File.Move(Sectors("plus.dsk"), Path.Join(software, "Games", "plus.dsk"));
                 File.Move(Sectors("tape.cas"), Path.Join(software, "tape.cas"));
                 File.Move(Sectors("odd.dsk"), Path.Join(software, "odd.dsk"));
                 File.Move(Sectors("dos.dsk"), Path.Join(masters, "dos.dsk"));
@@ -509,6 +511,8 @@ public sealed class DefaultLockTests
                       "items": {
                         "Games/lode.dsk": { "title": "Lode Runner", "tags": ["game"], "hardware": { "machines": ["apple2-iie"] } },
                         "Games/gs.dsk": { "hardware": { "machines": ["apple2-iigs"] } },
+                        "Games/sos.dsk": { "hardware": { "machines": ["apple3"] } },
+                        "Games/plus.dsk": { "hardware": { "machines": ["apple3-plus"] } },
                         "odd.dsk": { "hardware": "IIe" }
                       }
                     }
@@ -529,6 +533,17 @@ public sealed class DefaultLockTests
                     "Software:odd.dsk:odd",
                     "masters:dos.dsk:" + Path.GetFileNameWithoutExtension("dos.dsk"));
 
+                // The Apple III Plus runs the III's software, and not the other way around.
+                string?[] Offered(string machine) =>
+                [
+                    .. (MediaLibraries.Images(new JsonObject { ["machine"] = machine })["images"]?.AsArray() ?? [])
+                        .Select(image => image?["path"]?.GetValue<string>())
+                        .Where(path => path?.StartsWith("Games/", StringComparison.Ordinal) is true)
+                ];
+
+                Offered("apple3-plus").Should().BeEquivalentTo("Games/sos.dsk", "Games/plus.dsk");
+                Offered("apple3").Should().Equal("Games/sos.dsk");
+
                 JsonObject tapes = MediaLibraries.Images(new JsonObject
                 {
                     ["formats"] = new JsonArray(".cas"),
@@ -536,7 +551,7 @@ public sealed class DefaultLockTests
                 });
 
                 (tapes["images"]?.AsArray().Select(image => image?["path"]?.GetValue<string>())).Should().Equal("tape.cas");
-                (MediaLibraries.Images([])["images"]?.AsArray().Count).Should().Be(5);
+                (MediaLibraries.Images([])["images"]?.AsArray().Count).Should().Be(7);
 
                 // The data folder's own library, marked read-only, is listed so.
                 Locations marked = new();

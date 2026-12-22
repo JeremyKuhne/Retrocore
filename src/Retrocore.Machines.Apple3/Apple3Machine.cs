@@ -29,9 +29,9 @@ namespace Retrocore.Machines.Apple3;
 ///   The Apple III Plus (<see cref="IsPlus"/>) differs in its video: its sync ROM, 342-0145-A for 342-0030, draws an
 ///   interlaced picture when a switch on the back joins the ROM's field output to its field input (the
 ///   Service Reference Manual's sheet 5.9 and the Interlace Kit's instructions, which fit both to an Apple III). The
-///   ROM's half for the first field reloads the vertical counter two lines earlier than the III's ROM and skips a
-///   line, 263 in all, and starts the vertical sync at a line's start rather than half a line in; it raises the field
-///   output as vertical blanking starts. With the switch off that half is always in use, so every frame has 263
+///   ROM's half for the first field reloads the vertical counter with 248, not the III's 250, and skips a line, 263
+///   in all, and starts the vertical sync half a line later than the III's; it raises the field output as vertical
+///   blanking starts. With the switch off that half is always in use, so every frame has 263
 ///   lines. The known dump has only that half: the second field is taken to have the III's 262 lines and sync, which
 ///   makes the 525 lines of an interlaced picture.
 ///  </para>
@@ -250,7 +250,7 @@ public sealed class Apple3Machine
     ///  How long before now to count from, less than a frame: a start the beam has reached since then is given, as
     ///  zero or less, rather than the next one.
     /// </param>
-    /// <returns>The time, more than <paramref name="since"/> before now.</returns>
+    /// <returns>The time, zero or less when the beam reached it within <paramref name="since"/> before now.</returns>
     public long TimeToBeam(int line, int column, long since = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(line);

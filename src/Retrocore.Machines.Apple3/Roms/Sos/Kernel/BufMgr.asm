@@ -6,7 +6,7 @@
 ;
 ; A check byte guards each buffer against being overwritten by something else between SOS calls: at the end of a
 ; call, <CHKBUF> records each used buffer's first byte, and the first <GETBUFADR> for that buffer in a later call
-; checks it, stopping the system if it changed.
+; checks it, stopping the system if it changed. In SOS 1.0 every <GETBUFADR> checks it.
 ;
 ; Names follow Apple's SOS 1.3 listing.
 
@@ -32,8 +32,10 @@ F_PGCTX:
     .byte $AA, $A0
     .elseif VERSION >= 110
     .byte $80, $81
-    .else
+    .elseif VERSION >= 109
     .byte $C5, $A0
+    .else
+    .byte $CA, $A0
     .endif
 F_BASE = M_TPARMX+$5                    ;; FIND_SEG's pointer to the base bank and page it returns
 ;; The base bank and page FIND_SEG returns, which <F_BASE> points to; then, after <CNVRT_ADR>, the extension byte
@@ -45,8 +47,10 @@ F_BASEX:
     .byte $A0, $A5
     .elseif VERSION >= 110
     .byte $A5, $A0
-    .else
+    .elseif VERSION >= 109
     .byte $AA, $A0
+    .else
+    .res 2, $A0
     .endif
 F_LIM = M_TPARMX+$7                     ;; FIND_SEG's pointer to the limit bank and page it returns
 ;; The limit bank and page FIND_SEG returns, which <F_LIM> points to; the buffer manager does not use it.
@@ -57,8 +61,10 @@ F_LIMX:
     .byte $D0, $A0
     .elseif VERSION >= 110
     .byte $C5, $CD
-    .else
+    .elseif VERSION >= 109
     .byte $C4, $B2
+    .else
+    .byte $D3, $8D
     .endif
 F_NUM = M_TPARMX+$9                     ;; FIND_SEG's pointer to the segment number it returns
 ;; The segment number FIND_SEG returns, which <F_NUM> points to.
@@ -69,8 +75,10 @@ F_NUMX:
     .res 1, $8E
     .elseif VERSION >= 110
     .res 1, $A0
-    .else
+    .elseif VERSION >= 109
     .res 1, $98
+    .else
+    .res 1, $A0
     .endif
 RELSEG = $5                             ;; request code: RELEASE_SEG
 RLS_NUM = M_TPARMX+$1                   ;; RELEASE_SEG's segment number
@@ -80,8 +88,10 @@ RQB_PGCT:
     .res 1, $99
     .elseif VERSION >= 110
     .res 1, $80
-    .else
+    .elseif VERSION >= 109
     .res 1, $C4
+    .else
+    .res 1, $A0
     .endif
 ;; <REQBUF>'s new buffer number; its initial contents are whatever was in memory when Apple built SOS.KERNEL.
 RQB_BNUM:
@@ -98,22 +108,30 @@ RQFB_PGCT:
     .res 1, $D2
     .elseif VERSION >= 110
     .res 1, $C5
-    .else
+    .elseif VERSION >= 109
     .res 1, $AE
+    .else
+    .res 1, $A0
     .endif
 ;; <REQFXBUF>'s new buffer number; its initial contents are whatever was in memory when Apple built SOS.KERNEL.
 RQFB_BNUM:
     .if VERSION >= 130
     .res 1, $C7
-    .else
+    .elseif VERSION >= 109
     .res 1, $A0
+    .else
+    .res 1, $FF
     .endif
 MAXPGCT = 64                            ;; the largest buffer, in pages (16K)
 F_TPARMX = $A0                          ;; the first file call parameter, in the kernel's zero page
 OPEN_LIST = F_TPARMX+$5                 ;; OPEN's pointer to its option list, which holds the fixed buffer's pointer
 ;; The buffer <BUFCOMPACT> is moving; its initial contents are whatever was in memory when Apple built SOS.KERNEL.
 BUFC_BNUM:
+    .if VERSION >= 109
     .res 1, $A0
+    .else
+    .res 1, $A5
+    .endif
 SOURCE = M_TPARMX+$10                   ;; a pointer to a buffer, for moving it and for reading its check byte
 DEST = M_TPARMX+$12                     ;; a pointer to where a buffer moves to
 
@@ -148,13 +166,20 @@ BUF_TBL:
     .byte $A0, $A0, $96, $AE, $D3, $A4, $AE, $FF, $A5, $A0, $C0, $99, $A0, $AC, $A0, $A0
     .byte $80, $A0, $A0, $FF, $A0, $80, $A0, $A0, $80, $C4, $A0, $D2, $C2, $A0, $D2, $A0
     .byte $A0, $C5, $A0, $A0, $8A
-    .else
+    .elseif VERSION >= 109
     .byte $A0, $B1, $A9, $A0, $B1, $A0, $A0, $D3, $CD, $A0, $D2, $CD, $A0, $A0, $A8, $B5
     .byte $D2, $A0, $C5, $D3, $A0, $CC, $A0, $A0, $C7, $A0, $A0, $A5, $AA, $A0, $85, $A0
     .byte $AA, $A9, $A0, $8C, $A0, $A0, $ED, $A0, $A0, $ED, $A0, $A0, $A9, $A0, $BA, $D5
     .byte $AA, $C6, $C5, $B1, $CF, $A0, $B0, $CE, $C5, $A0, $CF, $A0, $A0, $D2, $A0, $A0
     .byte $98, $A0, $9D, $86, $A0, $90, $CD, $A0, $A4, $C1, $B5, $A0, $B0, $80, $CC, $A0
     .byte $80, $F9, $A0, $D6, $C9
+    .else
+    .byte $F2, $8E, $A0, $D5, $C5, $A0, $A0, $8A, $A0, $95, $FF, $A0, $A0, $A0, $A0, $A2
+    .byte $85, $FF, $A0, $A0, $A0, $A0, $A0, $86, $8A, $E5, $A0, $A0, $A0, $A0, $A0, $A2
+    .byte $A2, $85, $D8, $A0, $A0, $A0, $A0, $A8, $99, $F2, $A0, $CC, $A0, $A0, $A0, $AC
+    .byte $80, $C8, $A0, $A0, $A0, $A0, $A0, $C9, $E8, $FF, $A2, $A0, $A0, $A0, $A0, $A0
+    .byte $A4, $A5, $A4, $A0, $A0, $A0, $A0, $A0, $9A, $A2, $E0, $FF, $A0, $D2, $A0, $A0
+    .byte $F8, $FD, $C5, $A0, $A0
     .endif
     .assert * - BUF_TBL == BUF_SIZ*BUF_CNT
 PGCT_T = BUF_TBL                        ;; each buffer's flags and page count less 1 (see <BUF_TBL>)
@@ -168,8 +193,9 @@ ISFREE = $80                            ;; <PGCT_T> flag: a free entry
 BUFREF_CNT = 17                         ;; the size of <BUFREF>: the count and up to 16 buffer numbers
 ;; The buffers referenced during the current SOS call: a count, then that many buffer numbers.
 ;;
-;; <GETBUFADR> adds a buffer the first time it is asked for it in a call, and <CHKBUF> empties the list at the end.
-;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; BMGR_INIT empties it.
+;; <GETBUFADR> adds a buffer the first time it is asked for it in a call (SOS 1.0: every time), and <CHKBUF> empties
+;; the list at the end. Its initial contents are whatever was in memory when Apple built SOS.KERNEL; BMGR_INIT empties
+;; it.
 BUFREF:
     .if VERSION >= 130
     .byte $A0, $A0, $D2, $A2, $A0, $C3, $A2, $A0, $CC, $D3, $A0, $A0, $90, $A0, $A0, $A0
@@ -177,21 +203,49 @@ BUFREF:
     .elseif VERSION >= 110
     .byte $A0, $80, $AA, $A0, $D3, $D0, $A0, $A0, $A0, $A0, $FE, $A0, $A0, $AA, $A0, $FF
     .byte $CF
-    .else
+    .elseif VERSION >= 109
     .byte $82, $B1, $A0, $80, $90, $A0, $C6, $86, $A0, $CA, $C2, $A0, $A0, $A8, $C7, $C5
+    .byte $A0
+    .else
+    .byte $A0, $A0, $A0, $8E, $E9, $85, $EA, $A0, $A0, $A0, $A0, $A0, $F0, $D0, $A0, $A0
     .byte $A0
     .endif
     .assert * - BUFREF == BUFREF_CNT
+    .if VERSION >= 109
 ;; Where <GETBUFADR> put the pointer, kept while it searches <BUFREF>.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 ZPAGEX:
     .res 1, $A0
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The buffer manager's calls.
 ; ---------------------------------------------------------------------------------------------------------------------
 
+    .if VERSION < 109
+;; Marks every entry of the buffer table free, and empties the buffer reference table. Later releases have it in
+;; Init.asm.
+;;
+;; Entry 0's X byte is set to $FF, which <BUFCOMPACT> relies on when it looks for the lowest buffer.
+;; Out:   carry = clear
+;; Uses:  A, X
+;; Keeps: Y
+;; See:   <PGCT_T>, <XBYTE_T>, <BUFREF>
+BMGR_INIT:
+    lda #$FF
+    sta XBYTE_T
+    ldx #BUF_CNT-1
+    lda #ISFREE
+BUFI010:
+    sta PGCT_T,x
+    dex
+    bne BUFI010
+    stx BUFREF
+    clc
+    rts
+
+    .endif
 ;; Makes a floating buffer of a number of pages, from a memory segment the memory manager finds.
 ;;
 ;; The segment comes from the top of free memory (<FSEG>). A buffer starting in bank 0's first page, which
@@ -311,7 +365,8 @@ RQFB_ERR2:
 ;;
 ;; The first time a buffer is asked for during a SOS call, it is added to <BUFREF>, and if it has a check byte, its
 ;; first byte must still match it. A bad buffer number, a free entry, a full BUFREF or a changed first byte stops the
-;; system (BADBUFNUM).
+;; system (BADBUFNUM). SOS 1.0 adds the buffer and checks the byte every time, so asking 17 times
+;; in a call writes a byte past the table, and once more stops it.
 ;; In: A = the buffer number, X = the zero-page location for the pointer
 ;; Out: A = the buffer's page count, Y = the buffer number, carry = clear; the pointer at the zero-page location
 ;;   given in X, with its extension byte at SXPAGE+1 past it, holds the buffer's address
@@ -325,6 +380,7 @@ GETBUFADR:
     lda PGCT_T,y
     bmi GTBF_ERR
     jsr GETBUFADR1
+    .if VERSION >= 109
     stx ZPAGEX
     tya
     ldx BUFREF
@@ -346,6 +402,21 @@ GTBF020:
     lda ($0,x)                          ; the buffer's first byte
     cmp CHK_T,y
     bne GTBF_ERR
+    .else
+    lda CHK_T,y
+    beq GTBF025
+    lda ($0,x)                          ; the buffer's first byte
+    cmp CHK_T,y
+    bne GTBF_ERR
+GTBF025:
+    ldx BUFREF                          ; added even when it is already there
+    cpx #BUFREF_CNT
+    bcs GTBF_ERR
+    inx
+    tya
+    sta BUFREF,x
+    stx BUFREF
+    .endif
 GTBF030:
     lda PGCT_T,y
     and #$3F

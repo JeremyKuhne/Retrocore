@@ -549,15 +549,16 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   What plays the ROM's part: the boot ROM, SOS's kernel from $B800 up, and Business BASIC's interpreter, while it
+    ///   What plays the ROM's part: the boot ROM, SOS's kernel from $B800 up ($C000 for 1.0), and Business BASIC's interpreter, while it
     ///   is in memory. Invokable modules and drivers, in the switchable banks, are machine code: below <c>$A000</c>
     ///   the interpreter counts only while its own bank is in the window, not a module's that PERFORM or EXFN switched
     ///   in.
     ///  </para>
     /// </remarks>
-    // No version starts below 1.3, so that address spares the look for one in memory.
+    // No version of Business BASIC starts below 1.3's address, which spares the look for one in memory.
     public override bool InRom(uint address) => ReadArea(address) is Apple3MemoryArea.Rom
-        || address >= SosKernelStart
+        || address >= Sos10KernelStart
+        || (address >= SosKernelStart && SosInMemory != 100)
         || (address >= Apple3SdkModules.BusinessBasic13Origin && InBusinessBasic(address));
 
     /// <inheritdoc/>
@@ -591,8 +592,8 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <remarks>
     ///  <para>
     ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS's kernel,
-    ///   <c>Sos/SosKernel.asm</c>, 1.3 or 1.1 of either date, applies wherever memory holds its bytes: the loader and INIT while they
-    ///   run, and the rest of the kernel in the system bank once the loader has moved it there. Business BASIC's
+    ///   <c>Sos/SosKernel.asm</c>, 1.3, 1.1 of either date or 1.0, applies wherever memory holds its bytes: the loader
+    ///   and INIT while they run, and the rest of the kernel in the system bank once the loader has moved it there. Business BASIC's
     ///   interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23, 1.1 or 1.3, applies where SOS loaded it, at
     ///   <c>$5200</c>, <c>$5500</c> or <c>$5000</c> in the bank the window shows while it runs.
     ///  </para>

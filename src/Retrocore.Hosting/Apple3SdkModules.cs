@@ -34,6 +34,11 @@ internal static class Apple3SdkModules
     internal const int SosKernelSize = 22016;
 
     /// <summary>
+    ///  The size of SOS 1.0's SOS.KERNEL file.
+    /// </summary>
+    internal const int Sos10KernelSize = 18944;
+
+    /// <summary>
     ///  Gets the directory of the Apple III's ROM sources: a directory that holds them, or its <c>Apple3</c> folder.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
@@ -57,13 +62,14 @@ internal static class Apple3SdkModules
     /// </summary>
     /// <param name="path">The <c>SosKernel.asm</c> source.</param>
     /// <param name="version">
-    ///  The release: 130 for SOS 1.3, 110 for SOS 1.1 of 1 February 1982, or 109 for SOS 1.1 of 4 September 1981.
+    ///  The release: 130 for SOS 1.3, 110 for SOS 1.1 of 1 February 1982, 109 for SOS 1.1 of 4 September 1981, or 100
+    ///  for SOS 1.0.
     /// </param>
     /// <returns>The file's image, its statements at the addresses each module runs from.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleSosKernel(string path, int version = 130) => version == 130
         ? Assemble(path, SosKernelOrigin, SosKernelSize)
-        : AssembleVersion(path, version, SosKernelOrigin, SosKernelSize);
+        : AssembleVersion(path, version, SosKernelOrigin, version == 100 ? Sos10KernelSize : SosKernelSize);
 
     /// <summary>
     ///  Assembles SOS's bootstrap loader, block 0 of a SOS disk, at <c>$A000</c>.

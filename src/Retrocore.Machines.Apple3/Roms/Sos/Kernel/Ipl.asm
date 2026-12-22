@@ -96,21 +96,28 @@ SLOT4:
 SIRARGS = $F9                       ;; ALLOCSIR's and DEALCSIR's pointer to their table (two bytes)
 QEVARGS = $FB                       ;; QUEEVENT's pointer to the event (two bytes)
 IRQADDR = $FD                       ;; the address of the interrupt handler being called (two bytes)
+    .if VERSION >= 109
 ZPGSP = $FF                         ;; a copy of ZPGSTACK
+    .else
+;; The start of the zero-page space of the handler called last; each nested handler takes the 32 bytes below.
+ZPGSP = $FF
+    .endif
 ZPGSTART = $F8                      ;; where the handlers' zero-page space starts, before any is taken
 ZPGSTOP = $28                       ;; the lowest a handler's space can start
 ZPGSPACE = $20                      ;; the bytes of zero page each handler gets
 
+    .if VERSION >= 109
 ;; The start of the zero-page space of the handler called last; each nested handler takes the 32 bytes below.
 ZPGSTACK:
     .byte ZPGSTART
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The system internal resource (SIR) table
 ;
 ; Each interrupt source, and some other hardware, is a resource that a driver allocates with ALLOCSIR before using it
 ; (Ipl2.asm lists the numbers). The table holds, for each, an allocation byte and the address and bank of the
-; handler for its interrupts. INIT clears it, so the initial contents are whatever was in memory when Apple built
+; handler for its interrupts. INT_INIT clears it, so the initial contents are whatever was in memory when Apple built
 ; SOS.KERNEL.
 ; ---------------------------------------------------------------------------------------------------------------------
 
@@ -125,9 +132,12 @@ SIRTABLE:
     .elseif VERSION >= 110
     .byte $AE, $A0, $A0, $F9, $A0, $A0, $E9, $C2, $9E, $98, $D3, $F5, $A0, $A0, $95, $A0
     .byte $A0, $88, $A0, $A0, $A0, $A0, $A0, $80
-    .else
+    .elseif VERSION >= 109
     .byte $A0, $FE, $C9, $A0, $95, $A0, $A0, $CA, $A0, $A0, $D9, $AA, $B5, $C5, $A0, $C5
     .byte $D2, $A0, $81, $A0, $A0, $D4, $A0, $A0
+    .else
+    .byte $A0, $CD, $A0, $A0, $A0, $A9, $F0, $FF, $A0, $A0, $A0, $A0, $A0, $AA, $80, $CA
+    .byte $FF, $A0, $A0, $A0, $A0, $AE, $97, $A9
     .endif
     .assert * - SIRTABLE == SIRTBLSIZ
 
@@ -139,9 +149,12 @@ SIRADR_L:
     .elseif VERSION >= 110
     .byte $A0, $A3, $A0, $A0, $E5, $A0, $A0, $AA, $A0, $CF, $D4, $A0, $C5, $A0, $A0, $8A
     .byte $A0, $C6, $A4, $AE, $A0, $86, $A0, $A0
-    .else
+    .elseif VERSION >= 109
     .byte $A0, $A0, $9E, $A0, $B5, $E5, $A0, $B1, $85, $A0, $CC, $D4, $C5, $8C, $A0, $A0
     .byte $A0, $A0, $A0, $A0, $A0, $C6, $D3, $B3
+    .else
+    .byte $99, $90, $83, $CF, $A0, $A0, $A0, $A0, $AE, $94, $AD, $A0, $A0, $CD, $A0, $A0
+    .byte $96, $FF, $85, $A5, $A0, $A0, $A0, $A0
     .endif
     .assert * - SIRADR_L == SIRTBLSIZ
 
@@ -165,9 +178,12 @@ SIRADR_H:
     .elseif VERSION >= 110
     .byte $A0, $A5, $A0, $A0, $E5, $A0, $A0, $C5, $A0, $A0, $98, $A0, $F0, $99, $A0, $CC
     .byte $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0
-    .else
+    .elseif VERSION >= 109
     .byte $A0, $B5, $C5, $B2, $C3, $C1, $A0, $CC, $A0, $A0, $C9, $A0, $A0, $D0, $A0, $A0
     .byte $D3, $A0, $C6, $AF, $B2, $D4, $D4, $A0
+    .else
+    .byte $A0, $A0, $AE, $A0, $A5, $85, $E0, $94, $D8, $A0, $A0, $A0, $A0, $9E, $CA, $A5
+    .byte $A0, $A0, $A0, $A0, $A0, $A0, $A2, $A0
     .endif
     .assert * - SIRADR_H == SIRTBLSIZ
 
@@ -179,9 +195,12 @@ SIRADR_B:
     .elseif VERSION >= 110
     .byte $A0, $F5, $A0, $A0, $95, $A0, $A0, $88, $A0, $A0, $F0, $A0, $A0, $80, $A0, $CF
     .byte $A0, $A0, $A0, $A0, $A0, $C3, $A0, $A0
-    .else
+    .elseif VERSION >= 109
     .byte $A0, $A0, $F0, $A0, $A0, $CC, $A0, $A0, $C5, $A0, $C6, $A0, $B3, $B7, $A0, $B3
     .byte $BA, $CE, $A0, $CE, $A0, $A0, $D3, $A0
+    .else
+    .byte $A5, $84, $A0, $CC, $CC, $A0, $A0, $89, $CD, $D2, $E0, $A0, $A0, $A0, $A0, $C7
+    .byte $CC, $89, $92, $C6, $A0, $A0, $A0, $A0
     .endif
     .assert * - SIRADR_B == SIRTBLSIZ
 
@@ -189,10 +208,10 @@ SIRADR_B:
 ; The event queue
 ;
 ; Events that drivers have seen but the program has not yet been given wait here (see QUEEVENT in Ipl2.asm). There
-; are seven six-byte entries (24 in the kernel of September 1981), each a link (the offset of the next entry in its
+; are seven six-byte entries (24 before February 1982), each a link (the offset of the next entry in its
 ; list), then the priority, the ID, and the address and bank of the program's event handler. Entry 0 heads both
 ; lists: its link is the first active entry, its priority is 0, which ends the active list, and its third byte is the
-; first free entry. INIT links the queue, so the initial contents are whatever was in memory when Apple built
+; first free entry. EVQ_INIT links the queue, so the initial contents are whatever was in memory when Apple built
 ; SOS.KERNEL.
 ; ---------------------------------------------------------------------------------------------------------------------
 
@@ -215,7 +234,7 @@ EV_QUEUE:
     .byte $F9, $A0, $A0, $98, $A0, $A0, $A5, $A0, $A0, $C5, $A0, $A0, $E6, $A0, $F0, $A1
     .byte $A0, $B1, $A0, $A0, $C5, $A0, $A0, $A6, $A0, $A0, $ED, $A0, $A0, $AA, $A0, $C2
     .byte $A0, $A0, $D3, $A0, $C5, $D0, $A0, $A0, $84, $A0
-    .else
+    .elseif VERSION >= 109
     .byte $A0, $A0, $CE, $A0, $B6, $D9, $A0, $80, $E5, $A0, $9C, $D2, $B3, $85, $A0, $A0
     .byte $A4, $A0, $A0, $98, $A0, $B5, $C9, $B3, $ED, $BD, $A0, $BD, $D4, $C5, $CC, $A0
     .byte $A0, $C5, $A0, $A0, $CC, $A0, $A0, $C9, $A0, $CE, $A0, $A0, $A0, $A0, $A0, $98
@@ -225,6 +244,16 @@ EV_QUEUE:
     .byte $D6, $A0, $D0, $A0, $A0, $A9, $A0, $C6, $8C, $B2, $8D, $A0, $A0, $C2, $AA, $A0
     .byte $D3, $AA, $A0, $A0, $A0, $A0, $D2, $AA, $C4, $A0, $A0, $D3, $CE, $A0, $CF, $CE
     .byte $A0, $88, $A0, $A0, $87, $A0, $B6, $F5, $A0, $A9, $91, $A0, $87, $A0, $A0, $A0
+    .else
+    .byte $A2, $89, $AE, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $F0, $A0, $BA, $A0, $A0, $A0
+    .byte $F0, $8D, $F9, $D8, $A0, $A0, $A0, $A0, $A6, $A5, $AA, $A0, $A0, $A0, $AE, $A0
+    .byte $FD, $A2, $C8, $A0, $C9, $C9, $A0, $A0, $89, $C8, $CC, $89, $A0, $A0, $A0, $A0
+    .byte $A0, $8A, $9D, $A0, $A0, $A0, $A0, $A0, $A0, $93, $E0, $A9, $FF, $A0, $A0, $A0
+    .byte $A0, $AC, $B9, $89, $A0, $A0, $A0, $A0, $A0, $8C, $A0, $BA, $A0, $A0, $A0, $A0
+    .byte $A0, $D2, $F0, $FF, $D8, $A0, $D3, $A0, $A0, $96, $A2, $A5, $AE, $A0, $A0, $A0
+    .byte $A0, $90, $AD, $AE, $A0, $A0, $A0, $A0, $A0, $A5, $9B, $A9, $9E, $A0, $A0, $A0
+    .byte $A0, $A0, $CC, $BB, $A2, $A0, $A0, $AE, $AE, $A0, $8D, $C8, $93, $C5, $C5, $A0
+    .byte $A0, $A0, $8D, $A2, $A9, $A0, $A0, $A0, $A0, $A0, $89, $8A, $8D, $D2, $A0, $A0
     .endif
     .assert * - EV_QUEUE == EVQ_LEN
 
@@ -255,7 +284,7 @@ EVQ_BANK = EV_QUEUE+5               ;; an entry's handler bank
 ;; Otherwise it polls for the interrupting device: the ACIA, the E VIA's flags, then the D VIA's flags, and when the
 ;; D VIA says a slot is interrupting, slots 1-4. The device's resource number picks the handler from the SIR table.
 ;; The handler is called with zero page at page 0, its own 32 bytes of it, and its bank selected. An IRQ that has gone
-;; by the time it is polled is counted in IRQCNTR and ignored.
+;; by the time it is polled is counted in IRQCNTR and ignored; SOS 1.0 stops with BADINT1.
 ;;
 ;; Fatal errors (through <SYSDEATH>): STKOVFL when the interrupted stack is too full, BADBRK for a BRK inside SOS,
 ;; BADINT1 when no allocated device is interrupting (X then holds the resource number it stopped at), and BADINT2
@@ -339,6 +368,7 @@ GIR020:
     sta <(S_SAVE),x
     jmp DISPATCH
 POLL_IO:
+    .if VERSION >= 109
     bit E_IORA                      ; is the IRQ line still low?
     bpl PIO006
     inc IRQCNTR                     ; no: count a false IRQ
@@ -347,15 +377,22 @@ POLL_IO:
 PIO004:
     jmp DISPATCH
 PIO006:
+    .endif
     lda #0                          ; the interrupt zero page
     sta Z_REG
+    .if VERSION >= 109
     lda E_REG
     ora #BITON7                     ; the ACIA's status is read at 1 MHz
     sta E_REG
     and #BITOFF7
+    .endif
     ldx #$01                        ; resource 1, the ACIA
+    .if VERSION >= 109
     ldy ACIASTAT
     sta E_REG
+    .else
+    ldy ACIASTAT
+    .endif
     bmi PIO070
     lda E_IFR
     bpl PIO020
@@ -368,10 +405,19 @@ PIO010:
     inx
     dey
     bne PIO010
+    .if VERSION >= 109
     beq PIO035
 PIO020:
+    .else
+    beq PIO050
+PIO020:
+    .endif
     lda D_IFR
+    .if VERSION >= 109
     bpl PIO035
+    .else
+    bpl PIO050
+    .endif
     and D_IER
     bit ANYSLOT
     bne PIO040
@@ -383,9 +429,13 @@ PIO030:
     inx
     dey
     bne PIO030
+    .if VERSION >= 109
 PIO035:
     ldx #$10                        ; nothing found
     bne PIO050
+    .else
+    beq PIO050
+    .endif
 PIO040:
     ldx #$11                        ; resources $11-$14, slots 1-4
     bit SLOT1
@@ -422,21 +472,37 @@ PIO070:
     sta IRQADDR+1
     lda SIRADR_B,x
     sta B_REG
+    .if VERSION >= 109
     lda ZPGSTACK                    ; take 32 bytes of zero page for the handler
+    .else
+    lda ZPGSP                       ; take 32 bytes of zero page for the handler
+    .endif
     cmp #ZPGSTOP+ZPGSPACE
     bcc PIO060
     sbc #ZPGSPACE
+    .if VERSION >= 109
     sta ZPGSTACK
     sta ZPGSP
     tax
+    .else
+    sta ZPGSP
+    tax
+    .endif
     jsr CALLMIH
     sei
+    .if VERSION >= 109
     lda #$00
     sta Z_REG
     clc
     lda ZPGSTACK                    ; and give them back
+    .else
+    clc
+    lda ZPGSP                       ; and give them back
+    .endif
     adc #ZPGSPACE
+    .if VERSION >= 109
     sta ZPGSTACK
+    .endif
     sta ZPGSP
     lda #BITON1                     ; clear the D VIA's slot flag
     sta D_IFR
@@ -450,10 +516,10 @@ PIO070:
 ;; device's, and resumes through <DISPATCH>.
 ;;
 ;; An NMI comes from the keyboard (the RESET key) or from the I/O device that has allocated resource 0. A keyboard NMI
-;; calls KYBDNMI, in SOS's bank, a jump in the system global data to the handler set for it; an I/O NMI calls
-;; resource 0's handler. Either runs with zero page at page 0. An I/O NMI with resource 0 not allocated is fatal:
-;; BADINT1, through <SYSDEATH>. So is a stack too full: STKOVFL.
-;; Calls: KYBDNMI, or resource 0's handler through <CALLNMI>
+;; calls KYBDNMI (USERNMI in SOS 1.0), in SOS's bank, a jump in the system global data to the handler set for it; an
+;; I/O NMI calls resource 0's handler. Either runs with zero page at page 0. An I/O NMI with resource 0 not allocated
+;; is fatal: BADINT1, through <SYSDEATH>. So is a stack too full: STKOVFL.
+;; Calls: KYBDNMI (USERNMI in SOS 1.0), or resource 0's handler through <CALLNMI>
 ;; See: <DISPATCH>, <IRQ_RCVR>, <NMIDBUG>
 NMI_RCVR:
     pha
@@ -519,7 +585,11 @@ NMI020:
 NMI030:
     lda SYSBANK                     ; the keyboard
     sta B_REG
+    .if VERSION >= 109
     jsr KYBDNMI
+    .else
+    jsr USERNMI
+    .endif
     sei
     jmp DISPATCH
 
@@ -531,9 +601,10 @@ NMI030:
 ;; should see.
 ;;
 ;; IRQ_RCVR and NMI_RCVR jump here, with the SOS stack as they left it. When SOS itself was interrupted, it simply
-;; resumes. When a program was, its stack is restored, and while the highest-priority active event has a priority
-;; above CEVPRI, the event fence, DISPATCH runs the event's handler at that priority (<DO_EVENT>). The screen's
-;; on/off setting is taken from SCRNMODE rather than from the saved environment, so a change made meanwhile stays.
+;; resumes. When a program was, its stack is restored, and while the highest-priority active event has a priority above
+;; CEVPRI, the event fence, DISPATCH runs the event's handler at that priority (<DO_EVENT>). The screen's on/off
+;; setting is taken from SCRNMODE rather than from the saved environment, so a change made meanwhile stays; SOS 1.0
+;; restores the saved one.
 ;; See: <IRQ_RCVR>, <NMI_RCVR>, <QUEEVENT>
 DISPATCH:
     sei
@@ -546,12 +617,14 @@ DISPATCH:
     sta B_REG
     pla
     sta Z_REG
-    pla                             ; the saved environment, with the screen as SCRNMODE says
+    pla                             ; the saved environment, from SOS 1.1 on with the screen as SCRNMODE says
+    .if VERSION >= 109
     ora #BITON5
     bit SCRNMODE
     bmi DSP005
     and #BITOFF5
 DSP005:
+    .endif
     tay
     and #BITON2
     beq DSP010
@@ -584,11 +657,13 @@ DSP020:
     pla
     sta Z_REG
     pla
+    .if VERSION >= 109
     ora #BITON5
     bit SCRNMODE
     bmi DSP025
     and #BITOFF5
 DSP025:
+    .endif
     sta E_REG
     jmp DSP020
 DSP030:

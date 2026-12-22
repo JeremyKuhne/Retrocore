@@ -13,8 +13,8 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   Known widths change with <c>REP</c>, <c>SEP</c>, and <c>CLC</c> or <c>SEC</c> with <c>XCE</c>. A routine is taken
-///   to return with the widths it was called with. They are unknown after <c>PLP</c>, and after an instruction that
-///   never goes on to the next one, which something else reaches.
+///   to return with the widths it was called with. In native mode they are unknown after <c>PLP</c>, and always after
+///   an instruction that never goes on to the next one, which something else reaches.
 ///  </para>
 /// </remarks>
 internal struct BankedDecodeState
@@ -67,7 +67,7 @@ internal struct BankedDecodeState
             0xC2 => Set(operand, narrow: false),
             0xE2 => Set(operand, narrow: true),
             0xFB => carry is { } emulation ? Exchanged(emulation) : default,
-            0x28 => default, // PLP
+            0x28 => Widths.E == true ? Widths : new(Widths.E, M: null, X: null), // PLP
             0x40 or 0x60 or 0x6B => default, // RTI, RTS and RTL
             0x80 or 0x82 => default, // BRA and BRL
             0x4C or 0x5C or 0x6C or 0x7C or 0xDC => default, // JMP and JML

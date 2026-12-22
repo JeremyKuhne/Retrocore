@@ -420,6 +420,23 @@ public sealed class Apple2gsDebugTargetTests
     });
 
     /// <summary>
+    ///  A call is found by its name, however its words are set apart, or by its number.
+    /// </summary>
+    [TestMethod]
+    public void SystemCallsParse()
+    {
+        SosCalls.Set.Parse("get file info").Should().Be(0xC4);
+        SosCalls.Set.Parse("$00C8").Should().Be(0xC8);
+        SosCalls.Set.Parse("$01C8").Should().BeNull();
+        SosCalls.Set.Parse("$FF").Should().BeNull("SOS has no such call");
+        ToolboxCalls.Set.Parse("NewWindow").Should().Be(0x090E);
+        ToolboxCalls.Set.Parse("$0109").Should().Be(0x0109, "a call without a name");
+        ToolboxCalls.Set.Parse("$10109").Should().BeNull();
+        GsOsCalls.Set.Parse("ProDOS 16 OPEN").Should().Be(0x0010);
+        GsOsCalls.Set.Parse("open").Should().Be(0x2010);
+    }
+
+    /// <summary>
     ///  With Apple's ROM, the disk of ProDOS 8 starts, a key pressed by its code types, and a program that BASIC saves
     ///  changes the disk that the host sees.
     /// </summary>

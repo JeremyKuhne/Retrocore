@@ -64,8 +64,8 @@ internal sealed class SystemCallSet(
     {
         string item = text.Trim();
         if (item.StartsWith('$')
-            && item.Length <= digits + 1
-            && int.TryParse(item.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int number))
+            && int.TryParse(item.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int number)
+            && number >> (digits * 4) == 0)
         {
             return takesAnyNumber || names.ContainsKey(number) ? number : null;
         }

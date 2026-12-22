@@ -195,7 +195,7 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
 8. **The debugger learns the Toolbox and GS/OS.** A `JSL $E10000` with X holding a tool set and function disassembles
    and steps as the tool's name (from the Toolbox Reference [9] and the quick reference [12]), a `JSL $E100A8` as
    the GS/OS or ProDOS 16 call it names [8], and the call stack steps through the dispatcher; banks `$E0` and `$E1`
-   get the firmware's names [2 App. H]. Names come from Apple's documents; Dave Lyons's Nifty List, already noted in
+   get the firmware's names [2 App. D, H]. Names come from Apple's documents; Dave Lyons's Nifty List, already noted in
    [StaticAnalysis.md](StaticAnalysis.md), is used only once its license is checked.
 9. **Media and software.** 3.5-inch disks as `.2mg` and `.po` (existing) and WOZ 2 for copy-protected 3.5-inch disks;
    5.25-inch as today. System software from Apple's own free release of System 6.0.1, with its provenance recorded in

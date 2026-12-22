@@ -411,6 +411,8 @@ public sealed partial class W65C816DisassemblyTests
     [DataRow("C2 30 18 EA FB A9 34", false, null)]
     [DataRow("C2 30 28 A9 34", false, null)]
     [DataRow("C2 30 28 E2 20 A9 34", false, "LDA #$34")]
+    [DataRow("28 C2 30 A9 34 12", false, "LDA #$1234")]
+    [DataRow("28 C2 30 A9 34", true, "LDA #$34")]
     [DataRow("C2 30 60 A9 34", false, null)]
     [DataRow("C2 30 80 02 A2 34", false, null)]
     [DataRow("C2 30 5C 00 80 12 A9 34", false, null)]

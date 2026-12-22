@@ -12,7 +12,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   A number's low byte is the tool set's and its high byte the function's. The names and numbers are the Apple IIGS C
 ///   Toolbox Quick Reference's (Apple, 1989) and the Apple IIGS Toolbox Reference: Volume 3's; a function that neither
-///   of them gives has no name here.
+///   of them numbers has no name here, nor has <c>TECompactRecord</c>, whose number volume 3 gives as <c>$1728</c>, of
+///   no tool set.
 ///  </para>
 /// </remarks>
 internal static class ToolboxCalls
@@ -158,8 +159,8 @@ internal static class ToolboxCalls
             "InvalRect", "InvalRgn", "ValidRect", "ValidRgn", "GetContentOrigin", "SetContentOrigin", "GetDataSize",
             "SetDataSize", "GetMaxGrow", "SetMaxGrow", "GetScroll", "SetScroll", "GetPage", "SetPage", "GetContentDraw",
             "SetContentDraw", "GetInfoDraw", "SetSysWindow", "GetSysWFlag", "StartDrawing", "SetWindowIcons",
-            "GetRectInfo", "StartInfoDrawing", "EndInfoDrawing", "GetFirstWindow", "WindDragRect", null, "DrawInfoBar",
-            "WindowGlobal", "SetContentOrigin2", "GetWindowMgrGlobals", "AlertWindow", "StartFrameDrawing",
+            "GetRectInfo", "StartInfoDrawing", "EndInfoDrawing", "GetFirstWindow", "WindDragRect", "GDRPrivate",
+            "DrawInfoBar", "WindowGlobal", "SetContentOrigin2", "GetWindowMgrGlobals", "AlertWindow", "StartFrameDrawing",
             "EndFrameDrawing", "ResizeWindow", "TaskMasterContent", "TaskMasterKey", "TaskMasterDA", "CompileText",
             "NewWindow2", "ErrorWindow"
         ],
@@ -317,7 +318,7 @@ internal static class ToolboxCalls
     public static SystemCallSet Set { get; } = new(
         "tool",
         "Toolbox",
-        "NewWindow or $0E09",
+        "NewWindow or $090E",
         digits: 4,
         takesAnyNumber: true,
         Names());

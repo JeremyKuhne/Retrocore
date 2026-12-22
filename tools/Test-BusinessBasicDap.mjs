@@ -6,12 +6,12 @@
 // RETROCORE_APPLE3_BUSINESS_BASIC, such as 1.1's: a program typed at its prompt is read back from banked memory; a
 // breakpoint in a GOSUB stops on the BASIC thread with the GOSUB's frame below it, with its variables, FOR loop,
 // expressions and a condition; stepping out and over, and Set Next Statement; an error stops at its statement with
-// BASIC's message; and STOP and CONTROL-C stop the program; a program written while one runs; and a basic launch of a
-// workspace file.
+// BASIC's message; and STOP and CONTROL-C stop the program; a program written while one runs, exported to a disk image
+// and imported from it; and a basic launch of a workspace file.
 // Skips without the disk, as CI runs it.
 
 import { resolve, join } from "node:path";
-import { existsSync, mkdirSync, writeFileSync, unlinkSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync, unlinkSync } from "node:fs";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
 
@@ -172,6 +172,7 @@ try {
     // statement in the file.
     const folder = join(root, "artifacts", "business-dap");
     mkdirSync(folder, { recursive: true });
+    const image = join(folder, `export-${process.pid}.dsk`);
     const file = join(folder, `count-${process.pid}.business.bas`);
     writeFileSync(file, ["REM retrocore business", "10 T=0", "loop:", "T=T+1", "30 IF T<3 THEN GOTO loop", "40 PRINT \"T=\";T", "50 END", ""].join("\n"));
     try {
@@ -187,6 +188,20 @@ try {
         assert.equal(written.success, true, JSON.stringify(written.diagnostics));
         assert.equal(written.returnedToPrompt, true);
         assert.equal((await request("retro/basic/program")).text, "10 PRINT\"NEW\";2*3\n");
+
+        // Export writes it as a file on a disk image, which the image then lists, and Import reads it back.
+        copyFileSync(disk, image);
+        const exported = await request("retro/basic/export", { path: image, volume: 1, file: "new.program" });
+        assert.equal(exported.file, "NEW.PROGRAM");
+        await assert.rejects(request("retro/basic/export", { path: image, file: "NEW.PROGRAM" }), /NEW\.PROGRAM/);
+        const volume = (await request("retro/basic/disk", { path: image })).volumes[0];
+        assert.deepEqual([volume.fileSystem, volume.writable], ["SOS", true]);
+        assert.ok(volume.files.some(item => item.path === "NEW.PROGRAM"));
+        assert.equal((await request("retro/basic/write", { text: "10 REM\n" })).success, true);
+        assert.equal((await request("retro/basic/import", { path: image, file: "NEW.PROGRAM" })).success, true);
+        assert.equal((await request("retro/basic/program")).text, "10 PRINT\"NEW\";2*3\n");
+        await assert.rejects(request("retro/basic/import", { path: image, file: "SOS.KERNEL" }), /not a BASIC program/);
+
         await request("continue", { threadId: 1 });
         await request("retro/type", { text: "RUN\r" });
         await screen(text => text.includes("NEW6"), "the new program's output");
@@ -198,6 +213,9 @@ try {
         await screen(text => text.includes("T=3"), "the file's output");
     } finally {
         unlinkSync(file);
+        for (const name of readdirSync(folder)) {
+            if (name.startsWith(`export-${process.pid}.`)) unlinkSync(join(folder, name));
+        }
     }
 
     await request("disconnect");

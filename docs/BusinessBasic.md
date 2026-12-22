@@ -179,6 +179,10 @@ one. [`retrocore media`](DiskImages.md#changing-an-image) puts it on a SOS disk 
 > retrocore media view disk.dsk MENU
 ```
 
+A disk without the SOS kernel lists as a ProDOS one, where `BASIC` means AppleSoft: the type there is `'$09'`.
+
+In the debugger, the program editor's **Import** and **Export** read and write such files on a disk image.
+
 **Workspace files** are named `.business.bas`, or start with `REM retrocore business`, and may use labels in place
 of line numbers, each label on a line of its own (`loop:`). A `basic` launch on the Apple III takes such a file with
 the Business BASIC disk in `disks`: SOS boots the disk, BASIC runs its HELLO (which must end at the prompt, as

@@ -7,7 +7,9 @@
 // as the machine's ROM would. The host sends retro/basic/changed when the program in memory changes, so an open
 // editor follows it, and asks what to do when it has unsaved edits.
 
+import { basename } from "node:path";
 import * as vscode from "vscode";
+import { type BasicDisk, type DiskPlace, diskExtensions, diskPrograms, diskTargets, savesToDisk } from "./basicDisk";
 
 export const basicScheme = "retrocore-basic";
 const machineScheme = "retrocore-basic-machine";
@@ -369,18 +371,29 @@ export function registerBasic(context: vscode.ExtensionContext): BasicPrograms {
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.basic.endedCopies", () =>
         files.copies.filter(copy => !copy.isClosed).map(copy => copy.uri.toString())));
 
-    // Import and export take a path when the test suite passes one, and ask otherwise.
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.basic.import", async (target?: unknown): Promise<BasicWrite | undefined> => {
+    // Import and export take a path when the test suite passes one, with a file on a disk image's first volume, and ask
+    // otherwise.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.basic.import", async (target?: unknown, onDisk?: unknown): Promise<BasicWrite | undefined> => {
         const session = commandSession(sessions, target instanceof vscode.Uri ? target : undefined);
         if (session === undefined) return undefined;
         const path = typeof target === "string" ? target : (await vscode.window.showOpenDialog({
             title: "Import a BASIC program into the machine",
             canSelectMany: false,
-            filters: { "BASIC programs": ["bas", "txt", "cas", "ba", "bin"], "All files": ["*"] }
+            filters: { "BASIC programs and disks": ["bas", "txt", "cas", "ba", "bin", ...diskExtensions], "All files": ["*"] }
         }))?.[0]?.fsPath;
         if (path === undefined) return undefined;
         try {
-            const result = await session.customRequest("retro/basic/import", { path }) as BasicWrite;
+            let place: DiskPlace | undefined = typeof onDisk === "string" ? { file: onDisk } : undefined;
+            if (typeof target !== "string" && !/\.(bas|txt|cas|ba)$/i.test(path)) {
+                const { volumes } = await session.customRequest("retro/basic/disk", { path }) as BasicDisk;
+                if (volumes.length !== 0) {
+                    const programs = diskPrograms(volumes);
+                    if (programs.length === 0) throw new Error(`${basename(path)} has no programs in the machine's BASIC.`);
+                    place = (await vscode.window.showQuickPick(programs, { title: `Import a program from ${basename(path)}` }))?.place;
+                    if (place === undefined) return undefined;
+                }
+            }
+            const result = await session.customRequest("retro/basic/import", { path, ...place }) as BasicWrite;
             if (!result.success) {
                 const errors = result.diagnostics.filter(diagnostic => diagnostic.severity === "error").slice(0, 3)
                     .map(diagnostic => `line ${diagnostic.line + 1}: ${diagnostic.message}`);
@@ -393,10 +406,11 @@ export function registerBasic(context: vscode.ExtensionContext): BasicPrograms {
         }
     }));
 
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.basic.export", async (target?: unknown, format?: string): Promise<string | undefined> => {
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.basic.export", async (target?: unknown, format?: string, onDisk?: unknown): Promise<string | undefined> => {
         const session = commandSession(sessions, target instanceof vscode.Uri ? target : undefined);
         if (session === undefined) return undefined;
         let path = typeof target === "string" ? target : undefined;
+        let place: DiskPlace | undefined = typeof onDisk === "string" ? { file: onDisk } : undefined;
         try {
             if (path === undefined) {
                 const program = await session.customRequest("retro/basic/program") as BasicProgram;
@@ -409,19 +423,27 @@ export function registerBasic(context: vscode.ExtensionContext): BasicPrograms {
                     },
                     ...program.dialect === "level2" || program.dialect === "level1"
                         ? [{ label: "TRS-80 tape", detail: "A .cas file, as CSAVE writes it", format: "tape", name: "program.cas" }]
+                        : [],
+                    ...savesToDisk.has(program.dialect)
+                        ? [{ label: "File on a disk image", detail: "A program on the disk, as SAVE writes it", format: "disk", name: "" }]
                         : []
                 ];
                 const picked = await vscode.window.showQuickPick(formats, { title: "Export the machine's BASIC program as" });
                 if (picked === undefined) return undefined;
                 format = picked.format;
-                const folder = vscode.workspace.workspaceFolders?.[0]?.uri;
-                path = (await vscode.window.showSaveDialog({
-                    title: `Export as ${picked.label.toLowerCase()}`,
-                    defaultUri: folder ? vscode.Uri.joinPath(folder, picked.name) : undefined
-                }))?.fsPath;
+                if (format === "disk") {
+                    ({ path, place } = await chooseDiskFile(session) ?? {});
+                } else {
+                    const folder = vscode.workspace.workspaceFolders?.[0]?.uri;
+                    path = (await vscode.window.showSaveDialog({
+                        title: `Export as ${picked.label.toLowerCase()}`,
+                        defaultUri: folder ? vscode.Uri.joinPath(folder, picked.name) : undefined
+                    }))?.fsPath;
+                }
                 if (path === undefined) return undefined;
             }
-            await session.customRequest("retro/basic/export", { path, format });
+            const { note } = await session.customRequest("retro/basic/export", { path, format, ...place }) as { note?: string | null };
+            if (note) void vscode.window.showWarningMessage(`Retrocore: ${note}`);
             return path;
         } catch (error) {
             void vscode.window.showErrorMessage(`Retrocore: ${message(error)}`);
@@ -433,4 +455,26 @@ export function registerBasic(context: vscode.ExtensionContext): BasicPrograms {
         summary: session => session === undefined ? undefined : summaries.get(session.id),
         onDidChange: summaryChanged.event
     };
+}
+
+// Asks for a disk image, and which file on it the machine's program becomes.
+async function chooseDiskFile(session: vscode.DebugSession): Promise<{ path: string; place: DiskPlace } | undefined> {
+    const path = (await vscode.window.showOpenDialog({
+        title: "Export onto a disk image",
+        canSelectMany: false,
+        filters: { "Disk images": diskExtensions, "All files": ["*"] }
+    }))?.[0]?.fsPath;
+    if (path === undefined) return undefined;
+    const { volumes } = await session.customRequest("retro/basic/disk", { path }) as BasicDisk;
+    const targets = diskTargets(volumes);
+    if (targets.length === 0) throw new Error(`${basename(path)} is not a disk that the machine's BASIC saves programs on.`);
+    const target = (await vscode.window.showQuickPick(targets, { title: `Export onto ${basename(path)}` }))?.place;
+    if (target === undefined) return undefined;
+    if (target.file !== undefined) return { path, place: { ...target, overwrite: true } };
+    const file = (await vscode.window.showInputBox({
+        title: `Export onto ${basename(path)}`,
+        prompt: "The new file's name",
+        validateInput: name => name.trim() === "" ? "Give the file a name." : undefined
+    }))?.trim();
+    return file === undefined ? undefined : { path, place: { ...target, file } };
 }

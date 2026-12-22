@@ -39,11 +39,9 @@ internal sealed partial class DebugSession
     {
         transport.On("retro/basic/program", _ => Reply(BasicProgramNow));
         transport.On("retro/basic/write", args => Reply(() => WriteBasic(Required(args, "text"))));
-        transport.On("retro/basic/import", args => Reply(() => ImportBasic(Required(args, "path"))));
-        transport.On("retro/basic/export", args => Reply(() => ExportBasic(
-            Required(args, "path"),
-            args.String("format"),
-            args.String("name"))));
+        transport.On("retro/basic/import", args => Reply(() => ImportBasic(Required(args, "path"), args.String("file"), args.Int("volume"))));
+        transport.On("retro/basic/disk", args => Reply(() => BasicDiskFiles.List(Required(args, "path"), Basic)));
+        transport.On("retro/basic/export", args => Reply(() => ExportBasic(args)));
     }
 
     private BasicDialect Basic =>
@@ -134,9 +132,10 @@ internal sealed partial class DebugSession
         return parsed.Program is { } program ? StoreBasic(program, parsed.Diagnostics) : Unsaved(parsed.Diagnostics);
     }
 
-    private JsonObject ImportBasic(string path)
+    private JsonObject ImportBasic(string path, string? file, int? volume)
     {
         BasicDialect dialect = Basic;
+        if (file is not null) { return StoreBasic(BasicDiskFiles.Read(path, volume, file, dialect), []); }
         byte[] bytes = File.ReadAllBytes(path);
         if (path.EndsWith(".cas", StringComparison.OrdinalIgnoreCase))
         {
@@ -154,6 +153,14 @@ internal sealed partial class DebugSession
 
         if (image) { return StoreBasic(BasicProgram.FromImage(dialect, bytes), []); }
         return WriteBasic(File.ReadAllText(path));
+    }
+
+    private JsonObject ExportBasic(JsonObject args)
+    {
+        string path = Required(args, "path");
+        return args.String("file") is { } file
+            ? ExportBasicToDisk(path, args.Int("volume"), file, args.Bool("overwrite") ?? false)
+            : ExportBasic(path, args.String("format"), args.String("name"));
     }
 
     private JsonObject ExportBasic(string path, string? format, string? name)
@@ -184,6 +191,21 @@ internal sealed partial class DebugSession
         }
 
         return new JsonObject { ["path"] = path, ["format"] = format, ["lines"] = program.Lines.Count };
+    }
+
+    // Writes the program as a file on a disk image, as BASIC's SAVE does.
+    private JsonObject ExportBasicToDisk(string image, int? volume, string file, bool overwrite)
+    {
+        BasicProgram program = BasicProgram.Read(Basic, Interpreter.Memory);
+        (string path, string? note) = BasicDiskFiles.Write(image, volume, file, program, overwrite);
+        return new JsonObject
+        {
+            ["path"] = image,
+            ["format"] = "disk",
+            ["file"] = path,
+            ["lines"] = program.Lines.Count,
+            ["note"] = note
+        };
     }
 
     // Writes a program into memory. A running program is first brought to the start of a statement, and BASIC goes

@@ -2295,7 +2295,7 @@ internal sealed partial class DebugSession
 
         // A processor beside the one with the bus passes the boundary its step starts at too, unless the last stop left
         // it unchecked; the others' boundaries are met as the step runs, as their breakpoints stop it.
-        if (!ResumeBeside() && boundary && !running) { MetBeside(cpu); }
+        if (!_besideUnchecked && boundary && !running) { MetBeside(cpu); }
 
         DebugPosition? position = _debug.Position(cpu, start);
         int hiddenNow = ThreadOf(cpu) == _stoppedThread ? _hidden : 0;
@@ -2899,7 +2899,7 @@ internal sealed partial class DebugSession
 
         // Continuing passes the boundaries the processors beside the CPU are at, as it passes the CPU's, unless the
         // last stop left some unchecked.
-        if (!ResumeBeside()) { PassBeside(); }
+        if (!_besideUnchecked) { PassBeside(); }
         bool trapReported = _exception is ("brk", _);
         RetireWorker();
         CancellationTokenSource source = new();

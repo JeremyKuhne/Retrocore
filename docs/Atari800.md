@@ -139,8 +139,8 @@ is in its slot. A dump that isn't one of the sources' builds debugs without them
 **The display list.** The Variables view's Chips scope, on the 6502's top frame, has ANTIC's registers, most of which a
 program can only write, and the display list as ANTIC reads it: a row an instruction, with its address, the scan line it
 starts on, its mode and the GRAPHICS mode that uses it, the screen memory it reads, its scrolling and interrupt, and the
-one running. The scan lines and screen memory are worked out from `VSCROL` and `DMACTL` as they are at the
-stop.
+one running. The scan lines and screen memory are worked out from `VSCROL` and `DMACTL` as they
+are at the stop.
 
 **The drives.** Each 810's and 1050's 6507 is a thread beside the computer's, `Drive 1 6507` and so on, with its
 registers, a call stack, its own memory (`drive1:0x0180` in the memory view) and its firmware's source. They all run at

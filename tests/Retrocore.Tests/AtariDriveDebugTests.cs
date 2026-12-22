@@ -76,7 +76,7 @@ public sealed class AtariDriveDebugTests
     /// </summary>
     /// <param name="drive">The launch's <c>diskDrive</c>.</param>
     /// <param name="source">Its firmware's source.</param>
-    /// <param name="breakpoints">Whether every line has a breakpoint.</param>
+    /// <param name="breakpoints">Whether every indented line has a breakpoint.</param>
     /// <param name="steps">How many of each two resumes are steps, rather than runs to the next breakpoint.</param>
     [TestMethod]
     [DataRow("atari810", "Atari810.asm", false, 2)]
@@ -97,7 +97,7 @@ public sealed class AtariDriveDebugTests
             string[] text = File.ReadAllLines(path);
             for (int line = 0; line < text.Length; line++)
             {
-                // Instructions are indented, as are directives, comments and macro calls, whose breakpoints do no harm.
+                // Instructions are indented, as are directives and macro calls, whose breakpoints do no harm.
                 if (text[line].StartsWith("    ", StringComparison.Ordinal))
                 {
                     lines.Add(new JsonObject { ["line"] = line + 1 });
@@ -113,6 +113,7 @@ public sealed class AtariDriveDebugTests
 
         // Where each drive last stopped, and where the instruction there leads: every drive runs into the breakpoints.
         Dictionary<int, (uint From, byte Opcode, uint[]? Leads)> last = new() { [thread] = Next(client, thread) };
+        int refused = 0;
         for (int stop = 0; stop < 600; stop++)
         {
             client.Request(stop % 2 < steps ? "stepIn" : "continue", new()
@@ -132,7 +133,17 @@ public sealed class AtariDriveDebugTests
             }
 
             last[stopped] = next;
+
+            // A step that can't start leaves what the last stop left to check: nothing called what that drive runs.
+            int uncalled = steps == 1 ? last.Keys.FirstOrDefault(key => Frames(client, key).Length == 1) : 0;
+            if (uncalled != 0)
+            {
+                client.Fails("stepOut", new() { ["threadId"] = uncalled }).Should().Contain("No tracked caller");
+                refused++;
+            }
         }
+
+        if (steps == 1) { refused.Should().BeGreaterThan(0); }
     }
 
     /// <summary>

@@ -22,7 +22,8 @@ public sealed class SosDriverModulesTests
 
     /// <summary>
     ///  The driver SOS loaded is mapped as the release in memory, the device .PRINTER as the serial driver or the
-    ///  parallel one, and .CONSOLE as 1.00 or a later release, by the code there.
+    ///  parallel one, and .CONSOLE and .GRAFIX as 1.00 or a later release, by the code
+    ///  there.
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
     /// <param name="version">The release to build, or 0 for the source's default.</param>
@@ -41,6 +42,8 @@ public sealed class SosDriverModulesTests
     [DataRow("Rs232", 0, "RS_IN", false, "")]
     [DataRow("Rs232", 101, "RS_IN", false, "")]
     [DataRow("Tclock", 0, "CLKNIB", false, "")]
+    [DataRow("Grafix", 110, "PLOT_RIGHT", false, "")]
+    [DataRow("Grafix10", 0, "OTHER_PAGE", false, "")]
     [DataRow("Silentype", 100, "MECHBYTE", false, "")]
     public void DriverIsTheOneInMemory(string folder, int version, string handler, bool hasFlag, string name)
     {
@@ -68,10 +71,17 @@ public sealed class SosDriverModulesTests
         MediaRun.Until(target, () => target.ProgramCounter == ProgramStart, 60 * (ulong)target.ClockHertz, "the program");
         target.AddLoadedModules(debug).Should().BeTrue();
 
+        string dib = folder switch
+        {
+            "Silentype" => "SILENTYPE_DIB",
+            "Grafix" or "Grafix10" => "GRAFIX_DIB",
+            _ => "IDBLK"
+        };
+
         IDebugModule module = debug.Modules.Single(module => module.TryResolve(handler, out _));
         AssemblyResult source = SosDriverSourceTests.Assemble(folder, version, 0);
         module.TryResolve(handler, out long address).Should().BeTrue();
-        module.TryResolve(folder == "Silentype" ? "SILENTYPE_DIB" : "IDBLK", out long start).Should().BeTrue();
+        module.TryResolve(dib, out long start).Should().BeTrue();
         (address - start).Should().Be(source.SymbolDefinitions.Single(symbol => symbol.Name == handler).Value);
         debug.Modules.Any(module => module.TryResolve("XMIT", out _)).Should().Be(hasFlag);
         if (version != 0)

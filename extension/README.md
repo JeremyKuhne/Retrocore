@@ -112,7 +112,7 @@ TRS-80s run ROMs assembled from the SDK's sources, so there is nothing else to s
 Color Computer 1, 2 and 3 run Color, Extended and Disk BASIC and the CoCo 3's ROM from
 their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC Micro its MOS, BASIC, DFS and
 character ROM, the Atari 400, 800, XL and XE their OS, floating point package, Atari BASIC and the
-810's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
+810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K and 512K need MAME's `mac128k` and `mac512k` dumps
 ([the Macintosh guide](../docs/Macintosh.md)). The ColecoVision, NTSC or PAL, runs OS7

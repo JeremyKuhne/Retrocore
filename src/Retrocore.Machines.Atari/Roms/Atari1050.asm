@@ -26,11 +26,11 @@
 ;; VERSION selects the build: VERSION_L (the default), VERSION_K, VERSION_J or VERSION_H. What changed:
 ;;
 ;; - J from H: one instruction, which makes a received bit a cycle longer (RECEIVE_BYTE).
-;; - K from J: RECEIVE_BYTE is another cycle longer a bit and samples 6 cycles later; the sum of the ROM is tested,
-;;   where the test before couldn't fail; the drive no longer starts the motor to read or write a sector with no disk
-;;   in; the burn-in has pauses with the motor off (COOL_DOWN), and no longer looks for a protected disk itself, as its
-;;   format does; a sector that isn't found on its second try is counted once, not again and again until it's found or
-;;   the count is full (LOG_ERROR); and Diagnose Result's last three bytes start with the revision (REVISION).
+;; - K from J: RECEIVE_BYTE is another cycle longer a bit and samples the first 6 cycles later; the sum of the ROM is
+;;   tested, where the test before couldn't fail; the drive no longer starts the motor to read or write a sector with no
+;;   disk in; the burn-in has pauses with the motor off (COOL_DOWN), and no longer looks for a protected disk itself, as
+;;   its format does; a sector that isn't found on its second try is counted once, not again and again until it's found
+;;   or the count is full (LOG_ERROR); and Diagnose Result's last three bytes start with the revision (REVISION).
 ;; - L from K: the controller reads and writes sectors whatever side their ID fields give (FDC_READ_SECTOR), where the
 ;;   others want side 0.
 ;;
@@ -197,7 +197,7 @@ FDC_BUSY = $01                      ;; a command is in progress
 FORMAT_GAP = $4E                    ;; enhanced density: a gap byte
 FORMAT_SYNC = $00                   ;; a sync byte, and single density's gap byte
 FORMAT_INDEX_SYNC = $F6             ;; enhanced density: writes a $C2 with a clock missing, before the index mark
-FORMAT_ID_SYNC = $F5                ;; enhanced density: writes a $A1 so before a field's mark, starting the CRC
+FORMAT_ID_SYNC = $F5                ;; enhanced density: writes a $A1 before a field's mark, starting the CRC
 FORMAT_INDEX_MARK = $FC             ;; the index mark
 FORMAT_CRC = $F7                    ;; writes the field's two CRC bytes
 FDC_ID_MARK = $FE                   ;; an ID field's mark
@@ -244,7 +244,7 @@ IN = 1                              ;; STEP_DIRECTION's value for steps toward t
 OUT = $FF                           ;; STEP_DIRECTION's value for steps toward track 0
 PHASE_COUNT = 4                     ;; the stepper's phases
 TRACK0_PHASE = 3                    ;; the phase that holds the head on track 0 and every second track from it
-STEPS_LIMIT = 120                   ;; the half track of one move that goes to FAILED
+STEPS_LIMIT = 120                   ;; the half-track step of one move that ends at FAILED
 PRECOMPENSATE_TRACK = 20            ;; the first track written with precompensation
 
 ; Times, in the RIOT's units of 1,024 us, and tries.
@@ -956,9 +956,9 @@ SEND_ERROR:
     rts
 
 .if VERSION >= VERSION_K
-;; Receives a byte from the computer: waits for its start bit, then samples each bit near its middle, every 53 cycles,
-;; or 52 in revision J and 51 in H: 52.1 is 19,200 baud. When the timer runs out before the start bit comes, drops the
-;; return address and ends RECEIVE_FRAME instead.
+;; Receives a byte from the computer: waits for its start bit, then samples each bit near its middle, every 53 cycles:
+;; 52.1 is 19,200 baud. When the timer runs out before the start bit comes, drops the return address and ends
+;; RECEIVE_FRAME instead.
 ;; Out: A = the byte, Y = the byte
 ;; Keeps: X
 ;; Uses: SAVED_X
@@ -1061,9 +1061,9 @@ RECEIVE_FRAME_END:
     rts
 
 .if VERSION < VERSION_K
-;; Receives a byte from the computer: waits for its start bit, then samples each bit near its middle, every 53 cycles,
-;; or 52 in revision J and 51 in H: 52.1 is 19,200 baud. When the timer runs out before the start bit comes, drops the
-;; return address and ends RECEIVE_FRAME instead.
+;; Receives a byte from the computer: waits for its start bit, then samples each bit near its middle, every 52 cycles in
+;; revision J and 51 in H: 52.1 is 19,200 baud. When the timer runs out before the start bit comes, drops the return
+;; address and ends RECEIVE_FRAME instead.
 ;; Out: A = the byte, Y = the byte
 ;; Keeps: X
 ;; Uses: SAVED_X
@@ -2398,7 +2398,7 @@ WRITE_PAIRS_FROM_0_LOOP:
     rts
 
 ;; Diagnose's seek: moves the head to the track the data frame gives.
-;; Out: carry = set for a track from 40 to 167; 168 to 255 pass for tracks, being less than 40 as signed bytes
+;; Out: carry = set for a track from 40 to 167, clear for the others: 168 to 255 are less than 40 as signed bytes
 ;; Uses: A, X, Y
 DIAGNOSE_SEEK_TRACK:
     lda DIAGNOSE_VALUE

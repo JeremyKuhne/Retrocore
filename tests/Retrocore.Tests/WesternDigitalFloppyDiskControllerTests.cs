@@ -193,6 +193,41 @@ public class WesternDigitalFloppyDiskControllerTests
         controller.Read(3).Should().Be(42);
     }
 
+    /// <summary>
+    ///  A command that steps out ends with the track register clear once the drive's head is at track 0, wherever a seek
+    ///  was to go, as LDOS relies on when it first uses a drive.
+    /// </summary>
+    /// <param name="cylinder">Where the head is.</param>
+    /// <param name="track">The track register.</param>
+    /// <param name="command">The command.</param>
+    /// <param name="data">Where a seek is to go.</param>
+    /// <param name="head">Where the head then is.</param>
+    /// <param name="after">The track register then.</param>
+    [TestMethod]
+    [DataRow(0, 255, 0x18, 20, 0, 0)]
+    [DataRow(3, 255, 0x18, 20, 0, 0)]
+    [DataRow(3, 20, 0x18, 17, 0, 17)]
+    [DataRow(30, 25, 0x18, 20, 25, 20)]
+    [DataRow(0, 5, 0x18, 20, 15, 20)]
+    [DataRow(0, 5, 0x70, 0, 0, 0)]
+    [DataRow(0, 5, 0x60, 0, 0, 0)]
+    [DataRow(2, 5, 0x60, 0, 1, 5)]
+    [DataRow(1, 5, 0x70, 0, 0, 4)]
+    public void SteppingOutEndsAtTrackZero(int cylinder, int track, int command, int data, int head, int after)
+    {
+        WesternDigitalFloppyDiskController controller = new(1_000_000, wd179x: true);
+        controller.Insert(0, new FloppyDisk());
+        controller.SelectTimed(0, 0, doubleDensity: true);
+        controller.SetCylinder(0, cylinder);
+        controller.Write(1, (byte)track);
+        controller.Write(3, (byte)data);
+        controller.Write(0, (byte)command);
+        for (int cycle = 0; cycle < 1_000_000 && controller.IsBusy; cycle++) { controller.Tick(); }
+        controller.InterruptRequest.Should().BeTrue();
+        controller.Cylinder(0).Should().Be(head);
+        controller.Track.Should().Be((byte)after);
+    }
+
     private static void Tick(WesternDigitalFloppyDiskController controller, int cycles)
     {
         for (int cycle = 0; cycle < cycles; cycle++) { controller.Tick(); }

@@ -120,6 +120,14 @@ public sealed partial class WesternDigitalFloppyDiskController
                 break;
         }
 
+        // Before each step out the chip looks for track 0: there it steps no further and clears the track register, even
+        // in a seek to another track (the Type I command flow in the data sheets).
+        if (_direction < 0 && _sensorsWired && _steps > cylinder)
+        {
+            _steps = cylinder;
+            Track = 0;
+        }
+
         _wait = StepCycles();
         _phase = Phase.Stepping;
         if (_steps == 0) { _wait = 1; }

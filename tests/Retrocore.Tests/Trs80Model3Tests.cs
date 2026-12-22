@@ -482,6 +482,27 @@ public class Trs80Model3Tests
     }
 
     /// <summary>
+    ///  Drive select's wait ends after 1,024 µs when the controller has nothing to say, as LDOS's sector read relies on
+    ///  after an error.
+    /// </summary>
+    [TestMethod]
+    public void TheDiskWaitEndsByItself()
+    {
+        Trs80Model3Bus bus = Create(new()).Bus;
+        bus.Out(0xF4, 0xC1);
+        for (int cycle = 0; cycle < Trs80Model3Timing.LongestDiskWait; cycle++)
+        {
+            bus.WaitRequested.Should().BeTrue();
+            bus.Tick();
+        }
+
+        bus.WaitRequested.Should().BeFalse();
+        Trs80Model3Timing.LongestDiskWait.Should().Be(2076);
+        bus.Out(0xF4, 0xC1);
+        bus.WaitRequested.Should().BeTrue("each drive select asks for its own wait");
+    }
+
+    /// <summary>
     ///  The reset button raises an NMI with port <c>$E4</c> bit 5 showing why, whatever the mask.
     /// </summary>
     [TestMethod]

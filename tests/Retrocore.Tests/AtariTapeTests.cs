@@ -522,6 +522,13 @@ public class AtariTapeTests
         }
 
         AtariTapeWave.Read(AtariTapeWave.Write(data, Rate)).Sound.Should().BeNull("a mono recording is the data's");
+        byte[] twice = [.. stereo];
+        for (int frame = 0; frame < mono.Frames; frame++)
+        {
+            WaveFile.Put(twice, frame * 2L, (short)(mono.Sample(frame) * 0.9));
+        }
+
+        AtariTapeWave.Read(twice).Sound.Should().BeNull("both channels are the data's");
         AtariTape tape = AtariTapeWave.Read(stereo);
         AtariTapeSound sound = tape.Sound.Should().BeOfType<AtariTapeSound>().Subject;
         sound.SampleRate.Should().Be(22_050);
@@ -698,33 +705,39 @@ public class AtariTapeTests
 
     /// <summary>
     ///  A turbo tape's pulses read back from a recording at their lengths, between the records of the loader before them and
-    ///  one after, however it was sampled, and with noise and a recorder that ran fast or slow.
+    ///  those after, however it was sampled, and with noise and a recorder that ran fast or slow.
     /// </summary>
     /// <param name="rate">The sample rate.</param>
     /// <param name="fallsFirst">Whether a pulse falls first.</param>
     /// <param name="speed">How fast the recorder ran.</param>
     /// <param name="noise">The noise's span, where the pulses' is about 9,600.</param>
+    /// <param name="zero">A 0's pulse, in fortieths of a millisecond.</param>
     [TestMethod]
-    [DataRow(44_100, false, 1.0, 0.0)]
-    [DataRow(44_100, true, 1.0, 0.0)]
-    [DataRow(96_000, true, 1.0, 0.0)]
-    [DataRow(22_050, false, 1.0, 700.0)]
-    [DataRow(44_100, false, 1.05, 700.0)]
-    [DataRow(48_000, true, 0.95, 700.0)]
-    public void TurboRecordingReadsBack(int rate, bool fallsFirst, double speed, double noise)
+    [DataRow(44_100, false, 1.0, 0.0, 10)]
+    [DataRow(44_100, true, 1.0, 0.0, 10)]
+    [DataRow(96_000, true, 1.0, 0.0, 10)]
+    [DataRow(22_050, false, 1.0, 700.0, 10)]
+    [DataRow(44_100, false, 1.05, 700.0, 10)]
+    [DataRow(48_000, true, 0.95, 700.0, 10)]
+    [DataRow(96_000, false, 1.0, 0.0, 8)]
+    [DataRow(44_100, true, 1.0, 0.0, 6)]
+    public void TurboRecordingReadsBack(int rate, bool fallsFirst, double speed, double noise, int zero)
     {
-        // A pilot of 0.8 ms pulses, a short one, and bits of 0.25 and 0.55 ms, with a run of the shorter.
-        const int Unit = 20_000;
+        // A pilot of 0.8 ms pulses, a short one, and bits, 0.55 ms for a 1, with runs of 0s in the middle and at the end.
+        // 0s of 0.2 ms are as the mark tone's.
+        const int Unit = 40_000;
         AtariTurboSettings settings = new(Unit, fallsFirst, HighBitFirst: true);
-        byte[] bytes = [0x00, 0xFF, 0xA5, .. new byte[100], .. Enumerable.Range(0, 256).Select(value => (byte)value)];
-        AtariTurboSignal pilot = new(AtariTurboKind.Signals, settings, [16, 0xE8, 0x03, 8, 1, 0]);
-        AtariTurboSignal data = new(AtariTurboKind.Bytes, settings, bytes, zeroLength: 5, oneLength: 11);
+        byte[] bytes = [0x00, 0xFF, 0xA5, .. new byte[100], .. Enumerable.Range(0, 256).Select(value => (byte)value), .. new byte[40]];
+        AtariTurboSignal pilot = new(AtariTurboKind.Signals, settings, [32, 0xE8, 0x03, 16, 1, 0]);
+        AtariTurboSignal data = new(AtariTurboKind.Bytes, settings, bytes, zeroLength: (byte)zero, oneLength: 22);
+        AtariTurboSignal silence = new(AtariTurboKind.States, settings, []);
         AtariTape tape = Records();
         tape = new(
         [
             .. tape.Blocks,
             new(700, 600, [], Durations: null, pilot),
             new(0, 600, [], Durations: null, data),
+            new(100, 600, [], Durations: null, silence),
             .. tape.Blocks
         ]);
 
@@ -761,15 +774,44 @@ public class AtariTapeTests
             for (int bit = 0; bit < 16; bit += 2)
             {
                 double pulse = halves[half + bit].Length + halves[half + bit + 1].Length;
-                value = (value << 1) | (pulse > 8 ? 1 : 0);
+                value = (value << 1) | (pulse > (zero + 22) / 2.0 ? 1 : 0);
             }
 
             read.Add((byte)value);
         }
 
         read.Should().Equal(bytes);
-        halves.Take(2000).Should().OnlyContain(half => Math.Abs(half.Length - 8) < 1.5);
+        halves.Take(2000).Should().OnlyContain(half => Math.Abs(half.Length - 16) < 3);
         AtariTape.Load(copy.ToCas()).Duration.Should().BeApproximately(copy.Duration, 0.0001);
+    }
+
+    /// <summary>
+    ///  Neither hum before a tape's data, nor a slow and noisy recording of records of zeros, is taken for turbo.
+    /// </summary>
+    [TestMethod]
+    public void TonesAndHumAreNotTurbo()
+    {
+        AtariTape zeros = new([new(3000, 600, [0x55, 0x55, .. new byte[200]], Durations: null)]);
+        AtariTape copy = AtariTapeWave.Read(Worn(AtariTapeWave.Write(zeros, 22_050), 0.92, 4000, stereo: false));
+        copy.Blocks.Any(block => block.Turbo is not null).Should().BeFalse();
+        copy.Blocks[0].Data.Should().Equal(zeros.Blocks[0].Data);
+
+        // Two seconds of 50 Hz at a quarter of the tones' strength.
+        const int Rate = 44_100;
+        WaveFile tape = WaveFile.Read(AtariTapeWave.Write(Records(), Rate));
+        byte[] hum = WaveFile.Create(tape.Frames + (2L * Rate), Rate);
+        for (int frame = 0; frame < 2 * Rate; frame++)
+        {
+            WaveFile.Put(hum, frame, (short)(Math.Sin(frame * 100 * Math.PI / Rate) * 4_000));
+        }
+
+        for (int frame = 0; frame < tape.Frames; frame++)
+        {
+            WaveFile.Put(hum, (2L * Rate) + frame, (short)tape.Sample(frame));
+        }
+
+        copy = AtariTapeWave.Read(hum);
+        copy.Blocks.Any(block => block.Turbo is not null).Should().BeFalse();
     }
 
     /// <summary>

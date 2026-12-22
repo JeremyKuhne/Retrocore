@@ -16,16 +16,25 @@ namespace Retrocore.Media.Atari;
 ///   between silences and the mark tone of a gap is turbo when enough of it is longer halves in pairs. Each half goes on
 ///   the tape as a state of its length: what the bits and bytes are depends on the turbo system, and its loader knows.
 ///  </para>
+///  <para>
+///   Some systems' 0 bits are as short as the mark tone's halves, so a run of them looks like a gap. One with turbo on
+///   both sides, or a short one between turbo and silence, is the block's.
+///  </para>
 /// </remarks>
 internal static class AtariTurboWave
 {
-    // Longer halves than this, in seconds, aren't a tone's: a fifth over the space tone's.
-    private const double LongHalf = 1.2 / (2 * AtariTapeWave.SpaceHertz);
+    // Longer halves than this, in seconds, aren't a tone's: a third over the space tone's, for a slow recorder and noise.
+    // Those past the second are hum.
+    private const double LongHalf = 1.35 / (2 * AtariTapeWave.SpaceHertz);
+    private const double LongestHalf = 0.003;
 
     // The mark tone's half, how far one may be from it, and how much of it, in seconds, is a gap.
     private const double MarkHalf = 1 / (2 * AtariTapeWave.MarkHertz);
     private const double MarkTolerance = 0.12;
     private const double Gap = 0.030;
+
+    // The longest run like mark tone, in seconds, that is the end of a block when silence follows.
+    private const double LongestEnd = 0.25;
 
     // The halves on either side whose mean is told from a mark tone's, against noise.
     private const int Around = 8;
@@ -108,6 +117,11 @@ internal static class AtariTurboWave
     {
         edges.Add(end);
         int halves = edges.Count - 1;
+
+        // The turbo so far, and how many long halves it has.
+        int blockStart = -1;
+        int blockEnd = 0;
+        int longHalves = 0;
         int start = 0;
         for (int half = 0; half < halves;)
         {
@@ -121,33 +135,34 @@ internal static class AtariTurboWave
 
             if ((edges[mark] - edges[half]) / rate >= Gap)
             {
-                Block(start, half);
+                Section(start, half);
                 start = mark;
             }
 
             half = mark;
         }
 
-        Block(start, halves);
+        Section(start, halves);
+        if (blockStart >= 0 && (edges[halves] - edges[blockEnd]) / rate <= LongestEnd) { blockEnd = halves; }
+        EndBlock();
         edges.Clear();
 
         bool NearMark(int half)
         {
             int from = Math.Max(0, half - Around);
             int to = Math.Min(halves, half + Around);
-            return IsMark((edges[to] - edges[from]) / (to - from));
+            return Math.Abs(((edges[to] - edges[from]) / (to - from) / rate / MarkHalf) - 1) <= MarkTolerance;
         }
 
-        bool IsMark(double frames) => Math.Abs((frames / rate / MarkHalf) - 1) <= MarkTolerance;
+        double Length(int half) => (edges[half + 1] - edges[half]) / rate;
 
-        double Length(int half) => edges[half + 1] - edges[half];
-
-        void Block(int from, int to)
+        // Adds what is between two gaps to the block, or ends the block when it isn't turbo.
+        void Section(int from, int to)
         {
-            // The means blur the ends of the mark tone, and a tone's first half may be cut short.
-            double longest = MarkHalf * (1 + MarkTolerance) * rate;
-            while (from < to && Length(from) <= longest) { from++; }
-            while (from < to && Length(to - 1) <= longest) { to--; }
+            // The means blur the ends of a gap, and a tone's first half may be cut short.
+            const double Longest = MarkHalf * (1 + MarkTolerance);
+            while (from != 0 && from < to && Length(from) <= Longest) { from++; }
+            while (to != halves && from < to && Length(to - 1) <= Longest) { to--; }
             if (from == to) { return; }
             int count = 0;
             int paired = 0;
@@ -155,7 +170,7 @@ internal static class AtariTurboWave
             for (int half = from; half < to; half++)
             {
                 double length = Length(half);
-                if (length / rate <= LongHalf) { continue; }
+                if (length is <= LongHalf or > LongestHalf) { continue; }
                 count++;
                 time += length;
                 bool before = half > from && IsPair(length, Length(half - 1));
@@ -163,11 +178,30 @@ internal static class AtariTurboWave
                 if (before || after) { paired++; }
             }
 
-            bool turbo = count >= FewestLong
-                && time >= (edges[to] - edges[from]) * LongShare
+            bool turbo = count != 0
+                && time >= (edges[to] - edges[from]) / rate * LongShare
                 && paired >= count * PairedShare;
 
-            if (turbo) { blocks.Add((edges[from], edges[to], Signal(from, to))); }
+            if (!turbo)
+            {
+                EndBlock();
+                return;
+            }
+
+            if (blockStart < 0) { blockStart = from; }
+            blockEnd = to;
+            longHalves += count;
+        }
+
+        void EndBlock()
+        {
+            if (blockStart >= 0 && longHalves >= FewestLong)
+            {
+                blocks.Add((edges[blockStart], edges[blockEnd], Signal(blockStart, blockEnd)));
+            }
+
+            blockStart = -1;
+            longHalves = 0;
         }
 
         // Each state's length counts from where the last, rounded, ended, so the rounding doesn't add up.

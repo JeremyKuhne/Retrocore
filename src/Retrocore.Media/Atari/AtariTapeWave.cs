@@ -21,7 +21,8 @@ namespace Retrocore.Media.Atari;
 ///  </para>
 ///  <para>
 ///   An Atari tape is stereo, with its sound on the left and the data on the right, so a stereo recording's right
-///   channel is read, unless it is all but silent, and its left kept as the tape's <see cref="AtariTape.Sound"/>.
+///   channel is read, unless it is all but silent, and its left kept as the tape's <see cref="AtariTape.Sound"/>
+///   unless both have the same.
 ///  </para>
 /// </remarks>
 public static class AtariTapeWave
@@ -109,7 +110,7 @@ public static class AtariTapeWave
         double rest = ((double)file.Frames / file.SampleRate) - position - Tail;
         if (rest > 0.1) { blocks.Add(new((int)Math.Round(rest * 1000), AtariTape.StandardBaud, [], Durations: null)); }
         AtariTape tape = new(blocks);
-        if (file.Channels == 2 && channel == 1) { tape.Sound = AtariTapeSound.Read(file, channel: 0); }
+        if (file.Channels == 2 && channel == 1 && !Alike(file)) { tape.Sound = AtariTapeSound.Read(file, channel: 0); }
         return tape;
 
         // Adds the turbo blocks before a time.
@@ -138,6 +139,30 @@ public static class AtariTapeWave
         }
 
         return moves[1] * 16 < moves[0] ? 0 : 1;
+    }
+
+    // Whether both channels are the data, as in a mono recording saved as stereo.
+    private static bool Alike(WaveFile file)
+    {
+        long moves = 0;
+        long differences = 0;
+        int last = 0;
+        int lastDifference = 0;
+        for (int frame = 0; frame < file.Frames; frame++)
+        {
+            int data = file.Sample(frame, channel: 1);
+            int difference = file.Sample(frame, channel: 0) - data;
+            if (frame != 0)
+            {
+                moves += Math.Abs(data - last);
+                differences += Math.Abs(difference - lastDifference);
+            }
+
+            last = data;
+            lastDifference = difference;
+        }
+
+        return differences * 4 < moves;
     }
 
     // The times, in seconds, at which the tone changes, the first to space. The list has an even count: the recording's

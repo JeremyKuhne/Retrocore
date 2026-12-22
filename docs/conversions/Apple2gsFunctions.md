@@ -1,15 +1,16 @@
 # The Apple IIgs firmware's functions: conversion log
 
-`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$9F88`-`$C0FF` of ROM 01's bank
+`src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm` and its folder: `$9C51`-`$C0FF` of ROM 01's bank
 `$FF`: what the Monitor and the 80-column firmware have `CallFirmware` do, but for six functions in the 80-column
-firmware ([its log](Apple2gsFirmware.md)), and after it the clock chip's memory and time, the Control Panel's settings,
-the interrupt handler, the startup screen, the Toolbox's Scheduler, the code that the hardware's vectors go to, and the
-printing of messages. It is written by the SDK from the ROM's bytes; no Apple listing of it is known.
-`Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
+firmware ([its log](Apple2gsFirmware.md)), before it the mouse firmware, and after it the clock chip's memory and time,
+the Control Panel's settings, the interrupt handler, the startup screen, the Toolbox's Scheduler, the code that the
+hardware's vectors go to, and the printing of messages. It is written by the SDK from the ROM's bytes; no Apple listing
+of it is known. `Apple2gsSourceTests` checks it by SHA-256, and against the dump when it is there.
 
 Documents: IIGSFR87 (the *Apple IIGS Firmware Reference*), chapter 3 for what the commands do, chapter 8 for the
-interrupt handler and appendix D for the vectors in bank `$E1`; the *Apple IIGS Toolbox Reference* for the Toolbox's
-calls, with the *Toolbox Quick Reference* for the Scheduler's; the *Apple IIGS Hardware Reference* for the registers.
+interrupt handler, chapter 10 for the mouse and appendix D for the vectors in bank `$E1`; the *Apple IIGS Toolbox
+Reference* for the Toolbox's calls, with the *Toolbox Quick Reference* for the Scheduler's; the *Apple IIGS Hardware
+Reference* for the registers.
 
 ## Decisions
 
@@ -65,3 +66,7 @@ calls, with the *Toolbox Quick Reference* for the Scheduler's; the *Apple IIGS H
 - `SchVersion` returns `$0200`. The table of versions in Apple's IIgs technical note #100 has `$0300`: it is for system
   software 6.0.
 - `SchAddTask` counts its task before it stores the address, and does not turn interrupts off for that.
+- `ClampMouse` puts limits in the wrong order right, but for a low one from `$80` to `$FF` above its high one: that
+  becomes a negative number, as if the program had stored only 8 bits.
+- `LimitMouse` looks at the signs of Y's limits for an X position that passes `$7FFF`, in a range from a positive limit
+  to a negative one. `Apple2gsMouseFirmwareTests` has it go to the low limit where Y's does not.

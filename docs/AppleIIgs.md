@@ -128,11 +128,11 @@ in bank `$00` prints. The firmware calls some of the same routines in bank `$FF`
 It has the IIe Monitor's entry points, at the same addresses, but most of the work is in the rest of bank `$FF`: a
 routine loads a function's number into Y and goes to `CallFirmware`, which switches to native mode and the fast speed.
 [`FirmwareFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor/FirmwareFunctions.asm) lists the
-functions. For ROM 01, their source, `$9F88`-`$C0FF` of bank `$FF`, is
+functions. For ROM 01, their source, `$9C51`-`$C0FF` of bank `$FF`, is
 [`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm): the dispatcher, the
 Monitor's commands with the disassembler and the mini-assembler, the text screen, the clock and the Control Panel's
-settings in its battery-powered memory, the interrupt handler, the startup screen, the Toolbox's Scheduler and the
-printing of messages. The debugger shows it in bank `$FF`. A few more functions are in the 80-column firmware, whose
+settings in its battery-powered memory, the interrupt handler, the startup screen, the mouse firmware, the Toolbox's
+Scheduler and the printing of messages. The debugger shows it in bank `$FF`. A few more functions are in the 80-column firmware, whose
 source is there for every ROM. Stepping into any other function of ROM 00 and 03 goes on in the disassembly.
 
 ## The 80-column firmware

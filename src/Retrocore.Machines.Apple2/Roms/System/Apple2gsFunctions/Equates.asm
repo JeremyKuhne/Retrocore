@@ -1052,3 +1052,109 @@ MessageAddress = $06
 
 ;; The first byte that is a character in a message. A lower one is a count, or 0.
 FIRST_TEXT = $20
+
+; The mouse, in slot 4.
+
+;; Turns the mouse on or off: SETMOUSE's code in slot 4's ROM.
+;; In: A = the mode
+SetMouse = $C459
+
+;; Makes the mouse's screen holes and limits what they start as: INITMOUSE's code in slot 4's ROM.
+InitMouse = $C491
+
+;; Reads the mouse's two bytes, in slot 4's ROM.
+;; Out: X = the first byte, Y = the second
+;; Out: carry = set when there is no new data
+ReadMouseData = $C4D2
+
+;; The high byte of the addresses in slot 4's ROM.
+MOUSE_SLOT_PAGE = $C4
+
+;; The low byte of the address in slot 4's ROM that BASIC's input comes to.
+MOUSE_INPUT_ENTRY = $05
+
+;; The mouse's X position, with <MouseXHigh>.
+MouseX = $047C
+
+;; The mouse's Y position, with <MouseYHigh>.
+MouseY = $04FC
+
+;; The high byte of <MouseX>.
+MouseXHigh = $057C
+
+;; The high byte of <MouseY>.
+MouseYHigh = $05FC
+
+;; Bits 7 and 6 have the signs of the Y position's limits: <LIMITS_NEGATIVE> and <LIMITS_AROUND_ZERO>.
+MouseLimitsY = $067C
+
+;; The high byte that the position being limited had before it moved.
+MouseOldHigh = $06FC
+
+;; The mouse's status: its buttons, whether it moved, and its interrupts.
+MouseStatus = $077C
+
+;; Bits 7 and 6 have the signs of the X position's limits, as <MouseLimitsY> does for Y. Bits 0-3 are the mouse's mode,
+;; <MouseMode> for slot 4.
+MouseLimitsX = $07FC
+
+;; The bit of <MouseStatus> for button 0 down.
+MOUSE_BUTTON_0 = %10000000
+
+;; The bit of <MouseStatus> for button 0 down at the read before.
+MOUSE_WAS_BUTTON_0 = %01000000
+
+;; The bit of <MouseStatus> for a movement since the read before.
+MOUSE_MOVED = %00100000
+
+;; The bit of <MouseStatus> for button 1 down.
+MOUSE_BUTTON_1 = %00010000
+
+;; The bits of <MouseStatus> for the interrupts: the vertical blanking's, a button's and a movement's.
+MOUSE_INTERRUPTS = %00001110
+
+;; The bit of <MouseStatus> for button 1 down at the read before.
+MOUSE_WAS_BUTTON_1 = %00000001
+
+;; The bit for a negative high limit: with <LIMITS_AROUND_ZERO> clear, the low one is negative too.
+LIMITS_NEGATIVE = %10000000
+
+;; The bit for a negative low limit with a positive high one, or with <LIMITS_NEGATIVE> a positive low one with a
+;; negative high one.
+LIMITS_AROUND_ZERO = %01000000
+
+;; The low byte of the low limit that a program gives CLAMPMOUSE.
+ClampLow = $0478
+
+;; The high byte of <ClampLow>.
+ClampLowHigh = $0578
+
+;; The low byte of the high limit that a program gives CLAMPMOUSE.
+ClampHigh = $04F8
+
+;; The high byte of <ClampHigh>.
+ClampHighHigh = $05F8
+
+;; The low limits: X's, then Y's, 16 bits each.
+MouseLowLimits = $E102B8
+
+;; The high limits: X's, then Y's, 16 bits each.
+MouseHighLimits = $E102BC
+
+;; The high limit that the mouse starts with.
+DEFAULT_MOUSE_LIMIT = 1023
+
+;; The number that <WriteDigits> writes, high byte first, after the line in <InputBuffer>.
+LineNumberHigh = InputBuffer + $20
+
+;; The low byte of the number at <LineNumberHigh>.
+LineNumberLow = InputBuffer + $21
+
+;; The place in BASIC's line from the mouse of the X position's last digit.
+LINE_X_END = 5
+
+;; The place in BASIC's line from the mouse of the Y position's last digit.
+LINE_Y_END = 12
+
+;; The place in BASIC's line from the mouse of the button's last digit.
+LINE_BUTTON_END = 16

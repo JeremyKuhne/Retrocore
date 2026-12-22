@@ -13,8 +13,8 @@ namespace Retrocore.Media.Floppy;
 ///   Each track's captures are decoded in FM at 4 and 2 microsecond cells and MFM at 2 and 1, which cover 5¼- and
 ///   8-inch disks in both densities and high-density disks in MFM. A track's sectors are its revolutions' together:
 ///   a sector is one copy a revolution read, matched to the others by its ID and its place on the track; the first
-///   copy whose data CRC matched is taken, and when none did, the copy most revolutions agree on, which reads with a
-///   CRC error. An ID field that never read with a good CRC, or that no data field followed, is left out and counted
+///   copy whose data CRC matched is taken, and when none did, the copy most revolutions agree on, the first read on a
+///   tie, which reads with a CRC error. An ID field that never read with a good CRC, or that no data field followed, is left out and counted
 ///   (<see cref="A2rTrack"/>).
 ///  </para>
 ///  <para>
@@ -25,7 +25,7 @@ namespace Retrocore.Media.Floppy;
 /// </remarks>
 public static class A2rFormat
 {
-    // A revolution at 300 rpm, or 360 for an 8-inch drive, when the image gives none.
+    // A revolution in nanoseconds at 300 rpm, or 360 for an 8-inch drive, when nothing else gives one.
     private const double NominalRevolution = 200_000_000;
     private const double EightInchRevolution = 166_666_667;
 
@@ -114,14 +114,22 @@ public static class A2rFormat
         foreach (A2rCapture capture in captures)
         {
             double tick = capture.TickPicoseconds / 1000.0;
-            double revolution = Revolution(a2r, capture) * tick;
+
             // A solved track is one revolution that loops on itself, so it is read twice over, and a field across the
             // loop's seam is read whole.
-            int[] intervals = capture.Type == A2rCaptureType.Solved ? [.. capture.Intervals, .. capture.Intervals] : capture.Intervals;
+            bool solved = capture.Type == A2rCaptureType.Solved;
+            int[] intervals = solved ? [.. capture.Intervals, .. capture.Intervals] : capture.Intervals;
             List<FluxSector> found = [];
             foreach ((double cell, bool doubleDensity) in s_passes)
             {
                 found.AddRange(FluxDecoder.Decode(intervals, tick, cell, doubleDensity));
+            }
+
+            double revolution = solved && capture.RevolutionTicks is { } loop ? loop * tick : Revolution(a2r, capture, found, tick);
+            if (solved)
+            {
+                // Each sector once: the read whose ID mark ends in the revolution from half a loop on.
+                found = [.. found.Where(sector => sector.Time >= revolution / 2 && sector.Time < revolution * 1.5)];
             }
 
             if (found.Count == 0) { continue; }
@@ -143,9 +151,9 @@ public static class A2rFormat
         return sectors;
     }
 
-    // How far a capture's start is from the first's, in revolutions: the median difference between the places of the
-    // copies of sectors whose ID is at one place on the track so far, each revolution's copy counting, so a capture
-    // that did not start at the index still lines up.
+    // How far a capture's start is from the first's, in revolutions: the median difference between where this capture
+    // read each sector whose ID is at one place on the track so far and that place, each revolution's read counting,
+    // so a capture that did not start at the index still lines up.
     private static double Offset(List<A2rSectorCopies> sectors, List<FluxSector> found, double revolution)
     {
         List<double> differences = [];
@@ -166,16 +174,31 @@ public static class A2rFormat
         return Wrap(around[around.Count / 2]);
     }
 
-    // A capture's revolution in ticks: what the image gives, else the index pulses' spacing, else the drive's speed.
-    private static double Revolution(A2rImage a2r, A2rCapture capture)
+    // A capture's revolution in nanoseconds: the median time between reads of the same ID with a good CRC, which the
+    // flux itself measures; else the loop point version 2 gives; else the spacing of two index pulses; else the drive's
+    // speed. An index time alone is not a revolution: it is measured from the capture's start, which need not be at
+    // the index ("RWCP Chunk", Index Signals).
+    private static double Revolution(A2rImage a2r, A2rCapture capture, List<FluxSector> found, double tick)
     {
-        if (capture.RevolutionTicks is { } given) { return given; }
+        List<double> spans = [];
+        foreach (IGrouping<(byte, byte, byte, byte, bool), FluxSector> id in found
+            .Where(sector => !sector.IdCrcError)
+            .GroupBy(sector => (sector.Track, sector.Side, sector.Sector, sector.SizeCode, sector.DoubleDensity)))
+        {
+            double[] times = [.. id.Select(sector => sector.Time).Order()];
+            for (int at = 1; at < times.Length; at++) { spans.Add(times[at] - times[at - 1]); }
+        }
+
+        if (spans.Count != 0)
+        {
+            spans.Sort();
+            return spans[spans.Count / 2];
+        }
+
+        if (capture.RevolutionTicks is { } given) { return given * tick; }
         uint[] index = capture.IndexTicks;
-        if (a2r.HardSectors > 0 && index.Length > a2r.HardSectors) { return index[a2r.HardSectors]; }
-        if (a2r.HardSectors == 0 && index.Length >= 2) { return index[1] - index[0]; }
-        if (a2r.HardSectors == 0 && index.Length == 1) { return index[0]; }
-        double nanoseconds = a2r.DriveType == 6 ? EightInchRevolution : NominalRevolution;
-        return nanoseconds * 1000.0 / capture.TickPicoseconds;
+        if (a2r.HardSectors == 0 && index.Length >= 2) { return (index[1] - index[0]) * tick; }
+        return a2r.DriveType == 6 ? EightInchRevolution : NominalRevolution;
     }
 
     private static double Wrap(double place) => place - Math.Floor(place);

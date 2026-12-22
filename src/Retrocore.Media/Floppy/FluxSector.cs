@@ -19,7 +19,7 @@ namespace Retrocore.Media.Floppy;
 /// </param>
 /// <param name="Data">The data field, or null when none followed.</param>
 /// <param name="DataCrcError">Whether the data field's CRC did not match.</param>
-/// <param name="Time">The ID mark's time from the capture's start, in nanoseconds.</param>
+/// <param name="Time">The time of the ID mark's last cell from the capture's start, in nanoseconds.</param>
 public sealed record FluxSector(
     byte Track,
     byte Side,

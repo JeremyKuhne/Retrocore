@@ -10,7 +10,7 @@ namespace Retrocore.Media.Floppy;
 public enum A2rCaptureType
 {
     /// <summary>
-    ///  A capture started at the index, about 1¼ revolutions.
+    ///  A capture of about 1¼ revolutions; version 2's start at the index.
     /// </summary>
     Timing = 1,
 

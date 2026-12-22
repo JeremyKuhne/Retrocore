@@ -29,8 +29,8 @@ public class A2rFormatTests
     private const int MfmCellTicks = 16;
 
     /// <summary>
-    ///  A single-density track of ten 256-byte sectors, as a Model I's FD1771 formats it, reads back sector for
-    ///  sector, a deleted-data mark included.
+    ///  A single-density track of ten 256-byte sectors with the FD1771's marks reads back sector for sector, a
+    ///  deleted-data mark included.
     /// </summary>
     [TestMethod]
     public void ReadsAnFmTrack()
@@ -139,9 +139,9 @@ public class A2rFormatTests
     }
 
     /// <summary>
-    ///  Version 3 gives each RWCP chunk its own tick and each capture its index times, and a double-sided drive's
-    ///  location is the track times two plus the side; a solved track reads as well, a sector across its loop
-    ///  included.
+    ///  Version 3 gives an RWCP chunk its tick and each capture its index times, which, as a capture need not start
+    ///  at the index, are not a revolution; a double-sided drive's location is the track times two plus the side; a
+    ///  solved track reads as well, a sector across its loop included.
     /// </summary>
     [TestMethod]
     public void ReadsVersion3()
@@ -162,8 +162,27 @@ public class A2rFormatTests
         a2r.Metadata["title"].Should().Be("Test");
 
         FloppyDisk disk = A2rFormat.Read(image);
-        disk.Tracks().Select(track => (track.Cylinder, track.Side, track.Sectors[0].Sector, track.Sectors[0].DoubleDensity))
-            .Should().Equal([(7, 0, (byte)1, false), (7, 1, (byte)1, true), (8, 0, (byte)4, false)]);
+        disk.Tracks().Select(track => (track.Cylinder, track.Side, track.Sectors.Count, track.Sectors[0].Sector, track.Sectors[0].DoubleDensity))
+            .Should().Equal([(7, 0, 1, (byte)1, false), (7, 1, 1, (byte)1, true), (8, 0, 1, (byte)4, false)]);
+    }
+
+    /// <summary>
+    ///  A solved track is one revolution, so it is one vote: a sector no revolution read with a good CRC keeps the
+    ///  data a raw revolution read first, not the solved track's, on a tie.
+    /// </summary>
+    [TestMethod]
+    public void ASolvedTrackIsOneRevolution()
+    {
+        Sector raw = Filled(3, 0, 1) with { DataCrcError = true };
+        Sector solved = raw with { Data = [.. raw.Data.Select(value => (byte)~value)] };
+        int[] rawFlux = Intervals(FmTrack([raw]), 64, revolutions: 1);
+        int[] solvedFlux = Intervals(FmTrack([solved]), 64, revolutions: 1);
+        byte[] image = Version3(driveType: 4, tickPicoseconds: 62_500, [(6, rawFlux)], [(6, solvedFlux)]);
+
+        FloppySector read = A2rFormat.Read(image).Track(3, 0).Should().ContainSingle().Subject;
+
+        read.CrcError.Should().BeTrue();
+        read.Data.ToArray().Should().Equal(raw.Data);
     }
 
     /// <summary>
@@ -399,8 +418,8 @@ public class A2rFormatTests
         return [.. image];
     }
 
-    // An A2R 3 image: INFO with the hard sector count, an RWCP chunk of captures each with one index time at a
-    // revolution, an SLVD chunk and META.
+    // An A2R 3 image: INFO with the hard sector count, an RWCP chunk of captures each with one index time partway
+    // into it, as a capture that did not start at the index has, an SLVD chunk and META.
     private static byte[] Version3(byte driveType, uint tickPicoseconds, (int Location, int[] Intervals)[] captures, (int Location, int[] Intervals)[] solved)
     {
         List<byte> image = [.. "A2R3"u8, 0xFF, 0x0A, 0x0D, 0x0A];
@@ -416,7 +435,7 @@ public class A2rFormatTests
             raw.Add((byte)location);
             raw.Add((byte)(location >> 8));
             raw.Add(1);
-            Add32(raw, (uint)(Ticks(intervals) / 2));
+            Add32(raw, (uint)(Ticks(intervals) / 5));
             Add32(raw, (uint)data.Length);
             raw.AddRange(data);
         }

@@ -40,8 +40,8 @@ public static class FluxDecoder
     /// <param name="intervals">The ticks between transitions, the first from the capture's start.</param>
     /// <param name="tickNanoseconds">The length of a tick in nanoseconds.</param>
     /// <param name="cellNanoseconds">
-    ///  The nominal length of a cell, half a data bit: 4000 for FM and 2000 for MFM on a 5¼-inch disk at 250
-    ///  kilobits per second of cells, half that on an 8-inch or high-density disk.
+    ///  The nominal length of a cell, half a data bit: on a 5¼-inch disk 4000 for FM, 125 kilobits per second of data,
+    ///  and 2000 for MFM, 250; half those on an 8-inch or high-density disk.
     /// </param>
     /// <param name="doubleDensity">Whether to look for MFM, rather than FM.</param>
     /// <returns>The sectors in the order they pass the head, every ID field included.</returns>

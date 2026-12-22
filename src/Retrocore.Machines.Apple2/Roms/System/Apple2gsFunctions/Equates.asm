@@ -478,7 +478,7 @@ InstallMemoryPeeker = $FF1800
 ;; Prepares memory in bank $E1 at power-up: the first entry of the code whose second is <ResetToolbox>.
 PrepareToolMemory = $1C00
 
-;; Starts the built-in disk port's firmware at power-up.
+;; Inherit: <Apple2gsSmartPort:StartDiskPort>
 StartDiskPort = $6540
 
 ; The firmware right above the functions, and what they use of the rest.

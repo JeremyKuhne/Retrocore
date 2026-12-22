@@ -1,0 +1,652 @@
+; retrocore: style=strict
+;; The calls ($6AB5-$6E19).
+
+;; Slot 5's ROM page comes here, in native mode with 8-bit registers, and gets back with RTL.
+;; In: carry = set to start from the disk
+;; In: SmartPortCallKind = the kind of call
+;; Out: A = the error or 0, carry = set for an error
+;; Out: X, Y = the count of bytes given, low byte first
+.proc SmartPortCall
+    phk
+    plb
+    bcc RunCall
+    jmp StartFromDisk
+.endproc
+
+;; Runs a call: reads its parameters into page zero, in the order that a device gets them in a command packet, and goes
+;; on to <ControllerCall> for unit 0 and to <UnitCall> for a device.
+;;
+;; A SmartPort call has its command after the jsr, then the address of its list, 2 bytes or an extended call's 4. ProDOS
+;; has its parameters in page zero. The caller's page zero from <SavedPage> on is put back at the end, but a SmartPort
+;; call has changed <ListPointer>'s 3 bytes before it is saved.
+;; In: SmartPortCallKind = the kind of call
+;; Out: A = the error or 0, carry = set for an error
+;; Out: X, Y = the count of bytes given, low byte first
+.proc RunCall
+    cld
+    lda SmartPortCallKind
+    bmi SaveStatus
+
+    ; The return address is the last byte of the jsr. It goes on by 3 bytes, or by 5 for an extended call.
+    rep #%00100000
+    .a16
+    lda 7,s
+    sta ReturnedCounts
+    sta ListPointer
+    stz ListPointer + 2
+    ldy #1
+    sep #%00100000
+    .a8
+    lda [ListPointer],y
+
+    ; The Z flag, bit 1 of the status, is the 2 bytes that a standard call does not have.
+    and #COMMAND_EXTENDED
+    php
+    pla
+    rep #%00100000
+    .a16
+    and #STATUS_ZERO
+    eor #STATUS_ZERO
+    clc
+    adc #3
+    adc 7,s
+    sta 7,s
+    sep #%00100000
+
+    ;; Keeps the caller's status, and holds the interrupts.
+    SaveStatus:
+    .a8
+    php
+    lda 1,s
+    sta CallerStatus
+    sei
+    jsr SaveZeroPage
+    jsr WaitMotorOff
+    lda l:BusState
+    cmp #BUS_READY
+    bne Find
+    lda SmartPortValid
+    cmp #SMARTPORT_VALID
+    bne Find
+    eor #$FF
+    eor SmartPortValidCheck
+    beq GetParameters
+
+    ;; The devices have no units, or <BusState> says that they must be found again.
+    Find:
+    lda #0
+    jsr FindDevices
+
+    ;; The devices are known.
+    GetParameters:
+    lda SmartPortCallKind
+    bpl SetUnit
+    ldx #5
+
+    ;; ProDOS's command, unit, buffer and block go to the places of the command, the count, the buffer and the block.
+    NextProDos:
+    lda ProDosCall,x
+    sta Command,x
+    dex
+    bpl NextProDos
+    stz Parameters + 4
+    stz Parameters + 5
+    stz Parameters + 6
+
+    ;; The unit from ProDOS's: its bit 7 is the drive, and slot 2 has the third unit and the fourth.
+    SetUnit:
+    lda ParameterCount
+    rol a
+    php
+    rol a
+    rol a
+    plp
+    rol a
+    and #3
+    eor #2
+    tax
+    inx
+    stx ParameterCount
+    stz ListPointer + 2
+    lda SmartPortCallKind
+    bpl GetCommand
+    jmp UnitCall
+
+    ;; A SmartPort call: its command, and the address of its list.
+    GetCommand:
+    ldy #1
+    lda [ListPointer],y
+    sta Command
+    iny
+    rep #%00110000
+    .a16
+    .i16
+    lda [ListPointer],y
+    tax
+    sep #%00100000
+    .a8
+    bit Command
+    bvc SetList
+    rep #%00100000
+    .a16
+    iny
+    iny
+    lda [ListPointer],y
+    sta ListPointer + 2
+
+    ;; The list's address is complete.
+    SetList:
+    stx ListPointer
+    sep #%00110000
+    .a8
+    .i8
+    lda Command
+    and #<(~COMMAND_EXTENDED)
+    tax
+    lda #ERROR_BAD_COMMAND
+    cpx #COMMAND_COUNT
+    bcc GetList
+
+    ;; Ends with the error in A.
+    Error:
+    jmp EndCall::SetError
+
+    ;; The list: its count of parameters, the unit, and what follows.
+    GetList:
+    ldy #0
+    lda [ListPointer],y
+    sta ListCount
+    iny
+    lda [ListPointer],y
+    sta ParameterCount
+    rep #%00100000
+    .a16
+    lda Command
+    sta BufferPointer
+    sep #%00100000
+    .a8
+    ldx #11
+    ldy #11
+    bvs NextParameter
+    ldy #8
+
+    ;; The next byte of the list, last first.
+    NextParameter:
+    lda [ListPointer],y
+    sta BufferPointer,x
+    dex
+    dey
+    cpy #1
+    bne NextParameter
+    bvc Dispatch
+    rep #%00110000
+    .a16
+    .i16
+    ldx BufferPointer
+    lda BufferPointer + 2
+    sta BufferPointer
+    lda Command
+    sta BufferPointer + 1
+    stx Command
+    sep #%00110000
+
+    ;; The data bank is the code's.
+    Dispatch:
+    .a8
+    .i8
+    phk
+    plb
+    lda ParameterCount
+    bne UnitCall
+.endproc
+
+;; A call to unit 0, SmartPort itself: Status with code 0, Init, and Control with codes 0 and 1, which it refuses since
+;; no device here interrupts.
+.proc ControllerCall
+    bit Command
+    bvs CheckCount
+    jsr MoveParameters
+
+    ;; The list must have the command's count of parameters.
+    CheckCount:
+    lda Command
+    and #<(~COMMAND_EXTENDED)
+    tax
+    lda l:CommandCounts,x
+    and #<(~COMMAND_SENDS)
+    tay
+    lda #ERROR_BAD_PARAMETER_COUNT
+    cpy ListCount
+    bne RunCall::Error
+    cpx #COMMAND_INIT
+    bne CheckStatus
+    lda #$FF
+    sta SmartPortValid
+    lda #0
+    jsr FindDevices
+
+    ;; No error.
+    NoError:
+    lda #0
+    jsr UseBankE1
+    jmp EndCall::Finish
+
+    ;; Ends with the error in A.
+    ToError:
+    bra RunCall::Error
+
+    ;; `Status` has only the code 0.
+    CheckStatus:
+    txa
+    bne CheckControl
+    lda #ERROR_BAD_CONTROL
+    ldx DeviceParameters
+    bne RunCall::Error
+    txa
+    ldy #STATUS_SIZE - 1
+
+    ;; The next byte, last first.
+    NextZero:
+    sta [BufferPointer],y
+    dey
+    bne NextZero
+    lda DeviceCount
+    sta [BufferPointer],y
+    iny
+    lda #0
+    sta [BufferPointer],y
+    lda #STATUS_SIZE
+    dey
+    jsr SetCounts
+    bra NoError
+
+    ;; `Control` has only codes that it refuses.
+    CheckControl:
+    cmp #COMMAND_CONTROL
+    bne BadUnit
+    ldx DeviceParameters
+    beq NoInterrupt
+    dex
+    beq NoInterrupt
+    lda #ERROR_BAD_CONTROL
+
+    ;; Ends with the error in A.
+    ToErrorAgain:
+    bne ToError
+
+    ;; SmartPort itself does not have the command.
+    BadUnit:
+    lda #ERROR_BAD_UNIT
+    bne ToError
+
+    ;; Codes 0 and 1 are for the devices' interrupts.
+    NoInterrupt:
+    lda #ERROR_NO_INTERRUPTS
+    bne ToError
+.endproc
+
+;; A call to a device: finds which it is by <UnitMap> and calls the RAM disk's, the ROM disk's or the 3.5-inch drives'
+;; code, or goes on to <BusCall>.
+;; In: ParameterCount = the caller's unit, Unit = the list's count of parameters
+.proc UnitCall
+    lda DeviceCount
+    tax
+    lda #ERROR_NO_DRIVE
+    cpx ParameterCount
+    bcc ControllerCall::ToErrorAgain
+
+    ;; Makes the command packet: its contents are the 9 bytes from <Command>.
+    Again:
+    lda #COMMAND_PACKET_SIZE
+    sta PacketSize
+    stz PacketSize + 1
+    lda #Command
+    sta PacketPointer
+    stz PacketPointer + 1
+    stz PacketPointer + 2
+    stz PacketPointer + 3
+    lda SmartPortCallKind
+    bpl SwapUnit
+    ldx Command
+    lda l:CommandCounts,x
+    and #<(~COMMAND_SENDS)
+    sta ListCount
+    lda Command
+    bne SwapUnit
+
+    ; ProDOS's status has the code 0.
+    sta Parameters + 1
+    sta Parameters + 2
+
+    ;; The unit and the count change places: the count is the packet's second byte.
+    SwapUnit:
+    lda ListCount
+    ldx ParameterCount
+    stx Unit
+    sta ParameterCount
+    txa
+    cmp #MAPPED_UNITS + 1
+    bcs BusCall
+
+    ; The Control Panel's choice changes the first four units.
+    dex
+    jsr UseBankE1
+    lda a:UnitMap,x
+    sta Unit
+    cmp a:FirstBusUnit
+    bcs BusCall
+    bit Command
+    bvs CheckRamDisk
+    jsr MoveParameters
+
+    ;; The device's own unit says whose it is.
+    CheckRamDisk:
+    lda Unit
+    cmp a:RamDiskUnit
+    beq RamDisk
+    cmp a:RomDiskUnit
+    beq RomDisk
+    jsr PrepareDriver
+    jsr CallDrives
+    sta PacketStatus
+    stx a:ReturnedCounts
+    sty a:ReturnedCounts + 1
+
+    ;; Ends with the error in <PacketStatus>.
+    End:
+    jmp EndCall
+
+    ;; The RAM disk.
+    RamDisk:
+    jsr PrepareDriver
+    jsr CallRamDisk
+
+    ;; The count of bytes that the driver gave.
+    StoreCounts:
+    lda PacketStatus + 1
+    sta ReturnedCounts
+    lda PacketStatus + 2
+    sta ReturnedCounts + 1
+    bra End
+
+    ;; The ROM disk.
+    RomDisk:
+    jsr PrepareDriver
+    jsr CallRomDisk
+    bra StoreCounts
+.endproc
+
+;; A call to a device on the bus: sends the command, the contents that go with it, and receives the answer. A failure
+;; starts the call again, 3 times.
+;; In: Command = the command, ParameterCount = its count, and the parameters
+;; In: Unit = the unit, PacketPointer = <Command>'s address, PacketSize = 9
+.proc BusCall
+    lda Command
+    and #COMMAND_EXTENDED
+    ora #TYPE_COMMAND
+    sta PacketType
+    jsr IdleBus
+    jsr SendCommand
+    bcs BusError
+    rep #%00100000
+    .a16
+    lda Parameters
+    sta PacketPointer
+    stz PacketPointer + 2
+    sep #%00100000
+
+    ; An extended call has its buffer elsewhere.
+    .a8
+    bit Command
+    bvc CheckContents
+    rep #%00100000
+    .a16
+    lda BufferPointer
+    sta PacketPointer
+    sep #%00100000
+    .a8
+    lda BufferTop
+    xba
+    lda BufferPointer + 2
+    rep #%00100000
+    .a16
+    sta PacketPointer + 2
+    sep #%00100000
+
+    ;; A command that sends data has it in a second packet.
+    CheckContents:
+    .a8
+    lda Command
+    and #<(~COMMAND_EXTENDED)
+    tax
+    lda CommandCounts,x
+    bpl GetAnswer
+    cpx #COMMAND_CONTROL
+    bne CheckWriteBlock
+    ldy #1
+
+    ; A control list starts with its size.
+    lda [PacketPointer],y
+    tax
+    dey
+    lda [PacketPointer],y
+    pha
+    clc
+    lda #2
+    adc PacketPointer
+    sta PacketPointer
+    pla
+    bcc SetSize
+    inc PacketPointer + 1
+    bra SetSize
+
+    ;; `WriteBlock` sends a block.
+    CheckWriteBlock:
+    cpx #COMMAND_WRITE_BLOCK
+    bne OtherSize
+    lda #<BLOCK_SIZE
+    ldx #>BLOCK_SIZE
+    bne SetSize
+
+    ;; `Write`'s size, in a standard call's place: an extended call has it one byte lower.
+    OtherSize:
+    ldx Parameters + 3
+    lda Parameters + 2
+
+    ;; Sends the contents.
+    SetSize:
+    stx PacketSize + 1
+    sta PacketSize
+    lda #TYPE_DATA
+    sta PacketType
+    jsr SendData
+    bcc GetAnswer
+
+    ;; The device does not answer.
+    BusError:
+    jsr UseBankE1
+    lda #ERROR_BUS
+    bne EndCall::SetError
+
+    ;; The answer goes to the buffer, or to <DeviceParameters> for ProDOS's status.
+    GetAnswer:
+    lda SmartPortCallKind
+    bpl Receive
+    lda Command
+    bne Receive
+    lda #<DeviceParameters
+    ldx #>DeviceParameters
+    sta PacketPointer
+    stx PacketPointer + 1
+
+    ;; Receives it.
+    Receive:
+    jsr ReceiveWithTries
+    bcc Received
+    lda SmartPortTries
+    dec a
+    sta SmartPortTries
+    beq BusError
+    lda Unit
+    ldx ParameterCount
+    stx Unit
+    sta ParameterCount
+    brl UnitCall::Again
+
+    ;; The answer came: its size is what X and Y get.
+    Received:
+    jsr GetPacketSize
+    jsr SetCounts
+    jsr UseBankE1
+.endproc
+
+;; Ends a call: gives ProDOS a status in its own terms, and one of its own errors for every other; gives the disk port,
+;; page zero and the interrupts back to the caller.
+;; In: PacketStatus = the error or 0
+;; Out: A = the error or 0, carry = set for an error
+;; Out: X, Y = the count of bytes given, low byte first
+;; Entry:
+;;   SetError = with the error in A
+;;   Finish = with the error in A that the caller gets, and DBR = $E1
+.proc EndCall
+    lda Command
+    bne GetError
+    lda a:SmartPortCallKind
+    bpl GetError
+
+    ; The status that ProDOS asked for is in <DeviceParameters>: the count of blocks goes to it in X and Y.
+    lda DeviceParameters + 1
+    sta a:ReturnedCounts
+    lda DeviceParameters + 2
+    sta a:ReturnedCounts + 1
+    lda DeviceParameters
+    lsr a
+    lsr a
+    lsr a
+    bcc CheckOnLine
+    lda #ERROR_WRITE_PROTECTED
+    bra SetError
+
+    ;; Bit 4 of the status is clear when there is no disk.
+    CheckOnLine:
+    lsr a
+    lsr a
+    lda #ERROR_OFFLINE
+    bcc SetError
+
+    ;; Any other call, and a status without an error.
+    GetError:
+    lda PacketStatus
+
+    ;; Keeps the error in A, and makes it ProDOS's for its calls.
+    SetError:
+    jsr UseBankE1
+    sta a:DiskError
+    tax
+    beq Finish
+    pha
+    lda a:SmartPortCallKind
+    rol a
+    pla
+    bcc Finish
+    ldx #0
+    cmp #ERROR_SOFT
+    bcs UseX
+    ldx #ERROR_IO
+    cmp #ERROR_WRITE_PROTECTED
+    beq Finish
+    cmp #ERROR_NO_DRIVE
+    beq Finish
+    cmp #ERROR_OFFLINE
+    beq Finish
+
+    ;; The error in X.
+    UseX:
+    txa
+
+    ;; Gives the error in A to the caller.
+    Finish:
+    sta a:ReturnedError
+    phb
+    jsr ReleaseIwm
+    jsr RestoreZeroPage
+    plb
+    plp
+    lda a:ReturnedCounts
+    tax
+    lda a:ReturnedError
+    pha
+    lda a:ReturnedCounts + 1
+    tay
+    clc
+    pla
+    beq Return
+    sec
+
+    ;; The carry is set for an error.
+    Return:
+    rtl
+.endproc
+
+;; Puts a standard call's parameters where an extended call's are, for the code that is not on the bus.
+;; In: Parameters = the list from its third byte
+;; Out: BufferPointer = the buffer, with bank 0, and the rest from <DeviceParameters>, with zeros after them
+.proc MoveParameters
+    lda Command
+    cmp #COMMAND_READ
+    bcs Move
+    stz DeviceParameters + 4
+    stz DeviceParameters + 5
+
+    ;; The buffer goes back by 5 bytes, and the rest by 1.
+    Move:
+    rep #%00100000
+    .a16
+    lda Parameters
+    sta BufferPointer
+    lda Parameters + 2
+    sta DeviceParameters
+    lda Parameters + 4
+    sta DeviceParameters + 2
+    lda Parameters + 5
+    sta DeviceParameters + 3
+    sep #%00110000
+    .a8
+    stz BufferTop
+    stz BufferPointer + 2
+    stz DeviceParameters + 5
+    rts
+.endproc
+
+;; Leaves the IWM for the 5.25-inch drives: the motor line off, the bus not enabled, and the mode 0.
+;; Out: DBR = $FF
+.proc ReleaseIwm
+    jsr UseBankE1
+    lda MotorOff + IWM_SWITCHES
+    bit LoadLatch + IWM_SWITCHES
+    lda #IWM_MODE_RELEASE
+    sta WriteMode + IWM_SWITCHES
+    ldy #5
+
+    ;; Gives the IWM time.
+    Wait:
+    dey
+    bne Wait
+
+    ;; Waits for the motor line.
+    WaitMotor:
+    lda ReadMode + IWM_SWITCHES
+    and #IWM_MOTOR_ON
+    bne WaitMotor
+    ldy #0
+    ldx #IWM_SWITCHES
+    jsr WriteIwmMode
+    jsr UseBankE1
+    lda DataLatch + IWM_SWITCHES
+    lda Phase1Off + IWM_SWITCHES
+    lda Phase3Off + IWM_SWITCHES
+    lda MotorOff + IWM_SWITCHES
+    phk
+    plb
+    rts
+.endproc

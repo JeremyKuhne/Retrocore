@@ -79,13 +79,13 @@ IWM_MODE_35 = $0F
 
 ; What the SmartPort code after this source has.
 
-;; Lets the interrupts in for a moment, when the caller had them on.
+;; Inherit: <Apple2gsSmartPort:SmartPortService>
 SmartPortService = $6543
 
-;; Sets the IWM's mode, once its motor is off. In: Y = the mode. Out: DBR = $FF.
+;; Inherit: <Apple2gsSmartPort:SetIwmMode>
 SetIwmMode = $6546
 
-;; <SMARTPORT_VALID> once the drives are known. The SmartPort code changes it to have them looked for again.
+;; Inherit: <Apple2gsSmartPort:SmartPortValid>
 SmartPortValid = $E10FB6
 
 ;; What <SmartPortValid> is while the drives are known.

@@ -79,7 +79,7 @@ StartNextSlot = $FABA
 ;; Inherit: <Apple2gsMonitor:SetText>
 SetText = $FB39
 
-;; What the SmartPort code was called for: <CALL_PRODOS> and <CALL_START>.
+;; Inherit: <Apple2gsSmartPort:SmartPortCallKind>
 SmartPortCallKind = $E10FB0
 
 ;; The bit of <SmartPortCallKind> for a call in ProDOS's page zero, not after the JSR. A start makes such a call too.
@@ -88,16 +88,16 @@ CALL_PRODOS = %10000000
 ;; The bit of <SmartPortCallKind> for a start from the disk.
 CALL_START = %01000000
 
-;; The error that chooses the message for a disk that does not start.
+;; Inherit: <Apple2gsSmartPort:DiskError>
 DiskError = $E10FB1
 
-;; What the SmartPort code counts down as it tries a call again.
+;; Inherit: <Apple2gsSmartPort:SmartPortTries>
 SmartPortTries = $E10FC7
 
 ;; What <SmartPortTries> starts as.
 SMARTPORT_TRIES = 4
 
-;; The speed register before a SmartPort call.
+;; Inherit: <Apple2gsSmartPort:SmartPortSpeed>
 SmartPortSpeed = $E10FC8
 
 ;; The bit of <SpeedRegister> that makes the machine slow while slot 6's motor is on.
@@ -106,10 +106,7 @@ SPEED_SLOT_6_MOTOR = %00000100
 ;; The bit of <ShadowRegister> that stops the copy of Super Hi-Res.
 SHADOW_NO_SUPER_HI_RES = %00001000
 
-;; The SmartPort code: runs a call, or starts from the disk.
-;; In: carry = set to start from the disk
-;; In: SmartPortCallKind = the kind of call
-;; Out: A = the error, carry = set for one
+;; Inherit: <Apple2gsSmartPort:SmartPortCall>
 SmartPortCall = $FF6AB5
 
 ;; The byte at $CnFB of SmartPort's page: it takes extended calls.
@@ -126,13 +123,10 @@ COMMAND_SENDS = %10000000
 
 ; The 5.25-inch disk. The names of the boot's memory are those of the 16-sector Disk II's ROM, Boot16.asm.
 
-;; Turns drive 1 on in slot 6, moves its head to track 0, waits for a nibble, and makes <ReadTranslate>.
-;; Out: carry = set when no nibble came
-;; Out: BufferPointer = <BootSector>, Sector = 0, Track = 0, Y = $7F
+;; Inherit: <Apple2gsSmartPort:StartDisk525>
 StartDisk525 = $FF6549
 
-;; Clears <DiskError> and shows the message "Not a startup disk!", unless the start of the machine looks at one slot
-;; after another.
+;; Inherit: <Apple2gsSmartPort:ShowNoDisk>
 ShowNoDisk = $FF65B1
 
 ;; The page of slot 6's ROM.

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Apple2gs;
+using Retrocore.Machines.Chips;
 
 namespace Retrocore.Tests;
 
@@ -288,6 +289,7 @@ public class Apple2gsDeviceTests
     public void TheSpeakerSounds()
     {
         Apple2gsMachine machine = Machine();
+        Write(machine, 0xC03C, 0x0F);
         CollectingAudioSink sink = new();
         machine.Bus.MegaII.Audio.Sink = sink;
         Run(machine, 0.5);
@@ -298,7 +300,95 @@ public class Apple2gsDeviceTests
         Read(machine, 0xC030);
         Run(machine, 0.001);
         machine.Bus.MegaII.Audio.Flush();
-        (sink.Samples[still + 10] - before).Should().BeGreaterThan(0.5f);
+        float loud = sink.Samples[still + 10] - before;
+        loud.Should().BeApproximately(0.5f, precision: 0.02f);
+
+        Write(machine, 0xC03C, 0x07);
+        Run(machine, 0.5);
+        machine.Bus.MegaII.Audio.Flush();
+        still = sink.Samples.Length;
+        before = sink.Samples[^1];
+        Read(machine, 0xC030);
+        Run(machine, 0.001);
+        machine.Bus.MegaII.Audio.Flush();
+        (before - sink.Samples[still + 10]).Should().BeApproximately(loud / 2, precision: 0.02f);
+    }
+
+    /// <summary>
+    ///  The Sound GLU reaches the RAM and the sound chip's registers, a read one behind, and moves its address on if
+    ///  asked [1 ch. 5]. Its volume does not read [2 App. E].
+    /// </summary>
+    [TestMethod]
+    public void TheSoundGluReadsOneBehind()
+    {
+        Apple2gsMachine machine = Machine();
+        Write(machine, 0xC03C, 0x6F);
+        Read(machine, 0xC03C).Should().Be(0x7F);
+        Write(machine, 0xC03E, 0xFE);
+        Write(machine, 0xC03F, 0x12);
+        for (byte i = 1; i <= 3; i++) { Write(machine, 0xC03D, i); }
+        (Read(machine, 0xC03F) << 8 | Read(machine, 0xC03E)).Should().Be(0x1301);
+        machine.Bus.MegaII.Sound.Doc.Memory.Slice(0x12FE, 3).ToArray().Should().Equal(1, 2, 3);
+
+        Write(machine, 0xC03E, 0xFE);
+        Write(machine, 0xC03F, 0x12);
+        Read(machine, 0xC03D);
+        Read(machine, 0xC03D).Should().Be(1);
+        Read(machine, 0xC03D).Should().Be(2);
+        Read(machine, 0xC03D).Should().Be(3);
+
+        Write(machine, 0xC03C, 0x00);
+        Write(machine, 0xC03E, 0x45);
+        Write(machine, 0xC03D, 0x99);
+        Read(machine, 0xC03E).Should().Be(0x45);
+        machine.Bus.MegaII.Sound.Doc.Peek(0x45).Should().Be(0x99);
+        Read(machine, 0xC03D);
+        Read(machine, 0xC03D).Should().Be(0x99);
+    }
+
+    /// <summary>
+    ///  The sound chip serves an oscillator every eight clocks of 7.16 MHz, and with all 32 enabled plays 26,320 samples
+    ///  a second [1 ch. 5]. It is heard, and its interrupt is the machine's.
+    /// </summary>
+    [TestMethod]
+    public void TheSoundChipPlays()
+    {
+        Apple2gsMachine machine = Machine();
+        Es5503 doc = machine.Bus.MegaII.Sound.Doc;
+        for (int i = 0; i < 0x100; i++) { doc.Memory[i] = i < 0x80 ? (byte)0xC0 : (byte)0x40; }
+        doc.Write(0xE1, 0x3E);
+        doc.Write(0x20, 0x20);
+        doc.Write(0x40, 0xFF);
+        doc.Write(0xA0, 0x08);
+        Write(machine, 0xC03C, 0x0F);
+        CollectingAudioSink sink = new();
+        machine.Bus.MegaII.Audio.Sink = sink;
+
+        // 16 samples of the table a scan: 26,320 / 16 = 1,645 cycles and interrupts a second.
+        int interrupts = 0;
+        ulong end = machine.Bus.Clock.Now + 14_318_180;
+        while (machine.Bus.Clock.Now < end)
+        {
+            machine.StepCycle();
+            if (!machine.Bus.MegaII.InterruptRequest) { continue; }
+            doc.Read(0xE0).Should().Be(0x41);
+            interrupts++;
+        }
+
+        interrupts.Should().BeInRange(1643, 1646);
+        machine.Bus.MegaII.Audio.Flush();
+        ReadOnlySpan<float> samples = sink.Samples[(sink.Samples.Length / 2)..];
+        int rises = 0;
+        for (int i = 2; i < samples.Length; i += 2)
+        {
+            if (samples[i - 2] < 0 && samples[i] >= 0) { rises++; }
+        }
+
+        rises.Should().BeInRange(820, 824);
+        samples[^2].Should().Be(samples[^1]);
+        float peak = 0;
+        foreach (float sample in samples) { peak = Math.Max(peak, sample); }
+        peak.Should().BeInRange(0.3f, 0.4f, "half of one of 34 services, 94 times the speaker's quarter");
     }
 
     /// <summary>

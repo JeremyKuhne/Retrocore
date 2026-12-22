@@ -1,8 +1,8 @@
 # Backlog: the Apple IIgs
 
 Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and
-phases 2 to 4 are done: the core machine, its keyboard and mouse, and Super Hi-Res ([Progress](#progress)). The proposed
-decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+phases 2 to 5 are done: the core machine, its keyboard and mouse, Super Hi-Res, and sound ([Progress](#progress)). The
+proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
 and ROM, or at 1 MHz whenever it touches the old machine [1 ch. 2]. Two custom chips split the work: the FPI (Fast
@@ -281,8 +281,10 @@ What is missing:
   (`Apple2gsVideo`, `Vgc`). A test picture of all 16 palettes in each mode is the same as MAME's, but for the 640-pixel
   lines' colors (below) and Color Fill after a line starts with color 0. The interrupt's status is set in the same
   blanking as in MAME.
+- **Sound** (phase 5): the DOC (`Es5503` in `Chips`) and the Sound GLU (`SoundGlu`), its interrupt, and its sound mixed
+  with the speaker's by the schematic's resistors, both under the GLU's volume (`Es5503Tests`, `Apple2gsDeviceTests`).
 
-Phases 2 to 4 are complete but for the mouse firmware's calls from a program, which wait for software that makes them
+Phases 2 to 5 are complete but for the mouse firmware's calls from a program, which wait for software that makes them
 (phase 6), and the Desktop's screen size (phase 8). Not started from the hosts yet: the debugger, the extension and the
 Desktop come in phase 8.
 
@@ -320,8 +322,6 @@ What the ROMs and MAME said about the registers:
 - [2 ch. 8] has the quarter-second interrupt every 0.26667 second, which is 16 vertical blankings.
 - The character generator's dump holds eight sets of 256 characters, one for each of `$C02B`'s languages [2 App. E] in
   their order, with a lit dot's bit set, the opposite of the IIe's ROMs.
-- The interrupt handler takes a clear bit 7 in the DOC's interrupt register for a sound interrupt, so the sound data
-  register, `$C03D`, reads all ones until phase 5.
 - The documents don't give the border's size. The frame is 704 by 240, with 32 pixels and 20 lines around Super
   Hi-Res's 640 by 200; the IIe's 560 dots, as wide on the monitor, are shown one to a pixel in the middle.
 
@@ -373,6 +373,26 @@ What the documents and MAME said about Super Hi-Res:
   bits clear may be out of order once Super Hi-Res is on; here the two maps are the same.
 - [1 ch. 4] has the palettes in bank `$E0` on page 95 and in `$E1` in Figure 4-18 and on page 91. `$E1` is right: the
   ROM and MAME have them there.
+
+What the documents, the ROM and MAME said about sound:
+
+- [Toolbox Reference vol. 3, ch. 47] describes the DOC's registers and modes, which no data sheet at hand does.
+- The Oscillator Enable register holds one less than the number of oscillators, doubled: ROM 01 writes `$3E` for 32
+  (`$FF3ECD`). [1 ch. 5] has twice the number, up to 64, which does not fit its bits.
+- A 0 sample halts an oscillator in any mode [1 ch. 5]. The Toolbox Reference has a free-running one interrupt at a 0,
+  without saying that it halts, but also warns that a 0 halts the Note Synthesizer's timer, which runs free.
+- An oscillator starts at its table's first byte [1 ch. 5], so its first service adds no frequency, though Figure 5-8's
+  adder comes before the address.
+- The gap that [4 IIgs #11] describes, when the odd oscillator of a swapping pair hands over to the even one, follows
+  from serving them in order.
+- Table 5-5 has sync mode halt at the end, where the text has the pair start its tables again together. MAME has it go
+  on, and so does this model, as a halted pair would have nothing to synchronize. MAME gives the odd oscillator's mate
+  as the one below it; the book's pairs are followed.
+- Sync mode with amplitude modulation is only named by the Toolbox Reference. MAME has an odd oscillator set the volume
+  of the next one up. Not modeled.
+- The ROM clears waiting interrupts by reading the interrupt register 35 times (`$FF7F60`), so a read clears one.
+- The volume works the amplifier's control pin through four resistors [6, sheet 8], for the speaker too. The control's
+  curve is in no document here, so its 16 steps are taken as equal.
 
 ## Phases
 

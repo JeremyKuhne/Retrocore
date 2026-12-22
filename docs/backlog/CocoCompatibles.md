@@ -68,22 +68,29 @@ and VDG lines, joysticks and cartridge port (CART on PIA 1's CB1, `$C000-$FEFF`,
 
 | Part | Dragon | CoCo in Retrocore today |
 | --- | --- | --- |
-| Clock and field | A 50 Hz field interrupt every 20 ms [1 app. 7]. MAME runs the CPU at 888,625 Hz (14.218 MHz / 16) with 312 lines a field. The MC6847 itself makes only 262 [4], so the board adds lines; which, and how, is a [question](#questions-for-phase-0). | 14.31818 MHz and 262 lines, as constants in `CocoTiming` |
+| Clock and field | A 14.218 MHz crystal on the 64; the 32's drawing says 14.32 MHz [8]. The board makes 312 lines from the VDG's 262 ([the field](#the-dragon)), about 50 Hz. MAME runs the CPU at 888,625 Hz (14.218 MHz / 16) with 312 lines. | 14.31818 MHz and 262 lines, as constants in `CocoTiming` |
 | Keyboard | The same keys and columns; rows PA0 and PA1 are the digits, PA2 to PA5 the letters [1 p. 202]. A CoCo row `r` below 6 is Dragon row `(r + 2) mod 6`; ENTER's row is the same. | `CocoKeyboard`, with the digits on PA4 and PA5 |
 | Printer | A parallel (Centronics) port: data on PIA 0's port B, shared with the keyboard's columns; strobe on PIA 1's PA1, inverted; busy on PB0; acknowledge on CA1 [1 sec. 8.4.2] | A serial port on the same PA1 and PB0 |
 | Memory size | PIA 1's PB2 low for 32 or 64 KB, high for 16 KB [1 app. 7] | High for 16 KB; follows PIA 0's PB6 for 64 KB |
-| Serial (64) | A 6551 ACIA at `$FF04-$FF07`, a 7-pin RS232 port [1 app. 5] [2] | PIA 0 repeats there |
+| Serial (64) | A 6551 ACIA at `$FF04-$FF07`, a 7-pin RS232 port [1 app. 5] [2]. The board selects it by A2, so in `$FF00-$FF1F` PIA 0 and the ACIA alternate every four bytes, and PIA 1 answers only where A2 is low [8] | PIA 0 repeats there |
 | 64K mode (64) | PIA 1's PB2 is an output that selects the ROM: 1, the default, the 32K BASIC; 0, the 64K BASIC, which the ROM's `EXEC 48000` copies to RAM at `$C000-$FEFF`, switching to map type 1 for each write and back for each read [1 app. 5, app. 7] | No second ROM |
 | BASIC | One 16 KB image, in two 8 KB ROMs on the 32. 66% of its bytes lie in runs of eight or more that are also in Tandy's Color or Extended BASIC, mostly at other addresses. Its tokens differ: `LET` is `$8E` and `RUN` `$8F`. A direct jump table at `$8000` and Tandy's indirect one at `$A000` [1 app. 7] | Two 8 KB ROMs |
 | Disk | The DragonDOS cartridge, with a WD2797 and its own DOS, which shares nothing measurable with Disk BASIC (1% of its bytes) | A WD1793 and Disk BASIC |
 
+**The field.** Sheet 3 of both boards' drawings [8] shows it. 24 lines after the VDG's field sync (FS) falls, the board
+stops the VDG's clock for 25 lines and makes its own line pulses, then stops it for 25 more when FS rises. The SAM's
+clock goes on. So the VDG draws its 262 lines, the field has 312, and PIA 0 gets no HS in the added 50, as its HS comes
+from the VDG.
+
 **The DragonDOS cartridge.** Its ROM writes the WD2797's command register at `$FF40`, track at `$FF41` and sector at
 `$FF42`, and a control latch at `$FF48`, whose bits 0-1 select the drive and bit 2 the motor. That order differs from
-Tandy's (`$FF48-$FF4B` and `$FF40`). The rest of the latch, and how DRQ and INTRQ reach the processor, are to be read
-from the ROM and a schematic. (A web search summary of MAME's BSD-3 `dragon_fdc.cpp` gave the register addresses first;
-the ROM confirms them.) The WD2797 takes the FD179x's commands, with two differences [5]: a bit of the Type II and III
-commands sets a side select output, which the chip compares with the ID's side, and the sector commands' `L` flag picks
-which table of sector lengths the ID's length byte means. `WesternDigitalFloppyDiskController` has neither today.
+Tandy's (`$FF48-$FF4B` and `$FF40`). On its schematic [8] the latch's bit 3 is single density, bit 4 write
+precompensation and bit 5 lets INTRQ raise NMI; DRQ is wired to CART, which raises FIRQ through PIA 1; and the board
+decodes only A2 and A3. (A web search summary of MAME's BSD-3 `dragon_fdc.cpp` gave the register addresses first; the
+ROM and the schematic confirm them.) The WD2797 takes the FD179x's commands, with two differences [5]: a bit of the Type
+II and III commands sets a side select output, which the chip compares with the ID's side, and the sector commands' `L`
+flag picks which table of sector lengths the ID's length byte means. `WesternDigitalFloppyDiskController` has neither
+today.
 
 Three other controllers have dumps. SuperDOS E7T, for the Tano, is for a board with Tandy's register addresses: it
 writes commands at `$FF48` and the latch at `$FF40`. SuperDOS E6, in the TOSEC set [6], uses DragonDOS's. Delta DOS
@@ -136,21 +143,18 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 7. ROM sources | The Brazilian and Mexican conditions, the 1600's Spanish BASIC and the Codimex and Prológica disk ROMs; then the Dragon 32's BASIC, the 64's two, DragonDOS, and the 200-E's | Each builds to its dump's bytes, and launches and tests fall back to the build |
 | 8. Dragon 200-E | Its character ROM and Spanish keyboard | Its lowercase and accents show as in MAME |
 
-After these, if wanted: OS-9 and FLEX for the Dragon 64 (neither disk is in hand), the Dragon Professional, the sound
-and speech cartridges MAME lists, and the SDK's `dragon` target header.
+After these, if wanted: OS-9 for the Dragon 64 (the disks are in hand [9]) and FLEX (none found), the Dragon
+Professional, the sound and speech cartridges MAME lists, and the SDK's `dragon` target header.
 
 ## Questions for phase 0
 
-1. The crystal's exact frequency and how the PAL boards make a 312-line field: which lines are added, whether the SAM
-   and VDG clocks stop during them, and where field sync falls. Needs the Dragon 32's and 64's schematics. Border size
-   and the timing of `FS` follow from it.
+1. Whether the Dragon 32 was built with the 14.32 MHz crystal of its drawing or the 64's 14.218 MHz, which MAME uses for
+   both.
 2. What a PAL Dragon shows for the 256-dot two-color modes that make artifact colors on NTSC.
-3. The DragonDOS latch's other bits, and the route of DRQ and INTRQ. Needs its schematic, or the ROM's code.
-4. Whether the ACIA repeats within `$FF00-$FF1F` on the 64, and which of the SAM's rates cover it.
-5. How the 200-E's character ROM is selected, and its keyboard's matrix.
-6. The video standard and keyboard of each Brazilian machine. MAME runs them at NTSC rates; a search summary says the
+3. How the 200-E's character ROM is selected, and its keyboard's matrix.
+4. The video standard and keyboard of each Brazilian machine. MAME runs them at NTSC rates; a search summary says the
    CP 400 is PAL-M, whose field is the NTSC one in all but color coding.
-7. How the Micro-SEP 1600's ROM at `$F000-$FEFF`, which its lower half jumps to, shares `$C000-$FEFF` with a cartridge
+5. How the Micro-SEP 1600's ROM at `$F000-$FEFF`, which its lower half jumps to, shares `$C000-$FEFF` with a cartridge
    such as the disk controller.
 
 ## Documents and dumps
@@ -162,13 +166,15 @@ scan is OCR, to be checked against it.
    output (chapter 8), the chips' data sheets (appendixes 1-4), the Dragon 64 (5), the PIAs, tokens and ROM entry points
    (7) and DragonDOS (8).
 2. `docs/dragon/dragon-64-supplement`: *Dragon 64 Supplement* (Dragon Data, 1983).
-3. `docs/dragon/dragon-32-basic-manual`: the BASIC manual.
+3. `docs/dragon/dragon-32-basic-manual` and `dragondos-introduction-1983`: the BASIC and DragonDOS manuals.
 4. `docs/dragon/mc6847-1984` and `mc6883-advance-sheet`: Motorola's VDG and SAM data sheets.
 5. `docs/dragon/wd279x-02`: Western Digital's WD279X-02 data sheet.
 6. `dragon-media`: TOSEC's Dragon set of 2012, 694 titles, mostly tapes. Commercial software, never shipped.
 7. `dragon-roms` and `coco-clone-roms`: MAME's sets for the Dragons and Color Computer clones above, planned and not,
    with the Dragon disk and sound cartridges. `mame-0.289 -verifyroms` finds all of them good.
+8. `docs/dragon/schematics`: Dragon Data's drawings of the Dragon 32 (SA2120, 1982) and 64 (CD 41505, 1983) boards, and
+   the DragonDOS and Cumana controllers.
+9. `dragon-os9`: OS-9 Level One 1.2 for the Dragon 64, and its user guide. Proprietary, never shipped.
 
-Still to find: the schematics, the DragonDOS manual, and any manual or schematic for the Brazilian and Mexican machines.
-The [Dragon Archive](https://archive.worldofdragon.org/) is the likely source for the first two; the cloud environment
-could not reach it on 2026-12-22.
+Still to find: schematics of the Tano and 200-E, and any manual or schematic for the Brazilian and Mexican machines. The
+[Dragon Archive](https://archive.worldofdragon.org/) is where 8, 9 and the DragonDOS manual came from.

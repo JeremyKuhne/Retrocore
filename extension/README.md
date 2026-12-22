@@ -192,7 +192,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      recent ones, and **Save as Machine...** keeps one.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Lisa's sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Kaypro II's and the Lisa's sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its
@@ -1726,6 +1726,7 @@ folder; by default the dumps when they are there. `rom` names another monitor du
   of single-sided double-density 5.25-inch disks; changes save as `.img` or DMK;
 - `fastDisk`: run as fast as possible while a drive is busy (on by default);
 - `bootSeconds`: emulated seconds the ROM runs before a program loads (0 by default);
+- `sound`: `speaker` (the default; the keyboard's bell and key clicks) or `off`;
 - `screen` (green by default, or white or amber) and `speed`.
 
 The monitor boots CP/M from the disk in drive A as the machine powers on. A program

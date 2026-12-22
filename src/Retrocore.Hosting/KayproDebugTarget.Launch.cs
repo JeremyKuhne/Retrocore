@@ -78,6 +78,7 @@ internal sealed partial class KayproDebugTarget
             if (disks[drive] is { } disk) { target.Insert(drive, disk); }
         }
 
+        target.SetSound(args.String("sound") ?? "speaker");
         machine.Reset();
         return target;
     }

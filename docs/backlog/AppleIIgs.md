@@ -293,9 +293,9 @@ What is missing:
   3.5-inch disk on ROM 00, 01 and 03, where BASIC saves a program and runs it from the disk. System 1.0 starts its
   Program Launcher on ROM 00, System 3.2 the Finder on ROM 01, and System 6.0.1 the Finder on ROM 01 and 03, in about
   80 seconds of the machine's time. The Finders' screens are MAME's, but for the icons of the two empty 5.25-inch
-  drives, which MAME's machine does not show. A 3.5-inch disk's tracks start at the angles that Apple's formatter
-  leaves them at (`SonyGcrTrack`), which makes reading a disk in order a fifth faster than with every track starting at
-  one angle.
+  drives, which MAME's machine does not show. A 3.5-inch disk's tracks start near the angles that Apple's
+  formatter leaves them at (`SonyGcrTrack`), which makes reading a disk in order a fifth faster than with every track
+  starting at one angle.
 - **Serial ports** (phase 7): the SCC (`Scc8530`) with the schematic's clocks, and its two ports, whose class
   (`SccSerialPort`, in `Chips` too) the Lisa shares. The firmware prints on port 1 at 9600 bits a second with `PR#1`
   and takes what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).

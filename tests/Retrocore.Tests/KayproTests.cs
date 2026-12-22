@@ -20,8 +20,9 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The chip dumps and disks are in <c>RETROCORE_KAYPRO</c> or <c>%USERPROFILE%\Retrocore\kaypro</c>:
-///   <c>81-149c.rom</c>, <c>81-146a.bin</c>, <c>cpm22-rom149.img</c> (Kaypro II CP/M 2.2) and <c>MBasic.img</c>. The
-///   tests that need them are inconclusive without them.
+///   <c>81-149c.rom</c>, <c>81-146a.bin</c>, <c>cpm22-rom149.img</c> (Kaypro II CP/M 2.2) and <c>MBasic.img</c>, and
+///   the Kaypro 4's <c>81-232.rom</c> and <c>kaypro4-cpm22.img</c>. The tests that need them are inconclusive without
+///   them.
 ///  </para>
 /// </remarks>
 [TestClass]

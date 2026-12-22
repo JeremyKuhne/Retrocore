@@ -1854,7 +1854,8 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   again, so it counts as handled. An
   error in a DATA item READ takes stops in the READ's line, though Level I reports it with no line.
 - **Variables:** a BASIC frame has **Variables**, **Arrays** (each expanding to its
-  elements), **Functions** (AppleSoft's DEF FN), **Loops** (the FOR loops in
+  elements), **Functions** (DEF FN, in AppleSoft
+  and Business BASIC), **Loops** (the FOR loops in
   progress) and **Program** (where the program, variables, arrays and strings are).
   Set Value takes a BASIC expression and writes it as BASIC stores it; a string goes
   into string space. Watches, hovers and the Debug Console evaluate BASIC

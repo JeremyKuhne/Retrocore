@@ -233,6 +233,7 @@ public class Apple3SosTests
         Evaluate("C& DIV 1000").Should().Be("1234567890");
         Evaluate("X(1,2)*2").Should().Be("18");
         Evaluate("N$+\"!\"").Should().Be("\"HELLO!\"");
+        Evaluate("LEN(\"{{\")").Should().Be("1", "an expression is text as a program's is");
         Evaluate("LEN(N$)=5 AND NOT A=0").Should().Be("1", "NOT takes one value: (NOT A)=0");
         Evaluate("MID$(N$,2,3)").Should().Be("\"ELL\"");
         Evaluate("UNSET").Should().Be("0");
@@ -249,6 +250,72 @@ public class Apple3SosTests
         variables.Write(n.Kind, n.ValueAddress, BasicValue.Of("CHANGED"u8.ToArray()));
         Type(machine, "PRINT N$;LEN(N$)\r");
         RunUntil(machine, "CHANGED7", seconds: 10);
+    }
+
+    /// <summary>
+    ///  DEF FN functions read back from their entries and evaluate as BASIC evaluates them: the last DEF that ran, the
+    ///  argument seen by a function the formula uses, and only reals.
+    /// </summary>
+    [TestMethod]
+    public void BusinessBasicFunctionsReadAndEvaluate()
+    {
+        Apple3Machine machine = Boot(BusinessBasic);
+        RunUntil(machine, "TOTAL BLOCKS", seconds: 90);
+        machine.RunFor(TimeSpan.FromSeconds(2));
+        string program = "10 X=3:L&=5:DEF FN SQ(X)=X:DEF FN SQ(X)=X*X+1\r"
+            + "20 DEF FN SUM(Y.1)=FN SQ(Y.1)+X:DEF FN ADDX(X)=FN OUTER(1)+X:DEF FN OUTER(Z)=X*10+LEN(\":\")+Z\r"
+            + "25 DEF FNABS(X)=FNMOD(X)-2:DEF FNMOD(X)=X+LEN(\"{MOD}\"):DEF FN ROUND(X)=X-16777216\r"
+            + "26 DEF FN TAIL(X)=\"AB\"=\"AB\r"
+            + "30 PRINT FNABS(1);\"/\";FN ROUND(16777217);\"/\":DIM A(20,2):A(4,1)=FN SUM(2):W=FN ADDX(7)\r";
+
+        Type(machine, "HOME\r" + program + "RUN\r");
+        RunUntil(machine, "4/0/", seconds: 10);
+        machine.RunFor(TimeSpan.FromSeconds(1));
+
+        Apple3BasicMemory memory = new(machine.Bus);
+        BasicVariables variables = new(BasicDialect.BusinessBasic, memory);
+        variables.BusinessDefinition("sq").Should().Be(("X", "X*X+1"), "the second DEF ran last");
+        variables.BusinessDefinition("SUM").Should().Be(("Y.1", "FN SQ(Y.1)+X"));
+        variables.BusinessDefinition("OUTER").Should().Be(("Z", "X*10+LEN(\":\")+Z"), "a colon in quotes is the formula's");
+        variables.BusinessDefinition("X").Should().BeNull("X is a variable");
+
+        BasicEvaluator evaluator = new(BasicDialect.BusinessBasic, memory);
+        string Evaluate(string expression) => evaluator.Format(evaluator.Evaluate(expression));
+        Evaluate("FN SQ(4)").Should().Be("17");
+        Evaluate("fnsq(FN SQ(1))*2").Should().Be("10");
+        Evaluate("FN SUM(2)=A(4,1) AND A(4,1)=8").Should().Be("1", "as BASIC worked it out");
+        Evaluate("FN ADDX(7)=W AND W=79").Should().Be("1", "OUTER sees ADDX's X");
+        Evaluate("X").Should().Be("3");
+
+        // As the PRINT above gave: names that are reserved words when a space precedes them, a brace in a string, and
+        // an argument rounded to what its variable keeps.
+        Evaluate("FNABS(1)").Should().Be("4");
+        Evaluate("FN ROUND(16777217)").Should().Be("0");
+        Evaluate("FN TAIL(0)").Should().Be("1", "the line's end closes a string");
+
+        void Refused(string expression, string message)
+        {
+            Action evaluate = () => evaluator.Evaluate(expression);
+            evaluate.Should().Throw<FormatException>(expression).WithMessage(message);
+        }
+
+        Refused("FN SQ(L&)", "?TYPE MISMATCH*");
+        Refused("FN SQ(\"A\")", "?TYPE MISMATCH*");
+        Refused("FN NONE(1)", "?UNDEF'D FUNCTION*");
+        Refused("FN SQ", "?SYNTAX*");
+        Refused("FN SQ%(1)", "?SYNTAX*");
+        Refused("FN ABS(1)", "?SYNTAX*");
+        Refused("X GOTO", "?SYNTAX*");
+        Refused("1AND 1", "?SYNTAX*");
+        Refused("5MOD(3)", "?SYNTAX*'MOD ( 3 )' is left over*");
+        Refused("FN MOD(1)", "?SYNTAX*");
+        Refused("FN SQ(2^126*2)", "?OVERFLOW*");
+
+        // A call makes an entry, all zero until its DEF runs.
+        Type(machine, "PRINT FN NONE(1)\r");
+        RunUntil(machine, "UNDEF'D FUNCTION", seconds: 10);
+        variables.Simple().Should().Contain(variable => variable.Name == "NONE" && variable.Kind == BasicVariableKind.Function);
+        variables.BusinessDefinition("NONE").Should().BeNull();
     }
 
     private static Apple3Machine Boot(string disk)

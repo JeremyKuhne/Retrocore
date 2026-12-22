@@ -47,7 +47,7 @@ public class FilePreviewTests
     }
 
     /// <summary>
-    ///  A program that starts machine code can end at its line's own zero, where its link points.
+    ///  A program that starts machine code can have a last link to its line's own zero, before the zero link.
     /// </summary>
     [TestMethod]
     public void ShortLastLinksList()

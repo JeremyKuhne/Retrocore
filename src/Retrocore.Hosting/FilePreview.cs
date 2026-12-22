@@ -296,8 +296,8 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             int link = image[offset] | (image[offset + 1] << 8);
             offset += 4 + line.Tokens.Length + 1;
 
-            // The last line's can stop at the line's own zero, when that and the byte after it make the zero link.
-            bool ends = link == start + offset - 1 && image[offset] == 0;
+            // The last line's can point at the line's own zero: that and the zero link after it read as one too.
+            bool ends = line.Equals(program.Lines[^1]) && link == start + offset - 1;
             if ((link != start + offset && !ends) || line.Number <= previous) { return false; }
             previous = line.Number;
         }

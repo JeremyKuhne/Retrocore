@@ -253,7 +253,7 @@ public class TextConversionTests
         ImageEdit pascal = New("pascal", ".po");
         VolumeImport import = Import(pascal, copy => copy.Files(from, from.List(), ""), _ => true);
         import.Copies.Should().Be(2);
-        import.Problems[0].Problem.Should().Contain("1,024 bytes").And.EndWith("copied as it is stored.");
+        import.Problems[0].Problem.Should().Contain("1,022 characters").And.EndWith("copied as it is stored.");
         import.Renamed.Should().Contain(("NOTES", "NOTES.TEXT"));
     }
 
@@ -357,7 +357,8 @@ public class TextConversionTests
     {
         IEditableVolume volume = (IEditableVolume)MediaRecognizer.Read(image, extension)[0].Volumes[0];
         ConvertedFile file = Converted(volume.FileSystem, "SUM.bas", Encoding.ASCII.GetBytes($"REM retrocore {Dialect(volume.FileSystem)}\n{Sum}"));
-        if (!volume.FileSystem.StartsWith("TRSDOS", StringComparison.Ordinal)) { file.Problem.Should().BeNull(); }
+        bool trsdos = volume.FileSystem.StartsWith("TRSDOS", StringComparison.Ordinal);
+        (file.Problem?[..20] ?? "").Should().Be(trsdos ? "It is Level II BASIC" : "");
         return volume.Write(file.Name, file.Contents, new(file.Type, file.Address));
     }
 

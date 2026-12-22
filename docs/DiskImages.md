@@ -277,9 +277,10 @@ start a DOS 3.3 binary file. Its name keeps the type and address:
 - A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.
 
 The window copies such files back to an image with that type and address. A file with none in its name gets a name in
-capitals, and the image's usual type; its bytes are copied as they are, but for [text and BASIC](#text-and-basic). Where
-the image takes no such name, the nearest one it does take is used, such as `MY.FILE` for `my file` on ProDOS. The
-window says which names changed, and which types and locks the image has no place for.
+capitals, and the image's usual type; its bytes are copied as they are, but for [text and BASIC](#text-and-basic).
+Where the image takes no such name, the nearest one it does take is used, such as `MY.FILE` for `my file` on ProDOS.
+The window says which names changed, but for an extension that a conversion does, and which types and locks the image
+has no place for.
 
 A character that a local file system refuses becomes `%` and its code in hex: `A/B` is `A%2FB`.
 
@@ -314,10 +315,10 @@ which holds records. **Copy as Text To…** in the window's menu does the same.
 
 - A listing is in the first BASIC in the table, unless its first line or name, as in `sums.integer.bas`, says another. A
   program for DOS, ProDOS or SOS loses the `.bas` from its name.
-- A listing with an error, or in a BASIC the system does not have, is copied as text with a warning. So is one for CP/M
-  that has lines without numbers and names no dialect, as CBASIC's source files do.
-- TRSDOS 6 and Pascal have no BASIC that Retrocore checks a listing against. One that names a dialect is copied as that
-  program's text, with a warning that the dialect is another.
+- A listing with an error, or in a BASIC the system does not have, is copied as text with a warning; the latter as
+  `LIST` would show it, without the line that names the dialect. So is one that has lines without numbers and names no
+  dialect, for TRSDOS 6, LS-DOS and for CP/M, where CBASIC's source files are such.
+- TRSDOS 6, LS-DOS and Pascal have no BASIC that Retrocore checks other listings against.
 - A character that the system does not have becomes `?`, with a warning.
 - A file that is not UTF-8, or that has zeros or a `$1A` in it, as a CP/M text file's exact copy has, is copied as it is
   by the window, and refused by `put --text`.

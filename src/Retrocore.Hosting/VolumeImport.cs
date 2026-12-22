@@ -139,7 +139,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
             && TextConversion.FromLocal(editor.Volume.FileSystem, name, contents) is { } converted)
         {
             converted = converted with { Name = converted.Name.ToUpperInvariant() };
-            return Converted(path, converted, locked: false, directory);
+            return Converted(path, converted, contents, locked: false, directory);
         }
 
         // Pascal's text files have a page of their own before the text, so there a name does not make one.
@@ -189,7 +189,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if (converted is not null && (_converts ??= convert?.Invoke(file.Path)) == true)
         {
             // One that lost something is not the original's equal, which a move then leaves.
-            return Converted(file.Path, converted, file.Locked, directory, name) && converted.Problem is null;
+            return Converted(file.Path, converted, copy.Contents, file.Locked, directory, name) && converted.Problem is null;
         }
 
         (_, string? type, int? address) = HostFile.ParseName(copy.Name);
@@ -205,11 +205,13 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
     }
 
     // Copies a file in the volume's form, saying what of it did not convert, and that its name is another than it had.
-    private bool Converted(string from, ConvertedFile file, bool locked, string directory, string? name = null)
+    private bool Converted(string from, ConvertedFile file, byte[] before, bool locked, string directory, string? name = null)
     {
         MediaFileOptions options = new(file.Type, file.Address, Locked: locked);
         if (!File(from, file.Name, file.Contents, options, directory, name)) { return false; }
-        Conversions++;
+
+        // One that had the system's form already is not said to be converted.
+        if (!file.Contents.AsSpan().SequenceEqual(before)) { Conversions++; }
         if (file.Problem is not null) { _problems.Add(new(from, file.Problem, Copied: true)); }
         return true;
     }

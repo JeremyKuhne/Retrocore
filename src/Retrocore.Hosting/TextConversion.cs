@@ -86,7 +86,8 @@ public static class TextConversion
     ///  <para>
     ///   A listing that is not a program of a BASIC the system has is copied as text, with what is wrong with it. So is
     ///   one for CP/M that names no dialect and has lines without numbers, as other BASICs' source files there do. One
-    ///   for a system whose BASIC Retrocore does not have is text, and is checked only when it names its dialect.
+    ///   for a system whose BASIC Retrocore does not have is text, and is checked only when it names its dialect, or for
+    ///   lines without numbers.
     ///  </para>
     /// </remarks>
     /// <param name="fileSystem">The volume's <see cref="IMediaVolume.FileSystem"/>.</param>
@@ -279,7 +280,7 @@ public static class TextConversion
             }
             catch (ArgumentException exception)
             {
-                throw new InvalidDataException("It has a line longer than the 1,024 bytes that a page of Pascal's text holds.", exception);
+                throw new InvalidDataException("It has a line longer than the 1,022 characters that Pascal's text takes.", exception);
             }
         }
 

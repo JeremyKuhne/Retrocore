@@ -117,7 +117,7 @@ public sealed partial class Apple2Machine
                 for (int slot = 1; slot <= 7; slot++)
                 {
                     devices.AddRange(DrivesIn(slot));
-                    if (slot == Bus.Disk35Slot) { devices.AddRange(Bus.Disk35.Drives); }
+                    if (slot == Bus.Disk35ControllerSlot) { devices.AddRange(Bus.Disk35Drives); }
                     if (Bus.ProFileIn(slot) is { } proFile) { devices.Add(proFile.Drive); }
                 }
 

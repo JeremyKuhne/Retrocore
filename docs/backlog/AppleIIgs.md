@@ -22,9 +22,9 @@ Retrocore already has much of this. The W65C816 core executes all 256 opcodes in
 runs SingleStepTests' 65816 fixtures where a developer supplies them (five groups by default, the rest chosen by
 `RETROCORE_W65C816_OPCODES`, with documented differences: [Development.md](../Development.md#external-files)), the
 debugger steps it and disassembles mapped program banks, and native assembly supports it. The Apple II machine has the
-IIe's memory, soft switches, video and timing, Disk II, the mouse card, ProFile, the SmartPort side of the 3.5
-controller and the Mockingboard. The real 3.5 controller's EPROM, an SDK source, has "65816 paths for the IIgs"
-([Apple2.md](../Apple2.md)), which `Apple2gsSlotTests` exercises ([Disk35Hardware.md](Disk35Hardware.md)). The [Macintosh
+IIe's memory, soft switches, video and timing, Disk II, the mouse card, ProFile, the 3.5 controller and the
+Mockingboard. The real 3.5 controller's EPROM, an SDK source, has "65816 paths for the IIgs"
+([Apple2.md](../Apple2.md)), which `Apple2gsSlotTests` exercises. The [Macintosh
 plan](Macintosh.md) proposes the IWM, the Sony 3.5-inch drive in `Chips`, the Macintosh clock chip and ADB devices;
 the IIgs needs the same parts and shares them. What is new is the FPI and Mega II's memory map, shadowing and timing,
 Super Hi-Res, the DOC, the ADB microcontroller (and a 740-family core to run its firmware), and the machine.
@@ -540,4 +540,4 @@ Then, from the documents (and the dumps where they hold the answer):
 
 - Accelerators (Applied Engineering's TransWarp GS, the ZipGS), more RAM on the expansion card, the Apple II
   Workstation Card and Apple IIe Card for comparison, MIDI on the serial ports, the Apple 3.5 controller's IIgs paths
-  ([Disk35Hardware.md](Disk35Hardware.md)), AppleTalk, the ImageWriter II.
+  ([Apple2.md](../Apple2.md#apples-card-in-full)), UniDisk 3.5s, AppleTalk, the ImageWriter II.

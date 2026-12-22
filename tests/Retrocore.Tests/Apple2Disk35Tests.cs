@@ -247,6 +247,8 @@ public sealed class Apple2Disk35Tests
         SmartPort(machine, command: 0x40, [3, 1, Buffer & 0xFF, Buffer >> 8, 0, 0, 0]).X.Should().Be(5);
         machine.Bus.Peek(Buffer).Should().Be(0xF9, "online, and the disk changed");
         int[] read = [3, 1, Buffer & 0xFF, Buffer >> 8, 0, 0, 0x3F, 0x06, 0, 0];
+        SmartPort(machine, command: 0x41, read).Accumulator.Should().Be(0, "the status call took the change");
+        machine.Bus.Disk35.Drives[0].Insert(disk, "data", "PO");
         SmartPort(machine, command: 0x41, read).Accumulator.Should().Be(0x2E, "the disk changed");
         SmartPort(machine, command: 0x41, read).Accumulator.Should().Be(0);
         machine.Bus.Peek(Buffer + 7).Should().Be(0x77);

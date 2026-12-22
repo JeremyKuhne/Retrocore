@@ -232,7 +232,7 @@ HALVED_PAGES = $60
     ;; The first call finds the driver among SOS's devices, by its type, and opens it, whatever its name is. The memory
     ;; below the program counts as the driver's already. Then, and after `PERFORM RELEASE` left no memory, it resets the
     ;; driver and gets the memory its reset mode needs.
-    ;; Out: <Settings> = the driver's, when it was not ready
+    ;; Out: Settings = the driver's, when it was not ready
     ;; Errors: SOS's, such as for no driver
     ;; Uses: A, X, Y
     ;; Also: INITCHK (BBINV)
@@ -490,7 +490,7 @@ HALVED_PAGES = $60
     rts
 
     ;; Opens the driver.
-    ;; Out: <OpenReference> = its reference number
+    ;; Out: OpenReference = its reference number
     ;; Errors: SOS's
     ;; Uses: A
     ;; Also: SOSOPEN (BBINV)
@@ -619,7 +619,7 @@ HALVED_PAGES = $60
     DeviceName:
     .byte 7, ".GRAFIX         "
 
-    ;; D_STATUS's parameters: the device, the request for the settings, and where they go.
+    ;; `D_STATUS`'s parameters: the device, the request for the settings, and where they go.
     StatusList:
     .byte 3
 
@@ -628,7 +628,7 @@ HALVED_PAGES = $60
     .byte 0, 1
     .word SettingsList
 
-    ;; D_CONTROL's parameters: the device, the request to reset it, and a list it doesn't use.
+    ;; `D_CONTROL`'s parameters: the device, the request to reset it, and a list it doesn't use.
     ControlList:
     .byte 3
 
@@ -637,7 +637,7 @@ HALVED_PAGES = $60
     .byte 0, 0
     .word SettingsList
 
-    ;; D_INFO's parameters: the device, where its name and what it is go, and how much of that.
+    ;; `D_INFO`'s parameters: the device, where its name and what it is go, and how much of that.
     InformationList:
     .byte 4
 
@@ -666,7 +666,7 @@ HALVED_PAGES = $60
     .word GRAFIX_MANUFACTURER
     .word 0
 
-    ;; OPEN's parameters: the name, and the reference number SOS gives.
+    ;; `OPEN`'s parameters: the name, and the reference number SOS gives.
     OpenList:
     .byte 4
     .word DeviceName
@@ -677,7 +677,7 @@ HALVED_PAGES = $60
     .word 0
     .byte 0
 
-    ;; READ's parameters: the file, where the bytes go, how many to read and how many it read.
+    ;; `READ`'s parameters: the file, where the bytes go, how many to read and how many it read.
     ;; Also: READPARM (BBINV)
     ReadList:
     .byte 4
@@ -698,7 +698,7 @@ HALVED_PAGES = $60
     .word 0
     .word 0
 
-    ;; WRITE's parameters: the file, where the bytes are, and how many.
+    ;; `WRITE`'s parameters: the file, where the bytes are, and how many.
     ;; Also: WRITEPAR (BBINV)
     WriteList:
     .byte 3
@@ -718,7 +718,7 @@ HALVED_PAGES = $60
     WriteCount:
     .word 0
 
-    ;; CLOSE's parameters: the file.
+    ;; `CLOSE`'s parameters: the file.
     CloseList:
     .byte 1
 
@@ -727,7 +727,7 @@ HALVED_PAGES = $60
     CloseReference:
     .byte 0
 
-    ;; SET_MARK's parameters: the file, from its start, and 0 bytes on. That number has 4 bytes, and the other two are
+    ;; `SET_MARK`'s parameters: the file, from its start, and 0 bytes on. That number has 4 bytes, and the other two are
     ;; the first of the attribute table, which are 0.
     MarkList:
     .byte 3
@@ -1008,10 +1008,9 @@ HALVED_PAGES = $60
     ;; Adds the pen's place to a distance.
     ;;
     ;; A sum past 32767 becomes 32767, and one below -32768 becomes -1, not the lowest number: just off the screen, on
-    ;; the same side.
+    ;; the same side. The place takes the distance's place.
     ;; In: X = the distance, counted from <GraphicsMode::Command>; Y = the pen's X or Y, counted from
     ;;   <GraphicsMode::Settings>
-    ;; Out: the argument at X = the place
     ;; Uses: A
     ;; Keeps: X, Y
     ;; Also: CALCABS (BBINV)

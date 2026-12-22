@@ -30,6 +30,10 @@ WHOLE_ARRAY = $40
 ;; Also: DELTA (BB13)
 MoveDistance = $15
 
+;; A line number that BASIC read from a program's text.
+;; Also: LINNUM (BB13)
+LineNumber = $24
+
 ;; A pointer, with its X-byte at <Pointer1XByte>.
 ;; Also: INDEX1 (BB13), INDEX (BB13)
 Pointer1 = $35
@@ -54,7 +58,16 @@ DataPointer = $53
 ;; Also: FORPNT (BB13)
 AssignedVariable = $57
 
-;; The array's entry <ROUTINE_FIND_VARIABLE> found, with its X-byte at <SourceStartXByte>.
+;; Where the end of what <ROUTINE_MOVE_UP> moves goes, with its X-byte at <DestinationEndXByte>.
+;; Also: HIGHDS (BB13)
+DestinationEnd = $5E
+
+;; The end of what <ROUTINE_MOVE_UP> moves, with its X-byte at <SourceEndXByte>.
+;; Also: HIGHTR (BB13)
+SourceEnd = $62
+
+;; The array's entry <ROUTINE_FIND_VARIABLE> found, or the start of what <ROUTINE_MOVE_UP> moves, with its X-byte at
+;; <SourceStartXByte>.
 ;; Also: LOWTR (BB13)
 SourceStart = $67
 
@@ -125,6 +138,14 @@ ProgramStartXByte = ProgramStart+X_BYTE_OFFSET
 ;; Also: FORPNTB (BB13)
 AssignedVariableXByte = AssignedVariable+X_BYTE_OFFSET
 
+;; <DestinationEnd>'s X-byte.
+;; Also: HIGHDSB (BB13)
+DestinationEndXByte = DestinationEnd+X_BYTE_OFFSET
+
+;; <SourceEnd>'s X-byte.
+;; Also: HIGHTRB (BB13)
+SourceEndXByte = SourceEnd+X_BYTE_OFFSET
+
 ;; <SourceStart>'s X-byte.
 ;; Also: LOWTRB (BB13)
 SourceStartXByte = SourceStart+X_BYTE_OFFSET
@@ -162,6 +183,10 @@ FileControlBlocks = $1E6B
 ;; Also: FCBLEN (BB13)
 FILE_CONTROL_BLOCK_SIZE = 14
 
+;; The width `LIST` wraps its lines at, 0 for none: `OUTREC`'s value.
+;; Also: OUTREC (BB13)
+OutputRecordLength = $1F89
+
 ;; Evaluates the expression <TextPointer> is at, which must be of <ValueType>'s kind, and passes it.
 ROUTINE_EVALUATE = 0
 
@@ -176,6 +201,9 @@ ROUTINE_OPEN_GAP = 2
 ;; negative, to the pointers to the arrays and variables.
 ROUTINE_CLOSE_GAP = 3
 
+;; Moves the memory from <SourceStart> up to <SourceEnd> to end at <DestinationEnd>, higher up.
+ROUTINE_MOVE_UP = 4
+
 ;; Finds the string whose descriptor <Pointer1> points to: A = its length, <Pointer1> = its text.
 ROUTINE_FIND_STRING = 13
 
@@ -184,6 +212,12 @@ ROUTINE_REPORT_ERROR = 14
 
 ;; Ends the statement with the SOS error in A.
 ROUTINE_REPORT_SOS_ERROR = 15
+
+;; Gives A pages of BASIC's free memory to SOS, or all of it when A is 0.
+ROUTINE_GIVE_MEMORY = 16
+
+;; Takes A pages of memory back from SOS, or as many as it has when A is 0.
+ROUTINE_TAKE_MEMORY = 17
 
 ;; Frees the string <ROUTINE_EVALUATE> made, if it made one.
 ROUTINE_FREE_STRING = 20
@@ -204,21 +238,74 @@ OPEN_READ = 1
 ;; <ROUTINE_OPEN_FILE>'s access: what the file allows, making the file if there is none.
 OPEN_AS_ALLOWED = 0
 
-;; BASIC's OUT OF DATA error.
+;; BASIC's `OUT OF DATA` error.
 ;; Also: ERROD (BB13)
 ERROR_OUT_OF_DATA = 4
 
-;; BASIC's ILLEGAL QUANTITY error.
+;; BASIC's `ILLEGAL QUANTITY` error.
 ;; Also: ERRFC (BB13)
 ERROR_ILLEGAL_QUANTITY = 5
 
-;; BASIC's BAD SUBSCRIPT error.
+;; BASIC's `OUT OF MEMORY` error.
+;; Also: ERROM (BB13)
+ERROR_OUT_OF_MEMORY = 7
+
+;; BASIC's `UNDEF'D STATEMENT` error.
+;; Also: ERRUS (BB13)
+ERROR_UNDEFINED_STATEMENT = 8
+
+;; BASIC's `BAD SUBSCRIPT` error.
 ;; Also: ERRBS (BB13)
 ERROR_BAD_SUBSCRIPT = 9
+
+;; BASIC's `RANGE` error.
+;; Also: ERRNG (BB13)
+ERROR_RANGE = 10
 
 ;; BASIC's error for a value of the wrong type.
 ;; Also: ERRTM (BB13)
 ERROR_TYPE_MISMATCH = 16
+
+;; BASIC's `STRING TOO LONG` error.
+;; Also: ERRLS (BB13)
+ERROR_STRING_TOO_LONG = 17
+
+;; BASIC's `DUPLICATE FILE` error.
+;; Also: ERRDF (BB13)
+ERROR_DUPLICATE_FILE = 33
+
+;; The token for `GOTO`.
+;; Also: GOTOTK (BB13)
+TOKEN_GOTO = $BA
+
+;; The token for `GOSUB`.
+;; Also: GOSUTK (BB13)
+TOKEN_GOSUB = $BE
+
+;; The token for `DEL`.
+TOKEN_DEL = $DA
+
+;; The token for `ELSE`.
+;; Also: ELSETK (BB13)
+TOKEN_ELSE = $DB
+
+;; The token for `LIST`.
+TOKEN_LIST = $DD
+
+;; The byte before a token of the second list.
+TOKEN_ESCAPE = $FF
+
+;; The token for `TO`, after <TOKEN_ESCAPE>.
+;; Also: TOTK (BB13)
+TOKEN_TO = $81
+
+;; The token for `USING`, after <TOKEN_ESCAPE>.
+;; Also: USINGTK (BB13)
+TOKEN_USING = $83
+
+;; The token for `THEN`, after <TOKEN_ESCAPE>.
+;; Also: THENTK (BB13)
+TOKEN_THEN = $84
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The machine and SOS
@@ -241,29 +328,59 @@ X_BYTE_ON = $80
 ;; than the CPU's address of the same byte.
 WINDOW_START = $2000
 
+;; The character that ends a line of text.
+CHARACTER_RETURN = 13
+
+;; The character that moves down a line.
+CHARACTER_LINE_FEED = 10
+
+;; The type of a text file, or of a character device.
+;; Also: TXTTYP (BB13)
+FILE_TYPE_TEXT = 4
+
+;; The type of a BASIC program's file.
+;; Also: PRGTY (BB13)
+FILE_TYPE_BASIC_PROGRAM = 9
+
+;; SOS's `FIND_SEG` call: gives a segment of memory, wherever there is room.
+;; Also: MFND (BB13)
+SOS_FIND_SEGMENT = $41
+
+;; SOS's `RELEASE_SEG` call: takes a segment of memory back.
+;; Also: MRLS (BB13)
+SOS_RELEASE_SEGMENT = $45
+
 ;; SOS's call that sets the clock.
 SOS_SET_TIME = $62
 
-;; SOS's D_STATUS call: reads a device's status.
+;; SOS's `D_STATUS` call: reads a device's status.
 ;; Also: SDSTAT (BB13)
 SOS_DEVICE_STATUS = $82
 
-;; SOS's D_CONTROL call: controls a device.
+;; SOS's `D_CONTROL` call: controls a device.
 ;; Also: SDCNT (BB13)
 SOS_DEVICE_CONTROL = $83
 
-;; SOS's GET_DEV_NUM call: a device's number, from its name.
+;; SOS's `GET_DEV_NUM` call: a device's number, from its name.
 ;; Also: SDGDN (BB13)
 SOS_GET_DEVICE_NUMBER = $84
 
 ;; SOS's call that tells a device's name and what it is, from its number.
 SOS_DEVICE_INFORMATION = $85
 
-;; SOS's VOLUME call: the name and free space of the volume in a device.
+;; SOS's `VOLUME` call: the name and free space of the volume in a device.
 ;; Also: SVLM (BB13)
 SOS_VOLUME = $C5
 
-;; SOS's NEWLINE call: makes reads from a file stop at a character, or not.
+;; SOS's call that makes a file.
+;; Also: SCRT (BB13)
+SOS_CREATE = $C0
+
+;; SOS's `GET_FILE_INFO` call: a file's access, type and more.
+;; Also: SGFI (BB13)
+SOS_GET_FILE_INFO = $C4
+
+;; SOS's `NEWLINE` call: makes reads from a file stop at a character, or not.
 ;; Also: SNWL (BB13)
 SOS_NEWLINE = $C9
 
@@ -271,7 +388,7 @@ SOS_NEWLINE = $C9
 ;; Also: SOPN (BB13)
 SOS_OPEN = $C8
 
-;; SOS's READ call: reads from an open file.
+;; SOS's `READ` call: reads from an open file.
 ;; Also: SRED (BB13)
 SOS_READ = $CA
 
@@ -283,15 +400,42 @@ SOS_WRITE = $CB
 ;; Also: SCLS (BB13)
 SOS_CLOSE = $CC
 
-;; SOS's SET_MARK call: moves to a place in a file.
+;; SOS's `SET_MARK` call: moves to a place in a file.
 ;; Also: SSTM (BB13)
 SOS_SET_MARK = $CE
+
+;; SOS's `GET_MARK` call: tells the place in a file.
+;; Also: SGTM (BB13)
+SOS_GET_MARK = $CF
+
+;; SOS's `SET_LEVEL` call: sets the level of the files opened next.
+;; Also: SSLVL (BB13)
+SOS_SET_LEVEL = $D2
+
+;; SOS's `GET_LEVEL` call: tells the level of the files opened next.
+;; Also: SGLVL (BB13)
+SOS_GET_LEVEL = $D3
 
 ;; SOS's error for a device that is not open, its XNOTOPEN.
 SOS_ERROR_NOT_OPEN = $23
 
 ;; SOS's error for a drive that is not connected, its XNODRIVE.
 SOS_ERROR_NO_DRIVE = $28
+
+;; SOS's error for a file that isn't there, its `FNFERR`.
+;; Also: SEFNF (BB13)
+SOS_ERROR_FILE_NOT_FOUND = $46
+
+;; SOS's error for no memory for a file's buffer.
+;; Also: SEMEM (BB13)
+SOS_ERROR_OUT_OF_MEMORY = $54
+
+;; SOS's error for a file call that only a block device's file has.
+;; Also: SENBK (BB13)
+SOS_ERROR_NOT_BLOCK_DEVICE = $58
+
+;; SOS's error for a segment that it has no room for; the call then gives the most pages it has.
+SOS_ERROR_SEGMENT_DENIED = $E1
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The module's code file
@@ -311,11 +455,19 @@ SOS_ERROR_NO_DRIVE = $28
     .res 12 + 2 * words
 .endmacro
 
+;; An address in the module as a pointer in its bank, which counts from where the bank shows.
+;;
+;; It is kept to 16 bits, as the editor assembles a module at 0, below the window.
+;; Parameters: address = the address
+.macro BankPointer address
+    .word (address-WINDOW_START) & $FFFF
+.endmacro
+
 ;; One entry of the module's procedure dictionary, which runs from the last procedure down to the first: where the
 ;; procedure starts, as `INVOKE` leaves it.
 ;; Parameters: procedure = the procedure
 .macro ProcedureEntry procedure
-    .word procedure-WINDOW_START
+    BankPointer procedure
 .endmacro
 
 ;; Ends the procedure dictionary, and the module's code, with the segment's number and the count of procedures.

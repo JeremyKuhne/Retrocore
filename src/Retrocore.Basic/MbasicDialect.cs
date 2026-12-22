@@ -452,6 +452,7 @@ internal sealed class MbasicDialect : BasicDialect
     // Finds a constant that crunches to a single's or double's bytes, in few digits if it can.
     private static string? Constant(ReadOnlySpan<byte> bytes, byte type)
     {
+        if (Sign(bytes).Length != 0) { return null; }
         int mostDigits = type == SingleConstant ? 12 : 20;
         for (int digits = 1; digits <= mostDigits; digits++)
         {
@@ -465,7 +466,7 @@ internal sealed class MbasicDialect : BasicDialect
 
         // FIN's scaling is off by some of the mantissa's last bits, more than the last digits stand for, so the number
         // typed may be that far to either side. It goes a quarter of a bit at a time, 60 bits being more than FIN was
-        // seen to miss by (52). Many numbers have no constant at all, as FIN can't reach them. A number a program has almost
+        // seen to miss by. Many numbers have no constant at all, as FIN can't reach them. A number a program has almost
         // always has one here.
         const int MostQuarters = 240;
         for (int quarters = 1; quarters <= MostQuarters; quarters++)

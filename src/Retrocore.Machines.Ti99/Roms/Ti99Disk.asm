@@ -46,9 +46,9 @@
 ;; - R12: the card's CRU address.
 ;; - R15: the VDP's write address port.
 ;;
-;; `call` calls a routine that ends with <Return>, with the return address on the stack in VDP RAM. A routine that `bl`
-;; calls keeps its return address in a register. <VdpService> pushes and pops registers, and sets the VDP's address from
-;; one. An error of level 2 or 3 goes from <Fail> to the caller of the card, however deep the stack is.
+;; `call` calls a routine that ends with <ReturnFromCall>, with the return address on the stack in VDP RAM. A routine
+;; that `bl` calls keeps its return address in a register. <VdpService> pushes and pops registers, and sets the VDP's
+;; address from one. An error of level 2 or 3 goes from <Fail> to the caller of the card, however deep the stack is.
 ;;
 ;; The names are our own, from what the code does and TI's specifications of the card's software (TIDISKSW, TIDISKGPL).
 ;;
@@ -62,7 +62,7 @@
     jmp  *+2
 .endmacro
 
-;; Calls a routine that ends with <Return>.
+;; Calls a routine that ends with <ReturnFromCall>.
 .macro call routine
     bl   @Call
     .dbyt routine
@@ -619,7 +619,7 @@ PowerUpListOffset:
     jne  Different
     sla  R0, 2
     joc  ReadLostData
-    b    @Return
+    b    @ReturnFromCall
 
     ReadNotFound:
     bl   @Retry
@@ -777,7 +777,7 @@ PowerUpListOffset:
     mpy  @SectorsPerTrack, R0       ; $0009
     mov  R1, @SECTOR(R9)
     movb @SectorsPerTrack+1, @READING(R9) ; $09
-    b    @Return
+    b    @ReturnFromCall
 
     IdNotFound:
     bl   @Retry
@@ -1031,7 +1031,7 @@ PowerUpListOffset:
     jne  Forget
     bl   @WaitForEnd
     movb @Zero, @RESULT(R9)         ; $00
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Starts <AccessSector> again after an error, or fails with it after the last time. The word after the call is the
@@ -1072,7 +1072,7 @@ PowerUpListOffset:
     jnc  WaitForStop
 
     Leave:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Starts the motors and the head, waits if they were off, and gives the controller the command in the word after the
@@ -1199,7 +1199,7 @@ TwoSides:
 .endproc
 
 ;; Returns from a routine that `call` called.
-.proc Return
+.proc ReturnFromCall
     mov  @STACK(R9), R11
     vread AT_R11
     movb @VDP_READ_DATA(R15), R11
@@ -1463,7 +1463,7 @@ VdpServices:
     b    @AccessRecord
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Writes what changed to the disk, and frees the file's block.
@@ -1505,7 +1505,7 @@ VdpServices:
     jmp  WriteFileSector
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Frees the open file's sectors, all but its descriptor record. A protected file is an error.
@@ -1541,7 +1541,7 @@ VdpServices:
     jne  NextCluster
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Reads a sector of the open file by its number in the file.
@@ -1663,7 +1663,7 @@ VdpServices:
     a    R1, R4
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Puts a cluster and the file's size in the descriptor record.
@@ -1721,7 +1721,7 @@ VdpServices:
     jmp  Next
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; DELETE: takes the file out of the index and frees its sectors. A file that doesn't exist is no error.
@@ -1732,7 +1732,7 @@ VdpServices:
     call OpenFile::TakeBlock
     mov  R4, R4
     jeq  Remove
-    b    @Return                    ; there is no such file
+    b    @ReturnFromCall            ; there is no such file
 
     IsOpen:
     inc  R1
@@ -1932,7 +1932,7 @@ VdpServices:
 
     Done:
     pop  SAVED_R2 | SAVED_R3
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Copies a name of the PAB, up to a period or a character with the high bit set, and fills it up with spaces. A name
@@ -2028,7 +2028,7 @@ MarkByte:
     mov  @VOLUME(R9), R8
     ai   R8, DRIVE_STATUS - 2
     mov  R8, @STACK(R9)
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Reads the volume information of a drive, and first writes that of another one if it changed.
@@ -2074,7 +2074,7 @@ MarkByte:
     HasIt:
     inc  R5
     pop  SAVED_R2 | SAVED_R3
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Reads the index into the open file's buffer.
@@ -2160,7 +2160,7 @@ MarkByte:
 
     Done:
     andi R7, $00FF
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Looks for the PAB's file among the open ones.
@@ -2205,7 +2205,7 @@ MarkByte:
     jne  NextFile
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Opens the PAB's file: takes a free block, and reads the descriptor record into it. An open file is an error.
@@ -2292,7 +2292,7 @@ MarkByte:
     inct R8
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 
     Before:
     s    R2, R8
@@ -2443,7 +2443,7 @@ MarkByte:
 
     Done:
     pop  SAVED_R1 | SAVED_R2 | SAVED_R3 | SAVED_R4
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Frees a sector.
@@ -2771,7 +2771,7 @@ CatalogOperations:
     bl   @SetPosition
 
     Leave:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Gets the descriptor record's flags from the PAB's, which are on the stack and stay there.
@@ -2888,7 +2888,7 @@ CatalogOperations:
     jne  Next
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Finds the next record of variable length. It returns past the word after the call, or to it at the file's end.
@@ -3059,7 +3059,7 @@ CatalogOperations:
     clr  R0
     vread AT_R4
     movb @VDP_READ_DATA(R15), R0
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Reads the flags of the open file's descriptor record. The VDP is then at <RECORD_DENSITY>.
@@ -3170,7 +3170,7 @@ CatalogOperations:
     swpb R1
     movb @VDP_READ_DATA(R15), R1
     swpb R1
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Sets the open file's position.
@@ -3265,7 +3265,7 @@ CatalogOperations:
     movb R0, @VDP_WRITE_DATA(R15)
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; LOAD: reads a program's file into the PAB's buffer.
@@ -3478,7 +3478,7 @@ CatalogOperations:
     ai   R1, 8
     vwrite AT_R1
     movb R0, @VDP_WRITE_DATA(R15)
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; OPEN for the catalog, a file of INTERNAL, FIXED records for INPUT, with a block that has the drive and a space for a
@@ -3526,7 +3526,7 @@ CatalogOperations:
     movb R3, @VDP_WRITE_DATA(R15)
     swpb R3
     movb R3, @VDP_WRITE_DATA(R15)
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; CLOSE for the catalog.
@@ -3536,7 +3536,7 @@ CatalogOperations:
     clr  R0
     vwrite AT_R8
     movb R0, @VDP_WRITE_DATA(R15)
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; READ for the catalog: record 0 has the volume, and the others the files. A record is a name and three numbers, each
@@ -3678,7 +3678,7 @@ CatalogOperations:
     li   R0, 38 << 8
     vwrite AT_R8
     movb R0, @VDP_WRITE_DATA(R15)
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Counts the free sectors in a bit map.
@@ -3908,7 +3908,7 @@ CatalogOperations:
     mov  @FILE(R9), R1
     vwrite AT_R1
     movb R4, @VDP_WRITE_DATA(R15)
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Opens the file of a subprogram.
@@ -3928,7 +3928,7 @@ CatalogOperations:
     .dbyt FILE_ERROR
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; The subprogram $14: reads sectors of a file, or its size and parameters.
@@ -3990,7 +3990,7 @@ CatalogOperations:
     Close:
     call CloseFile
     clr  @RESULT(R9)
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; The subprogram $15: writes sectors of a file, or makes a new one.
@@ -4074,7 +4074,7 @@ CatalogOperations:
     szcb @BASIC_CHARACTER(R9), @BASIC_CHARACTER(R9)
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; The subprogram $16: <BuffersSubprogram::SetBuffers>.
@@ -4189,7 +4189,7 @@ CatalogOperations:
     seto @RESULT(R9)
 
     Done:
-    b    @Return
+    b    @ReturnFromCall
 .endproc
 
 ;; Puts a subprogram's drive and file name in the name buffer.

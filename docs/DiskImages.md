@@ -230,10 +230,10 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   changes the next time it opens. Those brought back together are one change to undo, but for an image whose file was
   changed since, or cannot be read, which has nothing to undo them to. When something else changed the file meanwhile,
   saving asks before it replaces that.
-- **Edit** (F4) opens the selected text file or BASIC program in an editor in the preview's place. [What it
-  keeps](#editing-a-file) is below. Ctrl+S puts the text in the image and saves the image; Escape, **Done** or editing
-  another file puts it in the image, not saved yet, as one change to undo. Text that is not in the image yet is lost if
-  Retrocore stops.
+- **Edit** (F4) opens the selected file in an editor in the preview's place: a text file or BASIC program as text, and
+  any other in hex. [What it keeps](#editing-a-file) is below. Ctrl+S puts the change in the image and saves the image;
+  Escape, **Done** or editing another file puts it in the image, not saved yet, as one change to undo. A change that is
+  not in the image yet is lost if Retrocore stops.
 - **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
 - **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
   the menu, or Ctrl+R, reads it again.
@@ -245,7 +245,7 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 | Tab | The other pane |
 | F2 | Renames the selected file |
 | F3 | The preview over both panes, and back |
-| F4 | Edits the selected file as text |
+| F4 | Edits the selected file, as text or in hex |
 | F5, F6 | Copies or moves the selected files to the other pane |
 | F7 | Makes a directory |
 | F8, Delete | Deletes the selected files from their image |
@@ -267,9 +267,17 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   line ends that most of the file had. A CP/M file's text ends at its first end mark, `$1A`; when the text changes, end
   marks fill its last record, and a warning says when whole records after that one are left out.
 - The file keeps its name, type and address. One opened and not changed stays the same byte for byte.
-- Not edited as text: files of records, which have zeros among their text; programs whose lines are out of order; the
-  programs of TRSDOS 6's BASIC; Pascal's text with bytes that its Editor does not write; and files on systems that
-  Retrocore does not write.
+- Edited in hex instead: every other file; files of records, which have zeros among their text; programs whose lines are
+  out of order; the programs of TRSDOS 6's BASIC; and Pascal's text with bytes that its Editor does not write. With
+  **Hex** chosen over the preview, F4 opens any file so.
+- Files on systems that Retrocore does not write, and damaged ones, are not edited.
+
+The hex editor shows 16 bytes to a row, with their addresses where the file has one, and under them the byte at the
+caret as a number and a character, and the word that starts there. Tab goes between the digits and the characters, and
+typing goes over what is there. Insert makes it go between instead, Delete and Backspace take bytes out, and typing past
+the end makes the file longer. A character typed on an Apple II disk has its top bit as the byte it replaces has. Ctrl+Z
+and Ctrl+Y undo and redo in the editor, until the change is in the image; Ctrl+C, Ctrl+X and Ctrl+V take bytes as hex
+digits, or as characters in that column; and Ctrl+F finds bytes, as `A9 00`, or text in quotes, whatever its top bits.
 
 ## What reads
 

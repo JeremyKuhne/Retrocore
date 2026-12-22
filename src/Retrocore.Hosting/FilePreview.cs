@@ -133,15 +133,7 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         ArgumentNullException.ThrowIfNull(fileSystem);
         ArgumentNullException.ThrowIfNull(file);
 
-        // A Commodore program's contents start with its address, so its bytes load two places before their offsets.
-        // The auxiliary type is an address for a ProDOS or SOS binary file, AppleSoft program or system program.
-        bool loads = fileSystem switch
-        {
-            "ProDOS" or "SOS" => file.TypeCode is 0x06 or 0xFC or 0xFF,
-            _ => file.Address is not null
-        };
-
-        long first = loads ? (file.Address ?? 0) - (IsPrg(file) ? 2 : 0) : 0;
+        long first = FirstAddress(fileSystem, file);
         int digits = first < 0 || first + contents.Length <= 0x10000 ? 4 : 8;
         using ValueStringBuilder text = new(stackalloc char[256]);
         for (int offset = 0; offset < contents.Length; offset += 16)
@@ -169,6 +161,25 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     }
 
     /// <summary>
+    ///  Gets the address that a file's first byte loads at.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>The address, or 0 for a file without one, whose bytes are shown with their offsets.</returns>
+    internal static long FirstAddress(string fileSystem, MediaFile file)
+    {
+        // The auxiliary type is an address for a ProDOS or SOS binary file, AppleSoft program or system program.
+        bool loads = fileSystem switch
+        {
+            "ProDOS" or "SOS" => file.TypeCode is 0x06 or 0xFC or 0xFF,
+            _ => file.Address is not null
+        };
+
+        // A Commodore program's contents start with its address, so its bytes load two places before their offsets.
+        return loads ? (file.Address ?? 0) - (IsPrg(file) ? 2 : 0) : 0;
+    }
+
+    /// <summary>
     ///  Tells whether a file that is no program is text, by its type or else its contents.
     /// </summary>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
@@ -187,7 +198,12 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     /// <returns>Whether it is.</returns>
     internal static bool IsCpm(string fileSystem) => fileSystem.StartsWith("CP/M", StringComparison.Ordinal);
 
-    private static bool IsApple(string fileSystem) => fileSystem is "DOS 3.2" or "DOS 3.3" or "ProDOS" or "SOS";
+    /// <summary>
+    ///  Tells whether a file system is one of the Apple II's or III's, whose characters can have their top bits set.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsApple(string fileSystem) => fileSystem is "DOS 3.2" or "DOS 3.3" or "ProDOS" or "SOS";
 
     private static bool IsPrg(MediaFile file) => file.Type == "PRG";
 

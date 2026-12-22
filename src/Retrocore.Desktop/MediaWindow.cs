@@ -110,6 +110,9 @@ internal sealed class MediaWindow : Window
     // The preview, or the editor in its place.
     private readonly Panel _previewed = new();
     private FileEditor? _editor;
+
+    // What was looked for in bytes last.
+    private string _found = "";
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
     private MediaPane _active;
     private FilePreviewKind? _form;
@@ -413,8 +416,8 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Edits the active pane's selected file as text, in the preview's place. A file being edited is put in its image
-    ///  first.
+    ///  Edits the active pane's selected file, in the preview's place: as text when it is text or a program and the
+    ///  preview is not asked for its bytes, and else in hex. A file being edited is put in its image first.
     /// </summary>
     /// <returns>When it is open.</returns>
     internal async Task Edit()
@@ -425,7 +428,7 @@ internal sealed class MediaWindow : Window
             bool isKept = open.IsChanged || open.IsKeyboardFocusWithin;
             if (isKept && SelectedFile() is { } same && open.IsOf(same.On, same.File))
             {
-                open.FocusText();
+                open.FocusContents();
                 return;
             }
 
@@ -435,18 +438,27 @@ internal sealed class MediaWindow : Window
 
         if (OnImage("Files are edited only") is null || SelectedFile() is not { } selected) { return; }
         (ImageLocation on, MediaFile file) = selected;
+        bool asBytes = _form == FilePreviewKind.Bytes;
         await Work(async () =>
         {
-            (FileText text, byte[] contents) = await Task.Run(() =>
+            (FileText? text, byte[] contents, string fileSystem) = await Task.Run(() =>
             {
                 // Asked first, so that nothing is typed that cannot be stored.
                 VolumeEditor editor = new(ImageEdits.For(on.Image), on.Number ?? 1);
                 if (file.Locked) { throw new IOException($"{file.Name} is locked. Unlock it to edit it."); }
+                if (file.Problem is { } problem)
+                {
+                    throw new IOException($"{file.Name} is damaged, and is not edited. {problem}");
+                }
+
                 byte[] contents = editor.Volume.Read(file.Path);
-                return (FileText.Open(editor.Volume.FileSystem, file, contents), contents);
+                return (asBytes ? null : AsText(editor.Volume.FileSystem, contents), contents, editor.Volume.FileSystem);
             });
 
-            FileEditor editor = new(on, file, text, contents, s_fixed);
+            FileEditor editor = text is null
+                ? new HexFileEditor(on, file, fileSystem, contents, s_fixed)
+                : new TextFileEditor(on, file, text, contents, s_fixed);
+
             _editor = editor;
             _previews++;
             editor.Changed += (_, _) => ShowTitle();
@@ -455,14 +467,42 @@ internal sealed class MediaWindow : Window
             _formButtons.IsVisible = false;
             _done.IsVisible = true;
             ShowTitle();
-            editor.Read(out _);
+            editor.Read();
+
+            FileText? AsText(string fileSystem, byte[] contents)
+            {
+                try
+                {
+                    return FileText.Open(fileSystem, file, contents);
+                }
+                catch (NotSupportedException)
+                {
+                    // Its bytes are edited instead.
+                    return null;
+                }
+            }
 
             void ShowTitle()
             {
                 string changed = editor.IsChanged ? "  ·  changed" : "";
-                _previewTitle.Text = $"{file.Name}  ·  {text.Dialect ?? "Text"}, {on.Title}{changed}";
+                _previewTitle.Text = $"{file.Name}  ·  {editor.Kind}, {on.Title}{changed}";
             }
         });
+    }
+
+    // Asks for bytes, and goes to the next place that has them.
+    private async Task FindBytes(HexFileEditor editor)
+    {
+        string? typed = await InputBox.Show(
+            _overlay,
+            "Find",
+            "Bytes in hex, such as A9 00, or text in quotes.",
+            _found,
+            text => ByteDocument.Parse(text) is null ? "Type hex digits in twos, or text in quotes." : null).WaitAsync(_closed.Token);
+
+        if (typed is null || ByteDocument.Parse(typed) is not { } wanted) { return; }
+        _found = typed;
+        if (!editor.Find(wanted.Bytes, wanted.Mask)) { Notify($"{editor.File.Name} does not have {typed}.", "info"); }
     }
 
     // The file selected in the active pane, and where it is, or null when it is not one file of an image.
@@ -549,7 +589,7 @@ internal sealed class MediaWindow : Window
     {
         if (!editor.IsChanged) { return true; }
         if (IsWorking()) { return false; }
-        if (editor.Read(out string text) is not { } contents) { return false; }
+        if (editor.Read() is not { } contents) { return false; }
         bool stored = false;
         MediaFile file = editor.File;
         editor.IsStoring = true;
@@ -572,7 +612,7 @@ internal sealed class MediaWindow : Window
                     return (edit, now);
                 });
 
-                editor.Stored(now, text);
+                editor.Stored(now);
                 stored = true;
                 await Changed(edit.Path);
             });
@@ -656,7 +696,7 @@ internal sealed class MediaWindow : Window
         }
         else if (_editor is { } editor)
         {
-            editor.FocusText();
+            editor.FocusContents();
         }
         else
         {
@@ -1826,7 +1866,16 @@ internal sealed class MediaWindow : Window
         // A dialog has its own keys, and so does a box being typed in, but for the window's own.
         if (_overlay.Children.Count != 0) { return; }
 
-        if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor)) { return; }
+        if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor))
+        {
+            if (editor is HexFileEditor hex && (e.Key, e.KeyModifiers) == (Key.F, KeyModifiers.Control))
+            {
+                _ = FindBytes(hex);
+                e.Handled = true;
+            }
+
+            return;
+        }
 
         // What acts on the panes brings them back from under the large preview first.
         if (e is { KeyModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }

@@ -73,5 +73,12 @@ public sealed class SosKernelModulesTests
 
         held.Should().BeGreaterThan(5000);
         changed.Should().BeLessThan(10);
+
+        // With a SOS the SDK has no source of, 1.0, names are 1.3's again.
+        target.Poke(0x1996, (byte)'0');
+        target.SosInMemory.Should().Be(0);
+        target.AddLoadedModules(debug).Should().Be(version == 110);
+        int usual = (int)Apple3SdkModules.AssembleSosKernel(path).Symbols["BFM::READ"];
+        debug.Resolve("BFM::READ").Should().Be(usual);
     }
 }

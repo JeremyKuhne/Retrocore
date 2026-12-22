@@ -186,7 +186,7 @@ STIM011:
     .else
     bcc STIM015                     ; SOS 1.1 has this backward, and gets the weekday wrong all through a leap year
     .endif
-    dey                             ; January or February of a leap year (SOS 1.3)
+    dey                             ; a leap year's day isn't there yet (in 1.1, wrongly, March to December)
 STIM015:
     clc
     tya

@@ -586,8 +586,15 @@ internal sealed partial class AtariDebugTarget
                 "printer",
                 "Printer",
                 "parallel, on an 850 Interface Module",
-                "P: on the serial bus. The 850's serial ports aren't there.",
-                [_machine.Bus.PrinterPort.Device.Id])
+                "P: on the serial bus.",
+                [_machine.Bus.PrinterPort.Device.Id]),
+            new(
+                "serial",
+                "Serial ports",
+                _machine.Bus.SerialPorts is null ? "none" : "R1: to R4:, on an 850 Interface Module",
+                "The launch's serialPorts option. The OS boots their handler from the module with no disk drive; with one, "
+                    + "the disk loads it, as DOS 2.0S's AUTORUN.SYS does.",
+                _machine.Bus.SerialPorts is { } serial ? [.. serial.Ports.Select(port => port.Device.Id)] : null)
         ];
     }
 

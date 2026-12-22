@@ -33,6 +33,10 @@ public sealed class AtariSioBus
     private const int NtscDataAckCycles = 1_800;
     private const int NtscCompleteCycles = 500;
 
+    // From the last byte of a frame until a port joined to the bus passes characters on: 5 ms, for the program to be
+    // ready for them.
+    private const int NtscJoinCycles = 8_949;
+
     private readonly Pokey _pokey;
     private readonly AtariBus _bus;
     private readonly List<IAtariSioDevice> _devices = [];
@@ -47,6 +51,10 @@ public sealed class AtariSioBus
     private ushort _aux;
     private int _dataLength;
     private long _nextFree;
+
+    // The 850's port in concurrent I/O, and the cycle from which its line's characters come.
+    private AtariSerialPort? _joined;
+    private long _joinedFrom;
 
     private long ByteCycles => _bus.FromNtscCycles(NtscByteCycles);
 
@@ -88,6 +96,33 @@ public sealed class AtariSioBus
     }
 
     /// <summary>
+    ///  Joins one of the 850's serial ports to the bus, once the command that asks for it is over, until the command
+    ///  line is next asserted.
+    /// </summary>
+    /// <param name="port">The port.</param>
+    internal void Join(AtariSerialPort port)
+    {
+        _joined = port;
+        _joinedFrom = long.MaxValue;
+    }
+
+    /// <summary>
+    ///  Gets the 850's serial port that is joined to the bus, or null.
+    /// </summary>
+    internal AtariSerialPort? Joined => _joined;
+
+    /// <summary>
+    ///  Drops what is under way, as power-on does.
+    /// </summary>
+    internal void PowerOn()
+    {
+        _replies.Clear();
+        _joined = null;
+        _device = null;
+        _dataLength = 0;
+    }
+
+    /// <summary>
     ///  Gets the carry-wrapped checksum of a frame, as the SIO protocol adds it.
     /// </summary>
     /// <param name="data">The frame's bytes.</param>
@@ -121,6 +156,7 @@ public sealed class AtariSioBus
                 _device = null;
                 _dataLength = 0;
                 _replies.Clear();
+                _joined = null;
             }
             else
             {
@@ -132,6 +168,8 @@ public sealed class AtariSioBus
         {
             _pokey.ReceiveByte(_replies.Dequeue().Value);
         }
+
+        if (_joined is { } port && _bus.Cycles >= _joinedFrom) { port.Sender.Advance(1); }
     }
 
     // A byte the computer has shifted out.
@@ -144,6 +182,12 @@ public sealed class AtariSioBus
             return;
         }
 
+        if (_joined is { } port)
+        {
+            port.FromComputer(value);
+            return;
+        }
+
         if (_device is null || _dataLength == 0) { return; }
         _dataIn.Add(value);
         if (_dataIn.Count == _dataLength + 1) { EndDataFrame(); }
@@ -153,7 +197,7 @@ public sealed class AtariSioBus
     {
         if (_frameLength != 5 || Checksum(_frame.AsSpan(0, 4)) != _frame[4]) { return; }
         IAtariSioDevice? device = _devices.Find(d => d.DeviceId == _frame[0]);
-        if (device is null) { return; }
+        if (device?.Answers(_frame[1]) != true) { return; }
 
         _commandByte = _frame[1];
         _aux = (ushort)(_frame[2] | (_frame[3] << 8));
@@ -200,6 +244,7 @@ public sealed class AtariSioBus
             Reply(0, Checksum(result));
         }
 
+        if (_joined is not null) { _joinedFrom = _nextFree + _bus.FromNtscCycles(NtscJoinCycles); }
         _device = null;
     }
 

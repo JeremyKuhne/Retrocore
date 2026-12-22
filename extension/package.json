@@ -3123,6 +3123,11 @@
                 "default": false,
                 "description": "Atari 1200XL: whether the option jumper J1 is on, with which the OS goes to its self-test when its power-up test of the ROM and RAM fails."
               },
+              "serialPorts": {
+                "type": "boolean",
+                "default": false,
+                "description": "Atari: whether the 850 Interface Module's four serial ports, R1: to R4:, are on the serial bus. Their handler takes about 2 KB of memory: the OS boots it from the module when there is no disk drive, and otherwise the disk loads it, as DOS 2.0S's AUTORUN.SYS does."
+              },
               "diskDrive": {
                 "enum": [
                   "atari810",

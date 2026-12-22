@@ -12,6 +12,7 @@
     <InternalsVisibleTo Include="Retrocore.Perf" />
     <AdditionalFiles Include="..\Retrocore.Cpu.M6502\OpcodeTables.txt" />
     <AdditionalFiles Include="Roms\*.rom.asm" />
+    <AdditionalFiles Include="Roms\OsEquates.asm;Roms\OsEntries.asm;Roms\Interface850\*.asm" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.M6502\Retrocore.Cpu.M6502.csproj" />
     <ProjectReference Include="..\Retrocore.Media\Retrocore.Media.csproj" />

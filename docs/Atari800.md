@@ -76,7 +76,18 @@ locking or unlocking it is a change to save; an `.xfd` has no header, so its dis
 The printer, `P:`, is one on an 850 Interface Module's parallel port, always there and on: `LPRINT` and `LIST "P:"` go
 to the file that **Record** names, held until then. As through an 850, an end of line comes out as a carriage return with
 no line feed, a second one straight after it as a blank and another, and the OS's double width and sideways lines are
-refused. The 850's four serial ports aren't there.
+refused.
+
+The 850's four serial ports, `R1:` to `R4:`, are there with the launch's `serialPorts`. **Record** names each one's file,
+and what the host sends waits until the program has the port open and concurrent I/O started. The module works at the
+level of the serial bus's commands ([`AtariSerialPort.cs`](../src/Retrocore.Machines.Atari/AtariSerialPort.cs)), from
+Atari's 850 Field Service Manual, as there is no dump of its ROM here. The `R:` handler it gives the computer is this
+project's own, written from the 850 Technical Manual, with its XIO commands, status bytes and errors:
+[`SerialHandler.rom.asm`](../src/Retrocore.Machines.Atari/Roms/SerialHandler.rom.asm). It takes about 2 KB at the bottom
+of free memory. As with the module, there are two ways to get it: with no disk drive the OS boots it from the module,
+posing as `D1:`, and with one the disk has to ask for it, as DOS 2.0S's `AUTORUN.SYS` does. A program written to look
+inside Atari's own handler doesn't work with this one. The far end of each line is a ready device, and the module's TEST
+command isn't there.
 
 **Cartridges.** 8K and 16K cartridges, the 800's right cartridge, and the bank-switched kinds a `.car` header names:
 Williams, Express, Diamond, Turbosoft, OSS, SpartaDOS X, Atrax, XEGS, Atarimax, SIC!, Phoenix, Blizzard, Ultracart and
@@ -135,6 +146,7 @@ Launch with `"machine": "atari800"`. The options:
 | `disks` | `.atr` and `.xfd` images, or an `.xex`, for D1: to D4:. |
 | `executable` | An `.xex`, which boots from drive 1, with an XL's or XE's built-in BASIC off unless `basicCartridge` says. |
 | `cassette` | A `.cas` tape, a `.wav` recording of one, or an `.xex` on a tape that boots it. |
+| `serialPorts` | Whether the 850's serial ports, `R1:` to `R4:`, are there; off by default, as their handler takes memory. |
 | `selfTestJumper` | On the 1200XL, whether the jumper J1 is on: the OS then goes to its self-test when its power-up test fails, which it always does (`OsXl/Reset.asm`). A program then loads over the self-test. |
 | `controllerType` | What the controller ports hold: `joystick` (the default), `paddles` or `lightPen`. |
 | `controllers` | Whether game controllers drive the ports; on by default. |

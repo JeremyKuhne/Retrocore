@@ -291,9 +291,9 @@ What is missing:
   formats a 3.5-inch disk, writes a block and reads it back (`IwmTests`, `SonyDriveTests`, `Apple2gsDiskTests`).
   System 6.0.2, a later unofficial release, starts from a 3.5-inch disk to the Finder on ROM 01 and 03 in about 70
   seconds of the machine's time, and in 60 at most in MAME. Run by hand: its disk is not a fixture yet.
-- **Serial ports** (phase 7): the SCC (`Scc8530`) with the schematic's clocks, and its two ports with the Lisa's port
-  class (`SccSerialPort`, both in `Chips`). The firmware prints on port 1 at 9600 bits a second with `PR#1` and takes
-  what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).
+- **Serial ports** (phase 7): the SCC (`Scc8530`) with the schematic's clocks, and its two ports, whose class
+  (`SccSerialPort`, in `Chips` too) the Lisa shares. The firmware prints on port 1 at 9600 bits a second with `PR#1`
+  and takes what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).
 - **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSerialTests`, with `RETROCORE_IIGS_SELF_TEST`).
 
 Phases 2 to 5 are complete but for the mouse firmware's calls from a program, which wait for software that makes them

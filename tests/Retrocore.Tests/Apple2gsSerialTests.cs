@@ -63,12 +63,12 @@ public class Apple2gsSerialTests
     ///  The ROM's own test of the board (Apple IIgs Technical Note #95) passes: Open Apple, Option and Reset start it.
     /// </summary>
     /// <param name="version">The ROM.</param>
-    /// <param name="seconds">The most it may take.</param>
+    /// <param name="seconds">The most of the machine's seconds it may take.</param>
     /// <remarks>
     ///  <para>
     ///   Its twelve tests are of the ROM, the RAM, the soft switches, the RAM's addressing, the speeds, the serial
     ///   ports, the clock, the battery RAM, the Apple Desktop Bus, shadowing, the interrupts and the sound chip. It
-    ///   runs only with <c>RETROCORE_IIGS_SELF_TEST</c> set, as it takes about a minute.
+    ///   runs only with <c>RETROCORE_IIGS_SELF_TEST</c> set, as the three take about a minute.
     ///  </para>
     /// </remarks>
     [TestMethod]

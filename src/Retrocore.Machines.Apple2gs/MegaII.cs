@@ -48,9 +48,10 @@ namespace Retrocore.Machines.Apple2gs;
 ///   in no document here.
 ///  </para>
 ///  <para>
-///   Not modeled yet, and reading 0: the serial ports, the game port's fourth switch, <c>$C060</c>, the Mega II's own
-///   mouse, which the machine does not use, the test-mode registers and the slots. A read of a switch with no state to
-///   give sees the byte the video fetched in its cycle, as on the IIe.
+///   Not modeled yet, and reading 0: the game port's fourth switch, <c>$C060</c>, the Mega II's own mouse, which the
+///   machine does not use, the test-mode registers and the slots. A read of a switch with no state to give sees the
+///   byte the video fetched in its cycle, as on the IIe. A look without a read's effects gives 0 for the serial
+///   controller's and the IWM's registers.
 ///  </para>
 /// </remarks>
 public sealed class MegaII

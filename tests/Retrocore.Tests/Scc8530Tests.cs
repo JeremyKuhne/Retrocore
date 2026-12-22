@@ -139,6 +139,13 @@ public class Scc8530Tests
         scc.WriteControl(channelB: true, 9);
         scc.WriteControl(channelB: true, 0xC0);
         scc.MasterInterruptControl.Should().Be(0xC0);
+
+        // The command sets the bits it's written with, where the reset input clears all but the low two.
+        scc.WriteControl(channelB: true, 9);
+        scc.WriteControl(channelB: true, 0xDD);
+        scc.MasterInterruptControl.Should().Be(0xDD);
+        scc.Reset();
+        scc.MasterInterruptControl.Should().Be(0xC1);
     }
 
     /// <summary>

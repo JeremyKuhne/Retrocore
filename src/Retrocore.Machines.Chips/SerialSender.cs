@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Chips;
 ///   all, such as one whose cable carries no data, holds them until it can or until <see cref="Clear"/>.
 ///  </para>
 ///  <para>
-///   Time is counted in the caller's units; <c>unitsPerCycle</c> of them make one of the CPU cycles that
+///   Time is counted in the caller's units; <c>unitsPerCycle</c> of them make one of the cycles that
 ///   <see cref="ISerialLine.CyclesPerCharacter"/> counts.
 ///  </para>
 /// </remarks>
@@ -34,7 +34,7 @@ public sealed class SerialSender : ISerialInput
     ///  Creates a sender to a port.
     /// </summary>
     /// <param name="line">The port.</param>
-    /// <param name="unitsPerCycle">The time units in one of the port's CPU cycles.</param>
+    /// <param name="unitsPerCycle">The time units in one of the port's cycles.</param>
     public SerialSender(ISerialLine line, int unitsPerCycle = 1)
     {
         ArgumentNullException.ThrowIfNull(line);

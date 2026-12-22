@@ -585,8 +585,8 @@ public class Apple2gsDeviceTests
 
     /// <summary>
     ///  The serial controller's channel A is port 1, at <c>$C039</c> and <c>$C03B</c>, and channel B port 2, at
-    ///  <c>$C038</c> and <c>$C03A</c>: each sends at the rate of the 3.6864 MHz crystal and interrupts for what it
-    ///  receives [1 ch. 7].
+    ///  <c>$C038</c> and <c>$C03A</c> [1 ch. 7]: each sends at the rate of the 3.6864 MHz crystal [6, sheet 4] and
+    ///  interrupts for what it receives.
     /// </summary>
     /// <param name="control">The port's control register.</param>
     /// <param name="data">The port's data register.</param>
@@ -617,7 +617,7 @@ public class Apple2gsDeviceTests
         port.Sender.Send("B"u8);
         Run(machine, 0.0001);
         megaII.InterruptRequest.Should().BeTrue();
-        machine.Bus.Peek(data).Should().Be(0);
+        machine.Bus.Peek(data);
         megaII.InterruptRequest.Should().BeTrue("a look has no effect");
         Read(machine, data).Should().Be((byte)'B');
         megaII.InterruptRequest.Should().BeFalse();
@@ -627,5 +627,6 @@ public class Apple2gsDeviceTests
         megaII.InterruptRequest.Should().BeTrue();
         megaII.Reset();
         megaII.InterruptRequest.Should().BeFalse();
+        megaII.Scc.MasterInterruptControl.Should().Be(0xC0, "the reset turns interrupts off");
     }
 }

@@ -225,8 +225,13 @@ public sealed partial class Scc8530
     }
 
     /// <summary>
-    ///  Resets the chip, as its reset input or WR9's hardware reset command does.
+    ///  Resets the chip, as its reset input does: RD and WR together.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   WR9's hardware reset command does the same, but for WR9 itself, which keeps what the command wrote.
+    ///  </para>
+    /// </remarks>
     public void Reset()
     {
         // Both channels reset, then the registers whose hardware reset values differ.
@@ -239,7 +244,7 @@ public sealed partial class Scc8530
             write[14] = (byte)((write[14] & 0xC0) | 0x20);
         }
 
-        _masterControl = (byte)((_masterControl & 0x3C) | 0xC0);
+        _masterControl = (byte)((_masterControl & 0x03) | 0xC0);
     }
 
     /// <summary>
@@ -295,6 +300,7 @@ public sealed partial class Scc8530
                         break;
                     case 3:
                         Reset();
+                        _masterControl = (byte)(value & 0xDF);
                         break;
                 }
 

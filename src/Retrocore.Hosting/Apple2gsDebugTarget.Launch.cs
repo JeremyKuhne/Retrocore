@@ -296,16 +296,19 @@ internal sealed partial class Apple2gsDebugTarget
         while (Clock.Ticks < end || !_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
         Stepper.Forget();
         if (!forProgram) { return; }
-        _machine.Processor.Registers = new(
-            Accumulator: 0,
-            X: 0,
-            Y: 0,
-            StackPointer: 0x01FF,
-            DirectPage: 0,
-            DataBank: 0,
-            ProgramBank: 0,
-            _machine.Processor.Registers.ProgramCounter,
-            Status: 0x30,
-            Emulation: true);
+        SetEmulationRegisters(_machine.Processor.Registers.ProgramCounter, stackPointer: 0x01FF);
     }
+
+    // The registers a 6502 program starts with: emulation mode, interrupts on, and every bank and the direct page 0.
+    private void SetEmulationRegisters(ushort programCounter, ushort stackPointer) => _machine.Processor.Registers = new(
+        Accumulator: 0,
+        X: 0,
+        Y: 0,
+        StackPointer: stackPointer,
+        DirectPage: 0,
+        DataBank: 0,
+        ProgramBank: 0,
+        programCounter,
+        Status: 0x30,
+        Emulation: true);
 }

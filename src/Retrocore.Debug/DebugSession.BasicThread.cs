@@ -152,7 +152,7 @@ internal sealed partial class DebugSession
     /// </summary>
     /// <param name="pc">The instruction's address.</param>
     /// <returns>Whether the run stopped.</returns>
-    private bool BasicStops(ushort pc)
+    private bool BasicStops(uint pc)
     {
         if (BasicRuntime is not { Rom: { } rom } basic) { return false; }
         if (_basicGoal is { } goal)
@@ -171,10 +171,10 @@ internal sealed partial class DebugSession
             }
         }
 
-        // BASIC's own addresses mean BASIC only while it is paged in.
-        if (!basic.PagedIn) { return false; }
+        // BASIC's own addresses, all in the first 64 KB, mean BASIC only while it is paged in.
+        if (pc > ushort.MaxValue || !basic.PagedIn) { return false; }
 
-        if (basic.StatementStart(pc) is { } start) { return StatementStops(start.Line, start.Address); }
+        if (basic.StatementStart((ushort)pc) is { } start) { return StatementStops(start.Line, start.Address); }
         if (pc == rom.Run) { _basicStarting = "RUN starts"; }
         if (pc == rom.Continue) { _basicStarting = "CONT resumes"; }
         if (pc == rom.Prompt) { _basicStarting = null; }
@@ -191,7 +191,7 @@ internal sealed partial class DebugSession
             return ErrorStops();
         }
 
-        if (!rom.Stops.TryGetValue(pc, out string? kind)) { return false; }
+        if (!rom.Stops.TryGetValue((ushort)pc, out string? kind)) { return false; }
         if (kind is BasicRom.IntegerRanOff or BasicRom.UnhookedError)
         {
             // Running off the last line is an error, reported once BASIC has left the program, and an error raised

@@ -189,6 +189,50 @@ KEYBOARD_CONTROL_C = CONTROL_C | $80
 
     StopAndContinue 1, 0
 
+.if APPLE2GS
+; The Apple IIgs has no cassette port, and its `SAVE` and `LOAD` go to <AmpersandJump>. Their space holds the
+; enhanced IIe's input helpers and what `GR` calls for either width of the screen.
+
+.include "AppleSoft.InputHelpers.asm"
+
+;; Shows and clears the low-resolution screen of the mode the switches are in, and sets the text window to the four
+;; lines under it through the Monitor's <SetWindow>; `GR` ends here.
+.proc ShowLowRes
+    lda TextOff
+    jsr ClearLowRes
+    lda #MIXED_TEXT_TOP
+    jmp SetWindow
+.endproc
+
+;; Clears the rows of the low-resolution screen above the mixed screen's text, from the right edge to the left: 40
+;; columns, or 80 in double low resolution.
+;; Out: PlotColor = 0, VerticalLineEnd = 39, Y = $FF
+;; Keeps: X
+.proc ClearLowRes
+    ldy #MIXED_ROWS - 1
+    sty VerticalLineEnd
+    jsr TestDoubleLowRes
+    lda #LOW_RES_COLUMNS - 1
+    bcc SetColumn
+    rol a                           ; 79: twice 39, and the carry, which is set
+
+    ;; Starts at the rightmost column.
+    SetColumn:
+    tay
+
+    ;; Draws one column's line in black.
+    NextColumn:
+    lda #0
+    sta PlotColor
+    jsr DrawLowResColumn
+    dey
+    bpl NextColumn
+    rts
+.endproc
+
+    .byte $00, $00, $00             ; unused
+
+.else
 .scope Statements continued
 
 ;; SAVE: writes a three-byte header, the program's length and the byte at <NextTemporary>, which LOAD reads back as
@@ -267,6 +311,8 @@ KEYBOARD_CONTROL_C = CONTROL_C | $80
     sty Address2High
     rts
 .endproc
+
+.endif
 
 .scope Statements continued
 

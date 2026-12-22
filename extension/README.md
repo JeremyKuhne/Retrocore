@@ -773,10 +773,11 @@ switch with `IFNDEF NAME,<NAME==1>` that a build overrides.
 The SDK's default AppleSoft II (`src/Retrocore.Machines.Apple2/Roms/AppleSoft`) is a
 fully documented, modular listing in Retrocore's native assembly. It assembles
 byte-identically to the IIe ROM at $D000-$F7FF for both models: `ENHNCD` is 1 for the
-Enhanced IIe (the default) and 0 for the original. Set `basicSource` to `macro10`
+Enhanced IIe (the default) and 0 for the original, and `APPLE2GS` as 1 too gives the
+[Apple IIgs](../docs/AppleIIgs.md#applesoft)'s. Set `basicSource` to `macro10`
 in an Apple II launch to assemble and debug Microsoft's `m6502.asm` (MIT, with its
 `LICENSE` in `Microsoft6502Basic`) plus `applesoft.mac`, Apple's changes as an overlay. `AppleSoftTests` pin
-the II Plus and both IIe ROMs by digest, and compare against your dumps when
+the II Plus, both IIe and the Apple IIgs ROMs by digest, and compare against your dumps when
 `RETROCORE_IIE_ROMS` is set.
 
 The shared sources live in `src/Retrocore.Basic/Roms/Microsoft6502Basic` in the

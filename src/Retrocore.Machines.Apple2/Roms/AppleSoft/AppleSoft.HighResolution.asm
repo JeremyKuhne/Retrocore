@@ -935,6 +935,9 @@ ColorPatterns:
 ;; and the unused byte after it as an offset.
 ;; Out: A = <ShapeRotation>
 ;; Errors: ILLEGAL QUANTITY for a shape number above the table's count, or an `AT` point outside the screen
+;; Entry:
+;;   Reject = with carry set, reports ILLEGAL QUANTITY; the Apple IIgs's low-resolution checks, too far from
+;;     <RejectHighResArgument> to branch to it, branch here
 ;; Also: SHNUM (UNKN)
 .proc ReadShapeNumber
     jsr EvaluateByte
@@ -946,6 +949,9 @@ ColorPatterns:
     ldx #0
     cmp (ShapePointer,x)
     beq Index
+
+    ;; Goes on to <RejectHighResArgument> when carry is set, as it is above the table's count.
+    Reject:
     bcs RejectHighResArgument
 
     ;; Doubles the number for the offset's index, carrying into <ShapePointerHigh>.

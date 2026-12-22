@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Apple2gs;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -40,6 +41,37 @@ public sealed class AppleSoftTests
             ReadOnlySpan<byte> bytes = SdkModules.AppleSoftImage(result).Span;
             Convert.ToHexString(SHA256.HashData(bytes)).Should().Be(expectedHash);
         }
+    }
+
+    /// <summary>
+    ///  The native listing's Apple IIgs build is the ROM's, pinned by digest so no ROM is needed.
+    /// </summary>
+    [TestMethod]
+    public void AppleSoftSourceMatchesTheAppleIIgsRom()
+    {
+        AssemblyResult result = SdkModules.AssembleApple2gsAppleSoft(NativePath);
+
+        result.Diagnostics.Should().BeEmpty();
+        Convert.ToHexString(SHA256.HashData(SdkModules.AppleSoftImage(result).Span))
+            .Should().Be("16F2A1C4AE78021740F9F4BD65B482E45F69DFA59D8F11CBC3AD4380CFDB194B");
+    }
+
+    /// <summary>
+    ///  With the user's Apple IIgs ROMs, the build also compares byte for byte: all three have the same AppleSoft, in
+    ///  bank $FF.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    [TestMethod]
+    [DataRow(Apple2gsRomVersion.Rom00)]
+    [DataRow(Apple2gsRomVersion.Rom01)]
+    [DataRow(Apple2gsRomVersion.Rom03)]
+    public void AppleSoftMatchesTheAppleIIgsDumps(Apple2gsRomVersion version)
+    {
+        ReadOnlySpan<byte> bank = Apple2gsRoms.LoadOrSkip(version).AsSpan()[^0x1_0000..];
+        ReadOnlySpan<byte> expected = bank.Slice(SdkModules.AppleSoftOrigin, SdkModules.AppleSoftSize);
+        ReadOnlySpan<byte> actual = SdkModules.AppleSoftImage(SdkModules.AssembleApple2gsAppleSoft(NativePath)).Span;
+        int first = actual.CommonPrefixLength(expected);
+        first.Should().Be(SdkModules.AppleSoftSize, $"the first difference is at ${SdkModules.AppleSoftOrigin + first:X4}");
     }
 
     /// <summary>

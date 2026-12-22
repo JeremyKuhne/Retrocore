@@ -694,6 +694,27 @@ SetColor = $F864
 ;; Inherit: <Monitor:LowRes::ReadColor>
 ;; Also: SCRN (A2RM78, A2RM79, IIEROM82, IIETRM85), MSCRN (UNKN)
 ReadColor = $F871
+.if APPLE2GS
+
+;; Inherit: <Monitor:LowRes::Plot::SameRow>
+;; Also: PLOT1 (A2RM78, A2RM79, IIEROM82)
+PlotSameRow = $F80E
+
+;; Inherit: <Monitor:LowRes::RowAddress>
+;; Also: GBASCALC (A2RM78, A2RM79, IIEROM82, IIETRM85)
+RowAddress = $F847
+
+;; Reads the line of an `HLIN`, in the Apple IIgs's Monitor: two endpoints below 80, where
+;; `ReadLowResCoordinates` takes a second coordinate only below 48. It goes on into `ReadLowResLine::Order`.
+;; Out: LowResFirst = the leftmost column, HorizontalLineEnd = the rightmost, X = the row, below 80
+;; Errors: ILLEGAL QUANTITY for a value of 80 or more
+ReadHorizontalLine = $F8D9
+
+;; Reads the state of annunciator 3 from the Apple IIgs's interrupt flags, $C046, in the Apple IIgs's Monitor.
+;; Out: A = bit 7 set when the annunciator is on
+;; Keeps: X, Y
+ReadAnnunciator3 = $F93A
+.endif
 
 .endscope
 
@@ -709,6 +730,12 @@ SetText = $FB39
 ;; Also: SETGR (A2RM78, A2RM79, IIEROM82, IIETRM85)
 SetGraphics = $FB40
 
+.if APPLE2GS
+;; Inherit: <Monitor:SetWindow>
+;; Also: SETWND (A2RM78, A2RM79, IIEROM82, IIETRM85)
+SetWindow = $FB4B
+
+.endif
 ;; Inherit: <Monitor:VerticalTabTo>
 ;; Also: TABV (A2RM78, A2RM79, IIEROM82, IIETRM85)
 VerticalTabTo = $FB5B

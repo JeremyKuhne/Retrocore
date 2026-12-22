@@ -2,14 +2,33 @@
 ; APPLESOFT: APPLE II STATEMENTS AND LOW-RESOLUTION GRAPHICS ($F1D5-$F3D7)
 ;
 ; Machine calls, slot I/O, low-resolution graphics and display controls are followed by memory limits, error
-; trapping, program editing, display modes and cassette array transfer. ReadLowResCoordinates is also used by SCRN in
-; AppleSoft.Expressions.asm. This module follows AppleSoft.Initialization.asm.
+; trapping, program editing, display modes and cassette array transfer, in whose space the Apple IIgs has the plotting
+; of double low resolution. ReadLowResCoordinates is also used by SCRN in AppleSoft.Expressions.asm. This module
+; follows AppleSoft.Initialization.asm.
 
 ;; Low-resolution rows; a coordinate must be below it.
 LOW_RES_ROWS = 48
 
 ;; Low-resolution columns; a column must be below it.
 LOW_RES_COLUMNS = 40
+.if APPLE2GS
+
+;; Double low-resolution columns, on the Apple IIgs.
+DOUBLE_LOW_RES_COLUMNS = 80
+
+;; The rows of low-resolution blocks above the four text lines of the mixed graphics and text screen.
+MIXED_ROWS = 40
+
+;; The top line of the mixed screen's text.
+MIXED_TEXT_TOP = 20
+
+;; What a first coordinate must be below: it may be a double low-resolution column.
+FIRST_COORDINATE_LIMIT = DOUBLE_LOW_RES_COLUMNS
+.else
+
+;; What a first coordinate must be below: it may be a column or a row.
+FIRST_COORDINATE_LIMIT = LOW_RES_ROWS
+.endif
 
 ;; Text screen rows; VTAB's row less one must be below it.
 TEXT_ROWS = 24
@@ -57,13 +76,14 @@ FLASH_MASK_FLASH = $40
 
 .endscope
 
-;; Reads two comma-separated low-resolution coordinates, each below <LOW_RES_ROWS>.
+;; Reads two comma-separated low-resolution coordinates, the first below <FIRST_COORDINATE_LIMIT> and the second below
+;; <LOW_RES_ROWS>.
 ;; Out: LowResFirst = the first coordinate, X = the second, HorizontalLineEnd = VerticalLineEnd = the second
-;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more
+;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more, or on the Apple IIgs a first one of 80 or more
 ;; Also: PLOTFN (UNKN), PLOTFNS (ASTIL)
 .proc ReadLowResCoordinates
     jsr EvaluateByte
-    cpx #LOW_RES_ROWS
+    cpx #FIRST_COORDINATE_LIMIT
     bcs ToIllegalQuantity
     stx LowResFirst
     lda #','
@@ -87,10 +107,16 @@ FLASH_MASK_FLASH = $40
 
 ;; Reads a low-resolution line's two endpoints, ordering them, then `AT` and its coordinate.
 ;; Out: LowResFirst = the lower endpoint, HorizontalLineEnd = VerticalLineEnd = the higher, X = the `AT` coordinate
-;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more
+;; Errors: ILLEGAL QUANTITY for a coordinate of 48 or more, or on the Apple IIgs a first one or an `AT` one of 80 or
+;;   more
+;; Entry:
+;;   Order = orders two endpoints already read, X and <LowResFirst>; the Apple IIgs's Monitor jumps here
 ;; Also: LINFNS (UNKN)
 .proc ReadLowResLine
     jsr ReadLowResCoordinates
+
+    ;; Orders the two endpoints.
+    Order:
     cpx LowResFirst
     bcs ReadAt
     lda LowResFirst
@@ -98,17 +124,59 @@ FLASH_MASK_FLASH = $40
     sta VerticalLineEnd
     stx LowResFirst
 
-    ;; Requires the `AT` token and reads the line's row or column, below <LOW_RES_ROWS>, into X.
+    ;; Requires the `AT` token and reads the line's row or column, below <FIRST_COORDINATE_LIMIT>, into X.
     ;; Also: LINFN1 (UNKN)
     ReadAt:
     lda #<TOKEN_AT
     jsr CheckCharacter
     jsr EvaluateByte
-    cpx #LOW_RES_ROWS
+    cpx #FIRST_COORDINATE_LIMIT
     bcs ToIllegalQuantity
     rts
 .endproc
 
+.if APPLE2GS
+;; `PLOT`: reads the coordinates, checks the column against the mode's width, and plots through <PlotLowRes>.
+;; Errors: ILLEGAL QUANTITY for a column past the mode's last or a row of 48 or more
+;; Also: PLOT (UNKN)
+.proc Plot
+    jsr ReadLowResCoordinates
+    ldy LowResFirst
+    jsr CheckLowResColumn
+    txa
+    jmp PlotLowRes
+.endproc
+
+    .byte $00                       ; unused
+
+;; `HLIN`: reads the line through the Monitor's <LowRes::ReadHorizontalLine>, checks its right end against the mode's
+;; width and its row, and draws it through <DrawHorizontalLine>.
+;; Errors: ILLEGAL QUANTITY for an endpoint past the mode's last column or a row of 48 or more
+;; Also: HLIN (UNKN)
+.proc HLin
+    jsr LowRes::ReadHorizontalLine
+    ldy HorizontalLineEnd
+    jsr CheckLowResColumn
+    cpx #LOW_RES_ROWS
+    bcs ToIllegalQuantity
+    jmp DrawHorizontalLine
+.endproc
+
+;; `VLIN`: reads the line, checks the `AT` column against the mode's width, and draws it through <DrawVerticalLine>,
+;; which checks its bottom row.
+;; Errors: ILLEGAL QUANTITY for a row of 48 or more or a column past the mode's last
+;; Also: VLIN (UNKN)
+.proc VLin
+    jsr ReadLowResLine
+    txa
+    tay
+    jsr CheckLowResColumn
+    lda LowResFirst
+    jmp DrawVerticalLine
+.endproc
+
+    .byte $00                       ; unused
+.else
 ;; `PLOT`: reads the coordinates, checks that the column is below <LOW_RES_COLUMNS>, and plots through the Monitor's
 ;; <LowRes::Plot>.
 ;; Errors: ILLEGAL QUANTITY for a column of 40 or more or a row of 48 or more
@@ -149,6 +217,7 @@ FLASH_MASK_FLASH = $40
     lda LowResFirst
     jmp LowRes::VerticalLine
 .endproc
+.endif
 
 ;; `COLOR=`: reads a byte and passes it to the Monitor's <LowRes::SetColor>.
 ;; Also: COLSTM (UNKN)
@@ -453,14 +522,19 @@ FLASH_MASK_FLASH = $40
     jmp ClearAndRelink
 .endproc
 
-; Display modes and cassette arrays
+; Display modes, then cassette arrays or the plotting of double low resolution
 
-;; `GR`: reads <HiResOff> and <MixedOn>, then the Monitor's <SetGraphics> shows and clears the low-resolution screen.
+;; `GR`: reads <HiResOff> and <MixedOn>, then the Monitor's <SetGraphics> shows and clears the low-resolution screen; on
+;; the Apple IIgs `ShowLowRes` does, for either width.
 ;; Also: GR (UNKN)
 .proc Gr
     lda HiResOff
     lda MixedOn
+    .if APPLE2GS
+    jmp ShowLowRes
+    .else
     jmp SetGraphics
+    .endif
 .endproc
 
 ;; `TEXT`: reads <Page2Off>, then the Monitor's <SetText> selects full-screen text.
@@ -470,6 +544,7 @@ FLASH_MASK_FLASH = $40
     jmp SetText
 .endproc
 
+.if .not APPLE2GS
 ;; `STORE`: finds the array, writes its three-byte header (the length less one, from <LineNumber>, and the byte after
 ;; it) to cassette, then its data, both through the Monitor's <WriteCassette>. The enhanced IIe sets the data's range
 ;; through its `Statements::CallAppleSoftCassette`, the others through `Statements::SetArrayBlock`.
@@ -526,5 +601,71 @@ FLASH_MASK_FLASH = $40
     .endif
     jmp ReadCassette
 .endproc
+.endif
 
 .endscope
+.if APPLE2GS
+
+;; Plots one block in low or double low resolution, in the current color.
+;; In: A = the row (0-47), Y = the column, PlotColor = the color in both nibbles
+;; Out: carry = clear, LowResBase/LowResBaseHigh = the base address of the row's text line, PlotMask = the row's nibble
+;;   of a byte
+;; Keeps: X, Y
+;; Entry:
+;;   SameRow = plots a block in the row the last <PlotLowRes> set up, at another column
+.proc PlotLowRes
+    ; The Monitor's LowRes::Plot up to its SameRow: the text line's address and the nibble of its bytes.
+    lsr a
+    php
+    jsr LowRes::RowAddress
+    plp
+    lda #$0F
+    bcc SetMask
+    adc #$F0 - $0F - 1              ; carry is set
+
+    ;; Stores the nibble mask for the row's half of each byte.
+    SetMask:
+    sta PlotMask
+
+    ;; Plots a block in the row the last <PlotLowRes> set up, at another column. In auxiliary memory the color goes in
+    ;; rotated right one bit, as double low resolution shows it.
+    SameRow:
+    phy
+    jsr SelectLowResColumn
+    bcc PlotByte
+    phx
+    lda PlotColor
+    tax
+    lsr a                           ; carry = bit 0, the same as bit 4
+    txa
+    ror a
+    sec                             ; for the test after LowRes::PlotSameRow, which keeps it
+    sta PlotColor
+
+    ;; Plots the block, and puts main memory and the color back after one in auxiliary memory.
+    PlotByte:
+    jsr LowRes::PlotSameRow
+    bcc Done
+    lda Page2Off
+    stx PlotColor
+    plx
+    clc
+
+    ;; Returns with the column as it came.
+    Done:
+    ply
+    rts
+.endproc
+
+;; Tests for double low resolution: annunciator 3 off, 80STORE on and 80 columns on.
+;; Out: carry = set in double low resolution
+;; Keeps: X, Y
+.proc TestDoubleLowRes
+    jsr LowRes::ReadAnnunciator3
+    eor #$80
+    and Store80State
+    and Columns80State
+    asl a
+    rts
+.endproc
+.endif

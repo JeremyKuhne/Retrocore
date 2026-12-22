@@ -1567,7 +1567,7 @@ export const machines: readonly Machine[] = [
         diskFormats: iigsDisks,
         diskOption: "diskImage",
         tapeFormats: [],
-        basicDialects: [],
+        basicDialects: ["applesoft"],
         dos: false,
         choices: [iigsRam(256), iigsSound]
     },
@@ -1579,7 +1579,7 @@ export const machines: readonly Machine[] = [
         diskFormats: iigsDisks,
         diskOption: "diskImage",
         tapeFormats: [],
-        basicDialects: [],
+        basicDialects: ["applesoft"],
         dos: false,
         choices: [iigsRam(1152), iigsSound]
     },

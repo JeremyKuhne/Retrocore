@@ -42,48 +42,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     private bool _resetPending;
     private DebugAudioSink? _sound;
     private string _soundMode = "speaker";
-    private BasicRom? _basicRom;
+    private readonly AppleSoftInterpreter _appleSoft;
     private Apple2LaunchRomSources? _launchRomSources;
-
-    // AppleSoft's page-zero flags that its stack reset (STKINI) and MAIN set: the string temporaries, subscripts
-    // allowed, the direct-mode line, and ONERR off.
-    private const ushort TempPointer = 0x52;
-    private const byte FirstTemporary = 0x55;
-    private const ushort SubscriptFlag = 0x14;
-    private const ushort CurrentLineHigh = 0x76;
-    private const ushort ErrorFlag = 0xD8;
-
-    // STKINI's stack pointer, with its bottom entry, which FNDFOR must not take for a FOR, at $01FF.
-    private const byte EmptyStack = 0xFE;
-
-    // AppleSoft's text pointer, inside CHRGET; the stack pointer NEWSTT saves (REMSTK); the current line (CURLIN).
-    private const ushort TextPointer = 0xB8;
-    private const ushort StatementStack = 0xF8;
-    private const ushort CurrentLine = 0x75;
-    private const byte OnErrActive = 0x80;
-    private const int ForEntrySize = 18;
-
-    // AppleSoft's errors by the code ERROR is given in X, which is also what ONERR leaves at 222.
-    private static readonly Dictionary<int, string> s_errors = new()
-    {
-        [0] = "NEXT WITHOUT FOR",
-        [16] = "SYNTAX",
-        [22] = "RETURN WITHOUT GOSUB",
-        [42] = "OUT OF DATA",
-        [53] = "ILLEGAL QUANTITY",
-        [69] = "OVERFLOW",
-        [77] = "OUT OF MEMORY",
-        [90] = "UNDEF'D STATEMENT",
-        [107] = "BAD SUBSCRIPT",
-        [120] = "REDIM'D ARRAY",
-        [133] = "DIVISION BY ZERO",
-        [149] = "ILLEGAL DIRECT",
-        [163] = "TYPE MISMATCH",
-        [176] = "STRING TOO LONG",
-        [191] = "FORMULA TOO COMPLEX",
-        [210] = "CAN'T CONTINUE",
-        [224] = "UNDEF'D FUNCTION"
-    };
 
     /// <summary>
     ///  Creates the target for a launched IIe.
@@ -95,6 +55,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         _machine = machine;
         _model = model;
         _calls = new(machine.Bus);
+        _appleSoft = new(this);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["apple2/text"] = _ => TextFrame(),
@@ -891,7 +852,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         if (Stepped)
         {
             ProcessorCycle cycle = _machine.LastCycle;
-            if (cycle.IsOpcodeFetch && !cycle.IsStalled) { ObserveFetch((ushort)cycle.Address, (byte)cycle.Value); }
+            if (cycle.IsOpcodeFetch && !cycle.IsStalled)
+            {
+                _appleSoft.ObserveFetch((ushort)cycle.Address, (byte)cycle.Value);
+            }
+
             _calls.Observe(cycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
         }
 
@@ -903,8 +868,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     {
         for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
         _calls.Reset();
-        _goneFetching = false;
-        _returnedFromInterrupt = false;
+        _appleSoft.Forget();
         IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
     }
 
@@ -1224,7 +1188,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     {
         if (directory is not null || SdkModules.DefaultDirectory is not null) { _launchRomSources = null; }
 
-        _basicRom = BasicRom.From(
+        _appleSoft.SetSource(
             SdkModules.AddTo(
                 debug,
                 _model,
@@ -1234,11 +1198,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 out Assembler.AssemblyResult? firmware,
                 Autostart,
                 BasicSource,
-                _launchRomSources)?.SymbolsWithHistoricalNames,
-            "MAIN",
-            run: "RUN",
-            resume: "CONT",
-            [("STOP", "STOP"), ("END", "END"), ("ENDCON", "ENDCON")]);
+                _launchRomSources)?.SymbolsWithHistoricalNames);
 
         _integerRom = IntegerBasicRom(integer?.SymbolsWithHistoricalNames);
         AddInputFirmware(monitor, firmware);
@@ -1293,79 +1253,32 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     };
 
     /// <inheritdoc/>
-    public override BasicRom? BasicRom => IntegerActive ? _integerRom : _basicRom;
+    public override BasicRom? BasicRom => IntegerActive ? _integerRom : _appleSoft.Rom;
 
     /// <inheritdoc/>
     public override bool InRom(uint address) =>
-        _machine.Bus.ReadArea((ushort)address) == Apple2MemoryArea.SystemRom || (IntegerActive && address is >= 0xE000 and < 0xF800);
-
-    // AppleSoft's GONE is JSR CHRGET, then JSR GONE3 to run the statement CHRGET fetched. ProDOS's BASIC.SYSTEM turns
-    // TRACE on and takes the "#" TRACE prints before GONE, so it sees every statement start: it fetches the statement's
-    // first character itself and jumps to the JSR GONE3, past GONE.
-    private const int GoneFetchLength = 3;
-    private const byte RtiOpcode = 0x40;
-
-    // Whether GONE's JSR CHRGET has run since NEWSTT and its JSR GONE3 has not yet: GONE started this statement. Kept
-    // as instructions are fetched, so an interrupt between the two leaves it as it was.
-    private bool _goneFetching;
-
-    // Whether the last instruction was an RTI: an interrupt that came at an instruction boundary returns to it, which
-    // starts nothing that the boundary did not start before the interrupt.
-    private bool _returnedFromInterrupt;
-
-    // Where a statement starts in AppleSoft: at GONE, with the text pointer before it, or at GONE's JSR GONE3 with the
-    // text pointer on it when GONE did not run first. Neither starts one again when an interrupt returns there.
-    private (int Line, int Address)? AppleSoftStatementStart(BasicRom rom, ushort pc)
-    {
-        if (_returnedFromInterrupt) { return null; }
-        if (pc == rom.Gone) { return (BasicCurrentLine, BasicTextPointer + 1); }
-        return pc == rom.Gone + GoneFetchLength && !_goneFetching ? (BasicCurrentLine, BasicTextPointer) : null;
-    }
-
-    // Follows AppleSoft's statement dispatch at each instruction fetched; an interrupt's response fetches none.
-    private void ObserveFetch(ushort pc, byte opcode)
-    {
-        _returnedFromInterrupt = opcode == RtiOpcode;
-        if (_basicRom is not { } rom) { return; }
-        if (pc == rom.Gone)
-        {
-            _goneFetching = true;
-        }
-        else if (pc == rom.Gone + GoneFetchLength || pc == rom.StatementStart)
-        {
-            _goneFetching = false;
-        }
-    }
+        _machine.Bus.ReadArea((ushort)address) == Apple2MemoryArea.SystemRom
+            || (IntegerActive ? address is >= 0xE000 and < 0xF800 : AppleSoftInterpreter.InCharacterFetch(address));
 
     /// <inheritdoc/>
     public override int BasicTextPointer =>
-        IntegerActive ? IntegerWord(IntegerBasicDialect.Px) - 1 : IntegerWord(TextPointer);
+        IntegerActive ? IntegerWord(IntegerBasicDialect.Px) - 1 : _appleSoft.TextPointer;
 
     /// <inheritdoc/>
-    public override int BasicStack => 0x0100 + Peek(StatementStack) + 1;
+    public override int BasicStack => _appleSoft.Stack;
 
     /// <inheritdoc/>
     public override int BasicLiveStack => 0x0100 + _machine.Processor.Registers.StackPointer + 1;
 
     /// <inheritdoc/>
-    public override int BasicForSize => ForEntrySize;
+    public override int BasicForSize => AppleSoftInterpreter.ForSize;
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   GOSUB pushes its five bytes over the statement fetcher's return address, which RETURN uses.
-    ///  </para>
-    /// </remarks>
-    public override int BasicGosubSize => 7;
+    public override int BasicGosubSize => AppleSoftInterpreter.GosubSize;
 
     /// <inheritdoc/>
-    public override (int Code, string Message, bool Handled) BasicError()
-    {
-        if (IntegerActive) { return IntegerError(); }
-        int code = _machine.Processor.Registers.X;
-        string message = s_errors.TryGetValue(code, out string? text) ? $"?{text} ERROR" : $"error {code}";
-        return (code, message, (Peek(ErrorFlag) & OnErrActive) != 0);
-    }
+    public override (int Code, string Message, bool Handled) BasicError() =>
+        IntegerActive ? IntegerError() : _appleSoft.Error(_machine.Processor.Registers.X);
 
     /// <inheritdoc/>
     public override void SetBasicStatement(int line, int textPointer)
@@ -1376,19 +1289,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             return;
         }
 
-        Poke(CurrentLine, (byte)line);
-        Poke(CurrentLine + 1, (byte)(line >> 8));
-        Poke(TextPointer, (byte)textPointer);
-        Poke(TextPointer + 1, (byte)(textPointer >> 8));
-
-        // Past GONE's JSR CHRGET, as under BASIC.SYSTEM, the old statement's first character is already fetched: back
-        // up to GONE to fetch the new one's. The stack is the same at both.
         ProcessorRegisters registers = _machine.Processor.Registers;
-        if (_basicRom is { } rom && registers.ProgramCounter == rom.Gone + GoneFetchLength)
-        {
-            registers.ProgramCounter = rom.Gone;
-            _machine.Processor.Registers = registers;
-        }
+        registers.ProgramCounter = _appleSoft.SetStatement(line, textPointer, registers.ProgramCounter);
+        _machine.Processor.Registers = registers;
     }
 
     /// <inheritdoc/>
@@ -1400,13 +1303,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             return;
         }
 
-        Poke(TempPointer, FirstTemporary);
-        Poke(SubscriptFlag, 0);
-        Poke(CurrentLineHigh, 0xFF);
-        Poke(ErrorFlag, 0);
-        Poke(0x01FF, 0);
+        _appleSoft.ClearForPrompt();
         ProcessorRegisters registers = _machine.Processor.Registers;
-        registers.StackPointer = EmptyStack;
+        registers.StackPointer = AppleSoftInterpreter.EmptyStack;
         registers.ProgramCounter = rom.Prompt;
         _machine.Processor.Registers = registers;
         _calls.Reset();

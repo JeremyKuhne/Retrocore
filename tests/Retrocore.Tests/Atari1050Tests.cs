@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 1050 at the hardware level: its firmware's start-up, and the OS's SIO commands reading, writing and formatting
-///  disks in both densities. The firmware is MAME's <c>atari1050</c> set, and the tests are inconclusive without it.
+///  disks in both densities. The firmware is MAME's <c>atari1050</c> set, or the SDK's build without it.
 /// </summary>
 [TestClass]
 public class Atari1050Tests
@@ -71,7 +71,7 @@ public class Atari1050Tests
 
     /// <summary>
     ///  Every revision passes its self-test at power-on, finds track 0 and stops its motor, as there's no disk; tells a
-    ///  disk's density when one goes in; and stops the motor again after some ten seconds with nothing to do.
+    ///  disk's density when one goes in; and stops the motor again after some seven seconds with nothing to do.
     /// </summary>
     /// <param name="revision">The firmware's revision.</param>
     [TestMethod]
@@ -194,6 +194,42 @@ public class Atari1050Tests
         Sio(machine, 0x53, length: 4).Should().Be(1);
         (machine.Bus.Peek(Buffer) & 0x0C).Should().Be(0x0C, "a write failed on a protected disk");
         disk.IsDirty.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Protecting and unprotecting a disk in the idle drive counts from the next write.
+    /// </summary>
+    [TestMethod]
+    public void ProtectionChangesWithTheDiskIn()
+    {
+        AtariDisk disk = AtariDisk.Create();
+        (AtariMachine machine, _) = Started(disk);
+        disk.IsWriteProtected = true;
+        Sio(machine, 0x50, 5, direction: 0x80).Should().Be(0x90);
+        Sio(machine, 0x53, length: 4).Should().Be(1);
+        (machine.Bus.Peek(Buffer) & 0x08).Should().Be(0x08);
+        disk.IsDirty.Should().BeFalse();
+
+        disk.IsWriteProtected = false;
+        Sio(machine, 0x53, length: 4).Should().Be(1);
+        (machine.Bus.Peek(Buffer) & 0x08).Should().Be(0);
+        WriteAndRead(machine, disk, 5);
+    }
+
+    /// <summary>
+    ///  A disk ejected and another put in with no time between is a change the firmware sees: it tells the new density.
+    /// </summary>
+    [TestMethod]
+    public void DisksChangedAtOnceAreSeen()
+    {
+        (AtariMachine machine, Atari1050 drive) = Started(AtariDisk.Create());
+        drive.Fdc.DoubleDensity.Should().BeFalse();
+        AtariDisk enhanced = AtariDisk.Create(1040);
+        drive.Eject();
+        drive.Insert(enhanced);
+        machine.RunFor(TimeSpan.FromSeconds(2));
+        drive.Fdc.DoubleDensity.Should().BeTrue();
+        WriteAndRead(machine, enhanced, 1040);
     }
 
     /// <summary>

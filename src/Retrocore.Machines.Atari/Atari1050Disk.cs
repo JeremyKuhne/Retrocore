@@ -100,7 +100,15 @@ internal sealed class Atari1050Disk
         }
 
         _synced = Floppy.Version;
-        if (Floppy.IsWriteProtected != protect) { Floppy.IsWriteProtected = protect; }
+        FollowProtection();
+    }
+
+    /// <summary>
+    ///  Gives the tracks the image's write protection, which the host may change while the disk is in the drive.
+    /// </summary>
+    public void FollowProtection()
+    {
+        if (Floppy.IsWriteProtected != Image.IsWriteProtected) { Floppy.IsWriteProtected = Image.IsWriteProtected; }
     }
 
     private void CopyBack()

@@ -26,11 +26,11 @@
 ;; VERSION selects the build: VERSION_L (the default), VERSION_K, VERSION_J or VERSION_H. What changed:
 ;;
 ;; - J from H: one instruction, which makes a received bit a cycle longer (RECEIVE_BYTE).
-;; - K from J: RECEIVE_BYTE is another cycle longer a bit and samples 5 cycles later; the sum of the ROM is tested,
-;;   where the test before couldn't fail; the drive no longer starts the motor for a command with no disk in; the
-;;   burn-in has pauses with the motor off (COOL_DOWN), and no longer looks for a protected disk itself, as its format
-;;   does; a sector that isn't found on its second try is counted once, not again and again until it's found or the
-;;   count is full (LOG_ERROR); and Diagnose Result's last three bytes start with the revision (REVISION).
+;; - K from J: RECEIVE_BYTE is another cycle longer a bit and samples 6 cycles later; the sum of the ROM is tested,
+;;   where the test before couldn't fail; the drive no longer starts the motor to read or write a sector with no disk
+;;   in; the burn-in has pauses with the motor off (COOL_DOWN), and no longer looks for a protected disk itself, as its
+;;   format does; a sector that isn't found on its second try is counted once, not again and again until it's found or
+;;   the count is full (LOG_ERROR); and Diagnose Result's last three bytes start with the revision (REVISION).
 ;; - L from K: the controller reads and writes sectors whatever side their ID fields give (FDC_READ_SECTOR), where the
 ;;   others want side 0.
 ;;
@@ -58,7 +58,7 @@ DIAGNOSE_HEADER = BUFFER+$03        ;; Diagnose's data frame: ten bytes for the 
 
 SPEED_COUNT = BUFFER                ;; Diagnose Result's data frame: the count, low byte then high byte
 ID_FIELD = BUFFER+$7A               ;; the ID field READ_ID read: track, side, sector, length and CRC
-SPEED_REVISION = BUFFER+$7D         ;; Diagnose Result's data frame: the ROM's three bytes at REVISION
+SPEED_REVISION = BUFFER+$7D         ;; DISK_SPEED's data frame: the ROM's three bytes at REVISION
 
 ; A sector's data field for a format, last byte first. It runs over into FRAME_DEVICE to FRAME_AUX2.
 
@@ -92,7 +92,7 @@ STEP_DIRECTION = $93                ;; which way STEP goes: IN or OUT
 SPEED_TEST = $94                    ;; the test Diagnose Result runs: 0 for DISK_SPEED, or SPEED_TEST_SPIN_UP
 DIVISOR = $95                       ;; SUBTRACT_TRACK's work
 ERROR_FLAG = $96                    ;; LOG_ERROR's error (ERROR_...)
-MISMATCH_REPEATS = $97              ;; not 0 if a sector that didn't compare never did
+MISMATCH_REPEATS = $97              ;; not 0 if a sector that didn't compare differed again, read again
 COMMAND_INDEX = $98                 ;; the command's place in COMMANDS
 LOG_POINTER = $98                   ;; READ_LOG's pointer to a sector's record in BUFFER, a word
 COMMAND_VECTOR = $99                ;; RUN_COMMAND's jump
@@ -197,7 +197,7 @@ FDC_BUSY = $01                      ;; a command is in progress
 FORMAT_GAP = $4E                    ;; enhanced density: a gap byte
 FORMAT_SYNC = $00                   ;; a sync byte, and single density's gap byte
 FORMAT_INDEX_SYNC = $F6             ;; enhanced density: writes a $C2 with a clock missing, before the index mark
-FORMAT_ID_SYNC = $F5                ;; enhanced density: writes the $A1 before a field's mark, likewise, and starts the CRC
+FORMAT_ID_SYNC = $F5                ;; enhanced density: writes a $A1 so before a field's mark, starting the CRC
 FORMAT_INDEX_MARK = $FC             ;; the index mark
 FORMAT_CRC = $F7                    ;; writes the field's two CRC bytes
 FDC_ID_MARK = $FE                   ;; an ID field's mark
@@ -244,7 +244,7 @@ IN = 1                              ;; STEP_DIRECTION's value for steps toward t
 OUT = $FF                           ;; STEP_DIRECTION's value for steps toward track 0
 PHASE_COUNT = 4                     ;; the stepper's phases
 TRACK0_PHASE = 3                    ;; the phase that holds the head on track 0 and every second track from it
-STEPS_LIMIT = 120                   ;; the half tracks one move may take
+STEPS_LIMIT = 120                   ;; the half track of one move that goes to FAILED
 PRECOMPENSATE_TRACK = 20            ;; the first track written with precompensation
 
 ; Times, in the RIOT's units of 1,024 us, and tries.
@@ -255,7 +255,7 @@ DENSITY_TIME = 128                  ;; an ID field to come, in FIND_DENSITY: 131
 FORMAT_TIME = 210                   ;; a track's writing: 215 ms
 INDEX_TIME = 1                      ;; the index pulse that starts a track's next try: 1 ms
 FIRST_INDEX_TIME = 2                ;; the index pulse that starts a format's first track: 2 ms
-TRIES = 2                           ;; the tries a sector or a track gets
+TRIES = 2                           ;; the tries a sector gets; a format gives each track one more
 
 ; Diagnose's tests, by the first byte of its data frame.
 
@@ -282,11 +282,11 @@ BURN_IN_HEADER_SIZE = 10            ;; the bytes of the header the data frame gi
 LOG_PASSES = 10                     ;; the header's passes done, a word
 LOG_PASSES_WANTED = 12              ;; the header's passes wanted, a word
 
-ERROR_MISMATCH = $01                ;; a sector didn't compare, and then did; counted in the record's third byte
+ERROR_MISMATCH = $01                ;; a sector differed, but only once; counted in the record's third byte
 ERROR_CRC = $02                     ;; a sector's CRC was wrong; counted in the record's fourth byte
 ERROR_READ_NOT_FOUND = $04          ;; a sector to read wasn't found; counted in the record's fifth byte
 ERROR_LOST_DATA = $08               ;; a byte came too late; not counted
-ERROR_MISMATCH_REPEATS = $10        ;; a sector never compared; counted in the record's eighth byte
+ERROR_MISMATCH_REPEATS = $10        ;; a sector differed twice or more; counted in the record's eighth byte
 ERROR_LOG_LOST = $40                ;; a log sector wasn't found; counted in the record's sixth byte
 ERROR_WRITE_NOT_FOUND = $80         ;; a sector to write wasn't found; counted in the record's seventh byte
 
@@ -304,8 +304,8 @@ ERROR_WRITE_NOT_FOUND = $80         ;; a sector to write wasn't found; counted i
 
 .org $F000
 
-;; The stepper's phases, as port B's lines: 4, 3, 1... out from the center, the last holding the even tracks from track
-;; 0.
+;; The stepper's phases, as port B's lines: 4, 3, 2 and 1, out from the center, the last holding the even tracks from
+;; track 0.
 ;; See: <STEP_PHASES>
 PHASES:
     .byte <(~$04), <(~$08), <(~$10), <(~$20)
@@ -335,7 +335,7 @@ DRIVE_NUMBERS:
 ;; Starts the drive on reset: tests the hardware, clears the RAM, runs the motor, finds track 0, tells the density of
 ;; the disk, if there is one, and goes to IDLE.
 ;;
-;; A test that fails goes to FAILED, by way of BRK. The tests are the RIOT's ports, the WD2793's track and data
+;; A test that fails goes to FAILED, by way of BRK. The tests are the RIOT's ports, the WD2793's track and sector
 ;; registers, the time it takes for a step (still busy after 4 ms, done after 8: it takes 6 at 1 MHz), the sum of the
 ;; ROM and the RAM.
 ;; See: <FAILED>, <IDLE>
@@ -445,7 +445,7 @@ RESET_RAM_CLEAR:
     jsr FIND_DENSITY
 
 ;; Waits for commands: follows the diskette enable switch, runs a command that arrives, and stops the motor when it has
-;; run some ten seconds with none.
+;; run some seven seconds with none.
 ;; See: <FOLLOW_READY>, <POLL>, <KEEP_RUNNING>
 IDLE:
     jsr FOLLOW_READY
@@ -550,7 +550,7 @@ FIND_DENSITY_ENHANCED:
     sta DRIVE_STATUS
     rts
 
-;; Runs the motor if it's stopped, and starts its ten seconds again.
+;; Runs the motor if it's stopped, and starts its seven seconds again.
 ;; Uses: A, X, Y
 ;; See: <IDLE>
 KEEP_RUNNING:
@@ -704,7 +704,7 @@ STEP_PHASES_SET:
 ;; The last half steps are always outward, so that play in the mechanism leaves the head in the same place from either
 ;; side: a seek in goes half a track too far and comes back. From track 20 in, the controller's write precompensation
 ;; goes on.
-;; Out: zero = set if the head was already on the track
+;; Out: zero = set if the head got there
 ;; Uses: A, X, Y, STEP_DIRECTION, STEPS_TAKEN, STEPS_LEFT
 ;; See: <STEP>
 SEEK:
@@ -715,8 +715,9 @@ SEEK:
     bne SEEK_BY
     rts
 
-;; Moves the head by a number of tracks, for SEEK and FIND_TRACK0_FROM_STOP. A distance of 64 tracks or more, which no
-;; track number a command can name gives, finds track 0 again and fails the command.
+;; Moves the head by a number of tracks, for SEEK and FIND_TRACK0_FROM_STOP. A distance of 60 tracks or more, which only
+;; Diagnose can ask for, goes to FAILED (STEPS_LIMIT), but one of 64 or more finds track 0 again and leaves RESULT
+;; failed.
 ;; In: A = the tracks, positive for in, with its sign in the flags
 ;; Out: X = 0, Y = 0
 SEEK_BY:
@@ -1302,7 +1303,7 @@ READ_TARGET_END:
     rts
 
 ;; Gets ready for a command that reads or writes a sector: takes it to have failed until it hasn't, finds its track and
-;; sector, and runs the motor.
+;; sector, and runs the motor (in revisions K and L, only with a disk in).
 ;; Out: RESULT = RESULT_FAILED, COUNT = TRIES
 ;; Uses: A, X, Y
 ;; See: <FIND_SECTOR>, <KEEP_RUNNING>
@@ -1344,7 +1345,7 @@ FINISH_FAILED:
     rts
 
 ;; Reads the sector the controller is set up for into BUFFER, complementing each byte. The timer gives the controller an
-;; index pulse every 235 ms: after five the controller stops looking for the sector. It starts again if a byte was lost.
+;; index pulse every 236 ms: after five the controller stops looking for the sector. It starts again if a byte was lost.
 ;; Out: zero = set if the sector read well
 ;; Uses: A, X
 READ_SECTOR:
@@ -2243,9 +2244,10 @@ COMMAND_DIAGNOSE_END:
 ;; (LOG_ERROR). It has answered Complete already, and never talks to the computer again until it's done; then it goes
 ;; back to IDLE. If the disk can't be formatted, it goes to FAILED_BLINK.
 ;;
-;; Each pass writes and reads the tracks from outside in and from inside out, then from both ends by turns, in to the
-;; middle and out again: long seeks as well as short.
-;; In: DIAGNOSE_VALUE = the passes, low byte first, DIAGNOSE_HEADER = ten bytes to keep in the log
+;; Each pass writes and reads the tracks from outside in and from inside out, then from both ends by turns in to the
+;; middle: long seeks as well as short.
+;; In: DIAGNOSE_VALUE = the passes, low byte first (256 too many run if that is 0), DIAGNOSE_HEADER = ten bytes to keep
+;; in the log
 ;; See: <START_LOG>, <WRITE_TRACK_TEST>, <READ_TRACK_TEST>
 BURN_IN:
 .if VERSION < VERSION_K
@@ -2396,7 +2398,7 @@ WRITE_PAIRS_FROM_0_LOOP:
     rts
 
 ;; Diagnose's seek: moves the head to the track the data frame gives.
-;; Out: carry = set if there's no such track
+;; Out: carry = set for a track from 40 to 167; 168 to 255 pass for tracks, being less than 40 as signed bytes
 ;; Uses: A, X, Y
 DIAGNOSE_SEEK_TRACK:
     lda DIAGNOSE_VALUE
@@ -2492,8 +2494,9 @@ FILL_PATTERN_SECOND:
     jmp PATTERN2
 
 ;; Reads the log sector that has the current sector's record into BUFFER: sector 1 for sectors 1 to 15, sector 3 for 16
-;; to 26, each with 8 bytes a sector. If it can't be found, finds track 0 again and tries once more; if it can't be
-;; read, the burn-in ends.
+;; to 26, each with 8 bytes a sector. If it doesn't read, tries once more; if it isn't found while a sector that wasn't
+;; found is being logged, finds track 0 first, and the error becomes ERROR_LOG_LOST. If it still doesn't read, the
+;; burn-in ends.
 ;; In: FDC_SECTOR = the sector
 ;; Out: LOG_POINTER = the record in BUFFER, TARGET_SECTOR = the log's sector
 ;; Uses: A, X, Y, COUNT
@@ -2893,7 +2896,8 @@ WRITE_TRACK_TEST_SECTOR:
     jmp WRITE_TRACK_TEST_SECTOR
 
 ;; Diagnose Result ($24): runs the speed test the last Diagnose command named, and sends BUFFER, with the test's count
-;; in its first two bytes and the firmware's revision in its last three.
+;; in its first two bytes and, after DISK_SPEED, the firmware's revision in its last three. SPIN_UP_TIME reads an ID
+;; field over those.
 ;; See: <DISK_SPEED>, <SPIN_UP_TIME>
 COMMAND_DIAGNOSE_RESULT:
     jsr KEEP_RUNNING
@@ -3006,7 +3010,7 @@ SPIN_UP_TIME_LAST_TICK:
     jmp DIAGNOSE_GOOD
 
 ;; Waits for sector 1's data to come round.
-;; Out: carry = set if it didn't in 235 ms
+;; Out: carry = set if it didn't in 236 ms
 ;; Uses: A, X
 WAIT_FOR_SECTOR1:
     lda #1
@@ -3087,8 +3091,8 @@ COMMAND_HIGH:
     .res $FFF8-*, $AA
 .endif
 
-;; The firmware's revision, as Diagnose Result sends it, three bytes: its letter and the NMI vector's two, which the
-;; 6507 doesn't have. Revisions H and J start a byte early, at a byte of the filling.
+;; The firmware's revision, as Diagnose Result sends it after DISK_SPEED, three bytes: its letter and the NMI vector's
+;; two, which the 6507 doesn't have. Revisions H and J start a byte early, at a byte of the filling.
 REVISION:
 .if VERSION < VERSION_K
     .byte $AA

@@ -60,7 +60,7 @@ public sealed class Atari1050 : AtariDiskDrive
     // in and out.
     private const int WarmUpCycles = 2 * ClockHertz;
 
-    // How long the diskette enable switch is open while one disk is changed for another, so the firmware sees it.
+    // How long the diskette enable switch is open, at least, between one disk and the next, so the firmware sees it.
     private const int DoorOpenCycles = ClockHertz / 2;
 
     private readonly byte[] _rom;
@@ -69,6 +69,7 @@ public sealed class Atari1050 : AtariDiskDrive
     private readonly AtariBus? _bus;
     private Atari1050Disk? _disk;
     private int _doorOpen;
+    private int _emptyFor;
     private bool _motor;
     private bool _doubleDensity;
     private int _phases;
@@ -191,6 +192,16 @@ public sealed class Atari1050 : AtariDiskDrive
     /// </summary>
     public void StepCycle()
     {
+        if (_disk is null)
+        {
+            if (_emptyFor < DoorOpenCycles) { _emptyFor++; }
+        }
+        else if (!_busy)
+        {
+            // The sensor follows the disk's protection between commands; a command keeps what it started with.
+            _disk.FollowProtection();
+        }
+
         if (_doorOpen != 0 && --_doorOpen == 0) { Fdc.Insert(0, _disk?.Floppy); }
         UpdateInputs();
         if (InstructionStarting is { } trace && Processor.IsInstructionBoundary) { trace(); }
@@ -258,12 +269,13 @@ public sealed class Atari1050 : AtariDiskDrive
     /// <inheritdoc/>
     private protected override void Changed()
     {
-        bool swapped = _disk is not null && Disk is not null;
+        if (_disk is not null) { _emptyFor = 0; }
         _disk = Disk is { } image ? new(image) : null;
 
-        // Changing one disk for another opens the door between them; the firmware looks at the new one when it closes.
-        _doorOpen = swapped ? DoorOpenCycles : 0;
-        Fdc.Insert(0, swapped ? null : _disk?.Floppy);
+        // Changing one disk for another opens the door between them, even when the host takes no time over it; the
+        // firmware looks at the new one when it closes.
+        _doorOpen = _disk is null ? 0 : DoorOpenCycles - _emptyFor;
+        Fdc.Insert(0, _doorOpen == 0 ? _disk?.Floppy : null);
     }
 
     // One phase at a time holds the head: phase 1 (PB5) on track 0, then phase 2 half a track in, phase 3 on track 1,

@@ -76,10 +76,10 @@ public sealed class SwimTests
         Swim swim = Ism();
         swim.Write(Ones, 0x92, now: 0);
         swim.Read(Zeroes + Reading, now: 0).Should().Be(0xD2);
-        swim.Read(Ones + Reading, now: 0).Should().Be(0xDC, "room to write two bytes, the motor on, both inputs high");
+        swim.Read(Ones + Reading, now: 0).Should().Be(0xDE, "room to write two bytes, the motor on, both inputs high, and a CRC of ones");
         swim.Write(Zeroes, 0x12, now: 0);
         swim.Read(Zeroes + Reading, now: 0).Should().Be(0xC0);
-        swim.Read(Ones + Reading, now: 0).Should().Be(0x1C, "nothing to read");
+        swim.Read(Ones + Reading, now: 0).Should().Be(0x1E, "nothing to read");
         swim.Write(Setup, 0x22, now: 0);
         swim.Read(Setup + Reading, now: 0).Should().Be(0x22);
     }

@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
+using Retrocore.Media;
 
 namespace Retrocore.Tests;
 
@@ -20,7 +21,7 @@ public sealed class Apple2SuperDriveTests
     private const ushort Buffer = 0x3000;
 
     // The card's self-test is about a quarter of a second, and its search for drives and bus devices follows.
-    private const int StartLimit = 5_000_000;
+    private const int StartLimit = 20_000_000;
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
     private static readonly Lazy<Apple2Roms> s_roms = new(() => SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
     private static readonly Lazy<byte[]> s_firmware = new(Assemble);
@@ -46,15 +47,15 @@ public sealed class Apple2SuperDriveTests
     }
 
     /// <summary>
-    ///  A STATUS of unit 0 goes from the host through Apple's firmware to the card's processor and back: no units, as no
-    ///  drives are connected, and the controller's name.
+    ///  A STATUS of unit 0 goes from the host through Apple's firmware to the card's processor and back: its two
+    ///  drives, and the controller's name.
     /// </summary>
     [TestMethod]
     public void AnswersStatusThroughApplesFirmware()
     {
         Apple2Machine machine = Machine();
         SmartPort(machine, command: 0, [3, 0, Buffer & 0xFF, Buffer >> 8, 0]).Accumulator.Should().Be(0);
-        machine.Bus.Peek(Buffer).Should().Be(0, "no units");
+        machine.Bus.Peek(Buffer).Should().Be(2, "both drives are found");
 
         ProcessorRegisters name = SmartPort(machine, command: 0, [3, 0, Buffer & 0xFF, Buffer >> 8, 1]);
         name.Accumulator.Should().Be(0);
@@ -62,8 +63,44 @@ public sealed class Apple2SuperDriveTests
         new string([.. Enumerable.Range(1, 30).Select(i => (char)(machine.Bus.Peek((ushort)(Buffer + i)) & 0x7F))])
             .Should().Be("APPLE UNIVERSAL 3.5 CONTROLLER");
 
-        SmartPort(machine, command: 1, [3, 1, Buffer & 0xFF, Buffer >> 8, 0, 0, 0]).Accumulator
-            .Should().Be(0x11, "there is no unit 1");
+        Block(machine, command: 1, block: 0).Should().Be(0x2F, "drive 1 is empty");
+        SmartPort(machine, command: 1, [3, 3, Buffer & 0xFF, Buffer >> 8, 0, 0, 0]).Accumulator
+            .Should().Be(0x11, "there is no unit 3");
+    }
+
+    /// <summary>
+    ///  Apple's firmware finds each kind of disk, answers its size, reads blocks from its start, middle and end, and
+    ///  writes one that goes in the disk.
+    /// </summary>
+    /// <param name="format">The kind of disk.</param>
+    [TestMethod]
+    [DataRow(Disk35Format.Gcr400)]
+    [DataRow(Disk35Format.Gcr800)]
+    [DataRow(Disk35Format.Mfm720)]
+    [DataRow(Disk35Format.Mfm1440)]
+    public void ReadsAndWritesEachKindOfDisk(Disk35Format format)
+    {
+        Apple2Machine machine = Machine();
+        Disk35Disk disk = Patterned(format);
+        Card(machine).GetDrive(drive: 1).Insert(disk);
+        SmartPort(machine, command: 0, [3, 1, Buffer & 0xFF, Buffer >> 8, 0]).Accumulator.Should().Be(0);
+        int size = machine.Bus.Peek(Buffer + 1) | (machine.Bus.Peek(Buffer + 2) << 8);
+        size.Should().Be(Disk35Disk.BlocksOf(format));
+
+        byte[] expected = new byte[512];
+        foreach (int block in (int[])[0, 1, (size / 2) + 3, size - 1])
+        {
+            Block(machine, command: 1, block).Should().Be(0, $"block {block} is read");
+            disk.ReadBlock((uint)block, expected);
+            Memory(machine).Should().Equal(expected, $"block {block}");
+        }
+
+        byte[] written = [.. Enumerable.Range(0, 512).Select(i => (byte)(i * 7))];
+        Poke(machine, Buffer, written);
+        Block(machine, command: 2, size - 5).Should().Be(0);
+        Card(machine).GetDrive(drive: 1).Disk.Should().BeSameAs(disk);
+        disk.ReadBlock((uint)(size - 5), expected);
+        expected.Should().Equal(written);
     }
 
     /// <summary>
@@ -205,6 +242,21 @@ public sealed class Apple2SuperDriveTests
         throw new InvalidOperationException(
             $"The call did not return; the host is at ${machine.Processor.Registers.ProgramCounter:X4} and the card at "
                 + $"${Card(machine).Processor.Registers.ProgramCounter:X4}.");
+    }
+
+    // Reads or writes a block of unit 1 at Buffer, and returns the error.
+    private static byte Block(Apple2Machine machine, byte command, int block) =>
+        SmartPort(machine, command, [3, 1, Buffer & 0xFF, Buffer >> 8, block & 0xFF, block >> 8, 0]).Accumulator;
+
+    private static byte[] Memory(Apple2Machine machine) =>
+        [.. Enumerable.Range(0, 512).Select(i => machine.Bus.Peek((ushort)(Buffer + i)))];
+
+    // A disk whose blocks all differ.
+    private static Disk35Disk Patterned(Disk35Format format)
+    {
+        byte[] image = new byte[Disk35Disk.BlocksOf(format) * 512];
+        for (int i = 0; i < image.Length; i++) { image[i] = (byte)((i * 31) ^ (i >> 9) ^ (i >> 13)); }
+        return Disk35Disk.Load(image);
     }
 
     private static void Poke(Apple2Machine machine, ushort address, byte[] bytes)

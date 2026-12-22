@@ -678,7 +678,8 @@ CLOSE_MEMSAV:
 ;; Shows a message, up to its end of line, on the screen: through DUP.SYS's own routine while it is in memory, so that
 ;; BREAK goes back to the menu, and otherwise straight through CIO.
 ;; In: A = its address's low byte, X = the high byte
-;; Uses: Y
+;; Out: X = 0, Y = the status
+;; Uses: A
 PRINT_TEXT:
     sta ICBAL
     stx ICBAH

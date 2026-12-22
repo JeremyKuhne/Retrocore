@@ -25,7 +25,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class Apple2gsDebugTarget
-    : MachineDebugTarget<W65C816Stepper<Apple2gsDebugTarget.Core>>, IRecordingTarget
+    : MachineDebugTarget<W65C816Stepper<Apple2gsDebugTarget.Core>>, IRecordingTarget, IDebugCallNotes
 {
     private const int TextRowCount = 24;
 
@@ -159,7 +159,8 @@ internal sealed partial class Apple2gsDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   <c>JSR</c> and <c>JSL</c>; an indexed indirect <c>JSR</c>'s target is not worked out.
+    ///   <c>JSR</c> and <c>JSL</c>; an indexed indirect <c>JSR</c>'s target is not worked out. A GS/OS call's number
+    ///   and parameter block address count in its length, as it returns past them.
     ///  </para>
     /// </remarks>
     public override (uint Target, int Length)? CallAt(uint address)
@@ -168,7 +169,7 @@ internal sealed partial class Apple2gsDebugTarget
         return Peek(address) switch
         {
             0x20 => (bank | Word(1), 3),
-            0x22 => (((uint)Byte(3) << 16) | Word(1), 4),
+            JslOpcode => (LongOperand(address), 4 + CallParameters(address).Sum()),
             0xFC => (0, 3),
             _ => null
         };

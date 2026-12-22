@@ -35,9 +35,11 @@ internal static class MacRoms
                 LoadOrSkip("mac512ke/342-0341-c.u6d", "mac512ke/342-0342-b.u8d"),
             "mac512k" => LoadOrSkip("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d"),
             "macplus" => LoadOrSkip("macplus/342-0341-c.u6d", "macplus/342-0342-b.u8d"),
+            "macse" => LoadFileOrSkip("macse/macse.rom"),
             _ => throw new ArgumentOutOfRangeException(nameof(model), model.Id, message: null)
         },
-        ramSize);
+        ramSize,
+        model.IsSE ? LoadTransceiverOrSkip() : default);
 
     /// <summary>
     ///  Loads a System disk's raw image (the plans repository's <c>RetroCore/assets/mac-disks</c>) from
@@ -55,6 +57,20 @@ internal static class MacRoms
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_MAC_DISKS to a folder with {name}."); }
         byte[] data = File.ReadAllBytes(path);
         return DiskCopyImage.Create("", data, [], data.Length == DoubleSided ? (byte)0x22 : (byte)0x02);
+    }
+
+    /// <summary>
+    ///  Loads the firmware of the Macintosh SE's Apple Desktop Bus transceiver, or ends the test inconclusive without
+    ///  it.
+    /// </summary>
+    /// <returns>The 1K of firmware.</returns>
+    public static byte[] LoadTransceiverOrSkip() => LoadFileOrSkip("macse/342s0440-b.bin");
+
+    private static byte[] LoadFileOrSkip(string name)
+    {
+        string path = Path.Join(Directory, name);
+        if (!File.Exists(path)) { Assert.Inconclusive("Set RETROCORE_MAC_ROMS to a folder with MAME's macse set."); }
+        return File.ReadAllBytes(path);
     }
 
     // Interleaves the two chips, which hold the high and the low bytes.

@@ -238,7 +238,7 @@ What is missing in shared code, beyond the chips:
 - **The gaps the 68000 plan lists** ([M68000-Lisa.md](M68000-Lisa.md#the-68000)), which matter more here: the `RESET`
   instruction's signal (TOS resets its peripherals with it), when the interrupt lines are sampled (which decides a
   raster effect's position), and the E clock that the 6850s and autovectors wait for. For the last, `StBus` can end
-  those cycles in time with E, as `ClassicMacBus` does, once E's phase is settled in phase 0.
+  those cycles in time with E, as `MacBus` does, once E's phase is settled in phase 0.
 - **FAT volumes.**
 
 ## Evidence

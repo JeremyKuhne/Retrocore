@@ -394,10 +394,25 @@ internal sealed partial class AtariDebugTarget
             SetBasic(result.Symbols);
         }
 
-        // DOS runs from RAM, so its source applies only while memory holds the bytes it assembles to.
+        // DOS runs from RAM, so its source applies only while memory holds the bytes it assembles to. Its menu comes and
+        // goes, so it is a module of its own.
         if (File.Exists(Path.Join(sdk, "Dos2.asm")))
         {
-            debug.Add(new SourceMapModule(AtariSdkModules.AssembleDos(sdk), AtariMemoryArea.Ram));
+            Assembler.AssemblyResult dos = AtariSdkModules.AssembleDos(sdk);
+            SourceMapModule whole = new(dos, AtariMemoryArea.Ram);
+            debug.Add(new RangeModule(
+                whole,
+                dos,
+                AtariMemoryArea.Ram,
+                AtariSdkModules.DosOrigin,
+                AtariSdkModules.DosMenuOrigin));
+
+            debug.Add(new RangeModule(
+                whole,
+                dos,
+                AtariMemoryArea.Ram,
+                AtariSdkModules.DosMenuOrigin,
+                AtariSdkModules.DosOrigin + AtariSdkModules.DosSize));
         }
 
         AddDriveFirmware(debug, sdk);

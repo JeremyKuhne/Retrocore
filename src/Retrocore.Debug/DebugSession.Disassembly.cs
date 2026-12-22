@@ -103,6 +103,8 @@ internal sealed partial class DebugSession
         uint pcMask = uint.MaxValue >> (32 - set.PcWrapBits);
         uint end = (start | pcMask) + 1;
         uint? stoppedPc = !IsRunning && cpu.IsInstructionBoundary ? cpu.ProgramCounter : null;
+        IDebugCallNotes? calls = cpu as IDebugCallNotes;
+        BankedDecodeState state = default;
         List<JsonNode?> instructions = [];
 
         // Without mode and known instruction starts there is no reliable way to walk backward from this address.
@@ -113,8 +115,8 @@ internal sealed partial class DebugSession
 
         for (uint at = start; at < end && instructions.Count < count;)
         {
-            IsaDecodeState state = at == stoppedPc ? ReadDecodeState(cpu) : default;
-            if (!TryDecodeBanked(cpu, set, at, pcMask, state, out DisassembledInstruction instruction))
+            if (at == stoppedPc) { state.Start(ReadDecodeState(cpu)); }
+            if (!TryDecodeBanked(cpu, set, at, pcMask, state.Widths, out DisassembledInstruction instruction))
             {
                 if (skip <= 0)
                 {
@@ -124,22 +126,47 @@ internal sealed partial class DebugSession
                 break;
             }
 
-            if (skip > 0)
+            if (Shows())
             {
-                skip--;
-            }
-            else
-            {
+                string? note = calls?.CallNote(at, state.Index, stopped: at == stoppedPc);
                 string bytes = string.Join(" ", Enumerable.Range(0, instruction.Size).Select(i => $"{instruction.GetByte(i):X2}"));
-                instructions.Add(DisassemblyRow(sourceMemory, bank: null, at, instruction.ToString(), bytes, symbols, bankedProgram: true));
+                AddRow(at, note is null ? instruction.ToString() : $"{instruction} ; {note}", bytes);
             }
+
+            IReadOnlyList<int> parameters = calls?.CallParameters(at) ?? [];
+            state.Pass(instruction);
 
             // Operand fetch can wrap, but the ordered listing of instruction starts ends at the bank seam.
             at += (uint)instruction.Size;
+            foreach (int size in parameters)
+            {
+                if (at < end && Shows()) { AddParameter(at, size); }
+                at += (uint)size;
+            }
         }
 
         while (instructions.Count < count) { instructions.Add(UnavailableInstruction()); }
         return new JsonObject { ["instructions"] = instructions.ToJsonArray() };
+
+        // Whether the next row is one to show, rather than one to skip or past the last.
+        bool Shows() => skip-- <= 0 && instructions.Count < count;
+
+        void AddRow(uint at, string text, string bytes) =>
+            instructions.Add(DisassemblyRow(sourceMemory, bank: null, at, text, bytes, symbols, bankedProgram: true));
+
+        void AddParameter(uint at, int size)
+        {
+            byte[] bytes = new byte[size];
+            for (int index = 0; index < size; index++)
+            {
+                bytes[index] = cpu.Peek((at & ~pcMask) | ((at + (uint)index) & pcMask));
+            }
+
+            AddRow(
+                at,
+                $"{(size == 2 ? ".word" : ".dword")} ${Convert.ToHexString([.. bytes.Reverse()])}",
+                string.Join(" ", bytes.Select(value => $"{value:X2}")));
+        }
     }
 
     private static IsaDecodeState ReadDecodeState(IDebugProcessor cpu)

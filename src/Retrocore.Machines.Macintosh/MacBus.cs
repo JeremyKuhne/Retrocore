@@ -12,9 +12,9 @@ using Retrocore.Machines.Chips.Scsi;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The logic board of the Macintosh 128K, 512K, 512K enhanced and Plus: main memory, the ROM, the VIA, the serial controller, the
-///  disk controller and the clock on the 68000's bus, with the Plus's SCSI controller, and the waits the board's PALs
-///  give each.
+///  The logic board of the Macintosh 128K, 512K, 512K enhanced, Plus and SE: main memory, the ROM, the VIA, the serial
+///  controller, the disk controller and the clock on the 68000's bus, with the Plus's and the SE's SCSI controller, and
+///  the waits the board's PALs or gate array give each.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -49,6 +49,26 @@ namespace Retrocore.Machines.Macintosh;
 ///   256 KB each, which repeat through the rest [6].
 ///  </para>
 ///  <para>
+///   The Macintosh SE has a gate array in place of the PALs [8]. It decodes A20-A23: main memory from <c>$000000</c>,
+///   the ROM from <c>$400000</c>, the SCSI controller from <c>$580000</c>, the serial controller's reads from
+///   <c>$900000</c> and writes from <c>$B00000</c>, the disk controller from <c>$D00000</c> and the VIA from
+///   <c>$E80000</c>. From reset the ROM is from <c>$000000</c> too, for reads, and memory from <c>$600000</c>, 1 or 2
+///   MB from its start but 2.5 or 4 from its third megabyte, until the first access from <c>$400000</c> to
+///   <c>$5FFFFF</c>, which already sees the map without the overlay. Its times are in periods of the 15.6672 MHz clock,
+///   two to one of the 68000's: DTACK comes every four, so the 68000 never waits in the ROM; for memory every eight,
+///   but for the slots of the screen, which reads two words in one, and the sound; and for the serial controller eight
+///   later than others, and not within 36 of the end of its last access. A DMA access of the SCSI controller has no
+///   DTACK until its DRQ is asserted, and if that doesn't come in 265 ms, the cycle ends in a bus error. The disks here
+///   answer at once, so an access that finds DRQ off takes the 265 ms and the error without looking again.
+///  </para>
+///  <para>
+///   Its VIA has the Apple Desktop Bus where the other boards' has the mouse: the transceiver's state on PB4 and PB5
+///   and its interrupt on PB3 (<see cref="AdbTransceiver"/>). PB6 is an output that, while low, lets the SCSI
+///   controller's interrupt request level 1 too, and PA4 low gives the internal drive's enable to the upper one of two
+///   [8]. The IWM runs at 15.6672 MHz, twice its rate on the others [3, figure 9-6]. PA3 low, by [8], or
+///   high, by [3, chapter 4], clocks the modem port from its connector's new input; nothing is connected to that here.
+///  </para>
+///  <para>
 ///   The serial controller and the VIA are on the high half of the bus, the disk controller on the low half [1]. The
 ///   serial controller's read strobe is the decode of <c>$800000</c>-<c>$9FFFFF</c> and its write strobe is LDS [2], so
 ///   a word access in its read half gives it both, which resets it [4]. The board's clock changes phase on such an
@@ -67,14 +87,15 @@ namespace Retrocore.Machines.Macintosh;
 ///   <c>docs/macintosh/pals/sim</c>); [3] <em>Guide to the Macintosh Family Hardware</em>, second edition (Apple,
 ///   1990), chapter 3; [4] <em>Z8030/Z8530 SCC Technical Manual</em> (Zilog, 1986), the pin descriptions; [5]
 ///   <em>M68000 Microprocessors User's Manual</em>, revision 8 (Motorola, 1993), appendix B; [6] schematic 050-0159-A
-///   (Apple); [7] Macintosh Technical Note 37 (Apple, June 1986); and <em>Inside Macintosh</em>, "The Macintosh
-///   Hardware", second draft (Apple, February 1985), for the VIA's lines.
+///   (Apple); [7] Macintosh Technical Note 37 (Apple, June 1986); [8] <em>Freeport Prototype Developer Manual</em>
+///   (Apple, July 1986 and after), the logic board's description and address decodes, and [3], chapters 4 and 9 too;
+///   and <em>Inside Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985), for the VIA's lines.
 ///  </para>
 /// </remarks>
-public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
+public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 {
     /// <summary>
-    ///  The most hard disks on the Macintosh Plus's SCSI port, which has the last of the bus's eight IDs itself.
+    ///  The most hard disks on the SCSI port, whose Macintosh has the last of the bus's eight IDs itself.
     /// </summary>
     public const int MostHardDisks = 7;
 
@@ -106,6 +127,13 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const int HalfMegabyte = 0x8_0000;
     private const ushort Undriven = 0xFFFF;
 
+    // The Macintosh SE's, in the 68000's clocks, with its addresses in blocks of 1 MB.
+    private const int SeSlotClocks = 2;
+    private const int SeSccDelay = 4;
+    private const ulong SeSccRecovery = 18;
+    private const ulong BusErrorClocks = MacintoshMachine.ClocksPerSecond * 265 / 1000;
+    private const int MegabyteShift = 20;
+
     // The VIA's port A.
     private const byte VolumeMask = 0x07;
     private const byte AlternateSoundOff = 0x08;
@@ -123,10 +151,17 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const byte HorizontalBlank = 0x40;
     private const byte SoundOff = 0x80;
 
+    // The same pins on the Macintosh SE.
+    private const byte LowerDrive = 0x10;
+    private const byte AdbInterruptOff = 0x08;
+    private const int AdbStateShift = 4;
+    private const byte ScsiInterruptOff = 0x40;
+
     private readonly byte[] _ram;
     private readonly int _ramMask;
     private readonly byte[] _rom;
     private readonly bool _isPlus;
+    private readonly bool _isSE;
     private readonly List<MacHardDisk> _hardDisks = [];
     private readonly CycleClock _viaClock = new();
     private ulong _clock;
@@ -139,6 +174,8 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private bool _soundOn;
     private bool _clockLine;
     private bool _clockOutput = true;
+    private bool _scsiInterrupts;
+    private ulong _sccFree;
 
     /// <summary>
     ///  Creates the board at power-up, its memory 0.
@@ -146,9 +183,18 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <param name="model">The model.</param>
     /// <param name="rom">Its ROM, high byte first, copied.</param>
     /// <param name="ramSize">The size of main memory, in bytes, or null for the model's own.</param>
-    /// <exception cref="ArgumentException"><paramref name="rom"/> is not the model's size.</exception>
+    /// <param name="transceiver">
+    ///  The firmware of the Macintosh SE's Apple Desktop Bus transceiver, 1K, copied; empty for the others.
+    /// </param>
+    /// <exception cref="ArgumentException">
+    ///  <paramref name="rom"/> is not the model's size, or <paramref name="transceiver"/> is not its firmware.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">The model doesn't take <paramref name="ramSize"/>.</exception>
-    public ClassicMacBus(MacModel model, ReadOnlySpan<byte> rom, int? ramSize = null)
+    public MacBus(
+        MacModel model,
+        ReadOnlySpan<byte> rom,
+        int? ramSize = null,
+        ReadOnlySpan<byte> transceiver = default)
     {
         ArgumentNullException.ThrowIfNull(model);
         if (rom.Length != model.RomSize)
@@ -164,6 +210,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         _isPlus = model.HasScsi;
+        _isSE = model.IsSE;
         _rom = rom.ToArray();
         _ram = new byte[memory];
         _ramMask = (int)BitOperations.RoundUpToPowerOf2((uint)memory) - 2;
@@ -175,16 +222,28 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
             SetHardDiskCount(1);
         }
 
-        Video = new MacVideo(_ram);
+        Video = new MacVideo(_ram, _isSE);
         Via = new Via6522(_viaClock);
-        Keyboard = new MacKeyboard(Via, model.HasBuiltInKeypad);
-        Drives = new MacDrives(Iwm, () => _clock, model.HasDoubleSidedDrives);
+        if (_isSE)
+        {
+            Adb = new(Via, transceiver);
+            Keyboard = new(Via, Adb.Keyboard);
+        }
+        else { Keyboard = new(Via, model.HasBuiltInKeypad); }
+
+        Mouse = new(Adb?.Mouse);
+        int iwmRate = (int)MacintoshMachine.ClocksPerSecond * (_isSE ? 2 : 1);
+        Drives = new(Iwm, () => IwmClock, ClockRate.FromHertz(iwmRate), model.HasDoubleSidedDrives, _isSE);
         const string Serial = "RS-422 serial port";
         ModemPort = new(Scc, channelB: false, "serialA", "Modem port", Serial, ModemInputsChanged);
         PrinterPort = new(Scc, channelB: true, "serialB", "Printer port", Serial, ModemInputsChanged);
         Scc.Transmitted = Transmit;
-        Via.CB1 = true;
-        Via.CB2 = true;
+        if (!_isSE)
+        {
+            Via.CB1 = true;
+            Via.CB2 = true;
+        }
+
         ModemInputsChanged();
         Reset();
     }
@@ -235,17 +294,18 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public MacDrives Drives { get; }
 
     /// <summary>
-    ///  Gets the real-time clock and its parameter memory: 20 bytes, or 256 on the 512K enhanced and the Plus.
+    ///  Gets the real-time clock and its parameter memory: 20 bytes on those with a 64K ROM, or 256.
     /// </summary>
     public MacRealTimeClock RealTimeClock { get; }
 
     /// <summary>
-    ///  Gets the Macintosh Plus's SCSI controller, whose interrupt and DMA request pins aren't connected, or null.
+    ///  Gets the SCSI controller of the Macintosh Plus, where its interrupt and DMA request pins aren't connected, or
+    ///  of the Macintosh SE, where they are; null on the others.
     /// </summary>
     public Ncr5380? Scsi { get; }
 
     /// <summary>
-    ///  Gets the bus of the Macintosh Plus's SCSI port, for its disks, or null.
+    ///  Gets the bus of the SCSI port, for its disks, or null on a Macintosh without one.
     /// </summary>
     public ScsiBus? ScsiBus { get; }
 
@@ -256,14 +316,20 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public IReadOnlyList<MacHardDisk> HardDisks => _hardDisks;
 
     /// <summary>
-    ///  Gets the keyboard, on the VIA's CB1 and CB2.
+    ///  Gets the Macintosh SE's Apple Desktop Bus transceiver, on the VIA's CB1 and CB2, or null.
+    /// </summary>
+    public AdbTransceiver? Adb { get; }
+
+    /// <summary>
+    ///  Gets the keyboard, on the VIA's CB1 and CB2, or on the Macintosh SE's Apple Desktop Bus.
     /// </summary>
     public MacKeyboard Keyboard { get; }
 
     /// <summary>
-    ///  Gets the mouse, on the serial controller's DCD inputs and the VIA's PB3-PB5.
+    ///  Gets the mouse, on the serial controller's DCD inputs and the VIA's PB3-PB5, or on the Macintosh SE's Apple
+    ///  Desktop Bus.
     /// </summary>
-    public MacMouse Mouse { get; } = new();
+    public MacMouse Mouse { get; }
 
     /// <summary>
     ///  Gets the sound output.
@@ -272,7 +338,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     /// <summary>
     ///  Gets whether the ROM is at <c>$000000</c> and main memory at <c>$600000</c>, as they are from reset until the
-    ///  VIA's PA4 is driven low.
+    ///  VIA's PA4 is driven low, or on the Macintosh SE until <c>$400000</c> to <c>$5FFFFF</c> is used.
     /// </summary>
     public bool IsOverlaid { get; private set; }
 
@@ -283,7 +349,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     /// <summary>
     ///  Gets the interrupt level the board requests: 4 for the interrupt switch, plus 2 for the serial controller or,
-    ///  without it, 1 for the VIA. All are autovectored.
+    ///  without it, 1 for the VIA or the Macintosh SE's SCSI controller. All are autovectored.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -292,7 +358,17 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  </para>
     /// </remarks>
     public int InterruptLevel =>
-        (InterruptSwitch ? 4 : 0) | (Scc.InterruptRequest ? 2 : Via.InterruptRequested ? 1 : 0);
+        (InterruptSwitch ? 4 : 0) | (Scc.InterruptRequest ? 2 : Via.InterruptRequested || ScsiInterrupts ? 1 : 0);
+
+    private ulong IwmClock => _isSE ? 2 * _clock : _clock;
+
+    private bool ScsiInterrupts => _scsiInterrupts && Scsi is { InterruptRequest: true };
+
+    /// <summary>
+    ///  Gets the clocks that the last bus cycle was held beyond what its response says: the time to the Macintosh
+    ///  SE's bus error. The 68000's count of clocks doesn't have them.
+    /// </summary>
+    internal ulong HeldClocks { get; private set; }
 
     /// <summary>
     ///  Gets the program counter the ROM's reset vector gives.
@@ -332,6 +408,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         LastOperation = BusOperation.None;
         LastStrobes = M68000DataStrobes.None;
+        HeldClocks = 0;
     }
 
     /// <summary>
@@ -358,8 +435,8 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
-    ///  Resets the VIA and the serial, disk and SCSI controllers, as the reset switch does. Memory, the video's
-    ///  timing, the clock, the keyboard and the mouse keep on.
+    ///  Resets the VIA, the serial, disk and SCSI controllers and the Apple Desktop Bus transceiver, as the reset
+    ///  switch does. Memory, the video's timing, the clock, the keyboard and the mouse keep on.
     /// </summary>
     public void Reset()
     {
@@ -367,6 +444,8 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Scc.Reset();
         Iwm.Reset();
         Scsi?.Reset();
+        Adb?.Reset();
+        if (_isSE) { IsOverlaid = true; }
         OutputsChanged();
     }
 
@@ -386,6 +465,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
             if (Via.OutputVersion != _outputVersion) { OutputsChanged(); }
         }
 
+        Adb?.RunTo(clock);
         Video.RunTo(clock);
         bool sync = Video.VerticalSync;
         if (sync != Via.CA1) { Via.CA1 = sync; }
@@ -429,12 +509,12 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         BusResponse response;
         value = Undriven;
-        MacMemoryArea area = Area(address);
+        MacMemoryArea area = AccessArea(address);
         switch (area)
         {
             case MacMemoryArea.Ram:
                 value = BinaryPrimitives.ReadUInt16BigEndian(_ram.AsSpan(RamIndex(address)));
-                response = BusResponse.AcknowledgedAfter(MacVideo.MemoryWait(_clock));
+                response = BusResponse.AcknowledgedAfter(Video.MemoryWait(_clock));
                 break;
             case MacMemoryArea.Rom:
                 value = BinaryPrimitives.ReadUInt16BigEndian(_rom.AsSpan(RomIndex(address)));
@@ -442,11 +522,11 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 break;
             case MacMemoryArea.Scc:
                 if ((address & A21) == 0) { value = ReadScc(address, access.Strobes); }
-                response = BusResponse.AcknowledgedAfter(SccWait);
+                response = SccResponse();
                 break;
             case MacMemoryArea.Iwm:
                 Drives.SetSpeed(Video.DiskSpeed.Speed);
-                value = (ushort)(0xFF00 | Iwm.Read(Register(address), _clock));
+                value = (ushort)(0xFF00 | Iwm.Read(Register(address), IwmClock));
                 response = BusResponse.AcknowledgedAfter(SlotWait);
                 break;
             case MacMemoryArea.Via:
@@ -457,6 +537,13 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 response = PeripheralResponse;
                 break;
             case MacMemoryArea.Scsi:
+                if (IsUnanswered(address))
+                {
+                    HeldClocks = BusErrorClocks;
+                    response = BusResponse.BusError;
+                    break;
+                }
+
                 if ((access.Strobes & M68000DataStrobes.Upper) != 0) { value = ReadScsi(address); }
                 response = BusResponse.AcknowledgedAfter(SlotWait);
                 break;
@@ -486,21 +573,38 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         // The 68000 puts a byte it writes on both halves of the bus.
         byte high = access.Strobes == M68000DataStrobes.Lower ? (byte)value : (byte)(value >> 8);
         byte low = access.Strobes == M68000DataStrobes.Upper ? (byte)(value >> 8) : (byte)value;
-        switch (Area(address))
+        MacMemoryArea area = AccessArea(address);
+        if (_isSE && area == MacMemoryArea.Rom && (address & AddressMask) >> MegabyteShift == 0)
+        {
+            // The overlay is for reads; a write goes nowhere, as memory is at $600000 then.
+            area = MacMemoryArea.None;
+        }
+
+        switch (area)
         {
             case MacMemoryArea.Ram:
                 int index = RamIndex(address);
                 if ((access.Strobes & M68000DataStrobes.Upper) != 0) { _ram[index] = high; }
                 if ((access.Strobes & M68000DataStrobes.Lower) != 0) { _ram[index + 1] = low; }
-                return BusResponse.AcknowledgedAfter(MacVideo.MemoryWait(_clock));
+                return BusResponse.AcknowledgedAfter(Video.MemoryWait(_clock));
             case MacMemoryArea.Scc:
-                if ((access.Strobes & M68000DataStrobes.Lower) != 0) { WriteScc(address, high); }
-                return BusResponse.AcknowledgedAfter(SccWait);
+                if ((access.Strobes & M68000DataStrobes.Lower) != 0 && (!_isSE || (address & A21) != 0))
+                {
+                    WriteScc(address, high);
+                }
+
+                return SccResponse();
             case MacMemoryArea.Iwm:
                 Drives.SetSpeed(Video.DiskSpeed.Speed);
-                Iwm.Write(Register(address), low, _clock);
+                Iwm.Write(Register(address), low, IwmClock);
                 return BusResponse.AcknowledgedAfter(SlotWait);
             case MacMemoryArea.Scsi:
+                if (IsUnanswered(address))
+                {
+                    HeldClocks = BusErrorClocks;
+                    return BusResponse.BusError;
+                }
+
                 if ((access.Strobes & M68000DataStrobes.Lower) != 0) { WriteScsi(address, high); }
                 return BusResponse.AcknowledgedAfter(SlotWait);
             case MacMemoryArea.Via:
@@ -522,6 +626,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <returns>The area.</returns>
     public MacMemoryArea Area(uint address)
     {
+        if (_isSE) { return SEArea(address); }
         switch ((address & AddressMask) >> 21)
         {
             case 0 or 1 when !IsOverlaid:
@@ -546,6 +651,36 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                     : (address & A19) == 0 ? MacMemoryArea.Phase : MacMemoryArea.None;
         }
     }
+
+    // The Macintosh SE's map, by A20-A23, where a block of 1 MB that isn't here is free.
+    private MacMemoryArea SEArea(uint address)
+    {
+        bool isUpperHalf = (address & A19) != 0;
+        return ((address & AddressMask) >> MegabyteShift) switch
+        {
+            0 when IsOverlaid => MacMemoryArea.Rom,
+            < 4 => IsOverlaid ? MacMemoryArea.None : MacMemoryArea.Ram,
+            4 => MacMemoryArea.Rom,
+            5 when isUpperHalf => MacMemoryArea.Scsi,
+            6 or 7 when IsOverlaid => MacMemoryArea.Ram,
+            9 or 11 => MacMemoryArea.Scc,
+            13 => MacMemoryArea.Iwm,
+            14 when isUpperHalf => MacMemoryArea.Via,
+            _ => MacMemoryArea.None
+        };
+    }
+
+    // The area of an access, which on the Macintosh SE can end the overlay.
+    private MacMemoryArea AccessArea(uint address)
+    {
+        if (_isSE && (address & AddressMask) >> 21 == 2) { IsOverlaid = false; }
+        return Area(address);
+    }
+
+    // Whether the Macintosh SE's gate array holds a DMA access of the SCSI controller until it gives a bus error. The
+    // disks here answer at once, so that DRQ is asserted now or will not be.
+    private bool IsUnanswered(uint address) =>
+        _isSE && (address & ScsiAcknowledge) != 0 && Scsi is { DmaRequest: false };
 
     /// <summary>
     ///  Reads the byte the 68000 would read at an address, without side effects.
@@ -596,7 +731,19 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private BusResponse PeripheralResponse => BusResponse.Peripheral.Delayed(PeripheralClocks - ShortestCycle);
 
     // The clocks to the end of the first slot a whole cycle fits before.
-    private int SlotWait => (int)((0u - (uint)_clock) & (MacVideo.SlotClocks - 1));
+    private int SlotWait => (int)((0u - (uint)_clock) & (uint)((_isSE ? SeSlotClocks : MacVideo.SlotClocks) - 1));
+
+    // Ends a cycle of the serial controller.
+    private BusResponse SccResponse()
+    {
+        if (!_isSE) { return BusResponse.AcknowledgedAfter(SccWait); }
+
+        ulong start = Math.Max(_clock + (ulong)SlotWait, _sccFree);
+        start += start & (SeSlotClocks - 1);
+        int wait = (int)(start - _clock) + SeSccDelay;
+        _sccFree = _clock + (ulong)wait + ShortestCycle + SeSccRecovery;
+        return BusResponse.AcknowledgedAfter(wait);
+    }
 
     // The clocks beyond four to the end of the first second slot at least five clocks on.
     private int SccWait
@@ -621,13 +768,15 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
     }
 
-    // What drives the VIA's port B: the clock's data, the mouse's lines and horizontal blanking.
+    // What drives the VIA's port B: the clock's data, the mouse's lines and horizontal blanking, or on the Macintosh SE
+    // the clock's data and the transceiver's interrupt.
     private byte PortB
     {
         get
         {
             byte low = 0;
             if (!_clockOutput) { low |= ClockData; }
+            if (Adb is not null) { return (byte)~(low | (Adb.InterruptRequested ? AdbInterruptOff : 0)); }
             if (Mouse.ButtonPressed) { low |= MouseButton; }
             if (!Mouse.X2) { low |= MouseX2; }
             if (!Mouse.Y2) { low |= MouseY2; }
@@ -651,8 +800,8 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         bool isModemHeld = ModemPort is not null && !ModemPort.FarEndReady;
         bool isPrinterHeld = PrinterPort is not null && !PrinterPort.FarEndReady;
-        Scc.SetModemInputs(channelB: false, carrierDetect: !Mouse.X1, clearToSend: isModemHeld);
-        Scc.SetModemInputs(channelB: true, carrierDetect: !Mouse.Y1, clearToSend: isPrinterHeld);
+        Scc.SetModemInputs(channelB: false, carrierDetect: !_isSE && !Mouse.X1, clearToSend: isModemHeld);
+        Scc.SetModemInputs(channelB: true, carrierDetect: !_isSE && !Mouse.Y1, clearToSend: isPrinterHeld);
     }
 
     // What drives the VIA's port A: on PA7 both channels' W/REQ outputs, either of which pulls it low.
@@ -663,8 +812,9 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // The registers of the VIA and the disk controller are on A9-A12.
     private static int Register(uint address) => (int)(address >> RegisterShift) & 0xF;
 
-    // The low half of the bus at an address with VPA: the phase bit, in step, on D0 while A19 is low.
-    private static byte LowByte(uint address) => (address & A19) == 0 ? (byte)0xFE : (byte)0xFF;
+    // The low half of the bus at an address with VPA: the phase bit, in step, on D0 while A19 is low. The Macintosh SE
+    // has no phase bit, and nothing drives the low half there.
+    private byte LowByte(uint address) => (address & A19) == 0 && !_isSE ? (byte)0xFE : (byte)0xFF;
 
     // With 2.5 MB, the last half a megabyte repeats through the second 2 MB.
     private int RamIndex(uint address)
@@ -722,7 +872,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private void OutputsChanged()
     {
         _outputVersion = Via.OutputVersion;
-        Keyboard.DataChanged(Via.CB2IsOutput && !Via.CB2Output, _nextVia);
+        if (!_isSE) { Keyboard.DataChanged(Via.CB2IsOutput && !Via.CB2Output, _nextVia); }
         _soundOn = (Via.PortB & SoundOff) == 0;
         byte a = Via.PortAOutput;
         byte b = Via.PortBOutput;
@@ -731,9 +881,18 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _outputs = outputs;
         _volume = a & VolumeMask;
         Drives.Select((a & DriveSelect) != 0);
-        IsOverlaid = (a & OverlayOn) != 0;
         Video.ShowsAlternateScreen = (a & AlternateScreenOff) == 0;
-        Video.ReadsAlternateSound = (a & AlternateSoundOff) == 0;
+        if (Adb is not null)
+        {
+            Drives.SelectUpper((a & LowerDrive) == 0);
+            Adb.State = (b >> AdbStateShift) & AdbTransceiver.IdleState;
+            _scsiInterrupts = (b & ScsiInterruptOff) == 0;
+        }
+        else
+        {
+            IsOverlaid = (a & OverlayOn) != 0;
+            Video.ReadsAlternateSound = (a & AlternateSoundOff) == 0;
+        }
 
         RealTimeClock.Enabled = (b & ClockDisable) == 0;
         if (!RealTimeClock.Enabled) { _clockOutput = true; }

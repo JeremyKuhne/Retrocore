@@ -75,11 +75,14 @@ and sets its button with `pressed`.
   The Registers scope has the bank, direct page and emulation registers, and the Disassembly view decodes from the
   program counter with the register widths in force there ([Breakpoints.md](Breakpoints.md#the-disassembly-view)).
 - The call stack follows `JSR` and `JSL` and interrupts. A step over a block move finishes it.
+- The Disassembly view names the Toolbox's and GS/OS's calls, and a function breakpoint such as `tool NewWindow` or
+  `gsos Open` stops at one, or with a log message traces them
+  ([Breakpoints.md](Breakpoints.md#toolbox-and-gsos-call-breakpoints)). Stepping over an inline GS/OS call goes past
+  its parameters.
 - The disk port's drives are `disk35d1`, `disk35d2`, `disk525d1` and `disk525d2`, and the ports `serial1` (the printer)
   and `serial2` (the modem) ([Devices.md](Devices.md)). A 3.5-inch disk that the machine ejects is kept for you to save.
 
 ## What is not there yet
 
-- Names for the Toolbox's and GS/OS's calls, a source of the ROMs, projects that target the Apple IIgs, and debugging
-  its Applesoft programs line by line.
+- A source of the ROMs, projects that target the Apple IIgs, and debugging its Applesoft programs line by line.
 - Cards other than the Retrocore Block Controller, from the launch or from **Add Card**.

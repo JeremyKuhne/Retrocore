@@ -57,7 +57,7 @@ public class VideoSourceFrameTests
         [typeof(KayproVideo)] = () => new KayproVideo(new byte[0x1000]),
         [typeof(LisaVideo)] = () => new LisaBus(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState).Video,
         [typeof(MacVideo)] = () =>
-            new ClassicMacBus(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]).Video,
+            new MacBus(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]).Video,
         [typeof(Trs80Model2Video)] = () => new Trs80Model2Video(new byte[0x1000]),
         [typeof(Trs80Model3Video)] = () => new Trs80Model3Video(new byte[0x1000], model4: false),
         [typeof(Trs80Video)] = () => new Trs80Video(new byte[0x1000], lowercase: false),

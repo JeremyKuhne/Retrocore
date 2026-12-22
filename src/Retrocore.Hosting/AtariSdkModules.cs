@@ -91,9 +91,15 @@ internal static class AtariSdkModules
     internal const int DosOrigin = 0x0700;
 
     /// <summary>
-    ///  The bytes of DOS 2.0S's source: the boot sectors up to where DOS.SYS takes over, and DOS.SYS.
+    ///  Where DOS 2.0S's menu, DUP.SYS, starts: past DOS.SYS and the buffers.
     /// </summary>
-    internal const int DosSize = 0x13D6;
+    internal const int DosMenuOrigin = 0x1F0C;
+
+    /// <summary>
+    ///  The bytes of DOS 2.0S's source: the boot sectors up to where DOS.SYS takes over, DOS.SYS, the buffers after it,
+    ///  and DUP.SYS.
+    /// </summary>
+    internal const int DosSize = 0x2C06;
 
     private const int OsSize = 0x2000;
     private const int FloatingPointSize = 0x0800;
@@ -224,7 +230,7 @@ internal static class AtariSdkModules
         Assemble(Path.Join(directory, "Atari1050.asm"), Drive1050Origin, Machines.Atari.Atari1050.RomSize, revision - 'A' + 1);
 
     /// <summary>
-    ///  Assembles DOS 2.0S as it is in memory.
+    ///  Assembles DOS 2.0S as it is in memory with its menu, and with zeros in its buffers.
     /// </summary>
     /// <param name="directory">The Atari's sources.</param>
     /// <returns>The assembly, its one section <see cref="DosSize"/> bytes from <see cref="DosOrigin"/>.</returns>

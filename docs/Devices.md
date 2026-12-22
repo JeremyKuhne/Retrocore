@@ -441,9 +441,9 @@ drive, as an eject does) and answers `undone`. A drive the machine ejects disks 
 Lisa's or the Macintosh's floppy drive, lists the changed ones it ejected as `ejected`, each kept until a `save`, `insertAgain` or
 `discard` names it with `ejected` (a discard is kept for `undo` too); a save of one works as a save of the disk in
 the drive does.
-`differences` answers what the disk changed against its image as the file is now, as `{ unit, count, summary }` in
-the image's unit (`sector` for a `.dsk`, JV1 or JVC, with the tracks they are on; `block` for a block image or 2MG),
-or null for WOZ, DMK and JV3.
+`differences` answers what the disk changed against its image, as `{ unit, count, summary }` in the image's unit
+(`sector` for a `.dsk`, JV1 or JVC, with the tracks they are on; `block` for a block image or 2MG), or null for WOZ,
+DMK and JV3, and for an image changed since the disk matched it, whose changes cannot be told from the disk's.
 
 A launch's `recoveryId` (letters, digits, `-` and `_`) names the machine's recovery journal, in local data under
 `Recovery\<recoveryId>\`: every 30 seconds, and as the machine stops or another launch replaces it, each changed disk
@@ -742,8 +742,9 @@ machine file with no language server, or a launch's relative one with no folder,
 a recording where the dialog would. **Revert to Image** in the drive's menu, and in the prompt for an image changed on
 disk, reads the image again without asking, and a notification offers **Undo**, saying how many sectors or blocks were
 dropped; ejecting a changed disk, inserting over it or undoing over it asks **Save**, **Save As...** or **Discard**,
-saying what the machine changed, and a discard offers **Undo**. A changed disk's tooltip says what changed once the
-pointer is on it. A disk the machine ejected with changes stays under its drive as an **Ejected** row, with **Save**,
+saying what the machine changed, and a discard offers **Undo**. For an image changed on disk, neither gives a count. A
+changed disk's tooltip says what changed once the pointer is on it. A disk the machine ejected with changes stays
+under its drive as an **Ejected** row, with **Save**,
 **Insert Again** and **Discard**, until it is saved or let go. A session that ends with disks not saved says which, and
 that they are kept for the launch configuration's next launch, which puts them back in their drives still changed; its
 notice offers **Save All**, **Review** (the machine while off, whose drives show them as kept from the last run, to save

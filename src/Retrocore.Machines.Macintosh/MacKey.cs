@@ -7,7 +7,9 @@ namespace Retrocore.Machines.Macintosh;
 /// <summary>
 ///  A key of the U.S. keyboard or, with <see cref="MacKeyboard.KeypadKey"/> set, of the numeric keypad, by the byte it
 ///  sends as it goes down, from figure 9 of <em>Inside Macintosh</em>'s "The Macintosh Hardware" (February 1985 draft).
-///  The four keys that only the Plus's keypad has are from figure 7-6 of the <em>Guide to the Macintosh Family Hardware</em>.
+///  The built-in keypad's <c>+</c>, <c>*</c>, <c>/</c> and <c>=</c> are from figure 7-6 of the <em>Guide to the
+///  Macintosh Family Hardware</em>. The two that only the Macintosh SE's keyboard has are its codes, from figure 8-9,
+///  put as such bytes: shifted left, with the low bit set.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -405,5 +407,15 @@ public enum MacKey
     /// <summary>
     ///  The / of the Plus's keypad.
     /// </summary>
-    KeypadDivide = MacKeyboard.ShiftedKey | KeypadUp
+    KeypadDivide = MacKeyboard.ShiftedKey | KeypadUp,
+
+    /// <summary>
+    ///  Control, on the Macintosh SE's keyboard.
+    /// </summary>
+    Control = MacKeyboard.AdbKey | 0x6D,
+
+    /// <summary>
+    ///  Escape, on the Macintosh SE's keyboard.
+    /// </summary>
+    Escape = MacKeyboard.AdbKey | 0x6B
 }

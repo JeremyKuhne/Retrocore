@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Apple2;
 ///  state, not repeatedly on CPU ticks. PSGs clock at the CPU rate. Left PSG channels mix
 ///  to the left output, right PSG channels to the right output.
 /// </remarks>
-public sealed partial class Mockingboard
+public sealed partial class Mockingboard : IApple2SlotCard
 {
     // The VIAs keep time against the card's clock, which Tick advances, and the card keeps their interrupt from one
     // look to the next, looking again only once the clock says one of them may have changed it.
@@ -226,4 +226,16 @@ public sealed partial class Mockingboard
 
         via.PortAInput = control == 5 ? ay.Read() : (byte)255;
     }
+
+    /// <inheritdoc/>
+    Apple2SlotPage IApple2SlotCard.Page => Apple2SlotPage.Registers;
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.ReadPage(byte offset) => Read(offset);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPage(byte offset) => Peek(offset);
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.WritePage(byte offset, byte value) => Write(offset, value);
 }

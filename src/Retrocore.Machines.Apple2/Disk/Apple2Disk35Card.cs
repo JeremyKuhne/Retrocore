@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Apple2;
 ///   it returns and the errors it gives.
 ///  </para>
 /// </remarks>
-public sealed class Apple2Disk35Card
+public sealed class Apple2Disk35Card : IApple2SlotCard
 {
     // SmartPort's commands, less the extended bit, which is bit 6.
     private const int StatusCommand = 0;
@@ -576,4 +576,16 @@ public sealed class Apple2Disk35Card
     /// <param name="address">Its low byte's address.</param>
     /// <returns>The word.</returns>
     private ushort Word(ushort address) => (ushort)(_bus.Peek(address) | (_bus.Peek((ushort)(address + 1)) << 8));
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.ReadPort(int port, byte floatingBus) => ReadPort(port, floatingBus, sideEffects: true);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPort(int port, byte floatingBus) => ReadPort(port, floatingBus, sideEffects: false);
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.WritePort(int port, byte value) => WritePort(port, value);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPage(byte offset) => Disk35Rom.Bytes[offset];
 }

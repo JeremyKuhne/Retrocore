@@ -8,7 +8,7 @@ public sealed partial class Apple2Bus
 {
     /// <summary>
     ///  Captures the bus's state: memory, the soft switches and language card, the keyboard, the speaker, the cycle
-    ///  count, the Retrocore Block Controller's status, and its video, game port, Disk II cards and Mockingboard.
+    ///  count, and its video, game port, Disk II cards, Mockingboard and Retrocore Block Controller.
     /// </summary>
     /// <returns>The snapshot.</returns>
     /// <remarks>
@@ -30,26 +30,20 @@ public sealed partial class Apple2Bus
             Speaker = Speaker,
             CycleCount = CycleCount,
             ResetHoldEnd = _resetHoldEnd,
-            DiskError = _diskError,
-            HasLastBlock = _lastBlock.HasValue,
-            LastBlock = _lastBlock ?? 0,
-            LastBlockWrite = _lastBlockWrite,
-            BlockWritten = _blockWritten,
-            LastBlockCycle = _lastBlockCycle,
             CardChanges = CardChanges
         },
         [.. _main],
         [.. _auxiliary],
         [.. _mainBank1],
         [.. _auxiliaryBank1],
-        [.. _blockControllerRom],
         [.. _keys],
         [.. _buttons],
         [.. _heldAtReset],
         Video.CaptureState(),
         GamePort.CaptureState(),
         [.. _diskCards.Select(card => card?.CaptureState())],
-        Mockingboard.CaptureState());
+        Mockingboard.CaptureState(),
+        BlockController?.CaptureState());
 
     /// <summary>
     ///  Gets whether the bus has the cards in it that it had when a state was captured: none put in or taken out
@@ -92,16 +86,10 @@ public sealed partial class Apple2Bus
         Speaker = state.Speaker;
         CycleCount = state.CycleCount;
         _resetHoldEnd = state.ResetHoldEnd;
-        _diskError = state.DiskError;
-        _lastBlock = state.HasLastBlock ? state.LastBlock : null;
-        _lastBlockWrite = state.LastBlockWrite;
-        _blockWritten = state.BlockWritten;
-        _lastBlockCycle = state.LastBlockCycle;
         snapshot.Main.CopyTo(_main, 0);
         snapshot.Auxiliary.CopyTo(_auxiliary, 0);
         snapshot.MainBank1.CopyTo(_mainBank1, 0);
         snapshot.AuxiliaryBank1.CopyTo(_auxiliaryBank1, 0);
-        snapshot.BlockControllerRom.CopyTo(_blockControllerRom, 0);
         _keys.Clear();
         foreach (byte key in snapshot.Keys)
         {
@@ -121,5 +109,6 @@ public sealed partial class Apple2Bus
         }
 
         Mockingboard.RestoreState(snapshot.Mockingboard);
+        if (snapshot.BlockController is { } blockController) { BlockController?.RestoreState(blockController); }
     }
 }

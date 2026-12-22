@@ -19,24 +19,37 @@ namespace Retrocore.Machines.Apple2;
 ///   as it starts, and does not use its write bit.
 ///  </para>
 /// </remarks>
-public sealed class RetrocoreBlockController : IBlockStorage, IMediumSlot
+public sealed partial class RetrocoreBlockController : IBlockStorage, IMediumSlot, IApple2SlotCard
 {
     // A block command shows as reading or writing for a thirtieth of a second, so a view can see it.
     private const ulong ActivityCycles = 1_020_484 / 30;
 
-    private readonly Apple2Bus _bus;
+    // The capability byte's offset in the ROM page.
+    private const int CapabilityByte = BlockControllerRom.DeviceInfo - BlockControllerRom.Origin;
+
+    private readonly IApple2SlotHost _host;
+    private readonly byte[] _rom = new byte[256];
+    private IBlockDevice? _disk;
+    private byte _error;
+    private uint? _lastBlock;
+    private bool _lastBlockWrite;
+    private bool _written;
+    private ulong _lastBlockCycle;
 
     /// <summary>
-    ///  Creates the device.
+    ///  Creates the card, for slot 7.
     /// </summary>
-    /// <param name="bus">The bus, whose slot 7 holds the device.</param>
-    internal RetrocoreBlockController(Apple2Bus bus)
+    /// <param name="host">The machine, whose memory the block commands use.</param>
+    /// <param name="disk">The disk in it, or null for none.</param>
+    internal RetrocoreBlockController(IApple2SlotHost host, IBlockDevice? disk)
     {
-        _bus = bus;
+        _host = host;
+        _disk = disk;
+        BuildRom();
 
         // A device that is not an image, as a test's, stays as it was given; an image's disk goes in and out, as
         // one goes into an empty slot.
-        bool media = bus.BlockDevice is null or MemoryBlockDevice;
+        bool media = disk is null or MemoryBlockDevice;
         Info = new()
         {
             Name = "Retrocore Block Controller",
@@ -75,12 +88,12 @@ public sealed class RetrocoreBlockController : IBlockStorage, IMediumSlot
     public DeviceInfo Info { get; }
 
     /// <inheritdoc/>
-    public MediaState? Media => _bus.BlockDevice is { } device
-        ? new(Label, Format, device.IsReadOnly, device is MemoryBlockDevice memory ? memory.IsDirty : _bus.BlockWritten)
+    public MediaState? Media => _disk is { } device
+        ? new(Label, Format, device.IsReadOnly, device is MemoryBlockDevice memory ? memory.IsDirty : _written)
         : null;
 
     /// <inheritdoc/>
-    public IMedium? Medium => _bus.BlockDevice as IMedium;
+    public IMedium? Medium => _disk as IMedium;
 
     /// <inheritdoc/>
     public int MountGeneration { get; private set; } = MountGenerations.Next();
@@ -88,24 +101,27 @@ public sealed class RetrocoreBlockController : IBlockStorage, IMediumSlot
     /// <summary>
     ///  Gets whether the slot's ROM says the device writes: its capability byte follows the disk's lock at once.
     /// </summary>
-    public bool WritesAnnounced => _bus.BlockWritesAnnounced;
+    public bool WritesAnnounced => (_rom[CapabilityByte] & BlockControllerRom.CAPABILITY_WRITE) != 0;
 
     /// <inheritdoc/>
     public DeviceActivity Activity
     {
         get
         {
-            (uint? block, bool write, ulong cycle) = _bus.LastBlockAccess;
-            if (block is null || _bus.CycleCount - cycle > ActivityCycles) { return DeviceActivity.Idle; }
-            return write ? DeviceActivity.Writing : DeviceActivity.Reading;
+            if (_lastBlock is null || _host.CycleCount - _lastBlockCycle > ActivityCycles)
+            {
+                return DeviceActivity.Idle;
+            }
+
+            return _lastBlockWrite ? DeviceActivity.Writing : DeviceActivity.Reading;
         }
     }
 
     /// <inheritdoc/>
-    public long BlockCount => _bus.BlockDevice?.BlockCount ?? 0;
+    public long BlockCount => _disk?.BlockCount ?? 0;
 
     /// <inheritdoc/>
-    public long? LastBlock => _bus.LastBlockAccess.Block;
+    public long? LastBlock => _lastBlock;
 
     /// <summary>
     ///  Locks or unlocks the image: writes are refused or allowed at once, and the ROM's capability byte says so.
@@ -116,11 +132,11 @@ public sealed class RetrocoreBlockController : IBlockStorage, IMediumSlot
     {
         if (Medium is not { } medium)
         {
-            throw new InvalidOperationException(_bus.BlockDevice is null ? $"{Info.Name} is empty." : $"{Info.Name}'s image cannot be unlocked.");
+            throw new InvalidOperationException(_disk is null ? $"{Info.Name} is empty." : $"{Info.Name}'s image cannot be unlocked.");
         }
 
         medium.IsWriteProtected = writeProtected;
-        _bus.RefreshBlockControllerRom();
+        BuildRom();
     }
 
     /// <summary>
@@ -142,7 +158,7 @@ public sealed class RetrocoreBlockController : IBlockStorage, IMediumSlot
             throw new ArgumentException($"{Info.Name} holds at most {MaximumBlocks} blocks.", nameof(image));
         }
 
-        _bus.SetBlockDevice(image);
+        SetDisk(image);
         MountGeneration = MountGenerations.Next();
         Label = label ?? "";
         Format = format ?? "";
@@ -157,15 +173,15 @@ public sealed class RetrocoreBlockController : IBlockStorage, IMediumSlot
     public void Eject()
     {
         ThrowIfFixed();
-        if (_bus.BlockDevice is not null) { MountGeneration = MountGenerations.Next(); }
-        _bus.SetBlockDevice(disk: null);
+        if (_disk is not null) { MountGeneration = MountGenerations.Next(); }
+        SetDisk(disk: null);
         Label = Format = "";
     }
 
     /// <inheritdoc/>
     public void Saved(string label, string format, bool whole = true)
     {
-        MemoryBlockDevice image = _bus.BlockDevice as MemoryBlockDevice ?? throw new InvalidOperationException($"{Info.Name} cannot be saved.");
+        MemoryBlockDevice image = _disk as MemoryBlockDevice ?? throw new InvalidOperationException($"{Info.Name} cannot be saved.");
         if (whole)
         {
             image.MarkSaved();
@@ -198,5 +214,138 @@ public sealed class RetrocoreBlockController : IBlockStorage, IMediumSlot
         {
             throw new InvalidOperationException($"{Info.Name}'s device is fixed when the machine is built.");
         }
+    }
+
+    /// <summary>
+    ///  Gets the disk in the card, or null when there is none.
+    /// </summary>
+    internal IBlockDevice? Disk => _disk;
+
+    /// <summary>
+    ///  Puts a disk in the card, or takes it out, while the machine runs: the next command finds it, or finds the slot
+    ///  empty.
+    /// </summary>
+    /// <param name="disk">The disk, or null to empty the slot.</param>
+    internal void SetDisk(IBlockDevice? disk)
+    {
+        _disk = disk;
+        _lastBlock = null;
+        _lastBlockWrite = false;
+        _written = false;
+        BuildRom();
+    }
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.ReadPort(int port, byte floatingBus)
+    {
+        if (port == 0) { Command(); }
+        return ((IApple2SlotCard)this).PeekPort(port, floatingBus);
+    }
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPort(int port, byte floatingBus) => port switch
+    {
+        0 => _error,
+        1 => (byte)ReportedBlockCount,
+        2 => (byte)(ReportedBlockCount >> 8),
+        _ => floatingBus
+    };
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPage(byte offset) => _rom[offset];
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.Reset() => BuildRom();
+
+    // The block count the card reports: ProDOS counts blocks in 16 bits, so a 32 MiB image's 65536 is 65535, its last
+    // block unused, as on real 32 MiB hard disks.
+    private uint ReportedBlockCount => Math.Min(_disk?.BlockCount ?? 0, 0xFFFF);
+
+    // Builds the ROM page, with the capability byte for the disk's lock as it is now. ProDOS reads the byte only as it
+    // starts, to install the driver, and does not use its write bit; a write to a locked disk answers $2B, write
+    // protected, at once. The byte follows the lock at once for any program that reads it later.
+    private void BuildRom()
+    {
+        BlockControllerRom.Bytes.CopyTo(_rom);
+        if (_disk is { IsReadOnly: false }) { _rom[CapabilityByte] |= (byte)BlockControllerRom.CAPABILITY_WRITE; }
+    }
+
+    private void Command()
+    {
+        uint block = (uint)(_host.Peek(0x46) | (_host.Peek(0x47) << 8));
+        ushort buffer = (ushort)(_host.Peek(0x44) | (_host.Peek(0x45) << 8));
+        byte command = _host.Peek(0x42);
+        _error = 0;
+
+        // The device is one volume, drive one; drive two is not there.
+        if ((_host.Peek(0x43) & 0x80) != 0)
+        {
+            _error = 0x28;
+            return;
+        }
+
+        // An empty slot is a drive with no disk in it: device off-line, as ProDOS Technical Note #21 gives it, which
+        // a status, a read and a write all answer.
+        if (_disk is null)
+        {
+            _error = 0x2F;
+            return;
+        }
+
+        if (command == 0) { return; }
+        if (command is not (1 or 2))
+        {
+            _error = 1;
+            return;
+        }
+
+        if (block >= _disk.BlockCount)
+        {
+            _error = 0x27;
+            return;
+        }
+
+        if (command == 2 && _disk.IsReadOnly)
+        {
+            _error = 0x2B;
+            return;
+        }
+
+        _lastBlock = block;
+        _lastBlockWrite = command == 2;
+        _lastBlockCycle = _host.CycleCount;
+        _written |= command == 2;
+        Span<byte> bytes = stackalloc byte[512];
+        if (command == 1)
+        {
+            _disk.ReadBlock(block, bytes);
+            for (int i = 0; i < bytes.Length; i++) { _host.Write((ushort)(buffer + i), bytes[i]); }
+        }
+        else
+        {
+            for (int i = 0; i < bytes.Length; i++) { bytes[i] = _host.Peek((ushort)(buffer + i)); }
+            _disk.WriteBlock(block, bytes);
+        }
+    }
+
+    /// <summary>
+    ///  Captures the card's status and its ROM page. The disk's blocks are the media's to capture.
+    /// </summary>
+    /// <returns>The snapshot.</returns>
+    internal Snapshot CaptureState() =>
+        new([.. _rom], _error, _lastBlock, _lastBlockWrite, _written, _lastBlockCycle);
+
+    /// <summary>
+    ///  Restores a state from <see cref="CaptureState"/>.
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    internal void RestoreState(Snapshot snapshot)
+    {
+        snapshot.Rom.CopyTo(_rom, 0);
+        _error = snapshot.Error;
+        _lastBlock = snapshot.LastBlock;
+        _lastBlockWrite = snapshot.LastBlockWrite;
+        _written = snapshot.Written;
+        _lastBlockCycle = snapshot.LastBlockCycle;
     }
 }

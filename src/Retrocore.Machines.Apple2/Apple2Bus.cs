@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Apple2;
 ///   addresses are the keyboard's, the language card is a card in slot 0, and slot 3 takes a card like the others.
 ///  </para>
 /// </remarks>
-public sealed partial class Apple2Bus : IBus<ushort, byte>
+public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 {
     private const byte ControlC = 3;
     private readonly Apple2Roms _roms;
@@ -34,11 +34,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     private readonly byte[] _auxiliary = new byte[65536];
     private readonly byte[] _mainBank1 = new byte[4096];
     private readonly byte[] _auxiliaryBank1 = new byte[4096];
-    private readonly byte[] _blockControllerRom = new byte[256];
     private readonly Queue<byte> _keys = new();
-    // Slot 7's Retrocore Block Controller, installed when the machine is built with a disk, and the disk in it, if any.
-    private readonly bool _blockControllerCard;
-    private IBlockDevice? _disk;
     private bool _prewrite;
     private bool _internalC8;
     private byte _keyboard;
@@ -49,11 +45,10 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     // The buttons down at the last reset, which read as down until the reset handler has had time to read them.
     private readonly bool[] _heldAtReset = new bool[3];
     private ulong _resetHoldEnd;
-    private byte _diskError;
-    private uint? _lastBlock;
-    private bool _lastBlockWrite;
-    private bool _blockWritten;
-    private ulong _lastBlockCycle;
+
+    // The cards that answer in the slots. Slot six's is DiskII, which has no firmware until it is installed, whenever no
+    // other card is there.
+    private readonly Apple2Slots _slots = new();
 
     // The Disk II card in each slot, by slot number; slot six's is DiskII. A card answers only once it has firmware.
     private readonly DiskIIController?[] _diskCards = new DiskIIController?[8];
@@ -98,14 +93,18 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         _iie = model.IsIIe();
         LanguageCardInstalled = _iie;
         _roms = roms;
-        _disk = disk;
-        _blockControllerCard = disk is not null || blockController;
         Video = new(this, roms);
         Mouse = new(this);
         Disk35 = new(this);
         _diskCards[6] = DiskII;
+        _slots.Set(6, DiskII);
+        if (disk is not null || blockController)
+        {
+            BlockController = new(this, disk);
+            _slots.Set(7, BlockController);
+        }
+
         ResetSwitches();
-        if (_blockControllerCard) { CreateBlockControllerRom(); }
     }
 
     /// <summary>
@@ -129,6 +128,11 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     public DiskIIController DiskII { get; } = new();
 
     /// <summary>
+    ///  Gets the Retrocore Block Controller in slot 7, or null when the bus was made without it.
+    /// </summary>
+    public RetrocoreBlockController? BlockController { get; }
+
+    /// <summary>
     ///  Gets how many times a card has been put in or taken out, so a list of the machine's devices knows to change.
     /// </summary>
     public int CardChanges { get; private set; }
@@ -147,21 +151,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     }
 
     /// <summary>
-    ///  Gets whether a slot is free for a Disk II card, the Mockingboard, the mouse card, a ProFile card or either 3.5
-    ///  controller: slots 1, 2, 5 and 6, 4 without the Mockingboard, and 7 without the block device, each without the
-    ///  mouse card, a ProFile card or the 3.5 controller. Slot 3 is free on the II Plus; on the IIe its space is the
-    ///  80-column firmware's.
+    ///  Gets whether a slot is free for a card. Slot 3 is free on the II Plus; on the IIe its space is the 80-column
+    ///  firmware's.
     /// </summary>
     /// <param name="slot">The slot, 1 to 7.</param>
     /// <returns>Whether a card can go in.</returns>
-    public bool IsSlotFree(int slot) => !HasPageOfItsOwn(slot) && _softCard?.Slot != slot && slot switch
-    {
-        1 or 2 or 5 or 6 => Card(slot) is null,
-        3 => !_iie && Card(3) is null,
-        4 => !MockingboardInstalled && Card(4) is null,
-        7 => !_blockControllerCard && Card(7) is null,
-        _ => false
-    };
+    public bool IsSlotFree(int slot) => slot is >= 1 and <= 7 && (slot != 3 || !_iie) && _slots[slot] is null;
 
     /// <summary>
     ///  Puts a Disk II card in a free slot. It answers at once: at $C080 plus 16 times the slot, and its boot ROM at
@@ -174,7 +169,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     public DiskIIController InstallDiskII(int slot, DiskIIFirmware firmware)
     {
         ArgumentNullException.ThrowIfNull(firmware);
-        if (slot is < 1 or > 7 || !IsSlotFree(slot))
+        if (!IsSlotFree(slot))
         {
             throw new InvalidOperationException($"Slot {slot} is not free for a card.");
         }
@@ -182,6 +177,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         DiskIIController card = slot == 6 ? DiskII : new();
         card.SetFirmware(firmware);
         _diskCards[slot] = card;
+        _slots.Set(slot, card);
         CardsChanged();
         return card;
     }
@@ -198,12 +194,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
 
         card.RemoveFirmware();
         if (slot != 6) { _diskCards[slot] = null; }
+        Empty(slot);
         CardsChanged();
     }
 
-    // The SoftCard when an address is in its $Cn00-$CnFF page and the IIe's firmware is not answering there.
-    private SoftCard? SoftCardPage(ushort address) =>
-        _softCard is { } card && address >> 8 == 0xC0 + card.Slot && !InternalRom(address) ? card : null;
+    // Takes a card out of a slot. Slot six's own Disk II card waits there for its firmware.
+    private void Empty(int slot) => _slots.Set(slot, slot == 6 ? DiskII : null);
 
     private DiskIIController? Card(int slot) => _diskCards[slot] is { IsInstalled: true } card ? card : null;
 
@@ -230,13 +226,14 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     /// <exception cref="InvalidOperationException">The slot is not free.</exception>
     public Apple2ProFileCard InstallProFile(int slot)
     {
-        if (slot is < 1 or > 7 || !IsSlotFree(slot))
+        if (!IsSlotFree(slot))
         {
             throw new InvalidOperationException($"Slot {slot} is not free for a card.");
         }
 
         Apple2ProFileCard card = new(slot, this);
         _proFiles[slot] = card;
+        _slots.Set(slot, card);
         CardsChanged();
         return card;
     }
@@ -253,6 +250,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
 
         card.Drive.Eject();
         _proFiles[slot] = null;
+        Empty(slot);
         CardsChanged();
     }
 
@@ -290,6 +288,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         if (!IsSlotFree(4)) { throw new InvalidOperationException("Slot 4 is not free for a card."); }
         Mockingboard.Reset();
         MockingboardInstalled = true;
+        _slots.Set(4, Mockingboard);
         CardChanges++;
     }
 
@@ -301,6 +300,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     {
         if (!MockingboardInstalled) { throw new InvalidOperationException("Slot 4 has no Mockingboard."); }
         MockingboardInstalled = false;
+        Empty(4);
         Mockingboard.Reset();
         CardChanges++;
     }
@@ -320,12 +320,13 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     /// </exception>
     public SoftCard InstallSoftCard(int slot)
     {
-        if (_softCard is not null || slot is < 1 or > 7 || !IsSlotFree(slot))
+        if (_softCard is not null || !IsSlotFree(slot))
         {
             throw new InvalidOperationException($"Slot {slot} is not free for a SoftCard.");
         }
 
         _softCard = new(this, slot);
+        _slots.Set(slot, _softCard);
         CardChanges++;
         return _softCard;
     }
@@ -337,6 +338,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     public void RemoveSoftCard()
     {
         if (_softCard is null) { throw new InvalidOperationException("No SoftCard is installed."); }
+        Empty(_softCard.Slot);
         _softCard = null;
         CardChanges++;
     }
@@ -360,13 +362,14 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     public void InstallMouse(int slot)
     {
         if (MouseSlot != 0) { throw new InvalidOperationException($"The mouse card is already in slot {MouseSlot}."); }
-        if (slot is < 1 or > 7 || !IsSlotFree(slot))
+        if (!IsSlotFree(slot))
         {
             throw new InvalidOperationException($"Slot {slot} is not free for a card.");
         }
 
         Mouse.Reset();
         Mouse.Slot = slot;
+        _slots.Set(slot, Mouse);
         CardChanges++;
     }
 
@@ -377,6 +380,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     public void RemoveMouse()
     {
         if (MouseSlot == 0) { throw new InvalidOperationException("The mouse card is not in a slot."); }
+        Empty(MouseSlot);
         Mouse.Slot = 0;
         Mouse.Reset();
         CardChanges++;
@@ -406,13 +410,14 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
             throw new InvalidOperationException($"The 3.5 controller is already in slot {Disk35Slot}.");
         }
 
-        if (slot is < 1 or > 7 || !IsSlotFree(slot))
+        if (!IsSlotFree(slot))
         {
             throw new InvalidOperationException($"Slot {slot} is not free for a card.");
         }
 
         Disk35.Reset();
         Disk35.Slot = slot;
+        _slots.Set(slot, Disk35);
         CardChanges++;
     }
 
@@ -425,13 +430,15 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     public void MoveDisk35(int slot)
     {
         if (Disk35Slot == 0) { throw new InvalidOperationException("The 3.5 controller is not in a slot."); }
-        if (slot is < 1 or > 7 || !IsSlotFree(slot))
+        if (!IsSlotFree(slot))
         {
             throw new InvalidOperationException($"Slot {slot} is not free for a card.");
         }
 
         Disk35.Reset();
+        Empty(Disk35Slot);
         Disk35.Slot = slot;
+        _slots.Set(slot, Disk35);
         CardChanges++;
     }
 
@@ -442,6 +449,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     public void RemoveDisk35()
     {
         if (Disk35Slot == 0) { throw new InvalidOperationException("The 3.5 controller is not in a slot."); }
+        Empty(Disk35Slot);
         Disk35.Slot = 0;
         foreach (Apple2Disk35Drive drive in Disk35.Drives) { drive.Eject(); }
         Disk35.Reset();
@@ -464,12 +472,13 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     /// <exception cref="InvalidOperationException">The slot is not free, or there already is such a card.</exception>
     public Apple2SuperDriveCard InstallSuperDrive(int slot, ReadOnlySpan<byte> rom)
     {
-        if (_superDrive is not null || slot is < 1 or > 7 || !IsSlotFree(slot))
+        if (_superDrive is not null || !IsSlotFree(slot))
         {
             throw new InvalidOperationException($"Slot {slot} is not free for a 3.5 controller.");
         }
 
         _superDrive = new(slot, rom);
+        _slots.Set(slot, _superDrive);
         CardChanges++;
         return _superDrive;
     }
@@ -481,32 +490,22 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     public void RemoveSuperDrive()
     {
         if (_superDrive is null) { throw new InvalidOperationException("No such 3.5 controller is installed."); }
+        Empty(_superDrive.Slot);
         _superDrive = null;
         CardChanges++;
     }
 
-    // That card, when it answers at an address in $C100-$CFFF.
-    private Apple2SuperDriveCard? SuperDriveAt(ushort address)
-    {
-        if (_superDrive is not { } card || InternalRom(address)) { return null; }
-        bool answers = address >= 0xC800 ? card.HasExpansionSpace : address >> 8 == (0xC0 | card.Slot);
-        return answers ? card : null;
-    }
+    // The card that answers at an address in $C100-$CFFF, or null while the IIe's own ROM does there or no card has it.
+    private IApple2SlotCard? CardAt(ushort address) =>
+        InternalRom(address) ? null : address >= 0xC800 ? _slots.ExpansionCard : _slots.AtPage(address);
 
-    // Follows an access to $C100-$CFFF: one to the page of the 3.5 controller gives it $C800-$CFFF, and one to $CFFF
-    // takes that from it and from the IIe's own ROM, whichever has it.
+    // Follows an access to $C100-$CFFF: one to a card's page gives it $C800-$CFFF, and one to $CFFF takes that from the
+    // cards and from the IIe's own ROM, whichever has it.
     private void DecodeExpansionSpace(ushort address)
     {
         if (address == 0xCFFF) { _internalC8 = false; }
-        if (address == 0xCFFF || !InternalRom(address)) { _superDrive?.Decode(address); }
+        if (address == 0xCFFF || !InternalRom(address)) { _slots.Access(address); }
     }
-
-    // Whether a slot has the mouse card, a ProFile card or a 3.5 controller, each of which can be in any slot.
-    private bool HasPageOfItsOwn(int slot) =>
-        slot == MouseSlot || slot == Disk35Slot || slot == _superDrive?.Slot || _proFiles[slot & 7] is not null;
-
-    // Whether an address at $C090-$C0FF is the 3.5 controller's ports.
-    private bool IsDisk35Port(ushort address) => Disk35Slot != 0 && ((address >> 4) & 7) == Disk35Slot;
 
     /// <summary>
     ///  Gets cycle-stamped stereo speaker/Mockingboard resampling. A caller-owned sink enables output.
@@ -729,7 +728,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         _superDrive?.Reset();
         foreach (Apple2ProFileCard? card in _proFiles) { card?.Reset(); }
 
-        if (_blockControllerCard) { CreateBlockControllerRom(); }
+        ((IApple2SlotCard?)BlockController)?.Reset();
         Audio.Reset();
         Speaker = false;
     }
@@ -842,17 +841,11 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         if (InternalRom(address)) { return Apple2MemoryArea.SystemRom; }
         if (address >= 0xC800)
         {
-            return SuperDriveAt(address) is null ? Apple2MemoryArea.None : Apple2MemoryArea.CardRam;
+            return CardAt(address) is null ? Apple2MemoryArea.None : Apple2MemoryArea.CardRam;
         }
 
         int slot = (address >> 8) & 7;
-        bool driven = HasPageOfItsOwn(slot) || slot switch
-        {
-            4 => MockingboardInstalled || Card(4) is not null,
-            7 => _blockControllerCard || Card(7) is not null,
-            _ => Card(slot) is not null
-        };
-
+        bool driven = _slots[slot] is { Page: not Apple2SlotPage.None };
         return driven ? Apple2MemoryArea.Slot1Rom + (slot - 1) : Apple2MemoryArea.None;
     }
 
@@ -874,9 +867,10 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
 
         if (address < 0xC100) { return Apple2MemoryArea.Io; }
         if (address >= 0xD000) { return LanguageCardWrite ? LanguageCardArea(address) : Apple2MemoryArea.None; }
-        if (address >= 0xC800 && SuperDriveAt(address) is not null) { return Apple2MemoryArea.CardRam; }
-        return address is >= 0xC400 and < 0xC500 && MockingboardInstalled && !InternalRom(address)
-            ? Apple2MemoryArea.Slot4Rom
+        IApple2SlotCard? card = CardAt(address);
+        if (address >= 0xC800) { return card is null ? Apple2MemoryArea.None : Apple2MemoryArea.CardRam; }
+        return card is { Page: Apple2SlotPage.Registers }
+            ? Apple2MemoryArea.Slot1Rom + (((address >> 8) & 7) - 1)
             : Apple2MemoryArea.None;
     }
 
@@ -900,46 +894,13 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
             return system;
         }
 
-        // A slot's ROM page: its Disk II card's boot ROM, the mouse, ProFile or 3.5 controller card's firmware, or slot
-        // seven's block device firmware. The Mockingboard's page is its VIAs, not ROM.
-        if (area is >= Apple2MemoryArea.Slot1Rom and <= Apple2MemoryArea.Slot7Rom
-            && (area != Apple2MemoryArea.Slot4Rom || !MockingboardInstalled))
+        // A slot's ROM page. The Mockingboard's page is its VIAs, not ROM.
+        if (area is >= Apple2MemoryArea.Slot1Rom and <= Apple2MemoryArea.Slot7Rom)
         {
             int slot = area - Apple2MemoryArea.Slot1Rom + 1;
-            bool page = address >> 8 == (0xC0 | slot);
-            if (page && slot == MouseSlot)
+            if (address >> 8 == (0xC0 | slot) && _slots[slot] is { Page: Apple2SlotPage.Memory } card)
             {
-                value = MouseRom.Bytes[address & 255];
-                return true;
-            }
-
-            if (page && slot == Disk35Slot)
-            {
-                value = Disk35Rom.Bytes[address & 255];
-                return true;
-            }
-
-            if (page && slot == _superDrive?.Slot)
-            {
-                value = _superDrive.Peek(address);
-                return true;
-            }
-
-            if (page && _proFiles[slot] is not null)
-            {
-                value = ProFileRom.Bytes[address & 255];
-                return true;
-            }
-
-            if (page && Card(slot) is { BootRom.Length: 256 } card)
-            {
-                value = card.BootRom[address & 255];
-                return true;
-            }
-
-            if (page && slot == 7 && _blockControllerCard)
-            {
-                value = _blockControllerRom[address & 255];
+                value = card.PeekPage((byte)address);
                 return true;
             }
 
@@ -1024,49 +985,26 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         {
             if (address < _ramTop) { Ram(address, write: true)[address] = value; }
         }
-        else if (address is >= 0xC090 and < 0xC100 && MouseSlot != 0 && ((address >> 4) & 7) == MouseSlot)
+        else if (address is >= 0xC090 and < 0xC100)
         {
-            Mouse.Write(address & 15, value);
-        }
-        else if (address is >= 0xC090 and < 0xC100 && IsDisk35Port(address))
-        {
-            Disk35.WritePort(address & 15, value);
-        }
-        else if (address is >= 0xC090 and < 0xC100 && ((address >> 4) & 7) == _superDrive?.Slot)
-        {
-            _superDrive.SelectBank(address & 15);
-        }
-        else if (address is >= 0xC090 and < 0xC100 && Card((address >> 4) & 7) is { } card)
-        {
-            card.Write((byte)(address & 15), value);
-        }
-        else if (address is >= 0xC090 and < 0xC100 && _proFiles[(address >> 4) & 7] is { } proFile)
-        {
-            proFile.Write(address & 15, value);
+            _slots.AtPort(address)?.WritePort(address & 15, value);
         }
         else if (address < 0xC100)
         {
             AccessSwitch(address, write: true);
         }
-        else if (SoftCardPage(address) is { } softCard)
+        else if (address < 0xD000)
         {
-            softCard.Switch();
+            IApple2SlotCard? card = CardAt(address);
+            if (address >= 0xC800) { card?.WriteExpansion(address, value); }
+            else { card?.WritePage((byte)address, value); }
+
+            DecodeExpansionSpace(address);
         }
-        else if (address is >= 0xC400 and < 0xC500 && MockingboardInstalled && !InternalRom(address))
-        {
-            Mockingboard.Write((byte)address, value);
-        }
-        else if (address is >= 0xC100 and < 0xD000 && SuperDriveAt(address) is { } superDrive)
-        {
-            // Its $Cn page cannot be written, and the access takes $C800 all the same.
-            if (address >= 0xC800) { superDrive.Write(address, value); }
-        }
-        else if (address >= 0xD000 && LanguageCardWrite)
+        else if (LanguageCardWrite)
         {
             HighRam(address)[HighOffset(address)] = value;
         }
-
-        if (address is >= 0xC100 and < 0xD000) { DecodeExpansionSpace(address); }
     }
 
     private byte ReadCore(ushort address, bool sideEffects)
@@ -1074,31 +1012,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         if (address < 0xC000) { return address < _ramTop ? Ram(address, write: false)[address] : FloatingBus(); }
         if (address < 0xC100)
         {
-            if (address >= 0xC090 && MouseSlot != 0 && ((address >> 4) & 7) == MouseSlot)
+            if (address >= 0xC090)
             {
-                return Mouse.Read(address & 15, FloatingBus());
-            }
-
-            if (address >= 0xC090 && IsDisk35Port(address))
-            {
-                return Disk35.ReadPort(address & 15, FloatingBus(), sideEffects);
-            }
-
-            if (address >= 0xC090 && ((address >> 4) & 7) == _superDrive?.Slot)
-            {
-                if (sideEffects) { _superDrive.SelectBank(address & 15); }
-                return FloatingBus();
-            }
-
-            if (address >= 0xC090 && Card((address >> 4) & 7) is { } card)
-            {
-                return sideEffects ? card.Read((byte)(address & 15), FloatingBus())
-                    : card.Peek((byte)(address & 15), FloatingBus());
-            }
-
-            if (address >= 0xC090 && _proFiles[(address >> 4) & 7] is { } proFile)
-            {
-                return sideEffects ? proFile.Read(address & 15, FloatingBus()) : proFile.Peek(address & 15, FloatingBus());
+                byte floating = FloatingBus();
+                IApple2SlotCard? card = _slots.AtPort(address);
+                if (card is null) { return floating; }
+                return sideEffects ? card.ReadPort(address & 15, floating) : card.PeekPort(address & 15, floating);
             }
 
             if (sideEffects) { AccessSwitch(address, write: false); }
@@ -1132,15 +1051,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
                 return (byte)((FloatingBus() & 127) | (GamePort.Timing(address - 0xC064, CycleCount) ? 128 : 0));
             }
 
-            if (address == 0xC0F0 && _blockControllerCard)
-            {
-                if (sideEffects) { DiskCommand(); }
-                return _diskError;
-            }
-
-            return address == 0xC0F1 && _blockControllerCard
-                ? (byte)ReportedBlockCount
-                : address == 0xC0F2 && _blockControllerCard ? (byte)(ReportedBlockCount >> 8) : FloatingBus();
+            return FloatingBus();
         }
 
         if (address >= 0xD000)
@@ -1149,45 +1060,19 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         }
 
         bool internalRom = InternalRom(address);
+        IApple2SlotCard? slotCard = CardAt(address);
         if (sideEffects && _iie && address is >= 0xC300 and < 0xC400 && !Has(Apple2Switches.SlotC3Rom))
         {
             _internalC8 = true;
         }
 
-        byte result;
-        if (internalRom)
+        byte result = 0xFF;
+        if (internalRom) { result = _roms.System[address - 0xC000]; }
+        else if (slotCard is not null)
         {
-            result = _roms.System[address - 0xC000];
-        }
-        else if (address < 0xC800 && MouseSlot != 0 && ((address >> 8) & 7) == MouseSlot)
-        {
-            result = MouseRom.Bytes[address & 255];
-        }
-        else if (address < 0xC800 && Disk35Slot != 0 && ((address >> 8) & 7) == Disk35Slot)
-        {
-            result = Disk35Rom.Bytes[address & 255];
-        }
-        else if (SuperDriveAt(address) is { } superDrive)
-        {
-            result = superDrive.Peek(address);
-        }
-        else if (address < 0xC800 && _proFiles[(address >> 8) & 7] is not null)
-        {
-            result = ProFileRom.Bytes[address & 255];
-        }
-        else if (address is >= 0xC400 and < 0xC500 && MockingboardInstalled)
-        {
-            result = sideEffects ? Mockingboard.Read((byte)address) : Mockingboard.Peek((byte)address);
-        }
-        else if (address < 0xC800 && Card((address >> 8) & 7) is { } card)
-        {
-            result = card.BootRom[address & 255];
-        }
-        else
-        {
-            result = address is >= 0xC700 and < 0xC800 && _blockControllerCard
-                ? _blockControllerRom[address & 255]
-                : (byte)0xFF;
+            result = address >= 0xC800
+                ? slotCard.PeekExpansion(address)
+                : sideEffects ? slotCard.ReadPage((byte)address) : slotCard.PeekPage((byte)address);
         }
 
         if (sideEffects) { DecodeExpansionSpace(address); }
@@ -1373,136 +1258,5 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     {
         int page = Has(Apple2Switches.Page2) && !Has(Apple2Switches.Store80) ? 0x800 : 0x400;
         return page + (row & 7) * 128 + (row >> 3) * 40 + column;
-    }
-
-    /// <summary>
-    ///  Gets the disk in the Retrocore Block Controller, or null when there is none.
-    /// </summary>
-    internal IBlockDevice? BlockDevice => _disk;
-
-    /// <summary>
-    ///  Gets the Retrocore Block Controller's last block command: the block, whether it wrote, and the cycle it ran.
-    /// </summary>
-    internal (uint? Block, bool Write, ulong Cycle) LastBlockAccess => (_lastBlock, _lastBlockWrite, _lastBlockCycle);
-
-    /// <summary>
-    ///  Gets whether a block command has written to the Retrocore Block Controller.
-    /// </summary>
-    internal bool BlockWritten => _blockWritten;
-
-    /// <summary>
-    ///  Gets whether the Retrocore Block Controller's capability byte says it writes: it follows the disk's lock at
-    ///  once.
-    /// </summary>
-    internal bool BlockWritesAnnounced =>
-        (_blockControllerRom[CapabilityByte] & BlockControllerRom.CAPABILITY_WRITE) != 0;
-
-    /// <summary>
-    ///  Puts a disk in the Retrocore Block Controller, or takes it out, while the machine runs: the next command finds
-    ///  it, or finds the slot empty.
-    /// </summary>
-    /// <param name="disk">The disk, or null to empty the slot.</param>
-    /// <exception cref="InvalidOperationException">Slot 7 holds no Retrocore Block Controller.</exception>
-    internal void SetBlockDevice(IBlockDevice? disk)
-    {
-        if (!_blockControllerCard)
-        {
-            throw new InvalidOperationException("Slot 7 holds no Retrocore Block Controller.");
-        }
-
-        _disk = disk;
-        _lastBlock = null;
-        _lastBlockWrite = false;
-        _blockWritten = false;
-        CreateBlockControllerRom();
-    }
-
-    /// <summary>
-    ///  Builds the slot 7 ROM's capability byte again for the disk's lock as it is now.
-    /// </summary>
-    /// <remarks>
-    ///  <para>
-    ///   ProDOS reads the byte only as it starts, to install the driver, and does not use its write bit; a write to
-    ///   a locked disk answers $2B, write protected, at once. The byte follows the lock at once for any program that
-    ///   reads it later.
-    ///  </para>
-    /// </remarks>
-    internal void RefreshBlockControllerRom()
-    {
-        if (_blockControllerCard) { CreateBlockControllerRom(); }
-    }
-
-    // The block count the Retrocore Block Controller reports: ProDOS counts blocks in 16 bits, so a 32 MiB image's
-    // 65536 is 65535, its last block unused, as on real 32 MiB hard disks.
-    private uint ReportedBlockCount => Math.Min(_disk?.BlockCount ?? 0, 0xFFFF);
-
-    private void DiskCommand()
-    {
-        uint block = (uint)(Peek(0x46) | (Peek(0x47) << 8));
-        ushort buffer = (ushort)(Peek(0x44) | (Peek(0x45) << 8));
-        byte command = Peek(0x42);
-        _diskError = 0;
-
-        // The device is one volume, drive one; drive two is not there.
-        if ((Peek(0x43) & 0x80) != 0)
-        {
-            _diskError = 0x28;
-            return;
-        }
-
-        // An empty slot is a drive with no disk in it: device off-line, as ProDOS Technical Note #21 gives it, which
-        // a status, a read and a write all answer.
-        if (_disk is null)
-        {
-            _diskError = 0x2F;
-            return;
-        }
-
-        if (command == 0) { return; }
-        if (command is not (1 or 2))
-        {
-            _diskError = 1;
-            return;
-        }
-
-        if (block >= _disk.BlockCount)
-        {
-            _diskError = 0x27;
-            return;
-        }
-
-        if (command == 2 && _disk.IsReadOnly)
-        {
-            _diskError = 0x2B;
-            return;
-        }
-
-        _lastBlock = block;
-        _lastBlockWrite = command == 2;
-        _lastBlockCycle = CycleCount;
-        _blockWritten |= command == 2;
-        Span<byte> bytes = stackalloc byte[512];
-        if (command == 1)
-        {
-            _disk.ReadBlock(block, bytes);
-            for (int i = 0; i < bytes.Length; i++) { Write((ushort)(buffer + i), bytes[i]); }
-        }
-        else
-        {
-            for (int i = 0; i < bytes.Length; i++) { bytes[i] = Peek((ushort)(buffer + i)); }
-            _disk.WriteBlock(block, bytes);
-        }
-    }
-
-    // The capability byte's offset in the Retrocore Block Controller's ROM page.
-    private const int CapabilityByte = BlockControllerRom.DeviceInfo - BlockControllerRom.Origin;
-
-    private void CreateBlockControllerRom()
-    {
-        BlockControllerRom.Bytes.CopyTo(_blockControllerRom);
-        if (_disk is { IsReadOnly: false })
-        {
-            _blockControllerRom[CapabilityByte] |= (byte)BlockControllerRom.CAPABILITY_WRITE;
-        }
     }
 }

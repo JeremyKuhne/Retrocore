@@ -32,7 +32,7 @@ namespace Retrocore.Machines.Apple2;
 ///   card's own 15.6672 MHz crystal.
 ///  </para>
 /// </remarks>
-public sealed class Apple2SuperDriveCard
+public sealed class Apple2SuperDriveCard : IApple2SlotCard
 {
     /// <summary>
     ///  The size of the card's EPROM, which its processor sees at $8000-$FFFF.
@@ -127,7 +127,7 @@ public sealed class Apple2SuperDriveCard
     }
 
     /// <summary>
-    ///  Gets whether the card answers at $C800-$CFFF.
+    ///  Gets whether the card answers at $C800-$CFFF, which an access to its $Cn page gives it and one to $CFFF takes.
     /// </summary>
     internal bool HasExpansionSpace { get; private set; }
 
@@ -193,16 +193,6 @@ public sealed class Apple2SuperDriveCard
     internal void SelectBank(int port) => _bank = port;
 
     /// <summary>
-    ///  Takes or releases the host's $C800-$CFFF, as an access to the card's $Cn page or to $CFFF does.
-    /// </summary>
-    /// <param name="address">The address the host accesses, $C100-$CFFF.</param>
-    internal void Decode(ushort address)
-    {
-        if (address == 0xCFFF) { HasExpansionSpace = false; }
-        else if (address >> 8 == (0xC0 | Slot)) { HasExpansionSpace = true; }
-    }
-
-    /// <summary>
     ///  Gets the card's byte at one of the host's addresses, in its $Cn page or at $C800-$CFFF.
     /// </summary>
     /// <param name="address">The host's address.</param>
@@ -236,4 +226,36 @@ public sealed class Apple2SuperDriveCard
         < 0xCC00 => (_bank * BankSize) | (address & (BankSize - 1)),
         _ => 0x7000 | (address & 0xFFF)
     };
+
+    /// <inheritdoc/>
+    bool IApple2SlotCard.HasExpansionSpace
+    {
+        get => HasExpansionSpace;
+        set => HasExpansionSpace = value;
+    }
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.ReadPort(int port, byte floatingBus)
+    {
+        SelectBank(port);
+        return floatingBus;
+    }
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.WritePort(int port, byte value) => SelectBank(port);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPage(byte offset) => Peek((ushort)(0xC000 | (Slot << 8) | offset));
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekExpansion(ushort address) => Peek(address);
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.WriteExpansion(ushort address, byte value) => Write(address, value);
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.Tick() => Tick();
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.Reset() => Reset();
 }

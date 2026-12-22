@@ -20,7 +20,7 @@ namespace Retrocore.Machines.Apple2;
 ///   <c>+9</c> read the ProFile's size in blocks, at most 65535, for the firmware's STATUS.
 ///  </para>
 /// </remarks>
-public sealed class Apple2ProFileCard
+public sealed class Apple2ProFileCard : IApple2SlotCard
 {
     // A block shows as moving for a thirtieth of a second.
     private const long ActivityCycles = 1_020_484 / 30;
@@ -32,15 +32,15 @@ public sealed class Apple2ProFileCard
     ///  Creates a card in a slot, with a ProFile with no image cabled to it.
     /// </summary>
     /// <param name="slot">The slot, 1 to 7.</param>
-    /// <param name="bus">The bus, whose cycles time the drive's activity.</param>
-    internal Apple2ProFileCard(int slot, Apple2Bus bus)
+    /// <param name="host">The machine, whose cycles time the drive's activity.</param>
+    internal Apple2ProFileCard(int slot, IApple2SlotHost host)
     {
         Slot = slot;
         Drive = new(
             $"slot{slot}profile",
             $"ProFile (slot {slot})",
             $"ProFile interface card in slot {slot}, with Retrocore's firmware",
-            () => (long)bus.CycleCount,
+            () => (long)host.CycleCount,
             ActivityCycles);
     }
 
@@ -123,4 +123,19 @@ public sealed class Apple2ProFileCard
                 break;
         }
     }
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.ReadPort(int port, byte floatingBus) => Read(port, floatingBus);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPort(int port, byte floatingBus) => Peek(port, floatingBus);
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.WritePort(int port, byte value) => Write(port, value);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPage(byte offset) => ProFileRom.Bytes[offset];
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.Reset() => Reset();
 }

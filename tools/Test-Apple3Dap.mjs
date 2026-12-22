@@ -157,10 +157,14 @@ try {
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
     await event("stopped");
-    const lastLine = await request("setFunctionBreakpoints", { breakpoints: [{ name: "scanline 262:5" }, { name: "scanline 263" }] });
+    const lastLine = await request("setFunctionBreakpoints",
+        { breakpoints: [{ name: "scanline 262:5" }, { name: "scanline 263" }] });
+
     assert.deepEqual(lastLine.breakpoints.map(breakpoint => breakpoint.verified), [true, false]);
     await beamStop("function breakpoint", "262:5");
-    const switched = await request("retro/hardware", { id: "video", action: "setSetting", setting: "interlace", value: true });
+    const switched = await request("retro/hardware",
+        { id: "video", action: "setSetting", setting: "interlace", value: true });
+
     assert.equal(switched.hardware.find(row => row.id === "video").settings[0].value, true);
     await beamStop("function breakpoint", "262:5");
     assert.equal((await request("retro/video")).height, 384);

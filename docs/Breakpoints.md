@@ -130,9 +130,9 @@ On the Apple II family and the Apple III the Breakpoints view always lists **Vid
 stops when the video beam reaches a scanline and column, every frame, between any two cycles: mid-instruction if need
 be. Without a condition it stops at 192:0, where vertical blanking starts. Right-click it and choose **Edit Condition**
 to pick the positions, as `scanline:column` with scanlines 0-261 (0-262 on the Apple III Plus) and columns 0-64, such as
-`100:25`, or several separated by commas, such as `0:25, 192:0`. An interlaced Plus reaches 262 every other frame. A condition that does not read leaves the checkbox
-unverified, saying why. The stop's description names the position, such as
-`The video beam reached scanline 192, column 0.`
+`100:25`, or several separated by commas, such as `0:25, 192:0`. An interlaced Plus reaches 262 every
+other frame. A condition that does not read leaves the checkbox unverified, saying why. The stop's description names the
+position, such as `The video beam reached scanline 192, column 0.`
 
 On the Apple II, visible fetches run from column 25 to 64 on scanlines 0 to 191. The Apple III's lines start with their
 visible part, columns 0 to 39. Its 6502 cycles last half a column or one and are not in step with the columns, so it

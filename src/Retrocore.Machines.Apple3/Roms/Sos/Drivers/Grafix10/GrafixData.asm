@@ -66,7 +66,7 @@ OPERATION = $CF
 DRAWFLAGS = $D0
 
 ;; What <DRAW_BITMAP> knows of characters. Bit 7 set = the character set is not the system's, bit 6 set = Character Set
-;; was used in graphics mode 3, both from <XFERMODE>. Bit 0 set = a character is being drawn, not a block; bit 1 counts
+;; was used in 140-dot mode, both from <XFERMODE>. Bit 0 set = a character is being drawn, not a block; bit 1 counts
 ;; its rows.
 CHARFLAGS = $D1
 
@@ -195,7 +195,7 @@ GMODE:
 ;; The transfer mode, 0-3: store, OR, XOR, BIC.
 ;;
 ;; The driver keeps flags of its own in the high bits: bit 7 set = the color operator table has changed
-;; (<SET_COLORS>), bit 6 = the character set is not the system's, bit 5 = Character Set was used in graphics mode 3
+;; (<SET_COLORS>), bit 6 = the character set is not the system's, bit 5 = Character Set was used in 140-dot mode
 ;; (<SET_FONT>).
 XFERMODE:
     .byte 0

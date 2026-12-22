@@ -263,8 +263,8 @@ SCREEN_ON:
 
 ;; Pen Line Feed (10): moves the pen down by the character cell's height.
 ;;
-;; It takes the byte after <CHARHEIGHT> as the height's high byte, but that is the color operator table's first, the
-;; colors for pen color 0. When they are changed the pen goes far off the screen.
+;; It takes the byte after <CHARHEIGHT> as the height's high byte, but that is the color operator table's first: the
+;; results of pen color 0 over screen colors 0 and 1. When either is not 0, the pen goes far off the screen.
 ;; Uses: A
 PEN_LINEFEED:
     sec
@@ -287,7 +287,7 @@ PEN_RETURN:
 
 ;; Character Set (3): changes the character set.
 ;;
-;; A set that is not the system's sets bit 6 of <XFERMODE>, and any set sets bit 5 in graphics mode 3. Going back to the
+;; A set that is not the system's sets bit 6 of <XFERMODE>, and any set sets bit 5 in 140-dot mode. Going back to the
 ;; system's doesn't clear bit 6. A reset and Transfer Mode clear both, and Restore Status Table brings back the table's.
 ;; In: ARGS = the address (low, high, X-byte), the cell's width, its height
 SET_FONT:

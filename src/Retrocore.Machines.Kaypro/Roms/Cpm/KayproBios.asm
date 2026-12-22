@@ -232,7 +232,7 @@ DefaultBaudRate:
     ; Go on in track 1.
     ld c,TRACK_1_FIRST_RECORD
     push bc
-    ld c,1
+    ld c,1                          ; B still counts, but the ROM seeks by the low byte
     call SetTrack
     pop bc
     jr NextRecord
@@ -381,7 +381,7 @@ DefaultBaudRate:
 .endproc
 
 ;; SETSEC: sets the record on the track for the next read or write.
-;; In: BC = the record
+;; In: C = the record
 ;; Also: setsec (DRICPM22)
 .proc SetSector
     ld l,Rom::SET_SECTOR

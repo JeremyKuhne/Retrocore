@@ -10,7 +10,7 @@ byte for byte to the disk's records (`KayproCpmTests`):
 | `Bdos.asm`, with five modules | `$EC00-$F9FF` | Records 17-44 | Digital Research's BDOS, which programs call at `$0005` |
 | `KayproBios.asm` | `$FA00-$FBFF` | Records 45-48 | Kaypro's BIOS, which the BDOS calls |
 
-The records are counted from track 0's first, 40 to a track; from track 1 on, the directory's 16 records come first.
+The records are counted from track 0's first, 40 to a track; on track 1 the directory's 16 come first.
 `CpmEquates.asm` has what the parts share: page zero, the BDOS's functions, the file control block and where each part
 lies.
 
@@ -49,7 +49,7 @@ The IDs are CP.
 - CP-2. `CCP_BASE` places all of them. `CpmEquates.asm` gives the Kaypro's, `$E400`, unless a root defines it first.
 - CP-3. Names are the SDK's, and Digital Research's are in `Also:`. The functions' names are the manual's, in
   `BdosFunction`; `CpmBdos` has the same list for the debugger, and a test compares the two.
-- CP-4. Digital Research's `$` in a name (`diskwr$2`) means nothing to its assembler, so `Also:` has the name without it. Its
+- CP-4. Digital Research's `$` in a name (`get$block`) means nothing to its assembler, so `Also:` has the name without it. Its
   names for registers (`arech` and the others in `seek`) are not kept: the comments say what each register holds. Nor
   are its CCP's names for the fields of its two FCBs (`submod`, `subrc`, `subcr` and `comrec`), which are
   `FileControlBlock`'s.
@@ -83,3 +83,8 @@ The IDs are CP.
 - The BIOS changes the Z80's other DE and AF when it calls the ROM, so a program loses what it kept there.
 - SAVE never says that it couldn't close its file. The CCP's call of the BDOS adds one to the result, so that an error's
   `$FF` is 0, and SAVE adds one again before it tests for 0.
+- `REN B:NEW=O?D` leaves the prompt on B:. The question mark is an error, which goes back to the drive the last name
+  parsed had, and that was none.
+- A function that logs a drive in, as the first to use it does, leaves `$FF` as its result when the user has a file there
+  whose name starts with a dollar sign. That is how the CCP learns of a SUBMIT file, but a sequential read or write of
+  another drive's file then returns it too, the write without writing. A program that opens its files first never sees it.

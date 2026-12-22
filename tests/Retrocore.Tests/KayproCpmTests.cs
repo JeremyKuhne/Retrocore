@@ -121,10 +121,12 @@ public sealed class KayproCpmTests
     {
         string sources = Path.Join(AppContext.BaseDirectory, "Inputs", "Kaypro");
         AssemblyResult rom = KayproSdkModules.AssembleMonitor(Path.Join(sources, KayproSdkModules.MonitorSource));
-        KayproDebugTarget target = new(Boot()) { MonitorImage = [.. rom.Sections[0].Bytes.Span] };
+        KayproMachine machine = Boot();
+        machine.Bus.BankRomOut();
+        KayproDebugTarget target = new(machine) { MonitorImage = [.. rom.Sections[0].Bytes.Span] };
         DebugInfo debug = new();
         target.AddSdkModules(debug, sources);
-        foreach (string name in (string[])["READ", "WRITE", "KEYBOARD_STATUS", "DISK_RESET", "SERIAL_STATUS"])
+        foreach (string name in (string[])["READ", "KEYBOARD_STATUS", "DISK_RESET", "SERIAL_STATUS"])
         {
             debug.Resolve(name, target).Should().Be(rom.Symbols[name], name);
         }

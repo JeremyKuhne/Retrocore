@@ -16,7 +16,7 @@
 ;;
 ;; A drive is logged in when it is first selected: the BDOS reads its directory to work out which blocks are in use
 ;; (<LogInDrive>), and keeps a checksum of each directory record. If a checksum is wrong later, the disk was changed,
-;; and the drive is made read-only until a warm boot.
+;; and the drive is made read-only until it is reset, as a warm boot does.
 ;;
 ;; The code is Digital Research's, from its source (DRICPM22, os3bdos.asm), with the names and comments Retrocore's. The
 ;; Kaypro's disk differs from that source in one place, <WriteFileRecord::CheckUpdate>. docs/conversions/Cpm.md has
@@ -139,7 +139,7 @@ ReadOnlyFileVector:
 
 ;; Runs a function on the BDOS's own stack, and goes back to the program by way of <EndCall>.
 ;; In: C = the function, DE = its parameter
-;; Out: HL = the result, which is 0 for a function that has none, A = its low byte, B = its high byte
+;; Out: HL = the result, which starts as 0 for a function that sets none, A = its low byte, B = its high byte
 ;; Also: bdose (DRICPM22)
 .proc CallBdos
     ex de,hl
@@ -194,7 +194,7 @@ FunctionTable:
     .word SetRandomRecord, ResetDriveFunction, ReturnToCaller, ReturnToCaller
     .word WriteZeroFillFunction
 
-;; How many functions there are. A greater number does nothing, and returns 0.
+;; How many functions there are. This number or a greater one does nothing, and returns 0.
 ;; Also: nfuncs (DRICPM22)
 FUNCTION_COUNT = (* - FunctionTable) / 2
 .assert FUNCTION_COUNT = BdosFunction::WRITE_RANDOM_ZERO_FILL + 1, "The table has an entry for each function."
@@ -462,7 +462,7 @@ UnusedParameter:
 ByteBlocks:
     .res 1
 
-;; Set when the function takes an FCB, so that <EndCall> puts its drive back.
+;; Set when <SelectFcbDrive> has run, so that <EndCall> puts the drives back.
 ;; Also: resel (DRICPM22)
 DriveReselected:
     .res 1

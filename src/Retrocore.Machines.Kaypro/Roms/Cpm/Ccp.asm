@@ -157,7 +157,7 @@ WordStart:
 ; Calls to the BDOS.
 
 ;; Forgets every disk's state and selects A:.
-;; Out: A = $FF when A: has a file whose name starts with a dollar sign, as SUBMIT's does
+;; Out: A = $FF when the user has a file on A: whose name starts with a dollar sign, as SUBMIT's does
 ;; Also: initialize (DRICPM22)
 .proc ResetDisks
     ld c,BdosFunction::RESET_DISK_SYSTEM

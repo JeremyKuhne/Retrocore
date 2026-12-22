@@ -205,7 +205,7 @@ FILE_NAME_SIZE = FileControlBlock::EXTENT - FileControlBlock::NAME
     ;; Also: dmaf (DRICPM22)
     SET_DMA_ADDRESS
     GET_ALLOCATION_ADDRESS ;; Returns the address of the drive's allocation bits.
-    WRITE_PROTECT_DISK ;; Makes the drive read-only until a warm boot.
+    WRITE_PROTECT_DISK ;; Makes the drive read-only until it is reset.
     GET_READ_ONLY_VECTOR ;; Returns a bit for each read-only drive.
     SET_FILE_ATTRIBUTES ;; Copies the name's high bits to the directory.
     GET_DISK_PARAMETERS ;; Returns the address of the drive's parameter block.

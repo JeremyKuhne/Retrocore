@@ -305,7 +305,7 @@
 .endproc
 
 ;; Reads the file's next record to the program's address.
-;; Out: ReturnValue = 0, or 1 at the file's end, in the low byte
+;; Out: ReturnValue = 0 if it was, or 1 at the file's end, in the low byte
 ;; Also: seqdiskread (DRICPM22)
 .proc ReadNextRecord
     ld a,ACCESS_SEQUENTIAL
@@ -314,7 +314,7 @@
 .endproc
 
 ;; Reads the FCB's current record to the program's address.
-;; Out: ReturnValue = 0, or 1 for a record that isn't there, in the low byte
+;; Out: ReturnValue = 0 if it was, or 1 for a record that isn't there, in the low byte
 ;; Also: diskread (DRICPM22)
 .proc ReadFileRecord
     ld a,SET
@@ -351,8 +351,8 @@
 .endproc
 
 ;; Writes the file's next record from the program's address.
-;; Out: ReturnValue = 0, 1 when the extent is full and there was no room for another, or 2 when the disk is full, in the
-;;      low byte
+;; Out: ReturnValue = 0 if it was, 1 when the extent is full and there was no room for another, or 2 when the disk is
+;;      full, in the low byte
 ;; Also: seqdiskwrite (DRICPM22)
 .proc WriteNextRecord
     ld a,ACCESS_SEQUENTIAL
@@ -361,7 +361,7 @@
 .endproc
 
 ;; Writes the FCB's current record from the program's address, taking a block for it when it is the first in one.
-;; Out: ReturnValue = 0, 1 when the extent is full, or 2 when the disk is, in the low byte
+;; Out: ReturnValue = 0 if it was, 1 when the extent is full, or 2 when the disk is, in the low byte
 ;; Also: diskwrite (DRICPM22)
 .proc WriteFileRecord
     ;; What the function returns when there is no free block.
@@ -852,6 +852,8 @@
 
 ;; Function 14, <BdosFunction::SELECT_DISK>: makes a drive the current one, if it isn't.
 ;; In: ParameterLow = the drive, 0 for A:
+;; Out: ReturnValue = $FF in its low byte when the drive is logged in and the user has a file on it whose name starts
+;;      with a dollar sign (<LogInDrive>)
 ;; Also: curselect (DRICPM22), func14 (DRICPM22)
 .proc SelectDiskFunction
     ld a,[ParameterLow]
@@ -864,6 +866,10 @@
 
 ;; Selects the drive the FCB names, for the functions that work on files, and puts the user number in the FCB's place
 ;; for it, as the directory's entries have it. <EndCall> puts both back.
+;;
+;; If this logs a drive in and the user has a file on it whose name starts with a dollar sign, <ReturnValue> is $FF from
+;; here on. The functions that open or search set it again, but a read then returns $FF though it read the record, and a
+;; write returns it without writing.
 ;; Also: reselect (DRICPM22)
 .proc SelectFcbDrive
     ;; The bits of an FCB's drive byte that are the drive.

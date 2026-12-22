@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; CP/M 2.2: the command processor's built-in commands, and loading a program
 ;;
-;; Each command parses its own arguments from <NextWord> on, with the drive an argument names selected only while the
+;; Each command parses its own arguments from <NextWord> on, with the drive an argument names selected while the
 ;; command runs. One that finishes goes to <EndCommand>, which wants nothing left on the line.
 
 ;; Prints `READ ERROR`.
@@ -133,7 +133,7 @@
     jp SelectDrive
 .endproc
 
-;; Selects the CCP's drive again, if <SelectNamedDrive> changed it.
+;; Selects the CCP's drive again, if <SelectNamedDrive> changed it and <NamedDrive> still has that drive.
 ;; Also: resetdisk (DRICPM22)
 .proc RestoreDrive
     ld a,[NamedDrive]
@@ -475,7 +475,7 @@
     inc hl
     ld [NextWord],hl
     call ParseName
-    jp nz,Wrong
+    jp nz,Wrong                     ; NamedDrive is the old name's now, so the new name's drive may stay selected
 
     ; If it has a drive, it has to be the new name's.
     pop af

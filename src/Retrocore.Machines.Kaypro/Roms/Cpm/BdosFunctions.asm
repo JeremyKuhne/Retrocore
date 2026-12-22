@@ -15,7 +15,8 @@
 
 ;; Function 13, <BdosFunction::RESET_DISK_SYSTEM>: logs every drive out, makes them writable, selects A: and has records
 ;; read to <DefaultBuffer>.
-;; Out: ReturnValue = $FF in its low byte when A: has a file whose name starts with a dollar sign (<LogInDrive>)
+;; Out: ReturnValue = $FF in its low byte when the user has a file on A: whose name starts with a dollar sign
+;;      (<LogInDrive>)
 ;; Also: func13 (DRICPM22)
 .proc ResetDisksFunction
     ld hl,0
@@ -49,7 +50,7 @@
 ;; Function 17, <BdosFunction::SEARCH_FOR_FIRST>: finds the first entry that matches the FCB, and copies its directory
 ;; record to the program's address.
 ;;
-;; A question mark for the drive matches every entry of the current drive, whatever its user and even if it is free. One
+;; A question mark for the drive matches every entry of the current drive, whatever its user, free ones among them. One
 ;; for the extent matches every extent, but of the FCB's own module.
 ;; In: DE = the FCB
 ;; Out: ReturnValue = the entry's place in the record, 0 to 3, or <NOT_FOUND>
@@ -94,7 +95,7 @@
 .endproc
 
 ;; Function 20, <BdosFunction::READ_SEQUENTIAL>.
-;; Out: ReturnValue = 0, or 1 at the file's end
+;; Out: ReturnValue = 0 (but see <SelectFcbDrive>), or 1 at the file's end
 ;; Also: func20 (DRICPM22)
 .proc ReadSequentialFunction
     call SelectFcbDrive
@@ -102,7 +103,7 @@
 .endproc
 
 ;; Function 21, <BdosFunction::WRITE_SEQUENTIAL>.
-;; Out: ReturnValue = 0, or what <WriteNextRecord> gives
+;; Out: ReturnValue = 0 (but see <SelectFcbDrive>), or what <WriteNextRecord> gives
 ;; Also: func21 (DRICPM22)
 .proc WriteSequentialFunction
     call SelectFcbDrive
@@ -236,6 +237,7 @@
 .endproc
 
 ;; Function 35, <BdosFunction::COMPUTE_FILE_SIZE>.
+;; Out: ReturnValue = <NOT_FOUND>, as its search always runs to the directory's end
 ;; Also: func35 (DRICPM22)
 .proc FileSizeFunction
     call SelectFcbDrive
@@ -275,8 +277,8 @@
     ret
 .endproc
 
-;; Ends every function: puts back the FCB's drive byte, and the drive that was current, if <SelectFcbDrive> changed
-;; them.
+;; Ends a function: puts back the FCB's drive byte, and the drive that was current, if <SelectFcbDrive> changed them. A
+;; question mark for the drive, which it takes for the current one, becomes 0.
 ;; Also: goback (DRICPM22)
 .proc EndCall
     ld a,[DriveReselected]

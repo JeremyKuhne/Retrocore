@@ -7,8 +7,8 @@ using Retrocore.Machines.Apple2;
 namespace Retrocore.Machines.Apple2gs;
 
 /// <summary>
-///  The Apple IIgs's video on its RGB monitor: the IIe's modes as the Mega II scans them from the slow RAM, with the
-///  Video Graphics Controller's colored text and border.
+///  The Apple IIgs's video on its RGB monitor: the IIe's modes as the Mega II scans them from the slow RAM, and the
+///  Video Graphics Controller's Super Hi-Res, colored text and border.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -25,8 +25,16 @@ namespace Retrocore.Machines.Apple2gs;
 ///   lines start where the 200 do.
 ///  </para>
 ///  <para>
-///   Super Hi-Res is not modeled yet, and is black. The composite output, whose color <c>$C021</c> turns off, is not
-///   modeled.
+///   A Super Hi-Res line's control byte is read as its 65 cycles start, in the blanking before its pixels, and its
+///   interrupt set then: [1 ch. 4, Table 4-19] has that at the beginning of the line, and [2 ch. 8] as the beam reaches
+///   the right side. The palette and the line's mode, Super Hi-Res or the IIe's, are taken as its pixels start; the
+///   documents give neither's moment. Its pixels are fetched four bytes in a cycle. Color Fill on a line that starts
+///   with color 0, which [1 ch. 4] has undetermined, starts with the palette's color 0.
+///  </para>
+///  <para>
+///   Not modeled: the composite output, whose color <c>$C021</c> turns off, and the Mega II's own order of the Super
+///   Hi-Res buffer in RAM, which bit 6 of the New-Video register makes linear. Here it is always linear, so the picture
+///   a program makes with that bit wrong is not the hardware's.
 ///  </para>
 /// </remarks>
 public sealed class Apple2gsVideo : IVideoSource
@@ -66,6 +74,16 @@ public sealed class Apple2gsVideo : IVideoSource
     private const int PixelsPerCycle = 16;
     private const int ActiveLeft = (Width - (Columns * PixelsPerCycle)) / 2;
     private const byte SuperHiRes = 0x80;
+    private const int SuperHiResRows = 200;
+    private const int SuperHiResPixels = 0x1_2000;
+    private const int SuperHiResControls = 0x1_9D00;
+    private const int SuperHiResPalettes = 0x1_9E00;
+    private const int BytesPerCycle = 4;
+    private const int BytesPerRow = Columns * BytesPerCycle;
+    private const int BytesPerPalette = 32;
+    private const byte Narrow = 0x80;
+    private const byte InterruptOnLine = 0x40;
+    private const byte ColorFill = 0x20;
     private const byte MonochromeDoubleHiRes = 0x20;
 
     // The characters flash about every 16 frames, as the IIe's do.
@@ -80,6 +98,10 @@ public sealed class Apple2gsVideo : IVideoSource
     private readonly byte[] _textColors = new byte[Columns * Rows];
     private readonly byte[] _newVideo = new byte[Columns * Rows];
     private readonly int[] _languages = new int[Rows];
+    private readonly byte[] _superHiRes = new byte[SuperHiResRows * BytesPerRow];
+    private readonly byte[] _palettes = new byte[SuperHiResRows * BytesPerPalette];
+    private readonly byte[] _controls = new byte[SuperHiResRows];
+    private readonly bool[] _isSuperHiRes = new bool[SuperHiResRows];
     private readonly byte[] _borders = new byte[Apple2gsClock.CyclesPerLine * Apple2gsClock.LinesPerFrame];
 
     /// <summary>
@@ -147,6 +169,7 @@ public sealed class Apple2gsVideo : IVideoSource
         ReadOnlySpan<byte> ram = _megaII.Ram;
         byte main = ram[address];
         FloatingBus = main;
+        if (_clock.Line < SuperHiResRows) { ScanSuperHiRes(_clock.Line, _clock.LineCycle, ram); }
         if (cell < 0) { return; }
         _main[cell] = main;
         _auxiliary[cell] = ram[0x1_0000 | address];
@@ -174,6 +197,14 @@ public sealed class Apple2gsVideo : IVideoSource
             Span<byte> output = pixels.Slice(line * Width * 4, Width * 4);
             RenderBorder(output, line, scanned);
             int row = line - DisplayTop;
+            if (row is >= 0 and < SuperHiResRows
+                && (scanned ? _isSuperHiRes[row] : (_megaII.NewVideo & SuperHiRes) != 0))
+            {
+                output = output.Slice(ActiveLeft * 4, Columns * PixelsPerCycle * 4);
+                RenderSuperHiRes(output, row, scanned);
+                continue;
+            }
+
             if (row is < 0 or >= Rows) { continue; }
             output = output.Slice(DisplayLeft * 4, Apple2Video.Width * 4);
             if (scanned)
@@ -209,6 +240,80 @@ public sealed class Apple2gsVideo : IVideoSource
         }
     }
 
+    // A cycle of one of the 200 lines, whose control byte, palette and pixels are at $E1/9D00, $E1/9E00 and $E1/2000
+    // [1 ch. 4, Figure 4-18].
+    private void ScanSuperHiRes(int row, int lineCycle, ReadOnlySpan<byte> ram)
+    {
+        bool isOn = (_megaII.NewVideo & SuperHiRes) != 0;
+        if (lineCycle == 0)
+        {
+            _controls[row] = ram[SuperHiResControls + row];
+            if (isOn && (_controls[row] & InterruptOnLine) != 0) { _megaII.Vgc.StartInterruptingLine(); }
+        }
+
+        int column = lineCycle - FirstColumnCycle;
+        if (column < 0) { return; }
+        if (column == 0)
+        {
+            _isSuperHiRes[row] = isOn;
+            ram.Slice(PaletteAddress(_controls[row]), BytesPerPalette)
+                .CopyTo(_palettes.AsSpan(row * BytesPerPalette));
+        }
+
+        if (!_isSuperHiRes[row]) { return; }
+        int start = (row * BytesPerRow) + (column * BytesPerCycle);
+        ram.Slice(SuperHiResPixels + start, BytesPerCycle).CopyTo(_superHiRes.AsSpan(start));
+    }
+
+    private static int PaletteAddress(byte control) => SuperHiResPalettes + ((control & 0x0F) * BytesPerPalette);
+
+    private void RenderSuperHiRes(Span<byte> pixels, int row, bool scanned)
+    {
+        ReadOnlySpan<byte> ram = _megaII.Ram;
+        byte control = scanned ? _controls[row] : ram[SuperHiResControls + row];
+        int start = row * BytesPerRow;
+        ReadOnlySpan<byte> data = scanned
+            ? _superHiRes.AsSpan(start, BytesPerRow)
+            : ram.Slice(SuperHiResPixels + start, BytesPerRow);
+
+        ReadOnlySpan<byte> palette = scanned
+            ? _palettes.AsSpan(row * BytesPerPalette, BytesPerPalette)
+            : ram.Slice(PaletteAddress(control), BytesPerPalette);
+
+        // A color is $0RGB, low byte first [1 ch. 4, Figure 4-20].
+        Span<byte> colors = stackalloc byte[16 * 4];
+        for (int i = 0; i < 16; i++)
+        {
+            byte greenBlue = palette[i * 2];
+            colors[i * 4] = (byte)((palette[(i * 2) + 1] & 0x0F) * 0x11);
+            colors[(i * 4) + 1] = (byte)((greenBlue >> 4) * 0x11);
+            colors[(i * 4) + 2] = (byte)((greenBlue & 0x0F) * 0x11);
+            colors[(i * 4) + 3] = 0xFF;
+        }
+
+        if ((control & Narrow) != 0)
+        {
+            // Each of a byte's four pixels has its own four colors of the palette [1 ch. 4, Table 4-21].
+            ReadOnlySpan<byte> groups = [8, 12, 0, 4];
+            for (int x = 0; x < BytesPerRow * 4; x++)
+            {
+                int value = (data[x >> 2] >> (6 - ((x & 3) * 2))) & 3;
+                colors.Slice((groups[x & 3] + value) * 4, 4).CopyTo(pixels[(x * 4)..]);
+            }
+
+            return;
+        }
+
+        int color = 0;
+        for (int x = 0; x < BytesPerRow * 2; x++)
+        {
+            int value = (x & 1) == 0 ? data[x >> 1] >> 4 : data[x >> 1] & 0x0F;
+            if (value != 0 || (control & ColorFill) == 0) { color = value; }
+            colors.Slice(color * 4, 4).CopyTo(pixels[(x * 8)..]);
+            colors.Slice(color * 4, 4).CopyTo(pixels[((x * 8) + 4)..]);
+        }
+    }
+
     private bool FlashPhase => ((_clock.Blankings >> FlashShift) & 1) != 0;
 
     private void RenderRow(
@@ -227,12 +332,6 @@ public sealed class Apple2gsVideo : IVideoSource
         for (int column = 0; column < Columns; column++)
         {
             Span<byte> cell = pixels.Slice(column * 14 * 4, 14 * 4);
-            if ((newVideo[column] & SuperHiRes) != 0)
-            {
-                for (int dot = 0; dot < 14; dot++) { SetPixel(cell, dot, color: 0); }
-                continue;
-            }
-
             bool monochrome = (newVideo[column] & MonochromeDoubleHiRes) != 0
                 && (switches[column] & DoubleHiRes) == DoubleHiRes
                 && !Apple2LineRenderer.IsText(switches[column], row);

@@ -1,8 +1,8 @@
 # Backlog: the Apple IIgs
 
-Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and phase
-2, the core machine, is done ([Progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
-changes them; each phase ends in a review.
+Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and
+phases 2 to 4 are done: the core machine, its keyboard and mouse, and Super Hi-Res ([Progress](#progress)). The proposed
+decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
 and ROM, or at 1 MHz whenever it touches the old machine [1 ch. 2]. Two custom chips split the work: the FPI (Fast
@@ -277,8 +277,14 @@ What is missing:
   power-up the firmware runs the same 14,894 instructions as in MAME, up to the 65C816's first command, whose time
   differs; after that the two follow the same path with different waits.
 
-Phases 2 and 3 are complete but for the mouse firmware's calls from a program, which wait for software that makes them
-(phase 6). Not started from the hosts yet: the debugger, the extension and the Desktop come in phase 8.
+- **Super Hi-Res** (phase 4): 320 and 640 pixels, palettes, Color Fill, line by line, with the scan-line interrupt
+  (`Apple2gsVideo`, `Vgc`). A test picture of all 16 palettes in each mode is the same as MAME's, but for the 640-pixel
+  lines' colors (below) and Color Fill after a line starts with color 0, and the interrupt's status is set in the same
+  blanking.
+
+Phases 2 to 4 are complete but for the mouse firmware's calls from a program, which wait for software that makes them
+(phase 6), and the Desktop's screen size (phase 8). Not started from the hosts yet: the debugger, the extension and the
+Desktop come in phase 8.
 
 What the documents and MAME said to phase 0's questions about memory:
 
@@ -349,6 +355,21 @@ What the documents and Apple's firmware said about ADB:
 - [1 ch. 6] calls bit 12 of a device's register 3 the service request's enable in one place and bit 13 in Table 6-12;
   bit 13 is right, as in the 1985 specification's figure.
 - As it starts, the firmware fills the mouse's registers, so `$C027` shows a movement waiting before there is one.
+
+What the documents and MAME said about Super Hi-Res:
+
+- A scan-line interrupt comes "at the beginning of the scan line" [1 ch. 4, Table 4-19], and when the beam "reaches the
+  right side of the scan line" [2 ch. 8]. Both are the start of the 65 cycles, whose blanking comes before the pixels.
+- In a byte of four 640-mode pixels the first takes colors 8 to 11 of the palette, the second 12 to 15, the third 0 to 3
+  and the fourth 4 to 7 [1 ch. 4, Table 4-21]. MAME 0.289 has 0 to 3 first. The book is followed; the standard color
+  table [4 IIgs #63, Table 2] repeats after eight colors, so software that uses it looks the same either way.
+- Color Fill on a line whose first pixel is color 0 gives "an undetermined color" [1 ch. 4]. MAME's source has a table
+  of which, from tests of the hardware that it credits to John Brooks. This model starts with color 0.
+- MAME's machine clears the scan-line interrupt's status when a program reads `$C02E` or `$C02F`, which no document
+  here says. Not modeled.
+- [1 ch. 4, Table 4-17] has bit 6 of the New-Video register make the buffer linear, and overrides it in Super Hi-Res,
+  without saying what the other order is. A program that fills the buffer with both bits clear and then turns Super
+  Hi-Res on would show its picture out of order on the hardware; here it is always linear.
 
 ## Phases
 

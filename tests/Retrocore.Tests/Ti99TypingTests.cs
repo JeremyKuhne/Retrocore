@@ -32,39 +32,59 @@ public class Ti99TypingTests
         Ti99Typing.Chord('[').Should().Be((Ti99Key.R, (Ti99Key?)Ti99Key.Function));
         Ti99Typing.Chord('}').Should().Be((Ti99Key.G, (Ti99Key?)Ti99Key.Function));
 
-        // Symbols the documents do not legibly place.
-        Ti99Typing.Chord('"').Should().BeNull();
-        Ti99Typing.Chord('?').Should().BeNull();
         Ti99Typing.Chord('\n').Should().BeNull();
+
+        // Every printable character has a key.
+        for (int code = ' '; code <= '~'; code++)
+        {
+            Ti99Typing.Chord(code).Should().NotBeNull($"'{(char)code}' types");
+        }
     }
 
     /// <summary>
-    ///  A character is held, with its modifier, for <see cref="Ti99Typing.HoldClocks"/>, then let go for as long
-    ///  before the next.
+    ///  Once the program scans the keyboard a character goes down, with its modifier, for
+    ///  <see cref="Ti99Typing.HoldClocks"/> after the program reads its column, then stays up for as long after the
+    ///  next scan before the next goes down.
     /// </summary>
     [TestMethod]
     public void KeysAreHeldThenLetGo()
     {
         Ti99Keyboard keyboard = new();
         Ti99Typing typing = new(keyboard);
+        Tms9901 psi = new();
+        Scan(keyboard, psi);
         typing.Type('H').Should().BeTrue();
         typing.Type('i').Should().BeTrue();
-        typing.Type('"').Should().BeFalse();
+        typing.Type('\n').Should().BeFalse();
         typing.Pending.Should().Be(2);
 
-        // The hold is counted from the start of the step that presses the key, so its clock counts toward it.
+        // A busy program doesn't see the keyboard, whatever it did before the character was typed.
+        typing.Advance(10 * Ti99Typing.PartialScanClocks);
+        keyboard.IsDown(Ti99Key.H).Should().BeFalse();
+
+        Scan(keyboard, psi);
         typing.Advance(1);
         keyboard.IsDown(Ti99Key.H).Should().BeTrue();
         keyboard.IsDown(Ti99Key.Shift).Should().BeTrue();
 
-        typing.Advance(Ti99Typing.HoldClocks - 2);
+        typing.Advance(10 * Ti99Typing.HoldClocks);
+        keyboard.IsDown(Ti99Key.H).Should().BeTrue("the program hasn't read its column");
+        ReadColumn(keyboard, psi, Ti99Keyboard.LineOf(Ti99Key.H));
+        typing.Advance(Ti99Typing.HoldClocks - 1);
         keyboard.IsDown(Ti99Key.H).Should().BeTrue();
         typing.Advance(1);
         keyboard.IsDown(Ti99Key.H).Should().BeFalse();
         keyboard.IsDown(Ti99Key.Shift).Should().BeFalse();
         typing.Pending.Should().Be(1);
 
-        typing.Advance(Ti99Typing.HoldClocks);
+        // Looking at some columns, as TI BASIC does for the CLEAR key, isn't a scan.
+        ReadColumn(keyboard, psi, Ti99Keyboard.LineOf(Ti99Key.I));
+        typing.Advance(2 * Ti99Typing.HoldClocks);
+        keyboard.IsDown(Ti99Key.I).Should().BeFalse();
+        Scan(keyboard, psi);
+        typing.Advance(Ti99Typing.HoldClocks - 1);
+        keyboard.IsDown(Ti99Key.I).Should().BeFalse();
+        typing.Advance(1);
         keyboard.IsDown(Ti99Key.I).Should().BeTrue();
         keyboard.IsDown(Ti99Key.Shift).Should().BeFalse();
 
@@ -91,18 +111,74 @@ public class Ti99TypingTests
         keyboard.Type('z').Should().BeTrue();
         keyboard.Pending.Should().Be(1);
 
+        Ti99Bus bus = machine.Console.Bus;
+        for (int column = 0; column < Ti99Keyboard.KeyColumns; column++)
+        {
+            Select(bus, column);
+            bus.ReadCru(Ti99Keyboard.FirstRowInterrupt).Should().BeTrue();
+        }
+
         machine.Run(1_000);
         machine.Console.Keyboard.IsDown(Ti99Key.Z).Should().BeTrue();
 
         // Line 5 (P2-P4 = 5) carries Z on the row of INT10, which reads low while it is held.
-        Ti99Bus bus = machine.Console.Bus;
-        bus.WriteCru(18, value: true);
-        bus.WriteCru(19, value: false);
-        bus.WriteCru(20, value: true);
+        Select(bus, 5);
         bus.ReadCru(Ti99Keyboard.FirstRowInterrupt + 7).Should().BeFalse();
 
         machine.Run(Ti99Typing.HoldClocks);
         bus.ReadCru(Ti99Keyboard.FirstRowInterrupt + 7).Should().BeTrue();
         keyboard.Pending.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A program that reads only the key's column gets the key after <see cref="Ti99Typing.PartialScanClocks"/>.
+    /// </summary>
+    [TestMethod]
+    public void ReadingTheKeysColumnAloneIsEnoughInTime()
+    {
+        Ti99Keyboard keyboard = new();
+        Ti99Typing typing = new(keyboard);
+        Tms9901 psi = new();
+        typing.Type('h').Should().BeTrue();
+        ReadColumn(keyboard, psi, Ti99Keyboard.LineOf(Ti99Key.H));
+        typing.Advance(Ti99Typing.PartialScanClocks - 1);
+        keyboard.IsDown(Ti99Key.H).Should().BeFalse();
+        typing.Advance(1);
+        keyboard.IsDown(Ti99Key.H).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Puts a line on P2-P4.
+    /// </summary>
+    private static void Select(Ti99Bus bus, int line)
+    {
+        for (int bit = 0; bit < 3; bit++)
+        {
+            bus.WriteCru((ushort)(18 + bit), (line & (1 << bit)) != 0);
+        }
+    }
+
+    /// <summary>
+    ///  Reads every column, as the console's key scan does.
+    /// </summary>
+    private static void Scan(Ti99Keyboard keyboard, Tms9901 psi)
+    {
+        for (int column = 0; column < Ti99Keyboard.KeyColumns; column++)
+        {
+            ReadColumn(keyboard, psi, column);
+        }
+    }
+
+    /// <summary>
+    ///  Selects a column and reads a row.
+    /// </summary>
+    private static void ReadColumn(Ti99Keyboard keyboard, Tms9901 psi, int column)
+    {
+        for (int bit = 0; bit < 3; bit++)
+        {
+            psi.WriteBit(18 + bit, (column & (1 << bit)) != 0);
+        }
+
+        keyboard.InputRead(psi, Ti99Keyboard.FirstRowInterrupt);
     }
 }

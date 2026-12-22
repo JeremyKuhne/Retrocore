@@ -120,6 +120,33 @@ public sealed class Ti99Keyboard
     public bool IsDown(Ti99Key key) => (_down[(int)key >> 3] & (1 << ((int)key & 7))) != 0;
 
     /// <summary>
+    ///  Gets the line a key is on.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <returns>The line, 0 to 5.</returns>
+    public static int LineOf(Ti99Key key) => (int)key >> 3;
+
+    /// <summary>
+    ///  Gets the lines, a bit each, that the program has read a row of since <see cref="ForgetReads"/>.
+    /// </summary>
+    public int LinesRead { get; private set; }
+
+    /// <summary>
+    ///  Starts <see cref="LinesRead"/> again with no lines.
+    /// </summary>
+    public void ForgetReads() => LinesRead = 0;
+
+    /// <summary>
+    ///  Notes that the program reads one of the 9901's inputs: one of the rows, INT3-INT10, reads the selected line.
+    /// </summary>
+    /// <param name="psi">The 9901.</param>
+    /// <param name="input">The input's CRU bit.</param>
+    internal void InputRead(Tms9901 psi, int input)
+    {
+        if (input is >= FirstRowInterrupt and < FirstRowInterrupt + Rows) { LinesRead |= 1 << SelectedLine(psi); }
+    }
+
+    /// <summary>
     ///  Sets a joystick's switches.
     /// </summary>
     /// <param name="joystick">The joystick, 1 for joystick A or 2 for B.</param>

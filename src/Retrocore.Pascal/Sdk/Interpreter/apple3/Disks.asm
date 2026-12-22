@@ -7,8 +7,8 @@
 ;; are copied from there. When there is no room for them, the read ends without its last bytes and reports no error:
 ;; <IO_NO_MEMORY> is put in X, but the end of the routine loads another result.
 ;; In:
-;;   Stack = under the return address: the first block, the count of bytes, the buffer's address, the drive, a byte that
-;;     is the buffer's X-byte when ToBank is 1, and the control word when ToBank is 0
+;;   Stack = under the return address: the first block, the count of bytes, the buffer's address, the drive, a byte (the
+;;     buffer's X-byte when ToBank is 1, or else not used), and, when ToBank is 0, the control word
 ;;   ReadBlocks::ToBank = 1 for a buffer in the banks its X-byte says, or 0 for one in the data's
 ;; Out: X = the I/O result
 .proc ReadBlocks

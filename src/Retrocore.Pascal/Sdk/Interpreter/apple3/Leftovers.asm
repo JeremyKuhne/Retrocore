@@ -1,9 +1,11 @@
 ; retrocore: style=strict
 ;; What the file's length takes in after the interpreter's last routine: 8 zeros or 9, and then what was in memory when
-;; Apple built each file. 1.0's builds run up to $B800, where SOS starts, and what they have there is code from an
-;; older <UnitIo.asm>. Nothing uses any of it.
+;; Apple built each file. Pascal 1.0's and SOS 1.1's run up to $B800, where SOS starts, and what they have there is code
+;; from an older <UnitIo.asm>. SOS 1.0's runs up to $C000. Nothing uses any of it.
 
-.if SYSTEM_UTILITIES && VERSION < 110
+.if VERSION < 100
+    .byte $00, $00, $00, $00, $00, $00, $00, $00, $FE, $30
+.elseif SYSTEM_UTILITIES && VERSION < 110
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $0E, $28, $00, $00, $02, $00, $01
     .byte $01, $7E, $F0, $0D, $A5, $8D, $D0, $0D, $A0, $00, $A9, $03, $91, $9C, $4C, $F5
     .byte $96, $A5, $89, $F0, $F3, $AD, $99, $16, $8D, $7D, $16, $A6, $7A, $4C, $87, $B5

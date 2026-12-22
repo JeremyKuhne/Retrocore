@@ -9,7 +9,7 @@
 
 ; The types EQU to GEQ compare, their first operand.
 
-;; Two reals, which `CompareReals` compares; the System Utilities' interpreter has it unimplemented.
+;; Two reals, which `CompareReals` compares; the later System Utilities' interpreter has it unimplemented.
 COMPARE_REAL = 2
 
 ;; Two strings, either of which may be a character.
@@ -94,6 +94,20 @@ COMPARE_WORDS = 12
 
     ;; The top boolean's bit 0.
     TopBoolean = Pointer
+
+.if VERSION < 100
+    ;; The two reals being compared, high byte first: the lower one, and then the top one.
+    Reals = Pointer
+
+    ;; The top real.
+    TopReal = Reals + REAL_SIZE
+
+    ;; Positive, for reals whose bytes compare in their order.
+    REALS_IN_ORDER = 1
+
+    ;; Negative, for two negative reals, whose bytes compare in the reverse of it.
+    REALS_REVERSED = $F4
+.endif
 
     lda #COMPARISON_EQUAL
 
@@ -275,6 +289,7 @@ COMPARE_WORDS = 12
     ;; Tests for a less outcome.
     Less:
     lda #COMPARISON_LESS
+.if VERSION >= 100
     bpl Test
 
     ;; Tests for an unordered outcome: one of the reals is no number (from 1.1), or in the projective mode
@@ -288,6 +303,7 @@ COMPARE_WORDS = 12
     jmp ExecutionError::FloatingPoint
     TestUnordered:
     lda #COMPARISON_UNORDERED
+.endif
 
     Test:
     and Comparison
@@ -298,9 +314,57 @@ COMPARE_WORDS = 12
     pha
     jmp Fetch::Skip2
     PushFalse:
+.if VERSION < 100
+    lda #BOOLEAN_FALSE
+.endif
     pha
     pha
     jmp Fetch::Skip2
+
+.if VERSION < 100
+    ;; Compares two reals, a byte at a time from the high one: neither is an infinity or a NaN, which came with 1.0.
+    CompareReals:
+    ldx #2 * REAL_SIZE - 1
+    PopReal:
+    pla
+    sta Reals,x
+    dex
+    bpl PopReal
+
+    ; Flip both sign bits, so a positive real's bytes compare above a negative one's. When both are negative, the
+    ; outcome is reversed.
+    ldy #REALS_IN_ORDER
+    lda #REAL_NEGATIVE
+    eor TopReal
+    sta TopReal
+    bmi FlipLower
+    lda Reals
+    bpl FlipLower
+    ldy #REALS_REVERSED
+    FlipLower:
+    lda #REAL_NEGATIVE
+    eor Reals
+    sta Reals
+
+    ; Compare the bytes until two differ.
+    ldx #0
+    CompareRealByte:
+    lda Reals,x
+    cmp TopReal,x
+    bne RealsDiffer
+    inx
+    cpx #REAL_SIZE
+    bne CompareRealByte
+    beq Equal
+    RealsDiffer:
+    tya
+    bmi Reversed
+    bcs Greater
+    jmp Less
+    Reversed:
+    bcc Greater
+    jmp Less
+.endif
 
     ;; Compares two booleans by their bit 0, false being the less.
     CompareBooleans:

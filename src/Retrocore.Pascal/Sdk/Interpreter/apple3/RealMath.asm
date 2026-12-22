@@ -12,8 +12,8 @@
 ;; <SyscomRecord::REAL_EXCEPTIONS>, and is an execution error when that bit is set in <SyscomRecord::REAL_TRAPS> too.
 
 .if SYSTEM_UTILITIES
-;; What the dispatch tables have for the real opcodes and standard procedures in the System Utilities' interpreter:
-;; reports <ERROR_UNIMPLEMENTED>.
+;; What the dispatch tables have for the real opcodes and standard procedures in the later System Utilities'
+;; interpreter: reports <ERROR_UNIMPLEMENTED>.
 .if VERSION < 110
 NoRealMath:
     jmp ExecutionError::Unimplemented

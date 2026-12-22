@@ -7,6 +7,17 @@ BANK_PAGE = $20
 ;; The interpreter's 6502 stack, which is also the p-machine's evaluation stack: a word is pushed high byte first.
 Stack = $1B00
 
+.if VERSION < 100
+
+; Memory in the interpreter's bank, below its code.
+
+;; A SOS device's name, its length first: <FindDevices> has SOS put it here, and <OpenDevice> opens it.
+DeviceName = $2100
+
+;; Where <Initialize> reads SYSTEM.MISCINFO, and then SYSTEM.PASCAL's segment dictionary: a block.
+BootBuffer = $2200
+.endif
+
 ; The tables of the segments, in the two pages <Initialize> takes from SOS.
 
 ;; How many active calls use each segment, a word a segment by number. A segment is read in when its count goes up

@@ -2,8 +2,8 @@
 ;; The Compiler's identifier search, and its table of reserved words.
 
 .if SYSTEM_UTILITIES
-;; What <OpcodeTable>'s sister table <CspTable> has for the Compiler's identifier search, which the System Utilities do
-;; not have: reports <ERROR_UNIMPLEMENTED>.
+;; What <OpcodeTable>'s sister table <CspTable> has for the Compiler's identifier search, which the later System
+;; Utilities do not have: reports <ERROR_UNIMPLEMENTED>.
 .if VERSION < 110
 NoIdentifierSearch:
     jmp ExecutionError::Unimplemented
@@ -422,11 +422,16 @@ WordsM:
 WordsN:
     FirstReservedWord 1, "NOT", $26, $00
 
-;; The reserved words that start with "O". OTHERWISE is kept to its first 8 characters.
+;; The reserved words that start with "O". OTHERWISE, which came with 1.0, is kept to its first 8 characters.
 WordsO:
+.if VERSION >= 100
     FirstReservedWord 3, "OF", $0B, $00
     ReservedWord "OR", $28, $07
     ReservedWord "OTHERWIS", $36, $00
+.else
+    FirstReservedWord 2, "OF", $0B, $00
+    ReservedWord "OR", $28, $07
+.endif
 
 ;; The reserved words that start with "P". PROCEDURE is kept to its first 8 characters.
 WordsP:
@@ -439,8 +444,8 @@ WordsR:
     FirstReservedWord 2, "REPEAT", $16, $00
     ReservedWord "RECORD", $2D, $00
 
-;; The reserved words that start with "S". `SEGMENT` has `PROGRAM`'s token, and SEPARATE, which 1.2 leaves out,
-;; OTHERWISE's.
+;; The reserved words that start with "S". `SEGMENT` has `PROGRAM`'s token, and SEPARATE, which 1.2 leaves out, has
+;; the one that OTHERWISE has from 1.0.
 WordsS:
 .if VERSION >= 120
     FirstReservedWord 2, "SET", $2A, $00

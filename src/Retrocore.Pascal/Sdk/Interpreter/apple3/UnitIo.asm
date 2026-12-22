@@ -121,6 +121,8 @@ UnitDrives:
     .assert * - UnitDrives = UNIT_REMOTE_OUT + 1, "The other drives follow the remote line."
     .byte 2, 3, 4, 5
 
+; Before 1.0 the graphics screen, the printer and unit 8 can only write, and unit 7 can only read.
+
 ; UnitDrives, UnitWriters and UnitReaders overlap: unit 0 has no slot of its own in the last two, whose first entry is
 ; unit 1's.
 
@@ -133,7 +135,11 @@ UnitWriters = * - 2
     UnitWriter UNIT_BOOT_DISK, 0
     UnitWriter UNIT_SECOND_DISK, 0
     UnitWriter UNIT_PRINTER, Bios::PrinterWrite
+.if VERSION >= 100
     UnitWriter UNIT_REMOTE_IN, Bios::RemoteWrite
+.else
+    UnitWriter UNIT_REMOTE_IN, 0
+.endif
     UnitWriter UNIT_REMOTE_OUT, Bios::RemoteWrite
     .res 2 * (LAST_UNIT - UNIT_REMOTE_OUT)
 
@@ -141,13 +147,25 @@ UnitWriters = * - 2
 UnitReaders = * - 2
     UnitReader UNIT_CONSOLE, Bios::ConsoleRead
     UnitReader UNIT_SYSTERM, Bios::ConsoleRead
+.if VERSION >= 100
     UnitReader UNIT_GRAPHICS, Bios::GraphicsRead
+.else
+    UnitReader UNIT_GRAPHICS, 0
+.endif
     ; The disks are not character units.
     UnitReader UNIT_BOOT_DISK, 0
     UnitReader UNIT_SECOND_DISK, 0
+.if VERSION >= 100
     UnitReader UNIT_PRINTER, Bios::PrinterRead
+.else
+    UnitReader UNIT_PRINTER, 0
+.endif
     UnitReader UNIT_REMOTE_IN, Bios::RemoteRead
+.if VERSION >= 100
     UnitReader UNIT_REMOTE_OUT, Bios::RemoteRead
+.else
+    UnitReader UNIT_REMOTE_OUT, 0
+.endif
     .res 2 * (LAST_UNIT - UNIT_REMOTE_OUT)
 
 ;; The unit calls' shared state and helpers, for <StandardProcedures>' unit calls and I/O results.
@@ -884,6 +902,10 @@ IoReturn:
 ;; <USTAT at StandardProcedures::UnitStatus>, the standard procedure UNITSTATUS: pops the control word, the status
 ;; record's address (two words, added) and the unit, and has the BIOS fill the record, or take it as a control
 ;; request (see <UnitRequest>). Unit 0 is <DeviceTable>'s.
+;;
+;; Before 1.0 the record's address is one word, and a unit of the interpreter's own must be a character unit that can
+;; do what the control word's bit 0 says, read for 1 or write for 0; for any other, a disk too, the result is
+;; <IO_BAD_REQUEST>.
 .proc UnitStatus
     ; Pop the control word.
     pla
@@ -891,11 +913,12 @@ IoReturn:
     pla
     sta UnitIo::Control+1
 
-    ; Pop the record's address: a word, plus a word.
+    ; Pop the record's address: a word, plus a word from 1.0.
     pla
     sta Buffer
     pla
     sta Buffer+1
+.if VERSION >= 100
     clc
     pla
     adc Buffer
@@ -903,6 +926,7 @@ IoReturn:
     pla
     adc Buffer+1
     sta Buffer+1
+.endif
 
     ; Pop the unit. Is it an attached one?
     pla
@@ -930,6 +954,26 @@ IoReturn:
     cmp #0
     beq PushArguments
     jsr UnitIo::CheckUnit
+.if VERSION < 100
+
+    ; Can it read, or write? The high byte says: the low byte of a routine's address can be 0.
+    asl a
+    tax
+    lda UnitIo::Control
+    and #CONTROL_STATUS_INPUT
+    beq CheckWriter
+    lda UnitReaders+1,x
+    bne IsSupported
+    BadRequest:
+    ldy #SyscomRecord::IO_RESULT
+    lda #IO_BAD_REQUEST
+    sta (SyscomPointer),y
+    jmp Fetch::Skip2
+    CheckWriter:
+    lda UnitWriters+1,x
+    beq BadRequest
+    IsSupported:
+.endif
     lda UnitIo::Unit
     cmp #UNIT_REMOTE_IN
     bne PushArguments

@@ -161,6 +161,11 @@ export function ejectedMediaLabel(device: Device | undefined, id: string, known?
     return known ?? (answer ? path.basename(answer) || undefined : undefined) ?? mediaLabel(device, id);
 }
 
+/** The drives with a disk the machine ejected that is not among those seen, so their rows open to show it. */
+export function newlyEjected(devices: readonly Device[], seen: ReadonlySet<string>): Device[] {
+    return devices.filter(device => device.ejected?.some(kept => !seen.has(kept.id)));
+}
+
 /** A Save As dialog's title, which says that a file the save replaces is kept as a backup, as the host keeps it. */
 export function saveAsTitle(title: string): string {
     return `${title} (a file it replaces is kept as a backup)`;

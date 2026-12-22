@@ -1091,6 +1091,41 @@ public sealed class CartridgeHostTests
         calls.Should().Equal("first", "second");
     }
 
+    /// <summary>
+    ///  A row that asks to be revealed, as a disk the machine ejected, opens the closed rows above it as it appears;
+    ///  one closed since stays closed until another appears, also when the row goes and comes back.
+    /// </summary>
+    [TestMethod]
+    public void DesktopTreeOpensForARowThatAppears()
+    {
+        ViewTree tree = new();
+        void Show(params string[] ejected) => tree.Show([new TreeNode
+        {
+            Id = "controller", Label = "Controller", State = TreeState.Expanded, Children = [new TreeNode
+            {
+                Id = "drive", Label = "Drive", Description = $"{ejected.Length}", State = TreeState.Collapsed,
+                Children = [.. ejected.Select(id => new TreeNode { Id = id, Label = id, Reveal = true })],
+            }],
+        }]);
+
+        string[] Rows() => [.. tree.Shown.Select(row => row.Label)];
+
+        Show();
+        tree.Click("controller").Should().BeTrue();
+        Rows().Should().Equal("Controller");
+        Show("k-1");
+        Rows().Should().Equal("Controller", "Drive", "k-1");
+        tree.Click("drive").Should().BeTrue();
+        Show("k-1", "k-2");
+        Rows().Should().Equal("Controller", "Drive", "k-1", "k-2");
+        tree.Click("drive").Should().BeTrue();
+        Show("k-2");
+        Rows().Should().Equal("Controller", "Drive");
+        Show();
+        Show("k-2");
+        Rows().Should().Equal("Controller", "Drive");
+    }
+
     private static CocoDebugTarget Coco(JsonObject? extra = null)
     {
         JsonObject args = new() { ["roms"] = "sdk", ["controllers"] = false };

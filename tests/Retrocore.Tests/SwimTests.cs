@@ -101,7 +101,8 @@ public sealed class SwimTests
     }
 
     /// <summary>
-    ///  The phase lines are outputs from reset, are the same in both halves, and keep their levels through a switch.
+    ///  The phase lines are outputs from reset and in the IWM, are the same in both halves, and keep their levels through
+    ///  a switch.
     /// </summary>
     [TestMethod]
     public void BothHalvesShareThePhases()

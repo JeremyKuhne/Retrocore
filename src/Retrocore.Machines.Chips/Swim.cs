@@ -12,18 +12,20 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   The chip starts as the IWM. Four writes in a row to the IWM's mode register with bit 6 set, clear, set and set
-///   switch it to the ISM, and clearing bit 6 of the ISM's mode switches it back [1, "Switching Modes"; 2, p. 12]. The
-///   phase lines keep their levels through a switch [2, p. 21], and the rest of each half keeps its state. In the IWM
-///   the lines are all outputs, whatever the ISM made them [2, p. 4]; the earlier [1, "Phase Pins"] has the ISM's
-///   directions hold in both. The documents do not say whether other accesses may come between the four writes, or what
-///   clearing bit 6 with the motor on does, which [1] rules out; here they may, and it switches.
+///   switch it to the ISM, and clearing bit 6 of the ISM's mode switches it back [1, "Switching Modes"; 2, p. 12].
+///   The phase lines keep their levels through a switch [2, p. 21], and the rest of each half keeps its state. In
+///   the IWM the lines are all outputs, whatever the ISM made them [2, p. 4]; the earlier [1, "Phase Pins"] has the
+///   ISM's directions hold in both. The documents do not say whether other accesses may come between the four
+///   writes; here they may. They want the motor off to switch, but not what happens with it on; here the IWM needs
+///   it off and the ISM does not.
 ///  </para>
 ///  <para>
-///   The ISM's registers are at A0-A2, written with A3 clear and read with it set [2, pp. 20-26]. With no serial data
-///   modeled, its FIFO is always empty, its error and correction registers read 0, the setup register's timer never
-///   keeps the motor on, and the phase lines a program makes inputs read 0, as nothing drives them. The bits that change how the IWM's timer and latch work, written at the CRC
-///   register, are kept but do nothing. The chip has no read/write line, so a processor's read of a write address, or
-///   write of a read one, would write what is on the bus or read into it; here they do nothing.
+///   The ISM's registers are at A0-A2, written with A3 clear and read with it set [2, pp. 20-26]. With no serial
+///   data modeled, its FIFO is always empty, its error and correction registers read 0, the setup register's timer
+///   never keeps the motor on, and the phase lines a program makes inputs read 0, as nothing drives them. The bits
+///   that change how the IWM's timer and latch work, written at the CRC register, are kept but do nothing. The chip
+///   has no read/write line, so a processor's read of a write address, or write of a read one, would write what is
+///   on the bus or read into it; here they do nothing.
 ///  </para>
 ///  <para>
 ///   References: [1] <em>SWIM Chip Specification</em> (Apple, September 1987); [2] <em>SWIM Chip User's Reference</em>,
@@ -41,8 +43,9 @@ public sealed class Swim
     private const byte RoomForTwo = 0x40;
     private const byte MotorOn = 0x10;
 
-    // SENSE and RDDATA, which the chip pulls up.
-    private const byte InputsHigh = 0x0C;
+    // The inputs. Nothing pulls RDDATA low without a drive.
+    private const byte SenseHigh = 0x08;
+    private const byte ReadDataHigh = 0x04;
 
     // The writes of the mode register's bit 6 that switch to the ISM, the first in bit 3.
     private const int SwitchSequence = 0b1011;
@@ -192,7 +195,8 @@ public sealed class Swim
     {
         get
         {
-            int value = InputsHigh;
+            int value = ReadDataHigh;
+            if (Iwm.Sense) { value |= SenseHigh; }
             if ((Mode & IsmModes.MotorOn) != 0) { value |= MotorOn; }
             if ((Mode & IsmModes.Write) != 0) { value |= RoomForOne | RoomForTwo; }
             return (byte)value;

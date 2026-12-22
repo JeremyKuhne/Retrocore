@@ -11,15 +11,16 @@ namespace Retrocore.Machines.Apple2;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   RAM is at $0000-$7FFF and the EPROM at $8000-$FFFF. In the page at $0A00, A7 and A6 choose the SWIM, the head select
-///   line or the light, and A0 sets the line or puts the light out. That the SWIM has all of $0A00-$0A3F is from the
-///   firmware's <c>SelfTest::Idle</c>, which reads all of memory but that, to leave the SWIM alone. An access there does
-///   not reach the RAM below, which the host still sees; a read of anything but the SWIM gives the RAM's byte, which
-///   the firmware never uses.
+///   RAM is at $0000-$7FFF and the EPROM at $8000-$FFFF. In the page at $0A00, A7 and A6 choose the SWIM, the head
+///   select line or the light, and A0 sets the line or puts the light out. The firmware's <c>SelfTest::Idle</c>,
+///   which reads all of memory but $0A00-$0A3F to leave the SWIM alone, agrees that A5 and A4 do not count. An
+///   access there does not reach the RAM below, which the host still sees; a read of anything but the SWIM gives the
+///   RAM's byte, which the firmware never uses.
 ///  </para>
 ///  <para>
-///   The addresses of the head select line and the light are named by Apple's firmware; that A0 alone sets them, on a
-///   read as on a write, is as MAME's a2superdrive.cpp has it.
+///   Apple's firmware uses only $0A40 and $0A41 for the line, and $0A80 and $0A81 for the light; that a read works
+///   them as a write does is as MAME's a2superdrive.cpp has it. That they, and the SWIM's sixteen addresses, repeat
+///   through each quarter of the page is an assumption.
 ///  </para>
 /// </remarks>
 public sealed class Apple2SuperDriveBus : IBus<ushort, byte>

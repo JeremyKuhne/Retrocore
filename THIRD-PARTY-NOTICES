@@ -854,8 +854,9 @@ in this repository.
 26. MAME — a2superdrive.cpp, the Apple II 3.5 Disk Controller Card (https://github.com/mamedev/mame)
 
    src/Retrocore.Machines.Apple2/Disk/Apple2SuperDriveCard.cs and Apple2SuperDriveBus.cs follow MAME 0.289's
-   src/devices/bus/a2bus/a2superdrive.cpp where Apple published nothing: which of the host's addresses reach the card's
-   RAM, which of its processor's reach the SWIM, the head select line and the light, and the processor's clock.
+   src/devices/bus/a2bus/a2superdrive.cpp where Apple published nothing: which of the host's addresses reach the
+   card's RAM, that a read of the head select line's or the light's address works it as a write does, and the
+   processor's clock.
 
    BSD-3-Clause License
 

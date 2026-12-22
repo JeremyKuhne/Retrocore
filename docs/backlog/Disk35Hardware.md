@@ -43,7 +43,7 @@ Q3 line: two cycles in each of the host's. Its map:
 | Card address | What |
 | --- | --- |
 | $0000-$7FFF | 32 KB of static RAM |
-| $0A00-$0A3F | The SWIM at A0-A3, over RAM: IWM switches at reset, ISM registers (write $0-$7, read $8-$F) once switched |
+| $0A00-$0A0F | The SWIM (repeated to $0A3F), over RAM: IWM switches at reset, ISM registers (write $0-$7, read $8-$F) once switched |
 | $0A40, $0A41 | Head select: side 0, side 1 (any access) |
 | $0A80, $0A81 | The diagnostic LED on, off |
 | $8000-$FFFF | The EPROM |
@@ -135,8 +135,8 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 1. **The card's computer.** The 65C02, RAM, EPROM, I/O page, host window and bank latch, and the $C800 claim. Stub
    the SWIM so the self-test's checks pass. Done when the self-test passes and the slot page shows the SmartPort
    signature with its waits released. With no drives, a ProDOS STATUS of unit 0 answers through Apple's own code.
-2. **The SWIM, IWM and ISM.** (Its registers and the switch are built; the serial data is not.) Mode switching, the parameter RAM, the FIFO, the phase register and the error
-   register, checked against the self-test's SWIM test and MAME's model.
+2. **The SWIM, IWM and ISM.** Mode switching, the parameter RAM and the phase register, which are built; the FIFO and
+   the error register, which are not. Checked against the self-test's SWIM test and MAME's model.
 3. **The drives' senses and commands.** Drive detection, motor, step, eject and the senses, until `Drives::Find` finds two
    FDHDs and a STATUS reports them as Apple's DIB does.
 4. **Reading.** GCR tracks with the speed zones and the tachometer, then MFM, from `Disk35Disk`. Done when ProDOS 8

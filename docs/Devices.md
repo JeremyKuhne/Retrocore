@@ -217,14 +217,16 @@ S1-1 off, on by default), and `refresh`, the waiting 6502's read in each Z80 opc
 SoftCard /// has none. The Apple III Plus's `video` row has one, `interlace`, its
 [interlace switch](Apple3.md#the-apple-iii-plus).
 
-`retro/hardware` changes the machine at once, running or stopped, and returns the new `retro/devices` body. A Disk
-II added to a slot answers at $C080 plus 16 times the slot and at its ROM page, $Cn00, with firmware built from the
-SDK's sources (16- or 13-sector), so `PR#5` boots it, and the startup scan finds it after a reset. Its drives are
+`retro/hardware` changes the machine at once, running or stopped, and returns the new `retro/devices` body. A Disk II
+added to a slot answers at $C080 plus 16 times the slot and at its ROM page, $Cn00, with firmware built from the SDK's
+sources (16- or 13-sector), so `PR#5` boots it, and the startup scan finds it after a reset. Its drives are
 `slot5disk1` and `slot5disk2`; slot 6's keep `disk1` and `disk2`. The 3.5 disk controller, one per machine, answers the
 same way with the SDK's own firmware (`Disk35.rom.asm`), or, added with `addSuperDrive`, with Apple's on its own
-processor; its drives are `disk35d1` and `disk35d2` in whichever slot it is. Removing a card ejects its disks. The
-changes last for the session; the launch configuration is unchanged. The session sends the same body as a `retro/devices` event whenever any device's
-state changes: on each stop, and with the running frames while the machine runs.
+processor; its drives are `disk35d1` and `disk35d2` in whichever slot it is. Removing a card ejects its disks. On the
+Apple IIgs a card answers so only once the firmware gives it its slot, as the power next comes on
+([AppleIIgs.md](AppleIIgs.md#cards)). The changes last for the session, but for that slot's setting in an Apple IIgs's
+`batteryRam` file; the launch configuration is unchanged. The session sends the same body as a `retro/devices` event
+whenever any device's state changes: on each stop, and with the running frames while the machine runs.
 
 The body's `configuration` is what a later launch can restore: each slot's card (`languageCard` or `firmwareCard` in
 slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35` or `superDrive` (the 3.5 disk controller; a later launch keeps the kind it gives itself), `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or

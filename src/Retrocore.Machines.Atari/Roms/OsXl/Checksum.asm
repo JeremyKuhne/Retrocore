@@ -93,19 +93,27 @@ CHECKSUM_ROM_2_RANGES:
     .word $E000, ROM_2_CHECKSUM
     .word CPU_VECTORS, $0000
 
-.if VERSION = VERSION_600XL
+.if (VERSION = VERSION_600XL) | OS_1200XL
     .res 8, $00                     ; unused
 .else
     .res 3, $00                     ; unused
 .endif
 
-;; The second half's identity: the date (day, month and year, in BCD), an option byte, the part number (two letters,
-;; here "BB", and six BCD digits) and the revision, the build's VERSION.
+;; The second half's identity: the date (day, month and year, in BCD), an option byte, the part number (two letters
+;; and six BCD digits) and the revision, the build's VERSION.
 ;; See: <ROM_1_IDENTITY>
 ROM_2_IDENTITY:
     .byte ROM_DAY, ROM_MONTH, ROM_YEAR
+.if OS_1200XL
+    .byte $01                       ; the option byte
+.else
     .byte $02                       ; the option byte
+.endif
+.if OS_1200XL
+    .byte "AA", $00, $00, ROM_PART
+.else
     .byte "BB", $00, $00, ROM_PART
+.endif
     .byte VERSION
 
 ;; The checksum of the ROM's second half, which <CHECKSUM_ROM_2> compares: the 16-bit sum of the bytes of $E000-$FFF7

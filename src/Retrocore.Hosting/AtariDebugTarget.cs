@@ -56,6 +56,11 @@ internal sealed partial class AtariDebugTarget
     /// </summary>
     internal const int HelpKey = AtariMachine.HelpKey;
 
+    /// <summary>
+    ///  The key code for the 1200XL's F1; F2 to F4 follow it.
+    /// </summary>
+    internal const int F1Key = AtariMachine.F1Key;
+
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
     private readonly AtariMachine _machine;
@@ -377,18 +382,24 @@ internal sealed partial class AtariDebugTarget
     /// <inheritdoc cref="IInputService.MaximumKey"/>
     /// <remarks>
     ///  <para>
-    ///   <see cref="SystemResetKey"/>, the highest of the keys that type nothing, or the XL and XE's
-    ///   <see cref="HelpKey"/> after it.
+    ///   The highest of the keys that type nothing: <see cref="SystemResetKey"/>, the XL and XE's <see cref="HelpKey"/>
+    ///   after it, or the 1200XL's F4 after that.
     ///  </para>
     /// </remarks>
-    public override int MaximumKey => _machine.Model.IsXl ? HelpKey : SystemResetKey;
+    public override int MaximumKey => _machine.Model switch
+    {
+        AtariModel.Atari1200XL => F1Key + 3,
+        { IsXl: true } => HelpKey,
+        _ => SystemResetKey
+    };
 
     /// <inheritdoc cref="IInputService.Key"/>
     /// <remarks>
     ///  <para>
     ///   ATASCII through the keyboard's queue, a carriage return as RETURN; above it, the keys that type nothing, held
     ///   for a tenth of a second: <see cref="StartKey"/>, <see cref="SelectKey"/>, <see cref="OptionKey"/>,
-    ///   <see cref="BreakKey"/>, <see cref="SystemResetKey"/> and the XL and XE's <see cref="HelpKey"/>.
+    ///   <see cref="BreakKey"/>, <see cref="SystemResetKey"/>, the XL and XE's <see cref="HelpKey"/> and the 1200XL's F1 to
+    ///   F4, from <see cref="F1Key"/>.
     ///  </para>
     /// </remarks>
     public override bool Key(int code)
@@ -496,7 +507,7 @@ internal sealed partial class AtariDebugTarget
         bool pal = _machine.Bus.Standard == AtariVideoStandard.Pal;
         return
         [
-            new("model", "Atari", ModelName, "The launch's model: atari800, atari400, atari600xl, atari800xl, atari65xe or atari130xe."),
+            new("model", "Atari", ModelName, "The launch's model: atari800, atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe."),
             new(
                 "cpu",
                 "Processor",
@@ -584,7 +595,7 @@ internal sealed partial class AtariDebugTarget
         {
             // BASIC built beside the OS's dumps says so itself; built with the OS, the row's end says it of both.
             names.Add(AtariSdkModules.BasicVersionOf(left.Rom) is { } basic
-                ? $"Atari BASIC rev. {(char)('A' + basic - 1)}" + (SdkBasic && !SdkRoms && !_machine.Model.IsXl ? " from the SDK's source" : "")
+                ? $"Atari BASIC rev. {(char)('A' + basic - 1)}" + (SdkBasic && !SdkRoms && !_machine.Model.HasBuiltInBasic ? " from the SDK's source" : "")
                 : $"left cartridge, {left.Size / 1024} KB");
         }
 

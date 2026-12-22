@@ -2,9 +2,9 @@
 ;;
 ;; The warm start (<WARM_START>) and the cold start (<COLD_START>); the RESET key's entry, the 6502's reset, which tells
 ;; the two apart by PUPBT1-PUPBT3; the handler table copied into HATABS, the start-up's messages and the defaults of
-;; page two's vectors; the memory test, which also turns the built-in BASIC on or off; the hardware's clearing; and the
-;; disk and cassette boots. With no BASIC, cartridge or booted program, DOSVEC leads to the self-test, where the 400 and
-;; 800 had the memo pad.
+;; page two's vectors; the memory test, which also turns the built-in BASIC on or off, except on the 1200XL; the
+;; hardware's clearing; and the disk and cassette boots. With no BASIC, cartridge or booted program, DOSVEC leads to the
+;; self-test, or the 1200XL's logo, where the 400 and 800 had the memo pad.
 ;;
 ;; The start-up takes the steps the OS User's Manual's section 7 lists, and its section 10 describes the boots; the XL
 ;; Addendum gives what the XL added.
@@ -56,6 +56,7 @@ PAL_MASK = %00001110                ;; PAL's bits, all 0 on a PAL machine
 ; The hardware's set-up.
 
 PORTB_START = $FF                   ;; PORTB: the OS ROM on, and BASIC, the self-test and the extra banks off
+SKCTL_FAST_PADDLES = %00000100      ;; SKCTL's bit for a scan of the paddles in two lines, for the 1200XL's jumpers
 SKCTL_START = $22                   ;; SKCTL: the keyboard's scan, and the serial port's sending mode
 AUDC_START = $A0                    ;; AUDC3 and AUDC4: a pure tone at volume 0
 AUDCTL_START = $28                  ;; AUDCTL: channel 3 clocked at 1.79 MHz and joined to channel 4
@@ -107,21 +108,30 @@ RESET_DELAY:
 ;; everything afresh.
 ;;
 ;; The start-up tests and sizes the RAM; clears it and checks the ROM, or on a warm start clears only the OS's
-;; variables; notes
-;; the state of BASIC; sets the margins, the auto-repeat, the vectors, HATABS and the OS's parts; goes to the
-;; self-test's memory test when the ROM or RAM is bad; and starts the cartridge or BASIC, boots the cassette or the
-;; disk, and runs what it found: the cartridge or BASIC through CARTCS, or DOSVEC.
+;; variables; notes the state of BASIC, except on the 1200XL; sets the margins, the auto-repeat, the vectors, HATABS and
+;; the OS's parts; goes to the self-test's memory test when the ROM or RAM is bad, on the 1200XL only with jumper J1;
+;; and starts the cartridge or BASIC, boots the cassette or the disk, and runs what it found: the cartridge or BASIC
+;; through CARTCS, or DOSVEC.
+;;
+;; The 1200XL's ROM test always fails at a power-up: PBCTL is still 0, as <CLEAR_HARDWARE> leaves it there, so PORTB is
+;; the direction register and the self-test's ROM, which the first checksum covers, doesn't come in. Without J1 nothing
+;; shows it.
 ;; See: <WARM_START>, <COLDSV>, <TEST_MEMORY>, <INIT_OS>, <DISK_BOOT>, <CASSETTE_BOOT>
 COLD_START:
     lda #$00                        ; WARMST = 0, a power-up start
 COLD_START_FLAG:
     sta WARMST
-    sei
+.if OS_1200XL = 0
+    sei                             ; for a program's jump to COLDSV, which leaves IRQs on in the 1200XL's
+.endif
     cld
     ldx #$FF
     txs
     jsr TEST_MEMORY
-.if VERSION = VERSION_600XL
+.if OS_1200XL
+    jsr CLEAR_HARDWARE
+.endif
+.if (VERSION = VERSION_600XL) | OS_1200XL
     lda WARMST
     bne COLD_START_WARM_CLEAR
     lda #$01                        ; no fault found yet
@@ -157,11 +167,11 @@ COLD_START_CLEAR_NEXT:
     ldx RAMLO+1
     cpx TRAMSZ
     bne COLD_START_CLEAR_RAM
-    lda #<POWER_UP_DISPLAY          ; DOSVEC = the self-test
+    lda #<POWER_UP_DISPLAY          ; DOSVEC = the self-test, or the logo
     sta DOSVEC
     lda #>POWER_UP_DISPLAY
     sta DOSVEC+1
-    lda PORTB                       ; the self-test's ROM in, for its checksum
+    lda PORTB                       ; the self-test's ROM in, for its checksum; not so on the 1200XL
     and #~PORTB_SELF_TEST_OFF & $FF
     sta PORTB
     jsr CHECKSUM_ROM_1
@@ -201,6 +211,7 @@ COLD_START_WARM_CLEAR_ZERO_PAGE:
     bpl COLD_START_WARM_CLEAR_ZERO_PAGE
 
 COLD_START_SET_UP:
+.if OS_1200XL = 0
     ldx #$00
     lda PORTB
     and #PORTB_BASIC_OFF
@@ -208,6 +219,7 @@ COLD_START_SET_UP:
     inx
 COLD_START_BASIC_FLAG:
     stx BASICF                      ; 0 with BASIC on, 1 with it off, for the next warm start
+.endif
     lda #POWER_UP_1
     sta PUPBT1
     lda #POWER_UP_2
@@ -239,14 +251,39 @@ COLD_START_VECTORS:
     sta VDSLST,x
     dex
     bpl COLD_START_VECTORS
+.if OS_1200XL
+    jsr INIT_OS
+.endif
     ldx #BOOT_ERROR_MESSAGE - DEFAULT_HANDLERS - 1
 COLD_START_HANDLERS:
     lda DEFAULT_HANDLERS,x
     sta HATABS,x
     dex
     bpl COLD_START_HANDLERS
+.if OS_1200XL
+    lda SSKCTL                      ; read the jumpers, which are on paddles 4 to 7's lines, by a fast scan
+    ora #SKCTL_FAST_PADDLES
+    sta SKCTL
+    sta WSYNC                       ; the scan takes two lines
+    sta WSYNC
+    sta WSYNC
+    ldx #POT7 - POT4
+COLD_START_JUMPERS:
+    lda POT4,x
+    asl A                           ; carry = 1 with the line open, which counts to 228: no jumper
+    rol JMPERS
+    dex
+    bpl COLD_START_JUMPERS
+    lda SSKCTL
+    sta SKCTL
+    cli
+    lda JMPERS
+    ror A
+    bcs COLD_START_CARTRIDGE        ; no jumper J1: no self-test, whatever the faults
+.else
     jsr INIT_OS
     cli
+.endif
     lda NGFLAG
     bne COLD_START_CARTRIDGE        ; the ROM and RAM are good
     lda PORTB                       ; a fault: to the self-test's memory test, which shows it
@@ -260,6 +297,11 @@ COLD_START_HANDLERS:
 COLD_START_CARTRIDGE:
     ldx #$00
     stx TRAMSZ                      ; no cartridge yet
+.if OS_1200XL
+    lda TRIG3
+    ror A
+    bcc COLD_START_OPEN_EDITOR      ; no cartridge
+.endif
 COLD_START_LEFT_CART:
     ldx RAMSIZ
     cpx #LEFT_SLOT_RAM
@@ -367,8 +409,8 @@ DEFAULT_INTERRUPT_VECTORS:
     .word EXIT_VBLANK               ; VVBLKD: the exit
     .assert * - DEFAULT_INTERRUPT_VECTORS = VVBLKD + 2 - VDSLST, "The defaults cover VDSLST-VVBLKD."
 
-;; Starts a diagnostic cartridge, or clears the hardware, turns the built-in BASIC on or off, and finds the size of the
-;; RAM.
+;; Starts a diagnostic cartridge, or clears the hardware and turns the built-in BASIC on or off, neither on the 1200XL,
+;; and finds the size of the RAM.
 ;;
 ;; At power-up BASIC goes on unless OPTION is held; on a warm start it stays as BASICF has it. The test looks at one
 ;; byte in every page from $2800 up, stopping at the first that doesn't hold what is written to it, and puts each byte
@@ -386,6 +428,7 @@ TEST_MEMORY:
     bpl TEST_MEMORY_BASIC           ; not a diagnostic cartridge
     jmp (CARTAD)
 TEST_MEMORY_BASIC:
+.if OS_1200XL = 0
     jsr CLEAR_HARDWARE
     lda PORTB                       ; BASIC off
     ora #PORTB_BASIC_OFF
@@ -403,6 +446,7 @@ TEST_MEMORY_BASIC_ON:
     lda PORTB
     and #~PORTB_BASIC_OFF & $FF
     sta PORTB
+.endif
 TEST_MEMORY_SIZE:
     lda #<MEMORY_TEST_START
     tay
@@ -440,11 +484,12 @@ CHECKSUM_CARTRIDGE_LOOP:
     sta CARTCK
     rts
 
-;; Clears the custom chips' registers and sets up the PIA and POKEY.
+;; Clears the custom chips' registers and sets up the PIA and POKEY; on the 1200XL <INIT_INTERRUPTS> sets up the PIA.
 ;;
 ;; Every register of GTIA, POKEY and ANTIC gets 0, and so does every address in the PIA's page but $D301, PORTB, whose
 ;; bits hold the memory map. Port A becomes an input for the joysticks, and port B an output, with every bit 1. The
-;; cassette's motor is off and the serial bus's command line high.
+;; cassette's motor is off and the serial bus's command line high. On the 1200XL the PIA gets 0 throughout, which makes
+;; both ports inputs.
 ;; Uses: A, X
 ;; Keeps: Y
 CLEAR_HARDWARE:
@@ -455,28 +500,19 @@ CLEAR_HARDWARE_LOOP:
     sta HPOSP0,x
     sta DMACTL,x
     sta AUDF1,x
+.if OS_1200XL = 0
     cpx #PORTB - PORTA
     beq CLEAR_HARDWARE_NEXT
+.endif
     sta PORTA,x
 CLEAR_HARDWARE_NEXT:
     inx
     bne CLEAR_HARDWARE_LOOP
-    lda #PIA_SELECT_PORT            ; set the port's bits before making it an output, so none falls to 0
-    sta PBCTL
-    lda #PORTB_START
-    sta PORTB
-    lda #PIA_SELECT_DIRECTION
-    sta PACTL
-    sta PBCTL
-    lda #$00                        ; port A: every line an input, for the joysticks
-    sta PORTA
-    lda #$FF                        ; port B: every line an output
-    sta PORTB
-    lda #PIA_SELECT_PORT
-    sta PACTL
-    sta PBCTL
+.if OS_1200XL = 0
+    PIA_SET_UP
     lda PORTB                       ; reading the ports clears their interrupts
     lda PORTA
+.endif
     lda #SKCTL_START
     sta SKCTL
     lda #AUDC_START
@@ -488,15 +524,15 @@ CLEAR_HARDWARE_NEXT:
     sta SEROUT
     rts
 
-;; Sets the OS's variables, starts the handlers, CIO, SIO, the interrupts and the parallel bus's devices, and notes
-;; START held for a cassette boot.
+;; Sets the OS's variables, starts the handlers, CIO, SIO, the interrupts and, except on the 1200XL, the parallel bus's
+;; devices, and notes START held for a cassette boot.
 ;;
 ;; BRKKEY becomes $FF (BREAK not pressed), BRKKY points at the BREAK key's handler, RAMSIZ and MEMTOP at the top of RAM,
 ;; and MEMLO at $0700. Each handler starts through the JMP at the end of its table of vectors: the screen editor, the
 ;; display, the keyboard, the printer and the cassette.
 ;; Out: CKEY = 1 when START is held, otherwise 0
 ;; Uses: A, X, Y
-;; See: <COLD_START>, <CIOINV>, <SIOINV>, <INTINV>, <DISKIV>, <PARALLEL_INIT>
+;; See: <COLD_START>, <CIOINV>, <SIOINV>, <INTINV>, <DISKIV>, `PARALLEL_INIT`
 INIT_OS:
     dec BRKKEY                      ; 0 after the clearing, so $FF
     lda #<BREAK_KEY_HANDLER
@@ -521,11 +557,13 @@ INIT_OS:
     jsr SIOINV
     jsr INTINV
     jsr DISKIV
+.if OS_1200XL = 0
     lda #<PARALLEL_IRQ
     sta VPIRQ
     lda #>PARALLEL_IRQ
     sta VPIRQ+1
     jsr PARALLEL_INIT_ENTRY
+.endif
     lda CONSOL
     and #CONSOL_START
     eor #CONSOL_START
@@ -734,3 +772,7 @@ CASSETTE_BOOT_DONE:
 ;; See: <CASINI>
 CALL_CASINI:
     jmp (CASINI)
+
+.if OS_1200XL
+    .res 17, $00                    ; unused
+.endif

@@ -9,10 +9,10 @@ KEY_DEBOUNCE = 3                    ;; KEYDEL's count, in vertical blanks, while
 ;;
 ;; CTRL+1 toggles SSFLAG; HELP sets HELPFG; CTRL+F1 turns the keyboard off and on, and light 1 with it; CTRL+F2 turns
 ;; the screen off until the next key; CTRL+F4 swaps the character sets, with light 2 on for the international one. The
-;; lights are the 1200XL's: here their bits of PORTB drive nothing on a 600XL or an 800XL. The same key again before the
-;; vertical blank has counted KEYDEL down is a bounce, and ignored. A key other than CTRL+F2, while the
-;; keyboard is on, ends attract mode and restarts the auto-repeat delay, which the vertical blank counts. It ends with
-;; PLA and RTI, the IRQ handler having pushed A before jumping through VKEYBD.
+;; lights are the 1200XL's: their bits of PORTB drive nothing on a 600XL or an 800XL, and choose the bank on a 130XE.
+;; The same key again before the vertical blank has counted KEYDEL down is a bounce, and ignored. A key other than
+;; CTRL+F2, while the keyboard is on, ends attract mode and restarts the auto-repeat delay, which the vertical blank
+;; counts. It ends with PLA and RTI, the IRQ handler having pushed A before jumping through VKEYBD.
 ;; Uses: CH, CH1, KEYDEL, KEYDIS, HELPFG, ATRACT, SSFLAG, SRTIMR, SDMCTL, DMASAV, CHBAS, CHSALT, PORTB
 ;; Keeps: A, X, Y
 ;; See: <VKEYBD>, <IRQ_ENTRY>

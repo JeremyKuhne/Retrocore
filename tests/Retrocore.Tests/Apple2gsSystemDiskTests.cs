@@ -1,0 +1,131 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Security.Cryptography;
+using Retrocore.Machines.Apple2gs;
+using Retrocore.Media;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Apple's system software on the Apple IIgs: ProDOS 8 from both sizes of disk, and the system disks to their
+///  desktops.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The tests are inconclusive without Apple's ROMs (<see cref="Apple2gsRoms"/>) and the disks (the plans
+///   repository's <c>RetroCore/assets/apple2gs-disks</c>), in <c>RETROCORE_IIGS_DISKS</c> or the test cache's
+///   <c>apple2gs-disks</c>.
+///  </para>
+/// </remarks>
+[TestClass]
+public class Apple2gsSystemDiskTests
+{
+    private const int ExpansionRam = 4 << 20;
+
+    private static byte[] LoadOrSkip(string file)
+    {
+        string folder = Environment.GetEnvironmentVariable("RETROCORE_IIGS_DISKS")
+            ?? Path.Join(ExternalTestData.Root, "apple2gs-disks");
+
+        string path = Path.Join(folder, file);
+        if (!File.Exists(path))
+        {
+            Assert.Inconclusive("Set RETROCORE_IIGS_DISKS to a folder with the Apple IIgs's system disks.");
+        }
+
+        return File.ReadAllBytes(path);
+    }
+
+    // The Super Hi-Res picture, its control bytes and palettes.
+    private static string Picture(Apple2gsMachine machine)
+    {
+        byte[] picture = new byte[0x8000];
+        for (int i = 0; i < picture.Length; i++) { picture[i] = machine.Bus.Peek(0xE1_2000 + (uint)i); }
+        return Convert.ToHexString(SHA256.HashData(picture));
+    }
+
+    /// <summary>
+    ///  ProDOS 8 starts BASIC.SYSTEM from a 5.25-inch disk and from a 3.5-inch one, and BASIC saves a program on the
+    ///  disk, lists it in the catalog and runs it from there.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    /// <param name="blocks">The disk's size in blocks.</param>
+    [TestMethod]
+    [DataRow(Apple2gsRomVersion.Rom00, 280)]
+    [DataRow(Apple2gsRomVersion.Rom01, 280)]
+    [DataRow(Apple2gsRomVersion.Rom03, 280)]
+    [DataRow(Apple2gsRomVersion.Rom00, 1600)]
+    [DataRow(Apple2gsRomVersion.Rom01, 1600)]
+    [DataRow(Apple2gsRomVersion.Rom03, 1600)]
+    public void ProDos8SavesAndRunsAProgram(Apple2gsRomVersion version, int blocks)
+    {
+        Apple2gsMachine machine = Apple2gsRoms.LoadMachineOrSkip(version);
+        SosVolume source = SosVolume.Read(LoadOrSkip("prodos-2.4.dsk"), proDosOrder: false);
+        SosVolumeBuilder builder = new("WORK", blocks);
+        builder.BootFrom(source);
+        builder.Add(source, "PRODOS");
+        builder.Add(source, "BASIC.SYSTEM");
+        byte[] image = builder.Build(proDosOrder: true);
+        DiskPort disks = machine.Bus.MegaII.Disks;
+        if (blocks == 280)
+        {
+            disks.Mount525(drive: 1, DiskIIImage.Load(image, ".po", writable: true).Disk);
+        }
+        else
+        {
+            disks.Drive35(drive: 1).Insert(Disk35Disk.Load(image));
+        }
+
+        machine.RunUntil("PRODOS BASIC", seconds: 40);
+        machine.Type("10 PRINT 355/113\rSAVE PI\rNEW\rCAT\r");
+        machine.RunUntil("BLOCKS FREE", seconds: 30);
+        machine.Screen().Should().Contain(" PI ");
+        machine.Type("RUN PI\r");
+        machine.RunUntil("3.14159292");
+    }
+
+    /// <summary>
+    ///  Apple's system disks start to their desktop: System 1.0's Program Launcher, and the Finder of System 3.2 and
+    ///  6.0.1.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    /// <param name="disk">The disk's file.</param>
+    /// <param name="picture">The desktop's hash, from a run looked at by eye.</param>
+    /// <param name="seconds">The most of the machine's seconds it may take.</param>
+    /// <remarks>
+    ///  <para>
+    ///   The picture of System 3.2 and of 6.0.1 is MAME 0.289's but for the icons of the two empty 5.25-inch drives,
+    ///   which MAME's machine doesn't show.
+    ///  </para>
+    /// </remarks>
+    [TestMethod]
+    [DataRow(
+        Apple2gsRomVersion.Rom00,
+        "system-1.0.2mg",
+        "9F5C5805735BEE4BA573382FF5327056605CDB5E379C6C9A409F3A07FDB4D853",
+        80)]
+    [DataRow(
+        Apple2gsRomVersion.Rom01,
+        "system-3.2.2mg",
+        "89CE41F59B6A70F25BA6EAB9FF6076042C6BB512EA01E19CC10F16ADDC773DF6",
+        100)]
+    [DataRow(
+        Apple2gsRomVersion.Rom01,
+        "system-6.0.1.2mg",
+        "3A7C930D1AAE62AE175E21D6FC3FFE934E291D41708B6A9D09481BF82033EBD8",
+        100)]
+    [DataRow(
+        Apple2gsRomVersion.Rom03,
+        "system-6.0.1.2mg",
+        "3A7C930D1AAE62AE175E21D6FC3FFE934E291D41708B6A9D09481BF82033EBD8",
+        100)]
+    public void SystemDiskReachesTheDesktop(Apple2gsRomVersion version, string disk, string picture, int seconds)
+    {
+        Apple2gsMachine machine = Apple2gsRoms.LoadMachineOrSkip(version, ExpansionRam);
+        machine.Bus.MegaII.Disks.Drive35(drive: 1).Insert(Disk35Disk.Load(LoadOrSkip(disk)));
+        for (int i = 0; i < seconds && Picture(machine) != picture; i++) { machine.Run(seconds: 1); }
+        Picture(machine).Should().Be(picture);
+    }
+}

@@ -19,6 +19,12 @@ namespace Retrocore.Machines.Apple2gs;
 ///   enabled, but its disk is taken to stand still in between.
 ///  </para>
 ///  <para>
+///   A 5.25-inch drive's write protection line also stops its writing, as Apple's schematic of the Disk III's analog
+///   board shows (050-0031-00, 1980), so phase 1 does too. The ROM relies on it: it looks for SmartPort devices, such
+///   as a UniDisk 3.5, by sending on the port with phases 1 and 3 on [2 ch. 7], and with none there to hold the
+///   enable line back, a 5.25-inch drive is enabled meanwhile.
+///  </para>
+///  <para>
 ///   An Apple 3.5 Drive has a chip between the port and Sony's drive, the DSIC, that keeps the drive enabled, and so its
 ///   motor on, for a second after it is deselected, or until another drive is selected. A strobe reaches the drive only
 ///   while it is selected. The schematics of the chip (<c>apple-3.5-drive-schematic</c>) are Apple's of 1985, which
@@ -73,7 +79,7 @@ public sealed class DiskPort : IIwmDrives
         get
         {
             if (Enabled35 is { } sony) { return sony.Sense; }
-            return Enabled is not { } drive || (_phases & 2) != 0 || (drive.Media?.IsWriteProtected ?? true);
+            return Enabled is not { } drive || IsPhase1On || (drive.Media?.IsWriteProtected ?? true);
         }
     }
 
@@ -164,7 +170,7 @@ public sealed class DiskPort : IIwmDrives
     {
         SonyDrive? sony = Enabled35;
         sony?.Write(clocks, transition);
-        Enabled?.Write(clocks, transition);
+        Enabled?.Write(clocks, transition, isInhibited: IsPhase1On);
         WaitOthers(sony, (ulong)clocks);
     }
 
@@ -192,6 +198,8 @@ public sealed class DiskPort : IIwmDrives
             if (drive != enabled) { drive.Wait(clocks); }
         }
     }
+
+    private bool IsPhase1On => (_phases & 2) != 0;
 
     private DiskIIDrive? Enabled => _is35 || _enabled == 0 ? null : _drives[_enabled - 1];
 

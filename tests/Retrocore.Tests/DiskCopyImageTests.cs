@@ -287,4 +287,39 @@ public class DiskCopyImageTests
 
         return nibbles;
     }
+
+    /// <summary>
+    ///  A track laid out as on a formatted disk starts 3 sectors after the one on the side before, or 5 after the one
+    ///  on the track before, about where the Apple IIgs's ROM leaves it when it formats a disk.
+    /// </summary>
+    /// <param name="track">The track.</param>
+    /// <param name="side">The side.</param>
+    /// <param name="slot">How many sectors after the index the first one is.</param>
+    [TestMethod]
+    [DataRow(0, 0, 0)]
+    [DataRow(0, 1, 3)]
+    [DataRow(1, 0, 8)]
+    [DataRow(1, 1, 11)]
+    [DataRow(20, 1, 9)]
+    public void FormattedTracksStartAtTheirOwnAngles(int track, int side, int slot)
+    {
+        DiskCopyImage disk = DiskCopyImage.Create("", new byte[819_200], [], formatByte: 0x22);
+        int sectors = DiskCopyImage.SectorsOnTrack(track);
+        int bits = 6_340 * sectors;
+        byte[] data = SonyGcrTrack.Build(disk, track, side, bits, spread: true);
+
+        // The address field's mark, the track and sector 0, whose GCR byte is $96.
+        int position = 0;
+        uint last = 0;
+        while ((last & 0xFFFF_FF00) != 0xD5AA_9600 || Byte(position + 8) != 0x96)
+        {
+            position.Should().BeLessThan(bits - 16, "sector 0 is on the track");
+            last = (last << 1) | (uint)Bit(position++);
+        }
+
+        (position * sectors / bits).Should().Be(slot);
+
+        int Bit(int index) => (data[index >> 3] >> (7 - (index & 7))) & 1;
+        int Byte(int end) => Enumerable.Range(end - 8, 8).Aggregate(0, (value, index) => (value << 1) | Bit(index));
+    }
 }

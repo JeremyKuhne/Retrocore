@@ -289,17 +289,21 @@ What is missing:
   Macintosh too, and the disk port with two 5.25-inch drives, the Disk II's own (`DiskIIDrive`), and two 3.5-inch ones
   (`DiskPort`). ROM 00, 01 and 03 each start a 5.25-inch disk and a 3.5-inch one, and the SmartPort of ROM 01 and 03
   formats a 3.5-inch disk, writes a block and reads it back (`IwmTests`, `SonyDriveTests`, `Apple2gsDiskTests`).
-  System 6.0.2, a later unofficial release, starts from a 3.5-inch disk to the Finder on ROM 01 and 03 in about 70
-  seconds of the machine's time, and in 60 at most in MAME. Run by hand: its disk is not a fixture yet.
+- **System software** (phase 6, `Apple2gsSystemDiskTests`): ProDOS 8 starts BASIC.SYSTEM from a 5.25-inch and a
+  3.5-inch disk on ROM 00, 01 and 03, where BASIC saves a program and runs it from the disk. System 1.0 starts its
+  Program Launcher on ROM 00, System 3.2 the Finder on ROM 01, and System 6.0.1 the Finder on ROM 01 and 03, in about
+  80 seconds of the machine's time. The Finders' screens are MAME's, but for the icons of the two empty 5.25-inch
+  drives, which MAME's machine does not show. A 3.5-inch disk's tracks start at the angles that Apple's formatter
+  leaves them at (`SonyGcrTrack`), without which reading a disk in order took a quarter longer.
 - **Serial ports** (phase 7): the SCC (`Scc8530`) with the schematic's clocks, and its two ports, whose class
   (`SccSerialPort`, in `Chips` too) the Lisa shares. The firmware prints on port 1 at 9600 bits a second with `PR#1`
   and takes what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).
 - **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSerialTests`, with `RETROCORE_IIGS_SELF_TEST`).
 
-Phases 2 to 5 are complete but for the mouse firmware's calls from a program, which wait for software that makes them
-(phase 6), and the Desktop's screen size (phase 8). Of phase 6, the cards in the slots, ProDOS 8 and System 6.0.1 are
-to come; of phase 7, saving the clock's battery RAM, which comes with the launch in phase 8. Not started from the hosts
-yet: the debugger, the extension and the Desktop come in phase 8.
+Phases 2 to 5 are complete but for the mouse firmware's calls from a program, which wait for software that makes them,
+and the Desktop's screen size (phase 8). Of phase 6, the cards in the slots are to come; of phase 7, saving the clock's
+battery RAM, which comes with the launch in phase 8. Not started from the hosts yet: the debugger, the extension and
+the Desktop come in phase 8.
 
 What the documents and MAME said to phase 0's questions about memory:
 

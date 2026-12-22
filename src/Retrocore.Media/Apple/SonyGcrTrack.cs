@@ -25,12 +25,23 @@ namespace Retrocore.Media;
 ///   the Lisa's shorter tracks (<c>LisaSonyDrive.BitCount</c>); the rest of the track is self-sync before the first
 ///   sector, or shared between them all, as a formatted disk has it. Its sectors are interleaved 2:1, as MAME's are.
 ///  </para>
+///  <para>
+///   A formatted disk's tracks don't start at one angle, as the disk turns between the writing of one and the next.
+///   The Apple IIgs's ROM 01 and 03 leave the first sector of side 1 about 2.6 sectors after that of side 0, and
+///   that of the next track about 5.2 after that. Where the sectors share the spare bits, this gives those angles to
+///   the nearest sector, so a program that reads a disk in order has time to change the side or the track.
+///  </para>
 /// </remarks>
 public static class SonyGcrTrack
 {
     // A sector: 20 self-sync bytes, then its fields.
     private const int SectorSyncBytes = 20;
     private const int SectorBits = (SectorSyncBytes * 10) + 5_824;
+
+    // How many sectors further round a formatted disk's first sector is on side 1 than on side 0, and on the next
+    // track than on side 1.
+    private const int SideSkew = 3;
+    private const int TrackSkew = 5;
 
     // Four self-sync bytes and a byte of 1s.
     private const ulong SyncPattern = 0xFF3FCF_F3FCFF;
@@ -49,7 +60,10 @@ public static class SonyGcrTrack
     /// <param name="track">The track, 0-79.</param>
     /// <param name="side">The side, 0 or 1.</param>
     /// <param name="bits">The bits in a revolution, enough for the track's sectors.</param>
-    /// <param name="spread">Whether the sectors share the spare bits, rather than the first having them all.</param>
+    /// <param name="spread">
+    ///  Whether to lay the track out as on a formatted disk: the sectors share the spare bits, rather than the first
+    ///  having them all, and each track starts at an angle of its own.
+    /// </param>
     /// <returns>The track's bits, most significant bit of each byte first.</returns>
     public static byte[] Build(DiskCopyImage disk, int track, int side, int bits, bool spread = false)
     {
@@ -83,9 +97,10 @@ public static class SonyGcrTrack
 
         // Physical slot n holds the sector whose 2:1 interleave places it there.
         Span<int> order = stackalloc int[sectors];
+        int first = spread ? ((track * (SideSkew + TrackSkew)) + (side * SideSkew)) % sectors : 0;
         for (int sector = 0, slot = 0; sector < sectors; sector++)
         {
-            order[slot] = sector;
+            order[(first + slot) % sectors] = sector;
             slot = (slot + 2) % sectors;
             if (slot == 0)
             {

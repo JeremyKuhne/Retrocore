@@ -94,6 +94,10 @@ internal static class MediaTour
         window.Left.SelectRow("MAZE");
         await Shot("m03-hex");
         Expect(window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "a binary file shows its bytes at its address");
+        window.ShowAs(FilePreviewKind.Code);
+        await Shot("m03a-code");
+        Expect(window.PreviewText.StartsWith("2000  00 ", StringComparison.Ordinal) && window.PreviewText.Contains("BRK"), "or as instructions");
+        window.ShowAs(kind: null);
 
         window.Left.SortBy(MediaSort.Size);
         window.Left.SortBy(MediaSort.Size);

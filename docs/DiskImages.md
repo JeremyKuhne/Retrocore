@@ -50,8 +50,11 @@ HFS "System Tools", 55 of 1594 blocks free
 `info`, `ls` and `find` take `--json`. `ls`, `get` and `view` take `--volume <number>`, one of `info`'s numbers, for an
 image with several volumes; the first is the default. `get` replaces a file only with `--overwrite`.
 
-`view` chooses the form from the file's type and contents; `--text` and `--hex` say which instead. Text shows a byte
-that is no character as `\x` and its code. `find` looks for the text anywhere in a name, or matches the whole name when
+`view` chooses the form from the file's type and contents; `--text`, `--hex` and `--code` say which instead. Text shows a
+byte that is no character as `\x` and its code. `--code` shows the instructions of the machine's processor, where the
+file loads: an address the disk has for the file, the blocks of an RS-DOS machine-language file or an LDOS or TRSDOS 6
+program, `$0100` for a CP/M `.COM` file, or else 0. It reads one instruction after another, so data shows as
+instructions too. `find` looks for the text anywhere in a name, or matches the whole name when
 the text has `*` or `?`, and ignores case. With `--contents` it also looks in the files, as text and as listings, and
 shows the line. It exits with 1 when it finds nothing.
 
@@ -211,7 +214,7 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   the images opened last.
 - **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
   sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
-- **The preview** takes the form `media view` would; **Text** and **Hex** choose one, and F3 gives it the
+- **The preview** takes the form `media view` would; **Text**, **Hex** and **Code** choose one, and F3 gives it the
   panes' room too.
 - **Copying** goes from an image or a drive to the folder the other pane shows, or to one you choose, with the names
   [below](#copies), and from a folder, an image or a drive to the image the other pane shows. Files can be dragged too,
@@ -269,7 +272,7 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 - The file keeps its name, type and address. One opened and not changed stays the same byte for byte.
 - Edited in hex instead: every other file; files of records, which have zeros among their text; programs whose lines are
   out of order; the programs of TRSDOS 6's BASIC; and Pascal's text with bytes that its Editor does not write. With
-  **Hex** chosen over the preview, F4 opens any file so.
+  **Hex** or **Code** chosen over the preview, F4 opens any file so.
 - Files on systems that Retrocore does not write, damaged ones, and those that the disk could not take back, such as
   CP/M's own, are not edited; the preview shows their bytes.
 

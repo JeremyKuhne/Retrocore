@@ -27,7 +27,7 @@ namespace Retrocore.Hosting;
 /// </remarks>
 /// <param name="Kind">What the file shows as.</param>
 /// <param name="Text">The listing, text or hex, its lines ending in line feeds.</param>
-/// <param name="Dialect">The BASIC a listing is in, or null.</param>
+/// <param name="Dialect">The BASIC a listing is in, or the processor whose instructions are shown, or null.</param>
 public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dialect = null)
 {
     /// <summary>
@@ -189,7 +189,12 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
     internal static bool IsPlainText(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents) =>
         IsText(fileSystem, file) ?? LooksLikeText(fileSystem, contents);
 
-    private static bool IsCommodore(string fileSystem) => fileSystem.StartsWith("Commodore", StringComparison.Ordinal);
+    /// <summary>
+    ///  Tells whether a file system is one of Commodore's.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsCommodore(string fileSystem) => fileSystem.StartsWith("Commodore", StringComparison.Ordinal);
 
     /// <summary>
     ///  Tells whether a file system is one of CP/M's.

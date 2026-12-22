@@ -1,6 +1,6 @@
 # Backlog: the media manager
 
-Status: **approved 2026-12-21; phases 1 to 3 built, and of phase 4 the text, BASIC and hex editors.** Phase 1's listings
+Status: **approved 2026-12-21; phases 1 to 3 built, and of phase 4 the editors and the disassembly.** Phase 1's listings
 are checked against the directory commands of the emulated DOS 3.3, ProDOS, SOS (Business BASIC), Apple Pascal, LDOS,
 TRSDOS 6, LS-DOS, Color Computer, Commodore 4040, Acorn DFS, and the SoftCard's, Altair's and Kaypro II's CP/M; the
 Portable Disk Drive's is still to check. Of phase 3, files change from the command line and, with undo and Save, in the

@@ -171,7 +171,8 @@ internal sealed class MediaWindow : Window
         [
             (null, Form("Auto", "Show the file as its type says", kind: null)),
             (FilePreviewKind.Text, Form("Text", "Show the file as text", FilePreviewKind.Text)),
-            (FilePreviewKind.Bytes, Form("Hex", "Show the file's bytes", FilePreviewKind.Bytes))
+            (FilePreviewKind.Bytes, Form("Hex", "Show the file's bytes", FilePreviewKind.Bytes)),
+            (FilePreviewKind.Code, Form("Code", "Show the file as the machine's instructions", FilePreviewKind.Code))
         ];
 
         _zoom.Child = Layout();
@@ -438,7 +439,7 @@ internal sealed class MediaWindow : Window
 
         if (OnImage("Files are edited only") is null || SelectedFile() is not { } selected) { return; }
         (ImageLocation on, MediaFile file) = selected;
-        bool asBytes = _form == FilePreviewKind.Bytes;
+        bool asBytes = _form is FilePreviewKind.Bytes or FilePreviewKind.Code;
         await Work(async () =>
         {
             (FileText? text, byte[] contents, string fileSystem, string? warning) = await Task.Run(() =>
@@ -711,7 +712,7 @@ internal sealed class MediaWindow : Window
     /// <summary>
     ///  Shows the preview in a form.
     /// </summary>
-    /// <param name="kind">Text or bytes, or null for what the file's type says.</param>
+    /// <param name="kind">Text, bytes or instructions, or null for what the file's type says.</param>
     internal void ShowAs(FilePreviewKind? kind)
     {
         _form = kind;

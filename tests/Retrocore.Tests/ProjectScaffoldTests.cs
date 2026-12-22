@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug.Project;
-using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -195,8 +194,7 @@ public sealed class ProjectScaffoldTests
 
     /// <summary>
     ///  The TMS 9900 template builds for the TI-99/4A, with the memory expansion's option its program needs, and its
-    ///  README and workflow skip the play where there are no dumps of the machine's ROMs. With them, the transcript
-    ///  plays.
+    ///  transcript plays, without anything of the user's own.
     /// </summary>
     [TestMethod]
     public void TheTms9900TemplateBuildsForTheExpandedConsole()
@@ -211,8 +209,7 @@ public sealed class ProjectScaffoldTests
         File.ReadAllText(Path.Join(project, RetrocoreProject.FileName)).Should().Contain(Target);
         string readme = File.ReadAllText(Path.Join(project, "README.md"));
         readme.Should().NotContain(Placeholder, "every placeholder is filled");
-        readme.Should().Contain("`dotnet retrocore test --allow-missing-media`");
-        readme.Should().Contain("machines: `ti99-bare`.");
+        readme.Should().Contain("`dotnet retrocore test`").And.NotContain("--allow-missing-media");
 
         ProjectTarget target = RetrocoreProject.Load(project).Targets.Single();
         TargetBuild build = ProjectBuild.Build(target);
@@ -221,30 +218,9 @@ public sealed class ProjectScaffoldTests
 
         using StringWriter played = new();
         using StringWriter failures = new();
-        string? missing = Ti99DebugTarget.MissingRoms([]);
-        code = TestCommand.Run(["--project", project, "--allow-missing-media"], played, failures);
+        code = TestCommand.Run(["--project", project], played, failures);
         code.Should().Be(0, failures.ToString());
-        played.ToString().ReplaceLineEndings("\n").Should().EndWith(
-            missing is null ? "1 passed, 0 failed, 0 skipped.\n" : "0 passed, 0 failed, 1 skipped.\n");
-    }
-
-    /// <summary>
-    ///  Only ROMs that are not there are missing, as with an empty folder or none: an argument that is wrong is a fault,
-    ///  so a play is not skipped for it.
-    /// </summary>
-    [TestMethod]
-    public void OnlyAbsentRomsAreMissing()
-    {
-        string folder = Path.Join(_folder, "roms");
-        Directory.CreateDirectory(folder);
-        JsonObject args = new() { ["romDirectory"] = folder };
-        Ti99DebugTarget.MissingRoms(args).Should().Contain(" is missing; romDirectory needs ");
-
-        args["romDirectory"] = Path.Join(folder, "none");
-        Ti99DebugTarget.MissingRoms(args).Should().StartWith("romDirectory's chips cannot be read: ");
-
-        Action wrong = () => Ti99DebugTarget.MissingRoms(new JsonObject { ["roms"] = "none" });
-        wrong.Should().Throw<ArgumentException>().WithMessage("roms must be auto, sdk or dumps.");
+        played.ToString().ReplaceLineEndings("\n").Should().EndWith("1 passed, 0 failed, 0 skipped.\n");
     }
 
     /// <summary>

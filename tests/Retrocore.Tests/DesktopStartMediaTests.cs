@@ -387,9 +387,9 @@ public sealed partial class DesktopStartMediaTests
                 }
             }
 
-            // The Apple IIgs, the ColecoVision, the Adam, the TI-99/4A, the Macintosh and the Dragon are built from MAME's
-            // dumps, which CI has none of; the debugger tests' synthetic chips stand in, and for the Lisa too, which could
-            // run the SDK's build, to keep its launch quick.
+            // The debugger tests' synthetic chips stand in for these machines' ROMs: the Apple IIgs's, the Macintosh's
+            // and the Dragon's, as CI has no dumps and the SDK can't build them, and the others' to keep their launches
+            // quick.
             string? romFolder = family switch
             {
                 "apple2gs" => Apple2gsDebugTargetTests.RomFolder(),

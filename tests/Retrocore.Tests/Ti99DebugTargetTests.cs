@@ -12,8 +12,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TI-99/4A's debug target: its ROMs from MAME's dumps, processor steps, the TMS 9900's registers and programs in
-///  the scratchpad. The ROMs here are synthetic, laid out as MAME's ti99_4a set.
+///  The TI-99/4A's debug target: its ROMs from MAME's dumps or the SDK's build, processor steps, the TMS 9900's
+///  registers and programs in the scratchpad. The ROMs here are synthetic, laid out as MAME's ti99_4a set.
 /// </summary>
 [TestClass]
 public class Ti99DebugTargetTests
@@ -625,7 +625,7 @@ public class Ti99DebugTargetTests
     ///  A launch's <c>speech</c> plugs in the Speech Synthesizer, with the expansion box behind it, and its speech ROMs
     ///  from MAME's <c>ti99_speech</c> set, which may be in <c>romDirectory</c>, its <c>ti99_speech</c> folder or
     ///  the <c>ti99_4a</c> folder; the first chip is the vocabulary's first 16 KB, and a chip of the wrong size or
-    ///  none is refused.
+    ///  none is refused. The SDK's build of the console takes them from there too.
     /// </summary>
     [TestMethod]
     public void TheSpeechSynthesizerTakesItsRoms()
@@ -653,6 +653,16 @@ public class Ti99DebugTargetTests
             target.Hardware()[11].Value.Should().Be("Speech Synthesizer");
             target.Machine.Speech.Should().NotBeNull();
             target.Machine.Speech?.Through.Should().BeSameAs(target.Machine.ExpansionBox);
+            using Ti99DebugTarget built = Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["roms"] = "sdk",
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["controllers"] = false,
+                ["speech"] = true
+            });
+
+            built.Machine.Speech.Should().NotBeNull("the folder's speech ROMs serve the SDK's console too");
             byte[] vocabulary = Ti99DebugTarget.LoadSpeechRoms(folder);
             vocabulary.Should().HaveCount(2 * Ti99SpeechSynthesizer.RomSize);
             vocabulary[0].Should().Be(0xAA);
@@ -946,18 +956,27 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  Without the dumps, or asked for the SDK's build, which doesn't exist yet, the launch is refused.
+    ///  A folder without the dumps is refused. Asked for the SDK's build, the launch runs the console ROM and GROMs
+    ///  that the SDK's sources assemble to.
     /// </summary>
     [TestMethod]
-    public void RefusesALaunchWithoutDumps()
+    public void LaunchesOnTheSdksBuildOfTheConsole()
     {
         string empty = Directory.CreateTempSubdirectory().FullName;
         try
         {
             Action missing = () => Ti99DebugTarget.Launch(new() { ["romDirectory"] = empty });
             missing.Should().Throw<ArgumentException>().WithMessage("*994a_rom_hb.u610*");
-            Action sdk = () => Ti99DebugTarget.Launch(new() { ["roms"] = "sdk" });
-            sdk.Should().Throw<ArgumentException>().WithMessage("*can't build*");
+            using Ti99DebugTarget sdk = Ti99DebugTarget.Launch(new() { ["roms"] = "sdk", ["controllers"] = false });
+            Ti99Bus bus = sdk.Machine.Console.Bus;
+            Ti99Roms built = Ti99SdkModules.BuildConsole();
+            bus.Rom.SequenceEqual(built.Rom.Span).Should().BeTrue();
+            bus.Groms.Should().HaveCount(Ti99Roms.ConsoleGroms);
+            for (int grom = 0; grom < Ti99Roms.ConsoleGroms; grom++)
+            {
+                bus.Groms[grom].Contents.SequenceEqual(built.Groms[grom]).Should().BeTrue($"GROM {grom} is the build's");
+            }
+
             DebugMachines.Require("ti99-4a").Should().Be(DebugMachines.Ti99);
         }
         finally

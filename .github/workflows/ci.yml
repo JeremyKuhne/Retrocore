@@ -150,13 +150,12 @@ jobs:
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
 
-      # The TI-99/4A's ROMs are not here, and the SDK can't build them: its program is built, and its transcripts are
-      # skipped.
-      - name: Build the TMS 9900 portable sample
+      # The TMS 9900 sample runs on the SDK's own console ROM and GROMs.
+      - name: Build the TMS 9900 portable sample and play its transcript
         working-directory: Retrocore/sample/portable-tms9900
         run: |
           dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test --allow-missing-media
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
 
       # A BASIC program on each Apple II's DOS 3.3 disk, and the IIe's ProDOS disk, loads and calls the routine the
       # project assembles. ProDOS 2.4.3 is not here: apple2-iie-prodos builds its program alone, and is skipped.

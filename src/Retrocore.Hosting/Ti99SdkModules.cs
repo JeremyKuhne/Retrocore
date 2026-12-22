@@ -100,6 +100,23 @@ internal static class Ti99SdkModules
         Assemble(path, BasicStart, BasicSecondStart - BasicStart + GromSize, GplIsa.Name);
 
     /// <summary>
+    ///  Builds the console's ROM and its three GROMs.
+    /// </summary>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static Ti99Roms BuildConsole(string? directory = null)
+    {
+        string folder = SourceDirectory(directory);
+        ReadOnlyMemory<byte> rom = AssembleConsole(Path.Join(folder, ConsoleSource)).Sections[0].Bytes;
+        ReadOnlyMemory<byte> monitor = AssembleMonitor(Path.Join(folder, MonitorSource)).Sections[0].Bytes;
+        ReadOnlyMemory<byte> basic = AssembleBasic(Path.Join(folder, BasicSource)).Sections[0].Bytes;
+        const int Second = BasicSecondStart - BasicStart;
+        byte[] groms = [.. monitor.Span, .. basic.Span[..GromSize], .. basic.Span[Second..]];
+        return new Ti99Roms(rom.Span, groms);
+    }
+
+    /// <summary>
     ///  Assembles the disk controller's DSR ROM.
     /// </summary>
     /// <param name="path">The <c>Ti99Disk.asm</c> source.</param>

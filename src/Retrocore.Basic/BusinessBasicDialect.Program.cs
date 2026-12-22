@@ -9,6 +9,9 @@ internal sealed partial class BusinessBasicDialect
     // A program ends with a zero length and two more bytes, as NEW leaves it: three zeros.
     private const int ProgramEnd = 3;
 
+    // A file starts with the program's length.
+    private const int FileHeader = 2;
+
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
@@ -27,7 +30,7 @@ internal sealed partial class BusinessBasicDialect
     ///   The lines and the three zeros after them, without the file's two leading bytes.
     ///  </para>
     /// </remarks>
-    internal override byte[] MemoryImage(BasicProgram program, int start) => Image(program)[2..];
+    internal override byte[] MemoryImage(BasicProgram program, int start) => Image(program)[FileHeader..];
 
     /// <summary>
     ///  Writes a program into memory from ProgramStart and clears as BASIC does when a line is typed: the variables,
@@ -112,25 +115,32 @@ internal sealed partial class BusinessBasicDialect
     }
 
     /// <summary>
-    ///  Reads a program as a SOS BASIC file holds it: two bytes BASIC ignores, then the program as it lies in memory.
+    ///  Reads a program as a SOS BASIC file holds it: the program's length in two bytes, ignored here as
+    ///  1.23 and 1.3 ignore it, then the program as it lies in memory.
     /// </summary>
     /// <param name="bytes">The file.</param>
     /// <returns>The program.</returns>
     /// <exception cref="InvalidDataException">
     ///  A line's length runs past the end, or it does not end in a zero.
     /// </exception>
-    internal BasicProgram FromImage(ReadOnlySpan<byte> bytes) => Lines(bytes, offset: 2, origin: null);
+    internal BasicProgram FromImage(ReadOnlySpan<byte> bytes) => Lines(bytes, offset: FileHeader, origin: null);
 
     /// <summary>
-    ///  Gets a program as a SOS BASIC file holds it: two zero bytes, as SAVE writes them, the lines, and the three
+    ///  Gets a program as a SOS BASIC file holds it: the length of what follows in two bytes, the lines, and the three
     ///  zeros that end the program.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Versions 1.0, 1.1 and 1.2 write the length and load that much; 1.23 and 1.3 write zeros and go by the end of the
+    ///   file. A program over 64K, which only those two load, has zeros here too.
+    ///  </para>
+    /// </remarks>
     /// <param name="program">The program.</param>
     /// <returns>The file.</returns>
     /// <exception cref="InvalidOperationException">A line is longer than a length byte can say.</exception>
     internal static byte[] Image(BasicProgram program)
     {
-        List<byte> bytes = [0, 0];
+        List<byte> bytes = [.. new byte[FileHeader]];
         foreach (BasicLine line in program.Lines)
         {
             int length = line.Tokens.Length + Instance.LineOverhead;
@@ -147,6 +157,13 @@ internal sealed partial class BusinessBasicDialect
         }
 
         bytes.AddRange(new byte[ProgramEnd]);
+        int size = bytes.Count - FileHeader;
+        if (size <= 0xFFFF)
+        {
+            bytes[0] = (byte)size;
+            bytes[1] = (byte)(size >> 8);
+        }
+
         return [.. bytes];
     }
 

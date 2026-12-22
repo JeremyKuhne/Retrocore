@@ -1,0 +1,339 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Buffers.Binary;
+
+namespace Retrocore.Basic;
+
+internal sealed partial class TiBasicDialect
+{
+    /// <summary>
+    ///  StringTop: the strings' first address, the highest (2 bytes).
+    /// </summary>
+    internal const int StringTop = 0x8318;
+
+    /// <summary>
+    ///  ValueStackLimit: the strings' next free address, where the value stack has to end (2 bytes).
+    /// </summary>
+    internal const int ValueStackLimit = 0x831A;
+
+    /// <summary>
+    ///  LinePointer: the line's address in the line number table (2 bytes).
+    /// </summary>
+    internal const int LinePointer = 0x832E;
+
+    /// <summary>
+    ///  FirstLine: the line number table's start, whose last entry is the program's first line (2 bytes).
+    /// </summary>
+    internal const int FirstLine = 0x8330;
+
+    /// <summary>
+    ///  LastLine: the line number table's last byte, or the same as FirstLine without a program (2 bytes).
+    /// </summary>
+    internal const int LastLine = 0x8332;
+
+    /// <summary>
+    ///  DataPointer: the next DATA item (2 bytes).
+    /// </summary>
+    internal const int DataPointer = 0x8334;
+
+    /// <summary>
+    ///  FirstFile: the first of the open files, or 0 (2 bytes).
+    /// </summary>
+    internal const int FirstFile = 0x833C;
+
+    /// <summary>
+    ///  SymbolTable: the first of the symbols, or 0 (2 bytes).
+    /// </summary>
+    internal const int SymbolTable = 0x833E;
+
+    /// <summary>
+    ///  FreeEnd: the address below the last symbol or file (2 bytes).
+    /// </summary>
+    internal const int FreeEnd = 0x8340;
+
+    /// <summary>
+    ///  OptionBase: the arrays' first subscript, 0 or 1.
+    /// </summary>
+    internal const int OptionBase = 0x8343;
+
+    /// <summary>
+    ///  ProgramRuns: 0 for a statement that was typed.
+    /// </summary>
+    internal const int ProgramRuns = 0x8344;
+
+    /// <summary>
+    ///  ValueStack: the value stack's top (2 bytes).
+    /// </summary>
+    internal const int ValueStack = 0x836E;
+
+    /// <summary>
+    ///  MemoryTop: the last address of VDP RAM (2 bytes).
+    /// </summary>
+    internal const int MemoryTop = 0x8370;
+
+    /// <summary>
+    ///  BasicFlags: TI BASIC's flags.
+    /// </summary>
+    internal const int BasicFlags = 0x8388;
+
+    /// <summary>
+    ///  In <see cref="BasicFlags"/>, FLAG_COMMAND: commands are read, and nothing runs.
+    /// </summary>
+    internal const byte ReadsCommands = 0x20;
+
+    /// <summary>
+    ///  ContinuePlace: the line CONTINUE goes on from, or 0, in VDP RAM (2 bytes).
+    /// </summary>
+    internal const int ContinuePlace = 0x03EC;
+
+    /// <summary>
+    ///  The bytes of a line in the line number table: its number and its text's address.
+    /// </summary>
+    internal const int EntrySize = 4;
+
+    // The first of MakeRoom's 64 bytes above the value stack's start, which a program can't reach.
+    private const int LowestProgram = 0x06F8 + 64;
+
+    // VDP RAM's end.
+    private const int VideoMemory = 0x4000;
+
+    // A saved program's header: FirstLine and LastLine exclusive-ored, LastLine, FirstLine and MemoryTop.
+    private const int HeaderSize = 8;
+
+    // The bit of a text's address that BREAK sets.
+    private const int Breakpoint = 0x8000;
+
+    // A line's text can have what CrunchBuffer has, with the 0 at its end.
+    private const int LongestText = 159;
+
+    /// <inheritdoc/>
+    public override bool InDirectMode(IBasicMemory memory) =>
+        (memory.Read(BasicFlags) & ReadsCommands) != 0 || memory.Read(ProgramRuns) == 0;
+
+    /// <inheritdoc/>
+    internal override (int Start, int End) ProgramBounds(IBasicMemory memory)
+    {
+        int end = BasicProgram.Word(memory, MemoryTop);
+        int start = BasicProgram.Word(memory, FirstLine);
+
+        // Without a program FirstLine is MemoryTop, whose byte isn't used.
+        return (start == end ? end + 1 : start, end + 1);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The program ends at the memory's end, wherever it starts, so that <paramref name="start"/> gives that end by
+    ///   the program's size.
+    ///  </para>
+    /// </remarks>
+    internal override byte[] MemoryImage(BasicProgram program, int start) =>
+        Layout(program, start + program.Lines.Sum(line => line.Tokens.Length + LineOverhead) - 1);
+
+    /// <inheritdoc/>
+    internal override IReadOnlyDictionary<int, int>? LineAddresses(IBasicMemory memory)
+    {
+        Dictionary<int, int> addresses = [];
+        (int start, int end) = Table(memory);
+        for (int entry = start; entry < end; entry += EntrySize)
+        {
+            addresses[BasicProgram.Word(memory, entry)] = BasicProgram.Word(memory, entry + 2) & ~Breakpoint;
+        }
+
+        return addresses;
+    }
+
+    /// <summary>
+    ///  Reads the program in the machine's memory.
+    /// </summary>
+    /// <param name="memory">VDP RAM below $4000, and the processor's memory from there.</param>
+    /// <returns>The program.</returns>
+    /// <exception cref="InvalidDataException">The pointers or a line do not describe a program.</exception>
+    internal BasicProgram Read(IBasicMemory memory)
+    {
+        (int start, int end) = Table(memory);
+        int top = BasicProgram.Word(memory, MemoryTop);
+        List<BasicLine> lines = [];
+        for (int entry = end - EntrySize; entry >= start; entry -= EntrySize)
+        {
+            int number = BasicProgram.Word(memory, entry);
+            int text = BasicProgram.Word(memory, entry + 2) & ~Breakpoint;
+            int length = text > end && text <= top ? memory.Read(text - 1) : 0;
+            byte[] tokens = new byte[Math.Max(0, length - 1)];
+            for (int index = 0; index < tokens.Length && text + index <= top; index++) { tokens[index] = memory.Read(text + index); }
+            if (length == 0 || text + length - 1 > top || memory.Read(text + length - 1) != 0)
+            {
+                throw new InvalidDataException($"Line {number} at VDP RAM ${text:X4} is not a TI BASIC line.");
+            }
+
+            if (number > LastLineNumber || (lines.Count > 0 && number <= lines[^1].Number))
+            {
+                throw new InvalidDataException($"Line {number} does not follow the one before it in the table at ${entry:X4}.");
+            }
+
+            lines.Add(new(number, tokens));
+        }
+
+        return new(this, lines);
+    }
+
+    /// <summary>
+    ///  Reads a program as SAVE writes it: a header of four words, the line number table and the lines' texts.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The header has the first two of the other words exclusive-ored, LastLine, FirstLine and MemoryTop of the
+    ///   console that saved the program, whose addresses the table has. What is after the program, such as a disk
+    ///   file's last sector, isn't read.
+    ///  </para>
+    /// </remarks>
+    /// <param name="bytes">The file's contents.</param>
+    /// <returns>The program.</returns>
+    /// <exception cref="InvalidDataException">The header or a line is not a TI BASIC program's.</exception>
+    internal BasicProgram FromImage(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length < HeaderSize) { throw new InvalidDataException("The file is too short for a TI BASIC program."); }
+        int check = BinaryPrimitives.ReadUInt16BigEndian(bytes);
+        int last = BinaryPrimitives.ReadUInt16BigEndian(bytes[2..]);
+        int first = BinaryPrimitives.ReadUInt16BigEndian(bytes[4..]);
+        int top = BinaryPrimitives.ReadUInt16BigEndian(bytes[6..]);
+        if (check != (first ^ last) || first > last || last > top || top >= VideoMemory)
+        {
+            throw new InvalidDataException(
+                $"The file is not a TI BASIC program: its header is ${check:X4}, ${last:X4}, ${first:X4} and ${top:X4}.");
+        }
+
+        if (first < top && bytes.Length < HeaderSize + top - first + 1)
+        {
+            throw new InvalidDataException("The file ends inside the TI BASIC program.");
+        }
+
+        byte[] memory = new byte[0x10000];
+        if (first < top) { bytes.Slice(HeaderSize, top - first + 1).CopyTo(memory.AsSpan(first)); }
+        BinaryPrimitives.WriteUInt16BigEndian(memory.AsSpan(FirstLine), (ushort)first);
+        BinaryPrimitives.WriteUInt16BigEndian(memory.AsSpan(LastLine), (ushort)last);
+        BinaryPrimitives.WriteUInt16BigEndian(memory.AsSpan(MemoryTop), (ushort)top);
+        return Read(new TiBasicImageMemory(memory));
+    }
+
+    /// <summary>
+    ///  Gets a program as SAVE writes it, had its lines been typed in order.
+    /// </summary>
+    /// <param name="program">The program.</param>
+    /// <param name="top">The last address of the memory of the console that saves it.</param>
+    /// <returns>The file's contents.</returns>
+    /// <exception cref="InvalidOperationException">The program does not fit in the console's memory.</exception>
+    internal static byte[] Image(BasicProgram program, int top)
+    {
+        byte[] layout = Layout(program, top);
+        int first = layout.Length == 0 ? top : top - layout.Length + 1;
+        int last = layout.Length == 0 ? top : first + (program.Lines.Count * EntrySize) - 1;
+        byte[] image = new byte[HeaderSize + layout.Length];
+        BinaryPrimitives.WriteUInt16BigEndian(image, (ushort)(first ^ last));
+        BinaryPrimitives.WriteUInt16BigEndian(image.AsSpan(2), (ushort)last);
+        BinaryPrimitives.WriteUInt16BigEndian(image.AsSpan(4), (ushort)first);
+        BinaryPrimitives.WriteUInt16BigEndian(image.AsSpan(6), (ushort)top);
+        layout.CopyTo(image, HeaderSize);
+        return image;
+    }
+
+    /// <summary>
+    ///  Writes a program into the machine's memory as typing its lines in order after NEW would, and clears the
+    ///  variables.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Files that are open are forgotten, not closed.
+    ///  </para>
+    /// </remarks>
+    /// <param name="program">The program.</param>
+    /// <param name="memory">VDP RAM below $4000, and the processor's memory from there.</param>
+    /// <exception cref="InvalidOperationException">
+    ///  TI BASIC is not set up, or the program does not fit in the console's memory.
+    /// </exception>
+    internal void Write(BasicProgram program, IBasicMemory memory)
+    {
+        int top = BasicProgram.Word(memory, MemoryTop);
+        if (top is <= LowestProgram or >= VideoMemory)
+        {
+            throw new InvalidOperationException($"TI BASIC is not set up: its memory ends at ${top:X4}.");
+        }
+
+        byte[] layout = Layout(program, top);
+        int first = layout.Length == 0 ? top : top - layout.Length + 1;
+        for (int index = 0; index < layout.Length; index++) { memory.Write(first + index, layout[index]); }
+        BasicProgram.WriteWord(memory, FirstLine, first);
+        BasicProgram.WriteWord(memory, LastLine, layout.Length == 0 ? top : first + (program.Lines.Count * EntrySize) - 1);
+        Clear(memory);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   ClearVariables, and FirstFile, as CloseFiles leaves it.
+    ///  </para>
+    /// </remarks>
+    internal override void Clear(IBasicMemory memory)
+    {
+        int first = BasicProgram.Word(memory, FirstLine);
+        int free = first == BasicProgram.Word(memory, MemoryTop) ? first : first - 1;
+        BasicProgram.WriteWord(memory, FreeEnd, free);
+        BasicProgram.WriteWord(memory, FirstFile, 0);
+        BasicProgram.WriteWord(memory, SymbolTable, 0);
+        BasicProgram.WriteWord(memory, StringTop, free - 1);
+        BasicProgram.WriteWord(memory, ValueStackLimit, free - 1);
+        memory.Write(OptionBase, 0);
+        BasicProgram.WriteWord(memory, ContinuePlace, 0);
+    }
+
+    // The table and the texts as they are up to the memory's end after typing the lines in order.
+    private static byte[] Layout(BasicProgram program, int top)
+    {
+        int size = program.Lines.Sum(line => line.Tokens.Length + EntrySize + 2);
+        int first = top - size + 1;
+        if (size > 0 && first < LowestProgram)
+        {
+            throw new InvalidOperationException(
+                $"The program needs {size} bytes, but TI BASIC has room for {top + 1 - LowestProgram}.");
+        }
+
+        byte[] layout = new byte[size];
+        int entry = program.Lines.Count * EntrySize;
+        int text = size;
+        foreach (BasicLine line in program.Lines)
+        {
+            if (line.Tokens.Length >= LongestText)
+            {
+                throw new InvalidOperationException($"Line {line.Number} is too long for TI BASIC.");
+            }
+
+            // The length, the text and its 0
+            text -= line.Tokens.Length + 2;
+            layout[text] = (byte)(line.Tokens.Length + 1);
+            line.Tokens.Span.CopyTo(layout.AsSpan(text + 1));
+            entry -= EntrySize;
+            BinaryPrimitives.WriteUInt16BigEndian(layout.AsSpan(entry), (ushort)line.Number);
+            BinaryPrimitives.WriteUInt16BigEndian(layout.AsSpan(entry + 2), (ushort)(first + text + 1));
+        }
+
+        return layout;
+    }
+
+    // The line number table: its first address, and the one past it.
+    private static (int Start, int End) Table(IBasicMemory memory)
+    {
+        int first = BasicProgram.Word(memory, FirstLine);
+        int last = BasicProgram.Word(memory, LastLine);
+        int top = BasicProgram.Word(memory, MemoryTop);
+        if (first == last && first == top) { return (first, first); }
+        if (first == 0 || last <= first || last >= top || top >= VideoMemory || (last + 1 - first) % EntrySize != 0)
+        {
+            throw new InvalidDataException(
+                $"TI BASIC is not set up: its line number table is from ${first:X4} to ${last:X4}, and its memory ends at ${top:X4}.");
+        }
+
+        return (first, last + 1);
+    }
+}

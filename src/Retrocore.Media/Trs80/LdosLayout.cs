@@ -14,7 +14,7 @@ internal sealed class LdosLayout
 {
     private readonly FloppyDisk _disk;
 
-    private LdosLayout(FloppyDisk disk, int directory, int sectorsPerTrack, int granulesPerCylinder, int cylinders, bool hasTimes)
+    private LdosLayout(FloppyDisk disk, int directory, int sectorsPerTrack, int granulesPerCylinder, int cylinders, byte configuration)
     {
         _disk = disk;
         Directory = directory;
@@ -22,7 +22,8 @@ internal sealed class LdosLayout
         GranulesPerCylinder = granulesPerCylinder;
         SectorsPerGranule = sectorsPerTrack / granulesPerCylinder;
         Cylinders = cylinders;
-        HasTimes = hasTimes;
+        HasTimes = (configuration & 0x08) != 0;
+        IsData = (configuration & 0x80) != 0;
     }
 
     /// <summary>
@@ -55,6 +56,12 @@ internal sealed class LdosLayout
     ///  byte <c>$CD</c> says from LS-DOS 6.3 (<i>LS-DOS 6.3 Update for TRSDOS 6.2.X</i>, changes to directory structure).
     /// </summary>
     internal bool HasTimes { get; }
+
+    /// <summary>
+    ///  Gets whether the disk is a data disk, whose directory keeps no places for the system's files, as the GAT's byte
+    ///  <c>$CD</c> says.
+    /// </summary>
+    internal bool IsData { get; }
 
     /// <summary>
     ///  Gets the directory's sectors past the GAT and HIT, at most 32, as the HIT's positions number them.
@@ -97,7 +104,7 @@ internal sealed class LdosLayout
             throw new ArgumentException($"{Kind}; this one's {track.Count} sectors a track are not {granules} granules.");
         }
 
-        return new(disk, directory, track.Count, granules, Math.Min(disk.Cylinders, gat[0xCC] + 35), (gat[0xCD] & 0x08) != 0);
+        return new(disk, directory, track.Count, granules, Math.Min(disk.Cylinders, gat[0xCC] + 35), gat[0xCD]);
     }
 
     /// <summary>

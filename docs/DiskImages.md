@@ -99,10 +99,10 @@ is not given to a new file.
   it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and is ASCII when
   all of it is text, except for `.BIN`. There are no locks, and no address but in a machine-language file's own
   contents.
-- A disk whose catalog is damaged, or on a TRS-80 or RS-DOS disk has a sector with a bad checksum, is not changed. On
-  ProDOS and SOS a damaged file or subdirectory stops every change, since what is free is then not known, but renaming
-  and locking the others. Except on CP/M, whose directory alone says what is free, a sector that a file uses is never
-  given to another, though the disk says that it is free.
+- A disk whose catalog is damaged is not changed. On an LDOS, TRSDOS 6, LS-DOS or RS-DOS disk, neither is one where the
+  change would write over a sector with a bad checksum. On ProDOS and SOS a damaged file or subdirectory stops every
+  change, since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory
+  alone says what is free, a sector that a file uses is never given to another, though the disk says that it is free.
 
 ## The media window
 

@@ -298,13 +298,15 @@ internal static class LdosChanges
                 throw new InvalidDataException($"{file}'s extension entries lead round in a loop, or out of the directory.");
             }
 
+            // An extension's second byte is the position of the entry before it.
             entry = layout.Entry(next);
-            if ((entry[0] & (Extension | LdosDisk.InUse)) != (Extension | LdosDisk.InUse))
+            if ((entry[0] & (Extension | LdosDisk.InUse)) != (Extension | LdosDisk.InUse) || entry[1] != position)
             {
-                throw new InvalidDataException($"{file}'s extents go on in an entry that is not an extension.");
+                throw new InvalidDataException($"{file}'s extents go on in an entry that is not its extension.");
             }
 
             positions.Add(next);
+            position = next;
             yield return next;
         }
     }

@@ -277,12 +277,13 @@ public static class LdosDisk
         Enumerable.Range(0, EntriesPerSector * 32).Where(position => (position & 0x1F) < layout.DirectorySectors);
 
     /// <summary>
-    ///  Gets the positions a user's file may take: all but the system's, the first two entries of the first eight sectors.
+    ///  Gets the positions a user's file may take: all but the system's, which are the first two entries of the first
+    ///  eight sectors, or on a data disk only <c>BOOT/SYS</c>'s and <c>DIR/SYS</c>'s.
     /// </summary>
     /// <param name="layout">The disk's layout.</param>
     /// <returns>The positions.</returns>
     internal static IEnumerable<int> Slots(LdosLayout layout) =>
-        AllSlots(layout).Where(position => !((position >> 5) < 2 && (position & 0x1F) < 8));
+        AllSlots(layout).Where(position => layout.IsData ? position > 1 : (position >> 5) >= 2 || (position & 0x1F) >= 8);
 
     /// <summary>
     ///  Gets whether a file's name and extension are ones the SDK writes: a name of 1 to 8 capital letters and digits

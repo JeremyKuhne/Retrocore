@@ -286,6 +286,54 @@ public sealed class Trs80ChangeTests
     }
 
     /// <summary>
+    ///  A file whose link leads to another file's extension entry is neither deleted nor written over, as that would
+    ///  take the entry from the other.
+    /// </summary>
+    [TestMethod]
+    public void AnotherFilesExtensionIsKept()
+    {
+        FloppyDisk disk = TrsdosMediaTests.Blank();
+        LdosDisk.Add(disk, "MINE", "DAT", [1]);
+        LdosDisk.Add(disk, "OTHER", "DAT", [2]);
+        LdosLayout layout = LdosLayout.Of(disk);
+
+        // OTHER goes on in the entry at 10, and MINE's damaged link leads there too.
+        byte[] extension = new byte[32];
+        (extension[0], extension[1]) = (0x90, 9);
+        extension.AsSpan(22).Fill(0xFF);
+        layout.WriteEntry(10, extension);
+        foreach (int position in (ReadOnlySpan<int>)[8, 9])
+        {
+            byte[] entry = layout.Entry(position);
+            (entry[24], entry[25]) = (0xFE, 10);
+            layout.WriteEntry(position, entry);
+        }
+
+        IEditableVolume volume = Open(DmkFormat.Write(disk), ".dmk");
+        volume.Invoking(there => there.Delete("MINE/DAT")).Should().Throw<InvalidDataException>().WithMessage("*not its extension*");
+        volume.Invoking(there => there.Write("MINE/DAT", [3], overwrite: true)).Should().Throw<InvalidDataException>().WithMessage("*not its extension*");
+        LdosLayout.Of(DmkFormat.Read(volume.Delete("OTHER/DAT"))).Entry(10)[0].Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A data disk keeps only two places of its directory from users' files, and a system disk 16.
+    /// </summary>
+    /// <param name="configuration">The bit of the GAT's byte <c>$CD</c> that says which it is.</param>
+    /// <param name="position">The first place a file takes.</param>
+    [TestMethod]
+    [DataRow(0x80, 2)]
+    [DataRow(0, 8)]
+    public void ADataDiskKeepsTwoPlaces(int configuration, int position)
+    {
+        FloppyDisk disk = TrsdosMediaTests.Blank();
+        byte[] gat = LdosLayout.Of(disk).Read(7, 0);
+        gat[0xCD] = (byte)((gat[0xCD] & 0x7F) | configuration);
+        LdosLayout.Of(disk).Write(7, 0, gat);
+        LdosDisk.Add(disk, "NEW", "", [1]);
+        LdosDisk.Entries(LdosLayout.Of(disk)).Should().ContainSingle().Which.Position.Should().Be(position);
+    }
+
+    /// <summary>
     ///  An entry after the one that ends the directory does not become a file when the ending one does.
     /// </summary>
     [TestMethod]

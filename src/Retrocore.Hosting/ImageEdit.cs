@@ -1,0 +1,194 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  An image file being changed: the image as it was read, the changes made to it since, each of which can be undone,
+///  and a save that writes it back.
+/// </summary>
+/// <remarks>
+///  <para>
+///   A change is kept as the parts of the image it differs in, so a hard disk's changes do not each keep the whole disk.
+///   Nothing is written until <see cref="Save"/>, which can be undone past too: the image then differs from its file
+///   again.
+///  </para>
+///  <para>
+///   The image given out is never altered; a change replaces it. One thread at a time changes it.
+///  </para>
+/// </remarks>
+internal sealed class ImageEdit
+{
+    // A sector of most disks, so a changed sector keeps little that did not change.
+    private const int BlockSize = 256;
+
+    private readonly List<ImageStep> _steps = [];
+    private FileRevision _revision;
+
+    // How many steps the image has now, and had as its file was last written, or -1 when that can no longer be reached.
+    private int _at;
+    private int _savedAt;
+
+    /// <summary>
+    ///  Starts from an image as it was read.
+    /// </summary>
+    /// <param name="path">Its path.</param>
+    /// <param name="bytes">Its bytes, just read.</param>
+    /// <exception cref="IOException">Its file cannot be looked at.</exception>
+    /// <exception cref="UnauthorizedAccessException">Its file cannot be looked at.</exception>
+    internal ImageEdit(string path, byte[] bytes)
+    {
+        Path = System.IO.Path.GetFullPath(path);
+        Bytes = bytes;
+        _revision = FileRevision.Of(Path, bytes);
+    }
+
+    /// <summary>
+    ///  Gets the image's full path.
+    /// </summary>
+    internal string Path { get; }
+
+    /// <summary>
+    ///  Gets the image's file name.
+    /// </summary>
+    internal string Name => System.IO.Path.GetFileName(Path);
+
+    /// <summary>
+    ///  Gets the image with its changes.
+    /// </summary>
+    internal byte[] Bytes { get; private set; }
+
+    /// <summary>
+    ///  Gets whether it differs from its file as last read or written.
+    /// </summary>
+    internal bool IsChanged => _at != _savedAt;
+
+    /// <summary>
+    ///  Gets the change that <see cref="Undo"/> takes back, or null when there is none.
+    /// </summary>
+    internal ImageStep? LastDone => _at == 0 ? null : _steps[_at - 1];
+
+    /// <summary>
+    ///  Gets the change that <see cref="Redo"/> makes again, or null when there is none.
+    /// </summary>
+    internal ImageStep? NextUndone => _at == _steps.Count ? null : _steps[_at];
+
+    /// <summary>
+    ///  Gets whether the image has a change that is a part of something, under others or not.
+    /// </summary>
+    /// <param name="part">What it is a part of.</param>
+    /// <returns>Whether it has.</returns>
+    internal bool Has(object part) => _steps.Take(_at).Any(step => step.Part == part);
+
+    /// <summary>
+    ///  Refuses an image that a save may not write: a read-only one, or one in a library or cache that is.
+    /// </summary>
+    /// <exception cref="IOException">It may not be written.</exception>
+    internal void CheckWritable()
+    {
+        if (MediaActions.IsReadOnlyImage(Path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(Path)))
+        {
+            throw new IOException($"{Name} is read-only, or in a library or cache that is.");
+        }
+    }
+
+    /// <summary>
+    ///  Makes a change, which forgets those undone before it.
+    /// </summary>
+    /// <param name="name">What it does, such as <c>Delete HELLO</c>.</param>
+    /// <param name="changed">The image with the change.</param>
+    /// <param name="part">What it is a part of, with changes to other images, or null.</param>
+    /// <returns>Whether the image differs from it; one that changes nothing is no change.</returns>
+    internal bool Apply(string name, byte[] changed, object? part = null)
+    {
+        if (changed.AsSpan().SequenceEqual(Bytes)) { return false; }
+        _steps.RemoveRange(_at, _steps.Count - _at);
+        if (_savedAt > _at) { _savedAt = -1; }
+        _steps.Add(new(name, part, Bytes.Length, changed.Length, Differences(Bytes, changed)));
+        _at++;
+        Bytes = changed;
+        return true;
+    }
+
+    /// <summary>
+    ///  Takes the last change back.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">There is none.</exception>
+    internal void Undo()
+    {
+        ImageStep step = LastDone ?? throw new InvalidOperationException("There is nothing to undo.");
+        Bytes = Patched(step.Before, step.Differences.Select(difference => (difference.Offset, difference.Before)));
+        _at--;
+    }
+
+    /// <summary>
+    ///  Makes the change last taken back again.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">There is none.</exception>
+    internal void Redo()
+    {
+        ImageStep step = NextUndone ?? throw new InvalidOperationException("There is nothing to redo.");
+        Bytes = Patched(step.After, step.Differences.Select(difference => (difference.Offset, difference.After)));
+        _at++;
+    }
+
+    /// <summary>
+    ///  Writes the image over its file, unless the file changed since, and keeps what it replaces as its backup.
+    /// </summary>
+    /// <param name="authorized">Another revision of the file that the user agreed to replace, or null.</param>
+    /// <returns>What came of it, and what to say about the library that has the image, or null.</returns>
+    /// <exception cref="IOException">It could not be written.</exception>
+    internal (ImageWrite Write, string? Note) Save(Overwrite? authorized = null)
+    {
+        ImageWrite written = ImageWriter.Write(Path, Bytes, _revision, authorized);
+        if (written is not { Outcome: "written", Revision: { } now }) { return (written, null); }
+
+        // A library's item for the image follows it by its hash.
+        string? note = MediaLibraries.Saved(Path, _revision.Sha256, now.Sha256);
+        _revision = now;
+        _savedAt = _at;
+        return (written, note);
+    }
+
+    /// <summary>
+    ///  Gets whether the file is still as it was last read or written here.
+    /// </summary>
+    /// <param name="bytes">The file's bytes now.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool IsOf(byte[] bytes) => FileRevision.Of(Path, bytes).Sha256 == _revision.Sha256;
+
+    // The runs of blocks that differ, up to the shorter image's end, and all past it.
+    private static List<ImageDifference> Differences(byte[] before, byte[] after)
+    {
+        List<ImageDifference> differences = [];
+        int longest = Math.Max(before.Length, after.Length);
+        int start = -1;
+        for (int offset = 0; offset < longest; offset += BlockSize)
+        {
+            bool same = Part(before, offset, offset + BlockSize).SequenceEqual(Part(after, offset, offset + BlockSize));
+            if (!same && start < 0) { start = offset; }
+            if (same && start >= 0)
+            {
+                Add(offset);
+                start = -1;
+            }
+        }
+
+        if (start >= 0) { Add(longest); }
+        return differences;
+
+        void Add(int end) => differences.Add(new(start, Part(before, start, end).ToArray(), Part(after, start, end).ToArray()));
+
+        static ReadOnlySpan<byte> Part(byte[] image, int from, int to) =>
+            image.AsSpan()[Math.Min(from, image.Length)..Math.Min(to, image.Length)];
+    }
+
+    private byte[] Patched(int length, IEnumerable<(int Offset, byte[] Data)> parts)
+    {
+        byte[] image = new byte[length];
+        Bytes.AsSpan(0, Math.Min(length, Bytes.Length)).CopyTo(image);
+        foreach ((int offset, byte[] data) in parts) { data.CopyTo(image, offset); }
+        return image;
+    }
+}

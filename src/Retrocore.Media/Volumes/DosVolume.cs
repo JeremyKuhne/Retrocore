@@ -13,6 +13,8 @@ namespace Retrocore.Media.Volumes;
 /// <param name="image">Makes the image of changed sectors, in DOS's order.</param>
 internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : FlatFiles(files)
 {
+    private static readonly NameRule s_names = NameRule.Whole(DosFile.MaximumNameLength, character => character is >= ' ' and < '\x7F' and not ',', fromLetter: true);
+
     /// <inheritdoc/>
     public override bool HasAppleTypes => true;
 
@@ -48,6 +50,12 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         editor.Write(index < 0 ? null : index, new(path, type, stored, options.Locked));
         return image(editor.Disk);
     }
+
+    /// <inheritdoc/>
+    protected override NameRule Names => s_names;
+
+    /// <inheritdoc/>
+    protected override void CheckName(string name) => _ = DosDiskLayout.EncodeName(name);
 
     /// <inheritdoc/>
     public override byte[] Delete(string path)

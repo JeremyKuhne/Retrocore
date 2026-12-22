@@ -17,7 +17,7 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  Walks the media window through what it does, and saves a picture of it at each step: a folder and an image side by
-///  side, the previews, files copied out, a search, the machine's disk, one pane, the large preview and the dark theme.
+///  side, the previews, files copied out and in, changes undone and saved, a search, the machine's disk, one pane, the large preview and the dark theme.
 ///  It presses the window's keys for what has one, checks what comes of each step, and ends
 ///  the app with exit code 1 when a check fails: <c>--media-tour folder</c>.
 /// </summary>
@@ -123,8 +123,9 @@ internal static class MediaTour
 
         Press(window, Key.Tab);
         Expect(window.Right.IsKeyboardFocusWithin, "Tab goes to the other pane");
-        Press(window, Key.F6);
-        Expect(window.Left.IsKeyboardFocusWithin, "F6 comes back");
+        Press(window, Key.Tab);
+        Expect(window.Left.IsKeyboardFocusWithin, "Tab comes back");
+        await Change(window, disk, disks, Shot);
         Press(window, Key.Back);
         await Settle(window);
         Expect(window.Left.Location?.Path == disks, "Backspace goes up to the folder the image is in");
@@ -180,8 +181,64 @@ internal static class MediaTour
             await Shot("m09-given");
         }
 
+        window.OpenPath(disk);
+        await Settle(window);
+        Press(window, Key.Delete);
+        await Settle(window);
+        window.Close();
+        await Shot("m09a-closing");
+        Expect(window.IsVisible && window.Left.Location?.IsUnsaved == true, "closing asks about unsaved changes first");
+        Press(window, Key.Escape);
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
         Application.Current?.RequestedThemeVariant = ThemeVariant.Dark;
         await Shot("m10-dark");
+    }
+
+    // Copies a file into the image and moves one off it, undoes that, and saves; the image is then as it was again.
+    private static async Task Change(MediaWindow window, string disk, string disks, Func<string, Task> shot)
+    {
+        byte[] before = File.ReadAllBytes(disk);
+        MediaLocation copies = window.Right.Location ?? throw new TourCheckException("Expected a place in the right pane.");
+        File.WriteAllText(Path.Join(copies.Path, "new, file.txt"), "NEW");
+        await window.Right.ReadAgain();
+        Press(window, Key.Tab);
+        window.Right.SelectRow("new, file.txt");
+        Press(window, Key.F5);
+        await shot("m04a-copied-in");
+        Expect(window.Left.Rows.Any(item => item.Name == "NEW. FILE.TXT"), "a local file is copied to the image, under a name it takes");
+        Expect(window.Left.Location?.IsUnsaved == true && File.ReadAllBytes(disk).SequenceEqual(before), "the image is not saved yet");
+
+        string other = Path.Join(disks, "other.dsk");
+        File.WriteAllBytes(other, DosDisk.Create(new byte[3 * 16 * DosDisk.SectorSize], [DosFile.Text("OTHER", "X\n")], 16));
+        window.Right.Go(MediaLocation.Of(other));
+        await Settle(window);
+        Press(window, Key.Tab);
+        window.Left.SelectRow("MAZE");
+        Press(window, Key.F6);
+        await shot("m04b-moved");
+        Expect(window.Left.Rows.All(item => item.Name != "MAZE"), "a file moved leaves its image");
+        Expect(window.Right.Rows.Any(item => item.Name == "MAZE" && item.Detail == "$2000"), "it is on the other, with its address");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Left.Rows.Any(item => item.Name == "MAZE") && window.Right.Rows.Count() == 1, "Undo takes a move back on both images");
+
+        window.Left.SelectRow("NEW. FILE.TXT");
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Left.Location?.IsUnsaved == false && !File.ReadAllBytes(disk).SequenceEqual(before), "Ctrl+S saves the image");
+        Press(window, Key.Delete);
+        await Settle(window);
+        Expect(window.Left.Rows.Count() == 3, "Delete deletes the file");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
+        Expect(File.ReadAllBytes(disk).SequenceEqual(before), "undoing past a save and saving again gives the image back");
+        window.Right.Back();
+        await Settle(window);
     }
 
     // Waits until the window has read what it was asked for and drawn it.

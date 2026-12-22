@@ -447,8 +447,13 @@ public sealed class Trs80ChangeTests
     private static IEditableVolume Open(byte[] image, string extension) =>
         MediaRecognizer.Read(image, extension)[0].Volumes[0].Should().BeAssignableTo<IEditableVolume>().Subject;
 
-    // A disk of a file system. LDOS's has a small file, since a directory with none is not known for one.
-    private static byte[] Blank(string system, string extension)
+    /// <summary>
+    ///  Makes a disk of a file system. LDOS's has a small file, since a directory with none is not known for one.
+    /// </summary>
+    /// <param name="system">The file system: <c>RS-DOS</c>, or any other for LDOS.</param>
+    /// <param name="extension">The image's extension.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] Blank(string system, string extension)
     {
         if (system == "RS-DOS")
         {

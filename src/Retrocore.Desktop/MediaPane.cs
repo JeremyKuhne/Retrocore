@@ -306,6 +306,32 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
+    ///  Has an image read again wherever a tab shows it, as it changes.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <returns>When the tab shown has read it, if it is one.</returns>
+    internal async Task ImageChanged(string path)
+    {
+        foreach (MediaTab tab in _tabs.ToArray())
+        {
+            if (tab == Tab || !Shows(tab)) { continue; }
+            MediaLocation from = tab.Location;
+            if (await Attempt(from.Again) is { } now && tab.Location == from) { tab.Refresh(now); }
+        }
+
+        if (Tab is { } shown && Shows(shown))
+        {
+            await ReadAgain();
+        }
+        else
+        {
+            BuildTabs();
+        }
+
+        bool Shows(MediaTab tab) => string.Equals((tab.Location as ImageLocation)?.Image.Path, path, LaunchMedia.PathComparison);
+    }
+
+    /// <summary>
     ///  Marks that a place is asked for, which shows once it has been read unless something else was asked for by then.
     /// </summary>
     /// <returns>The mark, for <see cref="IsLast"/>.</returns>
@@ -550,7 +576,7 @@ internal sealed class MediaPane : Border
             bool shown = index == _shown;
             Control icon = Codicon.Create(tab.Location.Icon, shown ? Palette.Icon : Palette.Dim, 14);
             TextBlock title = Label(13, shown ? Palette.Text : Palette.Dim);
-            title.Text = tab.Location.Title;
+            title.Text = tab.Location.IsUnsaved ? $"● {tab.Location.Title}" : tab.Location.Title;
             title.MaxWidth = 180;
             title.Margin = new Thickness(6, 0, 4, 0);
             StackPanel content = new() { Orientation = Orientation.Horizontal, Children = { icon, title } };
@@ -787,6 +813,6 @@ internal sealed class MediaPane : Border
         _alone = null;
         DataTransfer data = new();
         data.Add(DataTransferItem.Create(Dragged, this));
-        await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy);
+        await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy | DragDropEffects.Move);
     }
 }

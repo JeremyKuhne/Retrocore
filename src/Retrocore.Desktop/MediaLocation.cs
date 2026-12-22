@@ -25,6 +25,11 @@ internal abstract class MediaLocation
     internal abstract string Icon { get; }
 
     /// <summary>
+    ///  Gets whether it is on an image with changes that are not saved.
+    /// </summary>
+    internal virtual bool IsUnsaved => false;
+
+    /// <summary>
     ///  Gets the last column's heading.
     /// </summary>
     internal abstract string DetailHeading { get; }

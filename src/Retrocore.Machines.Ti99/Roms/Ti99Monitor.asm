@@ -10,8 +10,9 @@
 ;; GPL addresses the CPU's memory from $8300, the scratchpad's start, and VDP RAM as `RAM(...)`. Most of the names of
 ;; the scratchpad's bytes are those of [the console ROM](Ti99Console.asm), whose <OpFormat> and others run this code.
 ;;
-;; A comparison sets the condition, on which `BS` and `BR` branch; both clear it, so that a second `BR` always goes. The
-;; operations of arithmetic set it for a result of 0, `RTN` clears it, and `RTNC` returns with it.
+;; A comparison sets the condition, on which `BS` and `BR` branch; both clear it, so that a second `BR` always goes.
+;; Additions, subtractions, `AND`, `OR` and `XOR` set it for a result of 0; `ABS`, `NEG`, `MUL` and the shifts leave it.
+;; `RTN` clears it, and `RTNC` returns with it.
 ;;
 ;; The functions of floating point take their argument and leave their result in <Fac>, with <FloatError> for an error,
 ;; and push numbers of eight bytes on the value stack in VDP RAM. They are computed with polynomials, some with
@@ -97,6 +98,18 @@ TextPointer = $16
 PointPointer = $17
 KeepsPoint = $18
 
+; The functions' own: the place in a polynomial's coefficients, the square root's steps that are left, the constant that
+; the arctangent adds, and the first byte of a power.
+Coefficients = $12
+NewtonSteps = $12
+AddedConstant = $16
+PowerFirstByte = $56
+
+; <TakeInteger>'s: how many digits are left, less 256, the digits after the point together, and the place of the next.
+DigitsLeft = $55
+FractionDigits = $56
+FractionPlace = $57
+
 ;; The number's first byte before it is rounded.
 FirstExponent = $18
 SineQuadrant = $16
@@ -137,6 +150,15 @@ MenuName = $6A
 
 ;; The tone that <MonitorEntries::Accept> and <MonitorEntries::Reject> play.
 ToneAddress = $58
+
+; The title screen's: the characters of a color bar, and the keyboard scanned.
+BarCharacter = $75
+ScannedKeyboard = $7E
+
+; The menu's search: the byte compared in two sets of GROMs, a program's item in ROM, and a header's first byte.
+ComparedByte = $58
+RomItem = $58
+HeaderByte = $59
 
 ; The menu's: the stack's first item, for which the search starts again, and the chosen program's kind, 0 for GROM.
 FirstMenuItem = $02
@@ -197,7 +219,6 @@ FloatSign = KeyCode
 ;; A number's power of ten, in a word.
 DecimalExponent = $76
 DecimalExponentLow = $77
-RandomByte = $78
 VdpTimer = $79
 
 ;; Also: STATUS (TIEA81, TIGPL)
@@ -217,7 +238,6 @@ SoundTimer = $CE
 
 ;; The peripheral or the GROM base where a search goes on, 0 to start.
 SearchPlace = $D0
-SearchLink = $D2
 
 ; The interpreter's registers.
 ;; R13, the port that GROM is read from, and its low byte, which chooses one of 16 sets of GROMs.
@@ -525,35 +545,35 @@ CharacterSets:
     ALL ' '
 
     ; Forgets each keyboard's last key
-    ST 5,@ScreenRow
+    ST 5,@ScannedKeyboard
 
     NextKeyboard:
-    ST @ScreenRow,@KeyboardNumber
+    ST @ScannedKeyboard,@KeyboardNumber
     SCAN
-    DEC @ScreenRow
+    DEC @ScannedKeyboard
     BR NextKeyboard
-    DCLR @ScreenRow
+    DCLR @ScannedKeyboard
 
     NextBarRow:
     ; Sixteen color bars, two characters wide, in rows 0 to 2 and 18 to 20
-    ST $60,@KeyCode
+    ST $60,@BarCharacter
 
     NextBar:
     FMT
     rptb 2
     TopBar:
-    hstr 1, KeyCode
+    hstr 1, BarCharacter
     fend TopBar
     vmov 17
     hmov 30
     rptb 2
     BottomBar:
-    hstr 1, KeyCode
+    hstr 1, BarCharacter
     fend BottomBar
     fend
     SUB $12,@ScreenRow
-    ADD 8,@KeyCode
-    CEQ $E0,@KeyCode
+    ADD 8,@BarCharacter
+    CEQ $E0,@BarCharacter
     BR NextBar
     CEQ 3,@ScreenRow
     BR NextBarRow
@@ -630,17 +650,17 @@ CharacterSets:
     MOVE 30,ROM($6000),RAM($400)
     ST 4,@GromBase
     MOVE 30,ROM($6000),RAM($420)
-    CLR @MenuDigit
-    CLR @MenuDigit+1
+    CLR @ComparedByte
+    CLR @ComparedByte+1
     B CompareSets
 
     NextByte:
-    INC @MenuDigit+1
+    INC @ComparedByte+1
 
     CompareSets:
-    CGT 30-1,@MenuDigit+1
+    CGT 30-1,@ComparedByte+1
     BS SameSets
-    CEQ RAM($420(MenuDigit)),RAM($400(MenuDigit))
+    CEQ RAM($420(ComparedByte)),RAM($400(ComparedByte))
     BR HasMoreSets
     B NextByte
 
@@ -659,17 +679,17 @@ CharacterSets:
     ; The programs in the cartridge's ROM, each with $FFFF before it
     CEQ $AA,@CartridgeRom
     BR NextGromProgram
-    DST @CartridgeRom+LIST_PROGRAMS,@MenuDigit
+    DST @CartridgeRom+LIST_PROGRAMS,@RomItem
 
     NextRomProgram:
-    DCZ @MenuDigit
+    DCZ @RomItem
     BS NextGromProgram
     INCT @DataStack
     DST $FFFF,*DataStack
     INCT @DataStack
-    DST @MenuDigit,*DataStack
+    DST @RomItem,*DataStack
     INC @DsrMatches
-    DST @CpuMemory(MenuDigit),@MenuDigit
+    DST @CpuMemory(RomItem),@RomItem
     BR NextRomProgram
 
     NextGromProgram:
@@ -683,8 +703,8 @@ CharacterSets:
     ; Sets of GROMs without a header at G$6000 are passed over
     DCEQ ReviewItem,@FirstMenuItem
     BR DrawMenu
-    MOVE 1,ROM($6000),@MenuDigit+1
-    CEQ $AA,@MenuDigit+1
+    MOVE 1,ROM($6000),@HeaderByte
+    CEQ $AA,@HeaderByte
     BR FindPrograms
 
     DrawMenu:
@@ -1412,6 +1432,7 @@ SignPatterns:
     ST @DigitPointer,@DigitCount
 
     WriteFixed:
+    ; <DropZeros> keeps the point here: KeepsPoint's byte has the number's first byte, from <RoundNumber>
     SUB @PowerOfTen,@DigitCount
     CALL WritePlain
     CGE 0,@NamePointer+1
@@ -1458,7 +1479,7 @@ SignPatterns:
 
 ;; Rounds <Fac> to a number of decimal digits, and clears those after them.
 ;;
-;; In: DigitCount = the digits to keep, less one; DecimalExponent, PowerOfTen = <GetPower>'s.
+;; In: DigitCount = the digits to keep, less one; DecimalExponentLow, PowerOfTen = <GetPower>'s.
 .proc RoundNumber
     SUB @DigitCount,@DecimalExponentLow
     SUB @PowerOfTen,@DigitCount
@@ -1707,11 +1728,11 @@ SignPatterns:
     ; By the logarithm. The sign of a negative number stays for an odd power, by its last digit in base 100
     CGE 0,RAM(@ValueStack)
     BS ByLogarithm
-    ST @Fac,@NamePointer
-    ABS @NamePointer
-    CGT $46,@NamePointer
+    ST @Fac,@PowerFirstByte
+    ABS @PowerFirstByte
+    CGT $46,@PowerFirstByte
     BS ByLogarithm
-    ST @NamePointer,@FloatSign
+    ST @PowerFirstByte,@FloatSign
     ADD Fac+1-$40,@FloatSign
     ST *FloatSign,@FloatSign
     SRC @FloatSign,1
@@ -1770,13 +1791,13 @@ SignPatterns:
     DSLL @PowerOfTen,1
     CALL PushNumber
     CALL PushNumber
-    DST SqrNumerator,@DigitCount
+    DST SqrNumerator,@Coefficients
     CALL EvaluatePolynomial
     CALL ExchangeNumber
-    DST SqrDenominator,@DigitCount
+    DST SqrDenominator,@Coefficients
     CALL EvaluatePolynomial
     XML STACK_DIVIDE
-    ST 3,@DigitCount
+    ST 3,@NewtonSteps
 
     NextStep:
     ; Half the sum of the root and the number divided by it
@@ -1786,7 +1807,7 @@ SignPatterns:
     XML STACK_ADD
     MOVE 8,ROM(FloatHalf),@Arg
     XML FLOAT_MULTIPLY
-    DEC @DigitCount
+    DEC @NewtonSteps
     BR NextStep
     DADD -8,@ValueStack
     BR TakeExponential::ScaleResult
@@ -1842,10 +1863,10 @@ SignPatterns:
     BelowHalf:
     ; (Q + P) / (Q - P), with P the odd polynomial and Q the even one
     CALL PushNumber
-    DST ExpNumerator,@DigitCount
+    DST ExpNumerator,@Coefficients
     CALL EvaluateOdd
     CALL ExchangeNumber
-    DST ExpDenominator,@DigitCount
+    DST ExpDenominator,@Coefficients
     CALL EvaluateEven
     CALL PopArgument
     DADD 8,@ValueStack
@@ -1860,20 +1881,20 @@ SignPatterns:
 
     ;; Multiplies <Fac> by a power of ten, half of <PowerOfTen>, and returns.
     ScaleResult:
-    CLOG 1,@PointCount
+    CLOG 1,@PowerOfTen+1
     BS WholePower
     MOVE 8,ROM(RootOfTen),@Arg
     XML FLOAT_MULTIPLY
 
     WholePower:
     MOVE 8,ROM(FloatOne),@Arg
-    CLOG 2,@PointCount
+    CLOG 2,@PowerOfTen+1
     BS SetExponent
     ST 10,@Arg+1
 
     SetExponent:
     DSRA @PowerOfTen,2
-    ADD @PointCount,@Arg
+    ADD @PowerOfTen+1,@Arg
     XML FLOAT_MULTIPLY
     B ConvertNumber::RestoreVariables
 .endproc
@@ -1907,10 +1928,10 @@ SignPatterns:
     XML FLOAT_MULTIPLY
     CALL MinusOneOverPlusOne
     CALL PushNumber
-    DST LogNumerator,@DigitCount
+    DST LogNumerator,@Coefficients
     CALL EvaluateOdd
     CALL ExchangeNumber
-    DST LogDenominator,@DigitCount
+    DST LogDenominator,@Coefficients
     CALL EvaluateEven
     XML STACK_DIVIDE
     CALL PushNumber
@@ -2000,7 +2021,7 @@ SignPatterns:
     INV RAM(FloatVariable)
 
     FirstHalf:
-    DST SinCoefficients,@DigitCount
+    DST SinCoefficients,@Coefficients
     CALL EvaluateOdd
     BR TakeArctangent::SetSign
 .endproc
@@ -2034,7 +2055,7 @@ SignPatterns:
     CALL SaveVariables
     ST @Fac,RAM(FloatVariable)
     DABS @Fac
-    DCLR @TextPointer
+    DCLR @AddedConstant
 
     ; Up to the tangent of an eighth of pi, as it is
     MOVE 8,ROM(TanOfEighth),@Arg
@@ -2053,19 +2074,19 @@ SignPatterns:
     MOVE 8,ROM(FloatOne),@Arg
     DST $BFFF,@Arg
     XML FLOAT_DIVIDE
-    DST HalfPi,@TextPointer
+    DST HalfPi,@AddedConstant
     B Evaluate
 
     MiddleRange:
     CALL MinusOneOverPlusOne
-    DST QuarterPi,@TextPointer
+    DST QuarterPi,@AddedConstant
 
     Evaluate:
-    DST AtnCoefficients,@DigitCount
+    DST AtnCoefficients,@Coefficients
     CALL EvaluateOdd
-    DCZ @TextPointer
+    DCZ @AddedConstant
     BS SetSign
-    MOVE 8,ROM(0(TextPointer)),@Arg
+    MOVE 8,ROM(0(AddedConstant)),@Arg
     XML FLOAT_ADD
 
     SetSign:
@@ -2198,7 +2219,7 @@ AtnCoefficients:
 
 ;; Changes <Fac>, x, to x P(x x), for a polynomial P.
 ;;
-;; In: DigitCount = the address of the coefficients, in a word.
+;; In: Coefficients = their address, in a word.
 .proc EvaluateOdd
     CALL PushNumber
     CALL EvaluateEven
@@ -2208,7 +2229,7 @@ AtnCoefficients:
 
 ;; Changes <Fac>, x, to P(x x), for a polynomial P.
 ;;
-;; In: DigitCount = the address of the coefficients, in a word.
+;; In: Coefficients = their address, in a word.
 .proc EvaluateEven
     MOVE 8,@Fac,@Arg
     XML FLOAT_MULTIPLY
@@ -2216,21 +2237,21 @@ AtnCoefficients:
 
 ;; Changes <Fac>, x, to P(x), for a polynomial P, from its highest power.
 ;;
-;; In: DigitCount = the address of the coefficients, in a word.
+;; In: Coefficients = their address, in a word.
 .proc EvaluatePolynomial
     CALL PushNumber
-    MOVE 8,ROM(0(DigitCount)),@Fac
+    MOVE 8,ROM(0(Coefficients)),@Fac
     BR MoreTerms
 
     NextTerm:
     MOVE 8,RAM(@ValueStack),@Arg
     XML FLOAT_MULTIPLY
-    MOVE 8,ROM(0(DigitCount)),@Arg
+    MOVE 8,ROM(0(Coefficients)),@Arg
     XML FLOAT_ADD
 
     MoreTerms:
-    DADD 8,@DigitCount
-    MOVE 2,ROM(0(DigitCount)),@Arg
+    DADD 8,@Coefficients
+    MOVE 2,ROM(0(Coefficients)),@Arg
     DCEQ $8000,@Arg
     BR NextTerm
 
@@ -2269,24 +2290,24 @@ AtnCoefficients:
     ; Digits in base 100 after the point become 0
     CGT $45,@DecimalExponentLow
     BS RestoreSign
-    ST @DecimalExponentLow,@NameLength
-    SUB $46,@NameLength
-    ST @NameLength,@FloatError
-    CLR @NamePointer
-    ST Fac+8,@NamePointer+1
-    ADD @NameLength,@NamePointer+1
+    ST @DecimalExponentLow,@DigitsLeft
+    SUB $46,@DigitsLeft
+    ST @DigitsLeft,@FloatError
+    CLR @FractionDigits
+    ST Fac+8,@FractionPlace
+    ADD @DigitsLeft,@FractionPlace
 
     NextDigit:
-    OR *NamePointer+1,@NamePointer
-    CLR *NamePointer+1
-    INC @NamePointer+1
-    INC @NameLength
+    OR *FractionPlace,@FractionDigits
+    CLR *FractionPlace
+    INC @FractionPlace
+    INC @DigitsLeft
     BR NextDigit
 
     ; A negative number with any but 0 there is one less
     CGE 0,@FloatSign
     BS RestoreSign
-    CZ @NamePointer
+    CZ @FractionDigits
     BS RestoreSign
     ADD 7,@FloatError
     XML ROUND_TO_DIGIT

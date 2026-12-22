@@ -50,7 +50,7 @@ internal sealed partial class Ti99DebugTarget
     ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_TI99_ROMS</c> or the cache's
     ///   <c>ti99-roms/extract</c> folder, alone or in its <c>ti99_4a</c> folder: the ROM's halves
     ///   <c>994a_rom_hb.u610</c> and <c>994a_rom_lb.u611</c>, and <c>994a_grom0.u500</c>-<c>994a_grom2.u502</c>.
-    ///   The SDK has no source for the GROMs yet, so <c>roms</c> can't be <c>sdk</c>.
+    ///   The SDK has no source for GROMs 1 and 2 yet, so <c>roms</c> can't be <c>sdk</c>.
     ///  </para>
     ///  <para>
     ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):

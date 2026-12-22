@@ -123,11 +123,10 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         ArgumentNullException.ThrowIfNull(file);
 
         // A Commodore program's contents start with its address, so its bytes load two places before their offsets.
-        // ProDOS's auxiliary type is an address for some types only, as is SOS's.
+        // The auxiliary type is an address for a ProDOS or SOS binary file, AppleSoft program or system program.
         bool loads = fileSystem switch
         {
-            "ProDOS" => file.Type is "BIN" or "BAS" or "SYS",
-            "SOS" => file.Type == "BINARY",
+            "ProDOS" or "SOS" => file.TypeCode is 0x06 or 0xFC or 0xFF,
             _ => file.Address is not null
         };
 
@@ -166,14 +165,16 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
 
     private static bool IsPrg(MediaFile file) => file.Type == "PRG";
 
-    private static bool IsPascalText(string fileSystem, MediaFile file) => (fileSystem, file.Type) is ("Apple Pascal", nameof(PascalFileKind.Text)) or ("SOS", "PASTXT");
+    // ProDOS and SOS share their types' codes, whose names differ, and either can have the other's files.
+    private static bool IsPascalText(string fileSystem, MediaFile file) =>
+        (fileSystem, file.TypeCode) is ("ProDOS" or "SOS", 0x03)
+            || (fileSystem, file.Type) is ("Apple Pascal", nameof(PascalFileKind.Text));
 
     // Whether the file system says that a file is text, or null when it says nothing.
     private static bool? IsText(string fileSystem, MediaFile file) => fileSystem switch
     {
         "DOS 3.2" or "DOS 3.3" => file.Type == "T",
-        "ProDOS" => file.Type == "TXT",
-        "SOS" => file.Type is "TEXT" or "PASTXT",
+        "ProDOS" or "SOS" => file.TypeCode == 0x04 || IsPascalText(fileSystem, file),
         "Apple Pascal" => IsPascalText(fileSystem, file),
         "RS-DOS" when file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
         _ when IsCommodore(fileSystem) && IsPrg(file) => false,
@@ -225,9 +226,13 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
             "DOS 3.2" or "DOS 3.3" when file.Problem is not null => ((BasicDialect?)null, 0),
             "DOS 3.2" or "DOS 3.3" when file.Type == "A" => (BasicDialect.AppleSoft, 0),
             "DOS 3.2" or "DOS 3.3" when file.Type == "I" => (BasicDialect.Integer, 0),
-            "ProDOS" when file.Type == "BAS" => (BasicDialect.AppleSoft, 0),
-            "ProDOS" when file.Type == "INT" => (BasicDialect.Integer, 0),
-            "SOS" when file.Type == "BASIC" => (BasicDialect.BusinessBasic, 0),
+            "ProDOS" or "SOS" => (file.TypeCode switch
+            {
+                0x09 => BasicDialect.BusinessBasic,
+                0xFA => BasicDialect.Integer,
+                0xFC => BasicDialect.AppleSoft,
+                _ => null
+            }, 0),
 
             // Disk BASIC's file starts with $FF and the program's length.
             "RS-DOS" when file.Type == "BASIC" && contents is [0xFF, _, _, ..] => (BasicDialect.ColorBasic, 3),
@@ -290,7 +295,10 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         {
             int link = image[offset] | (image[offset + 1] << 8);
             offset += 4 + line.Tokens.Length + 1;
-            if (link != start + offset || line.Number <= previous) { return false; }
+
+            // The last line's can stop at the line's own zero, when that and the byte after it make the zero link.
+            bool ends = link == start + offset - 1 && image[offset] == 0;
+            if ((link != start + offset && !ends) || line.Number <= previous) { return false; }
             previous = line.Number;
         }
 

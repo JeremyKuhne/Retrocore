@@ -130,5 +130,7 @@ public class VolumeCopyTests
         stop.Cancel();
         Action search = () => _ = MediaSearch.Find("tree", [disk], cancellation: stop.Token).ToList();
         search.Should().Throw<OperationCanceledException>();
+        search = () => _ = MediaSearch.Find("tree", [_folder], cancellation: stop.Token).ToList();
+        search.Should().Throw<OperationCanceledException>();
     }
 }

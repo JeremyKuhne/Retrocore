@@ -22,11 +22,14 @@ public class FilePreviewTests
     /// <param name="dialect">The BASIC's name.</param>
     /// <param name="prefix">What the file has before the program, in hex.</param>
     /// <param name="address">The file's address, or 0 for none.</param>
+    /// <param name="code">The file's ProDOS type.</param>
     [TestMethod]
     [DataRow("DOS 3.3", "A", "applesoft", "", 0)]
     [DataRow("DOS 3.2", "I", "integer", "", 0)]
-    [DataRow("ProDOS", "BAS", "applesoft", "", 0x801)]
-    [DataRow("SOS", "BASIC", "business", "", 0)]
+    [DataRow("ProDOS", "BAS", "applesoft", "", 0x801, 0xFC)]
+    [DataRow("ProDOS", "INT", "integer", "", 0, 0xFA)]
+    [DataRow("SOS", "BASIC", "business", "", 0, 0x09)]
+    [DataRow("SOS", "$FC", "applesoft", "", 0x801, 0xFC)]
     [DataRow("RS-DOS", "BASIC", "colorbasic", "FF0010", 0)]
     [DataRow("LDOS 5.3", "BAS", "level2", "FF", 0)]
     [DataRow("TRS-80 DOS", "BAS", "level2", "FF", 0)]
@@ -34,13 +37,23 @@ public class FilePreviewTests
     [DataRow("Acorn DFS", "", "bbcbasic", "", 0)]
     [DataRow("Commodore DOS 2", "PRG", "cbmbasic", "0104", 0x401)]
     [DataRow("Commodore DOS 2", "PRG", "basic7", "011C", 0x1C01)]
-    public void ProgramsList(string fileSystem, string type, string dialect, string prefix, int address)
+    public void ProgramsList(string fileSystem, string type, string dialect, string prefix, int address, int code = 0)
     {
         byte[] contents = [.. Convert.FromHexString(prefix), .. Program(dialect).ToImage()];
-        FilePreview preview = FilePreview.Of(fileSystem, new("HELLO", "HELLO", type, Address: address == 0 ? null : address), contents);
+        FilePreview preview = FilePreview.Of(fileSystem, new("HELLO", "HELLO", type, Address: address == 0 ? null : address, TypeCode: code), contents);
         preview.Kind.Should().Be(FilePreviewKind.Listing);
         preview.Text.Should().Contain("PRINT").And.Contain("\"HELLO\"").And.Contain("GOTO");
         preview.Dialect.Should().NotBeNullOrEmpty();
+    }
+
+    /// <summary>
+    ///  A program that starts machine code can end at its line's own zero, where its link points.
+    /// </summary>
+    [TestMethod]
+    public void ShortLastLinksList()
+    {
+        byte[] program = [0x01, 0x08, 0x0B, 0x08, 0xE0, 0x07, 0x9E, 0x30, 0x32, 0x30, 0x36, 0x32, 0, 0, 0, 0xA9, 0];
+        FilePreview.Of("Commodore DOS 2", new("A", "A", "PRG", Address: 0x801), program).Text.Should().Be("2016 SYS02062\n");
     }
 
     /// <summary>
@@ -55,7 +68,7 @@ public class FilePreviewTests
     }
 
     /// <summary>
-    ///  A program of one line lists from the byte after the file's $FF. Its only link agrees with itself either way.
+    ///  A program of one line lists from the byte after the file's $FF, with its number over 255.
     /// </summary>
     [TestMethod]
     public void OneLineProgramsList()
@@ -123,9 +136,9 @@ public class FilePreviewTests
         FilePreview.Bytes("CP/M", new("M", "M", ""), new byte[0x10001]).Text.Should().StartWith("00000000  00");
 
         // An auxiliary type that is not an address is not shown as one, and an Acorn's addresses end at 32 bits.
-        FilePreview.Bytes("ProDOS", new("R", "R", "TXT", Address: 128), [1]).Text.Should().StartWith("0000  01");
-        FilePreview.Bytes("ProDOS", new("R", "R", "BIN", Address: 128), [1]).Text.Should().StartWith("0080  01");
-        FilePreview.Bytes("SOS", new("R", "R", "BINARY", Address: 0x2000), [1]).Text.Should().StartWith("2000  01");
+        FilePreview.Bytes("ProDOS", new("R", "R", "TXT", Address: 128, TypeCode: 4), [1]).Text.Should().StartWith("0000  01");
+        FilePreview.Bytes("ProDOS", new("R", "R", "BIN", Address: 128, TypeCode: 6), [1]).Text.Should().StartWith("0080  01");
+        FilePreview.Bytes("SOS", new("R", "R", "BINARY", Address: 0x2000, TypeCode: 6), [1]).Text.Should().StartWith("2000  01");
         FilePreview.Bytes("Acorn DFS", new("R", "R", "", Address: 0xFFFFFFFF), new byte[17]).Text.Should().Contain("\n0000000F  00");
     }
 
@@ -135,7 +148,14 @@ public class FilePreviewTests
 
     private static string Text(string fileSystem, string type, ReadOnlySpan<byte> contents)
     {
-        FilePreview preview = FilePreview.Of(fileSystem, new("T", "T", type), contents);
+        int? code = type switch
+        {
+            "TXT" => 4,
+            "PASTXT" => 3,
+            _ => null
+        };
+
+        FilePreview preview = FilePreview.Of(fileSystem, new("T", "T", type, TypeCode: code), contents);
         preview.Kind.Should().Be(FilePreviewKind.Text);
         return preview.Text;
     }

@@ -489,6 +489,19 @@ internal sealed class BasicLineScanner
         int at = index;
         while (at + 1 < _bytes.Length && (char.IsAsciiDigit((char)_bytes[at + 1]) || _bytes[at + 1] == '.')) { at++; }
 
+        // TI BASIC takes an E, a sign and the digits after it, whether they are there or not: 2E is a number.
+        if (Ti)
+        {
+            if (at + 1 < _bytes.Length && _bytes[at + 1] == 'E')
+            {
+                at++;
+                if (at + 1 < _bytes.Length && _bytes[at + 1] is (byte)'+' or (byte)'-') { at++; }
+                while (at + 1 < _bytes.Length && char.IsAsciiDigit((char)_bytes[at + 1])) { at++; }
+            }
+
+            return at;
+        }
+
         // BBC BASIC's READ_EXPONENT takes an E (never D, which starts a name such as D5) and a sign whatever follows,
         // then up to two digits: 2E and 3E+ are numbers, not the variable E, and a third digit is left over.
         if (Bbc)
@@ -857,7 +870,7 @@ internal sealed class BasicLineScanner
 
     // A character a name can start with; TI BASIC's can have @, [, \, ] and _ too.
     private bool IsLetter(byte value) => char.IsAsciiLetter((char)value)
-        || (Ti && value is (byte)'@' or (byte)'[' or (byte)'\\' or (byte)']' or (byte)'_');
+        || (Ti && TiBasicCruncher.IsNameCharacter(value) && !char.IsAsciiDigit((char)value));
 
     private bool Ti => _dialect is TiBasicDialect;
 

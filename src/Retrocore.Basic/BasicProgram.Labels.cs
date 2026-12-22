@@ -27,6 +27,18 @@ public sealed partial class BasicProgram
         ("RUN", false, false)
     ];
 
+    // TI BASIC's.
+    private static readonly (string Word, bool List, bool Required)[] s_tiJumps =
+    [
+        ("GOSUB", true, true),
+        ("GOTO", true, true),
+        ("THEN", false, false),
+        ("ELSE", false, false),
+        ("RESTORE", false, false),
+        ("BREAK", true, false),
+        ("UNBREAK", true, false)
+    ];
+
     // BBC BASIC's words that take a line: the others', with DELETE's and LIST's range a comma between two (DELETE 10,
     // last), and TRACE, whose limit is a line number, kept as one. RUN takes none in BASIC II.
     private static readonly (string Word, bool List, bool Required)[] s_bbcJumps =
@@ -69,6 +81,12 @@ public sealed partial class BasicProgram
         {
             BbcReferences(text, labels, references);
             return Defined(references, labels);
+        }
+
+        if (dialect is TiBasicDialect)
+        {
+            TiReferences(text, labels, references);
+            return references;
         }
 
         bool inString = false;
@@ -126,13 +144,11 @@ public sealed partial class BasicProgram
                 continue;
             }
 
-            // Business BASIC, MBASIC and TI BASIC take REM and DATA only set apart from names, as REMAIN is a variable.
-            bool separated = SeparatesWords(dialect);
+            // Business BASIC and MBASIC take REM and DATA only set apart from names, as REMAIN is a variable.
+            bool separated = dialect == BasicDialect.BusinessBasic || dialect == BasicDialect.Mbasic;
             if (separated ? SetApart(text, index, "REM") : StartsWord(text, index, "REM")) { break; }
             if (separated ? SetApart(text, index, "DATA") : StartsWord(text, index, "DATA"))
             {
-                // TI BASIC's DATA takes its line's rest, as a line has one statement.
-                if (dialect is TiBasicDialect) { break; }
                 index = SkipData(text, index);
                 continue;
             }
@@ -157,6 +173,51 @@ public sealed partial class BasicProgram
         }
 
         return references;
+    }
+
+    // The labels after each of TI BASIC's jump words. A word is a whole name, so MY_DATA and GOTO_X are variables, but
+    // it can be right after a number, as in IF A=1THEN.
+    private static void TiReferences(
+        string text,
+        IReadOnlyDictionary<string, BasicLabel> labels,
+        List<(int, int, string, bool, string)> references)
+    {
+        bool go = false;
+        for (int index = 0; index < text.Length;)
+        {
+            char character = text[index];
+            int start = index++;
+            if (character == ' ') { continue; }
+            if (character == '"')
+            {
+                while (index < text.Length && text[index] != '"') { index++; }
+                index++;
+            }
+            else if (char.IsAsciiDigit(character) || character == '.')
+            {
+                while (index < text.Length && (char.IsAsciiDigit(text[index]) || text[index] == '.')) { index++; }
+                if (index < text.Length && text[index] == 'E') { index++; }
+            }
+            else if (TiBasicCruncher.IsNameCharacter(character))
+            {
+                while (index < text.Length && TiBasicCruncher.IsNameCharacter(text[index])) { index++; }
+                string word = text[start..index].ToUpperInvariant();
+                if (index < text.Length && text[index] == '$')
+                {
+                    index++;
+                    word = "";
+                }
+
+                if (word is "REM" or "DATA") { return; }
+                if (go && word is "TO" or "SUB") { word = word == "SUB" ? "GOSUB" : "GOTO"; }
+                int jump = Array.FindIndex(s_tiJumps, candidate => candidate.Word == word);
+                if (jump >= 0) { index = Targets(text, index, s_tiJumps[jump], labels, references); }
+                go = word == "GO";
+                continue;
+            }
+
+            go = false;
+        }
     }
 
     // The labels after each of BBC BASIC's jump tokens, found by its tokeniser with each byte's place in the text.
@@ -255,7 +316,8 @@ public sealed partial class BasicProgram
     private static (string Word, bool List, bool Required)? Jump(BasicDialect dialect, string text, int index, out int after)
     {
         after = index;
-        bool separated = SeparatesWords(dialect);
+        // Business BASIC and MBASIC take a word only set apart from names, which hold periods in both.
+        bool separated = dialect == BasicDialect.BusinessBasic || dialect == BasicDialect.Mbasic;
         if (index > 0 && InName(text[index - 1], separated)) { return null; }
         int end = -1;
         (string Word, bool List, bool Required)? found = null;
@@ -291,11 +353,6 @@ public sealed partial class BasicProgram
         after = end;
         return found;
     }
-
-    // Whether the dialect takes a word only set apart from names, which hold periods in Business BASIC and MBASIC. TI
-    // BASIC's have none, but there no word can follow one.
-    private static bool SeparatesWords(BasicDialect dialect) =>
-        dialect == BasicDialect.BusinessBasic || dialect == BasicDialect.Mbasic || dialect is TiBasicDialect;
 
     // Whether a character can be part of a name; Business BASIC's and MBASIC's names hold periods.
     private static bool InName(char character, bool periods) =>

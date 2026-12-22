@@ -70,7 +70,7 @@ internal static class BasicCommand
                 _ => Fail(Usage, 2)
             };
         }
-        catch (Exception exception) when (exception is InvalidDataException or IOException or ArgumentException or FormatException)
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or IOException or ArgumentException or FormatException)
         {
             return Fail(exception.Message, 1);
         }

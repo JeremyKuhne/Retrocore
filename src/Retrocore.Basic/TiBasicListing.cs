@@ -34,12 +34,24 @@ internal static class TiBasicListing
     /// <returns>
     ///  The characters after the line's number, or null for tokens TI BASIC doesn't have or a text that is cut off.
     /// </returns>
-    internal static byte[]? List(ReadOnlySpan<byte> line, bool source = false)
+    internal static byte[]? List(ReadOnlySpan<byte> line, bool source = false) => List(line, source, out _);
+
+    /// <summary>
+    ///  Lists a line's tokens, and tells how a remark ends.
+    /// </summary>
+    /// <param name="line">The tokens, without the 0 that ends them.</param>
+    /// <param name="source">Whether the text is to give the same tokens when it is typed again.</param>
+    /// <param name="blank">Whether the line, if it is a remark, had a blank at its end that was left out.</param>
+    /// <returns>
+    ///  The characters after the line's number, or null for tokens TI BASIC doesn't have or a text that is cut off.
+    /// </returns>
+    internal static byte[]? List(ReadOnlySpan<byte> line, bool source, out bool blank)
     {
+        blank = true;
         List<byte> listed = [];
         bool spaceBefore = true;
         bool afterWord = false;
-        bool afterLine = false;
+        byte last = 0;
         int at = 0;
         while (at < line.Length)
         {
@@ -50,18 +62,10 @@ internal static class TiBasicListing
             bool word = token is < FirstSeparator or >= TiBasicDialect.Unquoted;
             if (word && afterWord && listed is not [.., (byte)' ']) { listed.Add((byte)' '); }
 
-            // A line's number ends its list at a space, so that the next is a number as any other.
-            if (source
-                && afterLine
-                && token == TiBasicDialect.Comma
-                && line[(at + 1)..] is [TiBasicDialect.Unquoted, ..])
-            {
-                listed.Add((byte)' ');
-            }
-
+            if (source && NeedsSpace(line[at..], last, listed)) { listed.Add((byte)' '); }
             spaceBefore = false;
             afterWord = word;
-            afterLine = token == TiBasicDialect.LineNumber;
+            last = token;
             if (token < BasicDialect.FirstToken)
             {
                 while (at < line.Length && line[at] < BasicDialect.FirstToken) { listed.Add(line[at++]); }
@@ -120,11 +124,26 @@ internal static class TiBasicListing
             {
                 // The remark as it was typed
                 ReadOnlySpan<byte> remark = line[at..];
-                listed.AddRange(remark is [.., (byte)' '] ? remark[..^1] : remark);
+                blank = remark is [(byte)' '] or [.., >= (byte)' ' and <= (byte)'~', (byte)' '];
+                listed.AddRange(blank ? remark[..^1] : remark);
                 at = line.Length;
             }
         }
 
         return source && listed is [(byte)' ', ..] ? [.. listed[1..]] : [.. listed];
     }
+
+    // Whether a space has to be before a token, which LIST leaves out, for the text to give the same tokens.
+    private static bool NeedsSpace(ReadOnlySpan<byte> line, byte last, List<byte> listed) => line[0] switch
+    {
+        // Two strings: without it, their quotes would be one in a string.
+        TiBasicDialect.Quoted => last == TiBasicDialect.Quoted,
+
+        // A line's number ends its list at a space, so that the next is a number as any other.
+        TiBasicDialect.Comma => last == TiBasicDialect.LineNumber && line[1..] is [TiBasicDialect.Unquoted, ..],
+
+        // The sign after a number such as 1E would be its exponent's.
+        TiBasicDialect.Plus or TiBasicDialect.Minus => last == TiBasicDialect.Unquoted && listed is [.., (byte)'E'],
+        _ => false
+    };
 }

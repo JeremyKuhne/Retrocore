@@ -238,6 +238,14 @@ public sealed partial class BasicProgram
                     continue;
                 }
 
+                if (line.Number < dialect.MinimumLineNumber)
+                {
+                    string low = $"{dialect.DisplayName}'s first line number is {dialect.MinimumLineNumber}, not {line.Number}.";
+                    Error(diagnostics, line.Line, low);
+                    numbered.Add(line with { Number = -1 });
+                    continue;
+                }
+
                 if (labeled && line.Number <= last)
                 {
                     string order = $"Line {line.Number} must come after line {last}: numbered lines keep their order with labels.";

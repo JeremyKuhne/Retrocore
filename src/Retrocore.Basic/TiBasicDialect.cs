@@ -130,6 +130,16 @@ internal sealed partial class TiBasicDialect : BasicDialect
     internal const byte Comma = 0xB3;
 
     /// <summary>
+    ///  The token of <c>+</c>.
+    /// </summary>
+    internal const byte Plus = 0xC1;
+
+    /// <summary>
+    ///  The token of <c>-</c>.
+    /// </summary>
+    internal const byte Minus = 0xC2;
+
+    /// <summary>
     ///  The token of the semicolon.
     /// </summary>
     internal const byte Semicolon = 0xB4;
@@ -210,6 +220,9 @@ internal sealed partial class TiBasicDialect : BasicDialect
     public override int MaximumLineNumber => LastLineNumber;
 
     /// <inheritdoc/>
+    public override int MinimumLineNumber => 1;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   A program has no fixed start: it goes down from the memory's end, which this is without a disk controller.
@@ -280,30 +293,34 @@ internal sealed partial class TiBasicDialect : BasicDialect
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   These are the stored bytes of the line's text, without the 0 that ends it. An escaped byte is a character of
-    ///   that code, as if it could be typed. A line TI BASIC refuses throws <see cref="BasicSyntaxException"/>.
+    ///   These are the stored bytes of the line's text, without the 0 that ends it. A line TI BASIC refuses throws
+    ///   <see cref="BasicSyntaxException"/>.
     ///  </para>
     /// </remarks>
     public override byte[] Tokenize(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return TiBasicCruncher.Crunch(Bytes(BasicText.Parse(text, zero: true)), out _);
+        return TiBasicCruncher.Crunch(BasicText.Parse(text, zero: true), out _);
     }
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The line as LIST shows it, but for REM: LIST puts a space after REM besides the one the remark has, and the
-    ///   remark ends with the blank after what was typed. Bytes TI BASIC could not have stored come back as escaped
-    ///   bytes instead.
+    ///   The line as LIST shows it, but where that would be other tokens when it is typed: LIST puts a space after REM
+    ///   besides the one the remark has, the remark ends with the blank after what was typed, and LIST leaves out the
+    ///   space between two strings, for one. A remark without that blank, as one that fills four rows is, ends with an
+    ///   escaped byte. Bytes that no typed line gives come back as escaped bytes.
     ///  </para>
     /// </remarks>
     public override string Detokenize(ReadOnlySpan<byte> line)
     {
         StringBuilder text = new();
-        if (TiBasicListing.List(line, source: true) is { } listed)
+        if (TiBasicListing.List(line, source: true, out bool blank) is { } listed)
         {
-            foreach (byte character in listed) { BasicText.AppendCharacter(text, character); }
+            // A remark without a blank at its end ends with an escaped byte.
+            int typed = blank ? listed.Length : listed.Length - 1;
+            foreach (byte character in listed.AsSpan(0, typed)) { BasicText.AppendCharacter(text, character); }
+            if (!blank) { BasicText.AppendEscape(text, listed[^1]); }
             string source = text.ToString();
             try
             {
@@ -340,7 +357,7 @@ internal sealed partial class TiBasicDialect : BasicDialect
         int[] sources;
         try
         {
-            tokens = TiBasicCruncher.Crunch(Bytes(text), out sources);
+            tokens = TiBasicCruncher.Crunch(text, out sources);
         }
         catch (BasicSyntaxException)
         {
@@ -354,6 +371,14 @@ internal sealed partial class TiBasicDialect : BasicDialect
             byte value = tokens[at];
             int source = sources[at];
             at++;
+
+            // An escaped byte is nothing the analysis knows.
+            if (source < text.Length && TiBasicCruncher.IsEscaped(text[source]))
+            {
+                output.Add(' ', source);
+                continue;
+            }
+
             switch (value)
             {
                 case Quoted:
@@ -376,6 +401,10 @@ internal sealed partial class TiBasicDialect : BasicDialect
                     break;
                 case Comma or Semicolon or LeftParenthesis or RightParenthesis:
                     output.Add(s_keywords[value - FirstToken][0], source);
+                    break;
+                case Rem:
+                    output.Add(value, source);
+                    for (; at < tokens.Length; at++) { output.Add(tokens[at], sources[at]); }
                     break;
                 default:
                     output.Add(value, source);
@@ -416,15 +445,21 @@ internal sealed partial class TiBasicDialect : BasicDialect
                 continue;
             }
 
-            int end = at + 1;
-            if (TiBasicCruncher.IsNameCharacter((byte)unit))
+            if (TiBasicCruncher.IsEscaped(unit))
             {
-                while (end < text.Length && TiBasicCruncher.IsNameCharacter((byte)text[end])) { end++; }
+                output.Add(' ', at++);
+                continue;
+            }
+
+            int end = at + 1;
+            if (TiBasicCruncher.IsNameCharacter(unit))
+            {
+                while (end < text.Length && TiBasicCruncher.IsNameCharacter(text[end])) { end++; }
                 if (end < text.Length && text[end] == '$') { end++; }
             }
 
             using ValueStringBuilder name = new(buffer);
-            foreach (int character in text[at..end]) { name.Append((char)TiBasicCruncher.Capital((byte)character)); }
+            foreach (int character in text[at..end]) { name.Append((char)TiBasicCruncher.Capital(character)); }
             string word = name.ToString();
             byte token = 0;
             foreach ((string candidate, byte number) in s_words)
@@ -447,14 +482,6 @@ internal sealed partial class TiBasicDialect : BasicDialect
         }
 
         return output;
-    }
-
-    // The characters of a typed line, or escaped bytes.
-    private static byte[] Bytes(ReadOnlySpan<int> units)
-    {
-        byte[] bytes = new byte[units.Length];
-        for (int index = 0; index < units.Length; index++) { bytes[index] = (byte)units[index]; }
-        return bytes;
     }
 
     private static string[] BuildKeywords()

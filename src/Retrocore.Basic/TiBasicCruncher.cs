@@ -18,6 +18,11 @@ namespace Retrocore.Basic;
 ///   112 characters with its number, has no blank; and one whose last row, after a full one, has fewer than four
 ///   characters has blanks up to the row's fifth, as <c>ReadLine</c> puts the line's end four too far when it scrolls.
 ///  </para>
+///  <para>
+///   An escaped byte (<see cref="BasicText.Raw"/>) goes into the tokens as it is: it is in no word, name or number, and
+///   ends no string. A remark that ends with one has no blank after it, so that a remark that filled its rows can be
+///   written.
+///  </para>
 /// </remarks>
 internal sealed class TiBasicCruncher
 {
@@ -27,28 +32,28 @@ internal sealed class TiBasicCruncher
     private const int LongestWord = 10;
     private const int LongestName = 15;
 
-    private readonly byte[] _text;
+    private readonly int[] _text;
     private readonly List<byte> _tokens = [];
     private readonly List<int> _sources = [];
 
     // The next character's place, and the one before it.
     private int _next;
-    private byte _current;
+    private int _current;
 
-    private TiBasicCruncher(ReadOnlySpan<byte> text)
+    private TiBasicCruncher(ReadOnlySpan<int> text)
     {
-        _text = [.. text, (byte)' '];
+        _text = [.. text, ' '];
         GetCharacter();
     }
 
     /// <summary>
     ///  Changes the text after a line's number to tokens.
     /// </summary>
-    /// <param name="text">The characters.</param>
+    /// <param name="text">The characters, and escaped bytes marked with <see cref="BasicText.Raw"/>.</param>
     /// <param name="sources">For each byte, the place in the text it came from.</param>
     /// <returns>The tokens, without the 0 that ends them.</returns>
     /// <exception cref="BasicSyntaxException">TI BASIC refuses the line, with its message.</exception>
-    internal static byte[] Crunch(ReadOnlySpan<byte> text, out int[] sources)
+    internal static byte[] Crunch(ReadOnlySpan<int> text, out int[] sources)
     {
         TiBasicCruncher cruncher = new(text);
         cruncher.Line();
@@ -65,6 +70,14 @@ internal sealed class TiBasicCruncher
         while (_next < _text.Length)
         {
             if (!SkipBlanks()) { return; }
+            if (IsEscaped(_current))
+            {
+                Put(_current);
+                GetCharacter();
+                afterName = false;
+                continue;
+            }
+
             if (char.IsAsciiDigit((char)_current) || _current == '.')
             {
                 int number = _next - 1;
@@ -163,9 +176,7 @@ internal sealed class TiBasicCruncher
                 Items();
                 return false;
             case TiBasicDialect.Rem:
-                do { Put(_current); }
-                while (GetCharacter());
-
+                Remark();
                 return false;
             case TiBasicDialect.Call:
                 // The subprogram's name, up to its parenthesis
@@ -191,6 +202,18 @@ internal sealed class TiBasicCruncher
         if (token == TiBasicDialect.To) { numbers = start > 0 && _tokens[start - 1] == TiBasicDialect.Go; }
 
         return !numbers || LineNumbers();
+    }
+
+    // The rest of the line as it is.
+    private void Remark()
+    {
+        do
+        {
+            // The blank at the end isn't there after an escaped byte.
+            if (_next == _text.Length && _text.Length > 1 && IsEscaped(_text[^2])) { return; }
+            Put(_current);
+        }
+        while (GetCharacter());
     }
 
     // Line numbers with commas between them; false at the line's end.
@@ -304,7 +327,7 @@ internal sealed class TiBasicCruncher
 
     private void SignAndDigits(int length)
     {
-        if (_current is (byte)'+' or (byte)'-') { PutCharacter(length, _current); }
+        if (_current is '+' or '-') { PutCharacter(length, _current); }
         Digits(length);
     }
 
@@ -322,14 +345,14 @@ internal sealed class TiBasicCruncher
     }
 
     // Puts a text's character, and gets the next.
-    private bool PutCharacter(int length, byte character)
+    private bool PutCharacter(int length, int character)
     {
         _tokens[length]++;
         Put(character);
         return GetCharacter();
     }
 
-    private void Put(byte value) => Put(value, _next - 1);
+    private void Put(int value) => Put((byte)value, _next - 1);
 
     private void Put(byte value, int from)
     {
@@ -364,16 +387,23 @@ internal sealed class TiBasicCruncher
     /// </summary>
     /// <param name="character">The character.</param>
     /// <returns>Whether a name can have it.</returns>
-    internal static bool IsNameCharacter(byte character) => char.IsAsciiLetterOrDigit((char)character)
-        || character is (byte)'@' or (byte)'[' or (byte)'\\' or (byte)']' or (byte)'_';
+    internal static bool IsNameCharacter(int character) => char.IsAsciiLetterOrDigit((char)character)
+        || character is '@' or '[' or '\\' or ']' or '_';
 
     /// <summary>
     ///  Changes a small letter to its capital.
     /// </summary>
     /// <param name="character">The character.</param>
     /// <returns>The capital, or any other character as it is.</returns>
-    internal static byte Capital(byte character) =>
-        character is >= (byte)'a' and <= (byte)'z' ? (byte)(character - ('a' - 'A')) : character;
+    internal static int Capital(int character) =>
+        character is >= 'a' and <= 'z' ? character - ('a' - 'A') : character;
+
+    /// <summary>
+    ///  Checks for an escaped byte.
+    /// </summary>
+    /// <param name="character">The character or byte.</param>
+    /// <returns>Whether it is a byte that wasn't typed.</returns>
+    internal static bool IsEscaped(int character) => (character & BasicText.Raw) != 0;
 
     // What TI BASIC says of the line, at a place in the text or where it stopped.
     private BasicSyntaxException Refused(string message, int at = -1) =>

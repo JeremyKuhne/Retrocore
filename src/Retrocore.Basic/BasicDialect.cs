@@ -223,6 +223,11 @@ public abstract partial class BasicDialect
     public abstract int MaximumLineNumber { get; }
 
     /// <summary>
+    ///  Gets the lowest line number the interpreter accepts.
+    /// </summary>
+    public virtual int MinimumLineNumber => 0;
+
+    /// <summary>
     ///  Gets where the interpreter normally puts a program's first line.
     /// </summary>
     public abstract int DefaultLoadAddress { get; }

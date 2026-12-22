@@ -149,6 +149,8 @@ public sealed partial class BasicProgram
     ///  Where the first line is to be, or for TI BASIC the program's last byte; by default, the dialect's usual place.
     /// </param>
     /// <returns>The bytes, ending with the zero link; for SmartBASIC and TI BASIC, what SAVE writes.</returns>
+    /// <exception cref="InvalidOperationException">A TI BASIC program does not fit below the address.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The address is not in the TI-99/4A's video memory.</exception>
     public byte[] ToImage(int? address = null)
     {
         if (Dialect is IntegerBasicDialect) { return IntegerBasicDialect.Image(this); }

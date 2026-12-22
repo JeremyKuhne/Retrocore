@@ -68,6 +68,11 @@ public sealed class TiBasicDialectTests
     [DataRow("PRINT \"a\"\"b\"", "9CC703612262", "PRINT \"a\"\"b\"")]
     [DataRow("CALL screen(12)", "9DC80653435245454EB7C8023132B6", "CALL SCREEN(12)")]
     [DataRow("ON X GOTO 10 , 20", "9B5886C9000AB3C8023230", "ON X GOTO 10 ,20")]
+    [DataRow("PRINT \"A\" \"B\"", "9CC70141C70142", "PRINT \"A\" \"B\"")]
+    [DataRow("PRINT 1E -5", "9CC8023145C2C80135", "PRINT 1E -5")]
+    [DataRow("REM AB{$43}", "9A20414243", "REM AB{$43}")]
+    [DataRow("REM {$C7}{$20}", "9A20C720", "REM {$C7}{$20}")]
+    [DataRow("PRINT \"{$22}\"", "9CC70122", "PRINT \"\"\"\"")]
     [DataRow("DATA a b , c", "93C803612062B3C80163", "DATA a b,c")]
     [DataRow("IF A=1 THEN 20 ELSE 300", "8441BEC80131B0C9001481C9012C", "IF A=1 THEN 20 ELSE 300")]
     public void LinesBecomeTokensAndBack(string line, string tokens, string listed)
@@ -79,7 +84,7 @@ public sealed class TiBasicDialectTests
     }
 
     /// <summary>
-    ///  Bytes that no line gives come back escaped.
+    ///  Bytes that no line gives come back escaped, and give themselves again.
     /// </summary>
     /// <param name="tokens">The bytes, in hexadecimal.</param>
     [TestMethod]
@@ -90,7 +95,9 @@ public sealed class TiBasicDialectTests
     public void OddBytesComeBack(string tokens)
     {
         byte[] stored = Convert.FromHexString(tokens);
-        Dialect.Detokenize(stored).Should().Be(string.Concat(stored.Select(value => $"{{${value:X2}}}")));
+        string escaped = string.Concat(stored.Select(value => $"{{${value:X2}}}"));
+        Dialect.Detokenize(stored).Should().Be(escaped);
+        Dialect.Tokenize(escaped).Should().Equal(stored);
     }
 
     /// <summary>
@@ -149,6 +156,64 @@ public sealed class TiBasicDialectTests
         BasicProgram program = Parse("10 A=0\nagain:\nA=A+1\nPRINT A::A\nIF A<5 THEN again\nDATA goto again:REM\n");
         program.ToText().Should().Be("10 A=0\n20 A=A+1\n30 PRINT A::A\n40 IF A<5 THEN 20\n50 DATA goto again:REM\n");
     }
+
+    /// <summary>
+    ///  A label can follow each word that a line number follows, right after a number too, and a name that has such a
+    ///  word in it, or REM's or DATA's, is a name.
+    /// </summary>
+    [TestMethod]
+    public void LabelsFollowTheWords()
+    {
+        BasicProgram program = Parse(
+            "loop:\nGOTO_X=5\nIF MY_DATA=1THEN loop ELSE loop\nIF A=1.THEN loop\nBREAK loop,loop\nRESTORE loop\n"
+                + "GO  SUB loop\nON X_REM GOTO loop,10\nX1THEN=5\n");
+
+        program.ToText().Should().Be(
+            "10 GOTO_X=5\n20 IF MY_DATA=1 THEN 10 ELSE 10\n30 IF A=1. THEN 10\n40 BREAK 10,10\n50 RESTORE 10\n"
+                + "60 GO SUB 10\n70 ON X_REM GOTO 10,10\n80 X1THEN=5\n");
+    }
+
+    /// <summary>
+    ///  A line's number is 1 to 32767.
+    /// </summary>
+    [TestMethod]
+    public void LineNumbersStartAtOne()
+    {
+        BasicProgram.Parse("0 END\n", Dialect).Program.Should().BeNull();
+        BasicProgram.Parse("32768 END\n", Dialect).Program.Should().BeNull();
+        BasicRenumber.Renumber("10 END\n", start: 0, step: 10, Dialect).Text.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A program fills the memory down to the value stack's 64 bytes, and not beyond.
+    /// </summary>
+    [TestMethod]
+    public void ProgramFitsTheMemory()
+    {
+        // The table and the texts of two lines take 18 bytes, and $0737 is the lowest that MakeRoom leaves.
+        BasicProgram program = Parse("10 A=1\n20 END\n");
+        program.ToImage(0x0737 + 17).Length.Should().Be(8 + 18);
+        ((Action)(() => program.ToImage(0x0737 + 16))).Should().Throw<InvalidOperationException>();
+        ((Action)(() => program.ToImage(0x4000))).Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>
+    ///  Escaped bytes don't trouble the editor's analysis, wherever they are.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    [TestMethod]
+    [DataRow("10 REM {$C7}")]
+    [DataRow("10 REM {$C9}")]
+    [DataRow("10 {$C7}")]
+    [DataRow("10 {$C9}")]
+    [DataRow("10 {$C9}{$00}{$0A}")]
+    [DataRow("10 PRINT \"{$C7}")]
+    [DataRow("10 DATA {$C8}")]
+    [DataRow("10 A={$9A}!{$C7}")]
+    [DataRow("10 PRINT 5E")]
+    public void EscapedBytesAreAnalyzed(string line) =>
+        BasicSource.Analyze(line, Dialect).Sites
+            .Should().NotContain(site => site.Kind == BasicSiteKind.LineReference || site.Name == "E");
 
     /// <summary>
     ///  A name is whole, with TI BASIC's own letters, and the name after CALL is a subprogram's.

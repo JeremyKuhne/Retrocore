@@ -59,7 +59,7 @@ internal sealed partial class TiBasicDialect
     internal const int OptionBase = 0x8343;
 
     /// <summary>
-    ///  ProgramRuns: 0 for a statement that was typed.
+    ///  ProgramRuns: 0 for a statement that was typed (2 bytes).
     /// </summary>
     internal const int ProgramRuns = 0x8344;
 
@@ -93,8 +93,8 @@ internal sealed partial class TiBasicDialect
     /// </summary>
     internal const int EntrySize = 4;
 
-    // The first of MakeRoom's 64 bytes above the value stack's start, which a program can't reach.
-    private const int LowestProgram = 0x06F8 + 64;
+    // MakeRoom keeps 64 bytes from the value stack's start, but doesn't count a new text's length byte.
+    private const int LowestProgram = 0x06F8 + 64 - 1;
 
     // VDP RAM's end.
     private const int VideoMemory = 0x4000;
@@ -110,7 +110,7 @@ internal sealed partial class TiBasicDialect
 
     /// <inheritdoc/>
     public override bool InDirectMode(IBasicMemory memory) =>
-        (memory.Read(BasicFlags) & ReadsCommands) != 0 || memory.Read(ProgramRuns) == 0;
+        (memory.Read(BasicFlags) & ReadsCommands) != 0 || BasicProgram.Word(memory, ProgramRuns) == 0;
 
     /// <inheritdoc/>
     internal override (int Start, int End) ProgramBounds(IBasicMemory memory)
@@ -172,7 +172,12 @@ internal sealed partial class TiBasicDialect
                 throw new InvalidDataException($"Line {number} at VDP RAM ${text:X4} is not a TI BASIC line.");
             }
 
-            if (number > LastLineNumber || (lines.Count > 0 && number <= lines[^1].Number))
+            if (number is 0 or > LastLineNumber)
+            {
+                throw new InvalidDataException($"The table at ${entry:X4} has a line {number}, which TI BASIC can't have.");
+            }
+
+            if lines.Count > 0 && number <= lines[^1].Number)
             {
                 throw new InvalidDataException(
                     $"Line {number} does not follow the one before it in the table at ${entry:X4}.");
@@ -235,8 +240,11 @@ internal sealed partial class TiBasicDialect
     /// <param name="top">The last address of the memory of the console that saves it.</param>
     /// <returns>The file's contents.</returns>
     /// <exception cref="InvalidOperationException">The program does not fit in the console's memory.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The address is not in VDP RAM.</exception>
     internal static byte[] Image(BasicProgram program, int top)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(top, LowestProgram);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(top, VideoMemory);
         byte[] layout = Layout(program, top);
         int first = layout.Length == 0 ? top : top - layout.Length + 1;
         int last = layout.Length == 0 ? top : first + (program.Lines.Count * EntrySize) - 1;

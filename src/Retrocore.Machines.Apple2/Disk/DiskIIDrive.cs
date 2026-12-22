@@ -14,11 +14,16 @@ internal sealed partial class DiskIIDrive
     private const ulong HalfClock = 1_000_000_000;
     private const ulong ReadBitTime = 125UL * 2_041_000;
 
+    // The IWM's clock, 7.16 MHz, in the same units, and the 28 of them in the 4-microsecond cells it writes.
+    private const ulong IwmClock = 285_092_064;
+    private const int IwmClocksPerCell = 28;
+
     private ulong _fraction;
     private uint _random = 0x6502D15C;
     private int _headWindow;
     private bool _writeFlux;
     private bool _writing;
+    private int _iwmClocks;
 
     /// <summary>
     ///  Gets caller-owned media.
@@ -48,6 +53,7 @@ internal sealed partial class DiskIIDrive
         _headWindow = 0;
         _writeFlux = false;
         _writing = false;
+        _iwmClocks = 0;
     }
 
     /// <summary>
@@ -79,6 +85,73 @@ internal sealed partial class DiskIIDrive
         int oldLength = BitCount;
         QuarterTrack = Math.Clamp(QuarterTrack + delta, 0, 159);
         BitPosition = (int)((long)BitPosition * BitCount / oldLength);
+    }
+
+    /// <summary>
+    ///  Turns the rotor to the stepper's magnets, and the head with it. One straight across from it does not move it.
+    /// </summary>
+    /// <param name="magnets">The magnets that are on, phase 0 in bit 0.</param>
+    internal void Attract(byte magnets)
+    {
+        int target = MagnetPosition[magnets];
+        if (target < 0) { return; }
+        int direction = (target - Rotor + 8) & 7;
+        if (direction > 4) { direction -= 8; }
+        if (direction == 4) { return; }
+        Step(direction);
+        Rotor = target;
+    }
+
+    private static ReadOnlySpan<sbyte> MagnetPosition => [-1,0,2,1,4,-1,3,-1,6,7,-1,-1,5,-1,-1,-1];
+
+    /// <summary>
+    ///  Turns the disk under the head for an IWM, up to the next read pulse.
+    /// </summary>
+    /// <param name="clocks">The most clocks of 7.16 MHz to turn for.</param>
+    /// <param name="pulse">Whether it stopped at a MC3470 read pulse.</param>
+    /// <returns>The clocks it turned for.</returns>
+    internal int Read(int clocks, out bool pulse)
+    {
+        ulong interval = (ulong)(Media?.OptimalBitTiming ?? 32) * ReadBitTime;
+        int turned = 0;
+        pulse = false;
+        _iwmClocks = 0;
+        while (turned < clocks && !pulse)
+        {
+            ulong wanted = _fraction >= interval ? 1 : (interval - _fraction + IwmClock - 1) / IwmClock;
+            int step = (int)Math.Min(wanted, (ulong)(clocks - turned));
+            _fraction += (ulong)step * IwmClock;
+            turned += step;
+            pulse = _fraction >= interval && AdvanceBits(writing: false, interval);
+        }
+
+        return turned;
+    }
+
+    /// <summary>
+    ///  Turns the disk under the head while an IWM writes. A transition goes in the cell nearest to it, counted from the
+    ///  last one, and each cell between them is a 0.
+    /// </summary>
+    /// <param name="clocks">The clocks of 7.16 MHz to turn for.</param>
+    /// <param name="transition">Whether the write line changes at their end.</param>
+    internal void Write(int clocks, bool transition)
+    {
+        _iwmClocks += clocks;
+        while (_iwmClocks >= IwmClocksPerCell * 3 / 2)
+        {
+            Record(flux: false);
+            _iwmClocks -= IwmClocksPerCell;
+        }
+
+        if (!transition) { return; }
+        Record(flux: true);
+        _iwmClocks = 0;
+    }
+
+    private void Record(bool flux)
+    {
+        if (Media is { IsWriteProtected: false } media) { media.WriteBit(QuarterTrack, BitPosition, flux); }
+        BitPosition = (BitPosition + 1) % BitCount;
     }
 
     /// <summary>
@@ -157,5 +230,6 @@ internal sealed partial class DiskIIDrive
         }
 
         _writeFlux = _writing = false;
+        _iwmClocks = 0;
     }
 }

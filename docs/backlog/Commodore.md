@@ -39,8 +39,11 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   - sync, which needs voices 1 and 2, and ring modulation by a source whose bit 23 is set;
   - how a voice with no waveform fades (it holds its level here), and how long TEST takes to fill the noise register;
   - the filter's curves, the same for both models, the DAC's non-linearity and the DC offset's size;
+  - how long the data lines hold the last byte (`$2000` cycles on the 6581, `$A2000` on the 8580), and that it fades all
+    at once;
   - the 8580, which gets the 6581's rules for all of these.
-- Which of CIA 1's PA6 and PA7 connects which port's paddles to the SID, taken from the 64's references.
+- Which of CIA 1's PA6 and PA7 connects which port's paddles to the SID, and whether high connects them, taken from the
+  64's references.
 - The SID's EXT IN pin.
 - `C64Machine` and `C128Machine` are internal, where the VIC-20's and the PET's are public. The 64 was to stay so until
   it had its tapes and cartridges, which it now has, so whether to make them public is open.

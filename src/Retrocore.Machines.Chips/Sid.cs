@@ -41,8 +41,8 @@ namespace Retrocore.Machines.Chips;
 ///   resonance takes its Q from 0.707 to 2.1, and the result scaled by the volume. The 6581's mixer adds a DC offset
 ///   that the volume also scales, so writing the volume alone makes a sound, as programs that play samples on it rely
 ///   on. Combined waveforms are the AND of their parts. The filter's curves, the combined waveforms' real mixes, the
-///   DAC's non-linearity and the offset's size are approximations not checked against the chip (docs/backlog/Commodore.md), and the
-///   6581's filter distortion is Later.
+///   DAC's non-linearity and the offset's size are approximations not checked against the chip, and the 6581's filter
+///   distortion is not modelled (docs/backlog/Commodore.md).
 ///  </para>
 /// </remarks>
 public sealed class Sid

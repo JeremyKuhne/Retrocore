@@ -6,7 +6,6 @@ single-sided double-density drives, running CP/M 2.2. It is also the first Kaypr
 the 4/83): the same machine with a revised monitor ROM and double-sided drives. The monitor ROMs, character generator,
 CP/M and MBASIC 5.21 are documented SDK sources, so stepping into any of them debugs at its source; the disks CP/M and
 its programs run from are images you supply. This guide covers what it emulates and how to debug on it, MBASIC included.
-[The backlog](backlog/Kaypro.md) has what comes next.
 
 ## The machine
 
@@ -24,9 +23,10 @@ its programs run from are images you supply. This guide covers what it emulates 
 Each device answers in its group of four ports; every other port reads `$FF` and ignores writes.
 
 **Interrupts.** The SIO and the two PIOs make up the Z80's daisy chain, though only the PIOs interrupt here, in bit
-control mode; the SIO never does. The machine ends the service of the highest-priority interrupt when the Z80 fetches
-`ED` and then `4D` (RETI) as opcodes, as on the Model II, and as there, what the chips do with an `ED` and a `4D`
-that are not one RETI is unverified ([the Model II's bus timing](Trs80Model3And2.md#bus-timing-and-reti)).
+control mode; the SIO never does, which the ROM, CP/M and MBASIC never ask of it. The machine ends the service of the
+highest-priority interrupt when the Z80 fetches `ED` and then `4D` (RETI) as opcodes, as on the Model II, and as there,
+what the chips do with an `ED` and a `4D` that are not one RETI is unverified ([the Model II's bus
+timing](Trs80Model3And2.md#bus-timing-and-reti)).
 
 **System port.** Bit 7 set banks the ROM and video RAM in, bit 6 set turns the drive motors off, bit 5 set selects
 single density, bit 4 strobes the printer, bit 3 reads set while the printer is ready, bit 2 set selects side 1 of the

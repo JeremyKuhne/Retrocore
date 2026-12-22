@@ -99,7 +99,7 @@ READ_NAME:
 ;; Takes a name from the line as it is, with no device.
 ;; In: NAME_PLACE, LINE_PLACE = as <TAKE_NAME>'s
 ;; Out: LINE_PLACE, NAME_PLACE, OPTION_LETTER, INPUT_FAILED = as <TAKE_NAME>'s
-;; Uses: A, X, Y
+;; Uses: A, X, Y, CHARACTERS_LEFT
 TAKE_PLAIN_NAME:
     lda #NAME_MAIN
     sta CHARACTERS_LEFT
@@ -111,7 +111,7 @@ TAKE_PLAIN_NAME:
 ;; number.
 ;; In: LINE_PLACE = where the name is in <LINE>, NAME_PLACE = where it goes in <NAMES>
 ;; Out: LINE_PLACE, NAME_PLACE = after the comma or end of line that ended them, OPTION_LETTER = the letter after a
-;;   slash, or 0, INPUT_FAILED = one less if the name was too long
+;;   slash, or 0, INPUT_FAILED = one less if the name was too long, when neither place is of use
 ;; Uses: A, X, Y, CHARACTERS_LEFT
 TAKE_NAME:
     ldy NAME_PLACE
@@ -315,7 +315,8 @@ ERROR_TEXT_DIGITS:
 ;; Takes a hexadecimal number, up to 4 digits, from the line.
 ;; In: LINE_PLACE = where it is in <LINE>
 ;; Out: A = the number's low byte, X = the high byte, Y = the comma or end of line after it, LINE_PLACE = the place
-;;   after that, CHARACTERS_LEFT = <HEX_DIGITS> when there were no digits, INPUT_FAILED = one less if it was wrong
+;;   after that, CHARACTERS_LEFT = <HEX_DIGITS> when there were no digits; INPUT_FAILED = one less if it was wrong,
+;;   when the others are of no use
 ;; Uses: HEX_VALUE
 READ_ADDRESS:
     lda #HEX_DIGITS
@@ -391,8 +392,9 @@ HEX_DIGIT_DONE:
     rts
 
 ;; Takes a drive's number from the line, 1 to 4, with or without a D before it.
-;; In: LINE_PLACE = where it is in <LINE>, INPUT_FAILED = bit 7 set when there is no line
-;; Out: A = the number, LINE_PLACE = the place after the comma or end of line, INPUT_FAILED = one less if it was wrong
+;; In: LINE_PLACE = where it is in <LINE>, INPUT_FAILED = bit 7 set to do nothing
+;; Out: A = the number, LINE_PLACE = the place after the comma or end of line, INPUT_FAILED = one less if it was wrong,
+;;   when the others are of no use
 ;; Uses: X, Y
 READ_DRIVE:
     bit INPUT_FAILED

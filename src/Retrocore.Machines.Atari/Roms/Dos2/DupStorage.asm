@@ -5,7 +5,7 @@
 
     .res MEMSAV_START-*
 
-;; The names an option works on, one after the other, each with its device and the comma or end of line after it.
+;; The names an option works on, one after the other, each with the comma or end of line after it.
 NAMES:
     .res NAMES_SIZE
 

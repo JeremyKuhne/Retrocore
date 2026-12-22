@@ -6,7 +6,7 @@
 COPY_TEXT:
     .byte "COPY--FROM, TO?", EOL
 
-;; The message for a device that can't be copied from or to, or an /A that can't be used.
+;; The message for a device that can't be copied from or to, a disk to itself, or an /A that can't be used.
 NOT_ALLOWED_TEXT:
     .byte "OPTION NOT ALLOWED", EOL
 

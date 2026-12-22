@@ -6,7 +6,7 @@
 DUPLICATE_DISK_TEXT:
     .byte "DUP DISK-SOURCE,DEST DRIVES?", EOL
 
-;; <TAKE_PROGRAM_AREA>'s question, before <INVALIDATES_TEXT>.
+;; The question of <TAKE_PROGRAM_AREA> and <CHOOSE_BUFFER>, before <INVALIDATES_TEXT>.
 PROGRAM_AREA_TEXT:
     .byte "TYPE ", '"', "Y", '"', " IF OK TO USE PROGRAM AREA", EOL
 
@@ -315,8 +315,9 @@ MOVE_SECTOR_DONE:
     plp
     rts
 
-;; Asks if the user's program may be overwritten, unless WARMST is 0: then there is no MEM.SAV with it, and it is lost
-;; already (<DOS_ENTRY>). The answer yes gives MEM.SAV up too. Any other goes back to the menu.
+;; Asks if the user's program may be overwritten, unless WARMST is 0: then it is lost already, as there was no
+;; MEM.SAV (<DOS_ENTRY>) or the answer was yes before. The answer yes gives MEM.SAV up too. Any other goes back to the
+;; menu.
 ;; Uses: A, X, Y
 ;; See: <CHOOSE_BUFFER>
 TAKE_PROGRAM_AREA:
@@ -511,6 +512,7 @@ SWAP_COPY_TO_MENU:
 ;; Chooses the buffer for a copy. If the user lets it have the program's memory, or the program is lost, that is all
 ;; from DUP.SYS's end to the screen, and otherwise a small one in DUP.SYS.
 ;; Out: DSKUTL = the buffer, BUFFER_SIZE = its size: for the large one, a whole number of sectors' data
+;;   unless not even one fits
 ;; Uses: A, X, Y, ROUNDED_SIZE
 ;; See: <TAKE_PROGRAM_AREA>
 CHOOSE_BUFFER:

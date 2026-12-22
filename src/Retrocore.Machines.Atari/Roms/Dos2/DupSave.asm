@@ -35,7 +35,7 @@ SAVE_END_ADDRESS:
     txa
     sbc VECTOR_SEGMENT+1
     bpl SAVE_ADDRESSES
-    jmp MENU                        ; it ends before it starts, or is 32K or more
+    jmp MENU                        ; the length less one is 32K or more, as when the end is before the start
 SAVE_ADDRESSES:
     sta SAVE_LENGTH_HIGH+1
     cpy #EOL
@@ -63,16 +63,16 @@ SAVE_RUN_ADDRESS:
 ;; See: <SAVE_FILE>
 SAVE_OPEN:
     lda #0
-    sta OPTION_LETTER
+    sta APPENDING
     pla
     cmp #'A'
     bne SAVE_OPEN_FILE
-    dec OPTION_LETTER
+    dec APPENDING
 SAVE_OPEN_FILE:
     ldx #IOCB_SIZE
     lda #COPN
     sta ICCOM,x
-    bit OPTION_LETTER
+    bit APPENDING
     bmi SAVE_APPEND
     lda #OWRIT
     bne SAVE_MODE
@@ -93,7 +93,7 @@ SAVE_MODE:
     sta ICBLL,x
     lda #0
     sta ICBLH,x
-    bit OPTION_LETTER
+    bit APPENDING
     bpl SAVE_HEADER
     lda #SEGMENT_HEADER_SIZE
     sta ICBLL,x

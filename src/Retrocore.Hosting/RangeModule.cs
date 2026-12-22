@@ -11,7 +11,7 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  The part of a module's code in one range of addresses, tied to the memory area that range runs from: for a source
 ///  whose code is in two chips the memory map maps apart, such as the 64's BASIC, at <c>$A000</c> in its own chip and
-///  at <c>$E000</c> in the kernal's.
+///  at <c>$E000</c> in the kernal's; or whose parts are loaded into memory apart, such as Atari DOS and its menu.
 /// </summary>
 /// <remarks>
 ///  <para>

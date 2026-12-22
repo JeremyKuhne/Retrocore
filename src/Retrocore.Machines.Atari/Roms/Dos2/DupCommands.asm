@@ -23,7 +23,7 @@ RENAME_TEXT:
 
 ;; Goes back to the menu if the disk in the first name's drive isn't DOS 2's.
 ;; In: NAMES = the name
-;; Uses: A, X, Y
+;; Uses: A, X, Y, NAME_PLACE, LINE_PLACE, SOURCE_IOCB
 ;; See: <TEST_DOS2_DISK>
 TEST_NAME_DRIVE:
     ldy #1
@@ -133,7 +133,7 @@ CARTRIDGE_TEST_FLAGS:
 NO_CARTRIDGE_TEXT:
     .byte "NO CARTRIDGE", EOL
 
-;; Option M: calls a program at an address.
+;; Option M: goes to a program at an address. It has no return address.
 ;; See: <RUN_AT_ADDRESS>
 RUN_OPTION:
     .word RUN_TEXT
@@ -286,7 +286,7 @@ NOT_DOS2_TEXT:
 ;; Goes back to the menu if a disk isn't DOS 2's, by its VTOC.
 ;; In: SOURCE_DRIVE = the drive
 ;; Out: SECTOR_SIZE = the drive's sectors' size, low byte
-;; Uses: A, X, Y, COPY_BUFFER
+;; Uses: A, X, Y, COPY_BUFFER, NAME_PLACE, LINE_PLACE, SOURCE_IOCB
 TEST_DOS2_DISK:
     lda #0
     sta SECTOR_SIZE

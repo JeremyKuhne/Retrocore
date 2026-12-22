@@ -2,7 +2,7 @@
 ;;
 ;; DUP.SYS is DOS's menu and its options' code. DOS loads it at DUP_BEGIN when it is asked for, and its resident part
 ;; (Resident.asm) stays in memory after it. An option is a prompt's address, then the code that runs once the prompt is
-;; shown; it ends by going to <MENU>.
+;; shown, which goes back to <MENU> unless it runs a program or loads DUP.SYS again.
 
 ;; The first byte of DUP.SYS in memory; the name isn't used.
 DUP_BEGIN:
@@ -64,7 +64,7 @@ DRAW_MENU:
     sta ICBLH
     jsr PUT_TEXT
 
-;; Asks for an option and goes to its code. The options, and BREAK and errors in them, come back here, with whatever
+;; Asks for an option and goes to its code. Most options, and BREAK and errors in them, come back here, with whatever
 ;; they left on the stack.
 MENU:
     ldx #$FF

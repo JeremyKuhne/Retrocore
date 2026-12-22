@@ -50,8 +50,8 @@
 ;; Function 17, <BdosFunction::SEARCH_FOR_FIRST>: finds the first entry that matches the FCB, and copies its directory
 ;; record to the program's address.
 ;;
-;; A question mark for the drive matches every entry of the current drive, whatever its user, free ones among them. One
-;; for the extent matches every extent, but of the FCB's own module.
+;; A question mark for the drive matches every entry of the current drive up to the last one in use, whatever its user,
+;; free ones among them. One for the extent matches every extent, but of the FCB's own module.
 ;; In: DE = the FCB
 ;; Out: ReturnValue = the entry's place in the record, 0 to 3, or <NOT_FOUND>
 ;; Also: func17 (DRICPM22)

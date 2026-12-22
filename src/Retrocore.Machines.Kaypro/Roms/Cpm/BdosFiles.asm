@@ -852,7 +852,7 @@
 
 ;; Function 14, <BdosFunction::SELECT_DISK>: makes a drive the current one, if it isn't.
 ;; In: ParameterLow = the drive, 0 for A:
-;; Out: ReturnValue = $FF in its low byte when the drive is logged in and the user has a file on it whose name starts
+;; Out: ReturnValue = $FF in its low byte when this logs the drive in and the user has a file on it whose name starts
 ;;      with a dollar sign (<LogInDrive>)
 ;; Also: curselect (DRICPM22), func14 (DRICPM22)
 .proc SelectDiskFunction

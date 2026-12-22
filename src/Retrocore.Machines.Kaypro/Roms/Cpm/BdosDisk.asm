@@ -586,7 +586,7 @@ ACCESS_ZERO_FILL = 2
 .endproc
 
 ;; Function 28, <BdosFunction::WRITE_PROTECT_DISK>, and what a changed disk gets: makes the current drive read-only
-;; until function 13 or 37 resets it, as a warm boot does.
+;; until function 13, or 37 for this drive, resets it, as a warm boot does.
 ;; Also: setro (DRICPM22), func28 (DRICPM22)
 .proc ProtectDrive
     ld hl,ReadOnlyDrives

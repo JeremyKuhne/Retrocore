@@ -126,6 +126,8 @@ public sealed class KayproCpmTests
         KayproDebugTarget target = new(machine) { MonitorImage = [.. rom.Sections[0].Bytes.Span] };
         DebugInfo debug = new();
         target.AddSdkModules(debug, sources);
+
+        // WRITE isn't here, as it is also GW-BASIC's name for a routine of MBASIC's, whose module comes first.
         foreach (string name in (string[])["READ", "KEYBOARD_STATUS", "DISK_RESET", "SERIAL_STATUS"])
         {
             debug.Resolve(name, target).Should().Be(rom.Symbols[name], name);

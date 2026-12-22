@@ -1,0 +1,91 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  Makes the image of a floppy disk whose sectors change, from the image it was read from.
+/// </summary>
+internal static class FloppyChanges
+{
+    /// <summary>
+    ///  Gets whether Retrocore changes images of a format. A Teledisk or flux image is only read.
+    /// </summary>
+    /// <param name="format">The format, as <see cref="MediaReading.Format"/> gives it.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool Takes(string format) => format is "DMK" or "JV1" or "JV3" or "JVC" or "IMD";
+
+    /// <summary>
+    ///  Changes a disk's sectors, keeping everything else in its image.
+    /// </summary>
+    /// <param name="image">The image, which is not changed.</param>
+    /// <param name="format">Its format, one that <see cref="Takes"/> has.</param>
+    /// <param name="change">Writes the sectors.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="IOException">The image says that its disk is locked.</exception>
+    /// <exception cref="InvalidDataException">The image cannot be written with only the change.</exception>
+    internal static byte[] Make(byte[] image, string format, Action<FloppyDisk> change)
+    {
+        FloppyDisk disk = Read(image, format);
+        if (disk.IsWriteProtected) { throw new IOException($"The {format} image is locked, so it is not changed."); }
+
+        // These have no way to write a sector in place, so the whole image is made again, and must come out the same.
+        bool whole = format is "JV1" or "JVC" or "IMD";
+        if (whole && !Encode(disk, image, format).AsSpan().SequenceEqual(image))
+        {
+            throw new InvalidDataException($"The {format} image has something that Retrocore would not write back, so it is not changed.");
+        }
+
+        change(disk);
+        byte[] changed = format switch
+        {
+            "DMK" => DmkFormat.Patch(disk, image),
+            "JV3" => Jv3Format.Patch(disk, image),
+            _ => Encode(disk, image, format)
+        };
+
+        return Same(disk, Read(changed, format))
+            ? changed
+            : throw new InvalidDataException($"The change does not read back from the {format} image, so it is not made.");
+    }
+
+    private static FloppyDisk Read(byte[] image, string format) => format switch
+    {
+        "DMK" => DmkFormat.Read(image),
+        "JV1" => Jv1Format.Read(image),
+        "JV3" => Jv3Format.Read(image),
+        "JVC" => JvcFormat.Read(image),
+        "IMD" => ImdFormat.Read(image),
+        _ => throw new ArgumentException($"Retrocore does not change {format} images.", nameof(format))
+    };
+
+    private static byte[] Encode(FloppyDisk disk, byte[] image, string format)
+    {
+        EncodedImage encoded = format switch
+        {
+            "JV1" => Jv1Format.Encode(disk),
+            "JVC" => JvcFormat.Encode(disk, JvcFormat.Header(image)),
+            _ => ImdFormat.Encode(disk, ImdFormat.Layout(image))
+        };
+
+        return encoded.IsLossless
+            ? encoded.Bytes
+            : throw new InvalidDataException($"The {format} image does not hold all of its disk, so it is not changed. {encoded.Losses[0]}");
+    }
+
+    private static bool Same(FloppyDisk left, FloppyDisk right) => left.Tracks()
+        .SelectMany(track => track.Sectors.Select(sector => (track.Cylinder, track.Side, Sector: sector)))
+        .SequenceEqual(
+            right.Tracks().SelectMany(track => track.Sectors.Select(sector => (track.Cylinder, track.Side, Sector: sector))),
+            EqualityComparer<(int Cylinder, int Side, FloppySector Sector)>.Create(
+                (one, other) => one.Cylinder == other.Cylinder
+                    && one.Side == other.Side
+                    && one.Sector.Sector == other.Sector.Sector
+                    && one.Sector.DataAddressMark == other.Sector.DataAddressMark
+                    && one.Sector.CrcError == other.Sector.CrcError
+                    && one.Sector.Data.SequenceEqual(other.Sector.Data)));
+}

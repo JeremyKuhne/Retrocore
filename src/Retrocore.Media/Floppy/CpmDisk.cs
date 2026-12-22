@@ -68,6 +68,106 @@ public static class CpmDisk
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(geometry);
+        CheckName(name, type);
+        Store(image, geometry, name, type, bytes, user, []);
+    }
+
+    /// <summary>
+    ///  Replaces a file's contents. Its name keeps its attributes, such as a system file's.
+    /// </summary>
+    /// <param name="image">The disk image, which is changed.</param>
+    /// <param name="geometry">The disk's geometry.</param>
+    /// <param name="name">The file's name, which may be one that <see cref="IsFileName"/> has not.</param>
+    /// <param name="type">Its type.</param>
+    /// <param name="bytes">Its new contents.</param>
+    /// <param name="user">The user number whose file it is, 0 to 15.</param>
+    /// <exception cref="FileNotFoundException">The disk has no such file.</exception>
+    /// <exception cref="IOException">The file is read-only.</exception>
+    /// <exception cref="InvalidOperationException">The new contents do not fit.</exception>
+    internal static void Replace(byte[] image, CpmGeometry geometry, string name, string type, ReadOnlySpan<byte> bytes, int user)
+    {
+        List<int> entries = Require(image, geometry, name, type, user);
+        byte[] attributes = [.. Entry(image, geometry, entries[0])[1..12]];
+        foreach (ref byte character in attributes.AsSpan()) { character &= 0x80; }
+        Delete(image, geometry, name, type, user);
+        Store(image, geometry, name, type, bytes, user, attributes);
+    }
+
+    /// <summary>
+    ///  Renames a file, or gives it to another user. Its name keeps its attributes.
+    /// </summary>
+    /// <param name="image">The disk image, which is changed.</param>
+    /// <param name="geometry">The disk's geometry.</param>
+    /// <param name="old">The file's user number, name and type.</param>
+    /// <param name="next">Its new ones, which no file on the disk has.</param>
+    /// <exception cref="ArgumentException">The new name or type is not CP/M's.</exception>
+    /// <exception cref="FileNotFoundException">The disk has no such file.</exception>
+    /// <exception cref="IOException">The file is read-only, which CP/M does not rename either.</exception>
+    internal static void Rename(
+        byte[] image,
+        CpmGeometry geometry,
+        (int User, string Name, string Type) old,
+        (int User, string Name, string Type) next)
+    {
+        CheckName(next.Name, next.Type);
+        List<int> entries = Require(image, geometry, old.Name, old.Type, old.User);
+        CheckWritable(image, geometry, entries, old.Name, old.Type);
+        byte[] text = Encoding.ASCII.GetBytes(next.Name.PadRight(8) + next.Type.PadRight(3));
+        foreach (int index in entries)
+        {
+            Span<byte> entry = Entry(image, geometry, index);
+            entry[0] = (byte)next.User;
+            for (int character = 0; character < text.Length; character++)
+            {
+                entry[1 + character] = (byte)((entry[1 + character] & 0x80) | text[character]);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Makes a file read-only, or not, as CP/M's <c>STAT</c> does with <c>$R/O</c> and <c>$R/W</c>.
+    /// </summary>
+    /// <param name="image">The disk image, which is changed.</param>
+    /// <param name="geometry">The disk's geometry.</param>
+    /// <param name="name">The file's name.</param>
+    /// <param name="type">Its type.</param>
+    /// <param name="user">The user number whose file it is.</param>
+    /// <param name="readOnly">Whether it is to be read-only.</param>
+    /// <exception cref="FileNotFoundException">The disk has no such file.</exception>
+    internal static void SetReadOnly(byte[] image, CpmGeometry geometry, string name, string type, int user, bool readOnly)
+    {
+        foreach (int index in Require(image, geometry, name, type, user))
+        {
+            ref byte first = ref Entry(image, geometry, index)[9];
+            first = (byte)(readOnly ? first | 0x80 : first & 0x7F);
+        }
+    }
+
+    /// <summary>
+    ///  Refuses a name or type that is not CP/M's.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="type">The type, which may be empty.</param>
+    /// <exception cref="ArgumentException">It is not a CP/M file's name.</exception>
+    internal static void CheckName(string name, string type)
+    {
+        if (!IsFileName(name, 8) || !(type.Length == 0 || IsFileName(type, 3)))
+        {
+            throw new ArgumentException(
+                $"'{Full(name, type)}' is not a CP/M file name: 1 to 8 characters, then a type of up to 3, none of them a space, a small letter or one of {NotInNames}");
+        }
+    }
+
+    // Adds a file whose name is one the disk may have, with its name's and type's attribute bits, or none.
+    private static void Store(
+        byte[] image,
+        CpmGeometry geometry,
+        string name,
+        string type,
+        ReadOnlySpan<byte> bytes,
+        int user,
+        ReadOnlySpan<byte> attributes)
+    {
         int entryBytes = ExtentBytes * (geometry.ExtentMask + 1);
         if (geometry.BlockSize is not (1024 or 2048) || geometry.Blocks > 256 || entryBytes > 16 * geometry.BlockSize)
         {
@@ -77,12 +177,6 @@ public static class CpmDisk
 
         ArgumentOutOfRangeException.ThrowIfNegative(user);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(user, 15);
-        if (!IsFileName(name, 8) || !(type.Length == 0 || IsFileName(type, 3)))
-        {
-            throw new ArgumentException(
-                $"'{Full(name, type)}' is not a CP/M file name: 1 to 8 characters, then a type of up to 3, none of them a space, a small letter or one of {NotInNames}");
-        }
-
         byte[] padded = new byte[(bytes.Length + RecordSize - 1) / RecordSize * RecordSize];
         padded.AsSpan().Fill(EndOfText);
         bytes.CopyTo(padded);
@@ -131,6 +225,11 @@ public static class CpmDisk
             entry[0] = (byte)user;
             Encoding.ASCII.GetBytes(name.PadRight(8)).CopyTo(entry[1..]);
             Encoding.ASCII.GetBytes(type.PadRight(3)).CopyTo(entry[9..]);
+            for (int character = 0; character < attributes.Length; character++)
+            {
+                entry[1 + character] |= attributes[character];
+            }
+
 
             // The entry's last 16K extent, and its records: an entry's whole 16K extents are 128 records each.
             int held = Math.Min(entryBytes, padded.Length - (extent * entryBytes));
@@ -160,12 +259,7 @@ public static class CpmDisk
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(geometry);
-        List<int> entries = Find(image, geometry, name, type, user);
-        if (entries.Count == 0)
-        {
-            throw new FileNotFoundException($"The disk has no {Full(name, type)}.", Full(name, type));
-        }
-
+        List<int> entries = Require(image, geometry, name, type, user);
         byte[] bytes = new byte[entries.Max(index => End(Entry(image, geometry, index)))];
         foreach (int index in entries)
         {
@@ -205,17 +299,8 @@ public static class CpmDisk
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(geometry);
-        List<int> entries = Find(image, geometry, name, type, user);
-        if (entries.Count == 0)
-        {
-            throw new FileNotFoundException($"The disk has no {Full(name, type)}.", Full(name, type));
-        }
-
-        if (entries.Exists(index => IsReadOnly(Entry(image, geometry, index))))
-        {
-            throw new IOException($"{Full(name, type)} is read-only; CP/M's STAT {Full(name, type)} $R/W changes that.");
-        }
-
+        List<int> entries = Require(image, geometry, name, type, user);
+        CheckWritable(image, geometry, entries, name, type);
         foreach (int index in entries) { Entry(image, geometry, index)[0] = Unused; }
     }
 
@@ -349,6 +434,24 @@ public static class CpmDisk
         Span<byte> text = stackalloc byte[bytes.Length];
         for (int index = 0; index < text.Length; index++) { text[index] = (byte)(bytes[index] & 0x7F); }
         return Encoding.ASCII.GetString(text).TrimEnd(' ');
+    }
+
+    // Refuses a change to a file with a read-only entry.
+    private static void CheckWritable(byte[] image, CpmGeometry geometry, List<int> entries, string name, string type)
+    {
+        if (entries.Exists(index => IsReadOnly(Entry(image, geometry, index))))
+        {
+            throw new IOException($"{Full(name, type)} is read-only; CP/M's STAT {Full(name, type)} $R/W changes that.");
+        }
+    }
+
+    // The directory entries of a file that must be there.
+    private static List<int> Require(byte[] image, CpmGeometry geometry, string name, string type, int user)
+    {
+        List<int> entries = Find(image, geometry, name, type, user);
+        return entries.Count != 0
+            ? entries
+            : throw new FileNotFoundException($"The disk has no {Full(name, type)}.", Full(name, type));
     }
 
     // The directory entries of a file.

@@ -63,7 +63,7 @@ public static class MediaRecognizer
         }
         else if (ProDosVolume.IsVolume(image))
         {
-            readings.Add(BlockReading(image, "ProDOS blocks"));
+            readings.Add(BlockReading(image, "ProDOS blocks", changed => changed));
         }
 
         if (D64Format.IsD64(image) && CommodoreVolumes.Read(image) is { } commodore)
@@ -145,13 +145,13 @@ public static class MediaRecognizer
                 ? throw new IOException("The 2MG image is locked, so it is not changed.")
                 : TwoImgContainer.Replace(image, changed);
 
-            return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG")] : []);
+            return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG", Replace)] : []);
         }
 
         if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
         {
             byte[] data = copy.Data.ToArray();
-            return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2")] : []);
+            return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2", changed => DiskCopyImage.Replace(image, changed))] : []);
         }
 
         if (A2rImage.IsA2r(image))
@@ -316,7 +316,11 @@ public static class MediaRecognizer
 
             if (proDos == order)
             {
-                MediaReading blocks = BlockReading(Blocks(image, order), "");
+                MediaReading blocks = BlockReading(
+                    Blocks(image, order),
+                    "",
+                    changed => container(order ? changed : Sectors(changed)));
+
                 volumes.AddRange(blocks.Volumes);
                 found.AddRange(blocks.Notes);
             }
@@ -384,12 +388,30 @@ public static class MediaRecognizer
         return blocks;
     }
 
+    // ProDOS's blocks as sectors in DOS's order, as Blocks reads them.
+    private static byte[] Sectors(byte[] blocks)
+    {
+        byte[] image = new byte[blocks.Length];
+        for (int track = 0; track < image.Length / AppleTrack; track++)
+        {
+            byte[] first = new byte[AppleTrack];
+            for (int block = 0; block < 8; block++)
+            {
+                DiskBlocks.Write(first, proDosOrder: false, block, blocks.AsSpan((track * AppleTrack) + (block * DiskBlocks.BlockSize), DiskBlocks.BlockSize));
+            }
+
+            first.CopyTo(image, track * AppleTrack);
+        }
+
+        return image;
+    }
+
     // Blocks with a ProDOS volume directory: its volume, or a note of why that does not open.
-    private static MediaReading BlockReading(byte[] blocks, string format)
+    private static MediaReading BlockReading(byte[] blocks, string format, Func<byte[], byte[]> container)
     {
         try
         {
-            return new(format, [ProDosVolume.Read(blocks)], []);
+            return new(format, [ProDosVolume.Read(blocks, container)], []);
         }
         catch (InvalidDataException exception)
         {

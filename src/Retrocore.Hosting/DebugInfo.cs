@@ -35,6 +35,17 @@ internal sealed class DebugInfo
     }
 
     /// <summary>
+    ///  Removes a module, for code that is no longer in memory.
+    /// </summary>
+    /// <param name="module">The module.</param>
+    internal void Remove(IDebugModule module)
+    {
+        _modules.Remove(module);
+        _covering.Clear();
+        _lastPage = null;
+    }
+
+    /// <summary>
     ///  Exchanges two modules' places, so a name both define is the second's first: for two versions of a program, once
     ///  the later one is in memory.
     /// </summary>

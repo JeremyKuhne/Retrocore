@@ -156,6 +156,13 @@ while BASIC runs. A breakpoint can be set in its source before the disk boots, a
 define, in an expression or a function breakpoint, is that of the version last in memory, and 1.23's before
 any is.
 
+The invokable modules debug at their sources too. The debugger reads BASIC's records of what `INVOKE` loaded, assembles
+each module's source at the address BASIC gave it, and maps it when nine in ten of its instructions are in memory,
+whether the file is Apple's or one built from the source. A source with errors is not mapped. A breakpoint in a source
+such as `Modules/ReadCrt.asm` can be set before the module is loaded, and stops from its first call. The next `INVOKE`
+replaces every module, so the old ones' names and lines go, and a module loaded again at another address keeps its
+breakpoints.
+
 Once Business BASIC is in memory, the debugger shows a **BASIC** thread, as it does for AppleSoft:
 
 - **The program in memory** opens as `Program.business.bas`. Breakpoints on its lines stop at a statement, with
@@ -184,7 +191,8 @@ on, the console takes every key, CONTROL-C too, for it; RUN turns it off.
 `BusinessBasicDialectTests` checks the reserved words against the source's tables, the tokenizer, and that every program
 on the 1.23 disk lists and tokenizes back. `BusinessBasicSourceTests` pins the five builds by digest, so no disk is
 needed. `Apple3BusinessBasicTests` boots each version from a SOS disk built from the SDK's sources, and checks that the
-debugger finds that version's hooks and source, its error message, the program and a variable. With the
+debugger finds that version's hooks and source, its error message, the program and a variable.
+`BusinessBasicModuleDebugTests` does the same with modules on the disk, and stops in them across `INVOKE`s. With the
 Business BASIC disks, 1.23's, 1.1's and 1.3's (`Apple3BusBasic1.23.dsk`, `Apple3BusBasic.dsk` and
 `APPLE-3-WAP-bsb-19a.dsk` in `RETROCORE_APPLE3_DISKS` or `%USERPROFILE%\Retrocore\apple3-disks`),
 `BusinessBasicSourceTests` also compares those builds byte for byte with the disks' `SOS.INTERP` and

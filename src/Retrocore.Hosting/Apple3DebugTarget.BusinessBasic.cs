@@ -282,7 +282,13 @@ internal sealed partial class Apple3DebugTarget
         byte[] gone = business.Sections[0].Bytes.Slice(rom.Gone - origin, BusinessGoneLength).ToArray();
         int errors = (int)symbols["ERRTAB"];
         int bank = (int)symbols["BASICBNK"];
-        BusinessInterpreter interpreter = new(rom, origin, origin + size, gone, errors, bank);
+        BusinessModuleAddresses modules = new(
+            (int)symbols["Modules::CallModule"],
+            (int)symbols["Segments::ModulesSegment"],
+            (int)symbols["ModulesStart"],
+            (int)symbols["ModulesXByte"]);
+
+        BusinessInterpreter interpreter = new(rom, origin, origin + size, gone, errors, bank, modules);
         _businessInterpreters = [.. _businessInterpreters, interpreter];
 
         // Other code runs at the same addresses, the other versions' and, in other banks, SOS's drivers', and some of
@@ -306,6 +312,28 @@ internal sealed partial class Apple3DebugTarget
         if (active.Module is { } module && other.Module is { } first) { debug.Swap(first, module); }
         _businessInterpreters = [active, .. _businessInterpreters.Where(each => !ReferenceEquals(each, active))];
         return true;
+    }
+
+    // Maps the modules INVOKE has loaded. BASIC has their segment's number, 0 for none, the start of their records and
+    // their bank.
+    private bool ScanBasicModules(DebugInfo debug)
+    {
+        if (_basicModules is null) { return false; }
+        if (ActiveBusiness is not { } active || Variable(active.Modules.Segment) == 0)
+        {
+            return _basicModules.Scan(debug, records: null, bank: 0);
+        }
+
+        int start = Variable(active.Modules.Records) | (Variable(active.Modules.Records + 1) << 8);
+        return _basicModules.Scan(debug, (ushort)start, Variable(active.Modules.Bank));
+
+        // Its zero page, or its own bank, whichever the window shows.
+        byte Variable(int address) => address switch
+        {
+            < 0x100 => Peek((ushort)(BusinessBasicDialect.ZeroPage + address)),
+            >= 0x2000 and < SwitchableEnd => _machine.Bus.PeekBank(Peek((ushort)active.Bank), (ushort)address),
+            _ => Peek((ushort)address)
+        };
     }
 
     // One of BASIC's pointers in its zero page, as a flat address.

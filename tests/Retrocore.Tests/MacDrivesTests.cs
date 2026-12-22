@@ -67,7 +67,7 @@ public class MacDrivesTests
     {
         MacintoshMachine machine = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
         MacDrives drives = machine.Bus.Drives;
-        ((IMachine)machine).Devices.Should().Equal(drives.Internal);
+        ((IMachine)machine).Devices.Should().Equal(drives.Internal, machine.Bus.ModemPort.Device, machine.Bus.PrinterPort.Device);
         drives.Sense.Should().BeTrue("no drive is enabled");
 
         drives.SetLines(phases: 7, drive: 1);
@@ -78,7 +78,11 @@ public class MacDrivesTests
         drives.Sense.Should().BeTrue("no external drive is");
         drives.HasExternal = true;
         drives.Sense.Should().BeFalse();
-        ((IMachine)machine).Devices.Should().Equal(drives.Internal, drives.External);
+        ((IMachine)machine).Devices.Should().Equal(
+            drives.Internal,
+            drives.External,
+            machine.Bus.ModemPort.Device,
+            machine.Bus.PrinterPort.Device);
 
         // Line 8, no disk, needs SEL, and line 0 is the direction, inward. The VIA's PA5 makes SEL.
         drives.SetLines(phases: 0, drive: 2);

@@ -57,10 +57,11 @@ namespace Retrocore.Machines.Chips;
 ///   command 2, and a zero count that comes meanwhile latches RR0's zero count bit. With auto enables (WR3 bit 5), the
 ///   transmitter starts a character only while CTS is asserted, holding it in the buffer until then, and the receiver
 ///   takes characters from its line only while DCD is asserted; local loopback ignores both. The outputs DTR and RTS
-///   are WR5's bits 7 and 1 (<see cref="DataTerminalReady"/>, <see cref="RequestToSend"/>); with auto enables, the chip
-///   holds the RTS pin until all is sent, which isn't modeled. SYNC reads 0. All sent (RR1 bit 0) is clear while a
-///   character waits in the buffer, too. A transmitter that is disabled holds what is in its buffer until it is enabled
-///   again.
+///   are WR5's bits 7 and 1 (<see cref="DataTerminalReady"/>, <see cref="RequestToSend"/>); with auto enables in
+///   the asynchronous modes, clearing the RTS bit leaves the pin asserted until all is sent. SYNC reads 0. All sent
+///   (RR1 bit 0) is clear while a character waits in the buffer, too. A transmitter that is disabled holds what is in
+///   its buffer until it is enabled again. The W/REQ output is modeled as a request (<see cref="Requests"/>), but not
+///   as a wait, which would hold up the processor's access.
 ///  </para>
 ///  <para>
 ///   The reset values are MAME's (<c>z80scc.cpp</c>, which takes them from the SCC user's manual) but for WR3's and
@@ -130,6 +131,7 @@ public sealed partial class Scc8530
     private const byte ZeroCountInterruptEnable = 0x02;
     private const byte ErrorBits = 0x70;
     private const byte AutoEnables = 0x20;
+    private const byte StopBits = 0x0C;
     private const byte DataTerminalReadyBit = 0x80;
     private const byte RequestToSendBit = 0x02;
     private const int RegisterCount = 16;
@@ -344,6 +346,14 @@ public sealed partial class Scc8530
                     state.FirstCharacterArmed = true;
                 }
 
+                if (register == 5)
+                {
+                    state.RequestToSendHeld = (value & RequestToSendBit) == 0
+                        && (state.RequestToSendHeld || (state.Write[5] & RequestToSendBit) != 0)
+                        && MayHoldRequestToSend(state)
+                        && (state.Special & AllSent) == 0;
+                }
+
                 state.Write[register] = value;
                 if (register is 12 or 13 || (register == 14 && !generatorWasOn))
                 {
@@ -419,6 +429,25 @@ public sealed partial class Scc8530
         StartCharacter(channel, value);
         BufferEmptied(state);
         UpdateNextEvent();
+    }
+
+    /// <summary>
+    ///  Gets whether a channel's W/REQ output is asserted, low, as a request: with WR1's bits 7 and 6 set, while the
+    ///  receiver holds a character (bit 5 set) or the transmit buffer is empty (bit 5 clear), whether the receiver or
+    ///  the transmitter is enabled or not (Zilog's SCC Technical Manual, sections 4.3.4 and 4.3.6).
+    /// </summary>
+    /// <param name="channelB">Whether it is channel B, else channel A.</param>
+    /// <returns>Whether it requests a character.</returns>
+    public bool Requests(bool channelB)
+    {
+        const int RequestEnabled = 0xC0;
+        const int RequestOnReceive = 0x20;
+        Channel state = _channels[channelB ? 1 : 0];
+        int mode = state.Write[1];
+        if ((mode & RequestEnabled) != RequestEnabled) { return false; }
+        return (mode & RequestOnReceive) != 0
+            ? state.Received != 0
+            : (state.Status & TransmitBufferEmpty) != 0;
     }
 
     /// <summary>
@@ -499,12 +528,18 @@ public sealed partial class Scc8530
     public bool DataTerminalReady(bool channelB) => (_channels[channelB ? 1 : 0].Write[5] & DataTerminalReadyBit) != 0;
 
     /// <summary>
-    ///  Gets whether a channel's RTS output is asserted (WR5 bit 1). With auto enables the chip keeps the pin asserted
-    ///  until all is sent; that isn't modeled.
+    ///  Gets whether a channel's RTS output is asserted: while WR5 bit 1 is set and, with auto enables in the
+    ///  asynchronous modes, from when the bit is cleared until all is sent, so the pin can turn off a line driver
+    ///  (Zilog's SCC Technical Manual, sections 1.4.3 and 5.1.2).
     /// </summary>
     /// <param name="channelB">Whether it is channel B, else channel A.</param>
     /// <returns>Whether RTS is asserted.</returns>
-    public bool RequestToSend(bool channelB) => (_channels[channelB ? 1 : 0].Write[5] & RequestToSendBit) != 0;
+    public bool RequestToSend(bool channelB)
+    {
+        Channel state = _channels[channelB ? 1 : 0];
+        return (state.Write[5] & RequestToSendBit) != 0
+            || (state.RequestToSendHeld && MayHoldRequestToSend(state));
+    }
 
     // Whether the receiver takes characters from its line: enabled, not in local loopback, and with auto enables
     // (WR3 bit 5) only while DCD is asserted.
@@ -602,6 +637,10 @@ public sealed partial class Scc8530
         }
     }
 
+    // RTS waits for the transmitter with auto enables (WR3 bit 5) in the asynchronous modes (WR4 bits 2-3 not 0).
+    private static bool MayHoldRequestToSend(Channel state) =>
+        (state.Write[3] & AutoEnables) != 0 && (state.Write[4] & StopBits) != 0;
+
     private void EndCharacter(int channel)
     {
         Channel state = _channels[channel];
@@ -619,6 +658,7 @@ public sealed partial class Scc8530
         else if (!state.BufferFull)
         {
             state.Special |= AllSent;
+            state.RequestToSendHeld = false;
         }
     }
 
@@ -735,7 +775,7 @@ public sealed partial class Scc8530
         _masterControl &= 0xDF;
         state.Status = TransmitBufferEmpty | TransmitUnderrun;
         state.Special = 0x06 | AllSent;
-        state.Shifting = state.BufferFull = false;
+        state.Shifting = state.BufferFull = state.RequestToSendHeld = false;
         state.Received = 0;
         state.TransmitPending = state.ReceivePending = state.ExternalPending = false;
         state.ZeroCountLatched = state.FirstCharacterArmed = false;

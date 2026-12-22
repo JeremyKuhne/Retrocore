@@ -15,11 +15,11 @@ MODE_NOT_BASIC = MODE_PASCAL | $40 | MODE_CURSOR_OFF | MODE_INVERSE | MODE_PASCA
 ;;
 ;; <Apple2gsMonitor:CallFirmware> calls it far, in native mode at the fast speed, with the speed it puts back and A on
 ;; the stack. The function is reached by an rts, and its own rts goes to <ReturnFromFunction>. It gets the A and X the
-;; caller had; Y is the caller's X's copy, and the function's number is lost.
+;; caller had, and X in Y too: the function's number is lost.
 ;;
 ;; Numbers below $80 are the text screen's. Of them, <FIRST_TEXT_PAIR> and up run the 80-column firmware's routine while
 ;; none of <MODE_NOT_BASIC> is set, with its cursor brought up to date first; else they run the 40-column one.
-;; In: Y = the function's number, A = the caller's, also pushed before the speed
+;; In: Y = the function's number, the stack = the caller's A, the speed and the far return address
 .proc DispatchFunction
     .assert * = $9F88, "DispatchFunction must stay at $9F88, where the Monitor calls it."
     lda InternalCxRomState
@@ -130,4 +130,4 @@ CommandFunctions:
 
 ; The tables end at the Monitor's last function numbers.
 .assert (* - CommandFunctions) / 2 = FIRMWARE_SHOW_REGISTERS + 1 - FIRMWARE_EXAMINE, "Each command has an entry."
-.assert (TextFunctions80 - TextFunctions - 9) / 2 = FIRMWARE_SET_HOOK + 1, "Each text function has an entry."
+.assert (TextFunctions80 - TextFunctions - 10) / 2 = FIRMWARE_SET_HOOK + 1, "Each text function has an entry."

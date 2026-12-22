@@ -10,8 +10,8 @@ LAST_COLUMN = 39
 ;; Shows memory from A1 to A2 (function $80), for the Monitor's commands: a line at a time, with the address, the bytes,
 ;; a "-" and their characters, or a period for the ones that do not print. Control-X stops it.
 ;;
-;; A line goes up to where <Apple2gsMonitor:Commands::GetLineMask> has a bit of the address 0: 8 bytes in 40 columns and
-;; 16 in 80.
+;; A line ends where the address's bits in the mask of <Apple2gsMonitor:Commands::GetLineMask> are all 0: at 8 bytes in
+;; 40 columns and 16 in 80.
 .proc ExamineMemory
     jsr PrintAddress1
     lda Address1High
@@ -58,7 +58,7 @@ LAST_COLUMN = 39
     PrintIt:
     tay
     lda CursorColumn
-    beq FirstColumn
+    beq Columns80
     cmp #LAST_COLUMN
     php
     tya
@@ -68,8 +68,8 @@ LAST_COLUMN = 39
     jsr CallCursorUp
     bra CheckKey
 
-    ;; In the first column.
-    FirstColumn:
+    ;; 80 columns: the Monitor's column is 0 all along the line.
+    Columns80:
     tya
     jsr CallCharacterOut
 

@@ -111,7 +111,7 @@ public sealed class Apple2gsSourceTests
 
         result.Success.Should().BeFalse();
         result.Diagnostics.Should().Contain(diagnostic =>
-            diagnostic.Message.Contains("ROM_VERSION is ", StringComparison.Ordinal));
+            diagnostic.Message.Contains(module == Functions ? "ROM_VERSION is 1." : "ROM_VERSION is 0, 1 or 3.", StringComparison.Ordinal));
     }
 
     /// <summary>

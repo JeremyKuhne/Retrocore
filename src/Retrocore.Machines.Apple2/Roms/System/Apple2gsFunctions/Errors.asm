@@ -176,32 +176,34 @@ KEY_CONTROL_N = Ascii::SO | $80
     bra NextRight
 .endproc
 
-;; Waits for the next vertical blanking, and shows the credits when Control-N is down with both Apple keys.
+;; Waits for the end of the next vertical blanking, and shows the credits when Control-N is down with both Apple keys.
+;;
+;; The Apple IIgs's <DrawingState> is the other way round from the IIe's: bit 7 is set during the blanking.
 ;; Keeps: Y
 .proc WaitForFrame
     lda Keyboard
     sta KeyboardStrobe
     cmp #KEY_CONTROL_N
-    bne WaitForDrawing
+    bne WaitForBlanking
     lda Button1
-    bpl WaitForDrawing
+    bpl WaitForBlanking
     lda Button0
-    bpl WaitForDrawing
+    bpl WaitForBlanking
     jsr ShowCredits
-
-    ;; Waits until the frame is drawing, then until it is not.
-    WaitForDrawing:
-    lda DrawingState
-    bpl WaitForDrawing
 
     ;; Waits for the blanking.
     WaitForBlanking:
     lda DrawingState
-    bmi WaitForBlanking
+    bpl WaitForBlanking
+
+    ;; Waits for its end.
+    WaitForDrawing:
+    lda DrawingState
+    bmi WaitForDrawing
     rts
 .endproc
 
-;; Shows the names of the people who made the machine for some time, at the slow speed, then clears the screen.
+;; Shows the names of the people who made the machine for some time, at the slow speed, then clears the window.
 ;; Keeps: Y
 .proc ShowCredits
     phy

@@ -337,8 +337,9 @@ What is missing:
   of the three ROMs, the enhanced IIe's firmware with a program's own cursor and the Event Manager's keys
   ([its log](../conversions/Apple2gsFirmware.md)). The debugger maps it in both banks too.
 - **The Monitor's functions** (phase 9, in part): `Apple2gsFunctions.asm` builds bank `$FF`'s `$9F88`-`$AACF` of ROM 01
-  ([its log](../conversions/Apple2gsFunctions.md)), and the debugger maps it in that bank. The rest of them, to `$B4F1`,
-  are next: the disassembler, the mini-assembler, reading numbers, the text screen and memory.
+  ([its log](../conversions/Apple2gsFunctions.md)), and the debugger maps it in that bank. The rest of them
+  is next: the disassembler, the mini-assembler, reading numbers, the text screen and memory, to `$B4F1`, then the
+  devices' reset and the startup screen.
 
 Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with

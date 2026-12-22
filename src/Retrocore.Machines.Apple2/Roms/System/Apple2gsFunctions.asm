@@ -13,7 +13,8 @@
 ;; - Apple2gsFunctions/Run.asm, $A6A8-$A830: the R, G, X and U commands.
 ;; - Apple2gsFunctions/Time.asm, $A831-$A8FB: the "=T" command.
 ;; - Apple2gsFunctions/BankZero.asm, $A8FC-$A98B: calls to the Monitor and the 80-column firmware in bank $00.
-;; - Apple2gsFunctions/Accessories.asm, $A98C-$AA51: the Monitor as a desk accessory.
+;; - Apple2gsFunctions/Accessories.asm, $A98C-$AA51: the heartbeat task that copies text page two, and the Monitor as a
+;;   desk accessory.
 ;; - Apple2gsFunctions/Examine.asm, $AA52-$AACF: showing memory.
 ;;
 ;; The source assembles in bank $00, as the Monitor's does, and <FIRMWARE_BANK> is in the addresses that need the bank.

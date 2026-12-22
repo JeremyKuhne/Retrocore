@@ -63,7 +63,7 @@ CODE_RETURN = $C6
     pha
     lda InputBuffer
 
-    ;; Counts the number. A seventh sets the clock with the five before it, and leaves the first on the stack.
+    ;; Counts the number. A seventh sets the clock too, with the last six, and leaves the first on the stack.
     CountNumber:
     cmp #TIME_NUMBERS
     bcs WriteTime

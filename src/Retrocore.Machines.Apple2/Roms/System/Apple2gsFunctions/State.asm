@@ -1,6 +1,6 @@
 ; retrocore: style=strict
-;; The bell, the Monitor's registers and modes, paddles, returning from bank $00, page zero of bank $E1, and power-up,
-;; $A05D-$A2A2: functions <Apple2gsMonitor:Startup::PowerUp> and the Monitor's commands call.
+;; The bell, the Monitor's registers and modes, paddles, returning from bank $00, the firmware's memory and vectors in
+;; bank $E1, and power-up, $A05D-$A2A2.
 
 ;; Rings the bell (function $9E): the program's own through <BellVector>, or the firmware's when it sets the carry.
 ;; Out: Y = 0
@@ -179,7 +179,7 @@ STACK_ABOVE_CALLER = 11
 STACKED_SPEED_REGISTERS = STACKED_SPEED + 4
 
 ;; Sets the Monitor's saved registers: S, D and the banks as they are, the memory the machine shows, A, X, Y and P 0,
-;; emulation mode with 8-bit registers, the language card's bank 1, and no bits taken from typed text.
+;; emulation mode with 8-bit registers, the language card's bank 2, and no bits taken from typed text.
 .proc StandardRegisters
     phb
     phb
@@ -376,15 +376,15 @@ VECTOR_TABLE_SIZE = $28
 
 ;; Starts the hardware and the Toolbox (function $9D), for <Apple2gsMonitor:Startup::PrepareMachine>.
 ;;
-;; It fills text page two in bank $E0, sets the mode of the mouse in each slot that has one to 0, which is off, and
-;; starts the Toolbox: when that reports an error, it clears <ToolsLoadedFlag> and starts it again.
+;; It fills $0800-$0FFF of bank $E0, where text page two is, sets the mode of the mouse in each slot that has one to 0,
+;; which is off, and starts the Toolbox: when that reports an error, it clears <ToolsLoadedFlag> and starts it again.
 .proc PowerUp
     rep #%00010000
     .i16
     ldx #POWER_UP_FILL_SIZE - 1
     lda #POWER_UP_FILL
 
-    ;; Fills text page two in bank $E0.
+    ;; Fills them.
     FillText:
     sta l:TextPage2Slow,x
     dex

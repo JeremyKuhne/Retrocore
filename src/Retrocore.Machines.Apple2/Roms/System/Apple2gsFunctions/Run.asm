@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; Running programs, $A6A8-$A830: the R, G, X and U commands.
 
-;; Runs the Monitor's R command (function $88): goes on with the program that a BRK stopped, with the saved registers,
-;; at the address before the command or at PC.
+;; Runs the Monitor's R command (function $88): goes on with the program that a BRK stopped, at the address before
+;; the command or at PC, with the saved registers but for S: the program keeps the stack it had.
 .proc Resume
     jsr PrepareRun
     .a16

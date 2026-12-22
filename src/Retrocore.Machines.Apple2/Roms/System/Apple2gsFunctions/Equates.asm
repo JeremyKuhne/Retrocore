@@ -15,7 +15,7 @@ ShadowRegister = $C035
 ;; The bit of <StateRegister> that shows the built-in ROM in $C100-$CFFF.
 STATE_INTERNAL_ROM = %00000001
 
-;; The bit of <StateRegister> for the language card's bank at $D000: set for bank 1.
+;; The bit of <StateRegister> for the language card's bank at $D000: set for bank 2.
 STATE_LANGUAGE_CARD_BANK = %00000100
 
 ; The bank.
@@ -312,10 +312,11 @@ MoveMemory = $B39D
 ;; Runs the V command (function $83).
 VerifyMemory = $B3F6
 
-;; Reads the byte at <Address1>, in the memory a program had.
+;; Reads the byte at <Address1>, as <ReadMemory> does.
 ReadAddress1 = $B426
 
-;; Reads the byte at the page zero address in X, in the memory a program had.
+;; Reads the byte that the pointer in page zero at X has the address of, with the language card's bank that L gives,
+;; or the memory that M gives while <ShowingBreak> is not 0.
 ;; In: X = the address of a pointer in page zero
 ;; Out: A = the byte
 ReadMemory = $B428
@@ -378,7 +379,7 @@ MessageTable = $FF86BB
 
 ; The messages, by number.
 
-;; The message "Check startup device!", with its length first.
+;; The message "Check startup device!", after ten blanks.
 MESSAGE_CHECK_STARTUP = $03
 
 ;; The message "Time= ".
@@ -402,7 +403,7 @@ MESSAGE_ARROW = $0A
 ;; The message "Tool error-> ".
 MESSAGE_TOOL_ERROR = $0B
 
-;; The message "Fatal system error-> ".
+;; The message "Fatal system error-> ", after eight blanks.
 MESSAGE_FATAL_ERROR = $0C
 
 ;; The message "Welcome...Control-Y Return exits", for <VisitMonitor>.
@@ -440,7 +441,7 @@ TOOL_LONG_TO_DEC = $270B
 ;; The Toolbox's Dec2Long, in the Integer Math Tool Set: reads a long in decimal.
 TOOL_DEC_TO_LONG = $290B
 
-;; The signature of a heartbeat task, in its third word.
+;; The signature of a heartbeat task, in its fourth word.
 HEARTBEAT_SIGNATURE = $A55A
 
 ; The vectors in bank $E1, a jump each.
@@ -545,7 +546,8 @@ BreakSpeed = $E1011A
 ;; The slot whose $C800 ROM was selected, from <ExpansionRomSlot>.
 BreakSlot = $E1011B
 
-;; The Toolbox's text of the time, for <PrintTime>: over the registers above.
+;; The Toolbox's text of the time, for <PrintTime>: over the registers above, so that <Resume> no longer has the
+;; program's stack pointer.
 TimeText = BreakAccumulator
 
 ; The Monitor's registers, which its commands show and set.
@@ -568,13 +570,13 @@ SavedDataBank = $E1012B
 ;; K, the program bank.
 SavedProgramBank = $E1012C
 
-;; M: the state register, without its language card bank.
+;; M: the state register. <Go> and <Resume> take the language card's bank from L instead.
 SavedMachine = $E1012D
 
 ;; Q: the shadow register, with the speed's fast bit in bit 7.
 SavedQuagmire = $E1012E
 
-;; L: the language card's bank, 1 for bank 1.
+;; L: the language card's bank, 0 for bank 1 and 1 for bank 2.
 SavedLanguageBank = $E1012F
 
 ;; m: 1 for an 8-bit A.
@@ -598,7 +600,7 @@ SavedProgramCounter = $E1013A
 ;; The firmware's stack pointer while a program that <Go> or <Execute> called runs, a word.
 FirmwareStack = $E1013C
 
-;; How many bytes <CallTool> pushes for the function.
+;; How many bytes <CallTool> pushes for the function: over <FirmwareStack>.
 ToolParameterBytes = $E1013C
 
 ;; How many bytes the function leaves for <CallTool> to print.
@@ -651,10 +653,10 @@ SoundVolume = $E100CA
 ;; The Control Panel's pitch for the bell.
 SettingPitch = $E102DF
 
-;; The stack pointer of page one in main memory, while a program has the auxiliary one: the low byte.
+;; The low byte of the stack pointer for main memory's page one, which the firmware keeps in auxiliary memory's.
 EmulationStack = $010100
 
-;; Text page two in bank $E0, which <PowerUp> fills.
+;; Text page two in bank $E0. <PowerUp> fills it and the page's length after it.
 TextPage2Slow = $E00800
 
 ;; Two bytes that <PowerUp> clears once the Toolbox has started.

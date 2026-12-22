@@ -146,7 +146,7 @@ RESULT_WORDS = 4
 ;; It leaves 16-bit registers.
 ;; Keeps: Y, carry, overflow
 ;; Entry:
-;;   Words = pushes X - 1 words of zeros and leaves one of the caller's
+;;   Words = pushes X words of zeros
 .proc PushZeros
     ldx #3
 

@@ -1,6 +1,8 @@
 ; retrocore: style=strict
 ;; The heartbeat task that copies text page two, and the Monitor as a classic desk accessory, $A98C-$AA51.
 
+; The heartbeat task.
+
 ;; Copies text page two from main memory to bank $E0, where the video circuits read it: the heartbeat task that
 ;; <Apple2gsMonitor:ToggleTextPage2Copy> adds. It runs again at the next heartbeat.
 .proc CopyTextPage2Task
@@ -127,6 +129,7 @@ MonitorStubBank = MonitorStubCode + MONITOR_STUB_SIZE - 1
     jsr PrintMessage
     pla
     sta StateRegister
+    ; The code in page zero runs in bank $00.
     sec
     xce
     jml l:MonitorStubCode

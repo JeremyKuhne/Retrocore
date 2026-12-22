@@ -206,7 +206,7 @@ FIRST_FLAG = SavedLanguageBank - SavedAccumulator
     tax
     bra Store
 
-    ;; T, or a return: a number to convert to decimal.
+    ;; T sets the time, and a return converts the number before the command to decimal.
     NotRegister:
     bne ToDecimal
     jmp SetTime
@@ -434,7 +434,7 @@ DECIMAL_LENGTH = 16
     sta a:SavedEmulation
     plb
 
-    ; The instruction, read from the memory the program had.
+    ; The instruction, read while <ShowingBreak> has the memory that the program had.
     jsr PrintInstruction
     lda #0
     sta ShowingBreak

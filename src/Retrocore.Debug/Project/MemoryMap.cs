@@ -272,15 +272,16 @@ internal sealed class MemoryMap
     ///  it took linked at <see cref="Load"/>, from the load address to the end of the last section that runs on from
     ///  it, its uninitialized data included.
     /// </summary>
+    /// <param name="target">The target.</param>
     /// <param name="result">The assembly linked at <see cref="Load"/>.</param>
     /// <returns>
     ///  The address, or null when the map does not place a program high, no section starts at the load address, or
     ///  the program would go no higher.
     /// </returns>
-    internal int? HighLoad(AssemblyResult result)
+    internal int? HighLoad(ProjectTarget target, AssemblyResult result)
     {
-        if (High is not { } last || End(result) < Load) { return null; }
-        int load = (last + 1 - (End(result) - Load + 1)) & ~0xFF;
+        if (High is not { } last || End(target, result) < Load) { return null; }
+        int load = (last + 1 - (End(target, result) - Load + 1)) & ~0xFF;
         return load > Load ? load : null;
     }
 
@@ -288,14 +289,15 @@ internal sealed class MemoryMap
     ///  Gets the last address a program takes from <see cref="Load"/>: the end of the last section that runs on from
     ///  it, its uninitialized data included.
     /// </summary>
+    /// <param name="target">The target.</param>
     /// <param name="result">The assembly.</param>
     /// <returns>The address, or the one below <see cref="Load"/> when no section starts there.</returns>
-    internal int End(AssemblyResult result)
+    internal int End(ProjectTarget target, AssemblyResult result)
     {
         int end = Load - 1;
         foreach (AssemblySection section in result.Sections.Where(section => section.Size > 0 && section.Origin >= Load).OrderBy(section => section.Origin))
         {
-            if (section.Origin > end + 1) { break; }
+            if (section.Origin > end + Alignment(target)) { break; }
             end = Math.Max(end, section.Origin + section.Size - 1);
         }
 

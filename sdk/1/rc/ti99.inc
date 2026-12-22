@@ -243,7 +243,7 @@ RegistersEnd:
     jmp  Exit
 .endproc
 
-; Sets the screen up, the first time a routine runs. It uses R1 to R5 and R12.
+; Sets the screen up, the first time a routine runs. It uses R1 to R5, R10 and R12.
 .proc Open
     mov  @IsOpen, R1
     jeq  First
@@ -295,7 +295,8 @@ RegistersEnd:
     b    *R12
 .endproc
 
-; Fills the screen with spaces and puts the cursor at its top left. It uses R3 to R5 and R10.
+; Fills the screen with spaces and puts the cursor at its top left. It uses R1, R3 to R5
+; and R10.
 .proc Blank
     mov  R11, R10
     li   R3, NAMES + WRITE
@@ -379,8 +380,8 @@ RegistersEnd:
     b    *R10
 .endproc
 
-; Moves the cursor back over a character, which it clears, unless the character has scrolled off the screen. It uses R0
-; and R3 to R5.
+; Moves the cursor back over a character, which it clears, unless the character has scrolled off the screen. It uses
+; R0, R3, R5 and R10.
 .proc Back
     mov  R11, R10
     mov  @Cursor, R3

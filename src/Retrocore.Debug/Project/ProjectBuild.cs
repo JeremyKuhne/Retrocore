@@ -208,14 +208,14 @@ internal static partial class ProjectBuild
         if (target.LinkerConfiguration is not null
             || target.MemoryMap(SdkModules.SdkDirectory) is not { } map
             || map.High is not { } last
-            || map.HighLoad(result) is not { } high)
+            || map.HighLoad(target, result) is not { } high)
         {
             return null;
         }
 
         MemoryMap placed = map.At(high);
         AssemblyResult relinked = link(placed, Options(target, resolver, linkerConfiguration: null, placed));
-        return !relinked.Success || placed.End(relinked) <= last ? (placed, relinked) : null;
+        return !relinked.Success || placed.End(target, relinked) <= last ? (placed, relinked) : null;
     }
 
     // One past the target's CPU's highest address: $10000 for the 8-bit CPUs and the TMS 9900, $1000000 for the 68000's

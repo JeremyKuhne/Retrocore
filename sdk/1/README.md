@@ -71,13 +71,13 @@ keeps the old names (`;; Also:`); a test checks that each is at its label's addr
 
 ## Portable macros
 
-`<rc.inc>` gives a console and an ending that the same source can use on every target it is built for. It includes
-the target's `<environment.inc>`, and its `<machine.inc>` where the routines use it, and assembles the routines its
-macros call once a build, however many of the project's sources include it, into the program's CODE, RODATA and BSS
+`<rc.inc>` gives a console and an ending that the same source can use on every target it is built for. It includes the
+target's `<environment.inc>`, and its `<machine.inc>` where the routines use it, and assembles the routines its macros
+call once a build, however many of the project's sources include it, into the program's CODE, RODATA, DATA and BSS
 sections. Each target's routines use its ROM's or its system's own console, so a line is edited as the machine edits
-one. Characters are ASCII, and `RC_NEWLINE` ends a line. Only letters are converted: on the Commodores, the Apple-1,
-the Apple II Plus and the Color Computer, some of ASCII's other characters from `\` up show as the machine's own
-characters for those codes.
+one. Characters are ASCII, and `RC_NEWLINE` ends a line. Only letters are converted: on the Commodores, the Apple-1, the
+Apple II Plus and the Color Computer, some of ASCII's other characters from `\` up show as the machine's own characters
+for those codes.
 
 | Macro | What it does |
 | --- | --- |
@@ -166,11 +166,12 @@ an error.
   page is wherever DP puts it), leaves it out, and its `free` and `reserved` account for every address from `$0000`, so a section in the first page is checked as any other is.
 
 **The build.** With no `linkerConfiguration`, a target links by one made from its map, which `retrocore build` and a
-`project` launch write to `obj/<target>/memory.cfg` before they assemble, so it is there when the assembly or the
-map's check fails. It places `STARTUP`, `CODE`, `RODATA`, `DATA` and `BSS` in that order from `load` (`BSS` defines
-`__BSS_RUN__` and `__BSS_SIZE__`), and `ZEROPAGE` in the largest run of free zero-page bytes. Code in no section goes
-in `CODE`. `STARTUP` is for an environment that starts a program at its first byte, `prodos` and `sos`: a platform
-folder can put a `jmp` on to the entry there, ahead of whatever its family's folder puts first in `CODE`.
+`project` launch write to `obj/<target>/memory.cfg` before they assemble, so it is there when the assembly or the map's
+check fails. It places `STARTUP`, `CODE`, `RODATA`, `DATA` and `BSS` in that order from `load` (`BSS` defines
+`__BSS_RUN__` and `__BSS_SIZE__`), and `ZEROPAGE` in the largest run of free zero-page bytes. Code in no section goes in
+`CODE`. On the TMS 9900 each starts at an even address, where its words are, with a 0 before it when it needs one.
+`STARTUP` is for an environment that starts a program at its first byte, `prodos` and `sos`: a platform folder can put a
+`jmp` on to the entry there, ahead of whatever its family's folder puts first in `CODE`.
 With a configuration or without, every section is checked against the map. One in zero page the map doesn't give, or
 overlapping a reserved area, fails the build:
 

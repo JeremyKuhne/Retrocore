@@ -3,7 +3,7 @@
 ;;
 ;; <rc.inc> includes it on a TMS 9900 target, once a build. It defines the macros, includes the machine's header, then
 ;; includes the machine's routines. Each routine has a workspace of its own, which `BLWP` switches to, so it keeps
-;; every register of the program's, R11 too, but the R0 a result goes in, and the status.
+;; the program's status and every register, R11 too, but the R0 a result goes in.
 
 ;; Writes a character.
 ;; In: R0 = the character, in ASCII, in its high byte; <RC_NEWLINE> ends the line

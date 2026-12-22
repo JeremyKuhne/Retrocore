@@ -82,6 +82,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const byte VolumeMask = 0x07;
     private const byte AlternateSoundOff = 0x08;
     private const byte OverlayOn = 0x10;
+    private const byte DriveSelect = 0x20;
     private const byte AlternateScreenOff = 0x40;
 
     // The VIA's port B.
@@ -128,6 +129,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Video = new MacVideo(_ram);
         Via = new Via6522(_viaClock);
         Keyboard = new MacKeyboard(Via);
+        Drives = new MacDrives(Iwm, () => _clock);
         Via.CB1 = true;
         Via.CB2 = true;
         MouseChanged();
@@ -160,9 +162,14 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public Scc8530 Scc { get; } = new(MacintoshMachine.ClocksPerSecond, SccClock, SccClock, SccClock);
 
     /// <summary>
-    ///  Gets the disk controller, with no drives yet.
+    ///  Gets the disk controller.
     /// </summary>
     public Iwm Iwm { get; } = new();
+
+    /// <summary>
+    ///  Gets the disk drives.
+    /// </summary>
+    public MacDrives Drives { get; }
 
     /// <summary>
     ///  Gets the real-time clock and its 20 bytes of parameter memory.
@@ -332,6 +339,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 response = BusResponse.AcknowledgedAfter(SccWait);
                 break;
             case MacMemoryArea.Iwm:
+                Drives.SetSpeed(Video.DiskSpeed.Speed);
                 value = (ushort)(0xFF00 | Iwm.Read(Register(address), _clock));
                 response = BusResponse.AcknowledgedAfter(SlotWait);
                 break;
@@ -378,6 +386,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 if ((access.Strobes & M68000DataStrobes.Lower) != 0) { WriteScc(address, high); }
                 return BusResponse.AcknowledgedAfter(SccWait);
             case MacMemoryArea.Iwm:
+                Drives.SetSpeed(Video.DiskSpeed.Speed);
                 Iwm.Write(Register(address), low, _clock);
                 return BusResponse.AcknowledgedAfter(SlotWait);
             case MacMemoryArea.Via:
@@ -559,6 +568,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (outputs == _outputs) { return; }
         _outputs = outputs;
         _volume = a & VolumeMask;
+        Drives.Select((a & DriveSelect) != 0);
         IsOverlaid = (a & OverlayOn) != 0;
         Video.ShowsAlternateScreen = (a & AlternateScreenOff) == 0;
         Video.ReadsAlternateSound = (a & AlternateSoundOff) == 0;

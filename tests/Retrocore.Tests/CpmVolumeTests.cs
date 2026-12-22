@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.RegularExpressions;
 using Retrocore.Debug;
+using Retrocore.Media;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -15,8 +18,99 @@ namespace Retrocore.Tests;
 ///  has the machines' own.
 /// </summary>
 [TestClass]
-public sealed class CpmVolumeTests
+public sealed partial class CpmVolumeTests
 {
+    /// <summary>
+    ///  Each machine's disk is a media volume, which lists every user's files, gives their records and hides a system
+    ///  file; a blank disk is one with no files.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="extension">The image's extension.</param>
+    /// <param name="format">The image's format.</param>
+    /// <param name="blocks">The disk's blocks.</param>
+    /// <param name="directory">The blocks its directory takes.</param>
+    [TestMethod]
+    [DataRow("SoftCard", ".dsk", "DOS order", 128, 2)]
+    [DataRow("SoftCard", ".po", "ProDOS order", 128, 2)]
+    [DataRow("Altair", ".dsk", "Altair 8-inch", 150, 2)]
+    [DataRow("Kaypro II", ".img", "Kaypro sectors", 195, 4)]
+    [DataRow("Model 4", ".dmk", "DMK", 85, 2)]
+    [DataRow("Model 4", ".jv3", "JV3", 85, 2)]
+    public void EachMachinesDiskIsAVolume(string machine, string extension, string format, int blocks, int directory)
+    {
+        byte[] image = Blank(machine, extension);
+        string known = extension == ".po" ? ".dsk" : extension;
+        Volume(image).List().Should().BeEmpty();
+        Volume(image).Space?.Free.Should().Be(blocks - directory);
+
+        byte[] contents = [.. Enumerable.Range(0, 20 * 1024).Select(index => (byte)(index * 11))];
+        image = CpmVolume.Read(image, known).Inject("DATA.BIN", contents);
+        image = CpmVolume.Read(image, known).Inject("3:DATA.BIN", [1]);
+        image = CpmVolume.Read(image, known).Inject("README", [2]);
+        if (extension == ".po") { image = DosDisk.FromProDosOrder(image); }
+
+        IMediaVolume volume = Volume(image);
+        volume.FileSystem.Should().Be($"CP/M ({machine})");
+        volume.List().Select(file => (file.Path, file.Length, file.Hidden)).Should().Equal(
+            ("DATA.BIN", 20 * 1024, false),
+            ("3:DATA.BIN", 128, false),
+            ("README", 128, false));
+
+        volume.Read("DATA.BIN").Should().Equal(contents);
+        volume.Read("3:DATA.BIN")[0].Should().Be(1);
+        volume.Read("readme")[0].Should().Be(2);
+        volume.Export("3:DATA.BIN").Name.Should().Be("3%3ADATA.BIN");
+        VolumeSpace space = volume.Space ?? throw new InvalidOperationException("CP/M's room is known.");
+        space.Total.Should().Be(blocks);
+        int taken = (20 * 1024 / space.UnitBytes) + 2;
+        space.Free.Should().Be(blocks - directory - taken);
+
+        IMediaVolume Volume(byte[] disk)
+        {
+            MediaReading reading = MediaRecognizer.Read(disk, extension).Should().ContainSingle().Subject;
+            reading.Format.Should().Be(format);
+            return reading.Volumes.Should().ContainSingle().Subject;
+        }
+    }
+
+    /// <summary>
+    ///  A system file is hidden, as <c>DIR</c> leaves it out, and a file whose block the disk does not have makes the
+    ///  directory another system's. So does an unused directory on a disk with something else on it.
+    /// </summary>
+    [TestMethod]
+    public void OnlyCpmsDirectoryIsAVolume()
+    {
+        byte[] image = CpmVolume.Read(Blank("Kaypro II", ".img")).Inject("SYSTEM.COM", [1]);
+        int entry = image.AsSpan().IndexOf("SYSTEM  COM"u8) - 1;
+        image[entry + 10] |= 0x80;
+        MediaRecognizer.Read(image, "img")[0].Volumes[0].List().Should().ContainSingle().Which.Hidden.Should().BeTrue();
+        image[entry + 16] = 0xFE;
+        MediaRecognizer.Read(image, "img")[0].Volumes.Should().BeEmpty();
+
+        image = Blank("Kaypro II", ".img");
+        image[^1] = 0;
+        MediaRecognizer.Read(image, "img")[0].Volumes.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Checks that a disk's volume lists the files that a machine's <c>DIR</c> printed.
+    /// </summary>
+    /// <param name="screen">The machine's screen.</param>
+    /// <param name="image">The disk's image.</param>
+    /// <param name="extension">Its extension.</param>
+    internal static void ListsWhatDirDoes(string screen, byte[] image, string extension)
+    {
+        IMediaVolume volume = MediaRecognizer.Read(image, extension)[0].Volumes[0];
+        volume.FileSystem.Should().StartWith("CP/M");
+
+        // Each name is after a colon, eight columns wide, with a space before its type.
+        Printed().Matches(screen).Select(match => $"{match.Groups[1].Value.TrimEnd()}.{match.Groups[2].Value.TrimEnd()}").Should().Equal(
+            volume.List().Where(file => !file.Hidden && file.Path == file.Name).Select(file => file.Name));
+    }
+
+    [GeneratedRegex(": ([^:\\n]{8}) ([^:\\n]{1,3})")]
+    private static partial Regex Printed();
+
     /// <summary>
     ///  Each machine's image is recognized, takes a file, gives it back and deletes it, which leaves the
     ///  directory with no files.

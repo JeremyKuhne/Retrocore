@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media.Acorn;
+using Retrocore.Media.Altair;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
@@ -93,6 +94,9 @@ public static class MediaRecognizer
 
         if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, jv1, "JV1"); }
 
+        // CP/M's directory says nothing of itself, so a disk is CP/M's only when it reads as nothing else.
+        if (readings.Count == 0 && CpmBySize(image) is { } cpm) { readings.Add(cpm); }
+
         if (readings.Count == 0)
         {
             string format = ImdFormat.IsImd(image) ? "IMD" : TelediskFormat.IsTeledisk(image) ? "TD0" : kind;
@@ -181,10 +185,35 @@ public static class MediaRecognizer
         foreach (IMediaVolume volume in FloppyVolumes(disk)) { readings.Add(new(format, [volume], notes)); }
     }
 
-    private static IEnumerable<IMediaVolume> FloppyVolumes(FloppyDisk disk)
+    private static List<IMediaVolume> FloppyVolumes(FloppyDisk disk)
     {
         IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk), Trs80Volumes.RsDos(disk)];
-        return volumes.OfType<IMediaVolume>();
+        List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
+        if (found.Count == 0 && Attempt(() => CpmVolumes.Read("Model 4", CpmSectorOrder.Model4(disk), CpmGeometry.Model4)) is { } cpm)
+        {
+            found.Add(cpm);
+        }
+
+        return found;
+    }
+
+    // The CP/M disk of a machine whose image is known by its size, or null.
+    private static MediaReading? CpmBySize(byte[] image)
+    {
+        IMediaVolume? volume = null;
+        string format = "";
+        if (AltairDisk.IsImage(image.Length))
+        {
+            format = "Altair 8-inch";
+            volume = CpmVolumes.Read("Altair", CpmSectorOrder.Altair(image), CpmGeometry.Altair);
+        }
+        else if (KayproFormat.IsImage(image.Length) && image.Length < KayproFormat.DoubleSidedLength)
+        {
+            format = "Kaypro sectors";
+            volume = CpmVolumes.Read("Kaypro II", image, CpmGeometry.KayproII);
+        }
+
+        return volume is null ? null : new(format, [volume], []);
     }
 
     // The sectors of a flux image that the disk leaves out.
@@ -264,6 +293,26 @@ public static class MediaRecognizer
             }
 
             if (volumes.Count != 0 || found.Count != notes.Count) { readings.Add(new(format(order), volumes, found)); }
+        }
+
+        // The Apple's CP/M, the SoftCard's, in the order that finds the most files.
+        if (readings.Count == 0 && image.Length == CpmSectorOrder.SoftCardBytes)
+        {
+            List<(bool Order, IMediaVolume Volume)> disks = [];
+            foreach (bool order in orders)
+            {
+                byte[] sectors = order ? DosDisk.FromProDosOrder(image) : image;
+                if (CpmVolumes.Read("SoftCard", CpmSectorOrder.SoftCard(sectors), CpmGeometry.SoftCard) is { } disk)
+                {
+                    disks.Add((order, disk));
+                }
+            }
+
+            if (disks.Count != 0)
+            {
+                (bool order, IMediaVolume volume) = disks.MaxBy(disk => disk.Volume.List().Count);
+                readings.Add(new(format(order), [volume], notes));
+            }
         }
 
         return readings;

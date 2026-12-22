@@ -40,15 +40,21 @@ several volumes; the first is the default. `get` replaces a file only with `--ov
 | RS-DOS, 35 tracks | JVC (DSK), DMK, IMD, Teledisk, A2R |
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
 | Acorn DFS, each side a volume | SSD, DSD |
+| CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
+| CP/M of the Altair 8-inch disk, the Kaypro II and the TRS-80 Model 4 | The Altair's and Kaypro's sector images; JV3, DMK, IMD, Teledisk and A2R |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 
-A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free space.
+A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free
+space.
 
 An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
 for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
 image of another file system shows its format and no volumes.
 
-CP/M disks have their own command for now, [`--cpm`](Apple2.md#slots-and-cards).
+Nothing on a CP/M disk says that it is one, so an image reads as CP/M only when it reads as nothing else and its whole
+directory could be CP/M's. A file of a user other than 0 has the user's number before its name, as in `3:NAME.TYP`.
+Files are whole 128-byte records, so a text file ends at its first `$1A`. [`--cpm`](Apple2.md#slots-and-cards) changes
+a CP/M disk's files, and converts text.
 
 A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest. One
 that reads in spite of its damage is copied with a warning. Sectors that the image itself marks bad, or that do not

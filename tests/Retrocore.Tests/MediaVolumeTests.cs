@@ -560,7 +560,7 @@ public class MediaVolumeTests
             (new byte[143360], "dsk", "DSK"),
             (new byte[161280], "dsk", "DSK"),
             (Enumerable.Repeat((byte)0xFF, 143360).ToArray(), "dsk", "DSK"),
-            (Enumerable.Repeat((byte)0xE5, 143360).ToArray(), "dsk", "DSK"),
+            ([.. Enumerable.Repeat((byte)0xE5, 143359), 0], "dsk", "DSK"),
             (new byte[174848], "d64", "D64"),
             (MediaExplorerFixtures.Atr(720), "atr", "ATR"),
             ([.. "WOZ2"u8, 1, 2, 3], "woz", "WOZ"),

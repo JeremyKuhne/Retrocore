@@ -3,8 +3,8 @@
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; The console state table: the events, the console's modes and switches, the screen's state and its saved copy.
-;; Status and control code 1 read and write it whole, <CONSTLEN> bytes; each event, mode and switch also has a code of its
-;; own.
+;; Status and control code 1 read and write it whole, <CONSTLEN> bytes; each event, mode and switch also has a code of
+;; its own.
 ;;
 ;; A flag here is on when bit 7 is set. For the editing switches, bit 6 says more: with <ECHO> it echoes control
 ;; characters too, and with <CHDELFLG> and <LNDELFLG> it erases the deleted characters from the screen.

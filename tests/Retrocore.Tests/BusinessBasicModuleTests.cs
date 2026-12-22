@@ -46,6 +46,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("ReadCrt", 82, "CF85B896D14C154F9B0FABB6D8DF739CC7053D56510DAA863AEE3B3EF69BCAC6")]
     [DataRow("TimeSet", 206, "7BDA96ED380E03D0BC7C517089AAB4364E6835B8E9320BDA2A88C762AA14AC00")]
     [DataRow("Volumes", 790, "259253007B6E334EFEB71729E15E3D44756DD9DE243F43842E9FD376B244CD15")]
+    [DataRow("Request", 1184, "32AC97592152B94D1EFA3AE3844796F3241571ACA4FE5C89E9038F30EF4C692E")]
     [DataRow("Download", 750, "6077DCA191B75B3DC3AD861BF7A72B1975AC4A61E50EBD8DD6D155EC1BE93AD8")]
     public void SourceMatchesItsDigest(string source, int size, string digest)
     {
@@ -63,6 +64,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("TimeSet")]
     [DataRow("Volumes")]
     [DataRow("Download")]
+    [DataRow("Request")]
     public void BuiltFileRelocates(string source)
     {
         byte[] file = BusinessBasicModule.Build(SourcePath(source));
@@ -113,6 +115,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("TimeSet", "TIMESET.INV")]
     [DataRow("Volumes", "VOLUMES.INV")]
     [DataRow("Download", "DOWNLOAD.INV")]
+    [DataRow("Request", "REQUEST.INV")]
     public void BuiltFileMatchesTheDisk(string source, string name)
     {
         (byte[] Code, string[] Procedures) apple = Load(SosVolumeTests.Volume("Apple3BusBasic1.23.dsk").ReadFile(name), Origin);
@@ -130,13 +133,15 @@ public sealed class BusinessBasicModuleTests
         string interpreter = Path.Join(Path.GetDirectoryName(SourcePath("ReadCrt")), "..", "BusinessBasic.asm");
         IReadOnlyDictionary<string, long> basic = Apple3SdkModules.AssembleBusinessBasic(interpreter).Symbols;
         IReadOnlyDictionary<string, long> first = Apple3SdkModules.AssembleBusinessBasic11(interpreter).Symbols;
-        IReadOnlyDictionary<string, long> module = Apple3SdkModules.Assemble(SourcePath("Download"), Origin, 0x1000).Symbols;
+        IReadOnlyDictionary<string, long> module = Apple3SdkModules.Assemble(SourcePath("Request"), Origin, 0x1000).Symbols;
         string[] names =
         [
             "SubscriptMode", "Pointer1", "Pointer1XByte", "AssignedVariable", "AssignedVariableXByte", "SourceStart",
             "SourceStartXByte", "FacMantissa3", "StringPointer", "StringPointerXByte", "ForVariableType", "TextPointer",
             "TextPointerXByte", "ModuleCallJump", "ModuleRoutineNumber", "ReferencePointers", "ReferencePointersXByte",
-            "X_BYTE_OFFSET", "ERROR_OUT_OF_DATA", "ERROR_BAD_SUBSCRIPT", "ERROR_TYPE_MISMATCH", "SOS_READ", "SOS_CLOSE"
+            "ValueType", "VALUE_TYPE_STRING",
+            "FacMantissa3XByte", "FileControlBlocks", "FILE_CONTROL_BLOCK_SIZE", "ERROR_ILLEGAL_QUANTITY",
+            "SOS_NEWLINE", "SOS_WRITE", "X_BYTE_OFFSET", "ERROR_OUT_OF_DATA", "ERROR_BAD_SUBSCRIPT", "ERROR_TYPE_MISMATCH", "SOS_READ", "SOS_CLOSE"
         ];
 
         foreach (string name in names)
@@ -155,6 +160,7 @@ public sealed class BusinessBasicModuleTests
     [DataRow("TimeSet")]
     [DataRow("Volumes")]
     [DataRow("Download")]
+    [DataRow("Request")]
     public void DocumentationIsClean(string source)
     {
         SourceAnalysis analysis = SourceAnalysis.Assemble(SourcePath(source), _ => null);
@@ -169,7 +175,7 @@ public sealed class BusinessBasicModuleTests
     }
 
     /// <summary>
-    ///  Business BASIC, booted from a disk built from the SDK's sources, invokes the built modules and performs their
+    ///  Business BASIC, booted from a disk built from the SDK's sources, invokes four built modules and performs their
     ///  procedures.
     /// </summary>
     [TestMethod]
@@ -177,25 +183,15 @@ public sealed class BusinessBasicModuleTests
     {
         // A font file whose bytes tell their places.
         byte[] font = [.. Enumerable.Range(0, 0x400).Select(index => (byte)(index ^ (index >> 8)))];
-        string sdk = SosBootDiskTests.SdkDirectory;
-        string interpreter = Path.Join(Apple3SdkModules.Directory(sdk), "BusinessBasic", "BusinessBasic.asm");
-        SosInterpreterFile code = SosInterpreterFile.Read(Apple3SdkModules.AssembleBusinessBasic(interpreter).Sections[0].Bytes.ToArray());
-        SosVolumeBuilder disk = Apple3SdkModules.BuildSosBootDisk(sdk, "BASIC", code.LoadAddress, code.Code);
-        foreach (string source in (string[])["ReadCrt", "TimeSet", "Volumes", "Download"])
-        {
-            disk.Add($"{source.ToUpperInvariant()}.INV", CodeFileType, 0, BusinessBasicModule.Build(SourcePath(source)));
-        }
-
+        SosVolumeBuilder disk = BasicDisk("ReadCrt", "TimeSet", "Volumes", "Download");
         disk.Add("MY.FONT", fileType: 7, auxType: 0, font);
-        Apple3Machine machine = Apple3MachineTests.Machine();
-        Apple3DebugTarget target = new(machine);
-        machine.Drives[0].Insert(SectorDiskConverter.Convert(disk.Build(proDosOrder: false), proDosOrder: false), "sdk", "DSK");
-        Wait(() => machine.ReadTextScreen().Any(row => row.StartsWith(')')), 90, "BASIC's prompt");
 
         // READC reads the Z, INITVOLUMES starts the devices again, GETVOLUMES ends with OUT OF DATA, and a font takes
-        // 512 integers, high byte first.
-        string[] lines =
-        [
+        // 512 integers, high byte first. The console takes a new character set over some frames, after the program's
+        // end.
+        string[] rows = Run(
+            disk,
+            machine => machine.Video.CharacterRam.SequenceEqual(font),
             "10 INVOKE\"READCRT.INV\",\"TIMESET.INV\",\"VOLUMES.INV\",\"DOWNLOAD.INV\"",
             "20 HOME:PRINT\"QZ\":HPOS=2:VPOS=1:PERFORM READC(@V%):VPOS=3:HPOS=1:PRINT\"READ \";V%",
             "30 PERFORM GETVOLUMES(@A$):PERFORM INITVOLUMES:ON ERR GOTO 60",
@@ -204,18 +200,9 @@ public sealed class BusinessBasicModuleTests
             "60 OFF ERR:PRINT\"ERROR \";ERR",
             "70 DIM F%(511):N$=CHR$(34)+\"MY.FONT\"+CHR$(34):R$=\"F%\":PERFORM GETFONT(@N$,@R$)",
             "80 PRINT F%(0);\" \";F%(1);\" \";F%(511):PERFORM LOADFONT(@R$)",
-            "90 PERFORM TIMSET(%2052,%258,%515,%1,%1,%515):PRINT DATE$;\" \";TIME$:PRINT\"DONE\"",
-            "RUN"
-        ];
+            "90 PERFORM TIMSET(%2052,%258,%515,%1,%1,%515):PRINT DATE$;\" \";TIME$:PRINT\"DONE\"");
 
-        foreach (string line in lines)
-        {
-            foreach (char key in $"{line}\r") { target.Key(key).Should().BeTrue(); }
-        }
-
-        // The console takes a new character set over some frames, after the program's end.
-        Wait(() => ScreenRows().Contains("DONE") && machine.Video.CharacterRam.SequenceEqual(font), 60, "the font");
-        ScreenRows()[..10].Should().Equal(
+        rows[..10].Should().Equal(
             "QZ",
             "",
             "READ 90",
@@ -226,11 +213,78 @@ public sealed class BusinessBasicModuleTests
             "84/12/23 01:23:00",
             "DONE",
             ")");
+    }
 
-        string[] ScreenRows() => [.. machine.ReadTextScreen().Select(row => row.TrimEnd())];
+    /// <summary>
+    ///  <c>REQUEST.INV</c>, built from its source, makes device requests, and writes and reads an array.
+    /// </summary>
+    [TestMethod]
+    public void BasicPerformsTheRequests()
+    {
+        // The array's second byte is a carriage return, which must not end the read, and the last read is short. $E1
+        // is the built-in drives' type, and the console's request 12 sets and tells a flag, $80 as
+        // BASIC runs.
+        string[] rows = Run(
+            BasicDisk("Request"),
+            _ => true,
+            "10 INVOKE\"REQUEST.INV\":HOME:DIM A%(9),B%(9):FOR I=0 TO 9:A%(I)=I*300+13:NEXT",
+            "20 A$=\"A%\":B$=\"B%\":OPEN#1,\"OUT\":PERFORM FILWRITE(%1,@A$,%20):CLOSE#1",
+            "30 OPEN#1,\"OUT\":PERFORM FILREAD(%1,@B$,%18,@C%):PRINT C%;\" \";B%(0);\" \";B%(8);\" \";B%(9)",
+            "40 PERFORM FILREAD(%1,@B$,%20,@C%):PRINT C%;\" \";B%(0);\" \";B%(1):CLOSE#1",
+            "50 PERFORM DEVINFO(@I$) \".D1\":PRINT LEN(I$);\" \";ASC(MID$(I$,3,1))",
+            "60 PERFORM STATUS(%12,@S$) \".CONSOLE\":PRINT LEN(S$);\" \";ASC(S$)",
+            "70 C$=CHR$(0):PERFORM CONTROL(%12,@C$) \".CONSOLE\"",
+            "80 PERFORM STATUS(%12,@S$) \".CONSOLE\":PRINT ASC(S$)",
+            "90 C$=CHR$(128):PERFORM CONTROL(%12,@C$) \".CONSOLE\"",
+            "100 ON ERR GOTO 120",
+            "110 PERFORM FILREAD(%11,@B$,%2,@C%)",
+            "120 OFF ERR:PRINT\"ERROR \";ERR:PRINT\"DONE\"");
 
-        void Wait(Func<bool> done, int seconds, string what) =>
-            MediaRun.Until(target, done, (ulong)seconds * (ulong)target.ClockHertz, what);
+        rows[..9].Should().Equal("18 13 2413 0", "2 2713 313", "11 225", "255 128", "0", "ERROR 5", "DONE", ")", "");
+    }
+
+    // A SOS disk with Business BASIC 1.23 and modules, all built from the SDK's sources.
+    private static SosVolumeBuilder BasicDisk(params string[] sources)
+    {
+        string sdk = SosBootDiskTests.SdkDirectory;
+        string interpreter = Path.Join(Apple3SdkModules.Directory(sdk), "BusinessBasic", "BusinessBasic.asm");
+        SosInterpreterFile code = SosInterpreterFile.Read(Apple3SdkModules.AssembleBusinessBasic(interpreter).Sections[0].Bytes.ToArray());
+        SosVolumeBuilder disk = Apple3SdkModules.BuildSosBootDisk(sdk, "BASIC", code.LoadAddress, code.Code);
+        foreach (string source in sources)
+        {
+            disk.Add($"{source.ToUpperInvariant()}.INV", CodeFileType, 0, BusinessBasicModule.Build(SourcePath(source)));
+        }
+
+        return disk;
+    }
+
+    // Boots a disk to BASIC's prompt, types a program that ends by printing DONE, runs it, and waits for a condition too.
+    // Returns the screen's rows.
+    private static string[] Run(SosVolumeBuilder disk, Func<Apple3Machine, bool> done, params string[] program)
+    {
+        Apple3Machine machine = Apple3MachineTests.Machine();
+        Apple3DebugTarget target = new(machine);
+        machine.Drives[0].Insert(SectorDiskConverter.Convert(disk.Build(proDosOrder: false), proDosOrder: false).Writable(), "sdk", "DSK");
+        Wait(() => Rows().Any(row => row.StartsWith(')')), 90, "BASIC's prompt");
+        foreach (string line in (string[])[.. program, "RUN"])
+        {
+            foreach (char key in $"{line}\r") { target.Key(key).Should().BeTrue(); }
+        }
+
+        // Stops at an error too, for the screen to tell it.
+        Wait(() => Ended(Rows()), 60, "the program's end");
+        return Rows();
+
+        bool Ended(string[] rows)
+        {
+            int end = Array.FindIndex(rows, row => row == "DONE" || row.StartsWith('?'));
+            return end >= 0 && rows.AsSpan(end + 1).Contains(")") && (rows[end] != "DONE" || done(machine));
+        }
+
+        string[] Rows() => [.. machine.ReadTextScreen().Select(row => row.TrimEnd())];
+
+        void Wait(Func<bool> met, int seconds, string what) =>
+            MediaRun.Until(target, met, (ulong)seconds * (ulong)target.ClockHertz, what);
     }
 
     // The module's code as BASIC has it in memory, with its attribute tables empty.

@@ -11,6 +11,13 @@
 ; BASIC
 ; ---------------------------------------------------------------------------------------------------------------------
 
+;; What kind of value an expression has.
+;; Also: VALTYP (BB13)
+ValueType = $07
+
+;; <ValueType> for a string.
+VALUE_TYPE_STRING = $FF
+
 ;; How a variable is looked up: 0 takes subscripts, and <WHOLE_ARRAY> takes a name alone as an array's.
 ;; Also: SUBFLG (BB13)
 SubscriptMode = $0A
@@ -77,6 +84,10 @@ AssignedVariableXByte = AssignedVariable+X_BYTE_OFFSET
 ;; Also: LOWTRB (BB13)
 SourceStartXByte = SourceStart+X_BYTE_OFFSET
 
+;; <FacMantissa3>'s X-byte, when the two bytes hold a string's address.
+;; Also: FACMOB (BB13)
+FacMantissa3XByte = FacMantissa3+X_BYTE_OFFSET
+
 ;; <StringPointer>'s X-byte.
 ;; Also: STRNG1B (BB13)
 StringPointerXByte = StringPointer+X_BYTE_OFFSET
@@ -89,6 +100,18 @@ TextPointerXByte = TextPointer+X_BYTE_OFFSET
 ;; Also: BANKPNTB (BB13)
 ReferencePointersXByte = ReferencePointers+X_BYTE_OFFSET
 
+;; The control blocks of the files a program opens, <FILE_CONTROL_BLOCK_SIZE> bytes each from file 1's, with SOS's
+;; reference number first in each.
+;; Also: FCB (BB13)
+FileControlBlocks = $1E6B
+
+;; The size of a file's control block.
+;; Also: FCBLEN (BB13)
+FILE_CONTROL_BLOCK_SIZE = 14
+
+;; Evaluates the expression <TextPointer> is at, and passes it.
+ROUTINE_EVALUATE = 0
+
 ;; Finds the variable whose name <TextPointer> is at, making it when it does not exist.
 ROUTINE_FIND_VARIABLE = 1
 
@@ -97,6 +120,12 @@ ROUTINE_FIND_STRING = 13
 
 ;; Ends the statement with error X, an ERROR_ value.
 ROUTINE_REPORT_ERROR = 14
+
+;; Ends the statement with the SOS error in A.
+ROUTINE_REPORT_SOS_ERROR = 15
+
+;; Frees the string <ROUTINE_EVALUATE> made, if it made one.
+ROUTINE_FREE_STRING = 20
 
 ;; Opens the file whose name <TextPointer> is at, a string in quotes, and checks its type: A = <OPEN_READ>, X = the
 ;; type; it leaves the file's reference number in A.
@@ -114,6 +143,10 @@ OPEN_READ = 1
 ;; BASIC's OUT OF DATA error.
 ;; Also: ERROD (BB13)
 ERROR_OUT_OF_DATA = 4
+
+;; BASIC's ILLEGAL QUANTITY error.
+;; Also: ERRFC (BB13)
+ERROR_ILLEGAL_QUANTITY = 5
 
 ;; BASIC's BAD SUBSCRIPT error.
 ;; Also: ERRBS (BB13)
@@ -162,9 +195,17 @@ SOS_DEVICE_INFORMATION = $85
 ;; Also: SVLM (BB13)
 SOS_VOLUME = $C5
 
+;; SOS's NEWLINE call: makes reads from a file stop at a character, or not.
+;; Also: SNWL (BB13)
+SOS_NEWLINE = $C9
+
 ;; SOS's READ call: reads from an open file.
 ;; Also: SRED (BB13)
 SOS_READ = $CA
+
+;; SOS's call that writes to an open file.
+;; Also: SWRT (BB13)
+SOS_WRITE = $CB
 
 ;; SOS's call that closes a file.
 ;; Also: SCLS (BB13)

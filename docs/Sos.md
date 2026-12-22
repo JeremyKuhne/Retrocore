@@ -1,13 +1,13 @@
 # SOS sources
 
-SOS is the Apple III's operating system. The SDK has its sources: the SOS 1.3 kernel, the bootstrap loader that
+SOS is the Apple III's operating system. The SDK has its sources: the kernel, 1.3 and 1.1, the bootstrap loader that
 starts it, and Apple's drivers. Each assembles byte-identically to the files on Apple's disks, so the debugger
 shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources under
 [`Roms/Sos`](../src/Retrocore.Machines.Apple3/Roms/Sos):
 
 | Path | What it builds |
 | --- | --- |
-| `Sos/SosKernel.asm` | SOS 1.3's `SOS.KERNEL`, 22,016 bytes. |
+| `Sos/SosKernel.asm` | SOS 1.3's `SOS.KERNEL`, 22,016 bytes. `VERSION = 110` builds SOS 1.1's of 1 February 1982, the same size. |
 | `Sos/SosBoot.asm` | Block 0 of a SOS disk: Apple's bootstrap loader 1.1, which the boot ROM reads to `$A000`. `SYSTEM_DEMO = 1` builds the System Demo disk's copy, and `ON_THREE = 1` On Three's revision. |
 | `Sos/Drivers/<Name>/<Name>.asm` | One driver, as `SOS.DRIVER` holds it. |
 | `Sos/SosEntries.asm` | Nothing: it names SOS's entry points for drivers, such as `ALLOCSIR` and `SYSERR`, as the SOS Device Driver Writer's Guide documents them. The drivers include it, and a driver of your own can. |
@@ -21,7 +21,7 @@ shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources u
 the address it loads to. `SosOrg.asm` lists both for every module, and `SosKernel.asm` lays the file out. The
 loader, the first module, moves the rest into place when SOS boots:
 
-| Module | Runs at | What it does |
+| Module | Runs at (1.3) | What it does |
 | --- | --- | --- |
 | SOSLDR (`SosLdr*.asm`) | `$1E00` | The loader: moves the kernel, reads `SOS.INTERP` and `SOS.DRIVER`, relocates and starts the drivers, shows the welcome screen and starts the interpreter. |
 | INIT (`Init.asm`) | `$28F8` | Initializes the managers, from space the loader keeps for it. |
@@ -46,6 +46,21 @@ loader's files were missing, and a line about `SOSQUIT` is not in 1.3. Apple's a
 symbols other modules define and for the file manager's storage map, so those operands carry `a:`. Some reserved storage
 in the file holds whatever was in memory when Apple built it; the sources spell those bytes out.
 
+SOS 1.1's kernel of 1 February 1982 is on the System Demo, SOS 1.1 System Utilities and Pascal 1.0 disks. Most of its
+code is 1.3's, at the same addresses. The differences:
+
+- The global page has no `CLRBMASK` and no mask for it. `SET_FILE_INFO` takes the backup bit from the caller's
+  attributes, so a program clears it there. It also accepts bit 4, which 1.3 refuses.
+- `SET_TIME` gets the weekday wrong all through a leap year: the branch that corrects January and February is
+  backward, so the correction goes to the other months.
+- `WRAPADJ` leaves it to its callers to store the pointer it adjusts, and `WRITE` doesn't call it as it copies the
+  caller's bytes.
+- `SELC800` touches `$CFFF` before `$C020`, and `$Cn00` rather than `$CnFF`.
+- OPRMSG runs at `$DE6B` and IPL at `$DFC5`, with an 8-byte patch area before them. The file manager from `FILEIO1` to
+  its end is up to 9 bytes away from 1.3's.
+
+The kernel of 31 January 1982, on Washington Apple Pi's sys-03b disk, differs from it only in its date.
+
 ## Drivers
 
 A driver's source builds its code for address 0, as `SOS.DRIVER` stores it; SOS relocates it when it loads it. The
@@ -53,15 +68,15 @@ drivers on Apple's disks, by version:
 
 | Driver | Folder | Builds |
 | --- | --- | --- |
-| `.CONSOLE` | `Console` | 1.31 (System Utilities), and 1.30 (Business BASIC 1.23) with `RELEASE_130 = 1` |
-| `.RS232` | `Rs232` | 1.30 |
-| `.PRINTER` | `Printer` | The serial printer driver, 1.10 (Business BASIC 1.1 and 1.23, and the System Demo), and 1.30 (Business BASIC 1.3) with `RELEASE_130 = 1` |
+| `.CONSOLE` | `Console` | 1.31 (System Utilities), 1.30 (Business BASIC 1.23) with `VERSION = 130`, and 1.12 (System Demo, SOS 1.1 System Utilities, Business BASIC 1.1 and Pascal 1.0) with `VERSION = 112` |
+| `.RS232` | `Rs232` | 1.30, and 1.01 (System Demo and Business BASIC 1.1) with `VERSION = 101` |
+| `.PRINTER` | `Printer` | The serial printer driver, 1.10 (Business BASIC 1.1 and 1.23, and the System Demo), 1.30 (Business BASIC 1.3) with `VERSION = 130`, and 1.00 (Business BASIC 1.0) with `VERSION = 100` |
 | `.PRINTER` | `Parallel` | The driver for a printer on Apple's Universal Parallel Interface Card, 1.30 (Pascal 1.1; the Business BASIC 1.3 disk calls it `.PARALLEL`) |
 | `.PROFILE` | `Profile` | 1.30 |
-| `.FMTD1` | `Fmtd1` | The Disk III formatter, 1.30 |
-| `.GRAFIX` | `Grafix` | 1.30 |
+| `.FMTD1` | `Fmtd1` | The Disk III formatter, 1.30, 1.10 (SOS 1.1 System Utilities) with `VERSION = 110`, and 1.00 (SOS 1.0 System Utilities) with `VERSION = 100` |
+| `.GRAFIX` | `Grafix` | 1.30, and 1.10 (System Demo, Business BASIC 1.1 and Pascal 1.0) with `VERSION = 110` |
 | `.AUDIO` | `Audio` | Release $1000 |
-| `.SILENTYPE` | `Silentype` | Release $1040 |
+| `.SILENTYPE` | `Silentype` | 1.04, and 1.00 (Business BASIC 1.0) with `VERSION = 100` |
 | `.RAM` | `Ram` | D A DataSystems' RAM disk for Titan's III+IIe card (System Utilities) |
 | `.RAM` | `TitanRam` | Harmony Systems' 280-block RAM disk for Titan's III+IIe card, 1.00 (Titan's startup disk) |
 
@@ -74,6 +89,10 @@ Harmony Systems, is a whole 280-block disk: 24 blocks inside the driver, which h
 SOS loads it, and the rest in the card's 128K. Titan's startup disk carries it in `RAMDISK.DRIVER`, a driver file
 for the System Configuration Program. The System Utilities disk's, by D A DataSystems, is built from it with all
 its blocks on the card. The debugger tells the two apart by their code, as it does the printer drivers.
+
+Each source with more than one release says what the older ones do differently. In 40 columns the console 1.12 can
+hang on a shift of the viewport to the right by two or more columns, but less than its width: it takes the color for
+the column.
 
 The parallel printer driver's listing is of 1.31; the disks have 1.30. Its option to drop a line feed after a carriage
 return compares each byte with a zero-page location instead of with 13, so it can drop the wrong ones, or none; 1.31 fixes that.
@@ -119,11 +138,12 @@ go on with the builder's `Add`. `SosBootDisk.Create` does the same from the four
 ## Debugging
 
 - **The kernel** maps wherever memory holds its bytes: the loader and INIT while they run, and the rest in the
-  system bank once the loader has moved it. A breakpoint in `ScMgr.asm` stops at every SOS call.
+  system bank once the loader has moved it. A breakpoint in `ScMgr.asm` stops at every SOS call. Names and positions are
+  1.1's while SOS 1.1 of early 1982 is in memory, and 1.3's otherwise.
 - **The bootstrap loader** maps at `$A000` while it runs.
 - **Drivers** map as SOS loads them. The debugger reads the device manager's table, assembles each driver's source
   for the address and bank SOS put it in, and maps it there. A breakpoint set in a driver's source before SOS boots
-  binds once the driver is loaded.
+  binds once the driver is loaded. A driver none of the SDK's builds matches shows no source.
 - `sos` function breakpoints and log messages trace SOS calls ([Breakpoints.md](Breakpoints.md#sos-call-breakpoints)).
 
 ## Testing

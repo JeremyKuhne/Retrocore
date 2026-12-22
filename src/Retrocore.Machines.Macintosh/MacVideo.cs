@@ -169,6 +169,11 @@ public sealed class MacVideo : IVideoSource
     public ushort SoundWord { get; private set; }
 
     /// <summary>
+    ///  Gets the drives' speed that the sound words' low bytes make.
+    /// </summary>
+    internal MacDiskSpeed DiskSpeed { get; } = new();
+
+    /// <summary>
     ///  Gets whether vertical sync is high, the VIA's CA1.
     /// </summary>
     public bool VerticalSync
@@ -199,6 +204,7 @@ public sealed class MacVideo : IVideoSource
                 _line = _line == LinesPerFrame - 1 ? 0 : _line + 1;
                 int address = SoundAddress + (_line * 2);
                 SoundWord = (ushort)((_ram[address] << 8) | _ram[address + 1]);
+                DiskSpeed.AddLine(_ram[address + 1]);
                 _nextEvent += FirstWord;
                 continue;
             }

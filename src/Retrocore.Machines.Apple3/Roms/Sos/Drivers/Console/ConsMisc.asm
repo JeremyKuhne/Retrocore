@@ -38,15 +38,18 @@ CNSLOPEN:
     lda #<XNORESRC
     jsr SYSERR
 
-;; The close request: waits for a download in progress to finish, masks the keyboard interrupt and releases it.
+;; The close request: waits for a download in progress to finish (1.12 doesn't), masks the keyboard interrupt and
+;; releases it.
 ;; Errors: XNOTOPEN (through <SYSERR>)
 CNSLCLOS:
     asl a:OPENFLG
     bcs @L010
     jmp CNOTOPEN
 @L010:
+    .if VERSION >= 130
     bit a:DNLDFLG
     bmi @L010
+    .endif
     lda #<KYBDDSBL
     sta E_IER
     bit KYBDSTRB

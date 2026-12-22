@@ -25,9 +25,16 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media ls <image> [directory]` | A directory's files; `*` marks a locked one |
 | `media get <image> <name> [output]` | Copies a file to a folder, the current one by default, or to a new file's path |
 | `media get <image> --all <folder>` | Copies every file, with directories as folders |
+| `media view <image> <name>` | Shows a file: text, a BASIC program's listing, or bytes in hex |
+| `media find <text> <image or folder>...` | Finds files by name, in images and in folders of them |
 
-`info` and `ls` take `--json`. `ls` and `get` take `--volume <number>`, one of `info`'s numbers, for an image with
-several volumes; the first is the default. `get` replaces a file only with `--overwrite`.
+`info`, `ls` and `find` take `--json`. `ls`, `get` and `view` take `--volume <number>`, one of `info`'s numbers, for an
+image with several volumes; the first is the default. `get` replaces a file only with `--overwrite`.
+
+`view` chooses the form from the file's type and contents; `--text` and `--hex` say which instead. Text shows a byte
+that is no character as `\x` and its code. `find` looks for the text anywhere in a name, or matches the whole name when
+the text has `*` or `?`, and ignores case. With `--contents` it also looks in the files, as text and as listings, and
+shows the line. It exits with 1 when it finds nothing.
 
 ## What reads
 
@@ -79,5 +86,6 @@ A character that a local file system refuses becomes `%` and its code in hex: `A
 ## The library
 
 The commands are over `Retrocore.Media.Volumes`. `MediaRecognizer.Read` gives the ways an image reads, each with its
-`IMediaVolume`s, which list and read files and make the copies. The window that will use them is planned in
-[the media manager](backlog/MediaManager.md).
+`IMediaVolume`s, which list and read files and make the copies. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
+copies files and directories to a folder and settles names already taken; `FilePreview`, the forms `view` shows; and
+`MediaSearch`. The window that will use them is planned in [the media manager](backlog/MediaManager.md).

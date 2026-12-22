@@ -113,7 +113,7 @@ public class MediaCommandTests
 
         Directory.GetFiles(folder, "CHILD#040000", SearchOption.AllDirectories).Should().HaveCount(2);
         File.ReadAllText(Path.Join(folder, "OLD#062000")).Should().Be("OLD");
-        File.ReadAllText(Path.Join(folder, "OLD#062000 (2)")).Should().Be("NEW");
+        File.ReadAllText(Path.Join(folder, "OLD (2)#062000")).Should().Be("NEW");
 
         // A catalog that breaks off may have lost files.
         image = MediaVolumeTests.Dos();
@@ -132,6 +132,46 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  <c>view</c> shows a file as its type says, or as asked.
+    /// </summary>
+    [TestMethod]
+    public void ShowsAFile()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        Run(0, "view", disk, "MAZE").Should().StartWith("2000  ").And.Contain("\n2120  20 21 ");
+        string notes = Run(0, "view", disk, "notes");
+        notes.Should().EndWith("\n").And.NotStartWith("0000  ");
+        Run(0, "view", disk, "NOTES", "--hex").Should().StartWith("0000  ");
+        Run(0, "view", disk, "NOTES", "--text").Should().Be(notes);
+        Run(1, "view", disk, "NONE").Should().Contain("no file 'NONE'");
+        Run(0, "view", Write("dir.po", MediaExplorerFixtures.ProDos(280)), "dir/child").Should().NotBeEmpty();
+        Run(0, "view", Write("ldos.dmk", MediaExplorerFixtures.Trs("DMK").Image), "OLD/CMD").Should().Be("OLD\n");
+    }
+
+    /// <summary>
+    ///  <c>find</c> lists the files, on an image and the images in a folder, whose names or contents have the text.
+    /// </summary>
+    [TestMethod]
+    public void FindsFiles()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        string folder = Path.GetDirectoryName(disk) ?? "";
+        string ldos = Write("ldos.dmk", MediaExplorerFixtures.Trs("DMK").Image);
+        Write("notes.txt", "MAZE"u8.ToArray());
+        Run(0, "find", "maz", disk).Should().Be($"{disk}: MAZE\n");
+        Run(0, "find", "*e*", folder).Should().Be($"{disk}: MAZE\n{disk}: NOTES\n");
+        Run(1, "find", "zebra", folder).Should().BeEmpty();
+        Run(0, "find", "old", folder).Should().Be($"{ldos}: OLD/CMD\n");
+        string[] held = Run(0, "find", "OLD", ldos, "--contents", "--json").Split('\n');
+        ((string?)JsonNode.Parse(held[0])?[0]?["path"]).Should().Be("OLD/CMD");
+        Run(1, "find", "maze", Path.Join(folder, "none.dsk")).Should().Contain("is not there");
+
+        // By contents: the file's name does not have the text, and its first line that does is shown.
+        Run(1, "find", "hell", disk).Should().BeEmpty();
+        Run(0, "find", "hell", disk, "--contents").Should().Be($"{disk}: NOTES  HELLO\n");
+    }
+
+    /// <summary>
     ///  Arguments it does not take show the usage.
     /// </summary>
     /// <param name="args">The arguments.</param>
@@ -142,6 +182,11 @@ public class MediaCommandTests
     [DataRow("ls", "a", "--volume")]
     [DataRow("get", "a")]
     [DataRow("ls", "a", "--other")]
+    [DataRow("ls", "a", "--hex")]
+    [DataRow("view", "a", "b", "--hex", "--text")]
+    [DataRow("view", "a", "b", "--contents")]
+    [DataRow("find", "a")]
+    [DataRow("find", "", "b")]
     public void ShowsUsage(params string[] args) => Run(2, args).Should().StartWith("Usage: retrocore media");
 
     private static string Run(int code, params string[] args)

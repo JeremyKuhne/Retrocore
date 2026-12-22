@@ -1,4 +1,4 @@
-; SOS 1.3 kernel, block file manager: the CREATE call, writing directory entries back to disk, and the test for a
+; SOS kernel, block file manager: the CREATE call, writing directory entries back to disk, and the test for a
 ; SOS directory.
 
 ; ---------------------------------------------------------------------------------------------------------------------

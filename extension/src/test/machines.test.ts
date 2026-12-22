@@ -219,7 +219,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(atari?.basicDialects, ["atari"]);
         assert.deepEqual(atari?.executableFormats, ["xex"]);
         assert.deepEqual(atari?.cartridgeFormats, ["rom", "car"]);
-        assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "sound"]);
+        assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "controllerType", "sound"]);
     }
     const lisa = machineById("lisa");
     assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"], ["profileSize", "none"]], "as the launch defaults them");

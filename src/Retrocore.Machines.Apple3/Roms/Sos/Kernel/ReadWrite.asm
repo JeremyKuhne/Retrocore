@@ -79,7 +79,12 @@ READ3:
     sta RWREQH
     lda C_OUTBUF
     sta USRBUF
+    .if VERSION >= 130
     ldx #C_OUTBUF
+    .else
+    lda C_OUTBUF+1
+    ldy SISTER+C_OUTBUF+1
+    .endif
     jsr WRAPADJ
     sta USRBUF+1
     sty SISUSRBF
@@ -526,8 +531,10 @@ DBLOKALC:
     and #$FF-DATALC-IDXALC-TOPALC
     sta (FCBPTR),y
 TREWRT1:
+    .if VERSION >= 130
     ldx #USRBUF
     jsr WRAPADJ
+    .endif
     jsr PREPRW
     jsr WRTPART
     bvc TWRITEGO                    ; the buffer is full: the next block
@@ -801,7 +808,11 @@ WPROT1:
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 ;; See: <TWRPROT1>, <RDPOSN>, <FLUSH>
 DSWGLOB:
+    .if VERSION >= 130
     .res 1, $85
+    .else
+    .res 1, $A0
+    .endif
 
 ;; The status byte <TWRPROT1> asks the device for.
 ;;
@@ -813,11 +824,15 @@ TWRCODE:
 ;; the same memory, so that a block transfer from it does not run off the end of its bank pair.
 ;;
 ;; Pointers without bit 7 of their X-byte set, and those with X-byte $8F, are left as they are.
-;; In: X = the pointer's address in page zero, its X-byte at SISTER+1,X
+;;
+;; In SOS 1.1 the caller loads the pointer and stores it.
+;; In: X = the pointer's address in page zero, its X-byte at SISTER+1,X (SOS 1.3)
+;; In: A = the pointer's high byte, Y = its X-byte (SOS 1.1)
 ;; Out: A = the pointer's high byte, Y = its X-byte
 ;; Keeps: X
 ;; See: <FILEIO1>, <READ>, <WRITE>
 WRAPADJ:
+    .if VERSION >= 130
     lda 1,x
     ldy SISTER+1,x
     bpl WRAPDNE                     ; not an extended pointer
@@ -829,6 +844,16 @@ WRAPADJ:
     sta 1,x
     inc SISTER+1,x
     iny
+    .else
+    cmp #$82
+    bcc WRAPDNE
+    cpy #$80
+    bcc WRAPDNE                     ; not an extended pointer
+    cpy #$8F
+    bcs WRAPDNE
+    iny
+    and #$7F
+    .endif
 WRAPDNE:
     rts
     .include "CloseEof.asm"

@@ -21,29 +21,34 @@ public sealed class SosDriverModulesTests
     private const ushort ProgramStart = 0x9000;
 
     /// <summary>
-    ///  The device .PRINTER is the serial driver, of either release, or the parallel one, by the code in memory.
+    ///  The driver SOS loaded is mapped as the release in memory, and the device .PRINTER as the serial driver or the
+    ///  parallel one, by the code there.
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
-    /// <param name="define">The symbol that chooses its build, or empty.</param>
+    /// <param name="version">The release to build, or 0 for the source's default.</param>
     /// <param name="handler">Its interrupt handler, a name only its source has.</param>
     /// <param name="hasFlag">Whether it has the serial driver 1.30's XMIT flag.</param>
     /// <param name="name">The name the disk gives the device, or empty for the source's.</param>
     [TestMethod]
-    [DataRow("Printer", "", "ACIAMIH", false, "")]
-    [DataRow("Printer", "RELEASE_130", "ACIAMIH", true, "")]
-    [DataRow("Parallel", "", "LP_INTR", false, "")]
-    [DataRow("Parallel", "", "LP_INTR", false, ".PARALLEL")]
-    public void PrinterIsTheDriverInMemory(string folder, string define, string handler, bool hasFlag, string name)
+    [DataRow("Printer", 0, "ACIAMIH", false, "")]
+    [DataRow("Printer", 130, "ACIAMIH", true, "")]
+    [DataRow("Printer", 100, "ACIAMIH", false, "")]
+    [DataRow("Parallel", 0, "LP_INTR", false, "")]
+    [DataRow("Parallel", 0, "LP_INTR", false, ".PARALLEL")]
+    [DataRow("Rs232", 0, "RS_IN", false, "")]
+    [DataRow("Rs232", 101, "RS_IN", false, "")]
+    [DataRow("Silentype", 100, "MECHBYTE", false, "")]
+    public void DriverIsTheOneInMemory(string folder, int version, string handler, bool hasFlag, string name)
     {
         string sdk = SosBootDiskTests.SdkDirectory;
         SosDriver console = Apple3SdkModules.BuildSosDriver(sdk, "Console");
-        SosDriver printer = Apple3SdkModules.BuildSosDriver(sdk, folder, define);
-        if (name.Length != 0) { printer = Renamed(printer, name); }
+        SosDriver driver = Apple3SdkModules.BuildSosDriver(sdk, folder, version);
+        if (name.Length != 0) { driver = Renamed(driver, name); }
         SosVolumeBuilder disk = SosBootDisk.Create(
             "DRIVERS",
             Apple3SdkModules.BuildSosBoot(sdk),
             Apple3SdkModules.BuildSosKernel(sdk),
-            SosDriverFile.Write(Apple3SdkModules.BuildSosDriverHeader(sdk, drives: 1), [console, printer]),
+            SosDriverFile.Write(Apple3SdkModules.BuildSosDriverHeader(sdk, drives: 1), [console, driver]),
             SosInterpreterFile.Write(ProgramStart, [0x4C, (byte)(ProgramStart & 0xFF), ProgramStart >> 8]));
 
         Apple3Machine machine = Apple3MachineTests.Machine();
@@ -55,11 +60,16 @@ public sealed class SosDriverModulesTests
         target.AddLoadedModules(debug).Should().BeTrue();
 
         IDebugModule module = debug.Modules.Single(module => module.TryResolve(handler, out _));
-        AssemblyResult source = SosDriverSourceTests.Assemble(folder, define, 0);
+        AssemblyResult source = SosDriverSourceTests.Assemble(folder, version, 0);
         module.TryResolve(handler, out long address).Should().BeTrue();
-        module.TryResolve("IDBLK", out long start).Should().BeTrue();
+        module.TryResolve(folder == "Silentype" ? "SILENTYPE_DIB" : "IDBLK", out long start).Should().BeTrue();
         (address - start).Should().Be(source.SymbolDefinitions.Single(symbol => symbol.Name == handler).Value);
         debug.Modules.Any(module => module.TryResolve("XMIT", out _)).Should().Be(hasFlag);
+        if (version != 0)
+        {
+            module.TryResolve("VERSION", out long mapped).Should().BeTrue();
+            mapped.Should().Be(version);
+        }
     }
 
     // A driver whose device has another name, as the System Configuration Program writes it: a length and 15 characters,

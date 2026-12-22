@@ -51,7 +51,11 @@ DCLOSE = $7                         ;; the request that closes a device
 ;;
 ;; The initial contents are whatever was in memory when Apple built SOS.KERNEL; CFNEWLINE sets them.
 CTRL_LIST:
+    .if VERSION >= 130
     .byte $A0, $C6
+    .else
+    .byte $A0, $C3
+    .endif
 
 ;; The control code that sets a character device's newline mode.
 NEWLINECC = 2
@@ -80,14 +84,23 @@ CFCB_MAX = 17
 
 ;; Each entry's device number; bit 7 is set for a free entry.
 CFCB_DEV:
+    .if VERSION >= 130
     .byte $A0, $A0, $86, $A0, $A0, $A1, $A0, $A0, $84, $A0, $9D, $B1, $A0, $94, $A0, $A0
     .byte $F0
+    .else
+    .byte $A0, $A0, $D3, $A0, $A0, $94, $A0, $A0, $84, $A0, $A0, $80, $A0, $BA, $9F, $A0
+    .byte $95
+    .endif
     .assert * - CFCB_DEV == CFCB_MAX
 
 ;; Each entry's file level: the system file level when the file was opened.
 ;; See: <LEVEL>
 CFCB_LVL:
+    .if VERSION >= 130
     .byte $A0, $E5, $A0, $A7, $A0, $A0, $A2, $A0, $A0, $84, $A0, $A0, $96, $A0, $A0, $8E
+    .else
+    .byte $C4, $A0, $D2, $C2, $A0, $D2, $A0, $A0, $C5, $A0, $A0, $8A, $A0, $A0, $85, $A0
+    .endif
     .byte $A0
     .assert * - CFCB_LVL == CFCB_MAX
 

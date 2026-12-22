@@ -1,0 +1,307 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Basic;
+using Retrocore.Media;
+using Touki.Text;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  A file of a disk image as something to read: a BASIC program's listing, text, or its bytes in hex.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The file's type decides where its file system gives one: a program lists in its BASIC's words, and a file the
+///   system calls text is text. A file that does not say, as on a CP/M, TRS-80 or Acorn disk, is a program when it has
+///   its BASIC's form, text when nearly all of it is characters and line ends, and bytes otherwise. The programs of the
+///   Model 4's BASIC, on TRSDOS 6 and LS-DOS disks, show as bytes.
+///  </para>
+///  <para>
+///   Text has the machine's line ends made line feeds, and shows a byte that is no character as <c>\x</c> and its code
+///   in hex. It ends at a CP/M file's first end mark, <c>$1A</c>. An Apple's text may have its top bits set, which are left
+///   out. A Commodore's has the case the lower case character set shows once it has a letter from that set's capitals,
+///   and is in capitals otherwise.
+///  </para>
+/// </remarks>
+/// <param name="Kind">What the file shows as.</param>
+/// <param name="Text">The listing, text or hex, its lines ending in line feeds.</param>
+/// <param name="Dialect">The BASIC a listing is in, or null.</param>
+public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dialect = null)
+{
+    private const byte EndOfText = 0x1A;
+
+    /// <summary>
+    ///  Shows a file.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents, as its volume reads them.</param>
+    /// <returns>The preview.</returns>
+    public static FilePreview Of(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(file);
+        if (Listing(fileSystem, file, contents) is { } listing) { return listing; }
+        if (IsText(fileSystem, file) is { } declared)
+        {
+            return declared
+                ? new(FilePreviewKind.Text, AsText(fileSystem, file, contents))
+                : Bytes(fileSystem, file, contents);
+        }
+
+        return LooksLikeText(fileSystem, contents)
+            ? new(FilePreviewKind.Text, AsText(fileSystem, file, contents))
+            : Bytes(fileSystem, file, contents);
+    }
+
+    /// <summary>
+    ///  Shows a file as text, whatever its type.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents.</param>
+    /// <returns>The text.</returns>
+    public static string AsText(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(file);
+
+        // Pascal's pages, made one run of lines.
+        if (IsPascalText(fileSystem, file))
+        {
+            contents = System.Text.Encoding.Latin1.GetBytes(PascalTextFile.Read(contents));
+        }
+
+
+        bool commodore = IsCommodore(fileSystem);
+        bool apple = IsApple(fileSystem);
+        bool cased = false;
+        int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
+        if (end >= 0) { contents = contents[..end]; }
+        foreach (byte value in contents) { cased |= value is >= 0xC1 and <= 0xDA; }
+        using ValueStringBuilder text = new(stackalloc char[256]);
+        for (int index = 0; index < contents.Length; index++)
+        {
+            byte value = contents[index];
+            if (apple) { value &= 0x7F; }
+            if (value is (byte)'\r' or (byte)'\n')
+            {
+                // A line ends in a carriage return, a line feed, or both in either order.
+                byte other = value == '\r' ? (byte)'\n' : (byte)'\r';
+                int next = index + 1 < contents.Length ? contents[index + 1] & (apple ? 0x7F : 0xFF) : -1;
+                if (next == other) { index++; }
+                text.Append('\n');
+                continue;
+            }
+
+            char? character = commodore ? Petscii(value, cased) : value is >= 0x20 and < 0x7F or (byte)'\t' ? (char)value : null;
+            if (character is { } shown)
+            {
+                text.Append(shown);
+            }
+            else
+            {
+                text.Append($"\\x{value:X2}");
+            }
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>
+    ///  Shows a file's bytes, 16 to a line, with their addresses or, for a file without one, their offsets.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="contents">Its contents.</param>
+    /// <returns>The preview.</returns>
+    public static FilePreview Bytes(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(file);
+
+        // A Commodore program's contents start with its address, so its bytes load two places before their offsets.
+        // The auxiliary type is an address for a ProDOS or SOS binary file, AppleSoft program or system program.
+        bool loads = fileSystem switch
+        {
+            "ProDOS" or "SOS" => file.TypeCode is 0x06 or 0xFC or 0xFF,
+            _ => file.Address is not null
+        };
+
+        long first = loads ? (file.Address ?? 0) - (IsPrg(file) ? 2 : 0) : 0;
+        int digits = first < 0 || first + contents.Length <= 0x10000 ? 4 : 8;
+        using ValueStringBuilder text = new(stackalloc char[256]);
+        for (int offset = 0; offset < contents.Length; offset += 16)
+        {
+            ReadOnlySpan<byte> line = contents[offset..Math.Min(offset + 16, contents.Length)];
+            long address = (first + offset) & (digits == 4 ? 0xFFFF : 0xFFFFFFFF);
+            text.Append(address.ToString($"X{digits}", System.Globalization.CultureInfo.InvariantCulture));
+            text.Append(' ');
+            for (int index = 0; index < 16; index++)
+            {
+                text.Append(index < line.Length ? $" {line[index]:X2}" : "   ");
+            }
+
+            text.Append("  ");
+            foreach (byte value in line)
+            {
+                int character = value & 0x7F;
+                text.Append(character is >= 0x20 and < 0x7F ? (char)character : '.');
+            }
+
+            text.Append('\n');
+        }
+
+        return new(FilePreviewKind.Bytes, text.ToString());
+    }
+
+    private static bool IsCommodore(string fileSystem) => fileSystem.StartsWith("Commodore", StringComparison.Ordinal);
+
+    private static bool IsCpm(string fileSystem) => fileSystem.StartsWith("CP/M", StringComparison.Ordinal);
+
+    private static bool IsApple(string fileSystem) => fileSystem is "DOS 3.2" or "DOS 3.3" or "ProDOS" or "SOS";
+
+    private static bool IsPrg(MediaFile file) => file.Type == "PRG";
+
+    // ProDOS and SOS share their types' codes, whose names differ, and either can have the other's files.
+    private static bool IsPascalText(string fileSystem, MediaFile file) =>
+        (fileSystem, file.TypeCode) is ("ProDOS" or "SOS", 0x03)
+            || (fileSystem, file.Type) is ("Apple Pascal", nameof(PascalFileKind.Text));
+
+    // Whether the file system says that a file is text, or null when it says nothing.
+    private static bool? IsText(string fileSystem, MediaFile file) => fileSystem switch
+    {
+        "DOS 3.2" or "DOS 3.3" => file.Type == "T",
+        "ProDOS" or "SOS" => file.TypeCode == 0x04 || IsPascalText(fileSystem, file),
+        "Apple Pascal" => IsPascalText(fileSystem, file),
+        "RS-DOS" when file.Type.EndsWith("ASCII", StringComparison.Ordinal) => true,
+        _ when IsCommodore(fileSystem) && IsPrg(file) => false,
+        _ => null
+    };
+
+    // Whether the bytes are characters and line ends, with no zero among them and no more than one in 50 anything else, as
+    // a printer's codes are. A CP/M text file ends at its mark, which is within its last block: a file with one before
+    // that is a program, or has more to show than its text.
+    private static bool LooksLikeText(string fileSystem, ReadOnlySpan<byte> contents)
+    {
+        bool commodore = IsCommodore(fileSystem);
+        int end = IsCpm(fileSystem) ? contents.IndexOf(EndOfText) : -1;
+        if (end >= 0)
+        {
+            if (end < contents.Length - 1024) { return false; }
+            contents = contents[..end];
+        }
+
+        int others = 0;
+        foreach (byte value in contents)
+        {
+            if (value == 0) { return false; }
+            bool character = commodore ? Petscii(value, cased: true) is not null : value is >= 0x20 and < 0x7F;
+            if (!character && value is not ((byte)'\r' or (byte)'\n' or (byte)'\t' or (byte)'\f')) { others++; }
+        }
+
+        return contents.Length != 0 && others <= contents.Length / 50;
+    }
+
+    // PETSCII's letters, digits and marks. In the lower case character set $41 is a and $C1 is A; in the other, $41 is A.
+    private static char? Petscii(byte value, bool cased) => value switch
+    {
+        >= 0x41 and <= 0x5A => (char)(cased ? value + 0x20 : value),
+        >= 0xC1 and <= 0xDA => (char)(value - 0x80),
+        0x5C => '£',
+        0x5E => '↑',
+        0x5F => '←',
+        >= 0x20 and < 0x5E => (char)value,
+        _ => null
+    };
+
+    private static FilePreview? Listing(string fileSystem, MediaFile file, ReadOnlySpan<byte> contents)
+    {
+        // The BASIC a file may be in, and where its program starts.
+        (BasicDialect? dialect, int start) = fileSystem switch
+        {
+            // A damaged file has its length before its program, or only some of it.
+            "DOS 3.2" or "DOS 3.3" when file.Problem is not null => ((BasicDialect?)null, 0),
+            "DOS 3.2" or "DOS 3.3" when file.Type == "A" => (BasicDialect.AppleSoft, 0),
+            "DOS 3.2" or "DOS 3.3" when file.Type == "I" => (BasicDialect.Integer, 0),
+            "ProDOS" or "SOS" => (file.TypeCode switch
+            {
+                0x09 => BasicDialect.BusinessBasic,
+                0xFA => BasicDialect.Integer,
+                0xFC => BasicDialect.AppleSoft,
+                _ => null
+            }, 0),
+
+            // Disk BASIC's file starts with $FF and the program's length.
+            "RS-DOS" when file.Type == "BASIC" && contents is [0xFF, _, _, ..] => (BasicDialect.ColorBasic, 3),
+            "Acorn DFS" when contents is [0x0D, .., 0x0D, 0xFF] => (BasicDialect.BbcBasic, 0),
+            "Portable Disk Drive" when file.Name.EndsWith(".BA", StringComparison.OrdinalIgnoreCase) => (BasicDialect.Model100, 0),
+
+            // Microsoft's Disk BASICs start a file with $FF, and Commodore's with its address.
+            _ when IsLevel2(fileSystem) && contents is [0xFF, ..] => (BasicDialect.Level2, 1),
+            _ when IsCpm(fileSystem) && file.Type == "BAS" && contents is [0xFF, ..] => (BasicDialect.Mbasic, 1),
+            _ when IsCommodore(fileSystem) && IsPrg(file) => (file.Address switch
+            {
+                0x0401 => BasicDialect.PetBasic4,
+                0x0801 => BasicDialect.C64Basic,
+                0x1001 or 0x1201 => BasicDialect.Vic20Basic,
+                0x1C01 => BasicDialect.Basic7,
+                _ => null
+            }, 2),
+            _ => ((BasicDialect?)null, 0)
+        };
+
+        if (dialect is null || contents.Length <= start) { return null; }
+
+        // A Model 100 saves a program without the zero link that ends it in memory.
+        if (fileSystem == "Portable Disk Drive") { contents = (byte[])[.. contents, 0, 0]; }
+        try
+        {
+            BasicProgram program = BasicProgram.FromImage(dialect, contents[start..]);
+            bool prg = IsCommodore(fileSystem);
+            if ((prg || IsLevel2(fileSystem)) && !IsLinked(program, contents[start..], prg ? file.Address : null))
+            {
+                return null;
+            }
+
+            return program.Lines.Count == 0 ? null : new(FilePreviewKind.Listing, program.ToText(), dialect.DisplayName);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or FormatException or IndexOutOfRangeException)
+        {
+            return null;
+        }
+    }
+
+    // LDOS 5 and the other systems of the Models I and III, whose Disk BASIC has Level II's tokens for its programs.
+    private static bool IsLevel2(string fileSystem) => fileSystem == "TRS-80 DOS" || fileSystem.StartsWith("LDOS", StringComparison.Ordinal);
+
+    // Whether the lines' links are the next lines' addresses, from one start, and their numbers rise. Machine code that
+    // loads where a BASIC's programs do, or that starts with the byte they start with, breaks off or fails this.
+    private static bool IsLinked(BasicProgram program, ReadOnlySpan<byte> image, long? start)
+    {
+        // No Model I or III program is below the end of the ROM's own memory, at $4000.
+        const int LowestTrs80 = 0x4000;
+        if (start is null && program.Lines.Count != 0)
+        {
+            start = (image[0] | (image[1] << 8)) - (4 + program.Lines[0].Tokens.Length + 1);
+            if (start < LowestTrs80) { return false; }
+        }
+
+        int offset = 0;
+        int previous = -1;
+        foreach (BasicLine line in program.Lines)
+        {
+            int link = image[offset] | (image[offset + 1] << 8);
+            offset += 4 + line.Tokens.Length + 1;
+
+            // The last line's can point at the line's own zero: that and the zero link after it read as one too.
+            bool ends = line.Equals(program.Lines[^1]) && link == start + offset - 1;
+            if ((link != start + offset && !ends) || line.Number <= previous) { return false; }
+            previous = line.Number;
+        }
+
+        return true;
+    }
+}

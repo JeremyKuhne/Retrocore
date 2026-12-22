@@ -36,6 +36,10 @@ internal sealed partial class AtariDebugTarget
     ///   Atari BASIC is in the left slot unless <c>basicCartridge</c> is <c>none</c> or <c>cartridge</c> names another.
     ///   An <c>executable</c> (an <c>.xex</c>) goes in drive 1 on a disk that boots it, as does a disk image.
     ///  </para>
+    ///  <para>
+    ///   <c>controllerType</c> is what is in the controller ports: joysticks unless it says paddles or a light pen. Game
+    ///   controllers drive them unless <c>controllers</c> is false.
+    ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
     /// <returns>The target, at power-on.</returns>
@@ -93,6 +97,8 @@ internal sealed partial class AtariDebugTarget
             "sio" => AtariDiskDriveKind.CommandLevel,
             _ => throw new ArgumentException("diskDrive must be atari810 or sio.")
         };
+
+        AtariControllerType controllers = AtariControllerInput.ParseType(args);
 
         JsonNode?[] disks = args["disks"] is JsonArray given ? [.. given] : [];
         string? executable = args.String("executable");
@@ -185,6 +191,8 @@ internal sealed partial class AtariDebugTarget
             }
         }
 
+        // After every step that can refuse the launch, as nothing disposes a target whose launch throws.
+        target._input.Start(controllers, args.Bool("controllers") ?? true);
         return target;
     }
 

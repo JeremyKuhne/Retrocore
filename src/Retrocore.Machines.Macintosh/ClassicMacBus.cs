@@ -82,6 +82,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const byte VolumeMask = 0x07;
     private const byte AlternateSoundOff = 0x08;
     private const byte OverlayOn = 0x10;
+    private const byte DriveSelect = 0x20;
     private const byte AlternateScreenOff = 0x40;
 
     // The VIA's port B.
@@ -128,9 +129,14 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Video = new MacVideo(_ram);
         Via = new Via6522(_viaClock);
         Keyboard = new MacKeyboard(Via);
+        Drives = new MacDrives(Iwm, () => _clock);
+        const string Serial = "RS-422 serial port";
+        ModemPort = new(Scc, channelB: false, "serialA", "Modem port", Serial, ModemInputsChanged);
+        PrinterPort = new(Scc, channelB: true, "serialB", "Printer port", Serial, ModemInputsChanged);
+        Scc.Transmitted = Transmit;
         Via.CB1 = true;
         Via.CB2 = true;
-        MouseChanged();
+        ModemInputsChanged();
         Reset();
     }
 
@@ -160,9 +166,24 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public Scc8530 Scc { get; } = new(MacintoshMachine.ClocksPerSecond, SccClock, SccClock, SccClock);
 
     /// <summary>
-    ///  Gets the disk controller, with no drives yet.
+    ///  Gets the modem port, on the serial controller's channel A.
+    /// </summary>
+    public SccSerialPort ModemPort { get; }
+
+    /// <summary>
+    ///  Gets the printer port, on the serial controller's channel B.
+    /// </summary>
+    public SccSerialPort PrinterPort { get; }
+
+    /// <summary>
+    ///  Gets the disk controller.
     /// </summary>
     public Iwm Iwm { get; } = new();
+
+    /// <summary>
+    ///  Gets the disk drives.
+    /// </summary>
+    public MacDrives Drives { get; }
 
     /// <summary>
     ///  Gets the real-time clock and its 20 bytes of parameter memory.
@@ -289,11 +310,14 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
             _secondEnds = !_secondEnds;
         }
 
+        int elapsed = (int)Math.Min(clock - Scc.Now, int.MaxValue);
         Scc.RunTo(clock);
+        ModemPort.Sender.Advance(elapsed);
+        PrinterPort.Sender.Advance(elapsed);
         if (clock >= Mouse.NextEvent)
         {
             Mouse.Advance(clock);
-            MouseChanged();
+            ModemInputsChanged();
         }
 
         _clock = clock;
@@ -332,11 +356,13 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 response = BusResponse.AcknowledgedAfter(SccWait);
                 break;
             case MacMemoryArea.Iwm:
+                Drives.SetSpeed(Video.DiskSpeed.Speed);
                 value = (ushort)(0xFF00 | Iwm.Read(Register(address), _clock));
                 response = BusResponse.AcknowledgedAfter(SlotWait);
                 break;
             case MacMemoryArea.Via:
                 RunViaTo(_clock + (ulong)PeripheralClocks - ClocksPerViaCycle);
+                Via.PortAInput = PortA;
                 Via.PortBInput = PortB;
                 value = (ushort)((Via.Read((byte)Register(address)) << 8) | LowByte(address));
                 response = PeripheralResponse;
@@ -378,10 +404,12 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 if ((access.Strobes & M68000DataStrobes.Lower) != 0) { WriteScc(address, high); }
                 return BusResponse.AcknowledgedAfter(SccWait);
             case MacMemoryArea.Iwm:
+                Drives.SetSpeed(Video.DiskSpeed.Speed);
                 Iwm.Write(Register(address), low, _clock);
                 return BusResponse.AcknowledgedAfter(SlotWait);
             case MacMemoryArea.Via:
                 RunViaTo(_clock + (ulong)PeripheralClocks - ClocksPerViaCycle);
+                Via.PortAInput = PortA;
                 Via.PortBInput = PortB;
                 Via.Write((byte)Register(address), high);
                 OutputsChanged();
@@ -430,7 +458,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         {
             MacMemoryArea.Ram => _ram[RamIndex(address) | (isOdd ? 1 : 0)],
             MacMemoryArea.Rom => _rom[RomIndex(address) | (isOdd ? 1 : 0)],
-            MacMemoryArea.Via when !isOdd => Via.Peek((byte)Register(address), Via.PortAInput, PortB),
+            MacMemoryArea.Via when !isOdd => Via.Peek((byte)Register(address), PortA, PortB),
             MacMemoryArea.Via or MacMemoryArea.Phase when isOdd => LowByte(address),
             _ => 0xFF
         };
@@ -502,12 +530,27 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
     }
 
-    // Takes the mouse's interrupt lines to the serial controller's DCD pins, which are asserted low.
-    private void MouseChanged()
+    // Sends a character the serial controller has transmitted from its port, if the controller's RTS has the port's
+    // line driver on ("The Macintosh Hardware", the SCC).
+    private void Transmit(bool channelB, byte value)
     {
-        Scc.SetModemInputs(channelB: false, carrierDetect: !Mouse.X1, clearToSend: false);
-        Scc.SetModemInputs(channelB: true, carrierDetect: !Mouse.Y1, clearToSend: false);
+        SccSerialPort port = channelB ? PrinterPort : ModemPort;
+        if (port.RequestToSend) { port.Send(value); }
     }
+
+    // The serial controller's modem inputs, which are asserted low. The mouse's interrupt lines are on the DCD pins.
+    // The ports' handshake lines are on the CTS pins, not inverted: a device that is ready has its line at a positive
+    // voltage, which leaves CTS off, and one that isn't asserts CTS; the ROM's driver holds its output while CTS is on.
+    private void ModemInputsChanged()
+    {
+        bool isModemHeld = ModemPort is not null && !ModemPort.FarEndReady;
+        bool isPrinterHeld = PrinterPort is not null && !PrinterPort.FarEndReady;
+        Scc.SetModemInputs(channelB: false, carrierDetect: !Mouse.X1, clearToSend: isModemHeld);
+        Scc.SetModemInputs(channelB: true, carrierDetect: !Mouse.Y1, clearToSend: isPrinterHeld);
+    }
+
+    // What drives the VIA's port A: on PA7 both channels' W/REQ outputs, either of which pulls it low.
+    private byte PortA => Scc.Requests(channelB: false) || Scc.Requests(channelB: true) ? (byte)0x7F : (byte)0xFF;
 
     private static bool IsPeripheral(uint address) => (address & AddressMask) >> 21 == 7;
 
@@ -559,6 +602,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         if (outputs == _outputs) { return; }
         _outputs = outputs;
         _volume = a & VolumeMask;
+        Drives.Select((a & DriveSelect) != 0);
         IsOverlaid = (a & OverlayOn) != 0;
         Video.ShowsAlternateScreen = (a & AlternateScreenOff) == 0;
         Video.ReadsAlternateSound = (a & AlternateSoundOff) == 0;

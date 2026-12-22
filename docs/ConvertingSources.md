@@ -61,9 +61,11 @@ Emulators' sources are not documents to cite; when one may be read at all, and h
   name that is obviously generated (a numbered local such as `CLREOP_2`) is dropped with no `Also:`, and a name the
   source says is its own (the SDK's) is not historical and gets no `Also:`.
 - **The documents used for checking stay out of Retrocore.** From a listing or manual, only names and facts come
-  into the repository; a listing kept for checking goes in a private place, never into the sources or docs. What
-  vendor-derived code the sources themselves may carry is decision D8 of
-  [the alignment plan](backlog/ConversionAlignment.md).
+  into the repository; a listing kept for checking goes in a private place, never into the sources or docs.
+- **What vendor-derived code the sources may carry** (the owner's decision D8, 2026-11-23). Microsoft's BASIC is MIT:
+  its `LICENSE` stays beside the modules derived from it and ships in the SDK, and its notice stays in
+  [ThirdPartyNotices.txt](../extension/ThirdPartyNotices.txt). Native sources derived from Apple's and Commodore's
+  ROMs may be carried as the ROM sources already are.
 
 ### 3. The rename table
 
@@ -223,7 +225,7 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
 Microsoft's 6502 BASIC is the first source whose code several vendors inherited: AppleSoft and PET BASIC 1, 2 and
 4 are built from the shared modules in
 [Microsoft6502Basic](../src/Retrocore.Basic/Roms/Microsoft6502Basic) and each vendor's own files. A source with a
-common ancestor follows these rules (the alignment plan's D1 and D3).
+common ancestor follows these rules.
 
 - **One module for the ancestor's code**, each difference a named switch or macro parameter with a one-line reason
   (the shared folder's [README](../src/Retrocore.Basic/Roms/Microsoft6502Basic/README.md) lists them). The cost is
@@ -326,7 +328,7 @@ check was live.
 
 The digest tests say that a build changed, not where. Where an independent second source of the same bytes
 exists, compare each module against it. BASIC's MACRO-10 overlays (`applesoft.mac`, `Basic1.mac`, `Basic2.mac`,
-`Basic4.mac`, on Microsoft's `m6502.asm`) build every BASIC a second way, and stay as that oracle (D6). Each
+`Basic4.mac`, on Microsoft's `m6502.asm`) build every BASIC a second way, and stay as that oracle. Each
 `Basic*ConversionTests` assembles both, and checks in every build that each old name the converted files give has
 the overlay's value for that name, and that each definition the files make reaches the overlay by its name or an
 old name ([BasicMathConversionTests](../tests/Retrocore.Tests/BasicMathConversionTests.cs)):
@@ -353,7 +355,7 @@ definition or as a historical name. The BASIC tests go through [BasicNames](../t
 proves it: it renames labels in a copy of the sources, each keeping its old name in `Also:`, and runs the BASIC
 test classes it lists against the copy, which must keep every ROM's bytes and pass unchanged. A new test class
 that assembles BASIC joins its list, or the list of those it leaves out, with a reason. Before converting a source
-whose tests look names up, move them to such a lookup first (the alignment plan's B4).
+whose tests look names up, move them to such a lookup first.
 
 ### The scripted checks
 

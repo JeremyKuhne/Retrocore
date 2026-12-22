@@ -18,7 +18,7 @@ a second internal drive and adds a processor-direct slot; its ROM is 256 KB [1 c
 Retrocore already has most of what this needs. The 68000 core is complete and conforms to the SingleStepTests suite;
 the Lisa brought the 24-bit debugger, the VIA and SCC, Sony GCR tracks, the Sony drive's register model with the 800K
 drive's zones, DiskCopy images and the 68000's call stack; and the Lisa already runs Macintosh system software through
-MacWorks ([M68000-Lisa.md](M68000-Lisa.md), step 6). What is new is the Mac's own glue and timing, the IWM, the 5380,
+MacWorks ([Lisa.md](../Lisa.md)). What is new is the Mac's own glue and timing, the IWM, the 5380,
 the real-time clock, the keyboard and ADB, and the machines themselves.
 
 The goal is the Lisa's level of support:

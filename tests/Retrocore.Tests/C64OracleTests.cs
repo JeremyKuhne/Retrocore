@@ -21,7 +21,7 @@ namespace Retrocore.Tests;
 ///  </para>
 ///  <para>
 ///   MAME's VIC-II takes no cycles from the processor on bad lines, so the traces check the instructions and their
-///   registers, not the bad lines' timing; the VICE VIC-II test programs check that (phase C1e).
+///   registers, not the bad lines' timing; the VICE VIC-II test programs check that.
 ///  </para>
 /// </remarks>
 [TestClass]

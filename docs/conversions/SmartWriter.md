@@ -16,8 +16,8 @@ to review, is a later step.
 - **ADAMTRM**: the key codes the key table and the handlers test (its keyboard code table: `$80` HOME, `$81`-`$86`
   the smart keys, `$90`-`$97` WILD CARD to DELETE, `$A0`-`$A3` the arrows, `$AC`-`$AF` HOME with an arrow), and the
   names of EOS's entries and variables, which SmartWriter calls and reads by EOS's source's names.
-- Not used: archive.org's `coleco-adam-technical-manual-eos6-os7` and any listing of SmartWriter; the plan
-  ([ColecoAdam.md](../backlog/ColecoAdam.md), phase 7) writes the SDK's own sources.
+- Not used: archive.org's `coleco-adam-technical-manual-eos6-os7` and any listing of SmartWriter; the
+  SDK's sources are its own ([ColecoAdam.md](../ColecoAdam.md#roms)).
 
 ## How it was done
 

@@ -81,7 +81,7 @@ language server, a fresh process, saved the kept medium: the floppy image held c
 no earlier one's, and the CAS file matched the latest snapshot byte for byte. The Apple II runs above cover block
 devices; a Disk II run needs a DOS disk the test environment did not have.
 
-The removals below were waiting for the [Coleco ROM sources](ColecoAdam.md#7-rom-sources), which landed on
+The removals below were waiting for the [Coleco ROM sources](../ColecoAdam.md#roms), which landed on
 2026-12-18.
 
 1. Remove the `Unsaved\` mirror, cross-PC adoption, and `media.mirrorUnsaved`. Unsaved work then stays in the
@@ -149,7 +149,7 @@ or older-client safeguards.
 | CoCo | ROM pack (`cartridge`) | ROM image | ROM; not a device | never: read-only |
 | Apple-1 | Cassette (`Apple1CassetteDrive`) | `.wav` | `Apple1Tape` half-cycle lengths | a recording is written on eject, as `ToWave()` at 44.1 kHz, which is not cycle-exact (before phase 4) |
 | Altair | Cassette (`AltairCassette`, the 88-ACR on an 88-SIO) | `.tap`, the bytes in order | the tape's bytes, grown as the 88-ACR records, and a `_changed` flag | a recording is written on eject, and when the session ends or relaunches, with `File.WriteAllBytes` (before phase 4) |
-| Altair | 8-inch floppy drives | SIMH `.dsk` when the 88-DCDD comes ([Altair8800.md](Altair8800.md)) | | |
+| Altair | 8-inch floppy drives | SIMH `.dsk`, on the 88-DCDD ([Altair8800.md](../Altair8800.md)), built since | | |
 
 What the hosts and views already do:
 

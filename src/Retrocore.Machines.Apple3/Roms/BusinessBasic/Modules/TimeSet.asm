@@ -52,7 +52,7 @@ DIGIT = '0'
     .word TimeList
     rts
 
-    ;; SET_TIME's parameters: where the time is.
+    ;; `SET_TIME`'s parameters: where the time is.
     TimeList:
     .byte 1
     .word Time

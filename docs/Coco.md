@@ -26,7 +26,9 @@ emulates, its ROMs, and how to debug on it.
 
 **CPU.** The 6809E runs at 0.894886 MHz, a sixteenth of the 14.31818 MHz crystal, or twice that in the SAM's
 fast rates. It passes the SingleStepTests at every cycle, with the undocumented opcodes, postbytes and transfers
-the [6809 references](backlog/M6809-CoCo.md) describe.
+the [6809 references](backlog/M6809-CoCo.md) describe. The `cpu` option puts a Hitachi 6309E in its place, as many
+owners did: BASIC runs on it cycle for cycle as on the 6809, and programs can use its added registers, instructions
+and faster native mode ([the 6309](backlog/M6809-CoCo.md#the-hitachi-6309)).
 
 Desktop and debugger pacing use accumulated eight-crystal-period machine ticks, not CPU cycles. Slow cycles
 take two ticks, fast cycles one, and address-dependent execution counts each access at its own rate. RESET
@@ -406,6 +408,8 @@ The options are:
   `$FF98`'s burst phase bit clear;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
+- `cpu`: `6809` (the default) or `6309`; a project target whose `cpu`, its own or its project's, is `6309`
+  has the 6309 without this option;
 - `cartridge` and `autostart`: a `.ccc` or `.rom` ROM pack image; Start Machine offers both, and `autostart` defaults
   to true. It is fitted at launch; live hot-swap is not implemented here;
 - `diskController` (on by default when a non-null disk path is given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
@@ -425,17 +429,22 @@ The options are:
   possible.
 
 The panel's key bar has **Break** (Esc), **Clear** (Home) and **Reset** (Ctrl+F12 or Ctrl+Break), which restarts
-the 6809 through its reset vector; Color BASIC starts again with the program kept. **Machine reset** stops at the
+the CPU through its reset vector; Color BASIC starts again with the program kept. **Machine reset** stops at the
 first instruction after it. The Drives view shows the cassette and the drives, and inserts, records and
 ejects media, as on the Model I; `retro/media` takes the same requests.
 
-**What the debugger knows about the 6809.**
+**What the debugger knows about the 6809 and 6309.**
 
 - The call stack follows `JSR`, `BSR`, `LBSR`, the three `SWI`s and interrupts on the S stack, checking each
   frame's return address, so a routine that drops its return address ends its frame.
 - The Variables view lists A, B, D, X, Y, U, S, DP, CC and PC, and the **Direct page** memory scope.
+- On a 6309 it lists E, F, W, Q, V and MD too, and the disassembly has the 6309's instructions. The call stack follows
+  native mode's fourteen-byte interrupt frames, and lists the instruction that trapped, undefined or dividing by zero, as
+  its handler's caller. The trap's vector, `$FFF0`, always reads the ROM, whose authors had no 6309: no ROM has a handler
+  there. After an interrupt a `TFM` goes on from where it was, as an instruction of its own, so a breakpoint on it
+  stops again.
 - Step over steps over calls, including `JSR` indexed, and step out stops when the stack returns to the caller.
-- While the disk controller holds HALT, or the 6809 waits in `SYNC` or `CWAI`, it is between instructions;
+- While the disk controller holds HALT, or the CPU waits in `SYNC` or `CWAI`, it is between instructions;
   breakpoints are checked when it goes on.
 
 Color BASIC programs have the BASIC thread, the program document and `basic` launches on every model, as
@@ -465,6 +474,7 @@ raises an error past ERROR's entry: the others that jump into it, from Extended 
 | Test | Checks |
 | --- | --- |
 | `CocoMachineTests` | Each Color BASIC and Extended Color BASIC pairing boots, runs typed lines and counts TIMER; the CoCo 3 boots and changes width. |
+| `Coco6309Tests` | With a 6309: BASIC's start and a typed line cycle for cycle as with the 6809 on each model, native mode's block transfers interrupted by the GIME's timer, its interrupt and trap frames in the call stack, and the `cpu` option. |
 | `CocoVideoTests`, `Coco3VideoTests` | The VDG's and GIME's modes, pixel by pixel. |
 | `CocoGimeTests` | The GIME's timer on both revisions count by count at each input, what loads and stops it; each interrupt source's line and unit; acknowledging by reading and by disabling; INIT0's gates and the PIAs' lines; the unreadable bits; the MMU, constant page and ROM map; and a 6809 program taking the timer on IRQ and the border on FIRQ. |
 | `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |

@@ -3,12 +3,13 @@
 Status: **in part.** Step 2 of the [order of work](#order-of-work), media slots that save, is built, as [saving media
 back to images](MediaPersistence.md) planned it. For the explorers, the shared codecs are built (2026-12-16, #716):
 lossless JV3 and DMK sector patchers, a ProDOS volume model that reads files and directories and writes files, and the
-media-file contracts every explorer format shares. The explorers, the filesystem layer's interface and the command
-line are now planned in [the media manager](MediaManager.md) (2026-12-21), which replaces the parts of this plan that
-differ: Apple file systems are Retrocore's own code from the documents, so there is no CiderPress2 adapter. The table
-below is what there was when this plan was written. [`Retrocore.Media`](../../src/Retrocore.Media) then held only what
-the machines need to run. This design turns it into a library for reading, writing and browsing retro media, with four
-ways to use it.
+media-file contracts every explorer format shares. CP/M disks have theirs, `CpmVolume`, and a command over it, `--cpm`
+(2026-12-22), for the SoftCards', Kaypro II's, Altair's and Model 4's; the Adam's, C128's and Kaypro 4's are open. The
+explorers, the filesystem layer's interface and the command line are now planned in [the media
+manager](MediaManager.md) (2026-12-21), which replaces the parts of this plan that differ: Apple file systems are
+Retrocore's own code from the documents, so there is no CiderPress2 adapter. The table below is what there was when this
+plan was written. [`Retrocore.Media`](../../src/Retrocore.Media) then held only what the machines need to run. This
+design turns it into a library for reading, writing and browsing retro media, with four ways to use it.
 
 ## What exists
 

@@ -85,6 +85,19 @@ test("a project launch gets its target's machine, and every target of one config
         fingerprint(iie), "and the same hardware, the project given as its folder or its file");
 });
 
+test("a Color Computer target whose cpu, its own or its project's, is the 6309 has the 6309", () => {
+    const root = scratch({
+        "retrocore.json": `{ "cpu": "6809", "targets": { "old": { "machine": "coco2" }, "new": { "machine": "coco2", "cpu": "6309" } } }`,
+        "native/retrocore.json": `{ "cpu": "6309", "targets": { "coco": { "machine": "coco3" } } }`
+    });
+    const launch = { type: "retrocore", request: "launch", project: root };
+    assert.equal(withProjectMachine({ ...launch, target: "old" }).cpu, undefined);
+    assert.equal(withProjectMachine({ ...launch, target: "old", cpu: "6309" }).cpu, "6309", "a launch may give it");
+    assert.equal(withProjectMachine({ ...launch, target: "new" }).cpu, "6309");
+    assert.equal(withProjectMachine({ ...launch, target: "new", cpu: "6809" }).cpu, "6809", "which the host refuses");
+    assert.equal(withProjectMachine({ ...launch, project: path.join(root, "native"), target: "coco" }).cpu, "6309");
+});
+
 test("a launch that is not a project's, or names a target the extension cannot find, is left for the host", () => {
     const plain = { name: "Plain", machine: "apple2", model: "iie" };
     assert.equal(withProjectMachine(plain), plain);

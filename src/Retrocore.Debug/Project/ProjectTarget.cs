@@ -276,18 +276,22 @@ internal sealed class ProjectTarget
     }
 
     /// <summary>
-    ///  Gets the CPU a target's code runs on: the machine's, or under CP/M on an Apple II, the SoftCard's Z80.
+    ///  Gets the CPU a target's code runs on: the machine's, or under CP/M on an Apple II, the SoftCard's Z80. A target
+    ///  whose code is for the CPU its machine can have instead (<see cref="CatalogMachine.Upgrade"/>) has that one.
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="environment">The environment.</param>
+    /// <param name="code">The CPU the target's code is for.</param>
     /// <returns>The CPU.</returns>
     /// <exception cref="ArgumentException">
     ///  The machine is not one a project targets (it has no project CPU).
     /// </exception>
-    internal static ProjectCpu MachineCpu(CatalogMachine machine, string environment) =>
-        environment == "cpm" && machine.Family == "apple2"
-            ? ProjectCpu.Z80
-            : machine.Cpu ?? throw new ArgumentException($"No project targets {machine.Id}.", nameof(machine));
+    internal static ProjectCpu MachineCpu(CatalogMachine machine, string environment, ProjectCpu code)
+    {
+        if (environment == "cpm" && machine.Family == "apple2") { return ProjectCpu.Z80; }
+        if (machine.Upgrade == code) { return code; }
+        return machine.Cpu ?? throw new ArgumentException($"No project targets {machine.Id}.", nameof(machine));
+    }
 
     /// <summary>
     ///  Tests whether a machine runs an environment: one its catalog entry lists (<see cref="CatalogMachine.Environments"/>).

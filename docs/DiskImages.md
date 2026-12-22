@@ -46,6 +46,8 @@ An image is recognized by its contents, and `info` shows every way it reads. The
 for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
 image of another file system shows its format and no volumes.
 
+CP/M disks have their own command for now, [`--cpm`](Apple2.md#slots-and-cards).
+
 A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest. One
 that reads in spite of its damage is copied with a warning.
 

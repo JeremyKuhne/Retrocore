@@ -99,6 +99,23 @@ Its Z80 borrows the Apple's memory while the 6502 waits:
 CP/M boots from its own disk in slot 6, through the Disk II's firmware. Microsoft's 2.20 and 2.20B (44K) and
 Datasoft's 2.23B (63K) all reach `A>`.
 
+**Files on a CP/M disk image** are listed, copied out, added and deleted by the `retrocore` host's `--cpm` command:
+
+```powershell
+retrocore --cpm files cpm.dsk [--json]
+retrocore --cpm extract cpm.dsk DUMP.ASM dump.asm [--text]
+retrocore --cpm add cpm.dsk hello.com [NAME.TYP] [--text] [--overwrite]
+retrocore --cpm delete cpm.dsk HELLO.COM
+```
+
+It takes a SoftCard's disk, the Apple II's or the [Apple III's](Apple3.md#the-softcard-), as a DOS-order image (`.dsk`
+or `.do`); and a Kaypro II's (`.img`), an Altair's 8-inch disk with CP/M 2.2b's format, and a TRS-80 Model 4's with
+Montezuma Micro's (changed in a JV3 or DMK image, and read from the others). A file of a user other than 0 is
+`3:NAME.TYP`. CP/M keeps whole 128-byte records, so a file comes out up to 127 bytes longer than it went in; `--text`
+stops at the text's end (`$1A`) and converts its line endings, each way, and refuses to add text with a character that
+is not one byte (Latin-1). A read-only file, which the list marks with `*`, is neither replaced nor deleted, as in
+CP/M. The command changes the file on disk, not an image a running machine has inserted.
+
 **The mouse card** goes in any free slot (`mouse`, or Add Card), one per machine. Its 256-byte firmware (`Mouse.rom.asm`)
 is the SDK's own, not Apple's: it has the AppleMouse II's identification bytes ($38 at $Cn05, $18 at $Cn07, $01 and
 $20 at $Cn0B-$Cn0C, $D6 at $CnFB) and its routines at the offsets in $Cn12-$Cn19 (`SetMouse`, `ServeMouse`, `ReadMouse`,
@@ -379,6 +396,8 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | `Apple2ProFileTests` | The ProFile card's firmware run on each CPU against the emulated ProFile: STATUS, READ, WRITE, FORMAT and their errors, the startup scan booting it, and ProDOS booting from it with A2DeskTop's first disk (in `<cache>\disks\a2desktop`) |
 | `Apple2DosTests`, `SystemMasterBasicTests` | DOS 3.3's System Master on the II and II Plus, switching BASIC with FP and INT through the language card and firmware cards, and the System Masters' `FPBASIC` and `INTBASIC` files |
 | `Apple2SoftCardTests`, `Apple2CpmTests`, `Apple2SoftCardOracleTests`, `tools/Test-SoftCardDap.mjs` | The SoftCard's switch, translation, clock, refresh read, reset and IIe switches; each SoftCard CP/M disk booting to `A>` and listing its files on the II Plus and the IIe; the Z80's instructions from the first switch to CP/M's prompt against MAME (`tools/SoftCardOracle.lua`); and the Z80 thread through the debug adapter |
+| `SoftCardExerciserTests` | ZEXALL and ZEXDOC, the Z80 instruction exercisers, as commands of the SoftCard's CP/M on a II Plus: ZEXALL's short tests, and with `RETROCORE_SOFTCARD_ZEX` set every test of both |
+| `CpmDiskTests`, `CpmVolumeTests`, `CpmSystemDiskTests` | CP/M's directory and files on each machine's disk, the `--cpm` command, and CP/M running a program added to its disk |
 | `SoftCardSourceTests` | SoftCard CP/M's boot sector, loader and BIOS source, 2.20 and 2.20B, against their digests and the disks, and booting from a disk built with them, with a small program for the CCP and BDOS |
 | `IntegerBasicTests`, `IntegerBasicSyntaxTests` | Listing Integer BASIC, and tokenizing with `IntegerBasicSyntax` against the ROM and back |
 | `SdkDocumentationTests` | The documentation lint over every source, each Monitor build linted on its own |

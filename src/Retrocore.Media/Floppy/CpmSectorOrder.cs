@@ -20,6 +20,11 @@ namespace Retrocore.Media.Floppy;
 /// </remarks>
 public static class CpmSectorOrder
 {
+    /// <summary>
+    ///  The size of a SoftCard disk's image: 35 tracks of sixteen 256-byte sectors.
+    /// </summary>
+    public const int SoftCardBytes = 35 * 16 * 256;
+
     // DOS 3.3's order: the physical sector its logical sector n is, which a DOS-order image keeps its sectors in.
     private static readonly int[] s_dosPhysical = [0, 13, 11, 9, 7, 5, 3, 1, 14, 12, 10, 8, 6, 4, 2, 15];
 
@@ -221,9 +226,9 @@ public static class CpmSectorOrder
 
     private static void CheckSoftCard(int length)
     {
-        if (length != 35 * 4096)
+        if (length != SoftCardBytes)
         {
-            throw new ArgumentException($"A SoftCard CP/M disk is {35 * 4096:N0} bytes, 35 tracks of 16 256-byte sectors; this is {length:N0}.");
+            throw new ArgumentException($"A SoftCard CP/M disk is {SoftCardBytes:N0} bytes, 35 tracks of 16 256-byte sectors; this is {length:N0}.");
         }
     }
 

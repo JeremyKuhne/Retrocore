@@ -37,7 +37,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | Header | Targets | What it gives |
 | --- | --- | --- |
 | `cpus/6502/cpu.inc` | every 6502 and 65C02 target | the stack's page and the three vectors |
-| `cpus/6809/cpu.inc` | every 6809 target | the seven vectors at the top of memory |
+| `cpus/6809/cpu.inc` | every 6809 and 6309 target | the seven vectors at the top of memory, and the 6309's trap vector |
 | `cpus/z80/cpu.inc` | every Z80 target | where the Z80 starts at reset, where RST `$38` and interrupt mode 1 go, and where the NMI goes |
 | `environments/bare/environment.inc` | `bare` | nothing yet: a bare program calls its ROM |
 | `environments/wozmon/environment.inc` | `wozmon` | nothing yet: the program calls the Woz Monitor, as the Apple-1's `<machine.inc>` names it |

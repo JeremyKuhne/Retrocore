@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Apple2gs;
 ///  </para>
 ///  <para>
 ///   A byte passes to or from the clock at once, so bit 7 of <c>$C034</c>, which is set until it has, always
-///   reads 0: the documents do not give the time. The scan-line interrupt needs Super Hi-Res, which is not modeled yet.
+///   reads 0: the documents do not give the time. <see cref="Apple2gsVideo"/> draws the picture.
 ///  </para>
 /// </remarks>
 public sealed class Vgc
@@ -95,6 +95,11 @@ public sealed class Vgc
         RealTimeClock.Tick();
         _status |= OneSecond;
     }
+
+    /// <summary>
+    ///  Starts a Super Hi-Res line whose control byte asks for an interrupt.
+    /// </summary>
+    internal void StartInterruptingLine() => _status |= ScanLine;
 
     /// <summary>
     ///  Reads one of the registers.

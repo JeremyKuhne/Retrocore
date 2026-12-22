@@ -34,8 +34,9 @@ display, drives, the extension's and Desktop's machine entries, and MBASIC as a 
 - **CP/M's sources.** The system tracks of the Kaypro's CP/M 2.2 disk: the boot record, CCP, BDOS and Kaypro's BIOS,
   byte-identical, so a CP/M program's calls step into CP/M's source as an Apple II program's step into DOS 3.3's.
   `CpmBdos` call names for the Z80 call stack, as `SosCalls` names SOS's.
-- **CP/M disks as a file system.** List, extract and add files on Kaypro disks (`--cpm`, like `--dos`), and the
-  Drives view's file listing.
+- **CP/M disks as a file system.** Listing, extracting, adding and deleting files are built for the Kaypro II's
+  disks (`--cpm`, [Apple II](../Apple2.md#slots-and-cards)). Left: the Kaypro 4's disks, and the Drives view's file
+  listing.
 - **MBASIC's double precision.** FIN's scaling of a double by powers of ten, to the bit, and FOUT for LIST.
 - **The rest of the hardware.** The keyboard's bell as sound; the serial port receiving from a host file or pipe;
   SIO and PIO interrupts, if any software uses them; the 81-232 ROM and the Kaypro 4's double-sided

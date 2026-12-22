@@ -28,7 +28,7 @@ NMIFLAG:
     .word NMIEXIT
 
 ;; The screen mode: bit 7 set while video is on. The loader turns it off while the character set loads.
-;; SOS 1.0's kernel doesn't use bit 7, though its console driver does. <SYSDEATH> looks at bits 6 and 1: graphics, or
+;; SOS 1.0's kernel never looks at bit 7, though its console driver does. <SYSDEATH> looks at bits 6 and 1: graphics, or
 ;; 80-column text.
 SCRNMODE:
     .if VERSION >= 109

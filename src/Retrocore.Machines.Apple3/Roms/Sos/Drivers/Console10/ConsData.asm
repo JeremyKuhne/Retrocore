@@ -93,7 +93,8 @@ SHFTIDX = SHFTLAST+$01              ;; SHIFT: SHFTLAST, or half of it in 80 colu
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; The console state table: the events, the console's modes and switches, and the screen's state.
-;; Status and control code 1 read and write it whole, <CONSTLEN> bytes; each part also has its own code.
+;; Status and control code 1 read and write it whole, <CONSTLEN> bytes; most of the events, modes and switches also have
+;; codes of their own.
 ;;
 ;; A flag here is on when bit 7 is set. For the editing switches, bit 6 says more: with <ECHO> it echoes control
 ;; characters too, and erases what the delete keys back up over. With <LNDELFLG> and echo it backs up over the line

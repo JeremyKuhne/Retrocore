@@ -203,7 +203,7 @@ SCRNPICK:
 ;; Scrolls the viewport's text up or down a line and clears the line that comes in.
 ;; In: A = $00 to scroll up, $80 to scroll down, X = the viewport's first screen line to scroll up, its last to scroll
 ;;   down
-;; Uses: A, X, Y, FLAGS, WORK1, WORK2, BLANK, TEMPY
+;; Uses: A, X, Y, FLAGS, WORK1, WORK2, BLANK
 SCROLL:
     sta FLAGS
     jsr TBASCAL1

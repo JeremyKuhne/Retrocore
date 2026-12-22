@@ -196,7 +196,11 @@ public sealed class TiBasicDialectTests
         byte[] bytes = new byte[0x10000];
         bytes[TiBasicDialect.MemoryTop] = 0x3F;
         bytes[TiBasicDialect.MemoryTop + 1] = 0xFF;
-        DelegateBasicMemory memory = new(address => bytes[address], (address, value) => bytes[address] = value, bigEndian: true);
+        DelegateBasicMemory memory = new(
+            address => bytes[address],
+            (address, value) => bytes[address] = value,
+            bigEndian: true);
+
         Parse("10 A=1\n20 END\n").Write(memory);
         IReadOnlyDictionary<int, int> lines = Dialect.LineAddresses(memory) ?? new Dictionary<int, int>();
         lines.Should().HaveCount(2);

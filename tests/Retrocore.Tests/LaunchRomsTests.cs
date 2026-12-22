@@ -119,7 +119,7 @@ public sealed class LaunchRomsTests
             refused.Should().Throw<ArgumentException>().WithMessage(size);
             string gone = Path.Join(root, "gone");
             Action folder = () => LaunchRoms.Load(() => File.ReadAllBytes(Path.Join(gone, "chip.bin")), "the test set");
-            folder.Should().Throw<ArgumentException>().WithMessage($"romDirectory's chips cannot be read: *{gone}*");
+            folder.Should().Throw<MissingRomsException>().WithMessage($"romDirectory's chips cannot be read: *{gone}*");
 
             File.WriteAllBytes(chip, new byte[2]);
             Choose("auto").Should().Be(("dumps", cached));

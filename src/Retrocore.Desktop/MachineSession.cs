@@ -852,6 +852,15 @@ internal sealed class MachineSession : DisposableBase
     {
         JsonObject? answer = Host.HardwareAction(id, args["action"]?.GetValue<string>() ?? throw new ArgumentException("action is required."), args);
         Keep();
+        try
+        {
+            Host.SaveSlotSettings();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _outputNotes.Add($"The battery RAM file could not be written: {exception.Message}");
+        }
+
         OnChanged();
         return answer;
     }

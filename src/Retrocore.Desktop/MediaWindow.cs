@@ -43,6 +43,11 @@ internal sealed class MediaWindow : Window
 
     // Cancelled as the window closes.
     private readonly CancellationTokenSource _closed = new();
+
+    // The changes that are not saved, in case the window does not close as it should, and the last write of them.
+    private readonly UnsavedImages _kept = new();
+    private Task _keeping = Task.CompletedTask;
+    private bool _notKept;
     private readonly MachineSession _session;
     private readonly DesktopSettings _settings;
     private readonly MediaPane _left = new("Left pane");
@@ -176,6 +181,7 @@ internal sealed class MediaWindow : Window
         {
             _refresh.Start();
             _active.FocusList();
+            _ = Recover();
         };
 
         // The folders and libraries, as they are each time the window comes to the front.
@@ -187,6 +193,7 @@ internal sealed class MediaWindow : Window
             _right.Stop();
             _closed.Cancel();
             ImageEdits.Clear();
+            _kept.Discard();
         };
     }
 
@@ -1273,10 +1280,112 @@ internal sealed class MediaWindow : Window
     // Shows an image as it is now, wherever it is open.
     private async Task Changed(string path)
     {
+        KeepUnsaved();
         await _left.ImageChanged(path);
         await _right.ImageChanged(path);
         ShowPlaces();
     }
+
+    // Keeps the images with changes that are not saved as they are now, off the window's thread, each time in its turn.
+    private void KeepUnsaved()
+    {
+        UnsavedImage[] images = [.. ImageEdits.Unsaved.Select(edit => edit.Unsaved)];
+        Task before = _keeping;
+        _keeping = Keep();
+
+        async Task Keep()
+        {
+            await before;
+            try
+            {
+                await Task.Run(() => _kept.Keep(images));
+                _notKept = false;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Said once, until it works again.
+                if (_notKept) { return; }
+                _notKept = true;
+                Notify($"Changes are not kept in case Retrocore stops, so save them soon. {exception.Message}", "warning");
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Offers the changes of each window that did not close as it should. Cancel leaves them for the next time.
+    /// </summary>
+    /// <returns>When every question is answered.</returns>
+    internal async Task Recover()
+    {
+        IReadOnlyList<UnsavedImages> left = [];
+        try
+        {
+            left = await Task.Run(UnsavedImages.Left);
+            foreach (UnsavedImages window in left)
+            {
+                IReadOnlyCollection<UnsavedImage> still = await BringBack(window.Images);
+                await Task.Run(() =>
+                {
+                    if (still.Count == 0) { window.Discard(); }
+                    else { window.Keep(still); }
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The window closed before the changes were back; they are still kept.
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Notify($"The changes that were not saved could not be brought back, and are still kept. {exception.Message}");
+        }
+        finally
+        {
+            foreach (UnsavedImages window in left) { window.Dispose(); }
+        }
+    }
+
+    // Asks about the images one window left, and brings them back or not. Gives those to keep for the next time.
+    private async Task<IReadOnlyCollection<UnsavedImage>> BringBack(IReadOnlyCollection<UnsavedImage> images)
+    {
+        string? answer = await Dialog.Ask(
+            _overlay,
+            $"Retrocore stopped with changes to {NamesOf(images)} that were not saved. Bring them back?",
+            ["Bring Back", "Discard"]).WaitAsync(_closed.Token);
+
+        if (answer != "Bring Back") { return answer is null ? images : []; }
+        IReadOnlyCollection<UnsavedImage> still = images;
+
+        // Something begun before the question, such as a long copy, is finished first.
+        while (_working) { await Task.Delay(100, _closed.Token); }
+
+        // As work, so that the window does not close, or change an image, before they are back.
+        await Work(async () =>
+        {
+            IReadOnlyList<UnsavedImage> changed = await Task.Run(() => ImageEdits.Recover(images));
+            foreach (UnsavedImage image in images) { await Changed(image.Path); }
+
+            // Kept as this window's own before the other's are deleted.
+            await _keeping;
+            if (!_notKept) { still = changed; }
+            if (changed.Count != images.Count)
+            {
+                Notify($"The changes to {NamesOf(images.Except(changed))} are back, not saved yet. The images are under Unsaved.", "info");
+            }
+
+            if (changed.Count != 0)
+            {
+                Notify($"{NamesOf(changed)} has other changes here, so those from before are still kept, for the next time.", "warning");
+            }
+        });
+
+        return still;
+
+        static string NamesOf(IEnumerable<UnsavedImage> images) => Names([.. images.Select(image => Path.GetFileName(image.Path))]);
+    }
+
+    // The first few names of a list.
+    private static string Names(IReadOnlyList<string> names) => string.Join(", ", names.Take(5)) + (names.Count > 5 ? "…" : "");
 
     // Copies files, those of the rows and those at the paths, to a volume's directory, as one change; and when they are
     // moved, deletes those copied whole from the place they are in, as one with it. All of that is done, or none.
@@ -1392,7 +1501,7 @@ internal sealed class MediaWindow : Window
     private async Task CloseAsync()
     {
         IReadOnlyList<ImageEdit> unsaved = ImageEdits.Unsaved;
-        string names = string.Join(", ", unsaved.Take(5).Select(edit => edit.Name)) + (unsaved.Count > 5 ? "…" : "");
+        string names = Names([.. unsaved.Select(edit => edit.Name)]);
         string? answer = await Dialog.Ask(_overlay, $"Save the changes to {names}?", ["Save", "Don't Save"]);
         if (answer is null) { return; }
         if (answer == "Save")

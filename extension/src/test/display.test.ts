@@ -223,7 +223,7 @@ test("on the Lisa, a click locks the pointer and the mouse moves the Lisa's mous
     assert.deepEqual(posted.splice(0), [{ mouse: { pressed: true } }]);
 });
 
-test("on the Macintosh, the mouse moves in dots, and Ctrl with a letter is Command with it", () => {
+test("on the Macintosh, the mouse moves in dots, and the keys are held, with Ctrl as Command", () => {
     const { posted, screen, window, frames, byId } = loadPanel();
     screen.clientWidth = 1024;
     screen.clientHeight = 684;
@@ -237,9 +237,39 @@ test("on the Macintosh, the mouse moves in dots, and Ctrl with a letter is Comma
     screen.dispatch("mousemove", { movementX: 7, movementY: -4 });
     frames.splice(0).forEach(callback => callback());
     assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }]);
-    screen.dispatch("keydown", { key: "q", code: "KeyQ", ctrlKey: true });
-    screen.dispatch("keydown", { key: "[", code: "BracketLeft", ctrlKey: true });
-    assert.deepEqual(posted.splice(0), [{ code: 0x91 }], "Command-Q, and nothing for a symbol");
+    const key = (type: string, code: string, name: string, modifiers: Record<string, unknown> = {}): void => screen.dispatch(type,
+        { key: name, code, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, getModifierState: () => false, ...modifiers });
+    const matrix = (code: number, pressed: boolean): unknown => ({ matrix: { key: String(code), pressed } });
+    key("keydown", "ControlRight", "Control", { ctrlKey: true });
+    key("keydown", "KeyQ", "q", { ctrlKey: true });
+    key("keyup", "KeyQ", "q", { ctrlKey: true });
+    key("keyup", "ControlRight", "Control");
+    key("keydown", "AltLeft", "Alt", { altKey: true });
+    key("keyup", "AltLeft", "Alt");
+    assert.deepEqual(posted.splice(0),
+        [matrix(0x37, true), matrix(0x0C, true), matrix(0x0C, false), matrix(0x37, false), matrix(0x3A, true), matrix(0x3A, false)]);
+    key("keydown", "KeyP", "p", { ctrlKey: true });
+    let kept = 0;
+    key("keydown", "KeyP", "P", { ctrlKey: true, shiftKey: true, repeat: true, stopPropagation: () => { kept++; } });
+    assert.equal(kept, 1, "a repeat of a key held isn't VS Code's");
+    key("keyup", "KeyP", "P", { ctrlKey: true, shiftKey: true });
+    assert.deepEqual(posted.splice(0), [matrix(0x23, true), matrix(0x23, false)], "P is let go with Ctrl and Shift down, as VS Code's own shortcut has them");
+    key("keydown", "Numpad5", "5");
+    key("keydown", "ArrowUp", "ArrowUp");
+    key("keydown", "Escape", "Escape");
+    assert.deepEqual(posted.splice(0), [{ code: 53 }], "the keypad types on a model without one, and it has no arrows or Escape");
+
+    // The SE has them all, and a Control of its own.
+    window.dispatch("message", { data: {
+        machine: "macse", rows: [], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    posted.splice(0);
+    for (const [code, held] of [["ControlLeft", 0x37], ["ControlRight", 0x36], ["Numpad5", 0x57], ["ArrowUp", 0x3E], ["Escape", 0x35]] as const) {
+        key("keydown", code, code);
+        key("keyup", code, code);
+        assert.deepEqual(posted.splice(0), [matrix(held, true), matrix(held, false)], code);
+    }
 });
 
 test("on the Alto, the mouse moves in its display's points and its three buttons are the left, middle and right", () => {

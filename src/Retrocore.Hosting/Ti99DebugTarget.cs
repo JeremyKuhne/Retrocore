@@ -433,7 +433,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "rom",
             "ROM",
             "Console ROM (8K), GROMs 0-2 (18K)",
-            "MAME's ti99_4a dumps from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder."),
+            "MAME's ti99_4a dumps from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder, else "
+                + "the SDK's build of them."),
         new(
             "cartridge",
             "Cartridge",

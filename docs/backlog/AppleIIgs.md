@@ -322,10 +322,14 @@ What is missing:
   of bank `$00`, and a `<machine.inc>` of its registers, Super Hi-Res's memory and the Monitor's routines, with [2
   App. C and E]'s names, which `ProjectLaunchTests` calls with ROM 01 and ROM 03, all but `KEYIN`
   ([AppleIIgs.md](../AppleIIgs.md#projects)).
+- **Cards from the launch and Add Card** (phase 8): a card's slot is set to it in the battery RAM, whose standard
+  settings, before the firmware has written any, come from a second machine with the same ROMs that runs until it has
+  written them ([AppleIIgs.md](../AppleIIgs.md#cards)).
 
 Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
-Of phase 8, **Add Card** and the card options, names for the firmware's memory in banks `$E0` and `$E1`, and
-line-by-line debugging of its Applesoft are to come.
+Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, line-by-line debugging of its Applesoft, and
+**Add Card** for the 3.5 controller with Apple's firmware, whose drives need ids that differ from the disk port's, are to
+come.
 
 What the documents and MAME said to phase 0's questions about memory:
 

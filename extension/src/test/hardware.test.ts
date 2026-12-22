@@ -39,6 +39,14 @@ test("the Mockingboard is offered only for slot 4, and Disk II, mouse, ProFile, 
         "slot 0 takes the language and firmware cards");
 });
 
+test("the Apple IIgs's slots are offered Disk II, Mockingboard and ProFile cards", () => {
+    for (const slot of ["slot1", "slot4", "slot7"]) {
+        assert.deepEqual(cardsFor(slot, "apple2gs").map(card => card.label), [
+            "Disk II controller", "Disk II controller, 13-sector", "Mockingboard", "ProFile interface card"
+        ]);
+    }
+});
+
 test("the Apple III's slots are offered the ProFile card and the SoftCard ///", () => {
     assert.deepEqual(cardsFor("slot4", "apple3").map(card => card.label), ["ProFile interface card", "SoftCard ///"]);
     assert.deepEqual(cardsFor("slot1", "apple3").find(card => card.label === "SoftCard ///")?.args, { action: "addSoftCard3" });

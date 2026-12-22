@@ -16,8 +16,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The TI-99/4A on its own ROMs: MAME's <c>ti99_4a</c>, <c>ti99_fdc</c>, <c>ti99_rs232</c> and
 ///  <c>ti99_speech</c> sets, unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in
-///  <c>RETROCORE_TI99_ROMS</c> (the plans repository's <c>RetroCore/assets/ti99-roms/extract</c>). A test whose ROMs
-///  are missing is inconclusive.
+///  <c>RETROCORE_TI99_ROMS</c> (the plans repository's <c>RetroCore/assets/ti99-roms/extract</c>), or else the SDK's
+///  build of the console's and the cards' ROMs. A test that needs others, which are missing, is inconclusive.
 /// </summary>
 [TestClass]
 public class Ti99RomTests
@@ -26,6 +26,12 @@ public class Ti99RomTests
 
     // TI BASIC keeps its characters above their codes in the screen's names; the ROM's own screens don't.
     private const int BasicOffset = 0x60;
+
+    private static readonly string[] s_console =
+    [
+        "ti99_4a/994a_rom_hb.u610", "ti99_4a/994a_rom_lb.u611",
+        "ti99_4a/994a_grom0.u500", "ti99_4a/994a_grom1.u501", "ti99_4a/994a_grom2.u502"
+    ];
 
     private static string RomRoot => Environment.GetEnvironmentVariable("RETROCORE_TI99_ROMS")
         ?? Path.Join(ExternalTestData.Root, "ti99-roms", "extract");
@@ -111,8 +117,7 @@ public class Ti99RomTests
     public void TiBasicUsesTheDiskAndRs232Cards()
     {
         Ti99Machine machine = Start(
-            ["ti99_fdc/fdc_dsr.u26", "ti99_fdc/fdc_dsr.u27", "ti99_rs232/rs232pio_dsr.u1"],
-            new JsonObject
+            args: new JsonObject
             {
                 ["diskController"] = true,
                 ["rs232Card"] = true
@@ -230,16 +235,9 @@ public class Ti99RomTests
                 Line: .res {Room}
                 """);
 
-            RequireDumps([]);
             TargetBuild build = ProjectBuild.Assemble(RetrocoreProject.Load(folder).Target("t"));
             AssemblyResult program = build.Result;
-            Ti99DebugTarget target = Ti99DebugTarget.Launch(new JsonObject
-            {
-                ["romDirectory"] = RomRoot,
-                ["sound"] = "off",
-                ["controllers"] = false,
-                ["memoryExpansion"] = true
-            });
+            Ti99DebugTarget target = Launch(new JsonObject { ["memoryExpansion"] = true });
 
             Ti99Machine machine = target.Machine;
             foreach ((int address, ReadOnlyMemory<byte> bytes) in build.Segments) { target.Load(address, bytes.Span); }
@@ -319,12 +317,8 @@ public class Ti99RomTests
         Func<byte[][], Ti99Cartridge>? cartridge = null)
     {
         dumps ??= [];
-        RequireDumps(dumps);
-        args ??= [];
-        args["romDirectory"] = RomRoot;
-        args["sound"] = "off";
-        args["controllers"] = false;
-        Ti99Machine machine = Ti99DebugTarget.Launch(args).Machine;
+        if (dumps.Length > 0) { RequireDumps([.. s_console, .. dumps]); }
+        Ti99Machine machine = Launch(args ?? []).Machine;
         if (cartridge is not null)
         {
             machine.Insert(cartridge([.. dumps.Select(dump => File.ReadAllBytes(Path.Join(RomRoot, dump)))]));
@@ -341,17 +335,23 @@ public class Ti99RomTests
     }
 
     /// <summary>
-    ///  Ends the test as inconclusive unless the console's dumps, and those it names, are there.
+    ///  Launches the machine on the console's dumps, or without them on the SDK's build.
+    /// </summary>
+    private static Ti99DebugTarget Launch(JsonObject args)
+    {
+        if (s_console.All(dump => File.Exists(Path.Join(RomRoot, dump)))) { args["romDirectory"] = RomRoot; }
+        else { args["roms"] = "sdk"; }
+        args["sound"] = "off";
+        args["controllers"] = false;
+        return Ti99DebugTarget.Launch(args);
+    }
+
+    /// <summary>
+    ///  Ends the test as inconclusive unless the dumps are there.
     /// </summary>
     private static void RequireDumps(string[] dumps)
     {
-        string[] console =
-        [
-            "ti99_4a/994a_rom_hb.u610", "ti99_4a/994a_rom_lb.u611",
-            "ti99_4a/994a_grom0.u500", "ti99_4a/994a_grom1.u501", "ti99_4a/994a_grom2.u502"
-        ];
-
-        foreach (string dump in (string[])[.. console, .. dumps])
+        foreach (string dump in dumps)
         {
             if (!File.Exists(Path.Join(RomRoot, dump)))
             {

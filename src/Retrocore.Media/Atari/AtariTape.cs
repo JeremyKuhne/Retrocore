@@ -61,6 +61,11 @@ public sealed class AtariTape : IMedium
     /// </summary>
     public string Description { get; set; }
 
+    /// <summary>
+    ///  Gets the sound track of a tape read from a stereo recording, or null. It isn't in a snapshot or a file saved.
+    /// </summary>
+    public AtariTapeSound? Sound { get; internal set; }
+
     /// <inheritdoc/>
     public long Version { get; private set; }
 
@@ -217,7 +222,8 @@ public sealed class AtariTape : IMedium
     }
 
     /// <summary>
-    ///  Replaces the blocks from an index on with new ones, as recording over the rest of the tape does.
+    ///  Replaces the blocks from an index on with new ones, as recording over the rest of the tape does. The
+    ///  sound track goes from there on too.
     /// </summary>
     /// <param name="index">The first block to replace.</param>
     /// <param name="blocks">The new blocks.</param>
@@ -226,6 +232,7 @@ public sealed class AtariTape : IMedium
     {
         if (_writeProtected) { throw new InvalidOperationException("The tape is write-protected."); }
         _blocks.RemoveRange(index, _blocks.Count - index);
+        Sound = Sound?.Until(Duration);
         _blocks.AddRange(blocks);
         IsDirty = true;
         Version++;

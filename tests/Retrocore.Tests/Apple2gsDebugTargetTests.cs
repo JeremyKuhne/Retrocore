@@ -98,7 +98,7 @@ public sealed class Apple2gsDebugTargetTests
             "serial2");
 
         string[] rows = ["model", "rom", "memory", "sound", "disk", "serial", "gamePort", "batteryRam"];
-        target.Hardware().Select(row => row.Id).Should().Equal(rows);
+        target.Hardware().Select(row => row.Id).Where(id => !id.StartsWith("slot", StringComparison.Ordinal)).Should().Equal(rows);
         target.Hardware().Single(row => row.Id == "memory").Value.Should().Be("4352 KB");
         target.Program.Load(0x02_FFFF, [0x12, 0x34]);
         target.Peek(0x03_0000).Should().Be(0x34);

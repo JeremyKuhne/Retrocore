@@ -10,6 +10,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Retrocore.Basic;
+using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
@@ -192,6 +193,21 @@ internal static class MediaTour
         Press(window, Key.Escape);
         Press(window, Key.Z, KeyModifiers.Control);
         await Settle(window);
+
+        // As a window leaves it that stops without closing.
+        byte[] saved = File.ReadAllBytes(disk);
+        byte[] changed = [.. saved];
+        changed[^1] ^= 0xFF;
+        using (UnsavedImages stopped = new()) { stopped.Keep([new(disk, FileRevision.Of(disk, saved), changed)]); }
+        Task recover = window.Recover();
+        await Shot("m09b-recover");
+        Press(window, Key.Enter);
+        await recover;
+        await Settle(window);
+        Expect(window.Left.Location?.IsUnsaved == true, "changes from a window that stopped come back");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Left.Location?.IsUnsaved == false && File.ReadAllBytes(disk).SequenceEqual(saved), "they can be undone");
         Application.Current?.RequestedThemeVariant = ThemeVariant.Dark;
         await Shot("m10-dark");
     }

@@ -1697,7 +1697,7 @@ export const machines: readonly Machine[] = [
         choices: [altoDrives]
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
-    // cache's ti99-roms/extract); the SDK can't build them yet. A cartridge, a standard, paged or Mini Memory .rpk or a
+    // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a standard, paged or Mini Memory .rpk or a
     // ROM image from >6000 (8 KB), goes in the cartridge port, a .wav tape in CS1, a sector dump or DMK disk in DSK1 of
     // the disk controller card, and the expansion box's 32K card if chosen. A program loads in the scratchpad at >8300,
     // or with the 32K card at >A000.

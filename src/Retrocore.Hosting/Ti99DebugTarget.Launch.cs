@@ -50,7 +50,8 @@ internal sealed partial class Ti99DebugTarget
     ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_TI99_ROMS</c> or the cache's
     ///   <c>ti99-roms/extract</c> folder, alone or in its <c>ti99_4a</c> folder: the ROM's halves
     ///   <c>994a_rom_hb.u610</c> and <c>994a_rom_lb.u611</c>, and <c>994a_grom0.u500</c>-<c>994a_grom2.u502</c>.
-    ///   The launch doesn't use the SDK's build of them yet, so <c>roms</c> can't be <c>sdk</c>.
+    ///   Without them, or with <c>roms</c> as <c>sdk</c>, they are the SDK's build (<see cref="LaunchRoms"/>), from
+    ///   <c>sdkRoms</c> or the sources beside the host.
     ///  </para>
     ///  <para>
     ///   A cartridge's images are its chips' contents as the address space holds them (<see cref="Ti99Cartridge"/>):
@@ -109,6 +110,9 @@ internal sealed partial class Ti99DebugTarget
         }
 
         List<Ti99PeripheralCard> cards = [];
+
+        // The cards' and the synthesizer's dumps sit beside the console's, whichever ROMs the console runs.
+        string? deviceRoms = romDirectory ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
         bool buildCards = args.String("roms") != "dumps";
         if (args.Bool("memoryExpansion") == true)
         {
@@ -124,12 +128,12 @@ internal sealed partial class Ti99DebugTarget
 
         if (diskController)
         {
-            cards.Add(new Ti99DiskController(LoadDiskDsr(romDirectory, buildCards, args.FullPath("sdkRoms"))));
+            cards.Add(new Ti99DiskController(LoadDiskDsr(deviceRoms, buildCards, args.FullPath("sdkRoms"))));
         }
 
         if (args.Bool("rs232Card") == true)
         {
-            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(romDirectory, buildCards, args.FullPath("sdkRoms"))));
+            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(deviceRoms, buildCards, args.FullPath("sdkRoms"))));
         }
 
         if (cards.Count > 0)
@@ -139,7 +143,7 @@ internal sealed partial class Ti99DebugTarget
 
         if (args.Bool("speech") == true)
         {
-            machine.AttachSpeech(new Ti99SpeechSynthesizer(LoadSpeechRoms(romDirectory)));
+            machine.AttachSpeech(new Ti99SpeechSynthesizer(LoadSpeechRoms(deviceRoms)));
         }
 
         for (int drive = 0; drive < disks.Length; drive++)
@@ -169,33 +173,12 @@ internal sealed partial class Ti99DebugTarget
         return target;
     }
 
-    /// <summary>
-    ///  Says why a launch would find no ROMs. Another fault, such as a chip of the wrong size, is still an exception.
-    /// </summary>
-    /// <param name="args">The launch's arguments.</param>
-    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
-    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
-    internal static string? MissingRoms(JsonObject args)
-    {
-        try
-        {
-            ChooseRoms(args);
-            return null;
-        }
-        catch (MissingRomsException exception)
-        {
-            return exception.Message.TrimEnd('.');
-        }
-    }
-
     private static (Ti99Roms Roms, string? Directory) ChooseRoms(JsonObject args) => LaunchRoms.Choose(
         args,
         RomVariable,
         RomFolder,
         dumps => LaunchRoms.Load(() => LoadRoms(dumps), RomsNeeded),
-        () => throw new MissingRomsException(
-            $"The TI-99/4A needs its ROMs, which the SDK can't build yet: set romDirectory or {RomVariable} to "
-                + $"{RomsNeeded}."));
+        () => Ti99SdkModules.BuildConsole(args.FullPath("sdkRoms")));
 
     // Reads a disk image into a drive, in place of the disk there.
     private static void InsertDisk(FloppyDrive drive, string path)
@@ -216,7 +199,7 @@ internal sealed partial class Ti99DebugTarget
     ///  Loads the disk controller's DSR ROM from the console's ROM folder, or from its <c>ti99_fdc</c> folder or the
     ///  <c>ti99_4a</c> folder the console's dumps may be in; with neither chip there, builds it from the SDK's source.
     /// </summary>
-    /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <param name="directory">The folder, or null when there is none.</param>
     /// <param name="build">Whether the SDK's build may take the missing dumps' place.</param>
     /// <param name="sources">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The DSR ROM's 8 KB from <c>&gt;4000</c>.</returns>
@@ -270,7 +253,7 @@ internal sealed partial class Ti99DebugTarget
     ///  Loads the Speech Synthesizer's speech ROMs from the console's ROM folder, or from its <c>ti99_speech</c> folder
     ///  or the <c>ti99_4a</c> folder the console's dumps may be in.
     /// </summary>
-    /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <param name="directory">The folder, or null when there is none.</param>
     /// <returns>The vocabulary's 32 KB, the first chip's first.</returns>
     /// <exception cref="ArgumentException">A chip is missing or the wrong size.</exception>
     internal static byte[] LoadSpeechRoms(string? directory)
@@ -278,7 +261,9 @@ internal sealed partial class Ti99DebugTarget
         string needed = $"its speech ROMs, MAME's {SpeechSet} set ({string.Join(" and ", s_speechRoms)})";
         if (directory is null)
         {
-            throw new ArgumentException($"The Speech Synthesizer needs {needed}: set romDirectory to their folder.");
+            throw new ArgumentException(
+                $"The Speech Synthesizer needs {needed}: set romDirectory to their folder, and roms to sdk if the "
+                    + "console's aren't there.");
         }
 
         string[] folders = [directory, Path.Join(directory, SpeechSet), Path.Join(directory, "ti99_4a")];
@@ -310,7 +295,7 @@ internal sealed partial class Ti99DebugTarget
     ///  Loads the RS232 card's DSR ROM from the console's ROM folder, or from its <c>ti99_rs232</c> folder or the
     ///  <c>ti99_4a</c> folder the console's dumps may be in; without the dump, builds it from the SDK's source.
     /// </summary>
-    /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <param name="directory">The folder, or null when there is none.</param>
     /// <param name="build">Whether the SDK's build may take a missing dump's place.</param>
     /// <param name="sources">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The DSR ROM's 4 KB from <c>&gt;4000</c>.</returns>

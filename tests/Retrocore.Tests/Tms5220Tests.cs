@@ -84,18 +84,19 @@ public class Tms5220Tests
 
     /// <summary>
     ///  Load Address sends nibbles to the speech ROM, the first the least significant, and Read Byte reads the next
-    ///  eight bits for the next read only; reads after it give the status.
+    ///  eight bits for the next read only, the first bit, the ROM byte's least significant, as D0, the most
+    ///  significant; reads after it give the status.
     /// </summary>
     [TestMethod]
     public void ReadByteReadsTheSpeechRom()
     {
         byte[] contents = new byte[Tms6100.Size];
-        contents[0x351A] = 0xAA;
-        contents[0x351B] = 0x12;
+        contents[0x351A] = 0b0011_0101;
+        contents[0x351B] = 0x48;
         Tms5220 chip = new([new Tms6100(contents, bank: 0)]);
         LoadAddress(chip, 0x351A);
         chip.Write(0x10);
-        chip.Read().Should().Be(0xAA);
+        chip.Read().Should().Be(0b1010_1100);
         chip.Read().Should().Be(Tms5220.BufferLow | Tms5220.BufferEmpty);
         chip.Write(0x10);
         chip.Read().Should().Be(0x12);

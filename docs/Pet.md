@@ -13,6 +13,7 @@ keyboard, sound on the VIA's CB2, two Datasettes and the IEEE-488 bus with 4040 
 | PET 4032 with the business keyboard | `pet4032-business` | The same, with the business keyboard and its editor. |
 
 This guide covers what it emulates, its ROMs and their sources, tapes and disks, and how to debug on it.
+[The backlog](backlog/Pet.md) has what is left.
 
 Debugger memory inspection reads the current keyboard, cassette sense and IEEE-488 pin levels without sampling
 PIA/VIA edges, acknowledging interrupt flags, releasing handshakes or counting Timer 2 pulses. Normal CPU reads

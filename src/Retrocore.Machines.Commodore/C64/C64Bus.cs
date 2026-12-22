@@ -33,7 +33,7 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   The SID's paddle inputs come through a 4066 switch that CIA 1's PA6 and PA7 pins drive: PA6 high connects control
 ///   port 1's two paddles, PA7 high port 2's. With both high the two resistances in parallel read lower than either,
 ///   taken here as the lower of the two; with neither, the SID reads <c>$FF</c>. Which pin chooses which port is from
-///   the 64's references, to be checked with the rest in phase C1e.
+///   the 64's references, not checked against the machine.
 ///  </para>
 ///  <para>
 ///   CIA 1 (<c>$DC00</c>), whose interrupt is the IRQ with the VIC-II's: port A drives the keyboard's columns and port

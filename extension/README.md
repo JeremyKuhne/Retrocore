@@ -1963,8 +1963,8 @@ tokenizing and to every program on the 1980 DOS 3.3 System Master. A listing typ
 back the same program, but for what typing cannot make: a constant RENUMBER changed
 keeps the first digit it was typed with, which nothing reads, and a quote inside a
 string shows as `{$A2}`.
-[BasicDebugging.md](../docs/backlog/BasicDebugging.md) is the plan for the rest of
-BASIC debugging.
+[BasicDebugging.md](../docs/backlog/BasicDebugging.md) has what is left: programs on disk
+images, and Color BASIC's tapes.
 
 ## Machine and Drives
 

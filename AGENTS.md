@@ -35,10 +35,9 @@ devices, formats and ROM sources, and parts being reworked, are designed from re
 - **Existing work stays as it is.** Code that already follows MAME's BSD-3 sources keeps its credits. A class that
   says it takes something from an emulator but has no THIRD-PARTY-NOTICES entry gets one when it is next changed.
 - **Vendor listings and sources** used for checking (Xerox's microcode, Apple's and Coleco's listings) give names and
-  facts only and stay out of the repository, as [ConvertingSources.md](docs/ConvertingSources.md) says; what
-  vendor-derived code the ROM sources may carry is decision D8 of
-  [the alignment plan](docs/backlog/ConversionAlignment.md), and MIT-licensed vendor code such as Microsoft's
-  BASIC is carried with its license.
+  facts only and stay out of the repository, as [ConvertingSources.md](docs/ConvertingSources.md) says; it also says
+  what vendor-derived code the ROM sources may carry, and MIT-licensed vendor code such as Microsoft's BASIC is carried
+  with its license.
 
 ## Assembly sources
 

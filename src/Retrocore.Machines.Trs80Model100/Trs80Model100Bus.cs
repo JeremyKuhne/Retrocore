@@ -30,7 +30,8 @@ namespace Retrocore.Machines.Trs80Model100;
 ///     driver 8, bit 1 selects driver 9, bit 2 picks the beeper's source, bit 3 puts the UART on the modem, bit 4 turns
 ///     the power off, bit 5 is the beeper's level, and bits 6 and 7 are RS-232 DTR and RTS, active low. Port C reads
 ///     the clock's DATA OUT (bit 0), the printer's BUSY low and high (bits 1 and 2), the bar-code wand (bit 3), and
-///     RS-232 CTS and DSR, active low (bits 4 and 5), asserted while the Portable Disk Drive is plugged in.
+///     RS-232 CTS and DSR, active low (bits 4 and 5), asserted while the Portable Disk Drive is plugged in
+///     and the UART is off the modem.
 ///    </description>
 ///   </item>
 ///   <item>

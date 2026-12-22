@@ -233,8 +233,9 @@ What is missing in shared code, beyond the chips:
 
 - **The E clock** that the 6850s and autovectors wait for ([M68000-Lisa.md](M68000-Lisa.md#the-68000)): `StBus` ends
   those cycles in time with E, as `MacBus` does, with a phase that phase 0 still has to settle. For the rest, the
-  core has what the machine needs: `BusHeldUntil` for the blitter's and the DMA chip's turns, `DevicesReset` for the `RESET`
-  instruction, and `SetInterruptLevel` for an interrupt from a given clock, which decides a raster effect's position.
+  core has what the machine needs: `BusHeldUntil` for the blitter's and the DMA chip's turns, `DevicesReset` for the
+  `RESET` instruction, and `SetInterruptLevel` for an interrupt from a given clock, which decides a raster effect's
+  position.
 - **FAT volumes.**
 
 ## Evidence

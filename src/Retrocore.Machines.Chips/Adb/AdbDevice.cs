@@ -16,8 +16,9 @@ namespace Retrocore.Machines.Chips;
 ///   and is a 1 when the line is low for less than half of it.
 ///  </para>
 ///  <para>
-///   A Listen of register 3 changes the address and the service request's enable with the handler, unless the handler
-///   is a reserved one (<em>Inside Macintosh</em>, volume V, page 365).
+///   A Listen of register 3 with a handler the device knows, or 0 to keep the one it has, changes the address and the
+///   service request's enable too (<em>Inside Macintosh</em>, volume V, page 365). One with a handler it does not know
+///   is ignored, as both books have it, which is taken to mean the whole command.
 ///  </para>
 ///  <para>
 ///   Not modeled: the 50 microsecond bits of the specification's high speed mode, which neither book has.
@@ -393,8 +394,8 @@ public abstract class AdbDevice
         }
     }
 
-    // Register 3. The address sent is a random one, so that two devices at one address collide: the sequence keeps
-    // apart the high halves of the numbers of devices that have been asked as often.
+    // Register 3. The address sent is a random one, so that two devices at one address collide. The devices'
+    // numbers start multiples of 16 apart and each step keeps them so: devices asked as often never agree.
     private int TalkStatus()
     {
         _random = (byte)((_random * 5) + 1);
@@ -418,9 +419,10 @@ public abstract class AdbDevice
                 // The self-test passes.
                 break;
             default:
+                if (handler != 0 && !Supports(handler)) { break; }
+                if (handler != 0) { Handler = handler; }
                 Address = address;
                 ServiceRequestEnabled = (high & 0x20) != 0;
-                if (handler != 0 && Supports(handler)) { Handler = handler; }
                 break;
         }
     }

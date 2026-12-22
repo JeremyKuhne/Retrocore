@@ -122,9 +122,10 @@ public class AdbDeviceTests
         host.Talk(0x3F).Should().MatchRegex("^6.01$");
         host.Listen(0x3B, 0x2302);
         mouse.Handler.Should().Be(2);
-        host.Listen(0x3B, 0x0333);
-        mouse.Handler.Should().Be(2, "it has no such handler");
-        mouse.ServiceRequestEnabled.Should().BeFalse("the rest of the register changes");
+        host.Listen(0x3B, 0x0833);
+        (mouse.Address, mouse.Handler).Should().Be(((byte)3, (byte)2), "it has no such handler");
+        host.Listen(0x3B, 0x0302);
+        mouse.ServiceRequestEnabled.Should().BeFalse("the rest of the register changes with the handler");
 
         host.Listen(0x3B, 0x08FD);
         mouse.Address.Should().Be(3, "its button is up");
@@ -200,5 +201,28 @@ public class AdbDeviceTests
         keyboard.SetKey(AdbKeyboard.Shift, down: false);
         host.Send(0x21);
         host.Talk(0x2C).Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  The keyboard's activator is Open Apple, and a line held low after its answer's start bit stops it, with the
+    ///  data kept.
+    /// </summary>
+    [TestMethod]
+    public void TheKeyboardHasAnActivatorAndYields()
+    {
+        AdbKeyboard keyboard = new();
+        AdbTestHost host = new(keyboard);
+        host.Listen(0x2B, 0x08FD);
+        keyboard.Address.Should().Be(2);
+        keyboard.SetKey(AdbKeyboard.Command, down: true);
+        host.Listen(0x2B, 0x08FD);
+        keyboard.Address.Should().Be(8);
+
+        host.Send(0x8C);
+        host.Wait(210);
+        host.Bus.Line.Should().BeFalse("the start bit has begun");
+        host.Pull(2500);
+        host.Wait(200);
+        host.Talk(0x8C).Should().Be("37FF");
     }
 }

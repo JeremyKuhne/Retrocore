@@ -162,7 +162,8 @@ public sealed class AdbKeyboard : AdbDevice
     }
 
     /// <summary>
-    ///  Drops the transitions waiting to be sent, and sends the keys that are down again, the modifiers first.
+    ///  Drops the transitions waiting to be sent, and sends the keys that are down again, the modifiers first, as the
+    ///  keyboard is to look at those first (specification, 7.2.3).
     /// </summary>
     protected override void Flush()
     {

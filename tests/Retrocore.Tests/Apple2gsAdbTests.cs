@@ -54,7 +54,8 @@ public class Apple2gsAdbTests
         Apple2gsMachine machine = Applesoft(version);
         machine.Type("PRINT 355/113\r");
         machine.Screen().Should().NotContain("PRINT");
-        while (((IKeyboard)machine).Pending != 0) { machine.StepCycle(); }
+        for (int i = 0; i < 20_000_000 && ((IKeyboard)machine).Pending != 0; i++) { machine.StepCycle(); }
+        ((IKeyboard)machine).Pending.Should().Be(0);
         machine.Screen().Should().Contain("PRINT 355/113", "the program has taken every key");
         machine.RunUntil("3.14159292");
         ((IKeyboard)machine).Pending.Should().Be(0);

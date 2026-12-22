@@ -344,7 +344,8 @@ What the documents and Apple's firmware said about ADB:
 - Bit 14 of a mouse's register 3 is set, as the Macintosh books have a device with no use for it; [1 ch. 6, Table 6-12]
   gives only its use in the keyboard.
 - A Flush has the keyboard send the keys that are down again, by Apple's keyboard specification (in
-  `freeport-supplemental-documentation-1986-12`), which the firmware counts on: it forgets the modifiers as it flushes.
+  `freeport-supplemental-documentation-1986-12`, 6.9). The firmware clears its own record of the modifiers before it
+  sends a Flush, and so learns them again.
 - [1 ch. 6] calls bit 12 of a device's register 3 the service request's enable in one place and bit 13 in Table 6-12;
   bit 13 is right, as in the 1985 specification's figure.
 - As it starts, the firmware fills the mouse's registers, so `$C027` shows a movement waiting before there is one.

@@ -48,12 +48,15 @@ namespace Retrocore.Machines.Chips;
 ///   disk's own kind of sectors go in its blocks.
 ///  </para>
 ///  <para>
-///   The single-sided drive [5] has fewer lines: it says it has one side, and a line it only takes the command to
-///   eject on, and two it has reserved, read 1. Its motor doesn't start without a disk, and [5] doesn't have it turn a
-///   disk by itself as it goes in. A step takes it 12 ms. It turns as fast as the computer has it (<see
-///   cref="Speed"/>), and at its zone's speed 489,600 bits pass the head in a second, so they come faster or slower as
-///   it turns faster or slower. What it writes takes a cell each all the same, as if it turned at its zone's speed.
-///   The computer has to hold LSTRB for 750 ms to eject a disk; here the disk goes out as LSTRB rises.
+///   The single-sided drive [5] has fewer lines: it says it has one side. The line that says on the others that the
+///   disk was switched is the eject command's own here, and always reads 1. [5] has two more reserved. By [4] software
+///   tells this drive from the 800K one by the last's reading 0. The other, which is 0 on the others once they are
+///   ready, is always 1 here, a guess, so how long this drive takes to be ready isn't modeled. Its motor doesn't start
+///   without a disk, and [5] says nothing of a turn as a disk goes in. A step takes it 12 ms. It turns as fast as the
+///   computer has it (<see cref="Speed"/>), and at its zone's speed 489,600 bits pass the head in a second, so they
+///   come faster or slower as it turns faster or slower. What it writes takes a cell each all the same, as if it
+///   turned at its zone's speed. The computer has to hold LSTRB for 750 ms to eject a disk; here the disk goes out as
+///   LSTRB rises.
 ///  </para>
 ///  <para>
 ///   References: [1] <em>3.5 Inch Double Sided Disk Drive Specification</em>, 699-0321 and 699-0452-A (Apple, 1985 and
@@ -228,7 +231,7 @@ public sealed class SonyDrive
         0xB => IsTurning && (_position * 120L / BitsOn(Track) & 1) != 0,
         0xD => IsMfm,
         0xE => !IsReady || IsSingleSided,
-        0xF => !(IsSuperDrive && Disk is { IsHighDensity: true }),
+        0xF => !IsSingleSided && !(IsSuperDrive && Disk is { IsHighDensity: true }),
         _ => false
     };
 
@@ -253,7 +256,7 @@ public sealed class SonyDrive
             throw new ArgumentException("Only a SuperDrive reads MFM disks.", nameof(disk));
         }
 
-        // Taking the same disk out first puts what was written on it in its blocks.
+        // The disk in the drive, which may be this one, comes out first, with what was written on it in its blocks.
         Eject();
         byte format = disk.Sides == 1 ? SingleSidedFormat : DoubleSidedFormat;
         Insert(disk, disk.IsMfm ? null : DiskCopyImage.Create("", disk.ToImage(), [], format), disk.Sides);

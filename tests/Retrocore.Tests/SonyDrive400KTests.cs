@@ -89,6 +89,7 @@ public class SonyDrive400KTests
         Sense(drive, line: 0x3).Should().BeTrue();
         drive.Wait(1000 * ClocksPerMillisecond);
         Sense(drive, line: 0xE).Should().BeTrue();
+        Sense(drive, line: 0xF).Should().BeFalse("Apple's drive status codes tell it from the 800K one by this");
 
         Command(drive, line: 0x1);
         drive.Wait((12 * ClocksPerMillisecond) - 1);

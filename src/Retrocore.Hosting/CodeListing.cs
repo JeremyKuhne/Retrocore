@@ -27,7 +27,8 @@ internal static class CodeListing
     // The one that a ProDOS system program loads at, whatever its auxiliary type.
     private const int SystemProgram = 0x2000;
 
-    // The type of SOS's own files, an interpreter among them.
+    // ProDOS's own type and SOS's, an interpreter among them. One disk can start both, and hold both's files.
+    private const int ProDosSystemFile = 0xFF;
     private const int SosSystemFile = 0x0C;
 
     // How many of an instruction's bytes are shown in their column, which the longest of these processors' fit in.
@@ -43,7 +44,7 @@ internal static class CodeListing
     /// <exception cref="NotSupportedException">The file system says nothing of the processor.</exception>
     internal static FilePreview Of(string fileSystem, MediaFile file, byte[] contents)
     {
-        (InstructionSet set, string name) = Processor(fileSystem);
+        (InstructionSet set, string name) = Processor(fileSystem, file);
         (List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks, int? entry) = Blocks(fileSystem, file, contents);
         using ValueStringBuilder text = new(stackalloc char[256]);
         Span<char> written = stackalloc char[Disassembler.InstructionTextBufferSize];
@@ -85,12 +86,13 @@ internal static class CodeListing
         return new(FilePreviewKind.Code, text.ToString(), name);
     }
 
-    private static (InstructionSet Set, string Name) Processor(string fileSystem)
+    private static (InstructionSet Set, string Name) Processor(string fileSystem, MediaFile file)
     {
         (string set, string name) = fileSystem switch
         {
-            "ProDOS" => ("Rockwell65C02", "65C02"),
-            "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" => ("Mos6502", "6502"),
+            "ProDOS" or "SOS" when file.TypeCode == ProDosSystemFile => ("Rockwell65C02", "65C02"),
+            "ProDOS" when file.TypeCode != SosSystemFile => ("Rockwell65C02", "65C02"),
+            "ProDOS" or "DOS 3.2" or "DOS 3.3" or "SOS" or "Acorn DFS" => ("Mos6502", "6502"),
             "RS-DOS" => ("M6809", "6809"),
             "CP/M (Altair)" => ("I8080", "8080"),
             _ when FilePreview.IsCommodore(fileSystem) => ("Mos6502", "6502"),
@@ -131,9 +133,12 @@ internal static class CodeListing
             return ([(TransientArea, contents)], TransientArea);
         }
 
-        if (fileSystem == "ProDOS" && file.TypeCode == 0xFF) { return ([(SystemProgram, contents)], SystemProgram); }
+        if (fileSystem is "ProDOS" or "SOS" && file.TypeCode == ProDosSystemFile)
+        {
+            return ([(SystemProgram, contents)], SystemProgram);
+        }
 
-        if (fileSystem == "SOS" && file.TypeCode == SosSystemFile)
+        if (fileSystem is "ProDOS" or "SOS" && file.TypeCode == SosSystemFile)
         {
             try
             {
@@ -152,8 +157,7 @@ internal static class CodeListing
         return ([(first, contents.AsMemory(skipped))], (int?)file.ExecutionAddress & 0xFFFF);
     }
 
-    // The blocks with each that goes on from the one before it made one with that, as a file's records can end anywhere in
-    // an instruction.
+    // A block that goes on from the one before it is joined to it, as a file's records can end inside an instruction.
     private static List<(int Address, ReadOnlyMemory<byte> Bytes)> Joined(List<(int Address, ReadOnlyMemory<byte> Bytes)> blocks)
     {
         List<(int Address, List<byte> Bytes)> joined = [];

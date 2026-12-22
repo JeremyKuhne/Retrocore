@@ -64,6 +64,7 @@ CV = $25
 
 ; The Apple IIgs's soft switches, the firmware's memory in bank $E1 and the entries the Monitor calls.
 .include "Apple2gsMonitor/Equates.asm"
+.include "Apple2gsMonitor/FunctionEntries.asm"
 
 ; The numbers of the functions the Monitor has the firmware run.
 .include "Apple2gsMonitor/FirmwareFunctions.asm"

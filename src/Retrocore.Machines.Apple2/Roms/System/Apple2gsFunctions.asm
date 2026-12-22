@@ -1,0 +1,69 @@
+; retrocore: style=strict
+;; The Apple IIgs's firmware functions, ROM 01 ($9F88-$AACF of bank $FF)
+;;
+;; What the Monitor and the 80-column firmware have <Apple2gsMonitor:CallFirmware> do, lower in the ROM's bank $FF,
+;; assembles byte-identically from these files, in address order:
+;;
+;; - Apple2gsFunctions/Dispatcher.asm, $9F88-$A05C: <DispatchFunction> and its tables of the functions.
+;; - Apple2gsFunctions/State.asm, $A05D-$A2A2: the bell, the standard registers, paddles, and what starts at power-up.
+;; - Apple2gsFunctions/Registers.asm, $A2A3-$A4E5: the T, S and "=" commands, and the registers shown after a BRK.
+;; - Apple2gsFunctions/Errors.asm, $A4E6-$A5D3: a fatal system error, and no startup device.
+;; - Apple2gsFunctions/Arithmetic.asm, $A5D4-$A683: the "+", "-", "*" and "_" commands.
+;; - Apple2gsFunctions/RomTools.asm, $A684-$A6A7: a ROM with tools in bank $F8.
+;; - Apple2gsFunctions/Run.asm, $A6A8-$A830: the R, G, X and U commands.
+;; - Apple2gsFunctions/Time.asm, $A831-$A8FB: the "=T" command.
+;; - Apple2gsFunctions/BankZero.asm, $A8FC-$A98B: calls to the Monitor and the 80-column firmware in bank $00.
+;; - Apple2gsFunctions/Accessories.asm, $A98C-$AA51: the Monitor as a desk accessory.
+;; - Apple2gsFunctions/Examine.asm, $AA52-$AACF: showing memory.
+;;
+;; The source assembles in bank $00, as the Monitor's does, and <FIRMWARE_BANK> is in the addresses that need the bank.
+;; The functions run in bank $FF, in native mode with 8-bit registers, at the fast speed. The rest of them, from $AAD0
+;; up, have no source yet: Apple2gsFunctions/Equates.asm has their addresses.
+;;
+;; `ROM_VERSION` is 1: ROM 00 and ROM 03 have other versions of this code, which this source does not build.
+;;
+;; Maintained by hand. Apple2gsSourceTests checks that it assembles byte-identically.
+
+.ifndef ROM_VERSION
+ROM_VERSION = 1
+.endif
+; Only the build the digest test checks.
+.assert ROM_VERSION = 1, "ROM_VERSION is 1."
+.cpu W65C816
+
+; The functions run in native mode with 8-bit registers.
+.a8
+.i8
+
+; Apple II text has bit 7 set, so this source's characters and strings assemble that way.
+.repeat 128, character
+.charmap character, character | $80
+.endrepeat
+
+; The IIe's page zero, soft switches and keys, and the Monitor's entry points.
+.include "IIeEquates.asm"
+.include "MonitorEntries.asm"
+
+; The Apple IIgs's soft switches, the numbers of the functions, and the names of what this source does not have.
+.include "Apple2gsMonitor/Equates.asm"
+.include "Apple2gsMonitor/FirmwareFunctions.asm"
+.include "Apple2gsFunctions/Equates.asm"
+
+.org $9F88
+
+.include "Apple2gsFunctions/Dispatcher.asm"
+.include "Apple2gsFunctions/State.asm"
+.include "Apple2gsFunctions/Registers.asm"
+.include "Apple2gsFunctions/Errors.asm"
+.include "Apple2gsFunctions/Arithmetic.asm"
+.include "Apple2gsFunctions/RomTools.asm"
+.include "Apple2gsFunctions/Run.asm"
+.include "Apple2gsFunctions/Time.asm"
+.include "Apple2gsFunctions/BankZero.asm"
+.include "Apple2gsFunctions/Accessories.asm"
+.include "Apple2gsFunctions/Examine.asm"
+
+; The functions the Monitor calls near, at the addresses it has.
+.assert CallCharacterOut = $A959, "CallCharacterOut must stay at $A959."
+.assert CallScreenOut = $A95E, "CallScreenOut must stay at $A95E."
+.assert CallResetScreen = $A97B, "CallResetScreen must stay at $A97B."

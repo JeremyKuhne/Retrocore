@@ -702,6 +702,27 @@ internal static class SdkModules
     internal static AssemblyResult AssembleApple2gsFirmware(string path, Apple2gsRomVersion version) =>
         AssembleApple2gsRom(path, version, origin: 0xC300, size: 0x0D00);
 
+    /// <summary>
+    ///  Gets the root of the source of the Apple IIgs firmware's functions.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path of <c>Apple2gsFunctions.asm</c>.</returns>
+    internal static string Apple2gsFunctionsPath(string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", "Apple2gsFunctions.asm");
+
+    /// <summary>
+    ///  Assembles the Apple IIgs firmware's functions, byte-identical to $9F88-$AACF of bank $FF of ROM 01, the only
+    ///  ROM the source builds.
+    /// </summary>
+    /// <param name="path">The <c>Apple2gsFunctions.asm</c> source.</param>
+    /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
+    /// <returns>
+    ///  The assembly, at the functions' addresses in bank $00; they run in bank $FF, the only one that has them.
+    /// </returns>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    internal static AssemblyResult AssembleApple2gsFunctions(string path, Apple2gsRomVersion version) =>
+        AssembleApple2gsRom(path, version, origin: 0x9F88, size: 0x0B48);
+
     private static AssemblyResult AssembleApple2gsRom(string path, Apple2gsRomVersion version, ushort origin, int size)
     {
         int number = version switch

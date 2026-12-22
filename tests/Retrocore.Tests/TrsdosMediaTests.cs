@@ -78,7 +78,7 @@ public sealed class TrsdosMediaTests
         byte[] hello = entries[..32];
         hit[8].Should().Be(LdosDisk.Hash("HELLO   CMD"u8));
         hello[0].Should().Be(LdosDisk.InUse);
-        hello[1..5].Should().Equal(0, 0, 1, 0);
+        hello[1..5].Should().Equal([0x40, 0, 1, 0], "it is not backed up, has no date and uses a byte of its last sector");
         hello[5..16].Should().Equal("HELLO   CMD"u8.ToArray());
         hello[16..22].Should().Equal(0x96, 0x42, 0x96, 0x42, 1, 0);
         hello[22..32].Should().Equal(0, 0x20, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF);
@@ -100,8 +100,8 @@ public sealed class TrsdosMediaTests
     }
 
     /// <summary>
-    ///  A name is the SDK's, once on the disk; a file too large for the free granules, or for an entry's four extents,
-    ///  is refused, and the disk is left as it was.
+    ///  A name is the SDK's, once on the disk; a file too large for the free granules is refused, and
+    ///  the disk is left as it was.
     /// </summary>
     [TestMethod]
     public void RefusesWhatItCannotHold()
@@ -120,15 +120,21 @@ public sealed class TrsdosMediaTests
         huge.Should().Throw<InvalidOperationException>().WithMessage("HUGE/DAT does not fit on the disk: it needs 134 granules*");
         Image(disk).Should().Equal(before);
 
-        // Granules 0 and 2 in use on each cylinder past 0 leave pieces of one granule each after cylinder 0's two.
+        // Granules 0 and 2 in use on each cylinder past 0 leave pieces of one granule each after cylinder 0's two, so a
+        // file of six has five extents, the last in an extension entry.
         FloppyDisk spotted = Blank();
         byte[] gat = Sector(spotted, 7, 0);
         for (int cylinder = 1; cylinder < 40; cylinder++) { gat[cylinder] = 0xFD; }
         spotted.Write(spotted.Track(7, 0).First(sector => sector.Sector == 0), gat, 0xF8);
-        byte[] spottedBefore = Image(spotted);
-        Action pieces = () => LdosDisk.Add(spotted, "SPOTTED", "DAT", new byte[6 * 6 * 256]);
-        pieces.Should().Throw<InvalidOperationException>().WithMessage("SPOTTED/DAT does not fit on the disk: its free granules are in 5 pieces*");
-        Image(spotted).Should().Equal(spottedBefore);
+        byte[] contents = [.. Enumerable.Range(0, 6 * 6 * 256).Select(index => (byte)(index * 11 / 7))];
+        LdosDisk.Add(spotted, "SPOTTED", "DAT", contents);
+        LdosDisk.Read(spotted, "SPOTTED", "DAT").Should().Equal(contents);
+        byte[] hit = Sector(spotted, 7, 1);
+        hit[8].Should().Be(LdosDisk.Hash("SPOTTED DAT"u8));
+        hit[9].Should().Be(hit[8]);
+        Sector(spotted, 7, 10)[22..32].Should().Equal(0, 0x21, 1, 0x20, 2, 0x20, 3, 0x20, 0xFE, 9);
+        Sector(spotted, 7, 11)[..2].Should().Equal(0x90, 8);
+        Sector(spotted, 7, 11)[22..32].Should().Equal(4, 0x20, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF);
     }
 
     /// <summary>
@@ -289,9 +295,12 @@ public sealed class TrsdosMediaTests
     private static byte[] Sector(FloppyDisk disk, int cylinder, int sector) =>
         disk.Track(cylinder, 0).First(found => found.Sector == sector).Data.ToArray();
 
-    // A 40-cylinder, single-sided, double-density LDOS disk of 18 sectors a track, three granules of six to a
-    // cylinder, its directory on cylinder 7, empty but for granule 0 of cylinder 0, the boot's.
-    private static FloppyDisk Blank()
+    /// <summary>
+    ///  Makes a 40-cylinder, single-sided, double-density LDOS disk of 18 sectors a track, three granules of six to a
+    ///  cylinder, its directory on cylinder 7, empty but for granule 0 of cylinder 0, the boot's.
+    /// </summary>
+    /// <returns>The disk.</returns>
+    internal static FloppyDisk Blank()
     {
         FloppyDisk disk = new();
         for (int cylinder = 0; cylinder < 40; cylinder++)

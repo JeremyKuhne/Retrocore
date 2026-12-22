@@ -40,7 +40,7 @@ POWER_UP_1 = $5C                    ;; PUPBT1's value after a start-up
 POWER_UP_2 = $93                    ;; PUPBT2's value after a start-up
 POWER_UP_3 = $25                    ;; PUPBT3's value after a start-up
 
-RESET_DELAY_PASSES = $8C            ;; the reset's delay, in passes of 256 loops: 0.1 s for the power to settle
+RESET_DELAY_PASSES = $8C            ;; the reset's delay, in passes of 256 loops: 0.1 s for the power; not in rev. 10
 RESET_KEPT_PAGE_3 = $ED             ;; the offset in page three from which a warm start keeps what is there
 MEMORY_TEST_START = $2800           ;; the RAM test's first byte: the machine has at least 16K
 CHECKSUM_CARTRIDGE_FIRST = $BFF0    ;; the first of the 256 bytes <CHECKSUM_CARTRIDGE> adds up

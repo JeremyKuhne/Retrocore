@@ -194,8 +194,8 @@ LOGO_RUNS:
     .byte $01, $11, $17, $1D, $2D, $33, $3E, LOGO_I
 
 ;; The logo's VVBLKD: gives each scan line the next colour, by writing COLPF0, whose shadow is COLOR0. It starts a step
-;; further back every other frame, so that the rainbow moves down the screen. In
-;; revision 11 IRQs wait until it has done.
+;; further back every other frame, so that the rainbow moves down the screen. In revision 11 IRQs wait until it has
+;; done.
 ;; See: <SHOW_LOGO>, <XITVBV>
 LOGO_RAINBOW:
 .if OS_1200XL_FIRST = 0

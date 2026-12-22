@@ -215,8 +215,8 @@ public static class A2rFormat
 
     // Where the index is in the first capture of a track, in revolutions, so the track's sectors are in order from it:
     // version 3's first index time, which is measured from the capture's start; 0 for version 2's captures, which
-    // start at the index, for a capture with no index time, and for a hard-sectored disk, whose index times include
-    // its sector holes'.
+    // start at the index, for a capture with no index time, and for a hard-sectored disk, whose index times this
+    // reader does not use.
     private static double Index(A2rImage a2r, A2rCapture capture, double revolution, double tick) =>
         a2r.HardSectors == 0 && capture.IndexTicks.Length != 0 ? Wrap(capture.IndexTicks[0] * tick / revolution) : 0;
 

@@ -511,8 +511,8 @@ PrintMessage16Far = $FFC4F7
 ;; The Control Panel.
 ControlPanel = $FF9283
 
-;; The Alternate Display Mode desk accessory: turns the copying of text page two to the slow memory on or off with
-;; Return, and leaves with Escape.
+;; The Alternate Display Mode desk accessory: Return turns the copying of text page two to the slow memory on or
+;; off and leaves, and Escape leaves.
 AlternateDisplayMode = $FF91AC
 
 ;; What <UserCommandVector> starts as: goes to <UserJump> in emulation mode.

@@ -1526,16 +1526,17 @@ internal sealed class MediaWindow : Window
         }
         else if (on?.Volume is { } other)
         {
-            text = $"Retrocore does not map {other.FileSystem} volumes in this kind of image yet.";
+            text = $"Retrocore has no map of this {other.FileSystem} volume yet.";
         }
 
         if (asked != _previews) { return; }
+        bool focus = _focusMap || _map.IsKeyboardFocusWithin;
+        _focusMap = false;
         _map.IsVisible = false;
         _preview.IsVisible = true;
         _previewTitle.Text = title;
         _preview.Text = text;
-        if (!_focusMap) { return; }
-        _focusMap = false;
+        if (!focus) { return; }
         if (_panes.IsVisible) { _active.FocusList(); }
         else { _preview.Focus(); }
     }

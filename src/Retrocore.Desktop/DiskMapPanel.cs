@@ -28,7 +28,7 @@ internal sealed class DiskMapPanel : DockPanel
     private readonly TextBox _bytes;
     private ISectorVolume? _volume;
     private SectorMap? _map;
-    private (string? Image, int? Volume, string File)? _file;
+    private (string Image, int? Volume, string File)? _file;
 
     /// <summary>
     ///  Makes the panel, with no map yet.
@@ -108,7 +108,10 @@ internal sealed class DiskMapPanel : DockPanel
         _volume = volume;
         _map = map;
         int selected = View.Selected;
-        (string? Image, int? Volume, string File)? shown = file is null ? null : (on.Image.Path, on.Number, file);
+        (string Image, int? Volume, string File)? shown = file is null
+            ? null
+            : (on.Image.Path ?? on.Image.Name, on.Number, file);
+
         if (file is not null && shown != _file)
         {
             for (int index = 0; index < map.Sectors.Count; index++)

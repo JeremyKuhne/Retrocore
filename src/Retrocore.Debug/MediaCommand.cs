@@ -655,13 +655,13 @@ internal static class MediaCommand
         (IMediaVolume volume, MediaReading reading) = source;
         if (volume is not ISectorVolume sectors)
         {
-            throw new NotSupportedException($"Retrocore does not map {volume.FileSystem} volumes in this kind of image yet.");
+            throw new NotSupportedException($"Retrocore has no map of this {volume.FileSystem} volume yet.");
         }
 
         string? path = name is null ? null : Find(volume, name).Path;
         SectorMap map = sectors.Map();
 
-        // A directory in a path is as it was typed, when no other path is.
+        // The path has its directories as they were typed, which can be in another case than the map has them.
         bool exact = path is not null && map.Sectors.Any(use => use.Files.Contains(path));
         StringComparison comparison = exact ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         output.WriteLine(Describe(volume));

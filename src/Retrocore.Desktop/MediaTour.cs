@@ -369,6 +369,12 @@ internal static class MediaTour
         await Settle(window);
         Expect(window.Map is not null && window.Left.IsKeyboardFocusWithin, "the map is back, and leaves the keyboard where it is");
         map.View.Focus();
+        await window.Undo(redo: true);
+        await Settle(window);
+        Expect(window.Map is null && window.Left.IsKeyboardFocusWithin, "a map that goes gives the keyboard to the list");
+        await window.Undo();
+        await Settle(window);
+        map.View.Focus();
         await window.Undo();
         await Settle(window);
         Expect(window.Map is not null && map.View.IsFocused, "a map that is read again keeps the keyboard");

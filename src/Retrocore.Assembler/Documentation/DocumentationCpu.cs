@@ -17,6 +17,7 @@ public sealed class DocumentationCpu
 
     private readonly Dictionary<string, IsaFlag> _words = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly HashSet<string> _registers = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly ExtensionWordCodec[] _codecs;
     private readonly bool _alternates;
 
     private DocumentationCpu(IsaDescription description)
@@ -33,6 +34,7 @@ public sealed class DocumentationCpu
         }
 
         Flags = description.Flags;
+        _codecs = [.. description.InstructionSets.Values.Select(set => set.Extensions).OfType<ExtensionWordCodec>()];
     }
 
     /// <summary>
@@ -60,13 +62,13 @@ public sealed class DocumentationCpu
 
     /// <summary>
     ///  Gets whether a name is one of the CPU's registers, including the Z80's alternate registers run
-    ///  together, as in <c>C'H'L'</c>.
+    ///  together, as in <c>C'H'L'</c>, and those only its operands name, as the TMS 9900's workspace registers are.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>Whether it names registers.</returns>
     public bool IsRegister(string name)
     {
-        if (_registers.Contains(name)) { return true; }
+        if (_registers.Contains(name) || _codecs.Any(codec => codec.IsRegister(name.AsSpan()))) { return true; }
         if (!_alternates || !name.EndsWith('\'')) { return false; }
         foreach (string part in name.Split(['\''], StringSplitOptions.RemoveEmptyEntries))
         {

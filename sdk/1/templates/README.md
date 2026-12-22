@@ -12,7 +12,7 @@ dotnet retrocore init 6502 --machines apple2,bbc          # in a folder of a rep
 dotnet retrocore new --list                               # the templates and their machines (--json for tools)
 ```
 
-There are three templates, each a hello world:
+There are four templates, each a hello world:
 
 - `6502`: the Apple-1 (`wozmon`), the Apple II (`dos33`, or `prodos`), the Apple III (`sos`), the PET, the
   Commodore 64 and the VIC-20 (`basic`), and the BBC Micro (`dfs`).
@@ -20,6 +20,7 @@ There are three templates, each a hello world:
   and the Apple II with the Z-80 SoftCard (`cpm`). Its sources are the [Z80 sample](../../../sample/z80/)'s.
 - `6809`: the Color Computer 1, 2 and 3 (`colorbasic`, or `diskbasic`). Its sources are the
   [6809 sample](../../../sample/6809/)'s.
+- `tms9900`: the TI-99/4A with the 32K memory expansion (`bare`).
 
 `ProjectScaffoldTests` checks that the `z80` and `6809` templates' sources are their samples', which
 `ProjectLaunchTests` boots on each target.
@@ -61,7 +62,8 @@ starts with:
 - An environment builds for the family's machines it runs on, as a target's `environment` does, less those whose boot
   media the SDK does not list (`cpm` and `trsdos` build only where it lists a disk). An environment may give its own
   `machine`, for a family whose machine does not run it, such as the TRS-80's Model 4 for `cpm`; the family's
-  `machine` is the default. `retrocore new --list` shows each environment's machines, and `--json` gives them to tools,
+  `machine` is the default. Its `options` are the machine options its targets get, as the TI-99/4A's
+  `"options": { "memoryExpansion": true }`. `retrocore new --list` shows each environment's machines, and `--json` gives them to tools,
   the family's first environment also as the family's own fields.
 - Every file but `template.json` is copied, except that of `src/platform/`'s folders only those the targets use go:
   each target's family's, its model's (its catalog id) and its environment's, and always `bare/` where the template
@@ -85,7 +87,8 @@ starts with:
   SOS, where the program waits, to its greeting), and the II Plus under ProDOS to its greeting and Bitsy Bye, where
   its QUIT goes, when ProDOS 2.4.3's disk is found; then the `z80` and `6809` templates' targets that need no disk of
   the user's own (`trs80-level2`, `coco-colorbasic`, `coco-diskbasic`) and, when their disks are found, those that do
-  (`trs80-trsdos`, `trs80-cpm`, `kaypro-cpm`, `apple2-cpm`).
+  (`trs80-trsdos`, `trs80-cpm`, `kaypro-cpm`, `apple2-cpm`). `ProjectScaffoldTests` plays the `tms9900` template's
+  transcript, when the console's ROMs are found.
 
 ## The repository's files
 
@@ -94,9 +97,10 @@ starts with:
 These placeholders in the text files are filled in: `{{name}}`, `{{cpu}}`, `{{version}}` (the tool's), `{{targets}}`
 (the README's rows), `{{firstTarget}}`, `{{workflow}}` (the workflow's path in the repository), `{{projectOption}}`
 (` --project <folder>` when the project is below the repository's root), `{{projectFolder}}` (that folder and a
-`/`), `{{notes}}` and `{{example}}` (the template's), `{{buildOptions}}` (` --allow-missing-media` when a target's image is built on the user's own boot media, as
-`prodos`, `trsdos` and `cpm` images are, which a CI runner has not) and `{{media}}` (the README's paragraph naming
-those targets, or nothing).
+`/`), `{{notes}}` and `{{example}}` (the template's), `{{buildOptions}}` (` --allow-missing-media` when a target needs
+files of the user's own, which a CI runner has not: the boot media a `prodos`, `trsdos` or `cpm` image is built on, or
+the ROM images of a machine the SDK has no ROM source for, as the TI-99/4A) and `{{media}}` (the README's paragraphs
+naming those targets, or nothing).
 
 | File | `retrocore new` | `retrocore init` |
 | --- | --- | --- |
@@ -113,7 +117,7 @@ folder when there is none; `retrocore new` makes a repository of its own, so its
 file with comments is never rewritten, as that would lose them: the command says what to add.
 
 The workflow restores the pinned tool, runs `dotnet retrocore build --all` and `dotnet retrocore test`, each with
-`--allow-missing-media` where a target needs the user's own boot media, then keeps `artifacts/`. Until the tool is
+`--allow-missing-media` where a target needs the user's own boot media or ROM images, then keeps `artifacts/`. Until the tool is
 published to a feed, `dotnet tool restore` needs a source holding its package: on the developer's machine, the folder
 feed `tools/Publish-LocalFeed.ps1` makes and adds as a NuGet source of the user, or `--add-source` with a folder
 holding the package. A workflow on GitHub can reach neither, so its restore fails until then.

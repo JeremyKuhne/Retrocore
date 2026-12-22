@@ -129,6 +129,11 @@ internal sealed record CatalogMachine(
     ];
 
     /// <summary>
+    ///  Gets whether the machine runs only on dumps of its ROMs, which the SDK can't build yet: the TI-99/4A.
+    /// </summary>
+    internal bool NeedsDumps => Machine == DebugMachines.Ti99;
+
+    /// <summary>
     ///  Gets every machine a project can target: the catalog's, but the ones without a project CPU.
     /// </summary>
     internal static IEnumerable<CatalogMachine> Targets => All.Where(machine => machine.Cpu is not null);

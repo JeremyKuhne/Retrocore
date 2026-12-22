@@ -1,0 +1,19 @@
+{
+  "description": "TMS 9900 assembly: a hello world for the TI-99/4A with the 32K memory expansion",
+  "cpu": "tms9900",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "notes": [
+    "The TI-99/4A's target gives it the 32K memory expansion, where the program loads. Without `memoryExpansion` a",
+    "  program has the scratchpad's 256 bytes alone, less what the console's ROM uses, which this one does not fit."
+  ],
+  "example": "\"ti99-scratchpad\": { \"machine\": \"ti99-4a\", \"environment\": \"bare\" }",
+  "families": {
+    "ti99": {
+      "machine": "ti99-4a",
+      "environments": [
+        { "environment": "bare", "suffix": "bare", "options": { "memoryExpansion": true } }
+      ]
+    }
+  }
+}

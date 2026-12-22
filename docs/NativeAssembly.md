@@ -853,7 +853,7 @@ registers are `R0`-`R15`; a byte instruction such as `MOVB` names the register a
 | --- | --- |
 | `R5` | A workspace register. |
 | `*R5` `*R5+` | Indirect through a register, and indirect with the register stepped by 1 for a byte or 2 for a word. |
-| `@e` | A symbolic (direct) address. |
+| `@e` | A symbolic (direct) address. A cheap local's keeps its own `@`, as in `b @@loop`. |
 | `@e(R5)` | An address indexed by `R1`-`R15`; `R0` cannot index, since its code is the symbolic address. |
 
 The other operands are as TI writes them: an immediate is a plain expression, as `LI R1,10` and `LWPI $8300`; a

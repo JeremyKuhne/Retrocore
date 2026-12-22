@@ -217,7 +217,7 @@ internal static class TestCommand
             }
 
             TargetBuild build = ProjectBuild.Build(target);
-            if (build.Media.Missing is not { } missing) { return (build, false); }
+            if ((build.Media.Missing ?? MissingRoms(target)) is not { } missing) { return (build, false); }
             if (allowMissingMedia)
             {
                 output.WriteLine($"{name}: skipped, as {missing}.");
@@ -234,6 +234,10 @@ internal static class TestCommand
             return (null, false);
         }
     }
+
+    // Why a target's machine can't run, its ROMs being ones the SDK can't build and their dumps not found, or null.
+    private static string? MissingRoms(ProjectTarget target) =>
+        target.Machine.NeedsDumps ? Ti99DebugTarget.MissingRoms(target.Options) : null;
 
     // Plays one transcript on a target, in a session of its own; false, having said why, when a step fails.
     private static bool Play(ProjectTarget target, ProjectTranscript transcript, string play, TextWriter error)

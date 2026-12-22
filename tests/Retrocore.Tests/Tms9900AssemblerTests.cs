@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.Tms9900;
+using Retrocore.Documentation;
 using Retrocore.Isa;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
@@ -124,6 +125,57 @@ public class Tms9900AssemblerTests
             "01020304");
 
         Convert.ToHexString(result.Sections[0].Bytes.Span).Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  The name after an address's <c>@</c> is looked up in its scopes, as one in an immediate is, and a cheap local
+    ///  there keeps its own <c>@</c>.
+    /// </summary>
+    [TestMethod]
+    public void AnAddressNamesASymbolInItsScope()
+    {
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource("""
+                .cpu TMS9900
+                .scope Console
+                .proc Start
+                    bl   @Fill
+                    mov  @Cursor + 2(R3), @Cursor
+                    li   R1, Cursor
+                    bl   @Inner::Leaf
+                @loop:
+                    b    @@loop
+                .endproc
+                .proc Fill
+                    b    *R11
+                .endproc
+                Cursor: .word 0
+                .scope Inner
+                Leaf: b @Cursor
+                .endscope
+                .endscope
+                    bl   @Console::Fill
+                """),
+            new AssemblyOptions(Tms9900Isa.Name, 0x6000, 34));
+
+        result.Diagnostics.Should().BeEmpty();
+        string expected = string.Concat(
+            "06A06016", "C823601A6018", "02016018", "06A0601A", "04606012", "045B", "0000", "04606018", "06A06016");
+
+        Convert.ToHexString(result.Sections[0].Bytes.Span).Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  A routine's comment may name the workspace registers, though they are in memory rather than the processor.
+    /// </summary>
+    [TestMethod]
+    public void DocumentationNamesTheWorkspaceRegisters()
+    {
+        DocumentationCpu cpu = DocumentationCpu.For(Tms9900Isa.Description);
+        cpu.IsRegister("R0").Should().BeTrue();
+        cpu.IsRegister("r15").Should().BeTrue();
+        cpu.IsRegister("WP").Should().BeTrue();
+        cpu.IsRegister("R16").Should().BeFalse();
     }
 
     /// <summary>

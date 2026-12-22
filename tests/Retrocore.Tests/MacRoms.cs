@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Macintosh;
+using Retrocore.Media;
 
 namespace Retrocore.Tests;
 
@@ -26,9 +27,31 @@ internal static class MacRoms
     /// <returns>The machine at power-up.</returns>
     public static MacintoshMachine LoadMachineOrSkip(MacModel model) => new(
         model,
-        model == MacModel.Mac128K
-            ? LoadOrSkip("mac128k/342-0220-a.u6d", "mac128k/342-0221-a.u8d")
-            : LoadOrSkip("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d"));
+        model.Id switch
+        {
+            "mac128k" => LoadOrSkip("mac128k/342-0220-a.u6d", "mac128k/342-0221-a.u8d"),
+            "mac512k" => LoadOrSkip("mac512k/342-0220-b.u6d", "mac512k/342-0221-b.u8d"),
+            "macplus" => LoadOrSkip("macplus/342-0341-c.u6d", "macplus/342-0342-b.u8d"),
+            _ => throw new ArgumentOutOfRangeException(nameof(model), model.Id, message: null)
+        });
+
+    /// <summary>
+    ///  Loads a System disk's raw image (the plans repository's <c>RetroCore/assets/mac-disks</c>) from
+    ///  <c>RETROCORE_MAC_DISKS</c> or the test cache's <c>mac-disks</c>, or ends the test inconclusive without it.
+    /// </summary>
+    /// <param name="name">The image's file name.</param>
+    /// <returns>The disk.</returns>
+    public static DiskCopyImage LoadDiskOrSkip(string name)
+    {
+        const int DoubleSided = 1600 * DiskCopyImage.SectorSize;
+        string folder = Environment.GetEnvironmentVariable("RETROCORE_MAC_DISKS")
+            ?? Path.Join(ExternalTestData.Root, "mac-disks");
+
+        string path = Path.Join(folder, name);
+        if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_MAC_DISKS to a folder with {name}."); }
+        byte[] data = File.ReadAllBytes(path);
+        return DiskCopyImage.Create("", data, [], data.Length == DoubleSided ? (byte)0x22 : (byte)0x02);
+    }
 
     // Interleaves the two chips, which hold the high and the low bytes.
     private static byte[] LoadOrSkip(string high, string low)
@@ -37,7 +60,7 @@ internal static class MacRoms
         string lowPath = Path.Join(Directory, low);
         if (!File.Exists(highPath) || !File.Exists(lowPath))
         {
-            Assert.Inconclusive("Set RETROCORE_MAC_ROMS to a folder with MAME's mac128k and mac512k sets unzipped.");
+            Assert.Inconclusive("Set RETROCORE_MAC_ROMS to a folder with MAME's mac128k, mac512k and macplus sets.");
         }
 
         byte[] highBytes = File.ReadAllBytes(highPath);

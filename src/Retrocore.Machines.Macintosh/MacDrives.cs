@@ -7,7 +7,8 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The Macintosh 128K's and 512K's disk drives on the IWM: the 400K one inside, and another that can be plugged in.
+///  The classic Macintosh's disk drives on the IWM: the one inside, and another that can be plugged in, both 400K on
+///  the 128K and 512K and 800K on the Plus.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -35,13 +36,26 @@ public sealed class MacDrives : IIwmDrives
     /// </summary>
     /// <param name="iwm">The IWM.</param>
     /// <param name="now">Gets the 68000 clock.</param>
-    internal MacDrives(Iwm iwm, Func<ulong> now)
+    /// <param name="isDoubleSided">Whether they are the 800K drives, else the 400K ones.</param>
+    internal MacDrives(Iwm iwm, Func<ulong> now, bool isDoubleSided)
     {
         _iwm = iwm;
         _now = now;
-        const string Inside = "3½-inch 400K floppy drive, one side, 80 tracks";
-        const string Outside = "Macintosh External Disk Drive, 3½-inch, 400K, one side, 80 tracks";
-        _drives = [Create("disk1", "Internal drive", Inside), Create("disk2", "External drive", Outside)];
+        string inside = isDoubleSided
+            ? "3½-inch 800K floppy drive, two sides, 80 tracks"
+            : "3½-inch 400K floppy drive, one side, 80 tracks";
+
+        string outside = isDoubleSided
+            ? "Macintosh 800K External Drive, 3½-inch, two sides, 80 tracks"
+            : "Macintosh External Disk Drive, 3½-inch, 400K, one side, 80 tracks";
+
+        SonyDriveKind kind = isDoubleSided ? SonyDriveKind.DoubleSided : SonyDriveKind.SingleSided;
+        _drives =
+        [
+            Create(kind, "disk1", "Internal drive", inside),
+            Create(kind, "disk2", "External drive", outside)
+        ];
+
         iwm.Drives = this;
     }
 
@@ -136,8 +150,8 @@ public sealed class MacDrives : IIwmDrives
     /// <returns>Whether it does.</returns>
     internal bool IsEnabled(MacFloppyDrive drive) => drive == Enabled;
 
-    private MacFloppyDrive Create(string id, string name, string description) =>
-        new(this, new SonyDrive(s_clock, SonyDriveKind.SingleSided), id, name, description);
+    private MacFloppyDrive Create(SonyDriveKind kind, string id, string name, string description) =>
+        new(this, new SonyDrive(s_clock, kind), id, name, description);
 
     private MacFloppyDrive? Enabled => _enabled switch
     {

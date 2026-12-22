@@ -6,12 +6,14 @@ using System.Buffers.Binary;
 using Retrocore.Cpu;
 using Retrocore.Cpu.M68000;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Chips.Scsi;
 
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The logic board the Macintosh 128K and 512K share: main memory, the ROM, the VIA, the serial controller, the disk
-///  controller and the clock on the 68000's bus, with the waits the board's PALs give each.
+///  The logic board of the Macintosh 128K, 512K and Plus: main memory, the ROM, the VIA, the serial controller, the
+///  disk controller and the clock on the 68000's bus, with the Plus's SCSI controller, and the waits the board's PALs
+///  give each.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -33,6 +35,18 @@ namespace Retrocore.Machines.Macintosh;
 ///   isn't documented; here one is at clock 0.
 ///  </para>
 ///  <para>
+///   The Plus's board [6] has the same PALs but for BMU2 in place of BMU0, and another, CAS, that selects its memory in
+///   sockets, the ROM and the SCSI controller. Its map differs from <c>$400000</c> to <c>$7FFFFF</c>. Its 128K ROM is
+///   there only below <c>$500000</c> whether the overlay is on or off, and where A17, which is the chips' output
+///   enable, is 0: from the ROM not repeating at <c>$420000</c>, the ROM knows that the board has SCSI and the larger
+///   clock [7]. The SCSI controller is from <c>$580000</c>, whose cycles are taken here to end as the ROM's do. Its
+///   registers are on A4-A6, and A9 selects it by DACK, for a byte of a DMA transfer. The program paces the transfer,
+///   as the controller's interrupt and DMA request pins aren't connected [6]. The controller's read strobe is UDS and
+///   its write strobe LDS, whether the 68000 reads or writes, so a program reads at even addresses and writes at odd
+///   ones; here the other strobe does nothing, where on the board a write at an even address reads the chip. Memory of
+///   1, 2 or 4 MB repeats through its 4 MB. A Plus can also have 2.5 MB, which isn't modeled.
+///  </para>
+///  <para>
 ///   The serial controller and the VIA are on the high half of the bus, the disk controller on the low half [1]. The
 ///   serial controller's read strobe is the decode of <c>$800000</c>-<c>$9FFFFF</c> and its write strobe is LDS [2], so
 ///   a word access in its read half gives it both, which resets it [4]. The board's clock changes phase on such an
@@ -50,8 +64,9 @@ namespace Retrocore.Machines.Macintosh;
 ///   maps of a 1983 prototype and run as the schematic wires them (the plans repository's
 ///   <c>docs/macintosh/pals/sim</c>); [3] <em>Guide to the Macintosh Family Hardware</em>, second edition (Apple,
 ///   1990), chapter 3; [4] <em>Z8030/Z8530 SCC Technical Manual</em> (Zilog, 1986), the pin descriptions; [5]
-///   <em>M68000 Microprocessors User's Manual</em>, revision 8 (Motorola, 1993), appendix B; and <em>Inside
-///   Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985), for the VIA's lines.
+///   <em>M68000 Microprocessors User's Manual</em>, revision 8 (Motorola, 1993), appendix B; [6] schematic 050-0159-A
+///   (Apple); [7] Macintosh Technical Note 37 (Apple, June 1986); and <em>Inside Macintosh</em>, "The Macintosh
+///   Hardware", second draft (Apple, February 1985), for the VIA's lines.
 ///  </para>
 /// </remarks>
 public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
@@ -70,12 +85,16 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const int ShortestCycle = 4;
 
     private const uint AddressMask = 0xFF_FFFF;
+    private const uint A17 = 1 << 17;
     private const uint A19 = 1 << 19;
     private const uint A20 = 1 << 20;
     private const uint A21 = 1 << 21;
     private const uint SccChannelA = 0x02;
     private const uint SccData = 0x04;
     private const int RegisterShift = 9;
+    private const uint ScsiAcknowledge = 1 << 9;
+    private const int ScsiRegisterShift = 4;
+    private const int ScsiInputData = 6;
     private const ushort Undriven = 0xFFFF;
 
     // The VIA's port A.
@@ -97,6 +116,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     private readonly byte[] _ram;
     private readonly byte[] _rom;
+    private readonly bool _isPlus;
     private readonly CycleClock _viaClock = new();
     private ulong _clock;
     private ulong _nextVia = ClocksPerViaCycle;
@@ -112,24 +132,40 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     /// <summary>
     ///  Creates the board at power-up, its memory 0.
     /// </summary>
-    /// <param name="rom">The ROM, high byte first, copied.</param>
-    /// <param name="ramSize">The size of main memory: 128K or 512K.</param>
-    /// <exception cref="ArgumentException"><paramref name="rom"/> is not 64K.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ramSize"/> is another size.</exception>
-    public ClassicMacBus(ReadOnlySpan<byte> rom, int ramSize)
+    /// <param name="model">The model.</param>
+    /// <param name="rom">Its ROM, high byte first, copied.</param>
+    /// <param name="ramSize">The size of main memory, in bytes, or null for the model's own.</param>
+    /// <exception cref="ArgumentException"><paramref name="rom"/> is not the model's size.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The model doesn't take <paramref name="ramSize"/>.</exception>
+    public ClassicMacBus(MacModel model, ReadOnlySpan<byte> rom, int? ramSize = null)
     {
-        if (rom.Length != MacModel.Mac128K.RomSize) { throw new ArgumentException("The ROM is 64K.", nameof(rom)); }
-        if (ramSize != MacModel.Mac128K.RamSize && ramSize != MacModel.Mac512K.RamSize)
+        ArgumentNullException.ThrowIfNull(model);
+        if (rom.Length != model.RomSize)
         {
-            throw new ArgumentOutOfRangeException(nameof(ramSize), ramSize, "Memory is 128K or 512K.");
+            throw new ArgumentException($"The {model.Name}'s ROM is {model.RomSize / 1024}K.", nameof(rom));
         }
 
+        int memory = ramSize ?? model.RamSize;
+        if (!model.RamSizes.Contains(memory))
+        {
+            string sizes = string.Join(", ", model.RamSizes.Select(size => $"{size / 1024}K"));
+            throw new ArgumentOutOfRangeException(nameof(ramSize), memory, $"The {model.Name}'s memory is {sizes}.");
+        }
+
+        _isPlus = model.HasScsi;
         _rom = rom.ToArray();
-        _ram = new byte[ramSize];
+        _ram = new byte[memory];
+        RealTimeClock = new(model.HasExtendedClock);
+        if (model.HasScsi)
+        {
+            ScsiBus = new();
+            Scsi = new(ScsiBus);
+        }
+
         Video = new MacVideo(_ram);
         Via = new Via6522(_viaClock);
         Keyboard = new MacKeyboard(Via);
-        Drives = new MacDrives(Iwm, () => _clock);
+        Drives = new MacDrives(Iwm, () => _clock, model.HasDoubleSidedDrives);
         const string Serial = "RS-422 serial port";
         ModemPort = new(Scc, channelB: false, "serialA", "Modem port", Serial, ModemInputsChanged);
         PrinterPort = new(Scc, channelB: true, "serialB", "Printer port", Serial, ModemInputsChanged);
@@ -186,9 +222,19 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public MacDrives Drives { get; }
 
     /// <summary>
-    ///  Gets the real-time clock and its 20 bytes of parameter memory.
+    ///  Gets the real-time clock and its parameter memory: 20 bytes, or the Macintosh Plus's 256.
     /// </summary>
-    public MacRealTimeClock RealTimeClock { get; } = new(isExtended: false);
+    public MacRealTimeClock RealTimeClock { get; }
+
+    /// <summary>
+    ///  Gets the Macintosh Plus's SCSI controller, whose interrupt and DMA request pins aren't connected, or null.
+    /// </summary>
+    public Ncr5380? Scsi { get; }
+
+    /// <summary>
+    ///  Gets the bus of the Macintosh Plus's SCSI port, for its disks, or null.
+    /// </summary>
+    public ScsiBus? ScsiBus { get; }
 
     /// <summary>
     ///  Gets the keyboard, on the VIA's CB1 and CB2.
@@ -270,7 +316,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
-    ///  Resets the VIA, the serial controller and the disk controller, as the reset switch does. Memory, the video's
+    ///  Resets the VIA and the serial, disk and SCSI controllers, as the reset switch does. Memory, the video's
     ///  timing, the clock, the keyboard and the mouse keep on.
     /// </summary>
     public void Reset()
@@ -278,6 +324,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         Via.Reset();
         Scc.Reset();
         Iwm.Reset();
+        Scsi?.Reset();
         OutputsChanged();
     }
 
@@ -367,6 +414,10 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 value = (ushort)((Via.Read((byte)Register(address)) << 8) | LowByte(address));
                 response = PeripheralResponse;
                 break;
+            case MacMemoryArea.Scsi:
+                if ((access.Strobes & M68000DataStrobes.Upper) != 0) { value = ReadScsi(address); }
+                response = BusResponse.AcknowledgedAfter(SlotWait);
+                break;
             case MacMemoryArea.Phase:
                 value = (ushort)(0xFF00 | LowByte(address));
                 response = PeripheralResponse;
@@ -407,6 +458,9 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 Drives.SetSpeed(Video.DiskSpeed.Speed);
                 Iwm.Write(Register(address), low, _clock);
                 return BusResponse.AcknowledgedAfter(SlotWait);
+            case MacMemoryArea.Scsi:
+                if ((access.Strobes & M68000DataStrobes.Lower) != 0) { WriteScsi(address, high); }
+                return BusResponse.AcknowledgedAfter(SlotWait);
             case MacMemoryArea.Via:
                 RunViaTo(_clock + (ulong)PeripheralClocks - ClocksPerViaCycle);
                 Via.PortAInput = PortA;
@@ -431,8 +485,15 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case 0 or 1 when !IsOverlaid:
             case 3 when IsOverlaid:
                 return MacMemoryArea.Ram;
+            case 3 when _isPlus:
+                return MacMemoryArea.None;
+            case 2 when _isPlus && (address & (A19 | A20)) == (A19 | A20):
+                return MacMemoryArea.Scsi;
             case <= 3:
-                return (address & A20) == 0 ? MacMemoryArea.Rom : MacMemoryArea.None;
+                return (address & A20) == 0 && (!_isPlus || (address & A17) == 0)
+                    ? MacMemoryArea.Rom
+                    : MacMemoryArea.None;
+
             case 4 or 5:
                 return MacMemoryArea.Scc;
             case 6:
@@ -460,6 +521,9 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
             MacMemoryArea.Rom => _rom[RomIndex(address) | (isOdd ? 1 : 0)],
             MacMemoryArea.Via when !isOdd => Via.Peek((byte)Register(address), PortA, PortB),
             MacMemoryArea.Via or MacMemoryArea.Phase when isOdd => LowByte(address),
+            MacMemoryArea.Scsi when !isOdd =>
+                Scsi?.Peek((address & ScsiAcknowledge) == 0 ? ScsiRegister(address) : ScsiInputData) ?? 0xFF,
+
             _ => 0xFF
         };
     }
@@ -563,6 +627,23 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private int RamIndex(uint address) => (int)address & (_ram.Length - 2);
 
     private int RomIndex(uint address) => (int)address & (_rom.Length - 2);
+
+    // The SCSI controller's registers are on A4-A6, its read strobe is UDS and its write strobe LDS, and A9 has the
+    // access select it with DACK, which moves the data of a DMA transfer whatever the register.
+    private static int ScsiRegister(uint address) => (int)(address >> ScsiRegisterShift) & 7;
+
+    private ushort ReadScsi(uint address)
+    {
+        if (Scsi is null) { return Undriven; }
+        byte value = (address & ScsiAcknowledge) == 0 ? Scsi.Read(ScsiRegister(address)) : Scsi.ReadDma();
+        return (ushort)((value << 8) | 0xFF);
+    }
+
+    private void WriteScsi(uint address, byte value)
+    {
+        if ((address & ScsiAcknowledge) == 0) { Scsi?.Write(ScsiRegister(address), value); }
+        else { Scsi?.WriteDma(value); }
+    }
 
     private ushort ReadScc(uint address, M68000DataStrobes strobes)
     {

@@ -112,7 +112,7 @@ TextFunctions:
 ;; The routines of functions <FIRST_TEXT_PAIR> to $0E while the 80-column firmware is on for BASIC.
 TextFunctions80:
     .word HomeWindow80 - 1, ScrollUp80 - 1, ClearLineRest80 - 1, ClearLineFromColumn80 - 1
-    .word ResetTextState - 1, ClearWindowRest80 - 1, KeepCursor - 1, SetWindow80 - 1
+    .word ResetTextState - 1, ClearWindowRest80 - 1, ShowCursor40 - 1, SetWindow80 - 1
     .word ReadUnderCursor - 1, FinishHook80 - 1
 
 ;; The Monitor's commands and the rest, functions $80 and up.

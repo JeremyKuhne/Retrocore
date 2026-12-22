@@ -300,8 +300,8 @@ SetWindow80 = $B33C
 ;; Resets the text screen's state (function 9).
 ResetTextState = $B34C
 
-;; Does nothing for the cursor in 80 columns (function $0B).
-KeepCursor = $B371
+;; Shows the cursor while the 80-column firmware is on, but only in 40 columns (function $0B).
+ShowCursor40 = $B371
 
 ;; Runs the Z command (function $8C).
 FillMemory = $B37D
@@ -447,6 +447,7 @@ HEARTBEAT_SIGNATURE = $A55A
 ; The vectors in bank $E1, a jump each.
 
 ;; The first vector that <InitVectors> copies from <VectorTable1>: the interrupt manager's.
+;; Also: INTMGRV (IIGSFR87)
 InterruptVectors = $E10010
 
 ;; The vector of the machine's failure, which starts as <ShowFatalError>.
@@ -456,7 +457,8 @@ SystemDeathVector = $E1001C
 ;; The first vector that <InitVectors> starts as <DefaultVector>: AppleTalk's interrupt.
 DefaultVectors = $E10020
 
-;; The vector of the ADB microcontroller's abort interrupt, which starts as <MicroInterrupt>.
+;; The vector of the ADB microcontroller's abort interrupt, which starts as <MicroInterrupt>. The Firmware Reference
+;; calls it IRQ.MICRO.
 MicroVector = $E10050
 
 ;; The vector of the bell: a routine that returns with the carry clear has rung it, and set, wants the firmware's.
@@ -474,7 +476,9 @@ StepVector = $E10078
 ;; The vector to <FindRomTools>.
 RomToolsVector = $E1007C
 
-;; The first vector that <InitVectors> copies from <VectorTable2>.
+;; The first vector that <InitVectors> copies from <VectorTable2>: the write to the battery-powered
+;; memory.
+;; Also: TOWRITEBR (IIGSFR87)
 FirmwareVectors = $E10080
 
 ;; The vector to <PrintMessage>, called far.
@@ -499,8 +503,8 @@ FirmwareWordC3 = $E100C3
 ;; A word that <ResetMemory> clears.
 FirmwareWordC5 = $E100C5
 
-;; How many programs <Go>, <Execute> and <Resume> have started: <RestoreProgram> counts it down.
-BreakDepth = $E100CB
+;; How many interrupts the firmware is handling. <RestoreProgram> counts it down, so <Go> counts it up first.
+InterruptDepth = $E100CB
 
 ;; A byte that <InitVectors> clears.
 FirmwareFlagD6 = $E100D6

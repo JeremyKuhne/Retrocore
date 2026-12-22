@@ -127,8 +127,8 @@ BELL_FADE_WAIT = 5
     rts
 .endproc
 
-;; Gives the Monitor's saved registers their standard values (function $96), for <Apple2gsMonitor:Commands> and the
-;; Control-R command.
+;; Gives the Monitor's saved registers their standard values (function $96), for the Control-R command and
+;; <Apple2gsMonitor:CommandLine>.
 .proc ResetRegisters
     jsr StandardRegisters
     rts
@@ -145,7 +145,7 @@ BELL_FADE_WAIT = 5
     plb
     stz a:OutputState
     stz a:FirmwareFlagD7
-    stz a:BreakDepth
+    stz a:InterruptDepth
     stz a:FirmwareFlag101
     rep #%00100000
     .a16

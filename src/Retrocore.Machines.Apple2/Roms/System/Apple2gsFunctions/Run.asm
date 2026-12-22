@@ -195,7 +195,7 @@
     sta EmulationStack
     lda l:ExpansionRomSlot
     sta a:BreakSlot
-    inc a:BreakDepth
+    inc a:InterruptDepth
     jmp RestoreProgram
 .endproc
 

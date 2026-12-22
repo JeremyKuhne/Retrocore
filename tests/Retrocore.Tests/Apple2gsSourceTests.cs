@@ -226,7 +226,7 @@ public sealed class Apple2gsSourceTests
 
     /// <summary>
     ///  With the user's ROMs, each routine whose comment says it keeps A, X or Y does, called as a program calls it, in
-    ///  40 columns and in 80: much of the work is in the rest of the ROM, which has no source.
+    ///  40 columns and in 80: much of the work is in the rest of the ROM, most of which has no source.
     /// </summary>
     /// <param name="module">The source.</param>
     /// <param name="version">The ROM.</param>

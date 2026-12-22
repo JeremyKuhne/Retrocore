@@ -201,6 +201,8 @@ AuthorName:
     lda #' '
 
     ;; Prints A, then blanks for the rest of X's count.
+    ;; In: A = the character, with its high bit set, X = the count, 0 for 256
+    ;; Out: X = 0
     ;; Also: PRBL3 (A2RM78, A2RM79, IIEROM82, IIETRM85)
     Print:
     jsr CharacterOut

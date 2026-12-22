@@ -97,7 +97,7 @@
 ;; dispatcher in its own bank, and puts the speed and emulation mode back.
 ;;
 ;; The function gets A and X as they were, and what it returns in A, X, Y and the carry comes back to the
-;; caller.
+;; caller, with N and Z for A.
 ;; In: Y = the function's number
 ;; Entry:
 ;;   EmulationReturn = goes back to emulation mode, keeps the flags, and returns

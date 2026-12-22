@@ -12,7 +12,7 @@
 ;; Also: INALLWD (BB13)
 READ_LINE_LIMIT = 255
 
-.if VERSION = 110
+.if VERSION < 123
 
 ;; Ends the statement with SOS's error, for <ReadLine>, <WriteConsoleCharacter> and <Console::Initialize>.
 .proc ReadLineFailed
@@ -53,7 +53,7 @@ READ_LINE_LIMIT = 255
     brk                                     ; SOS's READ, from the console
     .byte SOS_READ
     .word Console::LineParameters
-.if VERSION = 110
+.if VERSION < 123
     bne ReadLineFailed
 .else
     bne Files::CloseExecFile::ToReportSosError
@@ -100,7 +100,7 @@ READ_LINE_LIMIT = 255
     brk                                     ; SOS's WRITE
     .byte SOS_WRITE
     .word Console::CharacterParameters
-.if VERSION = 110
+.if VERSION < 123
     bne ReadLineFailed
 .else
     bne Files::CloseExecFile::ToReportSosError
@@ -210,7 +210,7 @@ SOS_ERROR_SEGMENT_DENIED = $E1
 ;; Out: zero = set (the error was the end of the file)
 ;; Entry:
 ;;   ToReportSosError = ends the statement with the SOS error in A; the console's read and write branch here, except
-;;   in 1.1, where <Console::Initialize> does
+;;   in 1.1 and 1.2, where <Console::Initialize> does
 ;; See: <ExecFile>, <CloseSosFile>
 ;; Also: EXCCLS (BB13)
 .proc CloseExecFile

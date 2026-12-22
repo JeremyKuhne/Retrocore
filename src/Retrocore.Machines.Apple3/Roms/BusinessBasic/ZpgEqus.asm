@@ -43,6 +43,10 @@ LoadAddress = $3A00
 ;; Where SOS.INTERP's code loads.
 ;; Also: B3PRT1 (BB13)
 LoadAddress = $5500
+.elseif VERSION = 120
+;; Where SOS.INTERP's code loads.
+;; Also: B3PRT1 (BB13)
+LoadAddress = $5400
 .elseif VERSION = 123
 ;; Where SOS.INTERP's code loads.
 ;; Also: B3PRT1 (BB13)
@@ -129,7 +133,7 @@ PATH_BUFFER_SIZE = 80
 NAME_BUFFER_SIZE = 128
 
 ;; The size of <CatalogBuffer>.
-.if VERSION = 110
+.if VERSION < 123
 CATALOG_BUFFER_SIZE = 70
 .else
 CATALOG_BUFFER_SIZE = 80
@@ -851,7 +855,7 @@ StatementStack:
     .res 1
 
 ;; Nonzero once BASIC has reached its prompt or `RUN` or `CHAIN` has loaded a program; until then, 1.3's errors
-;; first name the program the selector started. 1.1 never sets it.
+;; first name the program the selector started. 1.1 and 1.2 never set it.
 ;; Also: RNFLG (BB13)
 StartupDone:
     .res 1
@@ -1005,7 +1009,7 @@ ExfnNameOffset:
     .byte 0
 
 ;; Set from when `RUN` or `CHAIN` opens a program file until the statement loop starts its first statement; 1.3
-;; takes it as the sign to use the new program's prefix. 1.1 never sets it.
+;; takes it as the sign to use the new program's prefix. 1.1 and 1.2 never set it.
 ;; Also: CMDFLG (BB13)
 ProgramLoading:
     .byte 0
@@ -1209,6 +1213,15 @@ NameBuffer:
     .byte $C4, $A0, $A0, $BA, $CC, $A0, $C6, $D3, $A0, $C5, $CD, $AE, $CF, $D0, $C9, $85
     .byte $A0, $B3, $C2, $A0, $C5, $CC, $A0, $A0, $99, $A0, $C3, $C8, $AE, $D3, $80, $D5
     .byte $85, $A0, $C4, $C2, $A0, $CC, $96, $A0, $A0, $B5, $AE, $D2, $CE, $AE, $D9, $C5
+.elseif VERSION = 120
+    .byte $AF, $AF, $CD, $C9, $AF, $A1, $C9, $D5, $A1, $A1, $A1, $A1, $A1, $A1, $A1, $A1
+    .byte $C5, $AF, $A1, $CB, $B3, $AF, $A1, $FF, $C9, $A1, $A1, $D5, $A1, $A1, $CF, $A1
+    .byte $CB, $AF, $AF, $CD, $FF, $C7, $BB, $A1, $CF, $C7, $A1, $A1, $D5, $A1, $AF, $C9
+    .byte $A1, $CF, $FF, $A1, $B3, $FF, $CF, $C5, $A1, $A1, $A5, $A1, $A1, $CD, $A1, $AF
+    .byte $A5, $A1, $A1, $CD, $A1, $AF, $A5, $AF, $D3, $AB, $A1, $C3, $C7, $A1, $CD, $A1
+    .byte $A1, $C5, $A1, $AF, $CB, $AF, $AF, $FF, $EF, $C9, $FF, $A1, $A1, $A1, $A1, $C9
+    .byte $A1, $A1, $D5, $A1, $A1, $CF, $A1, $D3, $81, $B3, $F5, $A1, $A1, $BB, $A1, $A1
+    .byte $C7, $A1, $A1, $D5, $AF, $AF, $C9, $C1, $C7, $A1, $A1, $B3, $A1, $A1, $C5, $A1
 .elseif VERSION = 123
     .byte $A0, $E5, $C4, $A0, $A0, $A0, $A0, $FC, $A0, $A0, $D0, $A0, $80, $A0, $AD, $83
     .byte $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $FF, $A0, $A0, $FF, $A0, $E5
@@ -1244,6 +1257,12 @@ CatalogBuffer:
     .byte $CC, $E6, $A0, $A0, $E5, $A0, $D2, $A9, $AE, $85, $A1, $CD, $C5, $A0, $A0, $98
     .byte $A0, $C9, $C1, $A0, $A0, $C3, $AE, $D5, $AA, $C9, $D3, $D3, $C9, $C5, $A0, $BA
     .byte $A4, $A0, $C6, $CD, $A0, $C5
+.elseif VERSION = 120
+    .byte $A1, $A1, $C5, $A1, $A1, $CB, $A1, $AF, $FF, $AF, $C9, $FF, $CD, $A1, $A1, $FD
+    .byte $C9, $A1, $A1, $C5, $A1, $A1, $CF, $A1, $D3, $81, $AF, $D7, $FF, $D5, $BB, $A1
+    .byte $B3, $D3, $FF, $A1, $BB, $A1, $A1, $C7, $A1, $A1, $D5, $A1, $AF, $C9, $A1, $C9
+    .byte $FF, $A1, $B3, $FF, $A1, $C5, $A1, $A1, $A5, $A1, $A1, $CD, $A1, $AF, $A5, $A1
+    .byte $C5, $FF, $A1, $C3, $C7, $A1
 .elseif VERSION = 123
     .byte $B0, $A0, $AD, $80, $AD, $A0, $80, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $EE
     .byte $A0, $A0, $F2, $A0, $AD, $A0, $A0, $AD, $A0, $B7, $A0, $A0, $A0, $F9, $AD, $A0
@@ -1276,6 +1295,10 @@ UsingDigits:
     .byte $A0, $A0, $A0, $C5, $AE, $D2, $A0, $AE, $CE, $D4, $C9, $F9, $A0, $A0, $98, $A0
     .byte $C9, $A5, $A0, $A0, $A0, $A0, $D5, $E6, $D2, $C6, $A1, $C4, $B1, $A0, $BA, $C5
     .byte $A0, $C6, $A6, $A0, $C5, $ED, $AE, $CF, $AA, $C6, $C2, $A0, $B3, $D3, $A0, $C5
+.elseif VERSION = 120
+    .byte $A1, $FF, $C1, $A1, $A1, $A1, $A1, $A1, $A1, $A1, $A1, $D5, $AF, $A1, $CF, $D5
+    .byte $C1, $A1, $B3, $C5, $A1, $A1, $D5, $A1, $A1, $C9, $AF, $B3, $FF, $AF, $B3, $FF
+    .byte $D7, $C5, $A1, $FF, $A1, $BB, $A1, $A1, $D7, $FF, $A1, $BB, $A1, $A1, $C7, $A1
 .elseif VERSION = 123
     .byte $81, $AD, $A0, $F4, $A0, $A0, $A0, $EE, $A0, $A0, $FC, $A0, $F4, $A0, $F0, $FC
     .byte $A0, $80, $AD, $A0, $A0, $AD, $A0, $A0, $A0, $AD, $A0, $A0, $B0, $AA, $A0, $A0
@@ -1302,6 +1325,8 @@ NumberBuffer = UsingDigits + 28
 NumberBufferPrefix = NumberBuffer - 1
 .if VERSION = 110
     .byte $A5, $C5, $C3                     ; The new line's length and number go here
+.elseif VERSION = 120
+    .byte $C1, $A1, $B3                     ; The new line's length and number go here
 .elseif VERSION = 123
     .byte $AD, $AD, $AA                     ; The new line's length and number go here
 .elseif DEBUG = 0 && RUNTIME = 0
@@ -1337,6 +1362,23 @@ InputBuffer:
     .byte $CF, $AA, $B1, $95, $A0, $B3, $A9, $A0, $C5, $A6, $A0, $A0, $E0, $A0, $C3, $A5
     .byte $AE, $D3, $81, $D4, $A0, $A0, $C2, $CE, $A0, $CC, $90, $A0, $A0, $A9, $A0, $D2
     .byte $E0, $AE, $D0, $9E, $D2, $9F, $A0, $A0, $A7, $A0, $C9, $80, $A0, $A0, $9B, $AE
+.elseif VERSION = 120
+    .byte $A1, $A1, $D5, $A1, $AF, $CF, $A1, $D3, $95, $A1, $C7, $FF, $A1, $BB, $A1, $A1
+    .byte $C7, $A1, $A1, $D5, $AF, $A1, $C9, $D5, $D9, $A1, $A1, $B3, $A1, $A1, $C5, $A1
+    .byte $A1, $A5, $AF, $AF, $CD, $CD, $AF, $A1, $C5, $C5, $A1, $A1, $C3, $A1, $A1, $CD
+    .byte $A1, $A1, $C5, $A1, $A1, $CB, $C5, $AF, $A1, $FF, $D3, $A1, $A1, $A1, $A1, $A1
+    .byte $C9, $A1, $A1, $D5, $AF, $AF, $CF, $C5, $D3, $A1, $B3, $D3, $A1, $A1, $BB, $A1
+    .byte $A1, $A1, $A1, $A1, $D5, $AF, $A1, $C9, $D3, $D3, $A1, $A1, $B3, $A1, $A1, $CD
+    .byte $A1, $AF, $A1, $AF, $D3, $AB, $B3, $C3, $F5, $CF, $CD, $A1, $A1, $C5, $A1, $AF
+    .byte $CB, $AF, $AF, $FF, $AF, $C9, $FF, $A1, $A1, $A1, $FF, $C9, $A1, $A1, $C5, $A1
+    .byte $A1, $CF, $A1, $D3, $81, $AF, $D7, $FF, $A1, $EB, $AB, $AF, $D3, $FF, $A1, $BB
+    .byte $A1, $A1, $C7, $A1, $A1, $D5, $A1, $AF, $C9, $AF, $C9, $FF, $A1, $B3, $FF, $A1
+    .byte $C5, $A1, $A1, $A5, $A1, $A1, $CD, $A1, $A1, $A5, $A1, $C5, $FF, $A1, $C3, $A1
+    .byte $A1, $CD, $A1, $A1, $C5, $A1, $A1, $CB, $C9, $AF, $A1, $FF, $C9, $A1, $A1, $A1
+    .byte $A1, $A1, $C9, $A1, $A1, $D5, $AF, $A1, $CF, $D1, $D7, $A1, $B3, $D1, $A1, $A1
+    .byte $BB, $A1, $A1, $C7, $A1, $A1, $D5, $AF, $AF, $C9, $CD, $C5, $A1, $A1, $CF, $A1
+    .byte $A1, $C5, $A1, $A1, $A5, $AF, $AF, $CD, $C9, $AF, $A1, $C9, $D5, $A1, $A1, $A1
+    .byte $A1, $BB, $A1, $A1, $F5, $A1, $A1, $BB, $A1, $A1, $C7, $A1, $A1, $D5, $AF, $AF
 .elseif VERSION = 123
     .byte $A0, $FF, $A0, $A0, $A0, $E9, $A0, $E7, $A0, $FC, $A0, $AD, $B0, $A0, $AD, $8F
     .byte $A0, $A0, $8F, $A0, $A0, $A0, $B2, $A0, $A0, $A0, $A0, $A0, $B1, $A0, $A0, $A0

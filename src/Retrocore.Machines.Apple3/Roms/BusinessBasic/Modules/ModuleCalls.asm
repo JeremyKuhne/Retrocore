@@ -3,7 +3,8 @@
 ;;
 ;; `INVOKE` loads a module and `PERFORM` calls its procedures (<ProcedureRecord>), with the arguments on the stack: the
 ;; last argument's low byte is on top once a procedure has pulled its return address. The names of BASIC's memory are
-;; its source's, and have the same addresses in Business BASIC 1.1, 1.23 and 1.3. This file emits no bytes.
+;; its source's, and have the same addresses in Business BASIC 1.1, 1.2, 1.23 and 1.3. This file emits no
+;; bytes.
 
 .cpu Mos6502
 

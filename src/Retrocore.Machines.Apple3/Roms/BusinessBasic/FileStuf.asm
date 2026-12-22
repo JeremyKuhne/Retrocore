@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ; FILESTUF: `CREATE`. The rest of Apple's file, the other file commands and the plumbing of record files, is in
 ; CreateFile.asm, SaveLoad.asm, FileCommands.asm, ProgramLength.asm, RecordLength.asm, Records.asm, SosErrors.asm,
-; FileInformation.asm and RecordPositions.asm, in that order. 1.1 has SaveLoad11.asm in place of SaveLoad.asm and
-; ProgramLength.asm.
+; FileInformation.asm and RecordPositions.asm, in that order. 1.1 and 1.2 have SaveLoad11.asm in place of
+; SaveLoad.asm and ProgramLength.asm.
 ;
 ; Each definition keeps the name Apple's Business BASIC 1.3 listing gives it in its `Also:` (BB13).
 
@@ -57,7 +57,7 @@
     jsr GetNextCharacter
     jsr Files::TakeRecordLength
     lda SosCalls::NewFileStorageType        ; a subdirectory: the size is its end of file
-.if VERSION = 110
+.if VERSION < 123
     beq ToCreateFile
 .else
     beq Files::CreateFile
@@ -67,7 +67,7 @@
     lda SosCalls::NewFileAuxType+1
     sta SosCalls::NewFileEnd+1
     jmp Files::CreateWithOptions
-.if VERSION = 110
+.if VERSION < 123
 
     ;; Makes an ordinary file.
     ToCreateFile:

@@ -807,6 +807,8 @@ NewFileStorageType:
 NewFileEnd:
 .if VERSION = 110
     .byte $B3, $A8, $A8, $C5
+.elseif VERSION = 120
+    .byte $A0, $C3, $A1, $AE
 .elseif VERSION = 123
     .res 4, $A0
 .elseif DEBUG = 0 && RUNTIME = 0
@@ -885,7 +887,7 @@ HelloPathname:
 HelloName:
     .byte "HELLO"
     .byte 0
-.if VERSION = 110
+.if VERSION < 123
     .byte $9A                               ; A byte nothing uses
 .endif
 

@@ -365,7 +365,7 @@ DescriptorTypNumbers:
 ;; Opens the program file `RUN` or `CHAIN` names, for reading, then reads the line number after a comma, if any.
 ;;
 ;; It sets <ProgramLoading>, which 1.3 takes as the sign to use the new program's prefix, and <StartupDone>, which says
-;; a program has run. 1.1 sets neither.
+;; a program has run. 1.1 and 1.2 set neither.
 ;; Out: LineNumber = the line, or 0
 ;; See: <OpenOfType>, <Statements::Chain>
 ;; Also: LDRUN (BB13)
@@ -802,7 +802,7 @@ DescriptorTypNumbers:
     ;; Takes a number's length from its descriptor. 1.1 comes here only for a 254-character string, with A = 0.
     ;; Also: CANUM (BB13)
     Number:
-    .if VERSION >= 123
+    .if VERSION >= 120
     lda DataItemDescriptor
     .endif
 
@@ -1117,8 +1117,8 @@ DescriptorTypNumbers:
 ;; Also: DSKLIN (BB13)
 .proc ReadTextLine
     ;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line, its 0 and
-    ;; what follows it. In 1.1 it is the line alone, whose last character `ReadTextLine::Finish` then drops.
-    .if VERSION = 110
+    ;; what follows it. In 1.1 and 1.2 it is the line alone, whose last character `ReadTextLine::Finish` then drops.
+    .if VERSION < 123
     CATALOG_LINE_COPY = 69
     .else
     CATALOG_LINE_COPY = 79

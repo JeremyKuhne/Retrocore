@@ -1,12 +1,12 @@
 ; retrocore: style=strict
-; `SAVE` and `LOAD` as Business BASIC 1.1 has them, with the program's length in its file.
+; `SAVE` and `LOAD` as Business BASIC 1.1 and 1.2 have them, with the program's length in its file.
 
 .scope Files continued
 
 ; ---------------------------------------------------------------------------------------------------------------------
-; `SAVE` and `LOAD`, in 1.1
+; `SAVE` and `LOAD`, in 1.1 and 1.2
 ;
-; A 1.1 program file (type $09) holds the program's length, two bytes, then the program as it is in memory from
+; Their program file (type $09) holds the program's length, two bytes, then the program as it is in memory from
 ; ProgramStart up to ArraysStart, its banks run together. The length limits a program to 64K, and `SAVE` and `LOAD` each
 ; move it in one call. This file takes the place of SaveLoad.asm and ProgramLength.asm. Later versions (SaveLoad.asm)
 ; write zeros there and take the length from the end of file.

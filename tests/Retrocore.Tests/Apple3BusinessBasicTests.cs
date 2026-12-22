@@ -11,8 +11,8 @@ using Retrocore.Media;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the debugger's support of Business BASIC's versions, 1.23, 1.1 and 1.3, each booted from a SOS disk built
-///  from the SDK's sources.
+///  Verifies the debugger's support of Business BASIC's versions, 1.23, 1.1, 1.2 and 1.3, each booted from a SOS disk
+///  built from the SDK's sources.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -39,6 +39,7 @@ public sealed class Apple3BusinessBasicTests
     [TestMethod]
     [DataRow(123, "v1.23")]
     [DataRow(110, "v1.1")]
+    [DataRow(120, "v1.2")]
     [DataRow(130, "v1.3")]
     public void DebuggerFindsTheVersionInMemory(int version, string signOn)
     {
@@ -47,6 +48,7 @@ public sealed class Apple3BusinessBasicTests
         AssemblyResult interpreter = version switch
         {
             110 => Apple3SdkModules.AssembleBusinessBasic11(source),
+            120 => Apple3SdkModules.AssembleBusinessBasic12(source),
             130 => Apple3SdkModules.AssembleBusinessBasic13(source),
             _ => Apple3SdkModules.AssembleBusinessBasic(source),
         };

@@ -3,17 +3,18 @@
 `src/Retrocore.Machines.Apple3/Roms/BusinessBasic/`: Apple's Business BASIC for the Apple III, the `SOS.INTERP` of the
 Business BASIC 1.23 disk, in files that follow Apple's 1.3 source and its file names: 33 when it was converted, and 60
 since [1.1's build](#business-basic-11) cut some of them at the routines 1.1 has in another order. It is the first
-Apple III source converted to the maintained style. One root, `BusinessBasic.asm`, and five builds:
+Apple III source converted to the maintained style. One root, `BusinessBasic.asm`, and six builds:
 
 | Build | Switches | Digest test (BusinessBasicSourceTests) |
 | --- | --- | --- |
 | Business BASIC 1.23, byte for byte with the disk's `SOS.INTERP` | `VERSION` = 123, the default | `InterpreterMatchesItsDigest` (and `InterpreterMatchesTheDisk` with the disk) |
 | Business BASIC 1.1, byte for byte with its disk's `SOS.INTERP`; [added later](#business-basic-11) | `VERSION` = 110 | `FirstInterpreterMatchesItsDigest` (and `FirstInterpreterMatchesTheDisk` with the disk) |
+| Business BASIC 1.2, byte for byte with the `SOS.INTERP` of a Washington Apple Pi disk; [added later](#business-basic-12) | `VERSION` = 120 | `SecondInterpreterMatchesItsDigest` (and `SecondInterpreterMatchesTheDisk` with the disk) |
 | Business BASIC 1.3, byte for byte with the `SOS.INTERP` of a Washington Apple Pi disk; the listing as printed until [that disk was found](#business-basic-13) | `VERSION` = 130 | `LastInterpreterMatchesItsDigest` (and `LastInterpreterMatchesTheDisk` with the disk) |
 | 1.3's run-time variant, the listing's `BASIC.RT` | `VERSION` = 130, `RUNTIME` = 1 | `RunTimeBuildMatchesItsDigest` (new with this conversion) |
 | 1.3's debugger variant, the listing's `BASIC.D`, loading at $3A00 | `VERSION` = 130, `DEBUG` = 1 | `DebugBuildMatchesItsDigest` (new with this conversion) |
 
-The root asserts these five and no other: `VERSION` is 110, 123 or 130, `DEBUG` and `RUNTIME` are 0 or 1, at most one of
+The root asserts these six and no other: `VERSION` is 110, 120, 123 or 130, `DEBUG` and `RUNTIME` are 0 or 1, at most one of
 them is set, and either needs `VERSION` = 130. The two new digests were computed from the unconverted source before any
 name changed. `VERSION`, `DEBUG` and `RUNTIME` keep their names: `DEBUG` and `RUNTIME` are Apple's (the listing's
 `BASIC.TEXT`, `BASIC.RT.TEXT` and `BASIC.D.TEXT` set them), and `VERSION` is the SDK's.
@@ -239,6 +240,21 @@ printed, now builds it.
 
 Verified by the two tests in the table above, the lint over the 1.3 build, and `Apple3BusinessBasicTests`, which boots
 each version from an SDK-built disk and debugs a program in it.
+
+## Business BASIC 1.2
+
+1.2's interpreter is on Washington Apple Pi's disk pcl-06b (`APPLE-3-WAP-pcl-06b.dsk`): 25,600 bytes, loading at $5400,
+SHA-256 `29E2247B...7BCF6D6` (the digest test has it whole). No listing of it is known.
+
+- BD27. `VERSION` = 120 builds it from the files in 1.1's order. Nearly every routine is 1.1's or 1.23's instruction for
+  instruction, so most of the work was moving 1.1's conditions: `VERSION = 110` where 1.2 already has the later code,
+  `VERSION < 123` where it has 1.1's. Only its sign-on, its count of file type names, its first ProDOS file type ($C0)
+  and the branch after `Console::Initialize`'s first call are its own.
+- BD28. The bytes in reserved storage and the 13 after the end its header gives are whatever was in memory, as in the
+  other versions, and are given as bytes.
+
+Verified by the two tests in the table above, the lint over the 1.2 build, and `Apple3BusinessBasicTests` and
+`BusinessBasicModuleDebugTests`, which boot it from an SDK-built disk.
 
 ## The invokable modules
 

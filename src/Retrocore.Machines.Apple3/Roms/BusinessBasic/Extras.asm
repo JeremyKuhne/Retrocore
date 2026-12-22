@@ -642,7 +642,7 @@ KEYBOARD = 11
 ;; Entry: Done = returns
 ;; Also: MSETTXT (BB13)
 .proc Text
-.if VERSION = 110
+.if VERSION < 123
     Done = Home::Done
 .endif
 
@@ -657,7 +657,7 @@ KEYBOARD = 11
     jsr WriteConsoleCharacter
     inx
     bne NextCode
-.if VERSION = 110
+.if VERSION < 123
     rts
 
     ;; Clears the viewport, for `HOME`, which comes next.
@@ -679,7 +679,7 @@ KEYBOARD = 11
 ;; In: zero = set at the end of the statement
 ;; Also: HOME (BB13)
 .proc Home
-.if VERSION = 110
+.if VERSION < 123
     beq Text::ClearViewport
 
     ;; Returns, for `TEXT` too.

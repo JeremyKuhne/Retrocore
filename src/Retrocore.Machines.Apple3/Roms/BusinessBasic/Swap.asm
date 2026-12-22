@@ -34,7 +34,7 @@
     pha
     lda VariablePointerXByte
     pha
-.if VERSION >= 123
+.if VERSION >= 120
     lda ArrayElementFound                   ; array or simple
     pha
 .endif
@@ -59,7 +59,7 @@
     pla
     cmp ValueType
     bne ToTypeMismatch
-.if VERSION >= 123
+.if VERSION >= 120
     pla
     sta Temporary                           ; the first variable's array flag
 .endif
@@ -86,7 +86,7 @@
     ldx ValueType                           ; $FF for a string
     inx
     bne Done
-.if VERSION >= 123
+.if VERSION >= 120
     iny                                     ; Y = 0: the strings' lengths
     lda (Pointer1),Y
     bne FirstHasText
@@ -176,7 +176,7 @@
 ; `SWAP`'s pointer helpers.
 .scope Strings continued
 
-.if VERSION >= 123
+.if VERSION >= 120
 
 ;; Exchanges the pointers <Pointer1> and <VariablePointer>, banks included, for `SWAP`.
 ;; Uses: A, X, Y

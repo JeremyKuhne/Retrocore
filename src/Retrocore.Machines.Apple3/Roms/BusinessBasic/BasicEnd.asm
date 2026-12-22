@@ -95,6 +95,8 @@ BankRegister = $FFEF
     ; Apple's sign-off, at the end of the code.
 .if VERSION = 110
     .byte "DONN DENMAN STRIKES!"
+.elseif VERSION = 120
+    .byte "TH..TH..TH..THAT'S ALL, FOLKS!"
 .else
     .byte "TH..TH..TH..THATS ALL, FOLKS!"
 .endif
@@ -138,6 +140,10 @@ BasicEnd:
     .byte $A4, $4C, $86, $57, $C8, $D0, $3D, $20, $BB, $00, $C9, $80, $B0, $36, $C9, $22
     .byte $F0, $32, $88, $C8, $E8, $B1, $BC, $9D, $03, $3F, $F0, $0C, $C9, $3A, $F0, $08
     .byte $C9, $20, $F0
+.elseif VERSION = 120
+    ; 1.2's file runs 13 bytes past the length its header gives, to the end of its last block, with whatever was in
+    ; memory, here part of the code of <Files::TakeFileNumber> and a zero.
+    .byte $0D, $85, $8A, $65, $8A, $88, $D0, $FB, $A8, $84, $1F, $B9, $00
 .elseif VERSION = 123
     ; 1.23's file runs 21 bytes past the length its header gives: whatever was in memory when Apple built SOS.INTERP.
     .byte $52, $D3, $60, $00, $CF, $52, $54, $C9, $20, $00, $89, $52, $54, $CE, $60, $00

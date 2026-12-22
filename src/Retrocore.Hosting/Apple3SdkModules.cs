@@ -343,6 +343,25 @@ internal static class Apple3SdkModules
     internal const int BusinessBasic11Size = 25600;
 
     /// <summary>
+    ///  Assembles Business BASIC 1.2's interpreter, the SOS.INTERP file, from its header at <c>$53F2</c>.
+    /// </summary>
+    /// <param name="path">The <c>BusinessBasic.asm</c> source.</param>
+    /// <returns>The file.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleBusinessBasic12(string path) =>
+        AssembleVersion(path, version: 120, BusinessBasic12Origin, BusinessBasic12Size);
+
+    /// <summary>
+    ///  Where Business BASIC 1.2's SOS.INTERP starts: its 14-byte header, before the code it loads at <c>$5400</c>.
+    /// </summary>
+    internal const int BusinessBasic12Origin = 0x53F2;
+
+    /// <summary>
+    ///  The size of Business BASIC 1.2's SOS.INTERP file.
+    /// </summary>
+    internal const int BusinessBasic12Size = 25600;
+
+    /// <summary>
     ///  Assembles Business BASIC 1.3's interpreter, the SOS.INTERP file, from its header at <c>$4FF2</c>.
     /// </summary>
     /// <param name="path">The <c>BusinessBasic.asm</c> source.</param>

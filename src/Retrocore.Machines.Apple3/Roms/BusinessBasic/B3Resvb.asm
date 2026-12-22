@@ -785,7 +785,7 @@ LineNumberPrefix:
 ;; The message for Control-C, with the screen turned back on and a bell.
 ;; Also: BRKTXT (BB13)
 BreakMessage:
-.if VERSION = 110
+.if VERSION < 123
     .byte CHARACTER_RETURN, CHARACTER_SCREEN_ON
     .byte "BREAK"
 .else

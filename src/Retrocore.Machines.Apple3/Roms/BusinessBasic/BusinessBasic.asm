@@ -1,11 +1,11 @@
 ; retrocore: style=strict
-; Apple Business BASIC: the SOS.INTERP file of Apple's Business BASIC 1.23 disk, or of 1.1's or 1.3's.
+; Apple Business BASIC: the SOS.INTERP file of Apple's Business BASIC 1.23 disk, or of 1.1's, 1.2's or 1.3's.
 ;
 ; The file starts with SOS's interpreter header, loads at LoadAddress and starts at ColdStart. Its files follow
-; Apple's Business BASIC 1.3 source, in Apple's order and with Apple's file names; the routines 1.1 has in another
-; order are in files of their own. Every name is the SDK's, and the name Apple's listing gives each definition is kept
-; in its `Also:` section with the key BB13 (docs/Bibliography.md), so a name from the listing still assembles, links and
-; resolves in the debugger. docs/conversions/BusinessBasic.md logs the conversion and has the rename table.
+; Apple's Business BASIC 1.3 source, in Apple's order and with Apple's file names; the routines 1.1 and 1.2 have in
+; another order are in files of their own. Every name is the SDK's, and the name Apple's listing gives each definition
+; is kept in its `Also:` section with the key BB13 (docs/Bibliography.md), so a name from the listing still assembles,
+; links and resolves in the debugger. docs/conversions/BusinessBasic.md logs the conversion and has the rename table.
 ;
 ; VERSION picks the release:
 ;
@@ -16,12 +16,15 @@
 ; - 110 builds 1.1 byte for byte. Its files come in another order, and it lacks `BYE`, `!` for `REM` and the CATALOG
 ;   names of the later file types; the RESET key stops its programs, and its program files hold the program's length
 ;   (SaveLoad11.asm). Storage the source reserves and the end of the file's last block hold whatever was in memory.
+; - 120 builds 1.2 byte for byte, in 1.1's order. It has `BYE`, `!` for `REM`, two more names of file types and most of
+;   1.23's corrections; its program files, its `BREAK` and its CATALOG headings are 1.1's. Storage the source reserves
+;   and the end of the file's last block hold whatever was in memory.
 ; - 130 builds 1.3 byte for byte. Storage the source reserves holds whatever was in memory, and the listing's source has
 ;   one call more, in CommandLoop.
 ;
 ; With VERSION = 130, DEBUG = 1 and RUNTIME = 1 build Apple's debugger and run-time variants of the listing as printed
 ; (its BASIC.D and BASIC.RT). No binary of either is known, so they are unchecked. The digest tests in
-; BusinessBasicSourceTests pin all five builds.
+; BusinessBasicSourceTests pin all six builds.
 
     .cpu Mos6502
 
@@ -35,9 +38,9 @@ DEBUG = 0
 RUNTIME = 0
 .endif
 
-; Only the five builds the digest tests check (BusinessBasicSourceTests): 1.1, 1.23, and 1.3 with its debugger and
+; Only the six builds the digest tests check (BusinessBasicSourceTests): 1.1, 1.2, 1.23, and 1.3 with its debugger and
 ; run-time variants.
-.assert VERSION = 110 || VERSION = 123 || VERSION = 130, "VERSION is 110 for 1.1, 123 for 1.23 or 130 for 1.3."
+.assert VERSION = 110 || VERSION = 120 || VERSION = 123 || VERSION = 130, "VERSION is 110, 120, 123 or 130."
 .assert DEBUG = 0 || DEBUG = 1, "DEBUG is 1 for Apple's debugger build or 0."
 .assert RUNTIME = 0 || RUNTIME = 1, "RUNTIME is 1 for Apple's run-time build or 0."
 .assert DEBUG + RUNTIME <= 1, "DEBUG and RUNTIME are separate builds: set one at most."
@@ -59,8 +62,8 @@ RUNTIME = 0
     .include "B3Resvb.asm"                  ; Keywords and tokens, operators, error messages
     .include "Initial.asm"                  ; Values several files share
     .include "Directory.asm"                ; A directory's blocks and entries
-.if VERSION = 110
-    ; 1.1's order; the later versions' list, below, says what each file holds.
+.if VERSION < 123
+    ; 1.1's and 1.2's order; the later versions' list, below, says what each file holds.
     .include "StackAndMoves.asm"
     .include "StackRoom.asm"
     .include "B3MainC.asm"

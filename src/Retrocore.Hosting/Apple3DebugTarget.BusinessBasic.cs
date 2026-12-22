@@ -40,9 +40,9 @@ internal sealed partial class Apple3DebugTarget
     // The end of the switchable banks' window.
     private const int SwitchableEnd = 0xA000;
 
-    // The versions of Business BASIC the SDK's source builds and Apple's disks have, 1.23, 1.1 and 1.3. They share the
-    // zero page and the stack's entries. The version last in memory is first, 1.23 until one is, as its module is among
-    // the session's. The array is replaced, not changed: the session reads it while the machine runs.
+    // The versions of Business BASIC the SDK's source builds and Apple's disks have, 1.23, 1.1, 1.2 and 1.3. They share
+    // the zero page and the stack's entries. The version last in memory is first, 1.23 until one is, as its module is
+    // among the session's. The array is replaced, not changed: the session reads it while the machine runs.
     private BusinessInterpreter[] _businessInterpreters = [];
 
     // The version in memory, if any.
@@ -65,8 +65,8 @@ internal sealed partial class Apple3DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Business BASIC 1.23, 1.1 or 1.3, while its interpreter is in memory where SOS loads it: at <c>$5200</c>,
-    ///   <c>$5500</c> or <c>$5000</c> in the bank it recorded at its start.
+    ///   Business BASIC 1.23, 1.1, 1.2 or 1.3, while its interpreter is in memory where SOS loads it: at <c>$5200</c>,
+    ///   <c>$5500</c>, <c>$5400</c> or <c>$5000</c> in the bank it recorded at its start.
     ///  </para>
     /// </remarks>
     public override BasicDialect? Basic => ActiveBusiness is not null ? BasicDialect.BusinessBasic : null;

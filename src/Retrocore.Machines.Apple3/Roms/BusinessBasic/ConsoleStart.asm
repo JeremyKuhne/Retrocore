@@ -18,11 +18,13 @@
     .word OpenParameters
 .if VERSION = 110
     bne ReadLineFailed
+.else
+    bne Failed
+.endif
+.if VERSION < 123
 
     ;; Ends with the SOS error of one of the calls.
     Failed = Files::CloseExecFile::ToReportSosError
-.else
-    bne Failed
 .endif
     lda a:Reference
     sta a:CharacterParameters+SosCalls::ReadList::REFERENCE
@@ -75,14 +77,18 @@
 ;; See: <Console::WriteParameters>
 ;; Also: SICHRS (BB13)
 SignOn:
-.if VERSION = 110
+.if VERSION < 123
     .byte SET_TEXT_MODE, TEXT_MODE_80_COLUMNS, SET_TEXT_OPTIONS, TEXT_OPTIONS
     .byte RESET_VIEWPORT
     .byte CLEAR_VIEWPORT
     .byte CURSOR_OFF
     .byte CHARACTER_BELL
     .byte CHARACTER_RETURN
+.if VERSION = 110
     .byte "         Apple Business BASIC v1.1  -  (C) Apple Computer 1980, 1981         "
+.else
+    .byte "       Apple Business BASIC v1.2  -  (C) Apple Computer 1980, 1981, 1982       "
+.endif
 .else
     .byte SET_TEXT_MODE, TEXT_MODE_80_COLUMNS, SET_TEXT_OPTIONS, TEXT_OPTIONS
     .byte RESET_VIEWPORT

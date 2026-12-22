@@ -143,15 +143,15 @@ public static class CpmSectorOrder
     ///  Gets the records of a Kaypro II's or 4's CP/M disk: each cylinder's side 0, its sectors 0-9, then on a Kaypro
     ///  4's its side 1, 10-19, as the disk's raw image has them.
     /// </summary>
-    /// <param name="disk">The disk.</param>
+    /// <param name="disk">The disk; its cylinders past the 40th are left out.</param>
     /// <returns>The records, 40 or 80 tracks of 40.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The disk has other than 40 cylinders, or lacks one of their sectors.
+    ///  The disk has fewer than 40 cylinders, or lacks one of their sectors.
     /// </exception>
     public static byte[] Kaypro(FloppyDisk disk)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        if (disk.Cylinders != KayproFormat.Tracks)
+        if (disk.Cylinders < KayproFormat.Tracks)
         {
             throw new InvalidDataException($"The disk has {disk.Cylinders} cylinders; a Kaypro's has {KayproFormat.Tracks}.");
         }

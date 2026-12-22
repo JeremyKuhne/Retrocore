@@ -156,6 +156,9 @@ public class VolumeCopyTests
         found.Select(match => (match.File.Name, match.Line)).Should().Equal(("CODE", ")TREE"), ("LOG", "A TREE"));
         MediaSearch.Find("tree", [disk]).Should().BeEmpty();
 
+        // An image given in its file's stead is the one searched.
+        MediaSearch.Find("log", [_folder], changed: path => path == disk ? new byte[image.Length] : null).Should().BeEmpty();
+
         // A link back to the folder is not followed.
         if (!OperatingSystem.IsWindows()) { Directory.CreateSymbolicLink(Path.Join(_folder, "again"), _folder); }
         MediaSearch.Find("log", [_folder]).Should().ContainSingle().Which.Image.Should().Be(disk);

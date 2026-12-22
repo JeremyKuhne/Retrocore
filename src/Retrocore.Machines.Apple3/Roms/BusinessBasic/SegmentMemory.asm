@@ -158,6 +158,13 @@
     .byte SOS_CHANGE_SEGMENT
     .word GrowBasicList
     bne Ask
+    .if VERSION = 100
+    tya                                     ; Y is nonzero when A was 0
+    ora GrowBasicPages
+    ora GrowBasicPages+1
+    bne MoveUp
+    jmp ReportOutOfMemory                   ; none
+    .else
     lda GrowBasicPages
     ora GrowBasicPages+1
     bne MoveUp
@@ -165,6 +172,7 @@
     bne *+5
     jmp ReportOutOfMemory
     rts
+    .endif
 
     ;; Moves the strings and buffers up by the pages SOS gave, to the new <MemoryTop>.
     ;; Also: EXPAN2 (BB13)

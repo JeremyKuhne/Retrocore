@@ -26,10 +26,10 @@ INPUT_MODE_READ = $98
 ;; `CONTROL-C`, as the console reads it: a `CONTROL-C` at the start of `INPUT`'s line stops the program.
 CONTROL_C = $03
 
-;; The error number a bad answer to `INPUT` gives `ON ERR`, in <ErrorCode>.
+;; The error number a bad answer to `INPUT` gives `ON ERR`, in <ErrorCode>. 1.0 goes to `ON ERR` without storing it.
 ERROR_REENTER = 254
 
-;; The error number data left over by `INPUT` or `GET` gives `ON ERR`, in <ErrorCode>.
+;; The error number data left over by `INPUT` or `GET` gives `ON ERR`, in <ErrorCode>; 1.0 doesn't use it.
 ERROR_EXTRA_IGNORED = 253
 
 ;; Handles a data item that does not end in a comma or the end: `INPUT` asks again, `READ` and `GET` end with SYNTAX
@@ -42,7 +42,13 @@ ERROR_EXTRA_IGNORED = 253
 .proc HandleBadInput
     lda InputMode
     beq RetryInput                          ; INPUT
+    .if VERSION = 100
+    bmi NameDataLine                        ; READ
+    .endif
     bpl ToSyntaxError                       ; GET
+
+    ;; Gives the error the `DATA` statement's line, for `READ`.
+    NameDataLine:
     lda DataLine
     ldy DataLine+1
     sta CurrentLine
@@ -63,10 +69,24 @@ ERROR_EXTRA_IGNORED = 253
 
 ;; Asks again for `INPUT`'s line: `INPUT#` from a file ends with `TYPE MISMATCH`, and with `ON ERR` the program goes to
 ;; its line with error <ERROR_REENTER>.
+;;
+;; In 1.0, `ON ERR` takes a file's error too, with <ErrorCode> and <ErrorLine> as they were; without
+;; `ON ERR`, `INPUT#` reads on with no message.
 ;; Entry:
 ;;   PrintReenter = prints ?REENTER and runs the `INPUT` statement again from its start
 ;; Also: TRMNO1 (BB13)
 .proc RetryInput
+    .if VERSION = 100
+    bit OnErrorActive                       ; ON ERR on?
+    bpl CheckConsole
+    ldx #ERROR_REENTER
+    jmp TrapError
+
+    ;; Prints ?REENTER only for the console.
+    CheckConsole:
+    bit OutputFileNumber
+    bpl InputAgain
+    .else
     bit OutputFileNumber                    ; from the console?
     bmi FromConsole
     jmp TypeMismatchError
@@ -80,6 +100,7 @@ ERROR_EXTRA_IGNORED = 253
     beq PrintReenter
     ldx #ERROR_REENTER
     jmp ReportError
+    .endif
 
     ;; Prints ?REENTER and runs the `INPUT` statement again from its start.
     ;; Also: DOAGIN (BB13)
@@ -88,6 +109,9 @@ ERROR_EXTRA_IGNORED = 253
     ldx #0
     ldy #>(RetryMessage)
     jsr PrintText
+
+    ;; Runs the `INPUT` statement again from its start.
+    InputAgain:
     jsr RewindInputStatement
     pla                                     ; NextStatement's return address: SavePlace, which
     pla                                     ; needs no terminator, runs INPUT again
@@ -118,7 +142,8 @@ ERROR_EXTRA_IGNORED = 253
 ;; The `GET` statement: reads one key, without echo, into each variable of its list, from the console, the `EXEC` file
 ;; while `EXEC` runs, or a file after `#n;`.
 ;;
-;; A numeric variable takes the key's value as `VAL` would give it.
+;; A numeric variable takes the key's value as `VAL` would give it. In 1.0 most keys that aren't part of a number are a
+;; syntax error.
 ;; In: A = the character after `GET`, flags as <GetCurrentCharacter> sets them
 ;; Errors: ILLEGAL DIRECT in a direct line
 ;; See: <Console::ReadKey>, <AssignVariableList::SwitchToData>
@@ -148,9 +173,19 @@ ERROR_EXTRA_IGNORED = 253
     lda #0
     sta SavedY                              ; the data's X-byte
     sta InputBuffer+1
+    .if VERSION >= 110
     sta InputBuffer
+    .endif
     lda #INPUT_MODE_GET
+    .if VERSION = 100
+    jsr AssignVariableList
+
+    ;; Returns; <Input> branches here in 1.0.
+    Done:
+    rts
+    .else
     jmp AssignVariableList
+    .endif
 .endproc
 
 ;; The `INPUT` statement: prints a prompt, reads a line from the console, or from a file after `#n;`, and assigns its
@@ -160,8 +195,8 @@ ERROR_EXTRA_IGNORED = 253
 ;; rest of the line, commas and all. When the line runs out, `??` asks for more. `CONTROL-C` at the start of the line
 ;; stops the program, where `CONT` runs the `INPUT` again.
 ;;
-;; 1.1 leaves <InQuotes> set after the last variable, and `INPUT#` doesn't clear it, so an `INPUT#` after an `INPUT` or
-;; a `GET` can put a whole line, commas and all, into its first string.
+;; 1.0 and 1.1 leave <InQuotes> set after the last variable, and `INPUT#` doesn't clear it, so an `INPUT#` after an
+;; `INPUT` or a `GET` can put a whole line, commas and all, into its first string.
 ;; In: A = the character after `INPUT`, flags as <GetCurrentCharacter> sets them
 ;; Errors: ILLEGAL DIRECT in a direct line
 ;; See: <AssignVariableList>, <HandleBadInput>, <AssignVariableList::ListDone>
@@ -193,7 +228,11 @@ ERROR_EXTRA_IGNORED = 253
     jsr Files::TakeFileAndRecord
     jsr GetCurrentCharacter
     cmp #';'
+    .if VERSION = 100
+    bne Statements::Get::Done               ; no semicolon: NextStatement gives the syntax error
+    .else
     bne RewindInputStatement::Done          ; no semicolon: NextStatement gives the syntax error
+    .endif
     lda CurrentFileNumber
     sta OutputFileNumber
     jsr GetNextCharacter
@@ -317,6 +356,18 @@ ERROR_EXTRA_IGNORED = 253
     bne NextValue
     bit InputMode
     bvc SourceEmpty
+    .if VERSION = 100
+
+    ;; Reads keys until one isn't zero, into <InputBuffer> as the data.
+    ReadKeyAgain:
+    jsr Console::ReadKey::FromKeyReference  ; a key into LastKey
+    lda LastKey
+    beq ReadKeyAgain
+    sta InputBuffer
+    ldx #<(InputBuffer-1)
+    ldy #>(InputBuffer-1)
+    bne SetCursor                           ; always
+    .else
     jsr Console::ReadKey                    ; GET: a key into LastKey
     ldx #<(LastKey)
     ldy #>(LastKey)
@@ -333,6 +384,7 @@ ERROR_EXTRA_IGNORED = 253
     jsr ConvertKey
     jsr AssignFac
     jmp CheckTerminator
+    .endif
 
     ;; Gets more data: `READ` looks for the next `DATA`, `INPUT` reads another line from its file or the console.
     ;; Also: QDATA (BB13)
@@ -367,7 +419,7 @@ ERROR_EXTRA_IGNORED = 253
     bpl ConvertNumber                       ; a number
     bit InputMode
     bvc SetDelimiters
-    inx                                     ; GET (never here: its data stays the zero)
+    inx                                     ; GET, in 1.0 only: later its data stays the zero
     stx TextPointer
 
     ;; Takes the string up to the data's end, with no terminators.
@@ -534,7 +586,7 @@ ERROR_EXTRA_IGNORED = 253
     ;; up.
     ;;
     ;; Data left over prints ?EXTRA IGNORED through <ReportMessage>, which ends at <ReadyForCommand>; with `ON ERR` the
-    ;; program goes to its line with error <ERROR_EXTRA_IGNORED> instead.
+    ;; program goes to its line with error <ERROR_EXTRA_IGNORED> instead. 1.0 only prints it, and the program goes on.
     ;; Also: VAREND (BB13)
     ListDone:
     .if VERSION >= 120
@@ -554,6 +606,10 @@ ERROR_EXTRA_IGNORED = 253
     ldy #0
     lda (InputPointer),y                    ; the end should be a zero
     beq RestoreOutput
+    .if VERSION = 100
+    bit OutputFileNumber
+    bpl RestoreOutput                       ; from a file: no message
+    .else
     jsr RestoreOutput
     bit OnErrorActive                       ; ON ERR on?
     bpl PrintExtraIgnored
@@ -562,6 +618,7 @@ ERROR_EXTRA_IGNORED = 253
     iny
     beq PrintExtraIgnored
     jmp ReportError
+    .endif
 
     ;; Prints ?EXTRA IGNORED and the line.
     ;; Also: INPVAR0 (BB13)
@@ -569,12 +626,20 @@ ERROR_EXTRA_IGNORED = 253
     lda #<(ExtraIgnoredMessage)
     ldx #0
     ldy #>(ExtraIgnoredMessage)
+    .if VERSION = 100
+    jmp PrintText
+    .else
     jmp ReportMessage
+    .endif
 
     ;; Sends output back to its usual place, after `INPUT#`.
     ;; Also: INPRTS (BB13)
     RestoreOutput:
+    .if VERSION = 100
+    lda #OutputFileNumber+1                 ; A slip: the address, not the number; NextStatement sets it right
+    .else
     lda OutputFileNumber+1
+    .endif
     sta OutputFileNumber
     rts
 .endproc
@@ -612,6 +677,9 @@ ERROR_EXTRA_IGNORED = 253
 ;; Also: EXIGNT (BB13)
 ExtraIgnoredMessage:
     .byte "?EXTRA IGNORED"
+    .if VERSION = 100
+    .byte CHARACTER_RETURN, CHARACTER_LINE_FEED
+    .endif
     .byte 0
 
 ;; The message asking for `INPUT`'s line again, ending in a zero.
@@ -619,6 +687,8 @@ ExtraIgnoredMessage:
 RetryMessage:
     .byte "?REENTER"
     .byte CHARACTER_RETURN, CHARACTER_LINE_FEED, 0
+
+.if VERSION >= 110
 
 ;; Turns `GET`'s string into the variable's type: a real through <Functions::Val>, a long integer through
 ;; <LongInteger::StringToLong>.
@@ -640,6 +710,7 @@ RetryMessage:
     ToLongInteger:
     jmp LongInteger::StringToLong
 .endproc
+.endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; NEXT
@@ -668,7 +739,15 @@ RetryMessage:
     ;; Finds the loop variable's offset and type, the key of its `FOR` entry.
     ;; Also: GETFOR (BB13)
     WithVariable:
+    .if VERSION = 100
+    jsr FindVariable
+    sta AssignedVariable
+    sty AssignedVariable+1
+    ldx VariablePointerXByte
+    stx AssignedVariableXByte
+    .else
     jsr FindVariableToAssign
+    .endif
     jsr Variables::VariableOffset
     lda ArrayElementFound
     rol a
@@ -877,7 +956,9 @@ RetryMessage:
 ;; Also: FRMEVL (BB13)
 .proc EvaluateExpression
     lda #0
+    .if VERSION >= 110
     sta ExfnNameOffset
+    .endif
     sta OperandStackTop
     sta OperatorStack+1                     ; the bottom's zero precedence
     sta StringFlag
@@ -899,8 +980,8 @@ RetryMessage:
     NextOperand:
     jsr EvaluateOperand
 
-    ;; The return address <EvaluateExpression::NextOperand>'s JSR pushes, which <Modules::FinishFunction> checks for
-    ;; after a function.
+    ;; The return address <EvaluateExpression::NextOperand>'s JSR pushes, which `Modules::FinishFunction` checks for
+    ;; after a function (1.0 has no such check).
     ;; Also: EVALRET (BB13)
     OperandReturn = * - 1
     jsr GetCurrentCharacter

@@ -64,6 +64,9 @@ public sealed class AtariMachine
     private bool _irq;
     private bool _nmi;
 
+    // Whether ANTIC has begun the next cycle and left it to the CPU.
+    private bool _begun;
+
     /// <summary>
     ///  Constructs a machine at power-on.
     /// </summary>
@@ -341,8 +344,35 @@ public sealed class AtariMachine
     // One machine cycle: returns whether the CPU ran.
     private bool MachineCycle()
     {
+        bool dma = !_begun && Bus.Antic.BeginCycle();
+        _begun = false;
+        FinishCycle(dma);
+        return !dma;
+    }
+
+    /// <summary>
+    ///  Runs one machine cycle if ANTIC takes it for DMA, so that a debugger can look at what runs beside the CPU between
+    ///  the cycles <see cref="StepCycle"/> runs as one.
+    /// </summary>
+    /// <returns>Whether it did: false when the cycle is the CPU's, which the next step runs.</returns>
+    public bool RunDmaCycle()
+    {
+        if (_begun) { return false; }
+        if (Bus.Antic.BeginCycle())
+        {
+            FinishCycle(dma: true);
+            return true;
+        }
+
+        // The CPU's cycle goes on from here.
+        _begun = true;
+        return false;
+    }
+
+    // Runs the rest of a machine cycle ANTIC has begun: the CPU, unless ANTIC took the bus, and everything else.
+    private void FinishCycle(bool dma)
+    {
         Antic antic = Bus.Antic;
-        bool dma = antic.BeginCycle();
         if (antic.TakeNmi()) { _nmi = true; }
         if (!dma)
         {
@@ -366,8 +396,6 @@ public sealed class AtariMachine
             Bus.Keyboard.Frame();
             Frames++;
         }
-
-        return !dma;
     }
 
     /// <inheritdoc/>

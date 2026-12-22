@@ -9,8 +9,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The Macintosh 128K and 512K: the 68000 on the <see cref="ClassicMacBus"/>, with its memory, screen, timing,
-///  interrupts, real-time clock, sound, keyboard, mouse, disk drives and serial ports.
+///  The Macintosh 128K, 512K and Plus: the 68000 on the <see cref="ClassicMacBus"/>, with its memory, screen, timing,
+///  interrupts, real-time clock, sound, keyboard, mouse, disk drives and serial ports, and the Plus's SCSI port.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -47,13 +47,15 @@ public sealed class MacintoshMachine
     /// <summary>
     ///  Creates the machine at power-up, its 68000 about to take its reset.
     /// </summary>
-    /// <param name="model">The model, <see cref="MacModel.Mac128K"/> or <see cref="MacModel.Mac512K"/>.</param>
-    /// <param name="rom">The 64K ROM, high byte first, copied.</param>
-    /// <exception cref="ArgumentException"><paramref name="rom"/> is not 64K.</exception>
-    public MacintoshMachine(MacModel model, ReadOnlySpan<byte> rom)
+    /// <param name="model">The model.</param>
+    /// <param name="rom">Its ROM, high byte first, copied.</param>
+    /// <param name="ramSize">The size of its memory, in bytes, or null for the model's own.</param>
+    /// <exception cref="ArgumentException"><paramref name="rom"/> is not the model's size.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The model doesn't take <paramref name="ramSize"/>.</exception>
+    public MacintoshMachine(MacModel model, ReadOnlySpan<byte> rom, int? ramSize = null)
     {
         Model = model;
-        Bus = new ClassicMacBus(rom, model.RamSize);
+        Bus = new ClassicMacBus(model, rom, ramSize);
         Processor = new M68000Processor<ClassicMacBus>(Bus);
         Processor.Reset();
     }

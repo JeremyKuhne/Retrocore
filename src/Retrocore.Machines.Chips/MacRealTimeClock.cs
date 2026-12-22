@@ -29,7 +29,8 @@ namespace Retrocore.Machines.Chips;
 ///   <item>
 ///    <description>
 ///     <c>z1aaaa01</c> and <c>z010aa01</c>: on the part with 20 bytes, bytes <c>$00</c>-<c>$0F</c> and
-///     <c>$10</c>-<c>$13</c> of its RAM [1].
+///     <c>$10</c>-<c>$13</c> of its RAM [1]; on the part with 256, which has them too [3], <c>$10</c>-<c>$1F</c> and
+///     <c>$08</c>-<c>$0B</c>.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -43,13 +44,19 @@ namespace Retrocore.Machines.Chips;
 ///   A set high bit z reads. While bit 7 of the write-protect register is set, only that register can be written.
 ///  </para>
 ///  <para>
-///   Not modeled: the test register, and the one-byte commands for the RAM on the part with 256 bytes, as where the
-///   earlier part's 20 lie in the 256 is still to be found; they read 0 and write nothing.
+///   No document found says where the earlier part's 20 bytes are in the 256. The Macintosh Plus's ROM shows it: where
+///   it finds the larger RAM not set up, at <c>$40FD1A</c>, it clears all but <c>$08</c>-<c>$1F</c>, which hold its own
+///   mark at <c>$0C</c> and the 20; and System 6.0.8 reads the 17th of them at <c>$08</c>. So the five bits that a
+///   one-byte command has for the address are the address.
+///  </para>
+///  <para>
+///   Not modeled: the test register.
 ///  </para>
 ///  <para>
 ///   References: [1] <i>Inside Macintosh</i>, volume III (Apple, 1985), "The Real-Time Clock", pages III-36 to III-38;
 ///   [2] no document found gives the command for the larger RAM, and it is taken from the Apple IIgs's ROM 01, whose
-///   battery RAM routine is at <c>$FF7BB5</c>.
+///   battery RAM routine is at <c>$FF7BB5</c>; [3] <i>Inside Macintosh</i>, volume IV (Apple, 1986), "The Macintosh
+///   Plus Hardware".
 ///  </para>
 /// </remarks>
 public sealed partial class MacRealTimeClock
@@ -159,12 +166,12 @@ public sealed partial class MacRealTimeClock
 
     private bool IsExtended => _ram.Length == LargeRamSize && (_command & 0x78) == 0x38;
 
-    // The byte of the 20 a one-byte command names, or -1 for any other command.
-    private int SmallRamAddress => _ram.Length != SmallRamSize
+    // The byte of RAM a one-byte command names, or -1 for any other command. The smaller part's first 16 are 1aaaa.
+    private int ShortAddress => (_command & 0x43) != 0x41 && (_command & 0x73) != 0x21
         ? -1
-        : (_command & 0x43) == 0x41
-            ? (_command >> 2) & 0x0F
-            : (_command & 0x73) == 0x21 ? 0x10 | ((_command >> 2) & 3) : -1;
+        : _ram.Length == LargeRamSize
+            ? (_command >> 2) & 0x1F
+            : ((_command & 0x40) != 0 ? 0 : 0x10) | ((_command >> 2) & ((_command & 0x40) != 0 ? 0x0F : 3));
 
     private bool IsSeconds => (_command & 0x63) == 0x01;
 
@@ -173,7 +180,7 @@ public sealed partial class MacRealTimeClock
     private byte Fetch()
     {
         if (IsExtended) { return _ram[_address]; }
-        if (SmallRamAddress is >= 0 and int address) { return _ram[address]; }
+        if (ShortAddress is >= 0 and int address) { return _ram[address]; }
         return IsSeconds ? (byte)(Seconds >> SecondsShift) : (byte)0;
     }
 
@@ -187,7 +194,7 @@ public sealed partial class MacRealTimeClock
 
         if (WriteProtected) { return; }
         if (IsExtended) { _ram[_address] = value; }
-        else if (SmallRamAddress is >= 0 and int address) { _ram[address] = value; }
+        else if (ShortAddress is >= 0 and int address) { _ram[address] = value; }
         else if (IsSeconds) { Seconds = (Seconds & ~(0xFFu << SecondsShift)) | ((uint)value << SecondsShift); }
     }
 }

@@ -306,6 +306,38 @@ internal sealed class MediaPane : Border
     }
 
     /// <summary>
+    ///  Has an image read again wherever a tab shows it, as it changes.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <returns>When the tab shown has read it, if it is one.</returns>
+    internal async Task ImageChanged(string path)
+    {
+        foreach (MediaTab tab in _tabs)
+        {
+            if (tab != Tab && Shows(tab)) { tab.Refresh(tab.Location); }
+        }
+
+        if (Tab is { } shown && Shows(shown))
+        {
+            shown.Refresh(shown.Location);
+            Settled = ReadAsync(shown);
+
+            // A search of many images goes on by itself.
+            if (shown.Location is not SearchLocation) { await Settled; }
+        }
+
+        BuildTabs();
+
+        bool Shows(MediaTab tab) => tab.Location switch
+        {
+            ImageLocation on => on.Image.Path is { } image && ImageEdits.IsSame(image, path),
+            SearchLocation => tab.Listing is not { } found
+                || found.Items.Select(item => item.Image).OfType<string>().Distinct().Any(image => ImageEdits.IsSame(image, path)),
+            _ => false
+        };
+    }
+
+    /// <summary>
     ///  Marks that a place is asked for, which shows once it has been read unless something else was asked for by then.
     /// </summary>
     /// <returns>The mark, for <see cref="IsLast"/>.</returns>
@@ -506,10 +538,17 @@ internal sealed class MediaPane : Border
         {
             Fill();
             MediaLocation location = tab.Location;
+            MediaLocation now = location;
             MediaListing listing;
             try
             {
-                listing = await Task.Run(() => location.List(reading.Token), reading.Token);
+                listing = await Task.Run(
+                    () =>
+                    {
+                        now = location.Current();
+                        return now.List(reading.Token);
+                    },
+                    reading.Token);
             }
             catch (OperationCanceledException)
             {
@@ -521,6 +560,7 @@ internal sealed class MediaPane : Border
             }
 
             if (tab.Location != location) { return; }
+            tab.Renew(now);
             tab.Listing = listing;
         }
 
@@ -550,7 +590,7 @@ internal sealed class MediaPane : Border
             bool shown = index == _shown;
             Control icon = Codicon.Create(tab.Location.Icon, shown ? Palette.Icon : Palette.Dim, 14);
             TextBlock title = Label(13, shown ? Palette.Text : Palette.Dim);
-            title.Text = tab.Location.Title;
+            title.Text = tab.Location.IsUnsaved ? $"● {tab.Location.Title}" : tab.Location.Title;
             title.MaxWidth = 180;
             title.Margin = new Thickness(6, 0, 4, 0);
             StackPanel content = new() { Orientation = Orientation.Horizontal, Children = { icon, title } };
@@ -615,8 +655,11 @@ internal sealed class MediaPane : Border
             int[] select = [.. Enumerable.Range(0, rows.Count).Where(index => kept.Contains(rows[index]))];
             if (select.Length == 0)
             {
-                HashSet<string> names = [.. tab.Select];
-                select = [.. Enumerable.Range(0, rows.Count).Where(index => names.Contains(rows[index].Name))];
+                HashSet<(string, string?)> asked = [.. tab.Select];
+                select = [.. Enumerable.Range(0, rows.Count).Where(index => IsAsked(rows[index]))];
+
+                // Several files of an image can have one name, but not one path.
+                bool IsAsked(MediaItem item) => asked.Contains((item.Name, null)) || asked.Contains((item.Name, item.File?.Path));
             }
 
             if (select.Length == 0) { select = [0]; }
@@ -787,6 +830,6 @@ internal sealed class MediaPane : Border
         _alone = null;
         DataTransfer data = new();
         data.Add(DataTransferItem.Create(Dragged, this));
-        await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy);
+        await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy | DragDropEffects.Move);
     }
 }

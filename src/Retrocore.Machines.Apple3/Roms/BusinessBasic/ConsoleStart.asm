@@ -16,7 +16,7 @@
     brk
     .byte SOS_OPEN
     .word OpenParameters
-.if VERSION = 110
+.if VERSION < 120
     bne ReadLineFailed
 .else
     bne Failed
@@ -73,7 +73,8 @@
 ;; copyright.
 ;;
 ;; It sets 80-column text mode and the text options, resets the viewport to the whole screen, clears it, turns the
-;; cursor off and beeps. After the text come three zeros, then a carriage return and two line feeds.
+;; cursor off and beeps. After the text come three zeros, then a carriage return and two line feeds;
+;; in 1.0, only a carriage return and a line feed.
 ;; See: <Console::WriteParameters>
 ;; Also: SICHRS (BB13)
 SignOn:
@@ -84,7 +85,9 @@ SignOn:
     .byte CURSOR_OFF
     .byte CHARACTER_BELL
     .byte CHARACTER_RETURN
-.if VERSION = 110
+.if VERSION = 100
+    .byte "APPLE BUSINESS BASIC V 1.0 - (C) APPLE COMPUTER INC. 11/20/80"
+.elseif VERSION = 110
     .byte "         Apple Business BASIC v1.1  -  (C) Apple Computer 1980, 1981         "
 .else
     .byte "       Apple Business BASIC v1.2  -  (C) Apple Computer 1980, 1981, 1982       "
@@ -119,8 +122,12 @@ SignOn:
     .byte "       "
 .endif
 .endif
+.if VERSION = 100
+    .byte CHARACTER_RETURN, CHARACTER_LINE_FEED
+.else
     .byte 0, 0, 0
     .byte CHARACTER_RETURN, CHARACTER_LINE_FEED, CHARACTER_LINE_FEED
+.endif
 
 ;; The sign-on's length.
 ;; Also: SICLEN (BB13)

@@ -32,7 +32,7 @@ public class MacSerialPortsTests
     [TestMethod]
     public void HandshakeIsNotInverted()
     {
-        ClassicMacBus bus = new(new byte[MacModel.Mac128K.RomSize], MacModel.Mac128K.RamSize);
+        ClassicMacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
         bus.ModemPort.Device.Id.Should().Be("serialA");
         bus.PrinterPort.Device.Id.Should().Be("serialB");
         const int Lines = Scc8530.CarrierDetect | Scc8530.ClearToSend;
@@ -60,7 +60,7 @@ public class MacSerialPortsTests
     [TestMethod]
     public void RequestsPullPa7Low()
     {
-        ClassicMacBus bus = new(new byte[MacModel.Mac128K.RomSize], MacModel.Mac128K.RamSize);
+        ClassicMacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
         (Read(bus, ViaPortA) & 0x80).Should().Be(0x80);
         WriteRegister(bus, WriteControlA, register: 3, value: 0xC1);
         WriteRegister(bus, WriteControlA, register: 1, value: 0xA0);

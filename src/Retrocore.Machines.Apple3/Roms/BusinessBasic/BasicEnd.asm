@@ -19,12 +19,12 @@ BankRegister = $FFEF
 ;; which ends just before this routine. A number past the table's end ends the statement with an ILLEGAL QUANTITY error,
 ;; with BASIC's bank already switched in. The number is doubled in a byte, so its bit 7 is lost: a number from 128 up
 ;; calls the routine 128 below it.
+;;
+;; 1.0 doesn't check the number.
 ;; In: ModuleRoutineNumber = the routine's number, A, X, Y = passed on to the routine
 ;; Out: A, X, Y = as the routine left them
 ;; Uses: FunctionJump
 ;; Errors: <ERROR_ILLEGAL_QUANTITY> = a number past the table's end
-;; Entry:
-;;   ToIllegalQuantityError = ends the statement with ILLEGAL QUANTITY
 ;; See: <ModuleRoutines>, <Modules::CallModule>
 ;; Also: SWCHGO (BB13)
 .proc CallBasic
@@ -40,8 +40,10 @@ BankRegister = $FFEF
     sta FunctionJump+2
     lda BasicBank
     sta BankRegister                        ; BASIC's bank
+    .if VERSION >= 110
     cpx #<(Modules::CallBasic-ModuleRoutines)
     bcs ToIllegalQuantityError              ; past the table's end
+    .endif
     pla
     tax
     pla
@@ -51,11 +53,13 @@ BankRegister = $FFEF
     sta BankRegister                        ; the modules' bank again
     pla
     rts
+    .if VERSION >= 110
 
     ;; Ends the statement with ILLEGAL QUANTITY.
     ;; Also: BCALERR (BB13)
     ToIllegalQuantityError:
     jmp IllegalQuantityError
+    .endif
 .endproc
 
 ;; Calls the module routine whose address `PERFORM` or `EXFN.` put in <FunctionJump>, with the modules' bank switched
@@ -92,8 +96,24 @@ BankRegister = $FFEF
     rts
 .endproc
 
-    ; Apple's sign-off, at the end of the code.
-.if VERSION = 110
+.if VERSION = 100
+
+;; 1.0's patch to <Modules::CallByName>: tells a digit from a letter in a name.
+;; In: A = the character, carry = clear for a digit
+.proc TestCharacter
+    bcc Digit
+    jsr IsLetter
+    jmp CallByName::LetterTested
+
+    ;; Adds the digit to the name.
+    Digit:
+    jmp CallByName::AddCharacter
+.endproc
+.endif
+
+    ; Apple's sign-off, at the end of the code; 1.0 has none.
+.if VERSION = 100
+.elseif VERSION = 110
     .byte "DONN DENMAN STRIKES!"
 .elseif VERSION = 120
     .byte "TH..TH..TH..THAT'S ALL, FOLKS!"
@@ -112,6 +132,11 @@ CodeEnd:
 ;; Also: BASICEND (BB13)
 BasicEnd = $A200+$1559
     .res BasicEnd-*
+.elseif VERSION = 100
+
+;; The end of BASIC that 1.0's header gives, after zeros.
+BasicEnd = $BFFF
+    .res BasicEnd-*
 .elseif VERSION = 110
 
 ;; The end of BASIC that 1.1's header gives, a page boundary inside Apple's sign-off.
@@ -122,7 +147,26 @@ BasicEnd = $B800
 ;; Also: BASICEND (BB13)
 BasicEnd:
 .endif
-.if VERSION = 110
+.if VERSION = 100
+    ; 1.0's file runs on to a whole number of blocks with whatever was in memory when Apple built SOS.INTERP, here part
+    ; of the Apple II's Monitor.
+    .byte $00, $E0, $45, $20, $FF, $00, $FF, $03, $FF, $3C, $C1, $D0, $D0, $CC, $C5, $A0
+    .byte $DD, $DB, $C4, $C2, $C1, $FF, $C3, $FF, $FF, $FF, $C1, $D8, $D9, $D0, $D3, $8A
+    .byte $48, $49, $01, $AA, $AD, $59, $C0, $AD, $5E, $C0, $AD, $5A, $C0, $4C, $C9, $FC
+    .byte $A9, $00, $85, $48, $AD, $56, $C0, $AD, $54, $C0, $AD, $51, $C0, $A9, $00, $F0
+    .byte $0B, $AD, $50, $C0, $AD, $53, $C0, $20, $36, $F8, $A9, $14, $85, $22, $A9, $00
+    .byte $85, $20, $A9, $28, $85, $21, $A9, $18, $85, $23, $A9, $17, $85, $25, $4C, $22
+    .byte $FC, $20, $58, $FC, $A0, $08, $B9, $08, $FB, $99, $0E, $04, $88, $D0, $F7, $60
+    .byte $AD, $F3, $03, $49, $A5, $8D, $F4, $03, $60, $C9, $8D, $D0, $18, $AC, $00, $C0
+    .byte $10, $13, $C0, $93, $D0, $0F, $2C, $10, $C0, $AC, $00, $C0, $10, $FB, $C0, $83
+    .byte $F0, $03, $2C, $10, $C0, $4C, $FD, $FB, $38, $4C, $2C, $FC, $A8, $B9, $48, $FA
+    .byte $20, $97, $FB, $20, $0C, $FD, $C9, $CE, $B0, $EE, $C9, $C9, $90, $EA, $C9, $CC
+    .byte $F0, $E6, $D0, $E8, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA, $EA
+    .byte $EA, $EA, $48, $4A, $29, $03, $09, $04, $85, $29, $68, $29, $18, $90, $02, $69
+    .byte $7F, $85, $28, $0A, $0A, $05, $28, $85, $28, $60, $C9, $87, $D0, $12, $A9, $40
+    .byte $20, $A8, $FC, $A0, $C0, $A9, $0C, $20, $A8, $FC, $AD, $30, $C0, $88, $D0, $F5
+    .byte $60, $A4, $24
+.elseif VERSION = 110
     ; 1.1's file runs on to a whole number of blocks with whatever was in memory when Apple built SOS.INTERP, here parts
     ; of an older build's file commands.
     .byte $09, $48, $AA, $20, $6F, $93, $F0, $03, $20, $1D, $93, $68, $38, $E9, $01, $10

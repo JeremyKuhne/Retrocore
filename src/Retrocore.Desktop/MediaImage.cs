@@ -38,6 +38,7 @@ internal sealed class MediaImage
     {
         Name = name;
         Path = path;
+        Bytes = bytes;
         Readings = MediaRecognizer.Read(bytes, extension);
         Volumes = [.. Readings.SelectMany(reading => reading.Volumes)];
         _again = again;
@@ -52,6 +53,11 @@ internal sealed class MediaImage
     ///  Gets its local path, or null for the disk in a machine's drive.
     /// </summary>
     internal string? Path { get; }
+
+    /// <summary>
+    ///  Gets its bytes.
+    /// </summary>
+    internal byte[] Bytes { get; }
 
     /// <summary>
     ///  Gets the ways it reads, the likeliest first.
@@ -97,7 +103,7 @@ internal sealed class MediaImage
     internal static bool IsImageName(string name) => s_extensions.Contains(System.IO.Path.GetExtension(name));
 
     /// <summary>
-    ///  Opens an image file. It is read whole, and not held open.
+    ///  Opens an image file, with the changes the window has made to it. It is read whole, and not held open.
     /// </summary>
     /// <param name="path">Its full path.</param>
     /// <returns>The image.</returns>
@@ -107,8 +113,11 @@ internal sealed class MediaImage
     internal static MediaImage Open(string path)
     {
         FileInfo file = new(path);
+        if (ImageEdits.Find(path) is { IsChanged: true } changed) { return Of(changed.Bytes); }
         if (file.Length > Longest) { throw new InvalidDataException($"{file.Name} is too large to be a disk image."); }
-        return new(file.Name, path, File.ReadAllBytes(path), file.Extension, () => Open(path));
+        return Of(File.ReadAllBytes(path));
+
+        MediaImage Of(byte[] bytes) => new(file.Name, path, bytes, file.Extension, () => Open(path));
     }
 
     /// <summary>

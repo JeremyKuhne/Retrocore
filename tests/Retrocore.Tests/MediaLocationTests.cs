@@ -149,7 +149,7 @@ public class MediaLocationTests
         tab.Go(image);
         tab.Back();
         (tab.Location, tab.CanGoBack, tab.CanGoForward).Should().Be((folder, false, true));
-        tab.Select.Should().Equal("work.po");
+        tab.Select.Should().Equal(("work.po", null));
         tab.Forward();
         (tab.Location, tab.CanGoBack, tab.CanGoForward).Should().Be((image, true, false));
 
@@ -177,14 +177,14 @@ public class MediaLocationTests
         tab.Filter = "a";
         Names().Should().Be("A");
 
-        // Read again, the rows of the same names are selected, and Back leads to the image as it is now.
+        // Read again, the rows of the same files are selected, and Back leads to the image as it is now.
         tab.Go(Open(List(image), "DIR"));
         tab.Listing = List(tab.Location);
         tab.Selected = tab.Listing.Items;
         MediaLocation again = tab.Location.Again();
         tab.Refresh(again);
         tab.Listing.Should().BeNull();
-        tab.Select.Should().Equal("CHILD");
+        tab.Select.Should().Equal(("CHILD", "DIR/CHILD"));
         tab.Back();
         ((ImageLocation)tab.Location).Image.Should().BeSameAs(((ImageLocation)again).Image);
 

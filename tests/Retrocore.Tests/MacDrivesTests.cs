@@ -192,12 +192,23 @@ public class MacDrivesTests
 
     private static DiskCopyImage Blank(MacFloppyDrive drive) => (DiskCopyImage)drive.CreateBlank("400K", size: null);
 
-    private static DiskCopyImage SystemDisk() => DiskCopyImage.Load(File.ReadAllBytes(
+    /// <summary>
+    ///  Loads the 400K System disk, or ends the test inconclusive without it.
+    /// </summary>
+    /// <returns>The disk.</returns>
+    internal static DiskCopyImage SystemDisk() => DiskCopyImage.Load(File.ReadAllBytes(
         Path.Join(MacWorksDisks.Directory(), "MacWorks XL", "MacWorks XL System Disk.dc42")));
 
     private static string ScreenHash(MacintoshMachine machine) => MacintoshMachineTests.ScreenHash(machine);
 
-    private static bool RunUntil(MacintoshMachine machine, Func<bool> done, int seconds)
+    /// <summary>
+    ///  Runs a machine until something is so, looking four times a second.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="done">Whether it is so.</param>
+    /// <param name="seconds">The most seconds to run.</param>
+    /// <returns>Whether it came to be so.</returns>
+    internal static bool RunUntil(MacintoshMachine machine, Func<bool> done, int seconds)
     {
         for (int i = 0; i < seconds * 4; i++)
         {
@@ -208,8 +219,13 @@ public class MacDrivesTests
         return false;
     }
 
-    // Moves the mouse in small steps, which the ROM doesn't speed up, to where the ROM has the pointer there.
-    private static void Point(MacintoshMachine machine, int x, int y)
+    /// <summary>
+    ///  Moves the mouse in small steps, which the ROM doesn't speed up, until the ROM has the pointer at a place.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="x">The place's column.</param>
+    /// <param name="y">The place's line.</param>
+    internal static void Point(MacintoshMachine machine, int x, int y)
     {
         const int Vertical = 0x830;
         for (int i = 0; i < 400; i++)

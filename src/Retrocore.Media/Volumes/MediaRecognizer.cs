@@ -194,7 +194,11 @@ public static class MediaRecognizer
         foreach (A2rTrack track in tracks)
         {
             string place = $"Track {track.Cylinder}, side {track.Side}, sectors";
-            if (track.IdCrcErrors != 0) { notes.Add($"{place}: {track.IdCrcErrors} with a bad checksum in the ID did not read."); }
+            if (track.IdCrcErrors != 0)
+            {
+                notes.Add($"{place}: {track.IdCrcErrors} with a bad checksum in the ID did not read.");
+            }
+
             if (track.MissingData != 0) { notes.Add($"{place}: {track.MissingData} with no data did not read."); }
         }
 

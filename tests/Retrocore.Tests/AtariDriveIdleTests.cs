@@ -37,6 +37,8 @@ public class AtariDriveIdleTests
         Follow(stepped);
         Random random = new(seed);
         long slept = 0;
+        long low = 0;
+        long differences = 0;
         int starts = 0;
         int stops = 0;
         long cycles = 0;
@@ -74,6 +76,14 @@ public class AtariDriveIdleTests
                     break;
             }
 
+            // Sometimes the line changes for less than an instruction and back.
+            if (random.Next(4) == 0)
+            {
+                Set(sleeping, !data, command);
+                Set(stepped, !data, command);
+                Run(random.Next(1, 4));
+            }
+
             // Mostly less than a turn or a few turns of the loop, sometimes far more.
             int length = random.Next(20) == 0 ? random.Next(1_000_000) : random.Next(random.Next(2) == 0 ? 60 : 20_000);
             Set(sleeping, data, command);
@@ -92,6 +102,8 @@ public class AtariDriveIdleTests
         slept.Should().BeGreaterThan(cycles / 20, "an idle drive sleeps");
         starts.Should().BeGreaterThan(0);
         stops.Should().BeGreaterThan(0);
+        low.Should().BeGreaterThan(1000, "the drive answers the computer");
+        differences.Should().Be(0, "it sends each bit at the same cycle");
 
         void Run(int length)
         {
@@ -101,6 +113,8 @@ public class AtariDriveIdleTests
                 if (IsAsleep(sleeping)) { slept++; }
                 StepCycle(sleeping);
                 StepCycle(stepped);
+                if (SerialOutput(sleeping) != SerialOutput(stepped)) { differences++; }
+                if (!SerialOutput(stepped)) { low++; }
             }
         }
 
@@ -247,7 +261,6 @@ public class AtariDriveIdleTests
             ? (atari1050.Riot, atari1050.Fdc, atari1050.Ram.ToArray())
             : (((Atari810)drive).Riot, ((Atari810)drive).Fdc, ((Atari810)drive).Ram.ToArray());
 
-        bool serialOutput = drive is Atari1050 { SerialOutput: true } or Atari810 { SerialOutput: true };
         IAtariDriveProcessor processor = (IAtariDriveProcessor)drive;
         ProcessorRegisters registers = processor.Registers;
         ProcessorCycle last = processor.LastCycle;
@@ -260,7 +273,7 @@ public class AtariDriveIdleTests
             $"{last.Number} {last.Operation} {last.Address:X4} {last.Value:X2}",
             $"{riot.Peek(0):X2} {riot.Peek(2):X2} {riot.Peek(4):X2} {riot.Peek(5):X2} {riot.InterruptRequested}",
             $"{fdc.Peek(0):X2} {fdc.Peek(1):X2} {fdc.Peek(2):X2} {fdc.Peek(3):X2} {fdc.InterruptRequest} {fdc.DataRequest}",
-            $"{drive.Head} {drive.Activity} {serialOutput}",
+            $"{drive.Head} {drive.Activity} {SerialOutput(drive)}",
             Convert.ToHexString(ram),
             Convert.ToHexString(riot.Ram));
     }
@@ -272,6 +285,9 @@ public class AtariDriveIdleTests
 
     private static bool IsAsleep(AtariDiskDrive drive) =>
         drive is Atari1050 atari1050 ? atari1050.IsAsleep : ((Atari810)drive).IsAsleep;
+
+    private static bool SerialOutput(AtariDiskDrive drive) =>
+        drive is Atari1050 atari1050 ? atari1050.SerialOutput : ((Atari810)drive).SerialOutput;
 
     private static void Set(AtariDiskDrive drive, bool data, bool command)
     {

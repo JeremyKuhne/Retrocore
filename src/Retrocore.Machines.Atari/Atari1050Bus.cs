@@ -85,7 +85,8 @@ public sealed class Atari1050Bus : IBus<ushort, byte>
         // Nothing answers; the bus floats.
         if ((address & 0x0080) == 0) { return 0xFF; }
 
-        _drive.UpdateInputs();
+        // A look leaves the 6532 as the firmware last saw it.
+        if (!peek) { _drive.UpdateInputs(); }
         if (write)
         {
             _drive.ChipWritten();

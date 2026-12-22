@@ -68,7 +68,8 @@ public sealed class Atari810Bus : IBus<ushort, byte>
                 return ram[address & 0x7F];
             }
 
-            _drive.UpdateInputs();
+            // A look leaves the 6532 as the firmware last saw it.
+            if (!peek) { _drive.UpdateInputs(); }
             if (write)
             {
                 _drive.ChipWritten();

@@ -160,9 +160,9 @@ internal sealed partial class DebugSession
     }
 
     // Stops at a breakpoint a processor beside the machine's CPU has reached since the last check, between the CPU's
-    // cycles, mid-instruction if need be, as a beam break does; with no breakpoints to check, only notes the
-    // boundaries reached. Each boundary is met once: a new one at the address of the last, as a loop's, is met again,
-    // but not one an interrupt returns to, which the processor does not count again. Returns false when it stops.
+    // cycles, mid-instruction if need be, as a beam break does; with no breakpoints to check, only counts the boundaries
+    // reached as met. Each boundary is met once: a new one at the address of the last, as a loop's, is met again, but
+    // not one an interrupt returns to, which the processor does not count again. Returns false when it stops.
     private bool BesideStops(bool check)
     {
         if (!check)
@@ -207,8 +207,8 @@ internal sealed partial class DebugSession
         _besideAllMet = false;
     }
 
-    // Brings the boundaries met up to date before they're compared. No cycle runs between a check that leaves them
-    // behind and this.
+    // Brings the boundaries met up to date before they're compared. A run with no breakpoints leaves them behind after
+    // every cycle, so all that have been reached by now count as met.
     private void NoteBeside()
     {
         if (_besideAllMet) { PassBeside(); }

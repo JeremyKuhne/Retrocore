@@ -572,6 +572,7 @@ internal sealed class MediaPane : Border
             }
 
             _list.ScrollIntoView(select[0]);
+            tab.Selected = Selected;
         }
 
         _filling = false;

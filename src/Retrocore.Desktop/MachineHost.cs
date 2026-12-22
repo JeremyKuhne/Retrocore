@@ -751,7 +751,7 @@ internal sealed class MachineHost : DisposableBase
     ///  disk is copied, not while the image is made.
     /// </summary>
     /// <param name="id">The drive's id.</param>
-    /// <param name="again">What reads the drive again, which the machine then on may not be this one for.</param>
+    /// <param name="again">Reads the drive again, from the machine that is on then.</param>
     /// <returns>The image.</returns>
     /// <exception cref="InvalidDataException">The drive is empty, or no image format it has holds the disk.</exception>
     internal MediaImage DiskImage(string id, Func<MediaImage> again)

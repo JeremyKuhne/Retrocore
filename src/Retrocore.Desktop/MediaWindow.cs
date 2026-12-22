@@ -466,7 +466,7 @@ internal sealed class MediaWindow : Window
 
     private void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
 
-    // Opens a place in the pane that is active now, whichever is once it has been read. Of several asked for in turn,
+    // Opens a place in the pane active as it is asked for, though another may be by the time it is read. Of several asked for in turn,
     // the last shows, and the others are tabs behind it.
     private async Task OpenAsync(Func<MediaLocation> open, string? path)
     {
@@ -607,7 +607,11 @@ internal sealed class MediaWindow : Window
                 Label = item.Name,
                 Icon = item.Kind == MediaItemKind.Volume ? "database" : "folder",
                 RefreshKey = RuntimeHelpers.GetHashCode(item).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                Command = () => _active.Open(item)
+                Command = () =>
+                {
+                    ShowPanes();
+                    _active.Open(item);
+                }
             })
         ];
 
@@ -625,7 +629,11 @@ internal sealed class MediaWindow : Window
                     State = children.Count == 0 ? TreeState.None : TreeState.Expanded,
                     Children = children,
                     RefreshKey = RuntimeHelpers.GetHashCode(_active.Location).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    Command = () => _active.Go(here)
+                    Command = () =>
+                    {
+                        ShowPanes();
+                        _active.Go(here);
+                    }
                 }
 
             ];

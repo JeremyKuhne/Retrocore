@@ -133,7 +133,7 @@ public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTak
     }
 
     // Where a copy goes, or a directory when there is no copy, or null when it does not go anywhere. A directory joins
-    // one that is there.
+    // one from before the copy; one of another volume of the same copy gets a number, which keeps the two apart.
     private string? Place(MediaFile file, string folder, string name, HostFile? copy)
     {
         NameTaken? answer = null;

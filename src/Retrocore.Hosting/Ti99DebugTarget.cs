@@ -283,11 +283,18 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The console ROM's source, when the ROM is the one it assembles to.
+    ///   The sources of the console's ROM and of the RS232 card's, for each ROM that is the one its source assembles
+    ///   to.
     ///  </para>
     /// </remarks>
-    public override void AddSdkModules(DebugInfo debug, string? directory) =>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
         Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom);
+        if (_machine.ExpansionBox?.Cards.OfType<Ti99Rs232Card>().FirstOrDefault() is { } card)
+        {
+            Ti99SdkModules.AddRs232(debug, directory, card.DsrRom.Span);
+        }
+    }
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
@@ -467,7 +474,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "RS232",
             Rs232Text(),
             "The RS232 card in the expansion box, from the launch's rs232Card option, with MAME's ti99_rs232 DSR ROM "
-                + "in romDirectory or its ti99_rs232 or ti99_4a folder: two TMS 9902 serial ports whose characters go "
+                + "in romDirectory or its ti99_rs232 or ti99_4a folder, or else the SDK's build of it: two TMS 9902 serial ports whose characters go "
                 + "to the file Record names, and a parallel port.",
             [.. _machine.Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device.Id)]),
         new(

@@ -135,7 +135,7 @@ internal static class MachineCatalog
         new(
             "RS232 card",
             Value: true,
-            "The expansion box's card with serial ports RS232/1 and RS232/2, from MAME's ti99_rs232 DSR ROM"),
+            "The expansion box's card with serial ports RS232/1 and RS232/2"),
     ], Default: false);
 
     private static readonly MachineChoice s_ti99Speech = new("speech", "Speech Synthesizer",

@@ -545,8 +545,9 @@ public class Ti99DebugTargetTests
     /// <summary>
     ///  A launch's <c>rs232Card</c> puts the RS232 card in the expansion box with its DSR ROM from MAME's
     ///  <c>ti99_rs232</c> set, which may be in <c>romDirectory</c>, its <c>ti99_rs232</c> folder or the
-    ///  <c>ti99_4a</c> folder with the console's dumps; its serial ports are the devices RS232/1 and RS232/2, and a
-    ///  ROM of the wrong size or none is refused.
+    ///  <c>ti99_4a</c> folder with the console's dumps, or from the SDK's build when it is in none of them; its serial
+    ///  ports are the devices RS232/1 and RS232/2, and a ROM of the wrong size is refused, as is none for a launch
+    ///  that asks for dumps.
     /// </summary>
     [TestMethod]
     public void TheRs232CardBringsItsPorts()
@@ -573,18 +574,22 @@ public class Ti99DebugTargetTests
             target.Hardware()[9].Value.Should().Be("none", "no disk controller was asked for");
 
             File.Move(Path.Join(set, "rs232pio_dsr.u1"), Path.Join(folder, "ti99_4a", "rs232pio_dsr.u1"));
-            Ti99DebugTarget.LoadRs232Dsr(folder)[0].Should().Be(0xAA, "the set may sit with the console's dumps");
+            Ti99DebugTarget.LoadRs232Dsr(folder, build: false)[0].Should().Be(0xAA, "the set may sit with the console's dumps");
             File.WriteAllBytes(Path.Join(folder, "ti99_4a", "rs232pio_dsr.u1"), new byte[0x2000]);
-            Action wrongSize = () => Ti99DebugTarget.LoadRs232Dsr(folder);
+            Action wrongSize = () => Ti99DebugTarget.LoadRs232Dsr(folder, build: true);
             wrongSize.Should().Throw<ArgumentException>().WithMessage("*8192 bytes*");
             File.Delete(Path.Join(folder, "ti99_4a", "rs232pio_dsr.u1"));
             Action missing = () => Ti99DebugTarget.Launch(new JsonObject
             {
                 ["romDirectory"] = folder,
+                ["roms"] = "dumps",
                 ["rs232Card"] = true
             });
 
             missing.Should().Throw<ArgumentException>().WithMessage("*rs232pio_dsr.u1 is missing*");
+            Ti99DebugTarget.LoadRs232Dsr(folder, build: true).Should().Equal(
+                Ti99SdkModules.BuildRs232(),
+                "the SDK's build takes a missing dump's place");
 
             using Ti99DebugTarget bare = Ti99DebugTarget.Launch(new JsonObject
             {

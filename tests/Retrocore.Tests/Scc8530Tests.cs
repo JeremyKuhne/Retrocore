@@ -423,6 +423,52 @@ public class Scc8530Tests
     // An SCC whose ticks are PCLK's 4 MHz clocks, with the Lisa's 3.6864 MHz crystal on channel B's RTxC.
     private static Scc8530 Timed() => new(ticksPerSecond: 4_000_000, pclk: 4_000_000, rtxcA: 0, rtxcB: 3_686_400);
 
+    /// <summary>
+    ///  RR2 on channel B is WR2 with the interrupt of highest priority in bits 1-3, or with WR9's status high in bits
+    ///  4-6 the other way about, whether or not WR9's bit 0 puts status in the vector acknowledged; on channel A it is
+    ///  WR2 (Zilog's SCC Technical Manual, table 4-2).
+    /// </summary>
+    [TestMethod]
+    public void VectorOnChannelBHasTheStatus()
+    {
+        Scc8530 scc = new();
+        Set(scc, 2, 0xFF);
+        Vector(scc).Should().Be(0b011, "nothing is pending");
+
+        // Each channel interrupts on DCD, on its transmit buffer emptying and on receiving, with the lowest first.
+        foreach (bool channelB in (ReadOnlySpan<bool>)[true, false])
+        {
+            Set(scc, 15, Scc8530.CarrierDetect, channelB);
+            Set(scc, 3, 0xC1, channelB);
+            Set(scc, 5, 0x68, channelB);
+            Set(scc, 1, 0x13, channelB);
+        }
+
+        scc.SetModemInputs(channelB: true, carrierDetect: true, clearToSend: false);
+        Vector(scc).Should().Be(0b001);
+        scc.WriteData(channelB: true, 0);
+        Vector(scc).Should().Be(0b000);
+        scc.ReceiveFromLine(channelB: true, 0);
+        Vector(scc).Should().Be(0b010);
+        for (int i = 0; i < 3; i++) { scc.ReceiveFromLine(channelB: true, 0); }
+        Vector(scc).Should().Be(0b011, "an overrun is a special receive condition");
+
+        scc.SetModemInputs(channelB: false, carrierDetect: true, clearToSend: false);
+        Vector(scc).Should().Be(0b101);
+        scc.WriteData(channelB: false, 0);
+        Vector(scc).Should().Be(0b100);
+        scc.ReceiveFromLine(channelB: false, 0);
+        Vector(scc).Should().Be(0b110);
+        Read(scc, 2).Should().Be(0xFD);
+        Read(scc, 2, channelB: false).Should().Be(0xFF);
+        Set(scc, 9, 0x10);
+        Read(scc, 2).Should().Be(0xBF, "V4 is the channel and V6 the low bit");
+        for (int i = 0; i < 3; i++) { scc.ReceiveFromLine(channelB: false, 0); }
+        Read(scc, 2).Should().Be(0xFF);
+
+        static int Vector(Scc8530 scc) => (Read(scc, 2) >> 1) & 7;
+    }
+
     // The Lisa boot ROM's loopback settings for channel B.
     private static void LoopbackSettings(Scc8530 scc)
     {
@@ -437,10 +483,10 @@ public class Scc8530Tests
         }
     }
 
-    private static void Set(Scc8530 scc, byte register, byte value)
+    private static void Set(Scc8530 scc, byte register, byte value, bool channelB = true)
     {
-        scc.WriteControl(channelB: true, register);
-        scc.WriteControl(channelB: true, value);
+        scc.WriteControl(channelB, register);
+        scc.WriteControl(channelB, value);
     }
 
     private static byte Read(Scc8530 scc, byte register, bool channelB = true)

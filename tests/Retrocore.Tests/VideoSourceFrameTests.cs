@@ -18,6 +18,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Lisa;
+using Retrocore.Machines.Macintosh;
 using Retrocore.Machines.Ti99;
 using Retrocore.Machines.Trs80;
 using Retrocore.Machines.Trs80Model100;
@@ -55,6 +56,8 @@ public class VideoSourceFrameTests
         [typeof(PetVideo)] = () => new PetVideo(new byte[0x400], new byte[0x800]),
         [typeof(KayproVideo)] = () => new KayproVideo(new byte[0x1000]),
         [typeof(LisaVideo)] = () => new LisaBus(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState).Video,
+        [typeof(MacVideo)] = () =>
+            new ClassicMacBus(new byte[MacModel.Mac128K.RomSize], MacModel.Mac128K.RamSize).Video,
         [typeof(Trs80Model2Video)] = () => new Trs80Model2Video(new byte[0x1000]),
         [typeof(Trs80Model3Video)] = () => new Trs80Model3Video(new byte[0x1000], model4: false),
         [typeof(Trs80Video)] = () => new Trs80Video(new byte[0x1000], lowercase: false),

@@ -521,16 +521,19 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public override (string Name, byte Number)? SystemCall(uint address)
+    public override IReadOnlyList<SystemCallSet> SystemCallSets { get; } = [SosCalls.Set];
+
+    /// <inheritdoc/>
+    public override SystemCall? SystemCall(uint address)
     {
         if (Peek(address) != BrkOpcode || _machine.Bus.ZeroPage != SosCalls.CallerZeroPage) { return null; }
         byte number = Peek((ushort)(address + 1));
-        return SosCalls.Name(number) is { } name ? (name, number) : null;
+        return SosCalls.Name(number) is null ? null : new(SosCalls.Set, number);
     }
 
     /// <inheritdoc/>
     public override string? DescribeSystemCall(uint address) =>
-        SystemCall(address) is { } call ? SosCalls.Describe(call.Number, (ushort)address, ReadFar) : null;
+        SystemCall(address) is { } call ? SosCalls.Describe((byte)call.Number, (ushort)address, ReadFar) : null;
 
     /// <inheritdoc/>
     /// <remarks>

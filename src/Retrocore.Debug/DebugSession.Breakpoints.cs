@@ -83,8 +83,8 @@ internal sealed partial class DebugSession
     private const byte BasicStopFilterBit = 1 << 6;
     private const byte BasicStartFilterBit = 1 << 7;
 
-    // SOS call breakpoints, such as sos OPEN: each with its call's number, or null for every call.
-    private readonly List<(byte? Number, BreakpointState State)> _systemCallBreakpoints = [];
+    // System call breakpoints, such as sos OPEN: each with its call's number, or null for every call.
+    private readonly List<(SystemCallSet Set, int? Number, BreakpointState State)> _systemCallBreakpoints = [];
 
     // The sites at an address with none, so checking each instruction allocates nothing.
     private static readonly List<BreakpointSite> s_noSites = [];
@@ -477,9 +477,10 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            if (SystemCallBreakpoint().Match(name.Trim()) is { Success: true } call)
+            if (SystemCallBreakpoint().Match(name.Trim()) is { Success: true } call
+                && CallSet(call.Groups["set"].Value) is { } calls)
             {
-                BindSystemCall(state, call.Groups["call"].Success ? call.Groups["call"].Value : null);
+                BindSystemCall(state, calls, call.Groups["call"].Success ? call.Groups["call"].Value : null);
                 responses.Add(Describe(state, changed: false));
                 continue;
             }
@@ -553,16 +554,27 @@ internal sealed partial class DebugSession
         state.Response = new JsonObject { ["id"] = state.Id, ["verified"] = state.Problem is null };
     }
 
-    // An SOS call breakpoint, sos OPEN or sos $C8, stops before a program makes that call; sos alone, before any.
-    private void BindSystemCall(BreakpointState state, string? call)
+    // The system whose calls a breakpoint or a placeholder starts with: one of the machine's, or before it launches any.
+    // Elsewhere sos still means SOS, while tool and gsos can be labels.
+    private SystemCallSet? CallSet(string id)
     {
-        byte? number = null;
+        IReadOnlyList<SystemCallSet> sets = _target is null
+            ? [SosCalls.Set, ToolboxCalls.Set, GsOsCalls.Set]
+            : [.. Target.Processor.SystemCallSets, SosCalls.Set];
+
+        return sets.FirstOrDefault(set => set.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // A system call breakpoint, sos OPEN or sos $C8, stops before a program makes that call; sos alone, before any.
+    private void BindSystemCall(BreakpointState state, SystemCallSet set, string? call)
+    {
+        int? number = null;
         if (call is not null)
         {
-            number = SosCalls.Parse(call);
+            number = set.Parse(call);
             if (number is null)
             {
-                state.Problem ??= $"'{call.Trim()}' is not an SOS call: use a name or number, such as OPEN or $C8.";
+                state.Problem ??= $"'{call.Trim()}' is not {CallOf(set)}: use a name or number, such as {set.Example}.";
             }
         }
 
@@ -570,15 +582,20 @@ internal sealed partial class DebugSession
         {
             state.Problem ??= "Binds when the machine launches.";
         }
-        else if (Target is not Apple3DebugTarget)
+        else if (!Target.Processor.SystemCallSets.Contains(set))
         {
             state.Problem ??= "Only the Apple III makes SOS calls.";
         }
 
-        if (state.Problem is null) { _systemCallBreakpoints.Add((number, state)); }
-        state.Location = number is { } known ? $"sos {SosCalls.Name(known)} (SOS call ${known:X2})" : "sos (every SOS call)";
+        if (state.Problem is null) { _systemCallBreakpoints.Add((set, number, state)); }
+        state.Location = number is { } known
+            ? $"{set.Id} {new SystemCall(set, known).Name} ({set.Title} call {set.Format(known)})"
+            : $"{set.Id} (every {set.Title} call)";
+
         state.Response = new JsonObject { ["id"] = state.Id, ["verified"] = state.Problem is null };
     }
+
+    private static string CallOf(SystemCallSet set) => $"{(set == SosCalls.Set ? "an" : "a")} {set.Title} call";
 
     /// <summary>
     ///  Reads a scanline breakpoint's name: <c>scanline S:C</c>, <c>scanline S</c> (column 0) or <c>scanline vbl</c>
@@ -1197,9 +1214,9 @@ internal sealed partial class DebugSession
 
         if (_systemCallBreakpoints.Count != 0 && machineCpu && Target.Processor.SystemCall(pc) is { } call)
         {
-            foreach ((byte? number, BreakpointState state) in _systemCallBreakpoints)
+            foreach ((SystemCallSet set, int? number, BreakpointState state) in _systemCallBreakpoints)
             {
-                if ((number is { } only && only != call.Number) || !seen.Add(state) || state.MetToken == here)
+                if (set != call.Set || (number is { } only && only != call.Number) || !seen.Add(state) || state.MetToken == here)
                 {
                     continue;
                 }
@@ -1208,7 +1225,7 @@ internal sealed partial class DebugSession
                 if (!Triggers(state, access: null, out string? error)) { continue; }
 
                 stops.Add(state);
-                description ??= error ?? $"SOS call {call.Name} (${call.Number:X2}) at ${pc:X4}.";
+                description ??= error ?? $"{set.Title} call {call.Label} at ${Hex(pc)}.";
             }
         }
 
@@ -1479,7 +1496,7 @@ internal sealed partial class DebugSession
     ///  Fills a log message's <c>{expression}</c> placeholders, with <c>{{</c> and <c>}}</c> for braces. A value
     ///  shows as hex like <c>$1F</c>; <c>{expression,d}</c> shows decimal, <c>,x</c> bare hex, <c>,b</c> binary
     ///  and <c>,c</c> the ASCII character. <c>{sos}</c> describes the SOS call about to be made, such as
-    ///  <c>OPEN ".CONSOLE"</c>.
+    ///  <c>OPEN ".CONSOLE"</c>, and on the Apple IIgs <c>{tool}</c> and <c>{gsos}</c> a Toolbox or GS/OS call.
     /// </summary>
     /// <param name="message">The log message.</param>
     /// <returns>The text.</returns>
@@ -1512,10 +1529,13 @@ internal sealed partial class DebugSession
 
     private string Placeholder(string placeholder)
     {
-        if (placeholder.Trim().Equals("sos", StringComparison.OrdinalIgnoreCase))
+        if (CallSet(placeholder.Trim()) is { } set)
         {
             IDebugProcessor cpu = Target.Processor;
-            return cpu.DescribeSystemCall(cpu.ProgramCounter) ?? "{sos: no SOS call is made here}";
+            uint pc = cpu.ProgramCounter;
+            return cpu.SystemCall(pc) is { } call && call.Set == set && cpu.DescribeSystemCall(pc) is { } description
+                ? description
+                : $"{{{set.Id}: no {set.Title} call is made here}}";
         }
 
         int comma = placeholder.LastIndexOf(',');
@@ -1556,7 +1576,7 @@ internal sealed partial class DebugSession
         RegexOptions.IgnoreCase)]
     private static partial Regex ScanlineBreakpoint();
 
-    [GeneratedRegex(@"^sos(?:\s+(?<call>.+))?$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?<set>sos|tool|gsos)(?:\s+(?<call>.+))?$", RegexOptions.IgnoreCase)]
     private static partial Regex SystemCallBreakpoint();
 
     // How many bytes a memory expression reads: a byte, a word for .w or a long for .l.

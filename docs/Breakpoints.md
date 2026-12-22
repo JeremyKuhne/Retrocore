@@ -12,6 +12,7 @@ and ROM sources.
 | Function | **+** in the Breakpoints view: a label or an address expression, such as `DISPLAY_CHAR`, `$C600` or `COUT+3`, which may use a name from the hints file; or the gutter of Retrocore Memory's listing (F9), which names the address, such as `$6000` or `aux:$0400` | The PC reaches that address, from any code, or only while the CPU runs the named bank's code there. |
 | Scanline (Apple II, Apple III) | The **Video beam reaches a scanline** checkbox in the Breakpoints view, with **Edit Condition** for the positions; or **+** with a name such as `scanline 192:0` | The video beam reaches that scanline and column, between any two cycles. See [Scanline breakpoints](#scanline-breakpoints). |
 | SOS call (Apple III) | **+** with a name such as `sos OPEN`, `sos $C8`, or `sos` for every call | A program is about to make that SOS call. See [SOS call breakpoints](#sos-call-breakpoints). |
+| Toolbox or GS/OS call (Apple IIgs) | **+** with a name such as `tool NewWindow`, `tool $090E`, `gsos Open` or `gsos $2010`, or `tool` or `gsos` for every call | A program is about to make that call. See [Toolbox and GS/OS call breakpoints](#toolbox-and-gsos-call-breakpoints). |
 | Pascal (Apple II, Apple III) | **+** with a name such as `pascal HELLO.2`, `pascal HELLO.2+$0D` or `pascal 1.2` | Apple Pascal's interpreter is about to run that p-code of the procedure, on the Pascal thread. See [Pascal breakpoints](Pascal.md#pascal-breakpoints). |
 | Instruction | The gutter of the **Disassembly** view (**Open Disassembly View** from the call stack or the editor's context menu) | The PC reaches that instruction. |
 | **Data** | **Break on Value Read / Change / Access** on a memory variable or a watch expression, **Break on Value Change** on a BASIC variable or array element, or **Add Data Breakpoint at Address** in the Breakpoints view | The CPU reads or writes the watched bytes or Z80 / 8080 / 8085 I/O port (stopping after the instruction), or a BASIC statement changes the watched variable. |
@@ -60,8 +61,9 @@ offer **Edit Condition** and **Edit Hit Count** there.
   stopping, but only on the hits its condition and hit count let through. `{expression}` puts a value in the
   message, in hex like `$1F`. `{expression,d}` shows it in decimal, `,x` as bare hex, `,b` as binary and `,c` as
   an ASCII character. `{{` and `}}` are literal braces. For example, `char {A,c} at {HL}`. On the Apple III,
-  `{sos}` describes the SOS call about to be made, such as `OPEN ".CONSOLE"`. A placeholder that cannot be
-  evaluated shows the error in its place. A data breakpoint's log message ends with the access it saw.
+  `{sos}` describes the SOS call about to be made, such as `OPEN ".CONSOLE"`; on the Apple IIgs, `{tool}` and
+  `{gsos}` do the same for the Toolbox and GS/OS. A placeholder that cannot be evaluated shows the error in its
+  place. A data breakpoint's log message ends with the access it saw.
 
   Logpoints write at most 100 lines a second between them, so one in a loop cannot flood the Debug Console. The
   lines past the limit are counted, and a line such as `Retrocore dropped 18 logpoint lines` reports them when
@@ -169,6 +171,24 @@ The **BRK instructions** checkbox stops at the BRKs that are not calls: those SO
 from running into empty memory, or one made with zero page anywhere but `$1A00`, as in SOS itself or before it
 has loaded. It also stops at SOS's debug call, `BRK $FE`, which a program makes to be stopped.
 
+## Toolbox and GS/OS call breakpoints
+
+An Apple IIgs program calls the Toolbox with the call's number in X and a `JSL` to the tool dispatcher at `$E10000`
+or `$E10004`. It calls GS/OS with a `JSL $E100A8` that the call's number and its parameter block's address follow, or
+with both on the stack and a `JSL $E100B0`. A function breakpoint named `tool` or `gsos` and a call, by Apple's name or
+by number, such as `tool NewWindow`, `tool $090E`, `gsos Open` or `gsos $2010`, stops at that `JSL`; `tool` or `gsos`
+alone stops at every one. The stop's description names the call, such as
+`Toolbox call SyncADBReceive ($0E09) at $002007.`
+
+- A Toolbox call's number is the function times 256, plus the tool set. A number that has no name works as well. A
+  name's case, spaces and underscores make no difference.
+- `gsos Open` is GS/OS's own call, `$2010`. A call as ProDOS 16 took it is another, `gsos ProDOS 16 OPEN` or
+  `gsos $0010`.
+- With a log message, `{tool}` writes a Toolbox call's name, and `{gsos}` a GS/OS call with its main parameters, such
+  as `Open ":HARD.DISK:NOTES"` or `Read ref 1, 512 bytes`. A ProDOS 16 one has its name alone.
+
+On other machines `tool` and `gsos` are labels like any other.
+
 ## Stepping
 
 Stepping stops at breakpoints that are hit in the code it runs, so stepping over a `JSR` or `CALL` stops at a
@@ -232,9 +252,14 @@ A byte that does not start an instruction shows as `.byte`. Scrolling up decodes
 start that lands on the instructions already shown.
 
 For W65C816 mapped program memory, a byte offset first selects a program bank. An instruction's operand bytes can
-wrap within that bank, but the listing does not continue through the seam. The debugger uses live E, M and X only
-at a stopped instruction boundary at PC. It does not infer a start from an instruction of unknown width or guess
-earlier starts; unavailable rows are marked invalid. Named storage banks are not disassembled. See [Retrocore Memory](Memory.md) for what the banked inspector supports.
+wrap within that bank, but the listing does not continue through the seam. The debugger uses live E, M and X at a
+stopped instruction boundary at PC, and follows them from there as `REP`, `SEP`, and `CLC` or `SEC` with `XCE` change
+them, taking a routine to return with the widths it was called with. In native mode they
+are unknown after a `PLP`, and always after an instruction that never goes on to the next. It does not infer a start from an instruction of unknown width or guess
+earlier starts; unavailable rows are marked invalid. On the Apple IIgs a `JSL` shows the Toolbox or GS/OS call it makes
+or the firmware vector it goes through, such as `JSL $E10000 ; tool NewWindow`. A Toolbox call's number is known from X
+at PC, or from an `LDX` of a constant just before; that of a GS/OS call through the stack, only at PC. Named
+storage banks are not disassembled. See [Retrocore Memory](Memory.md) for what the banked inspector supports.
 
 ## The debug protocol
 

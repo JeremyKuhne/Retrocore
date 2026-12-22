@@ -383,6 +383,36 @@ public sealed class DefaultLockTests
     }
 
     /// <summary>
+    ///  <c>retrocore media</c> keeps a changed image's new hash in its library's item, and does not change an image in a
+    ///  read-only library.
+    /// </summary>
+    /// <param name="readOnly">Whether the library is read-only.</param>
+    [TestMethod]
+    [DoNotParallelize]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void MediaCommandKeepsTheLibrarysRules(bool readOnly)
+    {
+        WithLibraries(
+            (_, archive) =>
+            {
+                string image = Path.Join(archive, "a.dsk");
+                byte[] before = MediaVolumeTests.Dos();
+                File.WriteAllBytes(image, before);
+                string library = Path.Join(archive, MediaLibrary.FileName);
+                File.WriteAllText(library, """{ "format": 1, "name": "Archive", "items": { "a.dsk": { "sha256": "old" } } }""");
+                using StringWriter output = new();
+                Retrocore.Debug.MediaCommand.Run(["rm", image, "MAZE"], output, output).Should().Be(readOnly ? 1 : 0, output.ToString());
+                byte[] after = File.ReadAllBytes(image);
+                after.AsSpan().SequenceEqual(before).Should().Be(readOnly);
+                string sha256 = readOnly ? "old" : Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(after));
+                File.ReadAllText(library).Should().Contain($"\"{sha256}\"");
+            },
+            readOnly,
+            nested: false);
+    }
+
+    /// <summary>
     ///  An image in libraries one inside another is in the innermost; a read-only library stays read-only inside a
     ///  writable one, even when it is not used because another has its name, and no save's hash is written into it;
     ///  a save's new hash goes to the item with the hash the image had when the image moved from the item's path, not to

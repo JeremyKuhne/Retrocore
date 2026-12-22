@@ -150,19 +150,19 @@ internal static class MediaCommand
                 case ["get", string image, string name, string target] when !all && !json:
                     return Get(Open(image, number), name, target, overwrite, output, error);
                 case ["put", string image, string file] when !all && !json:
-                    return Put(image, number, file, name: null, new(type, address), overwrite, output);
+                    return Put(image, number, file, name: null, new(type, address), overwrite, output, error);
                 case ["put", string image, string file, string name] when !all && !json:
-                    return Put(image, number, file, name, new(type, address), overwrite, output);
+                    return Put(image, number, file, name, new(type, address), overwrite, output, error);
                 case ["rm", string image, string name] when !all && !overwrite && !json:
-                    Change(image, number, volume => volume.Delete(name = Find(volume, name).Path));
+                    Change(image, number, error, volume => volume.Delete(name = Find(volume, name).Path));
                     output.WriteLine($"Deleted {Printable(name)}.");
                     return 0;
                 case ["mv", string image, string name, string renamed] when !all && !overwrite && !json:
-                    Change(image, number, volume => volume.Rename(name = Find(volume, name).Path, renamed));
+                    Change(image, number, error, volume => volume.Rename(name = Find(volume, name).Path, renamed = renamed.TrimEnd(' ')));
                     output.WriteLine($"Renamed {Printable(name)} to {Printable(renamed)}.");
                     return 0;
                 case [("lock" or "unlock") and string action, string image, string name] when !all && !overwrite && !json:
-                    Change(image, number, volume => volume.SetLocked(name = Find(volume, name).Path, action == "lock"));
+                    Change(image, number, error, volume => volume.SetLocked(name = Find(volume, name).Path, action == "lock"));
                     output.WriteLine($"{(action == "lock" ? "Locked" : "Unlocked")} {Printable(name)}.");
                     return 0;
                 default:
@@ -194,13 +194,14 @@ internal static class MediaCommand
         string? name,
         MediaFileOptions options,
         bool overwrite,
-        TextWriter output)
+        TextWriter output,
+        TextWriter error)
     {
         (string own, string? type, int? address) = HostFile.ParseName(Path.GetFileName(file));
-        name ??= own;
+        name = (name ?? own).TrimEnd(' ');
         options = new(options.Type ?? type, options.Address ?? address);
         byte[] contents = File.ReadAllBytes(file);
-        Change(image, number, volume =>
+        Change(image, number, error, volume =>
         {
             byte[] changed = volume.Write(name, contents, options, overwrite);
 
@@ -219,7 +220,7 @@ internal static class MediaCommand
 
     // Changes a volume, and writes the image it gives as a save does: over the image as it was read, through a link, and
     // keeping the one it replaces as its backup. An image the machines would not write is left alone.
-    private static void Change(string image, int? number, Func<IEditableVolume, byte[]> change)
+    private static void Change(string image, int? number, TextWriter error, Func<IEditableVolume, byte[]> change)
     {
         string name = Path.GetFileName(image);
         string path = ImageWriter.Resolve(image);
@@ -243,6 +244,10 @@ internal static class MediaCommand
                 ? $"{name} changed on disk meanwhile, so it is left as it is."
                 : $"{name} could not be written: it or its folder is read-only.");
         }
+
+        // A library's item for the image follows it by its hash.
+        string? note = written.Revision is { } now ? MediaLibraries.Saved(path, read.Sha256, now.Sha256) : null;
+        if (note is not null) { error.WriteLine(note); }
     }
 
     private static IReadOnlyList<MediaReading> Read(string image) =>

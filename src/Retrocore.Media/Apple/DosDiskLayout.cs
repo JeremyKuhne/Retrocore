@@ -199,11 +199,12 @@ internal sealed class DosDiskLayout(int sectorsPerTrack)
 
     /// <summary>
     ///  Encodes a name as the catalog stores it: 30 characters with bit 7 set, padded with spaces. DOS's
-    ///  commands want a letter first, but its catalogs have names that do not start with one, so those are taken.
+    ///  commands want a letter first, but its catalogs have names that do not start with one, so those are taken,
+    ///  and so are control characters, which programs were hidden with.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>Its 30 bytes.</returns>
-    /// <exception cref="ArgumentException">The catalog cannot hold the name.</exception>
+    /// <exception cref="ArgumentException">The name is too long, or a DOS command could not hold it.</exception>
     internal static byte[] EncodeName(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -216,7 +217,7 @@ internal sealed class DosDiskLayout(int sectorsPerTrack)
         for (int index = 0; index < encoded.Length; index++)
         {
             char character = index < name.Length ? name[index] : ' ';
-            if (character is < ' ' or > '~' || character == ',')
+            if (character is > '\x7F' or ',' or '\r')
             {
                 throw new ArgumentException($"'{name}' has a character DOS can't use in a name.", nameof(name));
             }

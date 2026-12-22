@@ -139,7 +139,9 @@ public class DosVolumeTests
         records[^1] = 0xC2;
         volume = Open(volume.Write("RECORDS", records, new("T")));
         volume.Read("RECORDS").Should().Equal(records);
-        volume.List()[^1].Sectors.Should().Be(4, "two lists and two sectors hold it");
+        volume.List()[^1].Sectors.Should().Be(133, "two lists and 131 sectors hold it");
+        volume = Open(volume.Write("HIDDEN\b", [1], new("T")));
+        volume.List()[^1].Name.Should().Be("HIDDEN\b");
         volume = Open(volume.Write("PROGRAM", [1, 2, 3, 0], new("A", 0x801)));
         volume.Read("PROGRAM").Should().Equal(1, 2, 3, 0);
     }

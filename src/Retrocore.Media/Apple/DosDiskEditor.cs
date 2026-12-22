@@ -17,6 +17,10 @@ namespace Retrocore.Media;
 ///   Unlike DOS, a sector that some file's lists name is never taken for another file, though the VTOC says it is free,
 ///   and it is not freed while another file has it. A deleted file whose lists are damaged frees none.
 ///  </para>
+///  <para>
+///   A random-access text file written back has every sector up to its last, also those of zeros that it never had: DOS
+///   ends a read at a sector left out, so only the file's own program could say which to leave.
+///  </para>
 /// </remarks>
 internal sealed class DosDiskEditor
 {
@@ -55,7 +59,7 @@ internal sealed class DosDiskEditor
     /// </summary>
     /// <param name="replaced">The place in the catalog of the file it replaces, whose name stays, or null.</param>
     /// <param name="file">The file, with its contents as DOS stores them.</param>
-    /// <exception cref="ArgumentException">The catalog cannot hold the name.</exception>
+    /// <exception cref="ArgumentException">The name is too long, or a DOS command could not hold it.</exception>
     /// <exception cref="IOException">The disk or its catalog is full.</exception>
     internal void Write(int? replaced, DosFile file)
     {
@@ -67,19 +71,10 @@ internal sealed class DosDiskEditor
         HashSet<int> used = Used(except: replaced);
         if (replaced is { } freed) { Free(_files[freed], used); }
 
-        // A text file's sectors of zeros are left out of its lists, as DOS leaves those a random-access file never wrote:
-        // DOS ends the data at a zero byte, as at a sector left out.
         ReadOnlySpan<byte> contents = file.Contents.Span;
         int dataSectors = (contents.Length + SectorSize - 1) / SectorSize;
         int lists = Math.Max(1, (dataSectors + PairsPerList - 1) / PairsPerList);
-        List<int> written = [];
-        for (int data = 0; data < dataSectors; data++)
-        {
-            bool hole = file.Type == DosFileType.Text && data != dataSectors - 1 && !Part(contents, data).ContainsAnyExcept((byte)0);
-            if (!hole) { written.Add(data); }
-        }
-
-        int total = lists + written.Count;
+        int total = lists + dataSectors;
         List<int> free = [.. FreeSectors(used).Take(total)];
         if (free.Count < total)
         {
@@ -96,10 +91,9 @@ internal sealed class DosDiskEditor
             sector[6] = (byte)(offset >> 8);
         }
 
-        for (int index = 0; index < written.Count; index++)
+        for (int data = 0; data < dataSectors; data++)
         {
-            int data = written[index];
-            int number = free[lists + index];
+            int number = free[lists + data];
             Span<byte> sector = Sector(number);
             sector.Clear();
             Part(contents, data).CopyTo(sector);
@@ -138,7 +132,7 @@ internal sealed class DosDiskEditor
     /// </summary>
     /// <param name="index">Its place in the catalog.</param>
     /// <param name="name">Its new name.</param>
-    /// <exception cref="ArgumentException">The catalog cannot hold the name.</exception>
+    /// <exception cref="ArgumentException">The name is too long, or a DOS command could not hold it.</exception>
     internal void Rename(int index, string name) =>
         DosDiskLayout.EncodeName(name).CopyTo(Disk, _files[index].Place + NameStart);
 

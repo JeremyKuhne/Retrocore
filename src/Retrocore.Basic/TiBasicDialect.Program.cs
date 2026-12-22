@@ -174,7 +174,8 @@ internal sealed partial class TiBasicDialect
 
             if (number is 0 or > LastLineNumber)
             {
-                throw new InvalidDataException($"The table at ${entry:X4} has a line {number}, which TI BASIC can't have.");
+                throw new InvalidDataException(
+                    $"The table at ${entry:X4} has a line {number}, which TI BASIC can't have.");
             }
 
             if (lines.Count > 0 && number <= lines[^1].Number)

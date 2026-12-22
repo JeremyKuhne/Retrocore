@@ -9,7 +9,7 @@
 ;; number. <ReservedWordIndex> points to each letter's list in <ReservedWords>. <OperatorCharacters> holds the
 ;; operators that are single characters, and <OperatorPrecedence> each operator's precedence. <TypeConversions>
 ;; makes a value a variable's type. <DoubleOperators>, <SingleOperators> and <IntegerOperators> are the
-;; arithmetic for two operands of one type. <ErrorMessages> holds the texts <ERROR> counts through.
+;; arithmetic for two operands of one type. <ErrorMessages> holds the texts <ReportError> counts through.
 
 ;; One statement's routine, at the offset of its token from `END`. A handler of zero is not a statement.
 ;; Parameters: handler = the routine, or zero, token = the token
@@ -54,71 +54,72 @@
 IntegerConversions:
     .word FN_CINT, MAKINT
 
-;; Each statement's routine, by its token from `END`. <GONE> dispatches through it. A zero is not a statement.
+;; Each statement's routine, by its token from `END`. <ExecuteStatement> dispatches through it. A zero is not a
+;; statement.
 ;; Also: STMDSP (GWBAS)
 StatementTable:
     Statement ST_END, TOKEN_END
-    Statement ST_FOR, TOKEN_FOR
+    Statement ForStatement, TOKEN_FOR
     Statement ST_NEXT, TOKEN_NEXT
-    Statement ST_DATA, TOKEN_DATA
-    Statement ST_INPUT, TOKEN_INPUT
+    Statement DataStatement, TOKEN_DATA
+    Statement InputStatement, TOKEN_INPUT
     Statement ST_DIM, TOKEN_DIM
-    Statement ST_READ, TOKEN_READ
-    Statement LET, TOKEN_LET
-    Statement ST_GOTO, TOKEN_GOTO
-    Statement ST_RUN, TOKEN_RUN
-    Statement ST_IF, TOKEN_IF
+    Statement ReadStatement, TOKEN_READ
+    Statement LetStatement, TOKEN_LET
+    Statement GotoStatement, TOKEN_GOTO
+    Statement RunStatement, TOKEN_RUN
+    Statement IfStatement, TOKEN_IF
     Statement ST_RESTORE, TOKEN_RESTORE
-    Statement ST_GOSUB, TOKEN_GOSUB
-    Statement ST_RETURN, TOKEN_RETURN
-    Statement ST_REM, TOKEN_REM
+    Statement GosubStatement, TOKEN_GOSUB
+    Statement ReturnStatement, TOKEN_RETURN
+    Statement RemStatement, TOKEN_REM
     Statement ST_STOP, TOKEN_STOP
-    Statement ST_PRINT, TOKEN_PRINT
+    Statement PrintStatement, TOKEN_PRINT
     Statement ST_CLEAR, TOKEN_CLEAR
     Statement ST_LIST, TOKEN_LIST
     Statement ST_NEW, TOKEN_NEW
-    Statement ST_ON, TOKEN_ON
+    Statement OnStatement, TOKEN_ON
     Statement ST_NULL, TOKEN_NULL
-    Statement ST_WAIT, TOKEN_WAIT
-    Statement ST_DEF, TOKEN_DEF
+    Statement WaitStatement, TOKEN_WAIT
+    Statement DefStatement, TOKEN_DEF
     Statement ST_POKE, TOKEN_POKE
     Statement ST_CONT, TOKEN_CONT
-    Statement SNERR, $9B                 ; no reserved word
-    Statement SNERR, $9C                 ; no reserved word
-    Statement ST_OUT, TOKEN_OUT
-    Statement ST_LPRINT, TOKEN_LPRINT
+    Statement SyntaxError, $9B      ; no reserved word
+    Statement SyntaxError, $9C      ; no reserved word
+    Statement OutStatement, TOKEN_OUT
+    Statement LprintStatement, TOKEN_LPRINT
     Statement ST_LLIST, TOKEN_LLIST
-    Statement 0, $A0                     ; no reserved word
-    Statement ST_WIDTH, TOKEN_WIDTH
-    Statement ST_REM, TOKEN_ELSE         ; reached after THEN, so skipped like REM
+    Statement 0, $A0                ; no reserved word
+    Statement WidthStatement, TOKEN_WIDTH
+    Statement RemStatement, TOKEN_ELSE ; reached after THEN, so skipped like REM
     Statement ST_TRON, TOKEN_TRON
     Statement ST_TROFF, TOKEN_TROFF
     Statement ST_SWAP, TOKEN_SWAP
     Statement ST_ERASE, TOKEN_ERASE
     Statement ST_EDIT, TOKEN_EDIT
-    Statement ST_ERROR, TOKEN_ERROR
-    Statement ST_RESUME, TOKEN_RESUME
+    Statement ErrorStatement, TOKEN_ERROR
+    Statement ResumeStatement, TOKEN_RESUME
     Statement ST_DELETE, TOKEN_DELETE
-    Statement ST_AUTO, TOKEN_AUTO
+    Statement AutoStatement, TOKEN_AUTO
     Statement ST_RENUM, TOKEN_RENUM
-    Statement ST_DEFSTR, TOKEN_DEFSTR
-    Statement ST_DEFINT, TOKEN_DEFINT
-    Statement ST_DEFSNG, TOKEN_DEFSNG
-    Statement ST_DEFDBL, TOKEN_DEFDBL
+    Statement DefString, TOKEN_DEFSTR
+    Statement DefInteger, TOKEN_DEFINT
+    Statement DefSingle, TOKEN_DEFSNG
+    Statement DefDouble, TOKEN_DEFDBL
     Statement LineInputStatement, TOKEN_LINE
-    Statement 0, $B2                     ; no reserved word
-    Statement 0, $B3                     ; no reserved word
+    Statement 0, $B2                ; no reserved word
+    Statement 0, $B3                ; no reserved word
     Statement ST_WHILE, TOKEN_WHILE
     Statement ST_WEND, TOKEN_WEND
     Statement ST_CALL, TOKEN_CALL
     Statement ST_WRITE, TOKEN_WRITE
-    Statement ST_DATA, TOKEN_COMMON      ; skipped like DATA; CHAIN reads it
+    Statement DataStatement, TOKEN_COMMON ; skipped like DATA; CHAIN reads it
     Statement ST_CHAIN, TOKEN_CHAIN
     Statement ST_OPTION, TOKEN_OPTION
     Statement ST_RANDOMIZE, TOKEN_RANDOMIZE
-    Statement 0, $BC                     ; no reserved word
+    Statement 0, $BC                ; no reserved word
     Statement ST_SYSTEM, TOKEN_SYSTEM
-    Statement 0, $BE                     ; no reserved word
+    Statement 0, $BE                ; no reserved word
     Statement ST_OPEN, TOKEN_OPEN
     Statement ST_FIELD, TOKEN_FIELD
     Statement ST_GET, TOKEN_GET
@@ -154,8 +155,8 @@ FunctionTable:
     Function FN_TAN, FUNCTION_TAN
     Function FN_ATN, FUNCTION_ATN
     Function FN_FRE, FUNCTION_FRE
-    Function FN_INP, FUNCTION_INP
-    Function FN_POS, FUNCTION_POS
+    Function InpFunction, FUNCTION_INP
+    Function PosFunction, FUNCTION_POS
     Function FN_LEN, FUNCTION_LEN
     Function FN_STR, FUNCTION_STR
     Function FN_VAL, FUNCTION_VAL
@@ -165,12 +166,12 @@ FunctionTable:
     Function FN_SPACE, FUNCTION_SPACE
     Function FN_OCT, FUNCTION_OCT
     Function FN_HEX, FUNCTION_HEX
-    Function FN_LPOS, FUNCTION_LPOS
+    Function LposFunction, FUNCTION_LPOS
     Function FN_CINT, FUNCTION_CINT
     Function FN_CSNG, FUNCTION_CSNG
     Function FN_CDBL, FUNCTION_CDBL
     Function FN_FIX, FUNCTION_FIX
-    Function 0, $A0                      ; $20, no reserved word
+    Function 0, $A0                 ; $20, no reserved word
     Function 0, $A1
     Function 0, $A2
     Function 0, $A3
@@ -180,11 +181,11 @@ FunctionTable:
     Function 0, $A7
     Function 0, $A8
     Function 0, $A9
-    Function 0, $AA                      ; $2A, no reserved word
+    Function 0, $AA                 ; $2A, no reserved word
     Function FN_CVI, FUNCTION_CVI
     Function FN_CVS, FUNCTION_CVS
     Function FN_CVD, FUNCTION_CVD
-    Function 0, $AE                      ; $2E, no reserved word
+    Function 0, $AE                 ; $2E, no reserved word
     Function FN_EOF, FUNCTION_EOF
     Function FN_LOC, FUNCTION_LOC
     Function FN_LOF, FUNCTION_LOF
@@ -194,7 +195,7 @@ FunctionTable:
 
 .assert * - FunctionTable = (FUNCTION_MKD & $7F) * 2, "One handler for each number through MKD$."
 
-;; Each letter's list in <ReservedWords>, A to Z. <CRUNCH> picks a list by a word's first letter.
+;; Each letter's list in <ReservedWords>, A to Z. <Tokenize> picks a list by a word's first letter.
 ;; Also: ALPTAB (GWBAS)
 ReservedWordIndex:
     .word WordsA, WordsB, WordsC, WordsD, WordsE, WordsF, WordsG
@@ -470,7 +471,7 @@ WordsZ:
     .byte 0
 
 ;; The operators that are single characters, each with bit 7 set and then its token, ending with a zero.
-;; <CRUNCH> looks a character up here when no reserved word starts with it.
+;; <Tokenize> looks a character up here when no reserved word starts with it.
 ;; Also: SPCTAB (GWBAS)
 OperatorCharacters:
     .byte '+' | $80, TOKEN_PLUS
@@ -478,15 +479,15 @@ OperatorCharacters:
     .byte '*' | $80, TOKEN_TIMES
     .byte '/' | $80, TOKEN_DIVIDE
     .byte '^' | $80, TOKEN_POWER
-    .byte $DC, TOKEN_IDIV              ; '\' | $80, integer division
-    .byte $A7, TOKEN_APOSTROPHE        ; apostrophe with bit 7 set: a remark
+    .byte $DC, TOKEN_IDIV           ; '\' | $80, integer division
+    .byte $A7, TOKEN_APOSTROPHE     ; apostrophe with bit 7 set: a remark
     .byte '>' | $80, TOKEN_GREATER
     .byte '=' | $80, TOKEN_EQUAL
     .byte '<' | $80, TOKEN_LESS
     .byte 0
 
 ;; Each operator's precedence, by its token less `+`: `+` `-` `*` `/` `^` `AND` `OR` `XOR` `EQV` `IMP` `MOD`
-;; and `\`. <FRMEVL> applies the operator on its left first when that one's precedence is at least as high.
+;; and `\`. <EvaluateExpression> applies the operator on its left first when that one's precedence is at least as high.
 ;; Also: OPTAB (GWBAS)
 OperatorPrecedence:
     Precedence 121, TOKEN_PLUS
@@ -509,10 +510,10 @@ TypeConversions:
     TypeConversion FN_CDBL, 8
     TypeConversion 0, 1
     TypeConversion FN_CINT, 2
-    TypeConversion CHKSTR, 3            ; a type mismatch unless it is a string
+    TypeConversion CHKSTR, 3        ; a type mismatch unless it is a string
     TypeConversion FN_CSNG, 4
 
-;; The double precision operators <APPLOP> calls when both operands are double: add, subtract, multiply,
+;; The double precision operators <ApplyOperator> calls when both operands are double: add, subtract, multiply,
 ;; divide and compare.
 ;; Also: DBLDSP (GWBAS)
 DoubleOperators:
@@ -522,7 +523,7 @@ DoubleOperators:
     Operator DoubleOperators, DDIV, 3
     Operator DoubleOperators, DCOMP, 4
 
-;; The single precision operators <APPLOP> calls when both operands are single: add, subtract, multiply,
+;; The single precision operators <ApplyOperator> calls when both operands are single: add, subtract, multiply,
 ;; divide and compare.
 ;; Also: SNGDSP (GWBAS)
 SingleOperators:
@@ -532,17 +533,17 @@ SingleOperators:
     Operator SingleOperators, FDIV, 3
     Operator SingleOperators, FCOMP, 4
 
-;; The integer operators <APPLOP> calls when both operands are integers. Division is done in single precision.
+;; The integer operators <ApplyOperator> calls when both operands are integers. Division is done in single precision.
 ;; Also: INTDSP (GWBAS)
 IntegerOperators:
     Operator IntegerOperators, IADD, 0
     Operator IntegerOperators, ISUB, 1
     Operator IntegerOperators, IMULT, 2
-    Operator IntegerOperators, INTDIV, 3
+    Operator IntegerOperators, DivideIntegers, 3
     Operator IntegerOperators, ICOMP, 4
 
 ;; The error messages, each ending with a zero, packed in order. Codes 1 to 30 are the first 30 texts.
-;; <ERROR> counts zeros from the first. A disk code, 50 to 67, is reduced by 19 first, so those texts
+;; <ReportError> counts zeros from the first. A disk code, 50 to 67, is reduced by 19 first, so those texts
 ;; follow code 30 with no gap. "?" stands for a code with no message.
 ;; Also: ERRTAB (GWBAS)
 ErrorMessages:

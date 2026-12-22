@@ -509,19 +509,20 @@ GRBPAS:
     DEC HL                          ; FRETOP goes below it
     JP FNDVAR
 
-;; Joins the string in the FAC and the string expression after the + at HL, for the evaluator.
+;; Joins the string in the FAC and the string operand after the + at HL, for the evaluator.
 ;;
-;; The result is built in DSCTMP and made a temporary by PUTNEW, which returns into the evaluator at TSTOP.
+;; The result is built in DSCTMP and made a temporary by PUTNEW, which returns into the evaluator at
+;; <ContinueExpression>.
 ;;
-;; In:    FACLO = the first string's descriptor, HL = the text after the +, BC = the operator's precedence
+;; In:    FACLO = the first string's descriptor, HL = the text at the +, B = the pending operator's precedence
 ;; Out:   FACLO = the joined string's descriptor
 ;; Errors: String too long (15), Type mismatch, String formula too complex (16), Out of string space (14)
 CAT:
-    PUSH BC                         ; the precedence, back on the stack
+    PUSH BC                         ; the pending precedence, back on the stack
     PUSH HL
     LD HL,[FACLO]
     EX [SP],HL                      ; stack the first string's descriptor
-    CALL EVAL                       ; the second operand
+    CALL EvaluateOperand            ; the second operand
     EX [SP],HL                      ; stack the text pointer, HL = the first's descriptor
     CALL CHKSTR                     ; the second must be a string
     LD A,[HL]
@@ -541,7 +542,7 @@ CAT:
     EX DE,HL
     CALL MOVINS                     ; the first string
     CALL MOVINS                     ; and the second after it
-    LD HL,TSTOP                     ; PUTNEW returns into the evaluator
+    LD HL,ContinueExpression        ; PUTNEW returns into the evaluator
     EX [SP],HL
     PUSH HL
     JP PUTNEW
@@ -652,7 +653,7 @@ FRETMS:
 ;; In:    FACLO = the argument's descriptor
 ;; Out:   FACLO = the FAC, the length, an integer
 FN_LEN:
-    LD BC,SNGFLT                    ; the result, from A
+    LD BC,ReturnByte                ; the result, from A
     PUSH BC
 
 ;; Frees the string argument and gets its length.
@@ -674,7 +675,7 @@ LEN1:
 ;; Out:   FACLO = the FAC, the code, an integer
 ;; Errors: Illegal function call (5), for an empty string
 FN_ASC:
-    LD BC,SNGFLT                    ; the result, from A
+    LD BC,ReturnByte                ; the result, from A
     PUSH BC
 
 ;; Gets the first character of the string argument, freeing it.
@@ -699,7 +700,7 @@ ASC2:
 ;; Errors: Illegal function call (5)
 FN_CHR:
     CALL STRIN1
-    CALL CONINT                     ; E = the code
+    CALL ConvertToByte              ; E = the code
 
 ;; Stores the character in E as the one-character string described in DSCTMP and makes that the result.
 ;;
@@ -725,18 +726,18 @@ FN_STRING:
     CALL CHRGTR                     ; skip the token
     CALL SYNCHR
     .byte '('
-    CALL GETBYT                     ; E = the count
+    CALL EvaluateByte               ; E = the count
     PUSH DE
     CALL SYNCHR
     .byte ','
-    CALL FRMEVL                     ; the character
+    CALL EvaluateExpression         ; the character
     CALL SYNCHR
     .byte ')'
     EX [SP],HL                      ; stack the text pointer, HL = the count
     PUSH HL
-    CALL GETYPR                     ; zero = a string
+    CALL TestValueType              ; zero = a string
     JP Z,STRSTR
-    CALL CONINT                     ; A = the code
+    CALL ConvertToByte              ; A = the code
     JP CALSPA
 STRSTR:
     CALL ASC2                       ; A = the string's first character
@@ -751,7 +752,7 @@ CALSPA:
 ;; Errors: Illegal function call (5), Out of string space (14)
 ;; Entry: SPACE2 = E copies of the character in A, for STRING$
 FN_SPACE:
-    CALL CONINT                     ; E = the count
+    CALL ConvertToByte              ; E = the count
     LD A,$20
 SPACE2:
     PUSH AF
@@ -876,7 +877,7 @@ FN_MID:
 ;; Out:   FACLO = the FAC, the number, 0 for an empty string
 FN_VAL:
     CALL LEN1
-    JP Z,SNGFLT                     ; an empty string is 0
+    JP Z,ReturnByte                 ; an empty string is 0
     LD E,A                          ; DE = the length
     INC HL
     LD A,[HL]                       ; HL = the characters
@@ -917,26 +918,26 @@ PREAM2:
 ;; Runs INSTR([start,] string, substring), giving the position of the substring in the string.
 ;;
 ;; It gives 0 when the substring is not found or the start is past the string's end, and the start for an
-;; empty substring. The evaluator jumps here at the INSTR token; the result returns through SNGFLT and POPHRT.
+;; empty substring. The evaluator jumps here at the INSTR token; the result returns through <ReturnByte> and POPHRT.
 ;;
 ;; In:    HL = the text, at the INSTR token
 ;; Out:   FACLO = the FAC, the position, an integer, HL = the text after the ")"
 ;; Errors: Syntax error, Type mismatch, Illegal function call (5), for a start of 0
 FN_INSTR:
     CALL CHRGTR                     ; skip the token
-    CALL FRMPRN                     ; "(" and the first argument
-    CALL GETYPR                     ; zero = a string
+    CALL EvaluateAfterParenthesis   ; "(" and the first argument
+    CALL TestValueType              ; zero = a string
     LD A,$01                        ; then the search starts at the first character
     PUSH AF
     JP Z,WUZSTR
     POP AF
-    CALL CONINT                     ; A = the start
+    CALL ConvertToByte              ; A = the start
     OR A
     JP Z,FCERR                      ; a start of 0
     PUSH AF
     CALL SYNCHR
     .byte ','
-    CALL FRMEVL                     ; the string
+    CALL EvaluateExpression         ; the string
     CALL CHKSTR
 WUZSTR:
     CALL SYNCHR
@@ -944,7 +945,7 @@ WUZSTR:
     PUSH HL
     LD HL,[FACLO]
     EX [SP],HL                      ; stack the string's descriptor
-    CALL FRMEVL                     ; the substring
+    CALL EvaluateExpression         ; the substring
     CALL SYNCHR
     .byte ')'
     PUSH HL
@@ -956,7 +957,7 @@ WUZSTR:
     PUSH BC
     LD BC,POPHRT                    ; restores the text pointer
     PUSH BC
-    LD BC,SNGFLT                    ; the result, from A
+    LD BC,ReturnByte                ; the result, from A
     PUSH BC
     PUSH AF
     PUSH DE
@@ -1070,14 +1071,14 @@ NCPMID:
     EX [SP],HL                      ; stack the descriptor, HL = the text
     CALL SYNCHR
     .byte ','
-    CALL GETBYT                     ; the start
+    CALL EvaluateByte               ; the start
     OR A
     JP Z,FCERR                      ; a start of 0
     PUSH AF
     LD A,[HL]
     CALL MIDRST                     ; E = the count
     PUSH DE
-    CALL FRMEQL                     ; "=" and the replacement
+    CALL EvaluateAfterEqual         ; "=" and the replacement
     PUSH HL
     CALL FRESTR
     EX DE,HL                        ; DE = the replacement's descriptor
@@ -1145,7 +1146,7 @@ MIDRST:
     JP Z,MID2
     CALL SYNCHR
     .byte ','
-    CALL GETBYT                     ; E = the count
+    CALL EvaluateByte               ; E = the count
 MID2:
     CALL SYNCHR
     .byte ')'
@@ -1157,7 +1158,7 @@ MID2:
 ;; In:    FACLO = the FAC: the argument
 ;; Out:   FACLO = the FAC, FRETOP - STREND, an integer
 FN_FRE:
-    CALL GETYPR                     ; zero = a string
+    CALL TestValueType              ; zero = a string
     JP NZ,CLCDIF
     CALL FREFAC
     CALL GARBA2
@@ -1166,4 +1167,4 @@ CLCDIF:
     LD HL,[STREND]
     EX DE,HL
     LD HL,[FRETOP]
-    JP GIVDBL                       ; HL - DE as the result
+    JP ReturnDifference             ; HL - DE as the result

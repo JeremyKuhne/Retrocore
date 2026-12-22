@@ -71,8 +71,9 @@ The conversion logs record problems a reader found that a checker could have:
 
 ### Other plans that touch it
 
-- [I8080.md](I8080.md) and [M6809-CoCo.md](M6809-CoCo.md): flow analysis for those CPUs (the restarts, the 8085's
-  interrupts, the 6809's fields through the instruction-set description).
+- [I8080.md](I8080.md) and the 6809 ([`M6809Isa.txt`](../../src/Retrocore.Cpu.M6809/M6809Isa.txt)): flow
+  analysis for those CPUs (the restarts, the 8085's interrupts, the 6809's fields through the
+  instruction-set description).
 - [DocComments.md](../DocComments.md#6-open-questions): linking bare names automatically.
 - The extension's README: rename, semantic tokens and inlay hints are not done yet.
 

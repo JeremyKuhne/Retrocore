@@ -168,6 +168,43 @@ public class Trs80RomTests
         Screen(machine).Should().Contain("NEWDOS/80 READY").And.Contain("SUPERZAP/CMD");
     }
 
+    /// <summary>
+    ///  LDOS 5.3.1 boots on the Model I's FD1771 from an Applesauce A2R flux capture of its disk, read as the sectors
+    ///  a Western Digital controller sees: it asks the date, reaches <c>LDOS Ready</c> and lists the disk.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The image is <c>trs80-disks\ldos531-model1\LDOS531-Model1.a2r</c> under <see cref="ExternalTestData.Root"/>,
+    ///   from the Internet Archive's <c>2020-04-ianoid-misc-fluxes</c>: 35 single-density tracks of ten sectors,
+    ///   captured on an Apple drive, every sector read with a good CRC. LDOS writes lowercase, so the Model I has the
+    ///   lowercase modification.
+    ///  </para>
+    /// </remarks>
+    [TestMethod]
+    public void LdosBootsFromAnA2rFluxImage()
+    {
+        string image = Path.Join(ExternalTestData.Root, "trs80-disks", "ldos531-model1", "LDOS531-Model1.a2r");
+        if (!File.Exists(image)) { Assert.Inconclusive($"{image} is missing."); }
+
+        (Media.Floppy.FloppyDisk disk, IReadOnlyList<Media.Floppy.A2rTrack> tracks) =
+            Media.Floppy.A2rFormat.Decode(File.ReadAllBytes(image));
+
+        tracks.Should().Equal(Enumerable.Range(0, 35).Select(cylinder => new Media.Floppy.A2rTrack(cylinder, 0, 10, 0, 0, 0)));
+        disk.Tracks().SelectMany(track => track.Sectors).Should().AllSatisfy(sector => sector.DoubleDensity.Should().BeFalse());
+
+        byte[] level2 = [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];
+        Trs80Machine machine = new(new() { LowercaseModification = true }, new(level2, Chip("mcm6670p.z29")));
+        machine.Bus.Disks.Insert(0, disk);
+        RunUntilPrompt(machine, "Date", seconds: 20);
+        Type(machine, "12/21/86\r");
+        RunUntilPrompt(machine, "Time", seconds: 5);
+        Type(machine, "\r");
+        RunUntilPrompt(machine, "LDOS Ready", seconds: 20);
+        Type(machine, "DIR\r");
+        RunUntilDisk(machine, () => Screen(machine).Contains("TED/CMD", StringComparison.Ordinal), seconds: 10);
+        Screen(machine).Should().Contain("LDOS531").And.Contain("PATCH/CMD");
+    }
+
     // A chip's dump, or without it the SDK's byte-identical build of the chip.
     private static byte[] Chip(string name)
     {

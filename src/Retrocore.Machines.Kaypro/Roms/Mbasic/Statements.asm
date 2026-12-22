@@ -1,35 +1,38 @@
 ; retrocore: style=strict
-;; MBASIC 5.21: STATEMENTS: FOR, NEWSTT, CHRGTR AND THE CONTROL STATEMENTS
+;; MBASIC 5.21: STATEMENTS: FOR, THE STATEMENT LOOP, READING THE TEXT, AND THE CONTROL STATEMENTS
 ;;
 ;; The heart of the interpreter's statement loop and the statements that steer it, in the order of GW-BASIC's
 ;; GWMAIN.ASM from FOR to IF (MBASIC's BINTRP). In order:
 ;;
-;; - ST_FOR builds a FOR entry on the stack, then scans ahead to the matching NEXT (<NXTSCN>) and runs it at once
-;;   (<NEXTS>), so a loop whose start is already past its limit never runs its body. NXTCON is where NEXT comes back
-;;   to put the FOR token on again and fall into NEWSTT.
-;; - NEWSTT runs the program a statement at a time: it calls the console status routine
-;;   (<NextStatement::StatusCall>, patched by Init.asm) to check for Control-C and Control-S,
-;;   saves SAVTXT and SAVSTK, and moves to the next line at a line's end
-;;   (tracing its number in brackets under TRON), and falls into GONE, which pushes NEWSTT as every statement's
-;;   return address and dispatches the statement's token through STMDSP (Tables.asm). Other characters start an
-;;   implied LET; tokens past the statements go to MID$ assignment (Evaluator.asm).
-;; - CHRGTR fetches the next character of the program text, skipping blanks and expanding the constants CRUNCH
-;;   embeds in a line: CONSAV, CONTYP, CONLO and CONTXT hold the last one, and
-;;   CONFC1 moves it into the floating accumulator.
-;; - DEFSTR, DEFINT, DEFSNG and DEFDBL fill DEFTBL through DEFCON. INTIDX and INTID2 read a non-negative integer,
-;;   and FCERR is the Illegal function call error.
-;; - LINSPC, LINGET and LINGT2 read a line number, taking the embedded line-number and line-pointer constants.
-;; - RUN, GOSUB, GOTO (GOTO2 finds the line and changes its number in the text into a pointer), RETURN, DATA and
-;;   REM (which skip to the end of the statement or line), LET (with LETCN2 and INPCOM, which INPUT and `READ` share),
-;;   ON ERROR GOTO and ON ... GOTO/GOSUB, RESUME, ERROR, AUTO, and IF with its ELSE search (FALSIF).
+;; - <ForStatement> builds a FOR entry on the stack, then scans ahead to the matching NEXT (<NXTSCN>) and runs it at
+;;   once (<NEXTS>), so a loop whose start is already past its limit never runs its body. <ContinueFor> is where NEXT
+;;   comes back to put the FOR token on again and fall into <NextStatement>.
+;; - <NextStatement> runs the program a statement at a time: it calls the console status routine
+;;   (<NextStatement::StatusCall>, patched by Init.asm) to check for Control-C and Control-S, saves <StatementText>
+;;   and <StatementStack>, and moves to the next line at a line's end (tracing its number in brackets under TRON), and
+;;   falls into <ExecuteStatement>, which pushes <NextStatement> as every statement's return address and dispatches
+;;   the statement's token through <StatementTable> (Tables.asm). Other characters start an implied LET; tokens past
+;;   the statements go to `MID$` assignment (Evaluator.asm).
+;; - <GetNextCharacter> fetches the next character of the program text, skipping blanks and expanding the constants
+;;   <Tokenize> embeds in a line: <ConstantToken>, <ConstantType>, <ConstantLow> and <ConstantText> hold the last one,
+;;   and <LoadConstant> moves it into the floating accumulator.
+;; - DEFSTR, DEFINT, DEFSNG and DEFDBL fill <DefaultTypes> through <DefineRange>. <ReadIndex> and <EvaluateIndex> read
+;;   a non-negative integer, and <IllegalFunctionCall> is the Illegal function call error.
+;; - <ReadLineOrDot>, <ReadLineNumber> and <ReadLineNumber::ReadEmbeddedLine> read a line number, taking the embedded
+;;   line-number and line-pointer constants.
+;; - RUN, GOSUB, GOTO (<GotoLine> finds the line and changes its number in the text into a pointer), RETURN, DATA and
+;;   REM (which skip to the end of the statement or line), LET (with <AssignValue> and <AssignValue::CompareTypes>,
+;;   which INPUT and `READ` share), ON ERROR GOTO and ON ... GOTO/GOSUB, RESUME, ERROR, AUTO, and IF with its ELSE
+;;   search (<SkipToElse>).
 ;;
-;; Runs at $11BF-$1693. The main entry points are NEWSTT, GONE, CHRGTR, LINGET and the ST_ handlers in STMDSP.
+;; Runs at $11BF-$1693. The main entry points are <NextStatement>, <ExecuteStatement>, <GetNextCharacter>,
+;; <ReadLineNumber> and the statement handlers in <StatementTable>.
 
 ;; Runs FOR: assigns the start value, drops a loop left by this same FOR, pushes a FOR entry and runs its NEXT.
 ;;
-;; The start value is converted to the loop variable's type and kept in FVALSV. An entry already on the
+;; The start value is converted to the loop variable's type and kept in <ForStart>. An entry already on the
 ;; stack for the same variable is dropped, with everything above it, only when it was made by this same FOR
-;; statement (its end-of-statement pointer equals ENDFOR). The new entry holds, from the top: the FOR token, the
+;; statement (its end-of-statement pointer equals <ForText>). The new entry holds, from the top: the FOR token, the
 ;; loop variable's address, the text pointer at the NEXT, the loop type (B, negative for integer) and step sign
 ;; (C), the step, the limit, the FOR's line number and the text pointer after the FOR statement. Integer loops
 ;; keep two-byte step and limit values; strings and double precision give a TM error. FOR then scans ahead to
@@ -44,25 +47,25 @@
     LD [SubscriptMode],A
     CALL PTRGET                     ; DE = the loop variable's address
     CALL SYNCHR                     ; an equals sign must follow
-    .byte TOKEN_EQUAL                  ; the = token
+    .byte TOKEN_EQUAL               ; the = token
     PUSH DE                         ; keep the variable's address
     EX DE,HL
-    LD [Work],HL                    ; and in TEMP, for later
+    LD [Work],HL                    ; and in Work, for later
     EX DE,HL
-    LD A,[ValueType]                   ; the loop variable's type
+    LD A,[ValueType]                ; the loop variable's type
     PUSH AF
-    CALL FRMEVL                     ; the start value
+    CALL EvaluateExpression         ; the start value
     POP AF                          ; A = the loop variable's type
     PUSH HL
-    CALL DOCNVF                     ; convert the start value to the loop's type
-    LD HL,ForStart                    ; FVALSV, where NEXT finds the start value
+    CALL ConvertToType              ; convert the start value to the loop's type
+    LD HL,ForStart                  ; ForStart, where NEXT finds the start value
     CALL MOVMF                      ; store the FAC there
     POP HL                          ; HL = the text pointer
     POP DE                          ; DE = the loop variable's address
-    POP BC                          ; drop the return to NEWSTT
+    POP BC                          ; drop the return to NextStatement
     PUSH HL
-    CALL DataStatement                    ; HL = the end of the FOR statement
-    LD [ForText],HL                  ; to recognize an entry from this same FOR
+    CALL DataStatement              ; HL = the end of the FOR statement
+    LD [ForText],HL                 ; to recognize an entry from this same FOR
     LD HL,$0002                     ; HL = the stack above the text pointer
     ADD HL,SP
 .endproc
@@ -70,8 +73,8 @@
 ;; Looks for a FOR entry on the loop variable DE made by this same FOR, and drops it with everything above it.
 ;; Also: LPFORM (GWBAS)
 .proc FindSameFor
-    CALL FindForFrame::NextFrame                     ; the next FOR entry on the variable in DE
-    JP NZ,PushFor                     ; none: nothing to drop
+    CALL FindForFrame::NextFrame    ; the next FOR entry on the variable in DE
+    JP NZ,PushFor                   ; none: nothing to drop
     ADD HL,BC                       ; HL = past the matching entry
     PUSH DE                         ; keep the variable's address
     DEC HL
@@ -85,7 +88,7 @@
     CALL DCOMPR                     ; COMPAR: made by this FOR statement?
     POP HL
     POP DE
-    JP NZ,FindSameFor                    ; another FOR on the variable: keep looking
+    JP NZ,FindSameFor               ; another FOR on the variable: keep looking
     POP DE                          ; DE = the text pointer
     LD SP,HL                        ; drop the old entry and everything above it
     LD [StatementStack],HL
@@ -106,21 +109,21 @@
     LD HL,[CurrentLine]
     EX [SP],HL                      ; stack the FOR's line number
     CALL SYNCHR                     ; TO must follow
-    .byte TOKEN_TO                     ; the TO token
-    CALL GETYPR                     ; the loop variable's type
-    JP Z,TypeMismatchError                      ; strings cannot be loop variables
-    JP NC,TypeMismatchError                     ; nor can double precision
+    .byte TOKEN_TO                  ; the TO token
+    CALL TestValueType              ; the loop variable's type
+    JP Z,TypeMismatchError          ; strings cannot be loop variables
+    JP NC,TypeMismatchError         ; nor can double precision
     PUSH AF                         ; keep the integer (negative) or single flag
-    CALL FRMEVL                     ; the limit
+    CALL EvaluateExpression         ; the limit
     POP AF
     PUSH HL
-    JP P,PushSingleLimit                     ; positive: a single-precision loop
-    CALL FN_CINT                    ; FRCINT: HL = the integer limit
+    JP P,PushSingleLimit            ; positive: a single-precision loop
+    CALL FN_CINT                    ; HL = the integer limit
     EX [SP],HL                      ; stack the limit, HL = the text
     LD DE,$0001                     ; the default STEP of 1
     LD A,[HL]
-    CP TOKEN_STEP                      ; the STEP token
-    CALL Z,GETINT                   ; DE = the step
+    CP TOKEN_STEP                   ; the STEP token
+    CALL Z,SkipAndEvaluateInteger   ; DE = the step
     PUSH DE                         ; stack the step
     PUSH HL
     EX DE,HL
@@ -131,7 +134,7 @@
 ;; Stacks the single-precision limit and step of a FOR, and the step's sign.
 ;; Also: SNGFOR (GWBAS)
 .proc PushSingleLimit
-    CALL FN_CSNG                    ; FRCSNG
+    CALL FN_CSNG
     CALL MOVRF                      ; BCDE = the limit
     POP HL                          ; HL = the text
     PUSH BC                         ; stack the limit
@@ -140,12 +143,12 @@
     LD D,C
     LD E,D
     LD A,[HL]
-    CP TOKEN_STEP                      ; the STEP token
+    CP TOKEN_STEP                   ; the STEP token
     LD A,$01                        ; the sign of the default step
     JP NZ,FinishFor::PushStep
-    CALL FRMCHK                     ; the step
+    CALL EvaluateExpression::AfterCharacter ; the step
     PUSH HL
-    CALL FN_CSNG                    ; FRCSNG
+    CALL FN_CSNG
     CALL MOVRF                      ; BCDE = the step
     CALL SIGN                       ; A = the sign of the step
 .endproc
@@ -159,32 +162,32 @@
     PUSH BC                         ; with DE, the single-precision step; filler for an integer
     PUSH DE
     LD C,A                          ; C = the sign of the step
-    CALL GETYPR                     ; negative for an integer loop
+    CALL TestValueType              ; negative for an integer loop
     LD B,A
     PUSH BC                         ; stack the type and sign
     DEC HL
     CALL GetNextCharacter
-    JP NZ,SyntaxError                     ; the FOR statement must end here
+    JP NZ,SyntaxError               ; the FOR statement must end here
     CALL NXTSCN                     ; find the matching NEXT, else an FN error
-    CALL GetNextCharacter                     ; the first character after NEXT
+    CALL GetNextCharacter           ; the first character after NEXT
     PUSH HL                         ; stack the NEXT's text pointer
     PUSH HL
-    LD HL,[NextScanLine]                  ; the NEXT's line becomes the current one
+    LD HL,[NextScanLine]            ; the NEXT's line becomes the current one
     LD [CurrentLine],HL
     LD HL,[Work]
     EX [SP],HL                      ; stack the loop variable's address
-    LD B,TOKEN_FOR                     ; the FOR token tags the entry
+    LD B,TOKEN_FOR                  ; the FOR token tags the entry
     PUSH BC
     INC SP                          ; only the token byte stays pushed
     PUSH AF                         ; the character after NEXT
-    PUSH AF                         ; stands in for the return to NEWSTT
+    PUSH AF                         ; stands in for the return to NextStatement
     JP NEXTS                        ; test the loop before its first pass
 .endproc
 
 ;; Pushes the FOR token back onto the entry NEXT keeps, and goes on to the next statement.
 ;; Also: NXTCON (GWBAS)
 .proc ContinueFor
-    LD B,TOKEN_FOR                     ; the FOR token
+    LD B,TOKEN_FOR                  ; the FOR token
     PUSH BC
     INC SP                          ; only the token byte stays pushed
 .endproc
@@ -194,45 +197,45 @@
 ;; Every statement returns here. The console status routine, which Init.asm puts in
 ;; <NextStatement::StatusCall>, says whether a key is waiting; if one is, the console routine
 ;; at <CNTCCN> reads it, pausing on Control-S and stopping on Control-C.
-;; At the end of the program (a zero link) it ends through PRGEND.
+;; At the end of the program (a zero link) it ends through <EndOfProgram>.
 ;;
 ;; In:    HL = the text, at the colon or zero that ended the last statement
 ;; Errors: SN
-;; Entry: NextLine = starts the line whose link HL points to, for an ON ERROR GOTO handler (ERRMOR)
+;; Entry: NextLine = starts the line whose link HL points to, for an ON ERROR GOTO handler (<ReportOrTrap>)
 ;; Also: NEWSTT (GWBAS)
 .proc NextStatement
     PUSH HL
     CALL $0000                      ; the console status, patched by Init: A = nonzero for a key
-    ;; The console status routine NEWSTT calls, set by Init.asm
+    ;; The console status routine <NextStatement> calls, set by Init.asm
     StatusCall = * - 2
     POP HL
     OR A
     CALL NZ,CNTCCN                  ; a key: Control-S pauses, Control-C stops
-    LD [StatementText],HL                  ; where CONT and errors find the statement
+    LD [StatementText],HL           ; where CONT and errors find the statement
     EX DE,HL
     LD HL,$0000
     ADD HL,SP
-    LD [StatementStack],HL                  ; the stack to recover after an error
+    LD [StatementStack],HL          ; the stack to recover after an error
     EX DE,HL
     LD A,[HL]
     CP $3A                          ; a colon: another statement on this line
     JP Z,ExecuteStatement
     OR A
-    JP NZ,SyntaxError                     ; anything but the end of the line is a syntax error
+    JP NZ,SyntaxError               ; anything but the end of the line is a syntax error
     INC HL                          ; HL = the next line's link
     ;; Also: GONE4 (GWBAS)
     NextLine:
     LD A,[HL]
     INC HL
     OR [HL]
-    JP Z,EndOfProgram                     ; a zero link: the program has run out
+    JP Z,EndOfProgram               ; a zero link: the program has run out
     INC HL
     LD E,[HL]                       ; DE = the new line's number
     INC HL
     LD D,[HL]
     EX DE,HL
-    LD [CurrentLine],HL                  ; the line being executed
-    LD A,[TraceMode]                   ; is TRON on?
+    LD [CurrentLine],HL             ; the line being executed
+    LD A,[TraceMode]                ; is TRON on?
     OR A
     JP Z,AfterTrace
     PUSH DE                         ; keep the text pointer
@@ -250,30 +253,30 @@
     EX DE,HL
 .endproc
 
-;; Gets the first character of a statement and executes it, returning to NEWSTT afterwards.
+;; Gets the first character of a statement and executes it, returning to <NextStatement> afterwards.
 ;;
 ;; In:    HL = the text, just before the statement
 ;; Also: GONE (GWBAS)
 .proc ExecuteStatement
-    CALL GetNextCharacter                     ; A = the statement's first character
-    LD DE,NextStatement                    ; NEWSTT is every statement's return address
+    CALL GetNextCharacter           ; A = the statement's first character
+    LD DE,NextStatement             ; every statement's return address
     PUSH DE
     RET Z                           ; an empty statement does nothing
 .endproc
 
-;; Dispatches the statement token in A through STMDSP; other characters start an implied LET.
+;; Dispatches the statement token in A through <StatementTable>; other characters start an implied LET.
 ;;
-;; The handler is entered through CHRGTR's RET, with the character after the token in A and its flags. Tokens
-;; past the statements go to <ISMID>, for a MID$ assignment.
+;; The handler is entered through <GetNextCharacter>'s RET, with the character after the token in A and its flags.
+;; Tokens past the statements go to <MidStatement>, for a `MID$` assignment.
 ;;
 ;; In:    A = the statement's first character, HL = the text at it
 ;; Also: GONE2 (GWBAS)
 .proc DispatchStatement
-    SUB TOKEN_END                      ; the first statement token, END
-    JP C,LetStatement                        ; not a keyword: an assignment without LET
-    CP TOKEN_RESET-TOKEN_END+1            ; past the last statement token
-    JP NC,ISMID                     ; maybe a MID$ assignment
-    RLCA                            ; two bytes per entry of STMDSP
+    SUB TOKEN_END                   ; the first statement token, END
+    JP C,LetStatement               ; not a keyword: an assignment without LET
+    CP TOKEN_RESET-TOKEN_END+1      ; past the last statement token
+    JP NC,MidStatement              ; maybe a MID$ assignment
+    RLCA                            ; two bytes per entry of StatementTable
     LD C,A
     LD B,$00
     EX DE,HL
@@ -288,8 +291,9 @@
 
 ;; Fetches the next character of the program text, skipping blanks and reading embedded constants.
 ;;
-;; An embedded constant comes back as its token, with HL at NUMCON, a stand-in text whose next fetch returns to
-;; the text after the constant (CONTXT); the constant itself is in CONLO, and CONFC1 moves it into the FAC.
+;; An embedded constant comes back as its token, with HL at <ClassifyCharacter::ConstantStandIn>, a stand-in text
+;; whose next fetch returns to the text after the constant (<ConstantText>); the constant itself is in <ConstantLow>,
+;; and <LoadConstant> moves it into the FAC.
 ;;
 ;; In:    HL = the text, just before the character
 ;; Out:   HL = the text at the character, A = the character, carry = set for a digit,
@@ -305,19 +309,19 @@
     RET NC                          ; not a digit or below: a colon gives zero
 .endproc
 
-;; Finishes CHRGTR for characters below the colon: skips blanks, reads constants, flags digits and the end.
+;; Finishes <GetNextCharacter> for characters below the colon: skips blanks, reads constants, flags digits and the end.
 ;; Also: CHRCON (GWBAS)
 .proc ReadBelowColon
     CP $20
-    JP Z,GetNextCharacter                     ; spaces are skipped
-    JP NC,ClassifyCharacter                    ; a printable character: is it a digit?
+    JP Z,GetNextCharacter           ; spaces are skipped
+    JP NC,ClassifyCharacter         ; a printable character: is it a digit?
     OR A
     RET Z                           ; the end of the line
-    CP OCTAL_CONSTANT                       ; OCTAL_CONSTANT: below it, tabs and line feeds
+    CP OCTAL_CONSTANT               ; OCTAL_CONSTANT: below it, tabs and line feeds
     JP C,SkipLayout
-    CP CONSTANT_REREAD                       ; CONSTANT_REREAD: rescanning a constant already read
+    CP CONSTANT_REREAD              ; CONSTANT_REREAD: rescanning a constant already read
     JP NZ,ReadConstant
-    LD A,[ConstantToken]                   ; the constant's token again
+    LD A,[ConstantToken]            ; the constant's token again
     OR A                            ; neither zero nor carry
     RET
 .endproc
@@ -325,25 +329,25 @@
 ;; Reads the embedded constant whose token is in A, or passes over one (<CONSTANT_SCANNED>) already read.
 ;; Also: NTRSCC (GWBAS)
 .proc ReadConstant
-    CP CONSTANT_SCANNED                       ; CONSTANT_SCANNED: go past the constant
+    CP CONSTANT_SCANNED             ; CONSTANT_SCANNED: go past the constant
     JP Z,ResumeText
     PUSH AF                         ; keep the token to return
     INC HL                          ; HL = the constant's value
     LD [ConstantToken],A
-    SUB INTEGER_CONSTANT                      ; INTEGER_CONSTANT and above: integer, single and double constants
+    SUB INTEGER_CONSTANT            ; INTEGER_CONSTANT and above: integer, single and double constants
     JP NC,SaveEmbedded
-    SUB (SMALL_INTEGER-INTEGER_CONSTANT) & $FF       ; the digits 0 to 9, in the token
+    SUB (SMALL_INTEGER-INTEGER_CONSTANT) & $FF ; the digits 0 to 9, in the token
     JP NC,SmallInteger
-    CP (SHORT_INTEGER-SMALL_INTEGER) & $FF        ; a one-byte integer
-    JP NZ,ReadTwoBytes                    ; else a line number or pointer, two bytes
+    CP (SHORT_INTEGER-SMALL_INTEGER) & $FF ; a one-byte integer
+    JP NZ,ReadTwoBytes              ; else a line number or pointer, two bytes
     LD A,[HL]
     INC HL
 .endproc
 
-;; Saves a small integer constant in A as the integer constant in CONLO.
+;; Saves a small integer constant in A as the integer constant in <ConstantLow>.
 ;; Also: ONEI (GWBAS)
 .proc SmallInteger
-    LD [ConstantText],HL                  ; the text after the constant
+    LD [ConstantText],HL            ; the text after the constant
     LD H,$00
     ;; Also: ONEI2 (GWBAS)
     StoreSmallInteger:
@@ -351,7 +355,7 @@
     LD [ConstantLow],HL
     LD A,$02                        ; an integer
     LD [ConstantType],A
-    LD HL,ClassifyCharacter::ConstantStandIn                    ; the stand-in text
+    LD HL,ClassifyCharacter::ConstantStandIn ; the stand-in text
     POP AF                          ; A = the token
     OR A                            ; neither zero nor carry
     RET
@@ -363,7 +367,7 @@
     LD A,[HL]                       ; the low byte
     INC HL
     INC HL
-    LD [ConstantText],HL                  ; past the constant
+    LD [ConstantText],HL            ; past the constant
     DEC HL
     LD H,[HL]                       ; the high byte
     JP SmallInteger::StoreSmallInteger
@@ -384,7 +388,7 @@
     JP GetNextCharacter::CurrentCharacter
 .endproc
 
-;; Copies an integer, single or double constant into CONLO, setting CONTYP.
+;; Copies an integer, single or double constant into <ConstantLow>, setting <ConstantType>.
 ;; Also: MAKTKN (GWBAS)
 .proc SaveEmbedded
     INC A                           ; 0, 1 or 3 become the type: 2, 4 or 8
@@ -401,7 +405,7 @@
     POP DE
     LD [ConstantText],HL
     POP AF                          ; A = the token
-    LD HL,ClassifyCharacter::ConstantStandIn                    ; the stand-in text
+    LD HL,ClassifyCharacter::ConstantStandIn ; the stand-in text
     OR A                            ; neither zero nor carry
     RET
 .endproc
@@ -422,26 +426,26 @@
     DEC A                           ; zero for the zero byte
     RET
 
-    ;; The stand-in text CHRGTR leaves HL at after an embedded constant: <CONSTANT_REREAD> to see the constant again,
-    ;;   then
-    ;; <CONSTANT_SCANNED> to go past it.
+    ;; The stand-in text <GetNextCharacter> leaves HL at after an embedded constant: <CONSTANT_REREAD> to see the
+    ;; constant again, then <CONSTANT_SCANNED> to go past it.
     ;; Also: NUMCON (GWBAS)
     ConstantStandIn:
     .byte $1E, $10
 .endproc
 
-;; Moves the constant last read by CHRGTR into the FAC, a line number or pointer as a single-precision line number.
+;; Moves the constant last read by <GetNextCharacter> into the FAC, a line number or pointer as a single-precision
+;; line number.
 ;;
-;; Out:   VALTYP = the constant's type, FACLO = the value in the FAC (DFACLO for a double)
+;; Out:   ValueType = the constant's type, AccumulatorLow = the value in the FAC (<AccumulatorDoubleLow> for a double)
 ;; Also: CONFC1 (GWBAS)
 .proc LoadConstant
     LD A,[ConstantToken]
-    CP LINE_NUMBER+1                     ; above LINE_NUMBER: a number
+    CP LINE_NUMBER+1                ; above LINE_NUMBER: a number
     JP NC,MoveConstant
-    CP LINE_POINTER                       ; below LINE_POINTER: a number
+    CP LINE_POINTER                 ; below LINE_POINTER: a number
     JP C,MoveConstant
     LD HL,[ConstantLow]
-    JP NZ,FloatLine                    ; LINE_NUMBER: HL is the line number
+    JP NZ,FloatLine                 ; LINE_NUMBER: HL is the line number
     INC HL                          ; LINE_POINTER: get the number from the line
     INC HL
     INC HL
@@ -454,13 +458,13 @@
     JP INEG2                        ; float the unsigned line number
 .endproc
 
-;; Moves a numeric constant from CONLO into the FAC.
+;; Moves a numeric constant from <ConstantLow> into the FAC.
 ;; Also: NTLINE (GWBAS)
 .proc MoveConstant
     LD A,[ConstantType]
     LD [ValueType],A
     CP $08
-    JP Z,MoveDouble                     ; double precision
+    JP Z,MoveDouble                 ; double precision
     LD HL,[ConstantLow]
     LD [AccumulatorLow],HL
     LD HL,[ConstantLow+2]
@@ -468,7 +472,7 @@
     RET
 .endproc
 
-;; Moves a double-precision constant from CONLO into the FAC.
+;; Moves a double-precision constant from <ConstantLow> into the FAC.
 ;; Also: CONFDB (GWBAS)
 .proc MoveDouble
     LD HL,ConstantLow
@@ -509,14 +513,14 @@
 ;; Also: DEFCON (GWBAS)
 .proc DefineRange
     CALL ISLET                      ; carry when not a letter
-    LD BC,SyntaxError                     ; the return for an error
+    LD BC,SyntaxError               ; the return for an error
     PUSH BC
     RET C                           ; a letter must start the range
     SUB $41                         ; C = the first letter as an index from A
     LD C,A
     LD B,A                          ; B = the last letter, the same for one letter
     CALL GetNextCharacter
-    CP TOKEN_MINUS                     ; the minus token makes a range
+    CP TOKEN_MINUS                  ; the minus token makes a range
     JP NZ,StoreLetter
     CALL GetNextCharacter
     CALL ISLET                      ; a letter must end the range
@@ -526,7 +530,7 @@
     CALL GetNextCharacter
 .endproc
 
-;; Stores the type code in E for the letters from C to B in DEFTBL.
+;; Stores the type code in E for the letters from C to B in <DefaultTypes>.
 ;; Also: NOTRNG (GWBAS)
 .proc StoreLetter
     LD A,B
@@ -539,7 +543,7 @@
     ADD HL,BC
 .endproc
 
-;; Stores E in A entries of DEFTBL, then moves on to the next letter range after a comma.
+;; Stores E in A entries of <DefaultTypes>, then moves on to the next letter range after a comma.
 ;; Also: LPDCHG (GWBAS)
 .proc FillLetters
     LD [HL],E
@@ -571,18 +575,18 @@
 ;; Errors: FC, and the expression's errors
 ;; Also: INTID2 (GWBAS)
 .proc EvaluateIndex
-    CALL GETIN2                     ; DE = the integer, negative for a negative one
+    CALL EvaluateInteger            ; DE = the integer, negative for a negative one
     RET P
 .endproc
 
 ;; Reports an FC (Illegal function call) error.
 ;; Also: FCERR (GWBAS)
 .proc IllegalFunctionCall
-    LD E,ERROR_ILLEGAL_FUNCTION_CALL                     ; ERRFC
+    LD E,ERROR_ILLEGAL_FUNCTION_CALL
     JP ReportError
 .endproc
 
-;; Reads a line number at HL into DE, accepting a period for the current line (DOT).
+;; Reads a line number at HL into DE, accepting a period for the current line (<EditLine>).
 ;;
 ;; In:    HL = the text, at the line number
 ;; Out:   DE = the line number, HL = the text at the character after it, A = that character,
@@ -592,38 +596,39 @@
     LD A,[HL]
     CP $2E                          ; a period means the current line
     EX DE,HL
-    LD HL,[EditLine]                     ; DE = the line last entered, listed or in error
+    LD HL,[EditLine]                ; DE = the line last entered, listed or in error
     EX DE,HL
-    JP Z,GetNextCharacter                     ; skip the period
+    JP Z,GetNextCharacter           ; skip the period
 .endproc
 
 ;; Reads a line number into DE, taking an embedded line number or line pointer constant as it is.
 ;;
-;; A number is read digit by digit up to 65529; a digit that would take it further is left as the terminator,
-;; for the caller to give a syntax error. After a constant, CONSAV holds its token. <LINE_NUMBER> leaves the line
-;; number in DE; <LINE_POINTER> leaves the line's address less one. After digits CONSAV is zero.
+;; A number is read digit by digit up to 65529; a digit that would take it further is left as the terminator, for the
+;; caller to give a syntax error. After a constant, <ConstantToken> holds its token. <LINE_NUMBER> leaves the line
+;; number in DE; <LINE_POINTER> leaves the line's address less one. After digits <ConstantToken> is zero.
 ;;
 ;; In:    HL = the text, at the line number
 ;; Out:   DE = the line number, or the address less one for <LINE_POINTER>, HL = the text after it,
 ;;        A = that character, zero = set for the end of the statement
-;; Entry: ReadEmbeddedLine = starts at the character after HL, TakeConstant = takes the embedded line number in CONLO
+;; Entry: ReadEmbeddedLine = starts at the character after HL, TakeConstant = takes the embedded line number in
+;;   <ConstantLow>
 ;; Also: LINGET (GWBAS)
 .proc ReadLineNumber
     DEC HL
     ;; Also: LINGT2 (GWBAS)
     ReadEmbeddedLine:
     CALL GetNextCharacter
-    CP LINE_NUMBER                       ; LINE_NUMBER: an embedded line number
+    CP LINE_NUMBER                  ; LINE_NUMBER: an embedded line number
     JP Z,TakeConstant
-    CP LINE_POINTER                       ; LINE_POINTER: a line already converted to a pointer
+    CP LINE_POINTER                 ; LINE_POINTER: a line already converted to a pointer
     ;; Also: LINGT3 (GWBAS)
     TakeConstant:
     EX DE,HL
-    LD HL,[ConstantLow]                   ; the constant's value
+    LD HL,[ConstantLow]             ; the constant's value
     EX DE,HL
-    JP Z,GetNextCharacter                     ; a constant: fetch the character after it
+    JP Z,GetNextCharacter           ; a constant: fetch the character after it
     XOR A
-    LD [ConstantToken],A                   ; CONSAV = 0: no constant, so GOTO2 leaves the text alone
+    LD [ConstantToken],A            ; ConstantToken = 0: no constant, so GotoLine leaves the text alone
     DEC HL
     LD DE,$0000                     ; the number so far
 .endproc
@@ -637,7 +642,7 @@
     PUSH AF                         ; keep the digit
     LD HL,$1998                     ; 6552: another digit could pass 65529
     CALL DCOMPR                     ; COMPAR
-    JP C,FinishLineNumber                     ; too big: leave the digit for a syntax error
+    JP C,FinishLineNumber           ; too big: leave the digit for a syntax error
     LD H,D
     LD L,E
     ADD HL,DE                       ; HL = the number times 2
@@ -668,13 +673,13 @@
 ;; Also: ST_RUN (L2BAS)
 .proc RunStatement
     JP Z,RUNC                       ; no argument, run from the start
-    CP LINE_NUMBER                       ; LINE_NUMBER: a line number
+    CP LINE_NUMBER                  ; LINE_NUMBER: a line number
     JP Z,ClearAndGoto
     CP LINE_POINTER
     JP NZ,LRUN                      ; a file name
 .endproc
 
-;; Clears the variables and the stack, then goes to the line number at HL, returning to NEWSTT.
+;; Clears the variables and the stack, then goes to the line number at HL, returning to <NextStatement>.
 ;; Also: CONRUN (GWBAS)
 .proc ClearAndGoto
     CALL CLEARC                     ; keeps only HL
@@ -692,13 +697,13 @@
 .proc GosubStatement
     LD C,$03                        ; room for 6 bytes
     CALL GETSTK
-    CALL ReadLineNumber                     ; DE = the line number
-    POP BC                          ; BC = the return to NEWSTT
+    CALL ReadLineNumber             ; DE = the line number
+    POP BC                          ; BC = the return to NextStatement
     PUSH HL                         ; the text, to continue after RETURN
     PUSH HL
     LD HL,[CurrentLine]
     EX [SP],HL                      ; stack the line of the GOSUB
-    LD A,TOKEN_GOSUB                   ; the GOSUB token tags the entry
+    LD A,TOKEN_GOSUB                ; the GOSUB token tags the entry
     PUSH AF
     INC SP                          ; only the token byte stays pushed
     PUSH BC
@@ -722,37 +727,37 @@
 
 ;; Goes to the line DE, searching from the next line when it lies ahead, and makes the text's number a pointer.
 ;;
-;; A line-pointer constant (CONSAV = <LINE_POINTER>) is used at once. A line-number constant is looked up, and the text
-;; then gets a pointer to the line in its place (<CONCH2>), so the next GOTO there needs no search.
+;; A line-pointer constant (<ConstantToken> = <LINE_POINTER>) is used at once. A line-number constant is looked up,
+;; and the text then gets a pointer to the line in its place (<CONCH2>), so the next GOTO there needs no search.
 ;;
-;; In:    DE = the line number, or the line's address less one for <LINE_POINTER>, CONSAV = the constant's token,
+;; In:    DE = the line number, or the line's address less one for <LINE_POINTER>, ConstantToken = the constant's token,
 ;;        HL = the text after it
-;; Out:   HL = the line, just before its link, for NEWSTT
+;; Out:   HL = the line, just before its link, for <NextStatement>
 ;; Errors: SN, UL
 ;; Also: GOTO2 (GWBAS)
 .proc GotoLine
-    LD A,[ConstantToken]                   ; what LINGET read
-    CP LINE_POINTER                       ; LINE_POINTER: DE is the address less one
+    LD A,[ConstantToken]            ; what ReadLineNumber read
+    CP LINE_POINTER                 ; LINE_POINTER: DE is the address less one
     EX DE,HL
     RET Z                           ; go straight on there
-    CP LINE_NUMBER                       ; LINE_NUMBER: the only other choice
+    CP LINE_NUMBER                  ; LINE_NUMBER: the only other choice
     JP NZ,SyntaxError
     EX DE,HL
     PUSH HL
-    LD HL,[ConstantText]                  ; just after the constant
+    LD HL,[ConstantText]            ; just after the constant
     EX [SP],HL                      ; stack it, HL = the text
-    CALL RemStatement                     ; HL = the end of the line, keeping DE
+    CALL RemStatement               ; HL = the end of the line, keeping DE
     INC HL                          ; HL = the next line
     PUSH HL
     LD HL,[CurrentLine]
     CALL DCOMPR                     ; COMPAR: is the target after the current line?
     POP HL
-    CALL C,FindLine::NextProgramLine                     ; ahead, search from the next line
-    CALL NC,FindLine                  ; behind, or not found, search from the start
-    JP NC,UndefinedLine                     ; no such line
+    CALL C,FindLine::NextProgramLine ; ahead, search from the next line
+    CALL NC,FindLine                ; behind, or not found, search from the start
+    JP NC,UndefinedLine             ; no such line
     DEC BC                          ; BC = the zero ending the line before
     LD A,LINE_POINTER
-    LD [LinePointers],A                   ; the program now has line pointers
+    LD [LinePointers],A             ; the program now has line pointers
     POP HL                          ; HL = just after the constant
     CALL CONCH2                     ; change the constant to a pointer
     LD H,B
@@ -763,7 +768,7 @@
 ;; Reports a UL (Undefined line number) error.
 ;; Also: USERR (GWBAS)
 .proc UndefinedLine
-    LD E,ERROR_UNDEFINED_LINE                     ; ERRUS
+    LD E,ERROR_UNDEFINED_LINE
     JP ReportError
 .endproc
 
@@ -775,12 +780,12 @@
 .proc ReturnStatement
     RET NZ                          ; RETURN takes no argument
     LD D,$FF                        ; a variable no FOR entry matches
-    CALL FindForFrame                     ; past all the FOR entries
+    CALL FindForFrame               ; past all the FOR entries
     LD SP,HL                        ; drop them
     LD [StatementStack],HL
-    CP TOKEN_GOSUB                     ; the GOSUB token?
-    LD E,ERROR_RETURN_WITHOUT_GOSUB                     ; ERRRG
-    JP NZ,ReportError                     ; no GOSUB is active
+    CP TOKEN_GOSUB                  ; the GOSUB token?
+    LD E,ERROR_RETURN_WITHOUT_GOSUB
+    JP NZ,ReportError               ; no GOSUB is active
     POP HL                          ; HL = the line of the GOSUB
     LD [CurrentLine],HL
     LD HL,NextStatement
@@ -798,7 +803,7 @@
 ;;
 ;; Inside quotes a colon does not end the statement; only the end of the line does. The closing quote returns
 ;; the scan to looking for a colon. IF tokens outside quotes are counted in D, so a false IF can find its ELSE
-;; (FALSIF).
+;; (<SkipToElse>).
 ;;
 ;; In:    HL = the text
 ;; Out:   HL = the text at the colon or zero, A = it, zero = set, D = D plus the IFs passed
@@ -830,7 +835,7 @@
     LD B,A
     ;; Also: REMER (GWBAS)
     StepBack:
-    DEC HL                          ; undo CHRGTR's step
+    DEC HL                          ; undo GetNextCharacter's step
     ;; Also: REMER1 (GWBAS)
     NextRemarkByte:
     CALL GetNextCharacter
@@ -843,7 +848,7 @@
     JP Z,SwapQuote
     INC A                           ; $FF: a function token, skip its number
     JP Z,NextRemarkByte
-    SUB TOKEN_IF+1                     ; the IF token
+    SUB TOKEN_IF+1                  ; the IF token
     JP NZ,StepBack
     CP B                            ; carry for DATA outside quotes
     ADC A,D                         ; which counts the IFs in D
@@ -851,9 +856,10 @@
     JP StepBack
 .endproc
 
-;; Assigns the FAC to the variable on the stack, with the variable's type minus 3 (from <GETYPR>) pushed above it.
+;; Assigns the FAC to the variable on the stack, with the variable's type minus 3 (from <TestValueType>) pushed above
+;; it.
 ;;
-;; Microsoft's entry for a caller that has the type from <GETYPR>. Disk1.asm's LINE INPUT # pushes this address
+;; Microsoft's entry for a caller that has the type from <TestValueType>. Disk1.asm's LINE INPUT # pushes this address
 ;; and returns into it.
 ;;
 ;; In:    HL = the text
@@ -873,14 +879,14 @@
 .proc LetStatement
     CALL PTRGET                     ; DE = the variable's address
     CALL SYNCHR                     ; an equals sign must follow
-    .byte TOKEN_EQUAL                  ; the = token
+    .byte TOKEN_EQUAL               ; the = token
     EX DE,HL
     LD [Work],HL                    ; for FOR, and user functions
     EX DE,HL
     PUSH DE                         ; keep the variable's address
-    LD A,[ValueType]                   ; the variable's type
+    LD A,[ValueType]                ; the variable's type
     PUSH AF
-    CALL FRMEVL                     ; the value to assign
+    CALL EvaluateExpression         ; the value to assign
     POP AF
 .endproc
 
@@ -899,26 +905,26 @@
     ;; Also: INPCOM (GWBAS)
     CompareTypes:
     LD B,A
-    LD A,[ValueType]                   ; the value's type
+    LD A,[ValueType]                ; the value's type
     CP B
     LD A,B
-    JP Z,ValueAddress                     ; the same: no conversion
-    CALL DOCNVF                     ; convert to the variable's type
+    JP Z,ValueAddress               ; the same: no conversion
+    CALL ConvertToType              ; convert to the variable's type
     ;; Also: LETCN4 (GWBAS)
     WithoutConversion:
     LD A,[ValueType]
     ;; Also: LETCN5 (GWBAS)
     ValueAddress:
-    LD DE,AccumulatorLow                     ; where integers and singles are
+    LD DE,AccumulatorLow            ; where integers and singles are
     CP $05
     JP C,AssignTyped
-    LD DE,AccumulatorDoubleLow                    ; where doubles are
+    LD DE,AccumulatorDoubleLow      ; where doubles are
     ;; Also: LETCN6 (GWBAS)
     AssignTyped:
     PUSH HL                         ; keep the variable's address
     CP $03
-    JP NZ,CopyBytes                    ; numbers are copied straight in
-    LD HL,[AccumulatorLow]                   ; the string's descriptor
+    JP NZ,CopyBytes                 ; numbers are copied straight in
+    LD HL,[AccumulatorLow]          ; the string's descriptor
     PUSH HL
     INC HL
     LD E,[HL]                       ; DE = the string's text
@@ -926,14 +932,14 @@
     LD D,[HL]
     LD HL,[ProgramStart]
     CALL DCOMPR                     ; COMPAR: below the program, in a buffer?
-    JP NC,CopyBufferString                    ; buffer text must be copied
+    JP NC,CopyBufferString          ; buffer text must be copied
     LD HL,[ArraysEnd]
     CALL DCOMPR                     ; COMPAR: below the string space, a literal in the program?
     POP DE                          ; DE = the descriptor
-    JP NC,FinishString                    ; literals are pointed at, not copied
+    JP NC,FinishString              ; literals are pointed at, not copied
     LD HL,NewDescriptor
     CALL DCOMPR                     ; COMPAR: a temporary descriptor?
-    JP NC,FinishString                    ; a temporary's string can be used as it is
+    JP NC,FinishString              ; a temporary's string can be used as it is
     .byte $3E                       ; LD A,n: skips the POP DE
 .endproc
 
@@ -956,7 +962,7 @@
 ;; Copies the value or descriptor at DE into the variable at HL, and gets back the text pointer.
 ;; Also: COPNUM (GWBAS)
 .proc CopyBytes
-    CALL VMOVE                      ; VALTYP bytes from DE to HL
+    CALL VMOVE                      ; ValueType bytes from DE to HL
     POP DE                          ; DE = the variable's address, for FOR
     POP HL                          ; HL = the text
     RET
@@ -968,34 +974,34 @@
 ;; Errors: SN, UL, FC
 ;; Also: ST_ON (L2BAS)
 .proc OnStatement
-    CP TOKEN_ERROR                     ; the ERROR token
+    CP TOKEN_ERROR                  ; the ERROR token
     JP NZ,OnGoto
     CALL GetNextCharacter
     CALL SYNCHR                     ; GOTO must follow ON ERROR
-    .byte TOKEN_GOTO                   ; the GOTO token
-    CALL ReadLineNumber                     ; DE = the trap line
+    .byte TOKEN_GOTO                ; the GOTO token
+    CALL ReadLineNumber             ; DE = the trap line
     LD A,D
     OR E
-    JP Z,SetTrap                     ; line 0 turns the trap off
-    CALL PushAndFindLine                     ; BC = the line, carry when it exists
+    JP Z,SetTrap                    ; line 0 turns the trap off
+    CALL PushAndFindLine            ; BC = the line, carry when it exists
     LD D,B                          ; DE = the line's address
     LD E,C
     POP HL                          ; HL = the text
-    JP NC,UndefinedLine                     ; no such line
+    JP NC,UndefinedLine             ; no such line
 .endproc
 
 ;; Stores the error trap line; turning the trap off inside a trap routine reports the pending error.
 ;; Also: RESTRP (GWBAS)
 .proc SetTrap
     EX DE,HL
-    LD [ErrorTrap],HL                  ; the trap line's address, zero for none
+    LD [ErrorTrap],HL               ; the trap line's address, zero for none
     EX DE,HL
     RET C                           ; a trap set: done
-    LD A,[InErrorHandler]                   ; in a trap routine?
+    LD A,[InErrorHandler]           ; in a trap routine?
     OR A
     LD A,E
     RET Z                           ; no: just turned off
-    LD A,[LastError]                   ; the error being trapped is reported now
+    LD A,[LastError]                ; the error being trapped is reported now
     LD E,A
     JP ReportError::HandlerReturn
 .endproc
@@ -1003,13 +1009,13 @@
 ;; Runs ON n GOTO or ON n GOSUB: dispatches the nth line number, or goes on if there is none.
 ;; Also: NTOERR (GWBAS)
 .proc OnGoto
-    CALL GETBYT                     ; E = n
+    CALL EvaluateByte               ; E = n
     LD A,[HL]
     LD B,A                          ; B = the GOTO or GOSUB token
-    CP TOKEN_GOSUB                     ; the GOSUB token
+    CP TOKEN_GOSUB                  ; the GOSUB token
     JP Z,CountLine
     CALL SYNCHR                     ; otherwise it must be GOTO
-    .byte TOKEN_GOTO                   ; the GOTO token
+    .byte TOKEN_GOTO                ; the GOTO token
     DEC HL
     ;; Also: ISGOSU (GWBAS)
     CountLine:
@@ -1019,7 +1025,7 @@
     DEC C
     LD A,B                          ; the nth one: run the GOTO or GOSUB from here
     JP Z,DispatchStatement
-    CALL ReadLineNumber::ReadEmbeddedLine                     ; skip a line number
+    CALL ReadLineNumber::ReadEmbeddedLine ; skip a line number
     CP $2C
     RET NZ                          ; no more: carry on after ON
     JP NextOnLine
@@ -1028,24 +1034,24 @@
 ;; Runs RESUME: leaves an error trap, continuing at the failing statement, the next one or a line.
 ;;
 ;; In:    HL = the text after RESUME, zero = set for the end of the statement
-;; Errors: RESUME without error (REERR) outside a trap, SN, UL
+;; Errors: RESUME without error (<ResumeWithoutError>) outside a trap, SN, UL
 ;; Also: ST_RESUME (L2BAS)
 .proc ResumeStatement
     LD DE,InErrorHandler
     LD A,[DE]
     OR A
-    JP Z,ResumeWithoutError                      ; not in a trap routine
+    JP Z,ResumeWithoutError         ; not in a trap routine
     INC A                           ; A = 0: the trap routine ends
-    LD [LastError],A                   ; ERRFLG, so Control-C gives no error
+    LD [LastError],A                ; so Control-C gives no error
     LD [DE],A
     LD A,[HL]
-    CP TOKEN_NEXT                      ; the NEXT token, for RESUME NEXT
+    CP TOKEN_NEXT                   ; the NEXT token, for RESUME NEXT
     JP Z,ResumeNext
-    CALL ReadLineNumber                     ; DE = the line, zero when none
+    CALL ReadLineNumber             ; DE = the line, zero when none
     RET NZ                          ; anything more: syntax error
     LD A,D
     OR E
-    JP NZ,GotoLine                     ; RESUME n continues at line n
+    JP NZ,GotoLine                  ; RESUME n continues at line n
     INC A                           ; nonzero: retry the failing statement
     JP RestoreErrorText
 .endproc
@@ -1065,7 +1071,7 @@
     LD HL,[ErrorText]
     EX DE,HL                        ; DE = the text of the error
     LD HL,[ErrorLine]
-    LD [CurrentLine],HL                  ; back in the line of the error
+    LD [CurrentLine],HL             ; back in the line of the error
     EX DE,HL
     RET NZ                          ; retry: execute the statement again
     LD A,[HL]
@@ -1090,10 +1096,10 @@
 ;; Errors: the given code, FC for 0, SN
 ;; Also: ST_ERROR (L2BAS)
 .proc ErrorStatement
-    CALL GETBYT                     ; A = E = the code
+    CALL EvaluateByte               ; A = E = the code
     RET NZ                          ; anything more: syntax error
     OR A
-    JP Z,IllegalFunctionCall                      ; code 0 is an FC error
+    JP Z,IllegalFunctionCall        ; code 0 is an FC error
     JP ReportError
 .endproc
 
@@ -1107,20 +1113,20 @@
 .proc AutoStatement
     LD DE,$000A                     ; 10, the default start and increment
     PUSH DE                         ; the start line
-    JP Z,SetAuto                     ; AUTO alone: 10, 10
-    CALL ReadLineOrDot                     ; DE = the start line
+    JP Z,SetAuto                    ; AUTO alone: 10, 10
+    CALL ReadLineOrDot              ; DE = the start line
     EX DE,HL
     EX [SP],HL                      ; stack the start, HL = 10
-    JP Z,SetAutoIncrement                     ; no increment: 10
+    JP Z,SetAutoIncrement           ; no increment: 10
     EX DE,HL
     CALL SYNCHR                     ; a comma must follow
     .byte ','
     EX DE,HL
-    LD HL,[AutoIncrement]                  ; the last increment
+    LD HL,[AutoIncrement]           ; the last increment
     EX DE,HL
-    JP Z,SetAuto                     ; a trailing comma keeps it
-    CALL ReadLineNumber                     ; DE = the increment
-    JP NZ,SyntaxError                     ; anything more: syntax error
+    JP Z,SetAuto                    ; a trailing comma keeps it
+    CALL ReadLineNumber             ; DE = the increment
+    JP NZ,SyntaxError               ; anything more: syntax error
 .endproc
 
 ;; Sets AUTO going with the increment in DE and the start line on the stack.
@@ -1134,13 +1140,13 @@
 .proc SetAutoIncrement
     LD A,H
     OR L
-    JP Z,IllegalFunctionCall                      ; an increment of 0 is an FC error
+    JP Z,IllegalFunctionCall        ; an increment of 0 is an FC error
     LD [AutoIncrement],HL
-    LD [AutoNumbering],A                   ; nonzero: AUTO on
+    LD [AutoNumbering],A            ; nonzero: AUTO on
     POP HL
-    LD [AutoLine],HL                  ; the first line number offered
-    POP BC                          ; drop the return to NEWSTT
-    JP CommandLoop                         ; the command level now offers the numbers
+    LD [AutoLine],HL                ; the first line number offered
+    POP BC                          ; drop the return to NextStatement
+    JP CommandLoop                  ; the command level now offers the numbers
 .endproc
 
 ;; Runs IF: evaluates the condition and runs the THEN part if it is true, else the matching ELSE part.
@@ -1149,14 +1155,14 @@
 ;; Errors: SN, and the expression's errors
 ;; Also: ST_IF (L2BAS)
 .proc IfStatement
-    CALL FRMEVL                     ; the condition
+    CALL EvaluateExpression         ; the condition
     LD A,[HL]
     CP $2C                          ; a comma may come before THEN
     CALL Z,GetNextCharacter
-    CP TOKEN_GOTO                      ; GOTO may stand for THEN
+    CP TOKEN_GOTO                   ; GOTO may stand for THEN
     JP Z,BranchOnCondition
     CALL SYNCHR                     ; otherwise THEN must follow
-    .byte TOKEN_THEN                   ; the THEN token
+    .byte TOKEN_THEN                ; the THEN token
     DEC HL
 .endproc
 
@@ -1174,11 +1180,11 @@
 .proc RunBranch
     CALL GetNextCharacter
     RET Z                           ; THEN or ELSE with nothing after them
-    CP LINE_NUMBER                       ; LINE_NUMBER: a line number means GOTO
+    CP LINE_NUMBER                  ; LINE_NUMBER: a line number means GOTO
     JP Z,GotoStatement
-    CP LINE_POINTER                       ; LINE_POINTER: a line pointer
-    JP NZ,DispatchStatement                     ; anything else is a statement
-    LD HL,[ConstantLow]                   ; HL = the byte before the line's link
+    CP LINE_POINTER                 ; LINE_POINTER: a line pointer
+    JP NZ,DispatchStatement         ; anything else is a statement
+    LD HL,[ConstantLow]             ; HL = the byte before the line's link
     RET
 .endproc
 
@@ -1188,13 +1194,13 @@
     LD D,$01                        ; one ELSE to find
     ;; Also: SKPMRF (GWBAS)
     SkipStatement:
-    CALL DataStatement                    ; skip a statement, counting IFs in D
+    CALL DataStatement              ; skip a statement, counting IFs in D
     OR A
     RET Z                           ; the line ended with no ELSE
     CALL GetNextCharacter
-    CP TOKEN_ELSE                      ; the ELSE token
+    CP TOKEN_ELSE                   ; the ELSE token
     JP NZ,SkipStatement
     DEC D                           ; a nested IF's ELSE: keep looking
     JP NZ,SkipStatement
-    JP RunBranch                       ; the matching ELSE: run what follows it
+    JP RunBranch                    ; the matching ELSE: run what follows it
 .endproc

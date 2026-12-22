@@ -71,17 +71,17 @@ in these:
 - Changing a directory entry also dates the entries of the directories above it, up to the volume directory.
 - A new subdirectory gets a password: seven bytes of page 2. Its password-enable byte comes from a table of eight,
   though always the first, `$76`. A subdirectory whose byte doesn't have five bits set gives `CPTERR`.
-- A search by volume or device name fails when it needs a volume control block and all are taken. Later ones take over
-  one whose volume has no open files, as `VOLUME` always did. A disk that isn't a SOS volume ends a search by volume
+- A search by volume or device name fails when it needs a volume control block and all are taken. Later kernels take
+  over one whose volume has no open files, as `VOLUME` always did. A disk that isn't a SOS volume ends a search by volume
   name with `NOTSOS`, so the devices after it aren't tried.
 - `SET_FILE_INFO` always sets the backup bit when its list has five bytes or more: its copy loop goes back too far. It
   refuses attribute bit 4, as 1.3 does.
 - The event queue has 24 entries instead of 7.
 - `SYSERR` keeps its return address in zero page `$07` and `$08`, over whatever is there, instead of in `SDEATH_REGS`.
 - The newline mode's bit in a file control block is `$20` instead of `$10`.
-- On a volume of exactly 4,096 blocks, the bitmap block remembered as the first with free blocks is one too high.
-- INIT doesn't turn off the clock chip's interrupts, and has the system VIA take the clock's line on its other edge,
-  and the disk driver doesn't tell the mouse driver when it is busy.
+- On a volume of 4,096 blocks or a multiple, the bitmap block remembered as the first with free blocks is one too high.
+- INIT doesn't turn off the clock chip's interrupts, and takes the clock's interrupt on its falling edge instead of the
+  rising one, and the disk driver doesn't tell the mouse driver when it is busy.
 - OPRMSG runs at `$DDFC`, IPL at `$DF56`, UMGR at `$E482`, DISK3 at `$E890`, SYSERR at `$EDF0` and DEVMGR at `$EEC4`. The
   modules after them are where they are in 1.3.
 

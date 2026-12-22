@@ -1068,7 +1068,7 @@ TFBERR:
 
 ;; Adds the set bits of the bitmap block in GBUF, its free blocks, to the count in SCRTCH, and records in NOFREE
 ;; the first bitmap block that has any. The kernel of September 1981 takes the size's high byte as it is, not less 1,
-;; so on a volume of exactly 4,096 blocks the number it records is one too high.
+;; so on a volume of 4,096 blocks or a multiple the number it records is one too high.
 ;; In:    GBUF = the bitmap block, SCRTCH/SCRTCH+1 = the count so far, BMCNT = the bitmap blocks left after this
 ;; Out:   SCRTCH/SCRTCH+1 = the new count, NOFREE = the first bitmap block with space, once there is one
 ;; Uses:  A, X, Y

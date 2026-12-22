@@ -34,6 +34,7 @@ internal sealed class MainWindow : Window
     private readonly ScreenView _screen;
     private readonly MachinePane _machinePane;
     private readonly DockPanel _root = new();
+    private MediaWindow? _media;
 
     // Whether the window may close: set once its changed disks are saved or let go.
     private bool _mayClose;
@@ -74,6 +75,7 @@ internal sealed class MainWindow : Window
     private readonly Control _settingsView;
     private readonly ActivityButton _libraryButton;
     private readonly ActivityButton _machineButton;
+    private readonly ActivityButton _mediaButton;
     private readonly ActivityButton _settingsButton;
     private readonly GridSplitter _splitter = new()
     {
@@ -176,9 +178,11 @@ internal sealed class MainWindow : Window
         };
 
         _machineButton = new ActivityButton(MachineIcon.Activity(Palette.ActivityInactive), "Machine");
+        _mediaButton = new ActivityButton(Codicon.Create("files", Palette.ActivityInactive, 24), "Media Window");
         _settingsButton = new ActivityButton(Codicon.Create("settings-gear", Palette.ActivityInactive, 24), "Settings");
         _libraryButton.Click += (_, _) => ShowView(PaneView.Library);
         _machineButton.Click += (_, _) => ShowView(PaneView.Machine);
+        _mediaButton.Click += (_, _) => ShowMedia();
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
         _zoomStatus = StatusItem(_zoomStatusText, "Reset Zoom (Ctrl+0)", () => ZoomTo(0));
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText, 14), "Keyboard", () => _screen.Focus());
@@ -327,6 +331,26 @@ internal sealed class MainWindow : Window
         string? dismissLabel = null)
     {
         Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel);
+    }
+
+    /// <summary>
+    ///  Shows the media window, making it the first time and after it is closed.
+    /// </summary>
+    /// <returns>The window.</returns>
+    internal MediaWindow ShowMedia()
+    {
+        if (_media is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            open.Activate();
+            return open;
+        }
+
+        MediaWindow media = _media = new MediaWindow(_session, _settings);
+        media.Closed += (_, _) => _media = null;
+        Closed += (_, _) => media.Close();
+        media.Show();
+        return media;
     }
 
     /// <summary>
@@ -512,8 +536,9 @@ internal sealed class MainWindow : Window
         DockPanel bar = new() { Width = 48 };
         DockPanel.SetDock(_libraryButton, Dock.Top);
         DockPanel.SetDock(_machineButton, Dock.Top);
+        DockPanel.SetDock(_mediaButton, Dock.Top);
         DockPanel.SetDock(_settingsButton, Dock.Bottom);
-        bar.Children.AddRange([_libraryButton, _machineButton, _settingsButton, new Panel()]);
+        bar.Children.AddRange([_libraryButton, _machineButton, _mediaButton, _settingsButton, new Panel()]);
         _activityZoom.Child = bar;
         _activityZoom.VerticalAlignment = VerticalAlignment.Stretch;
         return new Border { Child = _activityZoom, BorderThickness = new Thickness(0, 0, 1, 0) }

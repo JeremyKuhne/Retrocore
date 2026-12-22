@@ -41,6 +41,8 @@ internal sealed class DesktopSettings
     /// </summary>
     internal const int DefaultPaneOpacity = 95;
 
+    private const int MaximumRecentImages = 10;
+
     private readonly string? _path;
 
     private DesktopSettings(string? path, string theme, int zoom, int paneOpacity, MediaSpeed tapeSpeed, MediaSpeed diskSpeed)
@@ -83,6 +85,23 @@ internal sealed class DesktopSettings
     ///  Gets or sets the disk speed preference.
     /// </summary>
     internal MediaSpeed DiskSpeed { get; set; }
+
+    /// <summary>
+    ///  Gets the images the media window opened last, the latest first, by their full paths.
+    /// </summary>
+    internal List<string> RecentImages { get; } = [];
+
+    /// <summary>
+    ///  Puts an image first among those opened last, and saves.
+    /// </summary>
+    /// <param name="path">Its full path.</param>
+    internal void AddRecentImage(string path)
+    {
+        RecentImages.RemoveAll(recent => string.Equals(recent, path, LaunchMedia.PathComparison));
+        RecentImages.Insert(0, path);
+        if (RecentImages.Count > MaximumRecentImages) { RecentImages.RemoveAt(MaximumRecentImages); }
+        Save();
+    }
 
     /// <summary>
     ///  Gets the roaming settings file: <c>%APPDATA%\Retrocore\settings.json</c> on Windows, or the file
@@ -145,6 +164,15 @@ internal sealed class DesktopSettings
             tapeSpeed,
             diskSpeed);
 
+        if (path is not null && Read(path).Root?["desktop"]?["recentImages"] is JsonArray recent)
+        {
+            settings.RecentImages.AddRange(recent
+                .OfType<JsonValue>()
+                .Where(value => value.GetValueKind() == JsonValueKind.String)
+                .Select(value => value.GetValue<string>())
+                .Take(MaximumRecentImages));
+        }
+
         return settings;
     }
 
@@ -178,6 +206,7 @@ internal sealed class DesktopSettings
                 ["paneOpacity"] = PaneOpacity,
                 ["tapeSpeed"] = MediaSpeedPolicy.Name(TapeSpeed),
                 ["diskSpeed"] = MediaSpeedPolicy.Name(DiskSpeed),
+                ["recentImages"] = new JsonArray([.. RecentImages.Select(path => (JsonNode)path)]),
             };
 
             string temporary = $"{_path}.{Environment.ProcessId}.{Guid.NewGuid():N}.saving";

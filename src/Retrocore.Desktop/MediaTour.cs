@@ -1,0 +1,184 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Retrocore.Basic;
+using Retrocore.Media;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  Walks the media window through what it does, and saves a picture of it at each step: a folder and an image side by
+///  side, the previews, files copied out, a search, the machine's disk, one pane, the large preview and the dark theme.
+///  It presses the window's keys for what has one, checks what comes of each step, and ends
+///  the app with exit code 1 when a check fails: <c>--media-tour folder</c>.
+/// </summary>
+internal static class MediaTour
+{
+    /// <summary>
+    ///  Starts the tour once the main window has opened.
+    /// </summary>
+    /// <param name="window">The main window.</param>
+    /// <param name="session">The machine, whose first drive takes the tour's disk.</param>
+    /// <param name="folder">Where the pictures, the disk and the copies go.</param>
+    /// <param name="path">An image to show too, or null.</param>
+    /// <param name="desktop">The application, to shut down at the end.</param>
+    internal static void Start(MainWindow window, MachineSession session, string folder, string? path, IClassicDesktopStyleApplicationLifetime desktop) =>
+        window.Opened += async (_, _) =>
+        {
+            int code = 1;
+            try
+            {
+                await Walk(window, session, Path.GetFullPath(folder), path);
+                code = 0;
+            }
+            catch (Exception exception) when (exception is TourCheckException or IOException or InvalidDataException)
+            {
+                Console.Error.WriteLine(exception.Message);
+            }
+
+            desktop.Shutdown(code);
+        };
+
+    private static async Task Walk(MainWindow main, MachineSession session, string folder, string? path)
+    {
+        string disks = Directory.CreateDirectory(Path.Join(folder, "disks")).FullName;
+        string copies = Path.Join(folder, "copies");
+        if (Directory.Exists(copies)) { Directory.Delete(copies, recursive: true); }
+        Directory.CreateDirectory(copies);
+        string disk = Path.Join(disks, "tour.dsk");
+        BasicProgram program = BasicProgram.Parse("10 HOME\n20 PRINT \"HELLO\"\n", BasicDialect.AppleSoft).Program
+            ?? throw new InvalidDataException("The tour's program does not parse.");
+
+        byte[] maze = [.. Enumerable.Range(0, 300).Select(index => (byte)index)];
+        File.WriteAllBytes(disk, DosDisk.Create(
+            new byte[3 * 16 * DosDisk.SectorSize],
+            [
+                DosFile.AppleSoft("HELLO", program.ToImage()),
+                DosFile.Binary("MAZE", 0x2000, maze),
+                DosFile.Text("README", "ONE\nTWO\n")
+            ],
+            16));
+
+        MediaWindow window = main.ShowMedia();
+        async Task Shot(string name)
+        {
+            await Settle(window);
+            Save(window, Path.Join(folder, name + ".png"));
+        }
+
+        window.Left.OpenTab(new LocalLocation(disks));
+        window.Right.OpenTab(new LocalLocation(copies));
+        await Settle(window);
+        window.Left.SelectRow("tour.dsk");
+        await Shot("m01-folder");
+        Expect(window.PreviewText.Contains("DOS 3.3", StringComparison.Ordinal), "an image's preview names its file system");
+
+        window.Left.FocusList();
+        Press(window, Key.Enter);
+        await Settle(window);
+        Expect(window.Left.Rows.Select(item => item.Name).SequenceEqual(["HELLO", "MAZE", "README"]), "the image lists its files");
+        window.Left.SelectRow("HELLO");
+        await Shot("m02-basic");
+        Expect(window.PreviewText.Contains("PRINT \"HELLO\"", StringComparison.Ordinal), "a BASIC program lists");
+        window.Left.SelectRow("MAZE");
+        await Shot("m03-hex");
+        Expect(window.PreviewText.StartsWith("2000  00 01 02", StringComparison.Ordinal), "a binary file shows its bytes at its address");
+
+        window.Left.SelectAll();
+        Press(window, Key.F5);
+        await Shot("m04-copied");
+        Expect(File.ReadAllBytes(Path.Join(copies, "MAZE#062000")).SequenceEqual(maze), "the copy keeps the type and address in its name");
+        Expect(window.Right.Rows.Count() == 3, "the other pane shows the copies");
+
+        Press(window, Key.Tab);
+        Expect(window.Right.IsKeyboardFocusWithin, "Tab goes to the other pane");
+        Press(window, Key.F6);
+        Expect(window.Left.IsKeyboardFocusWithin, "F6 comes back");
+        Press(window, Key.Back);
+        await Settle(window);
+        Expect(window.Left.Location?.Path == disks, "Backspace goes up to the folder the image is in");
+        Press(window, Key.Left, KeyModifiers.Alt);
+        await Settle(window);
+        Expect(window.Left.Rows.Count() == 3, "Alt+Left goes back into the image");
+
+        window.Search("two", contents: true);
+        await Shot("m05-search");
+        Expect(window.Left.Rows.SingleOrDefault()?.File?.Name == "README", "a search finds a file by what it holds");
+
+        if (session.Host.DeviceStates().Count == 0)
+        {
+            session.Hardware("slot6", new JsonObject { ["action"] = "addDiskII", ["sectors"] = 16 });
+        }
+
+        await Settle(window);
+        if (session.Host.DeviceStates().FirstOrDefault()?.Id is { } drive)
+        {
+            session.Device(drive, "insert", new JsonObject { ["path"] = disk });
+            await Settle(window);
+            window.OpenDrive(drive);
+            await Shot("m06-drive");
+            Expect(window.Left.Location?.Title.StartsWith(session.Host.Name, StringComparison.Ordinal) == true, "the machine's drive opens");
+            Expect(window.Left.Rows.Count() == 3, "the machine's disk lists its files");
+        }
+
+        Press(window, Key.F9);
+        await Shot("m07-one-pane");
+        Expect(!window.Right.IsVisible, "F9 leaves one pane");
+        Press(window, Key.F9);
+        Press(window, Key.F3);
+        await Shot("m08-preview");
+        Press(window, Key.Escape);
+        if (path is not null)
+        {
+            window.OpenPath(path);
+            await Shot("m09-given");
+        }
+
+        Application.Current?.RequestedThemeVariant = ThemeVariant.Dark;
+        await Shot("m10-dark");
+    }
+
+    // Waits until the window has read what it was asked for and drawn it.
+    private static async Task Settle(MediaWindow window)
+    {
+        for (int turn = 0; turn < 4; turn++)
+        {
+            await Task.Delay(250);
+            await Task.WhenAll(window.Left.Settled, window.Right.Settled);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        }
+    }
+
+    // A key as the keyboard sends it, to what has the focus.
+    private static void Press(MediaWindow window, Key key, KeyModifiers modifiers = KeyModifiers.None) =>
+        (window.FocusManager?.GetFocusedElement() ?? window).RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = key,
+            KeyModifiers = modifiers
+        });
+
+    private static void Expect(bool passed, string what)
+    {
+        if (!passed) { throw new TourCheckException($"Expected that {what}."); }
+        Console.Out.WriteLine($"checked: {what}");
+    }
+
+    private static void Save(MediaWindow window, string path)
+    {
+        double scale = window.RenderScaling;
+        PixelSize size = new((int)(window.ClientSize.Width * scale), (int)(window.ClientSize.Height * scale));
+        using RenderTargetBitmap bitmap = new(size, new Vector(96 * scale, 96 * scale));
+        bitmap.Render(window);
+        bitmap.Save(path, PngBitmapEncoderOptions.Default);
+        Console.Out.WriteLine(path);
+    }
+}

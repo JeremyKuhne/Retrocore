@@ -42,8 +42,8 @@ ROM differences are bytes that differ from the nearest Tandy ROM at the same add
 | Dragon 200-E | Eurohard, 1985 | A Dragon 200 with a Spanish keyboard and a character ROM with lowercase and accents, on a board under the VDG | BASIC 1.4, and a 4 KB character ROM |
 | CP 400 Color, Color II | Prológica (Brazil), 1983 and 1985 | PAL-M video. The Color II has 64 KB and four more keys, PA1-PA3 and CTRL, with no function [10] | Color BASIC 1.1 (43 bytes differ) and Extended 1.1 (80) |
 | MX-1600 | Dynacom (Brazil), 1984 | PAL-M video, its own joystick and serial connectors [10] | Color BASIC 1.2 (42) and Extended 1.1 (38) |
-| Color 64 | LZ / Novo Tempo (Brazil), 1983 | None in its manual: a 0.895 MHz 6809E and a 53-key keyboard [10] | Color BASIC 1.1 (22) and Extended 1.0 (50) |
-| CD-6809 | Codimex (Brazil), 1983 and 1984 | PAL-M-style color, and an optional numeric keypad wired across the same keys [10] | Color BASIC 1.1 (44) and Extended 1.0 (80); its own Disk BASIC |
+| Color 64 | LZ / Novo Tempo (Brazil), 1983 | Monitor output, with a TV modulator as an extra; otherwise none in its manual [10] | Color BASIC 1.1 (22) and Extended 1.0 (50) |
+| CD-6809 | Codimex (Brazil), 1983 and 1984 | PAL-M video, and a numeric keypad wired across the same keys [10] | Color BASIC 1.1 (44) and Extended 1.0 (80); its own Disk BASIC |
 | Micro-SEP 1600 | ILCE / SEP (Mexico), 1987 | A 32 KB ROM | Color BASIC 1.2 (28), Extended 1.1 (439), and a Spanish BASIC (`BASICO CINVESTAV-IPN 1.0`) at `$F000-$FEFF`; `$C000-$EFFF` is blank |
 | Micro-SEP Model 3 | ILCE / SEP, 1987 | A CoCo 3, with a GIME | The CoCo 3's 32 KB ROM with 223 bytes changed |
 
@@ -100,8 +100,8 @@ ROM is not yet looked at.
 
 **The 200-E's characters.** An article that traced the board from photographs [11] says that the VDG's data bits 0-6 are
 the ROM's address bits 0-6, its INT/EXT line is bit 7, and a counter of the character's 12 rows bits 8-11; semigraphics
-and graphics still come from the VDG. The ROM's dump has that layout: with bit 7 clear codes 0 to 31 are lowercase, and
-with it set they are the VDG's inverse capitals.
+and graphics still come from the VDG. The ROM's dump has that layout: with bit 7 clear codes 0 to 31 are lowercase and
+accented letters, and with it set they are the VDG's inverse capitals.
 
 **Media.** Tapes are `.cas`, as the CoCo's; that the two machines read each other's blocks is to be tested. Disks are
 `.vdk`: the eight in the TOSEC set [6] have a header of 12 bytes and a name (`dk`, the header's length, versions, tracks
@@ -160,13 +160,14 @@ Professional, the sound and speech cartridges MAME lists, and the SDK's `dragon`
 2. What a PAL Dragon shows for the 256-dot two-color modes that make artifact colors on NTSC.
 3. The 200-E's keyboard matrix.
 4. How a PAL-M set shows the 256-dot two-color modes, whose artifact colors depend on NTSC's.
-5. How the Micro-SEP 1600's ROM at `$F000-$FEFF`, which its lower half jumps to, shares `$C000-$FEFF` with a cartridge
+5. The Color 64's video standard, which its manual does not name.
+6. How the Micro-SEP 1600's ROM at `$F000-$FEFF`, which its lower half jumps to, shares `$C000-$FEFF` with a cartridge
    such as the disk controller.
 
 ## Documents and dumps
 
-In the plans repository's `RetroCore/assets`, each folder with a `README.txt` of sources and digests. The text beside a
-scan is OCR, to be checked against it.
+In the plans repository's `RetroCore/assets`, each folder with a `README.txt` of sources; `SHA256SUMS` has the digests.
+The text beside a scan is OCR, to be checked against it.
 
 1. `docs/dragon/inside-the-dragon-1983`: Smeed and Sommerville, *Inside the Dragon* (Addison-Wesley, 1983): input and
    output (chapter 8), the chips' data sheets (appendixes 1-4), the Dragon 64 (5), the PIAs, tokens and ROM entry points
@@ -185,5 +186,5 @@ scan is OCR, to be checked against it.
     manuals, and the CD-6809's schematics, from datassette.org. In Portuguese.
 11. go4retro, [Expanding the MC6847: Deciphering the Interface, Part 2](https://www.go4retro.com/2024/11/), 2024.
 
-Still to find: schematics of the Tano and 200-E, and any manual or schematic for the Micro-SEP machines. The
-[Dragon Archive](https://archive.worldofdragon.org/) is where 8, 9 and the DragonDOS manual came from.
+Still to find: schematics of the Tano, 200-E, MX-1600 and Color 64, and any manual or schematic for the Micro-SEP
+machines. The [Dragon Archive](https://archive.worldofdragon.org/) is where 8, 9 and the DragonDOS manual came from.

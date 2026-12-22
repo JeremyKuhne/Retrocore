@@ -38,6 +38,11 @@ public sealed partial class LanguageAnalysisTests
                 bl   @Console::Fill
             Root:
                 b    @::Root
+            ;; Rests.
+            ;; Also: OldRest
+            Rest:
+                b    @OldRest
+                b    @::OldRest
             """;
 
         string folder = Directory.CreateTempSubdirectory("retrocore-tms9900").FullName;
@@ -94,6 +99,10 @@ public sealed partial class LanguageAnalysisTests
             List<Diagnostic> published = await client.Wait(
                 uri,
                 diagnostics => diagnostics.Any(diagnostic => diagnostic.Code == DocumentationRules.Deprecated));
+
+            published.Where(diagnostic => diagnostic.Code == DocumentationRules.HistoricalName)
+                .Select(diagnostic => diagnostic.Range.Start)
+                .Should().Equal(new Position(22, 10), new Position(23, 12));
 
             published.Where(diagnostic => diagnostic.Code == DocumentationRules.Deprecated)
                 .Select(diagnostic => diagnostic.Range.Start.Line).Should().Equal(8, 16);

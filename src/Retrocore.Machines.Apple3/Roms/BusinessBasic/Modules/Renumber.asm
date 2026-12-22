@@ -62,7 +62,7 @@ ScanIndex = SourceStart
 ;; Where the number <FindLineNumber> found starts in <InputLine>.
 NumberIndex = SourceStart+1
 
-;; Where <CopyText>'s next copy of <InputLine> starts, past the number it last left out.
+;; Where <CopyText>'s next copy of <InputLine> starts, past the number that ended the last one.
 CopiedIndex = DestinationEnd
 
 ;; The length of the renumbered line so far.
@@ -239,7 +239,7 @@ LastProgram:
 ProgramChanges:
     .res 1
 
-;; The X-byte of the table's segment, 0 until the call gets one.
+;; The X-byte of the table's segment: 0 until the call gets one, and still set once it is given back.
 TableBank:
     .res 1
 

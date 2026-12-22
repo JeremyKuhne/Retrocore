@@ -19,7 +19,7 @@ internal sealed class AtariPiaView(AtariMachine machine)
     // The control register's bits 3 to 5 at %110 drive C2 low by hand.
     private static bool DrivesLow(byte control, bool level) => (control & 0x30) == 0x30 && !level;
 
-    // What the machine reads of a port: its output bits from the register, and its input bits from the lines.
+    // What the machine reads of a port with its data register chosen: the output bits from it, the input bits from the lines.
     private static int Read(byte output, byte input, byte direction) => (output & direction) | (input & ~direction);
 
     private static string OnOff(bool on) => on ? "on" : "off";

@@ -14,7 +14,7 @@ from are images you supply. This guide covers what it emulates and how to debug 
 | Monitor ROM | `$0000`-`$07FF`, while banked in | 81-149C, from [`Kaypro2.asm`](../src/Retrocore.Machines.Kaypro/Roms/Kaypro2.asm). `$0800`-`$2FFF` reads zero then; writes there are lost. |
 | Video RAM | `$3000`-`$3FFF`, while banked in | 24 lines of 80 characters, each line 128 bytes apart. |
 | RAM | `$0000`-`$FFFF` | 64K. The ROM and video RAM bank over its first 16K while the system port's bit 7 is set. |
-| Baud rate generators | Ports `$00` (serial), `$0C` (keyboard) | The rates are kept; the serial lines run as fast as the program reads them. |
+| Baud rate generators | Ports `$00` (serial), `$0C` (keyboard) | The serial port receives at its rate; what it sends goes at once, and the keyboard's line runs as fast as the program reads it. |
 | Z80 SIO | Ports `$04`-`$07` | Channel A the RS-232 port, the `serial` device, channel B the keyboard. Data at `$04`/`$05`, control at `$06`/`$07`. |
 | General-purpose PIO | Ports `$08`-`$0B` | Port A the Centronics printer's data, which the `printer` device takes as bit 4 of the system port strobes it. |
 | FD1793 | Ports `$10`-`$13` | Status and command, track, sector and data. |
@@ -55,6 +55,12 @@ its bell, 450 Hz for 283 ms. The keyboard's 8048 also clicks for each key (10 ms
 again after a `$00`; a `$02` is a shorter beep (110 ms), and it answers a `$10` with `$AA`. Kaypro's manuals name only the
 bell: the rest is from reading the 8048's program ([`KayproSpeaker`](../src/Retrocore.Machines.Kaypro/KayproSpeaker.cs)).
 Here a key clicks as the program is given its code, so one typed ahead clicks when the program gets to it.
+
+**Serial port.** What the SIO's channel A sends goes to the `serial` device's file, and what the host types in its
+terminal or sends from a file comes in at the line's rate: the baud rate in port `$00` and the SIO's clock divider, data,
+parity and stop bits, which the ROM sets to 300 baud, 8 bits, no parity and 1 stop bit. Each character waits until the
+program has read the last, as a line with flow control would, so none is lost, and all wait while the receiver is off.
+CP/M reads the port as `RDR:`, so `PIP B:NAME.TXT=RDR:` takes a text sent to it up to a `^Z`.
 
 ## The SDK's sources
 

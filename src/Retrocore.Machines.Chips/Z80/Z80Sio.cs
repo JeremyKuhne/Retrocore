@@ -55,6 +55,56 @@ public sealed class Z80Sio : IZ80DaisyDevice
     }
 
     /// <summary>
+    ///  Gets whether a channel's receiver is enabled, write register 3's bit 0. <see cref="Receive"/> does not ask.
+    /// </summary>
+    /// <param name="channel">0 for A, 1 for B.</param>
+    /// <returns>Whether it is.</returns>
+    public bool ReceiveEnabled(int channel) => (_registers[channel, 3] & 0x01) != 0;
+
+    /// <summary>
+    ///  Gets the half clocks a character a channel receives takes: twice its start bit, data bits, parity bit and
+    ///  stop bits, by the clocks of each, 1, 16, 32 or 64 (write register 4's bits 6 and 7).
+    /// </summary>
+    /// <param name="channel">0 for A, 1 for B.</param>
+    /// <returns>The half clocks, as there can be one and a half stop bits.</returns>
+    public int HalfClocksPerCharacter(int channel)
+    {
+        // Stop bits: 1, 1½ or 2 for codes 1, 2 and 3. Code 0 is a synchronous mode, taken here as one stop bit.
+        int format = _registers[channel, 4];
+        int halfStops = Math.Max(1, (format >> 2) & 0x03) + 1;
+        int clocks = (format >> 6) switch
+        {
+            0 => 1,
+            int rate => 8 << rate
+        };
+
+        return ((2 * (1 + ReceivedBits(channel) + (format & 0x01))) + halfStops) * clocks;
+    }
+
+    /// <summary>
+    ///  Gets a character as a channel's receiver assembles it: one of fewer than eight bits, its parity bit counted,
+    ///  has ones above them (Zilog's Z80 CPU Peripherals manual, "Asynchronous Receive").
+    /// </summary>
+    /// <param name="channel">0 for A, 1 for B.</param>
+    /// <param name="value">The character on the line, its parity bit, if any, above its data.</param>
+    /// <returns>The character the program reads.</returns>
+    public byte Assembled(int channel, byte value)
+    {
+        int bits = ReceivedBits(channel);
+        if (bits < 8) { bits += _registers[channel, 4] & 0x01; }
+        return (byte)(value | (0xFF << bits));
+    }
+
+    // The data bits in a received character, write register 3's bits 6 and 7: 5, 7, 6 or 8.
+    private int ReceivedBits(int channel) => (_registers[channel, 3] >> 6) switch
+    {
+        0 => 5,
+        1 => 7,
+        2 => 6,
+        _ => 8
+    };
+
+    /// <summary>
     ///  Reads a register.
     /// </summary>
     /// <param name="register">0 A data, 1 A control, 2 B data, 3 B control.</param>

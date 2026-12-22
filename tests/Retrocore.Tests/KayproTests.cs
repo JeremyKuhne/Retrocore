@@ -368,6 +368,74 @@ public sealed class KayproTests
     }
 
     /// <summary>
+    ///  CP/M's PIP reads a text the host sends the serial port, up to its <c>^Z</c>, at the ROM's 300 baud.
+    /// </summary>
+    [TestMethod]
+    public void PipReadsTheSerialPort()
+    {
+        KayproMachine machine = Boot("cpm22-rom149.img");
+        RunUntil(machine, "A>", seconds: 10);
+        machine.Bus.SerialPort.Sender.Send("SENT BY THE HOST\r\n\x1A"u8);
+        machine.Bus.SerialPort.Sender.Pending.Should().BePositive();
+        Type(machine, "PIP CON:=RDR:\r");
+        RunUntil(machine, "SENT BY THE HOST", seconds: 10);
+        RunUntil(machine, "\nA>_", seconds: 10);
+        machine.Bus.SerialPort.Sender.Pending.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The serial port takes the host's characters at the rate and in the format the program sets, each once the last
+    ///  has been read, and none while its receiver is off.
+    /// </summary>
+    /// <param name="rate">The baud rate's code.</param>
+    /// <param name="format">The SIO's write register 4: the clock divider, stop bits and parity.</param>
+    /// <param name="receiver">Its write register 3: the data bits, and the receiver on.</param>
+    /// <param name="cycles">The T-states a character takes.</param>
+    /// <param name="read">What the program reads for a <c>$41</c>.</param>
+    [TestMethod]
+    [DataRow(0x05, 0x44, 0xE1, 83_333, 0x41, DisplayName = "300 baud, 8N1, as the ROM sets it")]
+    [DataRow(0x0F, 0x44, 0xC1, 1_302, 0x41, DisplayName = "19,200 baud, 8N1")]
+    [DataRow(0x0E, 0x47, 0x41, 2_604, 0x41, DisplayName = "9,600 baud, 7E1")]
+    [DataRow(0x0E, 0x4C, 0x41, 2_604, 0xC1, DisplayName = "9,600 baud, 7N2")]
+    [DataRow(0x03, 0x88, 0x01, 278_810, 0xE1, DisplayName = "134.5 baud, 5N1½, divided by 32")]
+    public void SerialPortReceives(int rate, int format, int receiver, int cycles, int read)
+    {
+        KayproBus bus = Create().Bus;
+        bus.Out(0x00, (byte)rate);
+        bus.SerialPort.Sender.Send("AA"u8);
+        Run(cycles * 2);
+        bus.SerialPort.Sender.Pending.Should().Be(2, "the receiver is off");
+
+        foreach (int value in (int[])[0x04, format, 0x03, receiver]) { bus.Out(0x06, (byte)value); }
+        Run(1);
+        bus.SerialPort.Sender.Pending.Should().Be(1);
+        Run(cycles * 2);
+        bus.SerialPort.Sender.Pending.Should().Be(1, "the first has not been read");
+        (bus.In(0x06) & 0x01).Should().Be(1);
+        bus.In(0x04).Should().Be((byte)read);
+        (bus.In(0x06) & 0x01).Should().Be(0);
+
+        Run(1);
+        bus.In(0x04).Should().Be((byte)read);
+        bus.SerialPort.Sender.Pending.Should().Be(0);
+
+        // With each read at once, one follows another by a character's time.
+        bus.SerialPort.Sender.Send("AA"u8);
+        Run(cycles + 1);
+        bus.SerialPort.Sender.Pending.Should().Be(1);
+        bus.In(0x04);
+        Run(cycles - 2);
+        bus.SerialPort.Sender.Pending.Should().Be(1);
+        Run(2);
+        bus.SerialPort.Sender.Pending.Should().Be(0);
+
+        void Run(int ticks)
+        {
+            for (int tick = 0; tick < ticks; tick++) { bus.Tick(); }
+        }
+    }
+
+    /// <summary>
     ///  A raw image reads as forty tracks of ten 512-byte sectors and writes back the same.
     /// </summary>
     [TestMethod]

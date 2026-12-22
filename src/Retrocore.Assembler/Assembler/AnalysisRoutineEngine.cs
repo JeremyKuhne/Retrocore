@@ -5,6 +5,7 @@
 using Retrocore.Cpu.M6800;
 using Retrocore.Isa;
 using Retrocore.Machines;
+using System.Buffers;
 using System.Numerics;
 
 namespace Retrocore.Assembler;
@@ -753,11 +754,23 @@ internal sealed class AnalysisRoutineEngine
 
     private static void StripMemory(AnalysisRoutineState state)
     {
-        foreach (int address in state.Memory.Keys.ToArray())
+        int count = state.Memory.Count;
+        if (count == 0) { return; }
+        int[]? rented = count > 64 ? ArrayPool<int>.Shared.Rent(count) : null;
+        Span<int> addresses = rented is not null ? rented.AsSpan(0, count) : stackalloc int[64];
+        int changedCount = 0;
+        foreach ((int address, AnalysisValue value) in state.Memory)
         {
-            AnalysisValue value = state.Memory[address];
-            if (value.Known != 0) { state.Memory[address] = value.WithoutBits; }
+            if (value.Known != 0) { addresses[changedCount++] = address; }
         }
+
+        for (int index = 0; index < changedCount; index++)
+        {
+            int address = addresses[index];
+            state.Memory[address] = state.Memory[address].WithoutBits;
+        }
+
+        if (rented is not null) { ArrayPool<int>.Shared.Return(rented); }
     }
 
     // A byte of memory the analysis knows, for the core: a ROM's byte the source assembles as data, or a RAM byte a
@@ -801,7 +814,15 @@ internal sealed class AnalysisRoutineEngine
         return state;
     }
 
-    private static bool HasFrames(AnalysisRoutineState state) => state.Stacks.Values.Any(frames => frames.Count != 0);
+    private static bool HasFrames(AnalysisRoutineState state)
+    {
+        foreach (List<AnalysisRoutineFrame> frames in state.Stacks.Values)
+        {
+            if (frames.Count != 0) { return true; }
+        }
+
+        return false;
+    }
 
     /// <summary>
     ///  Decodes the instruction the image holds at an address.
@@ -854,13 +875,15 @@ internal sealed class AnalysisRoutineEngine
         bool evaluated = Evaluate(state, instruction, effects, pc, out int flagsKnown, out int flagsBits);
 
         // The values the instruction leaves in registers it writes, where they are known: copies, loads and pulls.
-        Dictionary<int, AnalysisValue> results = [];
+        Span<AnalysisValue> results = stackalloc AnalysisValue[FlagSlot];
+        uint resultsMask = 0;
         for (int index = 0; index < effects.CopyCount; index++)
         {
             effects.GetCopy(index, out int destination, out int source);
             if ((_leaves & (1u << destination)) != 0 && (_leaves & (1u << source)) != 0)
             {
                 results[destination] = state.Slots[source];
+                resultsMask |= 1u << destination;
             }
         }
 
@@ -882,6 +905,8 @@ internal sealed class AnalysisRoutineEngine
             results[loaded] = kept && state.Memory.TryGetValue(address, out AnalysisValue value)
                 ? value
                 : AnalysisValue.Of(Changed(pc));
+
+            resultsMask |= 1u << loaded;
         }
 
         if (effects.Pushed != 0)
@@ -892,7 +917,7 @@ internal sealed class AnalysisRoutineEngine
 
         if (effects.Pulled != 0)
         {
-            outcome = Pull(state, effects, stack, results, ref writtenFlags);
+            outcome = Pull(state, effects, stack, results, ref resultsMask, ref writtenFlags);
             if (outcome is not (AnalysisRoutineOutcome.Next or AnalysisRoutineOutcome.Returned)) { return outcome; }
         }
 
@@ -955,7 +980,7 @@ internal sealed class AnalysisRoutineEngine
         for (int bit = 0; bit < 32; bit++)
         {
             if ((written & (1u << bit)) == 0) { continue; }
-            AnalysisValue value = results.TryGetValue(bit, out AnalysisValue result) ? result : AnalysisValue.Of(Changed(pc));
+            AnalysisValue value = (resultsMask & (1u << bit)) != 0 ? results[bit] : AnalysisValue.Of(Changed(pc));
             int width = _widths[bit];
             int known = value.Known & width, bits = value.Bits;
             if (evaluated)
@@ -1158,7 +1183,8 @@ internal sealed class AnalysisRoutineEngine
         AnalysisRoutineState state,
         InstructionEffects effects,
         int stack,
-        Dictionary<int, AnalysisValue> results,
+        Span<AnalysisValue> results,
+        ref uint resultsMask,
         ref byte writtenFlags)
     {
         if (state.StackLost) { return AnalysisRoutineOutcome.Lost; }
@@ -1204,6 +1230,7 @@ internal sealed class AnalysisRoutineEngine
             else if (source is { Flags: false } saved && _widths[saved.Slot] == _widths[target.Slot])
             {
                 results[target.Slot] = saved.Values[0];
+                resultsMask |= 1u << target.Slot;
             }
         }
 
@@ -1280,10 +1307,24 @@ internal sealed class AnalysisRoutineEngine
 
     private static void Forget(AnalysisRoutineState state, ushort at)
     {
-        foreach (int address in state.Memory.Keys.ToArray())
+        int count = state.Memory.Count;
+        if (count == 0) { return; }
+        int[]? rented = count > 64 ? ArrayPool<int>.Shared.Rent(count) : null;
+        Span<int> addresses = rented is not null ? rented.AsSpan(0, count) : stackalloc int[64];
+        int written = 0;
+        foreach (int address in state.Memory.Keys)
         {
-            state.Memory[address] = JoinValue(state.Memory[address], AnalysisValue.Of(Unknown(at)));
+            addresses[written++] = address;
         }
+
+        AnalysisValue unknown = AnalysisValue.Of(Unknown(at));
+        for (int index = 0; index < written; index++)
+        {
+            int address = addresses[index];
+            state.Memory[address] = JoinValue(state.Memory[address], unknown);
+        }
+
+        if (rented is not null) { ArrayPool<int>.Shared.Return(rented); }
     }
 
     private AnalysisRoutineSummary Summarize(

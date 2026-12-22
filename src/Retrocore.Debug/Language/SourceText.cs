@@ -159,10 +159,10 @@ internal static class SourceText
     /// <returns>Whether an instruction, directive or macro belongs there.</returns>
     internal static bool IsOperation(string before)
     {
-        string rest = before;
-        if (rest.Length != 0 && !char.IsWhiteSpace(rest[0]) && rest[0] != '.')
+        ReadOnlySpan<char> rest = before;
+        if (!rest.IsEmpty && !char.IsWhiteSpace(rest[0]) && rest[0] != '.')
         {
-            int end = rest.IndexOfAny([' ', '\t']);
+            int end = rest.IndexOfAny(s_operationEnds);
             if (end < 0) { return false; }
             rest = rest[end..];
         }
@@ -248,14 +248,23 @@ internal static class SourceText
         // A directive in column 0 is not a local label, though it looks like one.
         if (word.StartsWith('.') && DirectiveDocs.Describe(word, widthAssertions) is not null) { return null; }
 
-        for (int distance = 0; distance < lines.Length; distance++)
+        if ((uint)from < (uint)lines.Length && Defines(lines[from], word))
         {
-            foreach (int line in (int[])[from - distance, from + distance])
+            return new(word, "", from, 0, SymbolSiteKind.Label, Value: null);
+        }
+
+        for (int distance = 1; distance < lines.Length; distance++)
+        {
+            int above = from - distance;
+            if ((uint)above < (uint)lines.Length && Defines(lines[above], word))
             {
-                if (line >= 0 && line < lines.Length && Defines(lines[line], word))
-                {
-                    return new(word, "", line, 0, SymbolSiteKind.Label, Value: null);
-                }
+                return new(word, "", above, 0, SymbolSiteKind.Label, Value: null);
+            }
+
+            int below = from + distance;
+            if ((uint)below < (uint)lines.Length && Defines(lines[below], word))
+            {
+                return new(word, "", below, 0, SymbolSiteKind.Label, Value: null);
             }
         }
 
@@ -331,27 +340,77 @@ internal static class SourceText
     }
 
     // The type directive a line holds, lower-cased, after any label: ".struct" for "Point .struct" or ".struct Point".
-    private static string TypeDirective(string directive)
+    private static string TypeDirective(ReadOnlySpan<char> directive)
     {
-        foreach (string word in directive.Split(separator: (char[]?)null, 3, StringSplitOptions.RemoveEmptyEntries).Take(2))
+        ReadOnlySpan<char> rest = directive;
+        for (int wordIndex = 0; wordIndex < 2 && !rest.IsEmpty; wordIndex++)
         {
-            if (word.StartsWith('.')) { return word.ToLowerInvariant(); }
+            int wordEnd = NextWhitespace(rest);
+            ReadOnlySpan<char> word = rest[..wordEnd];
+            if (word[0] == '.')
+            {
+                return MatchDirective(word);
+            }
+
+            rest = rest[wordEnd..].TrimStart();
         }
 
         return "";
     }
 
+    private static string MatchDirective(ReadOnlySpan<char> word) => word.Length switch
+    {
+        5 when EqualsLower(word, ".enum") => ".enum",
+        5 when EqualsLower(word, ".proc") => ".proc",
+        6 when EqualsLower(word, ".union") => ".union",
+        6 when EqualsLower(word, ".scope") => ".scope",
+        7 when EqualsLower(word, ".struct") => ".struct",
+        8 when EqualsLower(word, ".endenum") => ".endenum",
+        9 when EqualsLower(word, ".endunion") => ".endunion",
+        10 when EqualsLower(word, ".endstruct") => ".endstruct",
+        _ => ""
+    };
+
+    private static bool EqualsLower(ReadOnlySpan<char> word, string lower)
+    {
+        for (int index = 0; index < lower.Length; index++)
+        {
+            if (char.ToLowerInvariant(word[index]) != lower[index]) { return false; }
+        }
+
+        return true;
+    }
+
+    private static int NextWhitespace(ReadOnlySpan<char> text)
+    {
+        for (int index = 0; index < text.Length; index++)
+        {
+            if (char.IsWhiteSpace(text[index])) { return index; }
+        }
+
+        return text.Length;
+    }
+
     // The name a .scope or .proc line declares: the word after the directive, after any label ("Name" in
     // ".proc Name", ".scope Name continued" and ca65's "Label: .proc Name"), up to an address size ("Name: far").
-    private static string? DeclaredName(string directive)
+    private static string? DeclaredName(ReadOnlySpan<char> directive)
     {
-        string[] words = directive.Split(separator: (char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        int at = Array.FindIndex(words, word => word.StartsWith('.'));
-        if (at < 0 || at + 1 >= words.Length) { return null; }
-        string word = words[at + 1];
-        int end = 0;
-        while (end < word.Length && IsNameCharacter(word[end])) { end++; }
-        return end == 0 ? null : word[..end];
+        ReadOnlySpan<char> rest = directive;
+        while (!rest.IsEmpty)
+        {
+            int wordEnd = NextWhitespace(rest);
+            ReadOnlySpan<char> word = rest[..wordEnd];
+            rest = rest[wordEnd..].TrimStart();
+            if (word[0] != '.') { continue; }
+            if (rest.IsEmpty) { return null; }
+            int nextEnd = NextWhitespace(rest);
+            ReadOnlySpan<char> target = rest[..nextEnd];
+            int end = 0;
+            while (end < target.Length && IsNameCharacter(target[end])) { end++; }
+            return end == 0 ? null : target[..end].ToString();
+        }
+
+        return null;
     }
 
     // The names in a line of code, with their columns, but not a label the line defines at its start.

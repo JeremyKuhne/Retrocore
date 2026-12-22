@@ -15,7 +15,13 @@ internal sealed class CompletionHandler
     private readonly LanguageWorkspace _workspace;
     private readonly BasicDocuments _basic;
     private readonly PascalDocuments? _pascal;
-    private readonly ConditionalWeakTable<SourceAnalysis, StrongBox<(bool SdkIndexed, Dictionary<string, string> StaticValues, DocumentationTopic[] DynamicTopics)>> _summaries = [];
+    private readonly ConditionalWeakTable<SourceAnalysis, StrongBox<(
+        bool SdkIndexed,
+        Dictionary<string, string> StaticValues,
+        HashSet<string> DynamicNames,
+        DocumentationTopic[] DynamicTopics,
+        StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?> MacroTemplate,
+        StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?> SymbolTemplate)>> _summaries = [];
 
     /// <summary>
     ///  Creates the handler.
@@ -87,24 +93,94 @@ internal sealed class CompletionHandler
                 Detail = DirectiveDocs.Describe(directive, widthAssertions)
             }));
 
-            if (analysis is not null) { items.AddRange(Names(analysis, macros: true, Summaries(analysis))); }
+            if (analysis is not null) { items.AddRange(CachedNames(analysis, macros: true, out _)); }
         }
         else if (analysis is not null)
         {
-            Dictionary<string, string> summaries = Summaries(analysis);
-            items.AddRange(Names(analysis, macros: false, summaries));
+            items.AddRange(CachedNames(analysis, macros: false, out Dictionary<string, string> summaries));
             items.AddRange(UsedNames(analysis, path, line, summaries));
         }
 
         return Task.FromResult(items);
     }
 
-    // The summary of each documented name in the analysis, with inherited summaries.
-    private Dictionary<string, string> Summaries(SourceAnalysis analysis)
+    private CompletionItem[] CachedNames(
+        SourceAnalysis analysis,
+        bool macros,
+        out Dictionary<string, string> summaries)
+    {
+        StrongBox<(
+            bool SdkIndexed,
+            Dictionary<string, string> StaticValues,
+            HashSet<string> DynamicNames,
+            DocumentationTopic[] DynamicTopics,
+            StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?> MacroTemplate,
+            StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?> SymbolTemplate)> cached = CachedSummaries(analysis);
+
+        StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?> templateBox = macros
+            ? cached.Value.MacroTemplate
+            : cached.Value.SymbolTemplate;
+
+        Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>? built = Volatile.Read(ref templateBox.Value);
+        if (built is null)
+        {
+            Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]> created =
+                BuildNameTemplates(analysis, macros, cached.Value.StaticValues, cached.Value.DynamicNames);
+
+            built = Interlocked.CompareExchange(ref templateBox.Value, created, comparand: null) ?? created;
+        }
+
+        CompletionItem[] template = built.Item1;
+        (int Index, SymbolSite Site, string Also)[] dynamicSlots = built.Item2;
+        if (cached.Value.DynamicTopics.Length == 0)
+        {
+            summaries = cached.Value.StaticValues;
+            return template;
+        }
+
+        summaries = new Dictionary<string, string>(cached.Value.StaticValues, StringComparer.Ordinal);
+        DocumentationResolver resolver = _workspace.ResolverFor(analysis);
+        foreach (DocumentationTopic topic in cached.Value.DynamicTopics)
+        {
+            string summary = DocumentationMarkdown.Summary(resolver.Effective(topic), resolver);
+            if (summary.Length != 0) { summaries.TryAdd(topic.Name, summary); }
+        }
+
+        if (dynamicSlots.Length == 0)
+        {
+            return template;
+        }
+
+        CompletionItem[] patched = (CompletionItem[])template.Clone();
+        foreach ((int index, SymbolSite site, string also) in dynamicSlots)
+        {
+            patched[index] = CreateNameItem(site, also, summaries);
+        }
+
+        return patched;
+    }
+
+    // The summary and lazy completion templates of each documented name in the analysis.
+    private StrongBox<(
+        bool SdkIndexed,
+        Dictionary<string, string> StaticValues,
+        HashSet<string> DynamicNames,
+        DocumentationTopic[] DynamicTopics,
+        StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?> MacroTemplate,
+        StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?> SymbolTemplate)> CachedSummaries(SourceAnalysis analysis)
     {
         bool sdkIndexed = _workspace.IsSdkIndexed;
-        if (!_summaries.TryGetValue(analysis, out StrongBox<(bool SdkIndexed, Dictionary<string, string> StaticValues, DocumentationTopic[] DynamicTopics)>? cached)
-            || cached.Value.SdkIndexed != sdkIndexed)
+        bool found = _summaries.TryGetValue(
+            analysis,
+            out StrongBox<(
+                bool SdkIndexed,
+                Dictionary<string, string> StaticValues,
+                HashSet<string> DynamicNames,
+                DocumentationTopic[] DynamicTopics,
+                StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?> MacroTemplate,
+                StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?> SymbolTemplate)>? cached);
+
+        if (!found || cached is null || cached.Value.SdkIndexed != sdkIndexed)
         {
             HashSet<string> dynamicNames = [with(StringComparer.Ordinal)];
             foreach (DocumentationTopic topic in analysis.Documentation.Topics)
@@ -127,24 +203,18 @@ internal sealed class CompletionHandler
                 if (summary.Length != 0) { staticSummaries.TryAdd(topic.Name, summary); }
             }
 
-            cached = new((sdkIndexed, staticSummaries, [.. dynamicTopics]));
+            cached = new((
+                sdkIndexed,
+                staticSummaries,
+                dynamicNames,
+                [.. dynamicTopics],
+                new StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?>(),
+                new StrongBox<Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>?>()));
+
             _summaries.AddOrUpdate(analysis, cached);
         }
 
-        if (cached.Value.DynamicTopics.Length == 0)
-        {
-            return cached.Value.StaticValues;
-        }
-
-        Dictionary<string, string> summaries = new(cached.Value.StaticValues, StringComparer.Ordinal);
-        DocumentationResolver resolver = _workspace.ResolverFor(analysis);
-        foreach (DocumentationTopic topic in cached.Value.DynamicTopics)
-        {
-            string summary = DocumentationMarkdown.Summary(resolver.Effective(topic), resolver);
-            if (summary.Length != 0) { summaries.TryAdd(topic.Name, summary); }
-        }
-
-        return summaries;
+        return cached;
     }
 
     // Topics with Include:, Inherit:, or doc: links depend on external files or repository roots that can change without reassembly.
@@ -153,30 +223,46 @@ internal sealed class CompletionHandler
             || topic.Section("Inherit") is not null
             || topic.Summary.Contains("doc:", StringComparison.OrdinalIgnoreCase);
 
-    private static IEnumerable<CompletionItem> Names(SourceAnalysis analysis, bool macros, Dictionary<string, string> summaries)
+    private static Tuple<CompletionItem[], (int Index, SymbolSite Site, string Also)[]> BuildNameTemplates(
+        SourceAnalysis analysis,
+        bool macros,
+        Dictionary<string, string> staticSummaries,
+        HashSet<string> dynamicNames)
     {
+        List<CompletionItem> items = [];
+        List<(int Index, SymbolSite Site, string Also)> dynamicSlots = [];
         foreach (SymbolSite site in analysis.Definitions
             .Where(site => macros ? site.Kind == SymbolSiteKind.Macro : site.Kind != SymbolSiteKind.Macro)
             .DistinctBy(site => site.Name))
         {
             string also = AlsoNames(analysis, site.Name);
-            yield return new CompletionItem
+            if (dynamicNames.Contains(site.Name))
             {
-                Label = site.Name,
-                FilterText = also.Length > 0 ? $"{site.Name} {also}" : null,
-                Kind = site.Kind switch
-                {
-                    SymbolSiteKind.Macro => CompletionItemKind.Function,
-                    SymbolSiteKind.Constant => CompletionItemKind.Constant,
-                    _ => CompletionItemKind.Reference
-                },
-                Detail = Detail(site, also),
-                Documentation = summaries.TryGetValue(site.Name, out string? summary)
-                    ? new MarkupContent { Kind = MarkupKind.Markdown, Value = summary }
-                    : null
-            };
+                dynamicSlots.Add((items.Count, site, also));
+            }
+
+            items.Add(CreateNameItem(site, also, staticSummaries));
         }
+
+        return Tuple.Create<CompletionItem[], (int Index, SymbolSite Site, string Also)[]>([.. items], [.. dynamicSlots]);
     }
+
+    private static CompletionItem CreateNameItem(SymbolSite site, string also, Dictionary<string, string> summaries) =>
+        new()
+        {
+            Label = site.Name,
+            FilterText = also.Length > 0 ? $"{site.Name} {also}" : null,
+            Kind = site.Kind switch
+            {
+                SymbolSiteKind.Macro => CompletionItemKind.Function,
+                SymbolSiteKind.Constant => CompletionItemKind.Constant,
+                _ => CompletionItemKind.Reference
+            },
+            Detail = Detail(site, also),
+            Documentation = summaries.TryGetValue(site.Name, out string? summary)
+                ? new MarkupContent { Kind = MarkupKind.Markdown, Value = summary }
+                : null
+        };
 
     // The names the .using directives in effect make usable unqualified, listed after the other names.
     private static IEnumerable<CompletionItem> UsedNames(SourceAnalysis analysis, string path, int line, Dictionary<string, string> summaries)

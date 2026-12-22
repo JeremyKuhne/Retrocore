@@ -477,9 +477,9 @@ public class Ti99DebugTargetTests
 
     /// <summary>
     ///  A launch's <c>disks</c> put the disk controller card in the expansion box with its DSR ROM from MAME's
-    ///  <c>ti99_fdc</c> set, the chip with the <c>&gt;AA</c> header at <c>&gt;4000</c>; DSK1-DSK3 are devices that take
-    ///  sector dumps. The set may be in the console's folder; without it the SDK's build is the ROM, but half of it, none
-    ///  for a launch that asks for dumps, and disks with no controller are refused.
+    ///  <c>ti99_fdc</c> set, the chip with the <c>&gt;AA</c> header at <c>&gt;4000</c>; DSK1-DSK3 are devices that
+    ///  take sector dumps. The set may be in the console's folder; without it the SDK's build is the ROM, but half of
+    ///  it, none for a launch that asks for dumps, and disks with no controller are refused.
     /// </summary>
     [TestMethod]
     public void DisksBringTheDiskController()
@@ -526,7 +526,9 @@ public class Ti99DebugTargetTests
             contradiction.Should().Throw<ArgumentException>().WithMessage("disks go in*diskController*");
             File.Move(Path.Join(set, "fdc_dsr.u26"), Path.Join(folder, "ti99_4a", "fdc_dsr.u26"));
             File.Move(Path.Join(set, "fdc_dsr.u27"), Path.Join(folder, "ti99_4a", "fdc_dsr.u27"));
-            Ti99DebugTarget.LoadDiskDsr(folder, build: false)[0].Should().Be(0xAA, "the set may sit with the console's dumps");
+            Ti99DebugTarget.LoadDiskDsr(folder, build: false)[0]
+                .Should().Be(0xAA, "the set may sit with the console's dumps");
+
             File.Delete(Path.Join(folder, "ti99_4a", "fdc_dsr.u27"));
             Action missing = () => Ti99DebugTarget.Launch(new JsonObject
             {

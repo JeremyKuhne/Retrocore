@@ -187,14 +187,21 @@ public class MacintoshMachineTests
         for (int quarter = 0; quarter < 8; quarter++)
         {
             machine.RunTo((((ulong)seconds * 4) + (ulong)quarter) * MacintoshMachine.ClocksPerSecond / 4);
-            byte[] screen = machine.Bus.Ram.Slice(machine.Bus.Video.ScreenAddress, 21888).ToArray();
-            screens.Add(Convert.ToHexStringLower(SHA256.HashData(screen)));
+            screens.Add(ScreenHash(machine));
         }
 
         machine.Processor.IsHalted.Should().BeFalse();
         screens.Should().Contain(DiskWithoutMark);
         screens.Should().Contain(DiskWithMark);
     }
+
+    /// <summary>
+    ///  Gets the SHA-256 of the screen's 21,888 bytes.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The hash, in lower case.</returns>
+    internal static string ScreenHash(MacintoshMachine machine) => Convert.ToHexStringLower(
+        SHA256.HashData(machine.Bus.Ram.Slice(machine.Bus.Video.ScreenAddress, 21888)));
 
     // The instructions run in a frame from an address, after the first two lines there.
     private static int CountNops(MacintoshMachine machine, uint address)

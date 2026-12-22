@@ -33,7 +33,7 @@ public class MacintoshMachineInterfaceTests
         MacintoshMachine machine = Create();
         IMachine generic = machine;
         generic.Id.Should().Be("mac128k");
-        generic.Devices.Should().BeEmpty();
+        generic.Devices.Should().Equal(machine.Bus.Drives.Internal);
         machine.StepInstruction().Stop.Should().Be(StepStop.ResetCompleted);
         ((IMachineLifecycle)machine).AtResetEntry.Should().BeTrue();
         ((IMachineClock)machine).Ticks.Should().Be(machine.Clock);

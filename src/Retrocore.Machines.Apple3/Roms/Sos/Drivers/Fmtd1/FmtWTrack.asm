@@ -14,7 +14,7 @@
 ;; In: TRK = the track, NSYNC = the gap's self-sync nibbles, the head on the track, the sector image encoded
 ;; Out: carry = set if the disk is write-protected, the track won't verify, or NSYNC fell below the least there can be,
 ;;   NSYNC = the gap that fit
-;; Uses: A, X, Y, NSECT, RETRYCNT, TRKRETRY, FOUND
+;; Uses: A, X, Y, NSECT, RETRYCNT, TRKRETRY (1.30), FOUND
 WT16:
     .if VERSION >= 130
     lda a:DCB_TRKRETRY

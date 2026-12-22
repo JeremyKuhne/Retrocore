@@ -148,7 +148,8 @@ XNOTAVAIL = $24                         ;; the device is not available
 XBADOP = $26                            ;; the operation is invalid
 XIOERR = $27                            ;; an I/O error: the disk won't format
 XWPROT = $2B                            ;; the disk is write-protected
-;; The first of the driver's own errors: +3 too slow, +4 too fast. Before 1.30 it is the only one, for an unknown boot ROM.
+;; The first of the driver's own errors: +3 too slow, +4 too fast. Before 1.30 it is the only one, for an unknown boot
+;; ROM.
 XDEVSPEC = $30
 
 TRUE = $80                              ;; a true flag

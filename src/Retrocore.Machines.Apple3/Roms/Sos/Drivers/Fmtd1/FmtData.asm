@@ -65,7 +65,7 @@ NSYNC = $D4
 ;; <READ16>'s index.
 IDX = $D5
 
-;; The rewrites of the track left.
+;; The rewrites of the track left (1.30).
 TRKRETRY = $D6
 
 ; The drive's soft switches, indexed by the slot times 16.

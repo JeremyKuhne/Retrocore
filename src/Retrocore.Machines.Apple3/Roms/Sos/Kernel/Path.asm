@@ -14,7 +14,8 @@
 ;; it marks the volume, if it has open files, and starts the call again.
 ;;
 ;; It resets the call's state first: no error in SERR, no disk switch, no duplicate volume, not a CREATE, no
-;; parent directory, the backup bit to set in changed entries, and the bank bytes of its pointers cleared.
+;; parent directory, the backup bit to set in changed entries, and the bank bytes of its pointers cleared. The kernel
+;; of September 1981 does not extend directories, so it has no CREATE flag or parent directory to reset.
 ;; An error goes through SYSERR, which records it in SERR and returns from BFMGR.
 ;; In:    COMMAND = the call number (0-$11), PAR+1.. = the call's parameters
 ;; Out:   carry = set for an error, A = the error, SERR = the error
@@ -40,9 +41,11 @@ BFMGR:
     sta SERR
     sta DSWGLOB
     sta DUPLFLAG
+    .if VERSION >= 110
     sta CFLAG
     sta BLOKSAVE
     sta BLOKSAVE+1
+    .endif
 CLRSIS:
     sta SISTEMPS,y                  ; clear the pointers' bank bytes; the carry is untouched
     dey
@@ -78,7 +81,11 @@ DVERIFY:
     jsr USRREQ                      ; ask for the volume; carry set if the user declines
     bcc DVERIFY
     lda #VNFERR
+    .if VERSION >= 110
     bne ERRORSYS
+    .else
+    jmp ERRORSYS
+    .endif
 CLRDSWT:
     ldy #VCBSTAT
     lda (VCBPTR),y
@@ -552,9 +559,11 @@ GTBUFFRS:
     lda SISDATP
     sta SSTIDXH
     ldy #FCBDEVN
+    .if VERSION >= 110
     lda (FCBPTR),y
     sta D_DEV
     sta DEVNUM
+    .endif
     lda #0
 FNDFVOL:
     tax
@@ -643,7 +652,8 @@ GETDNUM:
 ;; If the device's volume is known and has open files, it checks the disk is still the same one. If another SOS
 ;; disk has been put in, it logs that volume into a free VCB entry and swaps the old one out (<SNSWIT1>). If the
 ;; volume has no open files, or the device has no volume yet, it reads the device's root directory again into
-;; the device's own VCB entry, a free one, or one with no open files, and logs in what it finds (<FREEVCB>).
+;; the device's own VCB entry, a free one, or one with no open files, and logs in what it finds (<FREEVCB>). The
+;; kernel of September 1981 does not look for an entry with no open files: when none is free, it gives VNFERR.
 ;; In:    DVNAMP = the device name
 ;; Out:
 ;;   carry   = set for an error
@@ -658,13 +668,17 @@ SRCHDEV:
     bcs VOLERR1
     bpl ERRNOTBLK
     lda #0
+    .if VERSION >= 110
     sta NFOPEN
+    .endif
 VOLOOK:
     tax
+    .if VERSION >= 110
     lda VCB+VCBSTAT,x
     bne VLOOK00
     stx NFOPEN                      ; remember an entry with no open files
 VLOOK00:
+    .endif
     lda VCB+VCBSWAP,x
     bne VNOTEQ                      ; a swapped-out volume is not the one in the drive
     lda VCB+VCBDEV,x
@@ -695,12 +709,14 @@ VLOOK0:
     pla
     ldx VCBPTR
     rts
+    .if VERSION >= 110
 
 ;; SRCHDEV's choice of a VCB entry with no open files, to use when no entry is free.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SRCHDEV sets it.
 NFOPEN:
     .res 1, $A0
+    .endif
 VNOSWIT:
     clc
     pla
@@ -731,10 +747,12 @@ VLOOK2:
     clc
     adc #VCBSIZE
     bcc VOLOOK
+    .if VERSION >= 110
     ldx VCBPTR+1
     bne VLOOK3                      ; an entry was chosen
     ldx NFOPEN
     jsr SVCBADR
+    .endif
 VLOOK3:
     lda VCBPTR+1
     beq NOVOLM

@@ -492,10 +492,12 @@ RDGBUF:
     lda #RDCMD
 SVGCMD:
     sta DHPCMD
+    .if VERSION >= 110
     lda BLOKNML
     sta TTLINK
     lda BLOKNMH
     sta TTLINK+1
+    .endif
     lda #GBUF/256
     ldx #0                          ; GBUF is not in a bank
 
@@ -511,6 +513,7 @@ DOIDX:
     lda #0
     sta DBUFPL
     jmp FILEIO2
+    .if VERSION >= 110
 
 ;; The block the general buffer last read or wrote, for extending a directory.
 ;;
@@ -521,6 +524,7 @@ TTLINK:
     .byte $A0, $85
     .else
     .byte $A0, $C2
+    .endif
     .endif
 
 ;; Writes the index buffer, TINDX, to the index block IDXADRL/IDXADRH.

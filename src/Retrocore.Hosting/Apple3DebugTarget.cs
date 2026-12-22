@@ -591,7 +591,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <remarks>
     ///  <para>
     ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS's kernel,
-    ///   <c>Sos/SosKernel.asm</c>, 1.3 or 1.1, applies wherever memory holds its bytes: the loader and INIT while they
+    ///   <c>Sos/SosKernel.asm</c>, 1.3 or one of the two of 1.1, applies wherever memory holds its bytes: the loader and INIT while they
     ///   run, and the rest of the kernel in the system bank once the loader has moved it there. Business BASIC's
     ///   interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23, 1.1 or 1.3, applies where SOS loaded it, at
     ///   <c>$5200</c>, <c>$5500</c> or <c>$5000</c> in the bank the window shows while it runs.
@@ -620,9 +620,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         string kernel = Path.Join(roms, "Sos", "SosKernel.asm");
         if (File.Exists(kernel))
         {
-            AssemblyResult sos = Apple3SdkModules.AssembleSosKernel(kernel);
-            AddSosKernels(debug, sos, Apple3SdkModules.AssembleSosKernel11(kernel));
-            _sosDrivers = new SosDriverModules(this, sos, Path.Join(roms, "Sos", "Drivers"));
+            _sosDrivers = new SosDriverModules(this, AddSosKernels(debug, kernel), Path.Join(roms, "Sos", "Drivers"));
         }
 
         // Business BASIC runs where SOS loaded it, in the bank the window shows while it runs. 1.23 is first, so a

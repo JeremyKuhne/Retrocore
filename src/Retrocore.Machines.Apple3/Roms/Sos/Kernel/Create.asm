@@ -19,6 +19,9 @@
 ;;
 ;; The new entry allows every access. It is written with the creation date, the parent's file count goes up by
 ;; one, and the volume's bitmap is written back.
+;;
+;; The kernel of September 1981 does not extend a directory. It takes D_ENTNUM for the sign of a free entry, which
+;; <LOOKFILE> sets but never clears, so in a full directory an entry number left from an earlier call passes the test.
 ;; In:
 ;;   PATHNML = the parsed pathname (from <SETPATH>)
 ;;   C_XLIST = the option list, C_XLEN = its length
@@ -29,7 +32,9 @@
 ;; Uses:  X, Y, DFIL, H_FCNT, GBUF, DATBLKL, DATBLKH, INDXBLK, LEVELS, REQL, REQH, TLINK, FLINK
 ;; See:   <LOOKFILE>, <SAPINDX>, <DREVISE>
 CREATE:
+    .if VERSION >= 110
     inc CFLAG                       ; lets LOOKFILE extend a full directory
+    .endif
     jsr LOOKFILE
     bcs TSTFNF
     lda #DUPERR
@@ -39,7 +44,11 @@ CRERR1:
 TSTFNF:
     cmp #FNFERR
     bne CRERR1
+    .if VERSION >= 110
     lda NOFREE
+    .else
+    lda D_ENTNUM                    ; LOOKFILE sets it for a free entry, but does not clear it for none
+    .endif
     bne CREAT1                      ; a free entry was found
     lda #DIRFULL
     sec
@@ -413,8 +422,12 @@ CRETIME:
     sta DFIL+D_CREDT,x
     dex
     bpl CRETIME
+    .if VERSION >= 110
     lda #$76
     sta GBUF+HPENAB+4               ; the password-enable byte SOS gives a new directory
+    .else
+    jsr SETPASS                     ; the password-enable byte and the password
+    .endif
     dec REQL
     beq DIRCREND
     jsr DIRWRT
@@ -467,9 +480,42 @@ DIRWRT1:
     lda TLINK+1
     sta BLOKNMH
     jmp WRTGBUF
+    .if VERSION < 110
+
+;; Fills in a new directory header's password and password-enable byte.
+;;
+;; The password is seven bytes of page 2, from $237, whatever they hold. The enable byte is one of the eight in
+;; <RNDTAB>; the zero loaded here always picks the first, $76.
+;; In:    GBUF = the directory's first block
+;; Out:   GBUF+HPENAB+4 = $76, GBUF+HPASS+4 = the seven bytes
+;; Uses:  A, X, Y
+;; See:   <CREATE>
+SETPASS:
+    ldy #6
+SETPASS1:
+    lda $237,y
+    sta GBUF+HPASS+4,y
+    dey
+    bpl SETPASS1
+    lda #0
+    lsr a
+    lsr a
+    and #7
+    tay
+    lda RNDTAB,y
+    sta GBUF+HPENAB+4
+    .endif
 ERRGBUF:
 DERROR:
     rts
+    .if VERSION < 110
+
+;; Eight password-enable bytes for <SETPASS> to choose from, each with five bits set.
+;;
+;; <LOOKFILE> refuses a directory whose byte has any other number of bits set.
+RNDTAB:
+    .byte $76, $B9, $8F, $AE, $3D, $D5, $97, $E3
+    .endif
 
 ;; The SOS stamp: the two bytes that start the first block of every SOS directory, its backward link of 0.
 ;; See: <TSTSOS>
@@ -486,7 +532,9 @@ SOSTMPH:
 ;; See: <CREATE>
 SOSVER:
     .byte 0, 0, 0, $27, 13
-RNDTAB:                             ; another name for ENTCALC's address, which nothing uses
+    .if VERSION >= 110
+RNDTAB:                             ; ENTCALC's address; the table it once named is gone, and nothing uses it
+    .endif
 
 ;; Points DRBUFPL/DRBUFPH at the directory entry D_ENTNUM in GBUF.
 ;;
@@ -521,6 +569,9 @@ DERROR2:
 ;; The entry is marked as needing a backup when BKBITFLG says so. The entry's block (D_ENTBLK) is read into GBUF,
 ;; the entry copied over entry D_ENTNUM and the block written; then the header block (D_HEAD) gets H_FCNT and
 ;; H_ATTR, read first when it is another block.
+;;
+;; The kernel of September 1981 then goes up the tree: in each parent directory it dates the subdirectory's entry, up to
+;; the volume directory.
 ;; In:
 ;;   DFIL     = the entry
 ;;   D_DEV    = the device
@@ -596,6 +647,52 @@ UPHED1:
     lda H_ATTR
     sta GBUF+HATTR+4
     jsr WRTGBUF
+    .if VERSION < 110
+    bcs DERROR1
+PARENT:                             ; date the directory's entry in its parent, and so on up to the volume directory
+    lda GBUF+HNLEN+4
+    and #$F0
+    eor #$F0
+    beq TSTSOS1                     ; that was the volume directory
+    lda GBUF+HRBLK+4
+    sta BLOKNML
+    lda GBUF+HRBLK+5
+    sta BLOKNMH
+    lda GBUF+HRENT+4
+    sta D_ENTNUM
+    lda GBUF+HRELN+4
+    sta H_ENTLN
+    jsr RDGBUF
+    bcs DERROR1
+    jsr ENTCALC
+    lda DATELO
+    beq PARENT2                     ; no clock: keep the old date
+    ldx #3
+    ldy #D_MODDT+3
+PARENT1:
+    lda DATELO,x
+    sta (DRBUFPL),y
+    dey
+    dex
+    bpl PARENT1
+PARENT2:
+    jsr WRTGBUF
+    bcs DERROR1
+    ldy #D_DHDR
+    lda (DRBUFPL),y                 ; the block that holds the parent's header
+    iny
+    cmp BLOKNML
+    sta BLOKNML
+    bne PARENT3
+    lda (DRBUFPL),y
+    cmp BLOKNMH
+    beq PARENT                      ; it is the block just written
+PARENT3:
+    lda (DRBUFPL),y
+    sta BLOKNMH
+    jsr RDGBUF
+    bcc PARENT
+    .endif
 DERROR1:
     rts
 NOTDIR:
@@ -623,6 +720,7 @@ TSTSOS:
     and #$E0
     cmp #HEDTYP*16
     bne TSTERR
+TSTSOS1:
     clc
     rts
     .include "FndFil.asm"

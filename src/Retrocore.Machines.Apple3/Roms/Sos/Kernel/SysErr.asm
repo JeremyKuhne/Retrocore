@@ -43,14 +43,20 @@ MSGLEN = * - MSG
 ;; 0 returns with carry clear. X and Y are not changed.
 ;; In: A = the error code
 ;; Out: SERR = the error code, A = the same, carry = set unless it is 0
-;; Uses: SDEATH_REGS+PCL_SAVE, SDEATH_REGS+PCH_SAVE
+;; Uses: SDEATH_REGS+PCL_SAVE, SDEATH_REGS+PCH_SAVE (zero page $07 and $08 in the kernel of September 1981)
 ;; See: <SYSDEATH>
 SYSERR:
     sta SERR
     pla
+    .if VERSION >= 110
     sta SDEATH_REGS+PCL_SAVE
     pla
     sta SDEATH_REGS+PCH_SAVE
+    .else
+    sta PCL_SAVE                    ; without SDEATH_REGS: zero page, not the saved registers
+    pla
+    sta PCH_SAVE
+    .endif
     sec
     lda SERR
     bne SERR_EXIT
@@ -161,6 +167,9 @@ PRNT100:
 PRNT110:
     sta MSGBASE-1,x
     rts
+    .if VERSION < 110
+    .res 1, $00                     ; spare
+    .endif
 ZZEND:
 ZZLEN = ZZEND-ZZORG
     .assert ZZLEN == LENSERR, "SOSORG gives the module another length"

@@ -18,8 +18,10 @@
 SECTORIO:
     lda #R_RECAL
     sta RECALCNT
+    .if VERSION >= 110
     nop                                 ; a spare byte
     sta E1908                           ; nonzero: the mouse driver must not interrupt now
+    .endif
     ldy D_UNITNUM
     lda TRACK
     cmp DRVTRACK,y
@@ -119,17 +121,27 @@ NOTSAME:
 SIOERR:
     lda #XIOERROR
     sec
+    .if VERSION >= 110
     bcs SIORET
+    .else
+    rts
+    .endif
 SIOWPROT:
     lda #XNOWRITE
     sec
+    .if VERSION >= 110
     bcs SIORET
+    .else
+    rts
+    .endif
 SIOGOOD:
     lda #0
     clc
+    .if VERSION >= 110
 SIORET:
     ldx #0
     stx E1908                           ; the mouse driver may interrupt again
+    .endif
     rts
 
 ;; Reads address fields until it finds the sector in <SECTOR> on the track in <TRACK>.

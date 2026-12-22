@@ -60,7 +60,11 @@ INT_INIT:
     sta E_DDRA
     lda #$00
     sta E_ACR
+    .if VERSION >= 110
     lda #$63
+    .else
+    lda #$62                        ; the clock interrupts on its falling edge, not its rising one
+    .endif
     sta E_PCR
     lda #$7F
     sta E_IFR
@@ -166,6 +170,7 @@ CLK020:
     sta PCLOCK,y
     bne CLK020
 CLK030:
+    .if VERSION >= 110
     lda E_REG
     pha
     ora #$80                        ; 1 MHz for the clock chip
@@ -181,6 +186,7 @@ CLK030:
     sty Z_REG
     pla
     sta E_REG
+    .endif
     rts
 
 ;; Marks every character file control block free.
@@ -206,8 +212,10 @@ DNUM = D_TPARMX+$01                 ;; the device number
 DNUM_TEMP:
     .if VERSION >= 130
     .res 1, $C3
-    .else
+    .elseif VERSION >= 110
     .res 1, $85
+    .else
+    .res 1, $95
     .endif
 
 ;; Initializes every device in the system device table, the last first, with the D_INIT request (8).

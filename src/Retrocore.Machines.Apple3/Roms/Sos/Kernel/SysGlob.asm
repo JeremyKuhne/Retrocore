@@ -83,8 +83,13 @@ SERR:
 ;; See: <SCMGR>
 DBUGBRK:
     nop
+    .if VERSION >= 110
     pla
     pla
+    .else
+    nop
+    nop
+    .endif
     rts
 
 ;; Called by the NMI handler for a keyboard NMI: jumps to <USERNMI>.
@@ -111,8 +116,10 @@ NMIEXIT:
 SOSVER:
     .if VERSION >= 130
     .byte "SOS 1.3   01-NOV-82"
-    .else
+    .elseif VERSION >= 110
     .byte "SOS 1.1    1-FEB-82"
+    .else
+    .byte "SOS 1.1   04-SEP-81"
     .endif
 SOSVERL = * - SOSVER                ;; the version's length
     .if VERSION >= 130

@@ -8,7 +8,7 @@
 ;;   (CPMVR1), and clears BASIC's flags;
 ;; - takes the top of memory from the BDOS address at $0006 and reads the command line in DefaultDma,
 ;;   MBASIC [file] [/F:files] [/M:memory] [/S:record size], where a number may be decimal or &H or &O
-;;   (CNSGET). The file name gets a quote before it, for RUN, and TEMP8 points at it. /F: sets MAXFIL (3 by
+;;   (<ReadSwitchNumber>). The file name gets a quote before it, for RUN, and TEMP8 points at it. /F: sets MAXFIL (3 by
 ;;   default, at most 15), /M: the highest address BASIC may use, /S: the largest random record (128 by default);
 ;; - lays out the file data blocks from FILDB0 up: file 0's, of FileData::RECORD_LENGTH bytes, then MAXFIL blocks of
 ;;   FileData::FIELD bytes and a FIELD buffer of the record size each, filling FILPTR. The program's text starts after
@@ -195,7 +195,7 @@ FNDSLH:
     LD [HL],$00                     ; end the name at the slash
     CALL CHRGTR
 SCANS1:
-    CALL MAKUPL                     ; the switch in capitals
+    CALL ReadUppercase              ; the switch in capitals
     CP 'S'
     JP Z,WASS
     CP 'M'
@@ -207,7 +207,7 @@ WASMF:
     CALL CHRGTR
     CALL SYNCHR
     .byte ':'
-    CALL CNSGET                     ; DE = the number
+    CALL ReadSwitchNumber           ; DE = the number
     POP AF
     JP Z,WASM
     LD A,D                          ; /F:
@@ -233,7 +233,7 @@ WASS:
     CALL CHRGTR
     CALL SYNCHR
     .byte ':'
-    CALL CNSGET                     ; DE = the record size
+    CALL ReadSwitchNumber           ; DE = the record size
     EX DE,HL
     LD [LongestRecord],HL                  ; the largest record
     EX DE,HL

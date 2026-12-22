@@ -3,14 +3,16 @@
 `src/Retrocore.Machines.Kaypro/Roms/Mbasic/`: Microsoft's BASIC-80 5.21 for CP/M, `MBASIC.COM`, in 19 modules and
 `Equates.asm`, assembling byte for byte to the program (`KayproTests.MbasicSourceMatchesMbasicCom`). The modules' labels
 are **named but not yet converted** to the maintained style, except the equates, the dispatch tables, the
-interpreter's variables, the interpreter, the statements, and PRINT, LINE INPUT, INPUT and READ: each other label is
-Microsoft's own name where one is known, not a current name with the old one in `Also:`
+interpreter's variables, the interpreter, the statements, PRINT, LINE INPUT, INPUT and READ, and the evaluator: each
+other label is Microsoft's own name where one is known, not a current name with the old one in `Also:`
 ([ConvertingSources.md](../ConvertingSources.md)).
-`Equates.asm`, `Tables.asm`, `Storage.asm`, `Interpreter.asm`, `Statements.asm` and `PrintInput.asm` are converted; see
+`Equates.asm`, `Tables.asm`, `Storage.asm`, `Interpreter.asm`, `Statements.asm`, `PrintInput.asm` and
+`Evaluator.asm` are converted; see
 [Equates converted](#equates-converted-2026-12-09),
 [Tables and variables converted](#tables-and-variables-converted-2026-12-09),
-[Interpreter and statements converted](#interpreter-and-statements-converted-2026-12-10) and
-[PRINT, LINE INPUT, INPUT and READ converted](#print-line-input-input-and-read-converted-2026-12-10). This log records where each name came from, so that the
+[Interpreter and statements converted](#interpreter-and-statements-converted-2026-12-10),
+[PRINT, LINE INPUT, INPUT and READ converted](#print-line-input-input-and-read-converted-2026-12-10) and
+[The evaluator converted](#the-evaluator-converted-2026-12-22). This log records where each name came from, so that the
 conversion can cite the right document for each `Also:`, and knows which names are the SDK's and which Microsoft names
 are in doubt.
 
@@ -157,8 +159,8 @@ conversion should confirm each before citing it.
 - `RUNFLG` or `LSTFRE` for `$079E`.
 - The file data block's offsets under Microsoft's names (`F_BREM`, `FD_SIZ`, `FD_OPS` and the rest).
 - The conversion itself: current names, with the names here in `Also:` citing GW, L2 or Memory. The equates, the
-  dispatch tables, the interpreter's variables, the interpreter, the statements, and PRINT, LINE INPUT, INPUT and
-  READ are converted (below); the other modules are not.
+  dispatch tables, the interpreter's variables, the interpreter, the statements, PRINT, LINE INPUT, INPUT and READ,
+  and the evaluator are converted (below); the other modules are not.
 
 ## Open questions settled (2026-12-09)
 
@@ -347,3 +349,34 @@ resolve through `Also:`. `ST_LINE` has no document behind that spelling, so `Tab
   GW-BASIC does not define that spelling. A name both sources define cites GW-BASIC.
 - MB14. `ST_LINE` is not cited: GW-BASIC names that routine `LINE`. `TABER_1` through `TABER_4` are numbered
   labels inside `TABER` (MN3), so they have no `Also:`.
+
+## The evaluator converted (2026-12-22)
+
+`Evaluator.asm` is in the maintained style. The bytes are unchanged
+(`KayproTests.MbasicSourceMatchesMbasicCom`). The modules that are not converted still use Microsoft's names in their
+own labels, and call this module's routines by the new ones.
+
+- MB15. The 6502 names are used where the job is the same: `EvaluateExpression` with its `NextOperand` (LPOPER),
+  `EvaluateOperand`, `EvaluateTokenOperand`, `EvaluateParenthesized`, `ApplyMinus`, `CallFunction`,
+  `RejectDirectMode`, `ReadFunctionName`, `ApplyRelation`, `SkipAndEvaluateByte`, `EvaluateByte` and `ConvertToByte`.
+  6502 BASIC's `DOCMP` is a label inside `ApplyRelation`, whose earlier part compares the operands; here the compare
+  is APPLOP's and STRCMP's, and `ApplyRelation` is only `DOCMP`. `FNDOER` is `CallUserFunction` and the USR routine's
+  call is `CallUserRoutine`: the two are easily confused, and the 6502 BASIC's `Fn` sits in a scope of functions that
+  MBASIC does not have.
+- MB16. `GETINT`, `GETIN2` and `INTFR2`, and `GTBYTC`, `GETBYT` and `CONINT`, were each one routine with two entries.
+  They are three routines each that fall into the next, as in the 6502 BASIC, because the other modules call all of
+  them but `INTFR2`, which `CONINT` alone calls.
+- MB17. A function or statement handler cites GW-BASIC's name for it (`FNINP`, `FNOUT`, `FNWAIT`, `DEF`, `POS`, `LPOS`,
+  and GIO86's `WIDTHS`, which sets more devices' widths than this one), and Level II's spelling where Level2.asm
+  defines it (`FN_INP`, `ST_OUT`, `FN_POS`). `ST_DEF`, `ST_WAIT`, `ST_WIDTH` and `FN_LPOS` are in no document, so they
+  have no `Also:`. GW-BASIC's `ISMID$` is not a legal `Also:` name, and `ISMID` cites Level II. `CLMCAL`, `INPORT`,
+  `OUTPRT` and `WAITPT` were this source's names, so they are dropped: `FindLastZone`, and a `Port` in each routine
+  whose instruction is patched.
+- MB18. Comments that were false for the code were corrected. FRMEVL's and FRMCHK's text pointers were the wrong way
+  round: `EvaluateExpression` takes HL at the expression, and its `AfterCharacter` at the character before it. NOT binds
+  just below the relations, not above them, and a parameter block of exactly 100 bytes is already an error.
+- MB19. The comments of every converted module, and of `Mbasic.asm`, now name definitions by their current names. They
+  had kept Microsoft's (`NEWSTT`, `KBUF`), which a reader of the converted code no longer meets, and the tables still
+  listed the statements' handlers by the old names. `ConvertedSourcesUseCurrentNames` now checks the code of MBASIC's
+  converted modules. A quoted title of a part of GW-BASIC's source, and the names the debugger looks up, stay as they
+  are.

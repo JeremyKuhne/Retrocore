@@ -44,7 +44,7 @@ FN_LOC_1:
     LD A,[HL]                       ; A = the high byte
     DEC HL
     LD L,[HL]                       ; L = the low byte
-    JP GIVINT                       ; return A:L as an integer
+    JP ReturnByte::ReturnWord       ; return A:L as an integer
 
 ;; Returns LOF(n): the number of 128-byte records in file n's current extent, from its FCB's record count.
 ;; In:    FACLO = the file number in the FAC
@@ -56,7 +56,7 @@ FN_LOF:
     LD HL,FileData::RECORD_COUNT
     ADD HL,BC
     LD A,[HL]
-    JP SNGFLT                       ; return A as an integer
+    JP ReturnByte                   ; return A as an integer
 
 ;; Writes the character OUTDO is printing to the current file instead of the screen.
 ;;
@@ -410,10 +410,10 @@ INDSKC:
 ;; In:    HL = the text, at the file name's expression
 ;; Out:   HL = the text after it, FILNAM = the drive, name and extension, extent (FILNAM+12) 0,
 ;;          A = the string's length, carry = set if the name has a period
-;; Errors: <BadFileNameError> for an empty string, a bad drive letter, a period with no name before it, or a period in the
-;;          extension
+;; Errors: <BadFileNameError> for an empty string, a bad drive letter, a period with no name before it, or a period in
+;;   the extension
 NAMFIL:
-    CALL FRMEVL                     ; evaluate the string
+    CALL EvaluateExpression         ; evaluate the string
     PUSH HL
     CALL FRESTR                     ; HL = its descriptor
     LD A,[HL]                       ; A = its length
@@ -567,7 +567,7 @@ ST_NAME_1:
 ST_OPEN:
     LD BC,FINPRT                    ; return through it, clearing PTRFIL
     PUSH BC
-    CALL FRMEVL                     ; evaluate the mode
+    CALL EvaluateExpression         ; evaluate the mode
     PUSH HL
     CALL FRESTR
     LD A,[HL]
@@ -595,7 +595,7 @@ ST_OPEN_1:
     PUSH DE                         ; D = the mode
     CP '#'
     CALL Z,CHRGTR                   ; skip an optional #
-    CALL GETBYT                     ; E = the file number
+    CALL EvaluateByte               ; E = the file number
     CALL SYNCHR
     .byte ','
     LD A,E

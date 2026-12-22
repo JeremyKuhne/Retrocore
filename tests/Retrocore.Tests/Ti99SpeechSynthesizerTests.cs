@@ -60,6 +60,8 @@ public class Ti99SpeechSynthesizerTests
             0x10FF);        // JMP  $
 
         byte[] vocabulary = new byte[2 * Ti99SpeechSynthesizer.RomSize];
+
+        // Read Byte gives a ROM's byte reversed.
         vocabulary[0] = 0x55;
         Ti99MemoryExpansion memory = new();
         machine.Attach(new Ti99ExpansionBox(memory));

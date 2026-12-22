@@ -23,10 +23,11 @@ namespace Retrocore.Machines.Ti99;
 ///  </para>
 ///  <para>
 ///   A program that is busy does not scan the keyboard, as TI BASIC doesn't while it takes in a line, so a key goes
-///   down, and is let go, only once the program has read a line other than column 0 since the last change
-///   (<see cref="Ti99Keyboard.LinesRead"/>). Column 0, with FCTN, SHIFT, ENTER and the space bar, says nothing: the
-///   console's interrupt routine reads it for the QUIT key and a busy TI BASIC for the CLEAR key, while the console's
-///   scan starts at column 5. A program that reads column 0 alone gets no typed keys.
+///   down, and is let go, only once the program has read one of the columns 1 to 5 since the last change
+///   (<see cref="Ti99Keyboard.LinesRead"/>). Column 0, with FCTN, CTRL, SHIFT, ENTER, the space bar and =, says
+///   nothing: the console ROM looks at it for FCTN on each interrupt, for the QUIT key, and while TI BASIC is busy, for
+///   the CLEAR key, and reads the key's own column only with FCTN down. Its scan starts at column 5. A program that
+///   reads column 0 alone gets no typed keys.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Typing
@@ -37,8 +38,8 @@ public sealed class Ti99Typing
     /// </summary>
     public const int HoldClocks = 250_000;
 
-    // The lines whose reading is a scan: all but column 0.
-    private const int ScanLines = ~1;
+    // The lines whose reading is a scan: the key columns but column 0.
+    private const int ScanLines = ((1 << Ti99Keyboard.KeyColumns) - 1) & ~1;
 
     private static readonly Ti99Key[] s_letters =
     [

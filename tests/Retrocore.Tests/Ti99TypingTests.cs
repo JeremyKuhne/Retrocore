@@ -77,8 +77,12 @@ public class Ti99TypingTests
         keyboard.IsDown(Ti99Key.Shift).Should().BeFalse();
         typing.Pending.Should().Be(1);
 
-        // Reading column 0, as TI BASIC does for the CLEAR key, isn't a scan.
+        // Reading column 0, as TI BASIC does for the CLEAR key, isn't a scan, nor is reading the timer.
         ReadColumn(keyboard, psi, 0);
+        SelectLine(psi, 5);
+        psi.WriteBit(0, value: true);
+        keyboard.InputRead(psi, Ti99Keyboard.FirstRowInterrupt);
+        psi.WriteBit(0, value: false);
         typing.Advance(2 * Ti99Typing.HoldClocks);
         keyboard.IsDown(Ti99Key.I).Should().BeFalse();
         ReadColumn(keyboard, psi, 5);
@@ -167,11 +171,18 @@ public class Ti99TypingTests
     /// </summary>
     private static void ReadColumn(Ti99Keyboard keyboard, Tms9901 psi, int column)
     {
+        SelectLine(psi, column);
+        keyboard.InputRead(psi, Ti99Keyboard.FirstRowInterrupt);
+    }
+
+    /// <summary>
+    ///  Puts a column on the 9901's P2-P4.
+    /// </summary>
+    private static void SelectLine(Tms9901 psi, int column)
+    {
         for (int bit = 0; bit < 3; bit++)
         {
             psi.WriteBit(18 + bit, (column & (1 << bit)) != 0);
         }
-
-        keyboard.InputRead(psi, Ti99Keyboard.FirstRowInterrupt);
     }
 }

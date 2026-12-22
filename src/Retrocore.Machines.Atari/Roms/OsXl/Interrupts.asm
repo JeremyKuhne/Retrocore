@@ -2,14 +2,14 @@
 ;;
 ;; The identity bytes the start of the ROM carries; INTINV's interrupt set-up; the NMI handler, which tells a display
 ;; list interrupt from the vertical blank; the IRQ handler, which finds the interrupt's cause among the devices on the
-;; parallel bus, POKEY's IRQST bits, the PIA's two interrupt lines and BRK, and jumps through its page-two vector; the
-;; vertical blank (SYSVBV), with its exit (XITVBV); and SETVBV, which sets a timer or a vertical blank vector safely.
+;; parallel bus (not on the 1200XL), POKEY's IRQST bits, the PIA's two interrupt lines and BRK, and jumps through its
+;; page-two vector; the vertical blank (SYSVBV), with its exit (XITVBV); and SETVBV, which sets a timer or a vertical
+;; blank vector safely.
 ;;
 ;; The IRQ handler and SETVBV are the 400's and 800's rev. B's but for the parallel bus and CTRL+F1. The rest changed
-;; with the machine: SYSTEM RESET is the 6502's own reset
-;; now, not an NMI; joystick ports 3 and 4 are gone, so the vertical blank copies ports 1 and 2 to both pairs of
-;; shadows; and the vertical blank watches the cartridge slot, does the editor's fine scrolling and takes the
-;; auto-repeat's rate from KEYREP.
+;; with the machine: SYSTEM RESET is the 6502's own reset now, not an NMI; joystick ports 3 and 4 are gone, so the
+;; vertical blank copies ports 1 and 2 to both pairs of shadows; and the vertical blank watches the cartridge slot, does
+;; the editor's fine scrolling and takes the auto-repeat's rate from KEYREP.
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Constants for the interrupt handlers
@@ -142,15 +142,15 @@ IRQ_ENTRY:
 
 ;; The OS's IRQ handler, VIMIRQ's default: finds one pending interrupt, clears it, and jumps through its vector.
 ;;
-;; Serial input ready comes first, as the most urgent. Then a device on the parallel bus that PDIMSK allows, to VPIRQ,
-;; which is entered with X pushed after A, so its handler pulls both. Then the other POKEY interrupts in
-;; <IRQ_SOURCE_BITS> from serial output needed down to BREAK, where serial output finished counts only while POKMSK
-;; enables it; a POKEY interrupt is cleared by writing IRQEN with its bit clear, then POKMSK again. Then the PIA's CA1
-;; (the serial bus's proceed line, to VPRCED) and CB1 (its interrupt line, to VINTER), each cleared by reading its port.
-;; Last, a BRK goes to VBREAK. Each other vector is entered with the interrupted A on the stack, so its handler ends
-;; PLA, RTI; with nothing found, the handler returns at once. One interrupt is handled each time, so several pending
-;; ones each raise the IRQ again.
-;; Calls: VSERIN, VPIRQ, VSEROR, VSEROC, VTIMR1, VTIMR2, VTIMR4, VKEYBD, BRKKY, VPRCED, VINTER, VBREAK
+;; Serial input ready comes first, as the most urgent. Then, except on the 1200XL, a device on the parallel bus that
+;; PDIMSK allows, to VPIRQ, which is entered with X pushed after A, so its handler pulls both. Then the other POKEY
+;; interrupts in <IRQ_SOURCE_BITS> from serial output needed down to BREAK, where serial output finished counts only
+;; while POKMSK enables it; a POKEY interrupt is cleared by writing IRQEN with its bit clear, then POKMSK again. Then
+;; the PIA's CA1 (the serial bus's proceed line, to VPRCED) and CB1 (its interrupt line, to VINTER), each cleared by
+;; reading its port. Last, a BRK goes to VBREAK. Each other vector is entered with the interrupted A on the stack, so
+;; its handler ends PLA, RTI; with nothing found, the handler returns at once. One interrupt is handled each time, so
+;; several pending ones each raise the IRQ again. Calls: VSERIN, VPIRQ, VSEROR, VSEROC, VTIMR1, VTIMR2, VTIMR4, VKEYBD,
+;; BRKKY, VPRCED, VINTER, VBREAK
 ;; See: <IRQ_ENTRY>, <IRQ_SOURCE_BITS>, <IRQ_SOURCE_VECTORS>
 IRQ_HANDLER:
     pha

@@ -29,7 +29,7 @@ SELF_TEST_TEXT_POSITIONS:
     .byte $B7                       ; the space bar
     .byte $92                       ; the left SHIFT
     .byte $AB                       ; the right SHIFT
-    .byte $4C                       ; BACK S
+    .byte $4C                       ; BACK S, or revision 3's B that nothing draws
     .byte $22                       ; the keyboard
     .byte $72                       ; CTRL
     .byte $04                       ; VOICE #

@@ -404,7 +404,7 @@ DISPLAY_PUT_CHARACTER:
 
 ;; Shows the character in ATACHR at the cursor and moves the cursor on, or starts a new line for EOL.
 ;;
-;; <EDITOR_PUT_CHARACTER> joins here for a character it doesn't obey.
+;; <EDITOR_PUT_CHARACTER> joins here for a character it doesn't obey, or on the 1200XL at <DISPLAY_PUT_CHARACTER>.
 ;; In: ATACHR = the character
 ;; Out: Y = the status, A = ATACHR, DSTAT = SUCCES
 ;; Uses: X, CHAR, COLCRS, ROWCRS, LOGCOL, OLDROW, OLDCOL
@@ -493,7 +493,7 @@ DISPLAY_RETURN:
     jmp DISPLAY_RETURN_STATUS
 
 ;; What the machine does with nothing to run, where PUPDIV and DOSVEC lead: the self-test, or the 1200XL's logo.
-;; See: <PUPDIV>
+;; See: <PUPDIV>, <SELF_TEST_START>
 POWER_UP_DISPLAY:
 .if OS_1200XL
     jmp SHOW_LOGO

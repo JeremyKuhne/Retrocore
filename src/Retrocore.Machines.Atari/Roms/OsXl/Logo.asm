@@ -1,4 +1,4 @@
-;; THE 1200XL'S LOGO AND THE SELF-TEST'S ENTRY ($C8E0-$CAF1)
+;; THE 1200XL'S LOGO AND THE SELF-TEST'S ENTRY ($C8F8-$CAF1)
 ;;
 ;; What a 1200XL shows with nothing to run, where the later machines go to the self-test: ATARI in large letters, over
 ;; which a rainbow moves, in graphics mode 6. HELP goes on to the self-test. It has the place of the later machines'
@@ -22,7 +22,7 @@ LOGO_MARK = $3A6F                   ;; where the sign goes on the screen: 24 row
 ; The rainbow.
 
 LOGO_RAINBOW_LINES = 230            ;; the scan lines the rainbow colours
-LOGO_FIRST_COLOUR = $10             ;; the colour after the last, $FE, which leaves out the greys
+LOGO_FIRST_COLOUR = $10             ;; the colour after the last, $FE, which passes over the greys
 SETVBV_VVBLKD = 7                   ;; SETVBV's number for VVBLKD
 
 ; The logo's variables, in the zero page that BASIC and programs use.

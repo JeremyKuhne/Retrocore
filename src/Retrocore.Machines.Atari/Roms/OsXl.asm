@@ -6,7 +6,7 @@
 ;; HELP and the function keys, fine scrolling, an international character set, devices on the parallel bus and handlers
 ;; that load from their peripherals. It has no blackboard mode, right cartridge or controller ports 3 and 4. The ROM is
 ;; in parts, each in its own file in OsXl unless another folder is named, in the order they sit in the ROM, at the
-;; 800XL's addresses; the 1200XL's and revision 3's own parts are after them:
+;; 800XL's addresses, which other builds move a little; the 1200XL's and revision 3's own parts are after them:
 ;;
 ;; - Interrupts.asm ($C000-$C28F): the first half's identity, the IRQ and NMI handlers, the vertical blank and SETVBV.
 ;; - Reset.asm ($C290-$C6A2): the start-up, warm and cold, and the boots.
@@ -50,7 +50,8 @@
 ;;
 ;; - It has the parallel bus, whose handlers replace the logo. With nothing to run it goes to the self-test at once.
 ;; - It has the built-in BASIC, which OPTION held at power-up turns off.
-;; - A fault that the start-up finds always leads to the self-test; the 1200XL looks for its jumper J1 first.
+;; - A fault that the start-up finds always leads to the self-test. The 1200XL looks for its jumper J1 first, and its
+;;   ROM test always finds one (<COLD_START>), so that J1 alone leads there.
 ;;
 ;; Revision 2 changed revision 1 in these ways:
 ;;
@@ -84,7 +85,7 @@ VERSION_1200XL = 11                 ;; revision 11, the 1200XL's
 VERSION = VERSION_800XL
 .endif
 OS_1200XL = VERSION = VERSION_1200XL ;; 1 for the 1200XL's OS, 0 for the later machines'
-.assert (VERSION <= VERSION_800XE) | OS_1200XL, "VERSION is 1, 2, 3 or 11."
+.assert ((VERSION >= VERSION_600XL) & (VERSION <= VERSION_800XE)) | OS_1200XL, "VERSION is 1, 2, 3 or 11."
 
 ; The identities' bytes (<ROM_1_IDENTITY>), and the checksums, which a changed source makes wrong: the start-up then
 ; goes to the self-test, and its memory test shows the bad ROM.

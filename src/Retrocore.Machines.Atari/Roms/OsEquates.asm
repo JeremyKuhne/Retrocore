@@ -15,7 +15,7 @@
 XL = 0
 .endif
 
-; OS_1200XL = 1, with XL, selects the 1200XL's database, which has no parallel bus.
+; OS_1200XL = 1, with XL, selects the 1200XL's database, which has no VPIRQ, as it has no parallel bus.
 
 .ifndef OS_1200XL
 OS_1200XL = 0
@@ -168,7 +168,7 @@ PDVREG = $D1FF                      ;; selects a device on the parallel bus, a b
 
 .if XL
 LNFLG = $00                         ;; used while an OS was developed; no routine of the ROM uses it
-NGFLAG = $01                        ;; 1 while the start-up has found no fault, 0 after bad RAM or ROM
+NGFLAG = $01                        ;; 1 while the start-up has found no fault, else 0, as always on the 1200XL
 .else
 LINZBS = $00                        ;; reserved for the linkage of multi-processor systems (2 bytes)
 .endif

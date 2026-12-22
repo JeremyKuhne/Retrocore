@@ -2,9 +2,9 @@
 ;;
 ;; The warm start (<WARM_START>) and the cold start (<COLD_START>); the RESET key's entry, the 6502's reset, which tells
 ;; the two apart by PUPBT1-PUPBT3; the handler table copied into HATABS, the start-up's messages and the defaults of
-;; page two's vectors; the memory test, which also turns the built-in BASIC on or off; the hardware's clearing; and the
-;; disk and cassette boots. With no BASIC, cartridge or booted program, DOSVEC leads to the self-test, where the 400 and
-;; 800 had the memo pad.
+;; page two's vectors; the memory test, which also turns the built-in BASIC on or off, except on the 1200XL; the
+;; hardware's clearing; and the disk and cassette boots. With no BASIC, cartridge or booted program, DOSVEC leads to the
+;; self-test, or the 1200XL's logo, where the 400 and 800 had the memo pad.
 ;;
 ;; The start-up takes the steps the OS User's Manual's section 7 lists, and its section 10 describes the boots; the XL
 ;; Addendum gives what the XL added.
@@ -108,10 +108,14 @@ RESET_DELAY:
 ;; everything afresh.
 ;;
 ;; The start-up tests and sizes the RAM; clears it and checks the ROM, or on a warm start clears only the OS's
-;; variables; notes
-;; the state of BASIC; sets the margins, the auto-repeat, the vectors, HATABS and the OS's parts; goes to the
-;; self-test's memory test when the ROM or RAM is bad; and starts the cartridge or BASIC, boots the cassette or the
-;; disk, and runs what it found: the cartridge or BASIC through CARTCS, or DOSVEC.
+;; variables; notes the state of BASIC, except on the 1200XL; sets the margins, the auto-repeat, the vectors, HATABS and
+;; the OS's parts; goes to the self-test's memory test when the ROM or RAM is bad, on the 1200XL only with jumper J1;
+;; and starts the cartridge or BASIC, boots the cassette or the disk, and runs what it found: the cartridge or BASIC
+;; through CARTCS, or DOSVEC.
+;;
+;; The 1200XL's ROM test always fails at a power-up: PBCTL is still 0, as <CLEAR_HARDWARE> leaves it there, so PORTB is
+;; the direction register and the self-test's ROM, which the first checksum covers, doesn't come in. Without J1 nothing
+;; shows it.
 ;; See: <WARM_START>, <COLDSV>, <TEST_MEMORY>, <INIT_OS>, <DISK_BOOT>, <CASSETTE_BOOT>
 COLD_START:
     lda #$00                        ; WARMST = 0, a power-up start
@@ -163,11 +167,11 @@ COLD_START_CLEAR_NEXT:
     ldx RAMLO+1
     cpx TRAMSZ
     bne COLD_START_CLEAR_RAM
-    lda #<POWER_UP_DISPLAY          ; DOSVEC = the self-test
+    lda #<POWER_UP_DISPLAY          ; DOSVEC = the self-test, or the logo
     sta DOSVEC
     lda #>POWER_UP_DISPLAY
     sta DOSVEC+1
-    lda PORTB                       ; the self-test's ROM in, for its checksum
+    lda PORTB                       ; the self-test's ROM in, for its checksum; not so on the 1200XL
     and #~PORTB_SELF_TEST_OFF & $FF
     sta PORTB
     jsr CHECKSUM_ROM_1
@@ -405,8 +409,8 @@ DEFAULT_INTERRUPT_VECTORS:
     .word EXIT_VBLANK               ; VVBLKD: the exit
     .assert * - DEFAULT_INTERRUPT_VECTORS = VVBLKD + 2 - VDSLST, "The defaults cover VDSLST-VVBLKD."
 
-;; Starts a diagnostic cartridge, or clears the hardware, turns the built-in BASIC on or off, and finds the size of the
-;; RAM.
+;; Starts a diagnostic cartridge, or clears the hardware and turns the built-in BASIC on or off, neither on the 1200XL,
+;; and finds the size of the RAM.
 ;;
 ;; At power-up BASIC goes on unless OPTION is held; on a warm start it stays as BASICF has it. The test looks at one
 ;; byte in every page from $2800 up, stopping at the first that doesn't hold what is written to it, and puts each byte
@@ -480,11 +484,12 @@ CHECKSUM_CARTRIDGE_LOOP:
     sta CARTCK
     rts
 
-;; Clears the custom chips' registers and sets up the PIA and POKEY.
+;; Clears the custom chips' registers and sets up the PIA and POKEY; on the 1200XL <INIT_INTERRUPTS> sets up the PIA.
 ;;
 ;; Every register of GTIA, POKEY and ANTIC gets 0, and so does every address in the PIA's page but $D301, PORTB, whose
 ;; bits hold the memory map. Port A becomes an input for the joysticks, and port B an output, with every bit 1. The
-;; cassette's motor is off and the serial bus's command line high.
+;; cassette's motor is off and the serial bus's command line high. On the 1200XL the PIA gets 0 throughout, which makes
+;; both ports inputs.
 ;; Uses: A, X
 ;; Keeps: Y
 CLEAR_HARDWARE:
@@ -519,8 +524,8 @@ CLEAR_HARDWARE_NEXT:
     sta SEROUT
     rts
 
-;; Sets the OS's variables, starts the handlers, CIO, SIO, the interrupts and the parallel bus's devices, and notes
-;; START held for a cassette boot.
+;; Sets the OS's variables, starts the handlers, CIO, SIO, the interrupts and the parallel bus's devices, which the
+;; 1200XL has not, and notes START held for a cassette boot.
 ;;
 ;; BRKKEY becomes $FF (BREAK not pressed), BRKKY points at the BREAK key's handler, RAMSIZ and MEMTOP at the top of RAM,
 ;; and MEMLO at $0700. Each handler starts through the JMP at the end of its table of vectors: the screen editor, the

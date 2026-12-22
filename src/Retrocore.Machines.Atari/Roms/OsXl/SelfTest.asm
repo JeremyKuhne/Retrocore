@@ -19,9 +19,9 @@ SELF_TEST_CHOICE = $86              ;; the menu's choice, a bit for each line, i
 SELF_TEST_LINES = $87               ;; the menu's lines still to colour, lowest bit first, then a 1 for the end
 SELF_TEST_SELECT_HELD = $88         ;; nonzero while SELECT stays held
 SELF_TEST_KEYS_SHOWN = $8A          ;; nonzero when the interrupt shows the console keys, in the keyboard test
-SELF_TEST_NIBBLE = $8D              ;; which half of its byte a block's mark is: $C0, or $0C
-SELF_TEST_MARK = $8E                ;; the block's mark's offset in <SELF_TEST_RAM_BAR>
-SELF_TEST_BLOCK = $8F               ;; the first page of the 1K block under test
+SELF_TEST_NIBBLE = $8D              ;; which half of its byte a block's mark is: $C0, or $0C; $FF for a bank's
+SELF_TEST_MARK = $8E                ;; the block's or bank's mark's offset in <SELF_TEST_RAM_BAR>
+SELF_TEST_BLOCK = $8F               ;; the first page of the 1K block under test; revision 3, the blocks left
 SELF_TEST_POINTER = $90             ;; the page under test (2 bytes)
 SELF_TEST_PAGES = $92               ;; the pages of the block left to test
 SELF_TEST_PATTERN = $93             ;; the byte the test expects next
@@ -383,7 +383,8 @@ SELF_TEST_HELP:
     .byte $00, $00, $00, $00, $00
     .byte "[reset]OR[help]TO EXIT     "
 
-;; The keyboard test's display list: the title, then the console and function keys, and five rows of keys.
+;; The keyboard test's display list: the title, then the console keys and, except in revision 3, the function keys, and
+;; five rows of keys.
 SELF_TEST_KEYBOARD_LIST:
     .byte DL_BLANK_8, DL_BLANK_8, DL_BLANK_8, DL_BLANK_8
     .byte DL_LMS | DL_TEXT_20

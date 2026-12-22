@@ -212,6 +212,7 @@ public class AtariXlTests
         for (int frame = 0; frame < 300; frame++) { machine.RunFrame(); }
         machine.Bus.Area(0x5000).Should().Be(AtariMemoryArea.Ram);
         machine.Bus.Area(0xA000).Should().Be(AtariMemoryArea.Ram);
+        machine.Bus.Peek(0x0001).Should().Be(0, "NGFLAG: its test of the ROM fails, as the self-test's isn't mapped yet");
         machine.Keyboard.Press(AtariKey.Help);
         for (int frame = 0; frame < 60; frame++) { machine.RunFrame(); }
         machine.Keyboard.Release(AtariKey.Help);

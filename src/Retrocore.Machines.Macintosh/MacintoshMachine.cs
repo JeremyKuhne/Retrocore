@@ -9,8 +9,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The Macintosh 128K and 512K: the 68000 on the <see cref="ClassicMacBus"/>, so far with its memory, screen, timing,
-///  interrupts, real-time clock, sound, keyboard and mouse but not its drives or serial ports.
+///  The Macintosh 128K and 512K: the 68000 on the <see cref="ClassicMacBus"/>, with its memory, screen, timing,
+///  interrupts, real-time clock, sound, keyboard, mouse, disk drives and serial ports.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -226,7 +226,9 @@ public sealed class MacintoshMachine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    IReadOnlyList<IDevice> IMachine.Devices => [];
+    IReadOnlyList<IDevice> IMachine.Devices => Bus.Drives.HasExternal
+        ? [Bus.Drives.Internal, Bus.Drives.External, Bus.ModemPort.Device, Bus.PrinterPort.Device]
+        : [Bus.Drives.Internal, Bus.ModemPort.Device, Bus.PrinterPort.Device];
 
     /// <inheritdoc/>
     void IMachine.StepCycle() => Step();

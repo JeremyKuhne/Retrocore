@@ -5,5 +5,4 @@ source and Apple II emulation. [Apple3.md](../Apple3.md) describes them and how 
 the Service Reference Manual. What is left:
 
 - The Apple III Plus (interlaced video, its keyboard, 256K standard), once the III is solid.
-- Business BASIC: invokable modules ([BusinessBasic.md](BusinessBasic.md)).
 - Writing SOS volumes, with the [media manager](MediaManager.md), which reads them as ProDOS volumes.

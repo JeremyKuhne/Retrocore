@@ -349,9 +349,13 @@ internal sealed record MediaLibrary(string Name, string? Id, string Root, bool R
         return found;
     }
 
-    // Whether a folder is a link or junction to another, which a search does not follow; one that cannot be read as one
-    // is taken as one.
-    private static bool IsLink(string folder)
+    /// <summary>
+    ///  Whether a folder is a link or junction to another, which a search does not follow. One that cannot be read is
+    ///  taken as one.
+    /// </summary>
+    /// <param name="folder">The folder's path.</param>
+    /// <returns>Whether it is one.</returns>
+    internal static bool IsLink(string folder)
     {
         try
         {

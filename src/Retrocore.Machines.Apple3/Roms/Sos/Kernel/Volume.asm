@@ -1,4 +1,4 @@
-; SOS 1.3 kernel, block file manager: the VOLUME call, which reports the volume in a device.
+; SOS kernel, block file manager: the VOLUME call, which reports the volume in a device.
 
 ;; VOLUME: returns the name, size and free space of the volume in the named device, logging the volume in.
 ;;

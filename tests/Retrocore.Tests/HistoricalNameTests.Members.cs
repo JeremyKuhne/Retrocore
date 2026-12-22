@@ -586,6 +586,40 @@ public sealed partial class HistoricalNameTests
     }
 
     /// <summary>
+    ///  Two programs' names that differ only in case each resolve as they are spelled, whichever module is first; a
+    ///  name neither spells resolves from the first.
+    /// </summary>
+    [TestMethod]
+    public void TheDebuggerPrefersTheSpellingGiven()
+    {
+        SourceMapModule program = new(Assemble("""
+                rts
+            ;; Reads.
+            ;; Also: read (TEST)
+            ReadLine:
+                rts
+            """), area: null);
+
+        SourceMapModule rom = new(Assemble("""
+                rts
+                rts
+            ;; Reads.
+            ;; Also: READ (TEST)
+            ReadSector:
+                rts
+            """), area: null);
+
+        DebugInfo debug = new();
+        debug.Add(program);
+        debug.Add(rom);
+        debug.Resolve("read").Should().Be(0x1001);
+        debug.Resolve("READ").Should().Be(0x1002);
+        debug.Resolve("Read").Should().Be(0x1001);
+        debug.Resolve(".READ").Should().Be(0x1002);
+        program.Spells("READ").Should().BeFalse();
+    }
+
+    /// <summary>
     ///  A definition whose own name looks like a hidden scope label keeps its old names: only a type's .scope
     ///  statement is passed over.
     /// </summary>

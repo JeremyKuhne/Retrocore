@@ -1,4 +1,4 @@
-; SOS 1.3 kernel, block file manager: the names the BFM shares across its files, the layouts of its control blocks
+; SOS kernel, block file manager: the names the BFM shares across its files, the layouts of its control blocks
 ; and directory headers, its zero-page parameter and work areas, and its work variables at $00-$3E.
 
 ; ---------------------------------------------------------------------------------------------------------------------

@@ -5,7 +5,7 @@
 ;; It is the boot ROM's 16-sector read without the stores, so the sector image stays encoded for the next track. The
 ;; loops are timed for 1 MHz, and their branches must not cross a page.
 ;; In: X = the slot times 16, the drive in read mode
-;; Out: carry = set if no data field was found or it was bad, A = $AA and Y = 0 when it was good
+;; Out: carry = set if no data field was found or it was bad, A = $AA when it was good
 ;; Uses: A, Y, IDX
 ;; Keeps: X
 READ16:

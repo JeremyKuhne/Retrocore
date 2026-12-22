@@ -8,8 +8,6 @@ done ([Atari 400 and 800](../Atari800.md)). What is left is below.
 - The XL and XE (the 6502C SALLY, the XL OS with its self-test, built-in BASIC, banked RAM in the 130XE) and the 1050.
 - The 850 interface, printers and other serial bus devices.
 - Atari DOS 2.0S as an SDK source, as DOS 3.3 is.
-- Joysticks from the host. The PIA reads them (`AtariBus.SetJoystick`), but no client drives them.
-- Paddles and the light pen. POKEY's pot counters are built (`Pokey.SetPot`), but the machine connects nothing to them.
 - The 810's 6507 as a second processor in the debugger.
 - A display list view, beyond the memory views and `Os.asm`'s names for ANTIC's registers.
 - Hover help for Atari BASIC's words in `Keywords.txt`.

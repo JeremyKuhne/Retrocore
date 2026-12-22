@@ -885,3 +885,20 @@ in this repository.
    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
    OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
    DAMAGE.
+
+-------------------------------------------------------------------------------
+
+27. Digital Research CP/M 2.2 (http://www.cpm.z80.de/license.html)
+
+   src/Retrocore.Machines.Kaypro/Roms/Cpm/Ccp.asm and CcpCommands.asm (the command processor), and Bdos.asm and the
+   Bdos*.asm modules (the BDOS), are Digital Research's CP/M 2.2 source (February 1980), os2ccp.asm and os3bdos.asm,
+   written in Retrocore's assembly style with its own names and comments. Digital Research's names are in the "Also:"
+   sections.
+
+   Copyright (c) 1976, 1977, 1978, 1979, 1980 Digital Research
+
+   Let this paragraph represent a right to use, distribute, modify, enhance, and otherwise make available in a
+   nonexclusive manner CP/M and its derivatives. This right comes from the company, DRDOS, Inc.'s purchase of
+   Digital Research, the company and all assets, dating back to the mid-1990's. DRDOS, Inc. and I, Bryan Sparks,
+   President of DRDOS, Inc. as its representative, is the owner of CP/M and the successor in interest of Digital
+   Research assets.

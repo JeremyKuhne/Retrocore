@@ -193,6 +193,28 @@ public sealed class Gtia
     }
 
     /// <summary>
+    ///  Pulls a trigger line low for a moment, too short for <c>TRIG0</c>-<c>TRIG3</c> to be read low but enough for
+    ///  their latches when <c>GRACTL</c> has them on.
+    /// </summary>
+    /// <param name="port">The controller port, 0-3.</param>
+    internal void PulseTrigger(int port)
+    {
+        if ((GraphicsControl & 4) != 0) { _triggerLatch &= (byte)~(1 << port); }
+    }
+
+    /// <summary>
+    ///  Gets whether a pixel of the frame, as the beam last drew it, is bright enough for a light pen to see.
+    /// </summary>
+    /// <param name="x">The pixel's column in the frame.</param>
+    /// <param name="y">The pixel's line in the frame.</param>
+    /// <returns>Whether its brightest component is at least a quarter of the brightest there is.</returns>
+    internal bool IsLit(int x, int y)
+    {
+        ReadOnlySpan<byte> pixel = _frame.AsSpan(((y * FrameWidth) + x) * 4, 3);
+        return Math.Max(pixel[0], Math.Max(pixel[1], pixel[2])) >= 0x40;
+    }
+
+    /// <summary>
     ///  Loads missile DMA for a scan line, if <c>GRACTL</c> takes it and <c>VDELAY</c> allows it.
     /// </summary>
     /// <param name="data">The missiles' bits: missile 3 in bits 7-6 down to missile 0 in bits 1-0.</param>

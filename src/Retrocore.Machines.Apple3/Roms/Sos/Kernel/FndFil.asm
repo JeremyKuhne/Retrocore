@@ -1,4 +1,4 @@
-; SOS 1.3 kernel, block file manager: finding a file through its directories, finding and logging in volumes, and
+; SOS kernel, block file manager: finding a file through its directories, finding and logging in volumes, and
 ; counting a volume's free blocks.
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -146,13 +146,21 @@ CFLAG:
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 TTSAVE:
+    .if VERSION >= 130
     .res 2, $A0
+    .else
+    .byte $A0, $88
+    .endif
 
 ;; The parent directory block that holds the entry of the directory being searched; 0 for the root directory.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; <BFMGR> clears it for each call.
 BLOKSAVE:
+    .if VERSION >= 130
     .byte $C7, $A0
+    .else
+    .byte $A0, $C3
+    .endif
 ERRFNF:
     lda NOFREE
     bne FNF0X                       ; a free entry was found

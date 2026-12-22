@@ -45,6 +45,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     private DebugAudioSink? _sound;
     private bool _resetPending;
     private SosDriverModules? _sosDrivers;
+    private BusinessBasicModules? _basicModules;
     private bool _fastIo;
 
     // The beam positions scanline breakpoints stop at, as lines times 65 plus columns, and the next one due: when, by
@@ -589,9 +590,9 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS 1.3's kernel,
-    ///   <c>Sos/SosKernel.asm</c>, applies wherever memory holds its bytes: the loader and INIT while they run, and
-    ///   the rest of the kernel in the system bank once the loader has moved it there. Business BASIC's
+    ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS's kernel,
+    ///   <c>Sos/SosKernel.asm</c>, 1.3 or 1.1, applies wherever memory holds its bytes: the loader and INIT while they
+    ///   run, and the rest of the kernel in the system bank once the loader has moved it there. Business BASIC's
     ///   interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23, 1.1 or 1.3, applies where SOS loaded it, at
     ///   <c>$5200</c>, <c>$5500</c> or <c>$5000</c> in the bank the window shows while it runs.
     ///  </para>
@@ -620,7 +621,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         if (File.Exists(kernel))
         {
             AssemblyResult sos = Apple3SdkModules.AssembleSosKernel(kernel);
-            debug.Add(new SourceMapModule(sos, area: null));
+            AddSosKernels(debug, sos, Apple3SdkModules.AssembleSosKernel11(kernel));
             _sosDrivers = new SosDriverModules(this, sos, Path.Join(roms, "Sos", "Drivers"));
         }
 
@@ -635,21 +636,33 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
             AddBusinessBasic(debug, first, Apple3SdkModules.BusinessBasic11Origin, Apple3SdkModules.BusinessBasic11Size);
             AssemblyResult last = Apple3SdkModules.AssembleBusinessBasic13(basic);
             AddBusinessBasic(debug, last, Apple3SdkModules.BusinessBasic13Origin, Apple3SdkModules.BusinessBasic13Size);
+            _basicModules = new BusinessBasicModules(_machine.Bus, Path.Join(roms, "BusinessBasic", "Modules"));
         }
     }
 
     /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     /// <remarks>
     ///  <para>
-    ///   SOS's drivers map to the SDK's sources as SOS loads them, and names that several versions of Business BASIC
-    ///   define become those of the one in memory.
+    ///   SOS's drivers map to the SDK's sources as SOS loads them, as Business BASIC's invokable modules do as
+    ///   <c>INVOKE</c> loads them, and names that several versions of SOS's kernel or Business BASIC define become
+    ///   those of the one in memory.
     ///  </para>
     /// </remarks>
     public override bool AddLoadedModules(DebugInfo debug)
     {
         bool added = _sosDrivers?.Scan(debug) ?? false;
-        return PreferActiveBusiness(debug) || added;
+        bool changed = PreferActiveSos(debug) | PreferActiveBusiness(debug);
+        return ScanBasicModules(debug) || changed || added;
     }
+
+    /// <inheritdoc cref="IProgramService.LoadPoints"/>
+    /// <remarks>
+    ///  <para>
+    ///   Where each version of Business BASIC calls an invokable module's procedure.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<uint> LoadPoints =>
+        [.. _businessInterpreters.Select(interpreter => (uint)interpreter.Modules.Call)];
 
     /// <inheritdoc cref="IInputService.Key"/>
     public override bool Key(int code) => ((IKeyboard)_machine).Type(code);

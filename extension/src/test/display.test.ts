@@ -5,7 +5,7 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import { Script, createContext } from "node:vm";
-import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "../display";
+import { panelJoystick, panelKeyCode, panelMatrixKey, panelPen, webviewHtml } from "../display";
 
 function panelScript(focusOnLoad = true): string {
     const html = webviewHtml("NONCE", focusOnLoad);
@@ -70,6 +70,9 @@ class Element {
     height = 0;
     clientWidth = 0;
     clientHeight = 0;
+    getBoundingClientRect(): { left: number; top: number; width: number; height: number } {
+        return { left: 0, top: 0, width: this.clientWidth, height: this.clientHeight };
+    }
     offsetHeight = 0;
     constructor(readonly dataset: Record<string, string> = {}) {}
     addEventListener(type: string, listener: Listener): void { this.listeners.set(type, [...this.listeners.get(type) ?? [], listener]); }
@@ -96,7 +99,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -660,6 +663,58 @@ test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, H
     assert.match(bar, /id="vic20-reset"[^>]*>Reset</);
 });
 
+test("the Atari's numeric keypad is a joystick, from port 1, and with a light pen the pointer is the pen", () => {
+    const { posted, screen, byId, window, frames } = loadPanel();
+    const frame = (lightPen: boolean): void => window.dispatch("message", { data: {
+        machine: "atari800", model: "Atari 800", rows: [""], cycles: 1, running: true, lightPen,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: "AAAAAA==" }
+    } });
+    frame(false);
+    posted.splice(0);
+    const joystick = byId.get("atari-joystick") as Element;
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 1");
+    screen.dispatch("keydown", { key: "4", code: "Numpad4" });
+    screen.dispatch("keyup", { key: "4", code: "Numpad4" });
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 2");
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: off");
+    assert.deepEqual(posted.splice(0), [
+        { joystick: { port: 1, left: true } }, { joystick: { port: 1 } }, { joystick: { port: 1 } }, { joystick: { port: 2 } }
+    ]);
+
+    screen.clientWidth = 400;
+    screen.clientHeight = 200;
+    const flush = (): void => { for (const callback of frames.splice(0)) callback(); };
+    flush();
+    posted.splice(0);
+    screen.dispatch("mousemove", { clientX: 100, clientY: 100 });
+    flush();
+    assert.deepEqual(posted.splice(0), [], "joysticks leave the pointer alone");
+    frame(true);
+    flush();
+    posted.splice(0);
+    screen.dispatch("mousemove", { clientX: 50, clientY: 50 });
+    screen.dispatch("mousemove", { clientX: 100, clientY: 100 });
+    assert.deepEqual(posted, [], "at most once a frame");
+    flush();
+    screen.dispatch("mousedown", { button: 0, clientX: 200, clientY: 100 });
+    window.dispatch("mouseup", { button: 0 });
+    screen.dispatch("mousemove", { clientX: 390, clientY: 100 });
+    screen.dispatch("mouseleave");
+    flush();
+    assert.deepEqual(posted.splice(0), [
+        { pen: { x: 0.25, y: 0.5 } }, { pen: { x: 0.5, y: 0.5, pressed: true } }, { pen: { pressed: false } }, { pen: { lifted: true } }
+    ], "a movement still waiting as the pointer leaves is dropped");
+
+    // The extension passes on only a place in the picture, that the pen is lifted, and its button.
+    assert.deepEqual(panelPen({ pen: { x: 0.5, y: 1, pressed: true, other: 1 } }), { x: 0.5, y: 1, pressed: true });
+    assert.deepEqual(panelPen({ pen: { lifted: true, x: 0, y: 0 } }), { lifted: true });
+    assert.equal(panelPen({ pen: { x: 2, y: 0 } }), undefined);
+    assert.equal(panelPen({ code: 3 }), undefined);
+});
+
 test("the 64's key bar has the VIC-20's keys, Joystick and Freeze", () => {
     const html = webviewHtml("NONCE");
     const bar = /<span class="keys" data-machine="c64">([\s\S]*?)<\/span>/.exec(html)?.[1] ?? "";
@@ -1138,7 +1193,7 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
         { code: 13 }, { code: 27 }, { code: 126 }, { code: 127 }, { code: 125 }, { code: 28 }, { code: 29 }, { code: 30 },
         { code: 31 }, { code: 243 }, { code: 97 }, { command: "reset" }
     ]);
-    assert.match((byId.get("hint") as Element).textContent, /Pause: BREAK · Ctrl\+F12: Power cycle/);
+    assert.match((byId.get("hint") as Element).textContent, /Pause: BREAK · Numpad: joystick · Ctrl\+F12: Power cycle/);
     assert.equal((byId.get("disk") as Element).textContent, "D1: cylinder 3 · selected", "the Atari's drives are D1: to D4:");
     assert.deepEqual(JSON.parse(JSON.stringify(sharpSize("atari800", 1600, 1000, 1))), { width: 1504, height: 960, scale: 2 },
         "376 dots by 240 lines, each two by two at 1x");

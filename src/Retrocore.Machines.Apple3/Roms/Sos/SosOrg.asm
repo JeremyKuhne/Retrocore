@@ -1,4 +1,4 @@
-; SOS 1.3 kernel layout: where each module runs (ORG), how long it is (LEN), and where it sits in the SOS.KERNEL
+; The SOS kernel's layout: where each module runs (ORG), how long it is (LEN), and where it sits in the SOS.KERNEL
 ; file (BLA). The BLA addresses count the file's first byte as $2000, the address Apple loaded the file at to build
 ; it; at boot the file loads at $1E00 instead, so the loader runs from the place it was loaded to.
 
@@ -11,9 +11,15 @@ ORGINIT = $28F8                     ;; INIT, the managers' initialization, insid
 ORGGLOB = $18FC                     ;; the global page, SYSGLOB, less its 4-byte address-and-count header
 ORGBFMI = $B800                     ;; the block file manager's second initialization, whose space later holds bitmaps
 ORGBFM = $BC00                      ;; the block file manager
+.if VERSION >= 130
 ORGPATCH = $DE66                    ;; the patch area, which is empty in SOS 1.3 (it starts where OPRMSG does)
 ORGOMSG = $DE66                     ;; the operator messages (asking for a volume)
 ORGIPL = $DFC0                      ;; interrupts, events and the kernel's entry from BRK
+.else
+ORGPATCH = $DE63                    ;; the patch area, 8 bytes of zeros in SOS 1.1
+ORGOMSG = $DE6B                     ;; the operator messages (asking for a volume)
+ORGIPL = $DFC5                      ;; interrupts, events and the kernel's entry from BRK
+.endif
 ORGUMGR = $E48B                     ;; the utility manager
 ORGDISK3 = $E899                    ;; the built-in Disk III driver
 ORGSERR = $EE04                     ;; error returns and SYSDEATH
@@ -33,7 +39,7 @@ LENLODR = ORGINIT-ORGLODR           ;; the loader, up to the space it keeps for 
 LENINIT = $01B2                     ;; INIT's code; the loader keeps $200 bytes for it
 LENBFMI = ORGBFM-ORGBFMI
 LENBFM = ORGPATCH-ORGBFM
-LENPATCH = ORGOMSG-ORGPATCH         ;; 0: SOS 1.3 has no patch area
+LENPATCH = ORGOMSG-ORGPATCH         ;; 0 in SOS 1.3, which has no patch area, and 8 in 1.1
 LENOMSG = ORGIPL-ORGOMSG
 LENIPL = ORGUMGR-ORGIPL
 LENUMGR = ORGDISK3-ORGUMGR

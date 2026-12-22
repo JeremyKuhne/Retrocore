@@ -20,6 +20,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | Programmer's Aid #1 (`Roms/ProgrammersAid/`) | Converted | [ProgrammersAid.md](ProgrammersAid.md) |
 | The 3.5 disk controller (`Roms/Disk35/`, Apple's EPROM, and the emulator's `Roms/Disk35.rom.asm`) | Converted | [Disk35.md](Disk35.md) |
 | Apple III Business BASIC (`src/Retrocore.Machines.Apple3/Roms/BusinessBasic/`), as its own source (the shared Microsoft modules not used yet) | Converted | [BusinessBasic.md](BusinessBasic.md) |
+| CP/M 2.2 for the Kaypro II: the CCP, the BDOS, Kaypro's BIOS and the boot record (`src/Retrocore.Machines.Kaypro/Roms/Cpm/`) | Written in the style | [Cpm.md](Cpm.md) |
 | MBASIC 5.21 for CP/M (`src/Retrocore.Machines.Kaypro/Roms/Mbasic/`), with Microsoft's names and where each came from | Converted | [Mbasic.md](Mbasic.md) |
 | The TRS-80 Model 100's and Tandy 102's ROM (`src/Retrocore.Machines.Trs80Model100/Roms/`), named in part | Named in part, not converted | [Model100.md](Model100.md) |
 | Apple Pascal 1.1's interpreter, SYSTEM.APPLE (`src/Retrocore.Pascal/Sdk/Interpreter/1.1/`) | Converted | [PascalInterpreter.md](PascalInterpreter.md), [renames](PascalInterpreterRenames.md) |

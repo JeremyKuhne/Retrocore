@@ -14,14 +14,13 @@ display, drives, the extension's and Desktop's machine entries, and MBASIC as a 
 - `Mbasic/`, byte-identical to MBASIC.COM 5.21: 19 modules following GW-BASIC's, in the maintained style, every
   routine documented, with Microsoft's names from GW-BASIC's source and Level2.asm in `Also:`. Where each name came
   from is in [the naming log](../conversions/Mbasic.md).
+- `Cpm/`, byte-identical to the system on Kaypro's CP/M 2.2 disk: the CCP, the BDOS, Kaypro's BIOS and the boot record
+  ([the log](../conversions/Cpm.md)). The debugger steps through them, and the call stack names BDOS calls.
 - The MBASIC dialect: CRUNCH, LIST, variables, loops, tokenized files; checked against MBASIC itself.
 - `tools/Test-KayproDap.mjs` and `KayproTests`, `MbasicOracleTests`.
 
 ## Next
 
-- **CP/M's sources.** The system tracks of the Kaypro's CP/M 2.2 disk: the boot record, CCP, BDOS and Kaypro's BIOS,
-  byte-identical, so a CP/M program's calls step into CP/M's source as an Apple II program's step into DOS 3.3's.
-  `CpmBdos` call names for the Z80 call stack, as `SosCalls` names SOS's.
 - **CP/M disks as a file system.** Listing, extracting, adding and deleting files are built for the Kaypro II's
   disks (`--cpm`, [Apple II](../Apple2.md#slots-and-cards)). Left: the Kaypro 4's disks, and the Drives view's file
   listing.

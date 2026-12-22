@@ -58,7 +58,11 @@ C3:
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 ;; See: <GLBERR>, <CLOSE>, <FLUSH>
 CFERR:
+    .if VERSION >= 130
     .res 1, $C6
+    .else
+    .res 1, $80
+    .endif
 CLOSE1:
     jsr FLUSH1
     bcs CLOSERR
@@ -474,13 +478,21 @@ PURLRTS:
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 PURUSE:
+    .if VERSION >= 130
     .res 1, $90
+    .else
+    .res 1, $AA
+    .endif
 
 ;; The entry <PURLBLKS> is at while <DEALLOC> runs.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 PURPLACE:
+    .if VERSION >= 130
     .res 1, $C3
+    .else
+    .res 1, $AD
+    .endif
 
 ;; Where SET_EOF would free a tree file's blocks; it frees none.
 ;; Out: carry = clear

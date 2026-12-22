@@ -1,4 +1,4 @@
-; SOS 1.3 kernel, block file manager: the call dispatcher, pathname parsing, SET_PREFIX and GET_PREFIX, finding an
+; SOS kernel, block file manager: the call dispatcher, pathname parsing, SET_PREFIX and GET_PREFIX, finding an
 ; open file's control block, and finding the volume in a named device.
 
 ; ---------------------------------------------------------------------------------------------------------------------

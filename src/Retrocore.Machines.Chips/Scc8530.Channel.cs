@@ -72,6 +72,11 @@ public sealed partial class Scc8530
         public bool BufferFull;
 
         /// <summary>
+        ///  Whether WR5's RTS bit was cleared while auto enables hold the pin asserted until all is sent.
+        /// </summary>
+        public bool RequestToSendHeld;
+
+        /// <summary>
         ///  The character waiting in the transmit buffer.
         /// </summary>
         public byte Buffer;

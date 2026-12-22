@@ -100,9 +100,10 @@ GINFOERR:
 
 ;; SET_FILE_INFO: changes a file's attributes, type and auxiliary type, and optionally its modification time.
 ;;
-;; Attribute bits 2-4 cannot be set (ACCSERR). The list's bytes up to the storage type are stored in the entry; a list
-;; of 15 bytes or more also gives the modification date and time, and otherwise the entry gets the current ones.
-;; The backup bit <DREVISE> sets comes from BACKMASK, which a backup program can clear.
+;; Attribute bits 2-4 cannot be set (ACCSERR); SOS 1.1 lets bit 4 be set. The list's bytes up to the storage type are
+;; stored in the entry; a list of 15 bytes or more also gives the modification date and time, and otherwise the entry
+;; gets the current ones. The backup bit <DREVISE> sets comes from BACKMASK, which a backup program can clear; in SOS
+;; 1.1 it is the list's.
 ;; In: C_PATH = the pathname, C_FILIST = the list, C_FILSTLN = its length
 ;; Out: carry = set on an error, A = the error code
 ;; Uses: X, Y
@@ -114,13 +115,23 @@ SETINFO:
     beq SINFEND
     ldy #0
     lda (C_FILIST),y
+    .if VERSION >= 130
     and #$1C
+    .else
+    tax
+    and #$0C
+    .endif
     beq SETINF1
     lda #ACCSERR
     sec
     rts
 SETINF1:
+    .if VERSION >= 130
     lda BACKMASK
+    .else
+    txa
+    and #BKBITVAL
+    .endif
     sta BKBITFLG
 SETINF1X:
     ldx INFTABL,y
@@ -148,12 +159,17 @@ SETINF3:
 SINFEND1:
     jmp DREVISE1                    ; with the caller's time
 
-;; The backup bit <DREVISE> sets in an entry's attributes: BKBITVAL for every call, BACKMASK for SET_FILE_INFO.
+;; The backup bit <DREVISE> sets in an entry's attributes: BKBITVAL for every call but SET_FILE_INFO,
+;; which has BACKMASK in SOS 1.3 and its caller's bit in 1.1.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; SOS sets it at run time.
 ;; See: <SETINFO>
 BKBITFLG:
+    .if VERSION >= 130
     .res 1, $A0
+    .else
+    .res 1, $A4
+    .endif
 
 ;; Where each byte of a GET_FILE_INFO or SET_FILE_INFO list is in the directory entry (an offset in DFIL).
 ;;
@@ -534,73 +550,182 @@ V_STATUS:                           ;; the volume's status: bit 7 set when it ha
 ;; The directory's creation date (two bytes), followed by its creation time (two), the SOS version that made it and
 ;; the oldest version it works with.
 H_CREDT:
+    .if VERSION >= 130
     .res 2, $A0
     .byte $F9, $A0                  ; the creation time
     .res 1, $95                     ; the version that made it
     .res 1, $A1                     ; the oldest compatible version
+    .else
+    .byte $81, $A0
+    .byte $B0, $81
+    .res 1, $A0
+    .res 1, $D5
+    .endif
 H_ATTR:                             ;; the directory's attributes
+    .if VERSION >= 130
     .res 1, $AE
+    .else
+    .res 1, $C5
+    .endif
 H_ENTLN:                            ;; the length of each entry in the directory
+    .if VERSION >= 130
     .res 1, $A0
+    .else
+    .res 1, $C2
+    .endif
 H_MAXENT:                           ;; the number of entries in each directory block
+    .if VERSION >= 130
     .res 1, $A0
+    .else
+    .res 1, $C9
+    .endif
 
 ;; The number of files in the directory, followed by the volume's first bitmap block, the volume's size in blocks
 ;; and five reserved bytes.
 H_FCNT:
+    .if VERSION >= 130
     .byte $CC, $D3
     .byte $80, $B6                  ; the first bitmap block
     .byte $E5, $A0                  ; the volume's size
     .byte $81, $9A, $A0, $D3, $A0   ; reserved
+    .else
+    .byte $A0, $A0
+    .byte $C5, $A0
+    .byte $C5, $A4
+    .byte $A0, $BA, $D0, $AA, $C2
+    .endif
 D_DEV:                              ;; the device the entry's volume is on
+    .if VERSION >= 130
     .res 1, $94
+    .else
+    .res 1, $A0
+    .endif
 D_HEAD:                             ;; the header block of the entry's directory
+    .if VERSION >= 130
     .byte $A0, $D2
+    .else
+    .byte $A0, $A0
+    .endif
 D_ENTBLK:                           ;; the directory block that holds the entry
+    .if VERSION >= 130
     .byte $A0, $D5
+    .else
+    .byte $A0, $CC
+    .endif
 D_ENTNUM:                           ;; the entry's number in its block, from 1
+    .if VERSION >= 130
     .res 1, $88
+    .else
+    .res 1, $F0
+    .endif
 
 ;; The directory entry being worked on, as it is on the disk; the D_ names are offsets in it.
 ;; See: <INFTABL>, <MOVENTRY>, <DREVISE>
 DFIL:
 D_STOR = * - DFIL                   ;; the storage type times 16 plus the name's length
+    .if VERSION >= 130
     .res 1, $A0
     .byte $D5, $98, $A0, $F0, $99, $D3, $CC, $A0, $BA, $A0, $A0, $C6, $A0, $A0, $C5 ; the name, 15 bytes
+    .else
+    .res 1, $D9
+    .byte $CC, $A9, $A0, $BA, $C8, $A0, $C6, $A0, $AE, $C5, $ED, $AE, $CF, $CE, $AF
+    .endif
 D_FILID = * - DFIL                  ;; the file's type
+    .if VERSION >= 130
     .res 1, $A0
+    .else
+    .res 1, $A4
+    .endif
 D_FRST = * - DFIL                   ;; the file's first block, its key block
+    .if VERSION >= 130
     .byte $CF, $D3
+    .else
+    .byte $A0, $CD
+    .endif
 D_USAGE = * - DFIL                  ;; the blocks the file uses
+    .if VERSION >= 130
     .byte $A0, $CC
+    .else
+    .byte $C3, $94
+    .endif
 D_EOF = * - DFIL                    ;; the end of file, three bytes
+    .if VERSION >= 130
     .byte $A0, $C9, $A4
+    .else
+    .byte $D0, $AA, $C2
+    .endif
 D_CREDT = * - DFIL                  ;; the creation date, then the creation time and the version that made the file
+    .if VERSION >= 130
     .byte $96, $A0
     .byte $D3, $AE                  ; the creation time
     .res 1, $C3                     ; the version that made the file
+    .else
+    .byte $85, $CF
+    .byte $A2, $A0
+    .res 1, $A0
+    .endif
 D_COMP = * - DFIL                   ;; the oldest version the file works with; this SOS opens only 0
+    .if VERSION >= 130
     .res 1, $C8
+    .else
+    .res 1, $A0
+    .endif
 D_ATTR = * - DFIL                   ;; the access attributes: destroy, rename, backup, write and read enables
+    .if VERSION >= 130
     .res 1, $AA
+    .else
+    .res 1, $B0
+    .endif
 D_AUXID = * - DFIL                  ;; the auxiliary type
+    .if VERSION >= 130
     .res 2, $A0
+    .else
+    .byte $CE, $A8
+    .endif
 D_MODDT = * - DFIL                  ;; the date of the last change
+    .if VERSION >= 130
     .byte $A0, $C5
+    .else
+    .byte $D0, $C2
+    .endif
 D_MODTM = * - DFIL                  ;; the time of the last change
+    .if VERSION >= 130
     .byte $85, $A0
+    .else
+    .byte $A0, $C3
+    .endif
 D_DHDR = * - DFIL                   ;; the header block of the directory the entry is in
+    .if VERSION >= 130
     .res 2, $A0
+    .else
+    .byte $9D, $A0
+    .endif
 CMDADR:                             ;; the address of the routine for the BFM call being made
+    .if VERSION >= 130
     .byte $8E, $AE
+    .else
+    .byte $A0, $88
+    .endif
 
 ;; Scratch storage: the block <ALC1BLK> allocates, the mark plus the count in READ and WRITE, and other passing
 ;; values.
 SCRTCH:
+    .if VERSION >= 130
     .byte $BF, $A0, $A0, $CD, $A0, $C9, $C1, $A0, $9A, $A0, $A0, $FF, $84
+    .else
+    .byte $C3, $A0, $AA, $A0, $90, $A0, $A0, $84, $CF, $B0, $AC, $B7, $80
+    .endif
 OLDEOF:                             ;; the end of file before a WRITE or SET_EOF, to put back after an error
+    .if VERSION >= 130
     .byte $A0, $FF, $BF
+    .else
+    .byte $A0, $85, $A0
+    .endif
 OLDMARK:                            ;; the mark before <RDPOSN> last moved it, for WRITE to put back after an error
+    .if VERSION >= 130
     .byte $9A, $A0, $CE
+    .else
+    .byte $A0, $9E, $C2
+    .endif
 SCRHIGH = >(SCRTCH)                 ;; the page SCRTCH is in
     .include "SwapOutIn.asm"

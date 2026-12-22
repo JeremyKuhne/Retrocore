@@ -29,7 +29,7 @@ internal static class Apple3SdkModules
     internal const int SosKernelOrigin = 0x2000;
 
     /// <summary>
-    ///  The size of SOS 1.3's SOS.KERNEL file.
+    ///  The size of the SOS.KERNEL file, 1.3's and 1.1's.
     /// </summary>
     internal const int SosKernelSize = 22016;
 
@@ -59,6 +59,15 @@ internal static class Apple3SdkModules
     /// <returns>The file's image, its statements at the addresses each module runs from.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleSosKernel(string path) => Assemble(path, SosKernelOrigin, SosKernelSize);
+
+    /// <summary>
+    ///  Assembles SOS 1.1's kernel of 1 February 1982, as the SOS.KERNEL file.
+    /// </summary>
+    /// <param name="path">The <c>SosKernel.asm</c> source.</param>
+    /// <returns>The file's image, its statements at the addresses each module runs from.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleSosKernel11(string path) =>
+        AssembleVersion(path, version: 110, SosKernelOrigin, SosKernelSize);
 
     /// <summary>
     ///  Assembles SOS's bootstrap loader, block 0 of a SOS disk, at <c>$A000</c>.
@@ -143,9 +152,9 @@ internal static class Apple3SdkModules
     /// </remarks>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <param name="folder">The driver's folder, which holds its root of the same name, such as <c>Console</c>.</param>
-    /// <param name="define">
-    ///  A symbol to set to 1 for a build other than the default, such as <c>RELEASE_130</c> for the console's 1.30,
-    ///  or empty.
+    /// <param name="version">
+    ///  The release to build, such as 130 for the console's 1.30, for a source that builds several, or 0 for the
+    ///  source's default.
     /// </param>
     /// <returns>The driver.</returns>
     /// <exception cref="FileNotFoundException">The SDK has no source for the driver.</exception>
@@ -153,13 +162,12 @@ internal static class Apple3SdkModules
     ///  The source has errors, emits no code, assembles to different lengths at the two origins, or its comment record
     ///  runs past what it emits.
     /// </exception>
-    internal static SosDriver BuildSosDriver(string? directory, string folder, string define = "")
+    internal static SosDriver BuildSosDriver(string? directory, string folder, int version = 0)
     {
         ArgumentException.ThrowIfNullOrEmpty(folder);
-        ArgumentNullException.ThrowIfNull(define);
         string root = SourcePath(directory, Path.Join("Drivers", folder, folder + ".asm"));
-        (byte[] code, string comment) = DriverCode(AssembleDriver(root, define, 0));
-        (byte[] moved, _) = DriverCode(AssembleDriver(root, define, DriverShift));
+        (byte[] code, string comment) = DriverCode(AssembleDriver(root, version, 0));
+        (byte[] moved, _) = DriverCode(AssembleDriver(root, version, DriverShift));
         if (moved.Length != code.Length)
         {
             throw new InvalidDataException($"The driver {folder} assembles to different lengths at different origins.");
@@ -248,12 +256,9 @@ internal static class Apple3SdkModules
     // The space a driver's code may take.
     private const int DriverSpace = 0x8000;
 
-    private static AssemblyResult AssembleDriver(string root, string define, int origin)
-    {
-        if (define.Length == 0) { return Assemble(root, origin, DriverSpace); }
-        string wrapper = Path.Join(Path.GetDirectoryName(root), $"_{define}.asm");
-        return Assemble(wrapper, origin, DriverSpace, $"{define} = 1\n.include \"{Path.GetFileName(root)}\"\n");
-    }
+    private static AssemblyResult AssembleDriver(string root, int version, int origin) => version == 0
+        ? Assemble(root, origin, DriverSpace)
+        : AssembleVersion(root, version, origin, DriverSpace);
 
     // A driver's code, after its comment record when it has one, up to the last byte its source emits and padded
     // to a word, and the comment.
@@ -323,7 +328,7 @@ internal static class Apple3SdkModules
     /// <returns>The file.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBusinessBasic11(string path) =>
-        AssembleBusinessBasic(path, version: 110, BusinessBasic11Origin, BusinessBasic11Size);
+        AssembleVersion(path, version: 110, BusinessBasic11Origin, BusinessBasic11Size);
 
     /// <summary>
     ///  Where Business BASIC 1.1's SOS.INTERP starts: its 14-byte header, before the code it loads at <c>$5500</c>.
@@ -342,7 +347,7 @@ internal static class Apple3SdkModules
     /// <returns>The file.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBusinessBasic13(string path) =>
-        AssembleBusinessBasic(path, version: 130, BusinessBasic13Origin, BusinessBasic13Size);
+        AssembleVersion(path, version: 130, BusinessBasic13Origin, BusinessBasic13Size);
 
     /// <summary>
     ///  Where Business BASIC 1.3's SOS.INTERP starts: its 14-byte header, before the code it loads at <c>$5000</c>.
@@ -354,7 +359,8 @@ internal static class Apple3SdkModules
     /// </summary>
     internal const int BusinessBasic13Size = 26461;
 
-    private static AssemblyResult AssembleBusinessBasic(string path, int version, int origin, int size) => Assemble(
+    // Another version sets its symbol and includes the source, from beside it.
+    private static AssemblyResult AssembleVersion(string path, int version, int origin, int size) => Assemble(
         Path.Join(Path.GetDirectoryName(path), $"_VERSION_{version}.asm"),
         origin,
         size,

@@ -182,8 +182,16 @@ SHFTRT:
     bpl @L030
     bmi SHIFT2
 @L050:
+    .if VERSION >= 130
     tay
 @L060:
+    .else
+    ; 1.12 branches back to the TAY, which then makes the color the column. A color of $01-$80 loops for good. Any
+    ; other ends the loop after clearing the last column that comes in and the byte the color gives: column 0 for 0,
+    ; otherwise one $81-$FF past the line's start.
+@L060:
+    tay
+    .endif
     lda BLANK
     sta (BASE1),y
     lda a:TCOLOR
@@ -218,12 +226,14 @@ SHFTLF:
 ;; Copies the viewport's contents to the caller's list for status 18, or from it back to the screen for control 18.
 ;;
 ;; The contents follow the list's first three bytes, a line at a time. In 80 columns each line is its even columns, then
-;; its odd ones; in 40 columns its characters, then their colors. The cursor is off while it copies.
+;; its odd ones; in 40 columns its characters, then their colors. The cursor is off while it copies, except in 1.12.
 ;; In: A = $00 to save the contents, $80 to restore them, SCLIST = the list
 ;; Uses: A, X, Y, FLAGS, TEMP1, TEMP2, WORK1, WORK2
 SCRNDUMP:
     sta FLAGS
+    .if VERSION >= 130
     jsr CURSOR
+    .endif
     lda a:VPHMAX
     sta TEMP2
     inc TEMP2
@@ -302,7 +312,9 @@ SCRNDUMP:
     inx
     bcc @L100
     jsr TBASCAL
+    .if VERSION >= 130
     jsr CURSOR
+    .endif
     rts
 
 ;; Saves BASE1 and BASE2 in <ZPSAVE> for the next request.

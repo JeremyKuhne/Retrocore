@@ -32,30 +32,45 @@
 ;; by 24 viewport in black and white with white text on black, scrolling, automatic return and automatic advance, and
 ;; no cursor until a read shows one.
 ;;
-;; One source builds two releases of the driver. By default it builds 1.31, from the System Utilities disk. With
-;; <RELEASE_130> set to 1 it builds 1.30, from the Business BASIC 1.23 disk, which differs only in its version number
-;; and in how <VERIFY> sets the video switches.
+;; One source builds three releases of the driver. By default it builds 1.31, from the System Utilities disk. With
+;; <VERSION> set to 130 it builds 1.30, from the Business BASIC 1.23 disk, which differs only in its version number
+;; and in how <VERIFY> sets the video switches. With 112 it builds 1.12, from the disks of SOS 1.1's time: the System
+;; Demo, System Utilities, Business BASIC 1.1 and Pascal 1.0. Release 1.12 differs in these ways:
+;;
+;; - It has no comment record; its copyright, of 1980, follows the device information block.
+;; - A read turns the video on once, at its start (<CNSLREAD>), not each time it waits for a key (<GETKEY>).
+;; - <SCRNPICK> clears bit 7 of the character it reads, so the copy key and status 17 return a control character as it
+;;   is, and there is no status 9.
+;; - Status and control 18 also work while control characters are being shown, there is no empty viewport's list, and
+;;   the cursor stays on the screen while they copy (<SCRNDUMP>).
+;; - Control 6 and 8 change the events with interrupts on, and so does <VERIFY> the video switches. Close doesn't
+;;   wait for a download.
+;; - In 40 columns a shift right of two or more columns, but less than the viewport's width, goes wrong: it takes the
+;;   color for the column (<SHIFT1>).
 ;;
 ;; Labels follow Apple's listing, "Apple /// Console Driver 1.31 Source Code Listing"; the comments are our own.
 ;;
-;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .CONSOLE 1.31 and 1.30.
+;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .CONSOLE 1.31, 1.30 and
+;; 1.12.
 
 .cpu Mos6502
 
-;; Set to 1 to build release 1.30 of the driver, from the Business BASIC 1.23 disk; 0, the default, builds 1.31.
-.ifndef RELEASE_130
-RELEASE_130 = 0
+;; Picks the release: 131, the default, 130 or 112.
+.ifndef VERSION
+VERSION = 131
 .endif
 
 DEVTYPE = $61                       ;; the device type in the DIB: a character device, the console
 SUBTYPE = $01                       ;; the device subtype in the DIB
 APPLE = $01                         ;; the manufacturer in the DIB: Apple
 
-;; The driver's version in the DIB, in BCD: $1310 for 1.31, $1300 for 1.30.
-.if RELEASE_130
+;; The driver's version in the DIB, in BCD: $1310 for 1.31, $1300 for 1.30, $1120 for 1.12.
+.if VERSION >= 131
+RELEASE = $1310
+.elseif VERSION >= 130
 RELEASE = $1300
 .else
-RELEASE = $1310
+RELEASE = $1120
 .endif
 
 ;; Jumps through a table of routine addresses, indexed by a value from 0 to 127.

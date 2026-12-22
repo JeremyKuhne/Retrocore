@@ -578,6 +578,16 @@ const atariChoices: MachineChoice[] = [
         default: "atari810"
     },
     {
+        option: "controllerType",
+        label: "Controllers",
+        values: [
+            { label: "Joysticks", detail: "Game controllers, or the numeric keypad, are the joysticks", value: "joystick" },
+            { label: "Paddles", detail: "Each game controller's two sticks are a port's pair of paddles", value: "paddles" },
+            { label: "Light pen", detail: "The pointer over the picture is the pen, in port 1", value: "lightPen" }
+        ],
+        default: "joystick"
+    },
+    {
         option: "sound",
         label: "Sound",
         values: [

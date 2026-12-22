@@ -239,7 +239,8 @@ internal sealed partial class SourceMapModule : IDebugModule
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   At least half its instructions are in memory; data, such as a buffer of zeros, matches empty RAM too.
+    ///   At least half its instructions are in memory and meet the module's condition; data, such as a buffer of zeros,
+    ///   matches empty RAM too.
     ///  </para>
     /// </remarks>
     public bool InMemory(IDebugMemory memory)
@@ -249,7 +250,7 @@ internal sealed partial class SourceMapModule : IDebugModule
         foreach (Statement statement in _statements)
         {
             if (statement.Data) { continue; }
-            if (Holds(memory, statement)) { held++; } else { missed++; }
+            if (Holds(memory, statement) && DocumentsAt(memory, statement.Address)) { held++; } else { missed++; }
             if (held * 2 >= instructions) { return instructions > 0; }
             if (missed * 2 > instructions) { return false; }
         }
@@ -522,6 +523,14 @@ internal sealed partial class SourceMapModule : IDebugModule
 
     /// <inheritdoc/>
     public bool TryResolve(string name, out long value) => _symbols.TryGetValue(name.TrimStart('.'), out value);
+
+    /// <inheritdoc/>
+    public bool Spells(string name)
+    {
+        ReadOnlySpan<char> plain = name.AsSpan().TrimStart('.');
+        return _symbols.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(plain, out string? spelled, out _)
+            && plain.SequenceEqual(spelled);
+    }
 
     // A location and the macro and include lines it came from.
     private static IEnumerable<string> Levels(AssemblyLocation? location)

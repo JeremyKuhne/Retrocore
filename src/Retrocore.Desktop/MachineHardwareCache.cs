@@ -11,6 +11,7 @@ namespace Retrocore.Desktop;
 /// <param name="Model">The machine's model name, or null.</param>
 /// <param name="MouseSlot">The Apple II mouse card slot, or 0 without one.</param>
 /// <param name="SteppingMouseButtons">The stepping mouse button count (1 for Lisa, 3 for Alto, or 0).</param>
+/// <param name="LightPen">Whether the machine has a light pen for the pointer to be.</param>
 /// <param name="SoundModes">The sound modes the machine offers.</param>
 /// <param name="Screens">The monitors the machine's video can be shown on.</param>
 internal sealed record MachineHardwareCache(
@@ -18,5 +19,6 @@ internal sealed record MachineHardwareCache(
     string? Model,
     int MouseSlot,
     int SteppingMouseButtons,
+    bool LightPen,
     IReadOnlyList<string> SoundModes,
     IReadOnlyList<string> Screens);

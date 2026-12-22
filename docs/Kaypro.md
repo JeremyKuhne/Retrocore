@@ -2,9 +2,9 @@
 
 Retrocore's Kaypro II is [`KayproMachine`](../src/Retrocore.Machines.Kaypro/KayproMachine.cs): Non-Linear
 Systems' 1982 luggable, a 2.5 MHz Z80 with 64K of RAM, an 80-by-24 green screen, a serial keyboard and two
-single-sided double-density drives, running CP/M 2.2. Its monitor ROM, character generator, and CP/M MBASIC 5.21 are
-documented SDK sources, so stepping into the ROM or MBASIC debugs at its source; CP/M and its programs come from disk
-images you supply. This guide covers what it emulates and how to debug on it, MBASIC included.
+single-sided double-density drives, running CP/M 2.2. Its monitor ROM, character generator, CP/M and MBASIC
+5.21 are documented SDK sources, so stepping into any of them debugs at its source; the disks CP/M and its programs run
+from are images you supply. This guide covers what it emulates and how to debug on it, MBASIC included.
 [The backlog](backlog/Kaypro.md) has what comes next.
 
 ## The machine
@@ -57,10 +57,12 @@ its bell.
 | --- | --- |
 | [`Kaypro2.asm`](../src/Retrocore.Machines.Kaypro/Roms/Kaypro2.asm) | The 81-149C monitor ROM: its CP/M-style entry points, the SIO and PIO set-up, the boot, the disk routines (blocking and deblocking with Digital Research's Appendix G algorithm and names), the transfer routines it copies to `$FECD`, the keyboard, serial and printer drivers and the screen driver with its escape sequences. |
 | [`Kaypro2CharacterGenerator.asm`](../src/Retrocore.Machines.Kaypro/Roms/Kaypro2CharacterGenerator.asm) | The 81-146A character generator, a glyph a row of dots at a time. |
+| [`Cpm/`](../src/Retrocore.Machines.Kaypro/Roms/Cpm) | CP/M 2.2 as it is on Kaypro's system disk, byte for byte: [`Ccp.asm`](../src/Retrocore.Machines.Kaypro/Roms/Cpm/Ccp.asm), the command processor at `$E400`; [`Bdos.asm`](../src/Retrocore.Machines.Kaypro/Roms/Cpm/Bdos.asm), the BDOS at `$EC00`, in six modules; [`KayproBios.asm`](../src/Retrocore.Machines.Kaypro/Roms/Cpm/KayproBios.asm), Kaypro's BIOS at `$FA00`; and [`KayproBootRecord.asm`](../src/Retrocore.Machines.Kaypro/Roms/Cpm/KayproBootRecord.asm). The CCP and the BDOS are Digital Research's published source with the SDK's names and comments, and the BIOS was worked out from the disk. [Its log](conversions/Cpm.md) has the decisions and what was found. |
 | [`Mbasic/Mbasic.asm`](../src/Retrocore.Machines.Kaypro/Roms/Mbasic/Mbasic.asm) | MBASIC 5.21 for CP/M, `$0100`-`$5FFF`, assembling to a program compatible byte for byte with MBASIC.COM. The root includes 19 modules in address order, following the modules of [GW-BASIC's MIT-licensed source](https://github.com/microsoft/GW-BASIC): the tables and variables, the interpreter, statements, evaluator, LIST, the math package, PTRGET, the console and PRINT USING, strings, the line editor, the disk files and the CP/M file layer, and start-up. The modules are in the maintained style, with Microsoft's names, from GW-BASIC's source and Level2.asm, in `Also:`. Every routine is documented; [its naming log](conversions/Mbasic.md) says which names are the SDK's own and which Microsoft names are in doubt. |
 
-`KayproTests` pin each source by SHA-256, so the tests need no dumps, and compare them byte for byte with the dumps
-in `RETROCORE_KAYPRO` (`81-149c.rom`, `81-146a.bin`, and MBASIC.COM on `MBasic.img`) when they are there.
+`KayproTests` and `KayproCpmTests` pin each source by SHA-256, so the tests need no dumps, and compare them byte for
+byte with the dumps in `RETROCORE_KAYPRO` (`81-149c.rom`, `81-146a.bin`, CP/M on `cpm22-rom149.img`, and MBASIC.COM on
+`MBasic.img`) when they are there.
 
 ## Launching
 
@@ -89,8 +91,11 @@ in `RETROCORE_KAYPRO` (`81-149c.rom`, `81-146a.bin`, and MBASIC.COM on `MBasic.i
 ## Debugging
 
 The CPU thread steps through the monitor ROM in `Kaypro2.asm`, including the transfer routines where the ROM copies
-them, and through MBASIC in its modules under `Mbasic/`: each statement applies wherever memory holds the bytes it assembled to.
-Function breakpoints take the sources' names, such as `READ`, the ROM's disk read that CP/M's BIOS calls. Retrocore
+them, through CP/M under `Cpm/`, and through MBASIC under `Mbasic/`. Each statement applies wherever memory holds the
+bytes it assembled to, so a disk with another version of CP/M shows no source for what differs.
+Function breakpoints take the sources' names, such as `READ`, the ROM's disk read that CP/M's BIOS calls, or
+`SearchNext`, the BDOS's. Names are found in any case, but the spelling given wins: `read` is CP/M's. In the call stack,
+a frame that a BDOS call made says which, as `(BDOS 15, OPEN_FILE)` after its name. Retrocore
 Memory has banks for the RAM under the ROM, the ROM and video RAM, so they can be read and written whichever is
 banked in.
 

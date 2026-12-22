@@ -226,6 +226,18 @@ internal sealed partial class SymbolTable
     internal bool TryResolve(string name, out long value) => _labels.TryGetValue(name.TrimStart('.'), out value);
 
     /// <summary>
+    ///  Gets whether a label is defined in the case a name gives.
+    /// </summary>
+    /// <param name="name">The label name.</param>
+    /// <returns>Whether the label is spelled just so.</returns>
+    internal bool Spells(string name)
+    {
+        ReadOnlySpan<char> plain = name.AsSpan().TrimStart('.');
+        return _labels.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(plain, out string? spelled, out _)
+            && plain.SequenceEqual(spelled);
+    }
+
+    /// <summary>
     ///  Gets the closest preceding source label for a displayed stack frame.
     /// </summary>
     /// <param name="address">The frame's instruction address.</param>

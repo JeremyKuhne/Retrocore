@@ -149,7 +149,21 @@ The Retrocore extension includes material from the projects below.
    CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    SOFTWARE.
 
-6. Codicons (https://github.com/microsoft/vscode-codicons), version 0.0.46-24
+6. Digital Research CP/M 2.2 (http://www.cpm.z80.de/license.html)
+
+   The CP/M 2.2 sources in server/Sdk/Roms/Kaypro/Cpm, Ccp.asm, CcpCommands.asm, Bdos.asm and
+   the Bdos*.asm modules, are Digital Research's (February 1980), written in Retrocore's
+   assembly style with its own names and comments.
+
+   Copyright (c) 1976, 1977, 1978, 1979, 1980 Digital Research
+
+   Let this paragraph represent a right to use, distribute, modify, enhance, and otherwise
+   make available in a nonexclusive manner CP/M and its derivatives. This right comes from the
+   company, DRDOS, Inc.'s purchase of Digital Research, the company and all assets, dating back
+   to the mid-1990's. DRDOS, Inc. and I, Bryan Sparks, President of DRDOS, Inc. as its
+   representative, is the owner of CP/M and the successor in interest of Digital Research assets.
+
+7. Codicons (https://github.com/microsoft/vscode-codicons), version 0.0.46-24
 
    media/codicons/codicon.ttf and codicon.css are copied unchanged from the @vscode/codicons package, which
    Retrocore Memory uses for its icons. The icons are licensed under the Creative Commons Attribution 4.0

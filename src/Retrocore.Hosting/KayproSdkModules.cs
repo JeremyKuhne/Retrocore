@@ -8,7 +8,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the Kaypro II's ROMs, each byte-identical to the chips: the 81-149C monitor ROM and
-///  the 81-146A character generator; and for MBASIC 5.21, byte-identical to MBASIC.COM.
+///  the 81-146A character generator; for MBASIC 5.21, byte-identical to MBASIC.COM; and for CP/M 2.2, byte-identical to
+///  the system on Kaypro's disk.
 /// </summary>
 internal static class KayproSdkModules
 {
@@ -46,6 +47,11 @@ internal static class KayproSdkModules
     ///  Gets MBASIC.COM's size.
     /// </summary>
     internal const int MbasicSize = 0x5F00;
+
+    /// <summary>
+    ///  Gets the folder of CP/M's sources.
+    /// </summary>
+    internal const string CpmFolder = "Cpm";
 
     /// <summary>
     ///  Gets the SDK's Kaypro ROM source directory beside the host.
@@ -86,6 +92,27 @@ internal static class KayproSdkModules
     /// <returns>The assembly, byte-identical to MBASIC.COM from <c>$0100</c>.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleMbasic(string path) => Assemble(path, MbasicSize, MbasicOrigin);
+
+    /// <summary>
+    ///  Assembles a part of the Kaypro II's CP/M 2.2.
+    /// </summary>
+    /// <param name="part">The part.</param>
+    /// <param name="folder">The <see cref="CpmFolder"/> folder.</param>
+    /// <returns>The assembly, byte-identical to the part of the system on Kaypro's disk, where it runs.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleCpm(KayproCpmPart part, string folder)
+    {
+        (string file, int origin, int size) = part switch
+        {
+            KayproCpmPart.BootRecord => ("KayproBootRecord.asm", 0xFA00, 0x0080),
+            KayproCpmPart.CommandProcessor => ("Ccp.asm", 0xE400, 0x0800),
+            KayproCpmPart.Bdos => ("Bdos.asm", 0xEC00, 0x0E00),
+            KayproCpmPart.Bios => ("KayproBios.asm", 0xFA00, 0x0200),
+            _ => throw new ArgumentOutOfRangeException(nameof(part), part, "Unknown part of the Kaypro II's CP/M.")
+        };
+
+        return Assemble(Path.Join(folder, file), size, origin);
+    }
 
     private static AssemblyResult Assemble(string path, int size, int origin = 0)
     {

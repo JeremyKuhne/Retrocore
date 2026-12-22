@@ -23,7 +23,7 @@ public class ContractAnalysisSdkTests
 
     /// <summary>
     ///  Checks the documented routines of the Apple II Monitor and firmware, AppleSoft, the BBC Micro's MOS, BASIC
-    ///  and DFS, the CoCo 3's ROMs and the Kaypro's MBASIC, and reports what disagrees with the code and what the
+    ///  and DFS, the CoCo 3's ROMs and the Kaypro's MBASIC and CP/M, and reports what disagrees with the code and what the
     ///  analysis could not follow.
     /// </summary>
     [TestMethod]
@@ -49,7 +49,10 @@ public class ContractAnalysisSdkTests
             ("CoCo Color BASIC", coco.ColorBasic, "", coco3),
             ("CoCo Extended BASIC", coco.ExtendedBasic, "", coco3),
             ("CoCo 3", coco.Coco3, "", coco3),
-            ("Kaypro MBASIC", KayproSdkModules.AssembleMbasic(Path.Join(s_inputs, "Kaypro", KayproSdkModules.MbasicSource)), "", MemoryMap.AllRam)
+            ("Kaypro MBASIC", KayproSdkModules.AssembleMbasic(Path.Join(s_inputs, "Kaypro", KayproSdkModules.MbasicSource)), "", MemoryMap.AllRam),
+            ("CP/M CCP", KayproSdkModules.AssembleCpm(KayproCpmPart.CommandProcessor, Path.Join(s_inputs, "Kaypro", KayproSdkModules.CpmFolder)), "", MemoryMap.AllRam),
+            ("CP/M BDOS", KayproSdkModules.AssembleCpm(KayproCpmPart.Bdos, Path.Join(s_inputs, "Kaypro", KayproSdkModules.CpmFolder)), "", MemoryMap.AllRam),
+            ("Kaypro BIOS", KayproSdkModules.AssembleCpm(KayproCpmPart.Bios, Path.Join(s_inputs, "Kaypro", KayproSdkModules.CpmFolder)), "", MemoryMap.AllRam)
         ];
 
         int findings = 0;

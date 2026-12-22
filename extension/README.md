@@ -1736,7 +1736,8 @@ the [Drives view](#machine-and-drives), where disks go in and out and are saved.
 default; `B:MBASIC` when it is on drive B) starts MBASIC, the program goes into memory
 and RUN starts it. While MBASIC runs, a BASIC thread steps by statement with the GOSUB
 call stack, variables, arrays and FOR loops, as on the TRS-80, and the CPU thread steps
-through MBASIC's source (`Mbasic/`).
+through MBASIC's source (`Mbasic/`). It steps through CP/M's too (`Cpm/`), and the call
+stack names the BDOS function a program called, such as `(BDOS 15, OPEN_FILE)`.
 
 ## Breakpoints
 

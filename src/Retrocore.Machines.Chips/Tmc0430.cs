@@ -109,6 +109,11 @@ public sealed class Tmc0430
     public int Number => _number;
 
     /// <summary>
+    ///  Gets the GROM's contents, <see cref="Size"/> bytes, for a debugger; reading them moves nothing.
+    /// </summary>
+    public ReadOnlySpan<byte> Contents => _contents;
+
+    /// <summary>
     ///  Gets the address of the next byte a fetch reads; after an address write or a data access it is one more than
     ///  the address of the byte the next data read returns.
     /// </summary>

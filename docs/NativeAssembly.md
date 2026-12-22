@@ -904,8 +904,9 @@ double-byte value only in `DATA`). The shifts take the destination first, as the
 and `CALL` take any GROM address; `BR` and `BS` one in the same 8K. `MOVE` writes its count, source and destination with
 commas for the guide's `FROM` and `TO`, as `MOVE 8,ROM(Table),RAM($0300)`, where `ROM(a)` is a GROM source; the guide's
 `I/O` is written `IO`; `COINC` takes the mapping byte and GROM table address that follow its operands as two more, as
-`COINC RAM($300),RAM($304),0,Table`; and `RAND` always takes its range. `FMT`'s format codes, and the `MOVE` forms with
-a GROM or VDP register destination or an I=1 source, are not encoded, since the guide gives no encoding for them. The
+`COINC RAM($300),RAM($304),0,Table`; and `RAND` always takes its range. `MOVE` also takes an indexed GROM source,
+`ROM(Table($10))`, and as its destination GROM, for a cartridge with RAM there, or the VDP's registers from one on, as
+`MOVE 8,ROM(Table),VDP(0)`. `FMT`'s format codes are not encoded, since the guide gives no encoding for them. The
 guide's macros (`RB`, `SB`, `TBR`, `POP`, `HOME` and Appendix A's) and its `TOP` operand are not supported. Appendix J's
 `A`, `S`, `M` and `D` assemble as `ADD`, `SUB`, `MUL` and `DIV`.
 

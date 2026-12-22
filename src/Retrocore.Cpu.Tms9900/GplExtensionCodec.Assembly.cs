@@ -27,7 +27,8 @@ public sealed partial class GplExtensionCodec
     ///   <c>@a(i)</c> or <c>RAM(a(i))</c>. Its form follows the address's text: a number takes the shortest form that
     ///   holds it, unless written in hexadecimal with three digits (at least form II) or four (form IV); any other
     ///   expression takes form IV, since its value is not known when the instruction's length is. The index must be a
-    ///   number, a CPU RAM byte address. An immediate is an expression, which may start with <c>#</c>.
+    ///   number, a CPU RAM byte address. An immediate is an expression, which may start with <c>#</c>. MOVE also
+    ///   takes <c>ROM(a)</c> and <c>ROM(a(i))</c>, and <c>VDP(n)</c> as its destination.
     ///  </para>
     /// </remarks>
     public override bool TryParse(
@@ -60,18 +61,20 @@ public sealed partial class GplExtensionCodec
 
                 return TryParseImmediate(fieldClass, 1, text, out operand, out error);
             case Move:
-                if (general)
+                if (general) { return TryParseOperand(fieldClass, MoveOperand, text, out operand, out error); }
+                if (grom) { return TryParseRom(fieldClass, text, out operand, out error); }
+                error = $"Expected a GS or ROM(address) as MOVE's source, not '{text}'.";
+                return false;
+            case Destination:
+                if (general) { return TryParseOperand(fieldClass, MoveOperand, text, out operand, out error); }
+                if (grom) { return TryParseRom(fieldClass, text, out operand, out error); }
+                if (StartsWith(span, "VDP(") && span[^1] == ')')
                 {
-                    return TryParseOperand(fieldClass, 1, text, out operand, out error);
+                    return TryParseImmediate(fieldClass, MoveVdpRegister, Trim(text[4..^1]), out operand, out error);
                 }
 
-                if (!grom || span[^1] != ')')
-                {
-                    error = $"Expected a GS or ROM(address) as MOVE's source, not '{text}'.";
-                    return false;
-                }
-
-                return TryParseImmediate(fieldClass, 0, Trim(text[4..^1]), out operand, out error);
+                error = $"Expected a GD, ROM(address) or VDP(register) as MOVE's destination, not '{text}'.";
+                return false;
             default:
                 return TryParseImmediate(fieldClass, 0, text, out operand, out error);
         }
@@ -153,18 +156,7 @@ public sealed partial class GplExtensionCodec
 
         if (TrySplitIndex(body, out ReadOnlyMemory<char> address, out ReadOnlyMemory<char> indexText))
         {
-            if (!TryParseNumber(indexText.Span, out uint index, out _))
-            {
-                error = $"The index '{indexText}' must be a CPU RAM byte's address written as a number, 0 to $FF.";
-                return false;
-            }
-
-            if (index > 0xFF)
-            {
-                error = $"The index '{indexText}' is not a CPU RAM byte's address, 0 to $FF.";
-                return false;
-            }
-
+            if (!TryParseIndex(indexText, out uint index, out error)) { return false; }
             detail |= IndexedFlag | index;
             body = address;
         }
@@ -177,6 +169,58 @@ public sealed partial class GplExtensionCodec
 
         detail |= ChooseForm(body.Span, detail) << FormShift;
         operand = new() { FieldClass = fieldClass, Bits = bits, Detail = detail, Expression = body };
+        return true;
+    }
+
+    // An index: a CPU RAM byte's address, as a number.
+    private static bool TryParseIndex(
+        ReadOnlyMemory<char> text,
+        out uint index,
+        [NotNullWhen(returnValue: false)] out string? error)
+    {
+        error = null;
+        if (!TryParseNumber(text.Span, out index, out _))
+        {
+            error = $"The index '{text}' must be a CPU RAM byte's address written as a number, 0 to $FF.";
+            return false;
+        }
+
+        if (index > 0xFF)
+        {
+            error = $"The index '{text}' is not a CPU RAM byte's address, 0 to $FF.";
+            return false;
+        }
+
+        return true;
+    }
+
+    // MOVE's GROM address, ROM(a) or ROM(a(i)).
+    private static bool TryParseRom(
+        byte fieldClass,
+        ReadOnlyMemory<char> text,
+        out ExtensionOperand operand,
+        [NotNullWhen(returnValue: false)] out string? error)
+    {
+        operand = default;
+        if (text.Span[^1] != ')')
+        {
+            error = $"Expected ')' to close '{text}'.";
+            return false;
+        }
+
+        ReadOnlyMemory<char> body = Trim(text[4..^1]);
+        if (!TrySplitIndex(body, out ReadOnlyMemory<char> address, out ReadOnlyMemory<char> indexText))
+        {
+            return TryParseImmediate(fieldClass, MoveRom, body, out operand, out error);
+        }
+
+        if (!TryParseIndex(indexText, out uint index, out error)
+            || !TryParseImmediate(fieldClass, MoveIndexedRom, address, out operand, out error))
+        {
+            return false;
+        }
+
+        operand = operand with { Detail = index };
         return true;
     }
 
@@ -286,7 +330,7 @@ public sealed partial class GplExtensionCodec
         byte kind = KindOf(operand.FieldClass, operand.Bits);
         if (kind != OperandKind)
         {
-            return kind is Immediate8Kind or BranchKind ? 1 : 2;
+            return FixedSize(kind);
         }
 
         int size = (operand.Detail >> FormShift) switch
@@ -328,6 +372,15 @@ public sealed partial class GplExtensionCodec
 
                 destination[0] = (byte)value;
                 return true;
+            case VdpRegisterKind:
+                if (value is < 0 or > LastVdpRegister)
+                {
+                    error = $"The VDP has registers 0 to 7, not {value}.";
+                    return false;
+                }
+
+                destination[0] = (byte)value;
+                return true;
             case BranchKind:
                 if (value is < 0 or > ushort.MaxValue || (value & 0xE000) != ((extensionAddress - 1) & 0xE000))
                 {
@@ -338,7 +391,7 @@ public sealed partial class GplExtensionCodec
                 bits = (uint)(value >> 8) & 0x1F;
                 destination[0] = (byte)value;
                 return true;
-            case Immediate16Kind or LabelKind or GromKind or TableKind:
+            case Immediate16Kind or LabelKind or GromKind or IndexedGromKind or TableKind:
                 if (value is < short.MinValue or > ushort.MaxValue)
                 {
                     error = $"The value {value} does not fit in two bytes.";
@@ -347,6 +400,11 @@ public sealed partial class GplExtensionCodec
 
                 destination[0] = (byte)(value >> 8);
                 destination[1] = (byte)value;
+                if (KindOf(operand.FieldClass, operand.Bits) == IndexedGromKind)
+                {
+                    destination[2] = (byte)operand.Detail;
+                }
+
                 return true;
         }
 

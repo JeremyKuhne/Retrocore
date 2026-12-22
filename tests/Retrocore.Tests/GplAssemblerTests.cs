@@ -136,6 +136,8 @@ public class GplAssemblerTests
     [DataRow("coinc @1,@2,0,$6000", "ED0201006000")]
     [DataRow("st -1,@18", "BE12FF")]
     [DataRow("move @18,@$300,@$400", "341284008300")]
+    [DataRow("move 7,rom($2000),vdp(1)", "390007012000")]
+    [DataRow("move 7,rom($2000(16)),rom(8192(17))", "2B0007200011200010")]
     public void OtherSpellingsAssemble(string text, string hex)
     {
         AssemblyResult result = new NativeAssembler().Assemble(
@@ -182,6 +184,10 @@ public class GplAssemblerTests
     [DataRow("CLR 5", "Expected @a")]
     [DataRow("XML @5", "Expected a value")]
     [DataRow("MOVE 1,2,@3", "MOVE's source")]
+    [DataRow("MOVE 1,VDP(2),@3", "MOVE's source")]
+    [DataRow("MOVE 1,@2,3", "MOVE's destination")]
+    [DataRow("MOVE 1,@2,VDP(8)", "registers 0 to 7")]
+    [DataRow("MOVE 1,ROM($6000(Index)),@3", "written as a number")]
     [DataRow("RTN @1", "has no form")]
     public void InvalidOperandsAreReported(string text, string message)
     {

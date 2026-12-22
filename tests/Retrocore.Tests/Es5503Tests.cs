@@ -246,7 +246,13 @@ public class Es5503Tests
         chip.Level.Should().Be(0);
         chip.Write(Control, Swap | InterruptAtEnd | Halted);
         chip.Read(Control + 1).Should().Be(FreeRun | InterruptAtEnd | Halted);
-        Scan(chip);
+        Scan(chip, 4);
+        chip.InterruptRequest.Should().BeFalse();
+
+        chip.Write(Control, Swap | InterruptAtEnd);
+        chip.Write(Control, Swap | Halted);
+        chip.Read(Control + 1).Should().Be(FreeRun | InterruptAtEnd);
+        Scan(chip, 4);
         chip.InterruptRequest.Should().BeFalse();
     }
 

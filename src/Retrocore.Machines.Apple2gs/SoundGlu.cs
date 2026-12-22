@@ -47,7 +47,7 @@ public sealed class SoundGlu
     public int Volume => _control & VolumeMask;
 
     /// <summary>
-    ///  Resets the sound chip and clears the registers.
+    ///  Resets the sound chip and clears the control and address registers.
     /// </summary>
     internal void Reset()
     {

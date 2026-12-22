@@ -386,8 +386,8 @@ What the documents, the ROM and MAME said about sound:
 - The gap that [4 IIgs #11] describes, when the odd oscillator of a swapping pair hands over to the even one, follows
   from serving them in order.
 - Table 5-5 has sync mode halt at the end, where the text has the pair start its tables again together. MAME has it go
-  on, and so does this model, as a halted pair would have nothing to synchronize. MAME has an even
-  oscillator start the one below it again; the book's pairs, an even one and the one above it, are followed.
+  on, and so does this model, as a halted pair would have nothing to synchronize. MAME has an even oscillator start the
+  one below it again; the book's pairs, an even one and the one above it, are followed.
 - Sync mode with amplitude modulation is only named by the Toolbox Reference. MAME has an odd oscillator set the volume
   of the next one up. Not modeled.
 - The ROM clears the interrupts by reading the interrupt register 35 times (`$FF7F6F`), so a read clears one. Its
@@ -395,6 +395,8 @@ What the documents, the ROM and MAME said about sound:
   the second read fetches. No document says why that is never another oscillator's interrupt. Here none shows for six
   services after a read that clears one. At the fast speed the 35 reads come closer together than that, so they clear
   only some of 32 waiting interrupts.
+- A 256-byte table sounds at the book's frequency here: 164.7 Hz for `$0334`, with all 32 oscillators enabled. MAME
+  0.289 gives 165.3 Hz, as it takes one byte less than the table off when it wraps.
 - The volume works the amplifier's control pin through four resistors [6, sheet 8], for the speaker too. The control's
   curve is in no document here, so its 16 steps are taken as equal.
 

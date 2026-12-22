@@ -42,5 +42,10 @@ public enum MacMemoryArea : byte
     /// <summary>
     ///  The clock phase bit the ROM checks as it starts.
     /// </summary>
-    Phase
+    Phase,
+
+    /// <summary>
+    ///  The Macintosh Plus's SCSI controller, on the high byte of the bus.
+    /// </summary>
+    Scsi
 }

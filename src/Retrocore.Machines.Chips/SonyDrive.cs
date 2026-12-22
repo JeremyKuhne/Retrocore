@@ -21,10 +21,15 @@ namespace Retrocore.Machines.Chips;
 ///   Apple's 3.5 controller has it (<c>Roms/Disk35/Disk35Drives.asm</c>), and as [2] has it but for the level.
 ///  </para>
 ///  <para>
-///   A track's sectors and speed go by its zone of 16 [1, Appendix B]. A step takes 6 ms, and the drive is ready 36 ms
-///   after it starts, or 152 where the speed changes, and 600 ms after the motor starts, which are the longest that
-///   699-0452-A allows. The disk goes out at once, and stops at once with the motor, but for its turn as it
-///   goes in.
+///   A track's sectors and speed go by its zone of 16 [1, Appendix B]. The head steps in 6 ms, and the drive is ready
+///   36 ms after a step starts, or 152 where the speed changes, and 600 ms after the motor starts, which are the
+///   longest that 699-0452-A allows. The disk goes out at once, and stops at once with the motor, but for its turn as
+///   it goes in.
+///  </para>
+///  <para>
+///   The 800K drive counts the steps it is sent, and takes the next within 72 microseconds [1, 3.4.3.1], while its head
+///   is still on the way, so a step sent then adds its 6 ms to the time to the last track. Here the head is at its new
+///   track at once, and the drive is ready when a real one's would be. The 1.4 MB drive is taken to do the same.
 ///  </para>
 ///  <para>
 ///   A bit cell is 2 microseconds as it is read. A controller whose clock makes its cells a little shorter or longer
@@ -102,6 +107,7 @@ public sealed class SonyDrive
     private bool _isStrobed;
     private long _now;
     private long _stepped;
+    private long _moved;
     private long _ready;
     private long _insertionTurnEnd;
 
@@ -385,8 +391,17 @@ public sealed class SonyDrive
         bool isSpeedChanged = !IsMfm && Zone(track) != Zone(Track);
         Track = track;
         if (isSpeedChanged) { SetCells(); }
-        _stepped = _now + Clocks(milliseconds: IsSingleSided ? 12 : 6);
-        SetReadyIn(isSpeedChanged ? 152 : 36);
+        if (IsSingleSided)
+        {
+            _stepped = _now + Clocks(milliseconds: 12);
+            SetReadyIn(isSpeedChanged ? 152 : 36);
+            return;
+        }
+
+        // The drive has counted the step in 72 microseconds, and its head follows, 6 ms a track and 30 to settle.
+        _stepped = _now + (Clocks(milliseconds: 72) / 1000);
+        _moved = Math.Max(_moved, _now) + Clocks(milliseconds: 6);
+        _ready = Math.Max(_ready, _moved + Clocks(isSpeedChanged ? 146 : 30));
     }
 
     private void SetReadyIn(int milliseconds) => _ready = Math.Max(_ready, _now + Clocks(milliseconds));

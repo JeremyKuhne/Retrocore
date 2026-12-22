@@ -372,10 +372,11 @@ and a disk read from IMD keeps its comment, each track's mode and maps, which se
 with no data, so an unchanged disk saves byte for byte; a disk read from Teledisk (`.td0`), which is read only, saves
 only as another format; JV1 holds single-density tracks of sectors 0-9 on one side, with `$FA` on track 17 and `$FB`
 elsewhere; JV3 cannot hold a sector whose ID names another track or side, or a double-density mark other than `$FB`
-and `$F8`; JVC keeps the header it was read with, and holds tracks of that geometry in double density with `$FB`. On a
-TRS-80 `.dsk` saves as JV1, and on the Color Computer as JVC. A disk saved as another format then comes from that
-image. A drive's `saveFormats` lists what it saves as. A recorder's `recordFormats`, when it records to fewer formats
-than it saves (the Model 100's records only to WAV), lists what Record offers; without it, Record offers what the
+and `$F8`; JVC keeps the header it was read with, or none unless its sides then need one, and holds tracks of that
+geometry in double density with `$FB`. On a TRS-80 `.dsk` saves as JV1, and on the Color Computer as JVC. A disk
+saved as another format then comes from that image. A drive's `saveFormats` lists what it saves as. A recorder's
+`recordFormats`, when it records to fewer formats than it saves (the Model 100's records only to WAV), lists what Record
+offers; without it, Record offers what the
 drive saves as, or, for one that saves nothing, what it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2
 images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)). Commodore's PET, VIC-20 and C64 floppy drives save
 G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a serial 1540/1541); the BBC Micro

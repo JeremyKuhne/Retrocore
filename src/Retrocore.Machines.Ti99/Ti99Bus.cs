@@ -285,8 +285,41 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         _ => OpenBus
     };
 
+    /// <summary>
+    ///  Gets or sets the list each memory cycle is added to, for a debugger; null, the default, to keep none.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A cycle for a byte operand (<see cref="Tms9900BusAccess.EvenByte"/> or
+    ///   <see cref="Tms9900BusAccess.OddByte"/>) is the byte's, though its whole word moves; any other is the word's.
+    ///   The cycles are not numbered.
+    ///  </para>
+    /// </remarks>
+    public List<ProcessorCycle>? Trace { get; set; }
+
     /// <inheritdoc/>
     public BusResponse Read(ushort address, Tms9900BusAccess access, out ushort value)
+    {
+        BusResponse response = ReadCycle(address, out value);
+        Trace?.Add(Cycle(address, access, value, BusOperation.Read));
+        return response;
+    }
+
+    private static ProcessorCycle Cycle(ushort address, Tms9900BusAccess access, ushort value, BusOperation operation)
+    {
+        bool even = (access & Tms9900BusAccess.EvenByte) != 0;
+        bool odd = (access & Tms9900BusAccess.OddByte) != 0;
+        return new()
+        {
+            Address = (uint)((address & 0xFFFE) | (odd ? 1 : 0)),
+            Value = even ? (ushort)(value >> 8) : odd ? (byte)value : value,
+            Operation = operation,
+            IsOpcodeFetch = (access & Tms9900BusAccess.InstructionAcquisition) != 0,
+            IsWord = !even && !odd
+        };
+    }
+
+    private BusResponse ReadCycle(ushort address, out ushort value)
     {
         address &= 0xFFFE;
         Psi.Select(PsiSelect(address));
@@ -312,6 +345,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     /// <inheritdoc/>
     public BusResponse Write(ushort address, Tms9900BusAccess access, ushort value)
     {
+        Trace?.Add(Cycle(address, access, value, BusOperation.Write));
         address &= 0xFFFE;
         Psi.Select(PsiSelect(address));
         switch (address)

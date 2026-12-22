@@ -103,6 +103,87 @@ public class CocoDiskTests
     }
 
     /// <summary>
+    ///  READY is tied true, so a read written before its drive is selected waits for the disk, as OS-9 Level One's
+    ///  driver has it, rather than ending as not ready.
+    /// </summary>
+    [TestMethod]
+    public void CommandBeforeSelectWaitsForTheDisk()
+    {
+        CocoDiskController controller = new(new byte[CocoRoms.BasicSize]);
+        controller.Chip.Insert(0, JvcFormat.Formatted());
+        controller.Write(0xFF40, 0x08);
+        controller.Write(0xFF4A, 1);
+        controller.Write(0xFF48, 0x80);
+        controller.Tick(2_000 * CyclesPerMillisecond);
+        controller.Chip.IsBusy.Should().BeTrue("no index pulse has come to count");
+        controller.Read(0xFF48, 0).Should().Be(0x01, "busy, and ready");
+
+        controller.Write(0xFF40, 0x29);
+        controller.NonMaskableInterrupt.Should().BeFalse("the command has not ended");
+        for (int cycle = 0; !controller.Chip.DataRequest && cycle < 250 * CyclesPerMillisecond; cycle++)
+        {
+            controller.Tick(1);
+        }
+
+        controller.Chip.DataRequest.Should().BeTrue();
+        controller.Read(0xFF4B, 0).Should().Be(0xFF, "the sector's first byte");
+    }
+
+    /// <summary>
+    ///  With no disk a read goes on until a force interrupt ends it, READY being tied true.
+    /// </summary>
+    [TestMethod]
+    public void EmptyDriveSearchesUntilInterrupted()
+    {
+        CocoDiskController controller = new(new byte[CocoRoms.BasicSize]);
+        controller.Write(0xFF40, 0x29);
+        controller.Write(0xFF48, 0x80);
+        controller.Tick(3_000 * CyclesPerMillisecond);
+        controller.Chip.IsBusy.Should().BeTrue();
+        controller.Write(0xFF48, 0xD0);
+        controller.Chip.IsBusy.Should().BeFalse();
+        controller.NonMaskableInterrupt.Should().BeFalse("$D0 ends a command without INTRQ");
+    }
+
+    /// <summary>
+    ///  A write to a protected disk selected after the command, when the controller could no longer refuse it, leaves
+    ///  the disk alone: the drive does not write.
+    /// </summary>
+    [TestMethod]
+    public void ProtectedDiskSelectedDuringAWriteIsKept()
+    {
+        CocoDiskController controller = new(new byte[CocoRoms.BasicSize]);
+        FloppyDisk disk = JvcFormat.Formatted();
+        disk.IsWriteProtected = true;
+        controller.Chip.Insert(0, disk);
+        controller.Write(0xFF40, 0x08);
+        controller.Write(0xFF4A, 1);
+        controller.Write(0xFF48, 0xA0);
+        controller.Write(0xFF40, 0x29);
+        for (int cycle = 0; controller.Chip.IsBusy && cycle < 500 * CyclesPerMillisecond; cycle++)
+        {
+            if (controller.Chip.DataRequest) { controller.Write(0xFF4B, 0x42); }
+            controller.Tick(1);
+        }
+
+        controller.Chip.IsBusy.Should().BeFalse();
+        disk.IsDirty.Should().BeFalse();
+        disk.Track(0, 0)[0].Data.ToArray().Should().AllBeEquivalentTo((byte)0xFF);
+    }
+
+    /// <summary>
+    ///  Disk BASIC gives an I/O error for a drive with no disk: it times the controller out itself.
+    /// </summary>
+    [TestMethod]
+    public void EmptyDriveIsAnIoError()
+    {
+        CocoMachine machine = Create(CocoModel.Coco2);
+        CocoMachineTests.Type(machine, "dir\r");
+        WaitForOk(machine, limit: 60, disk: MediaSpeed.Normal);
+        CocoMachineTests.Screen(machine).Should().Contain("?IO ERROR");
+    }
+
+    /// <summary>
     ///  FM and MFM keep their byte rates, but both use the WD1793's deleted-record status and write mark.
     /// </summary>
     /// <param name="doubleDensity">The density.</param>
@@ -290,6 +371,45 @@ public class CocoDiskTests
         disk.Sides.Should().Be(2);
         disk.Track(0, 1)[0].Data.ToArray().Should().Equal(image[(18 * 256)..(19 * 256)]);
         JvcFormat.Write(disk).Should().Equal(sided);
+    }
+
+    /// <summary>
+    ///  A headerless image of an OS-9 disk has the sides its identification sector gives, and saves back without a
+    ///  header; one whose sector does not describe the image has one side.
+    /// </summary>
+    [TestMethod]
+    public void Os9DiskGivesItsSides()
+    {
+        // DD.TOT, 1,440 sectors; DD.FMT, two sides and double density; DD.SPT, 18.
+        byte[] image = new byte[1440 * JvcFormat.SectorSize];
+        new Random(9).NextBytes(image);
+        ((ReadOnlySpan<byte>)[0x00, 0x05, 0xA0]).CopyTo(image);
+        ((ReadOnlySpan<byte>)[0x03, 0x00, 0x12]).CopyTo(image.AsSpan(0x10));
+        FloppyDisk disk = JvcFormat.Read(image);
+        disk.Sides.Should().Be(2);
+        disk.Cylinders.Should().Be(40);
+        disk.Track(0, 1)[0].Data.ToArray().Should().Equal(image[(18 * 256)..(19 * 256)]);
+        JvcFormat.Write(disk).Should().Equal(image);
+        JvcFormat.Encode(disk, []).Bytes.Should().Equal(image);
+
+        // Without that sector the two sides need a header.
+        FloppySector identification = disk.Track(0, 0)[0];
+        disk.Write(identification, new byte[256], 0xFB);
+        byte[] saved = JvcFormat.Write(disk);
+        saved[..2].Should().Equal([18, 2]);
+        JvcFormat.Read(saved).Sides.Should().Be(2);
+
+        // One side of 80 tracks whose first sector describes two of 40 needs one that says one.
+        image[0x10] = 0x02;
+        disk = JvcFormat.Read(image);
+        disk.Sides.Should().Be(1);
+        disk.Cylinders.Should().Be(80);
+        JvcFormat.Write(disk).Should().Equal(image);
+        image[0x10] = 0x03;
+        disk.Write(disk.Track(0, 0)[0], image.AsSpan(0, 256), 0xFB);
+        saved = JvcFormat.Write(disk);
+        saved.Should().Equal([18, 1, .. image]);
+        JvcFormat.Read(saved).Sides.Should().Be(1);
     }
 
     /// <summary>

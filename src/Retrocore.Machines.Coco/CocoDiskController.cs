@@ -47,7 +47,7 @@ public sealed class CocoDiskController : CocoPak
         Rom = new(diskBasic, autostart: false);
 
         // The WD1793 is clocked at 1 MHz; the time units are twice the CPU's slow clock, about 1.79 MHz.
-        Chip = new((int)(2 * CocoTiming.ClockHertz), wd179x: true);
+        Chip = new((int)(2 * CocoTiming.ClockHertz), wd179x: true, readyTied: true);
         FloppyDrive[] drives = new FloppyDrive[WesternDigitalFloppyDiskController.DriveCount];
         for (int drive = 0; drive < drives.Length; drive++) { drives[drive] = new(Chip, drive, Info(drive)); }
         Drives = drives;

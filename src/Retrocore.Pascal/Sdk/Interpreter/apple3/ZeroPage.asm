@@ -127,7 +127,7 @@ Dictionary = $92
 ;; <DataTop>, which has the same.
 DataBase = $98
 
-;; The data's last word, which is SYSCOM's: <Initialize> puts SYSCOM, and the program stack below it, up to here.
+;; The data's last word, which is SYSCOM's: <Initialize> puts SYSCOM up to here, and the program stack starts below it.
 DataTop = $9A
 
 ;; SYSCOM's address: see <SyscomRecord>.

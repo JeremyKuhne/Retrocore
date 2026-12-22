@@ -40,7 +40,7 @@ MANTISSA_BITS = 24
 ;; The quotient bits <RealMath::DivideMantissas> works out: the mantissa's and the guard byte's.
 QUOTIENT_BITS = 32
 
-;; From how many places on <RealMath::Denormalize> takes a mantissa to be all shifted out. 1.0's is one less.
+;; At how many places <RealMath::Denormalize> makes a result 0 instead of shifting it. 1.0's is one less.
 .if VERSION >= 110
 DENORMAL_SHIFTS = MANTISSA_BITS + 2
 .else
@@ -1322,12 +1322,14 @@ OperandShifts = Work3 + 1
     inc ShiftsNeeded
     inc ShiftsNeeded
 
-    ; When the whole product would be shifted out, leave it 0.
+    ; When the whole product would be shifted out, don't work it out: Denormalize makes it 0.
     SetExponent:
     sta Result+REAL_EXPONENT
     lda ShiftsNeeded
     cmp #DENORMAL_SHIFTS + 1
     bcs Finish
+
+    ; Start the product at 0.
     lda #0
     sta Result+REAL_MANTISSA
     sta Result+REAL_MANTISSA+1

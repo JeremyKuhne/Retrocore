@@ -4,8 +4,138 @@
 
 ; The Apple IIgs's soft switches that the Monitor does not use.
 
+;; The register that sets color or monochrome: bit 7 set for monochrome.
+MonochromeSelect = $C021
+
+;; The text's color in bits 7-4, and its background's in bits 3-0.
+TextColors = $C022
+
+;; The video chip's interrupts: bit 7 set for any, bit 6 for the clock's second, bit 5 for the scan line and bit 4 for
+;; the external one. Bits 2-0 turn the three on, in the same order.
+VgcInterrupts = $C023
+
+;; What the ADB microcontroller sent last: the bits of <ADB_RESPONSE> and the names after it.
+AdbData = $C026
+
+;; The character set's language in bits 7-5, bit 4 set for 50 Hz, and bit 3 set to use the language.
+LanguageSelect = $C02B
+
+;; The byte to or from the clock chip.
+ClockData = $C033
+
+;; The clock chip's transfers in bits 7-5, and the border's color in bits 3-0.
+ClockControl = $C034
+
+;; The serial chip's commands and status for channel A: a register's number first, then the register.
+SccCommandA = $C039
+
+;; The serial chip's data for channel B.
+SccDataB = $C03A
+
+;; The serial chip's data for channel A.
+SccDataA = $C03B
+
 ;; The sound control register: the volume in bits 0-3.
 SoundControl = $C03C
+
+;; The byte to or from the sound chip or its memory. A read gives what the read before it asked for.
+SoundData = $C03D
+
+;; The address in the sound chip or its memory, a word.
+SoundAddress = $C03E
+
+;; Any access clears the interrupts of vertical blanking and the quarter-second timer.
+MegaInterruptsOff = $C047
+
+; Bits of these registers.
+
+;; The bit of <VgcInterrupts> that turns the scan line interrupt on.
+VGC_SCAN_LINE_ENABLE = %00000010
+
+;; The bit of <VgcInterrupts> for a scan line interrupt.
+VGC_SCAN_LINE = %00100000
+
+;; The bit of <VgcInterrupts> that turns the clock's interrupt on.
+VGC_SECOND_ENABLE = %00000100
+
+;; The bit of <VgcInterrupts> for the clock's second.
+VGC_SECOND = %01000000
+
+;; The bit of <VgcInterrupts> that turns the external interrupt on.
+VGC_EXTERNAL_ENABLE = %00000001
+
+;; The bit of <VgcInterrupts> for an external interrupt.
+VGC_EXTERNAL = %00010000
+
+;; The bit of <AdbData> for the response to a command.
+ADB_RESPONSE = %10000000
+
+;; The bit of <AdbData> for the microcontroller's abort.
+ADB_ABORT = %01000000
+
+;; The bit of <AdbData> for Control-Apple-Escape.
+ADB_DESK_MANAGER = %00100000
+
+;; The bit of <AdbData> for the flush of the keyboard's buffer.
+ADB_FLUSH = %00010000
+
+;; The bit of <AdbData> for a device that asks for service.
+ADB_SERVICE_REQUEST = %00001000
+
+;; The bit of <KeyboardMouseStatus> for data from the ADB microcontroller.
+ADB_DATA_FULL = %00100000
+
+;; The bit of <KeyboardMouseStatus> for a key.
+KEYBOARD_FULL = %00001000
+
+;; The bit of <KeyboardMouseStatus> that turns the keyboard's interrupt on.
+KEYBOARD_INTERRUPT = %00000100
+
+;; The bit of <MegaInterruptFlags> and <MegaInterruptEnable> for the quarter-second timer.
+QUARTER_SECOND_INTERRUPT = %00010000
+
+;; The bit of <VideoMode> that shows double hi-res in black and white.
+VIDEO_DOUBLE_HI_RES_MONO = %00100000
+
+;; The bit of <ClockControl> that starts a transfer, and stays set until it ends.
+CLOCK_START = %10000000
+
+;; The bit of <ClockControl> that reads from the chip.
+CLOCK_READ = %01000000
+
+;; The bit of <ClockControl> that keeps the chip for another byte.
+CLOCK_HOLD = %00100000
+
+;; The first command for the clock's battery-powered memory, with the address's bits 7-5 in its low three bits.
+CLOCK_COMMAND_MEMORY = %00111000
+
+;; The command that writes the lowest byte of the clock's seconds.
+CLOCK_COMMAND_SECONDS = $01
+
+;; What <CLOCK_COMMAND_SECONDS> goes up by for each byte after the first.
+CLOCK_NEXT_SECONDS = 4
+
+;; The bit that makes a command read.
+CLOCK_COMMAND_READ = %10000000
+
+;; The bytes of the clock's seconds.
+CLOCK_TIME_SIZE = 4
+
+;; The serial chip's register 11 when written: where its clocks come from.
+SCC_CLOCK_CONTROL = 11
+
+;; What <ResetDevices> puts in <SCC_CLOCK_CONTROL>: a crystal as the clock, and the chip's baud rate generator for
+;; sending and receiving, and on its clock pin.
+SCC_CLOCK_BY_CRYSTAL = %11010010
+
+;; The serial chip's register 3 when read: the interrupts of both channels.
+SCC_INTERRUPT_PENDING = 3
+
+;; The bits of <SCC_INTERRUPT_PENDING> for channel B.
+SCC_CHANNEL_B_PENDING = %00000111
+
+;; The sound chip's register for its interrupts: bit 7 is clear when an oscillator has one.
+SOUND_CHIP_INTERRUPT = $E0
 
 ;; The shadow register: a bit for each part of the video memory, set to stop its copy to the slow banks.
 ShadowRegister = $C035
@@ -17,6 +147,22 @@ STATE_INTERNAL_ROM = %00000001
 
 ;; The bit of <StateRegister> for the language card's bank at $D000: set for bank 2.
 STATE_LANGUAGE_CARD_BANK = %00000100
+
+;; The bit of <StateRegister> for PAGE2.
+STATE_PAGE_2 = %01000000
+
+;; The bits of the shadow register that an interrupt keeps: hi-res and Super Hi-Res. Text and the I/O space are always
+;; shadowed then.
+INTERRUPT_SHADOW = %00011110
+
+;; The bits of the speed register that an interrupt keeps.
+INTERRUPT_SPEED = %10011111
+
+;; The processor's B flag, in the P that an interrupt pushes in emulation mode.
+PROCESSOR_BREAK = %00010000
+
+;; The processor's flag that keeps interrupts off.
+PROCESSOR_NO_INTERRUPTS = %00000100
 
 ; The bank.
 
@@ -42,6 +188,12 @@ JSR_OPCODE = $20
 
 ;; The opcode of jsl.
 JSL_OPCODE = $22
+
+;; The opcode of bcc.
+BCC_OPCODE = $90
+
+;; The opcode of rtl.
+RTL_OPCODE = $6B
 
 ;; The opcode of brl.
 BRL_OPCODE = $82
@@ -97,6 +249,22 @@ PickNibble = $F879
 
 ;; Inherit: <Apple2gsMonitor:PrintThreeBlanks::XBlanks>
 PrintXBlanks = $F94A
+
+;; Jumps through <BreakVector>: the last instruction of <Apple2gsMonitor:Break>.
+JumpThroughBreakVector = $00FA56
+
+;; Inherit: <Apple2gsMonitor:CallUserIrq>
+CallUserIrq = $00FD3D
+
+;; An rti in bank $00, in the interrupt vectors' code.
+InterruptReturn = $00C072
+
+;; Puts <SlotRomSettings> in <SlotRomSelect>, and sets the speed register: part of
+;; <Apple2gsMonitor:Startup::RestoreSlotsAndSpeed>, after its cli.
+RestoreSlotsAndSpeed = $F9E1
+
+;; The ROM's version, which <Apple2gsMonitor:IdentifyMachine> gives a program in Y.
+VersionByte = $FB59
 
 ;; Inherit: <Apple2gsMonitor:NextInstruction>
 GetNextAddress = $F953
@@ -304,34 +472,50 @@ SaveScreenHoles = $9C17
 ;; Puts back the screen holes that <SaveScreenHoles> saved.
 RestoreScreenHoles = $9C1A
 
-; The firmware above the functions.
+; The firmware right above the functions, and what they use of the rest.
 
-;; Writes the clock chip's protection and test registers at power-up.
-PrepareClock = $FFB4F2
+;; Sets <CursorFlash> from the Control Panel's setting.
+SetCursorFlash = $C3EA
 
-;; What the vectors in bank $E1 that no one has taken jump to: it returns with the carry set.
-DefaultVector = $FFB5DE
+;; Asks the ADB microcontroller for the character sets and keyboard layouts that it has, for the settings' lists, and
+;; gives it the settings.
+SendAdbSettings = $85CB
 
-;; What <MicroVector> jumps to: it resets the ADB devices and the Monitor's memory, and keeps the cursor.
-MicroInterrupt = $FFB686
+;; Synchronizes with the ADB microcontroller and gives it the settings, or shows a fatal error.
+ResetAdb = $84FC
 
-;; Resets the serial ports, the Monitor's modes and the ADB devices (function $A3).
-ResetDevices = $B695
+;; Inherit: <Apple2gsMonitor:SOFT_ENTRY_CHECK>
+SOFT_ENTRY_CHECK = $A5
 
-;; Sets the slots from the Control Panel's settings.
-SelectSlots = $B715
+;; The highest value for each setting, and 1 more.
+SettingLimits = $FF893D
 
-;; Goes back to an interrupted program, with the registers from <BreakAccumulator> up.
-RestoreProgram = $BA3E
+;; Each setting's standard value.
+SettingDefaults = $FF898A
 
-;; Shows the machine's name and the copyright notices (function $A4).
-ShowCopyright = $BB94
+;; Moves the cursor to the start of a line of a screen of 40 columns, or of 40 in the middle of 80.
+;; In: Y = the line
+;; Keeps: A
+MoveToLine = $9612
 
-;; The four jumps for the vectors from <InterruptVectors> up.
-VectorTable1 = $FFBBC2
+;; Prints a message, by a 16-bit number: part of <PrintMessage>. The registers have 8 bits after it.
+;; In: A = the message's number
+PrintMessage16 = $C085
 
-;; The ten jumps for the vectors from <FirmwareVectors> up, right after the four of <VectorTable1>.
-VectorTable2 = $FFBBD2
+;; What the vector at $E10098 jumps to: <PrintMessage> and an rtl.
+PrintMessage8Far = $FFC4F3
+
+;; What the vector at $E1009C jumps to: <PrintMessage16> and an rtl.
+PrintMessage16Far = $FFC4F7
+
+;; The Control Panel.
+ControlPanel = $FF9283
+
+;; Shows text page two as a desk accessory, until a key is pressed.
+ShowTextPage2 = $FF91AC
+
+;; What <UserCommandVector> starts as: goes to <UserJump> in emulation mode.
+CallUserCommand = $00FE19
 
 ;; Prints a message of the table at <MessagePointer>.
 ;; In: A = the message's number
@@ -385,10 +569,19 @@ MESSAGE_FATAL_ERROR = $0C
 ;; The message "Welcome...Control-Y Return exits", for <VisitMonitor>.
 MESSAGE_WELCOME = $FD
 
-;; The message with the names of the people who made the machine.
+;; The message with the names of the people who made the machine: <Credits>.
 MESSAGE_CREDITS = $FE
 
+;; The first message that <ShowCopyright> prints, the machine's name.
+MESSAGE_STARTUP = $FF
+
+;; The last message that <ShowCopyright> prints, before the ROM's version.
+MESSAGE_ROM_VERSION = $0104
+
 ; The Toolbox's functions.
+
+;; The Toolbox's TLReset, in the Tool Locator.
+TOOL_RESET_LOCATOR = $0501
 
 ;; The Toolbox's WriteTimeHex, in the Miscellaneous Tool Set: sets the clock from six bytes.
 TOOL_WRITE_TIME = $0E03
@@ -426,20 +619,81 @@ HEARTBEAT_SIGNATURE = $A55A
 ;; Also: INTMGRV (IIGSFR87)
 InterruptVectors = $E10010
 
+;; The vector of a COP.
+;; Also: COPMGRV (IIGSFR87)
+CoprocessorVector = $E10014
+
+;; The vector of an ABORT.
+;; Also: ABORTMGRV (IIGSFR87)
+AbortVector = $E10018
+
 ;; The vector of the machine's failure, which starts as <ShowFatalError>.
 ;; Also: SYSDMGRV (IIGSFR87)
 SystemDeathVector = $E1001C
 
-;; The first vector that <InitVectors> starts as <DefaultVector>: AppleTalk's interrupt.
+;; The first vector that <InitVectors> starts as <DefaultVector>: <NetworkVector>.
 DefaultVectors = $E10020
+
+;; The vector of the AppleTalk network's interrupt. The Firmware Reference calls it IRQ.APTALK.
+NetworkVector = $E10020
+
+;; The vector of the serial ports' interrupt. The Firmware Reference calls it IRQ.SERIAL.
+SerialVector = $E10024
+
+;; The vector of the scan line interrupt. The Firmware Reference calls it IRQ.SCAN.
+ScanLineVector = $E10028
+
+;; The vector of the sound chip's interrupt. The Firmware Reference calls it IRQ.SOUND.
+SoundVector = $E1002C
+
+;; The vector of the vertical blanking interrupt. The Firmware Reference calls it IRQ.VBL.
+VerticalBlankVector = $E10030
+
+;; The vector of the mouse's interrupt. The Firmware Reference calls it IRQ.MOUSE.
+MouseVector = $E10034
+
+;; The vector of the quarter-second timer's interrupt. The Firmware Reference calls it IRQ.QTR.
+QuarterSecondVector = $E10038
+
+;; The vector of the keyboard's interrupt. The Firmware Reference calls it IRQ.KBD.
+KeyboardVector = $E1003C
+
+;; The vector of the response to an ADB command. The Firmware Reference calls it IRQ.RESPONSE.
+ResponseVector = $E10040
+
+;; The vector of an ADB device that asks for service. The Firmware Reference calls it IRQ.SRQ.
+ServiceRequestVector = $E10044
+
+;; The vector of Control-Apple-Escape. The Firmware Reference calls it IRQ.DSKACC.
+DeskManagerVector = $E10048
+
+;; The vector of the flush of the keyboard's buffer. The Firmware Reference calls it IRQ.FLUSH.
+FlushVector = $E1004C
 
 ;; The vector of the ADB microcontroller's abort interrupt, which starts as <MicroInterrupt>. The Firmware Reference
 ;; calls it IRQ.MICRO.
 MicroVector = $E10050
 
+;; The bytes of <FlushVector> and <MicroVector>, which <ResetDevices> keeps.
+KEPT_VECTOR_BYTES = 8
+
+;; The vector of the clock's second. The Firmware Reference calls it IRQ.1SEC.
+SecondVector = $E10054
+
+;; The vector of the video chip's external interrupt. The Firmware Reference calls it IRQ.EXT.
+ExternalVector = $E10058
+
+;; The vector of any other interrupt. The Firmware Reference calls it IRQ.OTHER.
+OtherVector = $E1005C
+
 ;; The vector of the bell: a routine that returns with the carry clear has rung it, and set, wants the firmware's.
 ;; Also: BELLVECTOR (IIGSFR87)
 BellVector = $E1006C
+
+;; The vector of a BRK, COP or ABORT, for a debugger: a routine that returns with the carry clear has dealt with it, and
+;; set, wants the user's BRK handler.
+;; Also: BREAKVECTOR (IIGSFR87)
+DebuggerVector = $E10070
 
 ;; The vector of the T command: a routine that returns with the carry set wants "Trace" printed.
 ;; Also: TRACEVECTOR (IIGSFR87)
@@ -473,39 +727,67 @@ LAST_DEFAULT_VECTOR = $5C
 
 ; The firmware's memory in bank $E1.
 
-;; A word that <ResetMemory> clears.
-FirmwareWordC3 = $E100C3
+;; The Mega II's interrupts that were on when the interrupt handler looked: bits of <MegaInterruptFlags>.
+MegaInterruptsSeen = $E100C3
 
-;; A word that <ResetMemory> clears.
-FirmwareWordC5 = $E100C5
+;; What the interrupt handler read from <AdbData>.
+AdbDataSeen = $E100C4
+
+;; What the interrupt handler read from <KeyboardMouseStatus>.
+AdbStatusSeen = $E100C5
+
+;; The interrupts to call the user's handler for: a bit goes out at the top after each call.
+UserInterrupts = $E100C6
 
 ;; How many interrupts the firmware is handling. <RestoreProgram> counts it down, so <Go> counts it up first.
 InterruptDepth = $E100CB
 
+;; What the interrupt handler read from the sound chip's <SOUND_CHIP_INTERRUPT>.
+SoundInterruptSeen = $E100CC
+
 ;; A byte that <InitVectors> clears.
 FirmwareFlagD6 = $E100D6
 
-;; A byte that <ResetMemory> clears.
-FirmwareFlagD7 = $E100D7
+;; Not 0 when the user's handler gets every vertical blanking interrupt: the mouse firmware sets it, with the mode bit
+;; that asks for one.
+VerticalBlankForUser = $E100D7
 
-;; A byte that <ResetMemory> clears.
-FirmwareFlag101 = $E10101
+;; Not 0 when the serial chip interrupted and the network's or the ports' vector left it for the user's handler.
+SerialForUser = $E10101
 
-;; A word that <ResetMemory> clears.
-FirmwareWord103 = $E10103
+;; The bits of <SCC_INTERRUPT_PENDING> for the port that has the network, 0 for none.
+NetworkInterrupts = $E10103
+
+;; The bits of <SCC_INTERRUPT_PENDING> for the ports that the firmware serves.
+SerialInterrupts = $E10104
+
+;; The first two bytes that the interrupt handler read from the network's port.
+NetworkData = $E10105
 
 ; The registers that the interrupt handler saves and restores, in the order of the Monitor's.
 
 ;; A, a word, the first of the registers that a BRK saved and <RestoreProgram> takes.
 BreakAccumulator = $E10108
 
+;; X, a word.
+BreakX = $E1010A
+
+;; Y, a word.
+BreakY = $E1010C
+
 ;; The stack pointer, a word, with the address and flags for an rti still on the stack.
 BreakStack = $E1010E
+
+;; D, a word.
+BreakDirect = $E10110
 
 ;; P.
 BreakProcessor = $E10112
 
-;; Emulation mode: 1 when it was on.
+;; The data bank.
+BreakDataBank = $E10113
+
+;; The mode in bit 0: 1 when emulation mode was on.
 BreakEmulation = $E10114
 
 ;; The program bank.
@@ -629,6 +911,90 @@ ACCESSORIES_IN_LIST = %01000000
 
 ;; The volume that the firmware puts in <SoundControl>.
 SoundVolume = $E100CA
+
+;; The loops that the 80-column firmware's cursor still waits before it changes.
+CursorFlash = $E10145
+
+;; The sound volume for the Toolbox, in bits 7-4.
+ToolVolume = $E11DB0
+
+; The copy of the battery-powered memory: the Control Panel's settings, then what other programs keep.
+
+;; The first setting.
+Settings = $E102C0
+
+;; How many settings have standard values.
+SETTING_COUNT = $52
+
+;; The Control Panel's setting for a monochrome screen: 1 for monochrome.
+SettingMonochrome = $E102D8
+
+;; The Control Panel's color for text.
+SettingTextColor = $E102DA
+
+;; The Control Panel's color for the background.
+SettingBackground = $E102DB
+
+;; The Control Panel's color for the border.
+SettingBorder = $E102DC
+
+;; The Control Panel's setting for 50 or 60 Hz: 1 for 50.
+SettingFrequency = $E102DD
+
+;; The Control Panel's sound volume.
+SettingVolume = $E102DE
+
+;; The Control Panel's system speed: 1 for fast.
+SettingSpeed = $E102E0
+
+;; The Control Panel's slots, one byte each from slot 1's at 1: 0 for the built-in firmware, and 1 for a card.
+SettingSlots = $E102E0
+
+;; The Control Panel's display language.
+SettingLanguage = $E102E9
+
+;; The setting for the display language, by number.
+SETTING_LANGUAGE = SettingLanguage - Settings
+
+;; The setting for the keyboard's layout, by number.
+SETTING_KEYBOARD_LAYOUT = $2A
+
+;; The setting for the RAM disk's smallest size, by number.
+SETTING_RAM_DISK_MINIMUM = $36
+
+;; The setting for the RAM disk's largest size, by number.
+SETTING_RAM_DISK_MAXIMUM = $37
+
+;; The setting with the count of the display languages, by number. Their numbers follow, then the count of the keyboard
+;; layouts and their numbers.
+SETTING_LANGUAGE_COUNT = $38
+
+;; How many display languages there can be.
+MAXIMUM_LANGUAGES = 8
+
+;; How many keyboard layouts there can be.
+MAXIMUM_LAYOUTS = 16
+
+;; What the lists' numbers and the count of the layouts are below.
+LIST_ENTRY_LIMIT = $20
+
+;; The checksum of the memory before it, a word.
+SettingsChecksum = $E103BC
+
+;; The checksum with the bits of <CHECKSUM_MASK> turned over, a word.
+SettingsChecksumCheck = $E103BE
+
+;; The bits that <GetChecksum> turns over for <SettingsChecksumCheck>.
+CHECKSUM_MASK = $AAAA
+
+;; How many readings <ReadTime> has started.
+ClockReadings = $E103E0
+
+;; The clock's time, the seconds since the start of 1904 in four bytes, lowest first.
+ClockTime = $E103E1
+
+;; The time for <WriteTime> to set, as <ClockTime> has it.
+ClockNewTime = $E103E5
 
 ;; The Control Panel's pitch for the bell.
 SettingPitch = $E102DF

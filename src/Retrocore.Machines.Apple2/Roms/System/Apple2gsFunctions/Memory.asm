@@ -280,9 +280,6 @@ KEPT_STATE = <~(STATE_LANGUAGE_CARD_ROM | STATE_LANGUAGE_CARD_BANK | STATE_INTER
     ; Falls into RestoreState.
 .endproc
 
-;; The bit of <StateRegister> for text page two.
-STATE_PAGE_2 = %01000000
-
 ;; Puts back the state register, with the text page the screen shows now, and takes back the byte in the accumulator's
 ;; high half.
 ;; In: A = the state, with the byte in the high half

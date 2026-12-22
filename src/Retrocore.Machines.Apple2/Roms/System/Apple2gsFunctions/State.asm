@@ -144,15 +144,15 @@ BELL_FADE_WAIT = 5
     pha
     plb
     stz a:OutputState
-    stz a:FirmwareFlagD7
+    stz a:VerticalBlankForUser
     stz a:InterruptDepth
-    stz a:FirmwareFlag101
+    stz a:SerialForUser
     rep #%00100000
     .a16
-    stz a:FirmwareWord103
+    stz a:NetworkInterrupts
     stz a:FirmwareWord143
-    stz a:FirmwareWordC3
-    stz a:FirmwareWordC5
+    stz a:MegaInterruptsSeen
+    stz a:AdbStatusSeen
 
     ; The task: every heartbeat, with the Toolbox's signature and a jump to its code.
     lda #1
@@ -310,9 +310,9 @@ VECTOR_TABLE_SIZE = $28
 
     ;; Copies the tables. What follows the four jumps of <VectorTable1> is written over below.
     CopyTables:
-    lda l:VectorTable2,x
+    lda l:FIRMWARE_BANK + VectorTable2,x
     sta a:FirmwareVectors,x
-    lda l:VectorTable1,x
+    lda l:FIRMWARE_BANK + VectorTable1,x
     sta a:InterruptVectors,x
     dex
     bpl CopyTables
@@ -348,7 +348,7 @@ VECTOR_TABLE_SIZE = $28
 
     ;; Stores a jump to <DefaultVector>, in two words.
     NextVector:
-    ldy #.hiword(DefaultVector) << 8 | .loword(DefaultVector) >> 8
+    ldy #.hiword(FIRMWARE_BANK) << 8 | .loword(DefaultVector) >> 8
     lda #(.loword(DefaultVector) & $FF) << 8 | JML_OPCODE
     sta a:DefaultVectors,x
     tya
@@ -367,7 +367,7 @@ VECTOR_TABLE_SIZE = $28
     sep #%00110000
     .a8
     .i8
-    lda #.bankbyte(MicroInterrupt)
+    lda #.bankbyte(FIRMWARE_BANK)
     sta a:MicroVector + 3
     stz a:FirmwareFlagD6
     plb
@@ -440,7 +440,7 @@ VECTOR_TABLE_SIZE = $28
     lda #0
     sta BootFlags
     sta BootFlags + 1
-    jsl PrepareClock
+    jsl FIRMWARE_BANK + PrepareClock
     jsr StartDiskPort
     jmp PrepareToolMemory
 .endproc

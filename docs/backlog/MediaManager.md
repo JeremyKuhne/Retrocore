@@ -132,7 +132,7 @@ offered separately and is an unsaved change like any other. Recover lists delete
   rename, set attributes, make a directory, free space and check. Each says which it supports and why not. The members
   arrive with the phase that implements them.
 - An image is recognized by its contents first and its extension second. When two readings fit, both are reported, and
-  the window asks and remembers.
+  the window lists the volumes of each.
 - A volume works on sectors or blocks, not on a file format, so a file can be changed inside a WOZ, DMK or JV3 image
   too. Only the tracks or sectors touched are rewritten, and copy-protected tracks stay as they were.
 - An image can hold several volumes: hard disk partitions, the two sides of an Acorn disk, a Pascal area on a ProDOS

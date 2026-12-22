@@ -99,7 +99,6 @@ internal sealed class MediaWindow : Window
     private MediaPane _active;
     private FilePreviewKind? _form;
     private int _previews;
-    private int _opens;
     private bool _finding;
     private List<(string Label, string Path, string Icon)> _local = [];
     private List<(string Label, string Path, string Icon)> _libraries = [];
@@ -152,7 +151,7 @@ internal sealed class MediaWindow : Window
         ];
 
         _zoom.Child = Layout();
-        _zoom.LayoutTransform = new ScaleTransform(settings.Scale, settings.Scale);
+        ApplyZoom();
         Content = new Panel { Children = { _zoom, _overlay, _notifications } };
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
 
@@ -204,6 +203,19 @@ internal sealed class MediaWindow : Window
     ///  Gets the messages of the notifications showing now, for the tour.
     /// </summary>
     internal IEnumerable<string?> Notifications => _notifications.Children.Select(AutomationProperties.GetName);
+
+    /// <summary>
+    ///  Gets whether a drive's medium can be opened: a disk, as tapes' files are not read yet.
+    /// </summary>
+    /// <param name="device">The drive.</param>
+    /// <returns>Whether it can.</returns>
+    internal static bool CanBrowse(DeviceState device) =>
+        device.Media is not null && device.Generation is not null && device.Kind is not (DeviceKind.Cartridge or DeviceKind.TapeDrive);
+
+    /// <summary>
+    ///  Takes the zoom from the settings.
+    /// </summary>
+    internal void ApplyZoom() => _zoom.LayoutTransform = new ScaleTransform(_settings.Scale, _settings.Scale);
 
     private bool TwoPanes => _left.IsVisible && _right.IsVisible;
 
@@ -290,13 +302,8 @@ internal sealed class MediaWindow : Window
         }
 
         await CopyTo(items, folder);
-        foreach (MediaPane pane in new[] { _left, _right })
-        {
-            if (pane.Location is LocalLocation local && string.Equals(local.Folder, folder, LaunchMedia.PathComparison))
-            {
-                await pane.ReadAgain();
-            }
-        }
+        await _left.FolderChanged(folder);
+        await _right.FolderChanged(folder);
     }
 
     /// <summary>
@@ -304,6 +311,7 @@ internal sealed class MediaWindow : Window
     /// </summary>
     internal void ToggleSinglePane()
     {
+        ShowPanes();
         bool single = TwoPanes;
         Other.IsVisible = !single;
         _between.IsVisible = !single;
@@ -466,17 +474,20 @@ internal sealed class MediaWindow : Window
 
     private void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
 
-    // Opens a place in the pane active as it is asked for, though another may be by the time it is read. Of several asked for in turn,
-    // the last shows, and the others are tabs behind it.
-    private async Task OpenAsync(Func<MediaLocation> open, string? path)
+    // Opens a place in the pane active as it is asked for, though another may be by the time it is read. Of several
+    // asked for in turn, the last shows, and the others are tabs behind it.
+    private async Task OpenAsync(Func<MediaLocation> open, string? path, MediaPane? into = null)
     {
-        MediaPane pane = _active;
-        int asked = ++_opens;
+        MediaPane pane = into ?? _active;
+        int asked = pane.Ask();
         try
         {
             MediaLocation location = await Task.Run(open);
             if (path is not null && location is ImageLocation) { OpenedImage(Path.GetFullPath(path)); }
-            bool last = asked == _opens;
+            bool last = pane.IsLast(asked);
+
+            // Its pane may have been hidden since.
+            if (!pane.IsVisible) { pane = _active; }
             pane.OpenTab(location, last);
             if (!last || pane != _active) { return; }
             ShowPanes();
@@ -496,12 +507,13 @@ internal sealed class MediaWindow : Window
 
     private void OpenedImage(string path)
     {
-        _settings.AddRecentImage(path);
+        _session.AddRecentImage(path);
         ShowPlaces();
     }
 
     private async Task PickImage()
     {
+        MediaPane pane = _active;
         IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open Image",
@@ -510,7 +522,7 @@ internal sealed class MediaWindow : Window
 
         foreach (IStorageFile file in files)
         {
-            if (file.TryGetLocalPath() is { } path) { await OpenAsync(() => MediaLocation.Of(path), path); }
+            if (file.TryGetLocalPath() is { } path) { await OpenAsync(() => MediaLocation.Of(path), path, pane); }
         }
     }
 
@@ -525,7 +537,7 @@ internal sealed class MediaWindow : Window
         List<TreeNode> drives =
         [
             .. host.DeviceStates()
-                .Where(device => device.Media is not null && device.Generation is not null && device.Kind != DeviceKind.Cartridge)
+                .Where(device => CanBrowse(device))
                 .Select(device => new TreeNode
                 {
                     Id = $"drive/{device.Id}",
@@ -538,7 +550,7 @@ internal sealed class MediaWindow : Window
         ];
 
         if (drives.Count != 0) { roots.Add(Section("machine", host.Name, drives)); }
-        List<TreeNode> recent = [.. _settings.RecentImages.Select(path => PathNode("recent", Path.GetFileName(path), path, "save"))];
+        List<TreeNode> recent = [.. _session.RecentImages.Select(path => PathNode("recent", Path.GetFileName(path), path, "save"))];
         if (recent.Count != 0) { roots.Add(Section("recent", "Recent", recent)); }
         _places.Show(roots);
     }
@@ -632,7 +644,7 @@ internal sealed class MediaWindow : Window
                     Command = () =>
                     {
                         ShowPanes();
-                        _active.Go(here);
+                        if (here != _active.Location) { _active.Go(here); }
                     }
                 }
 
@@ -802,6 +814,15 @@ internal sealed class MediaWindow : Window
     {
         // A dialog has its own keys, and so does a box being typed in, but for the window's own.
         if (_overlay.Children.Count != 0) { return; }
+
+        // What acts on the panes brings them back from under the large preview first.
+        if (e is { KeyModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }
+            or { KeyModifiers: KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift), Key: Key.Tab }
+            or { KeyModifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right or Key.Up })
+        {
+            ShowPanes();
+        }
+
         bool typing = FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false };
         bool list = _active.IsKeyboardFocusWithin && !typing;
         switch (e.Key, e.KeyModifiers)

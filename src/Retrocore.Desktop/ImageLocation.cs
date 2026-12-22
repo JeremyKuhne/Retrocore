@@ -110,9 +110,16 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     }
 
     /// <inheritdoc/>
-    internal override MediaLocation Again()
+    internal override MediaLocation Again() => On(image.Again());
+
+    /// <summary>
+    ///  Gets the same place on the image as it was read again.
+    /// </summary>
+    /// <param name="now">The image as it is now.</param>
+    /// <returns>The place, or the nearest one over it that is there.</returns>
+    /// <exception cref="InvalidDataException">The image has no volumes now.</exception>
+    internal ImageLocation On(MediaImage now)
     {
-        MediaImage now = image.Again();
         if (volume is not { } number || number > now.Volumes.Count) { return Of(now); }
 
         // A directory that has gone leaves its volume's root.

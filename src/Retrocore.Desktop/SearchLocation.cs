@@ -37,6 +37,7 @@ internal sealed class SearchLocation(string text, string place, bool contents) :
     {
         List<MediaItem> items = [];
         MediaImage? image = null;
+        string more = "";
         foreach (MediaMatch match in MediaSearch.Find(text, [place], contents, cancellation))
         {
             // One image's matches come together.
@@ -47,11 +48,15 @@ internal sealed class SearchLocation(string text, string place, bool contents) :
             MediaItem item = MediaItem.Of(image, match.Volume, match.File);
             string where = System.IO.Path.GetRelativePath(Directory.Exists(place) ? place : System.IO.Path.GetDirectoryName(place) ?? "", match.Image);
             string line = match.Line is null ? "" : $"  {match.Line.Trim()}";
+            if (items.Count == Most)
+            {
+                more = "The first ";
+                break;
+            }
+
             items.Add(item with { Name = $"{match.File.Path}  ·  {where}{line}" });
-            if (items.Count == Most) { break; }
         }
 
-        string more = items.Count == Most ? "The first " : "";
         return new(items, $"{more}{Count(items)} found", []);
     }
 

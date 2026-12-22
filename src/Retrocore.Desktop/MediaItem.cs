@@ -17,8 +17,8 @@ namespace Retrocore.Desktop;
 /// <param name="Size">Its length in bytes, or null.</param>
 internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = "", long? Size = null)
 {
-    // The largest file previewed; a hard disk's largest image is 32 MB, and a preview shows only the start.
-    private const long LongestPreview = 64 * 1024 * 1024;
+    // As much of a file as a preview is made from, more than the window shows of any.
+    private const int LongestPreview = 1024 * 1024;
 
     /// <summary>
     ///  Gets the last column: an address on an image, the time of the last change elsewhere.
@@ -98,10 +98,8 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
         if (Kind is MediaItemKind.Folder or MediaItemKind.Volume) { return null; }
         if (Kind == MediaItemKind.Image && kind is null && LocalPath is { } path)
         {
-            // A name can end like an image's without being one: a Model 100 document's ends in .DO too.
             MediaImage image = MediaImage.Open(path);
-            FilePreview? text = image.Volumes.Count == 0 ? FilePreview.Of("", new(Name, Name, Type), Contents()) : null;
-            return text?.Kind == FilePreviewKind.Text ? text : new(FilePreviewKind.Text, image.Description);
+            return AsDocument(image) ?? new(FilePreviewKind.Text, image.Description);
         }
 
         string fileSystem = Volume?.FileSystem ?? "";
@@ -115,12 +113,38 @@ internal sealed record MediaItem(MediaItemKind Kind, string Name, string Type = 
         };
     }
 
+    /// <summary>
+    ///  Gets whether this is a document though its name ends like an image's: a Model 100 document's ends in .DO too.
+    /// </summary>
+    /// <returns>Whether it is no image, and reads as text.</returns>
+    /// <exception cref="IOException">It cannot be read.</exception>
+    /// <exception cref="InvalidDataException">It is too large to be an image.</exception>
+    /// <exception cref="UnauthorizedAccessException">It cannot be read.</exception>
+    internal bool IsDocument() => Kind == MediaItemKind.Image && LocalPath is { } path && AsDocument(MediaImage.Open(path)) is not null;
+
+    private FilePreview? AsDocument(MediaImage image)
+    {
+        FilePreview? preview = image.Volumes.Count == 0 ? FilePreview.Of("", new(Name, Name, Type), Contents()) : null;
+        return preview?.Kind == FilePreviewKind.Text ? preview : null;
+    }
+
+    // The file, or the start of a long one.
     private byte[] Contents()
     {
-        if (Volume is not null && File is not null) { return Volume.Read(File.Path); }
-        FileInfo local = new(LocalPath ?? throw new InvalidOperationException($"{Name} is nowhere."));
-        return local.Length <= LongestPreview
-            ? System.IO.File.ReadAllBytes(local.FullName)
-            : throw new NotSupportedException($"{Name} is too large to show.");
+        if (Volume is not null && File is not null)
+        {
+            byte[] whole = Volume.Read(File.Path);
+            return whole.Length <= LongestPreview ? whole : whole[..LongestPreview];
+        }
+
+        using FileStream local = new(
+            LocalPath ?? throw new InvalidOperationException($"{Name} is nowhere."),
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+
+        byte[] start = new byte[Math.Min(local.Length, LongestPreview)];
+        int read = local.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+        return start[..read];
     }
 }

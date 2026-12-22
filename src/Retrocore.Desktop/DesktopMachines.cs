@@ -10,8 +10,8 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The machines the app keeps track of on this PC: the machine file it shows, and the machines it set aside for
-///  another while their recovery journals keep anything, kept in local data's <c>desktop.json</c>, as paths are one
-///  PC's and roaming settings hold none.
+///  another while their recovery journals keep anything, and the disk images opened last, kept in local data's
+///  <c>desktop.json</c>, as paths are one PC's and roaming settings hold none.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -24,6 +24,8 @@ namespace Retrocore.Desktop;
 /// </remarks>
 internal sealed class DesktopMachines
 {
+    private const int MaximumRecentImages = 10;
+
     private readonly string? _path;
 
     private DesktopMachines(string? path, RetrocorePlaces places)
@@ -52,6 +54,11 @@ internal sealed class DesktopMachines
     ///  Gets the machine files set aside for another, by full path.
     /// </summary>
     internal List<string> SetAside { get; } = [];
+
+    /// <summary>
+    ///  Gets the disk images the media window opened last, the latest first, by full path.
+    /// </summary>
+    internal List<string> RecentImages { get; } = [];
 
     /// <summary>
     ///  Gets the file the machines are kept in: <c>desktop.json</c> in local data.
@@ -96,7 +103,26 @@ internal sealed class DesktopMachines
             }
         }
 
+        machines.RecentImages.AddRange((root?["recentImages"] as JsonArray ?? [])
+            .OfType<JsonValue>()
+            .Select(value => value.TryGetValue(out string? image) ? image : null)
+            .OfType<string>()
+            .Where(Path.IsPathFullyQualified)
+            .Take(MaximumRecentImages));
+
         return machines;
+    }
+
+    /// <summary>
+    ///  Puts an image first among those opened last, and saves.
+    /// </summary>
+    /// <param name="path">Its full path.</param>
+    internal void AddRecentImage(string path)
+    {
+        RecentImages.RemoveAll(recent => PathComparer.Equals(recent, path));
+        RecentImages.Insert(0, path);
+        if (RecentImages.Count > MaximumRecentImages) { RecentImages.RemoveAt(MaximumRecentImages); }
+        Save();
     }
 
     /// <summary>
@@ -119,6 +145,7 @@ internal sealed class DesktopMachines
         {
             ["machineFile"] = MachineFile,
             ["setAside"] = new JsonArray([.. SetAside.Select(path => (JsonNode)path)]),
+            ["recentImages"] = new JsonArray([.. RecentImages.Select(path => (JsonNode)path)]),
         };
 
         try

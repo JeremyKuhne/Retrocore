@@ -45,6 +45,8 @@ public class MediaLocationTests
         listing.Items[2].Preview(kind: null)?.Text.Should().Contain("Volume 1: ProDOS \"WORK\"");
         listing.Items[2].Preview(FilePreviewKind.Bytes)?.Kind.Should().Be(FilePreviewKind.Bytes);
 
+        listing.Items.Select(item => item.IsDocument()).Should().OnlyContain(document => !document);
+
         // A link to nothing lists, and so does the rest.
         if (!OperatingSystem.IsWindows())
         {
@@ -54,7 +56,9 @@ public class MediaLocationTests
 
         // A document can end in an image's extension.
         Write("letter.do", "DEAR SIR\n"u8.ToArray());
-        List(folder).Items.Single(item => item.Name == "letter.do").Preview(kind: null)?.Text.Should().Be("DEAR SIR\n");
+        MediaItem letter = List(folder).Items.Single(item => item.Name == "letter.do");
+        letter.Preview(kind: null)?.Text.Should().Be("DEAR SIR\n");
+        letter.IsDocument().Should().BeTrue();
 
         MediaLocation image = Open(listing, "work.po");
         (image.Title, image.Path, image.SearchPath).Should().Be(("work.po", disk, disk));
@@ -144,7 +148,8 @@ public class MediaLocationTests
         MediaLocation image = MediaLocation.Of(disk);
         tab.Go(image);
         tab.Back();
-        (tab.Location, tab.Select, tab.CanGoBack, tab.CanGoForward).Should().Be((folder, "work.po", false, true));
+        (tab.Location, tab.CanGoBack, tab.CanGoForward).Should().Be((folder, false, true));
+        tab.Select.Should().Equal("work.po");
         tab.Forward();
         (tab.Location, tab.CanGoBack, tab.CanGoForward).Should().Be((image, true, false));
 
@@ -171,6 +176,17 @@ public class MediaLocationTests
         Names().Should().Be("z b A c");
         tab.Filter = "a";
         Names().Should().Be("A");
+
+        // Read again, the rows of the same names are selected, and Back leads to the image as it is now.
+        tab.Go(Open(List(image), "DIR"));
+        tab.Listing = List(tab.Location);
+        tab.Selected = tab.Listing.Items;
+        MediaLocation again = tab.Location.Again();
+        tab.Refresh(again);
+        tab.Listing.Should().BeNull();
+        tab.Select.Should().Equal("CHILD");
+        tab.Back();
+        ((ImageLocation)tab.Location).Image.Should().BeSameAs(((ImageLocation)again).Image);
 
         string Names() => string.Join(' ', tab.Rows.Select(item => item.Name));
     }
@@ -200,20 +216,22 @@ public class MediaLocationTests
     }
 
     /// <summary>
-    ///  The images opened last are kept in the settings, the last first, each once, and no more than ten.
+    ///  The images opened last are kept with this PC's machines, the last first, each once, and no more than ten.
     /// </summary>
     [TestMethod]
     public void RecentImagesAreKept()
     {
         DesktopUser user = DesktopUser.In(_folder);
-        for (int index = 0; index < 12; index++) { user.Settings.AddRecentImage($"/disks/{index}.dsk"); }
-        user.Settings.AddRecentImage("/disks/5.dsk");
-        DesktopSettings.Load(user.Places.Settings).RecentImages.Should().Equal(
-            new[] { 5, 11, 10, 9, 8, 7, 6, 4, 3, 2 }.Select(index => $"/disks/{index}.dsk"));
+        DesktopMachines machines = user.Machines;
+        for (int index = 0; index < 12; index++) { machines.AddRecentImage(Image(index)); }
+        machines.AddRecentImage(Image(5));
+        user.Machines.RecentImages.Should().Equal(new[] { 5, 11, 10, 9, 8, 7, 6, 4, 3, 2 }.Select(Image));
 
-        // Settings that are not what they should be give none.
-        File.WriteAllText(user.Places.Settings, """{ "desktop": [1] }""");
-        DesktopSettings.Load(user.Places.Settings).RecentImages.Should().BeEmpty();
+        // A list that is not what it should be gives what of it is.
+        File.WriteAllText(DesktopMachines.FileFor(user.Places), """{ "recentImages": [1, null, {}, "relative.dsk"] }""");
+        user.Machines.RecentImages.Should().BeEmpty();
+
+        string Image(int index) => Path.Join(_folder, $"{index}.dsk");
     }
 
     private static MediaListing List(MediaLocation location) => location.List(CancellationToken.None);

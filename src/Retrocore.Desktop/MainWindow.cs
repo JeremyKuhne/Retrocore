@@ -394,6 +394,7 @@ internal sealed class MainWindow : Window
         if (level == _settings.Zoom) { return; }
         _settings.Zoom = level;
         ApplyZoom();
+        _media?.ApplyZoom();
         _settings.Save();
     }
 

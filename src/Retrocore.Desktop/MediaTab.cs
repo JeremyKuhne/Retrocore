@@ -24,9 +24,9 @@ internal sealed class MediaTab(MediaLocation location)
     internal MediaListing? Listing { get; set; }
 
     /// <summary>
-    ///  Gets or sets the name of the row to select once the list is shown, or null.
+    ///  Gets the names of the rows to select once the list is shown, or none for the first.
     /// </summary>
-    internal string? Select { get; set; }
+    internal IReadOnlyCollection<string> Select { get; private set; } = [];
 
     /// <summary>
     ///  Gets the column sorted by.
@@ -54,7 +54,7 @@ internal sealed class MediaTab(MediaLocation location)
     internal bool CanGoForward => _forward.Count != 0;
 
     /// <summary>
-    ///  Gets or sets the rows selected, which stay selected as the rows are sorted and filtered and other tabs show.
+    ///  Gets or sets the rows selected, which sorting keeps, showing another tab too, and a filter those it shows.
     /// </summary>
     internal IReadOnlyList<MediaItem> Selected { get; set; } = [];
 
@@ -98,7 +98,7 @@ internal sealed class MediaTab(MediaLocation location)
     }
 
     /// <summary>
-    ///  Shows a place in this one's stead, as reading it again does.
+    ///  Shows a place in this one's stead.
     /// </summary>
     /// <param name="to">The place.</param>
     /// <param name="select">The name of the row to select there, or null for the first.</param>
@@ -107,7 +107,33 @@ internal sealed class MediaTab(MediaLocation location)
         Location = to;
         Listing = null;
         Filter = "";
-        Select = select;
+        Select = select is null ? [] : [select];
+        Selected = [];
+    }
+
+    /// <summary>
+    ///  Shows the same place as it was read again, with the rows of the same names selected, and the same filter. Back
+    ///  and forward lead to the image as it was read again too.
+    /// </summary>
+    /// <param name="now">The place as it is now.</param>
+    internal void Refresh(MediaLocation now)
+    {
+        if (Location is ImageLocation { Image: { } before } && now is ImageLocation { Image: { } after })
+        {
+            Renew(_back);
+            Renew(_forward);
+
+            void Renew(Stack<MediaLocation> places)
+            {
+                MediaLocation[] renewed = [.. places.Select(place => place is ImageLocation on && on.Image == before ? on.On(after) : place)];
+                places.Clear();
+                foreach (MediaLocation place in renewed.Reverse()) { places.Push(place); }
+            }
+        }
+
+        if (Selected.Count != 0) { Select = [.. Selected.Select(item => item.Name)]; }
+        Location = now;
+        Listing = null;
         Selected = [];
     }
 

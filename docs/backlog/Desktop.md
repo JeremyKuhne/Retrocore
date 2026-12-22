@@ -80,7 +80,8 @@ closing or dragging it never moves or resizes the machine's picture.
 
 - **The activity bar** has, at the top, the library icon for the **Machine Library** and the machine icon (the same
   small computer as the extension's) for the shown machine. Each opens its view in the side pane, as VS Code's
-  activity bar does; clicking the open view's icon collapses the pane. A gear at the bottom opens the settings.
+  activity bar does; clicking the open view's icon collapses the pane. The files icon under them opens the
+  [media window](../DiskImages.md#the-media-window), and a gear at the bottom opens the settings.
 - **The Machine Library** is the view the app opens with. **New Machine** (the Switch Machine picker, for a new
   quick start) and **Open Machine File** are at its top, above three sections:
   - **Recent**: the quick starts, newest first, which are not saved yet;

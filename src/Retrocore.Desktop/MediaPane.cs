@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using Retrocore.Hosting;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -70,6 +71,7 @@ internal sealed class MediaPane : Border
 
     // While rows are put in the list, which drops the selection to make it again.
     private bool _filling;
+    private int _asked;
     private int _shown;
     private PointerPressedEventArgs? _pressed;
     private Point _pressedAt;
@@ -123,6 +125,8 @@ internal sealed class MediaPane : Border
         DockPanel.SetDock(_filter, Dock.Right);
         bar.Children.AddRange([buttons, _filter, _path]);
 
+        // So an empty list, or one being read, keeps the keyboard.
+        _list.Focusable = true;
         _list.ItemTemplate = new FuncDataTemplate<MediaItem>((item, _) => item is null ? new Panel() : Row(item));
         _list.Styles.Add(new Style(x => x.OfType<ListBoxItem>())
         {
@@ -270,11 +274,41 @@ internal sealed class MediaPane : Border
         }
         else
         {
-            _tabs[at].Show(location);
+            _tabs[at].Refresh(location);
         }
 
-        ShowTab(show ? at : _shown);
+        if (show || at == _shown) { ShowTab(at); } else { BuildTabs(); }
     }
+
+    /// <summary>
+    ///  Has a folder read again wherever a tab shows it, as files are copied to it.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <returns>When the tab shown has read it, if it is one.</returns>
+    internal async Task FolderChanged(string folder)
+    {
+        foreach (MediaTab tab in _tabs)
+        {
+            if (tab != Tab && Shows(tab)) { tab.Refresh(tab.Location); }
+        }
+
+        if (Tab is { } shown && Shows(shown)) { await ReadAgain(); }
+
+        bool Shows(MediaTab tab) => tab.Location is LocalLocation local && string.Equals(local.Folder, folder, LaunchMedia.PathComparison);
+    }
+
+    /// <summary>
+    ///  Marks that a place is asked for, which shows once it has been read unless something else was asked for by then.
+    /// </summary>
+    /// <returns>The mark, for <see cref="IsLast"/>.</returns>
+    internal int Ask() => ++_asked;
+
+    /// <summary>
+    ///  Gets whether nothing was asked for since.
+    /// </summary>
+    /// <param name="asked">What <see cref="Ask"/> gave.</param>
+    /// <returns>Whether nothing was.</returns>
+    internal bool IsLast(int asked) => asked == _asked;
 
     /// <summary>
     ///  Stops reading, as the window closes.
@@ -337,13 +371,15 @@ internal sealed class MediaPane : Border
     internal async Task ReadAgain()
     {
         if (Tab is not { } tab) { return; }
-        string? selected = Selected.Count == 0 ? null : Selected[0].Name;
         MediaLocation from = tab.Location;
         if (await Attempt(from.Again) is not { } now || tab.Location != from) { return; }
-        string filter = tab.Filter;
-        tab.Show(now, selected);
-        tab.Filter = filter;
-        if (Tab == tab) { Navigate(_ => { }); }
+        tab.Refresh(now);
+        if (Tab == tab)
+        {
+            BuildTabs();
+            Settled = ReadAsync(tab);
+            await Settled;
+        }
     }
 
     /// <summary>
@@ -356,9 +392,17 @@ internal sealed class MediaPane : Border
 
         async Task OpenAsync(Func<MediaLocation> open)
         {
-            MediaTab? tab = Tab;
-            MediaLocation? from = tab?.Location;
-            if (await Attempt(open) is not { } to || tab is null || Tab != tab || tab.Location != from) { return; }
+            int asked = Ask();
+            bool document = false;
+            MediaLocation? to = await Attempt(() =>
+            {
+                document = item.IsDocument();
+                return document ? null : open();
+            });
+
+            if (!IsLast(asked)) { return; }
+            if (document) { Viewed?.Invoke(this, EventArgs.Empty); }
+            if (to is null) { return; }
             if (item.LocalPath is { } path && to is ImageLocation) { ImageOpened?.Invoke(this, path); }
             Go(to);
             await Settled;
@@ -423,7 +467,7 @@ internal sealed class MediaPane : Border
     }
 
     // Runs what may read a disk off the window's thread, and says what went wrong, giving null.
-    private async Task<T?> Attempt<T>(Func<T> action) where T : class
+    private async Task<T?> Attempt<T>(Func<T?> action) where T : class
     {
         try
         {
@@ -439,6 +483,7 @@ internal sealed class MediaPane : Border
     private void Navigate(Action<MediaTab> change)
     {
         if (Tab is not { } tab) { return; }
+        Ask();
         change(tab);
         BuildTabs();
         Settled = ReadAsync(tab);
@@ -562,9 +607,10 @@ internal sealed class MediaPane : Border
             int[] select = [.. Enumerable.Range(0, rows.Count).Where(index => kept.Contains(rows[index]))];
             if (select.Length == 0)
             {
-                select = [Math.Max(0, rows.ToList().FindIndex(item => item.Name == tab.Select))];
+                select = [.. Enumerable.Range(0, rows.Count).Where(index => tab.Select.Contains(rows[index].Name))];
             }
 
+            if (select.Length == 0) { select = [0]; }
             _list.SelectedIndex = select[0];
             using (_list.Selection.BatchUpdate())
             {

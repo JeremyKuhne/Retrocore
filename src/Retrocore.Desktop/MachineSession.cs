@@ -295,6 +295,17 @@ internal sealed class MachineSession : DisposableBase
     internal JsonObject ListMachines() => _machines?.Library.List([]) ?? [];
 
     /// <summary>
+    ///  Gets the disk images the media window opened last, the latest first.
+    /// </summary>
+    internal IReadOnlyList<string> RecentImages => _machines?.RecentImages ?? [];
+
+    /// <summary>
+    ///  Keeps an image as the one the media window opened last.
+    /// </summary>
+    /// <param name="path">Its full path.</param>
+    internal void AddRecentImage(string path) => _machines?.AddRecentImage(path);
+
+    /// <summary>
     ///  Gets the machine files set aside, which keep changes in their journals.
     /// </summary>
     internal IReadOnlyList<string> SetAsideFiles => [.. (_machines?.SetAside ?? []).Select(Path.GetFullPath)];

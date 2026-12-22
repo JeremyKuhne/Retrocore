@@ -130,6 +130,16 @@ internal static class MediaTour
         await Settle(window);
         Expect(window.Left.Rows.Count() == 3, "Alt+Left goes back into the image");
 
+        string empty = Directory.CreateDirectory(Path.Join(copies, "empty")).FullName;
+        window.OpenPath(empty);
+        await Settle(window);
+        Expect(window.Left.Location?.Path == empty && window.Left.IsKeyboardFocusWithin, "an empty folder has the keyboard");
+        Press(window, Key.Back);
+        await Settle(window);
+        Expect(window.Left.Selected.Single().Name == "empty", "Backspace leaves it, with it selected");
+        Press(window, Key.W, KeyModifiers.Control);
+        await Settle(window);
+
         window.Search("two", contents: true);
         await Shot("m05-search");
         Expect(window.Left.Rows.SingleOrDefault()?.File?.Name == "README", "a search finds a file by what it holds");

@@ -242,7 +242,10 @@ internal static partial class ImageMetadata
                 SosVolume volume = image.Length == SixteenSectorDisk ? SosVolume.Read(image, order) : SosVolume.ReadBlocks(image);
                 if (IsVolumeName(volume.Name))
                 {
-                    bool sos = volume.Files.Any(file => file.Name.Equals("SOS.KERNEL", StringComparison.OrdinalIgnoreCase));
+                    // As ProDosVolume tells them apart: by SOS 1.0's 12 entries a directory block, or the kernel.
+                    bool sos = volume.Block(2)[0x24] == 12 || volume.Files.Any(
+                        file => file.Name.Equals("SOS.KERNEL", StringComparison.OrdinalIgnoreCase));
+
                     metadata["fileSystem"] = sos ? "SOS" : "ProDOS";
                     metadata["volume"] = volume.Name;
                     return;

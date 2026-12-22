@@ -195,7 +195,7 @@ public class MediaVolumeTests
         MediaExplorerFixtures.Block(image, 2)[0x24] = 12;
         for (int file = 0; file < 12; file++) { image = ProDosVolume.Read(image).Inject($"FILE{file}", [(byte)file]); }
 
-        // The first block has the header and 11 files, so the rest start the next, and nothing is past its twelfth.
+        // The first block has the header and 11 entries, so the rest start the next, and nothing is past its twelfth.
         MediaExplorerFixtures.Block(image, 2)[4 + (12 * 0x27)].Should().Be(0);
         MediaExplorerFixtures.Block(image, 3)[4].Should().NotBe(0);
         IMediaVolume volume = Single(image, "dsk", "ProDOS order");
@@ -203,6 +203,8 @@ public class MediaVolumeTests
         volume.List().Should().HaveCount(14);
         volume.List()[1].Type.Should().Be("BINARY");
         volume.Read("FILE11").Should().Equal(11);
+        byte[] typed = ProDosVolume.Read(image).Inject("PROGRAM", [1], new MediaFileOptions { Type = "BASIC" });
+        ProDosVolume.Read(typed).List()[^1].TypeCode.Should().Be(9);
     }
 
     /// <summary>
@@ -311,7 +313,7 @@ public class MediaVolumeTests
         volume.List().Should().Equal(new MediaFile("OLD/CMD", "OLD/CMD", "CMD", 3, Sectors: 1));
         volume.Read("OLD/CMD").Should().Equal("OLD"u8.ToArray());
         volume.Export("OLD/CMD").Name.Should().Be("OLD.CMD");
-        volume.Space?.UnitBytes.Should().Be(6 * 256);
+        volume.Space.Should().BeNull("the table's version is not one of LDOS's");
     }
 
     /// <summary>

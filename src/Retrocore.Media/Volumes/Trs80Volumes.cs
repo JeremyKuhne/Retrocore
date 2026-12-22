@@ -13,6 +13,8 @@ namespace Retrocore.Media.Volumes;
 /// </summary>
 internal static class Trs80Volumes
 {
+    private const string OtherSystem = "TRS-80 DOS";
+
     /// <summary>
     ///  Reads an LDOS, TRSDOS 6 or LS-DOS disk.
     /// </summary>
@@ -38,8 +40,8 @@ internal static class Trs80Volumes
         int fits = files.Count(file => file.HashFits);
         if (fits == 0 || fits * 2 < files.Count) { return null; }
 
-        // The cylinders the table counts, as DIR does, though the image may leave off the last ones; the table has room
-        // for 203.
+        // The cylinders that LDOS's table counts, as its DIR does, though the image may leave off the last ones; the
+        // table has room for 203. Another system's table counts them its own way, so its room is not known.
         int cylinders = Math.Min(table[0xCC] + 35, 203);
         int free = 0;
         for (int cylinder = 0; cylinder < cylinders; cylinder++)
@@ -50,10 +52,17 @@ internal static class Trs80Volumes
             }
         }
 
+        VolumeSpace space = new(
+            free,
+            cylinders * layout.GranulesPerCylinder,
+            layout.SectorsPerGranule * LdosDisk.SectorSize,
+            "granules");
+
+        string system = SystemName(table[0xCB]);
         FlatVolume volume = new(
-            SystemName(table[0xCB]),
+            system,
             Encoding.ASCII.GetString(table, 0xD0, 8).TrimEnd(' ', '\0', '\r'),
-            new(free, cylinders * layout.GranulesPerCylinder, layout.SectorsPerGranule * LdosDisk.SectorSize, "granules"));
+            system == OtherSystem ? null : space);
 
         foreach (LdosFile file in files)
         {
@@ -182,6 +191,6 @@ internal static class Trs80Volumes
         (5, int minor) => $"LDOS 5.{minor}",
         (6, >= 3 and int minor) => $"LS-DOS 6.{minor}",
         (6, int minor) => $"TRSDOS 6.{minor}",
-        _ => "TRS-80 DOS"
+        _ => OtherSystem
     };
 }

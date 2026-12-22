@@ -34,7 +34,7 @@ public sealed class ProDosVolume : IMediaVolume
         (0xF0, "CMD"), (0xFA, "INT"), (0xFB, "IVR"), (0xFC, "BAS"), (0xFD, "VAR"), (0xFE, "REL"), (0xFF, "SYS")
     ];
 
-    // SOS's types, as Business BASIC's CATALOG names them; 15 is a directory, and 13 and 14 are reserved.
+    // SOS's types that have a name in Business BASIC 1.23's CATALOG; any other shows as its number.
     private static readonly (int Code, string Name)[] s_sosTypes =
     [
         (0x01, "BAD"), (0x02, "PASCOD"), (0x03, "PASTXT"), (0x04, "TEXT"), (0x05, "PASDTA"), (0x06, "BINARY"),
@@ -758,7 +758,7 @@ public sealed class ProDosVolume : IMediaVolume
     private static int Capacity(int blocks, int perBlock) => (blocks * perBlock) - 1;
 
     // Whether a directory's first block gives entries of the one size there is, and as many a block as ProDOS and later
-    // SOS put there, 13, or as SOS 1.0 did, 12.
+    // SOS put there, 13, or 12, as Apple III Business BASIC 1.0's, Pascal 1.0's and SOS 1.0's utilities disks have.
     private static bool HasEntries(ReadOnlySpan<byte> header) => header[0x23] == EntrySize && header[0x24] is (12 or 13);
 
     private static int PerBlock(ReadOnlySpan<byte> header) => header[0x24];
@@ -868,9 +868,14 @@ public sealed class ProDosVolume : IMediaVolume
         return $"${type:X2}";
     }
 
-    private static int Type(string type)
+    private int Type(string type)
     {
         string upper = type.ToUpperInvariant();
+        foreach ((int code, string name) in IsSos ? s_sosTypes : [])
+        {
+            if (name == upper) { return code; }
+        }
+
         if (upper is "TXT" or "TEXT") { return 4; }
         if (upper is "BIN" or "BINARY" or "DATA") { return 6; }
         if (upper is "BAS" or "BASIC") { return 0xFC; }

@@ -191,7 +191,7 @@ internal static class MediaCommand
         }
 
         output.WriteLine(Describe(volume));
-        string unit = volume.Space?.Unit ?? "blocks";
+        string unit = volume.Space?.Unit ?? "units";
         int type = Math.Max(4, files.Select(file => file.Type.Length).DefaultIfEmpty().Max());
         output.WriteLine($"  {"type".PadRight(type)}  {unit,8}  {"bytes",9}  {"address",9}  name");
         foreach (MediaFile file in files)

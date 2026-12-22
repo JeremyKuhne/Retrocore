@@ -52,7 +52,7 @@ public static class DiskIIImage
                 thirteen.IsWriteProtected = !writable;
                 return new(thirteen, Codec: null);
             default:
-                bool proDosOrder = format == "PO" || (format == "DSK" && IsProDosOrder(image));
+                bool proDosOrder = format is "PO" or "HDV" || (format == "DSK" && IsProDosOrder(image));
                 WozDisk disk = SectorDiskConverter.Convert(image, proDosOrder);
                 disk.IsWriteProtected = !writable;
                 return new(disk, new SectorImageCodec(format, proDosOrder));

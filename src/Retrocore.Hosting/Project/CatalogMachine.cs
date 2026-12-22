@@ -30,7 +30,8 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="Cpu">
 ///  The CPU a project's code for the machine is assembled for, or null for a machine no project targets: the Xerox
-///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble.
+///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble,
+///  and the Apple IIgs, whose 65C816 a project does not build for yet.
 /// </param>
 /// <param name="LoadAddress">
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load
@@ -126,6 +127,9 @@ internal sealed record CatalogMachine(
         Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800", ram: 1, screen: (80, 24)),
         Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
         Of("kaypro4", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, model: "4", ram: 64, screen: (80, 24)),
+        // The Apple IIgs's load address is its debug target's default; no project loads a program there yet.
+        Of("apple2gs", "apple2gs", "apple2gs", cpu: null, 0x2000, model: "rom01", ram: 4352, screen: (40, 24)),
+        Of("apple2gs-rom03", "apple2gs", "apple2gs", cpu: null, 0x2000, model: "rom03", ram: 5248, screen: (40, 24)),
         Of("lisa", "lisa", "lisa", ProjectCpu.M68000, 0x2_0000, ram: 1024, screen: (90, 30)),
         Of("mac128k", "mac128k", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 128, screen: (64, 28)),
         Of("mac512k", "mac512k", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 512, screen: (64, 28)),
@@ -162,12 +166,12 @@ internal sealed record CatalogMachine(
     internal static CatalogMachine? Find(string id) => All.FirstOrDefault(machine => machine.Id == id);
 
     /// <summary>
-    ///  Gets the launch option a disk the machine starts with goes in: an Apple II's <c>diskImage</c>, a Model 100's
+    ///  Gets the launch option a disk the machine starts with goes in: an Apple II's or IIgs's <c>diskImage</c>, a Model 100's
     ///  or Tandy 102's <c>tpdd</c>, and every other machine's <c>disks</c> list.
     /// </summary>
     internal string DiskOption => Machine switch
     {
-        "apple2" => "diskImage",
+        "apple2" or "apple2gs" => "diskImage",
         "trs80-model100" => "tpdd",
         _ => "disks",
     };

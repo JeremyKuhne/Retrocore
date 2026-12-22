@@ -76,7 +76,7 @@ public sealed partial class Apple2gsMachine
             if (!ReferenceEquals(_cardDevices, megaII.Slots.Devices))
             {
                 _cardDevices = megaII.Slots.Devices;
-                _devices = [.. _cardDevices, megaII.PrinterPort.Device, megaII.ModemPort.Device];
+                _devices = [.. megaII.Disks.Devices, .. _cardDevices, megaII.PrinterPort.Device, megaII.ModemPort.Device];
             }
 
             return _devices;

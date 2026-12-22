@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2gs;
@@ -71,8 +72,20 @@ public sealed class DiskPort : IIwmDrives
     {
         _iwm = iwm;
         _now = now;
+        Devices = [new Apple2gsDisk35Drive(this, 1), new Apple2gsDisk35Drive(this, 2), new Apple2gsFloppyDrive(this, 1), new Apple2gsFloppyDrive(this, 2)];
         iwm.Drives = this;
     }
+
+    /// <summary>
+    ///  Gets the drives as the host sees them: the two 3.5-inch ones, an <see cref="Apple2gsDisk35Drive"/> each, then
+    ///  the two 5.25-inch ones, an <see cref="Apple2gsFloppyDrive"/> each.
+    /// </summary>
+    public IReadOnlyList<IDevice> Devices { get; }
+
+    /// <summary>
+    ///  Gets whether the IWM is writing, to whichever drive is enabled.
+    /// </summary>
+    internal bool IsWriting => _iwm.IsWriting;
 
     /// <inheritdoc/>
     public bool Sense
@@ -124,6 +137,44 @@ public sealed class DiskPort : IIwmDrives
         target.SetMedia(media: null);
         return disk;
     }
+
+    /// <summary>
+    ///  Gets the disk in a 5.25-inch drive, turned to the present.
+    /// </summary>
+    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <returns>The disk, or null for an empty drive.</returns>
+    internal WozDisk? Disk525(int drive)
+    {
+        DiskIIDrive target = GetDrive(drive);
+        _iwm.Run(_now());
+        return target.Media;
+    }
+
+    /// <summary>
+    ///  Gets the number of a 5.25-inch drive's mount (see <see cref="IMediumSlot.MountGeneration"/>).
+    /// </summary>
+    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <returns>The number.</returns>
+    internal int MountGeneration525(int drive) => GetDrive(drive).MountGeneration;
+
+    /// <summary>
+    ///  Gets whether a 5.25-inch drive is enabled, and so turning.
+    /// </summary>
+    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool IsEnabled525(int drive)
+    {
+        DiskIIDrive target = GetDrive(drive);
+        _iwm.Run(_now());
+        return Enabled == target;
+    }
+
+    /// <summary>
+    ///  Gets whether a 3.5-inch drive is selected.
+    /// </summary>
+    /// <param name="drive">The drive, 1 or 2.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool IsEnabled35(int drive) => Enabled35 is { } enabled && enabled == Drive35(drive);
 
     /// <summary>
     ///  Gets a 5.25-inch drive's track, in quarters.

@@ -2,8 +2,24 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+/** A request that holds a key down on a machine's keyboard or lets it go, and its arguments. */
+export interface HeldKeyRequest { command: string; args: Record<string, unknown> }
+
 /**
- * The Model II's keys the screen holds down, and the debug session each went to. The screen can move to another
+ * The request a machine whose keys the screen holds takes for one of them, or for every key let go without one, or
+ * undefined for a machine whose keys are typed: the Model II's keys go by name, and the Apple IIgs's by code.
+ */
+export function heldKeyRequest(machine: unknown, key?: { key: string; pressed: boolean }): HeldKeyRequest | undefined {
+    if (machine === "trs80-model2") return { command: "trs80m2/key", args: key === undefined ? { releaseAll: true } : { ...key } };
+    if (machine !== "apple2gs" || (key !== undefined && !/^\d+$/.test(key.key))) return undefined;
+    return {
+        command: "apple2gs/key",
+        args: key === undefined ? { releaseAll: true } : { code: Number(key.key), pressed: key.pressed }
+    };
+}
+
+/**
+ * The keys the screen holds down, and the debug session each went to. The screen can move to another
  * session (displayFollow.ts), so a key let go after it moves would otherwise go to that one, which does not have it
  * down, and stay down on the session it left.
  */
@@ -50,12 +66,12 @@ export class HeldMatrixKeys<Session> {
 
 /**
  * Where a key the screen holds or lets go goes: the session it is sent to, or undefined to send nothing. Only a
- * session showing a Model II in the latest frame the screen showed, as the page judges by the same frames, gets the
- * screen's keys, and a key let go goes only to the session that has it down.
+ * session showing a machine whose keys are held in the latest frame the screen showed, as the page judges by the same
+ * frames, gets the screen's keys, and a key let go goes only to the session that has it down.
  */
 export function routeMatrixKey<Session>(held: HeldMatrixKeys<Session>, session: Session | undefined, machine: unknown,
     key: { key: string; pressed: boolean }): Session | undefined {
-    if (session === undefined || machine !== "trs80-model2") return undefined;
+    if (session === undefined || heldKeyRequest(machine, key) === undefined) return undefined;
     if (key.pressed) {
         held.press(session, key.key);
         return session;

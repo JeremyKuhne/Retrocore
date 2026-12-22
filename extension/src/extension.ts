@@ -26,7 +26,7 @@ import { newProject, type NewProjectAnswers } from "./newProject";
 import { registerToolStatus } from "./toolStatus";
 import { panelJoystick, panelKeyCode, panelMatrixKey, panelPen, webviewHtml } from "./display";
 import { movesToActive, showsFrame } from "./displayFollow";
-import { HeldMatrixKeys, routeMatrixKey } from "./heldKeys";
+import { HeldMatrixKeys, heldKeyRequest, routeMatrixKey } from "./heldKeys";
 import { PictureCache } from "./pictures";
 import { cycleCounts, groupCycleLines, isCycleLine, SessionCycles, type CycleLine } from "./cycles";
 import { extendMarkdownIt } from "./bibliographyPreview";
@@ -276,6 +276,11 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             return configuration;
         }
     }));
+    // Lets go of every key held on the session the screen showed last, whose machine displayMachine still names.
+    function releaseKeys(left: vscode.DebugSession): void {
+        const request = heldKeyRequest(displayMachine);
+        if (request !== undefined) void left.customRequest(request.command, request.args).then(undefined, showError);
+    }
     // Shows a session's frame, moving the screen to the session if it showed another or none: the keys held on the
     // one it leaves are let go there, and the frame's picture is whole.
     function showFrame(session: vscode.DebugSession, body: unknown, picture: PictureCache): void {
@@ -284,7 +289,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             // The keys the screen held down on the session it leaves are let go there, and on the screen.
             const left = heldMatrix.show(session);
             if (left !== undefined) {
-                void left.customRequest("trs80m2/key", { releaseAll: true }).then(undefined, showError);
+                releaseKeys(left);
                 if (panel !== undefined) void panel.webview.postMessage({ matrixReleased: true }).then(undefined, showError);
             }
         }
@@ -307,6 +312,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "altair" ? "Altair 8800"
                                 : machine === "lisa" ? "Apple Lisa 2"
                                 : machine === "adam" ? "Coleco Adam"
+                                : machine === "apple2gs" ? "Apple IIgs"
                                 : machine === "alto" ? "Xerox Alto II"
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
         // The Model III and 4 have white phosphor like the Model I, as the Altair's ADM-3A terminal and the
@@ -317,7 +323,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             || machine === "pet" || machine === "lisa" || machine === "mac128k" || machine === "mac512k" || machine === "macplus" || machine === "alto" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
-                    || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" ? "coco" : "apple2";
+                    || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" || machine === "apple2gs"
+                    ? "coco" : "apple2";
         // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
         const running = typeof body === "object" && body !== null && "running" in body && body.running === true;
         const screen = running ? phosphor : "off";
@@ -349,7 +356,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                 panelBasic = undefined;
                 // The screen's keys can no longer come up, so they are let go now.
                 const left = heldMatrix.show(undefined);
-                if (left !== undefined) void left.customRequest("trs80m2/key", { releaseAll: true }).then(undefined, showError);
+                if (left !== undefined) releaseKeys(left);
             }, undefined, context.subscriptions);
             panel.webview.onDidReceiveMessage((input: unknown) => {
                 if (panelKeyCode(input) !== undefined) {
@@ -357,11 +364,14 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         void displaySession.customRequest("retro/key", { code: panelKeyCode(input) }).then(undefined, showError);
                     }
                 } else if (panelMatrixKey(input) !== undefined) {
-                    // The Model II's keys, held on its keyboard's matrix while the screen's are down. A key
-                    // let go goes only to the session it went down on.
+                    // The Model II's and the Apple IIgs's keys, held on their keyboards while the screen's are down. A
+                    // key let go goes only to the session it went down on.
                     const key = panelMatrixKey(input);
                     const to = key === undefined ? undefined : routeMatrixKey(heldMatrix, displaySession, displayMachine, key);
-                    if (to !== undefined) void to.customRequest("trs80m2/key", key).then(undefined, showError);
+                    const request = heldKeyRequest(displayMachine, key);
+                    if (to !== undefined && request !== undefined) {
+                        void to.customRequest(request.command, request.args).then(undefined, showError);
+                    }
                 } else if (panelJoystick(input) !== undefined) {
                     // The 64's, the Atari's or the TI-99/4A's joystick, from the numeric keypad, or the ColecoVision's first controller.
                     if (displaySession !== undefined) {
@@ -379,8 +389,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     }
                 } else if (typeof input === "object" && input !== null && "mouse" in input
                     && typeof input.mouse === "object" && input.mouse !== null) {
-                    // The mouse card's movement and button, or the Lisa's, the Macintosh's or the Alto's mouse's steps, from
-                    // the display's locked pointer.
+                    // The mouse card's movement and button, or the Lisa's, the Alto's, the Macintosh's or
+                    // the Apple IIgs's mouse's steps, from the display's locked pointer.
                     const mouse = input.mouse as Record<string, unknown>;
                     const args: Record<string, unknown> = {};
                     for (const axis of ["dx", "dy"]) {
@@ -392,7 +402,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     if (displaySession !== undefined && Object.keys(args).length !== 0) {
                         const request = displayMachine === "lisa" ? "lisa/mouse"
                             : displayMachine === "mac128k" || displayMachine === "mac512k" || displayMachine === "macplus" ? "mac/mouse"
-                            : displayMachine === "alto" ? "alto/mouse" : "apple2/mouse";
+                            : displayMachine === "alto" ? "alto/mouse"
+                            : displayMachine === "apple2gs" ? "apple2gs/mouse" : "apple2/mouse";
                         void displaySession.customRequest(request, args).then(undefined, showError);
                     }
                 } else if (typeof input === "object" && input !== null && "command" in input && input.command === "screen"

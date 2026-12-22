@@ -40,8 +40,7 @@ internal sealed partial class LisaDebugTarget
     private (string Path, TaggedBlockDevice Medium)? _pendingProfileCreation;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.White;
-    private string? _parameterMemoryPath;
-    private byte[]? _savedParameterMemory;
+    private BatteryRamFile? _parameterMemory;
 
     /// <summary>
     ///  Creates the target.
@@ -277,7 +276,7 @@ internal sealed partial class LisaDebugTarget
     /// <summary>
     ///  Gets the file the disk controller's RAM is kept in between sessions, or null when the launch named none.
     /// </summary>
-    internal string? ParameterMemoryPath => _parameterMemoryPath;
+    internal string? ParameterMemoryPath => _parameterMemory?.Path;
 
     /// <inheritdoc/>
     public string RecordingName => "The parameter memory file";
@@ -290,32 +289,10 @@ internal sealed partial class LisaDebugTarget
     ///   fails leaves the file as it was.
     ///  </para>
     /// </remarks>
-    public void SaveRecordings() => SaveParameterMemory(onlyChanged: false);
+    public void SaveRecordings() => _parameterMemory?.Save(_machine.Bus.Floppy.Ram, onlyChanged: false);
 
     /// <inheritdoc/>
-    public void CheckpointRecordings() => SaveParameterMemory(onlyChanged: true);
-
-    private void SaveParameterMemory(bool onlyChanged)
-    {
-        if (_parameterMemoryPath is not { } path) { return; }
-        byte[] ram = _machine.Bus.Floppy.Ram.ToArray();
-        if (onlyChanged && _savedParameterMemory is not null && ram.AsSpan().SequenceEqual(_savedParameterMemory))
-        {
-            return;
-        }
-
-        string temporary = $"{path}.{Environment.ProcessId}.tmp";
-        try
-        {
-            File.WriteAllBytes(temporary, ram);
-            File.Move(temporary, path, overwrite: true);
-            _savedParameterMemory = ram;
-        }
-        finally
-        {
-            if (File.Exists(temporary)) { File.Delete(temporary); }
-        }
-    }
+    public void CheckpointRecordings() => _parameterMemory?.Save(_machine.Bus.Floppy.Ram, onlyChanged: true);
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
@@ -375,7 +352,7 @@ internal sealed partial class LisaDebugTarget
         new(
             "parameterMemory",
             "Parameter memory",
-            _parameterMemoryPath ?? "none",
+            ParameterMemoryPath ?? "none",
             "The launch's parameterMemory option: the file that keeps the disk controller's RAM, parameter memory "
                 + "among it, between sessions, as the battery does; saved as the session ends.")
     ];

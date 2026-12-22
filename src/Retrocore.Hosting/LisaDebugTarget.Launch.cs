@@ -142,7 +142,7 @@ internal sealed partial class LisaDebugTarget
 
         // A checkpoint writes a loaded file once the RAM differs from what it is as the 68000 starts, past the 6504's
         // own start-up; a new file is written at the first checkpoint, or as the session ends.
-        if (loaded) { target._savedParameterMemory = machine.Bus.Floppy.Ram.ToArray(); }
+        if (loaded) { target._parameterMemory?.MarkSaved(machine.Bus.Floppy.Ram); }
         return target;
     }
 
@@ -165,19 +165,8 @@ internal sealed partial class LisaDebugTarget
     // keeps the file to save it to. Returns whether the file was loaded.
     private bool KeepParameterMemory(string path)
     {
-        _parameterMemoryPath = path;
-        if (!File.Exists(path)) { return false; }
-
-        Span<byte> ram = _machine.Bus.Floppy.Ram;
-        byte[] saved = File.ReadAllBytes(path);
-        if (saved.Length != ram.Length)
-        {
-            string size = $"the disk controller's RAM has {ram.Length}";
-            throw new ArgumentException($"The parameter memory {path} has {saved.Length} bytes; {size}.");
-        }
-
-        saved.CopyTo(ram);
-        return true;
+        _parameterMemory = new(path);
+        return _parameterMemory.Load(_machine.Bus.Floppy.Ram, "parameter memory", "the disk controller's RAM");
     }
 
     /// <summary>

@@ -450,7 +450,8 @@ internal static class OffMachine
     ///  with the property gone. An Apple II's <c>diskImage</c> also installs its card, which the copy then asks for
     ///  with <c>diskController</c>: the Disk II for a floppy, and a <c>.d13</c> its 13-sector card, with
     ///  <c>diskSectors</c>; the Retrocore Block Controller, empty, for a block image, unless the launch names the Disk
-    ///  II, or gives its ROM dumps with no controller named.
+    ///  II, or gives its ROM dumps with no controller named. An Apple IIgs's <c>diskImage</c> that may be a hard disk
+    ///  leaves an empty Retrocore Block Controller, as the size that would say which drive it was in is gone with it.
     /// </returns>
     /// <remarks>
     ///  <para>
@@ -536,6 +537,11 @@ internal static class OffMachine
                 {
                     without["diskSectors"] = 13;
                 }
+            }
+
+            if (machine == DebugMachines.Apple2gs && name == "diskImage" && Apple2gsDebugTarget.MayBeHardDisk(gonePath))
+            {
+                without["diskController"] ??= "blockController";
             }
 
             without.Remove(name);
@@ -691,6 +697,7 @@ internal static class OffMachine
         return machine switch
         {
             DebugMachines.Apple2 => Apple2DebugTarget.Launch(args),
+            DebugMachines.Apple2gs => Apple2gsDebugTarget.Launch(args),
             DebugMachines.Trs80Model1 => Trs80DebugTarget.Launch(args),
             DebugMachines.Trs80Model3 => Trs80Model3DebugTarget.Launch(args),
             DebugMachines.Trs80Model2 => Trs80Model2DebugTarget.Launch(args),

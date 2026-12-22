@@ -10,8 +10,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The media a launch reads before restoring saved state: the Lisa's floppy and ProFile, the Macintosh Plus's places
-///  for hard disks, and the Apple II's Retrocore Block Controller, whose card the launch installs with its block
-///  <c>diskImage</c> or empty.
+///  for hard disks, and the Apple II's and Apple IIgs's Retrocore Block Controller, whose card the launch installs with
+///  its block <c>diskImage</c> or empty.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -76,11 +76,12 @@ internal static class LaunchMedia
 
         if (Text(configuration, "machine") == DebugMachines.MacPlus) { return HardDiskPlaces(configuration, media); }
         JsonObject moved = Cartridges(configuration, media);
+        bool iigs = Text(configuration, "machine") == DebugMachines.Apple2gs;
         if (media[BlockController] is not JsonObject slot
             || slot["path"] is not JsonValue value
             || !value.TryGetValue(out string? path)
             || !Path.IsPathFullyQualified(path)
-            || !BlockImage(path)
+            || !(iigs || BlockImage(path))
             || !File.Exists(path))
         {
             return moved;
@@ -88,11 +89,13 @@ internal static class LaunchMedia
 
         // The launch's image is slot 7's only when it is a block image the launch does not give the Disk II: by name,
         // or by its ROM dumps with no controller named.
+        // An Apple IIgs's floppy image is a drive's of the disk port, unless the launch names the controller.
         string? controller = Text(configuration, "diskController");
         if (Text(configuration, "diskImage") is not { } launched
-            || !BlockImage(launched)
+            || !(iigs ? controller is not null || Apple2gsDebugTarget.MayBeHardDisk(launched) : BlockImage(launched))
             || controller == "diskII"
             || (controller is null && configuration["diskBootRom"] is not null)
+            || (iigs && controller is null && Apple2gsDebugTarget.IsFloppy(launched))
             || string.Equals(Path.GetFullPath(launched), path, PathComparison))
         {
             return moved;
@@ -100,6 +103,9 @@ internal static class LaunchMedia
 
         if (ReferenceEquals(moved, configuration)) { moved = (JsonObject)configuration.DeepClone(); }
         moved["diskImage"] = path;
+
+        // The disk goes back in slot 7 whatever its size.
+        if (iigs) { moved["diskController"] = BlockController; }
         return moved;
     }
 

@@ -4,7 +4,7 @@
 
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { HeldMatrixKeys, routeMatrixKey } from "../heldKeys";
+import { HeldMatrixKeys, heldKeyRequest, routeMatrixKey } from "../heldKeys";
 
 test("a key let go goes only to the session it was held down on", () => {
     const held = new HeldMatrixKeys<string>();
@@ -52,7 +52,7 @@ test("a session that ends takes its keys with it", () => {
     assert.equal(held.release("model2", "A"), false);
 });
 
-test("only a session showing a Model II gets the screen's keys, and a release only the session holding the key", () => {
+test("only a session showing a machine whose keys are held gets the screen's keys, and a release only the session holding the key", () => {
     const held = new HeldMatrixKeys<string>();
     const down = { key: "A", pressed: true };
     const up = { key: "A", pressed: false };
@@ -62,9 +62,20 @@ test("only a session showing a Model II gets the screen's keys, and a release on
     assert.equal(routeMatrixKey(held, "model2", "trs80-model2", down), "model2");
     assert.equal(routeMatrixKey(held, "model2", "trs80-model2", up), "model2");
     assert.equal(routeMatrixKey(held, "model2", "trs80-model2", up), undefined, "it is up already");
+    assert.equal(routeMatrixKey(held, "iigs", "apple2gs", { key: "55", pressed: true }), "iigs");
+    assert.equal(routeMatrixKey(held, "iigs", "apple2gs", { key: "55", pressed: false }), "iigs");
 
     // A key held as the screen moves goes up on the session it went down on, by releaseAll, and not on the new one.
     routeMatrixKey(held, "model2", "trs80-model2", down);
     assert.equal(held.show("other model2"), "model2");
     assert.equal(routeMatrixKey(held, "other model2", "trs80-model2", up), undefined);
+});
+
+test("each machine whose keys are held has its own request", () => {
+    assert.deepEqual(heldKeyRequest("trs80-model2", { key: "A", pressed: true }), { command: "trs80m2/key", args: { key: "A", pressed: true } });
+    assert.deepEqual(heldKeyRequest("trs80-model2"), { command: "trs80m2/key", args: { releaseAll: true } });
+    assert.deepEqual(heldKeyRequest("apple2gs", { key: "55", pressed: true }), { command: "apple2gs/key", args: { code: 55, pressed: true } });
+    assert.deepEqual(heldKeyRequest("apple2gs"), { command: "apple2gs/key", args: { releaseAll: true } });
+    assert.equal(heldKeyRequest("apple2gs", { key: "REPEAT", pressed: true }), undefined, "a Model II key, as the screen moved");
+    assert.equal(heldKeyRequest("c64"), undefined);
 });

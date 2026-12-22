@@ -70,6 +70,18 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_lisaSound = new("sound", "Sound",
         [new("On", "speaker", "Built-in speaker"), new("Off", "off")], "speaker");
 
+    // The Apple IIgs's RAM: its logic board's, 256 KB with ROM 01 and 1,152 KB with ROM 03, and a memory expansion
+    // card's.
+    private static MachineChoice IigsRam(int board) => new("ramKilobytes", "Memory",
+    [
+        new(board == 256 ? "4.25 MB" : "5.125 MB", board + 4096, "With a 4 MB memory expansion card"),
+        new(board == 256 ? "1.25 MB" : "2.125 MB", board + 1024, "With a 1 MB memory expansion card"),
+        new(board == 256 ? "256 KB" : "1.125 MB", board, "The logic board's alone"),
+    ], board + 4096);
+
+    private static readonly MachineChoice s_iigsSound = new("sound", "Sound",
+        [new("Speaker", "speaker", "The speaker's clicks and the Ensoniq 5503's 32 oscillators"), new("Off", "off")], "speaker");
+
     // A blank ProFile of a size, each the most some Lisa software uses, which Save As keeps.
     private static readonly MachineChoice s_lisaProFile = new("profileSize", "Hard disk",
     [
@@ -537,6 +549,12 @@ internal static class MachineCatalog
             Options(("machine", "kaypro2")), [s_kayproSound]),
         new("kaypro4", "Kaypro 4", "The Kaypro II of 1983 with double-sided drives: 390 KB a disk, running CP/M 2.2",
             Options(("machine", "kaypro2"), ("model", "4")), [s_kayproSound]),
+        new("apple2gs", "Apple IIgs (ROM 01)",
+            "65C816 at 2.8 MHz, 4.25 MB, Super Hi-Res, the Ensoniq 5503, a mouse and 3.5-inch and 5.25-inch drives",
+            Options(("machine", "apple2gs"), ("model", "rom01")), [IigsRam(256), s_iigsSound]),
+        new("apple2gs-rom03", "Apple IIgs (ROM 03)",
+            "The 1989 logic board: 65C816 at 2.8 MHz, 5.125 MB and Super Hi-Res",
+            Options(("machine", "apple2gs"), ("model", "rom03")), [IigsRam(1152), s_iigsSound]),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
@@ -563,6 +581,7 @@ internal static class MachineCatalog
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
+    private static readonly string[] s_iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz"];
     private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd", "td0", "a2r"];
     private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "a2r"];
     private static readonly string[] s_petDisks = ["d64", "d67", "g64"];
@@ -616,6 +635,8 @@ internal static class MachineCatalog
         ["altair"] = new(["dsk"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
+        ["apple2gs"] = new(s_iigsDisks, [], [], [], DiskOption: "diskImage"),
+        ["apple2gs-rom03"] = new(s_iigsDisks, [], [], [], DiskOption: "diskImage"),
         ["lisa"] = new(["image", "dc42"], [], [], []),
         ["mac128k"] = new(s_macDisks, [], [], []),
         ["mac512k"] = new(s_macDisks, [], [], []),
@@ -634,6 +655,7 @@ internal static class MachineCatalog
         ["apple3"] = new() { ["iii"] = "" },
         ["coco"] = new() { [""] = "coco2" },
         ["pet"] = new() { [""] = "pet2001-basic2" },
+        ["apple2gs"] = new() { [""] = "rom01" },
         ["bbc"] = new() { [""] = "bbcb" },
         ["atari800"] = new() { [""] = "atari800" },
         ["osi400"] = new() { [""] = "6502" },
@@ -756,6 +778,7 @@ internal static class MachineCatalog
                 "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 "ti99-4a" => "Puts it in DSK1 of the disk controller in the expansion box",
+                "apple2gs" => "Boots it from the first drive of its size, or a hard disk from a controller in slot 7",
                 _ => "Boots it from the first drive",
             };
 

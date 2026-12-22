@@ -27,7 +27,8 @@ namespace Retrocore.Machines.Ti99;
 ///   (<see cref="Ti99Keyboard.LinesRead"/>). Column 0, with FCTN, CTRL, SHIFT, ENTER, the space bar and =, says
 ///   nothing: the console ROM looks at it for FCTN on each interrupt, for the QUIT key, and while TI BASIC is busy, for
 ///   the CLEAR key, whose own column, 3, it reads only with FCTN down; so while a character typed with FCTN is held,
-///   column 3 says nothing either. Its scan starts at column 5. A program that reads column 0 alone gets no typed keys.
+///   column 3 says nothing either. Its scan starts at column 5. A program that reads column 0 alone gets no typed
+///   keys, and one that reads only column 3 besides keeps an FCTN character held.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Typing

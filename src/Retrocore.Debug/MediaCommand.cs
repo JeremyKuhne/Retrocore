@@ -245,9 +245,14 @@ internal static class MediaCommand
                 : $"{name} could not be written: it or its folder is read-only.");
         }
 
-        // A library's item for the image follows it by its hash, under the path the image has there, a link's its own.
-        string? note = written.Revision is { } now ? MediaLibraries.Saved(path, read.Sha256, now.Sha256) : null;
-        if (note is not null) { error.WriteLine(note); }
+        // A library's item for the image follows it by its hash: the item of the path given, and when that is a link, of
+        // the file it leads to.
+        if (written.Revision is not { } now) { return; }
+        foreach (string place in new[] { path, ImageWriter.Resolve(path) }.Distinct())
+        {
+            string? note = MediaLibraries.Saved(place, read.Sha256, now.Sha256);
+            if (note is not null) { error.WriteLine(note); }
+        }
     }
 
     private static IReadOnlyList<MediaReading> Read(string image) =>

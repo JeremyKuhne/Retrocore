@@ -411,6 +411,16 @@ public sealed class DefaultLockTests
                 after.AsSpan().SequenceEqual(before).Should().Be(readOnly);
                 string sha256 = readOnly ? "old" : Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(after));
                 File.ReadAllText(library).Should().Contain($"\"{sha256}\"");
+
+                // A link from outside to an image in the library.
+                if (!linked || readOnly) { return; }
+                File.Delete(image);
+                File.Move(real, image);
+                File.CreateSymbolicLink(real, image);
+                Retrocore.Debug.MediaCommand.Run(["rm", real, "A/B"], output, output).Should().Be(0, output.ToString());
+                sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(image)));
+                File.ReadAllText(library).Should().Contain($"\"{sha256}\"");
+                File.Delete(real);
             },
             readOnly,
             nested: false);

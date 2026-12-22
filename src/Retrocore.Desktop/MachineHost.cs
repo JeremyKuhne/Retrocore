@@ -323,6 +323,11 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Gets whether the machine takes a <c>sound</c> launch option, as those that change what they make do.
+    /// </summary>
+    internal bool HasSoundOption => SoundRequest() is not null;
+
+    /// <summary>
     ///  Gets or sets whether the machine's sound plays.
     /// </summary>
     internal bool SoundOn { get; set; } = true;

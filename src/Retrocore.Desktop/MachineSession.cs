@@ -809,20 +809,40 @@ internal sealed class MachineSession : DisposableBase
     ///  its machine file's settings as well as the machine running now.
     /// </summary>
     /// <param name="option">The option.</param>
-    /// <param name="value">Its value.</param>
+    /// <param name="value">Its value, or null to leave the option out, for the machine's own default.</param>
     /// <exception cref="InvalidOperationException">The machine file cannot be read or written.</exception>
-    internal void KeepOption(string option, JsonNode value)
+    internal void KeepOption(string option, JsonNode? value)
     {
-        Configuration[option] = value.DeepClone();
+        Change(Configuration);
         if (_start is { } start)
         {
             ChangeFile(start.Path, file =>
             {
                 JsonObject options = file.Options ?? [];
-                options[option] = value.DeepClone();
-                file.Options = options;
+                Change(options);
+                file.Options = options.Count == 0 ? null : options;
             });
         }
+
+        void Change(JsonObject options)
+        {
+            if (value is null) { options.Remove(option); }
+            else { options[option] = value.DeepClone(); }
+        }
+    }
+
+    /// <summary>
+    ///  Changes the sound mode, running or off, and keeps it in the machine's <c>sound</c> setting, so Settings and
+    ///  Display show one sound and the machine starts with it next time, wherever it is opened.
+    /// </summary>
+    /// <param name="mode">One of the machine's <see cref="MachineHost.SoundModes"/>.</param>
+    /// <exception cref="InvalidOperationException">
+    ///  The machine file cannot be read or written; the sound still changed for now.
+    /// </exception>
+    internal void SetSound(string mode)
+    {
+        Host.SoundMode = mode;
+        if (Host.HasSoundOption) { KeepOption("sound", mode == "speaker" ? null : mode); }
     }
 
     // Reads the machine file, changes it and writes it, saying why it cannot as the window says a refusal.
@@ -841,7 +861,8 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Changes the installed hardware, running or off.
+    ///  Changes the installed hardware, running or off. A Mockingboard put in is heard, unless the sound is off, and one
+    ///  taken out leaves the speaker.
     /// </summary>
     /// <param name="id">The hardware row's id.</param>
     /// <param name="args">The arguments, with the action.</param>
@@ -850,8 +871,24 @@ internal sealed class MachineSession : DisposableBase
     /// </returns>
     internal JsonObject? Hardware(string id, JsonObject args)
     {
+        string sound = Host.SoundMode;
+        bool offered = Host.SoundModes.Contains("mockingboard");
         JsonObject? answer = Host.HardwareAction(id, args["action"]?.GetValue<string>() ?? throw new ArgumentException("action is required."), args);
         Keep();
+        bool offers = Host.SoundModes.Contains("mockingboard");
+        if (offers != offered && sound != "off")
+        {
+            try
+            {
+                SetSound(offers ? "mockingboard" : "speaker");
+            }
+            catch (InvalidOperationException exception)
+            {
+                // The card is in or out; only the setting could not be kept.
+                _outputNotes.Add(exception.Message);
+            }
+        }
+
         OnChanged();
         return answer;
     }
@@ -1051,9 +1088,8 @@ internal sealed class MachineSession : DisposableBase
         }
     }
 
-    // Builds the machine again. It keeps the old one's display and sound, as the panel keeps them across sessions:
-    // its monitor and sound mode where it offers them, and which of its displays it shows, unless the setting just
-    // changed is that one.
+    // Builds the machine again. It keeps the old one's display, as the panel keeps it across sessions: its monitor
+    // where it offers it, and which of its displays it shows, unless the setting just changed is that one.
     //
     // The old machine lets go of the recovery journal first, keeping its changed disks and tapes in it, for the new one
     // to open: emptied, when forget says the old machine's changes are to go, or as between leaves it, which decides for
@@ -1138,7 +1174,8 @@ internal sealed class MachineSession : DisposableBase
     // What the window says when the machine left in place has let go of its journal.
     private const string LetGo = "Recovery journal was released; you will be prompted before discarding unsaved media.";
 
-    // Puts the new machine in the old one's place, with its display and sound.
+    // Puts the new machine in the old one's place, with its display, speed and volume. Its sound mode is its own
+    // setting's (SetSound), so one machine's is not carried to another.
     private void Swap(MachineHost before, MachineHost after, string? changed)
     {
         after.Speed = before.Speed;
@@ -1149,12 +1186,6 @@ internal sealed class MachineSession : DisposableBase
         if (changed != "display" && after.Displays.SequenceEqual(before.Displays))
         {
             after.ShownDisplay = before.ShownDisplay;
-        }
-
-        if (changed != "sound")
-        {
-            string mode = before.SoundMode;
-            after.SoundMode = after.SoundModes.Contains(mode) ? mode : "speaker";
         }
 
         Host = after;

@@ -1626,6 +1626,16 @@ internal sealed partial class MachinePane : ScrollViewer
             "Select a value");
 
         if (picked?.Value is not { } value || Equals(value.Value, current)) { return; }
+
+        // Sound the machine can already make changes as Display's Sound does, leaving its cards; asking to hear a
+        // Mockingboard it lacks sets the machine up with one.
+        if (choice.Option == "sound" && value.Value is string mode && _session.Host.SoundModes.Contains(mode))
+        {
+            Try(() => _session.SetSound(mode));
+            _displayFor = null;
+            return;
+        }
+
         Try(() => _session.SetSetting(choice, value.Value));
     }
 
@@ -2069,7 +2079,7 @@ internal sealed partial class MachinePane : ScrollViewer
             })],
             Math.Max(0, modes.ToList().IndexOf(host.SoundMode)));
 
-        sound.SelectionChanged += (_, _) => _session.Host.SoundMode = modes[Math.Max(0, sound.SelectedIndex)];
+        sound.SelectionChanged += (_, _) => Try(() => _session.SetSound(modes[Math.Max(0, sound.SelectedIndex)]));
         _display.Children.Add(Options.Row("Sound", sound, host.KeyMapName switch
         {
             "apple2" => "Audio output (speaker, plus Mockingboard when in slot 4)",

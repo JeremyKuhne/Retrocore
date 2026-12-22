@@ -442,6 +442,68 @@ public sealed class DesktopMachineFileTests
         session.IsQuickStart(shown).Should().BeTrue();
     }
 
+    /// <summary>
+    ///  A Mockingboard put in is heard at once, and the machine's file keeps the sound, so the machine is heard wherever
+    ///  it is opened; taken out, the machine is back to its speaker, with nothing left in its settings.
+    /// </summary>
+    [TestMethod]
+    public void AMockingboardPutInIsHeardAndKept()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string path;
+        using (MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0])))
+        {
+            Quiet(session);
+            path = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+            session.Host.SoundMode.Should().Be("speaker");
+            session.Hardware("slot4", new JsonObject { ["action"] = "addMockingboard" });
+            session.Host.SoundMode.Should().Be("mockingboard");
+            session.Start();
+            session.Host.SoundMode.Should().Be("mockingboard", "the machine started has the setting");
+            session.Stop();
+            session.TakeOutputNotes().Should().BeEmpty();
+        }
+
+        SoundOption(path).Should().Be("mockingboard");
+        using MachineSession again = Open(user, path);
+        again.Host.SoundModes.Should().Contain("mockingboard");
+        again.Host.SoundMode.Should().Be("mockingboard");
+        again.Hardware("slot4", new JsonObject { ["action"] = "removeCard" });
+        again.Host.SoundMode.Should().Be("speaker");
+        SoundOption(path).Should().BeNull("the speaker is the machine's own default");
+        again.Start();
+        again.Host.SoundModes.Should().NotContain("mockingboard", "the card taken out stays out");
+        again.Stop();
+    }
+
+    /// <summary>
+    ///  A sound turned off is kept with the machine and stays off as a Mockingboard goes in, and one machine's sound is
+    ///  not carried to the next machine shown.
+    /// </summary>
+    [TestMethod]
+    public void SoundTurnedOffStaysWithItsMachine()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0]));
+        Quiet(session);
+        string path = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        session.SetSound("off");
+        SoundOption(path).Should().Be("off");
+        session.Hardware("slot4", new JsonObject { ["action"] = "addMockingboard" });
+        session.Host.SoundMode.Should().Be("off");
+        session.Start();
+        session.Host.SoundMode.Should().Be("off");
+        session.Host.SoundModes.Should().Contain("mockingboard", "the card is in though it is not heard");
+        session.Stop();
+
+        session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "c64")));
+        session.Host.SoundMode.Should().Be("speaker", "the Apple's setting is its own");
+        session.Show(path);
+        session.Host.SoundMode.Should().Be("off");
+    }
+
+    private static string? SoundOption(string path) => (string?)MachineFile.Read(path).Options?["sound"];
+
     // A new machine in the user's default data folder, as VS Code's New Machine... makes one, booting the WOZ.
     private static string DataFolderMachine(DesktopUser user, string name, string woz)
     {

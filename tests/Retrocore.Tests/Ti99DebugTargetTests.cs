@@ -12,8 +12,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TI-99/4A's debug target: its ROMs from MAME's dumps, processor steps, the TMS 9900's registers and programs in
-///  the scratchpad. The ROMs here are synthetic, laid out as MAME's ti99_4a set.
+///  The TI-99/4A's debug target: its ROMs from MAME's dumps or the SDK's build, processor steps, the TMS 9900's
+///  registers and programs in the scratchpad. The ROMs here are synthetic, laid out as MAME's ti99_4a set.
 /// </summary>
 [TestClass]
 public class Ti99DebugTargetTests

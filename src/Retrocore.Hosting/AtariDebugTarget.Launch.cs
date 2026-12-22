@@ -207,6 +207,12 @@ internal sealed partial class AtariDebugTarget
             drives,
             kind);
 
+        if (args.Bool("selfTestJumper") is { } jumper)
+        {
+            if (model != AtariModel.Atari1200XL) { throw new ArgumentException("Only the 1200XL has selfTestJumper."); }
+            machine.Bus.SetSelfTestJumper(jumper);
+        }
+
         AtariDebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,

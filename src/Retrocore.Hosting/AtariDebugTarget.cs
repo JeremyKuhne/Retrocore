@@ -82,10 +82,12 @@ internal sealed partial class AtariDebugTarget
         _machine = machine;
         _input = new(machine.Bus);
         AnticViews antic = new(machine.Bus);
+        AtariPiaView pia = new(machine);
         Chips =
         [
             new("ANTIC", antic.Summary, antic.Registers),
-            new("Display list", antic.DisplayListSummary, antic.DisplayList)
+            new("Display list", antic.DisplayListSummary, antic.DisplayList),
+            new("PIA", pia.Summary, pia.Registers)
         ];
 
         Stepper = new(new Core(this, machine), machine.Bus.Peek);

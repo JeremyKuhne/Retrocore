@@ -172,8 +172,20 @@ public sealed class AtariXlDebugTests
         Press(3).Should().Be((row, column + 1));
         Press(2).Should().Be((row, column));
 
+        // The Chips scope's PIA has the lights, and the XL's memory switches.
+        DebugChip pia = target.Chips.Single(chip => chip.Name == "PIA");
+        pia.Summary().Should().StartWith("L1 off (keyboard disabled), L2 off (international characters); cassette motor off");
+        pia.Registers().Should().Contain(register => register.Name == "Lights");
+
         using AtariDebugTarget other = Launch(("model", "atari800xl"));
         other.Key(AtariDebugTarget.F1Key).Should().BeFalse();
+        AtariMachineTests.RunToReady(other.Machine);
+        pia = other.Chips.Single(chip => chip.Name == "PIA");
+        pia.Registers().Should().Contain(register => register.Value.EndsWith("OS ROM on, self-test off, BASIC on", StringComparison.Ordinal));
+        pia.Registers().Should().NotContain(register => register.Name == "Lights");
+        JsonObject args = new() { ["model"] = "atari800xl", ["roms"] = "sdk", ["selfTestJumper"] = true };
+        Action jumper = () => AtariDebugTarget.Launch(args).Dispose();
+        jumper.Should().Throw<ArgumentException>().WithMessage("*Only the 1200XL*");
 
         (int, int) Cursor() => (bus.Peek(0x54), bus.Peek(0x55));
 

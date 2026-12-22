@@ -3073,6 +3073,11 @@
                 "default": "joystick",
                 "description": "Atari: what is plugged into the controller ports."
               },
+              "selfTestJumper": {
+                "type": "boolean",
+                "default": false,
+                "description": "Atari 1200XL: whether the option jumper J1 is on, with which the OS goes to its self-test when its power-up test of the ROM and RAM fails."
+              },
               "diskDrive": {
                 "enum": [
                   "atari810",

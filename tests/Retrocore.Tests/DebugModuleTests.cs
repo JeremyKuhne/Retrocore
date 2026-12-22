@@ -296,18 +296,22 @@ public sealed partial class DebugModuleTests
 
     /// <summary>
     ///  A program's variable keeps its name once its value has changed, though a later module has a label of that name
-    ///  in a scope. A later module's symbol outside any scope takes the name then.
+    ///  in a scope, and an earlier one that is not in memory defines the name too. A later module's symbol outside any
+    ///  scope takes the name then.
     /// </summary>
     /// <param name="scoped">Whether the later module's label is in a scope.</param>
+    /// <param name="local">Whether the program's variable is in a scope.</param>
     [TestMethod]
-    [DataRow(data: true)]
-    [DataRow(data: false)]
-    public void ChangedVariableKeepsItsNameFromInnerLabels(bool scoped)
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    public void ChangedVariableKeepsItsNameFromInnerLabels(bool scoped, bool local)
     {
         const uint Program = 0x6000, Rom = 0x7000;
         string label = scoped ? ".proc Copy\n    nop\nLengths:\n    rts\n.endproc" : "    nop\nLengths:\n    rts";
-        (DebugInfo debug, WideTestMemory memory) =
-            ProgramAndRom("    lda Lengths\n    rts\nLengths:\n    .byte 0, 0, 0", label);
+        string program = "    lda Lengths\n    rts\nLengths:\n    .byte 0, 0, 0";
+        if (local) { program = $".proc Main\n{program}\n.endproc"; }
+        (DebugInfo debug, WideTestMemory memory) = ProgramAndRom(program, label);
 
         debug.Resolve("Lengths", memory).Should().Be(Program + 4);
         memory.Bytes[Program + 4] = 1;
@@ -315,19 +319,19 @@ public sealed partial class DebugModuleTests
     }
 
     /// <summary>
-    ///  A later module's inner label has its name when an earlier module only names a constant so, or is not in memory:
-    ///  the Monitor's routines, while DOS is not loaded.
+    ///  A later module's inner label has its name when an earlier module only gives a constant outside its code that
+    ///  name, or is not in memory: the Monitor's routines, while DOS is not loaded.
     /// </summary>
     /// <param name="constant">Whether the earlier module's symbol is a constant.</param>
     [TestMethod]
     [DataRow(data: true)]
     [DataRow(data: false)]
-    public void InnerLabelHasItsNameWithoutAnEarlierRoutine(bool constant)
+    public void InnerLabelHasItsNameWithoutAnEarlierRoutineInMemory(bool constant)
     {
         const uint Program = 0x6000, Rom = 0x7000;
         string program = constant ? "Uppercase = $6800\n    lda #1\n    rts" : "Uppercase:\n    lda #1\n    rts";
-        (DebugInfo debug, WideTestMemory memory) =
-            ProgramAndRom(program, ".proc GetLine\n    nop\nUppercase:\n    rts\n.endproc");
+        const string Monitor = ".proc GetLine\n    nop\nUppercase:\n    rts\n.endproc";
+        (DebugInfo debug, WideTestMemory memory) = ProgramAndRom(program, Monitor);
         if (!constant)
         {
             debug.Resolve("Uppercase", memory).Should().Be(Program);
@@ -337,11 +341,15 @@ public sealed partial class DebugModuleTests
         debug.Resolve("Uppercase", memory).Should().Be(Rom + 1);
     }
 
-    // Debug information for a program at $6000 and a ROM at $7000, both in memory.
+    // Debug information for a program at $6000 and a ROM at $7000, both in memory, after one that is not.
     private static (DebugInfo Debug, WideTestMemory Memory) ProgramAndRom(string program, string rom)
     {
         WideTestMemory memory = new();
         DebugInfo debug = new();
+
+        // Another program's code, which is not in memory.
+        debug.Add(Module("    nop\nLengths:\n    rts", 0x5000));
+        memory.Bytes.AsSpan(0x5000, 2).Clear();
         debug.Add(Module(program, 0x6000));
         debug.Add(Module(rom, 0x7000));
         return (debug, memory);

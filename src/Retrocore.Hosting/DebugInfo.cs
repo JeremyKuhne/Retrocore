@@ -183,25 +183,24 @@ internal sealed class DebugInfo
     private long? Resolve(string name, IDebugMemory? memory, bool spelled)
     {
         long? first = null;
-        bool changed = false;
+        long? changed = null;
         foreach (IDebugModule module in _modules)
         {
             if ((spelled && !module.Spells(name)) || !module.TryResolve(name, out long value)) { continue; }
             if (memory is null) { return value; }
-            bool inner = module.IsInnerName(name);
-            if (inner && changed) { continue; }
+            if (changed is not null && module.IsInnerName(name)) { continue; }
             first ??= value;
             if (value >= 0 && value <= AddressMask && Active(module, memory, (uint)value))
             {
                 if (module.Position(memory, (uint)value) is not null) { return value; }
 
-                // The module's own statement is there with other bytes; a constant, or a program that is not in memory,
-                // leaves the name to the later modules.
-                changed |= !inner && module.Covers((uint)value) && module.InMemory(memory);
+                // One of the module's statements is there, with other bytes. A value outside its statements, or a program
+                // that is not in memory, leaves the name to the later modules.
+                if (changed is null && module.Covers((uint)value) && module.InMemory(memory)) { changed = value; }
             }
         }
 
-        return first;
+        return changed ?? first;
     }
 
     /// <summary>

@@ -477,7 +477,7 @@
     lda MouseX,y
     xba
     tay
-    bvc NoOverflowY
+    bvc TakeSignsY
     bit MouseLimitsY
 
     ;; The position overflowed: it went up when it is negative now. The N and V flags have
@@ -494,7 +494,7 @@
     bvc SetLow
 
     ;; Takes the signs of Y's limits, for a Y position or an overflow within a range past $7FFF.
-    NoOverflowY:
+    TakeSignsY:
     bit MouseLimitsY
 
     ;; Looks at the position's sign.
@@ -578,8 +578,8 @@
     lda MouseOldHigh
     bpl CompareBoth
 
-    ;; The position's sign changed. Without an overflow in this difference it passed 0. In a range past $7FFF it thus
-    ;; left a negative position by the high limit, and a positive one by the low limit.
+    ;; The position's sign changed. Without an overflow in this difference it passed 0, and takes the high limit
+    ;; from a negative position and the low one from a positive position: the right one in a range past $7FFF.
     SignChanged:
     sec
     txy

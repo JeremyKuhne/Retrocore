@@ -1120,7 +1120,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                     ? "ProFile card"
                     : _machine.Bus.DiskIIIn(slot) is not null
                         ? "Disk II boot"
-                        : slot == _machine.Bus.Disk35Slot ? "3.5 controller" : "Retrocore Block Controller";
+                        : slot == _machine.Bus.Disk35Slot || slot == _machine.Bus.SuperDrive?.Slot ? "3.5 controller" : "Retrocore Block Controller";
 
             banks.Add(Bank($"slot{slot}", $"Slot {slot} ROM ({card})", [(page, 0x100)], area));
         }
@@ -1180,6 +1180,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         Apple2MemoryArea.Io => "I/O",
         Apple2MemoryArea.None => "nothing",
         Apple2MemoryArea.SystemRom => "the system ROM",
+        Apple2MemoryArea.CardRam => "the 3.5 controller's RAM",
         _ => $"slot {area - Apple2MemoryArea.Slot1Rom + 1}'s ROM"
     };
 

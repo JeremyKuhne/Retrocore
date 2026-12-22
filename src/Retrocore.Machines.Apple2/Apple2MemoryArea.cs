@@ -89,5 +89,10 @@ public enum Apple2MemoryArea
     ///  Slot seven's ROM at $C700-$C7FF, the Retrocore Block Controller's firmware when a launch installs it with a
     ///  disk; it stays mapped when that disk is ejected.
     /// </summary>
-    Slot7Rom
+    Slot7Rom,
+
+    /// <summary>
+    ///  The 3.5 controller's own RAM at $C800-$CFFF, while the card that runs Apple's firmware has that space.
+    /// </summary>
+    CardRam
 }

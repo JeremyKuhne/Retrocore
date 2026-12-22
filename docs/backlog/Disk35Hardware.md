@@ -1,8 +1,12 @@
 # Backlog: the 3.5 controller at the hardware level
 
-Status: **not started; planned 2026-11-12, not to be built yet.** The compatible card is built (see
-[Apple2.md](../Apple2.md#debugging), "The 3.5 disk controller"). This plan is for a second mode that runs Apple's own
-EPROM on an emulated card, for full fidelity: real timing, the diagnostics, the start-up handshake and the IIgs paths.
+Status: **in progress since 2026-12-22.** Phases 1 to 5 are built: `Apple2SuperDriveCard` runs Apple's firmware, which
+finds its two SuperDrives and reads, writes and formats 400K, 800K, 720K and 1440K disks in them. Booting ProDOS 8
+through it is not tested yet.
+`Apple2Bus.InstallSuperDrive` puts it in a slot; no launch option does yet.
+The compatible card is built (see [Apple2.md](../Apple2.md#debugging), "The 3.5 disk controller"). This plan is for a
+second mode that runs Apple's own EPROM on an emulated card, for full fidelity: real timing, the diagnostics, the
+start-up handshake and the IIgs paths.
 
 ## Why
 
@@ -35,12 +39,13 @@ Running Apple's code closes every one of those gaps at once. The cost is a SWIM 
 
 ## The hardware
 
-**The card's 65C02** runs at the 15.6672 MHz crystal / 7.66, about 2.046 MHz, unsynchronized with the host. Its map:
+**The card's 65C02** runs at about 2.046 MHz, two sevenths of the slot's 7 MHz clock, which is the rate of the slot's
+Q3 line: two cycles in each of the host's. Its map:
 
 | Card address | What |
 | --- | --- |
 | $0000-$7FFF | 32 KB of static RAM |
-| $0A00-$0A0F | The SWIM, over RAM: IWM switches at reset, ISM registers (write $0-$7, read $8-$F) once switched |
+| $0A00-$0A0F | The SWIM (repeated to $0A3F), over RAM: IWM switches at reset, ISM registers (write $0-$7, read $8-$F) once switched |
 | $0A40, $0A41 | Head select: side 0, side 1 (any access) |
 | $0A80, $0A81 | The diagnostic LED on, off |
 | $8000-$FFFF | The EPROM |
@@ -55,8 +60,9 @@ The vectors are NMI and RESET $D11D, and IRQ $F931. $FFF8-$FFF9 is the checksum 
 | $C800-$CBFF | One 1 KB bank of $0000-$3FFF: bank b is b × $400, latched by any access to $C080+$n0+b |
 | $CC00-$CFFF | $7C00-$7FFF |
 
-The card takes the $C800 space ($CFFF releases it, as for any card). MAME resets only the SWIM on the bus's reset; the
-65C02 keeps running.
+The card takes the $C800 space ($CFFF releases it, as for any card). The bus's reset restarts the 65C02 and the SWIM
+and leaves the RAM: Apple's firmware finishes an eject that a reset cut short and keeps its units when its RAM is still
+good. (MAME resets only the SWIM.)
 
 **What the host code needs.**
 - **Bank 0 is the mailbox:** the card's page zero, seen at $C800.
@@ -114,13 +120,11 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 
 ## Shape in the code base
 
-- **`Apple2Disk35Card` stays the compatible card.** A new card (working name `Apple2SuperDriveCard`) holds the 65C02,
+- **`Apple2Disk35Card` stays the compatible card.** `Apple2SuperDriveCard` holds the 65C02,
   its RAM, the EPROM and the SWIM.
-- **One per machine, or several:** decide when building.
-- **The bus needs a per-card $C800 space:** today only the IIe's internal ROM claims $C800-$CFFF. A card that owns
-  $C800 needs Apple's rule: selected by an access to its $Cn page, released by $CFFF.
-- **The card's CPU steps from `Apple2Bus.Tick`,** about 2.046 card cycles per host cycle, kept as a fractional
-  accumulator so the two clocks drift as they do on the real card.
+- **One per machine,** as with the compatible card.
+- **The card claims $C800-$CFFF** by Apple's rule: an access to its $Cn page selects it, and one to $CFFF releases it.
+- **The card's CPU steps from `Apple2Bus.Tick`,** two card cycles per host cycle.
 - **The SWIM** (IWM and ISM) is a device of its own, and so are the Sony mechanisms. Their tracks are made from a
   `Disk35Disk`'s blocks, encoded GCR or MFM with the address and data fields the firmware expects. Writes decode back
   into blocks, so the same images serve both cards.
@@ -133,12 +137,12 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 1. **The card's computer.** The 65C02, RAM, EPROM, I/O page, host window and bank latch, and the $C800 claim. Stub
    the SWIM so the self-test's checks pass. Done when the self-test passes and the slot page shows the SmartPort
    signature with its waits released. With no drives, a ProDOS STATUS of unit 0 answers through Apple's own code.
-2. **The SWIM, IWM and ISM.** Mode switching, the parameter RAM, the FIFO, the phase register and the error
-   register, checked against the self-test's SWIM test and MAME's model.
+2. **The SWIM, IWM and ISM.** Mode switching, the parameter RAM, the phase register, the FIFO and the error register.
+   Checked against the self-test's SWIM test and Apple's reference for the chip.
 3. **The drives' senses and commands.** Drive detection, motor, step, eject and the senses, until `Drives::Find` finds two
    FDHDs and a STATUS reports them as Apple's DIB does.
-4. **Reading.** GCR tracks with the speed zones and the tachometer, then MFM, from `Disk35Disk`. Done when ProDOS 8
-   boots A2DeskTop's 800K image through Apple's firmware.
+4. **Reading.** GCR tracks with the speed zones and the tachometer, then MFM, from `Disk35Disk`. Still to do: boot
+   ProDOS 8 from A2DeskTop's 800K image through Apple's firmware.
 5. **Writing and formatting.** Writes back into the blocks; FORMAT's track writes and verifies.
 6. **Tests and the debugger:**
    - run `Apple2Disk35Tests`' call scenarios against both modes, and keep a table of what differs;
@@ -147,6 +151,9 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 
 ## Open questions
 
+- An image keeps its size whatever kind it is formatted as. A format in the other encoding, GCR or MFM, writes tracks
+  that stay until the disk is taken out, and the image keeps its blocks. An 800K disk formatted as 400K has the blocks
+  of its first side cleared, and a 400K one cannot be formatted as 800K.
 - Settled: on Apple's card, `ReadWriteTagged` ($DE50) sends READ ($08) down its write path, since it reads only for
   command 1, and its dead read path copies from $0E00 though the sector was read into $0C00. The owner settled it as a
   firmware bug that the compatible card does not reproduce (docs/conversions/Disk35.md, Q1); running the code would

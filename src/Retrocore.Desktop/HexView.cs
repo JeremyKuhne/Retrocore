@@ -66,7 +66,7 @@ internal sealed class HexView : Control
     // What was copied last as characters, which the clipboard's text does not have all of.
     private static (string Text, byte[] Bytes) s_copied = ("", []);
 
-    // The selection is between the anchor and the caret, which is on the byte that is typed over next.
+    // The selection is between the anchor and the caret. Typing goes over its first byte on, or the caret's with none.
     private int _anchor;
     private bool _isSecondDigit;
     private bool _isDragging;
@@ -497,8 +497,8 @@ internal sealed class HexView : Control
             })
             : string.Join(' ', bytes.Select(value => value.ToString("X2", CultureInfo.InvariantCulture)));
 
-        s_copied = (text, bytes);
         await clipboard.SetTextAsync(text);
+        s_copied = (text, bytes);
     }
 
     private async Task Cut()

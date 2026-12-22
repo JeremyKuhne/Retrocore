@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Media;
 
 namespace Retrocore.Tests;
 
@@ -137,5 +138,43 @@ public sealed class ByteDocumentTests
         document.Describe(0, bigEndian: true).Should().EndWith("Word $4CC1  19649");
         document.Describe(1, bigEndian: false).Should().Be("Offset 1 ($1) of 2  ·  $C1  193 or -63  %11000001  'A'");
         document.Describe(2, bigEndian: false).Should().Be("Offset 2 ($2) of 2");
+    }
+
+    /// <summary>
+    ///  Checks that a store tried first says which sectors a change adds, in a file of records with a gap, or leaves out,
+    ///  past a program's length; and changes nothing.
+    /// </summary>
+    [TestMethod]
+    public void AStoreIsTriedFirst()
+    {
+        const int Sector = DosDisk.SectorSize;
+        byte[] records = new byte[Sector * 3];
+        records[0] = records[^1] = (byte)'A' | 0x80;
+        byte[] image = DosDisk.Create(
+            new byte[3 * 16 * Sector],
+            [
+                DosFile.Binary("PLAIN", 0x2000, [1, 2, 3]),
+                new("LONG", DosFileType.Binary, new byte[] { 0, 0x20, 4, 0 }.Concat(new byte[Sector * 5]).ToArray()),
+                new("RECORDS", DosFileType.Text, records)
+            ],
+            16);
+
+        // The second of the records' sectors is left out of their list, the third file's of the catalog.
+        int entry = (17 * 16 + 15) * Sector + 11 + 2 * 35;
+        int list = (image[entry] * 16 + image[entry + 1]) * Sector;
+        image[list + 14] = image[list + 15] = 0;
+
+        ImageEdit edit = new(Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.dsk"), image);
+        Tried("PLAIN").Should().BeNull();
+        Tried("LONG").Should().StartWith("The file has more on the disk").And.EndWith("(sectors: 5).");
+        Tried("RECORDS").Should().StartWith("The file has parts that were never written").And.EndWith("(sectors: 1).");
+        edit.Bytes.SequenceEqual(image).Should().BeTrue();
+
+        string? Tried(string name)
+        {
+            VolumeEditor editor = new(edit, 1);
+            MediaFile file = editor.Volume.List("").Single(each => each.Name == name);
+            return editor.TryStore(file, editor.Volume.Read(file.Path));
+        }
     }
 }

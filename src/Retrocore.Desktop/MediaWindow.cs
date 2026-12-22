@@ -455,19 +455,13 @@ internal sealed class MediaWindow : Window
                 string fileSystem = editor.Volume.FileSystem;
                 FileText? text = asBytes ? null : AsText(fileSystem, contents);
 
-                // Stored as it is, in a copy that is dropped.
-                editor.Change(volume => volume.Write(file.Path, contents, overwrite: true));
-                int? sectors = editor.Volume.List(on.Directory).FirstOrDefault(each => each.Path == file.Path)?.Sectors;
-                string? warning = sectors > file.Sectors
-                    ? $"Parts of the file were never written. A change fills them with zeros, and it takes {sectors:N0} sectors, not {file.Sectors:N0}."
-                    : null;
-
+                string? warning = editor.TryStore(file, contents);
                 return (text, contents, fileSystem, warning);
             });
 
             FileEditor editor = text is null
                 ? new HexFileEditor(on, file, fileSystem, contents, warning, s_fixed)
-                : new TextFileEditor(on, file, text, contents, s_fixed);
+                : new TextFileEditor(on, file, text, contents, warning, s_fixed);
 
             _editor = editor;
             _previews++;

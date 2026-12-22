@@ -41,6 +41,7 @@ internal sealed class TextFileEditor : FileEditor
     // The text that is being stored, which an undo can change meanwhile.
     private string _read = "";
     private bool _isCut;
+    private readonly string _warning;
     private BasicDiagnostic? _first;
 
     /// <summary>
@@ -50,9 +51,12 @@ internal sealed class TextFileEditor : FileEditor
     /// <param name="file">The file, as its volume lists it.</param>
     /// <param name="text">Its text.</param>
     /// <param name="contents">Its contents.</param>
+    /// <param name="warning">What storing a change does besides, or null.</param>
     /// <param name="font">The font, whose characters are of one width.</param>
-    internal TextFileEditor(ImageLocation on, MediaFile file, FileText text, byte[] contents, FontFamily font) : base(on, file, contents)
+    internal TextFileEditor(ImageLocation on, MediaFile file, FileText text, byte[] contents, string? warning, FontFamily font)
+        : base(on, file, contents)
     {
+        _warning = $"{text.Warning} {warning}".Trim();
         Source = text;
         _stored = text.Text;
         _editor.FontFamily = font;
@@ -132,7 +136,7 @@ internal sealed class TextFileEditor : FileEditor
         _first = problems.Count == 0 ? null : problems.OrderByDescending(each => each.Severity).First();
 
         // The file no longer has what the stored change left out.
-        string? said = _isCut ? null : Source.Warning;
+        string? said = _isCut || _warning.Length == 0 ? null : _warning;
         if (_first is { } first)
         {
             string line = first.Line < 0 ? "" : $"Line {first.Line + 1}: ";

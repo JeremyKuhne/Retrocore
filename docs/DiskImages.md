@@ -281,8 +281,9 @@ the byte it replaces has, or the one before it. Ctrl+Z and Ctrl+Y undo and redo 
 take bytes as hex digits, or as characters in that column, where other programs get a period for a byte that is none.
 Ctrl+F finds bytes, as `A9 00`, or text in quotes, whatever its top bits.
 
-A DOS 3.3 file of records can have parts that were never written, which take no sectors. A change fills them with zeros,
-which a warning says when the file opens.
+On DOS 3.3 and 3.2 disks a warning says what a change does besides. A file of records can have parts that were never
+written, at which DOS ends a read: a change fills them with zeros. A program can have more sectors than its length says,
+left from a longer version or read by the program itself: a change leaves them out.
 
 ## What reads
 

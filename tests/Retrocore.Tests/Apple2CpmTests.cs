@@ -109,7 +109,12 @@ public sealed class Apple2CpmTests
         foreach (char key in text) { machine.Bus.QueueKey((byte)key); }
     }
 
-    private static string Screen(Apple2Machine machine)
+    /// <summary>
+    ///  Reads the text screen, 40 or 80 columns wide, a line to each row.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The screen's text.</returns>
+    internal static string Screen(Apple2Machine machine)
     {
         int columns = machine.Bus.Switches.HasFlag(Apple2Switches.Column80) ? 80 : 40;
         return string.Join(

@@ -88,6 +88,34 @@ public sealed class CpmSystemDiskTests
     }
 
     /// <summary>
+    ///  A SoftCard disk's directory has 48 entries, as its BIOS says: with every one used, CP/M finds the last one's
+    ///  program and runs it, and no more files fit.
+    /// </summary>
+    [TestMethod]
+    public void SoftCardDirectoryHas48Entries()
+    {
+        const string Name = "CPM2.2(56k).dsk";
+        byte[] image = Apple2CpmTests.Image(Name);
+        byte[] records = CpmSectorOrder.SoftCard(image);
+        int free = 48 - Enumerable.Range(0, 48).Count(index => records[CpmGeometry.SoftCard.BlockOffset(0) + (index * 32)] != 0xE5);
+        for (int index = 1; index < free; index++)
+        {
+            CpmDisk.Add(records, CpmGeometry.SoftCard, $"EMPTY{index}", "", []);
+        }
+
+        CpmDisk.Add(records, CpmGeometry.SoftCard, "SDKTEST", "COM", s_program);
+        records.AsSpan(CpmGeometry.SoftCard.BlockOffset(0) + (47 * 32), 12).ToArray().Should().Equal([0, .. "SDKTEST COM"u8]);
+        Action add = () => CpmDisk.Add(records, CpmGeometry.SoftCard, "MORE", "", []);
+        add.Should().Throw<InvalidOperationException>().WithMessage("The disk's directory has no room for MORE.");
+
+        CpmSectorOrder.SoftCard(image, records);
+        Apple2Machine machine = Apple2CpmTests.Boot(image, Name, Apple2Model.IIPlus);
+        Apple2CpmTests.RunUntil(machine, "A>", seconds: 20);
+        Apple2CpmTests.Type(machine, "SDKTEST\r");
+        Apple2CpmTests.RunUntil(machine, "HELLO FROM THE SDK", seconds: 10);
+    }
+
+    /// <summary>
     ///  On the Model 4's CP/M disk, read in CP/M's order, every directory entry is CP/M's and DUMP.ASM reads as text to
     ///  its END; a program added reads back from the disk, every other file reads as it did, and the Model 4 boots the
     ///  disk, whose CP/M lists the program among its files at boot and runs it when its name is typed.

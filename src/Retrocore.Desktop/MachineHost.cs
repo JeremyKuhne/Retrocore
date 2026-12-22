@@ -490,7 +490,7 @@ internal sealed class MachineHost : DisposableBase
 
     /// <summary>
     ///  Types a key on the machine's keyboard. A key pressed while a paste is still typing waits its turn behind it,
-    ///  but a key that interrupts goes now and drops the rest of the paste, as the debug host has it: CONTROL-C, the
+    ///  but a key that interrupts goes now and drops the rest of the paste: CONTROL-C, the
     ///  Model II's BREAK, the BREAK of the Model I and Model III, and the TI-99/4A's CLEAR.
     /// </summary>
     /// <param name="code">

@@ -9,8 +9,8 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each line ending (CR, LF or CRLF) is RETURN and a tab is TAB, on a machine that has one. Other control characters are left out, so a
-///   paste cannot press CONTROL-C or ESC. Printable ASCII is typed as it is, and each machine's keyboard makes of it
+///   Each line ending (CR, LF or CRLF) is RETURN and a tab is TAB, on a machine that has one. Other control
+///   characters are left out, so a paste cannot press CONTROL-C or ESC. Printable ASCII is typed as it is, and each machine's keyboard makes of it
 ///   what it can: the II Plus types capitals, and the Model I drops what it has no key for. The quotes, dashes,
 ///   ellipsis and non-breaking space that editors and web pages substitute become their ASCII forms; other
 ///   characters are left out.

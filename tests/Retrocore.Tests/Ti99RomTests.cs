@@ -48,8 +48,8 @@ public class Ti99RomTests
     }
 
     /// <summary>
-    ///  TI BASIC takes its editing keys: the arrows, DEL, INS and ERASE change a line, CLEAR stops a program, the up arrow
-    ///  brings a line back to edit, and QUIT goes to the title screen.
+    ///  TI BASIC takes its editing keys: the arrows, DEL, INS and ERASE change a line, CLEAR stops a program, the up
+    ///  arrow brings a line back to edit, and QUIT goes to the title screen.
     /// </summary>
     [TestMethod]
     public void EditingKeysReachTiBasic()

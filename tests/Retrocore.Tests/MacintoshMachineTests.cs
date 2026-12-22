@@ -116,6 +116,7 @@ public class MacintoshMachineTests
         machine.RunTo(MacVideo.ClocksPerFrame);
         machine.Processor.IsHalted.Should().BeTrue();
         machine.Bus.Video.Frames.Should().Be(1);
+        machine.StepInstruction().Stop.Should().Be(StepStop.Stopped);
         machine.PressReset();
         machine.StepInstruction().Should().Be(
             new ProcessorExecutionResult { Stop = StepStop.ResetCompleted, Cycles = 40 });

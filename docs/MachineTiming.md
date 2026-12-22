@@ -32,6 +32,7 @@ that runs *after* sees that access.
 | [Altair 8800](Altair8800.md) | 8080, 2 MHz | One 8080 state. | The CPU, then `Bus.Tick` (the serial boards, terminal, cassette, disk), then INT, which the CPU sees next state. | None. READY isn't used. |
 | [Xerox Alto II](backlog/XeroxAlto.md) | Microcoded, 170 ns a cycle (5.882353 MHz) | One cycle, which runs a microinstruction unless it waits on the memory; an instruction step is one microinstruction, run once the memory is ready. | The display's cycle start (the running task), then the engine, then the display's cycle end (the picture, sync and wakeups), the disk controller, and typing. | A microinstruction that loads MAR, reads MD or stores MD too early in the memory cycle is suspended and tried again the next cycle. |
 | [Apple Lisa](backlog/M68000-Lisa.md) | 68000, 5.09376 MHz | One 68000 bus cycle or internal slot, of several clocks; while the power is off, one COP cycle. `Run(ulong)` counts 68000 clocks. | Typing and the mouse, then `LisaBus.RunTo` the step's clock: the video, then the VIAs, both COPs and the floppy disk controller's 6504, each cycle in the order it ends; then the interrupt level, then the 68000. | Memory cycles start on a 4-clock boundary, in step with the video's, and a cycle waits for the next. A double bus fault halts the 68000 and the next step resets the system. |
+| [Macintosh 128K, 512K](backlog/Macintosh.md) | 68000, 7.8336 MHz | One 68000 bus cycle or internal slot, of several clocks. `Run(ulong)` counts 68000 clocks. | `ClassicMacBus.RunTo` the step's clock: the VIA and the sound, the keyboard, the video, the clock's seconds, the serial controller and the mouse; then the interrupt level, then the 68000. | A main memory cycle waits for a four-clock slot the screen and the sound leave free, a ROM or disk controller cycle for the end of any slot, the serial controller's for every other slot's, and the VIA's for the 68000's E clock. A double bus fault halts the 68000 until the reset switch. |
 | [TI-99/4A](backlog/Ti99.md) | TMS 9900, 3 MHz | One processor step: an instruction, or the RESET, LOAD or interrupt sequence, or a pass of the idle state, of several clocks; one clock while HOLD is held. `Run(ulong)` counts processor clocks. | The 9901's INT2 (the VDP's INT), the keyboard's rows and the processor's interrupt level set, then the processor, then the step's clocks on the typing, the 9901's timer, the VDP (its own 10.738635 MHz crystal, the remainder carried), the sound chip (every 48 VDP clocks), the cassette and the I/O port's peripherals. | Wait states, 4 clocks for each memory cycle outside the ROM and the scratchpad, the sound chip's READY on a write, and the clocks the I/O port held READY (added after the processor's step), are in the step's clocks. |
 
 ## Held 6502 cycles
@@ -76,6 +77,7 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
 | BBC Micro | `PressBreak()`: BREAK resets the CPU and the user VIA. |
 | TRS-80 Model 100 | `Reset()` is `PowerOn()`, as its RESET button is. |
 | Apple Lisa | `PressReset()`: the reset switch, which resets the system as a double bus fault does: the boards, the floppy disk controller's 6504 and the 68000, keeping memory. |
+| Macintosh 128K, 512K | `PressReset()`: the reset switch, which resets the 68000, the VIA and the serial and disk controllers, keeping memory. |
 
 `StepInstruction(maximumCycles)` runs to an instruction boundary and returns a `StepStop` saying why it returned:
 
@@ -86,8 +88,8 @@ A machine's reset is the button or switch it had, which isn't always the CPU's R
   mode 0 shows the response only in its acknowledge, and the 8080 loops look only at the first state after a
   boundary, as an RST instruction's internal cycle looks like a response too. A RESET edge that abandons a Z80's or
   8080's response partway still leaves the step reporting `InterruptEntered`.
-- `ResetCompleted`: a reset sequence reached the boundary. Only the 6800, the 6809, the TMS 9900, the Lisa and the
-  Apple IIgs report it.
+- `ResetCompleted`: a reset sequence reached the boundary. Only the 6800, the 6809, the TMS 9900, the Lisa, the
+  Macintosh and the Apple IIgs report it.
 - `Waiting` or `Stopped`: the processor waits or is stopped, and nothing in its inputs resumes it.
 - `BudgetExhausted`: the budget ran out first.
 
@@ -107,6 +109,7 @@ The loops differ in a few ways, which the stop kinds don't hide:
   trace's or address or bus error's sequence and `ResetCompleted` for a reset's. It reports `Waiting` for the `STOP`
   that made the 68000 wait. A prefetch refill after new registers runs on into the next instruction, and a double
   bus fault on into the reset it causes.
+- **The Macintosh** stops as the Lisa does, but its double bus fault halts the 68000, which it reports as `Stopped`.
 - **A waiting processor that nothing wakes**: the cores, the Models I, II and III, the Kaypro and the Altair return
   `Waiting` at once, without a cycle. The 6502 machines, the 6800 Model 400 and the Model 100 run one cycle, so their
   devices advance, and then return `Waiting` (or `Stopped`). The CoCo runs its cycles to the budget and returns
@@ -114,7 +117,7 @@ The loops differ in a few ways, which the stop kinds don't hide:
 - **Default budgets**: the 6502 core takes 16 cycles and the other cores 64. Among the machines, the Apple-1, Apple II,
   Apple III, PET, VIC-20, BBC, Altair, Model 100 and 6502 Model 400 take 32, the C64 96, the CoCo, Kaypro, TRS-80
   Models I, II and III and 6800 Model 400 64, and the Atari 512 CPU cycles, as `WSYNC` can hold an instruction for
-  more than a line. The Lisa takes 1,024 68000 clocks and the Apple IIgs 256 of its own.
+  more than a line. The Lisa and the Macintosh take 1,024 68000 clocks and the Apple IIgs 256 of its own.
 
 Each loop is the machine's own, as its order of chips and lines is. They share only the stop policy:
 `ProcessorExecutionResult.StopFor` names a waiting or stopped status, and `ProcessorExecutionResult.SequenceStop`
@@ -152,5 +155,7 @@ Each row comes from the machine's `StepCycle` and the bus's `Tick`, `Read` and `
   [`Osi400M6800Machine`](../src/Retrocore.Machines.Osi/Osi400M6800Machine.cs) and
   [`Osi400Bus`](../src/Retrocore.Machines.Osi/Osi400Bus.cs).
 - [`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine.cs) and
-  [`LisaBus`](../src/Retrocore.Machines.Lisa/LisaBus.cs).
+  [`LisaBus`](../src/Retrocore.Machines.Lisa/LisaBus.cs),
+  [`MacintoshMachine`](../src/Retrocore.Machines.Macintosh/MacintoshMachine.cs) and
+  [`ClassicMacBus`](../src/Retrocore.Machines.Macintosh/ClassicMacBus.cs).
 - The 6502's held cycles: [`Processor`](../src/Retrocore.Cpu.M6502/Processor.cs).

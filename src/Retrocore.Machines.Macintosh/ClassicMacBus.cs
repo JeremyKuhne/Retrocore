@@ -79,6 +79,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const ushort Undriven = 0xFFFF;
 
     // The VIA's port A.
+    private const byte VolumeMask = 0x07;
     private const byte AlternateSoundOff = 0x08;
     private const byte OverlayOn = 0x10;
     private const byte AlternateScreenOff = 0x40;
@@ -87,7 +88,11 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private const byte ClockData = 0x01;
     private const byte ClockClock = 0x02;
     private const byte ClockDisable = 0x04;
+    private const byte MouseButton = 0x08;
+    private const byte MouseX2 = 0x10;
+    private const byte MouseY2 = 0x20;
     private const byte HorizontalBlank = 0x40;
+    private const byte SoundOff = 0x80;
 
     private readonly byte[] _ram;
     private readonly byte[] _rom;
@@ -96,7 +101,10 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private ulong _nextVia = ClocksPerViaCycle;
     private ulong _nextHalfSecond = MacintoshMachine.ClocksPerSecond / 2;
     private bool _secondEnds;
+    private uint _outputVersion;
     private uint _outputs;
+    private int _volume;
+    private bool _soundOn;
     private bool _clockLine;
     private bool _clockOutput = true;
 
@@ -119,6 +127,10 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         _ram = new byte[ramSize];
         Video = new MacVideo(_ram);
         Via = new Via6522(_viaClock);
+        Keyboard = new MacKeyboard(Via);
+        Via.CB1 = true;
+        Via.CB2 = true;
+        MouseChanged();
         Reset();
     }
 
@@ -156,6 +168,21 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the real-time clock and its 20 bytes of parameter memory.
     /// </summary>
     public MacRealTimeClock RealTimeClock { get; } = new(isExtended: false);
+
+    /// <summary>
+    ///  Gets the keyboard, on the VIA's CB1 and CB2.
+    /// </summary>
+    public MacKeyboard Keyboard { get; }
+
+    /// <summary>
+    ///  Gets the mouse, on the serial controller's DCD inputs and the VIA's PB3-PB5.
+    /// </summary>
+    public MacMouse Mouse { get; } = new();
+
+    /// <summary>
+    ///  Gets the sound output.
+    /// </summary>
+    public MacAudio Audio { get; } = new();
 
     /// <summary>
     ///  Gets whether the ROM is at <c>$000000</c> and main memory at <c>$600000</c>, as they are from reset until the
@@ -223,7 +250,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
     /// <summary>
     ///  Resets the VIA, the serial controller and the disk controller, as the reset switch does. Memory, the video's
-    ///  timing and the clock keep on.
+    ///  timing, the clock, the keyboard and the mouse keep on.
     /// </summary>
     public void Reset()
     {
@@ -234,7 +261,8 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     /// <summary>
-    ///  Runs the video, the VIA, the serial controller and the clock's seconds to a clock.
+    ///  Runs the video, the sound, the VIA, the keyboard, the mouse, the serial controller and the clock's seconds to a
+    ///  clock.
     /// </summary>
     /// <param name="clock">
     ///  The 68000 clocks since power-up. A call that runs past a whole vertical sync doesn't show it to the VIA.
@@ -242,6 +270,12 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     public void RunTo(ulong clock)
     {
         RunViaTo(clock);
+        if (clock >= Keyboard.NextEvent)
+        {
+            Keyboard.Advance(clock);
+            if (Via.OutputVersion != _outputVersion) { OutputsChanged(); }
+        }
+
         Video.RunTo(clock);
         bool sync = Video.VerticalSync;
         if (sync != Via.CA1) { Via.CA1 = sync; }
@@ -256,6 +290,12 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         }
 
         Scc.RunTo(clock);
+        if (clock >= Mouse.NextEvent)
+        {
+            Mouse.Advance(clock);
+            MouseChanged();
+        }
+
         _clock = clock;
     }
 
@@ -441,13 +481,33 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         while (_nextVia <= clock)
         {
             _viaClock.Advance();
+            if (Via.OutputVersion != _outputVersion) { OutputsChanged(); }
+            Audio.Tick((byte)(Video.SoundWord >> 8), _soundOn, _volume);
             _nextVia += ClocksPerViaCycle;
         }
     }
 
-    // What drives the VIA's port B: the clock's data, the mouse's lines, idle, and horizontal blanking.
-    private byte PortB =>
-        (byte)(0xFF ^ (_clockOutput ? 0 : ClockData) ^ (Video.HorizontalBlank ? 0 : HorizontalBlank));
+    // What drives the VIA's port B: the clock's data, the mouse's lines and horizontal blanking.
+    private byte PortB
+    {
+        get
+        {
+            byte low = 0;
+            if (!_clockOutput) { low |= ClockData; }
+            if (Mouse.ButtonPressed) { low |= MouseButton; }
+            if (!Mouse.X2) { low |= MouseX2; }
+            if (!Mouse.Y2) { low |= MouseY2; }
+            if (!Video.HorizontalBlank) { low |= HorizontalBlank; }
+            return (byte)~low;
+        }
+    }
+
+    // Takes the mouse's interrupt lines to the serial controller's DCD pins, which are asserted low.
+    private void MouseChanged()
+    {
+        Scc.SetModemInputs(channelB: false, carrierDetect: !Mouse.X1, clearToSend: false);
+        Scc.SetModemInputs(channelB: true, carrierDetect: !Mouse.Y1, clearToSend: false);
+    }
 
     private static bool IsPeripheral(uint address) => (address & AddressMask) >> 21 == 7;
 
@@ -490,11 +550,15 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     // Takes the VIA's outputs to what they drive.
     private void OutputsChanged()
     {
+        _outputVersion = Via.OutputVersion;
+        Keyboard.DataChanged(Via.CB2IsOutput && !Via.CB2Output, _nextVia);
+        _soundOn = (Via.PortB & SoundOff) == 0;
         byte a = Via.PortAOutput;
         byte b = Via.PortBOutput;
         uint outputs = (uint)(a | (b << 8));
         if (outputs == _outputs) { return; }
         _outputs = outputs;
+        _volume = a & VolumeMask;
         IsOverlaid = (a & OverlayOn) != 0;
         Video.ShowsAlternateScreen = (a & AlternateScreenOff) == 0;
         Video.ReadsAlternateSound = (a & AlternateSoundOff) == 0;

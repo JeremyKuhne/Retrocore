@@ -254,7 +254,7 @@ public class ClassicMacBusTests
         bus.Scc.WriteRegister(channelB: true, 12).Should().Be(0xA5);
         WriteByte(bus, SccWriteControlA, 12);
         ReadByte(bus, SccReadControlA).Should().Be(0x5A);
-        ReadByte(bus, SccReadControlB).Should().Be(0x44, "channel B's pointer is its own");
+        ReadByte(bus, SccReadControlB).Should().Be(0x4C, "channel B's pointer is its own");
     }
 
     /// <summary>
@@ -309,7 +309,7 @@ public class ClassicMacBusTests
             WriteByte(bus, SccWriteControlA, value);
         }
 
-        bus.Scc.SetModemInputs(channelB: false, carrierDetect: true, clearToSend: false);
+        bus.Scc.SetModemInputs(channelB: false, carrierDetect: false, clearToSend: false);
         bus.InterruptLevel.Should().Be(2);
         bus.InterruptSwitch = true;
         bus.InterruptLevel.Should().Be(6);
@@ -361,6 +361,31 @@ public class ClassicMacBusTests
         bus.RealTimeClock.Ram[0x12] = 0x9A;
         ReadClock(bus, 0xA9).Should().Be(0x9A);
         (ReadByte(bus, ViaPortB) & 1).Should().Be(1, "the disabled clock no longer drives the last bit, a 0");
+    }
+
+    /// <summary>
+    ///  The mouse's button pulls the VIA's PB3 low, its quadrature lines are PB4 and PB5, and its interrupt lines the
+    ///  serial controller's DCD pins, which read inverted.
+    /// </summary>
+    [TestMethod]
+    public void MouseLines()
+    {
+        ClassicMacBus bus = new(new byte[MacModel.Mac128K.RomSize], MacModel.Mac128K.RamSize);
+        (ReadByte(bus, ViaPortB) & 0x38).Should().Be(0x08);
+        (ReadByte(bus, SccReadControlA) & 0x08).Should().Be(0x08);
+        (ReadByte(bus, SccReadControlB) & 0x08).Should().Be(0x08);
+
+        bus.Mouse.ButtonPressed = true;
+        bus.Mouse.Move(1, 0);
+        for (ulong clock = 0; clock < 2 * MacMouse.StepClocks; clock += 10) { bus.RunTo(clock); }
+        (ReadByte(bus, ViaPortB) & 0x38).Should().Be(0x10);
+        (ReadByte(bus, SccReadControlA) & 0x08).Should().Be(0);
+        (ReadByte(bus, SccReadControlB) & 0x08).Should().Be(0x08);
+
+        bus.Mouse.Move(0, -1);
+        for (int i = 0; i < 2000; i++) { bus.RunTo((2 * MacMouse.StepClocks) + (ulong)(i * 10)); }
+        (ReadByte(bus, ViaPortB) & 0x38).Should().Be(0x30);
+        (ReadByte(bus, SccReadControlB) & 0x08).Should().Be(0);
     }
 
     /// <summary>

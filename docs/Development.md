@@ -337,8 +337,8 @@ or `dumps`. The dumps come from:
 
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;
-3. else the SDK's build is used, which `dumps` refuses. The TI-99/4A and the Macintosh have none yet, so they need their
-   dumps.
+3. else the SDK's build is used, which `dumps` refuses. The TI-99/4A's GROMs and the Macintosh have no
+   source yet, so both machines need their dumps.
 
 Under `auto`, a chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's build. A
 machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind.
@@ -436,6 +436,7 @@ are configured.
 | Apple Lisa | [`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), [`VideoStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/VideoStateProm.asm), [`CopRom.asm`](../src/Retrocore.Machines.Lisa/Roms/CopRom.asm) with [`Cop421.asm`](../src/Retrocore.Machines.Lisa/Roms/Cop421.asm), [`FloppyStateProm.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyStateProm.asm), [`FloppyRom.asm`](../src/Retrocore.Machines.Lisa/Roms/FloppyRom.asm), [`SunFloppyRom.asm`](../src/Retrocore.Machines.Lisa/Roms/SunFloppyRom.asm) | The Lisa 2's 16K boot ROM, revision H (`$FE0000`–`$FE3FFF`), in modules after Apple's files plus the data ([naming log](conversions/LisaBootRom.md)); the video state PROM (341-0229-A), the COP421 firmware (341-0064A, with macros for the COP421's instructions), the floppy disk state machine PROM (341-0172-A), and the floppy disk controller's 6504 program (341-0290-B, and Sun Remarketing's 341-8003-B for its 800K drive). |
 | Macintosh 128K and 512K | [`LowMemory.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory.asm) | The system's low-memory globals by *Inside Macintosh*'s names, which the debugger shows; not the ROM. |
 | TRS-80 Model 100 | [`Model100.asm`](../src/Retrocore.Machines.Trs80Model100/Roms/Model100.asm) | The Model 100's and Tandy 102's ROM (`MODEL` 100 or 102), named in part ([naming log](conversions/Model100.md)). |
+| TI-99/4A | [`Ti99Console.asm`](../src/Retrocore.Machines.Ti99/Roms/Ti99Console.asm) | The console's 8K ROM (`$0000`–`$1FFF`): the GPL interpreter, the keyboard scan, floating point, the cassette routines and TI BASIC's fast parts ([naming log](conversions/Ti99Console.md)). The GROMs have no source yet. |
 | ColecoVision and Coleco Adam | [`Os7.asm`](../src/Retrocore.Machines.Coleco/Roms/Os7.asm) | OS7, the ColecoVision's 8K ROM (`$0000`–`$1FFF`), which the Adam also has, with Coleco's names ([naming log](conversions/Os7.md)). |
 | Coleco Adam | [`Eos.asm`](../src/Retrocore.Machines.Coleco/Roms/Eos.asm) | EOS 6, the Adam's operating system (`$E000`–`$FFFF` in RAM, where SmartWriter copies it from the first half of its chip), with Coleco's names ([naming log](conversions/Eos.md)). |
 | Coleco Adam | [`SmartWriter.asm`](../src/Retrocore.Machines.Coleco/Roms/SmartWriter.asm) | SmartWriter revision 57, the Adam's word processor and boot code (`$0000`–`$7FFF`: its three ROMs and the second half of EOS's chip), named by the SDK ([naming log](conversions/SmartWriter.md)). |

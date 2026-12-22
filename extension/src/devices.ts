@@ -30,7 +30,7 @@ import {
 } from "./history";
 import {
     changeWords, conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, hasGuestWriteProtection, iconName, iconSvg, insertedMessage, isOutput, keptLabel, keptSummary, leaveQuestion,
-    lockState, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, mountGeneration, readOnlyQuestion, recordingConflictQuestion, revertedMessage, saveAsTitle, savedMessage, stoppedMessage, summary,
+    lockState, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, mountGeneration, newlyEjected, readOnlyQuestion, recordingConflictQuestion, revertedMessage, saveAsTitle, savedMessage, stoppedMessage, summary,
     tooltipLines, undoMessage, unsavedDisks, unsavedTapes, markUnkept, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, recordingRequest, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
 
@@ -864,6 +864,21 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     const drives = new DriveTree(tree, driveIcons(context.globalStorageUri), device => changesOf(device), device => historyOf(device));
     const drivesView = vscode.window.createTreeView("retrocore.drives", { treeDataProvider: drives });
     context.subscriptions.push(machineView, drivesView, vscode.window.registerFileDecorationProvider(new DriveDecorations()));
+
+    // VS Code keeps a drive's row closed as it was when the machine ejects a changed disk, so the row is opened for it
+    // once, the first time the disk is shown; closed again, it is not opened for that disk again. (A drive that left
+    // the list and comes back is a new row to VS Code, which starts open while the drive has ejected disks.) Revealing
+    // a row would bring a view out of sight up, so a disk ejected while the view is hidden waits until it shows.
+    const ejectedSeen = new Set<string>();
+    const showEjected = (): void => {
+        if (!drivesView.visible) return;
+        const appeared = newlyEjected(tree.devices, ejectedSeen);
+        for (const kept of tree.devices.flatMap(device => device.ejected ?? [])) ejectedSeen.add(kept.id);
+        for (const device of appeared) {
+            drivesView.reveal({ device }, { select: false, focus: false, expand: true }).then(undefined, () => undefined);
+        }
+    };
+    context.subscriptions.push(tree.onDidChange(showEjected), drivesView.onDidChangeVisibility(showEjected));
 
     // VS Code opens Run and Debug as a session starts and when it breaks (its debug.openDebug setting). When that
     // takes the sidebar from the Retrocore views, they come back, without taking the keyboard from the display panel

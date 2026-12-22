@@ -63,8 +63,8 @@ describes a device 24, SOS's last; and with no blocks free it shows no number. `
 integer short, and store 2 bytes past it, and a 255-character `ARRAY$` changes `GETFONT`'s code. `STATUS` always makes a
 string of 255 characters, with what was in its buffer after the status, and `FILREAD` leaves a carriage return ending
 BASIC's reads from the file, even a data file. An error in `GSAVE` once its file is open, such as a full disk, leaves
-the file open and has the next procedures write to it, not the driver. `MOVEREL`, `DOTREL` and `LINEREL` make -1 of a
-sum below -32768.
+the file open, and the next procedures write parts of the screen to it, not their commands to the driver. `MOVEREL`,
+`DOTREL` and `LINEREL` make -1 of a sum below -32768.
 
 ## Versions
 

@@ -1138,7 +1138,8 @@ HALVED_PAGES = $60
 ;;
 ;; The file is all the memory the mode's first page needs, from the page drawing uses. The file is written with the
 ;; driver's parameters, which are put back at the end: SOS's error once the file is open, such as for a full disk, skips
-;; that and leaves the file open, and the next procedures write to it, not the driver, as much as this did.
+;; that and leaves the file open. The next procedures then write to the file, not the driver, and write the screen from
+;; where this did, not their commands: they set only the low byte of the length.
 ;; In: TextPointer = the name
 ;; Errors: as <GraphicsMode>'s, and <ERROR_TYPE_MISMATCH> = a file of another type
 ;; Also: GSAVE (BBINV)

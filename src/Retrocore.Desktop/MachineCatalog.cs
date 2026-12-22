@@ -447,6 +447,15 @@ internal static class MachineCatalog
                 s_cocoCpu,
                 s_cocoSound,
             ]),
+        new("dragon64", "Dragon 64", "6809, Extended Color BASIC with a 64K mode, serial and printer ports and 64 KB, on PAL",
+            Options(("machine", "dragon"), ("model", "dragon64")),
+            [s_cocoCpu, s_cocoSound]),
+        new("tano64", "Tano Dragon 64", "The Dragon 64 made for the United States, on NTSC",
+            Options(("machine", "dragon"), ("model", "tano64")),
+            [s_cocoCpu, s_cocoSound]),
+        new("dragon200", "Dragon 200", "Eurohard's Dragon 64, on PAL",
+            Options(("machine", "dragon"), ("model", "dragon200")),
+            [s_cocoCpu, s_cocoSound]),
         new("pet2001-basic2", "Commodore PET 2001 with BASIC 2", "6502, BASIC 2 (the upgrade ROMs), two Datasettes and 8 KB",
             Options(("machine", "pet"), ("model", "pet2001-basic2")),
             [s_petRam, s_petSnowOff, s_petSound]),
@@ -601,6 +610,9 @@ internal static class MachineCatalog
     private static readonly string[] s_petDisks = ["d64", "d67", "g64"];
     private static readonly string[] s_commodoreDisks = ["d64", "g64"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
+    // What the Dragons take.
+    private static readonly MachineMedia s_dragonMedia = new([], ["cas", "wav"], ["dgn", "rom"], []);
+
     private static readonly string[] s_macDisks = ["dc42", "image", "img", "dsk"];
     private static readonly string[] s_c128Disks = ["d64", "g64", "d71", "g71"];
 
@@ -630,7 +642,10 @@ internal static class MachineCatalog
         ["coco1"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
         ["coco2"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
         ["coco3"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
-        ["dragon32"] = new([], ["cas", "wav"], ["dgn", "rom"], []),
+        ["dragon32"] = s_dragonMedia,
+        ["dragon64"] = s_dragonMedia,
+        ["tano64"] = s_dragonMedia,
+        ["dragon200"] = s_dragonMedia,
         ["pet2001-basic2"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet2001"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet4032"] = new(s_petDisks, s_commodoreTapes, [], [], "cassette1"),
@@ -670,7 +685,7 @@ internal static class MachineCatalog
         ["apple2"] = new() { [""] = "iie-enhanced", ["enhanced"] = "iie-enhanced", ["original"] = "iie" },
         ["apple3"] = new() { ["iii"] = "" },
         ["coco"] = new() { [""] = "coco2" },
-        ["dragon"] = new() { [""] = "dragon32" },
+        ["dragon"] = new() { [""] = "dragon64" },
         ["pet"] = new() { [""] = "pet2001-basic2" },
         ["apple2gs"] = new() { [""] = "rom01" },
         ["bbc"] = new() { [""] = "bbcb" },

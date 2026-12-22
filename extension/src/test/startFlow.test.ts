@@ -44,7 +44,9 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("coco3"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], "the CoCo 3 runs Color BASIC files on Super Extended BASIC");
     assert.equal(runChoices(machine("coco2")).find(choice => choice.kind === "cartridge")?.detail,
         "Plugs it into the cartridge port at launch; a ROM pack can start itself");
-    assert.deepEqual(kinds("dragon32"), ["machine", "source", "program", "cartridge", "tape"], "no BASIC dialect or disk yet");
+    for (const id of ["dragon32", "dragon64", "tano64", "dragon200"]) {
+        assert.deepEqual(kinds(id), ["machine", "source", "program", "cartridge", "tape"], `${id} has no BASIC dialect or disk yet`);
+    }
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
     assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");
@@ -262,7 +264,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 55);
+    assert.equal(machines.length, 58);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {

@@ -237,7 +237,10 @@ internal static class MediaCommand
             throw new NotSupportedException($"Retrocore does not change {volume.FileSystem} files in this kind of image yet ({reading.Format}).");
         }
 
-        ImageWrite written = ImageWriter.Write(path, change(editable), read);
+        // As when an unchanged disk is saved, nothing is written, so the backup still has the image before the last change.
+        byte[] after = change(editable);
+        if (after.AsSpan().SequenceEqual(before)) { return; }
+        ImageWrite written = ImageWriter.Write(path, after, read);
         if (written.Outcome != "written")
         {
             throw new IOException(written.Outcome == "conflict"
@@ -245,14 +248,9 @@ internal static class MediaCommand
                 : $"{name} could not be written: it or its folder is read-only.");
         }
 
-        // A library's item for the image follows it by its hash: the item of the path given, and when that is a link, of
-        // the file it leads to.
-        if (written.Revision is not { } now) { return; }
-        foreach (string place in new[] { path, ImageWriter.Resolve(path) }.Distinct())
-        {
-            string? note = MediaLibraries.Saved(place, read.Sha256, now.Sha256);
-            if (note is not null) { error.WriteLine(note); }
-        }
+        // A library's item for the image follows it by its hash.
+        string? note = written.Revision is { } now ? MediaLibraries.Saved(path, read.Sha256, now.Sha256) : null;
+        if (note is not null) { error.WriteLine(note); }
     }
 
     private static IReadOnlyList<MediaReading> Read(string image) =>

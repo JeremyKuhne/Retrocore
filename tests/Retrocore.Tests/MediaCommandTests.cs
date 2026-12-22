@@ -4,6 +4,7 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
 
@@ -196,7 +197,14 @@ public class MediaCommandTests
         Run(0, "lock", disk, "COOKED").Should().Be("Locked COOKED.\n");
         Run(0, "ls", disk).Should().Contain("* B            2          2      $0300  COOKED");
 
+        // A change that changes nothing keeps the backup of the last one that did.
+        string backup = LocalData.BackupFor(disk);
+        byte[] kept = File.ReadAllBytes(backup);
+        Run(0, "lock", disk, "COOKED");
+        File.ReadAllBytes(backup).Should().Equal(kept);
+
         byte[] before = File.ReadAllBytes(disk);
+        kept.Should().NotEqual(before);
         Run(1, "rm", disk, "COOKED").Should().Contain("locked");
         Run(1, "put", disk, raw, "MAZE").Should().Contain("--overwrite");
         File.ReadAllBytes(disk).Should().Equal(before);

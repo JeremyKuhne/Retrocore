@@ -11,7 +11,7 @@ namespace Retrocore.Media.Volumes;
 /// <param name="disk">The disk's sectors, in DOS's order.</param>
 /// <param name="sectorsPerTrack">16 or 13.</param>
 /// <param name="image">Makes the image of changed sectors, in DOS's order.</param>
-internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : FlatFiles(files)
+internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : FlatFiles(files), ISystemVolume
 {
     private static readonly NameRule s_names = NameRule.Whole(DosFile.MaximumNameLength, character => character is >= ' ' and < '\x7F' and not ',', fromLetter: true);
 
@@ -90,6 +90,23 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         DosDiskEditor editor = Editor();
         editor.SetLocked(Files.Require(path), locked);
         return image(editor.Disk);
+    }
+
+    private ReadOnlySpan<byte> System => disk.AsSpan(0, DosDisk.DosTrackCount * sectorsPerTrack * DosDisk.SectorSize);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> SystemFiles => [];
+
+    /// <inheritdoc/>
+    public byte[] CopyBoot(IMediaVolume system)
+    {
+        // DOS is on tracks 0 to 2, which no file takes.
+        ReadOnlySpan<byte> from = system is DosVolume other ? other.System : [];
+        if (from.Length != System.Length) { throw NewImage.OtherSystem(system, FileSystem); }
+        NewImage.CheckBoot(system, from);
+        byte[] changed = [.. disk];
+        from.CopyTo(changed);
+        return image(changed);
     }
 
     private DosDiskEditor Editor() => Problems.Count == 0

@@ -58,6 +58,8 @@ internal static class MediaCommand
                retrocore media mv <image> <name> <new name> [--volume <number>]
                retrocore media lock|unlock <image> <name> [--volume <number>]
                retrocore media mkdir <image> <directory> [--volume <number>]
+               retrocore media new <image> <kind> [name] [--size <K>] [--system <disk>] [--overwrite]
+               retrocore media new
         """;
 
     /// <summary>
@@ -79,6 +81,8 @@ internal static class MediaCommand
         int? number = null;
         string? type = null;
         int? address = null;
+        int? size = null;
+        string? system = null;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
@@ -113,6 +117,14 @@ internal static class MediaCommand
                     address = at;
                     index++;
                     break;
+                case "--size" when index + 1 < args.Length
+                    && int.TryParse(args[index + 1].TrimEnd('K', 'k'), NumberStyles.None, CultureInfo.InvariantCulture, out int kilobytes):
+                    size = kilobytes;
+                    index++;
+                    break;
+                case "--system" when index + 1 < args.Length:
+                    system = args[++index];
+                    break;
                 case string option when option.StartsWith("--", StringComparison.Ordinal):
                     error.WriteLine(Usage);
                     return 2;
@@ -122,8 +134,14 @@ internal static class MediaCommand
             }
         }
 
-        // Only view takes --hex or --text, only find --contents, and only put --type and --address.
+        // Only view takes --hex or --text, only find --contents, only put --type and --address, and only new the others.
         bool viewing = names is ["view", ..];
+        if ((size ?? (object?)system) is not null && names is not ["new", _, _, ..])
+        {
+            error.WriteLine(Usage);
+            return 2;
+        }
+
         if ((hex && text) || ((hex || text) && !viewing) || (contents && names is not ["find", ..]) || ((type ?? (object?)address) is not null && names is not ["put", ..]))
         {
             error.WriteLine(Usage);
@@ -173,6 +191,13 @@ internal static class MediaCommand
                     Change(image, number, error, volume => volume.SetLocked(name = Find(volume, name).Path, action == "lock"));
                     output.WriteLine($"{(action == "lock" ? "Locked" : "Unlocked")} {Printable(name)}.");
                     return 0;
+                case ["new"] when !all && !overwrite && !json && number is null:
+                    ListKinds(output);
+                    return 0;
+                case ["new", string image, string kind] when !all && !json && number is null:
+                    return New(image, kind, name: null, size, system, overwrite, output);
+                case ["new", string image, string kind, string name] when !all && !json && number is null:
+                    return New(image, kind, name, size, system, overwrite, output);
                 default:
                     error.WriteLine(Usage);
                     return 2;
@@ -183,6 +208,28 @@ internal static class MediaCommand
             error.WriteLine(exception.Message);
             return 1;
         }
+    }
+
+    // The disks that new makes, with the formats of each and what else it takes.
+    private static void ListKinds(TextWriter output)
+    {
+        foreach (NewImageKind kind in NewImage.Kinds)
+        {
+            string sizes = kind.Kilobytes is { } range ? $", {range.Least}K to {range.Most}K" : "";
+            string takes = $"{(kind.LongestName == 0 ? "" : ", a name")}{(kind.Boots ? ", --system" : "")}";
+            output.WriteLine($"{kind.Id,-13}{kind.System,-27}{string.Join(' ', kind.Extensions)}{sizes}{takes}");
+        }
+    }
+
+    private static int New(string image, string id, string? name, int? size, string? system, bool overwrite, TextWriter output)
+    {
+        NewImageKind kind = NewImage.Kinds.FirstOrDefault(kind => string.Equals(kind.Id, id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"'{id}' is no kind of disk. The kinds are {string.Join(", ", NewImage.Kinds.Select(kind => kind.Id))}.");
+
+        if (!overwrite && File.Exists(image)) { throw new IOException($"{image} already exists. {OverwriteHint}"); }
+        NewImageFile.Write(image, kind, name, size, system, overwrite);
+        output.WriteLine($"Made {image}, a {(system is null ? "new" : "startable")} {kind.System} disk.");
+        return 0;
     }
 
     // An address in decimal, or in hex after a $ or 0x.

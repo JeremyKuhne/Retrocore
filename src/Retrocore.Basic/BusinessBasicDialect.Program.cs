@@ -132,7 +132,7 @@ internal sealed partial class BusinessBasicDialect
     /// <remarks>
     ///  <para>
     ///   Versions 1.0, 1.1 and 1.2 write the length and load that much; 1.23 and 1.3 write zeros and go by the end of the
-    ///   file. A program over 64K, which only those two load, has zeros here too.
+    ///   file. A program of 64K or more, which only those two load, has zeros here too.
     ///  </para>
     /// </remarks>
     /// <param name="program">The program.</param>

@@ -19,8 +19,8 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   A driver's code is assembled for address 0, as SOS.DRIVER stores it, after its comment record when it has one.
 ///   The words SOS relocates are those that move when the driver is assembled elsewhere. A digest pins each build, so
-///   no disk is needed; with Apple's disks (<c>RETROCORE_APPLE3_DISKS</c>), each also compares with the driver in that
-///   disk's SOS.DRIVER, which names the first difference.
+///   no disk is needed; with Apple's disks (<c>RETROCORE_APPLE3_DISKS</c>), each also compares with the driver on that
+///   disk, which names the first difference.
 ///  </para>
 /// </remarks>
 [TestClass]

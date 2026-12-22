@@ -181,9 +181,10 @@ go on with the builder's `Add`. `SosBootDisk.Create` does the same from the four
 - `SosSourceTests` pins the kernel and the bootstrap loader by digest, and with Apple's disks
   (`RETROCORE_APPLE3_DISKS`) compares them with `SOS.KERNEL` and block 0.
 - `SosDriverSourceTests` pins each driver build's code, and with the disks compares its code, relocation table and
-  comment with the driver in that disk's `SOS.DRIVER`.
+  comment with the driver on that disk: in its `SOS.DRIVER`, or in a driver file for the System Configuration
+  Program.
 - `SosVolumeTests` reads SOS volumes and driver files.
-- `SosDriverHeaderTests` pins the header by digest and compares it with the disks' headers. It checks that each Apple
+- `SosDriverHeaderTests` pins the header by digest and compares it with the disks' headers. It checks that each
   driver build (`Apple3SdkModules.BuildSosDriver`) has the disk's code, relocations and comment, and that
   `SosDriverFile.Write` writes files that read back and rewrites the disks' `SOS.DRIVER` byte for byte.
 - `SosBootDiskTests` and `SosInterpreterTests` build boot disks from the SDK's sources and read them back. Under

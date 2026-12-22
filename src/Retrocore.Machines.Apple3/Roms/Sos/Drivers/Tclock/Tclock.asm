@@ -9,7 +9,7 @@
 ;;     MMDDWHHMMSS
 ;;
 ;; - the month, 01-12, and the day of the month;
-;; - the day of the week, 1-7 with 1 for Sunday, as Thunderware's firmware counts from it;
+;; - the day of the week, 1-7 with 1 for Sunday, one more than the clock chip has;
 ;; - the hour, 00-23, the minute and the second.
 ;;
 ;; A read (<TC_READ>) returns one such line after another, however many bytes each call asks for, and reads the clock at
@@ -110,7 +110,7 @@ DRIVER_COMMENT_END:
     .logicalorg * - (DRIVER_COMMENT_END - DRIVER_COMMENT)
 
 ;; The device information block for .TCLOCK: the link to the next device's block (none), the entry point, the name's
-;; length and the name, the device number, slot (<SLOT>) and unit, the type and subtype, a reserved byte, the block
+;; length and the name, the flag byte, slot (<SLOT>) and unit, the type and subtype, a reserved byte, the block
 ;; count (none for a character device), the manufacturer and the release. The configuration block's length, 0, follows
 ;; it.
 IDBLK:
@@ -164,7 +164,7 @@ C_SET = $10                         ;; command: set the time from the shift regi
 C_READ = $18                        ;; command: copy the time to the shift register
 C_64HZ = $20                        ;; command: 64 timing pulses a second, which only the card's interrupts use
 
-;; The bits the driver keeps of a digit's ASCII code, and adds to a digit to make it.
+;; The bits the driver adds to a digit to make its ASCII code.
 DIGIT = $30
 
 TRUE = $80                          ;; a flag that is on: bit 7 set
@@ -418,7 +418,8 @@ CLKNIB:
 
 ;; Reads the clock into <RDLINE>.
 ;;
-;; The chip's register goes round once: 40 bits out, which are the ones that go in.
+;; Each call of <CLKNIB> sends back the digit the call before it received, and the first sends 8. What goes in doesn't
+;; matter: <C_READ> copies the time to the chip's register again next time.
 ;; Uses: A, X, Y, NIBBLES, SHIFT, SAVEX
 GETTIME:
     ONEMEG
@@ -575,8 +576,8 @@ TC_READ:
 
 ;; Write: collects a line of digits, and sets the clock at its carriage return.
 ;;
-;; The line can come in several calls. Only one of exactly 11 digits sets the clock. Any other line does nothing, and
-;; without an error: a byte that isn't a digit, or a twelfth digit, makes the line start again after it.
+;; The line can come in several calls. A carriage return right after 11 digits sets the clock; after fewer it does
+;; nothing, and without an error. A byte that isn't a digit, or a twelfth digit, makes the line start again after it.
 ;; In: BUFFER = the caller's buffer, REQCNT = the number of bytes
 ;; Errors: XNOTOPEN = the clock is not open
 ;; Uses: A, X, Y, BUFFER, COUNT
@@ -640,7 +641,10 @@ TC_WRITE:
 
 ;; Status: answers the status code in <CTLSTAT>.
 ;; In: CTLSTAT = the status code, CSLIST = the caller's list
-;; Errors: XNOTOPEN = the clock is not open, XCTLCODE = a code above 2
+;; Errors:
+;;   XNOTOPEN = the clock is not open
+;;   XCTLCODE = a code above 2
+;;   XCTLPARM = code 1's list is the wrong length
 ;; Uses: A, X, Y
 ;; See: <STATTBL>
 TC_STAT:
@@ -703,7 +707,10 @@ STAT02:
 
 ;; Control: carries out the control code in <CTLSTAT>.
 ;; In: CTLSTAT = the control code, CSLIST = the caller's list
-;; Errors: XNOTOPEN = the clock is not open, XCTLCODE = a code above 2
+;; Errors:
+;;   XNOTOPEN = the clock is not open
+;;   XCTLCODE = a code above 2
+;;   XCTLPARM = code 1's list is the wrong length
 ;; Uses: A, X, Y
 ;; See: <CNTLTBL>
 TC_CNTL:

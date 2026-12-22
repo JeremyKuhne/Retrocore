@@ -173,7 +173,7 @@ internal readonly record struct MbasicDouble(ulong Mantissa, int Exponent)
 
     /// <summary>
     ///  Writes the number as PRINT and LIST do, without the space before it or a type character (<c>FormatShortest</c>):
-    ///  up to 16 digits, with a D exponent when they don't reach the point.
+    ///  up to 16 digits, with a D exponent when the point is too far from them.
     /// </summary>
     /// <returns>The text.</returns>
     public string Format()

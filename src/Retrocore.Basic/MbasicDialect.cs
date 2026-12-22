@@ -435,16 +435,19 @@ internal sealed class MbasicDialect : BasicDialect
     // writes 1234567 as 1.23457E+06.
     private static string Single(ReadOnlySpan<byte> bytes)
     {
-        string listed = Typed(MbasicSingle.Read(bytes).Format(), '!', isDouble: false);
+        string listed = Typed(Sign(bytes) + MbasicSingle.Read(bytes).Format(), '!', isDouble: false);
         return CrunchesTo(listed, SingleConstant, bytes) ? listed : Constant(bytes, SingleConstant) ?? listed;
     }
 
     // A double as LIST writes it, in 16 digits, or when that does not crunch back to its bytes, in others that do.
     private static string Double(ReadOnlySpan<byte> bytes)
     {
-        string listed = Typed(MbasicDouble.Read(bytes).Format(), '#', isDouble: true);
+        string listed = Typed(Sign(bytes) + MbasicDouble.Read(bytes).Format(), '#', isDouble: true);
         return CrunchesTo(listed, DoubleConstant, bytes) ? listed : Constant(bytes, DoubleConstant) ?? listed;
     }
+
+    // No typed constant is negative, but bytes can be.
+    private static string Sign(ReadOnlySpan<byte> bytes) => bytes[^1] != 0 && (bytes[^2] & 0x80) != 0 ? "-" : "";
 
     // Finds a constant that crunches to a single's or double's bytes, in few digits if it can.
     private static string? Constant(ReadOnlySpan<byte> bytes, byte type)
@@ -461,10 +464,10 @@ internal sealed class MbasicDialect : BasicDialect
         }
 
         // FIN's scaling is off by some of the mantissa's last bits, more than the last digits stand for, so the number
-        // typed may be that far to either side. It goes a quarter of a bit at a time, 40 bits being more than FIN was
-        // seen to miss by. Many numbers have no constant at all, as FIN can't reach them. A number a program has almost
+        // typed may be that far to either side. It goes a quarter of a bit at a time, 60 bits being more than FIN was
+        // seen to miss by (52). Many numbers have no constant at all, as FIN can't reach them. A number a program has almost
         // always has one here.
-        const int MostQuarters = 160;
+        const int MostQuarters = 240;
         for (int quarters = 1; quarters <= MostQuarters; quarters++)
         {
             // A single with an exponent has at most seven digits, and is a double with more.
@@ -544,7 +547,6 @@ internal sealed class MbasicDialect : BasicDialect
         string significant = rounded.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (!zeros) { significant = significant.TrimEnd('0'); }
         if (significant.Length == 0) { significant = "0"; }
-        string sign = (bytes[^2] & 0x80) != 0 ? "-" : "";
         string text;
         if (!plain && (exponent >= digits || exponent < -3))
         {
@@ -563,7 +565,7 @@ internal sealed class MbasicDialect : BasicDialect
         }
 
         // Past seven digits a point does not make a single, but its type character still does.
-        text = Typed(sign + text, indicator, isDouble);
+        text = Typed(Sign(bytes) + text, indicator, isDouble);
         return !isDouble && significant.Length > 7 && !text.Contains('E', StringComparison.Ordinal) && text[^1] != indicator
             ? text + indicator
             : text;

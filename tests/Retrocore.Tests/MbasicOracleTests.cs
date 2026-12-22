@@ -165,10 +165,14 @@ public sealed class MbasicOracleTests
         BasicDialect dialect = BasicDialect.Mbasic;
         Random random = new(521);
         List<string> failures = [];
+
+        // First, some that FIN misses by the most.
+        string[] far = ["8.0668839245940595D-28", "3.14415810355045144D-27", "16483732666345375652D-37", "6.2823352363279380194D-30"];
         for (int count = 0; count < 4000; count++)
         {
             string line = "A=" + (count % 5) switch
             {
+                _ when count < far.Length => far[count],
                 0 => $"{Digits(random, 20)}D{random.Next(-37, 18)}",
                 1 => $".{new string('0', random.Next(8))}{Digits(random, 9).Replace(".", "")}!",
                 2 => $"{Digits(random, 14)}!",

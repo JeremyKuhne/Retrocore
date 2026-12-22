@@ -1,7 +1,8 @@
 # Backlog: the 3.5 controller at the hardware level
 
-Status: **in progress since 2026-12-22.** Phase 1 is built: `Apple2SuperDriveCard` passes Apple's self-test and answers
-a STATUS of unit 0 through Apple's code. `Apple2Bus.InstallSuperDrive` puts it in a slot; no launch option does yet.
+Status: **in progress since 2026-12-22.** Phases 1 to 5 are built: `Apple2SuperDriveCard` runs Apple's firmware, which
+finds its two SuperDrives and reads, writes and formats 400K, 800K, 720K and 1440K disks in them.
+`Apple2Bus.InstallSuperDrive` puts it in a slot; no launch option does yet.
 The compatible card is built (see [Apple2.md](../Apple2.md#debugging), "The 3.5 disk controller"). This plan is for a
 second mode that runs Apple's own EPROM on an emulated card, for full fidelity: real timing, the diagnostics, the
 start-up handshake and the IIgs paths.
@@ -135,12 +136,12 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 1. **The card's computer.** The 65C02, RAM, EPROM, I/O page, host window and bank latch, and the $C800 claim. Stub
    the SWIM so the self-test's checks pass. Done when the self-test passes and the slot page shows the SmartPort
    signature with its waits released. With no drives, a ProDOS STATUS of unit 0 answers through Apple's own code.
-2. **The SWIM, IWM and ISM.** Mode switching, the parameter RAM and the phase register, which are built; the FIFO and
-   the error register, which are not. Checked against the self-test's SWIM test and MAME's model.
+2. **The SWIM, IWM and ISM.** Mode switching, the parameter RAM, the phase register, the FIFO and the error register.
+   Checked against the self-test's SWIM test and Apple's reference for the chip.
 3. **The drives' senses and commands.** Drive detection, motor, step, eject and the senses, until `Drives::Find` finds two
    FDHDs and a STATUS reports them as Apple's DIB does.
-4. **Reading.** GCR tracks with the speed zones and the tachometer, then MFM, from `Disk35Disk`. Done when ProDOS 8
-   boots A2DeskTop's 800K image through Apple's firmware.
+4. **Reading.** GCR tracks with the speed zones and the tachometer, then MFM, from `Disk35Disk`. Still to do: boot
+   ProDOS 8 from A2DeskTop's 800K image through Apple's firmware.
 5. **Writing and formatting.** Writes back into the blocks; FORMAT's track writes and verifies.
 6. **Tests and the debugger:**
    - run `Apple2Disk35Tests`' call scenarios against both modes, and keep a table of what differs;
@@ -149,6 +150,8 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 
 ## Open questions
 
+- A disk is formatted only as the kind its image is. A format as another kind writes its tracks, which stay until the
+  disk is taken out, but the image keeps its size and its blocks.
 - Settled: on Apple's card, `ReadWriteTagged` ($DE50) sends READ ($08) down its write path, since it reads only for
   command 1, and its dead read path copies from $0E00 though the sector was read into $0C00. The owner settled it as a
   firmware bug that the compatible card does not reproduce (docs/conversions/Disk35.md, Q1); running the code would

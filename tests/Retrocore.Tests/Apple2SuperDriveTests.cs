@@ -21,7 +21,7 @@ public sealed class Apple2SuperDriveTests
     private const ushort Buffer = 0x3000;
 
     // The card's self-test is about a quarter of a second, and its search for drives and bus devices follows.
-    private const int StartLimit = 20_000_000;
+    private const int StartLimit = 100_000_000;
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
     private static readonly Lazy<Apple2Roms> s_roms = new(() => SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
     private static readonly Lazy<byte[]> s_firmware = new(Assemble);
@@ -101,6 +101,70 @@ public sealed class Apple2SuperDriveTests
         Card(machine).GetDrive(drive: 1).Disk.Should().BeSameAs(disk);
         disk.ReadBlock((uint)(size - 5), expected);
         expected.Should().Equal(written);
+    }
+
+    /// <summary>
+    ///  FORMAT writes every track of each kind of disk, whose blocks are then zeros that read without an error. SETFORMAT
+    ///  chooses the kinds that are not the disk's default.
+    /// </summary>
+    /// <param name="format">The kind of disk.</param>
+    /// <param name="kind">The number SETFORMAT takes for it, or 0 for the default.</param>
+    [TestMethod]
+    [DataRow(Disk35Format.Gcr400, 0x02)]
+    [DataRow(Disk35Format.Gcr800, 0)]
+    [DataRow(Disk35Format.Mfm720, 0x08)]
+    [DataRow(Disk35Format.Mfm1440, 0)]
+    public void FormatsEachKindOfDisk(Disk35Format format, int kind)
+    {
+        Apple2Machine machine = Machine();
+        Disk35Disk disk = Patterned(format);
+        Card(machine).GetDrive(drive: 2).Insert(disk);
+        if (kind != 0)
+        {
+            Poke(machine, Buffer, [(byte)kind]);
+            SmartPort(machine, command: 0x0A, [3, 2, Buffer & 0xFF, Buffer >> 8, 1]).Accumulator.Should().Be(0);
+        }
+
+        SmartPort(machine, command: 3, [1, 2]).Accumulator.Should().Be(0);
+        Card(machine).GetDrive(drive: 2).Disk.Should().BeSameAs(disk);
+        disk.ToImage().Should().OnlyContain(value => value == 0);
+    }
+
+    /// <summary>
+    ///  An eject takes the disk out, and the next call finds the drive empty.
+    /// </summary>
+    [TestMethod]
+    public void EjectsTheDisk()
+    {
+        Apple2Machine machine = Machine();
+        Disk35Disk disk = Patterned(Disk35Format.Gcr800);
+        Card(machine).GetDrive(drive: 1).Insert(disk);
+        Block(machine, command: 1, block: 2).Should().Be(0);
+        Poke(machine, Buffer, [0, 0]);
+        SmartPort(machine, command: 4, [3, 1, Buffer & 0xFF, Buffer >> 8, 4]).Accumulator.Should().Be(0);
+        Card(machine).GetDrive(drive: 1).Disk.Should().BeNull();
+        Card(machine).GetDrive(drive: 1).Ejected.Should().BeSameAs(disk);
+        Block(machine, command: 1, block: 2).Should().Be(0x2F);
+    }
+
+    /// <summary>
+    ///  A write to a locked disk is refused, and the disk is as it was.
+    /// </summary>
+    /// <param name="format">The kind of disk.</param>
+    [TestMethod]
+    [DataRow(Disk35Format.Gcr800)]
+    [DataRow(Disk35Format.Mfm1440)]
+    public void RefusesToWriteALockedDisk(Disk35Format format)
+    {
+        Apple2Machine machine = Machine();
+        Disk35Disk disk = Patterned(format);
+        byte[] before = disk.ToImage();
+        disk.IsWriteProtected = true;
+        Card(machine).GetDrive(drive: 1).Insert(disk);
+        Block(machine, command: 2, block: 7).Should().Be(0x2B);
+        SmartPort(machine, command: 3, [1, 1]).Accumulator.Should().Be(0x2B);
+        Card(machine).GetDrive(drive: 1).Disk.Should().BeSameAs(disk);
+        disk.ToImage().Should().Equal(before);
     }
 
     /// <summary>

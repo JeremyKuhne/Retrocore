@@ -9,8 +9,6 @@ namespace Retrocore.Pascal.Source;
 /// </summary>
 public static class PascalLexer
 {
-    private static readonly string[] s_pairs = [":=", "<=", ">=", "<>", ".."];
-
     /// <summary>
     ///  Splits a file's text into tokens.
     /// </summary>
@@ -23,7 +21,17 @@ public static class PascalLexer
     public static List<PascalToken> Tokenize(string text, string file)
     {
         ArgumentNullException.ThrowIfNull(text);
-        string[] lines = Lines(text);
+        return Tokenize(Lines(text), file);
+    }
+
+    /// <summary>
+    ///  Splits pre-split lines into tokens.
+    /// </summary>
+    /// <param name="lines">The file's lines without endings.</param>
+    /// <param name="file">The file's path, which each token records.</param>
+    /// <returns>The tokens, in order.</returns>
+    internal static List<PascalToken> Tokenize(string[] lines, string file)
+    {
         List<PascalToken> tokens = [];
         int line = 0;
         int column = 0;
@@ -118,9 +126,9 @@ public static class PascalLexer
                 continue;
             }
 
-            string pair = column + 1 < current.Length ? current.Substring(column, 2) : "";
-            column += Array.IndexOf(s_pairs, pair) >= 0 ? 2 : 1;
-            tokens.Add(Make(PascalTokenKind.Symbol, lines, file, line, startColumn, line, column));
+            string symbol = SymbolText(current, startColumn, out int symbolLength);
+            column += symbolLength;
+            tokens.Add(new(PascalTokenKind.Symbol, symbol, file, line, startColumn, line, column));
         }
 
         return tokens;
@@ -131,8 +139,95 @@ public static class PascalLexer
     /// </summary>
     /// <param name="text">The text.</param>
     /// <returns>Its lines, without their endings.</returns>
-    public static string[] Lines(string text) =>
-        text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
+    public static string[] Lines(string text)
+    {
+        int count = 1;
+        for (int index = 0; index < text.Length; index++)
+        {
+            char character = text[index];
+            if (character == '\r')
+            {
+                count++;
+                if (index + 1 < text.Length && text[index + 1] == '\n') { index++; }
+            }
+            else if (character == '\n')
+            {
+                count++;
+            }
+        }
+
+        if (count == 1) { return [text]; }
+
+        string[] lines = new string[count];
+        int line = 0;
+        int start = 0;
+        for (int index = 0; index < text.Length; index++)
+        {
+            char character = text[index];
+            if (character == '\r')
+            {
+                lines[line++] = index == start ? "" : text[start..index];
+                if (index + 1 < text.Length && text[index + 1] == '\n') { index++; }
+                start = index + 1;
+            }
+            else if (character == '\n')
+            {
+                lines[line++] = index == start ? "" : text[start..index];
+                start = index + 1;
+            }
+        }
+
+        lines[line] = start == text.Length ? "" : text[start..];
+        return lines;
+    }
+
+    private static string SymbolText(string current, int column, out int length)
+    {
+        char first = current[column];
+        char second = column + 1 < current.Length ? current[column + 1] : '\0';
+        switch (first)
+        {
+            case ':' when second == '=':
+                length = 2;
+                return ":=";
+            case '<' when second == '=':
+                length = 2;
+                return "<=";
+            case '<' when second == '>':
+                length = 2;
+                return "<>";
+            case '>' when second == '=':
+                length = 2;
+                return ">=";
+            case '.' when second == '.':
+                length = 2;
+                return "..";
+        }
+
+        length = 1;
+        return first switch
+        {
+            ';' => ";",
+            ',' => ",",
+            '(' => "(",
+            ')' => ")",
+            '[' => "[",
+            ']' => "]",
+            ':' => ":",
+            '.' => ".",
+            '=' => "=",
+            '+' => "+",
+            '-' => "-",
+            '*' => "*",
+            '/' => "/",
+            '^' => "^",
+            '@' => "@",
+            '$' => "$",
+            '<' => "<",
+            '>' => ">",
+            _ => current.Substring(column, 1)
+        };
+    }
 
     // A decimal point inside a number: 1.5, but not the range 1..5.
     private static bool IsFraction(string line, int column) =>

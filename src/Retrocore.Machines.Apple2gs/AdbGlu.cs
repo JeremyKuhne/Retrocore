@@ -69,6 +69,11 @@ public sealed class AdbGlu
     public bool DataFull { get; private set; }
 
     /// <summary>
+    ///  Gets whether the mouse's movement waits for the 65C816 to read both its halves.
+    /// </summary>
+    public bool MouseFull => _mouseFull;
+
+    /// <summary>
     ///  Gets whether the registers request an interrupt.
     /// </summary>
     public bool InterruptRequest => (Status & (_enables << 1) & 0xA8) != 0;

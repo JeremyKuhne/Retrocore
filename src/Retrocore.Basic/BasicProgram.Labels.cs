@@ -214,14 +214,14 @@ public sealed partial class BasicProgram
     /// <param name="labels">The labels.</param>
     /// <returns>The statements.</returns>
     internal static string Resolved(BasicDialect dialect, BasicTextLine line, IReadOnlyDictionary<string, BasicLabel> labels) =>
-        Resolve(dialect, line, [with(labels)], []);
+        Resolve(dialect, line, labels, diagnostics: null);
 
     // Puts the numbers of the labels a line names in place of their names.
     private static string Resolve(
         BasicDialect dialect,
         BasicTextLine line,
-        Dictionary<string, BasicLabel> labels,
-        List<BasicDiagnostic> diagnostics)
+        IReadOnlyDictionary<string, BasicLabel> labels,
+        List<BasicDiagnostic>? diagnostics)
     {
         string text = line.Statements;
 
@@ -239,7 +239,7 @@ public sealed partial class BasicProgram
             {
                 text = $"{text[..start]}{label.Number}{text[end..]}";
             }
-            else if (required)
+            else if (required && diagnostics is not null)
             {
                 Error(diagnostics, line.Line, $"There is no label {name}.", line.Column + start, line.Column + end);
             }

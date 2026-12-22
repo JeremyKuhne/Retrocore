@@ -26,31 +26,13 @@ public class Apple2gsMachineTests
         return new(Apple2gsRomVersion.Rom01, rom);
     }
 
-    private static void Run(Apple2gsMachine machine, double seconds)
-    {
-        ulong end = machine.Bus.Clock.Now + (ulong)(seconds * 157_500_000 / 11);
-        while (machine.Bus.Clock.Now < end) { machine.StepCycle(); }
-    }
-
-    // Runs until the text screen shows something.
-    private static void RunUntil(Apple2gsMachine machine, string text)
-    {
-        for (int i = 0; i < 100 && !Screen(machine).Contains(text); i++) { Run(machine, 0.1); }
-        Screen(machine).Should().Contain(text);
-    }
-
-    private static void Type(Apple2gsMachine machine, string text)
-    {
-        foreach (char key in text) { machine.QueueKey((byte)key); }
-    }
-
     // Starts Applesoft as a person does without a disk: Control-Reset at "Check startup device!".
     private static Apple2gsMachine Applesoft(Apple2gsRomVersion version)
     {
         Apple2gsMachine machine = Load(version);
-        RunUntil(machine, "Check startup device!");
+        machine.RunUntil("Check startup device!");
         machine.Reset();
-        RunUntil(machine, "\n]");
+        machine.RunUntil("\n]");
         return machine;
     }
 
@@ -64,7 +46,7 @@ public class Apple2gsMachineTests
     [DataRow(Apple2gsRomVersion.Rom03)]
     public void EachRomLooksForADisk(Apple2gsRomVersion version)
     {
-        RunUntil(Load(version), "Check startup device!");
+        Load(version).RunUntil("Check startup device!");
     }
 
     /// <summary>
@@ -79,21 +61,21 @@ public class Apple2gsMachineTests
     public void ApplesoftAndTheMonitorRun(Apple2gsRomVersion version)
     {
         Apple2gsMachine machine = Applesoft(version);
-        Type(machine, "PRINT 355/113\r");
-        RunUntil(machine, "3.14159292");
+        machine.Type("PRINT 355/113\r");
+        machine.RunUntil("3.14159292");
         machine.Bus.IsFast.Should().BeTrue();
-        Type(machine, "POKE 49206,PEEK(49206)-128:PRINT 22/7\r");
+        machine.Type("POKE 49206,PEEK(49206)-128:PRINT 22/7\r");
 
         // The ROM runs its own routines fast and gives the program its slow speed back after each.
         for (int i = 0; i < 1_000_000 && machine.Bus.IsFast; i++) { machine.StepInstruction(); }
         machine.Bus.IsFast.Should().BeFalse();
-        RunUntil(machine, "3.14285714");
+        machine.RunUntil("3.14285714");
 
-        Type(machine, "CALL -151\r");
-        RunUntil(machine, "\n*");
-        Type(machine, "E1/0000L\r");
-        RunUntil(machine, "E1/0000: 5C");
-        Screen(machine).Should().Contain("JMP", "the Toolbox's entry is a long jump");
+        machine.Type("CALL -151\r");
+        machine.RunUntil("\n*");
+        machine.Type("E1/0000L\r");
+        machine.RunUntil("E1/0000: 5C");
+        machine.Screen().Should().Contain("JMP", "the Toolbox's entry is a long jump");
     }
 
     /// <summary>
@@ -105,8 +87,8 @@ public class Apple2gsMachineTests
         Apple2gsMachine machine = Applesoft(Apple2gsRomVersion.Rom01);
         machine.Bus.MegaII.GamePort.SetPaddle(0, 0);
         machine.Bus.MegaII.GamePort.SetPaddle(1, 100);
-        Type(machine, "PRINT PDL(0);\"/\";PDL(1);\"/\";PDL(2)\r");
-        RunUntil(machine, "0/100/255");
+        machine.Type("PRINT PDL(0);\"/\";PDL(1);\"/\";PDL(2)\r");
+        machine.RunUntil("0/100/255");
     }
 
     /// <summary>
@@ -123,13 +105,13 @@ public class Apple2gsMachineTests
     {
         Apple2gsMachine machine = Applesoft(version);
         machine.Bus.MegaII.Adb.SendData(0x20);
-        RunUntil(machine, "Alternate Display Mode");
-        Run(machine, 0.5);
+        machine.RunUntil("Alternate Display Mode");
+        machine.Run(seconds: 0.5);
 
         // ROM 00 and 01 start at Quit, from which the down arrow goes round to the first item.
-        Type(machine, version == Apple2gsRomVersion.Rom03 ? "\r" : "\n\r");
-        RunUntil(machine, "System Speed");
-        Screen(machine).Should().Contain("12:00:").And.Contain("Printer Port");
+        machine.Type(version == Apple2gsRomVersion.Rom03 ? "\r" : "\n\r");
+        machine.RunUntil("System Speed");
+        machine.Screen().Should().Contain("12:00:").And.Contain("Printer Port");
     }
 
     /// <summary>
@@ -197,26 +179,5 @@ public class Apple2gsMachineTests
         for (int i = 0; i < 10 && stop != Cpu.StepStop.InterruptEntered; i++) { stop = machine.StepInstruction().Stop; }
         stop.Should().Be(Cpu.StepStop.InterruptEntered);
         machine.Cpu.ProgramCounter.Should().Be(0x00_FF40);
-    }
-
-    // The 40-column text page, its rows in order.
-    private static string Screen(Apple2gsMachine machine)
-    {
-        const int Columns = 40;
-        const int Rows = 24;
-        char[] text = new char[Rows * (Columns + 1)];
-        for (int row = 0; row < Rows; row++)
-        {
-            int address = 0x400 + ((row & 7) * 0x80) + ((row >> 3) * Columns);
-            int start = row * (Columns + 1);
-            for (int column = 0; column < Columns; column++)
-            {
-                text[start + column] = (char)(machine.Bus.MegaII.Ram[address + column] & 0x7F);
-            }
-
-            text[start + Columns] = '\n';
-        }
-
-        return new(text);
     }
 }

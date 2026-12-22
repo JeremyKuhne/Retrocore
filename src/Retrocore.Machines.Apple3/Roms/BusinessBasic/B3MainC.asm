@@ -22,9 +22,9 @@
 ;; Reports error X: through `ON ERR` when the program has it in force, otherwise with a message, then goes back to
 ;; the prompt.
 ;;
-;; It clears <ProgramLoading>, sends output back to the `OUTPUT#` device (<OutputFileNumber> from <OutputFileNumber>+1,
-;; in case the error came during `PRINT#`), keeps the number in <ErrorCode> (the `ERR` function) and frees the string
-;; temporaries.
+;; It clears <ProgramLoading> (not in 1.1), sends output back to the `OUTPUT#` device (<OutputFileNumber> from
+;; <OutputFileNumber>+1, in case the error came during `PRINT#`), keeps the number in <ErrorCode> (the `ERR` function)
+;; and frees the string temporaries.
 ;;
 ;; When a program is running (<CurrentLine> is not direct), it copies <CurrentLine> to <ErrorLine> (the `ERRLIN`
 ;; function) and to <StoppedLine>, and when bit 7 of <OnErrorActive> is set (`ON ERR`) goes to <TrapError>. Otherwise,
@@ -62,8 +62,10 @@
     pla
     tax
     .endif
+    .if VERSION >= 123
     lda #0
     sta ProgramLoading
+    .endif
     lda OutputFileNumber+1                  ; Output back to the OUTPUT# device
     sta OutputFileNumber
     stx ErrorCode
@@ -187,7 +189,7 @@
 ;; <CommandLoop>.
 ;;
 ;; The run-time version has no prompt: after an error it asks for the space bar, then, as when a program ends,
-;; leaves BASIC through <Statements::Bye::CloseAndTerminate>.
+;; leaves BASIC through `Statements::Bye::CloseAndTerminate`.
 ;; See: <ReportMessage>, <CommandLoop>
 ;; Also: READY (BB13)
 .proc ReadyForCommand
@@ -228,11 +230,11 @@
 
 ;; The prompt: reads a line, then runs it at once or, when it starts with a line number, puts it into the program.
 ;;
-;; Each time round, it sets <CurrentLine> direct and <StartupDone>, starts a new screen line unless the cursor is at the
-;; left (from <ReadCursorPosition>, which reads <Console::CursorColumn>), and turns the console's any-key event off for
-;; the prompt: it calls D_CONTROL with priority zero in <Console::AnyKeyEvent>, then puts `ON KBD`'s priority back there
-;; for `CONT` to turn it on again. It clears <PendingEvents> and reads the line with the prompt `)` through
-;; <InputLine::WithPrompt>.
+;; Each time round, it sets <CurrentLine> direct and, but in 1.1, <StartupDone>, starts a new screen line unless the
+;; cursor is at the left (from <ReadCursorPosition>, which reads <Console::CursorColumn>), and turns the console's
+;; any-key event off for the prompt: it calls D_CONTROL with priority zero in <Console::AnyKeyEvent>, then puts
+;; `ON KBD`'s priority back there for `CONT` to turn it on again. It clears <PendingEvents> and reads the line with the
+;; prompt `)` through <InputLine::WithPrompt>.
 ;;
 ;; A blank line is ignored. A direct line is tokenized in place by <Tokenize> and run from <InputBuffer> through
 ;; <ExecuteStatement>; after its last statement the statement fetcher comes back through <ReadyForCommand>. A numbered
@@ -254,8 +256,10 @@
 
     lda #DIRECT_LINE                        ; Direct
     sta CurrentLine+1
+    .if VERSION >= 123
     lda #1
     sta StartupDone                         ; The prompt has been reached
+    .endif
     .if VERSION >= 130
     jsr ProgramPrefix::UseSos               ; 1.3: SOS's prefix, and the program's file name stripped
     .endif
@@ -415,8 +419,8 @@
 ;; <ExtendedReservedWords>, become two bytes, <TOKEN_ESCAPE> and the token. A word is a keyword only with a separator
 ;; (anything but a letter, digit or period) before and after it, or when it ends in one, as `TAB(` does, so long
 ;; variable names can hold keywords. Letters may be in either case, and spaces inside a keyword are skipped. Spaces
-;; outside quotes are dropped, `?` becomes `PRINT` and `!` becomes `REM`. Quoted text, and everything after `REM`, is
-;; copied as it is.
+;; outside quotes are dropped, `?` becomes `PRINT` and `!` becomes `REM` (not in 1.1). Quoted text, and everything
+;; after `REM`, is copied as it is.
 ;;
 ;; <TokenizeState> says when to copy: bit 7 set copies characters unchanged; a colon always turns tokenizing back on,
 ;; and a comma does when bit 6 is clear. `DATA`, `IMAGE` and `CAT` copy up to the colon. In a direct line
@@ -488,8 +492,13 @@
     bit TokenizeState
     bmi StoreToken                          ; Copying
     cmp #' '+1
+    .if VERSION = 110
+    bcs CheckQuestion
+    .else
     bcs NotSpace
+    .endif
     jmp Advance                             ; A space: drop it
+    .if VERSION >= 123
 
     ;; Turns `!` into `REM`, and keeps the punctuation below it.
     NotSpace:
@@ -498,6 +507,7 @@
     bne CheckQuestion
     lda #TOKEN_REM
     bcs StoreToken
+    .endif
 
     ;; Turns `?` into `PRINT` and keeps other punctuation and digits.
     ;; Also: SHORT1 (BB13)

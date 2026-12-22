@@ -66,8 +66,8 @@ public sealed partial class BasicSource
     public static BasicSource Analyze(string text, BasicDialect? dialect = null, string? path = null)
     {
         ArgumentNullException.ThrowIfNull(text);
-        string[] lines = text.ReplaceLineEndings("\n").Split('\n');
-        BasicSource source = new(lines, BasicProgram.Parse(text, dialect, path));
+        string[] lines = BasicProgram.SplitLines(text);
+        BasicSource source = new(lines, BasicProgram.Parse(lines, dialect, path));
         if (source.Dialect is { } basic) { source.Scan(basic); }
         else { source.Diagnostics = source.Parse.Diagnostics; }
         return source;
@@ -81,11 +81,21 @@ public sealed partial class BasicSource
     /// <returns>The site, or null.</returns>
     public BasicSite? SiteAt(int line, int column)
     {
-        BasicSite? found = null;
-        foreach (BasicSite site in Sites)
+        IReadOnlyList<BasicSite> sites = Sites;
+        int low = 0;
+        int high = sites.Count;
+        while (low < high)
         {
-            if (site.Line > line) { break; }
-            if (site.Line != line || !site.Contains(column)) { continue; }
+            int middle = low + ((high - low) >> 1);
+            if (sites[middle].Line < line) { low = middle + 1; }
+            else { high = middle; }
+        }
+
+        BasicSite? found = null;
+        for (int index = low; index < sites.Count && sites[index].Line == line; index++)
+        {
+            BasicSite site = sites[index];
+            if (!site.Contains(column)) { continue; }
 
             // Just past one site and on the next: the next.
             found = site;

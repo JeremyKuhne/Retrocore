@@ -532,12 +532,28 @@ internal sealed class BasicLineScanner
         }
 
         // BBC BASIC's names are case-sensitive.
-        string letters = new([.. _bytes[index..(last + 1)].Select(value => Bbc ? (char)value : char.ToUpperInvariant((char)value))]);
+        int letterCount = last - index + 1;
+        Span<char> letterBuffer = letterCount <= 64 ? stackalloc char[64] : new char[letterCount];
+        for (int offset = 0; offset < letterCount; offset++)
+        {
+            char character = (char)_bytes[index + offset];
+            letterBuffer[offset] = Bbc ? character : char.ToUpperInvariant(character);
+        }
+
+        string letters = new(letterBuffer[..letterCount]);
         string suffix = "";
         if (last + 1 < _bytes.Length && IsSuffix(_bytes[last + 1]))
         {
             last++;
-            suffix = ((char)_bytes[last]).ToString();
+            suffix = (char)_bytes[last] switch
+            {
+                '$' => "$",
+                '%' => "%",
+                '!' => "!",
+                '#' => "#",
+                '&' => "&",
+                char other => other.ToString()
+            };
         }
 
         // An array's bracket follows its name; BBC BASIC takes only one straight after it, as FIND_VARIABLE reads the
@@ -550,10 +566,15 @@ internal sealed class BasicLineScanner
         bool keepsAll = _dialect is IntegerBasicDialect or AtariBasicDialect || Business || Bbc;
         int kept = Mbasic ? MbasicSignificant : keepsAll ? letters.Length : 2;
         string significant = letters[..Math.Min(letters.Length, kept)];
+        bool arrayKey = array && _dialect is not IntegerBasicDialect;
+        string key = !function && suffix.Length == 0 && !arrayKey
+            ? significant
+            : $"{(function ? routine : "")}{significant}{suffix}{(arrayKey ? "(" : "")}";
+
         BasicSite found = Site(function ? BasicSiteKind.Function : BasicSiteKind.Variable, index, End(last)) with
         {
-            Key = $"{(function ? routine : "")}{significant}{suffix}{(array && _dialect is not IntegerBasicDialect ? "(" : "")}",
-            Name = letters + suffix,
+            Key = key,
+            Name = suffix.Length == 0 ? letters : letters + suffix,
             Subscripted = array
         };
 
@@ -726,7 +747,14 @@ internal sealed class BasicLineScanner
             return last;
         }
 
-        string letters = new([.. _bytes[index..(last + 1)].Select(value => (char)('@' + (value & 0x1F)))]);
+        int mnemonicLength = last - index + 1;
+        Span<char> mnemonicBuffer = stackalloc char[3];
+        for (int offset = 0; offset < mnemonicLength; offset++)
+        {
+            mnemonicBuffer[offset] = (char)('@' + (_bytes[index + offset] & 0x1F));
+        }
+
+        string letters = new(mnemonicBuffer[..mnemonicLength]);
         next = letters switch
         {
             "ASL" or "LSR" or "ROL" or "ROR" => BbcAssemblyPart.ShiftOperand,
@@ -781,8 +809,13 @@ internal sealed class BasicLineScanner
     {
         int column = Column(index);
         if (column == 0 || !(char.IsAsciiDigit(_text[column - 1]) || _text[column - 1] == '.')) { return null; }
-        bool afterLineNumber = sites.Any(site => site.Kind == BasicSiteKind.LineNumber && site.Line == _line && site.End == column);
-        if (afterLineNumber) { return null; }
+        for (int siteIndex = sites.Count - 1; siteIndex >= 0 && sites[siteIndex].Line == _line; siteIndex--)
+        {
+            if (sites[siteIndex].Kind == BasicSiteKind.LineNumber && sites[siteIndex].End == column)
+            {
+                return null;
+            }
+        }
 
         // As CRUNCH searches: the first word of either list, in order, that the text spells, with a separator after
         // it unless it ends in one, as TAB( does, or is EXFN., EXFN%. or FN, which a name follows directly.

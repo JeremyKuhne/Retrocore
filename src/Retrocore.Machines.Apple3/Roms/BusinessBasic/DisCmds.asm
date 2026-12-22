@@ -365,17 +365,21 @@ DescriptorTypNumbers:
 ;; Opens the program file `RUN` or `CHAIN` names, for reading, then reads the line number after a comma, if any.
 ;;
 ;; It sets <ProgramLoading>, which 1.3 takes as the sign to use the new program's prefix, and <StartupDone>, which says
-;; a program has run.
+;; a program has run. 1.1 sets neither.
 ;; Out: LineNumber = the line, or 0
 ;; See: <OpenOfType>, <Statements::Chain>
 ;; Also: LDRUN (BB13)
 .proc OpenProgramToRun
     lda #OPEN_READ                          ; read only, and the value of `RUN`'s or `CHAIN`'s flag
+    .if VERSION >= 123
     sta ProgramLoading
+    .endif
     ldx #FILE_TYPE_BASIC_PROGRAM
     jsr OpenOfType
+    .if VERSION >= 123
     lda #1
     sta StartupDone
+    .endif
     jsr GetCurrentCharacter
     beq NoLine                              ; no line number
     jsr CheckComma
@@ -768,25 +772,42 @@ DescriptorTypNumbers:
 
 ;; Works out an item's length in the file from its descriptor: the descriptor and the value, with a string's length
 ;; byte and characters.
+;;
+;; 1.1 gets a 254-character string's length wrong: 1, where the later versions give 0.
 ;; In: DataItemDescriptor = the descriptor, FacMantissa3 = the string, for a string
-;; Out: A = the length, 0 for a 255-character string's 256, DataItemLength = the same
+;; Out: A = the length, 0 for the 256 of a string of 255 characters, or of 254 after 1.1, DataItemLength = the same
 ;; Uses: Y
 ;; Also: CALCLEN (BB13)
 .proc ItemLength
     lda DataItemDescriptor
     eor #DATA_ITEM_LONGEST_STRING           ; a 255-character string: 0, for 256
     beq Done
+    .if VERSION = 110
+    lda DataItemDescriptor
+    cmp #DATA_ITEM_STRING
+    bne MaskSize
+    ldy #0
+    lda (FacMantissa3),Y                    ; a string: its length
+    adc #1                                  ; carry is set: the length plus 2, 256 for 254
+    bcc Done
+    .else
     eor #DATA_ITEM_STRING-DATA_ITEM_LONGEST_STRING
     bne Number
     tay                                     ; a string: A and Y are 0
     lda (FacMantissa3),Y                    ; its length
     sec
     bcs AddOne                              ; always; with AddOne's add, the length plus 2
+    .endif
 
-    ;; Takes a number's length from its descriptor.
+    ;; Takes a number's length from its descriptor. 1.1 comes here only for a 254-character string, with A = 0.
     ;; Also: CANUM (BB13)
     Number:
+    .if VERSION >= 123
     lda DataItemDescriptor
+    .endif
+
+    ;; Masks the length from the descriptor in A.
+    MaskSize:
     and #DESCRIPTOR_SIZE_MASK               ; a number's length
     clc
 
@@ -1095,8 +1116,13 @@ DescriptorTypNumbers:
 ;; See: <ReadTextLine::CatalogLine>, <Console::ReadKey>
 ;; Also: DSKLIN (BB13)
 .proc ReadTextLine
-    ;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line, its 0 and what follows it.
+    ;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line, its 0 and
+    ;; what follows it. In 1.1 it is the line alone, whose last character `ReadTextLine::Finish` then drops.
+    .if VERSION = 110
+    CATALOG_LINE_COPY = 69
+    .else
     CATALOG_LINE_COPY = 79
+    .endif
 
     ldx OutputFileNumber
     jsr TakeFileNumber::FromIndex

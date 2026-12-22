@@ -1746,6 +1746,45 @@ public class AnalysisSoundnessTests
     }
 
     /// <summary>
+    ///  The HD6309's own ways to write memory change what was saved there: in place, a bit, a block, and four bytes from
+    ///  below.
+    /// </summary>
+    /// <param name="change">The instruction.</param>
+    [TestMethod]
+    [DataRow("oim #$80,$2000")]
+    [DataRow("aim #$7F,,x")]
+    [DataRow("stbt b,0,$00,0")]
+    [DataRow("tfm x+,y+")]
+    [DataRow("stq $1FFD")]
+    public void HD6309WritesChangeWhatWasSaved(string change) => NotKept($$"""
+        ;; Saves A at $2000 and changes it there.
+        ;; Keeps: A
+        Changed:
+            sta $2000
+            ldb #$20
+            tfr b,dp
+            {{change}}
+            lda $2000
+            rts
+        """, "HD6309", "A");
+
+    /// <summary>
+    ///  The HD6309's <c>STQ</c> may patch the four bytes at its address, not two.
+    /// </summary>
+    [TestMethod]
+    public void HD6309StoresOfFourBytesPatchAllFour() => NotKept("""
+        ;; Stores Q over two bytes of data and the two instructions after them.
+        ;; Keeps: X
+        Patcher:
+            stq >Data
+            bra Go
+        Data: .byte 0, 0
+        Go: nop
+            nop
+            rts
+        """, "HD6309", "X");
+
+    /// <summary>
     ///  Paths that meet with different stacks lose the stack, whichever arrives first.
     /// </summary>
     [TestMethod]

@@ -62,6 +62,8 @@ internal sealed partial class OperandFormMatcher
     private readonly bool[] _simple;
     private readonly string[] _prefixes;
     private readonly string[] _suffixes;
+    private readonly int[] _addressFields;
+    private readonly bool _hasLeadingImmediates;
     private readonly HashSet<(string Word, char Before, char After)> _words = [];
     private readonly HashSet<string> _names = [with(StringComparer.OrdinalIgnoreCase)];
 
@@ -75,6 +77,7 @@ internal sealed partial class OperandFormMatcher
         IReadOnlyList<OperandForm> forms = description.Forms;
         _prefixes = new string[forms.Count];
         _suffixes = new string[forms.Count];
+        _addressFields = new int[forms.Count];
         _patterns = new Pattern[forms.Count][];
         _simple = new bool[forms.Count];
         List<ushort> empty = [];
@@ -85,6 +88,8 @@ internal sealed partial class OperandFormMatcher
         {
             _prefixes[form.Id] = "";
             _suffixes[form.Id] = "";
+            _addressFields[form.Id] = form.AddressField;
+            _hasLeadingImmediates |= form.AddressField != 0;
             List<Pattern> holed = [];
             foreach (string text in form.Patterns)
             {
@@ -207,7 +212,7 @@ internal sealed partial class OperandFormMatcher
             if (entry.Kind == EntryKind.Postbyte)
             {
                 // The instruction set's codec knows its postbyte syntax, such as the MC6809's [5,X] or Table,PCR.
-                if (set.Postbytes?.HasSyntax(set.Forms[entry.Form].Field(0), text) == true) { return entry.Form; }
+                if (HasPostbyteSyntax(set, mnemonic, entry, text)) { return entry.Form; }
                 continue;
             }
 
@@ -232,6 +237,48 @@ internal sealed partial class OperandFormMatcher
         }
 
         return NoForm;
+    }
+
+    // A postbyte after an immediate, as in the HD6309's OIM #$80,5,X, needs the mnemonic too: LDA #5,X has no such form.
+    private static bool HasPostbyteSyntax(InstructionSet set, int mnemonic, Entry entry, ReadOnlySpan<char> text)
+    {
+        if (set.Postbytes is not { } codec) { return false; }
+        OperandForm form = set.Forms[entry.Form];
+        int field = form.AddressField;
+        if (field == 0)
+        {
+            // Any instruction's operand can be an indexed one; the block transfers' are TFM's alone.
+            return (form.HasVariableSize || set.Has(mnemonic, entry.Form)) && codec.HasSyntax(form.Field(field), text);
+        }
+
+        Span<Range> holes = stackalloc Range[MaximumHoles];
+        return set.Has(mnemonic, entry.Form)
+            && entry.Pattern.Match(text, holes)
+            && codec.HasSyntax(form.Field(field), text[holes[field]]);
+    }
+
+    /// <summary>
+    ///  Gets where the address starts in an operand with an immediate before it, as in <c>OIM #1,FLAGS</c>.
+    /// </summary>
+    /// <param name="set">The instruction set.</param>
+    /// <param name="mnemonic">The dense mnemonic ID.</param>
+    /// <param name="text">The compact operand.</param>
+    /// <returns>The address's start, or -1 when the operand matches no such form of the mnemonic.</returns>
+    internal int AddressStart(InstructionSet set, int mnemonic, ReadOnlySpan<char> text)
+    {
+        if (!_hasLeadingImmediates || text.IsEmpty || text[0] != '#') { return -1; }
+        Span<Range> holes = stackalloc Range[MaximumHoles];
+        for (int form = 0; form < _addressFields.Length; form++)
+        {
+            if (_addressFields[form] != 0
+                && set.Has(mnemonic, form)
+                && MatchPattern(text, form, holes) is not null)
+            {
+                return holes[_addressFields[form]].Start.Value;
+            }
+        }
+
+        return -1;
     }
 
     private static ushort BankedForm(InstructionSet set, int mnemonic, Entry entry, out ushort narrow)
@@ -336,7 +383,8 @@ internal sealed partial class OperandFormMatcher
     internal bool IsPatternName(string name) => (_wordLengths & LengthBit(name.Length)) != 0 && _names.Contains(name);
 
     /// <summary>
-    ///  Removes a form's syntax from an operand that matched it, leaving the expression.
+    ///  Removes a form's syntax from an operand that matched it, leaving the expression: the address after a leading
+    ///  immediate.
     /// </summary>
     /// <param name="operand">The compact operand.</param>
     /// <param name="form">The form.</param>
@@ -346,7 +394,7 @@ internal sealed partial class OperandFormMatcher
         if (!_simple[form])
         {
             Span<ReadOnlyMemory<char>> expressions = new ReadOnlyMemory<char>[MaximumHoles];
-            return Expressions(operand, form, expressions) > 0 ? expressions[0] : operand;
+            return Expressions(operand, form, expressions) > 0 ? expressions[_addressFields[form]] : operand;
         }
 
         int prefix = _prefixes[form].Length;

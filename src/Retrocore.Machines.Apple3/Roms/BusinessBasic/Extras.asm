@@ -642,6 +642,10 @@ KEYBOARD = 11
 ;; Entry: Done = returns
 ;; Also: MSETTXT (BB13)
 .proc Text
+.if VERSION = 110
+    Done = Home::Done
+.endif
+
     bne Done
     ldx #0
 
@@ -653,11 +657,20 @@ KEYBOARD = 11
     jsr WriteConsoleCharacter
     inx
     bne NextCode
+.if VERSION = 110
+    rts
+
+    ;; Clears the viewport, for `HOME`, which comes next.
+    ClearViewport:
+    lda #Console::CLEAR_VIEWPORT
+    jmp WriteConsoleCharacter
+.else
 
     ;; Returns.
     ;; Also: TXTRTS (BB13)
     Done:
     rts
+.endif
 .endproc
 
 ;; The `HOME` statement: clears the viewport and puts the cursor at its top left.
@@ -666,9 +679,17 @@ KEYBOARD = 11
 ;; In: zero = set at the end of the statement
 ;; Also: HOME (BB13)
 .proc Home
+.if VERSION = 110
+    beq Text::ClearViewport
+
+    ;; Returns, for `TEXT` too.
+    Done:
+    rts
+.else
     bne Text::Done
     lda #Console::CLEAR_VIEWPORT
     jmp WriteConsoleCharacter
+.endif
 .endproc
 
 ;; The console codes `TEXT` writes, ending in a zero: 80-column text mode with the cursor off, the text options,

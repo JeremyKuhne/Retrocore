@@ -39,7 +39,11 @@ END_OF_FILE_HANDLERS_SIZE = 3 * (FILE_COUNT + 1)
 ;; Also: B3PRT1 (BB13)
 LoadAddress = $3A00
 .else
-.if VERSION = 123
+.if VERSION = 110
+;; Where SOS.INTERP's code loads.
+;; Also: B3PRT1 (BB13)
+LoadAddress = $5500
+.elseif VERSION = 123
 ;; Where SOS.INTERP's code loads.
 ;; Also: B3PRT1 (BB13)
 LoadAddress = $5200
@@ -125,7 +129,11 @@ PATH_BUFFER_SIZE = 80
 NAME_BUFFER_SIZE = 128
 
 ;; The size of <CatalogBuffer>.
+.if VERSION = 110
+CATALOG_BUFFER_SIZE = 70
+.else
 CATALOG_BUFFER_SIZE = 80
+.endif
 
 ;; The size of <UsingDigits>.
 USING_DIGITS_SIZE = 48
@@ -843,7 +851,7 @@ StatementStack:
     .res 1
 
 ;; Nonzero once BASIC has reached its prompt or `RUN` or `CHAIN` has loaded a program; until then, 1.3's errors
-;; first name the program the selector started.
+;; first name the program the selector started. 1.1 never sets it.
 ;; Also: RNFLG (BB13)
 StartupDone:
     .res 1
@@ -997,7 +1005,7 @@ ExfnNameOffset:
     .byte 0
 
 ;; Set from when `RUN` or `CHAIN` opens a program file until the statement loop starts its first statement; 1.3
-;; takes it as the sign to use the new program's prefix.
+;; takes it as the sign to use the new program's prefix. 1.1 never sets it.
 ;; Also: CMDFLG (BB13)
 ProgramLoading:
     .byte 0
@@ -1192,7 +1200,16 @@ SosPrefix:
 ;; Its initial contents are whatever was in memory when Apple built SOS.INTERP.
 ;; Also: NAMBUF (BB13)
 NameBuffer:
-.if VERSION = 123
+.if VERSION = 110
+    .byte $A0, $A0, $C5, $AE, $D5, $AA, $CC, $E1, $D2, $C6, $E1, $A0, $BA, $D5, $C2, $C7
+    .byte $A5, $A0, $BA, $92, $A0, $C6, $82, $A0, $C5, $A0, $AE, $CF, $8D, $CC, $95, $A0
+    .byte $B3, $9C, $A0, $C5, $A6, $A0, $A0, $E0, $A0, $C3, $A5, $AE, $D3, $81, $D4, $A0
+    .byte $A0, $C2, $CE, $A0, $CC, $C5, $A0, $A0, $A9, $A0, $D2, $E0, $AE, $D0, $FA, $D2
+    .byte $9F, $A0, $A0, $9E, $A0, $C9, $80, $A0, $A0, $F0, $A0, $D5, $C5, $D4, $A0, $A0
+    .byte $C4, $A0, $A0, $BA, $CC, $A0, $C6, $D3, $A0, $C5, $CD, $AE, $CF, $D0, $C9, $85
+    .byte $A0, $B3, $C2, $A0, $C5, $CC, $A0, $A0, $99, $A0, $C3, $C8, $AE, $D3, $80, $D5
+    .byte $85, $A0, $C4, $C2, $A0, $CC, $96, $A0, $A0, $B5, $AE, $D2, $CE, $AE, $D9, $C5
+.elseif VERSION = 123
     .byte $A0, $E5, $C4, $A0, $A0, $A0, $A0, $FC, $A0, $A0, $D0, $A0, $80, $A0, $AD, $83
     .byte $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $FF, $A0, $A0, $FF, $A0, $E5
     .byte $F0, $A0, $EC, $81, $AD, $AD, $A0, $AD, $A0, $A0, $A0, $BE, $A0, $FC, $A0, $A0
@@ -1212,7 +1229,13 @@ NameBuffer:
 ;; Its initial contents are whatever was in memory when Apple built SOS.INTERP.
 ;; Also: CATBUF (BB13)
 CatalogBuffer:
-.if VERSION = 123
+.if VERSION = 110
+    .byte $A0, $C6, $88, $A0, $C5, $F0, $A0, $CF, $90, $C8, $CF, $A0, $B3, $A0, $A0, $C5
+    .byte $C3, $A0, $A0, $D3, $A0, $C3, $D0, $AE, $D3, $E3, $D0, $85, $A0, $C2, $8D, $A0
+    .byte $CC, $E6, $A0, $A0, $E5, $A0, $D2, $A9, $AE, $85, $A1, $CD, $C5, $A0, $A0, $98
+    .byte $A0, $C9, $C1, $A0, $A0, $C3, $AE, $D5, $AA, $C9, $D3, $D3, $C9, $C5, $A0, $BA
+    .byte $A4, $A0, $C6, $CD, $A0, $C5
+.elseif VERSION = 123
     .byte $B0, $A0, $AD, $80, $AD, $A0, $80, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $EE
     .byte $A0, $A0, $F2, $A0, $AD, $A0, $A0, $AD, $A0, $B7, $A0, $A0, $A0, $F9, $AD, $A0
     .byte $CE, $AD, $A0, $A0, $E8, $A0, $F4, $A0, $AD, $AD, $A0, $AD, $A0, $A0, $A0, $A0
@@ -1234,7 +1257,11 @@ LongTextLength:
 ;; Its initial contents are whatever was in memory when Apple built SOS.INTERP.
 ;; Also: BCDSTR (BB13)
 UsingDigits:
-.if VERSION = 123
+.if VERSION = 110
+    .byte $A0, $A0, $A0, $C5, $AE, $D2, $A0, $AE, $CE, $D4, $C9, $F9, $A0, $A0, $98, $A0
+    .byte $C9, $A5, $A0, $A0, $A0, $A0, $D5, $E6, $D2, $C6, $A1, $C4, $B1, $A0, $BA, $C5
+    .byte $A0, $C6, $A6, $A0, $C5, $ED, $AE, $CF, $AA, $C6, $C2, $A0, $B3, $D3, $A0, $C5
+.elseif VERSION = 123
     .byte $81, $AD, $A0, $F4, $A0, $A0, $A0, $EE, $A0, $A0, $FC, $A0, $F4, $A0, $F0, $FC
     .byte $A0, $80, $AD, $A0, $A0, $AD, $A0, $A0, $A0, $AD, $A0, $A0, $B0, $AA, $A0, $A0
     .byte $A0, $A0, $A0, $A0, $C5, $AD, $A0, $E1, $AD, $AD, $A0, $A0, $AD, $A0, $B5, $F2
@@ -1254,7 +1281,9 @@ NumberBuffer = UsingDigits + 28
 ;; The byte before <NumberBuffer>.
 ;; Also: LOFBUF (BB13)
 NumberBufferPrefix = NumberBuffer - 1
-.if VERSION = 123
+.if VERSION = 110
+    .byte $A5, $C5, $C3                     ; The new line's length and number go here
+.elseif VERSION = 123
     .byte $AD, $AD, $AA                     ; The new line's length and number go here
 .else
     .res 3                                  ; The new line's length and number go here
@@ -1270,7 +1299,24 @@ PrefixBufferEnd = NumberBufferPrefix
 ;; See: <Console::LineParameters>
 ;; Also: BUF (BB13)
 InputBuffer:
-.if VERSION = 123
+.if VERSION = 110
+    .byte $D5, $CF, $82, $A0, $C5, $A0, $AE, $CF, $AA, $B1, $E6, $A0, $B3, $80, $AC, $C5
+    .byte $A6, $A0, $A0, $E0, $A0, $C3, $C6, $AE, $D3, $81, $D4, $A3, $C2, $C2, $C6, $CC
+    .byte $CC, $C5, $A0, $A0, $F9, $A0, $CC, $C8, $A0, $A0, $85, $AE, $D2, $84, $AE, $CA
+    .byte $A1, $D6, $94, $A0, $A0, $94, $A0, $C9, $87, $A0, $A0, $84, $A0, $D5, $C5, $CB
+    .byte $D2, $A0, $CD, $C7, $A0, $BA, $D5, $A0, $C6, $A0, $A0, $C5, $85, $AE, $CF, $80
+    .byte $C5, $A4, $A0, $B3, $9C, $A0, $C5, $E0, $A0, $A0, $A6, $AE, $C3, $82, $A0, $D3
+    .byte $A5, $D0, $95, $A0, $C2, $EE, $A0, $CC, $C6, $A0, $A0, $C3, $A0, $D2, $D3, $AE
+    .byte $C5, $83, $C3, $80, $A0, $A0, $D4, $A0, $C9, $C2, $A0, $A0, $80, $A0, $D5, $9D
+    .byte $DA, $B1, $A0, $D0, $85, $A0, $BA, $C8, $A0, $C6, $A0, $A0, $C5, $ED, $A0, $CF
+    .byte $CE, $C4, $C2, $A0, $B3, $C5, $A0, $C5, $C8, $AE, $D3, $91, $D4, $B2, $D3, $C2
+    .byte $84, $C4, $CC, $F5, $A0, $A0, $A1, $A0, $D2, $A2, $AE, $F4, $BF, $D4, $E1, $D3
+    .byte $A0, $C9, $8A, $C9, $A3, $A0, $A0, $C5, $AE, $D5, $AE, $CD, $E1, $D2, $C6, $E1
+    .byte $A0, $BA, $D5, $80, $C7, $A5, $A0, $BA, $F9, $A0, $C6, $82, $A0, $C5, $A0, $AE
+    .byte $CF, $AA, $B1, $95, $A0, $B3, $A9, $A0, $C5, $A6, $A0, $A0, $E0, $A0, $C3, $A5
+    .byte $AE, $D3, $81, $D4, $A0, $A0, $C2, $CE, $A0, $CC, $90, $A0, $A0, $A9, $A0, $D2
+    .byte $E0, $AE, $D0, $9E, $D2, $9F, $A0, $A0, $A7, $A0, $C9, $80, $A0, $A0, $9B, $AE
+.elseif VERSION = 123
     .byte $A0, $FF, $A0, $A0, $A0, $E9, $A0, $E7, $A0, $FC, $A0, $AD, $B0, $A0, $AD, $8F
     .byte $A0, $A0, $8F, $A0, $A0, $A0, $B2, $A0, $A0, $A0, $A0, $A0, $B1, $A0, $A0, $A0
     .byte $A0, $A0, $AD, $B0, $A0, $AD, $8F, $A0, $A0, $FF, $A0, $AA, $A0, $FC, $A0, $A0
@@ -1305,9 +1351,9 @@ LastKey:
 ;; Each statement's routine, less one, by its token from `END` ($80) to `NEW` ($E0): the statement loop pushes the
 ;; address and returns to it.
 ;;
-;; A keyword that isn't a statement, such as `FRE` or a token with no keyword, gives a syntax error (<SyntaxError>).
-;; Some keywords share a routine: `POP`'s is `RETURN`'s, `CAT`'s is `CATALOG`'s, and `IMAGE` and `ELSE` are skipped like
-;; `REM`.
+;; A keyword that isn't a statement, such as `FRE` or a token with no keyword, gives a syntax error (<SyntaxError>),
+;; except $AF in 1.1. Some keywords share a routine: `POP`'s is `RETURN`'s, `CAT`'s is `CATALOG`'s, and `IMAGE` and
+;; `ELSE` are skipped like `REM`.
 ;; See: <ReservedWords>, <ValueWordTable>
 ;; Also: STMDSP (BB13)
 StatementTable:
@@ -1324,7 +1370,11 @@ StatementTable:
     .word SyntaxError-1                     ; $8A
     .word Statements::Text-1                ; $8B TEXT
     .word SyntaxError-1                     ; $8C
+.if VERSION = 110
+    .word SyntaxError-1                     ; $8D
+.else
     .word Statements::Bye-1                 ; $8D BYE
+.endif
     .word SyntaxError-1                     ; $8E
     .word SyntaxError-1                     ; $8F
     .word SyntaxError-1                     ; $90
@@ -1362,8 +1412,8 @@ StatementTable:
     .word SyntaxError-1                     ; $AC
     .word Statements::Return-1              ; $AD POP
     .word Statements::Home-1                ; $AE HOME
-.if DEBUG
-    .word $A1FF                             ; $AF, the debugger's command, in the debugger build
+.if DEBUG || VERSION = 110
+    .word $A1FF                             ; $AF, the debugger build's command, which 1.1 kept
 .else
     .word SyntaxError-1                     ; $AF
 .endif

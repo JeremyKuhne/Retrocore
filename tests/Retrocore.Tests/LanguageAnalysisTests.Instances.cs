@@ -364,6 +364,21 @@ public sealed partial class LanguageAnalysisTests
                     puls cc
                 MDone:
                     nop
+
+                .cpu HD6309
+                .org $5000
+                Flags = $4100
+                    cmpw #5
+                    bhi HDone
+                    oim #$80,Flags
+                    tim #1,[5,y]
+                    ldbt a,7,$20,2
+                    ldq #$12345678
+                    tfm x+,y+
+                    ldbt cc,0,$20,7
+                    andr a,cc
+                HDone:
+                    nop
                 """.ReplaceLineEndings("\n");
 
             string[] lines = text.Split('\n');
@@ -391,6 +406,17 @@ public sealed partial class LanguageAnalysisTests
             (await HoverAt("jr nz, ZDone")).Should().Contain("After `CP 5`, taken when A ≠ `5`.")
                 .And.Contain("Target: `ZDone`")
                 .And.Contain("[All JR modes](command:retrocore.instructionModes?");
+
+            (await HoverAt("bhi HDone")).Should().Contain("After `CMPW #5`, taken when W > `5` (unsigned).");
+            (await HoverAt("oim #$80,Flags")).Should().Contain("immediate, extended")
+                .And.Contain("Mask: `$80` · Address: `Flags` = `$4100`");
+
+            (await HoverAt("tim #1,[5,y]")).Should().Contain("Mask: `$01` · Effective address depends on the indexed operand: `[5,y]`.");
+            (await HoverAt("ldbt a,7,$20,2")).Should().Contain("Direct-page offset: `$20`; effective address depends on DP.");
+            (await HoverAt("ldq #$12345678")).Should().Contain("Value: `$12345678` = 305419896");
+            (await HoverAt("ldbt cc,0,$20,7")).Should().Contain("- **C**: the bit of memory").And.NotContain("- **V**");
+            (await HoverAt("andr a,cc")).Should().Contain("- **V**: bit 1 of the result");
+            (await HoverAt("tfm x+,y+")).Should().Contain("registers, both up");
 
             (await HoverAt("ld a,[ix+5]")).Should().Contain("indexed memory")
                 .And.Contain("Displacement: +5");

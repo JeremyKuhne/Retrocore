@@ -17,8 +17,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Retrocore.Assembler\Retrocore.Assembler.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Basic\Retrocore.Basic.csproj" />
     <!-- The language server's SDK index, with the SDK's ROM sources it copies to its output. -->
     <ProjectReference Include="..\..\src\Retrocore.Debug\Retrocore.Debug.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Pascal\Retrocore.Pascal.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.Alto\Retrocore.Cpu.Alto.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M6800\Retrocore.Cpu.M6800.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />

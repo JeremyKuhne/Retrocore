@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; B3LISTD: `LIST`, which turns the program's tokens back into text; `FOR`, which puts a loop's entry on the stack; the
 ;; statement loop, <NextStatement>, which runs the program one statement at a time; and `RESTORE`, `STOP`, `END`,
-;; `CONT`, `BYE`, `RUN` and the push of a `GOSUB` entry.
+;; `CONT`, `BYE` (not in 1.1), `RUN` and the push of a `GOSUB` entry.
 ;;
 ;; A program line in memory is a <ProgramLine>: a one-byte link (the line's length, from this byte to the next line's
 ;; link), the line number (low byte, high byte), the tokenized text, and a zero. A zero link ends the program, and a
@@ -9,7 +9,7 @@
 ;; X-byte, at their address plus <X_BYTE_OFFSET>, as <TextPointer> does in <TextPointerXByte>, and keep their page in
 ;; <POINTER_PAGE_FIRST> to <POINTER_PAGE_LIMIT>-1 ($02-$81). Pages $82 and up of one bank are the same memory as pages
 ;; $02 and up of the next, so a pointer may run past the top and still read the right byte; the code brings it back into
-;; range where a line starts.
+;; range where a line starts (<NextStatement> says when in 1.1).
 ;;
 ;; Apple's Business BASIC 1.3 listing (BB13) gives the names in `Also:`.
 
@@ -560,7 +560,11 @@ StackTop = $0101
     BuildFrame:
     pla                                     ; NextStatement's return address: FOR falls into NextStatement instead
     pla
+    .if VERSION = 110
+    lda #FOR_FRAME_SIZE / 2 - 1
+    .else
     lda #FOR_FRAME_SIZE / 2
+    .endif
     jsr CheckStack                          ; room for the entry
     jsr SaveTextPointer
     jsr SkipStatement                       ; TextPointer to the FOR statement's end
@@ -625,7 +629,8 @@ StackTop = $0101
 ;; <TextPointer>+1: a zero link ends the program (or the direct line) at <ReadyForCommand>; otherwise the line number at
 ;; <TextPointer>+2 goes into <CurrentLine> and the pointer moves to <TextPointer>+3, the number's high byte, so
 ;; <GetNextCharacter> reads the text's first byte. When the page reaches <POINTER_PAGE_LIMIT>, <TextPointerXByte> goes
-;; up by one and the page down by a bank's $80 pages. The line number's high byte is $FF while a direct line runs.
+;; up by one and the page down by a bank's $80 pages; 1.1 checks that only when moving past the line number takes the
+;; pointer to another page. The line number's high byte is $FF while a direct line runs.
 ;;
 ;; `CONTROL-C` (bit 6 of <PendingEvents>) stops the program, and a key with `ON KBD` (bit 7) goes to its line, before
 ;; the next statement.
@@ -637,8 +642,10 @@ StackTop = $0101
 ;; See: <ExecuteStatement>, <DispatchStatement>
 ;; Also: NEWSTT (BB13)
 .proc NextStatement
+    .if VERSION >= 123
     lda #0
     sta ProgramLoading                      ; no RUN or CHAIN pending
+    .endif
     .if VERSION >= 130
     jsr ProgramPrefix::UseSos               ; 1.3: BASIC's own prefix again
     .endif
@@ -684,7 +691,11 @@ StackTop = $0101
     tya
     adc TextPointer                         ; TextPointer to the number's high byte
     sta TextPointer
+    .if VERSION = 110
+    bcc ExecuteStatement                    ; the same page
+    .else
     bcc KeepPageInRange
+    .endif
     inc TextPointer+1
 
     ;; Brings <TextPointer>'s page back below <POINTER_PAGE_LIMIT>, moving it into the next bank.
@@ -997,6 +1008,8 @@ ERROR_BREAK = $FF
     rts
 .endproc
 
+.if VERSION >= 123
+
 ;; The `BYE` statement: closes the files and leaves BASIC through SOS's <SOS_TERMINATE> call ($65, which Apple's
 ;; listing calls `COLD.START`), which doesn't return.
 ;;
@@ -1021,6 +1034,7 @@ ERROR_BREAK = $FF
     .byte SOS_TERMINATE
     .word * - 2                             ; never returns
 .endproc
+.endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; RUN and the GOSUB entry
@@ -1043,8 +1057,10 @@ ERROR_BREAK = $FF
     cmp #','
     beq AfterComma
     jsr Files::OpenProgramToRun             ; a pathname
+    .if VERSION >= 123
     lda #1
     sta StartupDone
+    .endif
     jsr Files::LoadProgram
     jsr ClearVariables
     .if VERSION >= 130

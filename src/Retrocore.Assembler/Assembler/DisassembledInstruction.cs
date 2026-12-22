@@ -97,7 +97,7 @@ public readonly struct DisassembledInstruction
             InstructionSet set = InstructionSet;
             ref readonly InstructionEffects effects = ref set.Effects(_encoding);
             return effects.DependsOnPostbyte
-                ? set.Effects(_encoding, GetByte(Encoding.OpcodeLength))
+                ? set.Effects(_encoding, GetByte(PostbyteOffset(Form)))
                 : effects;
         }
     }
@@ -130,9 +130,17 @@ public readonly struct DisassembledInstruction
     public string InstructionName => InstructionSet.InstructionName(Encoding.Mnemonic);
 
     /// <summary>
-    ///  Gets the first operand field: the immediate value, encoded address, base address or indirect pointer.
+    ///  Gets the operand's main field, <see cref="OperandForm.AddressField"/>: the immediate value, encoded address,
+    ///  base address or indirect pointer.
     /// </summary>
-    public uint Operand => Form.FieldCount == 0 ? 0 : Field(0);
+    public uint Operand
+    {
+        get
+        {
+            OperandForm form = Form;
+            return form.FieldCount == 0 ? 0 : Field(form.AddressField);
+        }
+    }
 
     /// <summary>
     ///  Gets the zero-page address tested by a bit branch.
@@ -155,8 +163,9 @@ public readonly struct DisassembledInstruction
     }
 
     /// <summary>
-    ///  Gets the PC-relative address before applying a form's bank qualification. It can name an indirect
-    ///  pointer rather than a control-flow target. Relative fields wrap at the set's PC width; codecs supply
+    ///  Gets the PC-relative address before applying a form's bank qualification, or the address a postbyte field
+    ///  holds, as the direct-page one of the HD6309's <c>LDBT</c>. It can name an indirect pointer rather than a
+    ///  control-flow target. Relative fields wrap at the set's PC width; codecs supply
     ///  their own arithmetic. Use <see cref="DirectTarget"/> for a known control-flow address.
     /// </summary>
     public uint? RelativeTarget => GetRelativeTarget();
@@ -172,7 +181,7 @@ public readonly struct DisassembledInstruction
             OperandForm form = Form;
             if (!form.HasPostbyte) { return PostbyteReference.None; }
             Span<byte> buffer = stackalloc byte[MaximumPostbyteField];
-            PostbyteReference reference = Postbytes.GetReference(form.Field(0), PostbyteBytes(buffer));
+            PostbyteReference reference = Postbytes.GetReference(form.Field(form.AddressField), PostbyteBytes(buffer));
             return form.Role == OperandRole.Pointer && reference != PostbyteReference.None
                 ? PostbyteReference.Pointer : reference;
         }
@@ -241,10 +250,7 @@ public readonly struct DisassembledInstruction
         {
             OperandFieldKind.BitNumber => (uint)((LastOpcodeByte(encoding, form) >> 3) & 7),
             OperandFieldKind.Restart or OperandFieldKind.RestartNumber => (uint)(LastOpcodeByte(encoding, form) & 0x38),
-            OperandFieldKind.IndexedPostbyte
-                or OperandFieldKind.RegisterPair
-                or OperandFieldKind.SystemStackMask
-                or OperandFieldKind.UserStackMask => PostbyteField(form.Field(index)),
+            var kind when OperandForm.IsPostbyte(kind) => PostbyteField(kind),
             var kind => ReadFieldBytes(set, kind, offset)
         };
     }
@@ -331,6 +337,9 @@ public readonly struct DisassembledInstruction
         OperandFieldKind.Byte or OperandFieldKind.Signature => GetByte(offset),
         OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX => Size - offset == 1 ? GetByte(offset) : Word(set, offset),
         OperandFieldKind.Long => Long(set, offset),
+        OperandFieldKind.DoubleWord => set.Endianness == Endianness.Big
+            ? ((uint)Word(set, offset) << 16) | Word(set, offset + 2)
+            : ((uint)Word(set, offset + 2) << 16) | Word(set, offset),
         OperandFieldKind.Relative8 => RelativeAddress(set, (sbyte)GetByte(offset)),
         OperandFieldKind.Relative16 => RelativeAddress(set, (short)Word(set, offset)),
         OperandFieldKind.Displacement8 => unchecked((ushort)(sbyte)GetByte(offset)),
@@ -369,7 +378,7 @@ public readonly struct DisassembledInstruction
             return null;
         }
 
-        return BankedFieldAddress(0, bank);
+        return BankedFieldAddress(form.AddressField, bank);
     }
 
     /// <summary>
@@ -409,17 +418,20 @@ public readonly struct DisassembledInstruction
     }
 
     /// <summary>
-    ///  Copies the postbyte field's bytes, postbyte first, from a form whose one field is a postbyte.
+    ///  Copies the postbyte field's bytes, postbyte first, from a form that has one.
     /// </summary>
     /// <param name="buffer">At least <see cref="MaximumPostbyteField"/> bytes.</param>
     /// <returns>The field's bytes.</returns>
     internal ReadOnlySpan<byte> PostbyteBytes(Span<byte> buffer)
     {
-        int offset = Encoding.OpcodeBytesBeforeOperands;
+        int offset = PostbyteOffset(Form);
         int count = Size - offset;
         for (int index = 0; index < count; index++) { buffer[index] = GetByte(offset + index); }
         return buffer[..count];
     }
+
+    private int PostbyteOffset(OperandForm form) =>
+        Encoding.OpcodeBytesBeforeOperands + form.FieldOffset(form.AddressField);
 
     /// <summary>
     ///  Gets the codec of a set that decoded a postbyte field; a set without one decodes no such field.
@@ -460,7 +472,7 @@ public readonly struct DisassembledInstruction
             return ExtendedField(form, ExtensionReference.Target, firstField);
         }
 
-        return firstField == 0 && PostbyteReference == PostbyteReference.Target ? 0 : -1;
+        return firstField == 0 && PostbyteReference == PostbyteReference.Target ? form.AddressField : -1;
     }
 
     /// <summary>

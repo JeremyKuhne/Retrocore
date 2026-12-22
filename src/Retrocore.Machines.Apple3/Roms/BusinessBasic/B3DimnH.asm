@@ -442,7 +442,9 @@ SIZE_FUNCTION = 6
     sta (VariableSearchPointer),Y
     tay
     dey                                     ; the value's last byte
+.if VERSION >= 123
     ldx VariableSizes                       ; the value's size
+.endif
     lda #0
 
     ;; Zeroes the value, from its last byte down, then writes the type byte.
@@ -450,7 +452,11 @@ SIZE_FUNCTION = 6
     ClearValue:
     sta (VariableSearchPointer),Y
     dey
+.if VERSION = 110
+    dec VariableSizes                       ; the value's size
+.else
     dex
+.endif
     bne ClearValue
     lda ValueType
     sta (VariableSearchPointer),Y

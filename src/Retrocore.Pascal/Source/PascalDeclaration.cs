@@ -22,6 +22,7 @@ public sealed class PascalDeclaration
         Kind = kind;
         Token = token;
         Scope = scope;
+        Key = PascalNames.Key(name);
     }
 
     /// <summary>
@@ -73,7 +74,7 @@ public sealed class PascalDeclaration
     /// <summary>
     ///  Gets the key the Compiler reads of its name.
     /// </summary>
-    public string Key => PascalNames.Key(Name);
+    public string Key { get; }
 
     /// <summary>
     ///  Gets whether the code file keeps its name, so that it can't be renamed: the program, a unit, a segment, or a

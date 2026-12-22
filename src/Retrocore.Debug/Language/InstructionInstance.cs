@@ -4,7 +4,6 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
-using Retrocore.Cpu.M6809;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
 using System.Globalization;
@@ -110,7 +109,7 @@ internal static partial class InstructionInstance
         ReferenceEquals(set.Description, M6502Isa.Description)
             || ReferenceEquals(set.Description, Z80Isa.Description)
             || ReferenceEquals(set.Description, I8080Isa.Description)
-            || ReferenceEquals(set.Description, M6809Isa.Description);
+            || InstructionDocs.IsM6809(set);
 
     private static DisassembledInstruction? Decode6502(SourceAnalysis analysis, AssemblySourceMapEntry entry) =>
         entry.InstructionSet is { } set && ReferenceEquals(set.Description, M6502Isa.Description)
@@ -151,7 +150,7 @@ internal static partial class InstructionInstance
         OperandForm form = instruction.Form;
         if (ConditionalReturn(instruction)) { return "conditional return"; }
 
-        if (ReferenceEquals(instruction.InstructionSet.Description, M6809Isa.Description))
+        if (InstructionDocs.IsM6809(instruction.InstructionSet))
         {
             return InstructionDocs.M6809ModeText(form);
         }
@@ -228,7 +227,7 @@ internal static partial class InstructionInstance
         InstructionSet set = instruction.InstructionSet;
         string expression = Expression(operand);
 
-        if (ReferenceEquals(set.Description, M6809Isa.Description))
+        if (InstructionDocs.IsM6809(set))
         {
             return M6809OperandLine(instruction, operand, expression, form);
         }
@@ -329,28 +328,54 @@ internal static partial class InstructionInstance
         string expression,
         OperandForm form)
     {
-        if (form.Name is "Immediate8" or "Immediate16")
+        if (form.Name is "Immediate8" or "Immediate16" or "Immediate32")
         {
-            int width = form.Name == "Immediate8" ? 2 : 4;
-            ushort value = (ushort)instruction.Operand;
-            string text = $"Value: {(IsLiteral(expression) ? "" : $"{Code(expression)} = ")}{Code(Hex(value, width))} = {value.ToString(CultureInfo.InvariantCulture)}";
+            int width = form.Name switch { "Immediate8" => 2, "Immediate16" => 4, _ => 8 };
+            uint value = instruction.Operand;
+            string text = $"Value: {(IsLiteral(expression) ? "" : $"{Code(expression)} = ")}{Code(Hex(unchecked((int)value), width))} = {value.ToString(CultureInfo.InvariantCulture)}";
             return width == 2 ? text + Character((byte)value) : text;
         }
 
-        if (form.Name == "Direct")
+        if (form.Name.StartsWith("Immediate", StringComparison.Ordinal))
+        {
+            // OIM #$80,FLAGS: the mask, then the address as the other instructions have it.
+            string maskText = OperandParts(operand)[0];
+            operand = operand.Trim()[maskText.Length..].TrimStart()[1..].Trim();
+            maskText = Expression(maskText);
+            byte mask = (byte)instruction.Field(0);
+            string value = $"Mask: {(IsLiteral(maskText) ? "" : $"{Code(maskText)} = ")}{Code(Hex(mask, 2))}";
+            return $"{value} · {M6809AddressLine(instruction, operand, Expression(operand), form.Name["Immediate".Length..])}";
+        }
+
+        if (form.Name is "BitLoad" or "BitStore")
+        {
+            return $"Direct-page offset: {Code(Hex((int)instruction.Operand, 2))}; effective address depends on DP.";
+        }
+
+        return M6809AddressLine(instruction, operand, expression, form.Name);
+    }
+
+    // The address of a direct, extended or indexed operand.
+    private static string? M6809AddressLine(
+        in DisassembledInstruction instruction,
+        string operand,
+        string expression,
+        string mode)
+    {
+        if (mode == "Direct")
         {
             string named = IsLiteral(expression) ? "" : $"{Code(expression)} = ";
             return $"Direct-page offset: {named}{Code(Hex((int)instruction.Operand, 2))}; effective address depends on DP.";
         }
 
-        if (form.Name == "Extended")
+        if (mode == "Extended")
         {
             string named = IsLiteral(expression) ? "" : $"{Code(expression)} = ";
             string kind = instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call ? "Target" : "Address";
             return $"{kind}: {named}{Code(Hex((int)instruction.Operand, 4))}";
         }
 
-        if (form.Name == "Indexed")
+        if (mode == "Indexed")
         {
             if (instruction.PostbyteReference == PostbyteReference.Target && instruction.RelativeTarget is { } target)
             {
@@ -402,7 +427,7 @@ internal static partial class InstructionInstance
                 // A pull can restore flags even when its byte count depends on CPU mode.
                 meaning = "restored from the stack";
             }
-            else if (ReferenceEquals(set.Description, M6809Isa.Description)
+            else if (InstructionDocs.IsM6809(set)
                 && instruction.InstructionName is "ANDCC" or "ORCC" or "XANDCC" or "CWAI")
             {
                 bool selected = (instruction.Operand & mask) != 0;
@@ -412,10 +437,24 @@ internal static partial class InstructionInstance
                         ? selected ? "set" : "unchanged"
                         : selected ? "unchanged" : "cleared";
             }
-            else if (ReferenceEquals(set.Description, M6809Isa.Description)
+            else if (InstructionDocs.IsM6809(set)
                 && instruction.InstructionName is "TFR" or "EXG")
             {
                 meaning = "copied from a register";
+            }
+            else if (instruction.Form.Name is "BitLoad" && InstructionDocs.IsM6809(set))
+            {
+                // LDBT CC,0,FLAGS,7: only the bit the postbyte's low bits name can change.
+                if (flag.Bit != (instruction.GetByte(instruction.Encoding.OpcodeLength) & 7)) { continue; }
+                meaning = instruction.InstructionName == "LDBT" ? "the bit of memory" : "combined with the bit of memory";
+            }
+            else if (instruction.Form.Name is "Operands"
+                && InstructionDocs.IsM6809(set)
+                && instruction.InstructionName != "CMPR"
+                && changed == byte.MaxValue)
+            {
+                // ANDR A,CC: the result replaces the flags.
+                meaning = $"bit {flag.Bit} of the result";
             }
             else if (ReferenceEquals(set.Description, Z80Isa.Description) && instruction.InstructionName == "EX")
             {
@@ -698,7 +737,7 @@ internal static partial class InstructionInstance
     {
         string name = branchName.ToUpperInvariant();
         string register;
-        if (ReferenceEquals(setter.InstructionSet.Description, M6809Isa.Description))
+        if (InstructionDocs.IsM6809(setter.InstructionSet))
         {
             register = compare switch
             {
@@ -709,6 +748,9 @@ internal static partial class InstructionInstance
                 "CMPY" => "Y",
                 "CMPU" => "U",
                 "CMPS" => "S",
+                "CMPE" => "E",
+                "CMPF" => "F",
+                "CMPW" => "W",
                 _ => ""
             };
         }
@@ -721,7 +763,7 @@ internal static partial class InstructionInstance
 
         if (register.Length == 0) { return null; }
 
-        bool m6809 = ReferenceEquals(setter.InstructionSet.Description, M6809Isa.Description);
+        bool m6809 = InstructionDocs.IsM6809(setter.InstructionSet);
         List<string> operands = OperandParts(sourceOperand);
         string operand = m6809 ? sourceOperand.Trim() : operands.Count == 0 ? "" : operands[^1];
         string expression = operand.Length == 0 ? "memory" : Phrase(setter, setter.Form, operand);
@@ -765,8 +807,8 @@ internal static partial class InstructionInstance
             return Code(expression.Length == 0 ? Hex((int)instruction.Operand, width) : expression);
         }
 
-        bool m6809 = ReferenceEquals(instruction.InstructionSet.Description, M6809Isa.Description);
-        bool word = m6809 && instruction.InstructionName is "CMPD" or "CMPX" or "CMPY" or "CMPU" or "CMPS";
+        bool m6809 = InstructionDocs.IsM6809(instruction.InstructionSet);
+        bool word = m6809 && instruction.InstructionName is "CMPD" or "CMPX" or "CMPY" or "CMPU" or "CMPS" or "CMPW";
         if (m6809 && form.Name == "Indexed")
         {
             return $"the {(word ? "word" : "byte")} addressed by {Code(operand.Trim())}";

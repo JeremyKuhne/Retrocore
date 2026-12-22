@@ -37,7 +37,18 @@ public sealed partial class BasicProgram
     public static BasicParseResult Parse(string text, BasicDialect? dialect = null, string? path = null)
     {
         ArgumentNullException.ThrowIfNull(text);
-        string[] lines = text.ReplaceLineEndings("\n").Split('\n');
+        return Parse(SplitLines(text), dialect, path);
+    }
+
+    /// <summary>
+    ///  Reads a program from pre-split source lines.
+    /// </summary>
+    /// <param name="lines">The source lines without line endings.</param>
+    /// <param name="dialect">The dialect when the text and path do not name one.</param>
+    /// <param name="path">The file the text came from, for its extension.</param>
+    /// <returns>The parsed program or diagnostics.</returns>
+    internal static BasicParseResult Parse(string[] lines, BasicDialect? dialect, string? path)
+    {
         List<BasicDiagnostic> diagnostics = [];
         int first = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line));
         bool skipPragma = false;
@@ -111,6 +122,54 @@ public sealed partial class BasicProgram
         };
     }
 
+    /// <summary>
+    ///  Splits source text into lines matching <see cref="string.ReplaceLineEndings(string)"/> without copying the
+    ///  whole input first.
+    /// </summary>
+    /// <param name="text">The source text.</param>
+    /// <returns>The lines without line endings.</returns>
+    internal static string[] SplitLines(string text)
+    {
+        int count = 1;
+        for (int index = 0; index < text.Length; index++)
+        {
+            char character = text[index];
+            if (character == '\r')
+            {
+                count++;
+                if (index + 1 < text.Length && text[index + 1] == '\n') { index++; }
+            }
+            else if (character is '\n' or '\f' or '\u0085' or '\u2028' or '\u2029')
+            {
+                count++;
+            }
+        }
+
+        if (count == 1) { return [text]; }
+
+        string[] lines = new string[count];
+        int line = 0;
+        int start = 0;
+        for (int index = 0; index < text.Length; index++)
+        {
+            char character = text[index];
+            if (character == '\r')
+            {
+                lines[line++] = index == start ? "" : text[start..index];
+                if (index + 1 < text.Length && text[index + 1] == '\n') { index++; }
+                start = index + 1;
+            }
+            else if (character is '\n' or '\f' or '\u0085' or '\u2028' or '\u2029')
+            {
+                lines[line++] = index == start ? "" : text[start..index];
+                start = index + 1;
+            }
+        }
+
+        lines[line] = start == text.Length ? "" : text[start..];
+        return lines;
+    }
+
     private static void Error(List<BasicDiagnostic> diagnostics, int line, string message, int start = 0, int end = -1) =>
         diagnostics.Add(new(line, BasicSeverity.Error, message, start, end));
 
@@ -132,7 +191,7 @@ public sealed partial class BasicProgram
             string trimmed = line.Trim();
             int indent = line.Length - line.TrimStart().Length;
             if (LabelLine().Match(trimmed) is { Success: true } label
-                && !(trimmed.EndsWith(':') && dialect.AllKeywords.Contains(KeywordForm(label.Groups["name"].Value, dialect)))
+                && !(trimmed.EndsWith(':') && dialect.HasKeyword(KeywordForm(label.Groups["name"].Value, dialect)))
                 && !(trimmed.EndsWith(':') && dialect is BbcBasicDialect && BbcTokenises(label.Groups["name"].Value)))
             {
                 // BBC BASIC's names are case-sensitive, so its labels are too: @loop is not LOOP.
@@ -165,6 +224,7 @@ public sealed partial class BasicProgram
     {
         List<BasicTextLine> numbered = [with(lines.Count)];
         int last = -1;
+        int nextIndex = 0;
         for (int index = 0; index < lines.Count; index++)
         {
             BasicTextLine line = lines[index];
@@ -189,8 +249,13 @@ public sealed partial class BasicProgram
                 continue;
             }
 
-            int next = lines.Skip(index + 1).FirstOrDefault(later => later.Numbered && later.Number > last)?.Number
-                ?? dialect.MaximumLineNumber + 1;
+            if (nextIndex <= index) { nextIndex = index + 1; }
+            while (nextIndex < lines.Count && (!lines[nextIndex].Numbered || lines[nextIndex].Number <= last))
+            {
+                nextIndex++;
+            }
+
+            int next = nextIndex < lines.Count ? lines[nextIndex].Number : dialect.MaximumLineNumber + 1;
 
             int candidate = last < 0 ? step : last + step;
             if (candidate >= next) { candidate = last + 1; }
@@ -215,9 +280,15 @@ public sealed partial class BasicProgram
         List<BasicDiagnostic> diagnostics)
     {
         Dictionary<string, BasicLabel> labels = [with(StringComparer.Ordinal)];
+        int lineIndex = 0;
         foreach (BasicLabel mark in marks)
         {
-            BasicTextLine? after = lines.FirstOrDefault(line => line.Line > mark.Line && line.Number >= 0);
+            while (lineIndex < lines.Count && (lines[lineIndex].Line <= mark.Line || lines[lineIndex].Number < 0))
+            {
+                lineIndex++;
+            }
+
+            BasicTextLine? after = lineIndex < lines.Count ? lines[lineIndex] : null;
             if (after is null)
             {
                 Error(diagnostics, mark.Line, $"The label {mark.Name} has no line after it.", mark.Start, mark.End);

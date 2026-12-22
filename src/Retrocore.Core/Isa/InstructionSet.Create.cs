@@ -106,10 +106,13 @@ public sealed partial class InstructionSet
             OperandForm form = description.Form(entry.Form)
                 ?? throw new FormatException($"Instruction set '{name}': unknown form '{entry.Form}' for {entry.Instruction}.");
 
-            if (form.FieldCount > 1 && form.Fields.Any(OperandForm.IsPostbyte))
+            // Only the HD6309's immediate byte, as in OIM #$80,5,X, comes before a postbyte, and nothing after one.
+            if (form.FieldCount > 1
+                && form.HasPostbyte
+                && (form.FieldCount != 2 || form.AddressField != 1 || form.Field(0) != OperandFieldKind.Byte))
             {
                 throw new FormatException(
-                    $"Instruction set '{name}': form '{form.Name}' must use a postbyte as its only operand field.");
+                    $"Instruction set '{name}': form '{form.Name}' must use a postbyte as its only operand field, or after one byte field.");
             }
 
             if (form.HasPostbyte && (entry.SplitAt != 0 || entry.Pattern is not null))
@@ -169,23 +172,25 @@ public sealed partial class InstructionSet
                     ?? throw new FormatException($"Instruction set '{name}': no effects line gives {entry.Instruction} {form.Name}.");
 
                 if ((rule.PushSlot != 0 || rule.PullSlot != 0)
-                    && (!form.HasPostbyte || form.Field(0) is not (OperandFieldKind.SystemStackMask or OperandFieldKind.UserStackMask)))
+                    && (!form.HasPostbyte
+                        || form.Field(form.AddressField) is not (OperandFieldKind.SystemStackMask or OperandFieldKind.UserStackMask)))
                 {
                     throw new FormatException($"Instruction set '{name}': {entry.Instruction} {form.Name} needs a register-list operand for its stack count.");
                 }
 
                 // A postbyte field's registers come from the codec per decoded postbyte, an indexed one's always.
-                bool named = rule.Slots != 0 || (form.HasPostbyte && form.Field(0) == OperandFieldKind.IndexedPostbyte);
+                bool named = rule.Slots != 0 || form.HasVariableSize;
                 if (form.HasPostbyte && named)
                 {
+                    OperandFieldKind kind = form.Field(form.AddressField);
                     effects = effects with { DependsOnPostbyte = true };
-                    (set._postbyteRules ??= [])[set._encodings.Count] = rule with { Kind = form.Field(0) };
+                    (set._postbyteRules ??= [])[set._encodings.Count] = rule with { Kind = kind };
                     if (postbytes is not null)
                     {
                         EffectRegisterMap registers = rules.EffectRegisters
                             ?? throw new InvalidOperationException("Postbyte effects require an effect register map.");
 
-                        set.BuildPostbyteTable(form.Field(0), postbytes, registers);
+                        set.BuildPostbyteTable(kind, postbytes, registers);
                     }
                 }
             }

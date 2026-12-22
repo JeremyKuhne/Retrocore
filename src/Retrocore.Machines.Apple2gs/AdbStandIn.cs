@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Apple2gs;
 
 /// <summary>
-///  Stands in for the keyboard microcontroller until the M50740 runs its own firmware: takes its commands from the
+///  Stands in for the keyboard microcontroller when there is no dump of its firmware: takes its commands from the
 ///  <see cref="AdbGlu"/> and answers them as documented, with no device on the Apple Desktop Bus, and gives the 65C816
 ///  the keys typed with <see cref="Type"/>.
 /// </summary>
@@ -28,7 +28,7 @@ namespace Retrocore.Machines.Apple2gs;
 ///   up are not modeled.
 ///  </para>
 /// </remarks>
-internal sealed class AdbStandIn
+internal sealed class AdbStandIn : IAdbController
 {
     /// <summary>
     ///  The clock periods taken to take or give a byte: 100 microseconds.
@@ -54,9 +54,7 @@ internal sealed class AdbStandIn
         PowerUp();
     }
 
-    /// <summary>
-    ///  Gets how many typed keys the 65C816 has yet to take.
-    /// </summary>
+    /// <inheritdoc/>
     public int KeysWaiting => _keys.Count + (_glu.KeyWaiting ? 1 : 0);
 
     /// <summary>
@@ -70,15 +68,10 @@ internal sealed class AdbStandIn
     /// </summary>
     public ReadOnlySpan<byte> Configuration => _configuration;
 
-    /// <summary>
-    ///  Gets whether the Reset System command has been given; <see cref="Run"/> sets it once for each.
-    /// </summary>
-    public bool ResetRequested { get; private set; }
+    /// <inheritdoc/>
+    public bool HoldsReset { get; private set; }
 
-    /// <summary>
-    ///  Types a key, which waits for those before it to be taken.
-    /// </summary>
-    /// <param name="code">The key's ASCII code.</param>
+    /// <inheritdoc/>
     public void Type(byte code) => _keys.Enqueue(code);
 
     /// <summary>
@@ -96,8 +89,8 @@ internal sealed class AdbStandIn
     /// <param name="now">The time in clock periods.</param>
     public void Run(ulong now)
     {
-        ResetRequested = false;
         if (now < _ready) { return; }
+        HoldsReset = false;
         if (_glu.CommandFull)
         {
             _ready = now + BytePeriods;
@@ -174,7 +167,7 @@ internal sealed class AdbStandIn
             case 0x0C or 0x0D: _answer.Enqueue(0); break;
             case 0x0E: AnswerList(8); break;
             case 0x0F: AnswerList(10); break;
-            case 0x10: ResetRequested = true; break;
+            case 0x10: HoldsReset = true; break;
 
             // Receive Bytes and Poll Device: a response with no bytes [2 ch. 9, Table 9-3].
             case 0x48 or >= 0xC0: _answer.Enqueue(0x80); break;

@@ -43,6 +43,25 @@ internal static class Apple2gsRoms
     }
 
     /// <summary>
+    ///  Makes a machine whose keyboard microcontroller runs Apple's firmware, or ends the test inconclusive without the
+    ///  ROMs.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    /// <returns>The machine at power-up.</returns>
+    public static Apple2gsMachine LoadMachineOrSkip(Apple2gsRomVersion version) => new(
+        version,
+        LoadOrSkip(version),
+        adbFirmware: LoadAdbFirmwareOrSkip(version));
+
+    /// <summary>
+    ///  Loads the keyboard microcontroller's firmware, or ends the test inconclusive without it.
+    /// </summary>
+    /// <param name="version">The ROM it goes with.</param>
+    /// <returns>The firmware.</returns>
+    public static byte[] LoadAdbFirmwareOrSkip(Apple2gsRomVersion version) =>
+        LoadOrSkip(version == Apple2gsRomVersion.Rom03 ? "apple2gs/341s0632-2.bin" : "apple2gsr1/341s0345.bin");
+
+    /// <summary>
     ///  Loads a ROM, or ends the test inconclusive without it.
     /// </summary>
     /// <param name="file">The set and file, such as <see cref="Rom01"/>.</param>

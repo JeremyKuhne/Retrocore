@@ -65,8 +65,9 @@ public static class PascalLint
     private static void CheckFile(PascalSourceFile file, List<PascalDiagnostic> problems)
     {
         CheckLines(file.Path, file.Lines, problems);
-        foreach (PascalToken token in file.Tokens.Where(token => token.Kind == PascalTokenKind.BraceComment))
+        foreach (PascalToken token in file.Tokens)
         {
+            if (token.Kind != PascalTokenKind.BraceComment) { continue; }
             int end = token.Line == token.EndLine ? token.EndColumn : token.Column + 1;
             string message = token.Text.StartsWith("{$", StringComparison.Ordinal)
                 ? "Write options as (*$ *), not in braces."
@@ -117,13 +118,13 @@ public static class PascalLint
         {
             Add(0, 0, 0, "file-name", $"'{name}' is over {FileNameLength} characters, the longest a disk keeps.");
         }
-        else if (forDisk && name != name.ToUpperInvariant())
+        else if (forDisk && HasUpperDifference(name))
         {
             Add(0, 0, 0, "file-name", "Name the file as the disk does, in capitals ending .TEXT.");
         }
 
         // A line too long for a page has no disk form, which line-length reports; its size is counted in pieces.
-        int stored = StoredLength(PascalTextFile.Write(string.Join('\n', lines.SelectMany(Pieces))));
+        int stored = StoredTextLength(lines);
 
         if (stored > EditorBytes)
         {
@@ -158,26 +159,76 @@ public static class PascalLint
         return total;
     }
 
-    // A line, or a line too long for a disk's page in pieces that each fit one.
-    private static IEnumerable<string> Pieces(string line)
+    /// <summary>
+    ///  Counts the exact non-padding disk bytes <see cref="PascalTextFile.Write"/> and <see cref="StoredLength"/>
+    ///  produce for lines split into page-safe pieces, without joining lines or allocating a disk image.
+    /// </summary>
+    /// <param name="lines">The file's lines without endings.</param>
+    /// <returns>The non-padding text byte count.</returns>
+    internal static int StoredTextLength(string[] lines)
     {
         const int Piece = PageSize / 2;
-        if (line.Length <= Piece)
+        int count = lines.Length;
+        if (count > 0 && lines[^1].Length == 0) { count--; }
+
+        int total = 0;
+        for (int index = 0; index < count; index++)
         {
-            yield return line;
-            yield break;
+            ReadOnlySpan<char> line = lines[index];
+            if (line.Length <= Piece)
+            {
+                total += PieceStoredLength(line);
+                continue;
+            }
+
+            for (int start = 0; start < line.Length; start += Piece)
+            {
+                int length = Math.Min(Piece, line.Length - start);
+                total += PieceStoredLength(line.Slice(start, length));
+            }
         }
 
-        for (int start = 0; start < line.Length; start += Piece)
+        return total;
+    }
+
+    private static int PieceStoredLength(ReadOnlySpan<char> piece)
+    {
+        ReadOnlySpan<char> trimmed = piece.TrimEnd();
+        int spaces = 0;
+        while (spaces < trimmed.Length && trimmed[spaces] == ' ')
         {
-            yield return line[start..Math.Min(start + Piece, line.Length)];
+            spaces++;
         }
+
+        return spaces > 0
+            ? 3 + trimmed.Length - Math.Min(spaces, 223)
+            : trimmed.Length + 1;
+    }
+
+    private static bool HasUpperDifference(string text)
+    {
+        for (int index = 0; index < text.Length; index++)
+        {
+            char character = text[index];
+            if (char.IsSurrogate(character))
+            {
+                return text != text.ToUpperInvariant();
+            }
+
+            if (char.ToUpperInvariant(character) != character)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void CheckIncludes(PascalProgram program, List<PascalDiagnostic> problems)
     {
-        foreach (PascalInclude include in program.Includes.Where(include => include.Path is null))
+        foreach (PascalInclude include in program.Includes)
         {
+            if (include.Path is not null) { continue; }
             string message = $"There is no file '{include.Name}' to include, beside this one or in its include folders.";
             problems.Add(Diagnostic(include.Token, "include", message) with { IsError = true });
         }
@@ -186,28 +237,28 @@ public static class PascalLint
     // Reserved words and standard identifiers in capitals.
     private static void CheckCase(PascalProgram program, List<PascalDiagnostic> problems)
     {
-        HashSet<PascalToken> declared = [.. program.Declarations.Select(declaration => declaration.Token)];
-        Dictionary<PascalToken, PascalReference> references = [];
-        foreach (PascalReference reference in program.References)
-        {
-            references.TryAdd(reference.Token, reference);
-        }
-
         foreach (PascalSourceFile file in program.Files)
         {
             foreach (PascalToken token in file.Tokens)
             {
+                if (token.Kind is not (PascalTokenKind.Keyword or PascalTokenKind.Identifier)
+                    || !HasUpperDifference(token.Text))
+                {
+                    continue;
+                }
+
                 bool keyword = token.Kind == PascalTokenKind.Keyword;
 
                 // A standard identifier the source redeclares is the source's own name, in its own case.
                 // After a ".", a name is a field's, which the source's record or another unit's declares.
-                bool standard = token.Kind == PascalTokenKind.Identifier
+                bool standard = !keyword
                     && PascalNames.IsStandard(token.Text)
-                    && !declared.Contains(token)
-                    && (!references.TryGetValue(token, out PascalReference? reference)
+                    && !program.IsDeclaredToken(token)
+                    && (!program.TryGetReference(token, out PascalReference? reference)
+                        || reference is null
                         || (!reference.AfterDot && program.Resolve(reference) is null));
 
-                if ((keyword || standard) && token.Text != token.Text.ToUpperInvariant())
+                if (keyword || standard)
                 {
                     string what = keyword ? "reserved word" : "standard identifier";
                     problems.Add(new(
@@ -244,11 +295,43 @@ public static class PascalLint
         }
 
         // The Compiler reads 8 letters, so a name that differs only after them means one it can see.
+        Dictionary<PascalScope, Dictionary<string, (PascalDeclaration First, PascalDeclaration? Second)>> scopeMaps =
+            new(program.Scopes.Count, ReferenceEqualityComparer.Instance);
+
+        List<PascalDeclaration?[]?> localMatches = [with(program.Scopes.Count)];
         foreach (PascalScope scope in program.Scopes)
         {
-            foreach (PascalDeclaration declaration in scope.Declarations)
+            if (scope.Declarations.Count == 0)
             {
-                PascalDeclaration? other = SameKey(scope, declaration);
+                localMatches.Add(item: null);
+                continue;
+            }
+
+            Dictionary<string, (PascalDeclaration First, PascalDeclaration? Second)> byKey =
+                new(scope.Declarations.Count, StringComparer.Ordinal);
+
+            PascalDeclaration?[] matches = new PascalDeclaration?[scope.Declarations.Count];
+            for (int index = 0; index < scope.Declarations.Count; index++)
+            {
+                PascalDeclaration declaration = scope.Declarations[index];
+                matches[index] = FindDifferentName(byKey, declaration);
+                RecordByKey(byKey, declaration);
+            }
+
+            scopeMaps[scope] = byKey;
+            localMatches.Add(matches);
+        }
+
+        for (int scopeIndex = 0; scopeIndex < program.Scopes.Count; scopeIndex++)
+        {
+            PascalScope scope = program.Scopes[scopeIndex];
+            PascalDeclaration?[]? matches = localMatches[scopeIndex];
+            if (matches is null) { continue; }
+
+            for (int index = 0; index < scope.Declarations.Count; index++)
+            {
+                PascalDeclaration declaration = scope.Declarations[index];
+                PascalDeclaration? other = matches[index] ?? (scope.IsRecord ? null : OuterSameKey(scope.Parent, declaration, scopeMaps));
                 if (other is not null)
                 {
                     Add(
@@ -267,17 +350,15 @@ public static class PascalLint
         }
     }
 
-    // A differently spelled name with the same key, declared earlier in the scope or in a scope around it.
-    private static PascalDeclaration? SameKey(PascalScope scope, PascalDeclaration declaration)
+    private static PascalDeclaration? OuterSameKey(
+        PascalScope? outer,
+        PascalDeclaration declaration,
+        Dictionary<PascalScope, Dictionary<string, (PascalDeclaration First, PascalDeclaration? Second)>> scopeMaps)
     {
-        for (PascalScope? outer = scope; outer is not null; outer = outer.Parent)
+        for (PascalScope? current = outer; current is not null; current = current.Parent)
         {
-            PascalDeclaration? other = outer.Declarations.FirstOrDefault(candidate => candidate != declaration
-                && candidate.Key == declaration.Key
-                && !string.Equals(candidate.Name, declaration.Name, StringComparison.OrdinalIgnoreCase)
-                && (outer != scope || IsBefore(candidate, declaration)));
-
-            if (other is not null || scope.IsRecord)
+            if (scopeMaps.TryGetValue(current, out Dictionary<string, (PascalDeclaration First, PascalDeclaration? Second)>? byKey)
+                && FindDifferentName(byKey, declaration) is { } other)
             {
                 return other;
             }
@@ -286,13 +367,60 @@ public static class PascalLint
         return null;
     }
 
-    private static bool IsBefore(PascalDeclaration first, PascalDeclaration second) =>
-        first.Scope.Declarations.IndexOf(first) < second.Scope.Declarations.IndexOf(second);
+    private static PascalDeclaration? FindDifferentName(
+        Dictionary<string, (PascalDeclaration First, PascalDeclaration? Second)> byKey,
+        PascalDeclaration declaration)
+    {
+        if (!byKey.TryGetValue(declaration.Key, out (PascalDeclaration First, PascalDeclaration? Second) pair))
+        {
+            return null;
+        }
+
+        if (pair.First != declaration
+            && !string.Equals(pair.First.Name, declaration.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            return pair.First;
+        }
+
+        if (pair.Second is not null
+            && pair.Second != declaration
+            && !string.Equals(pair.Second.Name, declaration.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            return pair.Second;
+        }
+
+        return null;
+    }
+
+    private static void RecordByKey(
+        Dictionary<string, (PascalDeclaration First, PascalDeclaration? Second)> byKey,
+        PascalDeclaration declaration)
+    {
+        if (!byKey.TryGetValue(declaration.Key, out (PascalDeclaration First, PascalDeclaration? Second) pair))
+        {
+            byKey[declaration.Key] = (declaration, null);
+        }
+        else if (pair.Second is null
+            && !string.Equals(pair.First.Name, declaration.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            byKey[declaration.Key] = (pair.First, declaration);
+        }
+    }
 
     // PascalCase: starts with a capital, and is not all capitals unless it is one letter and digits.
-    private static bool IsPascalCase(string name) =>
-        char.IsUpper(name[0])
-            && (name.Any(char.IsLower) || name.Skip(1).All(char.IsDigit));
+    private static bool IsPascalCase(string name)
+    {
+        if (!char.IsUpper(name[0])) { return false; }
+        bool allDigitsAfterFirst = true;
+        for (int index = 1; index < name.Length; index++)
+        {
+            char character = name[index];
+            if (char.IsLower(character)) { return true; }
+            if (!char.IsDigit(character)) { allDigitsAfterFirst = false; }
+        }
+
+        return allDigitsAfterFirst;
+    }
 
     // Documentation comments: each documents something, with known sections, Also: items with known keys, and
     // links that reach a declaration.
@@ -312,6 +440,7 @@ public static class PascalLint
             .OfType<PascalDocComment>()
             .Distinct();
 
+        HashSet<string>? declaredNames = null;
         string sections = string.Join(", ", PascalDocComment.Sections.Select(section => section + ":"));
         foreach (PascalDocComment doc in docs)
         {
@@ -327,9 +456,11 @@ public static class PascalLint
                     $"'{name}:' is not a section: use {sections}"));
             }
 
-            CheckAlso(program, bibliography, doc, problems);
-            foreach (PascalDocLink link in doc.Links.Where(link => program.FindLink(link.Target) is null))
+            CheckAlso(program, ref declaredNames, bibliography, doc, problems);
+
+            foreach (PascalDocLink link in doc.Links)
             {
+                if (program.FindLink(link.Target) is not null) { continue; }
                 problems.Add(new(
                     doc.Token.File,
                     link.Line,
@@ -352,6 +483,7 @@ public static class PascalLint
 
     private static void CheckAlso(
         PascalProgram program,
+        ref HashSet<string>? declaredNames,
         DocumentationBibliography? bibliography,
         PascalDocComment doc,
         List<PascalDiagnostic> problems)
@@ -375,13 +507,15 @@ public static class PascalLint
                 Add($"Give the documents that call it {also.Name}, by their keys.");
             }
 
-            IEnumerable<string> unknown = bibliography is null
-                ? []
-                : also.Sources.Where(key => bibliography.Find(key) is null);
-
-            foreach (string key in unknown)
+            if (bibliography is not null)
             {
-                Add($"'{key}' is not a document in the bibliography (docs/Bibliography.md).");
+                foreach (string key in also.Sources)
+                {
+                    if (bibliography.Find(key) is null)
+                    {
+                        Add($"'{key}' is not a document in the bibliography (docs/Bibliography.md).");
+                    }
+                }
             }
 
             // A use of a reserved word or standard identifier would otherwise find the declaration that gives it.
@@ -390,10 +524,16 @@ public static class PascalLint
                 Add($"The historical name {also.Name} is Pascal's own: give it in prose.");
             }
 
-            if (program.Declarations.Any(declaration => string.Equals(
-                declaration.Name,
-                also.Name,
-                StringComparison.OrdinalIgnoreCase)))
+            if (declaredNames is null)
+            {
+                declaredNames = new HashSet<string>(program.Declarations.Count, StringComparer.OrdinalIgnoreCase);
+                foreach (PascalDeclaration declaration in program.Declarations)
+                {
+                    declaredNames.Add(declaration.Name);
+                }
+            }
+
+            if (declaredNames.Contains(also.Name))
             {
                 Add($"The historical name {also.Name} is a name the source declares: give it in prose.");
             }

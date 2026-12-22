@@ -41,7 +41,7 @@ public static class CpuCatalog
     private static Dictionary<string, InstructionSet> Create()
     {
         Dictionary<string, InstructionSet> sets = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach (IsaDescription description in (IsaDescription[])[M6502Isa.Description, Z80Isa.Description, M6800Isa.Description, M6809Isa.Description, I8080Isa.Description, M68000Isa.Description, Tms9900Isa.Description, GplIsa.Description])
+        foreach (IsaDescription description in (IsaDescription[])[M6502Isa.Description, Z80Isa.Description, M6800Isa.Description, M6809Isa.Description, HD6309Isa.Description, I8080Isa.Description, M68000Isa.Description, Tms9900Isa.Description, GplIsa.Description])
         {
             foreach (KeyValuePair<string, InstructionSet> pair in description.InstructionSets)
             {

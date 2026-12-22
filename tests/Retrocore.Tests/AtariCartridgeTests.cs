@@ -520,7 +520,7 @@ public class AtariCartridgeTests
     }
 
     /// <summary>
-    ///  The two games on Corina cartridges start on an XL: each shows its publisher's logo, in more colors than the OS uses.
+    ///  The two games on Corina cartridges start on an XL: each shows its publisher's logo, in many colors.
     /// </summary>
     /// <param name="set">MAME's set name.</param>
     /// <param name="type">The cartridge's hardware.</param>

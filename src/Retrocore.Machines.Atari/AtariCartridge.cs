@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Atari;
 /// </remarks>
 public sealed class AtariCartridge
 {
-    // Corina's window's values of the written byte's bits 5 and 6, but for the first half of its flash memory's 0.
+    // What bits 5 and 6 of the byte written to Corina choose for its window; 0 is the first half of its flash memory.
     private const int CorinaSecondHalf = 0x20;
     private const int CorinaEeprom = 0x40;
 

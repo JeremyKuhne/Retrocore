@@ -212,7 +212,7 @@ public enum AtariCartridgeType
 
     /// <summary>
     ///  SpartaDOS X 128 KB: as <see cref="SpartaDos64"/>, but <c>$D5E0-$D5EF</c> chooses among the upper eight banks,
-    ///  and <c>$D5F0-$D5FF</c> among the lower eight, or turns it off, as there.
+    ///  and <c>$D5F0-$D5FF</c> among the lower eight, each with that one's slot and off addresses.
     /// </summary>
     SpartaDos128 = 43,
 

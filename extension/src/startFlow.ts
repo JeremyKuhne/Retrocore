@@ -283,7 +283,8 @@ export function removesDrives(setup: Setup, option: string, value: string | numb
 
 /**
  * Why a configuration keeps Atari BASIC out, if a change would put it in: its cartridge holds the left slot, or covers an
- * XL's or XE's built-in BASIC.
+ * XL's or XE's built-in BASIC. A launch that already gives both has BASIC on top of a SpartaDOS X cartridge, so its
+ * revision can change.
  */
 export function atariBasicRefusal(
     name: string,
@@ -292,7 +293,9 @@ export function atariBasicRefusal(
     value: string | number | boolean
 ): string | undefined {
     if (option !== "basicCartridge" || value === "none" || typeof configuration.cartridge !== "string") return undefined;
-    return hasBuiltInAtariBasic(configuration)
+    const builtIn = hasBuiltInAtariBasic(configuration);
+    if (!builtIn && typeof configuration.basicCartridge === "string" && configuration.basicCartridge !== "none") return undefined;
+    return builtIn
         ? `${name} starts with a cartridge, which covers the built-in BASIC.`
         : `${name} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
 }

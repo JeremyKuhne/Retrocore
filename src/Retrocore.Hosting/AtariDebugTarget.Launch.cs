@@ -42,7 +42,8 @@ internal sealed partial class AtariDebugTarget
     ///  </para>
     ///  <para>
     ///   Atari BASIC is in the 400's, 800's and 1200XL's left slot unless <c>basicCartridge</c> is <c>none</c> or
-    ///   <c>cartridge</c> names another.
+    ///   <c>cartridge</c> names another; with a SpartaDOS X cartridge, <c>basicCartridge</c> puts it in that one's own
+    ///   slot, as <c>pluggedCartridge</c> does another.
     ///   An <c>executable</c> (an <c>.xex</c>) goes in drive 1 on a disk that boots it, as does a disk image.
     ///  </para>
     ///  <para>

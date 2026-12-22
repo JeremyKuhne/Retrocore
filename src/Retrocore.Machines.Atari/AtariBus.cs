@@ -510,7 +510,7 @@ public sealed class AtariBus : IBus<ushort, byte>
     };
 
     /// <summary>
-    ///  Writes RAM directly, a cartridge's too, as a loader or the debugger does.
+    ///  Writes RAM directly, as a loader does.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="value">The value; ignored where there is no RAM.</param>
@@ -523,9 +523,6 @@ public sealed class AtariBus : IBus<ushort, byte>
                 break;
             case PageExtended:
                 _extended[_bank | (address & 0x3FFF)] = value;
-                break;
-            case PageLeft:
-                Left?.Write(address, value);
                 break;
         }
     }

@@ -1,0 +1,234 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using Retrocore.Hosting;
+using Retrocore.Machines.Apple2gs;
+using Retrocore.Machines.Devices;
+using System.Reflection;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Apple IIgs's slot cards under the debugger: from the launch, from Add Card, and from a saved machine.
+/// </summary>
+[TestClass]
+public sealed class Apple2gsCardTests
+{
+    private const string Added = "addCard";
+    private const string Removed = "removeCard";
+
+    // The offset of slot 0's setting in the battery RAM.
+    private const int SlotSettings = 0x20;
+
+    /// <summary>
+    ///  Each slot takes a card, whose drives take disks, and gives it back, but for slot 7's block controller, which is
+    ///  the launch's; the battery RAM's settings follow.
+    /// </summary>
+    [TestMethod]
+    public void CardsGoInAndOut() => WithSettings(args =>
+    {
+        args["diskController"] = "blockController";
+        using Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
+        Actions(6).Should().Equal(Added);
+        Actions(7).Should().BeEmpty();
+        target.HardwareAction("slot6", "addDiskII", new JsonObject { ["sectors"] = 13 });
+        target.HardwareAction("slot2", "addMockingboard", []);
+        target.HardwareAction("slot4", "addProFile", []);
+        Cards().Should().Equal("empty", "mockingboard", "empty", "proFile", "empty", "diskII13", "blockController");
+        Setting(6).Should().Be(1);
+        Setting(4).Should().Be(1);
+        Setting(5).Should().Be(0);
+        Actions(6).Should().Equal(Removed);
+        Row(6).Devices.Should().Equal("disk1", "disk2");
+        Row(4).Devices.Should().Equal("slot4profile");
+
+        string image = Path.Join(args["romDirectory"]?.GetValue<string>(), "disk.po");
+        File.WriteAllBytes(image, new byte[140 * 1024]);
+        foreach (string id in (string[])["disk2", "slot4profile"])
+        {
+            IDevice drive = target.InstalledDevices.Single(device => device.Id == id);
+            target.DeviceAction(drive, "insert", new JsonObject { ["path"] = image });
+            drive.Media?.Label.Should().Be(image);
+            target.DeviceAction(drive, "writeProtect", new JsonObject { ["writeProtected"] = true });
+            drive.Media?.WriteProtected.Should().BeTrue();
+            target.DeviceAction(drive, "eject", []);
+            drive.Media.Should().BeNull();
+        }
+
+        target.HardwareAction("slot6", Removed, []);
+        target.InstalledDevices.Should().NotContain(device => device.Id == "disk1");
+        Setting(6).Should().Be(0);
+        Setting(4).Should().Be(1);
+        ((Action)(() => target.HardwareAction("slot7", Removed, []))).Should().Throw<ArgumentException>();
+        ((Action)(() => target.HardwareAction("slot6", Removed, []))).Should().Throw<ArgumentException>();
+        ((Action)(() => target.HardwareAction("slot4", "addDiskII", []))).Should().Throw<ArgumentException>();
+        ((Action)(() => target.HardwareAction("slot0", "addProFile", []))).Should().Throw<ArgumentException>();
+
+        HardwareRow Row(int slot) => target.Hardware().Single(row => row.Id == $"slot{slot}");
+        IReadOnlyList<string> Actions(int slot) => Row(slot).Actions ?? [];
+        IEnumerable<string?> Cards() => (target.Cards() ?? []).Select(card => card.Value?.GetValue<string>());
+        byte Setting(int slot) => target.Machine.Bus.MegaII.Vgc.RealTimeClock.Ram[SlotSettings + slot];
+    });
+
+    /// <summary>
+    ///  The launch's options put cards in, with a ProFile's image, and a slot that is taken is refused.
+    /// </summary>
+    [TestMethod]
+    public void LaunchOptionsPutCardsIn() => WithSettings(args =>
+    {
+        string image = Path.Join(args["romDirectory"]?.GetValue<string>(), "profile.po");
+        File.WriteAllBytes(image, new byte[5000 * 1024]);
+        args["mockingboard"] = true;
+        args["proFiles"] = new JsonArray(
+            new JsonObject { ["slot"] = 2, ["image"] = image },
+            new JsonObject { ["slot"] = 7 });
+
+        using (Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args))
+        {
+            target.Cards()?.ToJsonString().Should().Be(
+                """{"1":"empty","2":"proFile","3":"empty","4":"mockingboard","5":"empty","6":"empty","7":"proFile"}""");
+
+            target.InstalledDevices.Single(device => device.Id == "slot2profile").Media?.Label.Should().Be(image);
+        }
+
+        args["proFiles"] = new JsonArray(new JsonObject { ["slot"] = 4 });
+        ((Action)(() => Apple2gsDebugTarget.Launch(args))).Should().Throw<ArgumentException>().WithMessage("*slot4*addProFile*");
+    });
+
+    /// <summary>
+    ///  A saved machine's cards replace the launch's, except for the block controller, and one the Apple IIgs does not
+    ///  take is reported.
+    /// </summary>
+    [TestMethod]
+    public void SavedCardsReplaceTheLaunchs() => WithSettings(args =>
+    {
+        args["diskController"] = "blockController";
+        args["mockingboard"] = true;
+        using Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
+        JsonObject saved = new()
+        {
+            ["1"] = "softCard",
+            ["4"] = "empty",
+            ["5"] = "diskII16",
+            ["6"] = "blockController",
+            ["7"] = "proFile",
+            ["8"] = "proFile"
+        };
+
+        target.RestoreCards(saved).Should().Equal(
+            "Slot 1 cannot take the saved card 'softCard'.",
+            "Slot 8 cannot take the saved card 'proFile'.");
+
+        target.Cards()?.ToJsonString().Should().Be(
+            """{"1":"empty","2":"empty","3":"empty","4":"empty","5":"diskII16","6":"empty","7":"blockController"}""");
+    });
+
+    /// <summary>
+    ///  Apple's firmware finds a card at the machine's first start, whose settings another machine's start gave, and
+    ///  one added while it runs at the machine's next start.
+    /// </summary>
+    /// <param name="model">The ROM.</param>
+    /// <param name="version">The same, as the ROMs have it.</param>
+    [TestMethod]
+    [DataRow("rom01", Apple2gsRomVersion.Rom01)]
+    [DataRow("rom03", Apple2gsRomVersion.Rom03)]
+    public void TheFirmwareGivesACardItsSlot(string model, Apple2gsRomVersion version)
+    {
+        _ = Apple2gsRoms.LoadOrSkip(version);
+        JsonObject args = new()
+        {
+            ["romDirectory"] = Apple2gsRoms.Directory,
+            ["controllers"] = false,
+            ["model"] = model,
+            ["mockingboard"] = true
+        };
+
+        using Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
+        MegaII megaII = target.Machine.Bus.MegaII;
+        Apple2gsBatteryRam.IsValid(megaII.Vgc.RealTimeClock.Ram).Should().BeTrue();
+        target.Machine.RunUntil("Check startup device", seconds: 30);
+        HasCard(4).Should().BeTrue();
+        HasCard(6).Should().BeFalse();
+
+        target.HardwareAction("slot6", "addDiskII", []);
+        HasCard(6).Should().BeFalse("the firmware reads the setting as the power comes on");
+        JsonObject saved = target.Cards() ?? [];
+
+        // The saved machine's next start, whose launch gives no cards.
+        args.Remove("mockingboard");
+        using Apple2gsDebugTarget next = Apple2gsDebugTarget.Launch(args);
+        next.RestoreCards(saved).Should().BeEmpty();
+        megaII = next.Machine.Bus.MegaII;
+        next.Machine.Run(seconds: 5);
+        HasCard(4).Should().BeTrue();
+        HasCard(6).Should().BeTrue();
+
+        bool HasCard(int slot) => (megaII.SlotSelect & (1 << slot)) != 0;
+    }
+
+    /// <summary>
+    ///  A program's launch puts the saved machine's cards in before the firmware runs, so they have their slots when the
+    ///  program starts.
+    /// </summary>
+    [TestMethod]
+    public void SavedCardsAreInBeforeAProgramStarts()
+    {
+        _ = Apple2gsRoms.LoadOrSkip(Apple2gsRomVersion.Rom01);
+        string folder = Directory.CreateTempSubdirectory("retrocore-iigs-").FullName;
+        try
+        {
+            string source = Path.Join(folder, "main.asm");
+            File.WriteAllText(source, """
+                            .cpu W65C816
+                            .org $2000
+                    Main:   bra Main
+                """);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new JsonObject
+            {
+                ["machine"] = "apple2gs",
+                ["romDirectory"] = Apple2gsRoms.Directory,
+                ["controllers"] = false,
+                ["source"] = source,
+                ["stopOnEntry"] = true,
+                ["machineState"] = new JsonObject { ["cards"] = new JsonObject { ["5"] = "mockingboard" } }
+            });
+
+            Apple2gsDebugTarget target = (Apple2gsDebugTarget)(typeof(DebugSession)
+                .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(client.Session) ?? throw new AssertFailedException("No target field."));
+
+            target.ProgramCounter.Should().Be(0x2000u);
+            (target.Machine.Bus.MegaII.SlotSelect & (1 << 5)).Should().NotBe(0);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // Runs a test with synthetic ROMs and a battery RAM with valid settings: slot 7 a card's, and the others built in.
+    private static void WithSettings(Action<JsonObject> test)
+    {
+        string folder = Apple2gsDebugTargetTests.RomFolder();
+        try
+        {
+            byte[] ram = new byte[Apple2gsBatteryRam.Size];
+            ram[0xFE] = 0xAA;
+            ram[0xFF] = 0xAA;
+            Apple2gsBatteryRam.SetSlot(ram, slot: 7, card: true);
+            string battery = Path.Join(folder, "battery.bin");
+            File.WriteAllBytes(battery, ram);
+            test(new JsonObject { ["romDirectory"] = folder, ["controllers"] = false, ["batteryRam"] = battery });
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+}

@@ -8,6 +8,7 @@ using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple2gs;
+using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
@@ -225,6 +226,18 @@ internal sealed partial class Apple2gsDebugTarget
             case (Apple2gsFloppyDrive drive, "writeProtect"):
                 drive.SetWriteProtected(WriteProtected());
                 break;
+            case (Apple2FloppyDrive drive, "insert"):
+                Apple2Loader.Insert(drive, ImagePath());
+                break;
+            case (Apple2FloppyDrive drive, "writeProtect"):
+                drive.SetWriteProtected(WriteProtected());
+                break;
+            case (ProFileDrive drive, "insert"):
+                ProFileMedia.Insert(drive, ImagePath());
+                break;
+            case (ProFileDrive drive, "writeProtect"):
+                drive.SetWriteProtected(WriteProtected());
+                break;
             case (RetrocoreBlockController storage, "insert"):
                 Apple2Loader.Insert(storage, ImagePath());
                 break;
@@ -328,16 +341,6 @@ internal sealed partial class Apple2gsDebugTarget
                 [.. port.Devices.Select(drive => drive.Id)])
         ];
 
-        if (_machine.Bus.MegaII.Slots.Devices.OfType<RetrocoreBlockController>().FirstOrDefault() is { } storage)
-        {
-            rows.Add(new(
-                "slot7",
-                "Slot 7",
-                "Retrocore Block Controller",
-                "A ProDOS disk of up to 65535 blocks, which the startup scan boots first.",
-                [storage.Id]));
-        }
-
         rows.Add(new(
             "serial",
             "Serial ports",
@@ -346,6 +349,7 @@ internal sealed partial class Apple2gsDebugTarget
             [_machine.Bus.MegaII.PrinterPort.Device.Id, _machine.Bus.MegaII.ModemPort.Device.Id]));
 
         rows.Add(GamePortRow());
+        for (int slot = 1; slot <= LastSlot; slot++) { rows.Add(SlotRow(slot)); }
         rows.Add(new(
             "batteryRam",
             "Battery RAM",

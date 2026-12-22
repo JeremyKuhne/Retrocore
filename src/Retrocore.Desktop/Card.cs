@@ -32,14 +32,19 @@ internal sealed record Card(
         new("Disk II controller", "16-sector: DOS 3.3 and ProDOS disks", "addDiskII", new Dictionary<string, int>
         {
             ["sectors"] = 16
-        }),
+        }, Machines: ["apple2", "apple2gs"]),
         new("Disk II controller, 13-sector", "DOS 3.2 and earlier disks", "addDiskII", new Dictionary<string, int>
         {
             ["sectors"] = 13
-        }),
+        }, Machines: ["apple2", "apple2gs"]),
         new("Mockingboard", "Two AY-3-8910 sound chips; Sound: speaker + Mockingboard plays them", "addMockingboard", Slots: ["slot4"]),
+        new("Mockingboard", "Two AY-3-8910 sound chips, heard with the machine's own sound", "addMockingboard", Machines: ["apple2gs"]),
         new("Mouse card", "An AppleMouse II-compatible mouse; click the screen to move it, Escape to let go", "addMouse"),
-        new("ProFile interface card", "Apple's ProFile hard disk; insert a .po or .hdv image", "addProFile", Machines: ["apple2", "apple3"]),
+        new(
+            "ProFile interface card",
+            "Apple's ProFile hard disk; insert a .po or .hdv image",
+            "addProFile",
+            Machines: ["apple2", "apple2gs", "apple3"]),
         new("3.5 disk controller", "Two SuperDrives: 400K and 800K Apple disks, 720K and 1.44 MB MFM disks", "addDisk35"),
         new("3.5 disk controller, Apple's firmware", "Apple's card in full: its firmware on its own 65C02, driving two SuperDrives", "addSuperDrive"),
         new("Z80 SoftCard", "Microsoft's Z80 card, for CP/M; one at a time", "addSoftCard"),

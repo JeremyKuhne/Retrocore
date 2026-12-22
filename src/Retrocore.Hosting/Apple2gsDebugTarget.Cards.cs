@@ -1,0 +1,213 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Apple2gs;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <content>
+///  The cards in the slots: the rows that Add Card and Remove Card act on, and the cards a saved machine keeps.
+/// </content>
+internal sealed partial class Apple2gsDebugTarget
+{
+    private const int LastSlot = 7;
+    private const string EmptySlot = "empty";
+    private const string MockingboardCard = "mockingboard";
+    private const string ProFileCard = "proFile";
+    private const string BlockControllerCard = "blockController";
+    private const string DiskIICard = "diskII";
+
+    // The most of the machine's time that a second machine takes to write the standard settings in its battery RAM.
+    private const int SettingsSeconds = 5;
+
+    // The firmware takes the settings from the battery RAM only as the power comes on [2 App. G]; a reset starts the
+    // machine again with those it has.
+    private const string SettingNote =
+        "The Control Panel's setting for the slot changes to Your Card with it, which the firmware reads as the power comes "
+            + "on: a card added while the machine runs waits until the machine is next started.";
+
+    // The sectors a track has with each Disk II card's ROMs, by slot.
+    private readonly Dictionary<int, int> _diskSectors = [];
+
+    // Builds another machine with this one's ROMs, or null when the target has none to build it from.
+    private Func<Apple2gsMachine>? _another;
+
+    private Apple2gsSlots Slots => _machine.Bus.MegaII.Slots;
+
+    /// <inheritdoc cref="IDeviceService.HardwareAction"/>
+    public override void HardwareAction(string id, string action, JsonObject args)
+    {
+        int slot = id is ['s', 'l', 'o', 't', >= '1' and <= '7' and var digit] ? digit - '0' : 0;
+        switch (action)
+        {
+            case "addDiskII" when Slots.IsFree(slot):
+                int sectors = args.Int("sectors") ?? 16;
+                if (sectors is not (13 or 16)) { throw new ArgumentException("sectors must be 16 or 13."); }
+                Slots.InstallDiskII(slot, SdkModules.BuildDiskII(sectors));
+                _diskSectors[slot] = sectors;
+                break;
+            case "addMockingboard" when Slots.IsFree(slot):
+                Slots.InstallMockingboard(slot);
+                break;
+            case "addProFile" when Slots.IsFree(slot):
+                Slots.InstallProFile(slot);
+                break;
+            case "removeCard" when slot != 0 && CardIn(slot) is not (EmptySlot or BlockControllerCard):
+                Slots.Remove(slot);
+                _diskSectors.Remove(slot);
+                SetSlot(slot, card: slot == LastSlot);
+                return;
+            default:
+                throw new ArgumentException($"The {id} hardware does not support {action}.");
+        }
+
+        SetSlot(slot, card: true);
+    }
+
+    /// <inheritdoc cref="IDeviceService.Cards"/>
+    public override JsonObject? Cards()
+    {
+        JsonObject cards = [];
+        for (int slot = 1; slot <= LastSlot; slot++) { cards[$"{slot}"] = CardIn(slot); }
+        return cards;
+    }
+
+    /// <inheritdoc cref="IDeviceService.RestoreCards"/>
+    public override IEnumerable<string> RestoreCards(JsonObject cards)
+    {
+        List<string> problems = [];
+        foreach ((string key, JsonNode? node) in cards)
+        {
+            string? card = node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : null;
+            string? action = card switch
+            {
+                MockingboardCard => "addMockingboard",
+                ProFileCard => "addProFile",
+                DiskIICard + "16" or DiskIICard + "13" => "addDiskII",
+                EmptySlot or BlockControllerCard => "",
+                _ => null
+            };
+
+            if (!int.TryParse(key, out int slot) || slot is < 1 or > LastSlot || action is null)
+            {
+                problems.Add($"Slot {key} cannot take the saved card '{node}'.");
+                continue;
+            }
+
+            // The Retrocore Block Controller is the launch's to give.
+            string current = CardIn(slot);
+            if (card == current || BlockControllerCard == current || BlockControllerCard == card) { continue; }
+            string id = $"slot{slot}";
+            if (current != EmptySlot) { HardwareAction(id, "removeCard", []); }
+            if (action.Length == 0) { continue; }
+            HardwareAction(id, action, new JsonObject { ["sectors"] = card == DiskIICard + "13" ? 13 : 16 });
+        }
+
+        return problems;
+    }
+
+    // A slot's card, as Cards saves it.
+    private string CardIn(int slot) => Slots.CardIn(slot) switch
+    {
+        null => EmptySlot,
+        Mockingboard => MockingboardCard,
+        Apple2ProFileCard => ProFileCard,
+        RetrocoreBlockController => BlockControllerCard,
+        _ => $"{DiskIICard}{_diskSectors[slot]}"
+    };
+
+    private HardwareRow SlotRow(int slot)
+    {
+        string id = $"slot{slot}";
+        string label = $"Slot {slot}";
+        return Slots.CardIn(slot) switch
+        {
+            null => HardwareRow.Empty(
+                slot,
+                $"Add Card puts a Disk II controller, a Mockingboard or a ProFile card here, in place of {BuiltIn(slot)}.",
+                free: true),
+            RetrocoreBlockController storage => new(
+                id,
+                label,
+                "Retrocore Block Controller",
+                "A ProDOS disk of up to 65535 blocks, which the startup scan boots first.",
+                [storage.Id]),
+            Mockingboard => new(
+                id,
+                label,
+                "Mockingboard",
+                "Two 6522 VIAs and two AY-3-8910 sound chips, heard with the machine's own sound. The launch puts it in "
+                    + $"slot 4 with mockingboard true; Remove Card takes it out. {SettingNote}",
+                [],
+                ["removeCard"]),
+            Apple2ProFileCard card => new(
+                id,
+                label,
+                "ProFile interface card",
+                "Apple's ProFile hard disk as a ProDOS block device, through Retrocore's firmware for the card. Insert a "
+                    + ".po or .hdv image of up to 65535 blocks. The launch's proFiles puts it in; Remove Card takes it "
+                    + $"out. {SettingNote}",
+                [card.Drive.Id],
+                ["removeCard"]),
+            _ => new(
+                id,
+                label,
+                $"Disk II controller, {_diskSectors[slot]}-sector",
+                "Two 5.25-inch drives on this card, besides the disk port's. Remove Card takes it out and ejects its "
+                    + $"disks. {SettingNote}",
+                [.. Slots.DevicesIn(slot).Select(drive => drive.Id)],
+                ["removeCard"])
+        };
+    }
+
+    // What answers in a slot that is not its card's.
+    private static string BuiltIn(int slot) => slot switch
+    {
+        1 => "the printer port",
+        2 => "the modem port",
+        3 => "the 80-column text firmware",
+        4 => "the mouse",
+        5 => "the disk port's 3.5-inch drives",
+        6 => "the disk port's 5.25-inch drives",
+        _ => "AppleTalk"
+    };
+
+    // The launch's cards: the Mockingboard and the ProFiles with their images.
+    private void InstallLaunchCards(JsonObject args)
+    {
+        if (args.Bool("mockingboard") ?? false) { HardwareAction("slot4", "addMockingboard", []); }
+        foreach ((int slot, string? image) in ProFileMedia.LaunchCards(args, "a free slot, 1 to 7"))
+        {
+            HardwareAction($"slot{slot}", "addProFile", []);
+            if (image is null || Slots.CardIn(slot) is not Apple2ProFileCard card) { continue; }
+            ProFileMedia.Insert(card.Drive, image);
+        }
+    }
+
+    // Gives a slot to its card or to the built-in device in the Control Panel's settings. The battery RAM has none until
+    // the firmware first starts, and it would write the standard ones over a change, so another machine writes those
+    // first. ROMs that never write them leave the slots as they are.
+    private void SetSlot(int slot, bool card)
+    {
+        if (!Apple2gsBatteryRam.IsValid(BatteryRam) && card) { WriteStandardSettings(); }
+        if (Apple2gsBatteryRam.IsValid(BatteryRam)) { Apple2gsBatteryRam.SetSlot(BatteryRam, slot, card); }
+    }
+
+    private void WriteStandardSettings()
+    {
+        if (_another?.Invoke() is not { } another) { return; }
+        ulong end = (ulong)(Clock.TicksPerSecond.Hertz * SettingsSeconds);
+        ReadOnlySpan<byte> settings = another.Bus.MegaII.Vgc.RealTimeClock.Ram;
+        while (!Apple2gsBatteryRam.IsValid(settings))
+        {
+            if (another.Bus.Clock.Now >= end) { return; }
+            for (int i = 0; i < 10_000; i++) { another.StepCycle(); }
+        }
+
+        settings.CopyTo(BatteryRam);
+    }
+}

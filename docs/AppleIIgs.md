@@ -41,6 +41,8 @@ folder there:
 | `ramKilobytes` | The board's memory and a memory expansion card's together. The card has 64 KB banks up to 4 MB, which is the default. |
 | `diskImage` | A disk to start from, which goes where it fits: a 5.25-inch disk or an 800K or 400K one in the first drive of its size, and a larger ProDOS disk in the Retrocore Block Controller, which the launch puts in slot 7. |
 | `diskController` | `blockController` puts the Retrocore Block Controller in slot 7 for a `diskImage` of any size, or empty with none. |
+| `mockingboard` | `true` puts a Mockingboard in slot 4. |
+| `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po` or `.woz` images. |
 | `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed. Without it the firmware starts from its defaults. |
@@ -52,6 +54,17 @@ folder there:
 
 The Control Panel's Startup slot decides where the machine starts from, and by default it scans from slot 7 down.
 System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
+
+## Cards
+
+**Add Card** on an empty slot in the Retro Devices view, or in the desktop app's machine pane, puts in a 16- or 13-sector
+Disk II controller, a Mockingboard or a ProFile card, and **Remove Card** takes it out; the cards are kept with the saved
+machine. Each slot has a built-in device too, such as the mouse in slot 4 and the 3.5-inch drives in slot 5, and the
+Control Panel's Slots setting chooses which of the two the firmware uses. A card that goes in sets its slot to Your Card,
+and one that comes out sets it back, but for slot 7, whose standard setting is Your Card. The firmware reads the settings
+only as the power comes on, so a card added while the machine runs waits until it is next started; Control-Open
+Apple-Reset is not enough. With `batteryRam`, the settings are kept in that file with the others, so a slot stays the
+card's in a later launch that has no card there, until the Control Panel changes it.
 
 ## The keyboard and mouse
 
@@ -108,4 +121,4 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 - A source of the ROMs, and debugging its Applesoft programs line by line.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
-- Cards other than the Retrocore Block Controller, from the launch or from **Add Card**.
+- The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

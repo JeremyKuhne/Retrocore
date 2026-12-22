@@ -1320,7 +1320,7 @@ internal sealed partial class DebugSession
             DebugMachines.Trs80Model1 => LaunchModelI(args, loads),
             DebugMachines.Trs80Model3 => LaunchModelIII(args, loads),
             DebugMachines.Trs80Model2 => LaunchModelII(args, loads),
-            DebugMachines.Apple2gs => LaunchApple2gs(args, loads),
+            DebugMachines.Apple2gs => LaunchApple2gs(args, loads, built?.Target.Cards),
             DebugMachines.Apple3 => Apple3DebugTarget.Launch(args),
             DebugMachines.Apple1 => LaunchApple1(args, loads || args.String("basic") is not null),
             DebugMachines.Coco or DebugMachines.Dragon => LaunchCoco(args, loads),
@@ -1756,9 +1756,14 @@ internal sealed partial class DebugSession
     }
 
     // A program calls the ROM's routines, which work once the firmware has started up, as on the Apple II.
-    private static Apple2gsDebugTarget LaunchApple2gs(JsonObject args, bool loads)
+    private static Apple2gsDebugTarget LaunchApple2gs(JsonObject args, bool loads, JsonObject? cards)
     {
         Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
+
+        // The firmware gives the slots to the project's or the saved machine's cards only as it starts, so those go in
+        // before it does. What cannot go in is reported when they are put in again, with the disks.
+        if ((args["machineState"] as JsonObject)?["cards"] as JsonObject is { } saved) { target.RestoreCards(saved); }
+        else if (cards is not null) { target.RestoreCards(cards); }
         target.Boot(args.Double("bootSeconds") ?? (loads ? 2 : 0), forProgram: loads);
         return target;
     }

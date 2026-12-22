@@ -1,7 +1,8 @@
 # Backlog: the early Macintosh (128K, 512K, Plus and SE)
 
-Status: **proposed 2026-12-18.** Nothing is built yet. The proposed decisions below go ahead as written unless Jeremy
-changes them; each phase ends in a review.
+Status: **phase 2 started 2026-12-22.** The 128K and 512K run Apple's ROMs to their request for a disk; the
+[progress](#progress) section has the detail. The proposed decisions below go ahead as written unless Jeremy changes
+them; each phase ends in a review.
 
 The original Macintosh (1984) is a 68000 at 7.8336 MHz with 128 KB of memory, 64 KB of ROM, a 512-by-342
 black-and-white screen drawn from main memory, a sound generator that also reads main memory, a 6522 VIA for the
@@ -249,6 +250,35 @@ What is missing:
 - **Disk images and system software**: Apple's releases (System 1.x-3.x for the 128K and 512K, System 3.x-6.x for
   the Plus and SE), and MAME's Macintosh software lists, each list's license checked from its own file before it is
   used as a list of dumps.
+
+## Progress
+
+- **The 128K's and 512K's board** (phases 0 and 2): `MacintoshMachine` with `ClassicMacBus`, `MacVideo`, `MacModel` and
+  the real-time clock's 20-byte part, without the drives, keyboard, mouse, sound and serial ports. Apple's ROMs for
+  both test the machine and reach the disk with the blinking question mark, whose two screens are the same as MAME's
+  (`MacintoshMachineTests`). From reset to where the 128K's ROM first lets interrupts in, some 928,000 instructions, it
+  runs the same ones as in MAME (`MacOracleTests`), leaving out its beep's waits for vertical blanking. MAME's machine
+  has no memory waits, so the clocks aren't compared: they are checked against the PALs.
+- **The SCC's vector** (phase 1): RR2 read on channel B has the interrupt's status, high or low. W/REQ is still to
+  come.
+
+### What phase 0 found
+
+- **The memory's interleave.** The 1983 prototype's PALs [32], decoded and run with the schematic's counters [7] (the
+  plans repository's `docs/macintosh/pals/sim`), give slots of four clocks. Each line's first slot reads the sound's
+  and disk speed's word, and on a line that shows, 32 of the slots from clock 8 to clock 260, every other one, read the
+  screen's. A 68000 memory cycle ends with the first free slot that starts once the cycle has; a ROM or IWM cycle with
+  the first slot of any kind; and an SCC cycle at every other slot's end, at least five clocks on.
+- **The address map.** The PALs decode A21-A23. The ROM's chips and the VIA are enabled only with A20 low, and the
+  phase bit is driven on D0 with A19 low from `$E00000`. Undecoded addresses still end with DTACK, or VPA from
+  `$E00000`. What they read as isn't documented; they read as 1s here.
+- **The phase read.** The bit reads 1 when the board's clock and the 68000's are out of step. The ROM adds up three
+  reads of `$F00000` and, if the sum is over 1, reads a word from the SCC's read half, which gives the SCC its read and
+  write strobes together, its reset, and moves the board's clock. Here the clocks are always in step.
+- **The clock.** The seconds answer a second set of commands, `z0010001` to `z0011101`, that *Inside Macintosh* [23]
+  doesn't list: the ROMs read them both ways to compare. Where the 20 bytes lie in the 256-byte part is still open.
+- **PB6.** The documents say horizontal blanking, and the prototype's PAL gives a bit of its word counter; the
+  documents are followed.
 
 ## Phases
 

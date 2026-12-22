@@ -84,6 +84,43 @@ public class MacRealTimeClockTests
     }
 
     /// <summary>
+    ///  The part with 20 bytes reads and writes them by one-byte commands, <c>z1aaaa01</c> for the first 16 and
+    ///  <c>z010aa01</c> for the last four, and has none of the larger part's.
+    /// </summary>
+    [TestMethod]
+    public void SmallPartHas20Bytes()
+    {
+        MacRealTimeClock clock = new(isExtended: false);
+        clock.Ram.Length.Should().Be(20);
+        for (int address = 0; address < 20; address++)
+        {
+            byte command = (byte)(address < 16 ? 0x41 | (address << 2) : 0x21 | ((address & 3) << 2));
+            Command(clock, command, (byte)(0x80 + address));
+            clock.Ram[address].Should().Be((byte)(0x80 + address));
+            Query(clock, (byte)(command | 0x80)).Should().Be((byte)(0x80 + address));
+        }
+
+        byte[] before = clock.Ram.ToArray();
+        Command(clock, 0x38, 0x00, 0x55);
+        clock.Ram.ToArray().Should().Equal(before);
+        clock.Seconds.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Commands <c>z0010001</c> to <c>z0011101</c> reach the seconds too: the Macintosh's ROM reads them so to check
+    ///  the others.
+    /// </summary>
+    [TestMethod]
+    public void SecondsRepeat()
+    {
+        MacRealTimeClock clock = new(isExtended: false) { Seconds = 0x1234_5678 };
+        Query(clock, 0x91).Should().Be(0x78);
+        Query(clock, 0x95).Should().Be(0x56);
+        Query(clock, 0x99).Should().Be(0x34);
+        Query(clock, 0x9D).Should().Be(0x12);
+    }
+
+    /// <summary>
     ///  Bit 7 of the write-protect register keeps the others from being written until it is cleared.
     /// </summary>
     [TestMethod]

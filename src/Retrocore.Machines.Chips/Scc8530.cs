@@ -14,8 +14,9 @@ namespace Retrocore.Machines.Chips;
 ///   A channel's control port reaches its registers through WR0: a write to WR0 sets the register pointer in bits 0-2,
 ///   and command 1 (bits 3-5 <c>001</c>) adds 8 to it. The next access to the control port reads or writes the register
 ///   the pointer selects and returns the pointer to 0. WR2 and WR9 are shared by both channels; a read of RR2 on
-///   channel A gives WR2's vector, and on channel B the vector unmodified, as MAME's does (the chip's would carry
-///   status). RR3 on channel A reads the interrupt pending bits (channel B's external/status, transmit and receive in
+///   channel A gives WR2's vector, and on channel B the vector with the highest priority interrupt pending in bits 1-3,
+///   or in bits 4-6 the other way about with WR9 bit 4 set (Zilog's SCC Technical Manual, table 4-2 and section 7.2.3).
+///   RR3 on channel A reads the interrupt pending bits (channel B's external/status, transmit and receive in
 ///   bits 0-2, channel A's in bits 3-5), and 0 on channel B. RR8 and WR8 are the data port's receive and transmit
 ///   buffers, RR12 and RR13 read the time constant in WR12 and WR13, and RR15 reads WR15 with its unused bits 0 and 2
 ///   clear; RR4-RR7 and RR9-RR11 and RR14 read as RR0-RR3, RR13, RR10 and RR15 do on the NMOS part. WR0's commands 2
@@ -123,6 +124,7 @@ public sealed partial class Scc8530
     private const byte GeneratorEnable = 0x01;
     private const byte GeneratorFromPclk = 0x02;
     private const byte MasterInterruptEnable = 0x08;
+    private const byte StatusHigh = 0x10;
     private const byte ExternalInterruptEnable = 0x01;
     private const byte TransmitInterruptEnable = 0x02;
     private const byte ZeroCountInterruptEnable = 0x02;
@@ -184,6 +186,26 @@ public sealed partial class Scc8530
 
     // RR3: channel B's pending interrupts in bits 0-2, channel A's in bits 3-5.
     private byte InterruptPending => (byte)(_channels[1].Pending | (_channels[0].Pending << 3));
+
+    // RR2 on channel B. The status is the channel, 1 for A, and its interrupt: 0 transmit, 1 external/status, 2 receive
+    // or 3 a special receive condition; with none pending, 3. A channel's receiver comes first, then its transmitter.
+    private byte VectorWithStatus
+    {
+        get
+        {
+            Channel channel = _channels[_channels[0].Pending != 0 ? 0 : 1];
+            int pending = channel.Pending;
+            int status = (pending & 4) != 0
+                ? (channel.Special & ErrorBits) != 0 ? 3 : 2
+                : (pending & 2) != 0 ? 0 : pending != 0 ? 1 : 3;
+
+            if (channel == _channels[0]) { status |= 4; }
+            byte vector = _channels[0].Write[2];
+            return (_masterControl & StatusHigh) == 0
+                ? (byte)((vector & 0xF1) | (status << 1))
+                : (byte)((vector & 0x8F) | ((status & 1) << 6) | ((status & 2) << 4) | ((status & 4) << 2));
+        }
+    }
 
     /// <summary>
     ///  Runs the controller to a tick: characters end and the baud rate generators count.
@@ -256,7 +278,7 @@ public sealed partial class Scc8530
         {
             0 or 4 => (byte)(state.Status | (state.ZeroCountLatched ? ZeroCount : 0) | ModemStatus(state)),
             1 or 5 => state.Special,
-            2 or 6 => _channels[0].Write[2],
+            2 or 6 => channelB ? VectorWithStatus : _channels[0].Write[2],
             3 or 7 => channelB ? (byte)0 : InterruptPending,
             8 => ReadData(channelB),
             9 or 13 => state.Write[13],

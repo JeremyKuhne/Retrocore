@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  Apple's custom real-time clock, the part with 256 bytes of battery-powered RAM: a count of seconds and the RAM,
-///  read and written over a three-wire serial interface.
+///  Apple's custom real-time clock, with 20 bytes of battery-powered RAM or 256: a count of seconds and the RAM, read
+///  and written over a three-wire serial interface.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -16,7 +16,9 @@ namespace Retrocore.Machines.Chips;
 ///  <list type="bullet">
 ///   <item>
 ///    <description>
-///     <c>z000nn01</c>: byte n of the seconds, 0 the lowest [1].
+///     <c>z00xnn01</c>: byte n of the seconds, 0 the lowest. The document gives only x = 0 [1]; the Macintosh's ROMs
+///     read the seconds both ways, to compare the two, and give up on the clock when they never match (the 128K's at
+///     <c>$404F8E</c>, the Plus's at <c>$40FD4E</c>).
 ///    </description>
 ///   </item>
 ///   <item>
@@ -26,8 +28,14 @@ namespace Retrocore.Machines.Chips;
 ///   </item>
 ///   <item>
 ///    <description>
-///     <c>z0111aaa</c>, then <c>0aaaaa00</c>: a byte of the 256, by the high three bits of its address and then the
-///     low five [2].
+///     <c>z1aaaa01</c> and <c>z010aa01</c>: on the part with 20 bytes, bytes <c>$00</c>-<c>$0F</c> and
+///     <c>$10</c>-<c>$13</c> of its RAM [1].
+///    </description>
+///   </item>
+///   <item>
+///    <description>
+///     <c>z0111aaa</c>, then <c>0aaaaa00</c>: on the part with 256, a byte by the high three bits of its address and
+///     then the low five [2].
 ///    </description>
 ///   </item>
 ///  </list>
@@ -35,8 +43,8 @@ namespace Retrocore.Machines.Chips;
 ///   A set high bit z reads. While bit 7 of the write-protect register is set, only that register can be written.
 ///  </para>
 ///  <para>
-///   Not modeled: the test register, and the earlier 20-byte chip's one-byte commands for its RAM, <c>z010aa01</c> and
-///   <c>z1aaaa01</c> [1], as where that RAM lies in the 256 bytes is still to be found; they read 0 and write nothing.
+///   Not modeled: the test register, and the one-byte commands for the RAM on the part with 256 bytes, as where the
+///   earlier part's 20 lie in the 256 is still to be found; they read 0 and write nothing.
 ///  </para>
 ///  <para>
 ///   References: [1] <i>Inside Macintosh</i>, volume III (Apple, 1985), "The Real-Time Clock", pages III-36 to III-38;
@@ -46,7 +54,10 @@ namespace Retrocore.Machines.Chips;
 /// </remarks>
 public sealed partial class MacRealTimeClock
 {
-    private readonly byte[] _ram = new byte[256];
+    private const int SmallRamSize = 20;
+    private const int LargeRamSize = 256;
+
+    private readonly byte[] _ram;
     private Phase _phase;
     private byte _command;
     private int _address;
@@ -55,7 +66,13 @@ public sealed partial class MacRealTimeClock
     private bool _enabled;
 
     /// <summary>
-    ///  Gets the battery-powered RAM.
+    ///  Creates the clock, its seconds and RAM 0.
+    /// </summary>
+    /// <param name="isExtended">Whether it is the part with 256 bytes of RAM, else the one with 20.</param>
+    public MacRealTimeClock(bool isExtended = true) => _ram = new byte[isExtended ? LargeRamSize : SmallRamSize];
+
+    /// <summary>
+    ///  Gets the battery-powered RAM, 256 bytes or 20.
     /// </summary>
     public Span<byte> Ram => _ram;
 
@@ -140,15 +157,23 @@ public sealed partial class MacRealTimeClock
 
     private bool IsRead => (_command & 0x80) != 0;
 
-    private bool IsExtended => (_command & 0x78) == 0x38;
+    private bool IsExtended => _ram.Length == LargeRamSize && (_command & 0x78) == 0x38;
 
-    private bool IsSeconds => (_command & 0x73) == 0x01;
+    // The byte of the 20 a one-byte command names, or -1 for any other command.
+    private int SmallRamAddress => _ram.Length != SmallRamSize
+        ? -1
+        : (_command & 0x43) == 0x41
+            ? (_command >> 2) & 0x0F
+            : (_command & 0x73) == 0x21 ? 0x10 | ((_command >> 2) & 3) : -1;
+
+    private bool IsSeconds => (_command & 0x63) == 0x01;
 
     private int SecondsShift => ((_command >> 2) & 3) * 8;
 
     private byte Fetch()
     {
         if (IsExtended) { return _ram[_address]; }
+        if (SmallRamAddress is >= 0 and int address) { return _ram[address]; }
         return IsSeconds ? (byte)(Seconds >> SecondsShift) : (byte)0;
     }
 
@@ -162,6 +187,7 @@ public sealed partial class MacRealTimeClock
 
         if (WriteProtected) { return; }
         if (IsExtended) { _ram[_address] = value; }
+        else if (SmallRamAddress is >= 0 and int address) { _ram[address] = value; }
         else if (IsSeconds) { Seconds = (Seconds & ~(0xFFu << SecondsShift)) | ((uint)value << SecondsShift); }
     }
 }

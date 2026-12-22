@@ -20,10 +20,17 @@ internal sealed class Atari850BootDrive : IAtariSioDevice
     private const int SectorSize = 128;
 
     // In NTSC cycles; the time isn't in the manual, and is a 1050's typical sector.
-    private const int CommandCycles = 5_000;
+    private const int NtscCommandCycles = 5_000;
 
+    private readonly AtariBus _bus;
     private int _statuses;
     private bool _booted;
+
+    /// <summary>
+    ///  Constructs the drive the module poses as.
+    /// </summary>
+    /// <param name="bus">The machine's bus, for the clock.</param>
+    internal Atari850BootDrive(AtariBus bus) => _bus = bus;
 
     /// <inheritdoc/>
     public byte DeviceId => 0x31;
@@ -56,9 +63,11 @@ internal sealed class Atari850BootDrive : IAtariSioDevice
     /// <inheritdoc/>
     (bool Success, byte[] Data, int Cycles) IAtariSioDevice.Execute(byte command, ushort aux, ReadOnlySpan<byte> data, long cycle)
     {
+        int cycles = (int)_bus.FromNtscCycles(NtscCommandCycles);
+
         // A drive's status: nothing wrong, the controller's register, the seconds a format takes, and 0.
-        if (command == (byte)'S') { return (true, [0x00, 0xFF, 0x01, 0x00], CommandCycles); }
+        if (command == (byte)'S') { return (true, [0x00, 0xFF, 0x01, 0x00], cycles); }
         _booted = aux * SectorSize == Atari850.Bootstrap.Length;
-        return (true, Atari850.Bootstrap.Slice((aux - 1) * SectorSize, SectorSize).ToArray(), CommandCycles);
+        return (true, Atari850.Bootstrap.Slice((aux - 1) * SectorSize, SectorSize).ToArray(), cycles);
     }
 }

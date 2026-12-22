@@ -55,7 +55,7 @@ public sealed class Atari850
 
         Ports = ports;
         if (!bootable) { return; }
-        _bootDrive = new();
+        _bootDrive = new(bus);
         bus.Sio.Attach(_bootDrive);
     }
 

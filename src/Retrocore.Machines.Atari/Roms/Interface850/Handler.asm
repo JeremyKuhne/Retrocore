@@ -210,6 +210,14 @@ Previous:
     dex
     bpl ClosePort
 
+    ; SYSTEM RESET put the OS's vectors back, so while concurrent I/O was active <Vectors> had them too.
+    ldx #4 - 1
+    SetVector:
+    lda Interrupts,x
+    sta Vectors,x
+    dex
+    bpl SetVector
+
     ; Take the entry it had, or the first free one.
     ldx #0
     FindEntry:
@@ -615,7 +623,7 @@ Previous:
     ldy #ERROR_ACTIVE
     rts
 
-    ; The module's two bytes, with the handler's own errors.
+    ; The module's two bytes. The handler's own errors ended with its concurrent I/O.
     AskModule:
     lda #<DVSTAT
     sta DBUFLO
@@ -628,14 +636,7 @@ Previous:
     sta DAUX2
     lda #ModuleCommand::STATUS
     ldx #DATA_IN
-    jsr CallModule
-    bmi Return
-    lda DVSTAT
-    ora Errors
-    sta DVSTAT
-    lda #0
-    sta Errors
-    rts
+    jmp CallModule
 
     Concurrent:
     php
@@ -1155,12 +1156,16 @@ SettingsAddress:
 EndAddress:
     .word HandlerEnd
 
-;; The handler's interrupts, or the OS's vectors while concurrent I/O is active.
-Vectors:
+;; The handler's interrupts, for VSERIN and VSEROR.
+Interrupts:
     .word InputReady
     .word OutputNeeded
 
 ; Variables.
+
+;; The handler's interrupts, or the vectors they replaced while concurrent I/O is active.
+Vectors:
+    .res 4, 0
 
 ;; Whether <Initialize> has run.
 Linked:
@@ -1194,7 +1199,7 @@ Enables:
 Active:
     .byte 0
 
-;; The errors since the last STATUS, in its first byte's bits.
+;; The concurrent I/O's errors since the last STATUS, in its first byte's bits.
 Errors:
     .byte 0
 

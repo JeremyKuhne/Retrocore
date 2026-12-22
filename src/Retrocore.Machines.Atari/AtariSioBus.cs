@@ -117,8 +117,10 @@ public sealed class AtariSioBus
     internal void PowerOn()
     {
         _replies.Clear();
+        _nextFree = 0;
         _joined = null;
         _device = null;
+        _frameLength = 0;
         _dataLength = 0;
     }
 
@@ -156,6 +158,7 @@ public sealed class AtariSioBus
                 _device = null;
                 _dataLength = 0;
                 _replies.Clear();
+                _nextFree = 0;
                 _joined = null;
             }
             else

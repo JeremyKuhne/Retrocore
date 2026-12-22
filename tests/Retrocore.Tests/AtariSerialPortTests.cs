@@ -59,7 +59,7 @@ public class AtariSerialPortTests
 
     /// <summary>
     ///  With no disk drive, the OS boots the handler from the module: <c>R:</c> is in HATABS and MEMLO above it, also
-    ///  after SYSTEM RESET, and the memory below is the handler's with its addresses in place.
+    ///  after SYSTEM RESET.
     /// </summary>
     /// <param name="model">The model.</param>
     [TestMethod]
@@ -188,7 +188,7 @@ public class AtariSerialPortTests
     }
 
     /// <summary>
-    ///  The errors of the manual's appendix E, each at its line.
+    ///  The errors of the manual's appendix E that the handler and the module give.
     /// </summary>
     /// <param name="line">The program's line, whose error is printed.</param>
     /// <param name="error">The error.</param>
@@ -248,7 +248,7 @@ public class AtariSerialPortTests
 
     /// <summary>
     ///  The handler's own input buffer holds 32 characters and loses the oldest; one the program gives holds what it is
-    ///  given. BREAK is off while concurrent I/O is active, and comes back.
+    ///  given, and has to be in memory. BREAK is off while concurrent I/O is active, and comes back.
     /// </summary>
     [TestMethod]
     public void InputBuffersFillAndWrap()
@@ -276,6 +276,65 @@ public class AtariSerialPortTests
             "40 T=0:FOR I=1 TO 100:GET #1,A:T=T+(A=I):NEXT I:PRINT T:CLOSE #1");
 
         screen.Should().Equal("1", "100", "READY");
+
+        // No buffer of no bytes, in page 0, or past the end of memory.
+        screen = Run(
+            machine,
+            seconds: 4,
+            "10 OPEN #1,5,0,\"R1:\":C=832+16:FOR I=1 TO 3:READ H,L:POKE C+2,40:POKE C+4,2:POKE C+5,H:POKE C+8,L",
+            "20 POKE C+9,0:POKE C+10,5:A=USR(1664,16):PRINT PEEK(C+3):NEXT I:CLOSE #1",
+            "30 DATA 6,0,0,50,255,255");
+
+        screen.Should().Equal("152", "152", "152", "READY");
+    }
+
+    /// <summary>
+    ///  SYSTEM RESET ends concurrent I/O, after which it starts and works again.
+    /// </summary>
+    [TestMethod]
+    public void ResetEndsConcurrentInputAndOutput()
+    {
+        AtariMachine machine = Booted();
+        AtariSerialPort port = Port(machine, 1);
+        port.Transmitted = port.Sender.Send;
+        string[] program =
+        [
+            "10 OPEN #1,13,0,\"R1:\":XIO 40,#1,0,0,\"R1:\"",
+            "20 PUT #1,65:GET #1,A:PRINT A:GET #1,A"
+        ];
+
+        Run(machine, seconds: 3, program).Should().Equal("65");
+        for (int reset = 0; reset < 2; reset++)
+        {
+            machine.Keyboard.SystemReset = true;
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
+            machine.Keyboard.SystemReset = false;
+            machine.RunFor(2 * s_second);
+            Run(machine, seconds: 3, program).Should().Equal("65");
+        }
+
+        Sent(port).Should().Be("AAA");
+    }
+
+    /// <summary>
+    ///  A command that BREAK abandons doesn't hold up the next: the bus answers at once while a slow block's time is
+    ///  still running.
+    /// </summary>
+    [TestMethod]
+    public void BreakAbandonsASlowBlock()
+    {
+        AtariMachine machine = Booted();
+        string line = new('A', 32);
+        AtariMachineTests.Type(machine, $"10 XIO 36,#1,1,0,\"R1:\":OPEN #1,8,0,\"R1:\":PRINT #1;\"{line}\"\r");
+        AtariMachineTests.Type(machine, "RUN\r");
+        machine.RunFor(s_second);
+        machine.Keyboard.Break = true;
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
+        machine.Keyboard.Break = false;
+        machine.RunFor(TimeSpan.FromSeconds(0.2));
+        AtariMachineTests.Type(machine, "LPRINT \"X\"\r");
+        machine.RunFor(s_second);
+        Encoding.Latin1.GetString(machine.Bus.PrinterPort.Device.Held).Should().Be("X\r");
     }
 
     /// <summary>
@@ -386,7 +445,8 @@ public class AtariSerialPortTests
         drive.Execute((byte)'R', 2, [], 0);
         drive.Answers((byte)'S').Should().BeFalse();
         machine.PowerOn();
-        drive.Answers((byte)'S').Should().BeFalse();
+        for (int request = 1; request < 27; request++) { drive.Answers((byte)'S').Should().BeFalse(); }
+        drive.Answers((byte)'S').Should().BeTrue();
 
         AtariMachine withDrive = new(
             AtariMachineTests.Roms(),

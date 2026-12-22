@@ -213,7 +213,8 @@ public sealed class AtariSerialPort : IAtariSioDevice, ISerialLine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Port 1 answers POLL for the module: "or no response from the polled peripheral".
+    ///   Port 1 alone answers POLL, for the module, as DOS 2.0S's <c>AUTORUN.SYS</c> polls it. The manual doesn't say
+    ///   which ports do.
     ///  </para>
     /// </remarks>
     bool IAtariSioDevice.Answers(byte command) => command != Poll || _number == 1;

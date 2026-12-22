@@ -12,8 +12,8 @@ using System.Text;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's sources for SOS's drivers, in <c>Sos/Drivers</c>: each builds the driver's code as Apple's
-///  SOS.DRIVER files hold it, with the same relocation table and comment.
+///  Verifies the SDK's sources for SOS's drivers, in <c>Sos/Drivers</c>: each builds the driver's code as the
+///  drivers' disks hold it, with the same relocation table and comment.
 /// </summary>
 /// <remarks>
 ///  <para>

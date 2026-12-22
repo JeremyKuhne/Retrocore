@@ -418,7 +418,7 @@ CLKNIB:
 
 ;; Reads the clock into <RDLINE>.
 ;;
-;; Each call of <CLKNIB> sends back the digit the call before it received, and the first sends 8. What goes in doesn't
+;; Each call of <CLKNIB> sends the digit the call before it returned, and the first sends 8. What goes in doesn't
 ;; matter: <C_READ> copies the time to the chip's register again next time.
 ;; Uses: A, X, Y, NIBBLES, SHIFT, SAVEX
 GETTIME:
@@ -644,7 +644,7 @@ TC_WRITE:
 ;; Errors:
 ;;   XNOTOPEN = the clock is not open
 ;;   XCTLCODE = a code above 2
-;;   XCTLPARM = code 1's list is the wrong length
+;;   XCTLPARM = code 1's list has room for less than 2 bytes
 ;; Uses: A, X, Y
 ;; See: <STATTBL>
 TC_STAT:
@@ -710,7 +710,7 @@ STAT02:
 ;; Errors:
 ;;   XNOTOPEN = the clock is not open
 ;;   XCTLCODE = a code above 2
-;;   XCTLPARM = code 1's list is the wrong length
+;;   XCTLPARM = code 1's list has a length other than 2
 ;; Uses: A, X, Y
 ;; See: <CNTLTBL>
 TC_CNTL:

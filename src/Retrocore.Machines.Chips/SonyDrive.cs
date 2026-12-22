@@ -8,7 +8,7 @@ namespace Retrocore.Machines.Chips;
 
 /// <summary>
 ///  Sony's double-sided 3.5-inch drive on an <see cref="Iwm"/>: the Apple IIgs's Apple 3.5 Drive, and the Macintosh's
-///  800K drive.
+///  800K drive; or, on a <see cref="Swim"/>, the SuperDrive (FDHD), which reads and writes MFM disks too.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -32,14 +32,33 @@ namespace Retrocore.Machines.Chips;
 ///   disk is taken out.
 ///  </para>
 ///  <para>
+///   A SuperDrive has three more lines: that it is one, that it is in MFM mode, which another command sets and clears,
+///   and that its disk is not a high-density one [4]. In MFM a cell is 1 microsecond, and the disk turns at 300 rpm if
+///   it is a high-density one and at 600 if not. No document found gives the 600, but the parameters that Apple's 3.5
+///   controller gives its SWIM for both kinds of disk fit no other speed, and MAME's floppy.cpp has it too. In that
+///   mode the tachometer's line is the index pulse, and so is the data line as SENSE, which that firmware's format
+///   watches while it writes. How long the pulse lasts is a guess, and that changing mode takes as long as changing
+///   speed.
+///  </para>
+///  <para>
+///   A track read in the other mode than it was written in gives its transitions at the times they pass the head, which
+///   make no sectors. One written in the other mode than the disk's is kept until the disk is taken out, but only the
+///   disk's own kind of sectors go in its blocks.
+///  </para>
+///  <para>
 ///   References: [1] <em>3.5 Inch Double Sided Disk Drive Specification</em>, 699-0321 and 699-0452-A (Apple, 1985 and
 ///   1986); [2] Neil Parker, <em>Controlling the 3.5 Drive Hardware on the Apple IIGS</em> (1994); [3] <em>Macintosh
-///   versus IIgs Sector Sizes and Two-to-One Interleave</em> (Apple memorandum, 1988).
+///   versus IIgs Sector Sizes and Two-to-One Interleave</em> (Apple memorandum, 1988); [4] <em>Apple Drive Command and
+///   Status Codes</em> (<c>apple-drive-command-and-status-codes</c>).
 ///  </para>
 /// </remarks>
 public sealed class SonyDrive
 {
-    private const int CellsPerSecond = 500_000;
+    private const int GcrCellsPerSecond = 500_000;
+    private const int MfmCellsPerSecond = 1_000_000;
+
+    // The index pulse, one part in this many of a revolution.
+    private const int IndexParts = 100;
     private const int Outward = 0x4;
     private const int DataLines = 0x4;
     private const int Strobe = 0x8;
@@ -50,13 +69,15 @@ public sealed class SonyDrive
     private const byte DoubleSidedFormat = 0x22;
 
     private readonly ClockRate _clock;
-    private readonly int _writeCell;
-    private readonly Dictionary<int, byte[]> _tracks = [];
+    private int _cellsPerSecond;
+    private int _writeCell;
+    private readonly Dictionary<int, (byte[] Bits, bool IsMfm)> _tracks = [];
     private DiskCopyImage? _image;
     private byte[]? _bits;
     private int _bitCount;
     private int _bitTrack = -1;
     private int _bitSide;
+    private bool _areBitsMfm;
     private int _position;
     private long _fraction;
     private int _writeClocks;
@@ -72,11 +93,23 @@ public sealed class SonyDrive
     ///  Creates an empty drive.
     /// </summary>
     /// <param name="clock">The rate of the clock its times are in, the IWM's FCLK.</param>
-    public SonyDrive(ClockRate clock)
+    /// <param name="isSuperDrive">Whether it is a SuperDrive, rather than an 800K drive.</param>
+    public SonyDrive(ClockRate clock, bool isSuperDrive = false)
     {
         _clock = clock;
-        _writeCell = (int)Math.Round(clock.Hertz / CellsPerSecond);
+        IsSuperDrive = isSuperDrive;
+        SetCells();
     }
+
+    /// <summary>
+    ///  Gets whether this is a SuperDrive, which also reads and writes MFM.
+    /// </summary>
+    public bool IsSuperDrive { get; }
+
+    /// <summary>
+    ///  Gets whether a SuperDrive is in MFM mode.
+    /// </summary>
+    public bool IsMfm { get; private set; }
 
     /// <summary>
     ///  Gets the disk in the drive, if any. Before reading its blocks, turn the drive to the present with
@@ -125,30 +158,36 @@ public sealed class SonyDrive
         0x1 => _now >= _stepped,
         0x2 => !IsMotorOn,
         0x3 => IsSwitched,
+        DataLines or (DataLines | Select) => IsIndex,
+        0x5 => IsSuperDrive,
         0x6 => true,
         0x7 => false,
         0x8 => Disk is null,
         0x9 => Disk is { IsWriteProtected: false },
         0xA => Track != 0,
+        0xB when IsMfm => IsIndex,
         0xB => IsTurning && (_position * 120L / BitsOn(Track) & 1) != 0,
+        0xD => IsMfm,
         0xE => !IsReady,
-        0xF => true,
+        0xF => !(IsSuperDrive && Disk is { IsHighDensity: true }),
         _ => false
     };
 
     private bool IsTurning => IsMotorOn && Disk is not null;
+
+    private bool IsIndex => IsMfm && IsTurning && _position < BitsOn(Track) / IndexParts;
 
     private bool IsReady => IsTurning && _now >= _ready;
 
     /// <summary>
     ///  Puts a disk in, in place of any there.
     /// </summary>
-    /// <param name="disk">A 400K or 800K disk.</param>
-    /// <exception cref="ArgumentException">The disk is an MFM one.</exception>
+    /// <param name="disk">A 400K or 800K disk, or for a SuperDrive any.</param>
+    /// <exception cref="ArgumentException">The disk is an MFM one, and this is not a SuperDrive.</exception>
     public void Insert(Disk35Disk disk)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        if (disk.IsMfm)
+        if (disk.IsMfm && !IsSuperDrive)
         {
             throw new ArgumentException("An 800K drive reads Apple's 400K and 800K disks.", nameof(disk));
         }
@@ -156,7 +195,7 @@ public sealed class SonyDrive
         Eject();
         Disk = disk;
         byte format = disk.Sides == 1 ? SingleSidedFormat : DoubleSidedFormat;
-        _image = DiskCopyImage.Create("", disk.ToImage(), [], format);
+        _image = disk.IsMfm ? null : DiskCopyImage.Create("", disk.ToImage(), [], format);
         IsSwitched = true;
         SetReadyIn(milliseconds: 600);
     }
@@ -226,16 +265,35 @@ public sealed class SonyDrive
                 break;
             case 0x7: Ejected = Release() ?? Ejected;
                 break;
+            case 0x9 when IsSuperDrive: SetMode(isMfm: true);
+                break;
             case 0xC: IsSwitched = false;
                 break;
+            case 0xD when IsSuperDrive: SetMode(isMfm: false);
+                break;
         }
+    }
+
+    private void SetMode(bool isMfm)
+    {
+        if (isMfm == IsMfm) { return; }
+        EndWrite();
+        IsMfm = isMfm;
+        SetCells();
+        SetReadyIn(milliseconds: 152);
+    }
+
+    private void SetCells()
+    {
+        _cellsPerSecond = IsMfm ? MfmCellsPerSecond : GcrCellsPerSecond;
+        _writeCell = (int)Math.Round(_clock.Hertz / _cellsPerSecond);
     }
 
     private void Step()
     {
         EndWrite();
         int track = Math.Clamp(Track + (StepsOutward ? -1 : 1), 0, DiskCopyImage.Tracks - 1);
-        bool isSpeedChanged = Zone(track) != Zone(Track);
+        bool isSpeedChanged = !IsMfm && Zone(track) != Zone(Track);
         Track = track;
         _stepped = _now + Clocks(milliseconds: 6);
         SetReadyIn(isSpeedChanged ? 152 : 36);
@@ -263,7 +321,7 @@ public sealed class SonyDrive
 
         byte[] bits = LoadTrack();
         bool isData = (_lines & 7) == DataLines;
-        long step = CellsPerSecond * (long)_clock.Denominator;
+        long step = _cellsPerSecond * (long)_clock.Denominator;
         long cell = (long)_clock.Numerator;
         int turned = 0;
         while (turned < clocks && !pulse)
@@ -292,7 +350,7 @@ public sealed class SonyDrive
         _now += (long)clocks;
         if (!IsTurning) { return; }
         LoadTrack();
-        long turned = _fraction + ((long)clocks * CellsPerSecond * (long)_clock.Denominator);
+        long turned = _fraction + ((long)clocks * _cellsPerSecond * (long)_clock.Denominator);
         long cell = (long)_clock.Numerator;
         _fraction = turned % cell;
         _position = (int)((_position + (turned / cell)) % _bitCount);
@@ -327,6 +385,7 @@ public sealed class SonyDrive
         {
             byte mask = (byte)(0x80 >> (_position & 7));
             bits[_position >> 3] = (byte)(flux ? bits[_position >> 3] | mask : bits[_position >> 3] & ~mask);
+            if (!_isWritten) { _tracks[(_bitTrack << 1) | _bitSide] = (bits, _areBitsMfm); }
             _isWritten = true;
         }
 
@@ -339,23 +398,42 @@ public sealed class SonyDrive
     private byte[] LoadTrack()
     {
         int side = Side;
-        if (_bits is { } loaded && _bitTrack == Track && _bitSide == side) { return loaded; }
+        if (_bits is { } loaded && _bitTrack == Track && _bitSide == side && _areBitsMfm == IsMfm) { return loaded; }
         int count = BitsOn(Track);
         _position = _bitCount == 0 ? 0 : (int)((long)_position * count / _bitCount);
         _bitCount = count;
         _bitTrack = Track;
         _bitSide = side;
+        _areBitsMfm = IsMfm;
         int key = (Track << 1) | side;
-        if (!_tracks.TryGetValue(key, out byte[]? bits))
-        {
-            bits = _image is { } image && side < image.Sides
-                ? SonyGcrTrack.Build(image, Track, side, count, spread: true)
-                : new byte[(count + 7) / 8];
+        if (!_tracks.TryGetValue(key, out (byte[] Bits, bool IsMfm) track)) { _tracks[key] = track = BuildTrack(side); }
+        return _bits = track.IsMfm == IsMfm ? track.Bits : Resample(track.Bits, BitsOn(Track, track.IsMfm), count);
+    }
 
-            _tracks[key] = bits;
+    // The transitions of a track recorded at another speed, each in the cell that passes the head as it does.
+    private static byte[] Resample(byte[] bits, int count, int newCount)
+    {
+        byte[] resampled = new byte[(newCount + 7) / 8];
+        for (int i = 0; i < count; i++)
+        {
+            if ((bits[i >> 3] & (0x80 >> (i & 7))) == 0) { continue; }
+            int cell = (int)((long)i * newCount / count);
+            resampled[cell >> 3] |= (byte)(0x80 >> (cell & 7));
         }
 
-        return _bits = bits;
+        return resampled;
+    }
+
+    // A track of the disk's own kind of sectors, or an empty one on the side a disk lacks.
+    private (byte[] Bits, bool IsMfm) BuildTrack(int side)
+    {
+        if (Disk is { IsMfm: true } disk) { return (Mfm35Track.Build(disk, Track, side), true); }
+        int count = BitsOn(Track, isMfm: false);
+        byte[] bits = _image is { } image && side < image.Sides
+            ? SonyGcrTrack.Build(image, Track, side, count, spread: true)
+            : new byte[(count + 7) / 8];
+
+        return (bits, false);
     }
 
     private void EndWrite()
@@ -372,11 +450,9 @@ public sealed class SonyDrive
     {
         if (!_isWritten) { return; }
         _isWritten = false;
-        if (Disk is not { IsWriteProtected: false } disk || _image is not { } image || _bits is not { } bits)
-        {
-            return;
-        }
-
+        if (Disk is not { IsWriteProtected: false } disk || _bits is not { } bits) { return; }
+        if (_areBitsMfm && disk.IsMfm) { Mfm35Track.ReadSectors(bits, _bitCount, disk, _bitTrack, _bitSide); }
+        if (_areBitsMfm || _image is not { } image) { return; }
         SonyGcrTrack.ReadSectors(bits, _bitCount, image, _bitTrack, _bitSide);
         uint block = 0;
         while (disk.Locate(block) != (_bitTrack, _bitSide, 0)) { block++; }
@@ -393,5 +469,9 @@ public sealed class SonyDrive
 
     private static ReadOnlySpan<int> ZoneSpeeds => [394, 429, 472, 525, 590];
 
-    private static int BitsOn(int track) => CellsPerSecond * 60 / ZoneSpeeds[Zone(track)];
+    private int BitsOn(int track) => BitsOn(track, IsMfm);
+
+    private int BitsOn(int track, bool isMfm) => !isMfm
+        ? GcrCellsPerSecond * 60 / ZoneSpeeds[Zone(track)]
+        : Mfm35Track.BitsOn(Disk is { IsHighDensity: true } ? Disk35Format.Mfm1440 : Disk35Format.Mfm720);
 }

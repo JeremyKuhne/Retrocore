@@ -568,4 +568,38 @@ what both have. It compiles the same way, on 1.2's disks built from 1.1's and th
   and on the Apple III compiles a program and stops in its source. On the IIe, with 1.3_2.DSK (the Compiler) beside
   1.3_1.DSK, it compiles one too and checks that Retrocore Memory finds its variable in the bank 1.3 keeps it in.
 
-The [backlog plan](backlog/ApplePascal.md) says how this was built and what is still to come.
+### The disks
+
+The tests read these images, which are not in the repository, from apple3.org, the Asimov mirror and the Internet
+Archive:
+
+| Image | SHA-256 | What it is |
+| --- | --- | --- |
+| `Apple3Pascal1.1Disk1.dsk` | `97918dd4…6089` | /PASCAL1: SOS 1.3, `SOS.INTERP`, `SYSTEM.PASCAL`, the Filer, `SYSTEM.LIBRARY` |
+| `Apple3Pascal1.1Disk2.dsk` | `5799c691…2837` | /PASCAL2: the Editor, Compiler, Assembler and Linker |
+| `Apple3Pascal1.1Disk3.dsk` | `fa65123d…937c` | /PASCAL3: utilities and the full `SYSTEM.LIBRARY` |
+| `Apple3Pascal1.2UpdateDisk1.dsk`, `…Disk2.dsk` | `05319655…daaf`, `334710c2…2ab9` | 1.2's interpreter, system and tools |
+| `UCSD Pascal 1.1_0.dsk` … `1.1_3.dsk` | `4e6b4792…cf4b`, `d6e7509a…4229`, `88b67683…1adf`, `86141693…3058` | Apple Pascal 1.1: APPLE0 to APPLE3, with sample programs as source and code |
+| `UCSD Pascal 1.2_0.DSK` … `1.2_3.DSK` | `6f8fd3bd…16ab`, `25daeefe…1da0`, `6576fccb…9f21`, `488bc4bd…d275` | Apple Pascal 1.2; this copy's `SYSTEM.EDITOR` has damaged code in `COPYFILE.1`, from `$055A` |
+| `UCSD Pascal 1.3_0.DSK` … `1.3_3.DSK` | `fb72505d…41a8`, `70296fd0…d00b`, `873b9e41…05a9`, `fea7dd59…fac0` | Apple Pascal 1.3, dated 3 September 1985, from the Internet Archive (items `211`-`214_Apple_II_Pascal_1.3_*`, whose labels swap APPLE0 and APPLE1) |
+| `UCSD Pascal 1.3_APPLE0.woz` … `APPLE3.woz` | `f3deb6b3…2be8`, `dd52f6ab…ae93`, `bc96cd93…011c`, `c0458c2c…9044` | Apple Pascal 1.3, WOZ images from the Internet Archive's woz-a-day collection (`wozaday_Apple_Pascal_v13`) |
+
+They also read Pascal 1.0's: `UCSD Pascal 1.0_1.DSK` and `1.0_2.DSK`, and Apple III Pascal's, whose first disk at hand,
+`Apple3Pascal1.0Disk1BadFiler.dsk`, has a damaged Filer.
+
+## What is not done yet
+
+- **Writing files to Pascal volumes.** `--pascal` reads the Apple II's Pascal volumes and builds SOS ones, but has no
+  command that puts a file on a Pascal volume; `PascalVolume` can, for the compiles above.
+- **What the decompiler leaves out**, each a warning: a unit's variables, whether the library declares the unit or it is
+  the program's own (`LDE`, `LAE`, `STE`), but for a unit inferred from its calls; a jump whose target is not where a
+  statement starts, as LIBRARY's and the Linker's code has; and a condition's jump that leaves its statement, as
+  LIBMAP's code has. AIIFORMAT does not rebuild whole ([Units](#units)).
+- **A unit that uses another**: a decompiled unit's source is written with no `USES`, and no warning says so.
+- **The Apple II's Compiler on Apple III Pascal**, which has the memory for a large source, reads only the first page of
+  an included file there, and its code file goes wrong after an include, so give it a source in one file.
+- **Names.** A decompiled system program's globals are not named for the Assembler's `.PUBLIC`, and p-code source
+  does not name a unit's own variables.
+- **Errors in p-code source.** An error inside one of `Pcode.asm`'s macros gives the macro's line, not
+  the line that used it, which makes a bad p-code hard to find from the command line; the editor lists the line that
+  used it as related information.

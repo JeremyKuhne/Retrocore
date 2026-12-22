@@ -84,7 +84,12 @@ public static class ImdFormat
             {
                 // Each record as it was, so a save compresses the sectors the image did, with its data zeroed.
                 output.WriteByte(record);
-                if (record != 0) { output.Write(new byte[record % 2 == 1 ? 128 << track.SizeCode : 1]); }
+                if (record != 0)
+                {
+                    // Lengthening the stream writes the zeros.
+                    output.SetLength(output.Length + (record % 2 == 1 ? 128 << track.SizeCode : 1));
+                    output.Position = output.Length;
+                }
             }
         }
 

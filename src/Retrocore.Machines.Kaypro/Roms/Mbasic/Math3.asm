@@ -29,7 +29,7 @@
 INPRT:
     PUSH HL
     LD HL,INTXT
-    CALL STROUT
+    CALL PrintText
     POP HL
 
 ;; Prints the integer in HL as a decimal number, without a leading space.
@@ -39,7 +39,7 @@ INPRT:
 ;; In:    HL = the number, printed as a signed integer
 ;; Uses:  all
 LINPRT:
-    LD BC,STROUI                    ; return through STROUI, which prints the text after the sign position
+    LD BC,PrintTextAfter            ; return through PrintTextAfter, which prints the text after the sign position
     PUSH BC
     CALL MAKINT                     ; the FAC = HL as an integer
     XOR A                           ; A = 0: free format
@@ -1167,7 +1167,7 @@ FOUTO:
 FOUTH:
     LD B,$01                        ; B = 1: hex
     PUSH BC
-    CALL FRQINT                     ; HL = the number as 16 bits
+    CALL ConvertToAddress           ; HL = the number as 16 bits
     POP BC
     LD DE,FBUFFR
     PUSH DE

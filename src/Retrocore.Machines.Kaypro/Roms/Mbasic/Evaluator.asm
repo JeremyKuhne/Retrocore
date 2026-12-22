@@ -32,7 +32,7 @@
 ;; Errors: SN without the equal sign
 ;; Also: FRMEQL (GWBAS)
 .proc EvaluateAfterEqual
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte TOKEN_EQUAL               ; the = token
     JP EvaluateExpression
 .endproc
@@ -44,7 +44,7 @@
 ;; Errors: SN without the parenthesis
 ;; Also: FRMPRN (GWBAS)
 .proc EvaluateAfterParenthesis
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte '('
 .endproc
 
@@ -66,7 +66,7 @@
     NextOperand:
     PUSH DE                         ; keep the pending operator's precedence
     LD C,$01                        ; room for the recursion
-    CALL GETSTK
+    CALL CheckStackRoom
     CALL EvaluateOperand            ; the operand
     XOR A                           ; overflow messages again (a built-in function sets it)
     LD [OverflowPrint],A
@@ -74,7 +74,7 @@
 
 ;; Goes on with an expression after an operand: keeps the text pointer, then applies the next operator.
 ;;
-;; <CAT> (Strings.asm) has <PUTNEW> return here with the joined string, as an operand of its own.
+;; <JoinStrings> (Strings.asm) has <MakeTemporary> return here with the joined string, as an operand of its own.
 ;;
 ;; In:    HL = the text after the operand
 ;; Also: TSTOP (GWBAS)
@@ -85,7 +85,7 @@
 ;; Applies the operator after an operand, or returns at the end of the expression.
 ;;
 ;; An operator that binds no tighter than the pending one in B returns, so that the caller applies the
-;; pending one first. Relations go to <ReadRelations>, and + of two strings to <CAT>.
+;; pending one first. Relations go to <ReadRelations>, and + of two strings to <JoinStrings>.
 ;;
 ;; In:    Work2 = the text after the operand, the pending precedence on the stack
 ;; Out:   HL = the text at the character that ended the expression, Work3 = the same
@@ -105,7 +105,7 @@
     LD A,[ValueType]                ; + of a string joins strings
     CP $03
     LD A,E
-    JP Z,CAT
+    JP Z,JoinStrings
 .endproc
 
 ;; Applies an arithmetic or logical operator, if it binds tighter than the pending one.
@@ -252,8 +252,8 @@
 
 ;; Pushes the left operand of a relation and evaluates the right one, comparing them at <ApplyRelation>.
 ;;
-;; Numbers go through <ApplyOperator> as operator 4, the comparison; strings push their descriptor for <STRCMP>. If the
-;; pending operator binds at least as tightly, it returns at once, the relation unapplied.
+;; Numbers go through <ApplyOperator> as operator 4, the comparison; strings push their descriptor for
+;; <CompareStrings>. If the pending operator binds at least as tightly, it returns at once, the relation unapplied.
 ;;
 ;; In:    D = the relations' mask, B = the pending precedence
 ;; Also: FINREL (GWBAS)
@@ -270,7 +270,7 @@
     JP NZ,PushNumber                ; a number
     LD HL,[AccumulatorLow]          ; a string: its descriptor
     PUSH HL
-    LD BC,STRCMP
+    LD BC,CompareStrings
     JP EvaluateRightOperand
 .endproc
 
@@ -452,7 +452,7 @@
     CALL GetNextCharacter
     JP Z,MissingOperandError        ; nothing there
     JP C,FIN                        ; a digit starts a number
-    CALL ISLET2                     ; a letter starts a variable
+    CALL IsLetter                   ; a letter starts a variable
     JP NC,LoadVariable
     CP $20                          ; a crunched constant
     JP C,LoadSavedConstant
@@ -464,7 +464,7 @@
     CP TOKEN_MINUS                  ; -
     JP Z,ApplyMinus
     CP '"'                          ; a string
-    JP Z,STRLTI
+    JP Z,ScanString::AfterCharacter
     CP TOKEN_NOT                    ; NOT
     JP Z,ApplyNot
     CP '&'                          ; &H or &O
@@ -505,7 +505,7 @@
     CP TOKEN_VARPTR                 ; VARPTR
     JP NZ,EvaluateTokenOperand
     CALL GetNextCharacter
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte '('
     CP '#'                          ; a file?
     JP NZ,FindVarptrVariable
@@ -524,10 +524,10 @@
 ;; Entry: ReturnAddress = returns the address in DE
 ;; Also: NVRFIL (GWBAS)
 .proc FindVarptrVariable
-    CALL PTRGTN
+    CALL FindExistingVariable
     ;; Also: VARRET (GWBAS)
     ReturnAddress:
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ')'
     PUSH HL
     EX DE,HL
@@ -550,11 +550,11 @@
     CP TOKEN_USR                    ; USR
     JP Z,CallUserRoutine
     CP TOKEN_INSTR                  ; INSTR
-    JP Z,FN_INSTR
+    JP Z,InstrFunction
     CP TOKEN_INKEY                  ; INKEY$
-    JP Z,INKEY
+    JP Z,InkeyFunction
     CP TOKEN_STRING                 ; STRING$
-    JP Z,FN_STRING
+    JP Z,StringFunction
     CP TOKEN_INPUT                  ; INPUT$, which has INPUT's token
     JP Z,FIXINP
     CP TOKEN_FN                     ; FN
@@ -569,7 +569,7 @@
 ;; Also: PARCHK (GWBAS)
 .proc EvaluateParenthesized
     CALL EvaluateAfterParenthesis
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ')'
     RET
 .endproc
@@ -596,11 +596,11 @@
 ;;
 ;; In:    HL = the text at the name
 ;; Out:   HL = the text after the name, AccumulatorLow = the value or descriptor
-;; Entry: AfterSearch = <PTRGET>'s return address here, which <SMKVAR> (Variables.asm) tests to give a missing
-;;   variable's zero or empty string rather than create it
+;; Entry: AfterSearch = <FindVariable>'s return address here, which <CreateVariable> (Variables.asm) tests to give a
+;;   missing variable's zero or empty string rather than create it
 ;; Also: ISVAR (GWBAS)
 .proc LoadVariable
-    CALL PTRGET                     ; DE = the variable
+    CALL FindVariable               ; DE = the variable
     ;; Also: RETVAR (GWBAS)
     AfterSearch:
     PUSH HL
@@ -672,7 +672,7 @@
     INC HL
     LD A,[HL]
     CALL ReadUppercase::Convert
-    CALL ISLET2                     ; a letter?
+    CALL IsLetter                   ; a letter?
     EX DE,HL                        ; HL = the value
     JP NC,ReadHexLetter
     CP '9'+1                        ; not a digit: the end
@@ -792,7 +792,7 @@
     CP $05                          ; LEFT$, RIGHT$ or MID$?
     JP NC,CallWithOneArgument
     CALL EvaluateAfterParenthesis   ; the string
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     CALL CHKSTR
     EX DE,HL
@@ -1107,7 +1107,7 @@
     LD A,[ValueType]
     PUSH AF
     CP $03                          ; a string's temporary is freed
-    CALL Z,FREFAC
+    CALL Z,FreeAccumulatorString
     POP AF                          ; A = the type
     EX DE,HL                        ; DE = the descriptor
     LD HL,AccumulatorLow
@@ -1150,9 +1150,9 @@
 .proc DefUsrStatement
     CALL FindUserRoutine            ; DE = the entry
     PUSH DE
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte TOKEN_EQUAL               ; the = token
-    CALL FRMQNT                     ; DE = the address
+    CALL EvaluateAddress            ; DE = the address
     EX [SP],HL
     LD [HL],E
     INC HL
@@ -1190,11 +1190,11 @@
 ;; In:    HL = the text at a parameter
 ;; Also: SCNLIS (GWBAS)
 .proc CreateParameters
-    CALL PTRGET
+    CALL FindVariable
     LD A,[HL]
     CP ')'
     JP Z,DataStatement
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     JP CreateParameters
 .endproc
@@ -1204,7 +1204,7 @@
 ;; Each argument is evaluated in the caller's context and converted to its parameter's type, then the parameters are
 ;; put in a new block (<NewParameters>), with the name of each. Once all are bound, the current block
 ;; (<ActiveParameters>) is pushed with its <PreviousParameters> link and <NewParameters> becomes <ActiveParameters>,
-;; so <PTRGET> finds the parameters first.
+;; so <FindVariable> finds the parameters first.
 ;;
 ;; In:    HL = the text at the FN token
 ;; Out:   HL = the text after the call, AccumulatorLow = the value, of the function's type
@@ -1232,7 +1232,7 @@
     LD [Work3],HL                   ; the parameter list
     EX DE,HL
     LD HL,[Work2]                   ; the arguments must follow
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte '('
     XOR A                           ; zero marks the last value to bind
     PUSH AF
@@ -1247,7 +1247,7 @@
 .proc BindNextArgument
     LD A,$80                        ; no arrays
     LD [SubscriptMode],A
-    CALL PTRGET                     ; DE = the parameter
+    CALL FindVariable               ; DE = the parameter
     EX DE,HL
     EX [SP],HL                      ; stack it, HL = the argument
     LD A,[ValueType]                ; the parameter's type
@@ -1260,7 +1260,7 @@
     POP AF
     CALL ConvertToType              ; to the parameter's type
     LD C,$04
-    CALL GETSTK                     ; room for 8 bytes
+    CALL CheckStackRoom             ; room for 8 bytes
     LD HL,$FFF8                     ; -8: the value goes on the stack
     ADD HL,SP
     LD SP,HL
@@ -1271,11 +1271,11 @@
     LD A,[HL]
     CP ')'                          ; the last argument
     JP Z,StoreParameters
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     PUSH HL
     LD HL,[Work3]
-    CALL SYNCHR                     ; then another parameter too
+    CALL CheckCharacter             ; then another parameter too
     .byte ','
     JP BindNextArgument
 .endproc
@@ -1352,7 +1352,7 @@
     CALL GetNextCharacter           ; past the )
     PUSH HL
     LD HL,[Work3]
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ')'
     .byte $3E                       ; LD A,$D5: skip the PUSH DE
 .endproc
@@ -1373,7 +1373,7 @@
     PUSH AF
     RRCA
     LD C,A
-    CALL GETSTK                     ; room on the stack
+    CALL CheckStackRoom             ; room on the stack
     POP AF
     LD C,A
     CPL                             ; HL = SP less the size
@@ -1412,10 +1412,10 @@
     JP NZ,RestoreParameters         ; a number
     LD DE,NewDescriptor             ; a string in a temporary is safe
     LD HL,[AccumulatorLow]
-    CALL DCOMPR
+    CALL CompareHlDe
     JP C,RestoreParameters
-    CALL STRCPY                     ; else copy it
-    CALL PUTTMP
+    CALL CopyString                 ; else copy it
+    CALL MakeTemporary::FromDe
 .endproc
 
 ;; Restores the caller's parameter block from the stack, then converts the result to the function's type.
@@ -1512,13 +1512,13 @@
 ;; Errors: SN without FN
 ;; Also: GETFNM (GWBAS)
 .proc ReadFunctionName
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte TOKEN_FN                  ; the FN token
     LD A,$80                        ; no arrays
     LD [SubscriptMode],A
     OR [HL]                         ; C = the first letter, bit 7 set
     LD C,A
-    JP PTRGT2
+    JP FindVariable::HaveFirstCharacter
 .endproc
 
 ;; Runs `MID$` on the left of an assignment, the one function allowed there.
@@ -1533,7 +1533,7 @@
     LD A,[HL]
     INC HL
     CP FUNCTION_MID                 ; MID$
-    JP Z,LHSMID
+    JP Z,AssignMid
     JP SyntaxError
 .endproc
 
@@ -1579,7 +1579,7 @@
     DEC HL
     CALL GetNextCharacter
     JP Z,WaitForPort
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     CALL EvaluateByte               ; E = the XOR mask
 .endproc
@@ -1616,11 +1616,11 @@
 ;; In:    HL = the text after WIDTH, A = its first character
 ;; Out:   HL = the end of the statement
 ;; Errors: FC for a width past 255
-;; Entry: ConsoleWidth = sets the console's width
+;; Entry: SetTerminalWidth = sets the console's width
 ;; Also: WIDTHS (GWBAS)
 .proc WidthStatement
     CP TOKEN_LPRINT                 ; LPRINT
-    JP NZ,ConsoleWidth
+    JP NZ,SetTerminalWidth
     CALL GetNextCharacter
     CALL EvaluateByte
     LD [PrinterWidth],A             ; the printer's width
@@ -1628,7 +1628,7 @@
     CALL FindLastZone
     LD [PrinterZone],A              ; its last zone
     RET
-    ConsoleWidth:
+    SetTerminalWidth:
     CALL EvaluateByte
     LD [TerminalWidth],A            ; the console's width
     LD E,A
@@ -1700,7 +1700,7 @@
     CALL EvaluateByte               ; the port
     LD [WaitForPort::Port],A
     LD [OutStatement::Port],A
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     JP EvaluateByte
 .endproc

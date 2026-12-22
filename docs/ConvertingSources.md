@@ -376,8 +376,10 @@ Run these by script after every change, rather than by eye:
   `BasicOldNamesFromTheListingResolve` in [C64RomSourceTests](../tests/Retrocore.Tests/C64RomSourceTests.cs), per
   build).
 - **Old names left behind**: code in a converted file uses the current names (`ConvertedSourcesUseCurrentNames`, for
-  the Apple II's sources, Business BASIC and MBASIC), and nothing else still uses an old one: other sources, `Software/`, C#, docs and the
-  rename table.
+  the Apple II's sources, Business BASIC and MBASIC), and nothing else still uses an old one: other sources,
+  `Software/`, C#, docs and the rename table.
+- **Local names that hide a global**: a local label with the name of a global the routine uses assembles without a
+  warning, to the label's address. The byte comparison shows it; give no local a global's name.
 
 ## For agents
 

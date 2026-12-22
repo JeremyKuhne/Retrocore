@@ -351,8 +351,7 @@ refuses the Teledisk image itself ([Comparing with MAME](#comparing-with-mame)).
 `COPY BIGBEN:0 TO SAVED:0`, asking for the source and destination disks in turn as TRSDOS 2.0 does; MAME 0.289's does
 the same with the same keys. A Teledisk image is only read, so saving the disk back to it answers `readOnly`; saved as
 IMD, it boots and lists the file (`Trs80Model2RomTests.TrsdosIISavesAFile`). It puts its stack in bank 15, the last 32K
-bank, so with 64K it stops after `Loading`, here and in MAME: here it runs into `$0038` (see the
-[backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+bank, so with 64K it stops after `Loading`, here and in MAME ([below](#trsdos-ii-and-bank-15)).
 
 Each of the Model III's and 4's DOSes writes a file, `SAVED/CMD`, and the image the disk is saved to boots and lists
 it (`Trs80Model3RomTests.DosSavesAFile`). TRSDOS 1.3, 6.0 and 6.2 and LS-DOS 6.3 dump memory to it, and SMAL-LDOS,
@@ -380,6 +379,24 @@ flag is not set.
 | Model II | TRSDOS 2.0's calculator disk, not a DOS | `M2TDOSCALC.imd` | `tdos12.zip`: `tdos20/tdoscalc.imd` | `87baf052…` |
 | Model 16 | TRSDOS-II 4.2 | `M16TRSDOS42.td0` (Teledisk) | `tdos12.zip`: `tdos42/tr16sys.td0` | `d46c1c43…` |
 | Model II | LS-DOS 6.3.1 | `M2LSDOS631.dmk` | `lsdos631.zip`: `l2-631a.dmk` | `1870918f…` |
+
+### TRSDOS-II and bank 15
+
+After `Loading`, TRSDOS-II 4.2's routine at `$1549` selects bank 15 for the upper 32K (port `$FF`), writes `$03` to
+port `$DF` and `$80` to port `$DE`, and sets the stack to `$C000`. With 64K nothing answers in bank 15: a push is lost
+and a pop reads back `$FF`s, so the first `RET` from that stack, at `$1885` after the `CALL` at `$1952`, goes to
+`$FFFF`, where this machine reads `$FF` (`RST 38`) and runs into `$0038`. MAME reads the empty bank as `$00`, so its
+`RET` would go to `$0000`; where it then stops is untraced.
+
+Before that, at `$1E29`, the loader tests bank 15. When it does not answer as RAM, the loader steps `$DF` through 7, 11
+and on, at most 8 times, with `$DE` at `$84` for each test and `$86` after it, keeps the value before the first that
+fails (or the last tried), and copies it to `$1566`, the operand of the routine's `LD A,$03`. With 512K bank 15 answers
+and the probe is skipped.
+
+Ports `$DE` and `$DF` are the Model 16's 68000 board's latches, and there is no board here. MAME's `trs80m16` labels
+`$DF`'s bits A15-A22 and `$DE`'s bit 7 A14 but never maps the window they choose, and its `$DE` also drives the 68000's
+HALT and RESET (bits 2 and 3, which `$80` releases), with the 68000 itself disabled. How a Model 16 lays out bank 15 and
+the board's RAM is unchecked, as is what a real Model II's bus returns for memory that nothing answers.
 
 ## Typed and pasted text
 
@@ -603,3 +620,5 @@ What the comparison has to allow for:
 - **The RS-232 ports**, the Model 4's sound beyond the speaker bit, its hi-res graphics board and hard disks, and the
   Model II's hard disks and serial devices.
 - **The Model 16's 68000.**
+- **Comparing TRSDOS 1.3's banner with MAME**, whose Model III has two drives where this one has four
+  ([Comparing with MAME](#comparing-with-mame)).

@@ -134,23 +134,28 @@ internal sealed partial class DiskIIDrive
     /// </summary>
     /// <param name="clocks">The clocks of 7.16 MHz to turn for.</param>
     /// <param name="transition">Whether the write line changes at their end.</param>
-    internal void Write(int clocks, bool transition)
+    /// <param name="isInhibited">Whether the write protection line is up, which leaves the disk as it is.</param>
+    internal void Write(int clocks, bool transition, bool isInhibited)
     {
         _iwmClocks += clocks;
         while (_iwmClocks >= IwmClocksPerCell * 3 / 2)
         {
-            Record(flux: false);
+            Record(flux: false, isInhibited);
             _iwmClocks -= IwmClocksPerCell;
         }
 
         if (!transition) { return; }
-        Record(flux: true);
+        Record(flux: true, isInhibited);
         _iwmClocks = 0;
     }
 
-    private void Record(bool flux)
+    private void Record(bool flux, bool isInhibited)
     {
-        if (Media is { IsWriteProtected: false } media) { media.WriteBit(QuarterTrack, BitPosition, flux); }
+        if (!isInhibited && Media is { IsWriteProtected: false } media)
+        {
+            media.WriteBit(QuarterTrack, BitPosition, flux);
+        }
+
         BitPosition = (BitPosition + 1) % BitCount;
     }
 

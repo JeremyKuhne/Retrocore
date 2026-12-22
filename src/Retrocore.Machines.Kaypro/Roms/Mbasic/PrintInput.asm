@@ -9,7 +9,7 @@
 ;; is not cited.
 ;;
 ;; - <PrintStatement> picks the output with <FILGET> for `PRINT` #, and <PrintStatement::PrintNextItem> and
-;;   <PrintStatement::PrintItem> take the items in turn: USING goes to `PRINT` USING (<PRINUS>), TAB( and SPC( to
+;;   <PrintStatement::PrintItem> take the items in turn: USING goes to `PRINT` USING (<PrintUsing>), TAB( and SPC( to
 ;;   <TabOrSpaces>, a comma to <NextPrintZone>'s next 14-column zone, and an expression is evaluated by
 ;;   <EvaluateExpression> and printed by <PrintString>, after a new line if it would not fit. <FinishPrint> puts the
 ;;   output back to the console.
@@ -18,8 +18,8 @@
 ;;   (<NextVariable>) that assigns nothing, so that a reply of the wrong type or length asks again ("?Redo from
 ;;   start") instead of assigning half the variables. The second pass is `READ`'s.
 ;; - <ReadStatement> and the second pass of INPUT share <RequireComma::AssignNext>: each variable gets the next value,
-;;   a string through <STRLT2> or a number through <FIN>, assigned by LET's code. <NextData> finds `READ`'s next DATA
-;;   statement.
+;;   a string through <ScanString::UntilBOrD> or a number through <FIN>, assigned by LET's code. <NextData> finds
+;;   `READ`'s next DATA statement.
 ;;
 ;; Runs at $1694-$19F6. <FinishPrint>, <PrintPrompt> and the DATA scan are also entered from the disk statements.
 
@@ -52,12 +52,12 @@
     PrintNextItem:
     DEC HL                          ; fetch the character again
     CALL GetNextCharacter
-    CALL Z,CRDO                     ; PRINT alone prints an empty line
+    CALL Z,PrintNewLine             ; PRINT alone prints an empty line
     ;; Also: PRINTC (GWBAS)
     PrintItem:
     JP Z,FinishPrint                ; the statement ended
     CP TOKEN_USING                  ; the USING token
-    JP Z,PRINUS
+    JP Z,PrintUsing
     CP TOKEN_TAB                    ; the TAB( token
     JP Z,TabOrSpaces
     CP TOKEN_SPC                    ; the SPC( token
@@ -73,7 +73,7 @@
     CALL TestValueType
     JP Z,PrintString                ; a string is printed as it is
     CALL FOUT                       ; a number becomes its text,
-    CALL STRLIT                     ; a temporary string
+    CALL ScanString                 ; a temporary string
     LD [HL],' '                     ; with a space after it:
     LD HL,[AccumulatorLow]          ; HL = its descriptor
     INC [HL]                        ; one character longer
@@ -88,7 +88,7 @@
 ;; In:    AccumulatorLow = the string's descriptor, the text pointer on the stack
 ;; Also: STRDON (GWBAS)
 .proc PrintString
-    CALL ISFLIO                     ; a file has no line length to check
+    CALL IsOutputToFile             ; a file has no line length to check
     JP NZ,StartLineIfNeeded::PrintTheString
     LD HL,[AccumulatorLow]          ; HL = the descriptor, its length first
     LD A,[PrinterOutput]
@@ -138,10 +138,10 @@
 ;; Entry: PrintTheString = prints the string without a new line
 ;; Also: LINCHK (GWBAS)
 .proc StartLineIfNeeded
-    CALL NC,CRDO
+    CALL NC,PrintNewLine
     ;; Also: LINCH2 (GWBAS)
     PrintTheString:
-    CALL STRPRT                     ; print the string
+    CALL PrintStringValue           ; print the string
     POP HL                          ; HL = the text pointer
     JP PrintStatement::PrintNextItem
 .endproc
@@ -160,7 +160,7 @@
     LD BC,$0028                     ; the column's offset in a file's block
     LD HL,[ActiveFile]
     ADD HL,BC                       ; HL = the file's column
-    CALL ISFLIO
+    CALL IsOutputToFile
     LD A,[HL]
     JP NZ,ZoneOrNewline::SpacesToZone ; a file: from its own column
     LD A,[PrinterOutput]
@@ -198,7 +198,7 @@
 ;; Entry: SpacesToZone = prints the spaces from the column in A
 ;; Also: CHKCOM (GWBAS)
 .proc ZoneOrNewline
-    CALL NC,CRDO
+    CALL NC,PrintNewLine
     JP NC,PrintSpaces::NextPrintCharacter ; a new line is already a zone's start
     ;; Also: MORCOM (GWBAS)
     SpacesToZone:
@@ -233,7 +233,7 @@
     LD DE,$0000                     ; a negative value is 0
     NonnegativeTab:
     PUSH HL
-    CALL ISFLIO                     ; a file: no width
+    CALL IsOutputToFile             ; a file: no width
     JP NZ,ModuloWidth
     LD A,[PrinterOutput]
     OR A
@@ -249,7 +249,7 @@
     EX DE,HL                        ; into DE
     ModuloWidth:
     POP HL
-    CALL SYNCHR                     ; the closing parenthesis
+    CALL CheckCharacter             ; the closing parenthesis
     .byte ')'
     DEC HL                          ; fetch the next character again later
     POP AF
@@ -259,7 +259,7 @@
     LD BC,$0028                     ; TAB( counts from the column:
     LD HL,[ActiveFile]
     ADD HL,BC
-    CALL ISFLIO
+    CALL IsOutputToFile
     LD A,[HL]                       ; a file's,
     JP NZ,SpacesUntilColumn
     LD A,[PrinterOutput]
@@ -291,7 +291,7 @@
     JP C,PrintSpaces
     INC A                           ; already there
     JP Z,PrintSpaces::NextPrintCharacter
-    CALL CRDO                       ; to the left: a new line,
+    CALL PrintNewLine               ; to the left: a new line,
     LD A,E                          ; then E spaces
     DEC A
     JP M,PrintSpaces::NextPrintCharacter
@@ -310,7 +310,7 @@
     LD A,' '
     ;; Also: REPOUT (GWBAS)
     PrintOneSpace:
-    CALL OUTDO
+    CALL PrintCharacter
     DEC B
     JP NZ,PrintOneSpace
     ;; Also: NOTABR (GWBAS)
@@ -344,24 +344,24 @@
 ;; Out:   HL = the end of the statement
 ;; Errors: SN if INPUT does not follow, TM if the variable is not a string
 .proc LineInputStatement
-    CALL SYNCHR                     ; INPUT must follow LINE
+    CALL CheckCharacter             ; INPUT must follow LINE
     .byte TOKEN_INPUT               ; the INPUT token
     CP '#'                          ; LINE INPUT # reads a file
     JP Z,DLINE
-    CALL SCNSEM                     ; a semicolon: no new line after the reply
+    CALL CheckSemicolon             ; a semicolon: no new line after the reply
     CALL PrintPrompt                ; print a quoted prompt
-    CALL PTRGET                     ; DE = the variable
+    CALL FindVariable               ; DE = the variable
     CALL CHKSTR                     ; which must be a string
     PUSH DE
     PUSH HL
-    CALL SINLIN                     ; read the line
+    CALL ReadLine::KeepFlag         ; read the line
     POP DE                          ; DE = the text pointer
     POP BC                          ; BC = the variable
-    JP C,STPEND                     ; Ctrl+C stops the program
+    JP C,StopWithBreak              ; Ctrl+C stops the program
     PUSH BC
     PUSH DE
     LD B,$00                        ; the line ends only at its zero
-    CALL STRLT3                     ; make it a temporary string
+    CALL ScanString::UntilB         ; make it a temporary string
     POP HL
     LD A,$03                        ; a string
     JP AssignValue                  ; assign it
@@ -417,7 +417,7 @@
     AskAgain:
     POP BC                          ; drop the variable list pointer
     LD HL,LineInputStatement::RedoMessage ; "?Redo from start"
-    CALL STROUT
+    CALL PrintText
     LD HL,[StatementText]           ; back to the start of the INPUT statement
     RET
 .endproc
@@ -446,7 +446,7 @@
 .proc InputStatement
     CP '#'                          ; INPUT # reads a file
     JP Z,InputFromFile
-    CALL SCNSEM                     ; a semicolon: no new line after the reply
+    CALL CheckSemicolon             ; a semicolon: no new line after the reply
     LD BC,ReadAndCheck              ; read the reply after the prompt
     PUSH BC
 .endproc
@@ -466,7 +466,7 @@
     LD A,$FF                        ; print "? " after it
     LD [WorkA+1],A
     RET NZ                          ; no prompt
-    CALL STRLTI                     ; make it a string
+    CALL ScanString::AfterCharacter ; make it a string
     LD A,[HL]
     CP ','                          ; a comma: no "? "
     JP NZ,RequireSemicolon
@@ -484,12 +484,12 @@
 ;; Entry: PrintThePrompt = prints the prompt and leaves HL where it was
 ;; Also: NTICMA (GWBAS)
 .proc RequireSemicolon
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ';'
     ;; Also: INPCMA (GWBAS)
     PrintThePrompt:
     PUSH HL
-    CALL STRPRT                     ; print the prompt
+    CALL PrintStringValue           ; print the prompt
     POP HL
     RET
 .endproc
@@ -498,9 +498,9 @@
 ;;
 ;; Continues with the second pass at <StartAssigning>, or asks again at <DropPointersAndRedo> or <BadValue::AskAgain>.
 ;;
-;; This is the first pass: it walks the variable list with <PTRGTN>, skipping subscripts without evaluating them, and
-;; scans a value for each with <ReadValue::ScanValue>, which assigns nothing (<InputPass> zero). The reply must have a
-;; value of the right type for each variable and nothing after the last.
+;; This is the first pass: it walks the variable list with <FindExistingVariable>, skipping subscripts without
+;; evaluating them, and scans a value for each with <ReadValue::ScanValue>, which assigns nothing (<InputPass> zero).
+;; The reply must have a value of the right type for each variable and nothing after the last.
 ;;
 ;; In:    HL = the variable list
 ;; Errors: SN for a badly formed variable list
@@ -511,9 +511,9 @@
     OR A
     JP Z,ReadWithoutQuestion
     LD A,'?'
-    CALL OUTDO
+    CALL PrintCharacter
     LD A,' '
-    CALL OUTDO
+    CALL PrintCharacter
 .endproc
 
 ;; Reads INPUT's reply and checks it, without the "? ".
@@ -523,9 +523,9 @@
 ;; The variable list pointer is on the stack.
 ;; Also: SUPPRS (GWBAS)
 .proc ReadWithoutQuestion
-    CALL SINLIN                     ; read the reply into the buffer
+    CALL ReadLine::KeepFlag         ; read the reply into the buffer
     POP BC
-    JP C,STPEND                     ; Ctrl+C stops the program
+    JP C,StopWithBreak              ; Ctrl+C stops the program
     PUSH BC
     XOR A                           ; INPUT, so ReadValue::ScanValue stops strings at commas only
     LD [ReadingData],A
@@ -550,7 +550,7 @@
     LD A,$80                        ; no subscripts: stop at the "("
     LD [SubscriptMode],A
     CALL GetNextCharacter
-    CALL PTRGTN                     ; scan the name, DE = the variable
+    CALL FindExistingVariable       ; scan the name, DE = the variable
     LD A,[HL]
     DEC HL                          ; fetch the terminator again
     CP '['                          ; a bracket opens a subscript too
@@ -634,7 +634,7 @@
     JP NZ,DropPointersAndRedo
     PUSH HL
     CALL TestValueType              ; free a string scanned
-    CALL Z,FREFAC
+    CALL Z,FreeAccumulatorString
     POP HL
     DEC HL                          ; skip spaces after the value
     CALL GetNextCharacter
@@ -687,11 +687,11 @@
 ;; Entry: AssignNext = assigns the variable at HL
 ;; Also: LOPDT2 (GWBAS)
 .proc RequireComma
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     ;; Also: LOPDAT (GWBAS)
     AssignNext:
-    CALL PTRGET                     ; DE = the variable to fill
+    CALL FindVariable               ; DE = the variable to fill
     EX [SP],HL                      ; stack the list, HL = the data
     PUSH DE
     LD A,[HL]
@@ -719,7 +719,7 @@
     ScanValue:
     XOR A                           ; zero: scan only
     LD [InputPass],A
-    CALL ISFLIO                     ; a file has its own rules
+    CALL IsOutputToFile             ; a file has its own rules
     JP NZ,FILIND
     CALL TestValueType              ; the variable's type
     PUSH AF
@@ -754,7 +754,7 @@
 ;; In:    HL = the text before the string, B, D = the terminators
 ;; Also: NOWGET (GWBAS)
 .proc MakeString
-    CALL STRLT2                     ; make the string
+    CALL ScanString::UntilBOrD      ; make the string
 .endproc
 
 ;; Assigns the value in the FAC to the variable on the stack, through LET's code, then goes on at <AfterValue>.
@@ -819,7 +819,7 @@
     LD A,[ReadingData]
     OR A
     EX DE,HL                        ; HL = the data, DE = the text
-    JP NZ,RESFIN                    ; READ: keep the data pointer
+    JP NZ,StartDataAtLine::SetPointer ; READ: keep the data pointer
     PUSH DE                         ; INPUT: HL = the text pointer
     POP HL
     JP FinishPrint

@@ -47,10 +47,12 @@ internal static class Apple2gsRoms
     ///  ROMs.
     /// </summary>
     /// <param name="version">The ROM.</param>
+    /// <param name="expansion">The RAM of a memory expansion card, in bytes.</param>
     /// <returns>The machine at power-up.</returns>
-    public static Apple2gsMachine LoadMachineOrSkip(Apple2gsRomVersion version) => new(
+    public static Apple2gsMachine LoadMachineOrSkip(Apple2gsRomVersion version, int expansion = 0) => new(
         version,
         LoadOrSkip(version),
+        expansion: expansion,
         adbFirmware: LoadAdbFirmwareOrSkip(version));
 
     /// <summary>

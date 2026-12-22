@@ -30,6 +30,11 @@ public class SonyDriveTests
     private const int Tachometer = 0xB;
     private const int ClearSwitched = 0xC;
     private const int NotReady = 0xE;
+    private const int SuperDrive = 0x5;
+    private const int MfmMode = 0xD;
+    private const int NotHighDensity = 0xF;
+    private const int SetMfm = 0x9;
+    private const int SetGcr = 0xD;
 
     private static SonyDrive Drive() => new(ClockRate.FromHertz(ClocksPerMillisecond * 1000));
 
@@ -297,5 +302,87 @@ public class SonyDriveTests
         Write(drive, track, Count, Cell);
         single.IsDirty.Should().BeFalse();
         Bits(drive, side: 1, count: 1000).Should().AllBeEquivalentTo(expectation: (byte)0);
+    }
+
+    /// <summary>
+    ///  Only a SuperDrive takes MFM disks and its mode's commands, and says what it is and what its disk is.
+    /// </summary>
+    [TestMethod]
+    public void ASuperDriveSaysWhatItIs()
+    {
+        Disk35Disk highDensity = Disk35Disk.Blank(Disk35Format.Mfm1440);
+        SonyDrive plain = Drive();
+        Sense(plain, SuperDrive).Should().BeFalse();
+        Command(plain, SetMfm);
+        plain.IsMfm.Should().BeFalse();
+        Action insert = () => plain.Insert(highDensity);
+        insert.Should().Throw<ArgumentException>();
+
+        SonyDrive drive = new(ClockRate.FromHertz(ClocksPerMillisecond * 1000), isSuperDrive: true);
+        Sense(drive, SuperDrive).Should().BeTrue();
+        Sense(drive, NotHighDensity).Should().BeTrue();
+        drive.Insert(highDensity);
+        Sense(drive, NotHighDensity).Should().BeFalse();
+        Sense(drive, MfmMode).Should().BeFalse();
+        Command(drive, SetMfm);
+        Sense(drive, MfmMode).Should().BeTrue();
+        Command(drive, SetGcr);
+        Sense(drive, MfmMode).Should().BeFalse();
+        drive.Insert(Disk35Disk.Blank(Disk35Format.Mfm720));
+        Sense(drive, NotHighDensity).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  In MFM the tachometer's line has one pulse in a revolution: 200 milliseconds of a high-density disk, and 100 of
+    ///  another.
+    /// </summary>
+    /// <param name="format">The kind of disk.</param>
+    /// <param name="milliseconds">A revolution.</param>
+    [TestMethod]
+    [DataRow(Disk35Format.Mfm1440, 200)]
+    [DataRow(Disk35Format.Mfm720, 100)]
+    public void AnIndexPulseComesOnceARevolution(Disk35Format format, int milliseconds)
+    {
+        SonyDrive drive = new(ClockRate.FromHertz(ClocksPerMillisecond * 1000), isSuperDrive: true);
+        drive.Insert(Disk35Disk.Blank(format));
+        Command(drive, SetMfm);
+        Command(drive, 0x2);
+        List<int> starts = [];
+        bool was = Sense(drive, Tachometer);
+        for (int time = 0; time < 5 * milliseconds * 10; time++)
+        {
+            Turn(drive, ClocksPerMillisecond / 10);
+            bool now = Sense(drive, Tachometer);
+            if (now && !was) { starts.Add(time); }
+            was = now;
+        }
+
+        starts.Should().HaveCountGreaterThanOrEqualTo(4);
+        starts.Zip(starts.Skip(1), (first, second) => second - first).Should().OnlyContain(time => Math.Abs(time - (milliseconds * 10)) <= 1);
+    }
+
+    /// <summary>
+    ///  A disk of either kind gives transitions in both modes, so a controller that tries the wrong one hears something.
+    /// </summary>
+    /// <param name="format">The kind of disk.</param>
+    /// <param name="isMfm">Whether to read it in MFM mode.</param>
+    [TestMethod]
+    [DataRow(Disk35Format.Gcr800, true)]
+    [DataRow(Disk35Format.Mfm720, false)]
+    public void ADiskReadInTheOtherModeStillGivesTransitions(Disk35Format format, bool isMfm)
+    {
+        SonyDrive drive = new(ClockRate.FromHertz(ClocksPerMillisecond * 1000), isSuperDrive: true);
+        drive.Insert(Disk35Disk.Blank(format));
+        Command(drive, isMfm ? SetMfm : SetGcr);
+        Command(drive, 0x2);
+        drive.SetLines(phases: 4, select: false, enabled: true);
+        int pulses = 0;
+        for (int clocks = 0; clocks < 10 * ClocksPerMillisecond;)
+        {
+            clocks += drive.Read(ClocksPerMillisecond, out bool pulse);
+            if (pulse) { pulses++; }
+        }
+
+        pulses.Should().BeGreaterThan(500);
     }
 }

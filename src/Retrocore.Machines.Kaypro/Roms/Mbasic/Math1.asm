@@ -56,10 +56,10 @@ INPRG:
     PUSH HL                         ; keep the text pointer
 INPRAG:
     LD HL,RANMES                    ; ask for a seed
-    CALL STROUT
-    CALL QINLIN                     ; read a line
+    CALL PrintText
+    CALL PromptAndReadLine          ; read a line
     POP DE                          ; DE = the text pointer
-    JP C,STPEND                     ; Control-C: stop
+    JP C,StopWithBreak              ; Control-C: stop
     PUSH DE
     INC HL                          ; past BUFMIN to the line typed
     LD A,[HL]                       ; FIN wants the first character in A
@@ -164,13 +164,13 @@ DECNXT:
     LD [CURLIN],HL
     EX DE,HL
     PUSH BC
-    CALL PTRGET                     ; skip the variable's name
+    CALL FindVariable               ; skip the variable's name
     POP BC
     DEC HL
     CALL CHRGTR
     LD DE,FORTRM                    ; the end of the NEXT: go on scanning
     JP Z,TRMNXT
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     DEC HL                          ; another variable: it closes another loop
     LD DE,DECNXT

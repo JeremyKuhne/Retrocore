@@ -8,14 +8,14 @@
 ;; - <FindForFrame> searches the stack for a FOR entry, for FOR, NEXT and RETURN, stepping over WHILE entries.
 ;; - The error entries load an error code into E for <ReportError>: <EndOfProgram> (No RESUME at the end of the
 ;;   program), the disk errors <DiskFullError> to <FileAlreadyExistsError>, then <SyntaxError> to <TypeMismatchError>.
-;;   <ReportError> records the line for ERL, resets the stack (<ReportError::RestoreStack>, through <STKERR>) and goes
+;;   <ReportError> records the line for ERL, resets the stack (<ReportError::RestoreStack>, through <SetStack>) and goes
 ;;   on in <ReportOrTrap>. <ReportOrTrap> records the error for ERR, RESUME and CONT, then jumps to the ON ERROR GOTO
 ;;   line, or finds the message in <ErrorMessages> and prints it through <ReportMessage>.
 ;; - <ReadyForCommand> prints Ok and falls into <CommandLoop>, the command loop. <CommandLoop> reads a line, with the
 ;;   next AUTO line number as its prompt, and crunches it (<EnterLine>). A line without a number runs at once
 ;;   (<DIRDO>, then <ExecuteStatement>); one with a number replaces the program line with that number, or is inserted
 ;;   before the next higher one (<EnterLine::ToLineNumbers> to <FinishProgramChange>), after which the variables are
-;;   cleared (<RUNC>).
+;;   cleared (<ResetProgramState>).
 ;; - <LinkFromLine> (and <LinkProgram>, from the start) rebuilds the lines' links. <ReadLineRange> reads a line range
 ;;   for LIST and DELETE, and <FindLine> finds a line by its number.
 ;; - <Tokenize> tokenizes a line into <CrunchBuffer>: reserved words through <ReservedWordIndex>, with functions as
@@ -75,7 +75,7 @@ CrunchBufferLength = $013E
     EX DE,HL                        ; DE = this loop's variable
     JP Z,DropFrame
     EX DE,HL
-    CALL DCOMPR                     ; zero when it is the variable in DE
+    CALL CompareHlDe                ; zero when it is the variable in DE
     ;; Also: POPGOF (GWBAS)
     DropFrame:
     LD BC,$0010                     ; from here to the next entry
@@ -109,7 +109,7 @@ CrunchBufferLength = $013E
     JP NZ,ReportError
     ;; Also: ENDCNJ (GWBAS)
     FinishRun:
-    JP ENDCON
+    JP FinishStop
 .endproc
 
 ;; Reports a Disk full error (61) through <ReportError>.
@@ -299,13 +299,13 @@ CrunchBufferLength = $013E
     ;; Also: ERESET (GWBAS)
     RestoreStack:
     LD HL,[StatementStack]          ; the stack as it was at the statement's start
-    JP STKERR
+    JP SetStack
 .endproc
 
 ;; Records the error for ERR, RESUME and CONT, then runs the ON ERROR GOTO handler, or prints the error's
 ;; message and returns to command level.
 ;;
-;; Remarks: Entered on the stack that <STKERR> has reset. A handler takes the error unless one is running already
+;; Remarks: Entered on the stack that <SetStack> has reset. A handler takes the error unless one is running already
 ;; (<InErrorHandler>), when the error is fatal. Otherwise the message is found in <ErrorMessages> by counting its zero
 ;; bytes: codes 1 to 30 are the general errors, codes 50 to 67 the disk errors, which follow them in the table, and
 ;; any other code is Unprintable error (21).
@@ -313,7 +313,7 @@ CrunchBufferLength = $013E
 ;; In:    E = the error code
 ;; Also: ERRMOR (GWBAS)
 .proc ReportOrTrap
-    POP BC                          ; the zero word STKERR left
+    POP BC                          ; the zero word SetStack left
     LD A,E
     LD C,E                          ; C keeps the code
     LD [LastError],A                ; the code ERR returns
@@ -347,7 +347,7 @@ CrunchBufferLength = $013E
     LD [HL],A                       ; no handler runs
     LD E,C                          ; E = the error code
     LD [OutputSuppressed],A         ; end any Control-O, so the message shows
-    CALL CRDONZ                     ; start a new line if needed
+    CALL StartNewLine               ; start a new line if needed
     LD HL,ErrorMessages
     LD A,E
     CP ERROR_TOO_MANY_FILES+1       ; past the last disk error
@@ -391,11 +391,11 @@ CrunchBufferLength = $013E
     JP ReportOrTrap::Unprintable
     ;; Also: ERRFN1 (GWBAS)
     PrintAndLine:
-    CALL STROUT                     ; print the message
+    CALL PrintText                  ; print the message
     POP HL                          ; HL = the error's line
     LD DE,$FFFE                     ; INIT's line
-    CALL DCOMPR
-    CALL Z,CRDO                     ; during INIT: end the line
+    CALL CompareHlDe
+    CALL Z,PrintNewLine             ; during INIT: end the line
     JP Z,CPMEXT                     ; and return to CP/M
     LD A,H
     AND L
@@ -412,30 +412,30 @@ CrunchBufferLength = $013E
 
 ;; Finishes any printer and file output, prints Ok and enters <CommandLoop>, editing the line of a Syntax error.
 ;;
-;; Remarks: The CALL that prints Ok is CALL $0000, a CP/M warm boot, until <INIT> stores <STROUT>'s address in
-;; <ReadyForCommand::PrintOkCall>. After a Syntax error in a program line, <ERREDT> starts EDIT on that line.
+;; Remarks: The CALL that prints Ok is CALL $0000, a CP/M warm boot, until <INIT> stores <PrintText>'s address in
+;; <ReadyForCommand::PrintOkCall>. After a Syntax error in a program line, <EditErrorLine> starts EDIT on that line.
 ;; Also: READY (GWBAS)
 .proc ReadyForCommand
-    CALL FINLPT                     ; finish any line on the printer
+    CALL FinishPrinter              ; finish any line on the printer
     XOR A
     LD [OutputSuppressed],A         ; end any Control-O
     CALL PRGFIN                     ; finish any file output
-    CALL CRDONZ                     ; start a new line if needed
+    CALL StartNewLine               ; start a new line if needed
     LD HL,ReadyMessage              ; "Ok"
-    ;; The address <ReadyForCommand> calls to print Ok: 0 until <INIT> stores <STROUT>'s in it
+    ;; The address <ReadyForCommand> calls to print Ok: 0 until <INIT> stores <PrintText>'s in it
     PrintOkCall = * + 1
     CALL $0000
     LD A,[LastError]                ; the last error's code
     SUB ERROR_SYNTAX                ; Syntax error
-    CALL Z,ERREDT                   ; edit the line it was in
+    CALL Z,EditErrorLine            ; edit the line it was in
 .endproc
 
 ;; The command loop: reads a line, runs it when it has no line number, and otherwise stores it in the program.
 ;;
 ;; Remarks: With AUTO on, the prompt is the next AUTO line number and a star if that line exists, else a space.
 ;; Control-C then ends AUTO; otherwise <AutoLine> moves on by <AutoIncrement>. A next number of 65529 or more ends
-;; AUTO, and the line, unless it is empty, is stored through <EDITRT>. Without AUTO, Control-C and empty lines are
-;; ignored, and the line number, if any, is read before <Tokenize> runs (<EnterLine>).
+;; AUTO, and the line, unless it is empty, is stored through <EnterEditedLine>. Without AUTO, Control-C and empty
+;; lines are ignored, and the line number, if any, is read before <Tokenize> runs (<EnterLine>).
 ;; Also: MAIN (GWBAS)
 .proc CommandLoop
     LD HL,$FFFF                     ; line $FFFF is direct mode
@@ -454,8 +454,8 @@ CrunchBufferLength = $013E
     LD A,' '
     ;; Also: AUTELN (GWBAS)
     PromptAuto:
-    CALL OUTDO
-    CALL INLIN                      ; read the line into InputBuffer
+    CALL PrintCharacter
+    CALL ReadLine                   ; read the line into InputBuffer
     POP DE                          ; DE = the line number
     JP NC,NextAutoLine              ; not Control-C
     XOR A                           ; Control-C ends AUTO
@@ -473,7 +473,7 @@ CrunchBufferLength = $013E
     JP C,AutoOverflow               ; past 65535
     PUSH DE
     LD DE,$FFF9                     ; a next number of 65529 or more ends AUTO
-    CALL DCOMPR
+    CALL CompareHlDe
     POP DE
     JP NC,AutoOverflow
     LD [AutoLine],HL
@@ -481,10 +481,10 @@ CrunchBufferLength = $013E
     LD A,[InputBuffer]              ; the line's first character
     OR A
     JP Z,CommandLoop                ; an empty line is not stored
-    JP EDITRT                       ; store it under the number in DE
+    JP EnterEditedLine              ; store it under the number in DE
     ;; Also: NTAUTO (GWBAS)
     ReadUnnumbered:
-    CALL INLIN                      ; read the line into InputBuffer
+    CALL ReadLine                   ; read the line into InputBuffer
     JP C,CommandLoop                ; Control-C
     CALL GetNextCharacter           ; carry when it starts with a digit
     INC A                           ; zero for an empty line, carry kept
@@ -503,9 +503,10 @@ CrunchBufferLength = $013E
 ;; Remarks: The caller has pushed AF with carry set when the line has a number. Such a line replaces the line with
 ;; that number, or is inserted before the next higher one. A number alone deletes its line, with an Undefined line
 ;; number error (<UndefinedLine>) when there is none. A protected program (<PROCHK>) can't be changed. The program's
-;; line pointers are made line numbers again first (<DEPTR>), and the variables are cleared after (<RUNC>). <RUNC>
-;; closes the files, so file 0, which LOAD reads a program from, is made to look closed while it runs, and the current
-;; file (<ActiveFile>) is kept. It does not return: it ends in <ExecuteStatement> or <CommandLoop>.
+;; line pointers are made line numbers again first (<RestoreLineNumbers>), and the variables are cleared after
+;; (<ResetProgramState>). <ResetProgramState> closes the files, so file 0, which LOAD reads a program from, is made to
+;; look closed while it runs, and the current file (<ActiveFile>) is kept. It does not return: it ends in
+;; <ExecuteStatement> or <CommandLoop>.
 ;;
 ;; In:    HL = the line, past any line number, DE = the line number
 ;; Also: EDENT (GWBAS)
@@ -536,12 +537,12 @@ CrunchBufferLength = $013E
     PUSH BC
     PUSH AF
     PUSH HL
-    CALL DEPTR                      ; make line pointers line numbers again
+    CALL RestoreLineNumbers         ; make line pointers line numbers again
     POP HL
     POP AF
     POP BC
     PUSH BC                         ; the place to insert
-    CALL C,DEL                      ; delete the old line
+    CALL C,RemoveText               ; delete the old line
     POP DE                          ; DE = the place to insert
     POP AF                          ; zero = a number alone
     PUSH DE                         ; where FinishProgramChange starts relinking
@@ -550,7 +551,7 @@ CrunchBufferLength = $013E
     LD A,[Chaining]                 ; while CHAINing, keep the strings
     OR A
     JP NZ,MakeRoom
-    LD HL,[MemoryTop]               ; drop the strings, so BLTU has the room
+    LD HL,[MemoryTop]               ; drop the strings, so MoveBlockUp has the room
     LD [StringsBottom],HL
     ;; Also: LEVFRE (GWBAS)
     MakeRoom:
@@ -560,7 +561,7 @@ CrunchBufferLength = $013E
     PUSH HL
     ADD HL,BC                       ; HL = the new end
     PUSH HL
-    CALL BLTU                       ; move the rest of the program up
+    CALL MoveBlockUp                ; move the rest of the program up
     POP HL
     LD [VariablesStart],HL
     EX DE,HL                        ; HL = the new line
@@ -594,8 +595,9 @@ CrunchBufferLength = $013E
 ;; Finishes a change to the program: relinks the lines from the one changed, clears the variables and goes back
 ;; to <CommandLoop>.
 ;;
-;; File 0, which LOAD may be reading the program from, is made to look closed while <RUNC> clears the variables, and
-;; the current file is kept, so that loading goes on. The caller pushes the first line whose link may be wrong.
+;; File 0, which LOAD may be reading the program from, is made to look closed while <ResetProgramState> clears the
+;; variables, and the current file is kept, so that loading goes on. The caller pushes the first line whose link may
+;; be wrong.
 ;; Also: FINI (GWBAS)
 .proc FinishProgramChange
     POP DE                          ; the first line whose link may be wrong
@@ -605,7 +607,7 @@ CrunchBufferLength = $013E
     LD [FileBlocks],HL              ; file 0, which LOAD reads, looks closed
     LD HL,[ActiveFile]              ; keep the current file
     LD [Work2],HL
-    CALL RUNC                       ; clear the variables
+    CALL ResetProgramState          ; clear the variables
     LD HL,[ProgramFile]             ; file 0's own block again
     LD [FileBlocks],HL
     LD HL,[Work2]
@@ -677,7 +679,7 @@ CrunchBufferLength = $013E
     CALL ReadLineOrDot              ; DE = the first line number
     PUSH DE
     JP Z,SingleLine                 ; that line alone
-    CALL SYNCHR                     ; a dash must follow
+    CALL CheckCharacter             ; a dash must follow
     .byte TOKEN_MINUS               ; the minus token
     ;; Also: ALLLST (GWBAS)
     ToLastLine:
@@ -722,7 +724,7 @@ CrunchBufferLength = $013E
     INC HL
     LD H,[HL]
     LD L,A
-    CALL DCOMPR                     ; compare it with DE
+    CALL CompareHlDe                ; compare it with DE
     LD H,B                          ; HL = this line again
     LD L,C
     LD A,[HL]                       ; its link, the next line
@@ -839,7 +841,7 @@ CrunchBufferLength = $013E
     JP Z,StoreToken::CheckLineToken
     LD DE,OperatorCharacters
     CALL ReadUppercase              ; uppercase
-    CALL ISLET2                     ; carry when not a letter
+    CALL IsLetter                   ; carry when not a letter
     JP C,TryNumber
     PUSH HL
     LD DE,MatchWord::GoSpace        ; GO TO and GO SUB may have spaces after GO
@@ -943,7 +945,7 @@ CrunchBufferLength = $013E
     CALL ReadUppercase
     CP '.'                          ; a dot continues a name
     JP Z,NotReserved
-    CALL TSTANM                     ; carry clear for a letter or digit
+    CALL IsLetterOrDigit            ; carry clear for a letter or digit
     ;; Also: ISVARS (GWBAS)
     NotReserved:
     LD A,$00
@@ -1255,7 +1257,7 @@ CrunchBufferLength = $013E
     CALL StoreCrunchByte
     INC HL
     CALL ReadUppercase
-    CALL ISLET2                     ; carry when not a letter
+    CALL IsLetter                   ; carry when not a letter
     JP NC,StoreNameByte
     CP '9'+1
     JP NC,BackToText

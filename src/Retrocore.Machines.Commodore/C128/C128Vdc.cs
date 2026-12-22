@@ -377,8 +377,11 @@ internal sealed class C128Vdc
         int characterSet = tall ? (_registers[28] & 0xC0) << 8 : (_registers[28] & 0xE0) << 8;
         int characterBytes = tall ? 32 : 16;
         int screenPixels = Columns * characterPixels;
-        for (int y = 0; y < Height; y++)
+        int lines = Height;
+        for (int y = 0; y < lines; y++)
         {
+            Span<byte> line = pixels.Slice(y * width, width);
+
             // Vertical smooth scrolling starts R24(4-0) scan lines into the first row, showing part of one more row.
             int row = (y + verticalScroll) / height;
             int scan = (y + verticalScroll) % height;
@@ -424,17 +427,16 @@ internal sealed class C128Vdc
                     invert ^= attributes && (attribute & 0x40) != 0;
                 }
 
-                for (int pixel = 0; pixel < characterPixels; pixel++)
+                // The character's pixels that are on the line: scrolling cuts the first and last characters short.
+                int left = (column * characterPixels) - horizontalScroll;
+                int end = Math.Min(characterPixels, screenPixels - left);
+                int pattern = Pattern(bits, shown, semigraphic, invert);
+                for (int pixel = Math.Max(0, -left); pixel < end; pixel++)
                 {
-                    int x = (column * characterPixels) + pixel - horizontalScroll;
-                    if (x < 0 || x >= screenPixels)
-                    {
-                        continue;
-                    }
-
-                    bool on = PixelOn(bits, pixel, shown, semigraphic, invert);
-                    byte colour = (byte)(on ? foreground : cellBackground);
-                    pixels.Slice((y * width) + (x * pixelDots), pixelDots).Fill(colour);
+                    byte colour = (byte)((pattern & (0x8000 >> pixel)) != 0 ? foreground : cellBackground);
+                    int x = (left + pixel) * pixelDots;
+                    line[x] = colour;
+                    if (pixelDots == 2) { line[x + 1] = colour; }
                 }
             }
         }
@@ -517,17 +519,16 @@ internal sealed class C128Vdc
         Fetch();
     }
 
-    // Whether a character's pixel is the foreground's: the first 8 of its shown pixels are its byte's bits, MSB
-    // first, reversed by invert; the rest are the background's, or in semigraphic mode the last shown pixel's.
-    private static bool PixelOn(int bits, int pixel, int shown, bool semigraphic, bool invert)
+    // Which of a character's pixels are the foreground's, the first in bit 15: the first 8 of its shown pixels are its
+    // byte's bits, MSB first, reversed by invert; the rest are the background's, or in semigraphic mode the last shown
+    // pixel's.
+    private static int Pattern(int bits, int shown, bool semigraphic, bool invert)
     {
         int data = Math.Min(8, shown);
-        if (pixel < data)
-        {
-            return ((bits & (0x80 >> pixel)) != 0) ^ invert;
-        }
-
-        return semigraphic && data > 0 && (((bits & (0x80 >> (data - 1))) != 0) ^ invert);
+        if (data <= 0) { return 0; }
+        int rest = 0xFFFF >> data;
+        int pattern = ((invert ? bits ^ 0xFF : bits) << 8) & ~rest;
+        return semigraphic && (pattern & (rest + 1)) != 0 ? pattern | rest : pattern;
     }
 
     // How many of a character's pixels are shown, as the class's remarks give it per version.

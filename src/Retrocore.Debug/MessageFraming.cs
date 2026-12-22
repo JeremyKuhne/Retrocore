@@ -56,19 +56,28 @@ internal sealed class MessageFraming(Stream input, Stream output, Func<Memory<by
             if (line.Length == 0)
             {
                 if (length is not { } count) { continue; }
-                byte[] json = new byte[count];
-                int copied = 0;
-                while (copied < count)
+                byte[] json = ArrayPool<byte>.Shared.Rent(count);
+                try
                 {
-                    if (!Fill(cancellation)) { return null; }
-                    int take = Math.Min(count - copied, _inputEnd - _inputStart);
-                    _inputBytes.AsSpan(_inputStart, take).CopyTo(json.AsSpan(copied));
-                    _inputStart += take;
-                    copied += take;
-                }
+                    int copied = 0;
+                    while (copied < count)
+                    {
+                        if (!Fill(cancellation)) { return null; }
+                        int take = Math.Min(count - copied, _inputEnd - _inputStart);
+                        _inputBytes.AsSpan(_inputStart, take).CopyTo(json.AsSpan(copied));
+                        _inputStart += take;
+                        copied += take;
+                    }
 
-                // A message that is JSON but not an object has nothing to answer, as one that is not JSON.
-                return JsonNode.Parse(json) as JsonObject ?? throw new JsonException("The message is not a JSON object.");
+                    // A message that is JSON but not an object has nothing to answer, as one that is not JSON. The node
+                    // keeps a copy of the bytes it is parsed from.
+                    return JsonNode.Parse(json.AsSpan(0, count)) as JsonObject
+                        ?? throw new JsonException("The message is not a JSON object.");
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(json);
+                }
             }
 
             int colon = line.IndexOf(':', StringComparison.Ordinal);

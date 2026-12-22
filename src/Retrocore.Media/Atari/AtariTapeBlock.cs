@@ -31,10 +31,24 @@ public sealed record AtariTapeBlock(int Gap, int Baud, byte[] Data, ushort[]? Du
     /// </summary>
     /// <param name="seconds">The time since the block's gap began.</param>
     /// <returns>The level; mark past the block's end.</returns>
-    public bool LevelAt(double seconds)
+    public bool LevelAt(double seconds) => LevelAt(seconds, out _);
+
+    /// <summary>
+    ///  Gets the level of the data line at a time into the block, and the time the gap, bit or tone there ends.
+    /// </summary>
+    /// <param name="seconds">The time since the block's gap began.</param>
+    /// <param name="until">
+    ///  The time since the block's gap began up to which the level holds, but for rounding; infinite past the block's
+    ///  end.
+    /// </param>
+    /// <returns>The level; mark past the block's end.</returns>
+    public bool LevelAt(double seconds, out double until)
     {
-        double time = seconds - (Gap / 1000.0);
+        double gap = Gap / 1000.0;
+        double time = seconds - gap;
+        until = gap;
         if (time < 0) { return true; }
+        until = double.PositiveInfinity;
         if (Durations is not null)
         {
             // The run each time falls in, found among the runs' ends; even runs are space, odd mark.
@@ -48,12 +62,15 @@ public sealed record AtariTapeBlock(int Gap, int Baud, byte[] Data, ushort[]? Du
                 if (tenths < ends[middle]) { high = middle; } else { low = middle + 1; }
             }
 
-            return low >= ends.Length || (low & 1) != 0;
+            if (low >= ends.Length) { return true; }
+            until = gap + (ends[low] / 10_000.0);
+            return (low & 1) != 0;
         }
 
         long bit = (long)(time * Baud);
         long index = bit / 10;
         if (index >= Data.Length) { return true; }
+        until = gap + ((bit + 1.0) / Baud);
         return (bit % 10) switch
         {
             0 => false,
@@ -63,7 +80,7 @@ public sealed record AtariTapeBlock(int Gap, int Baud, byte[] Data, ushort[]? Du
     }
 
     // Where each raw-tone run ends, in tenths of a millisecond from the block's data, worked out once per array:
-    // the recorder asks every machine cycle.
+    // the recorder asks around every change of level.
     private long[] Ends()
     {
         if (_ends is { } cached && ReferenceEquals(cached.Source, Durations)) { return cached.Ends; }

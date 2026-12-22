@@ -1507,6 +1507,53 @@ profile gives it back again. The Mockingboard's ranges do not overlap, a loss of
 Stepping and batching end alike on the IIe with the new build. The Lisa was not measured: its ROM dumps are not on
 this machine.
 
+## Renderers, the 410 and the VIC's sound (2026-12-21)
+
+What was left of a review of the whole code base, on base `e1dc97cd`. `RenderAndDeviceBenchmarks` draws one frame for
+the host, and `Vic6560SoundBenchmarks` runs the VIC's sound. BenchmarkDotNet in process, 5 warm-up and 10 measured
+iterations of 200 ms, Release .NET 11 JIT, affinity `80` (`0x50`), three interleaved rounds, base then change; the
+medians of the rounds' means. The renderers' costs are per frame, not per emulated cycle.
+
+| Change | Benchmark | Before | After | Gain | Decision |
+| --- | --- | ---: | ---: | ---: | --- |
+| Apple II lines: a column's 14 dots worked out as one pattern and written as whole pixels, in place of dividing each pixel's place by 7 and 14 | `Apple2Text` | 326 µs | 153 µs | 53% | Kept. `RenderExactnessTests` matches the old renderers' hashes here and below. |
+| | `Apple2Hires` | 623 µs | 295 µs | 53% | Kept. |
+| | `Apple2RgbHires` | 750 µs | 221 µs | 71% | Kept. |
+| | `Apple2DoubleHires` | 955 µs | 92.8 µs | 90% | Kept. |
+| | `Apple2GreenHires` | 436 µs | 159 µs | 63% | Kept. |
+| PET, VIC, VIC-II and serial terminal: each pixel written as one value, not four bytes | `Pet` | 67.1 µs | 24.6 µs | 63% | Kept. |
+| | `Vic` | 31.9 µs | 11.4 µs | 64% | Kept. |
+| | `Vic2` | 48.3 µs | 17.8 µs | 63% | Kept. |
+| | `Terminal` | 85.8 µs | 69.8 µs | 19% | Kept. |
+| VDC: a character's pixels as one 16-bit pattern, clipped once | `Vdc` | 604 µs | 470 µs | 22% | Kept. Clipping alone went from 579-586 µs to 512-581, which was not enough. |
+| 410: a playing tape's level looked up again only near its next change | `AtariTapePlaying` | 6.50 ns/cycle | 2.23 ns/cycle | 66% | Kept. `AtariTapeTests.EveryCyclePlaysTheTapesLevel` compares every cycle with the old formula. |
+| VIC sound: one count for the four prescalers, and the mix worked out again only on a change | `Heard` | 8.83 ns/cycle | 7.35 ns/cycle | 17% | Kept. `Muted` is level: 3.80 and 3.90, overlapping. |
+| The language server's analyses: each source path made full once | `AnalysisLintBenchmarks.AnalysesUnchanged`, AppleSoft | 5.60 ms | 5.00 ms | 11% | Kept. Two rounds; the MOS root gave 12% and 7%, Business BASIC's second round was too noisy, and `EditPath` is level. |
+
+Tried and dropped, for no gain:
+
+- `Sn76489`'s channels as inline arrays: 3.09 ns a clock before and after in a ColecoVision with a Super Game Module.
+- `ColecoAudio` keeping its last mix: 3.14 ns before, 3.24 after, slower.
+- `Queue.Count` in place of `TryDequeue` in the Model I, Model 100 and Kaypro keyboards, an early return in an idle
+  `SerialSender`, and a table for the CoCo's DAC. In `MachineLoopBenchmarks` the best of three rounds were level:
+  trs80-model1 6.82 ns before and 6.80 after, and in that order trs80-model100 12.67 and 12.44, coco2 27.55 and 27.56. The Kaypro was not measured.
+- A compare in place of `VicII`'s remainder for the cycle its next graphics load falls in: c64 55.5 ns before, 57.3 after.
+
+Native AOT, both trees published with the bundled profile, `--benchmark`, affinity `0x50`, medians of the host at max
+speed in MHz:
+
+| Machine | Base | Change | Rate change |
+| --- | ---: | ---: | ---: |
+| VIC-20 | 36.0 | 41.2 | +14% |
+| Atari 800, BASIC | 14.9 | 15.8 | +6% |
+| Commodore 64 | 14.9 | 16.6 | no gain claimed: two of the base runs and one of the others were disturbed, and the best runs were 16.6 and 16.8 |
+| Apple IIe | 60.9 (60.2-61.3) | 60.0 (58.1-60.5) | -1.5%, overlap |
+
+The IIe ran eight alternating pairs at `--benchmark 4`, each kept only if the machine was idle before and after it.
+The others ran five pairs at `--benchmark 2` while the machine was at times in use, so take them as rough. The bundled
+profile was not retrained: its entries for the line renderer's removed methods no longer match, but the renderer runs
+once a frame and the IIe's loss is under the 3% that counts here. Retrain with the next change to the IIe's paths.
+
 ## Atari GTIA playfield without objects (2026-12-19)
 
 In the ordinary video modes, a colour clock with no lit player or missile bits selects one playfield colour or the

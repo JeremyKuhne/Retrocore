@@ -539,7 +539,8 @@ ZeroValue:
 
     ;; Computes the start of array values from the descriptor and dimension count.
     ;;
-    ;; Where `countEntry` is 1 (AppleSoft), `FromCount` takes the count in A instead; `STORE` and `RECALL` call it.
+    ;; Where `countEntry` is 1 (AppleSoft), `FromCount` takes the count in A instead; `STORE` and `RECALL` call it,
+    ;; but on the Apple IIgs, which has neither.
     ;; In: SourceStart = array descriptor, Counter = number of dimensions, decimal = clear
     ;; Out: ArrayPointer = first value address, A = its low byte, Y = its high byte
     ;; Also: FMAPTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)

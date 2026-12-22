@@ -6,10 +6,10 @@
 ; of double low resolution. ReadLowResCoordinates is also used by SCRN in AppleSoft.Expressions.asm. This module
 ; follows AppleSoft.Initialization.asm.
 
-;; Low-resolution rows; a coordinate must be below it.
+;; Low-resolution rows; a row must be below it.
 LOW_RES_ROWS = 48
 
-;; Low-resolution columns; a column must be below it.
+;; Low-resolution columns; a column must be below it, but in the Apple IIgs's double low resolution.
 LOW_RES_COLUMNS = 40
 .if APPLE2GS
 

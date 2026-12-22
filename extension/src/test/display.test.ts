@@ -1248,18 +1248,19 @@ test("the Adam's keys that type nothing are 128 plus their place in its matrix, 
     }
 });
 
-test("the TI-99/4A types Enter and its characters, and its key bar power cycles it", () => {
+test("the TI-99/4A types its characters and FCTN keys, and its key bar has the rest and power cycles it", () => {
     const { posted, screen, byId, window } = loadPanel();
     window.dispatch("message", { data: {
         machine: "ti99-4a", rows: [""], cycles: 1, running: true,
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
     } });
     posted.splice(0);
-    for (const key of ["Enter", "a", "A"]) {
+    for (const key of ["Enter", "a", "A", "Escape", "Delete", "Insert", "Tab", "Backspace", "ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home"]) {
         screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: key === "A" });
     }
-    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code), [13, 97, 65]);
-    assert.match((byId.get("hint") as Element).textContent, /FCTN editing keys not yet/);
+    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code),
+        [13, 97, 65, 130, 131, 132, 129, 136, 136, 137, 138, 139, 142]);
+    assert.match((byId.get("hint") as Element).textContent, /Esc: CLEAR/);
     byId.get("ti99-reset")?.dispatch("click", { shiftKey: false });
     assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
 });

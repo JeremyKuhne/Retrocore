@@ -48,6 +48,37 @@ public class Ti99RomTests
     }
 
     /// <summary>
+    ///  TI BASIC takes its editing keys: the arrows, DEL, INS and ERASE change a line, CLEAR stops a program, the up
+    ///  arrow brings a line back to edit, and QUIT goes to the title screen.
+    /// </summary>
+    [TestMethod]
+    public void EditingKeysReachTiBasic()
+    {
+        const string Left = "\u0088", Right = "\u0089", Up = "\u008B", Delete = "\u0083", Insert = "\u0084";
+        const string Erase = "\u0087", Clear = "\u0082", Quit = "\u0085";
+        Ti99Machine machine = Start();
+        string Lefts(int count) => string.Concat(Enumerable.Repeat(Left, count));
+        Type(machine, $"LOST{Erase}10 PRIMTT \"GOD\"{Left}{Left}{Insert}O{Lefts(8)}N{Delete}\r");
+        Type(machine, "20 GOTO 20\rLIST\r");
+        machine.Run(Second);
+        Screen(machine).Should().Contain("  10 PRINT \"GOOD\"").And.Contain("  20 GOTO 20").And.NotContain("LOST");
+
+        Type(machine, "RUN\r");
+        machine.Run(Second);
+        Type(machine, Clear);
+        machine.Run(Second);
+        Screen(machine).Should().Contain("GOOD").And.Contain("BREAKPOINT AT 20");
+
+        Type(machine, $"10{Up}{Right}{Right}{Right}{Right}{Right}{Right}{Right}F\rLIST 10\r");
+        machine.Run(Second);
+        Screen(machine).Should().Contain("10 PRINT \"FOOD\"");
+
+        Type(machine, Quit);
+        machine.Run(4 * Second);
+        Screen(machine, offset: 0).Should().Contain("READY-PRESS ANY KEY TO BEGIN");
+    }
+
+    /// <summary>
     ///  TI BASIC saves a program on a disk through the controller card's DSR, reads it back and reads the catalog, and
     ///  lists the program to the RS232 card.
     /// </summary>

@@ -337,10 +337,30 @@ internal static class KeyMap
             [Key.Delete] = 127
         },
 
-        // The TI-99/4A types Enter; its other keys are characters (Ti99Typing).
+        // The TI-99/4A's FCTN keys have codes from $81 (Ti99Typing): Tab AID, the Editor's tab, Esc CLEAR, Home BEGIN;
+        // and F1 to F9 are FCTN with 1 to 9.
         ["ti99-4a"] = new()
         {
-            [Key.Enter] = 13
+            [Key.F1] = 0x83,
+            [Key.F2] = 0x84,
+            [Key.F3] = 0x87,
+            [Key.F4] = 0x82,
+            [Key.F5] = 0x8E,
+            [Key.F6] = 0x8C,
+            [Key.F7] = 0x81,
+            [Key.F8] = 0x86,
+            [Key.F9] = 0x8F,
+            [Key.Enter] = 13,
+            [Key.Tab] = 0x81,
+            [Key.Escape] = 0x82,
+            [Key.Delete] = 0x83,
+            [Key.Insert] = 0x84,
+            [Key.Back] = 0x88,
+            [Key.Left] = 0x88,
+            [Key.Right] = 0x89,
+            [Key.Down] = 0x8A,
+            [Key.Up] = 0x8B,
+            [Key.Home] = 0x8E
         },
     };
 

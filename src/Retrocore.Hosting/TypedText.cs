@@ -9,8 +9,8 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each line ending (CR, LF or CRLF) is RETURN and a tab is TAB. Other control characters are left out, so a
-///   paste cannot press CONTROL-C or ESC. Printable ASCII is typed as it is, and each machine's keyboard makes of it
+///   Each line ending (CR, LF or CRLF) is RETURN and a tab is TAB, on a machine that has one. Other control
+///   characters are left out, so a paste cannot press CONTROL-C or ESC. Printable ASCII is typed as it is, and each machine's keyboard makes of it
 ///   what it can: the II Plus types capitals, and the Model I drops what it has no key for. The quotes, dashes,
 ///   ellipsis and non-breaking space that editors and web pages substitute become their ASCII forms; other
 ///   characters are left out.
@@ -29,8 +29,9 @@ internal static class TypedText
     /// <param name="pound">
     ///  The code that types £ on a keyboard with a £ key, such as the BBC Micro's &amp;60; null for none.
     /// </param>
+    /// <param name="tabs">Whether the machine's code 9 is a TAB; without one, tabs are left out.</param>
     /// <returns>The codes, in order.</returns>
-    public static List<int> Codes(string text, out int skipped, int? pound = null)
+    public static List<int> Codes(string text, out int skipped, int? pound = null, bool tabs = true)
     {
         List<int> codes = [with(text.Length)];
         skipped = 0;
@@ -46,7 +47,7 @@ internal static class TypedText
                 case '\n':
                     codes.Add(Return);
                     break;
-                case '\t':
+                case '\t' when tabs:
                     codes.Add(Tab);
                     break;
                 case >= ' ' and < '\u007F':

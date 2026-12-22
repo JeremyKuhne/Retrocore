@@ -170,6 +170,13 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button id="coleco-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="ti99-4a">
+<button data-code="130" title="CLEAR, FCTN 4 (Esc)">Clear</button>
+<button data-code="135" title="ERASE, FCTN 3">Erase</button>
+<button data-code="129" title="AID, FCTN 7 (Tab)">Aid</button>
+<button data-code="134" title="REDO, FCTN 8">Redo</button>
+<button data-code="142" title="BEGIN, FCTN 5 (Home)">Begin</button>
+<button data-code="140" title="PROC'D, FCTN 6">Proc'd</button>
+<button data-code="143" title="BACK, FCTN 9">Back</button>
 <button id="ti99-reset" title="Power cycle (Ctrl+F12 or Ctrl+Break)">Power Cycle</button>
 </span>
 <span class="keys" data-machine="adam">
@@ -713,9 +720,10 @@ const keys={
     // LOCK; its smart keys, WILD CARD, UNDO and HOME are the buttons, as F1-F11 stay with VS Code.
     'adam':{Enter:13,Backspace:8,Tab:9,Escape:27,ArrowUp:192,ArrowRight:193,ArrowDown:194,ArrowLeft:195,Insert:189,Home:190,
         PageUp:191,Delete:197,End:198,PageDown:199,CapsLock:216},
-    // The TI-99/4A types Enter; its other keys are characters. FCTN's editing keys and the symbols the guide's scan
-    // doesn't show are not typed yet.
-    'ti99-4a':{Enter:13},
+    // The TI-99/4A's FCTN keys are 128 plus the BASIC keyboard's codes: Tab AID, the Editor's tab, Esc CLEAR, Delete
+    // DEL, Insert INS, Backspace the left arrow and Home BEGIN.
+    'ti99-4a':{Enter:13,Tab:129,Escape:130,Delete:131,Insert:132,Backspace:136,ArrowLeft:136,ArrowRight:137,ArrowDown:138,
+        ArrowUp:139,Home:142},
     // The Apple-1's back arrow is the underscore, which the Monitor takes as a backspace.
     'apple1':{Enter:13,Backspace:95,ArrowLeft:95,Escape:27},
     'coco':{Enter:13,Backspace:8,ArrowLeft:8,ArrowRight:9,ArrowUp:11,ArrowDown:10,Home:31,Escape:1},
@@ -762,7 +770,7 @@ const hints={
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Numpad: joystick · Ctrl+F12: Power cycle',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
-    'ti99-4a':'Letters, digits and symbols type; FCTN editing keys not yet · Ctrl+F12: Power cycle',
+    'ti99-4a':'Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Ctrl+F12: Power cycle',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard

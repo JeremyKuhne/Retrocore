@@ -1,9 +1,9 @@
 # Backlog: the Dragon and other Color Computer compatibles
 
-Status: **phases 1 and 2 built, 2026-12-22.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
+Status: **phases 1 to 3 built, 2026-12-22.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
 2026-12-22 to build it; the decisions below go ahead as written unless he changes them. The board is
-[`CocoBoard`](../../src/Retrocore.Machines.Coco/CocoBoard.cs), and the [Dragon 32](../Dragon.md) launches, loads tapes
-and cartridges, and prints. Phase 3, the Dragon 64, is next.
+[`CocoBoard`](../../src/Retrocore.Machines.Coco/CocoBoard.cs), and the [Dragon 32, 64 and 200 and the Tano](../Dragon.md)
+launch, load tapes and cartridges, and print. Phase 4, DragonDOS, is next.
 
 Motorola published a reference design for the MC6809E, MC6883 SAM, MC6847 VDG and two MC6821 PIAs. Tandy's Color
 Computer follows it, and so do the Welsh Dragon 32 and 64 and a group of Brazilian and Mexican machines. Retrocore's
@@ -144,8 +144,8 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | --- | --- | --- |
 | 0. Documents | Answer the [questions](#questions-for-phase-0). The documents and ROM sets in hand are already in the plans repository. | Each question has a cited answer, or is Jeremy's to decide |
 | 1. The board | Built: `CocoBoard`, with the clock, field, keyboard rows, printer or serial port and RAM strap, and the Dragon 32's. | Done: the CoCo tests pass, one of them with the Dragon ROM added to its list of memory areas, and the CoCo 2 and 3 run at their speed before it (29.4 against 29.2 ns a cycle, and 41.1 against 40.8, the best of 80 runs of 2 million cycles each, within the runs' noise) |
-| 2. Dragon 32 | Built: the `dragon` launch, whose default model it is until phase 3; ROM loading; tapes, with cut leaders made whole, and cartridges (`.dgn`); the debugger, extension and Desktop entries | Done: its ROM boots and types the same screens as MAME; TOSEC's Chuckie Egg and Donkey King load from tape and start, and two cartridges start; `LLIST` prints |
-| 3. Dragon 64, Tano, 200 | The ACIA, the second ROM and 64K mode; the Tano's NTSC board | `EXEC 48000` reaches 64K mode and survives a reset; serial `LLIST` and `DLOAD` work |
+| 2. Dragon 32 | Built: the `dragon` launch, ROM loading; tapes, with cut leaders made whole, and cartridges (`.dgn`); the debugger, extension and Desktop entries | Done: its ROM boots and types the same screens as MAME; TOSEC's Chuckie Egg and Donkey King load from tape and start, and two cartridges start; `LLIST` prints |
+| 3. Dragon 64, Tano, 200 | Built: the ACIA, the second ROM and 64K mode; the Tano's NTSC board; `dragon64` the default model | Done: `EXEC 48000` reaches 64K mode and survives a reset, with MAME's screens; serial `LLIST` works. `DLOAD` can't, by [a fault in the ROM](../Dragon.md#what-differs), and does with it mended |
 | 4. DragonDOS | The cartridge and its WD2797, with the side select and `L` flag; `.vdk` as a codec that keeps its header; SuperDOS E6 on the same cartridge, then E7T on a board with Tandy's decode | `DIR`, `SAVE`, `LOAD` and `DSKINIT` match MAME's disk images byte for byte; changed disks save |
 | 5. BASIC | `DragonBasicDialect`, tokenizing as the ROM does; the BASIC thread, breakpoints and variables | Typed lines are stored as the library tokenizes them, and a program steps |
 | 6. Brazilian and Mexican machines | CP 400, MX-1600, Color 64 and CD-6809 as `coco` models, with Prológica's and Codimex's disk ROMs, then the Micro-SEP 1600's 32 KB ROM and the Model 3 as a CoCo 3 | Each boots, loads a CoCo tape and disk, and matches MAME's screens |

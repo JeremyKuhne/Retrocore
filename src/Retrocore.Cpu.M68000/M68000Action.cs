@@ -302,6 +302,11 @@ internal enum M68000Action : byte
     Refetch,
 
     /// <summary>
+    ///  Lets go of the RESET line, which RESET holds low.
+    /// </summary>
+    ResetDevices,
+
+    /// <summary>
     ///  Stops fetching until an interrupt, as STOP does.
     /// </summary>
     Stop,

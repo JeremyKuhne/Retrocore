@@ -226,7 +226,10 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   that are not saved are in the new image too.
 - **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved** in the places lists such
   images. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
-  about what is not saved. When something else changed the file meanwhile, saving asks before it replaces that.
+  about what is not saved, and if Retrocore stops without that, as when the PC loses power, the window offers those
+  changes the next time it opens. Those brought back together are one change to undo, but for an image whose file was
+  changed since, or cannot be read, which has nothing to undo them to. When something else changed the file meanwhile,
+  saving asks before it replaces that.
 - **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
 - **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
   the menu, or Ctrl+R, reads it again.

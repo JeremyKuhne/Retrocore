@@ -47,7 +47,7 @@ Sol-20's on 2026-12-22 at 0.264).
 | Machine | New chips and parts | Reuses | Primary documents | Oracle |
 | --- | --- | --- | --- | --- |
 | Model 100 relatives | Tandy 200: HD61830 LCD, banked ROM and RAM; PC-8201A: its own ports, banks and N82-BASIC; PC-8300: a later PC-8201A, its differences to settle from its documents | Nearly all of `Retrocore.Machines.Trs80Model100` | Listed in [Trs80Model100.md](Trs80Model100.md) | MAME `kyocera/kyocera.cpp` (BSD-3-Clause; `kc85`, `m10`, `pc8201`, `pc8201a`, `npc8300`, `tandy200`) |
-| TK-80 | The multiplexed seven-segment display and hex keypad; the TK-80BS's video and BASIC | The 8255 from the Radio-86RK | NEC's TK-80 manual (with the monitor's listing) | MAME `nec/tk80bs.cpp` for the TK-80BS (BSD-3-Clause); the TK-80's own driver not yet found |
+| TK-80 ([its plan](Tk80.md)) | NEC's variant of the CPU, HOLD, the multiplexed seven-segment display and hex keypad; the TK-80BS's video and keyboard | The 8255 from the Radio-86RK; for the TK-80BS, the 8251 from the IMSAI if that is built first | NEC's TK-80 manual (with the monitor's listing); for the TK-80BS, only a catalog and magazine articles | MAME `trainer/tk80.cpp`, and `nec/tk80bs.cpp` for the TK-80BS, whose ROMs there are not NEC's (both BSD-3-Clause, checked 2026-12-22) |
 | Radio-86RK | 8275 CRTC, 8257 DMA, 8255 | Cassette encoders | *Radio* magazine 1986 series (schematics and the monitor's listing) | MAME `ussr/radio86.cpp` (BSD-3-Clause) |
 | Vector-06C | Its palette and bitplane video, the 8253 | The 8255 from the Radio-86RK; `WesternDigitalFloppyDiskController` for its WD1793 floppy; `Ay38910` for the optional AY | Its service documentation and published schematics | MAME `ussr/vector06.cpp` (BSD-3-Clause) |
 | IMSAI 8080 | The IMSAI front panel's switches and lights (on a front panel model shared with the Altair), the SIO-2 board and its 8251, the FIF disk controller | The Altair's S-100 parts, terminal, and front panel model once extended | Listed in [Imsai8080.md](Imsai8080.md) | z80pack `imsaisim` (MIT), SIMH `altairz80` (X11-style licence, owner decides before its code is read); MAME has only a skeleton |
@@ -66,9 +66,10 @@ Built in the ranking's order, except that the Kyotronic 85 and M10 come first be
    their own.
 3. **The Radio-86RK family.** Brings the 8255, 8257 and 8275, which the factory versions and Specialist reuse.
 4. **The Vector-06C.** Brings the 8253; reuses the 8255 from step 3 and the WD floppy controller.
-5. **The NEC TK-80**, then the TK-80BS. Reuses the 8255.
+5. **The NEC TK-80**, then the TK-80BS, planned in [Tk80.md](Tk80.md). Reuses the 8255. The TK-80BS and the IMSAI share
+   the 8251: the first one built brings it.
 6. **The IMSAI 8080**, planned in [Imsai8080.md](Imsai8080.md). The Altair's S-100 parts and terminal carry over; its
-   floppy controller, which has an 8080 of its own, is most of the work. Brings the 8251.
+   floppy controller, which has an 8080 of its own, is most of the work.
 7. **The Sol-20**, with the Sol-10, a Sol-20 without its slots. Planned in [Sol20.md](Sol20.md).
 8. **The PMD 85.** Reuses the 8251, 8255 and 8253 from steps 6, 3 and 4.
 9. **The Heathkit H8.**
@@ -105,5 +106,4 @@ The 8080 and 8085 also ran hardware that is not a personal computer. It is recor
 
 - Unit counts were not found for the Model 100's relatives, the Radio-86RK family as a whole, the Vector-06C or anything
   below rank 6; the ranking there is an estimate and may change as each machine's documents are gathered.
-- The licences of MAME's H8 driver and the TK-80's own driver once found are not settled yet; each is checked before its
-  code is read.
+- The licence of MAME's H8 driver is not settled yet; it is checked before its code is read.

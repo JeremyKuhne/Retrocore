@@ -24,7 +24,7 @@ public class DragonMachineTests
 
     private static CocoMachine Booted()
     {
-        CocoMachine machine = new(new() { Model = CocoModel.Dragon32 }, CocoTestRoms.Dragon32());
+        CocoMachine machine = new(new() { Model = CocoModel.Dragon32 }, CocoTestRoms.Dragon());
         machine.Run(2 * (ulong)machine.Configuration.Board.ClockHertz);
         return machine;
     }

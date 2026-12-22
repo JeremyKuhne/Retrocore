@@ -31,5 +31,21 @@ public enum CocoModel : byte
     ///  The Dragon 32 of 1982: a CoCo 1's chips at PAL rates, 32 or 64 KB of RAM, a keyboard wired in another order,
     ///  a parallel printer port, and Microsoft's 6809 BASIC as Dragon Data's 16 KB ROM.
     /// </summary>
-    Dragon32
+    Dragon32,
+
+    /// <summary>
+    ///  The Dragon 64 of 1983: a Dragon 32 with 64 KB of RAM, a 6551 serial port, and a second 16 KB ROM with the BASIC
+    ///  that runs from RAM in its 64K mode.
+    /// </summary>
+    Dragon64,
+
+    /// <summary>
+    ///  Tano's Dragon 64 of 1983, made for the United States: a Dragon 64 at NTSC rates.
+    /// </summary>
+    Tano64,
+
+    /// <summary>
+    ///  Eurohard's Dragon 200 of 1985: a Dragon 64 in another case, with the Tano's ROMs.
+    /// </summary>
+    Dragon200
 }

@@ -153,6 +153,27 @@ public class CocoOracleTests
     }
 
     /// <summary>
+    ///  The Dragon 64 and the machines built as it is run a program and start their 64K mode as MAME's do.
+    /// </summary>
+    /// <param name="driver">MAME's driver.</param>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow("dragon64", CocoModel.Dragon64)]
+    [DataRow("tanodr64", CocoModel.Tano64)]
+    [DataRow("dragon200", CocoModel.Dragon200)]
+    [TestCategory("Conformance")]
+    public void Dragon64KModeMatchesMame(string driver, CocoModel model)
+    {
+        (double At, string Text)[] script =
+        [
+            (3, "10 for i=1 to 3:print i*i;sqr(i):next\rexec\r"),
+            (9, "cls:run\r?mem;varptr(i)\r")
+        ];
+
+        Compare(driver, bios: null, model, 0, 0, script, finish: 14, landmark: " 9  1.73205081");
+    }
+
+    /// <summary>
     ///  Disk Extended Color BASIC 1.1 saves a program to a formatted disk byte for byte as MAME's FDC does.
     /// </summary>
     [TestMethod]
@@ -217,8 +238,8 @@ public class CocoOracleTests
         string landmark,
         Func<string, string>? oracleScreen = null)
     {
-        string mame = model == CocoModel.Dragon32
-            ? Mame(out string zips, "dragon-roms", "dragon32.zip")
+        string mame = new CocoConfiguration { Model = model }.Board.IsDragon
+            ? Mame(out string zips, "dragon-roms", $"{driver}.zip")
             : Mame(out zips);
 
         int kilobytes = model switch

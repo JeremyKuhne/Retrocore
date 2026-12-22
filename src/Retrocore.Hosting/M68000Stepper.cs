@@ -13,9 +13,9 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A step is one of the 68000's bus cycles or internal slots. The instruction's first word is read from memory at the
-///   boundary before it, in the 68000's mode then, before the instruction can change memory. The 68000 runs the word
-///   it prefetched, which differs only where code rewrote that word after the prefetch.
+///   A step is one of the 68000's bus cycles, internal slots or waits for the bus. The instruction's first word is read
+///   from memory at the boundary before it, in the 68000's mode then, before the instruction can change memory. The
+///   68000 runs the word it prefetched, which differs only where code rewrote that word after the prefetch.
 ///  </para>
 /// </remarks>
 /// <typeparam name="TCore">The machine's core, which holds it.</typeparam>

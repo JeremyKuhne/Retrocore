@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text;
+
 namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Writes the files Retrocore keeps for the user, such as <c>locations.json</c> and machine files, and the disk images
 ///  the command line changes, as the machines' images are written: to a file of its own beside the file, then moved
-///  over it, so a write that fails leaves the file as it was.
+///  over it, so a write that fails, or a PC that loses power, leaves the file as it was.
 /// </summary>
 internal static class AtomicFile
 {
@@ -18,7 +20,7 @@ internal static class AtomicFile
     /// <param name="text">What it holds, written as UTF-8 without a byte order mark.</param>
     /// <exception cref="IOException">The file cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
-    internal static void WriteAllText(string path, string text) => Write(path, temporary => File.WriteAllText(temporary, text));
+    internal static void WriteAllText(string path, string text) => WriteAllBytes(path, Encoding.UTF8.GetBytes(text));
 
     /// <summary>
     ///  Writes bytes to a file atomically, making its folder when it has none.
@@ -27,9 +29,7 @@ internal static class AtomicFile
     /// <param name="bytes">What it holds.</param>
     /// <exception cref="IOException">The file cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
-    internal static void WriteAllBytes(string path, byte[] bytes) => Write(path, temporary => File.WriteAllBytes(temporary, bytes));
-
-    private static void Write(string path, Action<string> write)
+    internal static void WriteAllBytes(string path, byte[] bytes)
     {
         if (Path.GetDirectoryName(Path.GetFullPath(path)) is { Length: > 0 } directory)
         {
@@ -39,7 +39,12 @@ internal static class AtomicFile
         string temporary = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.saving";
         try
         {
-            write(temporary);
+            using (FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
+
             File.Move(temporary, path, overwrite: true);
         }
         finally

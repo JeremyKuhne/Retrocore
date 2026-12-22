@@ -13,9 +13,9 @@ namespace Retrocore.Cpu.M68000;
 /// <remarks>
 ///  <para>
 ///   Each <see cref="Step"/> performs one bus cycle (four clocks, plus the wait the bus asks for) or one internal
-///   slot, in the order and at the clocks the 68000 does. Each instruction runs as a micro-program built when it
-///   starts: transfers between registers and latches take no time; reads, writes, prefetches and idle slots each
-///   take one step.
+///   slot, or waits for a bus another master holds, in the order and at the clocks the 68000 does. Each instruction
+///   runs as a micro-program built when it starts: transfers between registers and latches take no time; reads,
+///   writes, prefetches and idle slots each take one step.
 ///  </para>
 ///  <para>
 ///   The prefetch is modelled as the 68000 has it: <c>IR</c> holds the next instruction's first word and
@@ -27,8 +27,9 @@ namespace Retrocore.Cpu.M68000;
 ///   exception (or the line A or line F one). It takes the instructions' own exceptions (<c>TRAP</c>,
 ///   <c>TRAPV</c>, <c>CHK</c>, divide by zero, privilege violations), address errors, bus errors (a cycle the bus
 ///   ends with <see cref="BusEnding.BusError"/>), trace, interrupts (<see cref="InterruptLevel"/>) and reset
-///   (<see cref="Reset"/>), and halts when an address or bus error strikes while another is being processed. The
-///   bus sees no reset signal from <c>RESET</c>, which only takes its time.
+///   (<see cref="Reset"/>), and halts when an address or bus error strikes while another is being processed.
+///   <c>RESET</c> calls <see cref="DevicesReset"/>, and another bus master holds the bus through
+///   <see cref="BusHeldUntil"/>.
 ///  </para>
 /// </remarks>
 public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint, ushort, M68000BusAccess>
@@ -94,6 +95,27 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     ///  Gets the elapsed clock count.
     /// </summary>
     public ulong Clocks => _clocks;
+
+    /// <summary>
+    ///  Gets or sets the clock, on <see cref="Clocks"/>' count, that another bus master keeps the bus until: a step
+    ///  that comes to a bus cycle before then ends at that clock, and the next step performs the cycle. Internal slots
+    ///  run on meanwhile.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   This is what bus arbitration comes to for a processor that runs a cycle at a time (M68000 User's Manual, 5.2):
+    ///   it gives up the bus once its current cycle ends, so a machine sets this between two steps. <c>TAS</c> is one
+    ///   cycle from its read to its write, so the write doesn't wait. A step from a boundary that only waits has still
+    ///   started the next instruction, or the exception it found due.
+    ///  </para>
+    /// </remarks>
+    public ulong BusHeldUntil { get; set; }
+
+    /// <summary>
+    ///  Gets or sets what the <c>RESET</c> instruction's signal does: called as the RESET line, which the instruction
+    ///  holds low for 124 clocks to reset the devices outside the 68000, is let go.
+    /// </summary>
+    public Action? DevicesReset { get; set; }
 
     /// <summary>
     ///  Gets whether no instruction, exception or prefetch refill is in progress (a refill new registers still need
@@ -190,7 +212,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             _stopped = false;
             _resetPending = false;
             _tracePending = false;
-            _nonMaskablePending = false;
+            DropNonMaskable();
             _exceptionInProgress = false;
         }
     }
@@ -216,7 +238,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         _stopped = stopped;
         _resetPending = false;
         _tracePending = false;
-        _nonMaskablePending = false;
+        DropNonMaskable();
         _exceptionInProgress = false;
     }
 
@@ -239,7 +261,8 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
     }
 
     /// <summary>
-    ///  Performs one bus cycle or internal slot; once halted or stopped, idles four clocks.
+    ///  Performs one bus cycle or internal slot, or waits for the bus until <see cref="BusHeldUntil"/>; once halted
+    ///  or stopped, idles four clocks.
     /// </summary>
     /// <exception cref="InvalidOperationException"><see cref="Registers"/> has not been set.</exception>
     public void Step()
@@ -249,8 +272,12 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             ThrowRegistersNotSet();
         }
 
-        if (_halted || (_stopped && !InterruptDue()))
+        // A stopped 68000 has no last bus cycle to look at the interrupt lines in, so it looks as it idles.
+        if (_stopped) { _sampleClock = _clocks; }
+        if (_halted || (_stopped && _index == _count && !InterruptDue()))
         {
+            // Nothing else takes the level's changes while halted.
+            if (_halted) { SampleEveryChange(); }
             _clocks += 4;
             return;
         }
@@ -262,7 +289,14 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
                 Start();
             }
 
-            M68000Micro micro = _program[_index++];
+            M68000Micro micro = _program[_index];
+            if (_clocks < BusHeldUntil && NeedsBus(micro))
+            {
+                _clocks = BusHeldUntil;
+                return;
+            }
+
+            _index++;
             switch (micro.Kind)
             {
                 case M68000MicroKind.Action:
@@ -285,6 +319,20 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
                     return;
             }
         }
+    }
+
+    // Whether a step of the micro-program waits while another master has the bus. A read-modify-write cycle keeps AS
+    // asserted from its read to its write, so nothing takes the bus between the two.
+    private static bool NeedsBus(M68000Micro micro) =>
+        micro.Kind is not (M68000MicroKind.Action or M68000MicroKind.Idle)
+            && (micro.Kind != M68000MicroKind.Write || (micro.Access & M68000Access.Locked) == 0);
+
+    // Counts a bus cycle's clocks. The interrupt lines are sampled at the end of S4, after any wait states (figure
+    // 5-11). That is a clock and a half before the end, so in whole clocks a level from two before it is seen.
+    private void EndCycle(BusResponse response)
+    {
+        _clocks += 4u + response.WaitClocks;
+        _sampleClock = _clocks - 2;
     }
 
     private void SetRegisters(in M68000Registers value)
@@ -380,7 +428,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             : M68000BusAccess.CreateWordUnchecked(FunctionCode(program));
 
         BusResponse response = _bus.Read(address & 0xFF_FFFE, cycle, out ushort value);
-        _clocks += 4u + response.WaitClocks;
+        EndCycle(response);
         if (response.Ending == BusEnding.BusError)
         {
             GroupZero(BusErrorVector, address, read: true, program);
@@ -420,7 +468,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
         }
 
         BusResponse response = _bus.Write(address & 0xFF_FFFE, cycle, word);
-        _clocks += 4u + response.WaitClocks;
+        EndCycle(response);
         if (response.Ending == BusEnding.BusError)
         {
             GroupZero(BusErrorVector, address, read: false, program: false);
@@ -446,7 +494,7 @@ public sealed partial class M68000Processor<TBus> where TBus : ISignaledBus<uint
             M68000BusAccess.CreateWordUnchecked(FunctionCode(program: true)),
             out ushort value);
 
-        _clocks += 4u + response.WaitClocks;
+        EndCycle(response);
         if (response.Ending == BusEnding.BusError)
         {
             // As for an address error, the queue is left as it was.

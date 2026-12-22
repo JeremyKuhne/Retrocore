@@ -362,7 +362,7 @@ public sealed class ProDosVolume : IDirectoryVolume
         string clean = PathOf(path);
         (ProDosEntry entry, string part) = Locate(clean);
         RequireUnlocked(entry, part, 0x40);
-        if (Entries(Directory(ParentOf(clean).Parent).Key).Any(
+        if (Entries(Directory(ParentOf(clean).Parent).Key, strict: false).Any(
             other => MediaFileRules.Same(other.Name, name) && (other.Block, other.Offset) != (entry.Block, entry.Offset)))
         {
             throw new IOException($"The directory already has '{name.ToUpperInvariant()}'.");

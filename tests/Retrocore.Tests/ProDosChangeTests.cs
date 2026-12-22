@@ -140,6 +140,14 @@ public sealed class ProDosChangeTests
         Entry(volume.SetLocked("OLD", locked: true), RootBlock, 2)[0x1E].Should().Be(0x21);
         volume.SetLocked("OLD", locked: false).Should().Equal(image);
 
+        // A second file of a name, or a storage type ProDOS does not have, stops only what needs to know the free blocks.
+        byte[] twice = MediaExplorerFixtures.ProDos(280);
+        Entry(twice, RootBlock, 2).CopyTo(Entry(twice, RootBlock, 3));
+        Entry(twice, RootBlock, 4)[0] = 0x71;
+        ProDosVolume odd = ProDosVolume.Read(twice);
+        odd.Invoking(there => there.Delete("OLD")).Should().Throw<InvalidDataException>();
+        ProDosVolume.Read(odd.Rename("OLD#2", "N")).List().Take(3).Select(file => file.Name).Should().Equal("DIR", "OLD", "N");
+
         // A file that only lacks the write bit lists as locked, so it stays as it is.
         entry = Entry(image, RootBlock, 2);
         entry[0x1E] = 0xC1;

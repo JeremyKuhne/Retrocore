@@ -366,8 +366,8 @@ public class DosVolumeTests
         // One bit of a sector's data is wrong, so its checksum is, and what it held is not known.
         byte[] flipped = [.. locked];
         flipped[22] = 0;
-        int data = Enumerable.Range(1536, woz.Length - 1536).First(at => woz[at] != unsigned[at]);
-        flipped[data] ^= 0x04;
+        byte[] other = Open(woz, "WOZ").Write("MAZE", new byte[300], overwrite: true);
+        flipped[Enumerable.Range(1536, woz.Length - 1536).Last(at => woz[at] != other[at])] ^= 0x04;
         MediaRecognizer.Read(flipped)[0].Notes.Should().ContainSingle();
         Open(flipped, "WOZ").Invoking(disk => disk.Write("NEW", [1])).Should().Throw<InvalidDataException>().WithMessage("Not all of the WOZ*");
 

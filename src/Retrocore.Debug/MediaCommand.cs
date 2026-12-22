@@ -213,13 +213,23 @@ internal static class MediaCommand
         Change(image, number, error, volume =>
         {
             // Into a directory that was named, under the file's own name. A file replaced keeps its name, whatever the case given.
-            MediaFile? there = Seek(volume, name);
-            bool root = name.Equals($"/{volume.Name}", StringComparison.OrdinalIgnoreCase);
-            if (given && volume is IDirectoryVolume && (root || there is { IsDirectory: true } || name.EndsWith('/')))
+            if (given && volume is IDirectoryVolume)
             {
-                name = $"{there?.Path ?? name.TrimEnd('/')}/{own}";
-                there = Seek(volume, name);
+                if (name.TrimEnd('/').Equals($"/{volume.Name}", StringComparison.OrdinalIgnoreCase))
+                {
+                    name = own;
+                }
+                else if (Seek(volume, name.TrimEnd('/')) is { IsDirectory: true } directory)
+                {
+                    name = $"{directory.Path}/{own}";
+                }
+                else if (name.EndsWith('/'))
+                {
+                    name += own;
+                }
             }
+
+            MediaFile? there = Seek(volume, name);
 
             byte[] changed = volume.Write(name, contents, options, overwrite);
             name = there?.Path ?? name;

@@ -54,7 +54,11 @@ FCBMOD = $80                        ;; the FCB or its directory entry changed an
 ; File access attribute bits, in a directory entry and an FCB's FCBATTR byte.
 READEN = $1                         ;; the file may be read
 WRITEN = $2                         ;; the file may be written
+.if VERSION >= 110
 NLINEN = $10                        ;; newline mode is on: reads stop at the newline character
+.else
+NLINEN = $20                        ;; newline mode is on; the same bit as <BKBITVAL>
+.endif
 BKBITVAL = $20                      ;; the file changed since its last backup
 RENAMEN = $40                       ;; the file may be renamed
 DSTROYEN = $80                      ;; the file may be destroyed

@@ -26,7 +26,7 @@ public sealed class SosDriverModulesTests
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
     /// <param name="version">The release to build, or 0 for the source's default.</param>
-    /// <param name="handler">Its interrupt handler, a name only its source has.</param>
+    /// <param name="handler">A routine in it, a name only its source has.</param>
     /// <param name="hasFlag">Whether it has the serial driver 1.30's XMIT flag.</param>
     /// <param name="name">The name the disk gives the device, or empty for the source's.</param>
     [TestMethod]
@@ -37,6 +37,7 @@ public sealed class SosDriverModulesTests
     [DataRow("Parallel", 0, "LP_INTR", false, ".PARALLEL")]
     [DataRow("Rs232", 0, "RS_IN", false, "")]
     [DataRow("Rs232", 101, "RS_IN", false, "")]
+    [DataRow("Tclock", 0, "CLKNIB", false, "")]
     [DataRow("Silentype", 100, "MECHBYTE", false, "")]
     public void DriverIsTheOneInMemory(string folder, int version, string handler, bool hasFlag, string name)
     {

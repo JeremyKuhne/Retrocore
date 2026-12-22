@@ -1,0 +1,353 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.M68000;
+using Retrocore.Isa;
+using Retrocore.Machines.Macintosh;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  Debugs a Macintosh 128K or 512K: its 68000 and memory, the screen, the keyboard, the mouse, the 400K floppy drives,
+///  the serial ports and the clock with its parameter RAM.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Addresses are the 68000's 24-bit addresses, as the board decodes them now: until the ROM clears the VIA's overlay
+///   bit, as it does soon after a reset, the ROM is at 0 and RAM at <c>$600000</c>.
+///  </para>
+/// </remarks>
+internal sealed partial class MacDebugTarget
+    : MachineDebugTarget<M68000Stepper<MacDebugTarget.Core>>, IRecordingTarget
+{
+    private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
+
+    private readonly MacintoshMachine _machine;
+    private readonly byte[] _pixels;
+    private string _screen = DebugScreens.White;
+    private string? _parameterMemoryPath;
+    private byte[]? _savedParameterMemory;
+
+    /// <summary>
+    ///  Creates the target.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    internal MacDebugTarget(MacintoshMachine machine)
+        : base(machine)
+    {
+        _machine = machine;
+        Stepper = new(new Core(machine), (address, _) => machine.Peek(address));
+        _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
+        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        {
+            ["retro/media"] = Media,
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["mac/mouse"] = Mouse,
+            ["retro/sound"] = args =>
+            {
+                SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
+                return new JsonObject { ["mode"] = SoundMode };
+            }
+        };
+    }
+
+    /// <summary>
+    ///  Gets the machine.
+    /// </summary>
+    internal MacintoshMachine Machine => _machine;
+
+    /// <inheritdoc/>
+    public override string ThreadName => "Macintosh 68000";
+
+    /// <inheritdoc/>
+    public override string Cpu => M68000Isa.Name;
+
+    /// <inheritdoc/>
+    public override InstructionSet InstructionSet => M68000Isa.InstructionSet;
+
+    /// <inheritdoc/>
+    public override DebugRegisters Registers => s_registers;
+
+    /// <inheritdoc/>
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
+
+    /// <inheritdoc/>
+    public override DebugFrame Frame => M68000Frames.Of(_machine.Processor.Registers);
+
+    /// <inheritdoc/>
+    public override uint ProgramCounter
+    {
+        get => _machine.Processor.Registers.ProgramCounter & M68000Frames.AddressMask;
+        set
+        {
+            M68000Registers registers = _machine.Processor.Registers;
+            registers.ProgramCounter = value & M68000Frames.AddressMask;
+            _machine.Processor.Registers = registers;
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Between boundaries, the 68000 runs an interrupt's or a trace's sequence rather than an instruction. An
+    ///   address error's is not one: it cuts short the instruction it faults in.
+    ///  </para>
+    /// </remarks>
+    public override bool IsTakingInterrupt =>
+        !_machine.Processor.IsInstructionBoundary
+            && _machine.Processor.Sequence is M68000Sequence.Interrupt or M68000Sequence.Trace;
+
+    /// <inheritdoc/>
+    public override int InstructionSteps => LisaDebugTarget.StepsPerInstruction;
+
+    /// <inheritdoc/>
+    public override bool Accelerated => false;
+
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
+    /// <remarks>
+    ///  <para>
+    ///   Where the ROM reads a disk's boot blocks to: above the system's heap and the ROM's own stack, which goes down
+    ///   from <c>$FC00</c>, and below the 128K's screen.
+    ///  </para>
+    /// </remarks>
+    public override int DefaultLoadAddress => 0x01_0000;
+
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
+    public override Enum ProgramArea => MacMemoryArea.Ram;
+
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
+    public override string ContractModel => _machine.Model.Name;
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string> UsedRegisters { get; } =
+        ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "A0", "A1", "A2", "A3", "A4", "A5", "A6"];
+
+    /// <inheritdoc/>
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Exception vectors", 0x0000, 0x100);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The 64K ROM's system keeps its globals from <c>$100</c> to <c>$AFF</c>, among them the trap dispatch table
+    ///   from <c>$400</c> to <c>$7FF</c> (<em>Inside Macintosh</em>'s "Programming Macintosh Applications in Assembly
+    ///   Language", its figure of RAM's organization).
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<DebugRegion> Regions { get; } =
+    [
+        new("Exception vectors", 0x0000, 0x100, "ram"),
+        new("System globals", 0x0100, 0xA00, "ram")
+    ];
+
+    /// <inheritdoc cref="IDeviceService.Requests"/>
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <inheritdoc/>
+    public override (uint Target, int Length)? CallAt(uint address) => M68000CallStack.CallAt(this, address);
+
+    /// <inheritdoc/>
+    public override string? Trap(uint address) => null;
+
+    /// <inheritdoc cref="IProgramLoader.Load"/>
+    /// <remarks>
+    ///  <para>
+    ///   A program loads into RAM, whether or not the overlay has the ROM at its address now.
+    ///  </para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">The program does not fit in RAM.</exception>
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
+    {
+        Span<byte> ram = _machine.Bus.Ram;
+        if (address < 0 || address + bytes.Length > ram.Length)
+        {
+            throw new ArgumentException(
+                $"Program must fit in the {_machine.Model.Name}'s {ram.Length / 1024} KB of RAM; it ends at "
+                    + $"${address + bytes.Length - 1:X6}.");
+        }
+
+        bytes.CopyTo(ram[address..]);
+    }
+
+    /// <inheritdoc/>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+    }
+
+    /// <inheritdoc/>
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    {
+        yield return ("retro/media", MediaState());
+    }
+
+    /// <inheritdoc/>
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = _machine.Model.Id,
+        ["model"] = _machine.Model.Name,
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    /// <remarks>
+    ///  <para>
+    ///   The Macintosh's screen is all graphics, so it has no rows of text.
+    ///  </para>
+    /// </remarks>
+    public override JsonObject ScreenState() => new()
+    {
+        ["columns"] = 0,
+        ["rows"] = new JsonArray(),
+        ["video"] = VideoObject(),
+        ["screen"] = _screen,
+        ["screens"] = Screens.ToJsonArray()
+    };
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
+
+    /// <inheritdoc/>
+    public string RecordingName => "The parameter memory file";
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Writes the clock chip's 20 bytes of parameter RAM to the launch's <c>parameterMemory</c> file, as the battery
+    ///   keeps them while the Macintosh is off: to a file beside it first, then over it, so a save that fails leaves
+    ///   the file as it was.
+    ///  </para>
+    /// </remarks>
+    public void SaveRecordings() => SaveParameterMemory(onlyChanged: false);
+
+    /// <inheritdoc/>
+    public void CheckpointRecordings() => SaveParameterMemory(onlyChanged: true);
+
+    private void SaveParameterMemory(bool onlyChanged)
+    {
+        if (_parameterMemoryPath is not { } path) { return; }
+        byte[] ram = _machine.Bus.RealTimeClock.Ram.ToArray();
+        if (onlyChanged && _savedParameterMemory is not null && ram.AsSpan().SequenceEqual(_savedParameterMemory))
+        {
+            return;
+        }
+
+        string temporary = $"{path}.{Environment.ProcessId}.tmp";
+        try
+        {
+            File.WriteAllBytes(temporary, ram);
+            File.Move(temporary, path, overwrite: true);
+            _savedParameterMemory = ram;
+        }
+        finally
+        {
+            if (File.Exists(temporary)) { File.Delete(temporary); }
+        }
+    }
+
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
+    public override IReadOnlyList<HardwareRow> Hardware() =>
+    [
+        new("model", "Model", _machine.Model.Name, "Apple's Macintosh of 1984: a 68000 at 7.8336 MHz."),
+        new(
+            "rom",
+            "ROM",
+            _machine.Model == MacModel.Mac128K ? "342-0220-A and 342-0221-A" : "342-0220-B and 342-0221-B",
+            "MAME's mac128k or mac512k set, from romDirectory, RETROCORE_MAC_ROMS or the cache's mac-roms/extract "
+                + "folder."),
+        new(
+            "memory",
+            "Memory",
+            $"{_machine.Model.RamSize / 1024} KB",
+            "RAM, which the screen and the sound are read from too."),
+        new(
+            "chips",
+            "Peripherals",
+            "A 6522 VIA, a Z8530 SCC, an IWM and Apple's clock chip",
+            "The VIA talks to the keyboard and the clock; the SCC runs the serial ports and takes the mouse's "
+                + "interrupts, and the IWM the floppy drives."),
+        new(
+            "sound",
+            "Sound",
+            SoundMode == "off" ? "off" : "speaker",
+            "The launch's sound option: the sound buffer's 370 samples a frame, at the volume on the VIA's PA0-PA2."),
+        new(
+            "disk",
+            "Floppy drives",
+            _machine.Bus.Drives.HasExternal ? "Internal and external, 400K" : "Internal, 400K",
+            "Each takes a DiskCopy 4.2 image of a 400K disk, with the disks option; the externalDrive option plugs "
+                + "in the external one, as a second disk does.",
+            _machine.Bus.Drives.HasExternal
+                ? [_machine.Bus.Drives.Internal.Id, _machine.Bus.Drives.External.Id]
+                : [_machine.Bus.Drives.Internal.Id]),
+        new(
+            "serial",
+            "Serial ports",
+            "Modem and printer, on the Z8530's channels A and B",
+            "Each port sends to a file named with Record, holding what it sends until there is one, and takes what "
+                + "the host sends at its rate.",
+            [_machine.Bus.ModemPort.Device.Id, _machine.Bus.PrinterPort.Device.Id]),
+        new(
+            "parameterMemory",
+            "Parameter memory",
+            _parameterMemoryPath ?? "none",
+            "The launch's parameterMemory option: the file that keeps the clock chip's 20 bytes of parameter RAM, the "
+                + "Control Panel's settings, between sessions, as the battery does; saved as the session ends.")
+    ];
+
+    /// <inheritdoc cref="IDisplay.Monitors"/>
+    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+
+    /// <inheritdoc cref="IDisplay.Monitor"/>
+    public override string Screen
+    {
+        get => _screen;
+        set => _screen = DebugScreens.Require(value, Screens);
+    }
+
+    /// <inheritdoc cref="IDisplay.Render"/>
+    public override ReadOnlySpan<byte> RenderVideo()
+    {
+        Render(scanned: true);
+        return _pixels;
+    }
+
+    /// <inheritdoc cref="IDisplay.Size"/>
+    public override (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+
+    private void Render(bool scanned)
+    {
+        _machine.Bus.Video.Render(_pixels, scanned);
+        DebugScreens.Show(_pixels, _screen);
+    }
+
+    // mac/mouse: moves the mouse by dx steps right and dy steps down, and sets its button when pressed is given.
+    private JsonObject Mouse(JsonObject args)
+    {
+        _machine.Bus.Mouse.Move(args.Int("dx") ?? 0, args.Int("dy") ?? 0);
+        if (args.Bool("pressed") is { } pressed) { _machine.Bus.Mouse.ButtonPressed = pressed; }
+        return [];
+    }
+
+    private JsonObject VideoObject() => new()
+    {
+        ["width"] = _machine.Bus.Video.Width,
+        ["height"] = _machine.Bus.Video.Height,
+        ["pixelFormat"] = "rgba",
+        ["cycles"] = CycleCount
+    };
+
+    private JsonObject VideoFrame(bool scanned)
+    {
+        Render(scanned);
+        JsonObject frame = VideoObject();
+        frame["pixels"] = Convert.ToBase64String(_pixels);
+        return frame;
+    }
+}

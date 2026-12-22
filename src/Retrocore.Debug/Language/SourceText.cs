@@ -147,6 +147,67 @@ internal static class SourceText
         return end > start ? (line[start..end], start) : null;
     }
 
+    /// <summary>
+    ///  Gets the name under a column of a line, as <see cref="WordAt"/> does, without the <c>@</c> of an instruction's
+    ///  addressing mode before it, as in the TMS 9900's <c>bl @Name</c>.
+    /// </summary>
+    /// <param name="lines">The file's lines.</param>
+    /// <param name="line">The zero-based line.</param>
+    /// <param name="column">The zero-based column.</param>
+    /// <param name="path">The file's full path.</param>
+    /// <param name="analysis">The assembly the file is in, if available.</param>
+    /// <returns>The name and its start, or null.</returns>
+    internal static (string Word, int Start)? NameAt(
+        string[] lines,
+        int line,
+        int column,
+        string path,
+        SourceAnalysis? analysis)
+    {
+        return WordAt(lines[line], column) is not { } word
+            ? null
+            : word.Word.Length > 1 && IsAddressingMark(lines, line, word.Start, path, analysis)
+                ? Unmarked(word.Word, word.Start)
+                : word;
+    }
+
+    /// <summary>
+    ///  Takes an addressing mode's <c>@</c> off a word, and the root's <c>::</c> after it, as <see cref="WordAt"/> does
+    ///  where a word starts with one.
+    /// </summary>
+    /// <param name="word">The word, which starts with the <c>@</c>.</param>
+    /// <param name="start">The zero-based column of its start.</param>
+    /// <returns>The name and its start.</returns>
+    internal static (string Word, int Start) Unmarked(string word, int start)
+    {
+        int from = 1;
+        while (from < word.Length - 1 && word[from] == ':') { from++; }
+        return (word[from..], start + from);
+    }
+
+    /// <summary>
+    ///  Gets whether a character is the <c>@</c> of an instruction's addressing mode, rather than of a cheap local.
+    /// </summary>
+    /// <param name="lines">The file's lines.</param>
+    /// <param name="line">The zero-based line.</param>
+    /// <param name="column">The character's zero-based column.</param>
+    /// <param name="path">The file's full path.</param>
+    /// <param name="analysis">The assembly the file is in, if available.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsAddressingMark(string[] lines, int line, int column, string path, SourceAnalysis? analysis)
+    {
+        if (lines[line][column] != '@') { return false; }
+        bool macro10 = analysis?.UsesMacro10(path) ?? Macro10Dialect(path, lines) == true;
+        return DeprecatedUses.IsAddressingMark(
+            analysis is null ? Unknown : analysis.InstructionSetAt, macro10, path, lines, line, column);
+
+        static InstructionSet? Unknown(string path, int line, out bool ambiguous)
+        {
+            ambiguous = false;
+            return null;
+        }
+    }
+
     // What ends an operation, and a directive's name, which also ends at a parenthesis.
     private static readonly char[] s_operationEnds = [' ', '\t'];
     private static readonly char[] s_directiveEnds = [' ', '\t', '('];
@@ -439,7 +500,9 @@ internal static class SourceText
             // A name after a scope's :: (A::Name) is that scope's member, and a name before :: qualifies the one after
             // it: the assembler looks up a historical name only for a plain name (AssemblyPreprocessor.ConstantName),
             // so neither is one. A root-qualified ::Name is the plain name, and is taken.
-            bool qualified = index >= 3 && code[index - 1] == ':' && code[index - 2] == ':' && IsNameCharacter(code[index - 3]);
+            // An @ alone before the :: is an addressing mode's, as in the TMS 9900's bl @::Name.
+            bool scoped = index >= 3 && code[index - 1] == ':' && code[index - 2] == ':' && IsNameCharacter(code[index - 3]);
+            bool qualified = scoped && (code[index - 3] != '@' || (index >= 4 && IsNameCharacter(code[index - 4])));
             bool qualifier = end + 1 < code.Length && code[end] == ':' && code[end + 1] == ':';
             if (index != 0 && !qualified && !qualifier && !char.IsAsciiDigit(code[index]) && code[index - 1] != '$')
             {

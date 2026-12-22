@@ -49,10 +49,12 @@ internal sealed class ReferencesHandler
         }
 
         string path = LanguageHost.PathOf(request.TextDocument.Uri);
-        await _workspace.AnalysisOfAsync(path, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
+        SourceAnalysis? analysis = await _workspace.AnalysisOfAsync(path, CancellationToken.None)
+            .ConfigureAwait(continueOnCapturedContext: false);
+
         string[] lines = _workspace.LinesOf(path);
         if (request.Position.Line >= lines.Length
-            || SourceText.WordAt(lines[request.Position.Line], request.Position.Character) is not { } word)
+            || SourceText.NameAt(lines, request.Position.Line, request.Position.Character, path, analysis) is not { } word)
         {
             return null;
         }

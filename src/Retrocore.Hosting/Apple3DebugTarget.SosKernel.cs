@@ -11,25 +11,26 @@ internal sealed partial class Apple3DebugTarget
     // Where SYSGLOB has SOS's version, such as "SOS 1.3   01-NOV-82", in 1.3 and 1.1.
     private const ushort SosVersionAddress = 0x1990;
 
-    // The modules of SOS 1.3's kernel and 1.1's, in the order the session has them: 1.1's is first while it is in
-    // memory, and 1.3's otherwise.
+    // The modules of the SOS kernels, in the order the session has them: the one in memory is first, and 1.3's while
+    // none is.
     private (int Version, SourceMapModule Module)[] _sosKernels = [];
 
     /// <summary>
-    ///  Gets the release of SOS in memory the SDK's source builds, 130 or 110, or 0 for neither.
+    ///  Gets the release of SOS in memory the SDK's source builds: 130, 110, 109, or 0 for none.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   SOS 1.1 is the kernel of early 1982, whose two dates share their code. The one of September 1981 calls itself
-    ///   1.1 too, and has much of its code and its tables elsewhere.
+    ///   Two kernels call themselves SOS 1.1 and differ in much of their code: 110 is the one of early 1982, whose two
+    ///   dates share their code, and 109 the one of 4 September 1981.
     ///  </para>
     /// </remarks>
     internal int SosInMemory
     {
         get
         {
-            if (!Reads(0, "SOS 1."u8)) { return 0; }
-            return Reads(6, "3"u8) ? 130 : Reads(6, "1"u8) && Reads(17, "82"u8) ? 110 : 0;
+            if (Reads(0, "SOS 1.3"u8)) { return 130; }
+            if (!Reads(0, "SOS 1.1"u8)) { return 0; }
+            return Reads(17, "82"u8) ? 110 : Reads(10, "04-SEP-81"u8) ? 109 : 0;
 
             bool Reads(int offset, ReadOnlySpan<byte> text)
             {
@@ -43,25 +44,37 @@ internal sealed partial class Apple3DebugTarget
         }
     }
 
-    // Adds both releases' kernels. They share most of their code, from the same source files, but part of the file
-    // manager's is a few bytes apart. So each applies only while its release is in memory, and 1.3 also before either is
-    // and with any other SOS.
-    private void AddSosKernels(DebugInfo debug, AssemblyResult usual, AssemblyResult first)
+    // The release whose names the session shows: the one in memory, and 1.3 before any is and with any other SOS.
+    private int ShownSos => SosInMemory is int version and not 0 ? version : 130;
+
+    // Adds the releases' kernels, 1.3's first. They share most of their code, from the same source files, but parts of
+    // it are elsewhere. So each applies only while it is the release shown. Returns the kernels, assembled.
+    private (int Version, AssemblyResult Kernel)[] AddSosKernels(DebugInfo debug, string path)
     {
-        SourceMapModule last = new(usual, area: null, condition: (_, _) => SosInMemory != 110);
-        SourceMapModule early = new(first, area: null, condition: (_, _) => SosInMemory == 110);
-        debug.Add(last);
-        debug.Add(early);
-        _sosKernels = [(130, last), (110, early)];
+        ReadOnlySpan<int> versions = [130, 110, 109];
+        var kernels = new (int Version, AssemblyResult Kernel)[versions.Length];
+        var modules = new (int Version, SourceMapModule Module)[versions.Length];
+        for (int i = 0; i < versions.Length; i++)
+        {
+            int version = versions[i];
+            AssemblyResult kernel = Apple3SdkModules.AssembleSosKernel(path, version);
+            kernels[i] = (version, kernel);
+            modules[i] = (version, new(kernel, area: null, condition: (_, _) => ShownSos == version));
+            debug.Add(modules[i].Module);
+        }
+
+        _sosKernels = modules;
+        return kernels;
     }
 
-    // Puts the release that applies first, so a name both define is its own; returns whether the other was first.
+    // Puts the release that applies first, so a name several define is its own; returns whether another was first.
     private bool PreferActiveSos(DebugInfo debug)
     {
-        int version = SosInMemory == 110 ? 110 : 130;
-        if (_sosKernels.Length == 0 || _sosKernels[0].Version == version) { return false; }
-        debug.Swap(_sosKernels[0].Module, _sosKernels[1].Module);
-        _sosKernels = [_sosKernels[1], _sosKernels[0]];
+        int version = ShownSos;
+        int index = Array.FindIndex(_sosKernels, kernel => kernel.Version == version);
+        if (index <= 0) { return false; }
+        debug.Swap(_sosKernels[0].Module, _sosKernels[index].Module);
+        (_sosKernels[0], _sosKernels[index]) = (_sosKernels[index], _sosKernels[0]);
         return true;
     }
 }

@@ -55,8 +55,15 @@ internal static partial class SymbolReferences
 
                 if (hits.Count == 0) { continue; }
                 string? upperPath = null;
-                foreach ((int line, string token, int column) in hits)
+                foreach ((int line, string written, int at) in hits)
                 {
+                    // An addressing mode's @, which only the CPU tells from a cheap local's, is not the name's.
+                    (string token, int column) = written.Length > 1
+                        && SourceText.IsAddressingMark(lines, line, at, path, analysis)
+                            ? SourceText.Unmarked(written, at)
+                            : (written, at);
+
+                    if (!EndsWith(token, needle)) { continue; }
                     if (!Resolves(analysis, sdk, lines, (path, line), token, targets)) { continue; }
                     if (!includeDeclaration && Declares(targets, path, line, column)) { continue; }
                     SymbolSite site = new(token, path, line, column, targets[0].Kind, targets[0].Value);
@@ -101,7 +108,8 @@ internal static partial class SymbolReferences
         return false;
     }
 
-    // The names in a line that end in the needle: in its code, outside strings, and in a ;; comment's links.
+    // The names in a line that end in the needle, or do after an @ that may be an addressing mode's: in its code,
+    // outside strings, and in a ;; comment's links.
     private static IEnumerable<(string Token, int Column)> Occurrences(string line, string needle)
     {
         int comment = SourceText.CommentStart(line);
@@ -123,7 +131,11 @@ internal static partial class SymbolReferences
             }
 
             if (!StartsName(line, index) || SourceText.WordAt(line, index) is not { } word) { continue; }
-            if (word.Start == index && EndsWith(word.Word, needle)) { yield return word; }
+            if (word.Start != index) { continue; }
+            if (EndsWith(word.Word, needle) || (character == '@' && EndsWith(word.Word[1..], needle)))
+            {
+                yield return word;
+            }
         }
 
         // A documentation comment links names as <NAME>.

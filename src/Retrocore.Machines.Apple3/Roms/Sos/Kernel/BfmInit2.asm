@@ -158,8 +158,10 @@ RETRY:
 OURTRACK:
     .if VERSION >= 130
     .res 1, $84
-    .else
+    .elseif VERSION >= 110
     .res 1, $A0
+    .else
+    .res 1, $C2
     .endif
 
 ;; Reads the copy protection key from the built-in drive: the volume numbers of eight address fields.

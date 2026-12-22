@@ -38,8 +38,10 @@ timing. Its interrupt and data requests reach the Z80's NMI only while the Z80 i
 the ROM moves each byte: `HALT`, then `INI` or `OUTI` when the NMI wakes it. The NMI vector, `$0066`, is a `RET` in
 the ROM, and the ROM puts one in RAM there before it banks the ROM out to transfer. A disk is 40 tracks of ten
 512-byte sectors numbered 0-9: a raw image is 204,800 bytes (`.img` or `.dsk`); IMD and DMK images hold single
-density too. A Kaypro 4's double-sided images (409,600 bytes, side 1's sectors numbered 10-19) read as well. Disks
-save back as raw images, IMD or DMK, an IMD or DMK image in its own layout.
+density too. A Kaypro 4's double-sided images (409,600 bytes, side 1's sectors numbered 10-19) read as well. `retrocore media`
+([disk images](DiskImages.md)) reads both machines' disks in any of these formats, and `--cpm`
+([CP/M's files](Apple2.md#slots-and-cards)) the raw images. Disks save back as raw images, IMD or DMK, an IMD or DMK
+image in its own layout.
 
 **Screen.** Each character cell is 7 dots wide and 10 scanlines high, the character generator giving the middle
 five dots of its top eight. The display inverts a code's bit 7 before it addresses the character generator, whose
@@ -111,5 +113,9 @@ from RAM even while the BIOS has the ROM banked in.
 apart from names, numbers are stored in binary (line numbers, integers, singles and doubles in Microsoft's format,
 `&H` and `&O` constants), `ELSE` is stored as `:ELSE`, an apostrophe as `:REM'`, and `WHILE` with a plus after it.
 `MbasicOracleTests` check them against MBASIC itself on the emulated Kaypro, for lines typed at it and for the
-programs on its disk. A double-precision constant that needs scaling by powers of ten can differ from MBASIC's in its
-last bits, as BASIC-80's double-precision division rounds in its own way.
+programs on its disk.
+
+A double-precision constant has MBASIC's bits, its rounding included: `8.7388#` is stored a little high, so MBASIC lists
+it as `8.738800000000001#`, which is another number when it is typed again. The editor lists a number as MBASIC does when
+that reads back the same, and otherwise in others that do, here `8.7388#`.
+For a few numbers of over 20 digits it finds none, and lists the line's bytes.

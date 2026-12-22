@@ -39,16 +39,16 @@ internal sealed class SosDriverModules
         [".SILENTYPE"] = ["Silentype"],
         [".PROFILE"] = ["Profile"],
         [".FMTD1"] = ["Fmtd1"],
+        [".TCLOCK"] = ["Tclock"],
         [".RAM"] = ["Ram", "TitanRam"]
     };
 
     private readonly Apple3DebugTarget _target;
     private readonly Apple3Bus _bus;
     private readonly string _drivers;
-    private readonly ushort _maxDeviceNumber;
-    private readonly ushort _dibLow;
-    private readonly ushort _dibHigh;
-    private readonly ushort _bank;
+
+    // Where each release's kernel has its device table.
+    private readonly Dictionary<int, SosDeviceTable> _tables = [];
     private readonly HashSet<(string Name, ushort Dib, byte Bank, int Release)> _mapped = [];
 
     /// <summary>
@@ -57,21 +57,30 @@ internal sealed class SosDriverModules
     internal SosConsoleInput? Console { get; private set; }
 
     /// <summary>
-    ///  Prepares to map drivers for a kernel.
+    ///  Prepares to map drivers for whichever kernel is in memory.
     /// </summary>
     /// <param name="target">The machine running SOS.</param>
-    /// <param name="kernel">SOS's kernel, assembled, for the device table's addresses.</param>
+    /// <param name="kernels">
+    ///  The releases of SOS's kernel (<see cref="Apple3DebugTarget.SosInMemory"/>), assembled, for the device table's
+    ///  addresses in each.
+    /// </param>
     /// <param name="drivers">The <c>Sos/Drivers</c> folder.</param>
-    internal SosDriverModules(Apple3DebugTarget target, AssemblyResult kernel, string drivers)
+    internal SosDriverModules(
+        Apple3DebugTarget target,
+        ReadOnlySpan<(int Version, AssemblyResult Kernel)> kernels,
+        string drivers)
     {
         _target = target;
         _bus = target.Machine.Bus;
         _drivers = drivers;
-        Dictionary<string, long> symbols = kernel.SymbolDefinitions.ToDictionary(symbol => symbol.Name, symbol => symbol.Value);
-        _maxDeviceNumber = Symbol(symbols, "DEVMGR::MAX_DNUM");
-        _dibLow = Symbol(symbols, "DEVMGR::SDT_DIBL");
-        _dibHigh = Symbol(symbols, "DEVMGR::SDT_DIBH");
-        _bank = Symbol(symbols, "DEVMGR::SDT_BANK");
+        foreach ((int version, AssemblyResult kernel) in kernels)
+        {
+            var symbols = kernel.SymbolDefinitions.ToDictionary(symbol => symbol.Name, symbol => symbol.Value);
+            ushort highest = Symbol(symbols, "DEVMGR::MAX_DNUM");
+            ushort low = Symbol(symbols, "DEVMGR::SDT_DIBL");
+            ushort high = Symbol(symbols, "DEVMGR::SDT_DIBH");
+            _tables.Add(version, new(highest, low, high, Symbol(symbols, "DEVMGR::SDT_BANK")));
+        }
     }
 
     /// <summary>
@@ -81,14 +90,14 @@ internal sealed class SosDriverModules
     /// <returns>Whether it added any.</returns>
     internal bool Scan(DebugInfo debug)
     {
-        if (!KernelIsRunning()) { return false; }
-        int devices = _bus.Peek(_maxDeviceNumber);
+        if (RunningTable is not { } table) { return false; }
+        int devices = _bus.Peek(table.Highest);
         bool added = false;
         for (int device = 1; device <= devices && device < 25; device++)
         {
             // The table points at each DIB's name, 4 bytes into it.
-            ushort dib = (ushort)((_bus.Peek((ushort)(_dibLow + device)) | (_bus.Peek((ushort)(_dibHigh + device)) << 8)) - DibName);
-            byte bank = _bus.Peek((ushort)(_bank + device));
+            ushort dib = (ushort)(NameAddress(table, device) - DibName);
+            byte bank = _bus.Peek((ushort)(table.Bank + device));
             if (dib is < 0x2000 or > 0x9FE0) { continue; }
 
             string name = DeviceName(bank, dib);
@@ -107,10 +116,10 @@ internal sealed class SosDriverModules
                 {
                     int slot = device;
                     Console = SosConsoleInput.Create(_target, driver, dib, bank, release, () =>
-                        KernelIsRunning()
-                            && slot <= _bus.Peek(_maxDeviceNumber)
-                            && _bus.Peek((ushort)(_bank + slot)) == bank
-                            && (_bus.Peek((ushort)(_dibLow + slot)) | (_bus.Peek((ushort)(_dibHigh + slot)) << 8)) == dib + DibName
+                        RunningTable is { } running
+                            && slot <= _bus.Peek(running.Highest)
+                            && _bus.Peek((ushort)(running.Bank + slot)) == bank
+                            && NameAddress(running, slot) == dib + DibName
                             && DeviceName(bank, dib) == ".CONSOLE");
                 }
 
@@ -122,8 +131,13 @@ internal sealed class SosDriverModules
         return added;
     }
 
-    // SOS's kernel is in place once SYSGLOB's version text is. 1.1's device table is where 1.3's is.
-    private bool KernelIsRunning() => _target.SosInMemory != 0;
+    // The device table of the kernel in memory, which is in place once SYSGLOB's version text is; null for none.
+    private SosDeviceTable? RunningTable =>
+        _tables.TryGetValue(_target.SosInMemory, out SosDeviceTable table) ? table : null;
+
+    // Where a device's DIB has its name, as the table points at it.
+    private int NameAddress(SosDeviceTable table, int device) =>
+        _bus.Peek((ushort)(table.DibLow + device)) | (_bus.Peek((ushort)(table.DibHigh + device)) << 8);
 
     private string DeviceName(byte bank, ushort dib)
     {

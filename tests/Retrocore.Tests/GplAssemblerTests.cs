@@ -23,6 +23,7 @@ public class GplAssemblerTests
     /// </summary>
     /// <param name="operandHex">A general operand's bytes, which every operand repeats.</param>
     [TestMethod]
+    [DataRow("05")]
     [DataRow("12")]
     [DataRow("7F")]
     [DataRow("8005")]
@@ -115,6 +116,71 @@ public class GplAssemblerTests
     }
 
     /// <summary>
+    ///  Constants defined earlier are numbers to a general operand, whose value picks the shortest form, and to an
+    ///  index; a label, and a constant defined later, take form IV.
+    /// </summary>
+    /// <param name="text">The instruction.</param>
+    /// <param name="hex">Its bytes, in hex.</param>
+    [TestMethod]
+    [DataRow("CLR @Pad", "864A")]
+    [DataRow("CLR @Pad+$40", "86808A")]
+    [DataRow("CLR *Pad(Index)", "86D04A56")]
+    [DataRow("CLR @Far", "868F0F00")]
+    [DataRow("CLR RAM(Screen+2)", "86A302")]
+    [DataRow("CLR RAM(@Pad)", "86B04A")]
+    [DataRow("CLR RAM(Screen(Index+2))", "86E30058")]
+    [DataRow("CLR RAM(-1(Index))", "86EFFFFF56")]
+    [DataRow("DEC @Later", "928F0012")]
+    [DataRow("DEC @Here", "928F6000")]
+    [DataRow("ST @Pad,@Index", "BC564A")]
+    [DataRow("ST Pad,@Index", "BE564A")]
+    [DataRow("MOVE Pad,ROM(Here(Index)),@Pad", "33004A4A600056")]
+    [DataRow("MOVE @Pad,@Index,ROM(Here(Index))", "2C4A60005656")]
+    public void ConstantsPickTheShortestForm(string text, string hex)
+    {
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource($"""
+                .cpu GPL
+                Pad = $4A
+                Index = Pad + 12
+                Far = $F00
+                Screen = $300
+                Here:   {text}
+                .byte   $EE
+                Later = $12
+                """),
+            new AssemblyOptions(GplIsa.Name, Origin, 64));
+
+        result.Diagnostics.Should().BeEmpty();
+        Convert.ToHexString(result.Sections[0].Bytes.Span).Should().StartWith($"{hex}EE");
+    }
+
+    /// <summary>
+    ///  An index that is no constant, or no byte, is an error.
+    /// </summary>
+    /// <param name="index">The index.</param>
+    [TestMethod]
+    [DataRow("Here")]
+    [DataRow("Later")]
+    [DataRow("Missing")]
+    [DataRow("$100")]
+    [DataRow("Big")]
+    [DataRow("")]
+    public void IndexesMustBeConstantBytes(string index)
+    {
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource($"""
+                .cpu GPL
+                Big = $100
+                Here:   CLR @$12({index})
+                Later = $12
+                """),
+            new AssemblyOptions(GplIsa.Name, Origin, 64));
+
+        result.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("index");
+    }
+
+    /// <summary>
     ///  Spellings the disassembler does not write assemble too: lowercase, decimal numbers, <c>#</c> on any immediate,
     ///  a short hexadecimal address that takes the shortest form, an address written with four digits, which keeps
     ///  form IV, and Appendix J's <c>A</c> for <c>ADD</c>.
@@ -137,6 +203,8 @@ public class GplAssemblerTests
     [DataRow("st -1,@18", "BE12FF")]
     [DataRow("move @18,@$300,@$400", "341284008300")]
     [DataRow("move 7,rom($2000),vdp(1)", "390007012000")]
+    [DataRow("move 7,rom(.lobyte($2001)),vdp(1)", "390007010001")]
+    [DataRow("move 7,rom($2000+.hibyte($1234)(16)),vdp(1)", "3B000701201210")]
     [DataRow("move 7,rom($2000(16)),rom(8192(17))", "2B0007200011200010")]
     public void OtherSpellingsAssemble(string text, string hex)
     {

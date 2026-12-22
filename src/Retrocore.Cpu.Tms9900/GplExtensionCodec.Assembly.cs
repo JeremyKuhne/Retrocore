@@ -25,10 +25,11 @@ public sealed partial class GplExtensionCodec
     ///  <para>
     ///   A general operand is <c>@a</c>, <c>*a</c>, <c>RAM(a)</c> or <c>RAM(@a)</c>, each optionally indexed, as
     ///   <c>@a(i)</c> or <c>RAM(a(i))</c>. Its form follows the address's text: a number takes the shortest form that
-    ///   holds it, unless written in hexadecimal with three digits (at least form II) or four (form IV); any other
-    ///   expression takes form IV, since its value is not known when the instruction's length is. The index must be a
-    ///   number, a CPU RAM byte address. An immediate is an expression, which may start with <c>#</c>. MOVE also
-    ///   takes <c>ROM(a)</c> and <c>ROM(a(i))</c>, and <c>VDP(n)</c> as its destination.
+    ///   holds it, unless written in hexadecimal with three digits (at least form II) or four (form IV); an
+    ///   expression of constants defined earlier is a number to <see cref="TryResolve"/>, and any other takes form IV,
+    ///   since its value is not known when the instruction's length is. The index is a CPU RAM byte's address, a
+    ///   number or such constants. An immediate is an expression, which may start with <c>#</c>. MOVE also takes
+    ///   <c>ROM(a)</c> and <c>ROM(a(i))</c>, and <c>VDP(n)</c> as its destination.
     ///  </para>
     /// </remarks>
     public override bool TryParse(
@@ -172,7 +173,70 @@ public sealed partial class GplExtensionCodec
         return true;
     }
 
-    // An index: a CPU RAM byte's address, as a number.
+    /// <inheritdoc/>
+    public override bool SizesByConstants => true;
+
+    /// <inheritdoc/>
+    public override bool TryResolve(
+        byte fieldClass,
+        ReadOnlyMemory<char> text,
+        ExtensionConstants constants,
+        out ReadOnlyMemory<char> resolved,
+        [NotNullWhen(returnValue: false)] out string? error)
+    {
+        resolved = text;
+        error = null;
+        ReadOnlySpan<char> span = text.Span;
+        bool grom = StartsWith(span, "ROM(");
+        bool parenthesized = grom || StartsWith(span, "RAM(");
+        int start = parenthesized ? 4 : 0;
+        if (!grom && start < span.Length && span[start] is '@' or '*')
+        {
+            start++;
+        }
+
+        if (start == 0)
+        {
+            return true;
+        }
+
+        ReadOnlyMemory<char> body = parenthesized ? text[start..^1] : text[start..];
+        bool indexed = TrySplitIndex(body, out ReadOnlyMemory<char> address, out ReadOnlyMemory<char> index);
+        ReadOnlyMemory<char> newIndex = index;
+        if (indexed && !TryParseNumber(index.Span, out _, out _))
+        {
+            if (!constants(index, out long value) || value is < 0 or > 0xFF)
+            {
+                error = $"The index '{index}' must be a CPU RAM byte's address, 0 to $FF, whose names are defined earlier.";
+                return false;
+            }
+
+            newIndex = $"${value:X}".AsMemory();
+        }
+
+        // A GROM address always takes two bytes, and may be a label
+        ReadOnlyMemory<char> newAddress = address;
+        if (!grom
+            && !TryParseNumber(address.Span, out _, out _)
+            && constants(address, out long number)
+            && number is >= short.MinValue and <= ushort.MaxValue)
+        {
+            // An offset below an index is a word, as in RAM(-1(i))
+            newAddress = $"${number & 0xFFFF:X}".AsMemory();
+        }
+
+        if (!newIndex.Equals(index) || !newAddress.Equals(address))
+        {
+            string end = parenthesized ? ")" : "";
+            resolved = (indexed
+                ? $"{text[..start]}{newAddress}({newIndex}){end}"
+                : $"{text[..start]}{newAddress}{end}").AsMemory();
+        }
+
+        return true;
+    }
+
+    // An index: a CPU RAM byte's address. A name's value isn't known until TryResolve writes it as a number.
     private static bool TryParseIndex(
         ReadOnlyMemory<char> text,
         out uint index,
@@ -181,8 +245,12 @@ public sealed partial class GplExtensionCodec
         error = null;
         if (!TryParseNumber(text.Span, out index, out _))
         {
-            error = $"The index '{text}' must be a CPU RAM byte's address written as a number, 0 to $FF.";
-            return false;
+            index = 0;
+            if (text.IsEmpty)
+            {
+                error = "Expected an index between the parentheses.";
+                return false;
+            }
         }
 
         if (index > 0xFF)
@@ -281,10 +349,21 @@ public sealed partial class GplExtensionCodec
             return false;
         }
 
+        // .lobyte(a) is an operator and its operand, not an index
+        if (EndsWithOperator(span[..open]))
+        {
+            return false;
+        }
+
         address = Trim(text[..open]);
         index = Trim(text[(open + 1)..^1]);
         return true;
     }
+
+    private static bool EndsWithOperator(ReadOnlySpan<char> text) =>
+        text.EndsWith(".lobyte", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".hibyte", StringComparison.OrdinalIgnoreCase)
+            || text.EndsWith(".bankbyte", StringComparison.OrdinalIgnoreCase);
 
     // Reads a decimal number or a $ hexadecimal one, giving the hexadecimal digits written (0 for decimal).
     private static bool TryParseNumber(ReadOnlySpan<char> text, out uint value, out int hexDigits)

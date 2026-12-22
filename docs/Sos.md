@@ -40,10 +40,11 @@ loader, the first module, moves the rest into place when SOS boots:
 | MEMMGR (`MemMgr*.asm`) | `$F86E` | Segments and the memory calls. |
 
 Each module is a scope of its own, as Apple assembled each on its own; the names other modules use are defined at
-the end of `SosKernel.asm`. Labels follow Apple's SOS 1.3 listing, and the comments are our own. Where
-that listing's text is damaged, the source follows the disk: runs of spaces in strings had collapsed, two chains
-between the loader's files were missing, and a line about `SOSQUIT` is not in 1.3. Some reserved
-storage in the file holds whatever was in memory when Apple built it; the sources spell those bytes out.
+the end of `SosKernel.asm`. Labels follow Apple's SOS 1.3 listing, and the comments are our own. Where that
+listing's text is damaged, the source follows the disk: runs of spaces in strings had collapsed, two chains between the
+loader's files were missing, and a line about `SOSQUIT` is not in 1.3. Apple's assembler used absolute addressing for
+symbols other modules define and for the file manager's storage map, so those operands carry `a:`. Some reserved storage
+in the file holds whatever was in memory when Apple built it; the sources spell those bytes out.
 
 ## Drivers
 
@@ -55,7 +56,7 @@ drivers on Apple's disks, by version:
 | `.CONSOLE` | `Console` | 1.31 (System Utilities), and 1.30 (Business BASIC 1.23) with `RELEASE_130 = 1` |
 | `.RS232` | `Rs232` | 1.30 |
 | `.PRINTER` | `Printer` | The serial printer driver, 1.10 (Business BASIC 1.23), and 1.30 (Business BASIC 1.3) with `RELEASE_130 = 1` |
-| `.PRINTER` | `Parallel` | The driver for a printer on Apple's Universal Parallel Interface Card, 1.30 (Pascal 1.1) |
+| `.PRINTER` | `Parallel` | The driver for a printer on Apple's Universal Parallel Interface Card, 1.30 (Pascal 1.1; the Business BASIC 1.3 disk calls it `.PARALLEL`) |
 | `.PROFILE` | `Profile` | 1.30 |
 | `.FMTD1` | `Fmtd1` | The Disk III formatter, 1.30 |
 | `.GRAFIX` | `Grafix` | 1.30 |
@@ -64,7 +65,7 @@ drivers on Apple's disks, by version:
 | `.RAM` | `Ram` | D A DataSystems' RAM disk for Titan's III+IIe card (System Utilities) |
 | `.RAM` | `TitanRam` | Harmony Systems' 280-block RAM disk for Titan's III+IIe card, 1.00 (Titan's startup disk) |
 
-Labels follow Apple's driver listings where there are listings (the console, RS-232, both printer, ProFile and
+Labels follow Apple's driver listings, which David T. Craig transcribed for apple3.org, where there are listings (the console, RS-232, both printer, ProFile and
 formatter drivers); for `.GRAFIX`, `.AUDIO`, `.SILENTYPE` and the two `.RAM` drivers the names are ours.
 
 The `.RAM` drivers are not Apple's; both keep a RAM disk in the memory of Titan's III+IIe card. Titan's own, by
@@ -74,9 +75,9 @@ for the System Configuration Program. The System Utilities disk's, by D A DataSy
 its blocks on the card. The debugger tells the two apart by their code, as it does the printer drivers.
 
 The parallel printer driver's listing is of 1.31; the disks have 1.30. Its option to drop a line feed after a carriage
-return compares each byte with a zero-page location instead of with 13, so it drops the wrong ones; 1.31 fixes that. The
-emulator has no Universal Parallel Interface Card, so with that driver a write to `.PRINTER` waits for a printer that
-never gets ready.
+return compares each byte with a zero-page location instead of with 13, so it can drop the wrong ones, or none; 1.31 fixes that.
+The emulator has no Universal Parallel Interface Card, so with that driver a write to `.PRINTER` waits for a printer
+that never gets ready.
 
 A driver with a comment, as SCP shows it, starts with its comment record: `$FFFF`, the comment's length and its
 text. `SOS.DRIVER` keeps the comment apart from the code, so the code's addresses count from the driver's first DIB.

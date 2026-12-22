@@ -28,11 +28,13 @@ internal sealed class SosDriverModules
 
     // Each driver's first device, and the folders of the sources that can be it under Sos/Drivers: more than one
     // when drivers share a name, as the serial and parallel printer drivers and Titan's card's RAM disk drivers do.
+    // The Business BASIC 1.3 disk has both printer drivers, and calls the parallel one .PARALLEL.
     private static readonly Dictionary<string, string[]> s_sources = new(StringComparer.Ordinal)
     {
         [".CONSOLE"] = ["Console"],
         [".RS232"] = ["Rs232"],
         [".PRINTER"] = ["Printer", "Parallel"],
+        [".PARALLEL"] = ["Parallel"],
         [".GRAFIX"] = ["Grafix"],
         [".AUDIO"] = ["Audio"],
         [".SILENTYPE"] = ["Silentype"],

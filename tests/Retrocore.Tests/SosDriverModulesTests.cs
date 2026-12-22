@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
+using System.Text;
 
 namespace Retrocore.Tests;
 
@@ -26,15 +27,18 @@ public sealed class SosDriverModulesTests
     /// <param name="define">The symbol that chooses its build, or empty.</param>
     /// <param name="handler">Its interrupt handler, a name only its source has.</param>
     /// <param name="hasFlag">Whether it has the serial driver 1.30's XMIT flag.</param>
+    /// <param name="name">The name the disk gives the device, or empty for the source's.</param>
     [TestMethod]
-    [DataRow("Printer", "", "ACIAMIH", false)]
-    [DataRow("Printer", "RELEASE_130", "ACIAMIH", true)]
-    [DataRow("Parallel", "", "LP_INTR", false)]
-    public void PrinterIsTheDriverInMemory(string folder, string define, string handler, bool hasFlag)
+    [DataRow("Printer", "", "ACIAMIH", false, "")]
+    [DataRow("Printer", "RELEASE_130", "ACIAMIH", true, "")]
+    [DataRow("Parallel", "", "LP_INTR", false, "")]
+    [DataRow("Parallel", "", "LP_INTR", false, ".PARALLEL")]
+    public void PrinterIsTheDriverInMemory(string folder, string define, string handler, bool hasFlag, string name)
     {
         string sdk = SosBootDiskTests.SdkDirectory;
         SosDriver console = Apple3SdkModules.BuildSosDriver(sdk, "Console");
         SosDriver printer = Apple3SdkModules.BuildSosDriver(sdk, folder, define);
+        if (name.Length != 0) { printer = Renamed(printer, name); }
         SosVolumeBuilder disk = SosBootDisk.Create(
             "DRIVERS",
             Apple3SdkModules.BuildSosBoot(sdk),
@@ -56,5 +60,15 @@ public sealed class SosDriverModulesTests
         module.TryResolve("IDBLK", out long start).Should().BeTrue();
         (address - start).Should().Be(source.SymbolDefinitions.Single(symbol => symbol.Name == handler).Value);
         debug.Modules.Any(module => module.TryResolve("XMIT", out _)).Should().Be(hasFlag);
+    }
+
+    // A driver whose device has another name, as the System Configuration Program writes it: a length and 15 characters,
+    // 4 bytes into the code.
+    private static SosDriver Renamed(SosDriver driver, string name)
+    {
+        byte[] code = [.. driver.Code];
+        code[4] = (byte)name.Length;
+        Encoding.ASCII.GetBytes(name.PadRight(15)).CopyTo(code, 5);
+        return new SosDriver(driver.Comment, code, driver.Relocations);
     }
 }

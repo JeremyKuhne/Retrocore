@@ -6,9 +6,9 @@
 ;;
 ;; A write copies the caller's bytes, up to 55 at a time, into a 110-byte ring buffer, <LOCBUF>, waiting for room,
 ;; and starts the transmitter if it is idle by calling the interrupt handler, <ACIAMIH>, itself. The handler sends
-;; the buffer's next byte each time the transmitter empties, and turns the transmit interrupt off when the buffer is
-;; empty or when the printer holds DSR or DCD false. After a carriage return, line feed or form feed it can hold off
-;; the next byte for a number of interrupts.
+;; the buffer's next byte each time the transmitter empties, and turns the transmit interrupt off once there is nothing
+;; more to send, or when the printer holds DSR or DCD false. After a carriage return, line feed or form feed it can
+;; hold off the next byte for a number of interrupts.
 ;;
 ;; Requests (see <SP_REQSW>):
 ;;
@@ -23,9 +23,10 @@
 ;; The driver has one device, .PRINTER (<IDBLK>). Its configuration block, from <DRATE> to <FFDELAY>, holds the
 ;; settings the System Configuration Program can change: 1200 baud, seven data bits with odd parity, and no delays.
 ;;
-;; One source builds two releases of the driver. By default it builds 1.10, from the Business BASIC and System Demo
-;; disks, which the listing's revision history dates 14 April 1981. With <RELEASE_130> set to 1 it builds 1.30, of
-;; 1983, from a later disk of drivers. Release 1.30 changed it in these ways, each noted where it falls:
+;; One source builds two releases of the driver. By default it builds 1.10, from the Business BASIC 1.1 and 1.23
+;; disks and the System Demo, which the listing's revision history dates 14 April 1981. With <RELEASE_130> set to 1 it
+;; builds 1.30, of 1983, from the Business BASIC 1.3 disk. Release 1.30 changed it in these ways, each noted where it
+;; falls:
 ;;
 ;; - It adds a comment record before the code, and a transmit-in-progress flag, `XMIT`. The write sets it when it starts
 ;;   the transmitter, and the interrupt handler clears it only on the second interrupt that finds the buffer empty,

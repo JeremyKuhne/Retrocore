@@ -22,8 +22,8 @@
 ;;
 ;; The driver has one device, .PRINTER (<IDBLK>), as the serial printer driver does, so a disk that has both renames
 ;; one. The card's slot and the configuration block, from <RDYMASK> to <TIMEOUT>, are what the System Configuration
-;; Program can change. This source has slot 1, as on Apple's Pascal 1.1 disks; Apple's own driver file has $FF, no
-;; slot, for the program to set.
+;; Program can change. This source has slot 1, as on Apple's Pascal 1.1 disks; Apple's driver file for the program,
+;; PARPRINT.DRIVER, has $FF, no slot, for it to set.
 ;;
 ;; Labels follow Apple's listing of the next release, "Apple /// Parallel Printer Port Driver 1.31 Source Code Listing"
 ;; (https://www.apple3.org/Documents/SourceCode/Apple%203%20Parallel%20Driver.pdf), and the comments are our own. This
@@ -128,7 +128,8 @@ RDYSTAT:
     .byte $40
 
 ;; The printer's options. Bit 7: send each byte inverted, for a printer with inverted data lines; 6: the printer adds
-;; a line feed to each carriage return, so <LP_WRITE> drops a line feed that follows one.
+;; a line feed to each carriage return, so <LP_WRITE> is to drop a line feed that follows one, which this release gets
+;; wrong.
 PROPTNS:
     .byte $00
 
@@ -169,7 +170,7 @@ ANYSLOT = $FFDD
 PORTA = $C080                       ;; the card's output port: the byte for the printer
 READB = $C083                       ;; the card's input port: the printer's status, as <RDYMASK> describes
 STROBE = $C082                      ;; writing here strobes the printer
-CLEAR = $C087                       ;; writing here ends the strobe that a write to <PORTA> can make by itself
+CLEAR = $C087                       ;; writing here turns off the strobe that a write to <PORTA> can make by itself
 
 ;; The card's status register. Bit 7: the printer has acknowledged a byte, since the last strobe; 6: the same for the
 ;; card's other handshake; 0: the acknowledge line as it is.
@@ -208,7 +209,8 @@ CSLIST = SOSINT+$03                 ;; status and control: the caller's list, an
 OPENFLG:
     .byte FALSE
 
-;; Bit 7 set when the last byte written was a carriage return, while <PROPTNS> asks for that to be noticed.
+;; Bit 7 set when the last byte written passed <LP_WRITE>'s test for a carriage return, while <PROPTNS> asks for one.
+;; The test is wrong in this release.
 CRFLAG:
     .byte FALSE
 
@@ -349,7 +351,7 @@ LP_OPEN:
 
 ;; Close: waits for output to finish, resets the card and gives the interrupt back.
 ;;
-;; There is no limit to the wait, so a close with bytes left waits until the printer takes them.
+;; There is no limit to the wait, so a close with output still to finish waits until the printer takes it.
 ;; Errors: XNOTOPEN = the printer is not open
 ;; Uses: A, X, Y
 ;; See: <CNTL00>
@@ -442,10 +444,10 @@ LP_WRITE:
     jsr PRIME
     rts
 
-;; Runs the consumer, <LP_INTR>, and waits while the printer is not ready.
+;; Runs the consumer, <LP_INTR>, and waits while a byte it strobed when the printer was not ready is still to go.
 ;;
-;; The wait has no limit: with the printer off or out of paper, a write, a close or a reset does not return until it is
-;; ready again.
+;; That wait has no limit: when the consumer finds the printer off or out of paper, the write, close or reset that
+;; called this does not return until the printer is ready again.
 ;; Out: CSTATE = <IDLE>, with the buffer empty, or <WT_ACK>
 ;; Uses: A, X, Y
 PRIME:
@@ -462,7 +464,7 @@ PRIME:
     sei
     jsr LP_INTR
     lda E_REG
-    and #<BITOFF7                   ; the consumer leaves the machine at 1 MHz
+    and #<BITOFF7                   ; back to 2 MHz: the consumer leaves the machine at 1 MHz
     sta E_REG
     plp
     bit a:CSTATE

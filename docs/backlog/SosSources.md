@@ -1,10 +1,11 @@
 # Backlog: SOS sources
 
-The SDK has sources for SOS 1.3's kernel, the bootstrap loader and the 1.30-era drivers, each byte-identical to Apple's
-disks, and the debugger maps them where SOS loads them. [Sos.md](../Sos.md) describes them. What is left:
+The SDK has sources for SOS 1.3's kernel, the bootstrap loader and the drivers of its time, each byte-identical to
+Apple's disks, and the debugger maps them where SOS loads them. [Sos.md](../Sos.md) describes them. What is left:
 
-- **SOS 1.1's kernel**, as a build of the same source. The System Demo, the SOS 1.1 System Utilities and the
-  Pascal 1.0 disks have it, in three builds. SOS 1.0's is on its System Utilities disk. There was no 1.2.
+- **SOS 1.1's kernel**, as a build of the same source. There are three: 4 September 1981 (Business BASIC
+  1.1), 31 January 1982 (Washington Apple Pi's sys-03b) and 1 February 1982 (the System Demo, the SOS 1.1 System
+  Utilities and Pascal 1.0). SOS 1.0's is on its System Utilities disk. SOS 1.2 was never released.
 - **The older drivers**, as builds of the sources there are:
 
   | Driver | Release | Code bytes | Disks |
@@ -18,6 +19,8 @@ disks, and the debugger maps them where SOS loads them. [Sos.md](../Sos.md) desc
   | `.PRINTER`, serial | 1.00 | 720 | Business BASIC 1.0 |
   | `.SILENTYPE` | 1.00 | 3,676 | Business BASIC 1.0 |
 
+- **The `.PROFILE` driver 1.00** by MicroMagic and Quark, 2,210 bytes, on another Business BASIC disk
+  (`Apple3BusBasic.dsk`). It isn't Apple's.
 - **Apple's Thunderclock driver**, `.TCLOCK` 1.30, from `TCLOCK.DRIVER` on the REVISION.A01 disk.
 - **Apple's programs that run as `SOS.INTERP`**: the Pascal III interpreters and the System Utilities.
 - **Not found online**: a RAM disk driver from Apple (the 1988 Apple III drivers list has none), and On Three's 512K RAM

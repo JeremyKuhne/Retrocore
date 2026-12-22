@@ -11,9 +11,9 @@
 ;;
 ;; - NAMFIL parses a file name string ("B:NAME.EXT") into FILNAM, an FCB that OPEN, NAME, KILL and FILES pass to
 ;;   the BDOS. PRGFIL, behind OPEN, LOAD, SAVE, RUN and MERGE, opens a file into its FDB and points PTRFIL at it.
-;; - FILOUT (from OUTDO) and FILOU3 write a byte to PTRFIL's file: SEQOUT into a sequential file's buffer, flushed a
-;;   record at a time, or RNDOUT into a random file's record buffer. INDSKC and INDSKB read one back: from the
-;;   buffer, refilled by REDREC, or from a random file's record buffer by RNDIN. INDSKC stops at a Control-Z.
+;; - FILOUT (from <PrintCharacter>) and FILOU3 write a byte to PTRFIL's file: SEQOUT into a sequential file's buffer,
+;;   flushed a record at a time, or RNDOUT into a random file's record buffer. INDSKC and INDSKB read one back: from
+;;   the buffer, refilled by REDREC, or from a random file's record buffer by RNDIN. INDSKC stops at a Control-Z.
 ;; - PUT and GET move a random file's record buffer to or from the file, split across 128-byte CP/M records by
 ;;   PHYGET and PHYPUT, which position the file with RNDREC.
 ;; - CPMRW makes every read and write call, through the function numbers INIT stores in CPMREA and CPMWRI: random
@@ -58,10 +58,10 @@ FN_LOF:
     LD A,[HL]
     JP ReturnByte                   ; return A as an integer
 
-;; Writes the character OUTDO is printing to the current file instead of the screen.
+;; Writes the character <PrintCharacter> is printing to the current file instead of the screen.
 ;;
-;; OUTDO jumps here, rather than calling, when PTRFIL is set, with the character and its HL still pushed.
-;; In:    PTRFIL = the file's FDB, the stack = the HL and AF that OUTDO pushed
+;; <PrintCharacter> jumps here, rather than calling, when PTRFIL is set, with the character and its HL still pushed.
+;; In:    PTRFIL = the file's FDB, the stack = the HL and AF that <PrintCharacter> pushed
 ;; See:   <FILOU3>
 FILOUT:
     POP HL
@@ -80,7 +80,7 @@ FILOU3:
     LD HL,[PTRFIL]                  ; HL = PTRFIL, the FDB
     LD A,[HL]                       ; A = the mode
     CP FILE_MODE_SEQUENTIAL_INPUT
-    JP Z,POPAHT                     ; an input file: restore AF and HL, and return
+    JP Z,PopAfHl                    ; an input file: restore AF and HL, and return
     CP FILE_MODE_RANDOM
     JP Z,RNDOUT
     POP AF
@@ -415,7 +415,7 @@ INDSKC:
 NAMFIL:
     CALL EvaluateExpression         ; evaluate the string
     PUSH HL
-    CALL FRESTR                     ; HL = its descriptor
+    CALL FreeStringOperand          ; HL = its descriptor
     LD A,[HL]                       ; A = its length
     OR A
     JP Z,BadFileNameError
@@ -537,9 +537,9 @@ ST_NAME_1:
     DEC B
     JP NZ,ST_NAME_1
     POP HL
-    CALL SYNCHR                     ; "AS"
+    CALL CheckCharacter             ; "AS"
     .byte 'A'
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte 'S'
     CALL NAMFIL                     ; the new name, in FILNAM
     PUSH HL
@@ -569,7 +569,7 @@ ST_OPEN:
     PUSH BC
     CALL EvaluateExpression         ; evaluate the mode
     PUSH HL
-    CALL FRESTR
+    CALL FreeStringOperand
     LD A,[HL]
     OR A
     JP Z,DERBFM                     ; an empty mode
@@ -590,13 +590,13 @@ ST_OPEN:
     JP NZ,DERBFM
 ST_OPEN_1:
     POP HL
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     PUSH DE                         ; D = the mode
     CP '#'
     CALL Z,CHRGTR                   ; skip an optional #
     CALL EvaluateByte               ; E = the file number
-    CALL SYNCHR
+    CALL CheckCharacter
     .byte ','
     LD A,E
     OR A
@@ -718,7 +718,7 @@ PRGFIL_5:
     CP FILE_MODE_RANDOM
     JP Z,PRGFIL_6
     CP FILE_MODE_SEQUENTIAL_INPUT
-    JP NZ,GTMPRT                    ; output: done, HL = TEMP
+    JP NZ,LoadWorkAndReturn         ; output: done, HL = TEMP
     CALL REDPTR                     ; input: read the first record
     LD HL,[TEMP]
     RET
@@ -731,7 +731,7 @@ PRGFIL_7:
     INC HL
     DEC C
     JP NZ,PRGFIL_7
-    JP GTMPRT                       ; HL = TEMP
+    JP LoadWorkAndReturn            ; HL = TEMP
 
 ;; Runs SYSTEM: closes every file and returns to CP/M.
 ;; In:    HL = the text after SYSTEM, zero = set at the end of the statement
@@ -844,7 +844,7 @@ ST_FILES_2:
 ST_FILES_3:
     LD A,[HL]
     INC HL
-    CALL OUTDO
+    CALL PrintCharacter
     LD A,C
     CP $04
     JP NZ,ST_FILES_5                ; not the end of the name
@@ -853,7 +853,7 @@ ST_FILES_3:
     JP Z,ST_FILES_4                 ; no extension: a space
     LD A,'.'
 ST_FILES_4:
-    CALL OUTDO
+    CALL PrintCharacter
 ST_FILES_5:
     DEC C
     JP NZ,ST_FILES_3
@@ -864,10 +864,10 @@ ST_FILES_5:
     CP D
     JP C,ST_FILES_6
     LD A,' '                        ; yes: two spaces
-    CALL OUTDO
-    CALL OUTDO
+    CALL PrintCharacter
+    CALL PrintCharacter
 ST_FILES_6:
-    CALL C,CRDO                     ; no: a new line
+    CALL C,PrintNewLine             ; no: a new line
     LD DE,FILNAM
     LD C,BDOS_SEARCH_NEXT
     CALL Bdos
@@ -962,7 +962,7 @@ RECLEN:
 RECLEN_1:
     PUSH HL
     LD HL,[LongestRecord]                  ; the longest record allowed
-    CALL DCOMPR
+    CALL CompareHlDe
     JP C,FCERR                      ; too long
     LD HL,FileData::RECORD_LENGTH
     ADD HL,BC
@@ -1047,7 +1047,7 @@ ST_GET:
     PUSH DE
     PUSH HL
     LD HL,RECORD_SIZE
-    CALL DCOMPR
+    CALL CompareHlDe
     POP HL
     JP NZ,ST_GET_1
     LD DE,$0000                     ; a 128-byte record is a CP/M record
@@ -1124,7 +1124,7 @@ ST_GET_9:
     LD H,A
     POP DE                          ; DE = the bytes left
     PUSH DE
-    CALL DCOMPR
+    CALL CompareHlDe
     JP C,ST_GET_10
     LD H,D                          ; HL = the fewer of them, the bytes to move this pass
     LD L,E
@@ -1133,7 +1133,7 @@ ST_GET_10:
     OR A
     JP Z,ST_GET_13                  ; GET
     LD DE,RECORD_SIZE
-    CALL DCOMPR
+    CALL CompareHlDe
     JP NC,ST_GET_11                 ; a whole CP/M record: no need to read it
     PUSH HL
     CALL PHYGET                     ; read the CP/M record to change part of it
@@ -1219,7 +1219,7 @@ PHYGET:
     LD H,[HL]
     LD L,A                          ; HL = the record in the buffer, plus 1
     INC DE                          ; DE = the one wanted, plus 1
-    CALL DCOMPR
+    CALL CompareHlDe
     POP HL
     LD [HL],E                       ; it will be in the buffer
     INC HL
@@ -1365,7 +1365,7 @@ FLDCHK_1:
     CALL GETRLN
     EX DE,HL
     POP DE
-    CALL DCOMPR
+    CALL CompareHlDe
     RET
 
 ;; Runs SAVE name,P: saves the program in binary, encoded so that it can be loaded and run but not listed.
@@ -1377,12 +1377,12 @@ FLDCHK_1:
 PROSAV:
     CALL CHRGTR                     ; skip the P
     LD [TEMP],HL
-    CALL SCCPTR                     ; line numbers, not pointers, in the program
+    CALL ConvertLinesToPointers::ToNumbers ; line numbers, not pointers, in the program
     CALL PROENC
     LD A,$FE                        ; a protected file
     CALL BINSAV_1                   ; write it and the program, and close the file
     CALL PROLOD
-    JP GTMPRT
+    JP LoadWorkAndReturn
 
 ;; Encodes the program from TXTTAB to VARTAB in place for a protected SAVE.
 ;;
@@ -1395,7 +1395,7 @@ PROENC:
     EX DE,HL
 PROENC_1:
     LD HL,[VARTAB]
-    CALL DCOMPR
+    CALL CompareHlDe
     RET Z                           ; at the end
     LD HL,ATNCON
     LD A,L
@@ -1439,7 +1439,7 @@ PROLOD:
     EX DE,HL
 PROLOD_1:
     LD HL,[VARTAB]
-    CALL DCOMPR
+    CALL CompareHlDe
     RET Z
     LD HL,SINCON
     LD A,L

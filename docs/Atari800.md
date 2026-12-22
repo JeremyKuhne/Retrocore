@@ -136,6 +136,17 @@ The OS, the floating point package and the cartridges are memory areas of their 
 `FloatingPoint.asm`'s and `AtariBasic.asm`'s breakpoints stop only where their ROM is, and a cartridge's only while it
 is in its slot. A dump that isn't one of the sources' builds debugs without them.
 
+**The display list.** The Variables view's Chips scope, on the 6502's top frame, has ANTIC's registers, most of which a
+program can only write, and the display list as ANTIC reads it: a row an instruction, with its address, the scan line it
+starts on, its mode and the GRAPHICS mode that uses it, the screen memory it reads, its scrolling and interrupt, and the
+one running. The scan lines are worked out from `DMACTL` and `VSCROL` as they are at the stop.
+
+**The drives.** Each 810's and 1050's 6507 is a thread beside the computer's, `Drive 1 6507` and so on, with its
+registers, a call stack, its own memory (`drive1:0x0180` in the memory view) and its firmware's source. They all run at
+once: a breakpoint in `Atari810.asm` or `Atari1050.asm` stops the machine when any of the drives reaches it, with the 6502
+wherever it is, in the middle of an instruction if need be, and stepping a drive's thread runs the whole machine until its
+instruction ends. A `sio` drive has no processor.
+
 **Atari BASIC.** A `basic` file (`.atari.bas`, or a `.bas` whose first line is `REM retrocore atari`) loads into BASIC's
 tables and RUNs, on the BASIC thread, as for the other BASICs: breakpoints on lines, stepping by statement, GOSUBs in
 the call stack, and the variables, arrays and FOR loops read from the variable value table and the run-time stack.

@@ -151,8 +151,8 @@ STATE_LANGUAGE_CARD_BANK = %00000100
 ;; The bit of <StateRegister> for PAGE2.
 STATE_PAGE_2 = %01000000
 
-;; The bits of the shadow register that an interrupt keeps: hi-res and Super Hi-Res. Text and the I/O space are always
-;; shadowed then.
+;; The bits of the shadow register that an interrupt keeps: hi-res and Super Hi-Res. Text page one and the I/O space are
+;; always shadowed then.
 INTERRUPT_SHADOW = %00011110
 
 ;; The bits of the speed register that an interrupt keeps.
@@ -511,8 +511,9 @@ PrintMessage16Far = $FFC4F7
 ;; The Control Panel.
 ControlPanel = $FF9283
 
-;; Shows text page two as a desk accessory, until Return or Escape is pressed.
-ShowTextPage2 = $FF91AC
+;; The Alternate Display Mode desk accessory: turns the copying of text page two to the slow memory on or off with
+;; Return, and leaves with Escape.
+AlternateDisplayMode = $FF91AC
 
 ;; What <UserCommandVector> starts as: goes to <UserJump> in emulation mode.
 CallUserCommand = $00FE19

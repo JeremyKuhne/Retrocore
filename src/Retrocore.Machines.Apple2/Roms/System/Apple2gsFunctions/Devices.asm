@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; The devices' reset, and what makes the machine as the Control Panel's settings have it.
 
-;; Starts the devices again after the ADB microcontroller has stopped itself: what <MicroVector> jumps to. It is
+;; Starts the devices again after the ADB microcontroller has reset itself: what <MicroVector> jumps to. It is
 ;; <ResetDevices> with the firmware's cursor kept.
 ;; Out: carry = clear
 .proc MicroInterrupt

@@ -102,7 +102,8 @@ CopyrightLines:
 ;; The ten jumps for the vectors from <FirmwareVectors> up, right after the four of <VectorTable1>.
 ;;
 ;; They write and read the battery-powered memory, set and read the time, show the Control Panel, apply the settings,
-;; print a message for an 8-bit and a 16-bit A, run the user's Control-Y routine, and show text page two.
+;; print a message for an 8-bit and a 16-bit A, run the user's Control-Y routine, and show the Alternate
+;; Display Mode accessory.
 .proc VectorTable2
     jml FIRMWARE_BANK + WriteSettings
     jml FIRMWARE_BANK + ReadSettings
@@ -113,7 +114,7 @@ CopyrightLines:
     jml PrintMessage8Far
     jml PrintMessage16Far
     jml CallUserCommand
-    jml ShowTextPage2
+    jml AlternateDisplayMode
 .endproc
 
 ;; The names of the people who made the machine (message $FE): in three columns, for a screen of 40.

@@ -58,7 +58,7 @@
     plb
     sta a:BreakAccumulator
 
-    ; The shadow and speed registers: fast, with shadowing on for the text pages, the I/O space and the language
+    ; The shadow and speed registers: fast, with shadowing on for text page one, the I/O space and the language
     ; card's area.
     lda ShadowRegister
     sta a:BreakShadow

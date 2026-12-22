@@ -697,6 +697,82 @@ public class AtariTapeTests
     }
 
     /// <summary>
+    ///  A turbo tape's pulses read back from a recording at their lengths, between the records of the loader before them and
+    ///  one after, however it was sampled, and with noise and a recorder that ran fast or slow.
+    /// </summary>
+    /// <param name="rate">The sample rate.</param>
+    /// <param name="fallsFirst">Whether a pulse falls first.</param>
+    /// <param name="speed">How fast the recorder ran.</param>
+    /// <param name="noise">The noise's span, where the pulses' is about 9,600.</param>
+    [TestMethod]
+    [DataRow(44_100, false, 1.0, 0.0)]
+    [DataRow(44_100, true, 1.0, 0.0)]
+    [DataRow(96_000, true, 1.0, 0.0)]
+    [DataRow(22_050, false, 1.0, 700.0)]
+    [DataRow(44_100, false, 1.05, 700.0)]
+    [DataRow(48_000, true, 0.95, 700.0)]
+    public void TurboRecordingReadsBack(int rate, bool fallsFirst, double speed, double noise)
+    {
+        // A pilot of 0.8 ms pulses, a short one, and bits of 0.25 and 0.55 ms, with a run of the shorter.
+        const int Unit = 20_000;
+        AtariTurboSettings settings = new(Unit, fallsFirst, HighBitFirst: true);
+        byte[] bytes = [0x00, 0xFF, 0xA5, .. new byte[100], .. Enumerable.Range(0, 256).Select(value => (byte)value)];
+        AtariTurboSignal pilot = new(AtariTurboKind.Signals, settings, [16, 0xE8, 0x03, 8, 1, 0]);
+        AtariTurboSignal data = new(AtariTurboKind.Bytes, settings, bytes, zeroLength: 5, oneLength: 11);
+        AtariTape tape = Records();
+        tape = new(
+        [
+            .. tape.Blocks,
+            new(700, 600, [], Durations: null, pilot),
+            new(0, 600, [], Durations: null, data),
+            .. tape.Blocks
+        ]);
+
+        AtariTape copy = AtariTapeWave.Read(Worn(AtariTapeWave.Write(tape, rate), speed, noise, stereo: false));
+
+        // The noise before the pilot, where there is no tone, reads as tones.
+        if (noise == 0) { copy.Blocks.Count.Should().Be(5); }
+        AtariTapeBlock[] records = [.. copy.Blocks.Where(record => record.Data.Length != 0)];
+        records.Select(record => record.Data).Should().BeEquivalentTo(
+            [.. tape.Blocks.Where(record => record.Turbo is null).Select(record => record.Data)],
+            options => options.WithStrictOrdering());
+
+        copy.Duration.Should().BeApproximately(tape.Duration / speed, 0.01);
+
+        AtariTapeBlock block = copy.Blocks.Single(item => item.Turbo is not null);
+        copy.Blocks.TakeWhile(item => item != block).Sum(item => item.Duration).Should().BeApproximately(
+            ((tape.Blocks[0].Duration + tape.Blocks[1].Duration + 0.7) / speed) - (block.Gap / 1000.0),
+            0.003);
+
+        List<(bool Level, double Length)> halves = [];
+        for (double at = block.Gap / 1000.0; at < block.Duration - 1e-9;)
+        {
+            bool level = block.LevelAt(at + 1e-7, out double until);
+            halves.Add((level, (until - at) * speed * Unit));
+            at = until;
+        }
+
+        halves.Count.Should().Be((1001 + (bytes.Length * 8)) * 2);
+        halves[0].Level.Should().Be(!fallsFirst);
+        List<byte> read = [];
+        for (int half = 2002; half < halves.Count; half += 16)
+        {
+            int value = 0;
+            for (int bit = 0; bit < 16; bit += 2)
+            {
+                double pulse = halves[half + bit].Length + halves[half + bit + 1].Length;
+                value = (value << 1) | (pulse > 8 ? 1 : 0);
+            }
+
+            read.Add((byte)value);
+        }
+
+        read.Should().Equal(bytes);
+        halves.Take(2000).Should().OnlyContain(half => Math.Abs(half.Length - 8) < 1.5);
+        AtariTape.Load(copy.ToCas()).Duration.Should().BeApproximately(copy.Duration, 0.0001);
+    }
+
+    /// <summary>
     ///  The codec tells the two formats apart and says what a recording loses.
     /// </summary>
     [TestMethod]

@@ -17,6 +17,9 @@ namespace Retrocore.Media.Atari;
 ///   tones' lengths.
 ///  </para>
 ///  <para>
+///   A turbo recorder's pulses aren't the two tones, and are read as their lengths (<see cref="AtariTurboWave"/>).
+///  </para>
+///  <para>
 ///   An Atari tape is stereo, with its sound on the left and the data on the right, so a stereo recording's right
 ///   channel is read, unless it is all but silent, and its left kept as the tape's <see cref="AtariTape.Sound"/>.
 ///  </para>
@@ -83,8 +86,11 @@ public static class AtariTapeWave
         }
 
         int channel = Channel(file);
-        List<double> changes = Changes(file, channel);
+        int rate = file.SampleRate;
+        List<(double Start, double End, AtariTurboSignal Signal)> pulses = AtariTurboWave.Read(file, channel);
+        List<double> changes = Changes(file, channel, pulses);
         List<AtariTapeBlock> blocks = [];
+        int turbo = 0;
         double position = 0;
 
         // The changes alternate, to space first; a record runs from one to space to the last to mark before a gap.
@@ -92,9 +98,12 @@ public static class AtariTapeWave
         {
             int end = first + 2;
             while (end < changes.Count && changes[end] - changes[end - 1] <= GapSeconds) { end += 2; }
+            Turbo(changes[first], ref position);
             Record([.. changes[first..Math.Min(end, changes.Count)]], blocks, ref position);
             first = end;
         }
+
+        Turbo(double.PositiveInfinity, ref position);
 
         // The tape after the last record, but for what Write adds.
         double rest = ((double)file.Frames / file.SampleRate) - position - Tail;
@@ -102,6 +111,17 @@ public static class AtariTapeWave
         AtariTape tape = new(blocks);
         if (file.Channels == 2 && channel == 1) { tape.Sound = AtariTapeSound.Read(file, channel: 0); }
         return tape;
+
+        // Adds the turbo blocks before a time.
+        void Turbo(double until, ref double position)
+        {
+            for (; turbo < pulses.Count && pulses[turbo].Start / rate < until; turbo++)
+            {
+                int gap = (int)Math.Max(0, Math.Round(((pulses[turbo].Start / rate) - position) * 1000));
+                blocks.Add(new(gap, AtariTape.StandardBaud, [], Durations: null, pulses[turbo].Signal));
+                position += blocks[^1].Duration;
+            }
+        }
     }
 
     // The right channel of two, where the data is, unless it hardly moves beside the left.
@@ -121,8 +141,8 @@ public static class AtariTapeWave
     }
 
     // The times, in seconds, at which the tone changes, the first to space. The list has an even count: the recording's
-    // end ends a last run of space.
-    private static List<double> Changes(WaveFile file, int channel)
+    // end ends a last run of space. A turbo block's pulses count as silence.
+    private static List<double> Changes(WaveFile file, int channel, List<(double Start, double End, AtariTurboSignal Signal)> turbo)
     {
         int window = (int)Math.Round(3 * file.SampleRate / SpaceHertz);
         double markStep = 2 * Math.PI * MarkHertz / file.SampleRate;
@@ -141,9 +161,11 @@ public static class AtariTapeWave
         Span<double> sums = stackalloc double[4];
         List<double> changes = [];
         bool mark = true;
+        int next = 0;
         for (int frame = 0; frame < file.Frames; frame++)
         {
-            double sample = file.Sample(frame, channel);
+            while (next < turbo.Count && turbo[next].End < frame) { next++; }
+            double sample = next < turbo.Count && turbo[next].Start <= frame ? 0 : file.Sample(frame, channel);
             Span<double> slot = products.AsSpan(frame % window * 4, 4);
             ReadOnlySpan<double> tone = tones.AsSpan(frame % file.SampleRate * 4, 4);
             for (int i = 0; i < 4; i++)

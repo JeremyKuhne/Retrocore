@@ -496,7 +496,7 @@ ResetAdb = $84FC
 ;; Inherit: <Apple2gsMonitor:SOFT_ENTRY_CHECK>
 SOFT_ENTRY_CHECK = $A5
 
-;; What the vector at $E10098 jumps to: <PrintMessage> and an rtl.
+;; What the vector at $E10098 jumps to: <Apple2gsFunctions:PrintMessage> and an rtl.
 PrintMessage8Far = $FFC4F3
 
 ;; What the vector at $E1009C jumps to: <PrintMessage::Message16> and an rtl.
@@ -546,10 +546,10 @@ MESSAGE_WELCOME = $FD
 ;; The message with the names of the people who made the machine: <Credits>.
 MESSAGE_CREDITS = $FE
 
-;; The first message that <ShowCopyright> prints, the machine's name.
+;; The first message that <Apple2gsFunctions:ShowCopyright> prints, the machine's name.
 MESSAGE_STARTUP = $FF
 
-;; The last message that <ShowCopyright> prints, before the ROM's version.
+;; The last message that <Apple2gsFunctions:ShowCopyright> prints, before the ROM's version.
 MESSAGE_ROM_VERSION = $0104
 
 ; The Toolbox's functions.
@@ -715,7 +715,7 @@ WriteSettingsVector = FirmwareVectors
 ;; The vector to <ApplySettings>.
 ApplySettingsVector = $E10094
 
-;; The vector to <PrintMessage>, called far.
+;; The vector to <Apple2gsFunctions:PrintMessage>, called far.
 ;; Also: TOPRINTMSG8 (IIGSFR87)
 PrintMessageVector = $E10098
 
@@ -857,7 +857,8 @@ SavedEmulation = $E10132
 ;; F: the mask for the characters that commands store as text.
 TextFilter = $E10133
 
-;; Not 0 while <ShowBreak> prints the instruction, for <ReadMemory> to take the program's memory as it was.
+;; Not 0 while <Apple2gsFunctions:ShowBreak> prints the instruction, for <ReadMemory> to take the program's memory as it
+;; was.
 ShowingBreak = $E10139
 
 ;; The address that a program starts at, a word.
@@ -878,11 +879,12 @@ NumberHigh = $E10140
 ;; How many digits the last number had.
 NumberDigits = $E10142
 
-;; A byte that the Control Panel's printer port screen clears when Return keeps its settings. <ResetMemory> clears it
-;; and the next.
+;; Whether the next `PR#` or `IN#` starts the printer port with the Control Panel's settings: 0 for yes. The serial
+;; firmware sets it at `PR#` and `IN#` and clears it with a character. The port's screen clears it when Return keeps
+;; its settings, and <ResetMemory> clears it and the next.
 PrinterPortFlag = $E10143
 
-;; A byte that the Control Panel's modem port screen clears when Return keeps its settings.
+;; The modem port's, as <PrinterPortFlag>.
 ModemPortFlag = $E10144
 
 ;; The high word of the number before a command's character.
@@ -1041,8 +1043,9 @@ EmulationStack = $010100
 ;; Text page two in bank $E0. <PowerUp> fills it and the page's length after it.
 TextPage2Slow = $E00800
 
-;; Two bytes that <PowerUp> clears once the Toolbox has started.
-BootFlags = $E10FFE
+;; A byte for each serial port, not 0 while the firmware has buffers for it. <PowerUp> clears both once the Toolbox has
+;; started.
+PortBuffersMade = $E10FFE
 
 ;; A byte that <PowerUp> clears when the Toolbox fails to start.
 ToolsLoadedFlag = $E115FF
@@ -1092,7 +1095,7 @@ SCHEDULER_VERSION = $0200
 
 ; Messages.
 
-;; The address of the character that <PrintMessage> prints, two bytes; the third is the bank.
+;; The address of the character that <Apple2gsFunctions:PrintMessage> prints, two bytes; the third is the bank.
 MessageAddress = $06
 
 ;; The first byte that is a character in a message. A lower one is a count, or 0.

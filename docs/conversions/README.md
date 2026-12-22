@@ -10,6 +10,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Apple IIgs Monitor (`Roms/System/Apple2gsMonitor.asm` and `Apple2gsMonitor/`) | Written in the style | [Apple2gsMonitor.md](Apple2gsMonitor.md) |
 | The Apple IIgs 80-column firmware (`Roms/System/Apple2gsFirmware.asm` and `Apple2gsFirmware/`) | Written in the style | [Apple2gsFirmware.md](Apple2gsFirmware.md) |
 | The Apple IIgs firmware's functions (`Roms/System/Apple2gsFunctions.asm` and `Apple2gsFunctions/`) | Written in the style, in part | [Apple2gsFunctions.md](Apple2gsFunctions.md) |
+| The Apple IIgs serial firmware (`Roms/System/Apple2gsSerial.asm` and `Apple2gsSerial/`) | Written in the style | [Apple2gsSerial.md](Apple2gsSerial.md) |
 | The IIe's shared equates (`Roms/System/IIeEquates.asm`) | Converted | [IIeEquates.md](IIeEquates.md) |
 | The IIe internal firmware (`Roms/System/Firmware.*`) | Converted | [Firmware.md](Firmware.md) |
 | Microsoft 6502 BASIC (`src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.*`, with AppleSoft's `src/Retrocore.Machines.Apple2/Roms/AppleSoft` and PET BASIC's `src/Retrocore.Machines.Commodore/Roms/Basic`) | Converted | [Basic.md](Basic.md) |

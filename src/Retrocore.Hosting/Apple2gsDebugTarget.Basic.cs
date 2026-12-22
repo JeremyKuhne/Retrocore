@@ -28,10 +28,10 @@ internal sealed partial class Apple2gsDebugTarget
     /// <remarks>
     ///  <para>
     ///   The SDK has the source of the ROM's Monitor and 80-column firmware, one build of each for each of ROMs 00, 01
-    ///   and 03, of its AppleSoft, which is the same in all three, and of the functions lower in ROM 01's bank
-    ///   <c>$FF</c> that the Monitor calls, and not of the rest. The Monitor's and the 80-column firmware's code runs in
-    ///   bank <c>$00</c> for programs and in bank <c>$FF</c> for the rest of the firmware, so each is a module in both;
-    ///   its symbols name bank <c>$00</c>'s first.
+    ///   and 03, of its AppleSoft, which is the same in all three, and of ROM 01's serial firmware and the
+    ///   functions lower in its bank <c>$FF</c> that the Monitor calls, and not of the rest. The Monitor's, the 80-column
+    ///   firmware's and the serial slots' code runs in bank <c>$00</c> for programs and in bank <c>$FF</c> for the rest
+    ///   of the firmware, so each is a module in both; its symbols name bank <c>$00</c>'s first.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -40,10 +40,14 @@ internal sealed partial class Apple2gsDebugTarget
         AddInBothBanks(SdkModules.Apple2gsFirmwarePath(directory), SdkModules.AssembleApple2gsFirmware);
 
         string functions = SdkModules.Apple2gsFunctionsPath(directory);
-        if (_version == Apple2gsRomVersion.Rom01 && File.Exists(functions))
+        if (_version == Apple2gsRomVersion.Rom01)
         {
-            AssemblyResult result = SdkModules.AssembleApple2gsFunctions(functions, _version);
-            debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom, relocation: FirmwareBank));
+            AddInBothBanks(SdkModules.Apple2gsSerialPath(directory), SdkModules.AssembleApple2gsSerial);
+            if (File.Exists(functions))
+            {
+                AssemblyResult result = SdkModules.AssembleApple2gsFunctions(functions, _version);
+                debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom, relocation: FirmwareBank));
+            }
         }
 
         string path = SdkModules.AppleSoftPath(directory);

@@ -438,8 +438,8 @@ VECTOR_TABLE_SIZE = $28
     ;; The Toolbox runs.
     Started:
     lda #0
-    sta BootFlags
-    sta BootFlags + 1
+    sta PortBuffersMade
+    sta PortBuffersMade + 1
     jsl FIRMWARE_BANK + PrepareClock
     jsr StartDiskPort
     jmp PrepareToolMemory

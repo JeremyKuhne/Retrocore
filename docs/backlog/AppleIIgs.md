@@ -339,8 +339,10 @@ What is missing:
   ([its log](../conversions/Apple2gsFirmware.md)). The debugger maps it in both banks too.
 - **The Monitor's functions** (phase 9): `Apple2gsFunctions.asm` builds bank `$FF`'s `$86BB`-`$C0FF` of ROM 01 ([its
   log](../conversions/Apple2gsFunctions.md)), with the Control Panel, the mouse firmware, the settings, the clock, the
-  interrupt handler and the Scheduler tool set, and the debugger maps it in that bank. The rest of the bank is next: the
-  ADB code, the tools and the slots' firmware.
+  interrupt handler and the Scheduler tool set, and the debugger maps it in that bank.
+- **The serial firmware** (phase 9): `Apple2gsSerial.asm` builds bank `$FF`'s `$4800`-`$55FF` and `$C100`-`$C2FF` of ROM
+  01 ([its log](../conversions/Apple2gsSerial.md)); `Apple2gsSerialFirmwareTests` calls it on the three ROMs. The rest
+  of the bank is next: slots 4 to 7's pages, the disk ports' and the ADB code, and the tools.
 
 Phases 2 to 7 are complete; `Apple2gsMouseFirmwareTests` calls the mouse firmware from AppleSoft and from machine code.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with

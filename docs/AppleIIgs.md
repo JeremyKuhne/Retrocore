@@ -146,6 +146,15 @@ It is the enhanced IIe's firmware made shorter with the 65C816's instructions. I
 printing Control-^ and a character, and it takes keys from the Toolbox's Event Manager while that runs. ROM 00 and
 ROM 01 have the same bytes; ROM 03's differ only in the addresses of the firmware's memory in bank `$E1`.
 
+## The serial firmware
+
+For ROM 01, the source of the serial ports' firmware is
+[`Apple2gsSerial.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSerial.asm): the ROM pages of slots 1 and 2,
+`$C100`-`$C2FF`, which the debugger shows in banks `$00` and `$FF`, and what they call, `$4800`-`$55FF` of bank `$FF`.
+It has BASIC's output, input and terminal mode, the commands, Pascal's entries, the extended interface, and the buffers
+that the serial chip's interrupts fill and empty. [Its log](conversions/Apple2gsSerial.md) lists where it differs from
+the *Firmware Reference*.
+
 ## Projects
 
 A [Retrocore project](../sdk/1/README.md) targets it as `apple2gs` (ROM 01) or `apple2gs-rom03`, in the `bare`
@@ -170,6 +179,7 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- A source of the ROMs but for AppleSoft, the Monitor, the 80-column firmware and part of ROM 01's functions.
+- A source of the ROMs but for AppleSoft, the Monitor, the 80-column firmware, and ROM 01's serial firmware and
+  part of its functions.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

@@ -198,11 +198,12 @@ internal sealed class DosDiskLayout(int sectorsPerTrack)
         Image.AsSpan(((track * sectorsPerTrack) + sector) * SectorSize, SectorSize);
 
     /// <summary>
-    ///  Encodes a name as the catalog stores it: 30 characters with bit 7 set, padded with spaces.
+    ///  Encodes a name as the catalog stores it: 30 characters with bit 7 set, padded with spaces. DOS's
+    ///  commands want a letter first, but its catalogs have names that do not start with one, so those are taken.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>Its 30 bytes.</returns>
-    /// <exception cref="ArgumentException">DOS takes no such name.</exception>
+    /// <exception cref="ArgumentException">The catalog cannot hold the name.</exception>
     internal static byte[] EncodeName(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);

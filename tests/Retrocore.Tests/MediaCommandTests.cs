@@ -202,6 +202,20 @@ public class MediaCommandTests
         File.ReadAllBytes(disk).Should().Equal(before);
         Run(0, "unlock", disk, "COOKED").Should().Be("Unlocked COOKED.\n");
 
+        // A change goes through a link to the image, and leaves a read-only one alone.
+        if (!OperatingSystem.IsWindows())
+        {
+            string link = Path.Join(folder, "link.dsk");
+            File.CreateSymbolicLink(link, disk);
+            Run(0, "rm", link, "COOKED");
+            Run(0, "ls", disk).Should().NotContain("COOKED");
+            new FileInfo(link).LinkTarget.Should().Be(disk);
+        }
+
+        File.SetAttributes(disk, FileAttributes.ReadOnly);
+        Run(1, "rm", disk, "MAZE").Should().Contain("read-only");
+        File.SetAttributes(disk, FileAttributes.Normal);
+
         string blocks = Write("work.po", MediaExplorerFixtures.ProDos(280));
         Run(1, "rm", blocks, "ANY").Should().Contain("does not change ProDOS files");
     }

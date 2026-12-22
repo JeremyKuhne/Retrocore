@@ -74,6 +74,9 @@ public class DosVolumeTests
         Free(changed).Should().Be(free);
         image.Should().Equal(before);
         if (format == "2MG") { added.AsSpan(added.Length - 7).ToArray().Should().Equal("COMMENT"u8.ToArray()); }
+        if (format != "2MG") { return; }
+        image[19] = 0x80;
+        Open(image, format).Invoking(locked => locked.Delete("MAZE")).Should().Throw<IOException>().WithMessage("*2MG image is locked*");
     }
 
     /// <summary>
@@ -188,6 +191,14 @@ public class DosVolumeTests
         volume = Open(image);
         IEditableVolume changed = Open(volume.Write("NEW", new byte[5000], new("S")));
         foreach (MediaFile file in volume.List()) { changed.Read(file.Path).Should().Equal(volume.Read(file.Path)); }
+
+        // A binary file whose length does not fit its sectors, so its address does not read.
+        image = MediaVolumeTests.Dos();
+        list = ((image[FirstEntry] * 16) + image[FirstEntry + 1]) * 256;
+        image[(((image[list + 12] * 16) + image[list + 13]) * 256) + 3] = 0x7F;
+        volume = Open(image);
+        volume.Invoking(disk => disk.Write("MAZE", [1], overwrite: true)).Should().Throw<ArgumentException>().WithMessage("*address*");
+        Open(volume.Write("MAZE", [1], new(Address: 0x2000), overwrite: true)).List()[0].Address.Should().Be(0x2000);
 
         // Two files with one list.
         image = MediaVolumeTests.Dos();

@@ -44,7 +44,7 @@ shows the line. It exits with 1 when it finds nothing.
 > retrocore media put games.dsk files/MAZE#062000
 Copied files/MAZE#062000, 300 bytes, to MAZE.
 
-> retrocore media put games.dsk maze.bin MAZE --type B --address $2000 --overwrite
+> retrocore media put games.dsk maze.bin MAZE --type B --address 0x2000 --overwrite
 Copied maze.bin, 300 bytes, to MAZE.
 ```
 
@@ -56,11 +56,13 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
 
 They change DOS 3.3 and 3.2 disks, in DSK, DO, PO, 2MG and D13 images, and take `--volume` as `ls` does. The image is
-written only once the whole change is made, and there is no undo.
+written only once the whole change is made, and the one it replaces is kept as its
+[backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a
+locked 2MG, is not changed.
 
 - `put` takes the name, type and address from a [copy's name](#copies), such as `MAZE#062000`; a name after the file,
   `--type` and `--address` say them instead. A file with neither is binary, at address 0. A type is a letter that `ls`
-  shows, or a ProDOS type such as `TXT` or `$06`. The contents are copied as they are, so text needs the Apple's own
+  shows, or a ProDOS type such as `TXT` or `'$06'`. The contents are copied as they are, so text needs the Apple's own
   characters and line ends.
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given. A locked file is not replaced, renamed or deleted.

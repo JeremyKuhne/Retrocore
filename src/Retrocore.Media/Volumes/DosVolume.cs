@@ -37,6 +37,8 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
     /// <inheritdoc/>
     public byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
+        ArgumentNullException.ThrowIfNull(path);
+
         // DOS pads a name with spaces, so it cannot end in one.
         path = path.TrimEnd(' ');
         options ??= new();
@@ -52,6 +54,13 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         DosFileType type = options.Type is { } named
             ? AppleVolumes.DosType(named)
             : (DosFileType)(existing?.TypeCode ?? (int)DosFileType.Binary);
+
+        // A binary file too damaged to give its address would lose it without a word.
+        bool wasBinary = existing?.TypeCode == (int)DosFileType.Binary;
+        if (type == DosFileType.Binary && wasBinary && (options.Address ?? existing?.Address) is null)
+        {
+            throw new ArgumentException($"The address of '{existing?.Path}' does not read, so give the new file one.", nameof(options));
+        }
 
         byte[] stored = Stored(type, options.Address ?? existing?.Address ?? 0, contents);
         editor.Write(index < 0 ? null : index, new(path, type, stored, options.Locked));
@@ -69,6 +78,7 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
     /// <inheritdoc/>
     public byte[] Rename(string path, string name)
     {
+        ArgumentNullException.ThrowIfNull(name);
         name = name.TrimEnd(' ');
         DosDiskEditor editor = Editor();
         int index = Unlocked(path);

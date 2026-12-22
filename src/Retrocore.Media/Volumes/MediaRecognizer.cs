@@ -129,8 +129,13 @@ public static class MediaRecognizer
             if (data is null) { return Or("2MG", []); }
             if (data.Length % AppleTrack == 0 && data.Length / AppleTrack is >= 35 and <= 40)
             {
-                return Or("2MG", AppleSectors(data, [proDosOrder], [], _ => "2MG", changed => TwoImgContainer.Replace(image, changed)));
+                return Or("2MG", AppleSectors(data, [proDosOrder], [], _ => "2MG", Replace));
             }
+
+            // A locked 2MG is a disk whose machine could not write it.
+            byte[] Replace(byte[] changed) => TwoImgContainer.IsLocked(image)
+                ? throw new IOException("The 2MG image is locked, so it is not changed.")
+                : TwoImgContainer.Replace(image, changed);
 
             return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG")] : []);
         }

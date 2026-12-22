@@ -38,7 +38,8 @@ namespace Retrocore.Debug;
 ///   <c>put image file [name]</c> copies a file onto the image, <c>rm</c> deletes one, <c>mv</c> renames one, and
 ///   <c>lock</c> and <c>unlock</c> do so, where the volume is an <see cref="IEditableVolume"/>. A file named as
 ///   <c>get</c> names an Apple II's copies gets back its name, type and address; <c>--type</c> and <c>--address</c> say
-///   them instead. The image is replaced whole, once the change is made.
+///   them instead. The image is written whole, once the change is made, and the one
+///   it replaces is kept as its backup (<see cref="ImageWriter"/>).
 ///  </para>
 /// </remarks>
 internal static class MediaCommand
@@ -153,15 +154,15 @@ internal static class MediaCommand
                 case ["put", string image, string file, string name] when !all && !json:
                     return Put(image, number, file, name, new(type, address), overwrite, output);
                 case ["rm", string image, string name] when !all && !overwrite && !json:
-                    Change(image, number, volume => volume.Delete(name));
+                    Change(image, number, volume => volume.Delete(name = Find(volume, name).Path));
                     output.WriteLine($"Deleted {Printable(name)}.");
                     return 0;
                 case ["mv", string image, string name, string renamed] when !all && !overwrite && !json:
-                    Change(image, number, volume => volume.Rename(name, renamed));
+                    Change(image, number, volume => volume.Rename(name = Find(volume, name).Path, renamed));
                     output.WriteLine($"Renamed {Printable(name)} to {Printable(renamed)}.");
                     return 0;
                 case [("lock" or "unlock") and string action, string image, string name] when !all && !overwrite && !json:
-                    Change(image, number, volume => volume.SetLocked(name, action == "lock"));
+                    Change(image, number, volume => volume.SetLocked(name = Find(volume, name).Path, action == "lock"));
                     output.WriteLine($"{(action == "lock" ? "Locked" : "Unlocked")} {Printable(name)}.");
                     return 0;
                 default:
@@ -204,25 +205,43 @@ internal static class MediaCommand
         return 0;
     }
 
-    // Changes a volume and writes the image it gives over the old one.
+    // Changes a volume, and writes the image it gives as a save does: over the image as it was read, through a link, and
+    // keeping the one it replaces as its backup. An image the machines would not write is left alone.
     private static void Change(string image, int? number, Func<IEditableVolume, byte[]> change)
     {
-        (IMediaVolume volume, MediaReading reading) = Open(image, number);
+        string name = Path.GetFileName(image);
+        string path = ImageWriter.Resolve(image);
+        if (MediaActions.IsReadOnlyImage(path) || MediaActions.IsReadOnlyImage(Path.GetFullPath(image)))
+        {
+            throw new IOException($"{name} is read-only, or in a library or cache that is.");
+        }
+
+        byte[] before = File.ReadAllBytes(path);
+        FileRevision read = FileRevision.Of(path, before);
+        (IMediaVolume volume, MediaReading reading) = Open(image, MediaRecognizer.Read(before, Path.GetExtension(image)), number);
         if (volume is not IEditableVolume editable)
         {
             throw new NotSupportedException($"Retrocore does not change {volume.FileSystem} files in this kind of image yet ({reading.Format}).");
         }
 
-        AtomicFile.WriteAllBytes(image, change(editable));
+        ImageWrite written = ImageWriter.Write(path, change(editable), read);
+        if (written.Outcome != "written")
+        {
+            throw new IOException(written.Outcome == "conflict"
+                ? $"{name} changed on disk meanwhile, so it is left as it is."
+                : $"{name} could not be written: it or its folder is read-only.");
+        }
     }
 
     private static IReadOnlyList<MediaReading> Read(string image) =>
         MediaRecognizer.Read(File.ReadAllBytes(image), Path.GetExtension(image));
 
     // The volume of a number, and the reading it is in.
-    private static (IMediaVolume Volume, MediaReading Reading) Open(string image, int? number)
+    private static (IMediaVolume Volume, MediaReading Reading) Open(string image, int? number) =>
+        Open(image, Read(image), number);
+
+    private static (IMediaVolume Volume, MediaReading Reading) Open(string image, IReadOnlyList<MediaReading> readings, int? number)
     {
-        IReadOnlyList<MediaReading> readings = Read(image);
         (IMediaVolume, MediaReading)[] volumes = [.. readings.SelectMany(reading => reading.Volumes.Select(volume => (volume, reading)))];
         if (volumes.Length == 0)
         {

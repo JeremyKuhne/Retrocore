@@ -55,7 +55,7 @@ internal sealed class DosDiskEditor
     /// </summary>
     /// <param name="replaced">The place in the catalog of the file it replaces, whose name stays, or null.</param>
     /// <param name="file">The file, with its contents as DOS stores them.</param>
-    /// <exception cref="ArgumentException">DOS takes no such name.</exception>
+    /// <exception cref="ArgumentException">The catalog cannot hold the name.</exception>
     /// <exception cref="IOException">The disk or its catalog is full.</exception>
     internal void Write(int? replaced, DosFile file)
     {
@@ -67,7 +67,8 @@ internal sealed class DosDiskEditor
         HashSet<int> used = Used(except: replaced);
         if (replaced is { } freed) { Free(_files[freed], used); }
 
-        // A text file's sectors of zeros are left out of its lists, as DOS leaves those a random-access file never wrote.
+        // A text file's sectors of zeros are left out of its lists, as DOS leaves those a random-access file never wrote:
+        // DOS ends the data at a zero byte, as at a sector left out.
         ReadOnlySpan<byte> contents = file.Contents.Span;
         int dataSectors = (contents.Length + SectorSize - 1) / SectorSize;
         int lists = Math.Max(1, (dataSectors + PairsPerList - 1) / PairsPerList);
@@ -137,7 +138,7 @@ internal sealed class DosDiskEditor
     /// </summary>
     /// <param name="index">Its place in the catalog.</param>
     /// <param name="name">Its new name.</param>
-    /// <exception cref="ArgumentException">DOS takes no such name.</exception>
+    /// <exception cref="ArgumentException">The catalog cannot hold the name.</exception>
     internal void Rename(int index, string name) =>
         DosDiskLayout.EncodeName(name).CopyTo(Disk, _files[index].Place + NameStart);
 

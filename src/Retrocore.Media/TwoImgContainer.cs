@@ -88,6 +88,14 @@ public sealed class TwoImgContainer
     }
 
     /// <summary>
+    ///  Gets whether a 2MG file's disk is locked.
+    /// </summary>
+    /// <param name="image">The file.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool IsLocked(ReadOnlySpan<byte> image) =>
+        (BinaryPrimitives.ReadUInt32LittleEndian(image[FlagsOffset..]) & Locked) != 0;
+
+    /// <summary>
     ///  Replaces a 2MG file's data, whatever its sector order, and keeps the rest of the file.
     /// </summary>
     /// <param name="image">The file.</param>

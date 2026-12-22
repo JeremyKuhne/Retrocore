@@ -58,7 +58,7 @@ internal interface IM68000Core
     byte Peek(uint address, bool supervisor);
 
     /// <summary>
-    ///  Advances the machine by one 68000 bus cycle or internal slot.
+    ///  Advances the machine by one 68000 bus cycle or internal slot, or one wait for the bus.
     /// </summary>
     void StepCycle();
 }

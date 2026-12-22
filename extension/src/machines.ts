@@ -1139,6 +1139,42 @@ export const machines: readonly Machine[] = [
             cocoSound
         ]
     },
+    {
+        id: "dragon64",
+        label: "Dragon 64",
+        detail: "6809, Extended Color BASIC with a 64K mode, serial and printer ports and 64 KB, on PAL",
+        configuration: { machine: "dragon", model: "dragon64" },
+        diskFormats: [],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: [],
+        cartridgeFormats: ["dgn", "rom"],
+        dos: false,
+        choices: [cocoCpu, cocoSound]
+    },
+    {
+        id: "tano64",
+        label: "Tano Dragon 64",
+        detail: "The Dragon 64 made for the United States, on NTSC",
+        configuration: { machine: "dragon", model: "tano64" },
+        diskFormats: [],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: [],
+        cartridgeFormats: ["dgn", "rom"],
+        dos: false,
+        choices: [cocoCpu, cocoSound]
+    },
+    {
+        id: "dragon200",
+        label: "Dragon 200",
+        detail: "Eurohard's Dragon 64, on PAL",
+        configuration: { machine: "dragon", model: "dragon200" },
+        diskFormats: [],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: [],
+        cartridgeFormats: ["dgn", "rom"],
+        dos: false,
+        choices: [cocoCpu, cocoSound]
+    },
     // Without dumps, the PETs build BASIC, the screen editor and the kernal from the SDK's sources. A tape starts in
     // the built-in Datasette, cassette #1, with PLAY down; a .prg goes in as the tape SAVE writes.
     {
@@ -1687,7 +1723,7 @@ const models: Record<string, Record<string, string>> = {
     apple2: { "": "iie-enhanced", enhanced: "iie-enhanced", original: "iie" },
     apple3: { iii: "" },
     coco: { "": "coco2" },
-    dragon: { "": "dragon32" },
+    dragon: { "": "dragon64" },
     pet: { "": "pet2001-basic2" },
     apple2gs: { "": "rom01" },
     bbc: { "": "bbcb" },

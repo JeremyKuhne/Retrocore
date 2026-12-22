@@ -57,7 +57,8 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Model I (Level II)",
         "TRS-80 Model I (Level I)", "TRS-80 Model III", "TRS-80 Model III (Level I)", "TRS-80 Model 4", "TRS-80 Model 4P",
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
-        "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Dragon 32", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
+        "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Dragon 32", "Dragon 64", "Tano Dragon 64", "Dragon 200",
+        "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
         "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
@@ -277,7 +278,8 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "apple2", model: "enhanced" })?.id, "apple2-iie-enhanced");
     assert.equal(catalogMachine({ machine: "apple2", model: "original" })?.id, "apple2-iie");
     assert.equal(catalogMachine({ machine: "coco" })?.id, "coco2", "the CoCo 2 is the Color Computer default");
-    assert.equal(catalogMachine({ machine: "dragon" })?.id, "dragon32", "the 32 is the only Dragon yet");
+    assert.equal(catalogMachine({ machine: "dragon" })?.id, "dragon64", "the 64 is the Dragon default");
+    assert.equal(catalogMachine({ machine: "dragon", model: "dragon32" })?.id, "dragon32");
     assert.equal(catalogMachine({ machine: "bbc" })?.id, "bbcb", "the Model B is the BBC Micro default");
     assert.equal(catalogMachine({ machine: "atari800" })?.id, "atari800", "the 800 is the Atari default");
     assert.equal(catalogMachine({ machine: "atari800", model: "atari400" })?.id, "atari400");

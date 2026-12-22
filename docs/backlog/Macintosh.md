@@ -121,6 +121,11 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
 33. In `docs/scsi`: `scsi-1-ansi-x3.131-1986`: *Small Computer System Interface (SCSI)*, ANSI X3.131-1986, the
     `apple-scsi-development-package-1.0-1986` (Apple, APDA, 1986): the driver and partition maps, and what the Plus's
     ROM asks of a disk, and the `seagate-st225n-product-manual-1986-02`: the commands of a 20 MB disk of the time.
+34. `inside-macintosh-files-ch2`: *Inside Macintosh: Files* (Apple, 1992), chapter 2, "Data Organization on Volumes":
+    HFS's B*-trees, catalog and extents.
+35. Not in the plans repository: *Macintosh Binary Transfer Format "MacBinary II" Standard Proposal* (1987),
+    `mac-binary-ii.txt` in the info-mac archive's `dev/info`. Its mirrors weren't reachable, so the header's offsets are
+    from excerpts and secondary descriptions, and are to be checked against it.
 
 Not found (searched December 2026: archive.org, Bitsavers, vintageapple.org): the *Macintosh Family Hardware
 Reference* (1988; archive.org lends it only, and [1] supersedes it), and any specification of the real-time clock chip
@@ -229,8 +234,7 @@ What it reuses:
 
 What is missing:
 
-- blank SCSI images with partitions;
-- MFS and HFS readers.
+- changing the files on MFS and HFS volumes.
 
 ## Evidence
 
@@ -302,6 +306,11 @@ What is missing:
   drive too, and from the hard disk that HD SC Setup made on the Plus; the Finder writes the disk; and the keys, the
   button and the pointer reach low memory (`MacSETests`, `AdbTransceiverTests`, `Pic1654ProcessorTests`,
   `MacPlusTests`). Its processor-direct slot is empty.
+- **The volumes** (phase 6): MFS and HFS in `Retrocore.Media/Macintosh`, from *Inside Macintosh* Volumes II
+  [4], IV [24] and V [25], the last for the partitions' map, and *Files* [34] for the trees' header records. An
+  exact copy is MacBinary II [35], whose header Unix's `file` reads. Every file on Apple's System 1.1, 4.1 and 6.0.8
+  disks reads, with each resource fork's header leading to its map (`MacVolumeTests`), as does the hard disk that
+  HD SC Setup and the Finder wrote (`MacPlusTests`).
 - **The clients:** the five models are in the extension's and the Desktop's catalogs and can be projects' machines, with
   the mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, the SE's Control, and Shift or
   Command held with the mouse, are left.
@@ -425,8 +434,10 @@ Then, from the documents (and the dumps where they hold the answer):
 
 ### 6. Media and software
 
-- MFS and HFS volumes read for listing and extracting files, raw and DiskCopy images converted, partitioned SCSI images
-  created blank.
+- MFS and HFS volumes read for listing and extracting files, partitioned disks' too, and raw and DiskCopy images
+  converted, built. Changing the files on them is not.
+- A blank SCSI image needs no partitions: Apple's HD SC Setup makes them, with its driver, which a machine starts from
+  and Retrocore cannot supply.
 - The serial ports in the clients as more than files: a terminal, and a printer port for a later ImageWriter.
 
 ### 7. ROM sources

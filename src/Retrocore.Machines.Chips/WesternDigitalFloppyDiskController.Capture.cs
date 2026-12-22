@@ -31,6 +31,9 @@ public sealed partial class WesternDigitalFloppyDiskController
             Selected = _selected,
             DoorsOpened = _doorsOpened,
             MotorCycles = _motorCycles,
+            MotorPulses = _motorPulses,
+            SpunUp = _spunUp,
+            InterruptLatched = _interruptLatched,
             Rotation = _rotation,
             Status = _status,
             Command = _command,
@@ -70,6 +73,9 @@ public sealed partial class WesternDigitalFloppyDiskController
         _selected = state.Selected;
         _doorsOpened = state.DoorsOpened;
         _motorCycles = state.MotorCycles;
+        _motorPulses = state.MotorPulses;
+        _spunUp = state.SpunUp;
+        _interruptLatched = state.InterruptLatched;
         _rotation = state.Rotation;
         _status = state.Status;
         _command = state.Command;

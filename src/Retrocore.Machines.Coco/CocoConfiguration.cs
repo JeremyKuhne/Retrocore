@@ -19,11 +19,18 @@ public sealed record CocoConfiguration
     /// <summary>
     ///  Gets the model's board.
     /// </summary>
-    public CocoBoard Board => Model == CocoModel.Dragon32 ? CocoBoard.Dragon32 : CocoBoard.Coco;
+    public CocoBoard Board => Model switch
+    {
+        CocoModel.Dragon32 => CocoBoard.Dragon32,
+        CocoModel.Dragon64 => CocoBoard.Dragon64,
+        CocoModel.Tano64 => CocoBoard.Tano64,
+        CocoModel.Dragon200 => CocoBoard.Dragon200,
+        _ => CocoBoard.Coco
+    };
 
     /// <summary>
     ///  Gets the RAM in kilobytes: 4, 16, 32 or 64 on a CoCo 1, 16 or 64 on a CoCo 2, 128 or 512 on a CoCo 3, 32 or
-    ///  64 on a Dragon 32; null picks the model's default (16, 64, 128 and 32).
+    ///  64 on a Dragon 32, and 64 on the other Dragons; null picks the model's default (16, 64, 128, 32 and 64).
     /// </summary>
     public int? RamKilobytes { get; init; }
 
@@ -35,7 +42,7 @@ public sealed record CocoConfiguration
     /// <summary>
     ///  Gets the artifact colors a composite monitor shows in 256-dot two-color graphics; on a CoCo 3, also in the
     ///  GIME's 256 and 320-dot two-color and 512 and 640-dot two and four-color graphics, in the order
-    ///  <c>$FF98</c>'s burst phase bit leaves. A PAL machine, the Dragon 32, shows none.
+    ///  <c>$FF98</c>'s burst phase bit leaves. A PAL machine, as the Dragons but the Tano are, shows none.
     /// </summary>
     public CocoArtifactColors ArtifactColors { get; init; }
 
@@ -63,13 +70,13 @@ public sealed record CocoConfiguration
     ///  Gets a model's default RAM in kilobytes.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <returns>16 for a CoCo 1, 64 for a CoCo 2, 128 for a CoCo 3 and 32 for a Dragon 32.</returns>
+    /// <returns>16 for a CoCo 1, 64 for a CoCo 2, 128 for a CoCo 3, 32 for a Dragon 32 and 64 for the others.</returns>
     public static int DefaultRamKilobytes(CocoModel model) => model switch
     {
         CocoModel.Coco1 => 16,
-        CocoModel.Coco2 => 64,
         CocoModel.Dragon32 => 32,
-        _ => 128
+        CocoModel.Coco3 => 128,
+        _ => 64
     };
 
     /// <summary>
@@ -84,7 +91,8 @@ public sealed record CocoConfiguration
             CocoModel.Coco1 => kilobytes is 4 or 16 or 32 or 64,
             CocoModel.Coco2 => kilobytes is 16 or 64,
             CocoModel.Dragon32 => kilobytes is 32 or 64,
-            _ => kilobytes is 128 or 512
+            CocoModel.Coco3 => kilobytes is 128 or 512,
+            _ => kilobytes == 64
         };
 
         if (!valid)
@@ -94,7 +102,8 @@ public sealed record CocoConfiguration
                 CocoModel.Coco1 => "A CoCo 1 has 4, 16, 32 or 64 KB of RAM.",
                 CocoModel.Coco2 => "A CoCo 2 has 16 or 64 KB of RAM.",
                 CocoModel.Dragon32 => "A Dragon 32 has 32 or 64 KB of RAM.",
-                _ => "A CoCo 3 has 128 or 512 KB of RAM."
+                CocoModel.Coco3 => "A CoCo 3 has 128 or 512 KB of RAM.",
+                _ => $"A {Board.Name} has 64 KB of RAM."
             });
         }
 

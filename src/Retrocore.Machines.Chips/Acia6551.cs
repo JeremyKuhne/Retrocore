@@ -26,10 +26,10 @@ namespace Retrocore.Machines.Chips;
 ///   without parity, 1 for 8 with parity).
 ///  </para>
 ///  <para>
-///   Command bits: 0 DTR, which enables the receiver, the transmitter and every interrupt; 1 disables the receive
-///   interrupt; 2-3 the transmitter: off with RTS high (0), on with its interrupt (1), on without it (2), or on with a
-///   break after the character, which here sends like 2 (3); 4 echoes what is received while the transmitter is off;
-///   5-7 the parity (bit 5 enables it).
+///   Command bits: 0 DTR, which enables the receiver, every interrupt and, but for <see cref="TransmitterNeedsDtr"/>,
+///   the transmitter; 1 disables the receive interrupt; 2-3 the transmitter: off with RTS high (0), on with its
+///   interrupt (1), on without it (2), or on with a break after the character, which here sends like 2 (3); 4 echoes
+///   what is received while the transmitter is off; 5-7 the parity (bit 5 enables it).
 ///  </para>
 ///  <para>
 ///   A board that has the chip with nothing attached, as the Apple III's built-in port, builds it unclocked: the
@@ -44,8 +44,8 @@ namespace Retrocore.Machines.Chips;
 ///   Interrupts: a received character with the receive interrupt enabled; on a clocked ACIA, the transmit data register
 ///   emptying, or staying empty as a character ends or as the interrupt is enabled, with the transmit interrupt
 ///   enabled; and a change of DCD or DSR, whose status bit then holds until the status is read, or until DTR goes off.
-///   Each needs DTR. Writing the command register to disable a source drops what it asked. While DTR is off the
-///   transmitter stops where it is, and a character in the shift register goes on when DTR comes back.
+///   Each needs DTR. Writing the command register to disable a source drops what it asked. While DTR is off a
+///   transmitter that needs it stops where it is, and a character in the shift register goes on when DTR comes back.
 ///  </para>
 ///  <para>
 ///   A character that arrives while RDRF is still set is lost, and sets the overrun bit; the one in the register stays,
@@ -156,6 +156,19 @@ public sealed class Acia6551 : ISerialLine
     ///  Gets whether the board clocks the ACIA.
     /// </summary>
     public bool Clocked => _tickLength != 0;
+
+    /// <summary>
+    ///  Gets whether DTR off stops the transmitter as well as the receiver, as Rockwell's R6551 does; Synertek's SY6551
+    ///  goes on sending.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Rockwell's 1985 data book says of the command register's bit 0 that "DTR also enables and disables the
+    ///   transmitter and receiver"; figure 7 of the SY6551's sheet in Synertek's 1983 one has "Disable Receiver and All
+    ///   Interrupts".
+    ///  </para>
+    /// </remarks>
+    public bool TransmitterNeedsDtr { get; init; } = true;
 
     /// <summary>
     ///  Gets the command register.
@@ -270,6 +283,8 @@ public sealed class Acia6551 : ISerialLine
     /// </summary>
     public bool CanReceive => ReceiverEnabled && (_status & ReceiveFull) == 0;
 
+    private bool TransmitterEnabled => DataTerminalReady || !TransmitterNeedsDtr;
+
     private bool ReceiverEnabled => DataTerminalReady && (Control & 0x10) != 0;
 
     private int TransmitterControl => (Command >> 2) & 3;
@@ -346,7 +361,7 @@ public sealed class Acia6551 : ISerialLine
                 {
                     _status &= unchecked((byte)~TransmitEmpty);
                 }
-                else if (DataTerminalReady && TransmitterControl != 0 && !ClearToSend)
+                else if (TransmitterEnabled && TransmitterControl != 0 && !ClearToSend)
                 {
                     Transmitted?.Invoke(Mask(value));
                 }
@@ -401,7 +416,7 @@ public sealed class Acia6551 : ISerialLine
     /// <param name="ticks">The ticks, at the rate the ACIA was built with.</param>
     public void Advance(int ticks)
     {
-        if (!Clocked || !DataTerminalReady) { return; }
+        if (!Clocked || !TransmitterEnabled) { return; }
         if (_shifting)
         {
             _shiftRemaining -= ticks * _tickLength;
@@ -471,7 +486,7 @@ public sealed class Acia6551 : ISerialLine
 
     private void RaiseTransmit()
     {
-        if (TransmitterControl == 1) { _sources |= TransmitSource; }
+        if (DataTerminalReady && TransmitterControl == 1) { _sources |= TransmitSource; }
     }
 
     // A change of DCD or DSR shows in the status, and interrupts with DTR on, unless the interrupt of an earlier one

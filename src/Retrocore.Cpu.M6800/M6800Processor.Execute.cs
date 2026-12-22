@@ -15,6 +15,10 @@ public sealed partial class M6800Processor<TBus>
         {
             Advance6801(opcode, cycle, total);
         }
+        else if (Model == M6800Model.Hd6301V1)
+        {
+            Advance6301(opcode, cycle, total);
+        }
         else if (opcode < 0x20 || opcode is >= 0x30 and <= 0x5F)
         {
             AdvanceInherent(opcode, cycle, total);
@@ -172,7 +176,7 @@ public sealed partial class M6800Processor<TBus>
         {
             case 0x01: break;
             case 0x06:
-                if ((r.CC & InterruptMask) != 0 && (r.A & InterruptMask) == 0) { _state.IrqDelay = 1; }
+                if ((r.CC & InterruptMask) != 0 && (r.A & InterruptMask) == 0) { DelayInterrupt(); }
                 r.CC = (byte)(r.A | Reserved);
                 break;
             case 0x07: r.A = r.CC; break;
@@ -183,7 +187,7 @@ public sealed partial class M6800Processor<TBus>
             case 0x0C: SetFlag(Carry, set: false); break;
             case 0x0D: SetFlag(Carry, set: true); break;
             case 0x0E:
-                if ((r.CC & InterruptMask) != 0) { _state.IrqDelay = 1; }
+                if ((r.CC & InterruptMask) != 0) { DelayInterrupt(); }
                 SetFlag(InterruptMask, set: false);
                 break;
             case 0x0F: SetFlag(InterruptMask, set: true); break;
@@ -220,6 +224,10 @@ public sealed partial class M6800Processor<TBus>
                 break;
         }
     }
+
+    // After CLI, or TAP clearing the I bit, one more instruction runs before an interrupt; on the HD6301V1 two more
+    // cycles must pass (the handbook's question on "CLI Instruction and Interrupt Operation").
+    private void DelayInterrupt() => _state.IrqDelay = Model == M6800Model.Hd6301V1 ? (byte)2 : (byte)1;
 
     private void AdvanceMemory(byte opcode, int cycle, int total)
     {

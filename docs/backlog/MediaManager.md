@@ -191,7 +191,8 @@ Each phase is one or more pull requests, with its command-line form.
 | 7. Check and rescue | Volume checks, repairs, deleted file recovery, compare; TRSDOS 1.3 and 2.3, NEWDOS/80 | Damaged test images report each planted fault, and repairs pass the check |
 | 8. Everything else | Commodore, Acorn, Atari, Adam, TI-99 and Portable Disk Drive writing and tapes; the VS Code view | As phases 1 to 6, for each system |
 
-Macintosh, Lisa, Alto and Lilith volumes arrive with those machines' own plans, through the same interface.
+The Macintosh's MFS and HFS volumes are read, and changing them is still to come. Lisa, Alto and Lilith volumes arrive
+with those machines' own plans, through the same interface.
 
 Test disks are built in code, and real ones stay outside the repository, as the ROM dumps do. The main check is the
 emulator: the original DOS must list, load, save to and delete from the images we write. Random sequences of edits must

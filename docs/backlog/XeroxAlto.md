@@ -5,11 +5,12 @@ documentation first. Implementation started 2026-12-17 at Jeremy's ask, ahead of
 `Retrocore.Cpu.Alto` ([progress](#progress)): phase 1 (the engine, its disassembler, debug view and ContrAlto 2
 oracle) is built. So is phase 2: the microassembler, ROM0's source (with the constant ROM) documented task by task,
 the control board's and ALU PROMs built from the manual, and the emulator's instruction set with its disassembler and
-assembler. Phase 3, the machine, has started: its memory and core (3a) run the emulator's instructions, and the
+assembler. Phase 3, the machine, is built: its memory and core (3a) run the emulator's instructions, and the
 display (3b) shows ROM0's picture, the keyboard, mouse and keyset (3c) answer, and the disk controller and Diablo
 drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diagnostics (3e) pass; it runs in the
-debugger, Start Machine and the Desktop, with its packs as drives (3f). The proposed
-decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+debugger, Start Machine and the Desktop, with its packs as drives (3f), and its boots match ContrAlto 2's (3g), which
+completes the phase. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a
+review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
 
@@ -614,8 +615,8 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   MOUSEX and MOUSEY.
 - **Phase 3d, the disk controller and the Diablo drive** (2026-12-18): `AltoDiskController` is the disk control board
   (drawing 216389H) under ROM0's KSEC and KWD, from section 6.1's tables and sheets 10-18; `DiabloDrive` the Model 31's
-  File Ready, Ready to Seek, Read or Write and seeks (the Diablo maintenance manual's interface lines, figure 7's seek
-  time); `DiabloPack` the `.dsk` image; and `DiabloTrack` a sector's 5,550 bit cells (the board's 3,330 kHz crystal
+  File Ready, Ready to Seek, Read or Write and seeks (the Diablo maintenance manual's interface lines, figure 7 of the
+  hardware manual for the seek time); `DiabloPack` the `.dsk` image; and `DiabloTrack` a sector's 5,550 bit cells (the board's 3,330 kHz crystal
   halved, 40 ms a turn, 12 sectors). Time is exact: a 170 ns cycle and a 600.6 ns bit cell in units of 1/33,300 µs. Each
   sector mark wakes KSEC; the bit counter is held clear for the sector's first 86 µs (a one-shot, sheet 16) and, with
   WFFO 0, at 15 until a 1 bit; each word wakes KWD until it blocks, and a word or sector not serviced in time sets the
@@ -643,7 +644,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   right, and each mouse button's mark in the cursor (red left, yellow middle, blue right). MadTest also reports
   "ACSOURCE ROM is old" for the dumped U3, which the SDK's PROM matches and which differs from manual section 3.4 (phase
   2c-3a; appendix G's ACSOURCE bug). CrtTest, the display linearity patterns, has nothing to check beyond phase 3b's
-  display. Left in phase 3: the ContrAlto 2 trace and screen comparison, and the machine in the extension.
+  display.
 - **Phase 3f-1, the machine as a host sees it** (2026-12-18): `AltoMachine` is an `IMachine`, with its clock (a step is
   one 170 ns cycle; an instruction step waits out the cycles a microinstruction spends waiting on the memory), lifecycle
   (a warm reset is the boot button), keyboard and memory inspection, and `AltoDisplay` is its `IVideoSource` (a frame is
@@ -686,3 +687,19 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   the Desktop list it; the Desktop's keys (Return, BS, TAB, ESC, DEL), a Boot button (Ctrl+F12), the 606x808 screen
   in its shape, and a three-button mouse that steps a dot at a time (left, middle and right are red, yellow and blue,
   and a right click over the picture is the blue button, not the screen's menu).
+- **Phase 3g, the boots against ContrAlto 2** (2026-12-22): the plans repository's runner has a `boot` mode that boots
+  a pack on ContrAlto 2 from reset for 60 million cycles and writes what ROM0 ran, the disk transfers and seeks, and
+  the screen. `AltoContraltoBootTests` (with `RETROCORE_ALTO_ORACLE` and `RETROCORE_ALTO_MEDIA`) boots the six
+  Bitsavers packs and finds each screen the same point for point; the transfers and seeks the same in the same order,
+  but for one; and the last three instructions of every run of eight microinstructions within a task that both ran
+  (about 1,800 to 1,900 a pack) taking the same cycles. The machines don't run in step cycle for cycle, because their
+  devices keep different time, and the documents decide for ours: a line is 224 cycles (section 4's 875 lines at 60
+  fields a second), where ContrAlto's is about 234, and seeks take the hardware manual's figure 7's time. The one seek
+  that differs is the operating system's try for cylinder 203, which the Model 31 lacks, made while the arm still
+  moves: here the not ready latch, left set by its try for a missing drive 1, ends the command first, as the disk
+  control board's sheets 11 and 15 have it. The boots also differ in a few branches: ContrAlto lets the disk word task
+  run once after WDINHIB (section 6.1 has it keep the task from awakening), doesn't report the drive not ready during
+  a seek (section 6.1's SWRNRDY), interrupts BITBLTs at other times, and has the Ethernet task. Checking the latch
+  against sheet 16 found one fault here, fixed: once a ready drive is selected, a latch left set by the other wakes
+  the disk sector task at once, not at the next sector. The runner gives ContrAlto host address 377B, which the Alto
+  without an Ethernet board reads. Phase 3 is complete.

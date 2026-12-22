@@ -245,6 +245,33 @@ public class Acia6551Tests
     }
 
     /// <summary>
+    ///  With DTR off Rockwell's transmitter holds its character, and Synertek's sends it, without its interrupt.
+    /// </summary>
+    /// <param name="needsDtr">Whether the transmitter needs DTR.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void DtrHoldsOnlyRockwellsTransmitter(bool needsDtr)
+    {
+        Acia6551 acia = new(new(1_000_000, 1)) { TransmitterNeedsDtr = needsDtr };
+        List<byte> sent = [];
+        acia.Transmitted = sent.Add;
+        acia.Write(3, 0x1F);
+        acia.Write(2, 0x04);
+        acia.Write(0, 0x41);
+        acia.Advance(1);
+        acia.Advance(acia.CyclesPerCharacter);
+        sent.Should().HaveCount(needsDtr ? 0 : 1);
+        acia.Interrupt.Should().BeFalse("DTR is off");
+        acia.CanReceive.Should().BeFalse();
+        acia.Write(2, 0x05);
+        acia.Advance(1);
+        acia.Advance(acia.CyclesPerCharacter);
+        sent.Should().Equal(0x41);
+        acia.Interrupt.Should().BeTrue("the transmit data register is empty");
+    }
+
+    /// <summary>
     ///  The transmitter stays off, holding its character, while command bits 2-3 are clear (RTS high).
     /// </summary>
     [TestMethod]

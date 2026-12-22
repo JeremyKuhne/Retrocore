@@ -299,8 +299,8 @@
     bra ClampMouse::KeepSigns
 .endproc
 
-;; Takes new limits for an axis from <ClampLow> and <ClampHigh>. A low limit that is above the high one changes places
-;; with it, but for one from $80 to $FF: that becomes the negative number of 8 bits.
+;; Takes new limits for an axis from <ClampLow> and <ClampHigh>. Limits of the same sign in the wrong order change
+;; places, but for a positive low one from $80 to $FF: that becomes the negative number of 8 bits.
 ;; In: A = 0 for X, 1 for Y
 ;; Entry:
 ;;   KeepSigns = only keeps the signs of both axes' limits, and puts those in order
@@ -341,9 +341,12 @@
     jsr CompareLimits
     bcs OrderLimits::Done
     bit MouseLimitsY
+
+    ; Falls into OrderLimits.
 .endproc
 
-;; Puts an axis's limits in order, once their low one is above the high one.
+;; Puts an axis's limits in order, once the low one is above the high one as numbers without a sign. It leaves limits
+;; around 0 as they are.
 ;; In: X = 0 for X, 2 for Y
 ;; In: negative = bit 7 of the limits' signs, overflow = bit 6
 .proc OrderLimits
@@ -490,7 +493,7 @@
     NegativeHigh:
     bvc SetLow
 
-    ;; Y's position did not overflow.
+    ;; Takes the signs of Y's limits, for a Y position or an overflow within a range past $7FFF.
     NoOverflowY:
     bit MouseLimitsY
 
@@ -575,8 +578,8 @@
     lda MouseOldHigh
     bpl CompareBoth
 
-    ;; The position's sign changed. Without an overflow in this difference it passed 0, so from a negative position it
-    ;; went past the high limit, and from a positive one past the low limit.
+    ;; The position's sign changed. Without an overflow in this difference it passed 0. In a range past $7FFF it thus
+    ;; left a negative position by the high limit, and a positive one by the low limit.
     SignChanged:
     sec
     txy

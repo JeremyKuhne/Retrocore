@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; The Apple IIgs's firmware functions, ROM 01 ($9C51-$C0FF of bank $FF)
 ;;
-;; What the Monitor and the 80-column firmware have <Apple2gsMonitor:CallFirmware> do, lower in the ROM's bank $FF,
-;; assembles byte-identically from these files, in address order:
+;; What the Monitor and the 80-column firmware have <Apple2gsMonitor:CallFirmware> do, and the firmware around it in
+;; the ROM's bank $FF, assembles byte-identically from these files, in address order:
 ;;
 ;; - Apple2gsFunctions/Mouse.asm, $9C51-$9F87: the mouse firmware, which slot 4's ROM calls.
 ;; - Apple2gsFunctions/Dispatcher.asm, $9F88-$A05C: <DispatchFunction> and its tables of the functions.

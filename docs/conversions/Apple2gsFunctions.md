@@ -66,7 +66,10 @@ Reference* for the registers.
 - `SchVersion` returns `$0200`. The table of versions in Apple's IIgs technical note #100 has `$0300`: it is for system
   software 6.0.
 - `SchAddTask` counts its task before it stores the address, and does not turn interrupts off for that.
-- `ClampMouse` puts limits in the wrong order right, but for a low one from `$80` to `$FF` above its high one: that
-  becomes a negative number, as if the program had stored only 8 bits.
-- `LimitMouse` looks at the signs of Y's limits for an X position that passes `$7FFF`, in a range from a positive limit
-  to a negative one. `Apple2gsMouseFirmwareTests` has it go to the low limit where Y's does not.
+- `ClampMouse` swaps limits in the wrong order when both have the same sign, but for a positive low one from `$80` to
+  `$FF`: that becomes a negative number, as if the program had stored only 8 bits. It takes a positive low limit and a
+  negative high one for a range that goes past `$7FFF`.
+- `LimitMouse` looks at the signs of Y's limits for an X position that passes `$7FFF` in such a range.
+  `Apple2gsMouseFirmwareTests` has it go to the low limit where Y's does not.
+- A position that a program stores outside its limits, when those have the same sign, goes to the wrong one of them if
+  its first movement passes 0: from -1 with the limits 0 and 1023, a movement of 5 goes to 1023.

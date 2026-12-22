@@ -99,11 +99,12 @@ public class Apple2gsMouseFirmwareTests
     }
 
     /// <summary>
-    ///  In a range that goes past $7FFF, a Y position does so, but an X position goes to its low limit: the ROM looks at
-    ///  the signs of Y's limits there.
+    ///  In a range that goes past $7FFF, a Y position does so, but an X position goes to its low limit unless Y has such
+    ///  a range too: the ROM looks at the signs of Y's limits there. A position outside its limits that passes 0 goes to
+    ///  the far one.
     /// </summary>
     [TestMethod]
-    public void AnXPositionPast7FffTakesTheSignsOfYsLimits()
+    public void PositionsPastTheSignTakeTheRomsLimits()
     {
         Apple2gsMachine machine = Applesoft(Apple2gsRomVersion.Rom01);
         AdbMouse mouse = machine.Mouse ?? throw new InvalidOperationException("The firmware is loaded.");
@@ -112,6 +113,8 @@ public class Apple2gsMouseFirmwareTests
         Read(0x7FF0, 0).Should().Be((0x1000, 0));
         Limit(machine, axis: 1, low: 0x1000, high: 0xF000);
         Read(0x7FF0, 0x7FF0).Should().Be((0x8018, 0x8018));
+        Limit(machine, axis: 0, low: 0, high: 1023);
+        Read(0xFFFF, 0x7FF0).X.Should().Be(1023);
 
         (int X, int Y) Read(int x, int y)
         {

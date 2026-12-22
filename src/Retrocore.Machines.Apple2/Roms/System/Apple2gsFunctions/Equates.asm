@@ -1059,7 +1059,8 @@ FIRST_TEXT = $20
 ;; In: A = the mode
 SetMouse = $C459
 
-;; Makes the mouse's screen holes and limits what they start as: INITMOUSE's code in slot 4's ROM.
+;; Makes the mouse's position, status and limits what they start as, and keeps its mode: INITMOUSE's code in slot 4's
+;; ROM.
 InitMouse = $C491
 
 ;; Reads the mouse's two bytes, in slot 4's ROM.

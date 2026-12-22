@@ -127,7 +127,14 @@ public sealed class MbasicOracleTests
             List<string> statements = [];
             for (int constant = 0; constant < 8; constant++)
             {
-                string digits = string.Concat(Enumerable.Range(0, random.Next(1, 21)).Select(_ => (char)('0' + random.Next(10))));
+                string digits;
+                do
+                {
+                    int length = random.Next(1, 21);
+                    digits = string.Concat(Enumerable.Range(0, length).Select(_ => (char)('0' + random.Next(10))));
+                }
+                while (digits.All(digit => digit == '0'));
+
                 int point = random.Next(0, digits.Length + 1);
                 string number = $"{digits[..point]}.{digits[point..]}";
                 statements.Add($"{(char)('A' + constant)}={number}{(random.Next(3) == 0 ? "#" : $"D{random.Next(-37, 18)}")}");

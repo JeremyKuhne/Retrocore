@@ -1,13 +1,20 @@
 ; retrocore: style=strict
-; The model of BASIC's character reader, <GetNextCharacter>, which the cold start copies to zero page.
+; The model of BASIC's character reader, <GetNextCharacter>, which BASIC copies to zero page as it starts.
 
-;; The model of <GetNextCharacter> and the random number seed, which <ColdStart> copies to zero page; this copy never
-;; runs.
+.if VERSION = 100
+
+;; 1.0's random seed, which <ResetInterpreter> copies to <RandomValue> together with <CharacterReaderTemplate>.
+RandomSeed:
+    .byte $80, $4F, $C7, $52, $58
+.endif
+
+;; The model of <GetNextCharacter> and the random number seed, which <ColdStart> (in 1.0, <ResetInterpreter>) copies
+;; to zero page; this copy never runs.
 ;;
 ;; The copy steps <TextPointer> to the next character of the program and reads it, skipping spaces. Its LDA's operand is
 ;; the pointer itself, in zero page, so the Apple III's extended addressing reads it through its X-byte,
 ;; <TextPointerXByte>, as it would a (zp),Y pointer; <CharacterReaderTemplate::GetCurrent> reads the same character
-;; again. The eight bytes after the code become <RandomValue>.
+;; again. The eight bytes after the code become <RandomValue> (in 1.0, `RandomSeed` before it does).
 ;;
 ;; Apple's listing marks its start, INITAT, as the start of the code that runs only at start and may later be reused
 ;; as buffer space, up to the end of <ColdStart>.
@@ -34,10 +41,12 @@
     sec
     sbc #$100-'0'
 
-    ;; Returns, with the seed after it.
+    ;; Returns; the seed is after it, but for 1.0.
     ;; Also: CHSRT (BB13)
     Done:
     rts
+    .if VERSION >= 110
     .byte 0, 0, 0, 0                        ; The random seed; ColdStart replaces two bytes of it
     .byte $10, $D6, $3A, $F1
+    .endif
 .endproc

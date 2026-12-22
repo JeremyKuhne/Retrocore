@@ -287,9 +287,11 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
     sta (DictionaryEntry),Y                 ; and the dictionary entry's new value
     iny
     lda Target+1
+    .if VERSION >= 110
     cmp #POINTER_PAGE_LIMIT                 ; keep the page in BASIC's range, $02-$81
     bcc *+4
     sbc #POINTER_PAGE_LIMIT-POINTER_PAGE_FIRST
+    .endif
     sta SourceEnd+1
     sta (DictionaryEntry),Y
     jsr CheckNoRelocations                  ; no base-relative relocations
@@ -823,8 +825,8 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
 ;;   then the next two bytes: two words.
 ;; - A string is a type mismatch.
 ;;
-;; The name is letters and digits, upper-cased into <NameBuffer>, of which the first 8 count; a name not found is an
-;; undefined-function error.
+;; The name is letters and digits, upper-cased into <NameBuffer> (in 1.0, <LongText>), of which the first 8 count; a
+;; name not found is an undefined-function error.
 ;; Errors: <ERROR_SYNTAX> = no name, <ERROR_TYPE_MISMATCH> = the wrong count of words or a string,
 ;;   <ERROR_UNDEFINED_FUNCTION> = the name not found
 ;; See: <Modules::CallByName>, <Modules::FindRecord>, <Modules::CallModule>
@@ -832,7 +834,9 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
 .proc Perform
     lda #Modules::RECORD_PROC
     sta ProcedureKind
+    .if VERSION >= 110
     lda #0
+    .endif
     ; Falls into Modules::CallByName.
 .endproc
 
@@ -847,6 +851,9 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
 ;; return address; <CallModule> returns to the caller from <PerformSavedReturn>. For a .FUNC, four placeholder bytes are
 ;; pushed after the arguments, as Pascal does. <ParameterWordCount>, <PointerParameterCount>, <ProcedureKind> and
 ;; <PerformSavedReturn> are single copies, so an `EXFN.` in another call's arguments overwrites the outer call's.
+;;
+;; In 1.0 the name goes in <LongText>, a period may follow it instead of an argument list, and <Functions::ExFn> and
+;; <Functions::ExFnInteger> push the placeholder bytes before the arguments.
 ;; In: A = the name's offset in <NameBuffer> (0 for `PERFORM`, 8 more for each level of `EXFN.`), ProcedureKind =
 ;;   <RECORD_PROC> for a .PROC or <RECORD_FUNC> for a .FUNC, TextPointer = the name's first character
 ;; Errors: <ERROR_SYNTAX> = no name, <ERROR_TYPE_MISMATCH> = the wrong count of words or a string,
@@ -854,7 +861,9 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
 ;; See: <Statements::Perform>, <Functions::ExFn>, <Functions::ExFnInteger>
 ;; Also: PERFEXF (BB13)
 .proc CallByName
+    .if VERSION >= 110
     sta ExfnNameOffset
+    .endif
     pla                                     ; set the return address aside
     sta PerformSavedReturn
     pla
@@ -863,18 +872,28 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
     sta ParameterWordCount
     sta PointerParameterCount
     lda #' '                                ; fill the name with spaces
+    .if VERSION = 100
+    ldx #NAME_LENGTH
+    .else
     ldx ExfnNameOffset
     inx
     ldy #NAME_LENGTH
+    .endif
 
     ;; Fills the next byte of the name.
     ;; Also: PERFE1 (BB13)
     FillName:
+    .if VERSION = 100
+    sta LongText-1,X
+    dex
+    bne FillName                            ; X ends as 0, the name's length so far
+    .else
     sta NameBuffer-1,X
     inx
     dey
     bne FillName
     ldx ExfnNameOffset
+    .endif
     jsr GetCurrentCharacter
     bne TakeCharacter
 
@@ -893,6 +912,8 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
     ;; A character that is not a letter, a digit or an opening parenthesis ends the name, and is skipped. Nothing limits
     ;; the name to 8 characters: a longer one runs on past its 8 bytes of <NameBuffer>, though only the first 8 are
     ;; compared. An empty name is a syntax error only for the outermost call, where X is 0.
+    ;;
+    ;; 1.0 skips only a period after the name, and doesn't check for an empty one.
     ;; Also: PERFE2 (BB13)
     NextCharacter:
     jsr GetNextCharacter
@@ -901,13 +922,26 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
     ;; Also: PERFE3 (BB13)
     TakeCharacter:
     beq ToFind                              ; the statement's end
+    .if VERSION = 100
+    jmp TestCharacter                       ; a patch, which comes back to LetterTested or AddCharacter
+
+    ;; Goes on after <Modules::TestCharacter>.
+    ;; In: A = the character, carry = set for a letter
+    LetterTested:
+    .else
     bcc AddCharacter                        ; a digit
     jsr IsLetter
+    .endif
     bcs AddCharacter
     cmp #'('
     beq ReadArgument
+    .if VERSION = 100
+    cmp #'.'
+    bne ToFind
+    .else
     txa
     beq ToSyntaxError
+    .endif
     jmp SkipEnd
 
     ;; Adds a letter or digit to the name, in upper case.
@@ -917,7 +951,11 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
     cmp #'Z'+1
     bcc *+4
     sbc #'a'-'A'
+    .if VERSION = 100
+    sta LongText-1,X
+    .else
     sta NameBuffer-1,X
+    .endif
     bne NextCharacter                       ; always
 
     ; The arguments.
@@ -1028,12 +1066,18 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
     ;; Finds the routine by name and type, checks its count of parameter words, and calls it.
     ;; Also: PERFE5 (BB13)
     Find:
+    .if VERSION = 100
+    lda #<(LongText)
+    sta FindRecord::SoughtName
+    lda #>(LongText)
+    .else
     lda #<(NameBuffer)
     clc
     adc ExfnNameOffset
     sta FindRecord::SoughtName
     lda #>(NameBuffer)
     adc #0
+    .endif
     sta FindRecord::SoughtName+1
     lda #0
     sta FindRecord::SoughtNameXByte
@@ -1045,7 +1089,8 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
     beq CallFound
     jmp TypeMismatchError
 
-    ;; Calls the routine found, from the entry point in its record, with room for a function's result.
+    ;; Calls the routine found, from the entry point in its record, with room for a function's result (which
+    ;; 1.0 has made already).
     ;; Also: PTMOK (BB13)
     CallFound:
     dey
@@ -1054,6 +1099,7 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
     dey
     lda (WalkPointer),Y
     sta FunctionJump+1
+    .if VERSION >= 110
     lda ProcedureKind
     cmp #RECORD_FUNC                        ; a .FUNC?
     bne *+6
@@ -1061,6 +1107,7 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
     pha
     pha
     pha
+    .endif
     jmp CallModule
 .endproc
 
@@ -1080,12 +1127,22 @@ LONG_SIZE = 8
 ;; See: <Functions::ExFn>, <Modules::CallByName>
 ;; Also: EXFNS (BB13)
 .proc ExFnInteger
+    .if VERSION = 100
+    pha                                     ; Four placeholder bytes, under the arguments
+    pha
+    pha
+    pha
+    .endif
     jsr Modules::StartFunction
     pla
     tay
     pla
+    .if VERSION = 100
+    jmp ReturnSignedWord
+    .else
     jsr ReturnSignedWord
     jmp Modules::FinishFunction
+    .endif
 .endproc
 
 .endscope
@@ -1094,13 +1151,17 @@ LONG_SIZE = 8
 .scope Modules continued
 
 ;; Starts an `EXFN.` or `EXFN%.`: a .FUNC, its name 8 bytes further on in <NameBuffer> than the call around it.
+;;
+;; 1.0 keeps one name only.
 ;; Also: PERFEX1 (BB13)
 .proc StartFunction
     lda #RECORD_FUNC
     sta ProcedureKind
+    .if VERSION >= 110
     lda ExfnNameOffset
     clc
     adc #NAME_LENGTH
+    .endif
     jmp CallByName
 .endproc
 
@@ -1115,6 +1176,12 @@ LONG_SIZE = 8
 ;; See: <Functions::ExFnInteger>, <Modules::CallByName>
 ;; Also: EXFN (BB13)
 .proc ExFn
+    .if VERSION = 100
+    pha                                     ; Four placeholder bytes, under the arguments
+    pha
+    pha
+    pha
+    .endif
     jsr Modules::StartFunction
     pla
     sta FacMantissa3
@@ -1129,13 +1196,18 @@ LONG_SIZE = 8
     lda #0
     sta FacMantissa4
     sta FacExtension
-    ; Falls into Modules::FinishFunction.
+    .if VERSION = 100
+    rts
+    .endif
+    ; In later versions, falls into Modules::FinishFunction.
 .endproc
 
 .endscope
 
 ; Modules: finishing a function call, and finding a record.
 .scope Modules continued
+
+.if VERSION >= 110
 
 ;; Finishes a function call: checks the stack, frees the name's place in <NameBuffer>, and backs <TextPointer> up one
 ;; character unless it is at the statement's end.
@@ -1159,6 +1231,7 @@ LONG_SIZE = 8
     jmp BackUpTextPointer
     rts
 .endproc
+.endif
 
 ;; Ends the statement with an undefined-function error.
 ;; Also: PERFERR (BB13)
@@ -1168,7 +1241,8 @@ LONG_SIZE = 8
 
 ;; Finds the linker record of type <ProcedureKind> whose 8-character name matches the one at <FindRecord::SoughtName>,
 ;; searching from <ModulesStart>.
-;; Out: zero = clear when found (set when not, or when nothing is invoked), WalkPointer = the record found
+;; Out: zero = clear when found (set when not, or when nothing is invoked, which 1.0 doesn't check), WalkPointer = the
+;; record found
 ;; Uses: A, Y, Temporary
 ;; Keeps: X
 ;; Also: PERFIND (BB13)
@@ -1180,8 +1254,10 @@ LONG_SIZE = 8
     ;; <SoughtName>'s X-byte.
     SoughtNameXByte = OtherPointerXByte
 
+    .if VERSION >= 110
     lda a:Segments::ModulesSegment
     beq Done                                ; nothing invoked
+    .endif
     lda ModulesStart
     sta WalkPointer
     lda ModulesStart+1

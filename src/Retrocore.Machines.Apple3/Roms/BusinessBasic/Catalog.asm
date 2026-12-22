@@ -306,8 +306,9 @@ HEADINGS_LENGTH = *-Headings
 ;;
 ;; Deleted entries, with a name length of 0, are skipped. The access shows `*` for read only, nothing for full access,
 ;; and `+` for anything else. A type beyond <TypeNames> shows as `TYP=` and two hex digits, or `PRO=` for ProDOS's
-;; types, from $E0, or $C0 in 1.2. 1.1 and 1.2 show nothing for any other access, and 1.1 takes six wrong characters,
-;; from <TypeNames> or what follows it, for any other type. At the directory's end it moves to the next stage.
+;; types, from $E0, or $C0 in 1.2. Before 1.23 it shows nothing for any other access, and before 1.2 it takes six wrong
+;; characters, from <TypeNames> or what follows it, for any other type. At the directory's end it moves to the next
+;; stage.
 ;; Out: carry = clear for a line made, or as <BlankLine> leaves it
 ;; See: <ReadEntry>, <WriteDate>, <WriteTime>
 ;; Also: CMP (BB13)
@@ -355,7 +356,9 @@ HEADINGS_LENGTH = *-Headings
     and #NAME_LENGTH_MASK
     beq FileLine                            ; 0: a deleted entry
     lda EntryBuffer+FileEntry::ACCESS
+    .if VERSION >= 110
     and #Files::FILE_ACCESS_UNLOCKED
+    .endif
     cmp #Files::FILE_ACCESS_LOCKED          ; read only: locked
 .if VERSION < 123
     bne CopyName
@@ -621,7 +624,7 @@ ProDosTypeText:
     .byte "PRO=  "
 .endif
 
-;; The six-character name of each SOS file type, 0 to 21, or to 15 in 1.1 and 17 in 1.2.
+;; The six-character name of each SOS file type, 0 to 21, or to 15 before 1.2 and 17 in 1.2.
 ;; Also: TYPTB (BB13)
 TypeNames:
     .byte "UNKNWN"

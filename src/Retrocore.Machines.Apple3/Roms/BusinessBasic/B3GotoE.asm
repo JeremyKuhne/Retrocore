@@ -16,6 +16,9 @@
 ;;
 ;; The entry, from <PushGoSubEntry>, holds <TextPointer> after the line number, where `RETURN` goes on, and the current
 ;; <CurrentLine>. It goes under <ExecuteStatement::StatementReturn>, the return address to <NextStatement>.
+;;
+;; In 1.0 the entry holds <TextPointer> before the line number, and `RETURN` skips the rest of the statement; and it
+;; goes on top of the return address, which stays for `RETURN`.
 ;; In: A = the character after `GOSUB`, flags as <GetCurrentCharacter> sets them
 ;; Entry:
 ;;   Transfer = goes to the line whose number is at <TextPointer>, returning to <NextStatement> to run it; `RUN n` comes
@@ -23,18 +26,26 @@
 ;; See: <Statements::Return>, <Statements::GoTo>
 ;; Also: GOSUB (BB13)
 .proc GoSub
+    .if VERSION = 100
+    jsr PushGoSubEntry                      ; TextPointer at the line number
+    .else
     jsr SaveTextPointer                     ; TextPointer at the line number
     jsr GetCurrentCharacter
     jsr ReadLineNumber                      ; pass the number
     jsr PushGoSubEntry
     jsr RestoreTextPointer                  ; back to the number, for GOTO
+    .endif
 
     ;; Goes to the line whose number is at <TextPointer>, returning to <NextStatement> to run it.
     ;; Also: RUNC2 (BB13)
     Transfer:
     jsr GetCurrentCharacter
     jsr Statements::GoTo
+    .if VERSION = 100
+    jmp NextStatement
+    .else
     rts
+    .endif
 .endproc
 
 ;; The `GOTO` statement: points <TextPointer> at the zero before the line with the number given, so <NextStatement> runs
@@ -118,13 +129,19 @@
 ;; Also: DATAIS (BB13)
 .proc Data
     jsr RejectDirectMode
+    .if VERSION = 100
+    bne SkipStatement                       ; always
+    .else
     bne Statements::Rem                     ; always
+    .endif
 .endproc
 
 ;; The `RETURN` statement, and `POP`: takes the newest <GoSubEntry> off the stack, with any `FOR` entries above it.
 ;;
 ;; `RETURN` goes on from the entry's text pointer, after the `GOSUB`, on its line; `POP` goes on after itself. Both
 ;; share this handler, and Y, <DispatchStatement>'s index into <StatementTable>, tells them apart.
+;;
+;; In 1.0 the entry's text pointer is before the `GOSUB`'s line number, so `RETURN` skips to the statement's end.
 ;; In: Y = the statement's index in <StatementTable>, times two, zero = set for a terminator
 ;; Errors: RETURN WITHOUT GOSUB when no `GOSUB` entry is under the `FOR` entries
 ;; Entry:
@@ -134,8 +151,15 @@
 .proc Return
     bne Statements::GoTo::Done              ; more follows: NextStatement gives the syntax error
     lda #$FF
+    .if VERSION = 100
+    sta AssignedVariable                    ; meant to match no variable's address
+    .else
     sta ForVariableType                     ; matches no FOR entry
+    .endif
     jsr FindForFrame
+    .if VERSION = 100
+    txs                                     ; even for RETURN WITHOUT GOSUB
+    .endif
     cmp #TOKEN_GOSUB
     beq RestoreCaller
     ldx #ERROR_RETURN_WITHOUT_GOSUB
@@ -148,11 +172,14 @@
     jmp ReportError
 
     ;; Takes the entry off: the stack is cut to it, which drops <NextStatement>'s return address and the `FOR` entries,
-    ;; and `RETURN`'s <CurrentLine> and <TextPointer> come from it.
+    ;; and `RETURN`'s <CurrentLine> and <TextPointer> come from it. In 1.0 the stack is at the entry already, and the
+    ;; return address is under it.
     ;; In: X = the entry's place on the stack
     ;; Also: RETU1 (BB13)
     RestoreCaller:
+    .if VERSION >= 110
     txs
+    .endif
     pla                                     ; TOKEN_GOSUB
     pla                                     ; the line number's low byte
     cpy #<(TOKEN_POP*2)
@@ -176,7 +203,10 @@
     tya
     adc TextPointerXByte
     sta TextPointerXByte
+    .if VERSION >= 110
     jmp NextStatement::SavePlace
+    .endif
+    ; In 1.0, falls into SkipStatement: the entry's text pointer is before the line number.
 .endproc
 
 .endscope
@@ -290,7 +320,11 @@
     pla
     pla
     pla
+    .if VERSION = 100
+    rts
+    .else
     jmp NextStatement
+    .endif
 .endproc
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -338,12 +372,18 @@
     pla
     cmp #TOKEN_GOSUB
     bne GoToEntry
+    .if VERSION = 100
+    jsr PushGoSubEntry
+    jsr GoToEntry
+    jmp NextStatement
+    .else
     jsr SaveTextPointer
     jsr SkipStatement                       ; GOSUB's entry goes on after the statement
     jsr PushGoSubEntry
     jsr RestoreTextPointer
     jsr GoToEntry
     rts
+    .endif
 
     ;; Reads the line number after <TextPointer> and goes to it through <Statements::GoTo::ToLineNumber>.
     ;; Also: DOONGT (BB13)
@@ -530,7 +570,12 @@
     ldx AssignedVariableXByte
     lda AssignedVariable
     ldy AssignedVariable+1
+    .if VERSION = 100
+    jsr LongInteger::StoreFac
+    rts
+    .else
     jmp LongInteger::StoreFac
+    .endif
 .endproc
 
 .scope Statements continued
@@ -619,16 +664,33 @@
     ;; Also: FIXBAK (BB13)
     SetBackPointer:
     jsr Variables::VariableOffset
+    .if VERSION = 100
+    txa                                     ; ArrayElementFound, as VariableOffset leaves X
+    bmi ArrayElement
+    lda #STRING_TYPE_SIMPLE_VARIABLE
+    .byte $2C                               ; BIT absolute skips the LDA
+
+    ;; Takes an array element's type.
+    ArrayElement:
+    lda #STRING_TYPE_ARRAY_ELEMENT
+    ldy #0
+    sta (DestinationEnd),y
+    .endif
     lda AssignedVariable+1
     ldy AssignedVariableXByte
     jsr Memory::PackPages                   ; the offset, packed to 16 bits
+    .if VERSION = 100
+    cpy #$FE
+    .else
     cpy #$FF
+    .endif
     bcc Variables::VariableOffset::VariableError
     ldy #2
     sta (DestinationEnd),y
     dey
     lda AssignedVariable
     sta (DestinationEnd),y
+    .if VERSION >= 110
     txa                                     ; ArrayElementFound, as VariableOffset leaves X
     bmi ArrayElement
     lda #STRING_TYPE_SIMPLE_VARIABLE
@@ -639,6 +701,7 @@
     lda #STRING_TYPE_ARRAY_ELEMENT
     dey
     sta (DestinationEnd),y
+    .endif
 
     ;; Returns, for `LET`.
     ;; Also: LETRTS (BB13)
@@ -784,11 +847,17 @@
 
 ;; Ends the output line: a RETURN, then a line feed when the output goes to the console or another device rather than
 ;; a disk file; <TerminalPosition> goes back to 0.
+;;
+;; 1.0 clears <TerminalPosition> first, as its <PrintCharacter> doesn't count.
 ;; Uses: A, Temporary, KeptY
 ;; Entry:
 ;;   Return = returns; `PRINT`'s list branches here
 ;; Also: CRDO (BB13)
 .proc PrintNewline
+    .if VERSION = 100
+    lda #0
+    sta TerminalPosition
+    .endif
     lda #CHARACTER_RETURN
     jsr PrintCharacter
     stx Temporary
@@ -805,11 +874,13 @@
     lda #CHARACTER_LINE_FEED
     jsr PrintCharacter
 
-    ;; Sets the column back to 0 and takes X and Y back.
+    ;; Sets the column back to 0 (but for 1.0) and takes X and Y back.
     ;; Also: DOLFRT (BB13)
     ResetColumn:
+    .if VERSION >= 110
     ldx #0
     stx TerminalPosition
+    .endif
     ldx Temporary
     ldy KeptY
 
@@ -861,8 +932,13 @@
     jsr CheckCloseParenthesis
     jsr BackUpTextPointer                   ; back one, for ContinuePrint's GetNextCharacter
     plp
+    .if VERSION = 100
+    bcc PrintSpaces                         ; SPC(; n is in X unless BackUpTextPointer crossed a page
+    ldx Temporary
+    .else
     ldx Temporary
     bcc PrintSpaces                         ; SPC(
+    .endif
     bne NotZero
     jmp Statements::ToIllegalQuantity
 
@@ -900,6 +976,9 @@
     ;; Prints a space and counts it.
     ;; Also: XSPAC1 (BB13)
     One:
+    .if VERSION = 100
+    inc TerminalPosition
+    .endif
     jsr PrintSpace
     bne Next
 .endproc
@@ -994,6 +1073,8 @@
 ;;
 ;; A file's character goes out with a one-byte SOS `WRITE` through <Console::CharacterParameters>, with the file's
 ;; reference number put in for the call.
+;;
+;; 1.0 doesn't count it.
 ;; In: A = the character, OutputFileNumber = the output file, negative for the console
 ;; Out: A = the character
 ;; Entry:
@@ -1001,7 +1082,9 @@
 ;; See: <WriteConsoleCharacter>
 ;; Also: OUTDO (BB13)
 .proc PrintCharacter
+    .if VERSION >= 110
     inc TerminalPosition
+    .endif
     bit OutputFileNumber
     bmi Send                                ; the console
     sta Console::Character
@@ -1049,13 +1132,18 @@
 
 ;; The `PRINT` statement: `PRINT# n;` to a file, `PRINT USING`, or `PRINT` to the console.
 ;;
-;; For the console, the cursor's column is read first, so commas and `TAB(` count from where the cursor is.
+;; For the console, the cursor's column is read first, so commas and `TAB(` count from where the cursor is; 1.0 goes by
+;; <TerminalPosition> alone.
 ;; In: A = the character after `PRINT`, flags as <GetCurrentCharacter> sets them
 ;; See: <Statements::PrintList>, <PrintUsing::Statement>
 ;; Also: DOPRINT (BB13)
 .proc Print
     cmp #'#'
+    .if VERSION = 100
+    bne CheckUsing
+    .else
     bne ReadColumn
+    .endif
     lsr FileAccessMode
     jsr Files::TakeFileAndRecord
     lda CurrentFileNumber
@@ -1081,6 +1169,8 @@
     jsr GetCurrentCharacter
     jmp Statements::PrintList
 
+    .if VERSION >= 110
+
     ;; Reads the cursor's column into <TerminalPosition> when the output goes to the console.
     ;; Also: GPRNT2 (BB13)
     ReadColumn:
@@ -1094,6 +1184,7 @@
     ;; Also: GPR4 (BB13)
     ToCheckUsing:
     jmp CheckUsing
+    .endif
 .endproc
 
 .endscope
@@ -1132,6 +1223,15 @@
 
 ;; `LIST`'s output, which wraps a long line to the column its text started in.
 .scope Lister
+
+.if VERSION = 100
+
+;; Prints a space: 1.0 doesn't wrap its listings.
+WrapSpace = PrintSpace
+
+;; Prints a character: 1.0 doesn't wrap its listings.
+WrapCharacter = PrintCharacter
+.else
 
 ;; Prints a space as <Lister::WrapCharacter> does.
 ;; Also: ROUTSPC (BB13)
@@ -1178,5 +1278,6 @@
     pla
     jmp PrintCharacter
 .endproc
+.endif
 
 .endscope

@@ -24,13 +24,16 @@
 ;; - seeds two bytes of <RandomValue> from timers;
 ;; - calls <ResetInterpreter>, <Console::Initialize> (which opens the console and prints the sign-on) and
 ;;   <EraseProgram> (which leaves an empty program, no variables and the stack pointer at <STACK_END>);
-;; - in 1.1, has the `RESET` key call `Console::ResetKeyPressed`;
+;; - in 1.0 and 1.1, has the `RESET` key call `Console::ResetKeyPressed`;
 ;; - points the <ModuleCallJump> jump at <Modules::CallBasic>, for invokable modules;
 ;; - runs `HELLO` as the direct command `RUN HELLO`, through <Statements::Run>, when
 ;; <GET_FILE_INFO at SOS_GET_FILE_INFO> finds it, and
 ;;   otherwise goes to <CommandLoop> without a message (the run-time build reports the SOS error).
 ;;
 ;; 1.3 first takes a program name the program selector left in zero page and runs that program instead.
+;;
+;; 1.0 leaves zero page as SOS gives it, pushes the zero after <ResetInterpreter>, above where its stack starts, and
+;; leaves the seed and the copying of the character reader to that.
 ;; See: <ResetInterpreter>, <Console::Initialize>, <EraseProgram>, <SosCalls::HelloInformation>
 ;; Also: INIT (BB13)
 .proc ColdStart
@@ -44,6 +47,10 @@
     ;; The high byte of a timer of the 6522 at $FFE0.
     SecondTimerHigh = $FFE9
 
+    .if VERSION = 100
+    cli
+    stx StatementStack
+    .endif
     lda BankRegister
     sta a:Console::AnyKeyBank
     sta BasicBank
@@ -51,6 +58,9 @@
     brk                                     ; REQUEST_SEG bank 0's $2000-$21FF
     .byte SOS_REQUEST_SEGMENT
     .word Segments::ReserveList
+    .if VERSION = 100
+    jsr Segments::FindForBasic              ; The program's memory
+    .else
     pha                                     ; The zero that stops FindForFrame
     .if VERSION >= 130
 
@@ -126,18 +136,23 @@
     sta RandomValue+4
     lda SecondTimerHigh
     sta RandomValue+5
+    .endif
     jsr ResetInterpreter
+    .if VERSION = 100
+    lda #0
+    pha                                     ; Meant to stop FindForFrame, but 1.0's stack starts below it
+    .endif
     jsr Console::Initialize
     jsr EraseProgram
     .if VERSION >= 130
     jsr ProgramPrefix::SaveSos              ; 1.3: keep SOS's prefix in SosPrefix
     .endif
-    .if VERSION = 110
+    .if VERSION < 120
 
     ;; The address SOS calls for the RESET key's interrupt (NMI): the operand of a JMP in SOS's global page.
     ResetKeyHandler = $1911
 
-    lda #<(Console::ResetKeyPressed)        ; 1.1: the RESET key stops the program
+    lda #<(Console::ResetKeyPressed)        ; 1.0 and 1.1: the RESET key stops the program
     ldy #>(Console::ResetKeyPressed)
     sta ResetKeyHandler
     sty ResetKeyHandler+1
@@ -235,12 +250,12 @@
     jsr GetCurrentCharacter                 ; Reads the H
     jmp Statements::Run
 .endproc
-.if VERSION = 110
+.if VERSION < 120
 
 .scope Console continued
 
-;; 1.1's handler for the RESET key's interrupt, which SOS calls with its own zero page in place: reports a `CONTROL-C`
-;; and a key, both waiting, as BASIC's own zero page keeps them.
+;; 1.0's and 1.1's handler for the RESET key's interrupt, which SOS calls with its own zero page in place: reports a
+;; `CONTROL-C` and a key, both waiting, as BASIC's own zero page keeps them.
 ;;
 ;; The program stops before its next statement. <HandleBreak> takes the key's bit, still set, as the sign to stop even
 ;; with `ON ERR` on, which a `CONTROL-C` alone doesn't; the `ON KBD` line isn't run.

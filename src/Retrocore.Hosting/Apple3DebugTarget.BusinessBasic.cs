@@ -20,18 +20,20 @@ internal sealed partial class Apple3DebugTarget
     private const ushort StatementStackAddress = BusinessBasicDialect.ZeroPage + 0x97;
     private const int BasicStackPage = BusinessBasicDialect.ZeroPage + 0x100;
 
-    // The stack entries' tokens and sizes: FOR's 20 bytes, and GOSUB's six.
+    // The stack entries' tokens and sizes: FOR's 20 bytes, and GOSUB's six. In 1.0, whose GOSUB leaves the entry on top
+    // of the statement's return address, that makes eight.
     private const byte ForToken = 0x81;
     private const byte GosubToken = 0xBE;
     private const int ForSize = 20;
     private const int GosubSize = 6;
+    private const int GosubSize10 = 8;
+    private const int Version10 = 100;
     private const byte OnErrActive = 0x80;
 
-    // TEMPPT and the first of the string temporaries, TEMPST; SUBFLG; and STKEND, where STKINI leaves the stack.
+    // TEMPPT and the first of the string temporaries, TEMPST; and SUBFLG.
     private const ushort TemporaryPointerAddress = BusinessBasicDialect.ZeroPage + 0x26;
     private const byte FirstTemporary = 0x29;
     private const ushort SubscriptFlagAddress = BusinessBasicDialect.ZeroPage + 0x0A;
-    private const byte EmptyStack = 0xFE;
 
     // The start of SOS's kernel in the system bank.
     private const int SosKernelStart = 0xB800;
@@ -40,9 +42,9 @@ internal sealed partial class Apple3DebugTarget
     // The end of the switchable banks' window.
     private const int SwitchableEnd = 0xA000;
 
-    // The versions of Business BASIC the SDK's source builds and Apple's disks have, 1.23, 1.1, 1.2 and 1.3. They share
-    // the zero page and the stack's entries. The version last in memory is first, 1.23 until one is, as its module is
-    // among the session's. The array is replaced, not changed: the session reads it while the machine runs.
+    // The versions of Business BASIC the SDK's source builds and Apple's disks have, 1.23, 1.0, 1.1, 1.2 and 1.3. They
+    // share the parts of the zero page used here. The version last in memory is first, 1.23 until one is, as its module
+    // is among the session's. The array is replaced, not changed: the session reads it while the machine runs.
     private BusinessInterpreter[] _businessInterpreters = [];
 
     // The version in memory, if any.
@@ -65,8 +67,8 @@ internal sealed partial class Apple3DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Business BASIC 1.23, 1.1, 1.2 or 1.3, while its interpreter is in memory where SOS loads it: at <c>$5200</c>,
-    ///   <c>$5500</c>, <c>$5400</c> or <c>$5000</c> in the bank it recorded at its start.
+    ///   Business BASIC 1.23, 1.0, 1.1, 1.2 or 1.3, while its interpreter is in memory where SOS loads it: at
+    ///   <c>$5200</c>, <c>$5F00</c>, <c>$5500</c>, <c>$5400</c> or <c>$5000</c> in the bank it recorded at its start.
     ///  </para>
     /// </remarks>
     public override BasicDialect? Basic => ActiveBusiness is not null ? BasicDialect.BusinessBasic : null;
@@ -112,9 +114,10 @@ internal sealed partial class Apple3DebugTarget
         Poke(SubscriptFlagAddress, 0);
         Poke(CurrentLineAddress + 1, 0xFF);
         Poke(ErrorFlagAddress, 0);
-        Poke(BasicStackPage + 0xFF, 0);
+        byte empty = ActiveBusiness?.EmptyStack ?? 0xFE;
+        Poke((uint)(BasicStackPage + empty + 1), 0);
         ProcessorRegisters registers = _machine.Processor.Registers;
-        registers.StackPointer = EmptyStack;
+        registers.StackPointer = empty;
         registers.ProgramCounter = rom.Prompt;
         _machine.Processor.Registers = registers;
         _calls.Reset();
@@ -155,14 +158,15 @@ internal sealed partial class Apple3DebugTarget
     public override int BasicForSize => ForSize;
 
     /// <inheritdoc/>
-    public override int BasicGosubSize => GosubSize;
+    public override int BasicGosubSize => ActiveBusiness?.GosubSize ?? GosubSize;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   Each GOSUB entry holds the line it was in and its text pointer as an offset from ProgramStart: a bank, which
     ///   may be negative, and a 16-bit offset. The pointer is at the colon or zero after the GOSUB, where RETURN goes
-    ///   on from; the address given is the byte before it, in the GOSUB statement.
+    ///   on from; in 1.0 it is at the line number, and RETURN skips the statement. The address given is the byte before
+    ///   it, in the GOSUB statement.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
@@ -171,7 +175,8 @@ internal sealed partial class Apple3DebugTarget
         {
             List<(int, int)> entries = [];
             int start = FlatPointer(BusinessBasicDialect.ZeroPage + 0x39);
-            for (int at = StackTop; at <= BasicStackPage + 0x100 - GosubSize;)
+            int size = BasicGosubSize;
+            for (int at = StackTop; at <= BasicStackPage + 0x100 - size;)
             {
                 byte token = Peek((ushort)at);
                 if (token == ForToken)
@@ -184,7 +189,7 @@ internal sealed partial class Apple3DebugTarget
                     int bank = (sbyte)Peek((ushort)(at + 3));
                     int offset = (Peek((ushort)(at + 4)) << 8) | Peek((ushort)(at + 5));
                     entries.Add((line, start + (bank * 0x8000) + offset - 1));
-                    at += GosubSize;
+                    at += size;
                 }
                 else
                 {
@@ -289,7 +294,10 @@ internal sealed partial class Apple3DebugTarget
             (int)symbols["ModulesStart"],
             (int)symbols["ModulesXByte"]);
 
-        BusinessInterpreter interpreter = new(rom, origin, origin + size, gone, errors, bank, modules);
+        // STKEND, where STKINI leaves the stack.
+        byte empty = (byte)symbols["STKEND"];
+        int gosub = symbols["VERSION"] == Version10 ? GosubSize10 : GosubSize;
+        BusinessInterpreter interpreter = new(rom, origin, origin + size, gone, errors, bank, empty, gosub, modules);
         _businessInterpreters = [.. _businessInterpreters, interpreter];
 
         // Other code runs at the same addresses, the other versions' and, in other banks, SOS's drivers', and some of

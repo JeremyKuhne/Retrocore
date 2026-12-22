@@ -327,9 +327,9 @@ try {
         assert.equal(basicFrame.source.path.toLowerCase(), listd.toLowerCase());
         assert.equal(basicFrame.line, lineOf("ExecuteStatement", listd));
 
-        // ExecuteStatement in 1.23, or in 1.1, 1.2 or 1.3 when its disk is the one.
+        // ExecuteStatement in 1.23, or in 1.0, 1.1, 1.2 or 1.3 when its disk is the one.
         const executeStatement = (await request("evaluate", { expression: "PC" })).result;
-        assert.ok(["$683E (26686)", "$6A10 (27152)", "$690B (26891)", "$67F7 (26615)"].includes(executeStatement), executeStatement);
+        assert.ok(["$683E (26686)", "$7364 (29540)", "$6A10 (27152)", "$690B (26891)", "$67F7 (26615)"].includes(executeStatement), executeStatement);
 
         // The name is bound to the version in memory by now, so its breakpoint stops at the next statement.
         await request("setBreakpoints", { source: { path: listd }, breakpoints: [] });

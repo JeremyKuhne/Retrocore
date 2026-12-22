@@ -365,17 +365,21 @@ DescriptorTypNumbers:
 ;; Opens the program file `RUN` or `CHAIN` names, for reading, then reads the line number after a comma, if any.
 ;;
 ;; It sets <ProgramLoading>, which 1.3 takes as the sign to use the new program's prefix, and <StartupDone>, which says
-;; a program has run. 1.1 and 1.2 set neither.
+;; a program has run. Before 1.23 it sets neither, and 1.0 leaves the check of the file's type to <LoadProgram>.
 ;; Out: LineNumber = the line, or 0
-;; See: <OpenOfType>, <Statements::Chain>
+;; See: <LoadProgram>, <Statements::Chain>
 ;; Also: LDRUN (BB13)
 .proc OpenProgramToRun
     lda #OPEN_READ                          ; read only, and the value of `RUN`'s or `CHAIN`'s flag
     .if VERSION >= 123
     sta ProgramLoading
     .endif
+    .if VERSION = 100
+    jsr OpenNamed                           ; of any type
+    .else
     ldx #FILE_TYPE_BASIC_PROGRAM
     jsr OpenOfType
+    .endif
     .if VERSION >= 123
     lda #1
     sta StartupDone
@@ -408,10 +412,12 @@ DescriptorTypNumbers:
 ;; Each item must match its variable's kind: a string into a string variable, a number into a numeric one, converted
 ;; to the variable's type. At an end-of-record mark the next record is read in; a record that starts with the mark
 ;; ends the data (<Handlers::EndOfFile>).
+;;
+;; 1.0 moves on only at an end-of-record mark, not when an item fills the record.
 ;; Entry:
 ;;   ToEndOfData = goes to the end-of-file handling; <Write> ends here for an item too long for any record
 ;;   StepOver = moves past the item just read, and on to the next; <ReadFileString> goes on here
-;; See: <Write>, <Files::TakeFileAndRecord>, <ReadFile::NextRecordOrEnd>
+;; See: <Write>, <Files::TakeFileAndRecord>
 ;; Also: DREAD (BB13)
 .proc ReadFile
     sec                                     ; reading
@@ -443,13 +449,29 @@ DescriptorTypNumbers:
     jsr Files::PointAtItem
     lda (DataBufferPointer),Y               ; the item's descriptor
     bne TakeItem
+    .if VERSION = 100
+    ldy FileControlBlockIndex
+    lda FileControlBlocks+FileControlBlock::BUFFER_OFFSET,Y
+    ora FileControlBlocks+FileControlBlock::BUFFER_OFFSET+1,Y
+    beq ToEndOfData
+    jsr Files::NextRecord                   ; the end of the record
+    .else
     jsr NextRecordOrEnd                     ; the end of the record
+    .endif
     jmp ReadItem
 
     ;; Ends the data: goes to the end-of-file handling in <Handlers::EndOfFile>.
     ;; Also: ODERR (BB13)
     ToEndOfData:
     jmp Handlers::EndOfFile
+
+    .if VERSION = 100
+
+    ;; Ends the statement with a type mismatch.
+    ;; See: <Files::ReportTypeMismatch>
+    ToTypeMismatchError:
+    jmp Files::ReportTypeMismatch
+    .else
 
     ;; At an end-of-record mark, moves to the next record, unless the mark is the record's first byte, which ends the
     ;; data.
@@ -461,6 +483,7 @@ DescriptorTypNumbers:
     ora FileControlBlocks+FileControlBlock::BUFFER_OFFSET+1,Y
     beq ToEndOfData
     jmp Files::NextRecord
+    .endif
 
     ;; Takes a numeric item into the numeric variable next in the statement; a string item goes to <ReadFileString>.
     ;; Also: DRD3 (BB13)
@@ -520,12 +543,14 @@ DescriptorTypNumbers:
     sta DataItemDescriptor
     jsr Files::ItemLength
     jsr Files::AdvanceOffset
+    .if VERSION >= 110
     cmp FileControlBlocks+FileControlBlock::RECORD_LENGTH+1,Y ; at the end of the record?
     bcc ToNextItem
     lda FileControlBlocks+FileControlBlock::BUFFER_OFFSET,Y
     cmp FileControlBlocks+FileControlBlock::RECORD_LENGTH,Y
     bcc ToNextItem
     jsr NextRecordOrEnd
+    .endif
 
     ;; Goes on to the next variable.
     ;; Also: DRD7 (BB13)
@@ -544,12 +569,19 @@ DescriptorTypNumbers:
 ; Files: a type mismatch.
 .scope Files continued
 
+.if VERSION = 100
+
+;; Ends the statement with a type mismatch: `READ#`'s own jump, in 1.0.
+ToTypeMismatchError = Statements::ReadFile::ToTypeMismatchError
+.else
+
 ;; Ends the statement with a type mismatch.
 ;; See: <ReportTypeMismatch>
 ;; Also: MSMTCH (BB13)
 .proc ToTypeMismatchError
     jmp ReportTypeMismatch
 .endproc
+.endif
 
 .endscope
 
@@ -623,6 +655,8 @@ DescriptorTypNumbers:
 ;; An item that does not fit in the rest of the record goes in the next one; one too long for any record goes to the
 ;; end-of-file handling (<ReadFile::ToEndOfData>). Starting a record first writes the whole record, to reserve its
 ;; space on the disk. A 0 follows the items as the end-of-record mark, when there is room.
+;;
+;; 1.0 doesn't write the record first.
 ;; See: <ReadFile>, <Files::EvaluateItem>, <Files::WriteRecord>
 ;; Also: DWRITE (BB13)
 .proc Write
@@ -653,6 +687,8 @@ DescriptorTypNumbers:
     TakeItem:
     jsr Files::EvaluateItem
 
+    .if VERSION >= 110
+
     ;; Starts a record by writing it whole, when the item is the first in it.
     ;; Also: DWR3 (BB13)
     Place:
@@ -665,6 +701,7 @@ DescriptorTypNumbers:
     ldy #SosCalls::CALL_WRITE
     jsr SosCalls::MakeFileCall
     jsr Files::SeekRecord
+    .endif
 
     ;; Moves to the next record when the item doesn't fit in this one, unless it would fit in none.
     ;; Also: DWR4 (BB13)
@@ -686,7 +723,11 @@ DescriptorTypNumbers:
     ;; Also: NXREC (BB13)
     ToNextRecord:
     jsr Files::NextRecord
+    .if VERSION = 100
+    jmp CheckFit
+    .else
     jmp Place
+    .endif
 
     ;; Goes to the end-of-file handling for an item too long for any record.
     ;; Also: DNTFIT (BB13)
@@ -741,7 +782,11 @@ DescriptorTypNumbers:
     ;; Also: GODWR1 (BB13)
     FreeString:
     bit ValueType
+    .if VERSION = 100
+    bpl NextItem
+    .else
     bpl Next
+    .endif
     jsr Strings::FreeFacTemporary           ; free a string's temporary
     Next:
     jmp NextItem
@@ -773,16 +818,16 @@ DescriptorTypNumbers:
 ;; Works out an item's length in the file from its descriptor: the descriptor and the value, with a string's length
 ;; byte and characters.
 ;;
-;; 1.1 gets a 254-character string's length wrong: 1, where the later versions give 0.
+;; 1.0 and 1.1 get a 254-character string's length wrong: 1, where the later versions give 0.
 ;; In: DataItemDescriptor = the descriptor, FacMantissa3 = the string, for a string
-;; Out: A = the length, 0 for the 256 of a string of 255 characters, or of 254 after 1.1, DataItemLength = the same
+;; Out: A = the length, 0 for the 256 of a string of 255 characters, or of 254 from 1.2 on, DataItemLength = the same
 ;; Uses: Y
 ;; Also: CALCLEN (BB13)
 .proc ItemLength
     lda DataItemDescriptor
     eor #DATA_ITEM_LONGEST_STRING           ; a 255-character string: 0, for 256
     beq Done
-    .if VERSION = 110
+    .if VERSION < 120
     lda DataItemDescriptor
     cmp #DATA_ITEM_STRING
     bne MaskSize
@@ -799,7 +844,7 @@ DescriptorTypNumbers:
     bcs AddOne                              ; always; with AddOne's add, the length plus 2
     .endif
 
-    ;; Takes a number's length from its descriptor. 1.1 comes here only for a 254-character string, with A = 0.
+    ;; Takes a number's length from its descriptor. 1.0 and 1.1 come here only for a 254-character string, with A = 0.
     ;; Also: CANUM (BB13)
     Number:
     .if VERSION >= 120
@@ -953,7 +998,7 @@ DescriptorTypNumbers:
 
 ;; Checks that the file may be written, ending the statement with a type mismatch if not.
 ;;
-;; A file with no access bits in its control block's type byte passes.
+;; A file with no access bits in its control block's type byte passes; 1.0 sets both bits for such a file.
 ;; In: FileControlBlockIndex = the file's index in <FileControlBlocks>, A = the access bit when <CheckReadAccess> skips
 ;;   the LDA
 ;; Out: Y = <FileControlBlockIndex>
@@ -964,11 +1009,15 @@ DescriptorTypNumbers:
 .proc CheckWriteAccess
     lda #ACCESS_WRITE                       ; the write bit
     ldy FileControlBlockIndex
+    .if VERSION = 100
+    and FileControlBlocks+FileControlBlock::TYPE_AND_ACCESS,Y
+    .else
     sta Temporary
     lda FileControlBlocks+FileControlBlock::TYPE_AND_ACCESS,Y
     and #ACCESS_MASK
     beq Return
     and Temporary
+    .endif
     beq DescriptorType::ToTypeMismatchError
 
     ;; Returns.
@@ -1117,7 +1166,7 @@ DescriptorTypNumbers:
 ;; Also: DSKLIN (BB13)
 .proc ReadTextLine
     ;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line, its 0 and
-    ;; what follows it. In 1.1 and 1.2 it is the line alone, whose last character `ReadTextLine::Finish` then drops.
+    ;; what follows it. Before 1.23 it is the line alone, whose last character `ReadTextLine::Finish` then drops.
     .if VERSION < 123
     CATALOG_LINE_COPY = 69
     .else

@@ -328,9 +328,9 @@ FP_DIFFERENCE_OVER_SUM:
 ;;
 ;; Takes the common logarithm, as <LOG10> describes, and divides it by log10(e).
 ;; In: FR0 = the number
-;; Out: FR0 = its natural logarithm, carry = set for a negative number
+;; Out: FR0 = its natural logarithm, carry = set for a negative number, and on the XL for 0
 ;; Uses: A, X, Y, FR1, DIGRT, FCHRFLG, ESIGN, FPTR2, FLPTR, PLYARG, FPSCR
-;; Errors: carry = set for a negative number
+;; Errors: carry = set for a negative number, and on the XL for 0
 ;; See: <LOG10>, <EXP>
 LOG:
     .assert LOG = $DECD, "LOG is at $DECD."
@@ -342,12 +342,12 @@ LOG:
 ;; / (F + sqrt(10)), log10(F) = 0.5 + t * P(t^2), where P is <LOG_COEFFICIENTS>' polynomial, and log10(Z) = Y +
 ;; log10(F). It also uses whatever the arithmetic routines use.
 ;;
-;; As the manual says, zero is no error: it gives about -129.5. Unlike the manual, the code never reports an overflow;
-;; it returns carry clear for any number not negative, whatever the arithmetic reported.
+;; As the manual says, zero is no error: it gives about -129.5. In the XL's OS it is an error. Unlike the manual, the
+;; code never reports an overflow; it returns carry clear for any number it takes, whatever the arithmetic reported.
 ;; In: FR0 = the number
-;; Out: FR0 = its common logarithm, carry = set for a negative number
+;; Out: FR0 = its common logarithm, carry = set for a negative number, and on the XL for 0
 ;; Uses: A, X, Y, FR1, DIGRT, FCHRFLG, ESIGN, FPTR2, FLPTR, PLYARG, FPSCR
-;; Errors: carry = set for a negative number
+;; Errors: carry = set for a negative number, and on the XL for 0
 ;; See: <LOG>, <EXP10>
 LOG10:
     .assert LOG10 = $DED1, "LOG10 is at $DED1."
@@ -355,6 +355,15 @@ LOG10:
 LOG_COMMON:
     sta FCHRFLG                     ; nonzero for the natural logarithm
     lda FR0
+.if XL
+    beq LOG_FAILED                  ; 0 has no logarithm, which the 400's and 800's package misses
+    bmi LOG_FAILED
+    jmp LOG_POSITIVE
+LOG_FAILED:
+    sec
+    rts
+LOG_SCALE:
+.else
     bpl LOG_POSITIVE
     sec
     rts
@@ -362,6 +371,7 @@ LOG_POSITIVE:
     lda FR0
     sta FR1                         ; FR1 = 10^Y: Z's power of 100...
     sec
+.endif
     sbc #FP_EXPONENT_BIAS
     asl A
     sta DIGRT                       ; Y = twice the power of 100...
@@ -484,6 +494,20 @@ FP_PI_OVER_4:
     .assert FP_PI_OVER_4 = $DFF0, "pi/4 is at $DFF0."
     FP_NUMBER FP_POSITIVE, -1, $78, $53, $98, $16, $34
 
+.if XL
+
+;; The start of the logarithm of a positive number, moved here to make room for the test for 0.
+;; See: <LOG_COMMON>
+LOG_POSITIVE:
+    lda FR0
+    sta FR1                         ; FR1 = 10^Y: Z's power of 100...
+    sec
+    jmp LOG_SCALE
+
+    .byte $00, $00                  ; unused
+.else
+
 ; Unused to the end of the chip; nothing reads these bytes. The first three repeat the end of pi/4, as if left from
 ; an earlier layout of the tables; the other seven are no number and no code.
     .byte $98, $16, $34, $FC, $E0, $32, $50, $D9, $68, $11
+.endif

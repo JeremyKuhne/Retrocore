@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Atari;
 
 namespace Retrocore.Tests;
@@ -27,15 +28,45 @@ public class AtariXlTests
         });
 
     /// <summary>
-    ///  Makes a machine on the dumps, or stops the test without them.
+    ///  Makes a machine on the dumps, or on the SDK's builds without them; the 1200XL, which has none, stops the test.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The machine at power-on.</returns>
     internal static AtariMachine Machine(AtariModel model)
     {
         string directory = SetDirectory(model);
-        if (!Directory.Exists(directory)) { Assert.Inconclusive($"{directory} is missing."); }
-        return new(AtariRoms.LoadXlFromDirectory(directory), model);
+        if (Directory.Exists(directory)) { return new(AtariRoms.LoadXlFromDirectory(directory), model); }
+        if (model == AtariModel.Atari1200XL) { Assert.Inconclusive($"{directory} is missing."); }
+        return SdkMachine(model);
+    }
+
+    // A machine on the SDK's builds of its OS and of the revision of Atari BASIC it was sold with.
+    private static AtariMachine SdkMachine(AtariModel model)
+    {
+        string sources = AtariSdkModules.SdkDirectory(directory: null);
+        bool is600XL = model == AtariModel.Atari600XL;
+        int os = is600XL ? AtariSdkModules.Os600XL : AtariSdkModules.Os800XL;
+        char basic = model is AtariModel.Atari65XE or AtariModel.Atari130XE ? 'C' : 'B';
+        return new(
+            new AtariRoms(
+                AtariSdkModules.AssembleXlOs(sources, os).Sections[0].Bytes.Span,
+                basic: AtariMachineTests.Basic(basic).Rom),
+            model);
+    }
+
+    /// <summary>
+    ///  The SDK's builds alone start BASIC.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(AtariModel.Atari600XL)]
+    [DataRow(AtariModel.Atari800XL)]
+    public void SdkBuildsStartBasic(AtariModel model)
+    {
+        AtariMachine machine = SdkMachine(model);
+        AtariMachineTests.RunToReady(machine);
+        AtariMachineTests.Type(machine, "PRINT 6*7\u009B");
+        AtariMachineTests.RunUntil(machine, line => line.Trim() == "42", 5).Should().Contain(line => line.Trim() == "42");
     }
 
     // A machine whose ROMs hold their own pages' numbers, so a read says what it came from: the OS's pages $C0-$FF,

@@ -42,10 +42,11 @@ public sealed class KayproKeyboard
 
     private const byte InterruptCode = 0x03;
 
-    // The lengths of the sounds, in turns of the speaker's bit: 283, 111 and 11 ms.
-    private const int BellTurns = 255;
-    private const int BeepTurns = 100;
-    private const int ClickTurns = 10;
+    // The lengths of the sounds, in half cycles of 900 a second: 283, 110 and 10 ms. The 8048 counts 255, 100 and 10
+    // interrupts and turns its bit over on each, but the bit rests high, so an even count's last turn only puts it back.
+    private const int BellHalfCycles = 255;
+    private const int BeepHalfCycles = 99;
+    private const int ClickHalfCycles = 9;
 
     // A character's ten bits at 300 baud, the least between two clicks when codes are pasted.
     private const int ClickCycles = KayproTiming.ClockHertz / 30;
@@ -98,7 +99,7 @@ public sealed class KayproKeyboard
         }
 
         _typed.Clear();
-        if (_sio.ReceiveFull(Channel)) { _sio.Receive(Channel, code); }
+        if (_sio.ReceiveFull(Channel)) { Send(code); }
         else { _typed.Enqueue(code); }
     }
 
@@ -111,11 +112,11 @@ public sealed class KayproKeyboard
         switch (value & -value & 0x1F)
         {
             case 0x02:
-                Speaker.Sound(BeepTurns);
+                Speaker.Sound(BeepHalfCycles);
                 break;
             case BellCode:
                 Bells++;
-                Speaker.Sound(BellTurns);
+                Speaker.Sound(BellHalfCycles);
                 break;
             case 0x08:
                 _silentKeys = true;
@@ -154,18 +155,15 @@ public sealed class KayproKeyboard
             return;
         }
 
-        if (_typed.TryDequeue(out byte code))
-        {
-            _sio.Receive(Channel, code);
-            Click();
-        }
+        if (_typed.TryDequeue(out byte code)) { Send(code); }
     }
 
-    // Clicks for a key, but not over another sound.
-    private void Click()
+    // Sends the program a code and clicks, but not over another sound.
+    private void Send(byte code)
     {
+        _sio.Receive(Channel, code);
         if (_silentKeys || _clickWait > 0 || Speaker.IsSounding) { return; }
-        Speaker.Sound(ClickTurns);
+        Speaker.Sound(ClickHalfCycles);
         _clickWait = ClickCycles;
     }
 }

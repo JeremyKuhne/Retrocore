@@ -17,18 +17,18 @@ namespace Retrocore.Machines.Kaypro;
 /// </remarks>
 public sealed class KayproSpeaker
 {
-    private const int TurnsPerSecond = 3 * 300;
+    private const int HalfCyclesPerSecond = 3 * 300;
     private const float Loudness = 0.5f;
 
     private readonly PcmIntegrator _pcm = new(48000, ClockRate.FromHertz(KayproTiming.ClockHertz));
-    private int _turns;
+    private int _halfCycles;
     private int _phase;
     private float _level;
 
     /// <summary>
     ///  Gets whether the speaker is sounding.
     /// </summary>
-    public bool IsSounding => _turns != 0;
+    public bool IsSounding => _halfCycles != 0;
 
     /// <summary>
     ///  Gets the sample rate in hertz.
@@ -52,16 +52,16 @@ public sealed class KayproSpeaker
     /// <summary>
     ///  Starts a sound, in place of what is left of the last one.
     /// </summary>
-    /// <param name="turns">The times the speaker's bit turns over, 900 a second.</param>
-    internal void Sound(int turns)
+    /// <param name="halfCycles">The half cycles it lasts, 900 a second.</param>
+    internal void Sound(int halfCycles)
     {
-        if (_turns == 0)
+        if (_halfCycles == 0)
         {
             _phase = 0;
             _level = -Loudness;
         }
 
-        _turns = turns;
+        _halfCycles = halfCycles;
     }
 
     /// <summary>
@@ -70,10 +70,10 @@ public sealed class KayproSpeaker
     internal void Tick()
     {
         _pcm.Tick(_level);
-        if (_turns == 0) { return; }
-        _phase += TurnsPerSecond;
+        if (_halfCycles == 0) { return; }
+        _phase += HalfCyclesPerSecond;
         if (_phase < KayproTiming.ClockHertz) { return; }
         _phase -= KayproTiming.ClockHertz;
-        _level = --_turns == 0 ? 0 : -_level;
+        _level = --_halfCycles == 0 ? 0 : -_level;
     }
 }

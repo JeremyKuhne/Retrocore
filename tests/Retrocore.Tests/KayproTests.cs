@@ -172,17 +172,17 @@ public sealed class KayproTests
     ///  The keyboard's sounds are 450 Hz tones as long as its 8048's program makes them, for the command's lowest bit.
     /// </summary>
     /// <param name="command">The byte sent to the keyboard.</param>
-    /// <param name="turns">The times the speaker turns over, 900 a second.</param>
+    /// <param name="halfCycles">The half cycles of the sound, 900 a second.</param>
     [TestMethod]
     [DataRow(0x04, 255)]
     [DataRow(0x44, 255)]
-    [DataRow(0x02, 100)]
-    [DataRow(0x06, 100)]
+    [DataRow(0x02, 99)]
+    [DataRow(0x06, 99)]
     [DataRow(0x01, 0)]
     [DataRow(0x05, 0)]
     [DataRow(0x08, 0)]
     [DataRow(0x00, 0)]
-    public void KeyboardSounds(int command, int turns)
+    public void KeyboardSounds(int command, int halfCycles)
     {
         KayproMachine machine = Create();
         machine.Bus.Out(0x05, (byte)command);
@@ -193,16 +193,16 @@ public sealed class KayproTests
             length++;
         }
 
-        length.Should().BeCloseTo(turns * (KayproTiming.ClockHertz / 900), (uint)turns);
+        length.Should().BeCloseTo(halfCycles * (KayproTiming.ClockHertz / 900), (uint)halfCycles);
 
-        // The square wave crosses zero as it turns over, but for the turns that start and end it.
+        // The square wave crosses zero between its half cycles.
         CollectingAudioSink sink = new();
         ((IAudioSource)machine).Attach(sink);
         machine.Bus.Out(0x05, (byte)command);
         for (int tick = 0; tick < length; tick++) { machine.Bus.Tick(); }
         ((IAudioSource)machine).Flush();
         float[] left = [.. sink.Samples.ToArray().Where((_, index) => index % 2 == 0)];
-        left.Skip(1).Zip(left).Count(pair => pair.First * pair.Second < 0).Should().Be(Math.Max(0, turns - 1));
+        left.Skip(1).Zip(left).Count(pair => pair.First * pair.Second < 0).Should().Be(Math.Max(0, halfCycles - 1));
     }
 
     /// <summary>
@@ -232,9 +232,23 @@ public sealed class KayproTests
             bool sounding = machine.Bus.Keyboard.Speaker.IsSounding;
             machine.Bus.In(0x05).Should().Be((byte)'A');
             for (int tick = 0; tick < KayproTiming.CyclesPerMillisecond * 40; tick++) { machine.Bus.Tick(); }
-            machine.Bus.Keyboard.Speaker.IsSounding.Should().BeFalse("a click is 11 ms");
+            machine.Bus.Keyboard.Speaker.IsSounding.Should().BeFalse("a click is 10 ms");
             return sounding;
         }
+    }
+
+    /// <summary>
+    ///  A Ctrl+C that takes the place of a code the SIO holds unread clicks as any key does.
+    /// </summary>
+    [TestMethod]
+    public void CtrlCClicks()
+    {
+        KayproMachine machine = Create();
+        Type(machine, "A");
+        for (int tick = 0; tick < KayproTiming.CyclesPerMillisecond * 40; tick++) { machine.Bus.Tick(); }
+        machine.Bus.Keyboard.Speaker.IsSounding.Should().BeFalse();
+        machine.Bus.Keyboard.Type(0x03);
+        machine.Bus.Keyboard.Speaker.IsSounding.Should().BeTrue();
     }
 
     /// <summary>

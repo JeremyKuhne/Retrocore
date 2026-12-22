@@ -43,10 +43,21 @@ namespace Retrocore.Machines.Apple3;
 ///  <para>
 ///   The colors are MAME's, which differ between text and graphics.
 ///  </para>
+///  <para>
+///   The Apple III Plus's picture has two rows for each line, both drawn alike until its interlace switch
+///   is on. Then each field draws one of them: the second field the upper, as its vertical sync comes half a line
+///   nearer its picture than the first's. The switch also puts the field on the FORCPAGE line of the video mode ROM,
+///   342-0032, whose contents show page 1 in the III's own modes while the line is low, whichever page the program
+///   chose. So page 1 shows on both rows, filling the space between lines, and when the program shows page 2, page 1
+///   is on the rows between: the two pages make a picture of 384 rows. Apple II emulation's modes ignore the line.
+///  </para>
 /// </remarks>
 public sealed class Apple3Video : IVideoSource, ICharacterSet
 {
     private const int Lines = 192;
+
+    // PG2 in the video switches: page 2.
+    private const byte Page2Switch = 4;
 
     // In Apple II emulation, MIX shows text from this line on.
     private const int MixedTextLine = 160;
@@ -71,14 +82,33 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
 
     private readonly Apple3Bus _bus;
     private readonly byte[] _characters = new byte[128 * 8];
-    private readonly Apple3VideoLine[] _lines = new Apple3VideoLine[Lines];
+    private readonly int _rowsPerLine;
+    private readonly Apple3VideoLine[] _rows;
     private int _frames;
 
     /// <summary>
     ///  Constructs the video for a bus.
     /// </summary>
     /// <param name="bus">The bus whose memory and switches it shows.</param>
-    public Apple3Video(Apple3Bus bus) => _bus = bus;
+    /// <param name="plus">Whether it is the Apple III Plus's, whose picture has two rows for each line.</param>
+    public Apple3Video(Apple3Bus bus, bool plus = false)
+    {
+        _bus = bus;
+        _rowsPerLine = plus ? 2 : 1;
+        _rows = new Apple3VideoLine[Lines * _rowsPerLine];
+        CyclesPerFrame = 65 * (plus ? Apple3Machine.PlusFrameLines : Apple3Machine.FrameLines);
+    }
+
+    /// <summary>
+    ///  Gets or sets whether the picture is interlaced, as <see cref="Apple3Machine.Interlaced"/> has it.
+    /// </summary>
+    internal bool Interlaced { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether an interlaced picture's second field is being drawn, which has the upper row of each
+    ///  line and shows the page the program chose.
+    /// </summary>
+    internal bool SecondField { get; set; }
 
     /// <summary>
     ///  Gets the frame width: 560 dots, so 40-column and 280-dot modes draw each dot twice.
@@ -86,14 +116,15 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
     public int Width => 560;
 
     /// <summary>
-    ///  Gets the frame height.
+    ///  Gets the frame height: 192, or the Apple III Plus's 384, two rows for each line.
     /// </summary>
-    public int Height => Lines;
+    public int Height => _rows.Length;
 
     /// <summary>
-    ///  Gets the frame's length in 1 MHz cycles, 65 a line; at 2 MHz the CPU runs more.
+    ///  Gets the frame's length in 1 MHz cycles, 65 a line; at 2 MHz the CPU runs more. An interlaced picture's second
+    ///  field is a line shorter.
     /// </summary>
-    public int CyclesPerFrame => 65 * 262;
+    public int CyclesPerFrame { get; }
 
     /// <summary>
     ///  Gets the character set: 128 characters of 8 rows, dots in bits 0-6 from the left, bit 7 to flash.
@@ -101,7 +132,8 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
     public Span<byte> CharacterRam => _characters;
 
     /// <summary>
-    ///  Gets the frames counted so far; flashing characters change every 16.
+    ///  Gets the frames counted so far, each field of an interlaced picture as one; flashing characters change every
+    ///  16.
     /// </summary>
     public int Frames => _frames;
 
@@ -111,18 +143,28 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
-        Apple3VideoLine now = Capture();
+        Apple3VideoLine upper = Capture(Interlaced);
+        Apple3VideoLine lower = Capture(secondField: false);
         bool flashOn = ((_frames >> 4) & 1) != 0;
-        for (int y = 0; y < Lines; y++)
+        for (int y = 0; y < Height; y++)
         {
-            RenderLine(output.Slice(y * Width, Width), y, scanned ? _lines[y] : now, flashOn);
+            bool isLower = y % _rowsPerLine != 0;
+            Apple3VideoLine state = scanned ? _rows[y] : isLower ? lower : upper;
+            Span<uint> row = output.Slice(y * Width, Width);
+            if (isLower && state == (scanned ? _rows[y - 1] : upper))
+            {
+                output.Slice((y - 1) * Width, Width).CopyTo(row);
+                continue;
+            }
+
+            RenderLine(row, y / _rowsPerLine, state, flashOn);
         }
     }
 
     /// <summary>
     ///  Renders a frame from current memory and switches.
     /// </summary>
-    /// <returns>560×192 RGBA.</returns>
+    /// <returns><see cref="Width"/> by <see cref="Height"/> RGBA.</returns>
     public byte[] RenderBitmap()
     {
         byte[] pixels = new byte[Width * Height * 4];
@@ -134,7 +176,18 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
     ///  Notes the switches as the beam starts a visible line, for <see cref="Render"/> of what was scanned.
     /// </summary>
     /// <param name="line">The line, 0-191.</param>
-    internal void StartLine(int line) => _lines[line] = Capture();
+    internal void StartLine(int line)
+    {
+        Apple3VideoLine state = Capture(SecondField);
+        int upper = line * _rowsPerLine;
+        if (!Interlaced)
+        {
+            _rows.AsSpan(upper, _rowsPerLine).Fill(state);
+            return;
+        }
+
+        _rows[SecondField ? upper : upper + 1] = state;
+    }
 
     /// <summary>
     ///  Ends vertical blanking: loads the character set from the screen holes when <c>$C0DB</c> asks, and counts the
@@ -190,11 +243,18 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         return ascii is >= ' ' and < (char)0x7F ? ascii : '\0';
     }
 
-    private Apple3VideoLine Capture() => new(
-        _bus.VideoSwitches,
-        (byte)(_bus.SmoothScroll ? _bus.ScrollOffset : 0),
-        (_bus.Environment & Apple3Bus.VideoEnable) != 0,
-        _bus.AppleIIMode);
+    // What the video hardware is set to. An interlaced picture's first field holds FORCPAGE low, which shows page 1 in
+    // the III's own modes.
+    private Apple3VideoLine Capture(bool secondField)
+    {
+        bool appleII = _bus.AppleIIMode;
+        bool firstPage = Interlaced && !secondField && !appleII;
+        return new(
+            (byte)(firstPage ? _bus.VideoSwitches & ~Page2Switch : _bus.VideoSwitches),
+            (byte)(_bus.SmoothScroll ? _bus.ScrollOffset : 0),
+            (_bus.Environment & Apple3Bus.VideoEnable) != 0,
+            appleII);
+    }
 
     private void RenderLine(Span<uint> line, int y, Apple3VideoLine state, bool flashOn)
     {

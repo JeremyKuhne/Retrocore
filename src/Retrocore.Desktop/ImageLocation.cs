@@ -20,9 +20,24 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     internal MediaImage Image => image;
 
     /// <summary>
+    ///  Gets the volume's number, from 1, or null when this is the list of them.
+    /// </summary>
+    internal int? Number => volume;
+
+    /// <summary>
+    ///  Gets the directory's path on the volume, empty for its root.
+    /// </summary>
+    internal string Directory => directory;
+
+    /// <summary>
     ///  Gets the volume, or null when this is the list of them.
     /// </summary>
     internal IMediaVolume? Volume => volume is { } number ? image.Volumes[number - 1] : null;
+
+    /// <summary>
+    ///  Gets whether it is files that can be changed: a volume's that Retrocore changes, on an image that is a file.
+    /// </summary>
+    internal bool CanChange => Volume is IEditableVolume && image.Path is not null;
 
     /// <inheritdoc/>
     internal override string Title => image.Name;
@@ -40,6 +55,9 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
 
     /// <inheritdoc/>
     internal override string Icon => image.Path is null ? "device-desktop" : "save";
+
+    /// <inheritdoc/>
+    internal override bool IsUnsaved => image.Path is { } path && ImageEdits.Find(path) is { IsChanged: true };
 
     /// <inheritdoc/>
     internal override string DetailHeading => volume is null ? "" : "Address";
@@ -111,6 +129,12 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
 
     /// <inheritdoc/>
     internal override MediaLocation Again() => On(image.Again());
+
+    /// <inheritdoc/>
+    internal override MediaLocation Current() =>
+        image.Path is not { } path || ImageEdits.Find(path) is not { } edit || edit.Bytes.AsSpan().SequenceEqual(image.Bytes)
+            ? this
+            : Again();
 
     /// <summary>
     ///  Gets the same place on the image as it was read again.

@@ -44,6 +44,8 @@ public sealed class ProDosVolume : IDirectoryVolume
         (0x10, "RPSDAT"), (0x11, "RPSIDX"), (0x12, "AFDISC"), (0x13, "ASMOD"), (0x14, "AFRPT"), (0x15, "SCNLIB")
     ];
 
+    private static readonly NameRule s_names = NameRule.Whole(15, IsNameCharacter, fromLetter: true);
+
     // The access bits that LOCK takes away: destroy, rename and write; and the one that says a file has changed since it
     // was last backed up.
     private const int Unlocked = 0xC2;
@@ -1081,9 +1083,21 @@ public sealed class ProDosVolume : IDirectoryVolume
             ? value : throw new ArgumentException($"'{type}' is not a ProDOS file type.", nameof(type));
     }
 
+    /// <inheritdoc/>
+    public string FitName(string name, int number = 1)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return number == 1 && IsName(name) ? name : s_names.Fit(name, number);
+    }
+
+    private static bool IsName(string name) =>
+        name.Length is >= 1 and <= 15 && char.IsAsciiLetter(name[0]) && name.All(IsNameCharacter);
+
+    private static bool IsNameCharacter(char character) => char.IsAsciiLetterOrDigit(character) || character == '.';
+
     private static void ValidateName(string name)
     {
-        if (name.Length is < 1 or > 15 || !char.IsAsciiLetter(name[0]) || !name.All(c => char.IsAsciiLetterOrDigit(c) || c == '.'))
+        if (!IsName(name))
         {
             throw new ArgumentException($"'{name}' is not a ProDOS name: 1-15 letters, digits and periods, from a letter.", nameof(name));
         }

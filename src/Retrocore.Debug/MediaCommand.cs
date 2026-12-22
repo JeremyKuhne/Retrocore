@@ -243,34 +243,24 @@ internal static class MediaCommand
     // keeping the one it replaces as its backup. An image the machines would not write is left alone.
     private static void Change(string image, int? number, TextWriter error, Func<IEditableVolume, byte[]> change)
     {
-        string name = Path.GetFileName(image);
-        string path = Path.GetFullPath(image);
-        if (MediaActions.IsReadOnlyImage(path) || MediaActions.IsReadOnlyImage(ImageWriter.Resolve(path)))
-        {
-            throw new IOException($"{name} is read-only, or in a library or cache that is.");
-        }
-
-        byte[] before = File.ReadAllBytes(path);
-        FileRevision read = FileRevision.Of(path, before);
-        (IMediaVolume volume, MediaReading reading) = Open(image, MediaRecognizer.Read(before, Path.GetExtension(image)), number);
+        ImageEdit edit = new(image, File.ReadAllBytes(image));
+        edit.CheckWritable();
+        (IMediaVolume volume, MediaReading reading) = Open(image, MediaRecognizer.Read(edit.Bytes, Path.GetExtension(image)), number);
         if (volume is not IEditableVolume editable)
         {
             throw new NotSupportedException($"Retrocore does not change {volume.FileSystem} files in this kind of image yet ({reading.Format}).");
         }
 
         // As when an unchanged disk is saved, nothing is written, so the backup still has the image before the last change.
-        byte[] after = change(editable);
-        if (after.AsSpan().SequenceEqual(before)) { return; }
-        ImageWrite written = ImageWriter.Write(path, after, read);
+        if (!edit.Apply("Change", change(editable))) { return; }
+        (ImageWrite written, string? note) = edit.Save();
         if (written.Outcome != "written")
         {
             throw new IOException(written.Outcome == "conflict"
-                ? $"{name} changed on disk meanwhile, so it is left as it is."
-                : $"{name} could not be written: it or its folder is read-only.");
+                ? $"{edit.Name} changed on disk meanwhile, so it is left as it is."
+                : $"{edit.Name} could not be written: it or its folder is read-only.");
         }
 
-        // A library's item for the image follows it by its hash.
-        string? note = written.Revision is { } now ? MediaLibraries.Saved(path, read.Sha256, now.Sha256) : null;
         if (note is not null) { error.WriteLine(note); }
     }
 

@@ -22,6 +22,8 @@ namespace Retrocore.Media.Volumes;
 /// <param name="image">Makes the image of the disk with a change.</param>
 internal sealed class LdosFiles(FlatVolume files, IReadOnlyList<LdosFile> entries, Func<Action<FloppyDisk>, byte[]> image) : FlatFiles(files)
 {
+    private static readonly NameRule s_names = NameRule.EightAndThree('/', char.IsAsciiLetterOrDigit, inPlace: null, fromLetter: true);
+
     /// <inheritdoc/>
     public override byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
@@ -45,6 +47,12 @@ internal sealed class LdosFiles(FlatVolume files, IReadOnlyList<LdosFile> entrie
         (string name, string extension) = Parse(path);
         return Changed(layout => LdosChanges.Add(layout, name, extension, data));
     }
+
+    /// <inheritdoc/>
+    protected override NameRule Names => s_names;
+
+    /// <inheritdoc/>
+    protected override void CheckName(string name) => _ = Parse(name);
 
     /// <inheritdoc/>
     public override byte[] Delete(string path)

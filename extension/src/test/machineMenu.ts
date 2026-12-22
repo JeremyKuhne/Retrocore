@@ -47,6 +47,7 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
     const configurations = await vscode.commands.executeCommand<vscode.DebugConfiguration[]>("retrocore.machine.configurations");
     assert.deepEqual(configurations.map(configuration => configuration.name), [
         "Apple IIe (enhanced) (Retrocore)", "Apple IIe (Retrocore)", "Apple II Plus (Retrocore)", "Apple II (Retrocore)", "Apple III (Retrocore)",
+        "Apple III Plus (Retrocore)",
         "TRS-80 Model I (Level II) (Retrocore)", "TRS-80 Model I (Level I) (Retrocore)", "TRS-80 Model III (Retrocore)",
         "TRS-80 Model III (Level I) (Retrocore)",
         "TRS-80 Model 4 (Retrocore)", "TRS-80 Model 4P (Retrocore)", "TRS-80 Model II (Retrocore)", "TRS-80 Model 12 (Retrocore)",

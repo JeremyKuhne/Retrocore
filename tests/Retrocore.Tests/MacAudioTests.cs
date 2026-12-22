@@ -74,7 +74,7 @@ public class MacAudioTests
     // 100 ms, while the high-pass filter settles.
     private static (double Hertz, double Peak) Play(int cycles, int volume, bool soundOff)
     {
-        ClassicMacBus bus = new(new byte[MacModel.Mac128K.RomSize], MacModel.Mac128K.RamSize);
+        ClassicMacBus bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
         CollectingAudioSink sink = new();
         bus.Audio.Sink = sink;
         M68000BusAccess high = new(M68000FunctionCode.SupervisorData, M68000DataStrobes.Upper);

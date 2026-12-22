@@ -101,12 +101,17 @@ public sealed class SosBootDiskTests
 
     /// <summary>
     ///  Under emulation, the boot ROM runs the assembled loader, which loads the assembled kernel; SOS's loader
-    ///  starts and, with no SOS.INTERP on the disk, says so.
+    ///  starts and, with no SOS.INTERP on the disk, says so. On the Apple III Plus the interlaced picture's fields are
+    ///  not all as long as the III's frame.
     /// </summary>
+    /// <param name="plus">Whether the machine is an Apple III Plus with its interlace switch on.</param>
     [TestMethod]
-    public void AssembledKernelBootsAndLooksForTheInterpreter()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AssembledKernelBootsAndLooksForTheInterpreter(bool plus)
     {
-        Apple3Machine machine = Apple3MachineTests.Machine();
+        Apple3Machine machine = Apple3MachineTests.Machine(plus: plus);
+        machine.Interlaced = plus;
         SosVolumeBuilder builder = KernelOnly(Apple3SdkModules.BuildSosBoot(SdkDirectory), Apple3SdkModules.BuildSosKernel(SdkDirectory));
         byte[] image = builder.Build(proDosOrder: false);
         machine.Drives[0].Insert(SectorDiskConverter.Convert(image, proDosOrder: false), "sdk", "DSK");

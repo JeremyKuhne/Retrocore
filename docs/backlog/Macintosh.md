@@ -281,8 +281,13 @@ What is missing:
   that the Memory view, its listing and expressions use (`MacDebugTargetTests`). The 128K ROM's own, from `$0B00`, where
   the 64K ROM's system heap starts, come with that ROM.
 - **The SCSI chips** (phase 1): `Ncr5380`, `ScsiBus` and `ScsiHardDisk`, which has the ST225N's commands and is ready
-  at once: Apple's package [33] says that the Plus can't start from a disk that answers a reset with Unit Attention. No
-  machine has them yet (`Ncr5380Tests`, `ScsiHardDiskTests`).
+  at once: Apple's package [33] says that the Plus can't start from a disk that answers a reset with Unit Attention
+  (`Ncr5380Tests`, `ScsiHardDiskTests`).
+- **The Plus's board** (phase 3): `MacModel.MacPlus` on `ClassicMacBus`, with 1, 2 or 4 MB, the 128K ROM, the 5380,
+  the 800K drives and the clock with 256 bytes. Apple's ROM (revision 3) starts the Finder of System 1.1 from a 400K
+  disk and of Systems 4.1 and 6.0.8 from 800K ones, with MAME's screens. Apple's HD SC Setup initializes a hard disk,
+  the Finder copies a System Folder to it, and the ROM starts from it (`MacPlusTests`). It isn't in the debugger or
+  the clients yet. Left: 2.5 MB, the M0110A keyboard with its built-in keypad, and the 512Ke.
 - **The clients:** both models are in the extension's and the Desktop's catalogs and can be projects' machines, with the
   mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or Command held with the
   mouse, are left.

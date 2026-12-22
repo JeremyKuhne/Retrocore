@@ -992,6 +992,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     public override bool HasBeam => true;
 
     /// <inheritdoc/>
+    public override int BeamLines => 262;
+
+    /// <inheritdoc/>
     public override void SetBeamBreaks(IReadOnlyCollection<int> positions)
     {
         _beamBreaks = [.. positions.Distinct().Order()];

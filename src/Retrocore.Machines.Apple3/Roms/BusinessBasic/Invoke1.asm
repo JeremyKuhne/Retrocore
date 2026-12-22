@@ -78,9 +78,17 @@
     ;; Also: INVOK4 (BB13)
     AddSize:
     lda #1                                  ; to read
+    .if VERSION = 100
+    jsr Files::OpenNamed
+    lda SosCalls::FileType
+    cmp #FILE_TYPE_PASCAL_CODE              ; a code file
+    beq *+5
+    jmp Files::WrongTypeError
+    .else
     ldx #FILE_TYPE_PASCAL_CODE              ; a code file
     jsr Files::OpenOfType
-    lda SosCalls::FileEnd                   ; the file's size, from Files::OpenOfType
+    .endif
+    lda SosCalls::FileEnd                   ; the file's size, from the open
     clc
     adc ReferencePointers+1
     sta ReferencePointers+1
@@ -184,7 +192,7 @@
 ;;
 ;; The first `FIND_SEG` asks for $FFFF pages, which fails, and SOS leaves the most it can give in the count; the second
 ;; asks for that. The call is made until it works.
-;; Out: SegmentStart = the segment's start plus 1, MemoryTop = the page after its end
+;; Out: SegmentStart = the segment's start plus 1 (in 1.0, its start), MemoryTop = the page after its end
 ;; See: <Segments::FindBasicList>, <ColdStart>
 ;; Also: TRYSEG (BB13)
 .proc FindForBasic
@@ -195,10 +203,16 @@
     lda a:FoundBasicSegment
     sta a:ShrinkBasicSegment
     sta a:GrowBasicSegment                  ; for Shrink and Grow
+    .if VERSION = 100
+    lda #0
+    sta MemoryTop
+    sta SegmentStart
+    .else
     ldy #0
     sty MemoryTop
     iny
     sty SegmentStart
+    .endif
     lda a:BasicBase
     ora #X_BYTE_ON
     tay

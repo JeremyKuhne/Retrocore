@@ -20,6 +20,8 @@ namespace Retrocore.Media.Volumes;
 /// <param name="image">Makes the image of a changed disk, in the same order.</param>
 internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrder, Func<byte[], byte[]> image) : FlatFiles(files)
 {
+    private static readonly NameRule s_names = NameRule.Whole(15, IsNameCharacter, fromLetter: false);
+
     /// <inheritdoc/>
     public override bool HasAppleTypes => true;
 
@@ -45,6 +47,12 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
         byte[] data = contents.ToArray();
         return Changed(volume => volume.WriteFile(index, existing?.Name ?? path, kind, data, DateOnly.FromDateTime(DateTime.Now)));
     }
+
+    /// <inheritdoc/>
+    protected override NameRule Names => s_names;
+
+    /// <inheritdoc/>
+    protected override void CheckName(string name) => ValidateName(name);
 
     /// <inheritdoc/>
     public override byte[] Delete(string path)
@@ -86,11 +94,14 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
     // and [ as before a size, and drops spaces and control characters.
     private static void ValidateName(string name)
     {
-        if (name.Length is 0 or > 15 || name.Any(character => character is <= ' ' or > '~' or '$' or '=' or '?' or ',' or ':' or '['))
+        if (name.Length is 0 or > 15 || !name.All(IsNameCharacter))
         {
             throw new ArgumentException($"'{name}' is not a Pascal name: 1-15 ASCII characters, with no spaces or control characters and none of $ = ? , : [", nameof(name));
         }
     }
+
+    private static bool IsNameCharacter(char character) =>
+        character is > ' ' and <= '~' and not ('$' or '=' or '?' or ',' or ':' or '[');
 
     // The kind the system gives a file it makes, by the end of its name.
     private static PascalFileKind KindOf(string name) => name.EndsWith(".TEXT", StringComparison.OrdinalIgnoreCase)

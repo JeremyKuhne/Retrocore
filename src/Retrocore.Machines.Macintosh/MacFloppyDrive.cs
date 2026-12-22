@@ -9,18 +9,27 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  One of the Macintosh 128K's and 512K's 400K drives, as a host sees it: its disk, with what the host calls it, and
+///  One of the classic Macintosh's 400K or 800K drives, as a host sees it: its disk, with what the host calls it, and
 ///  the disks the machine ejected.
 /// </summary>
 public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSource
 {
     private const byte SingleSidedFormat = 0x02;
+    private const byte DoubleSidedFormat = 0x22;
 
     private static readonly BlankMedium s_blank = new()
     {
         Id = "400K",
         Label = "400K disk",
         Description = "One side, 800 sectors, for the Finder to initialize",
+        Formats = ["dc42", "image"]
+    };
+
+    private static readonly BlankMedium s_blankDoubleSided = new()
+    {
+        Id = "800K",
+        Label = "800K disk",
+        Description = "Two sides, 1,600 sectors, for the Finder to initialize",
         Formats = ["dc42", "image"]
     };
 
@@ -53,9 +62,9 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
                 | MediaOperations.Eject
                 | MediaOperations.WriteProtect
                 | MediaOperations.Save,
-            Blanks = [s_blank],
+            Blanks = drive.IsSingleSided ? [s_blank] : [s_blankDoubleSided, s_blank],
             Tracks = DiskCopyImage.Tracks,
-            Sides = 1
+            Sides = drive.IsSingleSided ? 1 : 2
         };
     }
 
@@ -108,7 +117,12 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
         : Drive.IsWriting ? DeviceActivity.Writing : DeviceActivity.Reading;
 
     /// <inheritdoc/>
-    public DiskHead Head => new(Drive.IsMotorOn, _drives.IsEnabled(this), Drive.Track, Side: 0, Sector: null);
+    public DiskHead Head => new(
+        Drive.IsMotorOn,
+        _drives.IsEnabled(this),
+        Drive.Track,
+        Drive.IsSingleSided ? 0 : Drive.Side,
+        Sector: null);
 
     /// <inheritdoc/>
     public bool HasEjected => _ejected.Count != 0;
@@ -116,14 +130,14 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     /// <summary>
     ///  Inserts a disk, in place of any in the drive.
     /// </summary>
-    /// <param name="disk">The disk, of one side.</param>
+    /// <param name="disk">The disk, of one side for a 400K drive.</param>
     /// <param name="label">What the host calls it, such as its image's path.</param>
     /// <param name="format">Its image format, such as <c>DC42</c>.</param>
-    /// <exception cref="ArgumentException">The disk has two sides.</exception>
+    /// <exception cref="ArgumentException">The disk has two sides, and the drive one head.</exception>
     public void Insert(DiskCopyImage disk, string label = "", string format = "")
     {
         ArgumentNullException.ThrowIfNull(disk);
-        if (disk.Sides != 1)
+        if (disk.Sides != 1 && Drive.IsSingleSided)
         {
             throw new ArgumentException($"{Info.Name} reads 400K disks, and this is an 800K one.", nameof(disk));
         }
@@ -193,9 +207,14 @@ public sealed class MacFloppyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSour
     public IMedium CreateBlank(string kind, int? size)
     {
         if (size is not null) { throw new ArgumentException($"A blank {kind} disk has one size.", nameof(size)); }
-        if (kind != s_blank.Id) { throw new ArgumentException($"{Info.Name} makes no {kind} blank.", nameof(kind)); }
-        byte[] data = new byte[DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize];
-        return DiskCopyImage.Create("Blank", data, [], SingleSidedFormat);
+        if (!Info.Blanks.Any(blank => blank.Id == kind))
+        {
+            throw new ArgumentException($"{Info.Name} makes no {kind} blank.", nameof(kind));
+        }
+
+        bool isDoubleSided = kind == s_blankDoubleSided.Id;
+        byte[] data = new byte[DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize * (isDoubleSided ? 2 : 1)];
+        return DiskCopyImage.Create("Blank", data, [], isDoubleSided ? DoubleSidedFormat : SingleSidedFormat);
     }
 
     /// <summary>

@@ -777,6 +777,28 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
+    {
+        id: "apple3-plus",
+        label: "Apple III Plus",
+        detail: "The Apple III of 1983: 256 KB and video that can be interlaced",
+        configuration: { machine: "apple3", model: "iiiplus" },
+        diskFormats: ["dsk", "do", "po", "woz"],
+        tapeFormats: [],
+        basicDialects: ["business"],
+        basicDisk: "The Business BASIC disk",
+        dos: false,
+        choices: [
+            {
+                option: "ramKilobytes",
+                label: "Memory",
+                values: [
+                    { label: "256 KB", value: 256 },
+                    { label: "512 KB", detail: "With a third-party upgrade", value: 512 }
+                ],
+                default: 256
+            }
+        ]
+    },
     // The Model I and the Model III each have an entry for each Level, which Start Machine lists; their ROM setting
     // moves a machine between the two.
     {
@@ -1526,6 +1548,7 @@ export function launchConfiguration(machine: Machine, name = `${machine.label} (
 // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
 const models: Record<string, Record<string, string>> = {
     apple2: { "": "iie-enhanced", enhanced: "iie-enhanced", original: "iie" },
+    apple3: { iii: "" },
     coco: { "": "coco2" },
     pet: { "": "pet2001-basic2" },
     bbc: { "": "bbcb" },

@@ -70,6 +70,9 @@ internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enu
     public bool Spells(string name) => inner.Spells(name);
 
     /// <inheritdoc/>
+    public bool IsInnerName(string name) => inner.IsInnerName(name);
+
+    /// <inheritdoc/>
     public string? Label(uint address) => InRange(address) ? inner.Label(address) : null;
 
     /// <inheritdoc/>

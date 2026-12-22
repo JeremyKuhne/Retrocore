@@ -49,7 +49,7 @@ FIRST_LETTER_CODE = $C2
 ;;
 ;; brl and per have an offset of two bytes. The other branches have one, and the address must be in its range.
 ;; In: Address3/Address3High = the address typed
-;; Out: Address3/Address3High = the offset
+;; Out: Address3 = the offset, Address3High = its high byte for brl and per
 .proc EncodeBranch
     lda TypedLength
     cmp #3

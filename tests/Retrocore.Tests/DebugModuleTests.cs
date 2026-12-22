@@ -295,6 +295,40 @@ public sealed partial class DebugModuleTests
     }
 
     /// <summary>
+    ///  A program's variable keeps its name once its value has changed, though a later module has a label of that name
+    ///  in a scope. A later module's symbol outside any scope takes the name then, as it does for a program that has
+    ///  left memory.
+    /// </summary>
+    /// <param name="scoped">Whether the later module's label is in a scope.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void ChangedVariableKeepsItsNameFromInnerLabels(bool scoped)
+    {
+        const uint Variable = 0x6000, Rom = 0x7000;
+        string label = scoped ? ".proc Copy\n    nop\nLengths:\n    rts\n.endproc" : "    nop\nLengths:\n    rts";
+        WideTestMemory memory = new();
+        DebugInfo debug = new();
+        debug.Add(Module("Lengths:\n    .byte 0, 0, 0", Variable));
+        debug.Add(Module(label, Rom));
+
+        debug.Resolve("Lengths", memory).Should().Be(Variable);
+        memory.Bytes[Variable] = 1;
+        debug.Resolve("Lengths", memory).Should().Be(scoped ? Variable : Rom + 1);
+
+        SourceMapModule Module(string text, uint origin)
+        {
+            AssemblyResult result = new NativeAssembler().Assemble(
+                new AssemblySource(text, Path.Join(AppContext.BaseDirectory, $"{origin:X}.s")),
+                new(ProcessorVariant.Mos6502, (int)origin, 0x10));
+
+            result.Diagnostics.Should().BeEmpty();
+            result.Sections[0].Bytes.Span.CopyTo(memory.Bytes.AsSpan((int)origin));
+            return new(result, area: null);
+        }
+    }
+
+    /// <summary>
     ///  The source map verifies wrapped bytes in the original bank and an explicit origin gap in linear order.
     /// </summary>
     /// <param name="wrap">Whether the statement uses the program bank's wrap instead of an origin gap.</param>

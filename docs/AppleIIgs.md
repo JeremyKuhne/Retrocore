@@ -132,7 +132,7 @@ functions. For ROM 01, their source, `$9F88`-`$B4F1` of bank `$FF`, is
 [`Apple2gsFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFunctions.asm): the dispatcher, the
 Monitor's commands with the disassembler and the mini-assembler, and the text screen. The debugger shows it in bank
 `$FF`. A few more are in the 80-column firmware. Stepping into the devices' reset or the startup screen, or into any
-function of ROM 00 and 03, goes on in the disassembly.
+other function of ROM 00 and 03, goes on in the disassembly.
 
 ## The 80-column firmware
 

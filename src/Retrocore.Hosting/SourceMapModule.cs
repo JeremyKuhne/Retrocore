@@ -41,6 +41,9 @@ internal sealed partial class SourceMapModule : IDebugModule
     private readonly Dictionary<uint, List<int>> _overlapped = [];
     private readonly Dictionary<string, Dictionary<int, List<uint>>> _entries = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, long> _symbols = [with(StringComparer.OrdinalIgnoreCase)];
+
+    // The names of _symbols that are only a scoped symbol's plain name.
+    private readonly HashSet<string> _innerNames = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly (string Name, long Value)[] _labels;
     private readonly (string Name, long Value, IsaDescription Cpu, string? Path)[] _addressConstants;
     private readonly Dictionary<string, string[]> _sourceText = [with(StringComparer.OrdinalIgnoreCase)];
@@ -212,7 +215,10 @@ internal sealed partial class SourceMapModule : IDebugModule
             _symbols.TryAdd(name, symbol.IsConstant ? symbol.Value : symbol.Value + relocation);
         }
 
-        foreach ((string name, long value) in plain) { _symbols.TryAdd(name, value); }
+        foreach ((string name, long value) in plain)
+        {
+            if (_symbols.TryAdd(name, value)) { _innerNames.Add(name); }
+        }
 
         _labels = [.. labels.OrderBy(label => label.Value).ThenBy(label => label.Name, StringComparer.Ordinal)];
         _addressConstants = equates is null
@@ -548,6 +554,9 @@ internal sealed partial class SourceMapModule : IDebugModule
         return _symbols.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(plain, out string? spelled, out _)
             && plain.SequenceEqual(spelled);
     }
+
+    /// <inheritdoc/>
+    public bool IsInnerName(string name) => _innerNames.Contains(name.TrimStart('.'));
 
     // A location and the macro and include lines it came from.
     private static IEnumerable<string> Levels(AssemblyLocation? location)

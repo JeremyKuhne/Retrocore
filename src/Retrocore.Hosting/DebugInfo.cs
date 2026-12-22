@@ -152,6 +152,11 @@ internal sealed class DebugInfo
     ///   Kaypro, <c>READ</c> is the ROM's routine and <c>read</c> CP/M's.
     ///  </para>
     ///  <para>
+    ///   A program's variable no longer holds the bytes it was assembled with, so its module does not describe it. A
+    ///   later module takes such a name only with a symbol of its own outside any scope: a ROM routine's inner label
+    ///   does not hide the variable.
+    ///  </para>
+    ///  <para>
     ///   A name the hints file gives in the space wins, as its names do over the sources' in the listing.
     ///  </para>
     /// </remarks>
@@ -178,17 +183,18 @@ internal sealed class DebugInfo
     private long? Resolve(string name, IDebugMemory? memory, bool spelled)
     {
         long? first = null;
+        bool mapped = false;
         foreach (IDebugModule module in _modules)
         {
             if ((spelled && !module.Spells(name)) || !module.TryResolve(name, out long value)) { continue; }
             if (memory is null) { return value; }
+            bool inner = module.IsInnerName(name);
+            if (inner && mapped) { continue; }
             first ??= value;
-            if (value >= 0
-                && value <= AddressMask
-                && Active(module, memory, (uint)value)
-                && module.Position(memory, (uint)value) is not null)
+            if (value >= 0 && value <= AddressMask && Active(module, memory, (uint)value))
             {
-                return value;
+                if (module.Position(memory, (uint)value) is not null) { return value; }
+                mapped |= !inner;
             }
         }
 

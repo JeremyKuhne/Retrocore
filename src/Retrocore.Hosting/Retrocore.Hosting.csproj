@@ -57,6 +57,7 @@
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsFirmware\*.asm" Link="Sdk\Roms\System\Apple2gsFirmware\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsFunctions\*.asm" Link="Sdk\Roms\System\Apple2gsFunctions\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsSerial\*.asm" Link="Sdk\Roms\System\Apple2gsSerial\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Apple2\Roms\System\Apple2gsSlots\*.asm" Link="Sdk\Roms\System\Apple2gsSlots\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Firmware.Original\*.asm" Link="Sdk\Roms\System\Firmware.Original\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\System\Firmware.Enhanced\*.asm" Link="Sdk\Roms\System\Firmware.Enhanced\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple2\Roms\DiskII\*" Link="Sdk\Roms\DiskII\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

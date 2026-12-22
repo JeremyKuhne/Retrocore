@@ -21,7 +21,8 @@ public class Apple2gsMouseFirmwareTests
     private const uint MouseX = 0x47C, MouseY = 0x4FC, MouseStatus = 0x77C;
 
     // The calls' places in the table at $C412.
-    private const int SetMouse = 0, ReadMouse = 2, ClampMouse = 5, HomeMouse = 6, InitMouse = 7;
+    private const int SetMouse = 0, ReadMouse = 2, ClearMouse = 3, PosMouse = 4, ClampMouse = 5, HomeMouse = 6,
+        InitMouse = 7;
 
     private static Apple2gsMachine Applesoft(Apple2gsRomVersion version)
     {
@@ -125,6 +126,44 @@ public class Apple2gsMouseFirmwareTests
             machine.Run(seconds: 0.05);
             Call(machine, ReadMouse);
             return (Word(machine, MouseX), Word(machine, MouseY));
+        }
+    }
+
+    /// <summary>
+    ///  Setting the limits does not move the mouse to the low ones as the Firmware Reference says: ROMs 00 and 01 read
+    ///  the mouse, and ROM 03 leaves it. The calls that set the position leave out the movement that waits.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    [TestMethod]
+    [DataRow(Apple2gsRomVersion.Rom00)]
+    [DataRow(Apple2gsRomVersion.Rom01)]
+    [DataRow(Apple2gsRomVersion.Rom03)]
+    public void LimitsReadTheMouseAndPositionsDropItsMovement(Apple2gsRomVersion version)
+    {
+        Apple2gsMachine machine = Applesoft(version);
+        AdbMouse mouse = machine.Mouse ?? throw new InvalidOperationException("The firmware is loaded.");
+        Call(machine, InitMouse);
+        SetWord(machine, MouseX, 200);
+        SetWord(machine, MouseY, 100);
+        Move();
+        Limit(machine, axis: 0, low: 0, high: 500);
+        (int X, int Y) moved = version == Apple2gsRomVersion.Rom03 ? (200, 100) : (205, 107);
+        (Word(machine, MouseX), Word(machine, MouseY)).Should().Be(moved);
+
+        foreach (int call in (ReadOnlySpan<int>)[PosMouse, ClearMouse])
+        {
+            Move();
+            Call(machine, call);
+            (int, int) position = (Word(machine, MouseX), Word(machine, MouseY));
+            position.Should().Be(call == PosMouse ? moved : (0, 0));
+            Call(machine, ReadMouse);
+            (Word(machine, MouseX), Word(machine, MouseY)).Should().Be(position);
+        }
+
+        void Move()
+        {
+            mouse.Move(5, 7);
+            machine.Run(seconds: 0.05);
         }
     }
 

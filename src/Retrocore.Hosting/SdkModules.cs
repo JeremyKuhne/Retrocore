@@ -745,6 +745,25 @@ internal static class SdkModules
     internal static AssemblyResult AssembleApple2gsSerial(string path, Apple2gsRomVersion version) =>
         AssembleApple2gsRom(path, version, origin: 0x4800, size: 0x7B00);
 
+    /// <summary>
+    ///  Gets the root of the source of the Apple IIgs's ROM pages of slots 4 to 7.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path of <c>Apple2gsSlots.asm</c>.</returns>
+    internal static string Apple2gsSlotsPath(string? directory = null) =>
+        Path.Join(directory ?? RomDirectory, "System", "Apple2gsSlots.asm");
+
+    /// <summary>
+    ///  Assembles the Apple IIgs's ROM pages of slots 4 to 7, byte-identical to $C400-$C7FF of bank $FF of ROM 01, the
+    ///  only ROM the source builds.
+    /// </summary>
+    /// <param name="path">The <c>Apple2gsSlots.asm</c> source.</param>
+    /// <param name="version">The ROM, given to the source as <c>ROM_VERSION</c>.</param>
+    /// <returns>The assembly, at the pages' addresses in bank $00.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
+    internal static AssemblyResult AssembleApple2gsSlots(string path, Apple2gsRomVersion version) =>
+        AssembleApple2gsRom(path, version, origin: 0xC400, size: 0x400);
+
     private static AssemblyResult AssembleApple2gsRom(string path, Apple2gsRomVersion version, ushort origin, int size)
     {
         int number = version switch

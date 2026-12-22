@@ -155,6 +155,13 @@ It has BASIC's output, input and terminal mode, the commands, Pascal's entries, 
 that the serial chip's interrupts fill and empty. [Its log](conversions/Apple2gsSerial.md) lists where it differs from
 the *Firmware Reference*.
 
+## The slots' pages
+
+ROM 01's pages of slots 4 to 7 have their source too,
+[`Apple2gsSlots.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsSlots.asm): the mouse's calls, the entries of
+SmartPort and AppleTalk, and the start from a 5.25-inch disk. The debugger shows them in banks `$00` and `$FF`.
+[Their log](conversions/Apple2gsSlots.md) lists where they differ from the *Firmware Reference*.
+
 ## Projects
 
 A [Retrocore project](../sdk/1/README.md) targets it as `apple2gs` (ROM 01) or `apple2gs-rom03`, in the `bare`
@@ -179,7 +186,7 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- A source of the ROMs but for AppleSoft, the Monitor, the 80-column firmware, and ROM 01's serial firmware and
-  part of its functions.
+- A source of the ROMs but for AppleSoft, the Monitor, the 80-column firmware, and ROM 01's serial firmware,
+  slot pages and part of its functions.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

@@ -496,12 +496,6 @@ ResetAdb = $84FC
 ;; Inherit: <Apple2gsMonitor:SOFT_ENTRY_CHECK>
 SOFT_ENTRY_CHECK = $A5
 
-;; What the vector at $E10098 jumps to: <Apple2gsFunctions:PrintMessage> and an rtl.
-PrintMessage8Far = $FFC4F3
-
-;; What the vector at $E1009C jumps to: <PrintMessage::Message16> and an rtl.
-PrintMessage16Far = $FFC4F7
-
 ;; What <UserCommandVector> starts as: goes to <UserJump> in emulation mode.
 CallUserCommand = $00FE19
 
@@ -1102,19 +1096,6 @@ MessageAddress = $06
 FIRST_TEXT = $20
 
 ; The mouse, in slot 4.
-
-;; Turns the mouse on or off: SETMOUSE's code in slot 4's ROM.
-;; In: A = the mode
-SetMouse = $C459
-
-;; Makes the mouse's position, status and limits what they start as, and keeps its mode: INITMOUSE's code in slot 4's
-;; ROM.
-InitMouse = $C491
-
-;; Reads the mouse's two bytes, in slot 4's ROM.
-;; Out: X = the first byte, Y = the second
-;; Out: carry = set when there is no new data
-ReadMouseData = $C4D2
 
 ;; The high byte of the addresses in slot 4's ROM.
 MOUSE_SLOT_PAGE = $C4

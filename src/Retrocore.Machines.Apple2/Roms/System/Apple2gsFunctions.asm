@@ -68,6 +68,7 @@ ROM_VERSION = 1
 .include "Apple2gsMonitor/Equates.asm"
 .include "Apple2gsMonitor/FirmwareFunctions.asm"
 .include "Apple2gsFunctions/Equates.asm"
+.include "Apple2gsFunctions/SlotEntries.asm"
 .include "Apple2gsFunctions/PanelEquates.asm"
 
 .org $86BB

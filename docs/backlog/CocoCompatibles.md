@@ -23,7 +23,7 @@ program; the one CoCo 3 clone ran on the CoCo 3:
 | Dragon 32 | Signs on. Runs `PRINT 2+2` when the program presses the keys by the Dragon's matrix. |
 | Dragon 64, Dragon 200-E | Blank screen. Not traced; both ROMs use the 6551 at `$FF04`, where a CoCo has PIA 0 again, which is the likely cause. |
 | Micro-SEP Model 3, as a CoCo 3 | Signs on with its own name, and runs `PRINT 2+2`. |
-| Micro-SEP 1600, lower 16 KB alone | Blank screen, as expected of half of its 32 KB ROM. |
+| Micro-SEP 1600, lower 16 KB alone | Blank screen, as expected: it jumps to code in the upper half. |
 
 So the Brazilian machines need little more than a ROM choice, and the Dragon needs the differences below.
 
@@ -44,7 +44,7 @@ ROM differences are bytes that differ from the nearest Tandy ROM at the same add
 | MX-1600 | Dynacom (Brazil), 1984 | Its own connectors | Color BASIC 1.2 (42) and Extended 1.1 (38) |
 | Color 64 | LZ / Novo Tempo (Brazil), 1983 | None found yet | Color BASIC 1.1 (22) and Extended 1.0 (50) |
 | CD-6809 | Codimex (Brazil), 1983 and 1984 | None found yet | Color BASIC 1.1 (44) and Extended 1.0 (80); its own Disk BASIC |
-| Micro-SEP 1600 | ILCE / SEP (Mexico), 1987 | A 32 KB ROM | Color BASIC 1.2 (28), Extended 1.1 (439), and a Spanish BASIC (`BASICO CINVESTAV-IPN 1.0`) in the upper 16 KB |
+| Micro-SEP 1600 | ILCE / SEP (Mexico), 1987 | A 32 KB ROM | Color BASIC 1.2 (28), Extended 1.1 (439), and a Spanish BASIC (`BASICO CINVESTAV-IPN 1.0`) at `$F000-$FEFF`; `$C000-$EFFF` is blank |
 | Micro-SEP Model 3 | ILCE / SEP, 1987 | A CoCo 3, with a GIME | The CoCo 3's 32 KB ROM with 223 bytes changed |
 
 Years, makers and the ROM sets are MAME 0.289's `-listxml`. The Color II's keys, the MX-1600's connectors and the
@@ -74,7 +74,7 @@ and VDG lines, joysticks and cartridge port (CART on PIA 1's CB1, `$C000-$FEFF`,
 | Memory size | PIA 1's PB2 low for 32 or 64 KB, high for 16 KB [1 app. 7] | High for 16 KB; follows PIA 0's PB6 for 64 KB |
 | Serial (64) | A 6551 ACIA at `$FF04-$FF07`, a 7-pin RS232 port [1 app. 5] [2] | PIA 0 repeats there |
 | 64K mode (64) | PIA 1's PB2 is an output that selects the ROM: 1, the default, the 32K BASIC; 0, the 64K BASIC, which the ROM's `EXEC 48000` copies to RAM at `$C000-$FEFF`, switching to map type 1 for each write and back for each read [1 app. 5, app. 7] | No second ROM |
-| BASIC | One 16 KB ROM. 66% of its bytes lie in runs of eight or more that are also in Tandy's Color or Extended BASIC, mostly at other addresses. Its tokens differ: `LET` is `$8E` and `RUN` `$8F`. A direct jump table at `$8000` and Tandy's indirect one at `$A000` [1 app. 7] | Two 8 KB ROMs |
+| BASIC | One 16 KB image, in two 8 KB ROMs on the 32. 66% of its bytes lie in runs of eight or more that are also in Tandy's Color or Extended BASIC, mostly at other addresses. Its tokens differ: `LET` is `$8E` and `RUN` `$8F`. A direct jump table at `$8000` and Tandy's indirect one at `$A000` [1 app. 7] | Two 8 KB ROMs |
 | Disk | The DragonDOS cartridge, with a WD2797 and its own DOS, which shares nothing measurable with Disk BASIC (1% of its bytes) | A WD1793 and Disk BASIC |
 
 **The DragonDOS cartridge.** Its ROM writes the WD2797's command register at `$FF40`, track at `$FF41` and sector at
@@ -104,17 +104,17 @@ and sides), then 40 tracks of 18 256-byte sectors. Cartridges are `.dgn`, with a
    machines are more models of `"machine": "coco"`, as they run the CoCo's software, disks and paks.
 3. **The Dragon first.** It has the most software and the only documentation in hand. The Brazilian machines follow the
    groundwork at any point, as they depend on nothing else.
-4. **The CoCo keeps its speed.** The bus and video are hot paths, and the bundled Desktop profile is trained on the CoCo
-   2's. Board choices are read from fields set at construction, never through an interface, and phase 1 measures the
-   CoCo 2 and 3 before and after, with the profile refreshed if [the
+4. **The CoCo keeps its speed.** The bus and video are hot paths, and the bundled Desktop profile includes the CoCo 2 at
+   its prompt. Board choices are read from fields set at construction, never through an interface, and phase 1 measures
+   the CoCo 2 and 3 before and after, with the profile refreshed if [the
    checklist](../../AGENTS.md#native-aot-pgo-maintenance) calls for it.
 5. **The Dragon's BASIC gets its own dialect.** The token order differs, so a Dragon program is not a CoCo program: a
    `DragonBasicDialect` beside `ColorBasicDialect`, with DragonDOS's words, and a statement-hook table of its own for
    BASIC debugging.
 6. **ROMs as sources.** The Brazilian and Mexican ROMs' BASICs are conditions in `ColorBasic.asm` and
-   `ExtendedBasic.asm`, as the versions and `COCO3` are: each 8 KB differs from Tandy's in a few ranges. The Dragon's
-   BASIC is a source of its own that takes its labels and comments from the CoCo's where the code is the same. Machines
-   run on dumps until then.
+   `ExtendedBasic.asm`, as the versions and `COCO3` are: each 8 KB differs from Tandy's in a few ranges. The Micro-SEP
+   1600's Spanish BASIC is a source of its own. The Dragon's BASIC is a source of its own that takes its labels and
+   comments from the CoCo's where the code is the same. Machines run on dumps until then.
 7. **Designed from documents.** As [AGENTS.md](../../AGENTS.md#reference-material-first-and-license-exposure) says: the
    documents and dumps first; MAME run as an oracle (its `trs/dragon.cpp`, `trs/coco12.cpp` and
    `bus/coco/dragon_fdc.cpp` are BSD-3 by their own lines, read only after a part is designed and tested); XRoar and
@@ -132,7 +132,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 3. Dragon 64, Tano, 200 | The ACIA, the second ROM and 64K mode; the Tano's NTSC board | `EXEC 48000` reaches 64K mode and survives a reset; serial `LLIST` and `DLOAD` work |
 | 4. DragonDOS | The cartridge and its WD2797, with the side select and `L` flag; `.vdk` as a codec that keeps its header; SuperDOS E6 on the same cartridge, then E7T on a board with Tandy's decode | `DIR`, `SAVE`, `LOAD` and `DSKINIT` match MAME's disk images byte for byte; changed disks save |
 | 5. BASIC | `DragonBasicDialect`, tokenizing as the ROM does; the BASIC thread, breakpoints and variables | Typed lines are stored as the library tokenizes them, and a program steps |
-| 6. Brazilian and Mexican machines | CP 400, MX-1600, Color 64 and CD-6809 as `coco` models with their disk ROMs, then the Micro-SEP 1600's 32 KB ROM and the Model 3 as a CoCo 3 | Each boots, loads a CoCo tape and disk, and matches MAME's screens |
+| 6. Brazilian and Mexican machines | CP 400, MX-1600, Color 64 and CD-6809 as `coco` models, with Prológica's and Codimex's disk ROMs, then the Micro-SEP 1600's 32 KB ROM and the Model 3 as a CoCo 3 | Each boots, loads a CoCo tape and disk, and matches MAME's screens |
 | 7. ROM sources | The Brazilian and Mexican conditions, the 1600's Spanish BASIC and the Codimex and Prológica disk ROMs; then the Dragon 32's BASIC, the 64's two, DragonDOS, and the 200-E's | Each builds to its dump's bytes, and launches and tests fall back to the build |
 | 8. Dragon 200-E | Its character ROM and Spanish keyboard | Its lowercase and accents show as in MAME |
 
@@ -150,7 +150,8 @@ and speech cartridges MAME lists, and the SDK's `dragon` target header.
 5. How the 200-E's character ROM is selected, and its keyboard's matrix.
 6. The video standard and keyboard of each Brazilian machine. MAME runs them at NTSC rates; a search summary says the
    CP 400 is PAL-M, whose field is the NTSC one in all but color coding.
-7. How the Micro-SEP 1600 switches its two ROM halves.
+7. How the Micro-SEP 1600's ROM at `$F000-$FEFF`, which its lower half jumps to, shares `$C000-$FEFF` with a cartridge
+   such as the disk controller.
 
 ## Documents and dumps
 
@@ -165,8 +166,8 @@ scan is OCR, to be checked against it.
 4. `docs/dragon/mc6847-1984` and `mc6883-advance-sheet`: Motorola's VDG and SAM data sheets.
 5. `docs/dragon/wd279x-02`: Western Digital's WD279X-02 data sheet.
 6. `dragon-media`: TOSEC's Dragon set of 2012, 694 titles, mostly tapes. Commercial software, never shipped.
-7. `dragon-roms` and `coco-clone-roms`: MAME's sets for the Dragons and Color Computer clones above, with the Dragon
-   disk and sound cartridges. `mame-0.289 -verifyroms` finds all of them good.
+7. `dragon-roms` and `coco-clone-roms`: MAME's sets for the Dragons and Color Computer clones above, planned and not,
+   with the Dragon disk and sound cartridges. `mame-0.289 -verifyroms` finds all of them good.
 
 Still to find: the schematics, the DragonDOS manual, and any manual or schematic for the Brazilian and Mexican machines.
 The [Dragon Archive](https://archive.worldofdragon.org/) is the likely source for the first two; the cloud environment

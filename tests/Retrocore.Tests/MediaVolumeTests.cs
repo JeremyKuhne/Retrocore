@@ -421,7 +421,7 @@ public class MediaVolumeTests
         trimmed.Add(new('$', "A", 0, 0, [1, 2, 3]));
         trimmed.Add(new('$', "EMPTY", 0, 0, []));
         byte[] whole = AcornDiskImage.Encode(trimmed.ToDisk(), doubleSided: false).Bytes;
-        Single(whole[..((2 * 256) + 3)], "ssd", "SSD").List().Should().OnlyContain(file => file.Problem == null);
+        Single(whole[..((2 * 256) + 3)], "ssd", "SSD").List().Where(file => file.Problem is not null).Should().BeEmpty();
 
         AcornDfsDisk first = AcornDfsDisk.Create();
         first.Title = "FRONT";

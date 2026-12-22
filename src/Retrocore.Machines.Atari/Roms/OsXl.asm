@@ -6,14 +6,16 @@
 ;; HELP and the function keys, fine scrolling, an international character set, devices on the parallel bus and handlers
 ;; that load from their peripherals. It has no blackboard mode, right cartridge or controller ports 3 and 4. The ROM is
 ;; in parts, each in its own file in OsXl unless another folder is named, in the order they sit in the ROM, at the
-;; 800XL's addresses, which other builds move a little; the 1200XL's and revision 3's own parts are after them:
+;; 800XL's addresses, which other builds move a little and the 1200XL's revision 10 puts in another order; the 1200XL's
+;; and revision 3's own parts are after them:
 ;;
 ;; - Interrupts.asm ($C000-$C28F): the first half's identity, the IRQ and NMI handlers, the vertical blank and SETVBV.
 ;; - Reset.asm ($C290-$C6A2): the start-up, warm and cold, and the boots.
 ;; - Disk.asm ($C6A3-$C744): the resident disk handler, DSKINV.
 ;; - HandlerLoader.asm ($C745-$C8FB): the relocating loader of the peripherals' handlers.
 ;; - ParallelDevices.asm ($C8FC-$CA28): SIO and CIO for devices on the parallel bus.
-;; - SelfTestText.asm ($CA57-$CBFF): the self-test's text, and a loaded handler's checksum.
+;; - SelfTestText.asm ($CA57-$CBF0): the self-test's text, with ScreenCodes.asm's macros.
+;; - HandlerChecksum.asm ($CBF1-$CBFF): a loaded handler's checksum.
 ;; - InternationalCharacterSet.asm ($CC00-$CFFF): the 128 characters with accented letters.
 ;; - SelfTest.asm ($D000-$D7FF): the self-test, which runs at $5000.
 ;; - FloatingPoint/Conversion.asm, Arithmetic.asm and Functions.asm ($D800-$DFFF): the floating point package, as in the
@@ -23,28 +25,49 @@
 ;; - Cio.asm ($E4C1-$E738): CIO.
 ;; - PeripheralHandlers.asm ($E739-$E95B): the polls for peripherals' handlers, and the chain of those loaded.
 ;; - Sio.asm ($E95C-$EE10): SIO, the serial bus and the cassette's records.
-;; - Tables.asm ($EE11-$EEBB): SIO's and the display modes' tables.
-;; - HandlerNames.asm ($EEBC-$EF6D): HATABS's additions, and an open's poll.
+;; - SioTimes.asm ($EE11-$EE1C): SIO's times for each video standard.
+;; - Tables.asm ($EE1D-$EEBB): the display modes' tables.
+;; - HandlerNames.asm ($EEBC-$EEF8): HATABS's additions.
+;; - HandlerPoll.asm ($EEF9-$EF25): an open's poll for a device that HATABS doesn't have.
+;; - HandlerPut.asm ($EF26-$EF6D): the PUT BYTE that loads its handler.
 ;; - Editor.asm ($EF6E-$F2F7): the display handler's open and the screen editor's get and put.
 ;; - Keyboard.asm ($F2F8-$F3DF): the keyboard handler, K:.
 ;; - ControlCodes.asm ($F3E0-$F564): the screen editor's control characters.
 ;; - Screen.asm ($F565-$F9AE): the display handler's and screen editor's shared routines.
 ;; - Draw.asm ($F9AF-$FB03): DRAWTO and FILL.
 ;; - KeyboardTables.asm ($FB04-$FC18): the control codes and the keyboard's definitions.
-;; - KeyboardInterrupt.asm ($FC19-$FCD7): the keyboard interrupt, and fine scrolling's.
-;; - Cassette.asm ($FCD8-$FE98): the cassette handler, C:.
+;; - KeyboardInterrupt.asm ($FC19-$FCDA): the keyboard interrupt, and fine scrolling's.
+;; - Cassette.asm ($FCDB-$FE98): the cassette handler, C:.
 ;; - Printer.asm ($FE99-$FF72): the printer handler, P:.
-;; - Checksum.asm ($FF73-$FFFF): the ROM's checksums, the second half's identity and the 6502's vectors.
-;; - HandlerAtOpen.asm ($CA29-$CA56): the loading of a peripheral's handler at an open; the 1200XL's is in Vectors.asm.
+;; - Checksum.asm ($FF73-$FFEA): the ROM's checksums.
+;; - RomEnd.asm ($FFEE-$FFFF): the second half's identity and the 6502's vectors.
+;; - HandlerAtOpen.asm ($CA29-$CA56): the loading of a peripheral's handler at an open; revision 11's is in Vectors.asm.
 ;; - Logo.asm: the 1200XL's logo, in the place of ParallelDevices.asm.
 ;; - SelfTestBanks.asm: revision 3's test of the RAM and the 130XE's extra memory, in SelfTest.asm.
 ;; - SelfTestTextPlaces.asm: the places of the self-test's texts, in SelfTest.asm, or revision 3's Vectors.asm.
 ;;
-;; VERSION selects the build, and is the revision the ROM gives itself, though the 1200XL's came first: VERSION_1200XL
-;; for revision 11 (co60616b and co60617b), the 1200XL's; VERSION_800XL (the default) for revision 2 (co61598b), which
-;; the 800XL, 65XE and 130XE have; VERSION_600XL for revision 1 (co62024), the 600XL's; and VERSION_800XE for revision 3
-;; (c300717), the 800XE's. The 1200XL's revision 10 (co60616a and co60617a), whose routines are in another order, isn't
-;; built here.
+;; VERSION selects the build, and is the revision the ROM gives itself, though the 1200XL's came first:
+;;
+;; - VERSION_1200XL_FIRST: revision 10 (co60616a and co60617a), the 1200XL's first.
+;; - VERSION_1200XL: revision 11 (co60616b and co60617b), the 1200XL's.
+;; - VERSION_600XL: revision 1 (co62024), the 600XL's.
+;; - VERSION_800XL, the default: revision 2 (co61598b), which the 800XL, 65XE and 130XE have.
+;; - VERSION_800XE: revision 3 (c300717), the 800XE's.
+;;
+;; Revision 11 changed revision 10 in these ways:
+;;
+;; - Many of the routines are in another order.
+;; - The logo has the trademark's sign, and draws in graphics mode 6 with only the keyboard's interrupt on, where
+;;   revision 10 draws in mode 7.
+;; - CTRL+F4 swaps CHBAS with CHSALT, so that a program can choose the other character set, and doesn't repeat.
+;;   Revision 10 has no CHSALT.
+;; - The close of the screen ends fine scrolling, which revision 10 leaves on.
+;; - The reset waits before it looks for a power-up, and a warm start after the screen editor has failed to open gives it
+;;   back the memory below APPMHI (DERRF).
+;; - Attract mode dims the text in a critical section too.
+;; - The screen editor's error keeps its status in DERRF rather than on the stack, and two hooks are gone: a definition
+;;   for a key that stops the machine (`KEYDEF_GONZO`), and a text window for GRAPHICS 0 (`DISPLAY_SPLIT_TEXT`).
+;; - $EF6B has a JMP to the cassette's open for writing, for programs that call it at rev. B's address.
 ;;
 ;; Revision 1 changed the 1200XL's in these ways:
 ;;
@@ -79,13 +102,15 @@
 VERSION_600XL = 1                   ;; revision 1, the 600XL's
 VERSION_800XL = 2                   ;; revision 2, the 800XL's, 65XE's and 130XE's
 VERSION_800XE = 3                   ;; revision 3, the 800XE's and the last 65XE's and 130XE's
+VERSION_1200XL_FIRST = 10           ;; revision 10, the 1200XL's first
 VERSION_1200XL = 11                 ;; revision 11, the 1200XL's
 
 .ifndef VERSION
 VERSION = VERSION_800XL
 .endif
-OS_1200XL = VERSION = VERSION_1200XL ;; 1 for the 1200XL's OS, 0 for the later machines'
-.assert ((VERSION >= VERSION_600XL) & (VERSION <= VERSION_800XE)) | OS_1200XL, "VERSION is 1, 2, 3 or 11."
+OS_1200XL_FIRST = VERSION = VERSION_1200XL_FIRST ;; 1 for the 1200XL's revision 10, 0 for all the others
+OS_1200XL = (VERSION = VERSION_1200XL) | OS_1200XL_FIRST ;; 1 for the 1200XL's OS, 0 for the later machines'
+.assert ((VERSION >= VERSION_600XL) & (VERSION <= VERSION_800XE)) | OS_1200XL, "VERSION is 1, 2, 3, 10 or 11."
 
 ; The identities' bytes (<ROM_1_IDENTITY>), and the checksums, which a changed source makes wrong: the start-up then
 ; goes to the self-test, and its memory test shows the bad ROM.
@@ -96,6 +121,12 @@ ROM_MONTH = $03                     ;; its month
 ROM_PART = $00                      ;; the part number's last two digits
 ROM_1_SUM = $9BBF                   ;; the first half's checksum, <CHECKSUM_ROM_1>'s
 ROM_2_SUM = $6B18                   ;; the second half's, <CHECKSUM_ROM_2>'s
+.elseif OS_1200XL_FIRST
+ROM_DAY = $26                       ;; the date's day, in BCD
+ROM_MONTH = $10                     ;; its month
+ROM_PART = $00                      ;; the part number's last two digits
+ROM_1_SUM = $14A9                   ;; the first half's checksum, <CHECKSUM_ROM_1>'s
+ROM_2_SUM = $E5BF                   ;; the second half's, <CHECKSUM_ROM_2>'s
 .elseif VERSION = VERSION_1200XL
 ROM_DAY = $23                       ;; the date's day, in BCD
 ROM_MONTH = $12                     ;; its month
@@ -126,11 +157,21 @@ ROM_YEAR = $83                      ;; the date's year, in BCD
 XL = 1                              ;; selects the XL's database and floating point package
 
 .include "OsEquates.asm"
+.include "OsXl/ScreenCodes.asm"
 
 .org $C000
 
 .include "Os/Glyphs.asm"
 .include "OsXl/Interrupts.asm"
+.if OS_1200XL_FIRST
+.include "OsXl/Disk.asm"
+.include "OsXl/Reset.asm"
+.include "OsXl/HandlerLoader.asm"
+.include "OsXl/PeripheralHandlers.asm"
+.include "OsXl/HandlerPoll.asm"
+.include "OsXl/HandlerAtOpen.asm"
+.include "OsXl/Checksum.asm"
+.else
 .include "OsXl/Reset.asm"
 .include "OsXl/Disk.asm"
 .include "OsXl/HandlerLoader.asm"
@@ -141,6 +182,11 @@ XL = 1                              ;; selects the XL's database and floating po
 .include "OsXl/HandlerAtOpen.asm"
 .endif
 .include "OsXl/SelfTestText.asm"
+.include "OsXl/HandlerChecksum.asm"
+.endif
+
+    .res $CC00 - *, $00             ; unused
+
 .include "OsXl/InternationalCharacterSet.asm"
 .include "OsXl/SelfTest.asm"
 .include "FloatingPoint/Conversion.asm"
@@ -149,17 +195,40 @@ XL = 1                              ;; selects the XL's database and floating po
 .include "Os/CharacterSet.asm"
 .include "OsXl/Vectors.asm"
 .include "OsXl/Cio.asm"
+.if OS_1200XL_FIRST
+.include "OsXl/Sio.asm"
+.include "OsXl/SioTimes.asm"
+.include "OsXl/Printer.asm"
+.include "OsXl/Cassette.asm"
+.else
 .include "OsXl/PeripheralHandlers.asm"
 .include "OsXl/Sio.asm"
+.include "OsXl/SioTimes.asm"
 .include "OsXl/Tables.asm"
 .include "OsXl/HandlerNames.asm"
+.include "OsXl/HandlerPoll.asm"
+.include "OsXl/HandlerPut.asm"
+.endif
 .include "OsXl/Editor.asm"
 .include "OsXl/Keyboard.asm"
 .include "OsXl/ControlCodes.asm"
 .include "OsXl/Screen.asm"
 .include "OsXl/Draw.asm"
+.if OS_1200XL_FIRST
+.include "OsXl/Tables.asm"
+.endif
 .include "OsXl/KeyboardTables.asm"
 .include "OsXl/KeyboardInterrupt.asm"
+.if OS_1200XL_FIRST
+.include "OsXl/Logo.asm"
+.include "OsXl/HandlerPut.asm"
+.include "OsXl/SelfTestText.asm"
+.else
 .include "OsXl/Cassette.asm"
 .include "OsXl/Printer.asm"
 .include "OsXl/Checksum.asm"
+.endif
+
+    .res $FFEE - *, $00             ; unused
+
+.include "OsXl/RomEnd.asm"

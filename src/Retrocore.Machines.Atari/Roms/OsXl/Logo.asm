@@ -1,13 +1,17 @@
 ;; THE 1200XL'S LOGO AND THE SELF-TEST'S ENTRY ($C8F8-$CAF1)
 ;;
 ;; What a 1200XL shows with nothing to run, where the later machines go to the self-test: ATARI in large letters, over
-;; which a rainbow moves, in graphics mode 6. HELP goes on to the self-test. It has the place of the later machines'
-;; routines for the parallel bus (ParallelDevices.asm), which the 1200XL hasn't got.
+;; which a rainbow moves, in graphics mode 6, or 7 in revision 10. HELP goes on to the self-test. In revision 11 it has
+;; the place of the later machines' routines for the parallel bus (ParallelDevices.asm), which the 1200XL hasn't got.
 
 ; The drawing.
 
 LOGO_IOCB = $10                     ;; the logo's IOCB, number 1
+.if OS_1200XL_FIRST
+LOGO_MODE = 7                       ;; the display mode: 160 by 96 dots of three colours, 40 bytes a row
+.else
 LOGO_MODE = 6                       ;; the display mode: 160 by 96 dots of one colour, 20 bytes a row
+.endif
 LOGO_ROW_BYTES = 20                 ;; the bytes in a row of the screen
 LOGO_RAM_TOP = $40                  ;; RAMTOP for the logo, which puts its screen at $37E0
 LOGO_COLUMN = 45                    ;; the column on the screen of the logo's column 0
@@ -31,10 +35,17 @@ LOGO_POINTER = $D0                  ;; the next of <LOGO_RUNS> (2 bytes)
 LOGO_ROW = $D2                      ;; the row on the screen
 LOGO_COLOUR = $D4                   ;; twice the rainbow's first colour's place, one less for each frame
 
+.if OS_1200XL_FIRST
+;; What the machine does with nothing to run, where PUPDIV and DOSVEC lead: the logo.
+;; See: <PUPDIV>, <SHOW_LOGO>
+POWER_UP_DISPLAY = SHOW_LOGO
+
+.endif
 ;; Shows the logo until HELP is pressed, then starts the self-test. RESET leaves either by a cold start.
 ;;
 ;; The screen is off while DRAWTO draws the letters, a short stroke for each run of dots in each row, with only the
-;; keyboard's interrupt on.
+;; keyboard's interrupt on. Revision 10 has no trademark's sign, leaves RAMTOP and the interrupts as they are, and draws
+;; in mode 7.
 ;; See: <PUPDIV>, <LOGO_RUNS>, <LOGO_RAINBOW>, <SELF_TEST_START>
 SHOW_LOGO:
     lda #$FF
@@ -47,8 +58,10 @@ SHOW_LOGO:
     lda #CCLOSE
     sta ICCOM,x
     jsr CIOV
+.if OS_1200XL_FIRST = 0
     lda #LOGO_RAM_TOP
     sta a:RAMTOP
+.endif
     ldx #LOGO_IOCB
     lda #COPN
     sta ICCOM,x
@@ -61,6 +74,7 @@ SHOW_LOGO:
     lda #LOGO_MODE
     sta ICAX2,x
     jsr CIOV
+.if OS_1200XL_FIRST = 0
     lda #IRQ_KEY
     sta IRQEN
     ldx #LOGO_MARK_ROWS - 1
@@ -76,6 +90,7 @@ SHOW_LOGO_MARK:
     tay
     dex
     bpl SHOW_LOGO_MARK
+.endif
     lda #$00
     sta SDMCTL
     lda #<LOGO_RUNS
@@ -182,7 +197,9 @@ LOGO_RUNS:
 ;; further back every other frame, so that the rainbow moves down the screen. IRQs wait until it has done.
 ;; See: <SHOW_LOGO>, <XITVBV>
 LOGO_RAINBOW:
+.if OS_1200XL_FIRST = 0
     sei
+.endif
     dec LOGO_COLOUR
     lda LOGO_COLOUR
     and #$FE
@@ -198,8 +215,11 @@ LOGO_RAINBOW_COLOUR:
     stx COLPF0
     dey
     bne LOGO_RAINBOW_LINE
+.if OS_1200XL_FIRST = 0
     cli
+.endif
     jmp XITVBV
+.if OS_1200XL_FIRST = 0
 
 ;; The top five rows of the registered trademark's sign, an R in a circle, from the last row to the first.
 ;; See: <LOGO_MARK>
@@ -218,3 +238,4 @@ LOGO_MARK_BOTTOM:
     .byte %10000001
     .byte %10100101
     .byte %10101001
+.endif

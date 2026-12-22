@@ -53,10 +53,17 @@ CONTROL_CODES:
 ;; <SCREEN_FIND_CONTROL_CODE> finds the character in <CONTROL_CODES>, and the editor then looks here for its routine, so
 ;; these are in the same order as the four cursor moves there.
 SUPER_CONTROL_CODES:
+.if OS_1200XL_FIRST
+    CONTROL_CODE $1C, EDIT_SHIFT_F1          ; SHIFT+F1: to the top left corner
+    CONTROL_CODE $1D, EDIT_CURSOR_BOTTOM     ; SHIFT+F2: to the bottom left corner
+    CONTROL_CODE $1E, EDIT_SHIFT_F3          ; SHIFT+F3: to the row's left margin
+    CONTROL_CODE $1F, EDIT_SHIFT_F4          ; SHIFT+F4: to the row's right margin
+.else
     CONTROL_CODE $1C, HOME_CURSOR            ; SHIFT+F1: to the top left corner
     CONTROL_CODE $1D, EDIT_CURSOR_BOTTOM     ; SHIFT+F2: to the bottom left corner
     CONTROL_CODE $1E, EDIT_LEFT_EDGE         ; SHIFT+F3: to the row's left margin
     CONTROL_CODE $1F, EDIT_RIGHT_EDGE        ; SHIFT+F4: to the row's right margin
+.endif
     .assert * - SUPER_CONTROL_CODES = 3 * SUPER_CONTROL_CODE_COUNT, "Each cursor move has a character and a routine."
 
 ;; What to OR into an ATASCII character, with its bits 5 and 6 cleared, for its internal code, indexed by those two

@@ -195,8 +195,10 @@ PHINIV:
     jmp HANDLER_ADD_AT
 
 .if OS_1200XL
+.if OS_1200XL_FIRST = 0
     .res 3, $00                     ; unused
 .include "HandlerAtOpen.asm"
+.endif
 .else
 ;; The parallel bus's generic CIO handler's vector table, for a device's initialization to list in HATABS.
 ;; See: <PARALLEL_HANDLER>

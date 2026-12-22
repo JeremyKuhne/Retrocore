@@ -146,6 +146,28 @@ public sealed class AtariXlDebugTests
     }
 
     /// <summary>
+    ///  The 1200XL takes its first OS, revision 10, which debugs against its own build; the other machines' are refused.
+    /// </summary>
+    [TestMethod]
+    public void The1200XLsFirstOsIsAChoice()
+    {
+        using AtariDebugTarget target = Launch(("model", "atari1200xl"), ("os", "10"), ("basicCartridge", "none"));
+        Row(target, "rom").Should().StartWith("XL OS rev. 10");
+        target.Boot(30);
+        target.RunCycles(3_000_000);
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        DebugPosition? position = debug.Position(target, (uint)target.ProgramCounter);
+        Path.GetFileName(position?.Chain[0].Path).Should().Be("Logo.asm");
+
+        using AtariDebugTarget basic = Launch(("model", "atari1200xl"), ("os", "10"));
+        AtariMachineTests.RunToReady(basic.Machine);
+
+        Action launch = () => Launch(("model", "atari1200xl"), ("os", "2")).Dispose();
+        launch.Should().Throw<ArgumentException>().WithMessage("os must be 10 or 11*");
+    }
+
+    /// <summary>
     ///  With no cartridge the 1200XL starts its logo, before which a boot for a program stops, and its F1 to F4 move the
     ///  cursor in BASIC's screen; the other XLs have no such keys.
     /// </summary>
@@ -204,7 +226,7 @@ public sealed class AtariXlDebugTests
     /// <param name="value">Its value.</param>
     /// <param name="message">What the refusal says.</param>
     [TestMethod]
-    [DataRow("os", "a", "*an XL has one of its own*")]
+    [DataRow("os", "a", "*the 600XL and 800XL have one each*")]
     [DataRow("chip", "ctia", "*no CTIA*")]
     [DataRow("rightCartridge", "x.rom", "*right cartridge slot*")]
     [DataRow("model", "atari800xe", "model must be*")]

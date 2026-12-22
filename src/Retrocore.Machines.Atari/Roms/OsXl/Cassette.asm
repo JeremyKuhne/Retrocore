@@ -1,4 +1,4 @@
-;; THE CASSETTE HANDLER (C:) ($FCD8-$FE98)
+;; THE CASSETTE HANDLER (C:) ($FCDB-$FE98)
 ;;
 ;; The routines behind CASETV's vectors, RBLOKV's block read and CSOPIV's open for reading. The handler reads and
 ;; writes the tape in records of 128 data bytes, kept in CASBUF after SIO's two speed bytes and a control byte: $FC
@@ -27,11 +27,6 @@ CASSETTE_MOTOR_OFF = $3C            ;; PACTL with CA2 high: the motor off
 CASSETTE_BEEP_DELAY = $F0           ;; the loops in half a cycle of the beep's tone
 
 CASSETTE_TIMER = 3                  ;; the system timer that times the leaders
-SCREEN_CLICK_REV_B = $FCD8          ;; <SCREEN_CLICK>'s address in rev. B
-
-; At rev. B's address of the keys' click, for programs that call it there.
-    .assert * = SCREEN_CLICK_REV_B, "The JMP is at rev. B's address."
-    jmp SCREEN_CLICK
 
 ; The cassette handler.
 

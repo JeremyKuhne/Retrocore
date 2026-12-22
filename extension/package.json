@@ -3060,15 +3060,19 @@
                   "b",
                   "a",
                   "2",
-                  "3"
+                  "3",
+                  "11",
+                  "10"
                 ],
                 "enumDescriptions": [
                   "OS rev. B.",
                   "OS rev. A, the first.",
                   "The XE's OS rev. 2, the default there.",
-                  "The last XEs' OS rev. 3."
+                  "The last XEs' OS rev. 3.",
+                  "The 1200XL's OS rev. 11, the default there.",
+                  "The 1200XL's first OS, rev. 10."
                 ],
-                "description": "Atari 800 and 400 on NTSC: the OS ROM's revision, b (the default) or a; a PAL one has the PAL OS. 65XE and 130XE: 2 (the default) or 3, the last XEs'. An XL has one of its own."
+                "description": "Atari 800 and 400 on NTSC: the OS ROM's revision, b (the default) or a; a PAL one has the PAL OS. 65XE and 130XE: 2 (the default) or 3, the last XEs'. 1200XL: 11 (the default) or 10, its first. The 600XL and 800XL have one each."
               },
               "chip": {
                 "enum": [

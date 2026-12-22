@@ -342,10 +342,12 @@ SYSTEM_VBLANK_ATTRACT:
 SYSTEM_VBLANK_DIM:
     sta DRKMSK
     stx COLRSH
+.if OS_1200XL_FIRST = 0
     lda COLOR1                      ; the text's brightness follows attract mode in a critical section too
     eor COLRSH
     and DRKMSK
     sta COLPF1
+.endif
     ldx #0                          ; timer 1
     jsr COUNT_DOWN_TIMER
     bne SYSTEM_VBLANK_CRITICAL
@@ -441,8 +443,10 @@ SYSTEM_VBLANK_REPEAT:
     beq SYSTEM_VBLANK_STICKS
     cmp #KEY_CONTROL_F2
     beq SYSTEM_VBLANK_STICKS
+.if OS_1200XL_FIRST = 0
     cmp #KEY_CONTROL_F4
     beq SYSTEM_VBLANK_STICKS
+.endif
     and #KEY_CODE_MASK
     cmp #KEY_HELP
     beq SYSTEM_VBLANK_STICKS

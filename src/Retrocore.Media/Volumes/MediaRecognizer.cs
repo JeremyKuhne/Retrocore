@@ -330,9 +330,9 @@ public static class MediaRecognizer
                 found.AddRange(blocks.Notes);
             }
 
-            if (pascal == order && Attempt(() => PascalVolume.Read(image, order)) is { } disk)
+            if (pascal == order && Attempt(() => AppleVolumes.Pascal(image, order, container)) is { } disk)
             {
-                volumes.Add(AppleVolumes.Pascal(disk));
+                volumes.Add(disk);
             }
 
             if (volumes.Count != 0 || found.Count != notes.Count) { readings.Add(new(format(order), volumes, found)); }

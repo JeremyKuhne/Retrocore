@@ -85,14 +85,20 @@ internal static class AppleVolumes
     /// <summary>
     ///  Reads an Apple Pascal disk.
     /// </summary>
-    /// <param name="disk">The disk.</param>
+    /// <param name="sectors">The disk's sectors.</param>
+    /// <param name="proDosOrder">Whether they are in ProDOS's order.</param>
+    /// <param name="image">Makes the image of changed sectors, in the same order.</param>
     /// <returns>The volume.</returns>
-    internal static IMediaVolume Pascal(PascalVolume disk)
+    /// <exception cref="InvalidDataException">The disk is not a Pascal one.</exception>
+    internal static IMediaVolume Pascal(byte[] sectors, bool proDosOrder, Func<byte[], byte[]> image)
     {
+        PascalVolume disk = PascalVolume.Read(sectors, proDosOrder);
+
         // The blocks after the last file's, and those between files, as the Filer's E(xtended listing counts them; the
         // directory ends at block 6.
         int free = disk.Blocks - 6 - disk.Files.Sum(file => Math.Max(0, file.NextBlock - file.FirstBlock));
         FlatVolume volume = new("Apple Pascal", disk.Name, new(Math.Max(0, free), disk.Blocks, DiskBlocks.BlockSize, "blocks"));
+        if (disk.Problem is { } damage) { volume.Report(damage); }
         foreach (PascalFileEntry entry in disk.Files)
         {
             byte[]? contents = null;
@@ -129,7 +135,7 @@ internal static class AppleVolumes
                 entry.Name + type);
         }
 
-        return volume;
+        return new PascalFiles(volume, sectors, proDosOrder, image);
     }
 
     /// <summary>

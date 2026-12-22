@@ -69,5 +69,6 @@ public interface IEditableVolume : IMediaVolume
     /// <exception cref="FileNotFoundException">The volume has no such file.</exception>
     /// <exception cref="InvalidDataException">The volume is damaged.</exception>
     /// <exception cref="IOException">The image is locked.</exception>
+    /// <exception cref="NotSupportedException">The file system has no locked files.</exception>
     byte[] SetLocked(string path, bool locked);
 }

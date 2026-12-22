@@ -70,6 +70,66 @@ public class Apple2PascalTests
     }
 
     /// <summary>
+    ///  Pascal boots from a disk whose files were changed, the Filer lists it as the volume does, and what the Filer
+    ///  changes in turn reads back.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="version">Apple Pascal's version, 1.0 to 1.3.</param>
+    [TestMethod]
+    [DataRow(Apple2Model.IIPlus, "1.0")]
+    [DataRow(Apple2Model.IIPlus, "1.1")]
+    [DataRow(Apple2Model.IIeEnhanced, "1.3")]
+    public void TheFilerTakesAChangedDisk(Apple2Model model, string version)
+    {
+        Apple2Machine machine = Boot(model, version, image =>
+        {
+            image = Volume(image).Delete("SYSTEM.EDITOR");
+            image = Volume(image).Rename("SYSTEM.CHARSET", "Letters");
+            image = Volume(image).Write("NEW.TEXT", PascalTextFile.Write("HELLO\n"));
+            image = Volume(image).Write("BIG.DATA", new byte[40 * 512]);
+            return Volume(image).Write("UNWANTED", new byte[700]);
+        });
+
+        RunUntil(machine, Welcome(version), seconds: 30);
+        Type(machine, "F");
+        RunUntil(machine, "FILER:", seconds: 20);
+
+        // R(emove and C(hange, each with the file asked for; R asks again before it writes the directory.
+        Type(machine, "R");
+        RunUntil(machine, "REMOVE", seconds: 10, orElse: "?");
+        Type(machine, "UNWANTED\r");
+        RunUntil(machine, "UPDATE DIRECTORY", seconds: 20);
+        Type(machine, "Y");
+        RunUntil(machine, "FILER:", seconds: 20);
+        machine.Run(BasicMachines.IIeClock);
+        Type(machine, "C");
+        RunUntil(machine, "CHANGE", seconds: 10, orElse: "?");
+        Type(machine, "NEW.TEXT,NEWER.TEXT\r");
+        RunUntil(machine, "-->", seconds: 20, orElse: "CHANGED");
+        machine.Run(3 * BasicMachines.IIeClock);
+        Type(machine, "L");
+        RunUntil(machine, "DIR LISTING OF", seconds: 10, orElse: "?");
+        Type(machine, "*\r");
+        RunUntil(machine, "FILES", seconds: 20);
+
+        WozDisk disk = machine.Drives[0].Eject() ?? throw new InvalidOperationException("The disk left the drive.");
+        IEditableVolume left = Volume(SectorDiskReader.Read(disk, proDosOrder: false));
+        IReadOnlyList<MediaFile> files = left.List();
+        files.Select(file => file.Name).Should().Contain(["LETTERS", "NEWER.TEXT", "BIG.DATA"]).And.NotContain(["UNWANTED", "SYSTEM.EDITOR"]);
+        PascalTextFile.Read(left.Read("NEWER.TEXT")).Should().Be("HELLO\n");
+        string screen = Screen(machine);
+        screen.Should().Contain($"{files.Count}/{files.Count} ");
+        foreach (MediaFile file in files)
+        {
+            string date = file.Modified?.ToString("d-MMM-yy", CultureInfo.InvariantCulture) ?? "";
+            screen.ToUpperInvariant().Should().MatchRegex($@"\n{Regex.Escape(file.Name)} +{file.Sectors} +{date.ToUpperInvariant()} ");
+        }
+
+        static IEditableVolume Volume(byte[] image) =>
+            MediaRecognizer.Read(image)[0].Volumes[0].Should().BeAssignableTo<IEditableVolume>().Subject;
+    }
+
+    /// <summary>
     ///  A program typed into the Editor, kept as the workfile, compiles with the listing it asks for and runs, and
     ///  its code file and listing read back from the disk.
     /// </summary>
@@ -250,7 +310,7 @@ public class Apple2PascalTests
     private static string Welcome(string version) =>
         version == "1.0" ? "U.C.S.D.  PASCAL  SYSTEM  II.1" : $"WELCOME APPLE1, TO APPLE II PASCAL {version}";
 
-    private static Apple2Machine Boot(Apple2Model model, string version)
+    private static Apple2Machine Boot(Apple2Model model, string version, Func<byte[], byte[]>? change = null)
     {
         // 1.3's may be WOZ images.
         string path = Disk(1);
@@ -267,7 +327,7 @@ public class Apple2PascalTests
         if (!model.IsIIe()) { machine.Bus.InstallLanguageCard(); }
 
         // A converted image is read-only; a writable copy takes the workfile, the code and the listing.
-        WozDisk media = SectorDiskConverter.Convert(DiskImageFile.Sectors(path), proDosOrder: false);
+        WozDisk media = SectorDiskConverter.Convert(change?.Invoke(DiskImageFile.Sectors(path)) ?? DiskImageFile.Sectors(path), proDosOrder: false);
         machine.Drives[0].Insert(media.Writable(), apple1, "DSK");
         machine.Drives[1].Insert(SectorDiskConverter.Convert(DiskImageFile.Sectors(tools), proDosOrder: false), apple2, "DSK");
         machine.Bus.ResetSwitches();

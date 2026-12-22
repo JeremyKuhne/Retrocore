@@ -56,11 +56,12 @@ Copied maze.bin, 300 bytes, to MAZE.
 | `media lock <image> <name>`, `media unlock` | Locks or unlocks a file |
 | `media mkdir <image> <directory>` | Makes a directory on a ProDOS or SOS volume |
 
-They change DOS 3.3 and 3.2 disks, and ProDOS and SOS volumes, and take `--volume` as `ls` does. The images are DSK, DO,
-PO, 2MG and WOZ (16-sector tracks), and also D13 for DOS 3.2, and HDV and DiskCopy 4.2 for ProDOS and SOS. The image is
-written only once the whole change is made, and the one it replaces is kept as its [backup](Devices.md#saving). An image
-that is read-only, in the ROM cache or in a read-only library, or a locked 2MG or WOZ, is not changed, nor is a WOZ with
-a sector that does not read. In a WOZ image only the changed sectors' data is written, into the tracks as they are.
+They change DOS 3.3 and 3.2 and Apple Pascal disks, and ProDOS and SOS volumes, and take `--volume` as `ls` does. The
+images are DSK, DO, PO, 2MG and WOZ (16-sector tracks), and also D13 for DOS 3.2, and HDV and DiskCopy 4.2 for ProDOS
+and SOS. The image is written only once the whole change is made, and the one it replaces is kept as its
+[backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG or
+WOZ, is not changed, nor is a WOZ with a sector that does not read. In a WOZ image only the changed sectors' data is
+written, into the tracks as they are.
 
 - `put` takes the name, type and address from a [copy's name](#copies), such as `MAZE#062000`; a name after the file,
   `--type` and `--address` say them instead. A file with neither is binary, at address 0. A type is a letter that `ls`
@@ -71,6 +72,9 @@ a sector that does not read. In a WOZ image only the changed sectors' data is wr
 - On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory
   has the computer's date and time. A volume with a file of GS/OS's extended kind, with a resource fork, takes renames
   and locks, but no other change yet.
+- On an Apple Pascal disk a file needs a run of free blocks in one piece, as for the Filer, whose K(runch joins them. A
+  new file is `Text` or `Code` when its name ends in `.TEXT` or `.CODE`, and else `Data`, unless `--type` says another
+  kind. There are no locks.
 - A disk whose catalog is damaged is not changed. On ProDOS and SOS a damaged file or subdirectory stops every change,
   since what is free is then not known, but renaming and locking the others. A sector that a file uses is never given to
   another, though the disk says that it is free.

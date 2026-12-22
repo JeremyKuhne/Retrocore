@@ -19,6 +19,9 @@ internal sealed class AtariPiaView(AtariMachine machine)
     // The control register's bits 3 to 5 at %110 drive C2 low by hand.
     private static bool DrivesLow(byte control, bool level) => (control & 0x30) == 0x30 && !level;
 
+    // What the machine reads of a port: its output bits from the register, and its input bits from the lines.
+    private static int Read(byte output, byte input, byte direction) => (output & direction) | (input & ~direction);
+
     private static string OnOff(bool on) => on ? "on" : "off";
 
     /// <summary>
@@ -34,13 +37,10 @@ internal sealed class AtariPiaView(AtariMachine machine)
     internal IReadOnlyList<DebugChipRegister> Registers()
     {
         string portB = machine.Model.IsXl ? Memory() : "controller ports 3 and 4";
-
-        // Port B reads its outputs from the register, whatever holds the pins.
-        int readB = (_pia.PortBOutput & _pia.PortBDirection) | (_pia.PortBInput & ~_pia.PortBDirection);
         List<DebugChipRegister> registers =
         [
-            new("$D300 Port A (PORTA)", $"${_pia.PortAOutput & _pia.PortAInput:X2}: controller ports 1 and 2", 0xD300),
-            new("$D301 Port B (PORTB)", $"${readB:X2}: {portB}", 0xD301),
+            new("$D300 Port A (PORTA)", $"${Read(_pia.PortAOutput, _pia.PortAInput, _pia.PortADirection):X2}: controller ports 1 and 2", 0xD300),
+            new("$D301 Port B (PORTB)", $"${Read(_pia.PortBOutput, _pia.PortBInput, _pia.PortBDirection):X2}: {portB}", 0xD301),
             new("$D302 Port A control (PACTL)", $"${_pia.ControlA:X2}: cassette motor {OnOff(Motor)}", 0xD302),
             new(
                 "$D303 Port B control (PBCTL)",

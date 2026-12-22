@@ -147,6 +147,53 @@ internal static class SourceText
         return end > start ? (line[start..end], start) : null;
     }
 
+    /// <summary>
+    ///  Gets the name under a column of a line, as <see cref="WordAt"/> does, without the <c>@</c> of an instruction's
+    ///  addressing mode before it, as in the TMS 9900's <c>bl @Name</c>.
+    /// </summary>
+    /// <param name="lines">The file's lines.</param>
+    /// <param name="line">The zero-based line.</param>
+    /// <param name="column">The zero-based column.</param>
+    /// <param name="path">The file's full path.</param>
+    /// <param name="analysis">The assembly the file is in, if available.</param>
+    /// <returns>The name and its start, or null.</returns>
+    internal static (string Word, int Start)? NameAt(
+        string[] lines,
+        int line,
+        int column,
+        string path,
+        SourceAnalysis? analysis)
+    {
+        return WordAt(lines[line], column) is not { } word
+            ? null
+            : word.Word.Length > 1 && IsAddressingMark(lines, line, word.Start, path, analysis)
+                ? (word.Word[1..], word.Start + 1)
+                : word;
+    }
+
+    /// <summary>
+    ///  Gets whether a character is the <c>@</c> of an instruction's addressing mode, rather than of a cheap local.
+    /// </summary>
+    /// <param name="lines">The file's lines.</param>
+    /// <param name="line">The zero-based line.</param>
+    /// <param name="column">The character's zero-based column.</param>
+    /// <param name="path">The file's full path.</param>
+    /// <param name="analysis">The assembly the file is in, if available.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsAddressingMark(string[] lines, int line, int column, string path, SourceAnalysis? analysis)
+    {
+        if (lines[line][column] != '@') { return false; }
+        bool macro10 = analysis?.UsesMacro10(path) ?? Macro10Dialect(path, lines) == true;
+        return DeprecatedUses.IsAddressingMark(
+            analysis is null ? Unknown : analysis.InstructionSetAt, macro10, path, lines, line, column);
+
+        static InstructionSet? Unknown(string path, int line, out bool ambiguous)
+        {
+            ambiguous = false;
+            return null;
+        }
+    }
+
     // What ends an operation, and a directive's name, which also ends at a parenthesis.
     private static readonly char[] s_operationEnds = [' ', '\t'];
     private static readonly char[] s_directiveEnds = [' ', '\t', '('];

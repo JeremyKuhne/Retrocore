@@ -375,8 +375,12 @@ internal sealed partial class LanguageWorkspace
             bool macro10 = analysis.UsesMacro10(member);
             if (macro10 && macro10Names.Count == 0) { continue; }
             string[] lines = analysis.LinesOf(member);
-            foreach ((int line, int start, string name) in SourceText.CodeNames(lines))
+            foreach ((int line, int at, string word) in SourceText.CodeNames(lines))
             {
+                // An addressing mode's @, as in the TMS 9900's bl @Name, is not the name's.
+                bool marked = word.Length > 1 && SourceText.IsAddressingMark(lines, line, at, member, analysis);
+                string name = marked ? word[1..] : word;
+                int start = marked ? at + 1 : at;
                 if (!current.TryGetValue(name, out string? replacement)
                     || replacement is null
                     || (macro10 && !macro10Names.Contains(name))

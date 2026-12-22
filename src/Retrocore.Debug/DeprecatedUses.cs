@@ -77,7 +77,11 @@ internal static class DeprecatedUses
         while ((index = code.IndexOf(name, index, StringComparison.Ordinal)) >= 0)
         {
             int end = index + name.Length;
-            bool start = index == 0 || !SourceText.IsNameCharacter(code[index - 1]);
+            bool start = index == 0
+                || !SourceText.IsNameCharacter(code[index - 1])
+                || ((index == 1 || !SourceText.IsNameCharacter(code[index - 2]))
+                    && IsAddressingMark(cpuAt, macro10, path, lines, line, index - 1));
+
             bool finish = end == code.Length || !SourceText.IsNameCharacter(code[end]);
             bool label = index == 0 && end < code.Length && code[end] == ':';
             if (start
@@ -150,12 +154,39 @@ internal static class DeprecatedUses
         }
 
         cpu ??= SourceText.InstructionSetOf(lines, line);
-        bool forcesAbsolute = wide && !cpu.HasOpcodePatterns;
+        return operation
+            ? cpu.GetMnemonic(wide && !cpu.HasOpcodePatterns ? mnemonic[..^2] : mnemonic) != InstructionSet.UnknownMnemonic
+            : IsOperandSyntax(statement, cpu, start, length);
+    }
+
+    /// <summary>
+    ///  Gets whether a <c>@</c> in a line is its instruction's addressing mode, as in the TMS 9900's <c>bl @Name</c>, so
+    ///  the name starts after it, rather than the start of a cheap local's name.
+    /// </summary>
+    /// <param name="cpuAt">The CPU at a line of a file.</param>
+    /// <param name="macro10">Whether the file is MACRO-10, whose instructions are not checked.</param>
+    /// <param name="path">The file's full path.</param>
+    /// <param name="lines">Its lines.</param>
+    /// <param name="line">The zero-based line.</param>
+    /// <param name="at">Where the character is in the line.</param>
+    /// <returns>Whether it is an addressing mode's.</returns>
+    internal static bool IsAddressingMark(CpuAt cpuAt, bool macro10, string path, string[] lines, int line, int at)
+    {
+        if (macro10 || lines[line][at] != '@') { return false; }
+        AssemblyStatement? statement = NativeAssembler.ParseLine(lines[line].AsMemory(), line, out _, out _);
+        if (statement is not { Kind: AssemblyStatementKind.Instruction }) { return false; }
+        InstructionSet? cpu = cpuAt(path, line, out bool ambiguous);
+        return !ambiguous && IsOperandSyntax(statement, cpu ?? SourceText.InstructionSetOf(lines, line), at, length: 1);
+    }
+
+    // Whether a part of an instruction's line is its operand's syntax, as a register is, rather than an expression's.
+    private static bool IsOperandSyntax(AssemblyStatement statement, InstructionSet cpu, int start, int length)
+    {
+        ReadOnlySpan<char> mnemonic = statement.OperationMemory.Span;
+        bool forcesAbsolute = !cpu.HasOpcodePatterns && mnemonic.EndsWith(".w", StringComparison.OrdinalIgnoreCase);
         if (forcesAbsolute) { mnemonic = mnemonic[..^2]; }
         int id = cpu.GetMnemonic(mnemonic);
         if (id == InstructionSet.UnknownMnemonic) { return false; }
-        if (operation) { return true; }
-
         ReadOnlyMemory<char> operand = statement.Operand.Memory;
         return MemoryMarshal.TryGetString(operand, out _, out int column, out int size)
             && start >= column

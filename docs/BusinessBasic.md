@@ -39,7 +39,7 @@ The file starts with SOS's interpreter header ("SOS NTRP", the load address and 
 
 ### Invokable modules
 
-`INVOKE` loads modules of machine code, `.INV` files, and `PERFORM` calls their procedures. The sources of four of the
+`INVOKE` loads modules of machine code, `.INV` files, and `PERFORM` calls their procedures. The sources of five of the
 seven on Apple's 1.23 disk are in
 [`BusinessBasic/Modules`](../src/Retrocore.Machines.Apple3/Roms/BusinessBasic/Modules):
 
@@ -49,6 +49,7 @@ seven on Apple's 1.23 disk are in
 | `TimeSet.asm` | `TIMSET(%year,%month,%day,%weekday,%hour,%minute)` sets the clock; each two-digit value is the first digit times 256 plus the second. |
 | `Volumes.asm` | `INITVOLUMES` and `GETVOLUMES(@A$)` describe SOS's devices, one at a call. |
 | `Download.asm` | `GETFONT(@NAME$,@ARRAY$)` reads a font file into an array, and `LOADFONT(@ARRAY$)` shows it. |
+| `Request.asm` | `CONTROL(%REQUEST,@LIST$) NAME$` and `STATUS(%REQUEST,@LIST$) NAME$` make a request of a device, `DEVINFO(@INFO$) NAME$` tells what it is, and `FILREAD(%FILE,@ARRAY$,%BYTES,@COUNT%)` and `FILWRITE(%FILE,@ARRAY$,%BYTES)` read and write an array in an open file. |
 
 A source assembles a module as BASIC has it in memory, byte for byte Apple's but for the tables BASIC relocates it by.
 `ModuleCalls.asm` has what a module needs of BASIC and SOS, and the macros for the parts `INVOKE` reads: each
@@ -57,8 +58,10 @@ an Apple III Pascal code file, and `BusinessBasicModule` in `Retrocore.Hosting` 
 it at two addresses, lists the words that change, and lays the file out.
 
 Found in Apple's code: `GETVOLUMES` doesn't know a ProFile for a block device, so it gives no volume for it; it never
-describes a device 24, SOS's last; and with no blocks free it shows no number. `GETFONT` takes an array one integer
-short, and stores 2 bytes past it, and a 255-character `ARRAY$` changes its code.
+describes a device 24, SOS's last; and with no blocks free it shows no number. `GETFONT` and `FILREAD` take an array one
+integer short, and store 2 bytes past it, and a 255-character `ARRAY$` changes `GETFONT`'s code. `STATUS` always makes a
+string of 255 characters, with what was in its buffer after the status, and `FILREAD` leaves a carriage return ending
+BASIC's reads from the file, even a data file.
 
 ## Versions
 

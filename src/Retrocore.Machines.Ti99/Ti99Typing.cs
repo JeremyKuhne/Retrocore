@@ -11,15 +11,16 @@ namespace Retrocore.Machines.Ti99;
 /// <remarks>
 ///  <para>
 ///   The keys are the User's Reference Guide's (I-4 to I-5): a key alone types its lower-case character, a letter's
-///   small capital; with SHIFT, its upper-case one, a letter's capital, or the symbol printed at the top of its face
-///   (<c>@ # $ % &amp; ( ) +</c> on 2, 3, 4, 5, 7, 9, 0 and =, and <c>: &lt; &gt;</c> on ;, comma and period, as the
-///   keyboard's wiring matrix also labels them). FCTN with F, G, R and T types <c>{ } [ ]</c> (Editor/Assembler
-///   manual §1.3).
+///   small capital; with SHIFT, its upper-case one, a letter's capital, or the symbol printed at the top of its face;
+///   with FCTN, the symbol on its front. A lower-case letter types a capital while Alpha Lock is down, as the guide
+///   says (I-4).
 ///  </para>
 ///  <para>
-///   The other symbols, on the fronts of the keys with FCTN and on 1, 6, 8 and / with SHIFT, are not legible in the
-///   documents; their keys are those the console's own key scan gives the characters for. A lower-case letter types a
-///   capital while Alpha Lock is down, as the guide says (I-4).
+///   The codes are those the console's key scan gives for its Pascal keyboard (System Software Comprehensive
+///   Specification, §4.2.2 and table 4-2), which has a code of its own for each key: ASCII, control codes included, and
+///   <c>&gt;81</c> to <c>&gt;8F</c> for the FCTN keys that edit, such as <see cref="ClearKey"/>, and <c>&gt;B0</c> to
+///   <c>&gt;C6</c> for the rest. TI BASIC and most programs read the BASIC keyboard (§4.2.3), where the FCTN keys that
+///   edit give <c>&gt;01</c> to <c>&gt;0F</c> and CTRL's give <c>&gt;80</c> to <c>&gt;9F</c>.
 ///  </para>
 ///  <para>
 ///   A program that is busy does not scan the keyboard, as TI BASIC doesn't while it takes in a line, so a key goes
@@ -39,11 +40,29 @@ public sealed class Ti99Typing
     /// </summary>
     public const int HoldClocks = 250_000;
 
+    /// <summary>
+    ///  The code of CLEAR, FCTN with 4, which stops a TI BASIC program.
+    /// </summary>
+    public const int ClearKey = 0x82;
+
+    /// <summary>
+    ///  The code of QUIT, FCTN with =, which the console's interrupt routine takes for a reset.
+    /// </summary>
+    public const int QuitKey = 0x85;
+
+    /// <summary>
+    ///  The largest code a key gives, FCTN with Y.
+    /// </summary>
+    public const int MaximumCode = 0xC6;
+
     // The lines whose reading is a scan: the key columns but column 0.
     private const int ScanLines = ((1 << Ti99Keyboard.KeyColumns) - 1) & ~1;
 
     // The column of 4, which with FCTN is the CLEAR key.
     private const int ClearLine = 1 << 3;
+
+    // The column of =, which with FCTN is the QUIT key.
+    private const int QuitLine = 1 << 0;
 
     private static readonly Ti99Key[] s_letters =
     [
@@ -82,14 +101,16 @@ public sealed class Ti99Typing
     public int Pending => _keys.Count + (_held is null ? 0 : 1);
 
     /// <summary>
-    ///  Queues a character.
+    ///  Queues a key. CLEAR and QUIT, which stop a program that may not be scanning the keyboard, drop those queued and
+    ///  go down at once.
     /// </summary>
-    /// <param name="code">The character's ASCII code, or 13 for ENTER.</param>
-    /// <returns>Whether the keyboard has a key for it; a character it lacks is left out.</returns>
+    /// <param name="code">The key's code: ASCII, 13 for ENTER, or a FCTN key's.</param>
+    /// <returns>Whether the keyboard has a key for it; one it lacks is left out.</returns>
     public bool Type(int code)
     {
         if (Chord(code) is not { } chord) { return false; }
-        if (Pending == 0) { AwaitScan(); }
+        if (code is ClearKey or QuitKey) { Clear(); }
+        else if (Pending == 0) { AwaitScan(); }
         _keys.Enqueue(chord);
         return true;
     }
@@ -110,7 +131,13 @@ public sealed class Ti99Typing
 
         if (_awaitsScan)
         {
-            int scan = _held is { Modifier: Ti99Key.Function } ? ScanLines & ~ClearLine : ScanLines;
+            int scan = _held switch
+            {
+                { Modifier: Ti99Key.Function, Key: Ti99Key.Equals } => ScanLines | QuitLine,
+                { Modifier: Ti99Key.Function, Key: not Ti99Key.D4 } => ScanLines & ~ClearLine,
+                _ => ScanLines
+            };
+
             if ((_keyboard.LinesRead & scan) == 0) { return; }
             _awaitsScan = false;
         }
@@ -145,10 +172,10 @@ public sealed class Ti99Typing
     }
 
     /// <summary>
-    ///  Gets the key, and SHIFT or FCTN if it needs one, for a character.
+    ///  Gets the key, and SHIFT, FCTN or CTRL if it needs one, for a code.
     /// </summary>
-    /// <param name="code">The character's ASCII code, or 13 for ENTER.</param>
-    /// <returns>The key and its modifier, or null for a character the keyboard doesn't have.</returns>
+    /// <param name="code">The key's code: ASCII, 13 for ENTER, or a FCTN key's.</param>
+    /// <returns>The key and its modifier, or null for a code no key gives.</returns>
     public static (Ti99Key Key, Ti99Key? Modifier)? Chord(int code) => code switch
     {
         >= 'a' and <= 'z' => (Letter(code - 'a'), null),
@@ -188,6 +215,50 @@ public sealed class Ti99Typing
         '_' => (Ti99Key.U, Ti99Key.Function),
         '~' => (Ti99Key.W, Ti99Key.Function),
         '\\' => (Ti99Key.Z, Ti99Key.Function),
+        0x7F => (Ti99Key.V, Ti99Key.Function),
+
+        // The control codes, but for ENTER's.
+        0x00 => (Ti99Key.Comma, Ti99Key.Control),
+        >= 0x01 and <= 0x1A => (Letter(code - 0x01), Ti99Key.Control),
+        0x1B => (Ti99Key.Period, Ti99Key.Control),
+        0x1C => (Ti99Key.Semicolon, Ti99Key.Control),
+        0x1D => (Ti99Key.Equals, Ti99Key.Control),
+        0x1E => (Ti99Key.D8, Ti99Key.Control),
+        0x1F => (Ti99Key.D9, Ti99Key.Control),
+
+        // AID, CLEAR, DELETE, INSERT, QUIT, REDO, ERASE, the arrows left, right, down and up, PROCEED, BEGIN and BACK.
+        0x81 => (Ti99Key.D7, Ti99Key.Function),
+        ClearKey => (Ti99Key.D4, Ti99Key.Function),
+        0x83 => (Ti99Key.D1, Ti99Key.Function),
+        0x84 => (Ti99Key.D2, Ti99Key.Function),
+        QuitKey => (Ti99Key.Equals, Ti99Key.Function),
+        0x86 => (Ti99Key.D8, Ti99Key.Function),
+        0x87 => (Ti99Key.D3, Ti99Key.Function),
+        0x88 => (Ti99Key.S, Ti99Key.Function),
+        0x89 => (Ti99Key.D, Ti99Key.Function),
+        0x8A => (Ti99Key.X, Ti99Key.Function),
+        0x8B => (Ti99Key.E, Ti99Key.Function),
+        0x8C => (Ti99Key.D6, Ti99Key.Function),
+        0x8E => (Ti99Key.D5, Ti99Key.Function),
+        0x8F => (Ti99Key.D9, Ti99Key.Function),
+
+        // The codes left to programs.
+        >= 0xB0 and <= 0xB7 => (Digit(code - 0xB0), Ti99Key.Control),
+        0xB8 => (Ti99Key.Comma, Ti99Key.Function),
+        0xB9 => (Ti99Key.Period, Ti99Key.Function),
+        0xBA => (Ti99Key.Slash, Ti99Key.Function),
+        0xBB => (Ti99Key.Slash, Ti99Key.Control),
+        0xBC => (Ti99Key.D0, Ti99Key.Function),
+        0xBD => (Ti99Key.Semicolon, Ti99Key.Function),
+        0xBE => (Ti99Key.B, Ti99Key.Function),
+        0xBF => (Ti99Key.H, Ti99Key.Function),
+        0xC0 => (Ti99Key.J, Ti99Key.Function),
+        0xC1 => (Ti99Key.K, Ti99Key.Function),
+        0xC2 => (Ti99Key.L, Ti99Key.Function),
+        0xC3 => (Ti99Key.M, Ti99Key.Function),
+        0xC4 => (Ti99Key.N, Ti99Key.Function),
+        0xC5 => (Ti99Key.Q, Ti99Key.Function),
+        MaximumCode => (Ti99Key.Y, Ti99Key.Function),
         _ => null
     };
 

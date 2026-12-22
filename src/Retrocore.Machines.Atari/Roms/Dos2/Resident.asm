@@ -61,8 +61,8 @@ DUPINIT_LOST:
     sta WARMST
     beq FORGET_DUP                  ; always
 
-;; $FF from when DUP.SYS starts to load, 0 once <FORGET_DUP> or a load that puts the user's memory back has marked it
-;; gone. A segment loaded over it under <LOAD_KEEPS_DUP> leaves it as it was.
+;; $FF from when DUP.SYS starts to load, 0 once <FORGET_DUP>, a load that puts the user's memory back or a program's
+;; start has marked it gone. A segment loaded over it under <LOAD_KEEPS_DUP> leaves it as it was.
 DUP_IN_MEMORY:
     .byte $FF
 

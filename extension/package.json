@@ -3010,6 +3010,10 @@
                 "type": "string",
                 "description": "Atari 800: a cartridge for the right slot, which no other model has: an 8 KB .rom, or a .car of the right-slot type."
               },
+              "pluggedCartridge": {
+                "type": "string",
+                "description": "Atari: a cartridge (.rom or .car) in the slot on top of a SpartaDOS X cartridge, which cartridge names. Its CAR command starts it. On the 400, 800 and 1200XL basicCartridge puts Atari BASIC there instead."
+              },
               "basicCartridge": {
                 "enum": [
                   "c",

@@ -908,7 +908,7 @@ in this repository.
 28. MAME — the a800 cartridge devices (https://github.com/mamedev/mame)
 
    src/Retrocore.Machines.Atari/AtariCartridge.cs follows MAME 0.289's src/devices/bus/a800/ (rom.cpp, oss.cpp,
-   williams.cpp, sparta.cpp, atrax.cpp, phoenix.cpp, bbsb.cpp, sic.cpp, ultracart.cpp and maxflash.cpp) in how each
+   williams.cpp, sparta.cpp, atrax.cpp, phoenix.cpp, bbsb.cpp, sic.cpp, ultracart.cpp, maxflash.cpp and corina.cpp) in how each
    cartridge switches its banks.
 
    BSD-3-Clause License

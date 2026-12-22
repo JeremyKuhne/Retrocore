@@ -94,9 +94,13 @@ inside Atari's own handler doesn't work with this one. The far end of each line 
 command isn't there.
 
 **Cartridges.** 8K and 16K cartridges, the 800's right cartridge, and the bank-switched kinds a `.car` header names:
-Williams, Express, Diamond, Turbosoft, OSS, SpartaDOS X, Atrax, XEGS, Atarimax, SIC!, Phoenix, Blizzard, Ultracart and
-Bounty Bob Strikes Back!. Unknown `.car` hardware is refused. Cartridges are launch inputs here; their bank state is not
-saved back.
+Williams, Express, Diamond, Turbosoft, OSS, SpartaDOS X, Atrax, XEGS and its switchable boards, MegaCart, Atarimax, SIC!,
+Phoenix, Blizzard, Ultracart, aDawliah and Bounty Bob Strikes Back!. Unknown `.car` hardware is refused. Three kinds have
+no number in a `.car` header and are known from a raw image: Corina's two boards by their size, 1 MB or 512 KB with 8 KB
+of EEPROM at the end, and Telelink II by its contents. A SpartaDOS X cartridge has a slot on top for another, given as
+`pluggedCartridge` or as BASIC, which its `CAR` command starts; Atari BASIC debugs against its source there, but a BASIC
+program doesn't debug. Cartridges are launch inputs here: their bank state is not saved back, nor is what a program
+stores in Corina's or Telelink II's EEPROM.
 
 ## ROMs
 
@@ -146,6 +150,7 @@ Launch with `"machine": "atari800"`. The options:
 | `ramKilobytes` | 8 to 48 in 8 KB steps on the 400 and 800; 16 (the default) or 64 on the 600XL. |
 | `basicCartridge` | `c` (the default), `b`, `a` or `none`: Atari BASIC's revision in the left slot, or built in the XL and XE but for the 1200XL (`b` by default on the 600XL and 800XL), where `none` starts with it off. |
 | `cartridge`, `rightCartridge` | A cartridge image for the left slot, which then holds no BASIC (or an XL's or XE's one slot, over its BASIC), or the 800's right slot (an 8 KB `.rom`, or a `.car` of the right-slot type). |
+| `pluggedCartridge` | A cartridge image for the slot on top of a SpartaDOS X `cartridge`. On the 400, 800 and 1200XL, `basicCartridge` puts Atari BASIC there. |
 | `diskDrives`, `diskDrive` | 0 to 4 drives, by default as many as `disks` names, or 1 for an `executable`; `atari810` (the default), `atari1050` or `sio`. |
 | `disks` | `.atr` and `.xfd` images, or an `.xex`, for D1: to D4:. |
 | `executable` | An `.xex`, which boots from drive 1, with an XL's or XE's built-in BASIC off unless `basicCartridge` says. |

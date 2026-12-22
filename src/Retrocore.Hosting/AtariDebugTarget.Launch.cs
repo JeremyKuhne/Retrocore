@@ -115,11 +115,6 @@ internal sealed partial class AtariDebugTarget
             _ => throw new ArgumentException("basicCartridge must be c, b, a or none.")
         };
 
-        if (!builtIn && basic is not null && args.String("cartridge") is not null)
-        {
-            throw new ArgumentException("The left slot holds one cartridge: give basicCartridge none with a cartridge.");
-        }
-
         AtariDiskDriveKind kind = (args.String("diskDrive") ?? "atari810") switch
         {
             "atari810" => AtariDiskDriveKind.Atari810,
@@ -181,9 +176,7 @@ internal sealed partial class AtariDebugTarget
             basicRom ??= AtariSdkModules.AssembleBasic(sdk, revision).Sections[0].Bytes.ToArray();
         }
 
-        AtariCartridge? left = args.String("cartridge") is { } cartridge
-            ? AtariCartridge.Load(Path.GetFullPath(cartridge))
-            : !builtIn && basicRom is not null ? new AtariCartridge(basicRom) : null;
+        AtariCartridge? left = LeftCartridge(args, builtIn ? null : basicRom);
 
         AtariCartridge? right = null;
         if (args.String("rightCartridge") is { } rightCartridge)
@@ -243,6 +236,45 @@ internal sealed partial class AtariDebugTarget
         // After every step that can refuse the launch, as nothing disposes a target whose launch throws.
         target._input.Start(controllers, args.Bool("controllers") ?? true);
         return target;
+    }
+
+    // The left slot: the cartridge given, or BASIC where it is a cartridge. A SpartaDOS X cartridge has a slot of its own
+    // on top, for BASIC or for pluggedCartridge.
+    private static AtariCartridge? LeftCartridge(JsonObject args, byte[]? basic)
+    {
+        AtariCartridge? plugged = null;
+        if (args.String("pluggedCartridge") is { } path)
+        {
+            if (args.String("cartridge") is null)
+            {
+                throw new ArgumentException("pluggedCartridge goes in a SpartaDOS X cartridge, which cartridge names.");
+            }
+
+            if (basic is not null)
+            {
+                throw new ArgumentException("A SpartaDOS X cartridge's slot holds one: give pluggedCartridge or basicCartridge.");
+            }
+
+            plugged = AtariCartridge.Load(Path.GetFullPath(path));
+        }
+        else if (basic is not null)
+        {
+            plugged = new AtariCartridge(basic);
+        }
+
+        if (args.String("cartridge") is not { } cartridge) { return plugged; }
+
+        byte[] image = File.ReadAllBytes(Path.GetFullPath(cartridge));
+        AtariCartridge left = AtariCartridge.Load(image);
+        if (plugged is null) { return left; }
+        if (!left.HasSlot)
+        {
+            throw new ArgumentException(basic is null
+                ? "pluggedCartridge needs a SpartaDOS X cartridge, a .car of its type."
+                : "The left slot holds one cartridge: give basicCartridge none with a cartridge.");
+        }
+
+        return AtariCartridge.Load(image, plugged);
     }
 
     /// <summary>

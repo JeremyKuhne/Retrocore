@@ -1682,6 +1682,8 @@ checks. The machine is configured by:
   XL or XE but the 1200XL, the built-in BASIC's revision, or `none` to start with it off;
 - `cartridge`, a left cartridge (`.rom` or `.car`), which then holds no BASIC, and
   `rightCartridge`, the 800's right slot (an 8 KB `.rom` or a right-slot `.car`);
+- `pluggedCartridge`, a cartridge in the slot on top of a SpartaDOS X `cartridge`, where the
+  400, 800 and 1200XL put Atari BASIC with `basicCartridge`; SpartaDOS X's `CAR` starts it;
 - `diskDrives` (0 to 4), `diskDrive` (`atari810` or `atari1050`, the drives at the
   hardware level, or `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
 - `executable`, an `.xex` that boots from drive 1 on a disk built for it;

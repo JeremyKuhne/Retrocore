@@ -19,8 +19,8 @@ export function panelKeyCode(input: unknown): number | undefined {
 }
 
 /**
- * A key the screen holds down or lets go: the Model II's by its name, for trs80m2/key, or the Apple IIgs's by its Apple
- * Desktop Bus code in decimal, for apple2gs/key; and whether it is down.
+ * A key the screen holds down or lets go: the Model II's by its name, for trs80m2/key, or the Apple IIgs's or the
+ * Macintosh's by its Apple Desktop Bus code in decimal, for apple2gs/key or mac/key; and whether it is down.
  */
 export interface PanelMatrixKey { key: string; pressed: boolean }
 
@@ -697,9 +697,19 @@ const iigsKeys={Space:'49',Enter:'36',Backspace:'51',Delete:'51',Tab:'48',Escape
 [29,18,19,20,21,23,22,26,28,25].forEach((code,i)=>{iigsKeys['Digit'+i]=String(code);});
 [82,83,84,85,86,87,88,89,91,92].forEach((code,i)=>{iigsKeys['Numpad'+i]=String(code);});
 const iigsCapsLock='57';
+// The Macintosh's keys, by the same codes: Command is Ctrl, whose shortcuts are the host's own, Option either Alt, and the
+// SE's Control Right Ctrl. Only the Plus and the SE have the arrow keys and the keypad, and only the SE Escape; a key that
+// a model doesn't have types its character, if it has one.
+const macSEKeys={...iigsKeys,ControlLeft:'55',AltLeft:'58'};
+const macPlusKeys={...macSEKeys,ControlRight:'55'};
+delete macPlusKeys.Escape;
+const macKeys=Object.fromEntries(Object.entries(macPlusKeys).filter(([,code])=>Number(code)<59));
 let iigsCaps=false;
 // The machines whose keys are held while they are down, rather than typed.
-const heldKeys={'trs80-model2':model2Keys,'apple2gs':iigsKeys};
+const heldKeys={'trs80-model2':model2Keys,'apple2gs':iigsKeys,'mac128k':macKeys,'mac512k':macKeys,'macplus':macPlusKeys,
+    'macse':macSEKeys};
+// The machines whose Caps Lock is a switch at that code.
+const locksCaps=()=>machine()==='apple2gs'||isMac(machine());
 // The names of the keys held down now, by key code, and of those the buttons latch.
 const held=new Map();
 const latched=new Set();
@@ -719,9 +729,9 @@ function releaseHeld(code){
     if(!isHeld(name))hold(name,false);
 }
 function releaseAllHeld(){for(const code of [...held.keys()])releaseHeld(code);}
-// The Apple IIgs's Caps Lock is down while the host's is on, which every key says.
+// The Apple IIgs's or the Macintosh's Caps Lock is down while the host's is on, which every key says.
 function followCapsLock(event){
-    if(machine()!=='apple2gs')return;
+    if(!locksCaps())return;
     const on=event.getModifierState('CapsLock');
     if(on!==iigsCaps){iigsCaps=on;hold(iigsCapsLock,on);}
 }
@@ -803,10 +813,10 @@ const hints={
     'trs80-model2':'Esc: BREAK · Caps Lock: CAPS · Alt or the Repeat button: REPEAT · Ctrl+F12: Reset',
     'kaypro2':'Ctrl+Letter: control char · Esc: ESC · Ctrl+F12: Reset',
     'lisa':'Ctrl+F12: Reset',
-    'mac128k':'Ctrl+Letter: Command-Letter · Ctrl+F12: Reset',
-    'mac512k':'Ctrl+Letter: Command-Letter · Ctrl+F12: Reset',
-    'macplus':'Ctrl+Letter: Command-Letter · Ctrl+F12: Reset',
-    'macse':'Ctrl+Letter: Command-Letter · Esc: ESC · Ctrl+F12: Reset',
+    'mac128k':'Ctrl: Command · Alt: Option · Ctrl+F12: Reset',
+    'mac512k':'Ctrl: Command · Alt: Option · Ctrl+F12: Reset',
+    'macplus':'Ctrl: Command · Alt: Option · Ctrl+F12: Reset',
+    'macse':'Left Ctrl: Command · Right Ctrl: Control · Alt: Option · Esc: ESC · Ctrl+F12: Reset',
     'alto':'Click the screen for the mouse: left, middle and right buttons are red, yellow and blue · Ctrl+F12: Boot',
     'trs80-model100':'Pause: PAUSE · Buttons: F1–F8, LABEL, PRINT, PASTE, BREAK, GRPH/CODE/NUM · Ctrl+F12: Reset',
     'apple3':'Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset',
@@ -941,7 +951,8 @@ function forVsCode(event){
     return event.ctrlKey&&event.shiftKey&&event.key.toUpperCase()==='P';
 }
 screen.addEventListener('keydown',event=>{
-    if(forVsCode(event))return;
+    // The repeats of a key held are not VS Code's, as P's would be once Shift joins Ctrl.
+    if(!held.has(event.code)&&forVsCode(event))return;
     event.stopPropagation();
     if(soundMode!=='off')startAudio();
     if(stickKey(event)){
@@ -963,8 +974,8 @@ screen.addEventListener('keydown',event=>{
     // Shift+Insert pastes, as the screen's Paste menu item does: the extension types the clipboard's text. Ctrl+V is
     // CONTROL-V, like any other Ctrl letter.
     if(event.shiftKey&&event.key==='Insert'){
-        // The Shift held for it is not part of the text that the Apple IIgs's keyboard types.
-        if(machine()==='apple2gs')releaseAllHeld();
+        // The Shift held for it is not part of the text that the machine's keyboard types.
+        if(locksCaps())releaseAllHeld();
         api.postMessage({command:'paste'});event.preventDefault();return;
     }
     followCapsLock(event);
@@ -973,12 +984,12 @@ screen.addEventListener('keydown',event=>{
         if(!held.has(event.code))pressHeld(event.code);
         event.preventDefault();return;
     }
-    if(machine()==='apple2gs'&&event.code==='CapsLock'){event.preventDefault();return;}
+    if(locksCaps()&&event.code==='CapsLock'){event.preventDefault();return;}
     // CONTROL with @, a letter or [ \\ ] ^ _ is that character less 64.
     if(event.ctrlKey&&!event.altKey&&event.key.length===1){
         const upper=event.key.toUpperCase().charCodeAt(0);
-        // The Macintosh's shortcuts are Command's: Command with a letter is $80 and the letter's place. The SE's Control
-        // isn't mapped yet.
+        // The Macintosh's shortcuts are Command's: Command with a letter is $80 and the letter's place, for a key
+        // that comes without its own place.
         if(isMac(machine())){
             if(upper>=65&&upper<=90){api.postMessage({code:128+(upper&31)});event.preventDefault();}
             return;
@@ -994,7 +1005,8 @@ screen.addEventListener('keydown',event=>{
     if(code>=0&&code<(mapped?256:128)){send(code);event.preventDefault();}
 });
 screen.addEventListener('keyup',event=>{
-    if(forVsCode(event))return;
+    // A key held comes up though it is VS Code's by now, as P is once Shift joins Ctrl.
+    if(!held.has(event.code)&&forVsCode(event))return;
     event.stopPropagation();
     if(stickKey(event)){stickHeld.delete(event.code);sendStick();event.preventDefault();return;}
     followCapsLock(event);

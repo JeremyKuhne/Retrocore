@@ -1,231 +1,249 @@
+; retrocore: style=strict
 ;; MBASIC 5.21: THE LINE EDITOR (INLIN)
 ;;
-;; Reads a line typed at the console into the input buffer, BUF, for direct mode, INPUT, LINE INPUT and EDIT's
-;; first line. It is MBASIC's own CP/M code, which GW-BASIC replaced with its screen editor, so most of its names
-;; are descriptive; QINLIN, INLIN, SINLIN, SCNSEM and FININL are Microsoft's. In order:
+;; Reads a line typed at the console into the input buffer, <InputBuffer>, for commands and program lines, AUTO,
+;; INPUT, LINE INPUT and RANDOMIZE. It is MBASIC's own CP/M code, which GW-BASIC replaced with its screen editor.
+;; In order:
 ;;
-;; - QINLIN prints "? " and reads a line, for INPUT; INLIN reads one; SINLIN is INPUT's entry, which keeps the
-;;   cursor on the line after INPUT; (SCNSEM notes the semicolon).
-;; - The keys: a rubout echoes the characters it deletes between backslashes, backspace erases one, Control-U
-;;   and Control-X cancel the line, Control-R retypes it, Control-A at the start of a line edits the previous
-;;   line with EDIT's commands (INLED, Console.asm), and Control-C ends the line with carry set. A line feed is
-;;   stored and starts a new screen line. Past 255 characters the bell rings, or, loading a program from a file,
-;;   Line buffer overflow is the error.
+;; - <PromptAndReadLine> prints "? " and reads a line, for RANDOMIZE's prompt; <ReadLine> reads one;
+;;   <ReadLine::KeepFlag> is the entry of INPUT and LINE INPUT, which can keep the cursor on the line afterwards
+;;   (<CheckSemicolon> notes the semicolon).
+;; - The keys: a rubout echoes the characters it deletes between backslashes, backspace erases one, Control-U and
+;;   Control-X cancel the line, Control-R retypes it, Control-A edits it, or at its start the previous line, with EDIT's
+;;   commands (<EditBuffer>, Console.asm), and Control-C ends the line with carry set. A line feed is stored and starts
+;;   a new screen line. Past 255 characters the bell rings, or, loading a program from a file, Line buffer overflow is
+;;   the error.
 ;;
-;; Runs at $4B0D-$4C57. The characters come from INCHR and are echoed through OUTDO (Console.asm).
+;; Runs at $4B0D-$4C57. The characters come from <ReadLineCharacter> and are echoed through <PrintCharacter>
+;; (Console.asm).
 
 ;; Prints "? " and reads a line from the console.
 ;;
-;; Out:   HL = the input buffer, less one, carry = set if Control-C was typed
-;; See:   <INLIN>
-QINLIN:
+;; Out:   HL = the input buffer, less one; or carry = set if Control-C was typed
+;; See:   <ReadLine>
+;; Also: QINLIN (GWBAS)
+.proc PromptAndReadLine
     LD A,$3F
-    CALL OUTDO
+    CALL PrintCharacter
     LD A,$20
-    CALL OUTDO
-    JP INLIN
+    CALL PrintCharacter
+    JP ReadLine
+.endproc
 
-;; Reads the next character of the line INLIN is reading and handles it.
+;; Reads the next character of the line <ReadLine> is reading and handles it.
 ;;
-;; A Control-A ends the line and edits it, as EDIT does a program line; anything else goes to INLCHR.
+;; A Control-A ends the line and edits it, as EDIT does a program line; anything else goes to <HandleCharacter>.
 ;;
 ;; In:    HL = the next place in the buffer, B = the count of characters in it, plus one
-INLINC:
-    CALL INCHR
+;; Also: INLLOP (GWBAS)
+.proc ReadNextCharacter
+    CALL ReadLineCharacter
     CP $01                          ; Control-A
-    JP NZ,INLCHR
+    JP NZ,HandleCharacter
     LD [HL],$00                     ; end the line, to edit it
-    JP INLEDT
-INLINC_1:
+    JP ReadLine::EditPrevious
+    Emptied:
     LD [HL],B                       ; rubbed out to the start: B = 0 ends the line, and it starts again
+.endproc
 
 ;; Reads a line from the console into the input buffer, ending it with a zero.
 ;;
 ;; Remarks: the characters are echoed as typed. A rubout echoes the characters it deletes between
 ;; backslashes; backspace erases one; Control-U and Control-X cancel the line; Control-R retypes it;
-;; Control-A at the start edits the previous line; Control-C ends with carry set. A line feed is stored and
+;; Control-A edits it, or at its start the previous line; Control-C ends with carry set. A line feed is stored and
 ;; starts a new screen line. Past 255 characters it rings the bell, or, loading a program from a file, gives
 ;; Line buffer overflow for that line.
 ;;
-;; Out:   HL = the input buffer, less one, carry = set if Control-C was typed
+;; Out:   HL = the input buffer, less one; or carry = set if Control-C was typed
 ;; Errors: Line buffer overflow (23)
-;; Entry: SINLIN = INPUT's, keeping SCNSEM's flag to leave the cursor after the line
-INLIN:
+;; Entry: KeepFlag = INPUT's and LINE INPUT's, keeping <CheckSemicolon>'s flag to leave the cursor after the line
+;; Also: INLIN (GWBAS)
+.proc ReadLine
     XOR A
-    LD [CHARC],A                    ; no typed-ahead character
+    LD [HeldKey],A                  ; no typed-ahead character
     XOR A
-    LD [TEMPA],A                    ; echo the carriage return
-SINLIN:
-    CALL INCHR
+    LD [WorkA],A                    ; echo the carriage return
+    ;; Also: SINLIN (GWBAS)
+    KeepFlag:
+    CALL ReadLineCharacter
     CP $01                          ; Control-A: edit the buffer's line
-    JP NZ,INLNEW
-INLEDT:
-    CALL CRDO
+    JP NZ,StartLine
+    ;; Also: INLHLP (GWBAS)
+    EditPrevious:
+    CALL PrintNewLine
     LD HL,$FFFF                     ; a direct line, shown with "!"
-    JP INLED                        ; edit the buffer, as EDIT
-RUBOUT:
-    LD A,[RUBSW]                    ; already echoing rubouts?
+    JP EditBuffer                   ; edit the buffer, as EDIT
+    Rubout:
+    LD A,[RuboutEcho]               ; already echoing rubouts?
     OR A
     LD A,$5C                        ; the backslash that opens them
-    LD [RUBSW],A
-    JP NZ,RUBOUT_1
+    LD [RuboutEcho],A
+    JP NZ,EchoDeleted
     DEC B
-    JP Z,INLINC_1                   ; an empty line
-    CALL OUTDO
+    JP Z,ReadNextCharacter::Emptied ; an empty line
+    CALL PrintCharacter
     INC B
-RUBOUT_1:
+    EchoDeleted:
     DEC B
     DEC HL
-    JP Z,INLCAN                     ; rubbed out to the start
+    JP Z,Cancel                     ; rubbed out to the start
     LD A,[HL]                       ; echo the deleted character
-    CALL OUTDO
-    JP INLINC
+    CALL PrintCharacter
+    JP ReadNextCharacter
     DEC B                           ; never reached
-ECHOBS:
+    EchoBackspace:
     DEC HL                          ; the backspace's character is gone
-    CALL OUTDO
-    JP NZ,INLINC
-INLCAN:
-    CALL OUTDO                      ; the cancel's mark
-    CALL CRDO
-INLNEW:
-    LD HL,BUF                       ; an empty buffer
+    CALL PrintCharacter
+    JP NZ,ReadNextCharacter
+    Cancel:
+    CALL PrintCharacter             ; the cancel's mark
+    CALL PrintNewLine
+    StartLine:
+    LD HL,InputBuffer               ; an empty buffer
     LD B,$01
     PUSH AF
     XOR A
-    LD [RUBSW],A                    ; not echoing rubouts
+    LD [RuboutEcho],A               ; not echoing rubouts
     POP AF
+.endproc
 
-;; Handles a character typed into the line INLIN is reading.
+;; Handles a character typed into the line <ReadLine> is reading.
 ;;
 ;; In:    A = the character, HL = the next place in the buffer, B = the count of characters in it, plus one
-INLCHR:
+.proc HandleCharacter
     LD C,A
     CP $7F                          ; rubout
-    JP Z,RUBOUT
-    LD A,[RUBSW]
+    JP Z,ReadLine::Rubout
+    LD A,[RuboutEcho]
     OR A
-    JP Z,INLCHR_1
+    JP Z,NotRubout
     LD A,$5C                        ; close the rubouts' echo
-    CALL OUTDO
+    CALL PrintCharacter
     XOR A
-    LD [RUBSW],A
-INLCHR_1:
+    LD [RuboutEcho],A
+    NotRubout:
     LD A,C
     CP $07                          ; bell: stored
-    JP Z,GOODCH
+    JP Z,StoreTypedCharacter
     CP $03                          ; Control-C: echo "^C", return carry
-    CALL Z,CTRLPT
+    CALL Z,EchoControlCharacter
     SCF
     RET Z
-    CP Ascii::CR                          ; Return: the end
-    JP Z,INLEND
-    CP Ascii::HT                          ; tab: stored
-    JP Z,GOODCH
-    CP Ascii::LF                          ; line feed
-    JP NZ,INLCHR_2
+    CP Ascii::CR                    ; Return: the end
+    JP Z,EndTypedLine
+    CP Ascii::HT                    ; tab: stored
+    JP Z,StoreTypedCharacter
+    CP Ascii::LF                    ; line feed
+    JP NZ,NotLineFeed
     DEC B
-    JP Z,INLIN                      ; ignored first
+    JP Z,ReadLine                   ; ignored first
     INC B
-    JP GOODCH
-INLCHR_2:
+    JP StoreTypedCharacter
+    NotLineFeed:
     CP $15                          ; Control-U: echo "^U" and start again
-    CALL Z,CTRLPT
-    JP Z,INLIN
-    CP Ascii::BS                          ; backspace
-    JP NZ,INLCHR_3
+    CALL Z,EchoControlCharacter
+    JP Z,ReadLine
+    CP Ascii::BS                    ; backspace
+    JP NZ,NotBackspace
     DEC B
-    JP Z,SINLIN                     ; nothing to erase
-    CALL OUTDO                      ; back, a space, and back
+    JP Z,ReadLine::KeepFlag         ; nothing to erase
+    CALL PrintCharacter             ; back, a space, and back
     LD A,$20
-    CALL OUTDO
+    CALL PrintCharacter
     LD A,$08
-    JP ECHOBS
-INLCHR_3:
+    JP ReadLine::EchoBackspace
+    NotBackspace:
     CP $18                          ; Control-X: "#" and start again
-    JP NZ,INLCHR_4
+    JP NZ,NotControlX
     LD A,$23
-    JP INLCAN
-INLCHR_4:
+    JP ReadLine::Cancel
+    NotControlX:
     CP $12                          ; Control-R: retype the line
-    JP NZ,INLCHR_5
+    JP NZ,NotControlR
     PUSH BC
     PUSH DE
     PUSH HL
     LD [HL],$00
-    CALL CRDO
-    LD HL,BUF
-    CALL LISPRT                     ; print the line
+    CALL PrintNewLine
+    LD HL,InputBuffer
+    CALL PrintExpandedLine          ; print the line
     POP HL
     POP DE
     POP BC
-    JP INLINC
-INLCHR_5:
-    CP Ascii::SP                          ; other control characters are ignored
-    JP C,INLINC
+    JP ReadNextCharacter
+    NotControlR:
+    CP Ascii::SP                    ; other control characters are ignored
+    JP C,ReadNextCharacter
+.endproc
 
-;; Stores and echoes a character of the line INLIN is reading, or rings the bell if the buffer is full.
+;; Stores and echoes a character of the line <ReadLine> is reading, or rings the bell if the buffer is full.
 ;;
 ;; In:    C = the character, HL = the next place in the buffer, B = the count of characters in it, plus one
 ;; Errors: Line buffer overflow (23), when the line comes from a file
-GOODCH:
+.proc StoreTypedCharacter
     LD A,B
     OR A
-    JP NZ,GOODCH_1                  ; room
+    JP NZ,Store                     ; room
     PUSH HL
-    LD HL,[PTRFIL]                  ; reading a file?
+    LD HL,[ActiveFile]              ; reading a file?
     LD A,H
     OR L
     POP HL
     LD A,$07                        ; no: ring the bell
-    JP Z,GOODCH_2
-    LD HL,BUF
-    CALL LINGET                     ; DE = the line's number
+    JP Z,Echo
+    LD HL,InputBuffer
+    CALL ReadLineNumber             ; DE = the line's number
     EX DE,HL
-    LD [CURLIN],HL                  ; for the error message
-    JP LBOERR                       ; Line buffer overflow
-GOODCH_1:
+    LD [CurrentLine],HL             ; for the error message
+    JP LineBufferOverflow           ; Line buffer overflow
+    Store:
     LD A,C
     LD [HL],C
     INC HL
     INC B
-GOODCH_2:
-    CALL OUTDO
-    SUB Ascii::LF                         ; a line feed?
-    JP NZ,INLINC
-    LD [TTYPOS],A                   ; the column is 0
-    LD A,Ascii::CR                        ; and a carriage return to go with it
-    CALL OUTDO
-GOODCH_3:
-    CALL INCHR                      ; skip nulls
+    Echo:
+    CALL PrintCharacter
+    SUB Ascii::LF                   ; a line feed?
+    JP NZ,ReadNextCharacter
+    LD [CursorColumn],A             ; the column is 0
+    LD A,Ascii::CR                  ; and a carriage return to go with it
+    CALL PrintCharacter
+    SkipNull:
+    CALL ReadLineCharacter          ; skip nulls
     OR A
-    JP Z,GOODCH_3
-    CP Ascii::CR                          ; and the Return that follows the line feed
-    JP Z,INLINC
-    JP INLCHR
+    JP Z,SkipNull
+    CP Ascii::CR                    ; and the Return that follows the line feed
+    JP Z,ReadNextCharacter
+    JP HandleCharacter
+.endproc
 
-;; Ends the line INLIN is reading, at a Return.
+;; Ends the line <ReadLine> is reading, at a Return.
 ;;
 ;; Out:   HL = the input buffer, less one, carry = clear
-INLEND:
-    LD A,[TEMPA]                    ; INPUT;?
+;; Also: INLRET (GWBAS)
+.proc EndTypedLine
+    LD A,[WorkA]                    ; INPUT;?
     OR A
-    JP Z,FININL                     ; end it and echo the Return
+    JP Z,FinishTypedLine            ; end it and echo the Return
     XOR A
     LD [HL],A
-    LD HL,BUF-1
+    LD HL,InputBuffer-1
     RET
+.endproc
 
 ;; Notes a semicolon after INPUT or LINE INPUT, which leaves the cursor after the typed line.
 ;;
 ;; In:    A = the character at HL, HL = the text
-;; Out:   TEMPA = ';' after a semicolon, else 0; HL = after the semicolon, A = the character there
-SCNSEM:
+;; Out:   WorkA = ';' after a semicolon, else 0; HL = after it, A = the character there, both unchanged
+;;   without one
+;; Also: SCNSEM (GWBAS)
+.proc CheckSemicolon
     PUSH AF
     LD A,$00
-    LD [TEMPA],A
+    LD [WorkA],A
     POP AF
     CP $3B
     RET NZ
-    LD [TEMPA],A
-    JP CHRGTR
+    LD [WorkA],A
+    JP GetNextCharacter
+.endproc

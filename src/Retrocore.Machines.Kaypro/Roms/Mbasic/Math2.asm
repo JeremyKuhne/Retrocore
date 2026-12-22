@@ -175,13 +175,13 @@ UMULT:
     LD A,$10                        ; 16 bits of multiplier in DE
 UMULT1:
     ADD HL,HL                       ; shift the product left
-    JP C,BSERR                      ; product over 64K: the array is too big
+    JP C,SubscriptOutOfRangeError   ; product over 64K: the array is too big
     EX DE,HL                        ; next multiplier bit into carry
     ADD HL,HL
     EX DE,HL
     JP NC,UMULT2
     ADD HL,BC                       ; bit set, add the multiplicand
-    JP C,BSERR
+    JP C,SubscriptOutOfRangeError
 UMULT2:
     DEC A
     JP NZ,UMULT1
@@ -1299,7 +1299,7 @@ FINDIG:
     JP P,FINDGV
     LD HL,[FACLO]
     LD DE,$0CCD                     ; 3277: above this, ten times the value overflows an integer
-    CALL DCOMPR
+    CALL CompareHlDe
     JP NC,FINDG2                    ; too big to stay an integer, switch to single precision
     LD D,H
     LD E,L
@@ -1471,12 +1471,12 @@ OVFLS:
     INC [HL]                        ; 1 becomes 2
 OVFLS_1:
     LD HL,[OVERRI]                  ; print the message
-    CALL STRPRN
+    CALL PrintToConsole
     LD [TTYPOS],A
     LD A,Ascii::CR                        ; carriage return
-    CALL CALTTY
+    CALL PrintCharacterToConsole
     LD A,Ascii::LF                        ; line feed
-    CALL CALTTY
+    CALL PrintCharacterToConsole
 OVFLS_2:
     POP AF                          ; carry = the sign
     LD HL,FACLO
@@ -1499,7 +1499,7 @@ OVFLS_4:
     EX DE,HL
     LD [OVERRI],HL                  ; back to "Overflow" for next time
     JP Z,OVFLS_5                    ; not trapping: carry on
-    CALL DCOMPR                     ; trapping: which error?
+    CALL CompareHlDe                ; trapping: which error?
     JP Z,OVERR
     JP DV0ERR
 OVFLS_5:

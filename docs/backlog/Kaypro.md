@@ -21,15 +21,12 @@ display, drives, the extension's and Desktop's machine entries, and MBASIC as a 
 
 ## Next
 
-- **Finish converting MBASIC to the maintained style.** `Equates.asm`, the dispatch tables (`Tables.asm`), the
-  interpreter's variables (`Storage.asm`), the interpreter (`Interpreter.asm`), the statements
-  (`Statements.asm`), PRINT, LINE INPUT, INPUT and READ (`PrintInput.asm`) and the formula evaluator
-  (`Evaluator.asm`) are converted: current names, with Microsoft's in `Also:`, citing GW-BASIC or Level II where that
-  source defines the name. The other modules are not. The naming log's questions ahead of the conversion are settled, the GW-BASIC names for Console, LineInput,
-  Chain and Disk2's routines among them
+- **Finish converting MBASIC to the maintained style.** `Chain.asm`, `Disk1.asm`, `Disk2.asm`, `Init.asm` and the math
+  package (`Math1.asm`, `Math2.asm`, `Math3.asm`) are left; the other modules have current names, with Microsoft's in
+  `Also:`, citing GW-BASIC or Level II where that source defines the name. The naming log's questions ahead of the
+  conversion are settled, the GW-BASIC names for Chain's and Disk2's routines among them
   ([the naming log](../conversions/Mbasic.md#open-questions-settled-2026-12-17)); `RNDCNT` stays in doubt, and
-  `FDIVB`, `FDIVA` and `FDIVG` come only from memory. One area a pull request, in address order: LIST,
-  DELETE, PEEK and POKE, RENUM and OPTION BASE (`List.asm`) next, and so on through the modules.
+  `FDIVB`, `FDIVA` and `FDIVG` come only from memory.
 - **CP/M's sources.** The system tracks of the Kaypro's CP/M 2.2 disk: the boot record, CCP, BDOS and Kaypro's BIOS,
   byte-identical, so a CP/M program's calls step into CP/M's source as an Apple II program's step into DOS 3.3's.
   `CpmBdos` call names for the Z80 call stack, as `SosCalls` names SOS's.

@@ -35,7 +35,7 @@
 ;; - List.asm ($2084-$2486): LIST, DELETE, PEEK and POKE, RENUM and OPTION BASE.
 ;; - Math1.asm, Math2.asm and Math3.asm ($2487-$397C): the math package, from addition to number input and
 ;;   output and the transcendental functions.
-;; - Variables.asm ($397D-$3CD4): DIM and the variable and array search, <PTRGET>.
+;; - Variables.asm ($397D-$3CD4): DIM and the variable and array search, <FindVariable>.
 ;; - Console.asm ($3CD5-$4309): EDIT, PRINT USING, console and printer output, and the memory checks.
 ;; - Misc.asm ($430A-$465B): NEW, CLEAR, RESTORE, STOP, END, CONT, SWAP, ERASE, NEXT and the helpers they share.
 ;; - Strings.asm ($465C-$4B0C): the string package.
@@ -45,12 +45,12 @@
 ;; - Init.asm ($5D6F-$5FFF): the start-up, which the file buffers and program overwrite once it has run.
 ;;
 ;; Equates.asm holds the names the modules share, in the maintained style: tokens (TOKEN_), function numbers
-;; (FUNCTION_), error codes (ERROR_) and the file data block (FileData). Tables.asm, Storage.asm, Interpreter.asm,
-;; Statements.asm, PrintInput.asm and Evaluator.asm are in that style too. The other modules' labels are still
-;; Microsoft's names where GW-BASIC's source or Level2.asm give them, and descriptive names in Microsoft's style
-;; elsewhere; statement and function handlers are named for their keyword (<ST_CONT>, <FN_LEFT>), as in Level2.asm.
-;; The debugger looks up `NEWSTT`, `GONE`, `READY`, `ERROR`, `ST_RUN`, `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`, by
-;; name or historical name, for MBASIC's BASIC thread.
+;; (FUNCTION_), error codes (ERROR_) and the file data block (FileData). The other modules are in that style too, except
+;; Math1.asm, Math2.asm, Math3.asm, Chain.asm, Disk1.asm, Disk2.asm and Init.asm, whose labels are still Microsoft's
+;; names where GW-BASIC's source or Level2.asm give them, and descriptive names in Microsoft's style elsewhere.
+;; Statement and function handlers are named for their keyword (<ContStatement>, <LeftFunction>), as in Level2.asm. The
+;; debugger looks up `NEWSTT`, `GONE`, `READY`, `ERROR`, `ST_RUN`, `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`, by name
+;; or historical name, for MBASIC's BASIC thread.
 ;;
 ;; Maintained by hand. KayproTests check that it assembles to a program compatible byte for byte with MBASIC.COM.
 

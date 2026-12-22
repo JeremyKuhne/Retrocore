@@ -2,17 +2,16 @@
 
 `src/Retrocore.Machines.Kaypro/Roms/Mbasic/`: Microsoft's BASIC-80 5.21 for CP/M, `MBASIC.COM`, in 19 modules and
 `Equates.asm`, assembling byte for byte to the program (`KayproTests.MbasicSourceMatchesMbasicCom`). The modules' labels
-are **named but not yet converted** to the maintained style, except the equates, the dispatch tables, the
-interpreter's variables, the interpreter, the statements, PRINT, LINE INPUT, INPUT and READ, and the evaluator: each
-other label is Microsoft's own name where one is known, not a current name with the old one in `Also:`
-([ConvertingSources.md](../ConvertingSources.md)).
-`Equates.asm`, `Tables.asm`, `Storage.asm`, `Interpreter.asm`, `Statements.asm`, `PrintInput.asm` and
-`Evaluator.asm` are converted; see
+are converted to the maintained style ([ConvertingSources.md](../ConvertingSources.md)), except the math package
+(`Math1.asm`, `Math2.asm`, `Math3.asm`), `Chain.asm`, `Disk1.asm`, `Disk2.asm` and `Init.asm`, which are **named but
+not yet converted**: each of their labels is Microsoft's own name where one is known, not a current name with the old
+one in `Also:`. For the converted modules, see
 [Equates converted](#equates-converted-2026-12-09),
 [Tables and variables converted](#tables-and-variables-converted-2026-12-09),
 [Interpreter and statements converted](#interpreter-and-statements-converted-2026-12-10),
-[PRINT, LINE INPUT, INPUT and READ converted](#print-line-input-input-and-read-converted-2026-12-10) and
-[The evaluator converted](#the-evaluator-converted-2026-12-22). This log records where each name came from, so that the
+[PRINT, LINE INPUT, INPUT and READ converted](#print-line-input-input-and-read-converted-2026-12-10),
+[The evaluator converted](#the-evaluator-converted-2026-12-22) and
+[LIST to strings converted](#list-variables-small-statements-console-line-input-and-strings-converted-2026-12-22). This log records where each name came from, so that the
 conversion can cite the right document for each `Also:`, and knows which names are the SDK's and which Microsoft names
 are in doubt.
 
@@ -380,3 +379,26 @@ own labels, and call this module's routines by the new ones.
   listed the statements' handlers by the old names. `ConvertedSourcesUseCurrentNames` now checks the code of MBASIC's
   converted modules. A quoted title of a part of GW-BASIC's source, and the names the debugger looks up, stay as they
   are.
+
+## LIST, variables, small statements, console, line input and strings converted (2026-12-22)
+
+`List.asm`, `Variables.asm`, `Misc.asm`, `Console.asm`, `LineInput.asm` and `Strings.asm` are in the maintained style.
+The bytes are unchanged (`KayproTests.MbasicSourceMatchesMbasicCom`).
+
+- MB20. The names settled on 2026-12-17 are cited: `InitializeFiles` is `NODSKS`, `SendToPrinter` is
+  `LPROUT`, and the line editor's `ReadNextCharacter`, `EndTypedLine` and `EditPrevious` are `INLLOP`, `INLRET` and
+  `INLHLP`. The names with no counterpart (`FRECHK`, `CHARCG`, `GOODCH` and the like) have no `Also:`; GW-BASIC's own
+  `FRECHK` is a routine of its event traps. `STRNG` in GWMAIN is a part of the tokenizer, not `STRING$`, so
+  `StringFunction` does not cite it.
+- MB21. `NEW` and `SCRTCH` are two routines, `NewStatement` falling into `EraseProgram`, because CHAIN, RUN and LOAD
+  call the second. `CheckArrayName`, part of the array search, has its own routine and comment, because
+  `SubscriptOutOfRangeError` lies between it and the search.
+- MB22. A local label that has the name of a global hides it inside its routine, and the assembler does not say so:
+  `NextTemporary` as a label in the string package made a load of the variable `NextTemporary` load the label. Only
+  the byte comparison showed it. Names were chosen so that no local label has a global's name.
+- MB23. Comments that were false for the code were corrected. ERASE finds the array's dimension count in BC and its
+  size in DE, not the name's end and the length. SWAP's Illegal function call is for a second variable that does not
+  exist yet, since making it moves the arrays. CLEAR wants a stack of more than 78 bytes. The code NEW's comment said
+  falls into it is `InitializeFiles`. The printer's Return sets the column to 0, the control characters
+  below it leave it, backspace moves it back and tab prints spaces. A `PRINT USING` format that is empty is not caught:
+  the Illegal function call is for a pass over the format that printed no value.

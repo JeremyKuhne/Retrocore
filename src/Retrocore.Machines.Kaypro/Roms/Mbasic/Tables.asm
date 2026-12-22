@@ -58,50 +58,50 @@ IntegerConversions:
 ;; statement.
 ;; Also: STMDSP (GWBAS)
 StatementTable:
-    Statement ST_END, TOKEN_END
+    Statement EndStatement, TOKEN_END
     Statement ForStatement, TOKEN_FOR
-    Statement ST_NEXT, TOKEN_NEXT
+    Statement NextLoopStatement, TOKEN_NEXT
     Statement DataStatement, TOKEN_DATA
     Statement InputStatement, TOKEN_INPUT
-    Statement ST_DIM, TOKEN_DIM
+    Statement DimStatement, TOKEN_DIM
     Statement ReadStatement, TOKEN_READ
     Statement LetStatement, TOKEN_LET
     Statement GotoStatement, TOKEN_GOTO
     Statement RunStatement, TOKEN_RUN
     Statement IfStatement, TOKEN_IF
-    Statement ST_RESTORE, TOKEN_RESTORE
+    Statement RestoreStatement, TOKEN_RESTORE
     Statement GosubStatement, TOKEN_GOSUB
     Statement ReturnStatement, TOKEN_RETURN
     Statement RemStatement, TOKEN_REM
-    Statement ST_STOP, TOKEN_STOP
+    Statement StopStatement, TOKEN_STOP
     Statement PrintStatement, TOKEN_PRINT
-    Statement ST_CLEAR, TOKEN_CLEAR
-    Statement ST_LIST, TOKEN_LIST
-    Statement ST_NEW, TOKEN_NEW
+    Statement ClearStatement, TOKEN_CLEAR
+    Statement ListStatement, TOKEN_LIST
+    Statement NewStatement, TOKEN_NEW
     Statement OnStatement, TOKEN_ON
-    Statement ST_NULL, TOKEN_NULL
+    Statement NullStatement, TOKEN_NULL
     Statement WaitStatement, TOKEN_WAIT
     Statement DefStatement, TOKEN_DEF
-    Statement ST_POKE, TOKEN_POKE
-    Statement ST_CONT, TOKEN_CONT
+    Statement PokeStatement, TOKEN_POKE
+    Statement ContStatement, TOKEN_CONT
     Statement SyntaxError, $9B      ; no reserved word
     Statement SyntaxError, $9C      ; no reserved word
     Statement OutStatement, TOKEN_OUT
     Statement LprintStatement, TOKEN_LPRINT
-    Statement ST_LLIST, TOKEN_LLIST
+    Statement LlistStatement, TOKEN_LLIST
     Statement 0, $A0                ; no reserved word
     Statement WidthStatement, TOKEN_WIDTH
     Statement RemStatement, TOKEN_ELSE ; reached after THEN, so skipped like REM
-    Statement ST_TRON, TOKEN_TRON
-    Statement ST_TROFF, TOKEN_TROFF
-    Statement ST_SWAP, TOKEN_SWAP
-    Statement ST_ERASE, TOKEN_ERASE
-    Statement ST_EDIT, TOKEN_EDIT
+    Statement TronStatement, TOKEN_TRON
+    Statement TroffStatement, TOKEN_TROFF
+    Statement SwapStatement, TOKEN_SWAP
+    Statement EraseStatement, TOKEN_ERASE
+    Statement EditStatement, TOKEN_EDIT
     Statement ErrorStatement, TOKEN_ERROR
     Statement ResumeStatement, TOKEN_RESUME
-    Statement ST_DELETE, TOKEN_DELETE
+    Statement DeleteStatement, TOKEN_DELETE
     Statement AutoStatement, TOKEN_AUTO
-    Statement ST_RENUM, TOKEN_RENUM
+    Statement RenumStatement, TOKEN_RENUM
     Statement DefString, TOKEN_DEFSTR
     Statement DefInteger, TOKEN_DEFINT
     Statement DefSingle, TOKEN_DEFSNG
@@ -115,7 +115,7 @@ StatementTable:
     Statement ST_WRITE, TOKEN_WRITE
     Statement DataStatement, TOKEN_COMMON ; skipped like DATA; CHAIN reads it
     Statement ST_CHAIN, TOKEN_CHAIN
-    Statement ST_OPTION, TOKEN_OPTION
+    Statement OptionStatement, TOKEN_OPTION
     Statement ST_RANDOMIZE, TOKEN_RANDOMIZE
     Statement 0, $BC                ; no reserved word
     Statement ST_SYSTEM, TOKEN_SYSTEM
@@ -140,9 +140,9 @@ StatementTable:
 ;; Each function's routine, by its number from `LEFT$`, the byte after <TOKEN_FUNCTION>. A zero is not a function.
 ;; Also: FUNDSP (GWBAS)
 FunctionTable:
-    Function FN_LEFT, FUNCTION_LEFT
-    Function FN_RIGHT, FUNCTION_RIGHT
-    Function FN_MID, FUNCTION_MID
+    Function LeftFunction, FUNCTION_LEFT
+    Function RightFunction, FUNCTION_RIGHT
+    Function MidFunction, FUNCTION_MID
     Function FN_SGN, FUNCTION_SGN
     Function FN_INT, FUNCTION_INT
     Function FN_ABS, FUNCTION_ABS
@@ -154,18 +154,18 @@ FunctionTable:
     Function FN_COS, FUNCTION_COS
     Function FN_TAN, FUNCTION_TAN
     Function FN_ATN, FUNCTION_ATN
-    Function FN_FRE, FUNCTION_FRE
+    Function FreFunction, FUNCTION_FRE
     Function InpFunction, FUNCTION_INP
     Function PosFunction, FUNCTION_POS
-    Function FN_LEN, FUNCTION_LEN
-    Function FN_STR, FUNCTION_STR
-    Function FN_VAL, FUNCTION_VAL
-    Function FN_ASC, FUNCTION_ASC
-    Function FN_CHR, FUNCTION_CHR
-    Function FN_PEEK, FUNCTION_PEEK
-    Function FN_SPACE, FUNCTION_SPACE
-    Function FN_OCT, FUNCTION_OCT
-    Function FN_HEX, FUNCTION_HEX
+    Function LenFunction, FUNCTION_LEN
+    Function StrFunction, FUNCTION_STR
+    Function ValFunction, FUNCTION_VAL
+    Function AscFunction, FUNCTION_ASC
+    Function ChrFunction, FUNCTION_CHR
+    Function PeekFunction, FUNCTION_PEEK
+    Function SpaceFunction, FUNCTION_SPACE
+    Function OctFunction, FUNCTION_OCT
+    Function HexFunction, FUNCTION_HEX
     Function LposFunction, FUNCTION_LPOS
     Function FN_CINT, FUNCTION_CINT
     Function FN_CSNG, FUNCTION_CSNG

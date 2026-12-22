@@ -2039,7 +2039,8 @@ CR and Backspace as BS, at the port's line rate. The Command Palette opens the o
 a card's or pak's port before the machine's own. When the debug session ends, the terminal says so and keeps what
 it showed; opening the port's terminal again, as after a restart, opens a new one.
 
-A serial port the machine receives on (the Color Computer's serial I/O port on a line's cable, and its RS-232 Pak) also
+A serial port the machine receives on (such as the Kaypro II's, and the Color Computer's serial I/O port on a line's
+cable and its RS-232 Pak) also
 has **Send File...** while the machine runs: the file goes into the port at its line's rate, as the far end of the line
 would send it, as text with its line endings as CR or as its bytes, as you pick (a text file's extension offers text
 first). The row says how many characters wait, and **Stop Sending** forgets them. A port that cannot take anything as

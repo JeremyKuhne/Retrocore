@@ -98,14 +98,15 @@ TextPointer = $16
 PointPointer = $17
 KeepsPoint = $18
 
-; The functions' own: the place in a polynomial's coefficients, the square root's steps that are left, the constant that
-; the arctangent adds, and the first byte of a power.
+; The functions' own: the place in a polynomial's coefficients, the square root's steps that are left, the
+; address of the constant that the arctangent adds, or 0, and the first byte of a power.
 Coefficients = $12
 NewtonSteps = $12
 AddedConstant = $16
 PowerFirstByte = $56
 
-; <TakeInteger>'s: how many digits are left, less 256, the digits after the point together, and the place of the next.
+; <TakeInteger>'s: minus how many digits are left, the digits after the point together, and the place of the
+; next.
 DigitsLeft = $55
 FractionDigits = $56
 FractionPlace = $57
@@ -155,7 +156,8 @@ ToneAddress = $58
 BarCharacter = $75
 ScannedKeyboard = $7E
 
-; The menu's search: the byte compared in two sets of GROMs, a program's item in ROM, and a header's first byte.
+; The menu's search: the place of the byte compared in two sets of GROMs, a program's item in ROM, and a header's
+; first byte.
 ComparedByte = $58
 RomItem = $58
 HeaderByte = $59
@@ -552,7 +554,7 @@ CharacterSets:
     SCAN
     DEC @ScannedKeyboard
     BR NextKeyboard
-    DCLR @ScannedKeyboard
+    DCLR @ScreenRow
 
     NextBarRow:
     ; Sixteen color bars, two characters wide, in rows 0 to 2 and 18 to 20
@@ -1432,7 +1434,8 @@ SignPatterns:
     ST @DigitPointer,@DigitCount
 
     WriteFixed:
-    ; <DropZeros> keeps the point here: KeepsPoint's byte has the number's first byte, from <RoundNumber>
+    ; <DropZeros>, if it goes on to that, keeps the point: KeepsPoint's byte has the number's first byte
+    ; from <RoundNumber>
     SUB @PowerOfTen,@DigitCount
     CALL WritePlain
     CGE 0,@NamePointer+1
@@ -2397,7 +2400,7 @@ MessageItem:
 
 ;; The routine for CS1 and CS2, which asks for the cassette recorder's keys and does what the PAB says.
 ;;
-;; In: NamePointer = the address after the name, in VDP RAM; DeviceNameLength.
+;; In: NamePointer = the address after the name, in VDP RAM; <DeviceNameLength>.
 .proc CassetteDevice
     DST 22,@MotorBit                        ; CS1's motor, output 22
     BR Prepare

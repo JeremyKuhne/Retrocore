@@ -203,7 +203,8 @@ other card yet.
 A row may have `settings`, switches on its hardware, each with an `id`, a `label`, its `value` (on or off) and a
 `description`. `setSetting` changes one. The Z80 SoftCard has two: `translation`, its address translation (DIP switch
 S1-1 off, on by default), and `refresh`, the waiting 6502's read in each Z80 opcode fetch (on by default). The
-SoftCard /// has none.
+SoftCard /// has none. The Apple III Plus's `video` row has one, `interlace`, its
+[interlace switch](Apple3.md#the-apple-iii-plus).
 
 `retro/hardware` changes the machine at once, running or stopped, and returns the new `retro/devices` body. A Disk
 II added to a slot answers at $C080 plus 16 times the slot and at its ROM page, $Cn00, with firmware built from the

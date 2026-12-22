@@ -437,6 +437,14 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override bool HasBeam => true;
 
+    /// <summary>
+    ///  Gets the machine's name: the Apple III or the Apple III Plus.
+    /// </summary>
+    private string ModelName => _machine.IsPlus ? "Apple III Plus" : "Apple III";
+
+    /// <inheritdoc/>
+    public override int BeamLines => _machine.LinesPerFrame;
+
     /// <inheritdoc/>
     public override void SetBeamBreaks(IReadOnlyCollection<int> positions)
     {
@@ -475,9 +483,12 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         _nextBeamTime = long.MaxValue;
         foreach (int position in _beamBreaks)
         {
-            // From now, or a frame before that when it passed since the time asked about.
-            long time = now + _machine.TimeToBeam(position / Apple3Machine.LineColumns, position % Apple3Machine.LineColumns);
-            if (time - Apple3Machine.FrameLength > from) { time -= Apple3Machine.FrameLength; }
+            // From now, or before that when it passed since the time asked about.
+            long time = now + _machine.TimeToBeam(
+                position / Apple3Machine.LineColumns,
+                position % Apple3Machine.LineColumns,
+                since: now - from);
+
             if (time < _nextBeamTime)
             {
                 _nextBeamTime = time;
@@ -817,7 +828,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.Apple3,
-        ["model"] = "Apple III",
+        ["model"] = ModelName,
         ["cycles"] = CycleCount
     };
 
@@ -861,7 +872,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         string mode = blanked ? "blank" : !graphics ? "text" : appleII && mix ? "mixed" : "graphics";
         int first = surface == "visibleText" && mode == "mixed" ? 20 : 0;
         string[] rows = surface == "textMemory" || mode is "text" or "mixed" ? _machine.ReadTextScreen()[first..] : [];
-        return new(DebugMachines.Apple3, "Apple III", mode, columns, 24, first, rows,
+        return new(DebugMachines.Apple3, ModelName, mode, columns, 24, first, rows,
             appleII ? "apple3Apple2CodeConvention" : "apple3SosCodeConvention");
     }
 
@@ -892,7 +903,13 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         Apple3Bus bus = _machine.Bus;
         return
         [
-            new("model", "Apple III", "6502A at 1 or 2 MHz", "The main board's processor, 1.4 MHz on average with the screen on."),
+            new(
+                "model",
+                ModelName,
+                "6502A at 1 or 2 MHz",
+                "The main board's processor, 1.4 MHz on average with the screen on. The launch's model "
+                    + "option: iiiplus is the Apple III Plus."),
+            .. PlusVideo(),
             new(
                 "memory",
                 "Memory",
@@ -923,6 +940,27 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
             Slot(3),
             Slot(4)
         ];
+    }
+
+    // The Apple III Plus's video, with its interlace switch.
+    private IEnumerable<HardwareRow> PlusVideo()
+    {
+        if (!_machine.IsPlus) { yield break; }
+        yield return new(
+            "video",
+            "Video",
+            _machine.Interlaced ? "interlaced, 384 rows" : "192 lines",
+            "The Apple III Plus's video, as Apple's Interlace Kit gives an Apple III. The launch's interlace option "
+                + "sets the switch.",
+            Settings:
+            [
+                new(
+                    "interlace",
+                    "Interlace",
+                    _machine.Interlaced,
+                    "The switch on the back. On, page 1 fills the rows between the lines, so a program that shows page "
+                        + "2 has both pages in a picture of 384 rows.")
+            ]);
     }
 
     // A slot: its ProFile card and the ProFile cabled to it, the SoftCard ///, or empty.
@@ -982,6 +1020,17 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
                 break;
             case "removeCard" when slot != 0 && _machine.Bus.SoftCard?.Slot == slot:
                 _machine.Bus.RemoveCard(slot);
+                break;
+            case "setSetting" when id == "video" && _machine.IsPlus:
+                if (args.String("setting") is not "interlace")
+                {
+                    throw new ArgumentException($"The video has no setting '{args.String("setting")}'.");
+                }
+
+                _machine.Interlaced = args.Bool("value") ?? throw new ArgumentException("value is required.");
+
+                // The frame under way may now end a line sooner or later.
+                FindNextBeamBreak();
                 break;
             default:
                 throw new ArgumentException($"The {id} hardware does not support {action}.");
@@ -1241,6 +1290,18 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     {
         int ram = args.Int("ramKilobytes") ?? 256;
         if (ram is not (128 or 256 or 512)) { throw new ArgumentException("ramKilobytes must be 128, 256 or 512."); }
+        bool plus = args.String("model") switch
+        {
+            null or "iii" => false,
+            "iiiplus" => true,
+            string model => throw new ArgumentException($"Unknown Apple III model '{model}': iii or iiiplus.")
+        };
+
+        bool interlaced = args.Bool("interlace") ?? false;
+        if (interlaced && !plus)
+        {
+            throw new ArgumentException("interlace: only the Apple III Plus (model iiiplus) has the switch.");
+        }
 
         string? sdk = args.FullPath("sdkRoms");
 
@@ -1268,7 +1329,10 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         // Archived sets of MAME's apple3 read $FFC0-$FFEF differently from the chip BootRom.asm builds, so a dump's
         // source maps apply only when its bytes are the build's.
         bool matches = dumps is null || !File.Exists(bootSource) || boot.AsSpan().SequenceEqual(BuildBoot());
-        Apple3Machine machine = new(new Apple3Roms(boot, sequencer ?? BuildSequencer()), ram);
+        Apple3Machine machine = new(new Apple3Roms(boot, sequencer ?? BuildSequencer()), ram, plus)
+        {
+            Interlaced = interlaced
+        };
 
         // The reset sequence runs to the first instruction, the reset vector's target, where a breakpoint can stop.
         while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }

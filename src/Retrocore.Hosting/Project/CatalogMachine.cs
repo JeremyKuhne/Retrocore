@@ -89,6 +89,7 @@ internal sealed record CatalogMachine(
         Of("apple2-iiplus", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "iiplus", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
         Of("apple2-ii", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "ii", ram: 48, screen: (40, 24), environments: ["dos33", "cpm"], header: true),
         Of("apple3", "apple3", "apple3", ProjectCpu.Mos6502, 0x2000, ram: 256, screen: (40, 24), environments: ["sos"], header: true),
+        Of("apple3-plus", "apple3", "apple3", ProjectCpu.Mos6502, 0x2000, model: "iiiplus", ram: 256, screen: (40, 24), environments: ["sos"], header: true),
         Of("trs80-model1-level2", "trs80-model1", "trs80", ProjectCpu.Z80, 0x7000, ram: 48, screen: (64, 16), environments: ["level2", "trsdos"], header: true),
         Of("trs80-model1-level1", "trs80-model1", "trs80", ProjectCpu.Z80, 0x7000, rom: "level1", ram: 4, screen: (64, 16)),
         Of("trs80-model3", "trs80-model3", "trs80", ProjectCpu.Z80, 0x7000, model: "3", ram: 48, screen: (64, 16), environments: ["level2", "trsdos"], header: true),

@@ -25,6 +25,16 @@ namespace Retrocore.Machines.Apple3;
 ///   and in each the first 560 dots, 40 states of 14. Vertical blanking (lines 192-261) drives VIA 1's CB1 and
 ///   CB2, and screen blanking VIA 1's PB6.
 ///  </para>
+///  <para>
+///   The Apple III Plus (<see cref="IsPlus"/>) differs in its video: its sync ROM, 342-0145-A for 342-0030, draws an
+///   interlaced picture when a switch on the back joins the ROM's field output to its field input (the
+///   Service Reference Manual's sheet 5.9 and the Interlace Kit's instructions, which fit both to an Apple III). The
+///   ROM's half for the first field reloads the vertical counter two lines earlier than the III's ROM and skips a
+///   line, 263 in all, and starts the vertical sync at a line's start rather than half a line in; it raises the field
+///   output as vertical blanking starts. With the switch off that half is always in use, so every frame has 263
+///   lines. The known dump has only that half: the second field is taken to have the III's 262 lines and sync, which
+///   makes the 525 lines of an interlaced picture.
+///  </para>
 /// </remarks>
 public sealed class Apple3Machine
     : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
@@ -44,15 +54,25 @@ public sealed class Apple3Machine
     private const int SlotClockTick = 14_000;       // 14 dots
     private const int LineLength = 912_000;
     private const int VisibleLength = 560_000;
-    private const int FrameLines = 262;
 
     /// <summary>
-    ///  How long a frame lasts, in thousandths of a dot, as <see cref="Time"/> counts.
+    ///  The lines of the Apple III's frame, and of an interlaced picture's second field.
+    /// </summary>
+    internal const int FrameLines = 262;
+
+    /// <summary>
+    ///  The lines of the Apple III Plus's frame, and of an interlaced picture's first field.
+    /// </summary>
+    internal const int PlusFrameLines = 263;
+
+    /// <summary>
+    ///  How long the Apple III's frame lasts, in thousandths of a dot, as <see cref="Time"/> counts. The Apple III
+    ///  Plus's is a line longer, but for an interlaced picture's second field.
     /// </summary>
     public const long FrameLength = (long)LineLength * FrameLines;
 
     /// <summary>
-    ///  The lines the beam draws, 0-191; the rest of the 262 are vertical blanking.
+    ///  The lines the beam draws, 0-191; the rest of the frame's are vertical blanking.
     /// </summary>
     public const int VisibleLines = 192;
 
@@ -74,6 +94,7 @@ public sealed class Apple3Machine
     private int _line;
     private bool _drawing;
     private bool _verticalBlank;
+    private int _lastFrameLines;
     private bool _irq;
     private bool _nmi;
     private IDevice[]? _devices;
@@ -98,10 +119,14 @@ public sealed class Apple3Machine
     /// </summary>
     /// <param name="roms">The firmware.</param>
     /// <param name="ramKilobytes">128, 256 or 512.</param>
-    public Apple3Machine(Apple3Roms roms, int ramKilobytes = 256)
+    /// <param name="plus">Whether it is an Apple III Plus.</param>
+    public Apple3Machine(Apple3Roms roms, int ramKilobytes = 256, bool plus = false)
     {
+        IsPlus = plus;
+        LinesPerFrame = plus ? PlusFrameLines : FrameLines;
+        _lastFrameLines = LinesPerFrame;
         Bus = new(roms, ramKilobytes);
-        Video = new(Bus);
+        Video = new(Bus, plus);
         Drives =
         [
             new(Bus.Disk, 1, "disk1", "Built-in drive (.D1)", "Built-in 5¼-inch floppy drive", Controller),
@@ -130,6 +155,39 @@ public sealed class Apple3Machine
     ///  Gets the video.
     /// </summary>
     public Apple3Video Video { get; }
+
+    /// <summary>
+    ///  Gets whether this is an Apple III Plus.
+    /// </summary>
+    public bool IsPlus { get; }
+
+    /// <summary>
+    ///  Gets the lines of a frame: 262, or the Apple III Plus's 263, of which an interlaced picture's second field
+    ///  leaves out the last.
+    /// </summary>
+    public int LinesPerFrame { get; }
+
+    /// <summary>
+    ///  Gets or sets whether the Apple III Plus's interlace switch is on; it is off at first. Switched off, the picture
+    ///  goes on as the first field at once.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///  The switch is turned on, and the machine is not an Apple III Plus, the one with the switch.
+    /// </exception>
+    public bool Interlaced
+    {
+        get => Video.Interlaced;
+        set
+        {
+            if (value && !IsPlus)
+            {
+                throw new InvalidOperationException("Only the Apple III Plus has an interlace switch.");
+            }
+
+            Video.Interlaced = value;
+            Video.SecondField &= value;
+        }
+    }
 
     /// <summary>
     ///  Gets the CPU, a Synertek 6502A.
@@ -171,7 +229,7 @@ public sealed class Apple3Machine
     public ulong Cycles { get; private set; }
 
     /// <summary>
-    ///  Gets the line the beam is on: 0-191 visible, 192-261 vertical blanking.
+    ///  Gets the line the beam is on: 0-191 visible, the rest vertical blanking, to 261 or, on the Apple III Plus, 262.
     /// </summary>
     public int Line => _line;
 
@@ -183,19 +241,38 @@ public sealed class Apple3Machine
 
     /// <summary>
     ///  Gets how long until the beam next reaches the start of a column, in thousandths of a dot, as <see cref="Time"/>
-    ///  counts: a whole frame when it is there now.
+    ///  counts: a whole frame when it is there now. An interlaced picture's second field has no line 262, so the beam
+    ///  comes to it every other frame.
     /// </summary>
-    /// <param name="line">The line, 0-261.</param>
+    /// <param name="line">The line, less than <see cref="LinesPerFrame"/>.</param>
     /// <param name="column">The column, 0-64.</param>
-    /// <returns>The time, from 1 to <see cref="FrameLength"/>.</returns>
-    public long TimeToBeam(int line, int column)
+    /// <param name="since">
+    ///  How long before now to count from, less than a frame: a start the beam has reached since then is given, as
+    ///  zero or less, rather than the next one.
+    /// </param>
+    /// <returns>The time, more than <paramref name="since"/> before now.</returns>
+    public long TimeToBeam(int line, int column, long since = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(line);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(line, FrameLines);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(line, LinesPerFrame);
         ArgumentOutOfRangeException.ThrowIfNegative(column);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(column, LineColumns);
-        long distance = ((long)(line - _line) * LineLength) + (column * SlotClockTick) - _lineTime;
-        return distance > 0 ? distance : distance + FrameLength;
+        ArgumentOutOfRangeException.ThrowIfNegative(since);
+
+        // From the frame before the beam's, which a time since may reach into.
+        long distance = ((long)(line - _line - _lastFrameLines) * LineLength) + (column * SlotClockTick) - _lineTime;
+        if (line < _lastFrameLines && distance > -since) { return distance; }
+        distance += (long)_lastFrameLines * LineLength;
+
+        // The field changes as vertical blanking starts, so the lines drawn before it end with the next field's count.
+        bool second = _line < VisibleLines ? Interlaced && !Video.SecondField : Video.SecondField;
+        while (true)
+        {
+            int lines = second ? FrameLines : LinesPerFrame;
+            if (line < lines && distance > -since) { return distance; }
+            distance += (long)lines * LineLength;
+            second = Interlaced && !second;
+        }
     }
 
     /// <summary>
@@ -365,9 +442,18 @@ public sealed class Apple3Machine
         if (_lineTime >= LineLength)
         {
             _lineTime -= LineLength;
-            _line = _line + 1 == FrameLines ? 0 : _line + 1;
-            if (_line == 0) { Video.EndVerticalBlank(); }
+            _line++;
+            if (_line >= (Video.SecondField ? FrameLines : LinesPerFrame))
+            {
+                _lastFrameLines = _line;
+                _line = 0;
+                Video.EndVerticalBlank();
+            }
+
             if (_line < VisibleLines) { Video.StartLine(_line); }
+
+            // The field output's pulse, as vertical blanking starts.
+            if (_line == VisibleLines) { Video.SecondField = Interlaced && !Video.SecondField; }
         }
 
         UpdateBeam();
@@ -422,7 +508,8 @@ public sealed class Apple3Machine
     /// <returns>
     ///  24 lines, with inverse and flashing characters shown as normal ones and codes below <c>$20</c> as the capitals
     ///  they stand for. Graphics modes read as the 40-column page. In Apple II emulation the codes are the Apple II's,
-    ///  whose inverse and flashing characters are <c>$00-$7F</c>.
+    ///  whose inverse and flashing characters are <c>$00-$7F</c>. An interlaced picture reads as its second field,
+    ///  which shows the page the program chose.
     /// </returns>
     public string[] ReadTextScreen()
     {

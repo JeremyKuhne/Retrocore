@@ -48,4 +48,7 @@ internal sealed class TargetDisplay(DebugTargetBase target) : IDisplay
 
     /// <inheritdoc/>
     public bool HasBeam => target.HasBeam;
+
+    /// <inheritdoc/>
+    public int BeamLines => target.BeamLines;
 }

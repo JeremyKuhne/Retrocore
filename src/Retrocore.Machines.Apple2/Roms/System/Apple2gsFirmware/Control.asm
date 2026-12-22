@@ -30,7 +30,8 @@
 ;; video, the cursor and the 40 or 80 columns, and quit the firmware.
 ;;
 ;; BASIC's output, Pascal's write and escape mode perform their codes here. Other code calls many handlers directly,
-;; as the firmware's 80-column functions call <Control::ScrollUp> and <Control::ClearToEndOfLine>.
+;; and three are what the Monitor's calls run in 80 columns: <Control::ScrollUp>, <Control::ClearToEndOfLine> and
+;; <Control::ClearToEndOfWindow>.
 ;; <Control::PerformUnlessDisabled> skips the codes without <Control::RUNS_WHEN_DISABLED> while escape mode or
 ;; escape Control-D turns them off, and Control-E, Control-F, Control-X and Control-[ show and hide Pascal's cursor
 ;; and turn MouseText off and on.

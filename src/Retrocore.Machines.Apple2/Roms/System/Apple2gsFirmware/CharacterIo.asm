@@ -234,7 +234,6 @@ AuthorInitials:
 
 ;; Displays <EightyColumns::CurrentCharacter> at the cursor, in the current video, and moves the cursor right,
 ;; starting a new line (<Control::CarriageReturn>) at the window's right edge.
-;; In: Y = <EightyColumns::CursorColumn>
 ;; Also: BPNCTL (IIEROM82, IIETRM85)
 .proc Display
     lda EightyColumns::CurrentCharacter
@@ -493,6 +492,8 @@ EscapeKeys:
 ;; The function that moves the cursor left, for the Monitor's <Apple2gsMonitor:Backspace>.
 ;; Out: A = the column, negative when the cursor was in the first one and is now at column 255, Y = A
 ;; Keeps: X
+;; Entry:
+;;   Store = moves the cursor to column Y
 .proc CursorLeft
     jsr SyncColumn
     dey

@@ -118,6 +118,7 @@ PascalOffsets:
     trb StateRegister
 
     ;; Stores the address in this bank, then picks the zero page and stack by V.
+    ;; Also: XFERZP (IIETRM85)
     StoreAddress:
     pla
     sta TransferAddressHigh

@@ -16,8 +16,9 @@
 ;;
 ;; It is the Enhanced IIe's 80-column firmware (Firmware.Enhanced.asm), made shorter with the 65C816's instructions,
 ;; with a cursor a program can choose (Control-^) and keys from the Event Manager. Programs call it in emulation mode in
-;; bank $00. The functions the Monitor calls through <Apple2gsMonitor:CallFirmware> are lower in bank $FF, and call
-;; routines here for both 40 and 80 columns, in that bank and in native mode with 8-bit registers.
+;; bank $00. Most of the functions the Monitor calls through <Apple2gsMonitor:CallFirmware> are lower in bank $FF, and
+;; call routines here for both 40 and 80 columns; a few are routines here, such as <CharacterIo::Output>. They run in
+;; that bank, in native mode with 8-bit registers.
 ;;
 ;; `ROM_VERSION` picks the ROM: 0, 1 (the default) or 3. ROM 00 and ROM 01 have the same bytes here; ROM 03 differs only
 ;; in the addresses of its memory in bank $E1.

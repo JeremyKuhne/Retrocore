@@ -388,8 +388,8 @@ ModelIdStandIn = $06
     bne OwnCharacter
     pla
 
-    ;; Shows the character at the cursor in the opposite video. The function that shows the cursor in 40 columns, before
-    ;; the Monitor reads a key, jumps here.
+    ;; Shows the character at the cursor in the opposite video. The function that shows the cursor before the Monitor
+    ;; reads a key jumps here in 40 columns while this firmware is on.
     ;; Out: A = the character
     ;; Keeps: X, Y
     ;; Also: INVERT (IIEROM82, IIETRM85)

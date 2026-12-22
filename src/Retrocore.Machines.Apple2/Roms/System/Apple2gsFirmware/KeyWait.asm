@@ -115,6 +115,8 @@ EVENT_OFFSET = .loword(EventKind)
 ;; Takes a key from the keyboard itself, for <TakeKey>.
 ;; Out: A = the key, with its high bit set, negative = set
 ;; Keeps: X, Y
+;; Entry:
+;;   Done = returns, with the flags as they are
 .proc TakeKeyboardKey
     lda Keyboard
     bpl TakeKey
@@ -227,6 +229,8 @@ EVENT_OFFSET = .loword(EventKind)
 .scope EventKeys continued
 
 ;; No event: back to the caller's mode, then as <NoKey::ClearNegative>, with the carry set.
+;; Entry:
+;;   ClearNegative = takes Y, X and A back, and returns with negative clear and the carry set
 .proc NoKey
     plp
     xce

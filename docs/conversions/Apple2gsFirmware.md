@@ -16,8 +16,10 @@ Toolbox Reference* for the Event Manager's calls; IIETRM85's listing, through th
 - F2. The equates of page zero that both IIgs sources need are in `Apple2gsMonitor.asm`'s root, because the IIe's
   `FirmwareEquates.asm`, which this source includes, has them too. The rest is in `Apple2gsMonitor/Equates.asm`, which
   both include.
-- F3. The functions that the Monitor calls through `CallFirmware` stay without a source here: they are lower in the
-  bank. A comment that says what they do with a routine says so without a link.
+- F3. Most of the functions that the Monitor calls through `CallFirmware` are lower in the bank and have no source yet,
+  so a comment that says what one does with a routine says so without a link. Six are routines here:
+  `CharacterIo::Output`, `CursorLeft`, `CursorToLineEnd` and, in 80 columns, `Control::ScrollUp`, `Control::ClearToEndOfLine` and
+  `Control::ClearToEndOfWindow`.
 
 ## Found in the code
 

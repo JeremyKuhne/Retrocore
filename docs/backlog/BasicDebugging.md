@@ -36,7 +36,7 @@ document behind the panel's BASIC button, import and export, the BASIC thread wi
 and variables, the `basic` launch, and language support. Their ROMs are SDK sources
 ([`ColorBasic.asm`](../../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm), `ExtendedBasic.asm` and
 `DiskBasic.asm`), so the hooks are named from them. The CoCo 3's Super Extended BASIC has them too, from its ROM's
-sources, `Coco3.asm` and the CoCo 3's build of the others ([CocoRomSources.md](CocoRomSources.md), stage 4).
+sources, `Coco3.asm` and the CoCo 3's build of the others ([ROMs](../Coco.md#roms)).
 
 **Status:** steps 1-3 built 2026-11-12, awaiting review. Two things the plan did not foresee: a string's descriptor
 has a spare byte before its address, and a string array's elements are five bytes; and a GOSUB takes seven bytes of

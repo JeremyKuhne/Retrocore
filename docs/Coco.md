@@ -25,10 +25,10 @@ emulates, its ROMs, and how to debug on it.
 | Vectors | `$FFE0-$FFFF` | Color BASIC's last 32 bytes. |
 
 **CPU.** The 6809E runs at 0.894886 MHz, a sixteenth of the 14.31818 MHz crystal, or twice that in the SAM's
-fast rates. It passes the SingleStepTests at every cycle, with the undocumented opcodes, postbytes and transfers
-the [6809 references](backlog/M6809-CoCo.md) describe. The `cpu` option puts a Hitachi 6309E in its place, as many
-owners did: BASIC runs on it cycle for cycle as on the 6809, and programs can use its added registers, instructions
-and faster native mode ([the 6309](backlog/M6809-CoCo.md#the-hitachi-6309)).
+fast rates. It passes the pinned MC6809 functional, cycle-count and interrupt programs, and has the undocumented
+opcodes, postbytes and transfers the [6809 references](M6809.md#the-6809) describe. The `cpu` option puts a
+Hitachi 6309E in its place, as many owners did: BASIC runs on it cycle for cycle as on the 6809, and programs can use
+its added registers, instructions and faster native mode ([the 6309](M6809.md#the-hitachi-6309)).
 
 Desktop and debugger pacing use accumulated eight-crystal-period machine ticks, not CPU cycles. Slow cycles
 take two ticks, fast cycles one, and address-dependent execution counts each access at its own rate. RESET
@@ -118,8 +118,9 @@ and the GIME's 256 and 320, show artifact colors on composite, each pair of dots
 neighbors between the mode's dark and lit palette entries by MAME's MC6847 artifacter. MAME artifacts only the
 compatible mode, and on RGB too; the GIME's modes, the burst phase swap, the monochrome cutoff and composite alone
 are Retrocore's. `artifacts` sets their order; `$FF98`'s burst phase bit, which the ROM sets as the alternate color
-set when F1 is held at reset, swaps it, and the monochrome bit turns them off. When the SAM's and the VDG's modes
-disagree, the SAM sets the row's bytes and the VDG how they are drawn, as the GIME does.
+set when F1 is held at reset, swaps it, and the monochrome bit turns them off. Four colors at 256 and 320 dots show
+their dots. When the SAM's and the VDG's modes disagree, the SAM sets the row's bytes and the VDG how they are drawn,
+as the GIME does.
 
 The GIME's 512 and 640-dot graphics in two and four colors, whose dots are a quarter of a color cycle (14.318 MHz,
 four times the burst), show artifact colors on composite too, as the Apple II's double hi-res does: each dot shows
@@ -366,7 +367,8 @@ Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, the CoC
 They share the RAM, hardware, token and error names in
 `ColorBasicEquates.asm`, `ExtendedBasicEquates.asm`, `DiskBasicEquates.asm` and `Coco3Equates.asm`, and each names
 the routines it calls in the others through `ColorBasicEntries.asm`, `ExtendedBasicEntries.asm` and
-`Coco3Entries.asm`.
+`Coco3Entries.asm`. The BASICs' labels follow Spectral Associates' *Unravelled* books (Color, Extended, Disk and Super
+Extended BASIC), which [computerarcheology.com](https://www.computerarcheology.com/CoCo) has as PDFs.
 
 The CoCo 3's ROM is Extended Color BASIC 1.1 and Color BASIC 1.2 with the CoCo 3's patches, which the two sources
 apply when `COCO3` is set, with `Coco3.asm` on top: the start-up and Super Extended Color BASIC at `$C000-$FDFF`. The
@@ -423,8 +425,8 @@ The options are:
 - `model`: `coco1`, `coco2` (the default) or `coco3`;
 - `ramKilobytes`: 4, 16, 32 or 64 on a CoCo 1 or 2 (16 on a CoCo 1 and 64 on a CoCo 2 by default), 128 (the
   default) or 512 on a CoCo 3;
-- `colorBasic` (`1.0` to `1.3`, `1.2` by default) and `extendedBasic` (`1.0`, `1.1` or `none`) on a CoCo 1 or 2;
-  without dumps, both are built from the sources;
+- `colorBasic` (`1.0` to `1.3`, `1.2` by default) and `extendedBasic` (`1.0`, `1.1`, the default, or `none`) on a CoCo
+  1 or 2; without dumps, both are built from the sources;
 - `sdkRoms`: the folder of the ROM sources, such as the repository's, so breakpoints set there bind;
 - `lowercase`: the MC6847T1 VDG on a CoCo 1 or 2;
 - `artifacts`: `blue-red` (the default), `red-blue` or `none`; on a CoCo 3, on the composite monitor, with

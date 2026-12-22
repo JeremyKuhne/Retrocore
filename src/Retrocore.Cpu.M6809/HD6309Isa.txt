@@ -8,7 +8,7 @@
 # The added mnemonics and operands are The 6309 Book's (Burke & Burke), such as TFM X+,Y+ and OIM #$80,<FLAGS. The bit
 # instructions are as its first LDBT and STBT examples have them, LDBT A,7,FLAGS,2: a register, its bit, a direct-page
 # address and its bit. Elsewhere the Book writes A.7,FLAGS.2, which this syntax does not take.
-# docs/backlog/M6809-CoCo.md records where the HD63B09EP Technical Reference Guide (Simpson and DeKok) differs from the
+# docs/M6809.md records where the HD63B09EP Technical Reference Guide (Simpson and DeKok) differs from the
 # Book, as for STBT's bit numbers, and which was chosen.
 #
 # An opcode the HD6309 does not define traps through $FFF0, so none is listed; nor are the few the Guide lacks that the

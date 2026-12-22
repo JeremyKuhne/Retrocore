@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -112,7 +112,7 @@ TRS-80s run ROMs assembled from the SDK's sources, so there is nothing else to s
 Color Computer 1, 2 and 3 run Color, Extended and Disk BASIC and the CoCo 3's ROM from
 their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC Micro its MOS, BASIC, DFS and
 character ROM, the Atari 400 and 800 their OS, floating point package, Atari BASIC and the
-810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 builds
+810's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K and 512K need MAME's `mac128k` and `mac512k` dumps
 ([the Macintosh guide](../docs/Macintosh.md)). The ColecoVision, NTSC or PAL, runs OS7
@@ -154,7 +154,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -166,7 +166,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a source file, which is assembled and loaded, then stops at its start;
    - a binary program, loaded at the machine's usual address (on the PET and the
      VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
-   - a BASIC file, for the machine's own BASIC (on the Apple III and the Kaypro II, with the disk that BASIC boots
+   - a BASIC file, for the machine's own BASIC (on the Apple III and the Kaypros, with the disk that BASIC boots
      from; on the Adam, with SmartBASIC's Data Pack);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
@@ -194,7 +194,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      recent ones, and **Save as Machine...** keeps one.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Kaypro II's and the Lisa's sound, the Macintosh's external drive and sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Kaypros' and the Lisa's sound, the Macintosh's external drive and sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its
@@ -1713,19 +1713,20 @@ again about every 64 ms; other keys type their character, and buttons send HOLD,
 F2. Pasted text is typed. See the [Model III, 4 and II guide](../docs/Trs80Model3And2.md)
 for what is emulated.
 
-## Debugging on the Kaypro II
+## Debugging on the Kaypro II and 4
 
-`"machine": "kaypro2"` debugs a Kaypro II, a 2.5 MHz Z80 with 64 KB running CP/M 2.2,
+`"machine": "kaypro2"` debugs a Kaypro II, or with `"model": "4"` a Kaypro 4, a 2.5 MHz Z80 with 64 KB running CP/M 2.2,
 with the same source debugging, cycle counts, `Keeps:` checks and I/O port watchpoints as
 the other Z80 machines. Without dumps it runs the SDK's builds of its monitor ROM and
 character generator (`Kaypro2.asm` and `Kaypro2CharacterGenerator.asm`; `sdkRoms` names
 another copy's directory); `roms` chooses between that build and MAME's dumps,
-`81-149c.u47` (or `81-149c.rom`) and `81-146.u43` (or `81-146a.bin`), from `romDirectory`,
-`RETROCORE_KAYPRO_ROMS` or the cache's `kaypro` folder, in the folder or its `kayproii`
-folder; by default the dumps when they are there. `rom` names another monitor dump there. The options are:
+`81-149c.u47` (or `81-149c.rom`; `81-232.u47` or `81-232.rom` for the Kaypro 4) and
+`81-146.u43` (or `81-146a.bin`), from `romDirectory`, `RETROCORE_KAYPRO_ROMS` or the
+cache's `kaypro` folder, in the folder or its `kayproii` or `kayproiv` folder; by default the dumps when they are there. `rom` names another monitor dump there. The options are:
 
-- `disks`: images for drive A, then drive B: raw `.img` (or `.dsk`), IMD or DMK images
-  of single-sided double-density 5.25-inch disks; changes save as `.img` or DMK;
+- `model`: `2` (the default) or `4`;
+- `disks`: images for drive A, then drive B: raw `.img` (or `.dsk`), IMD or DMK images of
+  double-density 5.25-inch disks, single-sided, or on the Kaypro 4 double-sided too; changes save as `.img`, IMD or DMK;
 - `fastDisk`: run as fast as possible while a drive is busy (on by default);
 - `bootSeconds`: emulated seconds the ROM runs before a program loads (0 by default);
 - `sound`: `speaker` (the default; the keyboard's bell and key clicks) or `off`;
@@ -1909,7 +1910,7 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
 `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas` and `.smartbasic.bas` files are AppleSoft,
 Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the
-Kaypro II's CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC and SmartBASIC (the Coleco Adam's,
+Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC and SmartBASIC (the Coleco Adam's,
 which a launch loads from the Data Pack in `dataPack1`). Business BASIC, MBASIC and SmartBASIC take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
 full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
@@ -2040,7 +2041,7 @@ CR and Backspace as BS, at the port's line rate. The Command Palette opens the o
 a card's or pak's port before the machine's own. When the debug session ends, the terminal says so and keeps what
 it showed; opening the port's terminal again, as after a restart, opens a new one.
 
-A serial port the machine receives on (such as the Kaypro II's, and the Color Computer's serial I/O port on a line's
+A serial port the machine receives on (such as the Kaypros', and the Color Computer's serial I/O port on a line's
 cable and its RS-232 Pak) also
 has **Send File...** while the machine runs: the file goes into the port at its line's rate, as the far end of the line
 would send it, as text with its line endings as CR or as its bytes, as you pick (a text file's extension offers text

@@ -217,7 +217,7 @@ from there checks them first, so a breakpoint on that instruction stops at once.
 
 ## Breakpoints in a memory bank
 
-On machines with banked memory (such as the Apple II family, the Apple III, and the Kaypro II) a function or
+On machines with banked memory (such as the Apple II family, the Apple III, and the Kaypros) a function or
 instruction breakpoint can name a memory bank ([Memory.md](Memory.md)), such as `bank1:$D000`, `aux:MOVE_DOWN`
 (on the IIe), `system:$A000` (on the Apple III), or `rom:$FA62`. It stops only while the CPU runs that bank's code at
 the address, so `bank1:$D000` does not stop while ROM or bank 2 is mapped there. Source breakpoints already apply only

@@ -9,7 +9,7 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Kaypro;
 
 /// <summary>
-///  The Kaypro II's memory and I/O: 64K of RAM, with the monitor ROM and video RAM banked over its first 16K, and
+///  The Kaypro II's or Kaypro 4's memory and I/O: 64K of RAM, with the monitor ROM and video RAM banked over its first 16K, and
 ///  its ports.
 /// </summary>
 /// <remarks>
@@ -22,7 +22,8 @@ namespace Retrocore.Machines.Kaypro;
 ///  <para>
 ///   Bit 7 set banks in the ROM at <c>$0000</c> and video RAM at <c>$3000</c>; bit 6 set turns the drive motors off;
 ///   bit 5 set selects single density; bit 4 is the printer's strobe; bit 3, an input, is set while the printer is
-///   ready; and bits 1 and 0 select drive B and drive A.
+///   ready; bit 2 set selects side 1 of the Kaypro 4's double-sided drives, and is an unused input on the Kaypro II;
+///   and bits 1 and 0 select drive B and drive A.
 ///  </para>
 ///  <para>
 ///   The FD1793's interrupt and data requests reach the Z80's NMI only while the Z80 is halted.
@@ -45,9 +46,11 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private const byte SingleDensityBit = 0x20;
     private const byte StrobeBit = 0x10;
     private const byte PrinterReadyBit = 0x08;
+    private const byte SideBit = 0x04;
     private const byte ResetSystem = RomBit;
 
     private readonly byte[] _rom;
+    private readonly bool _doubleSided;
     private readonly byte[] _ram = new byte[0x10000];
     private bool _romBanked = true;
     private int _keyboardRate;
@@ -59,6 +62,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     internal KayproBus(KayproRoms roms)
     {
         _rom = roms.Monitor.ToArray();
+        _doubleSided = roms.Model == KayproModel.Kaypro4;
         Video = new(roms.CharacterGenerator);
         Disks = new(KayproTiming.ClockHertz, wd179x: true);
         Sio = new(Transmitted);
@@ -313,6 +317,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         _romBanked = (value & RomBit) != 0;
         int drive = (value & 0x01) != 0 ? 0 : (value & 0x02) != 0 ? 1 : -1;
-        Disks.Control(drive, side: 0, motor: (value & MotorsOffBit) == 0, doubleDensity: (value & SingleDensityBit) == 0);
+        int side = _doubleSided && (value & SideBit) != 0 ? 1 : 0;
+        Disks.Control(drive, side, motor: (value & MotorsOffBit) == 0, doubleDensity: (value & SingleDensityBit) == 0);
     }
 }

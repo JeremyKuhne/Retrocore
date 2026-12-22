@@ -484,6 +484,8 @@ internal static class MachineCatalog
             ]),
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
             Options(("machine", "kaypro2")), [s_kayproSound]),
+        new("kaypro4", "Kaypro 4", "The Kaypro II of 1983 with double-sided drives: 390 KB a disk, running CP/M 2.2",
+            Options(("machine", "kaypro2"), ("model", "4")), [s_kayproSound]),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
             Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("mac128k", "Macintosh 128K", "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
@@ -550,6 +552,7 @@ internal static class MachineCatalog
         ["atari400"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
         ["altair"] = new(["dsk"], [], [], []),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
+        ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["lisa"] = new(["image", "dc42"], [], [], []),
         ["mac128k"] = new(["dc42", "image"], [], [], []),
         ["mac512k"] = new(["dc42", "image"], [], [], []),
@@ -568,6 +571,7 @@ internal static class MachineCatalog
         ["bbc"] = new() { [""] = "bbcb" },
         ["atari800"] = new() { [""] = "atari800" },
         ["osi400"] = new() { [""] = "6502" },
+        ["kaypro2"] = new() { ["2"] = "", ["kaypro2"] = "", ["kaypro4"] = "4" },
         ["trs80-model3"] = new()
         {
             [""] = "3",

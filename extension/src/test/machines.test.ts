@@ -58,7 +58,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Apple Lisa 2",
+        "Atari 800", "Atari 400", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Kaypro 4", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "TI-99/4A"
     ]);
@@ -275,6 +275,8 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "pet", model: "pet2001" })?.id, "pet2001");
     assert.equal(catalogMachine({ machine: "pet", model: "pet4032-business" })?.id, "pet4032-business");
     assert.equal(catalogMachine({ machine: "kaypro2" })?.id, "kaypro2");
+    assert.equal(catalogMachine({ machine: "kaypro2", model: "2" })?.id, "kaypro2", "a Kaypro II, named");
+    assert.equal(catalogMachine({ machine: "kaypro2", model: "4" })?.id, "kaypro4");
     assert.equal(catalogMachine({ machine: "lisa" })?.id, "lisa");
     assert.equal(catalogMachine({ machine: "mac512k" })?.id, "mac512k");
     assert.equal(catalogMachine({ machine: "adam" })?.id, "adam");

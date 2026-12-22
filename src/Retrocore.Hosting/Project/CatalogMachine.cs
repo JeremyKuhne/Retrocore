@@ -119,6 +119,7 @@ internal sealed record CatalogMachine(
         Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502", ram: 1, screen: (80, 24)),
         Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800", ram: 1, screen: (80, 24)),
         Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
+        Of("kaypro4", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, model: "4", ram: 64, screen: (80, 24)),
         Of("lisa", "lisa", "lisa", ProjectCpu.M68000, 0x2_0000, ram: 1024, screen: (90, 30)),
         Of("mac128k", "mac128k", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 128, screen: (64, 28)),
         Of("mac512k", "mac512k", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 512, screen: (64, 28)),

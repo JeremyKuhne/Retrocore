@@ -14,7 +14,7 @@ using Retrocore.Media.Trs80;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Kaypro II from the SDK's ROM sources: they assemble byte-identically to the chips, the ROM asks for a disk,
+///  The Kaypro II and 4 from the SDK's ROM sources: they assemble byte-identically to the chips, the ROM asks for a disk,
 ///  and CP/M and MBASIC run from their disks.
 /// </summary>
 /// <remarks>

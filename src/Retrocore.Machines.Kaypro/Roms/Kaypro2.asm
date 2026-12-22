@@ -169,7 +169,7 @@ TRACK: .res 1                       ;; its head's cylinder
 .endif
 DENSITY: .res 1                     ;; its density: SINGLE_DENSITY, or 0 for double
 .if MODEL = 4
-DOUBLE_SIDED: .res 1                ;; nonzero for a double-sided disk; a single-density one leaves it as it was
+DOUBLE_SIDED: .res 1                ;; nonzero for a double-sided disk; a single-density one keeps the last one's, and SEEK obeys it
 DRIVE_STATE_SIZE = * - DRIVE_STATE
 STATE_A: .res DRIVE_STATE_SIZE      ;; drive A's state while B is selected; its first byte $FF before its first select
 STATE_B: .res DRIVE_STATE_SIZE      ;; and drive B's
@@ -666,8 +666,9 @@ SEKTRKCMP:
 ;; reading an ID field: double density if one reads, single otherwise. The Kaypro 4 finds a double-density disk's sides
 ;; too.
 ;;
-;; The Kaypro 4's has a bug: after a drive's first select fails, as with no disk in it, the next select of the other
+;; The Kaypro 4's has a bug: after a drive's first select fails, as with an unformatted disk, the next select of the other
 ;; drive gives that drive's saved state to the failed one, and leaves the failed one's, single density, in DRIVE_STATE.
+;; With no disk at all READ_ADDRESS ends not ready, which it doesn't tell from an ID field, so that select works.
 ;; In: C = the drive
 ;; Out: HL = its disk parameter header, or 0 for no such drive
 SELECT_DRIVE:
@@ -976,7 +977,7 @@ SEEK_CYLINDER:
     JR FDC_WAIT
 
 ;; Sets the sector to read or write.
-;; In: C = the sector: 0 to 9 in double density, on either side
+;; In: C = the sector: 0 to 9 in double density, on either side, or 1 to 18 in single
 SET_SECTOR:
 .if MODEL = 4
     IN A,[SYSTEM_PORT]

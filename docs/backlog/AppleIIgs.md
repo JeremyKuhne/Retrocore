@@ -318,9 +318,14 @@ What is missing:
   ([Breakpoints.md](../Breakpoints.md#toolbox-and-gsos-call-breakpoints)). The copy of [8] ends before its appendix A,
   so the calls as ProDOS 16 took them show without their parameters.
 
+- **Projects** target it as `apple2gs` and `apple2gs-rom03`, in the `bare` environment: the `w65c816` CPU, the memory map
+  of bank `$00`, and a `<machine.inc>` of its registers, Super Hi-Res's memory and the Monitor's routines, with [2
+  App. C and E]'s names, called with each ROM by `ProjectLaunchTests`
+  ([AppleIIgs.md](../AppleIIgs.md#projects)).
+
 Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
-Of phase 8, project targets (a W65C816 project CPU and a `machine.inc`), **Add Card** and the card options, names for
-the firmware's memory in banks `$E0` and `$E1`, and line-by-line debugging of its Applesoft are to come.
+Of phase 8, **Add Card** and the card options, names for the firmware's memory in banks `$E0` and `$E1`, and
+line-by-line debugging of its Applesoft are to come.
 
 What the documents and MAME said to phase 0's questions about memory:
 

@@ -63,7 +63,9 @@ internal sealed class MemoryGuard
 
         foreach ((int address, ReadOnlyMemory<byte> bytes) in segments)
         {
-            for (int index = 0; index < bytes.Length; index++) { _program[(address + index) & 0xFFFF] = true; }
+            // Code above $FFFF, which a 65C816's target can have, is not in the map.
+            int end = Math.Min(address + bytes.Length, 0x1_0000);
+            for (int index = address; index < end; index++) { _program[index] = true; }
         }
 
         _reported = new bool[_areas.Count];
@@ -93,7 +95,11 @@ internal sealed class MemoryGuard
                 ?? Check(instruction, stack, address + 1, value & 0xFF);
         }
 
-        if (address > 0xFFFF || _area[address] == 0 || !_program[instruction & 0xFFFF]) { return null; }
+        if (address > 0xFFFF || _area[address] == 0 || instruction > 0xFFFF || !_program[instruction])
+        {
+            return null;
+        }
+
 
         // The window wraps as the stack pointer does: the 6502's within page 1, out of the zero page, and another CPU's
         // around 64K, as a Z80's first push from SP $0000 writes $FFFF.

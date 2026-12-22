@@ -115,8 +115,8 @@ execution under Native AOT, and [`tests/Retrocore.Perf`](../tests/Retrocore.Perf
 The [native tooling](NativeAssembly.md#w65c816-tooling) is available in the runtime
 CPU catalog, CLI and language server. [`W65C816AssemblerTests`](../tests/Retrocore.Tests/W65C816AssemblerTests.cs)
 checks encoding and layout. Internal callers can use [banked load ranges](NativeAssembly.md#layout-and-sections);
-the public assembler and raw-file output still require linear loads. W65C816 is not a project target's or a
-build-time ROM generator's CPU; a launch of the [Apple IIgs](AppleIIgs.md) runs it.
+the public assembler and raw-file output still require linear loads. W65C816 is not a
+build-time ROM generator's CPU; a launch or a project for the [Apple IIgs](AppleIIgs.md) runs it.
 
 The operand forms declare their bank sources according to the
 [W65C816S data sheet](https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf)

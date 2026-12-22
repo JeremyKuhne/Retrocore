@@ -1602,13 +1602,14 @@ internal sealed partial class DebugSession
         if (guard != "off"
             && built?.Map is { } guardedMap
             && ReferenceEquals(ProgramProcessor(built), Target.Processor)
-            && Target.Processor.InstructionSet.AddressMask <= 0xFFFF)
+            && (Target.Processor.InstructionSet.AddressMask <= 0xFFFF || Target is Apple2gsDebugTarget))
         {
-            // A TMS 9900 has no stack, so none of its writes are a stack's.
+            // A TMS 9900 has no stack, so none of its writes are a stack's. A 65C816's is anywhere in bank $00.
             MemoryGuard made = new(
                 guardedMap,
                 built.Segments,
-                stackPage: built.Target.Cpu.Runs(ProjectCpu.Mos6502),
+                stackPage: built.Target.Cpu.Runs(ProjectCpu.Mos6502)
+                    && Target.Processor.InstructionSet.AddressMask <= 0xFFFF,
                 hasStack: !built.Target.Cpu.Runs(ProjectCpu.Tms9900));
 
             if (made.Watches) { _memoryGuard = made; }

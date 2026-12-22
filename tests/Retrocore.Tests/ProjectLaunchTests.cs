@@ -5,6 +5,7 @@
 using Retrocore.Debug.Project;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
+using Retrocore.Machines.Apple2gs;
 using Retrocore.Media;
 using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
@@ -1615,6 +1616,196 @@ public sealed class ProjectLaunchTests
         {
             Directory.Delete(roms, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  An Apple IIgs target launches at <c>$2000</c> in emulation mode, its source steps on into native mode, and the
+    ///  memory guard stops at its write into the Monitor's vectors, but not at one into the screen or its stack.
+    /// </summary>
+    [TestMethod]
+    public void AppleIIgsTargetsLaunchWithTheirMemoryGuarded()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "gs", "cpu": "w65c816", "sources": ["main.s"], "entry": "Start",
+              "targets": { "t": { "machine": "apple2gs", "environment": "bare" } } }
+            """);
+
+        Write("main.s", """
+            .include <cpu.inc>
+            .include <machine.inc>
+            Start:
+                clc
+                xce
+                rep  #$30
+                .a16
+                .i16
+                ldx  #$3FFF
+                txs
+                pha
+                lda  #$1234
+                sta  TextPage1
+                sta  SuperHiResPalettes
+                sta  UserIrqVector
+            Loop:
+                bra  Loop
+            """);
+
+        string roms = Apple2gsDebugTargetTests.RomFolder();
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = Launch("t");
+            launch["romDirectory"] = roms;
+            launch["bootSeconds"] = 0.01;
+            launch["memoryGuard"] = "stop";
+            JsonObject launched = client.Request("launch", launch);
+            ((int?)launched["project"]?["entry"]).Should().Be(0x2000);
+            ((string?)launched["project"]?["model"]).Should().Be("rom01");
+            Evaluate("PC").Should().StartWith("$2000");
+            Evaluate("E").Should().StartWith("$1");
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new JsonObject { ["threadId"] = 1 });
+            client.Event("stopped").String("description")
+                .Should().StartWith("The program wrote $34 to $03FE, in the vectors: DOS's and ProDOS's from $03D0,");
+
+            Evaluate("E").Should().StartWith("$0");
+            Evaluate("S").Should().StartWith("$3FFD");
+            Evaluate("[$0400].w").Should().StartWith("$1234");
+
+            string Evaluate(string expression) =>
+                client.Request("evaluate", new JsonObject { ["expression"] = expression }).String("result") ?? "";
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  With Apple's ROMs, the routines and registers the Apple IIgs's <c>&lt;machine.inc&gt;</c> names do what it
+    ///  says, called from a project's program, and leave the zero page the memory map gives a program alone.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="version">Its ROM.</param>
+    [TestMethod]
+    [DataRow("apple2gs", Apple2gsRomVersion.Rom01)]
+    [DataRow("apple2gs-rom03", Apple2gsRomVersion.Rom03)]
+    public void AppleIIgsHeaderNamesTheRomsRoutines(string machine, Apple2gsRomVersion version)
+    {
+        _ = Apple2gsRoms.LoadOrSkip(version);
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "gs", "cpu": "w65c816", "sources": ["main.s"], "entry": "Start",
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare" } } }
+            """);
+
+        string main = Write("main.s", """
+            .include <cpu.inc>
+            .include <machine.inc>
+            .a8
+            .i8
+            Start:
+                ldx  #3
+            Fill:
+                lda  #$A5
+                sta  $06, x
+                sta  $FA, x
+                dex
+                bpl  Fill
+                jsr  SetKeyboard
+                jsr  SetScreen
+                jsr  InitDisplay
+                jsr  Home
+                lda  #'G' | $80
+                jsr  CharacterOut
+                jsr  SetInverse
+                lda  #'S' | $80
+                jsr  ScreenOut
+                jsr  SetNormal
+                lda  #$3C
+                jsr  PrintHexByte
+                lda  #$0B
+                jsr  PrintHexDigit
+                jsr  PrintReturn
+                lda  #5
+                jsr  VerticalTabTo
+                jsr  CursorUp
+                lda  #'!' | $80
+                jsr  CharacterOut
+                jsr  ClearToEndOfLine
+                lda  #1
+                jsr  Delay
+                sta  Delayed
+                sec
+                jsr  IdentifyMachine
+                lda  #0
+                rol
+                sta  IsOlder
+                clc
+                xce
+                rep  #$30
+                .a16
+                .i16
+                pea  0
+                ldx  #$0401
+                jsl  ToolDispatcher
+                sta  ToolError
+                pla
+                sta  ToolVersion
+                sec
+                xce
+                .a8
+                .i8
+            Done:
+                jmp  Done
+            Delayed:
+                .byte $FF
+            IsOlder:
+                .byte $FF
+            ToolError:
+                .word $FFFF
+            ToolVersion:
+                .word 0
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launch = Launch("t");
+        launch["romDirectory"] = Apple2gsRoms.Directory;
+        client.Request("launch", launch);
+        client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = main },
+            ["breakpoints"] = new JsonArray(new JsonObject
+            {
+                ["line"] = File.ReadAllLines(main).Index().Single(line => line.Item == "    jmp  Done").Index + 1
+            })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("breakpoint");
+
+        // The first line reads GS3CB, its S in inverse, and the fifth has the exclamation mark.
+        Bytes("$0400", 6).Should().Equal(0xC7, 0x13, 0xB3, 0xC3, 0xC2, 0xA0);
+        Bytes("$0600", 2).Should().Contain((byte)0xA1);
+        Bytes("Delayed", 2).Should().Equal(0, 0);
+        Bytes("ToolError", 2).Should().Equal(0, 0);
+        Bytes("ToolVersion", 2).Should().NotEqual([0, 0]);
+        Bytes("$06", 4).Should().OnlyContain(value => value == 0xA5);
+        Bytes("$FA", 4).Should().OnlyContain(value => value == 0xA5);
+
+        byte[] Bytes(string start, int count) =>
+        [
+            .. Enumerable.Range(0, count).Select(offset =>
+            {
+                JsonObject arguments = new() { ["expression"] = $"[{start} + {offset}]" };
+                string value = client.Request("evaluate", arguments).String("result") ?? "";
+                return Convert.ToByte(value.Split(' ')[0].TrimStart('$'), fromBase: 16);
+            })
+        ];
     }
 
     /// <summary>

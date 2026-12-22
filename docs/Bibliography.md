@@ -211,7 +211,9 @@ where the check found that the document gives that name for that thing:
 - **IIGSFR87:** read from the Internet Archive's OCR text of the May 1987 first printing. SmartPort's error names
   (BADCMD $01 ... OFFLINE $2F, BUSERR $06) are checked against Table 7-6, and the IIgs's SHADOW ($C035), CYAREG
   ($C036), STATEREG ($C068) and HORIZCNT ($C02F) against Appendix E and its symbol table. The 3.5 controller's sources
-  cite it ([`docs/conversions/Disk35.md`](conversions/Disk35.md), Q3).
+  cite it ([`docs/conversions/Disk35.md`](conversions/Disk35.md), Q3). The SDK's `machines/apple2gs/machine.inc` has
+  its registers' names from Appendix E and its Monitor routines' from Appendix C, by address; the routines are called
+  with both ROMs in a test.
 
 ## How the mouse documents were checked
 

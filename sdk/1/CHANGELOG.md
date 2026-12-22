@@ -51,6 +51,10 @@ recorded on 2026-12-18 with:
   option, `ti99-4a-32k`, whose programs load at `$A000`. `RC_RAM_KB` is 1 for the 256-byte scratchpad and 32 with the
   expansion. Its `cpu.inc` names the TMS 9900's vectors, and its `machine.inc` the scratchpad, the chips' ports and the
   console's keyboard scan.
+- **The Apple IIgs:** the `w65c816` CPU (`RC_CPU_W65C816`), whose code can be 6502 or 65C02 code too, and `bare` targets
+  for `apple2gs` (ROM 01) and `apple2gs-rom03`, with a map of bank `$00`, `apple2gs`, whose programs load at `$2000`.
+  `cpu.inc` names the 65C816's native vectors for it, and its `machine.inc` the locations it shares with the IIe, its
+  registers, Super Hi-Res's memory, the Toolbox's dispatcher and the Monitor's documented routines.
 
 ### Fixes
 

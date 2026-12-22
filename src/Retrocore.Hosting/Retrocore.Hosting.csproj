@@ -30,6 +30,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Coleco\Retrocore.Machines.Coleco.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Kaypro\Retrocore.Machines.Kaypro.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Lisa\Retrocore.Machines.Lisa.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Macintosh\Retrocore.Machines.Macintosh.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Alto\Retrocore.Machines.Alto.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Ti99\Retrocore.Machines.Ti99.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.Tms9900\Retrocore.Cpu.Tms9900.csproj" />

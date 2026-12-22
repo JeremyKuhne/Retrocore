@@ -50,6 +50,7 @@ internal sealed partial class DebugSession
         "osi400/clearScreen",
         "trs80m2/key",
         "lisa/mouse",
+        "mac/mouse",
         "alto/mouse",
         "atari/pen"
     ];
@@ -1325,6 +1326,7 @@ internal sealed partial class DebugSession
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
             DebugMachines.Atari => LaunchAtari(args, loads),
             DebugMachines.Lisa => LisaDebugTarget.Launch(args, writesMedia: false),
+            DebugMachines.Mac128K or DebugMachines.Mac512K => MacDebugTarget.Launch(args),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             DebugMachines.Alto => AltoDebugTarget.Launch(args),
@@ -1376,6 +1378,13 @@ internal sealed partial class DebugSession
             OpenJournal(args);
             lisa.CreateMissingProfileImage();
             if (args.Double("bootSeconds") is > 0 and var seconds) { lisa.Boot(seconds); }
+        }
+        else if (Target is MacDebugTarget mac)
+        {
+            // A program loads once the ROM has tested memory, which it would clear, and taken the overlay off it.
+            OpenJournal(args);
+            double seconds = args.Double("bootSeconds") ?? (loads ? MacDebugTarget.StartupSeconds : 0);
+            if (seconds > 0) { mac.Boot(seconds); }
         }
 
         _basicVersion = null;
@@ -1513,7 +1522,7 @@ internal sealed partial class DebugSession
         }
 
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
-        if (Target is not LisaDebugTarget) { OpenJournal(args); }
+        if (Target is not (LisaDebugTarget or MacDebugTarget)) { OpenJournal(args); }
 
         // A project target whose environment boots its image boots it now, over them, to its program's entry (BootImage).
         if (built is not null && booted)

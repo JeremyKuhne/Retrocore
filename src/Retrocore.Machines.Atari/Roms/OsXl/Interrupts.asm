@@ -43,7 +43,7 @@ SKSTAT_KEY_HELD = %00000100         ;; SKSTAT's bit that is 0 while a key is hel
 CONSOL_SPEAKER = %00001000          ;; CONSOL's speaker bit, written set to leave the speaker at rest
 SETVBV_DELAY = 5                    ;; the delay loop's count after WSYNC, to carry SETVBV past the NMI's point
 
-; The keys the auto-repeat leaves alone, as KBCODE gives them.
+; The keys the auto-repeat leaves alone, as KBCODE gives them; the 1200XL's revision 10 repeats CTRL+F4.
 
 KEY_CONTROL_F1 = $83                ;; CTRL+F1, which turns the keyboard off and on
 KEY_CONTROL_F2 = $84                ;; CTRL+F2, which turns the screen off until the next key
@@ -342,10 +342,12 @@ SYSTEM_VBLANK_ATTRACT:
 SYSTEM_VBLANK_DIM:
     sta DRKMSK
     stx COLRSH
+.if OS_1200XL_FIRST = 0
     lda COLOR1                      ; the text's brightness follows attract mode in a critical section too
     eor COLRSH
     and DRKMSK
     sta COLPF1
+.endif
     ldx #0                          ; timer 1
     jsr COUNT_DOWN_TIMER
     bne SYSTEM_VBLANK_CRITICAL
@@ -441,8 +443,10 @@ SYSTEM_VBLANK_REPEAT:
     beq SYSTEM_VBLANK_STICKS
     cmp #KEY_CONTROL_F2
     beq SYSTEM_VBLANK_STICKS
+.if OS_1200XL_FIRST = 0
     cmp #KEY_CONTROL_F4
     beq SYSTEM_VBLANK_STICKS
+.endif
     and #KEY_CODE_MASK
     cmp #KEY_HELP
     beq SYSTEM_VBLANK_STICKS

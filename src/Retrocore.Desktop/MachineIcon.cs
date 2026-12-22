@@ -56,6 +56,7 @@ internal static class MachineIcon
         ["mac128k"] = ("#2C2C2A", "#E6F1FB", false),
         ["mac512k"] = ("#2C2C2A", "#E6F1FB", false),
         ["macplus"] = ("#2C2C2A", "#E6F1FB", false),
+        ["macse"] = ("#2C2C2A", "#E6F1FB", false),
         ["alto"] = ("#2C2C2A", "#E6F1FB", false),
     };
 

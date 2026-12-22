@@ -1329,7 +1329,10 @@ internal sealed partial class DebugSession
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
             DebugMachines.Atari => LaunchAtari(args, loads),
             DebugMachines.Lisa => LisaDebugTarget.Launch(args, writesMedia: false),
-            DebugMachines.Mac128K or DebugMachines.Mac512K or DebugMachines.MacPlus => MacDebugTarget.Launch(args),
+            DebugMachines.Mac128K
+                or DebugMachines.Mac512K
+                or DebugMachines.MacPlus
+                or DebugMachines.MacSE => MacDebugTarget.Launch(args),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             DebugMachines.Alto => AltoDebugTarget.Launch(args),

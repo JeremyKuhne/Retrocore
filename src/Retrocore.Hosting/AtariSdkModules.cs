@@ -46,6 +46,11 @@ internal static class AtariSdkModules
     internal const int Os800XE = 3;
 
     /// <summary>
+    ///  The 1200XL's first OS, revision 10.
+    /// </summary>
+    internal const int Os1200XLFirst = 10;
+
+    /// <summary>
     ///  The 1200XL's OS, revision 11.
     /// </summary>
     internal const int Os1200XL = 11;
@@ -120,6 +125,7 @@ internal static class AtariSdkModules
         ["01FD400F0CB80EB786A219BC637FF7E99B0B227C1CEE1C5E3C7BF2AF7A994A11"] = Os600XL,
         ["A77050B2D81DB2D11EAA3DBAFD8EC2531B478ABCC3BCC4B0D846B634E885EDB1"] = Os800XL,
         ["942B8038A8B88F4914BD624CE107835058DDAA7C85CE9D431C667E5813FF4FFB"] = Os800XE,
+        ["A904CE4B3AA61A0DD32F6BC2350FC3FFB8A98F4FB3C94D37C9DFAA346C62844A"] = Os1200XLFirst,
         ["FD56422E23F3CB99B5F732A1963FB1518C90B982FAD3E68E2411D550440BEA0D"] = Os1200XL
     };
 
@@ -188,7 +194,8 @@ internal static class AtariSdkModules
     /// </summary>
     /// <param name="directory">The Atari's sources.</param>
     /// <param name="version">
-    ///  The build: <see cref="Os600XL"/>, <see cref="Os800XL"/>, <see cref="Os800XE"/> or <see cref="Os1200XL"/>.
+    ///  The build: <see cref="Os600XL"/>, <see cref="Os800XL"/>, <see cref="Os800XE"/>, <see cref="Os1200XLFirst"/> or
+    ///  <see cref="Os1200XL"/>.
     /// </param>
     /// <returns>The assembly, its one section the ROM's 16K.</returns>
     internal static AssemblyResult AssembleXlOs(string directory, int version) =>

@@ -335,6 +335,16 @@ const macPlusDrive: MachineChoice = {
     default: false
 };
 
+const macSEDrive: MachineChoice = {
+    option: "upperDrive",
+    label: "Second internal drive",
+    values: [
+        { label: "None", value: false },
+        { label: "800K", detail: "Above the first, where a hard disk could be fitted", value: true }
+    ],
+    default: false
+};
+
 const macPlusRam: MachineChoice = {
     option: "ramKilobytes",
     label: "Memory",
@@ -1513,9 +1523,9 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [lisaSound, lisaProFile]
     },
-    // The Macintosh 128K, 512K, 512K enhanced and Plus run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
+    // The Macintosh 128K, 512K, 512K enhanced, Plus and SE run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
     // the cache's mac-roms/extract); the SDK can't build them yet. A disk is a DiskCopy 4.2 or raw image, in the
-    // internal drive, of a 400K disk or, on the Plus and the 512K enhanced, an 800K one too.
+    // internal drive, of a 400K disk or, on the 512K enhanced and later, an 800K one too.
     {
         id: "mac128k",
         label: "Macintosh 128K",
@@ -1559,6 +1569,17 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [macPlusRam, macPlusDrive, macSound]
+    },
+    {
+        id: "macse",
+        label: "Macintosh SE",
+        detail: "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, ADB, 800K floppy drives and SCSI hard disks",
+        configuration: { machine: "macse" },
+        diskFormats: ["dc42", "image", "img", "dsk"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [macPlusRam, macSEDrive, macPlusDrive, macSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in
@@ -1764,8 +1785,9 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
     if (slots !== undefined) return slots.includes("diskController");
     if (choice.option === "diskController" && startsWithDisks(configuration)) return true;
-    // A Macintosh's second entry in disks plugs its external drive in.
-    if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length === 2;
+    // A Macintosh's second entry in disks plugs its external drive in, and the SE's third puts in its upper internal one.
+    if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 2;
+    if (choice.option === "upperDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 3;
     if (choice.option === "basicCartridge") return atariBasicDefault(configuration);
     if (choice.option === "rom" && isRomMachine(configuration)) return "level2";
     if (configuration.machine === "trs80-model1") {
@@ -1793,7 +1815,8 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * keeping what still fits: a Model I given more than 16 KB gets its Expansion Interface, and one given more whose
  * interface comes out gets 16 KB; with no size given, its memory is what the host gives without the interface. A
  * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and the memory
- * follows the new ROM's unless the launch gives its own. A Macintosh's external drive takes its disk with it.
+ * follows the new ROM's unless the launch gives its own. A Macintosh's external or upper drive takes its disk
+ * with it.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
@@ -1812,8 +1835,12 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         }
     } else {
         changed[choice.option] = value;
-        // A Macintosh's external drive takes its disk with it.
-        if (choice.option === "externalDrive" && value === false && Array.isArray(changed.disks)) changed.disks = changed.disks.slice(0, 1);
+        // A Macintosh's external or upper drive takes its disk with it; the upper one's stays third without the external's.
+        if (value === false && Array.isArray(changed.disks)) {
+            const disks: unknown[] = changed.disks;
+            if (choice.option === "externalDrive") changed.disks = disks.length > 2 ? [disks[0], null, disks[2]] : disks.slice(0, 1);
+            else if (choice.option === "upperDrive") changed.disks = disks.slice(0, 2);
+        }
     }
 
     if (changed.machine === "trs80-model1") {

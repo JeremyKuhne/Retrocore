@@ -508,7 +508,7 @@ public sealed class MediaUndoTests
         (Apple2SimpleDisk35Drive wrapped, _) = Drive("wrapped.po");
         DeviceAction(wrapped, container);
         twoImg[^1] = 0x77;
-        File.WriteAllBytes(container, twoImg);
+        Rebase(wrapped, container, twoImg);
         Differences(wrapped)?["count"]?.GetValue<int>().Should().Be(0, "the bytes after the blocks are not blocks");
         Write(wrapped, block: 5, 0x42);
         Differences(wrapped)?.String("summary").Should().Be("block 5");
@@ -525,7 +525,7 @@ public sealed class MediaUndoTests
         floppy.Insert(loaded.Disk, dsk, "DSK");
         bytes[((17 * 16) + 3) * 256] = 1;
         bytes[(18 * 16) * 256] = 1;
-        File.WriteAllBytes(dsk, bytes);
+        Rebase(floppy, dsk, bytes);
         JsonObject sectors = Differences(floppy) ?? throw new InvalidOperationException("No differences.");
         sectors.String("unit").Should().Be("sector");
         sectors["count"]?.GetValue<int>().Should().Be(2);
@@ -539,11 +539,11 @@ public sealed class MediaUndoTests
         FloppyDrive cocoDrive = coco.Bus.DiskController?.Drives[0] ?? throw new InvalidOperationException("No disk controller.");
         FloppyMedia.Insert(cocoDrive, jvc, FloppyFamily.Coco);
         body[(((5 * JvcFormat.SectorsPerTrack) + 2) * JvcFormat.SectorSize) + 9] = 1;
-        File.WriteAllBytes(jvc, [18, 1, .. body]);
+        Rebase(cocoDrive, jvc, [18, 1, .. body]);
         JsonObject jvcSectors = Differences(cocoDrive) ?? throw new InvalidOperationException("No differences.");
         jvcSectors["count"]?.GetValue<int>().Should().Be(1);
         jvcSectors.String("summary").Should().Be("track 5");
-        File.WriteAllBytes(jvc, [9, 2, .. body]);
+        Rebase(cocoDrive, jvc, [9, 2, .. body]);
         Differences(cocoDrive).Should().BeNull("the file's sectors are not where the disk's header puts them");
 
         // An Alto pack: a track is a cylinder, both heads' twelve sectors.
@@ -555,10 +555,36 @@ public sealed class MediaUndoTests
         diablo.Insert(diabloPack, pack, diabloCodec.Format);
         MediaActions.Register(diabloPack, pack, diabloCodec, image);
         image[(DiabloPack.Index(40, 1, 3) * DiabloPack.ImageSectorWords * 2) + 20] = 1;
-        File.WriteAllBytes(pack, image);
+        Rebase(diablo, pack, image);
         JsonObject packSectors = Differences(diablo) ?? throw new InvalidOperationException("No differences.");
         packSectors["count"]?.GetValue<int>().Should().Be(1);
         packSectors.String("summary").Should().Be("track 40");
+    }
+
+    /// <summary>
+    ///  A file changed outside Retrocore is not counted as the machine's changes: with the bytes the disk was read
+    ///  from gone, nothing tells the two apart, so no differences are given until they match again.
+    /// </summary>
+    [TestMethod]
+    public void AnOutsideEditIsNotTheMachinesChange()
+    {
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("outside.po");
+        Write(drive, block: 100, 0x42);
+        byte[] read = File.ReadAllBytes(image);
+        byte[] edited = [.. read];
+        edited[1171 * 512] ^= 0xFF;
+        File.WriteAllBytes(image, edited);
+        Differences(drive).Should().BeNull("the file is not the one the disk was read from");
+        File.WriteAllBytes(image, read);
+        Differences(drive)?.String("summary").Should().Be("block 100");
+    }
+
+    // Writes a drive's image and takes it as the file its disk was read from, so the disk differs from it.
+    private static void Rebase(IMediumSlot drive, string path, byte[] bytes)
+    {
+        IMedium disk = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        File.WriteAllBytes(path, bytes);
+        MediaActions.Register(disk, path, MediaActions.Source(disk)?.Codec, bytes);
     }
 
     // A 3.5 drive on a IIe with a block image in it, inserted as the debug host inserts one.

@@ -115,6 +115,7 @@ internal sealed record CatalogMachine(
         Of("bbca", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbca", ram: 16, screen: (40, 25), environments: ["dfs"], header: true),
         Of("atari800", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari800", ram: 48, screen: (40, 24)),
         Of("atari400", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari400", ram: 16, screen: (40, 24)),
+        Of("atari1200xl", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari1200xl", ram: 64, screen: (40, 24)),
         Of("atari600xl", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari600xl", ram: 16, screen: (40, 24)),
         Of("atari800xl", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari800xl", ram: 64, screen: (40, 24)),
         Of("atari65xe", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari65xe", ram: 64, screen: (40, 24)),

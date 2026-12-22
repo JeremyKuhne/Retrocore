@@ -20,7 +20,7 @@ namespace Retrocore.Machines.Atari;
 ///  </para>
 ///  <para>
 ///   The XL and XE have 64 KB of RAM (the 600XL 16 KB), under all but the registers, and the PIA's port B switches ROM over it: the OS at
-///   <c>$C000-$FFFF</c>, the built-in BASIC at <c>$A000-$BFFF</c>, which a cartridge there goes before, and the
+///   <c>$C000-$FFFF</c>, the built-in BASIC, which the 1200XL lacks, at <c>$A000-$BFFF</c>, where a cartridge goes before it, and the
 ///   self-test at <c>$5000-$57FF</c>, which needs the OS's ROM on. The 130XE's port B also puts a bank of its second
 ///   64 KB at <c>$4000-$7FFF</c>, for the CPU, ANTIC or both; the self-test covers it, as in MAME's <c>a130xe</c>. A
 ///   write to ROM goes nowhere (Mapping the Atari, appendices 12 and 16; XL Addendum to the OS Manual, section 4).

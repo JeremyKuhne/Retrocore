@@ -73,4 +73,12 @@ public interface IMediaVolume
     /// <exception cref="InvalidDataException">The file is damaged, or is a directory.</exception>
     /// <exception cref="NotSupportedException">The file is stored in a way Retrocore does not read.</exception>
     HostFile Export(string path);
+
+    /// <summary>
+    ///  Gets a path as the volume lists it, from another way that its system takes it, such as <c>NAME.EXT</c> for LDOS's
+    ///  <c>NAME/EXT</c>.
+    /// </summary>
+    /// <param name="path">The path, which the volume may not have.</param>
+    /// <returns>The path as a file there would have it, or as it was given.</returns>
+    string Listed(string path) => path;
 }

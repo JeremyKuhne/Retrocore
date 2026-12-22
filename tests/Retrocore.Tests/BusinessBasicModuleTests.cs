@@ -141,6 +141,7 @@ public sealed class BusinessBasicModuleTests
         string interpreter = Path.Join(Path.GetDirectoryName(SourcePath("ReadCrt")), "..", "BusinessBasic.asm");
         IReadOnlyDictionary<string, long> basic = Apple3SdkModules.AssembleBusinessBasic(interpreter).Symbols;
         IReadOnlyDictionary<string, long> first = Apple3SdkModules.AssembleBusinessBasic11(interpreter).Symbols;
+        IReadOnlyDictionary<string, long> second = Apple3SdkModules.AssembleBusinessBasic12(interpreter).Symbols;
         IReadOnlyDictionary<string, long> last = Apple3SdkModules.AssembleBusinessBasic13(interpreter).Symbols;
         IReadOnlyDictionary<string, long> module = Apple3SdkModules.Assemble(SourcePath("Request"), Origin, 0x1000).Symbols;
         string[] names =
@@ -167,6 +168,7 @@ public sealed class BusinessBasicModuleTests
         {
             module[name].Should().Be(basic[name], name);
             module[name].Should().Be(first[name], $"{name} in 1.1");
+            module[name].Should().Be(second[name], $"{name} in 1.2");
             module[name].Should().Be(last[name], $"{name} in 1.3");
         }
     }

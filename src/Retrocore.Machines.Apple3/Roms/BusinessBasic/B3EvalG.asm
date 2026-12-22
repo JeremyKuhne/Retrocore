@@ -574,7 +574,7 @@
 ;; Uses: A, Y
 ;; Also: DECTPT (BB13)
 .proc BackUpTextPointer
-    .if VERSION >= 123
+    .if VERSION >= 120
     txa
     pha
     .endif
@@ -591,7 +591,7 @@
     ;; Also: DECTP1 (BB13)
     SamePage:
     dec TextPointer
-    .if VERSION >= 123
+    .if VERSION >= 120
     pla
     tax
     .endif

@@ -22,6 +22,12 @@ namespace Retrocore.Media.Volumes;
 public interface IEditableVolume : IMediaVolume
 {
     /// <summary>
+    ///  Gets whether a file here has an Apple II type and address, which an exact copy's name gives, as in
+    ///  <c>MAZE#062000</c>.
+    /// </summary>
+    bool HasAppleTypes { get; }
+
+    /// <summary>
     ///  Adds a file, or replaces one.
     /// </summary>
     /// <param name="path">The file's path. A file with the same name in another case is the one replaced.</param>

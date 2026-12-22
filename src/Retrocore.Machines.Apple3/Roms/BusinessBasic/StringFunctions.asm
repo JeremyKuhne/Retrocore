@@ -442,7 +442,7 @@ ADDRESS_EXPONENT = 145
     sty PokeAddress
     sta PokeAddress+1
 
-    ;; Returns; in 1.1 <Float::AlignAndAdd> comes here too.
+    ;; Returns; in 1.1 and 1.2 <Float::AlignAndAdd> comes here too.
     Done:
     rts
 .endproc

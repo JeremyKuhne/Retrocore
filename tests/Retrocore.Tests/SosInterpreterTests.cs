@@ -149,8 +149,9 @@ public sealed class SosInterpreterTests
     }
 
     /// <summary>
-    ///  With Apple's disks, their interpreters read: Business BASIC 1.23 at <c>$5200</c>, 1.1 at <c>$5500</c> and the
-    ///  System Utilities at <c>$830E</c>, each with no header, and the reader takes only the code its length counts.
+    ///  With Apple's disks, their interpreters read: Business BASIC 1.23 at <c>$5200</c>, 1.1 at <c>$5500</c>, 1.2 at
+    ///  <c>$5400</c> and the System Utilities at <c>$830E</c>, each with no header, and the reader takes only the
+    ///  code its length counts.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="address">The interpreter's load address.</param>
@@ -158,6 +159,7 @@ public sealed class SosInterpreterTests
     [TestMethod]
     [DataRow("Apple3BusBasic1.23.dsk", 0x5200, 0x6548)]
     [DataRow("Apple3BusBasic.dsk", 0x5500, 0x6300)]
+    [DataRow("APPLE-3-WAP-pcl-06b.dsk", 0x5400, 0x63E5)]
     [DataRow("Apple3SOS1.3SysUtils.dsk", 0x830E, 0x3422)]
     public void ApplesInterpretersRead(string disk, int address, int length)
     {

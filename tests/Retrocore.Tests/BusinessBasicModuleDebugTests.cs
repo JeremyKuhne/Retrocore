@@ -31,6 +31,7 @@ public sealed class BusinessBasicModuleDebugTests
     /// <param name="version">BASIC's version, as its source's <c>VERSION</c> has it.</param>
     [TestMethod]
     [DataRow(110)]
+    [DataRow(120)]
     [DataRow(123)]
     [DataRow(130)]
     public void BreakpointsFollowInvoke(int version)
@@ -179,6 +180,7 @@ public sealed class BusinessBasicModuleDebugTests
         AssemblyResult basic = version switch
         {
             110 => Apple3SdkModules.AssembleBusinessBasic11(interpreter),
+            120 => Apple3SdkModules.AssembleBusinessBasic12(interpreter),
             130 => Apple3SdkModules.AssembleBusinessBasic13(interpreter),
             _ => Apple3SdkModules.AssembleBusinessBasic(interpreter)
         };
@@ -200,7 +202,7 @@ public sealed class BusinessBasicModuleDebugTests
         BasicProgram hello = BasicProgram.Parse(string.Join('\n', program), BasicDialect.BusinessBasic).Program
             ?? throw new AssertFailedException("The program has an error.");
 
-        // The file starts with two bytes that only 1.1 reads: the length of the rest.
+        // The file starts with two bytes that only 1.1 and 1.2 read: the length of the rest.
         byte[] file = hello.ToImage();
         file[0] = (byte)(file.Length - 2);
         file[1] = (byte)((file.Length - 2) >> 8);

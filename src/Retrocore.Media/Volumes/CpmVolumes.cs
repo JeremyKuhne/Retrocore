@@ -20,11 +20,12 @@ internal static class CpmVolumes
     /// <param name="machine">The machine whose disk it is, such as <c>SoftCard</c>.</param>
     /// <param name="records">The disk's records, in CP/M's order.</param>
     /// <param name="geometry">The disk's geometry.</param>
+    /// <param name="image">Makes the image of a disk with changed records, or null when the image is only read.</param>
     /// <returns>
     ///  The volume, or null when the directory is not CP/M's, or has never had a file though the disk is not blank. A
     ///  file of a user other than 0 has the user's number and a colon before its name in its path.
     /// </returns>
-    internal static IMediaVolume? Read(string machine, byte[] records, CpmGeometry geometry)
+    internal static IMediaVolume? Read(string machine, byte[] records, CpmGeometry geometry, Func<byte[], byte[]>? image)
     {
         if (!CpmDisk.IsDirectory(records, geometry)) { return null; }
 
@@ -39,7 +40,12 @@ internal static class CpmVolumes
         }
 
         int free = CpmDisk.FreeBytes(records, geometry) / geometry.BlockSize;
-        FlatVolume volume = new($"CP/M ({machine})", "", new(free, geometry.Blocks, geometry.BlockSize, "blocks"));
+        FlatVolume volume = new($"CP/M ({machine})", "", new(free, geometry.Blocks, geometry.BlockSize, "blocks"))
+        {
+            Listing = CpmFiles.Listing
+        };
+
+        List<(int User, string Name, string Type)> names = [];
         foreach (MediaFile file in CpmDisk.List(records, geometry))
         {
             int user = file.Path.Length == file.Name.Length
@@ -47,6 +53,7 @@ internal static class CpmVolumes
                 : int.Parse(file.Path.AsSpan(0, file.Path.Length - file.Name.Length - 1), CultureInfo.InvariantCulture);
 
             string name = file.Type.Length == 0 ? file.Name : file.Name[..^(file.Type.Length + 1)];
+            names.Add((user, name, file.Type));
             byte[]? contents = null;
             string? problem = null;
             if (file.Length > (geometry.Blocks + geometry.ReservedBlocks) * geometry.BlockSize)
@@ -69,7 +76,7 @@ internal static class CpmVolumes
             volume.Add(file with { Problem = problem }, contents, file.Path);
         }
 
-        return volume;
+        return image is null ? volume : new CpmFiles(volume, names, records, geometry, image);
     }
 
     /// <summary>

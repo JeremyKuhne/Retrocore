@@ -208,7 +208,6 @@ internal static class MediaCommand
         (string own, string? type, int? address) = HostFile.ParseName(Path.GetFileName(file));
         bool given = name is not null;
         name = (name ?? own).TrimEnd(' ');
-        options = new(options.Type ?? type, options.Address ?? address);
         byte[] contents = File.ReadAllBytes(file);
         Change(image, number, error, volume =>
         {
@@ -230,9 +229,9 @@ internal static class MediaCommand
             }
 
             MediaFile? there = Seek(volume, name);
-
+            if (volume.HasAppleTypes) { options = new(options.Type ?? type, options.Address ?? address); }
             byte[] changed = volume.Write(name, contents, options, overwrite);
-            name = there?.Path ?? name;
+            name = there?.Path ?? volume.Listed(name);
             return changed;
         });
 
@@ -487,7 +486,8 @@ internal static class MediaCommand
 
         // A slash can be in a name, as in LDOS's BASIC/CMD, as well as between directories.
         return InDirectory("")
-            ?? (slash > 0 ? InDirectory(path[..slash]) : null);
+            ?? (slash > 0 ? InDirectory(path[..slash]) : null)
+            ?? (volume.Listed(path) is { } listed && listed != path ? Seek(volume, listed) : null);
     }
 
     private static int Search(string text, IReadOnlyList<string> places, bool contents, bool json, TextWriter output)

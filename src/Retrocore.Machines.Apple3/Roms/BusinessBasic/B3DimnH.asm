@@ -442,7 +442,7 @@ SIZE_FUNCTION = 6
     sta (VariableSearchPointer),Y
     tay
     dey                                     ; the value's last byte
-.if VERSION >= 123
+.if VERSION >= 120
     ldx VariableSizes                       ; the value's size
 .endif
     lda #0

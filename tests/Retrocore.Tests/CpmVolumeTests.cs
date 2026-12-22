@@ -341,8 +341,13 @@ public sealed partial class CpmVolumeTests
         }
     }
 
-    // A disk formatted with $E5 throughout, as CP/M's formatters leave one, in the machine's image format.
-    private static byte[] Blank(string machine, string extension)
+    /// <summary>
+    ///  Makes a disk formatted with <c>$E5</c> throughout, as CP/M's formatters leave one.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="extension">The extension of the machine's image format to make.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] Blank(string machine, string extension)
     {
         switch (machine)
         {

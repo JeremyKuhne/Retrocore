@@ -28,7 +28,8 @@ internal sealed class SosDriverModules
 
     // Each driver's first device, and the folders of the sources that can be it under Sos/Drivers: more than one
     // when drivers share a name, as the serial and parallel printer drivers and Titan's card's RAM disk drivers do, or
-    // when a release has a source of its own, as the console 1.00 does.
+    // when a release has a source of its own, as the console and graphics drivers 1.00 do. The ProFile
+    // driver is Apple's or MicroMagic and Quark's.
     // The Business BASIC 1.3 disk has both printer drivers, and calls the parallel one .PARALLEL.
     private static readonly Dictionary<string, string[]> s_sources = new(StringComparer.Ordinal)
     {
@@ -36,10 +37,10 @@ internal sealed class SosDriverModules
         [".RS232"] = ["Rs232"],
         [".PRINTER"] = ["Printer", "Parallel"],
         [".PARALLEL"] = ["Parallel"],
-        [".GRAFIX"] = ["Grafix"],
+        [".GRAFIX"] = ["Grafix", "Grafix10"],
         [".AUDIO"] = ["Audio"],
         [".SILENTYPE"] = ["Silentype"],
-        [".PROFILE"] = ["Profile"],
+        [".PROFILE"] = ["Profile", "ProfileCache"],
         [".FMTD1"] = ["Fmtd1"],
         [".TCLOCK"] = ["Tclock"],
         [".RAM"] = ["Ram", "TitanRam"]

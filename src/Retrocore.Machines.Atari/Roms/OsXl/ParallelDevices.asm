@@ -1,4 +1,4 @@
-;; THE PARALLEL BUS'S DEVICES ($C8FC-$CA56)
+;; THE PARALLEL BUS'S DEVICES ($C8FC-$CA28)
 ;;
 ;; The expansion connector takes devices with ROM and registers of their own. A bit of PDVREG selects each of up to
 ;; eight, which then puts its ROM at $D800-$DFFF in place of the floating point package. The OS starts each device at
@@ -6,8 +6,8 @@
 ;; VPIRQ; and has a CIO handler, at GPDVV, that offers each call to every device in turn. A device takes a call by
 ;; returning with carry set. SHPDVS keeps a copy of PDVREG, which can't be read back.
 ;;
-;; Before them is the self-test's entry, and after them CIO's loading of a peripheral's handler on its first use. The
-;; XL Addendum doesn't cover the bus; the names of the variables are from "Mapping the Atari"'s XL appendix.
+;; Before them is the self-test's entry. The 1200XL has none of this. The XL Addendum doesn't cover the bus; the names
+;; of the variables are from "Mapping the Atari"'s XL appendix.
 
 PARALLEL_DEVICES = 8                ;; the devices the bus takes, a bit each in PDVREG and PDVMSK
 PARALLEL_ID_VALUE = $80             ;; what a device's ROM holds at <PARALLEL_ID>
@@ -246,32 +246,3 @@ PARALLEL_HANDLER_NEXT:
 ;; The bit in PDVREG of each device, by its number in <PARALLEL_SELECT_NEXT>.
 PARALLEL_MASKS:
     .byte $80, $40, $20, $10, $08, $04, $02, $01
-
-;; Loads the handler that a type 4 poll found at OPEN, puts it on the chain, and opens the device with it.
-;;
-;; CIO comes here on an open IOCB's first use, when HNDLOD allows loading: <CIO_POLL_DEVICE> left the handler's serial
-;; bus address in ICAX4 and the device's letter in ICAX3.
-;; In: ICIDNO = the IOCB's offset, ICHIDZ..ICAX2Z = the IOCB
-;; Out: Y = the status, as an OPEN's
-;; Errors: Y = NONDEV when it doesn't load or start, or isn't then in HATABS
-;; See: <CIO_POLL_DEVICE>, <HANDLER_LOAD>, <HANDLER_ADD>
-LOAD_OPEN_HANDLER:
-    ldx a:ICIDNO
-    lda ICAX4,x
-    jsr HANDLER_LOAD
-    bcs LOAD_OPEN_HANDLER_FAILED
-    clc                             ; its size isn't added to MEMLO
-    jsr HANDLER_ADD
-    bcs LOAD_OPEN_HANDLER_FAILED
-    ldx a:ICIDNO
-    lda ICAX3,x
-    jsr CIO_FIND_NAME
-    bcs LOAD_OPEN_HANDLER_FAILED
-    ldx a:ICIDNO
-    sta ICHID,x
-    sta ICHIDZ
-    lda #COPN
-    sta ICCOMT
-    jmp CIO_OPEN_HANDLER
-LOAD_OPEN_HANDLER_FAILED:
-    jmp CIO_NO_DEVICE

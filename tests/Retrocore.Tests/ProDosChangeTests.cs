@@ -347,8 +347,12 @@ public sealed class ProDosChangeTests
         return disk.Export();
     }
 
-    // A 2MG of blocks.
-    private static byte[] TwoImg(byte[] blocks)
+    /// <summary>
+    ///  Makes a 2MG image.
+    /// </summary>
+    /// <param name="blocks">Its blocks, in ProDOS's order.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] TwoImg(byte[] blocks)
     {
         byte[] image = [.. new byte[64], .. blocks];
         "2IMG"u8.CopyTo(image);

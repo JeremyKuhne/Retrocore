@@ -86,18 +86,18 @@ public static class MediaRecognizer
         if (sides.Count != 0) { readings.Add(new(doubleSided ? "DSD" : "SSD", sides, [])); }
 
         // The TRS-80's formats have no signature to trust, so each is one only when a directory reads through it.
-        if (Attempt(() => JvcFormat.Read(image)) is { } jvc) { AddFloppy(readings, jvc, "JVC"); }
+        if (Attempt(() => JvcFormat.Read(image)) is { } jvc) { AddFloppy(readings, image, jvc, "JVC"); }
         if (Attempt(() => Jv3Format.IsJv3(image) ? Jv3Format.Read(image) : null) is { } jv3)
         {
-            AddFloppy(readings, jv3, "JV3");
+            AddFloppy(readings, image, jv3, "JV3");
         }
 
         if (Attempt(() => DmkFormat.IsDmk(image) ? DmkFormat.Read(image) : null) is { } dmk)
         {
-            AddFloppy(readings, dmk, "DMK");
+            AddFloppy(readings, image, dmk, "DMK");
         }
 
-        if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, jv1, "JV1"); }
+        if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, image, jv1, "JV1"); }
 
         // CP/M's directory says nothing of itself, so a disk is CP/M's only when it reads as nothing else.
         if (readings.Count == 0 && CpmBySize(image) is { } cpm) { readings.Add(cpm); }
@@ -164,14 +164,18 @@ public static class MediaRecognizer
             (FloppyDisk Disk, IReadOnlyList<A2rTrack> Tracks)? flux = Attempt<(FloppyDisk, IReadOnlyList<A2rTrack>)?>(
                 () => A2rFormat.Decode(image));
 
-            return flux is { } read ? Floppy(read.Disk, "A2R", LostSectors(read.Tracks)) : Or("A2R", []);
+            return flux is { } read ? Floppy(image, read.Disk, "A2R", LostSectors(read.Tracks)) : Or("A2R", []);
         }
 
         // These two start as an Acorn disk's title could, so one is its format only when it reads.
-        if (ImdFormat.IsImd(image) && Attempt(() => ImdFormat.Read(image)) is { } imd) { return Floppy(imd, "IMD"); }
+        if (ImdFormat.IsImd(image) && Attempt(() => ImdFormat.Read(image)) is { } imd)
+        {
+            return Floppy(image, imd, "IMD");
+        }
+
         if (TelediskFormat.IsTeledisk(image) && Attempt(() => TelediskFormat.Read(image)) is { } teledisk)
         {
-            return Floppy(teledisk, "TD0");
+            return Floppy(image, teledisk, "TD0");
         }
 
         if (G64Format.IsG64(image))
@@ -196,24 +200,43 @@ public static class MediaRecognizer
         readings.Count != 0 ? readings : [new(format, [], notes ?? [])];
 
     // A disk whose format is known, so its notes stand though no volume reads.
-    private static List<MediaReading> Floppy(FloppyDisk disk, string format, params IReadOnlyList<string> lost)
+    private static List<MediaReading> Floppy(byte[] image, FloppyDisk disk, string format, params IReadOnlyList<string> lost)
     {
         List<string> notes = [.. lost, .. BadChecksums(disk)];
-        return Or(format, [.. FloppyVolumes(disk).Select(volume => new MediaReading(format, [volume], notes))], notes);
+        return Or(format, [.. FloppyVolumes(image, disk, format).Select(volume => new MediaReading(format, [volume], notes))], notes);
     }
 
-    private static void AddFloppy(List<MediaReading> readings, FloppyDisk disk, string format)
+    private static void AddFloppy(List<MediaReading> readings, byte[] image, FloppyDisk disk, string format)
     {
         List<string> notes = BadChecksums(disk);
-        foreach (IMediaVolume volume in FloppyVolumes(disk)) { readings.Add(new(format, [volume], notes)); }
+        foreach (IMediaVolume volume in FloppyVolumes(image, disk, format))
+        {
+            readings.Add(new(format, [volume], notes));
+        }
     }
 
-    private static List<IMediaVolume> FloppyVolumes(FloppyDisk disk)
+    private static List<IMediaVolume> FloppyVolumes(byte[] image, FloppyDisk disk, string format)
     {
-        IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk), Trs80Volumes.RsDos(disk)];
+        Func<Action<FloppyDisk>, byte[]>? make = FloppyChanges.Takes(format)
+            ? change => FloppyChanges.Make(image, format, change)
+            : null;
+
+        IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk, make), Trs80Volumes.RsDos(disk, make)];
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
-        if (found.Count == 0 && Attempt(() => Kaypro(CpmSectorOrder.Kaypro(disk))) is { } kaypro) { found.Add(kaypro); }
-        if (found.Count == 0 && Attempt(() => CpmVolumes.Read("Model 4", CpmSectorOrder.Model4(disk), CpmGeometry.Model4)) is { } cpm)
+        if (found.Count == 0
+            && Attempt(() => Kaypro(
+                CpmSectorOrder.Kaypro(disk),
+                make is null ? null : records => make(changed => CpmSectorOrder.Kaypro(changed, records)))) is { } kaypro)
+        {
+            found.Add(kaypro);
+        }
+
+        if (found.Count == 0
+            && Attempt(() => CpmVolumes.Read(
+                "Model 4",
+                CpmSectorOrder.Model4(disk),
+                CpmGeometry.Model4,
+                make is null ? null : records => make(changed => CpmSectorOrder.Model4(changed, records)))) is { } cpm)
         {
             found.Add(cpm);
         }
@@ -222,9 +245,9 @@ public static class MediaRecognizer
     }
 
     // The CP/M disk of a Kaypro II, or by its length of a Kaypro 4, or null.
-    private static IMediaVolume? Kaypro(byte[] image) => image.Length < KayproFormat.DoubleSidedLength
-        ? CpmVolumes.Read("Kaypro II", image, CpmGeometry.KayproII)
-        : CpmVolumes.Read("Kaypro 4", image, CpmGeometry.Kaypro4);
+    private static IMediaVolume? Kaypro(byte[] records, Func<byte[], byte[]>? image) => records.Length < KayproFormat.DoubleSidedLength
+        ? CpmVolumes.Read("Kaypro II", records, CpmGeometry.KayproII, image)
+        : CpmVolumes.Read("Kaypro 4", records, CpmGeometry.Kaypro4, image);
 
     // The CP/M disk of a machine whose image is known by its size, or null.
     private static MediaReading? CpmBySize(byte[] image)
@@ -234,12 +257,17 @@ public static class MediaRecognizer
         if (AltairDisk.IsImage(image.Length))
         {
             format = "Altair 8-inch";
-            volume = CpmVolumes.Read("Altair", CpmSectorOrder.Altair(image), CpmGeometry.Altair);
+            volume = CpmVolumes.Read("Altair", CpmSectorOrder.Altair(image), CpmGeometry.Altair, records =>
+            {
+                byte[] changed = [.. image];
+                CpmSectorOrder.Altair(changed, records);
+                return changed;
+            });
         }
         else if (KayproFormat.IsImage(image.Length))
         {
             format = "Kaypro sectors";
-            volume = Kaypro(image);
+            volume = Kaypro(image, changed => changed);
         }
 
         return volume is null ? null : new(format, [volume], []);
@@ -345,10 +373,18 @@ public static class MediaRecognizer
             List<(bool Gap, MediaReading Reading)> disks = [];
             foreach (bool order in orders)
             {
-                byte[] records = CpmSectorOrder.SoftCard(order ? DosDisk.FromProDosOrder(image) : image);
-                if (CpmVolumes.Read("SoftCard", records, CpmGeometry.SoftCard) is { } disk)
+                byte[] sectors = order ? DosDisk.FromProDosOrder(image) : image;
+                byte[] records = CpmSectorOrder.SoftCard(sectors);
+                if (CpmVolumes.Read("SoftCard", records, CpmGeometry.SoftCard, Replace) is { } disk)
                 {
                     disks.Add((CpmVolumes.HasGap(records, CpmGeometry.SoftCard), new(format(order), [disk], notes)));
+                }
+
+                byte[] Replace(byte[] changed)
+                {
+                    byte[] result = [.. sectors];
+                    CpmSectorOrder.SoftCard(result, changed);
+                    return container(order ? DosDisk.ToProDosOrder(result) : result);
                 }
             }
 

@@ -272,7 +272,7 @@ Stages:
     rts
 .endproc
 
-;; Makes the headings line, which its line feed (not in 1.1) follows with a blank one.
+;; Makes the headings line, which its line feed (from 1.23 on) follows with a blank one.
 ;; Out: carry = clear
 ;; Also: CHDG (BB13)
 .proc HeadingLine
@@ -288,7 +288,7 @@ Stages:
     beq BlankLine                           ; always
 .endproc
 
-;; The catalog's headings, and a line feed (not in 1.1) for a blank line after them.
+;; The catalog's headings, and a line feed (from 1.23 on) for a blank line after them.
 ;; Also: HDMSG (BB13)
 Headings:
     .byte " TYPE   BLKS  NAME            MODIFIED"
@@ -306,8 +306,8 @@ HEADINGS_LENGTH = *-Headings
 ;;
 ;; Deleted entries, with a name length of 0, are skipped. The access shows `*` for read only, nothing for full access,
 ;; and `+` for anything else. A type beyond <TypeNames> shows as `TYP=` and two hex digits, or `PRO=` for ProDOS's
-;; types, from $E0. 1.1 has neither: it shows nothing for any other access, and takes six wrong characters, from
-;; <TypeNames> or what follows it, for any other type. At the directory's end it moves to the next stage.
+;; types, from $E0, or $C0 in 1.2. 1.1 and 1.2 show nothing for any other access, and 1.1 takes six wrong characters,
+;; from <TypeNames> or what follows it, for any other type. At the directory's end it moves to the next stage.
 ;; Out: carry = clear for a line made, or as <BlankLine> leaves it
 ;; See: <ReadEntry>, <WriteDate>, <WriteTime>
 ;; Also: CMP (BB13)
@@ -342,8 +342,12 @@ HEADINGS_LENGTH = *-Headings
     ;; The column of the end of file.
     END_OF_FILE_COLUMN = 62
 
-    ;; The first of ProDOS's file types.
+    ;; The first of ProDOS's file types; 1.2 takes $C0.
+.if VERSION = 120
+    PRODOS_TYPES = $C0
+.else
     PRODOS_TYPES = $E0
+.endif
 
     jsr ReadEntry
     bcs BlankLine                           ; the end of the directory
@@ -353,7 +357,7 @@ HEADINGS_LENGTH = *-Headings
     lda EntryBuffer+FileEntry::ACCESS
     and #Files::FILE_ACCESS_UNLOCKED
     cmp #Files::FILE_ACCESS_LOCKED          ; read only: locked
-.if VERSION = 110
+.if VERSION < 123
     bne CopyName
     lda #'*'
 .else
@@ -389,7 +393,7 @@ HEADINGS_LENGTH = *-Headings
     dey
     bne NameCharacter
     lda EntryBuffer+FileEntry::FILE_TYPE
-.if VERSION >= 123
+.if VERSION >= 120
     cmp #TYPE_NAME_COUNT
     bcs OtherType
 .endif
@@ -410,11 +414,11 @@ HEADINGS_LENGTH = *-Headings
     iny
     cpy #TYPE_NAME_LENGTH
     bcc TypeName
-.if VERSION >= 123
+.if VERSION >= 120
     bcs EndOfFile
 
-    ;; Writes a type beyond <TypeNames> as `TYP=` and two hex digits, or `PRO=` from $E0, through <OtherTypeText> and
-    ;; <ProDosTypeText>.
+    ;; Writes a type beyond <TypeNames> as `TYP=` and two hex digits, or `PRO=` from <PRODOS_TYPES>, through
+    ;; <OtherTypeText> and <ProDosTypeText>.
     ;; Also: FORNFILE (BB13)
     OtherType:
     ldx #2
@@ -602,7 +606,7 @@ HEADINGS_LENGTH = *-Headings
     jmp BlankLine
 .endproc
 
-.if VERSION >= 123
+.if VERSION >= 120
 
 ;; The text for a SOS file type beyond <TypeNames>; <FileLine::OtherType> writes its two hex digits in for each such
 ;; file.
@@ -610,13 +614,14 @@ HEADINGS_LENGTH = *-Headings
 OtherTypeText:
     .byte "TYP=  "
 
-;; The text for a ProDOS file type, $E0 and up; <FileLine::OtherType> writes its two hex digits in for each such file.
+;; The text for a ProDOS file type, $E0 and up, or $C0 and up in 1.2; <FileLine::OtherType> writes its two hex digits
+;; in for each such file.
 ;; Also: PROTYP (BB13)
 ProDosTypeText:
     .byte "PRO=  "
 .endif
 
-;; The six-character name of each SOS file type, 0 to 21, or to 15 in 1.1.
+;; The six-character name of each SOS file type, 0 to 21, or to 15 in 1.1 and 17 in 1.2.
 ;; Also: TYPTB (BB13)
 TypeNames:
     .byte "UNKNWN"
@@ -635,9 +640,11 @@ TypeNames:
     .byte "RESERV"
     .byte "RESERV"
     .byte "CAT   "
-.if VERSION >= 123
+.if VERSION >= 120
     .byte "RPSDAT"
     .byte "RPSIDX"
+.endif
+.if VERSION >= 123
     .byte "AFDISC"
     .byte "ASMOD "
     .byte "AFRPT "

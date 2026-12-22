@@ -75,12 +75,12 @@ PRINTER_OPEN:
     rts
 
 ;; The printer's PUT BYTE: puts the character in the line buffer, and prints the line when it is full or ended.
-;; In: A = the character, X = the IOCB's offset, which only the 800XL's build uses
+;; In: A = the character, X = the IOCB's offset, which only the 800XL's and later builds use
 ;; Out: Y = the status
 ;; Uses: A, X, PRNBUF, PBPNT, PBUFSZ
 PRINTER_PUT:
     pha
-.if VERSION != VERSION_600XL
+.if (VERSION != VERSION_600XL) & (OS_1200XL = 0)
     lda ICDNO,x                     ; for calls that come through ICPTL, which leave the zero-page IOCB alone
     sta ICDNOZ
 .endif

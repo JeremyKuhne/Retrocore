@@ -537,7 +537,7 @@ ERROR_EXTRA_IGNORED = 253
     ;; program goes to its line with error <ERROR_EXTRA_IGNORED> instead.
     ;; Also: VAREND (BB13)
     ListDone:
-    .if VERSION >= 123
+    .if VERSION >= 120
     lda #0
     sta InQuotes
     .endif
@@ -995,7 +995,7 @@ RetryMessage:
     sta OperatorStack,y                     ; the operator
     iny
     iny
-    .if VERSION = 110
+    .if VERSION < 123
     txa                                     ; A holds it already
     .endif
     cmp #OPERATOR_END

@@ -94,6 +94,9 @@ public sealed class ProDosVolume : IDirectoryVolume
     public string FileSystem => IsSos ? "SOS" : "ProDOS";
 
     /// <inheritdoc/>
+    public bool HasAppleTypes => true;
+
+    /// <inheritdoc/>
     public VolumeSpace? Space
     {
         get

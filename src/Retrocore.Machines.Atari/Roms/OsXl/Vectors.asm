@@ -1,8 +1,9 @@
 ;; THE VECTORS ($E400-$E4C0)
 ;;
-;; The fixed addresses programs call the OS through: the vector tables of the five resident CIO handlers (E:, S:, K:,
-;; P: and C:) at $E400-$E44F and the documented jump vectors at $E450-$E49D. Those up to $E47F are the 400's and 800's;
-;; the XL added the rest. The defaults of page two's vectors, which were here, are in Reset.asm.
+;; The fixed addresses programs call the OS through: the vector tables of the five resident CIO handlers (E:, S:, K:, P:
+;; and C:) at $E400-$E44F and the documented jump vectors at $E450-$E48E, with the parallel bus's generic handler's
+;; table after them, except on the 1200XL. Those up to $E47F are the 400's and 800's; the XL added the rest. The
+;; defaults of page two's vectors, which were here, are in Reset.asm.
 
 ; The layout of a handler's vector table: six routines' addresses, each less 1 because CIO calls them by pushing the
 ; address and returning to it, then a JMP to the handler's initialization and a pad byte.
@@ -94,10 +95,15 @@ DSKINV:
 CIOV:
     jmp CIO_MAIN
 
-;; SIO's entry: carries out the serial bus operation the device control block describes, or a parallel device's.
-;; See: <PARALLEL_SIO_ENTRY>, <SIO_MAIN>, <DDEVIC>
+;; SIO's entry: carries out the serial bus operation the device control block describes, or a parallel device's, except
+;; on the 1200XL.
+;; See: `PARALLEL_SIO_ENTRY`, <SIO_MAIN>, <DDEVIC>
 SIOV:
+.if OS_1200XL
+    jmp SIO_MAIN
+.else
     jmp PARALLEL_SIO_ENTRY
+.endif
 
 ;; Sets a system timer, or the vertical blank vectors, so that no vertical blank sees half of the value.
 ;; See: <SET_VBLANK_VECTOR>
@@ -136,7 +142,8 @@ INTINV:
 CIOINV:
     jmp CIO_INIT
 
-;; What the machine does with nothing to run: the self-test, where the 400 and 800 had the blackboard mode.
+;; What the machine does with nothing to run: the self-test, or the 1200XL's logo, where the 400 and 800 had the
+;; blackboard mode.
 ;; See: <POWER_UP_DISPLAY>, <DOSVEC>
 BLKBDV:
     jmp POWER_UP_DISPLAY
@@ -161,13 +168,13 @@ RBLOKV:
 CSOPIV:
     jmp CASSETTE_OPEN_READ
 
-;; Starts what the machine shows with nothing to run, the self-test on these machines, where the 1200XL shows its logo.
-;; DOSVEC points at the routine itself.
+;; Starts what the machine shows with nothing to run, the self-test, or on the 1200XL its logo. DOSVEC points at the
+;; routine itself.
 ;; See: <POWER_UP_DISPLAY>
 PUPDIV:
     jmp POWER_UP_DISPLAY
 
-;; Starts the self-test, with its ROM already at $5000, as <SELF_TEST> leaves it.
+;; Starts the self-test, with its ROM already at $5000, as `SELF_TEST` or the 1200XL's `SHOW_LOGO` leaves it.
 ;; See: <SELF_TEST_START>
 SLFTSV:
     jmp SELF_TEST_START
@@ -187,6 +194,10 @@ PHUNLV:
 PHINIV:
     jmp HANDLER_ADD_AT
 
+.if OS_1200XL
+    .res 3, $00                     ; unused
+.include "HandlerAtOpen.asm"
+.else
 ;; The parallel bus's generic CIO handler's vector table, for a device's initialization to list in HATABS.
 ;; See: <PARALLEL_HANDLER>
 GPDVV:
@@ -196,13 +207,18 @@ GPDVV:
 ;; See: <PARALLEL_INIT>
 PARALLEL_INIT_ENTRY:
     jmp PARALLEL_INIT
+    .assert GPDVV = $E48F, "GPDVV is at $E48F."
+.if VERSION = VERSION_800XE
+
+.include "SelfTestTextPlaces.asm"
+.endif
+.endif
 
     .assert PUPDIV = $E480, "PUPDIV is at $E480."
     .assert SLFTSV = $E483, "SLFTSV is at $E483."
     .assert PENTV = $E486, "PENTV is at $E486."
     .assert PHUNLV = $E489, "PHUNLV is at $E489."
     .assert PHINIV = $E48C, "PHINIV is at $E48C."
-    .assert GPDVV = $E48F, "GPDVV is at $E48F."
 
     .res $E4C0 - *, $00             ; unused
 

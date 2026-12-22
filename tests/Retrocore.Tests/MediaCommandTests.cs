@@ -5,6 +5,8 @@
 using System.Text.Json.Nodes;
 using Retrocore.Debug;
 using Retrocore.Hosting;
+using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
 
 namespace Retrocore.Tests;
 
@@ -264,6 +266,23 @@ public class MediaCommandTests
         Run(0, "rm", disk, "PLAY/OTHER");
         Run(0, "rm", disk, "PLAY").Should().Contain("Deleted PLAY.");
         Run(0, "ls", disk).Should().NotContain("PLAY");
+    }
+
+    /// <summary>
+    ///  A TRS-80 disk's files go by either mark before an extension, and an exact copy of an Apple file by its name alone.
+    /// </summary>
+    [TestMethod]
+    public void ChangesATrs80Disk()
+    {
+        FloppyDisk blank = TrsdosMediaTests.Blank();
+        LdosDisk.Add(blank, "FIRST", "TXT", [1]);
+        string disk = Write("work.dmk", DmkFormat.Write(blank));
+        Run(0, "put", disk, Write("MAZE.CMD#062000", [1, 2, 3])).Should().Contain("to MAZE/CMD.");
+        Run(1, "put", disk, Write("maze.cmd", [1])).Should().Contain("--overwrite");
+        Run(0, "mv", disk, "maze.cmd", "play.cmd").Should().Contain("Renamed MAZE/CMD to play.cmd.");
+        Run(1, "lock", disk, "PLAY.CMD").Should().Contain("password");
+        Run(0, "unlock", disk, "PLAY.CMD");
+        Run(0, "rm", disk, "play.cmd").Should().Contain("Deleted PLAY/CMD.");
     }
 
     /// <summary>

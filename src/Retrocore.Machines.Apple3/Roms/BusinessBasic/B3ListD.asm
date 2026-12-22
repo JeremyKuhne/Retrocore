@@ -560,7 +560,7 @@ StackTop = $0101
     BuildFrame:
     pla                                     ; NextStatement's return address: FOR falls into NextStatement instead
     pla
-    .if VERSION = 110
+    .if VERSION < 123
     lda #FOR_FRAME_SIZE / 2 - 1
     .else
     lda #FOR_FRAME_SIZE / 2
@@ -1008,7 +1008,7 @@ ERROR_BREAK = $FF
     rts
 .endproc
 
-.if VERSION >= 123
+.if VERSION >= 120
 
 ;; The `BYE` statement: closes the files and leaves BASIC through SOS's <SOS_TERMINATE> call ($65, which Apple's
 ;; listing calls `COLD.START`), which doesn't return.

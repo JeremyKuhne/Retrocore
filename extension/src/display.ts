@@ -220,6 +220,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="243" title="Break (Pause)">Break</button>
 <button data-code="244" title="System Reset (warm reset; Ctrl+F12 for cold power cycle)">System Reset</button>
 <button id="atari-help" data-code="245" title="Help" hidden>Help</button>
+<span id="atari-functions" hidden><button data-code="246" title="F1 (cursor up)">F1</button><button data-code="247" title="F2 (cursor down)">F2</button><button data-code="248" title="F3 (cursor left)">F3</button><button data-code="249" title="F4 (cursor right)">F4</button></span>
 <button id="atari-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 </span>
 <span class="keys" data-machine="coco">
@@ -837,9 +838,10 @@ function showKeys(){
     stickHeld.clear();
     if(machine()!=='trs80-model2'){model2Held.clear();unlatchModel2Repeat();}
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
-    // Only the XL and XE have a HELP key.
+    // Only the XL and XE have a HELP key, and only the 1200XL F1 to F4.
     const xl=machine()==='atari800'&&/X[LE]$/.test(lastFrame?.model??'');
     document.getElementById('atari-help').hidden=!xl;
+    document.getElementById('atari-functions').hidden=!(xl&&lastFrame.model==='Atari 1200XL');
     const hint=board()?boardHint:(hints[machine()]??'');
     document.getElementById('hint').textContent=hint+' · Right-click or Shift+Insert: Paste · F1–F11 and Ctrl+Shift+P stay with VS Code';
     // The Apple keys' buttons name what they are on this model: the Apple III's second is Solid Apple, and its

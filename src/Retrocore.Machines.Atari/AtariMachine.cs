@@ -54,6 +54,11 @@ public sealed class AtariMachine
     /// </summary>
     public const int HelpKey = 0xF5;
 
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for the 1200XL's F1; F2 to F4 follow it.
+    /// </summary>
+    public const int F1Key = 0xF6;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<AtariMemoryArea>();
 
     private bool _irq;
@@ -449,7 +454,7 @@ public sealed class AtariMachine
     /// <inheritdoc/>
     void IKeyMatrix.Release(int key) => Hold(key, held: false);
 
-    // Holds or lets go of a console key, BREAK, SYSTEM RESET or HELP.
+    // Holds or lets go of a console key, BREAK, SYSTEM RESET, HELP or a function key.
     private bool Hold(int key, bool held)
     {
         AtariConsoleKeys console = key switch
@@ -472,9 +477,9 @@ public sealed class AtariMachine
         {
             Keyboard.SystemReset = held;
         }
-        else if (key == HelpKey && Model.IsXl)
+        else if (Scanned(key) is { } scanned)
         {
-            if (held) { Keyboard.Press(AtariKey.Help); } else { Keyboard.Release(AtariKey.Help); }
+            if (held) { Keyboard.Press(scanned); } else { Keyboard.Release(scanned); }
         }
         else
         {
@@ -483,6 +488,17 @@ public sealed class AtariMachine
 
         return true;
     }
+
+    // The key POKEY scans for a code past SYSTEM RESET's, on the models that have it.
+    private AtariKey? Scanned(int key) => key switch
+    {
+        HelpKey when Model.IsXl => AtariKey.Help,
+        F1Key when Model == AtariModel.Atari1200XL => AtariKey.F1,
+        F1Key + 1 when Model == AtariModel.Atari1200XL => AtariKey.F2,
+        F1Key + 2 when Model == AtariModel.Atari1200XL => AtariKey.F3,
+        F1Key + 3 when Model == AtariModel.Atari1200XL => AtariKey.F4,
+        _ => null
+    };
 
     private static MemoryKind Kind(AtariMemoryArea area) => area switch
     {

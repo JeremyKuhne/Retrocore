@@ -75,7 +75,7 @@ public class AtariOracleTests
 
     /// <summary>
     ///  An XL or XE from power-on through its OS's checks of RAM and ROM, its look for peripherals and a disk, and the
-    ///  built-in BASIC's start to <c>READY</c>.
+    ///  built-in BASIC's start to <c>READY</c>, or the 1200XL's logo.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -87,6 +87,7 @@ public class AtariOracleTests
     /// <param name="set">MAME's name for it.</param>
     [TestMethod]
     [TestCategory("Conformance")]
+    [DataRow(AtariModel.Atari1200XL, "a1200xl")]
     [DataRow(AtariModel.Atari600XL, "a600xl")]
     [DataRow(AtariModel.Atari800XL, "a800xl")]
     [DataRow(AtariModel.Atari130XE, "a130xe")]

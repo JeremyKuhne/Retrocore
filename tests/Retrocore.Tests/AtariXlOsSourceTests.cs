@@ -12,12 +12,12 @@ using System.Security.Cryptography;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's native source for the Atari 600XL's and 800XL's OS, <c>OsXl.asm</c>.
+///  Verifies the SDK's native source for the XL's and XE's OS, <c>OsXl.asm</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A digest pins each build, so no ROM is needed. With the dumps (MAME's <c>a600xl</c> and <c>a800xl</c> sets, beside
-///   <c>a800</c>'s folder), the builds also compare byte for byte, which names the first difference.
+///   A digest pins each build, so no ROM is needed. With the dumps (MAME's <c>a600xl</c>, <c>a800xl</c>,
+///   <c>a800xe</c> and <c>a1200xl</c> sets, beside <c>a800</c>'s folder), the builds also compare byte for byte, which names the first difference.
 ///   <c>RETROCORE_ATARI_XL_OS_SOURCE</c> points the tests at another copy of the source. <see cref="AtariXlTests"/> runs
 ///   the machines on the builds where there are no dumps.
 ///  </para>
@@ -35,6 +35,8 @@ public sealed class AtariXlOsSourceTests
     [TestMethod]
     [DataRow(AtariSdkModules.Os600XL, "01FD400F0CB80EB786A219BC637FF7E99B0B227C1CEE1C5E3C7BF2AF7A994A11")]
     [DataRow(AtariSdkModules.Os800XL, "A77050B2D81DB2D11EAA3DBAFD8EC2531B478ABCC3BCC4B0D846B634E885EDB1")]
+    [DataRow(AtariSdkModules.Os800XE, "942B8038A8B88F4914BD624CE107835058DDAA7C85CE9D431C667E5813FF4FFB")]
+    [DataRow(AtariSdkModules.Os1200XL, "FD56422E23F3CB99B5F732A1963FB1518C90B982FAD3E68E2411D550440BEA0D")]
     public void BuildMatchesItsDigest(int version, string hash)
     {
         AssemblyResult result = Assemble(version);
@@ -50,17 +52,25 @@ public sealed class AtariXlOsSourceTests
     /// </summary>
     /// <param name="version">The build's <c>VERSION</c>.</param>
     /// <param name="set">The MAME set's folder, beside <c>a800</c>.</param>
-    /// <param name="file">The chip.</param>
+    /// <param name="files">The chips, by address.</param>
     [TestMethod]
     [DataRow(AtariSdkModules.Os600XL, "a600xl", "co62024.rom")]
     [DataRow(AtariSdkModules.Os800XL, "a800xl", "co61598b.rom")]
-    public void BuildMatchesTheDump(int version, string set, string file)
+    [DataRow(AtariSdkModules.Os800XE, "a800xe", "c300717.rom")]
+    [DataRow(AtariSdkModules.Os1200XL, "a1200xl", "co60616b.rom", "co60617b.rom")]
+    public void BuildMatchesTheDump(int version, string set, params string[] files)
     {
-        string path = Path.Join(Path.GetDirectoryName(AtariMachineTests.RomDirectory), set, file);
-        if (!File.Exists(path)) { Assert.Inconclusive($"The OS chip {path} is missing."); }
+        string folder = Path.Join(Path.GetDirectoryName(AtariMachineTests.RomDirectory), set);
+        List<byte> dump = [];
+        foreach (string file in files)
+        {
+            string path = Path.Join(folder, file);
+            if (!File.Exists(path)) { Assert.Inconclusive($"The OS chip {path} is missing."); }
+            dump.AddRange(File.ReadAllBytes(path));
+        }
 
         ReadOnlySpan<byte> actual = Assemble(version).Sections[0].Bytes.Span;
-        int first = actual.CommonPrefixLength(File.ReadAllBytes(path));
+        int first = actual.CommonPrefixLength(dump.ToArray());
         first.Should().Be(AtariRoms.XlSize, $"the first difference is at ${Origin + first:X4}");
     }
 
@@ -71,6 +81,8 @@ public sealed class AtariXlOsSourceTests
     [TestMethod]
     [DataRow(AtariSdkModules.Os600XL)]
     [DataRow(AtariSdkModules.Os800XL)]
+    [DataRow(AtariSdkModules.Os800XE)]
+    [DataRow(AtariSdkModules.Os1200XL)]
     public void ChecksumsAreRight(int version)
     {
         ReadOnlySpan<byte> rom = Assemble(version).Sections[0].Bytes.Span;
@@ -88,12 +100,25 @@ public sealed class AtariXlOsSourceTests
     }
 
     /// <summary>
-    ///  The source, its parts and its equates pass the documentation lint as the editor runs it.
+    ///  The source, its parts and its equates pass the documentation lint, by default as the editor runs it and in each
+    ///  build.
     /// </summary>
+    /// <param name="version">The build's <c>VERSION</c>, or 0 for the default.</param>
     [TestMethod]
-    public void OsDocumentationIsClean()
+    [DataRow(0)]
+    [DataRow(AtariSdkModules.Os600XL)]
+    [DataRow(AtariSdkModules.Os800XE)]
+    [DataRow(AtariSdkModules.Os1200XL)]
+    public void OsDocumentationIsClean(int version)
     {
-        SourceAnalysis analysis = SourceAnalysis.Assemble(SourcePath(), _ => null);
+        // VERSION goes on a line before the root's default, so its problems' lines after that are one more.
+        string root = Path.GetFullPath(SourcePath());
+        SourceAnalysis analysis = SourceAnalysis.Assemble(
+            root,
+            path => version != 0 && Path.GetFullPath(path) == root
+                ? File.ReadAllText(root).Replace(".ifndef VERSION", $"VERSION = {version}\n.ifndef VERSION", StringComparison.Ordinal)
+                : null);
+
         DocumentationResolver resolver = new(
             analysis.Documentation,
             [],
@@ -116,8 +141,12 @@ public sealed class AtariXlOsSourceTests
     [TestMethod]
     [DataRow(AtariSdkModules.Os600XL, "OsEntries.asm")]
     [DataRow(AtariSdkModules.Os800XL, "OsEntries.asm")]
+    [DataRow(AtariSdkModules.Os800XE, "OsEntries.asm")]
+    [DataRow(AtariSdkModules.Os1200XL, "OsEntries.asm")]
     [DataRow(AtariSdkModules.Os600XL, "FloatingPointEntries.asm")]
     [DataRow(AtariSdkModules.Os800XL, "FloatingPointEntries.asm")]
+    [DataRow(AtariSdkModules.Os800XE, "FloatingPointEntries.asm")]
+    [DataRow(AtariSdkModules.Os1200XL, "FloatingPointEntries.asm")]
     public void EntriesMatchTheSource(int version, string file)
     {
         string entries = Path.Join(Path.GetDirectoryName(SourcePath()), file);
@@ -127,7 +156,7 @@ public sealed class AtariXlOsSourceTests
     /// <summary>
     ///  Assembles the XL's OS from the SDK's source.
     /// </summary>
-    /// <param name="version">The build's <c>VERSION</c>: 1 for the 600XL's, 2 for the 800XL's.</param>
+    /// <param name="version">The build's <c>VERSION</c>.</param>
     /// <returns>The assembly, its one section the OS's 16K.</returns>
     private static AssemblyResult Assemble(int version) =>
         AtariSdkModules.AssembleXlOs(Path.GetDirectoryName(SourcePath()) ?? "", version);

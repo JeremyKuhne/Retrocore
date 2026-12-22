@@ -22,6 +22,7 @@ public sealed class AtariXlDebugTests
     /// <param name="roms">The Machine view's ROMs row.</param>
     /// <param name="memory">The memory row.</param>
     [TestMethod]
+    [DataRow("atari1200xl", "Atari 1200XL", "XL OS rev. 11, Atari BASIC rev. C, from the SDK's sources", "64 KB")]
     [DataRow("atari600xl", "Atari 600XL", "XL OS rev. 1, built-in Atari BASIC rev. B, from the SDK's sources", "16 KB")]
     [DataRow("atari800xl", "Atari 800XL", "XL OS rev. 2, built-in Atari BASIC rev. B, from the SDK's sources", "64 KB")]
     [DataRow("atari65xe", "Atari 65XE", "XL OS rev. 2, built-in Atari BASIC rev. C, from the SDK's sources", "64 KB")]
@@ -35,7 +36,8 @@ public sealed class AtariXlDebugTests
         target.ThreadName.Should().Be($"{name["Atari ".Length..]} 6502");
         target.Controllers.Ports.Should().Be(2);
         AtariMachineTests.RunToReady(target.Machine);
-        target.Regions.Should().Contain(region => region.Name == "Atari BASIC, built in" && region.Start == 0xA000);
+        string basic = model == "atari1200xl" ? "Cartridge" : "Atari BASIC, built in";
+        target.Regions.Should().Contain(region => region.Name == basic && region.Start == 0xA000);
     }
 
     /// <summary>
@@ -130,16 +132,70 @@ public sealed class AtariXlDebugTests
     }
 
     /// <summary>
+    ///  The XEs take the last ones' OS, revision 3, which starts BASIC too; the 400's and 800's revisions are refused.
+    /// </summary>
+    [TestMethod]
+    public void TheLastXEsOsIsAChoice()
+    {
+        using AtariDebugTarget target = Launch(("model", "atari130xe"), ("os", "3"));
+        Row(target, "rom").Should().StartWith("XL OS rev. 3, ");
+        AtariMachineTests.RunToReady(target.Machine);
+
+        Action launch = () => Launch(("model", "atari65xe"), ("os", "b")).Dispose();
+        launch.Should().Throw<ArgumentException>().WithMessage("os must be 2 or 3*");
+    }
+
+    /// <summary>
+    ///  With no cartridge the 1200XL starts its logo, before which a boot for a program stops, and its F1 to F4 move the
+    ///  cursor in BASIC's screen; the other XLs have no such keys.
+    /// </summary>
+    [TestMethod]
+    public void The1200XLHasALogoAndFunctionKeys()
+    {
+        using AtariDebugTarget logo = Launch(("model", "atari1200xl"), ("basicCartridge", "none"));
+        logo.Boot(30);
+        DebugInfo debug = new();
+        logo.AddSdkModules(debug, directory: null);
+        Source().Should().Be("Editor.asm", "the boot stops at PUPDIV's routine, where DOSVEC points");
+        logo.RunCycles(3_000_000);
+        Source().Should().Be("Logo.asm");
+
+        string? Source() => debug.Position(logo, (uint)logo.ProgramCounter) is { } found ? Path.GetFileName(found.Chain[0].Path) : null;
+
+        using AtariDebugTarget target = Launch(("model", "atari1200xl"));
+        AtariMachineTests.RunToReady(target.Machine);
+        target.MaximumKey.Should().Be(AtariDebugTarget.F1Key + 3);
+        AtariBus bus = target.Machine.Bus;
+        (int row, int column) = Cursor();
+        Press(0).Should().Be((row - 1, column));
+        Press(1).Should().Be((row, column));
+        Press(3).Should().Be((row, column + 1));
+        Press(2).Should().Be((row, column));
+
+        using AtariDebugTarget other = Launch(("model", "atari800xl"));
+        other.Key(AtariDebugTarget.F1Key).Should().BeFalse();
+
+        (int, int) Cursor() => (bus.Peek(0x54), bus.Peek(0x55));
+
+        (int, int) Press(int key)
+        {
+            target.Key(AtariDebugTarget.F1Key + key).Should().BeTrue();
+            target.RunCycles(400_000);
+            return Cursor();
+        }
+    }
+
+    /// <summary>
     ///  What an XL does not have is refused.
     /// </summary>
     /// <param name="option">The option.</param>
     /// <param name="value">Its value.</param>
     /// <param name="message">What the refusal says.</param>
     [TestMethod]
-    [DataRow("os", "a", "*400's and 800's OS*")]
+    [DataRow("os", "a", "*an XL has one of its own*")]
     [DataRow("chip", "ctia", "*no CTIA*")]
     [DataRow("rightCartridge", "x.rom", "*right cartridge slot*")]
-    [DataRow("model", "atari1200xl", "model must be*")]
+    [DataRow("model", "atari800xe", "model must be*")]
     public void RefusesWhatAnXlLacks(string option, string value, string message)
     {
         Action launch = () => Launch(("model", "atari800xl"), (option, value)).Dispose();

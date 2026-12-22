@@ -18,31 +18,13 @@ namespace Retrocore.Media.Volumes;
 /// <param name="disk">The disk, in either sector order.</param>
 /// <param name="proDosOrder">Whether it is in ProDOS's order.</param>
 /// <param name="image">Makes the image of a changed disk, in the same order.</param>
-internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrder, Func<byte[], byte[]> image) : IEditableVolume
+internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrder, Func<byte[], byte[]> image) : FlatFiles(files)
 {
     /// <inheritdoc/>
-    public string FileSystem => files.FileSystem;
+    public override bool HasAppleTypes => true;
 
     /// <inheritdoc/>
-    public string Name => files.Name;
-
-    /// <inheritdoc/>
-    public VolumeSpace? Space => files.Space;
-
-    /// <inheritdoc/>
-    public IReadOnlyList<string> Problems => files.Problems;
-
-    /// <inheritdoc/>
-    public IReadOnlyList<MediaFile> List(string directory = "") => files.List(directory);
-
-    /// <inheritdoc/>
-    public byte[] Read(string path) => files.Read(path);
-
-    /// <inheritdoc/>
-    public HostFile Export(string path) => files.Export(path);
-
-    /// <inheritdoc/>
-    public byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
+    public override byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
         ArgumentNullException.ThrowIfNull(path);
         options ??= new();
@@ -52,8 +34,8 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
         }
 
         if (options.Locked) { throw NoLocks(); }
-        int index = files.Find(path);
-        MediaFile? existing = index < 0 ? null : files.List()[index];
+        int index = Files.Find(path);
+        MediaFile? existing = index < 0 ? null : Files.List()[index];
         MediaFileRules.Exists(existing, overwrite);
         if (existing is null) { ValidateName(path); }
         PascalFileKind kind = options.Type is { } type
@@ -65,28 +47,28 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
     }
 
     /// <inheritdoc/>
-    public byte[] Delete(string path)
+    public override byte[] Delete(string path)
     {
-        int index = files.Require(path);
+        int index = Files.Require(path);
         return Changed(volume => volume.DeleteFile(index));
     }
 
     /// <inheritdoc/>
-    public byte[] Rename(string path, string name)
+    public override byte[] Rename(string path, string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        int index = files.Require(path);
+        int index = Files.Require(path);
         ValidateName(name);
-        int taken = files.Find(name);
+        int taken = Files.Find(name);
         return taken >= 0 && taken != index
-            ? throw new IOException($"The volume already has '{files.List()[taken].Path}'.")
+            ? throw Taken(taken)
             : Changed(volume => volume.RenameFile(index, name));
     }
 
     /// <inheritdoc/>
-    public byte[] SetLocked(string path, bool locked)
+    public override byte[] SetLocked(string path, bool locked)
     {
-        _ = files.Require(path);
+        _ = Files.Require(path);
         throw NoLocks();
     }
 
@@ -94,11 +76,7 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
 
     private byte[] Changed(Action<PascalVolume> change)
     {
-        if (Problems.Count != 0)
-        {
-            throw new InvalidDataException($"The disk is damaged, so it is not changed. {Problems[0]}");
-        }
-
+        CheckWhole();
         byte[] changed = [.. disk];
         change(PascalVolume.Read(changed, proDosOrder));
         return image(changed);

@@ -195,7 +195,8 @@ public static class RsDosDisk
                 entry[11],
                 entry[12] != 0,
                 entry[13],
-                entry[15] != 0 ? entry[15] : entry[14] != 0 ? SectorSize : 0));
+                entry[15] != 0 ? entry[15] : entry[14] != 0 ? SectorSize : 0,
+                index));
         }
 
         return files;
@@ -243,6 +244,162 @@ public static class RsDosDisk
             }
 
             granule = next;
+        }
+    }
+
+    /// <summary>
+    ///  Writes a file, in the lowest free granules.
+    /// </summary>
+    /// <param name="image">The JVC image, with no header, which is changed.</param>
+    /// <param name="file">Its name, extension, type and ASCII flag.</param>
+    /// <param name="bytes">Its contents.</param>
+    /// <param name="replaced">The entry it replaces, or null for a new file.</param>
+    /// <param name="bad">Whether a sector, by its number in the image, cannot be written.</param>
+    /// <exception cref="InvalidDataException">The replaced file's granules are damaged.</exception>
+    /// <exception cref="InvalidOperationException">The file does not fit.</exception>
+    internal static void Write(
+        byte[] image,
+        (string Name, string Extension, byte Type, bool Ascii) file,
+        ReadOnlySpan<byte> bytes,
+        RsDosEntry? replaced,
+        Func<int, bool> bad)
+    {
+        if (replaced is not null) { Delete(image, replaced); }
+        int index = replaced?.Index ?? FreeEntry(image);
+        string shown = Shown(file.Name, file.Extension);
+        if (index < 0)
+        {
+            throw new InvalidOperationException($"{shown} does not fit on the disk: its directory is full.");
+        }
+
+        // Disk BASIC gives a file with nothing in it a granule too, of no sectors.
+        int sectors = (bytes.Length + SectorSize - 1) / SectorSize;
+        int granules = Math.Max(1, (sectors + GranuleSectors - 1) / GranuleSectors);
+        HashSet<int> used = Used(image, except: -1);
+        Span<byte> table = image.AsSpan(Offset(DirectoryTrack, AllocationSector), Granules);
+        List<int> free = [];
+        for (int granule = 0; granule < Granules; granule++)
+        {
+            (int track, int first) = Start(granule);
+            int start = Offset(track, first) / SectorSize;
+            if (table[granule] == Free && !used.Contains(granule) && !Enumerable.Range(start, GranuleSectors).Any(bad))
+            {
+                free.Add(granule);
+            }
+        }
+
+        if (free.Count < granules)
+        {
+            throw new InvalidOperationException($"{shown} does not fit on the disk: it needs {granules} granules, and {free.Count} are free.");
+        }
+
+        for (int part = 0; part < granules; part++)
+        {
+            (int track, int sector) = Start(free[part]);
+            int offset = part * GranuleSectors * SectorSize;
+            bytes.Slice(offset, Math.Min(GranuleSectors * SectorSize, bytes.Length - offset)).CopyTo(image.AsSpan(Offset(track, sector)));
+            table[free[part]] = part == granules - 1 ? (byte)(Last + sectors - (part * GranuleSectors)) : (byte)free[part + 1];
+        }
+
+        // An entry past the one that ended the directory is not a file's, and must not become one.
+        Span<byte> entry = Entry(image, index);
+        if (entry[0] == Free && index + 1 < DirectorySectors * (SectorSize / EntrySize))
+        {
+            Entry(image, index + 1)[0] = Free;
+        }
+
+        int lastBytes = sectors == 0 ? 0 : bytes.Length - ((sectors - 1) * SectorSize);
+        entry.Clear();
+        Name(entry, file.Name, file.Extension);
+        entry[11] = file.Type;
+        entry[12] = file.Ascii ? (byte)0xFF : (byte)0;
+        entry[13] = (byte)free[0];
+        entry[14] = (byte)(lastBytes >> 8);
+        entry[15] = (byte)lastBytes;
+    }
+
+    /// <summary>
+    ///  Deletes a file, as <c>KILL</c> does: a zero for its name's first character, and its granules free.
+    /// </summary>
+    /// <param name="image">The JVC image, with no header, which is changed.</param>
+    /// <param name="file">The file's entry.</param>
+    /// <exception cref="InvalidDataException">The file's granules do not end.</exception>
+    internal static void Delete(byte[] image, RsDosEntry file)
+    {
+        // A granule that another file has too stays in use.
+        HashSet<int> others = Used(image, file.Index);
+        List<int> granules = Chain(image, file.FirstGranule);
+        foreach (int granule in granules.Where(granule => !others.Contains(granule)))
+        {
+            image[Offset(DirectoryTrack, AllocationSector) + granule] = Free;
+        }
+
+        Entry(image, file.Index)[0] = 0;
+    }
+
+    /// <summary>
+    ///  Renames a file.
+    /// </summary>
+    /// <param name="image">The JVC image, with no header, which is changed.</param>
+    /// <param name="file">The file's entry.</param>
+    /// <param name="name">Its new name.</param>
+    /// <param name="extension">Its new extension, or empty.</param>
+    internal static void Rename(byte[] image, RsDosEntry file, string name, string extension) =>
+        Name(Entry(image, file.Index), name, extension);
+
+    private static void Name(Span<byte> entry, string name, string extension)
+    {
+        Encoding.ASCII.GetBytes(name.PadRight(8)).CopyTo(entry);
+        Encoding.ASCII.GetBytes(extension.PadRight(3)).CopyTo(entry[8..]);
+    }
+
+    private static Span<byte> Entry(byte[] image, int index) =>
+        image.AsSpan(Offset(DirectoryTrack, FirstDirectorySector) + (index * EntrySize), EntrySize);
+
+    // The first entry that no file has, or -1.
+    private static int FreeEntry(byte[] image)
+    {
+        for (int index = 0; index < DirectorySectors * (SectorSize / EntrySize); index++)
+        {
+            if (Entry(image, index)[0] is 0 or Free) { return index; }
+        }
+
+        return -1;
+    }
+
+    // The granules of every file but the one at an entry, but for those whose granules do not end.
+    private static HashSet<int> Used(byte[] image, int except)
+    {
+        HashSet<int> used = [];
+        foreach (RsDosEntry file in Entries(image).Where(file => file.Index != except))
+        {
+            try
+            {
+                used.UnionWith(Chain(image, file.FirstGranule));
+            }
+            catch (InvalidDataException)
+            {
+                // The table still says that they are in use.
+            }
+        }
+
+        return used;
+    }
+
+    // A file's granules, in its order.
+    private static List<int> Chain(ReadOnlySpan<byte> image, int first)
+    {
+        ReadOnlySpan<byte> table = Table(image);
+        List<int> granules = [];
+        for (int granule = first; ; granule = table[granule])
+        {
+            if (granule >= Granules || granules.Contains(granule))
+            {
+                throw new InvalidDataException("A file's granules do not end.");
+            }
+
+            granules.Add(granule);
+            if (table[granule] >= Last) { return granules; }
         }
     }
 

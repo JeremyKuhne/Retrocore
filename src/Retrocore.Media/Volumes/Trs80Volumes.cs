@@ -19,8 +19,9 @@ internal static class Trs80Volumes
     ///  Reads an LDOS, TRSDOS 6 or LS-DOS disk.
     /// </summary>
     /// <param name="disk">The disk.</param>
+    /// <param name="image">Makes the image of the disk with a change, or null when the image is only read.</param>
     /// <returns>The volume, or null when the disk is not one of theirs that Retrocore reads.</returns>
-    internal static IMediaVolume? Ldos(FloppyDisk disk)
+    internal static IMediaVolume? Ldos(FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? image)
     {
         LdosLayout layout;
         byte[] table;
@@ -77,15 +78,14 @@ internal static class Trs80Volumes
                 problem = exception.Message;
             }
 
-            // Protection levels 5 to 7, READ, EXEC and NO, let nobody write without the password; the directory leaves
-            // out invisible files and the system's.
+            // The directory leaves out invisible files and the system's.
             volume.Add(
                 new(
                     file.FullName,
                     file.FullName,
                     file.Extension,
                     file.Length,
-                    Locked: (file.Attributes & 0x07) >= 5,
+                    Locked: file.Locked,
                     Sectors: (file.Sectors + layout.SectorsPerGranule - 1) / layout.SectorsPerGranule,
                     Hidden: (file.Attributes & 0x48) != 0,
                     Problem: problem),
@@ -93,15 +93,17 @@ internal static class Trs80Volumes
                 file.FullName.Replace('/', '.'));
         }
 
-        return volume;
+        // Another system's table and directory may have more in them than Retrocore keeps.
+        return image is null || system == OtherSystem ? volume : new LdosFiles(volume, files, image);
     }
 
     /// <summary>
     ///  Reads an RS-DOS disk's first 35 tracks.
     /// </summary>
     /// <param name="disk">The disk.</param>
+    /// <param name="make">Makes the image of the disk with a change, or null when the image is only read.</param>
     /// <returns>The volume, or null when the disk is not RS-DOS's.</returns>
-    internal static IMediaVolume? RsDos(FloppyDisk disk)
+    internal static IMediaVolume? RsDos(FloppyDisk disk, Func<Action<FloppyDisk>, byte[]>? make)
     {
         byte[] image = new byte[RsDosDisk.Tracks * RsDosDisk.SectorsPerTrack * RsDosDisk.SectorSize];
         int missing = 0;
@@ -179,7 +181,7 @@ internal static class Trs80Volumes
                 contents);
         }
 
-        return volume;
+        return make is null ? volume : new RsDosFiles(volume, entries, image, make);
     }
 
     private static bool IsPrintable(string name) => name.Length != 0 && name.All(character => character is >= ' ' and <= '~');

@@ -208,7 +208,6 @@ internal static class MediaCommand
         (string own, string? type, int? address) = HostFile.ParseName(Path.GetFileName(file));
         bool given = name is not null;
         name = (name ?? own).TrimEnd(' ');
-        options = new(options.Type ?? type, options.Address ?? address);
         byte[] contents = File.ReadAllBytes(file);
         Change(image, number, error, volume =>
         {
@@ -230,7 +229,7 @@ internal static class MediaCommand
             }
 
             MediaFile? there = Seek(volume, name);
-
+            if (volume.HasAppleTypes) { options = new(options.Type ?? type, options.Address ?? address); }
             byte[] changed = volume.Write(name, contents, options, overwrite);
             name = there?.Path ?? name;
             return changed;

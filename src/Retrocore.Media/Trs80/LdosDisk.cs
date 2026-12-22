@@ -30,7 +30,8 @@ namespace Retrocore.Media.Trs80;
 ///   sectors it uses, low byte first, and four extents and a fifth pair for a link, each extent a cylinder and a byte
 ///   of the granule it starts at in bits 5 to 7 and the granules it runs for less one in bits 0 to 4, which go on into
 ///   the next cylinders; <c>$FF</c> ends them, and <c>$FE</c> and an entry's HIT position lead on to an extension
-///   entry's.
+///   entry's. An extension entry has bits 7 and 4 of its attributes, and in its second byte the HIT position of the entry
+///   before it (<i>The Programmer's Guide to TRSDOS Version 6</i>, 5.4).
 ///  </para>
 ///  <para>
 ///   The name's hash takes each of its 11 bytes, padded with spaces, into a byte by exclusive or, rotating the byte
@@ -58,7 +59,6 @@ public static class LdosDisk
     private const int EntrySize = 32;
     private const int EntriesPerSector = SectorSize / EntrySize;
     private const int Extents = 4;
-    private const int MostGranulesInExtent = 32;
 
     /// <summary>
     ///  Adds a file to the disk, in user files' directory entries and the lowest free granules.
@@ -72,109 +72,18 @@ public static class LdosDisk
     ///  single-sided LDOS disk of 256-byte sectors.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    ///  The file does not fit: the disk has too few free granules, they make more than four extents, or the directory
-    ///  is full.
+    ///  The file does not fit: the disk has too few free granules, or its directory too few entries.
     /// </exception>
     public static void Add(FloppyDisk disk, string name, string extension, ReadOnlySpan<byte> contents)
     {
         LdosLayout layout = LdosLayout.Of(disk);
         byte[] key = Key(name, extension);
-        string file = Shown(name, extension);
-        if (Find(layout, key) is not null) { throw new ArgumentException($"The disk already has {file}."); }
-
-        byte[] gat = layout.Read(layout.Directory, 0);
-        byte[] hit = layout.Read(layout.Directory, 1);
-        int sectors = (contents.Length + SectorSize - 1) / SectorSize;
-        int granules = (sectors + layout.SectorsPerGranule - 1) / layout.SectorsPerGranule;
-
-        // The lowest free granules, in extents of granules that follow each other, the directory's cylinder between.
-        List<(int Cylinder, int Granule)> free = [.. layout.Granules().Where(granule => (gat[granule.Cylinder] & (1 << granule.Granule)) == 0)];
-        if (free.Count < granules)
+        if (Find(layout, key) is not null)
         {
-            throw new InvalidOperationException(
-                $"{file} does not fit on the disk: it needs {granules} granules of {layout.SectorsPerGranule} sectors, and the disk has {free.Count} free.");
+            throw new ArgumentException($"The disk already has {Shown(name, extension)}.");
         }
 
-        List<(int Cylinder, int Granule, int Count)> extents = [];
-        (int Cylinder, int Granule) end = (-1, 0);
-        foreach ((int cylinder, int granule) in free.Take(granules))
-        {
-            if (extents.Count > 0
-                && extents[^1].Count < MostGranulesInExtent
-                && layout.Next(end.Cylinder, end.Granule) == (cylinder, granule))
-            {
-                extents[^1] = extents[^1] with { Count = extents[^1].Count + 1 };
-            }
-            else
-            {
-                extents.Add((cylinder, granule, 1));
-            }
-
-            end = (cylinder, granule);
-        }
-
-        if (extents.Count > Extents)
-        {
-            throw new InvalidOperationException(
-                $"{file} does not fit on the disk: its free granules are in {extents.Count} pieces, and an entry holds {Extents}.");
-        }
-
-        int slot = -1;
-        foreach (int position in Slots(layout))
-        {
-            if (hit[position] == 0 && (layout.Entry(position)[0] & InUse) == 0)
-            {
-                slot = position;
-                break;
-            }
-        }
-
-        if (slot < 0)
-        {
-            throw new InvalidOperationException($"{file} does not fit on the disk: its directory is full.");
-        }
-
-        // The file's sectors, the last filled out with zeros, then the granules marked in use.
-        int written = 0;
-        foreach ((int cylinder, int granule, int count) in extents)
-        {
-            (int atCylinder, int atGranule) = (cylinder, granule);
-            for (int run = 0; run < count; run++)
-            {
-                for (int sector = 0; sector < layout.SectorsPerGranule && written < sectors; sector++, written++)
-                {
-                    byte[] data = new byte[SectorSize];
-                    contents.Slice(written * SectorSize, Math.Min(SectorSize, contents.Length - (written * SectorSize))).CopyTo(data);
-                    layout.Write(atCylinder, (atGranule * layout.SectorsPerGranule) + sector, data);
-                }
-
-                gat[atCylinder] |= (byte)(1 << atGranule);
-                if (run + 1 < count) { (atCylinder, atGranule) = layout.Next(atCylinder, atGranule); }
-            }
-        }
-
-        byte[] entry = new byte[EntrySize];
-        entry[0] = InUse;
-        entry[3] = (byte)(contents.Length % SectorSize);
-        key.CopyTo(entry, 5);
-        entry[16] = entry[18] = BlankPassword & 0xFF;
-        entry[17] = entry[19] = BlankPassword >> 8;
-        entry[20] = (byte)sectors;
-        entry[21] = (byte)(sectors >> 8);
-        entry.AsSpan(22).Fill(0xFF);
-        for (int index = 0; index < extents.Count; index++)
-        {
-            (int cylinder, int granule, int count) = extents[index];
-            entry[22 + (index * 2)] = (byte)cylinder;
-            entry[23 + (index * 2)] = (byte)((granule << 5) | (count - 1));
-        }
-
-        byte[] directory = layout.Read(layout.Directory, (slot & 0x1F) + 2);
-        entry.CopyTo(directory, (slot >> 5) * EntrySize);
-        hit[slot] = Hash(key);
-        layout.Write(layout.Directory, (slot & 0x1F) + 2, directory);
-        layout.Write(layout.Directory, 1, hit);
-        layout.Write(layout.Directory, 0, gat);
+        LdosChanges.Add(layout, name, extension, contents);
     }
 
     /// <summary>
@@ -300,10 +209,21 @@ public static class LdosDisk
                 Length(entry),
                 entry[20] | (entry[21] << 8),
                 position,
-                Hash(entry.AsSpan(5, 11)) == hit[position]));
+                Hash(entry.AsSpan(5, 11)) == hit[position],
+                IsLocked(layout, entry)));
         }
 
         return files;
+    }
+
+    // Whether nobody deletes the file without its owner's password: it has one, and the level that the user's password
+    // gives, or that anyone has when the user's is blank, is past REMOVE. A disk with LS-DOS 6.3's dates has no user's
+    // password, but the time there.
+    private static bool IsLocked(LdosLayout layout, byte[] entry)
+    {
+        bool owned = (entry[16] | (entry[17] << 8)) != BlankPassword;
+        bool user = !layout.HasTimes && (entry[18] | (entry[19] << 8)) != BlankPassword;
+        return owned && (user || (entry[0] & 0x07) > 1);
     }
 
     // An entry's file's bytes: whole sectors, but for the last, whose bytes are 0 for all of it.
@@ -348,12 +268,20 @@ public static class LdosDisk
         return null;
     }
 
-    // Every HIT position the directory's sectors hold, in the HIT's order.
-    private static IEnumerable<int> AllSlots(LdosLayout layout) =>
+    /// <summary>
+    ///  Gets every HIT position the directory's sectors hold, in the HIT's order.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <returns>The positions.</returns>
+    internal static IEnumerable<int> AllSlots(LdosLayout layout) =>
         Enumerable.Range(0, EntriesPerSector * 32).Where(position => (position & 0x1F) < layout.DirectorySectors);
 
-    // The positions a user's file may take: all but the system's, the first two entries of the first eight sectors.
-    private static IEnumerable<int> Slots(LdosLayout layout) =>
+    /// <summary>
+    ///  Gets the positions a user's file may take: all but the system's, the first two entries of the first eight sectors.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <returns>The positions.</returns>
+    internal static IEnumerable<int> Slots(LdosLayout layout) =>
         AllSlots(layout).Where(position => !((position >> 5) < 2 && (position & 0x1F) < 8));
 
     /// <summary>
@@ -370,7 +298,14 @@ public static class LdosDisk
             && (text.Length == 0 || char.IsAsciiLetterUpper(text[0]))
             && text.All(character => char.IsAsciiLetterUpper(character) || char.IsAsciiDigit(character));
 
-    private static byte[] Key(string name, string extension)
+    /// <summary>
+    ///  Gets a name and extension as an entry has them, padded with spaces to 8 and 3.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="extension">The extension, or empty.</param>
+    /// <returns>The 11 bytes.</returns>
+    /// <exception cref="ArgumentException">The name or extension is not one (<see cref="IsName"/>).</exception>
+    internal static byte[] Key(string name, string extension)
     {
         if (name.Length == 0 || !IsPart(name, 8))
         {

@@ -27,33 +27,12 @@ internal sealed class CpmFiles(
     IReadOnlyList<(int User, string Name, string Type)> names,
     byte[] records,
     CpmGeometry geometry,
-    Func<byte[], byte[]> image) : IEditableVolume
+    Func<byte[], byte[]> image) : FlatFiles(files)
 {
     private const int LastUser = 15;
 
     /// <inheritdoc/>
-    public string FileSystem => files.FileSystem;
-
-    /// <inheritdoc/>
-    public string Name => files.Name;
-
-    /// <inheritdoc/>
-    public VolumeSpace? Space => files.Space;
-
-    /// <inheritdoc/>
-    public IReadOnlyList<string> Problems => files.Problems;
-
-    /// <inheritdoc/>
-    public IReadOnlyList<MediaFile> List(string directory = "") => files.List(directory);
-
-    /// <inheritdoc/>
-    public byte[] Read(string path) => files.Read(path);
-
-    /// <inheritdoc/>
-    public HostFile Export(string path) => files.Export(path);
-
-    /// <inheritdoc/>
-    public byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
+    public override byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
         ArgumentNullException.ThrowIfNull(path);
         options ??= new();
@@ -62,8 +41,8 @@ internal sealed class CpmFiles(
             throw new ArgumentException("A CP/M file has no type but the end of its name, and no address.", nameof(options));
         }
 
-        int index = files.Find(path);
-        MediaFileRules.Exists(index < 0 ? null : files.List()[index], overwrite);
+        int index = Files.Find(path);
+        MediaFileRules.Exists(index < 0 ? null : Files.List()[index], overwrite);
         (int user, string name, string type) = index < 0 ? Parse(path, defaultUser: 0) : Own(index);
         byte[] data = contents.ToArray();
         return Changed(changed =>
@@ -82,9 +61,9 @@ internal sealed class CpmFiles(
     }
 
     /// <inheritdoc/>
-    public byte[] Delete(string path)
+    public override byte[] Delete(string path)
     {
-        (int user, string name, string type) = Own(files.Require(path));
+        (int user, string name, string type) = Own(Files.Require(path));
         return Changed(changed => CpmDisk.Delete(changed, geometry, name, type, user));
     }
 
@@ -95,10 +74,10 @@ internal sealed class CpmFiles(
     ///   one it stays the same user's.
     ///  </para>
     /// </remarks>
-    public byte[] Rename(string path, string name)
+    public override byte[] Rename(string path, string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        int index = files.Require(path);
+        int index = Files.Require(path);
         (int user, string name, string type) old = Own(index);
         (int user, string name, string type) next = Parse(name, old.user);
         int taken = names.ToList().FindIndex(file => file.User == next.user
@@ -106,21 +85,21 @@ internal sealed class CpmFiles(
             && MediaFileRules.Same(file.Type, next.type));
 
         return taken >= 0 && taken != index
-            ? throw new IOException($"The volume already has '{files.List()[taken].Path}'.")
+            ? throw Taken(taken)
             : Changed(changed => CpmDisk.Rename(changed, geometry, old, next));
     }
 
     /// <inheritdoc/>
-    public byte[] SetLocked(string path, bool locked)
+    public override byte[] SetLocked(string path, bool locked)
     {
-        (int user, string name, string type) = Own(files.Require(path));
+        (int user, string name, string type) = Own(Files.Require(path));
         return Changed(changed => CpmDisk.SetReadOnly(changed, geometry, name, type, user, locked));
     }
 
     // A file's own names, when it is one that is changed.
     private (int User, string Name, string Type) Own(int index) => names[index].User <= LastUser
         ? names[index]
-        : throw new IOException($"'{files.List()[index].Path}' is the system's, a user's over {LastUser}, so it is not changed.");
+        : throw new IOException($"'{Files.List()[index].Path}' is the system's, a user's over {LastUser}, so it is not changed.");
 
     private byte[] Changed(Action<byte[]> change)
     {

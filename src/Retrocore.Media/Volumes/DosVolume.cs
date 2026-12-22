@@ -11,31 +11,13 @@ namespace Retrocore.Media.Volumes;
 /// <param name="disk">The disk's sectors, in DOS's order.</param>
 /// <param name="sectorsPerTrack">16 or 13.</param>
 /// <param name="image">Makes the image of changed sectors, in DOS's order.</param>
-internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : IEditableVolume
+internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTrack, Func<byte[], byte[]> image) : FlatFiles(files)
 {
     /// <inheritdoc/>
-    public string FileSystem => files.FileSystem;
+    public override bool HasAppleTypes => true;
 
     /// <inheritdoc/>
-    public string Name => files.Name;
-
-    /// <inheritdoc/>
-    public VolumeSpace? Space => files.Space;
-
-    /// <inheritdoc/>
-    public IReadOnlyList<string> Problems => files.Problems;
-
-    /// <inheritdoc/>
-    public IReadOnlyList<MediaFile> List(string directory = "") => files.List(directory);
-
-    /// <inheritdoc/>
-    public byte[] Read(string path) => files.Read(path);
-
-    /// <inheritdoc/>
-    public HostFile Export(string path) => files.Export(path);
-
-    /// <inheritdoc/>
-    public byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
+    public override byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
     {
         ArgumentNullException.ThrowIfNull(path);
 
@@ -48,8 +30,8 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         }
 
         DosDiskEditor editor = Editor();
-        int index = files.Find(path);
-        MediaFile? existing = index < 0 ? null : files.List()[index];
+        int index = Files.Find(path);
+        MediaFile? existing = index < 0 ? null : Files.List()[index];
         MediaFileRules.Exists(existing, overwrite);
         DosFileType type = options.Type is { } named
             ? AppleVolumes.DosType(named)
@@ -68,7 +50,7 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
     }
 
     /// <inheritdoc/>
-    public byte[] Delete(string path)
+    public override byte[] Delete(string path)
     {
         DosDiskEditor editor = Editor();
         editor.Delete(Unlocked(path));
@@ -76,16 +58,16 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
     }
 
     /// <inheritdoc/>
-    public byte[] Rename(string path, string name)
+    public override byte[] Rename(string path, string name)
     {
         ArgumentNullException.ThrowIfNull(name);
         name = name.TrimEnd(' ');
         DosDiskEditor editor = Editor();
         int index = Unlocked(path);
-        int taken = files.Find(name);
+        int taken = Files.Find(name);
         if (taken >= 0 && taken != index)
         {
-            throw new IOException($"The volume already has '{files.List()[taken].Path}'.");
+            throw new IOException($"The volume already has '{Files.List()[taken].Path}'.");
         }
 
         editor.Rename(index, name);
@@ -93,10 +75,10 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
     }
 
     /// <inheritdoc/>
-    public byte[] SetLocked(string path, bool locked)
+    public override byte[] SetLocked(string path, bool locked)
     {
         DosDiskEditor editor = Editor();
-        editor.SetLocked(files.Require(path), locked);
+        editor.SetLocked(Files.Require(path), locked);
         return image(editor.Disk);
     }
 
@@ -107,8 +89,8 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
     // A file's place in the catalog, unless it is locked.
     private int Unlocked(string path)
     {
-        int index = files.Require(path);
-        MediaFile file = files.List()[index];
+        int index = Files.Require(path);
+        MediaFile file = Files.List()[index];
         return file.Locked ? throw new IOException($"'{file.Path}' is locked.") : index;
     }
 

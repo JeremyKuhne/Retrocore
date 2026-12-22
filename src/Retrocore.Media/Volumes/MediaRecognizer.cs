@@ -221,7 +221,7 @@ public static class MediaRecognizer
             ? change => FloppyChanges.Make(image, format, change)
             : null;
 
-        IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk), Trs80Volumes.RsDos(disk)];
+        IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk, make), Trs80Volumes.RsDos(disk, make)];
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
         if (found.Count == 0
             && Attempt(() => Kaypro(

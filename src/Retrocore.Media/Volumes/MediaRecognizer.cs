@@ -1,0 +1,336 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media.Acorn;
+using Retrocore.Media.Atari;
+using Retrocore.Media.Commodore;
+using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  Finds what an image holds: its format, and the volumes on it.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The contents decide first: a format's signature, then the size of an image that has none together with a directory
+///   that reads as its file system's. The extension orders readings that all fit, such as a 140K image that has a
+///   directory in both sector orders. Only an Acorn image needs it: <c>.dsd</c> says that it has two sides, which
+///   nothing in it does, and without <c>.ssd</c> or <c>.dsd</c> its catalogue must be undamaged and of a usual size.
+///  </para>
+///  <para>
+///   Tapes are recognized by their formats, but their files are not listed yet.
+///  </para>
+/// </remarks>
+public static class MediaRecognizer
+{
+    private const int AppleTrack = 16 * DosDisk.SectorSize;
+    private const int ThirteenSectorDisk = DosDisk.TrackCount * 13 * DosDisk.SectorSize;
+
+    /// <summary>
+    ///  Reads an image.
+    /// </summary>
+    /// <param name="image">The image's bytes, which are not changed.</param>
+    /// <param name="extension">The image's extension, with or without its dot, or null.</param>
+    /// <returns>
+    ///  Every way the image reads, the likeliest first. An image that holds no volume Retrocore reads has one reading,
+    ///  with no volumes.
+    /// </returns>
+    public static IReadOnlyList<MediaReading> Read(byte[] image, string? extension = null)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        string kind = (extension ?? "").TrimStart('.').ToUpperInvariant();
+        if (Signed(image) is { } signed) { return signed; }
+
+        List<MediaReading> readings = [];
+        if (image.Length % AppleTrack == 0 && image.Length / AppleTrack is >= 35 and <= 40)
+        {
+            // A .po or .hdv image is ProDOS's order, any other DOS's, unless the contents say otherwise.
+            bool[] orders = kind is "PO" or "HDV" ? [true, false] : [false, true];
+            readings.AddRange(AppleSectors(image, orders, [], order => order ? "ProDOS order" : "DOS order"));
+        }
+        else if (image.Length == ThirteenSectorDisk && IsThirteenSectorVtoc(image))
+        {
+            readings.Add(new("D13", [AppleVolumes.Dos(image, 13)], []));
+        }
+        else if (ProDosVolume.IsVolume(image))
+        {
+            readings.Add(BlockReading(image, "ProDOS blocks"));
+        }
+
+        if (D64Format.IsD64(image) && CommodoreVolumes.Read(image) is { } commodore)
+        {
+            readings.Add(new("D64", [commodore], DamagedSectors(image)));
+        }
+
+        if (TpddVolumes.IsImage(image.Length) && Attempt(() => TpddVolumes.Read(image)) is { } portable)
+        {
+            readings.Add(new(portable.Count == 1 ? "PDD1" : "PDD2", portable, []));
+        }
+
+        bool doubleSided = AcornDiskImage.IsDoubleSided(kind);
+        bool named = doubleSided || kind == "SSD";
+        List<IMediaVolume> sides =
+        [
+            .. AcornVolumes.Sides(image, doubleSided).Select(side => AcornVolumes.Read(side, named)).OfType<IMediaVolume>()
+        ];
+
+        if (sides.Count != 0) { readings.Add(new(doubleSided ? "DSD" : "SSD", sides, [])); }
+
+        // The TRS-80's formats have no signature to trust, so each is one only when a directory reads through it.
+        if (Attempt(() => JvcFormat.Read(image)) is { } jvc) { AddFloppy(readings, jvc, "JVC"); }
+        if (Attempt(() => Jv3Format.IsJv3(image) ? Jv3Format.Read(image) : null) is { } jv3)
+        {
+            AddFloppy(readings, jv3, "JV3");
+        }
+
+        if (Attempt(() => DmkFormat.IsDmk(image) ? DmkFormat.Read(image) : null) is { } dmk)
+        {
+            AddFloppy(readings, dmk, "DMK");
+        }
+
+        if (Attempt(() => Jv1Format.Read(image)) is { } jv1) { AddFloppy(readings, jv1, "JV1"); }
+
+        if (readings.Count == 0)
+        {
+            string format = ImdFormat.IsImd(image) ? "IMD" : TelediskFormat.IsTeledisk(image) ? "TD0" : kind;
+            return [new(format.Length == 0 ? "Unknown" : format, [], [])];
+        }
+
+        // The extension's own format first; the sort keeps the others in the order above.
+        return [.. readings.OrderByDescending(reading => kind.Length != 0 && reading.Format == kind)];
+    }
+
+    // An image whose format its first bytes give, or null.
+    private static List<MediaReading>? Signed(byte[] image)
+    {
+        if (image.AsSpan().StartsWith("WOZ1"u8) || image.AsSpan().StartsWith("WOZ2"u8))
+        {
+            // A disk of 13 sectors a track, a copy-protected one or a 3.5-inch one has no 16 sectors to read.
+            SectorImage? sectors = Attempt(() => SectorDiskReader.Decode(WozDisk.Load(image), proDosOrder: false));
+            return Or("WOZ", sectors is null ? [] : AppleSectors(sectors.Bytes, [false], sectors.Unreadable, _ => "WOZ"), sectors?.Unreadable);
+        }
+
+        if (TwoImgContainer.IsTwoImg(image))
+        {
+            bool proDosOrder = false;
+            byte[]? data = Attempt(() => TwoImgContainer.Data(image, out proDosOrder).ToArray());
+            if (data is null) { return Or("2MG", []); }
+            if (data.Length % AppleTrack == 0 && data.Length / AppleTrack is >= 35 and <= 40)
+            {
+                return Or("2MG", AppleSectors(data, [proDosOrder], [], _ => "2MG"));
+            }
+
+            return Or("2MG", ProDosVolume.IsVolume(data) ? [BlockReading(data, "2MG")] : []);
+        }
+
+        if (image.Length > DiskCopyImage.HeaderSize && image[0x52] == 1 && image[0x53] == 0 && Attempt(() => DiskCopyImage.Load(image)) is { } copy)
+        {
+            byte[] data = copy.Data.ToArray();
+            return Or("DiskCopy 4.2", ProDosVolume.IsVolume(data) ? [BlockReading(data, "DiskCopy 4.2")] : []);
+        }
+
+        if (A2rImage.IsA2r(image))
+        {
+            (FloppyDisk Disk, IReadOnlyList<A2rTrack> Tracks)? flux = Attempt<(FloppyDisk, IReadOnlyList<A2rTrack>)?>(
+                () => A2rFormat.Decode(image));
+
+            return flux is { } read ? Floppy(read.Disk, "A2R", LostSectors(read.Tracks)) : Or("A2R", []);
+        }
+
+        // These two start as an Acorn disk's title could, so one is its format only when it reads.
+        if (ImdFormat.IsImd(image) && Attempt(() => ImdFormat.Read(image)) is { } imd) { return Floppy(imd, "IMD"); }
+        if (TelediskFormat.IsTeledisk(image) && Attempt(() => TelediskFormat.Read(image)) is { } teledisk)
+        {
+            return Floppy(teledisk, "TD0");
+        }
+
+        if (G64Format.IsG64(image))
+        {
+            (byte[] Image, IReadOnlyList<string> Unreadable)? sectors = Attempt<(byte[], IReadOnlyList<string>)?>(() => D64Format.Write(G64Format.Read(image)));
+            List<string> notes = [.. (sectors?.Unreadable ?? []).Select(place => $"Did not read, so it is zeros: {place}.")];
+            return Or(
+                "G64",
+                sectors is { } read && CommodoreVolumes.Read(read.Image) is { } volume ? [new("G64", [volume], notes)] : [],
+                notes);
+        }
+
+        if (G64Format.IsG71(image)) { return Or("G71", []); }
+        if (AtariDisk.IsAtr(image)) { return Or("ATR", []); }
+        if (T64Format.IsT64(image)) { return Or("T64", []); }
+        if (TapFormat.IsTap(image)) { return Or("TAP", []); }
+        if (UefFormat.IsUef(image)) { return Or("UEF", []); }
+        return image.AsSpan().StartsWith("RIFF"u8) ? Or("WAV", []) : null;
+    }
+
+    private static List<MediaReading> Or(string format, List<MediaReading> readings, IReadOnlyList<string>? notes = null) =>
+        readings.Count != 0 ? readings : [new(format, [], notes ?? [])];
+
+    // A disk whose format is known, so its notes stand though no volume reads.
+    private static List<MediaReading> Floppy(FloppyDisk disk, string format, params IReadOnlyList<string> lost)
+    {
+        List<string> notes = [.. lost, .. BadChecksums(disk)];
+        return Or(format, [.. FloppyVolumes(disk).Select(volume => new MediaReading(format, [volume], notes))], notes);
+    }
+
+    private static void AddFloppy(List<MediaReading> readings, FloppyDisk disk, string format)
+    {
+        List<string> notes = BadChecksums(disk);
+        foreach (IMediaVolume volume in FloppyVolumes(disk)) { readings.Add(new(format, [volume], notes)); }
+    }
+
+    private static IEnumerable<IMediaVolume> FloppyVolumes(FloppyDisk disk)
+    {
+        IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk), Trs80Volumes.RsDos(disk)];
+        return volumes.OfType<IMediaVolume>();
+    }
+
+    // The sectors of a flux image that the disk leaves out.
+    private static List<string> LostSectors(IReadOnlyList<A2rTrack> tracks)
+    {
+        List<string> notes = [];
+        foreach (A2rTrack track in tracks)
+        {
+            string place = $"Track {track.Cylinder}, side {track.Side}, sectors";
+            if (track.IdCrcErrors != 0)
+            {
+                notes.Add($"{place}: {track.IdCrcErrors} with a bad checksum in the ID did not read.");
+            }
+
+            if (track.MissingData != 0) { notes.Add($"{place}: {track.MissingData} with no data did not read."); }
+        }
+
+        return notes;
+    }
+
+    private static List<string> BadChecksums(FloppyDisk disk)
+    {
+        List<string> notes = [];
+        foreach ((int cylinder, int side, IReadOnlyList<FloppySector> sectors) in disk.Tracks())
+        {
+            foreach (FloppySector sector in sectors.Where(sector => sector.CrcError))
+            {
+                notes.Add($"Track {cylinder}, side {side}, sector {sector.Sector} has a bad checksum, and reads as it is.");
+            }
+        }
+
+        return notes;
+    }
+
+    // The sectors that a D64 image's error codes, when it has them, mark damaged.
+    private static List<string> DamagedSectors(ReadOnlySpan<byte> image)
+    {
+        List<string> notes = [];
+        ReadOnlySpan<byte> codes = image[D64Format.Size..];
+        for (int track = 1; codes.Length != 0 && track <= GcrLayout.Tracks; track++)
+        {
+            for (int sector = 0; sector < GcrLayout.SectorsOn(track); sector++)
+            {
+                byte code = codes[GcrLayout.FirstSector(track) + sector];
+                if (code <= 1) { continue; }
+                notes.Add($"Track {track}, sector {sector} is marked damaged (code ${code:X2}), and reads as it is.");
+            }
+        }
+
+        return notes;
+    }
+
+    // The readings of a disk of 16 sectors a track, one for each sector order a directory reads in. A disk made for two
+    // systems has both in one order, so in one reading.
+    private static List<MediaReading> AppleSectors(byte[] image, bool[] orders, IReadOnlyList<string> notes, Func<bool, string> format)
+    {
+        bool? dos = Best(orders, order => DiskIIImage.DosScore(image, order));
+        bool? proDos = Best(orders, order => DiskIIImage.ProDosScore(image, order));
+        bool? pascal = image.Length == DiskBlocks.DiskSize ? Best(orders, order => DiskIIImage.PascalScore(image, order)) : null;
+        List<MediaReading> readings = [];
+        foreach (bool order in orders)
+        {
+            List<IMediaVolume> volumes = [];
+            List<string> found = [.. notes];
+            byte[] sectors = order ? DosDisk.FromProDosOrder(image) : image;
+            if (dos == order) { volumes.Add(AppleVolumes.Dos(sectors, 16)); }
+            if (proDos == order)
+            {
+                MediaReading blocks = BlockReading(Blocks(image, order), "");
+                volumes.AddRange(blocks.Volumes);
+                found.AddRange(blocks.Notes);
+            }
+
+            if (pascal == order && Attempt(() => PascalVolume.Read(image, order)) is { } disk)
+            {
+                volumes.Add(AppleVolumes.Pascal(disk));
+            }
+
+            if (volumes.Count != 0 || found.Count != notes.Count) { readings.Add(new(format(order), volumes, found)); }
+        }
+
+        return readings;
+    }
+
+    // The order a directory reads best in, the first when it reads as well in both, or null when it reads in neither.
+    private static bool? Best(bool[] orders, Func<bool, int> score)
+    {
+        bool? best = null;
+        int most = 0;
+        foreach (bool order in orders)
+        {
+            int found = score(order);
+            if (found > most) { (best, most) = (order, found); }
+        }
+
+        return best;
+    }
+
+    // A sector image as ProDOS's blocks: its own order, or each track's 16 sectors moved to it.
+    private static byte[] Blocks(byte[] image, bool proDosOrder)
+    {
+        if (proDosOrder) { return image; }
+        byte[] blocks = new byte[image.Length];
+        for (int track = 0; track < image.Length / AppleTrack; track++)
+        {
+            // Each track is eight blocks, laid out as the disk's first is.
+            byte[] first = image.AsSpan(track * AppleTrack, AppleTrack).ToArray();
+            for (int block = 0; block < 8; block++)
+            {
+                DiskBlocks.Read(first, proDosOrder: false, block).CopyTo(blocks, (track * AppleTrack) + (block * DiskBlocks.BlockSize));
+            }
+        }
+
+        return blocks;
+    }
+
+    // Blocks with a ProDOS volume directory: its volume, or a note of why that does not open.
+    private static MediaReading BlockReading(byte[] blocks, string format)
+    {
+        try
+        {
+            return new(format, [ProDosVolume.Read(blocks)], []);
+        }
+        catch (InvalidDataException exception)
+        {
+            return new(format, [], [$"The ProDOS volume does not open: {exception.Message}"]);
+        }
+    }
+
+    // Whether a 13-sector disk's track 17, sector 0 is a VTOC: its catalog's place, 122 pairs a list, and the disk's shape.
+    private static bool IsThirteenSectorVtoc(byte[] image)
+    {
+        ReadOnlySpan<byte> vtoc = DosDisk.Sector(image, 13, DosDisk.CatalogTrack, 0);
+        return vtoc[1] is > 0 and < DosDisk.TrackCount && vtoc[2] < 13 && vtoc[0x27] == 122 && vtoc[0x34] == DosDisk.TrackCount && vtoc[0x35] == 13;
+    }
+
+    // What a reader makes of the image, or the default when the image is not what the reader takes.
+    private static T? Attempt<T>(Func<T> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or NotSupportedException or IndexOutOfRangeException or IOException)
+        {
+            return default;
+        }
+    }
+}

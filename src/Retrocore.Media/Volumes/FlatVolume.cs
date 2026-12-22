@@ -1,0 +1,85 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  A volume with no directories, whose files were read when it was opened.
+/// </summary>
+internal sealed class FlatVolume : IMediaVolume
+{
+    private readonly List<(MediaFile File, byte[]? Contents, string HostName, string? Inf)> _files = [];
+    private readonly HashSet<string> _paths = [];
+    private readonly List<string> _problems = [];
+
+    /// <summary>
+    ///  Creates a volume with no files.
+    /// </summary>
+    /// <param name="fileSystem">The file system's name.</param>
+    /// <param name="name">The volume's name, or an empty string.</param>
+    /// <param name="space">The volume's room, or null when it is not known.</param>
+    internal FlatVolume(string fileSystem, string name, VolumeSpace? space)
+    {
+        FileSystem = fileSystem;
+        Name = name;
+        Space = space;
+    }
+
+    /// <inheritdoc/>
+    public string FileSystem { get; }
+
+    /// <inheritdoc/>
+    public string Name { get; }
+
+    /// <inheritdoc/>
+    public VolumeSpace? Space { get; }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Problems => _problems;
+
+    /// <summary>
+    ///  Notes something wrong with the volume.
+    /// </summary>
+    /// <param name="problem">What is wrong.</param>
+    internal void Report(string problem) => _problems.Add(problem);
+
+    /// <summary>
+    ///  Adds a file, giving it a path of its own when an earlier file has its path.
+    /// </summary>
+    /// <param name="file">The file. Contents that did not read leave a problem in it.</param>
+    /// <param name="contents">Its contents, or null when they did not read.</param>
+    /// <param name="hostName">An exact copy's name, before it is made one every local file system takes.</param>
+    /// <param name="inf">An exact copy's <c>.inf</c> file, or null.</param>
+    internal void Add(MediaFile file, byte[]? contents, string? hostName = null, string? inf = null)
+    {
+        string path = file.Path;
+        for (int copy = 2; !_paths.Add(path); copy++) { path = $"{file.Path}#{copy}"; }
+        _files.Add((file with { Path = path }, contents, hostName ?? file.Name, inf));
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<MediaFile> List(string directory = "")
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        return directory.Trim('/').Length == 0
+            ? [.. _files.Select(file => file.File)]
+            : throw new FileNotFoundException($"{FileSystem} has no directories, so the volume has no '{directory}'.", directory);
+    }
+
+    /// <inheritdoc/>
+    public byte[] Read(string path) => Export(path).Contents;
+
+    /// <inheritdoc/>
+    public HostFile Export(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        int index = _files.FindIndex(file => file.File.Path == path);
+        if (index < 0) { index = _files.FindIndex(file => MediaFileRules.Same(file.File.Path, path)); }
+        if (index < 0) { throw new FileNotFoundException($"The volume has no file '{path}'.", path); }
+        (MediaFile file, byte[]? contents, string hostName, string? inf) = _files[index];
+        return contents is null
+            ? throw new InvalidDataException($"'{file.Path}' does not read. {file.Problem}")
+            : new(HostFile.SafeName(hostName), (byte[])contents.Clone(), inf, file.Problem);
+    }
+}

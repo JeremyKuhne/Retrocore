@@ -217,16 +217,8 @@ internal static partial class ImageMetadata
             if (comment.Length != 0) { metadata["comment"] = comment; }
         }
 
-        uint order = BinaryPrimitives.ReadUInt32LittleEndian(header[12..]);
-        long dataOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[24..]);
-        long dataLength = TwoImgContainer.DataLength(header);
-        if (dataOffset == 0)
-        {
-            dataOffset = Math.Max((int)BinaryPrimitives.ReadUInt16LittleEndian(header[8..]), TwoImgContainer.HeaderLength);
-        }
-
-        if (order > 1 || dataOffset > image.Length || dataLength > image.Length - dataOffset) { return; }
-        ReadCatalog(image.AsSpan((int)dataOffset, (int)dataLength).ToArray(), proDosOrder: order == 1, metadata);
+        byte[] data = TwoImgContainer.Data(image, out bool proDosOrder).ToArray();
+        ReadCatalog(data, proDosOrder, metadata);
     }
 
     // A disk's file system and volume: DOS 3.3 or 3.2 by its VTOC, ProDOS (or SOS) by its volume directory, or Pascal.
@@ -250,7 +242,10 @@ internal static partial class ImageMetadata
                 SosVolume volume = image.Length == SixteenSectorDisk ? SosVolume.Read(image, order) : SosVolume.ReadBlocks(image);
                 if (IsVolumeName(volume.Name))
                 {
-                    bool sos = volume.Files.Any(file => file.Name.Equals("SOS.KERNEL", StringComparison.OrdinalIgnoreCase));
+                    // As ProDosVolume tells them apart: by SOS 1.0's 12 entries a directory block, or the kernel.
+                    bool sos = volume.Block(2)[0x24] == 12 || volume.Files.Any(
+                        file => file.Name.Equals("SOS.KERNEL", StringComparison.OrdinalIgnoreCase));
+
                     metadata["fileSystem"] = sos ? "SOS" : "ProDOS";
                     metadata["volume"] = volume.Name;
                     return;

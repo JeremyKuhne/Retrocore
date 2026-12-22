@@ -190,35 +190,47 @@ public sealed class AcornDfsDisk
         image.CopyTo(bytes);
 
         List<AcornDfsEntry> entries = [];
-        Span<char> name = stackalloc char[AcornDfsFile.MaximumNameLength];
         for (int index = 0; index < count / 8; index++)
         {
-            int names = 8 + (index * 8);
-            int info = SectorSize + names;
-            for (int at = 0; at < name.Length; at++) { name[at] = (char)(bytes[names + at] & 0x7F); }
-
-            int mixed = bytes[info + 6];
-            int fileLength = (((mixed >> 4) & 3) << 16) | (bytes[info + 5] << 8) | bytes[info + 4];
-            int start = ((mixed & 3) << 8) | bytes[info + 7];
-            int end = start + SectorsFor(fileLength);
-            if (start < FirstFileSector || end > sectors)
-            {
-                throw new InvalidDataException(
-                    $"Catalogue entry {index} takes sectors {start}-{end - 1}, outside the disk's 2-{sectors - 1}.");
-            }
-
-            AcornDfsFile file = new(
-                (char)(bytes[names + 7] & 0x7F),
-                name.ToString().TrimEnd(' ', '\0'),
-                Address(bytes[info], bytes[info + 1], mixed >> 2),
-                Address(bytes[info + 2], bytes[info + 3], mixed >> 6),
-                bytes.AsSpan(start * SectorSize, fileLength).ToArray(),
-                (bytes[names + 7] & 0x80) != 0);
-
-            entries.Add(new(file, start));
+            (AcornDfsEntry entry, string? problem) = ReadEntry(bytes, index, sectors);
+            if (problem is not null) { throw new InvalidDataException(problem); }
+            entries.Add(entry);
         }
 
         return new(bytes, entries, sectors);
+    }
+
+    /// <summary>
+    ///  Reads a catalogue entry and its file.
+    /// </summary>
+    /// <param name="image">The side's sectors, those the image left off its end included.</param>
+    /// <param name="index">The entry's place, from 0.</param>
+    /// <param name="sectors">The disk's sectors, as its catalogue counts them.</param>
+    /// <returns>The entry, with no contents when it has a problem, and the problem, or null.</returns>
+    internal static (AcornDfsEntry Entry, string? Problem) ReadEntry(byte[] image, int index, int sectors)
+    {
+        int names = 8 + (index * 8);
+        int info = SectorSize + names;
+        Span<char> name = stackalloc char[AcornDfsFile.MaximumNameLength];
+        for (int at = 0; at < name.Length; at++) { name[at] = (char)(image[names + at] & 0x7F); }
+
+        int mixed = image[info + 6];
+        int fileLength = (((mixed >> 4) & 3) << 16) | (image[info + 5] << 8) | image[info + 4];
+        int start = ((mixed & 3) << 8) | image[info + 7];
+        int end = start + SectorsFor(fileLength);
+        string? problem = start < FirstFileSector || end > sectors
+            ? $"Catalogue entry {index} takes sectors {start}-{end - 1}, outside the disk's 2-{sectors - 1}."
+            : null;
+
+        AcornDfsFile file = new(
+            (char)(image[names + 7] & 0x7F),
+            name.ToString().TrimEnd(' ', '\0'),
+            Address(image[info], image[info + 1], mixed >> 2),
+            Address(image[info + 2], image[info + 3], mixed >> 6),
+            problem is null ? image.AsSpan(start * SectorSize, fileLength).ToArray() : [],
+            (image[names + 7] & 0x80) != 0);
+
+        return (new(file, start), problem);
     }
 
     /// <summary>

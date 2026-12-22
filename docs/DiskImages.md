@@ -1,0 +1,75 @@
+# Disk images
+
+`retrocore media` shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
+It changes nothing on the image. From a build of this repository, run it as `Retrocore.Debug media`.
+
+```text
+> retrocore media info games.dsk
+DOS order
+  Volume 1: DOS 3.3 "254", 489 of 560 sectors free
+
+> retrocore media ls games.dsk
+DOS 3.3 "254", 489 of 560 sectors free
+  type   sectors      bytes    address  name
+  B            3        300      $2000  MAZE
+* T            2          6             NOTES
+  A            2          4             A/B
+
+> retrocore media get games.dsk MAZE files/
+Copied MAZE, 300 bytes, to files/MAZE#062000.
+```
+
+| Command | Does |
+| --- | --- |
+| `media info <image>` | The image's format, its volumes and their room, and what of it did not read |
+| `media ls <image> [directory]` | A directory's files; `*` marks a locked one |
+| `media get <image> <name> [output]` | Copies a file to a folder, the current one by default, or to a new file's path |
+| `media get <image> --all <folder>` | Copies every file, with directories as folders |
+
+`info` and `ls` take `--json`. `ls` and `get` take `--volume <number>`, one of `info`'s numbers, for an image with
+several volumes; the first is the default. `get` replaces a file only with `--overwrite`.
+
+## What reads
+
+| File system | Images |
+| --- | --- |
+| DOS 3.3 and 3.2 | DSK, DO, PO, WOZ (16-sector tracks), 2MG, D13 |
+| ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images |
+| Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG |
+| LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
+| RS-DOS, 35 tracks | JVC (DSK), DMK, IMD, Teledisk, A2R |
+| Commodore DOS 2 (1541, 4040) | D64, G64 |
+| Acorn DFS, each side a volume | SSD, DSD |
+| Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
+
+A disk of another system whose directory has LDOS's form, such as NEWDOS/80's, lists as `TRS-80 DOS`, without its free space.
+
+An image is recognized by its contents, and `info` shows every way it reads. The extension only orders those ways, but
+for Acorn images: `.dsd` says that one has two sides, and a damaged or odd-sized one reads only as `.ssd` or `.dsd`. An
+image of another file system shows its format and no volumes.
+
+CP/M disks have their own command for now, [`--cpm`](Apple2.md#slots-and-cards).
+
+A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest. One
+that reads in spite of its damage is copied with a warning. Sectors that the image itself marks bad, or that do not
+decode from a WOZ, G64 or A2R image's tracks, are reported for the whole image, not for the files that use them.
+
+## Copies
+
+A copy holds the file's contents, without what the file system stores among them, such as the address and length that
+start a DOS 3.3 binary file. Its name keeps the type and address:
+
+- An Apple II file is `NAME#TTAAAA`, its ProDOS type and auxiliary type in hex, as CiderPress II names files. A Pascal
+  file that is not code, text or data has only its name. [`tools/DosDisk`](Dos.md#building-disks) puts text, BASIC and
+  binary files named so back on a disk.
+- An Acorn file has an `.inf` file beside it with its addresses and lock.
+- A Commodore file ends in its type, such as `.prg`, and keeps its load address as its first two bytes.
+- A TRS-80 or Color Computer file keeps its extension: `BASIC/CMD` is `BASIC.CMD`.
+
+A character that a local file system refuses becomes `%` and its code in hex: `A/B` is `A%2FB`.
+
+## The library
+
+The commands are over `Retrocore.Media.Volumes`. `MediaRecognizer.Read` gives the ways an image reads, each with its
+`IMediaVolume`s, which list and read files and make the copies. The window that will use them is planned in
+[the media manager](backlog/MediaManager.md).

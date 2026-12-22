@@ -9,11 +9,21 @@ using Retrocore.Machines.Ti99;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the ROMs of the TI-99/4A's console, disk controller and RS232 card,
-///  byte-identical to the chips.
+///  The SDK's native sources for the ROMs of the TI-99/4A's console, disk controller and RS232 card, and for the
+///  console's first GROM, byte-identical to the chips.
 /// </summary>
 internal static class Ti99SdkModules
 {
+    /// <summary>
+    ///  Gets how many bytes a GROM has, of the 8K it takes in the GROMs' address space.
+    /// </summary>
+    internal const int GromSize = 0x1800;
+
+    /// <summary>
+    ///  Gets the source file name of the first console GROM, the monitor's.
+    /// </summary>
+    internal const string MonitorSource = "Ti99Monitor.asm";
+
     /// <summary>
     ///  Gets the console ROM's source file name.
     /// </summary>
@@ -53,6 +63,14 @@ internal static class Ti99SdkModules
     /// <returns>The 8K assembly, each word's even byte first, byte-identical to the console's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleConsole(string path) => Assemble(path, 0, Ti99Bus.RomSize);
+
+    /// <summary>
+    ///  Assembles the first of the console's three GROMs, the monitor's.
+    /// </summary>
+    /// <param name="path">The <c>Ti99Monitor.asm</c> source.</param>
+    /// <returns>The 6K assembly, in GPL, byte-identical to the GROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleMonitor(string path) => Assemble(path, 0, GromSize, GplIsa.Name);
 
     /// <summary>
     ///  Assembles the disk controller's DSR ROM.
@@ -130,10 +148,10 @@ internal static class Ti99SdkModules
         debug.Add(new SourceMapModule(result, area));
     }
 
-    private static AssemblyResult Assemble(string path, ushort origin, int size)
+    private static AssemblyResult Assemble(string path, ushort origin, int size, string cpu = Tms9900Isa.Name)
     {
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new(Tms9900Isa.Name, origin, size)
+        AssemblyOptions options = new(cpu, origin, size)
         {
             SourceResolver = new FileAssemblySourceResolver()
         };

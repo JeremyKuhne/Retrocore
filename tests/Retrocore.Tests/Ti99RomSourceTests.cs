@@ -26,6 +26,9 @@ public sealed class Ti99RomSourceTests
     // Of MAME's fdc_dsr.u26 and then fdc_dsr.u27.
     private const string DiskHash = "F8C8F2C2946C04CB83E63211FC1E8E96125B831C631CC525E27128CCF0E7F00A";
 
+    // Of MAME's 994a_grom0.u500.
+    private const string MonitorHash = "55A65EBBB33F7F3B41D14C97C807F8706A2BB21470D28CC9C6E00EE2531872B5";
+
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Ti99");
 
     /// <summary>
@@ -151,6 +154,18 @@ public sealed class Ti99RomSourceTests
         debug = new();
         Ti99SdkModules.AddRs232(debug, Inputs, rom);
         debug.Modules.Should().BeEmpty("the ROM isn't the one the source assembles to");
+    }
+
+    /// <summary>
+    ///  The first GROM's source, in GPL, assembles to its 6K.
+    /// </summary>
+    [TestMethod]
+    public void MonitorSourceMatchesTheGrom()
+    {
+        AssemblyResult monitor = Ti99SdkModules.AssembleMonitor(Path.Join(Inputs, Ti99SdkModules.MonitorSource));
+        ReadOnlySpan<byte> grom = monitor.Sections[0].Bytes.Span;
+        grom.Length.Should().Be(Ti99SdkModules.GromSize);
+        Convert.ToHexString(SHA256.HashData(grom)).Should().Be(MonitorHash);
     }
 
     private static DebugInfo Modules(byte[] rom, out Ti99DebugTarget target)

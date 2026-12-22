@@ -22,8 +22,7 @@ public sealed class SosDriverModulesTests
 
     /// <summary>
     ///  The driver SOS loaded is mapped as the release in memory, the device .PRINTER as the serial driver or the
-    ///  parallel one, and .CONSOLE and .GRAFIX as 1.00 or a later release, by the code
-    ///  there.
+    ///  parallel one, and .CONSOLE and .GRAFIX as 1.00 or a later release, by the code there.
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
     /// <param name="version">The release to build, or 0 for the source's default.</param>

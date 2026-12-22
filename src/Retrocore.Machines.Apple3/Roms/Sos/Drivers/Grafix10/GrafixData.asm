@@ -37,8 +37,8 @@ DCB:
 ;; The length of the configuration block: 21 bytes.
 DCB_LEN = * - DCB
 
-;; The driver's zero page from <ROW>, kept here between requests (<LOAD_ZPAGE>, <SAVE_ZPAGE>). It starts with the dot at
-;; the bottom left of the screen in mode 0, and the system character set.
+;; The driver's zero page from <ROW>, kept here between requests (<LOAD_ZPAGE>, <SAVE_ZPAGE>). It starts with
+;; <ROW> at the bottom row of the screen in mode 0 and <SOURCE> at the system character set.
 ZPSAVE:
     .word $3FD0
     .word $0C00
@@ -65,8 +65,8 @@ OPERATION = $CF
 ;; Bit 7 set = BIC: invert the color before the operation; bit 6 set = the color operator table has changed.
 DRAWFLAGS = $D0
 
-;; What <DRAW_BITMAP> knows of characters. Bit 7 set = the character set is not the system's, bit 6 set = and it was set
-;; in mode 3, both from <XFERMODE>. Bit 0 set = a character is being drawn, not a block; bit 1 counts its rows.
+;; What <DRAW_BITMAP> knows of characters. Bit 7 set = the character set is not the system's, bit 6 set = Character Set
+;; was used in mode 3, both from <XFERMODE>. Bit 0 set = a character is being drawn, not a block; bit 1 counts its rows.
 CHARFLAGS = $D1
 
 ;; The high byte of the mode's first screen page (<PAGE_TABLE>). The second page is 8K after it.
@@ -119,7 +119,7 @@ ROUNDX = $D9
 ;; <FIND_EDGE>: the bits shifted out when halving the Y sum.
 ROUNDY = $DB
 
-;; <FIND_EDGE>: the edges both ends of the segment are past.
+;; <FIND_EDGE>: the edges that <SEG_A> is past and <SEG_B> is not, as bits 4-7 of an <OUTCODE>.
 INSIDE = $DD
 
 ;; <COPY_POINT>: the number of bytes left to copy.
@@ -194,7 +194,7 @@ GMODE:
 ;; The transfer mode, 0-3: store, OR, XOR, BIC.
 ;;
 ;; The driver keeps flags of its own in the high bits: bit 7 set = the color operator table has changed
-;; (<SET_COLORS>), bit 6 = the character set is not the system's, bit 5 = and it was set in mode 3 (<SET_FONT>).
+;; (<SET_COLORS>), bit 6 = the character set is not the system's, bit 5 = Character Set was used in mode 3 (<SET_FONT>).
 XFERMODE:
     .byte 0
 
@@ -226,11 +226,11 @@ VPTOP:
 PENCOLOR:
     .byte 15
 
-;; The fill color, 0-15: for clearing the viewport and the 0 bits of characters and blocks.
+;; The fill color, 0-15: for clearing the viewport and, but in mode 1, the 0 bits of characters and blocks.
 FILLCOLOR:
     .byte 0
 
-;; The character set's address: low, high and X-byte; $0C00 with X-byte 0 is the system character set.
+;; The character set's address: low, high and X-byte; $0C00 with an X-byte under $80 is the system character set.
 FONT:
     .byte $00, $0C, $00
 

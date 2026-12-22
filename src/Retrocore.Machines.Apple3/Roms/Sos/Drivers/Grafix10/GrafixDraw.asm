@@ -29,9 +29,12 @@ DRAWBLOCK:
 ;; - A block wholly below the viewport is not left out: its rows count down past 0.
 ;; - When a color comes from the color operator table, <SCRNCOLOR> overwrites <LASTBIT>, so the row ends in the wrong
 ;;   place.
-;; - In mode 3 a character of another set has every row but its first drawn twice, in the same place.
+;; - Once Character Set was used in mode 3, a character has every row but its first drawn twice, in the same place
+;;   (<SET_FONT>).
+;; - A character left out for being wholly outside the viewport leaves bit 0 of <CHARFLAGS> set. The next character then
+;;   counts as a block, and a block drawn next as a character.
 ;;
-;; A character of the system's set that the left edge cuts shows its first dots, not its last, as in later releases.
+;; As in later releases, a character of the system's set that the left edge cuts shows its first dots, not its last.
 ;; In: SOURCE = the first row, with its X-byte, BM_ROWBYTES..BM_HEIGHT+1 = the block's shape, CHARFLAGS = bit 0 set for
 ;;   a character
 ;; Uses: A, X, Y, SOURCE, BM_SKIPY, BM_SKIPX, BM_WIDTH, BM_HEIGHT, DIFF..BMY+1
@@ -292,7 +295,7 @@ DRAW_BITMAP:
     sta SRCBITS
     jmp @L160
 @L200:
-    lda #$01                            ; mode 3 and a character of another set?
+    lda #$01                            ; a character, and Character Set was used in mode 3?
     bit CHARFLAGS
     beq @L210
     bvc @L210
@@ -568,6 +571,8 @@ SET_ROW:
     rts
 
 ;; Finds the byte and bits of a point's X on the current row, and in mode 2 moves <ROW> to the page the dot is in.
+;;
+;; For an X of 507-511, the division loses a carry and gives the dot 255 to the left, 252-256. Later releases don't.
 ;; In: A = the point's offset from <POINTS>, ROW = its row in the first page
 ;; Out: COLUMN/MASK/MASK2/PHASE = the dot (MASK2 and PHASE for mode 3)
 ;; Uses: A, X, Y

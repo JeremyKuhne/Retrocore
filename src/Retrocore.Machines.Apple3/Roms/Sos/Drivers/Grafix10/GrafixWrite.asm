@@ -287,8 +287,8 @@ PEN_RETURN:
 
 ;; Character Set (3): changes the character set.
 ;;
-;; A set that is not the system's sets bit 6 of <XFERMODE>, and bit 5 too in mode 3. Going back to the system's does not
-;; clear them; a reset, Transfer Mode and Restore Status Table do.
+;; A set that is not the system's sets bit 6 of <XFERMODE>, and any set sets bit 5 when the mode is 3. Going back to the
+;; system's doesn't clear bit 6. A reset and Transfer Mode clear both, and Restore Status Table brings back the table's.
 ;; In: ARGS = the address (low, high, X-byte), the cell's width, its height
 SET_FONT:
     ldx #$04

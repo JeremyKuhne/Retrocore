@@ -35,7 +35,7 @@ REQUEST_TABLE:
     .word GR_STATUS-1                       ; D_STATUS
     .word GR_CONTROL-1                      ; D_CONTROL
     .word BADREQ-1                          ; 4 and 5: SOS answers them itself
-    .word BADREQ-1  
+    .word BADREQ-1
     .word GR_OPEN-1                         ; D_OPEN
     .word GR_CLOSE-1                        ; D_CLOSE
     .word GR_INIT-1                         ; D_INIT
@@ -276,7 +276,8 @@ GR_READ:
 
 ;; Brings the driver's zero page back from <ZPSAVE> and points <ROW> at the graphics pages.
 ;;
-;; The other X-bytes of $CA-$FF are cleared, so the other pointers address memory normally until set.
+;; The other X-bytes from <SXPAGE>+<ROW> to SXPAGE+$FF are cleared, so the other pointers address memory normally until
+;; set.
 ;; Out: ROW..PHASE, SXPAGE+ROW..SXPAGE+$FF
 ;; Uses: A, X
 LOAD_ZPAGE:
@@ -313,8 +314,9 @@ SAVE_ZPAGE:
 ;; - The transfer mode gives <OPERATION>, <DRAWFLAGS> and <CHARFLAGS>. Its bit 2, which inverts the color in later
 ;;   releases, does nothing.
 ;; - The character cell's width gives <CHARROW>.
-;; - An edge of the viewport off the screen becomes the screen's, a left edge right of the right one becomes the right
-;;   one, and a bottom above the top becomes the top.
+;; - A right or top edge off the screen becomes the screen's, a left edge right of the right one becomes the right one,
+;;   and a bottom above the top becomes the top. The edges are compared as unsigned, so a negative one counts as past
+;;   the limit: a negative left edge becomes the right one, not 0. The tests for a negative edge never find one.
 ;; - When the graphics driver has the screen (<SCRNMODE> bit 6), the screen is turned on or off as SCRNMODE bit 7
 ;;   says, in <E_SAVE>, and when on, the display switches are set as SCRNMODE's bits 0-2 say.
 ;; - The current dot becomes the pen's, when the pen is inside the viewport.
@@ -374,7 +376,7 @@ APPLY_STATE:
     sta a:VPRIGHT+1
 @L020:
     ldx #$00
-    lda a:VPRIGHT+1                     ; and not negative
+    lda a:VPRIGHT+1                     ; and not negative, which it can no longer be
     bpl @L030
     stx a:VPRIGHT
     stx a:VPRIGHT+1
@@ -389,7 +391,7 @@ APPLY_STATE:
     lda a:VPRIGHT+1
     sta a:VPLEFT+1
 @L040:
-    lda a:VPLEFT+1                      ; nor negative
+    lda a:VPLEFT+1                      ; nor negative, the same
     bpl @L050
     stx a:VPLEFT
     stx a:VPLEFT+1

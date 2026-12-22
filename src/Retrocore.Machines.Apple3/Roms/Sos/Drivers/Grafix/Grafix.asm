@@ -146,7 +146,7 @@ ROUNDX = $DB
 ;; <FIND_EDGE>: the bits shifted out when halving the Y sum.
 ROUNDY = $DD
 
-;; <FIND_EDGE>: the edges both ends of the segment are past.
+;; <FIND_EDGE>: the edges that <SEG_A> is past and <SEG_B> is not, as bits 4-7 of an <OUTCODE>.
 INSIDE = $DF
 
 ;; <COPY_POINT>: the number of bytes left to copy.
@@ -796,7 +796,8 @@ GR_READ_3:
 
 ;; Brings the driver's zero page back from <ZPSAVE> and points <ROW_A> and <ROW_B> at the graphics pages.
 ;;
-;; The other X-bytes of $CA-$FF are cleared, so the other pointers address memory normally until set.
+;; The other X-bytes from <SXPAGE>+<ROW_A> to SXPAGE+$FF are cleared, so the other pointers address memory normally
+;; until set.
 ;; Out: ROW_A..BITORDER, SXPAGE+ROW_A..SXPAGE+$FF
 ;; Uses: A, X
 LOAD_ZPAGE:

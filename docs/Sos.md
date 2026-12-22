@@ -137,7 +137,7 @@ drivers on Apple's disks, by version:
 | `.PROFILE` | `Profile` | 1.30 |
 | `.FMTD1` | `Fmtd1` | The Disk III formatter, 1.30, 1.10 (SOS 1.1 System Utilities) with `VERSION = 110`, and 1.00 (SOS 1.0 System Utilities) with `VERSION = 100` |
 | `.GRAFIX` | `Grafix` | 1.30, and 1.10 (System Demo, Business BASIC 1.1 and Pascal 1.0) with `VERSION = 110` |
-| `.GRAFIX` | `Grafix10` | 1.00 (Business BASIC 1.0) |
+| `.GRAFIX` | `Grafix10` | 1.00 (SOS 1.0 System Utilities and Business BASIC 1.0) |
 | `.AUDIO` | `Audio` | Release $1000 |
 | `.SILENTYPE` | `Silentype` | 1.04, and 1.00 (Business BASIC 1.0) with `VERSION = 100` |
 | `.TCLOCK` | `Tclock` | Apple's driver for the Thunderclock Plus clock card, 1.30 |

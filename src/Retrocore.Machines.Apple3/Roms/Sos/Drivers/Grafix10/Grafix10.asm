@@ -1,8 +1,8 @@
 ;; SOS .GRAFIX DRIVER 1.00
 ;;
-;; The first release of the Apple III's graphics driver for SOS, of 1980, from the Business BASIC 1.0 disk. ../Grafix
-;; has 1.10 and 1.30, and its Grafix.asm describes what .GRAFIX does: the modes, the requests and the control codes.
-;; GrafixEqu.asm has what the two sources share.
+;; The first release of the Apple III's graphics driver for SOS, of 1980, from the Business BASIC 1.0 and SOS 1.0
+;; System Utilities disks. ../Grafix has 1.10 and 1.30, and its Grafix.asm describes what .GRAFIX does: the modes, the
+;; requests and the control codes. GrafixEqu.asm has what the two sources share.
 ;;
 ;; This one draws one dot at a time, with one pointer to the screen (<ROW>) that it moves between a mode's two pages.
 ;; 1.10 has a pointer for each, clears whole bytes, and has its data and about two fifths of its code written again. It
@@ -18,7 +18,10 @@
 ;; - A character set can say its bit order and take any number of bytes to a character. Here bit 0 is always the first
 ;;   dot, and a character has eight bytes (<DRAW_CHAR>). So the status table, <STATE>, is a byte shorter. The
 ;;   configuration block has no color operator table.
-;; - Reversed viewport edges are swapped. Here one takes the other's place (<APPLY_STATE>).
+;; - Reversed viewport edges are swapped, and a negative one becomes 0. Here one takes the other's place, a negative
+;;   left or bottom edge too (<APPLY_STATE>).
+;; - X = 507-511 in 560-dot mode is drawn in its place. Here it is 255 dots to the left (<SET_COLUMN>).
+;; - Characters 160-255 can be another half of the character set. Here they are 32-127 again (<DRAW_CHAR>).
 ;; - A write fails when SOS has not set aside the mode's graphics memory. Here nothing checks (<GR_WRITE>).
 ;; - Characters and blocks are cut right at the viewport's right and bottom edges. <DRAW_BITMAP> says what goes wrong
 ;;   here.

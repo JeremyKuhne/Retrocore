@@ -28,7 +28,8 @@ namespace Retrocore.Media.Volumes;
 public static class MediaRecognizer
 {
     private const int AppleTrack = 16 * DosDisk.SectorSize;
-    private const int ThirteenSectorDisk = DosDisk.TrackCount * 13 * DosDisk.SectorSize;
+    private const int ThirteenSectorTrack = 13 * DosDisk.SectorSize;
+    private const int ThirteenSectorDisk = DosDisk.TrackCount * ThirteenSectorTrack;
 
     /// <summary>
     ///  Reads an image.
@@ -57,9 +58,11 @@ public static class MediaRecognizer
                 order => order ? "ProDOS order" : "DOS order",
                 changed => changed));
         }
-        else if (image.Length == ThirteenSectorDisk && IsThirteenSectorVtoc(image))
+        else if (image.Length % ThirteenSectorTrack == 0 && image.Length / ThirteenSectorTrack is >= DosDisk.TrackCount and <= 40 && IsThirteenSectorVtoc(image))
         {
-            readings.Add(new("D13", [AppleVolumes.Dos(image, 13, changed => changed)], []));
+            // DOS uses 35 tracks, whatever more the image has.
+            byte[] rest = image[ThirteenSectorDisk..];
+            readings.Add(new("D13", [AppleVolumes.Dos(image[..ThirteenSectorDisk], 13, changed => [.. changed, .. rest])], []));
         }
         else if (ProDosVolume.IsVolume(image))
         {
@@ -119,10 +122,10 @@ public static class MediaRecognizer
         {
             // A copy-protected disk or a 3.5-inch one has no sectors to read.
             SectorImage? thirteen = Attempt(() => SectorDiskReader.DecodeThirteenSector(WozDisk.Load(image)));
-            if (thirteen?.Bytes.Length == ThirteenSectorDisk && IsThirteenSectorVtoc(thirteen.Bytes))
+            if (thirteen is not null && IsThirteenSectorVtoc(thirteen.Bytes))
             {
                 IMediaVolume volume = AppleVolumes.Dos(
-                    thirteen.Bytes,
+                    thirteen.Bytes[..ThirteenSectorDisk],
                     13,
                     _ => throw new InvalidDataException("A WOZ image of 13 sectors a track is only read. Convert it to D13 to change it."));
 
@@ -213,18 +216,26 @@ public static class MediaRecognizer
     // A disk whose format is known, so its notes stand though no volume reads.
     private static List<MediaReading> Floppy(byte[] image, FloppyDisk disk, string format, params IReadOnlyList<string> lost)
     {
-        List<string> notes = [.. lost, .. BadChecksums(disk)];
-        return Or(format, [.. FloppyVolumes(image, disk, format).Select(volume => new MediaReading(format, [volume], notes))], notes);
+        List<string> notes = [.. lost, .. disk.SectorsWithoutData(), .. BadChecksums(disk)];
+        return Or(format, [.. FloppyVolumes(image, disk, format).Select(volume => new MediaReading(format, [volume], [.. notes, .. AcornGaps(volume, disk)]))], notes);
     }
 
     private static void AddFloppy(List<MediaReading> readings, byte[] image, FloppyDisk disk, string format)
     {
-        List<string> notes = BadChecksums(disk);
+        List<string> notes = [.. disk.SectorsWithoutData(), .. BadChecksums(disk)];
         foreach (IMediaVolume volume in FloppyVolumes(image, disk, format))
         {
-            readings.Add(new(format, [volume], notes));
+            readings.Add(new(format, [volume], [.. notes, .. AcornGaps(volume, disk)]));
         }
     }
+
+    // The tracks of an Acorn disk without all their sectors, which its files read as zeros. The other systems' volumes
+    // say so of each file.
+    private static IEnumerable<string> AcornGaps(IMediaVolume volume, FloppyDisk disk) => volume.FileSystem != "Acorn DFS"
+        ? []
+        : disk.Tracks()
+            .Where(track => track.Sectors.Count(sector => sector.Sector < 10) < 10)
+            .Select(track => $"Track {track.Cylinder}, side {track.Side} is missing sectors, which read as zeros.");
 
     private static List<IMediaVolume> FloppyVolumes(byte[] image, FloppyDisk disk, string format)
     {

@@ -277,7 +277,7 @@ internal static class MediaCommand
         if (images.Count == 0) { output.WriteLine("No other format holds this disk."); }
         foreach (ConvertedImage converted in images)
         {
-            output.WriteLine($"{converted.Format,-5}.{converted.Extension,-5}{(converted.Image.IsLossless ? "keeps everything" : "loses:")}");
+            output.WriteLine($"{converted.Format,-5}.{converted.Extension,-5}{(converted.Image.IsLossless ? "keeps all the data" : "loses:")}");
             IEnumerable<string> lines = [.. converted.Image.Losses, .. converted.Image.Notes.Select(note => $"Note: {note}")];
             foreach (string line in lines.Take(MostLosses))
             {

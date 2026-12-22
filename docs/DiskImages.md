@@ -164,20 +164,21 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 | Apple II, 5.25-inch | WOZ, DSK, DO, PO, 2MG; WOZ and D13 for DOS 3.2 |
 | Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K and 800K |
 | Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
-| TRS-80, Color Computer and Kaypro | DMK, IMD, JV3, JVC (which is what `.dsk` means), JV1, IMG; from Teledisk and A2R |
+| TRS-80, Color Computer and Kaypro | DMK, IMD, JV3, JVC (which is what `.dsk` means), JV1, a Kaypro's IMG; from Teledisk and A2R |
 | Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
-| Commodore | G64, D64 and D67; G71 and D71 for two sides |
+| Commodore | G64 and D64, or D67 for DOS 1's; G71 and D71 for two sides |
 | Atari | ATR, XFD |
 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
   in a PO, and the recording itself in anything made from an A2R.
-- The disk's lock is kept in WOZ, 2MG, DMK, JV3 and ATR, and the others say that they do not keep it.
-- A comment in an IMD, Teledisk or 2MG image, and a WOZ's own title and the like, are not kept, which a note says.
-- A disk whose files Retrocore does not read, such as a game's, is converted by its size and extension: a DSK, DO or PO
-  of 140K to 160K, a PO or HDV of any size, and any image whose format its contents say. A `.dsk` of another kind is
-  refused.
+- The lock is kept in WOZ, 2MG, DMK, JV3 and ATR. A sector that the image has only the ID of is lost in every format.
+- A disk whose files Retrocore does not read, such as a game's, is converted by its size and extension: a DO or PO of
+  140K to 160K, a DSK of less than 160K, a PO or HDV of any size, and any image whose format its contents say. A `.dsk`
+  of another kind is refused, and one of 160K, which an Adam's has too.
 - An image with several volumes that read in different formats is converted as the first, or as the one `--volume`
   gives.
+- A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's name for a disk, and a WOZ's own title and the
+  like are beside the data. A note says which of them a format does not keep.
 - Tapes, and the Altair's and Portable Disk Drive's disks, have no other format here.
 
 ## The media window

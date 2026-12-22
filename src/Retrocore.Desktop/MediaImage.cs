@@ -39,10 +39,16 @@ internal sealed class MediaImage
         Name = name;
         Path = path;
         Bytes = bytes;
+        Extension = extension;
         Readings = MediaRecognizer.Read(bytes, extension);
         Volumes = [.. Readings.SelectMany(reading => reading.Volumes)];
         _again = again;
     }
+
+    /// <summary>
+    ///  Gets its extension, which its name may not have.
+    /// </summary>
+    internal string Extension { get; }
 
     /// <summary>
     ///  Gets what it is called: its file's name, or its drive's.

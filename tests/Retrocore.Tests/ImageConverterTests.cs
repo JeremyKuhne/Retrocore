@@ -104,7 +104,9 @@ public sealed class ImageConverterTests
         tags[5] = 1;
         tags[40] = 1;
         byte[] image = DiskCopyImage.Create("Mac", data, tags, 0x02).ToImage();
-        Convert(image, ".dc42", "po").Image.Losses.Should().Equal("The tags of 2 sectors, which a Macintosh or Lisa keeps beside the data.");
+        ConvertedImage po = Convert(image, ".dc42", "po");
+        po.Image.Losses.Should().Equal("The tags of 2 sectors, which a Macintosh or Lisa keeps beside the data.");
+        po.Image.Notes.Should().ContainSingle().Which.Should().Contain("\"Mac\"");
 
         byte[] woz = SectorDiskConverter.Convert(NewImage.Create(Kind("dos33"), ".dsk", name: null), proDosOrder: false, volume: 7).Export();
         Convert(woz, ".woz", "dsk").Image.Losses.Should().ContainSingle().Which.Should().Contain("volume is 7");
@@ -126,17 +128,101 @@ public sealed class ImageConverterTests
         Convert(woz, ".woz", "dsk").Image.Notes.Should().BeEmpty();
         byte[] titled = [.. woz, .. "META"u8, 8, 0, 0, 0, .. "title\tX\n"u8];
         titled.AsSpan(8, 4).Clear();
+        Refusal(titled, ".woz", "woz").Should().Be("The image is a WOZ already.");
         Convert(titled, ".woz", "dsk").Image.Notes.Should().ContainSingle().Which.Should().Contain("title");
     }
 
     /// <summary>
-    ///  A Commodore disk becomes a D67 only from an image of its recording, and says the sectors that DOS 2 has not.
+    ///  A sector that an image has only the ID of is a loss, and the image's own notes say that it did not read.
+    /// </summary>
+    [TestMethod]
+    public void SectorsWithoutDataAreSaid()
+    {
+        // Two sectors of 128 bytes, the second with no data.
+        byte[] imd = [.. "IMD 1.18"u8, 0x1A, 0, 0, 0, 2, 0, 1, 2, 2, 0xE5, 0];
+        const string Said = "Track 0, side 0 has no data for sector 2.";
+        MediaRecognizer.Read(imd, ".imd")[0].Notes.Should().Contain(Said);
+        Convert(imd, ".imd", "dmk").Image.Losses.Should().Equal(Said);
+    }
+
+    /// <summary>
+    ///  An Acorn disk's missing sectors are said when it reads from an image of sectors.
+    /// </summary>
+    [TestMethod]
+    public void AcornGapsAreSaid()
+    {
+        FloppyDisk whole = AcornDiskImage.Blank(tracks: 40);
+        FloppyDisk disk = new();
+        foreach ((int cylinder, int side, IReadOnlyList<FloppySector> sectors) in whole.Tracks())
+        {
+            foreach (FloppySector sector in sectors.Where(sector => cylinder != 5 || sector.Sector != 3))
+            {
+                disk.Add(cylinder, side, sector);
+            }
+        }
+
+        MediaReading reading = MediaRecognizer.Read(DmkFormat.Encode(disk).Bytes, ".dmk")[0];
+        reading.Volumes.Should().ContainSingle().Which.FileSystem.Should().Be("Acorn DFS");
+        reading.Notes.Should().Equal("Track 5, side 0 is missing sectors, which read as zeros.");
+    }
+
+    /// <summary>
+    ///  A 2MG's DOS volume number goes to a recording, and is a loss to sectors alone.
+    /// </summary>
+    [TestMethod]
+    public void VolumeNumbersAreKept()
+    {
+        byte[] blocks = NewImage.Create(Kind("prodos"), ".po", "NUMBERED");
+        byte[] numbered = TwoImgContainer.Create((uint)(blocks.Length / 512)).Wrap(blocks, locked: false);
+        numbered[16] = 7;
+        numbered[17] = 1;
+        byte[] woz = Convert(numbered, ".2mg", "woz").Image.Bytes;
+        SectorDiskReader.Decode(WozDisk.Load(woz), proDosOrder: true).Losses.Should().ContainSingle().Which.Should().Contain("volume is 7");
+        Convert(numbered, ".2mg", "po").Image.IsLossless.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A Macintosh's disk has its own name and kind in a DiskCopy image.
+    /// </summary>
+    [TestMethod]
+    public void MacintoshDisksKeepTheirNames()
+    {
+        byte[] blocks = new byte[DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize * 2];
+        ReadOnlySpan<byte> directory = [0x42, 0x44];
+        directory.CopyTo(blocks.AsSpan(1024));
+        blocks[1024 + 36] = 5;
+        "Tools"u8.CopyTo(blocks.AsSpan(1024 + 37));
+        DiskCopyImage made = DiskCopyImage.Load(Convert(blocks, ".po", "dc42").Image.Bytes);
+        made.Name.Should().Be("Tools");
+        made.FormatByte.Should().Be(0x22);
+        Convert(made.ToImage(), ".dc42", "po").Image.Notes.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A DOS 3.2 recording with a 36th track, and a sector on every track that does not read, is still one.
+    /// </summary>
+    [TestMethod]
+    public void LongerThirteenSectorDisksRead()
+    {
+        byte[] image = NewImage.Create(Kind("dos32"), ".d13", name: null);
+        byte[] longer = [.. image, .. new byte[13 * 256]];
+        MediaRecognizer.Read(longer, ".d13")[0].Volumes.Should().ContainSingle();
+        byte[] woz = Convert(longer, ".d13", "woz").Image.Bytes;
+        MediaRecognizer.Read(woz, ".woz")[0].Volumes.Should().ContainSingle();
+        Convert(woz, ".woz", "d13").Image.Bytes.Should().Equal(longer);
+    }
+
+    /// <summary>
+    ///  A Commodore disk becomes an image of the DOS that formatted it, which its sectors tell.
     /// </summary>
     [TestMethod]
     public void CommodoreLayoutsAreNotMixed()
     {
         byte[] recording = Convert(NumberedD64(), ".d64", "g64").Image.Bytes;
-        Convert(recording, ".g64", "d67").Image.Losses.Should().HaveCount(7);
+        Convert(recording, ".g64", "d64").Image.IsLossless.Should().BeTrue();
+        Refusal(recording, ".g64", "d67").Should().Contain("not written as D67").And.Contain("D64");
+        byte[] first = new CommodoreDiskCodec("G64").Encode(D67Format.Read(Numbered(D67Format.Size)).Snapshot()).Bytes;
+        Convert(first, ".g64", "d67").Image.IsLossless.Should().BeTrue();
         Refusal(NumberedD64(), ".d64", "d67").Should().Contain("not written as D67").And.Contain("G64");
     }
 
@@ -158,8 +244,9 @@ public sealed class ImageConverterTests
     [TestMethod]
     public void RefusalsSayWhy()
     {
-        Refusal(NewImage.Create(Kind("dos33"), ".dsk", name: null), ".dsk", "d64").Should().Contain("is as WOZ, DSK, DO, PO, 2MG");
+        Refusal(NewImage.Create(Kind("dos33"), ".dsk", name: null), ".dsk", "d64").Should().Contain("is written as WOZ, DSK, DO, PO, 2MG");
         Refusal(new byte[1000], ".dsk", "woz").Should().Contain("cannot tell what kind of disk");
+        Refusal(Numbered(163_840), ".dsk", "woz").Should().Contain("cannot tell what kind of disk");
         Refusal([.. "RIFF"u8, .. new byte[100]], ".wav", "woz").Should().Contain("does not convert WAV images");
         Refusal(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr", "xfd").Should().Contain("XFD cannot hold this disk");
         ImageConverter.All(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr", MediaRecognizer.Read(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr")[0])

@@ -802,7 +802,7 @@ internal sealed class MediaWindow : Window
         IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = title,
-            SuggestedFileName = Path.ChangeExtension(Path.GetFileName(image.Name), chosen.Extension),
+            SuggestedFileName = $"{HostFile.SafeName(Path.GetFileNameWithoutExtension(image.Name))}.{chosen.Extension}",
             FileTypeChoices = [ImageFilter($".{chosen.Extension}")],
             ShowOverwritePrompt = true
         });
@@ -812,9 +812,9 @@ internal sealed class MediaWindow : Window
 
     private static string Losses(IReadOnlyList<string> losses) => losses switch
     {
-        [] => "Keeps everything.",
+        [] => "Keeps all the data.",
         [string only] => $"Loses: {only}",
-        _ => $"Loses: {losses[0]} And {losses.Count - 1} more."
+        _ => $"Loses {losses.Count} things, such as: {losses[0]}"
     };
 
     /// <summary>
@@ -824,7 +824,7 @@ internal sealed class MediaWindow : Window
     /// <param name="volume">The number of the volume that says how it reads, or null for the first reading.</param>
     /// <returns>The image, and what it is in the other formats.</returns>
     internal static (MediaImage Image, IReadOnlyList<ConvertedImage> Images) Conversions(MediaImage image, int? volume) =>
-        (image, ImageConverter.All(image.Bytes, Path.GetExtension(image.Name), volume is { } number ? image.ReadingOf(number) : image.Readings[0]));
+        (image, ImageConverter.All(image.Bytes, image.Extension, volume is { } number ? image.ReadingOf(number) : image.Readings[0]));
 
     /// <summary>
     ///  Saves a converted image, in place of the file there if there is one, once a person agrees to what it loses, and

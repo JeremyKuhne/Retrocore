@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers;
+using System.Numerics;
 
 namespace Retrocore.Media;
 
@@ -85,6 +86,7 @@ public static class SectorDiskReader
         List<string> notes = [];
         SortedSet<int> volumes = [];
         int trackSize = sectors * SectorSize;
+        int sectorsRead = 0;
         byte[] image = new byte[tracks * trackSize];
         for (int track = 0; track < tracks; track++)
         {
@@ -94,7 +96,7 @@ public static class SectorDiskReader
                 continue;
             }
 
-            ReadTrack(bits, track, image.AsSpan(track * trackSize, trackSize), proDosOrder, volumes, unreadable, losses, notes);
+            sectorsRead += ReadTrack(bits, track, image.AsSpan(track * trackSize, trackSize), proDosOrder, volumes, unreadable, losses, notes);
         }
 
         losses.InsertRange(0, unreadable);
@@ -124,7 +126,7 @@ public static class SectorDiskReader
             losses.Add($"The disk's volume is {string.Join(", ", volumes)}; a sector image is read back as volume {StandardVolume}.");
         }
 
-        return new(image, tracks, losses, unreadable) { Notes = notes };
+        return new(image, tracks, losses, unreadable) { Notes = notes, SectorsRead = sectorsRead };
     }
 
     // The track's nibbles three times around, and the ones that start in the second time around: the first only
@@ -167,8 +169,8 @@ public static class SectorDiskReader
 
     // Reads a track's sectors into the image, 13 or 16 as it has room for. Every address field that starts in one revolution, once the reader is
     // in step, is read, so a sector found twice with other data, a sector with an ID no sector image holds, or a volume
-    // on any sector, is not missed. Notes each sector's volume, the sectors that did not read, and the duplicates.
-    private static void ReadTrack(
+    // on any sector, is not missed. Gives how many sectors read, and notes each sector's volume, the sectors that did not read, and the duplicates.
+    private static int ReadTrack(
         DiskTrack bits,
         int track,
         Span<byte> output,
@@ -285,6 +287,8 @@ public static class SectorDiskReader
                 losses.Add($"Track {track} has more than one sector {physical}, with other data; a sector image keeps the first.");
             }
         }
+
+        return BitOperations.PopCount((uint)found);
     }
 
     private static int FourAndFour(ReadOnlySpan<byte> nibbles, int index) => ((nibbles[index] << 1) | 1) & nibbles[index + 1];

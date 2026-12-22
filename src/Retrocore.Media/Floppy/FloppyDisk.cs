@@ -27,6 +27,7 @@ public sealed class FloppyDisk : IImageLock
     public const int MaximumCylinders = 255;
 
     private readonly Dictionary<(int Cylinder, int Side), List<FloppySector>> _tracks = [];
+    private readonly List<(int Cylinder, int Side, byte Sector)> _withoutData = [];
     private bool _writeProtected;
 
     // The geometry, kept as tracks gain or lose sectors: a machine can ask for it at every clock, as the Model II's PIO
@@ -164,6 +165,24 @@ public sealed class FloppyDisk : IImageLock
         Measure();
         Changed();
     }
+
+    /// <summary>
+    ///  Records a sector that an image has an ID for but no data, which the disk leaves out.
+    /// </summary>
+    /// <param name="cylinder">The cylinder.</param>
+    /// <param name="side">The side.</param>
+    /// <param name="sector">The sector's number.</param>
+    internal void AddWithoutData(int cylinder, int side, byte sector) => _withoutData.Add((cylinder, side, sector));
+
+    /// <summary>
+    ///  Lists the sectors that the image the disk was read from has an ID for but no data.
+    /// </summary>
+    /// <returns>A sentence for each track with any.</returns>
+    internal IReadOnlyList<string> SectorsWithoutData() =>
+    [
+        .. _withoutData.GroupBy(sector => (sector.Cylinder, sector.Side)).Select(track =>
+            $"Track {track.Key.Cylinder}, side {track.Key.Side} has no data for sector {string.Join(", ", track.Select(sector => sector.Sector))}.")
+    ];
 
     /// <summary>
     ///  Enumerates every track that has sectors, by cylinder then side.

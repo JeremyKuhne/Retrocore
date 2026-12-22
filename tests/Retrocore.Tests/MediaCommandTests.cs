@@ -243,7 +243,7 @@ public class MediaCommandTests
         string disk = Path.Join(_folder, "disk.dsk");
         string woz = Path.Join(_folder, "disk.woz");
         Run(0, "new", disk, "dos33");
-        Run(0, "convert", disk).Should().Contain("WOZ  .woz  keeps everything").And.NotContain("DSK");
+        Run(0, "convert", disk).Should().Contain("WOZ  .woz  keeps all the data").And.NotContain("DSK");
         Run(0, "convert", disk, woz).Should().Contain($"Wrote {woz}, a WOZ image.");
         Run(1, "convert", disk, woz).Should().Contain("--overwrite");
         Run(0, "convert", disk, woz, "--overwrite");

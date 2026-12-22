@@ -1283,6 +1283,18 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [kayproSound]
     },
+    {
+        id: "kaypro4",
+        label: "Kaypro 4",
+        detail: "The Kaypro II of 1983 with double-sided drives: 390 KB a disk, running CP/M 2.2",
+        configuration: { machine: "kaypro2", model: "4" },
+        diskFormats: ["img", "dsk", "imd", "dmk"],
+        tapeFormats: [],
+        basicDialects: ["mbasic"],
+        basicDisk: "A CP/M system disk with MBASIC.COM",
+        dos: false,
+        choices: [kayproSound]
+    },
     // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
     // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
     {
@@ -1409,6 +1421,7 @@ const models: Record<string, Record<string, string>> = {
     bbc: { "": "bbcb" },
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
+    kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },
     "trs80-model100": { "": "100", m100: "100", model100: "100", t102: "102", tandy102: "102" }

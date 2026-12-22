@@ -28,6 +28,7 @@ namespace Retrocore.Tests;
 public sealed class KayproTests
 {
     private const string MonitorHash = "5231E5DD0F6FB64A8EC50951269C248E00875906E391D044918E212D14B08F55";
+    private const string Kaypro4MonitorHash = "0F72F1CECB5A66F7D623156A69C0EA4036E47EB4DF8E8FA165C0E95BD45067A0";
     private const string MbasicHash = "29D957FC6899C24F6296A1662A27ECA545D85EE3F7D70D2794C9D045D92FF157";
     private const string CharacterGeneratorHash = "CDE431C9E506EDF11261F7E7D52FD60B1A43FE2D9EA0D3E06F271D4CAB4884FA";
 
@@ -46,6 +47,9 @@ public sealed class KayproTests
     public void SourcesMatchTheRoms()
     {
         Hash(KayproSdkModules.AssembleMonitor(Path.Join(Inputs, KayproSdkModules.MonitorSource))).Should().Be(MonitorHash);
+        Hash(KayproSdkModules.AssembleMonitor(Path.Join(Inputs, KayproSdkModules.MonitorSource), KayproModel.Kaypro4))
+            .Should().Be(Kaypro4MonitorHash);
+
         Hash(KayproSdkModules.AssembleCharacterGenerator(Path.Join(Inputs, KayproSdkModules.CharacterGeneratorSource)))
             .Should().Be(CharacterGeneratorHash);
     }
@@ -94,13 +98,16 @@ public sealed class KayproTests
     /// <param name="dump">The chip dump's file name.</param>
     [TestMethod]
     [DataRow(KayproSdkModules.MonitorSource, "81-149c.rom")]
+    [DataRow(KayproSdkModules.MonitorSource, "81-232.rom")]
     [DataRow(KayproSdkModules.CharacterGeneratorSource, "81-146a.bin")]
     public void SourcesMatchTheDumps(string source, string dump)
     {
         string path = Path.Join(External, dump);
         if (!File.Exists(path)) { Assert.Inconclusive($"Set RETROCORE_KAYPRO to the Kaypro dumps ({dump})."); }
         AssemblyResult result = source == KayproSdkModules.MonitorSource
-            ? KayproSdkModules.AssembleMonitor(Path.Join(Inputs, source))
+            ? KayproSdkModules.AssembleMonitor(
+                Path.Join(Inputs, source),
+                dump == "81-232.rom" ? KayproModel.Kaypro4 : KayproModel.KayproII)
             : KayproSdkModules.AssembleCharacterGenerator(Path.Join(Inputs, source));
 
         byte[] chip = File.ReadAllBytes(path);
@@ -320,6 +327,143 @@ public sealed class KayproTests
     }
 
     /// <summary>
+    ///  A Kaypro 4 signs on without its number.
+    /// </summary>
+    [TestMethod]
+    public void Kaypro4AsksForADiskette()
+    {
+        KayproMachine machine = Create(KayproModel.Kaypro4);
+        machine.Reset();
+        RunUntil(machine, "Please place your diskette into Drive A", seconds: 3);
+        Screen(machine).Should().Contain("*     KAYPRO      *");
+        machine.Drives.Should().OnlyContain(drive => drive.Info.Sides == 2);
+    }
+
+    /// <summary>
+    ///  A Kaypro 4 boots its double-sided CP/M disk, and DIR lists it.
+    /// </summary>
+    [TestMethod]
+    public void Kaypro4BootsCpm()
+    {
+        const string image = "kaypro4-cpm22.img";
+        KayproMachine machine = Boot(KayproModel.Kaypro4, image);
+        RunUntil(machine, "A>", seconds: 15, disk: MediaSpeed.Normal);
+        Screen(machine).Should().Contain("KAYPRO IV 64k CP/M vers 2.2");
+        Type(machine, "DIR\r");
+        RunUntil(machine, "SWEEP", seconds: 15, disk: MediaSpeed.Normal);
+        RunUntil(machine, "\nA>_", seconds: 15, disk: MediaSpeed.Normal);
+        CpmVolumeTests.ListsWhatDirDoes(Screen(machine), File.ReadAllBytes(Path.Join(External, image)), "img");
+    }
+
+    /// <summary>
+    ///  A Kaypro 4 writes both sides of a disk in drive B: CP/M's SAVE puts there what is in memory.
+    /// </summary>
+    [TestMethod]
+    public void Kaypro4WritesBothSides()
+    {
+        const int Pages = 140;
+        KayproMachine machine = Boot(KayproModel.Kaypro4, "kaypro4-cpm22.img");
+        byte[] blank = new byte[KayproFormat.DoubleSidedLength];
+        blank.AsSpan().Fill(0xE5);
+        machine.Drives[1].Insert(KayproFormat.Read(blank), "blank", "IMG");
+        RunUntil(machine, "A>", seconds: 15);
+        byte[] saved = new byte[Pages * 256];
+        new Random(4).NextBytes(saved);
+        for (int index = 0; index < saved.Length; index++)
+        {
+            machine.Bus.PokeRam((ushort)(0x0100 + index), saved[index]);
+        }
+
+        Type(machine, $"SAVE {Pages} B:PAGES.BIN\r");
+        RunUntil(machine, "PAGES.BIN\nA>_", seconds: 120);
+        FloppyDisk disk = machine.Drives[1].Disk ?? throw new AssertFailedException("Drive B is empty.");
+        CpmVolume.Read(KayproFormat.Encode(disk).Bytes).Read("PAGES.BIN").Should().Equal(saved);
+    }
+
+    /// <summary>
+    ///  A Kaypro 4 takes a Kaypro II's disk in drive B beside its own in A, and goes back and forth between them.
+    /// </summary>
+    [TestMethod]
+    public void Kaypro4ReadsKayproIIDisks()
+    {
+        KayproMachine machine = Boot(KayproModel.Kaypro4, "kaypro4-cpm22.img", "MBasic.img");
+        RunUntil(machine, "A>", seconds: 15);
+        Type(machine, "B:MBASIC\r");
+        RunUntil(machine, "Ok", seconds: 20);
+        Type(machine, "FILES \"A:*.BAS\"\r");
+        RunUntil(machine, "DPLAY   .BAS\nOk", seconds: 40);
+        Type(machine, "FILES \"B:MBASIC.*\"\r");
+        RunUntil(machine, "MBASIC  .COM\nOk", seconds: 40);
+        Type(machine, "SYSTEM\r");
+        RunUntil(machine, "Warm Boot", seconds: 20);
+        RunUntil(machine, "A>_", seconds: 20);
+    }
+
+    /// <summary>
+    ///  A launch's <c>model</c> chooses the machine, its ROM and its name.
+    /// </summary>
+    /// <param name="model">The option, or null for none.</param>
+    /// <param name="name">The machine's name.</param>
+    /// <param name="rom">The ROM's hash.</param>
+    [TestMethod]
+    [DataRow(null, "Kaypro II", MonitorHash)]
+    [DataRow("2", "Kaypro II", MonitorHash)]
+    [DataRow("4", "Kaypro 4", Kaypro4MonitorHash)]
+    public void LaunchChoosesTheModel(string? model, string name, string rom)
+    {
+        KayproDebugTarget target = KayproDebugTarget.Launch(new() { ["roms"] = "sdk", ["model"] = model });
+        target.MachineState()["model"]?.GetValue<string>().Should().Be(name);
+        target.Hardware()[0].Name.Should().Be(name);
+        Convert.ToHexString(SHA256.HashData(target.MonitorImage)).Should().Be(rom);
+        target.Peek(0x0FFF).Should().Be(name == "Kaypro 4" ? (byte)0xFF : (byte)0);
+    }
+
+    /// <summary>
+    ///  A launch refuses a model there is not.
+    /// </summary>
+    [TestMethod]
+    public void LaunchRefusesAnotherModel()
+    {
+        Action launch = () => KayproDebugTarget.Launch(new() { ["roms"] = "sdk", ["model"] = "10" });
+        launch.Should().Throw<ArgumentException>().WithMessage("*model must be 2 or 4*");
+    }
+
+    /// <summary>
+    ///  The system port's bit 2 selects the side on a Kaypro 4 and nothing on a Kaypro II.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="sector">The sector the controller finds with the bit set.</param>
+    [TestMethod]
+    [DataRow(KayproModel.KayproII, 0)]
+    [DataRow(KayproModel.Kaypro4, 10)]
+    public void SystemPortSelectsTheSide(KayproModel model, int sector)
+    {
+        KayproMachine machine = Create(model);
+        machine.Reset();
+        (FloppyDisk disk, string format) = Trs80DiskImage.ReadKaypro(new byte[KayproFormat.DoubleSidedLength], ".img");
+        machine.Drives[0].Insert(disk, "test", format);
+        machine.Bus.Out(0x1D, 0xCF);
+        machine.Bus.Out(0x1D, 0x08);
+        machine.Bus.Out(0x1C, 0x05);
+
+        // JR to itself, so that the ROM leaves the controller alone.
+        machine.Bus.PokeRam(0x8000, 0x18);
+        machine.Bus.PokeRam(0x8001, 0xFE);
+        new KayproDebugTarget(machine).ProgramCounter = 0x8000;
+        NotFound(sector).Should().BeFalse();
+        NotFound(10 - sector).Should().BeTrue();
+
+        // Whether the controller finds no sector of a number to read.
+        bool NotFound(int number)
+        {
+            machine.Bus.Out(0x12, (byte)number);
+            machine.Bus.Out(0x10, 0x88);
+            machine.Run(KayproTiming.ClockHertz * 2);
+            return (machine.Bus.In(0x10) & 0x10) != 0;
+        }
+    }
+
+    /// <summary>
     ///  Each Kaypro drive unpaces during a real controller command and stops unpacing when it ends.
     /// </summary>
     /// <param name="drive">The drive, A or B.</param>
@@ -473,16 +617,17 @@ public sealed class KayproTests
     }
 
     /// <summary>
-    ///  Creates a Kaypro II with the SDK's ROMs.
+    ///  Creates a Kaypro with the SDK's ROMs.
     /// </summary>
+    /// <param name="model">The model.</param>
     /// <returns>The machine, not yet reset.</returns>
-    internal static KayproMachine Create()
+    internal static KayproMachine Create(KayproModel model = KayproModel.KayproII)
     {
-        AssemblyResult monitor = KayproSdkModules.AssembleMonitor(Path.Join(Inputs, KayproSdkModules.MonitorSource));
+        AssemblyResult monitor = KayproSdkModules.AssembleMonitor(Path.Join(Inputs, KayproSdkModules.MonitorSource), model);
         AssemblyResult characters = KayproSdkModules.AssembleCharacterGenerator(
             Path.Join(Inputs, KayproSdkModules.CharacterGeneratorSource));
 
-        return new(new KayproRoms(monitor.Sections[0].Bytes.Span, characters.Sections[0].Bytes.Span));
+        return new(new KayproRoms(monitor.Sections[0].Bytes.Span, characters.Sections[0].Bytes.Span, model));
     }
 
     /// <summary>
@@ -490,9 +635,17 @@ public sealed class KayproTests
     /// </summary>
     /// <param name="disks">The disks' file names in <see cref="External"/>, drive A first.</param>
     /// <returns>The machine.</returns>
-    internal static KayproMachine Boot(params string[] disks)
+    internal static KayproMachine Boot(params string[] disks) => Boot(KayproModel.KayproII, disks);
+
+    /// <summary>
+    ///  Creates a Kaypro with disks in its drives and resets it.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="disks">The disks' file names in <see cref="External"/>, drive A first.</param>
+    /// <returns>The machine.</returns>
+    internal static KayproMachine Boot(KayproModel model, params string[] disks)
     {
-        KayproMachine machine = Create();
+        KayproMachine machine = Create(model);
         for (int drive = 0; drive < disks.Length; drive++)
         {
             string path = Path.Join(External, disks[drive]);

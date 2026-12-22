@@ -153,8 +153,10 @@ RDFAST2:
     cmp (TINDX),y
     bne REALRD
     cmp #0
+    .if VERSION >= 110
     bne REALRD
     sta IOACCESS                    ; a sparse block: RDPOSN zeroes it, and the next goes through RDPOSN too
+    .endif
     beq NOSTUF
 REALRD:
     lda (TINDX),y

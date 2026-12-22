@@ -10,8 +10,8 @@ using Retrocore.Media;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies that the debugger shows the source of the SOS release in memory, 1.3 or 1.1, on SOS disks built from the
-///  SDK's sources.
+///  Verifies that the debugger shows the source of the SOS release in memory, 1.3 or 1.1 of either date, on
+///  SOS disks built from the SDK's sources.
 /// </summary>
 [TestClass]
 public sealed class SosKernelModulesTests
@@ -27,13 +27,12 @@ public sealed class SosKernelModulesTests
     [TestMethod]
     [DataRow(130)]
     [DataRow(110)]
+    [DataRow(109)]
     public void KernelIsTheReleaseInMemory(int version)
     {
         string sdk = SosBootDiskTests.SdkDirectory;
         string path = Path.Join(Apple3SdkModules.Directory(sdk), "Sos", "SosKernel.asm");
-        AssemblyResult kernel = version == 110
-            ? Apple3SdkModules.AssembleSosKernel11(path)
-            : Apple3SdkModules.AssembleSosKernel(path);
+        AssemblyResult kernel = Apple3SdkModules.AssembleSosKernel(path, version);
 
         SosVolumeBuilder disk = SosBootDisk.Create(
             "KERNEL",
@@ -59,9 +58,10 @@ public sealed class SosKernelModulesTests
         position.Chain[0].Path.Should().EndWith("ReadWrite.asm");
         debug.Modules.Any(module => module.TryResolve("IDBLK", out _)).Should().BeTrue();
 
-        // The other release's module isn't in memory, though most of its code is the same, so its constants name nothing.
+        // The other releases' modules aren't in memory, though most of their code is the same, so their constants name
+        // nothing.
         IDebugModule[] kernels = [.. debug.Modules.Where(module => module.TryResolve("BFM::READ", out _))];
-        kernels.Select(module => module.InMemory(target)).Should().Equal(true, false);
+        kernels.Select(module => module.InMemory(target)).Should().Equal(true, false, false);
 
         // All the instructions but the few that SOS changes are this release's.
         int held = 0, changed = 0;
@@ -77,7 +77,7 @@ public sealed class SosKernelModulesTests
         // Once the version text is 1.0's, a SOS the SDK has no source of, names are 1.3's.
         target.Poke(0x1996, (byte)'0');
         target.SosInMemory.Should().Be(0);
-        target.AddLoadedModules(debug).Should().Be(version == 110);
+        target.AddLoadedModules(debug).Should().Be(version != 130);
         int usual = (int)Apple3SdkModules.AssembleSosKernel(path).Symbols["BFM::READ"];
         debug.Resolve("BFM::READ").Should().Be(usual);
     }

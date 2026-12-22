@@ -36,10 +36,14 @@ I_PATH:
     .byte $AA, $A5, $A0, $F9, $A0, $A0, $A5, $A0, $A0, $A5, $A0, $A0, $C5, $A0, $A0, $98
     .byte $A0, $F0, $A1, $A0, $CC, $A0, $A0, $C5, $A0, $A0, $A0, $A0, $A0, $EE, $A0, $A0
     .byte $C4
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $9D, $9E, $A0, $A4, $A0, $A0, $A7, $A0, $A0, $95, $A0, $A0, $F0, $A0, $A0
     .byte $ED, $A0, $A0, $D9, $A0, $D3, $A0, $A0, $CC, $A0, $A0, $C4, $A0, $A0, $B1, $A0
     .byte $A0
+    .else
+    .byte $85, $A0, $D2, $8E, $A0, $A0, $84, $A0, $B0, $A0, $A0, $D3, $C5, $C6, $AA, $AE
+    .byte $C5, $CE, $A0, $A0, $CE, $A0, $A0, $C1, $CF, $B0, $D3, $B5, $D0, $E5, $A0, $A5
+    .byte $AA
     .endif
 
 ;; The driver file's pathname, as a length byte and the name, in a 48-byte field.
@@ -54,10 +58,14 @@ D_PATH:
     .byte $FF, $9A, $A0, $FF, $9A, $A0, $A0, $A0, $A0, $D0, $A0, $A0, $C1, $A0, $A0, $8A
     .byte $A0, $A0, $F9, $A0, $C1, $E9, $A0, $9E, $A1, $A0, $F5, $A0, $A0, $A5, $A0, $A0
     .byte $88
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $92, $85, $A0, $82, $A0, $A0, $85, $A0, $A0, $8D, $A0, $FF, $A0, $A0, $84
     .byte $A8, $A0, $A8, $A0, $A0, $D8, $A0, $C5, $A5, $A0, $BA, $A5, $A0, $FF, $A0, $A0
     .byte $FF
+    .else
+    .byte $A0, $A0, $CF, $C5, $A0, $C5, $D4, $A0, $A0, $CF, $AE, $C3, $CE, $AE, $D3, $C5
+    .byte $C4, $90, $A0, $A0, $A9, $A0, $A0, $95, $A0, $A0, $E5, $D3, $D3, $F3, $B1, $B1
+    .byte $A9
     .endif
 
 ;; The loader's own address-and-count header: an unused address of 0, then the loader's length.

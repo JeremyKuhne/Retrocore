@@ -30,8 +30,10 @@ F_PGCT = M_TPARMX+$3                    ;; FIND_SEG's pointer to the page count
 F_PGCTX:
     .if VERSION >= 130
     .byte $AA, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $80, $81
+    .else
+    .byte $C5, $A0
     .endif
 F_BASE = M_TPARMX+$5                    ;; FIND_SEG's pointer to the base bank and page it returns
 ;; The base bank and page FIND_SEG returns, which <F_BASE> points to; then, after <CNVRT_ADR>, the extension byte
@@ -41,8 +43,10 @@ F_BASE = M_TPARMX+$5                    ;; FIND_SEG's pointer to the base bank a
 F_BASEX:
     .if VERSION >= 130
     .byte $A0, $A5
-    .else
+    .elseif VERSION >= 110
     .byte $A5, $A0
+    .else
+    .byte $AA, $A0
     .endif
 F_LIM = M_TPARMX+$7                     ;; FIND_SEG's pointer to the limit bank and page it returns
 ;; The limit bank and page FIND_SEG returns, which <F_LIM> points to; the buffer manager does not use it.
@@ -51,8 +55,10 @@ F_LIM = M_TPARMX+$7                     ;; FIND_SEG's pointer to the limit bank 
 F_LIMX:
     .if VERSION >= 130
     .byte $D0, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $C5, $CD
+    .else
+    .byte $C4, $B2
     .endif
 F_NUM = M_TPARMX+$9                     ;; FIND_SEG's pointer to the segment number it returns
 ;; The segment number FIND_SEG returns, which <F_NUM> points to.
@@ -61,8 +67,10 @@ F_NUM = M_TPARMX+$9                     ;; FIND_SEG's pointer to the segment num
 F_NUMX:
     .if VERSION >= 130
     .res 1, $8E
-    .else
+    .elseif VERSION >= 110
     .res 1, $A0
+    .else
+    .res 1, $98
     .endif
 RELSEG = $5                             ;; request code: RELEASE_SEG
 RLS_NUM = M_TPARMX+$1                   ;; RELEASE_SEG's segment number
@@ -70,22 +78,28 @@ RLS_NUM = M_TPARMX+$1                   ;; RELEASE_SEG's segment number
 RQB_PGCT:
     .if VERSION >= 130
     .res 1, $99
-    .else
+    .elseif VERSION >= 110
     .res 1, $80
+    .else
+    .res 1, $C4
     .endif
 ;; <REQBUF>'s new buffer number; its initial contents are whatever was in memory when Apple built SOS.KERNEL.
 RQB_BNUM:
     .if VERSION >= 130
     .res 1, $BF
-    .else
+    .elseif VERSION >= 110
     .res 1, $85
+    .else
+    .res 1, $A0
     .endif
 ;; <REQFXBUF>'s page count; its initial contents are whatever was in memory when Apple built SOS.KERNEL.
 RQFB_PGCT:
     .if VERSION >= 130
     .res 1, $D2
-    .else
+    .elseif VERSION >= 110
     .res 1, $C5
+    .else
+    .res 1, $AE
     .endif
 ;; <REQFXBUF>'s new buffer number; its initial contents are whatever was in memory when Apple built SOS.KERNEL.
 RQFB_BNUM:
@@ -127,13 +141,20 @@ BUF_TBL:
     .byte $A0, $A2, $A0, $A0, $BF, $A0, $85, $A0, $A0, $A0, $A0, $A0, $C6, $A0, $A0, $A0
     .byte $A0, $D5, $C5, $AE, $AA, $C6, $A0, $85, $A0, $A0, $8A, $A0, $A0, $A0, $A0, $A0
     .byte $85, $A0, $A0, $82, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $CC, $BE, $A0, $A0, $80, $A0, $A0, $CC, $A0, $D3, $A5, $A0, $85, $A0, $A0
     .byte $88, $A0, $A0, $A4, $A0, $A0, $85, $A0, $A0, $A0, $A0, $86, $B0, $A0, $D3, $A0
     .byte $A0, $D3, $A0, $C6, $D0, $AE, $C5, $CF, $A0, $FF, $93, $A0, $A5, $A0, $A0, $90
     .byte $A0, $A0, $96, $AE, $D3, $A4, $AE, $FF, $A5, $A0, $C0, $99, $A0, $AC, $A0, $A0
     .byte $80, $A0, $A0, $FF, $A0, $80, $A0, $A0, $80, $C4, $A0, $D2, $C2, $A0, $D2, $A0
     .byte $A0, $C5, $A0, $A0, $8A
+    .else
+    .byte $A0, $B1, $A9, $A0, $B1, $A0, $A0, $D3, $CD, $A0, $D2, $CD, $A0, $A0, $A8, $B5
+    .byte $D2, $A0, $C5, $D3, $A0, $CC, $A0, $A0, $C7, $A0, $A0, $A5, $AA, $A0, $85, $A0
+    .byte $AA, $A9, $A0, $8C, $A0, $A0, $ED, $A0, $A0, $ED, $A0, $A0, $A9, $A0, $BA, $D5
+    .byte $AA, $C6, $C5, $B1, $CF, $A0, $B0, $CE, $C5, $A0, $CF, $A0, $A0, $D2, $A0, $A0
+    .byte $98, $A0, $9D, $86, $A0, $90, $CD, $A0, $A4, $C1, $B5, $A0, $B0, $80, $CC, $A0
+    .byte $80, $F9, $A0, $D6, $C9
     .endif
     .assert * - BUF_TBL == BUF_SIZ*BUF_CNT
 PGCT_T = BUF_TBL                        ;; each buffer's flags and page count less 1 (see <BUF_TBL>)
@@ -153,9 +174,12 @@ BUFREF:
     .if VERSION >= 130
     .byte $A0, $A0, $D2, $A2, $A0, $C3, $A2, $A0, $CC, $D3, $A0, $A0, $90, $A0, $A0, $A0
     .byte $A0
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $80, $AA, $A0, $D3, $D0, $A0, $A0, $A0, $A0, $FE, $A0, $A0, $AA, $A0, $FF
     .byte $CF
+    .else
+    .byte $82, $B1, $A0, $80, $90, $A0, $C6, $86, $A0, $CA, $C2, $A0, $A0, $A8, $C7, $C5
+    .byte $A0
     .endif
     .assert * - BUFREF == BUFREF_CNT
 ;; Where <GETBUFADR> put the pointer, kept while it searches <BUFREF>.

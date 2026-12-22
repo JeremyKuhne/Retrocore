@@ -130,8 +130,10 @@ USRTS:
 SAVEPTRS:
     .if VERSION >= 130
     .byte $A0, $A0, $9A, $A0, $C9
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $D2, $8F, $A0, $C5
+    .else
+    .byte $C1, $A0, $A0, $97, $A3
     .endif
 
 ;; Saves VCBPTR, FCBPTR and DEVNUM in <SAVEPTRS>.
@@ -408,8 +410,10 @@ UMB:
 MVOL:                               ;; the volume's name in the message
     .if VERSION >= 130
     .byte $A0, $A0, $96, $A0, $A0, $9E, $A0, $A0, $9F, $A0, $9D, $9E, $CE, $A4, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $D5, $A0, $A0, $A0, $A0, $A0, $85, $AA, $C3, $80, $A0, $A4, $A0, $A0, $9C
+    .else
+    .byte $C4, $8C, $B6, $A0, $A0, $A0, $C2, $A0, $A0, $D4, $D3, $C2, $CF, $A0, $D9
     .endif
     .byte $0D
     .byte $20, $20, $20, $20, $69, $6E, $20 ; "    in "
@@ -418,8 +422,10 @@ MVOL:                               ;; the volume's name in the message
 MDEV:                               ;; the device's name in the message
     .if VERSION >= 130
     .byte $A0, $A0, $AC, $A0, $8E, $BF, $A0, $E8, $A0, $A0, $86, $A0, $A0, $C9, $A0
-    .else
+    .elseif VERSION >= 110
     .byte $C4, $B1, $FF, $CF, $A0, $FF, $D9, $A0, $F9, $B0, $B0, $C8, $D3, $A0, $A5
+    .else
+    .byte $A0, $CC, $A0, $C5, $85, $A0, $A0, $A0, $A0, $B9, $E5, $A0, $FC, $83, $AC
     .endif
     .byte $0D
     .byte $74, $68, $65, $6E, $20, $70, $72 ; "then pr"

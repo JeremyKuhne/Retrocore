@@ -218,7 +218,7 @@ Previous:
     dex
     bpl SetVector
 
-    ; The module still has the port on the bus then.
+    ; After that the module still has the port on the bus.
     jsr LeaveBus
 
     ; Take the entry it had, or the first free one.
@@ -743,7 +743,7 @@ Previous:
 
 ;; Starts concurrent I/O on an open port, XIO 40, with the handler's own input buffer when AUX1 is 0 and otherwise the
 ;; one at ICBALZ/ICBAHZ of ICBLLZ/ICBLHZ bytes.
-;; In: X = the port, 0 to 3
+;; In: X = the port, 0 to 3, which <Port> has too
 ;; Out: Y = the status
 .proc StartConcurrent
     lda Mode,x

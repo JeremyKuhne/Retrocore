@@ -363,7 +363,7 @@ public class AtariSerialPortTests
 
         machine.Bus.Peek(DeviceBeingAsked).Should().Be(0x50);
         machine.RunFor(TimeSpan.FromSeconds(0.3));
-        machine.Bus.Peek(0x02E8).Should().Be(0x07, "the handler isn't there yet");
+        Word(machine, Memlo).Should().Be(0x0700, "the handler isn't there yet");
         if (reset) { machine.Keyboard.SystemReset = true; } else { machine.Keyboard.Break = true; }
 
         // One frame: RESET held is an interrupt every frame, and a second one while the OS clears memory loses the boot.

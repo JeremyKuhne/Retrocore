@@ -222,8 +222,8 @@ public sealed class AtariSerialPort : IAtariSioDevice, ISerialLine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Blocks of words shorter than 8 bits go out at any speed: the manual says that they are for 300 baud or less, and
-    ///   gives an error for more only with concurrent I/O.
+    ///   WRITE takes words shorter than 8 bits at any speed: the manual says that they are for 300 baud or less, but
+    ///   describes an error only for concurrent I/O.
     ///  </para>
     /// </remarks>
     int? IAtariSioDevice.Accept(byte command, ushort aux)

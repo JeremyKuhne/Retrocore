@@ -111,7 +111,7 @@ and sides), then 40 tracks of 18 256-byte sectors. Cartridges are `.dgn`, with a
 5. **The Dragon's BASIC gets its own dialect.** The token order differs, so a Dragon program is not a CoCo program: a
    `DragonBasicDialect` beside `ColorBasicDialect`, with DragonDOS's words, and a statement-hook table of its own for
    BASIC debugging.
-6. **ROMs as sources.** The Brazilian and Mexican ROMs' BASICs are conditions in `ColorBasic.asm` and
+6. **ROMs as sources.** The Brazilian and Mexican ROMs' Color and Extended BASICs are conditions in `ColorBasic.asm` and
    `ExtendedBasic.asm`, as the versions and `COCO3` are: each 8 KB differs from Tandy's in a few ranges. The Micro-SEP
    1600's Spanish BASIC is a source of its own. The Dragon's BASIC is a source of its own that takes its labels and
    comments from the CoCo's where the code is the same. Machines run on dumps until then.

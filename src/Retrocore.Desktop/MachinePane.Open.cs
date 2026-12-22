@@ -16,7 +16,7 @@ internal sealed partial class MachinePane
     // The load command being typed into a machine, until it is done, the person types or the machine is replaced.
     private (MachineHost Host, LoadTyping Typing)? _loading;
 
-    // The file last opened, and the machine file it opened in, or null for a machine kept in none, so a restart can load it again.
+    // The file last opened, and the id of the machine it opened in, or null for one kept in no file, so a restart can load it again.
     private (string? Machine, string Path, string? Command)? _opened;
 
     /// <summary>
@@ -131,7 +131,7 @@ internal sealed partial class MachinePane
         if (!started) { return; }
         MachineHost host = _session.Host;
         string? command = StartFile.LoadCommand(choice.Machine.Configuration["machine"], choice.Kind);
-        _opened = (_session.MachineFile, path, command);
+        _opened = (_session.Id, path, command);
         if (command is not null) { _loading = (host, new LoadTyping(command)); }
         int port = _window.UseJoystick();
         _window.ShowScreen();
@@ -217,7 +217,7 @@ internal sealed partial class MachinePane
         MachineHost host = _session.Host;
         _window.ShowScreen();
         if (_opened is not { Command: { } command } opened
-            || !DesktopMachines.PathComparer.Equals(_session.MachineFile, opened.Machine))
+            || _session.Id != opened.Machine)
         {
             return;
         }

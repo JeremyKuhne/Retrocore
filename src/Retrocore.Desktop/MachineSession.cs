@@ -494,8 +494,8 @@ internal sealed class MachineSession : DisposableBase
     /// </summary>
     /// <returns>The images left where they are, as their changes could not be saved whole to a copy.</returns>
     /// <exception cref="InvalidOperationException">
-    ///  The machine runs, keeps no file it writes, or another process has its recovery journal; or its file cannot be
-    ///  written.
+    ///  The machine runs, is a quick start or keeps no file it writes, or another process has its recovery journal; or
+    ///  its file cannot be written.
     /// </exception>
     /// <exception cref="IOException">
     ///  An image cannot be copied. The machine uses its images where they were, but for a changed disk already saved to
@@ -508,6 +508,12 @@ internal sealed class MachineSession : DisposableBase
         if (_start is not { Writes: true } start || Path.GetDirectoryName(start.Path) is not { } folder)
         {
             throw new InvalidOperationException($"{Name} has no machine file to keep copies with.");
+        }
+
+        // A quick start's folder goes when newer ones take its place, and the only copy of a disk's changes with it.
+        if (IsQuickStart(start.Path))
+        {
+            throw new InvalidOperationException($"Save {Name} as a machine before copying its disks.");
         }
 
         if (!Host.HasJournal)
@@ -526,8 +532,9 @@ internal sealed class MachineSession : DisposableBase
             DeviceState? drive = drives.FirstOrDefault();
             bool changed = drives.Any(HasChanges);
 
-            // One copy cannot hold what two drives have made of the same image.
-            if (changed && drives.Length > 1)
+            // One copy cannot hold what two drives have made of the same image, and a drive reads some formats that it
+            // does not write.
+            if (changed && (drives.Length > 1 || drive?.Info.SaveFormats.Contains(Path.GetExtension(path).TrimStart('.'), StringComparer.OrdinalIgnoreCase) != true))
             {
                 left.Add(path);
                 continue;
@@ -548,8 +555,10 @@ internal sealed class MachineSession : DisposableBase
                 }
                 else
                 {
-                    File.Copy(path, copy);
+                    // Before it is made, so a copy that fails part way goes too.
                     plain.Add(path);
+                    copies[path] = copy;
+                    File.Copy(path, copy);
                 }
 
                 copies[path] = copy;
@@ -607,6 +616,7 @@ internal sealed class MachineSession : DisposableBase
     {
         MediaReferences references = start.References;
         PlaceFolders folders = Places.Folders;
+        JsonObject? state = null;
         ChangeFile(start.Path, file =>
         {
             foreach ((string _, JsonNode? node) in file.State?["media"] as JsonObject ?? [])
@@ -633,8 +643,10 @@ internal sealed class MachineSession : DisposableBase
             }
 
             if (file.Options is { } options) { LaunchMedia.ChangePaths(options, Named); }
-            start.Expect((JsonObject?)file.State?.DeepClone());
+            state = (JsonObject?)file.State?.DeepClone();
         });
+
+        start.Expect(state);
 
         string? Now(string path) => Path.IsPathFullyQualified(path) ? moved.GetValueOrDefault(Path.GetFullPath(path)) : null;
 
@@ -740,7 +752,7 @@ internal sealed class MachineSession : DisposableBase
         if (_start is { Writes: true } start)
         {
             Dictionary<string, string> moved = [with(DesktopMachines.PathComparer)];
-            foreach ((MissingMedium each, string now) in found) { moved[each.Path] = now; }
+            foreach ((MissingMedium each, string now) in found) { moved[Path.GetFullPath(each.Path)] = now; }
             Refer(start, moved);
         }
 
@@ -1157,7 +1169,11 @@ internal sealed class MachineSession : DisposableBase
     {
         Host.SoundMode = mode;
         if (Host.HasSoundOption) { KeepOption("sound", mode == "speaker" ? null : mode); }
+        else { _soundOn = mode != "off"; }
     }
+
+    // Whether the machines without a sound setting are heard, while the app is open.
+    private bool _soundOn = true;
 
     // Reads the machine file, changes it and writes it, saying why it cannot as the window says a refusal.
     private static void ChangeFile(string path, Action<Hosting.MachineFile> change)
@@ -1491,12 +1507,12 @@ internal sealed class MachineSession : DisposableBase
     private const string LetGo = "Recovery journal was released; you will be prompted before discarding unsaved media.";
 
     // Puts the new machine in the old one's place, with its display, speed and volume. Its sound mode is its own
-    // setting's (SetSound), so one machine's is not carried to another; machines without the setting share the app's.
+    // setting's (SetSound), so one machine's is not carried to another; machines without the setting share one.
     private void Swap(MachineHost before, MachineHost after, string? changed)
     {
         after.Speed = before.Speed;
         after.Volume = before.Volume;
-        if (!before.HasSoundOption && !after.HasSoundOption) { after.SoundOn = before.SoundOn; }
+        if (!after.HasSoundOption) { after.SoundOn = _soundOn; }
         if (changed != "monitor" && after.Screens.Contains(before.Screen)) { after.Screen = before.Screen; }
 
         // The display shown stays, unless the change was the one the machine starts on.

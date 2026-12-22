@@ -361,7 +361,7 @@ internal sealed class MainWindow : Window
         MachineHost host = _session.Host;
         if (!host.HasKeyJoystick) { return 0; }
         _screen.JoystickPort = FirstPort(host);
-        _joystickFor = _session.MachineFile;
+        _joystickFor = _session.Id;
         _keysFor = null;
         Refresh();
         return _screen.JoystickPort;
@@ -1240,9 +1240,9 @@ internal sealed class MainWindow : Window
             _keysFor = keysFor;
 
             // The joystick is for the machine it was turned on for: in another the arrows are the cursor's again.
-            if (_joystickFor != _session.MachineFile)
+            if (_joystickFor != _session.Id)
             {
-                _joystickFor = _session.MachineFile;
+                _joystickFor = _session.Id;
                 _screen.JoystickPort = 0;
             }
 

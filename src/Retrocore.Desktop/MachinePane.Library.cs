@@ -205,7 +205,8 @@ internal sealed partial class MachinePane
         ? [new("save", "Save as Machine...", () => _ = SaveAsMachine(file, _session.Name))]
         : [];
 
-    // The machine section's menu items for machine files: Open Machine File..., and Save as Machine... for a quick start.
+    // The machine section's menu items for machine files: Open Machine File..., and Save as Machine... for a quick start,
+    // which offers to copy its disks, or Copy Disks into Its Folder... for any other.
     private IEnumerable<IReadOnlyList<TreeAction>> MachineFileMenu()
     {
         if (!_session.KeepsMachines) { yield break; }
@@ -214,8 +215,11 @@ internal sealed partial class MachinePane
         {
             items.Add(new(Icon: null, "Save as Machine...", () => _ = SaveAsMachine(file, _session.Name)));
         }
+        else
+        {
+            items.Add(new(Icon: null, "Copy Disks into Its Folder...", () => _ = BringMedia(asked: true)));
+        }
 
-        items.Add(new(Icon: null, "Copy Disks into Its Folder...", () => _ = BringMedia(asked: true)));
         yield return items;
     }
 

@@ -592,6 +592,42 @@ public sealed class DesktopMachineFileTests
     }
 
     /// <summary>
+    ///  A quick start's folder is not kept, so its disks are not copied there.
+    /// </summary>
+    [TestMethod]
+    public void AQuickStartTakesNoCopies()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, Woz("quick.woz")));
+        Quiet(session);
+        session.IsQuickStart(session.MachineFile ?? "").Should().BeTrue();
+        session.Invoking(each => each.BringMedia()).Should().Throw<InvalidOperationException>().WithMessage("Save * as a machine*");
+    }
+
+    /// <summary>
+    ///  An image in two drives, changed in one, stays where it is, as one copy cannot hold both.
+    /// </summary>
+    [TestMethod]
+    public void AnImageChangedInOneOfTwoDrivesIsLeft()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string first = Woz("whole.woz");
+        using MachineSession session = new(user.Settings, user.Machines, named: MachineCatalog.Configuration(MachineCatalog.Machines[0], StartKind.Disk, first));
+        Quiet(session);
+        session.SaveAsMachine(session.MachineFile ?? throw new InvalidOperationException("No machine file."), "Left");
+        string other = session.Host.DeviceStates().First(device => device.Kind == State(session).Kind && device.Id != Drive).Id;
+        session.Device(other, "insert", new JsonObject { ["path"] = first });
+        bool locked = !Second().WriteProtected;
+        session.Device(other, "writeProtect", new JsonObject { ["writeProtected"] = locked });
+        Second().Changed.Should().BeTrue();
+        session.BringMedia().Should().Equal(first);
+        session.OutsideMedia().Should().Equal(first);
+        Second().Changed.Should().BeTrue("its changes are kept");
+
+        MediaState Second() => Media(session.Host.DeviceStates().First(device => device.Id == other));
+    }
+
+    /// <summary>
     ///  When an image cannot be copied, the machine is as it was, and copying again brings them all.
     /// </summary>
     [TestMethod]
@@ -623,8 +659,11 @@ public sealed class DesktopMachineFileTests
     ///  A machine whose disk was moved says which is missing, and Locate puts it back in its drive and in the machine's
     ///  file, so the machine finds it the next time.
     /// </summary>
+    /// <param name="slashes">Whether the file names the disk with forward slashes.</param>
     [TestMethod]
-    public void AMissingDiskIsLocated()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AMissingDiskIsLocated(bool slashes)
     {
         DesktopUser user = DesktopUser.In(s_root);
         string woz = Woz("missing.woz");
@@ -641,12 +680,19 @@ public sealed class DesktopMachineFileTests
         string moved = Path.Join(s_root, $"Moved {Guid.NewGuid():N}", Path.GetFileName(woz));
         Directory.CreateDirectory(Path.GetDirectoryName(moved) ?? "");
         File.Move(woz, moved);
+        if (slashes)
+        {
+            string named = File.ReadAllText(path).Replace(woz.Replace("\\", "\\\\"), woz.Replace('\\', '/'));
+            named.Should().Contain(woz.Replace('\\', '/'));
+            File.WriteAllText(path, named);
+        }
+
         using (MachineSession session = Open(user, path))
         {
             State(session).Media.Should().BeNull();
             MissingMedium missing = session.Missing().Should().ContainSingle().Subject;
             missing.Device.Should().Be(Drive);
-            missing.Path.Should().Be(woz);
+            Path.GetFullPath(missing.Path).Should().Be(woz);
 
             // A file that is not a disk leaves it missing.
             string wrong = Path.Join(s_root, $"wrong-{Guid.NewGuid():N}.woz");

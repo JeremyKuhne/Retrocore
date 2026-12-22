@@ -51,15 +51,30 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
     // each 255 steps at 12 ms, before it parks.
     private const int WarmUpCycles = 8 * ClockHertz;
 
+    // The inputs' bits.
+    private const int DataInput = 1;
+    private const int CommandInput = 2;
+    private const int ProtectInput = 4;
+
     private readonly byte[] _rom;
     private readonly byte[] _ram = new byte[128];
     private readonly char _revision;
     private readonly AtariBus? _bus;
+    private readonly Atari810Bus _memory;
+    private readonly Processor<Atari810Bus> _processor;
+    private readonly Riot6532 _riot = new();
+    private readonly WesternDigitalFloppyDiskController _fdc;
+    private readonly AtariDriveIdleLoop _idle;
     private Atari810Disk? _disk;
     private bool _motor;
     private int _phases;
     private bool _busy;
+    private ulong _boundaries;
     private Action? _stepped;
+    private Action? _instructionStarting;
+
+    // The levels on the drive's inputs, taken once a cycle.
+    private int _inputs = DataInput;
 
     /// <summary>
     ///  Builds a drive, powered on, on a machine's serial bus.
@@ -74,10 +89,11 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
         _bus = bus;
         _rom = rom.ToArray();
         _revision = Atari810Firmware.Revision(rom);
-        Fdc = new(ClockHertz, rotationsPerMinute: RotationsPerMinute, sensorsWired: false, fd1771At1Megahertz: true);
-        Fdc.Control(drive: 0, side: 0, motor: false, doubleDensity: false);
-        Bus = new(this);
-        Processor = new(Bus, ProcessorVariant.Mos6502);
+        _fdc = new(ClockHertz, rotationsPerMinute: RotationsPerMinute, sensorsWired: false, fd1771At1Megahertz: true);
+        _fdc.Control(drive: 0, side: 0, motor: false, doubleDensity: false);
+        _memory = new(this);
+        _idle = new(_riot, _fdc, _ram);
+        _processor = new(_memory, ProcessorVariant.Mos6502);
         PowerOn();
         for (int cycle = 0; cycle < WarmUpCycles; cycle++) { StepCycle(); }
     }
@@ -90,27 +106,52 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
     /// <summary>
     ///  Gets the 6507's memory map.
     /// </summary>
-    public Atari810Bus Bus { get; }
+    /// <remarks>
+    ///  <para>
+    ///   Asking for it brings a sleeping drive up to date, so ask again after running the drive.
+    ///  </para>
+    /// </remarks>
+    public Atari810Bus Bus => Woken(_memory);
 
     /// <summary>
     ///  Gets the 6507.
     /// </summary>
-    public Processor<Atari810Bus> Processor { get; }
+    /// <remarks>
+    ///  <para>
+    ///   Asking for it brings a sleeping drive up to date, so ask again after running the drive.
+    ///  </para>
+    /// </remarks>
+    public Processor<Atari810Bus> Processor => Woken(_processor);
 
     /// <summary>
     ///  Gets the 6532.
     /// </summary>
-    public Riot6532 Riot { get; } = new();
+    /// <remarks>
+    ///  <para>
+    ///   Asking for it brings a sleeping drive up to date, so ask again after running the drive.
+    ///  </para>
+    /// </remarks>
+    public Riot6532 Riot => Woken(_riot);
 
     /// <summary>
     ///  Gets the FD1771.
     /// </summary>
-    public WesternDigitalFloppyDiskController Fdc { get; }
+    /// <remarks>
+    ///  <para>
+    ///   Asking for it brings a sleeping drive up to date, so ask again after running the drive.
+    ///  </para>
+    /// </remarks>
+    public WesternDigitalFloppyDiskController Fdc => Woken(_fdc);
 
     /// <summary>
     ///  Gets the 6810's 128 bytes.
     /// </summary>
-    public Span<byte> Ram => _ram;
+    /// <remarks>
+    ///  <para>
+    ///   Asking for it brings a sleeping drive up to date, so ask again after running the drive.
+    ///  </para>
+    /// </remarks>
+    public Span<byte> Ram => Woken(_ram);
 
     /// <summary>
     ///  Gets the track the head is on.
@@ -125,7 +166,7 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
     /// <summary>
     ///  Gets the level the drive puts on the serial bus's data-in line: high is idle.
     /// </summary>
-    public bool SerialOutput => (Riot.PortBOutput & 0x01) != 0;
+    public bool SerialOutput { get; private set; } = true;
 
     /// <summary>
     ///  Gets or sets the level of the computer's serial data-out line, for a drive with no machine.
@@ -138,10 +179,10 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
     public bool CommandLine { get; set; }
 
     /// <inheritdoc/>
-    public override DeviceActivity Activity => Fdc.Activity(0);
+    public override DeviceActivity Activity => _fdc.Activity(0);
 
     /// <inheritdoc/>
-    public override DiskHead Head => new(_motor, Fdc.IsBusy, Track, 0, Fdc.IsBusy ? Fdc.Sector : null);
+    public override DiskHead Head => new(_motor, _fdc.IsBusy, Track, 0, _fdc.IsBusy ? _fdc.Sector : null);
 
     /// <summary>
     ///  Gets the firmware.
@@ -149,9 +190,32 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
     internal ReadOnlySpan<byte> Rom => _rom;
 
     /// <summary>
+    ///  Gets the 6810's RAM as the 6507 reaches it.
+    /// </summary>
+    internal Span<byte> BusRam => _ram;
+
+    /// <summary>
+    ///  Gets the 6532 as the 6507 reaches it.
+    /// </summary>
+    internal Riot6532 BusRiot => _riot;
+
+    /// <summary>
+    ///  Gets the disk controller as the 6507 reaches it.
+    /// </summary>
+    internal WesternDigitalFloppyDiskController BusFdc => _fdc;
+
+    /// <summary>
     ///  Gets or sets what's called before each instruction the 6507 starts, for tracing.
     /// </summary>
-    internal Action? InstructionStarting { get; set; }
+    internal Action? InstructionStarting
+    {
+        get => _instructionStarting;
+        set
+        {
+            Wake();
+            _instructionStarting = value;
+        }
+    }
 
     /// <inheritdoc/>
     ReadOnlySpan<byte> IAtariDriveProcessor.Firmware => _rom;
@@ -159,40 +223,63 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
     /// <inheritdoc/>
     ProcessorRegisters IAtariDriveProcessor.Registers
     {
-        get => Processor.Registers;
-        set => Processor.Registers = value;
+        get => CaughtUp.Registers;
+        set
+        {
+            Wake();
+            _processor.Registers = value;
+        }
     }
 
     /// <inheritdoc/>
-    ulong IAtariDriveProcessor.CycleCount => Processor.CycleCount;
+    ulong IAtariDriveProcessor.CycleCount => CaughtUp.CycleCount;
 
     /// <inheritdoc/>
-    ProcessorCycle IAtariDriveProcessor.LastCycle => Processor.LastCycle;
+    ulong IAtariDriveProcessor.Boundaries
+    {
+        get
+        {
+            CatchUp();
+            return _boundaries;
+        }
+    }
 
     /// <inheritdoc/>
-    bool IAtariDriveProcessor.FetchedOpcode => Processor.FetchedOpcode;
+    ProcessorCycle IAtariDriveProcessor.LastCycle => CaughtUp.LastCycle;
 
     /// <inheritdoc/>
-    bool IAtariDriveProcessor.IsInstructionBoundary => Processor.IsInstructionBoundary;
+    bool IAtariDriveProcessor.FetchedOpcode => CaughtUp.FetchedOpcode;
 
     /// <inheritdoc/>
-    bool IAtariDriveProcessor.IsResetting => Processor.IsResetting;
+    bool IAtariDriveProcessor.IsInstructionBoundary => CaughtUp.IsInstructionBoundary;
+
+    /// <inheritdoc/>
+    bool IAtariDriveProcessor.IsResetting => CaughtUp.IsResetting;
 
     /// <inheritdoc/>
     Action? IAtariDriveProcessor.Stepped
     {
         get => _stepped;
-        set => _stepped = value;
+        set
+        {
+            Wake();
+            _stepped = value;
+        }
     }
 
     /// <inheritdoc/>
-    byte IAtariDriveProcessor.Peek(ushort address) => Bus.Peek(address);
+    byte IAtariDriveProcessor.Peek(ushort address)
+    {
+        CatchUp();
+        return _memory.Peek(address);
+    }
 
     /// <inheritdoc/>
     bool IAtariDriveProcessor.Poke(ushort address, byte value)
     {
         if (Atari810Bus.KindAt(address) != "ram") { return false; }
-        Bus.Write(address, value);
+        Wake();
+        _memory.Write(address, value);
         return true;
     }
 
@@ -205,20 +292,24 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
     /// </summary>
     public void PowerOn()
     {
+        Wake();
+
         // RAM powers on in no fixed state; MAME's is clear.
-        Riot.Ram.Clear();
+        _riot.Ram.Clear();
         _ram.AsSpan().Clear();
 
         // The RIOT's pins float high until the FD1771 comes out of reset, so PA7 falls once (as MAME has it), and the
         // edge flag is set.
-        Riot.PortAInput = 0xFF;
-        Riot.Reset();
-        Fdc.Write(0, 0xD0);
+        _riot.PortAInput = 0xFF;
+        _riot.Reset();
+        _fdc.Write(0, 0xD0);
         _phases = 0;
         _motor = false;
-        Fdc.Control(drive: 0, side: 0, motor: false, doubleDensity: false);
+        _fdc.Control(drive: 0, side: 0, motor: false, doubleDensity: false);
+        _inputs = Inputs();
+        SerialOutput = true;
         UpdateInputs();
-        Processor.Reset();
+        _processor.Reset();
     }
 
     /// <summary>
@@ -226,16 +317,38 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
     /// </summary>
     public void StepCycle()
     {
-        UpdateInputs();
-        if (InstructionStarting is { } trace && Processor.IsInstructionBoundary) { trace(); }
-        Processor.StepCycle();
-        Riot.Tick();
-        Fdc.IndexPulse = Riot.InterruptRequested;
-        Fdc.Tick();
-        UpdateOutputs();
-        if (Fdc.IsBusy != _busy)
+        int inputs = Inputs();
+        if (_idle.Sleeps(inputs)) { return; }
+        CatchUp();
+        if (inputs != _inputs) { _idle.Forget(); }
+        _inputs = inputs;
+        RunCycle();
+
+        // Only an idle drive can sleep: the motor off, no command from the computer and nothing following each instruction.
+        if (_motor || (inputs & CommandInput) != 0 || _instructionStarting is not null)
         {
-            _busy = Fdc.IsBusy;
+            _idle.Forget();
+        }
+        else if (_processor.IsInstructionBoundary)
+        {
+            _idle.Watch(_processor.Registers, _processor.CycleCount, _boundaries, inputs);
+        }
+    }
+
+    // Runs a cycle with the inputs taken.
+    private void RunCycle()
+    {
+        UpdateInputs();
+        if (_instructionStarting is { } trace && _processor.IsInstructionBoundary) { trace(); }
+        _processor.StepCycle();
+        if (_processor.IsInstructionBoundary) { _boundaries++; }
+        _riot.Tick();
+        _fdc.IndexPulse = _riot.InterruptRequested;
+        _fdc.Tick();
+        UpdateOutputs();
+        if (_fdc.IsBusy != _busy)
+        {
+            _busy = _fdc.IsBusy;
             _disk?.Sync();
         }
 
@@ -243,8 +356,63 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
     }
 
     /// <summary>
+    ///  Gets whether the drive only counts its cycles, its firmware having nothing to do.
+    /// </summary>
+    internal bool IsAsleep => _idle.IsAsleep;
+
+    /// <summary>
+    ///  Notes that the firmware wrote to a chip, which its idle loop doesn't do.
+    /// </summary>
+    internal void ChipWritten() => _idle.Forget();
+
+    // The levels on the inputs now: the serial bus's two lines and the write-protect sensor's.
+    private int Inputs() =>
+        ((_bus?.Pokey.SerialOutputLevel ?? SerialInput) ? DataInput : 0)
+            | ((_bus?.Sio.CommandLine ?? CommandLine) ? CommandInput : 0)
+            | (Disk?.IsWriteProtected == true ? ProtectInput : 0);
+
+    // Runs a sleeping drive up to the cycle it has reached, with the inputs it went to sleep with.
+    private void CatchUp()
+    {
+        if (!_idle.IsAsleep) { return; }
+        (ulong cycles, ulong instructions, uint part) = _idle.Wake();
+        _processor.SkipCycles(cycles);
+        _boundaries += instructions;
+        for (; part != 0; part--) { RunCycle(); }
+    }
+
+    // Catches up, and starts looking for the idle loop afresh, for whatever may change the drive's state.
+    private void Wake()
+    {
+        CatchUp();
+        _idle.Forget();
+    }
+
+    // The 6507, caught up, for a look that changes nothing.
+    private Processor<Atari810Bus> CaughtUp
+    {
+        get
+        {
+            CatchUp();
+            return _processor;
+        }
+    }
+
+    // A part of the drive, for whoever asked for it to look at or change.
+    private T Woken<T>(T part)
+    {
+        Wake();
+        return part;
+    }
+
+    /// <summary>
     ///  Sets the levels the RIOT reads: the controller, the sensors, the switches and the serial bus.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The levels from outside are those the last cycle took, so the debugger sees what the firmware saw.
+    ///  </para>
+    /// </remarks>
     internal void UpdateInputs()
     {
         int code = Number switch
@@ -257,31 +425,33 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
 
         // PA5 is a jumper, left open; PA3 and PA1 are outputs.
         int a = 0x2A | code;
-        if (Fdc.DataRequest) { a |= 0x80; }
-        if (Fdc.InterruptRequest) { a |= 0x40; }
-        if (Disk?.IsWriteProtected == true) { a |= 0x10; }
-        Riot.SetPortA((byte)a);
+        if (_fdc.DataRequest) { a |= 0x80; }
+        if (_fdc.InterruptRequest) { a |= 0x40; }
+        if ((_inputs & ProtectInput) != 0) { a |= 0x10; }
+        _riot.SetPortA((byte)a);
 
-        bool data = _bus?.Pokey.SerialOutputLevel ?? SerialInput;
-        bool command = _bus?.Sio.CommandLine ?? CommandLine;
+        bool data = (_inputs & DataInput) != 0;
+        bool command = (_inputs & CommandInput) != 0;
         // PB1 is low while the computer is on: the firmware waits, with the motor off, while it reads high. (The HRM's
         // Table 61 gives "1 = ready", but the firmware's poll loop treats a set PB1 as the computer off.)
-        Riot.PortBInput = (byte)(0x3D | (data ? 0 : 0x80) | (command ? 0x40 : 0));
+        _riot.PortBInput = (byte)(0x3D | (data ? 0 : 0x80) | (command ? 0x40 : 0));
     }
 
     /// <summary>
-    ///  Follows the RIOT's outputs: the spindle motor and the stepper.
+    ///  Follows the RIOT's outputs: the serial data, the spindle motor and the stepper.
     /// </summary>
     internal void UpdateOutputs()
     {
-        bool motor = (Riot.PortAOutput & 0x02) != 0;
+        byte b = _riot.PortBOutput;
+        SerialOutput = (b & 0x01) != 0;
+        bool motor = (_riot.PortAOutput & 0x02) != 0;
         if (motor != _motor)
         {
             _motor = motor;
-            Fdc.Control(drive: 0, side: 0, motor, doubleDensity: false);
+            _fdc.Control(drive: 0, side: 0, motor, doubleDensity: false);
         }
 
-        int phases = (Riot.PortBOutput >> 2) & 0x0F;
+        int phases = (b >> 2) & 0x0F;
         if (phases != _phases)
         {
             _phases = phases;
@@ -292,8 +462,9 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
     /// <inheritdoc/>
     private protected override void Changed()
     {
+        Wake();
         _disk = Disk is { } image ? new(image, _revision) : null;
-        Fdc.Insert(0, _disk?.Floppy);
+        _fdc.Insert(0, _disk?.Floppy);
     }
 
     // Two adjacent phases hold the head on a track: phases 1 and 4 (PB2 and PB5) on track 0, then 1 and 2 on track 1,
@@ -322,6 +493,6 @@ public sealed class Atari810 : AtariDiskDrive, IAtariDriveProcessor
             Track = Math.Max(Track - 1, 0);
         }
 
-        Fdc.SetCylinder(0, Track);
+        _fdc.SetCylinder(0, Track);
     }
 }

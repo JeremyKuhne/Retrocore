@@ -64,10 +64,19 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     // How long the diskette enable switch is open, at least, between one disk and the next, so the firmware sees it.
     private const int DoorOpenCycles = ClockHertz / 2;
 
+    // The inputs' bits.
+    private const int DataInput = 1;
+    private const int CommandInput = 2;
+
     private readonly byte[] _rom;
     private readonly byte[] _ram = new byte[128];
     private readonly char _revision;
     private readonly AtariBus? _bus;
+    private readonly Atari1050Bus _memory;
+    private readonly Processor<Atari1050Bus> _processor;
+    private readonly Riot6532 _riot = new();
+    private readonly WesternDigitalFloppyDiskController _fdc;
+    private readonly AtariDriveIdleLoop _idle;
     private Atari1050Disk? _disk;
     private int _doorOpen;
     private int _emptyFor;
@@ -76,7 +85,12 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     private int _phases;
     private int _halfTrack;
     private bool _busy;
+    private ulong _boundaries;
     private Action? _stepped;
+    private Action? _instructionStarting;
+
+    // The levels on the drive's inputs, taken once a cycle.
+    private int _inputs = DataInput;
 
     /// <summary>
     ///  Builds a drive, powered on, on a machine's serial bus.
@@ -91,9 +105,10 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
         _bus = bus;
         _rom = rom.ToArray();
         _revision = Atari1050Firmware.Revision(rom);
-        Fdc = new(ClockHertz, wd179x: true, rotationsPerMinute: RotationsPerMinute, sensorsWired: false, statusWired: true);
-        Bus = new(this);
-        Processor = new(Bus, ProcessorVariant.Mos6502);
+        _fdc = new(ClockHertz, wd179x: true, rotationsPerMinute: RotationsPerMinute, sensorsWired: false, statusWired: true);
+        _memory = new(this);
+        _idle = new(_riot, _fdc, _ram);
+        _processor = new(_memory, ProcessorVariant.Mos6502);
         PowerOn();
         for (int cycle = 0; cycle < WarmUpCycles; cycle++) { StepCycle(); }
     }
@@ -106,27 +121,52 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     /// <summary>
     ///  Gets the 6507's memory map.
     /// </summary>
-    public Atari1050Bus Bus { get; }
+    /// <remarks>
+    ///  <para>
+    ///   Asking for it brings a sleeping drive up to date, so ask again after running the drive.
+    ///  </para>
+    /// </remarks>
+    public Atari1050Bus Bus => Woken(_memory);
 
     /// <summary>
     ///  Gets the 6507.
     /// </summary>
-    public Processor<Atari1050Bus> Processor { get; }
+    /// <remarks>
+    ///  <para>
+    ///   Asking for it brings a sleeping drive up to date, so ask again after running the drive.
+    ///  </para>
+    /// </remarks>
+    public Processor<Atari1050Bus> Processor => Woken(_processor);
 
     /// <summary>
     ///  Gets the 6532.
     /// </summary>
-    public Riot6532 Riot { get; } = new();
+    /// <remarks>
+    ///  <para>
+    ///   Asking for it brings a sleeping drive up to date, so ask again after running the drive.
+    ///  </para>
+    /// </remarks>
+    public Riot6532 Riot => Woken(_riot);
 
     /// <summary>
     ///  Gets the WD2793.
     /// </summary>
-    public WesternDigitalFloppyDiskController Fdc { get; }
+    /// <remarks>
+    ///  <para>
+    ///   Asking for it brings a sleeping drive up to date, so ask again after running the drive.
+    ///  </para>
+    /// </remarks>
+    public WesternDigitalFloppyDiskController Fdc => Woken(_fdc);
 
     /// <summary>
     ///  Gets the 6810's 128 bytes.
     /// </summary>
-    public Span<byte> Ram => _ram;
+    /// <remarks>
+    ///  <para>
+    ///   Asking for it brings a sleeping drive up to date, so ask again after running the drive.
+    ///  </para>
+    /// </remarks>
+    public Span<byte> Ram => Woken(_ram);
 
     /// <summary>
     ///  Gets the track the head is on, or the one before it when it's halfway to the next.
@@ -141,7 +181,7 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     /// <summary>
     ///  Gets the level the drive puts on the serial bus's data-in line: high is idle.
     /// </summary>
-    public bool SerialOutput => (Riot.PortBOutput & 0x01) != 0;
+    public bool SerialOutput { get; private set; } = true;
 
     /// <summary>
     ///  Gets or sets the level of the computer's serial data-out line, for a drive with no machine.
@@ -154,10 +194,10 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     public bool CommandLine { get; set; }
 
     /// <inheritdoc/>
-    public override DeviceActivity Activity => Fdc.Activity(0);
+    public override DeviceActivity Activity => _fdc.Activity(0);
 
     /// <inheritdoc/>
-    public override DiskHead Head => new(_motor, Fdc.IsBusy, Track, 0, Fdc.IsBusy ? Fdc.Sector : null);
+    public override DiskHead Head => new(_motor, _fdc.IsBusy, Track, 0, _fdc.IsBusy ? _fdc.Sector : null);
 
     /// <summary>
     ///  Gets the firmware.
@@ -165,9 +205,32 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     internal ReadOnlySpan<byte> Rom => _rom;
 
     /// <summary>
+    ///  Gets the 6810's RAM as the 6507 reaches it.
+    /// </summary>
+    internal Span<byte> BusRam => _ram;
+
+    /// <summary>
+    ///  Gets the 6532 as the 6507 reaches it.
+    /// </summary>
+    internal Riot6532 BusRiot => _riot;
+
+    /// <summary>
+    ///  Gets the disk controller as the 6507 reaches it.
+    /// </summary>
+    internal WesternDigitalFloppyDiskController BusFdc => _fdc;
+
+    /// <summary>
     ///  Gets or sets what's called before each instruction the 6507 starts, for tracing.
     /// </summary>
-    internal Action? InstructionStarting { get; set; }
+    internal Action? InstructionStarting
+    {
+        get => _instructionStarting;
+        set
+        {
+            Wake();
+            _instructionStarting = value;
+        }
+    }
 
     /// <inheritdoc/>
     ReadOnlySpan<byte> IAtariDriveProcessor.Firmware => _rom;
@@ -175,40 +238,63 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     /// <inheritdoc/>
     ProcessorRegisters IAtariDriveProcessor.Registers
     {
-        get => Processor.Registers;
-        set => Processor.Registers = value;
+        get => CaughtUp.Registers;
+        set
+        {
+            Wake();
+            _processor.Registers = value;
+        }
     }
 
     /// <inheritdoc/>
-    ulong IAtariDriveProcessor.CycleCount => Processor.CycleCount;
+    ulong IAtariDriveProcessor.CycleCount => CaughtUp.CycleCount;
 
     /// <inheritdoc/>
-    ProcessorCycle IAtariDriveProcessor.LastCycle => Processor.LastCycle;
+    ulong IAtariDriveProcessor.Boundaries
+    {
+        get
+        {
+            CatchUp();
+            return _boundaries;
+        }
+    }
 
     /// <inheritdoc/>
-    bool IAtariDriveProcessor.FetchedOpcode => Processor.FetchedOpcode;
+    ProcessorCycle IAtariDriveProcessor.LastCycle => CaughtUp.LastCycle;
 
     /// <inheritdoc/>
-    bool IAtariDriveProcessor.IsInstructionBoundary => Processor.IsInstructionBoundary;
+    bool IAtariDriveProcessor.FetchedOpcode => CaughtUp.FetchedOpcode;
 
     /// <inheritdoc/>
-    bool IAtariDriveProcessor.IsResetting => Processor.IsResetting;
+    bool IAtariDriveProcessor.IsInstructionBoundary => CaughtUp.IsInstructionBoundary;
+
+    /// <inheritdoc/>
+    bool IAtariDriveProcessor.IsResetting => CaughtUp.IsResetting;
 
     /// <inheritdoc/>
     Action? IAtariDriveProcessor.Stepped
     {
         get => _stepped;
-        set => _stepped = value;
+        set
+        {
+            Wake();
+            _stepped = value;
+        }
     }
 
     /// <inheritdoc/>
-    byte IAtariDriveProcessor.Peek(ushort address) => Bus.Peek(address);
+    byte IAtariDriveProcessor.Peek(ushort address)
+    {
+        CatchUp();
+        return _memory.Peek(address);
+    }
 
     /// <inheritdoc/>
     bool IAtariDriveProcessor.Poke(ushort address, byte value)
     {
         if (Atari1050Bus.KindAt(address) != "ram") { return false; }
-        Bus.Write(address, value);
+        Wake();
+        _memory.Write(address, value);
         return true;
     }
 
@@ -221,18 +307,22 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     /// </summary>
     public void PowerOn()
     {
+        Wake();
+
         // RAM powers on in no fixed state; MAME's is clear.
-        Riot.Ram.Clear();
+        _riot.Ram.Clear();
         _ram.AsSpan().Clear();
-        Riot.PortAInput = 0xFF;
-        Riot.Reset();
-        Fdc.Reset();
+        _riot.PortAInput = 0xFF;
+        _riot.Reset();
+        _fdc.Reset();
         _phases = 0;
         _motor = false;
         _doubleDensity = false;
-        Fdc.Control(drive: 0, side: 0, motor: false, doubleDensity: false);
+        _fdc.Control(drive: 0, side: 0, motor: false, doubleDensity: false);
+        _inputs = Inputs();
+        SerialOutput = true;
         UpdateInputs();
-        Processor.Reset();
+        _processor.Reset();
     }
 
     /// <summary>
@@ -240,11 +330,32 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     /// </summary>
     public void StepCycle()
     {
+        int inputs = Inputs();
+        if (_idle.Sleeps(inputs)) { return; }
+        CatchUp();
+        if (inputs != _inputs) { _idle.Forget(); }
+        _inputs = inputs;
+        RunCycle();
+
+        // Only an idle drive can sleep: the motor off, no command from the computer and nothing following each instruction.
+        if (_motor || (inputs & CommandInput) != 0 || _instructionStarting is not null || !IsDoorStill)
+        {
+            _idle.Forget();
+        }
+        else if (_processor.IsInstructionBoundary)
+        {
+            _idle.Watch(_processor.Registers, _processor.CycleCount, _boundaries, inputs);
+        }
+    }
+
+    // Runs a cycle with the inputs taken.
+    private void RunCycle()
+    {
         if (_disk is null)
         {
             if (_emptyFor < DoorOpenCycles) { _emptyFor++; }
         }
-        else if (!_busy && !Formatting && (_bus?.Sio.CommandLine ?? CommandLine))
+        else if (!_busy && !Formatting && (_inputs & CommandInput) != 0)
         {
             // A real disk's notch doesn't change in the drive. The sensor sees the host's change as the computer starts
             // the next command, and not between a format's tracks: the status the firmware tests there is the last
@@ -252,17 +363,18 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
             _disk.FollowProtection();
         }
 
-        if (_doorOpen != 0 && --_doorOpen == 0) { Fdc.Insert(0, _disk?.Floppy); }
+        if (_doorOpen != 0 && --_doorOpen == 0) { _fdc.Insert(0, _disk?.Floppy); }
         UpdateInputs();
-        if (InstructionStarting is { } trace && Processor.IsInstructionBoundary) { trace(); }
-        Processor.StepCycle();
-        Riot.Tick();
-        Fdc.IndexPulse = Riot.InterruptRequested;
-        Fdc.Tick();
+        if (_instructionStarting is { } trace && _processor.IsInstructionBoundary) { trace(); }
+        _processor.StepCycle();
+        if (_processor.IsInstructionBoundary) { _boundaries++; }
+        _riot.Tick();
+        _fdc.IndexPulse = _riot.InterruptRequested;
+        _fdc.Tick();
         UpdateOutputs();
-        if (Fdc.IsBusy != _busy)
+        if (_fdc.IsBusy != _busy)
         {
-            _busy = Fdc.IsBusy;
+            _busy = _fdc.IsBusy;
             _disk?.Sync();
         }
 
@@ -270,8 +382,65 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     }
 
     /// <summary>
+    ///  Gets whether the drive only counts its cycles, its firmware having nothing to do.
+    /// </summary>
+    internal bool IsAsleep => _idle.IsAsleep;
+
+    /// <summary>
+    ///  Notes that the firmware wrote to a chip, which its idle loop doesn't do.
+    /// </summary>
+    internal void ChipWritten() => _idle.Forget();
+
+    // The levels on the inputs now: the serial bus's two lines.
+    private int Inputs() =>
+        ((_bus?.Pokey.SerialOutputLevel ?? SerialInput) ? DataInput : 0)
+            | ((_bus?.Sio.CommandLine ?? CommandLine) ? CommandInput : 0);
+
+    // Whether the switch's timers are at rest.
+    private bool IsDoorStill => _doorOpen == 0 && (_disk is not null || _emptyFor == DoorOpenCycles);
+
+    // Runs a sleeping drive up to the cycle it has reached, with the inputs it went to sleep with.
+    private void CatchUp()
+    {
+        if (!_idle.IsAsleep) { return; }
+        (ulong cycles, ulong instructions, uint part) = _idle.Wake();
+        _processor.SkipCycles(cycles);
+        _boundaries += instructions;
+        for (; part != 0; part--) { RunCycle(); }
+    }
+
+    // Catches up, and starts looking for the idle loop afresh, for whatever may change the drive's state.
+    private void Wake()
+    {
+        CatchUp();
+        _idle.Forget();
+    }
+
+    // The 6507, caught up, for a look that changes nothing.
+    private Processor<Atari1050Bus> CaughtUp
+    {
+        get
+        {
+            CatchUp();
+            return _processor;
+        }
+    }
+
+    // A part of the drive, for whoever asked for it to look at or change.
+    private T Woken<T>(T part)
+    {
+        Wake();
+        return part;
+    }
+
+    /// <summary>
     ///  Sets the levels the RIOT reads: the controller, the switches and the serial bus.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The levels from outside are those the last cycle took, so the debugger sees what the firmware saw.
+    ///  </para>
+    /// </remarks>
     internal void UpdateInputs()
     {
         int code = Number switch
@@ -284,33 +453,35 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
 
         // PA2 isn't connected; PA3 to PA5 are outputs.
         int a = 0x3C | code;
-        if (Fdc.DataRequest) { a |= 0x80; }
-        if (!Riot.InterruptRequested) { a |= 0x40; }
-        Riot.SetPortA((byte)a);
+        if (_fdc.DataRequest) { a |= 0x80; }
+        if (!_riot.InterruptRequested) { a |= 0x40; }
+        _riot.SetPortA((byte)a);
 
-        bool data = _bus?.Pokey.SerialOutputLevel ?? SerialInput;
-        bool command = _bus?.Sio.CommandLine ?? CommandLine;
+        bool data = (_inputs & DataInput) != 0;
+        bool command = (_inputs & CommandInput) != 0;
 
         // PB1 is low while the computer is on: the firmware takes no command while it reads high.
-        Riot.PortBInput = (byte)(0x3D | (data ? 0 : 0x40) | (command ? 0x80 : 0));
+        _riot.PortBInput = (byte)(0x3D | (data ? 0 : 0x40) | (command ? 0x80 : 0));
     }
 
     /// <summary>
-    ///  Follows the RIOT's outputs: the spindle motor, the density and the stepper.
+    ///  Follows the RIOT's outputs: the serial data, the spindle motor, the density and the stepper.
     /// </summary>
     internal void UpdateOutputs()
     {
-        byte a = Riot.PortAOutput;
+        byte b = _riot.PortBOutput;
+        SerialOutput = (b & 0x01) != 0;
+        byte a = _riot.PortAOutput;
         bool motor = (a & 0x08) == 0;
         bool doubleDensity = (a & 0x20) == 0;
         if (motor != _motor || doubleDensity != _doubleDensity)
         {
             _motor = motor;
             _doubleDensity = doubleDensity;
-            Fdc.Control(drive: 0, side: 0, motor, doubleDensity);
+            _fdc.Control(drive: 0, side: 0, motor, doubleDensity);
         }
 
-        int phases = ~(Riot.PortBOutput >> 2) & 0x0F;
+        int phases = ~(b >> 2) & 0x0F;
         if (phases != _phases)
         {
             _phases = phases;
@@ -321,18 +492,19 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
     /// <inheritdoc/>
     private protected override void Changed()
     {
+        Wake();
         if (_disk is not null) { _emptyFor = 0; }
         _disk = Disk is { } image ? new(image) : null;
 
         // Changing one disk for another opens the door between them, even when the host takes no time over it; the
         // firmware looks at the new one when it closes.
         _doorOpen = _disk is null ? 0 : DoorOpenCycles - _emptyFor;
-        Fdc.Insert(0, _doorOpen == 0 ? _disk?.Floppy : null);
+        _fdc.Insert(0, _doorOpen == 0 ? _disk?.Floppy : null);
     }
 
     // Whether more of a format may follow: the controller's last command was a Write Track and the motor still runs, as
     // it does for a few seconds after a format that failed.
-    private bool Formatting => _motor && (Fdc.LastCommand & 0xF0) == 0xF0;
+    private bool Formatting => _motor && (_fdc.LastCommand & 0xF0) == 0xF0;
 
     // One phase at a time holds the head: phase 1 (PB5) on track 0, then phase 2 half a track in, phase 3 on track 1,
     // phase 4 half a track on, around again, so phase 1 holds the even tracks and phase 3 the odd ones. The phase after
@@ -361,7 +533,7 @@ public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
             _halfTrack = Math.Max(_halfTrack - 1, 0);
         }
 
-        Fdc.SetCylinder(0, Track);
-        Fdc.TrackZeroLine = _halfTrack > 0;
+        _fdc.SetCylinder(0, Track);
+        _fdc.TrackZeroLine = _halfTrack > 0;
     }
 }

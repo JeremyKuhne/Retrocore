@@ -67,16 +67,17 @@ public sealed class Atari1050Bus : IBus<ushort, byte>
             int register = address & 3;
             if (write)
             {
-                _drive.Fdc.Write(register, value);
+                _drive.ChipWritten();
+                _drive.BusFdc.Write(register, value);
                 return value;
             }
 
-            return peek ? _drive.Fdc.Peek(register) : _drive.Fdc.Read(register);
+            return peek ? _drive.BusFdc.Peek(register) : _drive.BusFdc.Read(register);
         }
 
         if ((address & 0x0200) == 0)
         {
-            Span<byte> ram = (address & 0x0080) != 0 ? _drive.Riot.Ram : _drive.Ram;
+            Span<byte> ram = (address & 0x0080) != 0 ? _drive.BusRiot.Ram : _drive.BusRam;
             if (write) { ram[address & 0x7F] = value; }
             return ram[address & 0x7F];
         }
@@ -84,14 +85,16 @@ public sealed class Atari1050Bus : IBus<ushort, byte>
         // Nothing answers; the bus floats.
         if ((address & 0x0080) == 0) { return 0xFF; }
 
-        _drive.UpdateInputs();
+        // A look leaves the 6532 as the firmware last saw it.
+        if (!peek) { _drive.UpdateInputs(); }
         if (write)
         {
-            _drive.Riot.Write(address & 0x1F, value);
+            _drive.ChipWritten();
+            _drive.BusRiot.Write(address & 0x1F, value);
             _drive.UpdateOutputs();
             return value;
         }
 
-        return peek ? _drive.Riot.Peek(address & 0x1F) : _drive.Riot.Read(address & 0x1F);
+        return peek ? _drive.BusRiot.Peek(address & 0x1F) : _drive.BusRiot.Read(address & 0x1F);
     }
 }

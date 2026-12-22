@@ -248,6 +248,15 @@ internal static class MediaTour
             hello.Type == "A" && FilePreview.Of(saved.FileSystem, hello, saved.Read("HELLO")).Text.Contains("CHANGED", StringComparison.Ordinal),
             "Ctrl+S stores the text as a program, and saves the image");
 
+        // The editor does not go on with a text that the image no longer has.
+        window.Left.FocusList();
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        Expect(window.Editor is null && window.PreviewText.Contains("ONCE", StringComparison.Ordinal), "undoing the edit shows the file as it is again");
+        Press(window, Key.Y, KeyModifiers.Control);
+        await Settle(window);
+        editor = await Open();
+
         // Another file edited is after the first is put in the image.
         editor.Text += "30 END\n";
         window.Left.SelectRow("README");

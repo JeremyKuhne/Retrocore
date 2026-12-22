@@ -246,14 +246,15 @@ public static class TextConversion
     /// </summary>
     /// <param name="family">The system's family.</param>
     /// <param name="program">The program.</param>
+    /// <param name="address">Where its links are for, or null for where the BASIC has a program.</param>
     /// <returns>The file.</returns>
     /// <exception cref="InvalidDataException">A line, or the program, is longer than the system keeps.</exception>
-    internal static (byte[] Contents, string? Type, int? Address) Stored(TextFamily family, BasicProgram program)
+    internal static (byte[] Contents, string? Type, int? Address) Stored(TextFamily family, BasicProgram program, int? address = null)
     {
         byte[] image;
         try
         {
-            image = program.ToImage();
+            image = program.ToImage(address);
         }
         catch (InvalidOperationException exception)
         {
@@ -276,7 +277,7 @@ public static class TextConversion
 
                 // The auxiliary type is a record's length, 512 bytes.
                 "business" => (image, "$09", 0x0200),
-                _ => (image, "$FC", 0x0801)
+                _ => (image, "$FC", address ?? 0x0801)
             };
     }
 

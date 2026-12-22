@@ -9,6 +9,7 @@ namespace Retrocore.Basic;
 public sealed partial class BasicProgram
 {
     private const int DefaultStep = 10;
+    private const int MaximumStep = 0xFFFF;
 
     /// <summary>
     ///  Reads a program from its text form: numbered lines, as they would be typed, and lines without numbers that
@@ -60,7 +61,20 @@ public sealed partial class BasicProgram
             skipPragma = !numbered;
             if (PragmaStep().Match(lines[first]) is { Success: true } given)
             {
-                step = Math.Max(1, int.Parse(given.Groups["step"].Value, System.Globalization.CultureInfo.InvariantCulture));
+                Group typed = given.Groups["step"];
+                if (int.TryParse(typed.Value, System.Globalization.CultureInfo.InvariantCulture, out int asked) && asked <= MaximumStep)
+                {
+                    step = Math.Max(1, asked);
+                }
+                else
+                {
+                    diagnostics.Add(new(
+                        first,
+                        BasicSeverity.Error,
+                        $"{typed.Value} is not a step between line numbers.",
+                        typed.Index,
+                        typed.Index + typed.Length));
+                }
             }
 
         }

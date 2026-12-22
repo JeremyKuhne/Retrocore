@@ -41,6 +41,10 @@ internal sealed class FileText
     private readonly byte[] _contents;
     private readonly BasicDialect? _dialect;
 
+    // Where a ProDOS program was in memory, which its type keeps: BASIC.SYSTEM moves the links by how far that is from
+    // where the program goes, so they are for this address. The other systems' BASICs make the links again.
+    private readonly int? _address;
+
     // A program's lines as the file has them, by their text, so that one not changed keeps its tokens.
     private readonly Dictionary<string, BasicLine> _lines = [];
 
@@ -53,6 +57,7 @@ internal sealed class FileText
     {
         _contents = contents;
         _family = TextConversion.FamilyOf(fileSystem);
+        if (_family == TextFamily.ProDos) { _address = (int?)file.Address; }
         if (FilePreview.Program(fileSystem, file, contents) is { } program)
         {
             _dialect = program.Dialect;
@@ -273,7 +278,7 @@ internal sealed class FileText
 
         try
         {
-            return TextConversion.Stored(_family, new(parsed.Dialect, lines.Values)).Contents;
+            return TextConversion.Stored(_family, new(parsed.Dialect, lines.Values), _address).Contents;
         }
         catch (InvalidDataException exception)
         {
@@ -312,7 +317,7 @@ internal sealed class FileText
     // Whether the text, stored again, is what the file has, but for what the file's system fills its last block with.
     private bool IsExact()
     {
-        // Links can differ, as each BASIC makes them again when it loads a program that was elsewhere in memory.
+        // Links can differ on the systems whose BASICs make them again as they load a program.
         if (_dialect is not null) { return _lines.Count != 0; }
         if (Encode(Text, out _) is not { } again) { return false; }
         return _family switch

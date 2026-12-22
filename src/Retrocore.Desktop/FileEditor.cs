@@ -199,7 +199,7 @@ internal sealed class FileEditor : DockPanel
         _stored = text;
 
         // The text it was opened with is stored as the very bytes it was opened from.
-        _isCut = text != Source.Text;
+        _isCut = TextConversion.Lines(text) != Source.Text;
         Read(out _);
         Changed?.Invoke(this, EventArgs.Empty);
     }

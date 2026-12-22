@@ -497,6 +497,13 @@ internal sealed class MediaWindow : Window
 
         // Another can have been answered first.
         if (_editor != editor) { return _editor is null; }
+        CloseEditor(editor);
+        return true;
+    }
+
+    // Shows the selected file's preview in the editor's place.
+    private void CloseEditor(FileEditor editor)
+    {
         bool focused = editor.IsKeyboardFocusWithin || _done.IsKeyboardFocusWithin;
         editor.Stop();
         _editor = null;
@@ -513,8 +520,28 @@ internal sealed class MediaWindow : Window
         {
             _active.FocusList();
         }
+    }
 
-        return true;
+    // Closes the editor when its image has another text for the file, as after an undo, and it has no changes of its own.
+    private async Task LeaveStale(string path)
+    {
+        if (_editor is not { IsStoring: false, IsChanged: false } editor) { return; }
+        if (!ImageEdits.IsSame(path, editor.ImagePath) || ImageEdits.Find(path) is not { } edit) { return; }
+        bool isSame = await Task.Run(() =>
+        {
+            try
+            {
+                byte[] now = new VolumeEditor(edit, editor.On.Number ?? 1).Volume.Read(editor.File.Path);
+                return now.AsSpan().SequenceEqual(editor.Contents);
+            }
+            catch (Exception exception) when (MediaLocation.IsReadFailure(exception))
+            {
+                // Such as a file that was deleted.
+                return false;
+            }
+        });
+
+        if (!isSame && _editor == editor && !editor.IsChanged) { CloseEditor(editor); }
     }
 
     // Puts the text in its image as one change. Gives whether the image has it.
@@ -1474,6 +1501,7 @@ internal sealed class MediaWindow : Window
         KeepUnsaved();
         await _left.ImageChanged(path);
         await _right.ImageChanged(path);
+        await LeaveStale(path);
         ShowPlaces();
     }
 

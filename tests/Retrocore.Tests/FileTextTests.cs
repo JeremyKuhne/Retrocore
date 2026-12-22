@@ -161,6 +161,23 @@ public class FileTextTests
         ((Action)(() => FileText.Open("DOS 3.3", new("A", "A", "A"), disordered))).Should().Throw<NotSupportedException>();
     }
 
+    /// <summary>
+    ///  Checks that a ProDOS program's links are for the address its type has, from which BASIC.SYSTEM moves them, and
+    ///  that a pragma's step past any line number is said rather than thrown.
+    /// </summary>
+    [TestMethod]
+    public void AProgramStaysWhereItWas()
+    {
+        BasicProgram program = new(BasicDialect.AppleSoft, [new(10, new byte[] { 0x97 })]);
+        MediaFile file = new("A", "A", "BAS", Address: 0x4001, TypeCode: 0xFC);
+        FileText open = FileText.Open("ProDOS", file, program.ToImage(0x4001));
+        byte[] changed = open.ToContents("10 HOME\n20 END\n", out _) ?? [];
+        changed.Should().Equal(0x07, 0x40, 10, 0, 0x97, 0, 0x0D, 0x40, 20, 0, 0x80, 0, 0, 0);
+
+        open.ToContents("REM retrocore applesoft step 99999999999\nHOME\n", out var problems).Should().BeNull();
+        problems.Should().ContainSingle().Which.Message.Should().Be("99999999999 is not a step between line numbers.");
+    }
+
     private static void Refuses(string system, string type, int? code, byte[] contents)
     {
         Action open = () => FileText.Open(system, new("A", "A", type) { TypeCode = code }, contents);

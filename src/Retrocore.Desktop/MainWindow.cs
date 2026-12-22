@@ -752,7 +752,7 @@ internal sealed class MainWindow : Window
     // The display a machine with more than one shows, as the 128's monitor switch picks it.
     private static string ShownLabel(MachineHost host) => $"Display: {host.Displays[host.ShownDisplay]}";
 
-    // The 64's Joystick button's label: the port the numeric keypad drives, or off.
+    // The 64's and the Atari's Joystick button's label: the port the numeric keypad drives, or off.
     private string JoystickLabel() => _screen.JoystickPort == 0 ? "Joystick: off" : $"Joystick: port {_screen.JoystickPort}";
 
     // The machine's own keys, as the display panel's key bar has them for each machine.
@@ -768,6 +768,21 @@ internal sealed class MainWindow : Window
         void Clear() => _keys.Children.Add(KeyItem("Clear Screen", machine == "apple1"
             ? "Clear screen"
             : "Clear screen (^Z)", host.ClearScreen));
+
+        // The 64's and the Atari's keypad joystick: off, the port most games read, then the other.
+        void Joystick(int first)
+        {
+            TextBlock joystick = new() { Text = JoystickLabel() };
+            string tip = $"Cycle keypad joystick: Off, Port {first}, Port {3 - first}. "
+                + "Numpad arrows and corners move; 0, 5, or Enter fires.";
+
+            _keys.Children.Add(StatusItem(joystick, tip, () =>
+            {
+                int port = _screen.JoystickPort;
+                _screen.JoystickPort = port == 0 ? first : port == first ? 3 - first : 0;
+                joystick.Text = JoystickLabel();
+            }));
+        }
 
         switch (machine)
         {
@@ -879,15 +894,7 @@ internal sealed class MainWindow : Window
                 Code("Stop+Restore", 257, "Run/Stop + Restore (warm reset)");
                 Code("Clr", 147, "Clear screen");
                 Code("C= Shift", 258, "Switch character set (Shift+Commodore)");
-                TextBlock joystick = new() { Text = JoystickLabel() };
-                string tip = "Cycle keypad joystick: Off, Port 2, Port 1. Numpad arrows and corners move; 0, 5, or Enter fires.";
-
-                _keys.Children.Add(StatusItem(joystick, tip, () =>
-                {
-                    _screen.JoystickPort = _screen.JoystickPort switch { 0 => 2, 2 => 1, _ => 0 };
-                    joystick.Text = JoystickLabel();
-                }));
-
+                Joystick(first: 2);
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "c128":
@@ -918,6 +925,7 @@ internal sealed class MainWindow : Window
                 Code("Option", 0xF2, "Option (F4)");
                 Code("Break", 0xF3, "Break (Pause)");
                 Code("System Reset", 0xF4, "System Reset (warm reset)");
+                Joystick(first: 1);
                 Reset("Power", "Cold power cycle (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "coco":
@@ -955,7 +963,7 @@ internal sealed class MainWindow : Window
                 "c64" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Numpad: joystick · Ctrl+F12: Reset",
                 "c128" => "Esc: Run/Stop · Tab: Tab · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
                 "bbc" => "Esc: Escape · End: Copy · F1–F9, F10: f1–f9, f0 · Ctrl+F12: Break",
-                "atari800" => "Backspace: Back S · Home: Clear · F2–F4: Start/Select/Option · Pause: Break · Ctrl+F12: Power",
+                "atari800" => "Backspace: Back S · Home: Clear · F2–F4: Start/Select/Option · Pause: Break · Numpad: joystick · Ctrl+F12: Power",
                 _ => "",
             };
 

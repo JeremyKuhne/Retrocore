@@ -55,6 +55,7 @@ internal sealed partial class AtariDebugTarget
 
     private readonly AtariMachine _machine;
     private readonly byte[] _pixels;
+    private readonly AtariControllerInput _input;
     private string _screen = DebugScreens.Color;
 
     // The cycle a held console key, BREAK or SYSTEM RESET is let go at, and which.
@@ -69,12 +70,15 @@ internal sealed partial class AtariDebugTarget
         : base(machine)
     {
         _machine = machine;
+        _input = new(machine.Bus);
         Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Width * machine.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/media"] = Media,
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["retro/joystick"] = _input.Joystick,
+            ["atari/pen"] = _input.Pen,
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
@@ -87,6 +91,11 @@ internal sealed partial class AtariDebugTarget
     ///  Gets the machine.
     /// </summary>
     internal AtariMachine Machine => _machine;
+
+    /// <summary>
+    ///  Gets the controller ports, as game controllers, the display's keys and its pointer drive them.
+    /// </summary>
+    internal AtariControllerInput Controllers => _input;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the cassette motor runs.
@@ -393,7 +402,8 @@ internal sealed partial class AtariDebugTarget
     /// <inheritdoc cref="IDeviceService.State"/>
     public override JsonObject DeviceState() => new()
     {
-        ["media"] = MediaState()
+        ["media"] = MediaState(),
+        ["lightPen"] = _input.Type == AtariControllerType.LightPen
     };
 
     /// <inheritdoc/>
@@ -441,6 +451,15 @@ internal sealed partial class AtariDebugTarget
                 $"ANTIC and {(GraphicsChip == AtariGraphicsChip.Ctia ? "CTIA" : "GTIA")}, {(pal ? "PAL" : "NTSC")}",
                 "The launch's video option, ntsc or pal, and chip, gtia or ctia."),
             new("sound", "Sound", "POKEY", "Four channels, through the TV."),
+            new(
+                "joysticks",
+                "Controller ports",
+                _input.Text(),
+                "The launch's controllerType option: joystick, paddles or lightPen. Game controllers drive the ports, the "
+                    + "first port 1 and so on: as a joystick, the left stick or d-pad and any of A, B, X and Y; as a pair "
+                    + "of paddles, the left stick and A or X, and the right stick and B or Y. The display's pointer is "
+                    + "the light pen, in port 1, and its keys can be a joystick. The launch option controllers: false "
+                    + "turns the game controllers off."),
             new("cassette", "Cassette", "410 Program Recorder", "The serial bus's cassette, at 600 baud.", [_machine.Cassette.Id]),
             new(
                 "disk",
@@ -540,5 +559,11 @@ internal sealed partial class AtariDebugTarget
         JsonObject frame = VideoObject();
         frame["pixels"] = Convert.ToBase64String(_pixels);
         return frame;
+    }
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { _input.Dispose(); }
     }
 }

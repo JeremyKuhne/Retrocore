@@ -34,6 +34,13 @@ frame is 376 by 240, the picture and its overscan.
 **Keyboard.** The 400's and 800's keys, with SHIFT, CONTROL and the inverse and Atari keys, START, SELECT and OPTION,
 BREAK, and SYSTEM RESET, which is an NMI the OS takes as a warm start.
 
+**Controllers.** The four ports take joysticks, pairs of paddles or a light pen. A joystick is its port's four PIA lines
+and a GTIA trigger. A paddle reads 228 turned all the way counterclockwise down to 1 all the way clockwise, a port with
+none in it 228, and its trigger is the port's left or right line. ANTIC latches the beam's place in `PENH` and `PENV`
+when a trigger line is pulled low, by a joystick's button or by the light pen as the beam passes it, and the pen's own
+button is the port's up line. The pen sees only a lit part of the picture, and its place reads 19 color clocks to the
+right, as Atari's OS manual gives the codes for the screen's edges.
+
 **Sound.** POKEY's four channels and the console speaker, through the TV.
 
 **Serial bus.** SIO at 19,200 baud, with the command line, motor control and the proceed and interrupt lines.
@@ -90,6 +97,8 @@ Launch with `"machine": "atari800"`. The options:
 | `disks` | `.atr` and `.xfd` images, or an `.xex`, for D1: to D4:. |
 | `executable` | An `.xex`, which boots from drive 1. |
 | `cassette` | A `.cas` tape, or an `.xex` on a tape that boots it. |
+| `controllerType` | What the controller ports hold: `joystick` (the default), `paddles` or `lightPen`. |
+| `controllers` | Whether game controllers drive the ports; on by default. |
 | `sound` | `speaker` (the default) or `off`. |
 | `fastCassette` | Whether the machine runs flat out while the tape moves; on by default. |
 | `roms` | `auto` (the default), `sdk` or `dumps`: the ROMs' dumps or the SDK's build, as above. |
@@ -114,15 +123,25 @@ An error stops at its statement with its number and message, unless TRAP takes i
 buttons hold START, SELECT, OPTION, BREAK and SYSTEM RESET for a tenth of a second. The debugger's reset (Ctrl+F12)
 powers the machine off and on.
 
+**Controllers.** The first game controller is in port 1, the second in port 2 and so on. As a joystick, its left stick
+or d-pad is the stick, and any of A, B, X and Y the trigger. As paddles, its left stick turns the left one, whose
+trigger is A, X or the left shoulder button, and its right stick the right one, whose trigger is B, Y or the right
+shoulder button. With `lightPen`, the pointer over the display's picture is the pen, in port 1, and its left button the
+pen's; game controllers are joysticks from port 2 on. The key bar's **Joystick** makes the numeric keypad a joystick, in
+port 1 and then port 2: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's Enter fire. The debug
+host's requests for these are `retro/joystick` (a `port` from 1 to 4, and `up`, `down`, `left`, `right` and `fire`) and
+`atari/pen` (`x` and `y`, each from 0 to 1 across and down the picture, or `lifted`, and `pressed`).
+
 ## Testing
 
-`AtariMachineTests`, `PokeyTests`, `AtariTimingTests`, `AtariDiskTests`, `Atari810Tests`, `AtariTapeTests` and
-`AtariCartridgeTests` cover the machine, on MAME's `a800` set and Atari BASIC's cartridges when they are there and
-otherwise on the SDK's builds of the OS, the floating point package, the 810's firmware and BASIC. `AtariOsSourceTests`, `AtariFloatingPointSourceTests`, `AtariBasicSourceTests`
-and `Atari810SourceTests` pin each source's builds by digest, compare them with dumps when they are there, lint them,
-and run the machine on their builds (the OS's with the floating point dump). `AtariBasicDialectTests` checks the
-dialect against the ROM running on the machine.
-`AtariOracleTests` compares traces with MAME's when it finds MAME (`RETROCORE_MAME`, or `<cache>\mame\mame.exe`).
+`AtariMachineTests`, `AtariControllerTests`, `PokeyTests`, `AtariTimingTests`, `AtariDiskTests`, `Atari810Tests`,
+`AtariTapeTests` and `AtariCartridgeTests` cover the machine, on MAME's `a800` set and Atari BASIC's cartridges when
+they are there and otherwise on the SDK's builds of the OS, the floating point package, the 810's firmware and BASIC.
+`AtariOsSourceTests`, `AtariFloatingPointSourceTests`, `AtariBasicSourceTests` and `Atari810SourceTests` pin each
+source's builds by digest, compare them with dumps when they are there, lint them, and run the machine on their builds
+(the OS's with the floating point dump). `AtariBasicDialectTests` checks the dialect against the ROM running on the
+machine. `AtariOracleTests` compares traces with MAME's when it finds MAME (`RETROCORE_MAME`, or
+`<cache>\mame\mame.exe`).
 
 [`tools/Test-AtariDap.mjs`](../tools/Test-AtariDap.mjs) runs the debugger with nothing external: on the SDK's sources
 (`roms` `sdk`), an Atari BASIC file on the BASIC thread and breakpoints in `AtariBasic/Execution.asm` and

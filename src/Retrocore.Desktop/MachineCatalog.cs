@@ -230,6 +230,13 @@ internal static class MachineCatalog
         new("SIO", "sio", "Commands answered at once, at the bus's speed"),
     ], "atari810");
 
+    private static readonly MachineChoice s_atariControllers = new("controllerType", "Controllers",
+    [
+        new("Joysticks", "joystick", "Game controllers, or the numeric keypad, are the joysticks"),
+        new("Paddles", "paddles", "Each game controller's two sticks are a port's pair of paddles"),
+        new("Light pen", "lightPen", "The pointer over the picture is the pen, in port 1"),
+    ], "joystick");
+
     private static readonly MachineChoice s_atariSound = new("sound", "Sound",
         [new("On", "speaker", "POKEY and the console speaker through the TV"), new("Off", "off")], "speaker");
 
@@ -419,10 +426,10 @@ internal static class MachineCatalog
             [s_bbcSound]),
         new("atari800", "Atari 800", "6502 at 1.79 MHz, ANTIC, GTIA, POKEY, OS rev. B, Atari BASIC and 48 KB",
             Options(("machine", "atari800"), ("model", "atari800")),
-            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariSound]),
+            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariControllers, s_atariSound]),
         new("atari400", "Atari 400", "6502 at 1.79 MHz, ANTIC, GTIA, POKEY, OS rev. B, Atari BASIC and 16 KB",
             Options(("machine", "atari800"), ("model", "atari400")),
-            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariSound]),
+            [s_atariBasic, s_atariVideo, s_atariDrives, s_atariControllers, s_atariSound]),
         new("altair", "MITS Altair 8800", "8080, a terminal on the 88-2SIO or 88-SIO, the 88-ACR cassette, 88-DCDD 8-inch disks and 64 KB",
             Options(("machine", "altair")),
             [

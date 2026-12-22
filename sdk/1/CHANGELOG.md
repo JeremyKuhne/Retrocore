@@ -53,8 +53,9 @@ recorded on 2026-12-18 with:
   console's keyboard scan.
 - **The Apple IIgs:** the `w65c816` CPU (`RC_CPU_W65C816`), whose code can be 6502 or 65C02 code too, and `bare` targets
   for `apple2gs` (ROM 01) and `apple2gs-rom03`, with a map of bank `$00`, `apple2gs`, whose programs load at `$2000`.
-  `cpu.inc` names the 65C816's native vectors for it, and its `machine.inc` the locations it shares with the IIe, its
-  registers, Super Hi-Res's memory, the Toolbox's dispatcher and the Monitor's documented routines.
+  `cpu.inc` names the 65C816's own vectors for it, and its `machine.inc` the locations it shares with the IIe, its
+  registers, Super Hi-Res's memory, the Toolbox's dispatcher and the Monitor's routines a program most often
+  calls.
 
 ### Fixes
 

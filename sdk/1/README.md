@@ -54,7 +54,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `environments/dos33/environment.inc` | `dos33` | DOS 3.3's page-3 vector from `$03D0`, from DosInit.asm, and `DOS_COMMAND`, the Ctrl-D that starts a command a program writes |
 | `machines/apple1/machine.inc` | `apple1` | the PIA, and the Woz Monitor's ECHO, PRBYTE, PRHEX and GETLINE, written here |
 | `machines/apple2/machine.inc` | every Apple II | `IIeEquates.asm`, `MonitorEntries.asm`, and nine more Monitor entries |
-| `machines/apple2gs/machine.inc` | `apple2gs`, `apple2gs-rom03` | `IIeEquates.asm`, the IIgs's own registers, Super Hi-Res's memory, the Toolbox's dispatcher, and the Monitor's routines the *Firmware Reference* gives |
+| `machines/apple2gs/machine.inc` | `apple2gs`, `apple2gs-rom03` | `IIeEquates.asm`, the IIgs's own registers, Super Hi-Res's memory, the Toolbox's dispatcher, and the Monitor's routines a program most often calls |
 | `machines/apple3/machine.inc` | `apple3` | `Apple3Equates.asm`, and text page 1 |
 | `machines/pet/machine.inc` | every PET | `PetEquates.asm`, and the kernal's character in, character out and get |
 | `machines/c64/machine.inc` | `c64` | the screen and colour RAM and the screen's size, the VIC-II's, the SID's and CIA 1's keyboard registers, and the kernal's character in, character out, STOP key test, get, screen size and cursor place, written here |

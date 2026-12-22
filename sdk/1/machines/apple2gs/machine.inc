@@ -3,11 +3,11 @@
 ;;
 ;; A project includes it as <machine.inc> on the Apple IIgs. It includes the SDK's IIeEquates.asm, the page-zero
 ;; locations, vectors, buffers, soft switches and characters the machine shares with the IIe, then adds the IIgs's own
-;; registers, its Super Hi-Res memory, the Toolbox's dispatcher and the Monitor's documented routines, with the names
-;; they have on the other Apple IIs.
+;; registers, its Super Hi-Res memory, the Toolbox's dispatcher and the Monitor's routines a program most often calls,
+;; with the names they have on the other Apple IIs.
 ;;
-;; Two of the IIe's switches differ: the IIgs has no cassette, so <CassetteOut> and <CassetteIn> do nothing, and
-;; <DrawingState> has bit 7 set during vertical blanking, where the IIe has it clear.
+;; Three of the IIe's switches differ. The IIgs has no cassette: <CassetteOut> does nothing, and <CassetteIn> reads the
+;; game port's fourth switch. <DrawingState> has bit 7 set during vertical blanking, where the IIe has it clear.
 ;;
 ;; The Monitor's routines are 6502 code. A program calls them from bank $00 in emulation mode, as a bare program
 ;; starts, with the direct page at $0000 and the data bank $00. The Toolbox is called in native mode, with 16-bit
@@ -25,7 +25,7 @@ RC_MACHINE_INC = 1
 
 ; The IIgs's registers.
 
-;; Write only: bit 7 makes the composite video output gray, and clearing it gives it color.
+;; Bit 7 makes the composite video output gray, and clearing it gives it color. A read's value means nothing.
 ;; Also: MONOCOLOR (IIGSFR87)
 CompositeMonochrome = $C021
 
@@ -104,7 +104,7 @@ Shadow = $C035
 ;; Also: CYAREG (IIGSFR87)
 Speed = $C036
 
-;; The serial chip's command registers, port B (the modem) and then port A (the printer).
+;; The serial chip's command register for port B, the modem's.
 ;; Also: SCCBREG (IIGSFR87)
 SerialBCommand = $C038
 

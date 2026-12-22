@@ -212,8 +212,8 @@ where the check found that the document gives that name for that thing:
   (BADCMD $01 ... OFFLINE $2F, BUSERR $06) are checked against Table 7-6, and the IIgs's SHADOW ($C035), CYAREG
   ($C036), STATEREG ($C068) and HORIZCNT ($C02F) against Appendix E and its symbol table. The 3.5 controller's sources
   cite it ([`docs/conversions/Disk35.md`](conversions/Disk35.md), Q3). The SDK's `machines/apple2gs/machine.inc` has
-  its registers' names from Appendix E and its Monitor routines' from Appendix C, by address; the routines are called
-  with both ROMs in a test.
+  its registers' names from Appendix E and its Monitor routines' from Appendix C, by address; a test with ROM 01 and
+  ROM 03 calls all of them but KEYIN.
 
 ## How the mouse documents were checked
 

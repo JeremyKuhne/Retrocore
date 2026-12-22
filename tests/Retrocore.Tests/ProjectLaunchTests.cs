@@ -1620,7 +1620,8 @@ public sealed class ProjectLaunchTests
 
     /// <summary>
     ///  An Apple IIgs target launches at <c>$2000</c> in emulation mode, its source steps on into native mode, and the
-    ///  memory guard stops at its write into the Monitor's vectors, but not at one into the screen or its stack.
+    ///  memory guard stops at its write into the Monitor's vectors, but not at one into the screen, or into its stack in
+    ///  the Monitor's input buffer.
     /// </summary>
     [TestMethod]
     public void AppleIIgsTargetsLaunchWithTheirMemoryGuarded()
@@ -1639,7 +1640,7 @@ public sealed class ProjectLaunchTests
                 rep  #$30
                 .a16
                 .i16
-                ldx  #$3FFF
+                ldx  #$02F0
                 txs
                 pha
                 lda  #$1234
@@ -1671,7 +1672,7 @@ public sealed class ProjectLaunchTests
                 .Should().StartWith("The program wrote $34 to $03FE, in the vectors: DOS's and ProDOS's from $03D0,");
 
             Evaluate("E").Should().StartWith("$0");
-            Evaluate("S").Should().StartWith("$3FFD");
+            Evaluate("S").Should().StartWith("$2EE");
             Evaluate("[$0400].w").Should().StartWith("$1234");
 
             string Evaluate(string expression) =>
@@ -1684,8 +1685,8 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  With Apple's ROMs, the routines and registers the Apple IIgs's <c>&lt;machine.inc&gt;</c> names do what it
-    ///  says, called from a project's program, and leave the zero page the memory map gives a program alone.
+    ///  With Apple's ROMs, the routines the Apple IIgs's <c>&lt;machine.inc&gt;</c> names do what it says, called
+    ///  from a project's program, and leave the zero page the memory map gives a program alone.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="version">Its ROM.</param>
@@ -1734,6 +1735,23 @@ public sealed class ProjectLaunchTests
                 lda  #'!' | $80
                 jsr  CharacterOut
                 jsr  ClearToEndOfLine
+                jsr  Beep
+                lda  #<Keys
+                sta  InputHook
+                lda  #>Keys
+                sta  InputHookHigh
+                jsr  ReadKey
+                sta  Key
+                lda  #'?' | $80
+                sta  PromptCharacter
+                jsr  GetLineNoPrompt
+                stx  Lengths
+                jsr  GetLine
+                stx  Lengths + 1
+                jsr  GetLineAfterReturn
+                stx  Lengths + 2
+                lda  InputBuffer
+                sta  Typed
                 lda  #1
                 jsr  Delay
                 sta  Delayed
@@ -1759,6 +1777,24 @@ public sealed class ProjectLaunchTests
                 .i8
             Done:
                 jmp  Done
+            Keys:
+                inc  Count
+                lda  Count
+                and  #1
+                beq  Return
+                lda  #'K' | $80
+                rts
+            Return:
+                lda  #KEY_RETURN
+                rts
+            Count:
+                .byte 0
+            Key:
+                .byte 0
+            Lengths:
+                .byte 0, 0, 0
+            Typed:
+                .byte 0
             Delayed:
                 .byte $FF
             IsOlder:
@@ -1790,8 +1826,14 @@ public sealed class ProjectLaunchTests
 
         // The first line reads GS3CB, its S in inverse, and the fifth has the exclamation mark.
         Bytes("$0400", 6).Should().Equal(0xC7, 0x13, 0xB3, 0xC3, 0xC2, 0xA0);
-        Bytes("$0600", 2).Should().Contain((byte)0xA1);
-        Bytes("Delayed", 2).Should().Equal(0, 0);
+        Bytes("$0600", 2).Should().Equal(0xA1, 0xA0);
+
+        // The input hook gives K and a return in turn: the key, an empty line, and two lines of a K.
+        Bytes("Key", 1).Should().Equal(0xCB);
+        Bytes("Lengths", 3).Should().Equal(0, 1, 1);
+        Bytes("Typed", 1).Should().Equal(0xCB);
+        Bytes("Delayed", 1).Should().Equal(0);
+        Bytes("IsOlder", 1).Should().Equal(0);
         Bytes("ToolError", 2).Should().Equal(0, 0);
         Bytes("ToolVersion", 2).Should().NotEqual([0, 0]);
         Bytes("$06", 4).Should().OnlyContain(value => value == 0xA5);

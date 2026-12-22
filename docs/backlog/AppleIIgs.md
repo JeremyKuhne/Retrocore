@@ -320,7 +320,7 @@ What is missing:
 
 - **Projects** target it as `apple2gs` and `apple2gs-rom03`, in the `bare` environment: the `w65c816` CPU, the memory map
   of bank `$00`, and a `<machine.inc>` of its registers, Super Hi-Res's memory and the Monitor's routines, with [2
-  App. C and E]'s names, called with each ROM by `ProjectLaunchTests`
+  App. C and E]'s names, which `ProjectLaunchTests` calls with ROM 01 and ROM 03, all but `KEYIN`
   ([AppleIIgs.md](../AppleIIgs.md#projects)).
 
 Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.

@@ -290,8 +290,8 @@ public sealed class MemoryMapTests
     {
         Dictionary<string, int> counts = new()
         {
-            // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4, the BBC Micro at 2, and
-            // the TI-99/4A without the memory expansion and with it.
+            // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4, the BBC Micro at 2,
+            // the TI-99/4A without the memory expansion and with it, and the Apple IIgs.
             ["bare"] = 17,
 
             // The Apple-1 at 4 sizes.
@@ -403,10 +403,11 @@ public sealed class MemoryMapTests
         build.Result.Symbols["There"].Should().Be(0x2_D000);
         build.Segments.Select(segment => segment.Address).Should().Equal(0x2_D000);
         MemoryMap map = build.Map ?? throw new AssertFailedException("The Apple IIgs has a memory map.");
-        MemoryGuard guard = new(map, build.Segments, stackPage: false);
+        MemoryGuard guard = new(map, [.. build.Segments, (0x2000, new byte[1])], stackPage: false);
         guard.Watches.Should().BeTrue();
         guard.Check(0x2_D000, 0x01FF, 0x03F0, 0x00).Should().BeNull("only bank $00's code is watched");
         guard.Check(0xD000, 0x01FF, 0x03F0, 0x00).Should().BeNull("the ROM's code is not the program's");
+        guard.Check(0x2000, 0x01FF, 0x03F0, 0x00).Should().NotBeNull("a program in bank $00 is watched");
     }
 
     private TargetBuild Build(string machine, int kilobytes, string source, string? fields = null, string cpu = "6502")

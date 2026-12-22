@@ -100,7 +100,6 @@ internal sealed class MemoryGuard
             return null;
         }
 
-
         // The window wraps as the stack pointer does: the 6502's within page 1, out of the zero page, and another CPU's
         // around 64K, as a Z80's first push from SP $0000 writes $FFFF.
         int size = _stackPage ? 0x100 : 0x10000;

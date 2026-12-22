@@ -305,6 +305,7 @@ public sealed partial class DebugModuleTests
     [DataRow(true, false)]
     [DataRow(true, true)]
     [DataRow(false, false)]
+    [DataRow(false, true)]
     public void ChangedVariableKeepsItsNameFromInnerLabels(bool scoped, bool local)
     {
         const uint Program = 0x6000, Rom = 0x7000;

@@ -140,7 +140,7 @@ internal sealed class DebugInfo
 
     /// <summary>
     ///  Resolves a symbol: from the first module whose code is where the symbol names, installed and mapped, else from
-    ///  the first module that defines it.
+    ///  the first module in memory whose bytes there have changed, else from the first module that defines it.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -152,8 +152,8 @@ internal sealed class DebugInfo
     ///   Kaypro, <c>READ</c> is the ROM's routine and <c>read</c> CP/M's.
     ///  </para>
     ///  <para>
-    ///   A program's variable that has changed no longer holds the bytes it was assembled with, so its module has no
-    ///   position there. While the program is in memory, a later module takes the name only with a symbol outside any
+    ///   A variable that has changed no longer holds the bytes it was assembled with, so its module has no position
+    ///   there. While the module's code is in memory, a later module takes the name only with a symbol outside any
     ///   scope: a ROM routine's inner label does not hide the variable.
     ///  </para>
     ///  <para>
@@ -194,8 +194,8 @@ internal sealed class DebugInfo
             {
                 if (module.Position(memory, (uint)value) is not null) { return value; }
 
-                // One of the module's statements is there, with other bytes. A value outside its statements, or a program
-                // that is not in memory, leaves the name to the later modules.
+                // The value is in one of the module's statements, but memory no longer matches it. A value outside its
+                // statements, or a program that is not in memory, leaves the name to the later modules.
                 if (changed is null && module.Covers((uint)value) && module.InMemory(memory)) { changed = value; }
             }
         }

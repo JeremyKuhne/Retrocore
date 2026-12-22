@@ -45,7 +45,7 @@ folder there:
 | `proFiles` | ProFile interface cards, each with Apple's ProFile hard disk: an array of `{ "slot": 2, "image": "disk.po" }`, for slots 1 to 7, the image left out for an empty one. |
 | `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images. |
 | `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po` or `.woz` images. |
-| `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed. Without it the firmware starts from its defaults. |
+| `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed, and when a card goes in or out while the machine is off. Without it the firmware starts from its defaults. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
 | `sound` | `speaker` (the default) or `off`: the speaker and the Ensoniq 5503, in mono. |
 | `controllers` | Whether game controllers drive the game port, as on the [Apple II](Apple2.md); on by default. |

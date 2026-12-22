@@ -2583,7 +2583,7 @@
               },
               "batteryRam": {
                 "type": "string",
-                "description": "Apple IIgs: a file that keeps the clock chip's 256 bytes of RAM, the Control Panel's settings, between sessions, as the battery does. When it exists it loads before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). Without it the firmware starts with its defaults."
+                "description": "Apple IIgs: a file that keeps the clock chip's 256 bytes of RAM, the Control Panel's settings, between sessions, as the battery does. When it exists it loads before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint), and when a card goes in or out while the machine is off. Without it the firmware starts with its defaults."
               },
               "proFiles": {
                 "type": "array",

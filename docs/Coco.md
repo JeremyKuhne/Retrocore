@@ -5,7 +5,7 @@ Retrocore's Color Computer is [`CocoMachine`](../src/Retrocore.Machines.Coco/Coc
 optionally the disk controller cartridge. The three models are variants of one machine, chosen by
 [`CocoConfiguration`](../src/Retrocore.Machines.Coco/CocoConfiguration.cs)'s `Model`. This guide covers what it
 emulates, its ROMs, and how to debug on it. The Dragon and the Color Computer's clones are
-[planned](backlog/CocoCompatibles.md), not built.
+[planned](backlog/CocoCompatibles.md); the machine class runs the Dragon 32 already, but nothing launches it yet.
 
 ## The machine
 

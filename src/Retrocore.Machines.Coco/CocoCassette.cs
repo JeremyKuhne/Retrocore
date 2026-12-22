@@ -28,22 +28,20 @@ namespace Retrocore.Machines.Coco;
 /// </remarks>
 public sealed class CocoCassette
 {
-    // Time units (8 crystal periods) in a cycle of each tone.
-    private const double ZeroCycleUnits = CocoTiming.CrystalHertz / 8 / 1200;
-    private const double OneCycleUnits = CocoTiming.CrystalHertz / 8 / 2400;
-    private const double ThresholdUnits = (ZeroCycleUnits + OneCycleUnits) / 2;
+    // Time units (8 crystal periods) a second, and in a cycle of each tone.
+    private readonly double _unitsPerSecond;
+    private readonly double _zeroCycleUnits;
+    private readonly double _oneCycleUnits;
+    private readonly double _thresholdUnits;
 
     // A .cas file leaves out the silence before each leader, where Color BASIC waits half a second for the motor
     // to come up to speed; playing puts it back so the leader is still running when BASIC starts reading. A $55 inside
     // a block is not a leader: silence there would cut the block's bits apart.
-    private const double GapUnits = CocoTiming.CrystalHertz / 8 / 2;
+    private readonly double _gapUnits;
 
     // The $55 bytes in a row, between blocks, that make a leader: Color BASIC writes 128 before the name block and
     // before the data. Between blocks that follow one another there are only the two that end and start them.
     private const int LeaderRun = 32;
-
-    // Time units a second.
-    private const double UnitsPerSecond = CocoTiming.CrystalHertz / 8;
 
     private CassetteImage? _tape;
 
@@ -70,6 +68,26 @@ public sealed class CocoCassette
     private CocoTapeBlockState _recordState;
     private int _blockRemaining;
 
+    /// <summary>
+    ///  Creates a stopped cassette on a Color Computer's clock.
+    /// </summary>
+    public CocoCassette()
+        : this(CocoTiming.TimeRate)
+    {
+    }
+
+    /// <summary>
+    ///  Creates a stopped cassette.
+    /// </summary>
+    /// <param name="timeRate">The rate the machine's time units pass at.</param>
+    public CocoCassette(ClockRate timeRate)
+    {
+        _unitsPerSecond = timeRate.Hertz;
+        _zeroCycleUnits = _unitsPerSecond / 1200;
+        _oneCycleUnits = _unitsPerSecond / 2400;
+        _thresholdUnits = (_zeroCycleUnits + _oneCycleUnits) / 2;
+        _gapUnits = _unitsPerSecond / 2;
+    }
 
     /// <summary>
     ///  Gets whether the tape plays, records or is stopped.
@@ -103,7 +121,7 @@ public sealed class CocoCassette
     public int Length => _wave is not null ? _frames : _tape?.Bytes.Count ?? 0;
 
     // The sample the recording has reached.
-    private long Frame => (long)(_waveUnits * _rate / UnitsPerSecond);
+    private long Frame => (long)(_waveUnits * _rate / _unitsPerSecond);
 
     /// <summary>
     ///  Starts playing a tape from its start.
@@ -275,13 +293,13 @@ public sealed class CocoCassette
                 if (leaderStarts && !_inGap)
                 {
                     _inGap = true;
-                    _cycleLength = GapUnits;
+                    _cycleLength = _gapUnits;
                 }
                 else
                 {
                     _inGap = false;
                     bool one = (bytes[_byteIndex] & (1 << _bitIndex)) != 0;
-                    _cycleLength = one ? OneCycleUnits : ZeroCycleUnits;
+                    _cycleLength = one ? _oneCycleUnits : _zeroCycleUnits;
                 }
             }
 
@@ -382,7 +400,7 @@ public sealed class CocoCassette
     private void Listen(CassetteImage tape, int units, int dac)
     {
         _sinceCrossing += units;
-        if (_recordState == CocoTapeBlockState.Trailer && _recordBits == 7 && _sinceCrossing >= ZeroCycleUnits * 2)
+        if (_recordState == CocoTapeBlockState.Trailer && _recordBits == 7 && _sinceCrossing >= _zeroCycleUnits * 2)
         {
             Bit(tape, one: false);
         }
@@ -392,9 +410,9 @@ public sealed class CocoCassette
         {
             double length = _sinceCrossing;
             _sinceCrossing = 0;
-            if (length < ZeroCycleUnits * 2)
+            if (length < _zeroCycleUnits * 2)
             {
-                Bit(tape, length < ThresholdUnits);
+                Bit(tape, length < _thresholdUnits);
             }
         }
 

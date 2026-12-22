@@ -37,6 +37,11 @@ namespace Retrocore.Machines.Coco;
 ///   for <c>$FF40-$FF5F</c>, and the
 ///   RS-232 Pak answers at <c>$FF68-$FF6B</c>, its interrupt on CART.
 ///  </para>
+///  <para>
+///   A Dragon has the same map and chips, with what its <see cref="CocoBoard"/> says it does differently: a 16 KB BASIC
+///   at <c>$8000-$BFFF</c>, the keyboard's rows in another order, a printer on PA1, PB0 and port B of PIA 0
+///   (<see cref="Printer"/>) in place of the serial I/O port, and a RAM-size strap that is low for 32 KB and more.
+///  </para>
 /// </remarks>
 public sealed partial class CocoBus : IBus<ushort, byte>
 {
@@ -48,6 +53,11 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     private readonly byte[] _rom3;
     private readonly CocoVideo? _video;
     private readonly Coco3Video? _video3;
+    private readonly CocoSerialPort? _serialPort;
+    private readonly bool _dragon;
+
+    // PIA 1's PB2 where a strap holds it, or null where it follows PIA 0's PB6.
+    private readonly bool? _ramStrap;
     private int _keyboardVersion = -1;
     private byte _keyboardButtons;
 
@@ -74,12 +84,33 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     internal CocoBus(CocoConfiguration configuration, CocoRoms roms)
     {
         Configuration = configuration;
+        CocoBoard board = configuration.Board;
+        _dragon = board.IsDragon;
+        Keyboard = new(board.DigitRowsFirst);
+        Cassette = new(board.TimeRate);
+        Audio = new(board.TimeRate);
+        if (board.ParallelPrinter)
+        {
+            Printer = new();
+        }
+        else
+        {
+            _serialPort = new();
+        }
+
         _ram = new byte[configuration.RamBytes];
 
         // DRAM powers up holding no particular values; MAME fills it with $FF, and so does this, so that what
         // programs leave unwritten, such as the rest of a disk sector's buffer, matches.
         _ram.AsSpan().Fill(0xFF);
         _ramMask = _ram.Length - 1;
+        _ramStrap = _ram.Length switch
+        {
+            < 0x4000 => false,
+            < 0x8000 => true,
+            _ => _dragon ? false : null
+        };
+
         _colorBasic = roms.ColorBasic.ToArray();
         _extendedBasic = roms.ExtendedBasic.ToArray();
         if (roms.IsCoco3)
@@ -94,7 +125,8 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         {
             _rom3 = [];
             _floating = _colorBasic[0x1FFF];
-            _video = new(this, configuration.LowercaseVdg, configuration.ArtifactColors);
+            CocoArtifactColors artifacts = board.ArtifactColors ? configuration.ArtifactColors : CocoArtifactColors.None;
+            _video = new(this, configuration.LowercaseVdg, artifacts, board.HeldLines);
             VideoOutput = _video;
         }
 
@@ -124,15 +156,15 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     /// <summary>
     ///  Gets the keyboard.
     /// </summary>
-    public CocoKeyboard Keyboard { get; } = new();
+    public CocoKeyboard Keyboard { get; }
 
     /// <summary>
-    ///  Gets the CoCo 1's or 2's video, the 6847 VDG's, or null for a CoCo 3.
+    ///  Gets the CoCo 1's or 2's or a Dragon's video, the 6847 VDG's, or null for a CoCo 3.
     /// </summary>
     public CocoVideo? Video => _video;
 
     /// <summary>
-    ///  Gets the CoCo 3's video, the GIME's, or null for a CoCo 1 or 2.
+    ///  Gets the CoCo 3's video, the GIME's, or null for another machine.
     /// </summary>
     public Coco3Video? Coco3Video => _video3;
 
@@ -142,7 +174,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     public IVideoSource VideoOutput { get; }
 
     /// <summary>
-    ///  Gets the CoCo 3's GIME, or null for a CoCo 1 or 2.
+    ///  Gets the CoCo 3's GIME, or null for another machine.
     /// </summary>
     public CocoGime? Gime { get; }
 
@@ -160,12 +192,12 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     /// <summary>
     ///  Gets the cassette.
     /// </summary>
-    public CocoCassette Cassette { get; } = new();
+    public CocoCassette Cassette { get; }
 
     /// <summary>
     ///  Gets the sound output.
     /// </summary>
-    public CocoAudio Audio { get; } = new();
+    public CocoAudio Audio { get; }
 
     /// <summary>
     ///  Gets elapsed machine time in eight-crystal-period units, retained across RESET.
@@ -243,7 +275,17 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     /// <summary>
     ///  Gets the serial I/O port, on PIA 1's PA1 and PB0.
     /// </summary>
-    public CocoSerialPort SerialPort { get; } = new();
+    /// <exception cref="InvalidOperationException">
+    ///  The machine has a printer port there (<see cref="Printer"/>).
+    /// </exception>
+    public CocoSerialPort SerialPort =>
+        _serialPort ?? throw new InvalidOperationException("A Dragon has a printer port in place of the serial I/O port.");
+
+    /// <summary>
+    ///  Gets a Dragon's printer port, on PIA 1's PA1 and PB0 and PIA 0's port B, or null on a machine with the serial I/O
+    ///  port.
+    /// </summary>
+    public DragonPrinterPort? Printer { get; }
 
     /// <summary>
     ///  Gets or sets the RS-232 Pak in the cartridge port or a Multi-Pak's slot, or null.
@@ -315,12 +357,12 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     public Span<byte> Ram => _ram;
 
     /// <summary>
-    ///  Gets Color BASIC's ROM, for the debugger to match against its source.
+    ///  Gets Color BASIC's ROM, or the second half of a Dragon's BASIC, for the debugger to match against its source.
     /// </summary>
     internal ReadOnlySpan<byte> ColorBasicRom => _colorBasic;
 
     /// <summary>
-    ///  Gets whether Extended Color BASIC's ROM is fitted.
+    ///  Gets whether Extended Color BASIC's ROM, or the first half of a Dragon's BASIC, is fitted.
     /// </summary>
     internal bool HasExtendedBasic => _extendedBasic.Length != 0;
 
@@ -513,6 +555,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     {
         < 0x8000 => CocoMemoryArea.Ram,
         < 0xFF00 when Sam.MapType1 && Sam.MemorySize >= 2 => CocoMemoryArea.Ram,
+        < 0xC000 when _dragon => CocoMemoryArea.DragonBasic,
         < 0xA000 => _extendedBasic.Length == 0 ? CocoMemoryArea.None : CocoMemoryArea.ExtendedBasic,
         < 0xC000 => CocoMemoryArea.ColorBasic,
         < 0xFF00 => CartridgeRom is null ? CocoMemoryArea.None : CocoMemoryArea.Cartridge,
@@ -520,7 +563,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         < PortIoEnd when PortDecodes(address) => CocoMemoryArea.Io,
         < 0xFFC0 => CocoMemoryArea.None,
         < 0xFFE0 => CocoMemoryArea.Io,
-        _ => CocoMemoryArea.ColorBasic
+        _ => _dragon ? CocoMemoryArea.DragonBasic : CocoMemoryArea.ColorBasic
     };
 
     /// <summary>
@@ -565,8 +608,16 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         Cassette.Tick(units, CassetteMotor, DacValue);
         Pia1.PortAInput = (byte)(Cassette.Input ? 0xFF : 0xFE);
 
-        // The serial input reaches the GIME too, which interrupts as it falls, at a start bit.
-        if (SerialPort.Tick(TimeUnits, (Pia1.PortAOutput & 0x02) != 0)) { Gime?.Raise(CocoGime.SerialInterrupt); }
+        if (_serialPort is not null)
+        {
+            // The serial input reaches the GIME too, which interrupts as it falls, at a start bit.
+            if (_serialPort.Tick(TimeUnits, (Pia1.PortAOutput & 0x02) != 0)) { Gime?.Raise(CocoGime.SerialInterrupt); }
+        }
+        else if (Printer is not null)
+        {
+            bool strobe = (Pia1.PortAOutput & Pia1.PortADirection & 0x02) != 0;
+            Pia1.CA1 = Printer.Tick(strobe, Pia0.PortBOutput);
+        }
 
         // A ROM pack that starts itself ties CART to the Q clock, so CB1 sees an edge every cycle. The RS-232 Pak's
         // pull-up holds CART high and its ACIA's IRQ, active low, pulls it down while it interrupts, as the pak's
@@ -758,18 +809,13 @@ public sealed partial class CocoBus : IBus<ushort, byte>
         Pia0.PortBInput = columns;
     }
 
-    // PB0 reads the serial port's input. RAMSZ (PIA 1 PB2) is strapped for the RAM chips: low for 4 KB chips, high
-    // for 16 KB, and PIA 0's PB6 for 64 KB chips, which Color BASIC reads to choose the SAM's memory size.
+    // PB0 reads the serial port's input, or the busy line of a Dragon's printer, which is always ready. RAMSZ (PIA 1 PB2)
+    // is strapped for the RAM chips: low for 4 KB chips, high for 16 KB, and PIA 0's PB6 for 64 KB chips, which Color
+    // BASIC reads to choose the SAM's memory size. The Dragon's is low for anything over 16 KB.
     private void UpdatePia1Inputs()
     {
-        bool sense = _ram.Length switch
-        {
-            < 0x4000 => false,
-            < 0x8000 => true,
-            _ => (Pia0.PortBOutput & 0x40) != 0
-        };
-
-        Pia1.PortBInput = (byte)((sense ? 0xFF : 0xFB) & (SerialPort.Input ? 0xFF : 0xFE));
+        bool sense = _ramStrap ?? (Pia0.PortBOutput & 0x40) != 0;
+        Pia1.PortBInput = (byte)((sense ? 0xFF : 0xFB) & (_serialPort is { Input: true } ? 0xFF : 0xFE));
     }
 
     /// <summary>

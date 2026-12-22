@@ -7881,6 +7881,7 @@ name ti99-4a/bare GRMRA = $9802
 name ti99-4a/bare GRMRD = $9800
 name ti99-4a/bare GRMWA = $9C02
 name ti99-4a/bare GRMWD = $9C00
+name ti99-4a/bare GplStackPointer = $8373
 name ti99-4a/bare GplStatus = $837C
 name ti99-4a/bare GplWorkspace = $83E0
 name ti99-4a/bare GromReadAddress = $9802

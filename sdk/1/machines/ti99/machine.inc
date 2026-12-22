@@ -22,11 +22,17 @@ RC_MACHINE_INC = 1
 ;; Also: PAD (TIEA81)
 Scratchpad = $8300
 
+;; The low byte of the address, in <Scratchpad>, of the top of the console's subroutine stack. <KeyboardScan> pushes two
+;; bytes, at two past it: at $8380 with $7E here, which the console starts with, and over a program at $8302 with the 0
+;; a bare program finds.
+GplStackPointer = $8373
+
 ;; The keyboard unit <KeyboardScan> reads: 0 for the whole keyboard, 1 for its left side and joystick 1, 2 for its
 ;; right side and joystick 2.
 KeyboardUnit = $8374
 
-;; The key <KeyboardScan> found: its ASCII code, or $FF for none.
+;; The key <KeyboardScan> found, or $FF for none: its ASCII code for the whole keyboard, and a number of its own for half
+;; of it.
 KeyCode = $8375
 
 ;; Joystick up and down, as <KeyboardScan> read it for <KeyboardUnit> 1 or 2: $04 up, $00 centered, $FC down.
@@ -38,8 +44,8 @@ JoystickX = $8377
 ;; The console's status byte. <KeyboardScan> sets its <NEW_KEY> bit for a key that was not down at the last scan.
 GplStatus = $837C
 
-;; The console's copy of VDP register 1, which it writes back when a key turns a blanked screen on again: a program that
-;; changes the register, and scans the keyboard with the console's routine, writes its value here too.
+;; The console's copy of VDP register 1, which <KeyboardScan> writes to the register when a key is pressed: a program
+;; that calls it keeps the register's value here, as the 0 a bare program finds would blank the screen.
 VdpRegister1Copy = $83D4
 
 ;; The workspace of the console's own routines, R0 to R15, and the one a bare program starts with.
@@ -109,11 +115,13 @@ SCREEN_ROWS = 24
 
 ; The console's ROM.
 
-;; $000E: scans the keyboard, or half of it and a joystick, called with `BL` from <GplWorkspace>, whose R13 to R15 it
-;; expects as the console's GPL interpreter keeps them: R13 = <GromReadData>, R14 the system flags, R15 =
-;; <VdpWriteAddress>. A bare program sets them first, as only the console's RESET has run.
-;; In: WP = <GplWorkspace>, KeyboardUnit = the unit
-;; Out: KeyCode = the key's ASCII code, or $FF for none, GplStatus = with <NEW_KEY> set for a new key
+;; $000E: scans the keyboard, or half of it and a joystick, called with `BL` from <GplWorkspace>, all of whose
+;; registers it uses, and returning through R11. The console's GPL interpreter keeps what it needs, but a bare program,
+;; which only the console's RESET runs before, sets it all first: R13 = <GromReadData>, R15 = <VdpWriteAddress>,
+;; <GplStackPointer> and <VdpRegister1Copy>. It moves the VDP's address, and leaves $83C6 to $83CA for its next call.
+;; In: WP = <GplWorkspace>, KeyboardUnit = the unit, GplStackPointer = the stack's place, VdpRegister1Copy = the value
+;;     VDP register 1 has
+;; Out: KeyCode = the key, or $FF for none, GplStatus = <NEW_KEY> for a new key, 0 for an old one
 ;; Also: SCAN (TIEA81)
 KeyboardScan = $000E
 

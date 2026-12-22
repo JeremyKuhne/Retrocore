@@ -207,7 +207,8 @@ READ_CACHED:
 ;; For a buffer that starts past $FE00 in extended memory, the copy runs past the end of the
 ;; buffer's 64K, so the end of the cached block is wrong. <READ_CACHED> goes through the next bank to avoid that.
 ;;
-;; A parity error retries the block twice; a refused or unanswered handshake resets the ProFile once.
+;; A parity error retries the block twice. A third, an unanswered handshake, a second refused one, or a second status with
+;; bit 7 set resets the ProFile once.
 ;; In: SOS_BUF = the buffer, SOS_BYTES = the byte count, SOS_BLOCK = the first block, SOS_BYTRD = where to put
 ;;   the count of bytes read
 ;; Uses: A, X, Y
@@ -428,8 +429,8 @@ COPY_TO_CACHE:
 ;; The write request: writes whole blocks from the caller's buffer to the ProFile, verifying them when <WRTVER>
 ;; says so. A block that is in the cache is changed there first, and stays changed when the write then fails.
 ;;
-;; A parity error retries the block twice. After that, or after a refused or unanswered handshake, the driver should
-;; reset the ProFile once. But it calls the variable <PIPPIN_RESET> instead of the routine, and the CPU runs the zero
+;; A parity error retries the block twice. After a third, an unanswered handshake, a second refused one, or a second
+;; status with bit 7 set, the driver should reset the ProFile once. But it calls the variable <PIPPIN_RESET> instead of the routine, and the CPU runs the zero
 ;; there, a BRK, which stops SOS with a system failure.
 ;; In: SOS_BUF = the buffer, SOS_BYTES = the byte count, SOS_BLOCK = the first block
 ;; Uses: A, X, Y
@@ -628,7 +629,7 @@ MOVIT:
 ;; page and bank for the new address.
 ;; In: MVCNT = the bytes moved minus one, the buffer as <ARBADR> sets it
 ;; Out: CNTLO = the count left, ADRLO = the next address, ADDRDMA = its pseudo-DMA address, BANKDMA = its bank, carry =
-;;   set when the next address is in page $80 of extended memory or went past $FFFF
+;;   set when the next address is in page $80 of extended memory, or an ordinary address went past $FFFF
 ;; Uses: A, X
 ;; Keeps: Y
 ADJ_ADR:

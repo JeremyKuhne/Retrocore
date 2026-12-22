@@ -27,8 +27,8 @@
 ;;
 ;; These things go wrong:
 ;;
-;; - When a write runs into a refused or unanswered handshake or too many parity errors, the driver calls the variable
-;;   <PIPPIN_RESET> where 1.30 calls the routine <RESET_PIPPIN>. That runs a BRK, which stops SOS (<DW_ERR1>).
+;; - When a write fails in a way that should reset the ProFile, the driver calls the variable <PIPPIN_RESET> where 1.30
+;;   calls the routine <RESET_PIPPIN>. That runs a BRK, which stops SOS (<DWRITE>).
 ;; - A block read from the cache can count as 768 bytes, not 512, in the count of bytes read (<READ_CACHED>).
 ;; - The end of a block can go into the cache wrong, and later reads give it (<DREAD>).
 ;; - After a write that fails, the cache has the new data and the ProFile may not (<DWRITE>).

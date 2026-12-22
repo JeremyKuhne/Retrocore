@@ -157,10 +157,11 @@ define, in an expression or a function breakpoint, is that of the version last i
 any is.
 
 The invokable modules debug at their sources too. The debugger reads BASIC's records of what `INVOKE` loaded, assembles
-each module's source at the address BASIC gave it, and maps it when memory holds the same instructions, whether the file
-is Apple's or one built from the source. A breakpoint in a source such as `Modules/ReadCrt.asm` can be set before the
-module is loaded, and stops from its first call. The next `INVOKE` replaces every module, so the old ones' names and
-lines go, and a module loaded again at another address keeps its breakpoints.
+each module's source at the address BASIC gave it, and maps it when nine in ten of its instructions are in memory,
+whether the file is Apple's or one built from the source. A source with errors is not mapped. A breakpoint in a source
+such as `Modules/ReadCrt.asm` can be set before the module is loaded, and stops from its first call. The next `INVOKE`
+replaces every module, so the old ones' names and lines go, and a module loaded again at another address keeps its
+breakpoints.
 
 Once Business BASIC is in memory, the debugger shows a **BASIC** thread, as it does for AppleSoft:
 

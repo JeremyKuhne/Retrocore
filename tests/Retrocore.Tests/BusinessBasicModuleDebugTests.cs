@@ -48,17 +48,7 @@ public sealed class BusinessBasicModuleDebugTests
         try
         {
             using DapTestClient client = new();
-            client.Request("initialize", []);
-            client.Request("launch", new JsonObject
-            {
-                ["machine"] = "apple3",
-                ["sdkRoms"] = SosBootDiskTests.SdkDirectory,
-                ["stopOnEntry"] = false,
-                ["speed"] = "max",
-                ["disks"] = new JsonArray(image)
-            });
-
-            client.Request("setExceptionBreakpoints", Of("filters", new JsonArray()));
+            Launch(client, image, SosBootDiskTests.SdkDirectory);
             JsonObject set = client.Request("setBreakpoints", new JsonObject
             {
                 ["source"] = new JsonObject { ["path"] = source },
@@ -66,11 +56,7 @@ public sealed class BusinessBasicModuleDebugTests
             });
 
             First(set, "breakpoints").Bool("verified").Should().BeFalse("nothing is invoked yet");
-            client.Request("setFunctionBreakpoints", new JsonObject
-            {
-                ["breakpoints"] = new JsonArray(new JsonObject { ["name"] = InitializeVolumes })
-            });
-
+            StopAtInitializeVolumes(client);
             client.Request("configurationDone", []);
 
             string first = StopIn("ReadCrt.asm", line);
@@ -83,7 +69,7 @@ public sealed class BusinessBasicModuleDebugTests
             string failure = client.Fails("evaluate", Of("expression", "ReadCharacter"));
             failure.Should().Contain("ReadCharacter");
 
-            // Waits for a stop, and gives the address of the module's procedure, where it is.
+            // Waits for a stop, and gives the address it is at.
             string StopIn(string file, int? line)
             {
                 client.Event("stopped", TimeSpan.FromSeconds(60)).String("reason").Should().Contain("breakpoint");
@@ -96,6 +82,44 @@ public sealed class BusinessBasicModuleDebugTests
         finally
         {
             File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    ///  The machine runs on past a module whose source has errors, to a breakpoint in the next one.
+    /// </summary>
+    [TestMethod]
+    public void ASourceWithErrorsDoesNotEndTheRun()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-modules-{Guid.NewGuid():N}");
+        try
+        {
+            string sdk = Apple3SdkModules.Directory(SosBootDiskTests.SdkDirectory);
+            foreach (string file in Directory.GetFiles(sdk, "*", SearchOption.AllDirectories))
+            {
+                string copy = Path.Join(folder, "sdk", Path.GetRelativePath(sdk, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(copy) ?? folder);
+                File.Copy(file, copy);
+            }
+
+            // Only the debugger reads this copy; the module on the disk is built from the good source.
+            File.AppendAllText(Path.Join(folder, "sdk", "BusinessBasic", "Modules", "ReadCrt.asm"), "\n    lda NoSuchName\n");
+            string image = Path.Join(folder, "modules.dsk");
+            File.WriteAllBytes(image, Disk(
+                123,
+                "10 INVOKE\"READCRT.INV\":PERFORM READC(@V%)",
+                "20 INVOKE\"VOLUMES.INV\":PERFORM INITVOLUMES",
+                "30 GOTO 30"));
+
+            using DapTestClient client = new();
+            Launch(client, image, Path.Join(folder, "sdk"));
+            StopAtInitializeVolumes(client);
+            client.Request("configurationDone", []);
+            client.Event("stopped", TimeSpan.FromSeconds(60)).String("reason").Should().Contain("breakpoint");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 
@@ -113,9 +137,31 @@ public sealed class BusinessBasicModuleDebugTests
         BusinessBasicModules.Sources.Values.Order(StringComparer.Ordinal).Should().Equal(files);
         foreach ((string procedure, string source) in BusinessBasicModules.Sources)
         {
-            File.ReadAllText(Path.Join(Modules, $"{source}.asm")).Should().Contain("ProcedureRecord \"" + procedure + "\", 1,");
+            string text = File.ReadAllText(Path.Join(Modules, $"{source}.asm"));
+            text.Should().Contain("ProcedureRecord \"" + procedure + "\", 1,");
         }
     }
+
+    private static void Launch(DapTestClient client, string image, string sdk)
+    {
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "apple3",
+            ["sdkRoms"] = sdk,
+            ["stopOnEntry"] = false,
+            ["speed"] = "max",
+            ["disks"] = new JsonArray(image)
+        });
+
+        client.Request("setExceptionBreakpoints", Of("filters", new JsonArray()));
+    }
+
+    private static void StopAtInitializeVolumes(DapTestClient client) =>
+        client.Request("setFunctionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["name"] = InitializeVolumes })
+        });
 
     // The arguments of a request that takes one.
     private static JsonObject Of(string name, JsonNode value) => new() { [name] = value };

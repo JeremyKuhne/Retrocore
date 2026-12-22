@@ -50,9 +50,8 @@ internal sealed class BusinessBasicModules
     private readonly Apple3Bus _bus;
     private readonly string _directory;
 
-    // The last assembly of each source: while INVOKE reads a file, the scan can find its records before its code.
-    private readonly Dictionary<string, (int Origin, AssemblyResult Result)> _assembled =
-        [with(StringComparer.Ordinal)];
+    // Each source as assembled at each address it was looked for at, null where it can't be read or has errors.
+    private readonly Dictionary<(string Source, int Origin), AssemblyResult?> _assembled = [];
     private Dictionary<(string Source, int Origin, byte Bank), SourceMapModule> _mapped = [];
 
     /// <summary>
@@ -112,7 +111,8 @@ internal sealed class BusinessBasicModules
     }
 
     // The sources BASIC's records name, and where each one's code starts. While INVOKE loads a file, what is there
-    // may not be records yet, so the list ends at anything else.
+    // may not be records yet, or may still have a procedure's number for its address, so the list ends at anything
+    // else, and Matches checks the code.
     private List<(string Source, int Origin)> Loaded(ushort records, byte bank)
     {
         List<(string Source, int Origin)> loaded = [];
@@ -135,23 +135,26 @@ internal sealed class BusinessBasicModules
     // Where the window shows what a pointer in the modules' bank points at, as CallModule finds a procedure.
     private static int Address(int pointer) => (pointer & BankMask) + WindowStart;
 
+    // A source that can't be read or has errors has no module, as in SosDriverModules.
     private AssemblyResult? Assemble(string source, int origin)
     {
-        if (_assembled.TryGetValue(source, out (int Origin, AssemblyResult Result) last) && last.Origin == origin)
+        if (_assembled.TryGetValue((source, origin), out AssemblyResult? result)) { return result; }
+        try
         {
-            return last.Result;
+            result = Apple3SdkModules.Assemble(Path.Join(_directory, source + ".asm"), origin, 0x10000 - origin);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            result = null;
         }
 
-        string path = Path.Join(_directory, source + ".asm");
-        if (!File.Exists(path)) { return null; }
-        AssemblyResult result = Apple3SdkModules.Assemble(path, origin, 0x10000 - origin);
-        _assembled[source] = (origin, result);
+        _assembled[(source, origin)] = result;
         return result;
     }
 
     // Whether memory holds a source's code: another module can have a procedure of the same name. The data changes as
     // the module runs, and BASIC leaves its relocation tables in memory, so only the instructions tell, and nine in ten
-    // are enough, as breakpoints and a program's own changes can be among them.
+    // are enough, as a program can have changed some.
     private bool Matches(AssemblyResult code, byte bank)
     {
         ReadOnlySpan<byte> bytes = code.Sections[0].Bytes.Span;

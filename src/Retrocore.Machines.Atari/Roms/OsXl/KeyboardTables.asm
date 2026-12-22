@@ -94,8 +94,8 @@ INTERNAL_TO_ATASCII:
 ;; > $38: F H D (none) CAPS/LOWR G S A
 ;;
 ;; The codes $80-$85 are the keyboard handler's own, <KEYDEF_NONE> to <KEYDEF_END_OF_FILE>, and so are $89-$8D,
-;; <KEYDEF_CLICK> and <KEYDEF_F1> to F4. HELP and most of the function keys with CTRL never get here either. CTRL+1
-;; never gets here: the keyboard interrupt toggles SSFLAG for it.
+;; <KEYDEF_CLICK> and <KEYDEF_F1> to F4, and in the 1200XL's revision 10 $88, `KEYDEF_GONZO`. HELP and most of the
+;; function keys with CTRL never get here either. CTRL+1 never gets here: the keyboard interrupt toggles SSFLAG for it.
 KEYBOARD_DEFINITIONS:
     .byte $6C, $6A, $3B, $8A, $8B, $6B, $2B, $2A    ; l j ; F1 F2 k + *
     .byte $6F, $80, $70, $75, $9B, $69, $2D, $3D    ; o none p u EOL i - =

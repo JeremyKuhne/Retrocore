@@ -52,7 +52,7 @@ DL_HIRES = $0F                      ;; ANTIC mode 15, 320 dots, the lines of mod
 
 DISPLAY_FIRST_XL = 12               ;; the first of the modes the XL added, 12-15
 DISPLAY_GRAPHICS_15 = 15            ;; the added mode whose screen crosses a 4K boundary, as modes 8-11 do
-DISPLAY_INTERNATIONAL = $CC         ;; the page of the international character set, for CHSALT
+DISPLAY_INTERNATIONAL = $CC         ;; the page of the international character set
 DISPLAY_SUPER_OFFSET = SUPER_CONTROL_CODES - CONTROL_CODES ;; from the control codes to those of SUPERF
 .if OS_1200XL_FIRST
 DISPLAY_SPLIT_TEXT = $0247          ;; nonzero lets S:'s mode 0 have a text window, but nothing in the ROM sets it
@@ -88,9 +88,10 @@ EDITOR_INIT:
 ;; The display handler's (S:) open: sets up the display mode ICAX2 asks for, with a text window and a cleared screen
 ;; as ICAX1 asks.
 ;;
-;; Mode 0 opens as the screen editor does (<EDITOR_OPEN>), full and cleared whatever ICAX1 says. The open sets the
-;; character set, the colours and the tab stops, then allocates the screen memory down from RAMTOP and builds the
-;; display list below it, backwards, ending at the top of a page in modes 7-11, 14 and 15 so that it doesn't cross a 1K
+;; Mode 0 opens as the screen editor does (<EDITOR_OPEN>), full and cleared whatever ICAX1 says, unless in the 1200XL's
+;; revision 10, which has no CHSALT or DERRF either, a program has set `DISPLAY_SPLIT_TEXT`. The open sets the character
+;; set, the colours and the tab stops, then allocates the screen memory down from RAMTOP and builds the display list
+;; below it, backwards, ending at the top of a page in modes 7-11, 14 and 15 so that it doesn't cross a 1K
 ;; boundary. Modes 8-11 and 15 take a second LMS at the 4K boundary their screen crosses, and modes 9-11 set GTIA's mode
 ;; in GPRIOR. A split screen's window is four text lines at RAMTOP-$A0, which TXTMSC holds; the graphics' screen
 ;; starts at SAVMSC. MEMTOP ends just below the display list. Unless ICAX1 says not to, the screen is cleared and

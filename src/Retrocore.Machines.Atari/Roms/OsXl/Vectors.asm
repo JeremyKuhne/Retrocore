@@ -28,8 +28,8 @@ HANDLER_TABLE_SIZE = $10            ;; the size of a resident handler's vector t
 ;; The screen editor's (E:) vector table, which HATABS lists for E:.
 ;;
 ;; Its GET BYTE reads a logical line from the keyboard, echoing it; its PUT BYTE writes through the display; and its
-;; SPECIAL does nothing, so CIO returns FNCNOT for it. Its CLOSE turns fine scrolling off. The start-up code calls the
-;; initialization through EDITRV+HANDLER_INIT, as it does every handler's.
+;; SPECIAL does nothing, so CIO returns FNCNOT for it. Its CLOSE turns fine scrolling off, but not in the 1200XL's
+;; revision 10. The start-up code calls the initialization through EDITRV+HANDLER_INIT, as it does every handler's.
 ;; See: <HATABS>, <EDITOR_INIT>
 EDITRV:
     HANDLER_VECTORS EDITOR_OPEN, EDITOR_CLOSE, EDITOR_GET, EDITOR_PUT, DISPLAY_RETURN, DISPLAY_IGNORE

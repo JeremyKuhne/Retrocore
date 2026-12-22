@@ -42,7 +42,7 @@
 ;; - Checksum.asm ($FF73-$FFEA): the ROM's checksums.
 ;; - RomEnd.asm ($FFEE-$FFFF): the second half's identity and the 6502's vectors.
 ;; - HandlerAtOpen.asm ($CA29-$CA56): the loading of a peripheral's handler at an open; revision 11's is in Vectors.asm.
-;; - Logo.asm: the 1200XL's logo, in the place of ParallelDevices.asm.
+;; - Logo.asm: the 1200XL's logo, in the place of ParallelDevices.asm, or in revision 10 after KeyboardInterrupt.asm.
 ;; - SelfTestBanks.asm: revision 3's test of the RAM and the 130XE's extra memory, in SelfTest.asm.
 ;; - SelfTestTextPlaces.asm: the places of the self-test's texts, in SelfTest.asm, or revision 3's Vectors.asm.
 ;;
@@ -57,17 +57,17 @@
 ;; Revision 11 changed revision 10 in these ways:
 ;;
 ;; - Many of the routines are in another order.
-;; - The logo has the trademark's sign, and draws in graphics mode 6 with only the keyboard's interrupt on, where
-;;   revision 10 draws in mode 7.
+;; - The logo has the trademark's sign, and draws in graphics mode 6 with only the keyboard's interrupt on, on a screen
+;;   below $4000, where revision 10 draws in mode 7 below RAMTOP. IRQs wait while its rainbow runs.
 ;; - CTRL+F4 swaps CHBAS with CHSALT, so that a program can choose the other character set, and doesn't repeat.
 ;;   Revision 10 has no CHSALT.
 ;; - The close of the screen ends fine scrolling, which revision 10 leaves on.
 ;; - The reset waits before it looks for a power-up, and a warm start after the screen editor has failed to open gives it
 ;;   back the memory below APPMHI (DERRF).
 ;; - Attract mode dims the text in a critical section too.
-;; - The screen editor's error keeps its status in DERRF rather than on the stack, and two hooks are gone: a definition
+;; - A screen open that fails keeps its status in DERRF rather than on the stack, and two hooks are gone: a definition
 ;;   for a key that stops the machine (`KEYDEF_GONZO`), and a text window for GRAPHICS 0 (`DISPLAY_SPLIT_TEXT`).
-;; - $EF6B has a JMP to the cassette's open for writing, for programs that call it at rev. B's address.
+;; - $EF6B has a JMP to the cassette's open for reading, past its beep, for programs that call it at rev. B's address.
 ;;
 ;; Revision 1 changed the 1200XL's in these ways:
 ;;

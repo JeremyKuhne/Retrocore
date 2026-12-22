@@ -1,12 +1,11 @@
 # The VIC-20's ROMs: conversion log
 
-The VIC-20's three ROMs as SDK sources (plan phase V4 of [the Commodore plan](../backlog/Commodore.md)): BASIC
-(901486-01), the kernal (901486-06 for NTSC, -07 for PAL) and the character generator (901460-03). They are written
-from the dumps in the maintained style; Commodore's listings give the old names only, kept in `Also:` (the plan's
-answered question 1, the PET's rule). This log covers steps 1 to 3 of [the method](../ConvertingSources.md) for each
-source, and the rename table, [Vic20KernalRenames.md](Vic20KernalRenames.md), drafted for the owner's review in
-parts and complete, all seven parts settled (K11); then the conversions, the kernal's (step 4 below) and BASIC's
-(step 5 below).
+The VIC-20's three ROMs as SDK sources ([the VIC-20's guide](../Vic20.md)): BASIC (901486-01), the kernal (901486-06 for
+NTSC, -07 for PAL) and the character generator (901460-03). They are written from the dumps in the maintained style;
+Commodore's listings give the old names only, kept in `Also:`. This log covers steps 1 to 3 of [the
+method](../ConvertingSources.md) for each source, and the rename table, [Vic20KernalRenames.md](Vic20KernalRenames.md),
+drafted for the owner's review in parts and complete, all seven parts settled (K11); then the conversions, the kernal's
+(step 4 below) and BASIC's (step 5 below).
 
 ## Builds
 
@@ -24,7 +23,7 @@ editor's do for the PET's editor chip.
 
 - K1 (2026-11-25). The kernal is written in the maintained style from the start: every name renamed, every name
   Commodore's listing and the references give kept in its definition's `Also:`.
-- K2 (2026-11-25). The kernal is one standalone source, `Vic20/Kernal.asm`, as the plan says (one kernal per
+- K2 (2026-11-25). The kernal is one standalone source, `Vic20/Kernal.asm`, as the Commodore plan said (one kernal per
   machine, with switches for its revisions and standards). Its names are chosen so the 64's kernal can share them;
   whether the two share modules is decided at phase C3, when the 64's differences are known.
 - K3 (2026-11-25). The kernal's rename table is reviewed whole before any conversion, in parts by area: the

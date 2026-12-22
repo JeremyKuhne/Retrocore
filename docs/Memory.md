@@ -37,8 +37,8 @@ close; restarting it keeps them open, and they read the restarted machine.
 Retrocore Memory shows the whole 64K of memory as the CPU maps it, or of one bank, in hex and as text, opened at the
 address asked for. On a CPU with wider addresses, as the Lisa's 68000 has, it shows the 64K window the address is in,
 such as `$FE0000-$FEFFFF`, with six-digit addresses; **Go to** an address in another window opens that window in its
-place, and a followed expression that points outside the window says so and stays. A bank's gaps show as `··`. The
-design for what comes next is in [MemoryViewer.md](backlog/MemoryViewer.md).
+place, and a followed expression that points outside the window says so and stays. A bank's gaps show as `··`. What
+comes next is in [MemoryViewer.md](backlog/MemoryViewer.md).
 
 The adapter can report the physical memory map and inspect a cursor address in a mapped W65C816 bank.
 The inspector fetches instruction bytes within that program bank, using live E/M/X only at the stopped

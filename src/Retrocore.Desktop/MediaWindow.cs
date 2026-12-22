@@ -474,8 +474,8 @@ internal sealed class MediaWindow : Window
 
     private void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
 
-    // Opens a place in the pane active as it is asked for, though another may be by the time it is read. Of several
-    // asked for in turn, the last shows, and the others are tabs behind it.
+    // Opens a place in the pane given, or the one active as it is asked for, though another may be by the time it is
+    // read. Of several asked for in turn, the last shows, and the others are tabs behind it.
     private async Task OpenAsync(Func<MediaLocation> open, string? path, MediaPane? into = null)
     {
         MediaPane pane = into ?? _active;
@@ -486,8 +486,13 @@ internal sealed class MediaWindow : Window
             if (path is not null && location is ImageLocation) { OpenedImage(Path.GetFullPath(path)); }
             bool last = pane.IsLast(asked);
 
-            // Its pane may have been hidden since.
-            if (!pane.IsVisible) { pane = _active; }
+            // Its pane may have been hidden since. It is then a tab in the other, behind what that one shows.
+            if (!pane.IsVisible)
+            {
+                pane = _active;
+                last = false;
+            }
+
             pane.OpenTab(location, last);
             if (!last || pane != _active) { return; }
             ShowPanes();

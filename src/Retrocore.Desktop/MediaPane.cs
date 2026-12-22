@@ -607,7 +607,8 @@ internal sealed class MediaPane : Border
             int[] select = [.. Enumerable.Range(0, rows.Count).Where(index => kept.Contains(rows[index]))];
             if (select.Length == 0)
             {
-                select = [.. Enumerable.Range(0, rows.Count).Where(index => tab.Select.Contains(rows[index].Name))];
+                HashSet<string> names = [.. tab.Select];
+                select = [.. Enumerable.Range(0, rows.Count).Where(index => names.Contains(rows[index].Name))];
             }
 
             if (select.Length == 0) { select = [0]; }

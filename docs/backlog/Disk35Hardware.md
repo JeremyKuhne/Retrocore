@@ -1,8 +1,10 @@
 # Backlog: the 3.5 controller at the hardware level
 
-Status: **not started; planned 2026-11-12, not to be built yet.** The compatible card is built (see
-[Apple2.md](../Apple2.md#debugging), "The 3.5 disk controller"). This plan is for a second mode that runs Apple's own
-EPROM on an emulated card, for full fidelity: real timing, the diagnostics, the start-up handshake and the IIgs paths.
+Status: **in progress since 2026-12-22.** Phase 1 is built: `Apple2SuperDriveCard` passes Apple's self-test and answers
+a STATUS of unit 0 through Apple's code. `Apple2Bus.InstallSuperDrive` puts it in a slot; no launch option does yet.
+The compatible card is built (see [Apple2.md](../Apple2.md#debugging), "The 3.5 disk controller"). This plan is for a
+second mode that runs Apple's own EPROM on an emulated card, for full fidelity: real timing, the diagnostics, the
+start-up handshake and the IIgs paths.
 
 ## Why
 
@@ -35,7 +37,8 @@ Running Apple's code closes every one of those gaps at once. The cost is a SWIM 
 
 ## The hardware
 
-**The card's 65C02** runs at the 15.6672 MHz crystal / 7.66, about 2.046 MHz, unsynchronized with the host. Its map:
+**The card's 65C02** runs at about 2.046 MHz, two sevenths of the slot's 7 MHz clock, which is the rate of the slot's
+Q3 line: two cycles in each of the host's. Its map:
 
 | Card address | What |
 | --- | --- |
@@ -55,8 +58,9 @@ The vectors are NMI and RESET $D11D, and IRQ $F931. $FFF8-$FFF9 is the checksum 
 | $C800-$CBFF | One 1 KB bank of $0000-$3FFF: bank b is b × $400, latched by any access to $C080+$n0+b |
 | $CC00-$CFFF | $7C00-$7FFF |
 
-The card takes the $C800 space ($CFFF releases it, as for any card). MAME resets only the SWIM on the bus's reset; the
-65C02 keeps running.
+The card takes the $C800 space ($CFFF releases it, as for any card). The bus's reset restarts the 65C02 and the SWIM
+and leaves the RAM: Apple's firmware finishes an eject that a reset cut short and keeps its units when its RAM is still
+good. (MAME resets only the SWIM.)
 
 **What the host code needs.**
 - **Bank 0 is the mailbox:** the card's page zero, seen at $C800.
@@ -119,8 +123,7 @@ The card caches a track (18 slots at $1000-$33FF) and reads ahead after a miss.
 - **One per machine, or several:** decide when building.
 - **The bus needs a per-card $C800 space:** today only the IIe's internal ROM claims $C800-$CFFF. A card that owns
   $C800 needs Apple's rule: selected by an access to its $Cn page, released by $CFFF.
-- **The card's CPU steps from `Apple2Bus.Tick`,** about 2.046 card cycles per host cycle, kept as a fractional
-  accumulator so the two clocks drift as they do on the real card.
+- **The card's CPU steps from `Apple2Bus.Tick`,** two card cycles per host cycle.
 - **The SWIM** (IWM and ISM) is a device of its own, and so are the Sony mechanisms. Their tracks are made from a
   `Disk35Disk`'s blocks, encoded GCR or MFM with the address and data fields the firmware expects. Writes decode back
   into blocks, so the same images serve both cards.

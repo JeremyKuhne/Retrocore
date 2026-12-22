@@ -66,6 +66,9 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     // The ProFile interface card in each slot, by slot number.
     private readonly Apple2ProFileCard?[] _proFiles = new Apple2ProFileCard?[8];
 
+    // The 3.5 controller that runs Apple's own firmware, in any free slot.
+    private Apple2SuperDriveCard? _superDrive;
+
     /// <summary>
     ///  Constructs a IIe's bus with externally supplied firmware and an optional Retrocore Block Controller disk.
     /// </summary>
@@ -151,8 +154,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
     /// </summary>
     /// <param name="slot">The slot, 1 to 7.</param>
     /// <returns>Whether a card can go in.</returns>
-    public bool IsSlotFree(int slot) =>
-        _softCard?.Slot != slot && slot != MouseSlot && slot != Disk35Slot && _proFiles[slot & 7] is null && slot switch
+    public bool IsSlotFree(int slot) => !HasPageOfItsOwn(slot) && _softCard?.Slot != slot && slot switch
     {
         1 or 2 or 5 or 6 => Card(slot) is null,
         3 => !_iie && Card(3) is null,
@@ -446,6 +448,55 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         CardChanges++;
     }
 
+    /// <summary>
+    ///  Gets the 3.5 controller that runs Apple's own firmware on its own processor, or null when none is installed.
+    /// </summary>
+    public Apple2SuperDriveCard? SuperDrive => _superDrive;
+
+    /// <summary>
+    ///  Puts a 3.5 controller that runs Apple's own firmware in a free slot, with its power just on. The host's calls,
+    ///  and its boot, wait for the card's self-test, about a quarter of a second.
+    /// </summary>
+    /// <param name="slot">The slot: 1 to 7, though 3 only on the II Plus.</param>
+    /// <param name="rom">The card's 32K EPROM, 341-0438-A.</param>
+    /// <returns>The card.</returns>
+    /// <exception cref="ArgumentException">The EPROM is not 32K.</exception>
+    /// <exception cref="InvalidOperationException">The slot is not free, or there already is such a card.</exception>
+    public Apple2SuperDriveCard InstallSuperDrive(int slot, ReadOnlySpan<byte> rom)
+    {
+        if (_superDrive is not null || slot is < 1 or > 7 || !IsSlotFree(slot))
+        {
+            throw new InvalidOperationException($"Slot {slot} is not free for a 3.5 controller.");
+        }
+
+        _superDrive = new(slot, rom);
+        CardChanges++;
+        return _superDrive;
+    }
+
+    /// <summary>
+    ///  Takes out the 3.5 controller that runs Apple's own firmware.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">There is no such card.</exception>
+    public void RemoveSuperDrive()
+    {
+        if (_superDrive is null) { throw new InvalidOperationException("No such 3.5 controller is installed."); }
+        _superDrive = null;
+        CardChanges++;
+    }
+
+    // That card, when it answers at an address in $C100-$CFFF.
+    private Apple2SuperDriveCard? SuperDriveAt(ushort address)
+    {
+        if (_superDrive is not { } card || InternalRom(address)) { return null; }
+        bool answers = address >= 0xC800 ? card.HasExpansionSpace : address >> 8 == (0xC0 | card.Slot);
+        return answers ? card : null;
+    }
+
+    // Whether a slot has the mouse card, a ProFile card or a 3.5 controller, each of which can be in any slot.
+    private bool HasPageOfItsOwn(int slot) =>
+        slot == MouseSlot || slot == Disk35Slot || slot == _superDrive?.Slot || _proFiles[slot & 7] is not null;
+
     // Whether an address at $C090-$C0FF is the 3.5 controller's ports.
     private bool IsDisk35Port(ushort address) => Disk35Slot != 0 && ((address >> 4) & 7) == Disk35Slot;
 
@@ -648,6 +699,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         DiskII.Tick();
         foreach (DiskIIController card in _otherCards) { card.Tick(); }
         if (MockingboardInstalled) { Mockingboard.Tick(); }
+        _superDrive?.Tick();
 
         // The mouse card's interrupts come as vertical blanking starts, after the 192 visible lines.
         if (MouseSlot != 0 && CycleCount % FrameCycles == VerticalBlankCycle) { Mouse.VerticalBlank(); }
@@ -666,6 +718,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         _softCard?.Reset();
         Mouse.Reset();
         Disk35.Reset();
+        _superDrive?.Reset();
         foreach (Apple2ProFileCard? card in _proFiles) { card?.Reset(); }
 
         if (_blockControllerCard) { CreateBlockControllerRom(); }
@@ -781,7 +834,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         if (InternalRom(address)) { return Apple2MemoryArea.SystemRom; }
         if (address >= 0xC800) { return Apple2MemoryArea.None; }
         int slot = (address >> 8) & 7;
-        bool driven = slot == MouseSlot || slot == Disk35Slot || _proFiles[slot] is not null || slot switch
+        bool driven = HasPageOfItsOwn(slot) || slot switch
         {
             4 => MockingboardInstalled || Card(4) is not null,
             7 => _blockControllerCard || Card(7) is not null,
@@ -849,6 +902,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
             if (page && slot == Disk35Slot)
             {
                 value = Disk35Rom.Bytes[address & 255];
+                return true;
+            }
+
+            if (page && slot == _superDrive?.Slot)
+            {
+                value = _superDrive.Peek(address);
                 return true;
             }
 
@@ -958,6 +1017,10 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         {
             Disk35.WritePort(address & 15, value);
         }
+        else if (address is >= 0xC090 and < 0xC100 && ((address >> 4) & 7) == _superDrive?.Slot)
+        {
+            _superDrive.SelectBank(address & 15);
+        }
         else if (address is >= 0xC090 and < 0xC100 && Card((address >> 4) & 7) is { } card)
         {
             card.Write((byte)(address & 15), value);
@@ -977,6 +1040,13 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         else if (address is >= 0xC400 and < 0xC500 && MockingboardInstalled && !InternalRom(address))
         {
             Mockingboard.Write((byte)address, value);
+        }
+        else if (address is >= 0xC100 and < 0xD000 && SuperDriveAt(address) is { } superDrive)
+        {
+            // Its $Cn page cannot be written, and the access takes $C800 all the same.
+            if (address >= 0xC800) { superDrive.Write(address, value); }
+            superDrive.Decode(address);
+            if (address == 0xCFFF) { _internalC8 = false; }
         }
         else if (address == 0xCFFF && _iie)
         {
@@ -1001,6 +1071,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
             if (address >= 0xC090 && IsDisk35Port(address))
             {
                 return Disk35.ReadPort(address & 15, FloatingBus(), sideEffects);
+            }
+
+            if (address >= 0xC090 && ((address >> 4) & 7) == _superDrive?.Slot)
+            {
+                if (sideEffects) { _superDrive.SelectBank(address & 15); }
+                return FloatingBus();
             }
 
             if (address >= 0xC090 && Card((address >> 4) & 7) is { } card)
@@ -1079,6 +1155,11 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>
         else if (address < 0xC800 && Disk35Slot != 0 && ((address >> 8) & 7) == Disk35Slot)
         {
             result = Disk35Rom.Bytes[address & 255];
+        }
+        else if (SuperDriveAt(address) is { } superDrive)
+        {
+            result = superDrive.Peek(address);
+            if (sideEffects) { superDrive.Decode(address); }
         }
         else if (address < 0xC800 && _proFiles[(address >> 8) & 7] is not null)
         {

@@ -424,9 +424,9 @@ BELL_TOGGLES = $C0
 ;;
 ;; BASIC's output, Pascal's write and escape mode perform their codes here. Other code calls many handlers directly,
 ;; as the 80-column functions call <Control::ScrollUp> and <Control::ClearToEndOfLine>. On the Enhanced IIe,
-;; <Control::PerformUnlessDisabled> skips the codes without <Control::RUNS_WHEN_DISABLED> while escape mode or
-;; escape Control-D turns them off, and Control-E, Control-F, Control-X and Control-[ show and hide Pascal's cursor
-;; and turn MouseText off and on.
+;; <Firmware:Control::PerformUnlessDisabled@Enhanced> skips the codes without
+;; <Firmware:Control::RUNS_WHEN_DISABLED@Enhanced> while escape mode or escape Control-D turns them off, and Control-E,
+;; Control-F, Control-X and Control-[ show and hide Pascal's cursor and turn MouseText off and on.
 .scope Control
 
 ;; Performs a control character at the firmware's cursor, through its handler in <HandlersLow at CTLADL> and

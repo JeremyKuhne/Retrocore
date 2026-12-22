@@ -25,9 +25,9 @@ AppleSoft program too. A launch configuration with `"machine": "apple2gs"` does 
 }
 ```
 
-The SDK has the source of the ROMs' AppleSoft and Monitor but not of the rest, so a launch needs MAME's sets, unzipped,
-in the folder `romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each
-chip may be in that folder or in its set's folder there:
+The SDK has the source of the ROMs' AppleSoft, Monitor and 80-column firmware but not of the rest, so a launch needs
+MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's
+`apple2gs-roms/extract` folder; each chip may be in that folder or in its set's folder there:
 
 | Chip | `rom01` (`apple2gsr1`) | `rom03` (`apple2gs`) | `rom00` (`apple2gsr0`) |
 | --- | --- | --- | --- |
@@ -127,7 +127,17 @@ in bank `$00` prints. The firmware calls some of the same routines in bank `$FF`
 It has the IIe Monitor's entry points, at the same addresses, but most of the work is in the rest of bank `$FF`: a
 routine loads a function's number into Y and goes to `CallFirmware`, which switches to native mode and the fast speed.
 [`FirmwareFunctions.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMonitor/FirmwareFunctions.asm) lists the
-functions. Stepping into one goes on in the disassembly.
+functions. Stepping into one goes on in the disassembly, but for the routines it calls in the 80-column firmware.
+
+## The 80-column firmware
+
+The source of the built-in slot 3's firmware, `$C300`-`$C3FF` and `$C800`-`$CFFF` of bank `$FF`, is
+[`Apple2gsFirmware.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsFirmware.asm), with the same
+`ROM_VERSION`. The debugger shows it in both banks too, in bank `$00` while the slot switches show it.
+
+It is the enhanced IIe's firmware made shorter with the 65C816's instructions. It adds a cursor that a program picks by
+printing Control-^ and a character, and it takes keys from the Toolbox's Event Manager while that runs. ROM 00 and
+ROM 01 have the same bytes; ROM 03's differ only in the addresses of the firmware's memory in bank `$E1`.
 
 ## Projects
 
@@ -153,6 +163,6 @@ dispatcher and the Monitor's routines, which a program calls in emulation mode.
 
 ## What is not there yet
 
-- A source of the ROMs but for AppleSoft and the Monitor.
+- A source of the ROMs but for AppleSoft, the Monitor and the 80-column firmware.
 - A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - The 3.5 controller with Apple's firmware, whose drives have the disk port's names, from **Add Card**.

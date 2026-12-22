@@ -1,7 +1,7 @@
 ;; THE PLACES OF THE SELF-TEST'S TEXTS
 ;;
 ;; How long each of the self-test's texts is, and where it goes. They end the self-test's ROM, but for revision 3, whose
-;; self-test has no room for them: they follow the vectors there, still in the internal codes' character map.
+;; self-test has no room for them: they follow the vectors there.
 
 ;; The lengths of the texts in <SELF_TEST_TEXT>, by number.
 SELF_TEST_TEXT_LENGTHS:

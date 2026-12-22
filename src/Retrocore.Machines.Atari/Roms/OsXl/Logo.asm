@@ -9,7 +9,7 @@
 LOGO_IOCB = $10                     ;; the logo's IOCB, number 1
 LOGO_MODE = 6                       ;; the display mode: 160 by 96 dots of one colour, 20 bytes a row
 LOGO_ROW_BYTES = 20                 ;; the bytes in a row of the screen
-LOGO_RAM_TOP = $40                  ;; RAMTOP for the logo, which puts its screen at $3880
+LOGO_RAM_TOP = $40                  ;; RAMTOP for the logo, which puts its screen at $37E0
 LOGO_COLUMN = 45                    ;; the column on the screen of the logo's column 0
 LOGO_STROKE = 5                     ;; the dots in a run of <LOGO_RUNS>
 LOGO_SHORT = $80                    ;; a run's bit for one of 3 dots, not 5
@@ -17,7 +17,7 @@ LOGO_I = $44                        ;; the column of the I, the last letter, whi
 LOGO_TOP = 36                       ;; the logo's first row on the screen
 LOGO_BOTTOM = 62                    ;; the row after its last
 LOGO_MARK_ROWS = 5                  ;; the bytes in each half of the trademark's sign
-LOGO_MARK = $3A6F                   ;; where the sign goes on the screen: 24 rows down, 15 bytes across
+LOGO_MARK = $3A6F                   ;; where the sign goes on the screen: 32 rows down, 15 bytes across
 
 ; The rainbow.
 

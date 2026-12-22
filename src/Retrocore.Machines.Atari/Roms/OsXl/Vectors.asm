@@ -1,9 +1,9 @@
 ;; THE VECTORS ($E400-$E4C0)
 ;;
 ;; The fixed addresses programs call the OS through: the vector tables of the five resident CIO handlers (E:, S:, K:, P:
-;; and C:) at $E400-$E44F and the documented jump vectors at $E450-$E49D, or $E48E in the 1200XL's, which has no
-;; parallel bus. Those up to $E47F are the 400's and 800's; the XL added the rest. The defaults of page two's vectors,
-;; which were here, are in Reset.asm.
+;; and C:) at $E400-$E44F and the documented jump vectors at $E450-$E48E, with the parallel bus's generic handler's
+;; table after them, except on the 1200XL. Those up to $E47F are the 400's and 800's; the XL added the rest. The
+;; defaults of page two's vectors, which were here, are in Reset.asm.
 
 ; The layout of a handler's vector table: six routines' addresses, each less 1 because CIO calls them by pushing the
 ; address and returning to it, then a JMP to the handler's initialization and a pad byte.

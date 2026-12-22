@@ -404,7 +404,8 @@ DISPLAY_PUT_CHARACTER:
 
 ;; Shows the character in ATACHR at the cursor and moves the cursor on, or starts a new line for EOL.
 ;;
-;; <EDITOR_PUT_CHARACTER> joins here for a character it doesn't obey, or on the 1200XL at <DISPLAY_PUT_CHARACTER>.
+;; <EDITOR_PUT_CHARACTER> joins here for a character it doesn't obey; on the 1200XL it calls <DISPLAY_PUT_CHARACTER>,
+;; just above.
 ;; In: ATACHR = the character
 ;; Out: Y = the status, A = ATACHR, DSTAT = SUCCES
 ;; Uses: X, CHAR, COLCRS, ROWCRS, LOGCOL, OLDROW, OLDCOL

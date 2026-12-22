@@ -5,8 +5,9 @@
 ;; after a wait of a quarter of a second, where the others use 256 patterns and no wait. It doesn't use the 1200XL's
 ;; lights, whose bits choose the extra memory's bank here.
 ;;
-;; The test of a bad block stops at its bad page, and later passes skip the block, neither moving SELF_TEST_POINTER past
-;; it, so the marks after it stand for memory lower than their places say.
+;; The test of a bad block stops at its bad page and leaves SELF_TEST_POINTER there, so each block after it tests that
+;; page again and gets a bad mark too. The pointer then never reaches RAMSIZ, so the pass doesn't end, and only HELP or
+;; RESET leaves the test.
 
 PORTB_MAIN_RAM = %00010000          ;; PORTB's bit that is 0 with one of the 130XE's extra banks at $4000 for the 6502
 SELF_TEST_BANK_WINDOW = $4000       ;; where the bank shows

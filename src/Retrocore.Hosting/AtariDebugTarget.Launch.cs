@@ -35,7 +35,7 @@ internal sealed partial class AtariDebugTarget
     ///  <para>
     ///   An XL's or XE's OS is its own set's (<c>a600xl</c>, or <c>a800xl</c>, <c>a65xe</c> or <c>a130xe</c>, whose OS
     ///   is the same, <c>a800xe</c>'s for an XE with <c>os</c> <c>3</c>, or the 1200XL's two chips in <c>a1200xl</c>),
-    ///   else the SDK's build of <c>OsXl.asm</c>. Atari BASIC is built in, except on the 1200XL, so
+    ///   else the SDK's build of <c>OsXl.asm</c>. All but the 1200XL have Atari BASIC built in, where
     ///   <c>basicCartridge</c> says its revision, by default the one it was sold with, and <c>none</c>, the
     ///   default with an <c>executable</c>, holds OPTION as the power comes on, which is how its OS leaves BASIC off. A
     ///   <c>cartridge</c> covers it, and OPTION is left alone for the cartridge to read.
@@ -419,7 +419,7 @@ internal sealed partial class AtariDebugTarget
                 ];
             }
 
-            throw new FileNotFoundException("The XL's OS is missing.", Path.Join(directory, string.Join(" and ", chips)));
+            throw new FileNotFoundException("The XL's OS is missing.", Path.Join(directory, chips.First(chip => !File.Exists(Path.Join(directory, chip)))));
         },
         $"MAME's {XlSets(model, os)[0]} set");
 

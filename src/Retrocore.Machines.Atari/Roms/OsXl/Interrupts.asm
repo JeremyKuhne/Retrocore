@@ -149,8 +149,9 @@ IRQ_ENTRY:
 ;; the PIA's CA1 (the serial bus's proceed line, to VPRCED) and CB1 (its interrupt line, to VINTER), each cleared by
 ;; reading its port. Last, a BRK goes to VBREAK. Each other vector is entered with the interrupted A on the stack, so
 ;; its handler ends PLA, RTI; with nothing found, the handler returns at once. One interrupt is handled each time, so
-;; several pending ones each raise the IRQ again. Calls: VSERIN, VPIRQ, VSEROR, VSEROC, VTIMR1, VTIMR2, VTIMR4, VKEYBD,
-;; BRKKY, VPRCED, VINTER, VBREAK
+;; several pending ones each raise the IRQ again.
+;; Calls: VSERIN, VPIRQ (except on the 1200XL), VSEROR, VSEROC, VTIMR1, VTIMR2, VTIMR4, VKEYBD, BRKKY, VPRCED, VINTER,
+;; VBREAK
 ;; See: <IRQ_ENTRY>, <IRQ_SOURCE_BITS>, <IRQ_SOURCE_VECTORS>
 IRQ_HANDLER:
     pha

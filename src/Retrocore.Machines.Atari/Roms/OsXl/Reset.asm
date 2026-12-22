@@ -524,8 +524,8 @@ CLEAR_HARDWARE_NEXT:
     sta SEROUT
     rts
 
-;; Sets the OS's variables, starts the handlers, CIO, SIO, the interrupts and the parallel bus's devices, which the
-;; 1200XL has not, and notes START held for a cassette boot.
+;; Sets the OS's variables, starts the handlers, CIO, SIO, the interrupts and, except on the 1200XL, the parallel bus's
+;; devices, and notes START held for a cassette boot.
 ;;
 ;; BRKKEY becomes $FF (BREAK not pressed), BRKKY points at the BREAK key's handler, RAMSIZ and MEMTOP at the top of RAM,
 ;; and MEMLO at $0700. Each handler starts through the JMP at the end of its table of vectors: the screen editor, the

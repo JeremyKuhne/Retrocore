@@ -665,7 +665,7 @@ export const hasBuiltInAtariBasic = (configuration: Record<string, unknown>): bo
 
 /**
  * The basicCartridge an Atari's launch has without giving one, as the debug host decides (AtariDebugTarget.Launch.cs):
- * none with a cartridge, or an executable on an XL or XE with BASIC built in; otherwise the BASIC the machine was sold with.
+ * none with a cartridge, or an executable on an XL or XE with BASIC built in; otherwise the BASIC the machine was sold with, or the last.
  */
 export function atariBasicDefault(configuration: Record<string, unknown>): string {
     const builtIn = hasBuiltInAtariBasic(configuration);

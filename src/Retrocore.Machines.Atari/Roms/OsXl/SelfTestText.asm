@@ -48,8 +48,8 @@ SELF_TEST_TEXT_OFFSETS:
     .byte SELF_TEST_CONTROL_TEXT - SELF_TEST_TEXT ; 8: CTRL
     .byte SELF_TEST_VOICE_TEXT - SELF_TEST_TEXT ; 9: VOICE #
 
-;; The self-test's texts. The names of the space bar, SHIFT, BACK S and CTRL are drawn in inverse video, and again in
-;; normal video from the short texts after the keyboard's while the key is held.
+;; The self-test's texts. The names of the space bar, SHIFT, CTRL and, except in revision 3, BACK S are drawn in inverse
+;; video, and again in normal video from the short texts after the keyboard's while the key is held.
 ;; See: <SELF_TEST_TEXT_OFFSETS>
 SELF_TEST_TEXT:
 SELF_TEST_MEMORY_TEXT:

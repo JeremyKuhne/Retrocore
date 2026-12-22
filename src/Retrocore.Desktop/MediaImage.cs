@@ -19,9 +19,9 @@ internal sealed class MediaImage
     private static readonly HashSet<string> s_extensions =
     [
         with(StringComparer.OrdinalIgnoreCase),
-        ".2mg", ".a2r", ".adf", ".atr", ".cas", ".d13", ".d64", ".d71", ".d81", ".dc42", ".dmk", ".do", ".dsd", ".dsk",
-        ".g64", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".nib", ".pdd1", ".pdd2", ".po", ".ssd", ".t64", ".tap",
-        ".td0", ".uef", ".woz"
+        ".2mg", ".a2r", ".adf", ".atr", ".cas", ".d13", ".d64", ".d67", ".d71", ".d81", ".dc42", ".dmk", ".do", ".dsd", ".dsk",
+        ".g64", ".g71", ".hdv", ".image", ".imd", ".img", ".jv1", ".jv3", ".jvc", ".nib", ".pdd1", ".pdd2", ".po", ".ssd", ".t64", ".tap",
+        ".td0", ".uef", ".woz", ".xfd"
     ];
 
     private readonly Func<MediaImage> _again;

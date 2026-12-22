@@ -814,7 +814,7 @@ internal sealed class MediaWindow : Window
     {
         [] => "Keeps all the data.",
         [string only] => $"Loses: {only}",
-        _ => $"Loses: {losses[0]} (And {losses.Count - 1} more.)"
+        _ => $"Loses: {losses[0]} (and {losses.Count - 1} more)"
     };
 
     /// <summary>
@@ -865,12 +865,20 @@ internal sealed class MediaWindow : Window
             }
         }
 
-        ImageEdits.Replace(path, await Task.Run(write));
+        byte[] image = await Task.Run(write);
+        ImageEdits.Replace(path, image);
         await Changed(path);
         if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder)
         {
             await _left.FolderChanged(folder);
             await _right.FolderChanged(folder);
+        }
+
+        // A disk with no file system that reads has nothing to show.
+        if (await Task.Run(() => MediaRecognizer.Read(image, Path.GetExtension(path))[0].Volumes.Count) == 0)
+        {
+            Notify($"Wrote {Path.GetFileName(path)}.", "info");
+            return;
         }
 
         await OpenAsync(() => MediaLocation.Of(path), path, into);

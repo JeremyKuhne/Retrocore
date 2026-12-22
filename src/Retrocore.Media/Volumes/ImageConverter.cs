@@ -117,14 +117,16 @@ public static class ImageConverter
             "2MG" => TwoImg(image),
             "DiskCopy 4.2" => DiskCopy(DiskCopyImage.Load(image)),
             "ProDOS blocks" => Blocks(Wrap(image, locked: false), locked: false),
-            "JV1" or "JV3" or "JVC" or "DMK" => Floppy(FloppyChanges.Read(image, reading.Format), []),
+            "JV1" or "JV3" or "JVC" => Floppy(FloppyChanges.Read(image, reading.Format), []),
+            "DMK" => Floppy(DmkFormat.Read(image), [], RestNote(image, DmkFormat.ImageLength(image))),
             "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
             "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.HasComment(image) ? CommentNote : null),
             "A2R" => Flux(image),
-            "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, []).Where(target => target.Format != "IMG")],
+            "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, [], RestNote(image, KayproLength(image))).Where(target => target.Format != "IMG")],
             "SSD" or "DSD" => Floppy(AcornDiskImage.Read(image, reading.Format == "DSD"), []),
             "D64" or "G64" or "G71" => Commodore(image),
             "ATR" or "XFD" => Atari(image),
+            "DC42" or "IMAGE" => DiskCopy(DiskCopyImage.Load(image)),
             "Altair 8-inch" or "PDD1" or "PDD2" => [],
             _ => Unread(image, Normalize(extension), reading.Format)
         };
@@ -147,9 +149,13 @@ public static class ImageConverter
         return D67Format.IsD67(image) || D71Format.IsD71(image)
             ? Commodore(image)
             : throw new InvalidDataException(
-                format is "Unknown" or "DSK" or "IMG"
-                    ? "Retrocore cannot tell what kind of disk this is, so it is not converted."
-                    : $"Retrocore does not convert {format} images.");
+                format switch
+                {
+                    "Unknown" or "DSK" or "IMG" => "Retrocore cannot tell what kind of disk this is, so it is not converted.",
+                    "DO" or "PO" or "HDV" or "D13" or "D64" or "D67" or "D71" or "DMK" or "JV1" or "JV3" or "JVC" =>
+                        $"This does not read as a {format} image: its size is not one's, or it is damaged. It is not converted.",
+                    _ => $"Retrocore does not convert {format} images."
+                });
     }
 
     private static WozDisk Sectors(byte[] image, string format) => DiskIIImage.Load(image, format, writable: true).Disk;
@@ -275,7 +281,7 @@ public static class ImageConverter
     // A disk of sectors. JVC comes before JV1, so it is what the extension dsk makes.
     private static List<ConversionTarget> Floppy(FloppyDisk disk, IReadOnlyList<string> lost, string? extra = null)
     {
-        lost = [.. lost, .. disk.SectorsWithoutData()];
+        lost = [.. lost, .. disk.SectorsWithoutData(unread: false)];
         MediumSnapshot snapshot = disk.Snapshot();
         List<ConversionTarget> targets =
         [
@@ -313,7 +319,15 @@ public static class ImageConverter
             return Lose(codec.Encode(snapshot), name, codec.KeepsLock);
         }
 
-        EncodedImage Acorn(string name) => Lose(new AcornDiskCodec(name).Encode(snapshot), name, keepsLock: false);
+        EncodedImage Acorn(string name)
+        {
+            EncodedImage encoded = new AcornDiskCodec(name).Encode(snapshot);
+
+            // The catalogue's count of sectors, which says how many tracks the disk should have.
+            int tracks = ((((encoded.Bytes[256 + 6] & 3) << 8) | encoded.Bytes[256 + 7]) + 9) / 10;
+            string[] unmade = disk.Cylinders >= tracks ? [] : [$"The tracks from {disk.Cylinders} have no sectors, and are written as zeros."];
+            return Lose(new(encoded.Bytes, [.. encoded.Losses, .. unmade]), name, keepsLock: false);
+        }
 
         EncodedImage Lose(EncodedImage encoded, string name, bool keepsLock) => With(
             encoded with { Losses = [.. lost, .. encoded.Losses] },
@@ -339,12 +353,18 @@ public static class ImageConverter
     private static IReadOnlyList<ConversionTarget> Atari(byte[] image)
     {
         MediumSnapshot snapshot = AtariDisk.Load(image).Snapshot();
+
+        // An ATR's 16-byte header counts its data in 16s.
+        string? rest = AtariDisk.IsAtr(image)
+            ? RestNote(image, 16 + (((image[6] << 16) | BinaryPrimitives.ReadUInt16LittleEndian(image.AsSpan(2))) * 16))
+            : null;
+
         return [new("ATR", "atr", () => Encode("ATR")), new("XFD", "xfd", () => Encode("XFD"))];
 
         EncodedImage Encode(string name)
         {
             AtariDiskCodec codec = AtariDiskCodec.For(name) ?? throw new ArgumentException($"{name} holds no Atari disk.", nameof(name));
-            return With(codec.Encode(snapshot), LockNote(name, snapshot.WriteProtected && !codec.KeepsLock));
+            return With(codec.Encode(snapshot), rest, LockNote(name, snapshot.WriteProtected && !codec.KeepsLock));
         }
     }
 
@@ -372,6 +392,13 @@ public static class ImageConverter
     // A new 2MG of blocks in ProDOS's order.
     private static byte[] Wrap(ReadOnlySpan<byte> blocks, bool locked) =>
         TwoImgContainer.Create((uint)(blocks.Length / BlockSize)).Wrap(blocks, locked);
+
+    // What follows a disk in its image, as some tools leave.
+    private static string? RestNote(byte[] image, int length) =>
+        image.Length > length ? $"The {image.Length - length} bytes after the disk's own are not kept." : null;
+
+    private static int KayproLength(byte[] image) =>
+        image.Length >= KayproFormat.DoubleSidedLength ? KayproFormat.DoubleSidedLength : KayproFormat.SingleSidedLength;
 
     private static string? LockNote(string format, bool locked) => locked ? $"{format} does not keep the disk's lock." : null;
 

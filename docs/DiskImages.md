@@ -171,14 +171,16 @@ convert <image> <new image>` writes one, and leaves the image as it is. The new 
 
 - What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
   in a PO, and the recording itself in anything made from an A2R.
-- The lock is kept in WOZ, 2MG, DMK, JV3 and ATR. A sector that the image has only the ID of is lost in every format.
+- The lock is kept in WOZ, 2MG, DMK, JV3 and ATR. A sector that the image has
+  only the ID of is lost in every format.
 - A disk whose files Retrocore does not read, such as a game's, is converted by its size and extension: a DO or PO of
   140K to 160K, a DSK of less than 160K, a PO or HDV of any size, and any image whose format its contents say. A `.dsk`
   of another kind is refused, and one of 160K, which an Adam's has too.
 - An image with several volumes that read in different formats is converted as the first, or as the one `--volume`
   gives.
 - A disk's lock, a comment in an IMD, Teledisk or 2MG image, DiskCopy's name for a disk, and a WOZ's own title and the
-  like are beside the data. A note says which of them a format does not keep.
+  like are beside the data, as are bytes after the disk's own in a DMK, ATR or Kaypro image. A note
+  says which of them a format does not keep.
 - Tapes, and the Altair's and Portable Disk Drive's disks, have no other format here.
 
 ## The media window
@@ -201,7 +203,8 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 - **New Image** asks for the kind of disk, and for its size, name and system where it has them, writes [the
   image](#a-new-image) and opens it.
 - **Convert…** in an image's menu lists [the other formats](#another-format) with what each would lose, asks again
-  before it writes one that loses something, and opens it. Changes that are not saved are in the new image too.
+  before it writes one that loses something, and opens it if its files read. Changes
+  that are not saved are in the new image too.
 - **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved** in the places lists such
   images. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
   about what is not saved. When something else changed the file meanwhile, saving asks before it replaces that.

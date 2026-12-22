@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Atari;
@@ -144,9 +145,23 @@ public sealed class ImageConverterTests
         MediaRecognizer.Read(imd, ".imd")[0].Notes.Should().Contain(Said);
         Convert(imd, ".imd", "dmk").Image.Losses.Should().Equal(Said);
 
-        // Another copy of the sector that has its data.
+        // Another copy of the sector has its data, so the disk reads, but it does not convert whole.
         byte[] twice = [.. "IMD 1.18"u8, 0x1A, 0, 0, 0, 2, 0, 2, 2, 2, 0xE5, 0];
-        Convert(twice, ".imd", "dmk").Image.IsLossless.Should().BeTrue();
+        MediaRecognizer.Read(twice, ".imd")[0].Notes.Should().BeEmpty();
+        Convert(twice, ".imd", "dmk").Image.Losses.Should().Equal(Said);
+    }
+
+    /// <summary>
+    ///  Bytes after the disk in its image are noted when they are not kept.
+    /// </summary>
+    [TestMethod]
+    public void BytesAfterTheDiskAreNoted()
+    {
+        const string Said = "The 256 bytes after the disk's own are not kept.";
+        byte[] kaypro = [.. NewImage.Create(Kind("cpm-kaypro2"), ".img", name: null), .. new byte[256]];
+        Convert(kaypro, ".img", "dmk").Image.Notes.Should().Equal(Said);
+        Convert([.. AtariDisk.Create().ToAtr(), .. new byte[256]], ".atr", "xfd").Image.Notes.Should().Equal(Said);
+        Convert([.. NewImage.Create(Kind("ldos"), ".dmk", name: null), .. new byte[256]], ".dmk", "imd").Image.Notes.Should().Equal(Said);
     }
 
     /// <summary>
@@ -159,7 +174,7 @@ public sealed class ImageConverterTests
         FloppyDisk disk = new();
         foreach ((int cylinder, int side, IReadOnlyList<FloppySector> sectors) in whole.Tracks())
         {
-            foreach (FloppySector sector in sectors.Where(sector => cylinder != 7 && (cylinder != 5 || sector.Sector != 3)))
+            foreach (FloppySector sector in sectors.Where(sector => cylinder is not (7 or 39) && (cylinder != 5 || sector.Sector != 3)))
             {
                 disk.Add(cylinder, side, sector);
             }
@@ -169,7 +184,10 @@ public sealed class ImageConverterTests
         reading.Volumes.Should().ContainSingle().Which.FileSystem.Should().Be("Acorn DFS");
         reading.Notes.Should().Equal(
             "Track 5, side 0 is missing sectors, which read as zeros.",
-            "Track 7, side 0 is missing sectors, which read as zeros.");
+            "Track 7, side 0 is missing sectors, which read as zeros.",
+            "Track 39, side 0 is missing sectors, which read as zeros.");
+
+        Convert(DmkFormat.Encode(disk).Bytes, ".dmk", "ssd").Image.Losses.Should().Contain("The tracks from 39 have no sectors, and are written as zeros.");
     }
 
     /// <summary>
@@ -216,6 +234,16 @@ public sealed class ImageConverterTests
         byte[] woz = Convert(longer, ".d13", "woz").Image.Bytes;
         MediaRecognizer.Read(woz, ".woz")[0].Volumes.Should().ContainSingle();
         Convert(woz, ".woz", "d13").Image.Bytes.Should().Equal(longer);
+
+        // A WOZ 2's list of tracks starts at 256: the block each starts at, how many there are, and the count of bits.
+        // This is within the data of each track's first sector.
+        for (int entry = 256; woz[entry] != 0 && entry < 1536; entry += 8)
+        {
+            woz[(BinaryPrimitives.ReadUInt16LittleEndian(woz.AsSpan(entry)) * 512) + 200] ^= 0x10;
+        }
+
+        woz.AsSpan(8, 4).Clear();
+        Convert(woz, ".woz", "d13").Image.Losses.Should().HaveCount(36);
     }
 
     /// <summary>
@@ -253,6 +281,8 @@ public sealed class ImageConverterTests
         Refusal(NewImage.Create(Kind("dos33"), ".dsk", name: null), ".dsk", "d64").Should().Contain("is written as WOZ, DSK, DO, PO, 2MG");
         Refusal(new byte[1000], ".dsk", "woz").Should().Contain("cannot tell what kind of disk");
         Refusal(Numbered(163_840), ".dsk", "woz").Should().Contain("cannot tell what kind of disk");
+        Refusal(new byte[1000], ".po", "woz").Should().Contain("does not read as a PO image");
+        Refusal(new byte[1000], ".dc42", "po").Should().Be("This is not a DiskCopy 4.2 image.");
         Refusal([.. "RIFF"u8, .. new byte[100]], ".wav", "woz").Should().Contain("does not convert WAV images");
         Refusal(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr", "xfd").Should().Contain("XFD cannot hold this disk");
         ImageConverter.All(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr", MediaRecognizer.Read(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr")[0])

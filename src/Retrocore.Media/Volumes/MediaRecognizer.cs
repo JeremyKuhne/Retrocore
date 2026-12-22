@@ -216,27 +216,29 @@ public static class MediaRecognizer
     // A disk whose format is known, so its notes stand though no volume reads.
     private static List<MediaReading> Floppy(byte[] image, FloppyDisk disk, string format, params IReadOnlyList<string> lost)
     {
-        List<string> notes = [.. lost, .. disk.SectorsWithoutData(), .. BadChecksums(disk)];
+        List<string> notes = [.. lost, .. disk.SectorsWithoutData(unread: true), .. BadChecksums(disk)];
         return Or(format, [.. FloppyVolumes(image, disk, format).Select(volume => new MediaReading(format, [volume], [.. notes, .. AcornGaps(volume, disk)]))], notes);
     }
 
     private static void AddFloppy(List<MediaReading> readings, byte[] image, FloppyDisk disk, string format)
     {
-        List<string> notes = [.. disk.SectorsWithoutData(), .. BadChecksums(disk)];
+        List<string> notes = [.. disk.SectorsWithoutData(unread: true), .. BadChecksums(disk)];
         foreach (IMediaVolume volume in FloppyVolumes(image, disk, format))
         {
             readings.Add(new(format, [volume], [.. notes, .. AcornGaps(volume, disk)]));
         }
     }
 
-    // The tracks of an Acorn disk without all their sectors, which its files read as zeros. The other systems' volumes
+    // The tracks an Acorn volume has, by its catalogue, without all ten of DFS's sectors, which files read as zeros. The other systems' volumes
     // say so of each file.
     private static IEnumerable<string> AcornGaps(IMediaVolume volume, FloppyDisk disk) => volume.FileSystem != "Acorn DFS"
         ? []
-        : from cylinder in Enumerable.Range(0, disk.Cylinders)
+        : from cylinder in Enumerable.Range(0, ((volume.Space?.Total ?? 0) + 9) / 10)
           from side in Enumerable.Range(0, disk.Sides)
-          where disk.Track(cylinder, side).Select(sector => sector.Sector).Where(number => number < 10).Distinct().Count() < 10
+          where disk.Track(cylinder, side).Where(IsAcorn).DistinctBy(sector => sector.Sector).Count() < 10
           select $"Track {cylinder}, side {side} is missing sectors, which read as zeros.";
+
+    private static bool IsAcorn(FloppySector sector) => sector.Sector < 10 && !sector.DoubleDensity && sector.Data.Length == 256;
 
     private static List<IMediaVolume> FloppyVolumes(byte[] image, FloppyDisk disk, string format)
     {

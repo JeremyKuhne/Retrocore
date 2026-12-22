@@ -44,11 +44,15 @@ namespace Retrocore.Machines.Macintosh;
 ///   as the clearing of the keyboard's memory does for Caps Lock [2].
 ///  </para>
 ///  <para>
+///   The Macintosh SE's keyboard is on the Apple Desktop Bus (<see cref="AdbTransceiver"/>), and none of this
+///   protocol is used: it has the Plus's keys at codes of its own, with Control and Escape [5].
+///  </para>
+///  <para>
 ///   References: [1] <em>Inside Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985), "The
 ///   Keyboard and Keypad"; [2] <em>Macintosh Keyboard Specification</em> (Apple, revision B, November 1983);
 ///   [3] <em>Guide to the Macintosh Family Hardware</em>, second edition (Apple, 1990), chapter 7;
 ///   [4] <em>Inside Macintosh</em>, volume IV (Apple, 1986), "The User Interface Guidelines" and
-///   "The Macintosh Plus Hardware".
+///   "The Macintosh Plus Hardware"; [5] the Guide's chapter 8, figure 8-9.
 ///  </para>
 /// </remarks>
 public sealed class MacKeyboard
@@ -62,6 +66,11 @@ public sealed class MacKeyboard
     ///  Marks a <see cref="MacKey"/> of the Plus's keypad that is an arrow key's with Shift on the separate one.
     /// </summary>
     internal const int ShiftedKey = 0x200;
+
+    /// <summary>
+    ///  Marks a <see cref="MacKey"/> that only the Apple Desktop Bus keyboard has.
+    /// </summary>
+    internal const int AdbKey = 0x400;
 
     /// <summary>
     ///  The 68000 clocks a typed key is held down for, and then left up for: 50 ms.
@@ -118,6 +127,7 @@ public sealed class MacKeyboard
     ];
 
     private readonly Via6522 _via;
+    private readonly AdbKeyboard? _adb;
     private readonly Queue<byte> _transitions = new();
     private readonly Queue<byte> _keypadTransitions = new();
     private readonly List<MacKey> _down = [];
@@ -148,7 +158,18 @@ public sealed class MacKeyboard
     }
 
     /// <summary>
-    ///  Gets whether it is the Plus's keyboard, with the keypad and the arrow keys built in.
+    ///  Creates the Macintosh SE's keyboard, with nothing pressed: its keys go to the one on the Apple Desktop Bus.
+    /// </summary>
+    /// <param name="via">The VIA.</param>
+    /// <param name="adb">The keyboard on the bus.</param>
+    internal MacKeyboard(Via6522 via, AdbKeyboard adb)
+        : this(via, hasBuiltInKeypad: true)
+    {
+        _adb = adb;
+    }
+
+    /// <summary>
+    ///  Gets whether the keypad and the arrow keys are built in, as on the Plus's and the Macintosh SE's keyboards.
     /// </summary>
     public bool HasBuiltInKeypad { get; }
 
@@ -229,9 +250,9 @@ public sealed class MacKeyboard
     /// </summary>
     /// <param name="code">
     ///  An ASCII character the U.S. keyboard has, carriage return for Return, 3 for Enter (the keypad's
-    ///  on the Plus), 8 or 127 for Backspace, 9 for Tab, 28 to 31 for the arrow keys left, right, up and down where
-    ///  there is a keypad, or
-    ///  <see cref="CommandA"/> to <see cref="CommandZ"/> for Command with a letter.
+    ///  where it is built in), 8 or 127 for Backspace, 9 for Tab, 27 for Escape on the Macintosh SE's, 28 to 31 for the
+    ///  arrow keys left, right, up and down where there is a keypad, or <see cref="CommandA"/> to
+    ///  <see cref="CommandZ"/> for Command with a letter.
     /// </param>
     /// <returns>Whether the keyboard has a key for it; one it has none for is left out.</returns>
     public bool Type(int code)
@@ -268,6 +289,9 @@ public sealed class MacKeyboard
                 return true;
             case '\t':
                 key = MacKey.Tab;
+                return true;
+            case 0x1B:
+                key = MacKey.Escape;
                 return true;
             case 0x1C:
                 key = MacKey.KeypadLeft;
@@ -457,6 +481,12 @@ public sealed class MacKeyboard
 
     private void Report(MacKey key, bool isUp)
     {
+        if (_adb is not null)
+        {
+            _adb.SetKey(AdbCode(key), !isUp);
+            return;
+        }
+
         byte transition = (byte)((int)key | (isUp ? KeyUp : 0));
         if (HasBuiltInKeypad)
         {
@@ -540,8 +570,28 @@ public sealed class MacKeyboard
         _wakes = false;
     }
 
-    private bool HasKey(MacKey key) =>
-        HasBuiltInKeypad ? key != MacKey.Enter : !IsKeypad(key) || (HasKeypad && ((int)key & ShiftedKey) == 0);
+    private bool HasKey(MacKey key)
+    {
+        if (((int)key & AdbKey) != 0) { return _adb is not null; }
+        return HasBuiltInKeypad
+            ? key != MacKey.Enter
+            : !IsKeypad(key) || (HasKeypad && ((int)key & ShiftedKey) == 0);
+    }
+
+    // The Apple Standard Keyboard's code [5]: the older keyboard's without its low 1, and with $40 for the keypad,
+    // whose arrows and shifted keys have codes of their own.
+    private static byte AdbCode(MacKey key) => key switch
+    {
+        MacKey.KeypadLeft => AdbKeyboard.LeftArrow,
+        MacKey.KeypadRight => AdbKeyboard.RightArrow,
+        MacKey.KeypadDown => AdbKeyboard.DownArrow,
+        MacKey.KeypadUp => AdbKeyboard.UpArrow,
+        MacKey.KeypadMultiply => 0x43,
+        MacKey.KeypadPlus => 0x45,
+        MacKey.KeypadDivide => 0x4B,
+        MacKey.KeypadEquals => 0x51,
+        _ => (byte)((((int)key & 0x7F) >> 1) | (IsKeypad(key) ? 0x40 : 0))
+    };
 
     // The Plus's one Enter is the keypad's.
     private MacKey OwnKey(MacKey key) => HasBuiltInKeypad && key == MacKey.Enter ? MacKey.KeypadEnter : key;

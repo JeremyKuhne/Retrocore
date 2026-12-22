@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  A Macintosh model: what differs between the machines that share the classic logic board.
+///  A Macintosh model: what differs between the machines with the classic logic board, and the Macintosh SE.
 /// </summary>
 /// <param name="Id">The machine's id.</param>
 /// <param name="Name">Its name.</param>
@@ -49,6 +49,20 @@ public sealed record MacModel(string Id, string Name, int RamSize, int RomSize)
     };
 
     /// <summary>
+    ///  Gets the Macintosh SE of 1987: the Plus's parts on a board with a gate array in place of the PALs, the Apple
+    ///  Desktop Bus, a 256K ROM and room for a second internal drive.
+    /// </summary>
+    public static MacModel MacSE { get; } = new("macse", "Macintosh SE", Megabyte, 0x4_0000)
+    {
+        RamSizes = MacPlus.RamSizes,
+        HasScsi = true,
+        HasDoubleSidedDrives = true,
+        HasExtendedClock = true,
+        HasBuiltInKeypad = true,
+        IsSE = true
+    };
+
+    /// <summary>
     ///  Gets the sizes of memory it can have, in bytes.
     /// </summary>
     public IReadOnlyList<int> RamSizes { get; private init; } = [RamSize];
@@ -72,4 +86,9 @@ public sealed record MacModel(string Id, string Name, int RamSize, int RomSize)
     ///  Gets whether its keyboard has the numeric keypad and the arrow keys built in.
     /// </summary>
     public bool HasBuiltInKeypad { get; private init; }
+
+    /// <summary>
+    ///  Gets whether it has the Macintosh SE's board, with its gate array and the Apple Desktop Bus.
+    /// </summary>
+    public bool IsSE { get; private init; }
 }

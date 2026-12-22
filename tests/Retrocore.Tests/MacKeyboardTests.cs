@@ -29,7 +29,7 @@ public class MacKeyboardTests
 
     private const double Millisecond = MacintoshMachine.ClocksPerSecond / 1000.0;
 
-    private ClassicMacBus _bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
+    private MacBus _bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
     private ulong _clock;
 
     private MacKeyboard Keyboard => _bus.Keyboard;

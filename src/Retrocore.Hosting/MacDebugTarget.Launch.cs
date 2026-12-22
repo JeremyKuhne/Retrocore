@@ -214,16 +214,16 @@ internal sealed partial class MacDebugTarget
     }
 
     // Connects the launch's hard disks, a null one's place empty.
-    private static void InsertHardDisks(ClassicMacBus bus, string?[] paths)
+    private static void InsertHardDisks(MacBus bus, string?[] paths)
     {
         if (bus.ScsiBus is null)
         {
             throw new ArgumentException("Only the Macintosh Plus has a SCSI port for hardDisks.");
         }
 
-        if (paths.Length > ClassicMacBus.MostHardDisks)
+        if (paths.Length > MacBus.MostHardDisks)
         {
-            throw new ArgumentException($"The SCSI port takes {ClassicMacBus.MostHardDisks} hard disks.");
+            throw new ArgumentException($"The SCSI port takes {MacBus.MostHardDisks} hard disks.");
         }
 
         bus.SetHardDiskCount(paths.Length);

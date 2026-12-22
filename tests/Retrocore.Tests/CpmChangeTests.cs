@@ -97,7 +97,7 @@ public sealed class CpmChangeTests
         volume.Invoking(there => there.Write("0:c.", [1])).Should().Throw<IOException>().WithMessage("*already has 'C'*");
         Open(volume.Write("0:C", [7], overwrite: true), ".img").Read("00:c.")[0].Should().Be(7);
 
-        // MBASIC keeps the case a name is typed in, so a disk can have two that differ in no more.
+        // MBASIC keeps the case a name is typed in, so a disk can have two that differ only in case.
         byte[] cases = Open(volume.Write("B.B", [1]), ".img").Write("Z.B", [2]);
         cases[cases.AsSpan().IndexOf("B       B  "u8)] = (byte)'z';
         Open(cases, ".img").Invoking(there => there.Rename("z.B", "Z.B")).Should().Throw<IOException>().WithMessage("*already has 'Z.B'*");

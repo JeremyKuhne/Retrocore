@@ -90,17 +90,19 @@ is not given to a new file.
 - On a CP/M disk the user number goes before a name, as in `3:NAME.TYP`, and `mv` with another one gives the file to
   that user. A name's end is its only type, and there is no address. A file fills whole 128-byte records, the last with
   `$1A` after its end. A locked file is a read-only one. A user's file over 15, such as the SoftCard III's system, is
-  not changed. A SoftCard disk with no more than eight directory entries reads in either sector order, so check that its
-  extension, `.dsk` or `.po`, is its own.
+  not changed. A SoftCard disk with no more than eight directory entries reads in either sector order, so its extension
+  must be right: `.po` for ProDOS's order, `.dsk` or `.do` for DOS's.
 - On an LDOS, TRSDOS 6 or LS-DOS disk a name is `NAME/EXT`, or `NAME.EXT` for it. A locked file is one that needs a
   password to be deleted. `unlock` takes its passwords away; `lock` is left to the systems' own `ATTRIB`. The system's
   own `SYS` files are not changed. A file that is written has no date, as the systems' dates end before today's.
 - On an RS-DOS disk `--type` is `BASIC`, `data`, `machine` or `text`, with ` ASCII` after it for a file of text. Without
-  it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and but for `.BIN`
-  is ASCII when all of it is text. There are no locks, and no address but in a machine-language file's own contents.
-- A disk whose catalog is damaged is not changed. On ProDOS and SOS a damaged file or subdirectory stops every change,
-  since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory alone says
-  what is free, a sector that a file uses is never given to another, though the disk says that it is free.
+  it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and is ASCII when
+  all of it is text, except for `.BIN`. There are no locks, and no address but in a machine-language file's own
+  contents.
+- A disk whose catalog is damaged, or on a TRS-80 or RS-DOS disk has a sector with a bad checksum, is not changed. On
+  ProDOS and SOS a damaged file or subdirectory stops every change, since what is free is then not known, but renaming
+  and locking the others. Except on CP/M, whose directory alone says what is free, a sector that a file uses is never
+  given to another, though the disk says that it is free.
 
 ## The media window
 

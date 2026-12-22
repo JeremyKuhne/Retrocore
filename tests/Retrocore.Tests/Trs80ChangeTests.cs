@@ -268,15 +268,14 @@ public sealed class Trs80ChangeTests
         LdosDisk.Add(disk, "GAME", "CMD", new byte[3000]);
         LdosLayout layout = LdosLayout.Of(disk);
         byte[] entry = layout.Entry(8);
-        (byte Cylinder, byte Place) at = (entry[22], entry[23]);
+        (entry[22], entry[23]).Should().Be((0, 0x21), "GAME has cylinder 0's last two granules");
         (entry[24], entry[25]) = (0xFE, 9);
         layout.WriteEntry(8, entry);
         byte[] gat = layout.Read(7, 0);
         gat[0] = 0xF9;
         layout.Write(7, 0, gat);
         byte[] changed = Open(DmkFormat.Write(disk), ".dmk").Write("NEW", [1]);
-        entry = LdosLayout.Of(DmkFormat.Read(changed)).Entry(9);
-        (entry[22], entry[23]).Should().NotBe(at);
+        LdosLayout.Of(DmkFormat.Read(changed)).Entry(9)[22].Should().Be(1, "the next cylinder's granules are free");
 
         FloppySector table = disk.Track(7, 0)[0];
         disk.Write(table, table.Data, table.DataAddressMark, crcError: true);

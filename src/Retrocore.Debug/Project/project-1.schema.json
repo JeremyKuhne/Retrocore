@@ -142,10 +142,10 @@
         },
         "options": {
           "type": "object",
-          "description": "The machine's launch options, such as ramKilobytes, as a launch configuration gives them. They cannot give what the project and its targets decide: type, request, name, project, target, machine, model, rom, source, program, basic, debugFile, dialect, linkerConfiguration, machineState, dos, loadAddress, entryAddress, executable or basicSource; stopOnEntry, checkContracts and memoryGuard stay the launch's.",
+          "description": "The machine's launch options, such as ramKilobytes, as a launch configuration gives them. They cannot give what the project and its targets decide: type, request, name, project, target, machine, model, rom, source, program, basic, debugFile, dialect, linkerConfiguration, machineState, dos, loadAddress, entryAddress, executable, basicSource or cpu; stopOnEntry, checkContracts and memoryGuard stay the launch's.",
           "propertyNames": {
             "not": {
-              "enum": ["type", "request", "name", "project", "target", "machine", "model", "rom", "source", "program", "basic", "debugFile", "dialect", "linkerConfiguration", "machineState", "dos", "loadAddress", "entryAddress", "executable", "basicSource", "stopOnEntry", "checkContracts", "memoryGuard"]
+              "enum": ["type", "request", "name", "project", "target", "machine", "model", "rom", "source", "program", "basic", "debugFile", "dialect", "linkerConfiguration", "machineState", "dos", "loadAddress", "entryAddress", "executable", "basicSource", "stopOnEntry", "checkContracts", "memoryGuard", "cpu"]
             }
           }
         },
@@ -287,7 +287,7 @@
       }
     },
     "cpu": {
-      "enum": ["6502", "65c02", "r65c02", "w65c02", "8080", "8085", "z80", "6809", "6800", "68000", "tms9900"],
+      "enum": ["6502", "65c02", "r65c02", "w65c02", "8080", "8085", "z80", "6809", "6309", "6800", "68000", "tms9900"],
       "enumDescriptions": [
         "The NMOS 6502.",
         "The instructions every 65C02 has (the 65SC02's).",
@@ -297,6 +297,7 @@
         "The Intel 8085.",
         "The Zilog Z80, which also runs 8080 code.",
         "The Motorola 6809.",
+        "The Hitachi 6309, which also runs 6809 code. A Color Computer target whose code is for it has it in the 6809's place.",
         "The Motorola 6800, whose code the 6809 does not run.",
         "The Motorola 68000, as the Lisa runs it.",
         "The Texas Instruments TMS 9900, as the TI-99/4A runs it."

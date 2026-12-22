@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.M6809;
+
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Tracks a 6809's calls on the S stack: <c>JSR</c>, <c>BSR</c>, <c>LBSR</c>, the three <c>SWI</c>s and interrupts.
+///  Tracks a 6809's or 6309's calls on the S stack: <c>JSR</c>, <c>BSR</c>, <c>LBSR</c>, the three <c>SWI</c>s and interrupts.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,23 +24,44 @@ namespace Retrocore.Hosting;
 ///   or indirect load S, which ends no call: a frame whose return address's last byte to be pulled is then off the
 ///   stack is suspended.
 ///  </para>
+///  <para>
+///   An HD6309 in native mode stacks E and F with the whole set, fourteen bytes, and its MD register can have FIRQ
+///   stack the set too. Its trap for an undefined instruction or a division by zero is followed as an <c>SWI</c> is.
+///  </para>
 /// </remarks>
 internal sealed class M6809CallStack : FrameTracker
 {
-    // The frame's S and PC entries, in the instruction set's register order A B D X Y U S DP CC PC.
+    // The frame's S entry, in the register order of each instruction set: A B D X Y U S DP CC PC, and the 6309's
+    // A B D E F W Q X Y U S V DP CC MD PC.
     private const int RegisterS = 6;
+    private const int HD6309RegisterS = 10;
 
-    // The bytes an IRQ, NMI, SWI or CWAI stacks: CC, A, B, DP, X, Y, U and PC.
+    // The 6309's MD entry, whose bit 0 is native mode.
+    private const int RegisterMD = 14;
+
+    // The bytes an IRQ, NMI, SWI or CWAI stacks: CC, A, B, DP, X, Y, U and PC, and in native mode E and F after B.
     private const int WholeFrame = 12;
+    private const int NativeFrame = 14;
+
+    // The 6309's vector for its trap.
+    private const ushort TrapVector = 0xFFF0;
 
     private readonly IDebugMemory _memory;
+    private readonly bool _hd6309;
 
     /// <summary>
     ///  Creates the stack over a machine's memory.
     /// </summary>
     /// <param name="memory">The memory.</param>
-    internal M6809CallStack(IDebugMemory memory)
-        : base(pageStack: false, pointsAtLastByte: true) => _memory = memory;
+    /// <param name="hd6309">
+    ///  Whether the CPU is an HD6309, and the frames given to <see cref="Complete"/> in its register order.
+    /// </param>
+    internal M6809CallStack(IDebugMemory memory, bool hd6309 = false)
+        : base(pageStack: false, pointsAtLastByte: true)
+    {
+        _memory = memory;
+        _hd6309 = hd6309;
+    }
 
     /// <summary>
     ///  Records what an instruction, or an interrupt's entry, did to the stack.
@@ -60,6 +83,7 @@ internal sealed class M6809CallStack : FrameTracker
     {
         ushort pc = (ushort)before.ProgramCounter;
         int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
+        int whole = _hd6309 && (before[RegisterMD] & (uint)HD6309Mode.Native) != 0 ? NativeFrame : WholeFrame;
         byte ran = interrupt ? (byte)0 : opcode ?? _memory.Peek(pc);
         byte next = interrupt ? (byte)0 : opcode is null ? _memory.Peek((ushort)(pc + 1)) : page;
         Calls.Moved(before.StackPointer, after.StackPointer, stack: 0, !interrupt && LoadsS(ran, next, pc));
@@ -67,13 +91,13 @@ internal sealed class M6809CallStack : FrameTracker
         if (interrupt)
         {
             // A response stacks the instruction it comes before, whatever that instruction is, even an LDS: the whole
-            // set with PC above CC, A, B, DP, X, Y and U, or FIRQ's CC and PC. One that wakes CWAI stacks nothing, as
+            // set with PC above the rest, or FIRQ's CC and PC. One that wakes CWAI stacks nothing, as
             // CWAI stacked the whole set, E set, before it waited; the caller's S is above that frame.
             int slot = lowered switch
             {
-                WholeFrame => after.StackPointer + 10,
                 3 => after.StackPointer + 1,
-                0 when (_memory.Peek((ushort)after.StackPointer) & 0x80) != 0 => after.StackPointer + 10,
+                0 when (_memory.Peek((ushort)after.StackPointer) & 0x80) != 0 => after.StackPointer + whole - 2,
+                _ when lowered == whole => after.StackPointer + whole - 2,
                 _ => -1
             };
 
@@ -82,8 +106,8 @@ internal sealed class M6809CallStack : FrameTracker
                 DebugFrame caller = before;
                 if (lowered == 0)
                 {
-                    caller.StackPointer = (before.StackPointer + WholeFrame) & 0xFFFF;
-                    caller[RegisterS] = (ushort)caller.StackPointer;
+                    caller.StackPointer = (before.StackPointer + whole) & 0xFFFF;
+                    caller[_hd6309 ? HD6309RegisterS : RegisterS] = (ushort)caller.StackPointer;
                 }
 
                 Calls.Push(caller, pc, stack: 0, slot & 0xFFFF, interrupt: true);
@@ -103,11 +127,16 @@ internal sealed class M6809CallStack : FrameTracker
                 }
 
                 break;
-            case WholeFrame when IsSoftwareInterrupt(ran, next):
-                // SWI stacks the whole set, with PC the address after it.
-                int slot = (after.StackPointer + 10) & 0xFFFF;
+            case WholeFrame or NativeFrame when lowered == whole:
+                // SWI stacks the whole set, with PC the address after it; so does the 6309's trap, whose PC is past
+                // what the CPU read of the instruction. CWAI stacks the set too, and calls nothing.
+                int slot = (after.StackPointer + whole - 2) & 0xFFFF;
                 ushort entire = Word(slot);
-                if (entire == (ushort)(pc + length))
+                bool called = IsSoftwareInterrupt(ran, next)
+                    ? entire == (ushort)(pc + length)
+                    : _hd6309 && ran != 0x3C && (ushort)after.ProgramCounter == Word(TrapVector);
+
+                if (called)
                 {
                     Calls.Push(before, entire, stack: 0, slot, interrupt: false);
                 }
@@ -122,11 +151,16 @@ internal sealed class M6809CallStack : FrameTracker
     /// <param name="memory">The memory.</param>
     /// <param name="address">The instruction's address.</param>
     /// <param name="directPage">DP, for <c>JSR</c> direct.</param>
+    /// <param name="hd6309">Whether the CPU is an HD6309, whose <c>JSR</c> can index by W.</param>
     /// <returns>
     ///  The target and length, the target 0 for <c>JSR</c> indexed, whose target depends on the registers, and the
     ///  vector's address for an <c>SWI</c>; or null when the instruction is not a call.
     /// </returns>
-    internal static (ushort Target, int Length)? CallAt(IDebugMemory memory, ushort address, byte directPage)
+    internal static (ushort Target, int Length)? CallAt(
+        IDebugMemory memory,
+        ushort address,
+        byte directPage,
+        bool hd6309 = false)
     {
         byte opcode = memory.Peek(address);
         byte first = memory.Peek((ushort)(address + 1));
@@ -135,7 +169,7 @@ internal sealed class M6809CallStack : FrameTracker
         {
             0xBD => ((ushort)((first << 8) | second), 3),
             0x9D => ((ushort)((directPage << 8) | first), 2),
-            0xAD => (0, 1 + IndexedSize(first)),
+            0xAD => (0, 1 + IndexedSize(first, hd6309)),
             0x8D => ((ushort)(address + 2 + (sbyte)first), 2),
             0x17 => ((ushort)(address + 3 + (short)((first << 8) | second)), 3),
             0x3F => (0xFFFA, 1),
@@ -146,9 +180,12 @@ internal sealed class M6809CallStack : FrameTracker
     }
 
     // The bytes an indexed postbyte and its offset take.
-    private static int IndexedSize(byte postbyte)
+    private static int IndexedSize(byte postbyte, bool hd6309)
     {
         if ((postbyte & 0x80) == 0) { return 1; }
+
+        // The 6309's W modes: ,W and [,W], n,W and [n,W], ,W++ and [,W++], ,--W and [,--W].
+        if (hd6309 && (postbyte & 0x1F) is 0x0F or 0x10) { return (postbyte & 0x60) == 0x20 ? 3 : 1; }
         return (postbyte & 0x0F) switch
         {
             8 or 12 => 2,
@@ -163,7 +200,7 @@ internal sealed class M6809CallStack : FrameTracker
     {
         (0xBD or 0x17, _) => 3,
         (0x9D or 0x8D, _) => 2,
-        (0xAD, _) => 1 + IndexedSize(_memory.Peek((ushort)(pc + 1))),
+        (0xAD, _) => 1 + IndexedSize(_memory.Peek((ushort)(pc + 1)), _hd6309),
         (0x3F, _) => 1,
         (0x10 or 0x11, 0x3F) => 2,
         _ => 0
@@ -186,9 +223,12 @@ internal sealed class M6809CallStack : FrameTracker
     };
 
     // Whether an indexed postbyte is S plus an offset, or a register: S as its base, not indirect, and not a mode the
-    // core resolves without the register (PC-relative, 12 and 13; the undocumented $FFFF, 14; or an address, 15).
-    private static bool OffsetsS(byte postbyte) =>
-        (postbyte & 0x60) == 0x60 && ((postbyte & 0x80) == 0 || ((postbyte & 0x10) == 0 && (postbyte & 0x0F) < 0x0C));
+    // core resolves without the register (PC-relative, 12 and 13; the 6809's undocumented $FFFF, 14, which is the
+    // 6309's W,S; or an address or the 6309's ,--W, 15).
+    private bool OffsetsS(byte postbyte) =>
+        (postbyte & 0x60) == 0x60
+            && ((postbyte & 0x80) == 0
+                || ((postbyte & 0x10) == 0 && ((postbyte & 0x0F) < 0x0C || (_hd6309 && (postbyte & 0x0F) == 0x0E))));
 
     /// <inheritdoc/>
     protected override bool Intact(in CallFrame frame) => Word(frame.Slot) == frame.Return;

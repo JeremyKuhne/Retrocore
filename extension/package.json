@@ -2728,6 +2728,18 @@
                 "default": "1986",
                 "description": "Color Computer 3: which GIME it has."
               },
+              "cpu": {
+                "enum": [
+                  "6809",
+                  "6309"
+                ],
+                "enumDescriptions": [
+                  "The Motorola MC6809E the machine was sold with.",
+                  "A Hitachi HD6309E in its place: it runs 6809 code cycle for cycle, and has more registers, instructions and a faster native mode."
+                ],
+                "default": "6809",
+                "description": "Color Computer: which CPU it has. A project target whose cpu is 6309 has the 6309 without this."
+              },
               "colorBasic": {
                 "enum": [
                   "1.0",

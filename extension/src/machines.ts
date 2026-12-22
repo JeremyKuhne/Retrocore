@@ -215,6 +215,16 @@ const cocoSound: MachineChoice = {
     default: "speaker"
 };
 
+const cocoCpu: MachineChoice = {
+    option: "cpu",
+    label: "Processor",
+    values: [
+        { label: "6809", detail: "The Motorola MC6809E it was sold with", value: "6809" },
+        { label: "6309", detail: "A Hitachi HD6309E in its place", value: "6309" }
+    ],
+    default: "6809"
+};
+
 const cocoDisk: MachineChoice = {
     option: "diskController",
     label: "Disk controller",
@@ -872,6 +882,7 @@ export const machines: readonly Machine[] = [
                 ],
                 default: 16
             },
+            cocoCpu,
             cocoDisk,
             cocoSound
         ]
@@ -896,6 +907,7 @@ export const machines: readonly Machine[] = [
                 ],
                 default: false
             },
+            cocoCpu,
             cocoDisk,
             cocoSound
         ]
@@ -938,6 +950,7 @@ export const machines: readonly Machine[] = [
                 ],
                 default: "1986"
             },
+            cocoCpu,
             cocoDisk,
             cocoSound
         ]

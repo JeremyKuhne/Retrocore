@@ -15,7 +15,7 @@ namespace Retrocore.Hosting.Project;
 ///  <para>
 ///   Compatibility follows supersets: <c>6502</c> code runs on every 65C02, the 65SC02's instructions (the
 ///   <c>65c02</c> baseline) on the Rockwell and WDC parts, the Rockwell's bit instructions on the WDC part, and
-///   <c>8080</c> code on the 8085 and the Z80.
+///   <c>8080</c> code on the 8085 and the Z80, and <c>6809</c> code on the 6309.
 ///  </para>
 /// </remarks>
 internal sealed class ProjectCpu
@@ -70,6 +70,11 @@ internal sealed class ProjectCpu
     internal static ProjectCpu M6809 { get; } = new("6809", "M6809");
 
     /// <summary>
+    ///  Gets the Hitachi 6309, which a Color Computer can have in the 6809's place.
+    /// </summary>
+    internal static ProjectCpu HD6309 { get; } = new("6309", "HD6309", "6809");
+
+    /// <summary>
     ///  Gets the Motorola 6800, whose code the 6809 does not run: their encodings differ.
     /// </summary>
     internal static ProjectCpu M6800 { get; } = new("6800", "M6800");
@@ -88,7 +93,7 @@ internal sealed class ProjectCpu
     ///  Gets every CPU a project can name.
     /// </summary>
     internal static IReadOnlyList<ProjectCpu> All { get; } =
-        [Mos6502, Cmos65C02, Rockwell65C02, Wdc65C02, I8080, I8085, Z80, M6809, M6800, M68000, Tms9900];
+        [Mos6502, Cmos65C02, Rockwell65C02, Wdc65C02, I8080, I8085, Z80, M6809, HD6309, M6800, M68000, Tms9900];
 
     /// <summary>
     ///  Gets the name a project gives it, such as <c>6502</c> or <c>z80</c>.

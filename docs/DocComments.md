@@ -486,7 +486,7 @@ broken link.
   filter is listed only when some loaded source has a `Keeps:` section and `checkContracts` is not `off`.
 - **`Uses:`** is checked the same way when the launch option `checkUses` is true: a change to `A`, `X` or
   `Y` (on the 6502), `A`, `B`, `C`, `D`, `E`, `H`, `L`, `IX` or `IY` (on the Z80), `A`, `B` or `X` (on the
-  6800), `A`, `B`, `X`, `Y` or `U` (on the 6809), or `A`, `B`, `C`, `D`, `E`, `H` or `L` (on the 8080 and 8085)
+  6800), `A`, `B`, `X`, `Y` or `U` (on the 6809 and 6309), or `A`, `B`, `C`, `D`, `E`, `H` or `L` (on the 8080 and 8085)
   that the routine's `Uses:`, `Out:` and `Keeps:` sections don't mention is reported.
 - **Static contract analysis** ([`AnalysisContracts`](../src/Retrocore.Assembler/Assembler/AnalysisContracts.cs))
   also checks documented `Keeps:` and `Uses:` register contracts across an assembled program's control-flow paths

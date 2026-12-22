@@ -189,5 +189,77 @@ public class M6809CallStackTests
         calls.ReturnTarget().Should().Be(((uint)0x2002, 0x7F00));
     }
 
+    /// <summary>
+    ///  The 6309's native mode stacks fourteen bytes: an IRQ's frame, one that wakes <c>CWAI</c>, and <c>SWI</c>'s; so
+    ///  does its trap, whose handler returns past what the CPU read of the instruction.
+    /// </summary>
+    [TestMethod]
+    public void HD6309NativeModeStacksTwoMoreBytes()
+    {
+        DebugTestMemory memory = new();
+        M6809CallStack calls = new(memory, hd6309: true);
+        memory.Set(0x7EF2, 0x80);
+        memory.Set(0x7EF2 + 12, 0x12, 0x34);
+        calls.Complete(Native(0x1234, 0x7F00), Native(0x3000, 0x7EF2), interrupt: true);
+        calls.ReturnTarget().Should().Be(((uint)0x1234, 0x7F00));
+        calls.Complete(Native(0x3000, 0x7EF2), Native(0x1234, 0x7F00), opcode: 0x3B);
+        calls.Depth().Should().Be(0);
+
+        // CWAI, then the IRQ that wakes it.
+        calls.Complete(Native(0x1232, 0x7F00), Native(0x1234, 0x7EF2), opcode: 0x3C);
+        calls.Depth().Should().Be(0);
+        calls.Complete(Native(0x1234, 0x7EF2), Native(0x3000, 0x7EF2), interrupt: true);
+        calls.ReturnTarget().Should().Be(((uint)0x1234, 0x7F00));
+        calls.Complete(Native(0x3000, 0x7EF2), Native(0x1234, 0x7F00), opcode: 0x3B);
+
+        // SWI, at the address before the one it returns to.
+        calls.Complete(Native(0x1233, 0x7F00), Native(0x4000, 0x7EF2), opcode: 0x3F);
+        calls.ReturnTarget().Should().Be(((uint)0x1234, 0x7F00));
+        calls.Complete(Native(0x4000, 0x7EF2), Native(0x1234, 0x7F00), opcode: 0x3B);
+
+        // The trap through $FFF0, for an undefined opcode; then an instruction that only moves S as far.
+        memory.Set(0xFFF0, 0x50, 0x00);
+        calls.Complete(Native(0x1232, 0x7F00), Native(0x5000, 0x7EF2), opcode: 0x10, page: 0x00);
+        calls.ReturnTarget().Should().Be(((uint)0x1234, 0x7F00));
+        calls.Complete(Native(0x5000, 0x7EF2), Native(0x1234, 0x7F00), opcode: 0x3B);
+        calls.Depth().Should().Be(0);
+        calls.Complete(Native(0x1232, 0x7F00), Native(0x1234, 0x7EF2), opcode: 0x32);
+        calls.Depth().Should().Be(0);
+
+        static DebugFrame Native(ushort pc, int stack)
+        {
+            DebugFrame frame = Frame(pc, stack);
+            frame[14] = 1;
+            return frame;
+        }
+    }
+
+    /// <summary>
+    ///  The 6309's <c>JSR</c> through W knows its length, and <c>LEAS W,S</c> is an allocation, not a load of S.
+    /// </summary>
+    [TestMethod]
+    public void HD6309IndexesByW()
+    {
+        DebugTestMemory memory = new();
+        (byte Postbyte, int Length)[] modes =
+        [
+            (0x8F, 2), (0x90, 2), (0xAF, 4), (0xB0, 4), (0xCF, 2), (0xD0, 2), (0xEF, 2), (0xF0, 2), (0x9F, 4), (0xEE, 2)
+        ];
+
+        foreach ((byte postbyte, int length) in modes)
+        {
+            memory.Set(0x1000, 0xAD, postbyte);
+            M6809CallStack.CallAt(memory, 0x1000, directPage: 0, hd6309: true).Should().Be(((ushort)0, length), $"${postbyte:X2}");
+        }
+
+        memory.Set(0x1000, 0xBD, 0x20, 0x00);
+        memory.Set(0x7EFE, 0x10, 0x03);
+        memory.Set(0x2000, 0x32, 0xEE);
+        M6809CallStack calls = new(memory, hd6309: true);
+        calls.Complete(Frame(0x1000, 0x7F00), Frame(0x2000, 0x7EFE), opcode: 0xBD);
+        calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x2002, 0x7F40), opcode: 0x32, page: 0xEE);
+        calls.Depth().Should().Be(0, "S moved up past the return address");
+    }
+
     private static DebugFrame Frame(ushort pc, int stack) => new() { ProgramCounter = pc, StackPointer = stack };
 }

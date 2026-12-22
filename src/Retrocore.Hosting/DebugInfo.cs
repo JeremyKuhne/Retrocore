@@ -137,6 +137,10 @@ internal sealed class DebugInfo
     ///   card is in.
     ///  </para>
     ///  <para>
+    ///   Names are found in any case, but the modules that spell the name as it is given come before the others: on a
+    ///   Kaypro, <c>READ</c> is the ROM's routine and <c>read</c> CP/M's.
+    ///  </para>
+    ///  <para>
     ///   A name the hints file gives in the space wins, as its names do over the sources' in the listing.
     ///  </para>
     /// </remarks>
@@ -154,10 +158,18 @@ internal sealed class DebugInfo
             if (string.Equals(named, name, StringComparison.Ordinal)) { return address; }
         }
 
+        return Resolve(name, memory, spelled: true)
+            ?? Resolve(name, memory, spelled: false)
+            ?? throw new FormatException($"Unknown label '{name}'.");
+    }
+
+    // Resolves a symbol from the modules that define it, or from only those that spell it as it is given.
+    private long? Resolve(string name, IDebugMemory? memory, bool spelled)
+    {
         long? first = null;
         foreach (IDebugModule module in _modules)
         {
-            if (!module.TryResolve(name, out long value)) { continue; }
+            if ((spelled && !module.Spells(name)) || !module.TryResolve(name, out long value)) { continue; }
             if (memory is null) { return value; }
             first ??= value;
             if (value >= 0
@@ -169,7 +181,7 @@ internal sealed class DebugInfo
             }
         }
 
-        return first ?? throw new FormatException($"Unknown label '{name}'.");
+        return first;
     }
 
     /// <summary>

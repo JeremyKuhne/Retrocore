@@ -16,7 +16,8 @@ Microsoft's Z-80 SoftCard (1980) puts a Z80 on an Apple II slot card so the mach
 - Microsoft's Premium SoftCard IIe and CP/M 3 (which wants slot 4 or 5).
 - CP/M sources: the boot sector and both sides of the BIOS, the 6502's and the Z80's, are built for 2.20 and 2.20B
   ([the log](../conversions/SoftCard.md)). Left: 2.23B (63K, 1982), whose BIOS is nearly the same code at `$DA00`; the
-  CCP and BDOS, from Digital Research's sources; and mapping a booted disk's BIOS to these sources in the debugger.
+  CCP and BDOS, which the Kaypro's sources (`Ccp.asm` and `Bdos.asm`, [the log](../conversions/Cpm.md)) should give
+  with this machine's `CCP_BASE`; and mapping a booted disk's BIOS to these sources in the debugger.
 - Other Z80 cards: PCPI's AppliCard, which MAME lists for both machines.
 
 Done since: files on CP/M disk images (`CpmVolume` and the `--cpm` command, [Apple II](../Apple2.md#slots-and-cards)), and ZEXDOC and

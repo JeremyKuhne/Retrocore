@@ -438,7 +438,7 @@ public class SdkDocumentationTests
         string folder = Path.Join(s_inputs, "Kaypro");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
         string[] names = [.. sdk.Select(analysis => Path.GetFileName(analysis.Root))];
-        names.Should().Contain(["Kaypro2.asm", "Kaypro2CharacterGenerator.asm", "Mbasic.asm"]);
+        names.Should().Contain(["Kaypro2.asm", "Kaypro2CharacterGenerator.asm", "Mbasic.asm", "KayproBootRecord.asm", "Ccp.asm", "Bdos.asm", "KayproBios.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }

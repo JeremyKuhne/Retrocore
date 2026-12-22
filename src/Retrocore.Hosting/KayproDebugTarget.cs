@@ -131,6 +131,15 @@ internal sealed partial class KayproDebugTarget
         register.Name is not ("AF" or "AF'") ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A CP/M program's call of the BDOS, read from RAM, as the BIOS may have the ROM banked in by now.
+    ///  </para>
+    /// </remarks>
+    public override string? SystemCallMade(in DebugFrame caller) =>
+        CpmBdos.Call((ushort)caller.ProgramCounter, (byte)(s_registers.Value(caller, "C") ?? 0), _machine.Bus.PeekRam);
+
+    /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
@@ -176,6 +185,7 @@ internal sealed partial class KayproDebugTarget
     {
         string sources = KayproSdkModules.SourceDirectory(directory);
         AddMbasic(debug, sources);
+        AddCpm(debug, sources);
         string source = Path.Join(sources, KayproSdkModules.MonitorSource);
         if (!File.Exists(source)) { return; }
         AssemblyResult result = KayproSdkModules.AssembleMonitor(source);
@@ -184,6 +194,19 @@ internal sealed partial class KayproDebugTarget
         // Not bound to the ROM's area: the transfer routines run where the ROM copies them, at the top of RAM, and each
         // statement applies wherever memory holds its bytes.
         debug.Add(new SourceMapModule(result, area: null));
+    }
+
+    // Adds CP/M's sources. Each statement applies while memory holds its bytes, so a disk with another CP/M shows none.
+    private static void AddCpm(DebugInfo debug, string sources)
+    {
+        string folder = Path.Join(sources, KayproSdkModules.CpmFolder);
+        if (!Directory.Exists(folder)) { return; }
+        foreach (KayproCpmPart part in Enum.GetValues<KayproCpmPart>())
+        {
+            // Nothing in the boot record runs.
+            if (part == KayproCpmPart.BootRecord) { continue; }
+            debug.Add(new SourceMapModule(KayproSdkModules.AssembleCpm(part, folder), area: null));
+        }
     }
 
     /// <summary>

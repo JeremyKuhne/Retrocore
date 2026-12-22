@@ -190,6 +190,14 @@ internal interface IDebugProcessor : IDebugMemory
     string? DescribeSystemCall(uint address);
 
     /// <summary>
+    ///  Names the operating system call a caller made, such as a CP/M program's <c>CALL $0005</c>, for the call stack to
+    ///  show with the routine it reached.
+    /// </summary>
+    /// <param name="caller">The caller's registers at its call.</param>
+    /// <returns>The call's name, or null when it was not one.</returns>
+    string? SystemCallMade(in DebugFrame caller);
+
+    /// <summary>
     ///  Sets the beam positions scanline breakpoints stop at, replacing any before.
     /// </summary>
     /// <remarks>

@@ -50,6 +50,9 @@ internal sealed class DebugFileModule(SymbolTable symbols, Enum? area = null) : 
     public bool TryResolve(string name, out long value) => symbols.TryResolve(name, out value);
 
     /// <inheritdoc/>
+    public bool Spells(string name) => symbols.Spells(name);
+
+    /// <inheritdoc/>
     public string? Label(uint address) => symbols.Label(address);
 
     /// <inheritdoc/>

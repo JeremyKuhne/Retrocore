@@ -296,8 +296,7 @@ public sealed partial class DebugModuleTests
 
     /// <summary>
     ///  A program's variable keeps its name once its value has changed, though a later module has a label of that name
-    ///  in a scope. A later module's symbol outside any scope takes the name then, as it does for a program that has
-    ///  left memory.
+    ///  in a scope. A later module's symbol outside any scope takes the name then.
     /// </summary>
     /// <param name="scoped">Whether the later module's label is in a scope.</param>
     [TestMethod]
@@ -305,16 +304,47 @@ public sealed partial class DebugModuleTests
     [DataRow(data: false)]
     public void ChangedVariableKeepsItsNameFromInnerLabels(bool scoped)
     {
-        const uint Variable = 0x6000, Rom = 0x7000;
+        const uint Program = 0x6000, Rom = 0x7000;
         string label = scoped ? ".proc Copy\n    nop\nLengths:\n    rts\n.endproc" : "    nop\nLengths:\n    rts";
+        (DebugInfo debug, WideTestMemory memory) =
+            ProgramAndRom("    lda Lengths\n    rts\nLengths:\n    .byte 0, 0, 0", label);
+
+        debug.Resolve("Lengths", memory).Should().Be(Program + 4);
+        memory.Bytes[Program + 4] = 1;
+        debug.Resolve("Lengths", memory).Should().Be(scoped ? Program + 4 : Rom + 1);
+    }
+
+    /// <summary>
+    ///  A later module's inner label has its name when an earlier module only names a constant so, or is not in memory:
+    ///  the Monitor's routines, while DOS is not loaded.
+    /// </summary>
+    /// <param name="constant">Whether the earlier module's symbol is a constant.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void InnerLabelHasItsNameWithoutAnEarlierRoutine(bool constant)
+    {
+        const uint Program = 0x6000, Rom = 0x7000;
+        string program = constant ? "Uppercase = $6800\n    lda #1\n    rts" : "Uppercase:\n    lda #1\n    rts";
+        (DebugInfo debug, WideTestMemory memory) =
+            ProgramAndRom(program, ".proc GetLine\n    nop\nUppercase:\n    rts\n.endproc");
+        if (!constant)
+        {
+            debug.Resolve("Uppercase", memory).Should().Be(Program);
+            memory.Bytes.AsSpan((int)Program, 3).Clear();
+        }
+
+        debug.Resolve("Uppercase", memory).Should().Be(Rom + 1);
+    }
+
+    // Debug information for a program at $6000 and a ROM at $7000, both in memory.
+    private static (DebugInfo Debug, WideTestMemory Memory) ProgramAndRom(string program, string rom)
+    {
         WideTestMemory memory = new();
         DebugInfo debug = new();
-        debug.Add(Module("Lengths:\n    .byte 0, 0, 0", Variable));
-        debug.Add(Module(label, Rom));
-
-        debug.Resolve("Lengths", memory).Should().Be(Variable);
-        memory.Bytes[Variable] = 1;
-        debug.Resolve("Lengths", memory).Should().Be(scoped ? Variable : Rom + 1);
+        debug.Add(Module(program, 0x6000));
+        debug.Add(Module(rom, 0x7000));
+        return (debug, memory);
 
         SourceMapModule Module(string text, uint origin)
         {

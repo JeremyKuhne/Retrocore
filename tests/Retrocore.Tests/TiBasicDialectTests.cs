@@ -175,6 +175,39 @@ public sealed class TiBasicDialectTests
     }
 
     /// <summary>
+    ///  Lines made of odd parts are refused or come back as text with the same tokens, and any can be analyzed.
+    /// </summary>
+    [TestMethod]
+    public void OddLinesComeBackAndAreAnalyzed()
+    {
+        string[] parts =
+        [
+            "REM", "DATA", "CALL", "GOTO", "THEN", "GO", "TO", "SUB", "PRINT", "A", "B$", "X_", "10", "20", "0", ".",
+            "1E", "E", "-", "+", ",", ",", ";", ":", "(", ")", "\"", "\"", "\"X\"", " ", " ", " ", "!", "#", "{{",
+            "{$22}", "{$20}", "{$C7}", "{$C8}", "{$C9}", "{$9A}", "{$00}", "{$FF}", "{CTRL-A}"
+        ];
+
+        Random random = new(99);
+        for (int count = 0; count < 20_000; count++)
+        {
+            string line = string.Concat(random.GetItems(parts, random.Next(1, 9)));
+            BasicSource.Analyze($"10 {line}\n20 END\n", Dialect).Should().NotBeNull();
+            byte[] tokens;
+            try
+            {
+                tokens = Dialect.Tokenize(line);
+            }
+            catch (BasicSyntaxException)
+            {
+                continue;
+            }
+
+            string source = Dialect.Detokenize(tokens);
+            Dialect.Tokenize(source).Should().Equal(tokens, $"{line} comes back as {source}");
+        }
+    }
+
+    /// <summary>
     ///  A list of lines ends at a space, and a number after it is no line's.
     /// </summary>
     /// <param name="line">The line.</param>

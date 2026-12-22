@@ -438,11 +438,8 @@ internal sealed partial class DebugSession
     }
 
     // An instruction's text with its operand named, as the listing writes it.
-    private string NamedText(SpaceAnalysis analysis, in DisassembledInstruction instruction)
-    {
-        (int? target, int? shown) = ListingOperands.OperandAddress(instruction, DirectPage(analysis.Set));
-        return ListingOperands.Named(instruction.ToString(), target, shown, analysis.Names);
-    }
+    private string NamedText(SpaceAnalysis analysis, in DisassembledInstruction instruction) =>
+        ListingOperands.Named(instruction, DirectPage(analysis.Set), analysis.Names);
 
     // The module whose symbol the name an address has is there, chosen as the names are, so a label from the module
     // whose code is at its address, as a program's own COUT is not the ROM's, and a constant such as CH from a module

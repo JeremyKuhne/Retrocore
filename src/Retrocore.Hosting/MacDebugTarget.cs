@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
 using Retrocore.Machines.Macintosh;
@@ -23,6 +24,11 @@ internal sealed partial class MacDebugTarget
     : MachineDebugTarget<M68000Stepper<MacDebugTarget.Core>>, IRecordingTarget
 {
     private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
+
+    private const string LowMemorySource = "LowMemory.asm";
+
+    // Where the 64K ROM puts the system heap, after its globals and the trap table.
+    private const int LowMemorySize = 0xB00;
 
     private readonly MacintoshMachine _machine;
     private readonly byte[] _pixels;
@@ -183,9 +189,35 @@ internal sealed partial class MacDebugTarget
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The SDK's equates of the system's low-memory globals, <c>LowMemory.asm</c> in the <c>Macintosh</c> folder (or
+    ///   in <paramref name="directory"/> itself), name them once the ROM turns the overlay off, which puts RAM there.
+    ///  </para>
+    /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        string root = directory ?? SdkModules.RomDirectory;
+        string direct = Path.Join(root, LowMemorySource);
+        string source = File.Exists(direct) ? direct : Path.Join(root, "Macintosh", LowMemorySource);
+        if (!File.Exists(source)) { return; }
+
+        AssemblyResult result = AssembleLowMemory(source);
+        if (!result.Success) { return; }
+        debug.Add(new SourceMapModule(
+            result,
+            area: null,
+            condition: (_, _) => !_machine.Bus.IsOverlaid,
+            equates: M68000Isa.Description));
     }
+
+    /// <summary>
+    ///  Assembles the SDK's equates of low memory, which give no code.
+    /// </summary>
+    /// <param name="path">The <c>LowMemory.asm</c> source.</param>
+    /// <returns>The assembly, successful or not.</returns>
+    internal static AssemblyResult AssembleLowMemory(string path) =>
+        LisaDebugTarget.AssembleChip(path, origin: 0, LowMemorySize);
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()

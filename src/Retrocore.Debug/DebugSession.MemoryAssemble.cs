@@ -56,8 +56,7 @@ internal sealed partial class DebugSession
         {
             // Its operand by name, as the listing gives it.
             (_, SortedDictionary<int, string> names) = LabelsAndNames(bank, memory);
-            (int? target, int? shown) = ListingOperands.OperandAddress(instruction, DirectPage(set));
-            text = ListingOperands.Named(instruction.ToString(), target, shown, names);
+            text = ListingOperands.Named(instruction, DirectPage(set), names);
         }
 
         JsonArray written = [];

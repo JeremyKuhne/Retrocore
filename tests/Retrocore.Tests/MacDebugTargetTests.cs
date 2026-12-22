@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
 using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Machines.Macintosh;
@@ -442,6 +444,7 @@ public sealed class MacDebugTargetTests
 
             // The dispatch table's words are half offsets from the ROM's base, which the dispatcher adds at $2AE.
             Span<byte> ram = target.Machine.Bus.Ram;
+            BinaryPrimitives.ReadUInt32BigEndian(ram[0x2A6..]).Should().Be(0xB00, "LowMemory.asm ends at the heap");
             uint routine = BinaryPrimitives.ReadUInt32BigEndian(ram[0x2AE..])
                 + (2u * BinaryPrimitives.ReadUInt16BigEndian(ram[(0x400 + (2 * 0x175))..]));
 
@@ -481,6 +484,86 @@ public sealed class MacDebugTargetTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  The system's low-memory globals have their names in the Memory view and its listing once the ROM turns the
+    ///  overlay off: until then the ROM is there.
+    /// </summary>
+    [TestMethod]
+    public void LowMemoryGlobalsAreNamed()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "mac128k",
+                ["romDirectory"] = folder,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            JsonArray Labels() => client.Request("retro/memory/labels", new()
+            {
+                ["memoryReference"] = "0x000000"
+            }).Array("labels") ?? [];
+
+            Labels().Should().NotContain(label => label.String("name") == "Ticks", "the ROM is at 0");
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x400100" })
+            });
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            JsonArray labels = Labels();
+            labels.Should().Contain(label => label.String("name") == "Ticks" && label.Int("address") == 0x016A);
+            labels.Should().Contain(label => label.String("name") == "ResErr" && label.Int("address") == 0x0A60);
+
+            // MOVE.L [Ticks].W,D0
+            MacDebugTarget target = Target(client);
+            new byte[] { 0x20, 0x38, 0x01, 0x6A }.CopyTo(target.Machine.Bus.Ram[0x1_0000..]);
+            JsonObject listing = client.Request("retro/memory/listing", new()
+            {
+                ["memoryReference"] = "0x010000",
+                ["address"] = 0,
+                ["count"] = 1
+            });
+
+            listing.Array("lines")?[0].String("text").Should().Contain("Ticks");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Each of the SDK's equates of low memory has an address of its own there, and a description.
+    /// </summary>
+    [TestMethod]
+    public void LowMemoryEquatesAreDocumented()
+    {
+        string source = Path.Join(AppContext.BaseDirectory, "Sdk", "Roms", "Macintosh", "LowMemory.asm");
+        AssemblyResult result = MacDebugTarget.AssembleLowMemory(source);
+        result.Success.Should().BeTrue();
+        AssemblySymbol[] symbols = [.. result.SymbolDefinitions];
+        symbols.Should().HaveCount(142);
+        symbols.Select(symbol => symbol.Value).Should().OnlyHaveUniqueItems().And.BeInAscendingOrder();
+        symbols.Should().OnlyContain(symbol => symbol.IsConstant && symbol.Value >= 0x100 && symbol.Value < 0xB00);
+        SourceMapModule module = new(result, area: null, equates: M68000Isa.Description);
+        module.AddressConstants.Should().HaveCount(symbols.Length);
+        symbols.Where(symbol => string.IsNullOrEmpty(module.Documentation.Find(symbol.Name)?.Summary))
+            .Should().BeEmpty();
+
+
+        module.TryResolve("SysParam", out long parameters).Should().BeTrue("its historical name works too");
+        parameters.Should().Be(0x1F8);
     }
 
     private static MacDebugTarget Target(DapTestClient client) => (MacDebugTarget)(typeof(DebugSession)

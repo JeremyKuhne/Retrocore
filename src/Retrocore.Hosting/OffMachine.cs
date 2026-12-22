@@ -720,6 +720,6 @@ internal static class OffMachine
     // ColecoVision's joysticks, read controllers then, unless the launch turns them off.
     private static IEnumerable<HardwareRow> Off(IEnumerable<HardwareRow> rows, JsonObject configuration) =>
         rows.Select(row => row.Id is "gamePort" or "joysticks" && (configuration.Bool("controllers") ?? true)
-            ? row with { Value = "Controllers, read while it runs" }
+            ? row with { Value = AtariControllerInput.OffText(row.Value) ?? "Controllers, read while it runs" }
             : row);
 }

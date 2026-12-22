@@ -192,7 +192,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      recent ones, and **Save as Machine...** keeps one.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives and sound, the Lisa's sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Lisa's sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its
@@ -1664,7 +1664,11 @@ default, or `atari400`), with the same source debugging, call stack, cycle count
   `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
 - `executable`, an `.xex` that boots from drive 1 on a disk built for it;
 - `cassette`, a `.cas` tape or an `.xex` on a boot tape; `fastCassette` (on by
-  default) and `sound` (`speaker` or `off`).
+  default) and `sound` (`speaker` or `off`);
+- `controllerType`: `joystick`, `paddles` or `lightPen`. Game controllers drive the
+  ports, the first port 1 (port 2 with a light pen), unless `controllers` is false: each
+  is a joystick, or a pair of paddles, one on each stick. With `lightPen`, the pointer
+  over the picture is the pen, in port 1.
 
 The OS, the floating point package, Atari BASIC and the 810's firmware are built from the
 SDK's sources, so both models need nothing else, and debugging steps into the sources.
@@ -1681,7 +1685,8 @@ after the OS and BASIC have started for `bootSeconds` (2 by default);
 The panel shows the screen and takes ATASCII: **Backspace** for BACK S, **Home** for
 CLEAR, **Tab** for TAB, arrows for the cursor keys and **Pause** for BREAK. VS Code keeps
 the function keys, so START, SELECT, OPTION, BREAK and SYSTEM RESET are on the key bar;
-each is held for a tenth of a second. **Ctrl+F12** or **Ctrl+Break** turns the machine
+each is held for a tenth of a second. **Joystick** makes the numeric keypad a joystick, in
+port 1 and then port 2. **Ctrl+F12** or **Ctrl+Break** turns the machine
 off and on. See the [Atari guide](../docs/Atari800.md) for what is emulated.
 
 ## Debugging on the TRS-80 Model III, 4 and II

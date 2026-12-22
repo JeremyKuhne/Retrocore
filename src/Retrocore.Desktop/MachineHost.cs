@@ -44,7 +44,7 @@ internal sealed class MachineHost : DisposableBase
     private volatile bool _stopping;
 
     // Hardware properties cached atomically on build and hardware/restore changes so UI frames and pointer moves need no gate.
-    private volatile MachineHardwareCache _hardwareCache = new("Machine", Model: null, MouseSlot: 0, SteppingMouseButtons: 0, ["off", "speaker"], []);
+    private volatile MachineHardwareCache _hardwareCache = new("Machine", Model: null, MouseSlot: 0, SteppingMouseButtons: 0, LightPen: false, ["off", "speaker"], []);
 
     // The display the window shows, an index into the target's displays.
     private int _shown;
@@ -566,7 +566,36 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Sets a control port's joystick on the 64, as the numeric keypad holds it; nothing on another machine.
+    ///  Gets whether the numeric keypad can be a joystick: on the 64 and the Atari.
+    /// </summary>
+    internal bool HasKeypadJoystick => KeyMapName is "c64" or "atari800";
+
+    /// <summary>
+    ///  Gets whether the machine has a light pen, which the pointer over the picture is.
+    /// </summary>
+    internal bool HasLightPen => _hardwareCache.LightPen;
+
+    /// <summary>
+    ///  Points the Atari's light pen at the picture, or lifts it, and presses or lets go of its button when given.
+    /// </summary>
+    /// <param name="place">How far across and down the picture it is, each 0 to 1, or null to lift it.</param>
+    /// <param name="pressed">Its button, or null to leave it.</param>
+    internal void PointPen((double Across, double Down)? place, bool? pressed = null)
+    {
+        using (Gate())
+        {
+            if (!_target.Devices.Requests.TryGetValue("atari/pen", out Func<JsonObject, JsonObject>? pen)) { return; }
+            JsonObject args = place is { } at
+                ? new() { ["x"] = at.Across, ["y"] = at.Down }
+                : new() { ["lifted"] = true };
+
+            if (pressed is { } button) { args["pressed"] = button; }
+            pen(args);
+        }
+    }
+
+    /// <summary>
+    ///  Sets a port's joystick on the 64 or the Atari, as the numeric keypad holds it; nothing on another machine.
     /// </summary>
     /// <param name="port">The port, 1 or 2.</param>
     /// <param name="stick">The switches held.</param>
@@ -1332,7 +1361,15 @@ internal sealed class MachineHost : DisposableBase
                 ? ["off", "speaker", "mockingboard"]
                 : ["off", "speaker"];
 
-        _hardwareCache = new(name, _target.MachineModel, mouseSlot, steppingButtons, soundModes, _target.MainDisplay.Monitors);
+        bool lightPen = state["lightPen"] is JsonValue pen && pen.TryGetValue(out bool there) && there;
+        _hardwareCache = new(
+            name,
+            _target.MachineModel,
+            mouseSlot,
+            steppingButtons,
+            lightPen,
+            soundModes,
+            _target.MainDisplay.Monitors);
     }
 
     /// <summary>

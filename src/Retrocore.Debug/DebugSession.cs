@@ -50,7 +50,8 @@ internal sealed partial class DebugSession
         "osi400/clearScreen",
         "trs80m2/key",
         "lisa/mouse",
-        "alto/mouse"
+        "alto/mouse",
+        "atari/pen"
     ];
 
     private readonly object _gate = new();

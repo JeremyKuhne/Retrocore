@@ -8,8 +8,9 @@
 ;; `PERFORM XREF(@IN$,@OUT$)` list the lines that refer to each line. Apple's disk has RENUMBER.DOC, a program that
 ;; describes the module.
 ;;
-;; The strings are the names of program files, read and written a line at a time. A name with no characters is the
-;; program in memory, to read only, which RENUMBER.DOC doesn't say.
+;; The strings are the names of program files, read and written a line at a time, but for the lists' `OUT$`, a text file
+;; or a device. A program's name with no characters is the program in memory, to read only, which RENUMBER.DOC doesn't
+;; say.
 ;;
 ;; Renumbering and listing go through a program twice. The first time makes a table (<TableStart>), in a segment of
 ;; memory from SOS (<MakeTable>): an entry for each line, for renumbering, or for each reference to a line, for a list.
@@ -61,7 +62,7 @@ ScanIndex = SourceStart
 ;; Where the number <FindLineNumber> found starts in <InputLine>.
 NumberIndex = SourceStart+1
 
-;; How far <CopyText> has copied <InputLine>.
+;; Where <CopyText>'s next copy of <InputLine> starts, past the number it last left out.
 CopiedIndex = DestinationEnd
 
 ;; The length of the renumbered line so far.
@@ -234,11 +235,11 @@ NumberFound:
 LastProgram:
     .res 1
 
-;; How many times <MergePrograms> went from one program to another, the first line's counted.
+;; How many times <MergePrograms> went from one program to another in <MODE_STRICT>, the first line's counted.
 ProgramChanges:
     .res 1
 
-;; The X-byte of the table's segment, 0 without one.
+;; The X-byte of the table's segment, 0 until the call gets one.
 TableBank:
     .res 1
 
@@ -1670,7 +1671,7 @@ OutputLineAddress:
 ;; <TABLE_PAGES_STEP> pages less than the largest block there is.
 ;; Out: TableStart = the segment, TableEnd = its last page, TableBank = its X-byte
 ;; Uses: A, X, Y
-;; Errors: <ERROR_OUT_OF_MEMORY> = no block; and SOS's
+;; Errors: <ERROR_OUT_OF_MEMORY> = no block of <TABLE_PAGES_STEP> pages; and SOS's
 ;; Also: FINDTAB (BBINV)
 .proc MakeTable
     lda #0

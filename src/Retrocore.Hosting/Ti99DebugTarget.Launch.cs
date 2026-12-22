@@ -72,7 +72,8 @@ internal sealed partial class Ti99DebugTarget
     ///  </para>
     ///  <para>
     ///   The RS232 card's DSR ROM is MAME's <c>ti99_rs232</c> set's <c>rs232pio_dsr.u1</c>, in the console's ROM
-    ///   folder or its <c>ti99_rs232</c> or <c>ti99_4a</c> folder. Its serial ports are the devices RS232/1 and
+    ///   folder or its <c>ti99_rs232</c> or <c>ti99_4a</c> folder, else the SDK's build of it, which
+    ///   <c>roms</c> <c>dumps</c> refuses. Its serial ports are the devices RS232/1 and
     ///   RS232/2, whose characters go to the file Record names and whose typed text reaches the card
     ///   (<see cref="Ti99SerialPort"/>).
     ///  </para>
@@ -126,7 +127,10 @@ internal sealed partial class Ti99DebugTarget
 
         if (args.Bool("rs232Card") == true)
         {
-            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(romDirectory)));
+            cards.Add(new Ti99Rs232Card(LoadRs232Dsr(
+                romDirectory,
+                build: args.String("roms") != "dumps",
+                args.FullPath("sdkRoms"))));
         }
 
         if (cards.Count > 0)
@@ -297,17 +301,23 @@ internal sealed partial class Ti99DebugTarget
 
     /// <summary>
     ///  Loads the RS232 card's DSR ROM from the console's ROM folder, or from its <c>ti99_rs232</c> folder or the
-    ///  <c>ti99_4a</c> folder the console's dumps may be in.
+    ///  <c>ti99_4a</c> folder the console's dumps may be in; without the dump, builds it from the SDK's source.
     /// </summary>
     /// <param name="directory">The folder, or null when the console's ROMs weren't dumps.</param>
+    /// <param name="build">Whether the SDK's build may take a missing dump's place.</param>
+    /// <param name="sources">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The DSR ROM's 4 KB from <c>&gt;4000</c>.</returns>
-    /// <exception cref="ArgumentException">The chip is missing or the wrong size.</exception>
-    internal static byte[] LoadRs232Dsr(string? directory)
+    /// <exception cref="ArgumentException">
+    ///  The chip is the wrong size, or missing with no build to take its place.
+    /// </exception>
+    internal static byte[] LoadRs232Dsr(string? directory, bool build, string? sources = null)
     {
         string needed = $"the RS232 card's DSR ROM, MAME's {Rs232Set} set ({Rs232Dsr})";
         if (directory is null)
         {
-            throw new ArgumentException($"The RS232 card needs {needed}: set romDirectory to its folder.");
+            return build
+                ? Ti99SdkModules.BuildRs232(sources)
+                : throw new ArgumentException($"The RS232 card needs {needed}: set romDirectory to its folder.");
         }
 
         string[] folders = [directory, Path.Join(directory, Rs232Set), Path.Join(directory, "ti99_4a")];
@@ -316,7 +326,9 @@ internal sealed partial class Ti99DebugTarget
 
         if (!File.Exists(path))
         {
-            throw new ArgumentException($"The RS232 card needs {needed}: {path} is missing.");
+            return build
+                ? Ti99SdkModules.BuildRs232(sources)
+                : throw new ArgumentException($"The RS232 card needs {needed}: {path} is missing.");
         }
 
         byte[] rom = File.ReadAllBytes(path);

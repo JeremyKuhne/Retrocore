@@ -99,6 +99,12 @@ public abstract class Ti99PeripheralCard
     public bool IsDsrSelected { get; private set; }
 
     /// <summary>
+    ///  Gets the memory area of <c>&gt;4000</c>-<c>&gt;5FFF</c> while the card is selected, which tells its DSR
+    ///  ROM from the other cards'.
+    /// </summary>
+    public virtual Ti99MemoryArea DsrArea => Ti99MemoryArea.Dsr;
+
+    /// <summary>
     ///  Reads one byte cycle; the DSR ROM's while it is selected, by default.
     /// </summary>
     /// <param name="address">The byte's address.</param>

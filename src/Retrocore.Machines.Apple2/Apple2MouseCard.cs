@@ -22,7 +22,7 @@ namespace Retrocore.Machines.Apple2;
 ///   SERVEMOUSE acknowledges it.
 ///  </para>
 /// </remarks>
-public sealed class Apple2MouseCard
+public sealed class Apple2MouseCard : IApple2SlotCard
 {
     // The commands the firmware writes to the command port (Mouse.rom.asm numbers them the same).
     private const int SetMouse = 1;
@@ -389,4 +389,13 @@ public sealed class Apple2MouseCard
     private byte Peek(ushort hole) => _bus.Peek((ushort)(hole + Slot));
 
     private void Hole(ushort hole, byte value) => _bus.Write((ushort)(hole + Slot), value);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPort(int port, byte floatingBus) => Read(port, floatingBus);
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.WritePort(int port, byte value) => Write(port, value);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPage(byte offset) => MouseRom.Bytes[offset];
 }

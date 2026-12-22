@@ -46,6 +46,14 @@ public sealed class Apple2CpmTests
         RunUntil(machine, "A>", seconds: 20);
         Type(machine, "DIR\r");
         RunUntil(machine, "STAT     COM", seconds: 10);
+        MediaRun.Until(
+            new Apple2DebugTarget(machine, machine.Bus.Model),
+            () => Screen(machine).Split("\nA>").Length == 3,
+            10UL * BasicMachines.IIeClock,
+            "The prompt after DIR",
+            checkInterval: BasicMachines.IIeClock / 10);
+
+        CpmVolumeTests.ListsWhatDirDoes(Screen(machine), Image(disk), "dsk");
     }
 
     /// <summary>

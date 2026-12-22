@@ -17,7 +17,7 @@ namespace Retrocore.Machines.Apple2;
 ///   which the machine selects itself through <see cref="SelectDrive"/>.
 ///  </para>
 /// </remarks>
-public sealed partial class DiskIIController
+public sealed partial class DiskIIController : IApple2SlotCard
 {
     private readonly DiskIIDrive[] _drives;
     private DiskIIFirmware? _firmware;
@@ -376,4 +376,16 @@ public sealed partial class DiskIIController
                 break;
         }
     }
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.ReadPort(int port, byte floatingBus) => Read((byte)port, floatingBus);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPort(int port, byte floatingBus) => Peek((byte)port, floatingBus);
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.WritePort(int port, byte value) => Write((byte)port, value);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPage(byte offset) => BootRom[offset];
 }

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Media;
 
@@ -11,17 +12,44 @@ namespace Retrocore.Media;
 ///  The volume shares its directory and index layout with <see cref="SosVolume"/>; it is not an SOS file writer.
 ///  The root uses its existing directory chain and is never extended.
 /// </summary>
-public sealed class ProDosVolume
+/// <remarks>
+///  <para>
+///   An entry that cannot be used is listed with its <see cref="MediaFile.Problem"/>, and the others read.
+///   <see cref="Inject"/> refuses a volume that has an entry of an unknown storage type, two entries of one name, or
+///   a block that two files use.
+///  </para>
+/// </remarks>
+public sealed class ProDosVolume : IMediaVolume
 {
     private const int BlockSize = 512;
     private const int Root = 2;
     private const int EntrySize = 0x27;
-    private const int PerBlock = 13;
     private const int IndexSize = 256;
+    private const string Shared = "It leads to a directory that is already another's.";
+
+    // The types BASIC.SYSTEM's CATALOG names.
+    private static readonly (int Code, string Name)[] s_types =
+    [
+        (0x04, "TXT"), (0x06, "BIN"), (0x0F, "DIR"), (0x19, "ADB"), (0x1A, "AWP"), (0x1B, "ASP"), (0xEF, "PAS"),
+        (0xF0, "CMD"), (0xFA, "INT"), (0xFB, "IVR"), (0xFC, "BAS"), (0xFD, "VAR"), (0xFE, "REL"), (0xFF, "SYS")
+    ];
+
+    // SOS's types, as Business BASIC 1.23's CATALOG names them, but for 13 and 14, which it calls RESERV, and 15, a
+    // directory, which it calls CAT. Any other shows as its number.
+    private static readonly (int Code, string Name)[] s_sosTypes =
+    [
+        (0x00, "UNKNWN"), (0x01, "BAD"), (0x02, "PASCOD"), (0x03, "PASTXT"), (0x04, "TEXT"), (0x05, "PASDTA"),
+        (0x06, "BINARY"), (0x07, "FONT"), (0x08, "FOTO"), (0x09, "BASIC"), (0x0A, "DATA"), (0x0B, "WPTEXT"), (0x0C, "SYSTEM"),
+        (0x10, "RPSDAT"), (0x11, "RPSIDX"), (0x12, "AFDISC"), (0x13, "ASMOD"), (0x14, "AFRPT"), (0x15, "SCNLIB")
+    ];
 
     private readonly byte[] _image;
+    private bool? _isSos;
     private readonly HashSet<int> _directories = [];
     private readonly HashSet<int> _claimed = [];
+
+    // The place of the entry that holds each subdirectory, by its key block; null until something asks.
+    private Dictionary<int, (int Block, int Offset)>? _holders;
 
     private ProDosVolume(byte[] image)
     {
@@ -36,7 +64,7 @@ public sealed class ProDosVolume
             throw new InvalidDataException("The ProDOS volume's bitmap or block count is outside the image.");
         }
 
-        _ = Entries(Root).ToArray();
+        _ = Entries(Root, strict: false).ToArray();
     }
 
     /// <summary>
@@ -49,7 +77,49 @@ public sealed class ProDosVolume
     /// </summary>
     public int Blocks { get; }
 
+    /// <summary>
+    ///  Gets <c>SOS</c> when the volume holds the SOS kernel or has SOS 1.0's 12 entries a directory block, else
+    ///  <c>ProDOS</c>: the two share a file system.
+    /// </summary>
+    public string FileSystem => IsSos ? "SOS" : "ProDOS";
+
+    /// <inheritdoc/>
+    public VolumeSpace? Space
+    {
+        get
+        {
+            if (Bitmap + ((Blocks + (BlockSize * 8) - 1) / (BlockSize * 8)) > Blocks) { return null; }
+            int free = 0;
+            ReadOnlySpan<byte> bits = _image.AsSpan(Bitmap * BlockSize);
+            for (int block = 0; block < Blocks; block++)
+            {
+                if ((bits[block / 8] & (0x80 >> (block % 8))) != 0) { free++; }
+            }
+
+            return new(free, Blocks, BlockSize, "blocks");
+        }
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Problems
+    {
+        get
+        {
+            List<string> problems = [];
+            if (Space is null) { problems.Add("The volume's bitmap runs past its blocks."); }
+            if (Word(Block(Root), 0x25) > RootCapacity())
+            {
+                problems.Add("The volume directory counts more files than it has room for.");
+            }
+
+            return problems;
+        }
+    }
+
     private int Bitmap { get; }
+
+    private bool IsSos => _isSos ??= PerBlock(Block(Root)) == 12
+        || Entries(Root, strict: false).Any(entry => MediaFileRules.Same(entry.Name, "SOS.KERNEL"));
 
     /// <summary>
     ///  Checks for the ProDOS volume directory at block 2.
@@ -61,7 +131,7 @@ public sealed class ProDosVolume
         if (image.Length < 3 * BlockSize || image.Length % BlockSize != 0) { return false; }
         ReadOnlySpan<byte> root = image.Slice(Root * BlockSize, BlockSize);
         int length = root[4] & 15;
-        return (root[4] >> 4) == 15 && length is >= 1 and <= 15 && root[0x23] == EntrySize && root[0x24] == PerBlock;
+        return (root[4] >> 4) == 15 && length is >= 1 and <= 15 && HasEntries(root);
     }
 
     /// <summary>
@@ -88,7 +158,15 @@ public sealed class ProDosVolume
     {
         string clean = PathOf(path);
         (int key, _) = Directory(clean);
-        return [.. Entries(key).Select(entry => Info(entry, clean))];
+        List<MediaFile> files = [];
+        foreach ((ProDosEntry entry, string part) in Parts(key))
+        {
+            string whole = clean.Length == 0 ? part : $"{clean}/{part}";
+            MediaFile file = Info(entry, clean);
+            files.Add(file with { Path = whole, Problem = file.Problem ?? ProblemOf(entry.Name, part) });
+        }
+
+        return files;
     }
 
     /// <summary>
@@ -99,14 +177,28 @@ public sealed class ProDosVolume
     public byte[] Read(string path)
     {
         string clean = PathOf(path);
-        (ProDosEntry entry, _, _) = Locate(clean);
+        (ProDosEntry entry, _) = Locate(clean);
         if (entry.Storage == 13) { throw new InvalidDataException($"'{path}' is a directory."); }
         if (entry.Storage is 4 or 5)
         {
             throw new NotSupportedException("GS/OS extended ProDOS storage is not supported.");
         }
 
+        if (entry.Storage is not (1 or 2 or 3))
+        {
+            throw new InvalidDataException($"'{path}' has the unknown storage type ${entry.Storage:X}.");
+        }
+
         return Data(entry);
+    }
+
+    /// <inheritdoc/>
+    public HostFile Export(string path)
+    {
+        byte[] contents = Read(path);
+        (ProDosEntry entry, string part) = Locate(PathOf(path));
+        string name = HostFile.SafeName($"{entry.Name}#{entry.Type:X2}{entry.Aux:X4}");
+        return new(name, contents, Problem: ProblemOf(entry) ?? ProblemOf(entry.Name, part));
     }
 
     /// <summary>
@@ -244,15 +336,16 @@ public sealed class ProDosVolume
         if (path.Length == 0) { return (key, parent); }
         foreach (string name in path.Split('/'))
         {
-            ProDosEntry entry = Entries(key).FirstOrDefault(file => MediaFileRules.Same(file.Name, name))
+            (ProDosEntry entry, _) = Find(key, name)
                 ?? throw new FileNotFoundException($"The volume has no directory '{path}'.", path);
 
             if (entry.Storage != 13) { throw new InvalidDataException($"'{entry.Name}' is not a ProDOS directory."); }
             parent = key;
             key = entry.Key;
+            if (!Holds(entry)) { throw new InvalidDataException($"'{entry.Name}': {Shared}"); }
             RejectReservedDirectoryBlock(key);
             byte[] header = Block(key);
-            if ((header[4] >> 4) != 14 || header[0x23] != EntrySize || header[0x24] != PerBlock)
+            if ((header[4] >> 4) != 14 || !HasEntries(header))
             {
                 throw new InvalidDataException($"'{entry.Name}' has no ProDOS subdirectory header.");
             }
@@ -261,55 +354,114 @@ public sealed class ProDosVolume
         return (key, parent);
     }
 
-    private (ProDosEntry Entry, string Parent, int Key) Locate(string path)
+    private (ProDosEntry Entry, string Part) Locate(string path)
     {
         if (path.Length == 0) { throw new FileNotFoundException("The volume root is not a file.", path); }
         int slash = path.LastIndexOf('/');
         string parent = slash < 0 ? "" : path[..slash];
         string name = path[(slash + 1)..];
         (int key, _) = Directory(parent);
-        return (Entries(key).FirstOrDefault(entry => MediaFileRules.Same(entry.Name, name))
-            ?? throw new FileNotFoundException($"The volume has no file '{path}'.", path), parent, key);
+        return Find(key, name) ?? throw new FileNotFoundException($"The volume has no file '{path}'.", path);
     }
 
-    private IEnumerable<ProDosEntry> Entries(int key)
+    private (ProDosEntry Entry, string Part)? Find(int key, string part)
+    {
+        foreach ((ProDosEntry entry, string own) in Parts(key))
+        {
+            if (MediaFileRules.Same(own, part)) { return (entry, own); }
+        }
+
+        return null;
+    }
+
+    // Whether an entry is the one that holds its directory: the first to name it, from the volume directory down. A
+    // damaged entry can name the directory it is in, or another's, and following it could go on for ever.
+    private bool Holds(ProDosEntry entry)
+    {
+        _holders ??= Holders();
+        return !_holders.TryGetValue(entry.Key, out (int Block, int Offset) holder) || holder == (entry.Block, entry.Offset);
+    }
+
+    private Dictionary<int, (int Block, int Offset)> Holders()
+    {
+        Dictionary<int, (int Block, int Offset)> holders = new() { [Root] = (0, 0) };
+        Queue<int> directories = new([Root]);
+        while (directories.TryDequeue(out int key))
+        {
+            try
+            {
+                foreach (ProDosEntry entry in Entries(key, strict: false))
+                {
+                    if (entry.Storage == 13 && holders.TryAdd(entry.Key, (entry.Block, entry.Offset)))
+                    {
+                        directories.Enqueue(entry.Key);
+                    }
+                }
+            }
+            catch (InvalidDataException)
+            {
+                // A directory that does not read holds none.
+            }
+        }
+
+        return holders;
+    }
+
+    // A directory's entries, each with its own part of a path: its name, unless an earlier entry has it or no path can
+    // hold it. No name of ProDOS's has the characters that tell these apart.
+    private IEnumerable<(ProDosEntry Entry, string Part)> Parts(int key)
+    {
+        HashSet<string> parts = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach (ProDosEntry entry in Entries(key, strict: false))
+        {
+            string name = entry.Name is "" or "." or ".." || entry.Name.Contains('/') ? HostFile.SafeName(entry.Name) : entry.Name;
+            string part = name;
+            for (int copy = 2; !parts.Add(part); copy++) { part = $"{name}#{copy}"; }
+            yield return (entry, part);
+        }
+    }
+
+    // A directory's entries. One with a storage type ProDOS does not have, or a name an earlier one has, is an error
+    // when strict, and else is given as it is.
+    private IEnumerable<ProDosEntry> Entries(int key, bool strict = true)
     {
         byte[] header = Block(key);
-        if (header[0x23] != EntrySize || header[0x24] != PerBlock)
+        if (!HasEntries(header))
         {
             throw new InvalidDataException("The ProDOS directory has an unsupported entry size.");
         }
 
         List<int> chain = DirectoryChain(key);
-        if (key == Root && Word(header, 0x25) > Capacity(chain.Count))
+        int perBlock = PerBlock(header);
+        if (strict && key == Root && Word(header, 0x25) > Capacity(chain.Count, perBlock))
         {
-            throw new InvalidDataException($"The ProDOS volume directory has more than its {Capacity(chain.Count)} slots.");
+            throw new InvalidDataException($"The ProDOS volume directory has more than its {Capacity(chain.Count, perBlock)} slots.");
         }
 
         HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (int block in chain)
         {
             byte[] data = Block(block);
-            for (int index = block == key ? 1 : 0; index < PerBlock; index++)
+            for (int index = block == key ? 1 : 0; index < perBlock; index++)
             {
                 int offset = 4 + (index * EntrySize);
                 int storage = data[offset] >> 4;
                 int length = data[offset] & 15;
                 if (storage == 0) { continue; }
-                if (storage is not (1 or 2 or 3 or 4 or 5 or 13) || length is < 1 or > 15)
+                if (strict && (storage is not (1 or 2 or 3 or 4 or 5 or 13) || length is < 1 or > 15))
                 {
                     throw new InvalidDataException($"Unsupported ProDOS storage type ${storage:X} at block {block}, entry {index}.");
                 }
 
                 string name = Text(data, offset);
-                if (!names.Add(name))
+                if (!names.Add(name) && strict)
                 {
                     throw new InvalidDataException($"The ProDOS directory has two entries named '{name}'.");
                 }
 
                 yield return new(name, storage, data[offset + 0x10], Word(data, offset + 0x11),
                     Word(data, offset + 0x13), data[offset + 0x15] | (data[offset + 0x16] << 8) | (data[offset + 0x17] << 16),
-                    Word(data, offset + 0x1F), data[offset + 0x1E], block, offset);
+                    Word(data, offset + 0x1F), data[offset + 0x1E], block, offset, Date(Word(data, offset + 0x21), Word(data, offset + 0x23)));
             }
         }
     }
@@ -341,12 +493,13 @@ public sealed class ProDosVolume
     private ProDosEntry Slot(int directory, int parent)
     {
         int block = directory;
+        int perBlock = PerBlock(Block(directory));
         HashSet<int> seen = [];
         while (true)
         {
             if (!seen.Add(block)) { throw new InvalidDataException("The ProDOS directory loops."); }
             byte[] data = Block(block);
-            for (int index = block == directory ? 1 : 0; index < PerBlock; index++)
+            for (int index = block == directory ? 1 : 0; index < perBlock; index++)
             {
                 int offset = 4 + (index * EntrySize);
                 if ((data[offset] >> 4) == 0) { return new("", 0, 0, 0, 0, 0, 0, 0, block, offset); }
@@ -356,7 +509,7 @@ public sealed class ProDosVolume
             if (next != 0) { block = next; continue; }
             if (directory == Root)
             {
-                throw new IOException($"The ProDOS volume directory is full ({Capacity(seen.Count)} files).");
+                throw new IOException($"The ProDOS volume directory is full ({Capacity(seen.Count, perBlock)} files).");
             }
 
             next = Allocate();
@@ -601,9 +754,15 @@ public sealed class ProDosVolume
         }
     }
 
-    private int RootCapacity() => Capacity(DirectoryChain(Root).Count);
+    private int RootCapacity() => Capacity(DirectoryChain(Root).Count, PerBlock(Block(Root)));
 
-    private static int Capacity(int blocks) => (blocks * PerBlock) - 1;
+    private static int Capacity(int blocks, int perBlock) => (blocks * perBlock) - 1;
+
+    // Whether a directory's first block gives entries of the one size there is, and as many a block as ProDOS and later
+    // SOS put there, 13, or 12, as Apple III Business BASIC 1.0's, Pascal 1.0's and SOS 1.0's utilities disks have.
+    private static bool HasEntries(ReadOnlySpan<byte> header) => header[0x23] == EntrySize && header[0x24] is (12 or 13);
+
+    private static int PerBlock(ReadOnlySpan<byte> header) => header[0x24];
 
     private byte[] Block(int block)
     {
@@ -632,23 +791,102 @@ public sealed class ProDosVolume
         return slash >= 0 && clean[..slash].Equals(Name, StringComparison.OrdinalIgnoreCase) ? clean[(slash + 1)..] : clean;
     }
 
-    private static MediaFile Info(ProDosEntry entry, string parent) => new(entry.Name, parent.Length == 0 ? entry.Name : $"{parent}/{entry.Name}",
-        entry.Storage == 13 ? "DIR" : TypeName(entry.Type), entry.Storage == 13 ? null : entry.Length, entry.Storage == 13,
-        (entry.Access & 0x82) != 0x82, entry.Aux, Sectors: entry.Blocks, TypeCode: entry.Type);
+    private MediaFile Info(ProDosEntry entry, string parent) => new(
+        entry.Name,
+        parent.Length == 0 ? entry.Name : $"{parent}/{entry.Name}",
+        entry.Storage == 13 ? "DIR" : TypeName(entry.Type),
+        entry.Storage == 13 ? null : entry.Length,
+        entry.Storage == 13,
+        (entry.Access & 0x82) != 0x82,
+        entry.Aux,
+        Sectors: entry.Blocks,
+        TypeCode: entry.Type,
+        Hidden: (entry.Access & 0x04) != 0,
+        Modified: entry.Modified,
+        Problem: ProblemOf(entry));
 
-    private static string TypeName(int type) => type switch
+    // What is wrong with a file's name, by the part of a path it was given.
+    private static string? ProblemOf(string name, string part) => part == name
+        ? null
+        : part.StartsWith($"{name}#", StringComparison.Ordinal)
+            ? "An earlier file in the directory has its name."
+            : "Its name is not one ProDOS takes.";
+
+    // Why a file does not read whole: its storage type, or a block outside the volume. The contents are not read, so a
+    // large hard disk still lists at once.
+    private string? ProblemOf(ProDosEntry entry)
     {
-        0x04 => "TXT", 0x06 => "BIN", 0x0F => "DIR", 0xFC => "BAS", 0xFF => "SYS", _ => $"${type:X2}"
-    };
+        if (entry.Storage == 13) { return Holds(entry) ? null : Shared; }
+        if (entry.Storage is 4 or 5)
+        {
+            return "Its storage type, GS/OS's extended one or a Pascal area, is not supported.";
+        }
 
-    private static int Type(string type)
+        if (entry.Storage is not (1 or 2 or 3)) { return $"It has the unknown storage type ${entry.Storage:X}."; }
+        if (entry.Name.Length == 0) { return "It has no name."; }
+        try
+        {
+            _ = entry.Length == 0 ? [] : Block(entry.Key);
+            if (entry.Storage == 1)
+            {
+                return entry.Length > BlockSize ? $"It is {entry.Length} bytes in one block." : null;
+            }
+
+            foreach ((_, int block) in entry.Length == 0 ? [] : References(entry))
+            {
+                if (block >= Blocks) { return $"It names block {block}, past the end of the volume."; }
+            }
+
+            return null;
+        }
+        catch (InvalidDataException exception)
+        {
+            return exception.Message;
+        }
+    }
+
+    // A date and time: the day in bits 0-4, month in 5-8 and year in 9-15, then the minute in 0-5 and hour in 8-12.
+    // Years 0 to 39 are 2000 to 2039, as ProDOS's Technical Note 28 has them. Null for none, or for one that is no date.
+    private static DateTime? Date(int date, int time)
+    {
+        int year = date >> 9;
+        int month = (date >> 5) & 15;
+        int day = date & 31;
+        year += year < 40 ? 2000 : 1900;
+        if (month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month)) { return null; }
+        int hour = (time >> 8) & 31;
+        int minute = time & 63;
+        return hour < 24 && minute < 60 ? new(year, month, day, hour, minute, 0) : new(year, month, day);
+    }
+
+    private string TypeName(int type)
+    {
+        foreach ((int code, string name) in IsSos ? s_sosTypes : s_types)
+        {
+            if (code == type) { return name; }
+        }
+
+        return $"${type:X2}";
+    }
+
+    private int Type(string type)
     {
         string upper = type.ToUpperInvariant();
+        foreach ((int code, string name) in IsSos ? s_sosTypes : [])
+        {
+            if (name == upper) { return code; }
+        }
+
+        if (IsSos && upper is ("BAS" or "SYS")) { return upper == "BAS" ? 9 : 12; }
         if (upper is "TXT" or "TEXT") { return 4; }
         if (upper is "BIN" or "BINARY" or "DATA") { return 6; }
         if (upper is "BAS" or "BASIC") { return 0xFC; }
         if (upper is "SYS" or "SYSTEM") { return 0xFF; }
-        if (upper == "DIR") { return 15; }
+        foreach ((int code, string name) in s_types)
+        {
+            if (name == upper) { return code; }
+        }
+
         if (int.TryParse(upper, out int decimalValue) && decimalValue is >= 0 and <= 255) { return decimalValue; }
         string hex = upper.StartsWith("0X", StringComparison.Ordinal) ? upper[2..] : upper.TrimStart('$');
         return int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, provider: null, out int value) && value is >= 0 and <= 255
@@ -682,5 +920,4 @@ public sealed class ProDosVolume
     {
         index[at] = (byte)block; index[IndexSize + at] = (byte)(block >> 8);
     }
-
 }

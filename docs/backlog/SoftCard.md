@@ -21,7 +21,7 @@ Microsoft's Z-80 SoftCard (1980) puts a Z80 on an Apple II slot card so the mach
 
 Done since: files on CP/M disk images (`CpmVolume` and the `--cpm` command, [Apple II](../Apple2.md#slots-and-cards)), and ZEXDOC and
 ZEXALL under SoftCard CP/M (`SoftCardExerciserTests`), both 2026-12-22. The explorers' views over CP/M disks are the
-[media plan](Media.md)'s.
+[media manager](MediaManager.md)'s.
 
 ## Decisions
 

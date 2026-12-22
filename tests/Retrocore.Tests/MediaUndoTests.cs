@@ -52,7 +52,7 @@ public sealed class MediaUndoTests
     [TestMethod]
     public void RevertReadsTheImageAndUndoPutsTheDiskBack()
     {
-        (Apple2Disk35Drive drive, string image) = Drive("revert.po");
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("revert.po");
         IMedium changed = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
         Write(drive, block: 7, 0x42);
         drive.Media?.Changed.Should().BeTrue();
@@ -81,7 +81,7 @@ public sealed class MediaUndoTests
     [TestMethod]
     public void DiscardKeepsTheDiskForUndo()
     {
-        (Apple2Disk35Drive drive, _) = Drive("discard.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("discard.po");
         IMedium changed = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
         Write(drive, block: 3, 0x11);
 
@@ -112,7 +112,7 @@ public sealed class MediaUndoTests
     [TestMethod]
     public void UndoOverAChangedDiskAsks()
     {
-        (Apple2Disk35Drive drive, _) = Drive("over.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("over.po");
         Write(drive, block: 1, 0x22);
         string undo = MediaActions.Device(drive, "revert", [], Machine(drive))?.String("undo") ?? "";
         Write(drive, block: 2, 0x33);
@@ -139,7 +139,7 @@ public sealed class MediaUndoTests
     [TestMethod]
     public void FailedInsertKeepsTheUndoThereWas()
     {
-        (Apple2Disk35Drive drive, _) = Drive("failed.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("failed.po");
         Write(drive, block: 1, 0x22);
         string undo = MediaActions.Device(drive, "revert", [], Machine(drive))?.String("undo") ?? "";
         Write(drive, block: 2, 0x33);
@@ -394,7 +394,7 @@ public sealed class MediaUndoTests
     [TestMethod]
     public void ReplacedChangedDisksAreKept()
     {
-        (Apple2Disk35Drive drive, string image) = Drive("replaced.po");
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("replaced.po");
         DeviceAction(drive, image);
         MediaActions.KeepReplaced(drive, "the build's disk took its place");
         MediaActions.Ejected(drive).Should().BeEmpty("an unchanged disk is its image");
@@ -413,7 +413,7 @@ public sealed class MediaUndoTests
     [TestMethod]
     public void MachineEjectedDisksAreKept()
     {
-        (Apple2Disk35Drive drive, string image) = Drive("ejected.po");
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("ejected.po");
         drive.EjectByProgram();
         MediaActions.Ejected(drive).Should().BeEmpty("an unchanged disk is its image");
 
@@ -490,7 +490,7 @@ public sealed class MediaUndoTests
     [TestMethod]
     public void DifferencesAreByTheImagesUnit()
     {
-        (Apple2Disk35Drive drive, _) = Drive("differences.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("differences.po");
         Differences(drive)?["count"]?.GetValue<int>().Should().Be(0);
         Write(drive, block: 7, 0x42);
         Write(drive, block: 8, 0x42);
@@ -505,7 +505,7 @@ public sealed class MediaUndoTests
         byte[] twoImg = [.. TwoImgContainer.Create(1600).Wrap(data, locked: false), .. new byte[512]];
         string container = Path.Join(s_root, $"container-{Guid.NewGuid():N}.2mg");
         File.WriteAllBytes(container, twoImg);
-        (Apple2Disk35Drive wrapped, _) = Drive("wrapped.po");
+        (Apple2SimpleDisk35Drive wrapped, _) = Drive("wrapped.po");
         DeviceAction(wrapped, container);
         twoImg[^1] = 0x77;
         File.WriteAllBytes(container, twoImg);
@@ -562,7 +562,7 @@ public sealed class MediaUndoTests
     }
 
     // A 3.5 drive on a IIe with a block image in it, inserted as the debug host inserts one.
-    private static (Apple2Disk35Drive Drive, string Image) Drive(string name)
+    private static (Apple2SimpleDisk35Drive Drive, string Image) Drive(string name)
     {
         byte[] bytes = new byte[1600 * 512];
         new Random(name.Length).NextBytes(bytes);
@@ -570,16 +570,16 @@ public sealed class MediaUndoTests
         File.WriteAllBytes(image, bytes);
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
         machine.Bus.InstallDisk35(5);
-        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+        Apple2SimpleDisk35Drive drive = machine.Bus.Disk35.Drives[0];
         DeviceAction(drive, image);
         return (drive, image);
     }
 
     // Inserts an image as the debug host does.
-    private static void DeviceAction(Apple2Disk35Drive drive, string path) => Apple2Loader.Insert(drive, path);
+    private static void DeviceAction(Apple2SimpleDisk35Drive drive, string path) => Apple2Loader.Insert(drive, path);
 
     // The machine's own action on the drive, as the debug host passes it: an insert reads the image; an eject ejects.
-    private static Action<string, JsonObject> Machine(Apple2Disk35Drive drive) => (action, args) =>
+    private static Action<string, JsonObject> Machine(Apple2SimpleDisk35Drive drive) => (action, args) =>
     {
         if (action == "eject")
         {
@@ -591,7 +591,7 @@ public sealed class MediaUndoTests
     };
 
     // Writes a block of one byte, as the machine would, unlocking the disk first.
-    private static void Write(Apple2Disk35Drive drive, uint block, byte value)
+    private static void Write(Apple2SimpleDisk35Drive drive, uint block, byte value)
     {
         Disk35Disk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
         disk.IsWriteProtected = false;

@@ -13,7 +13,8 @@ public sealed partial class Apple2gsMachine
     // The fast rate, before the RAM's refresh and the slow cycles take their share.
     private const int ReferenceHertz = 2_863_636;
     private static readonly string[] s_memoryAreas = Enum.GetNames<Apple2gsMemoryArea>();
-    private IReadOnlyList<Devices.IDevice>? _devices;
+    private IReadOnlyList<Devices.IDevice> _devices = [];
+    private IReadOnlyList<Devices.IDevice>? _cardDevices;
 
     /// <summary>
     ///  Runs a number of processor clocks.
@@ -67,8 +68,20 @@ public sealed partial class Apple2gsMachine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    IReadOnlyList<Devices.IDevice> IMachine.Devices => _devices ??=
-        [Bus.MegaII.PrinterPort.Device, Bus.MegaII.ModemPort.Device];
+    IReadOnlyList<Devices.IDevice> IMachine.Devices
+    {
+        get
+        {
+            MegaII megaII = Bus.MegaII;
+            if (!ReferenceEquals(_cardDevices, megaII.Slots.Devices))
+            {
+                _cardDevices = megaII.Slots.Devices;
+                _devices = [.. _cardDevices, megaII.PrinterPort.Device, megaII.ModemPort.Device];
+            }
+
+            return _devices;
+        }
+    }
 
     /// <inheritdoc/>
     ProcessorCycle IMachine.LastCycle => Processor.LastCycle;
@@ -163,7 +176,7 @@ public sealed partial class Apple2gsMachine
     {
         Apple2gsMemoryArea.FastRam or Apple2gsMemoryArea.SlowRam => MemoryKind.Ram,
         Apple2gsMemoryArea.Rom => MemoryKind.Rom,
-        Apple2gsMemoryArea.Io => MemoryKind.Io,
+        Apple2gsMemoryArea.Io or Apple2gsMemoryArea.Card => MemoryKind.Io,
         _ => MemoryKind.None
     };
 }

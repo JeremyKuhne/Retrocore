@@ -95,8 +95,13 @@ public static class DiskIIImage
         return Math.Max(DosScore(image, proDosOrder), Math.Max(ProDosScore(image, proDosOrder), PascalScore(image, proDosOrder)));
     }
 
-    // DOS 3.3: its VTOC, then the catalog's sectors, each linked to the one before it on the catalog track.
-    private static int DosScore(ReadOnlySpan<byte> image, bool proDosOrder)
+    /// <summary>
+    ///  Scores how well an image's DOS 3.3 catalog reads when the image is taken to be in an order.
+    /// </summary>
+    /// <param name="image">Whole tracks of 4,096 bytes, 35 or more.</param>
+    /// <param name="proDosOrder">Whether to take it to be in ProDOS's sector order.</param>
+    /// <returns>The links that hold up, 0 when it has none.</returns>
+    internal static int DosScore(ReadOnlySpan<byte> image, bool proDosOrder)
     {
         int tracks = image.Length / TrackSize;
         ReadOnlySpan<byte> vtoc = DosSector(image, proDosOrder, track: 17, sector: 0);
@@ -116,12 +121,17 @@ public static class DiskIIImage
         return score;
     }
 
-    // ProDOS: the volume directory's key block, 2, and the blocks after it, each naming the one before and after.
-    private static int ProDosScore(ReadOnlySpan<byte> image, bool proDosOrder)
+    /// <summary>
+    ///  Scores how well an image's ProDOS or SOS volume directory reads when the image is taken to be in an order.
+    /// </summary>
+    /// <param name="image">Whole tracks of 4,096 bytes, 35 or more.</param>
+    /// <param name="proDosOrder">Whether to take it to be in ProDOS's sector order.</param>
+    /// <returns>The links that hold up, 0 when it has none.</returns>
+    internal static int ProDosScore(ReadOnlySpan<byte> image, bool proDosOrder)
     {
         Span<byte> block = stackalloc byte[512];
         Block(image, proDosOrder, number: 2, block);
-        if (BinaryPrimitives.ReadUInt16LittleEndian(block) != 0 || (block[4] >> 4) != 0xF || block[0x23] != 0x27 || block[0x24] != 0x0D)
+        if (BinaryPrimitives.ReadUInt16LittleEndian(block) != 0 || (block[4] >> 4) != 0xF || block[0x23] != 0x27 || block[0x24] is not (12 or 13))
         {
             return 0;
         }
@@ -141,8 +151,13 @@ public static class DiskIIImage
         return score;
     }
 
-    // Apple Pascal: the volume's entry at the start of block 2, with a name of 1 to 7 letters and the volume's blocks.
-    private static int PascalScore(ReadOnlySpan<byte> image, bool proDosOrder)
+    /// <summary>
+    ///  Scores how well an image's Pascal directory reads when the image is taken to be in an order.
+    /// </summary>
+    /// <param name="image">Whole tracks of 4,096 bytes, 35 or more.</param>
+    /// <param name="proDosOrder">Whether to take it to be in ProDOS's sector order.</param>
+    /// <returns>The links that hold up, 0 when it has none.</returns>
+    internal static int PascalScore(ReadOnlySpan<byte> image, bool proDosOrder)
     {
         Span<byte> block = stackalloc byte[512];
         Block(image, proDosOrder, number: 2, block);

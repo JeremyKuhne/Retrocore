@@ -116,6 +116,7 @@ internal sealed partial class DebugSession
     private void NotifyThreadChanges(CoprocessorThread[] before)
     {
         CoprocessorThread[] after = CoprocessorThreads;
+        if (!ReferenceEquals(before, after)) { _besideOf = null; }
         foreach (CoprocessorThread thread in before)
         {
             if (after.Contains(thread)) { continue; }
@@ -131,8 +132,8 @@ internal sealed partial class DebugSession
     }
 
     // The processors that run beside the machine's CPU in its steps, such as the Adam's 6801s, with the machine they
-    // are for and how many boundaries each had reached at the last check. A machine's list is fixed once built, as
-    // the Adam's is; the SoftCard's Z80, which comes and goes, takes the bus instead.
+    // are for and how many boundaries each had reached at the last check. The list is built again when a card's
+    // processor comes or goes (NotifyThreadChanges).
     private IDebugTarget? _besideOf;
     private (IDebugProcessor Processor, IBesideProcessor Beside)[] _beside = [];
     private ulong[] _besideMet = [];

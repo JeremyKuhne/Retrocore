@@ -13,4 +13,10 @@ namespace Retrocore.Media.Commodore;
 /// <param name="Track">The first block's track.</param>
 /// <param name="Sector">The first block's sector.</param>
 /// <param name="Blocks">The length in blocks, as the directory lists it.</param>
-public sealed record CbmDosFile(string Name, CbmDosFileType Type, bool IsClosed, int Track, int Sector, int Blocks);
+public sealed record CbmDosFile(string Name, CbmDosFileType Type, bool IsClosed, int Track, int Sector, int Blocks)
+{
+    /// <summary>
+    ///  Gets whether the file is locked, the entry's bit 6, which a listing shows as <c>&lt;</c> after the type.
+    /// </summary>
+    public bool IsLocked { get; init; }
+}

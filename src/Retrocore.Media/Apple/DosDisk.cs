@@ -198,7 +198,21 @@ public static class DosDisk
         };
 
         byte[] disk = sectorsPerTrack == 16 && proDosOrder ? FromProDosOrder(image) : image.ToArray();
-        List<DosFile> files = [];
+        IReadOnlyList<DosCatalogEntry> catalog = Catalog(disk, sectorsPerTrack, out string? problem);
+        if (problem is not null) { throw new InvalidDataException(problem); }
+        return [.. catalog.Select(entry => ReadFile(disk, sectorsPerTrack, entry, holes: false))];
+    }
+
+    /// <summary>
+    ///  Reads a disk's catalog, as far as it goes.
+    /// </summary>
+    /// <param name="disk">The disk's sectors, in DOS's order.</param>
+    /// <param name="sectorsPerTrack">16 or 13.</param>
+    /// <param name="problem">What stopped the catalog before its end, or null.</param>
+    /// <returns>The files, in catalog order.</returns>
+    internal static IReadOnlyList<DosCatalogEntry> Catalog(byte[] disk, int sectorsPerTrack, out string? problem)
+    {
+        List<DosCatalogEntry> files = [];
         HashSet<int> seen = [];
         Span<char> name = stackalloc char[DosFile.MaximumNameLength];
         ReadOnlySpan<byte> vtoc = Sector(disk, sectorsPerTrack, CatalogTrack, 0);
@@ -207,7 +221,14 @@ public static class DosDisk
         {
             if (!seen.Add((track * sectorsPerTrack) + sector))
             {
-                throw new InvalidDataException("The catalog's sectors loop.");
+                problem = "The catalog's sectors loop.";
+                return files;
+            }
+
+            if (!IsOnDisk(disk, sectorsPerTrack, track, sector))
+            {
+                problem = $"The catalog names track {track} sector {sector}, which is not on the disk.";
+                return files;
             }
 
             ReadOnlySpan<byte> catalog = Sector(disk, sectorsPerTrack, track, sector);
@@ -219,24 +240,40 @@ public static class DosDisk
                 if (file[0] is 0 or 0xFF) { continue; }
 
                 for (int index = 0; index < name.Length; index++) { name[index] = (char)(file[3 + index] & 0x7F); }
-                files.Add(new DosFile(
+                files.Add(new(
                     name.TrimEnd(' ').ToString(),
                     (DosFileType)(file[2] & 0x7F),
-                    Contents(disk, sectorsPerTrack, file[0], file[1]),
-                    Locked: (file[2] & 0x80) != 0));
+                    Locked: (file[2] & 0x80) != 0,
+                    file[0],
+                    file[1],
+                    file[33] | (file[34] << 8)));
             }
 
             (track, sector) = (catalog[1], catalog[2]);
         }
 
+        problem = null;
         return files;
     }
 
-    // A file's data sectors, following its track/sector lists.
-    private static byte[] Contents(byte[] disk, int sectorsPerTrack, int track, int sector)
+    /// <summary>
+    ///  Reads a file's data sectors, following its track/sector lists.
+    /// </summary>
+    /// <param name="disk">The disk's sectors, in DOS's order.</param>
+    /// <param name="sectorsPerTrack">16 or 13.</param>
+    /// <param name="entry">The file's catalog entry.</param>
+    /// <param name="holes">
+    ///  Whether a text file's sectors that were never written read as zeros, which keeps a random-access file's records
+    ///  in place. If not, only the sectors a list names before its first such place are read.
+    /// </param>
+    /// <returns>The file.</returns>
+    /// <exception cref="InvalidDataException">The lists loop, or name a sector that is not on the disk.</exception>
+    internal static DosFile ReadFile(byte[] disk, int sectorsPerTrack, DosCatalogEntry entry, bool holes)
     {
         List<byte> data = [];
         HashSet<int> seen = [];
+        int empty = 0;
+        (int track, int sector) = (entry.Track, entry.Sector);
         while (track != 0)
         {
             if (!seen.Add((track * sectorsPerTrack) + sector))
@@ -249,19 +286,57 @@ public static class DosDisk
             {
                 int dataTrack = list[12 + (pair * 2)];
                 int dataSector = list[13 + (pair * 2)];
-                if (dataTrack == 0 && dataSector == 0) { break; }
-                data.AddRange(Sector(disk, sectorsPerTrack, dataTrack, dataSector));
+                if (dataTrack == 0 && dataSector == 0)
+                {
+                    // Only a random-access text file goes on after a sector it does not have.
+                    if (!holes || entry.Type != DosFileType.Text) { break; }
+                    empty++;
+                    continue;
+                }
+
+                ReadOnlySpan<byte> contents = Sector(disk, sectorsPerTrack, dataTrack, dataSector);
+                for (; empty > 0; empty--) { data.AddRange(new byte[SectorSize]); }
+                data.AddRange(contents);
             }
 
             (track, sector) = (list[1], list[2]);
         }
 
-        return [.. data];
+        return new(entry.Name, entry.Type, data.ToArray(), entry.Locked);
     }
 
-    private static ReadOnlySpan<byte> Sector(byte[] disk, int sectorsPerTrack, int track, int sector)
+    /// <summary>
+    ///  Counts the free sectors in the VTOC's bitmap.
+    /// </summary>
+    /// <param name="disk">The disk's sectors, in DOS's order.</param>
+    /// <param name="sectorsPerTrack">16 or 13.</param>
+    /// <returns>The free sectors.</returns>
+    internal static int FreeSectors(byte[] disk, int sectorsPerTrack)
     {
-        if (track >= TrackCount || sector >= sectorsPerTrack)
+        // Four bytes a track, the highest sector in the first byte's top bit.
+        ReadOnlySpan<byte> bitmap = Sector(disk, sectorsPerTrack, CatalogTrack, 0)[0x38..];
+        int free = 0;
+        for (int track = 0; track < Math.Min(bitmap.Length / 4, disk.Length / (sectorsPerTrack * SectorSize)); track++)
+        {
+            int bits = (bitmap[track * 4] << 8) | bitmap[(track * 4) + 1];
+            free += System.Numerics.BitOperations.PopCount((uint)(bits & (0xFFFF << (16 - sectorsPerTrack))));
+        }
+
+        return free;
+    }
+
+    /// <summary>
+    ///  Gets a disk's sector.
+    /// </summary>
+    /// <param name="disk">The disk's sectors, in DOS's order.</param>
+    /// <param name="sectorsPerTrack">16 or 13.</param>
+    /// <param name="track">The track.</param>
+    /// <param name="sector">The sector.</param>
+    /// <returns>Its 256 bytes.</returns>
+    /// <exception cref="InvalidDataException">The disk has no such sector.</exception>
+    internal static ReadOnlySpan<byte> Sector(byte[] disk, int sectorsPerTrack, int track, int sector)
+    {
+        if (!IsOnDisk(disk, sectorsPerTrack, track, sector))
         {
             throw new InvalidDataException($"Track {track} sector {sector} is not on the disk.");
         }
@@ -269,13 +344,21 @@ public static class DosDisk
         return disk.AsSpan(((track * sectorsPerTrack) + sector) * SectorSize, SectorSize);
     }
 
-    // Puts a ProDOS-order image's sectors in DOS 3.3's order. The disk's physical sector p holds DOS's sector p*7
-    // mod 15 and ProDOS's p*8 mod 15; physical sector 15 is 15 in both.
-    private static byte[] FromProDosOrder(ReadOnlySpan<byte> image)
+    private static bool IsOnDisk(byte[] disk, int sectorsPerTrack, int track, int sector) =>
+        track < disk.Length / (sectorsPerTrack * SectorSize) && sector < sectorsPerTrack;
+
+    /// <summary>
+    ///  Puts a ProDOS-order image's sectors in DOS 3.3's order.
+    /// </summary>
+    /// <param name="image">Whole tracks of 16 sectors.</param>
+    /// <returns>The sectors, in DOS's order.</returns>
+    internal static byte[] FromProDosOrder(ReadOnlySpan<byte> image)
     {
+        // The disk's physical sector p holds DOS's sector p*7 mod 15 and ProDOS's p*8 mod 15; physical sector 15 is 15
+        // in both.
         const int SectorsPerTrack = 16;
         byte[] disk = new byte[image.Length];
-        for (int track = 0; track < TrackCount; track++)
+        for (int track = 0; track < image.Length / (SectorsPerTrack * SectorSize); track++)
         {
             for (int physical = 0; physical < SectorsPerTrack; physical++)
             {

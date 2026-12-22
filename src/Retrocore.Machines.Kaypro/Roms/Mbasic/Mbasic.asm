@@ -22,16 +22,15 @@
 ;; The modules:
 ;;
 ;; - Tables.asm ($0103-$0773): the USR conversions, the statement and function tables, the reserved words, the
-;;   operators' precedences and dispatch, and the error messages, in the maintained style.
-;; - Storage.asm ($0774-$0C4F): the interpreter's variables, part of the program's image, and its messages, in
-;;   the maintained style.
+;;   operators' precedences and dispatch, and the error messages.
+;; - Storage.asm ($0774-$0C4F): the interpreter's variables, part of the program's image, and its messages.
 ;; - Interpreter.asm ($0C50-$11BE): finding a FOR frame, errors, the command loop, line links and search, and
-;;   tokenizing a line, in the maintained style.
+;;   tokenizing a line.
 ;; - Statements.asm ($11BF-$1693): FOR, the statement loop, reading the program text, and the control
-;;   statements through IF, in the maintained style.
-;; - PrintInput.asm ($1694-$19F6): PRINT, LINE INPUT, INPUT and READ, in the maintained style.
+;;   statements through IF.
+;; - PrintInput.asm ($1694-$19F6): PRINT, LINE INPUT, INPUT and READ.
 ;; - Evaluator.asm ($19F7-$2083): the formula evaluator, the operators, user functions, INP, OUT, WAIT and
-;;   WIDTH, in the maintained style.
+;;   WIDTH.
 ;; - List.asm ($2084-$2486): LIST, DELETE, PEEK and POKE, RENUM and OPTION BASE.
 ;; - Math1.asm, Math2.asm and Math3.asm ($2487-$397C): the math package, from addition to number input and
 ;;   output and the transcendental functions.
@@ -45,12 +44,11 @@
 ;; - Init.asm ($5D6F-$5FFF): the start-up, which the file buffers and program overwrite once it has run.
 ;;
 ;; Equates.asm holds the names the modules share, in the maintained style: tokens (TOKEN_), function numbers
-;; (FUNCTION_), error codes (ERROR_) and the file data block (FileData). The other modules are in that style too, except
-;; Math1.asm, Math2.asm, Math3.asm, Chain.asm, Disk1.asm, Disk2.asm and Init.asm, whose labels are still Microsoft's
-;; names where GW-BASIC's source or Level2.asm give them, and descriptive names in Microsoft's style elsewhere.
-;; Statement and function handlers are named for their keyword (<ContStatement>, <LeftFunction>), as in Level2.asm. The
-;; debugger looks up `NEWSTT`, `GONE`, `READY`, `ERROR`, `ST_RUN`, `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`, by name
-;; or historical name, for MBASIC's BASIC thread.
+;; (FUNCTION_), error codes (ERROR_) and the file data block (FileData). The other modules are in that style too, with
+;; Microsoft's names in `Also:` where GW-BASIC's source or Level2.asm give them. Statement and function handlers are
+;; named for their keyword (<ContStatement>, <LeftFunction>), as in Level2.asm. The debugger looks up `NEWSTT`, `GONE`,
+;; `READY`, `ERROR`, `ST_RUN`, `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`, by name or historical name, for MBASIC's
+;; BASIC thread.
 ;;
 ;; Maintained by hand. KayproTests check that it assembles to a program compatible byte for byte with MBASIC.COM.
 
@@ -69,7 +67,7 @@
 .endmacro
 
 .org $0100
-    JP INIT
+    JP Initialize
 
 ; The modules, in the order of their addresses.
 .include "Tables.asm"

@@ -9,7 +9,7 @@ Apple III source converted to the maintained style. One root, `BusinessBasic.asm
 | --- | --- | --- |
 | Business BASIC 1.23, byte for byte with the disk's `SOS.INTERP` | `VERSION` = 123, the default | `InterpreterMatchesItsDigest` (and `InterpreterMatchesTheDisk` with the disk) |
 | Business BASIC 1.1, byte for byte with its disk's `SOS.INTERP`; [added later](#business-basic-11) | `VERSION` = 110 | `FirstInterpreterMatchesItsDigest` (and `FirstInterpreterMatchesTheDisk` with the disk) |
-| Apple's 1.3 listing as printed (no binary is known) | `VERSION` = 130 | `ListingMatchesItsDigest` |
+| Business BASIC 1.3, byte for byte with the `SOS.INTERP` of a Washington Apple Pi disk; the listing as printed until [that disk was found](#business-basic-13) | `VERSION` = 130 | `LastInterpreterMatchesItsDigest` (and `LastInterpreterMatchesTheDisk` with the disk) |
 | 1.3's run-time variant, the listing's `BASIC.RT` | `VERSION` = 130, `RUNTIME` = 1 | `RunTimeBuildMatchesItsDigest` (new with this conversion) |
 | 1.3's debugger variant, the listing's `BASIC.D`, loading at $3A00 | `VERSION` = 130, `DEBUG` = 1 | `DebugBuildMatchesItsDigest` (new with this conversion) |
 
@@ -168,7 +168,7 @@ Microsoft's correct ones, as the shared modules give them).
   `FRE`, and the disk's `VOLUMES.INV` module (`INVOKE`, `PERFORM`). A false `Keeps: X` added to `FindVariable` in a
   copy of the source, as a control, was reported every time it returned (164 times), and nothing else was: none of
   the source's 93 `Keeps:` contracts was broken on the paths the run took. Not exercised: the 1.3, run-time and
-  debugger builds (no binary or disk exists for them), `CHAIN`, `EXEC`, `OUTPUT#`, `CATALOG`'s other stages, events
+  debugger builds (no binary or disk was known for them), `CHAIN`, `EXEC`, `OUTPUT#`, `CATALOG`'s other stages, events
   (`ON KBD`, `ON EOF#`), `ON ERR`, the module routine table's entries, and every error path but the ones the run hit.
 - **With the disk:** `InterpreterMatchesTheDisk` passes (the 1.23 build is byte for byte the disk's `SOS.INTERP`),
   and `tools/Test-Apple3Dap.mjs` (a breakpoint on `ExecuteStatement` as `HELLO` runs) and
@@ -226,17 +226,31 @@ line number moves the pointer to the next one.
 Verified by the two tests above, with the documentation lint run over the 1.1 and 1.3 builds too, and by booting the
 disk to its prompt. The debugger recognizes 1.1 too; the routines' contracts were checked in it on 1.23 only.
 
+## Business BASIC 1.3
+
+1.3's interpreter turned up on Washington Apple Pi's disk 3BSB-19 (side A, `APPLE-3-WAP-bsb-19a.dsk`): 26,461 bytes,
+loading at $5000, SHA-256 `4097E292...6F040C` (the digest test has it whole). `VERSION` = 130, until then the listing as
+printed, now builds it.
+
+- BD25. The code is the listing's but for one call, `ProgramPrefix::StripFileName` in `CommandLoop` (Apple's `JSR
+  SPROGPFX` in `MAIN`), which the file lacks. The source files on the disk's side B have it, so Apple's source is later
+  than the disk's binary. The run-time and debugger variants keep the call, and their digests are as they were.
+- BD26. The bytes in reserved storage are whatever was in memory, as in 1.23, and are given as bytes.
+
+Verified by the two tests in the table above, the lint over the 1.3 build, and `Apple3BusinessBasicTests`, which boots
+each version from an SDK-built disk and debugs a program in it.
+
 ## The invokable modules
 
-READCRT.INV, TIMESET.INV, VOLUMES.INV, DOWNLOAD.INV, REQUEST.INV and BGRAF.INV came from their files on the 1.23 disk
-(the 1.1 disk's are the same bytes), read from the disassembly with the disk's programs and `.DOC` programs that use them. No
-listing of them is known. The System Demo disk has another READCRT.INV, 104 bytes of code to this one's 82, which isn't
+READCRT.INV, TIMESET.INV, VOLUMES.INV, DOWNLOAD.INV, REQUEST.INV, BGRAF.INV and RENUMBER.INV came from their files on
+the 1.23 disk (the 1.1 disk's are the same bytes), read from the disassembly with the disk's programs and `.DOC` programs
+that use them. No listing of them is known. The System Demo disk has another READCRT.INV, 104 bytes of code to this one's 82, which isn't
 converted.
 
 - BD23. The names in `Also:` (BBINV) are those the files keep: each procedure's, cut to 8 characters as `PERFORM`
   compares them, and the labels one procedure exports to another (`.DEF` and `.REF` records: CLRBUF, CURDEVNU, BUFPNTR,
   BUFFER and DOARRAY2; and REQUEST's REQNUM, BUF, RETURN, RETADR, BLDSTRN, BUFPNT, GETPARMS, ERROR, MOVESTR, DOARRAY and
-  GETRFNM; and 26 in BGRAF). All other names are ours, and those of BASIC's memory are its source's.
+  GETRFNM; and 26 in BGRAF and 20 in RENUMBER). All other names are ours, and those of BASIC's memory are its source's.
 - BD24. A source assembles what `INVOKE` leaves in memory, with the relocation tables zero, so it can be read, linked
   and debugged at its address. `BusinessBasicModule` fills the tables. A built file isn't Apple's byte for byte: where
   Apple's links a word in one procedure to a label in another by name, ours lists the word as relative to the module,

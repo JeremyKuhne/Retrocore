@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Apple2;
 ///   it returns and the errors it gives.
 ///  </para>
 /// </remarks>
-public sealed class Apple2Disk35Card
+public sealed class Apple2Disk35Card : IApple2SlotCard
 {
     // SmartPort's commands, less the extended bit, which is bit 6.
     private const int StatusCommand = 0;
@@ -64,7 +64,7 @@ public sealed class Apple2Disk35Card
     private const int TaggedBlockSize = 12 + BlockSize;
 
     private readonly Apple2Bus _bus;
-    private readonly Apple2Disk35Drive[] _drives;
+    private readonly Apple2SimpleDisk35Drive[] _drives;
 
     // What the last call returns.
     private byte _a;
@@ -89,7 +89,7 @@ public sealed class Apple2Disk35Card
     /// <summary>
     ///  Gets the card's two drives, SmartPort units 1 and 2.
     /// </summary>
-    public IReadOnlyList<Apple2Disk35Drive> Drives => _drives;
+    public IReadOnlyList<Apple2SimpleDisk35Drive> Drives => _drives;
 
     /// <summary>
     ///  Gets the bus's cycle count, for the drives' activity.
@@ -117,12 +117,17 @@ public sealed class Apple2Disk35Card
     private byte Slot16 => (byte)(Slot << 4);
 
     /// <summary>
-    ///  Resets the card. The drives keep their disks.
+    ///  Resets the card. The drives keep their disks, which Apple's card looks at as it starts, so none is a new one to
+    ///  the calls that follow.
     /// </summary>
     public void Reset()
     {
         _a = _x = _y = 0;
-        foreach (Apple2Disk35Drive drive in _drives) { drive.Reset(); }
+        foreach (Apple2SimpleDisk35Drive drive in _drives)
+        {
+            drive.Reset();
+            drive.TakeSwitched();
+        }
     }
 
     /// <summary>
@@ -191,6 +196,7 @@ public sealed class Apple2Disk35Card
     {
         _x = Slot16;
         _y = (byte)(0xC0 | Slot);
+        _drives[0].TakeSwitched();
         if (_drives[0].Disk is not { } disk)
         {
             _a = Offline;
@@ -244,6 +250,7 @@ public sealed class Apple2Disk35Card
         if (_bus.Peek(list) != ParameterCounts[code]) { return BadParameterCount; }
 
         SmartPortList call = new(_bus, list, extended);
+        if (call.Unit > _drives.Length && !IsHighBitStatus(code, call)) { return BadUnit; }
         return code switch
         {
             StatusCommand => Status(call),
@@ -258,6 +265,13 @@ public sealed class Apple2Disk35Card
             _ => BadControl
         };
     }
+
+    // An extended STATUS of code 0 may name a drive with bit 7 set.
+    private bool IsHighBitStatus(int command, SmartPortList call) => command == StatusCommand
+        && call.Extended
+        && call.Parameter(0) == 0
+        && call.Unit > 0x80
+        && call.Unit <= 0x80 + _drives.Length;
 
     /// <summary>
     ///  Runs a ProDOS call, with its parameters in $42-$47, turned into SmartPort's as Apple's host firmware turns them
@@ -274,9 +288,9 @@ public sealed class Apple2Disk35Card
         byte error = command switch
         {
             0 => ProDOSStatus(unit),
-            1 => Transfer(unit, block, buffer, write: false, extended: false),
-            2 => Transfer(unit, block, buffer, write: true, extended: false),
-            _ => FormatUnit(unit, extended: false)
+            1 => Moved(Transfer(unit, block, buffer, write: false, extended: false), BlockSize),
+            2 => Moved(Transfer(unit, block, buffer, write: true, extended: false), BlockSize),
+            _ => unit == 0 ? BadCommand : FormatUnit(unit, extended: false)
         };
 
         return error switch
@@ -303,13 +317,20 @@ public sealed class Apple2Disk35Card
     }
 
     /// <summary>
-    ///  ProDOS's status: the block count in X and Y, and $2B for a write-protected disk.
+    ///  ProDOS's status: the block count in X and Y, and $2B for a write-protected disk. Unit 0, the controller, is
+    ///  offline, with X = 0 and Y = 1.
     /// </summary>
     /// <param name="unit">The SmartPort unit.</param>
     /// <returns>The error.</returns>
     private byte ProDOSStatus(int unit)
     {
-        byte error = DriveFor(unit, extended: false, out Apple2Disk35Drive? drive);
+        if (unit == 0)
+        {
+            _y = 1;
+            return Offline;
+        }
+
+        byte error = DriveFor(unit, extended: false, out Apple2SimpleDisk35Drive? drive);
         if (error != NoError || drive?.Disk is not { } disk) { return error; }
         _x = (byte)disk.BlockCount;
         _y = (byte)(disk.BlockCount >> 8);
@@ -317,19 +338,19 @@ public sealed class Apple2Disk35Card
     }
 
     /// <summary>
-    ///  Finds a unit's drive with a disk in it. An extended call's first after a disk change gets $2E, as Apple's card
-    ///  gives it; a standard call just takes the new disk.
+    ///  Finds a unit's drive with a disk in it. An extended call's first after a disk goes in or comes out gets $2E, as
+    ///  Apple's card gives it; a standard call just takes the change.
     /// </summary>
     /// <param name="unit">The SmartPort unit.</param>
     /// <param name="extended">Whether the call is an extended one.</param>
     /// <param name="drive">The drive, when there is one.</param>
     /// <returns>0; $11 for no such drive; $2E for a changed disk; $2F for no disk.</returns>
-    private byte DriveFor(int unit, bool extended, out Apple2Disk35Drive? drive)
+    private byte DriveFor(int unit, bool extended, out Apple2SimpleDisk35Drive? drive)
     {
         drive = unit >= 1 && unit <= _drives.Length ? _drives[unit - 1] : null;
         if (drive is null) { return BadUnit; }
-        if (drive.Disk is null) { return Offline; }
-        return drive.TakeSwitched() && extended ? DiskSwitched : NoError;
+        if (drive.TakeSwitched() && extended) { return DiskSwitched; }
+        return drive.Disk is null ? Offline : NoError;
     }
 
     /// <summary>
@@ -343,10 +364,10 @@ public sealed class Apple2Disk35Card
     /// <returns>The error.</returns>
     private byte Transfer(int unit, uint block, ushort buffer, bool write, bool extended)
     {
-        byte error = DriveFor(unit, extended, out Apple2Disk35Drive? drive);
+        byte error = DriveFor(unit, extended, out Apple2SimpleDisk35Drive? drive);
         if (error != NoError || drive?.Disk is not { } disk) { return error; }
-        if (block >= disk.BlockCount) { return BadBlock; }
         if (write && disk.IsReadOnly) { return NoWrite; }
+        if (block >= disk.BlockCount) { return BadBlock; }
         drive.Touch(block, write);
         Span<byte> bytes = stackalloc byte[BlockSize];
         if (write)
@@ -376,27 +397,25 @@ public sealed class Apple2Disk35Card
     private byte TaggedBlock(SmartPortList call, bool write)
     {
         if (call.Unit == 0) { return BadUnit; }
-        if ((call.Parameter(0) | (call.Parameter(1) << 8)) != TaggedBlockSize) { return BadControlParameter; }
-        byte error = DriveFor(call.Unit, call.Extended, out Apple2Disk35Drive? drive);
+        byte error = DriveFor(call.Unit, call.Extended, out Apple2SimpleDisk35Drive? drive);
         if (error != NoError || drive?.Disk is not { } disk) { return error; }
         if (disk.IsMfm) { return IOError; }
+        if ((call.Parameter(0) | (call.Parameter(1) << 8)) != TaggedBlockSize) { return BadControlParameter; }
         uint block = (uint)(call.Parameter(2) | (call.Parameter(3) << 8));
-        if (block >= disk.BlockCount) { return BadBlock; }
         if (write && disk.IsReadOnly) { return NoWrite; }
+        if (block >= disk.BlockCount) { return BadBlock; }
         drive.Touch(block, write);
         Span<byte> bytes = stackalloc byte[TaggedBlockSize];
         if (write)
         {
             ReadMemory(call.Buffer, bytes);
             disk.WriteBlock(block, bytes[12..]);
-        }
-        else
-        {
-            bytes[..12].Clear();
-            disk.ReadBlock(block, bytes[12..]);
-            WriteMemory(call.Buffer, bytes);
+            return NoError;
         }
 
+        bytes[..12].Clear();
+        disk.ReadBlock(block, bytes[12..]);
+        WriteMemory(call.Buffer, bytes);
         return Moved(NoError, TaggedBlockSize);
     }
 
@@ -425,7 +444,7 @@ public sealed class Apple2Disk35Card
     /// <returns>The error.</returns>
     private byte FormatUnit(int unit, bool extended)
     {
-        byte error = DriveFor(unit, extended, out Apple2Disk35Drive? drive);
+        byte error = DriveFor(unit, extended, out Apple2SimpleDisk35Drive? drive);
         if (error != NoError || drive?.Disk is not { } disk) { return error; }
         if (disk.IsReadOnly) { return NoWrite; }
         drive.Touch(0, write: true);
@@ -434,7 +453,7 @@ public sealed class Apple2Disk35Card
     }
 
     /// <summary>
-    ///  INIT: resets the card, whatever the unit, as Apple's card restarts itself.
+    ///  INIT: resets the card, whichever of its units the call names, as Apple's card restarts itself.
     /// </summary>
     /// <returns>No error.</returns>
     private byte Initialize()
@@ -459,8 +478,7 @@ public sealed class Apple2Disk35Card
         }
         else
         {
-            if (call.Unit > _drives.Length) { return BadUnit; }
-            length = _drives[call.Unit - 1].Status(code, call.Extended, answer);
+            length = _drives[(call.Unit & 0x7F) - 1].Status(code, call.Extended, answer);
         }
 
         if (length < 0) { return BadControl; }
@@ -496,10 +514,10 @@ public sealed class Apple2Disk35Card
 
     /// <summary>
     ///  CONTROL, whose list starts with its length, as Apple's card answers it. A drive takes 0 (forget the disk and
-    ///  look again, which, as Apple's card's control 0 (<c>Control::Reset</c>) checks the disk, is $2F with no disk and takes a changed disk, with $2E
-    ///  for an extended call) and 4 (eject); 9 (sides) and $0A (interleave), which take one byte, change nothing here. Codes $0C
-    ///  to $13, which reach into the card's own 65C02, are taken and do nothing, but for $12, which would run code
-    ///  there. Unit 0 takes only $0C and $0E-$13.
+    ///  look again: Apple's <c>Control::Reset</c> checks the disk, so it is $2F with no disk, and takes a changed disk,
+    ///  with $2E for an extended call) and 4 (eject); 9 (sides) and $0A (interleave), which take one byte, change
+    ///  nothing here. Codes $0C to $13, which reach into the card's own 65C02, do nothing here, but $0C, $10 and $13
+    ///  want their lists' lengths, and $12, which would run code there, is refused. Unit 0 takes only $0C and $0E-$13.
     /// </summary>
     /// <param name="call">The parameter list.</param>
     /// <returns>The error.</returns>
@@ -507,12 +525,15 @@ public sealed class Apple2Disk35Card
     {
         int code = call.Parameter(0);
         int length = _bus.Peek(call.Buffer) | (_bus.Peek((ushort)(call.Buffer + 1)) << 8);
-        if (length >= 0x400) { return BadControlParameter; }
-        if (call.Unit > _drives.Length) { return BadUnit; }
         if (code >= 0x14 || code == 0x12) { return BadControl; }
-        if (call.Unit == 0) { return code is 0x0C or (>= 0x0E and <= 0x13) ? NoError : BadControl; }
+        if (call.Unit == 0 && code is < 0x0C or 0x0D) { return BadControl; }
+        if (length >= 0x400) { return BadControlParameter; }
 
-        Apple2Disk35Drive drive = _drives[call.Unit - 1];
+        // $0C, $10 and $13 take an address in the card's memory, and $0C a byte to store there.
+        if (code is 0x0C or 0x10 or 0x13) { return length == (code == 0x0C ? 3 : 2) ? NoError : BadControlParameter; }
+        if (call.Unit == 0) { return NoError; }
+
+        Apple2SimpleDisk35Drive drive = _drives[call.Unit - 1];
         switch (code)
         {
             case 0x00:
@@ -576,4 +597,16 @@ public sealed class Apple2Disk35Card
     /// <param name="address">Its low byte's address.</param>
     /// <returns>The word.</returns>
     private ushort Word(ushort address) => (ushort)(_bus.Peek(address) | (_bus.Peek((ushort)(address + 1)) << 8));
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.ReadPort(int port, byte floatingBus) => ReadPort(port, floatingBus, sideEffects: true);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPort(int port, byte floatingBus) => ReadPort(port, floatingBus, sideEffects: false);
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.WritePort(int port, byte value) => WritePort(port, value);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPage(byte offset) => Disk35Rom.Bytes[offset];
 }

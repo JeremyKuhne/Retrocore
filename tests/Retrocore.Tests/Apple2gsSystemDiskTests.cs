@@ -38,6 +38,21 @@ public class Apple2gsSystemDiskTests
         return File.ReadAllBytes(path);
     }
 
+    /// <summary>
+    ///  Builds a disk that starts ProDOS 8 and BASIC.SYSTEM, or ends the test inconclusive without them.
+    /// </summary>
+    /// <param name="blocks">The disk's size.</param>
+    /// <returns>Its blocks in order.</returns>
+    public static byte[] BuildProDos8OrSkip(int blocks)
+    {
+        SosVolume source = SosVolume.Read(LoadOrSkip("prodos-2.4.dsk"), proDosOrder: false);
+        SosVolumeBuilder builder = new("WORK", blocks);
+        builder.BootFrom(source);
+        builder.Add(source, "PRODOS");
+        builder.Add(source, "BASIC.SYSTEM");
+        return builder.Build(proDosOrder: true);
+    }
+
     // The Super Hi-Res picture, its control bytes and palettes.
     private static string Picture(Apple2gsMachine machine)
     {
@@ -62,12 +77,7 @@ public class Apple2gsSystemDiskTests
     public void ProDos8SavesAndRunsAProgram(Apple2gsRomVersion version, int blocks)
     {
         Apple2gsMachine machine = Apple2gsRoms.LoadMachineOrSkip(version);
-        SosVolume source = SosVolume.Read(LoadOrSkip("prodos-2.4.dsk"), proDosOrder: false);
-        SosVolumeBuilder builder = new("WORK", blocks);
-        builder.BootFrom(source);
-        builder.Add(source, "PRODOS");
-        builder.Add(source, "BASIC.SYSTEM");
-        byte[] image = builder.Build(proDosOrder: true);
+        byte[] image = BuildProDos8OrSkip(blocks);
         DiskPort disks = machine.Bus.MegaII.Disks;
         if (blocks == 280)
         {

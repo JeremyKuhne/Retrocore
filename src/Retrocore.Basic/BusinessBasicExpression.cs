@@ -48,7 +48,7 @@ internal sealed class BusinessBasicExpression
     private static readonly HashSet<string> s_refused =
     [
         "RND(", "FRE", "PDL(", "BUTTON(", "TYP(", "REC(", "EOF", "ERR", "ERRLIN", "KBD", "TIME$", "DATE$", "PREFIX$",
-        "HPOS", "VPOS", "OUTREC", "INDENT", "EXFN.", "EXFN%.", "SPC(", "TAB("
+        "PROGPREFIX$", "HPOS", "VPOS", "OUTREC", "INDENT", "EXFN.", "EXFN%.", "SPC(", "TAB("
     ];
 
     private readonly BasicVariables _variables;

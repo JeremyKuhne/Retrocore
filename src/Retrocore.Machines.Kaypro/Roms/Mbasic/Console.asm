@@ -14,9 +14,9 @@
 ;;   text with backslashes, not exclamation marks.
 ;; - <PrintUsing> is `PRINT USING`, matching BIPRTU.ASM routine for routine: it scans the format string for string
 ;;   fields (\ \, ! and &), numeric fields (# . + - , ** $$ **$ and ^^^^), and the literal escape _, printing each
-;;   value through <PUFOUT> or <TakeSubstring> and reusing the format until the values run out.
-;; - <PrintCharacter> prints a character on the current device: an open file when <ActiveFile> is set (<FILOUT>), the
-;;   printer when <PrinterOutput> is set (<SendToPrinter>, tracking <PrinterColumn> against the width in
+;;   value through <FormatWithFlags> or <TakeSubstring> and reusing the format until the values run out.
+;; - <PrintCharacter> prints a character on the current device: an open file when <ActiveFile> is set (<PrintToFile>),
+;;   the printer when <PrinterOutput> is set (<SendToPrinter>, tracking <PrinterColumn> against the width in
 ;;   <PrinterWidth>), and otherwise the console (<PrintOnConsole>, tracking <CursorColumn> against the width in
 ;;   <TerminalWidth>, and printing nothing while Control-O has output suppressed). Tabs become spaces to the next
 ;;   multiple of 8, and a line at the width wraps. <PrintNewLine> prints a new line, <ResetColumn> resets the column
@@ -118,7 +118,7 @@
     INC A                           ; zero when the number is $FFFF
     LD A,'!'
     CALL Z,PrintCharacter           ; a typed line shows ! for its number
-    CALL NZ,LINPRT
+    CALL NZ,PrintInteger
     LD A,' '
     CALL PrintCharacter
     LD HL,InputBuffer               ; HL = the text in InputBuffer
@@ -436,7 +436,7 @@
     LD A,[HL]
     OR A
     SCF
-    JP Z,POPHRT                     ; done at the zero, with carry set
+    JP Z,PopHlAndReturn             ; done at the zero, with carry set
     INC HL
     LD A,[HL]                       ; move the next character down
     DEC HL
@@ -581,7 +581,7 @@
 ;; Also: PRINUS (GWBAS)
 .proc PrintUsing
     CALL EvaluateExpression::AfterCharacter ; evaluate the format string
-    CALL CHKSTR                     ; it must be a string
+    CALL CheckString                ; it must be a string
     CALL CheckCharacter             ; check for the semicolon
     .byte ';'
     EX DE,HL                        ; DE = the text pointer
@@ -834,8 +834,8 @@
     CP 25
     JP NC,IllegalFunctionCall       ; more than 24 is an FC error
     LD A,D
-    OR $80                          ; bit 7 asks PUFOUT for formatted output
-    CALL PUFOUT                     ; format the number into a string
+    OR $80                          ; bit 7 asks FormatWithFlags for formatted output
+    CALL FormatWithFlags            ; format the number into a string
     CALL PrintText                  ; and print it
 .endproc
 
@@ -943,7 +943,7 @@
     JP Z,FinishUsing                ; nothing left to print
     PUSH BC                         ; save the counts
     CALL EvaluateExpression         ; evaluate the value to print
-    CALL CHKSTR                     ; it must be a string
+    CALL CheckString                ; it must be a string
     POP BC
     PUSH BC
     PUSH HL
@@ -992,7 +992,7 @@
 
 ;; Prints the character in A on the current device: an open file, the printer, or the console.
 ;;
-;; With <ActiveFile> set, the character goes to the file through <FILOUT>. With <PrinterOutput> set, it goes to the
+;; With <ActiveFile> set, the character goes to the file through <PrintToFile>. With <PrinterOutput> set, it goes to the
 ;; printer, here: backspace moves <PrinterColumn> back, tab prints spaces to the next multiple of 8, Return sets
 ;; <PrinterColumn> to 0, the control characters below it leave it alone, and any other character at the width in
 ;; <PrinterWidth> ($FF for none) ends the line first. Otherwise it goes to the console through <PrintOnConsole>.
@@ -1003,7 +1003,7 @@
     PUSH AF
     PUSH HL
     CALL IsOutputToFile             ; is a file open for output?
-    JP NZ,FILOUT                    ; yes: write the character to it
+    JP NZ,PrintToFile               ; yes: write the character to it
     POP HL
     LD A,[PrinterOutput]            ; LPRINT or LLIST
     OR A
@@ -1177,27 +1177,27 @@
 
 ;; Reads a character for <ReadLine>: from the file being loaded when <ActiveFile> is set, otherwise from the console.
 ;;
-;; At the end of the file being loaded, it closes it (<PRGFIN>), then goes back to CHAIN (<CHNRET>) if <Chaining> is
-;; set, runs the program through <NextStatement> if the load was a RUN (<RunAfterLoad>), or prints Ok and returns
-;; zero.
+;; At the end of the file being loaded, it closes it (<CloseProgramFile>), then goes back to CHAIN (<FinishChain>) if
+;; <Chaining> is set, runs the program through <NextStatement> if the load was a RUN (<RunAfterLoad>), or prints Ok
+;; and returns zero.
 ;;
 ;; Out:   A = the character, zero at the end of a loaded file
 ;; Also: INCHR (GWBAS)
 .proc ReadLineCharacter
     CALL IsOutputToFile             ; reading a file?
     JP Z,ReadKey                    ; no: the console
-    CALL INDSKC                     ; read a character from it, carry = the end
+    CALL ReadFileCharacter          ; read a character from it, carry = the end
     RET NC
     PUSH BC
     PUSH DE
     PUSH HL
-    CALL PRGFIN                     ; close the file
+    CALL CloseProgramFile           ; close the file
     POP HL
     POP DE
     POP BC
     LD A,[Chaining]                 ; a CHAIN in progress?
     OR A
-    JP NZ,CHNRET                    ; yes: back to the chain code
+    JP NZ,FinishChain               ; yes: back to the chain code
     LD A,[RunAfterLoad]             ; RUN "file", or LOAD "file",R?
     OR A
     JP Z,Loaded

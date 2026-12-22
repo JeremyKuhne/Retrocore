@@ -182,7 +182,7 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
 3. **Chips are shared, in `Retrocore.Machines.Chips`.** The existing `Via6522` and `Scc8530` (which gains what the Mac
    uses and it lacked: the status-modified vector in RR2, now built, and W/REQ [18]; its DCD interrupts, which the
    mouse uses, already exist); a new `Iwm` from the IWM specification and drawing [8] [9] [10] [11], which the SWIM of
-   the 3.5 controller's hardware mode ([Disk35Hardware.md](Disk35Hardware.md)) contains and a later IIc also needs;
+   the 3.5 controller's hardware mode ([Apple2.md](../Apple2.md#apples-card-in-full)) contains and a later IIc also needs;
    `SonyDrive`, moved from `LisaSonyDrive` (which has the 400K drive's speed byte and the 800K drive's zones and sides)
    and given the Mac's source of the 400K drive's speed, the PWM value from RAM [12] [13]; a new `Ncr5380` with a
    `ScsiBus` and a SCSI hard disk over `IBlockDevice` [17]; and a new `MacRealTimeClock` [2] [1 ch. 3].
@@ -208,10 +208,10 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
 ## Shape in the code base
 
 A new machine project, `Retrocore.Machines.Macintosh`, with `MacintoshMachine`, `MacModel`, `ClassicMacBus`,
-`MacSeBus`, `MacVideo` (video, sound and disk-speed fetches), `MacAudio`, `MacKeyboard` and `MacKeypad` (the serial
-protocol), `MacMouse`, `AdbTransceiver`, `AdbKeyboard` and `AdbMouse`, and `MacDebugTarget`; in
-`Retrocore.Machines.Chips`, `Iwm`, `SonyDrive`, `Ncr5380`, `ScsiBus`, `ScsiHardDisk` and `MacRealTimeClock`; and, for
-the SE, a new CPU project for the PIC1654S if decision 4 stands.
+`MacSeBus`, `MacVideo` (video, sound and disk-speed fetches), `MacAudio`, `MacKeyboard` (the serial protocol),
+`MacMouse`, `AdbTransceiver`, `AdbKeyboard` and `AdbMouse`, and `MacDebugTarget`; in `Retrocore.Machines.Chips`,
+`Iwm`, `SonyDrive`, `Ncr5380`, `ScsiBus`, `ScsiHardDisk` and `MacRealTimeClock`; and, for the SE, a new CPU project
+for the PIC1654S if decision 4 stands.
 
 What it reuses:
 
@@ -227,10 +227,10 @@ What it reuses:
 What is missing:
 
 - the BBU's map and timing;
-- the IWM, and the 400K drive's speed taken from the PWM value in RAM;
+- the 400K drive's speed taken from the PWM value in RAM;
 - the NCR 5380, a SCSI bus and hard disk, and partitioned disk images;
 - the real-time clock's parameter RAM file;
-- the serial keyboard and keypad, the ADB transceiver (and a PIC1654S core), the ADB keyboard and mouse;
+- the ADB transceiver (and a PIC1654S core), the ADB keyboard and mouse;
 - the SCC's W/REQ;
 - trap names for the debugger and disassembler;
 - MFS and HFS readers.
@@ -253,13 +253,16 @@ What is missing:
 
 ## Progress
 
-- **The 128K's and 512K's board** (phases 0 and 2): `MacintoshMachine` with `ClassicMacBus`, `MacVideo`, `MacModel` and
-  the real-time clock's 20-byte part, without the drives, keyboard, mouse, sound and serial ports. Apple's ROMs for
-  both test the machine and reach the disk with the blinking question mark, whose two screens are the same as MAME's
-  (`MacintoshMachineTests`). From reset to where the 128K's ROM first lets interrupts in, some 928,000 instructions, it
-  runs the same ones as in MAME (`MacOracleTests`), leaving out its beep's waits for vertical blanking. MAME's machine
-  has no memory waits, so the clocks aren't compared: the waits the board gives are checked against the PALs, and those
-  of the VIA's cycles against the 68000's manual.
+- **The 128K's and 512K's board** (phases 0 and 2): `MacintoshMachine` with `ClassicMacBus`, `MacVideo`, `MacModel`
+  and the real-time clock's 20-byte part, without the drives and serial ports. Apple's ROMs for both test the machine
+  and reach the disk with the blinking question mark, whose two screens are the same as MAME's
+  (`MacintoshMachineTests`). From reset to where the 128K's ROM first lets interrupts in, some 928,000 instructions,
+  it runs the same ones as in MAME (`MacOracleTests`), leaving out its beep's waits for vertical blanking. MAME's
+  machine has no memory waits, so the clocks aren't compared: the waits the board gives are checked against the PALs,
+  and those of the VIA's cycles against the 68000's manual.
+- **Sound, the keyboard, the keypad and the mouse** (phase 2): `MacAudio`, `MacKeyboard` and `MacMouse`. With Apple's
+  ROM, the beep is MAME's 602 Hz for the same time, the keys, the button and the pointer reach low memory, and the
+  keyboard's model, `$03`, is what Apple's own keyboard firmware gives in MAME.
 - **The SCC's vector** (phase 1): RR2 read on channel B has the interrupt's status, high or low. W/REQ is still to
   come.
 
@@ -280,6 +283,12 @@ What is missing:
   write strobes together, its reset, and moves the board's clock. Here the clocks are always in step.
 - **The clock.** The seconds answer a second set of commands, `z0010001` to `z0011101`, that *Inside Macintosh* [23]
   doesn't list: the ROMs read them both ways to compare. Where the 20 bytes lie in the 256-byte part is still open.
+- **Sound.** The schematic's counters [7] load the sound byte, count the 68000's clocks to 255 and stop, and the output
+  is high once they have: a 0 is 97 of a line's 352 clocks, and 255 all of them. PB7 holds them clear. PA0-PA2 switch
+  resistors in parallel with a fixed one, so volume 0 isn't silent.
+- **The keyboard.** The U.S. keyboard's Y sends `$21` [6], not the `$13` of [2]'s figure. Its answer to Model Number,
+  which the documents don't give, is `$03`, and `$13` with the keypad, from Apple's firmware in MAME. The keyboard
+  takes about 3 ms to start a command there; the documents give no time, and here it is 330 µs.
 - **PB6.** The documents say horizontal blanking, and the prototype's PAL gives a bit of its word counter; the
   documents are followed.
 
@@ -310,7 +319,7 @@ Then, from the documents (and the dumps where they hold the answer):
 - The real-time clock's commands, write protect and test register, and how the 256-byte part addresses its parameter
   RAM (no chip specification has been found: from [1 ch. 3] [23] [24] and the ROMs' own clock code).
 - The 400K drive's speed: how the PWM byte maps to the motor's speed [12], and how the ROM's speed table finds it.
-- The keyboards: the M0110 and M0110A's key codes, the keypad's protocol and the timing of Inquiry [2] [6] [1 ch. 7].
+- The M0110A keyboard's key codes [1 ch. 7].
 - The ADB transceiver: that it is a PIC1654 (its 1 KB dump, if it holds 512 12-bit words in 16 bits each, against the
   PIC1654's 512 × 12 ROM [27]), that its firmware follows the states on ST0/ST1 that [28] gives, and whether it runs
   without anything else.

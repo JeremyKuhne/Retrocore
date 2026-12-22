@@ -11,8 +11,8 @@ using Retrocore.Media;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the debugger's support of Business BASIC's versions, 1.23 and 1.1, each booted from a SOS disk built from
-///  the SDK's sources.
+///  Verifies the debugger's support of Business BASIC's versions, 1.23, 1.1 and 1.3, each booted from a SOS disk built
+///  from the SDK's sources.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -24,27 +24,33 @@ namespace Retrocore.Tests;
 public sealed class Apple3BusinessBasicTests
 {
     // Where the interpreter's code can be.
-    private const uint FirstAddress = 0x5200;
+    private const uint FirstAddress = 0x5000;
     private const uint KernelStart = 0xB800;
 
     // The register that says which bank $2000-$9FFF shows.
     private const ushort BankRegister = 0xFFEF;
 
     /// <summary>
-    ///  With each version in memory, the debugger finds its hooks and its source, not the other's, stops at an error
+    ///  With each version in memory, the debugger finds its hooks and its source, not another's, stops at an error
     ///  with its message, and reads the program and its variables.
     /// </summary>
-    /// <param name="first">Whether the version is 1.1, rather than 1.23.</param>
+    /// <param name="version">The version, as its source's <c>VERSION</c> has it.</param>
     /// <param name="signOn">Its sign-on's version.</param>
     [TestMethod]
-    [DataRow(false, "v1.23")]
-    [DataRow(true, "v1.1")]
-    public void DebuggerFindsTheVersionInMemory(bool first, string signOn)
+    [DataRow(123, "v1.23")]
+    [DataRow(110, "v1.1")]
+    [DataRow(130, "v1.3")]
+    public void DebuggerFindsTheVersionInMemory(int version, string signOn)
     {
         string sdk = SosBootDiskTests.SdkDirectory;
         string source = Path.Join(Apple3SdkModules.Directory(sdk), "BusinessBasic", "BusinessBasic.asm");
-        AssemblyResult interpreter = Apple3SdkModules.AssembleBusinessBasic(source);
-        if (first) { interpreter = Apple3SdkModules.AssembleBusinessBasic11(source); }
+        AssemblyResult interpreter = version switch
+        {
+            110 => Apple3SdkModules.AssembleBusinessBasic11(source),
+            130 => Apple3SdkModules.AssembleBusinessBasic13(source),
+            _ => Apple3SdkModules.AssembleBusinessBasic(source),
+        };
+
         SosInterpreterFile code = SosInterpreterFile.Read(interpreter.Sections[0].Bytes.ToArray());
         SosVolumeBuilder disk = Apple3SdkModules.BuildSosBootDisk(sdk, "BASIC", code.LoadAddress, code.Code);
 
@@ -72,7 +78,7 @@ public sealed class Apple3BusinessBasicTests
         BasicRom rom = target.BasicRom ?? throw new AssertFailedException("No Business BASIC in memory.");
         rom.Gone.Should().Be(gone);
 
-        // Names both versions define change to 1.1's once it is found in memory; 1.23's are first already.
+        // Names several versions define change to this one's once it is found in memory; 1.23's are first already.
         target.AddLoadedModules(debug);
         target.AddLoadedModules(debug).Should().BeFalse("the version in memory is first now");
 
@@ -95,7 +101,7 @@ public sealed class Apple3BusinessBasicTests
         RunTo(rom.Gone);
         debug.Resolve("ExecuteStatement", target).Should().Be(gone);
 
-        // Where memory shows Business BASIC's source, it is this version's, though a few of the other's bytes match.
+        // Where memory shows Business BASIC's source, it is this version's, though a few of another's bytes match.
         DebugInfo own = new();
         own.Add(new SourceMapModule(interpreter, area: null));
         string? folder = Path.GetDirectoryName(Path.GetFullPath(source));

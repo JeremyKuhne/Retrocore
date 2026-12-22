@@ -383,6 +383,12 @@ public sealed partial class Via6522
     }
 
     /// <summary>
+    ///  Gets whether the VIA drives CB2, as serial output or as an output line, rather than taking it as an input.
+    ///  <see cref="OutputVersion"/> changes with it.
+    /// </summary>
+    public bool CB2IsOutput => ShiftMode >= 4 || (ShiftMode == 0 && CB2Mode >= 4);
+
+    /// <summary>
     ///  Gets CB1's generated serial clock, or the external pin in non-generated modes.
     /// </summary>
     public bool CB1Output

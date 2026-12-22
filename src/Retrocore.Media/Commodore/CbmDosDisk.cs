@@ -161,7 +161,10 @@ public sealed class CbmDosDisk
                     (entry[2] & 0x80) != 0,
                     entry[3],
                     entry[4],
-                    entry[0x1E] | (entry[0x1F] << 8)));
+                    entry[0x1E] | (entry[0x1F] << 8))
+                {
+                    IsLocked = (entry[2] & 0x40) != 0
+                });
             }
 
             return files;
@@ -211,6 +214,22 @@ public sealed class CbmDosDisk
     }
 
     /// <summary>
+    ///  Gets what stops the directory's chain before its end, or null: a link that leaves the directory's track or
+    ///  loops. The files after it are not in <see cref="Files"/>.
+    /// </summary>
+    internal string? DirectoryProblem
+    {
+        get
+        {
+            (int track, int sector, _) = Entries()[^1];
+            ReadOnlySpan<byte> last = Sector(track, sector);
+            return last[0] == 0
+                ? null
+                : $"The directory breaks off: sector {sector} leads to track {last[0]}, sector {last[1]}.";
+        }
+    }
+
+    /// <summary>
     ///  Reads a file's bytes by following its chain of blocks.
     /// </summary>
     /// <param name="name">The file's name, as <see cref="Files"/> gives it; the first entry with it is read.</param>
@@ -222,6 +241,18 @@ public sealed class CbmDosDisk
         CbmDosFile file = Files.FirstOrDefault(entry => entry.Name == name)
             ?? throw new FileNotFoundException($"The disk has no file named {name}.", name);
 
+        return ReadFile(file);
+    }
+
+    /// <summary>
+    ///  Reads the bytes of a file <see cref="Files"/> gave, by following its chain of blocks.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <returns>The bytes; a program file's start with its load address.</returns>
+    /// <exception cref="InvalidDataException">The chain leaves the disk or loops.</exception>
+    public byte[] ReadFile(CbmDosFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
         List<byte> data = [];
         int track = file.Track;
         int sector = file.Sector;
@@ -230,7 +261,7 @@ public sealed class CbmDosDisk
             if (blocks == GcrLayout.Sectors || !IsSector(track, sector))
             {
                 throw new InvalidDataException(
-                    $"{name}'s chain of blocks leaves the disk or loops, at track {track}, sector {sector}.");
+                    $"{file.Name}'s chain of blocks leaves the disk or loops, at track {track}, sector {sector}.");
             }
 
             ReadOnlySpan<byte> block = Sector(track, sector);

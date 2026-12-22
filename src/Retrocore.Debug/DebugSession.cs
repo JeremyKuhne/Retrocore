@@ -538,8 +538,10 @@ internal sealed partial class DebugSession
             MediaActions.MachineOf(Target.Devices.Installed, _recoveryId);
             _checkpoints?.History.Look(Target.Devices.Installed);
 
-            // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
+            // Putting in or taking out a card with a processor, such as the SoftCard, starts or ends its thread. The
+            // card's firmware may come with its source.
             NotifyThreadChanges(threads);
+            AddLoadedModules();
 
             if (_run is not { IsCancellationRequested: false })
             {
@@ -1427,7 +1429,7 @@ internal sealed partial class DebugSession
                 Target.Processor.Cpu,
                 args.Int("loadAddress") ?? loader.DefaultLoadAddress,
                 args.String("linkerConfiguration"),
-                supportedCpus: [.. Target.Processors.Select(processor => processor.Cpu)]);
+                supportedCpus: [.. Target.Processors.Where(cpu => cpu is not IBesideProcessor).Select(cpu => cpu.Cpu)]);
 
             if (sourceFile is not null && taker is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
@@ -2521,9 +2523,12 @@ internal sealed partial class DebugSession
 
         // The stepped CPU, when the other has the bus, finishes an instruction beside it once it has left its boundary
         // and reached the next, though it began held there: the Z80 as its count of finished instructions shows, the
-        // 6502 from its cycles beside the Z80, a one-cycle 65C02 NOP's fetch among them.
+        // 6502 from its cycles beside the Z80, a one-cycle 65C02 NOP's fetch among them. A processor beside this one may
+        // run a whole instruction in one of its cycles, as the count of boundaries it has come to shows.
         IBusTakingProcessor? steppedTaker = stepped as IBusTakingProcessor;
         ulong steppedFrom = steppedTaker?.Instructions ?? 0;
+        IBesideProcessor? steppedBeside = stepped as IBesideProcessor;
+        ulong steppedBoundaries = steppedBeside?.Boundaries ?? 0;
         bool steppedLeft = stepped is { IsInstructionBoundary: false, IsIdle: false };
 
         int budget = cpu.InstructionSteps;
@@ -2675,7 +2680,10 @@ internal sealed partial class DebugSession
 
             if (stepped is not null)
             {
-                steppedLeft |= hostFetched || stepped is { IsInstructionBoundary: false, IsIdle: false };
+                steppedLeft |= hostFetched
+                    || stepped is { IsInstructionBoundary: false, IsIdle: false }
+                    || (steppedBeside is not null && steppedBeside.Boundaries != steppedBoundaries);
+
                 _steppedFinished = steppedTaker is not null
                     ? steppedTaker.Instructions != steppedFrom
                     : steppedLeft && stepped.IsInstructionBoundary;

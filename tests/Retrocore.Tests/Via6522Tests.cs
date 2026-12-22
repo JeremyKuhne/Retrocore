@@ -420,6 +420,25 @@ public class Via6522Tests
     }
 
     /// <summary>
+    ///  CB2 is an output in the shift register's output modes, and, while the shift register is off, in the
+    ///  PCR's output modes.
+    /// </summary>
+    [TestMethod]
+    public void ShiftAndControlModesDriveCB2()
+    {
+        Via6522 via = new();
+        for (int shift = 0; shift < 8; shift++)
+        {
+            for (int control = 0; control < 8; control++)
+            {
+                via.Write(11, (byte)(shift << 2));
+                via.Write(12, (byte)(control << 5));
+                via.CB2IsOutput.Should().Be(shift == 0 ? control >= 4 : shift >= 4);
+            }
+        }
+    }
+
+    /// <summary>
     ///  Verifies disabled shifting, peeks without acknowledgement and a complete explicit reset.
     /// </summary>
     [TestMethod]

@@ -1,7 +1,8 @@
 # Disk images
 
 `retrocore media` shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
-It changes nothing on the image. From a build of this repository, run it as `Retrocore.Debug media`.
+Retrocore Desktop's [media window](#the-media-window) does the same beside your folders. Neither changes the image. From
+a build of this repository, run it as `Retrocore.Debug media`.
 
 ```text
 > retrocore media info games.dsk
@@ -35,6 +36,36 @@ image with several volumes; the first is the default. `get` replaces a file only
 that is no character as `\x` and its code. `find` looks for the text anywhere in a name, or matches the whole name when
 the text has `*` or `?`, and ignores case. With `--contents` it also looks in the files, as text and as listings, and
 shows the line. It exits with 1 when it finds nothing.
+
+## The media window
+
+The files button in Retrocore Desktop's activity bar opens the media window, **Browse Files** in a drive's menu opens it
+on that drive's disk, and `retrocore-desktop --media <image or folder>` opens it on a path. Two panes each show a
+folder, an image or a drive in tabs, with the selected file's preview below.
+
+- **Places** on the left are your folders and drives, the media libraries, the machine's drives with a disk in them, and
+  the images opened last.
+- **Images** open like folders. An image with several volumes lists them first. A file with a problem has a warning
+  sign, and its tip says what is wrong. **Open Image** opens a file whose extension is not an image's.
+- **The preview** takes the form `media view` would; **Text** and **Hex** choose one, and F3 gives it the
+  whole window.
+- **Copying** goes from an image or a drive to the folder the other pane shows, or to one you choose, with the names
+  [below](#copies). It asks once when names are taken.
+- **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
+- **A machine's drive** shows the disk as it was when read, with what the machine had written to it. Refresh reads it
+  again.
+
+| Key | Does |
+| --- | --- |
+| Enter, Backspace | Opens the selected item; goes up |
+| Alt+Left, Alt+Right | Back and forward |
+| Tab, F6 | The other pane |
+| F3 | The preview over both panes, and back |
+| F5 | Copies the selected files |
+| F9 | One pane, with a tree of its folders, or two |
+| Ctrl+T, Ctrl+W, Ctrl+Tab | A new tab, close it, the next one |
+| Ctrl+O, Ctrl+R | Opens an image; reads the place again |
+| Ctrl+F, Ctrl+Shift+F | Filters the pane by name; searches |
 
 ## What reads
 
@@ -88,4 +119,5 @@ A character that a local file system refuses becomes `%` and its code in hex: `A
 The commands are over `Retrocore.Media.Volumes`. `MediaRecognizer.Read` gives the ways an image reads, each with its
 `IMediaVolume`s, which list and read files and make the copies. Over that, `Retrocore.Hosting` has `VolumeCopy`, which
 copies files and directories to a folder and settles names already taken; `FilePreview`, the forms `view` shows; and
-`MediaSearch`. The window that will use them is planned in [the media manager](backlog/MediaManager.md).
+`MediaSearch`. The commands and the window share these. What comes next, changing images first, is in
+[the media manager](backlog/MediaManager.md).

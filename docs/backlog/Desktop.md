@@ -269,7 +269,8 @@ each, so the look can be checked without a person at the keyboard; `--tour-disk 
 from and stopped. On the TRS-80 it checks the printer's file lifecycle as Send to File... drives it: Level II's
 `LPRINT` reaches the open file as the frames run, a file locked by another handle (on Windows) shows on the row as
 not written and the next file named gets those bytes, eject closes the file with its bytes, and stopping the machine
-says the bytes held for no file in a notification. A failed check ends the tour with exit code 1. The smoke run also
+says the bytes held for no file in a notification. A failed check ends the tour with exit code 1. `--media-tour folder`
+walks the [media window](../DiskImages.md#the-media-window) the same way. The smoke run also
 lists the Machine and Drives sections' rows.
 
 Not yet here, each needing more than these views:

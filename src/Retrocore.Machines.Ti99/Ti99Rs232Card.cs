@@ -87,6 +87,9 @@ public sealed class Ti99Rs232Card : Ti99PeripheralCard
         ];
     }
 
+    /// <inheritdoc/>
+    public override Ti99MemoryArea DsrArea => Ti99MemoryArea.Rs232Dsr;
+
     /// <summary>
     ///  Gets the two serial ports, the 9902 at the base plus <c>&gt;40</c> first.
     /// </summary>

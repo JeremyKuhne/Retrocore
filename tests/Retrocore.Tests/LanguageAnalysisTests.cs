@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Documentation;
 using Retrocore.Debug.Language;
+using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
 
@@ -605,6 +606,7 @@ public sealed partial class LanguageAnalysisTests
             File.WriteAllText(path, root);
             File.WriteAllText(include, ".cpu Mos6502\nrts\n");
             RecordingLanguageClient client = new();
+            await SdkIndex.For(SdkModules.RomDirectory).Completion;
             LanguageWorkspace workspace = new(client);
             workspace.Update(path, root);
             (await workspace.AnalysisOfAsync(path, CancellationToken.None)).Should().NotBeNull();

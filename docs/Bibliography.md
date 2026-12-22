@@ -25,6 +25,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | SBM | ADAM SmartBASIC Manual, revised edition | 1983 | Coleco Industries | <https://archive.org/details/coleco-adam-smart-basic-manual> |
 | TIEA81 | TI-99/4A Editor/Assembler manual | 1981 | Texas Instruments | <https://archive.org/details/editor-assembler-manual> |
 | TIGPL | Graphics Programming Language: Programmer's Guide | 1979 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/gpl_programmers_guide-OCRed.pdf> |
+| TIRS232 | TI-99/4 Home Computer EIA RS232C Peripheral General Software Interface and Operational Specification, version 2.0 | 1983 | Texas Instruments | <https://ftp.whtech.com/datasheets%20and%20manuals/Specifications/> |
+| TIRS232D | TI-99/4 Home Computer EIA RS232C Peripheral Detailed Software Functional Specification, version 2.0 | 1983 | Texas Instruments | <https://archive.org/details/rs-232-detailed-specs> |
 | WD279X | WD279X-02 Floppy Disk Formatter/Controller Family data sheet, in the Storage Management Products Handbook (pages 111-136) | 1984 | Western Digital | <https://bitsavers.trailing-edge.com/components/westernDigital/_dataBooks/wd1984storageProducts_01.pdf> |
 | MC6801RM | MC6801 8-Bit Single-Chip Microcomputer Reference Manual, MC6801RM(AD2) | May 1984 | Motorola | <https://bitsavers.trailing-edge.com/components/motorola/6801/MC6801RM_AD2_MC6801_Reference_Manual_May84.pdf> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
@@ -113,6 +115,10 @@ SYSTEM.APPLE, which is byte-identical to Apple Pascal 1.1's. The full method, wi
   routines its section 16.2.3 describes and the ones 24.4.8 only names, by what the code does.
 - **TIGPL:** the PDF's OCR text: the floating-point and stack routines of appendix K, by the XML numbers it gives and
   the ROM's own tables for them, and the scratchpad's names.
+- **TIRS232, TIRS232D:** the scans' OCR text, for the RS232 card's ROM: the devices, the options, the errors, the
+  editing characters, the protocol of LOAD and SAVE and the interrupts' input buffer, each found in the code; the detailed
+  one's listing of the CRC routine is the ROM's, instruction for instruction. Its text has blocks of 254 bytes and
+  ACK as 4, where the ROM has 256 and 6.
 
 ## How the BASIC documents were checked
 

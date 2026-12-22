@@ -544,7 +544,7 @@ const ti99Rs232: MachineChoice = {
         { label: "None", detail: "No serial ports", value: false },
         {
             label: "RS232 card",
-            detail: "The expansion box's card with serial ports RS232/1 and RS232/2, from MAME's ti99_rs232 DSR ROM",
+            detail: "The expansion box's card with serial ports RS232/1 and RS232/2",
             value: true
         }
     ],

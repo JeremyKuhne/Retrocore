@@ -26,7 +26,8 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   An HD6309 in native mode stacks E and F with the whole set, fourteen bytes, and its MD register can have FIRQ
-///   stack the set too. Its trap for an undefined instruction or a division by zero is followed as an <c>SWI</c> is.
+///   stack the set too. Its trap for an undefined instruction or a division by zero is a call too, which
+///   returns past what the CPU read of the instruction.
 ///  </para>
 /// </remarks>
 internal sealed class M6809CallStack : FrameTracker

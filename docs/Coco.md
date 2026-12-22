@@ -429,19 +429,21 @@ The options are:
   possible.
 
 The panel's key bar has **Break** (Esc), **Clear** (Home) and **Reset** (Ctrl+F12 or Ctrl+Break), which restarts
-the 6809 through its reset vector; Color BASIC starts again with the program kept. **Machine reset** stops at the
+the CPU through its reset vector; Color BASIC starts again with the program kept. **Machine reset** stops at the
 first instruction after it. The Drives view shows the cassette and the drives, and inserts, records and
 ejects media, as on the Model I; `retro/media` takes the same requests.
 
-**What the debugger knows about the 6809.**
+**What the debugger knows about the 6809 and 6309.**
 
 - The call stack follows `JSR`, `BSR`, `LBSR`, the three `SWI`s and interrupts on the S stack, checking each
   frame's return address, so a routine that drops its return address ends its frame.
 - The Variables view lists A, B, D, X, Y, U, S, DP, CC and PC, and the **Direct page** memory scope.
 - On a 6309 it lists E, F, W, Q, V and MD too, and the disassembly has the 6309's instructions. The call stack follows
-  native mode's fourteen-byte interrupt frames, and a trap (an undefined instruction or a division by zero) as an `SWI`.
+  native mode's fourteen-byte interrupt frames, and lists the instruction that trapped, undefined or dividing by zero, as
+  its handler's caller. The trap's vector, `$FFF0`, always reads the ROM, whose authors had no 6309: no ROM has a handler
+  there. An interrupt taken in a `TFM` runs it again from where it was, so a breakpoint on it stops again.
 - Step over steps over calls, including `JSR` indexed, and step out stops when the stack returns to the caller.
-- While the disk controller holds HALT, or the 6809 waits in `SYNC` or `CWAI`, it is between instructions;
+- While the disk controller holds HALT, or the CPU waits in `SYNC` or `CWAI`, it is between instructions;
   breakpoints are checked when it goes on.
 
 Color BASIC programs have the BASIC thread, the program document and `basic` launches on every model, as

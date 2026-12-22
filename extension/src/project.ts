@@ -24,6 +24,8 @@ export interface ProjectTarget {
     name: string;
     /** The target's catalog machine id, such as apple2-iiplus, as the file gives it. */
     machine: string;
+    /** The CPU its code is for, its own or its project's, such as 6502; empty when the file gives none. */
+    cpu: string;
     /** The target as the file gives it, which decides what the launch builds and starts. */
     definition: Record<string, unknown>;
 }
@@ -104,7 +106,11 @@ function targetsOf(file: string, root: Record<string, unknown>): ProjectTarget[]
     return Object.entries(targets as Record<string, unknown>).flatMap(([name, value]) => {
         if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
         const definition = value as Record<string, unknown>;
-        return [{ file, project, name, machine: typeof definition.machine === "string" ? definition.machine : "", definition }];
+        const cpu = definition.cpu ?? root.cpu;
+        return [{
+            file, project, name, machine: typeof definition.machine === "string" ? definition.machine : "",
+            cpu: typeof cpu === "string" ? cpu : "", definition
+        }];
     });
 }
 
@@ -201,9 +207,12 @@ export function withProjectMachine(configuration: Record<string, unknown>): Reco
     const machineFile = typeof target.definition.machineFile === "string" && rest.machineFile === undefined
         ? { machineFile: path.resolve(path.dirname(target.file), target.definition.machineFile) }
         : {};
+    // A Color Computer whose target's code is for the 6309 has one, as the host launches it.
+    const cpu = target.cpu === "6309" && machine?.configuration.machine === "coco" ? { cpu: target.cpu } : {};
     return {
         ...rest,
         ...(machine?.configuration ?? {}),
+        ...cpu,
         ...machineFile,
         [projectTargetKey]: { file: target.file, target: qualifiedName(target), definition: target.definition }
     };

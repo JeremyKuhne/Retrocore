@@ -73,8 +73,11 @@ itself, so there the macro is on the dispatcher's frame, and a step out stops in
 `,AUTOPOP`, which returns to the caller of the routine that holds it, is a jump to its routine, and a step over stops
 there. A routine that pulls its return address into a register to drop its arguments, as many of the Toolbox's do, stays
 in the call stack until it returns. The names cover the 128K ROM's traps too, which only a system that adds them, such
-as one with HFS, has on these models. The names of the system's low-memory globals aren't there yet, and the Memory view
-shows trap words as data.
+as one with HFS, has on these models. The Memory view shows trap words as data.
+
+The system's low-memory globals, such as `Ticks` at `$016A` and `ResErr` at `$0A60`, have *Inside Macintosh*'s names in
+expressions and, once the ROM has turned the overlay off, in the Memory view and its listing, from the SDK's
+[`LowMemory.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory.asm).
 
 ## What is not modeled
 

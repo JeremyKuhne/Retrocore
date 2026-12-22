@@ -69,6 +69,7 @@
     <None Include="..\Retrocore.Machines.Apple3\Roms\*.asm" Link="Sdk\Roms\Apple3\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Lisa\Roms\*.asm" Link="Sdk\Roms\Lisa\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Lisa\Roms\BootRom.cfg" Link="Sdk\Roms\Lisa\BootRom.cfg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Macintosh\Roms\*.asm" Link="Sdk\Roms\Macintosh\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Pcode.asm" Link="Sdk\Pascal\Pcode.asm" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Sdk\Interpreter\1.1\*" Link="Sdk\Pascal\Interpreter\1.1\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Pascal\Sdk\Interpreter\apple3\*" Link="Sdk\Pascal\Interpreter\apple3\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

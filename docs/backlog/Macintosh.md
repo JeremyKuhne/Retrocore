@@ -274,6 +274,9 @@ What is missing:
   tables each agree. The Disassembly view writes trap words as macros, and the call stack takes one as a call that
   returns after it and names the routine it reached. A routine that returns through an address register, as Pascal's
   do, is followed until it returns (`MacTrapsTests`, `M68000CallStackTests`, `MacDebugTargetTests`).
+- **The low-memory globals' names** (phase 5): `LowMemory.asm` in the SDK, from the same volumes' appendices, 142 names
+  that the Memory view, its listing and expressions use (`MacDebugTargetTests`). The 128K ROM's own, from `$0B00`, where
+  the 64K ROM's system heap starts, come with that ROM.
 - **The clients:** both models are in the extension's and the Desktop's catalogs and can be projects' machines, with the
   mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or Command held with the
   mouse, are left.
@@ -388,7 +391,7 @@ Then, from the documents (and the dumps where they hold the answer):
 - `MacDebugTarget` as the Lisa's: the 68000's registers, memory through the bus without side effects, the call stack,
   the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save. The 128K's and 512K's
   target is built; the SCSI disks come with the Plus.
-- Trap names in the disassembler and call stack, built, and low-memory globals' names [3] [4].
+- Trap names in the disassembler and call stack, and low-memory globals' names, built [3] [4].
 - Breakpoints on a trap by name, as the Apple III has on SOS's calls.
 
 ### 6. Media and software

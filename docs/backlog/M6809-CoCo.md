@@ -1,8 +1,9 @@
 # Backlog: the 6809 and the TRS-80 Color Computer
 
 Status: **built**: the MC6809 and the Color Computer 1, 2 and 3, phases 0-7, ROM sources included, so the machine
-needs nothing external. What remains is the known gaps, the rest of the 6309 and OS-9, below. The next CPU after the
-Z80, and the machine built around it, following the path the Z80 and the Model I took.
+needs nothing external. The Hitachi 6309 is an option of each, and OS-9 runs from its own disks. What remains is the
+known gaps below. The next CPU after the Z80, and the machine built around it, following the path the Z80 and the
+Model I took.
 
 ## Why the 6809
 
@@ -46,11 +47,13 @@ faster, and both have its extra registers and instructions.
 
 - **The core: built 2026-12-21**, as `M6809Variant.HD6309` of `M6809Processor`: E, F, W, Q, V, MD and the zero
   register, every added instruction and indexed mode, native mode, the undefined instruction and division by zero
-  traps, and block transfers that an interrupt stops and that go on after it. No machine has it yet.
-- **The instruction set: built 2026-12-21**, as `.cpu HD6309` in the assembler and disassembler, with hovers, highlighting
-  and register and flag effects ([`HD6309Isa.txt`](../../src/Retrocore.Cpu.M6809/HD6309Isa.txt),
+  traps, and block transfers that an interrupt stops and that go on after it.
+- **The instruction set: built 2026-12-21**, as `.cpu HD6309` in the assembler and disassembler, with hovers,
+  highlighting and register and flag effects ([`HD6309Isa.txt`](../../src/Retrocore.Cpu.M6809/HD6309Isa.txt),
   [operands](../NativeAssembly.md#hd6309-operands)). Cycles are emulation mode's.
-- **Next:** the CPU as an option of the CoCo and in the debugger.
+- **The CoCo's option: built 2026-12-21**: `cpu` of the launch, Start Machine and the Desktop, or a project target whose
+  `cpu` is `6309`. The debugger lists the added registers and follows native mode's frames and the traps
+  ([Coco.md](../Coco.md#debugging)).
 
 The instructions, flags and times are from "The 6309 Book" (Burke & Burke, 1993) and the "HD63B09EP Technical
 Reference Guide" (Chet Simpson and Alan DeKok), and what they leave out or have wrong from David Banks's
@@ -179,7 +182,9 @@ Known gaps in what is built:
   carrier detect (PIA 1's CA1) is not driven, as nothing in the ROMs reads it. The pak's terminal ROM is the SDK
   source `Rs232Pak.asm`, or its dump.
 
-OS-9 comes after, and the rest of [the 6309](#the-hitachi-6309).
+OS-9 (done, 2026-12-22): Level One, Level Two and Multi-Vue boot from their disks and run
+([Coco.md](../Coco.md#os-9)). It took two changes: the disk controller's READY is tied true, and headerless images of
+two-sided OS-9 disks are read as such.
 
 ## Tooling
 

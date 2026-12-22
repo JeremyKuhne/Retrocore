@@ -375,7 +375,7 @@ internal static partial class ProjectBuild
         {
             if (statement.Kind != AssemblyStatementKind.Cpu) { continue; }
             string name = statement.Operand.Text.Trim();
-            ProjectCpu machine = ProjectTarget.MachineCpu(target.Machine, target.Environment);
+            ProjectCpu machine = ProjectTarget.MachineCpu(target.Machine, target.Environment, target.Cpu);
             if (ProjectCpu.Allows(name, [machine.AssemblerName])) { continue; }
 
             string where = statement.Location is { } location ? $"{location.Path}({location.Line + 1}): " : "";

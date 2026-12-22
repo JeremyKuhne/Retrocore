@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Steps a 6809 machine, following its calls with an <see cref="M6809CallStack"/> from each instruction's registers
+///  Steps a 6809 or 6309 machine, following its calls with an <see cref="M6809CallStack"/> from each instruction's registers
 ///  before and after it.
 /// </summary>
 /// <remarks>
@@ -36,7 +36,7 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
     internal M6809Stepper(TCore core, IDebugMemory memory)
     {
         _core = core;
-        Calls = new(memory);
+        Calls = new(memory, core.IsHD6309);
     }
 
     /// <summary>
@@ -102,8 +102,8 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
             if (_fetched || _interrupt)
             {
                 Calls.Complete(
-                    CocoDebugTarget.FrameOf(_before),
-                    CocoDebugTarget.FrameOf(_core.Registers),
+                    CocoDebugTarget.FrameOf(_before, _core.IsHD6309),
+                    CocoDebugTarget.FrameOf(_core.Registers, _core.IsHD6309),
                     _interrupt,
                     _fetched ? _opcode : null,
                     _page);

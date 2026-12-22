@@ -40,10 +40,17 @@ namespace Retrocore.Machines.Apple2gs;
 ///   its two bits [1 ch. 7, Table 7-2].
 ///  </para>
 ///  <para>
-///   Not modeled yet, and reading 0: the serial ports, the sound chip, but for its data register, which reads all ones,
-///   the game port's fourth switch, <c>$C060</c>, the Mega II's own mouse, which the machine does not use, the
-///   test-mode registers and the slots. A read of a switch with no state to give sees the byte the video
-///   fetched in its cycle, as on the IIe.
+///   The speaker and the sound chip meet in the amplifier, whose volume the Sound GLU sets [6, sheet 8]. The chip's
+///   output swings 10 volts [1 ch. 5, Table 5-8] through 10 kilohms and the speaker's line 5 through 470 kilohms, so a
+///   full-scale scan is 94 times the speaker, and one of 32 oscillators at full volume nearly three times. The
+///   amplifier would clip long before that, and here the sum is clipped, with the speaker alone at a quarter of full
+///   scale at the highest volume. The volume's steps are taken to be equal, as the curve of the amplifier's control is
+///   in no document here.
+///  </para>
+///  <para>
+///   Not modeled yet, and reading 0: the serial ports, the game port's fourth switch, <c>$C060</c>, the Mega II's own
+///   mouse, which the machine does not use, the test-mode registers and the slots. A read of a switch with no state to
+///   give sees the byte the video fetched in its cycle, as on the IIe.
 ///  </para>
 /// </remarks>
 public sealed class MegaII
@@ -55,6 +62,11 @@ public sealed class MegaII
 
     // The IWM's clock is 7.16 MHz, half the machine's.
     private const int ClocksPerIwmClock = 2;
+
+    // The sound chip's clock is 7.16 MHz too.
+    private const int PeriodsPerService = Es5503.ServiceClocks * 2;
+    private const float SpeakerLevel = 0.25f;
+    private const float DocLevel = SpeakerLevel * (10f / 10) / (5f / 470);
     private readonly Apple2gsClock _clock;
     private readonly byte[] _ram = new byte[0x2_0000];
     private bool _prewrite;
@@ -63,6 +75,7 @@ public sealed class MegaII
     private byte _interruptEnables;
     private byte _interruptFlags;
     private ulong _blankings;
+    private ulong _nextService;
 
     /// <summary>
     ///  Creates the Mega II as a reset leaves it.
@@ -144,8 +157,13 @@ public sealed class MegaII
     public bool Option { get; set; }
 
     /// <summary>
-    ///  Gets the speaker's sound, which takes a level for each Mega II cycle, 65 of them in the 912 clock periods of a
-    ///  line.
+    ///  Gets the Sound GLU, with the sound chip.
+    /// </summary>
+    public SoundGlu Sound { get; } = new();
+
+    /// <summary>
+    ///  Gets the speaker's and the sound chip's sound, which takes a level for each Mega II cycle, 65 of them in the
+    ///  912 clock periods of a line.
     /// </summary>
     public PcmIntegrator Audio { get; } = new(sampleRate: 48_000, new ClockRate(213_281_250, 209));
 
@@ -164,7 +182,10 @@ public sealed class MegaII
     ///  Gets whether any chip requests an interrupt.
     /// </summary>
     public bool InterruptRequest =>
-        (_interruptFlags & _interruptEnables) != 0 || Vgc.InterruptRequest || Adb.InterruptRequest;
+        (_interruptFlags & _interruptEnables) != 0
+            || Vgc.InterruptRequest
+            || Adb.InterruptRequest
+            || Sound.Doc.InterruptRequest;
 
     /// <summary>
     ///  Gets the speaker's toggle state.
@@ -211,18 +232,30 @@ public sealed class MegaII
         Adb.Reset();
         Vgc.Reset();
         Iwm.Reset();
+        Sound.Reset();
         DiskInterface = 0;
     }
 
     /// <summary>
-    ///  Starts one of its cycles: fetches the video's bytes, sounds the speaker and sets the interrupts that have come
-    ///  due.
+    ///  Starts one of its cycles: fetches the video's bytes, runs the sound chip, gives its sound and the speaker's,
+    ///  and sets the interrupts that have come due.
     /// </summary>
     internal void StartCycle()
     {
         Video.Scan();
-        float level = Speaker ? 0.5f : -0.5f;
-        Audio.Tick(level, level);
+        while (_nextService <= _clock.CycleStart)
+        {
+            Sound.Doc.Service();
+            _nextService += PeriodsPerService;
+        }
+
+        if (Audio.Listening)
+        {
+            float level = (Speaker ? SpeakerLevel : -SpeakerLevel) + (Sound.Doc.Level * DocLevel);
+            Audio.Tick(level * (Sound.Volume + 1) / 16);
+        }
+        else { Audio.Tick(level: 0); }
+
         if (_blankings == _clock.Blankings) { return; }
         _blankings = _clock.Blankings;
         _interruptFlags |= Blanking;
@@ -332,9 +365,7 @@ public sealed class MegaII
         0xC02E => (byte)(_clock.VerticalCounter >> 1),
         0xC02F => (byte)((_clock.VerticalCounter << 7) | _clock.HorizontalCounter),
         0xC031 => DiskInterface,
-
-        // The sound chip's data: with no chip yet, all ones, which in its interrupt register is no interrupt.
-        0xC03D => 0xFF,
+        >= 0xC03C and <= 0xC03F => Sound.Peek(address),
         0xC041 => _interruptEnables,
         0xC046 => InterruptFlags,
         0xC061 => Flag(GamePort.Button(0) || OpenApple),
@@ -356,6 +387,7 @@ public sealed class MegaII
         byte value = address switch
         {
             <= 0xC010 or (>= 0xC024 and <= 0xC027) => Adb.Read(address),
+            >= 0xC03C and <= 0xC03F => Sound.Read(address),
             >= 0xC0E0 and <= 0xC0EF when IsDiskPort => Iwm.Read(address & 0x0F, _clock.Now / ClocksPerIwmClock),
             _ => Peek(address)
         };
@@ -380,6 +412,7 @@ public sealed class MegaII
             case 0xC029: NewVideo = value; break;
             case 0xC02D: SlotSelect = value; break;
             case 0xC031: DiskInterface = (byte)(value & 0xC0); break;
+            case >= 0xC03C and <= 0xC03F: Sound.Write(address, value); break;
             case 0xC041: _interruptEnables = (byte)(value & (QuarterSecond | Blanking)); break;
             case 0xC068: SetState(value); break;
             case >= 0xC0E0 and <= 0xC0EF:

@@ -199,7 +199,7 @@ and validation in VS Code.
 | --- | --- |
 | `projects` | In a root file only: the folders of the repository's projects. |
 | `sdk` | The SDK's major version the project is written against ([versions](#versions-of-the-sdk)). |
-| `cpu` | The baseline the code must keep to. A target can raise it (`65c02` on an enhanced IIe), never lower it. |
+| `cpu` | The baseline the code must keep to. A target can raise it (`65c02` on an enhanced IIe, or `6309` on a Color Computer, which then runs with a 6309), never lower it. |
 | `sources` | Files or globs. An entry can be an object with `path`, `dialect` and `kind` ([languages](#languages)). |
 | `steps` | Host-side build steps that run before assembly ([building](#building)). |
 | `defines` | Project-wide symbols, added to the SDK's own. |
@@ -531,7 +531,7 @@ boot tests (`CpmLaunchBootsItsDisk`, `Z80SampleRunsUnderCpm`) are inconclusive, 
 and entries of more than one 16K extent (EXM), and [`CpmSectorOrder`](../../src/Retrocore.Media/Floppy/CpmSectorOrder.cs)
 reads each machine's CP/M disk into CP/M's record order and writes the sectors that change back:
 - the SoftCard's 35-track DOS-order disks, CP/M's 256-byte sector n at physical sector 3n (`CpmGeometry.SoftCard`:
-  three reserved tracks, 128 1K blocks, 64 entries);
+  three reserved tracks, 128 1K blocks, 48 entries);
 - the Model 4's CP/M 2.2 disk (Montezuma Micro's BIOS 2.32), every other one of a track's eighteen sectors
   (`CpmGeometry.Model4`: two reserved tracks, 85 2K blocks, 128 entries, EXM 1, as the DPB on the disk gives it);
 - the Altair's CP/M 2.2b 8-inch disk, as its BIOS listing gives it: its translate table, the data tracks' swap of odd

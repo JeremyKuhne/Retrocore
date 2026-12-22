@@ -47,6 +47,7 @@ internal sealed partial class SourceMapModule : IDebugModule
     private readonly AssemblyResult _result;
     private readonly int _relocation;
     private readonly bool _wholeImage;
+    private readonly Func<IDebugMemory, uint, bool>? _condition;
     private DocumentationSet? _documentation;
 
     /// <summary>
@@ -66,18 +67,24 @@ internal sealed partial class SourceMapModule : IDebugModule
     ///  Whether the module applies only while memory holds every byte it assembled, not just the statement's: for a
     ///  card's firmware, whose first instructions other cards' ROMs share.
     /// </param>
+    /// <param name="condition">
+    ///  What must be true of memory for the statement at an address to apply, besides holding its bytes: for a program
+    ///  whose addresses other programs share, some of whose bytes there can happen to be the same.
+    /// </param>
     internal SourceMapModule(
         AssemblyResult result,
         Enum? area,
         bool collapseSingleStatementMacros = false,
         int relocation = 0,
-        bool wholeImage = false)
+        bool wholeImage = false,
+        Func<IDebugMemory, uint, bool>? condition = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         Area = area;
         _result = result;
         _relocation = relocation;
         _wholeImage = wholeImage;
+        _condition = condition;
 
         // Statements emit in source order, so each invocation's statements are contiguous.
         _addressMask = 0xFFFF;
@@ -434,10 +441,15 @@ internal sealed partial class SourceMapModule : IDebugModule
         return page;
     }
 
-    // Whether a statement applies: memory holds its bytes, and for a whole image, every statement's.
+    /// <inheritdoc/>
+    public bool DocumentsAt(IDebugMemory memory, uint address) => _condition?.Invoke(memory, address) != false;
+
+    // Whether a statement applies: memory holds its bytes, its condition is true, and for a whole image, memory holds
+    // every statement's bytes.
     private bool Applies(IDebugMemory memory, int index)
     {
-        if (!Holds(memory, _statements[index])) { return false; }
+        Statement statement = _statements[index];
+        if (!Holds(memory, statement) || _condition?.Invoke(memory, statement.Address) == false) { return false; }
         if (!_wholeImage) { return true; }
 
         // Memory that does not change keeps whether the whole image holds, found once.

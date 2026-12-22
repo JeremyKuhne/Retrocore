@@ -58,6 +58,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     private readonly bool _sensorsWired;
     private readonly bool _fd1771At1Megahertz;
     private readonly bool _wd1770;
+    private readonly bool _readyTied;
     private bool _externalIndex;
     private bool _motorHeld;
     private int _selected = -1;
@@ -120,6 +121,11 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  the Atari 810's are, rather than the 2 MHz step rates (6-20 ms) and the 15 ms delay the controller otherwise
     ///  uses.
     /// </param>
+    /// <param name="readyTied">
+    ///  Whether the board ties READY true with the other drive lines wired, as the Color Computer's does. The
+    ///  controller then takes a command with no drive selected, no disk in it or its motor stopped, and searches: with
+    ///  no index pulse to count it goes on until the disk turns or a force interrupt ends it.
+    /// </param>
     public WesternDigitalFloppyDiskController(
         int clockHertz,
         bool wd179x = false,
@@ -127,7 +133,8 @@ public sealed partial class WesternDigitalFloppyDiskController
         int rotationsPerMinute = 0,
         bool sensorsWired = true,
         bool fd1771At1Megahertz = false,
-        bool wd1770 = false)
+        bool wd1770 = false,
+        bool readyTied = false)
     {
         _clockHertz = clockHertz;
         _wd179x = wd179x;
@@ -135,6 +142,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         _sensorsWired = sensorsWired;
         _fd1771At1Megahertz = fd1771At1Megahertz;
         _wd1770 = wd1770;
+        _readyTied = readyTied;
         _cyclesPerMillisecond = clockHertz / 1000;
         int usual = eightInch ? clockHertz / 6 : 200 * _cyclesPerMillisecond;
         _rotationCycles = rotationsPerMinute == 0 ? usual : (int)((long)clockHertz * 60 / rotationsPerMinute);
@@ -468,7 +476,7 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     // Runs the idle T-states counted, as Step would one at a time with no command: the motor counts down unless held,
     // the disk turns while it runs, and the index's rising edges are counted. A wired index shows for the first
-    // pulse's cycles of each turn while the drive is ready, so it rises on the first T-state if it shows then and was
+    // pulse's cycles of each turn while a disk turns, so it rises on the first T-state if it shows then and was
     // not shown before, and, if the pulse is shorter than a turn, again each time the turn wraps to 0. A turn past
     // one revolution, which only a restore could give, comes out within one.
     private void Settle()
@@ -504,7 +512,7 @@ public sealed partial class WesternDigitalFloppyDiskController
 
         if (turning == 0 || Current is null)
         {
-            // Not ready from the first T-state, so no index shows.
+            // No disk turns from the first T-state, so no index shows.
             _wasIndex = false;
             return;
         }
@@ -523,14 +531,17 @@ public sealed partial class WesternDigitalFloppyDiskController
 
         _indexPulses += (first ? 1 : 0) + (int)wraps;
 
-        // Once the motor stops, the drive is not ready and no index shows.
+        // Once the motor stops, the disk does not turn and no index shows.
         _wasIndex = turning == ticks && _rotation < pulse;
     }
 
     // The 810 ties READY true, so its controller searches an empty drive until the index pulses time it out.
-    private bool Ready => !_sensorsWired || (Current is not null && _motorCycles > 0);
+    private bool Ready => !_sensorsWired || _readyTied || Turning;
 
-    private bool Index => _sensorsWired ? Ready && _rotation < _indexPulseCycles : _externalIndex;
+    // Whether the selected drive has a disk and its motor runs.
+    private bool Turning => Current is not null && _motorCycles > 0;
+
+    private bool Index => _sensorsWired ? Turning && _rotation < _indexPulseCycles : _externalIndex;
 
     // A WD1770's internal sync cycles before it starts a command; none for the other chips.
     private int SyncCycles => _wd1770 ? (_doubleDensity ? 24 : 48) * _cyclesPerMillisecond / 1000 : 0;

@@ -110,10 +110,12 @@ gets a warning: BASIC needs a separator before the word, so it reads the variabl
 
 ## Debugging
 
-The interpreter maps where SOS loaded it, at `$5200` in the bank the `$2000-$9FFF` window shows while BASIC runs,
-whenever memory there holds 1.23's bytes. A breakpoint can be set in its source before the disk boots, and stops
-once the code is there: one on `ExecuteStatement` (Apple's `GONE`) in `B3ListD.asm` stops before every
-statement BASIC runs.
+Business BASIC 1.23 and 1.1 both debug; the debugger recognizes the version in memory by its bytes. The interpreter
+maps where SOS loaded it, at `$5200` (1.1 at `$5500`) in the bank the `$2000-$9FFF` window shows while BASIC runs. A
+breakpoint can be set in its source before the disk boots, and stops once the code is there: one on
+`ExecuteStatement` (Apple's `GONE`) in `B3ListD.asm` stops before every statement BASIC runs. A name both
+versions define, in an expression or a function breakpoint, is that of the version last in memory, and 1.23's before
+any is.
 
 Once Business BASIC is in memory, the debugger shows a **BASIC** thread, as it does for AppleSoft:
 
@@ -142,9 +144,11 @@ on, the console takes every key, CONTROL-C too, for it; RUN turns it off.
 
 `BusinessBasicDialectTests` checks the reserved words against the source's tables, the tokenizer, and that every program
 on the 1.23 disk lists and tokenizes back. `BusinessBasicSourceTests` pins the five builds by digest, so no disk is
-needed. With Apple's Business BASIC disks, 1.23's and 1.1's (`Apple3BusBasic1.23.dsk` and `Apple3BusBasic.dsk` in
-`RETROCORE_APPLE3_DISKS` or `%USERPROFILE%\Retrocore\apple3-disks`), it also compares those builds byte for byte with
-the disks' `SOS.INTERP` and names the first difference. The
-documentation lint runs over the sources as the editor does. With the disk, `tools/Test-Apple3Dap.mjs` boots it and
-stops at `ExecuteStatement` as `HELLO` runs, and `tools/Test-BusinessBasicDap.mjs` types a program at the prompt and
-debugs it on the BASIC thread.
+needed. `Apple3BusinessBasicTests` boots each version from a SOS disk built from the SDK's sources, and checks that the
+debugger finds that version's hooks and source, its error message, the program and a variable. With Apple's Business
+BASIC disks, 1.23's and 1.1's (`Apple3BusBasic1.23.dsk` and `Apple3BusBasic.dsk` in `RETROCORE_APPLE3_DISKS` or
+`%USERPROFILE%\Retrocore\apple3-disks`), it also compares those builds byte for byte with the disks' `SOS.INTERP` and
+names the first difference. The documentation lint runs over the sources as the editor does. With the 1.23 disk, or
+the one `RETROCORE_APPLE3_BUSINESS_BASIC` names, such as 1.1's, `tools/Test-Apple3Dap.mjs` boots it and stops at
+`ExecuteStatement` as `HELLO` runs, and `tools/Test-BusinessBasicDap.mjs` types a program at the prompt and debugs it
+on the BASIC thread.

@@ -18,11 +18,18 @@ namespace Retrocore.Media.Trs80;
 ///   Disk Extended Color BASIC formats them: 35 tracks of 18 256-byte sectors on one side is 161,280 bytes.
 ///  </para>
 ///  <para>
+///   Images of OS-9 disks usually have no header even when the disk has two sides, as other programs read the geometry
+///   from the disk itself: its first sector, OS-9's identification sector, gives the disk's sectors, sides and
+///   sectors per track. A headerless image whose identification sector describes two sides of 18 sectors that fill it
+///   is read as that and saves back without a header (<see cref="Sides"/>).
+///  </para>
+///  <para>
 ///   A disk saves back with the header it was read with, its sides grown to the disk's, so a geometry other than
-///   Disk BASIC's stays. A disk from elsewhere takes its geometry from its first track, with the shortest header
-///   that gives it. Every track must then be sectors of that size, numbered from the first sector on, in double
-///   density with the <c>$FB</c> mark, no CRC errors and IDs naming where they are; anything else is listed as
-///   lost. A track's sector order is not kept, which a program sees only in its timing.
+///   Disk BASIC's stays. An image without one gains a header only when it would otherwise read as other
+///   sides. A disk from elsewhere takes its geometry from its first track, with the shortest header that gives it.
+///   Every track must then be sectors of that size, numbered from the first sector on, in double density with the
+///   <c>$FB</c> mark, no CRC errors and IDs naming where they are; anything else is listed as lost. A track's sector
+///   order is not kept, which a program sees only in its timing.
 ///  </para>
 /// </remarks>
 public static class JvcFormat
@@ -58,7 +65,7 @@ public static class JvcFormat
         int headerLength = image.Length % 256;
         ReadOnlySpan<byte> header = image[..headerLength];
         int sectors = headerLength > 0 ? header[0] : SectorsPerTrack;
-        int sides = headerLength > 1 ? header[1] : 1;
+        int sides = Sides(image);
         int sizeCode = headerLength > 2 ? header[2] : 1;
         int first = headerLength > 3 ? header[3] : 1;
         bool attributes = headerLength > 4 && header[4] != 0;
@@ -126,7 +133,7 @@ public static class JvcFormat
 
     /// <summary>
     ///  Writes a disk as JVC with the header of the image it was read from, its sides grown to the disk's, listing
-    ///  what that geometry cannot hold.
+    ///  what that geometry cannot hold. No header gains one when the image would otherwise read as other sides.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="header">The header, as <see cref="Header"/> gives it; empty for none.</param>
@@ -149,15 +156,11 @@ public static class JvcFormat
             throw new ArgumentException("The JVC header describes an unsupported geometry.", nameof(header));
         }
 
-        // A second side the disk gained is written, the header saying so.
-        int sides = Math.Max(fields[1], disk.Sides);
-        byte[] written = sides == fields[1] || header.Length >= 2 ? header.ToArray() : fields[..2];
-        if (sides != fields[1]) { written[1] = (byte)sides; }
-
         // The header's length is the image's past whole 256-byte blocks, so the sectors must fill whole blocks.
+        int sides = Math.Max(fields[1], disk.Sides);
         int cylinders = Math.Max(1, disk.Cylinders);
-        int body = cylinders * sides * sectors * size;
-        if (body % 256 != 0)
+        int length = cylinders * sides * sectors * size;
+        if (length % 256 != 0)
         {
             throw new InvalidOperationException(
                 $"JVC cannot hold {cylinders * sides * sectors} sectors of {size} bytes, which do not fill whole "
@@ -165,18 +168,46 @@ public static class JvcFormat
         }
 
         FloppyLosses losses = new();
-        byte[] image = new byte[written.Length + body];
-        written.CopyTo(image, 0);
+        byte[] body = new byte[length];
         for (int cylinder = 0; cylinder < cylinders; cylinder++)
         {
             for (int side = 0; side < sides; side++)
             {
-                int track = written.Length + (((cylinder * sides) + side) * sectors * size);
-                Track(disk, cylinder, side, image.AsSpan(track, sectors * size), size, firstSector, losses);
+                int track = ((cylinder * sides) + side) * sectors * size;
+                Track(disk, cylinder, side, body.AsSpan(track, sectors * size), size, firstSector, losses);
             }
         }
 
-        return new(image, losses.ToList());
+        // The header says how many sides the disk has, as when it gained one, unless the image reads as that without.
+        fields[1] = (byte)sides;
+        byte[] written = header.ToArray();
+        if (header.Length >= 2) { written[1] = fields[1]; }
+        else if (sides != (header.IsEmpty ? Sides(body) : 1)) { written = fields[..2]; }
+
+        return new([.. written, .. body], losses.ToList());
+    }
+
+    /// <summary>
+    ///  Gets how many sides an image has: its header's, or without one, two for an OS-9 disk whose identification
+    ///  sector says so and one otherwise.
+    /// </summary>
+    /// <param name="image">The file's bytes.</param>
+    /// <returns>The sides.</returns>
+    public static int Sides(ReadOnlySpan<byte> image)
+    {
+        ReadOnlySpan<byte> header = Header(image);
+        if (header.Length > 1) { return header[1]; }
+
+        const int CylinderLength = 2 * SectorsPerTrack * SectorSize;
+        if (image.Length == 0 || image.Length % CylinderLength != 0) { return 1; }
+
+        // DD.TOT, the disk's sectors; bit 0 of DD.FMT, two sides; and DD.SPT, a track's sectors.
+        int total = (image[0] << 16) | (image[1] << 8) | image[2];
+        bool twoSides = total * SectorSize == image.Length
+            && (image[0x10] & 1) != 0
+            && ((image[0x11] << 8) | image[0x12]) == SectorsPerTrack;
+
+        return twoSides ? 2 : 1;
     }
 
     /// <summary>

@@ -25,17 +25,33 @@ public sealed record CpmGeometry(int ReservedTracks, int TrackBytes, int BlockSi
     public int ExtentMask { get; init; }
 
     /// <summary>
-    ///  Gets the Apple II's with the Z-80 SoftCard, as its CP/M 2.2 disks lay it out: three reserved tracks of sixteen
-    ///  256-byte sectors, 128 1K blocks, and 64 entries in blocks 0 and 1. Its sectors are in the order
-    ///  <see cref="CpmSectorOrder.SoftCard(ReadOnlySpan{byte})"/> reads.
+    ///  Gets how many more blocks a file may have, numbered on from <see cref="Blocks"/>, which lie on the reserved
+    ///  tracks. <see cref="CpmDisk"/> reads files in them and never puts one there.
     /// </summary>
+    public int ReservedBlocks { get; init; }
+
+    /// <summary>
+    ///  Gets the Apple II's with the Z-80 SoftCard, as its CP/M 2.2 disks' BIOS gives it: three reserved tracks of
+    ///  sixteen 256-byte sectors, 128 1K blocks, and 48 entries (DRM 47) in blocks 0 and 1, whose last quarter is not
+    ///  used. Its sectors are in the order <see cref="CpmSectorOrder.SoftCard(ReadOnlySpan{byte})"/> reads.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The SoftCard ///'s CP/M disks are the same but for their count of blocks, 140 (DSM 139): blocks 128 to 139 are
+    ///   the reserved tracks, which a system disk gives to a file of user 31, <c>cp/m.sys</c>, and a disk without the
+    ///   system to any file.
+    ///  </para>
+    /// </remarks>
     public static CpmGeometry SoftCard { get; } = new(
         ReservedTracks: 3,
         TrackBytes: 16 * 256,
         BlockSize: 1024,
         Blocks: 128,
-        DirectoryEntries: 64,
-        DirectoryBlocks: 2);
+        DirectoryEntries: 48,
+        DirectoryBlocks: 2)
+    {
+        ReservedBlocks = 12
+    };
 
     /// <summary>
     ///  Gets the TRS-80 Model 4's, as its CP/M 2.2 disk's BIOS gives it for a single-sided double-density disk: two
@@ -85,5 +101,13 @@ public sealed record CpmGeometry(int ReservedTracks, int TrackBytes, int BlockSi
     /// </summary>
     /// <param name="block">The block.</param>
     /// <returns>Its offset.</returns>
-    public int BlockOffset(int block) => (ReservedTracks * TrackBytes) + (block * BlockSize);
+    public int BlockOffset(int block) =>
+        block < Blocks ? (ReservedTracks * TrackBytes) + (block * BlockSize) : (block - Blocks) * BlockSize;
+
+    /// <summary>
+    ///  Gets whether the disk has a block, one of its own or of the reserved tracks'.
+    /// </summary>
+    /// <param name="block">The block.</param>
+    /// <returns>Whether it does.</returns>
+    public bool HasBlock(int block) => block >= 0 && block < Blocks + ReservedBlocks;
 }

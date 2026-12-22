@@ -26,7 +26,9 @@ emulates, its ROMs, and how to debug on it.
 
 **CPU.** The 6809E runs at 0.894886 MHz, a sixteenth of the 14.31818 MHz crystal, or twice that in the SAM's
 fast rates. It passes the SingleStepTests at every cycle, with the undocumented opcodes, postbytes and transfers
-the [6809 references](backlog/M6809-CoCo.md) describe.
+the [6809 references](backlog/M6809-CoCo.md) describe. The `cpu` option puts a Hitachi 6309E in its place, as many
+owners did: BASIC runs on it cycle for cycle as on the 6809, and programs can use its added registers, instructions
+and faster native mode ([the 6309](backlog/M6809-CoCo.md#the-hitachi-6309)).
 
 Desktop and debugger pacing use accumulated eight-crystal-period machine ticks, not CPU cycles. Slow cycles
 take two ticks, fast cycles one, and address-dependent execution counts each access at its own rate. RESET
@@ -238,7 +240,8 @@ The disk controller cartridge (`CocoDiskController`) holds Disk Extended Color B
 WD1793 and four drives. `$FF40` selects the drive, side, motor and density, and lets the WD1793's INTRQ drive
 NMI and its DRQ release HALT, which Disk BASIC uses to move each sector's bytes. Disks are JVC images (`.dsk`,
 `.jvc`): 35 tracks of 18 256-byte sectors, with an optional header for other geometries; or DMK images (`.dmk`, or a
-`.dsk` whose DMK header gives its length). A changed disk saves to its image, keeping a JVC's header, or as `.dsk`,
+`.dsk` whose DMK header gives its length). A headerless image of an OS-9 disk has the two sides its identification
+sector gives ([OS-9](#os-9)). A changed disk saves to its image, keeping a JVC's header, or as `.dsk`,
 `.jvc` or `.dmk` ([Devices.md](Devices.md#the-debug-protocol)). The implementation is shared with the TRS-80's code,
 but the CoCo always uses the 179x command model, not the Model I's single-density FD1771.
 
@@ -253,11 +256,33 @@ the deleted mark `$F8`; read-sector status bit 5 reports a deleted mark.
 Later cartridges, including the FD-502, use a WD1773;
 [MAME's independently authored CoCo controller](https://github.com/mamedev/mame/blob/master/src/devices/bus/coco/coco_fdc.cpp)
 also documents both chips and the density/NMI/HALT wiring. Retrocore uses the shared 179x command model, not a
-separate cycle-complete WD1773 implementation. Its sector-level model and existing READY, head-settle and
-rotation approximations are unchanged: for example, MAME forces READY true, whereas Retrocore currently requires
-a mounted disk and a running motor. These checks establish the chip-family distinction, not complete board
-fidelity. [`CocoDiskTests`](../tests/Retrocore.Tests/CocoDiskTests.cs) checks the density-dependent transfers,
+separate cycle-complete WD1773 implementation, with a sector-level model and approximate head settling and rotation.
+
+READY is tied true, as in MAME's controller: a read or write is taken with no drive selected, no disk or the motor
+stopped, and waits for a disk to turn; then it finds the sector or gives up after five index pulses. A force interrupt
+ends it at any time. Disk BASIC times it out itself, so an empty drive is an I/O error. OS-9 Level One's driver depends
+on READY: it writes the command, then selects the drive. With an empty drive it hangs, on MAME too: it gives up on the
+data without ending the command, then waits for the controller to finish it. The write protect input is read as the
+command arrives, so a drive selected later with a protected disk takes the write's bytes and does not write them.
+[`CocoDiskTests`](../tests/Retrocore.Tests/CocoDiskTests.cs) checks this, the density-dependent transfers,
 record marks, step-rate command boundaries and fifth-index timeout without external ROMs.
+
+### OS-9
+
+Microware's OS-9 runs from its own disks, which Retrocore does not supply: Level One on a CoCo 1, 2 or 3 with 64 KB,
+and Level Two on a CoCo 3. Put the system disk in drive 0 and type `DOS`, which Disk BASIC 1.1 has and 1.0 does not;
+it loads the boot from track 34. Either processor runs them. OS-9 reads the keyboard on its clock's interrupt, which
+disk transfers mask, so keys typed during one are lost; wait for the prompt.
+
+OS-9 disks may have 40 or 80 tracks and two sides, and their images usually have no header. Some archives name them
+`.os9`; rename one to `.dsk` for a file picker to offer it. The disk's first sector, the identification sector the *OS-9
+Technical Reference* describes, gives the disk's sectors (`DD.TOT`), sides (bit 0 of `DD.FMT`) and sectors per track
+(`DD.SPT`). A headerless image is read with two sides when they are two sides of 18 sectors and the whole file, and
+saves back without a header.
+
+[`CocoOs9Tests`](../tests/Retrocore.Tests/CocoOs9Tests.cs) boots Level One 2.00.00, Level Two 2.00.01 and
+Multi-Vue's disk, and lists, writes, formats and opens a window; it needs the disks. The screens of Level One's
+commands and of a Level Two window were the same on MAME 0.289 (2026-12-22, by eye).
 
 ### Serial ports
 
@@ -406,6 +431,8 @@ The options are:
   `$FF98`'s burst phase bit clear;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
+- `cpu`: `6809` (the default) or `6309`; a project target whose `cpu`, its own or its project's, is `6309`
+  has the 6309 without this option;
 - `cartridge` and `autostart`: a `.ccc` or `.rom` ROM pack image; Start Machine offers both, and `autostart` defaults
   to true. It is fitted at launch; live hot-swap is not implemented here;
 - `diskController` (on by default when a non-null disk path is given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
@@ -425,17 +452,22 @@ The options are:
   possible.
 
 The panel's key bar has **Break** (Esc), **Clear** (Home) and **Reset** (Ctrl+F12 or Ctrl+Break), which restarts
-the 6809 through its reset vector; Color BASIC starts again with the program kept. **Machine reset** stops at the
+the CPU through its reset vector; Color BASIC starts again with the program kept. **Machine reset** stops at the
 first instruction after it. The Drives view shows the cassette and the drives, and inserts, records and
 ejects media, as on the Model I; `retro/media` takes the same requests.
 
-**What the debugger knows about the 6809.**
+**What the debugger knows about the 6809 and 6309.**
 
 - The call stack follows `JSR`, `BSR`, `LBSR`, the three `SWI`s and interrupts on the S stack, checking each
   frame's return address, so a routine that drops its return address ends its frame.
 - The Variables view lists A, B, D, X, Y, U, S, DP, CC and PC, and the **Direct page** memory scope.
+- On a 6309 it lists E, F, W, Q, V and MD too, and the disassembly has the 6309's instructions. The call stack follows
+  native mode's fourteen-byte interrupt frames, and lists the instruction that trapped, undefined or dividing by zero, as
+  its handler's caller. The trap's vector, `$FFF0`, always reads the ROM, whose authors had no 6309: no ROM has a handler
+  there. After an interrupt a `TFM` goes on from where it was, as an instruction of its own, so a breakpoint on it
+  stops again.
 - Step over steps over calls, including `JSR` indexed, and step out stops when the stack returns to the caller.
-- While the disk controller holds HALT, or the 6809 waits in `SYNC` or `CWAI`, it is between instructions;
+- While the disk controller holds HALT, or the CPU waits in `SYNC` or `CWAI`, it is between instructions;
   breakpoints are checked when it goes on.
 
 Color BASIC programs have the BASIC thread, the program document and `basic` launches on every model, as
@@ -465,6 +497,7 @@ raises an error past ERROR's entry: the others that jump into it, from Extended 
 | Test | Checks |
 | --- | --- |
 | `CocoMachineTests` | Each Color BASIC and Extended Color BASIC pairing boots, runs typed lines and counts TIMER; the CoCo 3 boots and changes width. |
+| `Coco6309Tests` | With a 6309: BASIC's start and a typed line cycle for cycle as with the 6809 on each model, native mode's block transfers interrupted by the GIME's timer, its interrupt and trap frames in the call stack, and the `cpu` option. |
 | `CocoVideoTests`, `Coco3VideoTests` | The VDG's and GIME's modes, pixel by pixel. |
 | `CocoGimeTests` | The GIME's timer on both revisions count by count at each input, what loads and stops it; each interrupt source's line and unit; acknowledging by reading and by disabling; INIT0's gates and the PIAs' lines; the unreadable bits; the MMU, constant page and ROM map; and a 6809 program taking the timer on IRQ and the border on FIRQ. |
 | `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |
@@ -473,7 +506,8 @@ raises an error past ERROR's entry: the others that jump into it, from Extended 
 | `CocoMultiPakTests` | The Multi-Pak's switch and slot-select register at `$FF7F` and `$FF9F` (and the CoCo 3 leaving `$FF9F` to the GIME), `POKE 65407` selecting each slot's ROM, CART from the CTS slot alone, SCS to its slot and HALT from any, Disk BASIC saving and loading with the RS-232 Pak interrupting from another slot, a ROM pack starting itself through the switch at power-on, by software and at RESET, and the launch's `multiPak` option, its errors and its Machine view rows. |
 | `CocoSerialTests` | The serial I/O port bit by bit, the RS-232 Pak's ACIA, CART and RESET, its ROM's place in the cartridge slot, its terminal started by `EXEC &HC000`, sending and receiving, what the host sends reaching the terminal at 300 and 19200 baud and a 6809 loop on the serial I/O port, its ROM built from the source when the dump is missing, and the debugger mapping it to `Rs232Pak.asm`. |
 | `SerialInputProtocolTests` | `retro/device`'s `send`, `stopSending` and `watch` on both ports: text and its line endings, files as bytes and as text, characters left out, what waits and drains, the printer's cable refusing, and a 6809 program's output through the pak as `retro/serial` events, echoing what the host sends. |
-| `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |
+| `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, the controller's READY, and JVC images, OS-9's two-sided ones included. |
+| `CocoOs9Tests` | OS-9 Level One on a CoCo 2 and Level Two on a CoCo 3, each booting and running commands with either processor; and Level Two writing files, formatting, opening a window and booting a two-sided disk. They need the OS-9 disks (`coco-os9`). |
 | `FloppyMediaSaveTests` | Floppy writes counted; DMK holding every kind of sector; what JV1, JV3 and JVC list as lost; a JVC header kept; saving through the host; and Disk BASIC's SAVE saved as JVC and DMK, pinned by digest, loading and running again. |
 | `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2, and Super Extended BASIC lines on a CoCo 3, from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs' and `Coco3.asm`'s. |
 | `CocoBasicThreadTests` | The CoCo 3's BASIC thread: statement starts in its ROM's copy in RAM, errors ON ERR takes, ON ERR and ON BRK turned off at the prompt, and ?HR ERROR. |

@@ -86,7 +86,7 @@ internal sealed class RetrocoreProject
     [
         "type", "request", "name", "project", "target", "machine", "model", "rom", "source", "program", "basic",
         "debugFile", "dialect", "linkerConfiguration", "machineState", "dos", "loadAddress", "entryAddress",
-        "executable", "basicSource", "stopOnEntry", "checkContracts", "memoryGuard"
+        "executable", "basicSource", "stopOnEntry", "checkContracts", "memoryGuard", "cpu"
     ];
 
     private static readonly JsonDocumentOptions s_json = new()
@@ -417,7 +417,7 @@ internal sealed class RetrocoreProject
             }
         }
 
-        ProjectCpu runs = ProjectTarget.MachineCpu(machine, environment);
+        ProjectCpu runs = ProjectTarget.MachineCpu(machine, environment, cpu);
         if (!runs.Runs(cpu))
         {
             throw new ProjectException($"{file}: {where}: {machine.Id}'s {runs} does not run {cpu} code.");

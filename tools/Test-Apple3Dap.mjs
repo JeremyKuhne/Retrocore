@@ -307,6 +307,7 @@ try {
         const fmtd1 = join(sdkRoms, "Sos", "Drivers", "Fmtd1", "Fmtd1.asm");
         const driverSet = await request("setBreakpoints", { source: { path: fmtd1 }, breakpoints: [{ line: lineOf("FMTMAIN", fmtd1) }] });
         assert.equal(driverSet.breakpoints[0].verified, true, `the formatter's source maps where SOS loaded it: ${driverSet.breakpoints[0].message}`);
+        await request("setBreakpoints", { source: { path: fmtd1 }, breakpoints: [] });
     } else {
         console.log(`Skipped the SOS boot: ${utilities} is missing.`);
     }
@@ -319,12 +320,23 @@ try {
         const listd = join(sdkRoms, "BusinessBasic", "B3ListD.asm");
         const basicSet = await request("setBreakpoints", { source: { path: listd }, breakpoints: [{ line: lineOf("ExecuteStatement", listd) }] });
         assert.equal(basicSet.breakpoints[0].verified, true, "Business BASIC's source maps where SOS loads it");
+        await request("setFunctionBreakpoints", { breakpoints: [{ name: "ExecuteStatement" }] });
         await request("configurationDone");
-        assert.equal((await event("stopped")).reason, "breakpoint");
+        assert.match((await event("stopped")).reason, /breakpoint/);
         const basicFrame = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
         assert.equal(basicFrame.source.path.toLowerCase(), listd.toLowerCase());
         assert.equal(basicFrame.line, lineOf("ExecuteStatement", listd));
-        assert.equal((await request("evaluate", { expression: "PC" })).result, "$683E (26686)");
+
+        // ExecuteStatement in 1.23, or in 1.1 when its disk is the one.
+        const executeStatement = (await request("evaluate", { expression: "PC" })).result;
+        assert.ok(["$683E (26686)", "$6A10 (27152)"].includes(executeStatement), executeStatement);
+
+        // The name is bound to the version in memory by now, so its breakpoint stops at the next statement.
+        await request("setBreakpoints", { source: { path: listd }, breakpoints: [] });
+        await request("continue", { threadId: 1 });
+        await event("stopped");
+        assert.equal((await request("evaluate", { expression: "PC" })).result, executeStatement);
+        await request("setFunctionBreakpoints", { breakpoints: [] });
     } else {
         console.log(`Skipped Business BASIC: ${businessBasic} is missing.`);
     }

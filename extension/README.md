@@ -972,7 +972,10 @@ code file's p-code ([Pascal.md](../docs/Pascal.md#disks-and-code-files)).
 
 `Retrocore.Debug --dos catalog disk.dsk` lists a DOS 3.3 or 3.2 disk's files,
 with each binary file's address and length (`--json` for a machine to read), and
-`--dos extract disk.dsk "NAME" out.bin` copies one out. `Retrocore.Debug
+`--dos extract disk.dsk "NAME" out.bin` copies one out.
+`Retrocore.Debug --cpm files disk.dsk` lists a CP/M disk's files, and `--cpm
+extract`, `add` and `delete` copy one out, add one and delete one
+([Apple2.md](../docs/Apple2.md#slots-and-cards)). `Retrocore.Debug
 --disassemble --disk disk.dsk --file "NAME" out.asm` turns a binary file into
 native source, or a plain file with `--origin`. It names what the program uses of
 the Monitor, firmware, BASIC and DOS by the SDK sources' names (`--machine` and
@@ -1321,6 +1324,9 @@ interrupts on the 6809's S stack. The machine is configured by:
   monitor, with `$FF98`'s burst phase bit clear)
   and, on a CoCo 3, `monitor` (`composite` or `rgb`) and `gime` (`1986`, the default, or `1987`,
   whose timer counts one less);
+- `cpu`: `6809`, the default, or `6309`, the Hitachi 6309 many owners put in its place, whose added registers and
+  instructions the debugger shows. A project target whose `cpu`, its own or its
+  project's, is `6309` has it without this;
 - `cartridge` and `autostart`, a `.ccc` or `.rom` ROM pack; Start Machine offers both on every CoCo model. It is
   fitted at launch, with no save-back; live hot-swap is not implemented here;
 - `multiPak`, the Multi-Pak Interface: `{ "slots": [...], "switch": 1-4 }`, each slot `null`, `"diskController"`,

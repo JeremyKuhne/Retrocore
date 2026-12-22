@@ -198,6 +198,12 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_c128Sound = new("sound", "Sound",
         [new("Speaker", "speaker", "The SID's three voices"), new("Off", "off")], "speaker");
 
+    private static readonly MachineChoice s_cocoCpu = new("cpu", "Processor",
+    [
+        new("6809", "6809", "The Motorola MC6809E it was sold with"),
+        new("6309", "6309", "A Hitachi HD6309E in its place"),
+    ], "6809");
+
     private static readonly MachineChoice s_cocoDisk = new("diskController", "Disk controller",
     [
         new("None", Value: false, "Tapes and ROM packs"),
@@ -332,6 +338,7 @@ internal static class MachineCatalog
                     new("64 KB", 64),
                     new("4 KB", 4, "Color BASIC alone"),
                 ], 16),
+                s_cocoCpu,
                 s_cocoDisk,
                 s_cocoSound,
             ]),
@@ -343,6 +350,7 @@ internal static class MachineCatalog
                     new("MC6847", Value: false, "Uppercase, lowercase shown inverse"),
                     new("MC6847T1", Value: true, "True lowercase, as on the CoCo 2B"),
                 ], Default: false),
+                s_cocoCpu,
                 s_cocoDisk,
                 s_cocoSound,
             ]),
@@ -360,6 +368,7 @@ internal static class MachineCatalog
                     new("1986", "1986", "Early CoCo 3 GIME (timer period = value + 2)"),
                     new("1987", "1987", "Late CoCo 3 GIME (timer period = value + 1)"),
                 ], "1986"),
+                s_cocoCpu,
                 s_cocoDisk,
                 s_cocoSound,
             ]),

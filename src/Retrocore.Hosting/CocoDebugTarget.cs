@@ -11,13 +11,14 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The TRS-80 Color Computer 1, 2 or 3 as the debugger sees it: a 6809, the SAM's or GIME's memory map, the
+///  The TRS-80 Color Computer 1, 2 or 3 as the debugger sees it: a 6809 or 6309, the SAM's or GIME's memory map, the
 ///  text screen, keyboard, cassette, sound and disks.
 /// </summary>
 internal sealed partial class CocoDebugTarget
     : MachineDebugTarget<M6809Stepper<CocoDebugTarget.Core>>
 {
     private static readonly DebugRegisters s_registers = new(M6809Isa.Description);
+    private static readonly DebugRegisters s_registers6309 = new(HD6309Isa.Description);
 
     private readonly CocoMachine _machine;
     private readonly byte[] _pixels;
@@ -65,21 +66,33 @@ internal sealed partial class CocoDebugTarget
     /// <inheritdoc/>
     public override string ThreadName => _machine.Model switch
     {
-        CocoModel.Coco1 => "CoCo 1 6809",
-        CocoModel.Coco2 => "CoCo 2 6809",
-        _ => "CoCo 3 6809"
+        CocoModel.Coco1 => $"CoCo 1 {CpuNumber}",
+        CocoModel.Coco2 => $"CoCo 2 {CpuNumber}",
+        _ => $"CoCo 3 {CpuNumber}"
     };
 
-    /// <inheritdoc/>
-    public override string Cpu => M6809Isa.Name;
+    private bool IsHD6309 => _machine.Processor.Variant == M6809Variant.HD6309;
+
+    private string CpuNumber => IsHD6309 ? "6309" : "6809";
 
     /// <inheritdoc/>
-    public override DebugRegisters Registers => s_registers;
+    public override string Cpu => IsHD6309 ? HD6309Isa.Name : M6809Isa.Name;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The reset resets the 6809, abandoning the instruction it was in.
+    ///   The 6309's longest is a block transfer of <c>$FFFF</c> bytes, six cycles and three for each byte.
+    ///  </para>
+    /// </remarks>
+    public override int InstructionSteps => IsHD6309 ? 6 + (3 * 0xFFFF) : base.InstructionSteps;
+
+    /// <inheritdoc/>
+    public override DebugRegisters Registers => IsHD6309 ? s_registers6309 : s_registers;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The reset resets the CPU, abandoning the instruction it was in.
     ///  </para>
     /// </remarks>
     public override void Reset()
@@ -89,7 +102,7 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public override DebugFrame Frame => FrameOf(_machine.Processor.Registers);
+    public override DebugFrame Frame => FrameOf(_machine.Processor.Registers, IsHD6309);
 
     /// <inheritdoc/>
     public override int StackPointer => _machine.Processor.Registers.S;
@@ -188,7 +201,7 @@ internal sealed partial class CocoDebugTarget
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public override InstructionSet InstructionSet => M6809Isa.InstructionSet;
+    public override InstructionSet InstructionSet => IsHD6309 ? HD6309Isa.InstructionSet : M6809Isa.InstructionSet;
 
     /// <inheritdoc/>
     public override ProcessorCycle LastCycle => _machine.LastCycle;
@@ -197,17 +210,30 @@ internal sealed partial class CocoDebugTarget
     public override IReadOnlyList<Machines.Devices.IDevice> InstalledDevices => _machine.Devices;
 
     /// <summary>
-    ///  Copies a 6809's registers into a frame, in the instruction set's register order.
+    ///  Copies a 6809's or 6309's registers into a frame, in the instruction set's register order.
     /// </summary>
     /// <param name="registers">The registers.</param>
+    /// <param name="hd6309">Whether they are a 6309's.</param>
     /// <returns>The frame.</returns>
-    internal static DebugFrame FrameOf(M6809Registers registers)
+    internal static DebugFrame FrameOf(M6809Registers registers, bool hd6309)
     {
         DebugFrame frame = new()
         {
             ProgramCounter = registers.PC,
             StackPointer = registers.S
         };
+
+        if (hd6309)
+        {
+            ReadOnlySpan<uint> added =
+            [
+                registers.A, registers.B, registers.D, registers.E, registers.F, registers.W, registers.Q, registers.X,
+                registers.Y, registers.U, registers.S, registers.V, registers.DP, registers.CC, registers.MD, registers.PC
+            ];
+
+            for (int index = 0; index < added.Length; index++) { frame[index] = added[index]; }
+            return frame;
+        }
 
         ReadOnlySpan<ushort> values =
         [
@@ -222,15 +248,15 @@ internal sealed partial class CocoDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   D holds two accumulators, not an address.
+    ///   D and the 6309's W hold two accumulators each and Q both, and V a value, not an address.
     ///  </para>
     /// </remarks>
     public override int? PointsTo(IsaRegister register, long value) =>
-        register.Name != "D" ? base.PointsTo(register, value) : null;
+        register.Name is not ("D" or "W" or "Q" or "V") ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address) =>
-        M6809CallStack.CallAt(this, (ushort)address, _machine.Processor.Registers.DP);
+        M6809CallStack.CallAt(this, (ushort)address, _machine.Processor.Registers.DP, IsHD6309);
 
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
@@ -425,7 +451,11 @@ internal sealed partial class CocoDebugTarget
         List<HardwareRow> rows =
         [
             new("model", "Color Computer", ModelName, "The launch's model: coco1, coco2 or coco3."),
-            new("cpu", "Processor", "6809E at 0.895 MHz", "Doubled by the SAM's or GIME's fast rate."),
+            new(
+                "cpu",
+                "Processor",
+                $"{CpuNumber}E at 0.895 MHz",
+                "The launch's cpu option: 6809 or 6309. The rate is doubled by the SAM's or GIME's fast rate."),
             new(
                 "rom",
                 "ROM",

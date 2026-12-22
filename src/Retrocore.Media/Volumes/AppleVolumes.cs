@@ -1,0 +1,147 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  The Apple II's DOS and Pascal disks as volumes. A ProDOS volume is one itself: <see cref="ProDosVolume"/>.
+/// </summary>
+internal static class AppleVolumes
+{
+    /// <summary>
+    ///  Reads a DOS 3.3 or 3.2 disk.
+    /// </summary>
+    /// <param name="disk">The disk's sectors, in DOS's order.</param>
+    /// <param name="sectorsPerTrack">16 or 13.</param>
+    /// <returns>The volume, named by its volume number.</returns>
+    internal static IMediaVolume Dos(byte[] disk, int sectorsPerTrack)
+    {
+        byte number = DosDisk.Sector(disk, sectorsPerTrack, DosDisk.CatalogTrack, 0)[6];
+        FlatVolume volume = new(
+            sectorsPerTrack == 13 ? "DOS 3.2" : "DOS 3.3",
+            number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            new(DosDisk.FreeSectors(disk, sectorsPerTrack), disk.Length / DosDisk.SectorSize, DosDisk.SectorSize, "sectors"));
+
+        IReadOnlyList<DosCatalogEntry> catalog = DosDisk.Catalog(disk, sectorsPerTrack, out string? broken);
+        if (broken is not null) { volume.Report(broken); }
+        foreach (DosCatalogEntry entry in catalog)
+        {
+            byte[]? contents = null;
+            string? problem = null;
+            int? address = null;
+            try
+            {
+                DosFile file = DosDisk.ReadFile(disk, sectorsPerTrack, entry, holes: true);
+                if (file.TryGetBinary(out int load, out ReadOnlyMemory<byte> data))
+                {
+                    contents = data.ToArray();
+                    address = load;
+                }
+                else if (file.TryGetProgram(out ReadOnlyMemory<byte> program))
+                {
+                    contents = program.ToArray();
+                }
+                else
+                {
+                    contents = file.Contents.ToArray();
+                    if (entry.Type == DosFileType.Text)
+                    {
+                        // DOS keeps no length: the text ends where the sectors have only zeros left.
+                        contents = contents[..(contents.AsSpan().LastIndexOfAnyExcept((byte)0) + 1)];
+                    }
+                    else if (entry.Type is DosFileType.Binary or DosFileType.AppleSoft or DosFileType.IntegerBasic)
+                    {
+                        problem = "Its length does not fit its sectors, so it reads as all of them, length included.";
+                    }
+                }
+            }
+            catch (InvalidDataException exception)
+            {
+                problem = exception.Message;
+            }
+
+            (string letter, int proDosType) = Type(entry.Type);
+            int auxiliary = address ?? (entry.Type == DosFileType.AppleSoft ? 0x0801 : 0);
+            volume.Add(
+                new(
+                    entry.Name,
+                    entry.Name,
+                    letter,
+                    contents?.Length,
+                    Locked: entry.Locked,
+                    Address: address,
+                    Sectors: entry.Sectors,
+                    TypeCode: (int)entry.Type,
+                    Problem: problem),
+                contents,
+                $"{entry.Name}#{proDosType:X2}{auxiliary:X4}");
+        }
+
+        return volume;
+    }
+
+    /// <summary>
+    ///  Reads an Apple Pascal disk.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>The volume.</returns>
+    internal static IMediaVolume Pascal(PascalVolume disk)
+    {
+        // The blocks after the last file's, and those between files, as the Filer's E(xtended listing counts them; the
+        // directory ends at block 6.
+        int free = disk.Blocks - 6 - disk.Files.Sum(file => Math.Max(0, file.NextBlock - file.FirstBlock));
+        FlatVolume volume = new("Apple Pascal", disk.Name, new(Math.Max(0, free), disk.Blocks, DiskBlocks.BlockSize, "blocks"));
+        foreach (PascalFileEntry entry in disk.Files)
+        {
+            byte[]? contents = null;
+            string? problem = null;
+            try
+            {
+                contents = disk.ReadFile(entry);
+            }
+            catch (InvalidDataException exception)
+            {
+                problem = exception.Message;
+            }
+
+            // ProDOS's types for Pascal's code, text and data files; a file of another kind keeps no type.
+            string type = entry.Kind switch
+            {
+                PascalFileKind.Code => "#020000",
+                PascalFileKind.Text => "#030000",
+                PascalFileKind.Data => "#050000",
+                _ => ""
+            };
+
+            volume.Add(
+                new(
+                    entry.Name,
+                    entry.Name,
+                    entry.Kind.ToString(),
+                    contents?.Length,
+                    Sectors: Math.Max(0, entry.NextBlock - entry.FirstBlock),
+                    TypeCode: (int)entry.Kind,
+                    Modified: entry.Modified?.ToDateTime(TimeOnly.MinValue),
+                    Problem: problem),
+                contents,
+                entry.Name + type);
+        }
+
+        return volume;
+    }
+
+    // A type's letter in the CATALOG, but in lower case for the second types that DOS shows as A and B, and the ProDOS
+    // type of a copy, as CiderPress II gives one.
+    private static (string Letter, int ProDosType) Type(DosFileType type) => type switch
+    {
+        DosFileType.Text => ("T", 0x04),
+        DosFileType.IntegerBasic => ("I", 0xFA),
+        DosFileType.AppleSoft => ("A", 0xFC),
+        DosFileType.Binary => ("B", 0x06),
+        DosFileType.TypeS => ("S", 0xF2),
+        DosFileType.Relocatable => ("R", 0xFE),
+        DosFileType.TypeA => ("a", 0xF3),
+        _ => ("b", 0xF4)
+    };
+}

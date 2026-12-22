@@ -58,7 +58,7 @@
 ; The caller places the command, disk unit, RAM-buffer address, and block number
 ; in agreed memory locations, called a mailbox, then calls BlockControllerDriver. The routine
 ; reads the special address $C0F0. Unlike a normal RAM read, that access invokes
-; Apple2Bus.DiskCommand in C#, which performs the transfer through IBlockDevice
+; RetrocoreBlockController in C#, which performs the transfer through IBlockDevice
 ; and returns an error code. A read copies a block into the caller's RAM buffer;
 ; a write copies the buffer's bytes to the corresponding disk block.
 ;

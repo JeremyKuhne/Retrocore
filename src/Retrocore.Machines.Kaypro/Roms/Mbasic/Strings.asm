@@ -5,8 +5,8 @@
 ;; Level2.asm has the same code for the TRS-80. In order:
 ;;
 ;; - <CompareStrings> and <CompareStringText> compare two strings for the relational operators.
-;; - `OCT$`, `HEX$` and `STR$` (<OctFunction>, <HexFunction>, <StrFunction>) convert a number to text with <FOUT> and
-;;   make it a string.
+;; - `OCT$`, `HEX$` and `STR$` (<OctFunction>, <HexFunction>, <StrFunction>) convert a number to text, with
+;;   <FormatOctal>, <FormatHex> and <FormatNumber> in turn, and make it a string.
 ;; - The string temporaries: <ScanString> scans a literal into a descriptor in <NewDescriptor>, and <MakeTemporary>
 ;;   copies <NewDescriptor> into the next of the ten temporary descriptors at <TemporaryDescriptors>, leaving
 ;;   <AccumulatorLow> pointing at it and <ValueType> 3. <FreeString>, and <FreeStringOperand>, <FreeAccumulatorString>
@@ -77,7 +77,7 @@
     INC HL
     JP Z,CompareStringText
     CCF                             ; carry for the larger character
-    JP SIGNS                        ; A = 1 or $FF by the carry
+    JP GetSingleSign::OfCarry       ; A = 1 or $FF by the carry
 .endproc
 
 ;; Runs `OCT$`, giving the octal digits of the number in the FAC as a string.
@@ -86,7 +86,7 @@
 ;; Out:   AccumulatorLow = the result's temporary descriptor, ValueType = 3 (a string)
 ;; See:   <StrFunction>
 .proc OctFunction
-    CALL FOUTO                      ; the digits to NumberBuffer
+    CALL FormatOctal                ; the digits to NumberBuffer
     JP StrFunction::FromText
 .endproc
 
@@ -96,21 +96,21 @@
 ;; Out:   AccumulatorLow = the result's temporary descriptor, ValueType = 3 (a string)
 ;; See:   <StrFunction>
 .proc HexFunction
-    CALL FOUTH                      ; the digits to NumberBuffer
+    CALL FormatHex                  ; the digits to NumberBuffer
     JP StrFunction::FromText
 .endproc
 
 ;; Runs `STR$`, giving the text `PRINT` would show for the number in the FAC as a string.
 ;;
-;; The text <FOUT> leaves in its buffer is made a temporary by <ScanString>, freed again, and copied into string space
-;; by <CopyString>, which returns into <StoreOneCharacter::Finish> to make the copy the result.
+;; The text <FormatNumber> leaves in its buffer is made a temporary by <ScanString>, freed again, and copied into
+;; string space by <CopyString>, which returns into <StoreOneCharacter::Finish> to make the copy the result.
 ;;
 ;; In:    AccumulatorLow = the FAC, the number
 ;; Out:   AccumulatorLow = the result's temporary descriptor, ValueType = 3 (a string)
 ;; Entry: FromText = <OctFunction> and <HexFunction>, with the text at HL
 ;; Also: FN_STR (L2BAS)
 .proc StrFunction
-    CALL FOUT                       ; HL = the text, ending in a zero
+    CALL FormatNumber               ; HL = the text, ending in a zero
     FromText:
     CALL ScanString
     CALL FreeAccumulatorString      ; HL = the literal's descriptor, freed
@@ -261,7 +261,7 @@
     LD [AccumulatorLow],HL          ; AccumulatorLow points at it
     LD A,$03                        ; a string
     LD [ValueType],A
-    CALL VMOVE                      ; copy the descriptor there, HL = past it
+    CALL CopyNumber                 ; copy the descriptor there, HL = past it
     LD DE,NewDescriptor+3           ; NewDescriptor follows the temporaries: past it, none was free
     CALL CompareHlDe
     LD [NextTemporary],HL
@@ -299,7 +299,7 @@
 ;; Also: STRPRT (GWBAS)
 .proc PrintStringValue
     CALL FreeAccumulatorString
-    CALL GETBCD                     ; D = the length, BC = the characters
+    CALL LoadBcde::LoadDcb          ; D = the length, BC = the characters
     INC D                           ; for the DEC that tests for none
     ;; Also: STRPR2 (GWBAS)
     NextCharacter:
@@ -589,7 +589,7 @@
     EX [SP],HL                      ; stack the first string's descriptor
     CALL EvaluateOperand            ; the second operand
     EX [SP],HL                      ; stack the text pointer, HL = the first's descriptor
-    CALL CHKSTR                     ; the second must be a string
+    CALL CheckString                ; the second must be a string
     LD A,[HL]
     PUSH HL
     LD HL,[AccumulatorLow]          ; the second's descriptor
@@ -658,7 +658,7 @@
 ;; See:   <FreeString>
 ;; Also: FRESTR (GWBAS)
 .proc FreeStringOperand
-    CALL CHKSTR
+    CALL CheckString
 .endproc
 
 ;; Frees the string in the FAC if it is the last temporary.
@@ -1006,7 +1006,7 @@
     PUSH BC
     DEC HL
     CALL GetNextCharacter           ; skip leading spaces
-    CALL FINDBL                     ; read the number
+    CALL ParseDouble                ; read the number
     POP BC
     POP HL
     LD [HL],B                       ; the byte back
@@ -1035,8 +1035,9 @@
 
 ;; Runs INSTR([start,] string, substring), giving the position of the substring in the string.
 ;;
-;; It gives 0 when the substring is not found or the start is past the string's end, and the start for an
-;; empty substring. The evaluator jumps here at the INSTR token; the result returns through <ReturnByte> and <POPHRT>.
+;; It gives 0 when the substring is not found or the start is past the string's end, and the start for an empty
+;; substring. The evaluator jumps here at the INSTR token; the result returns through <ReturnByte> and
+;; <PopHlAndReturn>.
 ;;
 ;; In:    HL = the text, at the INSTR token
 ;; Out:   AccumulatorLow = the FAC, the position, an integer, HL = the text after the ")"
@@ -1057,7 +1058,7 @@
     CALL CheckCharacter
     .byte ','
     CALL EvaluateExpression         ; the string
-    CALL CHKSTR
+    CALL CheckString
     ;; Also: WUZSTR (GWBAS)
     HaveString:
     CALL CheckCharacter
@@ -1075,7 +1076,7 @@
     POP HL                          ; HL = the string's descriptor
     POP AF                          ; A = the start
     PUSH BC
-    LD BC,POPHRT                    ; restores the text pointer
+    LD BC,PopHlAndReturn            ; restores the text pointer
     PUSH BC
     LD BC,ReturnByte                ; the result, from A
     PUSH BC
@@ -1173,7 +1174,7 @@
     CALL CheckCharacter
     .byte '('
     CALL FindVariable               ; DE = the variable
-    CALL CHKSTR
+    CALL CheckString
     PUSH HL
     PUSH DE
     EX DE,HL
@@ -1192,7 +1193,7 @@
     CALL CopyString                 ; copy it into string space
     POP HL
     PUSH HL
-    CALL VMOVE                      ; and point the variable at the copy
+    CALL CopyNumber                 ; and point the variable at the copy
     ;; Also: NCPMID (GWBAS)
     NoCopy:
     POP HL
@@ -1216,7 +1217,7 @@
     LD B,A                          ; B = the start
     EX [SP],HL                      ; stack the text pointer, HL = the variable's descriptor
     PUSH HL
-    LD HL,POPHRT                    ; restores the text pointer
+    LD HL,PopHlAndReturn            ; restores the text pointer
     EX [SP],HL
     LD A,C
     OR A

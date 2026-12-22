@@ -7,18 +7,18 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  Slot-four Mockingboard with two 6522 VIAs and two AY-3-8910 PSGs.
+///  A Mockingboard with two 6522 VIAs and two AY-3-8910 PSGs.
 /// </summary>
 /// <remarks>
-///  The caller routes C400-C4FF using the address's low byte and calls Tick once per CPU cycle.
-///  Bit 7 selects the right VIA (C480); bits 4-6 are not decoded. VIA PA carries AY data;
+///  The caller routes the slot's page, such as C400-C4FF, using the address's low byte and calls Tick once per
+///  CPU cycle. Bit 7 selects the right VIA (at 80 in the page); bits 4-6 are not decoded. VIA PA carries AY data;
 ///  PB2 is active-low RESET, PB1 BDIR and PB0 BC1. Controls 4, 7, 6 and 5 respectively
 ///  mean inactive, address latch, register write and register read.
 ///  Digital bus levels settle on each access; writes/latches act on entry to their control
 ///  state, not repeatedly on CPU ticks. PSGs clock at the CPU rate. Left PSG channels mix
 ///  to the left output, right PSG channels to the right output.
 /// </remarks>
-public sealed partial class Mockingboard
+public sealed partial class Mockingboard : IApple2SlotCard
 {
     // The VIAs keep time against the card's clock, which Tick advances, and the card keeps their interrupt from one
     // look to the next, looking again only once the clock says one of them may have changed it.
@@ -98,7 +98,7 @@ public sealed partial class Mockingboard
     /// <summary>
     ///  Reads the addressed VIA and acknowledges its register-access side effects.
     /// </summary>
-    /// <param name="offset">The low byte of the slot-four address.</param>
+    /// <param name="offset">The low byte of the address in the slot's page.</param>
     /// <returns>The selected VIA register data.</returns>
     public byte Read(byte offset)
     {
@@ -110,14 +110,14 @@ public sealed partial class Mockingboard
     /// <summary>
     ///  Reads the addressed VIA without changing any card state.
     /// </summary>
-    /// <param name="offset">The low byte of the slot-four address.</param>
+    /// <param name="offset">The low byte of the address in the slot's page.</param>
     /// <returns>The selected VIA register data.</returns>
     public byte Peek(byte offset) => ((offset & 128) != 0 ? _rightVia : _leftVia).Peek(offset);
 
     /// <summary>
     ///  Writes the addressed VIA and settles the connected AY bus.
     /// </summary>
-    /// <param name="offset">The low byte of the slot-four address.</param>
+    /// <param name="offset">The low byte of the address in the slot's page.</param>
     /// <param name="value">The register data.</param>
     public void Write(byte offset, byte value)
     {
@@ -226,4 +226,16 @@ public sealed partial class Mockingboard
 
         via.PortAInput = control == 5 ? ay.Read() : (byte)255;
     }
+
+    /// <inheritdoc/>
+    Apple2SlotPage IApple2SlotCard.Page => Apple2SlotPage.Registers;
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.ReadPage(byte offset) => Read(offset);
+
+    /// <inheritdoc/>
+    byte IApple2SlotCard.PeekPage(byte offset) => Peek(offset);
+
+    /// <inheritdoc/>
+    void IApple2SlotCard.WritePage(byte offset, byte value) => Write(offset, value);
 }

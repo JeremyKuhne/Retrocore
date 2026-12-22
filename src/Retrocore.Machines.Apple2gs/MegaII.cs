@@ -37,7 +37,8 @@ namespace Retrocore.Machines.Apple2gs;
 ///  <para>
 ///   The built-in disk port's <see cref="Iwm"/> answers <c>$C0E0</c>-<c>$C0EF</c>, with its <see cref="Disks"/>, while
 ///   the Slot register leaves slot 6 to it [1 ch. 8, Table 8-2], and the Disk Interface register, <c>$C031</c>, keeps
-///   its two bits [1 ch. 7, Table 7-2].
+///   its two bits [1 ch. 7, Table 7-2]. The cards in the <see cref="Slots"/> answer at the slots' ports, those
+///   of slots 1, 2, 5, 6 and 7 once the Slot register gives them to their cards.
 ///  </para>
 ///  <para>
 ///   The speaker and the sound chip meet in the amplifier, whose volume the Sound GLU sets [6, sheet 8]. The chip's
@@ -49,7 +50,7 @@ namespace Retrocore.Machines.Apple2gs;
 ///  </para>
 ///  <para>
 ///   Not modeled yet, and reading 0: the game port's fourth switch, <c>$C060</c>, the Mega II's own mouse, which the
-///   machine does not use, the test-mode registers and the slots. A read of a switch with no state to give sees the
+///   machine does not use, and the test-mode registers. A read of a switch with no state to give sees the
 ///   byte the video fetched in its cycle, as on the IIe. A look without a read's effects gives 0 for the serial
 ///   controller's and the IWM's registers.
 ///  </para>
@@ -68,6 +69,10 @@ public sealed class MegaII
     private const int PeriodsPerService = Es5503.ServiceClocks * 2;
     private const float SpeakerLevel = 0.25f;
     private const float DocLevel = SpeakerLevel * (10f / 10) / (5f / 470);
+
+    // A Mockingboard has its own two outputs, from 0 to 1, which the volume does not change. By this level their sum
+    // swings half as far as the speaker at the highest volume, as each does against the speaker on the IIe.
+    private const float CardLevel = SpeakerLevel / 2;
     private readonly Apple2gsClock _clock;
     private readonly byte[] _ram = new byte[0x2_0000];
     private bool _prewrite;
@@ -82,10 +87,12 @@ public sealed class MegaII
     ///  Creates the Mega II as a reset leaves it.
     /// </summary>
     /// <param name="clock">The clock its cycles and counters run from.</param>
+    /// <param name="host">The machine, as the cards in the slots use it.</param>
     /// <param name="characters">The character generator, or empty for none.</param>
-    internal MegaII(Apple2gsClock clock, ReadOnlySpan<byte> characters)
+    internal MegaII(Apple2gsClock clock, IApple2SlotHost host, ReadOnlySpan<byte> characters)
     {
         _clock = clock;
+        Slots = new(host);
         Video = new(this, clock, characters);
         PrinterPort = new(Scc, channelB: false, "serial1", "Printer port", "RS-422 serial port");
         ModemPort = new(Scc, channelB: true, "serial2", "Modem port", "RS-422 serial port");
@@ -199,6 +206,11 @@ public sealed class MegaII
     public SccSerialPort ModemPort { get; }
 
     /// <summary>
+    ///  Gets the slots, and the cards in them.
+    /// </summary>
+    public Apple2gsSlots Slots { get; }
+
+    /// <summary>
     ///  Gets the disk port's drives.
     /// </summary>
     public DiskPort Disks { get; }
@@ -217,7 +229,8 @@ public sealed class MegaII
             || Vgc.InterruptRequest
             || Adb.InterruptRequest
             || Sound.Doc.InterruptRequest
-            || Scc.InterruptRequest;
+            || Scc.InterruptRequest
+            || Slots.InterruptRequest;
 
     /// <summary>
     ///  Gets the speaker's toggle state.
@@ -267,6 +280,7 @@ public sealed class MegaII
         Iwm.Reset();
         Sound.Reset();
         Scc.Reset();
+        Slots.Reset();
         SetDiskInterface(0);
     }
 
@@ -277,6 +291,7 @@ public sealed class MegaII
     internal void StartCycle()
     {
         Video.Scan();
+        Slots.Tick();
         while (_nextService <= _clock.CycleStart)
         {
             Sound.Doc.Service();
@@ -286,7 +301,7 @@ public sealed class MegaII
         if (Audio.Listening)
         {
             float level = (Speaker ? SpeakerLevel : -SpeakerLevel) + (Sound.Doc.Level * DocLevel);
-            Audio.Tick(level * (Sound.Volume + 1) / 16);
+            Audio.Tick((level * (Sound.Volume + 1) / 16) + (Slots.MixSound() * CardLevel));
         }
         else { Audio.Tick(level: 0); }
 
@@ -353,8 +368,8 @@ public sealed class MegaII
     }
 
     /// <summary>
-    ///  Follows an access to <c>$C100</c>-<c>$CFFF</c>: one to slot 3's built-in firmware page gives it
-    ///  <c>$C800</c>-<c>$CFFF</c>, and one to <c>$CFFF</c> gives that up, as on the IIe.
+    ///  Follows an access to <c>$C100</c>-<c>$CFFF</c>: one to slot 3's built-in firmware page, or a card's page, gives
+    ///  it <c>$C800</c>-<c>$CFFF</c>, and one to <c>$CFFF</c> takes that from all of them, as on the IIe.
     /// </summary>
     /// <param name="address">The address.</param>
     internal void AccessSlotRom(ushort address)
@@ -362,9 +377,11 @@ public sealed class MegaII
         if (address == 0xCFFF)
         {
             _internalC8 = false;
+            Slots.Access(address);
             return;
         }
 
+        if (!IsInternalRom(address)) { Slots.Access(address); }
         if ((address & 0xFF00) == 0xC300 && !Has(Apple2Switches.SlotC3Rom)) { _internalC8 = true; }
     }
 
@@ -407,6 +424,8 @@ public sealed class MegaII
         0xC063 => Flag(GamePort.Button(2)),
         >= 0xC064 and <= 0xC067 => Flag(GamePort.Timing(address & 3, _clock.Cycles)),
         0xC068 => State,
+        >= 0xC090 when Slots.AnswersPort(address, SlotSelect) =>
+            Slots.PeekPort(address, SlotSelect, Video.FloatingBus),
         0xC030 or (>= 0xC050 and <= 0xC05F) or 0xC070 or (>= 0xC080 and <= 0xC08F) => Video.FloatingBus,
         _ => 0
     };
@@ -425,6 +444,8 @@ public sealed class MegaII
             0xC03A or 0xC03B => Scc.ReadData(channelB: address == 0xC03A),
             >= 0xC03C and <= 0xC03F => Sound.Read(address),
             >= 0xC0E0 and <= 0xC0EF when IsDiskPort => Iwm.Read(address & 0x0F, _clock.Now / ClocksPerIwmClock),
+            >= 0xC090 when Slots.AnswersPort(address, SlotSelect) =>
+                Slots.ReadPort(address, SlotSelect, Video.FloatingBus),
             _ => Peek(address)
         };
 
@@ -453,9 +474,10 @@ public sealed class MegaII
             case >= 0xC03C and <= 0xC03F: Sound.Write(address, value); break;
             case 0xC041: _interruptEnables = (byte)(value & (QuarterSecond | Blanking)); break;
             case 0xC068: SetState(value); break;
-            case >= 0xC0E0 and <= 0xC0EF:
-                if (IsDiskPort) { Iwm.Write(address & 0x0F, value, _clock.Now / ClocksPerIwmClock); }
+            case >= 0xC0E0 and <= 0xC0EF when IsDiskPort:
+                Iwm.Write(address & 0x0F, value, _clock.Now / ClocksPerIwmClock);
                 break;
+            case >= 0xC090: Slots.WritePort(address, SlotSelect, value); break;
             default: Access(address, write: true); break;
         }
     }

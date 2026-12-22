@@ -17,4 +17,16 @@ namespace Retrocore.Media;
 /// <param name="Access">The access bits.</param>
 /// <param name="Block">The directory block.</param>
 /// <param name="Offset">The entry's offset in that block.</param>
-internal sealed record ProDosEntry(string Name, int Storage, int Type, int Key, int Blocks, int Length, int Aux, int Access, int Block, int Offset);
+/// <param name="Modified">The last change's date and time, or null when it has none.</param>
+internal sealed record ProDosEntry(
+    string Name,
+    int Storage,
+    int Type,
+    int Key,
+    int Blocks,
+    int Length,
+    int Aux,
+    int Access,
+    int Block,
+    int Offset,
+    DateTime? Modified = null);

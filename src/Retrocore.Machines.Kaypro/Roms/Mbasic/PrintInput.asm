@@ -8,7 +8,7 @@
 ;; width, last zone and TAB column. GW-BASIC's entry is `LINE`, a different spelling, so <LineInputStatement>
 ;; is not cited.
 ;;
-;; - <PrintStatement> picks the output with <FILGET> for `PRINT` #, and <PrintStatement::PrintNextItem> and
+;; - <PrintStatement> picks the output with <ReadFileNumber> for `PRINT` #, and <PrintStatement::PrintNextItem> and
 ;;   <PrintStatement::PrintItem> take the items in turn: USING goes to `PRINT` USING (<PrintUsing>), TAB( and SPC( to
 ;;   <TabOrSpaces>, a comma to <NextPrintZone>'s next 14-column zone, and an expression is evaluated by
 ;;   <EvaluateExpression> and printed by <PrintString>, after a new line if it would not fit. <FinishPrint> puts the
@@ -18,8 +18,8 @@
 ;;   (<NextVariable>) that assigns nothing, so that a reply of the wrong type or length asks again ("?Redo from
 ;;   start") instead of assigning half the variables. The second pass is `READ`'s.
 ;; - <ReadStatement> and the second pass of INPUT share <RequireComma::AssignNext>: each variable gets the next value,
-;;   a string through <ScanString::UntilBOrD> or a number through <FIN>, assigned by LET's code. <NextData> finds
-;;   `READ`'s next DATA statement.
+;;   a string through <ScanString::UntilBOrD> or a number through <ParseNumber>, assigned by LET's code. <NextData>
+;;   finds `READ`'s next DATA statement.
 ;;
 ;; Runs at $1694-$19F6. <FinishPrint>, <PrintPrompt> and the DATA scan are also entered from the disk statements.
 
@@ -47,7 +47,7 @@
 ;; Also: ST_PRINT (L2BAS)
 .proc PrintStatement
     LD C,$02                        ; the mode PRINT # needs: sequential output
-    CALL FILGET                     ; PRINT #n, sets the file to print to
+    CALL ReadFileNumber             ; PRINT #n, sets the file to print to
     ;; Also: NEWCHR (GWBAS)
     PrintNextItem:
     DEC HL                          ; fetch the character again
@@ -72,7 +72,7 @@
     PUSH HL
     CALL TestValueType
     JP Z,PrintString                ; a string is printed as it is
-    CALL FOUT                       ; a number becomes its text,
+    CALL FormatNumber               ; a number becomes its text,
     CALL ScanString                 ; a temporary string
     LD [HL],' '                     ; with a space after it:
     LD HL,[AccumulatorLow]          ; HL = its descriptor
@@ -245,7 +245,7 @@
     INC A                           ; 255: no width
     JP Z,ModuloWidth
     LD H,$00
-    CALL IMOD                       ; HL = DE MOD the width
+    CALL ModuloIntegers             ; HL = DE MOD the width
     EX DE,HL                        ; into DE
     ModuloWidth:
     POP HL
@@ -338,7 +338,7 @@
 
 ;; Runs LINE INPUT: reads a whole line, prompt and all, into a string variable.
 ;;
-;; LINE INPUT # goes to the disk code (<DLINE>). Commas and quotes are part of the line.
+;; LINE INPUT # goes to the disk code (<LineInputFromFile>). Commas and quotes are part of the line.
 ;;
 ;; In:    HL = the text after LINE, A = its first character
 ;; Out:   HL = the end of the statement
@@ -347,11 +347,11 @@
     CALL CheckCharacter             ; INPUT must follow LINE
     .byte TOKEN_INPUT               ; the INPUT token
     CP '#'                          ; LINE INPUT # reads a file
-    JP Z,DLINE
+    JP Z,LineInputFromFile
     CALL CheckSemicolon             ; a semicolon: no new line after the reply
     CALL PrintPrompt                ; print a quoted prompt
     CALL FindVariable               ; DE = the variable
-    CALL CHKSTR                     ; which must be a string
+    CALL CheckString                ; which must be a string
     PUSH DE
     PUSH HL
     CALL ReadLine::KeepFlag         ; read the line
@@ -429,7 +429,7 @@
 ;; In:    HL = the text at the #
 ;; Also: FILSTI (GWBAS)
 .proc InputFromFile
-    CALL FILINP                     ; the file, which must be open for input
+    CALL ReadInputFileNumber        ; the file, which must be open for input
     PUSH HL
     LD HL,InputComma                ; the comma before the buffer
     JP StartAssigning
@@ -707,7 +707,7 @@
 ;; Continues at <AfterValue> once the value is assigned.
 ;;
 ;; A quoted string ends at its quote. An unquoted one ends at a comma, or for `READ` a colon too. Files go to
-;; <FILIND>.
+;; <InputFileItem>.
 ;;
 ;; In:    HL = the comma before a value, or a DATA token just found; the variable and the variable list are
 ;;   on the stack
@@ -720,7 +720,7 @@
     XOR A                           ; zero: scan only
     LD [InputPass],A
     CALL IsOutputToFile             ; a file has its own rules
-    JP NZ,FILIND
+    JP NZ,InputFileItem
     CALL TestValueType              ; the variable's type
     PUSH AF
     JP NZ,ScanNumber                ; a number
@@ -790,8 +790,8 @@
     PUSH AF
     LD BC,AssignScannedValue        ; then assign it
     PUSH BC
-    JP C,FIN                        ; carry: not double precision
-    JP FINDBL                       ; double precision
+    JP C,ParseNumber                ; carry: not double precision
+    JP ParseDouble                  ; double precision
 .endproc
 
 ;; Checks that a value read ended at a comma or at the end of the data, then goes on to the next variable.

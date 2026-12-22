@@ -51,7 +51,9 @@ lost, as on a real recorder. A tape that records takes each byte the program sen
 ([`AltairDiskController`](../src/Retrocore.Machines.Altair/AltairDiskController.cs)) drives up to 16 Pertec FD-400
 8-inch drives ([`AltairDiskDrive`](../src/Retrocore.Machines.Altair/AltairDiskDrive.cs)) of hard-sectored disks: 77
 tracks of 32 sectors of 137 bytes. Its timing is the one Mike Douglas's FDC+ board reproduces, in CPU cycles
-([`AltairDiskTiming`](../src/Retrocore.Machines.Altair/AltairDiskTiming.cs)):
+([`AltairDiskTiming`](../src/Retrocore.Machines.Altair/AltairDiskTiming.cs)),
+from that board's firmware (1.8, `altair-8in.s`). The Disk IO Timing paper agrees on the byte timing that MITS's read
+loops rely on:
 
 - **The disk turns all the time**, a sector every 5.2 ms. Sector True is asserted for 32 µs after each sector's pulse.
 - **Reading.** A sector's bytes come one every 32 µs from 452 µs into it, each setting NRDA and holding the data port
@@ -80,9 +82,16 @@ FDC+'s wait for the index hole after a drive is selected: the sector position sh
 sectors in order, track by track, 337,568 bytes. Many archive images have 96 more bytes, which are kept, so an image
 saves back byte for byte.
 
+CP/M lays its records out on them this way, worked out from the "MITS Tapes" disk, where every record of its twelve
+tapes passes its checksum. Two system tracks come first, then 2 KB blocks, 16 records to a block and two blocks a track.
+Tracks 0-5 have the 128 data bytes at offset 3 of each sector, and tracks 6-76 at offset 7. A track's logical record r
+is in the sector numbered h, where k = r mod 16 and h = 8(k mod 4) + 2(k div 4), plus 1 for r of 16 or more. On tracks
+0-5 that is image sector h; from track 6 it is image sector 17h mod 32, as the sector headers' numbers show.
+
 **Boot PROMs.** [`Dbl.asm`](../src/Retrocore.Machines.Altair/Roms/Dbl.asm) is MITS's disk boot loader 4.1: it
 copies itself to `$2C00`, waits for drive 0, steps out to track 0, reads the disk from there into memory
-from `$0000`, as many bytes as its sectors say, and runs it.
+from `$0000`, as many bytes as its sectors say, and runs it. It follows Martin Eberhard's disassembly, and MBL Geoff
+Harrison's.
 [`Mbl.asm`](../src/Retrocore.Machines.Altair/Roms/Mbl.asm) is the multi-boot loader, which loads a MITS tape from
 the device that sense switches A11-A8 name, skipping its leader and checksum loader. Both are documented sources
 that assemble byte-identically to the PROMs.

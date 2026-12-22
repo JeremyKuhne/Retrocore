@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Media;
+using Retrocore.Media.Volumes;
 using Retrocore.Pascal;
 
 namespace Retrocore.Tests;
@@ -52,6 +55,18 @@ public class Apple2PascalTests
         Type(machine, "*\r");
         RunUntil(machine, "FILES", seconds: 20);
         Screen(machine).Should().Contain("SYSTEM.APPLE");
+
+        // The volume lists what the Filer does: each file's name, blocks and date.
+        string path = version == "1.3" ? PascalMediaTests.Apple2Pascal13Disk(1) : DiskPath(version, 1);
+        IMediaVolume volume = MediaRecognizer.Read(File.ReadAllBytes(path), Path.GetExtension(path))[0].Volumes[0];
+        volume.Name.Should().Be("APPLE1");
+        IReadOnlyList<MediaFile> files = volume.List();
+        Screen(machine).Should().Contain($"{files.Count}/{files.Count} ");
+        foreach (MediaFile file in files)
+        {
+            string date = file.Modified?.ToString("d-MMM-yy", CultureInfo.InvariantCulture) ?? "";
+            Screen(machine).ToUpperInvariant().Should().MatchRegex($@"\n{Regex.Escape(file.Name)} +{file.Sectors} +{date.ToUpperInvariant()} ");
+        }
     }
 
     /// <summary>
@@ -237,8 +252,7 @@ public class Apple2PascalTests
 
     private static Apple2Machine Boot(Apple2Model model, string version)
     {
-        // Apple Pascal 1.0's and 1.2's images are named in capitals; 1.3's may be WOZ images.
-        string extension = version == "1.1" ? "dsk" : "DSK";
+        // 1.3's may be WOZ images.
         string path = Disk(1);
         string tools = Disk(2);
         string apple1 = Path.GetFileName(path);
@@ -262,8 +276,12 @@ public class Apple2PascalTests
 
         string Disk(int volume) => version == "1.3"
             ? PascalMediaTests.Apple2Pascal13Disk(volume)
-            : Path.Join(PascalMediaTests.Apple2Disks, $"UCSD Pascal {version}_{volume}.{extension}");
+            : DiskPath(version, volume);
     }
+
+    // Apple Pascal 1.0's and 1.2's images are named in capitals.
+    private static string DiskPath(string version, int volume) =>
+        Path.Join(PascalMediaTests.Apple2Disks, $"UCSD Pascal {version}_{volume}.{(version == "1.1" ? "dsk" : "DSK")}");
 
     private static void Type(Apple2Machine machine, string keys)
     {

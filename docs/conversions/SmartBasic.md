@@ -18,8 +18,8 @@ rename table for the owner to review, is a later step.
 - **SBM**: the language the handlers implement, and its memory map (appendix C): LOMEM at 27407 (`PROGRAM_END`) and
   HIMEM at 53632 (`LINE_INDEX`'s initial value).
 - **ADAMTRM**: the names of EOS's entries, which SmartBASIC calls by EOS's source's names.
-- Not used: any listing or reconstructed source of SmartBASIC; the plan ([ColecoAdam.md](../backlog/ColecoAdam.md),
-  SmartBASIC) writes the SDK's own source.
+- Not used: any listing or reconstructed source of SmartBASIC; the SDK's source is
+  its own ([ColecoAdam.md](../ColecoAdam.md#roms)).
 
 ## How it was done
 

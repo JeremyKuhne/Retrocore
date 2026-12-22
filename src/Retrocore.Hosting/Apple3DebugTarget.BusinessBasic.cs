@@ -39,9 +39,9 @@ internal sealed partial class Apple3DebugTarget
     // The end of the switchable banks' window.
     private const int SwitchableEnd = 0xA000;
 
-    // The versions of Business BASIC the SDK's source builds and Apple's disks have, 1.23 and 1.1. They share the zero
-    // page and the stack's entries. The version last in memory is first, 1.23 until one is, as its module is among the
-    // session's. The array is replaced, not changed: the session reads it while the machine runs.
+    // The versions of Business BASIC the SDK's source builds and Apple's disks have, 1.23, 1.1 and 1.3. They share the
+    // zero page and the stack's entries. The version last in memory is first, 1.23 until one is, as its module is among
+    // the session's. The array is replaced, not changed: the session reads it while the machine runs.
     private BusinessInterpreter[] _businessInterpreters = [];
 
     // The version in memory, if any.
@@ -64,8 +64,8 @@ internal sealed partial class Apple3DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Business BASIC 1.23 or 1.1, while its interpreter is in memory where SOS loads it: at <c>$5200</c> or
-    ///   <c>$5500</c> in the bank it recorded at its start.
+    ///   Business BASIC 1.23, 1.1 or 1.3, while its interpreter is in memory where SOS loads it: at <c>$5200</c>,
+    ///   <c>$5500</c> or <c>$5000</c> in the bank it recorded at its start.
     ///  </para>
     /// </remarks>
     public override BasicDialect? Basic => ActiveBusiness is not null ? BasicDialect.BusinessBasic : null;
@@ -285,7 +285,7 @@ internal sealed partial class Apple3DebugTarget
         BusinessInterpreter interpreter = new(rom, origin, origin + size, gone, errors, bank);
         _businessInterpreters = [.. _businessInterpreters, interpreter];
 
-        // Other code runs at the same addresses, the other version's and, in other banks, SOS's drivers', and some of
+        // Other code runs at the same addresses, the other versions' and, in other banks, SOS's drivers', and some of
         // its bytes can happen to be BASIC's. So below $A000 a version's source applies only while its own bank is in
         // the window, and from there up only while it is in memory. The window tells that while BASIC starts, before it
         // records its bank.
@@ -297,8 +297,8 @@ internal sealed partial class Apple3DebugTarget
         debug.Add(module);
     }
 
-    // Puts the version in memory first, so a name both versions define is its own, whichever bank the window shows and
-    // whatever its variables hold; returns whether another was first.
+    // Puts the version in memory first, so a name several versions define is its own, whichever bank the window shows
+    // and whatever its variables hold; returns whether another was first.
     private bool PreferActiveBusiness(DebugInfo debug)
     {
         if (ActiveBusiness is not { } active || ReferenceEquals(active, _businessInterpreters[0])) { return false; }

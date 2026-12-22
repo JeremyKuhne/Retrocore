@@ -2461,6 +2461,18 @@
                 "maximum": 7,
                 "description": "Apple II: the slot of a 3.5 disk controller that answers as Apple's Apple II 3.5 Disk Controller Card: a SmartPort with two SuperDrives. Slot 5 is the usual one. None by default; the Retro Devices view's Add Card puts it in while debugging."
               },
+              "disk35Mode": {
+                "type": "string",
+                "enum": [
+                  "simple",
+                  "hardware"
+                ],
+                "enumDescriptions": [
+                  "The controller answers each call itself, at once, as Apple's card does but for a few rare calls (the default).",
+                  "The controller runs Apple's own firmware on its own 65C02, with its disk controller chip and two SuperDrives: disks turn, seek and format as Apple's drives do, Apple's diagnostics run, and the firmware can be debugged on its own thread."
+                ],
+                "description": "Apple II: how the 3.5 disk controller works. Needs disk35."
+              },
               "disk35Images": {
                 "type": "array",
                 "maxItems": 2,

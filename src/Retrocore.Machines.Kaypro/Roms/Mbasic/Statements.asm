@@ -4,7 +4,7 @@
 ;; The heart of the interpreter's statement loop and the statements that steer it, in the order of GW-BASIC's
 ;; GWMAIN.ASM from FOR to IF (MBASIC's BINTRP). In order:
 ;;
-;; - <ForStatement> builds a FOR entry on the stack, then scans ahead to the matching NEXT (<NXTSCN>) and runs it at
+;; - <ForStatement> builds a FOR entry on the stack, then scans ahead to the matching NEXT (<FindNext>) and runs it at
 ;;   once (<NextLoopStatement::FromFor>), so a loop whose start is already past its limit never runs its body.
 ;;   <ContinueFor> is where NEXT comes back to put the FOR token on again and fall into <NextStatement>.
 ;; - <NextStatement> runs the program a statement at a time: it calls the console status routine
@@ -58,7 +58,7 @@
     PUSH HL
     CALL ConvertToType              ; convert the start value to the loop's type
     LD HL,ForStart                  ; ForStart, where NEXT finds the start value
-    CALL MOVMF                      ; store the FAC there
+    CALL StoreSingle                ; store the FAC there
     POP HL                          ; HL = the text pointer
     POP DE                          ; DE = the loop variable's address
     POP BC                          ; drop the return to NextStatement
@@ -117,7 +117,7 @@
     POP AF
     PUSH HL
     JP P,PushSingleLimit            ; positive: a single-precision loop
-    CALL FN_CINT                    ; HL = the integer limit
+    CALL CintFunction               ; HL = the integer limit
     EX [SP],HL                      ; stack the limit, HL = the text
     LD DE,$0001                     ; the default STEP of 1
     LD A,[HL]
@@ -126,15 +126,15 @@
     PUSH DE                         ; stack the step
     PUSH HL
     EX DE,HL
-    CALL ISIGN                      ; A = the sign of the step
+    CALL GetIntegerSign             ; A = the sign of the step
     JP FinishFor
 .endproc
 
 ;; Stacks the single-precision limit and step of a FOR, and the step's sign.
 ;; Also: SNGFOR (GWBAS)
 .proc PushSingleLimit
-    CALL FN_CSNG
-    CALL MOVRF                      ; BCDE = the limit
+    CALL CsngFunction
+    CALL CopySingleToBcde           ; BCDE = the limit
     POP HL                          ; HL = the text
     PUSH BC                         ; stack the limit
     PUSH DE
@@ -147,9 +147,9 @@
     JP NZ,FinishFor::PushStep
     CALL EvaluateExpression::AfterCharacter ; the step
     PUSH HL
-    CALL FN_CSNG
-    CALL MOVRF                      ; BCDE = the step
-    CALL SIGN                       ; A = the sign of the step
+    CALL CsngFunction
+    CALL CopySingleToBcde           ; BCDE = the step
+    CALL GetSingleSign              ; A = the sign of the step
 .endproc
 
 ;; Finishes the FOR entry: the step, the type and sign word, the NEXT's text pointer, the variable and the token.
@@ -167,7 +167,7 @@
     DEC HL
     CALL GetNextCharacter
     JP NZ,SyntaxError               ; the FOR statement must end here
-    CALL NXTSCN                     ; find the matching NEXT, else an FN error
+    CALL FindNext                   ; find the matching NEXT, else an FN error
     CALL GetNextCharacter           ; the first character after NEXT
     PUSH HL                         ; stack the NEXT's text pointer
     PUSH HL
@@ -240,7 +240,7 @@
     PUSH DE                         ; keep the text pointer
     LD A,$5B                        ; the line number is shown in brackets
     CALL PrintCharacter
-    CALL LINPRT
+    CALL PrintInteger
     LD A,$5D
     CALL PrintCharacter
     POP DE
@@ -398,7 +398,7 @@
     LD DE,ConstantLow
     EX DE,HL
     LD B,A                          ; the value's length
-    CALL MOVE1                      ; copy it from the text
+    CALL CopyNumber::NextByte       ; copy it from the text
     EX DE,HL                        ; HL = the text after the constant
     POP BC
     POP DE
@@ -454,7 +454,7 @@
     EX DE,HL
     ;; Also: FLTLIN (GWBAS)
     FloatLine:
-    JP INEG2                        ; float the unsigned line number
+    JP UnsignedToSingle             ; float the unsigned line number
 .endproc
 
 ;; Moves a numeric constant from <ConstantLow> into the FAC.
@@ -475,7 +475,7 @@
 ;; Also: CONFDB (GWBAS)
 .proc MoveDouble
     LD HL,ConstantLow
-    JP VMOVFM
+    JP LoadNumber
 .endproc
 
 ;; Runs DEFSTR: makes variables starting with the given letters strings by default.
@@ -666,7 +666,7 @@
     RET
 .endproc
 
-;; Runs RUN: runs the program from its start or from a line, or loads and runs a file (<LRUN>).
+;; Runs RUN: runs the program from its start or from a line, or loads and runs a file (<RunFile>).
 ;;
 ;; In:    A = the character after RUN, zero = set for the end of the statement, HL = the text at it
 ;; Also: ST_RUN (L2BAS)
@@ -675,7 +675,7 @@
     CP LINE_NUMBER                  ; LINE_NUMBER: a line number
     JP Z,ClearAndGoto
     CP LINE_POINTER
-    JP NZ,LRUN                      ; a file name
+    JP NZ,RunFile                   ; a file name
 .endproc
 
 ;; Clears the variables and the stack, then goes to the line number at HL, returning to <NextStatement>.
@@ -961,7 +961,7 @@
 ;; Copies the value or descriptor at DE into the variable at HL, and gets back the text pointer.
 ;; Also: COPNUM (GWBAS)
 .proc CopyBytes
-    CALL VMOVE                      ; ValueType bytes from DE to HL
+    CALL CopyNumber                 ; ValueType bytes from DE to HL
     POP DE                          ; DE = the variable's address, for FOR
     POP HL                          ; HL = the text
     RET
@@ -1169,7 +1169,7 @@
 ;; Also: OKGOTO (GWBAS)
 .proc BranchOnCondition
     PUSH HL
-    CALL VSIGN                      ; zero when false
+    CALL GetSign                    ; zero when false
     POP HL
     JP Z,SkipToElse
 .endproc

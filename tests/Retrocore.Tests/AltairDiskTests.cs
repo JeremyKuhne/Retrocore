@@ -767,6 +767,7 @@ public sealed class AltairDiskTests
         AltairMachine machine = Booted("cpm22b-56k.dsk");
         Type(machine, "DIR");
         Screen(machine).Should().Contain("A: MBASIC   COM : PIP      COM : STAT     COM : DDT      COM");
+        CpmVolumeTests.ListsWhatDirDoes(Screen(machine), Fixture("cpm22b-56k.dsk"), "dsk");
         Type(machine, "SAVE 4 TEST.COM");
         Type(machine, "STAT TEST.COM");
         Screen(machine).Should().Contain("    8     2k    1 R/W A:TEST.COM");

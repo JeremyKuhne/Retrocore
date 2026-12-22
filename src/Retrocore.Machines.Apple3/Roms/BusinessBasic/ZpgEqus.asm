@@ -1218,6 +1218,15 @@ NameBuffer:
     .byte $B0, $A0, $E5, $A0, $A0, $AD, $ED, $AD, $AA, $A0, $E5, $A0, $A0, $AD, $A0, $AD
     .byte $AD, $AD, $A0, $A0, $A0, $A0, $A0, $B2, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0
     .byte $AD, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $D5, $A0, $F2, $A0, $A0
+.elseif DEBUG = 0 && RUNTIME = 0
+    .byte $F5, $BD, $FD, $BD, $BD, $ED, $BD, $BD, $BD, $BB, $BD, $BD, $BD, $BD, $BD, $BD
+    .byte $BD, $BD, $BD, $FF, $FF, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD
+    .byte $BD, $BD, $BD, $BD, $FF, $FF, $BD, $FF, $BD, $BD, $BD, $B9, $FF, $BD, $FF, $BB
+    .byte $BD, $BD, $BD, $BD, $BD, $FD, $BD, $FD, $BD, $BD, $BD, $BD, $BD, $FD, $BD, $FD
+    .byte $BD, $BD, $BD, $BD, $BD, $FF, $FD, $BD, $BD, $BD, $F5, $BD, $BD, $FD, $AD, $BD
+    .byte $FD, $BD, $BD, $FD, $BD, $BD, $FF, $BF, $BD, $FF, $BD, $FD, $BD, $BD, $FD, $FF
+    .byte $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $FD, $BD, $BD, $BD, $BD, $BD
+    .byte $BD, $BD, $AD, $BD, $BD, $BD, $BD, $FD, $BD, $BD, $FF, $BD, $BD, $BD, $BD, $BD
 .else
     .res NAME_BUFFER_SIZE
 .endif
@@ -1241,6 +1250,12 @@ CatalogBuffer:
     .byte $CE, $AD, $A0, $A0, $E8, $A0, $F4, $A0, $AD, $AD, $A0, $AD, $A0, $A0, $A0, $A0
     .byte $B0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $F4
     .byte $AD, $B0, $E9, $AD, $AD, $A0, $A0, $AD, $A0, $AA, $EE, $A0, $A0, $E5, $A0, $F2
+.elseif DEBUG = 0 && RUNTIME = 0
+    .byte $EF, $FD, $BD, $FF, $F5, $BD, $BD, $BD, $BD, $BD, $BD, $F5, $BD, $BD, $FD, $BD
+    .byte $BD, $BD, $BD, $BD, $BF, $FD, $BD, $FF, $BD, $BD, $BD, $BD, $BD, $FF, $FD, $FF
+    .byte $BD, $FD, $BD, $BD, $BD, $BD, $BD, $BD, $FD, $F5, $BD, $BD, $BD, $BD, $FF, $BD
+    .byte $BD, $BD, $BD, $BD, $BD, $EF, $F5, $FF, $BD, $EF, $BD, $BF, $BD, $BD, $FF, $BD
+    .byte $BD, $BB, $FD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $FF, $BD, $BD
 .else
     .res CATALOG_BUFFER_SIZE
 .endif
@@ -1265,6 +1280,10 @@ UsingDigits:
     .byte $81, $AD, $A0, $F4, $A0, $A0, $A0, $EE, $A0, $A0, $FC, $A0, $F4, $A0, $F0, $FC
     .byte $A0, $80, $AD, $A0, $A0, $AD, $A0, $A0, $A0, $AD, $A0, $A0, $B0, $AA, $A0, $A0
     .byte $A0, $A0, $A0, $A0, $C5, $AD, $A0, $E1, $AD, $AD, $A0, $A0, $AD, $A0, $B5, $F2
+.elseif DEBUG = 0 && RUNTIME = 0
+    .byte $BD, $FD, $BD, $BD, $FD, $BD, $BD, $BD, $BD, $BD, $F5, $BD, $BD, $EF, $BD, $BD
+    .byte $FD, $BD, $FD, $BD, $BD, $BD, $BD, $FD, $BD, $BD, $FF, $BD, $FF, $B7, $BD, $ED
+    .byte $BF, $BD, $FF, $BD, $FF, $F5, $BD, $FF, $EF, $BD, $BD, $F5, $BD, $BD, $BB, $BD
 .else
     .res USING_DIGITS_SIZE
 .endif
@@ -1285,6 +1304,8 @@ NumberBufferPrefix = NumberBuffer - 1
     .byte $A5, $C5, $C3                     ; The new line's length and number go here
 .elseif VERSION = 123
     .byte $AD, $AD, $AA                     ; The new line's length and number go here
+.elseif DEBUG = 0 && RUNTIME = 0
+    .byte $BD, $BD, $BD                     ; The new line's length and number go here
 .else
     .res 3                                  ; The new line's length and number go here
 .endif
@@ -1333,6 +1354,23 @@ InputBuffer:
     .byte $AD, $AD, $AD, $AA, $AD, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $A0, $B1, $A0, $A0
     .byte $A0, $A0, $A0, $A0, $B3, $A0, $A0, $A0, $F3, $AD, $A0, $BE, $A0, $A0, $CC, $A0
     .byte $F2, $80, $A0, $C1, $A0, $AD, $A0, $A0, $AD, $AD, $A0, $A0, $AD, $A0, $CE, $8F
+.elseif DEBUG = 0 && RUNTIME = 0
+    .byte $BD, $BD, $BD, $BD, $BD, $BD, $BD, $FF, $BD, $BD, $FD, $EF, $BD, $BD, $FF, $BD
+    .byte $BD, $BD, $BD, $F5, $BD, $BD, $F5, $BD, $BD, $FD, $BD, $BD, $B7, $FF, $FD, $BF
+    .byte $FD, $FF, $BD, $BB, $FF, $B9, $BD, $BD, $FB, $BD, $BD, $FF, $BD, $BD, $BD, $BD
+    .byte $BD, $FD, $BD, $FD, $BD, $FD, $BD, $BD, $FF, $FF, $F7, $BD, $BD, $BD, $F5, $FD
+    .byte $BD, $FD, $FF, $BD, $FD, $BD, $BD, $BD, $BD, $BD, $BD, $BF, $BD, $EF, $BD, $BB
+    .byte $ED, $B5, $BD, $F5, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD
+    .byte $BD, $BD, $BD, $B9, $BD, $BD, $BD, $BD, $F5, $BD, $BD, $FD, $BD, $FD, $FF, $BD
+    .byte $FD, $BD, $BD, $BD, $BD, $BD, $FF, $FD, $EF, $BD, $BD, $BD, $BD, $BD, $BD, $BD
+    .byte $BD, $BD, $BD, $BD, $BD, $FD, $BD, $BD, $FF, $B5, $BD, $BD, $BD, $BD, $FF, $BD
+    .byte $BD, $FF, $BD, $BD, $BD, $BD, $BD, $BD, $FD, $BD, $BD, $BD, $BD, $FF, $BD, $F5
+    .byte $FD, $BD, $BD, $BD, $BD, $BD, $BD, $FD, $BD, $BD, $BD, $BD, $BD, $BD, $FD, $FF
+    .byte $FD, $BD, $BD, $BD, $BD, $FD, $FD, $BD, $FD, $BD, $BD, $BD, $BD, $EF, $FF, $FF
+    .byte $FF, $FF, $BD, $BD, $BD, $BD, $BD, $FD, $BD, $ED, $B5, $BD, $BD, $BD, $BD, $BD
+    .byte $BD, $BD, $BD, $B5, $BD, $BD, $BD, $FF, $FF, $BD, $BD, $BD, $BD, $BD, $BD, $BD
+    .byte $FF, $BD, $BD, $BD, $BD, $B7, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $FD, $FD
+    .byte $B9, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $BD, $FD, $BD, $BD, $BD, $FF, $BD, $BD
 .else
     .res INPUT_BUFFER_SIZE
 .endif

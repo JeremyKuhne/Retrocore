@@ -126,7 +126,8 @@ dotnet publish src\Retrocore.Desktop -c Release -r win-x64 -o artifacts\desktop
 
 [`Retrocore.Debug`](src/Retrocore.Debug) also runs from the command line (and packs as the `retrocore` .NET tool) to
 build `retrocore.json` projects and play their transcripts under emulation (`retrocore test`), assemble or disassemble
-files, work with BASIC files and tapes, and build DOS or Pascal disks:
+files, work with BASIC files and tapes, build DOS or Pascal disks, and list and copy out the files on disk images
+([DiskImages.md](docs/DiskImages.md)):
 
 ```powershell
 dotnet build Retrocore.slnx -c Release
@@ -145,7 +146,7 @@ Hardware details, system sources, media formats, and launch options are covered 
   [Atari 400 and 800](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
-  [Kaypro II](docs/Kaypro.md) · [ColecoVision and Coleco Adam](docs/backlog/ColecoAdam.md) ·
+  [Kaypro II](docs/Kaypro.md) · [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md) ·
   Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
 - **Motorola 6809E, or Hitachi 6309E:** [TRS-80 Color Computer 1, 2, and 3](docs/Coco.md)
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
@@ -163,7 +164,7 @@ PAL, and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware.
   [SDK headers, memory maps, and environments](sdk/1/README.md) · [Native assembly](docs/NativeAssembly.md) ·
   [Doc comments (`;;`)](docs/DocComments.md) · [Breakpoints](docs/Breakpoints.md) · [Memory views](docs/Memory.md) ·
   [Devices and media](docs/Devices.md) · [Cycles and bus arbitration](docs/MachineTiming.md) ·
-  [Apple DOS](docs/Dos.md) · [Disk II](docs/DiskII.md) · [Apple Pascal](docs/Pascal.md) ·
+  [Disk images](docs/DiskImages.md) · [Apple DOS](docs/Dos.md) · [Disk II](docs/DiskII.md) · [Apple Pascal](docs/Pascal.md) ·
   [Debug Adapter automation](docs/DebugAdapter.md)
 - **Source conversion and style:** [Converting sources](docs/ConvertingSources.md) ·
   [Assembly style guide](docs/AssemblyStyle.md) · [Pascal style guide](docs/PascalStyle.md) ·

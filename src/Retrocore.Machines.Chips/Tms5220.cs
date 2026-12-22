@@ -59,10 +59,10 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   Bits leave each FIFO byte least significant first (§5.2): the <i>Editor/Assembler</i> manual's HELLO (§22.2.2)
-///   parses to its stop code only that way. The model's reading of what the documents leave open: bits from the
-///   speech ROMs come in the same order (as the TMS 6100's manual says), and Read Byte gives a byte in the same
-///   order as it lies in the ROM, so that data read with Read Byte speaks the same through Speak
-///   External (the manual's Read Byte packing would reverse it); the unused status bits read 0; a write to a full
+///   parses to its stop code only that way. A speech ROM's byte also comes least significant bit first, as the TMS
+///   6100's manual says, and Read Byte packs the first bit as D0, its most significant, so a byte reads reversed: the
+///   Speech Synthesizer's ROMs start with <c>&gt;55</c>, which programs look for as <c>&gt;AA</c>. The model's reading
+///   of what the documents leave open: the unused status bits read 0; a write to a full
 ///   FIFO is lost; the energy scales the excitation as RMS / 32768 (TI's patent's energy values are the manual's
 ///   RMS over 64, in 512ths); data is 14-bit two's complement and wraps; the noise is a 13-bit maximal-length
 ///   shift register (x^13 + x^4 + x^3 + x + 1) stepped 20 times each unvoiced sample, as the patent's figure can't
@@ -353,7 +353,8 @@ public sealed partial class Tms5220
         int value = 0;
         for (int bit = 0; bit < 8; bit++)
         {
-            value |= ReadMemoryBit() << bit;
+            // The first bit is D0, the byte's most significant (§5.3).
+            value = (value << 1) | ReadMemoryBit();
         }
 
         _data = (byte)value;

@@ -809,6 +809,8 @@ NewFileEnd:
     .byte $B3, $A8, $A8, $C5
 .elseif VERSION = 123
     .res 4, $A0
+.elseif DEBUG = 0 && RUNTIME = 0
+    .byte $BD, $FD, $FD, $FD
 .else
     .res 4
 .endif

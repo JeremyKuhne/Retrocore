@@ -9,8 +9,8 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Apple2gs;
 
 /// <summary>
-///  The Apple IIgs: a 65C816 on the <see cref="Apple2gsBus"/>, so far with its memory, time,
-///  interrupts, keyboard, mouse, video, sound, game port, disk drives and serial ports but not its slots.
+///  The Apple IIgs: a 65C816 on the <see cref="Apple2gsBus"/>, with its memory, time, interrupts, keyboard,
+///  mouse, video, sound, game port, disk drives, serial ports and slots.
 /// </summary>
 /// <remarks>
 ///  <para>

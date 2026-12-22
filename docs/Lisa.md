@@ -4,8 +4,9 @@ Retrocore's Lisa 2 is [`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine
 with 1 MB of memory behind an MMU, a 720-by-364 black-and-white screen, a keyboard and mouse read by a COP421, a 400K
 Sony floppy drive run by a 6504, a ProFile hard disk on the parallel port, and a speaker. It runs Apple's own ROMs,
 either dumps you supply or the SDK's build of them from their sources, and boots LisaTest, the Lisa Office System and
-MacWorks from disk images. This guide covers launching it under the debugger and what debugging it shows. [The
-plan](backlog/M68000-Lisa.md) has the hardware's details and what comes next.
+MacWorks from disk images. This guide covers launching it under the debugger, what debugging it shows, [what is not
+modeled](#what-is-not-modeled) and [how it is checked](#how-it-is-checked). [The backlog](backlog/M68000-Lisa.md) has
+what comes next.
 
 ## Launching
 
@@ -139,3 +140,65 @@ Data breakpoints watch any of the 68000's addresses, a word read or write matchi
 
 Unless `checkContracts` is `off`, the debugger checks the boot ROM's `;; Keeps:` comments, such as `SendCopsCommand`'s
 `Keeps: d0-d4, a0-a2`, each time a call to the routine returns.
+
+## How the hardware was read
+
+The machine follows the Lisa Hardware Reference Manual (May 1983) and the Lisa Boot ROM Manual, and MAME's Lisa driver
+where the manual's scanned figures are unreadable. The boot ROM and other software settled what they leave open:
+
+- **Memory cycles** start on a 4-clock boundary, as MAME has them. Memory above the installed size reads 0 with no bus
+  error, as the boot ROM's memory sizing expects.
+- **The retrace interrupt.** The boot ROM's video test disables and enables it a few microseconds after the retrace bit
+  reads clear, and needs the bit to read set again. So disabling ends the request, and enabling again in the same
+  retrace does not repeat it. How long a request nothing disables lasts is open: until the latch disables it in MAME,
+  90 µs in the manual.
+- **Reset** clears every latch, as an LS259 cleared by RESET/ would, the retrace interrupt's among them. MAME leaves
+  that one as it was. The manual does not show the LS259's clear input.
+- **The keyboard's COP** drives the keyboard line only while its SO is high, and reads its layout on L. MAME's COPs
+  report the keyboard unplugged (`$80 $FD`).
+- **DIS** holds a 68000 cycle until the floppy disk controller's 6504 clears it, or until the bus timer ends the cycle
+  with a bus error after 30 µs (the manual's sections 6.2.2 and 2.7). MacWorks Plus depends on this, as it polls the
+  controller without watching DSKDIAG.
+- **A double bus fault** resets the system. The Office System's installer restarts the Lisa with a deliberate one.
+- **Sun Remarketing's floppy ROM**, 341-8003-B, is 341-0290-B with three changes: the speed calibration at `$1E7F` cut
+  short, the branch at `$12D4` in the sector header's check made NOPs, and the call at `$143D` made NOPs.
+
+## What is not modeled
+
+No software seen needs these:
+
+- **The keyboard VIA's PB0**, which the manual (6.6.5) has "reset the keyboard". The boot ROM holds it low for about 17
+  ms, then waits 1.5 s and reads the COPs' codes again. Holding the I/O board's COP in reset with it turns the power off
+  once released, and pulling the keyboard line low with it loses the `$80` before the layout's ID, so neither is the
+  wiring. As it is, the ROM reads the power-up's `$80 $BF` after its wait. MAME leaves PB0 unconnected; LisaEm queues
+  the keyboard's ID on PB0 low.
+- **The parallel port's parity:** the drive's PARITY/ on CB2 (6.5.2), DIAGPAR on PB5, and PRES/ on the keyboard VIA's
+  PB5, which "can be used to reset a parity error" (6.6.5). An emulated drive never sends bad parity.
+- **DEN/** (PB2), which enables the parallel port's drivers: the drive sees the port whatever it is, as in MAME.
+- **The contrast latch's** six bits (a 74C174 holds six), the screen blanked while RESET/ is low, and timer 1 driving
+  PB7.
+- **The 6504's timing.** It runs at a fixed 2 MHz, as in MAME, where the manual (6.2.3) has its timing counter run 8 or
+  9 states and hold while the 68000 accesses the shared RAM.
+- **The floppy disk's speed.** The tachometer follows the speed byte, so the program's speed check and adjustment run as
+  on the Lisa, but the bits pass the head at the middle speed of the program's window.
+
+## How it is checked
+
+- **The 68000** matches SingleStepTests' m68000 files cycle by cycle for every instruction: bus cycles, idle clocks,
+  registers, prefetch and memory. They were generated from MAME's microcoded core, so they are a strong reference rather
+  than ground truth. They do not divide by zero, run an unassigned opcode outside lines A and F, or cover a double bus
+  fault, bus errors, trace or interrupts; core tests check those against the manual's sequences and clocks.
+  [`Fetch-M68000Tests.ps1`](../tools/Fetch-M68000Tests.ps1) fetches the files at a pinned commit, outside the
+  repository, and the suites are inconclusive without them.
+- **The boot ROM.** `LisaBootRomOracleTests` follows MAME's 68000 instruction by instruction and clock by clock from
+  reset to the ROM's first command to the COP. `LisaMachineTests` runs its self tests to the end without an error, where
+  MAME's Lisa 2 stops at I/O board error 57, and boots LisaTest and the Office System 3.0 startup diskette. The screens
+  were checked by eye.
+- **The COPs and the floppy controller** follow MAME's in `Cop421OracleTests`, `LisaCopsOracleTests` and
+  `LisaFloppyOracleTests`. MAME's controller has no disk data path, so `LisaFloppyDiskTests` read and write disks
+  through the 6504's program: every sector of the Office System boot disk, five on each of the TOSEC set's 30 disks, and
+  both sides of MacWorks Plus's 800K installer disk.
+- **The ProFile.** `LisaProFileTests` follow the boot ROM driver's handshakes and boot from the drive. A whole install
+  of the Office System from its five floppies, and its start to the desktop, were run by hand.
+- **MacWorks.** MacWorks XL 3.0 and the 1984 MacWorks start the Finder (`MacWorksStartsTheFinder`), and MacWorks Plus
+  1.1h starts System 6's from the 800K drive (`MacWorksPlusStartsTheFinderFromAn800KDisk`).

@@ -480,7 +480,7 @@
 
 ;; Finds the array that ERASE names, with <SubscriptMode> = 1, giving the address of its dimension count.
 ;;
-;; Pushes a zero flag in place of a subscript count; <FindArray>'s ending then returns through <POPHRT>.
+;; Pushes a zero flag in place of a subscript count; <FindArray>'s ending then returns through <PopHlAndReturn>.
 ;;
 ;; In:    HL = the text after the name, C, B, <NameLength> and <NameBuffer> = the name, ValueType = the type
 ;; Out:   BC = the array's dimension count's address, HL = the text; or A = $FF, carry = set if the array
@@ -541,7 +541,7 @@
     POP AF                          ; A = the subscript count
     LD B,H                          ; BC = the dimension count's address
     LD C,L
-    JP Z,POPHRT                     ; ERASE is done
+    JP Z,PopHlAndReturn             ; ERASE is done
     SUB [HL]                        ; the same number of dimensions?
     JP Z,FindElement
 .endproc
@@ -623,7 +623,7 @@
     INC HL
     LD [HL],B
     INC HL
-    CALL UMULT                      ; DE = the size so far
+    CALL MultiplyUnsigned           ; DE = the size so far
     POP AF
     DEC A
     JP NZ,NextDimension
@@ -685,7 +685,7 @@
     PUSH AF
     CALL CompareHlDe                ; below the size?
     JP NC,SubscriptOutOfRangeError
-    CALL UMULT                      ; DE = the offset times the size
+    CALL MultiplyUnsigned           ; DE = the offset times the size
     ADD HL,DE                       ; plus the subscript
     POP AF
     DEC A

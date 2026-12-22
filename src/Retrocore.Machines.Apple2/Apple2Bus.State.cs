@@ -8,8 +8,7 @@ public sealed partial class Apple2Bus
 {
     /// <summary>
     ///  The bus's captured scalars: the soft switches, the language card, the keyboard latch, the speaker, the cycle
-    ///  count, when the reset's hold of the buttons ends, the Retrocore Block Controller's status, and its count of
-    ///  card changes.
+    ///  count, when the reset's hold of the buttons ends, and its count of card changes.
     /// </summary>
     internal struct State
     {
@@ -62,36 +61,6 @@ public sealed partial class Apple2Bus
         ///  The cycle until which the buttons held at reset read as down.
         /// </summary>
         internal ulong ResetHoldEnd;
-
-        /// <summary>
-        ///  The Retrocore Block Controller's last status.
-        /// </summary>
-        internal byte DiskError;
-
-        /// <summary>
-        ///  Whether the block device has read or written a block.
-        /// </summary>
-        internal bool HasLastBlock;
-
-        /// <summary>
-        ///  The last block read or written.
-        /// </summary>
-        internal uint LastBlock;
-
-        /// <summary>
-        ///  Whether the last block was written.
-        /// </summary>
-        internal bool LastBlockWrite;
-
-        /// <summary>
-        ///  Whether a block has been written.
-        /// </summary>
-        internal bool BlockWritten;
-
-        /// <summary>
-        ///  The cycle of the last block read or written.
-        /// </summary>
-        internal ulong LastBlockCycle;
 
         /// <summary>
         ///  The count of cards put in or taken out, to tell whether any have been since.

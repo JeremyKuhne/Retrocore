@@ -51,11 +51,11 @@ public sealed partial class Apple2Machine
         if (!Model.IsIIe()) { return Model == Apple2Model.IIPlus ? "The Apple II Plus" : "The Apple II"; }
         if (Bus.SoftCard is not null) { return "The SoftCard"; }
         if (Bus.MouseSlot != 0) { return "The mouse card"; }
-        if (Bus.Disk35Slot != 0 || Bus.SuperDrive is not null) { return "The 3.5 controller"; }
+        if (Bus.Disk35ControllerSlot != 0) { return "The 3.5 controller"; }
         if (Enumerable.Range(1, 7).Any(slot => Bus.ProFileIn(slot) is not null)) { return "The ProFile card"; }
 
         // A block device that is not an image has no version for a mark to watch.
-        return Bus.BlockDevice is { } device && device is not IMedium ? "A non-image Retrocore Block Controller device" : null;
+        return BlockController?.Disk is { } device && device is not IMedium ? "A non-image Retrocore Block Controller device" : null;
     }
 
     // What each drive and the Retrocore Block Controller hold now.

@@ -206,8 +206,9 @@ $C080 plus 16 times the slot, as the mouse card does. Writes change the disks in
 view ([Devices.md](Devices.md)).
 
 **Apple's card's EPROM** (341-0438-A, 32 KB) is an SDK source too, `Roms/Disk35/Disk35Controller.asm`, which assembles
-byte-identically to the chip (`Apple2Disk35Tests`); `disk35` runs the emulator's own 256-byte slot
-ROM rather than this EPROM.
+byte-identically to the chip (`Apple2Disk35Tests`). `disk35Mode` picks what `disk35` puts in the slot: `simple`, the
+default, the card above with its own 256-byte slot ROM; or `hardware`, this EPROM, built from its source, on an emulated
+card ([below](#apples-card-in-full)).
 The card is two computers: its own 65C02 at 2 MHz with 32 KB of RAM drives a SWIM through its I/O page at $0A00, and
 copies the host's code out of the EPROM into the RAM the Apple II sees at $Cn00, $C800-$CBFF (one of 16 banks, latched
 through $C080+$n0) and $CC00-$CFFF. The host spins on branches in its slot page whose offsets the card rewrites when it
@@ -220,36 +221,64 @@ is ready, and passes each call through the card's page zero. The parts:
 | `Disk35SelfTest.asm` | $8F00-$99FF | The card's start-up self-test of its EPROM, SWIM and RAM, and the diagnostics' card side |
 | `Disk35Card.asm`, `Disk35ZeroPage.asm` | $D000-$FFFF, $8000 | The card's firmware: the commands, the drives, GCR and MFM tracks, the track cache and the SmartPort bus for a UniDisk 3.5 |
 
-It is the reference the emulated card follows:
+It is the reference the `simple` card follows:
 
-| | Apple's card | The emulator's |
+| | Apple's card, and `hardware` | `simple` |
 | --- | --- | --- |
 | Drives | Two Apple 3.5 Drives or SuperDrives, and UniDisk 3.5s on its SmartPort bus, up to four units | Two SuperDrives, always units 1 and 2 |
 | Parameter counts, bad commands | The host checks each command's count ($04) and refuses $0C and up ($01) | The same |
 | ProDOS | Unit numbers in its slot are units 1-2, in slot 2 units 3-4, elsewhere 5-6; STATUS gives the block count in X and Y and $2B for a write-protected disk; errors other than 0, $2B, $28 and $2F become $27, and $11 becomes $28 | The same |
 | Unit 0's STATUS | Code 0: the unit count, 0, then $01 $00 $00 $01 $00 $00; code 1: "APPLE UNIVERSAL 3.5 CONTROLLER" | The same |
-| A drive's STATUS | Code 0: $E8, +$10 with a disk, +$04 write-protected, +$01 a changed disk (extended calls only), and the block count; code 3: the DIB, length 8 and "DISK 3.5HD" (an FDHD's), type $01, subtype $C1, version $1010; code 5: the last call's details; others $21 | The same, with code 5 all zero |
-| A changed disk | The first extended call after a disk goes in returns $2E; standard calls take the new disk | The same |
-| CONTROL | 0 forgets the disk, 4 ejects, 9 and $0A set a format's sides and interleave, $0C-$13 reach into the card's RAM and run code there; a list of $400 bytes or more is $22 | 0 and 4 the same; 9 and $0A checked and ignored; $0C-$13 taken and ignored but $12 (run code), which is $21 |
+| A drive's STATUS | Code 0: $E8, +$10 with a disk, +$04 write-protected or with no disk, +$01 a disk put in or taken out (extended calls only), and the block count; code 3: the DIB, length 8 and "DISK 3.5HD" (an FDHD's), type $01, subtype $C1, version $1010; code 5: the last call's details; others $21 | The same, with code 5 all zero |
+| A changed disk | The first extended call after a disk goes in or comes out returns $2E, but STATUS, which reports it in its status byte; standard calls take the change | The same |
+| CONTROL | 0 forgets the disk, 4 ejects, 9 and $0A set a format's sides and interleave, $0C-$13 reach into the card's RAM and run code there; a list of $400 bytes or more is $22 | 0 and 4 the same; 9 and $0A checked and ignored; $0C-$13 checked and ignored but $12 (run code), which is $21 |
 | FORMAT | Writes and verifies every track, 800K or 1440K by the drive and disk; a failed format ejects the disk | Clears every block |
-| READ and WRITE ($08, $09) | A tagged 524-byte block of a GCR disk | The same, with tags read as zero and not kept |
+| X and Y after a failed read | READBLOCK and ProDOS's read leave Y = $02 | 0 |
+| Block numbers | READBLOCK and WRITEBLOCK leave out the third byte, so block 65,536 is block 0 | Past the end, $2D |
+| READ and WRITE ($08, $09) | A tagged 524-byte block of a 400K disk or an 800K one with 4:1 interleave, $27 on others and at first on a disk not read yet; READ writes to the disk, and a WRITE can overwrite the host's code ([Disk35.md](conversions/Disk35.md)) | A tagged block of any GCR disk, with tags read as zero and not kept |
 | Commands $0A and $0B | Choose a format from up to four bytes in the buffer; list the formats a drive can write | $0A checks the bytes as Apple's does and formats every disk as its own kind; $0B is $21 |
 | OPEN, CLOSE | $01 | The same |
 | Boot | Unit 1's block 0 at $0800; it runs at $0801 with X = $n0 if it starts with $01 and a nonzero byte; otherwise the next slot when the scan brought it, or UNABLE TO BOOT and BASIC | The same |
 | Timing | A block from a new track takes a revolution, about 100-150 ms; one cached from the same track, none | Every call at once |
 | Diagnostics, $CnFB-$CnFF before the card is ready, the IIgs paths | Present | Not modeled: `Cn0DG` returns |
 
-A second card, `Apple2SuperDriveCard`, closes these differences: it runs Apple's EPROM on an emulated 65C02 and SWIM.
-`Apple2Bus.InstallSuperDrive` puts it in a slot, but no launch option does yet; [the backlog](backlog/Disk35Hardware.md)
-has what is left.
+`Apple2SuperDriveTests.BothCardsAnswerCallsAlike` runs the same calls on both cards and lists every one they answer
+differently.
+
+### Apple's card in full
+
+`"disk35Mode": "hardware"`, or Add Card's "3.5 disk controller, Apple's firmware", puts in `Apple2SuperDriveCard`, one
+3.5 controller of either kind per machine. It needs no ROM dump. The card's 65C02 runs at two cycles to each of the
+host's, and drives a SWIM (`Swim`: the IWM and the ISM) and two SuperDrives (`SonyDrive`), whose tracks are made from
+the disk's blocks and read back into them. A disk turns, seeks and formats as fast as it did in the machine's time; as
+with any drive, [Fast disk speed](Devices.md#media-speed), the default, runs the machine flat out meanwhile. FORMAT
+writes and verifies every track.
+
+- **Memory.** The card's 65C02 sees 32 KB of RAM at $0000, the SWIM at $0A00, the head select at $0A40 and $0A41, the
+  light at $0A80 and $0A81, and the EPROM at $8000. The host sees $7B00-$7BFF of it, read-only, at $Cn00; one 1 KB bank
+  of $0000-$3FFF at $C800, bank b latched by any access to $C080 plus 16 times the slot plus b; and $7C00-$7FFF at
+  $CC00. An access to the card's $Cn page takes the $C800 space, and one to $CFFF gives it up.
+- **Reset** restarts the 65C02 and the SWIM and leaves the RAM, so the firmware finishes an eject a reset cut short and
+  keeps its units.
+- **Diagnostics.** `Cn0DG` in the Monitor runs Apple's diagnostics. On a II or II Plus so do three Control-Ds as the
+  card boots; on a IIe the firmware looks for a key held down, which the emulated $C010 does not report.
+- **Debugging.** The 65C02 is a thread, "3.5 controller 65C02", in the firmware's source: breakpoints there stop the
+  machine, and steps go by the card's instructions. Its memory is the bank `disk35`. The debugger writes its RAM, not
+  the SWIM's page or the EPROM.
+- **Formats.** An image keeps its size whatever kind its disk is formatted as. A format in the other encoding, GCR or
+  MFM, writes tracks that stay until the disk is taken out, and the image keeps its blocks. An 800K disk formatted as
+  400K has the blocks of its first side cleared, and a 400K one cannot be formatted as 800K.
+- **Not there:** UniDisk 3.5s on the card's SmartPort bus, each of which has a processor of its own. The
+  firmware's IIgs paths ($C036's speed, `[dp],Y` transfers) are tested only by ProDOS 8 starting, saving and running a
+  program on an Apple IIgs with ROM 01 and 03 (`Apple2gsSlotTests`), not one by one.
 
 The Retrocore activity bar's **Machine** view lists each model's slots, and **Add Card** puts a card in a free one; [Devices.md](Devices.md)
 describes the view and its requests. Each launch configuration remembers the cards and disks it last ran with.
 
 ## ROMs
 
-Each model's ROMs are its chip dumps or the SDK's build of the same chips, byte-identical to them, by the rule every
-machine shares (see [`LaunchRoms`](../src/Retrocore.Hosting/LaunchRoms.cs)). The launch's `roms` option is `auto`
+Each model's ROMs are its chip dumps or the SDK's build of the same chips, byte-identical to them, by [the
+machines' common rule](Development.md#roms-dumps-or-the-sdks-build). The launch's `roms` option is `auto`
 (the default), `sdk` or `dumps`:
 
 - `sdk` builds the ROMs from the SDK's sources, whatever dumps there are.
@@ -327,7 +356,7 @@ rest, in the [extension README](../extension/README.md)):
 | `romDirectory` | all | A folder of the model's ROM dumps, in place of its variable and its folder in the cache |
 | `mockingboard`, `sound` | all | The Mockingboard in slot 4 (defaulting on when `sound` is `mockingboard`), and what the panel plays (`speaker`, `mockingboard` or `off`; `speaker` by default) |
 | `mouse` | all | The mouse card in that slot, 1 to 7 (none by default) |
-| `disk35`, `disk35Images` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), and the disks in its drives 1 and 2 |
+| `disk35`, `disk35Images`, `disk35Mode` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), the disks in its drives 1 and 2, and whether it answers calls itself (`simple`, the default) or runs Apple's firmware (`hardware`) |
 | `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
 | `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
@@ -394,7 +423,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | `Apple2MachineTests`, `Apple2PlusTests`, `Apple2IITests`, `Apple2SlotTests`, `Apple2GamePortTests` | The IIe's soft switches and auxiliary memory, the hardware the II and II Plus lack next to the IIe, slot 0 and peripheral cards, memory sizes, the keyboard, the game port, both Monitors, revision 0, and booting from dumps |
 | `Apple2VideoTests`, `Apple2VideoOracleTests`, `Apple2AudioTests`, `Apple2MockingboardTests` | Text, lo-res, hi-res and double hi-res video (including against apple2ts), the speaker and the Mockingboard |
 | `Apple2Disk35Tests` | Apple's 3.5 controller EPROM's source against its digest and the dump (from `superdrive-roms` under `RETROCORE_CACHE`, or `RETROCORE_SUPERDRIVE_ROMS`), the emulator's firmware's identification against Apple's slot page, booting through the startup scan and a failed boot, SmartPort and ProDOS calls run on the CPU, and ProDOS 8 booting from A2DeskTop's 800K disk (from `<cache>\disks\a2desktop`) |
-| `Apple2SuperDriveTests`, `SwimTests` | Apple's 3.5 controller EPROM, built from its source, run on the card's own processor: its self-test, STATUS calls through it, a reset, and the host's window on the card's RAM; the SWIM's registers and its switch between the IWM and the ISM |
+| `Apple2SuperDriveTests`, `SwimTests` | Apple's 3.5 controller EPROM, built from its source, run on the card's own processor: its self-test, its calls against the `simple` card's, reading, writing and formatting each kind of disk, booting, its diagnostics, a reset, and the host's window on the card's RAM; the SWIM's registers and its switch between the IWM and the ISM |
 | `Apple2MouseTests`, `MouseInterfaceSourceTests` | The mouse card's firmware run on each CPU: its identification, routines, screen holes, clamping, interrupts and BASIC's `IN#`/`PR#`; Apple's mouse firmware's source against the EPROM (from `mouse-roms` under `RETROCORE_CACHE`, or `RETROCORE_MOUSE_ROMS`) and its identification against the emulator's |
 | `Apple2ProFileTests` | The ProFile card's firmware run on each CPU against the emulated ProFile: STATUS, READ, WRITE, FORMAT and their errors, the startup scan booting it, and ProDOS booting from it with A2DeskTop's first disk (in `<cache>\disks\a2desktop`) |
 | `Apple2DosTests`, `SystemMasterBasicTests` | DOS 3.3's System Master on the II and II Plus, switching BASIC with FP and INT through the language card and firmware cards, and the System Masters' `FPBASIC` and `INTBASIC` files |

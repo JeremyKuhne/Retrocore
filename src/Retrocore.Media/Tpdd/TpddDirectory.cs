@@ -139,10 +139,27 @@ public sealed class TpddDirectory : TpddVolume
         CheckBank(bank);
         data = [];
         if (FindEntry(bank, name) is not int index) { return TpddError.FileNotFound; }
-        ReadOnlySpan<byte> entry = Entry(bank, index);
+        data = Contents(Entry(bank, index));
+        return TpddError.None;
+    }
+
+    /// <summary>
+    ///  Reads every file of a bank, those that share a name included.
+    /// </summary>
+    /// <param name="bank">The bank.</param>
+    /// <returns>Each file's entry and contents, which are short when its sectors end early.</returns>
+    internal IReadOnlyList<(TpddEntry Entry, byte[] Contents)> Files(int bank)
+    {
+        IReadOnlyList<TpddEntry> entries = List(bank);
+        List<byte[]> blocks = Blocks(bank);
+        return [.. entries.Zip(blocks, (entry, block) => (entry, Contents(block)))];
+    }
+
+    private byte[] Contents(ReadOnlySpan<byte> entry)
+    {
         int size = Size(entry);
         List<int> sectors = Sectors(entry);
-        data = new byte[Math.Min(size, sectors.Count * TpddDisk.SectorSize)];
+        byte[] data = new byte[Math.Min(size, sectors.Count * TpddDisk.SectorSize)];
         for (int i = 0; i < sectors.Count; i++)
         {
             int offset = i * TpddDisk.SectorSize;
@@ -150,7 +167,7 @@ public sealed class TpddDirectory : TpddVolume
             _disk.Data(sectors[i])[..count].CopyTo(data.AsSpan(offset));
         }
 
-        return TpddError.None;
+        return data;
     }
 
     /// <inheritdoc/>

@@ -31,8 +31,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   port reads the bus as it was half its cycle before its access.
 ///  </para>
 ///  <para>
-///   The 64 stays internal, seen only by its friends (the tests, the debugger, which offers it, and the benchmarks),
-///   until phase C2 adds the Datasette and cartridges beside the drives.
+///   The 64 stays internal, seen only by its friends (the tests, the debugger, which offers it, and the benchmarks);
+///   whether to make it public is open (docs/backlog/Commodore.md).
 ///  </para>
 /// </remarks>
 internal sealed class C64Machine

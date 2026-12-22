@@ -16,7 +16,8 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   Digests pin the builds, so no disk is needed. With Apple's Business BASIC 1.23 disk (in
 ///   <c>RETROCORE_APPLE3_DISKS</c> or <c>%USERPROFILE%\Retrocore\apple3-disks</c>), the 1.23 build also compares byte
-///   for byte with its <c>SOS.INTERP</c>, which names the first difference; the 1.1 build does with the 1.1 disk.
+///   for byte with its <c>SOS.INTERP</c>, which names the first difference; the 1.1 and 1.3 builds do with
+///   theirs.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -34,10 +35,10 @@ public sealed class BusinessBasicSourceTests
     private const int FirstInterpreterSize = 25600;
     private const int FirstInterpreterOrigin = 0x54F2;
 
-    // The 1.3 listing's build, unchecked against any binary: it pins the source's 1.3 paths.
-    private const string ListingHash = "665DBAC677FCB0378350E305F9D6672106FD43780E507F9BAFD0969F90B1E752";
-    private const int ListingSize = 14 + 0x6752;
-    private const int ListingOrigin = 0x4FF2;
+    // The SHA-256 of Business BASIC 1.3's SOS.INTERP, 26,461 bytes, which loads at $5000.
+    private const string LastInterpreterHash = "4097E29299B11C83F4FCBE2AC7CA923D1505E2D3997A768C01AB67D0596F040C";
+    private const int LastInterpreterSize = 26461;
+    private const int LastInterpreterOrigin = 0x4FF2;
 
     // The 1.3 listing's run-time and debugger variants, unchecked against any binary: they pin those builds' paths,
     // from the header up to BASICEND. The debugger build loads at $3A00.
@@ -91,13 +92,26 @@ public sealed class BusinessBasicSourceTests
     }
 
     /// <summary>
-    ///  With <c>VERSION = 130</c>, the source assembles Apple's 1.3 listing as printed.
+    ///  With <c>VERSION = 130</c>, the source assembles without diagnostics to 1.3's SOS.INTERP.
     /// </summary>
     [TestMethod]
-    public void ListingMatchesItsDigest()
+    public void LastInterpreterMatchesItsDigest()
     {
-        byte[] bytes = Assemble("VERSION = 130", ListingOrigin, ListingSize);
-        Convert.ToHexString(SHA256.HashData(bytes)).Should().Be(ListingHash);
+        byte[] bytes = Assemble("VERSION = 130", LastInterpreterOrigin, LastInterpreterSize);
+        Convert.ToHexString(SHA256.HashData(bytes)).Should().Be(LastInterpreterHash);
+    }
+
+    /// <summary>
+    ///  With a 1.3 disk, the source compares byte for byte with 1.3's SOS.INTERP.
+    /// </summary>
+    [TestMethod]
+    public void LastInterpreterMatchesTheDisk()
+    {
+        byte[] expected = SosVolumeTests.Volume("APPLE-3-WAP-bsb-19a.dsk").ReadFile("SOS.INTERP");
+        expected.Should().HaveCount(LastInterpreterSize);
+        byte[] built = Assemble("VERSION = 130", LastInterpreterOrigin, LastInterpreterSize);
+        int first = built.AsSpan().CommonPrefixLength(expected);
+        first.Should().Be(LastInterpreterSize, $"the first difference is at ${LastInterpreterOrigin + first:X4}");
     }
 
     /// <summary>
@@ -107,7 +121,7 @@ public sealed class BusinessBasicSourceTests
     [TestMethod]
     public void RunTimeBuildMatchesItsDigest()
     {
-        byte[] bytes = AssembleToEnd("VERSION = 130\nRUNTIME = 1", ListingOrigin);
+        byte[] bytes = AssembleToEnd("VERSION = 130\nRUNTIME = 1", LastInterpreterOrigin);
         Convert.ToHexString(SHA256.HashData(bytes)).Should().Be(RunTimeHash);
     }
 

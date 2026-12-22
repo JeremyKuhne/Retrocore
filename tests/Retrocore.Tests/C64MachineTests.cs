@@ -58,11 +58,11 @@ public class C64MachineTests
     private static readonly ConcurrentDictionary<int, C64Roms> s_sdkRoms = new();
 
     /// <summary>
-    ///  The 64, unfinished until phase C2 adds the Datasette and cartridges beside the drives, stays out of the public
-    ///  API; the debugger, one of its friends, offers it.
+    ///  The 64 stays out of the public API until that is decided (docs/backlog/Commodore.md); the debugger, one of its
+    ///  friends, offers it.
     /// </summary>
     [TestMethod]
-    public void UnfinishedMachineIsNotPublic()
+    public void MachineIsNotPublic()
     {
         typeof(C64Machine).IsPublic.Should().BeFalse();
         typeof(C64Bus).IsPublic.Should().BeFalse();

@@ -261,10 +261,10 @@
     sta StartupDone                         ; The prompt has been reached
     .endif
     .if VERSION >= 130
-    jsr ProgramPrefix::UseSos               ; 1.3: SOS's prefix, and the program's file name stripped
+    jsr ProgramPrefix::UseSos               ; 1.3: SOS's prefix
     .endif
-    .if VERSION >= 130
-    jsr ProgramPrefix::StripFileName
+    .if DEBUG || RUNTIME
+    jsr ProgramPrefix::StripFileName        ; Apple's 1.3 source has this, but the 1.3 file on the disk doesn't
     .endif
     jsr ReadCursorPosition
     lda a:Console::CursorColumn

@@ -120,6 +120,30 @@ public sealed class Ti99Keyboard
     public bool IsDown(Ti99Key key) => (_down[(int)key >> 3] & (1 << ((int)key & 7))) != 0;
 
     /// <summary>
+    ///  Gets the lines, a bit each, that the program has read a row of since <see cref="ForgetReads"/>.
+    /// </summary>
+    public int LinesRead { get; private set; }
+
+    /// <summary>
+    ///  Starts <see cref="LinesRead"/> again with no lines.
+    /// </summary>
+    public void ForgetReads() => LinesRead = 0;
+
+    /// <summary>
+    ///  Notes that the program reads one of the 9901's inputs: one of the rows, INT3-INT10, reads the selected
+    ///  line, except in clock mode, when those bits read the timer.
+    /// </summary>
+    /// <param name="psi">The 9901.</param>
+    /// <param name="input">The input's CRU bit.</param>
+    internal void InputRead(Tms9901 psi, int input)
+    {
+        if (!psi.IsClockMode && input is >= FirstRowInterrupt and < FirstRowInterrupt + Rows)
+        {
+            LinesRead |= 1 << SelectedLine(psi);
+        }
+    }
+
+    /// <summary>
     ///  Sets a joystick's switches.
     /// </summary>
     /// <param name="joystick">The joystick, 1 for joystick A or 2 for B.</param>

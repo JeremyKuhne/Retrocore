@@ -10,7 +10,7 @@ display (3b) shows ROM0's picture, the keyboard, mouse and keyset (3c) answer, a
 drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diagnostics (3e) pass; it runs in the
 debugger, Start Machine and the Desktop, with its packs as drives (3f). The proposed
 decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
-Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
+Jeremy has put the Coleco machines ([ColecoAdam.md](../ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
 
 The Xerox Alto (1973; the Alto II from 1976) is the workstation Xerox PARC built to try out personal computing: a

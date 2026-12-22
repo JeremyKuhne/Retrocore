@@ -60,11 +60,11 @@ public sealed class RecoveryJournalTests
     public void AKeptDiskComesBackChangedAndLeavesOnceSaved()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, string image) = Drive("kept.po");
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("kept.po");
         Write(drive, block: 7, 0x42);
         Stop(Open(id), drive);
 
-        Apple2Disk35Drive next = Again(image);
+        Apple2SimpleDisk35Drive next = Again(image);
         RecoveryJournal journal = Open(id);
         journal.Kept.Should().HaveCount(1);
         MediaActions.Recover([next], journal).Should().BeEmpty();
@@ -115,7 +115,7 @@ public sealed class RecoveryJournalTests
     public void ACheckpointCopiesOnlyWhatChanged()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, _) = Drive("checkpoint.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("checkpoint.po");
         RecoveryJournal journal = Open(id);
         Write(drive, block: 3, 0x11);
         journal.Commit(MediaActions.Journal([drive], journal));
@@ -139,14 +139,14 @@ public sealed class RecoveryJournalTests
     public void AnEjectedDiskComesBackUnderItsDrive()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, string image) = Drive("ejected.po");
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("ejected.po");
         Write(drive, block: 9, 0x33);
         drive.EjectByProgram();
         string ejected = MediaActions.Ejected(drive).Single().Id;
         Stop(Open(id), drive);
         Disks(id).Single()?["ejected"]?["id"]?.GetValue<string>().Should().Be(ejected);
 
-        Apple2Disk35Drive next = Again(image);
+        Apple2SimpleDisk35Drive next = Again(image);
         RecoveryJournal journal = Open(id);
         MediaActions.Recover([next], journal).Should().BeEmpty();
         KeptDisk kept = MediaActions.Ejected(next).Single();
@@ -163,7 +163,7 @@ public sealed class RecoveryJournalTests
     public void ADiskThatCannotGoBackStays()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, _) = Drive("stays.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("stays.po");
         Write(drive, block: 2, 0x44);
         Stop(Open(id), drive);
         string[] snapshots = Snapshots(id);
@@ -195,7 +195,7 @@ public sealed class RecoveryJournalTests
     public void AnUnreadableJournalIsSetAsideWithItsDisks()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, _) = Drive("unreadable.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("unreadable.po");
         Write(drive, block: 1, 0x55);
         Stop(Open(id), drive);
         string snapshot = Snapshots(id).Single();
@@ -221,7 +221,7 @@ public sealed class RecoveryJournalTests
     public void AnInterruptedSetAsideKeepsBoth()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, _) = Drive("interrupted.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("interrupted.po");
         Write(drive, block: 1, 0x5A);
         Stop(Open(id), drive);
         string snapshot = Snapshots(id).Single();
@@ -268,7 +268,7 @@ public sealed class RecoveryJournalTests
     public void AJournalOfTheWrongShapeIsSetAside(string text)
     {
         string id = Id();
-        (Apple2Disk35Drive drive, _) = Drive("shape.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("shape.po");
         Write(drive, block: 1, 0x66);
         Stop(Open(id), drive);
         File.WriteAllText(Path.Join(RecoveryJournal.Root, id, "journal.json"), text);
@@ -288,19 +288,19 @@ public sealed class RecoveryJournalTests
     public void TwoDisksKeptForOneDriveBothStay()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, string image) = Drive("twice.po");
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("twice.po");
         Write(drive, block: 1, 0x77);
         Stop(Open(id), drive);
 
         // The drive is gone for a launch, then back with another changed disk.
         RecoveryJournal without = Open(id);
         MediaActions.Recover([], without).Should().ContainSingle();
-        Apple2Disk35Drive other = Again(image);
+        Apple2SimpleDisk35Drive other = Again(image);
         Write(other, block: 2, 0x88);
         Stop(without, other);
         Disks(id).Should().HaveCount(2);
 
-        Apple2Disk35Drive next = Again(image);
+        Apple2SimpleDisk35Drive next = Again(image);
         RecoveryJournal journal = Open(id);
         MediaActions.Recover([next], journal).Should().ContainSingle().Which.Should().Contain("went back in it");
         Stop(journal, next);
@@ -316,7 +316,7 @@ public sealed class RecoveryJournalTests
     public void ABadEntryStaysAndTheRestGoBack()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, string image) = Drive("bad.po");
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("bad.po");
         Write(drive, block: 1, 0x99);
         Stop(Open(id), drive);
         string journalPath = Path.Join(RecoveryJournal.Root, id, "journal.json");
@@ -336,7 +336,7 @@ public sealed class RecoveryJournalTests
         disks.Insert(1, badBaseline);
         File.WriteAllText(journalPath, root.ToJsonString());
 
-        Apple2Disk35Drive next = Again(image);
+        Apple2SimpleDisk35Drive next = Again(image);
         RecoveryJournal journal = Open(id);
         MediaActions.Recover([next], journal).Should().HaveCount(3);
         next.Media?.Changed.Should().BeTrue("the good entry went back");
@@ -353,7 +353,7 @@ public sealed class RecoveryJournalTests
     public void AnUncleanSessionIsFoundAndRecovered()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, string image) = Drive("crashed.po");
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("crashed.po");
         Write(drive, block: 1, 0x21);
         RecoveryJournal running = RecoveryJournal.Open(id, [], "Apple IIe for Work") ?? throw new InvalidOperationException("The journal is taken.");
         running.Commit(MediaActions.Journal([drive], running));
@@ -379,7 +379,7 @@ public sealed class RecoveryJournalTests
     public void DiscardingAnUncleanSessionLetsItsDisksGo()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, _) = Drive("discarded.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("discarded.po");
         Write(drive, block: 1, 0x31);
         RecoveryJournal running = Open(id);
         running.Commit(MediaActions.Journal([drive], running));
@@ -401,7 +401,7 @@ public sealed class RecoveryJournalTests
     public void ADiscardAskedAboutAnEarlierJournalLetsNothingGo()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, _) = Drive("asked.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("asked.po");
         Write(drive, block: 1, 0x51);
         RecoveryJournal running = Open(id);
         running.Commit(MediaActions.Journal([drive], running));
@@ -436,14 +436,14 @@ public sealed class RecoveryJournalTests
     public void TheOffMachineLeavesTheSessionAsItWas()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, string image) = Drive("looked.po");
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("looked.po");
         Write(drive, block: 1, 0x41);
         RecoveryJournal running = Open(id);
         running.Commit(MediaActions.Journal([drive], running));
         Crash(running);
 
         RecoveryJournal looking = RecoveryJournal.Open(id, [], claim: false) ?? throw new InvalidOperationException("The journal is taken.");
-        Apple2Disk35Drive off = Again(image);
+        Apple2SimpleDisk35Drive off = Again(image);
         MediaActions.Recover([off], looking).Should().BeEmpty();
         off.Media?.Changed.Should().BeTrue();
         MediaActions.IsKept(off.Medium ?? throw new InvalidOperationException("The drive is empty.")).Should().BeTrue();
@@ -821,7 +821,7 @@ public sealed class RecoveryJournalTests
     public void AFailedCheckpointPreservesOnlyNewDemand(bool queueTick)
     {
         string id = Id();
-        (Apple2Disk35Drive drive, _) = Drive("failed-attempt.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("failed-attempt.po");
         Write(drive, block: 1, 0x61);
         RecoveryJournal journal = Open(id);
         string index = Path.Join(RecoveryJournal.Root, id, "journal.json.tmp");
@@ -871,7 +871,7 @@ public sealed class RecoveryJournalTests
     public void AFailedSnapshotIsReportedAndCanRecover()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, _) = Drive("failed-snapshot.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("failed-snapshot.po");
         Write(drive, block: 1, 0x61);
         RecoveryJournal journal = Open(id);
         bool fail = true;
@@ -907,7 +907,7 @@ public sealed class RecoveryJournalTests
     public void AJournalThatCannotBeWrittenIsBehindUntilItCanAgain()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, _) = Drive("failing.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("failing.po");
         Write(drive, block: 1, 0x61);
         RecoveryJournal journal = Open(id);
         journal.Commit(MediaActions.Journal([drive], journal));
@@ -944,12 +944,12 @@ public sealed class RecoveryJournalTests
     public void ADiskPutBackKeepsWhenItWasKept()
     {
         string id = Id();
-        (Apple2Disk35Drive drive, string image) = Drive("when.po");
+        (Apple2SimpleDisk35Drive drive, string image) = Drive("when.po");
         Write(drive, block: 3, 0x71);
         Stop(Open(id), drive);
         string kept = Disks(id).Single()?["kept"]?.GetValue<string>() ?? throw new InvalidOperationException("Not kept.");
 
-        Apple2Disk35Drive next = Again(image);
+        Apple2SimpleDisk35Drive next = Again(image);
         RecoveryJournal journal = Open(id);
         MediaActions.Recover([next], journal).Should().BeEmpty();
         Guid medium = MediaActions.Source(next.Disk ?? throw new InvalidOperationException("The drive is empty."))?.Id
@@ -966,7 +966,7 @@ public sealed class RecoveryJournalTests
     [TestMethod]
     public void TheDriveSaysItHasAnEjectedDiskUntilItIsTaken()
     {
-        (Apple2Disk35Drive drive, _) = Drive("taken.po");
+        (Apple2SimpleDisk35Drive drive, _) = Drive("taken.po");
         drive.HasEjected.Should().BeFalse();
         Write(drive, block: 4, 0x81);
         drive.EjectByProgram();
@@ -1473,7 +1473,7 @@ public sealed class RecoveryJournalTests
         [.. Directory.EnumerateFiles(Path.Join(RecoveryJournal.Root, id, "Media")).Select(file => Path.GetFileName(file)).Order()];
 
     // A 3.5 drive on a IIe with a block image in it, inserted as the debug host inserts one.
-    private static (Apple2Disk35Drive Drive, string Image) Drive(string name)
+    private static (Apple2SimpleDisk35Drive Drive, string Image) Drive(string name)
     {
         byte[] bytes = new byte[1600 * 512];
         new Random(name.Length).NextBytes(bytes);
@@ -1483,11 +1483,11 @@ public sealed class RecoveryJournalTests
     }
 
     // A new machine's 3.5 drive with an image in it, as the next launch's saved machine inserts it.
-    private static Apple2Disk35Drive Again(string image)
+    private static Apple2SimpleDisk35Drive Again(string image)
     {
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
         machine.Bus.InstallDisk35(5);
-        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+        Apple2SimpleDisk35Drive drive = machine.Bus.Disk35.Drives[0];
         Apple2Loader.Insert(drive, image);
         return drive;
     }
@@ -1557,7 +1557,7 @@ public sealed class RecoveryJournalTests
     }
 
     // Writes a block of one byte, as the machine would, unlocking the disk first.
-    private static void Write(Apple2Disk35Drive drive, uint block, byte value)
+    private static void Write(Apple2SimpleDisk35Drive drive, uint block, byte value)
     {
         Disk35Disk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
         disk.IsWriteProtected = false;
@@ -1566,7 +1566,7 @@ public sealed class RecoveryJournalTests
         disk.WriteBlock(block, bytes);
     }
 
-    private static byte[] Block(Apple2Disk35Drive drive, uint block)
+    private static byte[] Block(Apple2SimpleDisk35Drive drive, uint block)
     {
         byte[] bytes = new byte[512];
         (drive.Disk ?? throw new InvalidOperationException("The drive is empty.")).ReadBlock(block, bytes);

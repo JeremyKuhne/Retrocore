@@ -1963,8 +1963,8 @@ tokenizing and to every program on the 1980 DOS 3.3 System Master. A listing typ
 back the same program, but for what typing cannot make: a constant RENUMBER changed
 keeps the first digit it was typed with, which nothing reads, and a quote inside a
 string shows as `{$A2}`.
-[BasicDebugging.md](../docs/backlog/BasicDebugging.md) is the plan for the rest of
-BASIC debugging.
+[BasicDebugging.md](../docs/backlog/BasicDebugging.md) has what is left: programs on disk
+images, and Color BASIC's tapes.
 
 ## Machine and Drives
 
@@ -2068,7 +2068,11 @@ Any free Apple II slot also takes the 3.5 disk controller (one per machine), as 
 Apple II 3.5 Disk Controller Card, for 400K and 800K Apple disks and 720K and 1.44 MB
 MFM disks (`.po`, `.2mg`, `.hdv`, `.img` or `.dsk`). `disk35Images` names the disks
 in its drives; drive 1 boots, so `"disk35": 5` with an 800K ProDOS disk starts ProDOS
-from it.
+from it. `"disk35Mode": "hardware"`, or Add Card's **3.5 disk controller, Apple's
+firmware**, puts in Apple's card in full instead: its own 65C02 runs Apple's firmware and
+drives two emulated SuperDrives, Apple's diagnostics run (`C50DG` in the Monitor for
+slot 5), and the card's processor is a thread of its own to stop and step in the
+firmware's source.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address
 translation** and **6502 refresh read**, both on as the card ships; ticking one

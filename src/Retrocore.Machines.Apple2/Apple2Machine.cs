@@ -54,7 +54,6 @@ public sealed partial class Apple2Machine
         Processor.Reset();
         Drives = [new(Bus.DiskII, drive: 1), new(Bus.DiskII, drive: 2)];
         _slotDrives.Add(Bus.DiskII, [.. Drives]);
-        BlockController = disk is null && !blockController ? null : new(Bus);
     }
 
     /// <summary>
@@ -97,7 +96,7 @@ public sealed partial class Apple2Machine
     /// <summary>
     ///  Gets the Retrocore Block Controller in slot 7, or null when the machine was made without it.
     /// </summary>
-    public RetrocoreBlockController? BlockController { get; }
+    public RetrocoreBlockController? BlockController => Bus.BlockController;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -118,7 +117,7 @@ public sealed partial class Apple2Machine
                 for (int slot = 1; slot <= 7; slot++)
                 {
                     devices.AddRange(DrivesIn(slot));
-                    if (slot == Bus.Disk35Slot) { devices.AddRange(Bus.Disk35.Drives); }
+                    if (slot == Bus.Disk35ControllerSlot) { devices.AddRange(Bus.Disk35Drives); }
                     if (Bus.ProFileIn(slot) is { } proFile) { devices.Add(proFile.Drive); }
                 }
 

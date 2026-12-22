@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using System.Text;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -234,6 +236,35 @@ public sealed class TrsdosMediaTests
             // @HIGH$, with HL 0 and B 0, gives the top of the memory a program has, which the Model 4's map frees to.
             (machine.Bus.Read(0x3100) | (machine.Bus.Read(0x3101) << 8)).Should().Be(0xFFFF, "HIGH$ is $FFFF with nothing loaded high");
         }
+    }
+
+    /// <summary>
+    ///  A volume lists the files that the DOS's own <c>DIR</c> shows.
+    /// </summary>
+    /// <param name="variant">The model.</param>
+    /// <param name="image">The disk's file name, in <c>trs80-disks</c>.</param>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    [DataRow(Trs80Model3Variant.Model3, "LDOS513.dsk")]
+    [DataRow(Trs80Model3Variant.Model4, "TRSDOS62.imd")]
+    [DataRow(Trs80Model3Variant.Model4, "LSDOS63J.dsk")]
+    public void TheVolumeListsWhatDirDoes(Trs80Model3Variant variant, string image)
+    {
+        (FloppyDisk disk, string format) = Read(image);
+        Trs80Model3Machine machine = Trs80Model3OracleTests.Create(variant, disk, image, format);
+        Trs80Model3OracleTests.Run(machine, [(15, "11/14/86\r"), (18, "\r"), (22, "DIR :0\r")], finish: 34);
+        int columns = machine.Bus.Video.Eighty ? 80 : 64;
+        string screen = new([.. Enumerable.Range(0, columns * machine.Bus.Video.Rows).Select(cell => (char)(machine.Bus.Video.Read(cell) & 0x7F))]);
+        IMediaVolume volume = MediaRecognizer.Read(File.ReadAllBytes(Path.Join(Disks, image)), Path.GetExtension(image))[0].Volumes[0];
+        screen.Split(' ').Where(word => word.Length != 0 && char.IsAsciiLetter(word[0]) && word.Contains('/', StringComparison.Ordinal))
+            .Should().BeEquivalentTo(volume.List().Where(file => !file.Hidden).Select(file => file.Path));
+
+        VolumeSpace space = volume.Space ?? throw new InvalidOperationException("The disk has a table.");
+        double free = space.Free * space.UnitBytes / 1024.0;
+        string shown = free.ToString(variant == Trs80Model3Variant.Model3 ? "0.0 K" : "0.00K", CultureInfo.InvariantCulture);
+        screen.Should().MatchRegex($"Free( space)? ?= +{shown} ");
+
+        screen.Should().Contain(volume.Name);
     }
 
     private static FloppyDisk Load(string image) => Read(image).Disk;

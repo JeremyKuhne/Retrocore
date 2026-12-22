@@ -83,7 +83,7 @@ namespace Retrocore.Machines.Ti99;
 ///   clock mode [2 §2.5]. The I/O port sees every CRU write and answers the reads the 9901 does not.
 ///  </para>
 ///  <para>
-///   This model's reading of the schematic, to be checked when phase 0 can run the console's ROMs:
+///   This model's reading of the schematic (the console's ROMs run on it, which doesn't test each point):
 ///  </para>
 ///  <list type="bullet">
 ///   <item>
@@ -373,6 +373,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         if (bitAddress < PsiBits)
         {
             Keyboard?.Apply(Psi);
+            Keyboard?.InputRead(Psi, select);
             if (select == Ti99Cassette.InputBit) { Cassette?.InputRead(Psi); }
             return Psi.ReadBit(select);
         }

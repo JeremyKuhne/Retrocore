@@ -103,7 +103,8 @@ file and whose last line's number has a low byte of 255, as 255 has.
 - `120` builds 1.2 (its sign-on says "1980, 1981, 1982"), from a Washington Apple Pi disk. It is in 1.1's order, with
   some of 1.23's changes:
   - It has `BYE` and `!` for `REM`, and leaves the RESET key to SOS.
-  - Its program files hold the program's length, as 1.1's do, so it loads nothing from a program 1.23 or 1.3 saved.
+  - Its program files hold the program's length, as 1.1's do, so a program is at most 64K, and it loads nothing from a
+    program 1.23 or 1.3 saved.
   - CATALOG names the file types up to 17, and shows a later one as `TYP=` and its number, or `PRO=` from `$C0` (from
     `$E0` in 1.23). It marks only locked files and prints no blank line after its headings, as 1.1 does.
   - A stopped program prints `BREAK`, and `FOR` asks for one less free stack level, as in 1.1.

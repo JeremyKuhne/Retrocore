@@ -30,7 +30,7 @@ The IDs are TIBAS.
   own that is short, with a link to the routine.
 - TIBAS-3. The routines of statements are named `Statement`, `Function`, `Value` or `Call` and the word in BASIC, so
   that `Print` or `Clear` alone isn't a name that others' sources would see.
-- TIBAS-4. The tokens have the names of the console ROM's source.
+- TIBAS-4. The tokens that the console ROM's source names have its names, and the others follow their pattern.
 - TIBAS-5. A scratchpad byte that routines use for different things has a name in each routine, as in GROM 0
   (TIMON-3). Only those with one use everywhere are at the top of the source.
 - TIBAS-6. The messages are written with the macro `messagetext`, which adds the length and the screen's offset of

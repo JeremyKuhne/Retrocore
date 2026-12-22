@@ -111,7 +111,7 @@ BasicServices = $26
 ;; The address of <GplTable> for the console ROM.
 GplRoutines = $28
 
-;; The line's end on the screen, or in <CrunchLine>'s data.
+;; The line's end on the screen, or in a file's record for <CrunchData>.
 InputEnd = $2A
 
 ;; The place in a file's record, in the second byte.
@@ -426,7 +426,7 @@ GET_TOKEN = $1B
 CallDevice = $0010
 EndSubprogram = $0012
 ConvertNumber = $0014
-LoadTitleCharacters = $0018
+LoadSmallCapitals = $0018
 GreatestInteger = $0022
 Involution = $0024
 SquareRoot = $0026
@@ -438,7 +438,7 @@ Tangent = $0030
 Arctangent = $0032
 AcceptTone = $0034
 BadTone = $0036
-LoadSmallCapitals = $004A
+LoadLowerCase = $004A
 
 ;; <CallDevice>'s list of the subprograms.
 LIST_SUBPROGRAMS = 10
@@ -569,9 +569,7 @@ Grom1Header:
     .dbyt 0
 
 ;; The routines' entries, at fixed addresses.
-;; <StartGromProgram>.
 .proc BasicEntries
-    ;; The routines' entries, at fixed addresses.
     ;; <StartGromProgram>.
     StartGrom:
     BR StartGromProgram
@@ -1155,13 +1153,13 @@ ScreenRegisters:
     DCLR @Fac
 
     BiasScreen:
-    ; The characters go up by <SCREEN_OFFSET>: the screen is blank until here
+    ; The characters go up by <SCREEN_OFFSET>
     DADD SCREEN_OFFSET * $0101,RAM(@Fac)
     DINCT @Fac
     DCEQ $300,@Fac
     BR BiasScreen
 
-    ; The screen comes on
+    ; The screen is turned on, if the cartridge had it off
     MOVE 1,ROM(DisplayRegister),VDP(1)
     ST $FF,@GromFlag
     DST @LastLine,@DataPointer
@@ -1478,7 +1476,7 @@ LineNumberWords:
     BR CrunchLine::OneCharacterWord
 .endproc
 
-;; The line's end: a 0, and the length before it.
+;; The line's end: a 0, and after it the length of the tokens with the 0, which <CurrentToken> has too.
 .proc EndCrunch
     CrunchLength = $02
 
@@ -1553,7 +1551,8 @@ LineNumberWords:
 .endproc
 
 ;; Puts the crunched line in the program, in the place of one with its number, or deletes that one if there is only the
-;; number. It returns with the condition if the line that was to be deleted isn't there, or no number.
+;; number. While NUMBER gives the numbers, a number alone ends that instead, and deletes nothing. It returns with the
+;; condition then, and if the line that was to be deleted isn't there.
 .proc StoreLine
     MoveFrom = $00
     TextSize = $02
@@ -1620,7 +1619,7 @@ LineNumberWords:
     DCEQ RAM(@LinePointer),@ProgramRuns
     BS Replace
     DST 4,@TableRoom
-    H                                       ; higher than the number?
+    H                                       ; is the new number higher than this one?
     BR NewEntry
     DCEQ @FirstLine,@LinePointer
     BS LastEntry
@@ -1723,11 +1722,11 @@ LineNumberWords:
     MOVE 16,ROM(CursorPatterns),RAM(CursorPattern)
 
     LoadPatterns:
-    ; The patterns of the space to _, and then of the small capitals
+    ; The patterns of the space to _, with the small capitals, and then of the lower case
     DST CharacterPatterns + ' ' * 8,@Fac
-    CALL LoadTitleCharacters
-    DST CharacterPatterns + '`' * 8,@Fac
     CALL LoadSmallCapitals
+    DST CharacterPatterns + '`' * 8,@Fac
+    CALL LoadLowerCase
     BACK 7
 
     ; The first color set, and those of the characters without patterns
@@ -1743,9 +1742,7 @@ Unused281F:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00
 
 ;; More of this GROM's routines for the other one, at fixed addresses.
-;; <ScanProgram>.
 .proc EditorEntries
-    ;; More of this GROM's routines for the other one, at fixed addresses.
     ;; <ScanProgram>.
     Scan:
     BR ScanProgram
@@ -2926,7 +2923,7 @@ Unused2FAB:
 
 ;; Goes to the program's next line.
 ;;
-;; In: LinePointer = the line's address in the table.
+;; In: LinePointer = the place of the line's text's address in the table.
 ;; Out: LinePointer = the place of the next line's text's address; ProgramPointer = the byte after its first token;
 ;; CurrentToken = that token.
 .proc NextProgramLine
@@ -3274,7 +3271,8 @@ Unused2FAB:
 ;;
 ;; In: EnterSymbol::ScanFlags = the SCAN_ flags.
 ;; Out: SymbolTable = the symbol, if it is new; CurrentToken = the token after the name, for DIM
-;; after its subscripts, and for the use of an array or a function the one after the left parenthesis.
+;; after its subscripts, and for the use of a new array or function the one after the left parenthesis. For the use of a
+;; known one it is the right parenthesis, and <ProgramPointer> is after the left one.
 .proc EnterSymbol
     Depth = $00
     OldCount = $00
@@ -4165,7 +4163,7 @@ Unused37B0:
 .proc GetCallToken
     CZ @GromFlag
     BR GetToken
-    DST @TextLength,@ProgramPointer
+    DST @NamePointer,@ProgramPointer
 
     GetToken:
     XML GET_TOKEN
@@ -4212,28 +4210,35 @@ Unused37FA:
 
 ;; The routines' entries, at fixed addresses.
 .proc FileEntries
-    ;; The routines' entries, at fixed addresses.
+    ;; <StatementDisplay>.
     Display:
     BR StatementDisplay
 
+    ;; <StatementDelete>.
     Delete:
     BR StatementDelete
 
+    ;; <StatementPrint>.
     Print:
     BR StatementPrint
 
+    ;; <StatementInput>.
     Input:
     BR StatementInput
 
+    ;; <StatementOpen>.
     Open:
     BR StatementOpen
 
+    ;; <StatementClose>.
     Close:
     BR StatementClose
 
+    ;; <StatementRestore>.
     Restore:
     BR StatementRestore
 
+    ;; <StatementRead::Start>.
     Read:
     BR StatementRead::Start
 
@@ -4245,12 +4250,15 @@ Unused37FA:
     CloseFiles:
     BR CloseAll::Start
 
+    ;; <SaveProgram>.
     Save:
     BR SaveProgram
 
+    ;; <OldProgram>.
     Old:
     BR OldProgram
 
+    ;; <ListProgram>.
     List:
     BR ListProgram
 
@@ -4258,6 +4266,7 @@ Unused37FA:
     EndLine:
     BR EndRecord
 
+    ;; <FunctionEof>.
     Eof:
     BR FunctionEof
 .endproc
@@ -4276,7 +4285,7 @@ Unused37FA:
     XML GET_TOKEN
     CALL MakeFileBlock
 
-    ; As after a comma, but there may be nothing
+    ; As after an attribute: a comma and another one, or nothing
     DDEC @ProgramPointer
 
     NextAttribute:
@@ -4425,7 +4434,7 @@ Unused37FA:
     LastFile = $0A
     Given = $17
 
-    ; A relative file has fixed records, and without a length the records are variable
+    ; A relative file has fixed records, and without FIXED or VARIABLE another file's records are variable
     CLOG PAB_RELATIVE,RAM(FILE_FLAGS(FileBlock))
     BS NotRelative
     CLOG PAB_VARIABLE,RAM(FILE_FLAGS(FileBlock))
@@ -4529,7 +4538,7 @@ Unused37FA:
 
 ;; Closes all the files, the last first. The routine starts at <CloseAll::Start>.
 ;;
-;; An I/O error is only a warning here.
+;; An I/O error in writing the last record is only a warning here, and one in closing shows nothing.
 .proc CloseAll
     FileBlock = $04
 
@@ -4811,20 +4820,20 @@ Unused37FA:
     CALL DoFileOperation::Again
 
     InRecord:
-    ST RAM(FILE_USED(FileBlock)),@InputEnd+1
-    CLR @InputEnd
+    ST RAM(FILE_USED(FileBlock)),@RecordPlace+1
+    CLR @RecordPlace
     DST RAM(FILE_BUFFER(FileBlock)),@ItemPlace
-    DADD @InputEnd,@ItemPlace
+    DADD @RecordPlace,@ItemPlace
 
     NextVariable:
     CALL ReadVariable
     XML PUSH_VALUE
     DCLR @StringSize
-    CHE RAM(FILE_COUNT(FileBlock)),@InputEnd+1
+    CHE RAM(FILE_COUNT(FileBlock)),@RecordPlace+1
     BS HaveLength
     ST RAM(@ItemPlace),@StringSize+1
     DINC @ItemPlace
-    INC @InputEnd+1
+    INC @RecordPlace+1
 
     HaveLength:
     CH LAST_NUMBER,@ValueType
@@ -4860,7 +4869,7 @@ Unused37FA:
 
     Assign:
     DADD @StringSize,@ItemPlace
-    ADD @StringSize+1,@InputEnd+1
+    ADD @StringSize+1,@RecordPlace+1
     XML ASSIGN_VALUE
     CLR RAM(FILE_USED(FileBlock))
     CEQ TOKEN_COMMA,@CurrentToken
@@ -4868,15 +4877,15 @@ Unused37FA:
     XML GET_TOKEN
     CZ @CurrentToken
     BS MaybePending
-    CHE RAM(FILE_COUNT(FileBlock)),@InputEnd+1
+    CHE RAM(FILE_COUNT(FileBlock)),@RecordPlace+1
     BS NextRecord
     BR NextVariable
 
     MaybePending:
     ; A comma at the end keeps the record for the next INPUT
-    CHE RAM(FILE_COUNT(FileBlock)),@InputEnd+1
+    CHE RAM(FILE_COUNT(FileBlock)),@RecordPlace+1
     BS Done
-    ST @InputEnd+1,RAM(FILE_USED(FileBlock))
+    ST @RecordPlace+1,RAM(FILE_USED(FileBlock))
 
     Done:
     CONT
@@ -4888,6 +4897,7 @@ Unused37FA:
     ItemsRead = $07
     VariableCount = $10
     ItemCount = $11
+    CharactersLeft = $2A
 
     CALL PushVariables
     DST CrunchBuffer,@CrunchPlace
@@ -4903,14 +4913,14 @@ Unused37FA:
     CALL DoFileOperation::Again
     CLR RAM(FILE_USED(FileBlock))
     CALL FindRecordPlace
-    ST RAM(FILE_COUNT(FileBlock)),@InputEnd
+    ST RAM(FILE_COUNT(FileBlock)),@CharactersLeft
 
     BiasRecord:
-    CZ @InputEnd
+    CZ @CharactersLeft
     BS Crunch
     ADD SCREEN_OFFSET,RAM(@ScreenPlace)
     DINC @ScreenPlace
-    DEC @InputEnd
+    DEC @CharactersLeft
     BR BiasRecord
 
     Crunch:
@@ -5230,6 +5240,8 @@ Unused37FA:
     CALL StartProgramFile
     DST @FileBlock,@ImagePlace
     DADD RAM(FILE_OFFSET(FileBlock)),@ImagePlace
+
+    ; The image starts four bytes before the name's end
     DADD FILE_NAME - FILE_OPERATION,@ImagePlace
     DST @MemoryTop,RAM(FILE_RECORD(FileBlock))
     DSUB @ImagePlace,RAM(FILE_RECORD(FileBlock))
@@ -5338,13 +5350,15 @@ MessageCheckProgram:
     OutputColumn = $06
     LastColumn = $07
     OutputPlace = $08
+    Separator = $08
     ListedLine = $14
     CharacterOffset = $17
     LastListedLine = $1E
+    BytesLeft = $4C
 
     DCLR @ListedLine
     DCLR @LastListedLine
-    ST '-',@OutputPlace
+    ST '-',@Separator
     CALL EditorEntries::NumberRange
 
     ; Without a first number, it is the program's first
@@ -5400,14 +5414,14 @@ MessageCheckProgram:
     CLR @CharacterOffset
     MOVE FILE_NAME_LENGTH,ROM(ListFileBlock),RAM(@FileBlock)
     DST ListFile+FILE_NAME_LENGTH,@OutputPlace
-    ST @CurrentToken,@ValueType
-    INC @ValueType
+    ST @CurrentToken,@BytesLeft
+    INC @BytesLeft
 
     CopyName:
     ST @CurrentToken,RAM(@OutputPlace)
     XML GET_TOKEN
     DINC @OutputPlace
-    DEC @ValueType
+    DEC @BytesLeft
     BR CopyName
     CALL DoFileOperation::Again
     CLR @Fac
@@ -5458,6 +5472,7 @@ ListFileBlock:
     FileBlock = $04
     SearchedFile = $5C
     OldOperation = $5E
+    FileStatus = $5E
 
     CEQ TOKEN_LEFT_PARENTHESIS,@CurrentToken
     BR IncorrectFileStatement
@@ -5485,11 +5500,11 @@ ListFileBlock:
     ST @OldOperation,RAM(FILE_OPERATION(SearchedFile))
 
     ; The status is in the PAB's byte for the screen's offset: bit 0 for a file's end, bit 1 for a full device
-    ST RAM(FILE_OFFSET(SearchedFile)),@OldOperation
+    ST RAM(FILE_OFFSET(SearchedFile)),@FileStatus
     MOVE 8,ROM(FloatOneForEof),@Fac
-    CLOG EOF_REACHED | EOF_FULL,@OldOperation
+    CLOG EOF_REACHED | EOF_FULL,@FileStatus
     BS NotYet
-    CLOG EOF_FULL,@OldOperation
+    CLOG EOF_FULL,@FileStatus
     BS Done
     DNEG @Fac
 
@@ -5534,10 +5549,10 @@ FloatOneForEof:
     RTN
 .endproc
 
-;; Pushes the variables of an INPUT, after checking the statement to its end.
+;; Checks an INPUT's variables to the statement's end, and pushes the symbol of each.
 ;;
 ;; Out: PushVariables::VariableCount = how many; PushVariables::OldValueStack = <ValueStack> before;
-;; PushVariables::ProgramPlace = the first variable's place in the
+;; PushVariables::ProgramPlace = the byte after the first variable's first character in the
 ;; program.
 .proc PushVariables
     ProgramPlace = $0A
@@ -5624,8 +5639,9 @@ FloatOneForEof:
 
 ;; Reads a number of <CrunchItems>' tokens.
 ;;
-;; In: ReadNumberItem::DataToken = the item's token; DataPointer = the text's length.
-;; Out: Fac = the number; GplStatus = the condition, set if the item is a number.
+;; In: ReadNumberItem::DataToken = the item's token; DataPointer = the address of the text's length.
+;; Out: Fac = the number; DataPointer = the address after the text; GplStatus = the condition, set if the item is a
+;; number.
 .proc ReadNumberItem
     ItemLength = $00
     DataToken = $01
@@ -5785,6 +5801,7 @@ FloatOneForEof:
     MoveDistance = $08
     BufferEnd = $0A
     SubscriptsLeft = $4A
+    StringPlace = $4A
     SubscriptPlace = $4C
     ElementPlace = $4C
     Elements = $4E
@@ -5884,7 +5901,7 @@ FloatOneForEof:
     CGE 0,RAM(@Symbol)
     BS SymbolDone
 
-    ; A string's address in the string space, or an array's of them: each string has its variable's address
+    ; A string's address in the string space, or an array's of them: each string has the address of its variable's word
     ST SUBSCRIPT_COUNT,@SubscriptsLeft
     AND RAM(@Symbol),@SubscriptsLeft
     DST @Symbol,@SubscriptPlace
@@ -5906,10 +5923,10 @@ FloatOneForEof:
     NextElement:
     DCZ @ElementCount
     BS SymbolDone
-    DST RAM(@ElementPlace),@SubscriptsLeft
-    DCZ @SubscriptsLeft
+    DST RAM(@ElementPlace),@StringPlace
+    DCZ @StringPlace
     BS ElementDone
-    DST @ElementPlace,RAM(-3(SubscriptsLeft))
+    DST @ElementPlace,RAM(-3(StringPlace))
 
     ElementDone:
     DDEC @ElementCount
@@ -6270,9 +6287,10 @@ FloatOneForEof:
 ;; In: DoFileOperation::FileBlock = the file's block.
 .proc DoFileOperation
     FileBlock = $04
+    Operation = $56
 
-    FETCH @TextLength
-    ST @TextLength,RAM(FILE_OPERATION(FileBlock))
+    FETCH @Operation
+    ST @Operation,RAM(FILE_OPERATION(FileBlock))
 
     Again:
     CALL TryFileOperation
@@ -6288,8 +6306,8 @@ FloatOneForEof:
 
     ST SCREEN_OFFSET,RAM(FILE_OFFSET(FileBlock))
     MOVE 30,@Fac,RAM(SavedScratchpad)
-    DST @FileBlock,@TextLength
-    DADD FILE_NAME_LENGTH,@TextLength
+    DST @FileBlock,@NamePointer
+    DADD FILE_NAME_LENGTH,@NamePointer
     CALL CallDevice
     .byte LIST_DEVICES
     MOVE 30,RAM(SavedScratchpad),@Fac
@@ -6313,9 +6331,7 @@ Unused4CF4:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 
 ;; More of this GROM's routines, at fixed addresses.
-;; <ScrollScreen>.
 .proc ProgramEntries
-    ;; More of this GROM's routines, at fixed addresses.
     ;; <ScrollScreen>.
     Scroll:
     BR ScrollScreen
@@ -6994,7 +7010,7 @@ FloatOne:
     CEQ TOKEN_UNQUOTED,@CurrentToken
     BR ReportError::Incorrect
     CLR @StringSize
-    DST @ProgramPointer,@TextLength
+    DST @ProgramPointer,@NamePointer
 
     ; The name is copied out of GROM
     CZ @GromFlag
@@ -7002,7 +7018,7 @@ FloatOne:
     MOVE 1,ROM(0(ProgramPointer)),@StringSize+1
     INC @StringSize+1
     MOVE @StringSize,ROM(0(ProgramPointer)),RAM(CrunchBuffer)
-    DST CrunchBuffer,@TextLength
+    DST CrunchBuffer,@NamePointer
     DADD @StringSize,@ProgramPointer
 
     Call:
@@ -7084,8 +7100,8 @@ FloatOne:
     RTNB
 .endproc
 
-;; Finds the space for a string at the end of the others. In front of its characters are its variable's address, 0 for
-;; now, and its length, and the length again is after them.
+;; Finds the space for a string at the end of the others. In front of its characters are the address of the variable
+;; or the value stack's entry that has it, 0 for now, and its length, and the length again is after them.
 ;;
 ;; In: StringSize = its length.
 ;; Out: NewString = its first character's address.
@@ -7126,7 +7142,7 @@ FloatOne:
     RTNB
 .endproc
 
-;; Moves the strings that a variable has up, over those that none has any more.
+;; Moves the strings that a variable or an entry of the value stack has up, over those that nothing has any more.
 ;;
 ;; Out: StringTop = <FreeEnd>, from where the strings go down again; ValueStackLimit = the end below them.
 .proc CollectStrings
@@ -7160,7 +7176,7 @@ FloatOne:
     DADD 4,@NewPlace
     DST RAM(-3(NewPlace)),@StringVariable
 
-    ; The variable gets the new address
+    ; The variable or the entry gets the new address
     DST @NewPlace,RAM(@StringVariable)
     DSUB 4,@NewPlace
     BR NextString
@@ -7981,7 +7997,7 @@ FloatOne:
 
 ;; Gives JOYST's variable a value of -4, 0 or 4.
 ;;
-;; In: PutDirection::Direction = -4, 0 or 4.
+;; In: Fac = 1; PutDirection::Direction = -4, 0 or 4.
 .proc PutDirection
     Direction = $00
 

@@ -11,8 +11,8 @@ using Retrocore.Machines.Ti99;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's TI-99/4A ROM sources assemble to the console's ROM, the disk controller's and the RS232 card's, and the
-///  debugger shows them where the machine runs those ROMs.
+///  The SDK's TI-99/4A ROM sources assemble to the console's ROM and GROMs, the disk controller's ROM and the RS232
+///  card's, and the debugger shows the ROMs' where the machine runs them.
 /// </summary>
 [TestClass]
 public sealed class Ti99RomSourceTests

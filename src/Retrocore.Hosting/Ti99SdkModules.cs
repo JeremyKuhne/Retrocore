@@ -10,7 +10,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the ROMs of the TI-99/4A's console, disk controller and RS232 card, and for the
-///  console's first GROM, byte-identical to the chips.
+///  console's three GROMs, byte-identical to the chips.
 /// </summary>
 internal static class Ti99SdkModules
 {

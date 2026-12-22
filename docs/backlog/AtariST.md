@@ -1,6 +1,6 @@
 # Backlog: the 68000 Atari computers (ST, Mega ST, STacy, STE, Mega STE and ST Book)
 
-Status: **planned and started 2026-12-22.** Phase 1's chips are built, but for the 68000's bus signals; no
+Status: **planned and started 2026-12-22.** Phase 1's chips are built; no
 machine is yet. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a
 review.
 
@@ -231,14 +231,10 @@ What it reuses:
 
 What is missing in shared code, beyond the chips:
 
-- **Bus arbitration.** The blitter, the DMA chip and the processor take turns on the bus, and the 68000's bus has no
-  request for it. Wait clocks can't stand in for it: a `BusResponse` holds a cycle for at most 255 clocks, while the
-  blitter's turn is 64 bus cycles, 256 clocks at the processor's rate, and in HOG mode lasts until it is done [23]. The
-  core needs a hold that lasts as long as the other master keeps the bus.
-- **The gaps the 68000 plan lists** ([M68000-Lisa.md](M68000-Lisa.md#the-68000)), which matter more here: the `RESET`
-  instruction's signal (TOS resets its peripherals with it), when the interrupt lines are sampled (which decides a
-  raster effect's position), and the E clock that the 6850s and autovectors wait for. For the last, `StBus` can end
-  those cycles in time with E, as `MacBus` does, once E's phase is settled in phase 0.
+- **The E clock** that the 6850s and autovectors wait for ([M68000-Lisa.md](M68000-Lisa.md#the-68000)): `StBus` can end
+  those cycles in time with E, as `MacBus` does, once E's phase is settled in phase 0. For the rest, the core has what
+  the machine needs: `BusHeldUntil` for the blitter's and the DMA chip's turns, `DevicesReset` for the `RESET`
+  instruction, and `SetInterruptLevel` for an interrupt from a given clock, which decides a raster effect's position.
 - **FAT volumes.**
 
 ## Evidence
@@ -301,7 +297,7 @@ used.
 - The HD6301V1 and its 4 KB ROM, checked against Hitachi's tables [21] and by its firmware's traces in MAME: done, as
   `M6800Model.Hd6301V1`; the firmware matches MAME's through its self-tests, up to its first read of the counter.
 - `Rp5c15` [20]: done.
-- In the 68000 core, the `RESET` signal, interrupt sampling and giving up the bus, from Motorola's manual.
+- In the 68000 core, the `RESET` signal, interrupt sampling and giving up the bus, from Motorola's manual: done.
 
 ### 2. The ST
 

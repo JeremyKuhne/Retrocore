@@ -229,6 +229,9 @@ public sealed partial class M68000Processor<TBus>
             case M68000Action.Refetch:
                 _pc = _instructionEnd;
                 break;
+            case M68000Action.ResetDevices:
+                DevicesReset?.Invoke();
+                break;
             case M68000Action.Stop:
                 _stopped = true;
                 break;

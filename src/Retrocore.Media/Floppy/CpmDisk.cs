@@ -226,30 +226,39 @@ public static class CpmDisk
     /// <param name="geometry">The disk's geometry.</param>
     /// <returns>
     ///  The files. A path is <c>NAME.TYP</c> for user 0, and has the user number before it for another, as in
-    ///  <c>3:NAME.TYP</c>; a length is that of the file's records; a read-only file is locked.
+    ///  <c>3:NAME.TYP</c>; a length is that of the file's records; a read-only file is locked, and a system file,
+    ///  which <c>DIR</c> leaves out, hidden.
     /// </returns>
     public static IReadOnlyList<MediaFile> List(byte[] image, CpmGeometry geometry)
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(geometry);
         List<(int User, string Name, string Type)> order = [];
-        Dictionary<(int User, string Name, string Type), (int Length, int Blocks, bool Locked)> found = [];
+        Dictionary<(int User, string Name, string Type), (int Length, int Blocks, bool Locked, bool Hidden)> found = [];
         for (int index = 0; index < geometry.DirectoryEntries; index++)
         {
             ReadOnlySpan<byte> entry = Entry(image, geometry, index);
             if (entry[0] > LastUser) { continue; }
             (int User, string Name, string Type) key = (entry[0], Text(entry[1..9]), Text(entry[9..12]));
-            if (!found.TryGetValue(key, out (int Length, int Blocks, bool Locked) file)) { order.Add(key); }
+            if (!found.TryGetValue(key, out (int Length, int Blocks, bool Locked, bool Hidden) file))
+            {
+                order.Add(key);
+            }
+
             int blocks = 0;
             foreach (byte block in entry[16..32]) { blocks += block != 0 ? 1 : 0; }
-            found[key] = (Math.Max(file.Length, End(entry)), file.Blocks + blocks, file.Locked || IsReadOnly(entry));
+            found[key] = (
+                Math.Max(file.Length, End(entry)),
+                file.Blocks + blocks,
+                file.Locked || IsReadOnly(entry),
+                file.Hidden || IsSystem(entry));
         }
 
         return [.. order.Select(key =>
         {
             string name = Full(key.Name, key.Type);
-            (int length, int blocks, bool locked) = found[key];
-            return new MediaFile(name, key.User == 0 ? name : $"{key.User}:{name}", key.Type, length, Locked: locked, Sectors: blocks);
+            (int length, int blocks, bool locked, bool hidden) = found[key];
+            return new MediaFile(name, key.User == 0 ? name : $"{key.User}:{name}", key.Type, length, Locked: locked, Sectors: blocks, Hidden: hidden);
         })];
     }
 
@@ -375,6 +384,9 @@ public static class CpmDisk
 
     // The read-only attribute, the top bit of the type's first character.
     private static bool IsReadOnly(ReadOnlySpan<byte> entry) => (entry[9] & 0x80) != 0;
+
+    // A system file: the top bit of its type's second character.
+    private static bool IsSystem(ReadOnlySpan<byte> entry) => (entry[10] & 0x80) != 0;
 
     // The number of an entry's last 16K extent, whose high part's top bits the BDOS uses as flags in memory.
     private static int Extent(ReadOnlySpan<byte> entry) => ((entry[14] & 0x3F) * 32) + (entry[12] & 0x1F);

@@ -31,6 +31,7 @@ public static class BasicKeywordHelp
             "bbcbasic" => 'o',
             "cbmbasic" => 'p',
             "basic7" => '7',
+            "atari" => 't',
 
             // The Model 100's words have no help of their own yet, and AppleSoft's would mislead.
             "model100" => '\0',

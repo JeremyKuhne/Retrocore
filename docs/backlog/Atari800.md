@@ -9,9 +9,6 @@ debugger, the extension and the Desktop are done ([the guide](../Atari800.md)). 
   routines are in another order than revision 11's.
 - The 850 interface, printers and other serial bus devices.
 - Atari DOS 2.0S as an SDK source, as DOS 3.3 is.
-- The 810's and 1050's 6507 as a second processor in the debugger.
-- A display list view, beyond the memory views and `Os.asm`'s names for ANTIC's registers.
-- Hover help for Atari BASIC's words in `Keywords.txt`.
 
 ## Known gaps
 

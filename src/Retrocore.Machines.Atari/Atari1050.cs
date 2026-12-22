@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu;
 using Retrocore.Cpu.M6502;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
@@ -39,7 +40,7 @@ namespace Retrocore.Machines.Atari;
 ///   starts, as when it's switched on first.
 ///  </para>
 /// </remarks>
-public sealed class Atari1050 : AtariDiskDrive
+public sealed class Atari1050 : AtariDiskDrive, IAtariDriveProcessor
 {
     /// <summary>
     ///  The 6507's clock.
@@ -75,6 +76,7 @@ public sealed class Atari1050 : AtariDiskDrive
     private int _phases;
     private int _halfTrack;
     private bool _busy;
+    private Action? _stepped;
 
     /// <summary>
     ///  Builds a drive, powered on, on a machine's serial bus.
@@ -167,6 +169,52 @@ public sealed class Atari1050 : AtariDiskDrive
     /// </summary>
     internal Action? InstructionStarting { get; set; }
 
+    /// <inheritdoc/>
+    ReadOnlySpan<byte> IAtariDriveProcessor.Firmware => _rom;
+
+    /// <inheritdoc/>
+    ProcessorRegisters IAtariDriveProcessor.Registers
+    {
+        get => Processor.Registers;
+        set => Processor.Registers = value;
+    }
+
+    /// <inheritdoc/>
+    ulong IAtariDriveProcessor.CycleCount => Processor.CycleCount;
+
+    /// <inheritdoc/>
+    ProcessorCycle IAtariDriveProcessor.LastCycle => Processor.LastCycle;
+
+    /// <inheritdoc/>
+    bool IAtariDriveProcessor.FetchedOpcode => Processor.FetchedOpcode;
+
+    /// <inheritdoc/>
+    bool IAtariDriveProcessor.IsInstructionBoundary => Processor.IsInstructionBoundary;
+
+    /// <inheritdoc/>
+    bool IAtariDriveProcessor.IsResetting => Processor.IsResetting;
+
+    /// <inheritdoc/>
+    Action? IAtariDriveProcessor.Stepped
+    {
+        get => _stepped;
+        set => _stepped = value;
+    }
+
+    /// <inheritdoc/>
+    byte IAtariDriveProcessor.Peek(ushort address) => Bus.Peek(address);
+
+    /// <inheritdoc/>
+    bool IAtariDriveProcessor.Poke(ushort address, byte value)
+    {
+        if (Atari1050Bus.KindAt(address) != "ram") { return false; }
+        Bus.Write(address, value);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    string IAtariDriveProcessor.KindAt(ushort address) => Atari1050Bus.KindAt(address);
+
     /// <summary>
     ///  Switches the drive off and on: the 6507, the RIOT and the WD2793 reset and the RAM clears; the head stays where it
     ///  is.
@@ -217,6 +265,8 @@ public sealed class Atari1050 : AtariDiskDrive
             _busy = Fdc.IsBusy;
             _disk?.Sync();
         }
+
+        _stepped?.Invoke();
     }
 
     /// <summary>

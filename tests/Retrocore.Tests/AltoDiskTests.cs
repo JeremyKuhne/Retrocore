@@ -253,8 +253,9 @@ public class AltoDiskTests
     }
 
     /// <summary>
-    ///  The not ready latch wakes KSEC about 2 ms after CLRSTAT while the missing drive is selected, but at once, until
-    ///  CLRSTAT, when a ready drive is selected with the latch still set (the disk control board's sheets 11 and 16).
+    ///  The not ready latch wakes KSEC about 2 ms after CLRSTAT while the missing drive is selected, but at once when
+    ///  a ready drive is selected with the latch still set, or when the missing drive is selected after a ready one (the
+    ///  disk control board's sheets 11 and 16).
     /// </summary>
     [TestMethod]
     public void NotReadyLatchWakesAtOnceForAReadyDrive()
@@ -274,6 +275,9 @@ public class AltoDiskTests
         SectorTask(0xC);
         WakesAfterBlock().Should().BeFalse();
         (disk.Status & NotReady).Should().Be(0);
+
+        Select(drive: 1);
+        WakesAfterBlock().Should().BeTrue("the ready drive held the one-shot clear");
 
         // KDATA[14] is the drive; KADR<- takes it.
         void Select(int drive)

@@ -615,8 +615,8 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   MOUSEX and MOUSEY.
 - **Phase 3d, the disk controller and the Diablo drive** (2026-12-18): `AltoDiskController` is the disk control board
   (drawing 216389H) under ROM0's KSEC and KWD, from section 6.1's tables and sheets 10-18; `DiabloDrive` the Model 31's
-  File Ready, Ready to Seek, Read or Write and seeks (the Diablo maintenance manual's interface lines, figure 7's seek
-  time); `DiabloPack` the `.dsk` image; and `DiabloTrack` a sector's 5,550 bit cells (the board's 3,330 kHz crystal
+  File Ready, Ready to Seek, Read or Write and seeks (the Diablo maintenance manual's interface lines, figure 7 of the
+  hardware manual for the seek time); `DiabloPack` the `.dsk` image; and `DiabloTrack` a sector's 5,550 bit cells (the board's 3,330 kHz crystal
   halved, 40 ms a turn, 12 sectors). Time is exact: a 170 ns cycle and a 600.6 ns bit cell in units of 1/33,300 µs. Each
   sector mark wakes KSEC; the bit counter is held clear for the sector's first 86 µs (a one-shot, sheet 16) and, with
   WFFO 0, at 15 until a 1 bit; each word wakes KWD until it blocks, and a word or sector not serviced in time sets the

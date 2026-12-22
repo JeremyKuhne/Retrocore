@@ -26,7 +26,8 @@ namespace Retrocore.Machines.Alto;
 ///   (<see cref="Sector"/>) is KSTAT[0-3]. A drive that isn't ready (no pack) has no sector marks; instead the not
 ///   ready latch wakes KSEC (ERRWAKE) from the time a one-shot of about 2 ms (15 kΩ, 0.47 µF) started by the last
 ///   CLRSTAT has run until the next CLRSTAT, which ROM0's KSEC gives with no command, at a seek, and at reset and
-///   after an error. READY clears that one-shot, so once a ready drive is selected the latch wakes KSEC at once.
+///   after an error. A ready drive holds that one-shot clear, so the latch then wakes KSEC at once, and so does
+///   selecting a drive that isn't ready next.
 ///  </para>
 ///  <para>
 ///   <b>Words</b> ("Word Timing", sheet 12). A 4-bit counter (74161) counts bit cells and signals a word (WDDONE) as
@@ -278,9 +279,10 @@ public sealed class AltoDiskController
             return;
         }
 
-        // A ready drive holds sheet 16's one-shot clear, so a latch left by the other drive wakes KSEC at once.
+        // A ready drive holds sheet 16's one-shot clear: a latch left by the other drive wakes KSEC at once, as does a
+        // drive that then isn't ready.
         _sectorWake |= _notReady;
-        _sinceClearStatus++;
+        _sinceClearStatus = ErrorWakeCycles;
         _units += UnitsPerCycle;
         while (_units >= UnitsPerBit)
         {

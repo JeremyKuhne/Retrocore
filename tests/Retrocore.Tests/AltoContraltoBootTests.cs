@@ -91,8 +91,10 @@ public class AltoContraltoBootTests
 
         // ContrAlto 2 ran on after its screen appeared, so it has more commands.
         recorder.Commands.Should().HaveCountGreaterThan(450);
+        (int, int, int)[] commands = [.. Triples(oracle, "commands")];
+        commands.Where(IsProbe).Should().ContainSingle();
         recorder.Commands.Should().Equal(
-            Triples(oracle, "commands").Where(command => !IsProbe(command)).Take(recorder.Commands.Count));
+            commands.Where(command => !IsProbe(command)).Take(recorder.Commands.Count));
 
         // The runs only one took are cut differently by task switches or are of the branches below.
         Dictionary<UInt128, HashSet<uint>> runs = [];

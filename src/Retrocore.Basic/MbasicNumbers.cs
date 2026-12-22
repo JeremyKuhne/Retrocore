@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using System.Numerics;
 
 namespace Retrocore.Basic;
@@ -17,9 +18,8 @@ namespace Retrocore.Basic;
 ///   <c>#</c> say the type outright. Spaces between its characters are skipped, as CHRGET skips them.
 ///  </para>
 ///  <para>
-///   A single matches FIN's bits: the digits, then a multiplication or division by ten for each power, each rounded.
-///   A double that needs scaling by powers of ten can differ from FIN's in its last bits, as BASIC-80's
-///   double-precision division rounds in its own way, which this does not follow yet.
+///   A number matches FIN's bits: the digits, then a multiplication or division by ten for each power, each rounded, a
+///   double's as <see cref="MbasicDouble"/> does them.
 ///  </para>
 /// </remarks>
 internal static class MbasicNumbers
@@ -41,6 +41,7 @@ internal static class MbasicNumbers
     internal static byte[] Crunch(int[] line, ref int x)
     {
         BigInteger digits = BigInteger.Zero;
+        MbasicDouble number = default;
         int significant = 0, scale = 0, exponent = 0;
         bool point = false, exponentSeen = false, exponentNegative = false;
         char type = '\0';
@@ -60,6 +61,12 @@ internal static class MbasicNumbers
             {
                 digits = (digits * 10) + (unit - '0');
                 if (!digits.IsZero) { significant++; }
+
+                // Past a single's digits FIN goes on in a double, rounding once the digits don't fit.
+                number = significant <= SingleDigits
+                    ? MbasicDouble.Whole((ulong)digits)
+                    : number.TimesTen().Add(MbasicDouble.Whole((ulong)(unit - '0')));
+
                 if (point) { scale--; }
             }
             else if (!exponentSeen && !point && unit == '.')
@@ -93,10 +100,12 @@ internal static class MbasicNumbers
             }
             else if (exponentSeen && unit is >= '0' and <= '9')
             {
-                exponent = Math.Min((exponent * 10) + (unit - '0'), 1000);
+                // FIN takes a third digit, past a leading zero, for an exponent of 127.
+                exponent = exponent >= 10 ? 127 : (exponent * 10) + (unit - '0');
             }
-            else if (unit is '%' or '!' or '#')
+            else if (!exponentSeen && unit is '%' or '!' or '#')
             {
+                // After an exponent FIN leaves a type character for the rest of the line.
                 type = (char)unit;
                 typed = true;
                 x++;
@@ -113,7 +122,9 @@ internal static class MbasicNumbers
         }
 
         x = end;
-        int power = scale + (exponentNegative ? -exponent : exponent);
+
+        // FIN keeps the power of ten in a byte, so past -128 it comes round to a large one, and overflows.
+        int power = (sbyte)(scale + (exponentNegative ? -exponent : exponent));
         if (type == '\0')
         {
             type = point ? '!' : digits <= 32767 && power >= 0 ? '%' : '!';
@@ -123,17 +134,11 @@ internal static class MbasicNumbers
 
         if (type == '%')
         {
-            // FIN converts a typed constant through FRCINT, which rounds a half away from zero.
-            BigInteger whole = digits * BigInteger.Pow(10, Math.Max(power, 0));
-            if (power < 0)
-            {
-                BigInteger divisor = BigInteger.Pow(10, -power);
-                whole = BigInteger.DivRem(digits, divisor, out BigInteger remainder);
-                if (remainder * 2 >= divisor) { whole++; }
-            }
+            // FIN scales the number as a single, or a double past seven digits, and converts it through FRCINT.
+            int value = significant <= SingleDigits
+                ? MbasicDouble.Of(number.ToSingle().Scale(power)).ToInteger()
+                : number.Scale(power).ToInteger();
 
-            if (whole > 32767) { throw new FormatException("?Overflow: an integer is at most 32767."); }
-            int value = (int)whole;
             return value switch
             {
                 < 10 => [(byte)(FirstDigit + value)],
@@ -142,10 +147,17 @@ internal static class MbasicNumbers
             };
         }
 
-        int length = type == '#' ? 8 : 4;
-        byte[] bytes = new byte[length + 1];
-        bytes[0] = type == '#' ? DoubleConstant : SingleConstant;
-        Mbf(digits, power, bytes.AsSpan(1));
+        if (type == '#')
+        {
+            byte[] crunched = new byte[9];
+            crunched[0] = DoubleConstant;
+            number.Scale(power).Write(crunched.AsSpan(1));
+            return crunched;
+        }
+
+        byte[] bytes = new byte[5];
+        bytes[0] = SingleConstant;
+        number.ToSingle().Scale(power).Write(bytes.AsSpan(1));
         return bytes;
     }
 
@@ -207,78 +219,33 @@ internal static class MbasicNumbers
         }
     }
 
-    // Writes digits times ten to a power in Microsoft's format, exponent last, as FIN makes it: the digits, then one
-    // multiplication or division by ten for each power, each rounded to the format's bits as FMULT and FDIV round
-    // (half up).
-    private static void Mbf(BigInteger digits, int power, Span<byte> bytes)
+    /// <summary>
+    ///  Writes a number's digits as FOUT does, in fixed notation or with an exponent.
+    /// </summary>
+    /// <param name="whole">The number scaled to its digits.</param>
+    /// <param name="scale">The powers of ten that were divided out of it.</param>
+    /// <param name="digits">How many digits it has.</param>
+    /// <param name="places">How many places a number under .01 may have after the point without an exponent.</param>
+    /// <param name="letter">The exponent's letter.</param>
+    /// <returns>The text.</returns>
+    internal static string Text(ulong whole, int scale, int digits, int places, char letter)
     {
-        bytes.Clear();
-        if (digits.IsZero) { return; }
-        int bits = 8 * (bytes.Length - 1);
-        (BigInteger numerator, BigInteger denominator, int exponent) = Round(digits, BigInteger.One, bits);
-        for (int step = 0; step < Math.Abs(power); step++)
+        string all = whole.ToString(CultureInfo.InvariantCulture).PadLeft(digits, '0');
+        string significant = all.TrimEnd('0');
+
+        // The digits before the point. A number under .01 has an exponent, unless that is above -16 and the zeros and
+        // digits after the point fit.
+        int before = digits + scale;
+        if (before > digits || (before < -1 && (before < -14 || significant.Length - before > places)))
         {
-            (numerator, denominator, exponent) = power > 0
-                ? Round(numerator * 10, denominator, bits)
-                : Round(numerator, denominator * 10, bits);
+            int exponent = before - 1;
+            string fraction = significant.Length > 1 ? "." + significant[1..] : "";
+            return $"{significant[0]}{fraction}{letter}{(exponent < 0 ? '-' : '+')}{Math.Abs(exponent):D2}";
         }
 
-        if (exponent + 128 > 255) { throw new FormatException("?Overflow: the number is too large."); }
-        if (exponent + 128 <= 0) { return; }
-
-        // The value is now mantissa * 2^(exponent - bits), with the mantissa a whole number of bits.
-        BigInteger mantissa = Mantissa(numerator, denominator, exponent, bits);
-        for (int index = 0; index < bytes.Length - 1; index++)
-        {
-            bytes[index] = (byte)(mantissa & 0xFF);
-            mantissa >>= 8;
-        }
-
-        bytes[^2] &= 0x7F;
-        bytes[^1] = (byte)(exponent + 128);
+        if (before <= 0) { return $".{new string('0', -before)}{significant}"; }
+        return significant.Length <= before ? all[..before] : $"{significant[..before]}.{significant[before..]}";
     }
-
-    // Rounds numerator / denominator to a mantissa of the given bits, half up, returning it as a fraction and its
-    // binary exponent e, with 2^(e-1) <= value < 2^e.
-    private static (BigInteger Numerator, BigInteger Denominator, int Exponent) Round(
-        BigInteger numerator,
-        BigInteger denominator,
-        int bits)
-    {
-        int exponent = (int)(numerator.GetBitLength() - denominator.GetBitLength());
-        while (Compare(numerator, denominator, exponent) >= 0) { exponent++; }
-        while (Compare(numerator, denominator, exponent - 1) < 0) { exponent--; }
-        BigInteger mantissa = Mantissa(numerator, denominator, exponent, bits, out bool half);
-        if (half) { mantissa++; }
-        if (mantissa.GetBitLength() > bits)
-        {
-            mantissa >>= 1;
-            exponent++;
-        }
-
-        int shift = exponent - bits;
-        return shift >= 0
-            ? (mantissa << shift, BigInteger.One, exponent)
-            : (mantissa, BigInteger.One << -shift, exponent);
-    }
-
-    // The value's top bits as a whole number, truncated.
-    private static BigInteger Mantissa(BigInteger numerator, BigInteger denominator, int exponent, int bits) =>
-        Mantissa(numerator, denominator, exponent, bits, out _);
-
-    private static BigInteger Mantissa(BigInteger numerator, BigInteger denominator, int exponent, int bits, out bool half)
-    {
-        int shift = bits - exponent;
-        if (shift >= 0) { numerator <<= shift; } else { denominator <<= -shift; }
-        BigInteger mantissa = BigInteger.DivRem(numerator, denominator, out BigInteger remainder);
-        half = remainder * 2 >= denominator;
-        return mantissa;
-    }
-
-    // Compares numerator / denominator with 2^power.
-    private static int Compare(BigInteger numerator, BigInteger denominator, int power) => power >= 0
-        ? numerator.CompareTo(denominator << power)
-        : (numerator << -power).CompareTo(denominator);
 
     private static int At(int[] line, int index) => index < line.Length ? line[index] : 0;
 }

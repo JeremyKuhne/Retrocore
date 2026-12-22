@@ -60,8 +60,10 @@ C3:
 CFERR:
     .if VERSION >= 130
     .res 1, $C6
-    .else
+    .elseif VERSION >= 110
     .res 1, $80
+    .else
+    .res 1, $A0
     .endif
 CLOSE1:
     jsr FLUSH1
@@ -480,8 +482,10 @@ PURLRTS:
 PURUSE:
     .if VERSION >= 130
     .res 1, $90
-    .else
+    .elseif VERSION >= 110
     .res 1, $AA
+    .else
+    .res 1, $A0
     .endif
 
 ;; The entry <PURLBLKS> is at while <DEALLOC> runs.
@@ -490,8 +494,10 @@ PURUSE:
 PURPLACE:
     .if VERSION >= 130
     .res 1, $C3
-    .else
+    .elseif VERSION >= 110
     .res 1, $AD
+    .else
+    .res 1, $A0
     .endif
 
 ;; Where SET_EOF would free a tree file's blocks; it frees none.

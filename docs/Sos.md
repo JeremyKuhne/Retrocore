@@ -7,7 +7,7 @@ shows SOS's source wherever SOS runs. They live in the Apple III's SDK sources u
 
 | Path | What it builds |
 | --- | --- |
-| `Sos/SosKernel.asm` | SOS 1.3's `SOS.KERNEL`, 22,016 bytes. `VERSION = 110` builds SOS 1.1's of 1 February 1982, the same size. |
+| `Sos/SosKernel.asm` | SOS 1.3's `SOS.KERNEL`, 22,016 bytes. `VERSION = 110` builds SOS 1.1's of 1 February 1982, and `VERSION = 109` SOS 1.1's of 4 September 1981, both the same size. |
 | `Sos/SosBoot.asm` | Block 0 of a SOS disk: Apple's bootstrap loader 1.1, which the boot ROM reads to `$A000`. `SYSTEM_DEMO = 1` builds the System Demo disk's copy, and `ON_THREE = 1` On Three's revision. |
 | `Sos/Drivers/<Name>/<Name>.asm` | One driver, as `SOS.DRIVER` holds it. |
 | `Sos/SosEntries.asm` | Nothing: it names SOS's entry points for drivers, such as `ALLOCSIR` and `SYSERR`, as the SOS Device Driver Writer's Guide documents them. The drivers include it, and a driver of your own can. |
@@ -60,6 +60,31 @@ code is 1.3's, at the same addresses. The differences:
   its end is up to 9 bytes away from 1.3's.
 
 The kernel of 31 January 1982, on Washington Apple Pi's sys-03b disk, differs from it only in its date.
+
+The kernel of 4 September 1981, on the Business BASIC 1.1 disk, calls itself SOS 1.1 too. `VERSION = 109` builds it: a
+number of our own, one below the other's. Beyond what sets 1.1 of 1982 apart from 1.3, it differs from that one mainly
+in these:
+
+- `CREATE` can't extend a full subdirectory. It takes a nonzero `D_ENTNUM` for a sign that `LOOKFILE` found a free
+  entry, but that can be one passed in a directory above. The new file's entry then goes into that directory, while
+  the full one's file count goes up.
+- Changing a directory entry also dates the entries of the directories above it, up to the volume directory.
+- A new subdirectory gets a password: seven bytes of page 2. Its password-enable byte comes from a table of eight,
+  though always the first, `$76`. A subdirectory whose byte doesn't have five bits set gives `CPTERR`.
+- When a volume isn't logged in and every volume control block is taken, a search by device name gives `VNFERR`, and one
+  by volume name stops with no error code. Later kernels take over a block whose volume has no open files, as `VOLUME`
+  always did. A disk that isn't a SOS volume usually ends a search by volume name with `NOTSOS`, so the devices after it
+  aren't tried.
+- `SET_FILE_INFO` always sets the backup bit when its list has five bytes or more: its copy loop goes back too far. It
+  refuses attribute bit 4, as 1.3 does.
+- The event queue has 24 entries instead of 7.
+- `SYSERR` keeps its return address in zero page `$07` and `$08`, over whatever is there, instead of in `SDEATH_REGS`.
+- The newline mode's bit in a file control block is `$20` instead of `$10`.
+- On a volume of 4,096 blocks or a multiple, the bitmap block remembered as the first with free blocks is one too high.
+- INIT doesn't turn off the clock chip's interrupts, and takes the clock's interrupt on its falling edge instead of the
+  rising one, and the disk driver doesn't tell the mouse driver when it is busy.
+- OPRMSG runs at `$DDFC`, IPL at `$DF56`, UMGR at `$E482`, DISK3 at `$E890`, SYSERR at `$EDF0` and DEVMGR at `$EEC4`. The
+  modules after them are where they are in 1.3.
 
 ## Drivers
 
@@ -139,7 +164,7 @@ go on with the builder's `Add`. `SosBootDisk.Create` does the same from the four
 
 - **The kernel** maps wherever memory holds its bytes: the loader and INIT while they run, and the rest in the
   system bank once the loader has moved it. A breakpoint in `ScMgr.asm` stops at every SOS call. Names and positions are
-  1.1's while SOS 1.1 of early 1982 is in memory, and 1.3's otherwise.
+  those of the kernel in memory, and 1.3's when it is none of the three.
 - **The bootstrap loader** maps at `$A000` while it runs.
 - **Drivers** map as SOS loads them. The debugger reads the device manager's table, assembles each driver's source
   for the address and bank SOS put it in, and maps it there. A breakpoint set in a driver's source before SOS boots

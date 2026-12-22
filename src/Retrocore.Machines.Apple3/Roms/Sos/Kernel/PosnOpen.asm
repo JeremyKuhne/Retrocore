@@ -575,8 +575,10 @@ GETPRMS:
 TRASH:
     .if VERSION >= 130
     .byte $D4, $D1
-    .else
+    .elseif VERSION >= 110
     .byte $90, $AD
+    .else
+    .byte $85, $B0
     .endif
 
 ;; A copy of the ten device-call parameters at DEVICE ($C0-$C9), to repeat a request after a disk switch.
@@ -586,8 +588,10 @@ TRASH:
 RPTBLOK:
     .if VERSION >= 130
     .byte $A0, $85, $A0, $A0, $8D, $A0, $80, $A0, $A0, $84
-    .else
+    .elseif VERSION >= 110
     .byte $B7, $A0, $F9, $A0, $A0, $A5, $B2, $9E, $98, $A0
+    .else
+    .byte $A5, $C6, $9F, $A5, $C8, $C8, $C4, $D2, $85, $A0
     .endif
 
 ;; Writes the index buffer to the open file's first block, after making sure the device's bitmap is on the disk.

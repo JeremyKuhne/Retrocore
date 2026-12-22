@@ -111,5 +111,9 @@ from RAM even while the BIOS has the ROM banked in.
 apart from names, numbers are stored in binary (line numbers, integers, singles and doubles in Microsoft's format,
 `&H` and `&O` constants), `ELSE` is stored as `:ELSE`, an apostrophe as `:REM'`, and `WHILE` with a plus after it.
 `MbasicOracleTests` check them against MBASIC itself on the emulated Kaypro, for lines typed at it and for the
-programs on its disk. A double-precision constant that needs scaling by powers of ten can differ from MBASIC's in its
-last bits, as BASIC-80's double-precision division rounds in its own way.
+programs on its disk.
+
+A double-precision constant has MBASIC's bits, its rounding included: `8.7388#` is stored a little high, so MBASIC lists
+it as `8.738800000000001#`, which is another number when it is typed again. The editor lists a number as MBASIC does when
+that reads back the same, and otherwise in others that do, here `8.7388#`.
+For a few numbers of over 20 digits it finds none, and lists the line's bytes.

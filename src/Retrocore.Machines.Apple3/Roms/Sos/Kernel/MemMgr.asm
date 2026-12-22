@@ -25,7 +25,11 @@ ZZORG:                                  ;; the module's first address, for the l
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; MMGR_INIT sets it.
 ;; See: <ST_FLINK>, <GET_FREE>
 ST_FREE:
+    .if VERSION >= 110
     .res 1, $A0
+    .else
+    .res 1, $C3
+    .endif
 ;; The first allocated segment, the one at the highest address, or 0 when there are none.
 ;;
 ;; Its initial contents are whatever was in memory when Apple built SOS.KERNEL; MMGR_INIT sets it.
@@ -33,8 +37,10 @@ ST_FREE:
 ST_ENTRY:
     .if VERSION >= 130
     .res 1, $A0
-    .else
+    .elseif VERSION >= 110
     .res 1, $81
+    .else
+    .res 1, $80
     .endif
 ST_SIZ = 7                              ;; bytes per segment table entry
 ST_CNT = 32                             ;; segment table entries; entry 0 is not a segment
@@ -65,7 +71,7 @@ ST_TBL:
     .byte $C6, $A0, $85, $A0, $A0, $8A, $A0, $A0, $A0, $A0, $A0, $85, $A0, $A0, $82, $A0
     .byte $A6, $A0, $A0, $81, $A0, $C5, $9A, $A0, $A0, $CC, $AE, $C3, $8E, $AE, $D3, $C8
     .byte $A0, $A2, $A0, $A0, $C2, $A0, $A0, $D3, $A0, $A0, $90, $A0, $A0, $CC, $A0, $D3
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $AA, $AE, $80, $D2, $D6, $80, $A0, $BA, $D5, $80, $CD, $A5, $A0, $BA, $F9
     .byte $A0, $A0, $82, $A0, $A0, $A0, $A0, $A0, $8D, $A0, $95, $A0, $A0, $9C, $A0, $A0
     .byte $A8, $A0, $A0, $E0, $A0, $A0, $A5, $A0, $A0, $81, $A0, $A0, $A0, $C4, $CE, $A0
@@ -80,6 +86,21 @@ ST_TBL:
     .byte $87, $A0, $A0, $F5, $A0, $A0, $A1, $A0, $A0, $A2, $A0, $9D, $B1, $A0, $85, $A0
     .byte $A0, $F0, $A0, $A0, $A3, $A0, $A0, $C5, $A0, $A0, $AA, $A0, $A0, $D4, $D6, $C5
     .byte $A0, $A0, $8A, $A0, $A0, $A0, $A0, $A0, $86, $A0, $A0, $82, $A0, $9D, $A0, $A0
+    .else
+    .byte $C5, $95, $A0, $EE, $B1, $A0, $AA, $D2, $B0, $C6, $A0, $A0, $85, $A0, $A0, $A0
+    .byte $A0, $B6, $C5, $A0, $C3, $C1, $A0, $81, $A0, $A0, $C9, $A0, $AE, $D0, $CF, $CD
+    .byte $A0, $A0, $A0, $AF, $A0, $81, $AA, $A0, $82, $AA, $A0, $A1, $A0, $A0, $E6, $A0
+    .byte $BA, $B8, $AA, $C6, $D8, $A0, $85, $A0, $A0, $A0, $D4, $A0, $D2, $BA, $A0, $D0
+    .byte $A0, $C5, $C5, $A0, $A0, $D3, $A0, $C1, $A0, $A0, $C1, $A0, $A0, $9F, $A0, $A0
+    .byte $9E, $AE, $B6, $80, $B6, $B1, $83, $A0, $A9, $A0, $A0, $A0, $A0, $A0, $A0, $D4
+    .byte $C1, $CC, $A0, $C5, $C4, $B4, $CC, $A0, $B7, $C4, $D1, $A0, $CC, $A0, $A0, $CC
+    .byte $A0, $A0, $CF, $B0, $9A, $99, $A0, $A5, $A0, $A0, $D1, $A0, $C5, $85, $A0, $80
+    .byte $E2, $A0, $80, $95, $B0, $95, $C9, $A0, $A0, $A0, $A0, $D4, $A0, $A0, $D5, $A0
+    .byte $80, $D6, $CF, $80, $CC, $A0, $C3, $C5, $A0, $D4, $A0, $A0, $A0, $A0, $A0, $85
+    .byte $A0, $A0, $B1, $A0, $B8, $85, $B3, $84, $A0, $B0, $AA, $D8, $A0, $CC, $A0, $A0
+    .byte $D2, $A0, $A0, $C2, $A0, $A0, $C5, $A0, $D3, $A0, $A0, $D2, $CE, $AE, $D2, $D9
+    .byte $A0, $C5, $A0, $A0, $86, $A0, $E5, $85, $A0, $8D, $A0, $A0, $CA, $A0, $A0, $94
+    .byte $A0, $A0, $94, $D3, $B6, $87, $B1, $C8, $80, $A0, $CE, $D9, $A0, $CF, $A0, $A0
     .endif
     .assert * - ST_TBL == ST_SIZ*ST_CNT
 ST_BLINK = ST_TBL                       ;; each segment's link to the next one up in memory
@@ -153,8 +174,10 @@ RLS_NUM = M_TPARMX+1                    ;; RELEASE_SEG: the segment number, 0 fo
 RGN_BKPG:
     .if VERSION >= 130
     .byte $A0, $91
-    .else
+    .elseif VERSION >= 110
     .byte $A0, $A0
+    .else
+    .byte $95, $A0
     .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------

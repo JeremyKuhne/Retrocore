@@ -56,7 +56,11 @@ VLOGGED:
     bcc VFOUND
     jsr VNXTVCB
     bcc VLOGGED
+    .if VERSION >= 110
     bcs VNEW
+    .else
+    jmp VNEW
+    .endif
 VFOUND:
     ldy #VCBSWAP
     lda (VCBPTR),y
@@ -170,7 +174,11 @@ VNS2:
     jsr VNXTVCB
     bcc VNOTSOS
     lda #NOTSOS
+    .if VERSION >= 110
     bne VOLERR
+    .else
+    jmp VOLERR
+    .endif
 
 ;; Steps VCBPTR to the next VCB entry.
 ;; In:    VCBPTR = a VCB entry

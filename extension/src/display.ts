@@ -40,8 +40,8 @@ export function panelMatrixKey(input: unknown): PanelMatrixKey | undefined {
 export interface PanelJoystick { port: 1 | 2; up: boolean; down: boolean; left: boolean; right: boolean; fire: boolean; fire2?: true }
 
 /**
- * The 64's or the Atari's joystick in a message from the display panel, as the numeric keypad holds it while the Joystick button
- * names a port, or undefined for another message: a port, 1 or 2, and each switch, held when true.
+ * The 64's, the Atari's or the TI-99/4A's joystick in a message from the display panel, as the numeric keypad holds it
+ * while the Joystick button names a port, or undefined for another message: a port, 1 or 2, and each switch, held when true.
  */
 export function panelJoystick(input: unknown): PanelJoystick | undefined {
     if (typeof input !== "object" || input === null || !("joystick" in input)) return undefined;
@@ -177,6 +177,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="142" title="BEGIN, FCTN 5 (Home)">Begin</button>
 <button data-code="140" title="PROC'D, FCTN 6">Proc'd</button>
 <button data-code="143" title="BACK, FCTN 9">Back</button>
+<button id="ti99-joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 1, Port 2. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
 <button id="ti99-reset" title="Power cycle (Ctrl+F12 or Ctrl+Break)">Power Cycle</button>
 </span>
 <span class="keys" data-machine="adam">
@@ -644,8 +645,8 @@ overlay.addEventListener('change',()=>{
 });
 // The 64's frame's lines, as a frame gives them: 235, the 6567R8's, for a frame that gives none.
 const c64Lines=frame=>Number.isInteger(frame?.video?.height)&&frame.video.height>0?frame.video.height:235;
-// The 64's or the Atari's joystick on the numeric keypad, by key code, while the Joystick button names a port: the keys
-// held now, sent whole to retro/joystick at each change.
+// The 64's, the Atari's or the TI's joystick on the numeric keypad, by key code, while the Joystick button names a port:
+// the keys held now, sent whole to retro/joystick at each change.
 let joystickPort=0;
 const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['right'],Numpad7:['up','left'],Numpad9:['up','right'],
     Numpad1:['down','left'],Numpad3:['down','right'],Numpad0:['fire'],Numpad5:['fire'],NumpadEnter:['fire']};
@@ -654,7 +655,7 @@ const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['righ
 const colecoKeys={ArrowUp:['up'],ArrowDown:['down'],ArrowLeft:['left'],ArrowRight:['right'],Space:['fire'],KeyZ:['fire'],
     KeyX:['fire2']};
 const stickHeld=new Set();
-const stickKey=event=>machine()==='c64'||machine()==='atari800'?joystickPort!==0&&event.code in stickKeys
+const stickKey=event=>machine()==='c64'||machine()==='atari800'||machine()==='ti99-4a'?joystickPort!==0&&event.code in stickKeys
     :machine()==='colecovision'&&event.code in colecoKeys;
 function sendStick(){
     const coleco=machine()==='colecovision';
@@ -764,7 +765,7 @@ const hints={
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Numpad: joystick · Ctrl+F12: Power cycle',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
-    'ti99-4a':'Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Ctrl+F12: Power cycle',
+    'ti99-4a':'Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard
@@ -954,9 +955,9 @@ model2RepeatButton.addEventListener('click',()=>{
     if(![...model2Held].some(held=>model2Keys[held]==='REPEAT'))holdModel2('REPEAT',model2Repeat);
     screen.focus();
 });
-// The 64's and the Atari's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the Atari, then the
-// other. Changing port lets go of the old one's switches.
-const joystickButtons=[['joystick',2],['atari-joystick',1]].map(([id,first])=>({button:document.getElementById(id),first}));
+// The 64's, the Atari's and the TI's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the Atari
+// and the TI, then the other. Changing port lets go of the old one's switches.
+const joystickButtons=[['joystick',2],['atari-joystick',1],['ti99-joystick',1]].map(([id,first])=>({button:document.getElementById(id),first}));
 for(const {button,first} of joystickButtons)button.addEventListener('click',()=>{
     const old=joystickPort;
     stickHeld.clear();

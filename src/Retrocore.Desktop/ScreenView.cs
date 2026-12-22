@@ -579,8 +579,8 @@ internal sealed class ScreenView : Control
     }
 
     /// <summary>
-    ///  Gets or sets the 64's or the Atari's port the numeric keypad drives as a joystick, 1 or 2, or 0 for none.
-    ///  Changing it lets go of the old port's switches.
+    ///  Gets or sets the 64's, the Atari's or the TI's port the numeric keypad drives as a joystick, 1 or 2, or 0 for
+    ///  none. Changing it lets go of the old port's switches.
     /// </summary>
     internal int JoystickPort
     {

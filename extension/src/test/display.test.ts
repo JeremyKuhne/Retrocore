@@ -99,7 +99,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "ti99-joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -1242,6 +1242,21 @@ test("the TI-99/4A types its characters and FCTN keys, and its key bar has the r
     assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code),
         [13, 97, 65, 130, 131, 132, 129, 136, 136, 137, 138, 139, 142]);
     assert.match((byId.get("hint") as Element).textContent, /Esc: CLEAR/);
+
+    // The Joystick button makes the numeric keypad joystick 1, then 2, then types with it again.
+    const joystick = byId.get("ti99-joystick") as Element;
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 1");
+    screen.dispatch("keydown", { key: "9", code: "Numpad9" });
+    joystick.dispatch("click");
+    assert.equal(joystick.textContent, "Joystick: port 2");
+    screen.dispatch("keydown", { key: "0", code: "Numpad0" });
+    joystick.dispatch("click");
+    screen.dispatch("keydown", { key: "9", code: "Numpad9" });
+    assert.deepEqual(posted.splice(0), [
+        { joystick: { port: 1, up: true, right: true } }, { joystick: { port: 1 } },
+        { joystick: { port: 2, fire: true } }, { joystick: { port: 2 } }, { code: 57 }
+    ]);
     byId.get("ti99-reset")?.dispatch("click", { shiftKey: false });
     assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
 });

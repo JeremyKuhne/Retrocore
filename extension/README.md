@@ -146,7 +146,10 @@ recordings on CS1 and CS2, which wait with PLAY up until the console first reads
 running, then play while the motors run; Retro Devices inserts, records, saves and ejects their tapes. Typed characters
 press its keys, and Ctrl with a letter its CTRL, but for Ctrl+M, which is ENTER. The arrow keys, Delete, Insert, Esc
 (CLEAR, which stops a TI BASIC program), Tab (AID) and Home (BEGIN) are its FCTN keys, and the panel has buttons for
-ERASE, REDO, PROC'D and BACK too. QUIT, which resets the console, has none. Its call stack follows `BL` to the `B` that
+ERASE, REDO, PROC'D and BACK too. QUIT, which resets the console, has none. The panel's **Joystick** button makes the
+numeric keypad joystick 1, then joystick 2, then off: 8, 2, 4 and 6 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the
+keypad's Enter fire. The first game controller is joystick 1 too and a second joystick 2, unless `controllers` is
+false: the left stick or d-pad, with A, B, X or Y to fire. Its call stack follows `BL` to the `B` that
 returns from it (such as `B *R11`), and `BLWP`, `XOP`, interrupts and LOAD to the `RTWP` that returns from them.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each

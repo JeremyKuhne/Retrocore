@@ -71,7 +71,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
                 return new JsonObject { ["mode"] = SoundMode };
-            }
+            },
+            ["retro/joystick"] = Joystick
         };
     }
 
@@ -472,7 +473,13 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "The Speech Synthesizer on the console's I/O port, from the launch's speech option, with MAME's "
                 + "ti99_speech speech ROMs in romDirectory or its ti99_speech or ti99_4a folder: a TMS 5220 and two "
                 + "TMS 6100s, with the expansion box, if any, behind it.",
-            [])
+            []),
+        new(
+            "joysticks",
+            "Joysticks",
+            JoysticksText(),
+            "The first game controller is joystick 1 and the second joystick 2, unless the launch's controllers "
+                + "option is false. The display's keys can move them too.")
     ];
 
     // The RS232 row: none without the card, else its serial ports by name.

@@ -752,7 +752,7 @@ internal sealed class MainWindow : Window
     // The display a machine with more than one shows, as the 128's monitor switch picks it.
     private static string ShownLabel(MachineHost host) => $"Display: {host.Displays[host.ShownDisplay]}";
 
-    // The 64's and the Atari's Joystick button's label: the port the numeric keypad drives, or off.
+    // The Joystick button's label: the port the numeric keypad drives, or off.
     private string JoystickLabel() => _screen.JoystickPort == 0 ? "Joystick: off" : $"Joystick: port {_screen.JoystickPort}";
 
     // The machine's own keys, as the display panel's key bar has them for each machine.
@@ -769,7 +769,7 @@ internal sealed class MainWindow : Window
             ? "Clear screen"
             : "Clear screen (^Z)", host.ClearScreen));
 
-        // The 64's and the Atari's keypad joystick: off, the port most games read, then the other.
+        // The 64's, the Atari's and the TI's keypad joystick: off, the port most games read, then the other.
         void Joystick(int first)
         {
             TextBlock joystick = new() { Text = JoystickLabel() };
@@ -854,6 +854,7 @@ internal sealed class MainWindow : Window
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "ti99-4a":
+                Joystick(first: 1);
                 Reset("Power Cycle", "Power cycle (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "alto":
@@ -953,7 +954,7 @@ internal sealed class MainWindow : Window
                 "lisa" => "Ctrl+F12: Reset",
                 "alto" => "Mouse: left/middle/right = red/yellow/blue · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
                 "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
-                "ti99-4a" => "F1–F9: FCTN 1–9 · Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Ctrl+F12: Power cycle",
+                "ti99-4a" => "F1–F9: FCTN 1–9 · Esc: CLEAR · Delete: DEL · Insert: INS · Tab: AID · Home: BEGIN · Ctrl+Letter: CTRL · Numpad: joystick · Ctrl+F12: Power cycle",
                 "colecovision" => "Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset",
                 "trs80-model100" => "F1–F8: function keys · Pause: Pause · Grph/Code/Num latch for next key · Ctrl+F12: Reset",
                 "apple3" => "Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset",

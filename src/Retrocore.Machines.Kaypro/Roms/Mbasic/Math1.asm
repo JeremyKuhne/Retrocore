@@ -48,7 +48,7 @@
 ;; Errors: ?OV ERROR for a seed outside -32768 to 32767; Control-C at the prompt stops the program
 ST_RANDOMIZE:
     JP Z,INPRG                      ; no argument: ask for one
-    CALL FRMEVL
+    CALL EvaluateExpression
     PUSH HL
     CALL FN_CINT
     JP STRNDS
@@ -905,7 +905,7 @@ FN_ABS:
 ;;
 ;; Errors: ?TM ERROR for a string
 VNEG:
-    CALL GETYPR
+    CALL TestValueType
     JP M,INEG                       ; an integer
     JP Z,TMERR
 
@@ -943,7 +943,7 @@ CONIA:
 ;; Errors: ?TM ERROR for a string
 ;; Keeps: BC, DE
 VSIGN:
-    CALL GETYPR
+    CALL TestValueType
     JP Z,TMERR                      ; a string has no sign
     JP P,SIGN                       ; single and double precision alike
     LD HL,[FACLO]
@@ -1122,7 +1122,7 @@ VMOVMF:
 VMVVFM:
     PUSH DE                         ; the copy runs when this returns
     LD DE,FACLO                     ; FACLO, below double precision
-    CALL GETYPR
+    CALL TestValueType
     RET C
     LD DE,DFACLO                    ; DFACLO, for double precision
     RET
@@ -1236,7 +1236,7 @@ DCOMP1:
 ;;
 ;; XDCOMP with the answer turned round, as Level II's DCOMP is.
 ;;
-;; Out:   A = 1, 0 or $FF (-1) as the accumulator is larger, equal or smaller, with the flags to match
+;; Out:   A = 1, 0 or $FF (-1) as the accumulator is smaller, equal or larger, with the flags to match
 DCOMP:
     CALL XDCOMP
     JP NZ,FCOMPS
@@ -1250,7 +1250,7 @@ DCOMP:
 ;; Out:   HL = the integer, FACLO = the integer, VALTYP = 2
 ;; Errors: ?TM ERROR for a string, ?OV ERROR outside -32768 to 32767
 FN_CINT:
-    CALL GETYPR
+    CALL TestValueType
     LD HL,[FACLO]                   ; the integer, if it is one
     RET M                           ; an integer already
     JP Z,TMERR                      ; a string
@@ -1337,7 +1337,7 @@ CONIS2:
 ;;
 ;; Errors: ?TM ERROR for a string
 FN_CSNG:
-    CALL GETYPR
+    CALL TestValueType
     RET PO                          ; single precision already
     JP M,CONSI                      ; an integer
     JP Z,TMERR                      ; a string
@@ -1371,7 +1371,7 @@ CONSIH:
 ;;
 ;; Errors: ?TM ERROR for a string
 FN_CDBL:
-    CALL GETYPR
+    CALL TestValueType
     RET NC                          ; double precision already
     JP Z,TMERR                      ; a string
     CALL M,CONSI                    ; an integer: to single precision first
@@ -1399,7 +1399,7 @@ VALSNG:
 ;; Errors: ?TM ERROR if it is a number
 ;; Keeps: BC, DE, HL
 CHKSTR:
-    CALL GETYPR
+    CALL TestValueType
     RET Z
     JP TMERR
 

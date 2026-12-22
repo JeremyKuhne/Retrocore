@@ -376,7 +376,7 @@ Run these by script after every change, rather than by eye:
   `BasicOldNamesFromTheListingResolve` in [C64RomSourceTests](../tests/Retrocore.Tests/C64RomSourceTests.cs), per
   build).
 - **Old names left behind**: code in a converted file uses the current names (`ConvertedSourcesUseCurrentNames`, for
-  the Apple II's sources and Business BASIC), and nothing else still uses an old one: other sources, `Software/`, C#, docs and the
+  the Apple II's sources, Business BASIC and MBASIC), and nothing else still uses an old one: other sources, `Software/`, C#, docs and the
   rename table.
 
 ## For agents

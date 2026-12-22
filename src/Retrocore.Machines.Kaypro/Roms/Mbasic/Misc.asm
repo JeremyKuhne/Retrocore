@@ -332,7 +332,7 @@ ST_CONT:
 ;; Runs NULL: sets the number of nulls printed after each new line.
 ;; In:    HL = the text after NULL
 ST_NULL:
-    CALL GETBYT                     ; A = the count
+    CALL EvaluateByte               ; A = the count
     RET NZ                          ; it must end the statement
     INC A                           ; CRDO expects at least 1
     LD [NULCNT],A
@@ -362,14 +362,14 @@ ST_SWAP:
     CALL VMOVE                      ; SWPTMP = the first value
     LD HL,[ARYTAB]                  ; to notice the variables moving
     EX [SP],HL
-    CALL GETYPR
+    CALL TestValueType
     PUSH AF                         ; the first value's type
     CALL SYNCHR
     .byte ','
     CALL PTRGET                     ; DE = the second variable's value
     POP AF
     LD B,A
-    CALL GETYPR                     ; the second value's type
+    CALL TestValueType              ; the second value's type
     CP B
     JP NZ,TMERR
     EX [SP],HL                      ; HL = the old ARYTAB, keep the text pointer

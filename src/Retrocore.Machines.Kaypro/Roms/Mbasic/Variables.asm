@@ -6,10 +6,10 @@
 ;; - PTRGET reads a name of up to 40 characters: the first in C, the second in B, any others in NAMBUF with
 ;;   their count in NAMCNT, each with bit 7 set. The type comes from a %, $, ! or # after it, or from
 ;;   DEFTBL for its first letter. ST_DIM enters it with DIMFLG set, so that each array is created.
-;; - A simple variable is searched for by LOPFND: first in a user function's parameters (PARM1), then from
-;;   VARTAB to ARYTAB. Each entry is the type (2, 3, 4 or 8, the value's size), the first and second characters,
-;;   the count of the others and the others, then the value. A missing variable is made by SMKVAR, except for
-;;   VARPTR (through PTRGTN), which gets DE = 0, and an expression (RETVAR), which reads zero or "".
+;; - A simple variable is searched for by LOPFND: first in a user function's parameters (PARM1), then from VARTAB to
+;;   ARYTAB. Each entry is the type (2, 3, 4 or 8, the value's size), the first and second characters, the count of
+;;   the others and the others, then the value. A missing variable is made by SMKVAR, except for VARPTR (through
+;;   PTRGTN), which gets DE = 0, and an expression (<LoadVariable::AfterSearch>), which reads zero or "".
 ;; - ISARY evaluates an array's subscripts onto the stack, and LOPFDA searches ARYTAB to STREND. An array's
 ;;   entry has the same name bytes, then its size, the number of dimensions, each dimension's size, then the
 ;;   elements. NOTFDD makes a missing array, with 11 elements a dimension (10 in OPTION BASE 1) unless DIM gave
@@ -228,8 +228,8 @@ VARNOT:
 
 ;; Makes a new simple variable at the end of the variable table, moving the arrays up, and zeroes it.
 ;;
-;; Called from PTRGTN, it returns DE = 0 instead (VARNOT); from RETVAR in the expression evaluator, it gives
-;; zero, or an empty string, without making the variable (FINZER).
+;; Called from PTRGTN, it returns DE = 0 instead (VARNOT); from <LoadVariable::AfterSearch> in the expression
+;; evaluator, it gives zero, or an empty string, without making the variable (FINZER).
 ;; In:    DE = the table's end, the stack = the text, then the return address
 ;; Out:   DE = the value's address, HL = the text
 ;; Errors: OM error
@@ -240,7 +240,7 @@ SMKVAR:
     LD DE,PTRGTR                    ; from PTRGTN?
     CALL DCOMPR
     JP Z,VARNOT
-    LD DE,RETVAR                    ; from the expression evaluator?
+    LD DE,LoadVariable::AfterSearch ; from the expression evaluator?
     CALL DCOMPR
     POP DE
     JP Z,FINZER
@@ -312,7 +312,7 @@ LENMAT:
     RET
 
 ;; Reads a missing variable as zero, or as an empty string, and returns past the expression evaluator's
-;; RETVAR without making the variable.
+;; <LoadVariable::AfterSearch> without making the variable.
 ;; In:    A = 0, the stack = the text
 ;; Out:   FAC = zero, FACLO = zero or an empty string's descriptor, HL = the text
 FINZER:
@@ -320,7 +320,7 @@ FINZER:
     LD H,A
     LD L,A
     LD [FACLO],HL
-    CALL GETYPR                     ; a string?
+    CALL TestValueType              ; a string?
     JP NZ,POPHR2
     LD HL,REDDY-1                   ; a zero byte (the end of " in "), an empty string
     LD [FACLO],HL

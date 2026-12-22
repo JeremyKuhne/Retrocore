@@ -331,7 +331,7 @@ internal sealed partial class Apple2gsDebugTarget
                 "sound",
                 "Sound",
                 SoundMode == "off" ? "off" : "speaker",
-                "The launch's sound option: the speaker and the Ensoniq 5503."),
+                "The launch's sound option: the speaker and the Ensoniq 5503, with any Mockingboard."),
             new(
                 "disk",
                 "Disk port",

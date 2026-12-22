@@ -20,12 +20,14 @@ public sealed class Apple2gsCardTests
     private const string Added = "addCard";
     private const string Removed = "removeCard";
 
+    private static readonly string[] s_actions = ["addDiskII", "addMockingboard", "addProFile"];
+
     // The offset of slot 0's setting in the battery RAM.
     private const int SlotSettings = 0x20;
 
     /// <summary>
-    ///  Each slot takes a card, whose drives take disks, and gives it back, but for slot 7's block controller, which is
-    ///  the launch's; the battery RAM's settings follow.
+    ///  Cards go in and come out, but for slot 7's block controller, which is the launch's; their drives take disks, and
+    ///  the battery RAM's settings follow.
     /// </summary>
     [TestMethod]
     public void CardsGoInAndOut() => WithSettings(args =>
@@ -71,6 +73,63 @@ public sealed class Apple2gsCardTests
         IReadOnlyList<string> Actions(int slot) => Row(slot).Actions ?? [];
         IEnumerable<string?> Cards() => (target.Cards() ?? []).Select(card => card.Value?.GetValue<string>());
         byte Setting(int slot) => target.Machine.Bus.MegaII.Vgc.RealTimeClock.Ram[SlotSettings + slot];
+    });
+
+    /// <summary>
+    ///  Every slot takes each card, and coming out leaves it its standard setting: slot 7 a card's, the others built in.
+    /// </summary>
+    [TestMethod]
+    public void EverySlotTakesEachCard() => WithSettings(args =>
+    {
+        using Apple2gsDebugTarget target = Apple2gsDebugTarget.Launch(args);
+        for (int slot = 1; slot <= 7; slot++)
+        {
+            foreach (string action in s_actions)
+            {
+                target.HardwareAction($"slot{slot}", action, []);
+                Setting(slot).Should().Be(1);
+                target.HardwareAction($"slot{slot}", Removed, []);
+                Setting(slot).Should().Be(slot == 7 ? (byte)1 : (byte)0);
+            }
+        }
+
+        byte Setting(int slot) => target.Machine.Bus.MegaII.Vgc.RealTimeClock.Ram[SlotSettings + slot];
+    });
+
+    /// <summary>
+    ///  A card that comes out while the machine is off gives its slot back in the battery RAM's file, and looking at
+    ///  the machine writes nothing.
+    /// </summary>
+    [TestMethod]
+    public void CardsComeOutWhileTheMachineIsOff() => WithSettings(args =>
+    {
+        string file = args["batteryRam"]?.GetValue<string>() ?? "";
+        args["machine"] = "apple2gs";
+        JsonObject saved = Change("addDiskII", state: null);
+        File.ReadAllBytes(file)[SlotSettings + 5].Should().Be(1);
+        DateTime written = File.GetLastWriteTimeUtc(file);
+        OffMachine.Describe(new JsonObject
+        {
+            ["configuration"] = args.DeepClone(),
+            ["machineState"] = saved.DeepClone()
+        });
+
+        File.GetLastWriteTimeUtc(file).Should().Be(written);
+        Change(Removed, saved);
+        File.ReadAllBytes(file)[SlotSettings + 5].Should().Be(0);
+
+        JsonObject Change(string action, JsonObject? state)
+        {
+            JsonObject request = new()
+            {
+                ["configuration"] = args.DeepClone(),
+                ["machineState"] = state?.DeepClone(),
+                ["request"] = "hardware",
+                ["arguments"] = new JsonObject { ["id"] = "slot5", ["action"] = action }
+            };
+
+            return OffMachine.Change(request)["configuration"]?.DeepClone().AsObject() ?? [];
+        }
     });
 
     /// <summary>
@@ -127,7 +186,7 @@ public sealed class Apple2gsCardTests
     });
 
     /// <summary>
-    ///  Apple's firmware finds a card at the machine's first start, whose settings another machine's start gave, and
+    ///  Apple's firmware gives a slot to its card at the machine's first start, with no settings kept from before, and
     ///  one added while it runs at the machine's next start.
     /// </summary>
     /// <param name="model">The ROM.</param>
@@ -154,6 +213,7 @@ public sealed class Apple2gsCardTests
         HasCard(6).Should().BeFalse();
 
         target.HardwareAction("slot6", "addDiskII", []);
+        target.Machine.Run(seconds: 1);
         HasCard(6).Should().BeFalse("the firmware reads the setting as the power comes on");
         JsonObject saved = target.Cards() ?? [];
 

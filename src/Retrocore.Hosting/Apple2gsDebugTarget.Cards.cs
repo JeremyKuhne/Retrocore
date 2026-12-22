@@ -27,8 +27,8 @@ internal sealed partial class Apple2gsDebugTarget
     // The firmware takes the settings from the battery RAM only as the power comes on [2 App. G]; a reset starts the
     // machine again with those it has.
     private const string SettingNote =
-        "The Control Panel's setting for the slot changes to Your Card with it, which the firmware reads as the power comes "
-            + "on: a card added while the machine runs waits until the machine is next started.";
+        "The slot changes to Your Card in the Control Panel's settings with it. The firmware reads them as the power comes "
+            + "on, so unless the slot was a card's already, it finds one added while the machine runs from the next start.";
 
     // The sectors a track has with each Disk II card's ROMs, by slot.
     private readonly Dictionary<int, int> _diskSectors = [];
@@ -195,6 +195,17 @@ internal sealed partial class Apple2gsDebugTarget
     {
         if (!Apple2gsBatteryRam.IsValid(BatteryRam) && card) { WriteStandardSettings(); }
         if (Apple2gsBatteryRam.IsValid(BatteryRam)) { Apple2gsBatteryRam.SetSlot(BatteryRam, slot, card); }
+    }
+
+    /// <summary>
+    ///  Writes the battery RAM to its file, when there is one, if a card that went in or came out has changed it: for a
+    ///  machine that is off, which nothing else saves.
+    /// </summary>
+    /// <exception cref="IOException">The file could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
+    internal void SaveSlotSettings()
+    {
+        if (_batteryRam is { } file && File.Exists(file.Path)) { file.Save(BatteryRam, onlyChanged: true); }
     }
 
     private void WriteStandardSettings()

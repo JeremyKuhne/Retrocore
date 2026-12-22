@@ -302,6 +302,19 @@ internal static class OffMachine
                     }
                 }
 
+                // A card that goes in or comes out changes its slot's setting, which the Apple IIgs's battery RAM keeps.
+                if (changed && target is Apple2gsDebugTarget iigs)
+                {
+                    try
+                    {
+                        iigs.SaveSlotSettings();
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        problems.Add($"The battery RAM file could not be written: {exception.Message}");
+                    }
+                }
+
                 ToTokens(body, answer, target.Devices.Installed);
                 body["problems"] = problems.ToJsonArray();
                 result = MediaActions.WithAnswer(body, answer);

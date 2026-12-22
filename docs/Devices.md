@@ -195,7 +195,7 @@ say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 an
 without the Retrocore Block Controller) or II and II Plus slot (those, 3, and an empty 0) or Apple IIgs slot (1 to 7, without the Retrocore Block Controller) or Apple III slot (1 to 4), `removeCard` on a Disk II card, the
 Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0. A
 ProFile card goes in any of them; the Apple III's slots also take the SoftCard ///, one at a time (`addSoftCard3`), and no
-other card yet, and the Apple IIgs's the Disk II, the Mockingboard, in any slot, and the ProFile card.
+other card yet, and the Apple IIgs's take the Disk II, the ProFile card and the Mockingboard, in any slot.
 
 ```json
 { "id": "slot5", "action": "addDiskII", "sectors": 16 }

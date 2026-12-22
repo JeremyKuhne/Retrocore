@@ -59,11 +59,11 @@ System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
 
 **Add Card** on an empty slot in the Retro Devices view, or in the desktop app's machine pane, puts in a 16- or 13-sector
 Disk II controller, a Mockingboard or a ProFile card, and **Remove Card** takes it out; the cards are kept with the saved
-machine. Each slot has a built-in device too, such as the mouse in slot 4 and the 3.5-inch drives in slot 5, and the
+machine. Each slot has built-in firmware too, such as the mouse's in slot 4 and the 3.5-inch drives' in slot 5, and the
 Control Panel's Slots setting chooses which of the two the firmware uses. A card that goes in sets its slot to Your Card,
 and one that comes out sets it back, but for slot 7, whose standard setting is Your Card. The firmware reads the settings
-only as the power comes on, so a card added while the machine runs waits until it is next started; Control-Open
-Apple-Reset is not enough. With `batteryRam`, the settings are kept in that file with the others, so a slot stays the
+only as the power comes on, so unless the slot was a card's already, it finds one added while the machine runs from the
+next start; Control-Open Apple-Reset is not enough. With `batteryRam`, the settings are kept in that file with the others, so a slot stays the
 card's in a later launch that has no card there, until the Control Panel changes it.
 
 ## The keyboard and mouse

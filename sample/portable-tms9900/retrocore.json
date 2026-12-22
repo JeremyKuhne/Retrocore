@@ -1,0 +1,13 @@
+// The SDK's portable macros on the TMS 9900: one program, which writes, reads a line and a key, and ends through
+// <rc.inc>, built for the TI-99/4A with the 32K memory expansion, which the macros need. `retrocore test` plays the
+// transcripts in tests/ on it, where it finds the console's ROMs, which the SDK can't build yet.
+{
+  "sdk": "1",
+  "name": "echo",
+  "cpu": "tms9900",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "targets": {
+    "ti99": { "machine": "ti99-4a", "environment": "bare", "options": { "memoryExpansion": true } }
+  }
+}

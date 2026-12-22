@@ -71,13 +71,13 @@ keeps the old names (`;; Also:`); a test checks that each is at its label's addr
 
 ## Portable macros
 
-`<rc.inc>` gives a console and an ending that the same source can use on every target it is built for. It includes
-the target's `<environment.inc>`, and its `<machine.inc>` where the routines use it, and assembles the routines its
-macros call once a build, however many of the project's sources include it, into the program's CODE, RODATA and BSS
+`<rc.inc>` gives a console and an ending that the same source can use on every target it is built for. It includes the
+target's `<environment.inc>`, and its `<machine.inc>` where the routines use it, and assembles the routines its macros
+call once a build, however many of the project's sources include it, into the program's CODE, RODATA, DATA and BSS
 sections. Each target's routines use its ROM's or its system's own console, so a line is edited as the machine edits
-one. Characters are ASCII, and `RC_NEWLINE` ends a line. Only letters are converted: on the Commodores, the Apple-1,
-the Apple II Plus and the Color Computer, some of ASCII's other characters from `\` up show as the machine's own
-characters for those codes.
+one. Characters are ASCII, and `RC_NEWLINE` ends a line. Only letters are converted: on the Commodores, the Apple-1, the
+Apple II Plus and the Color Computer, some of ASCII's other characters from `\` up show as the machine's own characters
+for those codes.
 
 | Macro | What it does |
 | --- | --- |
@@ -88,13 +88,16 @@ characters for those codes.
 | `rc_exit` | ends the program as its environment ends one |
 
 Each keeps every register but A and the flags (`rc_putchar` keeps A too): X and Y on the 6502, BC, DE, HL, IX and IY on
-the Z80, and B, X, Y and U on the 6809. They are built for the 6502 machines, the Apple-1, the Apple II family, the
-Apple III under SOS, the PET, the 64, the VIC-20 and the BBC Micro, and for the Z80's: the TRS-80 under Level II, LDOS
-and TRSDOS 6, and CP/M on the Model 4, the Kaypro II and the SoftCard, and for the 6809's: the Color Computer 1, 2 and 3
-under Color BASIC and Disk BASIC. Elsewhere `<rc.inc>` stops the build with an error that says so.
+the Z80, and B, X, Y and U on the 6809. On the TMS 9900, which has no A, the character is in the high byte of R0, where
+`MOVB` puts one, and a line's count is the word in R0; the other registers, and the status, are kept. They are built for
+the 6502 machines, the Apple-1, the Apple II family, the Apple III under SOS, the PET, the 64, the VIC-20 and the BBC
+Micro, and for the Z80's: the TRS-80 under Level II, LDOS and TRSDOS 6, and CP/M on the Model 4, the Kaypro II and the
+SoftCard, and for the 6809's: the Color Computer 1, 2 and 3 under Color BASIC and Disk BASIC, and for the TI-99/4A with
+the 32K memory expansion. Elsewhere `<rc.inc>` stops the build with an error that says so.
 [`sample/portable`](../../sample/portable) builds one program for each 6502 target,
 [`sample/portable-z80`](../../sample/portable-z80) one for each Z80 target and
-[`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target, and each plays its transcripts on them.
+[`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target, and
+[`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A, and each plays its transcripts on them.
 Where the environment starts the program at its first byte, as `cpm` and `sos` do, the program puts a jump to its entry
 in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable`'s `src/platform/sos/start.s`), which comes before
 the routines in CODE. Each sample's `long.transcript` types a name longer than its buffer.
@@ -109,6 +112,7 @@ the routines in CODE. Each sample's `long.transcript` types a name longer than i
 | TRS-80 | Through Level II's documented calls, under Level II and LDOS on the Model III, or TRSDOS 6's SVCs on the Model 4 and 4P. A line is read with the ROM's line input or `@KEYIN`: the left arrow rubs out, and BREAK ends it empty. The Model I's ROM shows lowercase as capitals. `rc_exit` goes to Level II's READY, LDOS's exit or `@EXIT`. |
 | Color Computer | Through Color BASIC's documented calls, POLCAT and CHROUT. The 32-column screen shows lowercase as inverse capitals, so `rc_putchar` writes capitals. A line is edited as Color BASIC's line input edits one: the left arrow rubs out, SHIFT-left arrow the whole line, and BREAK ends it empty. Color BASIC documents no clear, so `rc_cls` fills the text screen with spaces and sets the cursor address. `rc_exit` returns to the `EXEC` that started the program, so the stack must be as the entry found it. |
 | CP/M | Through the BDOS, on every Z80 CP/M machine: `RC_NEWLINE` writes a Return and a line feed, a key is read with function 6 and a line with function 10, which ends as soon as the line fills, so the keys past its room are dropped, unseen, until Return or a line feed. CP/M has no call that clears the screen, so `rc_cls` writes the Kaypro II's clear and on other machines a screen of new lines, which leaves the cursor at the bottom left. `rc_exit` warm boots. |
+| TI-99/4A | Its ROM gives a program no text screen, so the first macro that runs sets one up, black on cyan, with the characters the console has in GROM, whose lowercase letters are small capitals; a program with a screen of its own does not use the macros. A key is read by the console's keyboard scan, as TI BASIC reads one. A line is edited with FCTN-S, the left arrow, which rubs out, FCTN-3 (ERASE), which rubs out the whole line, and FCTN-4 (CLEAR), which ends it empty. Interrupts are off while a macro runs, which also moves the VDP's address and the GROMs'. |
 
 `rc_exit` waits for good in `bare`, as there is no system to go back to. Under `basic`, `dfs`, `colorbasic` and
 `diskbasic`, whose `SYS`, `*RUN` and `EXEC` call the program as a subroutine, it returns from that call, so it must be
@@ -162,11 +166,12 @@ an error.
   page is wherever DP puts it), leaves it out, and its `free` and `reserved` account for every address from `$0000`, so a section in the first page is checked as any other is.
 
 **The build.** With no `linkerConfiguration`, a target links by one made from its map, which `retrocore build` and a
-`project` launch write to `obj/<target>/memory.cfg` before they assemble, so it is there when the assembly or the
-map's check fails. It places `STARTUP`, `CODE`, `RODATA`, `DATA` and `BSS` in that order from `load` (`BSS` defines
-`__BSS_RUN__` and `__BSS_SIZE__`), and `ZEROPAGE` in the largest run of free zero-page bytes. Code in no section goes
-in `CODE`. `STARTUP` is for an environment that starts a program at its first byte, `prodos` and `sos`: a platform
-folder can put a `jmp` on to the entry there, ahead of whatever its family's folder puts first in `CODE`.
+`project` launch write to `obj/<target>/memory.cfg` before they assemble, so it is there when the assembly or the map's
+check fails. It places `STARTUP`, `CODE`, `RODATA`, `DATA` and `BSS` in that order from `load` (`BSS` defines
+`__BSS_RUN__` and `__BSS_SIZE__`), and `ZEROPAGE` in the largest run of free zero-page bytes. Code in no section goes in
+`CODE`. On the TMS 9900 each starts at an even address, where its words are, with a 0 before it when it needs one.
+`STARTUP` is for an environment that starts a program at its first byte, `prodos` and `sos`: a platform folder can put a
+`jmp` on to the entry there, ahead of whatever its family's folder puts first in `CODE`.
 With a configuration or without, every section is checked against the map. One in zero page the map doesn't give, or
 overlapping a reserved area, fails the build:
 

@@ -54,6 +54,14 @@ public class AtariSerialPortTests
         return [.. machine.ReadTextScreen().Select(line => line.Trim()).SkipWhile(line => line != "RUN").Skip(1).Where(line => line.Length != 0)];
     }
 
+    private static void Reset(AtariMachine machine)
+    {
+        machine.Keyboard.SystemReset = true;
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
+        machine.Keyboard.SystemReset = false;
+        machine.RunFor(2 * s_second);
+    }
+
     private static int Word(AtariMachine machine, int address) =>
         machine.Bus.Peek((ushort)address) | (machine.Bus.Peek((ushort)(address + 1)) << 8);
 
@@ -72,10 +80,7 @@ public class AtariSerialPortTests
         int memlo = Word(machine, Memlo);
         memlo.Should().BeInRange(0x0B00, 0x0E00);
 
-        machine.Keyboard.SystemReset = true;
-        machine.RunFor(TimeSpan.FromSeconds(0.1));
-        machine.Keyboard.SystemReset = false;
-        machine.RunFor(2 * s_second);
+        Reset(machine);
         Linked().Should().BeTrue();
         Word(machine, Memlo).Should().Be(memlo);
 
@@ -118,7 +123,7 @@ public class AtariSerialPortTests
     ///  tells how many wait.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="settings">XIO 36's AUX1: 300 baud or 9600.</param>
+    /// <param name="settings">XIO 36's AUX1: 300, 1200 or 9600 baud.</param>
     [TestMethod]
     [DataRow(AtariModel.Atari800, 0)]
     [DataRow(AtariModel.Atari800, 14)]
@@ -188,7 +193,8 @@ public class AtariSerialPortTests
     }
 
     /// <summary>
-    ///  The errors of the manual's appendix E that the handler and the module give.
+    ///  The errors of the manual's appendix E that the handler and the module give, except 152, which
+    ///  <see cref="InputBuffersFillAndWrap"/> has.
     /// </summary>
     /// <param name="line">The program's line, whose error is printed.</param>
     /// <param name="error">The error.</param>
@@ -306,14 +312,68 @@ public class AtariSerialPortTests
         Run(machine, seconds: 3, program).Should().Equal("65");
         for (int reset = 0; reset < 2; reset++)
         {
-            machine.Keyboard.SystemReset = true;
-            machine.RunFor(TimeSpan.FromSeconds(0.1));
-            machine.Keyboard.SystemReset = false;
-            machine.RunFor(2 * s_second);
+            port.CanReceive.Should().BeTrue();
+            Reset(machine);
+            port.CanReceive.Should().BeFalse("what the host sends now waits for the next XIO 40");
             Run(machine, seconds: 3, program).Should().Equal("65");
         }
 
         Sent(port).Should().Be("AAA");
+    }
+
+    /// <summary>
+    ///  BREAK while XIO 40 gets the module's answer doesn't leave the port on the bus.
+    /// </summary>
+    [TestMethod]
+    public void BreakStopsConcurrentStart()
+    {
+        AtariMachine machine = Booted();
+        AtariSerialPort port = Port(machine, 1);
+        AtariMachineTests.Type(machine, "10 FOR I=1 TO 300:NEXT I:OPEN #1,5,0,\"R1:\":XIO 40,#1,0,0,\"R1:\"\r");
+        AtariMachineTests.Type(machine, "RUN\r");
+        for (int step = 0; step < 20_000 && machine.Bus.Sio.Joined is null; step++)
+        {
+            machine.RunFor(TimeSpan.FromSeconds(0.0001));
+        }
+
+        machine.Bus.Sio.Joined.Should().Be(port);
+        machine.Keyboard.Break = true;
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
+        machine.Keyboard.Break = false;
+        machine.RunFor(s_second);
+        machine.Bus.Sio.Joined.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  BREAK or SYSTEM RESET while the handler loads has the OS boot it again.
+    /// </summary>
+    /// <param name="reset">Whether it is SYSTEM RESET.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AnInterruptedBootStartsAgain(bool reset)
+    {
+        AtariMachine template = AtariMachineTests.Machine(basic: 'C');
+        AtariMachine machine = new(template.Bus.Roms, left: template.Bus.Left, serialPorts: true);
+        const int DeviceBeingAsked = 0x0300;
+        for (int step = 0; step < 1_000 && machine.Bus.Peek(DeviceBeingAsked) != 0x50; step++)
+        {
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
+        }
+
+        machine.Bus.Peek(DeviceBeingAsked).Should().Be(0x50);
+        machine.RunFor(TimeSpan.FromSeconds(0.3));
+        machine.Bus.Peek(0x02E8).Should().Be(0x07, "the handler isn't there yet");
+        if (reset) { machine.Keyboard.SystemReset = true; } else { machine.Keyboard.Break = true; }
+
+        // One frame: RESET held is an interrupt every frame, and a second one while the OS clears memory loses the boot.
+        machine.RunFor(TimeSpan.FromSeconds(1 / 60.0));
+        machine.Keyboard.SystemReset = false;
+        machine.Keyboard.Break = false;
+        AtariMachineTests.RunToReady(machine);
+        Word(machine, Memlo).Should().BeInRange(0x0B00, 0x0E00);
+        Run(machine, seconds: 2, "10 OPEN #1,8,0,\"R1:\":PRINT #1;\"A\":CLOSE #1").Should().Equal("READY");
+        Sent(Port(machine, 1)).Should().Be("A\r");
     }
 
     /// <summary>
@@ -371,10 +431,7 @@ public class AtariSerialPortTests
 
         Sent(Port(machine, 4)).Should().Contain("DOS     SYS 039");
 
-        machine.Keyboard.SystemReset = true;
-        machine.RunFor(TimeSpan.FromSeconds(0.1));
-        machine.Keyboard.SystemReset = false;
-        machine.RunFor(2 * s_second);
+        Reset(machine);
         Word(machine, Memlo).Should().BeInRange(0x2100, 0x2400);
         AtariMachineTests.Type(machine, "RUN\r");
         machine.RunFor(12 * s_second);
@@ -443,6 +500,8 @@ public class AtariSerialPortTests
         drive.Execute((byte)'R', 1, [], 0).Data.Should().HaveCount(128);
         drive.Answers((byte)'R').Should().BeTrue();
         drive.Execute((byte)'R', 2, [], 0);
+        drive.Answers((byte)'R').Should().BeTrue("the OS may have to start again");
+        machine.RunFor(6 * s_second);
         drive.Answers((byte)'S').Should().BeFalse();
         machine.PowerOn();
         for (int request = 1; request < 27; request++) { drive.Answers((byte)'S').Should().BeFalse(); }

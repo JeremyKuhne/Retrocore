@@ -218,6 +218,9 @@ Previous:
     dex
     bpl SetVector
 
+    ; The module still has the port on the bus then.
+    jsr LeaveBus
+
     ; Take the entry it had, or the first free one.
     ldx #0
     FindEntry:
@@ -342,8 +345,16 @@ Previous:
     sta AUDCTL
     sta Active
     sta Errors
+    jsr LeaveBus
+    plp
+    ldy #SUCCES
+    rts
+.endproc
 
-    ; The command line ends the module's part.
+;; Pulses the serial bus's command line, on which the module takes a port in concurrent I/O off the bus.
+;; Uses: A, X, zero, negative
+;; Keeps: Y, carry
+.proc LeaveBus
     lda #COMMAND_LINE_ON
     sta PBCTL
     ldx #0
@@ -352,8 +363,6 @@ Previous:
     bne Hold
     lda #COMMAND_LINE_OFF
     sta PBCTL
-    plp
-    ldy #SUCCES
     rts
 .endproc
 
@@ -799,7 +808,11 @@ Previous:
     lda #ModuleCommand::CONCURRENT
     ldx #DATA_IN
     jsr CallModule
-    bmi Return
+    bpl Joined
+
+    ; BREAK may have come after the module put the port on the bus.
+    jmp LeaveBus
+    Joined:
 
     ; Empty buffers.
     lda #0
@@ -866,7 +879,7 @@ Previous:
 .endproc
 
 ;; Sends the port's block to the module, if it holds anything, and empties it.
-;; In: X = the port, 0 to 3
+;; In: X = the port, 0 to 3, which <Port> has too
 ;; Out: X = the port, Y = the status, negative = set on an error
 .proc SendBlock
     lda Held,x
@@ -899,7 +912,7 @@ Previous:
 
 ;; Has SIO send the module a command for the port in <Port>.
 ;; In: A = the command, X = the direction for DSTATS, DBUFLO/DBUFHI = the data, DBYTLO = its bytes, DAUX1/DAUX2 = the
-;;    command's own
+;;    command's own, Port = the port, 0 to 3
 ;; Out: X = the port, 0 to 3, Y = the status, negative = set on an error
 .proc CallModule
     sta DCOMND
@@ -919,7 +932,7 @@ Previous:
     rts
 .endproc
 
-;; Finds the port that CIO's call is for.
+;; Finds the port that CIO's call is for, and keeps it in <Port> and the IOCB in <Iocb>.
 ;; In: X = the IOCB, ICDNOZ = the device number
 ;; Out: X = the port, 0 to 3, Y = NONDEV on an error, carry = set on an error
 .proc FindPort
@@ -928,7 +941,7 @@ Previous:
     ; Falls into CheckPort.
 .endproc
 
-;; Turns a device number into a port.
+;; Turns a device number into a port, and keeps it in <Port>.
 ;; In: Y = the device number
 ;; Out: X = the port, 0 to 3, Y = NONDEV on an error, carry = set on an error
 .proc CheckPort
@@ -944,6 +957,7 @@ Previous:
 .endproc
 
 ;; Gets what <Owner> holds for a port opened by the IOCB of this call.
+;; In: Iocb = the IOCB
 ;; Out: A = the IOCB's offset with bit 0 set
 ;; Keeps: X, Y
 .proc OwnerOfCall
@@ -953,7 +967,7 @@ Previous:
 .endproc
 
 ;; Tells whether the IOCB of this call has the port open.
-;; In: X = the port, 0 to 3
+;; In: X = the port, 0 to 3, Iocb = the IOCB
 ;; Out: zero = set when it has
 ;; Keeps: X, Y
 .proc IsOwner
@@ -963,7 +977,7 @@ Previous:
 .endproc
 
 ;; Tells which port concurrent I/O is active on.
-;; In: X = the port, 0 to 3
+;; In: Port = the port, 0 to 3
 ;; Out: zero = set when it is this port, carry = clear when it is none, and set for this or another port
 ;; Keeps: X, Y
 .proc CompareActive

@@ -11,7 +11,12 @@ namespace Retrocore.Machines.Atari;
 ///  <para>
 ///   The OS asks for drive 1's status 28 times before it goes on without a disk. The module stays silent for 26, which a
 ///   drive would have answered, and answers from the 27th (850 Field Service Manual, "Bootstrap without disk drive").
-///   Once the bootstrap's last sector is read it is a drive no more, until the power goes off and on.
+///  </para>
+///  <para>
+///   The manual has it a drive "during the boot procedure" and doesn't say what ends that. Here it is five seconds after
+///   the bootstrap's last sector is read, by when the bootstrap has the handler. BREAK or SYSTEM RESET while the handler
+///   comes has the OS boot again, which works until then. After it, the module is a drive no more until the power goes
+///   off and on.
 ///  </para>
 /// </remarks>
 internal sealed class Atari850BootDrive : IAtariSioDevice
@@ -19,12 +24,15 @@ internal sealed class Atari850BootDrive : IAtariSioDevice
     private const int FirstAnswered = 27;
     private const int SectorSize = 128;
 
-    // In NTSC cycles; the time isn't in the manual, and is a 1050's typical sector.
+    // In NTSC cycles; the manuals don't give the time, and the module has no disk to wait for.
     private const int NtscCommandCycles = 5_000;
+
+    // Five seconds, for a handler that takes about one to arrive.
+    private const int NtscBootCycles = 5 * 1_789_773;
 
     private readonly AtariBus _bus;
     private int _statuses;
-    private bool _booted;
+    private long _bootEnds = long.MaxValue;
 
     /// <summary>
     ///  Constructs the drive the module poses as.
@@ -41,13 +49,13 @@ internal sealed class Atari850BootDrive : IAtariSioDevice
     internal void PowerOn()
     {
         _statuses = 0;
-        _booted = false;
+        _bootEnds = long.MaxValue;
     }
 
     /// <inheritdoc/>
     bool IAtariSioDevice.Answers(byte command)
     {
-        if (_booted) { return false; }
+        if (_bus.Cycles >= _bootEnds) { return false; }
         if (command == (byte)'S' && _statuses < FirstAnswered) { _statuses++; }
         return _statuses == FirstAnswered;
     }
@@ -67,7 +75,10 @@ internal sealed class Atari850BootDrive : IAtariSioDevice
 
         // A drive's status: nothing wrong, the controller's register, the seconds a format takes, and 0.
         if (command == (byte)'S') { return (true, [0x00, 0xFF, 0x01, 0x00], cycles); }
-        _booted = aux * SectorSize == Atari850.Bootstrap.Length;
+        _bootEnds = aux * SectorSize == Atari850.Bootstrap.Length
+            ? cycle + _bus.FromNtscCycles(NtscBootCycles)
+            : long.MaxValue;
+
         return (true, Atari850.Bootstrap.Slice((aux - 1) * SectorSize, SectorSize).ToArray(), cycles);
     }
 }

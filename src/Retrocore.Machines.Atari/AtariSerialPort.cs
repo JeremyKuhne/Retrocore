@@ -220,6 +220,12 @@ public sealed class AtariSerialPort : IAtariSioDevice, ISerialLine
     bool IAtariSioDevice.Answers(byte command) => command != Poll || _number == 1;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Blocks of words shorter than 8 bits go out at any speed: the manual says that they are for 300 baud or less, and
+    ///   gives an error for more only with concurrent I/O.
+    ///  </para>
+    /// </remarks>
     int? IAtariSioDevice.Accept(byte command, ushort aux)
     {
         // The errors are the last command's, but a status command returns them first.

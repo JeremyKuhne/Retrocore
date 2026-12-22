@@ -677,9 +677,8 @@ Operations:
 .endproc
 
 ;; LOAD: takes a program from another computer's SAVE. It sends SYN, again and again until bytes come in (every seven
-;; seconds, by TI's specification): the
-;; program's size and then its blocks, each with its CRC. It answers a good one with ACK, and one that isn't with
-;; NAK, to have it sent again.
+;; seconds, by TI's specification). They are the program's size and then its blocks, each with its CRC. It answers a
+;; good one with ACK, and one that isn't with NAK, to have it sent again.
 ;;
 ;; In: R10 = the buffer's address.
 .proc Load
@@ -1377,7 +1376,7 @@ Ten:
 ;; Finds a character in the name, and gets the one after it that isn't a space. The word after the call has the
 ;; character in its high half.
 ;;
-;; In: R0 = the characters left; R6 = the last one read.
+;; In: R0 = the characters left; R6 = one to test first, in the high half.
 ;; Out: equal = there is none; R0 = the characters left; R6 = the character after it.
 .proc FindCharacter
     mov  *R11+, R5
@@ -1543,7 +1542,7 @@ Ten:
 ;; Tests for a byte in a serial port. For the parallel port it tests that the other side's handshake line is at
 ;; rest, for <GetByte> to ask for a byte.
 ;;
-;; Out: equal = there is one, or it is.
+;; Out: equal = there is one, or the line is at rest.
 .proc TestInput
     mov  R3, R3
     jne  TestParallel

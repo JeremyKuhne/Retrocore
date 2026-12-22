@@ -55,7 +55,7 @@ drivers on Apple's disks, by version:
 | --- | --- | --- |
 | `.CONSOLE` | `Console` | 1.31 (System Utilities), and 1.30 (Business BASIC 1.23) with `RELEASE_130 = 1` |
 | `.RS232` | `Rs232` | 1.30 |
-| `.PRINTER` | `Printer` | The serial printer driver, 1.10 (Business BASIC 1.23), and 1.30 (Business BASIC 1.3) with `RELEASE_130 = 1` |
+| `.PRINTER` | `Printer` | The serial printer driver, 1.10 (Business BASIC 1.1 and 1.23, and the System Demo), and 1.30 (Business BASIC 1.3) with `RELEASE_130 = 1` |
 | `.PRINTER` | `Parallel` | The driver for a printer on Apple's Universal Parallel Interface Card, 1.30 (Pascal 1.1; the Business BASIC 1.3 disk calls it `.PARALLEL`) |
 | `.PROFILE` | `Profile` | 1.30 |
 | `.FMTD1` | `Fmtd1` | The Disk III formatter, 1.30 |
@@ -65,8 +65,9 @@ drivers on Apple's disks, by version:
 | `.RAM` | `Ram` | D A DataSystems' RAM disk for Titan's III+IIe card (System Utilities) |
 | `.RAM` | `TitanRam` | Harmony Systems' 280-block RAM disk for Titan's III+IIe card, 1.00 (Titan's startup disk) |
 
-Labels follow Apple's driver listings, which David T. Craig transcribed for apple3.org, where there are listings (the console, RS-232, both printer, ProFile and
-formatter drivers); for `.GRAFIX`, `.AUDIO`, `.SILENTYPE` and the two `.RAM` drivers the names are ours.
+Labels follow Apple's driver listings for the drivers that have one: the console, RS-232, both printer, ProFile and
+formatter drivers. David T. Craig published the listings, which are on [apple3.org](https://www.apple3.org). For
+`.GRAFIX`, `.AUDIO`, `.SILENTYPE` and the two `.RAM` drivers the names are ours.
 
 The `.RAM` drivers are not Apple's; both keep a RAM disk in the memory of Titan's III+IIe card. Titan's own, by
 Harmony Systems, is a whole 280-block disk: 24 blocks inside the driver, which hold a formatted volume each time

@@ -6,9 +6,9 @@
 ;;
 ;; A write copies the caller's bytes, up to 55 at a time, into a 110-byte ring buffer, <LOCBUF>, waiting for room,
 ;; and starts the transmitter if it is idle by calling the interrupt handler, <ACIAMIH>, itself. The handler sends
-;; the buffer's next byte each time the transmitter empties, and turns the transmit interrupt off once there is nothing
-;; more to send, or when the printer holds DSR or DCD false. After a carriage return, line feed or form feed it can
-;; hold off the next byte for a number of interrupts.
+;; the buffer's next byte each time the transmitter empties, and turns the transmit interrupt off when it finds the
+;; buffer empty (in 1.30, the second time) or when the printer holds DSR or DCD false. After a carriage return, line
+;; feed or form feed it can hold off the next byte for a number of interrupts.
 ;;
 ;; Requests (see <SP_REQSW>):
 ;;

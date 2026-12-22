@@ -20,9 +20,9 @@ internal static class LoadedCode
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   Names alone don't tell: drivers can share a device name, and modules a procedure's. Code changes its data as
-    ///   it runs, SOS sets fields of a driver's DIB, and BASIC leaves a module's relocation tables in memory, so only
-    ///   the instructions count, and nine in ten are enough, as a program can have changed some.
+    ///   Names alone don't tell: two drivers can have the same device name, and two modules the same procedure. Code
+    ///   changes its data as it runs, SOS sets fields of a driver's DIB, and BASIC leaves a module's relocation tables
+    ///   in memory, so only the instructions count, and nine in ten are enough, as a program can have changed some.
     ///  </para>
     /// </remarks>
     /// <param name="code">The assembly.</param>

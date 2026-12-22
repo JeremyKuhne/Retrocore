@@ -11,13 +11,14 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs a Macintosh 128K, 512K, 512K enhanced or Plus: its 68000 and memory, the screen, the keyboard, the mouse, the floppy
-///  drives, the Plus's SCSI hard disks, the serial ports and the clock with its parameter RAM.
+///  Debugs a Macintosh 128K, 512K, 512K enhanced, Plus or SE: its 68000 and memory, the screen, the keyboard, the
+///  mouse, the floppy drives, the Plus's and SE's SCSI hard disks, the serial ports and the clock with its parameter
+///  RAM.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Addresses are the 68000's 24-bit addresses, as the board decodes them now: until the ROM clears the VIA's overlay
-///   bit, as it does soon after a reset, the ROM is at 0 and RAM at <c>$600000</c>.
+///   Addresses are the 68000's 24-bit addresses, as the board decodes them now: until the ROM turns the overlay
+///   off, as it does soon after a reset, the ROM is at 0 and RAM at <c>$600000</c>.
 ///  </para>
 /// </remarks>
 internal sealed partial class MacDebugTarget
@@ -27,10 +28,12 @@ internal sealed partial class MacDebugTarget
 
     private const string LowMemorySource = "LowMemory.asm";
     private const string LowMemory128KRomSource = "LowMemory128KRom.asm";
+    private const string LowMemory256KRomSource = "LowMemory256KRom.asm";
 
     // Where the ROMs put the system heap, after their globals and the trap tables.
     private const int HeapStart64KRom = 0xB00;
     private const int HeapStart128KRom = 0x1400;
+    private const int HeapStart256KRom = 0x1600;
 
     private readonly MacintoshMachine _machine;
     private readonly byte[] _pixels;
@@ -46,7 +49,7 @@ internal sealed partial class MacDebugTarget
         : base(machine)
     {
         _machine = machine;
-        int heap = HasLargeRom ? HeapStart128KRom : HeapStart64KRom;
+        int heap = machine.Model.IsSE ? HeapStart256KRom : HasLargeRom ? HeapStart128KRom : HeapStart64KRom;
         Regions =
         [
             new("Exception vectors", 0x0000, 0x100, "ram"),
@@ -124,7 +127,8 @@ internal sealed partial class MacDebugTarget
     /// <remarks>
     ///  <para>
     ///   Where the 64K ROM reads a disk's boot blocks to: above the system's heap and the ROM's own stack, which goes
-    ///   down from <c>$FC00</c>, and below the 128K's screen. The Plus's stack goes down from the middle of its memory.
+    ///   down from <c>$FC00</c>, and below the 128K's screen. The stack of the later models' ROMs goes down from the
+    ///   middle of memory.
     ///  </para>
     /// </remarks>
     public override int DefaultLoadAddress => 0x01_0000;
@@ -148,7 +152,9 @@ internal sealed partial class MacDebugTarget
     ///   The 64K ROM's system keeps its globals from <c>$100</c> to <c>$AFF</c>, among them the trap dispatch table
     ///   from <c>$400</c> to <c>$7FF</c> (<em>Inside Macintosh</em>'s "Programming Macintosh Applications in Assembly
     ///   Language", its figure of RAM's organization). The 128K ROM's keeps them to <c>$13FF</c>, with the Operating
-    ///   System's table from <c>$400</c> and the Toolbox's from <c>$C00</c> (Volume IV, "Using Assembly Language").
+    ///   System's table from <c>$400</c> and the Toolbox's from <c>$C00</c> (Volume IV, "Using Assembly Language"). The
+    ///   Macintosh SE's ROM keeps them to <c>$15FF</c>, with the Toolbox's table from <c>$E00</c>, as its dispatcher
+    ///   and the <c>SysZone</c> it sets have it.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<DebugRegion> Regions { get; }
@@ -199,7 +205,8 @@ internal sealed partial class MacDebugTarget
     ///  <para>
     ///   The SDK's equates of the system's low-memory globals, <c>LowMemory.asm</c> in the <c>Macintosh</c> folder (or
     ///   in <paramref name="directory"/> itself), name them once the ROM turns the overlay off, which puts RAM there.
-    ///   <c>LowMemory128KRom.asm</c> has the ones that only the 128K ROM keeps.
+    ///   <c>LowMemory128KRom.asm</c> has the ones that only the 128K ROM and later ones keep, and
+    ///   <c>LowMemory256KRom.asm</c> the Macintosh SE's own.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -207,9 +214,11 @@ internal sealed partial class MacDebugTarget
         string root = directory ?? SdkModules.RomDirectory;
         AddLowMemory(debug, root, LowMemorySource);
         if (HasLargeRom) { AddLowMemory(debug, root, LowMemory128KRomSource); }
+        if (_machine.Model.IsSE) { AddLowMemory(debug, root, LowMemory256KRomSource); }
     }
 
-    private bool HasLargeRom => _machine.Model.RomSize == 0x2_0000;
+    // Whether the ROM is the 128K one or the Macintosh SE's, and not one of the two 64K ones.
+    private bool HasLargeRom => _machine.Model.RomSize >= 0x2_0000;
 
     private void AddLowMemory(DebugInfo debug, string root, string name)
     {
@@ -227,9 +236,9 @@ internal sealed partial class MacDebugTarget
     }
 
     /// <summary>
-    ///  Assembles the SDK's equates of low memory, which give no code, so any space that holds both sources' will do.
+    ///  Assembles the SDK's equates of low memory, which give no code, so any space that holds each source's will do.
     /// </summary>
-    /// <param name="path">The <c>LowMemory.asm</c> or <c>LowMemory128KRom.asm</c> source.</param>
+    /// <param name="path">One of the <c>LowMemory</c> sources.</param>
     /// <returns>The assembly, successful or not.</returns>
     internal static AssemblyResult AssembleLowMemory(string path) =>
         LisaDebugTarget.AssembleChip(path, origin: 0, HeapStart128KRom);
@@ -316,18 +325,31 @@ internal sealed partial class MacDebugTarget
         bool hasScsi = _machine.Model.HasScsi;
         string parameterBytes = _machine.Model.HasExtendedClock ? "256" : "20";
         string kilobytes = _machine.Model.HasDoubleSidedDrives ? "800K" : "400K";
-        (string set, string high, string low) = RomChips(_machine.Model);
+        (string set, string first, string second) = RomChips(_machine.Model);
+        MacDrives drives = _machine.Bus.Drives;
+        bool isSE = _machine.Model.IsSE;
+        string year = isSE ? "1987" : HasLargeRom ? "1986" : "1984";
+        string places = (drives.HasUpper, drives.HasExternal) switch
+        {
+            (true, true) => "Two internal and an external",
+            (true, false) => "Two internal",
+            (false, true) => "Internal and external",
+            _ => "Internal"
+        };
+
         List<HardwareRow> rows =
         [
             new(
                 "model",
                 "Model",
                 _machine.Model.Name,
-                $"Apple's Macintosh of {(HasLargeRom ? 1986 : 1984)}: a 68000 at 7.8336 MHz."),
+                $"Apple's Macintosh of {year}: a 68000 at 7.8336 MHz."),
             new(
                 "rom",
                 "ROM",
-                $"{ChipName(high)} and {ChipName(low)}",
+                isSE
+                    ? "256 KB, and the Apple Desktop Bus transceiver's 342S0440-B"
+                    : $"{ChipName(first)} and {ChipName(second)}",
                 $"MAME's {set} set, from romDirectory, RETROCORE_MAC_ROMS or the cache's "
                     + "mac-roms/extract folder."),
             new(
@@ -342,8 +364,13 @@ internal sealed partial class MacDebugTarget
                 hasScsi
                     ? "A 6522 VIA, a Z8530 SCC, an IWM, an NCR 5380 and Apple's clock chip"
                     : "A 6522 VIA, a Z8530 SCC, an IWM and Apple's clock chip",
-                "The VIA talks to the keyboard and the clock; the SCC runs the serial ports and takes the mouse's "
-                    + $"interrupts, and the IWM the floppy drives{(hasScsi ? ", and the 5380 the SCSI port" : "")}."),
+                isSE
+                    ? "The VIA talks to the clock and to the PIC1654 that runs the keyboard's and the mouse's Apple "
+                        + "Desktop Bus; the SCC runs the serial ports, the IWM the floppy drives and the 5380 the SCSI "
+                        + "port."
+                    : "The VIA talks to the keyboard and the clock; the SCC runs the serial ports and takes the "
+                        + "mouse's interrupts, and the IWM the floppy drives"
+                        + (hasScsi ? ", and the 5380 the SCSI port." : ".")),
             new(
                 "sound",
                 "Sound",
@@ -353,12 +380,11 @@ internal sealed partial class MacDebugTarget
             new(
                 "disk",
                 "Floppy drives",
-                $"{(_machine.Bus.Drives.HasExternal ? "Internal and external" : "Internal")}, {kilobytes}",
+                $"{places}, {kilobytes}",
                 "Each takes a DiskCopy 4.2 image of a disk, or its data alone, with the disks option; the "
-                    + "externalDrive option plugs in the external one, as a second disk does.",
-                _machine.Bus.Drives.HasExternal
-                    ? [_machine.Bus.Drives.Internal.Id, _machine.Bus.Drives.External.Id]
-                    : [_machine.Bus.Drives.Internal.Id]),
+                    + "externalDrive option plugs in the external one, as a second disk does"
+                    + (isSE ? ", and upperDrive puts in the second internal one, as a third does." : "."),
+                [.. drives.Present.Select(drive => drive.Id)]),
             new(
                 "serial",
                 "Serial ports",

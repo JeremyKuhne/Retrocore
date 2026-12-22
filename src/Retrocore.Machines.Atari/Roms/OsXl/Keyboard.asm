@@ -17,6 +17,7 @@ KEYDEF_LOWER = $82                  ;; CAPS, which selects lower case (SHFLOK = 
 KEYDEF_UPPER = $83                  ;; SHIFT+CAPS, which selects upper case (SHFLOK = $40)
 KEYDEF_CONTROL = $84                ;; CTRL+CAPS, which locks CTRL on (SHFLOK = $80)
 KEYDEF_END_OF_FILE = $85            ;; CTRL+3, which ends the input with an end-of-file status
+KEYDEF_GONZO = $88                  ;; in the 1200XL's revision 10, stops the machine; no key has it, but KEYDEF can
 KEYDEF_CLICK = $89                  ;; CTRL+F3, which turns the keys' click off and on (NOCLIK)
 KEYDEF_F1 = $8A                     ;; F1, whose character is in FKDEF's table, with F2-F4 after it
 KEYDEF_SUPER = $8E                  ;; the cursor's move to the top left, with three more after it
@@ -102,7 +103,11 @@ KEYBOARD_GET_CONTROL:
     jmp KEYBOARD_GET_AGAIN
 KEYBOARD_GET_EOF:
     cmp #KEYDEF_END_OF_FILE
+.if OS_1200XL_FIRST
+    bne KEYBOARD_GET_GONZO
+.else
     bne KEYBOARD_GET_CLICK_KEY
+.endif
     lda #EOFERR
 KEYBOARD_GET_ERROR:
     sta DSTAT
@@ -110,6 +115,13 @@ KEYBOARD_GET_ERROR:
 KEYBOARD_GET_RETURN:
     lda #EOL
     jmp KEYBOARD_GET_STORE
+.if OS_1200XL_FIRST
+KEYBOARD_GET_GONZO:
+    cmp #KEYDEF_GONZO               ; "GONZO FUNCTION", says Atari's source of April 1982
+    bne KEYBOARD_GET_CLICK_KEY
+KEYBOARD_GET_GONZO_LOOP:
+    jmp KEYBOARD_GET_GONZO_LOOP
+.endif
 KEYBOARD_GET_CLICK_KEY:
     cmp #KEYDEF_CLICK
     bne KEYBOARD_GET_FUNCTION

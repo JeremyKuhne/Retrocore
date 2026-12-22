@@ -1,31 +1,7 @@
-;; THE SELF-TEST'S TEXT, AND A HANDLER'S CHECKSUM ($CA57-$CBFF)
+;; THE SELF-TEST'S TEXT ($CA57-$CBF0)
 ;;
 ;; The self-test's words, in ANTIC's internal codes, which <SELF_TEST_DRAW_TEXT> copies to the screen by number; they
-;; sit here as the self-test's own 2K is full. The keyboard's rows are the keys as the keyboard test shows them. Then
-;; the checksum of a loaded handler's header, and zeros to the international character set.
-
-;; Makes the strings after it ANTIC's internal codes: ASCII's capitals, digits and punctuation from $00, small letters
-;; as capitals in inverse video, an underline as an inverse blank, and brackets as the bars at a key's sides.
-;; See: <ASCII_CODES>
-.macro SCREEN_CODES
-.repeat $40, offset
-.charmap $20 + offset, offset
-.endrepeat
-.repeat 26, letter
-.charmap $61 + letter, $A1 + letter
-.endrepeat
-.charmap $5F, $80
-.charmap $5B, $42
-.charmap $5D, $56
-.endmacro
-
-;; Makes the strings after it ASCII again.
-;; See: <SCREEN_CODES>
-.macro ASCII_CODES
-.repeat $80, code
-.charmap code, code
-.endrepeat
-.endmacro
+;; sit here as the self-test's own 2K is full. The keyboard's rows are the keys as the keyboard test shows them.
 
     SCREEN_CODES
 
@@ -99,23 +75,3 @@ SELF_TEST_TEXT_END:
 .if VERSION = VERSION_800XE
     .res 4, $00                     ; unused
 .endif
-
-;; Adds up a handler's header, its first 18 bytes, for the checksum that the header keeps at $0F.
-;; In: ZCHAIN = the handler
-;; Out: A = the ones' complement of the sum with its last carry, 0 when the header is good; the zero flag as A
-;; Uses: Y
-;; Keeps: X
-;; See: <HANDLER_FIND>, <HANDLER_RESERVE>
-HANDLER_CHECKSUM:
-    ldy #HANDLER_LINK-1
-    lda #$00
-    clc
-HANDLER_CHECKSUM_LOOP:
-    adc (ZCHAIN),y
-    dey
-    bpl HANDLER_CHECKSUM_LOOP
-    adc #$00
-    eor #$FF
-    rts
-
-    .res $CC00 - *, $00             ; unused

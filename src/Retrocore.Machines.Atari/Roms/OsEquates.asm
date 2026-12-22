@@ -370,7 +370,7 @@ RELADR = $024A                      ;; the relocating loader's text address, bef
 .endif
 PPTMPA = $024C                      ;; the parallel handler's byte
 PPTMPX = $024D                      ;; the parallel handler's IOCB offset
-CHSALT = $026B                      ;; the page of the other character set, which CTRL+F4 swaps with CHBAS
+CHSALT = $026B                      ;; the page of the other character set, which CTRL+F4 swaps with CHBAS (not rev. 10)
 VSFLAG = $026C                      ;; the scan lines left of a fine scroll
 KEYDIS = $026D                      ;; $FF while CTRL+F1 has the keyboard off, otherwise 0
 FINE = $026E                        ;; $FF for fine scrolling, set before the editor's open, otherwise 0
@@ -575,7 +575,7 @@ SUPERF = $03E8                      ;; nonzero while the editor obeys a function
 CKEY = $03E9                        ;; set when START was held at power-up, to boot the cassette
 CASSBT = $03EA                      ;; set during a cassette boot
 CARTCK = $03EB                      ;; the sum of the cartridge's end, <CHECKSUM_CARTRIDGE>'s
-DERRF = $03EC                       ;; the status of a screen open that failed, while the editor's is opened instead
+DERRF = $03EC                       ;; the status of a screen open that failed, while the editor's opens; not in rev. 10
 ACMVAR = $03ED                      ;; reserved, and kept by a warm start (11 bytes)
 BASICF = $03F8                      ;; 0 with the built-in BASIC on, nonzero with it off, for a warm start
 MINTLK = $03F9                      ;; reserved

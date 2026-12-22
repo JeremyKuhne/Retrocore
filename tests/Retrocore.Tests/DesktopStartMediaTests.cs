@@ -396,7 +396,7 @@ public sealed partial class DesktopStartMediaTests
                 "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
                 "adam" => AdamDebugTargetTests.RomFolder(),
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
-                "mac128k" or "mac512k" or "macplus" => MacDebugTargetTests.RomFolder(),
+                "mac128k" or "mac512k" or "macplus" or "macse" => MacDebugTargetTests.RomFolder(),
                 _ => null
             };
 

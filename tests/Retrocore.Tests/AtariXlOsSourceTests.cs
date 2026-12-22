@@ -36,6 +36,7 @@ public sealed class AtariXlOsSourceTests
     [DataRow(AtariSdkModules.Os600XL, "01FD400F0CB80EB786A219BC637FF7E99B0B227C1CEE1C5E3C7BF2AF7A994A11")]
     [DataRow(AtariSdkModules.Os800XL, "A77050B2D81DB2D11EAA3DBAFD8EC2531B478ABCC3BCC4B0D846B634E885EDB1")]
     [DataRow(AtariSdkModules.Os800XE, "942B8038A8B88F4914BD624CE107835058DDAA7C85CE9D431C667E5813FF4FFB")]
+    [DataRow(AtariSdkModules.Os1200XLFirst, "A904CE4B3AA61A0DD32F6BC2350FC3FFB8A98F4FB3C94D37C9DFAA346C62844A")]
     [DataRow(AtariSdkModules.Os1200XL, "FD56422E23F3CB99B5F732A1963FB1518C90B982FAD3E68E2411D550440BEA0D")]
     public void BuildMatchesItsDigest(int version, string hash)
     {
@@ -57,6 +58,7 @@ public sealed class AtariXlOsSourceTests
     [DataRow(AtariSdkModules.Os600XL, "a600xl", "co62024.rom")]
     [DataRow(AtariSdkModules.Os800XL, "a800xl", "co61598b.rom")]
     [DataRow(AtariSdkModules.Os800XE, "a800xe", "c300717.rom")]
+    [DataRow(AtariSdkModules.Os1200XLFirst, "a1200xl", "co60616a.rom", "co60617a.rom")]
     [DataRow(AtariSdkModules.Os1200XL, "a1200xl", "co60616b.rom", "co60617b.rom")]
     public void BuildMatchesTheDump(int version, string set, params string[] files)
     {
@@ -82,6 +84,7 @@ public sealed class AtariXlOsSourceTests
     [DataRow(AtariSdkModules.Os600XL)]
     [DataRow(AtariSdkModules.Os800XL)]
     [DataRow(AtariSdkModules.Os800XE)]
+    [DataRow(AtariSdkModules.Os1200XLFirst)]
     [DataRow(AtariSdkModules.Os1200XL)]
     public void ChecksumsAreRight(int version)
     {
@@ -108,6 +111,7 @@ public sealed class AtariXlOsSourceTests
     [DataRow(0)]
     [DataRow(AtariSdkModules.Os600XL)]
     [DataRow(AtariSdkModules.Os800XE)]
+    [DataRow(AtariSdkModules.Os1200XLFirst)]
     [DataRow(AtariSdkModules.Os1200XL)]
     public void OsDocumentationIsClean(int version)
     {
@@ -142,10 +146,12 @@ public sealed class AtariXlOsSourceTests
     [DataRow(AtariSdkModules.Os600XL, "OsEntries.asm")]
     [DataRow(AtariSdkModules.Os800XL, "OsEntries.asm")]
     [DataRow(AtariSdkModules.Os800XE, "OsEntries.asm")]
+    [DataRow(AtariSdkModules.Os1200XLFirst, "OsEntries.asm")]
     [DataRow(AtariSdkModules.Os1200XL, "OsEntries.asm")]
     [DataRow(AtariSdkModules.Os600XL, "FloatingPointEntries.asm")]
     [DataRow(AtariSdkModules.Os800XL, "FloatingPointEntries.asm")]
     [DataRow(AtariSdkModules.Os800XE, "FloatingPointEntries.asm")]
+    [DataRow(AtariSdkModules.Os1200XLFirst, "FloatingPointEntries.asm")]
     [DataRow(AtariSdkModules.Os1200XL, "FloatingPointEntries.asm")]
     public void EntriesMatchTheSource(int version, string file)
     {

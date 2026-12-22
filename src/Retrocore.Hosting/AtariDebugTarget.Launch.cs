@@ -364,15 +364,17 @@ internal sealed partial class AtariDebugTarget
         ? AtariSdkModules.BasicRevisionB
         : AtariSdkModules.BasicRevisionC;
 
-    // The build of the XL's OS that a model has: its own, or the last XEs' when the launch asks for revision 3.
+    // The build of the XL's OS that a model has: its own, or the one of its two that the launch asks for.
     private static int XlOs(AtariModel model, string? asked) => (model, asked) switch
     {
-        (AtariModel.Atari1200XL, null) => AtariSdkModules.Os1200XL,
+        (AtariModel.Atari1200XL, null or "11") => AtariSdkModules.Os1200XL,
+        (AtariModel.Atari1200XL, "10") => AtariSdkModules.Os1200XLFirst,
+        (AtariModel.Atari1200XL, _) => throw new ArgumentException("os must be 10 or 11 on a 1200XL."),
         (AtariModel.Atari600XL, null) => AtariSdkModules.Os600XL,
         (AtariModel.Atari65XE or AtariModel.Atari130XE, "3") => AtariSdkModules.Os800XE,
         (_, null) or (AtariModel.Atari65XE or AtariModel.Atari130XE, "2") => AtariSdkModules.Os800XL,
         (AtariModel.Atari65XE or AtariModel.Atari130XE, _) => throw new ArgumentException("os must be 2 or 3 on an XE."),
-        _ => throw new ArgumentException("os chooses the 400's, 800's or XE's OS; an XL has one of its own.")
+        _ => throw new ArgumentException("os chooses a 400's, 800's, 1200XL's or XE's OS; the 600XL and 800XL have one each.")
     };
 
     // The sets that hold an XL's or XE's OS, its own first: the 800XL, 65XE and 130XE have the same chip.
@@ -389,6 +391,7 @@ internal sealed partial class AtariDebugTarget
     // The chips an XL's or XE's OS is in, by address.
     private static string[] XlChips(int os) => os switch
     {
+        AtariSdkModules.Os1200XLFirst => ["co60616a.rom", "co60617a.rom"],
         AtariSdkModules.Os1200XL => ["co60616b.rom", "co60617b.rom"],
         AtariSdkModules.Os600XL => ["co62024.rom"],
         AtariSdkModules.Os800XE => ["c300717.rom"],

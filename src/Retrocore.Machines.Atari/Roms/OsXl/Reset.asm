@@ -40,7 +40,7 @@ POWER_UP_1 = $5C                    ;; PUPBT1's value after a start-up
 POWER_UP_2 = $93                    ;; PUPBT2's value after a start-up
 POWER_UP_3 = $25                    ;; PUPBT3's value after a start-up
 
-RESET_DELAY_PASSES = $8C            ;; the reset's delay, in passes of 256 loops: 0.1 s for the power to settle
+RESET_DELAY_PASSES = $8C            ;; the reset's delay, in passes of 256 loops: 0.1 s for the power; not in rev. 10
 RESET_KEPT_PAGE_3 = $ED             ;; the offset in page three from which a warm start keeps what is there
 MEMORY_TEST_START = $2800           ;; the RAM test's first byte: the machine has at least 16K
 CHECKSUM_CARTRIDGE_FIRST = $BFF0    ;; the first of the 256 bytes <CHECKSUM_CARTRIDGE> adds up
@@ -88,12 +88,14 @@ WARM_START_CHECK:
 ;; See: <CPU_VECTORS>, <WARM_START>, <COLD_START>
 RESET:
     sei
+.if OS_1200XL_FIRST = 0
     ldx #RESET_DELAY_PASSES
 RESET_DELAY:
     dey
     bne RESET_DELAY
     dex
     bne RESET_DELAY
+.endif
     lda PUPBT1                      ; the flags are there: the RESET key, not the power
     cmp #POWER_UP_1
     bne COLD_START
@@ -191,10 +193,12 @@ COLD_START_ROM_TESTED:
 ; SYSTEM RESET: clear pages two and three, then $0010-$007F.
 COLD_START_WARM_CLEAR:
     ldx #$00
+.if OS_1200XL_FIRST = 0
     lda DERRF                       ; the screen editor failed to open: give it back the application's memory
     beq COLD_START_WARM_CLEAR_PAGES
     stx a:APPMHI
     stx a:APPMHI+1
+.endif
     txa
 COLD_START_WARM_CLEAR_PAGES:
     sta VDSLST,x
@@ -773,6 +777,6 @@ CASSETTE_BOOT_DONE:
 CALL_CASINI:
     jmp (CASINI)
 
-.if OS_1200XL
+.if OS_1200XL & (OS_1200XL_FIRST = 0)
     .res 17, $00                    ; unused
 .endif

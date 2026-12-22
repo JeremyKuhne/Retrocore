@@ -404,6 +404,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
 
     const text = (key: string): string | undefined => typeof configuration[key] === "string" ? configuration[key] as string : undefined;
     const disks = Array.isArray(configuration.disks) ? configuration.disks.filter((disk): disk is string => typeof disk === "string") : [];
+    const firstDisk = Array.isArray(configuration.disks) && typeof configuration.disks[0] === "string" ? configuration.disks[0] : undefined;
 
     // A Color Computer, TI-99/4A, Model I or Model III family given disks has its disk controller without saying so; kept, it is
     // the setting it amounts to, so the drives its saved media go in are there whatever it runs. The TRS-80s have no
@@ -413,9 +414,12 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const implied = controller !== undefined ? controller.default === false : trs80;
     if (implied && disks.length !== 0 && configuration.diskController === undefined) options.diskController = true;
 
-    // A Macintosh's second disk brings its external drive likewise; the setup's run is the first disk alone.
-    const external = machine.choices.find(choice => choice.option === "externalDrive");
-    if (external !== undefined && settingValue(external, configuration) === true) options.externalDrive = true;
+    // A Macintosh's second disk brings its external drive likewise, and the SE's third its upper one; the setup's run is
+    // the first disk alone.
+    for (const drive of ["externalDrive", "upperDrive"]) {
+        const choice = machine.choices.find(candidate => candidate.option === drive);
+        if (choice !== undefined && settingValue(choice, configuration) === true) options[drive] = true;
+    }
 
     const source = text("source");
     if (source !== undefined) {
@@ -440,9 +444,10 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         return { machineId: machine.id, kind: "cartridge", path: cartridge, options };
     }
 
-    // A disk or tape it starts with is what it runs, so the launch installs what takes it.
+    // A disk or tape it starts with is what it runs, so the launch installs what takes it. A disk in a later drive, the
+    // first left empty, isn't: the run would put it in the first.
     const diskOption = machine.diskOption ?? "disks";
-    const disk = diskOption === "disks" ? disks[0] : text(diskOption) ?? (diskOption === "diskImage" ? disks[0] : undefined);
+    const disk = diskOption === "disks" ? firstDisk : text(diskOption) ?? (diskOption === "diskImage" ? firstDisk : undefined);
     if (disk !== undefined && machine.diskFormats.length !== 0) return { machineId: machine.id, kind: "disk", path: disk, options };
     const tape = text(machine.tapeOption ?? "cassette");
     if (tape !== undefined && machine.tapeFormats.length !== 0) return { machineId: machine.id, kind: "tape", path: tape, options };

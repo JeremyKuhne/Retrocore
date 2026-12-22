@@ -135,6 +135,7 @@ internal sealed record CatalogMachine(
         Of("mac512k", "mac512k", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 512, screen: (64, 28)),
         Of("mac512ke", "mac512k", "macintosh", ProjectCpu.M68000, 0x1_0000, model: "512ke", ram: 512, screen: (64, 28)),
         Of("macplus", "macplus", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 1024, screen: (64, 28)),
+        Of("macse", "macse", "macintosh", ProjectCpu.M68000, 0x1_0000, ram: 1024, screen: (64, 28)),
         Of("colecovision", "colecovision", "coleco", ProjectCpu.Z80, 0x8000, ram: 1, screen: (32, 24)),
         Of("adam", "adam", "coleco", ProjectCpu.Z80, 0x8000, ram: 64, screen: (32, 24)),
         // The Alto's load address is its debug target's default (word 1000B); no project loads a program there.
@@ -150,7 +151,8 @@ internal sealed record CatalogMachine(
     /// </summary>
     internal bool NeedsDumps => Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K
-        or DebugMachines.MacPlus;
+        or DebugMachines.MacPlus
+        or DebugMachines.MacSE;
 
     /// <summary>
     ///  Gets every machine a project can target: the catalog's, but the ones without a project CPU.

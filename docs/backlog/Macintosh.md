@@ -1,8 +1,8 @@
 # Backlog: the early Macintosh (128K, 512K, Plus and SE)
 
-Status: **phases 2 to 5 started 2026-12-22.** The 128K, 512K, 512K enhanced, Plus and SE start the Finder, and all but
-the SE run in the debugger; the [progress](#progress) section has the detail. The proposed decisions below go ahead as
-written unless Jeremy changes them; each phase ends in a review.
+Status: **phases 2 to 5 started 2026-12-22.** The 128K, 512K, 512K enhanced, Plus and SE start the Finder and run in the
+debugger, the extension and the Desktop; the [progress](#progress) section has the detail. The proposed decisions below
+go ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The original Macintosh (1984) is a 68000 at 7.8336 MHz with 128 KB of memory, 64 KB of ROM, a 512-by-342
 black-and-white screen drawn from main memory, a sound generator that also reads main memory, a 6522 VIA for the
@@ -229,7 +229,7 @@ What it reuses:
 
 What is missing:
 
-- the SE in the debugger, the extension and the Desktop, and a stub of its processor-direct slot;
+- the names of the traps that [25] adds, such as the ADB Manager's;
 - blank SCSI images with partitions;
 - MFS and HFS readers.
 
@@ -269,17 +269,19 @@ What is missing:
 - **The serial ports** (phases 1 and 2): `SccSerialPort`, shared with the Lisa and the IIgs, on both channels, and
   the SCC's W/REQ as a request, on PA7. The ROM's serial driver, called by a program on a test disk, sends and receives
   at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
-- **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k`, `mac512k` or `macplus`,
-  with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `disks`, `externalDrive`, `parameterMemory`, `time` and
-  `sound` options, breakpoints and the call stack in the ROM and RAM, and programs loaded once the ROM has set up the
-  system (`MacDebugTargetTests`).
+- **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k`, `mac512k`, `macplus` or
+  `macse`, with the `model` (`512ke`), `ramKilobytes`, `hardDisks`, `disks`, `externalDrive`, `upperDrive`,
+  `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and RAM, and programs loaded
+  once the ROM has set up the system (`MacDebugTargetTests`).
 - **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's and IV's appendices [23] [24], whose two
   tables each agree. The Disassembly view writes trap words as macros, and the call stack takes one as a call that
   returns after it and names the routine it reached. A routine that returns through an address register, as Pascal's
   do, is followed until it returns (`MacTrapsTests`, `M68000CallStackTests`, `MacDebugTargetTests`).
 - **The low-memory globals' names** (phase 5): `LowMemory.asm` in the SDK, from the same volumes' appendices, 142 names
-  that the Memory view, its listing and expressions use (`MacDebugTargetTests`). `LowMemory128KRom.asm` has the 128K ROM's
-  own, from `$0B00`, where the 64K ROM's system heap starts.
+  that the Memory view, its listing and expressions use (`MacDebugTargetTests`). `LowMemory128KRom.asm` has the 128K
+  ROM's own, most of them from `$0B00`, where the 64K ROM's system heap starts, and `LowMemory256KRom.asm` the ones of
+  [25]'s appendix D that only the SE's ROM or its systems keep. The SE's Toolbox's trap table is at `$0E00`, and its
+  system heap starts at `$1600`.
 - **The SCSI chips** (phase 1): `Ncr5380`, `ScsiBus` and `ScsiHardDisk`, which has the ST225N's commands and is ready
   at once: Apple's package [33] says that the Plus can't start from a disk that answers a reset with Unit Attention
   (`Ncr5380Tests`, `ScsiHardDiskTests`).
@@ -297,9 +299,9 @@ What is missing:
   drive. Apple's ROM starts the Finder of Systems 4.1 and 6.0.8 from 800K disks with MAME's screens, from the upper
   drive too, and from the hard disk that HD SC Setup made on the Plus; the Finder writes the disk; and the keys, the
   button and the pointer reach low memory (`MacSETests`, `AdbTransceiverTests`, `Pic1654ProcessorTests`,
-  `MacPlusTests`). The processor-direct slot and the clients are left.
-- **The clients:** the first four models are in the extension's and the Desktop's catalogs and can be projects'
-  machines, with the mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or
+  `MacPlusTests`). Its processor-direct slot is empty.
+- **The clients:** the five models are in the extension's and the Desktop's catalogs and can be projects' machines, with
+  the mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, the SE's Control, and Shift or
   Command held with the mouse, are left.
 
 ### What phase 0 found
@@ -409,14 +411,13 @@ Then, from the documents (and the dumps where they hold the answer):
 
 ### 4. The SE
 
-- The BBU's map, the overlay's end, the bus error, the SCSI handshake and the second internal drive, built; the
-  processor-direct slot as a stub.
+- The BBU's map, the overlay's end, the bus error, the SCSI handshake and the second internal drive, built.
 - ADB: the transceiver (decision 4), the keyboard and mouse; System 4.x to 6.0.8 and a SCSI disk to the Finder, built.
 
 ### 5. The debugger
 
 - `MacDebugTarget` as the Lisa's: the 68000's registers, memory through the bus without side effects, the call stack,
-  the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save. Built, but for the SE.
+  the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save. Built.
 - Trap names in the disassembler and call stack, and low-memory globals' names, built [3] [4].
 - Breakpoints on a trap by name, as the Apple III has on SOS's calls.
 

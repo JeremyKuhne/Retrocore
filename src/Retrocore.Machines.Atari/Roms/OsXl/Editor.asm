@@ -52,8 +52,11 @@ DL_HIRES = $0F                      ;; ANTIC mode 15, 320 dots, the lines of mod
 
 DISPLAY_FIRST_XL = 12               ;; the first of the modes the XL added, 12-15
 DISPLAY_GRAPHICS_15 = 15            ;; the added mode whose screen crosses a 4K boundary, as modes 8-11 do
-DISPLAY_INTERNATIONAL = $CC         ;; the page of the international character set, for CHSALT
+DISPLAY_INTERNATIONAL = $CC         ;; the page of the international character set
 DISPLAY_SUPER_OFFSET = SUPER_CONTROL_CODES - CONTROL_CODES ;; from the control codes to those of SUPERF
+.if OS_1200XL_FIRST
+DISPLAY_SPLIT_TEXT = $0247          ;; nonzero lets S:'s mode 0 have a text window, but nothing in the ROM sets it
+.endif
 DL_VSCROLL = $20                    ;; ANTIC's bit in a mode line that scrolls it by VSCROL
 DL_DLI = $80                        ;; ANTIC's bit that raises a display list interrupt at the instruction's last line
 
@@ -85,12 +88,13 @@ EDITOR_INIT:
 ;; The display handler's (S:) open: sets up the display mode ICAX2 asks for, with a text window and a cleared screen
 ;; as ICAX1 asks.
 ;;
-;; Mode 0 opens as the screen editor does (<EDITOR_OPEN>), full and cleared whatever ICAX1 says. The open sets the
-;; character set, the colours and the tab stops, then allocates the screen memory down from RAMTOP and builds the
-;; display list below it, backwards, ending at the top of a page in modes 7-11, 14 and 15 so that it doesn't cross a 1K
-;; boundary. Modes 8-11 and 15 take a second LMS at the 4K boundary their screen crosses, and modes 9-11 set GTIA's mode
-;; in GPRIOR. A split screen's window is four text lines at RAMTOP-$A0, which TXTMSC holds; the graphics' screen
-;; starts at SAVMSC. MEMTOP ends just below the display list. Unless ICAX1 says not to, the screen is cleared and
+;; Mode 0 opens as the screen editor does (<EDITOR_OPEN>), full and cleared whatever ICAX1 says; but the 1200XL's
+;; revision 10, which has no CHSALT or DERRF, does as ICAX1 says there too once a program sets `DISPLAY_SPLIT_TEXT`. The
+;; open sets the character set, the colours and the tab stops, then allocates the screen memory down from RAMTOP and
+;; builds the display list below it, backwards, ending at the top of a page in modes 7-11, 14 and 15 so that it doesn't
+;; cross a 1K boundary. Modes 8-11 and 15 take a second LMS at the 4K boundary their screen crosses, and modes 9-11 set
+;; GTIA's mode in GPRIOR. A split screen's window is four text lines at RAMTOP-$A0, which TXTMSC holds; the graphics'
+;; screen starts at SAVMSC. MEMTOP ends just below the display list. Unless ICAX1 says not to, the screen is cleared and
 ;; the window's cursor homed. On an error the screen editor is opened again in mode 0.
 ;; In: ICAX1Z = the open mode (OSPLIT for a text window, OCLEAR not to clear), ICAX2Z = the display mode
 ;; Out: Y = the status, A = ATACHR (Y again on an error), DSTAT = SUCCES
@@ -103,6 +107,10 @@ DISPLAY_OPEN:
     lda ICAX2Z
     and #DISPLAY_MODE_BITS
     bne EDITOR_OPEN_MODE            ; a graphics mode
+.if OS_1200XL_FIRST
+    ldy DISPLAY_SPLIT_TEXT          ; mode 0 too, with ICAX1Z as it is
+    bne EDITOR_OPEN_MODE
+.endif
 
 ;; The screen editor's (E:) open, and the display handler's for mode 0: a full text screen, cleared.
 ;;
@@ -125,8 +133,10 @@ EDITOR_OPEN_MODE:
 EDITOR_OPEN_CHARACTERS:
     lda #>DISPLAY_CHARACTER_SET
     sta CHBAS
+.if OS_1200XL_FIRST = 0
     lda #DISPLAY_INTERNATIONAL
     sta CHSALT
+.endif
     lda #DISPLAY_CHACTL
     sta CHACT
     sta SDMCTL                      ; DISPLAY_DMA_NORMAL: the display list off while it's built
@@ -335,11 +345,17 @@ EDITOR_OPEN_TOP:
     lda DSTAT
     bpl EDITOR_OPEN_CLEAR
 EDITOR_OPEN_ERROR:
+.if OS_1200XL_FIRST
+    pha                             ; no room: open mode 0, and return this one's error
+    jsr EDITOR_OPEN
+    pla
+.else
     sta DERRF                       ; no room: open mode 0, and return this one's error
     jsr EDITOR_OPEN
     lda DERRF
     ldy #0
     sty DERRF
+.endif
     tay
     rts
 EDITOR_OPEN_CLEAR:
@@ -491,6 +507,7 @@ DISPLAY_SHOW_CURSOR:
 ;; Keeps: X
 DISPLAY_RETURN:
     ldy DSTAT
+.if OS_1200XL_FIRST = 0
     jmp DISPLAY_RETURN_STATUS
 
 ;; What the machine does with nothing to run, where PUPDIV and DOSVEC lead: the self-test, or the 1200XL's logo.
@@ -502,6 +519,7 @@ POWER_UP_DISPLAY:
     jmp SELF_TEST
 .endif
 DISPLAY_RETURN_STATUS:
+.endif
     lda #SUCCES
     sta DSTAT
     lda ATACHR
@@ -510,20 +528,27 @@ DISPLAY_RETURN_STATUS:
 DISPLAY_IGNORE:
     rts
 
-;; The close of E: and S:. It ends fine scrolling, by opening the editor again without it.
+;; The close of E: and S:. It ends fine scrolling, by opening the editor again without it; the 1200XL's revision 10 only
+;; puts VDSLST back, with FINE and the interrupt still on.
 ;; Out: Y = the status, A = ATACHR, DSTAT = SUCCES, as <DISPLAY_RETURN> returns
 EDITOR_CLOSE:
     bit FINE
     bpl DISPLAY_RETURN
+.if OS_1200XL_FIRST = 0
     lda #NMI_VBLANK
     sta NMIEN
     lda #$00
     sta FINE
+.endif
     lda #<IGNORE_NMI
     sta VDSLST
     lda #>IGNORE_NMI
     sta VDSLST+1
+.if OS_1200XL_FIRST
+    bne DISPLAY_RETURN              ; always
+.else
     jmp EDITOR_OPEN
+.endif
 
 ;; The screen editor's (E:) get: returns the next character of a logical line, reading the line from the screen once
 ;; RETURN has been pressed.

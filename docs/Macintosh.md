@@ -1,26 +1,28 @@
-# The Macintosh 128K, 512K, 512K enhanced and Plus
+# The Macintosh 128K, 512K, 512K enhanced, Plus and SE
 
 Retrocore's Macintosh is [`MacintoshMachine`](../src/Retrocore.Machines.Macintosh/MacintoshMachine.cs): Apple's
 Macintosh of January 1984, a 68000 at 7.8336 MHz with 128 KB of memory, and the 512K of the same year, the same board
 with 512 KB, and the Macintosh Plus of 1986, with 1, 2, 2.5 or 4 MB, a 128 KB ROM and a SCSI port. The 512K enhanced,
-also of 1986, is the 512K with the Plus's ROM and floppy drive. Each has a 512-by-342 black-and-white screen, a keyboard
-and mouse, one floppy drive or two (400K, and 800K on the Plus and the 512K enhanced), two serial ports, a clock with
-parameter RAM and a speaker. They run Apple's ROMs, from dumps you supply, and start the Finder from a System disk's
-image, the Plus from a SCSI hard disk's too. This guide covers launching them, what debugging them shows and what is not
-modeled. [The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes
-next. The Macintosh SE is built and tested, but can't be launched yet.
+also of 1986, is the 512K with the Plus's ROM and floppy drive. The Macintosh SE of 1987 has the Plus's memory and ports
+on a new board, with a 256 KB ROM, its keyboard and mouse on the Apple Desktop Bus, and room for a second floppy drive
+inside. Each has a 512-by-342 black-and-white screen, a keyboard and mouse, one floppy drive or more (400K on the 128K
+and 512K, 800K on the others), two serial ports, a clock with parameter RAM and a speaker. They run Apple's ROMs, from
+dumps you supply, and start the Finder from a System disk's image, the Plus and the SE from a SCSI hard disk's too. This
+guide covers launching them, what debugging them shows and what is not modeled. [The plan](backlog/Macintosh.md) has how
+the machine was worked out from Apple's documents, and what comes next.
 
 ## Launching
 
 **Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the Macintosh 128K, the Macintosh
-512K, the Macintosh 512K enhanced and the Macintosh Plus, which start as they are, asking for a disk, or with a disk
-image in the internal drive. A launch configuration names one with `"machine": "mac128k"`, `"mac512k"` or `"macplus"`,
-the 512K enhanced being `"mac512k"` with `"model": "512ke"`. A project's target can name any of them as its machine,
-that one as `mac512ke`, with `68000` as its CPU.
+512K, the Macintosh 512K enhanced, the Macintosh Plus and the Macintosh SE, which start as they are, asking for a disk,
+or with a disk image in the internal drive. A launch configuration names one with `"machine": "mac128k"`, `"mac512k"`,
+`"macplus"` or `"macse"`, the 512K enhanced being `"mac512k"` with `"model": "512ke"`. A project's target can name any
+of them as its machine, that one as `mac512ke`, with `68000` as its CPU.
 
 The ROMs are the two chips of MAME's `mac128k`, `mac512k`, `mac512ke` or `macplus` set, unzipped, in the folder
 `romDirectory` names, else `RETROCORE_MAC_ROMS`, else the cache's `mac-roms/extract` folder, there or in the set's own
-folder. The SDK has no source for them yet, so a launch needs them.
+folder. The SE's `macse` set has its ROM in one file, `macse.rom`, and the firmware of its Apple Desktop Bus
+transceiver, `342s0440-b.bin`. The SDK has no source for them yet, so a launch needs them.
 
 | Set | High bytes | Low bytes |
 | --- | --- | --- |
@@ -32,44 +34,49 @@ folder. The SDK has no source for them yet, so a launch needs them.
 | Option | What it does |
 | --- | --- |
 | `model` | The 512K's: `512k` (the default) or `512ke`, the 512K enhanced. |
-| `ramKilobytes` | The Plus's memory: 1024 (the default), 2048, 2560 or 4096. |
-| `disks` | DiskCopy 4.2 images (`.dc42` or `.image`), or raw ones, a disk's sectors alone (`.img` or `.dsk`), of 400K disks and, on the Plus and the 512K enhanced, 800K ones: the internal drive's, then the external one's. |
+| `ramKilobytes` | The Plus's or SE's memory: 1024 (the default), 2048, 2560 or 4096. |
+| `disks` | DiskCopy 4.2 images (`.dc42` or `.image`), or raw ones, a disk's sectors alone (`.img` or `.dsk`), of 400K disks and, on the 512K enhanced, the Plus and the SE, 800K ones: the internal drive's, the external one's, then the SE's second internal one's. A `null` leaves its drive empty. |
 | `externalDrive` | Plugs in the external drive; on by default when `disks` has a second entry, else off. |
-| `hardDisks` | The Plus's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
-| `parameterMemory` | A file that keeps the clock chip's parameter RAM (20 bytes, or 256 on the Plus and the 512K enhanced), the Control Panel's settings, between sessions, as the battery does. It loads at the launch when it exists, and is saved as the session ends and, once the RAM has changed, at the recovery journal's checkpoints. |
+| `upperDrive` | Puts in the SE's second internal drive, above the first; on by default when `disks` has a third entry, else off. |
+| `hardDisks` | The Plus's or SE's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
+| `parameterMemory` | A file that keeps the clock chip's parameter RAM (20 bytes, or 256 on the 512K enhanced, the Plus and the SE), the Control Panel's settings, between sessions, as the battery does. It loads at the launch when it exists, and is saved as the session ends and, once the RAM has changed, at the recovery journal's checkpoints. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
 | `sound` | `speaker` (the default) or `off`. |
-| `bootSeconds` | How long to run before stopping, from the reset entry. When the launch loads a program it is 5 by default, as the ROM tests memory and sets up the system first; on the Plus it is 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, and on the 512K enhanced 9, as their ROM's memory test takes about 7 seconds a megabyte; else 0. |
+| `bootSeconds` | How long to run before stopping, from the reset entry. When the launch loads a program it is 5 by default, as the ROM tests memory and sets up the system first; on the Plus it is 13, 21, 25 or 37 with 1, 2, 2.5 or 4 MB, and on the 512K enhanced 9, as their ROM's memory test takes about 7 seconds a megabyte; on the SE, whose test is quicker, it is 10, 15, 17.5 or 25; else 0. |
 | `screen` | `white` (the default), `green` or `amber`. |
 
 A launch stops where the 68000's reset exception enters the ROM. Its program (`source` or `program`) loads into RAM at
 `$010000` by default, where the 64 KB ROMs read a disk's boot blocks to, and the PC is set to that address. The program
-runs in supervisor mode on the ROM's own stack: just below it, or with the 128 KB ROM at the middle of memory.
+runs in supervisor mode on the ROM's own stack: just below it, or with the larger ROMs at the middle of memory.
 
 ## The keyboard and the mouse
 
 Letters, digits and symbols type the U.S. keyboard's keys, and Enter, Backspace and Tab its Return, Backspace and Tab.
-The Macintosh has no Control key and no Escape: Ctrl with a letter types Command with it, such as Ctrl+Q for Command-Q.
-The arrow keys are the Plus's; the other models' keyboard has none. The Plus's keypad isn't reached from the host's
-keyboard, whose own keypad types the digits and symbols of the main keys. Typing presses Shift and Command only with a
-character, so they can't be held while the mouse is clicked, and Option isn't reached yet.
+Ctrl with a letter types Command with it, such as Ctrl+Q for Command-Q: the Macintosh had no Control key until the SE,
+whose own isn't reached yet. The arrow keys are the Plus's and the SE's, and Esc the SE's; the other models' keyboard
+has none of them. The keypad, where there is one, isn't reached from the host's keyboard, whose own keypad types the
+digits and symbols of the main keys. Typing presses Shift and Command only with a character, so they can't be held while
+the mouse is clicked, and Option isn't reached yet.
 
-In the editor, a click on the screen captures the mouse, and Esc lets it go. In the desktop app the pointer over the
-picture moves the Macintosh's. Each dot the pointer moves is a step of the mouse. With the Control Panel's mouse
-tracking on, the ROM moves its own pointer further when the mouse goes fast, so in the desktop app the two can drift
-apart; pushing against the screen's edge brings them together. The key bar's Reset presses the reset switch.
+In the editor, a click on the screen captures the mouse, and Esc lets it go, without typing Escape on the SE. In the
+desktop app the pointer over the picture moves the Macintosh's. Each dot the pointer moves is a step of the mouse. With
+the Control Panel's mouse tracking on, the ROM moves its own pointer further when the mouse goes fast, so in the desktop
+app the two can drift apart; pushing against the screen's edge brings them together. The key bar's Reset presses the
+reset switch.
 
 ## Disks
 
 The drives save to their images: a DiskCopy 4.2 image with the 12 bytes of tags that each sector has, and a raw one
-without them, which the Finder doesn't need. An image's size, not its name, says that it is raw: 409,600 bytes for a 400K
-disk and 819,200 for an 800K one. **New Blank Image...** on a drive makes an empty 400K disk, or on the Plus and
-the 512K enhanced an 800K one too, which the Finder asks to initialize. The Macintosh ejects disks itself, by its
-software and not a button: a changed disk it ejects is kept, as `ejected`, until a `save`, `insertAgain` or `discard`
-names it (see [Devices](Devices.md)).
+without them, which the Finder doesn't need. An image's size, not its name, says that it is raw: 409,600 bytes for a
+400K disk and 819,200 for an 800K one. **New Blank Image...** on a drive makes an empty 400K disk, or on the 512K
+enhanced, the Plus and the SE an 800K one too, which the Finder asks to initialize. The Macintosh ejects disks itself,
+by its software and not a button: a changed disk it ejects is kept, as `ejected`, until a `save`, `insertAgain` or
+`discard` names it (see [Devices](Devices.md)).
 
 A System disk for the 128K or 512K is a 400K disk, with System 1 to 3. The Plus starts from those of the first systems
-too, and from 800K ones, up to System 6.0.8 at least, from which the 512K enhanced starts too.
+too, and from 800K ones, up to System 6.0.8 at least, from which the 512K enhanced starts too. The SE starts from 800K
+disks, of System 4.1 and 6.0.8. Its ROM waits some 13 seconds for a hard disk before it reads a floppy one, and tries
+the upper drive last: the Finder shows some 70 seconds after the power comes on from there.
 
 ### SCSI hard disks
 
@@ -86,7 +93,7 @@ disks only then.
 
 Breakpoints, stepping and the call stack work in the ROM and in RAM, over the 68000's 24-bit addresses, as on the
 [Lisa](Lisa.md). Addresses are read as the board decodes them now: until the ROM turns the overlay off, soon after a
-reset, the ROM is at 0 and RAM at `$600000`.
+reset, the ROM is at 0 and RAM at `$600000`. The SE's overlay ends when the ROM's own addresses are first used.
 
 The Toolbox and the Operating System are called with trap words, `$A000` to `$AFFF`, and the Disassembly view writes
 them as *Inside Macintosh*'s macros, with their flags: `_GetNextEvent`, `_NewHandle ,SYS,CLEAR`. A trap is a call: a
@@ -100,11 +107,13 @@ a system that adds them, such as one with HFS. The Memory view shows trap words 
 
 The system's low-memory globals, such as `Ticks` at `$016A` and `ResErr` at `$0A60`, have *Inside Macintosh*'s names in
 expressions and, once the ROM has turned the overlay off, in the Memory view and its listing, from the SDK's
-[`LowMemory.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory.asm). The Plus and the 512K enhanced have the 128K
-ROM's own too, from [`LowMemory128KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory128KRom.asm), such as
-`SysFontFam` at `$0BA6`.
+[`LowMemory.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory.asm). The 512K enhanced, the Plus and the SE have
+the 128K ROM's own too, from [`LowMemory128KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory128KRom.asm),
+such as `SysFontFam` at `$0BA6`, and the SE a few more, such as `TimeDBRA` at `$0D00`, from
+[`LowMemory256KRom.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory256KRom.asm).
 
 ## What is not modeled
 
 - The two serial ports send to a file and take what the host sends, and their far end is always ready.
 - The keyboard's two-key rollover.
+- Cards in the SE's processor-direct slot, which is empty.

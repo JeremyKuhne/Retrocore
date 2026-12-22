@@ -1047,10 +1047,11 @@ confirmations' simplification, then judging whether capped copies can replace th
      its id), which puts it back, asking first about a changed disk there. A drive that the machine can eject from
      itself (`IEjectingSlot`, the 3.5 drive) hands the host each disk it ejected; a changed one is kept in the
      drive's `ejected` list until it is saved, put back (`insertAgain`) or let go (`discard`, with Undo), and a save
-     works on a disk out of its drive. `differences` says what a disk changed against its image as the file is now,
-     by the image's unit: sectors on tracks for a `.dsk`, JV1 or JVC, blocks for a block image or 2MG; WOZ, DMK and
-     JV3 give none. In the Drives view, **Revert to Image** is in the drive's menu and in the stale prompt, and shows
-     a notification with **Undo** ("Reverted Drive 1 to work.woz; 14 changed sectors were dropped."); the eject,
+     works on a disk out of its drive. `differences` says what a disk changed against its image, by the image's unit:
+     sectors on tracks for a `.dsk`, JV1 or JVC, blocks for a block image or 2MG; WOZ, DMK and JV3 give none, and nor
+     does an image changed since the disk matched it. In the Drives view, **Revert to Image** is in the drive's menu
+     and in the stale prompt, and shows a notification with **Undo** ("Reverted Drive 1 to work.dsk; 14 changed sectors
+     were dropped.", or "its changes were dropped" where `differences` gives none, as for a stale image); the eject,
      insert and Undo prompts for a changed disk offer **Save**, **Save As...** and **Discard**, saying what changed,
      and a discard shows **Undo**; a changed disk's tooltip says what changed once the pointer is on it; and the
      machine's ejected disks are rows under their drive with **Save**, **Insert Again** and **Discard**, counted in

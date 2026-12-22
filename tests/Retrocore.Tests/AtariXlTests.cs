@@ -40,10 +40,10 @@ public class AtariXlTests
     }
 
     // A machine on the SDK's builds of its OS and of the revision of Atari BASIC it was sold with, if any.
-    private static AtariMachine SdkMachine(AtariModel model)
+    private static AtariMachine SdkMachine(AtariModel model, int? build = null)
     {
         string sources = AtariSdkModules.SdkDirectory(directory: null);
-        int os = model switch
+        int os = build ?? model switch
         {
             AtariModel.Atari1200XL => AtariSdkModules.Os1200XL,
             AtariModel.Atari600XL => AtariSdkModules.Os600XL,
@@ -205,10 +205,13 @@ public class AtariXlTests
     /// <summary>
     ///  The 1200XL, with no BASIC, starts its logo, and HELP goes from there to the self-test.
     /// </summary>
+    /// <param name="os">The OS's revision, on its SDK build.</param>
     [TestMethod]
-    public void The1200XLStartsTheSelfTestFromItsLogo()
+    [DataRow(AtariSdkModules.Os1200XLFirst)]
+    [DataRow(AtariSdkModules.Os1200XL)]
+    public void The1200XLStartsTheSelfTestFromItsLogo(int os)
     {
-        AtariMachine machine = Machine(AtariModel.Atari1200XL);
+        AtariMachine machine = SdkMachine(AtariModel.Atari1200XL, os);
         for (int frame = 0; frame < 300; frame++) { machine.RunFrame(); }
         machine.Bus.Area(0x5000).Should().Be(AtariMemoryArea.Ram);
         machine.Bus.Area(0xA000).Should().Be(AtariMemoryArea.Ram);
@@ -237,12 +240,16 @@ public class AtariXlTests
     }
 
     /// <summary>
-    ///  CTRL+F1 turns the keyboard off and lights L1, and CTRL+F4 chooses the international characters and lights L2.
+    ///  CTRL+F1 turns the keyboard off and lights L1, and CTRL+F4 chooses the international characters and lights L2,
+    ///  in both of the 1200XL's OSs. Only revision 11 keeps a program's own character set to swap back to.
     /// </summary>
+    /// <param name="os">The OS's revision, on its SDK build.</param>
     [TestMethod]
-    public void The1200XLsLightsFollowItsKeys()
+    [DataRow(AtariSdkModules.Os1200XLFirst)]
+    [DataRow(AtariSdkModules.Os1200XL)]
+    public void The1200XLsLightsFollowItsKeys(int os)
     {
-        AtariMachine machine = Machine(AtariModel.Atari1200XL);
+        AtariMachine machine = SdkMachine(AtariModel.Atari1200XL, os);
         for (int frame = 0; frame < 300; frame++) { machine.RunFrame(); }
         AtariBus bus = machine.Bus;
         Lights().Should().Be((false, false));
@@ -250,6 +257,12 @@ public class AtariXlTests
         Press(AtariKey.F4).Should().Be((false, false));
         Press(AtariKey.F1).Should().Be((true, false));
         Press(AtariKey.F1).Should().Be((false, false));
+
+        bus.Write(0x02F4, 0x90);        // CHBAS
+        Press(AtariKey.F4).Should().Be((false, true));
+        bus.Peek(0x02F4).Should().Be(0xCC);
+        Press(AtariKey.F4).Should().Be((false, false));
+        bus.Peek(0x02F4).Should().Be((byte)(os == AtariSdkModules.Os1200XL ? 0x90 : 0xE0));
 
         (bool, bool) Lights() => (bus.KeyboardLight, bus.InternationalLight);
 

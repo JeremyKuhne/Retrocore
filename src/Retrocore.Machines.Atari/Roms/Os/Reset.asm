@@ -11,7 +11,6 @@ RESET_LEFT_MARGIN = 2               ;; LMARGN's start-up value: the two leftmost
 RESET_RIGHT_MARGIN = 39             ;; RMARGN's start-up value, for a 38-character line
 RESET_MEMLO = $0700                 ;; MEMLO's start-up value, the bottom of free memory before a boot moves it
 RESET_MESSAGE_LENGTH = $FF          ;; the longest message the start-up prints; each ends sooner, at its end of line
-CONSOL_START = $01                  ;; START's bit in CONSOL, 0 while held
 MEMORY_TEST_STEP = $10              ;; the memory test's step, in pages: it tests the first byte of each 4K block
 RIGHT_SLOT_RAM = $90                ;; a RAMSIZ at or above this: RAM reaches into the right slot, so no cartridge
 LEFT_SLOT_RAM = $B0                 ;; a RAMSIZ at or above this: RAM reaches into the left slot, so no cartridge

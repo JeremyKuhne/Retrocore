@@ -410,15 +410,16 @@ public sealed partial class ProjectHeaderTests
     [DataRow("6809", "coco1", "colorbasic", "ColorBasic")]
     [DataRow("6809", "coco2", "diskbasic", "ColorBasic")]
     [DataRow("6809", "coco3", "colorbasic", "ColorBasic")]
+    [DataRow("tms9900", "ti99-4a", "bare", "")]
     public void PortableMacrosAreCleanInTheEditor(string cpu, string machine, string environment, string modules)
     {
         Write("retrocore.json", $$"""
-            { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s", "more.s"], "targets": { "t": { "machine": "{{machine}}", "environment": "{{environment}}" } } }
+            { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s", "more.s"], "targets": { "t": { "machine": "{{machine}}", "environment": "{{environment}}"{{(cpu == "tms9900" ? ", \"options\": { \"memoryExpansion\": true }" : "")}} } } }
             """);
 
         const string Uses = ".include <rc.inc>\n.section CODE\n    rc_cls\n    rc_putchar\n    rc_getkey\n    rc_getline Line, 2\n";
         Write("main.s", $"{Uses}    rc_exit\n.section BSS\nLine:\n    .res 2\n");
-        Write("more.s", $"{Uses}    {(cpu == "z80" ? "RET" : "rts")}\n");
+        Write("more.s", $"{Uses}    {(cpu == "z80" ? "RET" : cpu == "tms9900" ? "b *R11" : "rts")}\n");
         ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
         TargetBuild build = ProjectBuild.Assemble(target);
         build.Result.Symbols.Should().ContainKey("Rc::PutChar");
@@ -485,6 +486,63 @@ public sealed partial class ProjectHeaderTests
         ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
         Action build = () => ProjectBuild.Assemble(target);
         build.Should().Throw<ProjectException>().WithMessage("*not yet built for this target's machine*");
+    }
+
+    /// <summary>
+    ///  On the TI-99/4A the portable macros need the memory expansion, and say so without it.
+    /// </summary>
+    [TestMethod]
+    public void TheTi99sPortableMacrosNeedItsMemoryExpansion()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "tms9900", "sources": ["main.s"], "targets": { "t": { "machine": "ti99-4a", "environment": "bare" } } }
+            """);
+
+        Write("main.s", ".include <rc.inc>\n.section CODE\n");
+        ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
+        Action build = () => ProjectBuild.Assemble(target);
+        build.Should().Throw<ProjectException>().WithMessage("*need its memoryExpansion option*");
+    }
+
+    /// <summary>
+    ///  Each section of a TMS 9900 program starts at an even address, where its words are, whatever the one before it
+    ///  ends at, and a source's <c>.align 2</c> keeps the words after another source's odd bytes there.
+    /// </summary>
+    [TestMethod]
+    public void Tms9900SectionsStartAtWords()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "tms9900", "sources": ["main.s", "more.s"], "targets": { "t": { "machine": "ti99-4a", "environment": "bare", "options": { "memoryExpansion": true } } } }
+            """);
+
+        Write("main.s", ".section CODE\nMain:\n    jmp Main\n.section RODATA\n    .byte 1\n.section DATA\n    .byte 2\n.section BSS\n    .res 1\n");
+        Write("more.s", ".section BSS\n.align 2\nWord:\n    .res 2\n");
+        AssemblyResult result = ProjectBuild.Assemble(RetrocoreProject.Load(_folder).Target("t")).Result;
+        result.Sections.Where(section => section.Size > 0).Select(section => section.Origin)
+            .Should().Equal(0xA000, 0xA002, 0xA004, 0xA006);
+
+        result.Symbols["Word"].Should().Be(0xA008);
+
+        // Placed high, the program's size takes in the sections past the bytes that align them: from >A000 to >A2FF
+        // with 0x2F6 more of BSS, it goes three pages below the end, and with one more word, four.
+        Write("retrocore.json", """
+            {
+              "sdk": "1", "cpu": "tms9900", "sources": ["main.s", "more.s"],
+              "targets": {
+                "t": {
+                  "machine": "ti99-4a", "environment": "bare", "options": { "memoryExpansion": true },
+                  "memoryMap": { "high": "$BFFF" }
+                }
+              }
+            }
+            """);
+
+        foreach ((int size, int load) in ((int, int)[])[(0x2F6, 0xBD00), (0x2F8, 0xBC00)])
+        {
+            Write("more.s", $".section BSS\n.align 2\nWord:\n    .res 2 + {size}\n");
+            ProjectBuild.Assemble(RetrocoreProject.Load(_folder).Target("t")).Result
+                .Sections.Where(section => section.Size > 0).Min(section => section.Origin).Should().Be(load);
+        }
     }
 
     /// <summary>

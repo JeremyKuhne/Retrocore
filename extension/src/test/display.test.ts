@@ -222,6 +222,25 @@ test("on the Lisa, a click locks the pointer and the mouse moves the Lisa's mous
     assert.deepEqual(posted.splice(0), [{ mouse: { pressed: true } }]);
 });
 
+test("on the Macintosh, the mouse moves in dots, and Ctrl with a letter is Command with it", () => {
+    const { posted, screen, window, frames, byId } = loadPanel();
+    screen.clientWidth = 1024;
+    screen.clientHeight = 684;
+    window.dispatch("message", { data: {
+        machine: "mac512k", rows: [], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    assert.match((byId.get("mouseState") as Element).textContent, /^Macintosh mouse · click the screen to capture/);
+    screen.dispatch("mousedown", { button: 0 });
+    posted.splice(0);
+    screen.dispatch("mousemove", { movementX: 7, movementY: -4 });
+    frames.splice(0).forEach(callback => callback());
+    assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }]);
+    screen.dispatch("keydown", { key: "q", code: "KeyQ", ctrlKey: true });
+    screen.dispatch("keydown", { key: "[", code: "BracketLeft", ctrlKey: true });
+    assert.deepEqual(posted.splice(0), [{ code: 0x91 }], "Command-Q, and nothing for a symbol");
+});
+
 test("on the Alto, the mouse moves in its display's points and its three buttons are the left, middle and right", () => {
     const { posted, screen, window, document, frames, byId } = loadPanel();
     screen.clientWidth = 1212;
@@ -646,7 +665,7 @@ test("the PET's key bar has Stop and Clr, the shifted HOME", () => {
     assert.match(bar, /data-code="3"[^>]*>Stop</);
     assert.match(bar, /data-code="147"[^>]*>Clr</);
     assert.match(bar, /id="pet-reset"[^>]*>Reset</);
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa colecovision adam ti99-4a"/, "the machines with sound, the Lisa among them, have the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k colecovision adam ti99-4a"/, "the machines with sound, the Lisa among them, have the Sound button");
 });
 
 test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, HOME, the Commodore key and f1-f8", () => {
@@ -1203,7 +1222,7 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
     for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa colecovision adam ti99-4a"/, "the Atari has the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k colecovision adam ti99-4a"/, "the Atari has the Sound button");
 });
 
 test("the Adam's keys that type nothing are 128 plus their place in its matrix, and its smart keys are buttons", () => {
@@ -1229,18 +1248,19 @@ test("the Adam's keys that type nothing are 128 plus their place in its matrix, 
     }
 });
 
-test("the TI-99/4A types Enter and its characters, and its key bar power cycles it", () => {
+test("the TI-99/4A types its characters and FCTN keys, and its key bar has the rest and power cycles it", () => {
     const { posted, screen, byId, window } = loadPanel();
     window.dispatch("message", { data: {
         machine: "ti99-4a", rows: [""], cycles: 1, running: true,
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
     } });
     posted.splice(0);
-    for (const key of ["Enter", "a", "A"]) {
+    for (const key of ["Enter", "a", "A", "Escape", "Delete", "Insert", "Tab", "Backspace", "ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home"]) {
         screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: key === "A" });
     }
-    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code), [13, 97, 65]);
-    assert.match((byId.get("hint") as Element).textContent, /FCTN editing keys not yet/);
+    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code),
+        [13, 97, 65, 130, 131, 132, 129, 136, 136, 137, 138, 139, 142]);
+    assert.match((byId.get("hint") as Element).textContent, /Esc: CLEAR/);
     byId.get("ti99-reset")?.dispatch("click", { shiftKey: false });
     assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
 });

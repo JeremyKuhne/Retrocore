@@ -4,10 +4,10 @@
 ;; A project includes it as <rc.inc>, in as many of its sources as call the macros. It includes the target's
 ;; <environment.inc>, and its `machine.inc` where the machine's routines use it, each assembled once a build however
 ;; many sources include it, and, the first time a build includes it, assembles the routines the macros call into the
-;; program's CODE, RODATA and BSS sections, a few hundred bytes at most. Each target's routines use its ROM's or its
-;; system's own console, so what a program writes shows where the machine's own output shows, and what it reads is
-;; edited as the machine edits a line. Where the environment starts the program at its first byte, as `cpm` and `sos`
-;; do, the program puts its jump to its entry in STARTUP, which comes before CODE.
+;; program's code and data sections, a kilobyte or so at most. Each target's routines use its ROM's or its system's own
+;; console, so what a program writes shows where the machine's own output shows, and what it reads is edited as the
+;; machine edits a line. Where the environment starts the program at its first byte, as `cpm` and `sos` do, the program
+;; puts its jump to its entry in STARTUP, which comes before CODE.
 ;;
 ;; Characters are ASCII. <RC_NEWLINE> ends a line, as the machine ends one. A machine that shows no lowercase letters
 ;; shows them as capitals, and a machine whose keyboard gives capitals alone gives capitals. Only letters are
@@ -23,7 +23,8 @@
 ;; | `rc_exit` | Ends the program as its environment ends one. It never comes back to the program. |
 ;;
 ;; Each keeps every register but A and the flags: X and Y on the 6502, BC, DE, HL, IX and IY on the Z80, and B, X, Y
-;; and U on the 6809.
+;; and U on the 6809. The TMS 9900 has no A: the character is in the high byte of R0, where `MOVB` puts one, and a
+;; line's length is the word in R0. Its other registers and its status are kept.
 
 .ifndef RC_INC
 
@@ -41,6 +42,8 @@ RC_NEWLINE = $0D
 .include <rc/z80.inc>
 .elseif .defined(RC_CPU_6809)
 .include <rc/6809.inc>
+.elseif .defined(RC_CPU_TMS9900)
+.include <rc/tms9900.inc>
 .else
 .error "The SDK's portable macros are not yet built for this target's CPU."
 .endif

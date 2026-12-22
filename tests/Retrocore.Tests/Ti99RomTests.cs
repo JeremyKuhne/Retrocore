@@ -4,6 +4,8 @@
 
 using System.Text;
 using System.Text.Json.Nodes;
+using Retrocore.Assembler;
+using Retrocore.Debug.Project;
 using Retrocore.Hosting;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media.Floppy;
@@ -43,6 +45,37 @@ public class Ti99RomTests
         screen.Should().Contain(">10 REM !\"#$%&'()*+,-./ ");
         screen.Should().Contain(">20 REM :;<=>?@[\\]^_`{|}~ ");
         screen.Should().Contain("TYPED EARLY-OK 8");
+    }
+
+    /// <summary>
+    ///  TI BASIC takes its editing keys: the arrows, DEL, INS and ERASE change a line, CLEAR stops a program, the up
+    ///  arrow brings a line back to edit, and QUIT goes to the title screen.
+    /// </summary>
+    [TestMethod]
+    public void EditingKeysReachTiBasic()
+    {
+        const string Left = "\u0088", Right = "\u0089", Up = "\u008B", Delete = "\u0083", Insert = "\u0084";
+        const string Erase = "\u0087", Clear = "\u0082", Quit = "\u0085";
+        Ti99Machine machine = Start();
+        string Lefts(int count) => string.Concat(Enumerable.Repeat(Left, count));
+        Type(machine, $"LOST{Erase}10 PRIMTT \"GOD\"{Left}{Left}{Insert}O{Lefts(8)}N{Delete}\r");
+        Type(machine, "20 GOTO 20\rLIST\r");
+        machine.Run(Second);
+        Screen(machine).Should().Contain("  10 PRINT \"GOOD\"").And.Contain("  20 GOTO 20").And.NotContain("LOST");
+
+        Type(machine, "RUN\r");
+        machine.Run(Second);
+        Type(machine, Clear);
+        machine.Run(Second);
+        Screen(machine).Should().Contain("GOOD").And.Contain("BREAKPOINT AT 20");
+
+        Type(machine, $"10{Up}{Right}{Right}{Right}{Right}{Right}{Right}{Right}F\rLIST 10\r");
+        machine.Run(Second);
+        Screen(machine).Should().Contain("10 PRINT \"FOOD\"");
+
+        Type(machine, Quit);
+        machine.Run(4 * Second);
+        Screen(machine, offset: 0).Should().Contain("READY-PRESS ANY KEY TO BEGIN");
     }
 
     /// <summary>
@@ -110,6 +143,148 @@ public class Ti99RomTests
     }
 
     /// <summary>
+    ///  The SDK's portable macros edit a line with TI BASIC's keys, keep to its room, scroll the screen, and leave the
+    ///  console's workspace and stack word as the program had them.
+    /// </summary>
+    [TestMethod]
+    public void PortableMacrosEditLinesAndScroll()
+    {
+        const int Room = 41;
+        string folder = Directory.CreateTempSubdirectory("retrocore-ti99-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(folder, "retrocore.json"), """
+                {
+                  "sdk": "1", "cpu": "tms9900", "sources": ["main.s"], "entry": "Main",
+                  "targets": {
+                    "t": { "machine": "ti99-4a", "environment": "bare", "options": { "memoryExpansion": true } }
+                  }
+                }
+                """);
+
+            // A value for each of the console's registers.
+            string pattern = string.Concat(
+                Enumerable.Range(0, 16).Select(register => $"    li   R{register}, {register} * $765\n"));
+
+            File.WriteAllText(Path.Join(folder, "main.s"), $"""
+                .include <rc.inc>
+                .section CODE
+                Main:
+                    lwpi GplWorkspace
+                {pattern}
+                    mov  R3, @$8380
+                    lwpi Scratchpad
+                Again:
+                    li   R0, '>' * $100
+                    rc_putchar
+                    rc_getline Line, {Room}
+                    mov  R0, @Length
+                    inc  @Lines
+                    li   R1, GplWorkspace
+                    li   R2, Kept
+                Keep:
+                    mov  *R1+, *R2+
+                    ci   R1, GplWorkspace + 32
+                    jne  Keep
+                    mov  @$8380, *R2
+                    li   R1, Line
+                Next:
+                    movb *R1+, R0
+                    jeq  Shown
+                    rc_putchar
+                    jmp  Next
+                Shown:
+                    li   R0, RC_NEWLINE * $100
+                    rc_putchar
+                    jmp  Again
+                .section DATA
+                Lines: .dbyt 0
+                Length: .dbyt 0
+                .section BSS
+                Kept: .res 34
+                Line: .res {Room}
+                """);
+
+            RequireDumps([]);
+            TargetBuild build = ProjectBuild.Assemble(RetrocoreProject.Load(folder).Target("t"));
+            AssemblyResult program = build.Result;
+            Ti99DebugTarget target = Ti99DebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = RomRoot,
+                ["sound"] = "off",
+                ["memoryExpansion"] = true
+            });
+
+            Ti99Machine machine = target.Machine;
+            foreach ((int address, ReadOnlyMemory<byte> bytes) in build.Segments) { target.Load(address, bytes.Span); }
+            target.ProgramCounter = (uint)program.Symbols["Main"];
+            machine.Run(Second);
+
+            Enter("abc", () => Press(Ti99Key.S), "d", "abd");
+            Enter("xyz", () => Press(Ti99Key.D3), "q", "q");
+            Enter("gone", () => Press(Ti99Key.V), "~", "gone~");
+            Row(0).Should().Be(">abd");
+            Row(1).Should().Be("abd");
+            Row(3).Should().Be("q");
+
+            // CLEAR ends the line itself, and leaves it empty.
+            Type(machine, "lost");
+            Press(Ti99Key.D4);
+            Word("Length").Should().Be(0);
+            Word("Lines").Should().Be(4);
+
+            // The room keeps a character for the ending 0; the line's text wraps after the screen's column 32.
+            string text = new('w', Room + 5);
+            Enter(text, edit: null, "", text[..(Room - 1)]);
+            Row(8).Should().Be($">{text[..31]}");
+            Row(9).Should().Be(text[..(Room - 1 - 31)]);
+
+            for (int line = 0; line < 9; line++) { Enter($"{line}", edit: null, "", $"{line}"); }
+            Row(22).Should().Be("8");
+            Row(21).Should().Be(">8");
+            Row(20).Should().Be("7");
+
+            Word("Lines").Should().Be(14);
+            byte[] kept = Bytes("Kept", 34);
+            Enumerable.Range(0, 17).Select(index => kept[index * 2] << 8 | kept[index * 2 + 1])
+                .Should().Equal([.. Enumerable.Range(0, 16).Select(register => register * 0x765), 3 * 0x765]);
+
+            void Enter(string first, Action? edit, string last, string expected)
+            {
+                Type(machine, first);
+                edit?.Invoke();
+                Type(machine, $"{last}\r");
+                machine.Run(Second / 2);
+                Word("Length").Should().Be(expected.Length);
+                Bytes("Line", expected.Length + 1).Should().Equal([.. Encoding.ASCII.GetBytes(expected), 0]);
+            }
+
+            void Press(Ti99Key key)
+            {
+                foreach (bool down in (bool[])[true, false])
+                {
+                    machine.Console.Keyboard.SetKey(Ti99Key.Function, down);
+                    machine.Console.Keyboard.SetKey(key, down);
+                    machine.Run(Second / 5);
+                }
+            }
+
+            byte[] Bytes(string symbol, int length) =>
+            [
+                .. Enumerable.Range((int)program.Symbols[symbol], length)
+                    .Select(at => machine.Console.Bus.Peek((ushort)at))
+            ];
+
+            int Word(string symbol) => Bytes(symbol, 2) is [byte high, byte low] ? high << 8 | low : -1;
+            string Row(int row) => Screen(machine, offset: 0).Substring(row * 32, 32).TrimEnd();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Launches the machine and goes from its title screen into TI BASIC or, with one, the cartridge.
     /// </summary>
     private static Ti99Machine Start(
@@ -117,21 +292,8 @@ public class Ti99RomTests
         JsonObject? args = null,
         Func<byte[][], Ti99Cartridge>? cartridge = null)
     {
-        string[] console =
-        [
-            "ti99_4a/994a_rom_hb.u610", "ti99_4a/994a_rom_lb.u611",
-            "ti99_4a/994a_grom0.u500", "ti99_4a/994a_grom1.u501", "ti99_4a/994a_grom2.u502"
-        ];
-
         dumps ??= [];
-        foreach (string dump in (string[])[.. console, .. dumps])
-        {
-            if (!File.Exists(Path.Join(RomRoot, dump)))
-            {
-                Assert.Inconclusive($"Set RETROCORE_TI99_ROMS to a folder with MAME's TI-99/4A sets ({dump}).");
-            }
-        }
-
+        RequireDumps(dumps);
         args ??= [];
         args["romDirectory"] = RomRoot;
         args["sound"] = "off";
@@ -149,6 +311,26 @@ public class Ti99RomTests
         Type(machine, cartridge is null ? "1" : "2");
         machine.Run(4 * Second);
         return machine;
+    }
+
+    /// <summary>
+    ///  Ends the test as inconclusive unless the console's dumps, and those it names, are there.
+    /// </summary>
+    private static void RequireDumps(string[] dumps)
+    {
+        string[] console =
+        [
+            "ti99_4a/994a_rom_hb.u610", "ti99_4a/994a_rom_lb.u611",
+            "ti99_4a/994a_grom0.u500", "ti99_4a/994a_grom1.u501", "ti99_4a/994a_grom2.u502"
+        ];
+
+        foreach (string dump in (string[])[.. console, .. dumps])
+        {
+            if (!File.Exists(Path.Join(RomRoot, dump)))
+            {
+                Assert.Inconclusive($"Set RETROCORE_TI99_ROMS to a folder with MAME's TI-99/4A sets ({dump}).");
+            }
+        }
     }
 
     private static void Type(Ti99Machine machine, string text)

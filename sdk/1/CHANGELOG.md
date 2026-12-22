@@ -28,8 +28,11 @@ recorded on 2026-12-18 with:
 - **Portable macros:** `<rc.inc>`, at the SDK's root, with `rc_putchar`, `rc_getkey`, `rc_getline`, `rc_cls` and
   `rc_exit`, on the 6502 machines: the Apple-1, the Apple II family, the Apple III under SOS, the PET, the 64, the
   VIC-20 and the BBC Micro; on the Z80's: the TRS-80 under Level II, LDOS and TRSDOS 6, and CP/M on the Z80
-  machines; and on the 6809's: the Color Computer under Color BASIC and Disk BASIC. Their routines are in the scope
-  `Rc`, assembled once a build. Elsewhere it stops the build with an error.
+  machines; on the 6809's: the Color Computer under Color BASIC and Disk BASIC; and on the TI-99/4A with the 32K
+  memory expansion. Their routines are in the scope `Rc`, assembled once a build. Elsewhere it stops the build with an
+  error.
+- **Even addresses on the TMS 9900:** each section a build places starts at one, so `.align 2` in a section keeps the
+  words after it at one.
 - **The Commodore 64:** its `machine.inc`, for `bare` and `basic` targets, and the `basic` environment on it, with
   the `c64` map: a PRG at `$0801` whose BASIC line SYSes the program's entry, the program loaded at `$0810`, on a tape
   and a 1541 disk. `BASIC_START` is `$0801` there; it stays `$0401` on every PET.

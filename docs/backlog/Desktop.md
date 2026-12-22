@@ -80,7 +80,8 @@ closing or dragging it never moves or resizes the machine's picture.
 
 - **The activity bar** has, at the top, the library icon for the **Machine Library** and the machine icon (the same
   small computer as the extension's) for the shown machine. Each opens its view in the side pane, as VS Code's
-  activity bar does; clicking the open view's icon collapses the pane. A gear at the bottom opens the settings.
+  activity bar does; clicking the open view's icon collapses the pane. The files icon under them opens the
+  [media window](../DiskImages.md#the-media-window), and a gear at the bottom opens the settings.
 - **The Machine Library** is the view the app opens with. **New Machine** (the Switch Machine picker, for a new
   quick start) and **Open Machine File** are at its top, above three sections:
   - **Recent**: the quick starts, newest first, which are not saved yet;
@@ -269,7 +270,8 @@ each, so the look can be checked without a person at the keyboard; `--tour-disk 
 from and stopped. On the TRS-80 it checks the printer's file lifecycle as Send to File... drives it: Level II's
 `LPRINT` reaches the open file as the frames run, a file locked by another handle (on Windows) shows on the row as
 not written and the next file named gets those bytes, eject closes the file with its bytes, and stopping the machine
-says the bytes held for no file in a notification. A failed check ends the tour with exit code 1. The smoke run also
+says the bytes held for no file in a notification. A failed check ends the tour with exit code 1. `--media-tour folder`
+walks the [media window](../DiskImages.md#the-media-window) the same way. The smoke run also
 lists the Machine and Drives sections' rows.
 
 Not yet here, each needing more than these views:

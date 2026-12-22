@@ -102,6 +102,7 @@
     <None Include="..\Retrocore.Machines.Commodore\Roms\**\*.asm;..\Retrocore.Machines.Commodore\Roms\**\*.mac" Link="Sdk\Roms\Pet\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Atari\Roms\*.asm" Exclude="..\Retrocore.Machines.Atari\Roms\*.rom.asm" Link="Sdk\Roms\Atari\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Atari\Roms\Os\*.asm" Link="Sdk\Roms\Atari\Os\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Atari\Roms\OsXl\*.asm" Link="Sdk\Roms\Atari\OsXl\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Atari\Roms\FloatingPoint\*.asm" Link="Sdk\Roms\Atari\FloatingPoint\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Atari\Roms\AtariBasic\*.asm" Link="Sdk\Roms\Atari\AtariBasic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The SDK's headers for projects, by major version: sdk/1/ is Sdk/1/, which a target's includes search, and its memory

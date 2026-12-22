@@ -112,4 +112,76 @@ public sealed partial class LanguageAnalysisTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    /// <summary>
+    ///  A completion after an address's <c>@</c> replaces the name typed after it, not the <c>@</c>, which an editor
+    ///  takes for the start of a cheap local; one after no <c>@</c>, or for a cheap local, is the editor's to place.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task ATms9900AddressCompletesItsSymbol()
+    {
+        const string Text = """
+            .cpu TMS9900
+            .scope Console
+            .proc Fill
+            @loop:
+                jmp  @loop
+            .endproc
+            .endscope
+            Cursor: .dbyt 0
+                bl   @Console::Fill
+                mov  @Cursor(R3), @Cursor
+                b    @::Cursor
+                li   R1, Cursor
+            """;
+
+        string folder = Directory.CreateTempSubdirectory("retrocore-tms9900").FullName;
+        try
+        {
+            string path = Path.Join(folder, "main.s");
+            File.WriteAllText(path, Text);
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            workspace.Update(path, Text);
+            SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
+            analysis.Should().NotBeNull();
+            analysis.Result.Diagnostics.Should().BeEmpty();
+            CompletionHandler completion = new(workspace, new BasicDocuments(client));
+            DocumentUri uri = DocumentUri.FromFileSystemPath(path);
+
+            async Task<(int Start, int End)?> Replaced(int line, int column, string label)
+            {
+                List<CompletionItem> items = await completion.Handle(Request(uri, line, column));
+                LspRange? range = items.Should().ContainSingle(item => item.Label == label).Which.Range;
+                return range is null ? null : (range.Start.Character, range.End.Character);
+            }
+
+            (await Replaced(8, 13, "Console::Fill")).Should().Be((10, 13));
+            (await Replaced(8, 21, "Console::Fill")).Should().Be((10, 21));
+            (await Replaced(9, 12, "Cursor")).Should().Be((10, 12));
+            (await Replaced(9, 25, "Cursor")).Should().Be((23, 25));
+            (await Replaced(10, 14, "Cursor")).Should().Be((12, 14));
+            (await Replaced(11, 15, "Cursor")).Should().BeNull();
+            (await Replaced(4, 12, "Cursor")).Should().BeNull();
+
+            // A line that is still being typed, which the analysis hasn't seen, and may want its other operand.
+            (string Typed, int? Name)[] typed =
+            [
+                ("    a    R1, @Cu", 14), ("    mov  @Cu", 10), ("    mov  @Cu,", 10), ("    mov  @Cu, R", 10),
+                ("    ldcr @Cu", 10), ("    li   R1, Cu", null), ("    jmp  @Cu", null)
+            ];
+
+            foreach ((string text, int? name) in typed)
+            {
+                workspace.Update(path, $"{Text}\n{text}");
+                int column = text.IndexOf("Cu", StringComparison.Ordinal) + 2;
+                (await Replaced(12, column, "Cursor")).Should().Be(name is { } start ? (start, column) : null, text);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

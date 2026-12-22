@@ -249,12 +249,12 @@ public sealed class Ti99Machine
     void IMachine.QueueKey(byte code) => Console.Typing.Type(code);
 
     /// <inheritdoc/>
-    int IKeyboard.MaximumCode => 0x7F;
+    int IKeyboard.MaximumCode => Ti99Typing.MaximumCode;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   <see cref="Ti99Typing"/> says which characters have keys.
+    ///   <see cref="Ti99Typing"/> says which key each code types.
     ///  </para>
     /// </remarks>
     bool IKeyboard.Type(int code) => Console.Typing.Type(code);

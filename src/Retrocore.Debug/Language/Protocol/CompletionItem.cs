@@ -42,9 +42,26 @@ internal sealed class CompletionItem
     public string? FilterText { get; init; }
 
     /// <summary>
-    ///  Gets the range the item replaces, for text the editor's words don't cover, such as a hyphenated rule ID.
+    ///  Gets the range the item replaces, for text the editor's words don't cover, such as a hyphenated rule ID, or
+    ///  that they cover too much of, such as a name after an address's <c>@</c>.
     /// </summary>
     public LspRange? Range { get; init; }
+
+    /// <summary>
+    ///  Gets the completion as one that replaces a range.
+    /// </summary>
+    /// <param name="range">The range.</param>
+    /// <returns>The completion.</returns>
+    internal CompletionItem Replacing(LspRange range) => new()
+    {
+        Label = Label,
+        Kind = Kind,
+        Detail = Detail,
+        Documentation = Documentation,
+        SortText = SortText,
+        FilterText = FilterText,
+        Range = range
+    };
 
     /// <summary>
     ///  Writes the completion.

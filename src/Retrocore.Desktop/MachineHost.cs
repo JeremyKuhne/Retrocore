@@ -6,6 +6,7 @@ using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Ti99;
 using Retrocore.Media;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -489,8 +490,8 @@ internal sealed class MachineHost : DisposableBase
 
     /// <summary>
     ///  Types a key on the machine's keyboard. A key pressed while a paste is still typing waits its turn behind it,
-    ///  but a key that interrupts goes now and drops the rest of the paste, as the debug host has it: CONTROL-C, the
-    ///  Model II's BREAK, and the BREAK of the Model I and Model III.
+    ///  but a key that interrupts goes now and drops the rest of the paste: CONTROL-C, the
+    ///  Model II's BREAK, the BREAK of the Model I and Model III, and the TI-99/4A's CLEAR.
     /// </summary>
     /// <param name="code">
     ///  The ASCII code, 0-127, or a machine's own code above it, such as a Kaypro II arrow key's, $F1-$F4, PETSCII up
@@ -501,7 +502,9 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            if (code == 3 || (code == 1 && KeyMapName is "trs80-model1" or "trs80-model3"))
+            if (code == 3
+                || (code == 1 && KeyMapName is "trs80-model1" or "trs80-model3")
+                || (code == Ti99Typing.ClearKey && KeyMapName is "ti99-4a"))
             {
                 _typing.Clear();
             }
@@ -525,7 +528,12 @@ internal sealed class MachineHost : DisposableBase
     /// <returns>The keys typed and the characters left out.</returns>
     internal (int Typed, int Skipped) Type(string text)
     {
-        List<int> codes = TypedText.Codes(text, out int skipped, _target is BbcDebugTarget ? BbcDebugTarget.Pound : null);
+        List<int> codes = TypedText.Codes(
+            text,
+            out int skipped,
+            _target is BbcDebugTarget ? BbcDebugTarget.Pound : null,
+            tabs: _target is not Ti99DebugTarget);
+
         using (Gate())
         {
             foreach (int code in codes) { _typing.Enqueue(code); }
@@ -673,32 +681,34 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's and the Alto's do, rather than a mouse
-    ///  card's.
+    ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's, the Macintosh's and the Alto's do,
+    ///  rather than a mouse card's.
     /// </summary>
     internal bool HasSteppingMouse => SteppingMouseButtons != 0;
 
     /// <summary>
-    ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's one, the Alto's three (red, yellow and
-    ///  blue, left to right), or 0 for a machine without one.
+    ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's and the Macintosh's one, the Alto's
+    ///  three (red, yellow and blue, left to right), or 0 for a machine without one.
     /// </summary>
     internal int SteppingMouseButtons => _hardwareCache.SteppingMouseButtons;
 
     /// <summary>
-    ///  Moves the Lisa's or the Alto's mouse by steps, and presses or lets go of a button when given.
+    ///  Moves the Lisa's, the Macintosh's or the Alto's mouse by steps, and presses or lets go of a button when given.
     /// </summary>
     /// <param name="right">The steps to the right; negative to the left.</param>
     /// <param name="down">The steps down; negative up.</param>
     /// <param name="pressed">Whether the button is down, or null to leave it.</param>
     /// <param name="button">
-    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Lisa has only 0.
+    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the others have only 0.
     /// </param>
     internal void StepMouse(int right, int down, bool? pressed = null, int button = 0)
     {
         using (Gate())
         {
             bool alto = _target.Devices.Requests.TryGetValue(AltoMouseRequest, out Func<JsonObject, JsonObject>? mouse);
-            if (mouse is null && !_target.Devices.Requests.TryGetValue(LisaMouseRequest, out mouse))
+            if (mouse is null
+                && !_target.Devices.Requests.TryGetValue(LisaMouseRequest, out mouse)
+                && !_target.Devices.Requests.TryGetValue(MacMouseRequest, out mouse))
             {
                 return;
             }
@@ -744,6 +754,31 @@ internal sealed class MachineHost : DisposableBase
                 Recovery = checkpointed is null ? null : MediaActions.RecoveryOf(device, checkpointed, JournalCheckpoints.Interval),
             })];
         }
+    }
+
+    /// <summary>
+    ///  Reads the disk in a drive as an image, with what the machine has written to it. The machine waits only while the
+    ///  disk is copied, not while the image is made.
+    /// </summary>
+    /// <param name="id">The drive's id.</param>
+    /// <param name="again">Reads the drive again, from the machine that is on then.</param>
+    /// <returns>The image.</returns>
+    /// <exception cref="InvalidDataException">The drive is empty, or no image format it has holds the disk.</exception>
+    internal MediaImage DiskImage(string id, Func<MediaImage> again)
+    {
+        string name = id;
+        Func<(byte[] Bytes, string Extension)?>? make;
+        using (Gate())
+        {
+            IDevice? device = _target.Devices.Installed.FirstOrDefault(each => each.Id == id);
+            name = device?.Info.Name ?? name;
+            make = device is null ? null : MediaActions.ImageOf(device);
+        }
+
+        if (make is null) { throw new InvalidDataException($"{name} is empty."); }
+        return make() is { } image
+            ? new($"{Name}: {name}", path: null, image.Bytes, image.Extension, again)
+            : throw new InvalidDataException($"{name}'s disk fits no image format that Retrocore can read.");
     }
 
     /// <summary>
@@ -1350,7 +1385,8 @@ internal sealed class MachineHost : DisposableBase
         string name = model?.Name ?? MachineCatalog.Find(Configuration)?.Label ?? Configuration["machine"]?.GetValue<string>() ?? "Machine";
         int steppingButtons = _target.Devices.Requests.ContainsKey(AltoMouseRequest)
             ? 3
-            : _target.Devices.Requests.ContainsKey(LisaMouseRequest) ? 1 : 0;
+            : _target.Devices.Requests.ContainsKey(LisaMouseRequest)
+                || _target.Devices.Requests.ContainsKey(MacMouseRequest) ? 1 : 0;
 
         JsonObject state = _target.Devices.State();
         int mouseSlot = state["mouse"] is JsonValue slot && slot.TryGetValue(out int number) ? number : 0;
@@ -1481,6 +1517,9 @@ internal sealed class MachineHost : DisposableBase
 
     // The Lisa's mouse, which moves by steps (LisaDebugTarget's lisa/mouse).
     private const string LisaMouseRequest = "lisa/mouse";
+
+    // The Macintosh's, which does too (MacDebugTarget's mac/mouse).
+    private const string MacMouseRequest = "mac/mouse";
 
     // The Alto's mouse, which moves by steps and has three buttons (AltoDebugTarget's alto/mouse).
     private const string AltoMouseRequest = "alto/mouse";

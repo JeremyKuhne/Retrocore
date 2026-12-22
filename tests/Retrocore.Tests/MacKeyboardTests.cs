@@ -179,6 +179,9 @@ public class MacKeyboardTests
             0x71, 0x59, 0xD9, 0xF1,
             0x49, 0xC9);
 
+        // Command with Q.
+        Type("\u0091").Should().Equal(0x6F, 0x19, 0x99, 0xEF);
+
         Keyboard.Press(MacKey.B);
         Type("bc").Should().Equal(0x17, 0x11, 0x91);
         Keyboard.IsDown(MacKey.B).Should().BeTrue("typing doesn't release it");

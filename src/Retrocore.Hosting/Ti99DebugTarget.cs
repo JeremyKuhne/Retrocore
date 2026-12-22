@@ -442,7 +442,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Sound",
             SoundMode == "off" ? "off" : "SN76489",
             "Three tones and a noise channel; the launch's sound option: speaker or off."),
-        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT or FCTN as needed."),
+        new("keyboard", "Keyboard", "Typed keys", "Typed characters press their keys, with SHIFT, FCTN or CTRL as needed."),
         new(
             "cartridgeRam",
             "Cartridge RAM file",

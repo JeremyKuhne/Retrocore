@@ -145,6 +145,11 @@ internal static class DebugMachines
     internal const string Ti99 = "ti99-4a";
 
     /// <summary>
+    ///  The Apple IIgs; the launch's <c>model</c> says which ROM.
+    /// </summary>
+    internal const string Apple2gs = "apple2gs";
+
+    /// <summary>
     ///  Gets the machine a launch names.
     /// </summary>
     /// <param name="machine">The launch's <c>machine</c> value.</param>
@@ -156,6 +161,7 @@ internal static class DebugMachines
         Trs80Model1 => Trs80Model1,
         Trs80Model3 or Trs80Model4 => Trs80Model3,
         Trs80Model2 => Trs80Model2,
+        Apple2gs => Apple2gs,
         Apple3 => Apple3,
         Apple1 => Apple1,
         Coco => Coco,
@@ -179,7 +185,7 @@ internal static class DebugMachines
         Ti99 => Ti99,
         null => throw new ArgumentException($"machine is required, such as \"{Apple2}\", \"{Apple3}\", \"{Trs80Model1}\" or \"{Coco}\"."),
         _ => throw new ArgumentException(
-            $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
+            $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple2gs}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
                 + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
                 + $"\"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{ColecoVision}\", \"{Adam}\", \"{Alto}\" and \"{Ti99}\".")

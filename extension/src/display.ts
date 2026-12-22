@@ -18,12 +18,15 @@ export function panelKeyCode(input: unknown): number | undefined {
         && Number.isInteger(input.code) && input.code >= 0 && input.code <= 285 ? input.code : undefined;
 }
 
-/** A key of the Model II's matrix held down or let go, for trs80m2/key: the key's name and whether it is down. */
+/**
+ * A key the screen holds down or lets go: the Model II's by its name, for trs80m2/key, or the Apple IIgs's by its Apple
+ * Desktop Bus code in decimal, for apple2gs/key; and whether it is down.
+ */
 export interface PanelMatrixKey { key: string; pressed: boolean }
 
 /**
- * A key of the Model II's matrix in a message from the display panel, as the screen holds it while its key is down
- * and the Repeat button while it is latched, or undefined for another message.
+ * A held key in a message from the display panel, as the screen holds it while its key is down and a button, such as
+ * the Model II's Repeat, while it is latched, or undefined for another message.
  */
 export function panelMatrixKey(input: unknown): PanelMatrixKey | undefined {
     if (typeof input !== "object" || input === null || !("matrix" in input)) return undefined;
@@ -126,6 +129,13 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-button="0" aria-pressed="false" title="Latch Open Apple (or hold Left Alt)">Open Apple</button>
 <button data-button="1" aria-pressed="false" title="Latch Closed Apple (or hold Right Alt)">Closed Apple</button>
 </span>
+<span class="keys" data-machine="apple2gs">
+<button data-code="27" title="Escape (Esc)">Esc</button>
+<button data-latch="55" aria-pressed="false" title="Latch Open Apple (or hold Left Alt)">Open Apple</button>
+<button data-latch="58" aria-pressed="false" title="Latch Option (or hold Right Alt)">Option</button>
+<button id="iigs-panel" title="Open the Control Panel (Open Apple-Control-Esc)">Control Panel</button>
+<button id="iigs-reset" title="Control-Reset (Ctrl+F12 or Ctrl+Break; hold Open Apple to reboot)">Ctrl-Reset</button>
+</span>
 <span class="keys" data-machine="trs80-model1">
 <button data-code="1" title="Break (Esc)">Break</button>
 <button data-code="31" title="Clear (Home)">Clear</button>
@@ -141,7 +151,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="0" title="Hold">Hold</button>
 <button data-code="1" title="F1">F1</button>
 <button data-code="2" title="F2">F2</button>
-<button id="model2-repeat" aria-pressed="false" title="Toggle key repeat (or hold Alt)">Repeat</button>
+<button data-latch="REPEAT" aria-pressed="false" title="Toggle key repeat (or hold Alt)">Repeat</button>
 <button id="model2-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="trs80-model100">
@@ -288,7 +298,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus colecovision adam ti99-4a">
+<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus colecovision adam ti99-4a apple2gs">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -321,7 +331,7 @@ const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus';
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
-const aspect={'lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
+const aspect={'apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -515,15 +525,15 @@ function drawBeam(ctx,beam){
 }
 window.addEventListener('message',event=>{
     if(event.data&&event.data.audio){play(event.data.audio);return;}
-    // The screen moved to another session, which let go of the Model II's keys held on the one it left. A key sent
+    // The screen moved to another session, which let go of the keys held on the one it left. A key sent
     // down as it moved went to the new one, so each still held is let go too: the extension passes on only those the
     // new session has down.
-    if(event.data&&event.data.matrixReleased){letGoModel2();return;}
+    if(event.data&&event.data.matrixReleased){letGoHeld();return;}
     if(event.data&&typeof event.data.basic==='boolean'){document.getElementById('basic').hidden=!event.data.basic;return;}
     if(event.data&&event.data.ended){showOff(event.data.ended);return;}
-    // A new session's first frame: the keys held and Repeat come up. A key sent down after the session started, before
+    // A new session's first frame: the keys held and latched come up. A key sent down after the session started, before
     // this frame came, went down on it, so each is let go: the extension passes on only those it has down.
-    if(!off.hidden)letGoModel2();
+    if(!off.hidden)letGoHeld();
     off.hidden=true;
     // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
     const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
@@ -675,26 +685,57 @@ const model2Keys={Space:'SPACE',Enter:'ENTER',Backspace:'BACKSPACE',Tab:'TAB',Es
     ControlLeft:'CTRL',ControlRight:'CTRL',CapsLock:'CAPS',AltLeft:'REPEAT',AltRight:'REPEAT'};
 for(let i=0;i<26;i++)model2Keys['Key'+String.fromCharCode(65+i)]=String.fromCharCode(65+i);
 for(let i=0;i<10;i++){model2Keys['Digit'+i]=String(i);model2Keys['Numpad'+i]='Keypad '+i;}
-// The keys held down now, by key code, and whether the Repeat button holds REPEAT.
-const model2Held=new Set();
-let model2Repeat=false;
-const model2Key=event=>machine()==='trs80-model2'&&ctrl.getAttribute('aria-pressed')!=='true'&&event.code in model2Keys;
-function holdModel2(name,pressed){api.postMessage({matrix:{key:name,pressed}});}
-// Lets go of a key unless another key held, or the Repeat button, still holds it.
-function releaseModel2(code){
-    const name=model2Keys[code];
-    model2Held.delete(code);
-    if([...model2Held].some(held=>model2Keys[held]===name)||(name==='REPEAT'&&model2Repeat))return;
-    holdModel2(name,false);
+// The Apple IIgs's keys by their place on the keyboard, as its Apple Desktop Bus codes, held on its keyboard while they
+// are down, so that Open Apple (Left Alt) and Option (Right Alt) work with any key and with the mouse. Caps Lock is a
+// switch, which follows the host's.
+const iigsKeys={Space:'49',Enter:'36',Backspace:'51',Delete:'51',Tab:'48',Escape:'53',ArrowLeft:'59',ArrowRight:'60',ArrowDown:'61',
+    ArrowUp:'62',ShiftLeft:'56',ShiftRight:'56',ControlLeft:'54',ControlRight:'54',AltLeft:'55',AltRight:'58',Minus:'27',Equal:'24',
+    BracketLeft:'33',BracketRight:'30',Semicolon:'41',Quote:'39',Backslash:'42',Comma:'43',Period:'47',Slash:'44',Backquote:'50',
+    NumpadDecimal:'65',NumpadMultiply:'67',NumpadAdd:'69',NumLock:'71',NumpadDivide:'75',NumpadEnter:'76',NumpadSubtract:'78',
+    NumpadEqual:'81'};
+[0,11,8,2,14,3,5,4,34,38,40,37,46,45,31,35,12,15,1,17,32,9,13,7,16,6].forEach((code,i)=>{iigsKeys['Key'+String.fromCharCode(65+i)]=String(code);});
+[29,18,19,20,21,23,22,26,28,25].forEach((code,i)=>{iigsKeys['Digit'+i]=String(code);});
+[82,83,84,85,86,87,88,89,91,92].forEach((code,i)=>{iigsKeys['Numpad'+i]=String(code);});
+const iigsCapsLock='57';
+let iigsCaps=false;
+// The machines whose keys are held while they are down, rather than typed.
+const heldKeys={'trs80-model2':model2Keys,'apple2gs':iigsKeys};
+// The names of the keys held down now, by key code, and of those the buttons latch.
+const held=new Map();
+const latched=new Set();
+const heldKey=event=>machine() in heldKeys&&ctrl.getAttribute('aria-pressed')!=='true'&&event.code in heldKeys[machine()];
+function hold(name,pressed){api.postMessage({matrix:{key:name,pressed}});}
+const isHeld=name=>latched.has(name)||[...held.values()].includes(name);
+function pressHeld(code){
+    const name=heldKeys[machine()][code];
+    const down=isHeld(name);
+    held.set(code,name);
+    if(!down)hold(name,true);
 }
-function releaseAllModel2(){for(const code of [...model2Held])releaseModel2(code);}
-function unlatchModel2Repeat(){model2Repeat=false;document.getElementById('model2-repeat').setAttribute('aria-pressed','false');}
-// Lets go of every key held and the Repeat button, sending each release: the extension passes on only those the session
-// shown has down, so a key that went down on it as the screen moved or a session started does not stay down. A key
-// still physically down comes back with the host's next auto-repeat.
-function letGoModel2(){
-    for(const name of new Set([...model2Held].map(code=>model2Keys[code]).concat(model2Repeat?['REPEAT']:[])))holdModel2(name,false);
-    model2Held.clear();unlatchModel2Repeat();
+// Lets go of a key unless another key held, or a latched button, still holds it.
+function releaseHeld(code){
+    const name=held.get(code);
+    held.delete(code);
+    if(!isHeld(name))hold(name,false);
+}
+function releaseAllHeld(){for(const code of [...held.keys()])releaseHeld(code);}
+// The Apple IIgs's Caps Lock is down while the host's is on, which every key says.
+function followCapsLock(event){
+    if(machine()!=='apple2gs')return;
+    const on=event.getModifierState('CapsLock');
+    if(on!==iigsCaps){iigsCaps=on;hold(iigsCapsLock,on);}
+}
+// Forgets the keys held and unlatches the buttons, sending nothing.
+function forgetHeld(){
+    held.clear();latched.clear();iigsCaps=false;
+    for(const button of document.querySelectorAll('[data-latch]'))button.setAttribute('aria-pressed','false');
+}
+// Lets go of every key held and every latched button, sending each release: the extension passes on only those the
+// session shown has down, so a key that went down on it as the screen moved or a session started does not stay down. A
+// key still physically down comes back with the host's next auto-repeat.
+function letGoHeld(){
+    for(const name of new Set([...held.values(),...latched,...(iigsCaps?[iigsCapsLock]:[])]))hold(name,false);
+    forgetHeld();
 }
 // Each machine's codes for its special keys: the Model I and Color Computer have arrows, CLEAR (Home) and BREAK
 // (Escape).
@@ -755,6 +796,7 @@ const hints={
     'apple2':'Ctrl+Letter: control char · Left/Right Alt: Open/Closed Apple · Ctrl+F12: Control-Reset',
     'trs80-model1':'Esc: BREAK · Home: CLEAR · Ctrl+F12: Reset',
     'trs80-model3':'Esc: BREAK · Home: CLEAR · Ctrl+F12: Reset',
+    'apple2gs':'Left/Right Alt: Open Apple/Option · Alt with Ctrl+F12: reboot · Ctrl+F12: Control-Reset',
     'trs80-model2':'Esc: BREAK · Caps Lock: CAPS · Alt or the Repeat button: REPEAT · Ctrl+F12: Reset',
     'kaypro2':'Ctrl+Letter: control char · Esc: ESC · Ctrl+F12: Reset',
     'lisa':'Ctrl+F12: Reset',
@@ -791,10 +833,11 @@ const ctrl=document.getElementById('ctrl');
 // Atari's 376 dots by 240 lines to 752x480, a little wider than 4:3. The VIC-20's dots are three wide by two tall,
 // 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square (and the 128's VIC-IIe's): 768x470 on
 // NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. The Lisa's dots are 2 wide by
-// 3 tall, 1440x1092; the Macintosh's are square; the ColecoVision's 280x216 frame doubles to 560x432, a little narrower than 4:3. A panel smaller than that fits the picture
-// instead. Sizes are in CSS pixels for
-// the display's scaling, ratio physical pixels to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'alto':[606,808],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
+// 3 tall, 1440x1092; the Macintosh's are square; the ColecoVision's 280x216 frame doubles to 560x432, a little
+// narrower than 4:3; the Apple IIgs's 704x240, with its border, shows each line twice. A panel smaller than the
+// machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
+// to each.
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
@@ -833,12 +876,12 @@ watchRatio();
 function showKeys(){
     layout();
     // Keypad keys held as the machine, its model, its standard or a 64's VIC-II changed are not sent again: their keyup
-    // may not be the 64's. A machine changes only as the screen moves to another session: moving to a machine that is
-    // not a Model II, the Model II's keys held and the Repeat button come up with nothing sent, as the extension let
-    // go of them on the session the screen left. On a Model II they stay: those were let go as the screen moved
-    // (matrixReleased) or the session's first frame came, and any held since went down on this one.
+    // may not be the 64's. A machine changes only as the screen moves to another session: moving to a machine whose
+    // keys are not held, the keys held and the latched buttons come up with nothing sent, as the extension let go of
+    // them on the session the screen left. On a machine whose keys are held they stay: those were let go as the screen
+    // moved (matrixReleased) or the session's first frame came, and any held since went down on this one.
     stickHeld.clear();
-    if(machine()!=='trs80-model2'){model2Held.clear();unlatchModel2Repeat();}
+    if(!(machine() in heldKeys))forgetHeld();
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     // Only the XL and XE have a HELP key, and only the 1200XL F1 to F4.
     const xl=machine()==='atari800'&&/X[LE]$/.test(lastFrame?.model??'');
@@ -856,6 +899,7 @@ function showKeys(){
         :machine()==='apple2'?'Audio output (speaker, plus Mockingboard when in slot 4)'
         :machine()==='pet'?'Audio output (user port speaker)'
         :machine()==='c64'||machine()==='c128'?'Audio output (SID sound)'
+        :machine()==='apple2gs'?'Audio output (speaker and Ensoniq 5503)'
         :machine()==='kaypro2'?'Audio output (keyboard speaker)'
         :machine()==='lisa'||isMac(machine())?'Audio output (speaker)'
         :machine()==='vic20'?'Audio output (VIC sound)'
@@ -914,18 +958,17 @@ screen.addEventListener('keydown',event=>{
     // Shift+Insert pastes, as the screen's Paste menu item does: the extension types the clipboard's text. Ctrl+V is
     // CONTROL-V, like any other Ctrl letter.
     if(event.shiftKey&&event.key==='Insert'){
+        // The Shift held for it is not part of the text that the Apple IIgs's keyboard types.
+        if(machine()==='apple2gs')releaseAllHeld();
         api.postMessage({command:'paste'});event.preventDefault();return;
     }
-    // The Model II's keys are held on its matrix until they are let go; the browser's repeats are not its own.
-    if(model2Key(event)){
-        if(!model2Held.has(event.code)){
-            const name=model2Keys[event.code];
-            const down=[...model2Held].some(held=>model2Keys[held]===name)||(name==='REPEAT'&&model2Repeat);
-            model2Held.add(event.code);
-            if(!down)holdModel2(name,true);
-        }
+    followCapsLock(event);
+    // The keys held on the machine's own keyboard until they are let go; the browser's repeats are not its own.
+    if(heldKey(event)){
+        if(!held.has(event.code))pressHeld(event.code);
         event.preventDefault();return;
     }
+    if(machine()==='apple2gs'&&event.code==='CapsLock'){event.preventDefault();return;}
     // CONTROL with @, a letter or [ \\ ] ^ _ is that character less 64.
     if(event.ctrlKey&&!event.altKey&&event.key.length===1){
         const upper=event.key.toUpperCase().charCodeAt(0);
@@ -948,8 +991,9 @@ screen.addEventListener('keyup',event=>{
     if(forVsCode(event))return;
     event.stopPropagation();
     if(stickKey(event)){stickHeld.delete(event.code);sendStick();event.preventDefault();return;}
-    if(model2Held.has(event.code)){releaseModel2(event.code);event.preventDefault();return;}
-    if(machine()!=='trs80-model2'&&(event.code==='AltLeft'||event.code==='AltRight')){
+    followCapsLock(event);
+    if(held.has(event.code)){releaseHeld(event.code);event.preventDefault();return;}
+    if(!(machine() in heldKeys)&&(event.code==='AltLeft'||event.code==='AltRight')){
         const button=event.code==='AltLeft'?0:1;
         apple[button].held=false;setApple(button);event.preventDefault();
     }
@@ -965,14 +1009,24 @@ screen.addEventListener('paste',event=>{
 window.addEventListener('blur',()=>{
     for(const button of [0,1])if(apple[button].held){apple[button].held=false;setApple(button);}
     if(stickHeld.size!==0){stickHeld.clear();sendStick();}
-    releaseAllModel2();
+    releaseAllHeld();
 });
-// REPEAT, held down until the button is clicked again.
-const model2RepeatButton=document.getElementById('model2-repeat');
-model2RepeatButton.addEventListener('click',()=>{
-    model2Repeat=!model2Repeat;
-    model2RepeatButton.setAttribute('aria-pressed',String(model2Repeat));
-    if(![...model2Held].some(held=>model2Keys[held]==='REPEAT'))holdModel2('REPEAT',model2Repeat);
+// A key a button latches, as the Model II's REPEAT and the Apple IIgs's Open Apple, held down until it is clicked again.
+for(const button of document.querySelectorAll('[data-latch]')){
+    button.addEventListener('click',()=>{
+        const name=button.dataset.latch;
+        const down=isHeld(name);
+        if(!latched.delete(name))latched.add(name);
+        button.setAttribute('aria-pressed',String(latched.has(name)));
+        if(isHeld(name)!==down)hold(name,!down);
+        screen.focus();
+    });
+}
+// Open Apple-Control-Esc, which the host's own shortcuts can take first: held long enough for the keyboard to be read.
+document.getElementById('iigs-panel').addEventListener('click',()=>{
+    const chord=['55','54','53'].filter(name=>!isHeld(name));
+    for(const name of chord)hold(name,true);
+    setTimeout(()=>{for(const name of chord.reverse())if(!isHeld(name))hold(name,false);},100);
     screen.focus();
 });
 // The 64's, the Atari's and the TI's joystick buttons: off, then the port most games read, 2 on the 64 and 1 on the Atari
@@ -996,7 +1050,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','osi400-reset','bbc-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','osi400-reset','bbc-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','osi400-clear']){
@@ -1010,9 +1064,8 @@ function showOff(ended){
     document.getElementById('status').textContent='Stopped';
     off.hidden=false;
     showMouse();
-    // The machine is gone: its keys and the Repeat button come up, with nothing to send them to.
-    model2Held.clear();
-    unlatchModel2Repeat();
+    // The machine is gone: its keys and the latched buttons come up, with nothing to send them to.
+    forgetHeld();
 }
 for(const id of ['restart','startMachine','close']){
     document.getElementById(id).addEventListener('click',()=>api.postMessage({command:id}));
@@ -1022,14 +1075,15 @@ document.getElementById('basic').addEventListener('click',()=>api.postMessage({c
 // machine's mouse and its left button is the machine's; Escape lets go. Movement goes at most once a frame, in the
 // card's picture's 280 by 192 dots, or in the Lisa's mouse's steps, each about one and a half of its 720 dots
 // across and one of its 364 lines down, as the Office System moves its pointer, or in the Macintosh's or the Alto's display's points,
-// the Alto's three buttons being the left, middle and right.
+// the Alto's three buttons being the left, middle and right, or in the dots of the Apple IIgs's frame.
 let mouseX=0,mouseY=0,mouseQueued=false;
 // A machine that has ended keeps its last frame, but no longer its mouse.
 const lisaMouse=()=>off.hidden&&lastFrame?.machine==='lisa';
 // The Alto's mouse has three buttons: the left, middle and right are its red, yellow and blue.
 const altoMouse=()=>off.hidden&&lastFrame?.machine==='alto';
+const iigsMouse=()=>off.hidden&&lastFrame?.machine==='apple2gs';
 const macMouse=()=>off.hidden&&isMac(lastFrame?.machine);
-const mouseCard=()=>lisaMouse()||macMouse()||altoMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
+const mouseCard=()=>lisaMouse()||macMouse()||altoMouse()||iigsMouse()||off.hidden&&lastFrame?.machine==='apple2'&&lastFrame?.mouse>0;
 const mouseLocked=()=>document.pointerLockElement===screen;
 function sendMouse(){
     mouseQueued=false;
@@ -1051,9 +1105,9 @@ screen.addEventListener('mouseup',event=>{
 screen.addEventListener('contextmenu',event=>{if(mouseLocked()&&altoMouse())event.preventDefault();});
 screen.addEventListener('mousemove',event=>{
     if(!mouseLocked()||!mouseCard()||!screen.clientWidth||!screen.clientHeight)return;
-    const lisa=lisaMouse(),mac=macMouse(),alto=altoMouse();
-    mouseX+=event.movementX*(alto?606:mac?512:lisa?480:280)/screen.clientWidth;
-    mouseY+=event.movementY*(alto?808:mac?342:lisa?364:192)/screen.clientHeight;
+    const [across,down]=altoMouse()?[606,808]:lisaMouse()?[480,364]:macMouse()?[512,342]:iigsMouse()?[704,240]:[280,192];
+    mouseX+=event.movementX*across/screen.clientWidth;
+    mouseY+=event.movementY*down/screen.clientHeight;
     if(!mouseQueued){mouseQueued=true;requestAnimationFrame(sendMouse);}
 });
 document.addEventListener('pointerlockchange',()=>{
@@ -1111,10 +1165,10 @@ function showMouse(){
     state.classList.toggle('captured',captured);
     document.getElementById('bezel').classList.toggle('captured',captured);
     if(!card)return;
-    const owner=lisaMouse()?'the Lisa':macMouse()?'the Macintosh':altoMouse()?'the Alto':'the mouse card in slot '+lastFrame.mouse;
+    const owner=lisaMouse()?'the Lisa':macMouse()?'the Macintosh':altoMouse()?'the Alto':iigsMouse()?'the Apple IIgs':'the mouse card in slot '+lastFrame.mouse;
     const text=captured
         ?'Mouse captured by '+owner+' · press Esc to release it'
-        :(lisaMouse()?'Lisa mouse':macMouse()?'Macintosh mouse':altoMouse()?'Alto mouse':'Mouse card in slot '+lastFrame.mouse)
+        :(lisaMouse()?'Lisa mouse':macMouse()?'Macintosh mouse':altoMouse()?'Alto mouse':iigsMouse()?'Apple IIgs mouse':'Mouse card in slot '+lastFrame.mouse)
             +' · click the screen to capture the mouse';
     if(state.textContent!==text)state.textContent=text;
 }

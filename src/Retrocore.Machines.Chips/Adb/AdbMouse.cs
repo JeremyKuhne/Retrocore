@@ -38,6 +38,11 @@ public sealed class AdbMouse : AdbDevice
         set => _button = value;
     }
 
+    /// <summary>
+    ///  Gets the movement not yet sent, right and down.
+    /// </summary>
+    public (int X, int Y) Pending => (_x, _y);
+
     /// <inheritdoc/>
     protected override bool HasData => _x != 0 || _y != 0 || _button != _reportedButton;
 

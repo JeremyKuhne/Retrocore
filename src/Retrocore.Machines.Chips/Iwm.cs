@@ -104,6 +104,11 @@ public sealed class Iwm
     public int EnabledDrive => !IsMotorOn ? 0 : (_state & DriveSelect) != 0 ? 2 : 1;
 
     /// <summary>
+    ///  Gets whether it was writing at the last access.
+    /// </summary>
+    public bool IsWriting => IsMotorOn && _isWriting;
+
+    /// <summary>
     ///  Clears the state and the mode, as the reset input does.
     /// </summary>
     public void Reset()

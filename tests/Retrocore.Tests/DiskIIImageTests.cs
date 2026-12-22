@@ -41,6 +41,18 @@ public sealed class DiskIIImageTests
     }
 
     /// <summary>
+    ///  A <c>.hdv</c> image's blocks are in ProDOS's order, as a <c>.po</c>'s are.
+    /// </summary>
+    [TestMethod]
+    public void HardDiskImagesAreInProDosOrder()
+    {
+        byte[] image = [.. Enumerable.Range(0, 35 * TrackSize).Select(offset => (byte)(offset / 256))];
+        byte[] po = DiskIIImage.Load(image, "po").Disk.Export();
+        DiskIIImage.Load(image, ".hdv").Disk.Export().Should().Equal(po);
+        DiskIIImage.Load(image, "do").Disk.Export().Should().NotEqual(po);
+    }
+
+    /// <summary>
     ///  A snapshot is the disk as it was: writes after it change the disk, not the snapshot.
     /// </summary>
     [TestMethod]

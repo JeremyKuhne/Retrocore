@@ -574,6 +574,27 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Gets whether the machine's keys are held while they are down, as the Apple IIgs's are, rather than typed.
+    /// </summary>
+    internal bool HoldsKeys => _target.Devices.Requests.ContainsKey(IigsKeyRequest);
+
+    /// <summary>
+    ///  Presses or lets go of a key of the Apple IIgs's keyboard; nothing on another machine.
+    /// </summary>
+    /// <param name="code">The key's Apple Desktop Bus code.</param>
+    /// <param name="down">Whether it is down.</param>
+    internal void HoldKey(byte code, bool down)
+    {
+        using (Gate())
+        {
+            if (_target.Devices.Requests.TryGetValue(IigsKeyRequest, out Func<JsonObject, JsonObject>? key))
+            {
+                key(new JsonObject { ["code"] = code, ["pressed"] = down });
+            }
+        }
+    }
+
+    /// <summary>
     ///  Gets whether the numeric keypad can be a joystick: on the 64, the Atari and the TI-99/4A.
     /// </summary>
     internal bool HasKeypadJoystick => KeyMapName is "c64" or "atari800" or "ti99-4a";
@@ -682,19 +703,20 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's, the Macintosh's and the Alto's do,
-    ///  rather than a mouse card's.
+    ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's, the Alto's, the Macintosh's and the
+    ///  Apple IIgs's do, rather than a mouse card's.
     /// </summary>
     internal bool HasSteppingMouse => SteppingMouseButtons != 0;
 
     /// <summary>
-    ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's and the Macintosh's one, the Alto's
-    ///  three (red, yellow and blue, left to right), or 0 for a machine without one.
+    ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's, the Apple IIgs's and the
+    ///  Macintosh's one, the Alto's three (red, yellow and blue, left to right), or 0 for a machine without one.
     /// </summary>
     internal int SteppingMouseButtons => _hardwareCache.SteppingMouseButtons;
 
     /// <summary>
-    ///  Moves the Lisa's, the Macintosh's or the Alto's mouse by steps, and presses or lets go of a button when given.
+    ///  Moves the Lisa's, the Alto's, the Macintosh's or the Apple IIgs's mouse by steps, and presses or lets go
+    ///  of a button when given.
     /// </summary>
     /// <param name="right">The steps to the right; negative to the left.</param>
     /// <param name="down">The steps down; negative up.</param>
@@ -709,6 +731,7 @@ internal sealed class MachineHost : DisposableBase
             bool alto = _target.Devices.Requests.TryGetValue(AltoMouseRequest, out Func<JsonObject, JsonObject>? mouse);
             if (mouse is null
                 && !_target.Devices.Requests.TryGetValue(LisaMouseRequest, out mouse)
+                && !_target.Devices.Requests.TryGetValue(IigsMouseRequest, out mouse)
                 && !_target.Devices.Requests.TryGetValue(MacMouseRequest, out mouse))
             {
                 return;
@@ -1384,10 +1407,9 @@ internal sealed class MachineHost : DisposableBase
     {
         HardwareRow? model = _target.Devices.Hardware().FirstOrDefault(row => row.Id == "model");
         string name = model?.Name ?? MachineCatalog.Find(Configuration)?.Label ?? Configuration["machine"]?.GetValue<string>() ?? "Machine";
-        int steppingButtons = _target.Devices.Requests.ContainsKey(AltoMouseRequest)
-            ? 3
-            : _target.Devices.Requests.ContainsKey(LisaMouseRequest)
-                || _target.Devices.Requests.ContainsKey(MacMouseRequest) ? 1 : 0;
+        bool HasRequest(string request) => _target.Devices.Requests.ContainsKey(request);
+        bool oneButton = HasRequest(LisaMouseRequest) || HasRequest(MacMouseRequest) || HasRequest(IigsMouseRequest);
+        int steppingButtons = HasRequest(AltoMouseRequest) ? 3 : oneButton ? 1 : 0;
 
         JsonObject state = _target.Devices.State();
         int mouseSlot = state["mouse"] is JsonValue slot && slot.TryGetValue(out int number) ? number : 0;
@@ -1524,6 +1546,10 @@ internal sealed class MachineHost : DisposableBase
 
     // The Alto's mouse, which moves by steps and has three buttons (AltoDebugTarget's alto/mouse).
     private const string AltoMouseRequest = "alto/mouse";
+
+    // The Apple IIgs's mouse, which moves by steps, and its keys, held while they are down (Apple2gsDebugTarget).
+    private const string IigsMouseRequest = "apple2gs/mouse";
+    private const string IigsKeyRequest = "apple2gs/key";
 
     // The machine's own request that changes its sound, such as apple2/sound, or null.
     private string? SoundRequest() => _target.Devices.Requests.Keys.FirstOrDefault(key => key.EndsWith("/sound", StringComparison.Ordinal));

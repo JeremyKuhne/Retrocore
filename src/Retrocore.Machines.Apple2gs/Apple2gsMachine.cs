@@ -94,6 +94,11 @@ public sealed partial class Apple2gsMachine
     }
 
     /// <summary>
+    ///  Gets whether the keyboard microcontroller holds the reset line, as it does while Control-Reset is down.
+    /// </summary>
+    public bool IsHeldInReset => _heldInReset;
+
+    /// <summary>
     ///  Runs one processor clock.
     /// </summary>
     public void StepCycle()

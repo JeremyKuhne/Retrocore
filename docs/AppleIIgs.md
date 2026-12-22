@@ -1,0 +1,85 @@
+# The Apple IIgs
+
+Retrocore's Apple IIgs is [`Apple2gsMachine`](../src/Retrocore.Machines.Apple2gs/Apple2gsMachine.cs): a 65C816 at 2.8
+MHz with up to 5.125 MB of memory, the Apple IIe's text and graphics in color, Super Hi-Res, the Ensoniq 5503 and the
+speaker, the Apple Desktop Bus keyboard and mouse, a disk port with two 3.5-inch and two 5.25-inch drives, two serial
+ports and the clock with its battery RAM. It runs Apple's own ROMs, from dumps you supply, and starts ProDOS 8 and
+Apple's system disks, up to System 6.0.1's Finder. This guide covers launching and debugging it. [The
+backlog](backlog/AppleIIgs.md) has what comes next, what the documents left open, and how each part is checked.
+
+## Launching
+
+**Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list it as Apple IIgs (ROM 01) and
+Apple IIgs (ROM 03), which start as they are or with a disk, and in the editor with a source or a binary program too. A
+launch configuration with `"machine": "apple2gs"` does the same:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "Apple IIgs",
+    "machine": "apple2gs",
+    "diskImage": "${workspaceFolder}/System.Disk.2mg",
+    "batteryRam": "${workspaceFolder}/iigs.bram",
+    "stopOnEntry": false
+}
+```
+
+The SDK has no source of the ROMs yet, so a launch needs MAME's sets, unzipped, in the folder `romDirectory` names, else
+`RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in that folder or in its set's
+folder there:
+
+| Chip | `rom01` (`apple2gsr1`) | `rom03` (`apple2gs`) | `rom00` (`apple2gsr0`) |
+| --- | --- | --- | --- |
+| ROM | `342-0077-b` | `341-0728`, `341-0748` | `342-0077-a` |
+| Keyboard microcontroller's firmware | `341s0345.bin` | `341s0632-2.bin` | `341s0345.bin` |
+| Character generator | `344s0047.bin` | `344s0047.bin` | `344s0047.bin` |
+
+| Option | What it does |
+| --- | --- |
+| `model` | The ROM, which chooses the logic board: `rom01` (the default) and `rom00` have 256 KB on the board, and `rom03` 1,152 KB. |
+| `ramKilobytes` | The board's memory and a memory expansion card's together. The card has 64 KB banks up to 4 MB, which is the default. |
+| `diskImage` | A disk to start from, which goes where it fits: a 5.25-inch disk or an 800K or 400K one in the first drive of its size, and a larger ProDOS disk in the Retrocore Block Controller, which the launch puts in slot 7. |
+| `diskController` | `blockController` puts the Retrocore Block Controller in slot 7 for a `diskImage` of any size, or empty with none. |
+| `disk35Images` | The disks in the two 3.5-inch drives, slot 5: 400K and 800K disks as `.po`, `.2mg`, `.hdv`, `.img` or `.dsk` images. |
+| `disks` | The disks in the two 5.25-inch drives, slot 6: `.dsk`, `.do`, `.po` or `.woz` images. |
+| `batteryRam` | A file that keeps the Control Panel's settings between sessions, as the battery does. When it exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed. Without it the firmware starts from its defaults. |
+| `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
+| `sound` | `speaker` (the default) or `off`: the speaker and the Ensoniq 5503, in mono. |
+| `controllers` | Whether game controllers drive the game port, as on the [Apple II](Apple2.md); on by default. |
+| `bootSeconds` | How long the firmware runs before a program loads, 2 seconds by default. |
+| `screen` | `color` (the default), `white`, `green` or `amber`. |
+
+The Control Panel's Startup slot decides where the machine starts from, and by default it scans from slot 7 down.
+System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
+
+## The keyboard and mouse
+
+The keys work by their place on the keyboard and are held while yours are down, so any combination reaches the machine:
+Left Alt is Open Apple and Right Alt is Option, with keys and with the mouse, and the keypad is the Apple IIgs's own.
+Caps Lock is a switch. The key bar latches Open Apple and Option, and its **Control Panel** button presses Open
+Apple-Control-Esc, which Windows can take for itself. Ctrl+F12 is Control-Reset; with Left Alt it starts the machine
+again. Pasted text is typed.
+
+Click the screen in the editor to give the machine your mouse until Esc; in the desktop app the pointer over the
+picture moves it. The debugger's own requests are `apple2gs/key`, with an Apple Desktop Bus key code as `code` and
+`pressed`, or `releaseAll`; and `apple2gs/mouse`, which moves the mouse by `dx` and `dy` of the frame's 704 by 240 dots
+and sets its button with `pressed`.
+
+## Debugging
+
+- A source assembles as W65C816 code with `.cpu W65C816` ([NativeAssembly.md](NativeAssembly.md#w65c816-tooling)). A program
+  loads at `$2000` in bank 0, or at its own `.org`, once the firmware has set the machine up, and starts as ProDOS 8
+  starts one: in emulation mode, with an empty stack.
+- An address is six digits, a bank and an offset, and reads as the 65C816 would read it now, under the soft switches.
+  The Registers scope has the bank, direct page and emulation registers, and the Disassembly view decodes from the
+  program counter with the register widths in force there ([Breakpoints.md](Breakpoints.md#the-disassembly-view)).
+- The call stack follows `JSR` and `JSL` and interrupts. A step over a block move finishes it.
+- The disk port's drives are `disk35d1`, `disk35d2`, `disk525d1` and `disk525d2`, and the ports `serial1` (the printer)
+  and `serial2` (the modem) ([Devices.md](Devices.md)). A 3.5-inch disk that the machine ejects is kept for you to save.
+
+## What is not there yet
+
+- Names for the Toolbox's and GS/OS's calls, a source of the ROMs, projects that target the Apple IIgs, and debugging
+  its Applesoft programs line by line.
+- Cards other than the Retrocore Block Controller, from the launch or from **Add Card**.

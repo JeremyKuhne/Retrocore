@@ -245,8 +245,7 @@ public class Apple2gsSlotTests
         slots.InstallBlockController();
         slots.InstallDiskII(slot: 6, SdkModules.BuildDiskII(sectors: 16, s_inputs));
         slots.InstallProFile(slot: 2);
-        Names().Should().Equal(
-            "slot2profile", "disk1", "disk2", "blockController", "serial1", "serial2");
+        Names().Should().Equal("slot2profile", "disk1", "disk2", "blockController");
 
         slots.IsFree(6).Should().BeFalse();
         slots.IsFree(5).Should().BeTrue();
@@ -258,9 +257,14 @@ public class Apple2gsSlotTests
 
         slots.Remove(6);
         slots.IsFree(6).Should().BeTrue();
-        Names().Should().Equal("slot2profile", "blockController", "serial1", "serial2");
+        Names().Should().Equal("slot2profile", "blockController");
 
-        IEnumerable<string> Names() => ((IMachine)machine).Devices.Select(device => device.Id);
+        // The slots' devices, without the disk port's drives and the serial ports.
+        IEnumerable<string> Names() => ((IMachine)machine).Devices
+            .Select(device => device.Id)
+            .Where(id => !id.StartsWith("disk35", StringComparison.Ordinal)
+                && !id.StartsWith("disk525", StringComparison.Ordinal)
+                && !id.StartsWith("serial", StringComparison.Ordinal));
     }
 
     /// <summary>

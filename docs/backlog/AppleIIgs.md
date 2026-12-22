@@ -1,8 +1,8 @@
 # Backlog: the Apple IIgs
 
 Status: **in progress**, proposed 2026-12-18 and started 2026-12-21. The ROM sets are in the plans repository, and
-phases 2 to 6 are done: the core machine, its keyboard and mouse, Super Hi-Res, sound, the drives and the slots. The
-debugger and the launch are next ([Progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
+phases 2 to 7 are done, and the machine launches in the debugger, the extension and the Desktop ([its
+guide](../AppleIIgs.md)). The rest of phase 8 is next ([Progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
 changes them; each phase ends in a review.
 
 The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
@@ -306,10 +306,14 @@ What is missing:
   (`SccSerialPort`, in `Chips` too) the Lisa shares. The firmware prints on port 1 at 9600 bits a second with `PR#1`
   and takes what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).
 - **The self-test** passes on ROM 00, 01 and 03 (`Apple2gsSerialTests`, with `RETROCORE_IIGS_SELF_TEST`).
+- **The launch** (phase 8): `Apple2gsDebugTarget`, with the disk port's drives as media, the battery RAM in its own file
+  (`BatteryRamFile`, which the Lisa's parameter memory shares) and the clock's time; both Start Machine catalogs, with
+  ROM 01 and ROM 03; and the display's keys, held by their place on the keyboard, and its mouse (`Apple2gsDebugTargetTests`, `DesktopApple2gsTests`,
+  `tools/Test-AppleIIgsDap.mjs`). System 6.0.1 was run to the Finder in a debugging session by hand.
 
-Phases 2 to 5 are complete but for the mouse firmware's calls from a program, which wait for software that makes them,
-and the Desktop's screen size (phase 8). Phase 6 is complete. Of phase 7, saving the clock's battery RAM is to come,
-with the launch in phase 8. Not started from the hosts yet: the debugger, the extension and the Desktop come in phase 8.
+Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
+Of phase 8, the names of the Toolbox's and GS/OS's calls (decision 8), project targets (a W65C816 project CPU and a
+`machine.inc`), **Add Card** and the card options, and line-by-line debugging of its Applesoft are to come.
 
 What the documents and MAME said to phase 0's questions about memory:
 

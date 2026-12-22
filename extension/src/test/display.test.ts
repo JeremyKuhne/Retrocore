@@ -94,16 +94,17 @@ interface PanelWindow extends Element { innerHeight: number; devicePixelRatio: n
 interface PanelDocument { pointerLockElement: Element | undefined; events: Element; activeElement: Element | undefined }
 
 function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true): {
-    posted: unknown[]; screen: Element; byId: Map<string, Element>; buttons: Element[]; codes: Element[]; window: PanelWindow;
+    posted: unknown[]; screen: Element; byId: Map<string, Element>; buttons: Element[]; codes: Element[]; latches: Element[]; window: PanelWindow;
     body: Element; saved: () => unknown; sharpSize: (machine: string, width: number, height: number, ratio: number) => unknown;
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "ti99-joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "ti99-joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
     const codes = [new Element({ code: "3" }), new Element({ code: "27" })];
+    const latches = [new Element({ latch: "REPEAT" }), new Element({ latch: "55" }), new Element({ latch: "58" })];
     const groups = [new Element({ machine: "apple2 apple3" }), new Element({ machine: "trs80-model1" })];
     // A panel 1240 pixels wide with 900 left for the screen, at 100% display scaling: room for the IIe at 2x.
     const window: PanelWindow = Object.assign(new Element(), { innerHeight: 1000, devicePixelRatio: 1, AudioContext: audioContext });
@@ -126,7 +127,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
         activeElement: undefined as Element | undefined,
         querySelector: (selector: string) => buttons.find(button => selector === `[data-button="${button.dataset.button}"]`),
         querySelectorAll: (selector: string) =>
-            selector === "[data-button]" ? buttons : selector === "[data-code]" ? codes : selector === "[data-machine]" ? groups : []
+            selector === "[data-button]" ? buttons : selector === "[data-code]" ? codes : selector === "[data-latch]" ? latches : selector === "[data-machine]" ? groups : []
     };
     // Messages are copied out of the script's own realm, as postMessage does.
     const post = (message: unknown): number => posted.push(JSON.parse(JSON.stringify(message)));
@@ -152,7 +153,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     };`).runInContext(context);
     new Script(panelScript(focusOnLoad)).runInContext(context);
     const sharpSize = context.sharpSize as (machine: string, width: number, height: number, ratio: number) => unknown;
-    return { posted, screen, byId, buttons, codes, window, body, saved: getState, sharpSize, document, frames };
+    return { posted, screen, byId, buttons, codes, latches, window, body, saved: getState, sharpSize, document, frames };
 }
 
 test("with a mouse card, a click locks the pointer and the mouse moves the card's mouse", () => {
@@ -458,8 +459,64 @@ test("the VIC-20 types PETSCII, shows its Datasette stopped and its drive by dev
     assert.deepEqual(posted.splice(0), [{ command: "reset" }], "the reset switch");
 });
 
+test("the Apple IIgs holds its keys by their codes, latches Open Apple and Option, and follows Caps Lock", () => {
+    const { posted, screen, byId, latches, window, document, frames } = loadPanel(undefined, undefined, true);
+    screen.clientWidth = 1408;
+    screen.clientHeight = 960;
+    window.dispatch("message", { data: {
+        machine: "apple2gs", rows: [], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    assert.match(byId.get("hint")?.textContent ?? "", /Open Apple/);
+    posted.splice(0);
+    let caps = false;
+    const key = (type: string, code: string, name = "", modifiers: Record<string, unknown> = {}): void => screen.dispatch(type,
+        { key: name, code, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, getModifierState: () => caps, ...modifiers });
+    const matrix = (code: number, pressed: boolean): unknown => ({ matrix: { key: String(code), pressed } });
+
+    // Open Apple-Q by Left Alt, and both Shift keys, which the machine reads as one.
+    key("keydown", "AltLeft", "Alt", { altKey: true });
+    key("keydown", "KeyQ", "q", { altKey: true });
+    key("keyup", "KeyQ", "q", { altKey: true });
+    key("keyup", "AltLeft", "Alt");
+    key("keydown", "ShiftLeft", "Shift", { shiftKey: true });
+    key("keydown", "ShiftRight", "Shift", { shiftKey: true });
+    key("keyup", "ShiftLeft", "Shift", { shiftKey: true });
+    key("keyup", "ShiftRight", "Shift");
+    assert.deepEqual(posted.splice(0),
+        [matrix(0x37, true), matrix(0x0C, true), matrix(0x0C, false), matrix(0x37, false), matrix(0x38, true), matrix(0x38, false)]);
+
+    // Caps Lock is down while the host's is on, whichever key says so.
+    caps = true;
+    key("keydown", "CapsLock", "CapsLock");
+    key("keyup", "CapsLock", "CapsLock");
+    caps = false;
+    key("keydown", "Digit1", "1");
+    key("keyup", "Digit1", "1");
+    assert.deepEqual(posted.splice(0), [matrix(0x39, true), matrix(0x39, false), matrix(0x12, true), matrix(0x12, false)]);
+
+    // A latched Open Apple stays down through Left Alt.
+    latches[1].dispatch("click");
+    assert.equal(latches[1].getAttribute("aria-pressed"), "true");
+    key("keydown", "AltLeft", "Alt", { altKey: true });
+    key("keyup", "AltLeft", "Alt");
+    latches[1].dispatch("click");
+    assert.deepEqual(posted.splice(0), [matrix(0x37, true), matrix(0x37, false)]);
+    latches[2].dispatch("click");
+    latches[2].dispatch("click");
+    assert.deepEqual(posted.splice(0), [matrix(0x3a, true), matrix(0x3a, false)]);
+
+    // The mouse moves in the frame's 704 dots across and 240 lines down.
+    screen.dispatch("mousedown", { button: 0 });
+    assert.equal(document.pointerLockElement, screen);
+    assert.match(byId.get("mouseState")?.textContent ?? "", /captured by the Apple IIgs/);
+    screen.dispatch("mousemove", { movementX: 5, movementY: -4 });
+    frames.splice(0).forEach(callback => callback());
+    assert.deepEqual(posted.splice(0), [{ mouse: { dx: 2, dy: -1 } }]);
+});
+
 test("the Model II holds its keys on its keyboard's matrix while they are down, and Alt or the Repeat button holds REPEAT", () => {
-    const { posted, screen, byId, window } = loadPanel();
+    const { posted, screen, byId, latches, window } = loadPanel();
     window.dispatch("message", { data: {
         machine: "trs80-model2", rows: [""], cycles: 1, running: true,
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
@@ -494,7 +551,7 @@ test("the Model II holds its keys on its keyboard's matrix while they are down, 
     ]);
 
     // The Repeat button holds REPEAT until it is clicked again, Alt meanwhile changing nothing.
-    const repeat = byId.get("model2-repeat") as Element;
+    const repeat = latches[0];
     repeat.dispatch("click");
     assert.equal(repeat.getAttribute("aria-pressed"), "true");
     key("keydown", "AltRight", "Alt", { altKey: true });
@@ -665,7 +722,7 @@ test("the PET's key bar has Stop and Clr, the shifted HOME", () => {
     assert.match(bar, /data-code="3"[^>]*>Stop</);
     assert.match(bar, /data-code="147"[^>]*>Clr</);
     assert.match(bar, /id="pet-reset"[^>]*>Reset</);
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus colecovision adam ti99-4a"/, "the machines with sound, the Lisa among them, have the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus colecovision adam ti99-4a apple2gs"/, "the machines with sound, the Lisa among them, have the Sound button");
 });
 
 test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, HOME, the Commodore key and f1-f8", () => {
@@ -1235,7 +1292,7 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
     for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"], [245, "Help"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus colecovision adam ti99-4a"/, "the Atari has the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 c128 bbc atari800 kaypro2 lisa mac128k mac512k macplus colecovision adam ti99-4a apple2gs"/, "the Atari has the Sound button");
 });
 
 test("the Adam's keys that type nothing are 128 plus their place in its matrix, and its smart keys are buttons", () => {

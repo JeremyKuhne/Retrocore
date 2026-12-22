@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
+    <InternalsVisibleTo Include="Retrocore.Hosting" />
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.M740\Retrocore.Cpu.M740.csproj" />

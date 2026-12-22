@@ -69,6 +69,8 @@ export interface Machine {
 }
 
 const appleDisks = ["dsk", "do", "po", "woz", "d13"];
+// The Apple IIgs's 3.5-inch disks and hard disks, and its 5.25-inch disks.
+const iigsDisks = ["2mg", "po", "hdv", "img", "dsk", "do", "woz"];
 
 const sound: MachineChoice = {
     option: "sound",
@@ -272,6 +274,28 @@ const lisaSound: MachineChoice = {
     label: "Sound",
     values: [
         { label: "Speaker", detail: "The keyboard VIA's CB2 tone, at its PB1-PB3 volume", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
+// The Apple IIgs's RAM: its logic board's, 256 KB with ROM 01 and 1,152 KB with ROM 03, and a memory expansion card's.
+const iigsRam = (board: number): MachineChoice => ({
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: board === 256 ? "4.25 MB" : "5.125 MB", detail: "With a 4 MB memory expansion card", value: board + 4096 },
+        { label: board === 256 ? "1.25 MB" : "2.125 MB", detail: "With a 1 MB memory expansion card", value: board + 1024 },
+        { label: board === 256 ? "256 KB" : "1.125 MB", detail: "The logic board's alone", value: board }
+    ],
+    default: board + 4096
+});
+
+const iigsSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The speaker's clicks and the Ensoniq 5503's 32 oscillators", value: "speaker" },
         { label: "Off", value: "off" }
     ],
     default: "speaker"
@@ -1449,6 +1473,33 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [kayproSound]
     },
+    // The Apple IIgs runs MAME's dumps of its ROMs and its keyboard microcontroller's firmware, from romDirectory (or
+    // RETROCORE_IIGS_ROMS, or the cache's apple2gs-roms/extract); the SDK can't build them yet. A disk goes in the disk
+    // port's first drive of its size, and a larger ProDOS volume in the Retrocore Block Controller in slot 7.
+    {
+        id: "apple2gs",
+        label: "Apple IIgs (ROM 01)",
+        detail: "65C816 at 2.8 MHz, 4.25 MB, Super Hi-Res, the Ensoniq 5503, a mouse and 3.5-inch and 5.25-inch drives",
+        configuration: { machine: "apple2gs", model: "rom01" },
+        diskFormats: iigsDisks,
+        diskOption: "diskImage",
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [iigsRam(256), iigsSound]
+    },
+    {
+        id: "apple2gs-rom03",
+        label: "Apple IIgs (ROM 03)",
+        detail: "The 1989 logic board: 65C816 at 2.8 MHz, 5.125 MB and Super Hi-Res",
+        configuration: { machine: "apple2gs", model: "rom03" },
+        diskFormats: iigsDisks,
+        diskOption: "diskImage",
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [iigsRam(1152), iigsSound]
+    },
     // The Lisa 2 runs MAME's dumps of its ROMs, from romDirectory (or RETROCORE_LISA_ROMS, or the cache's lisa-roms/extract),
     // or the SDK's build of them, and boots its 400K floppy, a DiskCopy 4.2 image, or the ProFile image a launch's profile option gives.
     {
@@ -1595,6 +1646,7 @@ const models: Record<string, Record<string, string>> = {
     apple3: { iii: "" },
     coco: { "": "coco2" },
     pet: { "": "pet2001-basic2" },
+    apple2gs: { "": "rom01" },
     bbc: { "": "bbcb" },
     atari800: { "": "atari800" },
     osi400: { "": "6502" },

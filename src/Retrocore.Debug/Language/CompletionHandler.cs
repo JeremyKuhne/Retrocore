@@ -108,8 +108,7 @@ internal sealed class CompletionHandler
         return Task.FromResult(items);
     }
 
-    // What can follow the operand being typed, for an instruction that isn't one without it: nothing, a second operand,
-    // or a count.
+    // What may come after the operand being typed for its line to assemble: nothing, a second operand, or a count.
     private static readonly string[] s_operandEndings = ["", ",R0", ",1"];
 
     // The typed part of a name after an addressing mode's @, as in the TMS 9900's bl @Name, or null for any other. An

@@ -34,8 +34,8 @@
 .proc Abort
     sec
 
-    ; A bcc opcode, never taken, that takes the clc as its operand.
-    .byte $90
+    ; A bcc, never taken, that takes the clc as its operand.
+    .byte BCC_OPCODE
 
     Coprocessor:
     clc

@@ -121,6 +121,8 @@ SchedulerFunctionsEnd:
     sta l:DecrementBusyVector + 3
     rep #%00110000
     .a16
+
+    ; Falls into SchStartUp.
 .endproc
 
 ;; Does nothing (function $0207), and neither does the function that shuts the Scheduler down ($0307).

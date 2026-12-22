@@ -57,8 +57,8 @@ calls, with the *Toolbox Quick Reference* for the Scheduler's; the *Apple IIGS H
   program at once: no vector's routine and no user's handler hears of it.
 - After any interrupt, but for the serial chip's that no user's handler gets, the language card's RAM can be written,
   whether the program had it so or not: the state register does not say, so `RestoreProgram` turns writing on.
-- Three places end two entries with one path by an opcode whose operand is the other entry's instruction, a branch that
-  is never taken: `SchBootInit`, `NativeBreak` and `Abort`.
+- Four places join two paths by the opcode of a branch that is never taken, whose operand is the other path's first
+  instruction: `ColdStart` in the devices' reset, `SchBootInit`, `NativeBreak` and `Abort`.
 - `DecrementBusy` runs the queue's tasks also when the busy word was 0 already.
 - A message whose first byte is 0 or a count is printed as it is, up to a 0, and any other ends with a character from
   `$A0` up, or at a 0.

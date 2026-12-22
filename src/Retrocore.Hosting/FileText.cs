@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers;
 using System.Globalization;
+using System.Text;
 using Retrocore.Basic;
 using Retrocore.Media;
 using Retrocore.Media.Volumes;
@@ -18,7 +20,8 @@ namespace Retrocore.Hosting;
 ///   The text has every byte of the file, so that one opened and not changed is the same file. Most of its characters and
 ///   line ends say how the file has them: an Apple's with the top bit set or clear, and a line's end as a carriage return,
 ///   a line feed or both. A byte that is not in that form shows as <c>\x</c> and its value in hex, and one can be typed
-///   so. What follows the text, such as a CP/M file's end marks, is not shown, and is kept.
+///   so. Zeros after the text are not shown, and are kept. A CP/M file's text ends at its first end mark: what a program
+///   left after that is not shown either, and end marks take its place when the text changes.
 ///  </para>
 ///  <para>
 ///   A program goes back to its BASIC's tokens, as that BASIC would save them. What its file has after the program is
@@ -29,6 +32,10 @@ internal sealed class FileText
 {
     private const byte EndOfText = 0x1A;
     private const int CpmRecord = 128;
+
+    // A line feed, which reads as a line's end, and those with the top bit set.
+    private static readonly SearchValues<byte> s_notPascal =
+        SearchValues.Create([(byte)'\n', .. Enumerable.Range(0x80, 0x80).Select(value => (byte)value)]);
 
     private readonly TextFamily _family;
     private readonly byte[] _contents;
@@ -70,17 +77,27 @@ internal sealed class FileText
             return;
         }
 
-        if (contents.Length != 0 && !FilePreview.IsPlainText(fileSystem, file, contents))
+        // An empty file is text where its type says so, or where files have no types.
+        bool isText = contents.Length != 0
+            ? FilePreview.IsPlainText(fileSystem, file, contents)
+            : FilePreview.IsText(fileSystem, file) ?? _family is TextFamily.Cpm or TextFamily.Ldos or TextFamily.Trsdos6;
+
+        if (!isText)
         {
             throw new NotSupportedException($"{file.Name} is not text, nor a program in a BASIC that Retrocore has.");
         }
 
         if (FilePreview.IsPascalText(fileSystem, file))
         {
-            // Its pages end in zeros, and its characters have no top bits.
+            // Its pages end in zeros, and its characters have no top bits. One with other bytes reads as if it had not.
+            if (contents.AsSpan(Math.Min(PascalTextFile.PageSize, contents.Length)).IndexOfAny(s_notPascal) >= 0)
+            {
+                throw new NotSupportedException($"{file.Name} has bytes that are not in Pascal's text, and is not edited as text.");
+            }
+
             _family = TextFamily.Pascal;
             _lineEnd = "\n";
-            Text = Shown(System.Text.Encoding.Latin1.GetBytes(PascalTextFile.Read(contents)));
+            Text = Shown(Encoding.Latin1.GetBytes(PascalTextFile.Read(contents)));
             return;
         }
 
@@ -89,6 +106,12 @@ internal sealed class FileText
         if (end >= 0)
         {
             _tail = text[end..].ToArray();
+            int next = (end + CpmRecord) / CpmRecord * CpmRecord;
+            if (_family == TextFamily.Cpm && next < contents.Length && contents.AsSpan(next).ContainsAnyExcept((byte)0, EndOfText))
+            {
+                Warning = "The file has more after its end mark, which a change to the text leaves out.";
+            }
+
             text = text[..end];
         }
 
@@ -149,7 +172,9 @@ internal sealed class FileText
     ///  Gives the file's contents with changed text.
     /// </summary>
     /// <param name="text">The text.</param>
-    /// <param name="problems">What is wrong with it, by line. Only what a BASIC warns of comes with contents.</param>
+    /// <param name="problems">
+    ///  What is wrong with it, by line, or with the line -1 for all of it. Only what a BASIC warns of comes with contents.
+    /// </param>
     /// <returns>
     ///  The contents, those the file has when the text is not changed; or null when the text cannot be kept.
     /// </returns>
@@ -185,7 +210,7 @@ internal sealed class FileText
                     {
                         // Each of these ends or packs the text there.
                         TextFamily.Cpm => value is 0 or EndOfText,
-                        TextFamily.Pascal => value is 0 or 0x10 or >= 0x80,
+                        TextFamily.Pascal => value is 0 or 0x10 or (byte)'\n' or (byte)'\r' or >= 0x80,
                         _ => value == 0
                     };
 
@@ -208,7 +233,7 @@ internal sealed class FileText
 
         problems = found;
         if (found.Count != 0) { return null; }
-        if (_family == TextFamily.Pascal) { return Pages([.. bytes], out problems); }
+        if (_family == TextFamily.Pascal) { return Pages(Encoding.Latin1.GetString([.. bytes]), out problems); }
         if (_family != TextFamily.Cpm) { return [.. bytes, .. _tail]; }
 
         // The rest of the last record is end marks, as the systems' own editors leave it.
@@ -234,36 +259,53 @@ internal sealed class FileText
         if (result.Program is not { } parsed) { return null; }
         if (parsed.Dialect.Name != dialect.Name)
         {
-            problems = [new(0, BasicSeverity.Error, $"The file's type is for {dialect.DisplayName}, not {parsed.Dialect.DisplayName}.")];
+            string message = $"The file's type is for {dialect.DisplayName}, not {parsed.Dialect.DisplayName}.";
+            problems = [new(-1, BasicSeverity.Error, message)];
             return null;
         }
 
         foreach (BasicLine line in parsed.Lines) { lines.TryAdd(line.Number, line); }
+        if (lines.Count == 0)
+        {
+            problems = [new(-1, BasicSeverity.Error, "A program has at least one line.")];
+            return null;
+        }
+
         try
         {
             return TextConversion.Stored(_family, new(parsed.Dialect, lines.Values)).Contents;
         }
         catch (InvalidDataException exception)
         {
-            problems = [new(0, BasicSeverity.Error, exception.Message)];
+            problems = [new(-1, BasicSeverity.Error, exception.Message)];
             return null;
         }
     }
 
     // Pascal's pages, after the one that the file has the Editor's settings in.
-    private byte[]? Pages(byte[] bytes, out IReadOnlyList<BasicDiagnostic> problems)
+    private byte[]? Pages(string text, out IReadOnlyList<BasicDiagnostic> problems)
     {
         problems = [];
-        try
+        if (Paged(text) is { } pages)
         {
-            byte[] pages = PascalTextFile.Write(System.Text.Encoding.Latin1.GetString(bytes), trim: false);
             _contents.AsSpan(0, Math.Min(PascalTextFile.PageSize, _contents.Length)).CopyTo(pages);
             return pages;
         }
-        catch (ArgumentException exception)
+
+        int line = Array.FindIndex(text.Split('\n'), each => Paged(each) is null);
+        problems = [new(line, BasicSeverity.Error, "The line is longer than a page of Pascal's text.")];
+        return null;
+
+        static byte[]? Paged(string text)
         {
-            problems = [new(0, BasicSeverity.Error, exception.Message)];
-            return null;
+            try
+            {
+                return PascalTextFile.Write(text, trim: false);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
         }
     }
 

@@ -234,7 +234,12 @@ internal static class MediaTour
         await Settle(window);
         Expect(window.Editor == editor, "it can be edited on");
 
+        // Stored twice, the second time with the keyboard in the list.
+        editor.Text = "10 HOME\n20 PRINT \"ONCE\"\n";
+        Press(window, Key.S, KeyModifiers.Control);
+        await Settle(window);
         editor.Text = "10 HOME\n20 PRINT \"CHANGED\"\n";
+        window.Left.FocusList();
         Press(window, Key.S, KeyModifiers.Control);
         await Settle(window);
         IMediaVolume saved = MediaImage.Open(disk).Volumes[0];
@@ -253,7 +258,7 @@ internal static class MediaTour
         Press(window, Key.Escape);
         await Settle(window);
         Expect(window.Editor is null && window.PreviewText == "ONE\nTHREE\n", "Escape keeps the text, and shows the file's preview again");
-        for (int step = 0; step < 3; step++)
+        for (int step = 0; step < 4; step++)
         {
             Press(window, Key.Z, KeyModifiers.Control);
             await Settle(window);

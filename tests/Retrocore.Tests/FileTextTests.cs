@@ -63,8 +63,16 @@ public class FileTextTests
         changed.Should().HaveCount(2048);
         changed[3].Should().Be(0x42);
         PascalTextFile.Read(changed).Should().Be("  begin\n  x\nend\n");
-        open.ToContents(new string('A', 1100), out IReadOnlyList<BasicDiagnostic> problems).Should().BeNull();
-        problems.Should().ContainSingle();
+        open.ToContents($"A\n{new string('A', 1100)}\n", out IReadOnlyList<BasicDiagnostic> problems).Should().BeNull();
+        problems.Should().ContainSingle().Which.Line.Should().Be(1);
+        pages[1030] |= 0x80;
+        Refuses("Apple Pascal", nameof(PascalFileKind.Text), code: null, pages);
+
+        // Whole records after the end mark's are said.
+        byte[] more = [.. record, .. new byte[128]];
+        FileText.Open("CP/M 2.2", new("A.TXT", "A.TXT", "TXT"), more).Warning.Should().BeNull();
+        more[200] = 0x41;
+        FileText.Open("CP/M 2.2", new("A.TXT", "A.TXT", "TXT"), more).Warning.Should().NotBeNull();
     }
 
     /// <summary>
@@ -82,11 +90,23 @@ public class FileTextTests
         Refuses("DOS 3.3", "B", code: null, [1, 2, 3, 0]);
         Refuses("Commodore 1541", "SEQ", code: null, "A"u8.ToArray());
 
-        static void Refuses(string system, string type, int? code, byte[] contents)
-        {
-            Action open = () => FileText.Open(system, new("A", "A", type) { TypeCode = code }, contents);
-            open.Should().Throw<NotSupportedException>();
-        }
+        // A file with nothing in it is text only where its type can be text's.
+        Refuses("DOS 3.3", "I", code: null, []);
+        Refuses("ProDOS", "BIN", 6, []);
+        FileText empty = FileText.Open("ProDOS", new("A", "A", "TXT") { TypeCode = 4 }, []);
+        empty.ToContents("A\n", out _).Should().Equal("A\r"u8.ToArray());
+    }
+
+    /// <summary>
+    ///  Text stored again and again has the form that the file had first, though most of what is left has another.
+    /// </summary>
+    [TestMethod]
+    public void TheFormStays()
+    {
+        byte[] contents = [.. "ABC\rC\r"u8, 0xC4, 0xC5, 0xC6];
+        FileText open = FileText.Open("ProDOS", new("A", "A", "TXT") { TypeCode = 4 }, contents);
+        open.ToContents("C\n\\xC4\\xC5\\xC6", out _).Should().Equal([.. "C\r"u8, 0xC4, 0xC5, 0xC6]);
+        open.ToContents("C\n\\xC4\\xC5\\xC6!", out _).Should().Equal([.. "C\r"u8, 0xC4, 0xC5, 0xC6, 0x21]);
     }
 
     /// <summary>
@@ -109,6 +129,9 @@ public class FileTextTests
         BasicProgram again = BasicProgram.FromImage(BasicDialect.AppleSoft, changed);
         again.Lines.Select(line => line.Number).Should().Equal(10, 20, 30);
         again.Lines[0].Tokens.ToArray().Should().Equal("PRINT"u8.ToArray());
+
+        open.ToContents("", out problems).Should().BeNull();
+        problems.Should().ContainSingle().Which.Line.Should().Be(-1);
 
         // A line put there twice is no longer the one it was.
         open.ToContents(open.Text + "10 PRINT\n", out problems).Should().BeNull();
@@ -136,5 +159,11 @@ public class FileTextTests
 
         byte[] disordered = new BasicProgram(BasicDialect.AppleSoft, lines.Reverse()).ToImage();
         ((Action)(() => FileText.Open("DOS 3.3", new("A", "A", "A"), disordered))).Should().Throw<NotSupportedException>();
+    }
+
+    private static void Refuses(string system, string type, int? code, byte[] contents)
+    {
+        Action open = () => FileText.Open(system, new("A", "A", type) { TypeCode = code }, contents);
+        open.Should().Throw<NotSupportedException>();
     }
 }

@@ -421,7 +421,9 @@ internal sealed class MediaWindow : Window
     {
         if (_editor is { } open)
         {
-            if (SelectedFile() is { } same && open.IsOf(same.On, same.File))
+            // One not changed here is read again, as the image can have another by now.
+            bool isKept = open.IsChanged || open.IsKeyboardFocusWithin;
+            if (isKept && SelectedFile() is { } same && open.IsOf(same.On, same.File))
             {
                 open.FocusText();
                 return;
@@ -478,6 +480,7 @@ internal sealed class MediaWindow : Window
     internal async Task<bool> LeaveEditor()
     {
         if (_editor is not { } editor) { return true; }
+        if (editor.IsStoring || (editor.IsChanged && IsWorking())) { return false; }
         if (!await StoreText(editor))
         {
             string? answer = await Dialog.Ask(
@@ -494,7 +497,7 @@ internal sealed class MediaWindow : Window
 
         // Another can have been answered first.
         if (_editor != editor) { return _editor is null; }
-        bool focused = editor.IsKeyboardFocusWithin;
+        bool focused = editor.IsKeyboardFocusWithin || _done.IsKeyboardFocusWithin;
         editor.Stop();
         _editor = null;
         _previewed.Children.Remove(editor);
@@ -521,27 +524,30 @@ internal sealed class MediaWindow : Window
         if (editor.Read(out string text) is not { } contents) { return false; }
         bool stored = false;
         MediaFile file = editor.File;
+        editor.IsStoring = true;
         await Work(async () =>
         {
-            ImageEdit edit = await Task.Run(() =>
+            (ImageEdit edit, byte[] now) = await Task.Run(() =>
             {
                 ImageEdit edit = ImageEdits.Find(editor.ImagePath) ?? throw new IOException($"{editor.On.Title} is no longer open.");
                 VolumeEditor volume = new(edit, editor.On.Number ?? 1);
                 if (!volume.Volume.Read(file.Path).AsSpan().SequenceEqual(editor.Contents))
                 {
-                    throw new IOException($"{file.Name} was changed in the image since it was opened here. Copy your text, and edit the file again.");
+                    throw new IOException($"{file.Name} was changed in the image since it was opened here. Copy your text, press Escape, and edit the file again.");
                 }
 
                 volume.Change(on => on.Write(file.Path, contents, overwrite: true));
+                byte[] now = volume.Volume.Read(file.Path);
                 volume.Commit($"Edit {file.Name}");
-                return edit;
+                return (edit, now);
             });
 
-            editor.Stored(FileText.Open(editor.On.Volume?.FileSystem ?? "", file, contents), contents, text);
+            editor.Stored(now, text);
             stored = true;
             await Changed(edit.Path);
         });
 
+        editor.IsStoring = false;
         return stored;
     }
 
@@ -566,21 +572,23 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Saves the image the active pane shows.
+    ///  Saves the image the active pane shows, or that of the text with the keyboard.
     /// </summary>
     /// <returns>When it is saved.</returns>
     internal async Task Save()
     {
-        if (_editor is { IsKeyboardFocusWithin: true } editor)
+        string? path = (_active.Location as ImageLocation)?.Image.Path;
+        if (_editor is { } editor)
         {
-            // The text goes in the image, which is then saved with it.
-            if (!await StoreText(editor)) { return; }
-            ImageEdit? image = ImageEdits.Find(editor.ImagePath);
-            if (image?.IsChanged == true) { await Save(image); }
-            return;
+            // The text being edited goes in its image first, wherever the keyboard is.
+            if (editor.IsKeyboardFocusWithin) { path = editor.ImagePath; }
+            if (path is not null && ImageEdits.IsSame(path, editor.ImagePath) && !await StoreText(editor))
+            {
+                editor.GoToProblem();
+                return;
+            }
         }
 
-        string? path = (_active.Location as ImageLocation)?.Image.Path;
         if (path is not null && ImageEdits.Find(path) is { } edit && edit.IsChanged) { _ = await Save(edit); }
     }
 
@@ -1773,7 +1781,7 @@ internal sealed class MediaWindow : Window
     {
         (Key.S, KeyModifiers.Control) or (Key.F4, KeyModifiers.None) => true,
 
-        // Which find the next one, and close the box that finds it.
+        // While the editor's own box finds text, F3 finds the next and Escape closes it.
         (Key.F3 or Key.Escape, KeyModifiers.None) => !editor.IsSearching,
         _ => false
     };
@@ -1783,6 +1791,8 @@ internal sealed class MediaWindow : Window
         // A dialog has its own keys, and so does a box being typed in, but for the window's own.
         if (_overlay.Children.Count != 0) { return; }
 
+        if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor)) { return; }
+
         // What acts on the panes brings them back from under the large preview first.
         if (e is { KeyModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }
             or { KeyModifiers: KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift), Key: Key.Tab }
@@ -1791,7 +1801,6 @@ internal sealed class MediaWindow : Window
             ShowPanes();
         }
 
-        if (_editor is { IsKeyboardFocusWithin: true } editor && !IsEditorKey(e, editor)) { return; }
         bool typing = FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false };
         bool list = _active.IsKeyboardFocusWithin && !typing;
         switch (e.Key, e.KeyModifiers)

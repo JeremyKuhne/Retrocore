@@ -73,8 +73,9 @@ internal sealed class FileEditor : DockPanel
             Changed?.Invoke(this, EventArgs.Empty);
         };
 
-        // The text is there to have the keyboard only once the control is shown.
-        _editor.Loaded += (_, _) => FocusText();
+        // The text is there to have the keyboard only once the control is shown, and a list just filled again takes it
+        // back as it is laid out.
+        _editor.Loaded += (_, _) => Dispatcher.UIThread.Post(FocusText, DispatcherPriority.Input);
         _check.Tick += (_, _) =>
         {
             _check.Stop();
@@ -109,9 +110,9 @@ internal sealed class FileEditor : DockPanel
     internal MediaFile File { get; }
 
     /// <summary>
-    ///  Gets the file's text as it was read.
+    ///  Gets the file's text as it was read, which says what form the text is stored in as long as it is edited here.
     /// </summary>
-    internal FileText Source { get; private set; }
+    internal FileText Source { get; }
 
     /// <summary>
     ///  Gets the contents the file had when its text was read or last stored.
@@ -138,6 +139,15 @@ internal sealed class FileEditor : DockPanel
     internal bool IsSearching => _search.IsOpened;
 
     /// <summary>
+    ///  Gets or sets whether the text is being put in the image, while it cannot be typed in.
+    /// </summary>
+    internal bool IsStoring
+    {
+        get => _editor.IsReadOnly;
+        set => _editor.IsReadOnly = value;
+    }
+
+    /// <summary>
     ///  Gets what is said to be wrong with the text, or null.
     /// </summary>
     internal string? Problem => _problem.IsVisible ? _problem.Text : null;
@@ -161,8 +171,15 @@ internal sealed class FileEditor : DockPanel
         text = _editor.Text;
         byte[]? contents = Source.ToContents(text, out IReadOnlyList<BasicDiagnostic> problems);
         _first = problems.Count == 0 ? null : problems.OrderByDescending(each => each.Severity).First();
-        string? more = problems.Count > 1 ? $"  (and {problems.Count - 1:N0} more)" : null;
-        _problem.Text = _first is { } first ? $"Line {first.Line + 1}: {first.Message}{more}" : Source.Warning;
+        string? said = Source.Warning;
+        if (_first is { } first)
+        {
+            string line = first.Line < 0 ? "" : $"Line {first.Line + 1}: ";
+            string more = problems.Count > 1 ? $"  (and {problems.Count - 1:N0} more)" : "";
+            said = $"{line}{first.Message}{more}  {said}".TrimEnd();
+        }
+
+        _problem.Text = said;
         _problem.IsVisible = _problem.Text is not null;
         _problem.Themed(TextBlock.ForegroundProperty, contents is null ? Palette.Error : Palette.Seeking);
         return contents;
@@ -171,12 +188,10 @@ internal sealed class FileEditor : DockPanel
     /// <summary>
     ///  Takes note that the image has the text.
     /// </summary>
-    /// <param name="source">The file as it is now.</param>
-    /// <param name="contents">Its contents.</param>
-    /// <param name="text">The text it was made from, which can be typed otherwise than it is listed.</param>
-    internal void Stored(FileText source, byte[] contents, string text)
+    /// <param name="contents">The file's contents now, as its volume reads them.</param>
+    /// <param name="text">The text they are of.</param>
+    internal void Stored(byte[] contents, string text)
     {
-        Source = source;
         Contents = contents;
         _stored = text;
         Changed?.Invoke(this, EventArgs.Empty);
@@ -192,7 +207,12 @@ internal sealed class FileEditor : DockPanel
     /// </summary>
     internal void GoToProblem()
     {
-        if (_first is not { } problem) { return; }
+        if (_first is not { Line: >= 0 } problem)
+        {
+            FocusText();
+            return;
+        }
+
         DocumentLine line = _editor.Document.GetLineByNumber(Math.Clamp(problem.Line + 1, 1, _editor.Document.LineCount));
         _editor.CaretOffset = Math.Min(line.Offset + problem.Start, line.EndOffset);
         _editor.ScrollToLine(line.LineNumber);

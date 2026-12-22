@@ -232,7 +232,8 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   saving asks before it replaces that.
 - **Edit** (F4) opens the selected text file or BASIC program in an editor in the preview's place. [What it
   keeps](#editing-a-file) is below. Ctrl+S puts the text in the image and saves the image; Escape, **Done** or editing
-  another file puts it in the image, not saved yet, as one change to undo.
+  another file puts it in the image, not saved yet, as one change to undo. Text that is not in the image yet is lost if
+  Retrocore stops.
 - **Search** looks through the image or folder the pane shows, by name, and in the files with **Contents** ticked.
 - **A machine's drive** shows the disk as it was when read, with what the machine had written to it. **Read Again** in
   the menu, or Ctrl+R, reads it again.
@@ -262,11 +263,13 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   changed keeps the tokens it had, also one that the BASIC would not take typed, as some of Apple's own programs have.
   A line the BASIC does not take is said under the text as you type, and the program is not stored until it is right.
 - Text shows every byte of the file. One that is no character, or that has not the form that the rest of the file has,
-  such as a line end of another kind, is `\x8F` with its value, and can be typed so. The new text has the top bits and
-  the line ends that most of the file had, and a CP/M file ends in end marks to the end of its last record.
+  such as a line end of another kind, is `\x8F` with its value, and can be typed so. New text has the top bits and the
+  line ends that most of the file had. A CP/M file's text ends at its first end mark, `$1A`; when the text changes, end
+  marks fill its last record, and a warning says when whole records after that one are left out.
 - The file keeps its name, type and address. One opened and not changed stays the same byte for byte.
 - Not edited as text: files of records, which have zeros among their text; programs whose lines are out of order; the
-  programs of TRSDOS 6's BASIC; and files on systems that Retrocore does not write.
+  programs of TRSDOS 6's BASIC; Pascal's text with bytes that its Editor does not write; and files on systems that
+  Retrocore does not write.
 
 ## What reads
 

@@ -176,6 +176,7 @@ function dialectName(dialect: string, machine: Machine): string {
         case "bbcbasic": return "BBC BASIC";
         case "atari": return "Atari BASIC";
         case "smartbasic": return "SmartBASIC";
+        case "tibasic": return "TI BASIC";
         default: return dialect;
     }
 }

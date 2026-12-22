@@ -102,6 +102,11 @@ internal static partial class LanguageHost
     internal const string SmartBasicId = "retrocore-smartbasic";
 
     /// <summary>
+    ///  The VS Code language of the TI-99/4A's TI BASIC documents.
+    /// </summary>
+    internal const string TiBasicId = "retrocore-tibasic";
+
+    /// <summary>
     ///  The VS Code language of a BASIC document whose pragma or file name gives its dialect.
     /// </summary>
     internal const string BasicId = "retrocore-basic";
@@ -134,6 +139,7 @@ internal static partial class LanguageHost
         or Basic7Id
         or AtariBasicId
         or SmartBasicId
+        or TiBasicId
         or BasicId;
 
     // Serves the requests about a machine that is off (LanguageHost.Machine.cs).

@@ -1699,7 +1699,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["wav"],
         tapeOption: "cassette1",
         cartridgeFormats: ["rpk", "bin"],
-        basicDialects: [],
+        basicDialects: ["tibasic"],
         dos: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ti99Speech, ti99Sound]
     }

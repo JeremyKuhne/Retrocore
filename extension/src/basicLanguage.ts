@@ -23,7 +23,8 @@ const dialects: Record<string, string> = {
     basic7: "retrocore-basic7",
     bbcbasic: "retrocore-bbcbasic",
     atari: "retrocore-atari",
-    smartbasic: "retrocore-smartbasic"
+    smartbasic: "retrocore-smartbasic",
+    tibasic: "retrocore-tibasic"
 };
 
 interface Diagnostic { line: number; severity: "error" | "warning"; message: string; start: number; end: number; }
@@ -63,6 +64,7 @@ function sessionDialect(): string | undefined {
     if (session.configuration.machine === "bbc") return "bbcbasic";
     if (session.configuration.machine === "atari800") return "atari";
     if (session.configuration.machine === "adam") return "smartbasic";
+    if (session.configuration.machine === "ti99-4a") return "tibasic";
     return undefined;
 }
 

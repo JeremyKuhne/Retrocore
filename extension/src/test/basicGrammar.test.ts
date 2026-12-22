@@ -28,7 +28,8 @@ before(async () => {
         "source.retrocore-basic7": "basic7.tmLanguage.json",
         "source.retrocore-bbcbasic": "bbcbasic.tmLanguage.json",
         "source.retrocore-atari": "atari.tmLanguage.json",
-        "source.retrocore-smartbasic": "smartbasic.tmLanguage.json"
+        "source.retrocore-smartbasic": "smartbasic.tmLanguage.json",
+        "source.retrocore-tibasic": "tibasic.tmLanguage.json"
     };
     registry = new Registry({
         onigLib: Promise.resolve({
@@ -317,6 +318,32 @@ test("Atari BASIC finds statement names where statements start, and operator and
     assert.ok(has(scopes("atari", "140 DATA 1,2:PRINT", "PRINT"), "string.unquoted.data"), "DATA runs to the end of the line");
     assert.ok(has(scopes("atari", "150 COLOR 1:PLOT 5,5:DRAWTO 10,10", "DRAWTO"), "keyword.other"));
     assert.ok(has(scopes("atari", "    PRINT \"NO NUMBER\"", "PRINT"), "keyword.other"), "a line with no number");
+});
+
+test("TI BASIC finds its words only as whole words", () => {
+    const line = "10 IF SCORE>1 THEN 20 ELSE 30";
+    assert.ok(has(scopes("tibasic", line, "10"), "entity.name.label.line-number"));
+    assert.ok(has(scopes("tibasic", line, "IF"), "keyword.control"));
+    assert.ok(has(scopes("tibasic", line, "SCORE"), "variable.other"));
+    assert.ok(has(scopes("tibasic", line, "ELSE"), "keyword.control"));
+    assert.ok(has(scopes("tibasic", "20 GO TO 10", "GO"), "keyword.control"));
+    assert.ok(has(scopes("tibasic", "20 GO TO 10", "TO"), "keyword.control"));
+    assert.ok(has(scopes("tibasic", "20 GOSUB 10", "GOSUB"), "keyword.control"));
+    assert.ok(has(scopes("tibasic", "30 THENCE=1", "THENCE"), "variable.other"));
+    assert.ok(has(scopes("tibasic", "30 PRINT_=1", "PRINT_"), "variable.other"), "_ is a name's");
+    assert.ok(has(scopes("tibasic", "30 TO$=\"A\"", "TO$"), "variable.other"), "a word and $ is a name");
+    assert.ok(has(scopes("tibasic", "30 @X=1", "@X"), "variable.other"), "a name may start with @");
+    assert.ok(has(scopes("tibasic", "30 A[1]=1", "A[1]"), "variable.other"), "brackets are a name's");
+    assert.ok(has(scopes("tibasic", "GOTO @again", "@again"), "entity.name.label"));
+    assert.ok(has(scopes("tibasic", "30 FOR I=1TO 9", "TO"), "keyword.control"), "a number ends at a letter");
+    assert.ok(has(scopes("tibasic", "30 A$=B$&SEG$(C$,1,2)", "&"), "keyword.operator"), "& is no remark");
+    assert.ok(has(scopes("tibasic", "30 A$=B$&SEG$(C$,1,2)", "SEG$"), "support.function"));
+    assert.ok(has(scopes("tibasic", "30 CALL SCREEN(3)", "CALL"), "keyword.other"));
+    assert.ok(has(scopes("tibasic", "30 CALL SCREEN(3)", "SCREEN"), "entity.name.function"));
+    assert.ok(has(scopes("tibasic", "30 REMARK=1", "REMARK"), "variable.other"));
+    assert.ok(has(scopes("tibasic", "30 REM hi", "hi"), "comment.line"));
+    assert.ok(has(scopes("tibasic", "30 DATA A:B", "B"), "string.unquoted.data"), "DATA is all of its line");
+    assert.ok(has(scopes("tibasic", "30 LIST=1", "LIST"), "variable.other"), "a command is no word of a program's");
 });
 
 test("SmartBASIC finds its words only as whole words", () => {

@@ -189,8 +189,24 @@ NewFrame = Mark
     inc InstructionPointer+1
     KeepSegment:
 .endif
+.if VERSION >= 100
     lda Segment
     sta NativeSegment
+.else
+    ; Count its segment's use down already, when it was called by its segment's number. After the last use the
+    ; segment's memory stays taken, and the next use reads the segment again into more.
+    lda Segment
+    bmi FollowEnter
+    asl a
+    tax
+    sec
+    lda SegmentUses,x
+    sbc #1
+    sta SegmentUses,x
+    bcs FollowEnter
+    dec SegmentUses+1,x
+    FollowEnter:
+.endif
 
     ; Follow the enter word to its code.
     lda Procedure
@@ -234,15 +250,17 @@ NewFrame = Mark
     pha
     jmp (NativeEntry)
 
-    ;; Where an assembled procedure returns: gives its segment back, when it was called by its segment's
+    ;; Where an assembled procedure returns: from 1.0 gives its segment back, when it was called by its segment's
     ;; number, as <CXP at Pcodes::CallExternalProcedure> does, and runs the next p-code.
     NativeReturn:
     lda CallerBank
     sta BANK_REGISTER
+.if VERSION >= 100
     lda NativeSegment
     bmi NativeDone
     jsr ReleaseSegmentUse
     NativeDone:
+.endif
     jmp Fetch::Next
 
     ;; <NativeReturn> less 1, as RTS takes it, which <FindProcedure> pushes before jumping into an assembled procedure.
@@ -286,8 +304,10 @@ NewFrame = Mark
     sbc (Procedure),y
     sta Mark+1
 .endif
+.if VERSION >= 100
     bcs CheckParameters
     jmp ExecutionError::StackOverflow
+.endif
 
     ; There can be no more than 255 bytes of parameters.
     CheckParameters:

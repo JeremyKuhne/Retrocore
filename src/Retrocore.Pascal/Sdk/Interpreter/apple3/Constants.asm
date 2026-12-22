@@ -12,8 +12,10 @@ LOAD_ADDRESS = $830E
 LOAD_ADDRESS = $720E
 .elseif VERSION >= 110
 LOAD_ADDRESS = $730E
-.else
+.elseif VERSION >= 100
 LOAD_ADDRESS = $760E
+.else
+LOAD_ADDRESS = $84FD
 .endif
 
 ;; The size of the file's header: SOS's label for an interpreter, then three words.
@@ -236,6 +238,11 @@ CONTROL_KEEP_DLE = $04
 ;; Writes no line feed after a carriage return.
 CONTROL_NO_LINE_FEED = $08
 
+.if VERSION < 100
+;; In a UNITSTATUS's control word, asks for the unit's input rather than its output.
+CONTROL_STATUS_INPUT = $01
+.endif
+
 ; Mark stack frames, procedure attributes and segments.
 
 ;; Where a procedure's attributes keep its number, a byte: 0 for an assembled procedure.
@@ -269,7 +276,7 @@ ATTR_DATA_SIZE = -8
 ;; the segment's description.
 .struct SegmentEntry
     ;; What the segment is read from: a unit's number when <SegmentEntry::IS_FILE> is 0, or the number SOS gave the open
-    ;; file.
+    ;; file. Before 1.0 it is a file's number in `SegmentFileNames` instead.
     ;; Also: CODEUNIT (UCSD20)
     UNIT .byte
 
@@ -322,6 +329,11 @@ REAL_NEGATIVE = $80
 
 ;; The bits in a word: the rounds of a 16-bit multiplication or division.
 WORD_BITS = 16
+
+.if VERSION < 100
+;; Has Apple Pascal 1.1's RealMath.asm negate 0.0 too.
+NEGATE_ZERO = 1
+.endif
 
 ; Floating point exceptions, the bits of SyscomRecord::REAL_EXCEPTIONS and SyscomRecord::REAL_TRAPS. They are those of
 ; the IEEE standard that was then a draft (P754), and one for conversions to integers.

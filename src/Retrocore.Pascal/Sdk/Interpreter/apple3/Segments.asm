@@ -105,13 +105,74 @@ SEGMENT_ID = $20
     rts
 .endproc
 
+.if VERSION < 100
+; What ReadSegment writes at the bottom of the screen, before it waits for Return and tries again. The first three ask
+; for the disk with a file of <SegmentFileNames>.
+
+;; Asks for the disk with SYSTEM.PASCAL.
+PutSystemDiskMessage:
+    .byte PutSystemDiskMessageEnd - * - 1
+    .byte SCREEN_MOVE_CURSOR, 0, 23, ASCII_CR, ASCII_LF, Ascii::BEL
+    .byte "Put Pascal system disk in built-in drive.  Press RETURN.", ASCII_CR, ASCII_LF
+
+;; The end of <PutSystemDiskMessage>.
+PutSystemDiskMessageEnd:
+
+;; Asks for the disk with the program.
+PutProgramDiskMessage:
+    .byte PutProgramDiskMessageEnd - * - 1
+    .byte SCREEN_MOVE_CURSOR, 0, 23, ASCII_CR, ASCII_LF, Ascii::BEL
+    .byte "Put disk containing executing program in original drive.  Press RETURN.", ASCII_CR, ASCII_LF
+
+;; The end of <PutProgramDiskMessage>.
+PutProgramDiskMessageEnd:
+
+;; Asks for the disk with SYSTEM.LIBRARY.
+PutLibraryDiskMessage:
+    .byte PutLibraryDiskMessageEnd - * - 1
+    .byte SCREEN_MOVE_CURSOR, 0, 23, ASCII_CR, ASCII_LF, Ascii::BEL
+    .byte "Put library disk in built-in drive.  Press RETURN.", ASCII_CR, ASCII_LF
+
+;; The end of <PutLibraryDiskMessage>.
+PutLibraryDiskMessageEnd:
+
+;; Says that SOS could not move in the file, read it or close it, or that a disk read failed.
+LoadFailedMessage:
+    .byte LoadFailedMessageEnd - * - 1
+    .byte SCREEN_MOVE_CURSOR, 0, 23, ASCII_CR, ASCII_LF, Ascii::BEL
+    .byte "Failure during attempt to load code.  Press RETURN to try again.", ASCII_CR, ASCII_LF
+
+;; The end of <LoadFailedMessage>.
+LoadFailedMessageEnd:
+
+;; The message that asks for each of <SegmentFileNames>, a word a file. File 1's is the first.
+PutDiskMessages = * - 2
+    .word PutSystemDiskMessage
+    .word PutProgramDiskMessage
+    .word PutLibraryDiskMessage
+
+;; The address of <LoadFailedMessage>.
+LoadFailedMessageAddress:
+    .word LoadFailedMessage
+
+;; Shows <LoadFailedMessage>, and waits for Return.
+.macro ShowLoadFailed
+    lda LoadFailedMessageAddress+1
+    pha
+    lda LoadFailedMessageAddress
+    pha
+    jsr ShowMessage
+.endmacro
+.endif
+
 ;; Reads a segment's code, as its <SyscomRecord::SEGMENT_TABLE> entry places it, into memory of its own from SOS, or
 ;; else into memory taken below <ProgramStackTop>.
 ;;
-;; It is read from SYSTEM.PASCAL or another open SOS file, or from a disk drive through <DiskReadToBank>. When the
+;; It is read from SYSTEM.PASCAL or another open SOS file, or from a disk drive through <DiskReadToBank>. Before 1.0 the
+;; file is one of `SegmentFileNames`, which it opens and closes itself. When the
 ;; memory runs on into the next bank and the segment has an assembled procedure, it gives the memory back and reads the
 ;; segment again into memory that does not. A read error is a system I/O error, and gives
-;; the segment's use back, except segment 0's.
+;; the segment's use back, except segment 0's; before 1.0 it says so, waits for Return and tries again.
 ;; In: A = the segment, LoadSegment::TableEntry = its entry, LoadSegment::Index = the segment times 2
 ;; Out: Dictionary = the segment's last word, ReadSegment::Address = where it starts
 .proc ReadSegment
@@ -241,8 +302,10 @@ SEGMENT_ID = $20
     sta OldTopHigh
     sbc Size+1
     sta ProgramStackTop+1
+.if VERSION >= 100
     bcs CountBanks
     jmp ExecutionError::StackOverflow
+.endif
 
     ; It is in two banks when it runs from below $8000 to above.
     CountBanks:
@@ -268,11 +331,15 @@ SEGMENT_ID = $20
     lda #$80
     sbc Size+1
     sta ProgramStackTop+1
+.if VERSION >= 100
     bcs CheckHeap
     jmp ExecutionError::StackOverflow
+.endif
 
-    ; It must not go below the heap's top, once the heap's directory is given back.
+    ; It must not go below the heap's top, once the heap's directory is given back. Before 1.0,
+    ; <ExecutionError::StackOverflow> gives that back.
     CheckHeap:
+.if VERSION >= 100
     sec
     lda ProgramStackTop
     sbc HeapTop
@@ -280,6 +347,7 @@ SEGMENT_ID = $20
     sbc HeapTop+1
     bcs HasRoom
     jsr FreeDirectory
+.endif
     sec
     lda ProgramStackTop
     sbc HeapTop
@@ -328,6 +396,7 @@ SEGMENT_ID = $20
 
     ; No, on a disk drive. Push the read's arguments, the last first: the buffer's X-byte, the drive, the buffer, the
     ; count of bytes and the block.
+    ReadDisk:
     lda XBytes+Address+1
     pha
     ldy #SegmentEntry::UNIT
@@ -352,10 +421,67 @@ SEGMENT_ID = $20
     jsr Bios::DiskReadToBank
     cpx #IO_OK
     beq DiskDone
+.if VERSION >= 100
     jmp ReadFailed
+.else
+    ShowLoadFailed
+    jmp ReadDisk
+.endif
     DiskDone:
     jmp CheckBanks
 
+.if VERSION < 100
+    ; Open the file, asking for its disk until it is there, as Initialize opens SYSTEM.PASCAL.
+    ReadFile:
+    lda #4
+    sta CallParameters
+    ldy #SegmentEntry::UNIT
+    lda (LoadSegment::TableEntry),y
+    asl a
+    tax
+    lda SegmentFileNames,x
+    sta CallParameter
+    lda SegmentFileNames+1,x
+    sta CallParameter+1
+    lda OpenOptionsAddress
+    sta CallParameter+3
+    lda OpenOptionsAddress+1
+    sta CallParameter+4
+    lda #4
+    sta CallParameter+5
+    lda #ACCESS_READ
+    sta OpenOptions
+    lda #BUFFER_PAGES
+    sta OpenOptions+1
+    lda BufferPointerAddress
+    sta OpenOptions+2
+    lda BufferPointerAddress+1
+    sta OpenOptions+3
+    OpenFile:
+    SosCall SOS_OPEN, CallParameters
+    beq FindBlock
+    ldy #SegmentEntry::UNIT
+    lda (LoadSegment::TableEntry),y
+    asl a
+    tax
+    lda PutDiskMessages+1,x
+    pha
+    lda PutDiskMessages,x
+    pha
+    jsr ShowMessage
+    jmp OpenFile
+
+    ; Move to its block in the file.
+    FindBlock:
+    lda #3
+    sta CallParameters
+    lda CallParameter+2
+    sta CallParameter
+    lda #0
+    sta CallParameter+1
+    sta CallParameter+2
+    sta CallParameter+5
+.else
     ; Move to its block in the file, and read it.
     ReadFile:
     ldy #SegmentEntry::UNIT
@@ -367,6 +493,7 @@ SEGMENT_ID = $20
     sta CallParameter+1
     sta CallParameter+2
     sta CallParameter+5
+.endif
     ldy #SegmentEntry::BLOCK
     lda (LoadSegment::TableEntry),y
     asl a
@@ -376,8 +503,19 @@ SEGMENT_ID = $20
     rol a
     sta CallParameter+4
     rol CallParameter+5
+.if VERSION >= 100
     SosCall SOS_SET_MARK, CallParameters
     bne ReadFailed
+.else
+    SetMark:
+    SosCall SOS_SET_MARK, CallParameters
+    beq ReadFromFile
+    ShowLoadFailed
+    jmp SetMark
+
+    ; Read it.
+    ReadFromFile:
+.endif
     lda #4
     sta CallParameters
     lda SegmentPointerAddress
@@ -388,6 +526,23 @@ SEGMENT_ID = $20
     sta CallParameter+3
     lda Size+1
     sta CallParameter+4
+.if VERSION < 100
+    ReadCode:
+    SosCall SOS_READ, CallParameters
+    beq CloseFile
+    ShowLoadFailed
+    jmp ReadCode
+
+    ; Close the file, whose number is still the first parameter.
+    CloseFile:
+    lda #1
+    sta CallParameters
+    CloseAgain:
+    SosCall SOS_CLOSE, CallParameters
+    beq CheckBanks
+    ShowLoadFailed
+    jmp CloseAgain
+.else
     SosCall SOS_READ, CallParameters
     beq CheckBanks
 
@@ -404,6 +559,7 @@ SEGMENT_ID = $20
     sta ProgramStackTop+1
     ReportFailed:
     jmp ExecutionError::SystemIo
+.endif
 
     ; Done, unless the memory is in two banks.
     CheckBanks:
@@ -579,6 +735,7 @@ SEGMENT_ID = $20
     iny
     sbc (TableEntry),y
     sta ProgramStackTop+1
+.if VERSION >= 100
     bcs CheckHeap
     jmp ExecutionError::StackOverflow
     CheckHeap:
@@ -589,6 +746,7 @@ SEGMENT_ID = $20
     sbc HeapTop+1
     bcs RecordData
     jsr FreeDirectory
+.endif
     sec
     lda ProgramStackTop
     sbc HeapTop

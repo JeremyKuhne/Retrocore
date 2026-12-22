@@ -504,7 +504,7 @@ Apple III Pascal's interpreter, `SOS.INTERP`, is in
 [`Sdk/Interpreter/apple3`](../src/Retrocore.Pascal/Sdk/Interpreter/apple3), shipped as `Pascal/Interpreter/apple3/`,
 with the same names for the p-code handlers, standard procedures and registers. `VERSION` picks 1.0, 1.1 (the default)
 or 1.2, and `SYSTEM_UTILITIES = 1` the interpreter on the System Utilities disks of SOS 1.1 and 1.3, which are Pascal
-programs; each assembles byte for byte to its disk's file. Its folder's README has the commands, and
+programs; `VERSION = 90` picks the older one on SOS 1.0's. Each assembles byte for byte to its disk's file. Its folder's README has the commands, and
 [Apple3PascalInterpreter.md](conversions/Apple3PascalInterpreter.md) what differs between the releases.
 
 ## The SDK's Pascal sources
@@ -552,7 +552,7 @@ what both have. It compiles the same way, on 1.2's disks built from 1.1's and th
 
 - `PcodeTests`, `PascalListingTests` and `PascalMediaTests` need no files for most of their tests.
 - `PascalInterpreterSourceTests` pins the interpreter's source by digest and lint; with Apple Pascal 1.1's APPLE1, it
-  compares it byte for byte with `SYSTEM.APPLE`. `Apple3PascalInterpreterSourceTests` does the same for the five
+  compares it byte for byte with `SYSTEM.APPLE`. `Apple3PascalInterpreterSourceTests` does the same for the six
   builds of Apple III Pascal's, with their disks' `SOS.INTERP`.
 - With the disks, `PascalMediaTests` and `PcodeTests` read and disassemble every code file on them;
   `Apple3PascalTests` and `Apple2PascalTests` boot Pascal, compile and run a program, and read its frames: Apple III

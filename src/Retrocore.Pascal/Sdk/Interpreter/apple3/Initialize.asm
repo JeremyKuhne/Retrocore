@@ -51,6 +51,19 @@ DICTIONARY_ENTRY_SIZE = 4
 ;; Where a segment dictionary's block keeps the segments' numbers, two bytes for each segment, the number first.
 DICTIONARY_NUMBERS = 256
 
+.if VERSION < 100
+; The files segments are read from, before 1.0.
+
+;; The room for a pathname: SOS's longest is 80 characters.
+PATHNAME_ROOM = 80
+
+;; <SegmentFileNames>' number for SYSTEM.PASCAL, which <Initialize> gives the segments in its dictionary.
+SEGMENT_FILE_SYSTEM = 1
+
+;; <SegmentFileNames>' number for the program, which `SetSegmentFile` sets.
+SEGMENT_FILE_PROGRAM = 2
+.endif
+
 ; Starting the system.
 
 ;; SYSTEM.PASCAL's segment 0, whose procedure 1 runs the system.
@@ -74,7 +87,7 @@ PROCEDURE_X_BYTES_SPAN = 14
 .endmacro
 
 .if VERSION < 110
-;; 1.0's way in to <Initialize>, which is past its data.
+;; The way in to <Initialize> before 1.1, which is past its data.
 .proc StartInitialize
     jmp Initialize
 .endproc
@@ -100,34 +113,62 @@ OpenOptionsAddress:
 BufferPointerAddress:
     .word SystemFileBuffer
 
+.if VERSION >= 100
 ;; The unit that SYSCOM says the system was booted from.
 BootUnit:
     .byte UNIT_BOOT_DISK
+.endif
 
 ;; SYSTEM.PASCAL's pathname.
 SystemFileName:
     PascalString ".D1/SYSTEM.PASCAL"
+.if VERSION >= 100
     .res 15
+.else
+
+;; The program's pathname, which `SetSegmentFile` sets.
+ProgramFileName:
+    .res 1 + PATHNAME_ROOM
+
+;; SYSTEM.LIBRARY's pathname.
+LibraryFileName:
+    PascalString ".D1/SYSTEM.LIBRARY"
+
+;; The addresses of the pathnames of the files segments are read from, a word a file. File <SEGMENT_FILE_SYSTEM>'s is
+;; the first.
+SegmentFileNames = * - 2
+.endif
 
 ;; The address of <SystemFileName>.
 SystemFileNameAddress:
     .word SystemFileName
+.if VERSION < 100
+    .word ProgramFileName
+    .word LibraryFileName
+.endif
 
 ;; SYSTEM.MISCINFO's pathname.
 MiscInfoName:
     PascalString ".D1/SYSTEM.MISCINFO"
+.if VERSION >= 100
     .res 13
+.endif
 
 ;; The address of <MiscInfoName>.
 MiscInfoNameAddress:
     .word MiscInfoName
 
 ;; What to do when a file is not there: go to the start of the bottom line, beep, say it, and clear the rest of the
-;; line.
+;; line. Before 1.0 it scrolls the screen up a line first, and again after it.
 PutDiskMessage:
     .byte PutDiskMessageEnd - * - 1
+.if VERSION >= 100
     .byte SCREEN_MOVE_CURSOR, 0, 23, Ascii::BEL
     .byte "Put Pascal system disk in built-in drive. Press RETURN.", SCREEN_CLEAR_LINE_END
+.else
+    .byte SCREEN_MOVE_CURSOR, 0, 23, ASCII_CR, ASCII_LF, Ascii::BEL
+    .byte "Put Pascal system disk in built-in drive.  Press RETURN.", ASCII_CR, ASCII_LF
+.endif
 
 ;; The end of <PutDiskMessage>.
 PutDiskMessageEnd:
@@ -140,14 +181,17 @@ PutDiskMessageAddress:
 GraphicsLastPages:
     .byte $21, $3F, $5F, $7F, $9F
 
+.if VERSION >= 100
 ;; The graphics area's size in pages, by its size, for <SosGraphicsSize>.
 GraphicsPages:
     .byte $00, $20, $40, $60, $80
+.endif
 
 ;; How much of the data's end SYSCOM takes.
 SyscomSize:
     .word .sizeof(SyscomRecord)
 
+.if VERSION >= 100
 ;; Where <Initialize> reads SYSTEM.MISCINFO, and then SYSTEM.PASCAL's segment dictionary.
 BootBuffer:
     .res BLOCK_SIZE
@@ -155,6 +199,7 @@ BootBuffer:
 ;; The address of <BootBuffer>.
 BootBufferAddress:
     .word BootBuffer
+.endif
 
 ;; The offset in SYSCOM of its segment table, <SyscomRecord::SEGMENT_TABLE>.
 SegmentTableOffset:
@@ -229,10 +274,22 @@ BreakFlagPointer:
     bne BufferFailed
 
     ; Point SystemFileBuffer at it. In a bank's first two pages, go through the bank before, whose X-byte reaches it at
-    ; $8000: an indirect address in page 0 of a bank reaches zero page instead.
+    ; $8000: an indirect address in page 0 of a bank reaches zero page instead. Before 1.0 the X-byte is always the bank
+    ; before's.
     lda CallParameter+5
     sec
     sbc #BANK_PAGE
+.if VERSION < 100
+    ora #$80
+    sta SystemFileBuffer+1
+    lda #0
+    sta SystemFileBuffer
+    lda CallParameter+4
+    sec
+    sbc #1
+    ora #$80
+    sta XBytes+SystemFileBuffer+1
+.else
 .if VERSION >= 110
     cmp #2
 .else
@@ -255,6 +312,7 @@ BreakFlagPointer:
     sta XBytes+SystemFileBuffer+1
     lda #0
     sta SystemFileBuffer
+.endif
 
     ; Take the two pages of segment tables.
     lda #4
@@ -300,12 +358,21 @@ BreakFlagPointer:
     sta CallParameters
     lda CallParameter+2
     sta CallParameter
+.if VERSION >= 100
     lda BootBufferAddress
     sta CallParameter+1
     lda BootBufferAddress+1
     sta CallParameter+2
     lda #>MISCINFO_READ_SIZE
     sta CallParameter+4
+.else
+    lda #<BootBuffer
+    sta CallParameter+1
+    .assert <BootBuffer = 0 && >MISCINFO_READ_SIZE = 0, "Initialize stores one 0 for both."
+    sta CallParameter+4
+    lda #>BootBuffer
+    sta CallParameter+2
+.endif
     lda #<MISCINFO_READ_SIZE
     sta CallParameter+3
     SosCall SOS_READ, CallParameters
@@ -319,7 +386,7 @@ BreakFlagPointer:
     CloseFailed:
     bne CloseFailed
 
-    ; Take the graphics area, of the size SYSTEM.MISCINFO asks for, and tell SOS its size.
+    ; Take the graphics area, of the size SYSTEM.MISCINFO asks for, and from 1.0 tell SOS its size.
     lda Options
     ror a
     ror a
@@ -338,8 +405,10 @@ BreakFlagPointer:
     sta CallParameter+1
     lda GraphicsLastPages,x
     sta CallParameter+3
+.if VERSION >= 100
     lda GraphicsPages,x
     sta SosGraphicsSize
+.endif
     lda #GRAPHICS_SEGMENT_ID
     sta CallParameter+4
     SosCall SOS_REQUEST_SEGMENT, CallParameters
@@ -478,17 +547,35 @@ BreakFlagPointer:
     sta CallParameters
     lda SystemFile
     sta CallParameter
+.if VERSION >= 100
     lda BootBufferAddress
     sta CallParameter+1
     lda BootBufferAddress+1
     sta CallParameter+2
     lda #<BLOCK_SIZE
     sta CallParameter+3
+.else
+    lda #<BootBuffer
+    sta CallParameter+1
+    .assert <BootBuffer = <BLOCK_SIZE, "Initialize stores one 0 for both."
+    sta CallParameter+3
+    lda #>BootBuffer
+    sta CallParameter+2
+.endif
     lda #>BLOCK_SIZE
     sta CallParameter+4
     SosCall SOS_READ, CallParameters
     DictionaryFailed:
     bne DictionaryFailed
+.if VERSION < 100
+
+    ; Close the file: ReadSegment opens it again each time.
+    lda #1
+    sta CallParameters
+    lda SystemFile
+    sta CallParameter
+    SosCall SOS_CLOSE, CallParameters
+.endif
 
     ; Fill SYSCOM's segment table from it: point at the table, the dictionary's blocks and sizes, and its numbers.
     lda SyscomPointer
@@ -501,6 +588,7 @@ BreakFlagPointer:
     lda XBytes+SyscomPointer+1
     sta XBytes+SegmentTable+1
     sta XBytes+TableEntry+1
+.if VERSION >= 100
     lda BootBufferAddress
     sta DictionaryEntry
     lda BootBufferAddress+1
@@ -514,6 +602,17 @@ BreakFlagPointer:
     .assert DICTIONARY_NUMBERS = 256, "Initialize steps a page to the dictionary's segment numbers."
     inc NumberEntry+1
     lda #0
+.else
+    lda #>BootBuffer
+    sta DictionaryEntry+1
+    lda #<BootBuffer
+    sta DictionaryEntry
+    sta XBytes+DictionaryEntry+1
+    lda #>(BootBuffer + DICTIONARY_NUMBERS)
+    sta NumberEntry+1
+    lda #<(BootBuffer + DICTIONARY_NUMBERS)
+    sta NumberEntry
+.endif
     sta XBytes+NumberEntry+1
     ldx #0
 
@@ -546,7 +645,11 @@ BreakFlagPointer:
 
     ; It is in SYSTEM.PASCAL, a SOS file.
     ldy #SegmentEntry::UNIT
+.if VERSION >= 100
     lda SystemFile
+.else
+    lda #SEGMENT_FILE_SYSTEM
+.endif
     sta (TableEntry),y
     iny
     lda #1
@@ -687,7 +790,11 @@ BreakFlagPointer:
     cpx #UNIT_COUNT
     bne ClearDle
     ldy #SyscomRecord::BOOT_UNIT
+.if VERSION >= 100
     lda BootUnit
+.else
+    lda #UNIT_BOOT_DISK
+.endif
     sta (SyscomPointer),y
 
     ; Run it.

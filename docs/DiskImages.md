@@ -26,8 +26,8 @@ Copied MAZE, 300 bytes, to files/MAZE#062000.
 | `media get <image> <name> [output]` | Copies a file to a folder, the current one by default, or to a new file's path |
 | `media get <image> --all <folder>` | Copies every file, with directories as folders |
 
-`info` and `ls` take `--json`. `ls` and `get` take `--volume <number>`, one of `info`'s numbers, for an image with several
-volumes; the first is the default. `get` replaces a file only with `--overwrite`.
+`info` and `ls` take `--json`. `ls` and `get` take `--volume <number>`, one of `info`'s numbers, for an image with
+several volumes; the first is the default. `get` replaces a file only with `--overwrite`.
 
 ## What reads
 
@@ -42,16 +42,16 @@ volumes; the first is the default. `get` replaces a file only with `--overwrite`
 | Acorn DFS, each side a volume | SSD, DSD |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |
 
-An image is recognized by its contents, so a wrong extension does no harm. The extension only orders the readings when an
-image fits more than one, and says whether an Acorn image has two sides. `info` shows every reading. An image of
+An image is recognized by its contents, so a wrong extension does no harm. The extension only orders the readings when
+an image fits more than one, and says whether an Acorn image has two sides. `info` shows every reading. An image of
 another file system shows its format and no volumes.
 
 A damaged file does not stop the others: it is listed with what is wrong with it, and `get --all` copies the rest.
 
 ## Copies
 
-A copy holds the file's contents, without what the file system stores among them, such as the address and length that start
-a DOS 3.3 binary file. Its name keeps the type and address:
+A copy holds the file's contents, without what the file system stores among them, such as the address and length that
+start a DOS 3.3 binary file. Its name keeps the type and address:
 
 - An Apple II file is `NAME#TTAAAA`, its ProDOS type and auxiliary type in hex, as CiderPress II names files and
   [`tools/DosDisk`](Dos.md#building-disks) reads them.

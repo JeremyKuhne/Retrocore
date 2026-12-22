@@ -37,6 +37,7 @@ internal sealed class FileEditor : DockPanel
     private readonly SearchPanel _search;
     private readonly DispatcherTimer _check = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private string _stored;
+    private bool _isStored;
     private BasicDiagnostic? _first;
 
     /// <summary>
@@ -171,7 +172,9 @@ internal sealed class FileEditor : DockPanel
         text = _editor.Text;
         byte[]? contents = Source.ToContents(text, out IReadOnlyList<BasicDiagnostic> problems);
         _first = problems.Count == 0 ? null : problems.OrderByDescending(each => each.Severity).First();
-        string? said = Source.Warning;
+
+        // Once a change is stored, what it left out is gone.
+        string? said = _isStored ? null : Source.Warning;
         if (_first is { } first)
         {
             string line = first.Line < 0 ? "" : $"Line {first.Line + 1}: ";
@@ -194,6 +197,8 @@ internal sealed class FileEditor : DockPanel
     {
         Contents = contents;
         _stored = text;
+        _isStored = true;
+        Read(out _);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

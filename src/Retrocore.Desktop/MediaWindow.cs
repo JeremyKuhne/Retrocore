@@ -521,33 +521,40 @@ internal sealed class MediaWindow : Window
     private async Task<bool> StoreText(FileEditor editor)
     {
         if (!editor.IsChanged) { return true; }
+        if (IsWorking()) { return false; }
         if (editor.Read(out string text) is not { } contents) { return false; }
         bool stored = false;
         MediaFile file = editor.File;
         editor.IsStoring = true;
-        await Work(async () =>
+        try
         {
-            (ImageEdit edit, byte[] now) = await Task.Run(() =>
+            await Work(async () =>
             {
-                ImageEdit edit = ImageEdits.Find(editor.ImagePath) ?? throw new IOException($"{editor.On.Title} is no longer open.");
-                VolumeEditor volume = new(edit, editor.On.Number ?? 1);
-                if (!volume.Volume.Read(file.Path).AsSpan().SequenceEqual(editor.Contents))
+                (ImageEdit edit, byte[] now) = await Task.Run(() =>
                 {
-                    throw new IOException($"{file.Name} was changed in the image since it was opened here. Copy your text, press Escape, and edit the file again.");
-                }
+                    ImageEdit edit = ImageEdits.Find(editor.ImagePath) ?? throw new IOException($"{editor.On.Title} is no longer open.");
+                    VolumeEditor volume = new(edit, editor.On.Number ?? 1);
+                    if (!volume.Volume.Read(file.Path).AsSpan().SequenceEqual(editor.Contents))
+                    {
+                        throw new IOException($"{file.Name} was changed in the image since it was opened here. Copy your text, press Escape, and edit the file again.");
+                    }
 
-                volume.Change(on => on.Write(file.Path, contents, overwrite: true));
-                byte[] now = volume.Volume.Read(file.Path);
-                volume.Commit($"Edit {file.Name}");
-                return (edit, now);
+                    volume.Change(on => on.Write(file.Path, contents, overwrite: true));
+                    byte[] now = volume.Volume.Read(file.Path);
+                    volume.Commit($"Edit {file.Name}");
+                    return (edit, now);
+                });
+
+                editor.Stored(now, text);
+                stored = true;
+                await Changed(edit.Path);
             });
+        }
+        finally
+        {
+            editor.IsStoring = false;
+        }
 
-            editor.Stored(now, text);
-            stored = true;
-            await Changed(edit.Path);
-        });
-
-        editor.IsStoring = false;
         return stored;
     }
 

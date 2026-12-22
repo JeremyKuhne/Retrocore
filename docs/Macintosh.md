@@ -8,7 +8,7 @@ and mouse, one floppy drive or two (400K, and 800K on the Plus and the 512K enha
 parameter RAM and a speaker. They run Apple's ROMs, from dumps you supply, and start the Finder from a System disk's
 image, the Plus from a SCSI hard disk's too. This guide covers launching them, what debugging them shows and what is not
 modeled. [The plan](backlog/Macintosh.md) has how the machine was worked out from Apple's documents, and what comes
-next, the SE among it.
+next. The Macintosh SE is built and tested, but can't be launched yet.
 
 ## Launching
 

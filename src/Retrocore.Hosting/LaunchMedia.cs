@@ -114,7 +114,7 @@ internal static class LaunchMedia
     {
         JsonArray? given = configuration["hardDisks"] as JsonArray;
         int count = Math.Max(given?.Count ?? 0, 1);
-        int needed = Enumerable.Range(1, ClassicMacBus.MostHardDisks)
+        int needed = Enumerable.Range(1, MacBus.MostHardDisks)
             .LastOrDefault(places => media.ContainsKey(MacHardDisk.IdOf(places - 1)));
 
         if (needed <= count) { return configuration; }

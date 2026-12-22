@@ -1,8 +1,8 @@
 # Backlog: the early Macintosh (128K, 512K, Plus and SE)
 
-Status: **phases 2, 3 and 5 started 2026-12-22.** The 128K, 512K, 512K enhanced and Plus start the Finder and run in the
-debugger; the [progress](#progress) section has the detail. The proposed decisions below go ahead as written unless
-Jeremy changes them; each phase ends in a review.
+Status: **phases 2 to 5 started 2026-12-22.** The 128K, 512K, 512K enhanced, Plus and SE start the Finder, and all but
+the SE run in the debugger; the [progress](#progress) section has the detail. The proposed decisions below go ahead as
+written unless Jeremy changes them; each phase ends in a review.
 
 The original Macintosh (1984) is a 68000 at 7.8336 MHz with 128 KB of memory, 64 KB of ROM, a 512-by-342
 black-and-white screen drawn from main memory, a sound generator that also reads main memory, a 6522 VIA for the
@@ -149,7 +149,7 @@ From the documents above, cited by number and section. Phase 0 answers the quest
 | Real-time clock | Apple's custom chip on PB0-PB2: a 4-byte seconds counter, parameter RAM kept by a battery (20 bytes on the 128K and 512K, 256 bytes on the 512Ke, Plus and SE), a write-protect register, a serial command protocol clocked by software, and a one-second interrupt on CA2 [2 The Real-Time Clock] [1 ch. 3]. |
 | Keyboard (128K-Plus) | A serial keyboard on the VIA's CB1 (clock) and CB2 (data): the keyboard clocks every bit both ways, eight 330 µs cycles to the Mac and eight 400 µs cycles from it, after the Mac pulls the data line low; commands Inquiry, Instant, Model Number and Test, and the key transitions; the M0120 keypad sits between the keyboard and the Mac [2 The Keyboard and Keypad] [6] [1 ch. 7]. |
 | Mouse (128K-Plus) | Quadrature on the SCC's DCDs and the VIA's PB4-PB5, button on PB3 [2] [1 ch. 7]. |
-| ADB (SE) | A transceiver microcontroller, clocked at 3.672 MHz [1 ch. 3] (Apple's documents don't name the part; MAME's device list names a General Instrument PIC1654S, whose family [27] describes, to confirm in phase 0) between the VIA's shift register and the single-wire bus: the VIA drives its state on ST0/ST1 (0 new command, 1 even byte, 2 odd byte, 3 idle (the power-up state), in which it repeats the last Talk every 16.7 ms) [28], it raises the ADB interrupt on PB3, and the bus carries Talk, Listen, SendReset and Flush to up to 16 addressed devices with their registers 0-3, service requests and collision detection [1 ch. 8]. The Apple Standard Keyboard and Mouse are the devices [1 ch. 8]. |
+| ADB (SE) | A transceiver microcontroller, clocked at 3.672 MHz [1 ch. 3] (a General Instrument PIC1654 [27], as [phase 0 found](#what-phase-0-found): Apple's documents don't name the part) between the VIA's shift register and the single-wire bus: the VIA drives its state on ST0/ST1 (0 new command, 1 even byte, 2 odd byte, 3 idle (the power-up state), in which it repeats the last Talk, by [28] every 16.7 ms and by its firmware every 10) [28], it raises the ADB interrupt on PB3, and the bus carries Talk, Listen, SendReset and Flush to up to 16 addressed devices with their registers 0-3, service requests and collision detection [1 ch. 8]. The Apple Standard Keyboard and Mouse are the devices [1 ch. 8]. |
 | SCSI (Plus, SE) | An NCR 5380 [17] at `$580000`, its registers on A4-A6, with a pseudo-DMA access that the Plus's software paces by polling and the SE's BBU paces with DTACK [1 ch. 3, 11]. |
 | Expansion | The SE's 68000 processor-direct slot [1 ch. 14]; nothing on the classic machines beyond the serial ports and the floppy port (where the Hard Disk 20 also attaches [16]). |
 | Switches | Reset and the programmer's interrupt switch [1 ch. 3]. |
@@ -176,8 +176,8 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
    model record carries what differs: the RAM sizes, the ROM, the drive kinds, the clock's parameter RAM size,
    keyboard or ADB, SCSI, and the glue
    (the PALs' map or the BBU's). The 128K is built first: it has the least hardware and the best documentation [2].
-2. **The glue is two bus classes over one timing model.** `ClassicMacBus` (128K, 512K, Plus) and `MacSeBus` decode the
-   maps above and end each cycle as the hardware does (DTACK, VPA, the SE's wait for DRQ and its bus error). One
+2. **The glue is one bus class over one timing model.** `MacBus` decodes each model's map above and ends each cycle
+   as the hardware does (DTACK, VPA, the SE's wait for DRQ and its bus error). One
    `MacVideo` counts pixels, lines and frames, fetches the video's, the sound's and the disk speed's words, and gives
    the processor the RAM slots it doesn't use, as wait clocks on the signalled bus (`ISignaledBus`, `BusResponse`),
    so a program's timing in RAM differs from its timing in ROM as on the machine [2] [1 ch. 5]. The phase read and
@@ -210,11 +210,11 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
 
 ## Shape in the code base
 
-A new machine project, `Retrocore.Machines.Macintosh`, with `MacintoshMachine`, `MacModel`, `ClassicMacBus`,
-`MacSeBus`, `MacVideo` (video, sound and disk-speed fetches), `MacAudio`, `MacKeyboard` (the serial protocol),
-`MacMouse`, `AdbTransceiver`, `AdbKeyboard` and `AdbMouse`; `MacDebugTarget` in `Retrocore.Hosting`; in
-`Retrocore.Machines.Chips`, `Iwm`, `SonyDrive`, `Ncr5380`, `ScsiBus`, `ScsiHardDisk` and `MacRealTimeClock`; and, for the
-SE, a new CPU project for the PIC1654S if decision 4 stands.
+A new machine project, `Retrocore.Machines.Macintosh`, with `MacintoshMachine`, `MacModel`, `MacBus`,
+`MacVideo` (video, sound and disk-speed fetches), `MacAudio`, `MacKeyboard` (the serial protocol), `MacMouse` and
+`AdbTransceiver`; `MacDebugTarget` in `Retrocore.Hosting`; in `Retrocore.Machines.Chips`, `Iwm`, `SonyDrive`,
+`Ncr5380`, `ScsiBus`, `ScsiHardDisk`, `MacRealTimeClock` and, shared with the IIgs, `AdbKeyboard` and `AdbMouse`; and,
+for the SE's transceiver, the CPU project `Retrocore.Cpu.Pic1650`.
 
 What it reuses:
 
@@ -229,9 +229,8 @@ What it reuses:
 
 What is missing:
 
-- the BBU's map and timing;
-- the 5380's place in the Plus and SE, and partitioned disk images;
-- the ADB transceiver (and a PIC1654S core), the ADB keyboard and mouse;
+- the SE in the debugger, the extension and the Desktop, and a stub of its processor-direct slot;
+- blank SCSI images with partitions;
 - MFS and HFS readers.
 
 ## Evidence
@@ -252,7 +251,7 @@ What is missing:
 
 ## Progress
 
-- **The 128K's and 512K's board** (phases 0 and 2): `MacintoshMachine` with `ClassicMacBus`, `MacVideo`, `MacModel`
+- **The 128K's and 512K's board** (phases 0 and 2): `MacintoshMachine` with `MacBus`, `MacVideo`, `MacModel`
   and the real-time clock's 20-byte part. Apple's ROMs for both test the machine and reach the disk with the blinking
   question mark, whose two screens are the same as MAME's (`MacintoshMachineTests`). From reset to where the 128K's
   ROM first lets interrupts in, some 928,000 instructions, it runs the same ones as in MAME (`MacOracleTests`),
@@ -284,7 +283,7 @@ What is missing:
 - **The SCSI chips** (phase 1): `Ncr5380`, `ScsiBus` and `ScsiHardDisk`, which has the ST225N's commands and is ready
   at once: Apple's package [33] says that the Plus can't start from a disk that answers a reset with Unit Attention
   (`Ncr5380Tests`, `ScsiHardDiskTests`).
-- **The Plus's board** (phase 3): `MacModel.MacPlus` on `ClassicMacBus`, with 1, 2, 2.5 or 4 MB, the 128K ROM, the 5380,
+- **The Plus's board** (phase 3): `MacModel.MacPlus` on `MacBus`, with 1, 2, 2.5 or 4 MB, the 128K ROM, the 5380,
   the 800K drives and the clock with 256 bytes. Apple's ROM (revision 3) starts the Finder of System 1.1 from a 400K
   disk and of Systems 4.1 and 6.0.8 from 800K ones, with MAME's screens. Apple's HD SC Setup initializes a hard disk,
   the Finder copies a System Folder to it, and the ROM starts from it (`MacPlusTests`). The debugger's launch takes
@@ -293,9 +292,15 @@ What is missing:
   in MAME's machine the ROM finds only 512 KB then.
 - **The 512Ke** (phase 3): `MacModel.Mac512KEnhanced`, `mac512k` with the `model` option of `512ke`. Its ROM starts the
   Finder of System 6.0.8 with MAME's screen and finds no SCSI port, where in MAME's machine it finds one.
-- **The clients:** the four models are in the extension's and the Desktop's catalogs and can be projects' machines, with
-  the mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or Command held with the
-  mouse, are left.
+- **The SE** (phase 4): `MacModel.MacSE` on `MacBus`, with the BBU's map and cycles, the ADB transceiver running its
+  firmware (`AdbTransceiver` on `Pic1654Processor`), the ADB keyboard and mouse, and a place for the second internal
+  drive. Apple's ROM starts the Finder of Systems 4.1 and 6.0.8 from 800K disks with MAME's screens, from the upper
+  drive too, and from the hard disk that HD SC Setup made on the Plus; the Finder writes the disk; and the keys, the
+  button and the pointer reach low memory (`MacSETests`, `AdbTransceiverTests`, `Pic1654ProcessorTests`,
+  `MacPlusTests`). The processor-direct slot and the clients are left.
+- **The clients:** the first four models are in the extension's and the Desktop's catalogs and can be projects'
+  machines, with the mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or
+  Command held with the mouse, are left.
 
 ### What phase 0 found
 
@@ -333,6 +338,16 @@ What is missing:
   change on each port for the end of a break and misses it if it is the handshake's, unless the mouse has moved:
   sideways for the modem port, up or down for the printer port. RTS turns on a port's line driver [2], so what the SCC
   sends with the pin off doesn't leave the port.
+- **The SE's cycles.** The clocks of [28]'s timing are the 15.6672 MHz clock's, two to one of the 68000's: only so does
+  its RAM, a slot in four of a line's taken by the screen, give the 3.22 MB a second of [1 ch. 5]. A SCSI transfer waits
+  for DRQ and nothing else; here a disk's byte is there at once or never.
+- **The SE's IWM** runs at 15.6672 MHz, twice its rate on the others [1 Figure 9-6]: the ROM sets its mode for slow
+  cells, which at that rate are the drive's 2 µs.
+- **The ADB transceiver** is a PIC1654: its dump is 512 12-bit words, low byte first, and runs with the state on RA0 and
+  RA1, the bus out, inverted, on RA2 and in on RA3, and the VIA's clock, data and interrupt on RB2, RB3 and RB4. At an
+  eighth of its 3.672 MHz clock a cycle, its bits on the bus take 100 µs, [1 ch. 8]'s time. The host has to leave the
+  VIA alone for some 200 clocks after the shift register's interrupt, as the clock's last rise comes after it.
+- **The SE's SCC** is taken to run at 3.672 MHz, as [1 ch. 3] has it, where MAME's runs at 7.8336.
 - **PB6.** The documents say horizontal blanking, and the prototype's PAL gives a bit of its word counter; the
   documents are followed.
 
@@ -359,14 +374,9 @@ Then, from the documents (and the dumps where they hold the answer):
 - The phase read: what it returns, and whether the ROM ever finds the clocks out of phase.
 - The address maps' exact decoding and repeats (Figures 3-1 to 3-3 of [1] are unreadable in the OCR and are read from
   the scan), and what a read of an unassigned address returns.
-- What the BBU's SCSI handshake waits for, beyond DRQ [28].
 - The real-time clock's commands, write protect and test register, and how the 256-byte part addresses its parameter
   RAM (no chip specification has been found: from [1 ch. 3] [23] [24] and the ROMs' own clock code).
-- The ADB transceiver: that it is a PIC1654 (its 1 KB dump, if it holds 512 12-bit words in 16 bits each, against the
-  PIC1654's 512 × 12 ROM [27]), that its firmware follows the states on ST0/ST1 that [28] gives, and whether it runs
-  without anything else.
-- The SCC: which vector modes the ROM uses, and whether the SE's PCLK is 3.672 MHz or the CPU clock (MAME runs the
-  SE's at 7.83 MHz).
+- The SCC: which vector modes the ROM uses.
 - Whether MAME's `mac128k`, `mac512k`, `macplus` and `macse` each reach the Finder (their status is the oracle's
   limit), and which system versions boot on each.
 
@@ -385,7 +395,7 @@ Then, from the documents (and the dumps where they hold the answer):
 
 ### 2. The 128K and 512K
 
-- `ClassicMacBus` with the overlay, RAM, ROM, the VIA, SCC and IWM in their blocks, VPA above `$E00000` and the
+- `MacBus` with the overlay, RAM, ROM, the VIA, SCC and IWM in their blocks, VPA above `$E00000` and the
   autovectors; `MacVideo` with the RAM interleave, the sound and disk-speed fetches, and the screen; the keyboard and
   keypad, the mouse, the clock, sound, and the reset and interrupt switches.
 - The 128K's ROM to its "?" disk, then System 1.1 or 2.0 to the Finder from a 400K disk, MacPaint and MacWrite; the
@@ -399,9 +409,9 @@ Then, from the documents (and the dumps where they hold the answer):
 
 ### 4. The SE
 
-- `MacSeBus`: the BBU's map, the overlay's end, the bus error, the SCSI handshake, the second internal drive, and the
+- The BBU's map, the overlay's end, the bus error, the SCSI handshake and the second internal drive, built; the
   processor-direct slot as a stub.
-- ADB: the transceiver (decision 4), the keyboard and mouse; System 4.x to 6.0.8 and a SCSI disk to the Finder.
+- ADB: the transceiver (decision 4), the keyboard and mouse; System 4.x to 6.0.8 and a SCSI disk to the Finder, built.
 
 ### 5. The debugger
 

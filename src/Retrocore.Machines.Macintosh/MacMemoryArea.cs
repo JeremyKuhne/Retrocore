@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  What answers a Macintosh address (see <see cref="ClassicMacBus.Area"/>).
+///  What answers a Macintosh address (see <see cref="MacBus.Area"/>).
 /// </summary>
 public enum MacMemoryArea : byte
 {
@@ -45,7 +45,7 @@ public enum MacMemoryArea : byte
     Phase,
 
     /// <summary>
-    ///  The Macintosh Plus's SCSI controller, on the high byte of the bus.
+    ///  The Macintosh Plus's and SE's SCSI controller, on the high byte of the bus.
     /// </summary>
     Scsi
 }

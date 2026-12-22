@@ -60,6 +60,15 @@ public sealed class AdbMouse : AdbDevice
         _y += y;
     }
 
+    /// <summary>
+    ///  Forgets the counts not yet sent.
+    /// </summary>
+    public void Stop()
+    {
+        _x = 0;
+        _y = 0;
+    }
+
     /// <inheritdoc/>
     protected override int Talk(int register, Span<byte> data)
     {

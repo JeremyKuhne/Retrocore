@@ -53,7 +53,7 @@ public class MacPlusTests
     [DataRow(0xF0_0000u, 0xF7_FFFFu, MacMemoryArea.Phase)]
     public void Decoding(uint first, uint last, MacMemoryArea area)
     {
-        ClassicMacBus bus = ClassicMacBusTests.WithoutOverlay(MacModel.MacPlus);
+        MacBus bus = MacBusTests.WithoutOverlay(MacModel.MacPlus);
         bus.Area(first).Should().Be(area);
         bus.Area(last).Should().Be(area);
     }
@@ -65,7 +65,7 @@ public class MacPlusTests
     [TestMethod]
     public void OverlayPutsTheRomAtZero()
     {
-        ClassicMacBus bus = new(MacModel.MacPlus, new byte[MacModel.MacPlus.RomSize]);
+        MacBus bus = new(MacModel.MacPlus, new byte[MacModel.MacPlus.RomSize]);
         bus.Area(0).Should().Be(MacMemoryArea.Rom);
         bus.Area(0x02_0000).Should().Be(MacMemoryArea.None);
         bus.Area(0x60_0000).Should().Be(MacMemoryArea.Ram);
@@ -85,9 +85,9 @@ public class MacPlusTests
     {
         const uint Megabyte = 0x10_0000;
         byte[] rom = new byte[MacModel.MacPlus.RomSize];
-        ClassicMacBus bus = new(MacModel.MacPlus, rom, megabytes * (int)Megabyte);
-        ClassicMacBusTests.WriteByte(bus, ViaPortADirection, 0x10);
-        ClassicMacBusTests.WriteByte(bus, ViaPortA, 0x00);
+        MacBus bus = new(MacModel.MacPlus, rom, megabytes * (int)Megabyte);
+        MacBusTests.WriteByte(bus, ViaPortADirection, 0x10);
+        MacBusTests.WriteByte(bus, ViaPortA, 0x00);
         for (uint i = 0; i < 4; i++) { bus.Write(i * Megabyte, s_word, (ushort)i); }
         bus.Ram.Length.Should().Be(megabytes * (int)Megabyte);
         for (uint i = 0; i < 4; i++)
@@ -96,11 +96,11 @@ public class MacPlusTests
             value.Should().Be((ushort)(4 - megabytes + (i % megabytes)));
         }
 
-        Action odd = () => _ = new ClassicMacBus(MacModel.MacPlus, rom, 3 * (int)Megabyte);
+        Action odd = () => _ = new MacBus(MacModel.MacPlus, rom, 3 * (int)Megabyte);
         odd.Should().Throw<ArgumentOutOfRangeException>();
-        Action small = () => _ = new ClassicMacBus(MacModel.Mac512K, new byte[0x1_0000], (int)Megabyte);
+        Action small = () => _ = new MacBus(MacModel.Mac512K, new byte[0x1_0000], (int)Megabyte);
         small.Should().Throw<ArgumentOutOfRangeException>();
-        Action wrongRom = () => _ = new ClassicMacBus(MacModel.MacPlus, new byte[0x1_0000]);
+        Action wrongRom = () => _ = new MacBus(MacModel.MacPlus, new byte[0x1_0000]);
         wrongRom.Should().Throw<ArgumentException>();
     }
 
@@ -111,9 +111,9 @@ public class MacPlusTests
     [TestMethod]
     public void TwoAndAHalfMegabytes()
     {
-        ClassicMacBus bus = new(MacModel.MacPlus, new byte[MacModel.MacPlus.RomSize], 0x28_0000);
-        ClassicMacBusTests.WriteByte(bus, ViaPortADirection, 0x10);
-        ClassicMacBusTests.WriteByte(bus, ViaPortA, 0x00);
+        MacBus bus = new(MacModel.MacPlus, new byte[MacModel.MacPlus.RomSize], 0x28_0000);
+        MacBusTests.WriteByte(bus, ViaPortADirection, 0x10);
+        MacBusTests.WriteByte(bus, ViaPortA, 0x00);
         bus.Video.ScreenAddress.Should().Be(0x27_A700);
         for (uint address = 0; address < 0x28_0000; address += 0x8_0000)
         {
@@ -137,13 +137,13 @@ public class MacPlusTests
     [TestMethod]
     public void ScsiRegistersByAddress()
     {
-        ClassicMacBus bus = ClassicMacBusTests.WithoutOverlay(MacModel.MacPlus);
-        ClassicMacBusTests.WithoutOverlay(MacModel.Mac512K).Scsi.Should().BeNull();
+        MacBus bus = MacBusTests.WithoutOverlay(MacModel.MacPlus);
+        MacBusTests.WithoutOverlay(MacModel.Mac512K).Scsi.Should().BeNull();
 
-        ClassicMacBusTests.WriteByte(bus, Scsi + 0x21, 0x10);
+        MacBusTests.WriteByte(bus, Scsi + 0x21, 0x10);
         Read(bus, Scsi + 0x20).Should().Be(0x10, "the mode register");
         Read(bus, Scsi + 0x7_FDA0).Should().Be(0x10, "the other address lines aren't decoded");
-        ClassicMacBusTests.WriteByte(bus, Scsi + 0x20, 0x00);
+        MacBusTests.WriteByte(bus, Scsi + 0x20, 0x00);
         Read(bus, Scsi + 0x20).Should().Be(0x10, "a write to an even address has the other strobe");
         bus.Peek(Scsi + 0x20).Should().Be(0x10);
         bus.Peek(Scsi + 0x21).Should().Be(0xFF);
@@ -163,7 +163,7 @@ public class MacPlusTests
     [TestMethod]
     public void PseudoDmaReadsABlock()
     {
-        ClassicMacBus bus = ClassicMacBusTests.WithoutOverlay(MacModel.MacPlus);
+        MacBus bus = MacBusTests.WithoutOverlay(MacModel.MacPlus);
         byte[] data = new byte[1024];
         for (int i = 0; i < data.Length; i++) { data[i] = (byte)(i * 7); }
         bus.HardDisks[0].Insert(new MemoryBlockDevice(data));
@@ -288,7 +288,8 @@ public class MacPlusTests
 
     /// <summary>
     ///  Apple's HD SC Setup initializes a disk on the SCSI port and puts its driver there, the Finder copies the System
-    ///  Folder to it, and Apple's ROM then starts the Finder from it, with no floppy disk.
+    ///  Folder to it, and Apple's ROM then starts the Finder from it, with no floppy disk, on the Plus and on the
+    ///  Macintosh SE.
     /// </summary>
     [TestMethod]
     [TestCategory("Conformance")]
@@ -327,6 +328,11 @@ public class MacPlusTests
         machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
         machine.Bus.HardDisks[0].Insert(blocks);
         ShowsWithinAMinute(machine, FinderFromHardDisk).Should().BeTrue();
+
+        // The Macintosh SE's ROM reads the disk in transfers its gate array holds until each byte is there.
+        machine = MacRoms.LoadMachineOrSkip(MacModel.MacSE);
+        machine.Bus.HardDisks[0].Insert(blocks);
+        ShowsWithinAMinute(machine, FinderFromHardDisk).Should().BeTrue();
     }
 
     private static bool ShowsWithinAMinute(MacintoshMachine machine, string screen) =>
@@ -347,13 +353,13 @@ public class MacPlusTests
         }
     }
 
-    private static byte Read(ClassicMacBus bus, uint address)
+    private static byte Read(MacBus bus, uint address)
     {
         bus.Read(address & ~1u, M68000BusAccess.ForByte(M68000FunctionCode.SupervisorData, address), out ushort value);
         return (byte)((address & 1) == 0 ? value >> 8 : value);
     }
 
     // Writes a register of the SCSI controller.
-    private static void Write(ClassicMacBus bus, uint register, byte value) =>
-        ClassicMacBusTests.WriteByte(bus, Scsi + 1 + (register << 4), value);
+    private static void Write(MacBus bus, uint register, byte value) =>
+        MacBusTests.WriteByte(bus, Scsi + 1 + (register << 4), value);
 }

@@ -86,10 +86,10 @@ public class MacDrivesTests
 
         // Line 8, no disk, needs SEL, and line 0 is the direction, inward. The VIA's PA5 makes SEL.
         drives.SetLines(phases: 0, drive: 2);
-        ClassicMacBusTests.WriteByte(machine.Bus, address: 0xEF_E7FE, value: 0x20);
-        ClassicMacBusTests.WriteByte(machine.Bus, address: 0xEF_FFFE, value: 0xDF);
+        MacBusTests.WriteByte(machine.Bus, address: 0xEF_E7FE, value: 0x20);
+        MacBusTests.WriteByte(machine.Bus, address: 0xEF_FFFE, value: 0xDF);
         drives.Sense.Should().BeFalse();
-        ClassicMacBusTests.WriteByte(machine.Bus, address: 0xEF_FFFE, value: 0x20);
+        MacBusTests.WriteByte(machine.Bus, address: 0xEF_FFFE, value: 0x20);
         drives.Sense.Should().BeTrue();
         drives.External.Insert(Blank(drives.External));
         drives.Sense.Should().BeFalse();

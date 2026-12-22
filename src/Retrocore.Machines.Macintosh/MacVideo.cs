@@ -34,6 +34,11 @@ namespace Retrocore.Machines.Macintosh;
 ///   </item>
 ///  </list>
 ///  <para>
+///   The Macintosh SE's gate array reads two of the screen's words in a slot, so only every fourth is the screen's [3],
+///   which leaves the 68000 the 3.2 MB a second that Apple gives [4]; that the first is still at clock 8 is taken
+///   here.
+///  </para>
+///  <para>
 ///   Vertical sync, which is the VIA's CA1, falls at clock 9 of the first blank line and rises 20 lines and 3 clocks
 ///   later [2]. The horizontal blanking the VIA's PB6 reads (vH4) is set while no pixel of a line's 512 shows [1, "The
 ///   VIA"]. The prototype's equations [2] give that pin the fifth bit of the count of words instead.
@@ -46,7 +51,9 @@ namespace Retrocore.Machines.Macintosh;
 ///  <para>
 ///   References: [1] <em>Inside Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985); [2] the
 ///   equations of the board's PALs, decoded from the fuse maps of a 1983 prototype and run with the counters as the
-///   schematic, 050-0073-C, wires them (the plans repository's <c>docs/macintosh/pals/sim</c>).
+///   schematic, 050-0073-C, wires them (the plans repository's <c>docs/macintosh/pals/sim</c>); [3] <em>Freeport
+///   Prototype Developer Manual</em> (Apple, July 1986), the gate array's timing; [4] <em>Guide to the Macintosh Family
+///   Hardware</em>, second edition (Apple, 1990), chapter 5.
 ///  </para>
 /// </remarks>
 public sealed class MacVideo : IVideoSource
@@ -107,6 +114,7 @@ public sealed class MacVideo : IVideoSource
     private static readonly uint s_white = Rgba(0xFF);
 
     private readonly byte[] _ram;
+    private readonly int _screenClocks;
     private readonly byte[] _scanned = new byte[BytesPerLine * ScreenHeight];
     private ulong _clock;
     private ulong _nextEvent;
@@ -116,7 +124,12 @@ public sealed class MacVideo : IVideoSource
     ///  Creates the video over main memory, at the start of a frame.
     /// </summary>
     /// <param name="ram">Main memory.</param>
-    internal MacVideo(byte[] ram) => _ram = ram;
+    /// <param name="readsTwoWords">Whether a slot reads two words of the screen, as on the Macintosh SE.</param>
+    internal MacVideo(byte[] ram, bool readsTwoWords = false)
+    {
+        _ram = ram;
+        _screenClocks = (readsTwoWords ? 4 : 2) * SlotClocks;
+    }
 
     /// <inheritdoc/>
     public int Width => ScreenWidth;
@@ -227,7 +240,7 @@ public sealed class MacVideo : IVideoSource
     /// </summary>
     /// <param name="clock">The clock the cycle starts at.</param>
     /// <returns>The clocks beyond a cycle's four.</returns>
-    internal static int MemoryWait(ulong clock)
+    internal int MemoryWait(ulong clock)
     {
         int start = (int)(clock % ClocksPerFrame);
         int slot = (start + SlotClocks - 1) & ~(SlotClocks - 1);
@@ -235,7 +248,9 @@ public sealed class MacVideo : IVideoSource
         int within = slot - (line * ClocksPerLine);
 
         // The slot after one taken is always the 68000's. A slot past the frame's last is its first, which is taken.
-        bool isTaken = within % (2 * SlotClocks) == 0 && (within == 0 || (line >= BlankLines && within <= LastWord));
+        bool isScreen = line >= BlankLines && within is >= FirstWord and <= LastWord;
+        bool isTaken = within == 0 || (isScreen && (within - FirstWord) % _screenClocks == 0);
+
         return slot - start + (isTaken ? SlotClocks : 0);
     }
 

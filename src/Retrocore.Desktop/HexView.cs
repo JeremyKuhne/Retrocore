@@ -59,15 +59,18 @@ internal sealed class HexView : Control
 
     private readonly ByteDocument _document;
     private readonly long _first;
-    private readonly int _digits;
     private readonly bool _isApple;
     private readonly Typeface _typeface;
     private readonly Size _cell;
+
+    // What was copied last as characters, which the clipboard's text does not have all of.
+    private static (string Text, byte[] Bytes) s_copied = ("", []);
 
     // The selection is between the anchor and the caret, which is on the byte that is typed over next.
     private int _anchor;
     private bool _isSecondDigit;
     private bool _isDragging;
+    private bool _isExtending;
     private int _pressed;
 
     static HexView()
@@ -92,7 +95,6 @@ internal sealed class HexView : Control
         _document = document;
         _first = first;
         _isApple = isApple;
-        _digits = first >= 0 && first + document.Length > 0x10000 ? 8 : 4;
         _typeface = new Typeface(font);
         FormattedText text = Line("0", brush: null);
         _cell = new Size(text.Width, Math.Ceiling(text.Height) + 1);
@@ -174,6 +176,20 @@ internal sealed class HexView : Control
     /// </summary>
     internal int RowsShown => Math.Max(1, (int)(Bounds.Height / _cell.Height));
 
+    // An address has eight digits once the bytes go past the first 64K.
+    private int Digits => _first >= 0 && _first + _document.Length > 0x10000 ? 8 : 4;
+
+    /// <summary>
+    ///  Keeps the caret and the selection within the bytes, as they were stored and can be fewer.
+    /// </summary>
+    internal void Follow()
+    {
+        Caret = Math.Min(Caret, _document.Length);
+        _anchor = Math.Min(_anchor, _document.Length);
+        _isSecondDigit &= Caret < _document.Length;
+        Refresh();
+    }
+
     /// <summary>
     ///  Shows the rows from one on.
     /// </summary>
@@ -233,8 +249,8 @@ internal sealed class HexView : Control
                 DrawPlace(context, start + index, index, y);
             }
 
-            long address = (_first + start) & (_digits == 4 ? 0xFFFF : 0xFFFFFFFF);
-            context.DrawText(Line(address.ToString($"X{_digits}", CultureInfo.InvariantCulture), Dim), new Point(Edge, y));
+            long address = (_first + start) & (Digits == 4 ? 0xFFFF : 0xFFFFFFFF);
+            context.DrawText(Line(address.ToString($"X{Digits}", CultureInfo.InvariantCulture), Dim), new Point(Edge, y));
             for (int index = 0; index < bytes.Length; index++)
             {
                 int character = bytes[index] & 0x7F;
@@ -294,10 +310,10 @@ internal sealed class HexView : Control
         Focus();
         (int offset, bool isInCharacters) = PlaceAt(e.GetPosition(this), isDragging: false);
         IsInCharacters = isInCharacters;
-        bool extends = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        if (!extends) { _pressed = offset; }
+        _isExtending = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        _pressed = offset;
         _isDragging = true;
-        MoveTo(offset, extends);
+        MoveTo(_isExtending && offset >= _anchor ? offset + 1 : offset, _isExtending);
         e.Pointer.Capture(this);
         e.Handled = true;
     }
@@ -308,6 +324,12 @@ internal sealed class HexView : Control
         base.OnPointerMoved(e);
         if (!_isDragging) { return; }
         (int offset, _) = PlaceAt(e.GetPosition(this), isDragging: true);
+        if (_isExtending)
+        {
+            MoveTo(offset >= _anchor ? offset + 1 : offset, extends: true);
+            return;
+        }
+
         if (offset == _pressed && SelectionLength == 0) { return; }
 
         // Both the byte pressed on and the one the pointer is on are selected.
@@ -352,7 +374,11 @@ internal sealed class HexView : Control
             Key.PageUp => Caret - Math.Min(Caret / RowLength, RowsShown) * RowLength,
             Key.PageDown => Caret + Math.Min((_document.Length - Caret) / RowLength, RowsShown) * RowLength,
             Key.Home => control ? 0 : row,
-            Key.End => control ? _document.Length : row + RowLength - 1,
+            Key.End when control => _document.Length,
+
+            // A selection ends after the row's last byte, which is where the next row starts.
+            Key.End when shift => Caret == row && Caret > _anchor ? Caret : row + RowLength,
+            Key.End => row + RowLength - 1,
             _ => null
         };
 
@@ -437,6 +463,7 @@ internal sealed class HexView : Control
     // Puts bytes at the selection or the caret: over what is there, or between when inserting.
     private void Put(ReadOnlySpan<byte> bytes)
     {
+        if (bytes.IsEmpty) { return; }
         int start = SelectionStart;
         if (_document.IsFixed) { bytes = bytes[..Math.Min(bytes.Length, _document.Length - start)]; }
         int replaced = IsInserting ? SelectionLength : Math.Min(bytes.Length, _document.Length - start);
@@ -470,6 +497,7 @@ internal sealed class HexView : Control
             })
             : string.Join(' ', bytes.Select(value => value.ToString("X2", CultureInfo.InvariantCulture)));
 
+        s_copied = (text, bytes);
         await clipboard.SetTextAsync(text);
     }
 
@@ -486,6 +514,12 @@ internal sealed class HexView : Control
         if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) { return; }
         string? text = await clipboard.TryGetTextAsync();
         if (IsReadOnly || string.IsNullOrEmpty(text)) { return; }
+        if (text == s_copied.Text)
+        {
+            Put(s_copied.Bytes);
+            return;
+        }
+
         if (!IsInCharacters)
         {
             if (ByteDocument.Parse(text) is { } typed) { Put(typed.Bytes); }
@@ -585,7 +619,7 @@ internal sealed class HexView : Control
         }
     }
 
-    private double HexAt(int index) => Edge + _cell.Width * (_digits + 2 + index * 3 + (index >= RowLength / 2 ? 1 : 0));
+    private double HexAt(int index) => Edge + _cell.Width * (Digits + 2 + index * 3 + (index >= RowLength / 2 ? 1 : 0));
 
     private double CharacterAt(int index) => HexAt(RowLength) + _cell.Width * (1 + index);
 

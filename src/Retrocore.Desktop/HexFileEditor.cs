@@ -15,7 +15,8 @@ using Retrocore.Media;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The editor of a file's bytes, in hex and as characters, with what the byte at the caret is under them.
+///  The editor of a file's bytes, in hex and as characters, with what the byte at the caret, or the first one selected,
+///  is under them.
 /// </summary>
 internal sealed class HexFileEditor : FileEditor
 {
@@ -24,6 +25,11 @@ internal sealed class HexFileEditor : FileEditor
     private readonly TextBlock _said = new()
     {
         FontSize = 12, Margin = new Thickness(12, 4), TextTrimming = TextTrimming.CharacterEllipsis
+    };
+
+    private readonly TextBlock _warning = new()
+    {
+        FontSize = 12, Margin = new Thickness(12, 4, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis
     };
 
     private readonly bool _isBigEndian;
@@ -35,8 +41,10 @@ internal sealed class HexFileEditor : FileEditor
     /// <param name="file">The file, as its volume lists it.</param>
     /// <param name="fileSystem">The file system's name, as its volume gives it.</param>
     /// <param name="contents">Its contents.</param>
+    /// <param name="warning">What storing a change does besides, or null.</param>
     /// <param name="font">The font, whose characters are of one width.</param>
-    internal HexFileEditor(ImageLocation on, MediaFile file, string fileSystem, byte[] contents, FontFamily font) : base(on, file, contents)
+    internal HexFileEditor(ImageLocation on, MediaFile file, string fileSystem, byte[] contents, string? warning, FontFamily font)
+        : base(on, file, contents)
     {
         _document = new ByteDocument(contents);
         _isBigEndian = fileSystem == "RS-DOS";
@@ -51,9 +59,13 @@ internal sealed class HexFileEditor : FileEditor
         View.Loaded += (_, _) => Dispatcher.UIThread.Post(FocusContents, DispatcherPriority.Input);
         _scroll.Scroll += (_, e) => View.ScrollTo((int)Math.Round(e.NewValue));
         _said.Themed(TextBlock.ForegroundProperty, Palette.Dim);
+        _warning.Themed(TextBlock.ForegroundProperty, Palette.Seeking);
+        _warning.Text = warning;
+        _warning.IsVisible = warning is not null;
         SetDock(_said, Dock.Bottom);
+        SetDock(_warning, Dock.Bottom);
         SetDock(_scroll, Dock.Right);
-        Children.AddRange([_said, _scroll, View]);
+        Children.AddRange([_said, _warning, _scroll, View]);
         Show();
     }
 
@@ -87,10 +99,9 @@ internal sealed class HexFileEditor : FileEditor
     internal override void Stored(byte[] contents)
     {
         _document.Stored(contents);
-        if (View.Caret > _document.Length) { View.Select(_document.Length, 0); }
-        View.InvalidateVisual();
+        _warning.IsVisible = false;
         base.Stored(contents);
-        Show();
+        View.Follow();
     }
 
     /// <inheritdoc/>

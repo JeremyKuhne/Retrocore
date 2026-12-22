@@ -105,7 +105,7 @@ internal sealed class MediaWindow : Window
 
     private readonly (FilePreviewKind? Kind, FlatButton Button)[] _forms;
     private readonly StackPanel _formButtons = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-    private readonly FlatButton _done = FlatButton.Text("Done", primary: false, "Put the text in the image and show the selected file again (Esc)");
+    private readonly FlatButton _done = FlatButton.Text("Done", primary: false, "Put the changes in the image and show the selected file again (Esc)");
 
     // The preview, or the editor in its place.
     private readonly Panel _previewed = new();
@@ -432,7 +432,7 @@ internal sealed class MediaWindow : Window
                 return;
             }
 
-            // Its text goes in its image, which can be this one and is then another.
+            // Its changes go in its image, which can be this one and is then another.
             if (!await LeaveEditor()) { return; }
         }
 
@@ -441,7 +441,7 @@ internal sealed class MediaWindow : Window
         bool asBytes = _form == FilePreviewKind.Bytes;
         await Work(async () =>
         {
-            (FileText? text, byte[] contents, string fileSystem) = await Task.Run(() =>
+            (FileText? text, byte[] contents, string fileSystem, string? warning) = await Task.Run(() =>
             {
                 // Asked first, so that nothing is typed that cannot be stored.
                 VolumeEditor editor = new(ImageEdits.For(on.Image), on.Number ?? 1);
@@ -452,11 +452,21 @@ internal sealed class MediaWindow : Window
                 }
 
                 byte[] contents = editor.Volume.Read(file.Path);
-                return (asBytes ? null : AsText(editor.Volume.FileSystem, contents), contents, editor.Volume.FileSystem);
+                string fileSystem = editor.Volume.FileSystem;
+                FileText? text = asBytes ? null : AsText(fileSystem, contents);
+
+                // Stored as it is, in a copy that is dropped.
+                editor.Change(volume => volume.Write(file.Path, contents, overwrite: true));
+                int? sectors = editor.Volume.List(on.Directory).FirstOrDefault(each => each.Path == file.Path)?.Sectors;
+                string? warning = sectors > file.Sectors
+                    ? $"Parts of the file were never written. A change fills them with zeros, and it takes {sectors:N0} sectors, not {file.Sectors:N0}."
+                    : null;
+
+                return (text, contents, fileSystem, warning);
             });
 
             FileEditor editor = text is null
-                ? new HexFileEditor(on, file, fileSystem, contents, s_fixed)
+                ? new HexFileEditor(on, file, fileSystem, contents, warning, s_fixed)
                 : new TextFileEditor(on, file, text, contents, s_fixed);
 
             _editor = editor;
@@ -513,7 +523,7 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Puts the text being edited in its image, and shows the selected file's preview again. Asks when it cannot be
+    ///  Puts what is edited in its image, and shows the selected file's preview again. Asks when it cannot be
     ///  stored.
     /// </summary>
     /// <returns>Whether no file is being edited now.</returns>
@@ -584,7 +594,7 @@ internal sealed class MediaWindow : Window
         if (!isSame && _editor == editor && !editor.IsChanged) { CloseEditor(editor); }
     }
 
-    // Puts the text in its image as one change. Gives whether the image has it.
+    // Puts the changes in its image as one change. Gives whether the image has it.
     private async Task<bool> StoreText(FileEditor editor)
     {
         if (!editor.IsChanged) { return true; }
@@ -603,7 +613,7 @@ internal sealed class MediaWindow : Window
                     VolumeEditor volume = new(edit, editor.On.Number ?? 1);
                     if (!volume.Volume.Read(file.Path).AsSpan().SequenceEqual(editor.Contents))
                     {
-                        throw new IOException($"{file.Name} was changed in the image since it was opened here. Copy your text, press Escape, and edit the file again.");
+                        throw new IOException($"{file.Name} was changed in the image since it was opened here. Copy what you typed, press Escape, and edit the file again.");
                     }
 
                     volume.Change(on => on.Write(file.Path, contents, overwrite: true));
@@ -646,7 +656,7 @@ internal sealed class MediaWindow : Window
     }
 
     /// <summary>
-    ///  Saves the image the active pane shows, or that of the text with the keyboard.
+    ///  Saves the image the active pane shows, or that of the file edited with the keyboard.
     /// </summary>
     /// <returns>When it is saved.</returns>
     internal async Task Save()

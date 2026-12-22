@@ -106,7 +106,8 @@ internal sealed class ByteDocument
 
     /// <summary>
     ///  Takes note that the bytes are stored, and what they read as now: a file system can add to them, as CP/M fills a
-    ///  file's last record. The changes before that can then no longer be undone.
+    ///  file's last record, and DOS drops a text
+    ///  file's last zeros. The changes before that can then no longer be undone; they can when the bytes are the same.
     /// </summary>
     /// <param name="contents">The bytes as they are stored.</param>
     internal void Stored(ReadOnlySpan<byte> contents)

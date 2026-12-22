@@ -37,6 +37,9 @@ internal sealed class TextFileEditor : FileEditor
     private readonly SearchPanel _search;
     private readonly DispatcherTimer _check = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private string _stored;
+
+    // The text that is being stored, which an undo can change meanwhile.
+    private string _read = "";
     private bool _isCut;
     private BasicDiagnostic? _first;
 
@@ -123,7 +126,9 @@ internal sealed class TextFileEditor : FileEditor
     /// <inheritdoc/>
     internal override byte[]? Read()
     {
-        byte[]? contents = Source.ToContents(_editor.Text, out IReadOnlyList<BasicDiagnostic> problems);
+        string text = _editor.Text;
+        if (!IsStoring) { _read = text; }
+        byte[]? contents = Source.ToContents(text, out IReadOnlyList<BasicDiagnostic> problems);
         _first = problems.Count == 0 ? null : problems.OrderByDescending(each => each.Severity).First();
 
         // The file no longer has what the stored change left out.
@@ -144,7 +149,7 @@ internal sealed class TextFileEditor : FileEditor
     /// <inheritdoc/>
     internal override void Stored(byte[] contents)
     {
-        _stored = _editor.Text;
+        _stored = _read;
 
         // The text it was opened with is stored as the very bytes it was opened from.
         _isCut = TextConversion.Lines(_stored) != Source.Text;

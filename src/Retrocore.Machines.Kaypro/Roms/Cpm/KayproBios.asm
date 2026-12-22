@@ -3,12 +3,11 @@
 ;;
 ;; The machine's part of CP/M: the 17 routines the BDOS calls through the jump table, at the addresses CP/M 2.2
 ;; expects. Nearly all of the work is the ROM's (Kaypro2.asm), whose own jump table has CP/M's disk routines too, so
-;; each routine here puts the low byte of a ROM entry in L and goes to <CallRom>, which banks the ROM in for the call.
+;; most routines here put the low byte of a ROM entry in L and go to <CallRom>, which banks the ROM in for the call.
 ;; What is left for the BIOS is what each logical device is by the IOBYTE, the arrow and keypad keys' characters, the
 ;; drive motors' timeout and the two boots.
 ;;
-;; Four bytes after the jump table, <DefaultIoByte> to <ArrowKeys>, and the two tables after them are there to be
-;; changed on the disk.
+;; What follows the jump table, from <DefaultIoByte> to <DefaultBaudRate>, is there to be changed on the disk.
 ;;
 ;; Kaypro's source is not published; the code is worked out from the disk. The routines' historical names are those of
 ;; Digital Research's skeletal BIOS (DRICPM22), and the logical devices' are the CP/M manual's (CPM22OSM).
@@ -35,7 +34,7 @@ SERIAL_BAUD_PORT = $00
 ;; The rate <DefaultBaudRate> sets, 300 baud.
 BAUD_300 = 5
 
-;; The ROM's address for the next record (<Kaypro2:DMAADR>), which <LoadSystem> uses for its own count.
+;; The ROM's address for the next record (<Kaypro2:DMAADR>), which <LoadSystem> steps from record to record itself.
 RomDmaAddress = $FC14
 
 ;; The ROM's entries, by the low byte of their addresses. The high byte is 0.
@@ -108,6 +107,7 @@ JumpTable:
     jp ColdBoot
 
 ;; The jump table's warm boot, which <WarmBootJump> goes to: programs find the table by this address.
+;; Also: wboote (DRICPM22)
 WarmBootEntry:
     jp WarmBoot
     jp ConsoleStatus
@@ -165,6 +165,7 @@ DefaultBaudRate:
 .endproc
 
 ;; Sets page zero's two jumps, and starts the CCP on the current drive.
+;; Also: gocpm (DRICPM22)
 .proc StartCcp
     ld a,JP_WORD
     ld hl,WarmBootEntry
@@ -207,6 +208,7 @@ DefaultBaudRate:
     ld bc,WARM_BOOT_RECORDS << 8 | SYSTEM_FIRST_RECORD
 
     ;; B counts the records, and C is the record on the track.
+    ;; Also: load1 (DRICPM22)
     NextRecord:
     push bc
     call SetSector
@@ -406,7 +408,7 @@ DefaultBaudRate:
 
 ;; WRITE: writes the record.
 ;; In: C = 0 for a normal write, 1 for the directory's, 2 for the first in a new block
-;; Out: A = 0 when it was written, else 1
+;; Out: A = 0 when it was written, else nonzero
 ;; Also: write (DRICPM22)
 .proc WriteRecord
     xor a
@@ -431,7 +433,7 @@ DefaultBaudRate:
 ;; Calls a routine in the ROM, with the ROM banked in and the stack above the banked memory.
 ;;
 ;; It works in the other register set while it banks, so that BC and DE reach the ROM, and what the ROM returns gets
-;; back. A program's own values in the other set are lost.
+;; back. A program loses what it kept in the other set's DE and AF.
 ;; In: L = the entry (<Rom>), BC = its parameter, DE = its parameter
 ;; Out: A = what the ROM returned, HL = the same
 .proc CallRom

@@ -185,7 +185,14 @@ internal sealed partial class KayproDebugTarget
     {
         string sources = KayproSdkModules.SourceDirectory(directory);
         AddMbasic(debug, sources);
+        AddMonitor(debug, sources);
+
+        // After the ROM, whose routines' names CP/M's BIOS has as the constants it calls them by.
         AddCpm(debug, sources);
+    }
+
+    private void AddMonitor(DebugInfo debug, string sources)
+    {
         string source = Path.Join(sources, KayproSdkModules.MonitorSource);
         if (!File.Exists(source)) { return; }
         AssemblyResult result = KayproSdkModules.AssembleMonitor(source);

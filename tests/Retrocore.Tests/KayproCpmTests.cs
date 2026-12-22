@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Security.Cryptography;
+using Retrocore.Assembler;
 using Retrocore.Hosting;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Media.Floppy;
@@ -69,7 +70,14 @@ public sealed class KayproCpmTests
         KayproMachine machine = Boot();
         KayproTests.Screen(machine).Should().Contain("KAYPRO II 64k CP/M vers 2.2");
         Command(machine, "DIR", "NO FILE");
+        byte[] text = [.. "TYPED"u8, 0x1A];
+        for (int index = 0; index < text.Length; index++)
+        {
+            machine.Bus.PokeRam((ushort)(0x0100 + index), text[index]);
+        }
+
         Command(machine, "SAVE 1 ONE.COM", "");
+        Command(machine, "TYPE ONE.COM", "TYPED");
         Command(machine, "save 40 two.txt", "");
         Command(machine, "DIR", "A: ONE      COM : TWO      TXT");
         Command(machine, "REN THREE.TXT=TWO.TXT", "");
@@ -103,6 +111,26 @@ public sealed class KayproCpmTests
         DebugFrame[] frames = target.CallStack.Frames(target.Frame);
         frames.Skip(1).Select(caller => target.SystemCallMade(caller)).Should().Contain("BDOS 17, SEARCH_FOR_FIRST");
         target.SystemCallMade(frames[0]).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  The ROM's names are the ROM's while CP/M has it banked out, and CP/M's sources are there beside it.
+    /// </summary>
+    [TestMethod]
+    public void TheRomsNamesStayTheRoms()
+    {
+        string sources = Path.Join(AppContext.BaseDirectory, "Inputs", "Kaypro");
+        AssemblyResult rom = KayproSdkModules.AssembleMonitor(Path.Join(sources, KayproSdkModules.MonitorSource));
+        KayproDebugTarget target = new(Boot()) { MonitorImage = [.. rom.Sections[0].Bytes.Span] };
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, sources);
+        foreach (string name in (string[])["READ", "WRITE", "KEYBOARD_STATUS", "DISK_RESET", "SERIAL_STATUS"])
+        {
+            debug.Resolve(name, target).Should().Be(rom.Symbols[name], name);
+        }
+
+        debug.Resolve("SearchFirst", target).Should().Be(
+            KayproSdkModules.AssembleCpm(KayproCpmPart.Bdos, Folder).Symbols["SearchFirst"]);
     }
 
     /// <summary>

@@ -2,7 +2,7 @@
 ;; CP/M 2.2: the command processor's built-in commands, and loading a program
 ;;
 ;; Each command parses its own arguments from <NextWord> on, with the drive an argument names selected only while the
-;; command runs. One that finishes goes to <EndCommand>, which wants nothing left on the line but a drive's change.
+;; command runs. One that finishes goes to <EndCommand>, which wants nothing left on the line.
 
 ;; Prints `READ ERROR`.
 ;; Also: readerr (DRICPM22)
@@ -421,10 +421,13 @@
     Close:
     ld de,CommandFcb
     call CloseFile
-    inc a                           ; 0 again if it couldn't be closed
+
+    ; The source means this to find a file that couldn't be closed, but CloseFile has made that 0 already, so it is 1
+    ; here, and SAVE says nothing.
+    inc a
     jp nz,Saved
 
-    ;; The disk or its directory is full. The file is left as it is.
+    ;; The disk or its directory is full. What was written of the file is left, without being closed.
     ;; Also: saverr (DRICPM22)
     NoSpace:
     ld bc,Full
@@ -440,7 +443,8 @@
     .byte "NO SPACE", 0
 .endproc
 
-;; REN: renames a file, `REN new=old`. If either name has a drive, both files are on it.
+;; REN: renames a file, `REN new=old`. A drive on the new name is for both files; the old name may repeat it, but
+;; not have one of its own.
 ;; Also: rename (DRICPM22)
 .proc RenCommand
     call ParseName
@@ -524,7 +528,7 @@
     jp nc,CommandError
     ld e,a
     ld a,[CommandFcb + FileControlBlock::NAME]
-    cp ' '                          ; ParseNumber takes no number for 0
+    cp ' '                          ; an empty word is no 0
     jp z,CommandError
     call SetUserNumber
     jp EndCommand::SameDrive

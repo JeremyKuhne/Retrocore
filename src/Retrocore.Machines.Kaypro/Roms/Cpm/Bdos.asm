@@ -10,8 +10,8 @@
 ;; - This one: the entry, the table of functions, the errors, and the BDOS's data.
 ;; - BdosConsole.asm: the console's editing and echoing, and functions 1 to 11.
 ;; - BdosDisk.asm: selecting a drive, finding a record's track and sector, a file's blocks, and the drive's state.
-;; - BdosDirectory.asm: reading the directory, the allocation bits, and searching, making, renaming and deleting.
-;; - BdosFiles.asm: opening and closing files, and reading and writing them, in order and at random.
+;; - BdosDirectory.asm: reading the directory, the allocation bits, and searching, renaming and deleting.
+;; - BdosFiles.asm: opening, making and closing files, and reading and writing them, in order and at random.
 ;; - BdosFunctions.asm: functions 12 to 40, and the way back to the program.
 ;;
 ;; A drive is logged in when it is first selected: the BDOS reads its directory to work out which blocks are in use
@@ -44,11 +44,11 @@ BiosConsoleInput = BIOS_BASE + 3 * 3
 BiosConsoleOutput = BIOS_BASE + 3 * 4
 
 ;; The BIOS's printer output, of C.
-;; Also: listf (DRICPM22), func5 (DRICPM22)
+;; Also: listf (DRICPM22)
 BiosListOutput = BIOS_BASE + 3 * 5
 
 ;; The BIOS's punch output, of C.
-;; Also: punchf (DRICPM22), func4 (DRICPM22)
+;; Also: punchf (DRICPM22)
 BiosPunchOutput = BIOS_BASE + 3 * 6
 
 ;; The BIOS's reader input, in A.

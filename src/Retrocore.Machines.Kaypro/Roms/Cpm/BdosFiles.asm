@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; CP/M 2.2's BDOS: opening and closing files, and reading and writing their records
+;; CP/M 2.2's BDOS: opening, making and closing files, and reading and writing their records
 ;;
 ;; An open file is its FCB: the BDOS keeps nothing about it anywhere else. Opening copies the directory entry of one
 ;; extent into the FCB; reading and writing use the FCB's disk map, and move to the next extent when the record passes

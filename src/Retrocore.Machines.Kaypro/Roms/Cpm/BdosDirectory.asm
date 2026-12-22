@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; CP/M 2.2's BDOS: the directory, the allocation bits, and searching, making, renaming and deleting files
+;; CP/M 2.2's BDOS: the directory, the allocation bits, and searching for, renaming and deleting files
 ;;
 ;; The directory is the disk's first blocks: a list of 32-byte entries, four to a record, laid out as the first 32 bytes
 ;; of a <FileControlBlock>. Nothing on the disk says which blocks are free. The BDOS works that out from the entries'
@@ -468,7 +468,7 @@
 .endproc
 
 ;; Takes the free block nearest another, looking below it and above it by turns.
-;; In: BC = the block to start from, the file's last or 0
+;; In: BC = the block to start from: the one before it in the file's map, or 0
 ;; Out: HL = the block, now marked as used, or 0 when the disk is full
 ;; Also: getblock (DRICPM22)
 .proc TakeFreeBlock

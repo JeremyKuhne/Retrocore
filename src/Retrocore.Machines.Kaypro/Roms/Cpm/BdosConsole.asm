@@ -1,9 +1,9 @@
 ; retrocore: style=strict
 ;; CP/M 2.2's BDOS: the console, and functions 1 to 11
 ;;
-;; Every character the BDOS prints goes through <PrintToConsole>, which keeps the column for tabs, copies to the printer
-;; while Control-P has that on, and lets Control-S stop the screen. <ReadLine> is the line editor behind the CCP's
-;; prompt.
+;; What the BDOS prints goes through <PrintToConsole>, but for the backspaces that rub a character out, and function 6.
+;; It keeps the column for tabs, copies to the printer while Control-P has that on, and lets Control-S stop the screen.
+;; <ReadLine> is the line editor behind the CCP's prompt.
 
 ;; Waits for a key: the one <CheckKey> has read already, if any.
 ;; Out: A = the character

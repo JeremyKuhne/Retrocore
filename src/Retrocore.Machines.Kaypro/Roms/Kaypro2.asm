@@ -428,7 +428,7 @@ READ:
 
 ;; CP/M's WRITE: writes the record SETTRK and SETSEC set from the DMA address.
 ;; In: C = WRITE_ALLOCATED, WRITE_DIRECTORY or WRITE_UNALLOCATED
-;; Out: A = 0, or 1 after an error
+;; Out: A = 0, or nonzero after an error
 WRITE:
     LD A,[DENSITY]
     OR A

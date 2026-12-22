@@ -107,7 +107,7 @@ ACCESS_ZERO_FILL = 2
 
 ;; Has the BIOS select <SelectedDrive>, and copies its addresses and parameters.
 ;; In: E = 0 in bit 0 the first time the drive is selected, so that the BIOS can work out what disk it has
-;; Out: A = nonzero, zero = set when there is no such drive
+;; Out: A = 0 when there is no such drive, else nonzero, zero = set when A is 0
 ;; Also: selectdisk (DRICPM22)
 .proc SelectBiosDrive
     ld a,[SelectedDrive]

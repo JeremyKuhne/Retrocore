@@ -43,14 +43,16 @@ The sources were written in the maintained style, so there is no earlier version
 
 The IDs are CP.
 
-- CP-1. Four roots, not one. The CCP and the BDOS each have their own `move`, `drive` and other labels in Digital
+- CP-1. Four roots, not one. The CCP and the BDOS each have their own `open`, `search` and other labels in Digital
   Research's source, and an old name can be cited once in an assembly. The parts also meet only at fixed addresses, and
   another machine's CP/M can use the CCP and the BDOS without Kaypro's BIOS.
 - CP-2. `CCP_BASE` places all of them. `CpmEquates.asm` gives the Kaypro's, `$E400`, unless a root defines it first.
 - CP-3. Names are the SDK's, and Digital Research's are in `Also:`. The functions' names are the manual's, in
   `BdosFunction`; `CpmBdos` has the same list for the debugger, and a test compares the two.
 - CP-4. Digital Research's `$` in a name (`diskwr$2`) means nothing to its assembler, so `Also:` leaves it out. Its
-  names for registers (`arech` and the others in `seek`) are not kept: the comments say what each register holds.
+  names for registers (`arech` and the others in `seek`) are not kept: the comments say what each register holds. Nor
+  are its CCP's names for the fields of its two FCBs (`submod`, `subrc`, `subcr` and `comrec`), which are
+  `FileControlBlock`'s.
 - CP-5. The file control block is a `.struct`, `FileControlBlock`, and the directory's entry is its first 32 bytes.
 - CP-6. The manual's names of the BIOS's entries (BOOT, SELDSK) are in comments, not `Also:`, as in
   [SoftCard's log](SoftCard.md) (SC-9): the ROM has entries of the same names.
@@ -73,9 +75,11 @@ The IDs are CP.
 
 - Function 6 with `$FE` calls the BIOS's console status but returns 0 to the program whatever it is. The manual lists
   only `$FF` and a character.
-- The BIOS turns the drive motors off after 256 calls of its console status with no read or write between them, so
-  a program that never asks for the status leaves them on.
+- The BIOS turns the drive motors off after 256 calls of its console status with no read or write between them, and
+  whenever a program waits for a key. The BDOS asks for the status as it prints each character.
 - A warm boot that can't read the system tries again for ever.
 - With the list device UL1:, output goes to the serial port, but the list status is never ready, so a program that
   waits for the status prints nothing.
-- The BIOS calls the ROM in the Z80's other register set, so a program loses what it kept there.
+- The BIOS changes the Z80's other DE and AF when it calls the ROM, so a program loses what it kept there.
+- SAVE never says that it couldn't close its file. The CCP's call of the BDOS adds one to the result, so that an error's
+  `$FF` is 0, and SAVE adds one again before it tests for 0.

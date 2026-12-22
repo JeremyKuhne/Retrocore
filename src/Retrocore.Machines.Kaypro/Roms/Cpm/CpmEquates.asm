@@ -10,7 +10,8 @@
 ; Where CP/M's parts lie, for the Kaypro II's 64K system. Another machine's build defines CCP_BASE itself.
 
 .ifndef CCP_BASE
-;; Where the command processor (CCP) starts, the highest address a program can use if it lets go of the CCP.
+;; Where the command processor (CCP) starts, the end of the memory a program may use if the CCP is
+;; to stay.
 ;; Also: ccploc (DRICPM22), tranm (DRICPM22)
 CCP_BASE = $E400
 .endif
@@ -55,12 +56,12 @@ CurrentDisk = $0004
 ;; Also: bdos (DRICPM22)
 BdosJump = $0005
 
-;; The file control block the CCP makes of a command's first argument, with the second's name 16 bytes on. DRI's CCP
-;; calls it fcb, and its BDOS tfcb.
+;; The file control block the CCP makes of a command's first argument, with the second's name 16 bytes on.
+;; Also: fcb (DRICPM22), tfcb (DRICPM22)
 DefaultFcb = $005C
 
 ;; The 128-byte buffer that records are read to until a program sets another, where the CCP leaves the command's tail.
-;; DRI's CCP calls it buff, and its BDOS tbuff.
+;; Also: buff (DRICPM22), tbuff (DRICPM22)
 DefaultBuffer = $0080
 
 ;; Where programs load and start, the transient program area.
@@ -118,8 +119,8 @@ NOT_FOUND = $FF
     RANDOM_RECORD .res 3
 .endstruct
 
-;; The byte of an FCB whose high bit marks a read-only file. The CCP and the BDOS both define it in DRI's source, as
-;; rofile.
+;; The byte of an FCB whose high bit marks a read-only file.
+;; Also: rofile (DRICPM22)
 READ_ONLY_ATTRIBUTE = FileControlBlock::TYPE
 
 ;; The byte of an FCB whose high bit marks a system file.

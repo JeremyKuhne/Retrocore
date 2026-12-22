@@ -21,9 +21,6 @@ display, drives, the extension's and Desktop's machine entries, and MBASIC as a 
 
 ## Next
 
-- **CP/M disks as a file system.** Listing, extracting, adding and deleting files are built for the Kaypro II's
-  disks (`--cpm`, [Apple II](../Apple2.md#slots-and-cards)). Left: the Kaypro 4's disks, and the Drives view's file
-  listing.
 - **The rest of the hardware.** The keyboard's bell as sound; the serial port receiving from a host file or pipe;
   SIO and PIO interrupts, if any software uses them; the 81-232 ROM and the Kaypro 4's double-sided
   drives.

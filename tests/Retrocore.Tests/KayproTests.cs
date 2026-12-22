@@ -267,6 +267,23 @@ public sealed class KayproTests
     }
 
     /// <summary>
+    ///  A Kaypro 4's image has side 1's sectors 10-19 after each cylinder's side 0, and their IDs say side 0.
+    /// </summary>
+    [TestMethod]
+    public void DoubleSidedImagesRoundTrip()
+    {
+        byte[] image = new byte[KayproFormat.DoubleSidedLength];
+        Random.Shared.NextBytes(image);
+        FloppyDisk disk = KayproFormat.Read(image);
+        FloppySector sector = disk.Track(3, 1)[2];
+        (sector.Track, sector.Side, sector.Sector).Should().Be((3, 0, 12));
+        sector.Data.ToArray().Should().Equal(image.AsSpan((((3 * 2) + 1) * 5120) + (2 * 512), 512).ToArray());
+        EncodedImage encoded = KayproFormat.Encode(disk);
+        encoded.Losses.Should().BeEmpty();
+        encoded.Bytes.Should().Equal(image);
+    }
+
+    /// <summary>
     ///  Creates a Kaypro II with the SDK's ROMs.
     /// </summary>
     /// <returns>The machine, not yet reset.</returns>

@@ -96,10 +96,14 @@ public class Apple2gsAdbTests
     ///  A key held repeats after its delay, and reads as down until it is let go; the modifiers read in their register,
     ///  and the Apple keys as buttons.
     /// </summary>
+    /// <param name="version">The ROM.</param>
     [TestMethod]
-    public void HeldKeysRepeat()
+    [DataRow(Apple2gsRomVersion.Rom00)]
+    [DataRow(Apple2gsRomVersion.Rom01)]
+    [DataRow(Apple2gsRomVersion.Rom03)]
+    public void HeldKeysRepeat(Apple2gsRomVersion version)
     {
-        Apple2gsMachine machine = Applesoft(Apple2gsRomVersion.Rom01);
+        Apple2gsMachine machine = Applesoft(version);
         Keyboard(machine).SetKey(0x00, down: true);
         machine.Run(seconds: 0.2);
         machine.Screen().Should().Contain("]a").And.NotContain("]aa");
@@ -160,6 +164,7 @@ public class Apple2gsAdbTests
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]
+    [DataRow(Apple2gsRomVersion.Rom00)]
     [DataRow(Apple2gsRomVersion.Rom01)]
     [DataRow(Apple2gsRomVersion.Rom03)]
     public void TheMouseMoves(Apple2gsRomVersion version)

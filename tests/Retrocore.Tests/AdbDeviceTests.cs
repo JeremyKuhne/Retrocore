@@ -188,9 +188,12 @@ public class AdbDeviceTests
         AdbKeyboard keyboard = new();
         AdbTestHost host = new(keyboard);
         keyboard.SetKey(0x00, down: true);
+        keyboard.SetKey(0x00, down: false);
         host.Send(0x31);
-        host.Talk(0x3E);
-        host.StopTime.Should().BeGreaterThan(100, "another address was flushed");
+        host.Talk(0x2C).Should().Be("0080", "another address was flushed");
+        keyboard.SetKey(0x00, down: true);
+        keyboard.SetKey(0x01, down: true);
+        keyboard.SetKey(0x01, down: false);
         host.Send(0x21);
         host.Talk(0x2C).Should().Be("00FF");
         keyboard.SetKey(AdbKeyboard.Shift, down: true);

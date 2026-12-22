@@ -339,8 +339,8 @@ What the documents and Apple's firmware said about ADB:
   bits choose one and bit 4 strobes it. It writes the key at 0, the mouse's X at 2 and Y at 3, whether a key is down at
   5, the modifiers at 6 and data at 7, and reads the command at 1 and the registers' flags at 4.
 - The mouse's X is the half that `$C024` gives first: ROM 01 reads it so (`$FFC4D2`), as [2 ch. 10] has it.
-- [1 ch. 6] has the SendReset command reset all devices where it describes the commands, and speaks of a "Device Reset
-  command" for one device under "Global Reset"; the Macintosh books and Apple's 1985 specification know only the first.
+- [1 ch. 6] has the SendReset command reset all devices under "Send Reset" and in Table 6-9, but one device under
+  "Commands" and "Global Reset"; the Macintosh books and Apple's 1985 specification know only the first.
 - Bit 14 of a mouse's register 3 is set, as the Macintosh books have a device with no use for it; [1 ch. 6, Table 6-12]
   gives only its use in the keyboard.
 - A Flush has the keyboard send the keys that are down again, by Apple's keyboard specification (in

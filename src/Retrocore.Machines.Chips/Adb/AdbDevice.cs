@@ -16,9 +16,9 @@ namespace Retrocore.Machines.Chips;
 ///   and is a 1 when the line is low for less than half of it.
 ///  </para>
 ///  <para>
-///   A Listen of register 3 with a handler the device knows, or 0 to keep the one it has, changes the address and the
-///   service request's enable too (<em>Inside Macintosh</em>, volume V, page 365). One with a handler it does not know
-///   is ignored, as both books have it, which is taken to mean the whole command.
+///   A Listen of register 3 with a handler the device knows, or 0 to keep the one it has, changes the address
+///   and the service request's enable too (<em>Inside Macintosh</em>, volume V, pages 365-366). One with a
+///   handler it does not know is ignored, as both books have it, which is taken to mean the whole command.
 ///  </para>
 ///  <para>
 ///   Not modeled: the 50 microsecond bits of the specification's high speed mode, which neither book has.

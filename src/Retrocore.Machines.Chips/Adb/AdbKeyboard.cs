@@ -11,7 +11,7 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   From the <em>Guide to the Macintosh Family Hardware</em>, second edition (1990), Tables 8-7 and 8-8 and Figure
 ///   8-9, whose key codes the Apple IIGS keyboard shares, and the excerpts of Apple's keyboard specification in its
-///   <em>FreePort</em> documentation (December 1986). The Reset key's code, <c>$7F</c>, fills both halves of register
+///   <em>Freeport</em> documentation (December 1986). The Reset key's code, <c>$7F</c>, fills both halves of register
 ///   0, as the Apple IIGS's microcontroller looks for it.
 ///  </para>
 ///  <para>

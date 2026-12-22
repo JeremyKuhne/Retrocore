@@ -86,6 +86,7 @@ internal static class ImageEdits
     {
         List<UnsavedImage> changed = [];
         List<ImageEdit> together = [];
+        List<ImageEdit> back = [];
         foreach (UnsavedImage image in images)
         {
             if (Find(image.Path) is { IsChanged: true })
@@ -94,8 +95,11 @@ internal static class ImageEdits
                 continue;
             }
 
-            s_edits[Key(image.Path)] = ImageEdit.Recovered(image, together);
+            back.Add(ImageEdit.Recovered(image, together));
         }
+
+        // Only once all of them are read, so that a failure brings back none.
+        foreach (ImageEdit edit in back) { s_edits[Key(edit.Path)] = edit; }
 
         return changed;
     }

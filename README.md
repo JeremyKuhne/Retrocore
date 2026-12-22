@@ -19,13 +19,13 @@ work together because the emulator, compilers, language server, debugger, and sy
 
 ### All-source machines
 
-System firmware, BASIC interpreters, character generators, controller PROMs, and disk operating systems—including
-Apple DOS 3.2 and 3.3, Apple III SOS 1.3 and Business BASIC, Acorn DNFS, and Atari 810 drive firmware—are maintained
+System firmware, BASIC interpreters, character generators, controller PROMs, and disk operating systems—including Apple
+DOS 3.2 and 3.3, Apple III SOS 1.3 and Business BASIC, Acorn DNFS, and Atari 810 and 1050 drive firmware—are maintained
 in-repo as assembly sources pinned byte-for-byte by SHA-256. Nothing on the machine is a black box when debugging: when
-execution enters `$FDED`, `$03D6`, a BASIC runtime routine, or a device driver, you step straight into documented ROM
-or OS source with routine names, scopes, hovers, call stacks, and runtime-checked `;; Keeps:` contracts—whether mapped
-onto your own ROM images or running directly from the included sources. Being able to build and boot the machines from
-those sources is a natural bonus where their sources are already in place.
+execution enters `$FDED`, `$03D6`, a BASIC runtime routine, or a device driver, you step straight into documented ROM or
+OS source with routine names, scopes, hovers, call stacks, and runtime-checked `;; Keeps:` contracts—whether mapped onto
+your own ROM images or running directly from the included sources. Being able to build and boot the machines from those
+sources is a natural bonus where their sources are already in place.
 
 ### Readable system code that keeps its history
 

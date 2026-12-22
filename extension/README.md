@@ -112,7 +112,7 @@ TRS-80s run ROMs assembled from the SDK's sources, so there is nothing else to s
 Color Computer 1, 2 and 3 run Color, Extended and Disk BASIC and the CoCo 3's ROM from
 their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC Micro its MOS, BASIC, DFS and
 character ROM, the Atari 400, 800, XL and XE their OS, floating point package, Atari BASIC and the
-810's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
+810's and 1050's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K and 512K need MAME's `mac128k` and `mac512k` dumps
 ([the Macintosh guide](../docs/Macintosh.md)). The ColecoVision, NTSC or PAL, runs OS7
@@ -1668,8 +1668,8 @@ checks. The machine is configured by:
   XL or XE the built-in BASIC's revision, or `none` to start with it off;
 - `cartridge`, a left cartridge (`.rom` or `.car`), which then holds no BASIC, and
   `rightCartridge`, the 800's right slot (an 8 KB `.rom` or a right-slot `.car`);
-- `diskDrives` (0 to 4), `diskDrive` (`atari810`, the 810 at the hardware level, or
-  `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
+- `diskDrives` (0 to 4), `diskDrive` (`atari810` or `atari1050`, the drives at the
+  hardware level, or `sio`, at the command level) and `disks` (ATR or XFD images for D1:-D4:);
 - `executable`, an `.xex` that boots from drive 1 on a disk built for it;
 - `cassette`, a `.cas` tape or an `.xex` on a boot tape; `fastCassette` (on by
   default) and `sound` (`speaker` or `off`);
@@ -1678,14 +1678,14 @@ checks. The machine is configured by:
   is a joystick, or a pair of paddles, one on each stick. With `lightPen`, the pointer
   over the picture is the pen, in port 1.
 
-The OS, the floating point package, Atari BASIC and the 810's firmware are built from the
+The OS, the floating point package, Atari BASIC and the drives' firmware are built from the
 SDK's sources, so every model needs nothing else, and debugging steps into the sources.
 The OS, the floating point package and each cartridge slot are memory areas of their own,
 so a breakpoint in BASIC stops only while its cartridge is in. MAME's dumps (such as
 `co12399b.rom`), from `romDirectory`, `RETROCORE_ATARI_ROMS` or the cache's
 `atari8-roms/extract`, replace the sources' ROMs when the debug host finds them, and
 `roms` chooses, as on the PET; BASIC's dump, `basic-revc.rom` (or `-revb` or `-reva`),
-goes with them, and the 810's firmware, the drive's, is found in an `atari810` folder
+goes with them, and the drive's firmware is found in an `atari810` or `atari1050` folder
 beside them whatever `roms` says. A program (`source` or `program`) runs
 after the OS and BASIC have started for `bootSeconds` (2 by default);
 [the sample](../sample/atari/hello.asm) prints through CIO.

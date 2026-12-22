@@ -11,7 +11,7 @@ namespace Retrocore.Hosting;
 ///  The SDK's sources of the Atari 8-bit computers' ROMs: the 400's and 800's OS (<c>Os.asm</c>) and floating point
 ///  package (<c>FloatingPoint.asm</c>), the XL's and XE's OS (<c>OsXl.asm</c>), Atari BASIC (<c>AtariBasic.asm</c>) and
 ///  the 810's and 1050's firmware (<c>Atari810.asm</c> and <c>Atari1050.asm</c>), with each build's SHA-256, by which a
-///  dump is known to be the build the source makes.
+///  dump is known to be the build the source makes; and of DOS 2.0S (<c>Dos2.asm</c>), which a disk brings into RAM.
 /// </summary>
 internal static class AtariSdkModules
 {
@@ -84,6 +84,16 @@ internal static class AtariSdkModules
     ///  Where the left cartridge, and Atari BASIC, start.
     /// </summary>
     internal const int BasicOrigin = 0xA000;
+
+    /// <summary>
+    ///  Where DOS 2.0S starts: its boot sectors.
+    /// </summary>
+    internal const int DosOrigin = 0x0700;
+
+    /// <summary>
+    ///  The bytes of DOS 2.0S's source: the boot sectors up to where DOS.SYS takes over, and DOS.SYS.
+    /// </summary>
+    internal const int DosSize = 0x13D6;
 
     private const int OsSize = 0x2000;
     private const int FloatingPointSize = 0x0800;
@@ -212,6 +222,14 @@ internal static class AtariSdkModules
     /// <returns>The assembly, its one section the ROM's 4K.</returns>
     internal static AssemblyResult Assemble1050(string directory, char revision) =>
         Assemble(Path.Join(directory, "Atari1050.asm"), Drive1050Origin, Machines.Atari.Atari1050.RomSize, revision - 'A' + 1);
+
+    /// <summary>
+    ///  Assembles DOS 2.0S as it is in memory.
+    /// </summary>
+    /// <param name="directory">The Atari's sources.</param>
+    /// <returns>The assembly, its one section <see cref="DosSize"/> bytes from <see cref="DosOrigin"/>.</returns>
+    internal static AssemblyResult AssembleDos(string directory) =>
+        Assemble(Path.Join(directory, "Dos2.asm"), DosOrigin, DosSize, version: null);
 
     /// <summary>
     ///  Gets the OS and floating point package's ROM image from their sources, as <see cref="Machines.Atari.AtariRoms"/>

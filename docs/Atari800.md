@@ -97,6 +97,11 @@ byte-identically to its chip, with `;;` documentation and IntelliSense:
 | [`Atari810.asm`](../src/Retrocore.Machines.Atari/Roms/Atari810.asm) | The 810 disk drive's firmware: revision C by default, revision B as a `VERSION` build. |
 | [`Atari1050.asm`](../src/Retrocore.Machines.Atari/Roms/Atari1050.asm) | The 1050 disk drive's firmware: revision L by default, revisions K, J and H as `VERSION` builds. |
 
+DOS isn't in ROM, but its source is here too: [`Dos2.asm`](../src/Retrocore.Machines.Atari/Roms/Dos2.asm) is DOS 2.0S as
+the 810 Master Diskette boots it, `$0700-$1AD5`: the boot sectors, the file manager with its names from the listing in
+*Inside Atari DOS*, and the part of the menu that stays in memory (AUTORUN.SYS, the binary loader and MEM.SAV). It
+assembles byte-identically to the disk's boot sectors and DOS.SYS. DUP.SYS, the menu itself, has no source yet.
+
 An XL or XE takes its OS from its MAME set (`a1200xl`, `a600xl`, `a800xl`, `a65xe` or `a130xe`, the last three of which
 hold the same chip, or `a800xe` for revision 3) in the same way, and its BASIC as the 800's, or else from the set's own
 chip. Without dumps,
@@ -164,6 +169,9 @@ registers, a call stack, its own memory (`drive1:0x0180` in the memory view) and
 once: a breakpoint in `Atari810.asm` or `Atari1050.asm` stops the machine when any of the drives reaches it, with the 6502
 wherever it is, in the middle of an instruction if need be, and stepping a drive's thread runs the whole machine until its
 instruction ends. A `sio` drive has no processor.
+
+**DOS.** Once a disk has booted DOS 2.0S, it debugs at `Dos2.asm`'s lines, and a breakpoint there can be set before the
+boot. The source applies only where memory holds its bytes, so another DOS shows its disassembly.
 
 **Atari BASIC.** A `basic` file (`.atari.bas`, or a `.bas` whose first line is `REM retrocore atari`) loads into BASIC's
 tables and RUNs, on the BASIC thread, as for the other BASICs: breakpoints on lines, stepping by statement, GOSUBs in

@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Retrocore.Assembler;
 using Retrocore.Debug.Project;
 using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media.Floppy;
 
@@ -76,6 +77,30 @@ public class Ti99RomTests
         Type(machine, Quit);
         machine.Run(4 * Second);
         Screen(machine, offset: 0).Should().Contain("READY-PRESS ANY KEY TO BEGIN");
+    }
+
+    /// <summary>
+    ///  TI BASIC's CALL JOYST and CALL KEY read the joysticks the display's keys and a game controller hold: 4 or -4
+    ///  each way, and the fire button as key 18.
+    /// </summary>
+    [TestMethod]
+    public void TiBasicReadsTheJoysticks()
+    {
+        Ti99Machine machine = Start();
+        using Ti99DebugTarget target = new(machine);
+        Type(machine, "10 CALL JOYST(1,A,B)\r20 CALL JOYST(2,C,D)\r30 CALL KEY(1,E,F)\r40 CALL KEY(2,G,H)\r");
+        Type(machine, "50 PRINT A;B;C;D;E;G\r");
+
+        target.Requests["retro/joystick"](new() { ["port"] = 1, ["up"] = true, ["right"] = true, ["fire"] = true });
+        target.ApplyControllers(
+        [
+            new("One", 0, 0, ControllerButtons.None),
+            new("Two", -32768, 32767, ControllerButtons.West)
+        ]);
+
+        Type(machine, "RUN\r");
+        machine.Run(Second);
+        Screen(machine).Should().Contain(" 4  4 -4 -4  18  18 ");
     }
 
     /// <summary>
@@ -212,6 +237,7 @@ public class Ti99RomTests
             {
                 ["romDirectory"] = RomRoot,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["memoryExpansion"] = true
             });
 
@@ -297,6 +323,7 @@ public class Ti99RomTests
         args ??= [];
         args["romDirectory"] = RomRoot;
         args["sound"] = "off";
+        args["controllers"] = false;
         Ti99Machine machine = Ti99DebugTarget.Launch(args).Machine;
         if (cartridge is not null)
         {

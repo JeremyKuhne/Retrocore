@@ -59,13 +59,16 @@ public class Ti99DebugTargetTests
                 "cartridgeRam",
                 "disks",
                 "rs232",
-                "speech");
+                "speech",
+                "joysticks");
 
             target.Hardware()[2].Value.Should().Be("none");
             target.Hardware()[3].Value.Should().Be("none");
             target.Hardware()[6].Value.Should().Be("off");
             target.Hardware()[8].Value.Should().Be("none");
             target.Hardware()[9].Value.Should().Be("none");
+            target.Hardware()[12].Value.Should()
+                .Be("controllers off; joystick 1 centered, joystick 2 centered");
 
             target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");
             DebugFrame frame = target.Frame;
@@ -252,6 +255,7 @@ public class Ti99DebugTargetTests
             {
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["cassette2"] = tape
             });
 
@@ -398,7 +402,7 @@ public class Ti99DebugTargetTests
         }
 
         static Ti99DebugTarget Launch(string folder) =>
-            Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["sound"] = "off" });
+            Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["sound"] = "off", ["controllers"] = false });
 
         static void Step(Ti99DebugTarget target, int steps)
         {
@@ -439,6 +443,7 @@ public class Ti99DebugTargetTests
             {
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["cartridge"] = rom,
                 ["cartridgeGroms"] = groms
             });
@@ -492,6 +497,7 @@ public class Ti99DebugTargetTests
             {
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["disks"] = new JsonArray(null, disk)
             });
 
@@ -557,6 +563,7 @@ public class Ti99DebugTargetTests
             {
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["rs232Card"] = true
             });
 
@@ -582,7 +589,8 @@ public class Ti99DebugTargetTests
             using Ti99DebugTarget bare = Ti99DebugTarget.Launch(new JsonObject
             {
                 ["romDirectory"] = folder,
-                ["sound"] = "off"
+                ["sound"] = "off",
+                ["controllers"] = false
             });
 
             bare.Hardware()[10].Value.Should().Be("none");
@@ -618,6 +626,7 @@ public class Ti99DebugTargetTests
             {
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["memoryExpansion"] = true,
                 ["speech"] = true
             });
@@ -648,7 +657,8 @@ public class Ti99DebugTargetTests
             using Ti99DebugTarget bare = Ti99DebugTarget.Launch(new JsonObject
             {
                 ["romDirectory"] = folder,
-                ["sound"] = "off"
+                ["sound"] = "off",
+                ["controllers"] = false
             });
 
             bare.Hardware()[11].Value.Should().Be("none");
@@ -675,6 +685,7 @@ public class Ti99DebugTargetTests
             {
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["memoryExpansion"] = true
             });
 
@@ -705,7 +716,8 @@ public class Ti99DebugTargetTests
             using Ti99DebugTarget bare = Ti99DebugTarget.Launch(new JsonObject
             {
                 ["romDirectory"] = folder,
-                ["sound"] = "off"
+                ["sound"] = "off",
+                ["controllers"] = false
             });
 
             bare.ProgramArea.Should().Be(Ti99MemoryArea.Scratchpad);
@@ -741,6 +753,7 @@ public class Ti99DebugTargetTests
             {
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["cartridge"] = package,
                 ["cartridgeRam"] = path
             };
@@ -801,6 +814,7 @@ public class Ti99DebugTargetTests
             {
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["cartridge"] = package
             }))
             {
@@ -821,6 +835,7 @@ public class Ti99DebugTargetTests
             {
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["cartridge"] = paged
             }))
             {
@@ -851,6 +866,7 @@ public class Ti99DebugTargetTests
             {
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["cartridge"] = minimem
             }))
             {
@@ -947,6 +963,7 @@ public class Ti99DebugTargetTests
                 ["machine"] = "ti99-4a",
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["stopOnEntry"] = true
             });
 
@@ -964,8 +981,87 @@ public class Ti99DebugTargetTests
         }
     }
 
+    /// <summary>
+    ///  <c>retro/joystick</c> and the game controllers each move a joystick, together, and disposing the target lets
+    ///  go of what the controllers held.
+    /// </summary>
+    [TestMethod]
+    public void JoysticksTakeKeysAndControllers()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            using Ti99DebugTarget target = Launch(folder);
+            Func<JsonObject, JsonObject> joystick = target.Requests["retro/joystick"];
+            JsonObject state = joystick(new() { ["port"] = 2, ["up"] = true, ["fire"] = true });
+            ((string?)state["port1"]).Should().Be("centered");
+            ((string?)state["port2"]).Should().Be("fire, up");
+            LowRows(7).Should().Be(0b1_0001);
+
+            target.ApplyControllers(
+            [
+                new("One", 0, 0, ControllerButtons.Left | ControllerButtons.South),
+                new("Two", 32767, 16384, ControllerButtons.None)
+            ]);
+
+            LowRows(6).Should().Be(0b0_0011);
+            LowRows(7).Should().Be(0b1_0101, "past half way pushes, as the keys do; half way doesn't");
+            target.Hardware()[12].Value.Should()
+                .Be("controllers off; joystick 1 fire, left, joystick 2 fire, right, up");
+
+            target.Dispose();
+            LowRows(6).Should().Be(0);
+            LowRows(7).Should().Be(0b1_0001);
+            Action wrong = () => joystick(new() { ["port"] = 3 });
+            wrong.Should().Throw<ArgumentException>().WithMessage("port must be 1 or 2.");
+            Action none = () => joystick([]);
+            none.Should().Throw<ArgumentException>().WithMessage("port is required.");
+
+            // The joystick's switches, fire, left, right, down and up from bit 0, on the line P2-P4 select.
+            int LowRows(int line)
+            {
+                Ti99Bus bus = target.Machine.Console.Bus;
+                for (int bit = 0; bit < 3; bit++) { bus.WriteCru((ushort)(18 + bit), (line >> bit & 1) != 0); }
+                target.Machine.Console.Keyboard.Apply(bus.Psi);
+                return Enumerable.Range(0, 5).Where(row => !bus.ReadCru((ushort)(3 + row))).Sum(row => 1 << row);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Off, the Machine view's joystick row says controllers are read once it runs, unless the launch turns them off.
+    /// </summary>
+    [TestMethod]
+    public void OffMachineSaysControllersAreReadWhileItRuns()
+    {
+        string folder = RomFolder(subfolder: null);
+        try
+        {
+            Joysticks([]).Should().Be("Controllers, read while it runs");
+            Joysticks(new() { ["controllers"] = false }).Should().StartWith("controllers off");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        string? Joysticks(JsonObject configuration)
+        {
+            configuration["machine"] = "ti99-4a";
+            configuration["romDirectory"] = folder;
+            return (OffMachine.Describe(new() { ["configuration"] = configuration })["hardware"] as JsonArray ?? [])
+                .OfType<JsonObject>()
+                .Single(row => row.String("id") == "joysticks")
+                .String("value");
+        }
+    }
+
     private static Ti99DebugTarget Launch(string folder) =>
-        Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["sound"] = "off" });
+        Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["sound"] = "off", ["controllers"] = false });
 
     /// <summary>
     ///  Through the debugger: a continue stops at a breakpoint on an interrupt handler's first instruction, which the
@@ -984,6 +1080,7 @@ public class Ti99DebugTargetTests
                 ["machine"] = "ti99-4a",
                 ["romDirectory"] = folder,
                 ["sound"] = "off",
+                ["controllers"] = false,
                 ["stopOnEntry"] = true
             });
 

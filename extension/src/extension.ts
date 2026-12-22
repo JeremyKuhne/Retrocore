@@ -363,7 +363,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     const to = key === undefined ? undefined : routeMatrixKey(heldMatrix, displaySession, displayMachine, key);
                     if (to !== undefined) void to.customRequest("trs80m2/key", key).then(undefined, showError);
                 } else if (panelJoystick(input) !== undefined) {
-                    // The 64's or the Atari's joystick, from the numeric keypad, or the ColecoVision's first controller.
+                    // The 64's, the Atari's or the TI-99/4A's joystick, from the numeric keypad, or the ColecoVision's first controller.
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
                     }

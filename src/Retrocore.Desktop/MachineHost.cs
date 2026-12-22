@@ -574,9 +574,9 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the numeric keypad can be a joystick: on the 64 and the Atari.
+    ///  Gets whether the numeric keypad can be a joystick: on the 64, the Atari and the TI-99/4A.
     /// </summary>
-    internal bool HasKeypadJoystick => KeyMapName is "c64" or "atari800";
+    internal bool HasKeypadJoystick => KeyMapName is "c64" or "atari800" or "ti99-4a";
 
     /// <summary>
     ///  Gets whether the machine has a light pen, which the pointer over the picture is.
@@ -603,7 +603,8 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Sets a port's joystick on the 64 or the Atari, as the numeric keypad holds it; nothing on another machine.
+    ///  Sets a port's joystick on the 64, the Atari or the TI-99/4A, whose two joysticks count as ports, as the numeric
+    ///  keypad holds it; nothing on another machine.
     /// </summary>
     /// <param name="port">The port, 1 or 2.</param>
     /// <param name="stick">The switches held.</param>

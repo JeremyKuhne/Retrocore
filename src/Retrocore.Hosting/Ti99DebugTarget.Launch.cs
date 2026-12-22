@@ -42,7 +42,8 @@ internal sealed partial class Ti99DebugTarget
     ///  from <c>cassette1</c> and <c>cassette2</c>, the Peripheral Expansion System with its 32K memory expansion
     ///  when <c>memoryExpansion</c> is true and its disk controller when <c>diskController</c> is true, as it is by
     ///  default when <c>disks</c> names disks for DSK1-DSK3, its RS232 card when <c>rs232Card</c> is true, the Speech
-    ///  Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>.
+    ///  Synthesizer when <c>speech</c> is true, and <c>sound</c> <c>speaker</c> (the default) or <c>off</c>. Game
+    ///  controllers move the joysticks unless <c>controllers</c> is false.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -159,6 +160,9 @@ internal sealed partial class Ti99DebugTarget
         // The RESET sequence, which loads WP and PC from the vector, so that a launch's program can be given its
         // address and run with the ROM's workspace.
         target.Stepper.Step();
+
+        // After every step that can refuse the launch, as nothing disposes a target whose launch throws.
+        target.StartControllers(args);
         return target;
     }
 

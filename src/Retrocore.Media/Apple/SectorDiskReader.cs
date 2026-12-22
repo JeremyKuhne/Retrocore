@@ -23,12 +23,16 @@ namespace Retrocore.Media;
 ///   tracks do not cover, and a volume other than the 254 a sector image is read back as. A WOZ disk has no track past
 ///   the 40th.
 ///  </para>
+///  <para>
+///   A disk of 13 sectors a track differs in its address mark (<c>D5 AA B5</c>), its 410 5-and-3 nibbles a sector, and
+///   its image, which has the sectors in the order of their numbers.
+///  </para>
 /// </remarks>
 public static class SectorDiskReader
 {
     private const int StandardTracks = 35;
     private const int MostTracks = 40;
-    private const int TrackSize = 16 * 256;
+    private const int SectorSize = 256;
     private const int StandardVolume = 254;
 
     /// <summary>
@@ -55,10 +59,19 @@ public static class SectorDiskReader
     ///  Whether to write the image in ProDOS's sector order (<c>.po</c>) rather than DOS's.
     /// </param>
     /// <returns>The image, its track count, and its losses.</returns>
-    public static SectorImage Decode(WozDisk disk, bool proDosOrder)
+    public static SectorImage Decode(WozDisk disk, bool proDosOrder) => DecodeTracks(disk, proDosOrder, sectors: 16);
+
+    /// <summary>
+    ///  Reads the tracks of a disk of 13 sectors a track, as DOS 3.1 to 3.2.1 format them, into a sector image
+    ///  (<c>.d13</c>), as <see cref="Decode"/> does for 16.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <returns>The image, its track count, and its losses.</returns>
+    public static SectorImage DecodeThirteenSector(WozDisk disk) => DecodeTracks(disk, proDosOrder: false, sectors: 13);
+
+    private static SectorImage DecodeTracks(WozDisk disk, bool proDosOrder, int sectors)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        ReadOnlySpan<sbyte> values = SonyGcrTrack.GcrDecode;
 
         // The whole tracks a sector image can hold: 35, or up to the last the disk has, to 40.
         int tracks = StandardTracks;
@@ -71,7 +84,8 @@ public static class SectorDiskReader
         List<string> losses = [];
         List<string> notes = [];
         SortedSet<int> volumes = [];
-        byte[] image = new byte[tracks * TrackSize];
+        int trackSize = sectors * SectorSize;
+        byte[] image = new byte[tracks * trackSize];
         for (int track = 0; track < tracks; track++)
         {
             if (disk.Track(track * 4) is not { } bits)
@@ -80,7 +94,7 @@ public static class SectorDiskReader
                 continue;
             }
 
-            ReadTrack(bits, track, values, image.AsSpan(track * TrackSize, TrackSize), proDosOrder, volumes, unreadable, losses, notes);
+            ReadTrack(bits, track, image.AsSpan(track * trackSize, trackSize), proDosOrder, volumes, unreadable, losses, notes);
         }
 
         losses.InsertRange(0, unreadable);
@@ -151,13 +165,12 @@ public static class SectorDiskReader
         return count;
     }
 
-    // Reads a track's 16 sectors into the image. Every address field that starts in one revolution, once the reader is
+    // Reads a track's sectors into the image, 13 or 16 as it has room for. Every address field that starts in one revolution, once the reader is
     // in step, is read, so a sector found twice with other data, a sector with an ID no sector image holds, or a volume
     // on any sector, is not missed. Notes each sector's volume, the sectors that did not read, and the duplicates.
     private static void ReadTrack(
         DiskTrack bits,
         int track,
-        ReadOnlySpan<sbyte> values,
         Span<byte> output,
         bool proDosOrder,
         SortedSet<int> volumes,
@@ -165,6 +178,10 @@ public static class SectorDiskReader
         List<string> losses,
         List<string> notes)
     {
+        // The third byte of the address mark tells the two kinds of disk apart, as each DOS reads only its own.
+        int sectors = output.Length / SectorSize;
+        byte mark = sectors == 13 ? (byte)0xB5 : (byte)0x96;
+        int dataLength = sectors == 13 ? 411 : 343;
         byte[] rented = ArrayPool<byte>.Shared.Rent((bits.BitCount * 3 / 8) + 1);
         int found = 0;
         int bad = 0;
@@ -176,7 +193,7 @@ public static class SectorDiskReader
             Span<byte> sector = stackalloc byte[256];
             for (int index = windowStart; index < windowEnd && index + 14 < nibbles.Length; index++)
             {
-                if (nibbles[index] != 0xD5 || nibbles[index + 1] != 0xAA || nibbles[index + 2] != 0x96) { continue; }
+                if (nibbles[index] != 0xD5 || nibbles[index + 1] != 0xAA || nibbles[index + 2] != mark) { continue; }
 
                 int volume = FourAndFour(nibbles, index + 3);
                 int number = FourAndFour(nibbles, index + 5);
@@ -187,9 +204,9 @@ public static class SectorDiskReader
                 // Every whole address field's volume counts, whether or not its sector reads.
                 volumes.Add(volume);
 
-                // A sector whose address field is whole but names another track, or a sector past 15, has no place in a
+                // A sector whose address field is whole but names another track, or a sector past the last, has no place in a
                 // sector image.
-                if (number != track || physical > 15)
+                if (number != track || physical >= sectors)
                 {
                     losses.Add($"Track {track} has a sector that calls itself track {number}, sector {physical}, which a sector image cannot hold.");
                     index += 10;
@@ -204,17 +221,21 @@ public static class SectorDiskReader
                     data++;
                 }
 
-                if (data + 3 + 343 > nibbles.Length || nibbles[data + 2] != 0xAD) { continue; }
+                if (data + 3 + dataLength > nibbles.Length || nibbles[data + 2] != 0xAD) { continue; }
 
                 // A bad checksum leaves the sector to another copy of it, and the scan goes on to the sectors after it.
-                index = data + 3 + 343 - 1;
-                if (!DecodeSector(nibbles, data + 3, values, sector))
+                index = data + 3 + dataLength - 1;
+                bool good = sectors == 13
+                    ? DecodeSectorFiveAndThree(nibbles.Slice(data + 3, dataLength), sector)
+                    : DecodeSector(nibbles, data + 3, SonyGcrTrack.GcrDecode, sector);
+
+                if (!good)
                 {
                     bad |= 1 << physical;
                     continue;
                 }
 
-                int logical = physical == 15 ? 15 : physical * (proDosOrder ? 8 : 7) % 15;
+                int logical = sectors == 13 || physical == 15 ? physical : physical * (proDosOrder ? 8 : 7) % 15;
                 Span<byte> place = output.Slice(logical * 256, 256);
                 if ((found & (1 << physical)) == 0)
                 {
@@ -232,12 +253,12 @@ public static class SectorDiskReader
             ArrayPool<byte>.Shared.Return(rented);
         }
 
-        if (found != 0xFFFF || bad != 0)
+        if (found != (1 << sectors) - 1 || bad != 0)
         {
             // One line for each track: the sectors that never read, and those whose only copies had bad checksums.
-            List<int> missing = [.. Enumerable.Range(0, 16).Where(physical => (found & (1 << physical)) == 0 && (bad & (1 << physical)) == 0)];
-            List<int> failed = [.. Enumerable.Range(0, 16).Where(physical => (found & (1 << physical)) == 0 && (bad & (1 << physical)) != 0)];
-            if (missing.Count == 16)
+            List<int> missing = [.. Enumerable.Range(0, sectors).Where(physical => (found & (1 << physical)) == 0 && (bad & (1 << physical)) == 0)];
+            List<int> failed = [.. Enumerable.Range(0, sectors).Where(physical => (found & (1 << physical)) == 0 && (bad & (1 << physical)) != 0)];
+            if (missing.Count == sectors)
             {
                 unreadable.Add($"Track {track} has no readable sectors.");
             }
@@ -250,14 +271,14 @@ public static class SectorDiskReader
             }
 
             // A sector that read from one copy though another had a bad checksum loses nothing, but says so.
-            List<int> recovered = [.. Enumerable.Range(0, 16).Where(physical => (found & bad & (1 << physical)) != 0)];
+            List<int> recovered = [.. Enumerable.Range(0, sectors).Where(physical => (found & bad & (1 << physical)) != 0)];
             if (recovered.Count != 0)
             {
                 notes.Add($"Track {track}, sector {string.Join(", ", recovered)}: a copy had a bad checksum, and another copy read.");
             }
         }
 
-        for (int physical = 0; physical < 16; physical++)
+        for (int physical = 0; physical < sectors; physical++)
         {
             if ((duplicated & (1 << physical)) != 0)
             {
@@ -289,6 +310,48 @@ public static class SectorDiskReader
             sector[index] = (byte)((decoded[86 + index] << 2) | ((pair & 1) << 1) | (pair >> 1));
         }
 
+        return true;
+    }
+
+    // The reverse of SectorDiskConverter.EncodeSectorFiveAndThree: 154 values of low bits, last first, and 256 of high
+    // bits, each the XOR of its nibble with the one before.
+    private static bool DecodeSectorFiveAndThree(ReadOnlySpan<byte> nibbles, Span<byte> sector)
+    {
+        const int Group = 51;
+        const int Threes = 154;
+        Span<byte> decoded = stackalloc byte[Threes + SectorSize];
+        int previous = 0;
+        for (int index = 0; index < decoded.Length; index++)
+        {
+            int value = SectorDiskConverter.Gcr53.IndexOf(nibbles[index]);
+            if (value < 0) { return false; }
+            previous ^= value;
+            decoded[index < Threes ? Threes - 1 - index : index] = (byte)previous;
+        }
+
+        if (SectorDiskConverter.Gcr53.IndexOf(nibbles[decoded.Length]) != previous) { return false; }
+
+        ReadOnlySpan<byte> threes = decoded[..Threes];
+        ReadOnlySpan<byte> fives = decoded[Threes..];
+        for (int chunk = 0; chunk < Group; chunk++)
+        {
+            int index = Group - 1 - chunk;
+            Span<byte> bytes = sector.Slice(chunk * 5, 5);
+            int fourth = 0;
+            int fifth = 0;
+            for (int part = 0; part < 3; part++)
+            {
+                int low = threes[(part * Group) + index];
+                bytes[part] = (byte)((fives[(part * Group) + index] << 3) | (low >> 2));
+                fourth = (fourth << 1) | ((low >> 1) & 1);
+                fifth = (fifth << 1) | (low & 1);
+            }
+
+            bytes[3] = (byte)((fives[(3 * Group) + index] << 3) | fourth);
+            bytes[4] = (byte)((fives[(4 * Group) + index] << 3) | fifth);
+        }
+
+        sector[255] = (byte)((fives[255] << 3) | (threes[153] & 7));
         return true;
     }
 }

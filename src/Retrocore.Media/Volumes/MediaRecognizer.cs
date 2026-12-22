@@ -117,7 +117,18 @@ public static class MediaRecognizer
     {
         if (image.AsSpan().StartsWith("WOZ1"u8) || image.AsSpan().StartsWith("WOZ2"u8))
         {
-            // A disk of 13 sectors a track, a copy-protected one or a 3.5-inch one has no 16 sectors to read.
+            // A copy-protected disk or a 3.5-inch one has no sectors to read.
+            SectorImage? thirteen = Attempt(() => SectorDiskReader.DecodeThirteenSector(WozDisk.Load(image)));
+            if (thirteen?.Bytes.Length == ThirteenSectorDisk && IsThirteenSectorVtoc(thirteen.Bytes))
+            {
+                IMediaVolume volume = AppleVolumes.Dos(
+                    thirteen.Bytes,
+                    13,
+                    _ => throw new InvalidDataException("A WOZ image of 13 sectors a track is only read. Convert it to D13 to change it."));
+
+                return [new("WOZ", [volume], thirteen.Unreadable)];
+            }
+
             SectorImage? sectors = Attempt(() => SectorDiskReader.Decode(WozDisk.Load(image), proDosOrder: false));
             if (sectors is null) { return Or("WOZ", []); }
             List<MediaReading> found = AppleSectors(
@@ -223,6 +234,16 @@ public static class MediaRecognizer
 
         IMediaVolume?[] volumes = [Trs80Volumes.Ldos(disk, make), Trs80Volumes.RsDos(disk, make)];
         List<IMediaVolume> found = [.. volumes.OfType<IMediaVolume>()];
+
+        // The formats that are bare sectors are read as Acorn's own already.
+        if (found.Count == 0 && format is not ("JV1" or "JVC") && disk.Track(0, 0).Any(sector => !sector.DoubleDensity))
+        {
+            bool doubleSided = disk.Sides > 1;
+            found.AddRange(AcornVolumes.Sides(AcornDiskImage.Encode(disk, doubleSided).Bytes, doubleSided)
+                .Select(side => AcornVolumes.Read(side, named: false))
+                .OfType<IMediaVolume>());
+        }
+
         if (found.Count == 0
             && Attempt(() => Kaypro(
                 CpmSectorOrder.Kaypro(disk),
@@ -273,8 +294,12 @@ public static class MediaRecognizer
         return volume is null ? null : new(format, [volume], []);
     }
 
-    // The sectors of a flux image that the disk leaves out.
-    private static List<string> LostSectors(IReadOnlyList<A2rTrack> tracks)
+    /// <summary>
+    ///  Lists the sectors of a flux image that its disk leaves out.
+    /// </summary>
+    /// <param name="tracks">What read from each track.</param>
+    /// <returns>A sentence for each track and kind of damage.</returns>
+    internal static List<string> LostSectors(IReadOnlyList<A2rTrack> tracks)
     {
         List<string> notes = [];
         foreach (A2rTrack track in tracks)

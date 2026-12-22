@@ -44,6 +44,9 @@ namespace Retrocore.Debug;
 /// </remarks>
 internal static class MediaCommand
 {
+    // The losses a format's line in the list of formats has; a conversion says them all.
+    private const int MostLosses = 8;
+
     private const string OverwriteHint = "Use --overwrite to replace it.";
 
     private const string Usage = """
@@ -60,6 +63,7 @@ internal static class MediaCommand
                retrocore media mkdir <image> <directory> [--volume <number>]
                retrocore media new <image> <kind> [name] [--size <K>] [--system <disk>] [--overwrite]
                retrocore media new
+               retrocore media convert <image> [new image] [--format <format>] [--lossy] [--volume <number>] [--overwrite]
         """;
 
     /// <summary>
@@ -83,6 +87,8 @@ internal static class MediaCommand
         int? address = null;
         int? size = null;
         string? system = null;
+        string? format = null;
+        bool lossy = false;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
@@ -125,6 +131,12 @@ internal static class MediaCommand
                 case "--system" when index + 1 < args.Length:
                     system = args[++index];
                     break;
+                case "--format" when index + 1 < args.Length:
+                    format = args[++index];
+                    break;
+                case "--lossy":
+                    lossy = true;
+                    break;
                 case string option when option.StartsWith("--", StringComparison.Ordinal):
                     error.WriteLine(Usage);
                     return 2;
@@ -134,9 +146,16 @@ internal static class MediaCommand
             }
         }
 
-        // Only view takes --hex or --text, only find --contents, only put --type and --address, and only new the others.
+        // Only view takes --hex or --text, only find --contents, only put --type and --address, only new --size and
+        // --system, and only convert the others.
         bool viewing = names is ["view", ..];
         if ((size ?? (object?)system) is not null && names is not ["new", _, _, ..])
+        {
+            error.WriteLine(Usage);
+            return 2;
+        }
+
+        if ((lossy || format is not null) && names is not ["convert", _, _])
         {
             error.WriteLine(Usage);
             return 2;
@@ -198,6 +217,10 @@ internal static class MediaCommand
                     return New(image, kind, name: null, size, system, overwrite, output);
                 case ["new", string image, string kind, string name] when !all && !json && number is null:
                     return New(image, kind, name, size, system, overwrite, output);
+                case ["convert", string image] when !all && !overwrite && !json:
+                    return ListFormats(image, number, output, error);
+                case ["convert", string image, string converted] when !all && !json:
+                    return Convert(image, converted, format, number, lossy, overwrite, output, error);
                 default:
                     error.WriteLine(Usage);
                     return 2;
@@ -229,6 +252,92 @@ internal static class MediaCommand
         if (!overwrite && File.Exists(image)) { throw new IOException($"{image} already exists. {OverwriteHint}"); }
         NewImageFile.Write(image, kind, name, size, system, overwrite);
         output.WriteLine($"Made {image}, a {(system is null ? "new" : "startable")} {kind.System} disk.");
+        return 0;
+    }
+
+    // How an image reads: as the volume asked for, or first, though no file system does.
+    private static MediaReading Reading(string image, IReadOnlyList<MediaReading> readings, int? number, TextWriter error)
+    {
+        MediaReading reading = number is null ? readings[0] : Open(image, readings, number).Reading;
+        foreach (string note in reading.Notes)
+        {
+            error.WriteLine($"Note: {note}");
+        }
+
+        return reading;
+    }
+
+    // The formats an image can be converted to, each with what it would lose.
+    private static int ListFormats(string image, int? number, TextWriter output, TextWriter error)
+    {
+        byte[] bytes = File.ReadAllBytes(image);
+        string extension = Path.GetExtension(image);
+        MediaReading reading = Reading(image, MediaRecognizer.Read(bytes, extension), number, error);
+        IReadOnlyList<ConvertedImage> images = ImageConverter.All(bytes, extension, reading);
+        if (images.Count == 0) { output.WriteLine("No other format holds this disk."); }
+        foreach (ConvertedImage converted in images)
+        {
+            output.WriteLine($"{converted.Format,-5}.{converted.Extension,-5}{(converted.Image.IsLossless ? "keeps everything" : "loses:")}");
+            IEnumerable<string> lines = [.. converted.Image.Losses, .. converted.Image.Notes.Select(note => $"Note: {note}")];
+            foreach (string line in lines.Take(MostLosses))
+            {
+                output.WriteLine($"             {line}");
+            }
+
+            if (lines.Skip(MostLosses).Count() is > 0 and int more)
+            {
+                output.WriteLine($"             and {more} more.");
+            }
+        }
+
+        return 0;
+    }
+
+    private static int Convert(
+        string image,
+        string converted,
+        string? format,
+        int? number,
+        bool lossy,
+        bool overwrite,
+        TextWriter output,
+        TextWriter error)
+    {
+        if (!overwrite && File.Exists(converted))
+        {
+            throw new IOException($"{converted} already exists. {OverwriteHint}");
+        }
+
+        byte[] bytes = File.ReadAllBytes(image);
+        string extension = Path.GetExtension(image);
+        format ??= Path.GetExtension(converted) is { Length: > 1 } named
+            ? named
+            : throw new ArgumentException($"{converted} has no extension to say its format. Use --format.");
+
+        MediaReading reading = Reading(image, MediaRecognizer.Read(bytes, extension), number, error);
+        ConvertedImage made = ImageConverter.Convert(bytes, extension, reading, format);
+        if (!made.Image.IsLossless)
+        {
+            error.WriteLine($"{made.Format} does not hold all of {image}. It loses:");
+            foreach (string loss in made.Image.Losses)
+            {
+                error.WriteLine($"  {loss}");
+            }
+
+            if (!lossy)
+            {
+                error.WriteLine("Nothing is written. Use --lossy to write it anyway.");
+                return 1;
+            }
+        }
+
+        foreach (string note in made.Image.Notes)
+        {
+            error.WriteLine($"Note: {note}");
+        }
+
+        NewImageFile.Save(converted, () => made.Image.Bytes, overwrite);
+        output.WriteLine($"Wrote {converted}, a {made.Format} image.");
         return 0;
     }
 

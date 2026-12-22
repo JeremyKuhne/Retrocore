@@ -70,9 +70,9 @@ They change the files of these systems, and take `--volume` as `ls` does:
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
-WOZ, DMK or JV3, is not changed, nor is a WOZ with a sector that does not read, or whose tracks are not 16 sectors. Only
-the changed sectors' data is written, into the image as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum
-is not given to a new file.
+WOZ, DMK or JV3, is not changed, nor is a WOZ with a sector that does not read, or whose tracks are not 16 sectors, as
+DOS 3.2's are not; [converted](#another-format) to D13 it is. Only the changed sectors' data is written, into the image
+as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum is not given to a new file.
 
 - `put` takes the name from the file's, and for Apple's own systems, not CP/M, the type and address from a [copy's
   name](#copies), such as `MAZE#062000`; a name after the file, `--type` and `--address` say them instead. For those a
@@ -141,6 +141,45 @@ format. `media new` alone lists the kinds:
   refused.
 - `new` replaces a file only with `--overwrite`, and keeps it as the [backup](Devices.md#saving).
 
+## Another format
+
+```text
+> retrocore media convert game.woz
+DSK  .dsk  loses:
+             Track 34 is not formatted.
+PO   .po   loses:
+             Track 34 is not formatted.
+...
+
+> retrocore media convert work.dsk work.woz
+Wrote work.woz, a WOZ image.
+```
+
+`media convert <image>` lists the other formats that hold the same kind of disk, with what each would lose. `media
+convert <image> <new image>` writes one, and leaves the image as it is. The new image's extension says its format, or
+`--format` does. An image that would lose something is written only with `--lossy`.
+
+| Disk | Formats |
+| --- | --- |
+| Apple II, 5.25-inch | WOZ, DSK, DO, PO, 2MG; WOZ and D13 for DOS 3.2 |
+| Apple II, 3.5-inch and hard | PO, HDV, 2MG; DC42 of 400K and 800K |
+| Macintosh and Lisa, 3.5-inch | From DiskCopy 4.2 to PO, HDV and 2MG |
+| TRS-80, Color Computer and Kaypro | DMK, IMD, JV3, JVC (which is what `.dsk` means), JV1, IMG; from Teledisk and A2R |
+| Acorn | SSD, DSD, DMK, IMD, JV3, JVC, JV1 |
+| Commodore | G64, D64 and D67; G71 and D71 for two sides |
+| Atari | ATR, XFD |
+
+- What is lost is, for example, a copy-protected track in a DSK, a deleted data mark in a JVC, a Macintosh disk's tags
+  in a PO, and the recording itself in anything made from an A2R.
+- The disk's lock is kept in WOZ, 2MG, DMK, JV3 and ATR, and the others say that they do not keep it.
+- A comment in an IMD, Teledisk or 2MG image, and a WOZ's own title and the like, are not kept, which a note says.
+- A disk whose files Retrocore does not read, such as a game's, is converted by its size and extension: a DSK, DO or PO
+  of 140K to 160K, a PO or HDV of any size, and any image whose format its contents say. A `.dsk` of another kind is
+  refused.
+- An image with several volumes that read in different formats is converted as the first, or as the one `--volume`
+  gives.
+- Tapes, and the Altair's and Portable Disk Drive's disks, have no other format here.
+
 ## The media window
 
 The files button in Retrocore Desktop's activity bar opens the media window, **Browse Files** in a drive's menu opens it
@@ -160,6 +199,8 @@ folder, an image or a drive in tabs, with the selected file's preview below.
   directories made, where [the command line](#changing-an-image) can do so. Dragging with Shift held moves.
 - **New Image** asks for the kind of disk, and for its size, name and system where it has them, writes [the
   image](#a-new-image) and opens it.
+- **Convert…** in an image's menu lists [the other formats](#another-format) with what each would lose, asks again
+  before it writes one that loses something, and opens it. Changes that are not saved are in the new image too.
 - **Nothing is written until you save.** A dot marks a changed image's tabs, and **Unsaved** in the places lists such
   images. Undo takes back any change, those saved too, and a move on both its images at once. Closing the window asks
   about what is not saved. When something else changed the file meanwhile, saving asks before it replaces that.
@@ -189,13 +230,13 @@ folder, an image or a drive in tabs, with the selected file's preview below.
 
 | File system | Images |
 | --- | --- |
-| DOS 3.3 and 3.2 | DSK, DO, PO, WOZ (16-sector tracks), 2MG, D13 |
+| DOS 3.3 and 3.2 | DSK, DO, PO, WOZ, 2MG, D13 |
 | ProDOS and SOS, with directories | DSK, DO, PO, WOZ, 2MG, DiskCopy 4.2, HDV and other block images |
 | Apple Pascal | 140K DSK, DO, PO, WOZ and 2MG |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | JV1, JV3, DMK, IMD, Teledisk, A2R |
 | RS-DOS, 35 tracks | JVC (DSK), DMK, IMD, Teledisk, A2R |
 | Commodore DOS 2 (1541, 4040) | D64, G64 |
-| Acorn DFS, each side a volume | SSD, DSD |
+| Acorn DFS, each side a volume | SSD, DSD, DMK, IMD, JV3, Teledisk, A2R |
 | CP/M of the SoftCard and SoftCard III | 140K DSK, DO, PO, WOZ and 2MG |
 | CP/M of the Altair 8-inch disk, the Kaypro II and 4 and the TRS-80 Model 4 | The Altair's and Kaypro's sector images; JVC, JV3, DMK, IMD, Teledisk and A2R |
 | Portable Disk Drive, each bank a volume | Images of the 100K and 200K drives |

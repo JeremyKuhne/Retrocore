@@ -1,0 +1,231 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media;
+using Retrocore.Media.Acorn;
+using Retrocore.Media.Atari;
+using Retrocore.Media.Commodore;
+using Retrocore.Media.Floppy;
+using Retrocore.Media.Volumes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  A disk image converted to another format holds the same disk, or says what it lost.
+/// </summary>
+[TestClass]
+public sealed class ImageConverterTests
+{
+    /// <summary>
+    ///  Every disk that Retrocore makes, in each format it is made in, reads the same from every format said to hold all
+    ///  of it, and converts back to the same bytes.
+    /// </summary>
+    [TestMethod]
+    public void LosslessConversionsConvertBack()
+    {
+        int converted = 0;
+        foreach (NewImageKind kind in NewImage.Kinds)
+        {
+            foreach (string extension in kind.Extensions)
+            {
+                MediaReading empty = MediaRecognizer.Read(NewImage.Create(kind, extension, name: null), extension)[0];
+                IEditableVolume volume = empty.Volumes[0].Should().BeAssignableTo<IEditableVolume>().Subject;
+                byte[] image = volume.Write(volume.FitName("HELLO.TXT"), [1, 2, 3]);
+                converted += ConvertsBack(image, extension, $"{kind.Id}{extension}");
+            }
+        }
+
+        converted.Should().BeGreaterThan(60);
+    }
+
+    /// <summary>
+    ///  Disks of the other systems convert back too.
+    /// </summary>
+    [TestMethod]
+    public void OtherDisksConvertBack()
+    {
+        ConvertsBack(NumberedD64(), ".d64", "D64").Should().Be(1);
+        ConvertsBack(Numbered(D71Format.Size), ".d71", "D71").Should().Be(1);
+        ConvertsBack(AtariDisk.Create().ToAtr(), ".atr", "ATR").Should().Be(1);
+        ConvertsBack(AcornDiskImage.Encode(AcornDiskImage.Blank(), doubleSided: false).Bytes, ".ssd", "SSD").Should().BeGreaterThan(1);
+    }
+
+    /// <summary>
+    ///  A WOZ of a disk of 13 sectors a track lists its files, and is changed only as a D13.
+    /// </summary>
+    [TestMethod]
+    public void ThirteenSectorRecordingsRead()
+    {
+        byte[] image = NewImage.Create(Kind("dos32"), ".d13", name: null);
+        image = ((IEditableVolume)MediaRecognizer.Read(image, ".d13")[0].Volumes[0]).Write("HELLO", [1, 2, 3]);
+        byte[] woz = Convert(image, ".d13", "woz").Image.Bytes;
+        MediaReading reading = MediaRecognizer.Read(woz, ".woz").Should().ContainSingle().Subject;
+        reading.Notes.Should().BeEmpty();
+        IEditableVolume volume = reading.Volumes.Should().ContainSingle().Which.Should().BeAssignableTo<IEditableVolume>().Subject;
+        volume.List().Should().ContainSingle().Which.Name.Should().Be("HELLO");
+        Action change = () => volume.Delete("HELLO");
+        change.Should().Throw<InvalidDataException>().WithMessage("*Convert it to D13*");
+        Convert(woz, ".woz", "d13").Image.Bytes.Should().Equal(image);
+    }
+
+    /// <summary>
+    ///  A locked disk stays locked in a format with a lock, and another says that it has none.
+    /// </summary>
+    [TestMethod]
+    public void LocksAreKeptOrNoted()
+    {
+        byte[] blocks = NewImage.Create(Kind("prodos"), ".po", "LOCKED");
+        byte[] locked = TwoImgContainer.Create((uint)(blocks.Length / 512)).Wrap(blocks, locked: true);
+        ConvertedImage woz = Convert(locked, ".2mg", "woz");
+        woz.Image.Notes.Should().BeEmpty();
+        WozDisk.Load(woz.Image.Bytes, writable: true).IsWriteProtected.Should().BeTrue();
+        Convert(woz.Image.Bytes, ".woz", ".2MG").Image.Bytes.Should().Equal(locked);
+
+        ConvertedImage bare = Convert(locked, ".2mg", "po");
+        bare.Image.IsLossless.Should().BeTrue();
+        bare.Image.Notes.Should().Equal("PO does not keep the disk's lock.");
+        bare.Image.Bytes.Should().Equal(blocks);
+
+        byte[] large = NewImage.Create(Kind("prodos"), ".po", "LOCKED", 800);
+        byte[] lockedLarge = TwoImgContainer.Create(1600).Wrap(large, locked: true);
+        Convert(lockedLarge, ".2mg", "hdv").Image.Notes.Should().Equal("HDV does not keep the disk's lock.");
+        Convert(lockedLarge, ".2mg", "image").Format.Should().Be("DC42");
+    }
+
+    /// <summary>
+    ///  A 3.5-inch disk's tags are a loss, and a sector image cannot hold a disk's volume number.
+    /// </summary>
+    [TestMethod]
+    public void LossesAreSaid()
+    {
+        byte[] data = new byte[DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize];
+        byte[] tags = new byte[DiskCopyImage.SectorsPerSide * DiskCopyImage.TagSize];
+        tags[5] = 1;
+        tags[40] = 1;
+        byte[] image = DiskCopyImage.Create("Mac", data, tags, 0x02).ToImage();
+        Convert(image, ".dc42", "po").Image.Losses.Should().Equal("The tags of 2 sectors, which a Macintosh or Lisa keeps beside the data.");
+
+        byte[] woz = SectorDiskConverter.Convert(NewImage.Create(Kind("dos33"), ".dsk", name: null), proDosOrder: false, volume: 7).Export();
+        Convert(woz, ".woz", "dsk").Image.Losses.Should().ContainSingle().Which.Should().Contain("volume is 7");
+    }
+
+    /// <summary>
+    ///  What an image says of itself beside the disk, a comment or a WOZ's metadata, is noted when it is not kept.
+    /// </summary>
+    [TestMethod]
+    public void CommentsAreNoted()
+    {
+        byte[] imd = NewImage.Create(Kind("ldos"), ".imd", name: null);
+        Convert(imd, ".imd", "dmk").Image.Notes.Should().BeEmpty();
+        int end = imd.IndexOf((byte)0x1A);
+        byte[] commented = [.. imd.AsSpan(0, end), .. "\r\nMy disk"u8, .. imd.AsSpan(end)];
+        Convert(commented, ".imd", "dmk").Image.Notes.Should().Equal("The image's comment is not kept.");
+
+        byte[] woz = NewImage.Create(Kind("dos33"), ".woz", name: null);
+        Convert(woz, ".woz", "dsk").Image.Notes.Should().BeEmpty();
+        byte[] titled = [.. woz, .. "META"u8, 8, 0, 0, 0, .. "title\tX\n"u8];
+        titled.AsSpan(8, 4).Clear();
+        Convert(titled, ".woz", "dsk").Image.Notes.Should().ContainSingle().Which.Should().Contain("title");
+    }
+
+    /// <summary>
+    ///  A Commodore disk becomes a D67 only from an image of its recording, and says the sectors that DOS 2 has not.
+    /// </summary>
+    [TestMethod]
+    public void CommodoreLayoutsAreNotMixed()
+    {
+        byte[] recording = Convert(NumberedD64(), ".d64", "g64").Image.Bytes;
+        Convert(recording, ".g64", "d67").Image.Losses.Should().HaveCount(7);
+        Refusal(NumberedD64(), ".d64", "d67").Should().Contain("not written as D67").And.Contain("G64");
+    }
+
+    /// <summary>
+    ///  The extension <c>dsk</c> is JVC for a disk of sectors, with a format's own name for another.
+    /// </summary>
+    [TestMethod]
+    public void DskIsJvcForAFloppy()
+    {
+        byte[] disk = NewImage.Create(Kind("rsdos"), ".dmk", name: null);
+        ConvertedImage jvc = Convert(disk, ".dmk", ".dsk");
+        jvc.Format.Should().Be("JVC");
+        jvc.Image.Bytes.Should().Equal(NewImage.Create(Kind("rsdos"), ".dsk", name: null));
+    }
+
+    /// <summary>
+    ///  What cannot be converted is refused with the reason.
+    /// </summary>
+    [TestMethod]
+    public void RefusalsSayWhy()
+    {
+        Refusal(NewImage.Create(Kind("dos33"), ".dsk", name: null), ".dsk", "d64").Should().Contain("is as WOZ, DSK, DO, PO, 2MG");
+        Refusal(new byte[1000], ".dsk", "woz").Should().Contain("cannot tell what kind of disk");
+        Refusal([.. "RIFF"u8, .. new byte[100]], ".wav", "woz").Should().Contain("does not convert WAV images");
+        Refusal(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr", "xfd").Should().Contain("XFD cannot hold this disk");
+        ImageConverter.All(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr", MediaRecognizer.Read(AtariDisk.Create(sectorSize: 256).ToAtr(), ".atr")[0])
+            .Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A disk whose files Retrocore cannot read, such as a game's, converts by its size and extension.
+    /// </summary>
+    [TestMethod]
+    public void UnreadDisksConvert()
+    {
+        byte[] game = Numbered(143_360);
+        MediaRecognizer.Read(game, ".dsk")[0].Volumes.Should().BeEmpty();
+        ConvertsBack(game, ".dsk", "a game").Should().BeGreaterThan(2);
+        byte[] disk = Numbered(819_200);
+        ConvertsBack(disk, ".po", "a 3.5-inch disk").Should().Be(2);
+    }
+
+    // Converts to each lossless format and back; the count of them.
+    private static int ConvertsBack(byte[] image, string extension, string what)
+    {
+        MediaReading reading = MediaRecognizer.Read(image, extension)[0];
+        int count = 0;
+        foreach (ConvertedImage converted in ImageConverter.All(image, extension, reading).Where(converted => converted.Image.IsLossless))
+        {
+            string because = $"{what} is lossless as {converted.Format}";
+            string to = $".{converted.Extension}";
+            MediaReading again = MediaRecognizer.Read(converted.Image.Bytes, to)[0];
+            again.Volumes.Select(volume => volume.FileSystem).Should().Equal(reading.Volumes.Select(volume => volume.FileSystem), because);
+            Files(again).Should().Equal(Files(reading), because);
+            string back = reading.Format switch
+            {
+                "DOS order" => "DO",
+                "ProDOS order" or "ProDOS blocks" => "PO",
+                "Kaypro sectors" => "IMG",
+                string format => format
+            };
+
+            byte[] returned = ImageConverter.Convert(converted.Image.Bytes, to, again, back).Image.Bytes;
+            Undated(returned).SequenceEqual(Undated(image)).Should().BeTrue($"{because} and {back} again");
+            count++;
+        }
+
+        return count;
+    }
+
+    // An IMD starts with the time it was made, up to a $1A.
+    private static ReadOnlySpan<byte> Undated(byte[] image) =>
+        ImdFormat.IsImd(image) ? image.AsSpan(image.IndexOf((byte)0x1A)) : image;
+
+    private static IEnumerable<string> Files(MediaReading reading) =>
+        reading.Volumes.SelectMany(volume => volume.List().Select(file => $"{file.Path} {file.Length}"));
+
+    private static ConvertedImage Convert(byte[] image, string extension, string format) =>
+        ImageConverter.Convert(image, extension, MediaRecognizer.Read(image, extension)[0], format);
+
+    private static string Refusal(byte[] image, string extension, string format)
+    {
+        Action convert = () => Convert(image, extension, format);
+        return convert.Should().Throw<InvalidDataException>().Which.Message;
+    }
+
+    private static NewImageKind Kind(string id) => NewImage.Kinds.Single(kind => kind.Id == id);
+
+    private static byte[] NumberedD64() => Numbered(D64Format.Size);
+
+    private static byte[] Numbered(int length) => [.. Enumerable.Range(0, length).Select(index => (byte)((index / 256) + index))];
+}

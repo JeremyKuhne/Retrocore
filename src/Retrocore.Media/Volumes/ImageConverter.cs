@@ -1,0 +1,352 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Buffers.Binary;
+using Retrocore.Media.Acorn;
+using Retrocore.Media.Atari;
+using Retrocore.Media.Commodore;
+using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  Writes a disk image in another format that holds the same kind of disk, and says what that format cannot hold.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The disk is read as a drive would read it and written as a drive would save it, so a format's codec decides what is
+///   lost. The image itself is never changed. Tapes are not converted here.
+///  </para>
+/// </remarks>
+public static class ImageConverter
+{
+    private const int AppleTrack = 16 * DosDisk.SectorSize;
+    private const int BlockSize = 512;
+    private const string CommentNote = "The image's comment is not kept.";
+    private const string MetaNote = "What the WOZ says of its disk, such as its title, is not kept.";
+    private const string ExtraNote = "The 2MG's comment and creator data are not kept.";
+    private const int Disk400K = DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize;
+
+    /// <summary>
+    ///  Writes an image in every other format that can hold some of it.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="extension">Its file's extension, with or without the dot, or null.</param>
+    /// <param name="reading">How it reads, one of what <see cref="MediaRecognizer.Read"/> gives for it.</param>
+    /// <returns>The images, without any that would be the same bytes; empty when there is no other format.</returns>
+    /// <exception cref="InvalidDataException">The image cannot be read as a disk.</exception>
+    public static IReadOnlyList<ConvertedImage> All(byte[] image, string? extension, MediaReading reading)
+    {
+        List<ConvertedImage> images = [];
+        foreach (ConversionTarget target in Writers(image, extension, reading))
+        {
+            try
+            {
+                EncodedImage encoded = target.Write();
+                if (encoded.Bytes.AsSpan().SequenceEqual(image)) { continue; }
+                images.Add(new(target.Format, target.Extension, encoded));
+            }
+            catch (Exception exception) when (IsRefusal(exception))
+            {
+                // The format has no place for a disk of this shape.
+            }
+        }
+
+        return images;
+    }
+
+    /// <summary>
+    ///  Writes an image in another format.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="extension">Its file's extension, with or without the dot, or null.</param>
+    /// <param name="reading">How it reads, one of what <see cref="MediaRecognizer.Read"/> gives for it.</param>
+    /// <param name="format">
+    ///  The format's name or extension, with or without a dot, in any case. For a TRS-80's or Color Computer's disk
+    ///  <c>dsk</c> is JVC.
+    /// </param>
+    /// <returns>The image in that format.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  The image cannot be read as a disk, or the format cannot hold it.
+    /// </exception>
+    public static ConvertedImage Convert(byte[] image, string? extension, MediaReading reading, string format)
+    {
+        ArgumentNullException.ThrowIfNull(format);
+        string name = Normalize(format) is "IMAGE" ? "DC42" : Normalize(format);
+        IReadOnlyList<ConversionTarget> targets = Writers(image, extension, reading);
+        ConversionTarget target = targets.FirstOrDefault(target => target.Format == name)
+            ?? targets.FirstOrDefault(target => string.Equals(target.Extension, name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidDataException(
+                targets.Count == 0
+                    ? "No other format holds this disk."
+                    : $"A {reading.Format} image is not written as {name}. It is as {string.Join(", ", targets.Select(target => target.Format))}.");
+
+        try
+        {
+            return new(target.Format, target.Extension, target.Write());
+        }
+        catch (Exception exception) when (IsRefusal(exception))
+        {
+            throw new InvalidDataException($"{target.Format} cannot hold this disk. {exception.Message}", exception);
+        }
+    }
+
+    // A codec's ways to say that its format has no place for a disk.
+    private static bool IsRefusal(Exception exception) => exception is ArgumentException or InvalidDataException or InvalidOperationException;
+
+    private static string Normalize(string? extension) => (extension ?? "").TrimStart('.').ToUpperInvariant();
+
+    private static IReadOnlyList<ConversionTarget> Writers(byte[] image, string? extension, MediaReading reading)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        ArgumentNullException.ThrowIfNull(reading);
+        return reading.Format switch
+        {
+            "WOZ" => DiskII(image, "WOZ", extra: HasMeta(image) ? MetaNote : null),
+            "DOS order" => DiskII(image, "DO"),
+            "ProDOS order" => DiskII(image, "PO"),
+            "D13" => DiskII(image, "D13"),
+            "2MG" => TwoImg(image),
+            "DiskCopy 4.2" => DiskCopy(DiskCopyImage.Load(image)),
+            "ProDOS blocks" => Blocks(Wrap(image, locked: false), locked: false),
+            "JV1" or "JV3" or "JVC" or "DMK" => Floppy(FloppyChanges.Read(image, reading.Format), []),
+            "IMD" => Floppy(ImdFormat.Read(image), [], HasImdComment(image) ? CommentNote : null),
+            "TD0" => Floppy(TelediskFormat.Read(image), [], TelediskFormat.ReadComment(image) is null ? null : CommentNote),
+            "A2R" => Flux(image),
+            "Kaypro sectors" => [.. Floppy(Trs80DiskImage.ReadKaypro(image, ".img").Disk, []).Where(target => target.Format != "IMG")],
+            "SSD" or "DSD" => Floppy(AcornDiskImage.Read(image, reading.Format == "DSD"), []),
+            "D64" or "G64" or "G71" => Commodore(image),
+            "ATR" or "XFD" => Atari(image),
+            "Altair 8-inch" or "PDD1" or "PDD2" => [],
+            _ => Unread(image, Normalize(extension), reading.Format)
+        };
+    }
+
+    // An image in which no file system reads, such as a game's own disk, by its size and extension.
+    private static IReadOnlyList<ConversionTarget> Unread(byte[] image, string kind, string format)
+    {
+        bool diskII = image.Length % AppleTrack == 0 && image.Length / AppleTrack is >= 35 and <= 40;
+        if (diskII && kind is "DSK" or "DO" or "PO") { return DiskII(image, kind); }
+        if (kind is "PO" or "HDV" && image.Length != 0 && image.Length % BlockSize == 0)
+        {
+            return Blocks(Wrap(image, locked: false), locked: false);
+        }
+
+        return D67Format.IsD67(image) || D71Format.IsD71(image)
+            ? Commodore(image)
+            : throw new InvalidDataException(
+                format is "Unknown" or "DSK" or "IMG"
+                    ? "Retrocore cannot tell what kind of disk this is, so it is not converted."
+                    : $"Retrocore does not convert {format} images.");
+    }
+
+    private static IReadOnlyList<ConversionTarget> DiskII(byte[] image, string format, bool? locked = null, string? extra = null)
+    {
+        WozDisk disk = DiskIIImage.Load(image, format, writable: true).Disk;
+        if (locked is { } state) { disk.IsWriteProtected = state; }
+        MediumSnapshot snapshot = disk.Snapshot();
+        SectorImage thirteen = SectorDiskReader.DecodeThirteenSector(disk);
+        if (thirteen.Unreadable.Count < SectorDiskReader.Decode(disk, proDosOrder: false).Unreadable.Count)
+        {
+            return
+            [
+                new("WOZ", "woz", () => new WozCodec().Encode(snapshot)),
+                new("D13", "d13", () => With(new(thirteen.Bytes, thirteen.Losses), [.. thirteen.Notes, extra, LockNote("D13", snapshot.WriteProtected)]))
+            ];
+        }
+
+        return
+        [
+            new("WOZ", "woz", () => With(new WozCodec().Encode(snapshot), extra)),
+            new("DSK", "dsk", () => Sectors("DSK", proDosOrder: false)),
+            new("DO", "do", () => Sectors("DO", proDosOrder: false)),
+            new("PO", "po", () => Sectors("PO", proDosOrder: true)),
+            new("2MG", "2mg", Contained)
+        ];
+
+        EncodedImage Sectors(string name, bool proDosOrder) =>
+            With(new SectorImageCodec(name, proDosOrder).Encode(snapshot), extra, LockNote(name, snapshot.WriteProtected));
+
+        EncodedImage Contained()
+        {
+            EncodedImage sectors = new SectorImageCodec("PO", proDosOrder: true).Encode(snapshot);
+            return With(sectors with { Bytes = Wrap(sectors.Bytes, snapshot.WriteProtected) }, extra);
+        }
+    }
+
+    private static IReadOnlyList<ConversionTarget> TwoImg(byte[] image)
+    {
+        ReadOnlySpan<byte> data = TwoImgContainer.Data(image, out bool proDosOrder);
+        bool locked = TwoImgContainer.IsLocked(image);
+        if (data.Length % AppleTrack == 0 && data.Length / AppleTrack is >= 35 and <= 40)
+        {
+            return DiskII(data.ToArray(), proDosOrder ? "PO" : "DO", locked, TwoImgContainer.HasExtraData(image) ? ExtraNote : null);
+        }
+
+        return proDosOrder ? Blocks(image, locked) : throw new InvalidDataException("A 2MG block image must hold its blocks in ProDOS order.");
+    }
+
+    // A 3.5-inch or hard disk, from a 2MG of its blocks.
+    private static List<ConversionTarget> Blocks(byte[] twoImg, bool locked)
+    {
+        _ = TwoImgContainer.Read(twoImg, out ReadOnlySpan<byte> data, out _);
+        byte[] blocks = data.ToArray();
+        string? extra = TwoImgContainer.HasExtraData(twoImg) ? ExtraNote : null;
+        List<ConversionTarget> targets =
+        [
+            new("PO", "po", () => Bare("PO", blocks)),
+            new("HDV", "hdv", () => Bare("HDV", blocks)),
+            new("2MG", "2mg", () => new(twoImg, []))
+        ];
+
+        // DiskCopy gives a disk that is not a Macintosh's this name; $24 is its format byte for ProDOS's 800K, and $02 for 400K.
+        if (blocks.Length is Disk400K or Disk400K * 2)
+        {
+            targets.Add(new("DC42", "dc42", () => Bare(
+                "DC42",
+                DiskCopyImage.Create("-not a Macintosh disk-", blocks, [], blocks.Length == Disk400K ? (byte)0x02 : (byte)0x24).ToImage())));
+        }
+
+        return targets;
+
+        EncodedImage Bare(string name, byte[] file) => With(new(file, []), extra, LockNote(name, locked));
+    }
+
+    // A DiskCopy disk, whose tags no other format here has a place for.
+    private static IReadOnlyList<ConversionTarget> DiskCopy(DiskCopyImage disk)
+    {
+        byte[] blocks = disk.Data.ToArray();
+        int tagged = 0;
+        for (int sector = 0; sector < disk.Tags.Length / DiskCopyImage.TagSize; sector++)
+        {
+            if (disk.Tags.Slice(sector * DiskCopyImage.TagSize, DiskCopyImage.TagSize).ContainsAnyExcept((byte)0))
+            {
+                tagged++;
+            }
+        }
+
+        IReadOnlyList<string> losses = tagged == 0
+            ? []
+            : [$"The tags of {tagged} sector{(tagged == 1 ? "" : "s")}, which a Macintosh or Lisa keeps beside the data."];
+
+        return
+        [
+            new("PO", "po", () => new(blocks, losses)),
+            new("HDV", "hdv", () => new(blocks, losses)),
+            new("2MG", "2mg", () => new(Wrap(blocks, locked: false), losses))
+        ];
+    }
+
+    private static List<ConversionTarget> Flux(byte[] image)
+    {
+        (FloppyDisk disk, IReadOnlyList<A2rTrack> tracks) = A2rFormat.Decode(image);
+        return disk.Tracks().Any(track => track.Sectors.Count != 0)
+            ? Floppy(disk, ["The recording itself: only the sectors that read from it are kept.", .. MediaRecognizer.LostSectors(tracks)])
+            : throw new InvalidDataException("No sectors read from the A2R recording, so it is not converted.");
+    }
+
+    // A disk of sectors. JVC comes before JV1, so it is what the extension dsk makes.
+    private static List<ConversionTarget> Floppy(FloppyDisk disk, IReadOnlyList<string> lost, string? extra = null)
+    {
+        MediumSnapshot snapshot = disk.Snapshot();
+        List<ConversionTarget> targets =
+        [
+            new("DMK", "dmk", () => Encode("DMK")),
+            new("IMD", "imd", () => Encode("IMD")),
+            new("JV3", "jv3", () => Encode("JV3")),
+            new("JVC", "dsk", () => Encode("JVC"))
+        ];
+
+        // These have one shape of track each, so a disk with none of it would come out empty.
+        List<FloppySector> sectors = [.. disk.Tracks().SelectMany(track => track.Sectors)];
+        if (sectors.Any(sector => !sector.DoubleDensity && sector.Data.Length == 256 && sector.Sector < 10))
+        {
+            targets.Add(new("JV1", "jv1", () => Encode("JV1")));
+        }
+
+        if (sectors.Count != 0 && sectors.All(sector => !sector.DoubleDensity && sector.Data.Length == 256 && sector.Sector < 10))
+        {
+            targets.Add(new("SSD", "ssd", () => Acorn("SSD")));
+            if (disk.Sides > 1) { targets.Add(new("DSD", "dsd", () => Acorn("DSD"))); }
+        }
+
+        if (sectors.Any(sector => sector.DoubleDensity && sector.Data.Length == 512))
+        {
+            targets.Add(new("IMG", "img", () => Encode("IMG")));
+        }
+
+        return targets;
+
+        EncodedImage Encode(string name)
+        {
+            FloppyImageCodec codec = FloppyImageCodec.For(name, [])
+                ?? throw new ArgumentException($"{name} holds no floppy disk.", nameof(name));
+
+            return Lose(codec.Encode(snapshot), name, codec.KeepsLock);
+        }
+
+        EncodedImage Acorn(string name) => Lose(new AcornDiskCodec(name).Encode(snapshot), name, keepsLock: false);
+
+        EncodedImage Lose(EncodedImage encoded, string name, bool keepsLock) => With(
+            encoded with { Losses = [.. lost, .. encoded.Losses] },
+            extra,
+            LockNote(name, snapshot.WriteProtected && !keepsLock));
+    }
+
+    private static IReadOnlyList<ConversionTarget> Commodore(byte[] image)
+    {
+        (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(image);
+        MediumSnapshot snapshot = disk.Snapshot();
+
+        // A D67 is DOS 1's layout, of 20 sectors on tracks 18 to 24, where a D64's DOS 2 has 19.
+        string[] formats = disk.Back is not null
+            ? ["G71", "D71", "G64", "D64"]
+            : codec.Format == "D64" ? ["G64"] : ["G64", "D64", "D67"];
+
+        return [.. formats.Select(name => new ConversionTarget(name, name.ToLowerInvariant(), () => new CommodoreDiskCodec(name).Encode(snapshot)))];
+    }
+
+    private static IReadOnlyList<ConversionTarget> Atari(byte[] image)
+    {
+        MediumSnapshot snapshot = AtariDisk.Load(image).Snapshot();
+        return [new("ATR", "atr", () => Encode("ATR")), new("XFD", "xfd", () => Encode("XFD"))];
+
+        EncodedImage Encode(string name)
+        {
+            AtariDiskCodec codec = AtariDiskCodec.For(name) ?? throw new ArgumentException($"{name} holds no Atari disk.", nameof(name));
+            return With(codec.Encode(snapshot), LockNote(name, snapshot.WriteProtected && !codec.KeepsLock));
+        }
+    }
+
+    // An IMD's first line is its version and date, and anything after it, up to $1A, is a comment.
+    private static bool HasImdComment(ReadOnlySpan<byte> image)
+    {
+        int end = image.IndexOf((byte)0x1A);
+        int line = image[..Math.Max(end, 0)].IndexOf((byte)'\n');
+        return line >= 0 && image[line..end].ContainsAnyExcept("\r\n "u8);
+    }
+
+    // A WOZ's chunks follow its 12-byte header, each a name, a length and that many bytes.
+    private static bool HasMeta(ReadOnlySpan<byte> image)
+    {
+        for (long offset = 12; offset + 8 <= image.Length;)
+        {
+            ReadOnlySpan<byte> chunk = image[(int)offset..];
+            if (chunk.StartsWith("META"u8)) { return true; }
+            offset += 8 + BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
+        }
+
+        return false;
+    }
+
+    // A new 2MG of blocks in ProDOS's order.
+    private static byte[] Wrap(ReadOnlySpan<byte> blocks, bool locked) =>
+        TwoImgContainer.Create((uint)(blocks.Length / BlockSize)).Wrap(blocks, locked);
+
+    private static string? LockNote(string format, bool locked) => locked ? $"{format} does not keep the disk's lock." : null;
+
+    private static EncodedImage With(EncodedImage encoded, params string?[] notes) =>
+        encoded with { Notes = [.. encoded.Notes, .. notes.OfType<string>()] };
+}

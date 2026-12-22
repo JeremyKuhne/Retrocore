@@ -733,7 +733,7 @@ internal sealed class MediaWindow : Window
         {
             Title = Title,
             SuggestedFileName = $"{name ?? kind.Id}{extensions[0]}",
-            FileTypeChoices = [.. extensions.Select(Filter)],
+            FileTypeChoices = [.. extensions.Select(ImageFilter)],
             ShowOverwritePrompt = true
         });
 
@@ -743,12 +743,12 @@ internal sealed class MediaWindow : Window
         {
             Label = label, Detail = detail, Value = label
         };
-
-        static FilePickerFileType Filter(string extension) => new($"{extension} image")
-        {
-            Patterns = [$"*{extension}"]
-        };
     }
+
+    private static FilePickerFileType ImageFilter(string extension) => new($"{extension} image")
+    {
+        Patterns = [$"*{extension}"]
+    };
 
     private static int? Kilobytes(string text, (int Least, int Most) sizes) =>
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int size) && size >= sizes.Least && size <= sizes.Most
@@ -765,9 +765,98 @@ internal sealed class MediaWindow : Window
     /// <param name="system">The image of a disk whose system it takes, or null for none.</param>
     /// <param name="into">The pane that shows it, or null for the active one.</param>
     /// <returns>When it is shown.</returns>
-    internal async Task MakeImage(string path, NewImageKind kind, string? name, int? kilobytes, string? system, MediaPane? into = null) => await Work(async () =>
+    internal Task MakeImage(string path, NewImageKind kind, string? name, int? kilobytes, string? system, MediaPane? into = null) =>
+        WriteImage(
+            path,
+            system is null ? [] : [system],
+            () => NewImageFile.Write(path, kind, name, kilobytes, system, overwrite: true),
+            into);
+
+    // Asks what format to convert an image to and where, saying what each would lose, and converts it.
+    private async Task PickConversion(Func<MediaImage> open, int? volume)
     {
-        foreach (string each in (string[])[path, .. system is null ? (string[])[] : [system]])
+        if (_overlay.Children.Count != 0 || IsWorking()) { return; }
+        MediaPane pane = _active;
+        MediaImage? image = null;
+        IReadOnlyList<ConvertedImage> images = [];
+        await Work(async () => (image, images) = await Task.Run(() => Conversions(open(), volume)));
+        if (image is null) { return; }
+        string title = $"Convert {image.Name}";
+        if (images.Count == 0)
+        {
+            Notify($"No other format holds {image.Name}.", "info");
+            return;
+        }
+
+        IEnumerable<QuickPickItem<ConvertedImage>> items = images.Select(converted => new QuickPickItem<ConvertedImage>
+        {
+            Label = converted.Format,
+            Description = $".{converted.Extension}",
+            Detail = string.Join(" ", [Losses(converted.Image.Losses), .. converted.Image.Notes]),
+            Value = converted
+        });
+
+        QuickPickItem<ConvertedImage>? picked = await QuickPick.Show(_overlay, [.. items], title, "Select the format");
+
+        if (picked?.Value is not { } chosen) { return; }
+        IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = Path.ChangeExtension(Path.GetFileName(image.Name), chosen.Extension),
+            FileTypeChoices = [ImageFilter($".{chosen.Extension}")],
+            ShowOverwritePrompt = true
+        });
+
+        if (file?.TryGetLocalPath() is { } path) { await SaveConverted(path, chosen, pane); }
+    }
+
+    private static string Losses(IReadOnlyList<string> losses) => losses switch
+    {
+        [] => "Keeps everything.",
+        [string only] => $"Loses: {only}",
+        _ => $"Loses: {losses[0]} And {losses.Count - 1} more."
+    };
+
+    /// <summary>
+    ///  Writes an image in every other format that holds it.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="volume">The number of the volume that says how it reads, or null for the first reading.</param>
+    /// <returns>The image, and what it is in the other formats.</returns>
+    internal static (MediaImage Image, IReadOnlyList<ConvertedImage> Images) Conversions(MediaImage image, int? volume) =>
+        (image, ImageConverter.All(image.Bytes, Path.GetExtension(image.Name), volume is { } number ? image.ReadingOf(number) : image.Readings[0]));
+
+    /// <summary>
+    ///  Saves a converted image, in place of the file there if there is one, once a person agrees to what it loses, and
+    ///  opens it.
+    /// </summary>
+    /// <param name="path">Its path.</param>
+    /// <param name="converted">The image.</param>
+    /// <param name="into">The pane that shows it.</param>
+    /// <returns>When it is shown, or not saved.</returns>
+    internal async Task SaveConverted(string path, ConvertedImage converted, MediaPane into)
+    {
+        const int Most = 12;
+        IReadOnlyList<string> losses = converted.Image.Losses;
+        if (losses.Count != 0)
+        {
+            string more = losses.Count > Most ? $"\nAnd {losses.Count - Most} more." : "";
+            string? answer = await Dialog.Ask(
+                _overlay,
+                $"{converted.Format} does not hold all of this disk. {Path.GetFileName(path)} would be without:\n\n{string.Join('\n', losses.Take(Most))}{more}",
+                ["Convert Anyway"]);
+
+            if (answer is null) { return; }
+        }
+
+        await WriteImage(path, [], () => NewImageFile.Save(path, () => converted.Image.Bytes, overwrite: true), into);
+    }
+
+    // Writes an image, in place of the file there if there is one, and opens it; unless it, or another that it is made
+    // from, has changes that are not saved.
+    private async Task WriteImage(string path, string[] from, Func<byte[]> write, MediaPane? into) => await Work(async () =>
+    {
+        foreach (string each in (string[])[path, .. from])
         {
             if (ImageEdits.Find(each) is { IsChanged: true } edit)
             {
@@ -776,7 +865,7 @@ internal sealed class MediaWindow : Window
             }
         }
 
-        ImageEdits.Replace(path, await Task.Run(() => NewImageFile.Write(path, kind, name, kilobytes, system, overwrite: true)));
+        ImageEdits.Replace(path, await Task.Run(write));
         await Changed(path);
         if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder)
         {
@@ -975,6 +1064,15 @@ internal sealed class MediaWindow : Window
         if (selected is [{ Open: not null } item])
         {
             menu.Add([new(Icon: null, "Open", () => _active.Open(item))]);
+        }
+
+        if (selected is [{ Kind: MediaItemKind.Image, LocalPath: { } local }])
+        {
+            menu.Add([new(Icon: null, "Convert…", () => _ = PickConversion(() => MediaImage.Open(local), volume: null))]);
+        }
+        else if (_active.Location is ImageLocation shown)
+        {
+            menu.Add([new(Icon: null, $"Convert {shown.Title}…", () => _ = PickConversion(() => shown.Image, shown.Number))]);
         }
 
         bool files = selected.Count != 0 && selected.All(each => each.File is not null);

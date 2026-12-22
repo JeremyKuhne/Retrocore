@@ -2,7 +2,7 @@
 
 Retrocore's Atari is [`AtariMachine`](../src/Retrocore.Machines.Atari/AtariMachine.cs): a 6502 sharing its bus with
 ANTIC, cycle by cycle, with GTIA, POKEY and the PIA, the 400's and 800's memory maps and cartridge slots, the 410
-Program Recorder and up to four disk drives on the serial bus. Every ROM the 400 and 800 run—the 810 drive's firmware
+Program Recorder and up to four disk drives on the serial bus. Every ROM the 400 and 800 run—the disk drives' firmware
 included—is a documented SDK source, and stepping into the OS, BASIC, or floating-point package on the host 6502 debugs
 at its source. This guide covers what it emulates, its ROMs, and how to debug on it. [The backlog](backlog/Atari800.md)
 has what is left.
@@ -54,9 +54,11 @@ right, as Atari's OS manual gives the code for the screen's left edge.
 **Sound.** POKEY's four channels and the console speaker, through the TV.
 
 **Serial bus.** SIO at 19,200 baud, with the command line, motor control and the proceed and interrupt lines.
-The 410 Program Recorder plays and records `.cas` tapes at 600 baud. The disk drives are 810s at the hardware level,
-each its own 6507, 6532 and FD1771 running the 810's firmware on a 288 rpm disk, or drives that answer SIO commands at
-the command level. They read and write `.atr` and `.xfd` images. A disk loads with its `.atr`'s lock (bit 0 of the
+The 410 Program Recorder plays and records `.cas` tapes at 600 baud. The disk drives are 810s or 1050s at the hardware
+level, or drives that answer SIO commands at the command level. An 810 is its own 6507, 6532 and FD1771 running the 810's
+firmware on a 288 rpm disk; a 1050 its own 6507, 6532 and WD2793 with the 1050's firmware, which also reads, writes and
+formats enhanced density (MFM, 26 sectors a track, 1,040 on a disk: 130 KB) and tells a disk's density when it goes in.
+They read and write `.atr` and `.xfd` images. A disk loads with its `.atr`'s lock (bit 0 of the
 header's flags, at offset 15, APE's read-only flag; atari800 takes any bit set there), which a save writes back, so
 locking or unlocking it is a change to save; an `.xfd` has no header, so its disk loads unlocked. A binary load file
 (`.xex`) boots from a disk, or a tape, built for it.
@@ -67,7 +69,7 @@ here; their bank state is not saved back.
 
 ## ROMs
 
-The 400 and 800's ROMs, the XL and XE's OS and BASIC and the 810's firmware are SDK sources, each assembling
+The 400 and 800's ROMs, the XL and XE's OS and BASIC and the 810's and 1050's firmware are SDK sources, each assembling
 byte-identically to its chip, with `;;` documentation and IntelliSense:
 
 | Source | Covers |
@@ -77,6 +79,7 @@ byte-identically to its chip, with `;;` documentation and IntelliSense:
 | [`OsXl.asm`](../src/Retrocore.Machines.Atari/Roms/OsXl.asm) | The XL and XE's OS, `$C000-$FFFF`, with the self-test and the floating point package: revision 2 (the 800XL, 65XE and 130XE) by default, revision 1 (the 600XL) as a `VERSION` build. |
 | [`AtariBasic.asm`](../src/Retrocore.Machines.Atari/Roms/AtariBasic.asm) | Atari BASIC, `$A000-$BFFF`: rev. C by default, rev. B and rev. A as `VERSION` builds. |
 | [`Atari810.asm`](../src/Retrocore.Machines.Atari/Roms/Atari810.asm) | The 810 disk drive's firmware: revision C by default, revision B as a `VERSION` build. |
+| [`Atari1050.asm`](../src/Retrocore.Machines.Atari/Roms/Atari1050.asm) | The 1050 disk drive's firmware: revision L by default, revisions K, J and H as `VERSION` builds. |
 
 An XL or XE takes its OS from its MAME set (`a600xl`, `a800xl`, `a65xe` or `a130xe`, the last three of which hold the
 same chip) in the same way, and its BASIC as the 800's, or else from the set's own chip. The 1200XL's OS and the 800XE's
@@ -90,9 +93,9 @@ standards; a folder named by `romDirectory` or the variable must hold the chips,
 folder, or the wrong size, builds them. Atari BASIC follows them: with the dumps, `basic-revc.rom` (or `-reva`, `-revb`)
 in their folder or its `basic` folder when it is there, else its source, which the Machine view's ROM row then says of
 BASIC alone; one that is not 8 KB or cannot be read refuses the launch from a folder the launch names and is passed over
-for the build in the cache's. The 810's firmware is the drive's: MAME's `atari810` set in an `atari810` folder beside
-the dumps or in the folder they are looked for in, whatever `roms` says, else its source. A firmware chip that cannot be
-read, or is not 2 KB, refuses the launch from a folder the launch names and is passed over from the cache's.
+for the build in the cache's. The 810's or 1050's firmware is the drive's: MAME's `atari810` or `atari1050` set in a
+folder of that name beside the dumps or in the folder they are looked for in, whatever `roms` says, else its source. A
+firmware chip that cannot be read, or is not the 810's 2 KB or the 1050's 4 KB, refuses the launch from a folder the launch names and is passed over from the cache's.
 
 ## Debugging
 
@@ -107,7 +110,7 @@ Launch with `"machine": "atari800"`. The options:
 | `ramKilobytes` | 8 to 48 in 8 KB steps on the 400 and 800; 16 (the default) or 64 on the 600XL. |
 | `basicCartridge` | `c` (the default), `b`, `a` or `none`: Atari BASIC's revision in the left slot, or built in the XL and XE (`b` by default on the 600XL and 800XL), where `none` starts with it off. |
 | `cartridge`, `rightCartridge` | A cartridge image for the left slot, which then holds no BASIC (or an XL's or XE's one slot, over its BASIC), or the 800's right slot (an 8 KB `.rom`, or a `.car` of the right-slot type). |
-| `diskDrives`, `diskDrive` | 0 to 4 drives, by default as many as `disks` names, or 1 for an `executable`; `atari810` (the default) or `sio`. |
+| `diskDrives`, `diskDrive` | 0 to 4 drives, by default as many as `disks` names, or 1 for an `executable`; `atari810` (the default), `atari1050` or `sio`. |
 | `disks` | `.atr` and `.xfd` images, or an `.xex`, for D1: to D4:. |
 | `executable` | An `.xex`, which boots from drive 1, with an XL's or XE's built-in BASIC off unless `basicCartridge` says. |
 | `cassette` | A `.cas` tape, or an `.xex` on a tape that boots it. |
@@ -154,17 +157,17 @@ Enter fire. The debug host's requests for these are `retro/joystick` (a `port` f
 ## Testing
 
 `AtariMachineTests`, `AtariControllerTests`, `PokeyTests`, `AtariTimingTests`, `AtariDiskTests`, `Atari810Tests`,
-`AtariTapeTests` and `AtariCartridgeTests` cover the 400 and 800, on MAME's `a800` set and Atari BASIC's cartridges when
-they are there and otherwise on the SDK's builds of the OS, the floating point package, the 810's firmware and BASIC.
+`Atari1050Tests`, `AtariTapeTests` and `AtariCartridgeTests` cover the 400 and 800, on MAME's `a800` set and Atari BASIC's cartridges when
+they are there and otherwise on the SDK's builds of the OS, the floating point package, the drives' firmware and BASIC.
 `AtariXlTests` covers the XL and XE, on their dumps or else the SDK's builds; the 1200XL's start needs its dump.
-`AtariOsSourceTests`, `AtariXlOsSourceTests`, `AtariFloatingPointSourceTests`, `AtariBasicSourceTests` and
-`Atari810SourceTests` pin each source's builds by digest, compare them with dumps when they are there, and lint them;
-all but `AtariXlOsSourceTests` run the machine on their builds (the OS's with the floating point dump).
+`AtariOsSourceTests`, `AtariXlOsSourceTests`, `AtariFloatingPointSourceTests`, `AtariBasicSourceTests`,
+`Atari810SourceTests` and `Atari1050SourceTests` pin each source's builds by digest, compare them with dumps when they are there, and lint them;
+all but `AtariXlOsSourceTests` and `Atari1050SourceTests` run the machine on their builds (the OS's with the floating point dump).
 `AtariBasicDialectTests` checks the dialect against the ROM running on the machine. `AtariOracleTests` compares traces
 with MAME's when it finds MAME (`RETROCORE_MAME`, or `<cache>\mame\mame.exe`), leaving out interrupts, repeats of a
 waiting loop and what timed registers read.
 
 [`tools/Test-AtariDap.mjs`](../tools/Test-AtariDap.mjs) runs the debugger with nothing external: on the SDK's sources
 (`roms` `sdk`), an Atari BASIC file on the BASIC thread and breakpoints in `AtariBasic/Execution.asm` and
-`Os/Editor.asm`; then, on the ROMs the debug host chooses, an `.xex`, a disk booted through the 810, and the 6502
-sample.
+`Os/Editor.asm`; then, on the ROMs the debug host chooses, an `.xex`, a disk booted through the 810 and the 1050,
+and the 6502 sample.

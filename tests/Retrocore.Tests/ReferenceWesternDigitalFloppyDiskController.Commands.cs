@@ -50,6 +50,7 @@ internal sealed partial class ReferenceWesternDigitalFloppyDiskController
         _typeOne = (value & 0x80) == 0;
         if (_typeOne)
         {
+            if ((value & 0x08) != 0) { _status |= HeadLoaded; }
             StartStep();
             return;
         }

@@ -42,10 +42,10 @@ public sealed class AtariRoms
     /// <param name="image">
     ///  The 400 and 800's 10 KB, the floating point package and then the OS, or the XL and XE's 16 KB.
     /// </param>
-    /// <param name="diskDrive">The 810's 2 KB firmware, or empty for none.</param>
+    /// <param name="diskDrive">The disk drives' firmware, the 810's 2 KB or the 1050's 4 KB, or empty for none.</param>
     /// <param name="basic">The XL and XE's built-in 8 KB Atari BASIC, or empty for none.</param>
     /// <exception cref="ArgumentException">
-    ///  The image isn't 10,240 or 16,384 bytes, the firmware isn't 2 KB or the BASIC isn't 8 KB.
+    ///  The image isn't 10,240 or 16,384 bytes, the firmware isn't 2 or 4 KB or the BASIC isn't 8 KB.
     /// </exception>
     public AtariRoms(ReadOnlySpan<byte> image, ReadOnlySpan<byte> diskDrive = default, ReadOnlySpan<byte> basic = default)
     {
@@ -59,9 +59,9 @@ public sealed class AtariRoms
             throw new ArgumentException("The built-in BASIC is 8 KB.", nameof(basic));
         }
 
-        if (!diskDrive.IsEmpty && diskDrive.Length != Atari810.RomSize)
+        if (!diskDrive.IsEmpty && diskDrive.Length is not (Atari810.RomSize or Atari1050.RomSize))
         {
-            throw new ArgumentException("The 810's firmware is 2 KB.", nameof(diskDrive));
+            throw new ArgumentException("The 810's firmware is 2 KB, and the 1050's 4 KB.", nameof(diskDrive));
         }
 
         _image = image.ToArray();
@@ -85,7 +85,7 @@ public sealed class AtariRoms
     public ReadOnlySpan<byte> Image => _image;
 
     /// <summary>
-    ///  Gets the 810's firmware, or empty if there is none.
+    ///  Gets the disk drives' firmware, the 810's 2 KB or the 1050's 4 KB, or empty if there is none.
     /// </summary>
     public ReadOnlySpan<byte> DiskDrive => _diskDrive;
 
@@ -98,30 +98,45 @@ public sealed class AtariRoms
     ///  (<c>co15199.rom</c>, <c>co15299.rom</c>) loads those whatever the revision.
     /// </param>
     /// <param name="diskDriveDirectory">
-    ///  The folder holding MAME's <c>atari810</c> set, unzipped, for the 810's firmware: by default an
-    ///  <c>atari810</c> folder beside <paramref name="directory"/>, or <paramref name="directory"/> itself. With no
+    ///  The folder holding MAME's <c>atari810</c> or <c>atari1050</c> set, unzipped, for the drives' firmware: by default
+    ///  a folder of that name beside <paramref name="directory"/>, or <paramref name="directory"/> itself. With no
     ///  firmware, the machine's disk drives must work at the command level
     ///  (<see cref="AtariDiskDriveKind.CommandLevel"/>).
     /// </param>
+    /// <param name="driveKind">The drives whose firmware to load.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="FileNotFoundException">A chip is missing.</exception>
     /// <exception cref="InvalidDataException">
     ///  The OS's or the floating point package's chip is the wrong size.
     /// </exception>
-    /// <exception cref="ArgumentException">The 810's firmware is not 2 KB.</exception>
-    public static AtariRoms LoadFromDirectory(string directory, char revision = 'B', string? diskDriveDirectory = null)
+    /// <exception cref="ArgumentException">The drive's firmware is not 2 or 4 KB.</exception>
+    public static AtariRoms LoadFromDirectory(
+        string directory,
+        char revision = 'B',
+        string? diskDriveDirectory = null,
+        AtariDiskDriveKind driveKind = AtariDiskDriveKind.Atari810)
     {
         byte[] image = LoadImageFromDirectory(directory, revision);
-        string beside = Path.Join(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))), "atari810");
-        byte[]? drive = Atari810Firmware.LoadFromDirectory(diskDriveDirectory ?? beside)
-            ?? Atari810Firmware.LoadFromDirectory(directory);
+        return new(image, LoadDriveFromDirectory(directory, diskDriveDirectory, driveKind));
+    }
 
-        return new(image, drive);
+    // The drives' firmware: in the folder named, or a folder with the set's name beside the OS's, or the OS's folder.
+    private static byte[]? LoadDriveFromDirectory(string directory, string? driveDirectory, AtariDiskDriveKind kind)
+    {
+        string parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))) ?? "";
+        return kind switch
+        {
+            AtariDiskDriveKind.Atari810 => Atari810Firmware.LoadFromDirectory(driveDirectory ?? Path.Join(parent, "atari810"))
+                ?? Atari810Firmware.LoadFromDirectory(directory),
+            AtariDiskDriveKind.Atari1050 => Atari1050Firmware.LoadFromDirectory(driveDirectory ?? Path.Join(parent, "atari1050"))
+                ?? Atari1050Firmware.LoadFromDirectory(directory),
+            _ => null
+        };
     }
 
     /// <summary>
     ///  Loads the OS's and the floating point package's chips from a folder holding MAME's <c>a800</c> or
-    ///  <c>a800pal</c> set, unzipped, as <see cref="LoadFromDirectory"/> does, without the 810's firmware.
+    ///  <c>a800pal</c> set, unzipped, as <see cref="LoadFromDirectory"/> does, without the drives' firmware.
     /// </summary>
     /// <param name="directory">The folder.</param>
     /// <param name="revision">
@@ -162,13 +177,17 @@ public sealed class AtariRoms
     /// </summary>
     /// <param name="directory">The folder.</param>
     /// <param name="diskDriveDirectory">
-    ///  The folder holding the 810's firmware, as <see cref="LoadFromDirectory"/> takes it.
+    ///  The folder holding the drives' firmware, as <see cref="LoadFromDirectory"/> takes it.
     /// </param>
+    /// <param name="driveKind">The drives whose firmware to load.</param>
     /// <returns>The ROMs; a folder with no BASIC, as the 1200XL's, gives none.</returns>
     /// <exception cref="FileNotFoundException">The OS is missing.</exception>
     /// <exception cref="InvalidDataException">The OS's or the BASIC's chip is the wrong size.</exception>
-    /// <exception cref="ArgumentException">The 810's firmware is not 2 KB.</exception>
-    public static AtariRoms LoadXlFromDirectory(string directory, string? diskDriveDirectory = null)
+    /// <exception cref="ArgumentException">The drive's firmware is not 2 or 4 KB.</exception>
+    public static AtariRoms LoadXlFromDirectory(
+        string directory,
+        string? diskDriveDirectory = null,
+        AtariDiskDriveKind driveKind = AtariDiskDriveKind.Atari810)
     {
         ArgumentNullException.ThrowIfNull(directory);
         byte[] image = First(XlSize, "co62024.rom", "co61598b.rom", "c300717.rom")
@@ -178,10 +197,7 @@ public sealed class AtariRoms
                 .. First(XlSize / 2, "co60617b.rom") ?? throw Missing()
             ];
 
-        string beside = Path.Join(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))), "atari810");
-        byte[]? drive = Atari810Firmware.LoadFromDirectory(diskDriveDirectory ?? beside)
-            ?? Atari810Firmware.LoadFromDirectory(directory);
-
+        byte[]? drive = LoadDriveFromDirectory(directory, diskDriveDirectory, driveKind);
         return new(image, drive, First(BasicSize, "co60302a.rom", "co24947a.rom"));
 
         FileNotFoundException Missing() => new($"{directory} holds no XL or XE OS.");

@@ -59,6 +59,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     private readonly bool _fd1771At1Megahertz;
     private readonly bool _wd1770;
     private readonly bool _readyTied;
+    private readonly bool _statusWired;
     private bool _externalIndex;
     private bool _motorHeld;
     private int _selected = -1;
@@ -126,6 +127,11 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  controller then takes a command with no drive selected, no disk in it or its motor stopped, and searches: with
     ///  no index pulse to count it goes on until the disk turns or a force interrupt ends it.
     /// </param>
+    /// <param name="statusWired">
+    ///  With <paramref name="sensorsWired"/> false, whether the board still wires the chip's READY and track 0 lines, as
+    ///  the Atari 1050 does: READY is its diskette enable switch, true while a disk is in the drive whether or not the
+    ///  motor runs, and the track 0 line is <see cref="TrackZeroLine"/>. The index pulse and the stepper stay outside.
+    /// </param>
     public WesternDigitalFloppyDiskController(
         int clockHertz,
         bool wd179x = false,
@@ -134,7 +140,8 @@ public sealed partial class WesternDigitalFloppyDiskController
         bool sensorsWired = true,
         bool fd1771At1Megahertz = false,
         bool wd1770 = false,
-        bool readyTied = false)
+        bool readyTied = false,
+        bool statusWired = false)
     {
         _clockHertz = clockHertz;
         _wd179x = wd179x;
@@ -143,6 +150,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         _fd1771At1Megahertz = fd1771At1Megahertz;
         _wd1770 = wd1770;
         _readyTied = readyTied;
+        _statusWired = statusWired;
         _cyclesPerMillisecond = clockHertz / 1000;
         int usual = eightInch ? clockHertz / 6 : 200 * _cyclesPerMillisecond;
         _rotationCycles = rotationsPerMinute == 0 ? usual : (int)((long)clockHertz * 60 / rotationsPerMinute);
@@ -337,6 +345,12 @@ public sealed partial class WesternDigitalFloppyDiskController
             _externalIndex = value;
         }
     }
+
+    /// <summary>
+    ///  Gets or sets whether the track 0 line is asserted (the pin low), for a controller whose board wires it to a sensor
+    ///  outside: type I status shows it.
+    /// </summary>
+    public bool TrackZeroLine { get; set; }
 
     /// <summary>
     ///  Moves a drive's head, for a controller whose stepper is driven from outside it.
@@ -535,8 +549,12 @@ public sealed partial class WesternDigitalFloppyDiskController
         _wasIndex = turning == ticks && _rotation < pulse;
     }
 
-    // The 810 ties READY true, so its controller searches an empty drive until the index pulses time it out.
-    private bool Ready => !_sensorsWired || _readyTied || Turning;
+    // The 810 ties READY true, so its controller searches an empty drive until the index pulses time it out. The 1050's
+    // READY is its diskette enable switch.
+    private bool Ready => _statusWired ? Current is not null : !_sensorsWired || _readyTied || Turning;
+
+    // Whether the track 0 line is asserted: at cylinder 0, or as the board sets it.
+    private bool TrackZero => _statusWired ? TrackZeroLine : _sensorsWired && _selected >= 0 && _cylinders[_selected] == 0;
 
     // Whether the selected drive has a disk and its motor runs.
     private bool Turning => Current is not null && _motorCycles > 0;
@@ -567,7 +585,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         // Type I status shows the index hole, track 0, write protect and ready as they are now.
         byte status = (byte)(_status & (Busy | CrcError | SeekError | HeadLoaded));
         if (Index) { status |= IndexOrRequest; }
-        if (_sensorsWired && _selected >= 0 && _cylinders[_selected] == 0) { status |= TrackZeroOrLost; }
+        if (TrackZero) { status |= TrackZeroOrLost; }
         if (Current?.IsWriteProtected == true) { status |= WriteProtect; }
         if (!Ready) { status |= NotReady; }
         return status;

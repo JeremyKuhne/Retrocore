@@ -5,6 +5,7 @@
 using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Atari;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Atari;
 
@@ -23,23 +24,30 @@ public class AtariDiskTests
     /// <param name="kind">The drive implementation.</param>
     [TestMethod]
     [DataRow(AtariDiskDriveKind.Atari810)]
+    [DataRow(AtariDiskDriveKind.Atari1050)]
     [DataRow(AtariDiskDriveKind.CommandLevel)]
     public void MediaSpeedTracksBothDiskDriveImplementations(AtariDiskDriveKind kind)
     {
-        AtariRoms roms = new(new byte[AtariRoms.Size], new byte[Atari810.RomSize]);
+        int size = kind == AtariDiskDriveKind.Atari1050 ? Atari1050.RomSize : Atari810.RomSize;
+        AtariRoms roms = new(new byte[AtariRoms.Size], new byte[size]);
         AtariMachine machine = new(roms, diskDrives: 1, driveKind: kind);
         AtariDiskDrive drive = machine.Drives[0];
         drive.Insert(AtariDisk.Create());
+        WesternDigitalFloppyDiskController? controller = (drive as Atari810)?.Fdc ?? (drive as Atari1050)?.Fdc;
+
+        // The 1050's controller starts a Restore at reset, which its firmware ends; this firmware is blank.
+        if (kind == AtariDiskDriveKind.Atari1050) { controller?.Write(0, 0xD0); }
+
         MediaSpeedPolicy speed = new(new AtariDebugTarget(machine));
         speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
         speed.Accelerated.Should().BeFalse();
 
-        if (drive is Atari810 hardware)
+        if (controller is not null)
         {
-            hardware.Fdc.Control(0, 0, motor: true, doubleDensity: false);
-            hardware.Fdc.Write(2, 1);
-            hardware.Fdc.Write(0, 0x80);
-            hardware.Fdc.Tick();
+            controller.Control(0, 0, motor: true, doubleDensity: false);
+            controller.Write(2, 1);
+            controller.Write(0, 0x80);
+            controller.Tick();
         }
         else
         {
@@ -55,7 +63,7 @@ public class AtariDiskTests
         speed.Accelerated.Should().BeFalse();
         speed.Set(tape: false, MediaSpeed.Skip);
         speed.Accelerated.Should().BeTrue();
-        if (drive is Atari810 physical) { physical.Fdc.Write(0, 0xD0); }
+        if (controller is not null) { controller.Write(0, 0xD0); }
         else { machine.RunFor(TimeSpan.FromMilliseconds(50)); }
         drive.Activity.Should().Be(DeviceActivity.Idle);
         speed.Accelerated.Should().BeFalse();
@@ -77,7 +85,7 @@ public class AtariDiskTests
     /// </summary>
     /// <param name="basic">Whether Atari BASIC (rev. C) is in the left slot.</param>
     /// <param name="writeProtected">Whether the disk is write-protected.</param>
-    /// <param name="kind">The drive: the 810, or the command-level drive.</param>
+    /// <param name="kind">The drive: the 810, the 1050 or the command-level drive.</param>
     /// <returns>The machine.</returns>
     internal static AtariMachine Machine(
         bool basic = false,
@@ -86,7 +94,7 @@ public class AtariDiskTests
     {
         byte[] image = MasterDisk();
         AtariMachine template = AtariMachineTests.Machine(basic: basic ? 'C' : null);
-        AtariRoms roms = AtariMachineTests.Roms();
+        AtariRoms roms = AtariMachineTests.Roms(drive: kind);
         AtariMachine machine = new(roms, left: template.Bus.Left, diskDrives: 1, driveKind: kind);
 
         machine.Drives[0].Insert(AtariDisk.Load(image, writeProtected), "master.atr");
@@ -174,6 +182,7 @@ public class AtariDiskTests
     /// <param name="kind">The drive.</param>
     [TestMethod]
     [DataRow(AtariDiskDriveKind.Atari810)]
+    [DataRow(AtariDiskDriveKind.Atari1050)]
     [DataRow(AtariDiskDriveKind.CommandLevel)]
     public void DosBootsAndListsTheDirectory(AtariDiskDriveKind kind)
     {
@@ -199,6 +208,7 @@ public class AtariDiskTests
     /// <param name="kind">The drive.</param>
     [TestMethod]
     [DataRow(AtariDiskDriveKind.Atari810)]
+    [DataRow(AtariDiskDriveKind.Atari1050)]
     [DataRow(AtariDiskDriveKind.CommandLevel)]
     public void BasicSavesAndLoadsFromDisk(AtariDiskDriveKind kind)
     {
@@ -225,6 +235,7 @@ public class AtariDiskTests
     /// <param name="kind">The drive.</param>
     [TestMethod]
     [DataRow(AtariDiskDriveKind.Atari810)]
+    [DataRow(AtariDiskDriveKind.Atari1050)]
     [DataRow(AtariDiskDriveKind.CommandLevel)]
     public void WriteProtectedDiskRefusesASave(AtariDiskDriveKind kind)
     {
@@ -343,6 +354,7 @@ public class AtariDiskTests
     /// <param name="kind">The drive.</param>
     [TestMethod]
     [DataRow(AtariDiskDriveKind.Atari810)]
+    [DataRow(AtariDiskDriveKind.Atari1050)]
     [DataRow(AtariDiskDriveKind.CommandLevel)]
     public void SlotsMountAndUnmount(AtariDiskDriveKind kind)
     {
@@ -352,8 +364,12 @@ public class AtariDiskTests
             .. AtariOsSourceTests.Assemble().Sections[0].Bytes.Span
         ];
 
+        ReadOnlySpan<byte> firmware = kind == AtariDiskDriveKind.Atari1050
+            ? AtariMachineTests.Firmware1050()
+            : Atari810SourceTests.Assemble().Sections[0].Bytes.Span;
+
         AtariMachine machine = new(
-            new AtariRoms(image, Atari810SourceTests.Assemble().Sections[0].Bytes.Span),
+            new AtariRoms(image, firmware),
             diskDrives: 1,
             driveKind: kind);
 

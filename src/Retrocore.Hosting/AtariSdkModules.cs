@@ -10,8 +10,8 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  The SDK's sources of the Atari 8-bit computers' ROMs: the 400's and 800's OS (<c>Os.asm</c>) and floating point
 ///  package (<c>FloatingPoint.asm</c>), the XL's and XE's OS (<c>OsXl.asm</c>), Atari BASIC (<c>AtariBasic.asm</c>) and
-///  the 810's firmware (<c>Atari810.asm</c>), with each build's SHA-256, by which a dump is known to be the build the
-///  source makes.
+///  the 810's and 1050's firmware (<c>Atari810.asm</c> and <c>Atari1050.asm</c>), with each build's SHA-256, by which a
+///  dump is known to be the build the source makes.
 /// </summary>
 internal static class AtariSdkModules
 {
@@ -80,6 +80,7 @@ internal static class AtariSdkModules
     private const int BasicSize = 0x2000;
     private const int DriveOrigin = 0x0800;
     private const int DriveSize = 0x0800;
+    private const int Drive1050Origin = 0xF000;
 
     private static readonly Dictionary<string, int> s_os = new(StringComparer.Ordinal)
     {
@@ -188,6 +189,15 @@ internal static class AtariSdkModules
     /// <returns>The assembly, its one section the ROM's 2K.</returns>
     internal static AssemblyResult Assemble810(string directory, char revision) =>
         Assemble(Path.Join(directory, "Atari810.asm"), DriveOrigin, DriveSize, revision == 'B' ? 2 : 3);
+
+    /// <summary>
+    ///  Assembles the 1050's firmware.
+    /// </summary>
+    /// <param name="directory">The Atari's sources.</param>
+    /// <param name="revision">The revision, <c>'H'</c>, <c>'J'</c>, <c>'K'</c> or <c>'L'</c>.</param>
+    /// <returns>The assembly, its one section the ROM's 4K.</returns>
+    internal static AssemblyResult Assemble1050(string directory, char revision) =>
+        Assemble(Path.Join(directory, "Atari1050.asm"), Drive1050Origin, Machines.Atari.Atari1050.RomSize, revision - 'A' + 1);
 
     /// <summary>
     ///  Gets the OS and floating point package's ROM image from their sources, as <see cref="Machines.Atari.AtariRoms"/>

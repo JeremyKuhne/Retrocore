@@ -200,7 +200,7 @@ public class CocoOracleTests
         zips = Path.Join(ExternalTestData.Root, folder, "mame");
         if (!File.Exists(mame) || !File.Exists(Path.Join(zips, set)))
         {
-            Assert.Inconclusive($"MAME or its {set} is missing from {zips}.");
+            Assert.Inconclusive($"MAME ({mame}) or its ROMs ({Path.Join(zips, set)}) are missing.");
         }
 
         return mame;

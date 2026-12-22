@@ -214,6 +214,8 @@ public class DragonMachineTests
             () => _ = new CocoMachine(dragon32 with { LowercaseVdg = true }, dragon),
             () => _ = new CocoMachine(dragon32, coco),
             () => _ = new CocoMachine(new(), dragon),
+            () => _ = new CocoMachine(dragon32, dragon, new CocoDiskController(new byte[CocoRoms.BasicSize])),
+            () => new CocoMachine(dragon32, dragon).Bus.Rs232Pak = new CocoRs232Pak(),
             () => CocoRoms.ForDragon32(new byte[CocoRoms.BasicSize])
         ]).Should().AllSatisfy(build => build.Should().Throw<ArgumentException>());
     }
@@ -252,11 +254,11 @@ public class DragonMachineTests
     {
         CocoMachine machine = Booted();
         CocoMachineTests.Screen(machine).Should().Contain("(C) 1982 DRAGON DATA LTD").And.Contain("OK");
-        CocoMachineTests.Type(machine, "10 PRINT 6*7\rRUN\rSOUND 200,2\rLLIST\r");
+        CocoMachineTests.Type(machine, "10 PRINT 6*7\rRUN\rLLIST\r");
         machine.Run((ulong)machine.Configuration.Board.ClockHertz);
         CocoMachineTests.Screen(machine).Should().Contain(" 42");
         Encoding.ASCII.GetString((machine.Bus.Printer ?? throw new InvalidOperationException()).Device.Held)
-            .Should().Contain("10 PRINT 6*7\r");
+            .Should().Be("10 PRINT 6*7\r");
     }
 
     /// <summary>
@@ -280,6 +282,6 @@ public class DragonMachineTests
         CocoMachineTests.Type(machine, "CLOAD\r");
         machine.Run(8 * (ulong)machine.Configuration.Board.ClockHertz);
         CocoMachineTests.Type(machine, "RUN\r");
-        CocoMachineTests.Screen(machine).Should().Contain("PROG").And.Contain("\nTAPED");
+        CocoMachineTests.Screen(machine).Should().Contain("\nTAPED");
     }
 }

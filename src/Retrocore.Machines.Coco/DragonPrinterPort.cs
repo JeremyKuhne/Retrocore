@@ -20,6 +20,11 @@ namespace Retrocore.Machines.Coco;
 ///   This printer is always ready, so PB0 reads 0. It acknowledges each character with a low pulse on CA1, one cycle
 ///   long, which the Dragon's ROM does not use.
 ///  </para>
+///  <para>
+///   Nothing else gates the strobe (sheet 2 of Dragon Data's drawing SA2120), and PA2 to PA7 of the same port are the
+///   DAC, so a program that sets PA1 with a sound sample strobes too. The ROM's <c>SOUND</c> and <c>PLAY</c> do, writing
+///   <c>$7E</c> for the middle level, and the printer takes whatever port B of PIA 0 then holds.
+///  </para>
 /// </remarks>
 public sealed class DragonPrinterPort
 {

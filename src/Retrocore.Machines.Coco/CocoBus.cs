@@ -212,11 +212,19 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     ///   Replacing it does not eject or save an outgoing disk controller's media; the caller keeps that responsibility.
     ///  </para>
     /// </remarks>
+    /// <exception cref="ArgumentException">
+    ///  The machine is a Dragon and the pak is not a ROM pack: the others are the Color Computer's, on its clock.
+    /// </exception>
     public CocoPak? CartridgePort
     {
         get => _cartridgePort;
         set
         {
+            if (_dragon && value is not (null or CocoCartridge))
+            {
+                throw new ArgumentException("Of the Color Computer's paks, a Dragon takes only ROM packs.", nameof(value));
+            }
+
             _cartridgePort = value;
             _rs232InPort = value as CocoRs232Pak;
             _diskControllerInPort = value as CocoDiskController;
@@ -357,7 +365,7 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     public Span<byte> Ram => _ram;
 
     /// <summary>
-    ///  Gets Color BASIC's ROM, or the second half of a Dragon's BASIC, for the debugger to match against its source.
+    ///  Gets Color BASIC's ROM, for the debugger to match against its source, or the second half of a Dragon's BASIC.
     /// </summary>
     internal ReadOnlySpan<byte> ColorBasicRom => _colorBasic;
 

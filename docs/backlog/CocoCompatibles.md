@@ -3,8 +3,8 @@
 Status: **phase 1 built, 2026-12-22.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
 2026-12-22 to build it; the decisions below go ahead as written unless he changes them. The board is
 [`CocoBoard`](../../src/Retrocore.Machines.Coco/CocoBoard.cs), with the Dragon 32's beside the Color Computer's, so that
-its settings have a second machine to prove them. The Dragon 32 boots, types, prints, saves and loads tapes in the
-tests, with MAME's screens; nothing launches it yet.
+its settings have a second machine to prove them. In the tests the Dragon 32 signs on and runs a program with
+MAME's screens, prints, and saves and loads a tape; nothing launches it yet.
 
 Motorola published a reference design for the MC6809E, MC6883 SAM, MC6847 VDG and two MC6821 PIAs. Tandy's Color
 Computer follows it, and so do the Welsh Dragon 32 and 64 and a group of Brazilian and Mexican machines. Retrocore's
@@ -113,7 +113,7 @@ and sides), then 40 tracks of 18 256-byte sectors. Cartridges are `.dgn`, with a
 ## Proposed decisions
 
 1. **One machine class, described by a board.** The Dragons and clones stay in `Retrocore.Machines.Coco` and run on
-   `CocoMachine` and `CocoBus`. What varies moves into a `CocoBoard` record that the configuration picks: clock, lines a
+   `CocoMachine` and `CocoBus`. What varies moves into a `CocoBoard` that the configuration picks: clock, lines a
    field, keyboard rows, the printer or serial port on PA1 and PB0, the memory-size strap, the ACIA, and the ROMs. A
    second bus would copy about 800 lines to change a few decodes.
 2. **Two names in a launch.** The Dragons are `"machine": "dragon"` with `model` `dragon32`, `dragon64` (the default),

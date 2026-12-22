@@ -1,0 +1,397 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media;
+
+namespace Retrocore.Machines.Chips;
+
+/// <summary>
+///  Sony's double-sided 3.5-inch drive on an <see cref="Iwm"/>: the Apple IIgs's Apple 3.5 Drive, and the Macintosh's
+///  800K drive.
+/// </summary>
+/// <remarks>
+///  <para>
+///   CA0-CA2, which are the IWM's first three phases, and SEL choose one of sixteen lines to read on SENSE, and a
+///   rising LSTRB, the fourth phase, sets the one that CA0, CA1 and SEL choose to CA2 [1, 3.1-3.2]. With CA2 alone set
+///   the line is the data, from the head SEL chooses. Disabling the drive stops the motor and sets the direction
+///   inward [1, 3.2.2]. The line that says that the disk was switched is not in [1], which has the ejection's progress
+///   there: it is 1 from when a disk goes in or out until <c>SEL</c> and CA2 set with a strobe, as the firmware of
+///   Apple's 3.5 controller has it (<c>Roms/Disk35/Disk35Drives.asm</c>), and as [2] has it but for the level.
+///  </para>
+///  <para>
+///   A track's sectors and speed go by its zone of 16 [1, Appendix B]. A step takes 6 ms, and the drive is ready 36 ms
+///   after it starts, or 152 where the speed changes, and 600 ms after the motor starts, which are the longest that
+///   699-0452-A allows. The disk goes out at once, and stops at once with the motor.
+///  </para>
+///  <para>
+///   A bit cell is 2 microseconds as it is read. A controller whose clock makes its cells a little shorter or longer
+///   has each still take one, so that what it writes is as long as what was there: a track holds one that an Apple
+///   IIgs formats, with sectors of 792 bytes [3]. The tracks are laid out from the disk's blocks, and a track written
+///   is read back into them when the writing ends, so what is not a sector, or a sector's tags, is kept only until the
+///   disk is taken out.
+///  </para>
+///  <para>
+///   References: [1] <em>3.5 Inch Double Sided Disk Drive Specification</em>, 699-0321 and 699-0452-A (Apple, 1985 and
+///   1986); [2] Neil Parker, <em>Controlling the 3.5 Drive Hardware on the Apple IIGS</em> (1994); [3] <em>Macintosh
+///   versus IIgs Sector Sizes and Two-to-One Interleave</em> (Apple memorandum, 1988).
+///  </para>
+/// </remarks>
+public sealed class SonyDrive
+{
+    private const int CellsPerSecond = 500_000;
+    private const int Outward = 0x4;
+    private const int DataLines = 0x4;
+    private const int Strobe = 0x8;
+    private const int Select = 0x8;
+
+    // The format bytes of disks with a 2:1 interleave.
+    private const byte SingleSidedFormat = 0x02;
+    private const byte DoubleSidedFormat = 0x22;
+
+    private readonly ClockRate _clock;
+    private readonly int _writeCell;
+    private readonly Dictionary<int, byte[]> _tracks = [];
+    private DiskCopyImage? _image;
+    private byte[]? _bits;
+    private int _bitCount;
+    private int _bitTrack = -1;
+    private int _bitSide;
+    private int _position;
+    private long _fraction;
+    private int _writeClocks;
+    private bool _isWritten;
+    private int _lines;
+    private bool _isEnabled;
+    private bool _isStrobed;
+    private long _now;
+    private long _stepped;
+    private long _ready;
+
+    /// <summary>
+    ///  Creates an empty drive.
+    /// </summary>
+    /// <param name="clock">The rate of the clock its times are in, the IWM's FCLK.</param>
+    public SonyDrive(ClockRate clock)
+    {
+        _clock = clock;
+        _writeCell = (int)Math.Round(clock.Hertz / CellsPerSecond);
+    }
+
+    /// <summary>
+    ///  Gets the disk in the drive, if any. Before reading its blocks, turn the drive to the present with
+    ///  <see cref="Iwm.Run"/> and call <see cref="Store"/>.
+    /// </summary>
+    public Disk35Disk? Disk { get; private set; }
+
+    /// <summary>
+    ///  Gets the head's track, 0-79.
+    /// </summary>
+    public int Track { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the motor is on.
+    /// </summary>
+    public bool IsMotorOn { get; private set; }
+
+    /// <summary>
+    ///  Gets whether a step moves the head outward, to track 0.
+    /// </summary>
+    public bool StepsOutward { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the disk was put in or taken out since the controller last cleared this.
+    /// </summary>
+    public bool IsSwitched { get; private set; }
+
+    /// <summary>
+    ///  Gets the disk that the controller last ejected, until <see cref="Insert"/> or <see cref="Eject"/>.
+    /// </summary>
+    public Disk35Disk? Ejected { get; private set; }
+
+    /// <summary>
+    ///  Gets the side the head reads and writes, 0 or 1, which SEL chooses.
+    /// </summary>
+    public int Side => (_lines & Select) != 0 ? 1 : 0;
+
+    /// <summary>
+    ///  Gets the line that CA0-CA2 and SEL choose, 1 while the drive is not enabled.
+    /// </summary>
+    public bool Sense => !_isEnabled || Line;
+
+    private bool Line => _lines switch
+    {
+        0x0 => StepsOutward,
+        0x1 => _now >= _stepped,
+        0x2 => !IsMotorOn,
+        0x3 => IsSwitched,
+        0x6 => true,
+        0x7 => false,
+        0x8 => Disk is null,
+        0x9 => Disk is { IsWriteProtected: false },
+        0xA => Track != 0,
+        0xB => IsTurning && (_position * 120L / BitsOn(Track) & 1) != 0,
+        0xE => !IsReady,
+        0xF => true,
+        _ => false
+    };
+
+    private bool IsTurning => IsMotorOn && Disk is not null;
+
+    private bool IsReady => IsTurning && _now >= _ready;
+
+    /// <summary>
+    ///  Puts a disk in, in place of any there.
+    /// </summary>
+    /// <param name="disk">A 400K or 800K disk.</param>
+    /// <exception cref="ArgumentException">The disk is an MFM one.</exception>
+    public void Insert(Disk35Disk disk)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if (disk.IsMfm)
+        {
+            throw new ArgumentException("An 800K drive reads Apple's 400K and 800K disks.", nameof(disk));
+        }
+
+        Eject();
+        Disk = disk;
+        byte format = disk.Sides == 1 ? SingleSidedFormat : DoubleSidedFormat;
+        _image = DiskCopyImage.Create("", disk.ToImage(), [], format);
+        IsSwitched = true;
+        SetReadyIn(milliseconds: 600);
+    }
+
+    /// <summary>
+    ///  Takes the disk out, with its changes in it unsaved.
+    /// </summary>
+    /// <returns>The disk, or null for an empty drive.</returns>
+    public Disk35Disk? Eject()
+    {
+        Ejected = null;
+        return Release();
+    }
+
+    private Disk35Disk? Release()
+    {
+        EndWrite();
+        Disk35Disk? disk = Disk;
+        if (disk is null) { return null; }
+        Disk = null;
+        _image = null;
+        _bits = null;
+        _bitTrack = -1;
+        _tracks.Clear();
+        IsSwitched = true;
+        return disk;
+    }
+
+    /// <summary>
+    ///  Sets the drive's inputs.
+    /// </summary>
+    /// <param name="phases">CA0-CA2 and LSTRB, the IWM's phases.</param>
+    /// <param name="select">SEL.</param>
+    /// <param name="enabled">Whether the drive is enabled.</param>
+    public void SetLines(int phases, bool select, bool enabled)
+    {
+        bool strobed = enabled && (phases & Strobe) != 0 && !_isStrobed;
+        _isStrobed = (phases & Strobe) != 0;
+        if (enabled != _isEnabled || Side != (select ? 1 : 0)) { EndWrite(); }
+        _lines = (phases & 7) | (select ? Select : 0);
+        _isEnabled = enabled;
+        if (!enabled)
+        {
+            IsMotorOn = false;
+            StepsOutward = false;
+        }
+
+        if (strobed) { Command(); }
+    }
+
+    private void Command()
+    {
+        switch (_lines)
+        {
+            case 0x0:
+            case Outward: StepsOutward = _lines == Outward;
+                break;
+            case 0x1: Step();
+                break;
+            case 0x2:
+                if (!IsMotorOn) { SetReadyIn(milliseconds: 600); }
+                IsMotorOn = true;
+                break;
+            case 0x6:
+                EndWrite();
+                IsMotorOn = false;
+                break;
+            case 0x7: Ejected = Release() ?? Ejected;
+                break;
+            case 0xC: IsSwitched = false;
+                break;
+        }
+    }
+
+    private void Step()
+    {
+        EndWrite();
+        int track = Math.Clamp(Track + (StepsOutward ? -1 : 1), 0, DiskCopyImage.Tracks - 1);
+        bool isSpeedChanged = Zone(track) != Zone(Track);
+        Track = track;
+        _stepped = _now + Clocks(milliseconds: 6);
+        SetReadyIn(isSpeedChanged ? 152 : 36);
+    }
+
+    private void SetReadyIn(int milliseconds) => _ready = Math.Max(_ready, _now + Clocks(milliseconds));
+
+    private long Clocks(int milliseconds) => (long)(_clock.Hertz * milliseconds / 1000);
+
+    /// <summary>
+    ///  Turns the disk under the head, up to the next flux transition that the drive gives.
+    /// </summary>
+    /// <param name="clocks">The most clocks to turn for.</param>
+    /// <param name="pulse">Whether it stopped at a transition.</param>
+    /// <returns>The clocks it turned for.</returns>
+    public int Read(int clocks, out bool pulse)
+    {
+        EndWrite();
+        pulse = false;
+        if (!IsTurning)
+        {
+            Wait((ulong)clocks);
+            return clocks;
+        }
+
+        byte[] bits = LoadTrack();
+        bool isData = (_lines & 7) == DataLines;
+        long step = CellsPerSecond * (long)_clock.Denominator;
+        long cell = (long)_clock.Numerator;
+        int turned = 0;
+        while (turned < clocks && !pulse)
+        {
+            int wanted = (int)Math.Min((cell - _fraction + step - 1) / step, clocks - turned);
+            turned += wanted;
+            _fraction += wanted * step;
+            if (_fraction < cell) { break; }
+            _fraction -= cell;
+            pulse = isData && (bits[_position >> 3] & (0x80 >> (_position & 7))) != 0;
+            Advance();
+        }
+
+        _now += turned;
+        return turned;
+    }
+
+    /// <summary>
+    ///  Lets time pass with nothing read or written, whether the drive is enabled or not. The head ends its step, and the
+    ///  disk turns if the motor is on.
+    /// </summary>
+    /// <param name="clocks">The clocks.</param>
+    public void Wait(ulong clocks)
+    {
+        EndWrite();
+        _now += (long)clocks;
+        if (!IsTurning) { return; }
+        LoadTrack();
+        long turned = _fraction + ((long)clocks * CellsPerSecond * (long)_clock.Denominator);
+        long cell = (long)_clock.Numerator;
+        _fraction = turned % cell;
+        _position = (int)((_position + (turned / cell)) % _bitCount);
+    }
+
+    /// <summary>
+    ///  Turns the disk under the head while the controller writes. A transition goes in the cell nearest to it, counted
+    ///  from the last one, and each cell between them is a 0.
+    /// </summary>
+    /// <param name="clocks">The clocks to turn for.</param>
+    /// <param name="transition">Whether the write line changes at their end.</param>
+    public void Write(int clocks, bool transition)
+    {
+        _now += clocks;
+        if (!IsTurning) { return; }
+        byte[] bits = LoadTrack();
+        _writeClocks += clocks;
+        while (_writeClocks >= _writeCell * 3 / 2)
+        {
+            Record(bits, flux: false);
+            _writeClocks -= _writeCell;
+        }
+
+        if (!transition) { return; }
+        Record(bits, flux: true);
+        _writeClocks = 0;
+    }
+
+    private void Record(byte[] bits, bool flux)
+    {
+        if (Disk is { IsWriteProtected: false } disk && _bitSide < disk.Sides)
+        {
+            byte mask = (byte)(0x80 >> (_position & 7));
+            bits[_position >> 3] = (byte)(flux ? bits[_position >> 3] | mask : bits[_position >> 3] & ~mask);
+            _isWritten = true;
+        }
+
+        Advance();
+    }
+
+    private void Advance() => _position = _position + 1 == _bitCount ? 0 : _position + 1;
+
+    // The bits of the track under the head, at the angle the disk has turned to.
+    private byte[] LoadTrack()
+    {
+        int side = Side;
+        if (_bits is { } loaded && _bitTrack == Track && _bitSide == side) { return loaded; }
+        int count = BitsOn(Track);
+        _position = _bitCount == 0 ? 0 : (int)((long)_position * count / _bitCount);
+        _bitCount = count;
+        _bitTrack = Track;
+        _bitSide = side;
+        int key = (Track << 1) | side;
+        if (!_tracks.TryGetValue(key, out byte[]? bits))
+        {
+            bits = _image is { } image && side < image.Sides
+                ? SonyGcrTrack.Build(image, Track, side, count, spread: true)
+                : new byte[(count + 7) / 8];
+
+            _tracks[key] = bits;
+        }
+
+        return _bits = bits;
+    }
+
+    private void EndWrite()
+    {
+        _writeClocks = 0;
+        Store();
+    }
+
+    /// <summary>
+    ///  Puts the sectors of a track being written in the disk's blocks, so far as they are whole. A write goes on from
+    ///  there, and does this itself when it ends.
+    /// </summary>
+    public void Store()
+    {
+        if (!_isWritten) { return; }
+        _isWritten = false;
+        if (Disk is not { IsWriteProtected: false } disk || _image is not { } image || _bits is not { } bits)
+        {
+            return;
+        }
+
+        SonyGcrTrack.ReadSectors(bits, _bitCount, image, _bitTrack, _bitSide);
+        uint block = 0;
+        while (disk.Locate(block) != (_bitTrack, _bitSide, 0)) { block++; }
+        Span<byte> old = stackalloc byte[DiskCopyImage.SectorSize];
+        for (int sector = 0; sector < DiskCopyImage.SectorsOnTrack(_bitTrack); sector++, block++)
+        {
+            ReadOnlySpan<byte> data = image.SectorData(_bitTrack, _bitSide, sector);
+            disk.ReadBlock(block, old);
+            if (!data.SequenceEqual(old)) { disk.WriteBlock(block, data); }
+        }
+    }
+
+    private static int Zone(int track) => track / 16;
+
+    private static ReadOnlySpan<int> ZoneSpeeds => [394, 429, 472, 525, 590];
+
+    private static int BitsOn(int track) => CellsPerSecond * 60 / ZoneSpeeds[Zone(track)];
+}

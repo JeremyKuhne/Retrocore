@@ -38,6 +38,11 @@ internal sealed partial class DiskIIDrive
         internal bool Writing;
 
         /// <summary>
+        ///  The clocks since the last transition an IWM wrote.
+        /// </summary>
+        internal int IwmClocks;
+
+        /// <summary>
         ///  The quarter track the head is over.
         /// </summary>
         internal int QuarterTrack;

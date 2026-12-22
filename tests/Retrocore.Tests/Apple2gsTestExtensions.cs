@@ -23,13 +23,14 @@ internal static class Apple2gsTestExtensions
     }
 
     /// <summary>
-    ///  Runs until the text screen shows something, for ten seconds at most.
+    ///  Runs until the text screen shows something.
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="text">The text.</param>
-    public static void RunUntil(this Apple2gsMachine machine, string text)
+    /// <param name="seconds">The most time to run for.</param>
+    public static void RunUntil(this Apple2gsMachine machine, string text, int seconds = 10)
     {
-        for (int i = 0; i < 100 && !machine.Screen().Contains(text); i++) { machine.Run(seconds: 0.1); }
+        for (int i = 0; i < seconds * 10 && !machine.Screen().Contains(text); i++) { machine.Run(seconds: 0.1); }
         machine.Screen().Should().Contain(text);
     }
 

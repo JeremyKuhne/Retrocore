@@ -37,6 +37,29 @@ files:
 The file starts with SOS's interpreter header ("SOS NTRP", the load address and the length), loads at `$5200` (1.1's at
 `$5500`) and starts at `ColdStart` (Apple's `INIT`).
 
+### Invokable modules
+
+`INVOKE` loads modules of machine code, `.INV` files, and `PERFORM` calls their procedures. The sources of four of the
+seven on Apple's 1.23 disk are in
+[`BusinessBasic/Modules`](../src/Retrocore.Machines.Apple3/Roms/BusinessBasic/Modules):
+
+| File | Procedures |
+| --- | --- |
+| `ReadCrt.asm` | `READC(@V%)` sets the low byte of `V%` to the character on the screen at the cursor. |
+| `TimeSet.asm` | `TIMSET(%year,%month,%day,%weekday,%hour,%minute)` sets the clock; each two-digit value is the first digit times 256 plus the second. |
+| `Volumes.asm` | `INITVOLUMES` and `GETVOLUMES(@A$)` describe SOS's devices, one at a call. |
+| `Download.asm` | `GETFONT(@NAME$,@ARRAY$)` reads a font file into an array, and `LOADFONT(@ARRAY$)` shows it. |
+
+A source assembles a module as BASIC has it in memory, byte for byte Apple's but for the tables BASIC relocates it by.
+`ModuleCalls.asm` has what a module needs of BASIC and SOS, and the macros for the parts `INVOKE` reads: each
+procedure's table of words to relocate, the dictionary of procedures, and the records that name them. An `.INV` file is
+an Apple III Pascal code file, and `BusinessBasicModule` in `Retrocore.Hosting` builds one from a source: it assembles
+it at two addresses, lists the words that change, and lays the file out.
+
+Found in Apple's code: `GETVOLUMES` doesn't know a ProFile for a block device, so it gives no volume for it; it never
+describes a device 24, SOS's last; and with no blocks free it shows no number. `GETFONT` takes an array one integer
+short, and stores 2 bytes past it, and a 255-character `ARRAY$` changes its code.
+
 ## Versions
 
 `VERSION` picks the release:

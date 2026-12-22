@@ -35,7 +35,7 @@ namespace Retrocore.Machines.Apple2gs;
 ///   Table 6-5] [2 App. E].
 ///  </para>
 ///  <para>
-///   The built-in disk port's <see cref="Iwm"/> answers <c>$C0E0</c>-<c>$C0EF</c>, with no drive on it yet, while
+///   The built-in disk port's <see cref="Iwm"/> answers <c>$C0E0</c>-<c>$C0EF</c>, with its <see cref="Disks"/>, while
 ///   the Slot register leaves slot 6 to it [1 ch. 8, Table 8-2], and the Disk Interface register, <c>$C031</c>, keeps
 ///   its two bits [1 ch. 7, Table 7-2].
 ///  </para>
@@ -86,6 +86,7 @@ public sealed class MegaII
     {
         _clock = clock;
         Video = new(this, clock, characters);
+        Disks = new(Iwm, () => _clock.Now / ClocksPerIwmClock);
         Reset();
         clock.MegaII = this;
     }
@@ -173,6 +174,11 @@ public sealed class MegaII
     public Iwm Iwm { get; } = new();
 
     /// <summary>
+    ///  Gets the disk port's drives.
+    /// </summary>
+    public DiskPort Disks { get; }
+
+    /// <summary>
     ///  Gets the Disk Interface register, <c>$C031</c>: in bit 7 the head, and in bit 6 whether the disk port is for
     ///  3.5 drives.
     /// </summary>
@@ -231,9 +237,10 @@ public sealed class MegaII
         _interruptFlags = 0;
         Adb.Reset();
         Vgc.Reset();
+        Iwm.Run(_clock.Now / ClocksPerIwmClock);
         Iwm.Reset();
         Sound.Reset();
-        DiskInterface = 0;
+        SetDiskInterface(0);
     }
 
     /// <summary>
@@ -411,7 +418,7 @@ public sealed class MegaII
             case 0xC027: Adb.WriteStatus(value); break;
             case 0xC029: NewVideo = value; break;
             case 0xC02D: SlotSelect = value; break;
-            case 0xC031: DiskInterface = (byte)(value & 0xC0); break;
+            case 0xC031: SetDiskInterface(value); break;
             case >= 0xC03C and <= 0xC03F: Sound.Write(address, value); break;
             case 0xC041: _interruptEnables = (byte)(value & (QuarterSecond | Blanking)); break;
             case 0xC068: SetState(value); break;
@@ -420,6 +427,12 @@ public sealed class MegaII
                 break;
             default: Access(address, write: true); break;
         }
+    }
+
+    private void SetDiskInterface(byte value)
+    {
+        DiskInterface = (byte)(value & 0xC0);
+        Disks.Select(is35: (value & 0x40) != 0, select: (value & 0x80) != 0);
     }
 
     private bool IsDiskPort => (SlotSelect & (1 << 6)) == 0;

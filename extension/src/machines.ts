@@ -628,6 +628,39 @@ const atariChoices: MachineChoice[] = [
     }
 ];
 
+// The XL and XE's choices are the 400 and 800's, but that BASIC is built in, of the revision each was sold with, and
+// one OS serves both video standards.
+const builtInBasicChoices = (sold: string): MachineChoice[] => atariChoices.map(choice => choice.option === "basicCartridge"
+    ? {
+        ...choice,
+        values: [
+            { label: "Atari BASIC rev. C", detail: "The last revision, the XE's", value: "c" },
+            { label: "Atari BASIC rev. B", detail: "The 600XL's and 800XL's", value: "b" },
+            { label: "Atari BASIC rev. A", detail: "The first, the cartridge's", value: "a" },
+            { label: "Off", detail: "As holding OPTION at power-on leaves it, or under a cartridge; with nothing to run, the self-test", value: "none" }
+        ],
+        default: sold
+    }
+    : choice.option === "video"
+        ? { ...choice, values: [{ label: "NTSC", detail: "60 Hz", value: "ntsc" }, { label: "PAL", detail: "50 Hz", value: "pal" }] }
+        : choice);
+const atariXlChoices = builtInBasicChoices("b");
+const atariXeChoices = builtInBasicChoices("c");
+
+/** Whether a launch configuration's machine is an Atari XL or XE, whose BASIC is built in. */
+export const hasBuiltInAtariBasic = (configuration: Record<string, unknown>): boolean =>
+    configuration.machine === "atari800" && typeof configuration.model === "string" && /x[le]$/.test(configuration.model);
+
+/**
+ * The basicCartridge an Atari's launch has without giving one, as the debug host decides (AtariDebugTarget.Launch.cs):
+ * none with a cartridge, or an executable on an XL or XE; otherwise the BASIC the machine was sold with.
+ */
+export function atariBasicDefault(configuration: Record<string, unknown>): string {
+    const builtIn = hasBuiltInAtariBasic(configuration);
+    if (typeof configuration.cartridge === "string" || (builtIn && typeof configuration.executable === "string")) return "none";
+    return builtIn && String(configuration.model).endsWith("xl") ? "b" : "c";
+}
+
 /** The machines, in the order the dropdown and Start Machine list them. */
 export const machines: readonly Machine[] = [
     {
@@ -1157,6 +1190,58 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: atariChoices
     },
+    {
+        id: "atari600xl",
+        label: "Atari 600XL",
+        detail: "6502C at 1.79 MHz, the XL OS rev. 1, built-in Atari BASIC rev. B and 16 KB",
+        configuration: { machine: "atari800", model: "atari600xl" },
+        diskFormats: ["atr", "xfd"],
+        tapeFormats: ["cas"],
+        basicDialects: ["atari"],
+        executableFormats: ["xex"],
+        cartridgeFormats: ["rom", "car"],
+        dos: false,
+        choices: atariXlChoices
+    },
+    {
+        id: "atari800xl",
+        label: "Atari 800XL",
+        detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. B and 64 KB",
+        configuration: { machine: "atari800", model: "atari800xl" },
+        diskFormats: ["atr", "xfd"],
+        tapeFormats: ["cas"],
+        basicDialects: ["atari"],
+        executableFormats: ["xex"],
+        cartridgeFormats: ["rom", "car"],
+        dos: false,
+        choices: atariXlChoices
+    },
+    {
+        id: "atari65xe",
+        label: "Atari 65XE",
+        detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. C and 64 KB",
+        configuration: { machine: "atari800", model: "atari65xe" },
+        diskFormats: ["atr", "xfd"],
+        tapeFormats: ["cas"],
+        basicDialects: ["atari"],
+        executableFormats: ["xex"],
+        cartridgeFormats: ["rom", "car"],
+        dos: false,
+        choices: atariXeChoices
+    },
+    {
+        id: "atari130xe",
+        label: "Atari 130XE",
+        detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. C and 128 KB",
+        configuration: { machine: "atari800", model: "atari130xe" },
+        diskFormats: ["atr", "xfd"],
+        tapeFormats: ["cas"],
+        basicDialects: ["atari"],
+        executableFormats: ["xex"],
+        cartridgeFormats: ["rom", "car"],
+        dos: false,
+        choices: atariXeChoices
+    },
     // The Altair has no ROM: it starts in empty RAM, and a launched source or program runs on its terminal.
     {
         id: "altair",
@@ -1526,7 +1611,7 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given bring theirs, an Atari cartridge takes BASIC's place in the left slot, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given bring theirs, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
@@ -1536,7 +1621,7 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (choice.option === "diskController" && startsWithDisks(configuration)) return true;
     // A Macintosh's second entry in disks plugs its external drive in.
     if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length === 2;
-    if (choice.option === "basicCartridge" && typeof configuration.cartridge === "string") return "none";
+    if (choice.option === "basicCartridge") return atariBasicDefault(configuration);
     if (choice.option === "rom" && isRomMachine(configuration)) return "level2";
     if (configuration.machine === "trs80-model1") {
         if (choice.option === "expansionInterface") return !isLevel1(configuration);

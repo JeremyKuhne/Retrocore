@@ -170,6 +170,9 @@ internal sealed class Tms9900CallStack : IDebugCallStack
     public bool InInterrupt() => _frames.Exists(frame => frame.Interrupt);
 
     /// <inheritdoc/>
+    public bool IsInterrupted(int index) => index >= 1 && index <= _frames.Count && _frames[^index].Interrupt;
+
+    /// <inheritdoc/>
     public int Depth() => _frames.Count;
 
     /// <inheritdoc/>

@@ -39,10 +39,10 @@ internal sealed partial class DebugSession
     ///  <para>
     ///   Each line has its <c>address</c>, <c>size</c> and <c>text</c>, its <c>kind</c> (<c>code</c> or <c>data</c>
     ///   from the sources, <c>unknown</c> where none describes it), the <c>label</c> at its address, the
-    ///   <c>target</c> an operand names, which the text gives by label where it has one, the source
-    ///   <c>path</c> and <c>line</c>, and the hints file's <c>comment</c> on its bytes, with <c>comments</c> giving
-    ///   each one's address, and the ids of the <c>breakpoints</c> that stop at its address, or null. Data marked in
-    ///   the hints file lists as data over anything the sources say.
+    ///   <c>target</c> an operand names in the window, the first where it names two, which the text gives by
+    ///   label, the source <c>path</c> and <c>line</c>, and the hints file's <c>comment</c> on its bytes, with
+    ///   <c>comments</c> giving each one's address, and the ids of the <c>breakpoints</c> that stop at its address, or null.
+    ///   Data marked in the hints file lists as data over anything the sources say.
     ///  </para>
     /// </remarks>
     private JsonObject MemoryListing(JsonObject args)
@@ -76,6 +76,10 @@ internal sealed partial class DebugSession
         GuessKind Guessed(int address) => Position(address) is null ? guesses.Kind(address) : GuessKind.Unknown;
         Func<int, bool> Boundary = analysis.Boundary;
         Func<int, bool> MarkedCodeBoundary = analysis.MarkedCodeBoundary;
+
+        // An operand's name applies where the window can go, and past the window in the CPU's view, as a Macintosh
+        // program's [Ticks] is.
+        bool Named(int address) => memory.Readable(address) || (bank is null && !memory.InWindow(address));
 
         int? directPage = DirectPage(set);
         int end = (int)Math.Min(memory.End, from + count);
@@ -199,11 +203,11 @@ internal sealed partial class DebugSession
                     && !RunsOver(address, instruction.Size, markedCode.ContainsKey(address) ? MarkedCodeBoundary : Boundary))
                 {
                     size = instruction.Size;
-                    (target, int? shown) = ListingOperands.OperandAddress(instruction, directPage);
+                    (target, _) = ListingOperands.OperandAddress(instruction, directPage);
 
                     // An operand outside the space, as JSR $FDED is in a view of main RAM, goes nowhere from it.
                     if (target is { } going && !memory.Readable(going)) { target = null; }
-                    text = ListingOperands.Named(instruction.ToString(), target, shown, names);
+                    text = ListingOperands.Named(instruction, directPage, names, Named);
                 }
                 else
                 {

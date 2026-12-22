@@ -68,7 +68,8 @@ MAX_SEGMENTS = 64
     ;; Also: EXPANSION (UCSD20)
     EXPANSION .res 12
 
-    ;; The floating point exceptions that have happened, a bit for each: see <EXCEPTION_INVALID>.
+    ;; The floating point exceptions that have happened, a bit for each: see <EXCEPTION_INVALID>. The interpreter uses
+    ;; this field and the next three from 1.0.
     REAL_EXCEPTIONS .word
 
     ;; The exceptions that are execution errors, a bit for each. The rest give their IEEE result.

@@ -24,7 +24,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | MBASIC 5.21 for CP/M (`src/Retrocore.Machines.Kaypro/Roms/Mbasic/`), with Microsoft's names and where each came from | Converted | [Mbasic.md](Mbasic.md) |
 | The TRS-80 Model 100's and Tandy 102's ROM (`src/Retrocore.Machines.Trs80Model100/Roms/`), named in part | Named in part, not converted | [Model100.md](Model100.md) |
 | Apple Pascal 1.1's interpreter, SYSTEM.APPLE (`src/Retrocore.Pascal/Sdk/Interpreter/1.1/`) | Converted | [PascalInterpreter.md](PascalInterpreter.md), [renames](PascalInterpreterRenames.md) |
-| Apple III Pascal 1.0's, 1.1's and 1.2's interpreter, SOS.INTERP, and the SOS 1.1 and 1.3 System Utilities' (`src/Retrocore.Pascal/Sdk/Interpreter/apple3/`) | Written in the style | [Apple3PascalInterpreter.md](Apple3PascalInterpreter.md) |
+| Apple III Pascal 1.0's, 1.1's and 1.2's interpreter, SOS.INTERP, and the SOS 1.0, 1.1 and 1.3 System Utilities' (`src/Retrocore.Pascal/Sdk/Interpreter/apple3/`) | Written in the style | [Apple3PascalInterpreter.md](Apple3PascalInterpreter.md) |
 | Apple Pascal 1.3's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.3/`) | Converted | [PascalCompiler13.md](PascalCompiler13.md), [renames](PascalCompiler13Renames.md) |
 | Apple Pascal 1.2's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.2/`) | Converted | [PascalCompiler12.md](PascalCompiler12.md), [renames](PascalCompiler12Renames.md) |
 | Apple Pascal 1.1's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.1/`) | Converted | [PascalCompiler11.md](PascalCompiler11.md), [renames](PascalCompiler11Renames.md) |

@@ -149,6 +149,16 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(plain, { ...atari, rightCartridge: "right.rom" }), undefined,
         "a right cartridge starts it afresh");
     assert.equal(restorable(plain, { ...atari, basicCartridge: "none" }), undefined, "so does taking BASIC out");
+
+    // An XL's and XE's default is the BASIC it was sold with, or none with an executable.
+    const xl = { machine: "atari800", model: "atari800xl" };
+    assert.equal(fingerprint({ ...xl, basicCartridge: "b" }), fingerprint(xl));
+    assert.notEqual(fingerprint({ ...xl, basicCartridge: "c" }), fingerprint(xl));
+    const xe = { machine: "atari800", model: "atari130xe" };
+    assert.equal(fingerprint({ ...xe, basicCartridge: "c" }), fingerprint(xe));
+    const program = { ...xe, executable: "a.xex" };
+    assert.equal(fingerprint({ ...program, basicCartridge: "none" }), fingerprint(program));
+    assert.notEqual(fingerprint({ ...program, basicCartridge: "c" }), fingerprint(program));
 });
 
 test("the Model 100 and Tandy 102 restore saved media only for the same TPDD selection", () => {

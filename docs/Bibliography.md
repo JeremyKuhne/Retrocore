@@ -31,6 +31,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | MC6801RM | MC6801 8-Bit Single-Chip Microcomputer Reference Manual, MC6801RM(AD2) | May 1984 | Motorola | <https://bitsavers.trailing-edge.com/components/motorola/6801/MC6801RM_AD2_MC6801_Reference_Manual_May84.pdf> |
 | LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
 | LHRM83 | Lisa Hardware Reference Manual | May 1983 | Apple Computer | <https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple> |
+| INSIDEMAC3 | Inside Macintosh, Volume III | 1985 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_III_1985.pdf> |
+| INSIDEMAC4 | Inside Macintosh, Volume IV | 1986 | Addison-Wesley | <https://vintageapple.org/inside_o/pdf/Inside_Macintosh_Volume_IV_1986.pdf> |
 | RS232PAK83 | Deluxe RS-232 Program Pak Operation Manual (26-2226) | 1983 | Tandy Corporation | <https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf> |
 | OSIPM | PROM monitor instructions for the 65V and 65A, with checkout with the 65A (manual pages B-11 to B-16) | | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI_PROM_Monitor.pdf> |
 | OSI68A | OSI 68A 8K PROM Monitor, with the 68A2 note and the PROM's listing | 1976 | Ohio Scientific Instruments | <https://osi.marks-lab.com/reference/files/OSI%2068A%208K%20PROM%20Monitor.pdf> |

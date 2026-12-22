@@ -130,6 +130,7 @@ drivers on Apple's disks, by version:
 | Driver | Folder | Builds |
 | --- | --- | --- |
 | `.CONSOLE` | `Console` | 1.31 (System Utilities), 1.30 (Business BASIC 1.23) with `VERSION = 130`, and 1.12 (System Demo, SOS 1.1 System Utilities, Business BASIC 1.1 and Pascal 1.0) with `VERSION = 112` |
+| `.CONSOLE` | `Console10` | 1.00 (SOS 1.0 System Utilities and Business BASIC 1.0) |
 | `.RS232` | `Rs232` | 1.30, and 1.01 (System Demo and Business BASIC 1.1) with `VERSION = 101` |
 | `.PRINTER` | `Printer` | The serial printer driver, 1.10 (Business BASIC 1.1 and 1.23, and the System Demo), 1.30 (Business BASIC 1.3) with `VERSION = 130`, and 1.00 (Business BASIC 1.0) with `VERSION = 100` |
 | `.PRINTER` | `Parallel` | The driver for a printer on Apple's Universal Parallel Interface Card, 1.30 (Pascal 1.1; the Business BASIC 1.3 disk calls it `.PARALLEL`) |
@@ -155,6 +156,12 @@ its blocks on the card. The debugger tells the two apart by their code, as it do
 Each source with more than one release says what the older ones do differently. In 40 columns the console 1.12 can
 hang on a shift of the viewport to the right by two or more columns, but less than its width: it takes the color for
 the column.
+
+The console 1.00 has a source of its own, because 1.12 put the routines in another order and wrote about a third of the
+code again. It has no control or status 18 and no Control-5, but its console state table, and status 12, 13 and 14, give
+the keys that copy a character, delete one and delete the line. Its control code `$16` waits for vertical blanking to
+end, not to start. A shift to the right works in 40 columns. `Console10.asm` has the main differences. Its routines have
+1.31's names where 1.31 has the same ones.
 
 The parallel printer driver's listing is of 1.31; the disks have 1.30. Its option to drop a line feed after a carriage
 return compares each byte with a zero-page location instead of with 13, so it can drop the wrong ones, or none; 1.31 fixes that.

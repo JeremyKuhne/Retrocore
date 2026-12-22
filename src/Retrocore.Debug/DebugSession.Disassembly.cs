@@ -280,9 +280,12 @@ internal sealed partial class DebugSession
             return (instruction.Size, instruction.ToString());
         }
 
-        return AlignmentOf(set) == 2 && available >= 2
-            ? (2, $".dbyt ${bytes[0]:X2}{bytes[1]:X2}")
-            : (1, $".byte ${bytes[0]:X2}");
+        if (AlignmentOf(set) != 2 || available < 2) { return (1, $".byte ${bytes[0]:X2}"); }
+
+        // A word the CPU has no instruction for may be a call of its machine's system.
+        ushort word = (ushort)((bytes[0] << 8) | bytes[1]);
+        string? call = set.Name == Target.Processor.InstructionSet.Name ? Target.Processor.SystemCallWord(word) : null;
+        return (2, call ?? $".dbyt ${word:X4}");
     }
 
     // The label at exactly an address, from the module that applies there.

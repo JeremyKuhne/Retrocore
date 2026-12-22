@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The Atari 400 or 800 as the debugger sees it: a 6502 at 1.79 MHz sharing its bus with ANTIC, the OS and floating
+///  The Atari 400, 800, XL or XE as the debugger sees it: a 6502 at 1.79 MHz sharing its bus with ANTIC, the OS and floating
 ///  point ROMs, the cartridges, the screen ANTIC and GTIA draw, the keyboard and console keys, POKEY's sound, the 410
 ///  and the disk drives.
 /// </summary>
@@ -50,6 +50,11 @@ internal sealed partial class AtariDebugTarget
     ///  The key code for SYSTEM RESET.
     /// </summary>
     internal const int SystemResetKey = AtariMachine.SystemResetKey;
+
+    /// <summary>
+    ///  The key code for the XL and XE's HELP.
+    /// </summary>
+    internal const int HelpKey = AtariMachine.HelpKey;
 
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
@@ -114,13 +119,18 @@ internal sealed partial class AtariDebugTarget
     internal bool SdkRoms { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether Atari BASIC, in the left slot, was built from the SDK's source rather than loaded from a
+    ///  Gets or sets whether Atari BASIC, in the left slot or built in, was built from the SDK's source rather than loaded from a
     ///  dump, which it is on the dumps when they do not hold it.
     /// </summary>
     internal bool SdkBasic { get; set; }
 
+    /// <summary>
+    ///  Gets whether an XL's or XE's built-in BASIC is left off, by holding OPTION as the power comes on.
+    /// </summary>
+    internal bool BasicOff { get; init; }
+
     /// <inheritdoc/>
-    public override string ThreadName => _machine.Model == AtariModel.Atari400 ? "400 6502" : "800 6502";
+    public override string ThreadName => $"{ShortName} 6502";
 
     /// <inheritdoc/>
     public override string Cpu => nameof(ProcessorVariant.Mos6502);
@@ -220,11 +230,22 @@ internal sealed partial class AtariDebugTarget
         .. Ram(),
         Window(0x8000, 0x2000),
         Window(0xA000, 0x2000),
-        Window(0xC000, 0x1000),
+        .. _machine.Bus.Area(0xC000) == AtariMemoryArea.OperatingSystem
+            ? (DebugRegion[])
+            [
+                new("OS ROM", 0xC000, 0x0C00, "rom"),
+                new("International character set, in the OS ROM", 0xCC00, 0x0400, "rom")
+            ]
+            : [Window(0xC000, 0x1000)],
         new("GTIA, POKEY, the PIA and ANTIC", 0xD000, 0x0800, "io"),
-        new("Floating point ROM", 0xD800, 0x0800, "rom"),
-        new("Character set, in the OS ROM", 0xE000, 0x0400, "rom"),
-        new("OS ROM", 0xE400, 0x1C00, "rom")
+        .. _machine.Bus.Area(0xE000) == AtariMemoryArea.OperatingSystem
+            ? (DebugRegion[])
+            [
+                new("Floating point ROM", 0xD800, 0x0800, "rom"),
+                new("Character set, in the OS ROM", 0xE000, 0x0400, "rom"),
+                new("OS ROM", 0xE400, 0x1C00, "rom")
+            ]
+            : [Window(0xD800, 0x2800)]
     ];
 
     /// <inheritdoc cref="IDeviceService.Requests"/>
@@ -278,6 +299,8 @@ internal sealed partial class AtariDebugTarget
     /// <inheritdoc/>
     public override bool InRom(uint address) => _machine.Bus.Area((ushort)address) is AtariMemoryArea.OperatingSystem
         or AtariMemoryArea.FloatingPoint
+        or AtariMemoryArea.SelfTest
+        or AtariMemoryArea.BuiltInBasic
         or AtariMemoryArea.LeftCartridge
         or AtariMemoryArea.RightCartridge;
 
@@ -302,7 +325,9 @@ internal sealed partial class AtariDebugTarget
     ///  <para>
     ///   The OS debugs against <c>Os.asm</c> and the floating point package against <c>FloatingPoint.asm</c>, each when
     ///   the ROM is a build of its source; Atari BASIC in the left cartridge slot debugs against <c>AtariBasic.asm</c>,
-    ///   built for its revision, and only while that slot is mapped.
+    ///   built for its revision, and only while that slot is mapped. The XL's OS, with the floating point package and the
+    ///   self-test in it, debugs against <c>OsXl.asm</c> wherever its ROM is mapped, and its built-in BASIC as the
+    ///   cartridge does.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -310,12 +335,33 @@ internal sealed partial class AtariDebugTarget
         string sdk = AtariSdkModules.SdkDirectory(directory);
         if (!File.Exists(Path.Join(sdk, "Os.asm"))) { return; }
         ReadOnlySpan<byte> image = _machine.Bus.Roms.Image;
-        if (AtariSdkModules.OsVersionOf(image[0x0800..]) is { } os)
+        if (_machine.Model.IsXl)
+        {
+            if (AtariSdkModules.XlOsVersionOf(image) is { } xl)
+            {
+                debug.Add(new SourceMapModule(
+                    AtariSdkModules.AssembleXlOs(sdk, xl),
+                    area: null,
+                    condition: (memory, address) => memory.ReadArea(address) is AtariMemoryArea.OperatingSystem
+                        or AtariMemoryArea.FloatingPoint
+                        or AtariMemoryArea.SelfTest));
+            }
+
+            if (AtariSdkModules.BasicVersionOf(_machine.Bus.Roms.Basic) is { } builtIn)
+            {
+                Assembler.AssemblyResult result = AtariSdkModules.AssembleBasic(sdk, builtIn);
+                debug.Add(new SourceMapModule(result, AtariMemoryArea.BuiltInBasic));
+
+                // A cartridge covers it, and OPTION leaves it off.
+                if (!BasicOff && _machine.Bus.Left is null) { SetBasic(result.Symbols); }
+            }
+        }
+        else if (AtariSdkModules.OsVersionOf(image[0x0800..]) is { } os)
         {
             debug.Add(new SourceMapModule(AtariSdkModules.AssembleOs(sdk, os), AtariMemoryArea.OperatingSystem));
         }
 
-        if (AtariSdkModules.IsFloatingPoint(image[..0x0800]))
+        if (!_machine.Model.IsXl && AtariSdkModules.IsFloatingPoint(image[..0x0800]))
         {
             debug.Add(new SourceMapModule(AtariSdkModules.AssembleFloatingPoint(sdk), AtariMemoryArea.FloatingPoint));
         }
@@ -331,28 +377,34 @@ internal sealed partial class AtariDebugTarget
     /// <inheritdoc cref="IInputService.MaximumKey"/>
     /// <remarks>
     ///  <para>
-    ///   <see cref="SystemResetKey"/>, the highest of the keys that type nothing.
+    ///   <see cref="SystemResetKey"/>, the highest of the keys that type nothing, or the XL and XE's
+    ///   <see cref="HelpKey"/> after it.
     ///  </para>
     /// </remarks>
-    public override int MaximumKey => SystemResetKey;
+    public override int MaximumKey => _machine.Model.IsXl ? HelpKey : SystemResetKey;
 
     /// <inheritdoc cref="IInputService.Key"/>
     /// <remarks>
     ///  <para>
     ///   ATASCII through the keyboard's queue, a carriage return as RETURN; above it, the keys that type nothing, held
     ///   for a tenth of a second: <see cref="StartKey"/>, <see cref="SelectKey"/>, <see cref="OptionKey"/>,
-    ///   <see cref="BreakKey"/> and <see cref="SystemResetKey"/>.
+    ///   <see cref="BreakKey"/>, <see cref="SystemResetKey"/> and the XL and XE's <see cref="HelpKey"/>.
     ///  </para>
     /// </remarks>
     public override bool Key(int code)
     {
         if (code < 0x80) { return _machine.Keyboard.Type((byte)code); }
-        if (code is < StartKey or > SystemResetKey) { return false; }
+        if (code < StartKey || code > MaximumKey) { return false; }
+        HoldFor(code, 0.1);
+        return true;
+    }
+
+    private void HoldFor(int code, double seconds)
+    {
         Release();
         _held = code;
-        _releaseAt = MachineTicks + (ulong)(ClockHertz / 10);
+        _releaseAt = MachineTicks + (ulong)(ClockHertz * seconds);
         Hold(code, held: true);
-        return true;
     }
 
     /// <inheritdoc/>
@@ -369,6 +421,14 @@ internal sealed partial class AtariDebugTarget
     {
         Release();
         base.Reset();
+        HoldOption();
+    }
+
+    // Holds OPTION as the power comes on, when BASIC is to be left off, as one would by hand: the XL's OS reads it
+    // after waiting a tenth of a second for the hardware, long before anything could boot.
+    private void HoldOption()
+    {
+        if (BasicOff) { HoldFor(OptionKey, 0.5); }
     }
 
     /// <inheritdoc/>
@@ -436,15 +496,19 @@ internal sealed partial class AtariDebugTarget
         bool pal = _machine.Bus.Standard == AtariVideoStandard.Pal;
         return
         [
-            new("model", "Atari", ModelName, "The launch's model: atari800 or atari400."),
-            new("cpu", "Processor", pal ? "6502 at 1.77 MHz" : "6502 at 1.79 MHz", "ANTIC takes cycles for its display DMA."),
+            new("model", "Atari", ModelName, "The launch's model: atari800, atari400, atari600xl, atari800xl, atari65xe or atari130xe."),
+            new(
+                "cpu",
+                "Processor",
+                $"{(_machine.Model.IsXl ? "6502C" : "6502")} at {(pal ? "1.77" : "1.79")} MHz",
+                "ANTIC takes cycles for its display DMA."),
             new(
                 "rom",
                 "ROMs",
                 RomText(),
                 "MAME's dumps, from romDirectory, RETROCORE_ATARI_ROMS or the cache's atari8-roms folder, or the SDK's "
                     + "build of the same chips; the launch's roms option chooses."),
-            new("memory", "Memory", $"{_machine.Bus.RamSize / 1024} KB", "The launch's ramKilobytes option: 8 to 48 KB."),
+            new("memory", "Memory", $"{_machine.Bus.RamSize / 1024} KB", MemoryText()),
             new(
                 "video",
                 "Video",
@@ -471,29 +535,56 @@ internal sealed partial class AtariDebugTarget
         ];
     }
 
-    private string ModelName => _machine.Model == AtariModel.Atari400 ? "Atari 400" : "Atari 800";
+    private string MemoryText() => _machine.Model.IsXl
+        ? "The launch's ramKilobytes option: 16 or 64 KB on the 600XL; the others have what they were sold with."
+        : "The launch's ramKilobytes option: 8 to 48 KB.";
+
+    private string ModelName => "Atari " + ShortName;
+
+    private string ShortName => _machine.Model switch
+    {
+        AtariModel.Atari400 => "400",
+        AtariModel.Atari1200XL => "1200XL",
+        AtariModel.Atari600XL => "600XL",
+        AtariModel.Atari800XL => "800XL",
+        AtariModel.Atari65XE => "65XE",
+        AtariModel.Atari130XE => "130XE",
+        _ => "800"
+    };
 
     // The ROMs' row: the OS, the floating point package and the cartridges.
     private string RomText()
     {
         ReadOnlySpan<byte> image = _machine.Bus.Roms.Image;
-        List<string> names =
-        [
-            AtariSdkModules.OsVersionOf(image[0x0800..]) switch
-            {
-                AtariSdkModules.OsRevisionA => "OS rev. A",
-                AtariSdkModules.OsRevisionB => "OS rev. B",
-                AtariSdkModules.OsPal => "PAL OS",
-                _ => "OS"
-            },
-            "floating point"
-        ];
+        List<string> names = _machine.Model.IsXl
+            ? [AtariSdkModules.XlOsVersionOf(image) is { } xl ? $"XL OS rev. {xl}" : "XL OS"]
+            :
+            [
+                AtariSdkModules.OsVersionOf(image[0x0800..]) switch
+                {
+                    AtariSdkModules.OsRevisionA => "OS rev. A",
+                    AtariSdkModules.OsRevisionB => "OS rev. B",
+                    AtariSdkModules.OsPal => "PAL OS",
+                    _ => "OS"
+                },
+                "floating point"
+            ];
+
+        if (!_machine.Bus.Roms.Basic.IsEmpty)
+        {
+            string revision = AtariSdkModules.BasicVersionOf(_machine.Bus.Roms.Basic) is { } builtIn
+                ? $" rev. {(char)('A' + builtIn - 1)}"
+                : "";
+
+            string built = SdkBasic && !SdkRoms ? " from the SDK's source" : "";
+            names.Add($"built-in Atari BASIC{revision}{(BasicOff ? " (off)" : "")}{built}");
+        }
 
         if (_machine.Bus.Left is { } left)
         {
             // BASIC built beside the OS's dumps says so itself; built with the OS, the row's end says it of both.
             names.Add(AtariSdkModules.BasicVersionOf(left.Rom) is { } basic
-                ? $"Atari BASIC rev. {(char)('A' + basic - 1)}" + (SdkBasic && !SdkRoms ? " from the SDK's source" : "")
+                ? $"Atari BASIC rev. {(char)('A' + basic - 1)}" + (SdkBasic && !SdkRoms && !_machine.Model.IsXl ? " from the SDK's source" : "")
                 : $"left cartridge, {left.Size / 1024} KB");
         }
 
@@ -527,9 +618,23 @@ internal sealed partial class AtariDebugTarget
         _held = 0;
     }
 
-    // The RAM from $0700 to the top of memory, and nothing above it to $8000 on a machine with less than 32 KB.
+    // The RAM from $0700 to the top of memory, and nothing above it to $8000 on a machine with less than 32 KB. The XL's
+    // self-test and the 130XE's banks are in it while they are mapped.
     private DebugRegion[] Ram()
     {
+        AtariMemoryArea bank = _machine.Bus.Area(0x4000);
+        AtariMemoryArea test = _machine.Bus.Area(0x5000);
+        if (bank == AtariMemoryArea.ExtendedRam || test == AtariMemoryArea.SelfTest)
+        {
+            return
+            [
+                new("RAM", 0x0700, 0x4000 - 0x0700, "ram"),
+                Window(0x4000, 0x1000),
+                Window(0x5000, 0x0800),
+                Window(0x5800, 0x2800)
+            ];
+        }
+
         int top = Math.Min(_machine.Bus.RamSize, 0x8000);
         return top >= 0x8000
             ? [new("RAM", 0x0700, 0x8000 - 0x0700, "ram")]
@@ -540,7 +645,10 @@ internal sealed partial class AtariDebugTarget
     private DebugRegion Window(ushort start, int length) => _machine.Bus.Area(start) switch
     {
         AtariMemoryArea.Ram => new("RAM", start, length, "ram"),
-        AtariMemoryArea.LeftCartridge => new("Left cartridge", start, length, "rom"),
+        AtariMemoryArea.LeftCartridge => new(_machine.Model.IsXl ? "Cartridge" : "Left cartridge", start, length, "rom"),
+        AtariMemoryArea.BuiltInBasic => new("Atari BASIC, built in", start, length, "rom"),
+        AtariMemoryArea.SelfTest => new("Self-test, in the OS ROM", start, length, "rom"),
+        AtariMemoryArea.ExtendedRam => new("The second 64 KB, a bank of it", start, length, "ram"),
         AtariMemoryArea.RightCartridge => new("Right cartridge", start, length, "rom"),
         _ => new("Nothing mapped here", start, length, "none")
     };

@@ -397,13 +397,30 @@ SegmentPointerAddress:
     jmp Fetch::Skip2
 .endproc
 
-; StandardProcedures: MemoryAvailable, and 1.2's own.
+; StandardProcedures: MemoryAvailable, and each release's own.
 .scope StandardProcedures continued
 
 ;; <MEMA at StandardProcedures::MemoryAvailable>: pushes how many words are free between the heap and <ProgramStackTop>.
+;; Before 1.0 the heap's directory counts as free.
 ;; Also: MEMAVAIL (UCSD20)
 .proc MemoryAvailable
     sec
+.if VERSION < 100
+    ; With a directory on the heap, count from where it starts.
+    ldy #SyscomRecord::DIRECTORY + 1
+    lda (SyscomPointer),y
+    beq NoDirectory
+    lda ProgramStackTop
+    dey
+    sbc (SyscomPointer),y
+    tax
+    lda ProgramStackTop+1
+    iny
+    sbc (SyscomPointer),y
+    jmp Push
+
+    NoDirectory:
+.endif
     lda ProgramStackTop
     sbc HeapTop
     tax
@@ -411,6 +428,7 @@ SegmentPointerAddress:
     sbc HeapTop+1
 
     ; Push it in words.
+    Push:
     lsr a
     pha
     txa
@@ -418,6 +436,58 @@ SegmentPointerAddress:
     pha
     jmp Fetch::Skip2
 .endproc
+
+.if VERSION < 100
+;; Standard procedure 25, the number that UCSD's SIN has: sets the pathname of a file that <ReadSegment> reads segments
+;; from. Its parameters, from the top of the stack: the pathname's address, and which file. Only
+;; <SEGMENT_FILE_PROGRAM> can be set; for another it does nothing. 1.0 has none, as its segments' files are open.
+.proc SetSegmentFile
+
+    ;; The pathname, a Pascal string.
+    Name = Pointer
+
+    ;; Where it goes, <ProgramFileName>.
+    FileName = Pointer2
+
+    ; Pop the parameters.
+    pla
+    sta Name
+    pla
+    sta Name+1
+    pla
+    tax
+    pla
+    cpx #SEGMENT_FILE_PROGRAM
+    bne Done
+
+    ; Find the file's pathname.
+    lda XBytes+DataBase+1
+    sta XBytes+Name+1
+    txa
+    asl a
+    tax
+    lda SegmentFileNames,x
+    sta FileName
+    lda SegmentFileNames+1,x
+    sta FileName+1
+    lda #0
+    sta XBytes+FileName+1
+
+    ; Copy the length, and then the characters from the last.
+    ldy #0
+    lda (Name),y
+    sta (FileName),y
+    tay
+    NextCharacter:
+    lda (Name),y
+    sta (FileName),y
+    dey
+    bne NextCharacter
+
+    Done:
+    jmp Fetch::Skip2
+.endproc
+.endif
 
 .if VERSION >= 120
 ;; Standard procedure 15: pushes the word on top of the stack again. It came with 1.2.

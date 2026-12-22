@@ -18,7 +18,7 @@ import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
-import { basicRomRefusal, crowdsCartridge, describeSetup, driveOptions, isUsable, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
+import { atariBasicRefusal, basicRomRefusal, describeSetup, driveOptions, isUsable, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
 
 /** Where an off machine came from, which decides how it boots. */
 export type OffSource =
@@ -467,10 +467,9 @@ export class OffMachine {
         if (holdsDoubleSidedDisk(this.file ?? this.saved.get(target.configuration), option, value)) {
             return `${this.name ?? "The machine"} has a double-sided disk in a drive, so it keeps its 1571.`;
         }
-        // A cartridge holds the left slot, where BASIC would go.
-        if (crowdsCartridge(configuration, option, value)) {
-            return `${this.name ?? "The machine"} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
-        }
+        // A cartridge holds the left slot, where BASIC would go, or covers an XL's or XE's built-in BASIC.
+        const basicOut = atariBasicRefusal(this.name ?? "The machine", configuration, option, value);
+        if (basicOut !== undefined) return basicOut;
         // A launch of a machine file that gives the setting itself keeps it, as the host puts what a launch gives over
         // the file. A project target's launch of a machine file is refused outright: the host gives it its target's catalog machine and
         // options, over the file, in more ways than are worth following here.

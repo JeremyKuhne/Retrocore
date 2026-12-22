@@ -48,6 +48,7 @@ internal sealed partial class SourceMapModule : IDebugModule
     private readonly int _relocation;
     private readonly bool _wholeImage;
     private readonly Func<IDebugMemory, uint, bool>? _condition;
+    private readonly bool _equates;
     private DocumentationSet? _documentation;
 
     /// <summary>
@@ -71,13 +72,19 @@ internal sealed partial class SourceMapModule : IDebugModule
     ///  What must be true of memory for the statement at an address to apply, besides holding its bytes: for a program
     ///  whose addresses other programs share, some of whose bytes there can happen to be the same.
     /// </param>
+    /// <param name="equates">
+    ///  The CPU whose memory the source's constants name, for a source of equates alone, such as a system's low-memory
+    ///  globals, or null: with no code to use them, all of them are address constants while
+    ///  <paramref name="condition"/>, asked of address 0, is true.
+    /// </param>
     internal SourceMapModule(
         AssemblyResult result,
         Enum? area,
         bool collapseSingleStatementMacros = false,
         int relocation = 0,
         bool wholeImage = false,
-        Func<IDebugMemory, uint, bool>? condition = null)
+        Func<IDebugMemory, uint, bool>? condition = null,
+        IsaDescription? equates = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         Area = area;
@@ -85,6 +92,7 @@ internal sealed partial class SourceMapModule : IDebugModule
         _relocation = relocation;
         _wholeImage = wholeImage;
         _condition = condition;
+        _equates = equates is not null;
 
         // Statements emit in source order, so each invocation's statements are contiguous.
         _addressMask = 0xFFFF;
@@ -207,7 +215,14 @@ internal sealed partial class SourceMapModule : IDebugModule
         foreach ((string name, long value) in plain) { _symbols.TryAdd(name, value); }
 
         _labels = [.. labels.OrderBy(label => label.Value).ThenBy(label => label.Name, StringComparer.Ordinal)];
-        _addressConstants = AddressConstantsOf(result, sourceNames, relocation);
+        _addressConstants = equates is null
+            ? AddressConstantsOf(result, sourceNames, relocation)
+            :
+            [
+                .. result.SymbolDefinitions
+                    .Where(symbol => symbol.IsConstant && symbol.Value >= 0)
+                    .Select(symbol => (symbol.Name, symbol.Value, equates, symbol.Location?.Path))
+            ];
     }
 
     /// <inheritdoc/>
@@ -240,11 +255,12 @@ internal sealed partial class SourceMapModule : IDebugModule
     /// <remarks>
     ///  <para>
     ///   At least half its instructions are in memory and meet the module's condition; data, such as a buffer of zeros,
-    ///   matches empty RAM too.
+    ///   matches empty RAM too. A source of equates has neither, and applies where its condition is met.
     ///  </para>
     /// </remarks>
     public bool InMemory(IDebugMemory memory)
     {
+        if (_equates) { return _condition?.Invoke(memory, 0) ?? true; }
         int instructions = _statements.Count(statement => !statement.Data);
         int held = 0, missed = 0;
         foreach (Statement statement in _statements)
@@ -404,6 +420,7 @@ internal sealed partial class SourceMapModule : IDebugModule
     public DocumentationSet Documentation => _documentation ??= DocumentationSet.Create(
         DebugDocumentation.Parse(_result.SourceMap
             .SelectMany(entry => Levels(entry.Location))
+            .Concat(_equates ? _result.SymbolDefinitions.Select(symbol => symbol.Location?.Path ?? "") : [])
             .Where(path => path.Length != 0)
             .Select(Path.GetFullPath),
             _result),

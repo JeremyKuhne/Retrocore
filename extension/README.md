@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 600XL, 800XL, 65XE and 130XE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II and 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -111,7 +111,7 @@ No launch.json is needed to start a machine. Without dumps, the Apple II family 
 TRS-80s run ROMs assembled from the SDK's sources, so there is nothing else to set up; the
 Color Computer 1, 2 and 3 run Color, Extended and Disk BASIC and the CoCo 3's ROM from
 their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC Micro its MOS, BASIC, DFS and
-character ROM, the Atari 400 and 800 their OS, floating point package, Atari BASIC and the
+character ROM, the Atari 400, 800, XL and XE their OS, floating point package, Atari BASIC and the
 810's firmware, and the Kaypro II and 4 their monitor ROMs from their source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K and 512K need MAME's `mac128k` and `mac512k` dumps
@@ -159,7 +159,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800, Atari 400, Atari 600XL, Atari 800XL, Atari 65XE and Atari 130XE, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -183,7 +183,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge; on the TI-99/4A, a `.wav`
      in CS1, which plays when the console first reads the tape input with CS1's motor running;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
-     for it, or a cartridge (`.rom` or `.car`), in the left slot in place of BASIC; on
+     for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
      the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
      cartridge port; on the ColecoVision and Adam, a cartridge in its slot; on the TI-99/4A, a standard, paged or
      Mini Memory board's `.rpk` or a ROM image of up to 8 KB in its cartridge port;
@@ -1655,16 +1655,19 @@ Lock** and **40/80** (which lock down until pressed again), **Clr**, **Home**, *
 The Machine view lists the Datasette and the drives; its **Add Card** puts a 1571 or a 1541 on
 a free device, 8 to 11. **Start Machine** takes a tape or a disk for the 128 too.
 
-## Debugging on the Atari 400 and 800
+## Debugging on the Atari 400, 800, XL and XE
 
-`"machine": "atari800"` debugs an Atari 800 or 400, chosen by `model` (`atari800`, the
-default, or `atari400`), with the same source debugging, call stack, cycle counts and
-`Keeps:` checks. The machine is configured by:
+`"machine": "atari800"` debugs an Atari 800, 400, 600XL, 800XL, 65XE or 130XE, chosen by
+`model` (`atari800`, the default, `atari400`, `atari600xl`, `atari800xl`, `atari65xe` or
+`atari130xe`), with the same source debugging, call stack, cycle counts and `Keeps:`
+checks. The machine is configured by:
 
-- `video` (`ntsc` or `pal`, which runs the PAL OS), `os` (`b` or `a`) and `chip`
-  (`gtia` or `ctia`);
-- `ramKilobytes`: 8 to 48 in steps of 8, 48 on the 800 and 16 on the 400 by default;
-- `basicCartridge`: Atari BASIC's revision in the left slot, `c`, `b`, `a` or `none`;
+- `video` (`ntsc` or `pal`, on which the 400 and 800 run the PAL OS), `os` (`b` or `a`) and `chip`
+  (`gtia` or `ctia`), the last two the 400's and 800's only;
+- `ramKilobytes`: 8 to 48 in steps of 8, 48 on the 800 and 16 on the 400 by default; on
+  the 600XL 16 (the default) or 64;
+- `basicCartridge`: Atari BASIC's revision in the left slot, `c`, `b`, `a` or `none`; on an
+  XL or XE the built-in BASIC's revision, or `none` to start with it off;
 - `cartridge`, a left cartridge (`.rom` or `.car`), which then holds no BASIC, and
   `rightCartridge`, the 800's right slot (an 8 KB `.rom` or a right-slot `.car`);
 - `diskDrives` (0 to 4), `diskDrive` (`atari810`, the 810 at the hardware level, or
@@ -1678,7 +1681,7 @@ default, or `atari400`), with the same source debugging, call stack, cycle count
   over the picture is the pen, in port 1.
 
 The OS, the floating point package, Atari BASIC and the 810's firmware are built from the
-SDK's sources, so both models need nothing else, and debugging steps into the sources.
+SDK's sources, so every model needs nothing else, and debugging steps into the sources.
 The OS, the floating point package and each cartridge slot are memory areas of their own,
 so a breakpoint in BASIC stops only while its cartridge is in. MAME's dumps (such as
 `co12399b.rom`), from `romDirectory`, `RETROCORE_ATARI_ROMS` or the cache's
@@ -1692,7 +1695,7 @@ after the OS and BASIC have started for `bootSeconds` (2 by default);
 The panel shows the screen and takes ATASCII: **Backspace** for BACK S, **Home** for
 CLEAR, **Tab** for TAB, arrows for the cursor keys and **Pause** for BREAK. VS Code keeps
 the function keys, so START, SELECT, OPTION, BREAK and SYSTEM RESET are on the key bar;
-each is held for a tenth of a second. **Joystick** makes the numeric keypad a joystick, in
+each is held for a tenth of a second. The XL and XE have HELP there too. **Joystick** makes the numeric keypad a joystick, in
 port 1 and then port 2. **Ctrl+F12** or **Ctrl+Break** turns the machine
 off and on. See the [Atari guide](../docs/Atari800.md) for what is emulated.
 

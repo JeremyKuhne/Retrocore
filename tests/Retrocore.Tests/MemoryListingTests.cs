@@ -5,7 +5,9 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
+using Retrocore.Cpu.M68000;
 using Retrocore.Cpu.M6809;
+using Retrocore.Cpu.Tms9900;
 using Retrocore.Cpu.W65C816;
 using Retrocore.Cpu.Z80;
 using Retrocore.Debug;
@@ -180,5 +182,50 @@ public sealed class MemoryListingTests
         SortedDictionary<int, string> names = new() { [0x0012] = "DEST" };
         string text = ListingOperands.Named(branch.ToString(), target, shown, names);
         text.Should().EndWith("DEST", branch.ToString()).And.Contain("$12,", branch.ToString());
+    }
+
+    /// <summary>
+    ///  Each address a 68000 instruction gives has its name, and an immediate or an offset from a register of the same
+    ///  value does not.
+    /// </summary>
+    /// <param name="words">The instruction's words, in hexadecimal.</param>
+    /// <param name="expected">The text with names.</param>
+    /// <param name="target">The address to go to, or null for none.</param>
+    [TestMethod]
+    [DataRow("2038016A", "MOVE.L [Ticks].W,D0", 0x016A)]
+    [DataRow("23F8016A00010000", "MOVE.L [Ticks].W,[Start]", 0x016A)]
+    [DataRow("21F8016A016A", "MOVE.L [Ticks].W,[Ticks].W", 0x016A)]
+    [DataRow("31FC016A016A", "MOVE.W #$016A,[Ticks].W", 0x016A)]
+    [DataRow("2178016A016A", "MOVE.L [Ticks].W,[$016A,A0]", 0x016A)]
+    [DataRow("2168016A016A", "MOVE.L [$016A,A0],[$016A,A0]", null)]
+    [DataRow("20388000", "MOVE.L [Top].W,D0", 0xFF8000)]
+    [DataRow("203901010000", "MOVE.L [Start],D0", 0x1_0000)]
+    [DataRow("203AFFFE", "MOVE.L [Start,PC],D0", 0x1_0000)]
+    [DataRow("4EB900010000", "JSR [Start]", 0x1_0000)]
+    [DataRow("60FE", "BRA Start", 0x1_0000)]
+    [DataRow("2010", "MOVE.L [A0],D0", null)]
+    public void M68000OperandsAreNamed(string words, string expected, int? target)
+    {
+        byte[] bytes = Convert.FromHexString(words);
+        Disassembler.TryDecode(bytes, 0x1_0000, M68000Isa.InstructionSet, out DisassembledInstruction move)
+            .Should().BeTrue();
+
+        SortedDictionary<int, string> names = new() { [0x016A] = "Ticks", [0x1_0000] = "Start", [0xFF8000] = "Top" };
+        ListingOperands.Named(move, directPage: null, names).Should().Be(expected, move.ToString());
+        ListingOperands.OperandAddress(move, directPage: null).Target.Should().Be(target);
+    }
+
+    /// <summary>
+    ///  A TMS 9900 symbolic address has its name, and an indexed one with the same base after it does not.
+    /// </summary>
+    [TestMethod]
+    public void Tms9900OperandsAreNamed()
+    {
+        byte[] bytes = [0xC8, 0x60, 0x83, 0x00, 0x83, 0x00];
+        Disassembler.TryDecode(bytes, 0x6000, Tms9900Isa.InstructionSet, out DisassembledInstruction move)
+            .Should().BeTrue();
+
+        SortedDictionary<int, string> names = new() { [0x8300] = "Buffer" };
+        ListingOperands.Named(move, directPage: null, names).Should().Be("MOV @Buffer,@$8300(R1)", move.ToString());
     }
 }

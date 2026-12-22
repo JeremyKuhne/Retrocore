@@ -27,11 +27,6 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
 {
     private const string ControllersOff = "controllers off";
 
-    /// <summary>
-    ///  The controller ports: four, on the 400 and 800.
-    /// </summary>
-    internal const int PortCount = 4;
-
     // The port the light pen is in; game controllers' joysticks take the ones after it.
     private const int PenPort = 0;
 
@@ -49,8 +44,8 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
         [("up", Up), ("down", Down), ("left", Left), ("right", Right), ("fire", Fire)];
 
     private readonly AtariBus _bus = bus;
-    private readonly int[] _keys = new int[PortCount];
-    private readonly int[] _controllers = new int[PortCount];
+    private readonly int[] _keys = new int[bus.Model.ControllerPorts];
+    private readonly int[] _controllers = new int[bus.Model.ControllerPorts];
     private bool _penButton;
 
     // Held while the ports are worked out and set: game controllers change them from their own thread, and the requests
@@ -64,9 +59,14 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     internal AtariControllerType Type { get; private set; }
 
     /// <summary>
+    ///  Gets the controller ports: four on the 400 and 800, two on the XL and XE.
+    /// </summary>
+    internal int Ports => _keys.Length;
+
+    /// <summary>
     ///  Gets the paddles' readings, 1 to 228, or null for one that is not there.
     /// </summary>
-    internal int?[] Paddles { get; } = new int?[PortCount * 2];
+    internal int?[] Paddles { get; } = new int?[bus.Model.ControllerPorts * 2];
 
     /// <summary>
     ///  Plugs the controllers into the ports, and starts reading game controllers into them.
@@ -106,7 +106,7 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
         lock (_lock)
         {
             int first = Type == AtariControllerType.LightPen ? PenPort + 1 : 0;
-            for (int port = 0; port < PortCount; port++)
+            for (int port = 0; port < Ports; port++)
             {
                 int index = port - first;
                 ControllerState? controller = index >= 0 && index < controllers.Count ? controllers[index] : null;
@@ -127,15 +127,15 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     }
 
     /// <summary>
-    ///  Answers <c>retro/joystick</c>: a port's joystick as the display's keys hold it, by <c>port</c> 1 to 4 and
-    ///  <c>up</c>, <c>down</c>, <c>left</c>, <c>right</c> and <c>fire</c>.
+    ///  Answers <c>retro/joystick</c>: a port's joystick as the display's keys hold it, by <c>port</c>, 1 to
+    ///  <see cref="Ports"/>, and <c>up</c>, <c>down</c>, <c>left</c>, <c>right</c> and <c>fire</c>.
     /// </summary>
     /// <param name="args">The request's arguments.</param>
     /// <returns>The ports, as <see cref="State"/>.</returns>
     internal JsonObject Joystick(JsonObject args)
     {
         int port = args.Int("port") ?? throw new ArgumentException("port is required.");
-        if (port is < 1 or > PortCount) { throw new ArgumentException($"port must be 1 to {PortCount}."); }
+        if (port < 1 || port > Ports) { throw new ArgumentException($"port must be 1 to {Ports}."); }
         int held = 0;
         foreach ((string name, int flag) in s_switches)
         {
@@ -182,7 +182,7 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     private JsonObject State()
     {
         JsonObject state = [];
-        for (int port = 0; port < PortCount; port++) { state[$"port{port + 1}"] = Switches(Held(port)); }
+        for (int port = 0; port < Ports; port++) { state[$"port{port + 1}"] = Switches(Held(port)); }
         return state;
     }
 
@@ -225,7 +225,7 @@ internal sealed class AtariControllerInput(AtariBus bus) : DisposableBase
     // Sets the ports, under _lock.
     private void Apply()
     {
-        for (int port = 0; port < PortCount; port++)
+        for (int port = 0; port < Ports; port++)
         {
             int held = Held(port);
             _bus.SetJoystick(port, held & (Up | Down | Left | Right));

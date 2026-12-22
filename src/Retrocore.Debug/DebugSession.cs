@@ -1980,7 +1980,9 @@ internal sealed partial class DebugSession
 
             // The routine an operating system call reached is named with the call, such as a CP/M program's OPEN_FILE.
             DebugFrame[] callers = FramesOf(thread);
-            if (cpu + 1 < callers.Length && processor.SystemCallMade(callers[cpu + 1]) is { } made)
+            if (cpu + 1 < callers.Length
+                && !calls.IsInterrupted(cpu + 1)
+                && processor.SystemCallMade(callers[cpu + 1]) is { } made)
             {
                 name += $" ({made})";
             }

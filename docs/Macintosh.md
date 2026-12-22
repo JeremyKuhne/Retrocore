@@ -63,7 +63,21 @@ A System disk for the 128K or 512K is a 400K disk, with System 1 to 3.
 
 Breakpoints, stepping and the call stack work in the ROM and in RAM, over the 68000's 24-bit addresses, as on the
 [Lisa](Lisa.md). Addresses are read as the board decodes them now: until the ROM turns the overlay off, soon after a
-reset, the ROM is at 0 and RAM at `$600000`. The Toolbox's traps don't have their names yet.
+reset, the ROM is at 0 and RAM at `$600000`.
+
+The Toolbox and the Operating System are called with trap words, `$A000` to `$AFFF`, and the Disassembly view writes
+them as *Inside Macintosh*'s macros, with their flags: `_GetNextEvent`, `_NewHandle ,SYS,CLEAR`. A trap is a call: a
+step over runs its routine, and the call stack shows the macro with the routine it reached, as `(_GetNextEvent)` after
+its name. A step out of a Toolbox routine stops after the word. The ROM's dispatcher calls an Operating System routine
+itself, so there the macro is on the dispatcher's frame, and a step out stops in the dispatcher first. A word with
+`,AUTOPOP`, which returns to the caller of the routine that holds it, is a jump to its routine, and a step over stops
+there. A routine that pulls its return address into a register to drop its arguments, as many of the Toolbox's do, stays
+in the call stack until it returns. The names cover the 128K ROM's traps too, which only a system that adds them, such
+as one with HFS, has on these models. The Memory view shows trap words as data.
+
+The system's low-memory globals, such as `Ticks` at `$016A` and `ResErr` at `$0A60`, have *Inside Macintosh*'s names in
+expressions and, once the ROM has turned the overlay off, in the Memory view and its listing, from the SDK's
+[`LowMemory.asm`](../src/Retrocore.Machines.Macintosh/Roms/LowMemory.asm).
 
 ## What is not modeled
 

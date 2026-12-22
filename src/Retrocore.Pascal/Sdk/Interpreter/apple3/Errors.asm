@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; Execution errors: an entry for each error the interpreter raises, which loads its number and goes to
 ;; <ExecutionError::Report>. Report records the error in SYSCOM and calls SYSTEM.PASCAL's execution error handler,
-;; EXECERROR (UCSD20). A stack overflow, which leaves no room for that call, puts up its own message instead.
+;; EXECERROR (UCSD20). A stack overflow, which leaves no room for that call, puts up its own message instead from 1.0.
 
 ;; The address of <InterpTable>, which <LoadSegment> relocates an assembled procedure's .INTERP words by.
 InterpAddress:
@@ -137,6 +137,7 @@ ExitFromUncalledProc:
     lda #ERROR_EXIT_FROM_UNCALLED_PROC
     jmp Report
 
+.if VERSION >= 100
 ;; What <StackOverflow> writes at the bottom of the screen.
 OverflowMessage:
     .byte OverflowMessageEnd - * - 1
@@ -161,6 +162,24 @@ StackOverflow:
     pha
     jsr ShowMessage
     jmp Restart
+.else
+;; Reports <ERROR_STACK_OVERFLOW>, after it gives back the heap's directory and moves <HeapTop> down by
+;; <OVERFLOW_ROOM>, to make room for the error's own call.
+StackOverflow:
+    jsr FreeDirectory
+    lda HeapTop
+    sec
+    sbc #OVERFLOW_ROOM
+    sta HeapTop
+    bcs ReportOverflow
+    dec HeapTop+1
+ReportOverflow:
+    lda #ERROR_STACK_OVERFLOW
+    jmp Report
+
+;; How many bytes of the heap <StackOverflow> takes.
+OVERFLOW_ROOM = 100
+.endif
 
 ;; Reports <ERROR_INTEGER_OVERFLOW>. Nothing in the interpreter jumps here.
 IntegerOverflow:
@@ -200,8 +219,8 @@ UserIo:
     lda #ERROR_USER_IO
     jmp Report
 
-;; Reports <ERROR_UNIMPLEMENTED>: for the standard procedures SIN to SQT, before 1.2 for <EFJ> and <NFJ>, and for what
-;; the System Utilities' interpreter leaves out.
+;; Reports <ERROR_UNIMPLEMENTED>: for the standard procedures SIN to SQT (before 1.0, COS to SQT), before 1.2 for <EFJ>
+;; and <NFJ>, and for what the later System Utilities' interpreter leaves out.
 Unimplemented:
     lda #ERROR_UNIMPLEMENTED
     jmp Report

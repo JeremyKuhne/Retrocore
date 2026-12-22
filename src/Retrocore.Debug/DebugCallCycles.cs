@@ -8,10 +8,14 @@ namespace Retrocore.Debug;
 
 /// <summary>
 ///  Records the cycles of each calling source line's latest call (a 6502 <c>JSR</c>, a Z80 <c>CALL</c> or
-///  <c>RST</c>, a 68000 <c>JSR</c>, <c>BSR</c> or <c>TRAP</c>), from the call through the return to the instruction
-///  after it.
+///  <c>RST</c>, a 68000 <c>JSR</c>, <c>BSR</c>, <c>TRAP</c> or line A word), from the call through the return to the
+///  instruction after it.
 /// </summary>
 /// <remarks>
+///  <para>
+///   A call whose routine takes its arguments off the stack, as Pascal's and most of the Macintosh Toolbox's do, comes
+///   back above where it was made, and is not recorded.
+///  </para>
 ///  <para>
 ///   Calls are followed by one stack pointer, the active one. On a 68000, a <c>TRAP</c> from user mode, or an
 ///   exception taken during a user-mode call, moves to the supervisor stack; when that stack's pointer is above the

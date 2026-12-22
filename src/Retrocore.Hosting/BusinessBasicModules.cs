@@ -87,6 +87,8 @@ internal sealed class BusinessBasicModules
         foreach ((string source, int origin) in records is { } start ? Loaded(start, bank) : [])
         {
             (string Source, int Origin, byte Bank) key = (source, origin, bank);
+            // INVOKE can leave a stale copy of the records before the ones it moved, so a record can come twice.
+            if (found.ContainsKey(key)) { continue; }
             if (Assemble(source, origin) is not { } code || !Matches(code, bank)) { continue; }
             if (!_mapped.TryGetValue(key, out SourceMapModule? module))
             {

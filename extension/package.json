@@ -2440,7 +2440,7 @@
               },
               "mockingboard": {
                 "type": "boolean",
-                "description": "IIe: whether the Mockingboard is in slot 4. Off unless sound is mockingboard; the Retro Devices view's Add Card puts it in while debugging."
+                "description": "IIe: whether the Mockingboard is in slot 4. Off unless sound is mockingboard; the Retro Devices view's Add Card puts it in while debugging. Apple IIgs: true puts it in slot 4 in place of the mouse, heard with the machine's own sound; Add Card puts it in any slot."
               },
               "softCard3": {
                 "type": "integer",
@@ -2583,7 +2583,7 @@
               },
               "batteryRam": {
                 "type": "string",
-                "description": "Apple IIgs: a file that keeps the clock chip's 256 bytes of RAM, the Control Panel's settings, between sessions, as the battery does. When it exists it loads before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). Without it the firmware starts with its defaults."
+                "description": "Apple IIgs: a file that keeps the clock chip's 256 bytes of RAM, the Control Panel's settings, between sessions, as the battery does. When it exists it loads before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint), and when a card goes in or out while the machine is off. Without it the firmware starts with its defaults."
               },
               "proFiles": {
                 "type": "array",
@@ -2597,7 +2597,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 7,
-                      "description": "The card's slot: 1 to 7 on the Apple II (not 3 on a IIe), 1 to 4 on the Apple III."
+                      "description": "The card's slot: 1 to 7 on the Apple II (not 3 on a IIe) and the Apple IIgs, 1 to 4 on the Apple III."
                     },
                     "image": {
                       "type": "string",
@@ -2605,7 +2605,7 @@
                     }
                   }
                 },
-                "description": "Apple II and Apple III: ProFile interface cards, each with Apple's ProFile hard disk. The Apple II card boots ProDOS from it; on the Apple III, SOS reaches it through .PROFILE in SOS.DRIVER (the System Utilities disk's is set for slot 4). None by default; the Retro Devices view's Add Card puts one in while debugging."
+                "description": "Apple II, Apple IIgs and Apple III: ProFile interface cards, each with Apple's ProFile hard disk. The Apple II card boots ProDOS from it; on the Apple III, SOS reaches it through .PROFILE in SOS.DRIVER (the System Utilities disk's is set for slot 4). None by default; the Retro Devices view's Add Card puts one in while debugging."
               },
               "logpointLimit": {
                 "type": "integer",

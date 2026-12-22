@@ -24,8 +24,8 @@ namespace Retrocore.Debug;
 ///   and address (<see cref="HostFile"/>). <c>get image --all folder</c> copies every file, its directories as folders;
 ///   a file that does not read is reported, the rest are copied, and the exit code is 1. A file that reads though
 ///   something is wrong with it is copied, with a warning. What is wrong with the volume, such as a directory that breaks
-///   off, is reported too, and also makes the exit code 1, since files may be missing; so are sectors that did not read,
-///   which do not.
+///   off, is reported too, and also makes the exit code 1, since files may be missing; so are sectors that the image
+///   marks bad, which do not.
 ///  </para>
 /// </remarks>
 internal static class MediaCommand

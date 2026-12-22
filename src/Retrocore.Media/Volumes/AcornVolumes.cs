@@ -74,10 +74,16 @@ internal static class AcornVolumes
         }
 
         FlatVolume volume = new("Acorn DFS", name, new(Math.Max(0, sectors - used), sectors, SectorSize, "sectors"));
-        foreach ((AcornDfsEntry entry, string? problem) in entries)
+        foreach ((AcornDfsEntry entry, string? damage) in entries)
         {
             AcornDfsFile file = entry.File;
-            byte[]? contents = problem is null ? file.Data : null;
+            byte[]? contents = damage is null ? file.Data : null;
+            string? problem = damage;
+            if (contents is not null && (entry.StartSector * SectorSize) + contents.Length > image.Length)
+            {
+                problem = "The image ends before the file does, and the rest reads as zeros.";
+            }
+
             volume.Add(
                 new(
                     file.FullName,

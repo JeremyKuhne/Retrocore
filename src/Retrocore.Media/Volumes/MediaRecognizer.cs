@@ -142,10 +142,11 @@ public static class MediaRecognizer
         if (G64Format.IsG64(image))
         {
             (byte[] Image, IReadOnlyList<string> Unreadable)? sectors = Attempt<(byte[], IReadOnlyList<string>)?>(() => D64Format.Write(G64Format.Read(image)));
+            List<string> notes = [.. (sectors?.Unreadable ?? []).Select(place => $"Did not read, so it is zeros: {place}.")];
             return Or(
                 "G64",
-                sectors is { } read && CommodoreVolumes.Read(read.Image) is { } volume ? [new("G64", [volume], read.Unreadable)] : [],
-                sectors?.Unreadable);
+                sectors is { } read && CommodoreVolumes.Read(read.Image) is { } volume ? [new("G64", [volume], notes)] : [],
+                notes);
         }
 
         if (G64Format.IsG71(image)) { return Or("G71", []); }

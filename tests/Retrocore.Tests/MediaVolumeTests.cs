@@ -412,6 +412,10 @@ public class MediaVolumeTests
             volume.Space.Should().Be(new VolumeSpace(397, 400, 256, "sectors"));
         }
 
+        IMediaVolume cut = Single(image[..((2 * 256) + 1)], "ssd", "SSD");
+        cut.List()[0].Problem.Should().Contain("ends before the file");
+        cut.Read("$.OLD").Should().HaveCount(3);
+
         AcornDfsDisk first = AcornDfsDisk.Create();
         first.Title = "FRONT";
         AcornDfsDisk second = AcornDfsDisk.Create();

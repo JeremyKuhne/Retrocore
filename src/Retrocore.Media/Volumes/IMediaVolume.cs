@@ -11,8 +11,8 @@ namespace Retrocore.Media.Volumes;
 ///  <para>
 ///   A damaged file does not stop a volume from opening: it is listed with a <see cref="MediaFile.Problem"/>, and the
 ///   other files read. What is wrong with the volume itself is in <see cref="Problems"/>, but a volume whose directory
-///   cannot be followed at all does not open. A sector the image could not read is in its
-///   <see cref="MediaReading.Notes"/>; the files that use it are not marked.
+///   cannot be followed at all does not open. A sector the image marks bad is in the
+///   <see cref="MediaReading.Notes"/>, and the files that use it are not marked.
 ///  </para>
 ///  <para>
 ///   Paths are the ones <see cref="List"/> gives. Only a volume with directories splits them at <c>/</c>; in any other, a

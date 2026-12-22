@@ -29,5 +29,6 @@ display, drives, the extension's and Desktop's machine entries, and MBASIC as a 
 - **The rest of the hardware.** The keyboard's bell as sound; the serial port receiving from a host file or pipe;
   SIO and PIO interrupts, if any software uses them; the 81-232 ROM and the Kaypro 4's double-sided
   drives.
-- **Performance.** The Kaypro runs through the Z80 core's general path; measure it with the Desktop's PGO workloads
-  once a Kaypro workload exists.
+- **Performance.** The Kaypro runs through the Z80 core's general path. The Desktop's profile trains on it, idle, since
+  2026-12-21, which made it about 2.5 times as fast natively
+  ([measurements](CoreOptimization.md#the-desktops-profile-trained-on-the-other-machines-2026-12-21)).

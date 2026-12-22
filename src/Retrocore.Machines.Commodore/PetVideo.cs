@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Runtime.InteropServices;
+
 namespace Retrocore.Machines.Commodore;
 
 /// <summary>
@@ -92,7 +94,10 @@ public sealed class PetVideo : IVideoSource, ICharacterSet
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
-        (byte red, byte green, byte blue) = Phosphor == PetPhosphor.Green ? ((byte)0, (byte)0xFF, (byte)0) : ((byte)0xFF, (byte)0xFF, (byte)0xFF);
+        // Red, green, blue and alpha, as one value in the order they are in memory; green sets green and alpha.
+        uint dark = MemoryMarshal.Read<uint>([0, 0, 0, 0xFF]);
+        uint lit = Phosphor == PetPhosphor.Green ? MemoryMarshal.Read<uint>([0, 0xFF, 0, 0xFF]) : uint.MaxValue;
+        Span<uint> dotsOut = MemoryMarshal.Cast<byte, uint>(pixels);
         for (int y = 0; y < Lines; y++)
         {
             bool lowercase;
@@ -111,19 +116,15 @@ public sealed class PetVideo : IVideoSource, ICharacterSet
                 codes = _videoRam.AsSpan((y >> 3) * Columns, Columns);
             }
 
-            Span<byte> row = pixels.Slice(y * Width * 4, Width * 4);
+            Span<uint> row = dotsOut.Slice(y * Width, Width);
             for (int column = 0; column < Columns; column++)
             {
                 byte code = codes[column];
                 int dots = enabled ? Dots(code, y & 7, lowercase) : 0;
-                for (int x = 0; x < 8; x++)
+                Span<uint> cell = row.Slice(column * 8, 8);
+                for (int x = 0; x < cell.Length; x++)
                 {
-                    bool lit = (dots & (0x80 >> x)) != 0;
-                    int offset = ((column * 8) + x) * 4;
-                    row[offset] = lit ? red : (byte)0;
-                    row[offset + 1] = lit ? green : (byte)0;
-                    row[offset + 2] = lit ? blue : (byte)0;
-                    row[offset + 3] = 0xFF;
+                    cell[x] = (dots & (0x80 >> x)) != 0 ? lit : dark;
                 }
             }
         }

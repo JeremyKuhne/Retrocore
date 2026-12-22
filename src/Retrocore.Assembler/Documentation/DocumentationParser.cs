@@ -21,6 +21,11 @@ public static partial class DocumentationParser
 
     // Keywords that start a free-standing topic, as in Natural Docs.
     private static readonly string[] s_topicKeywords = ["Section", "Title", "Group", "Topic", "Topics", "About"];
+    private static readonly string[] s_textKeywords =
+    [
+        .. s_topicKeywords,
+        "Routine", "Function", "Table", "Constant", "Constants", "Variable", "Macro", "Enum", "Struct", "File"
+    ];
 
     /// <summary>
     ///  Parses a source file's documentation comments.
@@ -374,8 +379,7 @@ public static partial class DocumentationParser
         if (colon <= 0 || char.IsWhiteSpace(line[0])) { return null; }
         string keyword = line[..colon].Trim();
         string title = line[(colon + 1)..].Trim();
-        string[] keywords = [.. s_topicKeywords, "Routine", "Function", "Table", "Constant", "Constants", "Variable", "Macro", "Enum", "Struct", "File"];
-        foreach (string candidate in keywords)
+        foreach (string candidate in s_textKeywords)
         {
             if (candidate.Equals(keyword, StringComparison.OrdinalIgnoreCase) && title.Length != 0)
             {

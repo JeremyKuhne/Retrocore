@@ -48,9 +48,10 @@ namespace Retrocore.Machines.Apple2gs;
 ///   in no document here.
 ///  </para>
 ///  <para>
-///   Not modeled yet, and reading 0: the serial ports, the game port's fourth switch, <c>$C060</c>, the Mega II's own
-///   mouse, which the machine does not use, the test-mode registers and the slots. A read of a switch with no state to
-///   give sees the byte the video fetched in its cycle, as on the IIe.
+///   Not modeled yet, and reading 0: the game port's fourth switch, <c>$C060</c>, the Mega II's own mouse, which the
+///   machine does not use, the test-mode registers and the slots. A read of a switch with no state to give sees the
+///   byte the video fetched in its cycle, as on the IIe. A look without a read's effects gives 0 for the serial
+///   controller's and the IWM's registers.
 ///  </para>
 /// </remarks>
 public sealed class MegaII
@@ -86,6 +87,9 @@ public sealed class MegaII
     {
         _clock = clock;
         Video = new(this, clock, characters);
+        PrinterPort = new(Scc, channelB: false, "serial1", "Printer port", "RS-422 serial port");
+        ModemPort = new(Scc, channelB: true, "serial2", "Modem port", "RS-422 serial port");
+        Scc.Transmitted = (channelB, value) => (channelB ? ModemPort : PrinterPort).Send(value);
         Disks = new(Iwm, () => _clock.Now / ClocksPerIwmClock);
         Reset();
         clock.MegaII = this;
@@ -174,6 +178,27 @@ public sealed class MegaII
     public Iwm Iwm { get; } = new();
 
     /// <summary>
+    ///  Gets the serial controller, whose channel A is port 1 and channel B port 2. Its clock is the color reference,
+    ///  and both channels have the 3.6864 MHz crystal on RTxC [6, sheet 4].
+    /// </summary>
+    public Scc8530 Scc { get; } = new(
+        ticksPerSecond: 14_318_182,
+        pclk: 3_579_545,
+        rtxcA: 3_686_400,
+        rtxcB: 3_686_400);
+
+    /// <summary>
+    ///  Gets port 1, for a printer. A far end that is ready asserts its handshake input, which is the controller's CTS,
+    ///  and its general purpose input, DCD.
+    /// </summary>
+    public SccSerialPort PrinterPort { get; }
+
+    /// <summary>
+    ///  Gets port 2, for a modem.
+    /// </summary>
+    public SccSerialPort ModemPort { get; }
+
+    /// <summary>
     ///  Gets the disk port's drives.
     /// </summary>
     public DiskPort Disks { get; }
@@ -191,7 +216,8 @@ public sealed class MegaII
         (_interruptFlags & _interruptEnables) != 0
             || Vgc.InterruptRequest
             || Adb.InterruptRequest
-            || Sound.Doc.InterruptRequest;
+            || Sound.Doc.InterruptRequest
+            || Scc.InterruptRequest;
 
     /// <summary>
     ///  Gets the speaker's toggle state.
@@ -240,6 +266,7 @@ public sealed class MegaII
         Iwm.Run(_clock.Now / ClocksPerIwmClock);
         Iwm.Reset();
         Sound.Reset();
+        Scc.Reset();
         SetDiskInterface(0);
     }
 
@@ -394,6 +421,8 @@ public sealed class MegaII
         byte value = address switch
         {
             <= 0xC010 or (>= 0xC024 and <= 0xC027) => Adb.Read(address),
+            0xC038 or 0xC039 => Scc.ReadControl(channelB: address == 0xC038),
+            0xC03A or 0xC03B => Scc.ReadData(channelB: address == 0xC03A),
             >= 0xC03C and <= 0xC03F => Sound.Read(address),
             >= 0xC0E0 and <= 0xC0EF when IsDiskPort => Iwm.Read(address & 0x0F, _clock.Now / ClocksPerIwmClock),
             _ => Peek(address)
@@ -419,6 +448,8 @@ public sealed class MegaII
             case 0xC029: NewVideo = value; break;
             case 0xC02D: SlotSelect = value; break;
             case 0xC031: SetDiskInterface(value); break;
+            case 0xC038 or 0xC039: Scc.WriteControl(channelB: address == 0xC038, value); break;
+            case 0xC03A or 0xC03B: Scc.WriteData(channelB: address == 0xC03A, value); break;
             case >= 0xC03C and <= 0xC03F: Sound.Write(address, value); break;
             case 0xC041: _interruptEnables = (byte)(value & (QuarterSecond | Blanking)); break;
             case 0xC068: SetState(value); break;
@@ -427,6 +458,17 @@ public sealed class MegaII
                 break;
             default: Access(address, write: true); break;
         }
+    }
+
+    /// <summary>
+    ///  Brings the serial controller and what is sent to its ports to the present.
+    /// </summary>
+    internal void RunSerial()
+    {
+        int elapsed = (int)Math.Min(_clock.Now - Scc.Now, int.MaxValue);
+        Scc.RunTo(_clock.Now);
+        PrinterPort.Sender.Advance(elapsed);
+        ModemPort.Sender.Advance(elapsed);
     }
 
     private void SetDiskInterface(byte value)

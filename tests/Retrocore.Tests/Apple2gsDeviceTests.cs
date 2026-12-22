@@ -582,4 +582,51 @@ public class Apple2gsDeviceTests
         Write(machine, 0xC031, 0xFF);
         Read(machine, 0xC031).Should().Be(0xC0);
     }
+
+    /// <summary>
+    ///  The serial controller's channel A is port 1, at <c>$C039</c> and <c>$C03B</c>, and channel B port 2, at
+    ///  <c>$C038</c> and <c>$C03A</c> [1 ch. 7]: each sends at the rate of the 3.6864 MHz crystal [6, sheet 4] and
+    ///  interrupts for what it receives.
+    /// </summary>
+    /// <param name="control">The port's control register.</param>
+    /// <param name="data">The port's data register.</param>
+    [TestMethod]
+    [DataRow(0xC039u, 0xC03Bu)]
+    [DataRow(0xC038u, 0xC03Au)]
+    public void ThePortsSendAndReceive(uint control, uint data)
+    {
+        Apple2gsMachine machine = Machine();
+        MegaII megaII = machine.Bus.MegaII;
+        bool isPrinter = control == 0xC039;
+        SccSerialPort port = isPrinter ? megaII.PrinterPort : megaII.ModemPort;
+        SccSerialPort other = isPrinter ? megaII.ModemPort : megaII.PrinterPort;
+
+        // 9600 bits a second, 8 bits and a stop bit, each received character interrupting.
+        byte[] setup = [4, 0x44, 11, 0xD0, 12, 10, 13, 0, 14, 1, 3, 0xC1, 5, 0x68, 1, 0x10, 9, 0x08];
+        foreach (byte value in setup) { Write(machine, control, value); }
+        port.CyclesPerCharacter.Should().Be(14_915);
+
+        Write(machine, data, (byte)'A');
+        Run(machine, 0.0009);
+        port.Device.Held.ToArray().Should().BeEmpty("a character takes 1.04 ms");
+        Run(machine, 0.0003);
+        port.Device.Held.ToArray().Should().Equal((byte)'A');
+        other.Device.Held.ToArray().Should().BeEmpty();
+
+        megaII.InterruptRequest.Should().BeFalse();
+        port.Sender.Send("B"u8);
+        Run(machine, 0.0001);
+        megaII.InterruptRequest.Should().BeTrue();
+        machine.Bus.Peek(data);
+        megaII.InterruptRequest.Should().BeTrue("a look has no effect");
+        Read(machine, data).Should().Be((byte)'B');
+        megaII.InterruptRequest.Should().BeFalse();
+
+        port.Sender.Send("C"u8);
+        Run(machine, 0.002);
+        megaII.InterruptRequest.Should().BeTrue();
+        megaII.Reset();
+        megaII.InterruptRequest.Should().BeFalse();
+        megaII.Scc.MasterInterruptControl.Should().Be(0xC0, "the reset turns interrupts off");
+    }
 }

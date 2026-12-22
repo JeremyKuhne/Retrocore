@@ -272,7 +272,7 @@ public sealed class TelediskTests
     ///  cylinders on 2 sides, its single-density boot track, 16 512-byte sectors on the rest, and the track that
     ///  Teledisk listed over more than one turn, with its sectors once each and the second sector 3 it found, pinned by
     ///  digest; and saves as IMD with nothing lost. MAME 0.264 and 0.289 refuse the image for that track (see
-    ///  <c>docs/backlog/Trs80Model3AndModel2.md</c>). The test is inconclusive without the image.
+    ///  <c>docs/Trs80Model3And2.md</c>). The test is inconclusive without the image.
     /// </summary>
     [TestMethod]
     public void ReadsTrsdosII()

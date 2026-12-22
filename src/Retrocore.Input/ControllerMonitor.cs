@@ -98,7 +98,7 @@ public sealed class ControllerMonitor : DisposableBase
                 controllers.Read(states);
                 if (changed || !states.SequenceEqual(last))
                 {
-                    Volatile.Write(ref _names, [.. controllers.Names]);
+                    if (changed) { Volatile.Write(ref _names, [.. controllers.Names]); }
                     _changed(states);
                     (last, states) = (states, last);
                     changed = false;

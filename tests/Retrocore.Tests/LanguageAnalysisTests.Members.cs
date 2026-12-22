@@ -8,7 +8,7 @@ using Retrocore.Documentation;
 
 namespace Retrocore.Tests;
 
-// The editor's handling of a struct member's historical name (docs/backlog/MemberDocumentation.md).
+// The editor's handling of a struct member's historical name (docs/DocComments.md).
 public sealed partial class LanguageAnalysisTests
 {
     // A strict file whose struct has an anonymous union of documented members, used by their old names. The probes' old

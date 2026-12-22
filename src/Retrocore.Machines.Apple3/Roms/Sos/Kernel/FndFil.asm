@@ -43,9 +43,10 @@ NOFIND:
 ;; NOFREE set, for CREATE. When there is none and CFLAG is set, a full subdirectory is extended by a block,
 ;; and the parent's entry for it updated; the root directory's size is fixed.
 ;;
-;; The kernel of September 1981 has no CFLAG: it never extends a directory. When it finds no free entry it leaves
-;; D_ENTNUM as it was. It also gives CPTERR for a subdirectory whose password-enable byte does not have exactly five
-;; bits set.
+;; The kernel of September 1981 has no CFLAG: it never extends a directory. It has CREATE test D_ENTNUM instead of
+;; NOFREE. <PREPROOT> clears that once, for the root directory, but going down to a subdirectory clears only NOFREE.
+;; So a free entry passed on the way down stays in D_ENTBLK and D_ENTNUM when the last directory is full. That kernel
+;; also gives CPTERR for a subdirectory whose password-enable byte does not have exactly five bits set.
 ;;
 ;; A pathname that names only a volume gives BADPATH, with a made-up entry for the volume directory in DFIL
 ;; that OPEN can use.
@@ -431,7 +432,7 @@ LOKNAM2:
 ;; In:    PATHNML = the parsed pathname
 ;; Out:
 ;;   carry   = set for an error
-;;   A       = the error: VNFERR, DUPVOL, XIOERROR, or one from the device
+;;   A       = the error: VNFERR, DUPVOL, NOTSOS, XIOERROR, or one from the device
 ;;   VCBPTR  = the volume's VCB entry
 ;;   DEVNUM  = its device, also in D_DEV
 ;;   D_HEAD  = the root directory's first block, also in BLOKNML/BLOKNMH
@@ -1066,7 +1067,8 @@ TFBERR:
     rts
 
 ;; Adds the set bits of the bitmap block in GBUF, its free blocks, to the count in SCRTCH, and records in NOFREE
-;; the first bitmap block that has any.
+;; the first bitmap block that has any. The kernel of September 1981 takes the size's high byte as it is, not less 1,
+;; so on a volume of exactly 4,096 blocks the number it records is one too high.
 ;; In:    GBUF = the bitmap block, SCRTCH/SCRTCH+1 = the count so far, BMCNT = the bitmap blocks left after this
 ;; Out:   SCRTCH/SCRTCH+1 = the new count, NOFREE = the first bitmap block with space, once there is one
 ;; Uses:  A, X, Y

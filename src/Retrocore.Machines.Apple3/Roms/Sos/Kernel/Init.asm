@@ -137,7 +137,8 @@ CLKICR = $11                        ;; the clock chip's interrupt control regist
 CLKSTBY = $16                       ;; the clock chip's standby interrupt register, selected through Z_REG
 CLOCK = $C070                       ;; the clock chip's data address
 
-;; Sets the pseudo clock from the copy saved in the RAM under the D 6522, and turns off the clock chip's interrupts.
+;; Sets the pseudo clock from the copy saved in the RAM under the D 6522, and turns off the clock chip's interrupts
+;; (not in the kernel of September 1981).
 ;;
 ;; The saved copy is 10 bytes at $FFD0 in the hidden RAM ($8F:FFD0), then a checksum byte: $A5 exclusive-ORed with
 ;; each of the 10. If the checksum is wrong the pseudo clock is cleared. The clock chip's register is chosen by the

@@ -485,7 +485,7 @@ GOTPRFX:
 ;;   DATPTR  = the data block buffer
 ;;   TINDX   = the index block buffer
 ;;   VCBPTR  = the volume's VCB entry
-;;   DEVNUM  = the file's device, also in D_DEV
+;;   DEVNUM  = the file's device, also in D_DEV (from February 1982 on)
 ;; Uses:  X, Y
 ;; See:   <GTBUFFRS>, <BFMGR>
 FINDFCB:
@@ -525,7 +525,7 @@ SVFCBLO:
 ;;   DATPTR  = the data block buffer
 ;;   TINDX   = the index block buffer
 ;;   VCBPTR  = the volume's VCB entry
-;;   DEVNUM  = the file's device, also in D_DEV
+;;   DEVNUM  = the file's device, also in D_DEV (from February 1982 on)
 ;; Uses:  X, Y
 ;; See:   <GTBUFFRS>
 FNDFCBUF:
@@ -544,7 +544,7 @@ FNDFCBUF:
 ;;   DATPTR  = the data block buffer
 ;;   TINDX   = the index block buffer
 ;;   VCBPTR  = the volume's VCB entry
-;;   DEVNUM  = the file's device, also in D_DEV
+;;   DEVNUM  = the file's device, also in D_DEV (from February 1982 on)
 ;; Uses:  X, Y
 ;; See:   <FINDFCB>, <SVCBADR>
 GTBUFFRS:
@@ -661,7 +661,7 @@ GETDNUM:
 ;;   X       = the volume's VCB entry
 ;;   VCBPTR  = the same entry
 ;;   DEVNUM  = the device
-;; Uses:  Y, SCRTCH, TOTDEVS, PATHNML, NFOPEN
+;; Uses:  Y, SCRTCH, TOTDEVS, PATHNML, NFOPEN (from February 1982 on)
 ;; See:   <SYNPATH>, <GETDNUM>, <VERFYVOL>
 SRCHDEV:
     jsr GETDNUM

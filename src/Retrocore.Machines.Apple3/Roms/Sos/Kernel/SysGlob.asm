@@ -77,7 +77,7 @@ USERNMI:
 SERR:
     .byte $00
 
-;; Called for the debug system call; as it stands, it returns past the call to its caller's caller.
+;; Where SCMGR goes for the debug system call; as it stands, it returns to SCMGR's caller.
 ;;
 ;; Its four bytes are there to be patched with a JMP to a debugger.
 ;; See: <SCMGR>
@@ -127,7 +127,7 @@ SOSVERL = * - SOSVER                ;; the version's length
     .else
     .byte "(C) 1980, 1981 BY APPLE COMPUTER INC."
     .endif
-E1908 = $1908                       ;; the mouse driver's flag, which the disk driver sets while it reads or writes
+E1908 = $1908                       ;; the mouse driver's flag, set while the disk driver works (from February 1982 on)
 SZPAGE = $1800                      ;; SOS's zero page
 SXPAGE = $1400                      ;; SOS's extend page: the X bytes of pointers in SZPAGE
 SSPAGE = $0100                      ;; SOS's stack page

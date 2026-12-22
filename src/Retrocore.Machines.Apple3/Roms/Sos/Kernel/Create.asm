@@ -8,9 +8,9 @@
 ;; CREATE: makes a new file or subdirectory, allocating and clearing the blocks for its initial size.
 ;;
 ;; The pathname's last name must not exist, and its directory must have a free entry; a full subdirectory is
-;; extended by a block (<LOOKFILE>, with <CFLAG> set). The option list, up to 9 bytes, gives the file type, the
-;; auxiliary type, the storage type and the size to allocate, in that order; what it leaves out is 0, and the
-;; storage type defaults to a file.
+;; extended by a block (<LOOKFILE>, with <CFLAG> set) from February 1982 on. The option list, up to 9 bytes,
+;; gives the file type, the auxiliary type, the storage type and the size to allocate, in that order; what it
+;; leaves out is 0, and the storage type defaults to a file.
 ;;
 ;; For a file (a storage type below 4) the size picks the kind: one block or less is a seedling, up to 256
 ;; blocks a sapling with one index block, and more a tree with a master index. Every block is allocated and its
@@ -20,8 +20,9 @@
 ;; The new entry allows every access. It is written with the creation date, the parent's file count goes up by
 ;; one, and the volume's bitmap is written back.
 ;;
-;; The kernel of September 1981 does not extend a directory. It takes D_ENTNUM for the sign of a free entry, which
-;; <LOOKFILE> sets but never clears, so in a full directory an entry number left from an earlier call passes the test.
+;; The kernel of September 1981 does not extend a directory, and takes D_ENTNUM for the sign of a free entry. When the
+;; last directory is full, that can be a free entry <LOOKFILE> passed in a directory above it: the new entry then goes
+;; there, while the file count that goes up is the full directory's. Without one, CREATE gives DIRFULL.
 ;; In:
 ;;   PATHNML = the parsed pathname (from <SETPATH>)
 ;;   C_XLIST = the option list, C_XLEN = its length
@@ -47,7 +48,7 @@ TSTFNF:
     .if VERSION >= 110
     lda NOFREE
     .else
-    lda D_ENTNUM                    ; LOOKFILE sets it for a free entry, but does not clear it for none
+    lda D_ENTNUM                    ; not cleared between directories, so it can be from one above
     .endif
     bne CREAT1                      ; a free entry was found
     lda #DIRFULL
@@ -571,7 +572,7 @@ DERROR2:
 ;; H_ATTR, read first when it is another block.
 ;;
 ;; The kernel of September 1981 then goes up the tree: in each parent directory it dates the subdirectory's entry, up to
-;; the volume directory.
+;; the volume directory. It leaves D_ENTNUM and H_ENTLN changed.
 ;; In:
 ;;   DFIL     = the entry
 ;;   D_DEV    = the device
@@ -593,6 +594,8 @@ MODTIME:
     bpl MODTIME
 
 ;; Writes the entry in DFIL back to its directory, and updates the header, without setting the modification date.
+;;
+;; The kernel of September 1981 still dates the entries above it, as <DREVISE> says, when DATELO is not 0.
 ;; In:
 ;;   DFIL     = the entry
 ;;   D_DEV    = the device

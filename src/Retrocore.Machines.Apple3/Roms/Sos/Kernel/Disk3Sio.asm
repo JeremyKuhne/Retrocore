@@ -8,11 +8,12 @@
 ;; caller has encoded it). The system VIA's vertical-blanking interrupts are off while the sector moves, and other
 ;; interrupts are let in as the caller allows (<FIXIRQ>). An interrupt during the transfer retries the sector. After
 ;; 4 read errors (<R_IOERR>), or when the sector cannot be found, the head is recalibrated once (<R_RECAL>) and it
-;; all starts again. While it runs, <E1908> is nonzero, which keeps the mouse
-;; driver from interrupting.
+;; all starts again. While it runs, <E1908> is nonzero, which keeps the mouse driver from interrupting; the kernel of
+;; September 1981 does not set it.
 ;; In: TRACK, SECTOR = the sector, BUF = the buffer, D_COMMAND = 0 to read or 1 to write, D_UNITNUM = the drive,
 ;;   MONTIMEL/MONTIMEH = the spin-up time left, as <UNITSEL> set it
-;; Out: carry = clear and A = 0 on success, carry = set and A = XIOERROR or XNOWRITE on an error, X = 0
+;; Out: carry = clear and A = 0 on success, carry = set and A = XIOERROR or XNOWRITE on an error, X = 0 (from
+;;   February 1982 on)
 ;; Uses: A, X, Y, the driver's page-zero work area, VBLSAVE
 ;; See: <FINDSECT>, <RECAL>, <MYSEEK>, <MAIN>, <WRITEREQ>
 SECTORIO:

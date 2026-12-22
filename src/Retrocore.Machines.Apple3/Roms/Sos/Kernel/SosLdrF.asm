@@ -619,8 +619,8 @@ SLOP = <($F8-*)                     ;; the padding's length, to put INITMODULE a
     .byte $C6, $C1, $80, $C9, $96, $A0, $A0, $94, $D2, $D5, $A6, $AE, $A2, $CC, $D3, $80
     .byte $85, $BA, $D6, $D5
     .endif
-; INITMODULE: the $200 bytes the loader keeps for INIT (Init.asm), which runs here at ORGINIT. INIT is $1B2 bytes;
-; padding fills the rest.
+; INITMODULE: the $200 bytes the loader keeps for INIT (Init.asm), which runs here at ORGINIT. INIT is
+; LENINIT bytes; padding fills the rest.
 INITMODULE:
 .scope INIT
     .include "Init.asm"

@@ -10,8 +10,8 @@ using Retrocore.Media;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies that the debugger shows the source of the SOS release in memory, 1.3 or one of the two of 1.1, on SOS disks built from the
-///  SDK's sources.
+///  Verifies that the debugger shows the source of the SOS release in memory, 1.3 or 1.1 of either date, on
+///  SOS disks built from the SDK's sources.
 /// </summary>
 [TestClass]
 public sealed class SosKernelModulesTests

@@ -61,21 +61,27 @@ code is 1.3's, at the same addresses. The differences:
 
 The kernel of 31 January 1982, on Washington Apple Pi's sys-03b disk, differs from it only in its date.
 
-The kernel of 4 September 1981, on the Business BASIC 1.1 disk, calls itself SOS 1.1 too. `VERSION = 109` builds it; the
-number only puts it before the other. Beyond what sets 1.1 of 1982 apart from 1.3, it differs from that one in these:
+The kernel of 4 September 1981, on the Business BASIC 1.1 disk, calls itself SOS 1.1 too. `VERSION = 109` builds it: a
+number of our own, one below the other's. Beyond what sets 1.1 of 1982 apart from 1.3, it differs from that one mainly
+in these:
 
-- `CREATE` can't extend a full subdirectory. It takes a nonzero `D_ENTNUM` for a sign that `LOOKFILE` found a free entry,
-  but `LOOKFILE` never clears it, so in a full directory a number left from an earlier call passes the test.
+- `CREATE` can't extend a full subdirectory. It takes a nonzero `D_ENTNUM` for a sign that `LOOKFILE` found a free
+  entry, but that can be one passed in a directory above. The new file's entry then goes into that directory, while
+  the full one's file count goes up.
 - Changing a directory entry also dates the entries of the directories above it, up to the volume directory.
 - A new subdirectory gets a password: seven bytes of page 2. Its password-enable byte comes from a table of eight,
   though always the first, `$76`. A subdirectory whose byte doesn't have five bits set gives `CPTERR`.
-- A volume can't take over the control block of one with no open files, and a disk that isn't a SOS volume ends a search
-  by volume name with `NOTSOS`, so the devices after it aren't tried.
-- `SET_FILE_INFO` always sets the backup bit when its list has five bytes or more: its copy loop goes back
-  too far. It refuses attribute bit 4, as 1.3 does.
+- A search by volume or device name fails when it needs a volume control block and all are taken. Later ones take over
+  one whose volume has no open files, as `VOLUME` always did. A disk that isn't a SOS volume ends a search by volume
+  name with `NOTSOS`, so the devices after it aren't tried.
+- `SET_FILE_INFO` always sets the backup bit when its list has five bytes or more: its copy loop goes back too far. It
+  refuses attribute bit 4, as 1.3 does.
 - The event queue has 24 entries instead of 7.
 - `SYSERR` keeps its return address in zero page `$07` and `$08`, over whatever is there, instead of in `SDEATH_REGS`.
-- INIT doesn't turn off the clock chip's interrupts, and the disk driver doesn't tell the mouse driver when it is busy.
+- The newline mode's bit in a file control block is `$20` instead of `$10`.
+- On a volume of exactly 4,096 blocks, the bitmap block remembered as the first with free blocks is one too high.
+- INIT doesn't turn off the clock chip's interrupts, and has the system VIA take the clock's line on its other edge,
+  and the disk driver doesn't tell the mouse driver when it is busy.
 - OPRMSG runs at `$DDFC`, IPL at `$DF56`, UMGR at `$E482`, DISK3 at `$E890`, SYSERR at `$EDF0` and DEVMGR at `$EEC4`. The
   modules after them are where they are in 1.3.
 

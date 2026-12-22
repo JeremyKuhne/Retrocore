@@ -8,8 +8,8 @@
 ;;   VERSION picks the release, and must be set before this file is read (the default is 130):
 ;;   - 130: SOS 1.3, dated 01-NOV-82
 ;;   - 110: SOS 1.1, dated 1-FEB-82, on the System Demo, SOS 1.1 System Utilities and Pascal 1.0 disks
-;;   - 109: SOS 1.1 as dated 04-SEP-81, on the Business BASIC 1.1 disk. It calls itself 1.1 too; 109 only
-;;     puts it before the later one.
+;;   - 109: SOS 1.1 as dated 04-SEP-81, on the Business BASIC 1.1 disk. It calls itself 1.1 too; 109 is a
+;;     number of our own, one below the later one's.
 ;;
 ;;   Assembled at $2000 for $5600 bytes, each is byte-identical to that release's SOS.KERNEL.
 

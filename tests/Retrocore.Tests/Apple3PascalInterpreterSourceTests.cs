@@ -124,8 +124,8 @@ public sealed class Apple3PascalInterpreterSourceTests
             symbols);
     }
 
-    // Where each build's header goes, or the start of the page its code starts in, so that nothing comes before it in the
-    // output.
+    // Where each build's header goes, or the start of the page its code starts in, so that nothing comes before it in
+    // the output.
     private static int Origin(int version, bool utilities) => (version, utilities) switch
     {
         (_, true) => 0x8300,

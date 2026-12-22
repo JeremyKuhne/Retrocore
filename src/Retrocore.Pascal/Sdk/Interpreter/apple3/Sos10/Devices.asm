@@ -2,8 +2,8 @@
 ;; Finding the SOS devices for the p-machine's units, in the first interpreter, and the BIOS's calls that every kind of
 ;; device handles the same way.
 ;;
-;; It has no table of errors: each call's result is SOS's own error number, or <IO_BAD_UNIT> for a unit with no device, but
-;; for `DeviceTable`'s.
+;; It has no table of errors: the BIOS's results are SOS's own error numbers, but for <IO_BAD_UNIT>, for an attached
+;; unit that is not there, and what `DeviceTable` leaves.
 
 ;; Takes a device as the printer, and opens it, when <DeviceName> is <PrinterName> and there is no printer yet.
 ;; In: Y = the SOS device number
@@ -365,8 +365,8 @@
 ;; What <UNITSTATUS at StandardProcedures::UnitStatus> does for every device: a SOS status or control request, as the
 ;; control word says.
 ;;
-;; The control word's bit 1 is set for control and clear for status, and bits 2-9 are SOS's code. Here bit 0 matters
-;; only for the remote line, whose request goes to its output device when the bit is clear.
+;; The control word's bit 1 is set for control and clear for status, and bits 2-9 are SOS's code. In this routine
+;; bit 0 matters only for the remote line, whose request goes to its output device when the bit is clear.
 ;; In:
 ;;   Stack = under the return address: the list's address, then the control word
 ;;   SosParameter = the SOS device number

@@ -6,7 +6,7 @@ Jeremy asked for the list and its order on 2026-12-18; the proposed decisions be
 changes them.
 
 Retrocore runs two 8080-family machines today: the [Altair 8800](Altair8800.md) (8080) and the
-[TRS-80 Model 100](Trs80Model100.md) with the Tandy 102 (80C85). The [CPU core](I8080.md) runs both chips.
+[TRS-80 Model 100](Trs80Model100.md) with the Tandy 102 (80C85). The [CPU core](../I8080.md) runs both chips.
 
 ## What counts
 
@@ -59,7 +59,7 @@ checked before its code is read (the per-file licences below were checked on 202
 
 Built in the ranking's order, except that the Kyotronic 85 and M10 come first because they are nearly free:
 
-1. **The Kyotronic 85 and Olivetti M10.** Already [phase 6 of the Model 100](Trs80Model100.md#phases) and nearly
+1. **The Kyotronic 85 and Olivetti M10.** Already [next for the Model 100](Trs80Model100.md#the-relatives) and nearly
    free.
 2. **The Tandy 200 and NEC PC-8201A (with the PC-8300)**, the rest of the Model 100 family, as machine models of
    their own.

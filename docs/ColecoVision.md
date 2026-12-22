@@ -15,4 +15,33 @@ discard that overlay for its mount generation. It is never described as a saved 
 to load a program over a bank-switching cartridge remains.
 
 The shared [cartridge contract](CartridgeSlots.md) describes the DAP fields and reset policy. The
-[Coleco Adam backlog](backlog/ColecoAdam.md#2-the-colecovision) has the hardware and ROM provenance.
+[Coleco Adam](ColecoAdam.md) plays the same cartridges. [The backlog](backlog/ColecoAdam.md) has what is left of both.
+
+## The machine
+
+- **The Z80** runs at 3.579545 MHz. The VDP's interrupt is its NMI. Each opcode fetch gets one wait clock, and an output
+  to the sound chip lasts 32 T-states in all, both as MAME has them. The ADAM Technical Reference Manual describes WAIT
+  stretching opcode fetches; the schematics were not read. The NMI's and INT's responses get no wait.
+- **Memory:** OS7 at `$0000`, 1 KB of RAM at `$6000`, mirrored to `$7FFF`, and the cartridge at `$8000`. OS7 is MAME's
+  `coleco` dump (`colecop` for PAL) or the SDK's build of
+  [`Os7.asm`](../src/Retrocore.Machines.Coleco/Roms/Os7.asm).
+- **The VDP** is a TMS9928A, or a TMS9929A with `video` `pal`. It draws a line at a time, as MAME's does, with MAME's
+  mixes of the undocumented modes. A program that writes to it too fast loses nothing, as in MAME, where a real chip
+  would.
+- **The sound chip** is an SN76489A, which `Sn76489` serves as it is: the A has the same noise two shifts later after
+  each restart, and the opposite output polarity.
+- **Bank-switched cartridges** are picked by size. Over 32 KB is a MegaCart (16 KB banks, the last fixed at `$8000`, a
+  read of `$FFC0`-`$FFFF` choosing the bank at `$C000`), and 1 or 2 MB an X-in-1 (32 KB games, the last at reset). The
+  debugger's reads don't switch banks.
+- **The Super Game Module** (`superGameModule`) adds an AY-3-8910 on ports `$50`-`$52`, 24 KB of RAM over
+  `$2000`-`$7FFF` by port `$53` and 8 KB over OS7 by port `$7F`.
+- **The controllers** have their keypads, joysticks, the Super Action Controller's four buttons and the spinners. The
+  Roller Controller's ball (`rollerController`) is port 1's spinner for X and port 2's for Y. A spinner pulses every
+  `500 / |speed|` ms, in MAME's dial units, and holds INT for 11 µs.
+
+## How it is checked
+
+`ColecoVisionOracleTests` match MAME 0.289 instruction for instruction, with T-states and registers, through OS7's first
+half second and Frogger's first second, and dot for dot on OS7's and Smurf Rescue's screens ten seconds in and an
+X-in-1's menu; the PAL machine is checked against `colecop`. MAME's screen runs at 5,369,317 Hz, the VDP's clock halved
+in whole hertz, so its frames drift against the Z80 and after 79 frames it takes an NMI one `HALT` later.

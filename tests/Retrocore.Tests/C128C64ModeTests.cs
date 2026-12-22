@@ -9,7 +9,7 @@ using Retrocore.Machines.Commodore.C64;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 128's C64 mode (plan phase D2): the MCR's bit 6 hands the map to the 64's PLA rules and C64 mode's ROM, and
+///  The 128's C64 mode: the MCR's bit 6 hands the map to the 64's PLA rules and C64 mode's ROM, and
 ///  the three ways in, <c>GO 64</c>, the Commodore key at reset and a 64 cartridge, reach the 64's BASIC or the
 ///  cartridge.
 /// </summary>

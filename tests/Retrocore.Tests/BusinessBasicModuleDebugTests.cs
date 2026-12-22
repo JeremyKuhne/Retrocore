@@ -187,11 +187,7 @@ public sealed class BusinessBasicModuleDebugTests
         BasicProgram hello = BasicProgram.Parse(string.Join('\n', program), BasicDialect.BusinessBasic).Program
             ?? throw new AssertFailedException("The program has an error.");
 
-        // The file starts with two bytes that only 1.0, 1.1 and 1.2 read: the length of the rest.
-        byte[] file = hello.ToImage();
-        file[0] = (byte)(file.Length - 2);
-        file[1] = (byte)((file.Length - 2) >> 8);
-        disk.Add("HELLO", BasicProgramType, 0, file);
+        disk.Add("HELLO", BasicProgramType, 0, hello.ToImage());
         return disk.Build(proDosOrder: false);
     }
 }

@@ -5,7 +5,7 @@ describes the program documents, the BASIC thread, variables, language support a
 **Import** and **Export** with two more kinds of media, beside text listings, tokenized files and the tapes they take
 now:
 
-- **Files on disk images**, once the media library writes them ([the media manager](MediaManager.md), phase 3, and phase
-  7 for TRSDOS 2.3 and NEWDOS/80): AppleSoft and Integer BASIC files on DOS 3.3 and ProDOS disks, and the Model I's Disk
-  BASIC files on TRSDOS and NEWDOS/80 disks.
+- **Files on disk images**: AppleSoft and Integer BASIC files on DOS 3.3 and ProDOS disks and Business BASIC's on SOS
+  disks, which the media library writes, and the Model I's Disk BASIC files on TRSDOS 2.3 and NEWDOS/80 disks, which
+  wait for [the media manager](MediaManager.md)'s phase 7.
 - **Color BASIC's cassettes**, as the blocks `CSAVE` writes.

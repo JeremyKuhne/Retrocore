@@ -1745,11 +1745,11 @@ public sealed class ProjectLaunchTests
                 lda  #'?' | $80
                 sta  PromptCharacter
                 jsr  GetLineNoPrompt
-                stx  Lengths
+                stx  a:Lengths
                 jsr  GetLine
-                stx  Lengths + 1
+                stx  a:Lengths + 1
                 jsr  GetLineAfterReturn
-                stx  Lengths + 2
+                stx  a:Lengths + 2
                 lda  InputBuffer
                 sta  Typed
                 lda  #1
@@ -1778,7 +1778,7 @@ public sealed class ProjectLaunchTests
             Done:
                 jmp  Done
             Keys:
-                inc  Count
+                inc  a:Count
                 lda  Count
                 and  #1
                 beq  Return

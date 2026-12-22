@@ -377,7 +377,8 @@ internal sealed class MemoryMap
         List<string> errors = [];
         List<(string Name, int Start, int End)> sections =
         [
-            .. result.Sections.Where(section => section.Size > 0)
+            // The map gives the first 64K; a section above it, in another of a 65C816's banks, is not checked.
+            .. result.Sections.Where(section => section.Size > 0 && section.Origin <= 0xFFFF)
                 .Select(section => (section.Name, section.Origin, Math.Min(0xFFFF, section.Origin + section.Size - 1)))
         ];
 

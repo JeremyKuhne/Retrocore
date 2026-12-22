@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import {
     changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes, markUnkept,
-    conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, readOnlyQuestion,
+    conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, newlyEjected, readOnlyQuestion,
     mountGeneration, recordingConflictQuestion, savedMessage, summary, tooltipLines, undoMessage, recordingRequest, type Device, type MediaRecovery, type MediaSource
 } from "../drives";
 
@@ -343,6 +343,16 @@ test("a machine that is off asks before it lets a changed disk go, as Undo canno
     assert.deepEqual(revert.buttons, ["Revert"]);
     assert.match(letGoQuestion("Drive 1", "discard", image).detail, /^work\.woz\. .*Undo/);
     assert.equal(letGoQuestion("Drive 1", "discard", image).message, "Discard work.woz ejected from Drive 1?");
+});
+
+test("a drive opens for a disk the machine just ejected, and not again for one already seen", () => {
+    const kept = (id: string) => ({ id, label: "work.woz", format: "WOZ", why: "ejected" as const, when: "", changed: true });
+    const first = { ...drive(false), id: "disk1", ejected: [kept("k-1")] };
+    const empty = { ...drive(false), id: "disk2" };
+    assert.deepEqual(newlyEjected([first, empty], new Set()), [first]);
+    assert.deepEqual(newlyEjected([first, empty], new Set(["k-1"])), [], "a drive closed since stays closed");
+    const second = { ...first, ejected: [kept("k-1"), kept("k-2")] };
+    assert.deepEqual(newlyEjected([second, empty], new Set(["k-1"])), [second], "another disk opens it again");
 });
 
 test("ejected feedback names the retained disk, not its mounted replacement, and names a separate Undo destination", () => {

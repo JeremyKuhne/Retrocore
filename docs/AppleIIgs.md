@@ -82,7 +82,30 @@ and sets its button with `pressed`.
 - The disk port's drives are `disk35d1`, `disk35d2`, `disk525d1` and `disk525d2`, and the ports `serial1` (the printer)
   and `serial2` (the modem) ([Devices.md](Devices.md)). A 3.5-inch disk that the machine ejects is kept for you to save.
 
+## Projects
+
+A [Retrocore project](../sdk/1/README.md) targets it as `apple2gs` (ROM 01) or `apple2gs-rom03`, in the `bare`
+environment, with `w65c816`, `65c02` or `6502` as its CPU:
+
+```json
+{
+  "sdk": "1",
+  "cpu": "w65c816",
+  "sources": ["main.s"],
+  "targets": { "gs": { "machine": "apple2gs", "environment": "bare" } }
+}
+```
+
+The program loads at `$2000` in bank `$00` and starts in emulation mode, so `w65c816` source starts with `.a8` and
+`.i8`, which say so to the assembler ([NativeAssembly.md](NativeAssembly.md#w65c816-tooling)). An instruction with no
+long form, such as `STX` or `INC`, takes a label with `a:`, as in `stx a:Count`. The SDK's memory map gives that bank,
+so the build checks the program's sections there and the debugger reports writes into what the Monitor keeps. A linker
+configuration of the target's own can put the program in another bank, which neither checks. `<machine.inc>`
+names the locations it shares with the IIe, its own registers, Super Hi-Res's memory in bank `$E1`, the Toolbox's
+dispatcher and the Monitor's routines, which a program calls in emulation mode.
+
 ## What is not there yet
 
-- A source of the ROMs, projects that target the Apple IIgs, and debugging its Applesoft programs line by line.
+- A source of the ROMs, and debugging its Applesoft programs line by line.
+- A `retrocore new` template, the portable `rc_` macros and system-disk environments for its projects.
 - Cards other than the Retrocore Block Controller, from the launch or from **Add Card**.

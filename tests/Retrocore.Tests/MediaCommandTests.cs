@@ -234,6 +234,25 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  Text and BASIC programs convert each way with <c>--text</c>.
+    /// </summary>
+    [TestMethod]
+    public void ConvertsTextAndPrograms()
+    {
+        string disk = Path.Join(_folder, "text.dsk");
+        string listing = Write("hello.bas", "10 PRINT 1\n"u8.ToArray());
+        Run(0, "new", disk, "dos33");
+        Run(0, "put", disk, listing, "--text").Should().EndWith("to HELLO.\n");
+        Run(0, "view", disk, "HELLO").Should().Contain("10 PRINT 1");
+        Run(0, "put", disk, Write("notes.txt", "One\n“Two”\n"u8.ToArray()), "NOTES", "--text").Should().Contain("became '?'");
+        Run(1, "put", disk, Write("raw.txt", [0xFF]), "--text").Should().Contain("not UTF-8 text");
+        Run(0, "get", disk, "--all", Path.Join(_folder, "text"), "--text");
+        File.ReadAllText(Path.Join(_folder, "text", "HELLO.bas")).Should().Be("REM retrocore applesoft\n10 PRINT 1\n");
+        Run(0, "get", disk, "notes", Path.Join(_folder, "text", "n"), "--text");
+        File.ReadAllText(Path.Join(_folder, "text", "n")).Should().Be("One\n?Two?\n");
+    }
+
+    /// <summary>
     ///  Converting an image writes another beside it, lists the formats there are, and writes none that loses something
     ///  unless told to.
     /// </summary>
@@ -356,6 +375,7 @@ public class MediaCommandTests
     [DataRow("put", "a")]
     [DataRow("put", "a", "b", "--address", "x")]
     [DataRow("rm", "a", "b", "--overwrite")]
+    [DataRow("ls", "a", "--text")]
     [DataRow("mv", "a", "b")]
     [DataRow("lock", "a")]
     [DataRow("ls", "a", "--type", "B")]

@@ -18,7 +18,7 @@ A target's angle-bracket includes search, in order:
 1. `machines/<machine>/`, the catalog id's own folder, such as `machines/apple2-iie-enhanced/`, when there is one;
 2. `machines/<family>/`, such as `machines/apple2/`;
 3. `environments/<environment>/`, such as `environments/bare/`;
-4. `cpus/<cpu>/`, then `cpus/<family's cpu>/`: `cpus/6502/` for every 65C02;
+4. `cpus/<cpu>/`, then `cpus/<family's cpu>/`: `cpus/6502/` for every 65C02 and the 65C816;
 5. `Sdk/1/`, so a model's header reaches its family's as `<machines/apple2/machine.inc>`;
 6. `Sdk/`, the ROM sources and their entries files, such as `<Roms/System/MonitorEntries.asm>`.
 
@@ -36,7 +36,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 
 | Header | Targets | What it gives |
 | --- | --- | --- |
-| `cpus/6502/cpu.inc` | every 6502 and 65C02 target | the stack's page and the three vectors |
+| `cpus/6502/cpu.inc` | every 6502, 65C02 and 65C816 target | the stack's page and the three vectors, and the 65C816's own |
 | `cpus/6809/cpu.inc` | every 6809 and 6309 target | the seven vectors at the top of memory, and the 6309's trap vector |
 | `cpus/tms9900/cpu.inc` | every TMS 9900 target | the vectors for reset, the interrupt levels, `XOP` and LOAD |
 | `cpus/z80/cpu.inc` | every Z80 target | where the Z80 starts at reset, where RST `$38` and interrupt mode 1 go, and where the NMI goes |
@@ -54,6 +54,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `environments/dos33/environment.inc` | `dos33` | DOS 3.3's page-3 vector from `$03D0`, from DosInit.asm, and `DOS_COMMAND`, the Ctrl-D that starts a command a program writes |
 | `machines/apple1/machine.inc` | `apple1` | the PIA, and the Woz Monitor's ECHO, PRBYTE, PRHEX and GETLINE, written here |
 | `machines/apple2/machine.inc` | every Apple II | `IIeEquates.asm`, `MonitorEntries.asm`, and nine more Monitor entries |
+| `machines/apple2gs/machine.inc` | `apple2gs`, `apple2gs-rom03` | `IIeEquates.asm`, the IIgs's own registers, Super Hi-Res's memory, the Toolbox's dispatcher, and the Monitor's routines a program most often calls |
 | `machines/apple3/machine.inc` | `apple3` | `Apple3Equates.asm`, and text page 1 |
 | `machines/pet/machine.inc` | every PET | `PetEquates.asm`, and the kernal's character in, character out and get |
 | `machines/c64/machine.inc` | `c64` | the screen and colour RAM and the screen's size, the VIC-II's, the SID's and CIA 1's keyboard registers, and the kernal's character in, character out, STOP key test, get, screen size and cursor place, written here |
@@ -203,19 +204,21 @@ The program wrote $C1 to $03F0, in the vectors: ... ($03D0-$03FF), which its mem
 
 The zero page is not watched, as a program sets the system's parameters there (the Apple II Monitor's prompt character
 and text window, say), which the maps leave the system's. Writes from 16 bytes below the stack pointer to 8 above it
-count as the stack's, wherever the stack is (on the 6502, only in page 1). The TMS 9900 has no stack, so all of a
-TI-99/4A program's writes count, its workspace registers' too, which are in memory. A `cpm` program on the Apple II runs
-on the SoftCard's Z80, which the guard does not watch. The launch option `memoryGuard` is `warn` (the default), `stop`,
-which also stops once the instruction ends, or `off`. A target's `memoryMap` that frees an area lets the program write
-it; a `reserved` area it adds may say `"writable": true`.
+count as the stack's, wherever the stack is (on the 6502, and on the 65C816 in emulation mode, only in page 1). On the
+Apple IIgs it watches the writes into bank `$00` that the program's code in that bank makes. The TMS 9900 has no stack,
+so all of a TI-99/4A program's writes count, its workspace registers' too, which are in memory. A `cpm` program on the
+Apple II runs on the SoftCard's Z80, which the guard does not watch. The launch option `memoryGuard` is `warn` (the
+default), `stop`, which also stops once the instruction ends, or `off`. A target's `memoryMap` that frees an area lets
+the program write it; a `reserved` area it adds may say `"writable": true`.
 
-The bare maps, from the ROM sources and the emulator (a test checks names from each `<machine.inc>` against them), and
-the TI-99/4A's from TI's *Editor/Assembler* manual:
+The bare maps, from the ROM sources and the emulator (a test checks names from each `<machine.inc>` against them), the
+Apple IIgs's from Apple's *Firmware Reference* and the emulator, and the TI-99/4A's from TI's *Editor/Assembler* manual:
 
 | Map | Loads at | Free RAM | Zero page |
 | --- | --- | --- | --- |
 | `apple2-48k`, `-32k`, `-16k` | `$6000`; `$0800` at 16K | `$0300-$03CF`, `$0800` to the top of RAM | `$06-$09`, `$FA-$FD` |
 | `apple1-4k` to `-32k` | `$0300` | `$0280` to the top of RAM | all but the Woz Monitor's `$24-$2B` |
+| `apple2gs` | `$2000` | bank `$00`'s `$0300-$03CF`, `$0800-$BFFF` | `$06-$09`, `$FA-$FD` |
 | `apple3` | `$2000` | `$0200-$03FF`, `$0C00-$BFFF` | `$00-$BF` |
 | `ti99-4a` | `$8300` | `$8300-$836F`, `$8380-$83BF` of the scratchpad | none |
 | `ti99-4a-32k` | `$A000` | the same, and `$2000-$3FFF` and `$A000-$FFFB` | none |

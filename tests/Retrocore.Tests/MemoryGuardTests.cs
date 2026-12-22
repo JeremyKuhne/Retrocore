@@ -156,6 +156,11 @@ public sealed class MemoryGuardTests
         top.Check(Program, 0x0000, 0xFFFF, 0x00).Should().BeNull("a push from SP $0000 writes $FFFF");
         top.Reset();
         top.Check(Program, 0x0000, 0xFFE0, 0x00).Should().NotBeNull("the write is not the stack's");
+
+        // A 65C816 in emulation mode keeps its stack in page 1, so a write just above the page is the program's.
+        guard.Reset();
+        guard.Check(Program, 0x01FF, 0x0200, 0x00).Should().BeNull("in native mode it is 1 above the stack pointer");
+        guard.Check(Program, 0x01FF, 0x0200, 0x00, inPageOne: true).Should().NotBeNull();
     }
 
     /// <summary>

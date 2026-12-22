@@ -92,6 +92,9 @@ internal sealed partial class Apple2gsDebugTarget
     public override DebugFrame Frame => W65C816Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
+    public override bool IsStackInPageOne => _machine.Processor.Registers.Emulation;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The program bank and the 16-bit program counter in it.

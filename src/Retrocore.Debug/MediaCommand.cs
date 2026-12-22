@@ -41,6 +41,10 @@ namespace Retrocore.Debug;
 ///   them instead. The image is written whole, once the change is made, and the one
 ///   it replaces is kept as its backup (<see cref="ImageWriter"/>).
 ///  </para>
+///  <para>
+///   <c>--text</c> makes <c>get</c>'s copies of text and BASIC programs ones to read here, and has <c>put</c> convert such
+///   a file to the image's system (<see cref="TextConversion"/>).
+///  </para>
 /// </remarks>
 internal static class MediaCommand
 {
@@ -52,11 +56,11 @@ internal static class MediaCommand
     private const string Usage = """
         Usage: retrocore media info <image> [--json]
                retrocore media ls <image> [directory] [--volume <number>] [--json]
-               retrocore media get <image> <name> [output] [--volume <number>] [--overwrite]
-               retrocore media get <image> --all <folder> [--volume <number>] [--overwrite]
+               retrocore media get <image> <name> [output] [--text] [--volume <number>] [--overwrite]
+               retrocore media get <image> --all <folder> [--text] [--volume <number>] [--overwrite]
                retrocore media view <image> <name> [--hex | --text] [--volume <number>]
                retrocore media find <text> <image or folder>... [--contents] [--json]
-               retrocore media put <image> <file> [name] [--type <type>] [--address <address>] [--volume <number>] [--overwrite]
+               retrocore media put <image> <file> [name] [--text] [--type <type>] [--address <address>] [--volume <number>] [--overwrite]
                retrocore media rm <image> <name> [--volume <number>]
                retrocore media mv <image> <name> <new name> [--volume <number>]
                retrocore media lock|unlock <image> <name> [--volume <number>]
@@ -146,7 +150,7 @@ internal static class MediaCommand
             }
         }
 
-        // Only view takes --hex or --text, only find --contents, only put --type and --address, only new --size and
+        // Only view takes --hex, only it and the copies --text, only find --contents, only put --type and --address, only new --size and
         // --system, and only convert the others.
         bool viewing = names is ["view", ..];
         if ((size ?? (object?)system) is not null && names is not ["new", _, _, ..])
@@ -161,7 +165,7 @@ internal static class MediaCommand
             return 2;
         }
 
-        if ((hex && text) || ((hex || text) && !viewing) || (contents && names is not ["find", ..]) || ((type ?? (object?)address) is not null && names is not ["put", ..]))
+        if ((hex && text) || (hex && !viewing) || (text && names is not ["view" or "get" or "put", ..]) || (contents && names is not ["find", ..]) || ((type ?? (object?)address) is not null && names is not ["put", ..]))
         {
             error.WriteLine(Usage);
             return 2;
@@ -182,15 +186,15 @@ internal static class MediaCommand
                 case ["ls", string image, string directory] when !all && !overwrite:
                     return List(Open(image, number), directory, json, output, error);
                 case ["get", string image, string folder] when all && !json:
-                    return GetAll(Open(image, number), folder, overwrite, output, error);
+                    return GetAll(Open(image, number), folder, text, overwrite, output, error);
                 case ["get", string image, string name] when !all && !json:
-                    return Get(Open(image, number), name, ".", overwrite, output, error);
+                    return Get(Open(image, number), name, ".", text, overwrite, output, error);
                 case ["get", string image, string name, string target] when !all && !json:
-                    return Get(Open(image, number), name, target, overwrite, output, error);
+                    return Get(Open(image, number), name, target, text, overwrite, output, error);
                 case ["put", string image, string file] when !all && !json:
-                    return Put(image, number, file, name: null, new(type, address), overwrite, output, error);
+                    return Put(image, number, file, name: null, new(type, address), text, overwrite, output, error);
                 case ["put", string image, string file, string name] when !all && !json:
-                    return Put(image, number, file, name, new(type, address), overwrite, output, error);
+                    return Put(image, number, file, name, new(type, address), text, overwrite, output, error);
                 case ["rm", string image, string name] when !all && !overwrite && !json:
                     Change(image, number, error, volume => volume.Delete(name = Find(volume, name).Path));
                     output.WriteLine($"Deleted {Printable(name)}.");
@@ -357,6 +361,7 @@ internal static class MediaCommand
         string file,
         string? name,
         MediaFileOptions options,
+        bool text,
         bool overwrite,
         TextWriter output,
         TextWriter error)
@@ -365,8 +370,21 @@ internal static class MediaCommand
         bool given = name is not null;
         name = (name ?? own).TrimEnd(' ');
         byte[] contents = File.ReadAllBytes(file);
+        string? problem = null;
         Change(image, number, error, volume =>
         {
+            if (text)
+            {
+                ConvertedFile converted = TextConversion.FromLocal(volume.FileSystem, own, contents)
+                    ?? throw new NotSupportedException(
+                        $"{file} does not convert: it is not UTF-8 text, or has a zero or a $1A in it, or {volume.FileSystem} files are not written. Leave out --text.");
+
+                (own, contents, problem) = (converted.Name.ToUpperInvariant(), converted.Contents, converted.Problem);
+                if (!given) { name = own; }
+                (type, address) = (null, null);
+                options = new(options.Type ?? converted.Type, options.Address ?? converted.Address);
+            }
+
             // Into a directory that was named, under the file's own name. A file replaced keeps its name, whatever the case given.
             if (given && volume is IDirectoryVolume)
             {
@@ -392,6 +410,7 @@ internal static class MediaCommand
         });
 
         output.WriteLine($"Copied {file}, {contents.Length} bytes, to {Printable(name)}.");
+        if (problem is not null) { error.WriteLine($"{file}: {problem}"); }
         return 0;
     }
 
@@ -544,12 +563,13 @@ internal static class MediaCommand
         (IMediaVolume Volume, MediaReading Reading) source,
         string name,
         string target,
+        bool text,
         bool overwrite,
         TextWriter output,
         TextWriter error)
     {
         (IMediaVolume volume, MediaReading reading) = source;
-        HostFile file = volume.Export(name);
+        HostFile file = text ? TextConversion.Readable(volume, Find(volume, name)) : volume.Export(name);
         string path = Directory.Exists(target) || Path.EndsInDirectorySeparator(target) ? Path.Join(target, file.Name) : target;
         if (!overwrite && VolumeCopy.Taken(path, file) is { } there)
         {
@@ -566,12 +586,13 @@ internal static class MediaCommand
     private static int GetAll(
         (IMediaVolume Volume, MediaReading Reading) source,
         string folder,
+        bool text,
         bool overwrite,
         TextWriter output,
         TextWriter error)
     {
         (IMediaVolume volume, MediaReading reading) = source;
-        VolumeCopy copy = new(volume, overwrite ? NameTaken.Replace : NameTaken.Refuse);
+        VolumeCopy copy = new(volume, overwrite ? NameTaken.Replace : NameTaken.Refuse) { Readable = text };
         copy.Directory("", folder);
         foreach (VolumeCopyProblem problem in copy.Problems)
         {

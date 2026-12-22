@@ -12,7 +12,8 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The bytes are copied as they are. An Apple II file's type and address go with it, from the volume it is on or from
+///   The bytes are copied as they are, but for a local <c>.txt</c> or <c>.bas</c> file, which gets the volume's form of
+///   text or BASIC (<see cref="TextConversion"/>), and for what <paramref name="convert"/> says. An Apple II file's type and address go with it, from the volume it is on or from
 ///   the name of its exact copy (<see cref="HostFile"/>), to a volume that has them; so does a lock. A name the volume
 ///   does not take becomes the nearest that it does (<see cref="IEditableVolume.FitName"/>).
 ///  </para>
@@ -25,12 +26,17 @@ namespace Retrocore.Hosting;
 ///  What to do about a name that a file from before the copy has, given its path. It can stop the copy with an
 ///  <see cref="OperationCanceledException"/>.
 /// </param>
-internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> taken)
+/// <param name="convert">
+///  Whether to convert other volumes' text and BASIC programs that this one's system would not read, asked once, with the
+///  path of the first; or null to copy them as they are. It can stop the copy too.
+/// </param>
+internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> taken, Func<string, bool>? convert = null)
 {
     private readonly HashSet<string> _written = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly List<VolumeCopyProblem> _problems = [];
     private readonly List<MediaFile> _copied = [];
     private readonly List<(string From, string To)> _renamed = [];
+    private bool? _converts;
 
     /// <summary>
     ///  Gets how many files were copied, without directories.
@@ -46,6 +52,11 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
     ///  Gets the files that have another name than they had, with it.
     /// </summary>
     internal IReadOnlyList<(string From, string To)> Renamed => _renamed;
+
+    /// <summary>
+    ///  Gets how many files were converted to the volume's form of text or BASIC.
+    /// </summary>
+    internal int Conversions { get; private set; }
 
     /// <summary>
     ///  Gets how many files had a type or an address that the volume has no place for.
@@ -122,17 +133,23 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         (string own, string? type, int? address) = HostFile.ParseName(name);
         bool apple = editor.Volume.HasAppleTypes;
 
-        // Pascal's text files have a page of their own before the text, so there a name does not make one.
-        if (apple && type is null && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && editor.Volume.FileSystem != "Apple Pascal")
+        byte[] contents = System.IO.File.ReadAllBytes(path);
+        bool text = name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase);
+        if ((text || name.EndsWith(".bas", StringComparison.OrdinalIgnoreCase))
+            && TextConversion.FromLocal(editor.Volume.FileSystem, name, contents) is { } converted)
         {
-            type = "TXT";
+            converted = converted with { Name = converted.Name.ToUpperInvariant() };
+            return Converted(path, converted, contents, locked: false, directory);
         }
+
+        // Pascal's text files have a page of their own before the text, so there a name does not make one.
+        if (apple && type is null && text && editor.Volume.FileSystem != "Apple Pascal") { type = "TXT"; }
 
         // A type in the name says that the file came from an Apple, with its name in the case it had there.
         return File(
             path,
             own == name ? name.ToUpperInvariant() : apple ? own : name,
-            System.IO.File.ReadAllBytes(path),
+            contents,
             apple ? new(type, address) : new(),
             directory);
     }
@@ -156,6 +173,28 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         }
 
         HostFile copy = from.Export(file.Path);
+        ConvertedFile? converted = null;
+        string? refused = null;
+        if (convert is not null)
+        {
+            try
+            {
+                converted = TextConversion.Between(from.FileSystem, file, copy.Contents, editor.Volume.FileSystem, name);
+            }
+            catch (InvalidDataException exception)
+            {
+                refused = _converts == false ? null : $"{exception.Message} It was copied as it is stored.";
+            }
+        }
+
+        // Text that both systems keep the same way may still have a type here, which is nothing to ask about.
+        if (converted is not null
+            && (converted.Contents.AsSpan().SequenceEqual(copy.Contents) || (_converts ??= convert?.Invoke(file.Path)) == true))
+        {
+            // One that lost something is not the original's equal, which a move then leaves.
+            return Converted(file.Path, converted, copy.Contents, file.Locked, directory, name) && converted.Problem is null;
+        }
+
         (_, string? type, int? address) = HostFile.ParseName(copy.Name);
         bool untyped = type is not null && !editor.Volume.HasAppleTypes;
         if (untyped) { (type, address) = (null, null); }
@@ -165,16 +204,29 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
         if (!File(file.Path, name, copy.Contents, new(type, address, Locked: file.Locked), directory)) { return false; }
         if (untyped) { Untyped++; }
+        if (refused is not null) { _problems.Add(new(file.Path, refused, Copied: true)); }
         return copy.Problem is null;
     }
 
+    // Copies a file in the volume's form, saying what of it did not convert, and that its name is another than it had.
+    private bool Converted(string from, ConvertedFile file, byte[] before, bool locked, string directory, string? name = null)
+    {
+        MediaFileOptions options = new(file.Type, file.Address, Locked: locked);
+        if (!File(from, file.Name, file.Contents, options, directory, name)) { return false; }
+
+        // One that had the system's form already is not said to be converted.
+        if (!file.Contents.AsSpan().SequenceEqual(before)) { Conversions++; }
+        if (file.Problem is not null) { _problems.Add(new(from, file.Problem, Copied: true)); }
+        return true;
+    }
+
     // Copies one file, unless its name is taken and it is not to go there.
-    private bool File(string from, string name, byte[] contents, MediaFileOptions options, string directory)
+    private bool File(string from, string name, byte[] contents, MediaFileOptions options, string directory, string? before = null)
     {
         if (Place(from, name, directory, isDirectory: false) is not { } place) { return false; }
         string path = Joined(directory, place.Name);
         Write(from, path, contents, options, place.Replaces);
-        Placed(name, place.Name, path);
+        Placed(before ?? name, place.Name, path);
         Copies++;
         return true;
     }

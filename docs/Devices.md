@@ -746,15 +746,16 @@ disk, reads the image again without asking, and a notification offers **Undo**, 
 dropped; ejecting a changed disk, inserting over it or undoing over it asks **Save**, **Save As...** or **Discard**,
 saying what the machine changed, and a discard offers **Undo**. For an image changed on disk, neither gives a count. A
 changed disk's tooltip says what changed once the pointer is on it. A disk the machine ejected with changes stays
-under its drive as an **Ejected** row, with **Save**,
-**Insert Again** and **Discard**, until it is saved or let go. A session that ends with disks not saved says which, and
-that they are kept for the launch configuration's next launch, which puts them back in their drives still changed; its
-notice offers **Save All**, **Review** (the machine while off, whose drives show them as kept from the last run, to save
-there) and **Discard**. As the extension starts, a session of the workspace's that did not stop cleanly is offered with
-**Recover**, **Review** and **Discard**. A slot's inline buttons in the Machine view add or remove cards. The Machine
-view's title bar opens memory (**Retrocore: Open Memory...**) and refreshes both views, and its **...** menu resets a
-launch configuration's saved cards and media (**Retrocore: Reset Saved Machine...**) and keeps the machine shown as a
-machine file (**Save as Machine...**). The views redraw at most ten times a second.
+under its drive as an **Ejected** row, with **Save**, **Insert Again** and **Discard**, until it is saved or let go;
+the drive's row opens by itself when the disk is first shown, here and in Retrocore Desktop. A session that ends with
+disks not saved says which, and that they are kept for the launch configuration's next launch, which puts them back in
+their drives still changed; its notice offers **Save All**, **Review** (the machine while off, whose drives show them
+as kept from the last run, to save there) and **Discard**. As the extension starts, a session of the workspace's that
+did not stop cleanly is offered with **Recover**, **Review** and **Discard**. A slot's inline buttons in the Machine
+view add or remove cards. The Machine view's title bar opens memory (**Retrocore: Open Memory...**) and refreshes both
+views, and its **...** menu resets a launch configuration's saved cards and media (**Retrocore: Reset Saved
+Machine...**) and keeps the machine shown as a machine file (**Save as Machine...**). The views redraw at most ten
+times a second.
 
 The **Machines** view ([machineFiles.ts](../extension/src/machineFiles.ts), the entry in
 [machineEntry.ts](../extension/src/machineEntry.ts)) lists the machine files the language server's machine library

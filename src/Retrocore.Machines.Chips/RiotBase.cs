@@ -112,6 +112,12 @@ public abstract class RiotBase
     public bool TimerExpired { get; private set; }
 
     /// <summary>
+    ///  Gets whether the timer has yet to run out. Once it has, nothing but its count changes until it's next read or
+    ///  written.
+    /// </summary>
+    public bool TimerCounting => _counting;
+
+    /// <summary>
     ///  Gets whether the timer's interrupt is enabled.
     /// </summary>
     public bool TimerInterruptEnabled { get; private set; }
@@ -152,6 +158,29 @@ public abstract class RiotBase
         }
 
         _remaining = 256;
+    }
+
+    /// <summary>
+    ///  Advances the timer a number of clocks, as <see cref="Tick"/> that many times would.
+    /// </summary>
+    /// <param name="clocks">The clocks.</param>
+    public void Advance(long clocks)
+    {
+        if (clocks <= 0) { return; }
+        if (clocks < _remaining)
+        {
+            _timedOutNow = false;
+            _remaining -= (int)clocks;
+            return;
+        }
+
+        // To where it runs out, or the count wraps, and on from there.
+        long past = clocks - _remaining;
+        _remaining = 1;
+        Tick();
+        if (past == 0) { return; }
+        _timedOutNow = false;
+        _remaining = 256 - (int)(past % 256);
     }
 
     /// <summary>

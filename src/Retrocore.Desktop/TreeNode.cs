@@ -74,6 +74,12 @@ internal sealed class TreeNode
     internal TreeState State { get; init; } = TreeState.None;
 
     /// <summary>
+    ///  Gets whether the rows above this one open the first time it is shown, so it is not missed under a closed one.
+    ///  A row closed since stays closed.
+    /// </summary>
+    internal bool Reveal { get; init; }
+
+    /// <summary>
     ///  Gets what a click on the row does, or null.
     /// </summary>
     internal Action? Command { get; init; }

@@ -6,9 +6,9 @@ Computer, Commodore 4040, Acorn DFS, and the SoftCard's, Altair's and Kaypro II'
 still to check. Of phase 3, files change from the command line and, with undo and Save, in the window on DOS 3.3, DOS
 3.2, Apple Pascal, LDOS, TRSDOS 6, LS-DOS, RS-DOS and CP/M disks and on ProDOS and SOS volumes; GS/OS's extended files
 still keep a volume from more than a rename or a lock, and two-sided LDOS disks do not read. New images of all of these
-are made, and the systems start from them or use them, and images are converted between formats. Still to come in phase
-3 are converting text and BASIC as they are copied, and keeping unsaved changes when the window crashes. What reads,
-the commands and the window are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer for
+are made, and the systems start from them or use them, images are converted between formats, and text and BASIC between
+systems as they are copied. Still to come in phase 3 is keeping unsaved changes when the window crashes. What reads, the
+commands and the window are in [disk images](../DiskImages.md). The media manager is a two-pane file explorer for
 disk, hard disk and tape images. It moves files between images and the local file system, converts them on the way, and
 edits text, BASIC and binary files in place. It is built on the [media library](Media.md), whose explorers this plan
 replaces.

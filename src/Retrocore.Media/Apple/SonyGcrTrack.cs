@@ -28,8 +28,9 @@ namespace Retrocore.Media;
 ///  <para>
 ///   A formatted disk's tracks don't start at one angle, as the disk turns between the writing of one and the next.
 ///   The Apple IIgs's ROM 01 and 03 leave the first sector of side 1 about 2.6 sectors after that of side 0, and
-///   that of the next track about 5.2 after that. Where the sectors share the spare bits, this gives those angles to
-///   the nearest sector, so a program that reads a disk in order has time to change the side or the track.
+///   that of the next track in the same speed zone about 5.2 after that. Where the sectors share the spare bits, each
+///   of these is made a whole number of sectors, 3 and 5, so a program that reads a disk in order has time to change
+///   the side or the track.
 ///  </para>
 /// </remarks>
 public static class SonyGcrTrack
@@ -49,7 +50,8 @@ public static class SonyGcrTrack
     private static readonly sbyte[] s_decode = CreateDecodeTable();
 
     /// <summary>
-    ///  Gets the 256-entry inverse lookup table for <see cref="SectorDiskConverter.Gcr"/> (<c>-1</c> for invalid bytes).
+    ///  Gets the 256-entry inverse lookup table for <see cref="SectorDiskConverter.Gcr"/> (<c>-1</c> for invalid
+    ///  bytes).
     /// </summary>
     internal static ReadOnlySpan<sbyte> GcrDecode => s_decode;
 
@@ -62,7 +64,7 @@ public static class SonyGcrTrack
     /// <param name="bits">The bits in a revolution, enough for the track's sectors.</param>
     /// <param name="spread">
     ///  Whether to lay the track out as on a formatted disk: the sectors share the spare bits, rather than the first
-    ///  having them all, and each track starts at an angle of its own.
+    ///  having them all, and the first sector's angle changes from track to track.
     /// </param>
     /// <returns>The track's bits, most significant bit of each byte first.</returns>
     public static byte[] Build(DiskCopyImage disk, int track, int side, int bits, bool spread = false)

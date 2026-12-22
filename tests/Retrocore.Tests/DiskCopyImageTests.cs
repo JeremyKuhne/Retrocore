@@ -289,8 +289,8 @@ public class DiskCopyImageTests
     }
 
     /// <summary>
-    ///  A track laid out as on a formatted disk starts 3 sectors after the one on the side before, or 5 after the one
-    ///  on the track before, about where the Apple IIgs's ROM leaves it when it formats a disk.
+    ///  Laid out as on a formatted disk, side 1 of a track starts 3 sectors after side 0, and side 0 of the next track
+    ///  5 after that, which is within half a sector of the steps that the Apple IIgs's ROM leaves.
     /// </summary>
     /// <param name="track">The track.</param>
     /// <param name="side">The side.</param>

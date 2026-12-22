@@ -81,7 +81,7 @@ public class Apple2gsSystemDiskTests
         machine.RunUntil("PRODOS BASIC", seconds: 40);
         machine.Type("10 PRINT 355/113\rSAVE PI\rNEW\rCAT\r");
         machine.RunUntil("BLOCKS FREE", seconds: 30);
-        machine.Screen().Should().Contain(" PI ");
+        machine.Screen().Should().Contain(" PI              BAS");
         machine.Type("RUN PI\r");
         machine.RunUntil("3.14159292");
     }

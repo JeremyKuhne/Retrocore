@@ -87,7 +87,7 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
 5. `iwm-controlling-3.5-drive-iigs`: *Controlling the 3.5 Drive Hardware on the Apple IIGS* (Apple, 1994).
 6. Schematics, in `schematics/`: the IIgs logic board as three sets of scans (`schematic`, eight sheets;
    `schematic-diagram`; `main-logic-board`), which differ in which revision and sheets they hold (phase 0 sorts them
-   out).
+   out); and the Disk III's analog board (`apple-iii-disk-analog-board-1980`), a 5.25-inch drive's.
 7. `programming-the-65816`: *Programming the 65816*, Eyes and Lichty (WDC/Prentice Hall, 1986), beside WDC's W65C816S
    data sheet the core was built from.
 8. `gs-os-reference-vol1`: *GS/OS Reference* volume 1 (Apple, 1988): GS/OS's calls, for the debugger's names.
@@ -294,7 +294,8 @@ What is missing:
   Program Launcher on ROM 00, System 3.2 the Finder on ROM 01, and System 6.0.1 the Finder on ROM 01 and 03, in about
   80 seconds of the machine's time. The Finders' screens are MAME's, but for the icons of the two empty 5.25-inch
   drives, which MAME's machine does not show. A 3.5-inch disk's tracks start at the angles that Apple's formatter
-  leaves them at (`SonyGcrTrack`), without which reading a disk in order took a quarter longer.
+  leaves them at (`SonyGcrTrack`), which makes reading a disk in order a fifth faster than with every track starting at
+  one angle.
 - **Serial ports** (phase 7): the SCC (`Scc8530`) with the schematic's clocks, and its two ports, whose class
   (`SccSerialPort`, in `Chips` too) the Lisa shares. The firmware prints on port 1 at 9600 bits a second with `PR#1`
   and takes what comes in at port 2 as typed with `IN#2`, on ROM 00, 01 and 03 (`Apple2gsSerialTests`).

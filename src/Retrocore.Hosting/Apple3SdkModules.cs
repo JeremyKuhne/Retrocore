@@ -322,11 +322,8 @@ internal static class Apple3SdkModules
     /// <param name="path">The <c>BusinessBasic.asm</c> source.</param>
     /// <returns>The file.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleBusinessBasic11(string path) => Assemble(
-        Path.Join(Path.GetDirectoryName(path), "_VERSION_110.asm"),
-        BusinessBasic11Origin,
-        BusinessBasic11Size,
-        $"VERSION = 110\n.include \"{Path.GetFileName(path)}\"\n");
+    internal static AssemblyResult AssembleBusinessBasic11(string path) =>
+        AssembleBusinessBasic(path, version: 110, BusinessBasic11Origin, BusinessBasic11Size);
 
     /// <summary>
     ///  Where Business BASIC 1.1's SOS.INTERP starts: its 14-byte header, before the code it loads at <c>$5500</c>.
@@ -337,6 +334,31 @@ internal static class Apple3SdkModules
     ///  The size of Business BASIC 1.1's SOS.INTERP file.
     /// </summary>
     internal const int BusinessBasic11Size = 25600;
+
+    /// <summary>
+    ///  Assembles Business BASIC 1.3's interpreter, the SOS.INTERP file, from its header at <c>$4FF2</c>.
+    /// </summary>
+    /// <param name="path">The <c>BusinessBasic.asm</c> source.</param>
+    /// <returns>The file.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleBusinessBasic13(string path) =>
+        AssembleBusinessBasic(path, version: 130, BusinessBasic13Origin, BusinessBasic13Size);
+
+    /// <summary>
+    ///  Where Business BASIC 1.3's SOS.INTERP starts: its 14-byte header, before the code it loads at <c>$5000</c>.
+    /// </summary>
+    internal const int BusinessBasic13Origin = 0x4FF2;
+
+    /// <summary>
+    ///  The size of Business BASIC 1.3's SOS.INTERP file.
+    /// </summary>
+    internal const int BusinessBasic13Size = 26461;
+
+    private static AssemblyResult AssembleBusinessBasic(string path, int version, int origin, int size) => Assemble(
+        Path.Join(Path.GetDirectoryName(path), $"_VERSION_{version}.asm"),
+        origin,
+        size,
+        $"VERSION = {version}\n.include \"{Path.GetFileName(path)}\"\n");
 
     /// <summary>
     ///  Assembles the SoftCard ///'s 256-byte address mapping PROM.

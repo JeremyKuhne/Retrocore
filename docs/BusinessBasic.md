@@ -91,11 +91,11 @@ the file open, and the next procedures write the screen to it again, not their c
     first string, and from a directory it drops a line's last character; `WRITE#` takes the wrong length for a
     254-character string; and the statement token `$AF`, which no word gives, jumps to `$A200`, the debugger's address
     in Apple's `DEBUG` build and the middle of an instruction in 1.1.
-- `130` builds the 1.3 source as Apple printed it, loading at `$5000`. No 1.3 binary is known, so this build is
-  unchecked.
+- `130` builds 1.3, which loads at `$5000`. Apple's source, both the printed one and the files on a 1.3 disk, has one
+  call that the disk's `SOS.INTERP` lacks: before each prompt it also strips the program's prefix of a file name.
 
-With `VERSION = 130`, `RUNTIME = 1` and `DEBUG = 1` select Apple's run-time and debugger variants. They assemble,
-but nothing exists to check them against; digests pin them, and the root rejects any other combination.
+With `VERSION = 130`, `RUNTIME = 1` and `DEBUG = 1` select Apple's run-time and debugger variants, as printed. They
+assemble, but nothing exists to check them against; digests pin them, and the root rejects any other combination.
 
 Where the PDF's reformatting stretched the spaces in four error messages and in the sign-on, the source follows the
 bytes. Its comments note what Apple's code does as found, among others: engineering-notation PRINT USING fills one
@@ -139,11 +139,11 @@ gets a warning: BASIC needs a separator before the word, so it reads the variabl
 
 ## Debugging
 
-Business BASIC 1.23 and 1.1 both debug; the debugger recognizes the version in memory by its bytes. The interpreter
-maps where SOS loaded it, at `$5200` (1.1 at `$5500`) in the bank the `$2000-$9FFF` window shows while BASIC runs. A
-breakpoint can be set in its source before the disk boots, and stops once the code is there: one on
-`ExecuteStatement` (Apple's `GONE`) in `B3ListD.asm` stops before every statement BASIC runs. A name both
-versions define, in an expression or a function breakpoint, is that of the version last in memory, and 1.23's before
+Business BASIC 1.23, 1.1 and 1.3 all debug; the debugger recognizes the version in memory by its bytes. The interpreter
+maps where SOS loaded it, at `$5200` (1.1 at `$5500`, 1.3 at `$5000`) in the bank the `$2000-$9FFF` window shows
+while BASIC runs. A breakpoint can be set in its source before the disk boots, and stops once the code is there: one on
+`ExecuteStatement` (Apple's `GONE`) in `B3ListD.asm` stops before every statement BASIC runs. A name several versions
+define, in an expression or a function breakpoint, is that of the version last in memory, and 1.23's before
 any is.
 
 Once Business BASIC is in memory, the debugger shows a **BASIC** thread, as it does for AppleSoft:

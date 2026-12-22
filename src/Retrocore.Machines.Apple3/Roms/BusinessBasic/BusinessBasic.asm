@@ -16,10 +16,12 @@
 ; - 110 builds 1.1 byte for byte. Its files come in another order, and it lacks `BYE`, `!` for `REM` and the CATALOG
 ;   names of the later file types; the RESET key stops its programs, and its program files hold the program's length
 ;   (SaveLoad11.asm). Storage the source reserves and the end of the file's last block hold whatever was in memory.
-; - 130 builds the 1.3 listing as printed. No 1.3 binary is known, so this build is unchecked.
+; - 130 builds 1.3 byte for byte. Storage the source reserves holds whatever was in memory, and the listing's source has
+;   one call more, in CommandLoop.
 ;
-; With VERSION = 130, DEBUG = 1 and RUNTIME = 1 build Apple's debugger and run-time variants of the listing (its
-; BASIC.D and BASIC.RT); neither was checked either. The digest tests in BusinessBasicSourceTests pin all five builds.
+; With VERSION = 130, DEBUG = 1 and RUNTIME = 1 build Apple's debugger and run-time variants of the listing as printed
+; (its BASIC.D and BASIC.RT). No binary of either is known, so they are unchecked. The digest tests in
+; BusinessBasicSourceTests pin all five builds.
 
     .cpu Mos6502
 

@@ -591,8 +591,8 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS 1.3's kernel,
     ///   <c>Sos/SosKernel.asm</c>, applies wherever memory holds its bytes: the loader and INIT while they run, and
     ///   the rest of the kernel in the system bank once the loader has moved it there. Business BASIC's
-    ///   interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23 or 1.1, applies where SOS loaded it, at <c>$5200</c>
-    ///   or <c>$5500</c> in the bank the window shows while it runs.
+    ///   interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23, 1.1 or 1.3, applies where SOS loaded it, at
+    ///   <c>$5200</c>, <c>$5500</c> or <c>$5000</c> in the bank the window shows while it runs.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -624,22 +624,24 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         }
 
         // Business BASIC runs where SOS loaded it, in the bank the window shows while it runs. 1.23 is first, so a
-        // name both versions define is 1.23's until AddLoadedModules finds 1.1 in memory.
+        // name several versions define is 1.23's until AddLoadedModules finds another in memory.
         string basic = Path.Join(roms, "BusinessBasic", "BusinessBasic.asm");
         if (File.Exists(basic))
         {
-            AssemblyResult latest = Apple3SdkModules.AssembleBusinessBasic(basic);
-            AddBusinessBasic(debug, latest, Apple3SdkModules.BusinessBasicOrigin, Apple3SdkModules.BusinessBasicSize);
+            AssemblyResult usual = Apple3SdkModules.AssembleBusinessBasic(basic);
+            AddBusinessBasic(debug, usual, Apple3SdkModules.BusinessBasicOrigin, Apple3SdkModules.BusinessBasicSize);
             AssemblyResult first = Apple3SdkModules.AssembleBusinessBasic11(basic);
             AddBusinessBasic(debug, first, Apple3SdkModules.BusinessBasic11Origin, Apple3SdkModules.BusinessBasic11Size);
+            AssemblyResult last = Apple3SdkModules.AssembleBusinessBasic13(basic);
+            AddBusinessBasic(debug, last, Apple3SdkModules.BusinessBasic13Origin, Apple3SdkModules.BusinessBasic13Size);
         }
     }
 
     /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     /// <remarks>
     ///  <para>
-    ///   SOS's drivers map to the SDK's sources as SOS loads them, and names both versions of Business BASIC define
-    ///   become those of the one in memory.
+    ///   SOS's drivers map to the SDK's sources as SOS loads them, and names that several versions of Business BASIC
+    ///   define become those of the one in memory.
     ///  </para>
     /// </remarks>
     public override bool AddLoadedModules(DebugInfo debug)

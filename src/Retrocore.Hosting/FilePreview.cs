@@ -249,6 +249,9 @@ public sealed record FilePreview(FilePreviewKind Kind, string Text, string? Dial
         };
 
         if (dialect is null || contents.Length <= start) { return null; }
+
+        // A Model 100 saves a program without the zero link that ends it in memory.
+        if (fileSystem == "Portable Disk Drive") { contents = (byte[])[.. contents, 0, 0]; }
         try
         {
             BasicProgram program = BasicProgram.FromImage(dialect, contents[start..]);

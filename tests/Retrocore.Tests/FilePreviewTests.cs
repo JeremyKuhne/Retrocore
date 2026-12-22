@@ -44,7 +44,18 @@ public class FilePreviewTests
     }
 
     /// <summary>
-    ///  A program of one line, with a number over 255, has nothing but the file's first byte to show where it starts.
+    ///  A Model 100's file ends at its last line, without the zero link that ends a program in memory.
+    /// </summary>
+    [TestMethod]
+    public void PortableDiskDriveProgramsList()
+    {
+        FilePreview preview = FilePreview.Of("Portable Disk Drive", new("A.BA", "A.BA", ""), Program("model100").ToImage()[..^2]);
+        preview.Kind.Should().Be(FilePreviewKind.Listing);
+        preview.Text.Should().EndWith("GOTO 10\n");
+    }
+
+    /// <summary>
+    ///  A program of one line lists from the byte after the file's $FF. Its only link agrees with itself either way.
     /// </summary>
     [TestMethod]
     public void OneLineProgramsList()

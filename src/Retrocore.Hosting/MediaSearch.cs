@@ -18,8 +18,9 @@ namespace Retrocore.Hosting;
 ///   characters, with their top bits left out; there a <c>*</c> or <c>?</c> is only itself. Case never counts.
 ///  </para>
 ///  <para>
-///   A folder is searched with the folders in it. An image is searched the first way it reads that has a volume. A file
-///   that is not an image or cannot be opened is passed over, and so are hidden ones in it and links to other folders.
+///   A folder is searched with the folders in it, 32 deep. An image is searched the first way it reads that has a
+///   volume. A file that is not an image or cannot be opened is passed over, and so are hidden ones in it and links to
+///   other folders.
 ///  </para>
 /// </remarks>
 public static class MediaSearch
@@ -64,14 +65,15 @@ public static class MediaSearch
 
         FileSystemEnumerable<string> files = new(place, (ref FileSystemEntry entry) => entry.ToSpecifiedFullPath(), options)
         {
-            ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
+            ShouldIncludePredicate = (ref FileSystemEntry entry) =>
+            {
+                cancellation.ThrowIfCancellationRequested();
+                return !entry.IsDirectory;
+            },
 
             // A link to a folder can loop. OneDrive's folders are reparse points too, with no target, and are followed.
             ShouldRecursePredicate = (ref FileSystemEntry entry) =>
-            {
-                cancellation.ThrowIfCancellationRequested();
-                return (entry.Attributes & FileAttributes.ReparsePoint) == 0 || !MediaLibrary.IsLink(entry.ToFullPath());
-            }
+                (entry.Attributes & FileAttributes.ReparsePoint) == 0 || !MediaLibrary.IsLink(entry.ToFullPath())
         };
 
         return files.Order(StringComparer.OrdinalIgnoreCase);

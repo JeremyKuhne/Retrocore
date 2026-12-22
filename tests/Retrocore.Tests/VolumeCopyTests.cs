@@ -92,6 +92,8 @@ public class VolumeCopyTests
         File.WriteAllText(games, "MINE");
         Copy(NameTaken.KeepBoth).Copies.Should().HaveCount(3).And.OnlyContain(path => Path.GetDirectoryName(path) == $"{games} (2)");
         Copy(NameTaken.Skip).Problems.Should().BeEmpty();
+
+        // Replacing would not help: a directory does not replace a file.
         Copy(NameTaken.Refuse).Problems.Should().ContainSingle().Which.Taken.Should().BeFalse();
         File.ReadAllText(games).Should().Be("MINE");
 

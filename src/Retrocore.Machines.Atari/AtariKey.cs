@@ -15,6 +15,31 @@ public enum AtariKey
     L = 0x00,
 
     /// <summary>
+    ///  HELP, on the XL and XE.
+    /// </summary>
+    Help = 0x11,
+
+    /// <summary>
+    ///  F1, on the 1200XL.
+    /// </summary>
+    F1 = 0x03,
+
+    /// <summary>
+    ///  F2, on the 1200XL.
+    /// </summary>
+    F2 = 0x04,
+
+    /// <summary>
+    ///  F3, on the 1200XL.
+    /// </summary>
+    F3 = 0x13,
+
+    /// <summary>
+    ///  F4, on the 1200XL.
+    /// </summary>
+    F4 = 0x14,
+
+    /// <summary>
     ///  J.
     /// </summary>
     J = 0x01,

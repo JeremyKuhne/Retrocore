@@ -10,6 +10,8 @@
 -- RETRO_END: the emulated second to stop at.
 -- RETRO_OUT: the trace file; each line is "a x y p sp|PC: disassembly".
 -- RETRO_KEYS: optional text to type, with \r for RETURN, starting at the emulated second RETRO_KEYS_AT.
+-- RETRO_NO_CARTRIDGE: 1 to have an XL's TRIG3, its cartridge sense, read 0, as it does with no cartridge; MAME's
+-- reads 1.
 
 local output = (os.getenv("RETRO_OUT") or "trace.log"):gsub("\\", "/")
 -- MAME's time is whole seconds and attoseconds, so times are compared as attotimes: time.seconds drops a
@@ -19,6 +21,11 @@ local keys = os.getenv("RETRO_KEYS")
 local keysAt = emu.attotime.from_double(tonumber(os.getenv("RETRO_KEYS_AT") or "0"))
 local cpu = os.getenv("RETRO_CPU") or "maincpu"
 local typed = false
+if os.getenv("RETRO_NO_CARTRIDGE") == "1" then
+  sense = manager.machine.devices["maincpu"].spaces["program"]:install_read_tap(0xD013, 0xD013, "sense",
+    function() return 0 end)
+end
+
 local debugger = manager.machine.debugger
 -- The trace's action logs the registers of the debugger's visible CPU, to its trace.
 if cpu ~= "maincpu" then debugger.visible_cpu = manager.machine.devices[cpu] end

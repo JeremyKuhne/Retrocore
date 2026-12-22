@@ -192,8 +192,8 @@ public sealed class Apple2gsSourceTests
 
     /// <summary>
     ///  The sources debug in bank $00 and, where the firmware runs them, in bank $FF, only while the bank shows the
-    ///  ROM; their names are bank $00's addresses. ROM 01's functions debug in bank $FF, and so does its serial
-    ///  firmware; the slots' pages are in both. The ROM here is the SDK's own, so no dump is needed.
+    ///  ROM; their names are bank $00's addresses. ROM 01's functions, serial firmware and 3.5-inch disk firmware debug
+    ///  in bank $FF, and the slots' pages in both. The ROM here is the SDK's own, so no dump is needed.
     /// </summary>
     /// <param name="version">The ROM.</param>
     [TestMethod]

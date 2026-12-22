@@ -1,9 +1,9 @@
 ; retrocore: style=strict
 ;; The 3.5-inch drives' entry for SmartPort, and what their start sets ($5600-$5690).
 
-;; Runs a SmartPort command for the 3.5-inch drives. The first call since the start finds the drives, starts the motors
-;; of those with a disk, and ejects a disk that has no address field to read. A disk that would not come out in an
-;; earlier call is ejected first.
+;; Runs a SmartPort command for the 3.5-inch drives. The first call since the start, or since SmartPort's Init of unit
+;; 0, finds the drives, starts the motors of those with a disk, and ejects a disk that has no address field to
+;; read. A disk that would not come out in an earlier call is ejected first.
 ;; In: X = the unit
 ;; In: Command = the command, with <COMMAND_EXTENDED> for an extended one
 ;; In: ParameterCount = its count of parameters, and the parameters from <BlockNumber>
@@ -15,7 +15,7 @@
     jsr Prepare
     stz a:TaggedBlocks
 
-    ; The first call since the start.
+    ; The first call since the start or Init.
     lda #SMARTPORT_VALID
     cmp a:SmartPortValid
     beq RetryEject

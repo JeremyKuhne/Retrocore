@@ -133,9 +133,6 @@ public class Apple2gsDisk35FirmwareTests
         byte[] image = new byte[1600 * 512];
         for (int i = 0; i < image.Length; i++) { image[i] = (byte)(i / 512); }
         machine.Bus.MegaII.Disks.Drive35(drive: 1).Insert(Disk35Disk.Load(image));
-
-        // The first call with the disk in starts its drive.
-        Call(machine, Status, [0]);
         return machine;
     }
 

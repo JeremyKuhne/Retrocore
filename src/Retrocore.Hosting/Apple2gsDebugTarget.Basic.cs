@@ -30,9 +30,9 @@ internal sealed partial class Apple2gsDebugTarget
     ///   The SDK has the source of the ROM's Monitor and 80-column firmware, one build of each for each of ROMs 00, 01
     ///   and 03, of its AppleSoft, which is the same in all three, and of ROM 01's serial firmware, slots 4 to
     ///   7's pages, and, lower in its bank <c>$FF</c>, the 3.5-inch disk firmware and the functions that the Monitor
-    ///   calls, and not of the rest. The
-    ///   Monitor's, the 80-column firmware's and the slots' code runs in bank <c>$00</c> for programs and in bank
-    ///   <c>$FF</c> for the rest of the firmware, so each is a module in both; its symbols name bank <c>$00</c>'s first.
+    ///   calls, and not of the rest. The Monitor's, the 80-column firmware's and the slots' code runs in bank
+    ///   <c>$00</c> for programs and in bank <c>$FF</c> for the rest of the firmware, so each is a module in both; its
+    ///   symbols name bank <c>$00</c>'s first.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)

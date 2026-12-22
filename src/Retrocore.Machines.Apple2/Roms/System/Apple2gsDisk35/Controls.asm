@@ -177,7 +177,7 @@ ControlRoutines:
 ;; Checks a control list's count of bytes.
 ;; In: A = the count it must have
 ;; Out: Y = 2, the list's next byte
-;; Out: carry = set for an error, with <ERROR_CONTROL_LIST>
+;; Out: carry = set for an error, with <ERROR_BAD_CONTROL_PARAMETER>
 .proc CheckListCount
     ldy #0
     cmp [BufferPointer],y
@@ -198,7 +198,7 @@ ControlRoutines:
 
     ;; The list has another count.
     Bad:
-    lda #ERROR_CONTROL_LIST
+    lda #ERROR_BAD_CONTROL_PARAMETER
     brl SetError
 .endproc
 
@@ -281,7 +281,7 @@ ControlRoutines:
 ;; Checks a control list for <Marks>: the bytes must fit.
 ;; Out: ListCount = the count of bytes after the place
 ;; Out: Y = 2, the place in the list
-;; Out: carry = set for an error, with <ERROR_CONTROL_LIST>
+;; Out: carry = set for an error, with <ERROR_BAD_CONTROL_PARAMETER>
 .proc CheckMarks
     ldy #1
     lda [BufferPointer],y
@@ -298,7 +298,7 @@ ControlRoutines:
 
     ;; The bytes do not fit, or the count is wrong.
     Bad:
-    lda #ERROR_CONTROL_LIST
+    lda #ERROR_BAD_CONTROL_PARAMETER
     brl SetError
 
     ;; No error.

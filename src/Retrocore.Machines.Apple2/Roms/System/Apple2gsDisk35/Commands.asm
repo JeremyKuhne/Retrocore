@@ -8,7 +8,8 @@
 
 ;; Runs <Command> for the drive that has <Unit>.
 ;; In: Unit = the unit
-;; Out: carry = set for an error, with <ErrorCode>; <Initialize> gives no answer in the carry
+;; Out: ErrorCode = the error, or 0
+;; Out: carry = set for an error, but anything after <Initialize>, <StatusDevice> and <StatusDescription>
 .proc RunCommandDefault
     lda a:DrivesWithoutUnit
     bne ClearErrors
@@ -137,7 +138,7 @@ DeviceDescription:
 .assert * - DeviceDescription = DEVICE_DESCRIPTION_SIZE, "The description has 21 bytes."
 
 ;; Status 5: puts the 8 bytes from <DiskErrors> in the list, from its second byte, and leaves its first. <FieldsSkipped>
-;; is the second of them, and <ErrorCode> the last.
+;; is the second of them, and <ErrorCode> the last, which the call has cleared.
 ;; Out: Y = 0, not the count of bytes
 .proc StatusErrors
     ldy #8
@@ -223,7 +224,7 @@ DeviceDescription:
 ;; The bits of the status byte that each of <DiskLines> turns over: the disk was switched, there is a disk, and the disk
 ;; cannot be written.
 StatusBits:
-    .byte STATUS_DISK_SWITCHED, STATUS_ON_LINE, STATUS_WRITE_PROTECTED
+    .byte STATUS_DISK_SWITCHED, STATUS_ONLINE, STATUS_WRITE_PROTECTED
 .assert * - StatusBits = DISK_LINES, "There is a bit for each line."
 
 ;; SmartPort's `ReadBlock`.

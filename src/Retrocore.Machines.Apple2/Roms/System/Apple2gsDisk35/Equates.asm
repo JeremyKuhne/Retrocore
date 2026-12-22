@@ -10,6 +10,7 @@ FIRMWARE_BANK = $FF0000
 SPEED_SLOT_6_MOTOR = %00000100
 
 ;; The disk port's register: <DISK_PORT_35> and <DISK_HEAD_LINE>.
+;; Also: DISKREG (IIGSFR87)
 DiskPort = $C031
 
 ;; The bit of <DiskPort> that gives the port to the 3.5-inch drives.
@@ -81,7 +82,7 @@ IWM_MODE_35 = $0F
 ;; Lets the interrupts in for a moment, when the caller had them on.
 SmartPortService = $6543
 
-;; Sets the IWM's mode, once its motor is off. In: A, Y = the mode.
+;; Sets the IWM's mode, once its motor is off. In: Y = the mode. Out: DBR = $FF.
 SetIwmMode = $6546
 
 ;; <SMARTPORT_VALID> once the drives are known. The SmartPort code changes it to have them looked for again.
@@ -140,33 +141,43 @@ Unit = $5A
 ; The errors.
 
 ;; The drive does not have the command.
+;; Also: BADCMD (IIGSFR87)
 ERROR_BAD_COMMAND = $01
 
 ;; The count of parameters is wrong.
+;; Also: BADPCNT (IIGSFR87)
 ERROR_BAD_PARAMETER_COUNT = $04
 
 ;; The drive does not have the control or status code.
+;; Also: BADCTL (IIGSFR87)
 ERROR_BAD_CONTROL = $21
 
 ;; The control list is wrong.
-ERROR_CONTROL_LIST = $22
+;; Also: BADCTLPARM (IIGSFR87)
+ERROR_BAD_CONTROL_PARAMETER = $22
 
 ;; The disk could not be read, written or ejected.
+;; Also: IOERROR (IIGSFR87)
 ERROR_IO = $27
 
 ;; There is no drive.
+;; Also: NODRIVE (IIGSFR87)
 ERROR_NO_DRIVE = $28
 
 ;; The disk cannot be written.
+;; Also: NOWRITE (IIGSFR87)
 ERROR_WRITE_PROTECTED = $2B
 
 ;; The disk has no such block.
+;; Also: BADBLOCK (IIGSFR87)
 ERROR_BAD_BLOCK = $2D
 
 ;; The disk was switched.
+;; Also: DISKSW (IIGSFR87)
 ERROR_DISK_SWITCHED = $2E
 
 ;; There is no disk.
+;; Also: OFFLINE (IIGSFR87)
 ERROR_OFFLINE = $2F
 
 ;; The drive has no such hook. SmartPort leaves $30 to $3F to the devices.
@@ -188,7 +199,7 @@ INIT_LAST = $40
 STATUS_ALWAYS = %11111100
 
 ;; The status byte's bit for a disk in the drive.
-STATUS_ON_LINE = %00010000
+STATUS_ONLINE = %00010000
 
 ;; The status byte's bit for a disk that cannot be written.
 STATUS_WRITE_PROTECTED = %00000100
@@ -348,7 +359,7 @@ TRACK_TRIES = 10
 
 ; Page zero while a routine runs.
 
-;; The sector in each place of the track, $FF for none. It takes the place of the parameters.
+;; The sector in each place of the track, $FF for none. It comes right after the parameters.
 InterleaveMap = $4E
 
 ;; The exclusive OR of an address field's values.
@@ -512,7 +523,7 @@ FieldTries = $E10F37
 ;; The count of drives that wait for <Initialize>.
 DrivesWithoutUnit = $E10F39
 
-;; What a command starts by clearing: 7 bytes.
+;; What a command but Status starts by clearing: 7 bytes.
 ErrorInformation = $E10F43
 
 ;; The bytes of <ErrorInformation>.

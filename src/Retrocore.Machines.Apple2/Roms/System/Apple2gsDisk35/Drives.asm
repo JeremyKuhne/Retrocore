@@ -292,7 +292,7 @@
     lda #ERROR_IO
     brl SetError
 
-    ;; The disk is out. The next one's track is not known, and its motor takes longer.
+    ;; The disk is out. The head's track is not known any more, and the next disk's motor takes longer.
     Out:
     ldx a:Drive
     sec

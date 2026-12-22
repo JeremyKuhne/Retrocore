@@ -11,7 +11,7 @@
 
 ;; Writes every track of the disk and checks each, in up to 10 tries. A disk that fails is ejected.
 ;; In: FormatSides = $80 for two sides, 0 for one
-;; In: Interleave = the sectors from one to the next
+;; In: Interleave = the places from one sector to the next
 ;; Out: carry = set for an error
 .proc FormatDisk
     lda #DRIVE_CLEAR_SWITCHED
@@ -58,7 +58,7 @@
     clc
     rts
 
-    ;; Ejects the disk that has a bad track.
+    ;; Ejects the disk: it has a bad track, or the drive finds no track 0.
     Failed:
     jsr Eject
     lda #ERROR_IO
@@ -345,7 +345,7 @@
 
 ;; Reads the track's sectors as they come. Each must be there once.
 ;; In: TrackSectors = the count of sectors
-;; Out: carry = set when an address or data field does not read, or a sector comes again
+;; Out: carry = set when an address or data field does not read, or a sector comes again or is not one of the track's
 .proc VerifyTrackDefault
     lda #2
     jsr Wait

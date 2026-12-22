@@ -220,9 +220,9 @@ SHA-256 `9FF69244...3C6BC` (the digest test has it whole). No listing of 1.1 is 
 - BD22. The bytes 1.1's file holds in reserved storage and after the code are whatever was in memory, as 1.23's are, and
   are given as bytes. The end, 227 of them, is code from an older build's file commands.
 
-1.1's bugs that later versions fixed are in docs/BusinessBasic.md, and each is noted at its routine. Two more a program can't
-see: `BackUpTextPointer` loses X when it steps back a page, and `NextStatement` checks the page only when reading the
-line number moves the pointer to the next one.
+1.1's bugs that later versions fixed are in docs/BusinessBasic.md, and each is noted at its routine. Two more a program
+can't see: `BackUpTextPointer` loses X when it steps back a page, and `NextStatement` checks the page only when reading
+the line number moves the pointer to the next one.
 
 Verified by the two tests above, with the documentation lint run over the 1.1 and 1.3 builds too, and by booting the
 disk to its prompt. The debugger recognizes 1.1 too; the routines' contracts were checked in it on 1.23 only.
@@ -249,7 +249,7 @@ SHA-256 `29E2247B...7BCF6D6` (the digest test has it whole). No listing of it is
 - BD27. `VERSION` = 120 builds it from the files in 1.1's order. Nearly every routine is 1.1's or 1.23's instruction for
   instruction, so most of the work was moving 1.1's conditions: `VERSION = 110` where 1.2 already has the later code,
   `VERSION < 123` where it has 1.1's. Only its load address, its sign-on and sign-off, its count of file type names, its
-  first ProDOS file type ($C0) and the branch after `Console::Initialize`'s first call are its own.
+  first ProDOS file type ($C0) and where the branch after `Console::Initialize`'s first call goes are its own.
 - BD28. The bytes in reserved storage and the 13 after the end its header gives are whatever was in memory, as in the
   other versions, and are given as bytes.
 

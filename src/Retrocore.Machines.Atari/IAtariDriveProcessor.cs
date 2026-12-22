@@ -34,6 +34,11 @@ public interface IAtariDriveProcessor
     ulong CycleCount { get; }
 
     /// <summary>
+    ///  Gets how many times it has come to the end of an instruction or of its reset sequence.
+    /// </summary>
+    ulong Boundaries { get; }
+
+    /// <summary>
     ///  Gets its last bus cycle.
     /// </summary>
     ProcessorCycle LastCycle { get; }
@@ -56,6 +61,13 @@ public interface IAtariDriveProcessor
     /// <summary>
     ///  Gets or sets what's called after each of its cycles.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   While its firmware has nothing to do a drive doesn't run it, and nothing is called. Reading any other member
+    ///   brings the drive up to date first, for which it runs at most one turn of its firmware's idle loop; the whole
+    ///   turns before that one changed nothing.
+    ///  </para>
+    /// </remarks>
     Action? Stepped { get; set; }
 
     /// <summary>

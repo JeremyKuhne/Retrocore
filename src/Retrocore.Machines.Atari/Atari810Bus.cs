@@ -63,7 +63,7 @@ public sealed class Atari810Bus : IBus<ushort, byte>
         {
             if ((address & 0x0200) == 0)
             {
-                Span<byte> ram = _drive.Riot.Ram;
+                Span<byte> ram = _drive.BusRiot.Ram;
                 if (write) { ram[address & 0x7F] = value; }
                 return ram[address & 0x7F];
             }
@@ -71,27 +71,29 @@ public sealed class Atari810Bus : IBus<ushort, byte>
             _drive.UpdateInputs();
             if (write)
             {
-                _drive.Riot.Write(address & 0x1F, value);
+                _drive.ChipWritten();
+                _drive.BusRiot.Write(address & 0x1F, value);
                 _drive.UpdateOutputs();
                 return value;
             }
 
-            return peek ? _drive.Riot.Peek(address & 0x1F) : _drive.Riot.Read(address & 0x1F);
+            return peek ? _drive.BusRiot.Peek(address & 0x1F) : _drive.BusRiot.Read(address & 0x1F);
         }
 
         if ((address & 0x0080) != 0)
         {
-            if (write) { _drive.Ram[address & 0x7F] = value; }
-            return _drive.Ram[address & 0x7F];
+            if (write) { _drive.BusRam[address & 0x7F] = value; }
+            return _drive.BusRam[address & 0x7F];
         }
 
         int register = address & 3;
         if (write)
         {
-            _drive.Fdc.Write(register, (byte)~value);
+            _drive.ChipWritten();
+            _drive.BusFdc.Write(register, (byte)~value);
             return value;
         }
 
-        return (byte)~(peek ? _drive.Fdc.Peek(register) : _drive.Fdc.Read(register));
+        return (byte)~(peek ? _drive.BusFdc.Peek(register) : _drive.BusFdc.Read(register));
     }
 }

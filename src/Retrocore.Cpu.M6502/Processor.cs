@@ -164,6 +164,13 @@ public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
     public ulong CycleCount => _state.CycleCount;
 
     /// <summary>
+    ///  Counts cycles without running them, for a machine that knows they would leave the processor and all it reaches
+    ///  as they are, such as whole turns of an idle loop.
+    /// </summary>
+    /// <param name="cycles">The cycles.</param>
+    public void SkipCycles(ulong cycles) => _state.CycleCount += cycles;
+
+    /// <summary>
     ///  Gets whether the processor is running, waiting in WAI, or stopped by STP or JAM.
     /// </summary>
     public ProcessorExecutionStatus Status => _state.Status;

@@ -168,7 +168,9 @@ switches and the 1200XL's lights.
 registers, a call stack, its own memory (`drive1:0x0180` in the memory view) and its firmware's source. They all run at
 once: a breakpoint in `Atari810.asm` or `Atari1050.asm` stops the machine when any of the drives reaches it, with the 6502
 wherever it is, in the middle of an instruction if need be, and stepping a drive's thread runs the whole machine until its
-instruction ends. A `sio` drive has no processor.
+instruction ends. A drive with its motor off and no command waiting only goes around its firmware's idle loop, so the
+emulation counts its cycles without running them, and catches up when something changes or the debugger looks: its
+registers, memory and timing are the same, and a breakpoint in the loop still stops. A `sio` drive has no processor.
 
 **DOS.** Once a disk has booted DOS 2.0S, it debugs at `Dos2.asm`'s lines, the menu too while it is in memory, and a
 breakpoint there can be set before the boot. A line applies only where memory holds its bytes, so another DOS shows its

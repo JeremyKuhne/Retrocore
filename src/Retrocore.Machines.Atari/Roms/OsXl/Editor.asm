@@ -88,13 +88,13 @@ EDITOR_INIT:
 ;; The display handler's (S:) open: sets up the display mode ICAX2 asks for, with a text window and a cleared screen
 ;; as ICAX1 asks.
 ;;
-;; Mode 0 opens as the screen editor does (<EDITOR_OPEN>), full and cleared whatever ICAX1 says, unless in the 1200XL's
-;; revision 10, which has no CHSALT or DERRF either, a program has set `DISPLAY_SPLIT_TEXT`. The open sets the character
-;; set, the colours and the tab stops, then allocates the screen memory down from RAMTOP and builds the display list
-;; below it, backwards, ending at the top of a page in modes 7-11, 14 and 15 so that it doesn't cross a 1K
-;; boundary. Modes 8-11 and 15 take a second LMS at the 4K boundary their screen crosses, and modes 9-11 set GTIA's mode
-;; in GPRIOR. A split screen's window is four text lines at RAMTOP-$A0, which TXTMSC holds; the graphics' screen
-;; starts at SAVMSC. MEMTOP ends just below the display list. Unless ICAX1 says not to, the screen is cleared and
+;; Mode 0 opens as the screen editor does (<EDITOR_OPEN>), full and cleared whatever ICAX1 says; but the 1200XL's
+;; revision 10, which has no CHSALT or DERRF, does as ICAX1 says there too once a program sets `DISPLAY_SPLIT_TEXT`. The
+;; open sets the character set, the colours and the tab stops, then allocates the screen memory down from RAMTOP and
+;; builds the display list below it, backwards, ending at the top of a page in modes 7-11, 14 and 15 so that it doesn't
+;; cross a 1K boundary. Modes 8-11 and 15 take a second LMS at the 4K boundary their screen crosses, and modes 9-11 set
+;; GTIA's mode in GPRIOR. A split screen's window is four text lines at RAMTOP-$A0, which TXTMSC holds; the graphics'
+;; screen starts at SAVMSC. MEMTOP ends just below the display list. Unless ICAX1 says not to, the screen is cleared and
 ;; the window's cursor homed. On an error the screen editor is opened again in mode 0.
 ;; In: ICAX1Z = the open mode (OSPLIT for a text window, OCLEAR not to clear), ICAX2Z = the display mode
 ;; Out: Y = the status, A = ATACHR (Y again on an error), DSTAT = SUCCES

@@ -240,8 +240,8 @@ public class AtariXlTests
     }
 
     /// <summary>
-    ///  CTRL+F1 turns the keyboard off and lights L1, and CTRL+F4 chooses the international characters and lights L2, in
-    ///  both of the 1200XL's OSs. Only revision 11 keeps a program's own character set to swap back to.
+    ///  CTRL+F1 turns the keyboard off and lights L1, and CTRL+F4 chooses the international characters and lights L2,
+    ///  in both of the 1200XL's OSs. Only revision 11 keeps a program's own character set to swap back to.
     /// </summary>
     /// <param name="os">The OS's revision, on its SDK build.</param>
     [TestMethod]

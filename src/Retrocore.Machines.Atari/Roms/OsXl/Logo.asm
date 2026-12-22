@@ -43,9 +43,9 @@ POWER_UP_DISPLAY = SHOW_LOGO
 .endif
 ;; Shows the logo until HELP is pressed, then starts the self-test. RESET leaves either by a cold start.
 ;;
-;; The screen is off while DRAWTO draws the letters, a short stroke for each run of dots in each row, with only the
-;; keyboard's interrupt on. Revision 10 has no trademark's sign, leaves RAMTOP and the interrupts as they are, and draws
-;; in mode 7.
+;; The screen is off while DRAWTO draws the letters, a short stroke for each run of dots in each row, in revision 11
+;; with only the keyboard's interrupt on. Revision 10 has no trademark's sign, leaves RAMTOP and the interrupts as they
+;; are, and draws in mode 7.
 ;; See: <PUPDIV>, <LOGO_RUNS>, <LOGO_RAINBOW>, <SELF_TEST_START>
 SHOW_LOGO:
     lda #$FF

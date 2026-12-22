@@ -58,12 +58,12 @@
 ;;
 ;; - Many of the routines are in another order.
 ;; - The logo has the trademark's sign, and draws in graphics mode 6 with only the keyboard's interrupt on, on a screen
-;;   below $4000, where revision 10 draws in mode 7 below RAMTOP. IRQs wait while its rainbow runs.
+;;   below $4000, where revision 10 draws in mode 7 below RAMTOP. The rainbow now holds IRQs off.
 ;; - CTRL+F4 swaps CHBAS with CHSALT, so that a program can choose the other character set, and doesn't repeat.
 ;;   Revision 10 has no CHSALT.
 ;; - The close of the screen ends fine scrolling, which revision 10 leaves on.
-;; - The reset waits before it looks for a power-up, and a warm start after the screen editor has failed to open gives it
-;;   back the memory below APPMHI (DERRF).
+;; - The reset waits before it looks for a power-up, and a warm start after the screen editor has failed to open gives
+;;   it back the memory below APPMHI (DERRF).
 ;; - Attract mode dims the text in a critical section too.
 ;; - A screen open that fails keeps its status in DERRF rather than on the stack, and two hooks are gone: a definition
 ;;   for a key that stops the machine (`KEYDEF_GONZO`), and a text window for GRAPHICS 0 (`DISPLAY_SPLIT_TEXT`).

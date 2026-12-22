@@ -370,7 +370,7 @@ RELADR = $024A                      ;; the relocating loader's text address, bef
 .endif
 PPTMPA = $024C                      ;; the parallel handler's byte
 PPTMPX = $024D                      ;; the parallel handler's IOCB offset
-CHSALT = $026B                      ;; the page of the other character set, which CTRL+F4 swaps with CHBAS; not in rev. 10
+CHSALT = $026B                      ;; the page of the other character set, which CTRL+F4 swaps with CHBAS (not rev. 10)
 VSFLAG = $026C                      ;; the scan lines left of a fine scroll
 KEYDIS = $026D                      ;; $FF while CTRL+F1 has the keyboard off, otherwise 0
 FINE = $026E                        ;; $FF for fine scrolling, set before the editor's open, otherwise 0

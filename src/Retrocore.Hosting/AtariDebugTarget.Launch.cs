@@ -374,7 +374,7 @@ internal sealed partial class AtariDebugTarget
         (AtariModel.Atari65XE or AtariModel.Atari130XE, "3") => AtariSdkModules.Os800XE,
         (_, null) or (AtariModel.Atari65XE or AtariModel.Atari130XE, "2") => AtariSdkModules.Os800XL,
         (AtariModel.Atari65XE or AtariModel.Atari130XE, _) => throw new ArgumentException("os must be 2 or 3 on an XE."),
-        _ => throw new ArgumentException("os chooses the 400's, 800's, 1200XL's or XE's OS; the 600XL and 800XL have one each.")
+        _ => throw new ArgumentException("os chooses a 400's, 800's, 1200XL's or XE's OS; the 600XL and 800XL have one each.")
     };
 
     // The sets that hold an XL's or XE's OS, its own first: the 800XL, 65XE and 130XE have the same chip.

@@ -146,7 +146,7 @@ public sealed class AtariXlDebugTests
     }
 
     /// <summary>
-    ///  The 1200XL takes its first OS, revision 10, which debugs against its own build; the other machines' are refused.
+    ///  The 1200XL takes its first OS, revision 10, which debugs against its own build; other machines' are refused.
     /// </summary>
     [TestMethod]
     public void The1200XLsFirstOsIsAChoice()

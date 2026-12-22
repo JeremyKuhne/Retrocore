@@ -49,7 +49,7 @@ internal static class CpmVolumes
             string name = file.Type.Length == 0 ? file.Name : file.Name[..^(file.Type.Length + 1)];
             byte[]? contents = null;
             string? problem = null;
-            if (file.Length > geometry.Blocks * geometry.BlockSize)
+            if (file.Length > (geometry.Blocks + geometry.ReservedBlocks) * geometry.BlockSize)
             {
                 // Left unread, as a damaged directory could ask for gigabytes.
                 const string TooLong = "Its directory entry makes it longer than the disk, so it is damaged or mostly never written.";

@@ -128,6 +128,32 @@ public sealed partial class CpmVolumeTests
     }
 
     /// <summary>
+    ///  A SoftCard III's file that takes more than the SoftCard's 128 blocks, on the reserved tracks, reads.
+    /// </summary>
+    [TestMethod]
+    public void AFileOnTheReservedTracksReads()
+    {
+        byte[] records = [.. Enumerable.Repeat((byte)0xE5, CpmSectorOrder.SoftCardBytes)];
+        for (int extent = 0; extent < 9; extent++)
+        {
+            Span<byte> entry = records.AsSpan(0x3000 + (extent * 32), 32);
+            entry.Clear();
+            "BIG     DAT"u8.CopyTo(entry[1..]);
+            entry[12] = (byte)extent;
+            int blocks = extent < 8 ? 16 : 10;
+            entry[15] = (byte)(blocks * 8);
+            for (int block = 0; block < blocks; block++) { entry[16 + block] = (byte)(2 + (extent * 16) + block); }
+        }
+
+        records[0] = 0x42;
+        byte[] image = new byte[records.Length];
+        CpmSectorOrder.SoftCard(image, records);
+        byte[] contents = MediaRecognizer.Read(image, "dsk")[0].Volumes[0].Read("BIG.DAT");
+        contents.Should().HaveCount(138 * 1024);
+        contents[126 * 1024].Should().Be(0x42, "block 128 is the first reserved track's start");
+    }
+
+    /// <summary>
     ///  Checks that a disk's volume lists the files that a machine's <c>DIR</c> printed.
     /// </summary>
     /// <param name="screen">The machine's screen.</param>

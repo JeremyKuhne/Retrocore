@@ -53,8 +53,9 @@ image of another file system shows its format and no volumes.
 
 Nothing on a CP/M disk says that it is one, so an image reads as CP/M only when it reads as nothing else and its whole
 directory could be CP/M's. A file of a user other than 0 has the user's number before its name, as in `3:NAME.TYP`.
-A SoftCard disk's directory can read in both sector orders, and then `info` shows both, the extension's first. The free
-blocks of a SoftCard III's disk without the system are 12 more than are shown, as the image does not say which it is.
+A SoftCard disk's directory can read in both sector orders, and then `info` shows both, the extension's first; only one
+gives the files' contents. A SoftCard III's disk without the system can have up to 12 more free blocks than are shown,
+as the image does not say which it is.
 Files are whole 128-byte records, so a text file ends at its first `$1A`. [`--cpm`](Apple2.md#slots-and-cards) changes
 a CP/M disk's files, and converts text.
 

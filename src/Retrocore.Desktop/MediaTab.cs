@@ -139,6 +139,12 @@ internal sealed class MediaTab(MediaLocation location)
     }
 
     /// <summary>
+    ///  Has the same place on an image as it is now, as its list is read.
+    /// </summary>
+    /// <param name="now">The place as it is now.</param>
+    internal void Renew(MediaLocation now) => Location = now;
+
+    /// <summary>
     ///  Goes back a place.
     /// </summary>
     internal void Back()

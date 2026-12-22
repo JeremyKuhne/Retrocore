@@ -223,6 +223,25 @@ internal static class MediaTour
         await Settle(window);
         Expect(window.Left.Rows.Any(item => item.Name == "MAZE") && window.Right.Rows.Count() == 1, "Undo takes a move back on both images");
 
+        window.Right.Go(MediaLocation.Of(disk));
+        await Settle(window);
+        int count = window.Left.Rows.Count();
+        window.Left.SelectRow("MAZE");
+        Press(window, Key.F6);
+        await Settle(window);
+        Expect(window.Left.Rows.Count() == count && window.Right.Rows.Count() == count, "files moved to where they are stay there");
+        window.Right.Back();
+        await Settle(window);
+        Press(window, Key.Delete);
+        await Settle(window);
+        window.Right.Forward();
+        await Settle(window);
+        Expect(window.Right.Rows.Count() == count - 1, "going forward shows the image as it was changed since");
+        Press(window, Key.Z, KeyModifiers.Control);
+        await Settle(window);
+        window.Right.Back();
+        await Settle(window);
+
         window.Left.SelectRow("NEW. FILE.TXT");
         Press(window, Key.S, KeyModifiers.Control);
         await Settle(window);

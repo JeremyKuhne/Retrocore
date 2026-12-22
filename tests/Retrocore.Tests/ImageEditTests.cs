@@ -115,6 +115,7 @@ public class ImageEditTests
     [DataRow("DOS", "MY FILE", "MY FILE", "MY FILE2")]
     [DataRow("DOS", "1, 2.TXT", "A1. 2.TXT", "A1. 22.TXT")]
     [DataRow("DOS", "A NAME LONGER THAN THIRTY CHARACTERS", "A NAME LONGER THAN THIRTY CHAR", "A NAME LONGER THAN THIRTY CHA2")]
+    [DataRow("DOS", "TRAILING ", "TRAILING", "TRAILING2")]
     [DataRow("ProDOS", "My File", "MY.FILE", "MY.FILE2")]
     [DataRow("ProDOS", "A.LONG.NAME.HERE.TXT", "A.LONG.NAME.TXT", "A.LONG.NAM2.TXT")]
     [DataRow("ProDOS", "42", "A42", "A422")]
@@ -205,6 +206,7 @@ public class ImageEditTests
         edit = new(Write($"coco{extension}", coco), coco);
         import = Import(edit, copy => copy.Files(from, from.List(), ""));
         import.Problems.Should().ContainSingle().Which.Problem.Should().Contain("lock");
+        import.Untyped.Should().Be(import.Copies);
         Volume(edit.Bytes, extension).Read("MAZE").Should().Equal(1, 2, 3);
     }
 
@@ -272,30 +274,53 @@ public class ImageEditTests
         string second = Write("second.po", MediaExplorerFixtures.ProDos(280));
         ImageEdit one = ImageEdits.For(MediaImage.Open(first));
         ImageEdit two = ImageEdits.For(MediaImage.Open(second));
-        object part = new();
+        List<ImageEdit> part = [];
         Change(one, "NEW", part);
         Change(two, "NEW", part);
         MediaImage.Open(first).Volumes[0].List().Should().Contain(file => file.Name == "NEW");
         ImageEdits.Unsaved.Should().Contain([one, two]);
         Change(two, "LATER", part: null);
-        ((Action)(() => ImageEdits.Undo(one))).Should().Throw<IOException>().WithMessage("second.po changed since*LATER*");
+        ((Action)(() => ImageEdits.Undo(one))).Should().Throw<IOException>().WithMessage("*second.po too, which was changed since*");
         ImageEdits.Undo(two).Should().Equal(two);
         ImageEdits.Undo(one).Should().BeEquivalentTo([one, two]);
         (one.IsChanged, two.IsChanged).Should().Be((false, false));
         ImageEdits.Redo(two).Should().HaveCount(2);
 
-        // An image read before the change is not the one to change.
+        // A file moved is not deleted again from one image when the other can no longer have it.
         ImageEdits.Undo(one);
+        Change(two, "LATER", part: null);
+        ((Action)(() => ImageEdits.Redo(one))).Should().Throw<IOException>().WithMessage("*second.po too, which was changed since*");
+        one.IsChanged.Should().BeFalse();
+        ImageEdits.Undo(two);
+
+        // An image read before the change is not the one to change.
         MediaImage old = MediaImage.Open(first);
         Change(one, "OTHER", part: null);
         ((Action)(() => ImageEdits.For(old))).Should().Throw<IOException>().WithMessage("*Read it again*");
 
-        static void Change(ImageEdit edit, string name, object? part)
+        static void Change(ImageEdit edit, string name, List<ImageEdit>? part)
         {
             VolumeEditor editor = new(edit, 1);
             editor.Change(volume => volume.Write(name, [1]));
             editor.Commit($"Copy {name}", part);
         }
+    }
+
+    /// <summary>
+    ///  Of several files with one name, those chosen are deleted, whatever order they are given in.
+    /// </summary>
+    [TestMethod]
+    public void FilesWithOneNameAreDeletedAsChosen()
+    {
+        DosFile[] files = [.. Enumerable.Range(1, 4).Select(value => DosFile.Binary("SAME", 0x2000, [(byte)value]))];
+        byte[] image = DosDisk.Create(new byte[3 * 16 * DosDisk.SectorSize], files, 16);
+        ImageEdit edit = new(Write("same.dsk", image), image);
+        VolumeEditor editor = new(edit, 1);
+        IReadOnlyList<MediaFile> list = editor.Volume.List();
+        editor.Delete([list[0], list[2]], "");
+        editor.Commit("Delete").Should().BeTrue();
+        IEditableVolume volume = Volume(edit.Bytes, ".dsk");
+        volume.List().Select(file => volume.Read(file.Path)[0]).Should().Equal(2, 4);
     }
 
     private static VolumeImport Import(ImageEdit edit, Action<VolumeImport> copy, Func<string, NameTaken>? taken = null)

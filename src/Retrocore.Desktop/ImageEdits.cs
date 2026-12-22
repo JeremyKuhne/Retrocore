@@ -45,7 +45,7 @@ internal static class ImageEdits
 
         if (Find(path) is { IsChanged: true } edit) { return Same(edit.Bytes, edit); }
         byte[] now = File.ReadAllBytes(path);
-        return Same(now, Find(path) is { } kept && kept.IsOf(now) ? kept : s_edits[Key(path)] = new(path, now));
+        return Same(now, Find(path) is { } kept && kept.IsOf(now) ? kept : s_edits[Key(path)] = new(path, image.Bytes));
 
         ImageEdit Same(byte[] bytes, ImageEdit edit) => bytes.AsSpan().SequenceEqual(image.Bytes)
             ? edit
@@ -53,50 +53,49 @@ internal static class ImageEdits
     }
 
     /// <summary>
+    ///  Gets whether two paths are one image, though they lead to it through different links.
+    /// </summary>
+    /// <param name="path">A path.</param>
+    /// <param name="other">The other.</param>
+    /// <returns>Whether they are.</returns>
+    internal static bool IsSame(string path, string other) => string.Equals(Key(path), Key(other), LaunchMedia.PathComparison);
+
+    /// <summary>
     ///  Takes back an image's last change, with those to other images that were made as one with it.
     /// </summary>
     /// <param name="edit">The image.</param>
     /// <returns>The images changed.</returns>
-    /// <exception cref="IOException">One of the others has a later change, to be undone first.</exception>
-    internal static IReadOnlyList<ImageEdit> Undo(ImageEdit edit)
-    {
-        // A file moved here would be on neither image if only this one's part were taken back.
-        if (edit.LastDone?.Part is { } part
-            && s_edits.Values.FirstOrDefault(other => other != edit && other.Has(part) && other.LastDone?.Part != part) is { } later)
-        {
-            throw new IOException($"{later.Name} changed since. Undo that first: {later.LastDone?.Name}.");
-        }
-
-        return Step(edit, each => each.LastDone, each => each.Undo());
-    }
+    /// <exception cref="IOException">One of the others was changed since.</exception>
+    internal static IReadOnlyCollection<ImageEdit> Undo(ImageEdit edit) => Step(edit, each => each.LastDone, each => each.Undo(), "Undo");
 
     /// <summary>
     ///  Makes an image's change last taken back again, with those to other images that were made as one with it.
     /// </summary>
     /// <param name="edit">The image.</param>
     /// <returns>The images changed.</returns>
-    internal static IReadOnlyList<ImageEdit> Redo(ImageEdit edit) => Step(edit, each => each.NextUndone, each => each.Redo());
+    /// <exception cref="IOException">One of the others was changed since.</exception>
+    internal static IReadOnlyCollection<ImageEdit> Redo(ImageEdit edit) => Step(edit, each => each.NextUndone, each => each.Redo(), "Redo");
 
     /// <summary>
     ///  Forgets every image, and the changes to it that are not saved.
     /// </summary>
     internal static void Clear() => s_edits.Clear();
 
-    private static List<ImageEdit> Step(ImageEdit edit, Func<ImageEdit, ImageStep?> next, Action<ImageEdit> step)
+    // Steps every image of a change, or none: a file moved could else be left on neither.
+    private static IReadOnlyCollection<ImageEdit> Step(ImageEdit edit, Func<ImageEdit, ImageStep?> next, Action<ImageEdit> step, string verb)
     {
-        List<ImageEdit> changed = [];
-        if (next(edit) is not { } first) { return changed; }
-        do { step(edit); } while (first.Part is not null && next(edit)?.Part == first.Part);
-        changed.Add(edit);
-        if (first.Part is null) { return changed; }
-        foreach (ImageEdit other in s_edits.Values)
+        if (next(edit) is not { } first) { return []; }
+        IReadOnlyCollection<ImageEdit> images = first.Images ?? [edit];
+        foreach (ImageEdit image in images)
         {
-            if (other == edit || next(other)?.Part != first.Part) { continue; }
-            do { step(other); } while (next(other)?.Part == first.Part);
-            changed.Add(other);
+            if (image != edit && (Find(image.Path) != image || next(image)?.Images != images))
+            {
+                throw new IOException($"{verb} {first.Name} would change {image.Name} too, which was changed since.");
+            }
         }
 
-        return changed;
+        foreach (ImageEdit image in images) { step(image); }
+        return images;
     }
 
     private static string Key(string path) => ImageWriter.Resolve(path);

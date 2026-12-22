@@ -130,6 +130,12 @@ internal sealed class ImageLocation(MediaImage image, int? volume, string direct
     /// <inheritdoc/>
     internal override MediaLocation Again() => On(image.Again());
 
+    /// <inheritdoc/>
+    internal override MediaLocation Current() =>
+        image.Path is not { } path || ImageEdits.Find(path) is not { } edit || edit.Bytes.AsSpan().SequenceEqual(image.Bytes)
+            ? this
+            : Again();
+
     /// <summary>
     ///  Gets the same place on the image as it was read again.
     /// </summary>

@@ -312,23 +312,21 @@ internal sealed class MediaPane : Border
     /// <returns>When the tab shown has read it, if it is one.</returns>
     internal async Task ImageChanged(string path)
     {
-        foreach (MediaTab tab in _tabs.ToArray())
+        foreach (MediaTab tab in _tabs)
         {
-            if (tab == Tab || !Shows(tab)) { continue; }
-            MediaLocation from = tab.Location;
-            if (await Attempt(from.Again) is { } now && tab.Location == from) { tab.Refresh(now); }
+            if (tab != Tab && Shows(tab)) { tab.Refresh(tab.Location); }
         }
 
         if (Tab is { } shown && Shows(shown))
         {
-            await ReadAgain();
-        }
-        else
-        {
-            BuildTabs();
+            shown.Refresh(shown.Location);
+            Settled = ReadAsync(shown);
+            await Settled;
         }
 
-        bool Shows(MediaTab tab) => string.Equals((tab.Location as ImageLocation)?.Image.Path, path, LaunchMedia.PathComparison);
+        BuildTabs();
+
+        bool Shows(MediaTab tab) => (tab.Location as ImageLocation)?.Image.Path is { } image && ImageEdits.IsSame(image, path);
     }
 
     /// <summary>
@@ -532,10 +530,17 @@ internal sealed class MediaPane : Border
         {
             Fill();
             MediaLocation location = tab.Location;
+            MediaLocation now = location;
             MediaListing listing;
             try
             {
-                listing = await Task.Run(() => location.List(reading.Token), reading.Token);
+                listing = await Task.Run(
+                    () =>
+                    {
+                        now = location.Current();
+                        return now.List(reading.Token);
+                    },
+                    reading.Token);
             }
             catch (OperationCanceledException)
             {
@@ -547,6 +552,7 @@ internal sealed class MediaPane : Border
             }
 
             if (tab.Location != location) { return; }
+            tab.Renew(now);
             tab.Listing = listing;
         }
 

@@ -48,7 +48,13 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
     internal IReadOnlyList<(string From, string To)> Renamed => _renamed;
 
     /// <summary>
-    ///  Gets the files and directories given that were copied, with all in them, for a move to delete.
+    ///  Gets how many files had a type or an address that the volume has no place for.
+    /// </summary>
+    internal int Untyped { get; private set; }
+
+    /// <summary>
+    ///  Gets the files and directories given that were copied, with all in them and nothing damaged, for a move to
+    ///  delete.
     /// </summary>
     internal IReadOnlyList<MediaFile> Copied => _copied;
 
@@ -76,7 +82,7 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         }
     }
 
-    // Whether a file, or a directory and all in it, was copied.
+    // Whether a file, or a directory and all in it, was copied whole.
     private bool Try(string path, Func<bool> copy)
     {
         try
@@ -150,12 +156,16 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
         }
 
         HostFile copy = from.Export(file.Path);
-        (_, string? type, int? address) = editor.Volume.HasAppleTypes ? HostFile.ParseName(copy.Name) : default;
+        (_, string? type, int? address) = HostFile.ParseName(copy.Name);
+        bool untyped = type is not null && !editor.Volume.HasAppleTypes;
+        if (untyped) { (type, address) = (null, null); }
 
         // RS-DOS's types are not in its names, and only it has them.
         if (from.FileSystem == editor.Volume.FileSystem && from.FileSystem == "RS-DOS") { type = file.Type; }
         if (copy.Problem is not null) { _problems.Add(new(file.Path, copy.Problem, Copied: true)); }
-        return File(file.Path, name, copy.Contents, new(type, address, Locked: file.Locked), directory);
+        if (!File(file.Path, name, copy.Contents, new(type, address, Locked: file.Locked), directory)) { return false; }
+        if (untyped) { Untyped++; }
+        return copy.Problem is null;
     }
 
     // Copies one file, unless its name is taken and it is not to go there.
@@ -194,31 +204,26 @@ internal sealed class VolumeImport(VolumeEditor editor, Func<string, NameTaken> 
     private void Write(string from, string path, byte[] contents, MediaFileOptions options, bool replaces)
     {
         string system = editor.Volume.FileSystem;
-        if (options.Type is { } type)
+        MediaFileOptions given = options;
+
+        // Bytes at an address are what a file of a type the volume lacks still is; Pascal has not even those.
+        for (int attempt = 0; ; attempt++)
         {
             try
             {
                 Change(options);
-                return;
+                break;
             }
-            catch (ArgumentException) when (editor.Volume.HasAppleTypes)
+            catch (ArgumentException) when (options.Type is not null && editor.Volume.HasAppleTypes)
             {
-                // Bytes at an address are what a file of a type the volume lacks still is; Pascal has not even those.
-                options = options with { Type = "BIN" };
-                _problems.Add(new(from, $"{system} has no type {type}, so the copy has another.", Copied: true));
-                try
-                {
-                    Change(options);
-                    return;
-                }
-                catch (ArgumentException)
-                {
-                    options = options with { Type = null, Address = null };
-                }
+                options = attempt == 0 ? options with { Type = "BIN" } : options with { Type = null, Address = null };
             }
         }
 
-        Change(options);
+        if (options != given)
+        {
+            _problems.Add(new(from, $"{system} has no type {given.Type}, so the copy has another.", Copied: true));
+        }
 
         void Change(MediaFileOptions options)
         {

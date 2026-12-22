@@ -75,13 +75,6 @@ internal sealed class ImageEdit
     internal ImageStep? NextUndone => _at == _steps.Count ? null : _steps[_at];
 
     /// <summary>
-    ///  Gets whether the image has a change that is a part of something, under others or not.
-    /// </summary>
-    /// <param name="part">What it is a part of.</param>
-    /// <returns>Whether it has.</returns>
-    internal bool Has(object part) => _steps.Take(_at).Any(step => step.Part == part);
-
-    /// <summary>
     ///  Refuses an image that a save may not write: a read-only one, or one in a library or cache that is.
     /// </summary>
     /// <exception cref="IOException">It may not be written.</exception>
@@ -98,14 +91,15 @@ internal sealed class ImageEdit
     /// </summary>
     /// <param name="name">What it does, such as <c>Delete HELLO</c>.</param>
     /// <param name="changed">The image with the change.</param>
-    /// <param name="part">What it is a part of, with changes to other images, or null.</param>
+    /// <param name="images">The images that are changed as one with this one, which joins them, or null.</param>
     /// <returns>Whether the image differs from it; one that changes nothing is no change.</returns>
-    internal bool Apply(string name, byte[] changed, object? part = null)
+    internal bool Apply(string name, byte[] changed, List<ImageEdit>? images = null)
     {
         if (changed.AsSpan().SequenceEqual(Bytes)) { return false; }
         _steps.RemoveRange(_at, _steps.Count - _at);
         if (_savedAt > _at) { _savedAt = -1; }
-        _steps.Add(new(name, part, Bytes.Length, changed.Length, Differences(Bytes, changed)));
+        images?.Add(this);
+        _steps.Add(new(name, images, Bytes.Length, changed.Length, Differences(Bytes, changed)));
         _at++;
         Bytes = changed;
         return true;

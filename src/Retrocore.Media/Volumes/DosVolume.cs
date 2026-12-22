@@ -55,7 +55,13 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
     protected override NameRule Names => s_names;
 
     /// <inheritdoc/>
-    protected override void CheckName(string name) => _ = DosDiskLayout.EncodeName(name);
+    protected override void CheckName(string name)
+    {
+        // DOS pads a name with spaces, so none ends in one.
+        _ = name.EndsWith(' ')
+            ? throw new ArgumentException($"'{name}' ends in a space, which DOS does not keep.", nameof(name))
+            : DosDiskLayout.EncodeName(name);
+    }
 
     /// <inheritdoc/>
     public override byte[] Delete(string path)

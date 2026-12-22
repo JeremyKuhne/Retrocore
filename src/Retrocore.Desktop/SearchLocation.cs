@@ -38,7 +38,7 @@ internal sealed class SearchLocation(string text, string place, bool contents) :
         List<MediaItem> items = [];
         MediaImage? image = null;
         string more = "";
-        foreach (MediaMatch match in MediaSearch.Find(text, [place], contents, cancellation))
+        foreach (MediaMatch match in MediaSearch.Find(text, [place], contents, cancellation, Unsaved))
         {
             // One image's matches come together.
             if (image?.Path != match.Image) { image = Open(match.Image); }
@@ -58,6 +58,13 @@ internal sealed class SearchLocation(string text, string place, bool contents) :
         }
 
         return new(items, $"{more}{Count(items)} found", []);
+    }
+
+    // An image as the window has changed it, which is how it opens.
+    private static byte[]? Unsaved(string path)
+    {
+        ImageEdit? edit = ImageEdits.Find(path);
+        return edit?.IsChanged == true ? edit.Bytes : null;
     }
 
     private static MediaImage? Open(string path)

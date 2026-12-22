@@ -65,6 +65,15 @@ internal abstract class MediaLocation
     internal virtual MediaLocation Again() => this;
 
     /// <summary>
+    ///  Gets the same place on its image with the changes the window has made to that, if it was read before them.
+    /// </summary>
+    /// <returns>The place, this one when it is as it was.</returns>
+    /// <exception cref="IOException">The image cannot be read.</exception>
+    /// <exception cref="InvalidDataException">It is no longer an image Retrocore reads.</exception>
+    /// <exception cref="UnauthorizedAccessException">The image cannot be read.</exception>
+    internal virtual MediaLocation Current() => this;
+
+    /// <summary>
     ///  Opens a local path: a folder, or an image.
     /// </summary>
     /// <param name="path">The path.</param>

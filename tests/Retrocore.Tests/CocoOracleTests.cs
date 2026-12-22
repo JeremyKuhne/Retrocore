@@ -125,6 +125,34 @@ public class CocoOracleTests
     ];
 
     /// <summary>
+    ///  The Dragon 32's BASIC runs a program as MAME's does: its keys by its own matrix, its integer and floating-point
+    ///  results, and an error.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void Dragon32MatchesMame()
+    {
+        (double At, string Text)[] script =
+        [
+            (3, "10 for i=1 to 4:print i*i;sqr(i):next\r20 print \"@:;,-./xyz\";7*6\r"),
+            (13, "run\r"),
+            (16, "prnt\r?mem\r")
+        ];
+
+        Compare("dragon32", bios: null, CocoModel.Dragon32, 0, 0, script, finish: 20, landmark: "@:;,-./XYZ 42");
+    }
+
+    /// <summary>
+    ///  The Dragon 32 signs on with the screen MAME's has two seconds after power on.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void Dragon32SignsOnAsMame()
+    {
+        Compare("dragon32", bios: null, CocoModel.Dragon32, 0, 0, [], finish: 2, landmark: "16K BASIC INTERPRETER 1.0");
+    }
+
+    /// <summary>
     ///  Disk Extended Color BASIC 1.1 saves a program to a formatted disk byte for byte as MAME's FDC does.
     /// </summary>
     [TestMethod]
@@ -157,22 +185,22 @@ public class CocoOracleTests
     {
         foreach ((double at, string text) in script)
         {
-            machine.Run((ulong)(at * CocoTiming.ClockHertz) - machine.Processor.CycleCount);
+            machine.Run((ulong)(at * machine.Configuration.Board.ClockHertz) - machine.Processor.CycleCount);
             foreach (char character in text) { machine.Bus.Keyboard.Type((byte)character); }
         }
 
-        machine.Run((ulong)(finish * CocoTiming.ClockHertz) - machine.Processor.CycleCount);
+        machine.Run((ulong)(finish * machine.Configuration.Board.ClockHertz) - machine.Processor.CycleCount);
     }
 
-    private static string Mame(out string zips)
+    private static string Mame(out string zips, string folder = "coco-roms", string set = "coco.zip")
     {
         string mame = Environment.GetEnvironmentVariable("RETROCORE_MAME")
             ?? Path.Join(ExternalTestData.Root, "mame", "mame.exe");
 
-        zips = Path.Join(ExternalTestData.Root, "coco-roms", "mame");
-        if (!File.Exists(mame) || !File.Exists(Path.Join(zips, "coco.zip")))
+        zips = Path.Join(ExternalTestData.Root, folder, "mame");
+        if (!File.Exists(mame) || !File.Exists(Path.Join(zips, set)))
         {
-            Assert.Inconclusive("MAME or the Color Computer ROM zips are missing.");
+            Assert.Inconclusive($"MAME ({mame}) or its ROMs ({Path.Join(zips, set)}) are missing.");
         }
 
         return mame;
@@ -189,10 +217,19 @@ public class CocoOracleTests
         string landmark,
         Func<string, string>? oracleScreen = null)
     {
-        string mame = Mame(out string zips);
-        string ram = model == CocoModel.Coco3 ? "128K" : "64K";
+        string mame = model == CocoModel.Dragon32
+            ? Mame(out string zips, "dragon-roms", "dragon32.zip")
+            : Mame(out zips);
+
+        int kilobytes = model switch
+        {
+            CocoModel.Coco3 => 128,
+            CocoModel.Dragon32 => 32,
+            _ => 64
+        };
+
+        string ram = $"{kilobytes}K";
         (byte[] oracle, _) = RunMame(mame, zips, driver, bios, ram, script, finish, disk: null);
-        int kilobytes = model == CocoModel.Coco3 ? 128 : 64;
         CocoMachine machine = CocoMachineTests.Create(model, color, extended, kilobytes);
         Play(machine, script, finish);
 

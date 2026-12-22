@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  A Color Computer's system ROMs: Color BASIC and an optional Extended Color BASIC on a CoCo 1 or 2, or the CoCo
-///  3's single 32 KB ROM.
+///  A Color Computer's or a compatible's system ROMs: Color BASIC and an optional Extended Color BASIC on a CoCo 1 or
+///  2, the CoCo 3's single 32 KB ROM, or a Dragon's 16 KB BASIC.
 /// </summary>
 public sealed class CocoRoms
 {
@@ -20,6 +20,11 @@ public sealed class CocoRoms
     /// </summary>
     public const int Coco3Size = 0x8000;
 
+    /// <summary>
+    ///  The size of a Dragon's BASIC, two 8 KB ROMs on a Dragon 32.
+    /// </summary>
+    public const int DragonBasicSize = 2 * BasicSize;
+
     private CocoRoms(ReadOnlyMemory<byte> colorBasic, ReadOnlyMemory<byte> extendedBasic, ReadOnlyMemory<byte> coco3)
     {
         ColorBasic = colorBasic;
@@ -28,12 +33,14 @@ public sealed class CocoRoms
     }
 
     /// <summary>
-    ///  Gets Color BASIC, at <c>$A000-$BFFF</c> on a CoCo 1 or 2; empty for a CoCo 3.
+    ///  Gets Color BASIC, at <c>$A000-$BFFF</c> on a CoCo 1 or 2, or the second half of a Dragon's BASIC; empty for a
+    ///  CoCo 3.
     /// </summary>
     public ReadOnlyMemory<byte> ColorBasic { get; }
 
     /// <summary>
-    ///  Gets Extended Color BASIC, at <c>$8000-$9FFF</c> on a CoCo 1 or 2; empty when it is not fitted.
+    ///  Gets Extended Color BASIC, at <c>$8000-$9FFF</c> on a CoCo 1 or 2, or the first half of a Dragon's BASIC; empty
+    ///  when it is not fitted.
     /// </summary>
     public ReadOnlyMemory<byte> ExtendedBasic { get; }
 
@@ -46,6 +53,11 @@ public sealed class CocoRoms
     ///  Gets whether these are the CoCo 3's ROM.
     /// </summary>
     public bool IsCoco3 => !Coco3.IsEmpty;
+
+    /// <summary>
+    ///  Gets whether these are a Dragon's BASIC.
+    /// </summary>
+    public bool IsDragon { get; private init; }
 
     /// <summary>
     ///  Creates CoCo 1 or 2 ROMs.
@@ -80,8 +92,19 @@ public sealed class CocoRoms
         : throw new ArgumentException("The CoCo 3's ROM is 32 KB.", nameof(rom));
 
     /// <summary>
-    ///  Loads dumps by MAME's file names, such as <c>bas12.rom</c>, <c>extbas11.rom</c> and <c>coco3.rom</c>, from a
-    ///  directory or its <c>coco</c>, <c>coco2b</c> and <c>coco3</c> subdirectories.
+    ///  Creates a Dragon 32's ROMs.
+    /// </summary>
+    /// <param name="basic">Its BASIC, 16 KB, at <c>$8000-$BFFF</c>.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="ArgumentException">The ROM is the wrong size.</exception>
+    public static CocoRoms ForDragon32(ReadOnlySpan<byte> basic) => basic.Length == DragonBasicSize
+        ? new(basic[BasicSize..].ToArray(), basic[..BasicSize].ToArray(), coco3: default) { IsDragon = true }
+        : throw new ArgumentException("The Dragon's BASIC is a 16 KB ROM.", nameof(basic));
+
+    /// <summary>
+    ///  Loads dumps by MAME's file names, such as <c>bas12.rom</c>, <c>extbas11.rom</c>, <c>coco3.rom</c> and
+    ///  <c>d32.rom</c>, from a directory or its <c>coco</c>, <c>coco2b</c>, <c>coco3</c> and <c>dragon32</c>
+    ///  subdirectories.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="directory">The directory.</param>
@@ -100,6 +123,8 @@ public sealed class CocoRoms
         {
             return ForCoco3(File.ReadAllBytes(Find(directory, "coco3.rom")));
         }
+
+        if (model == CocoModel.Dragon32) { return ForDragon32(File.ReadAllBytes(Find(directory, "d32.rom"))); }
 
         int color = colorBasicVersion ?? 12;
         int extended = extendedBasicVersion ?? 11;
@@ -140,7 +165,7 @@ public sealed class CocoRoms
 
     private static string? TryFind(string directory, string name)
     {
-        foreach (string folder in (string[])["", "coco_fdc", "coco", "coco2b", "coco3", "coco_rs232"])
+        foreach (string folder in (string[])["", "coco_fdc", "coco", "coco2b", "coco3", "coco_rs232", "dragon32"])
         {
             string path = Path.Join(directory, folder, name);
             if (File.Exists(path)) { return path; }

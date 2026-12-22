@@ -454,7 +454,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `Wdc65C02` | The WDC 65C02, with `BRA`, `PHX`/`PHY`/`PLX`/`PLY`, `STZ`, `TRB`, `TSB`, `WAI`, `STP`, and the bit instructions `BBR0`-`BBR7`, `BBS0`-`BBS7`, `RMB0`-`RMB7`, `SMB0`-`SMB7`. |
 | `Rockwell65C02` | The Rockwell 65C02: the WDC set without `WAI` and `STP`. |
 | `65SC02` | The 65SC02: the WDC set without `WAI`, `STP` and the bit instructions. |
-| `W65C816` | The WDC 65C816, with [explicit immediate widths](#w65c816-tooling), 24-bit addresses, and a 16-bit program counter within each bank. A launch of the [Apple IIgs](AppleIIgs.md) runs it; projects cannot target it. |
+| `W65C816` | The WDC 65C816, with [explicit immediate widths](#w65c816-tooling), 24-bit addresses, and a 16-bit program counter within each bank. The [Apple IIgs](AppleIIgs.md) runs it, from a launch or a [project](AppleIIgs.md#projects). |
 | `Z80` | The Z80, documented and undocumented instructions alike. |
 | `M6809` | The Motorola MC6809, with page-`$10` and page-`$11` instructions, indexed postbytes, register pairs and stack register lists. |
 | `HD6309` | The Hitachi HD6309: the MC6809's documented instructions and [its own](#hd6309-operands), with emulation mode's cycle counts. |
@@ -579,8 +579,8 @@ An explicit `.org` can fill a linear gap into the next bank; that differs from a
 start of the same bank. Disassembly takes file-order bytes from at most one program bank, not a linear span of
 multiple banks. It can verify a wrapped export internally, but `--assemble` cannot write it as a raw loadable binary.
 
-A launch of the [Apple IIgs](AppleIIgs.md) assembles and runs a W65C816 `source`. Project targets, SDK firmware
-builds, and debugger patch requests reject W65C816 source. The debugger can
+A launch of the [Apple IIgs](AppleIIgs.md) assembles and runs a W65C816 `source`, or a project whose CPU is
+`w65c816`. SDK firmware builds and debugger patch requests reject W65C816 source. The debugger can
 [disassemble mapped program banks](Breakpoints.md#the-disassembly-view),
 and [inspect mapped bank windows](Memory.md). Named storage-bank
 disassembly and Retrocore Memory's banked listing and export remain disabled for W65C816.

@@ -67,18 +67,7 @@ internal sealed partial class Apple2gsDebugTarget
                     + $"not {kilobytes}.");
         }
 
-        string set = SetName(version);
-        (Apple2gsMachine machine, _) = LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            directory => LaunchRoms.Load(
-                () => Build(version, directory, expansion * 1024),
-                $"MAME's {set} set unzipped"),
-            () => throw new ArgumentException(
-                $"The SDK has no source of the Apple IIgs's ROMs yet: set romDirectory or {RomVariable} to a folder with "
-                    + $"MAME's {set} set unzipped."));
-
+        Apple2gsMachine machine = ChooseRoms(args, version, expansion * 1024);
         Apple2gsDebugTarget target = new(machine, version);
         target.InsertLaunchDisks(args);
         if (args.FullPath("batteryRam") is { } battery) { target.KeepBatteryRam(battery); }
@@ -90,6 +79,40 @@ internal sealed partial class Apple2gsDebugTarget
         target.Stepper.Forget();
         target.StartControllers(args);
         return target;
+    }
+
+    /// <summary>
+    ///  Says why a launch would find no ROMs for its model. Another fault, such as a chip of the wrong size, is still an
+    ///  exception.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The reason, without its full stop, or null when the ROMs are there.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    internal static string? MissingRoms(JsonObject args)
+    {
+        try
+        {
+            ChooseRoms(args, Model(args.String("model")), expansion: 0);
+            return null;
+        }
+        catch (MissingRomsException exception)
+        {
+            return exception.Message.TrimEnd('.');
+        }
+    }
+
+    // Builds the machine with the dumps that the launch's arguments, the environment or the cache name.
+    private static Apple2gsMachine ChooseRoms(JsonObject args, Apple2gsRomVersion version, int expansion)
+    {
+        string needed = $"MAME's {SetName(version)} set unzipped";
+        return LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            directory => LaunchRoms.Load(() => Build(version, directory, expansion), needed),
+            () => throw new MissingRomsException(
+                $"The SDK has no source of the Apple IIgs's ROMs yet: set romDirectory or {RomVariable} to a folder with "
+                    + $"{needed}.")).Roms;
     }
 
     private static Apple2gsRomVersion Model(string? model) => model switch

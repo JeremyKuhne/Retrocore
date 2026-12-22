@@ -557,6 +557,7 @@ internal sealed partial class MachinePane : ScrollViewer
             Description = $"{file} · ejected by the machine",
             Tooltip = $"**{Tip.Escape(file)}**: ejected from {Tip.Escape(device.Info.Name)} with unsaved changes.",
             Icon = "debug-step-out",
+            Reveal = true,
             Inline = inline,
             Menu = [[new(Icon: null, "Save Disk As...", () => _ = SaveAs(device, ejected: ejected, still: Still))]],
         };

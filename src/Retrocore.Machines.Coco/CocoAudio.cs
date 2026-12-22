@@ -21,10 +21,11 @@ public sealed class CocoAudio
     /// <summary>
     ///  Creates the sound output.
     /// </summary>
+    /// <param name="timeRate">The rate the machine's time units pass at.</param>
     /// <param name="sampleRate">The sample rate in hertz.</param>
-    public CocoAudio(int sampleRate = 48000)
+    public CocoAudio(ClockRate timeRate, int sampleRate = 48000)
     {
-        _pcm = new(sampleRate, CocoTiming.TimeRate);
+        _pcm = new(sampleRate, timeRate);
     }
 
     /// <summary>

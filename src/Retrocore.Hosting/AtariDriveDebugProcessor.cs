@@ -90,7 +90,7 @@ internal sealed class AtariDriveDebugProcessor : DebugProcessorBase, IAreaScoped
     public bool ScopesAreas => true;
 
     /// <inheritdoc/>
-    public ulong Boundaries { get; private set; }
+    public ulong Boundaries => _drive.Boundaries;
 
     /// <summary>
     ///  Gets the area that names the drive's memory.
@@ -122,7 +122,6 @@ internal sealed class AtariDriveDebugProcessor : DebugProcessorBase, IAreaScoped
             _calls.Observe(_drive.LastCycle, _before, _drive.Registers, _wasBoundary, isBoundary);
         }
 
-        if (isBoundary) { Boundaries++; }
         Note();
     }
 

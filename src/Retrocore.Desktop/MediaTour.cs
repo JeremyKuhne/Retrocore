@@ -292,6 +292,14 @@ internal static class MediaTour
         Press(window, Key.F5);
         await Settle(window);
         Expect(window.Right.Rows.Any(item => item.Name == "MAZE"), "a file is copied to a new image");
+        window.Left.SelectRow("README");
+        Press(window, Key.F5);
+        await shot("m04e-convert");
+        Expect(window.Right.Rows.All(item => item.Name != "README"), "text for another system asks whether to convert it");
+        Press(window, Key.Enter);
+        await Settle(window);
+        IMediaVolume? fresh = (window.Right.Location as ImageLocation)?.Volume;
+        Expect(fresh?.Read("README").All(value => value < 0x80) == true, "DOS text has no high bits on ProDOS");
         await window.MakeImage(Path.Join(disks, "new.po"), proDos, "OTHER", kilobytes: null, system: null, window.Right);
         Expect(window.Notifications.Any(text => text?.Contains("not saved", StringComparison.Ordinal) == true), "an image with changes is not made anew");
         Press(window, Key.Tab);

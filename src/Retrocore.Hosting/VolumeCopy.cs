@@ -37,6 +37,12 @@ public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTak
     public VolumeCopy(IMediaVolume volume, NameTaken taken = NameTaken.Refuse) : this(volume, _ => taken) { }
 
     /// <summary>
+    ///  Gets whether text and BASIC programs are copied as text that can be read here
+    ///  (<see cref="TextConversion.Readable"/>), and not as they are stored.
+    /// </summary>
+    public bool Readable { get; init; }
+
+    /// <summary>
     ///  Gets the paths of the copies made, in order.
     /// </summary>
     public List<string> Copies { get; } = [];
@@ -88,7 +94,7 @@ public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTak
                     continue;
                 }
 
-                HostFile copy = volume.Export(file.Path);
+                HostFile copy = Readable ? TextConversion.Readable(volume, file) : volume.Export(file.Path);
                 if (Place(file, folder, copy.Name, copy) is not { } path) { continue; }
                 Write(copy, path);
                 Copies.Add(path);

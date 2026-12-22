@@ -14,7 +14,7 @@ namespace Retrocore.Hosting.Project;
 /// <remarks>
 ///  <para>
 ///   Compatibility follows supersets: <c>6502</c> code runs on every 65C02, the 65SC02's instructions (the
-///   <c>65c02</c> baseline) on the Rockwell and WDC parts, the Rockwell's bit instructions on the WDC part,
+///   <c>65c02</c> baseline) on the Rockwell and WDC parts, the Rockwell's bit instructions on the W65C02S,
 ///   <c>8080</c> code on the 8085 and the Z80, and <c>6809</c> code on the 6309.
 ///  </para>
 /// </remarks>
@@ -48,6 +48,12 @@ internal sealed class ProjectCpu
     ///  Gets the WDC W65C02S, with <c>WAI</c> and <c>STP</c> as well.
     /// </summary>
     internal static ProjectCpu Wdc65C02 { get; } = new("w65c02", "Wdc65C02", "6502", "65c02", "r65c02");
+
+    /// <summary>
+    ///  Gets the WDC W65C816, whose emulation mode has every instruction of the 65SC02 but none of Rockwell's bit
+    ///  instructions.
+    /// </summary>
+    internal static ProjectCpu W65C816 { get; } = new("w65c816", "W65C816", "6502", "65c02");
 
     /// <summary>
     ///  Gets the Intel 8080.
@@ -93,7 +99,7 @@ internal sealed class ProjectCpu
     ///  Gets every CPU a project can name.
     /// </summary>
     internal static IReadOnlyList<ProjectCpu> All { get; } =
-        [Mos6502, Cmos65C02, Rockwell65C02, Wdc65C02, I8080, I8085, Z80, M6809, HD6309, M6800, M68000, Tms9900];
+        [Mos6502, Cmos65C02, Rockwell65C02, Wdc65C02, W65C816, I8080, I8085, Z80, M6809, HD6309, M6800, M68000, Tms9900];
 
     /// <summary>
     ///  Gets the name a project gives it, such as <c>6502</c> or <c>z80</c>.

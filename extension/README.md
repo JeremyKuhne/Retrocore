@@ -120,7 +120,7 @@ from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is na
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
-the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs needs MAME's sets ([its guide](../docs/AppleIIgs.md)). The Xerox Alto II needs no dumps: its microcode is built from
+the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs needs MAME's sets ([its guide](../docs/AppleIIgs.md)); a [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II needs no dumps: its microcode is built from
 the SDK's ROM0 source. It boots the Diablo pack in its first drive (Save writes a pack back to its image), steps its
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
 red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
@@ -444,7 +444,7 @@ The native dialect, Retrocore's own, is specified in
 - `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `HD6301`, `M6809`,
   `HD6309`, `M68000`, `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
   [assembly with explicit immediate widths and disassembly](../docs/NativeAssembly.md#w65c816-tooling) and mnemonic
-  completions; an Apple IIgs launch runs it, and projects cannot target it. For standalone editor analysis of code above `$FFFF`, give it a section at
+  completions; an Apple IIgs launch runs it, and a project targets it as `w65c816`. For standalone editor analysis of code above `$FFFF`, give it a section at
   the desired address.
 - 8080 and 8085 operands are Intel's: `MOV A,M`, `LXI H,Table`, `PUSH PSW`, and `RST` with its number 0-7.
 - The 6502 chooses zero page by value, with `a:`, `!`, `.w` and `z:` to force a width.

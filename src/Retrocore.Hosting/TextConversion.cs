@@ -1,0 +1,371 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text;
+using Retrocore.Basic;
+using Retrocore.Media;
+using Retrocore.Media.Volumes;
+using Touki.Text;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  Converts text and BASIC programs between the forms that systems keep them in and the local file system's.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Here text is UTF-8 in a <c>.txt</c> file, and a BASIC program is its listing in a <c>.bas</c> file, which starts
+///   with a line that names its dialect. On an image text has the system's own characters and line ends, and a program
+///   the tokens of the BASIC that the system starts, as its <c>SAVE</c> writes them.
+///  </para>
+/// </remarks>
+public static class TextConversion
+{
+    private const byte EndOfText = 0x1A;
+    private const int CpmRecord = 128;
+
+    /// <summary>
+    ///  Gives a file as text that can be read here: a BASIC program's listing or its text, or its exact copy when it
+    ///  is neither, or is damaged.
+    /// </summary>
+    /// <param name="volume">The volume the file is on.</param>
+    /// <param name="file">The file, as the volume lists it.</param>
+    /// <returns>The copy.</returns>
+    /// <exception cref="InvalidDataException">The file does not read.</exception>
+    public static HostFile Readable(IMediaVolume volume, MediaFile file)
+    {
+        ArgumentNullException.ThrowIfNull(volume);
+        ArgumentNullException.ThrowIfNull(file);
+        HostFile copy = volume.Export(file.Path);
+        if (copy.Problem is not null) { return copy; }
+        (string name, string? type, _) = HostFile.ParseName(copy.Name);
+        if (volume.FileSystem.StartsWith("Commodore", StringComparison.Ordinal))
+        {
+            // Its type, such as .prg.
+            name = Path.GetFileNameWithoutExtension(name);
+        }
+
+        if (FilePreview.Program(volume.FileSystem, file, copy.Contents) is { } program)
+        {
+            return Copy(EndsWith(name, ".bas") ? name : $"{name}.bas", program.ToText(pragma: true), AfterEnd(volume.FileSystem, program, copy.Contents));
+        }
+
+        if (Plain(volume.FileSystem, file, copy.Contents) is not { } text) { return copy; }
+        if (EndsWith(name, ".TEXT")) { name = name[..^".TEXT".Length]; }
+        using ValueStringBuilder shown = new(stackalloc char[256]);
+        int odd = 0;
+        foreach (char character in text)
+        {
+            if (character is < FilePreview.Odd or > (char)(FilePreview.Odd + 0xFF))
+            {
+                shown.Append(character);
+                continue;
+            }
+
+            shown.Append($"\\x{character - FilePreview.Odd:X2}");
+            odd++;
+        }
+
+        string? problem = odd == 0
+            ? null
+            : $"{(odd == 1 ? "A byte that is no character is" : $"{odd:N0} bytes that are no characters are")} written as \\x and the value in hex.";
+
+        return Copy(EndsWith(name, ".txt") || EndsWith(name, ".bas") ? name : $"{name}.txt", shown.ToString(), problem);
+
+        // An Apple II file's own name can be one that is refused here without its type.
+        HostFile Copy(string name, string text, string? problem) =>
+            new(type is null ? name : HostFile.SafeName(name), Encoding.UTF8.GetBytes(text), Problem: problem);
+    }
+
+    /// <summary>
+    ///  Converts a local file to a system's form: a <c>.bas</c> file to a program of the system's BASIC, and any other
+    ///  to text.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A listing that is not a program of a BASIC the system has is copied as text, with what is wrong with it. So is
+    ///   one for CP/M that names no dialect and has lines without numbers, as other BASICs' source files there do. One
+    ///   for a system whose BASIC Retrocore does not have is text, and is checked only when it names its dialect; one that
+    ///   does not, and has lines without numbers, is copied with a warning, but for Pascal, which has no BASIC.
+    ///  </para>
+    /// </remarks>
+    /// <param name="fileSystem">The volume's <see cref="IMediaVolume.FileSystem"/>.</param>
+    /// <param name="name">The file's name.</param>
+    /// <param name="contents">The file's contents.</param>
+    /// <returns>
+    ///  The converted file, or null when the file is to be copied as it is: it is not UTF-8 text, or has the zeros or
+    ///  the end marks of a system's own files, or the system's form is not one that Retrocore writes.
+    /// </returns>
+    /// <exception cref="InvalidDataException">A line, or the program, is longer than the system keeps.</exception>
+    public static ConvertedFile? FromLocal(string fileSystem, string name, byte[] contents)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(contents);
+        TextFamily to = FamilyOf(fileSystem);
+        if (to == TextFamily.None || Utf8(contents) is not { } text) { return null; }
+        if (!EndsWith(name, ".bas")) { return AsText(fileSystem, to, name, text); }
+
+        // The dialect that the name has before its extension is the program's, not a part of its name.
+        string stem = name[..^".bas".Length];
+        BasicDialect? named = BasicDialect.FromName(BasicText.DialectOfPath(name));
+        if (named is not null) { stem = Path.GetFileNameWithoutExtension(stem); }
+        name = to is TextFamily.Dos or TextFamily.ProDos ? stem : $"{stem}.BAS";
+        BasicDialect[] dialects = Dialects(fileSystem);
+        string[] lines = [.. Lines(text).Split('\n').Where(line => !string.IsNullOrWhiteSpace(line))];
+        bool isNamed = named is not null || (lines.Length != 0 && BasicText.Pragma(lines[0], out _) is not null);
+        bool isNumbered = Array.TrueForAll(lines, line => char.IsAsciiDigit(line.TrimStart()[0]));
+        if (!isNamed && (dialects.Length == 0 || (to == TextFamily.Cpm && !isNumbered)))
+        {
+            // Other BASICs' source files under CP/M have no numbers, and Pascal has no BASIC.
+            return AsText(fileSystem, to, name, text, isNumbered || to == TextFamily.Pascal
+                ? null
+                : "It has lines without numbers and names no dialect, so it was copied as text.");
+        }
+
+        BasicParseResult result = BasicProgram.Parse(text, named ?? (dialects.Length == 0 ? null : dialects[0]));
+        if (result.Program is not { } program)
+        {
+            BasicDiagnostic error = result.Diagnostics.First(diagnostic => diagnostic.Severity == BasicSeverity.Error);
+            return AsText(fileSystem, to, name, text, $"Line {error.Line + 1}: {error.Message} It was copied as text.");
+        }
+
+        if (!Array.Exists(dialects, dialect => dialect.Name == program.Dialect.Name))
+        {
+            string problem = $"It is {program.Dialect.DisplayName}, which {fileSystem} does not have, so it was copied as text.";
+            return AsText(fileSystem, to, name, Listing(program), problem);
+        }
+
+        if (program.Lines.Count == 0) { return AsText(fileSystem, to, name, text); }
+        (byte[] stored, string? type, int? address) = Stored(to, program);
+        const int Shown = 3;
+        string? warning = null;
+        if (result.Diagnostics.Count != 0)
+        {
+            warning = string.Join(" ", result.Diagnostics.Take(Shown).Select(each => $"Line {each.Line + 1}: {each.Message}"));
+            int more = result.Diagnostics.Count - Shown;
+            if (more > 0) { warning += $" There are {more:N0} more such lines."; }
+        }
+
+        return new(name, stored, type, address, warning);
+    }
+
+    /// <summary>
+    ///  Converts a file of one system's volume to another system's form: text to its characters and line ends, and a
+    ///  program that its BASIC does not take to the text of a listing.
+    /// </summary>
+    /// <param name="from">The <see cref="IMediaVolume.FileSystem"/> of the volume the file is on.</param>
+    /// <param name="file">The file, as the volume lists it.</param>
+    /// <param name="contents">The file's contents.</param>
+    /// <param name="to">The <see cref="IMediaVolume.FileSystem"/> of the volume it goes to.</param>
+    /// <param name="name">The name to give the file.</param>
+    /// <returns>
+    ///  The converted file, whose bytes can be the same with another type; or null when a copy as stored serves: the file
+    ///  is neither, or both systems are of one <see cref="TextFamily"/>, or the other is not one that Retrocore writes.
+    /// </returns>
+    /// <exception cref="InvalidDataException">A line is longer than the other system keeps.</exception>
+    public static ConvertedFile? Between(string from, MediaFile file, byte[] contents, string to, string name)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(contents);
+        ArgumentNullException.ThrowIfNull(to);
+        ArgumentNullException.ThrowIfNull(name);
+        TextFamily family = FamilyOf(to);
+        if (family == TextFamily.None || family == FamilyOf(from) || file.Problem is not null) { return null; }
+
+        // A TRS-80's names have a slash before their extensions.
+        if (FamilyOf(from) is TextFamily.Ldos or TextFamily.Trsdos6 && family is not (TextFamily.Ldos or TextFamily.Trsdos6))
+        {
+            name = name.Replace('/', '.');
+        }
+
+        if (FilePreview.Program(from, file, contents) is { } program)
+        {
+            return Array.Exists(Dialects(to), dialect => dialect.Name == program.Dialect.Name)
+                ? null
+                : AsText(to, family, name, Listing(program), AfterEnd(from, program, contents));
+        }
+
+        // ProDOS keeps Pascal's text files as Pascal does.
+        if (FilePreview.IsPascalText(from, file) && family is TextFamily.ProDos or TextFamily.Pascal) { return null; }
+        return Plain(from, file, contents) is { } text ? AsText(to, family, name, text) : null;
+    }
+
+    // What is said of the bytes that follow a program in its file, as machine code can, and that its listing lacks; or
+    // null for none. Zeros at the file's end do not count, nor a stray byte or two, nor the rest of a CP/M record.
+    private static string? AfterEnd(string fileSystem, BasicProgram program, byte[] contents)
+    {
+        const int Stray = 2;
+        int end = Stored(TextFamily.ProDos, program).Contents.Length + FilePreview.ProgramStart(fileSystem);
+        if (FilePreview.IsCpm(fileSystem)) { end = (end + CpmRecord - 1) / CpmRecord * CpmRecord; }
+        if (end >= contents.Length) { return null; }
+        int length = contents.AsSpan(end).TrimEnd([(byte)0, EndOfText]).Length;
+        return length <= Stray ? null : $"The {length:N0} bytes after the program's end are not in its listing.";
+    }
+
+    private static TextFamily FamilyOf(string fileSystem) => fileSystem switch
+    {
+        "DOS 3.2" or "DOS 3.3" => TextFamily.Dos,
+        "ProDOS" or "SOS" => TextFamily.ProDos,
+        "Apple Pascal" => TextFamily.Pascal,
+        "RS-DOS" => TextFamily.RsDos,
+        _ when FilePreview.IsLevel2(fileSystem) => TextFamily.Ldos,
+        _ when fileSystem.StartsWith("TRSDOS 6", StringComparison.Ordinal) || fileSystem.StartsWith("LS-DOS", StringComparison.Ordinal) => TextFamily.Trsdos6,
+        _ when FilePreview.IsCpm(fileSystem) => TextFamily.Cpm,
+        _ => TextFamily.None
+    };
+
+    // The BASICs whose stored programs a system's files hold, that of a listing that names none first. TRSDOS 6's own has
+    // tokens that Retrocore does not have, and loads a program that is text.
+    private static BasicDialect[] Dialects(string fileSystem) => FamilyOf(fileSystem) switch
+    {
+        TextFamily.Dos => [BasicDialect.AppleSoft, BasicDialect.Integer],
+        TextFamily.ProDos when fileSystem == "SOS" => [BasicDialect.BusinessBasic, BasicDialect.AppleSoft, BasicDialect.Integer],
+        TextFamily.ProDos => [BasicDialect.AppleSoft, BasicDialect.Integer, BasicDialect.BusinessBasic],
+        TextFamily.RsDos => [BasicDialect.ColorBasic],
+        TextFamily.Ldos => [BasicDialect.Level2],
+        TextFamily.Cpm => [BasicDialect.Mbasic],
+        _ => []
+    };
+
+    // A program as the system's SAVE writes it, with the file's type and address.
+    private static (byte[] Contents, string? Type, int? Address) Stored(TextFamily family, BasicProgram program)
+    {
+        byte[] image;
+        try
+        {
+            image = program.ToImage();
+        }
+        catch (InvalidOperationException exception)
+        {
+            // Such as a line longer than Business BASIC's 255 bytes.
+            throw new InvalidDataException(exception.Message, exception);
+        }
+
+        if (family == TextFamily.RsDos)
+        {
+            return image.Length <= 0xFFFF
+                ? ([0xFF, (byte)(image.Length >> 8), (byte)image.Length, .. image], "BASIC", null)
+                : throw new InvalidDataException("The program is larger than 65,535 bytes.");
+        }
+
+        return family is TextFamily.Ldos or TextFamily.Cpm
+            ? ([0xFF, .. image], null, null)
+            : program.Dialect.Name switch
+            {
+                "integer" => (image, "$FA", null),
+
+                // The auxiliary type is a record's length, 512 bytes.
+                "business" => (image, "$09", 0x0200),
+                _ => (image, "$FC", 0x0801)
+            };
+    }
+
+    // A file's text, with a control code as it is, or null when it is not text: a zero before its end is a record's.
+    private static string? Plain(string fileSystem, MediaFile file, byte[] contents)
+    {
+        if (!FilePreview.IsPlainText(fileSystem, file, contents)) { return null; }
+
+        // Pascal's pages end in zeros.
+        // After a CP/M file's end is what its last records held before.
+        ReadOnlySpan<byte> text = contents;
+        int end = FilePreview.IsCpm(fileSystem) ? text.IndexOf(EndOfText) : -1;
+        text = (end < 0 ? text : text[..end]).TrimEnd((byte)0);
+        return text.Contains((byte)0) && !FilePreview.IsPascalText(fileSystem, file)
+            ? null
+            : FilePreview.AsText(fileSystem, file, text, controls: true);
+    }
+
+    private static ConvertedFile AsText(string fileSystem, TextFamily family, string name, string text, string? problem = null)
+    {
+        text = Lines(text);
+        int lost = 0;
+        int first = -1;
+        char[] characters = text.ToCharArray();
+        for (int index = 0; index < characters.Length; index++)
+        {
+            if (characters[index] < 0x80 && (family != TextFamily.Cpm || characters[index] != EndOfText)) { continue; }
+            if (first < 0) { first = index; }
+
+            // The halves of one character become one mark each.
+            characters[index] = '?';
+            lost++;
+        }
+
+        if (first >= 0)
+        {
+            int line = text.AsSpan(0, first).Count('\n') + 1;
+            string which = lost == 1 ? $"A character on line {line} is" : $"{lost:N0} characters, the first on line {line}, are";
+            string marked = $"{which} not in {fileSystem}'s text, and became '?'.";
+            problem = problem is null ? marked : $"{problem} {marked}";
+        }
+
+        text = new(characters);
+        if (family == TextFamily.Pascal)
+        {
+            if (EndsWith(name, ".txt")) { name = name[..^".txt".Length]; }
+            try
+            {
+                return new(EndsWith(name, ".TEXT") ? name : $"{name}.TEXT", PascalTextFile.Write(text, trim: false), "TEXT", Problem: problem);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new InvalidDataException("It has a line longer than the 1,022 characters that Pascal's text takes.", exception);
+            }
+        }
+
+        bool apple = family is TextFamily.Dos or TextFamily.ProDos;
+        if (!apple && EndsWith(name, ".TEXT")) { name = $"{name[..^".TEXT".Length]}.TXT"; }
+        byte[] stored = Encoding.ASCII.GetBytes(text.Replace("\n", family == TextFamily.Cpm ? "\r\n" : "\r", StringComparison.Ordinal));
+        if (family == TextFamily.Dos)
+        {
+            foreach (ref byte value in stored.AsSpan()) { value |= 0x80; }
+        }
+
+        if (family == TextFamily.Cpm && stored.Length % CpmRecord != 0)
+        {
+            int length = stored.Length;
+            Array.Resize(ref stored, (length + CpmRecord - 1) / CpmRecord * CpmRecord);
+            stored.AsSpan(length).Fill(EndOfText);
+        }
+
+        string? type = apple ? "TXT" : family != TextFamily.RsDos ? null : EndsWith(name, ".BAS") ? "BASIC ASCII" : "TXT";
+        return new(name, stored, type, Problem: problem);
+    }
+
+    // A local file's text, or null when it is not UTF-8, or has what only a system's own file does.
+    private static string? Utf8(byte[] contents)
+    {
+        ReadOnlySpan<byte> bytes = contents;
+        if (bytes.StartsWith(Encoding.UTF8.Preamble)) { bytes = bytes[Encoding.UTF8.Preamble.Length..]; }
+        return bytes.ContainsAny((byte)0, EndOfText) || !System.Text.Unicode.Utf8.IsValid(bytes) ? null : Encoding.UTF8.GetString(bytes);
+    }
+
+    // Text with a line feed after each line. A form feed is within one, as systems keep it.
+    private static string Lines(string text) =>
+        text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+
+    // A program's lines with the bytes themselves that the text form has escapes for. Those that no text file has within
+    // a line stand for themselves as in FilePreview.
+    private static string Listing(BasicProgram program)
+    {
+        using ValueStringBuilder listing = new(stackalloc char[256]);
+        foreach (string line in program.ToText().Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            foreach (int unit in BasicText.Parse(line, zero: true))
+            {
+                byte value = (byte)unit;
+                bool kept = value is < 0x80 and not (0 or (byte)'\n' or (byte)'\r' or EndOfText);
+                listing.Append(kept ? (char)value : (char)(FilePreview.Odd + value));
+            }
+
+            listing.Append('\n');
+        }
+
+        return listing.ToString();
+    }
+
+    private static bool EndsWith(string name, string end) => name.EndsWith(end, StringComparison.OrdinalIgnoreCase);
+}

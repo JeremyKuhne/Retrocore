@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Debug.Project;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
@@ -67,6 +68,10 @@ public sealed class MemoryMapTests
     [DataRow("bbcb", 32, "NMI_ROUTINE", "the MOS's sound")]
     [DataRow("bbcb", 32, "SHEILA", "the I/O pages")]
     [DataRow("bbcb", 32, "OSRDCH", "the MOS's ROM: its entry points")]
+    [DataRow("apple2gs", 4352, "InputBuffer", "the Monitor's input buffer")]
+    [DataRow("apple2gs", 4352, "UserIrqVector", "the vectors")]
+    [DataRow("apple2gs", 4352, "MemoryState", "the soft switches")]
+    [DataRow("apple2gs-rom03", 5248, "CharacterOut", "the ROM: Applesoft")]
     public void MapsKeepWhatTheRomSourcesUse(string machine, int kilobytes, string symbol, string why)
     {
         TargetBuild build = Build(machine, kilobytes, ".include <machine.inc>\n    rts\n");
@@ -90,6 +95,8 @@ public sealed class MemoryMapTests
     [DataRow("pet2001", new[] { 8, 4, 16, 32 })]
     [DataRow("bbcb", new[] { 32 })]
     [DataRow("bbca", new[] { 16 })]
+    [DataRow("apple2gs", new[] { 4352, 256 })]
+    [DataRow("apple2gs-rom03", new[] { 5248, 1152 })]
     public void MapsCoverTheRamSizes(string machine, int[] sizes)
     {
         foreach (int kilobytes in sizes)
@@ -283,9 +290,9 @@ public sealed class MemoryMapTests
     {
         Dictionary<string, int> counts = new()
         {
-            // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4, the BBC Micro at 2, and
-            // the TI-99/4A without the memory expansion and with it.
-            ["bare"] = 16,
+            // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4, the BBC Micro at 2,
+            // the TI-99/4A without the memory expansion and with it, and the Apple IIgs.
+            ["bare"] = 17,
 
             // The Apple-1 at 4 sizes.
             ["wozmon"] = 4,
@@ -364,6 +371,43 @@ public sealed class MemoryMapTests
 
             wozmon.Description.Should().Contain("wozmon", file);
         }
+    }
+
+    /// <summary>
+    ///  A 65C816's target may put its program in another bank with its own linker configuration: the map checks bank
+    ///  <c>$00</c>'s sections and not those, wherever in their bank they are, and nor does the memory guard.
+    /// </summary>
+    [TestMethod]
+    public void SectionsInOtherBanksAreNotChecked()
+    {
+        Write("banks.cfg", """
+            MEMORY {
+                FAR: start = $02D000, size = $1000, file = %O;
+                DATA: start = $2000, size = $1000, file = "";
+            }
+            SEGMENTS {
+                CODE: load = FAR, type = ro;
+                BSS: load = DATA, type = bss;
+            }
+            """);
+
+        const string Source = """
+            .section CODE
+            There:
+                rtl
+            .section BSS
+                .res 2
+            """;
+
+        TargetBuild build = Build("apple2gs", 4352, Source, "\"linkerConfiguration\": \"banks.cfg\"", "w65c816");
+        build.Result.Symbols["There"].Should().Be(0x2_D000);
+        build.Segments.Select(segment => segment.Address).Should().Equal(0x2_D000);
+        MemoryMap map = build.Map ?? throw new AssertFailedException("The Apple IIgs has a memory map.");
+        MemoryGuard guard = new(map, [.. build.Segments, (0x2000, new byte[1])], stackPage: false);
+        guard.Watches.Should().BeTrue();
+        guard.Check(0x2_D000, 0x01FF, 0x03F0, 0x00).Should().BeNull("only bank $00's code is watched");
+        guard.Check(0xD000, 0x01FF, 0x03F0, 0x00).Should().BeNull("the ROM's code is not the program's");
+        guard.Check(0x2000, 0x01FF, 0x03F0, 0x00).Should().NotBeNull("a program in bank $00 is watched");
     }
 
     private TargetBuild Build(string machine, int kilobytes, string source, string? fields = null, string cpu = "6502")

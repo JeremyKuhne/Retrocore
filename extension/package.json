@@ -1675,7 +1675,10 @@
       {
         "command": "retrocore.device.eject",
         "title": "Eject",
-        "icon": "$(eject)"
+        "icon": {
+          "light": "./media/eject-light.svg",
+          "dark": "./media/eject-dark.svg"
+        }
       },
       {
         "command": "retrocore.device.reset",

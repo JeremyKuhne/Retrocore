@@ -79,8 +79,8 @@ internal static class Codicon
         ["warning"] = '\uEA6C',
     };
 
-    // VS Code has no eject icon, so the extension's Eject shows none there; here it is drawn in the Codicons' style,
-    // a triangle over a bar, on their 16 by 16 grid.
+    // VS Code has no eject icon, so it is drawn in the Codicons' style, a triangle over a bar, on their 16 by 16 grid;
+    // the extension's eject-light.svg and eject-dark.svg have the same path.
     private const string EjectPath = "M8,2.5 L13.5,9 H2.5 Z M2.5,11 H13.5 V13 H2.5 Z";
 
     /// <summary>

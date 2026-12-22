@@ -70,10 +70,10 @@ the file open, and the next procedures write the screen to it again, not their c
 In RENUMBER, a name with no characters is the program in memory. The line numbered `%END` keeps its number, though
 RENUMBER.DOC calls it the ending line number; the number after `RUN` is never changed; and a reference to a line whose
 new number is 0 is written with no digits. The number after the last line's new one must be below 64000 too. `XREF` and
-`XLIST` look past the end of their table, so a list can have numbers that were in memory, as that of a program with no
-references does. A file written over keeps its old length. `MERGE` and `APPEND` give a
-`RANGE ERROR` for a first program that RENUMBER wrote to a new file and whose last line's number has a low byte of 255,
-as 255 has.
+`XLIST` look past the end of their table, so a list can have numbers that were in memory; that happens when the program
+has no references, or when its last is to a line it doesn't have. A file written over keeps its old length. `MERGE` and
+`APPEND` give a `RANGE ERROR` for a first program that RENUMBER wrote to a new file and whose last line's number has a
+low byte of 255, as 255 has.
 
 ## Versions
 

@@ -49,6 +49,8 @@ public sealed partial class Trs80Video : IVideoSource, ICharacterSet
 
     // The CPU's byte shown at each scanline's character, or -1, for the frame being drawn.
     private readonly short[] _snow = new short[Rows * LinesPerRow * Columns];
+    private int _cycleInLine;
+    private int _scanLine;
 
     /// <summary>
     ///  Creates the video.
@@ -146,11 +148,10 @@ public sealed partial class Trs80Video : IVideoSource, ICharacterSet
     // Shows the CPU's byte at the character the beam is drawing, if it is drawing one.
     private void Disturb(byte value)
     {
-        int line = (CycleInFrame / Trs80Timing.CyclesPerLine) - FirstVisibleLine;
-        int column = CycleInFrame % Trs80Timing.CyclesPerLine;
-        if (line >= 0 && line < Rows * LinesPerRow && column < Columns)
+        int line = _scanLine - FirstVisibleLine;
+        if ((uint)line < Rows * LinesPerRow && _cycleInLine < Columns)
         {
-            _snow[(line * Columns) + column] = value;
+            _snow[(line * Columns) + _cycleInLine] = value;
         }
     }
 
@@ -159,24 +160,36 @@ public sealed partial class Trs80Video : IVideoSource, ICharacterSet
     /// </summary>
     internal void Tick()
     {
-        int line = (CycleInFrame / Trs80Timing.CyclesPerLine) - FirstVisibleLine;
-        if (Snow && CycleInFrame % Trs80Timing.CyclesPerLine == 0 && line >= 0 && line < Rows * LinesPerRow)
+        if (_cycleInLine == 0)
         {
-            // A new frame's scanline starts without the last frame's snow.
-            _snow.AsSpan(line * Columns, Columns).Fill(-1);
+            int line = _scanLine - FirstVisibleLine;
+            if ((uint)line < Rows * LinesPerRow)
+            {
+                if (Snow)
+                {
+                    // A new frame's scanline starts without the last frame's snow.
+                    _snow.AsSpan(line * Columns, Columns).Fill(-1);
+                }
+
+                if (line % LinesPerRow == 0)
+                {
+                    int row = line / LinesPerRow;
+                    Array.Copy(_ram, row * Columns, _scanned, row * Columns, Columns);
+                    _scannedWide[row] = WideCharacters;
+                }
+            }
         }
 
-        if (CycleInFrame % Trs80Timing.CyclesPerLine == 0 && line >= 0 && line % LinesPerRow == 0 && line / LinesPerRow < Rows)
+        CycleInFrame++;
+        if (++_cycleInLine == Trs80Timing.CyclesPerLine)
         {
-            int row = line / LinesPerRow;
-            Array.Copy(_ram, row * Columns, _scanned, row * Columns, Columns);
-            _scannedWide[row] = WideCharacters;
-        }
-
-        if (++CycleInFrame == Trs80Timing.CyclesPerFrame)
-        {
-            CycleInFrame = 0;
-            Frames++;
+            _cycleInLine = 0;
+            if (++_scanLine == Trs80Timing.LinesPerFrame)
+            {
+                _scanLine = 0;
+                CycleInFrame = 0;
+                Frames++;
+            }
         }
     }
 
@@ -188,6 +201,9 @@ public sealed partial class Trs80Video : IVideoSource, ICharacterSet
 
         Span<uint> output = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(pixels);
         byte[] source = scanned ? _scanned : _ram;
+        bool checkSnow = scanned && Snow;
+        uint on = s_on;
+        uint off = s_off;
         for (int row = 0; row < Rows; row++)
         {
             bool wide = scanned ? _scannedWide[row] : WideCharacters;
@@ -198,25 +214,48 @@ public sealed partial class Trs80Video : IVideoSource, ICharacterSet
                 ReadOnlySpan<short> snow = _snow.AsSpan(((row * LinesPerRow) + line) * Columns, Columns);
 
                 // In 32-character mode each even character spans two cells and each pixel two pixels.
-                int step = wide ? 2 : 1;
-                for (int column = 0; column < Columns; column += step)
+                if (wide)
                 {
-                    byte code = codes[column];
-                    if (scanned && Snow && snow[column] >= 0) { code = (byte)snow[column]; }
-                    int dots = Dots(Shown(code), line);
-                    Span<uint> cell = scan.Slice(column * PixelsPerCharacter, PixelsPerCharacter * step);
-                    for (int pixel = 0; pixel < PixelsPerCharacter; pixel++)
+                    for (int column = 0; column < Columns; column += 2)
                     {
-                        uint colour = (dots & (0x20 >> pixel)) != 0 ? s_on : s_off;
-                        if (wide)
-                        {
-                            cell[pixel * 2] = colour;
-                            cell[(pixel * 2) + 1] = colour;
-                        }
-                        else
-                        {
-                            cell[pixel] = colour;
-                        }
+                        byte code = codes[column];
+                        if (checkSnow && snow[column] >= 0) { code = (byte)snow[column]; }
+                        int dots = Dots(Shown(code), line);
+                        Span<uint> cell = scan.Slice(column * PixelsPerCharacter, PixelsPerCharacter * 2);
+                        uint c0 = (dots & 0x20) != 0 ? on : off;
+                        uint c1 = (dots & 0x10) != 0 ? on : off;
+                        uint c2 = (dots & 0x08) != 0 ? on : off;
+                        uint c3 = (dots & 0x04) != 0 ? on : off;
+                        uint c4 = (dots & 0x02) != 0 ? on : off;
+                        uint c5 = (dots & 0x01) != 0 ? on : off;
+                        cell[0] = c0;
+                        cell[1] = c0;
+                        cell[2] = c1;
+                        cell[3] = c1;
+                        cell[4] = c2;
+                        cell[5] = c2;
+                        cell[6] = c3;
+                        cell[7] = c3;
+                        cell[8] = c4;
+                        cell[9] = c4;
+                        cell[10] = c5;
+                        cell[11] = c5;
+                    }
+                }
+                else
+                {
+                    for (int column = 0; column < Columns; column++)
+                    {
+                        byte code = codes[column];
+                        if (checkSnow && snow[column] >= 0) { code = (byte)snow[column]; }
+                        int dots = Dots(Shown(code), line);
+                        Span<uint> cell = scan.Slice(column * PixelsPerCharacter, PixelsPerCharacter);
+                        cell[0] = (dots & 0x20) != 0 ? on : off;
+                        cell[1] = (dots & 0x10) != 0 ? on : off;
+                        cell[2] = (dots & 0x08) != 0 ? on : off;
+                        cell[3] = (dots & 0x04) != 0 ? on : off;
+                        cell[4] = (dots & 0x02) != 0 ? on : off;
+                        cell[5] = (dots & 0x01) != 0 ? on : off;
                     }
                 }
             }
@@ -251,7 +290,7 @@ public sealed partial class Trs80Video : IVideoSource, ICharacterSet
         if ((code & 0x80) != 0)
         {
             // Blocks: three pixels wide and four lines high, the left block in the even bit.
-            int block = (line / 4) * 2;
+            int block = (line >> 2) * 2;
             return ((code & (1 << block)) != 0 ? 0x38 : 0) | ((code & (2 << block)) != 0 ? 0x07 : 0);
         }
 

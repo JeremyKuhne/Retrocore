@@ -159,7 +159,14 @@ public sealed class LaunchRomsTests
         {
             Action apple3 = () => Apple3DebugTarget.Launch(new() { ["romDirectory"] = empty, ["sound"] = "off" });
             apple3.Should().Throw<ArgumentException>().WithMessage("apple3.rom is missing; romDirectory needs MAME's apple3 set.");
-            JsonObject sdk = new() { ["romDirectory"] = empty, ["roms"] = "sdk", ["sound"] = "off" };
+            JsonObject sdk = new()
+            {
+                ["romDirectory"] = empty,
+                ["roms"] = "sdk",
+                ["sound"] = "off",
+                ["controllers"] = false
+            };
+
             Apple3DebugTarget three = Apple3DebugTarget.Launch(sdk);
             three.BuiltRom.Should().BeTrue();
             Rom(three.Hardware()).Should().Be("Apple III boot ROM, from the SDK's sources");
@@ -199,7 +206,7 @@ public sealed class LaunchRomsTests
         try
         {
             File.WriteAllBytes(Path.Join(three, "apple3.rom"), new byte[3]);
-            JsonObject quiet = new() { ["sound"] = "off" };
+            JsonObject quiet = new() { ["sound"] = "off", ["controllers"] = false };
             Apple3DebugTarget.Launch(quiet).BuiltRom.Should().BeTrue("the boot ROM is the wrong size");
 
             File.WriteAllBytes(Path.Join(three, "apple3.rom"), new byte[0x1000]);

@@ -29,6 +29,7 @@ internal sealed class SdkIndex
     private static readonly ConcurrentDictionary<string, Lazy<SdkIndex>> s_indexes = new(StringComparer.Ordinal);
 
     private readonly List<SourceAnalysis> _analyses = [];
+    private volatile SourceAnalysis[] _snapshot = [];
 
     private SdkIndex(string roms) => Completion = Task.Factory.StartNew(
         () => Build(roms),
@@ -64,14 +65,8 @@ internal sealed class SdkIndex
     /// <summary>
     ///  Gets the sources indexed so far.
     /// </summary>
-    /// <returns>Their analyses.</returns>
-    internal SourceAnalysis[] Analyses()
-    {
-        lock (_analyses)
-        {
-            return [.. _analyses];
-        }
-    }
+    /// <returns>Their analyses; callers must not mutate the returned snapshot array.</returns>
+    internal SourceAnalysis[] Analyses() => _snapshot;
 
     /// <summary>
     ///  Indexes one of the SDK's root sources, from disk: its assembly, and its documentation parsed.
@@ -103,7 +98,11 @@ internal sealed class SdkIndex
             try
             {
                 SourceAnalysis analysis = Index(root, files);
-                lock (_analyses) { _analyses.Add(analysis); }
+                lock (_analyses)
+                {
+                    _analyses.Add(analysis);
+                    _snapshot = [.. _analyses];
+                }
             }
             catch (IOException exception)
             {

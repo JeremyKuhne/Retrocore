@@ -23,8 +23,16 @@
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M6800\Retrocore.Cpu.M6800.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M6809\Retrocore.Cpu.M6809.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Cpu.Tms9900\Retrocore.Cpu.Tms9900.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.W65C816\Retrocore.Cpu.W65C816.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Alto\Retrocore.Machines.Alto.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Apple3\Retrocore.Machines.Apple3.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Chips\Retrocore.Machines.Chips.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Coco\Retrocore.Machines.Coco.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Commodore\Retrocore.Machines.Commodore.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Lisa\Retrocore.Machines.Lisa.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Ti99\Retrocore.Machines.Ti99.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Trs80\Retrocore.Machines.Trs80.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Media\Retrocore.Media.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Apple2\Retrocore.Machines.Apple2.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Generators\Retrocore.Generators.csproj"

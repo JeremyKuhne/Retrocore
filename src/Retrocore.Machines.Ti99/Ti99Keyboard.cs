@@ -95,6 +95,7 @@ public sealed class Ti99Keyboard
     private const int SelectPort = 2;
     private const int AlphaLockPort = 5;
     private const int AlphaLockRow = 4;
+    private const ushort RowPinsMask = 0xFF << FirstRowInterrupt;
 
     // The rows each column (0-5) or joystick line (6-7) pulls low, a bit per row.
     private readonly byte[] _down = new byte[8];
@@ -144,9 +145,7 @@ public sealed class Ti99Keyboard
     public static int SelectedLine(Tms9901 psi)
     {
         ArgumentNullException.ThrowIfNull(psi);
-        return (Port(psi, SelectPort + 2) ? 4 : 0)
-            | (Port(psi, SelectPort + 1) ? 2 : 0)
-            | (Port(psi, SelectPort) ? 1 : 0);
+        return ((~psi.OutputPorts | psi.PortOutputs) >> SelectPort) & 7;
     }
 
     /// <summary>
@@ -155,21 +154,16 @@ public sealed class Ti99Keyboard
     /// <param name="psi">The 9901.</param>
     public void Apply(Tms9901 psi)
     {
-        int low = _down[SelectedLine(psi)];
-        if (AlphaLock && !Port(psi, AlphaLockPort))
+        ArgumentNullException.ThrowIfNull(psi);
+        int highPorts = ~psi.OutputPorts | psi.PortOutputs;
+        int low = _down[(highPorts >> SelectPort) & 7];
+        if (AlphaLock && (highPorts & (1 << AlphaLockPort)) == 0)
         {
             low |= 1 << AlphaLockRow;
         }
 
-        for (int row = 0; row < Rows; row++)
-        {
-            psi.SetInterruptPin(FirstRowInterrupt + row, (low & (1 << row)) == 0);
-        }
+        psi.SetInterruptPins(RowPinsMask, (ushort)~(low << FirstRowInterrupt));
     }
-
-    // A port's level as the 74LS156 or the Alpha Lock line sees it: the output while it is one, otherwise high.
-    private static bool Port(Tms9901 psi, int port) =>
-        (psi.OutputPorts & (1 << port)) == 0 || (psi.PortOutputs & (1 << port)) != 0;
 
     private void Set(int line, int row, bool down) =>
         _down[line] = (byte)(down ? _down[line] | (1 << row) : _down[line] & ~(1 << row));

@@ -30,6 +30,8 @@ public sealed partial class Trs80Video
     {
         State state = snapshot.State;
         CycleInFrame = state.CycleInFrame;
+        _scanLine = CycleInFrame / Trs80Timing.CyclesPerLine;
+        _cycleInLine = CycleInFrame % Trs80Timing.CyclesPerLine;
         Frames = state.Frames;
         WideCharacters = state.WideCharacters;
         snapshot.Ram.CopyTo(_ram, 0);

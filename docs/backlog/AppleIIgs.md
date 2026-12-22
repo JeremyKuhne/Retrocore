@@ -266,8 +266,11 @@ What is missing:
   (`Apple2LineRenderer`), the speaker, the paddles and buttons, and the interfaces every machine gives its hosts. On ROM
   00, 01 and 03 Applesoft runs at its prompt, the Monitor lists 65C816 code, and the Desk Manager's interrupt, which the
   tests give in the microcontroller's place, opens the Control Panel (`Apple2gsMachineTests`).
+- **The 740 core** (phase 1): `Retrocore.Cpu.M740`, the processor by [11]'s timing diagrams, each instruction's cycles
+  and each addressing mode's bus accesses tested against them, and the M50740 by [10]. Apple's two firmwares, 3 KB and
+  4 KB, disassemble from their reset vectors with no undefined instruction, `STP` or `RTI`.
 
-Phase 2 ends with those. Not started from the hosts yet: the debugger, the extension and the Desktop come in phase 8.
+Phase 2 is complete. Not started from the hosts yet: the debugger, the extension and the Desktop come in phase 8.
 
 What the documents and MAME said to phase 0's questions about memory:
 
@@ -308,6 +311,20 @@ What the ROMs and MAME said about the registers:
 - The documents don't give the border's size. The frame is 704 by 240, with 32 pixels and 20 lines around Super
   Hi-Res's 640 by 200; the IIe's 560 dots, as wide on the monitor, are shown one to a pixel in the middle.
 - Still open: the pace of the microcontroller's bytes, which phase 3 answers.
+
+What the documents said about the 740:
+
+- [11, p. 44]'s flag list has `BRK` leave I and set D; its operation and [10, p. 3-27] have it set I and leave D, and
+  are followed.
+- [11]'s Appendix 2 gives `STY` absolute 6 cycles; its own page (95), its timing diagram and [10] give it 5, which is
+  followed.
+- The prescalers divide by their latch plus 2 [10, p. 3-9]. The timers divide by theirs plus 1, reloading on the count
+  after 0 [10, p. 3-9]; MAME's reload as they reach it. The document decides.
+- The M50741's data sheet is still not found. Its firmware uses the M50740's RAM, ports and timers, and its vectors have
+  the three address bits above the chip's 13 set (from disassembling the dump).
+- The IIgs clocks the microcontroller with the 3.58 MHz color reference, so its cycle is sixteen periods of the 14.31818
+  MHz clock; its INT pin is the vertical blanking, and the bus is on port 2's bit 7 and CNTR, pulled low by port 3's
+  bit 3 (logic board schematic, sheet 5).
 
 ## Phases
 

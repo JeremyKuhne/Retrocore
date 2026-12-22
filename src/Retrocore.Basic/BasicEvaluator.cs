@@ -46,7 +46,8 @@ public sealed partial class BasicEvaluator
     /// <param name="dialect">The interpreter.</param>
     /// <param name="memory">The memory.</param>
     /// <param name="functions">
-    ///  Finds a DEF FN function's parameter and body by name, for FN calls; null for none.
+    ///  Finds a DEF FN function's parameter and body by name, for FN calls; null for none. Business BASIC's
+    ///  are found from their entries instead.
     /// </param>
     public BasicEvaluator(
         BasicDialect dialect,

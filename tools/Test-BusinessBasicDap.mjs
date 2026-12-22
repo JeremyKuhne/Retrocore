@@ -48,7 +48,7 @@ async function screen(test, what) {
 }
 
 const program = [
-    "10 A=1:B=2",
+    "10 A=1:B=2:DEF FN TWICE(X)=X*2",
     "20 FOR I=1 TO 3:GOSUB 100:NEXT I",
     "30 PRINT A;B",
     "40 END",
@@ -88,7 +88,7 @@ try {
     const inside = await frames();
     const scopes = Object.fromEntries((await request("scopes", { frameId: inside[0].id })).scopes
         .map(scope => [scope.name, scope.variablesReference]));
-    assert.deepEqual(Object.keys(scopes), ["Variables", "Arrays", "Loops", "Program"]);
+    assert.deepEqual(Object.keys(scopes), ["Variables", "Arrays", "Functions", "Loops", "Program"]);
     const values = Object.fromEntries((await request("variables", { variablesReference: scopes.Variables })).variables
         .map(item => [item.name, item.value]));
     assert.deepEqual([values.A, values.B, values.I], ["1", "2", "1"]);
@@ -97,6 +97,9 @@ try {
     const evaluate = async expression => (await request("evaluate", { expression, frameId: inside[0].id, context: "watch" })).result;
     assert.equal(await evaluate("A*10+B"), "12");
     assert.equal(await evaluate("I/3"), ".333333");
+    const functions = (await request("variables", { variablesReference: scopes.Functions })).variables;
+    assert.deepEqual(functions.map(item => [item.name, item.value]), [["FN TWICE", "FN TWICE(X) = X*2"]]);
+    assert.equal(await evaluate("FN TWICE(A+B)"), "6");
     await request("setVariable", { variablesReference: scopes.Variables, name: "B", value: "7" });
     assert.equal(await evaluate("B"), "7");
 

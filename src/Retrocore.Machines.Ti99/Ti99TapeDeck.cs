@@ -19,8 +19,9 @@ namespace Retrocore.Machines.Ti99;
 /// </remarks>
 public sealed class Ti99TapeDeck
 {
-    // How far the tape has moved since it went in or started recording, in processor clocks.
-    private long _clocks;
+    // The sample the tape has reached, and processor clocks times SampleRate not yet turned into a sample.
+    private long _frame;
+    private long _frameRemainder;
 
     // The samples recorded since recording started.
     private long _recorded;
@@ -68,7 +69,7 @@ public sealed class Ti99TapeDeck
     public long Length => Tape?.Frames ?? 0;
 
     // The sample the playing tape is at.
-    private long Frame => Tape is { } tape ? (long)((Int128)_clocks * tape.SampleRate / Ti99Console.ProcessorHz) : 0;
+    private long Frame => Tape is not null ? _frame : 0;
 
     /// <summary>
     ///  Puts in a tape to play from its start, with PLAY up.
@@ -114,7 +115,8 @@ public sealed class Ti99TapeDeck
         Mode = TapeMode.Stopped;
         Tape = null;
         PlayDown = false;
-        _clocks = 0;
+        _frame = 0;
+        _frameRemainder = 0;
         _recorded = 0;
         Input = true;
     }
@@ -134,16 +136,43 @@ public sealed class Ti99TapeDeck
         if (Mode == TapeMode.Playing)
         {
             if (!PlayDown) { return; }
-            _clocks += clocks;
-            Update();
+            long before = _frame;
+            AdvanceFrame(clocks, tape.SampleRate);
+            if (_frame != before)
+            {
+                Input = tape.Level(_frame);
+            }
+
             return;
         }
 
-        _clocks += clocks;
-        long after = (long)((Int128)_clocks * tape.SampleRate / Ti99Console.ProcessorHz);
-        tape.Append(after - _recorded, output);
-        _recorded = after;
+        AdvanceFrame(clocks, tape.SampleRate);
+        if (_frame != _recorded)
+        {
+            tape.Append(_frame - _recorded, output);
+            _recorded = _frame;
+        }
     }
 
-    private void Update() => Input = Tape?.Level(Frame) ?? true;
+    private void AdvanceFrame(long clocks, int sampleRate)
+    {
+        if (clocks <= 1_000_000_000L)
+        {
+            _frameRemainder += clocks * sampleRate;
+            if (_frameRemainder >= Ti99Console.ProcessorHz)
+            {
+                long delta = _frameRemainder / Ti99Console.ProcessorHz;
+                _frameRemainder -= delta * Ti99Console.ProcessorHz;
+                _frame += delta;
+            }
+
+            return;
+        }
+
+        Int128 scaled = ((Int128)clocks * sampleRate) + _frameRemainder;
+        _frame += (long)(scaled / Ti99Console.ProcessorHz);
+        _frameRemainder = (long)(scaled % Ti99Console.ProcessorHz);
+    }
+
+    private void Update() => Input = Tape?.Level(_frame) ?? true;
 }

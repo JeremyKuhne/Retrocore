@@ -306,21 +306,21 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
         // When the drive finishes a block, BSY/ rises on the VIA cycle that reaches it.
         long? driveReady = ProFile.Drive.ReadyTime;
         _clock = clocks;
-        long cycles = (long)(clocks / ClocksPerViaCycle);
+        ulong nextVia = (ulong)(ViaClock.Cycles + 1) * ClocksPerViaCycle;
         while (true)
         {
-            ulong via = ViaClock.Cycles < cycles ? (ulong)(ViaClock.Cycles + 1) * ClocksPerViaCycle : ulong.MaxValue;
             ulong cop = Cops.NextCycleClock;
             ulong floppy = Floppy.NextCycleClock;
-            if (via <= cop && via <= floppy && via != ulong.MaxValue)
+            if (nextVia <= clocks && nextVia <= cop && nextVia <= floppy)
             {
-                if (driveReady is { } ready && (long)via >= ready)
+                if (driveReady is { } ready && (long)nextVia >= ready)
                 {
                     driveReady = null;
                     ProFile.LinesChanged();
                 }
 
                 ViaClock.Advance();
+                nextVia += ClocksPerViaCycle;
                 Audio.Tick(KeyboardVia.CB2Output, (KeyboardVia.PortBOutput >> 1) & LisaAudio.LoudestVolume);
             }
             else if (cop <= floppy && cop <= clocks)
@@ -565,7 +565,7 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
     }
 
     // The clocks to the next memory cycle's start.
-    private int PhaseWait => (int)((MemoryCycleClocks - (_clock % MemoryCycleClocks)) % MemoryCycleClocks);
+    private int PhaseWait => (int)((0u - (uint)_clock) & (MemoryCycleClocks - 1));
 
     private BusResponse ReadDecoded(uint address, M68000BusAccess access, out ushort value)
     {
@@ -576,7 +576,11 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
                 if (physical >= (uint)_ram.Length) { return BusResponse.Acknowledged; }
                 int word = (int)(physical & ~1u);
                 value = BinaryPrimitives.ReadUInt16BigEndian(_ram.AsSpan(word));
-                CheckParity(word, access.Strobes);
+                if (_badBytes != 0)
+                {
+                    CheckParity(word, access.Strobes);
+                }
+
                 return BusResponse.Acknowledged;
             case LisaSpace.SpecialIo:
                 return ReadSpecial(physical, out value);
@@ -594,6 +598,24 @@ public sealed class LisaBus : ISignaledBus<uint, ushort, M68000BusAccess>
             case LisaSpace.Memory:
                 if (physical >= (uint)_ram.Length) { return BusResponse.Acknowledged; }
                 int even = (int)(physical & ~1u);
+                if (!DiagnosticTwo && _badBytes == 0)
+                {
+                    if (access.Strobes == M68000DataStrobes.Word)
+                    {
+                        BinaryPrimitives.WriteUInt16BigEndian(_ram.AsSpan(even), value);
+                    }
+                    else if (access.Strobes == M68000DataStrobes.Upper)
+                    {
+                        _ram[even] = (byte)(value >> 8);
+                    }
+                    else if (access.Strobes == M68000DataStrobes.Lower)
+                    {
+                        _ram[even + 1] = (byte)value;
+                    }
+
+                    return BusResponse.Acknowledged;
+                }
+
                 if ((access.Strobes & M68000DataStrobes.Upper) != 0)
                 {
                     _ram[even] = (byte)(value >> 8);

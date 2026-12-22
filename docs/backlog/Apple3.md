@@ -4,14 +4,6 @@ The Apple III is built and reviewed: the machine, video, disks and SOS, the debu
 source and Apple II emulation. [Apple3.md](../Apple3.md) describes them and how they were checked against MAME and
 the Service Reference Manual. What is left:
 
-## Not checked or not done
-
-- The Emulation disk's configuration menu (its slot 5 and 7 serial cards), and the paddles in emulation.
-- Host game controllers wired to the joysticks.
-- The extension's editor test (`npm run test:editor`) past the machine menu, which needs the IIe ROM dumps.
-
-## Later
-
 - The Apple III Plus (interlaced video, its keyboard, 256K standard), once the III is solid.
-- Business BASIC: 1.1 and 1.3 builds, invokable modules and DEF FN in the debugger ([BusinessBasic.md](BusinessBasic.md)).
+- Business BASIC: 1.1 and 1.3 builds, and invokable modules ([BusinessBasic.md](BusinessBasic.md)).
 - SOS volumes in the media library, through CiderPress2's ProDOS support ([media](Media.md)).

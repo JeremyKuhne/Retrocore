@@ -95,7 +95,12 @@ internal sealed class AnalysisRoutineState
 
         foreach ((int stack, List<AnalysisRoutineFrame> frames) in Stacks)
         {
-            List<AnalysisRoutineFrame> theirs = other.Stacks.TryGetValue(stack, out List<AnalysisRoutineFrame>? found) ? found : [];
+            if (!other.Stacks.TryGetValue(stack, out List<AnalysisRoutineFrame>? theirs))
+            {
+                if (frames.Count != 0) { return false; }
+                continue;
+            }
+
             if (frames.Count != theirs.Count) { return false; }
             for (int index = 0; index < frames.Count; index++)
             {

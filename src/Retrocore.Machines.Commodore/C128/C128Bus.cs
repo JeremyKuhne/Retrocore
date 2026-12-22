@@ -454,8 +454,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             return ReadC64(address, sideEffects);
         }
 
-        int configuration = Mmu.Configuration;
-        return C128Pla.Processor(address, configuration, write: false) switch
+        if ((uint)(address - 0xFF00) <= 4)
+        {
+            return Mmu.ReadHigh(address - 0xFF00);
+        }
+
+        return C128Pla.ProcessorMap(Mmu.Configuration, write: false)[address >> 10] switch
         {
             C128Bank.Ram => _ram[Mmu.Translate(address)],
             C128Bank.BasicLow => _basicLow[address - 0x4000],
@@ -465,7 +469,6 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             C128Bank.InternalFunctionRom => FunctionByte(_internalFunction, address),
             C128Bank.ExternalFunctionRom => FunctionByte(_externalFunction, address),
             C128Bank.Io => ReadIo(address & 0xFFF, sideEffects),
-            C128Bank.Mmu => Mmu.ReadHigh(address - 0xFF00),
             _ => OpenBus
         };
     }
@@ -483,19 +486,20 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             return;
         }
 
-        int configuration = Mmu.Configuration;
-        switch (C128Pla.Processor(address, configuration, write: true))
+        if ((uint)(address - 0xFF00) <= 4)
         {
-            case C128Bank.Ram:
-                bool ram = C128Pla.Processor(address, configuration, write: false) == C128Bank.Ram;
-                _ram[Mmu.Translate(address, ram)] = value;
-                break;
-            case C128Bank.Io:
-                WriteIo(address & 0xFFF, value);
-                break;
-            case C128Bank.Mmu:
-                Mmu.WriteHigh(address - 0xFF00, value);
-                break;
+            Mmu.WriteHigh(address - 0xFF00, value);
+            return;
+        }
+
+        C128Bank readBank = C128Pla.ProcessorMap(Mmu.Configuration, write: false)[address >> 10];
+        if (readBank == C128Bank.Io)
+        {
+            WriteIo(address & 0xFFF, value);
+        }
+        else
+        {
+            _ram[Mmu.Translate(address, readBank == C128Bank.Ram)] = value;
         }
     }
 
@@ -594,21 +598,22 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     }
 
     // C64 mode's map, as the 64's PLA decodes it; RAM is bank 0's, untranslated.
-    private byte ReadC64(int address, bool sideEffects) => C64Pla.Processor(address, C64Lines, write: false) switch
-    {
-        C64Bank.Ram => _ram[address],
-        C64Bank.Basic => C64Rom(address & 0x1FFF),
-        C64Bank.Kernal => C64Rom(0x2000 | (address & 0x1FFF)),
-        C64Bank.CharacterRom => _characters[address & 0x0FFF],
-        C64Bank.Io => ReadIo(address & 0xFFF, sideEffects),
-        C64Bank.RomL => Cartridge?.ReadRomL(address) ?? OpenBus,
-        C64Bank.RomH => Cartridge?.ReadRomH(address) ?? OpenBus,
-        _ => OpenBus
-    };
+    private byte ReadC64(int address, bool sideEffects) =>
+        C64Pla.ProcessorMap(C64Lines, write: false)[address >> 12] switch
+        {
+            C64Bank.Ram => _ram[address],
+            C64Bank.Basic => C64Rom(address & 0x1FFF),
+            C64Bank.Kernal => C64Rom(0x2000 | (address & 0x1FFF)),
+            C64Bank.CharacterRom => _characters[address & 0x0FFF],
+            C64Bank.Io => ReadIo(address & 0xFFF, sideEffects),
+            C64Bank.RomL => Cartridge?.ReadRomL(address) ?? OpenBus,
+            C64Bank.RomH => Cartridge?.ReadRomH(address) ?? OpenBus,
+            _ => OpenBus
+        };
 
     private void WriteC64(int address, byte value)
     {
-        switch (C64Pla.Processor(address, C64Lines, write: true))
+        switch (C64Pla.ProcessorMap(C64Lines, write: true)[address >> 12])
         {
             case C64Bank.Ram:
                 _ram[address] = value;

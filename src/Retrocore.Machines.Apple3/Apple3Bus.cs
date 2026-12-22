@@ -88,17 +88,16 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
     // The master clock is 157.5 MHz / 11, so the VIAs tick 157,500,000 / 14 = 11,250,000 times every 11 seconds.
     private const int ViaClocks = 11_250_000;
     private const int ViaClockSeconds = 11;
-    private const int PaddlePeriod = 15_072;             // the analog ramp's 950 kHz
     private const int BeepPeriod = 7_159_090;            // $C040's 2 kHz
     // The symbols typed with SHIFT on the III's keyboard.
     private const string ShiftedSymbols = "!@#$%^&*()_+{}|:\"<>?~";
 
     private const int KeyInterval = 286_363_620;         // 20 ms between queued keys
     private const int FastKeyInterval = 14_318_180;      // 1 ms for SOS's keyboard interrupt to finish
+    private static readonly float[] s_dacLevels = BuildDacLevels();
 
     private readonly byte[] _ram;
     private readonly byte[] _rom;
-    private readonly byte[] _joysticks = [127, 127, 127, 127];
     private readonly int _switchableBanks;
     private readonly int _bankMask;
     private readonly int _system;
@@ -114,7 +113,6 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
     private bool _fastTyping;
 
     private int _viaTime;
-    private int _paddleTime;
     private int _beepTime;
     private int _beepToggles;
 
@@ -129,9 +127,6 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
     private bool _keyControl;
     private int _keyDelay;
     private byte _strobe;
-    private int _analogSelect;
-    private bool _rampActive;
-    private int _paddleCharge;
 
     // The slots' cards, by slot (index 0 unused); the installed ones, asked about inhibited reads; and the slot whose
     // expansion ROM answers at $C800, or 0.
@@ -317,29 +312,9 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
     public bool Speaker { get; private set; }
 
     /// <summary>
-    ///  Gets the joysticks' positions, 0-255, centered at 127: the first's X and Y, then the second's.
-    ///  <see cref="SetJoystick"/> moves them.
+    ///  Gets the joystick ports.
     /// </summary>
-    public ReadOnlySpan<byte> Joysticks => _joysticks;
-
-    /// <summary>
-    ///  Moves a joystick along one axis.
-    /// </summary>
-    /// <param name="axis">0 and 1 for the first joystick's X and Y, 2 and 3 for the second's.</param>
-    /// <param name="position">The position, 0-255, centered at 127.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="axis"/> is not 0 to 3.</exception>
-    public void SetJoystick(int axis, byte position)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(axis);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(axis, 3);
-        _joysticks[axis] = position;
-    }
-
-    /// <summary>
-    ///  Gets or sets the joystick buttons held: bit 0 the first stick's button (<c>$C060</c>), bit 1 the second's
-    ///  (<c>$C062</c>), bits 2 and 3 the other switch inputs (<c>$C061</c>, <c>$C063</c>).
-    /// </summary>
-    public int Buttons { get; set; }
+    public Apple3JoystickPorts Joysticks { get; } = new();
 
     /// <summary>
     ///  Gets or sets the modifier keys held.
@@ -380,7 +355,7 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
         _sync = false;
         _strobe = 0;
         _beepToggles = 0;
-        _rampActive = false;
+        Joysticks.Reset();
         _driveSelect = 0;
         _externalDrive = false;
         _expansionSlot = 0;
@@ -581,15 +556,9 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
             _viaTime -= ViaPeriod;
             Via0.Tick();
             Via1.Tick();
-            float dac = (Via1.PortBOutput & 0x3F) / 63f;
+            Joysticks.Tick();
+            float dac = s_dacLevels[Via1.PortBOutput & 0x3F];
             Audio.Tick(Speaker, dac, dac);
-        }
-
-        _paddleTime += units;
-        while (_paddleTime >= PaddlePeriod)
-        {
-            _paddleTime -= PaddlePeriod;
-            TickPaddles();
         }
 
         if (_keyDelay > 0 && (_keyDelay -= units) <= 0)
@@ -1007,7 +976,7 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
                 DiskSwitch(offset);
                 return latch;
             case >= 0x58 and < 0x60:
-                Paddle(offset);
+                Joysticks.Access(offset, AppleIIMode);
                 return 0xFF;
             case >= 0x70 and < 0x80:
                 return Clock.Read(ZeroPage);
@@ -1040,7 +1009,7 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
                 Clock.Write(ZeroPage, value);
                 break;
             case >= 0x58 and < 0x60:
-                Paddle(offset);
+                Joysticks.Access(offset, AppleIIMode);
                 break;
             case >= 0xF0 and < 0xF4:
                 Acia.Write(offset, value);
@@ -1111,12 +1080,9 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
     {
         < 0x08 => (byte)((_key & 0x7F) | _strobe),
         < 0x10 => KeyModifiers(),
-        0x60 or 0x68 => (Buttons & 1) != 0 ? (byte)0x80 : (byte)0,
-        0x61 or 0x69 => (Buttons & 4) != 0 ? (byte)0x80 : (byte)0,
-        0x62 or 0x6A => (Buttons & 2) != 0 ? (byte)0x80 : (byte)0,
-        0x63 or 0x6B => (Buttons & 8) != 0 ? (byte)0x80 : (byte)0,
+        (>= 0x60 and <= 0x63) or (>= 0x68 and <= 0x6B) => Joysticks.Button(offset & 3, AppleIIMode) ? (byte)0x80 : (byte)0,
         0x64 or 0x65 or 0x6C or 0x6D => 0x80,                                   // no slot interrupt
-        0x66 or 0x6E => _rampActive ? (byte)0x80 : (byte)0x00,
+        0x66 or 0x6E => Joysticks.Timing ? (byte)0x80 : (byte)0x00,
         >= 0x70 and < 0x80 => Clock.Read(ZeroPage),
         >= 0x90 and < 0xD0 => _slots[(offset >> 4) - 8] is { } card ? card.PeekIo(offset & 0x0F) : (byte)0xFF,
         >= 0xD0 and < 0xD8 => 0x00,
@@ -1134,49 +1100,14 @@ public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
         if (_keys.Count != 0 && _keyDelay == 0) { _keyDelay = FastTyping ? FastKeyInterval : KeyInterval; }
     }
 
-    // The analog inputs: $C05C discharges the timing capacitor, $C05D starts the ramp, $C066 reads it running.
-    private void Paddle(byte offset)
+    private static float[] BuildDacLevels()
     {
-        switch (offset)
+        float[] levels = new float[64];
+        for (int i = 0; i < levels.Length; i++)
         {
-            case 0x58 or 0x59 or 0x5A or 0x5B or 0x5E or 0x5F:
-                // Pairs select the analog input's bits 0, 2 and 1; odd addresses set them.
-                int bit = offset switch { < 0x5A => 1, < 0x5C => 4, _ => 2 };
-                _analogSelect = (offset & 1) != 0 ? _analogSelect | bit : _analogSelect & ~bit;
-                break;
-            case 0x5C:
-                _rampActive = false;
-                _paddleCharge = 0;
-                _paddleTime = 0;
-                break;
-            case 0x5D:
-                // The selected input's position charges the timing capacitor, as MAME models it: the first stick's X,
-                // its Y upside down, then the second's.
-                int position = _analogSelect switch
-                {
-                    1 => _joysticks[0],
-                    2 => 255 - _joysticks[1],
-                    4 => _joysticks[2],
-                    5 => 255 - _joysticks[3],
-                    _ => 127
-                };
+            levels[i] = i / 63f;
+        }
 
-                if (_paddleCharge > 82) { _paddleCharge += (position * 7) - 100; }
-                _paddleTime = 0;
-                _rampActive = true;
-                break;
-        }
-    }
-
-    private void TickPaddles()
-    {
-        if (!_rampActive)
-        {
-            _paddleCharge++;
-        }
-        else if (--_paddleCharge <= 0)
-        {
-            _rampActive = false;
-        }
+        return levels;
     }
 }

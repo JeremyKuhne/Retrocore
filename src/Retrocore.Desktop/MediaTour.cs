@@ -11,6 +11,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Retrocore.Basic;
 using Retrocore.Media;
+using Retrocore.Media.Volumes;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
@@ -282,6 +283,19 @@ internal static class MediaTour
         Press(window, Key.S, KeyModifiers.Control);
         await Settle(window);
         Expect(File.ReadAllBytes(disk).SequenceEqual(before), "undoing past a save and saving again gives the image back");
+
+        NewImageKind proDos = NewImage.Kinds.First(kind => kind.Id == "prodos");
+        await window.MakeImage(Path.Join(disks, "new.po"), proDos, "FRESH", kilobytes: 800, system: null, window.Right);
+        await shot("m04c-new");
+        Expect(window.Right.Location?.IsUnsaved == false && !window.Right.Rows.Any(), "a new image is made empty, and shown");
+        window.Left.SelectRow("MAZE");
+        Press(window, Key.F5);
+        await Settle(window);
+        Expect(window.Right.Rows.Any(item => item.Name == "MAZE"), "a file is copied to a new image");
+        await window.MakeImage(Path.Join(disks, "new.po"), proDos, "OTHER", kilobytes: null, system: null, window.Right);
+        Expect(window.Notifications.Any(text => text?.Contains("not saved", StringComparison.Ordinal) == true), "an image with changes is not made anew");
+        ImageEdits.Clear();
+        window.Right.CloseTab();
         window.Right.Back();
         await Settle(window);
     }

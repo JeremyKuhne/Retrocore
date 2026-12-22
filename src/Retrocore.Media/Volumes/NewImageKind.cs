@@ -1,0 +1,22 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  A kind of formatted disk that <see cref="NewImage"/> makes.
+/// </summary>
+/// <param name="Id">What the command line calls it, such as <c>dos33</c>.</param>
+/// <param name="System">The system whose disk it is, such as <c>DOS 3.3</c>.</param>
+/// <param name="Extensions">The extensions of the images it is made in, the usual first, each with its dot.</param>
+/// <param name="LongestName">The most characters a volume's name has, or 0 when it has none.</param>
+/// <param name="Boots">Whether it can be made to start its machine, with the system from another disk.</param>
+/// <param name="Kilobytes">The least and most it can hold, in K, when it has a choice of sizes, or null.</param>
+public sealed record NewImageKind(
+    string Id,
+    string System,
+    IReadOnlyList<string> Extensions,
+    int LongestName = 0,
+    bool Boots = true,
+    (int Least, int Most)? Kilobytes = null);

@@ -233,6 +233,33 @@ public class MediaCommandTests
     }
 
     /// <summary>
+    ///  <c>new</c> makes a formatted disk, with another's system when it is given one, and lists what it makes.
+    /// </summary>
+    [TestMethod]
+    public void MakesNewImages()
+    {
+        string disk = Path.Join(_folder, "new.2mg");
+        Run(0, "new", disk, "ProDOS", "games", "--size", "800K").Should().Contain($"Made {disk}, a ProDOS or SOS disk.");
+        Run(0, "info", disk).Should().Contain("ProDOS \"GAMES\", 1593 of 1600 blocks free");
+        Run(1, "new", disk, "prodos").Should().Contain("--overwrite");
+        Run(0, "put", disk, Write("PRODOS", [1, 2]), "--type", "SYS");
+        Run(0, "put", disk, Write("BASIC.SYSTEM", [3]), "--type", "SYS");
+        string start = Path.Join(_folder, "start.po");
+        Run(0, "new", start, "prodos", "--system", disk).Should().Contain("a startable ProDOS or SOS disk");
+        Run(0, "ls", start).Should().Contain("\"BLANK\"").And.Contain("PRODOS").And.Contain("BASIC.SYSTEM");
+        Run(0, "new", start, "dos33", "--overwrite");
+        Run(0, "info", start).Should().Contain("DOS 3.3").And.NotContain("BLANK");
+
+        Run(0, "new").Should().Contain("dos33 ").And.Contain(".po .dsk .do .2mg .woz .hdv, 140K to 32767K, a name, --system");
+        Run(1, "new", Path.Join(_folder, "a.dsk"), "msdos").Should().Contain("'msdos' is no kind of disk");
+        Run(1, "new", Path.Join(_folder, "a.dsk"), "dos33", "--system", start).Should().Contain("no system to copy");
+        Run(1, "new", Path.Join(_folder, "a.dmk"), "dos33").Should().Contain("not '.dmk'");
+        Run(2, "new", Path.Join(_folder, "a.dsk"));
+        Run(2, "ls", disk, "--size", "140").Should().Contain("retrocore media new");
+        Directory.GetFiles(_folder, "a.*").Should().BeEmpty();
+    }
+
+    /// <summary>
     ///  Directories are made and deleted on a ProDOS volume, and <c>put</c> takes one, or a path that ends in a slash, for
     ///  the place to copy to.
     /// </summary>

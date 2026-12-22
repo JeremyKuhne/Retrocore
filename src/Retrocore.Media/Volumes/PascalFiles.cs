@@ -18,7 +18,7 @@ namespace Retrocore.Media.Volumes;
 /// <param name="disk">The disk, in either sector order.</param>
 /// <param name="proDosOrder">Whether it is in ProDOS's order.</param>
 /// <param name="image">Makes the image of a changed disk, in the same order.</param>
-internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrder, Func<byte[], byte[]> image) : FlatFiles(files)
+internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrder, Func<byte[], byte[]> image) : FlatFiles(files), ISystemVolume
 {
     private static readonly NameRule s_names = NameRule.Whole(15, IsNameCharacter, fromLetter: false);
 
@@ -81,6 +81,22 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
     }
 
     private static NotSupportedException NoLocks() => new("Apple Pascal has no locked files.");
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> SystemFiles => [.. List().Select(file => file.Name).Where(name => name.StartsWith("SYSTEM.", StringComparison.Ordinal))];
+
+    /// <inheritdoc/>
+    public byte[] CopyBoot(IMediaVolume system)
+    {
+        // The boot is blocks 0 and 1, which reads SYSTEM.APPLE.
+        if (system is not PascalFiles other) { throw NewImage.OtherSystem(system, FileSystem); }
+        if (!other.SystemFiles.Contains("SYSTEM.APPLE")) { throw NewImage.NoSystem(system); }
+        byte[] changed = [.. disk];
+        for (int block = 0; block < 2; block++) { DiskBlocks.Write(changed, proDosOrder, block, other.Block(block)); }
+        return image(changed);
+    }
+
+    private byte[] Block(int block) => DiskBlocks.Read(disk, proDosOrder, block).ToArray();
 
     private byte[] Changed(Action<PascalVolume> change)
     {

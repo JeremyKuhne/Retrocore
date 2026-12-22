@@ -20,7 +20,7 @@ namespace Retrocore.Media;
 ///   only when every file reads. That goes for a file with a resource fork too, which is not read yet.
 ///  </para>
 /// </remarks>
-public sealed class ProDosVolume : IDirectoryVolume
+public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume
 {
     private const int BlockSize = 512;
     private const int Root = 2;
@@ -132,6 +132,39 @@ public sealed class ProDosVolume : IDirectoryVolume
     }
 
     private int Bitmap { get; }
+
+    /// <summary>
+    ///  Gets the files that start SOS, or ProDOS with its first system program, <c>BASIC.SYSTEM</c> when it has it.
+    /// </summary>
+    IReadOnlyList<string> ISystemVolume.SystemFiles
+    {
+        get
+        {
+            string[] names = [.. List().Where(file => !file.IsDirectory).Select(file => file.Name)];
+            if (names.Contains("SOS.KERNEL"))
+            {
+                return [.. names.Where(name => name is "SOS.KERNEL" or "SOS.INTERP" or "SOS.DRIVER")];
+            }
+
+            if (!names.Contains("PRODOS")) { return []; }
+            string? program = names.Contains("BASIC.SYSTEM")
+                ? "BASIC.SYSTEM"
+                : names.FirstOrDefault(name => name.EndsWith(".SYSTEM", StringComparison.Ordinal));
+
+            return program is null ? ["PRODOS"] : ["PRODOS", program];
+        }
+    }
+
+    /// <inheritdoc/>
+    byte[] ISystemVolume.CopyBoot(IMediaVolume system)
+    {
+        // The boot is blocks 0 and 1.
+        if (system is not ProDosVolume other) { throw NewImage.OtherSystem(system, FileSystem); }
+        if (((ISystemVolume)other).SystemFiles.Count == 0) { throw NewImage.NoSystem(system); }
+        byte[] changed = [.. _image];
+        other._image.AsSpan(0, 2 * BlockSize).CopyTo(changed);
+        return _container(changed);
+    }
 
     private bool IsSos => _isSos ??= PerBlock(Block(Root)) == 12
         || Entries(Root, strict: false).Any(entry => MediaFileRules.Same(entry.Name, "SOS.KERNEL"));

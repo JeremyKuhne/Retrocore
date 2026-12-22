@@ -27,7 +27,7 @@ internal sealed class CpmFiles(
     IReadOnlyList<(int User, string Name, string Type)> names,
     byte[] records,
     CpmGeometry geometry,
-    Func<byte[], byte[]> image) : FlatFiles(files)
+    Func<byte[], byte[]> image) : FlatFiles(files), ISystemVolume
 {
     private const int LastUser = 15;
 
@@ -142,6 +142,41 @@ internal sealed class CpmFiles(
     private (int User, string Name, string Type) Own(int index) => names[index].User <= LastUser
         ? names[index]
         : throw new IOException($"'{Files.List()[index].Path}' is the system's, a user's over {LastUser}, so it is not changed.");
+
+    // The system is on the reserved tracks, and on some machines goes on in the blocks after the directory's that no file
+    // may take.
+    private IEnumerable<Range> System
+    {
+        get
+        {
+            yield return ..(geometry.ReservedTracks * geometry.TrackBytes);
+            int directory = ((geometry.DirectoryEntries * 32) + geometry.BlockSize - 1) / geometry.BlockSize;
+            if (directory < geometry.DirectoryBlocks)
+            {
+                yield return geometry.BlockOffset(directory)..geometry.BlockOffset(geometry.DirectoryBlocks);
+            }
+        }
+    }
+
+    private ReadOnlySpan<byte> Records => records;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> SystemFiles => [];
+
+    /// <inheritdoc/>
+    public byte[] CopyBoot(IMediaVolume system)
+    {
+        if (system is not CpmFiles other || other.FileSystem != FileSystem || other.Records.Length != records.Length)
+        {
+            throw NewImage.OtherSystem(system, FileSystem);
+        }
+
+        NewImage.CheckBoot(system, other.Records);
+        return Changed(changed =>
+        {
+            foreach (Range part in System) { other.Records[part].CopyTo(changed.AsSpan(part)); }
+        });
+    }
 
     private byte[] Changed(Action<byte[]> change)
     {

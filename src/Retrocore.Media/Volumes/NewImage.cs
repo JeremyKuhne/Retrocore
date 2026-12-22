@@ -1,0 +1,250 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Media.Altair;
+using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  Makes images of formatted disks: empty, or with the system of another disk, so that they start their machine.
+/// </summary>
+/// <remarks>
+///  <para>
+///   No system's own code is in Retrocore, so a disk that starts its machine takes it from one that does: its boot
+///   sectors or tracks, and on ProDOS, SOS and Apple Pascal the files that they start.
+///  </para>
+/// </remarks>
+public static class NewImage
+{
+    private const int FloppyKilobytes = DiskBlocks.DiskSize / 1024;
+    private const byte CpmBlank = 0xE5;
+
+    private static readonly string[] s_apple = [".dsk", ".po", ".do", ".2mg", ".woz"];
+    private static readonly string[] s_trs80 = [".dmk", ".jv3", ".imd"];
+
+    /// <summary>
+    ///  Gets the kinds of disk that it makes.
+    /// </summary>
+    public static IReadOnlyList<NewImageKind> Kinds { get; } =
+    [
+        new("dos33", "DOS 3.3", s_apple),
+        new("dos32", "DOS 3.2", [".d13"]),
+        new("prodos", "ProDOS or SOS", [".po", ".dsk", ".do", ".2mg", ".woz", ".hdv"], LongestName: 15, Kilobytes: (FloppyKilobytes, 32767)),
+        new("pascal", "Apple Pascal", s_apple, LongestName: 7),
+        new("cpm-softcard", "CP/M (SoftCard)", s_apple),
+        new("cpm-altair", "CP/M (Altair 8-inch)", [".dsk"]),
+        new("cpm-kaypro2", "CP/M (Kaypro II)", [".img", ".dmk", ".imd"]),
+        new("cpm-kaypro4", "CP/M (Kaypro 4)", [".img", ".dmk", ".imd"]),
+        new("cpm-model4", "CP/M (TRS-80 Model 4)", s_trs80),
+        new("ldos", "LDOS 5.1", s_trs80, LongestName: 8, Boots: false),
+        new("trsdos6", "TRSDOS 6.2", s_trs80, LongestName: 8, Boots: false),
+        new("lsdos", "LS-DOS 6.3", s_trs80, LongestName: 8, Boots: false),
+        new("rsdos", "Color Computer Disk BASIC", [".dsk", ".dmk", ".imd"], Boots: false)
+    ];
+
+    /// <summary>
+    ///  Makes an image.
+    /// </summary>
+    /// <param name="kind">The kind of disk.</param>
+    /// <param name="extension">The image's extension, with its dot, which says its format.</param>
+    /// <param name="name">The volume's name, or null for one that says nothing.</param>
+    /// <param name="kilobytes">What it holds, in K, for a kind with a choice of sizes, or null for a floppy's.</param>
+    /// <param name="system">A volume whose system it takes, to start its machine, or null for none.</param>
+    /// <returns>The image's bytes.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The kind has no such format, size or name, or does not take the system, or that volume has none to take.
+    /// </exception>
+    /// <exception cref="IOException">The system does not fit.</exception>
+    /// <exception cref="InvalidDataException">The system's files are damaged.</exception>
+    public static byte[] Create(NewImageKind kind, string extension, string? name = null, int? kilobytes = null, IMediaVolume? system = null)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(extension);
+        extension = extension.ToLowerInvariant();
+        if (!kind.Extensions.Contains(extension))
+        {
+            throw new ArgumentException($"A new {kind.System} disk is {OneOf(kind.Extensions)}, not '{extension}'.", nameof(extension));
+        }
+
+        string label = Name(kind, name);
+        if (kilobytes is { } size && (kind.Kilobytes is not { } sizes || size < sizes.Least || size > sizes.Most))
+        {
+            string holds = kind.Kilobytes is { } range ? $"holds {range.Least} to {range.Most}K" : "has one size";
+            throw new ArgumentException($"A new {kind.System} disk {holds}.", nameof(kilobytes));
+        }
+
+        if (system is not null && !kind.Boots)
+        {
+            throw new ArgumentException(
+                kind.Id == "rsdos"
+                    ? "The Color Computer has Disk BASIC in ROM, so its disks need no system."
+                    : $"A {kind.System} disk that starts its machine is made with the system's own BACKUP.",
+                nameof(system));
+        }
+
+        byte[] image = kind.Id switch
+        {
+            "dos33" => Apple(DosDisk.Create(new byte[DosDisk.DosTrackCount * 16 * DosDisk.SectorSize], []), proDosOrder: false, extension),
+            "dos32" => DosDisk.Create(new byte[DosDisk.DosTrackCount * 13 * DosDisk.SectorSize], [], 13),
+            "prodos" => ProDos(label, kilobytes ?? FloppyKilobytes, extension),
+            "pascal" => Apple(PascalVolume.Format(label, proDosOrder: true), proDosOrder: true, extension),
+            "cpm-softcard" => Apple(Blank(CpmSectorOrder.SoftCardBytes), proDosOrder: false, extension),
+            "cpm-altair" => Altair(),
+            "cpm-kaypro2" => Kaypro(KayproFormat.SingleSidedLength, extension),
+            "cpm-kaypro4" => Kaypro(KayproFormat.DoubleSidedLength, extension),
+            "cpm-model4" => Trs80(Model4(), extension),
+            "ldos" => Trs80(LdosFormatter.Format(0x51, label), extension),
+            "trsdos6" => Trs80(LdosFormatter.Format(0x62, label), extension),
+            "lsdos" => Trs80(LdosFormatter.Format(0x63, label), extension),
+            "rsdos" => extension == ".dsk" ? RsDosDisk.Create([]) : Trs80(JvcFormat.Read(RsDosDisk.Create([])), extension),
+            _ => throw new ArgumentException($"'{kind.Id}' is not a kind of disk it makes.", nameof(kind))
+        };
+
+        return system is null ? image : WithSystem(image, extension, system);
+    }
+
+    /// <summary>
+    ///  Says why a volume of a kind of disk cannot have a name.
+    /// </summary>
+    /// <param name="kind">The kind of disk.</param>
+    /// <param name="name">The name, in any case.</param>
+    /// <returns>Why not, or null when it can.</returns>
+    public static string? NameProblem(NewImageKind kind, string name)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(name);
+        if (kind.LongestName == 0) { return $"A {kind.System} disk has no name."; }
+        bool inner = kind.Id is "prodos" or "pascal";
+        bool fits = name.Length != 0 && name.Length <= kind.LongestName && char.IsAsciiLetter(name[0]);
+        return fits && name.All(character => char.IsAsciiLetterOrDigit(character) || (inner && character == '.'))
+            ? null
+            : $"'{name}' does not name a {kind.System} disk: its name is 1 to {kind.LongestName} letters{(inner ? ", digits and periods" : " and digits")}, a letter first.";
+    }
+
+    /// <summary>
+    ///  Refuses a disk whose first sector, which starts its machine, has one byte throughout, as a data disk's does.
+    /// </summary>
+    /// <param name="system">The disk's volume.</param>
+    /// <param name="tracks">Its system tracks.</param>
+    /// <exception cref="ArgumentException">It has no system.</exception>
+    internal static void CheckBoot(IMediaVolume system, ReadOnlySpan<byte> tracks)
+    {
+        if (!tracks[..DosDisk.SectorSize].ContainsAnyExcept(tracks[0])) { throw NoSystem(system); }
+    }
+
+    /// <summary>
+    ///  Makes the refusal of a disk that has no system.
+    /// </summary>
+    /// <param name="system">Its volume.</param>
+    /// <returns>The exception.</returns>
+    internal static ArgumentException NoSystem(IMediaVolume system) =>
+        new($"The {system.FileSystem} disk has no system to copy.", nameof(system));
+
+    /// <summary>
+    ///  Makes the refusal of a disk of another system.
+    /// </summary>
+    /// <param name="system">Its volume.</param>
+    /// <param name="wanted">The system it should be of.</param>
+    /// <returns>The exception.</returns>
+    internal static ArgumentException OtherSystem(IMediaVolume system, string wanted) =>
+        new($"A {wanted} disk does not take its system from a {system.FileSystem} one.", nameof(system));
+
+    // The volume's name as its system takes it, or a plain one.
+    private static string Name(NewImageKind kind, string? name)
+    {
+        if (name is null) { return kind.LongestName == 0 ? "" : "BLANK"; }
+        return NameProblem(kind, name) is { } problem ? throw new ArgumentException(problem, nameof(name)) : name.ToUpperInvariant();
+    }
+
+    private static byte[] WithSystem(byte[] image, string extension, IMediaVolume system)
+    {
+        // DOS's and CP/M's are on tracks that no file takes; the others' are files too.
+        image = Open(image, extension).CopyBoot(system);
+        foreach (string name in (system as ISystemVolume)?.SystemFiles ?? [])
+        {
+            MediaFile file = system.List().First(file => file.Name == name);
+            string? type = system is ProDosVolume ? $"${file.TypeCode:X2}" : file.Type;
+            image = Open(image, extension).Write(name, system.Read(file.Path), new(type, file.Address, Locked: file.Locked));
+        }
+
+        return image;
+    }
+
+    private static ISystemVolume Open(byte[] image, string extension) =>
+        MediaRecognizer.Read(image, extension)[0].Volumes[0] as ISystemVolume
+            ?? throw new InvalidOperationException("A new disk reads as another kind.");
+
+    // A 140K disk's sectors in the order and the file that its extension says.
+    private static byte[] Apple(byte[] sectors, bool proDosOrder, string extension)
+    {
+        bool blocks = extension is ".po" or ".2mg" or ".hdv";
+        byte[] ordered = blocks == proDosOrder ? sectors : blocks ? DosDisk.ToProDosOrder(sectors) : DosDisk.FromProDosOrder(sectors);
+        if (extension == ".2mg") { return TwoMg(ordered); }
+        if (extension != ".woz") { return ordered; }
+        WozDisk disk = SectorDiskConverter.Convert(ordered, proDosOrder: false);
+        disk.IsWriteProtected = false;
+        return disk.Export();
+    }
+
+    private static byte[] TwoMg(byte[] blocks) =>
+        TwoImgContainer.Create((uint)(blocks.Length / DiskBlocks.BlockSize)).Wrap(blocks, locked: false);
+
+    private static byte[] ProDos(string name, int kilobytes, string extension)
+    {
+        byte[] blocks = new SosVolumeBuilder(name, kilobytes * 1024 / DiskBlocks.BlockSize).Build(proDosOrder: true);
+        if (kilobytes == FloppyKilobytes) { return Apple(blocks, proDosOrder: true, extension); }
+        return extension switch
+        {
+            ".2mg" => TwoMg(blocks),
+            ".po" or ".hdv" => blocks,
+            _ => throw new ArgumentException($"A disk of {kilobytes}K is .po, .2mg or .hdv; {extension} holds {FloppyKilobytes}K.", nameof(extension))
+        };
+    }
+
+    // CP/M's directory has no header: a formatted disk is one.
+    private static byte[] Blank(int length)
+    {
+        byte[] blank = new byte[length];
+        blank.AsSpan().Fill(CpmBlank);
+        return blank;
+    }
+
+    private static byte[] Altair()
+    {
+        byte[] image = new byte[AltairDisk.ImageBytes];
+        CpmSectorOrder.Altair(image, Blank(CpmSectorOrder.Altair(image).Length));
+        return image;
+    }
+
+    private static byte[] Kaypro(int length, string extension)
+    {
+        byte[] sectors = Blank(length);
+        return extension == ".img" ? sectors : Trs80(KayproFormat.Read(sectors), extension);
+    }
+
+    private static FloppyDisk Model4()
+    {
+        const int Tracks = 40;
+        const int Sectors = 18;
+        FloppyDisk disk = new();
+        for (int track = 0; track < Tracks; track++)
+        {
+            disk.Format(track, 0, [.. Enumerable.Range(1, Sectors).Select(sector => new FloppySector((byte)track, 0, (byte)sector, Blank(256), doubleDensity: true))]);
+        }
+
+        return disk;
+    }
+
+    private static byte[] Trs80(FloppyDisk disk, string extension) => extension switch
+    {
+        ".jv3" => Jv3Format.Write(disk),
+        ".imd" => ImdFormat.Encode(disk).Bytes,
+        _ => DmkFormat.Write(disk)
+    };
+
+    private static string OneOf(IReadOnlyList<string> names) =>
+        names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} or {names[^1]}";
+}

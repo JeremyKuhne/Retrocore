@@ -64,6 +64,9 @@ internal abstract class DebugProcessorBase : DisposableBase, IDebugProcessor
     public abstract ProcessorCycle LastCycle { get; }
 
     /// <inheritdoc/>
+    public virtual ReadOnlySpan<ProcessorCycle> StepCycles => [];
+
+    /// <inheritdoc/>
     public abstract DebugFrame Frame { get; }
 
     /// <inheritdoc/>

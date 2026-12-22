@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Apple2gs;
 
 /// <summary>
 ///  The Apple IIgs: a 65C816 on the <see cref="Apple2gsBus"/>, so far with its memory, time,
-///  interrupts, keyboard and mouse, video, sound and game port but not its disks, serial ports or slots.
+///  interrupts, keyboard, mouse, video, sound, game port and disk drives but not its serial ports or slots.
 /// </summary>
 /// <remarks>
 ///  <para>

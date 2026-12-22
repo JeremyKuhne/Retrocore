@@ -17,6 +17,7 @@ internal sealed partial class DiskIIDrive
         HeadWindow = _headWindow,
         WriteFlux = _writeFlux,
         Writing = _writing,
+        IwmClocks = _iwmClocks,
         QuarterTrack = QuarterTrack,
         BitPosition = BitPosition,
         Rotor = Rotor
@@ -33,6 +34,7 @@ internal sealed partial class DiskIIDrive
         _headWindow = state.HeadWindow;
         _writeFlux = state.WriteFlux;
         _writing = state.Writing;
+        _iwmClocks = state.IwmClocks;
         QuarterTrack = state.QuarterTrack;
         BitPosition = state.BitPosition;
         Rotor = state.Rotor;

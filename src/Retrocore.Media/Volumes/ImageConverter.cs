@@ -153,7 +153,7 @@ public static class ImageConverter
                 {
                     "Unknown" or "DSK" or "IMG" => "Retrocore cannot tell what kind of disk this is, so it is not converted.",
                     "DO" or "PO" or "HDV" or "D13" or "D64" or "D67" or "D71" =>
-                        NotWhole(format),
+                        $"This does not read as a {format} image, because of its size or damage, so it is not converted.",
                     _ => $"Retrocore does not convert {format} images."
                 });
     }
@@ -167,12 +167,9 @@ public static class ImageConverter
         }
         catch (InvalidDataException exception)
         {
-            throw new InvalidDataException(NotWhole(format), exception);
+            throw new InvalidDataException($"This does not read as a {format} image, so it is not converted. {exception.Message}", exception);
         }
     }
-
-    private static string NotWhole(string format) =>
-        $"This does not read as a {format} image, because of its size or damage, so it is not converted.";
 
     private static WozDisk Sectors(byte[] image, string format) => DiskIIImage.Load(image, format, writable: true).Disk;
 

@@ -22,7 +22,8 @@ namespace Retrocore.Debug.Project;
 ///   <c>RC_MACHINE_&lt;family&gt;</c>, 1 for the machine's family (<c>RC_MACHINE_APPLE2</c>);
 ///   <c>RC_MODEL_&lt;machine&gt;</c>, 1 for the exact machine by its catalog id (<c>RC_MODEL_APPLE2_IIE_ENHANCED</c>,
 ///   <c>RC_MODEL_PET4032</c>); <c>RC_ENV_&lt;environment&gt;</c>, 1 for the environment (<c>RC_ENV_BARE</c>);
-///   <c>RC_RAM_KB</c>, the machine's RAM, its <c>ramKilobytes</c> option or the launch's default;
+///   <c>RC_RAM_KB</c>, the machine's RAM, its <c>ramKilobytes</c> option or the launch's default, but on the VIC-20
+///   and the TI-99/4A by their expansion's option (<see cref="RamKilobytes"/>);
 ///   <c>RC_SCREEN_COLUMNS</c> and <c>RC_SCREEN_ROWS</c>, the text screen the machine's ROM starts in; and
 ///   <c>RC_TARGET</c>, the target's name, as a textual definition of a quoted string.
 ///  </para>
@@ -151,7 +152,7 @@ internal static class TargetDefines
     // The target's RAM: its ramKilobytes, or the machine's default. The Model I's default follows its Expansion
     // Interface, which a Level II machine has unless its target says not and a Level I one only when it says so:
     // 48K with it, otherwise 16K under Level II and 4K under Level I, as the launch has it. The VIC-20's follows its
-    // ramExpansion.
+    // ramExpansion, and the TI-99/4A's its memoryExpansion.
     internal static int RamKilobytes(ProjectTarget target)
     {
         // The VIC-20's RAM is its 5K and the expansion's, whatever ramKilobytes says, which its launch does not read; an
@@ -171,6 +172,22 @@ internal static class TargetDefines
                 "32k" => 32,
                 _ => 5
             };
+        }
+
+        // The TI-99/4A's RAM is the expansion's 32K when it has one, else the scratchpad; its launch does not read
+        // ramKilobytes.
+        if (target.Machine.Machine == "ti99-4a")
+        {
+            try
+            {
+                if (target.Options.Bool("memoryExpansion") ?? false) { return 32; }
+            }
+            catch (ArgumentException)
+            {
+                // The launch refuses it.
+            }
+
+            return target.Machine.RamKilobytes;
         }
 
         // Read as the launch reads it. One that is not a whole number leaves the define the default; a size the

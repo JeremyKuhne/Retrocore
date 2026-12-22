@@ -101,6 +101,7 @@ public sealed class ProjectBuildTests
     [DataRow("trs80-model3", "z80", "ret", 0x7000)]
     [DataRow("coco2", "6809", "rts", 0x3000)]
     [DataRow("lisa", "68000", "nop", 0x2_0000, 2)]
+    [DataRow("ti99-4a", "tms9900", "idle", 0x8300, 2)]
     public void BareProgramsLoadAtTheMachinesAddress(string machine, string cpu, string source, int address, int length = 1)
     {
         Write("retrocore.json", $$"""

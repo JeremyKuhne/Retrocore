@@ -1,0 +1,21 @@
+{
+  "description": "The TI-99/4A with the 32K memory expansion, bare: a program in its 24K at $A000, with its 8K at $2000 and the scratchpad for uninitialized data and what the program copies there, as a launch loads bytes only at $A000 and up.",
+  "load": "$A000",
+  "free": [
+    { "start": "$2000", "end": "$3FFF" },
+    { "start": "$8300", "end": "$836F" },
+    { "start": "$8380", "end": "$83BF" },
+    { "start": "$A000", "end": "$FFFB" }
+  ],
+  "reserved": [
+    { "start": "$0000", "end": "$1FFF", "why": "the console ROM: its vectors, the GPL interpreter, the keyboard scan and the floating-point routines" },
+    { "start": "$4000", "end": "$5FFF", "why": "the peripheral cards' DSR ROMs and registers, one card at a time", "writable": true },
+    { "start": "$6000", "end": "$7FFF", "why": "the cartridge's ROM, whose banks a write selects, and Mini Memory's RAM", "writable": true },
+    { "start": "$8000", "end": "$82FF", "why": "the scratchpad again, which repeats through the 1K" },
+    { "start": "$8370", "end": "$837F", "why": "the GPL status block, which the console's keyboard scan and other routines read and write", "writable": true },
+    { "start": "$83C0", "end": "$83DF", "why": "the console's interrupt workspace" },
+    { "start": "$83E0", "end": "$83FF", "why": "the GPL workspace: R0-R15 as the console starts a program, and as its routines use them", "writable": true },
+    { "start": "$8400", "end": "$9FFF", "why": "the sound chip, the VDP, the speech synthesizer and the GROMs", "writable": true },
+    { "start": "$FFFC", "end": "$FFFF", "why": "the LOAD interrupt's vector", "writable": true }
+  ]
+}

@@ -166,6 +166,34 @@ public sealed class MemoryMapTests
     }
 
     /// <summary>
+    ///  A TI-99/4A program that fits only the memory expansion's RAM fails on the console alone, naming the console's
+    ///  bytes it would overlap, and builds at <c>$A000</c> with the target's <c>memoryExpansion</c>.
+    /// </summary>
+    /// <param name="option">The option's value, as the launch takes it.</param>
+    [TestMethod]
+    [DataRow("true")]
+    [DataRow("\"true\"")]
+    public void TheMemoryExpansionChoosesTheTi99sMap(string option)
+    {
+        const string Source = ".section CODE\n    idle\n.section BSS\n    .res 200\n";
+        Error(() => Build("ti99-4a", 32, Source, cpu: "tms9900")).Should()
+            .Contain("ti99-4a.map.json:", "the launch does not read ramKilobytes")
+            .And.Contain("overlaps the GPL status block")
+            .And.EndWith("the free RAM there ends at $836F, 112 bytes, so it is 90 bytes over.");
+
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "maps", "cpu": "tms9900", "sources": ["main.s"],
+              "targets": { "t": { "machine": "ti99-4a", "environment": "bare",
+                "options": { "memoryExpansion": {{option}} } } } }
+            """);
+
+        TargetBuild expanded = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+        expanded.Map?.Load.Should().Be(0xA000);
+        ProjectBuild.Image(expanded).Address.Should().Be(0xA000);
+        expanded.Result.Symbols["RC_RAM_KB"].Should().Be(32);
+    }
+
+    /// <summary>
     ///  A zero-page section outside the bytes the map gives a program fails the build.
     /// </summary>
     [TestMethod]
@@ -255,8 +283,9 @@ public sealed class MemoryMapTests
     {
         Dictionary<string, int> counts = new()
         {
-            // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4 and the BBC Micro at 2.
-            ["bare"] = 14,
+            // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4, the BBC Micro at 2, and
+            // the TI-99/4A without the memory expansion and with it.
+            ["bare"] = 16,
 
             // The Apple-1 at 4 sizes.
             ["wozmon"] = 4,

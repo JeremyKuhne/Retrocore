@@ -218,7 +218,8 @@ internal static partial class ProjectBuild
         return !relinked.Success || placed.End(relinked) <= last ? (placed, relinked) : null;
     }
 
-    // One past the target's CPU's highest address: $10000 for the 8-bit CPUs, $1000000 for the 68000's 24 bits.
+    // One past the target's CPU's highest address: $10000 for the 8-bit CPUs and the TMS 9900, $1000000 for the 68000's
+    // 24 bits.
     private static long Top(ProjectTarget target) => CpuCatalog.InstructionSets[target.Cpu.AssemblerName].AddressMask + 1L;
 
     // The options, with the target's memory map, or null when its machine has none: the program loads at the map's

@@ -178,7 +178,7 @@ public sealed class ProjectFileTests
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "environment": "bare" } } }""", "target t must give 'machine'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple2" , "environment": "bare" } } }""", "there is no machine 'apple2'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "alto", "environment": "bare" } } }""", "a project can't target alto")]
-    [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "ti99-4a", "environment": "bare" } } }""", "a project can't target ti99-4a: projects don't build for the TMS 9900 yet")]
+    [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "ti99-4a", "environment": "bare" } } }""", "ti99-4a's tms9900 does not run 6502 code")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1" } } }""", "target t must give 'environment'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1", "environment": "os9" } } }""", "there is no environment 'os9'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1", "environment": "bare", "disk": 1 } } }""", "target t has no field 'disk'")]

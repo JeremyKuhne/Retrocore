@@ -123,7 +123,7 @@ Every target's build defines these, as the build, the `project` launch and the l
 | `RC_MACHINE_<family>` | 1 for the machine's family | `RC_MACHINE_APPLE2`, `RC_MACHINE_PET`, `RC_MACHINE_BBC` |
 | `RC_MODEL_<machine>` | 1 for the machine, by its catalog id | `RC_MODEL_APPLE2_IIE_ENHANCED`, `RC_MODEL_PET4032` |
 | `RC_ENV_<environment>` | 1 for the environment | `RC_ENV_BARE` |
-| `RC_RAM_KB` | the RAM: the target's `ramKilobytes`, or the launch's default | `RC_RAM_KB = 32` |
+| `RC_RAM_KB` | the RAM: the target's `ramKilobytes`, or the launch's default; on the VIC-20 by its `ramExpansion`; on the TI-99/4A 1, its 256 bytes rounded up, or 32 with `memoryExpansion` | `RC_RAM_KB = 32` |
 | `RC_SCREEN_COLUMNS`, `RC_SCREEN_ROWS` | the text screen the ROM starts in; the Lisa has none, so by convention it is 90 columns of 8 dots by 30 rows of 12 of its 720 by 364 bitmap's lines | 40 and 24 on the Apple II |
 | `RC_TARGET` | the target's name, a textual definition of a quoted string | `.byte RC_TARGET` |
 
@@ -156,9 +156,8 @@ an error.
   is marked `"writable": true`; the build still keeps the program's sections out of it. An area that mixes them with the
   system's workspace stays kept, as SOS's low pages and the CP/M BIOS areas that hold a screen do.
 - **`zeroPage`** gives the bytes a program may use, at least one; the rest of the zero page is the machine's. Runs
-  that touch count as one. A map for a CPU with no zero page, the Z80's and the 6809's (whose direct page is wherever
-  DP puts it), leaves it out, and its `free` and
-  `reserved` account for every address from `$0000`, so a section in the first page is checked as any other is.
+  that touch count as one. A map for a CPU with no zero page, the Z80's, the TMS 9900's and the 6809's (whose direct
+  page is wherever DP puts it), leaves it out, and its `free` and `reserved` account for every address from `$0000`, so a section in the first page is checked as any other is.
 
 **The build.** With no `linkerConfiguration`, a target links by one made from its map, which `retrocore build` and a
 `project` launch write to `obj/<target>/memory.cfg` before they assemble, so it is there when the assembly or the
@@ -198,19 +197,27 @@ The program wrote $C1 to $03F0, in the vectors: ... ($03D0-$03FF), which its mem
 The zero page is not watched, as a program sets the system's parameters there (the Apple II Monitor's prompt character
 and text window, say), which the maps leave the system's. Writes from 16 bytes below the stack pointer to 8 above it
 count as the stack's, wherever the stack is (on the 6502, only in page 1). A `cpm` program on the Apple II runs on the
-SoftCard's Z80, which the guard does not watch. The launch option `memoryGuard` is `warn` (the default), `stop`, which
+SoftCard's Z80, which the guard does not watch, and it does not watch the TI-99/4A yet, as the debugger steps it a whole
+instruction at a time, without its bus accesses. The launch option `memoryGuard` is `warn` (the default), `stop`, which
 also stops once the instruction ends, or `off`. A target's `memoryMap` that frees an area lets the program write it; a
 `reserved` area it adds may say `"writable": true`.
 
-The bare maps, from the ROM sources and the emulator (a test checks names from each `<machine.inc>` against them):
+The bare maps, from the ROM sources and the emulator (a test checks names from each `<machine.inc>` against them), and
+the TI-99/4A's from TI's *Editor/Assembler* manual:
 
 | Map | Loads at | Free RAM | Zero page |
 | --- | --- | --- | --- |
 | `apple2-48k`, `-32k`, `-16k` | `$6000`; `$0800` at 16K | `$0300-$03CF`, `$0800` to the top of RAM | `$06-$09`, `$FA-$FD` |
 | `apple1-4k` to `-32k` | `$0300` | `$0280` to the top of RAM | all but the Woz Monitor's `$24-$2B` |
 | `apple3` | `$2000` | `$0200-$03FF`, `$0C00-$BFFF` | `$00-$BF` |
+| `ti99-4a` | `$8300` | `$8300-$836F`, `$8380-$83BF` of the scratchpad | none |
+| `ti99-4a-32k` | `$A000` | the same, and `$2000-$3FFF` and `$A000-$FFFB` | none |
 | `pet-4k` to `-32k` | `$0800` | `$0400` to the top of RAM | `$00-$8C`, BASIC's, while it isn't running |
 | `bbc-32k` (model B), `bbc-16k` (model A) | `$2000` | from PAGE (`$1900` with the DFS, `$0E00`) to MODE 7's screen | `$70-$8F` |
+
+With the memory expansion, a TI-99/4A launch loads a program's bytes only at `$A000` and up: its other free RAM, at
+`$2000` and in the scratchpad, is for uninitialized data (`BSS`) and for code or data the program copies there, and a
+section with bytes there builds but does not launch.
 
 The `wozmon` maps, `apple1-4k` to `-32k`, are the bare Apple-1's but for their descriptions (a test checks it): a
 program typed in as hex, or read from the cassette interface's tape, loads where a bare one does, and runs with the

@@ -40,7 +40,11 @@ internal static class CpmVolumes
         }
 
         int free = CpmDisk.FreeBytes(records, geometry) / geometry.BlockSize;
-        FlatVolume volume = new($"CP/M ({machine})", "", new(free, geometry.Blocks, geometry.BlockSize, "blocks"));
+        FlatVolume volume = new($"CP/M ({machine})", "", new(free, geometry.Blocks, geometry.BlockSize, "blocks"))
+        {
+            Listing = CpmFiles.Listing
+        };
+
         List<(int User, string Name, string Type)> names = [];
         foreach (MediaFile file in CpmDisk.List(records, geometry))
         {

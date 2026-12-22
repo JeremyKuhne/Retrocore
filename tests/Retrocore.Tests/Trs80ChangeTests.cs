@@ -58,6 +58,13 @@ public sealed class Trs80ChangeTests
         changed.Invoking(there => there.Rename("NONE", $"PLAY{mark}CMD")).Should().Throw<IOException>().WithMessage($"*already has 'PLAY{mark}CMD'*");
         changed.Invoking(there => there.Rename("NONE", "none")).Should().NotThrow();
         changed.Read($"PLAY{mark}CMD").Should().Equal(data[..512]);
+
+        // Other ways to write a name are the same file's.
+        char other = mark == '.' ? '/' : '.';
+        changed.Invoking(there => there.Write($"play{other}cmd", [1])).Should().Throw<IOException>().WithMessage("*already has*");
+        changed.Invoking(there => there.Write("NONE.", [1])).Should().Throw<IOException>().WithMessage("*already has*");
+        changed.Invoking(there => there.Rename($"PLAY{other}CMD", "NONE/")).Should().Throw<IOException>().WithMessage("*already has 'NONE'*");
+        changed.Read("none.").Should().Equal(2);
         changed = Open(Open(changed.Delete($"PLAY{mark}CMD"), extension).Delete("NONE"), extension);
         changed.List().Should().Equal(volume.List());
         changed.Space.Should().Be(volume.Space);
@@ -190,6 +197,13 @@ public sealed class Trs80ChangeTests
         byte[] replaced = LdosLayout.Of(DmkFormat.Read(Open(DmkFormat.Write(disk), ".dmk").Write("GAME/CMD", [3], overwrite: true))).Entry(8);
         replaced[..5].Should().Equal(0x18, 0xC0, 0, 1, 64);
 
+        // One that CREATE made keeps its room, too, here three granules.
+        LdosChanges.Replace(layout, LdosDisk.Entries(layout)[0], new byte[13 * 256]);
+        LdosChanges.Replace(layout, LdosDisk.Entries(layout)[0], [5]);
+        entry = layout.Entry(8);
+        entry[20..24].Should().Equal(1, 0, 0, 0x22);
+        layout.Read(7, 0)[..2].Should().Equal(0xFF, 0xF9);
+
         entry[0] = 0x58;
         layout.WriteEntry(8, entry);
         IEditableVolume system = Open(DmkFormat.Write(disk), ".dmk");
@@ -227,6 +241,49 @@ public sealed class Trs80ChangeTests
         volume.List().Select(file => (file.Name, file.Type)).Should().Contain([("A.BAS", "BASIC"), ("H", "text ASCII")]);
         volume.Invoking(there => there.Write("I", [1], new("SYS"))).Should().Throw<ArgumentException>().WithMessage("*no file type 'SYS'*");
         volume.Invoking(there => there.SetLocked("A.BAS", locked: true)).Should().Throw<NotSupportedException>();
+    }
+
+    /// <summary>
+    ///  A replaced file keeps its name's own bytes, among them one that is no ASCII character.
+    /// </summary>
+    [TestMethod]
+    public void AReplacedRsDosFileKeepsItsName()
+    {
+        byte[] image = Open(Blank("RS-DOS", ".dsk"), ".dsk").Write("GAMEX", [1]);
+        int name = image.AsSpan().IndexOf("GAMEX"u8);
+        image[name + 4] = 0x80;
+        image = Open(image, ".dsk").Write("GAME?", [2, 3], overwrite: true);
+        image[name..(name + 11)].Should().Equal([.. "GAME"u8, 0x80, .. "      "u8]);
+        Open(image, ".dsk").Read("GAME?").Should().Equal(2, 3);
+    }
+
+    /// <summary>
+    ///  A damaged file's extents are kept from other files as far as they lead, though the table says they are free, and
+    ///  a sector with a bad checksum is not written over.
+    /// </summary>
+    [TestMethod]
+    public void DamageDoesNotSpread()
+    {
+        FloppyDisk disk = TrsdosMediaTests.Blank();
+        LdosDisk.Add(disk, "GAME", "CMD", new byte[3000]);
+        LdosLayout layout = LdosLayout.Of(disk);
+        byte[] entry = layout.Entry(8);
+        (byte Cylinder, byte Place) at = (entry[22], entry[23]);
+        (entry[24], entry[25]) = (0xFE, 9);
+        layout.WriteEntry(8, entry);
+        byte[] gat = layout.Read(7, 0);
+        gat[0] = 0xF9;
+        layout.Write(7, 0, gat);
+        byte[] changed = Open(DmkFormat.Write(disk), ".dmk").Write("NEW", [1]);
+        entry = LdosLayout.Of(DmkFormat.Read(changed)).Entry(9);
+        (entry[22], entry[23]).Should().NotBe(at);
+
+        FloppySector table = disk.Track(7, 0)[0];
+        disk.Write(table, table.Data, table.DataAddressMark, crcError: true);
+        foreach ((byte[] image, string extension) in (ReadOnlySpan<(byte[], string)>)[(DmkFormat.Write(disk), ".dmk"), (ImdFormat.Encode(disk).Bytes, ".imd")])
+        {
+            Open(image, extension).Invoking(there => there.Write("NEW", [1])).Should().Throw<InvalidDataException>().WithMessage("*sector 0 of track 7*bad checksum*");
+        }
     }
 
     /// <summary>

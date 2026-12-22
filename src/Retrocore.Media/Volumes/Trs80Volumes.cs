@@ -63,7 +63,10 @@ internal static class Trs80Volumes
         FlatVolume volume = new(
             system,
             Encoding.ASCII.GetString(table, 0xD0, 8).TrimEnd(' ', '\0', '\r'),
-            system == OtherSystem ? null : space);
+            system == OtherSystem ? null : space)
+        {
+            Listing = LdosFiles.Listing
+        };
 
         foreach (LdosFile file in files)
         {
@@ -142,7 +145,11 @@ internal static class Trs80Volumes
         bool named = entries.Any(entry => IsPrintable(entry.Name) && entry.FirstGranule < RsDosDisk.Granules);
         if (free != RsDosDisk.Granules && !named) { return null; }
 
-        FlatVolume volume = new("RS-DOS", "", new(free, RsDosDisk.Granules, 9 * RsDosDisk.SectorSize, "granules"));
+        FlatVolume volume = new("RS-DOS", "", new(free, RsDosDisk.Granules, 9 * RsDosDisk.SectorSize, "granules"))
+        {
+            Listing = RsDosFiles.Listing
+        };
+
         if (missing != 0) { volume.Report($"{missing} of the disk's sectors are missing, and read as zeros."); }
         foreach (RsDosEntry entry in entries)
         {

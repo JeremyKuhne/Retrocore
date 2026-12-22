@@ -34,6 +34,9 @@ internal abstract class FlatFiles(FlatVolume files) : IEditableVolume
     public IReadOnlyList<MediaFile> List(string directory = "") => files.List(directory);
 
     /// <inheritdoc/>
+    public string Listed(string path) => files.Listed(path);
+
+    /// <inheritdoc/>
     public byte[] Read(string path) => files.Read(path);
 
     /// <inheritdoc/>

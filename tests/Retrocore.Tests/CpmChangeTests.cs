@@ -92,6 +92,15 @@ public sealed class CpmChangeTests
 
         volume.Invoking(there => there.Rename("C", "a.b")).Should().Throw<IOException>().WithMessage("*already has 'A.B'*");
         volume.Invoking(there => there.Rename("C", "c")).Should().NotThrow();
+
+        // Other ways to write a name are the same file's.
+        volume.Invoking(there => there.Write("0:c.", [1])).Should().Throw<IOException>().WithMessage("*already has 'C'*");
+        Open(volume.Write("0:C", [7], overwrite: true), ".img").Read("00:c.")[0].Should().Be(7);
+
+        // MBASIC keeps the case a name is typed in, so a disk can have two that differ in no more.
+        byte[] cases = Open(volume.Write("B.B", [1]), ".img").Write("Z.B", [2]);
+        cases[cases.AsSpan().IndexOf("B       B  "u8)] = (byte)'z';
+        Open(cases, ".img").Invoking(there => there.Rename("z.B", "Z.B")).Should().Throw<IOException>().WithMessage("*already has 'Z.B'*");
         volume.Invoking(there => there.Rename("D", "E")).Should().Throw<FileNotFoundException>();
         volume.Invoking(there => there.SetLocked("D", locked: true)).Should().Throw<FileNotFoundException>();
         volume.Invoking(there => there.Write("D", [1], new("TXT"))).Should().Throw<ArgumentException>().WithMessage("*no type*");

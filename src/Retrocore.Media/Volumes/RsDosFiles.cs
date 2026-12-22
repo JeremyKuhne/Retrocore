@@ -27,7 +27,7 @@ internal sealed class RsDosFiles(
     /// <remarks>
     ///  <para>
     ///   A type is one that the volume lists, such as <c>BASIC</c> or <c>data ASCII</c>. A new file without one has the
-    ///   type of its extension, and the ASCII flag when its contents are text.
+    ///   type of its extension, and unless that is <c>BIN</c>, the ASCII flag when its contents are text.
     ///  </para>
     /// </remarks>
     public override byte[] Write(string path, ReadOnlySpan<byte> contents, MediaFileOptions? options = null, bool overwrite = false)
@@ -65,8 +65,8 @@ internal sealed class RsDosFiles(
         ArgumentNullException.ThrowIfNull(name);
         int index = Files.Require(path);
         (string next, string extension) = Parse(name);
-        int taken = Files.Find(RsDosDisk.Shown(next, extension));
-        return taken >= 0 && taken != index
+        int taken = Files.FindOther(name, index);
+        return taken >= 0
             ? throw Taken(taken)
             : Changed((disk, _) => RsDosDisk.Rename(disk, entries[index], next, extension));
     }
@@ -76,6 +76,24 @@ internal sealed class RsDosFiles(
     {
         _ = Files.Require(path);
         throw NoLocks();
+    }
+
+    /// <summary>
+    ///  Gets a path as the volume lists it, from one with a slash for the dot, or a mark and no extension.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The path as listed, or as it was given when it is no RS-DOS file's.</returns>
+    internal static string Listing(string path)
+    {
+        try
+        {
+            (string name, string extension) = Parse(path);
+            return RsDosDisk.Shown(name, extension);
+        }
+        catch (ArgumentException)
+        {
+            return path;
+        }
     }
 
     private static NotSupportedException NoLocks() => new("RS-DOS has no locked files.");

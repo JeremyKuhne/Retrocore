@@ -78,7 +78,7 @@ public sealed class TrsdosMediaTests
         byte[] hello = entries[..32];
         hit[8].Should().Be(LdosDisk.Hash("HELLO   CMD"u8));
         hello[0].Should().Be(LdosDisk.InUse);
-        hello[1..5].Should().Equal(0, 0, 1, 0);
+        hello[1..5].Should().Equal([0x40, 0, 1, 0], "it is not backed up, has no date and uses a byte of its last sector");
         hello[5..16].Should().Equal("HELLO   CMD"u8.ToArray());
         hello[16..22].Should().Equal(0x96, 0x42, 0x96, 0x42, 1, 0);
         hello[22..32].Should().Equal(0, 0x20, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF);

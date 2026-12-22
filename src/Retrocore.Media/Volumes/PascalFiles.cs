@@ -59,8 +59,8 @@ internal sealed class PascalFiles(FlatVolume files, byte[] disk, bool proDosOrde
         ArgumentNullException.ThrowIfNull(name);
         int index = Files.Require(path);
         ValidateName(name);
-        int taken = Files.Find(name);
-        return taken >= 0 && taken != index
+        int taken = Files.FindOther(name, index);
+        return taken >= 0
             ? throw Taken(taken)
             : Changed(volume => volume.RenameFile(index, name));
     }

@@ -33,7 +33,7 @@ internal sealed class LdosFiles(FlatVolume files, IReadOnlyList<LdosFile> entrie
         }
 
         if (options.Locked) { throw NoPassword(); }
-        int index = Find(path);
+        int index = Files.Find(path);
         MediaFileRules.Exists(index < 0 ? null : Files.List()[index], overwrite);
         byte[] data = contents.ToArray();
         if (index >= 0)
@@ -59,8 +59,8 @@ internal sealed class LdosFiles(FlatVolume files, IReadOnlyList<LdosFile> entrie
         ArgumentNullException.ThrowIfNull(name);
         LdosFile file = Unlocked(path);
         (string next, string extension) = Parse(name);
-        int taken = Find(name);
-        return taken >= 0 && entries[taken] != file
+        int taken = Files.FindOther(name, Files.Require(path));
+        return taken >= 0
             ? throw Taken(taken)
             : Changed(layout => LdosChanges.Rename(layout, file, next, extension));
     }
@@ -68,7 +68,7 @@ internal sealed class LdosFiles(FlatVolume files, IReadOnlyList<LdosFile> entrie
     /// <inheritdoc/>
     public override byte[] SetLocked(string path, bool locked)
     {
-        LdosFile file = Own(Require(path));
+        LdosFile file = Own(Files.Require(path));
         if (locked && !file.Locked) { throw NoPassword(); }
         return Changed(layout =>
         {
@@ -79,10 +79,23 @@ internal sealed class LdosFiles(FlatVolume files, IReadOnlyList<LdosFile> entrie
     private static NotSupportedException NoPassword() =>
         new("A TRS-80 file is locked by a password, which Retrocore does not set; the systems' ATTRIB does.");
 
-    // A file by its path, with a dot or a slash before its extension.
-    private int Find(string path) => Files.Find(path) is >= 0 and int index ? index : Files.Find(path.Replace('.', '/'));
-
-    private int Require(string path) => Find(path) is >= 0 and int index ? index : Files.Require(path);
+    /// <summary>
+    ///  Gets a path as the volume lists it, from one with a dot for the slash, or a mark and no extension.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The path as listed, or as it was given when it is no LDOS file's.</returns>
+    internal static string Listing(string path)
+    {
+        try
+        {
+            (string name, string extension) = Parse(path);
+            return extension.Length == 0 ? name : $"{name}/{extension}";
+        }
+        catch (ArgumentException)
+        {
+            return path;
+        }
+    }
 
     private LdosFile Own(int index) => LdosChanges.IsSystem(entries[index])
         ? throw new IOException($"'{Files.List()[index].Path}' is one of the system's files, so it is not changed.")
@@ -90,7 +103,7 @@ internal sealed class LdosFiles(FlatVolume files, IReadOnlyList<LdosFile> entrie
 
     private LdosFile Unlocked(string path)
     {
-        int index = Require(path);
+        int index = Files.Require(path);
         LdosFile file = Own(index);
         return file.Locked ? throw new IOException($"'{Files.List()[index].Path}' is locked.") : file;
     }

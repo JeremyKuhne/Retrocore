@@ -40,7 +40,14 @@ internal static class FloppyChanges
             throw new InvalidDataException($"The {format} image has something that Retrocore would not write back, so it is not changed.");
         }
 
+        // A write would mark a sector with a bad checksum good, though what was read from it, such as a table, may not be.
+        List<(int Cylinder, int Side, FloppySector Sector)> bad = [.. Sectors(disk).Where(sector => sector.Sector.CrcError)];
         change(disk);
+        foreach ((int cylinder, int side, FloppySector sector) in bad.Where(sector => !sector.Sector.CrcError))
+        {
+            throw new InvalidDataException($"The change needs sector {sector.Sector} of track {cylinder}, side {side}, which has a bad checksum, so it is not made.");
+        }
+
         byte[] changed = format switch
         {
             "DMK" => DmkFormat.Patch(disk, image),
@@ -77,10 +84,12 @@ internal static class FloppyChanges
             : throw new InvalidDataException($"The {format} image does not hold all of its disk, so it is not changed. {encoded.Losses[0]}");
     }
 
-    private static bool Same(FloppyDisk left, FloppyDisk right) => left.Tracks()
-        .SelectMany(track => track.Sectors.Select(sector => (track.Cylinder, track.Side, Sector: sector)))
+    private static IEnumerable<(int Cylinder, int Side, FloppySector Sector)> Sectors(FloppyDisk disk) =>
+        disk.Tracks().SelectMany(track => track.Sectors.Select(sector => (track.Cylinder, track.Side, sector)));
+
+    private static bool Same(FloppyDisk left, FloppyDisk right) => Sectors(left)
         .SequenceEqual(
-            right.Tracks().SelectMany(track => track.Sectors.Select(sector => (track.Cylinder, track.Side, Sector: sector))),
+            Sectors(right),
             EqualityComparer<(int Cylinder, int Side, FloppySector Sector)>.Create(
                 (one, other) => one.Cylinder == other.Cylinder
                     && one.Side == other.Side

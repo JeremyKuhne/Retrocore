@@ -264,6 +264,8 @@ public static class RsDosDisk
         RsDosEntry? replaced,
         Func<int, bool> bad)
     {
+        // A replaced file keeps its name's own bytes, of which Delete changes the first.
+        byte? initial = replaced is null ? null : Entry(image, replaced.Index)[0];
         if (replaced is not null) { Delete(image, replaced); }
         int index = replaced?.Index ?? FreeEntry(image);
         string shown = Shown(file.Name, file.Extension);
@@ -303,14 +305,15 @@ public static class RsDosDisk
 
         // An entry past the one that ended the directory is not a file's, and must not become one.
         Span<byte> entry = Entry(image, index);
+        entry[0] = initial ?? entry[0];
         if (entry[0] == Free && index + 1 < DirectorySectors * (SectorSize / EntrySize))
         {
             Entry(image, index + 1)[0] = Free;
         }
 
         int lastBytes = sectors == 0 ? 0 : bytes.Length - ((sectors - 1) * SectorSize);
-        entry.Clear();
-        Name(entry, file.Name, file.Extension);
+        entry[11..].Clear();
+        if (replaced is null) { Name(entry, file.Name, file.Extension); }
         entry[11] = file.Type;
         entry[12] = file.Ascii ? (byte)0xFF : (byte)0;
         entry[13] = (byte)free[0];

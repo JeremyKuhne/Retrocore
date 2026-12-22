@@ -80,11 +80,8 @@ internal sealed class CpmFiles(
         int index = Files.Require(path);
         (int user, string name, string type) old = Own(index);
         (int user, string name, string type) next = Parse(name, old.user);
-        int taken = names.ToList().FindIndex(file => file.User == next.user
-            && MediaFileRules.Same(file.Name, next.name)
-            && MediaFileRules.Same(file.Type, next.type));
-
-        return taken >= 0 && taken != index
+        int taken = Files.FindOther(Shown(next), index);
+        return taken >= 0
             ? throw Taken(taken)
             : Changed(changed => CpmDisk.Rename(changed, geometry, old, next));
     }
@@ -94,6 +91,29 @@ internal sealed class CpmFiles(
     {
         (int user, string name, string type) = Own(Files.Require(path));
         return Changed(changed => CpmDisk.SetReadOnly(changed, geometry, name, type, user, locked));
+    }
+
+    /// <summary>
+    ///  Gets a path as the volume lists it, from one with user 0's number, or with a dot and no type.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The path as listed, or as it was given when it is no CP/M file's.</returns>
+    internal static string Listing(string path)
+    {
+        try
+        {
+            return Shown(Parse(path, defaultUser: 0));
+        }
+        catch (ArgumentException)
+        {
+            return path;
+        }
+    }
+
+    private static string Shown((int User, string Name, string Type) file)
+    {
+        string name = CpmDisk.Full(file.Name, file.Type);
+        return file.User == 0 ? name : $"{file.User}:{name}";
     }
 
     // A file's own names, when it is one that is changed.

@@ -64,7 +64,9 @@ They change the files of these systems, and take `--volume` as `ls` does:
 | ProDOS, SOS | DSK, DO, PO, 2MG, WOZ, HDV, DiskCopy 4.2 |
 | LDOS 5, TRSDOS 6 and LS-DOS 6, single-sided | DMK, JV1, JV3, IMD |
 | Color Computer Disk BASIC (RS-DOS) | JVC (`.dsk`), DMK, IMD |
-| CP/M for the Altair (8-inch), Kaypro II and 4 and TRS-80 Model 4 | Raw sectors; for the Kaypro and Model 4 also DMK and IMD, and JV3 for the Model 4 |
+| Altair (8-inch) CP/M | Raw sectors |
+| Kaypro II and 4 CP/M | Raw sectors, DMK, IMD |
+| TRS-80 Model 4 CP/M | DMK, JV3, IMD |
 
 The image is written only once the whole change is made, and the one it replaces is kept as its
 [backup](Devices.md#saving). An image that is read-only, in the ROM cache or in a read-only library, or a locked 2MG,
@@ -72,11 +74,11 @@ WOZ, DMK or JV3, is not changed, nor is a WOZ with a sector that does not read, 
 the changed sectors' data is written, into the image as it is. On a TRS-80 or RS-DOS disk a sector with a bad checksum
 is not given to a new file.
 
-- `put` takes the name from the file's, and on an Apple disk but a CP/M one the type and address from a [copy's
-  name](#copies), such as `MAZE#062000`; a name after the file, `--type` and `--address` say them instead. There, a type
-  is one that `ls` shows for a program, text or data, or a ProDOS type such as `TXT` or `'$06'` where the disk's system
-  has one like it. A file with neither is binary, at address 0; a Pascal file's type is below. The contents are copied
-  as they are, so text needs the machine's own characters and line ends.
+- `put` takes the name from the file's, and for Apple's own systems, not CP/M, the type and address from a [copy's
+  name](#copies), such as `MAZE#062000`; a name after the file, `--type` and `--address` say them instead. For those a
+  type is one that `ls` shows for a program, text or data, or a ProDOS type such as `TXT` or `'$06'` where the disk's
+  system has one like it. A file with neither is binary, at address 0; a Pascal file's type is below. The contents are
+  copied as they are, so text needs the machine's own characters and line ends.
 - `put` replaces a file only with `--overwrite`, which keeps the name it has, and the type and address unless they are
   given. A locked file is not replaced, renamed or deleted.
 - On ProDOS and SOS a name after the file can be a directory, or end in `/`, to copy into it. A new file or directory
@@ -88,13 +90,14 @@ is not given to a new file.
 - On a CP/M disk the user number goes before a name, as in `3:NAME.TYP`, and `mv` with another one gives the file to
   that user. A name's end is its only type, and there is no address. A file fills whole 128-byte records, the last with
   `$1A` after its end. A locked file is a read-only one. A user's file over 15, such as the SoftCard III's system, is
-  not changed.
+  not changed. A SoftCard disk with no more than eight directory entries reads in either sector order, so check that its
+  extension, `.dsk` or `.po`, is its own.
 - On an LDOS, TRSDOS 6 or LS-DOS disk a name is `NAME/EXT`, or `NAME.EXT` for it. A locked file is one that needs a
   password to be deleted. `unlock` takes its passwords away; `lock` is left to the systems' own `ATTRIB`. The system's
   own `SYS` files are not changed. A file that is written has no date, as the systems' dates end before today's.
 - On an RS-DOS disk `--type` is `BASIC`, `data`, `machine` or `text`, with ` ASCII` after it for a file of text. Without
-  it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and is ASCII when
-  all of it is text. There are no locks, and no address but in a machine-language file's own contents.
+  it a new file has the type of its extension, `.BAS`, `.BIN`, `.TXT` or `.ASM`, or else is `data`, and but for `.BIN`
+  is ASCII when all of it is text. There are no locks, and no address but in a machine-language file's own contents.
 - A disk whose catalog is damaged is not changed. On ProDOS and SOS a damaged file or subdirectory stops every change,
   since what is free is then not known, but renaming and locking the others. Except on CP/M, whose directory alone says
   what is free, a sector that a file uses is never given to another, though the disk says that it is free.

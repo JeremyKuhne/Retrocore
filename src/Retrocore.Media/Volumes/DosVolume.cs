@@ -64,12 +64,8 @@ internal sealed class DosVolume(FlatVolume files, byte[] disk, int sectorsPerTra
         name = name.TrimEnd(' ');
         DosDiskEditor editor = Editor();
         int index = Unlocked(path);
-        int taken = Files.Find(name);
-        if (taken >= 0 && taken != index)
-        {
-            throw new IOException($"The volume already has '{Files.List()[taken].Path}'.");
-        }
-
+        int taken = Files.FindOther(name, index);
+        if (taken >= 0) { throw Taken(taken); }
         editor.Rename(index, name);
         return image(editor.Disk);
     }

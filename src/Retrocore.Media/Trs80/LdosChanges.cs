@@ -39,11 +39,12 @@ internal static class LdosChanges
     {
         byte[] entry = new byte[EntrySize];
         entry[0] = LdosDisk.InUse;
+        entry[1] = Changed;
         LdosDisk.Key(name, extension).CopyTo(entry, 5);
         entry[16] = LdosDisk.BlankPassword & 0xFF;
         entry[17] = LdosDisk.BlankPassword >> 8;
         ClearUser(layout, entry);
-        Store(layout, entry, extension.Length == 0 ? name : $"{name}/{extension}", contents, LdosDisk.Slots(layout));
+        Store(layout, entry, extension.Length == 0 ? name : $"{name}/{extension}", contents, least: 0, LdosDisk.Slots(layout));
     }
 
     /// <summary>
@@ -57,11 +58,17 @@ internal static class LdosChanges
     internal static void Replace(LdosLayout layout, LdosFile file, ReadOnlySpan<byte> contents)
     {
         byte[] entry = layout.Entry(file.Position);
+
+        // A file made by CREATE keeps the room it has.
+        int least = (entry[1] & MadeByCreate) == 0
+            ? 0
+            : Chain(layout, file.Position, file.FullName).Sum(position => Granules(layout, layout.Entry(position), file.FullName).Count());
+
         Delete(layout, file);
         entry[1] = (byte)((entry[1] & MadeByCreate) | Changed);
         entry[2] = 0;
         if (layout.HasTimes) { ClearUser(layout, entry); }
-        Store(layout, entry, file.FullName, contents, [file.Position, .. LdosDisk.Slots(layout)]);
+        Store(layout, entry, file.FullName, contents, least, [file.Position, .. LdosDisk.Slots(layout)]);
     }
 
     /// <summary>
@@ -77,7 +84,7 @@ internal static class LdosChanges
 
         // A granule that another file has too stays in use.
         HashSet<(int Cylinder, int Granule)> others = Used(layout, except: file.Position);
-        List<int> chain = Chain(layout, file.Position, file.FullName);
+        List<int> chain = [.. Chain(layout, file.Position, file.FullName)];
         foreach (int position in chain)
         {
             byte[] entry = layout.Entry(position);
@@ -154,13 +161,13 @@ internal static class LdosChanges
     }
 
     // Writes a file's contents in the lowest free granules, and its entry, filled in, in the first free position of
-    // those given.
-    private static void Store(LdosLayout layout, byte[] entry, string file, ReadOnlySpan<byte> contents, IEnumerable<int> slots)
+    // those given. It takes at least so many granules.
+    private static void Store(LdosLayout layout, byte[] entry, string file, ReadOnlySpan<byte> contents, int least, IEnumerable<int> slots)
     {
         byte[] gat = layout.Read(layout.Directory, 0);
         byte[] hit = layout.Read(layout.Directory, 1);
         int sectors = (contents.Length + LdosDisk.SectorSize - 1) / LdosDisk.SectorSize;
-        int granules = (sectors + layout.SectorsPerGranule - 1) / layout.SectorsPerGranule;
+        int granules = Math.Max(least, (sectors + layout.SectorsPerGranule - 1) / layout.SectorsPerGranule);
         HashSet<(int Cylinder, int Granule)> used = Used(layout, except: -1);
         List<(int Cylinder, int Granule)> free =
         [
@@ -183,7 +190,7 @@ internal static class LdosChanges
             throw new InvalidOperationException($"{file} does not fit on the disk: its directory is full.");
         }
 
-        // The file's sectors, the last filled out with zeros, then the granules marked in use.
+        // The file's sectors, the last filled out with zeros, then its granules marked in use.
         for (int written = 0; written < sectors; written++)
         {
             (int cylinder, int granule) = free[written / layout.SectorsPerGranule];
@@ -191,8 +198,9 @@ internal static class LdosChanges
             int offset = written * LdosDisk.SectorSize;
             contents.Slice(offset, Math.Min(LdosDisk.SectorSize, contents.Length - offset)).CopyTo(data);
             layout.Write(cylinder, (granule * layout.SectorsPerGranule) + (written % layout.SectorsPerGranule), data);
-            gat[cylinder] |= (byte)(1 << granule);
         }
+
+        foreach ((int cylinder, int granule) in free.Take(granules)) { gat[cylinder] |= (byte)(1 << granule); }
 
         entry[3] = (byte)(contents.Length % LdosDisk.SectorSize);
         entry[20] = (byte)sectors;
@@ -277,10 +285,11 @@ internal static class LdosChanges
         return used;
     }
 
-    // The positions of a file's entry and its extension entries.
-    private static List<int> Chain(LdosLayout layout, int position, string file)
+    // The positions of a file's entry and its extension entries, as far as they lead.
+    private static IEnumerable<int> Chain(LdosLayout layout, int position, string file)
     {
-        List<int> positions = [position];
+        HashSet<int> positions = [position];
+        yield return position;
         byte[] entry = layout.Entry(position);
         while (Link(entry) is { } next)
         {
@@ -296,9 +305,8 @@ internal static class LdosChanges
             }
 
             positions.Add(next);
+            yield return next;
         }
-
-        return positions;
     }
 
     // The position that the first pair to end an entry's extents leads to, or null.

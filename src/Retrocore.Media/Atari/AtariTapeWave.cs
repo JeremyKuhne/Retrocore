@@ -18,7 +18,7 @@ namespace Retrocore.Media.Atari;
 ///  </para>
 ///  <para>
 ///   An Atari tape is stereo, with its sound on the left and the data on the right, so a stereo recording's right
-///   channel is read, unless it is all but silent.
+///   channel is read, unless it is all but silent, and its left kept as the tape's <see cref="AtariTape.Sound"/>.
 ///  </para>
 /// </remarks>
 public static class AtariTapeWave
@@ -82,7 +82,8 @@ public static class AtariTapeWave
             throw new InvalidDataException($"The WAV file gives {file.SampleRate:N0} samples a second, more than the {MaximumRate:N0} it reads.");
         }
 
-        List<double> changes = Changes(file, Channel(file));
+        int channel = Channel(file);
+        List<double> changes = Changes(file, channel);
         List<AtariTapeBlock> blocks = [];
         double position = 0;
 
@@ -98,7 +99,9 @@ public static class AtariTapeWave
         // The tape after the last record, but for what Write adds.
         double rest = ((double)file.Frames / file.SampleRate) - position - Tail;
         if (rest > 0.1) { blocks.Add(new((int)Math.Round(rest * 1000), AtariTape.StandardBaud, [], Durations: null)); }
-        return new AtariTape(blocks);
+        AtariTape tape = new(blocks);
+        if (file.Channels == 2 && channel == 1) { tape.Sound = AtariTapeSound.Read(file, channel: 0); }
+        return tape;
     }
 
     // The right channel of two, where the data is, unless it hardly moves beside the left.
@@ -251,7 +254,7 @@ public static class AtariTapeWave
     }
 
     /// <summary>
-    ///  Writes the tape as a mono 16-bit WAV file, which recorders and MAME play. A turbo block's
+    ///  Writes the tape's data as a mono 16-bit WAV file, which recorders and MAME play. A turbo block's
     ///  pulses are a square wave.
     /// </summary>
     /// <param name="tape">The tape.</param>

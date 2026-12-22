@@ -55,12 +55,14 @@ when a trigger line is pulled low, by a joystick's button or by the light pen as
 button is the port's up line. The pen sees only a lit part of the picture, and its place reads 19 color clocks to the
 right, as Atari's OS manual gives the code for the screen's left edge.
 
-**Sound.** POKEY's four channels and the console speaker, through the TV.
+**Sound.** POKEY's four channels, the console speaker and a tape's sound track, through the TV.
 
 **Serial bus.** SIO at 19,200 baud, with the command line, motor control and the proceed and interrupt lines.
 The 410 Program Recorder plays and records tapes at 600 baud, as `.cas` files or as WAV recordings of the tape's sound:
 its data tones, 5,327 Hz for a 1 and 3,995 Hz for a 0. A stereo recording's data is on its right channel, as on Atari's
-own tapes, or on its left when the right is all but silent; the sound on the other isn't played. A recording takes at
+own tapes, or on its left when the right is all but silent. With the data on
+the right, the left is the tape's sound, which plays through the TV while the motor runs; set `fastCassette` off to hear
+it at its speed. A tape that Undo puts back, and any saved, has only the data. A recording takes at
 least 16,000 samples a second. A save writes only the data's tones, so Save doesn't go back over a stereo
 recording, whose sound it would lose; Save As writes another file. The `pwm` chunks of a `.cas` file, the pulses of tapes for turbo recorders, play as the
 levels a turbo recorder gives, which the OS can't read: it takes the turbo's own loader. In a WAV they are a square wave

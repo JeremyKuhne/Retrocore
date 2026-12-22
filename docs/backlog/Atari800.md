@@ -14,7 +14,7 @@ debugger, the extension and the Desktop are done ([the guide](../Atari800.md)). 
 - **Dropzone's** title shows a block of color in the left border on one line, probably from a mid-line write's timing.
 - **Cartridges:** the rarest types (MegaCart, the switchable XEGS boards, Corina, aDawliah and Telelink II), a cartridge in
   SpartaDOS X's own slot, and writing the flash memory of SIC! and Atarimax cartridges.
-- **Tapes:** the 410's audio track is not played, and a turbo tape's pulses aren't read from a WAV recording.
+- **Tapes:** a turbo tape's pulses aren't read from a WAV recording.
 - **Disks:** an `.atr` image holds no bad or weak sectors and no timing, so copy protection fails. APE's and Altirra's
   extensions to the format do.
 - **The 810:** revision E of its ROM, with its download commands, is not built.

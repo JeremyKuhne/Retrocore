@@ -500,6 +500,77 @@ public class AtariTapeTests
     }
 
     /// <summary>
+    ///  A stereo tape's left channel is its sound, which plays while the motor runs, from where the tape is, and goes
+    ///  where the tape is recorded over.
+    /// </summary>
+    [TestMethod]
+    public void SoundTrackPlays()
+    {
+        const int Rate = 44_100;
+
+        // Two seconds of 441 Hz a second in, and the data's blocks for a time of their own.
+        AtariTape data = new([new(500, 600, [0x55, 0x55, 1, 2, 3], Durations: null), new(4_000, 600, [0x55, 0x55, 4], Durations: null)]);
+        WaveFile mono = WaveFile.Read(AtariTapeWave.Write(data, Rate));
+        byte[] stereo = WaveFile.Create(mono.Frames * 2L, Rate);
+        stereo[22] = 2;
+        stereo[32] = 4;
+        for (int frame = 0; frame < mono.Frames; frame++)
+        {
+            double tone = frame is >= Rate and < 3 * Rate ? Math.Sin(frame * 2 * Math.PI / 100) * 24_000 : 0;
+            WaveFile.Put(stereo, frame * 2L, (short)tone);
+            WaveFile.Put(stereo, (frame * 2L) + 1, (short)mono.Sample(frame));
+        }
+
+        AtariTapeWave.Read(AtariTapeWave.Write(data, Rate)).Sound.Should().BeNull("a mono recording is the data's");
+        AtariTape tape = AtariTapeWave.Read(stereo);
+        AtariTapeSound sound = tape.Sound.Should().BeOfType<AtariTapeSound>().Subject;
+        sound.SampleRate.Should().Be(22_050);
+        sound.Duration.Should().BeApproximately(tape.Duration + 0.5, 0.05);
+
+        AtariMachine machine = AtariMachineTests.Machine(basic: 'C');
+        AtariMachineTests.RunToReady(machine);
+        machine.Cassette.Insert(tape);
+        machine.Cassette.Play();
+        PeakAudioSink sink = new();
+        machine.Audio.Sink = sink;
+        Peak(0.2);
+        Peak(0.5).Should().BeLessThan(0.01f, "the motor is off");
+
+        Motor(on: true);
+        Peak(0.9).Should().BeLessThan(0.01f);
+        Peak(0.2);
+        Peak(1.8).Should().BeApproximately(0.2f * 24_000 / 32_768, 0.02f);
+        Motor(on: false);
+        Peak(0.1);
+        Peak(0.5).Should().BeLessThan(0.01f);
+
+        // Rewound with the motor on, it plays from the start.
+        Motor(on: true);
+        machine.Cassette.Rewind();
+        Peak(0.1);
+        Peak(0.8).Should().BeLessThan(0.01f);
+        Peak(0.4).Should().BeGreaterThan(0.1f);
+
+        // The recording starts at the first block's end, or the second's start.
+        machine.Cassette.Stop();
+        tape.Record(1, []);
+        tape.Sound.Should().NotBeNull();
+        tape.Sound.Duration.Should().BeApproximately(tape.Blocks[0].Duration, 0.001);
+        tape.Record(0, []);
+        tape.Sound.Should().BeNull();
+
+        // The motor as the PIA's CA2 drives it: PACTL $34 on, $3C off.
+        void Motor(bool on) => machine.Bus.Write(0xD302, on ? (byte)0x34 : (byte)0x3C);
+
+        float Peak(double seconds)
+        {
+            machine.RunFor(TimeSpan.FromSeconds(seconds));
+            machine.Audio.Flush();
+            return sink.Take();
+        }
+    }
+
+    /// <summary>
     ///  What isn't bytes at one rate reads back as the lengths of its tones, to the end of the recording.
     /// </summary>
     [TestMethod]

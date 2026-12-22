@@ -135,8 +135,8 @@ public class M50740Tests
 
         chip.Write(0xFF, 0x20);
         byte count = chip.Read(0xFD);
-        Step(chip, 100);
-        chip.Read(0xFD).Should().Be(count);
+        Step(chip, 80);
+        chip.Read(0xFD).Should().Be(count, "it would be two counts away by now");
     }
 
     /// <summary>

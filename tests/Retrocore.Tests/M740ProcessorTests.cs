@@ -263,8 +263,8 @@ public class M740ProcessorTests
     }
 
     /// <summary>
-    ///  Transfers, counts, loads and compares use the register they name, and all but <c>TXS</c> set the flags from
-    ///  the result.
+    ///  Transfers, counts, loads, pulls and compares use the register they name, and set the flags from the result,
+    ///  but for <c>TXS</c>.
     /// </summary>
     /// <param name="code">The instruction, or a few.</param>
     /// <param name="expected">A, X, Y, S and the flags after it, from 81, 42, 00, 5F and 00.</param>

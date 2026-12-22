@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M68000;
-using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
 
@@ -135,7 +134,7 @@ public class MacPlusTests
         ClassicMacBus bus = ClassicMacBusTests.WithoutOverlay(MacModel.MacPlus);
         byte[] data = new byte[1024];
         for (int i = 0; i < data.Length; i++) { data[i] = (byte)(i * 7); }
-        AddDisk(bus, new MemoryBlockDevice(data));
+        bus.HardDisks[0].Insert(new MemoryBlockDevice(data));
 
         Write(bus, 0, 0x01);
         Write(bus, 1, 0x05);
@@ -234,7 +233,7 @@ public class MacPlusTests
     {
         MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
         MemoryBlockDevice blocks = new(new byte[4 * 1024 * 1024], isReadOnly: false);
-        AddDisk(machine.Bus, blocks);
+        machine.Bus.HardDisks[0].Insert(blocks);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-utilities-1.img"));
         Seconds(machine, 45);
 
@@ -263,16 +262,8 @@ public class MacPlusTests
         Seconds(machine, 90);
 
         machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
-        AddDisk(machine.Bus, blocks);
+        machine.Bus.HardDisks[0].Insert(blocks);
         ShowsWithinAMinute(machine, FinderFromHardDisk).Should().BeTrue();
-    }
-
-    // Adds a disk with ID 0.
-    private static void AddDisk(ClassicMacBus bus, MemoryBlockDevice blocks)
-    {
-        ScsiBus? scsi = bus.ScsiBus;
-        Assert.IsNotNull(scsi);
-        scsi.Add(new ScsiHardDisk(id: 0, blocks));
     }
 
     private static bool ShowsWithinAMinute(MacintoshMachine machine, string screen) =>

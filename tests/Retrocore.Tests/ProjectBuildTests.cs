@@ -103,6 +103,7 @@ public sealed class ProjectBuildTests
     [DataRow("lisa", "68000", "nop", 0x2_0000, 2)]
     [DataRow("mac128k", "68000", "nop", 0x1_0000, 2)]
     [DataRow("mac512k", "68000", "nop", 0x1_0000, 2)]
+    [DataRow("macplus", "68000", "nop", 0x1_0000, 2)]
     [DataRow("ti99-4a", "tms9900", "idle", 0x8300, 2)]
     public void BareProgramsLoadAtTheMachinesAddress(string machine, string cpu, string source, int address, int length = 1)
     {

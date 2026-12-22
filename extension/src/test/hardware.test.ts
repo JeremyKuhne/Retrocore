@@ -109,6 +109,10 @@ test("a saved machine comes back only while the launch's hardware options are th
     const savedMac = { fingerprint: fingerprint(mac), configuration: { media: { disk2: { path: "A.dc42" } } } };
     assert.deepEqual(restorable(savedMac, mac), savedMac.configuration);
     assert.equal(restorable(savedMac, { ...mac, externalDrive: false }), undefined, "without the external drive it starts afresh");
+    const plus = { machine: "macplus", hardDisks: ["A.img"] };
+    const savedPlus = { fingerprint: fingerprint(plus), configuration: { media: { scsi0: { path: "A.img" } } } };
+    assert.deepEqual(restorable(savedPlus, plus), savedPlus.configuration);
+    assert.equal(restorable(savedPlus, { ...plus, hardDisks: ["B.img"] }), undefined, "another hard disk starts afresh");
 
     // A 64's saved machine belongs to the cartridge it was saved with.
     const c64 = { machine: "c64", cartridge: "a.crt" };

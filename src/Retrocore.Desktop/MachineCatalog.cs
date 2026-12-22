@@ -86,6 +86,12 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_macDrive = new("externalDrive", "External drive",
         [new("None", Value: false), new("400K", Value: true, "The Macintosh External Disk Drive")], Default: false);
 
+    private static readonly MachineChoice s_macPlusDrive = new("externalDrive", "External drive",
+        [new("None", Value: false), new("800K", Value: true, "The Macintosh 800K External Drive")], Default: false);
+
+    private static readonly MachineChoice s_macPlusRam = new("ramKilobytes", "Memory",
+        [new("1 MB", 1024), new("2 MB", 2048), new("4 MB", 4096)], 1024);
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -537,6 +543,9 @@ internal static class MachineCatalog
             Options(("machine", "mac128k")), [s_macDrive, s_macSound]),
         new("mac512k", "Macintosh 512K", "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
             Options(("machine", "mac512k")), [s_macDrive, s_macSound]),
+        new("macplus", "Macintosh Plus",
+            "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, a mouse, an 800K floppy drive and SCSI hard disks",
+            Options(("machine", "macplus")), [s_macPlusRam, s_macPlusDrive, s_macSound]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
@@ -557,6 +566,7 @@ internal static class MachineCatalog
     private static readonly string[] s_petDisks = ["d64", "d67", "g64"];
     private static readonly string[] s_commodoreDisks = ["d64", "g64"];
     private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
+    private static readonly string[] s_macDisks = ["dc42", "image", "img", "dsk"];
     private static readonly string[] s_c128Disks = ["d64", "g64", "d71", "g71"];
 
     // What each machine starts with, by its id, as machines.ts's diskFormats, diskOption, tapeFormats, tapeOption,
@@ -605,8 +615,9 @@ internal static class MachineCatalog
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
         ["lisa"] = new(["image", "dc42"], [], [], []),
-        ["mac128k"] = new(["dc42", "image"], [], [], []),
-        ["mac512k"] = new(["dc42", "image"], [], [], []),
+        ["mac128k"] = new(s_macDisks, [], [], []),
+        ["mac512k"] = new(s_macDisks, [], [], []),
+        ["macplus"] = new(s_macDisks, [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk"], [], [], []),
@@ -926,8 +937,9 @@ internal static class MachineCatalog
             if (GonePath(configuration[option], option == "tpdd") is { } path) { gone.Add(path); }
         }
 
-        if (configuration["disks"] is JsonArray disks)
+        foreach (string option in (string[])["disks", "hardDisks"])
         {
+            if (configuration[option] is not JsonArray disks) { continue; }
             foreach (JsonNode? disk in disks)
             {
                 if (GonePath(disk) is { } path) { gone.Add(path); }

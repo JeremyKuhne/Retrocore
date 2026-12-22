@@ -25,7 +25,7 @@ namespace Retrocore.Hosting;
 /// </remarks>
 public static class MediaSearch
 {
-    // The largest hard disk image a volume reads is 32 MB; anything much larger is not an image.
+    // The largest volume read is 32 MB, a ProDOS hard disk's; a much larger image has none to search.
     private const long LongestImage = 64 * 1024 * 1024;
 
     private const int LongestLine = 120;

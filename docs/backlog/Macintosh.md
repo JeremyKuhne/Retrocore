@@ -1,6 +1,6 @@
 # Backlog: the early Macintosh (128K, 512K, Plus and SE)
 
-Status: **phase 2 started 2026-12-22.** The 128K and 512K start the Finder from a System disk and run in the
+Status: **phase 2 started 2026-12-22.** The 128K, 512K and Plus start the Finder and run in the
 debugger; the [progress](#progress) section has the detail. The proposed decisions below go ahead as written unless
 Jeremy changes them; each phase ends in a review.
 
@@ -270,25 +270,25 @@ What is missing:
 - **The serial ports** (phases 1 and 2): `SccSerialPort`, shared with the Lisa and the IIgs, on both channels, and
   the SCC's W/REQ as a request, on PA7. The ROM's serial driver, called by a program on a test disk, sends and receives
   at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
-- **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k` or `mac512k`, with the
-  `disks`, `externalDrive`, `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and
+- **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k`, `mac512k` or
+  `macplus`, with the `ramKilobytes`, `hardDisks`, `disks`, `externalDrive`, `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and
   RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
 - **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's and IV's appendices [23] [24], whose two
   tables each agree. The Disassembly view writes trap words as macros, and the call stack takes one as a call that
   returns after it and names the routine it reached. A routine that returns through an address register, as Pascal's
   do, is followed until it returns (`MacTrapsTests`, `M68000CallStackTests`, `MacDebugTargetTests`).
 - **The low-memory globals' names** (phase 5): `LowMemory.asm` in the SDK, from the same volumes' appendices, 142 names
-  that the Memory view, its listing and expressions use (`MacDebugTargetTests`). The 128K ROM's own, from `$0B00`, where
-  the 64K ROM's system heap starts, come with that ROM.
+  that the Memory view, its listing and expressions use (`MacDebugTargetTests`). `LowMemory128KRom.asm` has the 128K ROM's
+  own, from `$0B00`, where the 64K ROM's system heap starts.
 - **The SCSI chips** (phase 1): `Ncr5380`, `ScsiBus` and `ScsiHardDisk`, which has the ST225N's commands and is ready
   at once: Apple's package [33] says that the Plus can't start from a disk that answers a reset with Unit Attention
   (`Ncr5380Tests`, `ScsiHardDiskTests`).
 - **The Plus's board** (phase 3): `MacModel.MacPlus` on `ClassicMacBus`, with 1, 2 or 4 MB, the 128K ROM, the 5380,
   the 800K drives and the clock with 256 bytes. Apple's ROM (revision 3) starts the Finder of System 1.1 from a 400K
   disk and of Systems 4.1 and 6.0.8 from 800K ones, with MAME's screens. Apple's HD SC Setup initializes a hard disk,
-  the Finder copies a System Folder to it, and the ROM starts from it (`MacPlusTests`). It isn't in the debugger or
-  the clients yet. Left: 2.5 MB, the M0110A keyboard with its built-in keypad, and the 512Ke.
-- **The clients:** both models are in the extension's and the Desktop's catalogs and can be projects' machines, with the
+  the Finder copies a System Folder to it, and the ROM starts from it (`MacPlusTests`). The debugger's launch takes
+  its memory size and its hard disks' images, and raw floppy images. Left: 2.5 MB, the M0110A keyboard with its built-in keypad, and the 512Ke.
+- **The clients:** the three models are in the extension's and the Desktop's catalogs and can be projects' machines, with the
   mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or Command held with the
   mouse, are left.
 
@@ -400,8 +400,7 @@ Then, from the documents (and the dumps where they hold the answer):
 ### 5. The debugger
 
 - `MacDebugTarget` as the Lisa's: the 68000's registers, memory through the bus without side effects, the call stack,
-  the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save. The 128K's and 512K's
-  target is built; the SCSI disks come with the Plus.
+  the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save. Built, but for the SE.
 - Trap names in the disassembler and call stack, and low-memory globals' names, built [3] [4].
 - Breakpoints on a trap by name, as the Apple III has on SOS's calls.
 

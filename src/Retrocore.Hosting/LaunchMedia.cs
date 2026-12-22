@@ -4,12 +4,14 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Macintosh;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The media a launch reads before restoring saved state: the Lisa's floppy and ProFile, and the Apple II's
-///  Retrocore Block Controller, whose card the launch installs with its block <c>diskImage</c> or empty.
+///  The media a launch reads before restoring saved state: the Lisa's floppy and ProFile, the Macintosh Plus's places
+///  for hard disks, and the Apple II's Retrocore Block Controller, whose card the launch installs with its block
+///  <c>diskImage</c> or empty.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -35,7 +37,7 @@ internal static class LaunchMedia
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="saved">The saved machine, or null; a node that is not one gives nothing.</param>
     /// <returns>
-    ///  The configuration, or a copy with saved Lisa drives, CoCo and Coleco cartridges, or the saved slot 7 block
+    ///  The configuration, or a copy with saved Lisa drives, as many <c>hardDisks</c> as a Macintosh Plus had, CoCo and Coleco cartridges, or the saved slot 7 block
     ///  image in place of the launch's own, so a superseded launch image need not be read. Cartridge slots are ROM-only;
     ///  split-file launches stay their own.
     /// </returns>
@@ -72,6 +74,7 @@ internal static class LaunchMedia
             return configuration;
         }
 
+        if (Text(configuration, "machine") == DebugMachines.MacPlus) { return HardDiskPlaces(configuration, media); }
         JsonObject moved = Cartridges(configuration, media);
         if (media[BlockController] is not JsonObject slot
             || slot["path"] is not JsonValue value
@@ -98,6 +101,22 @@ internal static class LaunchMedia
         if (ReferenceEquals(moved, configuration)) { moved = (JsonObject)configuration.DeepClone(); }
         moved["diskImage"] = path;
         return moved;
+    }
+
+    // Gives a Macintosh Plus the places on its SCSI port that its saved media go in, those the launch doesn't have empty.
+    private static JsonObject HardDiskPlaces(JsonObject configuration, JsonObject media)
+    {
+        JsonArray? given = configuration["hardDisks"] as JsonArray;
+        int count = Math.Max(given?.Count ?? 0, 1);
+        int needed = Enumerable.Range(1, ClassicMacBus.MostHardDisks)
+            .LastOrDefault(places => media.ContainsKey(MacHardDisk.IdOf(places - 1)));
+
+        if (needed <= count) { return configuration; }
+        JsonObject launch = (JsonObject)configuration.DeepClone();
+        JsonArray disks = given is null ? [] : (JsonArray)given.DeepClone();
+        while (disks.Count < needed) { disks.Add(item: null); }
+        launch["hardDisks"] = disks;
+        return launch;
     }
 
     private static JsonObject Cartridges(JsonObject configuration, JsonObject media)

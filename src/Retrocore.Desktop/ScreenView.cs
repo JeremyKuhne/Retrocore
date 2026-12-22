@@ -332,7 +332,7 @@ internal sealed class ScreenView : Control
         "c128" => other ? (640, 400) : (width * 2, height * 2),
         "atari800" => (752, 480),
         "lisa" => (1440, 1092),
-        "mac128k" or "mac512k" => (512, 342),
+        "mac128k" or "mac512k" or "macplus" => (512, 342),
         "colecovision" or "adam" or "ti99-4a" => (560, 432),
         "alto" => (606, 808),
         _ => (560, 384),
@@ -361,7 +361,7 @@ internal sealed class ScreenView : Control
             or "ti99-4a" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         "lisa" => 1440.0 / 1092.0,
-        "mac128k" or "mac512k" => 512.0 / 342.0,
+        "mac128k" or "mac512k" or "macplus" => 512.0 / 342.0,
         "alto" => 606.0 / 808.0,
         _ => 280.0 / 192.0,
     };

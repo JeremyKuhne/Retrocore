@@ -92,6 +92,11 @@ public sealed class ScsiHardDisk : ScsiTarget
     /// </summary>
     public IBlockDevice? Blocks { get; set; }
 
+    /// <summary>
+    ///  Gets what is told of each block that a read or write command moves, and whether it writes it, or null.
+    /// </summary>
+    public Action<uint, bool>? BlockMoved { get; init; }
+
     /// <inheritdoc/>
     protected override bool IsReady => Blocks is not null;
 
@@ -169,7 +174,9 @@ public sealed class ScsiHardDisk : ScsiTarget
             case 0x0A or 0x2A:
                 if (_block >= BlockCount) { return Fail(NotReady, DriveNotReady, _block); }
                 if (IsProtected) { return Fail(DataProtect, InvalidParameter, _block); }
-                Blocks?.WriteBlock(_block++, Buffer);
+                Blocks?.WriteBlock(_block, Buffer);
+                BlockMoved?.Invoke(_block, arg2: true);
+                _block++;
                 return --_blocks > 0 ? ScsiTransfer.Out : ScsiTransfer.None;
             case 0x04 or 0x07 when _moreData < 0:
                 // The defect list's header, whose last two bytes are the length of the rest.
@@ -218,6 +225,7 @@ public sealed class ScsiHardDisk : ScsiTarget
         if (_blocks == 0) { return ScsiTransfer.None; }
         if (_block >= BlockCount) { return Fail(NotReady, DriveNotReady, _block); }
         Blocks?.ReadBlock(_block, Buffer);
+        BlockMoved?.Invoke(_block, arg2: false);
         Length = BlockSize;
         return ScsiTransfer.In;
     }

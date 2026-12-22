@@ -2076,7 +2076,7 @@ internal sealed partial class MachinePane : ScrollViewer
             "vic20" => "Audio output (VIC sound)",
             "c64" or "c128" => "Audio output (SID sound)",
             "kaypro2" => "Audio output (keyboard speaker)",
-            "lisa" or "mac128k" or "mac512k" => "Audio output (speaker)",
+            "lisa" or "mac128k" or "mac512k" or "macplus" => "Audio output (speaker)",
             "colecovision" or "adam" => "Audio output (SN76489A sound)",
             "ti99-4a" => "Audio output (SN76489 sound)",
             _ => "Audio output",

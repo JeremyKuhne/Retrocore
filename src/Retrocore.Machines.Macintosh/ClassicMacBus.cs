@@ -72,6 +72,11 @@ namespace Retrocore.Machines.Macintosh;
 public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 {
     /// <summary>
+    ///  The most hard disks on the Macintosh Plus's SCSI port, which has the last of the bus's eight IDs itself.
+    /// </summary>
+    public const int MostHardDisks = 7;
+
+    /// <summary>
     ///  The 68000 clocks in a cycle of the E clock, which the VIA counts.
     /// </summary>
     public const int ClocksPerViaCycle = 10;
@@ -117,6 +122,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     private readonly byte[] _ram;
     private readonly byte[] _rom;
     private readonly bool _isPlus;
+    private readonly List<MacHardDisk> _hardDisks = [];
     private readonly CycleClock _viaClock = new();
     private ulong _clock;
     private ulong _nextVia = ClocksPerViaCycle;
@@ -160,6 +166,7 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
         {
             ScsiBus = new();
             Scsi = new(ScsiBus);
+            SetHardDiskCount(1);
         }
 
         Video = new MacVideo(_ram);
@@ -235,6 +242,12 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     ///  Gets the bus of the Macintosh Plus's SCSI port, for its disks, or null.
     /// </summary>
     public ScsiBus? ScsiBus { get; }
+
+    /// <summary>
+    ///  Gets the places for hard disks on the SCSI port, by their SCSI IDs from 0 (see
+    ///  <see cref="SetHardDiskCount"/>).
+    /// </summary>
+    public IReadOnlyList<MacHardDisk> HardDisks => _hardDisks;
 
     /// <summary>
     ///  Gets the keyboard, on the VIA's CB1 and CB2.
@@ -313,6 +326,29 @@ public sealed class ClassicMacBus : ISignaledBus<uint, ushort, M68000BusAccess>
     {
         LastOperation = BusOperation.None;
         LastStrobes = M68000DataStrobes.None;
+    }
+
+    /// <summary>
+    ///  Sets how many places for hard disks the SCSI port has: one at first, on a Macintosh with the port.
+    /// </summary>
+    /// <param name="count">From 0 to 7, the IDs below the Macintosh's own; 0 on a Macintosh without the port.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is another number.</exception>
+    public void SetHardDiskCount(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, ScsiBus is null ? 0 : MostHardDisks);
+        while (_hardDisks.Count > count)
+        {
+            ScsiBus?.Remove(_hardDisks[^1].Drive);
+            _hardDisks.RemoveAt(_hardDisks.Count - 1);
+        }
+
+        while (_hardDisks.Count < count)
+        {
+            MacHardDisk disk = new(_hardDisks.Count, () => _clock);
+            _hardDisks.Add(disk);
+            ScsiBus?.Add(disk.Drive);
+        }
     }
 
     /// <summary>

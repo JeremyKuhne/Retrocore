@@ -209,7 +209,7 @@ internal sealed partial class DebugSession
             DebugMachines.Lisa => [reset, .. checks],
 
             // Nor has the Macintosh.
-            DebugMachines.Mac128K or DebugMachines.Mac512K => [reset, .. checks],
+            DebugMachines.Mac128K or DebugMachines.Mac512K or DebugMachines.MacPlus => [reset, .. checks],
 
             // The Atari has no beam position to stop at yet.
             DebugMachines.Atari => [reset, brk, .. checks, .. BasicFilters],

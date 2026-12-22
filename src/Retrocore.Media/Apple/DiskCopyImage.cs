@@ -98,6 +98,14 @@ public sealed class DiskCopyImage : IMedium
     public ReadOnlySpan<byte> Tags => _tags;
 
     /// <summary>
+    ///  Gets the format byte that the Macintosh gives a disk: 2 for the sectors' interleave, and <c>$20</c> for two
+    ///  sides.
+    /// </summary>
+    /// <param name="sides">1 or 2.</param>
+    /// <returns>The byte.</returns>
+    public static byte MacintoshFormat(int sides) => sides == 2 ? (byte)0x22 : (byte)0x02;
+
+    /// <summary>
     ///  Reads an image, checking its header and both checksums.
     /// </summary>
     /// <param name="image">The image.</param>

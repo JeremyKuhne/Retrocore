@@ -13,7 +13,7 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal sealed class MediaImage
 {
-    // A hard disk image's volume is at most 32 MB, and nothing much larger is an image.
+    // The largest volume read is 32 MB, a ProDOS hard disk's. A larger image, as a Macintosh's can be, isn't opened.
     private const long Longest = 64 * 1024 * 1024;
 
     private static readonly HashSet<string> s_extensions =
@@ -114,7 +114,11 @@ internal sealed class MediaImage
     {
         FileInfo file = new(path);
         if (ImageEdits.Find(path) is { IsChanged: true } changed) { return Of(changed.Bytes); }
-        if (file.Length > Longest) { throw new InvalidDataException($"{file.Name} is too large to be a disk image."); }
+        if (file.Length > Longest)
+        {
+            throw new InvalidDataException($"{file.Name} is larger than the 64 MB opened here.");
+        }
+
         return Of(File.ReadAllBytes(path));
 
         MediaImage Of(byte[] bytes) => new(file.Name, path, bytes, file.Extension, () => Open(path));

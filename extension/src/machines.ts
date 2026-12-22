@@ -301,6 +301,28 @@ const macDrive: MachineChoice = {
     default: false
 };
 
+const macPlusDrive: MachineChoice = {
+    option: "externalDrive",
+    label: "External drive",
+    values: [
+        { label: "None", value: false },
+        { label: "800K", detail: "The Macintosh 800K External Drive", value: true }
+    ],
+    default: false
+};
+
+const macPlusRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "1 MB", value: 1024 },
+        { label: "2 MB", value: 2048 },
+        { label: "2.5 MB", value: 2560 },
+        { label: "4 MB", value: 4096 }
+    ],
+    default: 1024
+};
+
 const macSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1204,7 +1226,7 @@ export const machines: readonly Machine[] = [
         detail: "6502 at 1.79 MHz, OS rev. B, Atari BASIC rev. C and 48 KB",
         configuration: { machine: "atari800", model: "atari800" },
         diskFormats: ["atr", "xfd"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
         cartridgeFormats: ["rom", "car"],
@@ -1217,7 +1239,7 @@ export const machines: readonly Machine[] = [
         detail: "6502 at 1.79 MHz, OS rev. B, Atari BASIC rev. C and 16 KB",
         configuration: { machine: "atari800", model: "atari400" },
         diskFormats: ["atr", "xfd"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
         cartridgeFormats: ["rom", "car"],
@@ -1230,7 +1252,7 @@ export const machines: readonly Machine[] = [
         detail: "6502C at 1.79 MHz, the XL OS rev. 11, F1 to F4, Atari BASIC rev. C and 64 KB",
         configuration: { machine: "atari800", model: "atari1200xl" },
         diskFormats: ["atr", "xfd"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
         cartridgeFormats: ["rom", "car"],
@@ -1243,7 +1265,7 @@ export const machines: readonly Machine[] = [
         detail: "6502C at 1.79 MHz, the XL OS rev. 1, built-in Atari BASIC rev. B and 16 KB",
         configuration: { machine: "atari800", model: "atari600xl" },
         diskFormats: ["atr", "xfd"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
         cartridgeFormats: ["rom", "car"],
@@ -1256,7 +1278,7 @@ export const machines: readonly Machine[] = [
         detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. B and 64 KB",
         configuration: { machine: "atari800", model: "atari800xl" },
         diskFormats: ["atr", "xfd"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
         cartridgeFormats: ["rom", "car"],
@@ -1269,7 +1291,7 @@ export const machines: readonly Machine[] = [
         detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. C and 64 KB",
         configuration: { machine: "atari800", model: "atari65xe" },
         diskFormats: ["atr", "xfd"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
         cartridgeFormats: ["rom", "car"],
@@ -1282,7 +1304,7 @@ export const machines: readonly Machine[] = [
         detail: "6502C at 1.79 MHz, the XL OS rev. 2, built-in Atari BASIC rev. C and 128 KB",
         configuration: { machine: "atari800", model: "atari130xe" },
         diskFormats: ["atr", "xfd"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["atari"],
         executableFormats: ["xex"],
         cartridgeFormats: ["rom", "car"],
@@ -1440,15 +1462,15 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [lisaSound, lisaProFile]
     },
-    // The Macintosh 128K and 512K run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or the
-    // cache's mac-roms/extract); the SDK can't build them yet. A disk is a DiskCopy 4.2 image of a 400K disk, in the
-    // internal drive.
+    // The Macintosh 128K, 512K, 512K enhanced and Plus run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or
+    // the cache's mac-roms/extract); the SDK can't build them yet. A disk is a DiskCopy 4.2 or raw image, in the
+    // internal drive, of a 400K disk or, on the Plus and the 512K enhanced, an 800K one too.
     {
         id: "mac128k",
         label: "Macintosh 128K",
         detail: "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
         configuration: { machine: "mac128k" },
-        diskFormats: ["dc42", "image"],
+        diskFormats: ["dc42", "image", "img", "dsk"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
@@ -1459,11 +1481,33 @@ export const machines: readonly Machine[] = [
         label: "Macintosh 512K",
         detail: "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
         configuration: { machine: "mac512k" },
-        diskFormats: ["dc42", "image"],
+        diskFormats: ["dc42", "image", "img", "dsk"],
         tapeFormats: [],
         basicDialects: [],
         dos: false,
         choices: [macDrive, macSound]
+    },
+    {
+        id: "mac512ke",
+        label: "Macintosh 512K enhanced",
+        detail: "The 512K of 1986 with the Plus's 128K ROM and an 800K floppy drive",
+        configuration: { machine: "mac512k", model: "512ke" },
+        diskFormats: ["dc42", "image", "img", "dsk"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [macPlusDrive, macSound]
+    },
+    {
+        id: "macplus",
+        label: "Macintosh Plus",
+        detail: "68000 at 7.8336 MHz, 1 to 4 MB, a 512x342 screen, a mouse, an 800K floppy drive and SCSI hard disks",
+        configuration: { machine: "macplus" },
+        diskFormats: ["dc42", "image", "img", "dsk"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [macPlusRam, macPlusDrive, macSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in
@@ -1554,6 +1598,7 @@ const models: Record<string, Record<string, string>> = {
     bbc: { "": "bbcb" },
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
+    mac512k: { "512k": "" },
     kaypro2: { "2": "", kaypro2: "", kaypro4: "4" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },

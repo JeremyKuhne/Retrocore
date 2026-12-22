@@ -37,6 +37,12 @@
   <ItemGroup Condition="'$(Configuration)' == 'Release' and '$(PublishAot)' == 'true' and '$(RetrocorePgoProfile)' != ''">
     <MibcFile Include="$(RetrocorePgoProfile)" />
   </ItemGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <!-- .NET 11.0.0's compiler, given a profile, can compile a foreach wrongly through this optimization:
+         one profile made a foreach in AssemblyAlsoNames.Collect throw "Collection was modified", so the Apple-1, IIe
+         and C128 didn't start. Without conditional escape analysis they do. -->
+    <IlcArg Include="--codegenopt:JitObjectStackAllocationConditionalEscape=0" />
+  </ItemGroup>
   <Target Name="ValidatePgoProfile" BeforeTargets="PrepareForBuild"
           Condition="'$(Configuration)' == 'Release' and '$(PublishAot)' == 'true' and '$(RetrocorePgoProfile)' != ''">
     <Error Condition="!Exists('$(RetrocorePgoProfile)')" Text="Native AOT profile not found: $(RetrocorePgoProfile). Run tools\Update-DesktopPgoCorpus.ps1 or explicitly publish with -p:RetrocorePgoProfile= to disable application PGO." />

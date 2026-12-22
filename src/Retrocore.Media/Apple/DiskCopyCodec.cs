@@ -6,8 +6,15 @@ namespace Retrocore.Media;
 
 /// <summary>
 ///  Writes a 3.5-inch disk as a DiskCopy 4.2 image (see <see cref="DiskCopyImage"/>), which holds all of it, under the
-///  name its file takes: <c>IMAGE</c>, as the TOSEC Lisa set names them, or <c>DC42</c>.
+///  name its file takes: <c>IMAGE</c>, as the TOSEC Lisa set names them, or <c>DC42</c>; or as its sectors' data alone,
+///  <c>IMG</c> or <c>DSK</c>, which loses the tags.
 /// </summary>
+/// <remarks>
+///  <para>
+///   A DiskCopy image has 12 tag bytes for each sector. The Lisa's software needs them, and the Macintosh's file
+///   systems write and don't need them, so images of the data alone are for the Macintosh.
+///  </para>
+/// </remarks>
 public sealed class DiskCopyCodec : IImageCodec
 {
     /// <summary>
@@ -28,8 +35,15 @@ public sealed class DiskCopyCodec : IImageCodec
     {
         "IMAGE" => new("IMAGE"),
         "DC42" => new("DC42"),
+        "IMG" => new("IMG"),
+        "DSK" => new("DSK"),
         _ => null,
     };
+
+    /// <summary>
+    ///  Gets whether the codec writes the sectors' data alone.
+    /// </summary>
+    public bool IsRaw => Format is "IMG" or "DSK";
 
     /// <summary>
     ///  Reads an image.
@@ -39,7 +53,23 @@ public sealed class DiskCopyCodec : IImageCodec
     /// <returns>The disk and the codec that writes it back.</returns>
     /// <exception cref="InvalidDataException">The image is not a DiskCopy 4.2 image of a 3.5-inch disk.</exception>
     public static (DiskCopyImage Disk, DiskCopyCodec Codec) Load(ReadOnlySpan<byte> image, string extension) =>
-        (DiskCopyImage.Load(image), For(extension) ?? new("DC42"));
+        (DiskCopyImage.Load(image), For(extension) is { IsRaw: false } codec ? codec : new("DC42"));
+
+    /// <summary>
+    ///  Reads an image that a Macintosh takes: a DiskCopy 4.2 image, or the data of a 400K or 800K disk alone.
+    /// </summary>
+    /// <param name="image">The image's bytes, whose size says which it is.</param>
+    /// <param name="extension">Its file's extension, which names the format it saves back as.</param>
+    /// <returns>The disk and the codec that writes it back.</returns>
+    /// <exception cref="InvalidDataException">The image is neither.</exception>
+    public static (DiskCopyImage Disk, DiskCopyCodec Codec) LoadMacintosh(ReadOnlySpan<byte> image, string extension)
+    {
+        const int SideSize = DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize;
+        if (image.Length is not (SideSize or (2 * SideSize))) { return Load(image, extension); }
+        byte format = DiskCopyImage.MacintoshFormat(image.Length / SideSize);
+        DiskCopyImage disk = DiskCopyImage.Create("", image, [], format);
+        return (disk, For(extension) is { IsRaw: true } codec ? codec : new("IMG"));
+    }
 
     /// <inheritdoc/>
     public EncodedImage Encode(MediumSnapshot snapshot)
@@ -50,6 +80,11 @@ public sealed class DiskCopyCodec : IImageCodec
             throw new ArgumentException($"A DiskCopy image holds a 3.5-inch disk, not a {snapshot.Kind} snapshot.", nameof(snapshot));
         }
 
-        return new(snapshot.Image.ToArray(), []);
+        if (!IsRaw) { return new(snapshot.Image.ToArray(), []); }
+        DiskCopyImage disk = DiskCopyImage.Load(snapshot.Image.Span);
+        return new(disk.Data.ToArray(), [])
+        {
+            Notes = disk.Tags.ContainsAnyExcept((byte)0) ? [$"{Format} does not keep the sectors' tags."] : []
+        };
     }
 }

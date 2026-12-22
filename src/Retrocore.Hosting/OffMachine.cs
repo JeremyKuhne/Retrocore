@@ -708,7 +708,7 @@ internal static class OffMachine
             DebugMachines.Kaypro2 => KayproDebugTarget.Launch(args),
             DebugMachines.Trs80Model100 => Trs80Model100DebugTarget.Launch(args),
             DebugMachines.Lisa => LisaDebugTarget.Launch(args, writesMedia: false),
-            DebugMachines.Mac128K or DebugMachines.Mac512K => MacDebugTarget.Launch(args),
+            DebugMachines.Mac128K or DebugMachines.Mac512K or DebugMachines.MacPlus => MacDebugTarget.Launch(args),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             DebugMachines.Alto => AltoDebugTarget.Launch(args),

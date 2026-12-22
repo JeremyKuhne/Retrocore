@@ -77,6 +77,14 @@ internal static class ImageEdits
     internal static IReadOnlyCollection<ImageEdit> Redo(ImageEdit edit) => Step(edit, each => each.NextUndone, each => each.Redo(), "Redo");
 
     /// <summary>
+    ///  Takes note that an image's file was written with another disk, so that changes to the one before are not undone or
+    ///  made again on it.
+    /// </summary>
+    /// <param name="path">Its path.</param>
+    /// <param name="bytes">The file's bytes.</param>
+    internal static void Replace(string path, byte[] bytes) => s_edits[Key(path)] = new(path, bytes);
+
+    /// <summary>
     ///  Forgets every image, and the changes to it that are not saved.
     /// </summary>
     internal static void Clear() => s_edits.Clear();

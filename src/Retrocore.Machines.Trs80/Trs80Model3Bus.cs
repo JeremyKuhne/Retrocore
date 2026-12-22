@@ -62,7 +62,9 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     // How long a press of the reset button lasts, about 20 ms.
     private const int ResetPressTicks = Trs80Model3Timing.ClockHertz / 50;
-    private bool _waitRequested;
+
+    // Device T-states left of the wait that drive select asked for, or 0 for none.
+    private int _waitLeft;
 
     // Model 4: port $84 and the 4P's port $9C.
     private int _map;
@@ -166,10 +168,11 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public bool NmiRequested => (NmiStatus() & (_nmiMask | ResetNmi)) != 0;
 
     /// <summary>
-    ///  Gets whether drive select's wait holds the CPU until the controller asks for data or finishes. Either ends
-    ///  it until drive select sets it again, so reading the status after INTRQ, which clears INTRQ, is not held.
+    ///  Gets whether drive select's wait holds the CPU until the controller asks for data or finishes, or 1,024 µs have
+    ///  passed. Any of them ends it until drive select sets it again, so reading the status after INTRQ, which clears
+    ///  INTRQ, is not held.
     /// </summary>
-    public bool WaitRequested => _waitRequested && !Disks.DataRequest && !Disks.InterruptRequest;
+    public bool WaitRequested => _waitLeft > 0 && !Disks.DataRequest && !Disks.InterruptRequest;
 
     /// <inheritdoc/>
     public byte Read(ushort address)
@@ -395,7 +398,8 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
         if (!_controller) { return; }
         Disks.Tick();
-        if (Disks.DataRequest || Disks.InterruptRequest) { _waitRequested = false; }
+        if (_waitLeft > 0) { _waitLeft--; }
+        if (Disks.DataRequest || Disks.InterruptRequest) { _waitLeft = 0; }
         bool motor = Disks.MotorOn;
         if (_wasMotorOn && !motor) { _motorTimedOut = true; }
         _wasMotorOn = motor;
@@ -421,7 +425,7 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         };
 
         Disks.SelectTimed(drive, (value >> 4) & 1, (value & 0x80) != 0);
-        _waitRequested = (value & 0x40) != 0;
+        _waitLeft = (value & 0x40) != 0 ? Trs80Model3Timing.LongestDiskWait : 0;
         _motorTimedOut = false;
     }
 

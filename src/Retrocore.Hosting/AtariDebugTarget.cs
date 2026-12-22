@@ -82,10 +82,12 @@ internal sealed partial class AtariDebugTarget
         _machine = machine;
         _input = new(machine.Bus);
         AnticViews antic = new(machine.Bus);
+        AtariPiaView pia = new(machine);
         Chips =
         [
             new("ANTIC", antic.Summary, antic.Registers),
-            new("Display list", antic.DisplayListSummary, antic.DisplayList)
+            new("Display list", antic.DisplayListSummary, antic.DisplayList),
+            new("PIA", pia.Summary, pia.Registers)
         ];
 
         Stepper = new(new Core(this, machine), machine.Bus.Peek);
@@ -557,7 +559,13 @@ internal sealed partial class AtariDebugTarget
                 "Disk drives",
                 _machine.Drives.Count == 0 ? "none" : $"{_machine.Drives.Count} × {DriveText()}",
                 "The launch's diskDrives option, 0 to 4, and diskDrive: atari810, atari1050 or sio.",
-                _machine.Drives.Count != 0 ? [.. _machine.Drives.Select(drive => drive.Id)] : null)
+                _machine.Drives.Count != 0 ? [.. _machine.Drives.Select(drive => drive.Id)] : null),
+            new(
+                "printer",
+                "Printer",
+                "parallel, on an 850 Interface Module",
+                "P: on the serial bus. The 850's serial ports aren't there.",
+                [_machine.Bus.PrinterPort.Device.Id])
         ];
     }
 

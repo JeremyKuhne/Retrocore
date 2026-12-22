@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
 using Retrocore.Cpu.M68000;
-using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Macintosh;
 using Retrocore.Media;
 
@@ -19,6 +19,11 @@ public class MacPlusTests
     private const uint ScsiDma = 0x58_0200;
     private const uint ViaPortADirection = 0xEF_E1FE + (3 << 9);
     private const uint ViaPortA = 0xEF_E1FE + (15 << 9);
+
+    // The ROM's globals.
+    private const int MemTop = 0x108;
+    private const int ScreenBase = 0x824;
+    private const int HardwareFlags = 0xB22;
 
     // The Finder of System 1.1 with its disk's icon, and that of 4.1 and 6.0.8 with theirs: MAME's screens.
     private const string Finder11 = "6f0396bbaa87018574af4832fddb43b09519fddeb5184f2b83fb925bac8bbc03";
@@ -100,6 +105,32 @@ public class MacPlusTests
     }
 
     /// <summary>
+    ///  With 2.5 MB, the last half a megabyte repeats through the second 2 MB, and the screen is at its end, where
+    ///  <em>Inside Macintosh</em> IV has it.
+    /// </summary>
+    [TestMethod]
+    public void TwoAndAHalfMegabytes()
+    {
+        ClassicMacBus bus = new(MacModel.MacPlus, new byte[MacModel.MacPlus.RomSize], 0x28_0000);
+        ClassicMacBusTests.WriteByte(bus, ViaPortADirection, 0x10);
+        ClassicMacBusTests.WriteByte(bus, ViaPortA, 0x00);
+        bus.Video.ScreenAddress.Should().Be(0x27_A700);
+        for (uint address = 0; address < 0x28_0000; address += 0x8_0000)
+        {
+            bus.Write(address + 0x1234, s_word, (ushort)(address >> 16));
+        }
+
+        for (uint address = 0; address < 0x40_0000; address += 0x8_0000)
+        {
+            bus.Read(address + 0x1234, s_word, out ushort value);
+            value.Should().Be((ushort)(Math.Min(address, 0x20_0000) >> 16));
+            bus.Peek(address + 0x1235).Should().Be((byte)value);
+        }
+
+        bus.Peek(0x3F_FFFF).Should().Be(bus.Ram[0x27_FFFF]);
+    }
+
+    /// <summary>
     ///  The SCSI controller's registers are read at even addresses and written at odd ones, by A4-A6, and an access
     ///  with A9 moves a DMA transfer's byte. Its cycles end with DTACK, as the ROM's do.
     /// </summary>
@@ -135,7 +166,7 @@ public class MacPlusTests
         ClassicMacBus bus = ClassicMacBusTests.WithoutOverlay(MacModel.MacPlus);
         byte[] data = new byte[1024];
         for (int i = 0; i < data.Length; i++) { data[i] = (byte)(i * 7); }
-        AddDisk(bus, new MemoryBlockDevice(data));
+        bus.HardDisks[0].Insert(new MemoryBlockDevice(data));
 
         Write(bus, 0, 0x01);
         Write(bus, 1, 0x05);
@@ -202,6 +233,37 @@ public class MacPlusTests
     }
 
     /// <summary>
+    ///  Apple's ROM finds 2.5 MB of memory, and starts the Finder with its screen at the end.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void RomFindsTwoAndAHalfMegabytes()
+    {
+        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus, 0x28_0000);
+        machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img"));
+        ShowsWithinAMinute(machine, Finder41).Should().BeTrue();
+        BinaryPrimitives.ReadUInt32BigEndian(machine.Bus.Ram[MemTop..]).Should().Be(0x28_0000);
+        BinaryPrimitives.ReadUInt32BigEndian(machine.Bus.Ram[ScreenBase..]).Should().Be(0x27_A700);
+    }
+
+    /// <summary>
+    ///  The 512K enhanced, the 512K's board with the Plus's ROM, starts the Finder from an 800K disk, with the screen
+    ///  that MAME's machine has, and the ROM finds that it has no SCSI controller, the ROM repeating at <c>$420000</c>.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Conformance")]
+    public void EnhancedStartsTheFinder()
+    {
+        MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.Mac512KEnhanced);
+        machine.Bus.Scsi.Should().BeNull();
+        machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img"));
+        ShowsWithinAMinute(machine, Finder41).Should().BeTrue();
+        machine.Bus.Area(0x42_0000).Should().Be(MacMemoryArea.Rom);
+        (machine.Bus.Ram[HardwareFlags] & 0x80).Should().Be(0, "it has no SCSI port");
+        machine.Bus.RealTimeClock.Ram.Length.Should().Be(256);
+    }
+
+    /// <summary>
     ///  The ROM takes parameter memory that is valid, and keeps what it holds: here the speaker's volume.
     /// </summary>
     [TestMethod]
@@ -234,7 +296,7 @@ public class MacPlusTests
     {
         MacintoshMachine machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
         MemoryBlockDevice blocks = new(new byte[4 * 1024 * 1024], isReadOnly: false);
-        AddDisk(machine.Bus, blocks);
+        machine.Bus.HardDisks[0].Insert(blocks);
         machine.Bus.Drives.Internal.Insert(MacRoms.LoadDiskOrSkip("system-6.0.8-utilities-1.img"));
         Seconds(machine, 45);
 
@@ -263,16 +325,8 @@ public class MacPlusTests
         Seconds(machine, 90);
 
         machine = MacRoms.LoadMachineOrSkip(MacModel.MacPlus);
-        AddDisk(machine.Bus, blocks);
+        machine.Bus.HardDisks[0].Insert(blocks);
         ShowsWithinAMinute(machine, FinderFromHardDisk).Should().BeTrue();
-    }
-
-    // Adds a disk with ID 0.
-    private static void AddDisk(ClassicMacBus bus, MemoryBlockDevice blocks)
-    {
-        ScsiBus? scsi = bus.ScsiBus;
-        Assert.IsNotNull(scsi);
-        scsi.Add(new ScsiHardDisk(id: 0, blocks));
     }
 
     private static bool ShowsWithinAMinute(MacintoshMachine machine, string screen) =>

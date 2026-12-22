@@ -396,7 +396,7 @@ public sealed partial class DesktopStartMediaTests
                 "colecovision" => ColecoDebugTargetTests.RomFolder("", "313_10031-4005_73108a.u2"),
                 "adam" => AdamDebugTargetTests.RomFolder(),
                 "ti99-4a" => Ti99DebugTargetTests.RomFolder(subfolder: null),
-                "mac128k" or "mac512k" => MacDebugTargetTests.RomFolder(),
+                "mac128k" or "mac512k" or "macplus" => MacDebugTargetTests.RomFolder(),
                 _ => null
             };
 
@@ -591,6 +591,14 @@ public sealed partial class DesktopStartMediaTests
         List<string> said = [];
         MachineCatalog.WithoutGoneMedia(block, said).ContainsKey("diskImage").Should().BeFalse();
         said.Should().Equal($"{Path.Join(folder, "named.dsk")} is gone, so the machine is built without it.");
+
+        // A Macintosh Plus's hard disk leaves its place empty.
+        string hard = Path.Join(folder, "gone.hda");
+        JsonObject plus = new() { ["machine"] = "macplus", ["hardDisks"] = new JsonArray(null, hard) };
+        said.Clear();
+        MachineCatalog.WithoutGoneMedia(plus, said)["hardDisks"]?.ToJsonString().Should().Be("[null,null]");
+        said.Should().Equal($"{hard} is gone, so the machine is built without it.");
+        said.Clear();
 
         // An Atari's first disk beside its executable is the launch's to refuse, so it is not said to be left out.
         JsonObject shared = MachineCatalog.Configuration(Machine("atari800"), StartKind.Executable, Write("here.xex", new byte[16]));

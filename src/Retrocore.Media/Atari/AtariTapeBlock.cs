@@ -6,9 +6,9 @@ namespace Retrocore.Media.Atari;
 
 /// <summary>
 ///  A block of an Atari cassette: a gap of mark tone, then a record's bytes at a baud rate or, for raw tone, a run of
-///  alternating space and mark durations.
+///  alternating space and mark durations; or a silence and a turbo recorder's pulses.
 /// </summary>
-/// <param name="Gap">The gap of mark tone before the block, in milliseconds.</param>
+/// <param name="Gap">The gap of mark tone, or a turbo block's silence, before the block, in milliseconds.</param>
 /// <param name="Baud">The bytes' rate in bits a second.</param>
 /// <param name="Data">
 ///  The record's bytes, each sent as ten bits: a start bit, the bits low first and a stop bit.
@@ -17,14 +17,28 @@ namespace Retrocore.Media.Atari;
 ///  For raw tone, the durations in tenths of a millisecond of alternating space (0) and mark (1), space first; or
 ///  null for a record.
 /// </param>
-public sealed record AtariTapeBlock(int Gap, int Baud, byte[] Data, ushort[]? Durations)
+/// <param name="Turbo">A turbo block's pulses, or null.</param>
+public sealed record AtariTapeBlock(
+    int Gap,
+    int Baud,
+    byte[] Data,
+    ushort[]? Durations,
+    AtariTurboSignal? Turbo = null)
 {
     /// <summary>
     ///  Gets the block's length in seconds, gap included.
     /// </summary>
-    public double Duration => (Gap / 1000.0) + (Durations is not null
-        ? (Ends() is [.., long last] ? last : 0) / 10_000.0
-        : Data.Length * 10.0 / Baud);
+    public double Duration
+    {
+        get
+        {
+            double gap = Gap / 1000.0;
+            if (Turbo is not null) { return gap + Turbo.Duration; }
+            return Durations is not null
+                ? gap + ((Ends() is [.., long last] ? last : 0) / 10_000.0)
+                : gap + (Data.Length * 10.0 / Baud);
+        }
+    }
 
     /// <summary>
     ///  Gets the level of the data line at a time into the block: 1 for mark, 0 for space.
@@ -48,6 +62,13 @@ public sealed record AtariTapeBlock(int Gap, int Baud, byte[] Data, ushort[]? Du
         double time = seconds - gap;
         until = gap;
         if (time < 0) { return true; }
+        if (Turbo is not null)
+        {
+            bool level = Turbo.LevelAt(time, out until);
+            until += gap;
+            return level;
+        }
+
         until = double.PositiveInfinity;
         if (Durations is not null)
         {

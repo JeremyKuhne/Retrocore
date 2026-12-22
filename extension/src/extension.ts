@@ -314,7 +314,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         // its title, as the ColecoVision's is. The Lisa's, the Macintosh's and the
         // Alto's black on white borrow the Model I's white screen.
         const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "osi400"
-            || machine === "pet" || machine === "lisa" || machine === "mac128k" || machine === "mac512k" || machine === "alto" ? "trs80-model1"
+            || machine === "pet" || machine === "lisa" || machine === "mac128k" || machine === "mac512k" || machine === "macplus" || machine === "alto" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
                     || machine === "c128" || machine === "colecovision" || machine === "adam" || machine === "ti99-4a" ? "coco" : "apple2";
@@ -391,7 +391,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     if (typeof mouse.button === "number" && [0, 1, 2].includes(mouse.button)) args.button = mouse.button;
                     if (displaySession !== undefined && Object.keys(args).length !== 0) {
                         const request = displayMachine === "lisa" ? "lisa/mouse"
-                            : displayMachine === "mac128k" || displayMachine === "mac512k" ? "mac/mouse"
+                            : displayMachine === "mac128k" || displayMachine === "mac512k" || displayMachine === "macplus" ? "mac/mouse"
                             : displayMachine === "alto" ? "alto/mouse" : "apple2/mouse";
                         void displaySession.customRequest(request, args).then(undefined, showError);
                     }

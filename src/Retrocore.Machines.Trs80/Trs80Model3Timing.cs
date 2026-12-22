@@ -45,4 +45,11 @@ public static class Trs80Model3Timing
     ///  Device T-states per millisecond.
     /// </summary>
     public const int CyclesPerMillisecond = ClockHertz / 1000;
+
+    /// <summary>
+    ///  The most device T-states that drive select's wait holds the CPU, 1,024 µs: the disk board's watchdog counter ends
+    ///  a wait that no data or interrupt request does, so that the RAM is refreshed (<i>Model III Technical Reference
+    ///  Manual</i>, "Wait State Generation and WAITIMOUT Logic").
+    /// </summary>
+    public const int LongestDiskWait = (int)(ClockHertz * 1024L / 1_000_000);
 }

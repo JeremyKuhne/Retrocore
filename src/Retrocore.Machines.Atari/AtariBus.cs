@@ -213,6 +213,8 @@ public sealed class AtariBus : IBus<ushort, byte>
         }
 
         Drives = drives;
+        PrinterPort = new(this);
+        Sio.Attach(PrinterPort);
         _810s = [.. drives.OfType<Atari810>()];
         _1050s = [.. drives.OfType<Atari1050>()];
         _driveHertz = _810s.Length != 0 ? Atari810.ClockHertz : _1050s.Length != 0 ? Atari1050.ClockHertz : 0;
@@ -299,6 +301,39 @@ public sealed class AtariBus : IBus<ushort, byte>
     ///  Gets the disk drives on the serial bus, <c>D1:</c> first.
     /// </summary>
     public IReadOnlyList<AtariDiskDrive> Drives { get; }
+
+    /// <summary>
+    ///  Gets whether the 1200XL's light L1 is on, which the OS lights while the keyboard is disabled: port B's bit 2,
+    ///  driven low.
+    /// </summary>
+    public bool KeyboardLight => Model == AtariModel.Atari1200XL && (Pia.PortBOutput & 0x04) == 0;
+
+    /// <summary>
+    ///  Gets whether the 1200XL's light L2 is on, which the OS lights while the international character set is chosen:
+    ///  port B's bit 3, driven low.
+    /// </summary>
+    public bool InternationalLight => Model == AtariModel.Atari1200XL && (Pia.PortBOutput & 0x08) == 0;
+
+    /// <summary>
+    ///  Sets whether the 1200XL's jumper J1 is on, which holds paddle 4's line low: the OS then goes to the self-test
+    ///  when its power-up test of the ROM and RAM fails. The other three jumpers do nothing.
+    /// </summary>
+    /// <param name="installed">Whether it's on.</param>
+    /// <exception cref="InvalidOperationException">The machine isn't a 1200XL.</exception>
+    public void SetSelfTestJumper(bool installed)
+    {
+        if (Model != AtariModel.Atari1200XL)
+        {
+            throw new InvalidOperationException("Only the 1200XL has option jumpers.");
+        }
+
+        Pokey.SetPot(4, installed ? (byte)0 : UnconnectedPot);
+    }
+
+    /// <summary>
+    ///  Gets the 850 Interface Module's printer port on the serial bus.
+    /// </summary>
+    public AtariPrinterPort PrinterPort { get; }
 
     /// <summary>
     ///  Gets the machine cycles since power-on, DMA included.
@@ -402,6 +437,7 @@ public sealed class AtariBus : IBus<ushort, byte>
             PageRom => _os[address & 0x3FFF],
             PageIo => ReadIo(address),
             PageCartridgeControl => CartridgeControl(address, value: null),
+            PageLeft => ReadCartridge(address),
             byte kind => ReadOther(kind, address)
         };
     }
@@ -423,7 +459,18 @@ public sealed class AtariBus : IBus<ushort, byte>
             case PageCartridgeControl:
                 CartridgeControl(address, value);
                 break;
+            case PageLeft:
+                Left?.Access(address);
+                break;
         }
+    }
+
+    // A read by the CPU, which Bounty Bob's banks follow. ANTIC's (DmaRead) would on the real cartridge too, but don't here.
+    private byte ReadCartridge(ushort address)
+    {
+        if (Left is not { } cartridge) { return 0xFF; }
+        cartridge.Access(address);
+        return cartridge.Read(address);
     }
 
     /// <summary>

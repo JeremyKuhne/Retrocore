@@ -173,7 +173,7 @@ On Windows x64, from the repository root, build the converter if it is not alrea
 Train to a new output directory and **stage the profile outside the shipping path**. The scripts use pinned
 official runtime sources, train JIT builds on equal-cycle IIe math/string, graphics, active stereo Mockingboard, and
 motor-on Disk II workloads, the 64's cartridge workload (raster splits, sprites, the SID and 1541 loads) and the other
-cores idling at their prompts, and merge their profiles. Keep this corpus representative rather than tuning it to
+machines idling at their prompts, and merge their profiles. Keep this corpus representative rather than tuning it to
 one favorable benchmark. Promote the generated binary and provenance together into `src/Retrocore.Desktop/Profiles`
 only after the product checks pass. Do not hand-edit either file.
 
@@ -189,12 +189,18 @@ The generator must find nonzero edge/block counts before replacing the profile.
    source/profile combinations distinguishes a source change, a refresh alone, and an interaction between them.
 2. Verify the actual native compiler arguments include the intended `--mibc`, speed preference, and ISA.
    Do not accidentally apply the Windows profile or x64 baseline to ARM64/other-OS publishes.
-3. Use uninstrumented, interleaved Release application runs for performance acceptance. Separate JIT, R2R,
+   The project also passes `JitObjectStackAllocationConditionalEscape=0`: without it, .NET 11.0.0 compiled
+   `AssemblyAlsoNames.Collect` wrongly with one profile, so the Apple-1, IIe and C128 didn't start. Before
+   dropping it on a later .NET, run every machine.
+3. Run every machine the Desktop has, not only those trained: `--benchmark` checks that each starts and that batched
+   runs end where stepping does. The machines share code, so training one can slow another, as the CoCo 3 slows the
+   CoCo 2. Train the whole corpus afresh rather than merging into the old profile, whose stale entries cost the Atari.
+4. Use uninstrumented, interleaved Release application runs for performance acceptance. Separate JIT, R2R,
    AOT, startup, and steady-state results; do not benchmark the trace collector's training run.
-4. Run the relevant exactness gates above on .NET 11 and validate native execution, including graphics,
+5. Run the relevant exactness gates above on .NET 11 and validate native execution, including graphics,
    disk, speaker/Mockingboard, and normal-speed input/audio behavior. Missing fixtures are not passes.
    Build both library TFMs; do not add a .NET 10 test run.
-5. Accept only reproducible product gains without correctness/functionality or important workload regressions.
+6. Accept only reproducible product gains without correctness/functionality or important workload regressions.
    Record retained/rejected evidence in the optimization ledger and state the profile refresh decision in
    the change summary. If tooling, fixtures, or a suitable machine are unavailable, preserve the profile
    and report what was not validated rather than claiming it is current.

@@ -27,9 +27,11 @@ internal sealed class CpmFiles(
     IReadOnlyList<(int User, string Name, string Type)> names,
     byte[] records,
     CpmGeometry geometry,
-    Func<byte[], byte[]> image) : FlatFiles(files)
+    Func<byte[], byte[]> image) : FlatFiles(files), ISystemVolume
 {
     private const int LastUser = 15;
+    private const int SystemUser = 31;
+    private const int EntryBytes = 32;
 
     private static readonly NameRule s_names = NameRule.EightAndThree('.', character => CpmDisk.IsFileName($"{character}", 1), '-', fromLetter: false);
 
@@ -142,6 +144,78 @@ internal sealed class CpmFiles(
     private (int User, string Name, string Type) Own(int index) => names[index].User <= LastUser
         ? names[index]
         : throw new IOException($"'{Files.List()[index].Path}' is the system's, a user's over {LastUser}, so it is not changed.");
+
+    // The system is on the reserved tracks, and on some machines goes on in the blocks after the directory's that no file
+    // may take.
+    private IEnumerable<Range> System
+    {
+        get
+        {
+            yield return ..DirectoryStart;
+            int directory = ((geometry.DirectoryEntries * EntryBytes) + geometry.BlockSize - 1) / geometry.BlockSize;
+            if (directory < geometry.DirectoryBlocks)
+            {
+                yield return geometry.BlockOffset(directory)..geometry.BlockOffset(geometry.DirectoryBlocks);
+            }
+        }
+    }
+
+    private ReadOnlySpan<byte> Records => records;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> SystemFiles => [];
+
+    /// <inheritdoc/>
+    public byte[] CopyBoot(IMediaVolume system)
+    {
+        if (system is not CpmFiles other || other.FileSystem != FileSystem || other.Records.Length != records.Length)
+        {
+            throw NewImage.OtherSystem(system, FileSystem);
+        }
+
+        NewImage.CheckBoot(system, other.Records);
+        return Changed(changed =>
+        {
+            foreach (Range part in System) { other.Records[part].CopyTo(changed.AsSpan(part)); }
+            foreach (byte[] entry in other.SystemEntries) { AddEntry(changed, entry); }
+        });
+    }
+
+    // A SoftCard III's system disk keeps files off its system tracks, which are blocks to it, by giving them to a file of
+    // user 31. Its entries go with the system.
+    private IEnumerable<byte[]> SystemEntries => geometry.ReservedBlocks == 0
+        ? []
+        : Enumerable.Range(0, geometry.DirectoryEntries)
+            .Select(index => records.AsSpan(DirectoryStart + (index * EntryBytes), EntryBytes).ToArray())
+            .Where(IsSystemEntry);
+
+    private bool IsSystemEntry(byte[] entry)
+    {
+        ReadOnlySpan<byte> blocks = entry.AsSpan(EntryBytes / 2);
+        if (entry[0] != SystemUser || !blocks.ContainsAnyExcept((byte)0)) { return false; }
+        foreach (byte block in blocks)
+        {
+            if (block != 0 && (block < geometry.Blocks || !geometry.HasBlock(block))) { return false; }
+        }
+
+        return true;
+    }
+
+    private int DirectoryStart => geometry.ReservedTracks * geometry.TrackBytes;
+
+    // Puts an entry in the first place that is free.
+    private void AddEntry(byte[] changed, byte[] entry)
+    {
+        for (int index = 0; index < geometry.DirectoryEntries; index++)
+        {
+            Span<byte> place = changed.AsSpan(DirectoryStart + (index * EntryBytes), EntryBytes);
+            if (place[0] != 0xE5) { continue; }
+            entry.CopyTo(place);
+            return;
+        }
+
+        throw new IOException("The directory is full.");
+    }
 
     private byte[] Changed(Action<byte[]> change)
     {

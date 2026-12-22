@@ -20,7 +20,7 @@ namespace Retrocore.Media;
 ///   only when every file reads. That goes for a file with a resource fork too, which is not read yet.
 ///  </para>
 /// </remarks>
-public sealed class ProDosVolume : IDirectoryVolume
+public sealed class ProDosVolume : IDirectoryVolume, ISystemVolume
 {
     private const int BlockSize = 512;
     private const int Root = 2;
@@ -132,6 +132,44 @@ public sealed class ProDosVolume : IDirectoryVolume
     }
 
     private int Bitmap { get; }
+
+    /// <summary>
+    ///  Gets the files that start SOS, and those that start ProDOS with its first system program, or with
+    ///  <c>BASIC.SYSTEM</c> when it has it: each only when all of them are there.
+    /// </summary>
+    IReadOnlyList<string> ISystemVolume.SystemFiles
+    {
+        get
+        {
+            // Block 0 starts ProDOS and block 1 SOS, so a disk can have both.
+            MediaFile[] files = [.. List().Where(file => !file.IsDirectory)];
+            string[] names = [.. files.Select(file => file.Name)];
+            string[] programs =
+            [
+                .. files.Where(file => file.TypeCode == 0xFF).Select(file => file.Name).Where(name => name.EndsWith(".SYSTEM", StringComparison.Ordinal))
+            ];
+
+            string? program = programs.Contains("BASIC.SYSTEM") ? "BASIC.SYSTEM" : programs.FirstOrDefault();
+            string[] sos = ["SOS.KERNEL", "SOS.INTERP", "SOS.DRIVER"];
+            return
+            [
+                .. names.Contains("PRODOS") && program is not null ? (string[])["PRODOS", program] : [],
+                .. sos.All(names.Contains) ? sos : []
+            ];
+        }
+    }
+
+    /// <inheritdoc/>
+    byte[] ISystemVolume.CopyBoot(IMediaVolume system)
+    {
+        // The boot is blocks 0 and 1.
+        if (system is not ProDosVolume other) { throw NewImage.OtherSystem(system, FileSystem); }
+        if (((ISystemVolume)other).SystemFiles.Count == 0) { throw NewImage.NoSystem(system); }
+        NewImage.CheckBoot(system, other._image);
+        byte[] changed = [.. _image];
+        other._image.AsSpan(0, 2 * BlockSize).CopyTo(changed);
+        return _container(changed);
+    }
 
     private bool IsSos => _isSos ??= PerBlock(Block(Root)) == 12
         || Entries(Root, strict: false).Any(entry => MediaFileRules.Same(entry.Name, "SOS.KERNEL"));

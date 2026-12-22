@@ -110,8 +110,7 @@ internal sealed partial class Trs80Model3DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Drive select's wait bit holds the Z80 until the disk controller asks for data or finishes, which can take
-    ///   a revolution of the disk or more.
+    ///   Drive select's wait bit holds the Z80 until the disk controller asks for data or finishes, or for 1,024 µs.
     ///  </para>
     /// </remarks>
     public override bool IsHeld => _machine.Bus.WaitRequested && !_machine.Processor.IsInstructionBoundary;

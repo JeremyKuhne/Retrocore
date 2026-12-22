@@ -20,6 +20,10 @@ namespace Retrocore.Media.Atari;
 ///   decodes the tones, mark (5,327 Hz) to a 1 and space (3,995 Hz) to a 0, and each byte is a 0 start bit, the
 ///   eight bits low first, and a 1 stop bit.
 ///  </para>
+///  <para>
+///   <c>pwms</c>, <c>pwmc</c>, <c>pwmd</c> and <c>pwml</c> hold the pulses of tapes for turbo recorders
+///   (<see cref="AtariTurboSignal"/>), which other recorders can't read.
+///  </para>
 /// </remarks>
 public sealed class AtariTape : IMedium
 {
@@ -96,8 +100,9 @@ public sealed class AtariTape : IMedium
         }
 
         List<AtariTapeBlock> blocks = [];
-        string description = "";
+        string? description = null;
         int baud = StandardBaud;
+        AtariTurboSettings? turbo = null;
         int offset = 0;
         while (offset + 8 <= image.Length)
         {
@@ -110,7 +115,8 @@ public sealed class AtariTape : IMedium
             offset += length;
             if (type.SequenceEqual("FUJI"u8))
             {
-                description = Encoding.Latin1.GetString(data);
+                // Later ones label parts of the tape.
+                description ??= Encoding.Latin1.GetString(data);
             }
             else if (type.SequenceEqual("baud"u8))
             {
@@ -118,7 +124,7 @@ public sealed class AtariTape : IMedium
             }
             else if (type.SequenceEqual("data"u8))
             {
-                blocks.Add(new(aux, baud, data.ToArray(), Durations: null));
+                blocks.Add(new(Gap(blocks, aux, turbo: false), baud, data.ToArray(), Durations: null));
             }
             else if (type.SequenceEqual("fsk "u8))
             {
@@ -128,15 +134,45 @@ public sealed class AtariTape : IMedium
                     durations[i] = BinaryPrimitives.ReadUInt16LittleEndian(data[(i * 2)..]);
                 }
 
-                blocks.Add(new(aux, baud, [], durations));
+                blocks.Add(new(Gap(blocks, aux, turbo: false), baud, [], durations));
+            }
+            else if (type.SequenceEqual("pwms"u8))
+            {
+                int rate = length < 2 ? 0 : BinaryPrimitives.ReadUInt16LittleEndian(data);
+                if (rate == 0) { throw new InvalidDataException("A .cas file's pwms chunk gives no rate."); }
+
+                // The pulse's type is the low two bits: 1 falls first, 2 rises first.
+                turbo = new(rate, FallsFirst: (aux & 3) != 2, HighBitFirst: (aux & 4) != 0);
+            }
+            else if (type[..3].SequenceEqual("pwm"u8))
+            {
+                if (turbo is not { } settings)
+                {
+                    throw new InvalidDataException("A .cas file's turbo chunks need a pwms chunk before them.");
+                }
+
+                AtariTurboSignal? signal = type[3] switch
+                {
+                    (byte)'c' => new(AtariTurboKind.Signals, settings, data.ToArray()),
+                    (byte)'d' => new(AtariTurboKind.Bytes, settings, data.ToArray(), (byte)aux, (byte)(aux >> 8)),
+                    (byte)'l' => new(AtariTurboKind.States, settings, data.ToArray()),
+                    _ => null
+                };
+
+                if (signal is not null)
+                {
+                    int silence = signal.Kind == AtariTurboKind.Bytes ? 0 : aux;
+                    blocks.Add(new(Gap(blocks, silence, turbo: true), baud, [], Durations: null, signal));
+                }
             }
         }
 
-        return new(blocks, description);
+        return new(blocks, description ?? "");
     }
 
     /// <summary>
-    ///  Writes the tape as a <c>.cas</c> file, with a <c>baud</c> chunk wherever the rate changes.
+    ///  Writes the tape as a <c>.cas</c> file, with a <c>baud</c> chunk wherever the rate changes and a <c>pwms</c>
+    ///  chunk wherever the turbo settings do.
     /// </summary>
     /// <returns>The file.</returns>
     public byte[] ToCas()
@@ -145,8 +181,17 @@ public sealed class AtariTape : IMedium
         byte[] description = Encoding.Latin1.GetBytes(Description);
         Chunk(stream, "FUJI"u8, 0, description.AsSpan(0, Math.Min(description.Length, ushort.MaxValue - 3)));
         int baud = 0;
+        AtariTurboSettings turbo = default;
         foreach (AtariTapeBlock block in _blocks)
         {
+            if (block.Turbo is { } signal)
+            {
+                Turbo(stream, block.Gap, signal, ref turbo);
+                continue;
+            }
+
+            int gap = block.Gap;
+            for (; gap > ushort.MaxValue; gap -= ushort.MaxValue) { Chunk(stream, "data"u8, ushort.MaxValue, []); }
             if (block.Durations is { } durations)
             {
                 byte[] data = new byte[durations.Length * 2];
@@ -155,7 +200,7 @@ public sealed class AtariTape : IMedium
                     BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(i * 2), durations[i]);
                 }
 
-                Chunk(stream, "fsk "u8, block.Gap, data);
+                Chunk(stream, "fsk "u8, gap, data);
                 continue;
             }
 
@@ -165,7 +210,7 @@ public sealed class AtariTape : IMedium
                 Chunk(stream, "baud"u8, baud, []);
             }
 
-            Chunk(stream, "data"u8, block.Gap, block.Data);
+            Chunk(stream, "data"u8, gap, block.Data);
         }
 
         return stream.ToArray();
@@ -211,23 +256,62 @@ public sealed class AtariTape : IMedium
     /// </summary>
     public void MarkChanged() => IsDirty = true;
 
+    // A block's gap, with that of a full empty block before it, which ToCas writes for a gap longer than a field holds.
+    private static int Gap(List<AtariTapeBlock> blocks, int gap, bool turbo)
+    {
+        if (blocks is not [.., { Data.Length: 0, Durations: null or [] } last]
+            || last.Gap < ushort.MaxValue
+            || last.Turbo is not null != turbo
+            || last.Turbo is { Data.IsEmpty: false }
+            || gap > int.MaxValue - last.Gap)
+        {
+            return gap;
+        }
+
+        blocks.RemoveAt(blocks.Count - 1);
+        return gap + last.Gap;
+    }
+
+    private static void Turbo(Stream stream, int silence, AtariTurboSignal signal, ref AtariTurboSettings last)
+    {
+        if (signal.Settings != last)
+        {
+            last = signal.Settings;
+            byte[] rate = new byte[2];
+            BinaryPrimitives.WriteUInt16LittleEndian(rate, (ushort)last.Rate);
+            Chunk(stream, "pwms"u8, (last.FallsFirst ? 1 : 2) | (last.HighBitFirst ? 4 : 0), rate);
+        }
+
+        for (; silence > ushort.MaxValue; silence -= ushort.MaxValue) { Chunk(stream, "pwml"u8, ushort.MaxValue, []); }
+        if (signal.Kind == AtariTurboKind.Bytes)
+        {
+            // Its lengths are where the others' silence is, so a silence is a chunk of its own.
+            if (silence != 0) { Chunk(stream, "pwml"u8, silence, []); }
+            int lengths = signal.ZeroLength | (signal.OneLength << 8);
+            Chunk(stream, "pwmd"u8, lengths, signal.Data, lengths);
+            return;
+        }
+
+        ReadOnlySpan<byte> type = signal.Kind == AtariTurboKind.Signals ? "pwmc"u8 : "pwml"u8;
+        Chunk(stream, type, silence, signal.Data);
+    }
+
     // A chunk longer than its 16-bit length holds goes as several, the rest with no gap: the same signal, unbroken.
-    // A gap longer than the aux field holds, 65.5 seconds, is cut to the longest it can.
-    private static void Chunk(Stream stream, ReadOnlySpan<byte> type, int aux, ReadOnlySpan<byte> data)
+    private static void Chunk(Stream stream, ReadOnlySpan<byte> type, int aux, ReadOnlySpan<byte> data, int restAux = 0)
     {
         Span<byte> header = stackalloc byte[8];
         type.CopyTo(header);
         do
         {
             // 65,532: whole two-byte durations, and an even number of them, so the next fsk chunk starts on space
-            // as the run it continues does.
+            // as the run it continues does, and whole turbo signals of three bytes.
             int length = Math.Min(data.Length, ushort.MaxValue - 3);
             BinaryPrimitives.WriteUInt16LittleEndian(header[4..], (ushort)length);
             BinaryPrimitives.WriteUInt16LittleEndian(header[6..], (ushort)Math.Clamp(aux, 0, ushort.MaxValue));
             stream.Write(header);
             stream.Write(data[..length]);
             data = data[length..];
-            aux = 0;
+            aux = restAux;
         }
         while (!data.IsEmpty);
     }

@@ -7,8 +7,8 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Macintosh;
 
 /// <summary>
-///  The serial keyboard of the 128K, 512K and Plus, with an optional numeric keypad between it and the computer, by the
-///  protocol they talk on the VIA's CB1 and CB2.
+///  The serial keyboard of the 128K and 512K, with an optional numeric keypad between it and the computer, or the
+///  Plus's with the keypad and the arrow keys built in, by the protocol they talk on the VIA's CB1 and CB2.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -24,9 +24,16 @@ namespace Retrocore.Machines.Macintosh;
 ///   time it takes.
 ///  </para>
 ///  <para>
+///   The Plus's keyboard says <c>$79</c> before the code of a key of its keypad or an arrow key, and gives the rest of
+///   its transitions in the same order [3]. Shift with an arrow key is the keypad's <c>+</c>, <c>*</c>, <c>/</c> or
+///   <c>=</c> [4], so before one of those the Plus's says that Shift is down [4]. The documents don't say when it takes
+///   that back: Apple's firmware says that Shift is up before the next transition, unless that is another such key
+///   going down or Shift is held, and says so again before each such key that comes up without it, as MAME runs it.
+///  </para>
+///  <para>
 ///   The answer to Model Number has bit 0 set, the keyboard's model in bits 1-3 and a device between it and the
 ///   computer in bits 4-6 [2]. The documents don't give the numbers: with the U.S. keyboard Apple's firmware answers
-///   <c>$03</c>, and with the keypad too <c>$13</c>, as MAME runs both.
+///   <c>$03</c>, with the keypad too <c>$13</c>, and the Plus's <c>$0B</c>, as MAME runs them.
 ///  </para>
 ///  <para>
 ///   A command the keyboard doesn't know gets no answer: after a time it clocks in another if the data is low, as it
@@ -38,7 +45,10 @@ namespace Retrocore.Machines.Macintosh;
 ///  </para>
 ///  <para>
 ///   References: [1] <em>Inside Macintosh</em>, "The Macintosh Hardware", second draft (Apple, February 1985), "The
-///   Keyboard and Keypad"; [2] <em>Macintosh Keyboard Specification</em> (Apple, revision B, November 1983).
+///   Keyboard and Keypad"; [2] <em>Macintosh Keyboard Specification</em> (Apple, revision B, November 1983);
+///   [3] <em>Guide to the Macintosh Family Hardware</em>, second edition (Apple, 1990), chapter 7;
+///   [4] <em>Inside Macintosh</em>, volume IV (Apple, 1986), "The User Interface Guidelines" and
+///   "The Macintosh Plus Hardware".
 ///  </para>
 /// </remarks>
 public sealed class MacKeyboard
@@ -47,6 +57,11 @@ public sealed class MacKeyboard
     ///  Marks a <see cref="MacKey"/> of the keypad.
     /// </summary>
     internal const int KeypadKey = 0x100;
+
+    /// <summary>
+    ///  Marks a <see cref="MacKey"/> of the Plus's keypad that is an arrow key's with Shift on the separate one.
+    /// </summary>
+    internal const int ShiftedKey = 0x200;
 
     /// <summary>
     ///  The 68000 clocks a typed key is held down for, and then left up for: 50 ms.
@@ -62,6 +77,7 @@ public sealed class MacKeyboard
     private const byte Acknowledge = 0x7D;
     private const byte KeyboardModel = 0x03;
     private const byte KeypadModel = 0x13;
+    private const byte PlusModel = 0x0B;
     private const byte KeyUp = 0x80;
 
     /// <summary>
@@ -108,6 +124,7 @@ public sealed class MacKeyboard
     private readonly Queue<byte> _typed = new();
     private MacKey? _typing;
     private bool _hasKeypad;
+    private bool _addsShift;
     private bool _pressedKey;
     private MacKey? _typingModifier;
     private ulong _nextTyping = ulong.MaxValue;
@@ -123,17 +140,29 @@ public sealed class MacKeyboard
     ///  Creates the keyboard, with nothing pressed.
     /// </summary>
     /// <param name="via">The VIA whose CB1 and CB2 it is on.</param>
-    internal MacKeyboard(Via6522 via) => _via = via;
+    /// <param name="hasBuiltInKeypad">Whether it is the Plus's, with the keypad and the arrow keys.</param>
+    internal MacKeyboard(Via6522 via, bool hasBuiltInKeypad = false)
+    {
+        _via = via;
+        HasBuiltInKeypad = hasBuiltInKeypad;
+    }
 
     /// <summary>
-    ///  Gets or sets whether the keypad is plugged in between the keyboard and the computer. Its keys can be pressed
-    ///  only while it is; unplugging it lets go of them, unreported.
+    ///  Gets whether it is the Plus's keyboard, with the keypad and the arrow keys built in.
     /// </summary>
+    public bool HasBuiltInKeypad { get; }
+
+    /// <summary>
+    ///  Gets or sets whether the separate keypad is plugged in between the keyboard and the computer. Its keys can be
+    ///  pressed only while it is; unplugging it lets go of them, unreported.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The keyboard has a keypad built in.</exception>
     public bool HasKeypad
     {
         get => _hasKeypad;
         set
         {
+            if (HasBuiltInKeypad) { throw new InvalidOperationException("The keypad is built in."); }
             _hasKeypad = value;
             if (value) { return; }
             _down.RemoveAll(IsKeypad);
@@ -158,7 +187,7 @@ public sealed class MacKeyboard
     /// <returns>Whether there is such a key.</returns>
     public bool Press(MacKey key)
     {
-        if (!Enum.IsDefined(key) || (IsKeypad(key) && !HasKeypad)) { return false; }
+        if (!Enum.IsDefined(key) || !HasKey(key)) { return false; }
 
         // A key that typing holds down is no longer typing's to release.
         if (key == _typing) { _pressedKey = false; }
@@ -199,13 +228,15 @@ public sealed class MacKeyboard
     ///  key that is down when its turn comes types nothing and stays down.
     /// </summary>
     /// <param name="code">
-    ///  An ASCII character the U.S. keyboard has, carriage return for Return, 3 for Enter, 8 or 127 for Backspace, 9
-    ///  for Tab, or <see cref="CommandA"/> to <see cref="CommandZ"/> for Command with a letter.
+    ///  An ASCII character the U.S. keyboard has, carriage return for Return, 3 for Enter (the keypad's
+    ///  on the Plus), 8 or 127 for Backspace, 9 for Tab, 28 to 31 for the arrow keys left, right, up and down where
+    ///  there is a keypad, or
+    ///  <see cref="CommandA"/> to <see cref="CommandZ"/> for Command with a letter.
     /// </param>
     /// <returns>Whether the keyboard has a key for it; one it has none for is left out.</returns>
     public bool Type(int code)
     {
-        if (!IsCommand(code) && !TryMap(code, out _, out _)) { return false; }
+        if (!IsCommand(code) && !(TryMap(code, out MacKey key, out _) && HasKey(OwnKey(key)))) { return false; }
         _typed.Enqueue((byte)code);
         if (_nextTyping == ulong.MaxValue) { _nextTyping = 0; }
         return true;
@@ -217,7 +248,7 @@ public sealed class MacKeyboard
     /// <param name="code">The character, as <see cref="Type"/> takes it, but for Command with a letter.</param>
     /// <param name="key">Receives the key.</param>
     /// <param name="shift">Receives whether Shift is held with it.</param>
-    /// <returns>Whether the keyboard has a key for it.</returns>
+    /// <returns>Whether there is a key for it, on the keyboard or, for an arrow, on the keypad.</returns>
     public static bool TryMap(int code, out MacKey key, out bool shift)
     {
         shift = false;
@@ -237,6 +268,18 @@ public sealed class MacKeyboard
                 return true;
             case '\t':
                 key = MacKey.Tab;
+                return true;
+            case 0x1C:
+                key = MacKey.KeypadLeft;
+                return true;
+            case 0x1D:
+                key = MacKey.KeypadRight;
+                return true;
+            case 0x1E:
+                key = MacKey.KeypadUp;
+                return true;
+            case 0x1F:
+                key = MacKey.KeypadDown;
                 return true;
             case >= 'a' and <= 'z':
                 key = s_letterKeys[code - 'a'];
@@ -397,7 +440,7 @@ public sealed class MacKeyboard
             case InquiryCommand or InstantCommand when _transitions.TryDequeue(out byte transition):
                 return transition;
             case ModelCommand:
-                return HasKeypad ? KeypadModel : KeyboardModel;
+                return HasBuiltInKeypad ? PlusModel : HasKeypad ? KeypadModel : KeyboardModel;
             case TestCommand:
                 return Acknowledge;
             default:
@@ -415,7 +458,13 @@ public sealed class MacKeyboard
     private void Report(MacKey key, bool isUp)
     {
         byte transition = (byte)((int)key | (isUp ? KeyUp : 0));
-        (IsKeypad(key) ? _keypadTransitions : _transitions).Enqueue(transition);
+        if (HasBuiltInKeypad)
+        {
+            ReportShift(key, isUp);
+            if (IsKeypad(key)) { _transitions.Enqueue(KeypadResponse); }
+            _transitions.Enqueue(transition);
+        }
+        else { (IsKeypad(key) ? _keypadTransitions : _transitions).Enqueue(transition); }
 
         // An Inquiry waiting for a key is answered now.
         if (_state == MacKeyboardState.Answering && _shift == InquiryCommand && _next == _inquiryEnds)
@@ -424,8 +473,25 @@ public sealed class MacKeyboard
         }
     }
 
+    // The Shift that the Plus's keyboard adds for the keys that are arrows without it on the separate keypad.
+    private void ReportShift(MacKey key, bool isUp)
+    {
+        bool isShifted = ((int)key & ShiftedKey) != 0;
+        if (isShifted && !isUp)
+        {
+            _transitions.Enqueue((byte)MacKey.Shift);
+            _addsShift = !IsDown(MacKey.Shift);
+        }
+        else if (_addsShift || (isShifted && !IsDown(MacKey.Shift)))
+        {
+            _transitions.Enqueue((byte)MacKey.Shift | KeyUp);
+            _addsShift = false;
+        }
+    }
+
     private void ResetKeys()
     {
+        _addsShift = false;
         _transitions.Clear();
         _keypadTransitions.Clear();
         foreach (MacKey key in _down) { Report(key, isUp: false); }
@@ -451,6 +517,10 @@ public sealed class MacKeyboard
         MacKey? needed = null;
         if (IsCommand(code)) { needed = MacKey.Command; }
         TryMap(needed is null ? code : code - CommandA + 'a', out MacKey key, out bool shift);
+        key = OwnKey(key);
+
+        // The keypad may have been unplugged since.
+        if (!HasKey(key)) { return; }
         if (shift) { needed = MacKey.Shift; }
         _typingModifier = needed is { } wanted && !IsDown(wanted) ? needed : null;
         if (_typingModifier is { } pressed) { Down(pressed); }
@@ -469,6 +539,12 @@ public sealed class MacKeyboard
         _next = next;
         _wakes = false;
     }
+
+    private bool HasKey(MacKey key) =>
+        HasBuiltInKeypad ? key != MacKey.Enter : !IsKeypad(key) || (HasKeypad && ((int)key & ShiftedKey) == 0);
+
+    // The Plus's one Enter is the keypad's.
+    private MacKey OwnKey(MacKey key) => HasBuiltInKeypad && key == MacKey.Enter ? MacKey.KeypadEnter : key;
 
     private static bool IsKeypad(MacKey key) => ((int)key & KeypadKey) != 0;
 

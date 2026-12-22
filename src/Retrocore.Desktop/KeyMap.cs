@@ -298,9 +298,17 @@ internal static class KeyMap
             [Key.Tab] = 9
         },
 
-        // The Macintosh's keyboard types through its keys (MacKeyboard); it has no Escape or arrow keys.
+        // The Macintosh's keyboard types through its keys (MacKeyboard); it has no Escape, and arrow keys only on
+        // the Plus's.
         ["mac128k"] = s_macintosh,
         ["mac512k"] = s_macintosh,
+        ["macplus"] = new(s_macintosh)
+        {
+            [Key.Left] = 28,
+            [Key.Right] = 29,
+            [Key.Up] = 30,
+            [Key.Down] = 31
+        },
 
         // The Adam's keys that type no character are 128 plus their place in its matrix (AdamKey), as MAME maps a
         // PC's keys to them: F1-F6 the smart keys, F7 WILD CARD, F8 UNDO, F9 HOME, Insert MOVE/COPY, Home STORE/GET,
@@ -384,7 +392,7 @@ internal static class KeyMap
         if ((modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == KeyModifiers.Control && key is >= Key.A and <= Key.Z)
         {
             // The Macintosh has a Command key and no Control: Command with the letter.
-            return key - Key.A + (machine is "mac128k" or "mac512k" ? MacKeyboard.CommandA : 1);
+            return key - Key.A + (machine is "mac128k" or "mac512k" or "macplus" ? MacKeyboard.CommandA : 1);
         }
 
         return s_maps.TryGetValue(machine, out Dictionary<Key, int>? map) && map.TryGetValue(key, out int code) ? code : null;

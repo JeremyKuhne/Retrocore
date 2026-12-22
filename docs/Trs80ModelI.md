@@ -246,7 +246,7 @@ checkpoint while it runs takes the bytes they make so far.
 after colons), GOSUBs in the call stack, `FOR` loops, single, double, integer and string variables and arrays, and
 Level II expressions. A `basic` launch takes a `.level2.bas` file (or one with `' retrocore level2` or
 `REM retrocore level2`), with optional labels in place of line numbers. **Retrocore: Open BASIC Program** edits the
-program in memory, and imports and exports `.cas` tapes, listings and tokenized files.
+program in memory, imports and exports `.cas` tapes, listings and tokenized files, and imports files on disk images.
 
 **Level I BASIC** has the BASIC thread too, from `Level1.asm`'s symbols, when the ROM is the SDK's build or a dump
 of the same bytes; a `level1.rom` that differs gets neither the source nor the thread. **BASIC program start** stops

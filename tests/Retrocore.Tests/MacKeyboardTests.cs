@@ -29,7 +29,7 @@ public class MacKeyboardTests
 
     private const double Millisecond = MacintoshMachine.ClocksPerSecond / 1000.0;
 
-    private readonly ClassicMacBus _bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
+    private ClassicMacBus _bus = new(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]);
     private ulong _clock;
 
     private MacKeyboard Keyboard => _bus.Keyboard;
@@ -110,6 +110,100 @@ public class MacKeyboardTests
         Keyboard.HasKeypad = false;
         Keyboard.IsDown(MacKey.Keypad5).Should().BeFalse();
         Ask(Instant).Should().Be(Null, "it is unplugged");
+    }
+
+    /// <summary>
+    ///  The Plus's keyboard announces its keypad's and arrow keys' transitions, in order with the others, and gives its
+    ///  own model number. The separate keypad doesn't go on it.
+    /// </summary>
+    [TestMethod]
+    public void PlusKeyboardHasItsKeypad()
+    {
+        UsePlus();
+        Ask(Model).Should().Be(0x0B);
+        Keyboard.Press(MacKey.A).Should().BeTrue();
+        Keyboard.Press(MacKey.KeypadLeft).Should().BeTrue();
+        Keyboard.Release(MacKey.A);
+        Keyboard.Release(MacKey.KeypadLeft);
+        Ask(Inquiry).Should().Be(0x01);
+        Ask(Inquiry).Should().Be(0x79);
+        Ask(Instant).Should().Be(0x0D);
+        Ask(Inquiry).Should().Be(0x81);
+        Ask(Inquiry).Should().Be(0x79);
+        Ask(Instant).Should().Be(0x8D);
+        Ask(Instant).Should().Be(Null);
+
+        Keyboard.Press(MacKey.Enter).Should().BeFalse("its one Enter is the keypad's");
+        Type("\u0003").Should().Equal(0x79, 0x19, 0x79, 0x99);
+
+        Keyboard.HasBuiltInKeypad.Should().BeTrue();
+        Keyboard.HasKeypad.Should().BeFalse();
+        Action plugIn = () => Keyboard.HasKeypad = true;
+        plugIn.Should().Throw<InvalidOperationException>();
+    }
+
+    /// <summary>
+    ///  The Plus's keyboard adds Shift to its keypad's keys that are Shift with an arrow key, as Apple's firmware
+    ///  does in MAME: each line has the keys that move, in capitals as they go down, and the bytes that follow.
+    /// </summary>
+    /// <param name="moves">The keys: P the keypad's plus, T its asterisk, S Shift, L the left arrow and A.</param>
+    /// <param name="expected">The bytes that Instants get, in hexadecimal.</param>
+    [TestMethod]
+    [DataRow("PTpt", "71790D 717905 F1798D F17985")]
+    [DataRow("PTtp", "71790D 717905 F17985 F1798D")]
+    [DataRow("PSps", "71790D F171 798D F1")]
+    [DataRow("PSsp", "71790D F171 F1 F1798D")]
+    [DataRow("SPsp", "71 71790D F1 F1798D")]
+    [DataRow("PLlp", "71790D F1790D 798D F1798D")]
+    [DataRow("LPpl", "790D 71790D F1798D 798D")]
+    [DataRow("PAap", "71790D F101 81 F1798D")]
+    [DataRow("SPTtps", "71 71790D 717905 7985 798D F1")]
+    public void PlusKeyboardAddsShift(string moves, string expected)
+    {
+        UsePlus();
+        foreach (char move in moves)
+        {
+            MacKey key = char.ToUpperInvariant(move) switch
+            {
+                'P' => MacKey.KeypadPlus,
+                'T' => MacKey.KeypadMultiply,
+                'S' => MacKey.Shift,
+                'L' => MacKey.KeypadLeft,
+                _ => MacKey.A
+            };
+
+            if (char.IsUpper(move)) { Keyboard.Press(key).Should().BeTrue(); }
+            else { Keyboard.Release(key); }
+        }
+
+        Drain().Should().Equal(Convert.FromHexString(expected.Replace(" ", "", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    ///  The keypad keys that only the Plus has, and the arrow keys as characters, are refused by a keyboard without
+    ///  them.
+    /// </summary>
+    [TestMethod]
+    public void ArrowsNeedAKeypad()
+    {
+        Keyboard.Type(0x1C).Should().BeFalse("there is no keypad");
+        Keyboard.HasKeypad = true;
+        Keyboard.Press(MacKey.KeypadPlus).Should().BeFalse("the separate keypad has it as Shift with an arrow");
+        Keyboard.Type(0x1C).Should().BeTrue();
+        Keyboard.HasKeypad = false;
+        Type("a").Should().Equal(0x01, 0x81);
+
+        UsePlus();
+        Keyboard.Press(MacKey.KeypadDivide).Should().BeTrue();
+        Keyboard.Press(MacKey.KeypadEquals).Should().BeTrue();
+        Drain().Should().Equal(0x71, 0x79, 0x1B, 0x71, 0x79, 0x11);
+        Keyboard.ReleaseAll();
+        Drain();
+        Type("\u001C\u001D\u001E\u001F").Should().Equal(
+            0x79, 0x0D, 0x79, 0x8D,
+            0x79, 0x05, 0x79, 0x85,
+            0x79, 0x1B, 0x79, 0x9B,
+            0x79, 0x11, 0x79, 0x91);
     }
 
     /// <summary>
@@ -248,14 +342,23 @@ public class MacKeyboardTests
         while (Keyboard.Pending > 0) { bytes.Add(Ask(Instant)); }
 
         // The last release may have come after the last answer.
-        do
-        {
-            bytes.Add(Ask(Instant));
-        }
-        while (bytes[^1] != Null);
-
+        bytes.AddRange(Drain());
         bytes.RemoveAll(value => value == Null);
         return bytes;
+    }
+
+    // Gives the bytes that wait.
+    private List<byte> Drain()
+    {
+        List<byte> bytes = [];
+        for (byte value = Ask(Instant); value != Null; value = Ask(Instant)) { bytes.Add(value); }
+        return bytes;
+    }
+
+    private void UsePlus()
+    {
+        _bus = new(MacModel.MacPlus, new byte[MacModel.MacPlus.RomSize]);
+        _clock = 0;
     }
 
     private byte Ask(byte command, Action? meanwhile = null)

@@ -6,6 +6,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;
+using Retrocore.Media;
 using Retrocore.Media.Atari;
 
 namespace Retrocore.Tests;
@@ -242,7 +243,21 @@ public class AtariTapeTests
     public void LongGapsAndRecordsFitTheFields()
     {
         AtariTape tape = new([new(Gap: 70_000, Baud: AtariTape.StandardBaud, Data: [0x55, 0x55, 0xFC], Durations: null)]);
-        AtariTape.Load(tape.ToCas()).Blocks[0].Gap.Should().Be(ushort.MaxValue);
+        AtariTape.Load(tape.ToCas()).Blocks.Should().ContainSingle().Which.Gap.Should().Be(70_000);
+        tape = new(
+        [
+            new(65_535, 600, [], Durations: null),
+            new(200_000, 600, [], [40, 40]),
+            new(65_536, 820, [1], Durations: null),
+            new(600_000, 820, [], Durations: null)
+        ]);
+
+        AtariTape.Load(tape.ToCas()).Duration.Should().BeApproximately(tape.Duration, 0.0001);
+        AtariTape.Load(tape.ToCas()).Blocks.Should().HaveCount(3);
+
+        AtariTurboSignal pulses = new(AtariTurboKind.States, new(44_100, FallsFirst: true, HighBitFirst: false), [10, 0, 10, 0]);
+        tape = new([new(150_000, 600, [], Durations: null, pulses)]);
+        AtariTape.Load(tape.ToCas()).Blocks.Should().ContainSingle().Which.Gap.Should().Be(150_000);
 
         byte[] data = new byte[70_000];
         data.AsSpan().Fill(0x5A);
@@ -419,5 +434,224 @@ public class AtariTapeTests
         }
 
         (crossings / 2.0 / 0.5).Should().BeApproximately(AtariTapeWave.MarkHertz, 30, "the first half second is mark tone");
+    }
+
+    // A tape of a few records, as CSAVE writes them.
+    private static AtariTape Records(int baud = 600)
+    {
+        byte[] bytes = [0x55, 0x55, 0xFC, .. Enumerable.Range(0, 256).Select(value => (byte)value), 0xFF, 0xFF];
+        return new([new(3000, baud, bytes, Durations: null), new(250, baud, [0x55, 0x55, 0x00, 0x00], Durations: null)]);
+    }
+
+    // The samples of a WAV file changed: a time stretch, noise, and a left channel of other sound.
+    private static byte[] Worn(byte[] wave, double speed, double noise, bool stereo)
+    {
+        WaveFile file = WaveFile.Read(wave);
+        int frames = (int)(file.Frames / speed);
+        byte[] result = WaveFile.Create((long)frames * (stereo ? 2 : 1), file.SampleRate);
+        if (stereo)
+        {
+            result[22] = 2;
+            result[32] = 4;
+        }
+
+        Random random = new(410);
+        for (int frame = 0; frame < frames; frame++)
+        {
+            double at = frame * speed;
+            int whole = Math.Min((int)at, file.Frames - 2);
+            double sample = file.Sample(whole) + ((file.Sample(whole + 1) - file.Sample(whole)) * (at - whole));
+            short value = (short)((sample * 0.3) + ((random.NextDouble() - 0.5) * noise));
+            if (stereo) { WaveFile.Put(result, frame * 2L, (short)(Math.Sin(frame * 0.1) * 30_000)); }
+            WaveFile.Put(result, stereo ? (frame * 2L) + 1 : frame, value);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///  A recording reads back as the bytes on the tape, at the rate they went by at, however it was sampled, and with
+    ///  noise, a recorder that ran fast or slow, and a stereo tape's sound on the left.
+    /// </summary>
+    /// <param name="rate">The sample rate.</param>
+    /// <param name="baud">The tape's rate.</param>
+    /// <param name="speed">How fast the recorder ran.</param>
+    /// <param name="noise">The noise's span, where the tone's is about 9,600.</param>
+    /// <param name="stereo">Whether the left channel holds other sound.</param>
+    [TestMethod]
+    [DataRow(44_100, 600, 1.0, 0.0, false)]
+    [DataRow(48_000, 600, 1.0, 0.0, false)]
+    [DataRow(22_050, 600, 1.0, 0.0, false)]
+    [DataRow(16_000, 600, 1.0, 0.0, false)]
+    [DataRow(44_100, 600, 1.05, 4000.0, true)]
+    [DataRow(44_100, 600, 0.95, 4000.0, true)]
+    [DataRow(44_100, 820, 1.0, 1000.0, false)]
+    public void RecordingReadsBack(int rate, int baud, double speed, double noise, bool stereo)
+    {
+        AtariTape tape = Records(baud);
+        AtariTape copy = AtariTapeWave.Read(Worn(AtariTapeWave.Write(tape, rate), speed, noise, stereo));
+        copy.Blocks.Count.Should().Be(2);
+        for (int i = 0; i < 2; i++)
+        {
+            copy.Blocks[i].Data.Should().Equal(tape.Blocks[i].Data);
+            ((double)copy.Blocks[i].Gap).Should().BeApproximately(tape.Blocks[i].Gap / speed, 5);
+            ((double)copy.Blocks[i].Baud).Should().BeApproximately(baud * speed, i == 0 ? 2 : 8);
+        }
+    }
+
+    /// <summary>
+    ///  What isn't bytes at one rate reads back as the lengths of its tones, to the end of the recording.
+    /// </summary>
+    [TestMethod]
+    public void RecordingOfToneReadsBack()
+    {
+        ushort[] durations = [20, 30, 100, 40, 65_535, 0, 5_000];
+        AtariTape copy = AtariTapeWave.Read(AtariTapeWave.Write(new([new(500, 600, [], durations)])));
+        AtariTapeBlock block = copy.Blocks.Should().ContainSingle().Subject;
+        block.Data.Should().BeEmpty();
+        ushort[] read = block.Durations ?? [];
+        read.Length.Should().Be(durations.Length);
+        for (int i = 0; i < read.Length; i++) { ((int)read[i]).Should().BeCloseTo(durations[i], 2); }
+        ((double)block.Gap).Should().BeApproximately(500, 1);
+
+        // A blank tape's recording is a blank tape, and silence is only its length.
+        AtariTapeWave.Read(AtariTapeWave.Write(new())).Blocks.Should().BeEmpty();
+        AtariTapeWave.Read(WaveFile.Create(88_200, 44_100)).Blocks.Should().ContainSingle().Which.Gap.Should().Be(1500);
+        Action low = () => AtariTapeWave.Read(WaveFile.Create(8_000, 8_000));
+        low.Should().Throw<InvalidDataException>().WithMessage("*8,000 samples*");
+    }
+
+    /// <summary>
+    ///  The shortest run said to read back does, of either tone, wherever its samples fall, at the lowest rate and at the
+    ///  usual one.
+    /// </summary>
+    /// <param name="rate">Samples a second.</param>
+    [TestMethod]
+    [DataRow(AtariTapeWave.MinimumRate)]
+    [DataRow(44_100)]
+    public void ShortestToneReadsBack(int rate)
+    {
+        for (ushort length = 20; length < 40; length++)
+        {
+            ushort[] durations = [length, AtariTapeWave.ShortestTone, 33, length, AtariTapeWave.ShortestTone, 27, 40];
+            AtariTape copy = AtariTapeWave.Read(AtariTapeWave.Write(new([new(100, 600, [], durations)]), rate));
+            ushort[] read = copy.Blocks[0].Durations ?? [];
+            read.Should().HaveCount(durations.Length);
+            for (int i = 0; i < read.Length; i++)
+            {
+                Math.Abs(read[i] - durations[i]).Should().BeLessThanOrEqualTo(1);
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Noise just after a record leaves its bytes as they are and is kept as tone.
+    /// </summary>
+    [TestMethod]
+    public void NoiseAfterARecordIsKeptApart()
+    {
+        AtariTape tape = new([Records().Blocks[0], new(2, 600, [], [6])]);
+        AtariTape copy = AtariTapeWave.Read(AtariTapeWave.Write(tape));
+        copy.Blocks.Count.Should().Be(2);
+        copy.Blocks[0].Data.Should().Equal(tape.Blocks[0].Data);
+        copy.Blocks[1].Gap.Should().BeInRange(1, 4);
+        copy.Blocks[1].Durations.Should().ContainSingle();
+    }
+
+    /// <summary>
+    ///  A commercial tape goes to a recording and back with every byte.
+    /// </summary>
+    /// <param name="name">The tape.</param>
+    [TestMethod]
+    [DataRow("serpentine (atari 400) (side a).cas")]
+    [DataRow("zaxxon (1983, datasoft, inc.).cas")]
+    public void CommercialTapesSurviveARecording(string name)
+    {
+        string path = Path.Join(ExternalTestData.Root, "atari8-media", "tapes", name);
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
+        AtariTape tape = AtariTape.Load(File.ReadAllBytes(path));
+        AtariTape copy = AtariTapeWave.Read(AtariTapeWave.Write(tape));
+        copy.Blocks.SelectMany(block => block.Data).Should().Equal(tape.Blocks.SelectMany(block => block.Data));
+        copy.Duration.Should().BeApproximately(tape.Duration, 0.1);
+    }
+
+    /// <summary>
+    ///  Turbo chunks play as their pulses and are written back as they were.
+    /// </summary>
+    [TestMethod]
+    public void TurboChunksPlay()
+    {
+        // 10 kHz, falling first, high bit first: two pulses of 4 after 5 ms, $A0 with 0 as 2 and 1 as 6, and three states.
+        byte[] first =
+        [
+            .. "FUJI"u8, 1, 0, 0, 0, (byte)'T',
+            .. "pwms"u8, 2, 0, 5, 0, 0x10, 0x27,
+            .. "pwmc"u8, 3, 0, 5, 0, 4, 2, 0,
+            .. "pwmd"u8, 1, 0, 2, 6, 0xA0,
+            .. "pwml"u8, 6, 0, 0, 0, 10, 0, 20, 0, 5, 0
+        ];
+
+        // Rising first, low bit first.
+        byte[] second = [.. "pwms"u8, 2, 0, 2, 0, 0x10, 0x27, .. "pwmd"u8, 1, 0, 2, 6, 0x01];
+        byte[] cas = [.. first, .. second];
+        AtariTape tape = AtariTape.Load(cas);
+        tape.ToCas().Should().Equal(cas);
+        tape.Blocks.Count.Should().Be(4);
+
+        Levels(tape.Blocks[0]).Should().Equal((true, 50), (false, 2), (true, 2), (false, 2), (true, 2));
+        Levels(tape.Blocks[1]).Should().Equal(
+            (false, 3), (true, 3), (false, 1), (true, 1), (false, 3), (true, 3),
+            (false, 1), (true, 1), (false, 1), (true, 1), (false, 1), (true, 1), (false, 1), (true, 1), (false, 1), (true, 1));
+
+        Levels(tape.Blocks[2]).Should().Equal((false, 10), (true, 20), (false, 5));
+        Levels(tape.Blocks[3])[..4].Should().Equal((true, 3), (false, 3), (true, 1), (false, 1));
+
+        Action early = () => AtariTape.Load(cas.AsSpan(0, 9).ToArray().Concat(first[19..]).ToArray());
+        early.Should().Throw<InvalidDataException>().WithMessage("*pwms*");
+
+        // The changes of level, with each one's length in tenths of a millisecond.
+        static (bool Level, int Tenths)[] Levels(AtariTapeBlock block)
+        {
+            List<(bool, int)> levels = [];
+            double at = 0;
+            while (at < block.Duration - 1e-9)
+            {
+                bool level = block.LevelAt(at + 1e-7, out double until);
+                levels.Add((level, (int)Math.Round((until - at) * 10_000)));
+                at = until;
+            }
+
+            return [.. levels];
+        }
+    }
+
+    /// <summary>
+    ///  The codec tells the two formats apart and says what a recording loses.
+    /// </summary>
+    [TestMethod]
+    public void CodecReadsAndWritesBoth()
+    {
+        AtariTape tape = Records();
+        tape.Description = "Test";
+        new AtariTapeCodec().Encode(tape.Snapshot()).IsLossless.Should().BeTrue();
+        EncodedImage wave = new AtariTapeCodec("WAV").Encode(tape.Snapshot());
+        wave.Losses.Should().ContainSingle().Which.Should().Contain("description");
+        (AtariTape copy, AtariTapeCodec codec, bool losesSound) = AtariTapeCodec.Load(wave.Bytes);
+        losesSound.Should().BeFalse();
+        codec.Format.Should().Be("WAV");
+        copy.Blocks[0].Data.Should().Equal(tape.Blocks[0].Data);
+        AtariTapeCodec.Load(tape.ToCas()).Codec.Format.Should().Be("CAS");
+
+        // Without a description a recording loses nothing, but for tones too short to read back.
+        tape.Description = "";
+        new AtariTapeCodec("WAV").Encode(tape.Snapshot()).IsLossless.Should().BeTrue();
+        AtariTape tones = new([new(100, 600, [], [40, 2, 40])]);
+        new AtariTapeCodec("WAV").Encode(tones.Snapshot()).Losses.Should().ContainSingle().Which.Should().Contain("0.4 ms");
+        AtariTape fast = new([new(100, 2500, [0x55, 0x55, 0xFC, 0x12], Durations: null)]);
+        wave = new AtariTapeCodec("WAV").Encode(fast.Snapshot());
+        wave.IsLossless.Should().BeTrue();
+        AtariTapeCodec.Load(wave.Bytes).Tape.Blocks[0].Data.Should().Equal(fast.Blocks[0].Data);
+        fast = new([new(100, 19_200, [0x55, 0x55, 0xFC, 0x12], Durations: null)]);
+        new AtariTapeCodec("WAV").Encode(fast.Snapshot()).Losses.Should().ContainSingle().Which.Should().Contain("2500 baud");
     }
 }

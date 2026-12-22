@@ -938,7 +938,6 @@ solution-wide timing. The emulator cycle and PGO paths are unchanged.
 
 - The Model I's loop (`Trs80Machine.StepCycle`: the Z80 plus `Trs80Bus.Tick` per T-state).
 - The Disk II sequencer with a disk in the drive: two sequencer steps per CPU cycle.
-- The Kaypro in the Desktop's PGO corpus, which has no Kaypro workload; it runs on the Z80 core's general path.
 
 ## Machine-loop baselines (2026-11-29)
 
@@ -1192,7 +1191,8 @@ the debugger, and the user accepted it.
 ### Postponed
 
 To save credits, these wait: A5.3 and A5.4; D4 PRs 6–8; P-H2c and P-H2d; D5's capture for the remaining families; A9;
-feeding the P-H5 integrator in runs; the crystal-ratio clocks; and P-E2.
+feeding the P-H5 integrator in runs; and the crystal-ratio clocks. P-E2, which waited with them, was
+[done on 2026-12-21](#the-desktops-profile-trained-on-the-other-machines-2026-12-21).
 
 ## The 64 at Max speed (2026-12-02)
 
@@ -1507,6 +1507,87 @@ The rename cost `StepCycle`, the Model I and the CoCo what the retrain above had
 profile gives it back again. The Mockingboard's ranges do not overlap, a loss of 2%; the rest overlap or gain. Kept.
 Stepping and batching end alike on the IIe with the new build. The Lisa was not measured: its ROM dumps are not on
 this machine.
+
+## The Desktop's profile trained on the other machines (2026-12-21)
+
+P-E2. The Desktop's profile, last trained on 2026-12-13, covered the IIe, the 64 and six idle machines. The Altair,
+Kaypro II, Models II, III, 4 and 100, ColecoVision and Apple III ran natively at 43-71% of their JIT speed. Six of them,
+tried under the JIT without dynamic PGO, slowed as much or more, so the missing profile was the cost.
+The corpus now also trains the Apple-1, Apple III, C128, OSI 400, Models II, III, 4 and 100, Altair, Kaypro II,
+ColecoVision, Adam, Lisa and Alto, idle at their prompts: 25 workloads.
+
+Both sides are Native AOT publishes of `fb418574`, with the bundled profile and with the new one, the new one also with
+the compiler switch below. Each figure is the change in `--benchmark`'s `RunCycles` rate in two passes, the builds side
+by side on a core each and then swapped. The MHz are the first pass's.
+
+| Workload | Before, MHz | After, MHz | Change |
+| --- | ---: | ---: | ---: |
+| Altair | 69.0 | 193.4 | +180%, +205% |
+| Altair, disk | 60.5 | 157.9 | +161%, +159% |
+| Kaypro II | 67.3 | 169.5 | +152%, +153% |
+| Kaypro II, CP/M | 56.7 | 128.9 | +127%, +125% |
+| Model II | 46.8 | 95.6 | +104%, +101% |
+| Model 100 | 46.0 | 88.5 | +92%, +102% |
+| ColecoVision | 59.0 | 111.9 | +89%, +92% |
+| Model 4 | 71.6 | 110.5 | +54%, +56% |
+| Apple III | 37.9 | 58.1 | +54%, +54% |
+| Apple-1 | 87.8 | 130.1 | +48%, +51% |
+| OSI 400 | 99.3 | 142.2 | +43%, +42% |
+| Model III | 73.1 | 93.8 | +28%, +55% |
+| Adam | 9.4 | 12.5 | +33%, +35% |
+| C128 | 12.6 | 16.1 | +28%, +31% |
+| Lisa | 40.9 | 48.8 | +19%, +19% |
+| Atari 800 | 15.6 | 18.2 | +17%, +16% |
+| C64 | 16.9 | 18.9 | +12%, +12% |
+| Atari 800, DOS 2.0S disk in an 810 | 11.4 | 12.6 | +11%, +11% |
+| Apple IIe, Mockingboard | 31.1 | 34.2 | +10%, +11% |
+| Apple IIe, math | 53.2 | 58.2 | +9%, +11% |
+| C64, 1541 | 10.9 | 12.0 | +10%, +10% |
+| Apple IIe, graphics | 51.7 | 55.8 | +8%, +10% |
+| Alto | 44.7 | 48.8 | +9%, +9% |
+| Apple IIe, active disk | 36.0 | 38.5 | +7%, +6% |
+| C64, the training cartridge | 6.7 | 7.1 | +6%, +7% |
+| VIC-20 | 41.1 | 43.5 | +6%, 0% |
+| CoCo 3 | 32.5 | 32.9 | +1%, +2% |
+| Model I | 165.6 | 165.0 | 0%, +2% |
+| Model I, disk | 111.6 | 114.2 | +2%, 0% |
+| BBC Micro | 32.5 | 32.5 | 0%, +2% |
+| CoCo 2 | 49.0 | 49.0 | 0%, -1% |
+| PET | 56.3 | 55.9 | -1%, -1% |
+| PET, 4040 | 11.4 | 11.3 | -1%, -1% |
+| VIC-20, 1541 | 18.9 | 18.5 | -2%, -1% |
+| Apple IIe, idle | 54.4 | 53.4 | -2%, -3% |
+
+Correctness: with the new profile and the switch, a native build of the same code and a JIT build ran 35
+configurations, these among them, for 12 seconds of the machine's clock (4 for the Adam, Lisa and Alto). The program
+counter and picture along the way and the 64K the processor sees at the end were the same in each,
+leaving out the Apple III's $C000-$CFFF, where its clock reads the host's time.
+
+Kept. No loss is over 3%; the idle IIe, which the corpus does not train, comes nearest. The TI-99/4A is not measured:
+its ROMs were not on this machine. The Macintosh joined the Desktop later and is neither trained nor measured.
+
+Merged with `f27095b4`, whose later changes the profile was not trained on, the same comparison still gained, and no
+`RunCycles` rate fell by more than 4%. The Kaypro II gained less, 57% idle and 53-55% in CP/M (52.9 to 83.1 MHz idle):
+its serial input, keyboard sound and second model came after the training, so the next refresh should regain some.
+
+What training taught, the first point from two trainings of this corpus and the rest from throwaway profiles of an idle
+console harness:
+
+- Trainings differ. One on `2e5b9ea3` left the 64 at its old speed on `fb418574`, though only comments had changed in
+  the 64's code between them; the retraining on `fb418574`, kept here, gave it 12%. The idle IIe went the other way,
+  from 10-12% faster to 2-3% slower, but its bus had changed, so that may not be chance. Measure every machine after
+  each training, and don't put a change of that size on one machine down to its code alone.
+- Training the CoCo 3 as well took 13% from the CoCo 2, whose code it shares over another bus, for 11% on the CoCo 3.
+  It is left out.
+- Merging new training into the old profile kept the old one's stale entries: the Atari 800 ran at 16.0 MHz with them
+  and 19.5-20.0 without. Train the corpus afresh.
+- .NET 11.0.0 miscompiled `AssemblyAlsoNames.Collect` with one of these profiles: a `foreach` over a collection it
+  doesn't change threw "Collection was modified", so the Apple-1, IIe and C128 didn't start. The profile kept here
+  does not trigger it, but another could, so the Desktop is compiled with
+  `JitObjectStackAllocationConditionalEscape=0`, which cured it. On eight machines it cost nothing: every rate was
+  within 3%, but for the Altair, up to 6% faster.
+- A copy of the 6502 of its own for the Atari, 64 and BBC, through a struct over each bus, gave 1-2% natively with a
+  profile trained on it. Rejected again.
 
 ## Renderers, the 410 and the VIC's sound (2026-12-21)
 

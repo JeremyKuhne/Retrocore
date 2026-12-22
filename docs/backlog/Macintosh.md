@@ -229,7 +229,6 @@ What is missing:
 - the BBU's map and timing;
 - the NCR 5380, a SCSI bus and hard disk, and partitioned disk images;
 - the ADB transceiver (and a PIC1654S core), the ADB keyboard and mouse;
-- trap names for the debugger and disassembler;
 - MFS and HFS readers.
 
 ## Evidence
@@ -271,6 +270,10 @@ What is missing:
 - **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k` or `mac512k`, with the
   `disks`, `externalDrive`, `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and
   RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
+- **The traps' names** (phase 5): `MacTraps`, from *Inside Macintosh* III's and IV's appendices [23] [24], whose two
+  tables each agree. The Disassembly view writes trap words as macros, and the call stack takes one as a call that
+  returns after it and names the routine it reached. A routine that returns through an address register, as Pascal's
+  do, is followed until it returns (`MacTrapsTests`, `M68000CallStackTests`, `MacDebugTargetTests`).
 - **The clients:** both models are in the extension's and the Desktop's catalogs and can be projects' machines, with the
   mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or Command held with the
   mouse, are left.
@@ -385,7 +388,8 @@ Then, from the documents (and the dumps where they hold the answer):
 - `MacDebugTarget` as the Lisa's: the 68000's registers, memory through the bus without side effects, the call stack,
   the devices' media slots (two floppy drives, SCSI disks) that snapshot, lock and save. The 128K's and 512K's
   target is built; the SCSI disks come with the Plus.
-- Trap names in the disassembler and call stack, and low-memory globals' names [3] [4].
+- Trap names in the disassembler and call stack, built, and low-memory globals' names [3] [4].
+- Breakpoints on a trap by name, as the Apple III has on SOS's calls.
 
 ### 6. Media and software
 

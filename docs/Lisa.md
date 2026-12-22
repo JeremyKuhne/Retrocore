@@ -117,11 +117,13 @@ mode's, where the ROM is at every address with bits 14-16 clear. A breakpoint at
 there when the 68000 gets to it. The Variables view shows `D0`-`D7`, `A0`-`A7` (A7 the active stack pointer), `USP`,
 `SSP`, `PC`, `SR` and `CCR`, and expressions read memory as `[address]`, `[address].w` or `[address].l`.
 
-The call stack follows `JSR`, `BSR` and `TRAP` on the user and supervisor stacks, and the interrupts, traces, bus and
-address errors and the exceptions an instruction takes (`CHK`, a division by zero, an illegal opcode) as frames on the
-supervisor stack ([`M68000CallStack`](../src/Retrocore.Hosting/M68000CallStack.cs)). Scrolling back in the
-Disassembly view finds the instructions before an address on even addresses, as the 68000's are, and lists words that
-are no instruction as `.dbyt`.
+The call stack follows `JSR`, `BSR`, `TRAP` and the words from `$A000` to `$AFFF`, which MacWorks' system calls are, on
+the user and supervisor stacks, and the interrupts, traces, bus and address errors and the exceptions an instruction
+takes (`CHK`, a division by zero, an illegal opcode) as frames on the supervisor stack
+([`M68000CallStack`](../src/Retrocore.Hosting/M68000CallStack.cs)). The Lisa's own systems' calls, a word from `$A000`
+with the rest of the routine's address in the next, are followed only into the system's handler, so a step over one
+stops there. Scrolling back in the Disassembly view finds the instructions before an address on even addresses, as the
+68000's are, and lists words that are no instruction as `.dbyt`.
 
 The keyboard types ASCII through the Lisa's keys, holding Shift for capitals; the Lisa has no control key. It is a US
 keyboard: its COP reports the US layout (`$BF`). The `lisa/mouse` request moves the mouse `dx` steps right and `dy`

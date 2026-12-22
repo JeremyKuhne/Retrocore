@@ -386,6 +386,103 @@ public sealed class MacDebugTargetTests
         }
     }
 
+    /// <summary>
+    ///  With Apple's ROM, the disassembly writes trap words as their macros, a routine one reached is named with it in
+    ///  the call stack, a step out returns after the word, and a step over runs the call.
+    /// </summary>
+    /// <param name="id">The machine.</param>
+    [TestMethod]
+    [DataRow("mac128k")]
+    [DataRow("mac512k")]
+    public void TrapsAreCallsByName(string id)
+    {
+        MacRoms.LoadMachineOrSkip(id == "mac512k" ? MacModel.Mac512K : MacModel.Mac128K);
+        string folder = Directory.CreateTempSubdirectory("retrocore-mac-").FullName;
+        try
+        {
+            string source = Path.Join(folder, "program.s");
+            File.WriteAllText(source, """
+                .cpu M68000
+                        SUBQ.W #4,A7
+                        .dbyt $A975                 ; TickCount
+                        MOVE.L [A7]+,D3
+                        MOVEQ #16,D0
+                        .dbyt $A71E                 ; NewPtr ,SYS,CLEAR
+                        MOVE.L A0,D4
+                        CLR.L -[A7]
+                        PEA [$5678].W
+                        PEA [$1234].W
+                        .dbyt $A858                 ; BitAnd, which pulls its return address first
+                        MOVE.L [A7]+,D5
+                        .dbyt $A0FF
+                Done:   BRA Done
+                """);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = id,
+                ["romDirectory"] = MacRoms.Directory,
+                ["source"] = source,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            MacDebugTarget target = Target(client);
+            JsonArray listing = client.Request("disassemble", new()
+            {
+                ["memoryReference"] = "0x010000",
+                ["instructionCount"] = 12
+            }).Array("instructions") ?? [];
+
+            listing.Select(row => row?["instruction"]?.GetValue<string>()).Should().ContainInOrder(
+                "_TickCount", "_NewPtr ,SYS,CLEAR", "_BitAnd", ".dbyt $A0FF");
+
+            // The dispatch table's words are half offsets from the ROM's base, which the dispatcher adds at $2AE.
+            Span<byte> ram = target.Machine.Bus.Ram;
+            uint routine = BinaryPrimitives.ReadUInt32BigEndian(ram[0x2AE..])
+                + (2u * BinaryPrimitives.ReadUInt16BigEndian(ram[(0x400 + (2 * 0x175))..]));
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = $"0x{routine:X6}" })
+            });
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            target.ProgramCounter.Should().Be(routine);
+            JsonArray frames = client.Request("stackTrace", new() { ["threadId"] = 1 }).Array("stackFrames") ?? [];
+            frames.Should().HaveCount(2);
+            frames[0].String("name").Should().EndWith("(_TickCount)");
+            frames[1].String("instructionPointerReference").Should().Be("0x010002");
+
+            client.Request("stepOut", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("step");
+            target.ProgramCounter.Should().Be(0x01_0004, "the call returns after its word");
+            for (int step = 0; step < 3; step++)
+            {
+                client.Request("next", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            target.ProgramCounter.Should().Be(0x01_000A, "a step over runs the call");
+            for (int step = 0; step < 6; step++)
+            {
+                client.Request("next", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            target.ProgramCounter.Should().Be(0x01_001A, "the routine returns through a register");
+            target.Machine.Processor.Registers.D5.Should().Be(0x1230);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     private static MacDebugTarget Target(DapTestClient client) => (MacDebugTarget)(typeof(DebugSession)
         .GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
         ?.GetValue(client.Session) ?? throw new AssertFailedException("No target field."));

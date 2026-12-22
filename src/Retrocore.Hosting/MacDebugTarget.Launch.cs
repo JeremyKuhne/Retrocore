@@ -45,15 +45,7 @@ internal sealed partial class MacDebugTarget
     internal static MacDebugTarget Launch(JsonObject args)
     {
         MacModel model = args.String("machine") == DebugMachines.Mac512K ? MacModel.Mac512K : MacModel.Mac128K;
-        string needed = $"MAME's {model.Id} set unzipped, in its folder or alone";
-        (MacintoshMachine machine, _) = LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            directory => LaunchRoms.Load(() => new MacintoshMachine(model, LoadRom(directory, model)), needed),
-            () => throw new ArgumentException(
-                $"The {model.Name} needs its ROM, which the SDK can't build yet: set romDirectory or {RomVariable} to "
-                    + $"{needed}."));
+        MacintoshMachine machine = new(model, ChooseRom(args, model));
 
         string?[] disks = args.ImagePaths("disks", "System.dc42");
         if (disks.Length > 2) { throw new ArgumentException($"The {model.Name} has two floppy drives."); }
@@ -80,6 +72,39 @@ internal sealed partial class MacDebugTarget
         machine.Step();
         target.ToBoundary();
         return target;
+    }
+
+    /// <summary>
+    ///  Says why a launch would find no ROM. Another fault, such as a chip of the wrong size, is still an exception.
+    /// </summary>
+    /// <param name="machine">The launch's machine, <c>mac128k</c> or <c>mac512k</c>.</param>
+    /// <param name="args">The launch's other arguments.</param>
+    /// <returns>The reason, without its full stop, or null when the ROM is there.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump cannot be read.</exception>
+    internal static string? MissingRoms(string machine, JsonObject args)
+    {
+        try
+        {
+            ChooseRom(args, machine == DebugMachines.Mac512K ? MacModel.Mac512K : MacModel.Mac128K);
+            return null;
+        }
+        catch (MissingRomsException exception)
+        {
+            return exception.Message.TrimEnd('.');
+        }
+    }
+
+    private static byte[] ChooseRom(JsonObject args, MacModel model)
+    {
+        string needed = $"MAME's {model.Id} set unzipped, in its folder or alone";
+        return LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            directory => LaunchRoms.Load(() => LoadRom(directory, model), needed),
+            () => throw new MissingRomsException(
+                $"The {model.Name} needs its ROM, which the SDK can't build yet: set romDirectory or {RomVariable} to "
+                    + $"{needed}.")).Roms;
     }
 
     /// <summary>

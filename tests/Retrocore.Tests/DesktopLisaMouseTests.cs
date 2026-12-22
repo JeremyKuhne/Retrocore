@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Avalonia.Input;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Machines.Macintosh;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Retrocore Desktop moves the Lisa's mouse by steps, through its debug target's <c>lisa/mouse</c>, where an Apple II's
-///  mouse card is put at a place.
+///  Retrocore Desktop moves the Lisa's and the Macintosh's mice by steps, through their debug targets' <c>lisa/mouse</c>
+///  and <c>mac/mouse</c>, where an Apple II's mouse card is put at a place.
 /// </summary>
 [TestClass]
 public sealed class DesktopLisaMouseTests
@@ -51,6 +53,56 @@ public sealed class DesktopLisaMouseTests
 
         using MachineHost apple = new(new JsonObject { ["machine"] = "apple2" });
         apple.HasSteppingMouse.Should().BeFalse("an Apple II's mouse card is put at a place");
+    }
+
+    /// <summary>
+    ///  The Macintosh's mouse steps as the Lisa's does, and Ctrl with a letter types Command with it.
+    /// </summary>
+    [TestMethod]
+    public void MacintoshMouseStepsAndCtrlIsCommand()
+    {
+        string folder = MacDebugTargetTests.RomFolder();
+        try
+        {
+            using MachineHost host = new(new JsonObject { ["machine"] = "mac128k", ["romDirectory"] = folder });
+            host.SteppingMouseButtons.Should().Be(1);
+            MacDebugTarget target = (typeof(MachineHost).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(host) as MacDebugTarget) ?? throw new AssertFailedException("No Macintosh target.");
+
+            host.StepMouse(3, -2, pressed: true);
+            MacMouse mouse = target.Machine.Bus.Mouse;
+            (mouse.PendingRight, mouse.PendingDown, mouse.ButtonPressed).Should().Be((3L, -2L, true));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        KeyMap.Code("mac128k", Key.Q, KeyModifiers.Control).Should().Be(MacKeyboard.CommandA + 16);
+        KeyMap.Code("mac512k", Key.Enter, KeyModifiers.None).Should().Be(13);
+        KeyMap.Code("lisa", Key.Q, KeyModifiers.Control).Should().Be(17);
+    }
+
+    /// <summary>
+    ///  A Macintosh's second disk plugs its external drive in, and leaves with it.
+    /// </summary>
+    [TestMethod]
+    public void MacintoshExternalDriveTakesItsDisk()
+    {
+        JsonObject two = new() { ["machine"] = "mac128k", ["disks"] = new JsonArray("a.dc42", "b.dc42") };
+        MachineChoice drive = (MachineCatalog.Find(two) ?? throw new AssertFailedException("No Macintosh."))
+            .Choices.Single(choice => choice.Option == "externalDrive");
+
+        MachineCatalog.Value(drive, two).Should().Be(expected: true);
+        JsonObject one = MachineCatalog.WithSetting(two, drive, value: false);
+        one.ToJsonString().Should().Be(new JsonObject
+        {
+            ["machine"] = "mac128k",
+            ["disks"] = new JsonArray("a.dc42")
+        }.ToJsonString());
+
+        MachineCatalog.Value(drive, one).Should().Be(expected: false);
+        MachineCatalog.WithSetting(one, drive, value: true)["externalDrive"]?.GetValue<bool>().Should().BeTrue();
     }
 
     /// <summary>

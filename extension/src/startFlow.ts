@@ -394,6 +394,10 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const implied = controller !== undefined ? controller.default === false : trs80;
     if (implied && disks.length !== 0 && configuration.diskController === undefined) options.diskController = true;
 
+    // A Macintosh's second disk brings its external drive likewise; the setup's run is the first disk alone.
+    const external = machine.choices.find(choice => choice.option === "externalDrive");
+    if (external !== undefined && settingValue(external, configuration) === true) options.externalDrive = true;
+
     const source = text("source");
     if (source !== undefined) {
         // A DOS 3.2 disk is kept as one, as the 13-sector controller its saved machine records needs it.

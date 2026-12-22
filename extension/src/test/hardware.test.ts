@@ -104,6 +104,12 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(savedLisa, { ...lisa, profile: "B.dc42" }), undefined, "a different ProFile image starts afresh");
     assert.equal(restorable(savedLisa, { ...lisa, floppyDrive: "800K" }), undefined, "a different Lisa floppy starts afresh");
 
+    // A Macintosh's saved machine belongs to the drives it was saved with.
+    const mac = { machine: "mac128k", externalDrive: true };
+    const savedMac = { fingerprint: fingerprint(mac), configuration: { media: { disk2: { path: "A.dc42" } } } };
+    assert.deepEqual(restorable(savedMac, mac), savedMac.configuration);
+    assert.equal(restorable(savedMac, { ...mac, externalDrive: false }), undefined, "without the external drive it starts afresh");
+
     // A 64's saved machine belongs to the cartridge it was saved with.
     const c64 = { machine: "c64", cartridge: "a.crt" };
     const saved64 = { fingerprint: fingerprint(c64), configuration: { cards: { "8": "1541" } } };

@@ -146,7 +146,7 @@ Hardware details, system sources, media formats, and launch options are covered 
   [Atari 400 and 800](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
-  [Kaypro II](docs/Kaypro.md) · [ColecoVision and Coleco Adam](docs/backlog/ColecoAdam.md) ·
+  [Kaypro II](docs/Kaypro.md) · [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md) ·
   Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
 - **Motorola 6809E, or Hitachi 6309E:** [TRS-80 Color Computer 1, 2, and 3](docs/Coco.md)
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)

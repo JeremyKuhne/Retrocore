@@ -20,8 +20,8 @@ is a later step.
   manual doesn't name.
 - **CVPG**: `CTRL_PORT_PTR` and `DATA_PORT_PTR`, OS7's operand bytes that `PORT_COLLECTION` reads ([Os7.md](Os7.md),
   OS7-3).
-- Not used: archive.org's `coleco-adam-technical-manual-eos6-os7`, which holds Coleco's EOS listing. The plan
-  ([ColecoAdam.md](../backlog/ColecoAdam.md), phase 7) writes the SDK's own sources and doesn't follow it.
+- Not used: archive.org's `coleco-adam-technical-manual-eos6-os7`, which holds Coleco's EOS listing. The SDK's
+  sources are its own and don't follow it ([ColecoAdam.md](../ColecoAdam.md#roms)).
 
 ## How it was done
 

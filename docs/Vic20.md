@@ -7,7 +7,7 @@ Retrocore's VIC-20 is [`Vic20Machine`](../src/Retrocore.Machines.Commodore/Vic20
 so it needs no dumps, and neither do its drives.
 
 This guide covers what it emulates, its ROMs and their sources, and how to debug on it.
-[The plan](backlog/Commodore.md) has what is still to come, with the 64 and the 128.
+[The backlog](backlog/Commodore.md) has what is left, with the 64 and the 128.
 
 ## The machine
 

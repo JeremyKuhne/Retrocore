@@ -1,6 +1,6 @@
 # Microsoft 6502 BASIC, AppleSoft and PET BASIC: conversion log
 
-The BASIC sources (plan item B5): the shared Microsoft modules
+The BASIC sources: the shared Microsoft modules
 `src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.*.asm`, AppleSoft's
 `src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft*.asm`, and Commodore's
 `src/Retrocore.Machines.Commodore/Roms/Basic/{Basic1,Basic2,Basic4,Commodore.*}.asm`. Together they assemble eight
@@ -457,7 +457,7 @@ Commodore's BASIC 4 disk, monitor and record files, BASIC 1's patches, and the s
 ### X8. The order of the module PRs
 
 - **Recommendation:**
-  1. **Prerequisites:** the tool change for `Also:` in macros (D2), plan item B4's rename-proof test helper, and
+  1. **Prerequisites:** the tool change for `Also:` in macros (D2), a rename-proof test helper, and
      symbol lookups by `Also:` in the debug hosts (X9). The first is merged (#132); the other two are in place
      (`tests/Retrocore.Tests/BasicNames.cs`, and `SymbolsWithHistoricalNames` in the hosts).
   2. **The workspace:** both Equates files, the layouts (X3), and the tokens and error codes in both dispatch-tables
@@ -593,8 +593,8 @@ code; these were wrong and are changed in the table:
 - DECCNT is `DigitCount`: FIN counts the digits after the point there, FOUT those before it.
 - RNDX is `RandomValue`, because of IIeEquates' `RandomSeed`.
 
-Still open (used as glossary names in the table, with scoped aliases proposed in the parts' notes). The owner decides
-these at B6 ([the alignment plan](../backlog/ConversionAlignment.md)), as each module that uses them is converted:
+Open when the table was drafted (used as glossary names in it, with scoped aliases proposed in the parts' notes), and
+settled as the modules that use them were converted, whose definitions give the old names in `Also:`:
 
 - SIZE and OLDOV: the collector's offset and the math package's guard byte, not a jump's operand (D-Q3, A,
   B2).
@@ -1504,7 +1504,7 @@ Found in the code (documented, not fixed):
   program's uses of BASIC by these sources' names, so every program that calls AppleSoft's entries (`jsr FRMEVL`,
   `jsr HPOSN`) disassembles with the new names after the conversion. The ASTIL index's entries are what programs
   call most, so their new names matter most.
-- **The tests** look labels up through `BasicNames` (plan item B4), which finds a label by its Microsoft name or
+- **The tests** look labels up through `BasicNames`, which finds a label by its Microsoft name or
   its new one (X9).
 - **The debug hosts** look up BASIC's workspace by name (X9).
 - **The overlays** (D6) keep Microsoft's names: they are the oracle, and the table does not touch them.

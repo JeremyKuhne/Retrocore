@@ -20,8 +20,8 @@ maintained style, with a rename table for the owner to review, is a later step.
 - **SDK**: names made for this source where the manual has none, in Coleco's style (upper case with underscores):
   the routines behind the jump table that Appendix F doesn't name, OS7's internal routines and tables, the font and
   the title screen's logo.
-- Not used: archive.org's `coleco-adam-technical-manual-eos6-os7`, which holds Coleco's OS7 listing. The plan
-  ([ColecoAdam.md](../backlog/ColecoAdam.md), phase 7) writes the SDK's own sources and doesn't follow it.
+- Not used: archive.org's `coleco-adam-technical-manual-eos6-os7`, which holds Coleco's OS7 listing. The SDK's
+  sources are its own and don't follow it ([ColecoAdam.md](../ColecoAdam.md#roms)).
 
 ## How it was done
 

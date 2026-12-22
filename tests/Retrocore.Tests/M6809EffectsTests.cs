@@ -24,7 +24,8 @@ public class M6809EffectsTests
     // postbyte's registers vary from case to case.
     private const int CasesPerEncoding = 1024;
 
-    // Cycles past the longest instruction the test runs, a block transfer of $107 bytes at 3 a byte.
+    // Cycles past the longest instruction the test runs, a block transfer of $1FF bytes (W of $1xx with any
+    // F) at 3 a byte.
     private const int LongestTransfer = 4096;
 
     // The registers a test can set and read one at a time: those without parts, but CC, whose bits are the flags,
@@ -251,7 +252,8 @@ public class M6809EffectsTests
             InstructionEffects union = default;
             int before = failures.Count;
 
-            // The HD6309's compares have more cases, for a low byte or one register of its fifteen to matter.
+            // The HD6309's compares and register operations have more cases, for a low byte or one register of its
+            // fifteen to matter.
             bool rare = hd6309 && mnemonic.StartsWith("CMP", StringComparison.Ordinal);
             int cases = CasesPerEncoding * (form.Name == "Operands" || rare ? 8 : 1);
             for (int index = 0; index < cases && failures.Count == before; index++)

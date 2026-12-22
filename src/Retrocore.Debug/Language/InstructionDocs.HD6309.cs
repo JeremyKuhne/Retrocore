@@ -134,8 +134,8 @@ internal static partial class InstructionDocs
         ReferenceEquals(set.Description, M6809Isa.Description)
             || ReferenceEquals(set.Description, HD6309Isa.Description);
 
-    // What a mnemonic does on the set's CPU, or null for one it does not have: the MC6809's undocumented instructions
-    // trap on the HD6309.
+    // What a mnemonic does on the set's CPU, or null for one it does not have: the HD6309 has none of the MC6809's
+    // undocumented instructions, whose opcodes trap or are its own instructions.
     private static string? M6809Summary(string mnemonic, InstructionSet set)
     {
         bool hd6309 = ReferenceEquals(set.Description, HD6309Isa.Description);

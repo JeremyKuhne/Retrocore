@@ -12,9 +12,10 @@ namespace Retrocore.Cpu.M6809;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The encodings follow The 6309 Book (Burke &amp; Burke). A bit instruction's postbyte has the register in bits
-///   6-7, the source's bit number in bits 3-5 and the destination's in bits 0-2, so <c>STBT</c> has the register's
-///   bit where the others have memory's.
+///   The encodings follow The 6309 Book (Burke &amp; Burke), and for the register of zeros and <c>STBT</c>'s bit
+///   numbers the HD63B09EP Technical Reference Guide (Simpson and DeKok). A bit instruction's postbyte has the
+///   register in bits 6-7, the source's bit number in bits 3-5 and the destination's in bits 0-2, so <c>STBT</c> has
+///   the register's bit where the others have memory's.
 ///  </para>
 /// </remarks>
 internal sealed class HD6309PostbyteCodec : M6809PostbyteCodec
@@ -506,9 +507,12 @@ internal sealed class HD6309PostbyteCodec : M6809PostbyteCodec
         return HasStep(text[..comma].Trim(), first) && HasStep(text[(comma + 1)..].Trim(), second);
     }
 
-    private static bool HasStep(ReadOnlySpan<char> text, string step) => step.Length == 0
-        ? text.IsEmpty || text[^1] is not ('+' or '-')
-        : text.EndsWith(step.AsSpan(), StringComparison.Ordinal);
+    private static bool HasStep(ReadOnlySpan<char> text, string step)
+    {
+        if (!text.EndsWith(step.AsSpan(), StringComparison.Ordinal)) { return false; }
+        text = text[..^step.Length];
+        return text.IsEmpty || text[^1] is not ('+' or '-');
+    }
 
     private static bool TryParseBlock(
         OperandFieldKind kind,

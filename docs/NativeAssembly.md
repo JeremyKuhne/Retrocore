@@ -729,7 +729,8 @@ Table:  .dbyt $1234
 | `R1+,R2+` `R1-,R2-` `R1+,R2` `R1,R2+` | `TFM`: the source's and destination's addresses, from `D`, `X`, `Y`, `U` or `S`, and how they step. W is the length. |
 | `R,bit,address,bit` | `BAND`, `BIAND`, `BOR`, `BIOR`, `BEOR`, `BIEOR`, `LDBT` and `STBT`: `A`, `B` or `CC` and its bit, then a direct-page byte and its bit. A bit is a digit, 0 to 7. |
 
-`LSLD` is accepted for `ASLD`. The 6809's undocumented instructions trap on the 6309, so it has none of them.
+`LSLD` is accepted for `ASLD`. The 6309 has none of the 6809's undocumented
+instructions: their opcodes trap on the 6309 or are its own instructions.
 
 ```asm
 .cpu HD6309

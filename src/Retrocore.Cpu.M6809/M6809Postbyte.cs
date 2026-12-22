@@ -839,7 +839,7 @@ internal static class M6809Postbyte
     }
 
     /// <summary>
-    ///  Finds the last comma outside parentheses.
+    ///  Finds the last comma outside parentheses, brackets and quotes.
     /// </summary>
     /// <param name="text">The operand.</param>
     /// <returns>Its position, or -1.</returns>

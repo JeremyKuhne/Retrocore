@@ -5,10 +5,11 @@
 # The Hitachi HD6309's instruction-set description: the MC6809's documented instructions (see M6809Isa.txt, whose
 # syntax this keeps) and the HD6309's own, for the assembler, disassembler and tools.
 #
-# The added mnemonics and operands are The 6309 Book's (Burke & Burke): TFM X+,Y+ and OIM #$80,FLAGS as written there,
-# and the bit instructions as its examples have them, LDBT A,7,FLAGS,2: a register, its bit, a direct-page address and
-# its bit. The HD63B09EP Technical Reference Guide (Simpson and DeKok) and docs/backlog/M6809-CoCo.md settle where the
-# Book is wrong, as for STBT's bit numbers.
+# The added mnemonics and operands are The 6309 Book's (Burke & Burke), such as TFM X+,Y+ and OIM #$80,<FLAGS. The bit
+# instructions are as its LDBT and STBT examples have them, LDBT A,7,FLAGS,2: a register, its bit, a direct-page
+# address and its bit. Elsewhere the Book writes A.7,FLAGS.2, which this syntax does not take.
+# docs/backlog/M6809-CoCo.md records where the HD63B09EP Technical Reference Guide (Simpson and DeKok) differs from the
+# Book, as for STBT's bit numbers, and which was chosen.
 #
 # An opcode the HD6309 does not define traps through $FFF0, so none is listed; nor are the few the Guide lacks that the
 # Book's card has (NEGW, ASRW and ASLW).
@@ -21,10 +22,10 @@ address-bits 16
 angle-widths
 registers A:8 B:8 D:16 E:8 F:8 W:16 Q:32 X:16 Y:16 U:16 S:16 V:16 DP:8 CC:8 MD:8 PC:16
 flags CC E=7 F=6 H=5 I=4 N=3 Z=2 V=1 C=0
-flag E entire "Set when the complete register state was stacked for an interrupt, so RTI pulls all registers; cleared by FIRQ so RTI pulls only CC and PC."
-flag F fast-interrupt "Set to mask FIRQ interrupts, by reset, FIRQ, NMI and SWI."
+flag E entire "Set when the complete register state was stacked for an interrupt, so RTI pulls all registers; cleared by FIRQ so RTI pulls only CC and PC, unless MD bit 1 has FIRQ stack every register."
+flag F fast-interrupt "Set to mask FIRQ interrupts, by reset, FIRQ, NMI, SWI and the traps."
 flag H half-carry "Set when an 8-bit add carries out of bit 3; DAA uses it to correct packed BCD results."
-flag I interrupt "Set to mask IRQ interrupts, by reset, IRQ, FIRQ, NMI and SWI."
+flag I interrupt "Set to mask IRQ interrupts, by reset, IRQ, FIRQ, NMI, SWI and the traps."
 flag N negative "Set when a result's most significant bit is 1, a negative number in two's complement."
 flag Z zero "Set when a result is zero, or when a compare finds the values equal."
 flag V overflow "Set when signed arithmetic overflows two's-complement range."

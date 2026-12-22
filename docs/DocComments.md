@@ -204,7 +204,8 @@ checked line by line:
 
 - **Registers** are the CPU's own letters: `A X Y S P PC` on the 6502; `A F B C D E H L I R`, the pairs
   `AF BC DE HL IX IY SP PC` and the alternates `AF' BC' DE' HL'` on the Z80, where alternates may run
-  together, as in `C'H'L'`; `A B D X Y U S DP CC PC` on the 6809; and `A F B C D E H L BC DE HL PSW SP PC` on
+  together, as in `C'H'L'`; `A B D X Y U S DP CC PC` on the 6809, with
+  `E F W Q V MD` on the 6309; and `A F B C D E H L BC DE HL PSW SP PC` on
   the 8080 and 8085.
 - **Flags** are always words, the same on every CPU, so a flag never reads as a register: the Z80's `C` is
   the register and its carry is `carry`. An entry says what the flag means when set, or says set and clear:

@@ -1746,7 +1746,8 @@ public class AnalysisSoundnessTests
     }
 
     /// <summary>
-    ///  The HD6309's instructions that change memory without a register to store change what was saved there.
+    ///  The HD6309's own ways to write memory change what was saved there: in place, a bit, a block, and four bytes from
+    ///  below.
     /// </summary>
     /// <param name="change">The instruction.</param>
     [TestMethod]

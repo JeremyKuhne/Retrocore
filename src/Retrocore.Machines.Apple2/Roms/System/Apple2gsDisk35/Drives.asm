@@ -164,7 +164,7 @@
     rts
 .endproc
 
-;; Moves the head by tracks, and waits about half a millisecond after the last.
+;; Moves the head by tracks, and waits about 0.14 ms after the last, at the fast speed.
 ;; In: X = the count of tracks
 ;; Keeps: Y
 .proc StepHead
@@ -186,10 +186,10 @@
     rts
 .endproc
 
-;; Waits.
-;; In: A = the milliseconds
-;; Keeps: A, X, Y
-.proc WaitAndKeep
+;; Waits twice as long as <Wait>: calls it, and falls into it.
+;; In: A = half the milliseconds
+;; Keeps: X, Y
+.proc WaitTwice
     pha
     jsr Wait
     pla
@@ -222,7 +222,7 @@
     rts
 .endproc
 
-;; Moves the head out until the drive says it is on track 0.
+;; Moves the head out by 80 tracks, and waits until the drive says it is on track 0.
 ;; Out: carry = set when it never does
 ;; Out: HeadTracks = 0 for the drive
 .proc FindTrack0
@@ -232,15 +232,15 @@
     jsr StepHead
     ldx #TRACKS
 
-    ;; Looks for track 0 every 7 ms: it takes the drive a time to say so.
-    NextStep:
+    ;; Looks at the drive's line every 7 ms, up to 80 times.
+    NextLook:
     lda #7
     jsr Wait
     lda #SENSE_NOT_AT_TRACK_0
     jsr SenseLine
     bpl Found
     dex
-    bne NextStep
+    bne NextLook
     sec
     bra SetTrack
 
@@ -397,7 +397,8 @@ DiskLines:
     .byte SENSE_WRITE_ENABLED, SENSE_NO_DISK, SENSE_SWITCHED
 .assert * - DiskLines = DISK_LINES, "There are three lines."
 
-;; Turns the motor on when it is off, and waits for it: 275 ms the first time after a disk went in, and 50 ms later.
+;; Turns the motor on when it is off, and waits for it: 550 ms the first time after a disk went in, and 100 ms
+;; later, since each wait is <WaitTwice>'s.
 ;; In: Drive = the drive
 ;; Out: X = the drive, if the motor was off
 .proc StartMotor
@@ -407,10 +408,10 @@ DiskLines:
     jsr SendCommand::Strobe
     ldx a:Drive
     lda a:SpinUpTimes,x
-    jsr WaitAndKeep
+    jsr WaitTwice
     lda #SPIN_UP_TIME
     sta a:SpinUpTimes,x
-    jsr WaitAndKeep
+    jsr WaitTwice
 
     ;; The motor turns.
     Return:

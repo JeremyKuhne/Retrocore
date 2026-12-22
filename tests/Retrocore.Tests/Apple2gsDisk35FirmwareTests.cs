@@ -49,7 +49,7 @@ public class Apple2gsDisk35FirmwareTests
         Call(machine, ReadBlock, [0x07, 0x00, 0x00]).Should().Be((0, false));
         Bytes(machine, 513).Should().Equal([.. Enumerable.Repeat((byte)7, 512), 0x00]);
 
-        // The tags come first: the disk's are all zeros. ROM 00 takes the number's low byte for its high byte too.
+        // The tags come first: the disk's are all zeros. ROM 00 leaves the number's low byte in its high byte too.
         (byte Error, bool Carry) read = Call(machine, Read, [0x0C, 0x02, 0x08, 0x00, 0x00]);
         if (version == Apple2gsRomVersion.Rom00)
         {
@@ -74,7 +74,7 @@ public class Apple2gsDisk35FirmwareTests
     [DataRow(Apple2gsRomVersion.Rom03)]
     public void HooksCallAProgramsRoutine(Apple2gsRomVersion version)
     {
-        // INC $001100 with its bank, which needs A: PHA, LDA, INC, STA, PLA and RTL.
+        // Adds 1 to $001100: PHA, LDA, INC, STA, PLA, CLC and RTL.
         Apple2gsMachine machine = MachineWithDisk(version);
         Poke(machine, Hook, [0x48, 0xAF, 0x00, 0x11, 0x00, 0x1A, 0x8F, 0x00, 0x11, 0x00, 0x68, 0x18, 0x6B]);
         Poke(machine, 0x1100, [0]);
@@ -134,7 +134,7 @@ public class Apple2gsDisk35FirmwareTests
         for (int i = 0; i < image.Length; i++) { image[i] = (byte)(i / 512); }
         machine.Bus.MegaII.Disks.Drive35(drive: 1).Insert(Disk35Disk.Load(image));
 
-        // The first call finds the drives.
+        // The first call with the disk in starts its drive.
         Call(machine, Status, [0]);
         return machine;
     }

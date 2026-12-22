@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ;; The tables of the disk's format, the hooks and the marks ($5691-$5857).
 
-;; The milliseconds that the disk takes to its speed when a format starts a zone of 16 tracks.
+;; Half the milliseconds that a format gives the disk to its speed when it starts a zone of 16 tracks, for <WaitTwice>.
 SpeedChangeTimes:
     .byte $96, $19, $19, $19, $19
 

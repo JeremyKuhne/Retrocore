@@ -8,7 +8,7 @@
 
 ;; Runs <Command> for the drive that has <Unit>.
 ;; In: Unit = the unit
-;; Out: carry = set for an error, with <ErrorCode>
+;; Out: carry = set for an error, with <ErrorCode>; <Initialize> gives no answer in the carry
 .proc RunCommandDefault
     lda a:DrivesWithoutUnit
     bne ClearErrors
@@ -211,7 +211,7 @@ DeviceDescription:
     sta [BufferPointer],y
     iny
 
-    ;; Gives the count of bytes, and turns the 3.5-inch drives off.
+    ;; Gives the count of bytes, and the disk port to the 5.25-inch drives, with the first selected.
     Return:
     tyx
     ldy #0

@@ -1,8 +1,8 @@
 ; retrocore: style=strict
 ;; Format: writing a track of empty sectors, and checking it ($5A33-$5C27).
 ;;
-;; A track is a stream of nibbles that never stops: while one sector goes out from <SectorImage>, the next one's number
-;; is put in it.
+;; A track is a stream of nibbles that never stops: while the bytes after a sector go out, the next one's number is put
+;; in <SectorImage>.
 
 ;; SmartPort's `Format`, through its hook: normally <FormatDisk>.
 .proc FormatCommand
@@ -97,7 +97,7 @@
     lsr a
     tax
     lda l:FIRMWARE_BANK + SpeedChangeTimes,x
-    jsr WaitAndKeep
+    jsr WaitTwice
 
     ;; Starts with 200 groups of sync bytes.
     Start:

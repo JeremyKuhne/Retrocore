@@ -1,7 +1,8 @@
 ; retrocore: style=strict
 ;; Finding the drives, and the addresses of their memory ($64AB-$653F).
 
-;; Finds the drives: each has <DRIVE_WITHOUT_UNIT> in <DriveUnits> until <Initialize>.
+;; Finds the drives: each has <DRIVE_WITHOUT_UNIT> in <DriveUnits> until <Initialize>. <DriveSides> says two sides for
+;; both, whatever <StartDrives> found.
 ;; Out: DrivesWithoutUnit = the count of drives
 .proc DetectDrives
     lda #TWO_SIDES
@@ -76,8 +77,8 @@
     lda #.bankbyte(ExtendedCall)
     sta [BufferPointer],y
 
-    ;; The bank, for both of the addresses.
-    StoreBank:
+    ;; The address is stored: gives the count, without an error.
+    AddressStored:
     plp
     .a8
     .i8
@@ -107,7 +108,7 @@
     iny
     lda #.bankbyte(NibbleLane1)
     sta [BufferPointer],y
-    bra StatusVariables::StoreBank
+    bra StatusVariables::AddressStored
 .endproc
 .a8
 .i8

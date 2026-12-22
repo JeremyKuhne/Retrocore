@@ -1,9 +1,9 @@
 ; retrocore: style=strict
 ;; Address and data fields ($60C1-$64AA).
 ;;
-;; An address field is D5 AA 96, five nibbles and DE AA; a data field is D5 AA AD, the sector's number, 12 tag bytes and
-;; 512 data bytes, three checksums and DE AA. Three bytes are four nibbles, the first of which has the high bits of the
-;; three.
+;; An address field is D5 AA 96, five nibbles and DE AA; a data field is D5 AA AD, the sector's number, 12 tag bytes
+;; and 512 data bytes, three checksums in four nibbles and DE AA. Three bytes are four nibbles, the first of which has
+;; the high bits of the three.
 
 ;; The first byte's two high bits, from the six bits of a group's first nibble.
 GcrHighBits1:
@@ -417,7 +417,7 @@ GcrHighBits3:
     ldy #LAST_GROUP - 1
     bra NextGroup
 
-    ;; The third nibble of a group, while the next group's high bits gather in B.
+    ;; The fourth nibble of a group, while the next group's high bits gather in B.
     NextByte3:
     ldx Nibble2
     lda a:NibbleLane3 + 1,y
@@ -573,7 +573,7 @@ GcrHighBits3:
     rts
 .endproc
 
-;; Compares the count of bytes stored with the block's. The registers have 16 bits.
+;; Compares the count of bytes stored with the block's. X and Y have 16 bits.
 ;; In: Y = the count
 ;; Out: carry = set at the block's end
 .proc IsBlockDone

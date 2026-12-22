@@ -178,7 +178,7 @@ ERROR_BAD_INTERLEAVE = $32
 ;; The bit of an error that is not fatal: the block was read, but not at once.
 ERROR_SOFT = $40
 
-;; What Init gives for the last drive.
+;; What Init gives when no drive takes the unit.
 INIT_LAST = $40
 
 ; The status byte and the device information block.
@@ -316,8 +316,8 @@ EPILOGUE_SIZE = 3
 ;; The bytes of <SyncBytes>.
 SYNC_BYTES = 5
 
-;; The bytes that <WriteDataDefault> writes before the sector: <SyncBytes>, then <DataMark>. The byte between them in
-;; <Marks> is the first sync byte's.
+;; The bytes of <Marks> that <WriteDataDefault> writes before the sector: four of <SyncBytes>, without the first, the
+;; $FF after <DataMark> in the table, and the mark.
 DATA_LEAD_SIZE = MARK_SIZE + SYNC_BYTES
 
 ;; The nibbles of an address field.
@@ -402,7 +402,7 @@ SectorsHere = $68
 ;; The milliseconds left.
 Milliseconds = $69
 
-;; Counts the 200 groups of sync bytes: once.
+;; Counts the passes of 200 groups of sync bytes: there is one.
 SyncPasses = $69
 
 ;; The sectors left to check.
@@ -461,7 +461,7 @@ HeadTracks = $E10F22
 ;; Bit 7 is set when a drive's disk has two sides.
 DriveSides = $E10F24
 
-;; The milliseconds that each drive's motor takes to start.
+;; Half the milliseconds that each drive's motor gets to start, for <WaitTwice>.
 SpinUpTimes = $E10F26
 
 ;; <SpinUpTimes> for a disk that was just put in.
@@ -536,7 +536,7 @@ DISK_ERROR_BAD_CHECKSUM = %00010000
 ;; The bit of <DiskErrors> for no address field, or a bad one.
 DISK_ERROR_BAD_ADDRESS = %00100000
 
-;; The count of the fields that were not the one wanted, or bad.
+;; The count of bad fields, and of those on the right track that were not the one wanted.
 FieldsSkipped = $E10F45
 
 ;; The command's error, or 0.

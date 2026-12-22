@@ -54,13 +54,13 @@ ControlRoutines:
     jmp Eject
 .endproc
 
-;; SmartPort's Init: gives <Unit> to the next drive that has none.
-;; Out: ErrorCode = <INIT_LAST> after the last drive, or without one, as the SmartPort bus's devices answer
+;; SmartPort's Init: gives <Unit> to the next drive that has none. A second drive without a first gets none.
+;; Out: ErrorCode = <INIT_LAST> when no drive took the unit, as the SmartPort bus's devices answer
 .proc Initialize
     lda a:DrivesWithoutUnit
     bne NextDrive
 
-    ;; This was the last drive.
+    ;; No drive takes the unit.
     Last:
     lda #INIT_LAST
     sta a:ErrorCode
@@ -119,8 +119,9 @@ ControlRoutines:
     rts
 .endproc
 
-;; Control code 5: the list has a hook's number, 1 to 8, and a routine's address, low byte first. The hook then calls
-;; the routine with JSL, and goes on to the drive's own routine; with bit 7 of the number set, it returns instead.
+;; Control code 5: the list has a hook's number, 1 to 8, and a routine's address, 3 bytes, low byte first. The hook
+;; then calls the routine with JSL, and goes on to the drive's own routine; with bit 7 of the number set, it returns
+;; instead, and so does a routine put in later without the bit, until <ResetHook>.
 .proc SetHook
     lda #4
     jsr CheckListCount

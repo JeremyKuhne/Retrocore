@@ -60,6 +60,14 @@ internal interface IDebugModule
     bool TryResolve(string name, out long value);
 
     /// <summary>
+    ///  Gets whether the module spells a name it resolves just so. Names are found in any case, so one program's
+    ///  <c>read</c> would otherwise hide another's <c>READ</c>.
+    /// </summary>
+    /// <param name="name">The name, as for <see cref="TryResolve"/>.</param>
+    /// <returns>Whether the module defines the name in that case.</returns>
+    bool Spells(string name);
+
+    /// <summary>
     ///  Gets the closest label at or before an address.
     /// </summary>
     /// <param name="address">The address.</param>

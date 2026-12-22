@@ -15,13 +15,15 @@ internal sealed partial class Apple3DebugTarget
     /// <param name="Gone">The bytes at ExecuteStatement that say it is in memory.</param>
     /// <param name="Errors">Its error messages' table, ErrorMessages.</param>
     /// <param name="Bank">Where it keeps the bank register value it runs with, BasicBank.</param>
+    /// <param name="Modules">What finds its invokable modules.</param>
     private sealed record BusinessInterpreter(
         BasicRom Rom,
         int Origin,
         int End,
         byte[] Gone,
         int Errors,
-        int Bank)
+        int Bank,
+        BusinessModuleAddresses Modules)
     {
         /// <summary>
         ///  Gets or sets its source's module, whose condition needs the rest of this first.

@@ -523,6 +523,14 @@ internal sealed partial class SourceMapModule : IDebugModule
     /// <inheritdoc/>
     public bool TryResolve(string name, out long value) => _symbols.TryGetValue(name.TrimStart('.'), out value);
 
+    /// <inheritdoc/>
+    public bool Spells(string name)
+    {
+        ReadOnlySpan<char> plain = name.AsSpan().TrimStart('.');
+        return _symbols.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(plain, out string? spelled, out _)
+            && plain.SequenceEqual(spelled);
+    }
+
     // A location and the macro and include lines it came from.
     private static IEnumerable<string> Levels(AssemblyLocation? location)
     {

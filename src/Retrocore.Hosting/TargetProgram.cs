@@ -36,5 +36,8 @@ internal sealed class TargetProgram(DebugTargetBase target) : IProgramService
     public bool AddLoadedModules(DebugInfo debug) => target.AddLoadedModules(debug);
 
     /// <inheritdoc/>
+    public IReadOnlyList<uint> LoadPoints => target.LoadPoints;
+
+    /// <inheritdoc/>
     public bool CollapsesMacros(AssemblyDialect? dialect) => target.CollapsesMacros(dialect);
 }

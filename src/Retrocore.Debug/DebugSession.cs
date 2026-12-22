@@ -1566,6 +1566,7 @@ internal sealed partial class DebugSession
         string? sdkRoms = args.FullPath("sdkRoms");
         _firstSdkModule = _debug.Modules.Count;
         Target.Program.AddSdkModules(_debug, sdkRoms);
+        SetLoadPoints(Target.Program.LoadPoints);
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
 
@@ -1966,6 +1967,14 @@ internal sealed partial class DebugSession
             // CPU has moved away from is suspended, and comes back once the stack does.
             string name = line?.Name ?? _debug.Label(processor, pc) ?? $"${Hex(pc)}";
             bool suspended = cpu != 0 && (stackPointer is { } shown ? calls.IsSuspended(cpu, shown) : calls.IsSuspended(cpu));
+
+            // The routine an operating system call reached is named with the call, such as a CP/M program's OPEN_FILE.
+            DebugFrame[] callers = FramesOf(thread);
+            if (cpu + 1 < callers.Length && processor.SystemCallMade(callers[cpu + 1]) is { } made)
+            {
+                name += $" ({made})";
+            }
+
             if (suspended) { name += " (suspended)"; }
             frames.Add(new JsonObject
             {
@@ -2050,8 +2059,11 @@ internal sealed partial class DebugSession
         }
 
         // The module whose definition the value came from, as evaluation resolves it: the first that defines the
-        // name. Its documentation, or none, describes it; another module's same name is a different symbol.
-        IDebugModule? defining = _debug.Modules.FirstOrDefault(module => module.TryResolve(name, out _));
+        // name, in the case given or else in any. Its documentation, or none, describes it; another module's same name
+        // is a different symbol.
+        IDebugModule? defining = _debug.Modules.FirstOrDefault(module => module.Spells(name))
+            ?? _debug.Modules.FirstOrDefault(module => module.TryResolve(name, out _));
+
         return defining is null ? null : SymbolSummary(defining, name);
     }
 
@@ -2148,7 +2160,8 @@ internal sealed partial class DebugSession
             return value > 0xFF ? $"${value:X4}" : $"${value:X2}";
         }
 
-        foreach (IDebugModule module in _debug.Modules)
+        // The modules that spell the name as it is given come first, as in DebugInfo.Resolve.
+        foreach (IDebugModule module in _debug.Modules.OrderByDescending(module => module.Spells(name)))
         {
             if (module.TryResolve(name, out long address) && address is >= 0 and <= 0xFFFF)
             {

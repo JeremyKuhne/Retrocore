@@ -36,6 +36,7 @@ public sealed class BusinessBasicModuleTests
     private const int ProcedureRecord = 11;
     private const int FunctionRecord = 12;
     private const int CodeFileType = 2;
+    private const ushort GraphicsMemoryPages = 0x1907;
 
     /// <summary>
     ///  Each source assembles without diagnostics to Apple's code.
@@ -260,7 +261,7 @@ public sealed class BusinessBasicModuleTests
     {
         string[] rows = Run(
             BasicDisk(["Console", "Grafix"], ["Bgraf"]),
-            _ => true,
+            machine => machine.Bus.Peek(GraphicsMemoryPages) == 0,
             "10 INVOKE\"BGRAF.INV\":HOME:A%=1234:DIM B%(3):B%(3)=77:PERFORM GRAFIXMODE(%3,%1):PERFORM INITGRAFIX",
             "20 PERFORM PENCOLOR(%5):PERFORM FILLCOLOR(%2):PERFORM FILLPORT:PERFORM DOTAT(%10,%20):GOSUB 200",
             "30 PERFORM MOVEREL(%5,%-3):GOSUB 200:PERFORM LINEREL(%4,%0):GOSUB 200",

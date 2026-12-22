@@ -4,7 +4,7 @@
 ;; A program sets a mode with `PERFORM GRAFIXMODE(%MODE,%PAGE)`, shows it with `PERFORM GRAFIXON`, and draws with the
 ;; rest: they put their arguments after one of the driver's control codes and write that to the driver
 ;; (<WriteCommand>). A color, mode or size out of its range becomes the nearest in it (<GraphicsMode::ClampArgument>).
-;; Drawing in a program's text is `PRINT#` to a file opened as `.GRAFIX`, whose characters the driver draws.
+;; Text is drawn with `PRINT#` to a file opened as `.GRAFIX`.
 ;;
 ;; The driver needs its screen pages, from 8K to 32K at the start of the memory BASIC's programs are in. The first
 ;; procedure called opens the driver (<GraphicsMode::Prepare>), and a mode that needs more memory moves the program and
@@ -94,10 +94,10 @@ FILE_TYPE_PICTURE = 8
 ;; Where a picture has its graphics mode: a byte of the screen's memory that no row shows.
 PICTURE_MODE = $78
 
-;; The X-byte of the screen pages, in the system bank.
+;; The X-byte of the screen pages, in bank 0.
 SCREEN_X_BYTE = $8F
 
-;; The highest byte of a 16K half of the graphics memory's page count.
+;; The bits of a page count that <ReleaseMemory> keeps after halving one: whole 8K units, so half of 8K is none.
 HALVED_PAGES = $60
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -191,7 +191,7 @@ HALVED_PAGES = $60
     ;;
     ;; It then sets only the argument's low byte, so the high byte of one that was out of range stays.
     ;; In: A = the lowest value, Y = the highest, X = the argument's low byte, counted from <Command>
-    ;; Uses: A, and <Lowest>, the last byte of <Command>
+    ;; Uses: A, Lowest
     ;; Keeps: X, Y
     ;; Also: RANGECHK (BBINV)
     ClampArgument:
@@ -247,7 +247,7 @@ HALVED_PAGES = $60
     lda #1
     sta InformationDevice
 
-    ;; Looks at the next device, until SOS says there is none.
+    ;; Looks at a device, and goes on past a number that has none.
     CheckDevice:
     jsr GetInformation
     bne NextDevice                          ; no device has the number
@@ -591,7 +591,7 @@ HALVED_PAGES = $60
     Lowest:
     .byte 0
 
-    ;; The status list: the size of the settings, which SOS and the driver read, then the settings.
+    ;; The status list: the size of the settings, which the driver reads, then the settings.
     SettingsList:
     .byte SETTINGS_SIZE
 
@@ -774,8 +774,8 @@ HALVED_PAGES = $60
 ;; `PERFORM NEWFONT(@ARRAY%(0),%WIDTH,%HEIGHT)`: draws characters with the character set in an integer array, each of
 ;; the size in dots.
 ;;
-;; The driver keeps the array's address, so the characters are wrong once the array moves, as a new array or variable
-;; or more graphics memory makes it do.
+;; The driver keeps the array's address, so the characters are wrong once the array moves, as a change of the graphics
+;; memory's size makes it do.
 ;; In: ReferencePointersXByte = the array's bank; its address and the sizes are on the stack
 ;; Errors: as <GraphicsMode>'s
 ;; Also: NEWFONT (BBINV)
@@ -1138,7 +1138,7 @@ HALVED_PAGES = $60
 ;;
 ;; The file is all the memory the mode's first page needs, from the page drawing uses. The file is written with the
 ;; driver's parameters, which are put back at the end: SOS's error once the file is open, such as for a full disk, skips
-;; that and leaves the file open, and the next procedures write to it, not the driver.
+;; that and leaves the file open, and the next procedures write to it, not the driver, as much as this did.
 ;; In: TextPointer = the name
 ;; Errors: as <GraphicsMode>'s, and <ERROR_TYPE_MISMATCH> = a file of another type
 ;; Also: GSAVE (BBINV)
@@ -1195,7 +1195,8 @@ HALVED_PAGES = $60
 ;; `PERFORM GLOAD.NAME$`: reads a picture into the screen page drawing uses, in the picture's mode.
 ;;
 ;; It reads the start of the file first, for the mode at <PICTURE_MODE>, and sets that through <GraphicsMode> if it is
-;; another. SOS's error once the file is open leaves the driver's read parameters changed, as in <SavePicture>.
+;; another. SOS's error once the file is open leaves the driver's read parameters and the size in
+;; <GraphicsMode::SettingsList> changed, as in <SavePicture>.
 ;; In: TextPointer = the name
 ;; Errors: as <GraphicsMode>'s, and <ERROR_TYPE_MISMATCH> = a file of another type
 ;; Also: GLOAD (BBINV)

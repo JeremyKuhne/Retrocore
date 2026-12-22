@@ -188,7 +188,7 @@ ROUTINE_REPORT_SOS_ERROR = 15
 ;; Frees the string <ROUTINE_EVALUATE> made, if it made one.
 ROUTINE_FREE_STRING = 20
 
-;; Opens the file whose name <TextPointer> is at, a string in quotes, and checks its type: A = <OPEN_READ> or
+;; Opens the file whose name <TextPointer> is at, a string, and checks its type: A = <OPEN_READ> or
 ;; <OPEN_AS_ALLOWED>, X = the type; it leaves the file's reference number in A.
 ROUTINE_OPEN_FILE = 22
 
@@ -224,7 +224,7 @@ ERROR_TYPE_MISMATCH = 16
 ; The machine and SOS
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; The pages of memory set aside for graphics from the start of the system bank's window, SOS's GRSIZE, which the
+;; The pages of memory set aside for graphics from the start of bank 0, SOS's GRSIZE, which the
 ;; .GRAFIX driver checks its modes against.
 GraphicsMemoryPages = $1907
 

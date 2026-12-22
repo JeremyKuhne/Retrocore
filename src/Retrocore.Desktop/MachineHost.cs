@@ -1242,6 +1242,20 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Writes an Apple IIgs's battery RAM to its file, when a card that went in or came out of the machine while off
+    ///  changed its slot's setting; a machine that runs writes it as it stops.
+    /// </summary>
+    /// <exception cref="IOException">The file could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be written.</exception>
+    internal void SaveSlotSettings()
+    {
+        using (Gate())
+        {
+            if (!Running && _target is Apple2gsDebugTarget iigs) { iigs.SaveSlotSettings(); }
+        }
+    }
+
+    /// <summary>
     ///  Gets what a drive called a disk the machine ejected from it, which the host keeps until it is saved or let go.
     /// </summary>
     /// <param name="id">The drive's id.</param>

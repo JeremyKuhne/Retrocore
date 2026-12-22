@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Devices;
@@ -130,6 +131,21 @@ public sealed class Apple2gsCardTests
 
             return OffMachine.Change(request)["configuration"]?.DeepClone().AsObject() ?? [];
         }
+    });
+
+    /// <summary>
+    ///  The desktop app saves the slot's setting too, of a machine that is off.
+    /// </summary>
+    [TestMethod]
+    public void DesktopSavesTheSlotsOfAMachineThatIsOff() => WithSettings(args =>
+    {
+        string file = args["batteryRam"]?.GetValue<string>() ?? "";
+        args["machine"] = "apple2gs";
+        using MachineSession session = new(args, DesktopSettings.Load(path: null));
+        session.Hardware("slot5", new JsonObject { ["action"] = "addDiskII" });
+        File.ReadAllBytes(file)[SlotSettings + 5].Should().Be(1);
+        session.Hardware("slot5", new JsonObject { ["action"] = Removed });
+        File.ReadAllBytes(file)[SlotSettings + 5].Should().Be(0);
     });
 
     /// <summary>

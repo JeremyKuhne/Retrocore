@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Runtime.InteropServices;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -219,6 +221,11 @@ public class SerialTerminal : IVideoSource
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         ReadOnlySpan<byte> font = SerialTerminalFont.Glyphs;
+
+        // White is every byte set, and black only the alpha, the last byte of the four in memory.
+        const uint Lit = uint.MaxValue;
+        uint dark = MemoryMarshal.Read<uint>([0, 0, 0, 0xFF]);
+        Span<uint> screen = MemoryMarshal.Cast<byte, uint>(pixels);
         bool cursor = Frames / BlinkFrames % 2 == 0;
         for (int row = 0; row < Rows; row++)
         {
@@ -231,14 +238,11 @@ public class SerialTerminal : IVideoSource
                 {
                     int bits = line < 8 ? font[glyph + line] : 0;
                     if (inverse) { bits ^= 0xFF; }
-                    int offset = ((((row * LinesPerRow) + line) * Width) + (column * PixelsPerCharacter)) * 4;
-                    for (int pixel = 0; pixel < PixelsPerCharacter; pixel++)
+                    int offset = (((row * LinesPerRow) + line) * Width) + (column * PixelsPerCharacter);
+                    Span<uint> cell = screen.Slice(offset, PixelsPerCharacter);
+                    for (int pixel = 0; pixel < cell.Length; pixel++)
                     {
-                        byte level = (bits & (0x80 >> pixel)) != 0 ? (byte)0xFF : (byte)0x00;
-                        pixels[offset++] = level;
-                        pixels[offset++] = level;
-                        pixels[offset++] = level;
-                        pixels[offset++] = 0xFF;
+                        cell[pixel] = (bits & (0x80 >> pixel)) != 0 ? Lit : dark;
                     }
                 }
             }

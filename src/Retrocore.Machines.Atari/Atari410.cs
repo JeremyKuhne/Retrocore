@@ -40,6 +40,9 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     private long _cycles;
     private bool _motor;
 
+    // Playing: the cycle of the block up to which the level is known to hold; 0 when it is not known.
+    private long _holdsUntil;
+
     // Recording: the bytes of the record under way, the cycles they ended on, and when the last record ended.
     private readonly List<byte> _bytes = [];
     private readonly List<long> _ends = [];
@@ -211,6 +214,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
         if (_motor && _mode == TapeMode.Recording) { EndRecording(); }
         _mode = TapeMode.Stopped;
         _motor = false;
+        _holdsUntil = 0;
         Level = true;
     }
 
@@ -221,6 +225,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     {
         _block = 0;
         _cycles = 0;
+        _holdsUntil = 0;
     }
 
     /// <inheritdoc/>
@@ -252,8 +257,11 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
     internal void Tick()
     {
         // CA2, an output when PACTL bits 5 and 4 are set, runs the motor while low.
-        bool line = (_bus.Pia.ControlA & 0x30) == 0x30 && !_bus.Pia.CA2Output;
-        bool motor = line && _tape is not null && _mode != TapeMode.Stopped;
+        bool motor = _mode != TapeMode.Stopped
+            && _tape is not null
+            && (_bus.Pia.ControlA & 0x30) == 0x30
+            && !_bus.Pia.CA2Output;
+
         if (motor != _motor)
         {
             if (_mode == TapeMode.Recording)
@@ -269,19 +277,31 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
             }
 
             _motor = motor;
+            _holdsUntil = 0;
             if (!motor) { Level = true; }
         }
 
         if (!motor || _mode != TapeMode.Playing || _tape is not AtariTape tape) { return; }
 
-        _cycles++;
+        if (++_cycles < _holdsUntil) { return; }
         while (_block < tape.Blocks.Count && _cycles / _hertz >= tape.Blocks[_block].Duration)
         {
             _cycles -= (long)(tape.Blocks[_block].Duration * _hertz);
             _block++;
         }
 
-        Level = _block >= tape.Blocks.Count || tape.Blocks[_block].LevelAt(_cycles / _hertz);
+        if (_block >= tape.Blocks.Count)
+        {
+            _holdsUntil = 0;
+            Level = true;
+            return;
+        }
+
+        // The level holds to the end of its bit or tone, or the block's end: at 600 baud a bit is about 3,000 cycles.
+        // The last two cycles before it are looked up again, so rounding can't move the change.
+        AtariTapeBlock block = tape.Blocks[_block];
+        Level = block.LevelAt(_cycles / _hertz, out double until);
+        _holdsUntil = (long)(Math.Min(until, block.Duration) * _hertz) - 2;
     }
 
     /// <summary>

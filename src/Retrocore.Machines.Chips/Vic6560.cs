@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -90,9 +93,17 @@ public sealed class Vic6560 : IVideoSource
     private readonly int _maximumColumns;
     private readonly uint[] _palette;
 
-    private readonly int[] _prescale = new int[4];
-    private readonly int[] _divider = new int[4];
-    private readonly bool[] _voiceHigh = new bool[4];
+    // The palette as RGBA, each colour's four bytes one value in the order they are in memory.
+    private readonly uint[] _rgbaPalette;
+
+    // The prescaled clocks all divide one count of cycles, kept to the longest's 128.
+    private int _prescale;
+    private FourChannels<int> _divider;
+    private FourChannels<bool> _voiceHigh;
+
+    // The voices' mix, worked out again when a wave or a register it is made from changes.
+    private float _level;
+    private bool _levelStale = true;
     private readonly PcmIntegrator _pcm;
     private ushort _noise;
     private bool _noiseBit0;
@@ -146,6 +157,12 @@ public sealed class Vic6560 : IVideoSource
             _maximumColumns = 32;
             _palette = s_palPalette;
         }
+
+        _rgbaPalette = [.. _palette.Select(static rgb =>
+        {
+            uint rgba = (rgb << 8) | 0xFF;
+            return BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(rgba) : rgba;
+        })];
 
         _frame = new byte[Width * Height];
 
@@ -282,6 +299,7 @@ public sealed class Vic6560 : IVideoSource
         // A voice's register sets its reload and whether it sounds, so the voices run up to now under the old value.
         if (register is >= 10 and <= 13) { CatchUpVoices(); }
         _registers[register] = value;
+        _levelStale = true;
     }
 
     /// <summary>
@@ -348,15 +366,9 @@ public sealed class Vic6560 : IVideoSource
 
     private void ExpandRow(ReadOnlySpan<byte> source, Span<byte> pixels)
     {
-        for (int index = 0; index < source.Length; index++)
-        {
-            uint rgb = _palette[source[index] & 15];
-            int offset = index * 4;
-            pixels[offset] = (byte)(rgb >> 16);
-            pixels[offset + 1] = (byte)(rgb >> 8);
-            pixels[offset + 2] = (byte)rgb;
-            pixels[offset + 3] = 0xFF;
-        }
+        uint[] palette = _rgbaPalette;
+        Span<uint> dots = MemoryMarshal.Cast<byte, uint>(pixels)[..source.Length];
+        for (int index = 0; index < source.Length; index++) { dots[index] = palette[source[index] & 15]; }
     }
 
     /// <summary>
@@ -474,10 +486,19 @@ public sealed class Vic6560 : IVideoSource
     // proportion to the volume, where MAME looks the level up in a table of the chip's DAC.
     private void TickSound()
     {
-        for (int voice = 0; voice < 4; voice++)
+        int prescale = _prescale = (_prescale + 1) & 127;
+        if ((prescale & 1) == 0) { StepVoices(prescale); }
+        if (_levelStale) { MixVoices(); }
+        _pcm.Tick(_level);
+    }
+
+    // Steps the counters whose prescaled clocks tick at this count of cycles.
+    private void StepVoices(int prescale)
+    {
+        for (int voice = 3; voice >= 0; voice--)
         {
-            if (++_prescale[voice] < s_prescale[voice]) { continue; }
-            _prescale[voice] = 0;
+            // Each clock from the noise's to the bass's ticks only when the ones before it do.
+            if ((prescale & (s_prescale[voice] - 1)) != 0) { return; }
             byte register = _registers[10 + voice];
             if (_divider[voice] != 0x7F)
             {
@@ -486,6 +507,7 @@ public sealed class Vic6560 : IVideoSource
             }
 
             _divider[voice] = (register + 1) & 0x7F;
+            _levelStale = true;
             bool enabled = (register & 0x80) != 0;
             if (voice < 3)
             {
@@ -495,15 +517,18 @@ public sealed class Vic6560 : IVideoSource
 
             ReloadNoise(enabled);
         }
+    }
 
+    private void MixVoices()
+    {
         int on = 0;
         for (int voice = 0; voice < 4; voice++)
         {
             if ((_registers[10 + voice] & 0x80) != 0 && _voiceHigh[voice]) { on++; }
         }
 
-        float level = on * (_registers[14] & 15) / 60f;
-        _pcm.Tick(level);
+        _level = on * (_registers[14] & 15) / 60f;
+        _levelStale = false;
     }
 
     // Steps the noise at its counter's reload: the 16-bit shift register, and the 8-bit ring a rise of its low bit
@@ -530,12 +555,13 @@ public sealed class Vic6560 : IVideoSource
         long behind = _voicesBehind;
         if (behind == 0) { return; }
         _voicesBehind = 0;
+        _levelStale = true;
+        int counted = _prescale;
+        _prescale = (int)((counted + behind) & 127);
         for (int voice = 0; voice < 4; voice++)
         {
             int prescale = s_prescale[voice];
-            long elapsed = _prescale[voice] + behind;
-            long steps = elapsed / prescale;
-            _prescale[voice] = (int)(elapsed % prescale);
+            long steps = ((counted & (prescale - 1)) + behind) / prescale;
             int divider = _divider[voice];
 
             // From the divider to $7F, and one more step reloads it.

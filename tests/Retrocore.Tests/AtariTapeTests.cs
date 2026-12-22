@@ -76,6 +76,88 @@ public class AtariTapeTests
         speed.Accelerated.Should().BeFalse();
     }
 
+    /// <summary>
+    ///  Every cycle the 410 plays, its level and block are what the block's bits and tones give at that cycle's time,
+    ///  through records and raw tone, stops and starts, rewinds, PLAY pressed again and another tape put in.
+    /// </summary>
+    [TestMethod]
+    public void EveryCyclePlaysTheTapesLevel()
+    {
+        AtariMachine machine = new(new AtariRoms(new byte[AtariRoms.Size]), AtariModel.Atari800);
+        double hertz = AtariTiming.CpuHertz(machine.Bus.Standard);
+        Random random = new(410);
+        AtariTape[] tapes = [Tape(), Tape()];
+        AtariTape tape = tapes[0];
+        machine.Cassette.Insert(tape);
+        machine.Cassette.Play();
+        machine.Bus.Write(0xD302, 0x34);
+        long cycles = 0;
+        int block = 0;
+        int changes = 0;
+        bool last = true;
+        int wrong = 0;
+        for (int step = 0; step < 6_000_000; step++)
+        {
+            if (step % 700_001 == 700_000)
+            {
+                switch (random.Next(4))
+                {
+                    case 0:
+                        machine.Bus.Write(0xD302, 0x3C);
+                        machine.Cassette.Tick();
+                        machine.Cassette.Level.Should().BeTrue("a stopped tape rests at mark");
+                        machine.Bus.Write(0xD302, 0x34);
+                        break;
+                    case 1:
+                        machine.Cassette.Rewind();
+                        (cycles, block) = (0, 0);
+                        break;
+                    case 2:
+                        machine.Cassette.Play();
+                        break;
+                    default:
+                        tape = ReferenceEquals(tape, tapes[0]) ? tapes[1] : tapes[0];
+                        machine.Cassette.Insert(tape);
+                        machine.Cassette.Play();
+                        (cycles, block) = (0, 0);
+                        break;
+                }
+            }
+
+            machine.Cassette.Tick();
+            cycles++;
+            while (block < tape.Blocks.Count && cycles / hertz >= tape.Blocks[block].Duration)
+            {
+                cycles -= (long)(tape.Blocks[block].Duration * hertz);
+                block++;
+            }
+
+            bool level = block >= tape.Blocks.Count || tape.Blocks[block].LevelAt(cycles / hertz);
+            if (level != machine.Cassette.Level || block != machine.Cassette.Block) { wrong++; }
+            if (level != last) { changes++; }
+            last = level;
+        }
+
+        wrong.Should().Be(0);
+        changes.Should().BeGreaterThan(1_000, "the tapes should play data");
+
+        AtariTape Tape()
+        {
+            List<AtariTapeBlock> blocks = [];
+            for (int index = 0; index < 60; index++)
+            {
+                byte[] data = new byte[random.Next(0, 24)];
+                random.NextBytes(data);
+                ushort[] durations = [.. Enumerable.Range(0, random.Next(0, 80)).Select(_ => (ushort)random.Next(0, 40))];
+                blocks.Add(random.Next(3) == 0
+                    ? new(random.Next(0, 40), 600, [], durations)
+                    : new(random.Next(0, 40), random.Next(300, 9000), data, Durations: null));
+            }
+
+            return new(blocks);
+        }
+    }
+
     // Runs until the motor has stopped and BASIC is READY, for up to some emulated seconds.
     private static void RunToReady(AtariMachine machine, int seconds = 60)
     {

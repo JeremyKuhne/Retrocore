@@ -117,9 +117,10 @@ internal sealed class LibraryIndex
                     byte[] bytes;
                     using (Stream stream = open(full))
                     {
-                        using MemoryStream copy = new();
+                        // Sized for the file as it was listed, so it is copied again only if it has changed since.
+                        using MemoryStream copy = new((int)entry.Length);
                         stream.CopyTo(copy);
-                        bytes = copy.ToArray();
+                        bytes = copy.Length == copy.Capacity ? copy.GetBuffer() : copy.ToArray();
                     }
 
                     read++;

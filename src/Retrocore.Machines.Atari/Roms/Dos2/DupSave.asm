@@ -35,7 +35,7 @@ SAVE_END_ADDRESS:
     txa
     sbc VECTOR_SEGMENT+1
     bpl SAVE_ADDRESSES
-    jmp MENU                        ; the length less one is 32K or more, as when the end is before the start
+    jmp MENU                        ; the length less one is 32K or more, as when the end is just before the start
 SAVE_ADDRESSES:
     sta SAVE_LENGTH_HIGH+1
     cpy #EOL

@@ -173,7 +173,7 @@ SEGMENT_HEADER_SIZE = 4             ;; the size of a segment's addresses
 SAVE_LOW_END = $3200                ;; <SAVE_OPTION> has the user's memory put back for a segment that starts below this
 VBLANK_IMMEDIATE = 6                ;; SETVBV's number for the immediate vertical blank's routine, VVBLKI
 VBLANK_DEFERRED = 7                 ;; SETVBV's number for the deferred vertical blank's routine, VVBLKD
-OPTION_LETTER = LOAD_ONLY           ;; the letter after a slash in the last parameter read, 0 for none
+OPTION_LETTER = LOAD_ONLY           ;; the character after a slash that <TAKE_NAME> found, 0 for none
 APPENDING = LOAD_ONLY               ;; <SAVE_OPEN>: bit 7 set to add to the end of the file
 WRITING = LOAD_ONLY                 ;; <DUPLICATE_DISK_OPTION>: bit 7 set in the pass that writes
 

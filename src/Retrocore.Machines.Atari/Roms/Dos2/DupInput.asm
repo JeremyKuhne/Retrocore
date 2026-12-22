@@ -110,8 +110,8 @@ TAKE_PLAIN_NAME:
 ;; Takes the next name from the line, putting D: before one with no device, and the drive's D before one with only its
 ;; number.
 ;; In: LINE_PLACE = where the name is in <LINE>, NAME_PLACE = where it goes in <NAMES>
-;; Out: LINE_PLACE, NAME_PLACE = after the comma or end of line that ended them, OPTION_LETTER = the letter after a
-;;   slash, or 0, INPUT_FAILED = one less if the name was too long, when neither place is of use
+;; Out: LINE_PLACE, NAME_PLACE = after the character that ended the name in each, OPTION_LETTER = the character
+;;   after a slash, or 0 with no slash, INPUT_FAILED = one less if the name was too long; then the places are of no use
 ;; Uses: A, X, Y, CHARACTERS_LEFT
 TAKE_NAME:
     ldy NAME_PLACE
@@ -286,10 +286,10 @@ SHOW_ERROR_Y:
     tya
 
 ;; Shows an error, closes the files and goes to the menu.
-;; In: A = the status, 128 to 199
+;; In: A = the status, 128 to 199; a format's 255 (<XFORMAT>) shows as nonsense
 SHOW_ERROR:
     sec
-    sbc #100                        ; the first digit is always 1
+    sbc #100                        ; the first digit is taken to be 1
     ldx #'0'-1
 SHOW_ERROR_TENS:
     inx
@@ -315,8 +315,8 @@ ERROR_TEXT_DIGITS:
 ;; Takes a hexadecimal number, up to 4 digits, from the line.
 ;; In: LINE_PLACE = where it is in <LINE>
 ;; Out: A = the number's low byte, X = the high byte, Y = the comma or end of line after it, LINE_PLACE = the place
-;;   after that, CHARACTERS_LEFT = <HEX_DIGITS> when there were no digits; INPUT_FAILED = one less if it was wrong,
-;;   when the others are of no use
+;;   after that, CHARACTERS_LEFT = <HEX_DIGITS> when there were no digits, INPUT_FAILED = one less if it was wrong; then
+;;   the others are of no use
 ;; Uses: HEX_VALUE
 READ_ADDRESS:
     lda #HEX_DIGITS
@@ -393,8 +393,8 @@ HEX_DIGIT_DONE:
 
 ;; Takes a drive's number from the line, 1 to 4, with or without a D before it.
 ;; In: LINE_PLACE = where it is in <LINE>, INPUT_FAILED = bit 7 set to do nothing
-;; Out: A = the number, LINE_PLACE = the place after the comma or end of line, INPUT_FAILED = one less if it was wrong,
-;;   when the others are of no use
+;; Out: A = the number, LINE_PLACE = the place after the comma or end of line, INPUT_FAILED = one less if it was wrong;
+;;   then the others are of no use
 ;; Uses: X, Y
 READ_DRIVE:
     bit INPUT_FAILED

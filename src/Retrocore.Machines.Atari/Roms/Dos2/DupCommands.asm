@@ -23,7 +23,7 @@ RENAME_TEXT:
 
 ;; Goes back to the menu if the disk in the first name's drive isn't DOS 2's.
 ;; In: NAMES = the name
-;; Uses: A, X, Y, NAME_PLACE, LINE_PLACE, SOURCE_IOCB
+;; Uses: A, X, Y, COPY_BUFFER, NAME_PLACE, LINE_PLACE, SOURCE_IOCB, COUNTER, DUNIT, DCOMND
 ;; See: <TEST_DOS2_DISK>
 TEST_NAME_DRIVE:
     ldy #1
@@ -286,7 +286,7 @@ NOT_DOS2_TEXT:
 ;; Goes back to the menu if a disk isn't DOS 2's, by its VTOC.
 ;; In: SOURCE_DRIVE = the drive
 ;; Out: SECTOR_SIZE = the drive's sectors' size, low byte
-;; Uses: A, X, Y, COPY_BUFFER, NAME_PLACE, LINE_PLACE, SOURCE_IOCB
+;; Uses: A, X, Y, COPY_BUFFER, NAME_PLACE, LINE_PLACE, SOURCE_IOCB, COUNTER, DUNIT, DCOMND
 TEST_DOS2_DISK:
     lda #0
     sta SECTOR_SIZE

@@ -16,7 +16,8 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   Each part applies only while its own chip is mapped, so a breakpoint on a line in either stops only while the
-///   chip that holds the line is mapped. Names resolve through every part, as through the whole module, and its
+///   chip that holds the line is mapped. Parts in RAM apply while memory holds their bytes, as any source there does.
+///   Names resolve through every part, as through the whole module, and its
 ///   address constants and documentation are the whole module's. Positions, entries and labels at an address are the
 ///   range's own, and a frame takes its routine from a part only at an address in the part's range; the label or
 ///   routine it takes is the whole module's nearest before it, which can be before the range, as for a routine that

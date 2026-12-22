@@ -511,8 +511,8 @@ SWAP_COPY_TO_MENU:
 
 ;; Chooses the buffer for a copy. If the user lets it have the program's memory, or the program is lost, that is all
 ;; from DUP.SYS's end to the screen, and otherwise a small one in DUP.SYS.
-;; Out: DSKUTL = the buffer, BUFFER_SIZE = its size: for the large one, a whole number of sectors' data
-;;   unless not even one fits
+;; Out: DSKUTL = the buffer, BUFFER_SIZE = its size: for the large one a multiple of DATA_128, a 128-byte sector's data,
+;;   unless it is less than that
 ;; Uses: A, X, Y, ROUNDED_SIZE
 ;; See: <TAKE_PROGRAM_AREA>
 CHOOSE_BUFFER:
@@ -543,7 +543,7 @@ CHOOSE_LARGE_BUFFER:
     sbc #>DUP_END
     sta BUFFER_SIZE+1
 
-    ; Count up in sectors' data until it is more than the size, and take the last off.
+    ; Count up in 128-byte sectors' data until it is more than the size, and take the last off.
     lda #0
     sta ROUNDED_SIZE
     sta ROUNDED_SIZE+1

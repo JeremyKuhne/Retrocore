@@ -5,7 +5,8 @@
 
     .res MEMSAV_START-*
 
-;; The names an option works on, one after the other, each with the comma or end of line after it.
+;; The names an option works on, one after the other, each with the character that ended it: a comma, an end
+;; of line or what comes after an option letter.
 NAMES:
     .res NAMES_SIZE
 

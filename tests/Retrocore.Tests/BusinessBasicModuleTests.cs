@@ -221,14 +221,14 @@ public sealed class BusinessBasicModuleTests
     [TestMethod]
     public void BasicPerformsTheRequests()
     {
-        // The array's second byte is a carriage return, which must not end the read, and the last read is short. $E1
-        // is the built-in drives' type, and the console's request 12 sets and tells a flag, $80 as
-        // BASIC runs.
+        // The file is a text file, whose reads BASIC has end at a carriage return. The array's second byte is one, and
+        // must not end the read. The last read is short. $E1 is the built-in drives' type, and the console's request 12
+        // sets and tells a flag, $80 as BASIC runs.
         string[] rows = Run(
             BasicDisk("Request"),
             _ => true,
             "10 INVOKE\"REQUEST.INV\":HOME:DIM A%(9),B%(9):FOR I=0 TO 9:A%(I)=I*300+13:NEXT",
-            "20 A$=\"A%\":B$=\"B%\":OPEN#1,\"OUT\":PERFORM FILWRITE(%1,@A$,%20):CLOSE#1",
+            "20 A$=\"A%\":B$=\"B%\":OPEN#1,\"OUT\":PRINT#1;\"TEXT\":CLOSE#1:OPEN#1,\"OUT\":PERFORM FILWRITE(%1,@A$,%20):CLOSE#1",
             "30 OPEN#1,\"OUT\":PERFORM FILREAD(%1,@B$,%18,@C%):PRINT C%;\" \";B%(0);\" \";B%(8);\" \";B%(9)",
             "40 PERFORM FILREAD(%1,@B$,%20,@C%):PRINT C%;\" \";B%(0);\" \";B%(1):CLOSE#1",
             "50 PERFORM DEVINFO(@I$) \".D1\":PRINT LEN(I$);\" \";ASC(MID$(I$,3,1))",

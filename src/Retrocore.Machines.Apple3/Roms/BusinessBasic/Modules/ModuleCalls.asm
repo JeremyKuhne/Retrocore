@@ -11,7 +11,7 @@
 ; BASIC
 ; ---------------------------------------------------------------------------------------------------------------------
 
-;; What kind of value an expression has.
+;; What kind of value an expression has, and which kind <ROUTINE_EVALUATE> is to accept.
 ;; Also: VALTYP (BB13)
 ValueType = $07
 
@@ -38,8 +38,9 @@ AssignedVariable = $57
 ;; Also: LOWTR (BB13)
 SourceStart = $67
 
-;; Two bytes of BASIC's accumulator, which a procedure can use, but not between <ROUTINE_COPY_TEXT>, which leaves the
-;; string there, and <ROUTINE_ASSIGN_STRING>.
+;; Two bytes of BASIC's accumulator, which a procedure can use, but not between <ROUTINE_COPY_TEXT> and
+;; <ROUTINE_ASSIGN_STRING>, or <ROUTINE_EVALUATE> and <ROUTINE_FREE_STRING>: the first of each leaves the address of a
+;; string's descriptor there.
 ;; Also: FACMO (BB13)
 FacMantissa3 = $6C
 
@@ -84,7 +85,7 @@ AssignedVariableXByte = AssignedVariable+X_BYTE_OFFSET
 ;; Also: LOWTRB (BB13)
 SourceStartXByte = SourceStart+X_BYTE_OFFSET
 
-;; <FacMantissa3>'s X-byte, when the two bytes hold a string's address.
+;; <FacMantissa3>'s X-byte, when the two bytes hold the address of a string's descriptor.
 ;; Also: FACMOB (BB13)
 FacMantissa3XByte = FacMantissa3+X_BYTE_OFFSET
 
@@ -109,7 +110,7 @@ FileControlBlocks = $1E6B
 ;; Also: FCBLEN (BB13)
 FILE_CONTROL_BLOCK_SIZE = 14
 
-;; Evaluates the expression <TextPointer> is at, and passes it.
+;; Evaluates the expression <TextPointer> is at, and passes it: <ValueType> = the kind it must have.
 ROUTINE_EVALUATE = 0
 
 ;; Finds the variable whose name <TextPointer> is at, making it when it does not exist.

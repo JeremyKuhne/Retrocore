@@ -21,7 +21,7 @@ NEWLINE_ON = $80
 
 ;; `PERFORM CONTROL(%REQUEST,@LIST$) NAME$`: makes a control request of a device, with the string as its parameters.
 ;; In: ReferencePointersXByte = the bank of `LIST$`'s variable; its address and the request are on the stack
-;; Errors: SOS's
+;; Errors: <ERROR_TYPE_MISMATCH> = a name that isn't a string; and SOS's
 ;; Also: CONTROL (BBINV)
 .proc DeviceControl
     jmp Start
@@ -70,7 +70,7 @@ NEWLINE_ON = $80
     .byte 0
     .word Pointer1
 
-    ;; A string's length, where all the procedures build and copy their strings.
+    ;; Where the procedures build and copy their strings: the first byte is <DeviceInformation::CopyString>'s length.
     ;; Also: BUF (BBINV)
     Buffer:
     .res 1
@@ -85,7 +85,7 @@ NEWLINE_ON = $80
 ;;
 ;; The bytes past the ones the device gives are what was in the buffer, the string's old characters at first.
 ;; In: ReferencePointersXByte = the bank of `LIST$`'s variable; its address and the request are on the stack
-;; Errors: SOS's
+;; Errors: <ERROR_TYPE_MISMATCH> = a name that isn't a string; and SOS's
 ;; Also: STATUS (BBINV)
 .proc DeviceStatus
     ldx #0
@@ -147,7 +147,7 @@ NEWLINE_ON = $80
 ;; `PERFORM DEVINFO(@INFO$) NAME$`: makes a string variable the <INFORMATION_SIZE> bytes SOS's information call gives
 ;; of a device.
 ;; In: ReferencePointersXByte = the bank of `INFO$`'s variable; its address is on the stack
-;; Errors: SOS's
+;; Errors: <ERROR_TYPE_MISMATCH> = a name that isn't a string; and SOS's
 ;; Also: DEVINFO (BBINV)
 .proc DeviceInformation
     ldx #1
@@ -205,7 +205,7 @@ NEWLINE_ON = $80
     ;;   no procedure asks for
     ;; Out: A = the device's number, X = the request (the last one, with none), AssignedVariable = the variable,
     ;;   Pointer1 = the variable's string, each with its X-byte
-    ;; Errors: SOS's
+    ;; Errors: <ERROR_TYPE_MISMATCH> = a name that isn't a string; and SOS's
     ;; Also: GETPARMS (BBINV)
     GetParameters:
     pla
@@ -312,7 +312,8 @@ NEWLINE_ON = $80
 ;; `PERFORM FILREAD(%FILE,@ARRAY$,%BYTES,@COUNT%)`: reads bytes from a file into an array, and sets an integer variable
 ;; to how many it read.
 ;;
-;; A carriage return doesn't end the read, as it does BASIC's own.
+;; A carriage return doesn't end the read, as it does one of BASIC's from a text file. Afterwards it ends reads from any
+;; file, a data file too, which BASIC had opened without that.
 ;; In: ReferencePointersXByte = the bank of `ARRAY$`'s variable, ReferencePointers+2 = `COUNT%`'s variable, with its
 ;;   X-byte; the arguments are on the stack
 ;; Errors: <ERROR_BAD_SUBSCRIPT> = the array too small, <ERROR_TYPE_MISMATCH> = an array of strings,

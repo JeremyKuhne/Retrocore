@@ -60,7 +60,8 @@ it at two addresses, lists the words that change, and lays the file out.
 Found in Apple's code: `GETVOLUMES` doesn't know a ProFile for a block device, so it gives no volume for it; it never
 describes a device 24, SOS's last; and with no blocks free it shows no number. `GETFONT` and `FILREAD` take an array one
 integer short, and store 2 bytes past it, and a 255-character `ARRAY$` changes `GETFONT`'s code. `STATUS` always makes a
-string of 255 characters, with what was in its buffer after the status.
+string of 255 characters, with what was in its buffer after the status, and `FILREAD` leaves a carriage return ending
+BASIC's reads from the file, even a data file.
 
 ## Versions
 

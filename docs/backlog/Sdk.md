@@ -199,7 +199,7 @@ and validation in VS Code.
 | --- | --- |
 | `projects` | In a root file only: the folders of the repository's projects. |
 | `sdk` | The SDK's major version the project is written against ([versions](#versions-of-the-sdk)). |
-| `cpu` | The baseline the code must keep to. A target can raise it (`65c02` on an enhanced IIe), never lower it. |
+| `cpu` | The baseline the code must keep to. A target can raise it (`65c02` on an enhanced IIe, or `6309` on a Color Computer, which then runs with a 6309), never lower it. |
 | `sources` | Files or globs. An entry can be an object with `path`, `dialect` and `kind` ([languages](#languages)). |
 | `steps` | Host-side build steps that run before assembly ([building](#building)). |
 | `defines` | Project-wide symbols, added to the SDK's own. |

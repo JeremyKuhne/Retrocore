@@ -23,6 +23,8 @@ recorded on 2026-12-18 with:
 
 ### Added
 
+- **The 6309:** a Color Computer target may give `"cpu": "6309"`. It defines `RC_CPU_6309` as well as `RC_CPU_6809`, and
+  the 6809's `cpu.inc` gives it `TrapVector` too.
 - **Portable macros:** `<rc.inc>`, at the SDK's root, with `rc_putchar`, `rc_getkey`, `rc_getline`, `rc_cls` and
   `rc_exit`, on the 6502 machines: the Apple-1, the Apple II family, the Apple III under SOS, the PET, the 64, the
   VIC-20 and the BBC Micro; on the Z80's: the TRS-80 under Level II, LDOS and TRSDOS 6, and CP/M on the Z80

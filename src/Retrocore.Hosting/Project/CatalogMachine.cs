@@ -59,6 +59,10 @@ namespace Retrocore.Hosting.Project;
 ///  Whether the SDK has a <c>machine.inc</c> for the machine: its own folder's, or its family's that asserts it is
 ///  for it (the TRS-80's is for the Level II models, not Level I, the Model II family or the 4P).
 /// </param>
+/// <param name="Upgrade">
+///  The CPU the launch's <c>cpu</c> can put in <paramref name="Cpu"/>'s place, as a target whose code needs it has, or
+///  null for a machine with none: the Color Computers' 6309.
+/// </param>
 internal sealed record CatalogMachine(
     string Id,
     string Machine,
@@ -71,7 +75,8 @@ internal sealed record CatalogMachine(
     int Columns,
     int Rows,
     IReadOnlyList<string> Environments,
-    bool Header)
+    bool Header,
+    ProjectCpu? Upgrade)
 {
     /// <summary>
     ///  Gets every machine in the catalog, in its order.
@@ -95,9 +100,9 @@ internal sealed record CatalogMachine(
         Of("trs80-model100", "trs80-model100", "trs80-model100", ProjectCpu.I8085, 0xE000, model: "100", ram: 32, screen: (40, 8)),
         Of("tandy102", "trs80-model100", "trs80-model100", ProjectCpu.I8085, 0xE000, model: "102", ram: 32, screen: (40, 8)),
         Of("apple1", "apple1", "apple1", ProjectCpu.Mos6502, 0x0300, ram: 4, screen: (40, 24), environments: ["wozmon"], header: true),
-        Of("coco1", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco1", ram: 16, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true),
-        Of("coco2", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco2", ram: 64, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true),
-        Of("coco3", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco3", ram: 128, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true),
+        Of("coco1", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco1", ram: 16, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
+        Of("coco2", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco2", ram: 64, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
+        Of("coco3", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco3", ram: 128, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true, upgrade: ProjectCpu.HD6309),
         Of("pet2001-basic2", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001-basic2", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet2001", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet4032", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032", ram: 32, screen: (40, 25), environments: ["basic"], header: true),
@@ -169,5 +174,19 @@ internal sealed record CatalogMachine(
         string? model = null,
         string? rom = null,
         string[]? environments = null,
-        bool header = false) => new(id, machine, model, rom, family, cpu, loadAddress, ram, screen.Columns, screen.Rows, environments ?? [], header);
+        bool header = false,
+        ProjectCpu? upgrade = null) => new(
+            id,
+            machine,
+            model,
+            rom,
+            family,
+            cpu,
+            loadAddress,
+            ram,
+            screen.Columns,
+            screen.Rows,
+            environments ?? [],
+            header,
+            upgrade);
 }

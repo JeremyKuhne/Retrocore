@@ -1321,6 +1321,9 @@ interrupts on the 6809's S stack. The machine is configured by:
   monitor, with `$FF98`'s burst phase bit clear)
   and, on a CoCo 3, `monitor` (`composite` or `rgb`) and `gime` (`1986`, the default, or `1987`,
   whose timer counts one less);
+- `cpu`: `6809`, the default, or `6309`, the Hitachi 6309 many owners put in its place, whose added registers and
+  instructions the debugger shows. A project target whose `cpu`, its own or its
+  project's, is `6309` has it without this;
 - `cartridge` and `autostart`, a `.ccc` or `.rom` ROM pack; Start Machine offers both on every CoCo model. It is
   fitted at launch, with no save-back; live hot-swap is not implemented here;
 - `multiPak`, the Multi-Pak Interface: `{ "slots": [...], "switch": 1-4 }`, each slot `null`, `"diskController"`,

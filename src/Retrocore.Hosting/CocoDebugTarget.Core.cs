@@ -17,6 +17,9 @@ internal sealed partial class CocoDebugTarget
     internal readonly struct Core(CocoMachine machine) : IM6809Core
     {
         /// <inheritdoc/>
+        public bool IsHD6309 => machine.Processor.Variant == M6809Variant.HD6309;
+
+        /// <inheritdoc/>
         public M6809Registers Registers => machine.Processor.Registers;
 
         /// <inheritdoc/>

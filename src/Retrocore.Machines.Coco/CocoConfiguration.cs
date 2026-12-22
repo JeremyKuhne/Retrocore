@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.M6809;
+
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  How a Color Computer is built: its model, RAM and video chip.
+///  How a Color Computer is built: its model, RAM, CPU and video chip.
 /// </summary>
 public sealed record CocoConfiguration
 {
@@ -41,6 +43,11 @@ public sealed record CocoConfiguration
     ///  Gets which GIME a CoCo 3 has: the 1986 one, the default, or the 1987 one, whose timer counts one less.
     /// </summary>
     public CocoGimeRevision GimeRevision { get; init; }
+
+    /// <summary>
+    ///  Gets which CPU is in the socket: the MC6809E, the default, or the HD6309E that many owners put in its place.
+    /// </summary>
+    public M6809Variant Cpu { get; init; }
 
     /// <summary>
     ///  Gets the RAM in bytes, the default applied.

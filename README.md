@@ -147,7 +147,7 @@ Hardware details, system sources, media formats, and launch options are covered 
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
   [Kaypro II](docs/Kaypro.md) · [ColecoVision and Coleco Adam](docs/backlog/ColecoAdam.md) ·
   Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
-- **Motorola 6809E:** [TRS-80 Color Computer 1, 2, and 3](docs/Coco.md)
+- **Motorola 6809E, or Hitachi 6309E:** [TRS-80 Color Computer 1, 2, and 3](docs/Coco.md)
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
 - **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md)
 - **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) ·

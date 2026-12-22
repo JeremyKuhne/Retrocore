@@ -311,7 +311,7 @@ SCRNECHO:
     rts
 
 ;; Backs the screen's cursor up over a deleted input character, when echo is on and the character is not a control
-;; character, and erases it when control characters are echoed too.
+;; character, and erases it when bit 6 of <ECHO> is set.
 ;;
 ;; Its callers come with overflow set as bit 6 of <CHDELFLG> or <LNDELFLG> says. The BIT here loses that, for bit 6 of
 ;; <ECHO>. Later releases look at <ECHO> with LDA.

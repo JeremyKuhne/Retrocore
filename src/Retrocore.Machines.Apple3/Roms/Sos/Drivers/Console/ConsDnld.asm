@@ -139,7 +139,7 @@ LOADSET:
     lda SCLIST+$01
     cmp #$FB
     bcc @L010
-    sbc #$80                        ; the same bytes, clear of the 64K's end
+    sbc #$80                        ; the same place, but the pointer can pass $FFFF
     sta SCLIST+$01
     inc $1400+SCLIST+$01
 @L010:

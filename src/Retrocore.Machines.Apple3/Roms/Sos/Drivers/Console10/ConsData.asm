@@ -85,7 +85,7 @@ TEMPY = IMGPTR+$02                  ;; a column, while half of it is in Y
 BLANK = TEMPY+$01                   ;; a space, normal or inverse, for clearing
 FLAGS = BLANK+$01                   ;; bit 7: SCROLL's direction, set for down, or SHIFT's, set for left
 SHFTCOL = FLAGS+$01                 ;; SHIFT: the screen column that many columns past the viewport's first
-SHFTLAST = SHFTCOL+$01              ;; SHIFT: how many columns move, less one: the viewport's width less the shift
+SHFTLAST = SHFTCOL+$01              ;; SHIFT: how many columns move, less one: VPHMAX less the shift
 SHFTIDX = SHFTLAST+$01              ;; SHIFT: SHFTLAST, or half of it in 80 columns
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -96,7 +96,7 @@ SHFTIDX = SHFTLAST+$01              ;; SHIFT: SHFTLAST, or half of it in 80 colu
 ;; Status and control code 1 read and write it whole, <CONSTLEN> bytes; each part also has its own code.
 ;;
 ;; A flag here is on when bit 7 is set. For the editing switches, bit 6 says more: with <ECHO> it echoes control
-;; characters too, and erases the characters the delete keys take back. With <LNDELFLG> it backs up over the line
+;; characters too, and erases what the delete keys back up over. With <LNDELFLG> and echo it backs up over the line
 ;; instead of starting a new one. With <CHDELFLG> it does nothing here, though later releases erase the character by it
 ;; (<BACKSP>).
 ;; See: <CSTAT01>, <CCNTL01>

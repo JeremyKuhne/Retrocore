@@ -10,7 +10,7 @@ namespace Retrocore.Hosting;
 internal enum FloppyFamily
 {
     /// <summary>
-    ///  A TRS-80's: JV1, JV3, DMK, IMD and Teledisk.
+    ///  A TRS-80's: JV1, JV3, DMK, IMD, Teledisk and A2R.
     /// </summary>
     Trs80,
 

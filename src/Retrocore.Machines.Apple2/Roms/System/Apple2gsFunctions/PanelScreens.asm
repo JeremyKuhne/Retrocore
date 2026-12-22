@@ -12,7 +12,7 @@ MIDDLE_COLUMN = 20
 ;; The column of the frame's right side, the last.
 LAST_PANEL_COLUMN = SCREEN_COLUMNS - 1
 
-;; The last line with the frame's sides. The keys are on the next line.
+;; The line above the one that names the keys. The frame's sides reach the keys' line.
 LAST_FRAME_LINE = 21
 
 ;; The line of the first row.
@@ -101,7 +101,7 @@ WARNING_LINE = 15
     bra PrintMessageAt::AtCursor
 .endproc
 
-;; Prints the frame's sides, from line 1 to <LAST_FRAME_LINE>.
+;; Prints the frame's sides, from line 1 to the one after <LAST_FRAME_LINE>, which names the keys.
 .proc PrintSides
     ldy #1
 

@@ -100,7 +100,8 @@ public class Apple2gsControlPanelTests
         // The day before the first is the last, and February's in the year 88 is the 29th.
         Press(machine, Down + Left);
         Screen(machine).Should().Contain("Day: 31 ");
-        while (!Screen(machine).Contains("Year: 88 ")) { Press(machine, Down + Right + Up); }
+        for (int i = 0; i < 100 && !Screen(machine).Contains("Year: 88 "); i++) { Press(machine, Down + Right + Up); }
+        Screen(machine).Should().Contain("Year: 88 ");
         Press(machine, Up + Right);
         Screen(machine).Should().Contain("Month: 2 ").And.Contain("Day: 29 ");
         Press(machine, Down + Down + Right);

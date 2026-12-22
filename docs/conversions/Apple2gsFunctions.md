@@ -77,10 +77,12 @@ Scheduler's; the *Apple IIGS Hardware Reference* for the registers.
 - The Control Panel does not let the text and the background have the same color: `ChangeDisplay` goes on to the next
   one. A program or an earlier setting may still have made them the same.
 - `CheckPorts` keeps the slots' screen open while slots 1, 2 and 7 all have their built-in firmware, since AppleTalk
-  needs one of the ports. The manual does not say so.
-- The clock's screen counts February by the year's last two digits, so 1900 would be a leap year as 2000 is. Years 40 to
-  99 are the 1900s, and 0 to 39 the 2000s.
+  needs one of the ports. That is how the Control Panel makes sure that one port is off, as chapter 5 says it does.
+- The clock's screen finds February's length by the year's last two digits alone, which is right for every year that it
+  sets: 40 to 99 are 1940 to 1999, and 0 to 39 are 2000 to 2039.
 - `ShowScreen` calls `FillLine` once more after the line it draws over a screen's name. The cursor is at the line's end
   by then, so that draws nothing.
+- `GetRowValue` gives the RAM disk's sizes a limit of 255 with 8 MB of expansion memory or more, but 0, which stands for
+  256, with 32 KB less than that. So the largest size with more memory is one unit of 32 KB smaller.
 - After Return on the RAM disk's screen, the Control Panel calls function `$0B` of tool set `$0D`, which does nothing in
   this ROM. Apple's documents have no functions for that tool set; function `$0C` gives the RAM disk's size.

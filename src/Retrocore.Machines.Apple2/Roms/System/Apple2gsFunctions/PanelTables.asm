@@ -110,7 +110,7 @@ SettingLimits:
     .byte 2, 5, 2, 2, 2, 2, 15, 8, 3, 2, 2, 2
     ; The modem port, the same.
     .byte 2, 5, 2, 2, 2, 2, 15, 8, 3, 2, 2, 2
-    ; The display: monochrome, 80 columns, the colors of the text, the background and the border, and 50 Hz.
+    ; The display: the type, the columns, the colors of the text, the background and the border, and the frequency.
     .byte 2, 2, 16, 16, 16, 2
     ; The volume and the pitch.
     .byte 15, 15
@@ -146,7 +146,7 @@ SettingDefaults:
     .byte 0, 0, 0, 1, 0, 0, 13, 6, 2, 1, 1, 0
     ; The modem port, the same.
     .byte 1, 0, 0, 0, 0, 0, 7, 6, 2, 1, 1, 0
-    ; The display: monochrome, 80 columns, the colors of the text, the background and the border, and 50 Hz.
+    ; The display: the type, the columns, the colors of the text, the background and the border, and the frequency.
     .byte 0, 0, 15, 6, 6, 0
     ; The volume and the pitch.
     .byte 5, 6
@@ -163,5 +163,5 @@ SettingDefaults:
     .byte 0, 0
     ; How many display languages there are, and their numbers.
     .byte 8, 0, 1, 2, 3, 4, 5, 6, 7
-    ; How many keyboard layouts there are, and their numbers.
+    ; How many keyboard layouts there are, and the numbers of all that there can be.
     .byte 10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15

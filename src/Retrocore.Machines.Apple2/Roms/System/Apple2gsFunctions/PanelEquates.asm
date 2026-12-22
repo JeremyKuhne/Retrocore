@@ -217,7 +217,7 @@ SCREEN_SHOWS_TIME = %00100000
 ;; The bit for a screen that has its own way to change a value.
 SCREEN_OWN_KEYS = %01000000
 
-;; A bit that nothing looks at. It is set for the screens with their own way to print a row, but for the sound's.
+;; A bit that nothing looks at. It is set for the screens with their own way to print their rows.
 SCREEN_OWN_ROWS = %10000000
 
 ; The settings' numbers, where each screen's start.

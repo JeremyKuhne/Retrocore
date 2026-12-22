@@ -539,7 +539,7 @@ ROW_HERTZ = 8
 .endproc
 
 ;; Changes the volume or the pitch, and rings the bell.
-;; In: S = the stack, with the key on top
+;; In: S = the stack, with the key on top, A = the value, Y = the setting, Panel::ValueLimit = its limit
 .proc ChangeSound
     plx
     jsr StepValue
@@ -610,7 +610,7 @@ ROW_HERTZ = 8
     NextKey:
     jmp ShowScreen::NextKey
 
-    ;; Goes back a size. Below 0 comes the limit less 1, or 255 for no limit.
+    ;; Goes back a size. Below 0 comes the limit less 1, or 255 for a limit of 256.
     Previous:
     tax
     bne Decrement
@@ -624,7 +624,8 @@ ROW_HERTZ = 8
     bra Store
 .endproc
 
-;; Changes a part of the date or the time, or one of their formats. The time that is shown stands still.
+;; Changes a part of the date or the time, or one of their formats. The rows' time stands still, while the framed one
+;; goes on.
 ;; In: S = the stack, with the key on top, Y = the part, of <Panel::Time>, Panel::ValueLimit = its limit
 .proc ChangeTime
     jsr LimitDay

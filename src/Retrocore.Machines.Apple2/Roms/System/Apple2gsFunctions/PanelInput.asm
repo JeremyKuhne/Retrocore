@@ -362,14 +362,14 @@ RAM_DISK_LIMIT_BANKS = $80
     pha
     phx
     phy
-    lda #INVERSE_WITHOUT_MOUSETEXT
+    lda #INVERSE_MASK
     sta InverseMask
     lda #MOUSETEXT_OFF
     bra SetNormalText::Print
 .endproc
 
-;; What <SetInverse> puts in <InverseMask>, for <EightyColumns::Mode> to have inverse on: bit 7 clear.
-INVERSE_WITHOUT_MOUSETEXT = %01111111
+;; What <SetInverse> puts in <InverseMask>: with bit 7 clear, the 80-column firmware prints inverse.
+INVERSE_MASK = %01111111
 
 ;; Prints the time on the screens that show it: <SecondVector> comes here for the clock's interrupt while the Control
 ;; Panel runs.

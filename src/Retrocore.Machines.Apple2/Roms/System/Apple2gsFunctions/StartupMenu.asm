@@ -72,9 +72,8 @@ ALTERNATE_LINE = 11
 STARTUP_MENU_LINE = 8
 
 ;; Asks how to go on when the machine starts with the Option key down: with the Control Panel, with every setting's
-;; standard value at 60 or 50 Hz, or as it is. <Apple2gsMonitor:Startup::PowerUp> calls it.
-;; Entry:
-;;   EnterPanel = shows the Control Panel, in the columns that the settings have
+;; standard value at 60 or 50 Hz, or as it is. <Apple2gsMonitor:Startup::PrepareMachine>
+;; calls it.
 .proc OpenStartupMenu
     sei
     lda #ADB_DATA_INTERRUPT

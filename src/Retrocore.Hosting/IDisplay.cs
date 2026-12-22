@@ -75,4 +75,9 @@ internal interface IDisplay
     ///  Gets whether the display is drawn by a video beam that scanline breakpoints can stop on.
     /// </summary>
     bool HasBeam { get; }
+
+    /// <summary>
+    ///  Gets the lines of the beam's frame, which scanline breakpoints count from 0, or 0 without a beam.
+    /// </summary>
+    int BeamLines { get; }
 }

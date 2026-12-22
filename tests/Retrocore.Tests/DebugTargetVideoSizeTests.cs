@@ -23,6 +23,7 @@ public class DebugTargetVideoSizeTests
     [DataRow("apple1")]
     [DataRow("apple2")]
     [DataRow("apple3")]
+    [DataRow("apple3plus")]
     [DataRow("atari")]
     [DataRow("bbc")]
     [DataRow("c64")]
@@ -65,6 +66,12 @@ public class DebugTargetVideoSizeTests
         "apple1" => Apple1DebugTarget.Launch([]),
         "apple2" => Apple2DebugTarget.Launch(new() { ["sound"] = "off" }),
         "apple3" => Apple3DebugTarget.Launch(new() { ["sound"] = "off" }),
+        "apple3plus" => Apple3DebugTarget.Launch(new()
+        {
+            ["sound"] = "off",
+            ["model"] = "iiiplus",
+            ["interlace"] = true
+        }),
         "atari" => AtariDebugTarget.Launch([]),
         "bbc" => BbcDebugTarget.Launch([]),
         "c64" => C64(),

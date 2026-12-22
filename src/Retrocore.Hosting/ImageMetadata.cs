@@ -39,8 +39,8 @@ internal static partial class ImageMetadata
     private const int CatalogTrack = 17;
 
     // The machine ids of the WOZ machines, by META's requires_machine and by INFO's bits, in the same order: the
-    // catalog's, and for the IIc, the IIc Plus, the IIgs and the Apple III Plus, which the catalog does not have, ids of
-    // the same form, so an image that runs only on them is not offered to a machine of the catalog.
+    // catalog's, and for the IIc, the IIc Plus and the IIgs, which the catalog does not have, ids of the same form, so
+    // an image that runs only on them is not offered to a machine of the catalog.
     private static readonly (string Woz, string Machine)[] s_machines =
     [
         ("2", "apple2-ii"),

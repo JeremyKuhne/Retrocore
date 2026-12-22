@@ -2112,6 +2112,11 @@
                 "default": "1.3",
                 "description": "Model I: the Level II revision; 1.3 reads the dumps' _alt parts."
               },
+              "interlace": {
+                "type": "boolean",
+                "default": false,
+                "description": "Apple III Plus: its interlace switch. On, page 1 fills the rows between the lines, so a program that shows page 2 has both pages in a picture of 384 rows. The Machine view's Video row changes it."
+              },
               "ramKilobytes": {
                 "type": "number",
                 "description": "Model I: RAM in kilobytes, 4-48; defaults to 48 with the Expansion Interface, else 16 (4 for Level I). Apple II and II Plus: 16, 32 or 48 (the default) on the board. Apple III: 128, 256 (the default) or 512. Apple-1: 4 (the default), 8, 16 or 32 from $0000. Color Computer 1 and 2: 4, 16, 32 or 64 (16 on a CoCo 1, 64 on a CoCo 2); CoCo 3: 128 (the default) or 512. Model III: 16, 32 or 48 (the default). Model 4 and 4P: 64 or 128 (the default). Model II, 12 and 16: 32 to 512 in 32K banks, 64 by default. Altair 8800: 1 to 64 from $0000, 64 by default. PET: 4, 8, 16 or 32; 8 by default, or 32 on a 4032 (16 is the 4016). Atari 800 and 400: 8 to 48 in steps of 8; 48 on the 800 and 16 on the 400 by default; the 600XL 16 (the default) or 64. Model 100 and Tandy 102: 8, 16, 24 or 32 (the default), filled down from $FFFF. The VIC-20's is ramExpansion."
@@ -2633,6 +2638,8 @@
                   "iie",
                   "iiplus",
                   "ii",
+                  "iii",
+                  "iiiplus",
                   "enhanced",
                   "original",
                   "coco1",
@@ -2667,6 +2674,8 @@
                   "The original (unenhanced) Apple IIe: an NMOS 6502.",
                   "The Apple II Plus: AppleSoft and the Autostart Monitor, an NMOS 6502, 48 KB and a language card in slot 0.",
                   "The Apple II: Integer BASIC and the original Monitor (or, with monitor autostart, the Autostart Monitor), an NMOS 6502 and 48 KB.",
+                  "The Apple III.",
+                  "The Apple III Plus of 1983: an Apple III whose video can be interlaced.",
                   "The older name for iie-enhanced.",
                   "The older name for iie.",
                   "The Color Computer 1: Color BASIC with Extended Color BASIC, the MC6847 VDG and 16 KB.",
@@ -2697,7 +2706,7 @@
                   "Model 400: a 6800, OSI's 415A kit, with the 68A serial monitor."
                 ],
                 "default": "iie-enhanced",
-                "description": "Apple II: which model of the family. Color Computer: coco1, coco2 or coco3. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 (the default), atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out. kaypro2: 2 or 4, 2 when left out; the default shown is the Apple II's."
+                "description": "Apple II: which model of the family. Apple III: iii (when left out) or iiiplus. Color Computer: coco1, coco2 or coco3. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 (the default), atari400, atari1200xl, atari600xl, atari800xl, atari65xe or atari130xe. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out. kaypro2: 2 or 4, 2 when left out; the default shown is the Apple II's."
               },
               "basicRevision": {
                 "enum": [

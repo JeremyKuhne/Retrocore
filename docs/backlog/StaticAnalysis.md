@@ -29,7 +29,7 @@ Two features use it:
   `comments`, `noReturn`, `inline`), a byte-identical reassembly check, and a report of the bytes no followed code
   reached.
 - **Retrocore Memory's listing** (`DebugSession.MemoryAnalysis.cs`, [Memory.md](../Memory.md)), which guesses at
-  code and data where no source describes the bytes ([MemoryViewer.md](MemoryViewer.md), step 4).
+  code and data where no source describes the bytes ([Memory.md](../Memory.md#retrocore-memory)).
 
 ### The assembler
 

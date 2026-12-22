@@ -5,8 +5,9 @@ OKI 80C85, the 32 KB ROM with Microsoft BASIC and the built-in TEXT, TELCOM, ADD
 option ROM socket, the 240x64 LCD, the keyboard, the uPD1990AC clock, and the 81C55 that ties them together. It runs the
 ROM you supply, or the SDK's build of it, boots to its menu and runs BASIC, keeps its RAM between sessions as the
 battery does, saves and loads tapes, sounds its buzzer, and prints and talks on its RS-232 port to files on the host.
-It also uses a Tandy Portable Disk Drive (TPDD or TPDD-2) on that port. This guide covers what it emulates and how
-to debug on it. [The backlog](backlog/Trs80Model100.md) lists the reference documents and the remaining hardware.
+It also uses a Tandy Portable Disk Drive (TPDD or TPDD-2) on that port. This guide covers what it emulates and how to
+debug on it, and [the documents](#the-documents) its facts come from. [The backlog](backlog/Trs80Model100.md) lists the
+remaining hardware and the Model 100's relatives.
 
 ## The ROM
 
@@ -43,7 +44,7 @@ run as well.
 | LCD | Ports `$F0`-`$FF` | Ten HD44102 drivers ([`Lcd44102`](../src/Retrocore.Machines.Chips/Lcd44102.cs)); even ports take instructions and give status, odd ports display data. |
 | Keyboard | Ports `$E0`-`$EF` (the ROM reads `$E8`) | The 9x8 matrix ([`Trs80Model100Keyboard`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100Keyboard.cs)). |
 | Clock | Port A, port C, `$E0` bit 2 | The uPD1990AC ([`Rtc1990`](../src/Retrocore.Machines.Chips/Rtc1990.cs)); its TP output drives RST 7.5 at 256 Hz. |
-| Option ROM | `$0000`-`$7FFF` | Up to 32 KB (`optionRom`); an empty socket reads `$FF`. |
+| Option ROM | `$0000`-`$7FFF` | Up to 32 KB (`optionRom`); an empty socket reads `$FF`. The Model 100's ROM looks for `TC` at its `$0040` (the 102's for `AB`), then takes a name for the menu from `$0042`-`$0047`. `CALL 63012` (`$F624`) starts it from BASIC. |
 | UART | Ports `$C0`-`$CF`, `$D0`-`$DF` | The IM6402 ([`Uart6402`](../src/Retrocore.Machines.Chips/Uart6402.cs)), clocked by the 81C55's timer, on the RS-232 connector or the modem as port B bit 3 picks ([`Trs80Model100Serial`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100Serial.cs)); its received data drives RST 6.5. |
 | Printer | Port A, `$E0` bit 1, port C | The parallel printer port: the byte on port A as STROBE goes active. |
 | Disk drive | The RS-232 connector, port C bits 4 and 5 | A Portable Disk Drive or Portable Disk Drive 2 ([`Trs80Model100DiskDrive`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100DiskDrive.cs)) with a `.pdd1` or `.pdd2` disk or a host folder, plugged in while it holds one. |
@@ -214,27 +215,28 @@ timer. The display panel plays it while the machine runs at its own speed, as it
 
 ## The serial port and printer
 
-**The RS-232 port** is the IM6402 UART on the RS-232 connector, the `serial` device. Its 16x clock is the 81C55's
-timer output, which the ROM sets to a sixteenth of the bit's length (a count of 8 for 19,200 baud, 512 for 300), so a
+**The RS-232 port** is the IM6402 UART on the RS-232 connector, the `serial` device. Its 16x clock is the 81C55's timer
+output, which the ROM sets to a sixteenth of the bit's length (a count of 8 for 19,200 baud, 512 for 300), so a
 character takes its start, data, parity and stop bits at the rate and format `STAT`, `OPEN "COM:..."` or TELCOM set.
 What the machine sends goes to the file **Record** names (`.txt` or `.bin`), as the other machines' serial ports do
 ([Devices.md](Devices.md)); what the host **sends** arrives as on a line with flow control: once the ROM has asserted
-RTS (port B bit 7) with the UART on the connector and the timer running, a character's time later, and then a
-character at a time, each once the last has been read, through RST 6.5 and the ROM's 64-character queue. So a program
-that opens `COM:` gets what was waiting in the format it asked for. The host also stops at an XOFF ($13) the machine
-sends and goes on at its XON ($11), as a terminal with XON/XOFF flow control does, so with XON/XOFF on (the setting's
-last letter, `E`) the ROM's queue, which sends XOFF at 40 characters, never overflows. With it off (`D`) the ROM sends
-neither, and a program slower than the line loses what passes 64, as it would on a real line; a $13 the program itself
-sends then holds the host until a $11, or until the line closes (see below). Closing the port, stopping the 81C55's timer, the
-power going off and a reset all end the host's hold. With XON/XOFF on, the ROM's own note that it sent XOFF (AUTXOF)
-survives a `CLOSE`, so a port reopened while it was set sends no XOFF until the ROM has sent its XON, which it does at
-its first read with fewer than 3 characters queued. A character that arrives before the last was read overwrites it
-and sets the overrun bit, as the IM6402's data sheet has it; the host's never do. BASIC's `LINE INPUT #` reads the
-character after a carriage return to see whether it is a line feed, so a line the host sends ends with both; text sent
-from the host's **Send** goes with its line endings as carriage returns, so end it with an empty line too. CTS and DSR
-read not asserted while the disk drive is unplugged, and the ROM does not wait for them. With port B bit 3 set the UART is on the modem instead, which
-has no line: what it sends is lost and nothing arrives. A state the debugger goes back to keeps the UART, a character
-in the middle of sending included, but not the host's files: running on sends again what it sends again.
+RTS (port B bit 7) with the UART on the connector and the timer running, a character's time later, and then a character
+at a time, each once the last has been read, through RST 6.5 and the ROM's 64-character queue. So a program that opens
+`COM:` gets what was waiting in the format it asked for. The host also stops at an XOFF ($13) the machine sends and goes
+on at its XON ($11), as a terminal with XON/XOFF flow control does, so with XON/XOFF on (the setting's last letter, `E`)
+the ROM's queue, which sends XOFF at 40 characters, never overflows. With it off (`D`) the ROM sends neither, and a
+program slower than the line loses what passes 64, as it would on a real line; a $13 the program itself sends then holds
+the host until a $11, or until the line closes (see below). Closing the port, stopping the 81C55's timer, the power
+going off and a reset all end the host's hold. With XON/XOFF on, the ROM's own note that it sent XOFF (AUTXOF) survives
+a `CLOSE`, so a port reopened while it was set sends no XOFF until the ROM has sent its XON, which it does at its first
+read with fewer than 3 characters queued. A character that arrives before the last was read overwrites it and sets the
+overrun bit, as the IM6402's data sheet has it; the host's never do. BASIC's `LINE INPUT #` reads the character after a
+carriage return to see whether it is a line feed, so a line the host sends ends with both; text sent from the host's
+**Send** goes with its line endings as carriage returns, so end it with an empty line too. CTS and DSR read asserted
+only with the disk drive plugged in and the UART off the modem, and the ROM does not wait for them. With port B bit 3
+set the UART is on the modem instead, which has no line: what it sends is lost and nothing arrives. A state the debugger
+goes back to keeps the UART, a character in the middle of sending included, but not the host's files: running on sends
+again what it sends again.
 
 **The printer** is the parallel port, the `printer` device: the ROM puts each byte on the 81C55's port A and pulses
 STROBE (port `$E0` bit 1), and the byte goes to the file Record names (`.txt` or `.prn`). The printer is never busy.
@@ -280,8 +282,8 @@ then the rest from the top, each "next" by its own request's attribute, which is
 and reading, writing, closing or deleting ends both. A TPDD-2 here lists its banks in directory order; its firmware's
 order has not been traced. TS-DOS tells the drives apart by their answers to `$08` and the
 carriage returns after it: a TPDD answers them in its FDC-emulation mode, a TPDD-2 answers `$08` with a parameter
-error. Both drives' requests, the TPDD's FDC-emulation mode and the TPDD-2's sector buffer are supported
-([backlog](backlog/Trs80Model100.md#phase-4-part-2-the-tpdds-drive-built-2026-12-11)).
+error. Both drives' requests, the TPDD's FDC-emulation mode and the TPDD-2's sector buffer are supported. What is not
+known about the real drives is in [the backlog](backlog/Trs80Model100.md#known-gaps).
 
 TS-DOS 4.10, installed over the line as its loader is (`RUN "COM:98N1E"`), lists a `.pdd1` disk, a `.pdd2` disk and
 a folder, saves to a `.pdd1` disk and a folder, and loads from a folder (`Trs80Model100TpddTests`, which need TS-DOS's
@@ -391,3 +393,29 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
   session, a launch's files on the menu, BASIC's program read and written, a tape `CSAVE`d through the cassette's
   actions and `CLOAD`ed in a new launch, and the Tandy 102, through the debug adapter, and the SDK's build booting to
   the menu. Without the dumps it checks the missing-ROM messages and the SDK's build, and reports the rest skipped.
+
+## The documents
+
+| Document | What it gives |
+| --- | --- |
+| Tandy, *TRS-80 Model 100 Technical Reference Manual* (26-3810), M100TR in the [bibliography](Bibliography.md) | The I/O map, circuits and timing. Chapter 10 reprints the data sheets of the 80C85, 81C55, uPD1990AC, IM6402, MC14412 and the LCD drivers. |
+| Hitachi, *MOS LSI Data Book: LCD Driver LSI* (1983), on [archive.org](https://archive.org/details/bitsavers_hitachidatSLSIDataBookLCDDriverLSI_15075758) | The HD44102's instructions, counters and dummy read |
+| Intel, *MCS-80/85 Family User's Manual*, on [archive.org](https://archive.org/details/Mcs80_85FamilyUsersManual) | The 8155's timer modes and commands |
+| Covington, *Model 100 System Map* (1985), on [Bitchin100](https://bitchin100.com/wiki/index.php?title=Model_100_System_Map_Part_0) | The ports, the keyboard's matrix, file formats, ROM entry points and RAM variables |
+| Bitchin100 on the [LCD](https://bitchin100.com/wiki/index.php?title=Model_100_LCD_Programming), the [serial interface](https://bitchin100.com/wiki/index.php?title=Model_100_Serial_Interface), [option ROMs](https://bitchin100.com/wiki/index.php?title=OPTROM_Switching) and the [TPDD](https://bitchin100.com/wiki/index.php?title=TPDD) | Chip selects, baud divisors, the option ROM's switch, the drives' protocol |
+| Tandy, *Portable Disk Drive Software Manual* (26-3808S) | The disks' directory and files |
+| MAME 0.264's `kyocera.cpp` (Curt Coder, BSD-3-Clause), read and not copied | Port decoding, the RAM map by size, the keyboard matrix, interrupt wiring |
+
+Where they disagree or were found wrong:
+
+- **The arrow keys.** The *System Map*'s matrix corrects the Technical Reference's, but its arrows are wrong too. Left,
+  right, up and down are column 6's rows 4 to 7, as MAME has them and the ROM's `INKEY$` codes confirm.
+- **The LCD's dots.** Bitchin100 guesses that a byte's bit 0 is the bottom dot. The HD44102's data sheet has it at the
+  top. The LCD's register select is the address bus's A8, which an `IN` or `OUT` makes the port's bit 0.
+- **RST 7.5's rate.** The *System Map* says every 4 microseconds; it is 4 milliseconds, the uPD1990AC's 256 Hz. The
+  Technical Reference says the keys are scanned at each, where the ROM's handler scans at every third.
+- **The clock's commands.** The Technical Reference lists C0 first, so its "100" for register shift and "110" for time
+  read are commands 1 and 3.
+- **The cassette** is 1200 baud: a 1 is a cycle at 2400 Hz and a 0 one at 1200 Hz, as MAME recorded a `CSAVE`.
+- **The Tandy 102's ROM** has been called the 100's but for one byte. It has a different character set, a corrected
+  arctangent coefficient and "Jul" for "Jly", among other changes, each an `.if MODEL = 100` in the source.

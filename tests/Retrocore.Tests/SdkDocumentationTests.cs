@@ -453,7 +453,7 @@ public class SdkDocumentationTests
     {
         string folder = Path.Join(s_inputs, "Ti99");
         List<SourceAnalysis> sdk = [.. SourceIncludes.Roots(folder).Select(file => SourceAnalysis.Assemble(file, _ => null))];
-        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().Contain(["Ti99Console.asm", "Ti99Rs232.asm"]);
+        sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().Contain(["Ti99Console.asm", "Ti99Monitor.asm", "Ti99Rs232.asm"]);
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
     }

@@ -99,9 +99,29 @@ internal sealed class CompletionHandler
         {
             items.AddRange(CachedNames(analysis, macros: false, out Dictionary<string, string> summaries));
             items.AddRange(UsedNames(analysis, path, line, summaries));
+            if (AddressedName(lines, line, before.Length, path, analysis) is { } range)
+            {
+                items = [.. items.Select(item => item.Replacing(range))];
+            }
         }
 
         return Task.FromResult(items);
+    }
+
+    // The typed part of a name after an addressing mode's @, as in the TMS 9900's bl @Name, or null for any other. An
+    // editor's words, for cheap locals, take in the @, which no name's completion would then match.
+    private static LspRange? AddressedName(string[] lines, int line, int column, string path, SourceAnalysis analysis)
+    {
+        if (line >= lines.Length
+            || SourceText.WordAt(lines[line], column) is not { } word
+            || SourceText.NameAt(lines, line, column, path, analysis) is not { } name
+            || name.Start == word.Start
+            || name.Start > column)
+        {
+            return null;
+        }
+
+        return new(new(line, name.Start), new(line, column));
     }
 
     private CompletionItem[] CachedNames(

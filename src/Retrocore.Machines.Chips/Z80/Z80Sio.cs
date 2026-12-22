@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Numerics;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -82,17 +84,28 @@ public sealed class Z80Sio : IZ80DaisyDevice
     }
 
     /// <summary>
-    ///  Gets a character as a channel's receiver assembles it: one of fewer than eight bits, its parity bit counted,
-    ///  has ones above them (Zilog's Z80 CPU Peripherals manual, "Asynchronous Receive").
+    ///  Gets a character as a channel's receiver assembles it from a line with the format the program set: one of
+    ///  fewer than eight bits has its parity bit, if there is parity, above it, and ones above that (Zilog's Z80 CPU
+    ///  Peripherals manual, "Asynchronous Receive").
     /// </summary>
     /// <param name="channel">0 for A, 1 for B.</param>
-    /// <param name="value">The character on the line, its parity bit, if any, above its data.</param>
+    /// <param name="value">The character's data; bits past its format's are left out.</param>
     /// <returns>The character the program reads.</returns>
     public byte Assembled(int channel, byte value)
     {
         int bits = ReceivedBits(channel);
-        if (bits < 8) { bits += _registers[channel, 4] & 0x01; }
-        return (byte)(value | (0xFF << bits));
+        if (bits == 8) { return value; }
+        int data = value & ((1 << bits) - 1);
+        int format = _registers[channel, 4];
+        if ((format & 0x01) != 0)
+        {
+            // Write register 4's bit 1 is set for even parity, whose bit makes the count of ones even.
+            int odd = BitOperations.PopCount((uint)data) & 1;
+            int parity = (format & 0x02) != 0 ? odd : odd ^ 1;
+            data |= parity << bits++;
+        }
+
+        return (byte)(data | (0xFF << bits));
     }
 
     // The data bits in a received character, write register 3's bits 6 and 7: 5, 7, 6 or 8.

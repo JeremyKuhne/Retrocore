@@ -21,7 +21,7 @@ display, drives, the extension's and Desktop's machine entries, and MBASIC as a 
 
 ## Next
 
-- **The rest of the hardware.** SIO and PIO interrupts, if any software uses them; the 81-232 ROM and the Kaypro 4's double-sided
-  drives.
+- **The rest of the hardware.** SIO and PIO interrupts, if any software uses them; the 81-232 ROM and the Kaypro 4's
+  double-sided drives.
 - **Performance.** The Kaypro runs through the Z80 core's general path; measure it with the Desktop's PGO workloads
   once a Kaypro workload exists.

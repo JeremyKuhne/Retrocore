@@ -60,7 +60,8 @@ Here a key clicks as the program is given its code, so one typed ahead clicks wh
 terminal or sends from a file comes in at the line's rate: the baud rate in port `$00` and the SIO's clock divider, data,
 parity and stop bits, which the ROM sets to 300 baud, 8 bits, no parity and 1 stop bit. Each character waits until the
 program has read the last, as a line with flow control would, so none is lost, and all wait while the receiver is off.
-CP/M reads the port as `RDR:`, so `PIP B:NAME.TXT=RDR:` takes a text sent to it up to a `^Z`.
+CP/M reads the port as `RDR:`, so `PIP B:NAME.TXT=RDR:` takes a text sent to it up to a `^Z`. A text
+file sent as its bytes keeps CP/M's CR LF; sent as text, its lines end with CR alone.
 
 ## The SDK's sources
 

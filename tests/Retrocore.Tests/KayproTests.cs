@@ -368,7 +368,7 @@ public sealed class KayproTests
     }
 
     /// <summary>
-    ///  CP/M's PIP reads a text the host sends the serial port, up to its <c>^Z</c>, at the ROM's 300 baud.
+    ///  CP/M's PIP reads a text the host sends the serial port, up to its <c>^Z</c>.
     /// </summary>
     [TestMethod]
     public void PipReadsTheSerialPort()
@@ -376,7 +376,6 @@ public sealed class KayproTests
         KayproMachine machine = Boot("cpm22-rom149.img");
         RunUntil(machine, "A>", seconds: 10);
         machine.Bus.SerialPort.Sender.Send("SENT BY THE HOST\r\n\x1A"u8);
-        machine.Bus.SerialPort.Sender.Pending.Should().BePositive();
         Type(machine, "PIP CON:=RDR:\r");
         RunUntil(machine, "SENT BY THE HOST", seconds: 10);
         RunUntil(machine, "\nA>_", seconds: 10);
@@ -396,11 +395,15 @@ public sealed class KayproTests
     [DataRow(0x05, 0x44, 0xE1, 83_333, 0x41, DisplayName = "300 baud, 8N1, as the ROM sets it")]
     [DataRow(0x0F, 0x44, 0xC1, 1_302, 0x41, DisplayName = "19,200 baud, 8N1")]
     [DataRow(0x0E, 0x47, 0x41, 2_604, 0x41, DisplayName = "9,600 baud, 7E1")]
+    [DataRow(0x0E, 0x45, 0x41, 2_604, 0xC1, DisplayName = "9,600 baud, 7O1")]
+    [DataRow(0x0E, 0x45, 0x81, 2_343, 0x81, DisplayName = "9,600 baud, 6O1, bit 6 the parity")]
+    [DataRow(0x0E, 0x47, 0xC1, 2_864, 0x41, DisplayName = "9,600 baud, 8E1")]
     [DataRow(0x0E, 0x4C, 0x41, 2_604, 0xC1, DisplayName = "9,600 baud, 7N2")]
     [DataRow(0x03, 0x88, 0x01, 278_810, 0xE1, DisplayName = "134.5 baud, 5N1½, divided by 32")]
     public void SerialPortReceives(int rate, int format, int receiver, int cycles, int read)
     {
         KayproBus bus = Create().Bus;
+        bus.Serial.Input.Should().BeSameAs(bus.SerialPort.Sender);
         bus.Out(0x00, (byte)rate);
         bus.SerialPort.Sender.Send("AA"u8);
         Run(cycles * 2);

@@ -81,7 +81,7 @@ public sealed class KayproSerialPort : ISerialLine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The SIO gives a character of fewer than eight bits with ones above them.
+    ///   The SIO gives a character of fewer than eight bits with its parity bit, if any, and ones above it.
     ///  </para>
     /// </remarks>
     public void Receive(byte value) => _sio.Receive(Channel, _sio.Assembled(Channel, value));
@@ -99,9 +99,5 @@ public sealed class KayproSerialPort : ISerialLine
     /// <summary>
     ///  Runs for a T-state: sends the program the host's next character when it is time.
     /// </summary>
-    internal void Tick()
-    {
-        // What is left of the last character's time waits with nothing to send, so an idle line costs one test.
-        if (Sender.Pending != 0) { Sender.Advance(1); }
-    }
+    internal void Tick() => Sender.Advance(1);
 }

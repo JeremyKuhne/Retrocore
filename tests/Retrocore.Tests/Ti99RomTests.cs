@@ -12,8 +12,9 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The TI-99/4A on its own ROMs: MAME's <c>ti99_4a</c>, <c>ti99_fdc</c>, <c>ti99_rs232</c> and
-///  <c>ti99_speech</c> sets, unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in <c>RETROCORE_TI99_ROMS</c> (the plans
-///  repository's <c>RetroCore/assets/ti99-roms/extract</c>). A test whose ROMs are missing is inconclusive.
+///  <c>ti99_speech</c> sets, unzipped, each in its folder, and the cartridges in <c>cartridges</c>, in
+///  <c>RETROCORE_TI99_ROMS</c> (the plans repository's <c>RetroCore/assets/ti99-roms/extract</c>). A test whose ROMs
+///  are missing is inconclusive.
 /// </summary>
 [TestClass]
 public class Ti99RomTests

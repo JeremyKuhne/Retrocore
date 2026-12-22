@@ -21,8 +21,8 @@ public sealed class SosDriverModulesTests
     private const ushort ProgramStart = 0x9000;
 
     /// <summary>
-    ///  The driver SOS loaded is mapped as the release in memory, and the device .PRINTER as the serial driver or the
-    ///  parallel one, by the code there.
+    ///  The driver SOS loaded is mapped as the release in memory, the device .PRINTER as the serial driver or the
+    ///  parallel one, and .CONSOLE as 1.00 or a later release, by the code there.
     /// </summary>
     /// <param name="folder">The driver's folder.</param>
     /// <param name="version">The release to build, or 0 for the source's default.</param>
@@ -30,6 +30,9 @@ public sealed class SosDriverModulesTests
     /// <param name="hasFlag">Whether it has the serial driver 1.30's XMIT flag.</param>
     /// <param name="name">The name the disk gives the device, or empty for the source's.</param>
     [TestMethod]
+    [DataRow("Console", 0, "CCNTL18", false, "")]
+    [DataRow("Console", 112, "CCNTL18", false, "")]
+    [DataRow("Console10", 0, "KIHDONE", false, "")]
     [DataRow("Printer", 0, "ACIAMIH", false, "")]
     [DataRow("Printer", 130, "ACIAMIH", true, "")]
     [DataRow("Printer", 100, "ACIAMIH", false, "")]
@@ -42,14 +45,19 @@ public sealed class SosDriverModulesTests
     public void DriverIsTheOneInMemory(string folder, int version, string handler, bool hasFlag, string name)
     {
         string sdk = SosBootDiskTests.SdkDirectory;
-        SosDriver console = Apple3SdkModules.BuildSosDriver(sdk, "Console");
         SosDriver driver = Apple3SdkModules.BuildSosDriver(sdk, folder, version);
         if (name.Length != 0) { driver = Renamed(driver, name); }
+
+        // SOS needs one console driver.
+        SosDriver[] drivers = folder.StartsWith("Console", StringComparison.Ordinal)
+            ? [driver]
+            : [Apple3SdkModules.BuildSosDriver(sdk, "Console"), driver];
+
         SosVolumeBuilder disk = SosBootDisk.Create(
             "DRIVERS",
             Apple3SdkModules.BuildSosBoot(sdk),
             Apple3SdkModules.BuildSosKernel(sdk),
-            SosDriverFile.Write(Apple3SdkModules.BuildSosDriverHeader(sdk, drives: 1), [console, driver]),
+            SosDriverFile.Write(Apple3SdkModules.BuildSosDriverHeader(sdk, drives: 1), drivers),
             SosInterpreterFile.Write(ProgramStart, [0x4C, (byte)(ProgramStart & 0xFF), ProgramStart >> 8]));
 
         Apple3Machine machine = Apple3MachineTests.Machine();

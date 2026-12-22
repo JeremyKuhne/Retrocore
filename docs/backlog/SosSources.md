@@ -4,12 +4,7 @@ The SDK has sources for the kernels of SOS 1.3, 1.1 and 1.0, the bootstrap loade
 byte-identical to Apple's disks, and the debugger maps them where SOS loads them. [Sos.md](../Sos.md) describes them.
 What is left:
 
-- **The older drivers**, as builds of the sources there are:
-
-  | Driver | Release | Code bytes | Disks |
-  | --- | --- | --- | --- |
-  | `.CONSOLE` | 1.00 | 3,988 | SOS 1.0 System Utilities, Business BASIC 1.0 |
-  | `.GRAFIX` | 1.00 | 3,958 | Business BASIC 1.0 |
+- **The `.GRAFIX` driver 1.00**, 3,958 bytes, on the Business BASIC 1.0 disk.
 
 - **The `.PROFILE` driver 1.00** by MicroMagic and Quark, 2,210 bytes, on another Business BASIC disk
   (`Apple3BusBasic.dsk`). It isn't Apple's.

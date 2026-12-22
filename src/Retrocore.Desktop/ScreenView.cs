@@ -18,8 +18,8 @@ namespace Retrocore.Desktop;
 ///  The machine's screen: draws its latest frame on each of the display's frames, scaled sharp or to fit, and types
 ///  the keys pressed while it has the focus, with the display panel's special keys: Ctrl+F12 or Ctrl+Break for reset,
 ///  the Alt keys for the Apple keys, Shift+Insert to paste, a click to give the mouse to a mouse card, and the pointer
-///  over the picture as the Lisa's or the Alto's mouse (the Alto's middle and right buttons too, a right click over
-///  the picture of a running Alto being its blue button).
+///  over the picture as the Lisa's, the Macintosh's or the Alto's mouse (the Alto's middle and right buttons too, a
+///  right click over the picture of a running Alto being its blue button).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -53,8 +53,8 @@ internal sealed class ScreenView : Control
     private bool _pointerHidden;
     private static readonly Cursor s_hidden = new(StandardCursorType.None);
 
-    // The Lisa's or the Alto's mouse: where the pointer last was over the picture, or anywhere while a button is
-    // down, and the steps not yet sent, as fractions of one.
+    // The Lisa's, the Macintosh's or the Alto's mouse: where the pointer last was over the picture, or anywhere while
+    // a button is down, and the steps not yet sent, as fractions of one.
     private Point? _lastPointer;
     private double _stepsRight;
     private double _stepsDown;
@@ -316,7 +316,7 @@ internal sealed class ScreenView : Control
     // the 64's dots double, square, 384 by 235 lines on NTSC and 272 on PAL, as the 128's 40 columns do, and its VDC's
     // 640x200 shows each line twice; the Lisa's dots are 2 wide by 3 tall, as
     // its screen's dots are two-thirds as wide as tall; the ColecoVision's, Adam's and TI-99/4A's 280x216 frame
-    // doubles; the Alto's 606x808 dots are square.
+    // doubles; the Macintosh's 512x342 and the Alto's 606x808 dots are square.
     private static (double Across, double Down) SharpBase(string machine, bool other, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
@@ -332,6 +332,7 @@ internal sealed class ScreenView : Control
         "c128" => other ? (640, 400) : (width * 2, height * 2),
         "atari800" => (752, 480),
         "lisa" => (1440, 1092),
+        "mac128k" or "mac512k" => (512, 342),
         "colecovision" or "adam" or "ti99-4a" => (560, 432),
         "alto" => (606, 808),
         _ => (560, 384),
@@ -360,6 +361,7 @@ internal sealed class ScreenView : Control
             or "ti99-4a" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         "lisa" => 1440.0 / 1092.0,
+        "mac128k" or "mac512k" => 512.0 / 342.0,
         "alto" => 606.0 / 808.0,
         _ => 280.0 / 192.0,
     };
@@ -390,9 +392,9 @@ internal sealed class ScreenView : Control
             _ => -1,
         };
 
-        // The left button over the picture is the mouse card's, or the Lisa's or the Alto's mouse's; the middle and
-        // right are the Alto's too. Avalonia captures the pointer while one is down, so its release comes here
-        // wherever the pointer is.
+        // The left button over the picture is the mouse card's, or the Lisa's, Macintosh's or Alto's mouse's; the
+        // middle and right are the Alto's too. Avalonia captures the pointer while one is down, so its release
+        // comes here wherever the pointer is.
         if (button < 0 || (button > 0 && button >= _host.SteppingMouseButtons) || !OverPicture(e)) { return; }
 
         if (PlaceMouse(e, pressed: true, button))
@@ -481,14 +483,14 @@ internal sealed class ScreenView : Control
         return true;
     }
 
-    // The Lisa's mouse moves by steps, not to a place: the pointer's movement over the picture, or anywhere while its
-    // button is down, becomes steps, each about one and a half of the screen's dots across and one down, as the Office
-    // System moves its pointer (see LisaMouse). The Alto's steps are a dot each way (AltoMouse). The machine draws its
-    // own pointer, so the window's is hidden over the picture; the two can drift apart where the machine's stops at
-    // the screen's edge.
+    // The Lisa's and the Macintosh's mice move by steps, not to a place: the pointer's movement over the picture, or
+    // anywhere while the button is down, becomes steps, each about one and a half of the Lisa's dots across and one
+    // down, as the Office System moves its pointer (see LisaMouse), and a dot each way on the others. The machine
+    // draws its own pointer, so the window's is hidden over the picture; the two can drift apart where the machine's
+    // stops at the screen's edge.
     private bool StepMouse(PointerEventArgs e, WriteableBitmap bitmap, bool? pressed, int button)
     {
-        double dotsPerStepAcross = _host.SteppingMouseButtons > 1 ? 1 : LisaDotsPerStepAcross;
+        double dotsPerStepAcross = _host.KeyMapName == "lisa" ? LisaDotsPerStepAcross : 1;
         Rect picture = PictureBounds;
         Point at = e.GetPosition(this);
         bool over = picture.Contains(at);

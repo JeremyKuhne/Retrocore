@@ -291,6 +291,26 @@ const lisaProFile: MachineChoice = {
     default: "none"
 };
 
+const macDrive: MachineChoice = {
+    option: "externalDrive",
+    label: "External drive",
+    values: [
+        { label: "None", value: false },
+        { label: "400K", detail: "The Macintosh External Disk Drive", value: true }
+    ],
+    default: false
+};
+
+const macSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The sound buffer's 370 samples a frame", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 const petSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1276,6 +1296,31 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [lisaSound, lisaProFile]
     },
+    // The Macintosh 128K and 512K run MAME's dumps of their ROMs, from romDirectory (or RETROCORE_MAC_ROMS, or the
+    // cache's mac-roms/extract); the SDK can't build them yet. A disk is a DiskCopy 4.2 image of a 400K disk, in the
+    // internal drive.
+    {
+        id: "mac128k",
+        label: "Macintosh 128K",
+        detail: "68000 at 7.8336 MHz, 128 KB, a 512x342 screen, a mouse and a 400K floppy drive",
+        configuration: { machine: "mac128k" },
+        diskFormats: ["dc42", "image"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [macDrive, macSound]
+    },
+    {
+        id: "mac512k",
+        label: "Macintosh 512K",
+        detail: "68000 at 7.8336 MHz, 512 KB, a 512x342 screen, a mouse and a 400K floppy drive",
+        configuration: { machine: "mac512k" },
+        diskFormats: ["dc42", "image"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [macDrive, macSound]
+    },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in
     // its slot; typed digits, * and # press the first controller's keypad.
@@ -1476,6 +1521,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
     if (slots !== undefined) return slots.includes("diskController");
     if (choice.option === "diskController" && startsWithDisks(configuration)) return true;
+    // A Macintosh's second entry in disks plugs its external drive in.
+    if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length === 2;
     if (choice.option === "basicCartridge" && typeof configuration.cartridge === "string") return "none";
     if (choice.option === "rom" && isRomMachine(configuration)) return "level2";
     if (configuration.machine === "trs80-model1") {
@@ -1503,7 +1550,7 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * keeping what still fits: a Model I given more than 16 KB gets its Expansion Interface, and one given more whose
  * interface comes out gets 16 KB; with no size given, its memory is what the host gives without the interface. A
  * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and the memory
- * follows the new ROM's unless the launch gives its own.
+ * follows the new ROM's unless the launch gives its own. A Macintosh's external drive takes its disk with it.
  */
 export function withSetting(configuration: Record<string, unknown>, choice: MachineChoice, value: string | number | boolean): Record<string, unknown> {
     // A Multi-Pak's disk controller is one of its slots, as the launch gives it no diskController.
@@ -1522,6 +1569,8 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         }
     } else {
         changed[choice.option] = value;
+        // A Macintosh's external drive takes its disk with it.
+        if (choice.option === "externalDrive" && value === false && Array.isArray(changed.disks)) changed.disks = changed.disks.slice(0, 1);
     }
 
     if (changed.machine === "trs80-model1") {

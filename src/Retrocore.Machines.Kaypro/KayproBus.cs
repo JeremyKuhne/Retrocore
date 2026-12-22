@@ -50,6 +50,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private readonly byte[] _rom;
     private readonly byte[] _ram = new byte[0x10000];
     private bool _romBanked = true;
+    private int _keyboardRate;
 
     /// <summary>
     ///  Creates the bus with the ROM banked in.
@@ -62,6 +63,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Disks = new(KayproTiming.ClockHertz, wd179x: true);
         Sio = new(Transmitted);
         Keyboard = new(Sio);
+        SerialPort = new(Sio);
         SystemPio = new(SystemInput, () => 0xFF);
         GeneralPio = new(() => 0xFF, () => 0xFF);
         DaisyChain = new(Sio, SystemPio, GeneralPio);
@@ -107,13 +109,14 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         "General-purpose PIO port A, strobed by the system port's bit 4");
 
     /// <summary>
-    ///  Gets the serial port, which takes what the SIO's channel A sends.
+    ///  Gets the serial port, the SIO's channel A.
     /// </summary>
-    public OutputDevice Serial { get; } = OutputDevice.SerialPort(
-        "serial",
-        "Serial port",
-        "RS-232 serial port",
-        "Z80 SIO channel A");
+    public KayproSerialPort SerialPort { get; }
+
+    /// <summary>
+    ///  Gets the serial port's device, which takes what the port sends and gives it the host's characters.
+    /// </summary>
+    public OutputDevice Serial => SerialPort.Device;
 
     /// <summary>
     ///  Gets the system port's outputs.
@@ -128,7 +131,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Gets the serial port's and the keyboard's baud rate codes, 0 (50 baud) to 15 (19,200).
     /// </summary>
-    public (int Serial, int Keyboard) BaudRates { get; private set; }
+    public (int Serial, int Keyboard) BaudRates => (SerialPort.Rate, _keyboardRate);
 
     /// <summary>
     ///  Gets the interrupt daisy chain: the SIO, then the system PIO, then the general PIO.
@@ -214,7 +217,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         switch (low & 0x1C)
         {
             case 0x00:
-                BaudRates = BaudRates with { Serial = value & 0x0F };
+                SerialPort.Rate = value & 0x0F;
                 break;
             case 0x04:
                 Sio.Write(SioRegister(low), value);
@@ -223,7 +226,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
                 GeneralPio.Write(PioRegister(low), value);
                 break;
             case 0x0C:
-                BaudRates = BaudRates with { Keyboard = value & 0x0F };
+                _keyboardRate = value & 0x0F;
                 break;
             case 0x10:
                 Disks.Write(low & 3, value);
@@ -268,6 +271,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     {
         Video.Tick();
         Keyboard.Tick();
+        SerialPort.Tick();
         Disks.Tick();
         SystemPio.Tick();
         GeneralPio.Tick();
@@ -282,7 +286,7 @@ public sealed class KayproBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     private void Transmitted(int channel, byte value)
     {
         if (channel == 1) { Keyboard.Receive(value); }
-        else { Serial.Send(value); }
+        else { SerialPort.Send(value); }
     }
 
     // The system port's input pins: the printer ready, and the rest pulled up.

@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II, the Apple Lisa 2, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -114,7 +114,8 @@ their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC 
 character ROM, the Atari 400 and 800 their OS, floating point package, Atari BASIC and the
 810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
-([the Lisa guide](../docs/Lisa.md)). The ColecoVision, NTSC or PAL, runs OS7
+([the Lisa guide](../docs/Lisa.md)). The Macintosh 128K and 512K need MAME's `mac128k` and `mac512k` dumps
+([the Macintosh guide](../docs/Macintosh.md)). The ColecoVision, NTSC or PAL, runs OS7
 from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
@@ -153,7 +154,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the Commodore 128, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, the Macintosh 128K and 512K, the ColecoVision, the Coleco Adam, the Xerox Alto II, and the TI-99/4A. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -169,7 +170,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      from; on the Adam, with SmartBASIC's Data Pack);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
-     Portable Disk Drive on the RS-232 port; on the Lisa, a DiskCopy 4.2 floppy; on the Adam, its first disk drive,
+     Portable Disk Drive on the RS-232 port; on the Lisa and the Macintosh, a DiskCopy 4.2 floppy; on the Adam, its first disk drive,
      which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box);
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
@@ -193,7 +194,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      recent ones, and **Save as Machine...** keeps one.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Kaypro II's and the Lisa's sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Kaypro II's and the Lisa's sound, the Macintosh's external drive and sound, the ColecoVision's video standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its
@@ -1030,7 +1031,7 @@ for later sessions on machines that have it.
 
 With a mouse card in, a strip under the screen says so. Click the screen to capture
 your mouse for it: the strip and the screen's border light up and say **press Esc to
-release it**. The Lisa always has its mouse, which you capture the same way.
+release it**. The Lisa and the Macintosh always have their mice, which you capture the same way.
 
 **Speed** on the key bar runs the machine at 1x (its real speed), 2x, 4x or 8x its
 clock, or Max, as fast as the host can, from the moment you pick it; the `speed`
@@ -2039,7 +2040,8 @@ CR and Backspace as BS, at the port's line rate. The Command Palette opens the o
 a card's or pak's port before the machine's own. When the debug session ends, the terminal says so and keeps what
 it showed; opening the port's terminal again, as after a restart, opens a new one.
 
-A serial port the machine receives on (the Color Computer's serial I/O port on a line's cable, and its RS-232 Pak) also
+A serial port the machine receives on (such as the Kaypro II's, and the Color Computer's serial I/O port on a line's
+cable and its RS-232 Pak) also
 has **Send File...** while the machine runs: the file goes into the port at its line's rate, as the far end of the line
 would send it, as text with its line endings as CR or as its bytes, as you pick (a text file's extension offers text
 first). The row says how many characters wait, and **Stop Sending** forgets them. A port that cannot take anything as

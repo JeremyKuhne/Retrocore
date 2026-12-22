@@ -270,7 +270,10 @@ What is missing:
   at the 9600 baud setting (9,562.5) on each port and holds its output for the CTS handshake (`MacSerialPortsTests`).
 - **The debugger's launch** (phase 5): `MacDebugTarget`, for a launch's `machine` of `mac128k` or `mac512k`, with the
   `disks`, `externalDrive`, `parameterMemory`, `time` and `sound` options, breakpoints and the call stack in the ROM and
-  RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`). The clients don't list it yet.
+  RAM, and programs loaded once the ROM has set up the system (`MacDebugTargetTests`).
+- **The clients:** both models are in the extension's and the Desktop's catalogs and can be projects' machines, with the
+  mouse, and Command with a letter from Ctrl ([guide](../Macintosh.md)). Option, and Shift or Command held with the
+  mouse, are left.
 
 ### What phase 0 found
 
@@ -388,8 +391,7 @@ Then, from the documents (and the dumps where they hold the answer):
 
 - MFS and HFS volumes read for listing and extracting files, raw and DiskCopy images converted, partitioned SCSI images
   created blank.
-- The serial ports, which the machine has, in the clients, which don't yet: a terminal, and a printer port for a later
-  ImageWriter.
+- The serial ports in the clients as more than files: a terminal, and a printer port for a later ImageWriter.
 
 ### 7. ROM sources
 

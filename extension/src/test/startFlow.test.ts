@@ -89,6 +89,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.match(runChoices(machine("c128")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 7\.0 \(128\)/);
     assert.deepEqual(runChoices(machine("coco2")).find(choice => choice.kind === "program")?.extensions, ["bin"], "other machines load binaries");
     assert.deepEqual(kinds("kaypro2"), ["machine", "source", "program", "basic", "disk"], "the Kaypro II boots CP/M disks and runs MBASIC");
+    assert.deepEqual(kinds("mac128k"), ["machine", "source", "program", "disk"], "the Macintosh starts from floppies");
     assert.deepEqual(kinds("lisa"), ["machine", "source", "program", "disk"], "the Lisa boots floppies and has no BASIC");
     assert.deepEqual(kinds("colecovision"), ["machine", "source", "program", "cartridge"], "the ColecoVision's games are cartridges");
     assert.match(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /cartridge slot/);
@@ -109,6 +110,10 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(optionValue(machine("ti99-4a"), tiDisk, "diskController"), true, "a disk brings the disk controller");
     assert.match(refusal(machine("ti99-4a"), tiDisk, "diskController", false) ?? "", /keeps its disk controller/);
     assert.equal(setupFromConfiguration({ machine: "ti99-4a", disks: ["volume.dsk"] })?.options.diskController, true);
+    assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"] }),
+        { machineId: "mac128k", kind: "disk", path: "a.dc42", options: { externalDrive: true } }, "a second disk's drive stays");
+    assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42"] })?.options, {});
+    assert.deepEqual(setupFromConfiguration({ machine: "mac128k", disks: ["a.dc42", "b.dc42"], externalDrive: false })?.options, {});
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });
     assert.equal(game.cartridge, "game.col");
     assert.equal(Object.hasOwn(game, "basicCartridge"), false, "the ColecoVision has no BASIC to take out");
@@ -246,7 +251,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 40);
+    assert.equal(machines.length, 42);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {

@@ -282,7 +282,7 @@ public sealed class MacintoshMachine
     void IAudioSource.Flush() => Bus.Audio.Flush();
 
     /// <inheritdoc/>
-    int IKeyboard.MaximumCode => 0x7F;
+    int IKeyboard.MaximumCode => MacKeyboard.CommandZ;
 
     /// <inheritdoc/>
     bool IKeyboard.Type(int code) => Bus.Keyboard.Type(code);

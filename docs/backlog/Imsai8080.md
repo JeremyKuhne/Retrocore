@@ -1,7 +1,8 @@
 # Backlog: the IMSAI 8080
 
-Status: **proposed 2026-12-22.** Nothing here is built. Jeremy asked for a plan for the IMSAI 8080, the sixth step of
-[the 8080 machines](I8080Machines.md); the decisions below go ahead as written unless he changes them.
+Status: **started 2026-12-22.** Phase 0 is [answered](#phase-0s-answers), and phase 1's serial chip, the 8251, is built.
+The IMSAI 8080 is the sixth step of [the 8080 machines](I8080Machines.md). The decisions below go ahead as written
+unless Jeremy changes them.
 
 The IMSAI 8080 (IMS Associates, 1975) is an S-100 machine like the [Altair 8800](../Altair8800.md): an 8080A at 2 MHz on
 the same bus, with a front panel, RAM and whatever boards the owner fitted. What Retrocore lacks is IMSAI's own boards:
@@ -139,7 +140,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 
 | Phase | Work | Done when |
 | --- | --- | --- |
-| 0. Questions | Answer the [questions](#questions-for-phase-0) from the scans. | Each has a cited answer, or is Jeremy's to decide |
+| 0. Questions | **Done:** the [answers](#phase-0s-answers) from the scans | |
 | 1. The machine | The 8251 and SIO 2; the shared S-100 parts; RAM; the CP-A's switches, lights and bus cycles, with the Altair's panel moved to the same model | SCS-1 and both BASICs run a session that matches an oracle's; a program toggled in through the switches runs; the Altair's tests pass |
 | 2. Launching it | The `imsai` launch, debug target, extension, Start Machine and Desktop entries, and a guide, `docs/Imsai8080.md` | A native program and SCS-1 launch and step in the extension and the Desktop |
 | 3. The floppy system | HOLD in the core; the firmware's source; the IFM and FIB; the drives, with 256,256-byte images and formats that keep a whole track | RESET, EXAMINE, RUN boots CP/M 1.31, IMDOS 2.02 and 2.05 and CP/M 2.2; changed disks save; a disk formatted here reads in an oracle; the second half of the firmware builds to its dump |
@@ -163,16 +164,76 @@ sources can each start once the part that runs them works; the VIO-C's firmware 
 Of either simulator's C code, only the license and opening declarations of SIMH's `s100_fif.c` have been read. Nothing
 found runs the FIF's firmware, so phase 3's timing rests on the manual, the listing and the drives' specifications.
 
-## Questions for phase 0
+## Phase 0's answers
 
-1. The FIB's `$4004` status bits and `$4005`-`$4006` latches, bit by bit, from the schematics and the listing together,
-   as the OCR of both is poor.
-2. How long the computer waits after an `OUT $FD`, how many states each DMA byte takes from it, and how much of the
-   boot's DMA each EXAMINE lets through.
-3. How the PIC-8's port, `$F7`, and the LIF's, `$F6`, are set, and which other choices IMSAI's software expects.
-4. Whether tapes in 9K BASIC's format survive. Its source describes the records and uses the MIO's Tarbell interface at
-   ports 0 and 3 [12], where an SIO 2 at base 0 also has its status port. None was looked for.
-5. The IKB-1 keyboard's codes, without its schematic.
+### The FIB's registers
+
+From the FIB Rev. 3 schematic (5/76) [2, the last sheet of the FIB's section], and each agrees with what the firmware's
+listing does with it.
+
+| Bit | `$4004` read: status | `$4005` write: control 1 | `$4006` write: control 2 |
+| --- | --- | --- | --- |
+| 0 | 1: the drive is write enabled | Select drive 0 | PLO sync |
+| 1 | 1: an index pulse has passed since the last clear | Select drive 1 | Write enable |
+| 2 | 1: the head is at track 0 | Select drive 2 | Step |
+| 3 | 1: sector pulse (hard-sectored disks) | Select drive 3 | Step direction: 1 is out, toward track 0 |
+| 4 | Not driven | Head load | Interrupt request to the computer, through a jumper |
+| 5 | Not driven | Above track 43 | Address bit 15 of the DMA window |
+| 6 | Not driven | Not connected | Not connected |
+| 7 | Not driven | Not connected | 1 clears the index bit; not latched |
+
+RESET clears both latches. A selected drive that is not ready interrupts the IFM's 8080, whose acknowledge reads `$FF`,
+`RST 7`, and frees its READY line, so a drive opened during a transfer does not hang it.
+
+### HOLD and the DMA
+
+- **The two CPUs' clocks are independent.** The IFM has an 18 MHz crystal of its own, so counts of the computer's states
+  vary with their phase. Running both CPUs gives them; there is no constant to look up.
+- **After `OUT $FD`** the IFM asks for HOLD at the next trailing edge of the computer's φ2, and keeps it until its
+  firmware reads the byte at `$1400` [2 pp. 2-7 to 2-9]. An idle controller reads it on its next pass of the scan loop.
+  One in the middle of a command reads it only when the command is finished, so a second `OUT $FD` holds the computer
+  until then.
+- **Each DMA byte** asks for HOLD at a trailing edge of φ2, and waits for HLDA. One φ2 later the strobe goes out, and
+  one more later the IFM's READY follows the computer's. The IFM's CPU then finishes its access, and HOLD ends unless a
+  command byte is waiting [2 pp. 2-8 and 2-9].
+- **The 8080** samples HOLD with READY, on φ2 of T2 or a wait state. It acknowledges at T3 of a read or an input, and in
+  the state after T3 otherwise, and finishes T4 and T5 meanwhile. After HOLD it resumes with the next machine cycle [11
+  p. 2-13]. A halted 8080 acknowledges too.
+- **A stopped computer** has READY low, so it acknowledges nothing, and each machine cycle the panel lets through frees
+  at most one DMA byte. EXAMINE lets three through, and the boot first writes `JMP 0`, three bytes, so EXAMINE may be
+  needed more than once; phase 3 measures how often. After RUN the computer loops on that jump while the loader is
+  written behind it, until the firmware changes the jump's low byte [2, listing `$0015`-`$0033`].
+
+### The front panel's controls
+
+From the CP-A's schematic [5] and user guide [1 pp. 4-23 to 4-28]:
+
+- STOP takes effect at the next instruction fetch.
+- SINGLE STEP, EXAMINE and DEPOSIT, with their NEXT halves, work only while the machine is stopped. A stopped CPU waits
+  with the address and the byte being read on the bus, which is what the lights show.
+- SINGLE STEP finishes the machine cycle and stops in the next, of whatever kind. EXAMINE and EXAMINE NEXT put `$C3` and
+  the switches, or `$00`, on the bus for the cycles that follow, so they do what they say only from an instruction
+  fetch.
+- RESET restarts the CPU at 0 and resets the boards; EXTERNAL CLEAR resets only the boards. Power-on and RESET clear the
+  output latch, which lights all 8 PROGRAMMED OUTPUT lights.
+- The Rev. 4 modification of March 1977 [1, after p. 4-28] clears RUN at power-on, and so at RESET too, which drives the
+  same line. The schematic [5] has it. Without it, as the user guide describes, a running machine runs on from 0 after
+  RESET, and may power up running. The modified panel is the one to build.
+- `IN $FF` reads the switches as they are, so a CPU stopped in that cycle shows them live.
+
+### The other questions
+
+- **The PIC-8's and LIF's ports are jumpers**, any of the 256 ports for either [1, PIC-8 "Board Addressing"; 2 p. 2-23].
+  The LIF is an IFM like the FIF's, with a 16.129 MHz crystal in place of 18 MHz and an interface board of its own, and
+  the FIF's manual gives `$FD` as the floppy's address and `$F6` as the printer's. CP/M 1.31's BOOT writes the PIC-8
+  once, at `$F7`, to accept only interrupt 7, and does not use it [4]. So `$F7` and `$F6` are the defaults.
+- **9K BASIC's tapes:** a web search on 2026-12-22 found none. IMSAI sold 8K BASIC on a Tarbell-format cassette, but no
+  image of one turned up. Phase 6 makes its own tapes with `CSAVE`, in the format BASIC's source describes [12].
+- **The IKB-1** sends ASCII through a parallel port with READY and ACKNOWLEDGE, or serially at 110 to 2400 baud, and
+  starts with parallel output, upper case only and auto-repeat [6 pp. V-25 to V-29]. FLAG 1 sets the high bit of the
+  character. That is enough to model it as a keyboard that sends ASCII. Its unencoded mode, a map of the key matrix, is
+  in the Keyboard Manual, and stays out until that is in hand. ManualsLib lists a 41-page IKB-1 manual of January 1978,
+  which may be it and may have the schematic; it was not fetched.
 
 ## Documents, software and dumps
 
@@ -199,5 +260,5 @@ The text beside a scan is OCR, to be checked against it. 1 to 11 are in `docs/im
 
 IMSAI's programs, manuals and dumps are copyrighted and never shipped.
 
-Still to find: the first FIF EPROM, the VIO-C, DIO and IMDOS manuals, and the IKB-1's schematic. The sites most likely
+Still to find: the first FIF EPROM, the VIO-C, DIO and IMDOS manuals, and the IKB-1's own manual. The sites most likely
 to have them (deramp.com, imsai.net) are not reachable from the cloud environment this plan was written in.

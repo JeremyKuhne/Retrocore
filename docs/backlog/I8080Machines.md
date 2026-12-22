@@ -38,8 +38,8 @@ The Zenith Z-100 has an 8085, but beside an 8088 that runs MS-DOS; it is an 8088
 
 ## What each needs
 
-Retrocore's shared chips (`Retrocore.Machines.Chips`) have one Intel peripheral, the 8155 (`Pio8155`), and no 8251
-USART, 8253 timer, 8255 PPI, 8257 DMA, 8259 interrupt controller or 8275 CRT controller. The list below names, for each
+Retrocore's shared chips (`Retrocore.Machines.Chips`) have two Intel peripherals, the 8155 (`Pio8155`) and the
+8251 USART (`Usart8251`), and no 8253 timer, 8255 PPI, 8257 DMA, 8259 interrupt controller or 8275 CRT controller. The list below names, for each
 machine, what is new and what it reuses. Oracles are run as separate programs only, and each MAME driver's SPDX line is
 checked before its code is read (the per-file licences below were checked on 2026-12-18 at MAME's `master`, and the
 Sol-20's on 2026-12-22 at 0.264).

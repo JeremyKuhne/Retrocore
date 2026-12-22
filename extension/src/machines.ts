@@ -1118,6 +1118,27 @@ export const machines: readonly Machine[] = [
             cocoSound
         ]
     },
+    {
+        id: "dragon32",
+        label: "Dragon 32",
+        detail: "6809, Extended Color BASIC, a parallel printer port and 32 KB, on PAL",
+        configuration: { machine: "dragon", model: "dragon32" },
+        diskFormats: [],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: [],
+        cartridgeFormats: ["dgn", "rom"],
+        dos: false,
+        choices: [
+            {
+                option: "ramKilobytes",
+                label: "Memory",
+                values: [{ label: "32 KB", value: 32 }, { label: "64 KB", detail: "A later board's", value: 64 }],
+                default: 32
+            },
+            cocoCpu,
+            cocoSound
+        ]
+    },
     // Without dumps, the PETs build BASIC, the screen editor and the kernal from the SDK's sources. A tape starts in
     // the built-in Datasette, cassette #1, with PLAY down; a .prg goes in as the tape SAVE writes.
     {
@@ -1666,6 +1687,7 @@ const models: Record<string, Record<string, string>> = {
     apple2: { "": "iie-enhanced", enhanced: "iie-enhanced", original: "iie" },
     apple3: { iii: "" },
     coco: { "": "coco2" },
+    dragon: { "": "dragon32" },
     pet: { "": "pet2001-basic2" },
     apple2gs: { "": "rom01" },
     bbc: { "": "bbcb" },

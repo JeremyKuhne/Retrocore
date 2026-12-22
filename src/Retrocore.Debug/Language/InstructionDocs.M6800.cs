@@ -58,10 +58,26 @@ internal static partial class InstructionDocs
         ["PULX"] = "Pulls X from the stack, high byte first."
     };
 
+    // What the HD6301V1 adds to the MC6801's instructions.
+    private static readonly Dictionary<string, string> s_hd6301 = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["AIM"] = "ANDs an immediate value into a byte of memory.",
+        ["EIM"] = "Exclusive-ORs an immediate value into a byte of memory.",
+        ["OIM"] = "ORs an immediate value into a byte of memory.",
+        ["SLP"] = "Stops the processor until an interrupt request or a reset; the timer and the serial interface go on.",
+        ["TIM"] = "ANDs an immediate value with a byte of memory for the flags alone.",
+        ["XGDX"] = "Exchanges D (A:B) and X."
+    };
+
     private static string? M6800Summary(string mnemonic, InstructionSet set)
     {
         if (set.GetMnemonic(mnemonic) == InstructionSet.UnknownMnemonic) { return null; }
-        if (set.Name == M6800Isa.M6801Name && s_m6801.TryGetValue(mnemonic, out string? m6801))
+        if (set.Name == M6800Isa.HD6301Name && s_hd6301.TryGetValue(mnemonic, out string? hd6301))
+        {
+            return hd6301;
+        }
+
+        if (set.Name is M6800Isa.M6801Name or M6800Isa.HD6301Name && s_m6801.TryGetValue(mnemonic, out string? m6801))
         {
             return m6801;
         }
@@ -94,6 +110,8 @@ internal static partial class InstructionDocs
                 "Direct" => "direct `addr`",
                 "Indexed" => "indexed `offset,X`",
                 "Extended" => "extended `addr`",
+                "ImmediateDirect" => "direct `#n,addr`",
+                "ImmediateIndexed" => "indexed `#n,offset,X`",
                 "Relative8" => "relative `label`",
                 _ => form.Name
             };

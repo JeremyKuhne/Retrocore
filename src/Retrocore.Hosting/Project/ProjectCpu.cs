@@ -76,7 +76,7 @@ internal sealed class ProjectCpu
     internal static ProjectCpu M6809 { get; } = new("6809", "M6809");
 
     /// <summary>
-    ///  Gets the Hitachi 6309, which a Color Computer can have in the 6809's place.
+    ///  Gets the Hitachi 6309, which a Color Computer or a Dragon can have in the 6809's place.
     /// </summary>
     internal static ProjectCpu HD6309 { get; } = new("6309", "HD6309", "6809");
 

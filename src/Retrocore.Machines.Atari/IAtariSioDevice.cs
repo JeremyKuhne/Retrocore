@@ -23,6 +23,13 @@ internal interface IAtariSioDevice
     byte DeviceId { get; }
 
     /// <summary>
+    ///  Tells whether the device answers a command frame addressed to it at all: one that doesn't leaves the bus silent.
+    /// </summary>
+    /// <param name="command">The command byte.</param>
+    /// <returns>Whether it does; by default it does.</returns>
+    bool Answers(byte command) => true;
+
+    /// <summary>
     ///  Checks a command frame addressed to the device.
     /// </summary>
     /// <param name="command">The command byte.</param>

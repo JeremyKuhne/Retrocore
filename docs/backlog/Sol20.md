@@ -99,9 +99,9 @@ Sol [10]. Helios II comes last: its controller would have to be worked out from 
 3. **The Sol-10 starts with SOLOS too**, though an early price list has both machines with CONSOL [9]: SOLOS is the
    module with a good dump. CONSOL becomes its default if [question 2](#questions-for-phase-0) finds the dump sound.
 4. **S-100 cards are shared, not the Sol's.** `AltairBus` holds the Altair's boards directly, and is not a slot model.
-   The [IMSAI](I8080Machines.md) needs the same thing, so whichever machine comes first makes a small card interface
-   (memory and ports claimed, wait states, reset, PHANTOM) and the other uses it. North Star's controller is a card on
-   it. The Altair moves onto it only if that costs its speed nothing.
+   The Sol-20 makes a small card interface (memory and ports claimed, wait states, reset, PHANTOM) in the shared S-100
+   parts that the [IMSAI's plan](Imsai8080.md) also calls for, and North Star's controller is a card on it, so the IMSAI
+   and Altair can take the card. The Altair moves onto it only if that costs its speed nothing.
 5. **North Star MDS-A first, then MDS-A-D, then Helios II.**
 6. **ROMs are the user's**, from the plans repository in development, as for the other machines.
 7. **Designed from documents.** The manual [1] covers every part of the board, with schematics (section X). MAME's
@@ -127,7 +127,7 @@ Each phase is one or two pull requests, and ends with the machine usable for wha
 | 2. Ports and tapes | Both UARTs, with framing and parity errors; the parallel port as a printer; the CUTS modem to and from WAV at both speeds; both recorders | SOLOS saves a file and reads it back; a tape MAME wrote loads here, and the reverse; the recordings of TREK80 and BASIC in [10] load and run on the Sol-20 |
 | 3. Launch and debugger | The `sol` launch and its debug target, SOLOS's names in the disassembly, the extension, Start Machine, the Desktop with both keyboards, and `docs/Sol.md` | F5 starts each model, stops at a breakpoint in the ROM, and shows the screen, ports and tapes |
 | 4. Text tapes | `.ENT` files, the text of SOLOS's own `ENTR` commands [2], and `.SVT` virtual tapes, by their form in the TOSEC set | Each `.ENT` and `.SVT` in the set opens, or is refused by an error that names the line: `util.b` and `tassm.s` have damaged lines, and `dutil-com` starts with another command; on the Sol-20, BASIC/5, TREK80 and an `.SVT` program run |
-| 5. North Star | The S-100 card interface, if the IMSAI has not brought it; the MDS-A card and its drives; `.nsi` images | The Sol's CP/M 2.2 disk boots by `EXEC E900`; a game runs from SOLGAMES; North Star's DOS and BASIC run with the Sol's console routines; changed disks save |
+| 5. North Star | The S-100 card interface; the MDS-A card and its drives; `.nsi` images | The Sol's CP/M 2.2 disk boots by `EXEC E900`; a game runs from SOLGAMES; North Star's DOS and BASIC run with the Sol's console routines; changed disks save |
 | 6. Double density | The MDS-A-D card, with its 512-byte sectors | Its CP/M 2.2 disk for the Sol boots, and passes the checks that the Altair's CP/M does |
 | 7. ROM sources and projects | SOLOS as an SDK source, if Jeremy agrees; the `sol` SDK target; projects, which build to a tape | A source, if carried, builds to the dump's bytes; a project runs from F5 on both models |
 | 8. Helios II | HOLD in the 8080, the controller, a codec for its disks, and PTDOS, if question 5's answer allows | PTDOS boots, from the disk in [10] if it has the system on it and otherwise from one still to find, and lists that disk's files |

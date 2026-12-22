@@ -460,6 +460,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `HD6309` | The Hitachi HD6309: the MC6809's documented instructions and [its own](#hd6309-operands), with emulation mode's cycle counts. |
 | `M6800` | The documented Motorola MC6800 instruction set. Indexed operands use an unsigned byte offset from X, not a 6809 postbyte. |
 | `M6801` | The Motorola MC6801 (and MC6803): the MC6800's instructions with `ABX`, `ADDD`, `ASLD`, `LSRD`, `BRN`, `LDD`, `STD`, `MUL`, `PSHX`, `PULX`, `SUBD` and a direct-page `JSR`, and its own cycle counts. |
+| `HD6301` | The Hitachi HD6301V1 (and HD6303R): the MC6801's instructions with `AIM`, `OIM`, `EIM`, `TIM`, `XGDX` and `SLP`, and its own cycle counts. |
 | `I8080` | The Intel 8080. Its undocumented opcodes disassemble as the `NOP`, `JMP`, `RET` and `CALL` they act as. |
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
 | `M68000` | The Motorola 68000, with 24-bit addresses. |
@@ -661,6 +662,7 @@ as the 16-bit D for `LDD`, `STD`, `ADDD`, `SUBD`, `ASLD`, `LSRD` and `MUL`, but 
 | `#e` | 8-bit or 16-bit immediate (`LDAA #$A5`, `LDX #$1234`). |
 | `e`, `>e` | Direct page for `$00`–`$FF` when available, or extended (forced with `>`); branches take a relative target. |
 | `e,X` | X plus an **unsigned** byte offset, from 0 to 255 (`LDAA 0,X`, `STAA $FF,X`). |
+| `#e,e` and `#e,e,X` | The HD6301's `AIM`, `OIM`, `EIM` and `TIM`: an immediate byte, then a direct-page or indexed one (`TIM #$80,$11`, `OIM #1,5,X`). |
 
 `JMP` and `JSR` use extended or indexed addressing, not direct page; the MC6801 adds a direct-page `JSR`. `LSL`,
 `LSLA`, `LSLB`, `BHS` and `BLO` are accepted as synonyms for `ASL` and `BCC`/`BCS`. The MC6801's `LSLD`, Motorola's

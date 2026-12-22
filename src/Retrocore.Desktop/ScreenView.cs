@@ -372,6 +372,7 @@ internal sealed class ScreenView : Control
         "kaypro2" => (560, 480),
         "trs80-model100" => (720, 192),
         "coco" => width == 704 ? (704, 498) : (640, 480),
+        "dragon" => (640, 480),
         "bbc" => (704, 576),
         "pet" => (640, 400),
         "vic20" => width == 224 ? (672, 592) : (600, 496),
@@ -399,6 +400,7 @@ internal sealed class ScreenView : Control
             or "trs80-model3"
             or "trs80-model2"
             or "coco"
+            or "dragon"
             or "altair"
             or "osi400"
             or "kaypro2"

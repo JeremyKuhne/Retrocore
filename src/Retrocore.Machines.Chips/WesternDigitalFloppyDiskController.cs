@@ -8,7 +8,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  A Western Digital floppy disk controller, the FD1771 or one of the FD179x and WD179x family, with up to four drives:
+///  A Western Digital floppy disk controller, the FD1771, one of the FD179x and WD179x family or a WD177x, with up to
+///  four drives:
 ///  four registers (command and status, track, sector, data), and the drive, side, density and motor selects that the
 ///  board around it decodes.
 /// </summary>
@@ -23,6 +24,12 @@ namespace Retrocore.Machines.Chips;
 ///   density, 32 in double) through DRQ: a byte the program has not taken when the next arrives is lost data.
 ///   Steps take the chip's step rate. A board either runs the motors while its control register says
 ///   so (<see cref="Control"/>) or starts them for 3 seconds at each select (<see cref="SelectTimed"/>).
+///  </para>
+///  <para>
+///   A WD1772 runs the motors itself (WD1770/1772 data sheet). A command that finds them stopped starts them and,
+///   unless its h bit says not to, waits six index pulses before it goes on; ten pulses after the last command they
+///   stop. No pulse comes from an empty drive or with none selected, so until one does the command waits and the
+///   motors run. The chip has no READY line: commands wait for the disk to turn.
 ///  </para>
 ///  <para>
 ///   While no command runs, a T-state only counts the motor down, turns the disk and counts the index pulses, so
@@ -58,6 +65,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     private readonly bool _sensorsWired;
     private readonly bool _fd1771At1Megahertz;
     private readonly bool _wd1770;
+    private readonly bool _wd1772;
     private readonly bool _readyTied;
     private readonly bool _statusWired;
     private bool _externalIndex;
@@ -68,6 +76,12 @@ public sealed partial class WesternDigitalFloppyDiskController
     private int _doorsOpened;
     private int _motorCycles;
     private long _rotation;
+
+    // A WD1772's own: the index pulses until it stops the motors, counted here only while none come; whether the
+    // spin-up sequence has completed since it started them; and whether an immediate interrupt holds INTRQ.
+    private int _motorPulses;
+    private bool _spunUp;
+    private bool _interruptLatched;
 
     // T-states ticked while no command ran, not yet run.
     private long _idleTicks;
@@ -132,6 +146,10 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  the Atari 1050 does: READY is its diskette enable switch, true while a disk is in the drive whether or not the
     ///  motor runs, and the track 0 line is <see cref="TrackZeroLine"/>. The index pulse and the stepper stay outside.
     /// </param>
+    /// <param name="wd1772">
+    ///  Whether the controller is a WD1772, as the Atari ST's is: a WD179x with a WD1770's sync cycles and settling
+    ///  delay, that runs the motors itself and has the faster step rates.
+    /// </param>
     public WesternDigitalFloppyDiskController(
         int clockHertz,
         bool wd179x = false,
@@ -141,15 +159,17 @@ public sealed partial class WesternDigitalFloppyDiskController
         bool fd1771At1Megahertz = false,
         bool wd1770 = false,
         bool readyTied = false,
-        bool statusWired = false)
+        bool statusWired = false,
+        bool wd1772 = false)
     {
         _clockHertz = clockHertz;
-        _wd179x = wd179x;
+        _wd179x = wd179x || wd1772;
         _eightInch = eightInch;
         _sensorsWired = sensorsWired;
         _fd1771At1Megahertz = fd1771At1Megahertz;
-        _wd1770 = wd1770;
-        _readyTied = readyTied;
+        _wd1770 = wd1770 || wd1772;
+        _wd1772 = wd1772;
+        _readyTied = readyTied || wd1772;
         _statusWired = statusWired;
         _cyclesPerMillisecond = clockHertz / 1000;
         int usual = eightInch ? clockHertz / 6 : 200 * _cyclesPerMillisecond;
@@ -229,7 +249,9 @@ public sealed partial class WesternDigitalFloppyDiskController
 
         // Taking a disk out or putting one in opens the door; ejecting from an empty drive opens nothing.
         if (_disks[drive] is not null || disk is not null) { _doorsOpened |= 1 << drive; }
+        int pulses = MotorPulsesLeft;
         _disks[drive] = disk;
+        if (drive == _selected) { TimeMotor(pulses); }
     }
 
     /// <summary>
@@ -268,7 +290,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         bool write = (_command & 0xE0) == 0xA0 || (_command & 0xF0) == 0xF0;
         return _phase switch
         {
-            Phase.Stepping or Phase.Verifying => DeviceActivity.Seeking,
+            Phase.Stepping or Phase.Settling or Phase.Verifying => DeviceActivity.Seeking,
             Phase.Writing or Phase.WritingTrack => DeviceActivity.Writing,
             Phase.Reading => DeviceActivity.Reading,
             Phase.Idle => DeviceActivity.Idle,
@@ -307,6 +329,22 @@ public sealed partial class WesternDigitalFloppyDiskController
         _doubleDensity = doubleDensity;
         _motorHeld = motor;
         _motorCycles = motor ? 1 : 0;
+    }
+
+    /// <summary>
+    ///  Selects a drive and its side, and leaves the motors and the density alone, for a WD1772, which runs the motors
+    ///  itself.
+    /// </summary>
+    /// <param name="drive">The drive, 0-3, or -1 for none.</param>
+    /// <param name="side">The side, 0 or 1.</param>
+    public void SelectDrive(int drive, int side)
+    {
+        Settle();
+        Side = side;
+        if (drive == _selected) { return; }
+        int pulses = MotorPulsesLeft;
+        Select(drive);
+        TimeMotor(pulses);
     }
 
     /// <summary>
@@ -375,7 +413,7 @@ public sealed partial class WesternDigitalFloppyDiskController
         switch (register & 3)
         {
             case 0:
-                InterruptRequest = false;
+                InterruptRequest = _interruptLatched;
                 return Status();
             case 1:
                 return Track;
@@ -594,6 +632,8 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     private byte Status()
     {
+        if (_wd1772) { return Wd1772Status(); }
+
         if (!_typeOne)
         {
             byte value = (byte)(_status & ~(IndexOrRequest | NotReady));

@@ -130,6 +130,11 @@ internal struct M6800ExecutionState
     internal bool Waiting;
 
     /// <summary>
+    ///  Whether SLP has stopped the processor, in the third cycle, counting the opcode fetch as the first.
+    /// </summary>
+    internal bool Sleeping;
+
+    /// <summary>
     ///  Whether the current interrupt was prestacked by WAI.
     /// </summary>
     internal bool Prestacked;

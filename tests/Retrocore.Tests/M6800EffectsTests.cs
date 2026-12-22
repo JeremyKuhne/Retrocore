@@ -17,15 +17,25 @@ public class M6800EffectsTests
     /// <summary>
     ///  Every encoding has effects; unlisted registers and flags stay unchanged, and constant flags hold.
     /// </summary>
+    /// <param name="model">The member of the family.</param>
     [TestMethod]
-    public void EffectsMatchExecution()
+    [DataRow(M6800Model.Mc6800)]
+    [DataRow(M6800Model.Mc6801)]
+    [DataRow(M6800Model.Hd6301V1)]
+    public void EffectsMatchExecution(M6800Model model)
     {
-        InstructionSet set = M6800Isa.InstructionSet;
+        InstructionSet set = model switch
+        {
+            M6800Model.Mc6801 => M6800Isa.M6801InstructionSet,
+            M6800Model.Hd6301V1 => M6800Isa.HD6301InstructionSet,
+            _ => M6800Isa.InstructionSet
+        };
+
         set.HasEffects.Should().BeTrue();
         Random random = new(6800);
         byte[] memory = new byte[65536];
         random.NextBytes(memory);
-        M6800Processor<RamBus> cpu = new(new RamBus(memory));
+        M6800Processor<RamBus> cpu = new(new RamBus(memory), model);
         M6800Snapshot baseline = cpu.CaptureState();
         List<string> failures = [];
 
@@ -38,6 +48,12 @@ public class M6800EffectsTests
             {
                 failures.Add($"{label}: no effects");
                 continue;
+            }
+
+            if (set.GetForm(encoding.Form).IsIndexed
+                && (effects.RegistersRead & set.Description.RegisterMask("X")) == 0)
+            {
+                failures.Add($"{label}: X is not read");
             }
 
             for (int iteration = 0; iteration < 128; iteration++)

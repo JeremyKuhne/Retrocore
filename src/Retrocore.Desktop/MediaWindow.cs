@@ -1467,7 +1467,7 @@ internal sealed class MediaWindow : Window
     // Whether text and BASIC programs of another system get this one's form. Cancel stops the copy.
     private async Task<bool> AskConvert(string path, string system) => await Dialog.Ask(
         _overlay,
-        $"{path} is text or BASIC that {system} does not read as it is stored. Convert such files to {system}'s text? A BASIC program becomes its listing.",
+        $"{path} is text or BASIC that {system} does not read as it is stored. Convert such files to {system}'s text? A program in a BASIC that it does not have becomes a listing.",
         ["Convert", "Copy as Stored"]).WaitAsync(_closed.Token) switch
     {
         "Convert" => true,

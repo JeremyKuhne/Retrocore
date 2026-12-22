@@ -22,7 +22,7 @@ internal static class NewImageFile
     /// <param name="overwrite">Whether it may replace a file, which is kept as its backup.</param>
     /// <returns>The image's bytes.</returns>
     /// <exception cref="ArgumentException">There is no such disk, or the other has no system for it.</exception>
-    /// <exception cref="InvalidDataException">The other disk does not read, or not all of it does.</exception>
+    /// <exception cref="InvalidDataException">The other disk does not read, or is damaged.</exception>
     /// <exception cref="IOException">It cannot be written, or a file is there already.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder or the other disk may not be used.</exception>
     internal static byte[] Write(string path, NewImageKind kind, string? name, int? kilobytes, string? system, bool overwrite)
@@ -47,15 +47,15 @@ internal static class NewImageFile
         return image;
     }
 
-    // The first volume of a disk, which is the one that starts. What did not read could be the system's.
+    // The first volume of a disk, which is the one that starts. Damage could be in the system.
     private static IMediaVolume System(string path)
     {
         string file = Path.GetFileName(path);
         MediaReading reading = MediaRecognizer.Read(File.ReadAllBytes(path), Path.GetExtension(path)).FirstOrDefault(reading => reading.Volumes.Count != 0)
             ?? throw new InvalidDataException($"{file} holds no file system that Retrocore reads.");
 
-        return reading.Notes is [string lost, ..]
-            ? throw new InvalidDataException($"Not all of {file} reads, so its system is not copied. {lost}")
+        return reading.Notes is [string damage, ..]
+            ? throw new InvalidDataException($"{file} is damaged, so its system is not copied. {damage}")
             : reading.Volumes[0];
     }
 }

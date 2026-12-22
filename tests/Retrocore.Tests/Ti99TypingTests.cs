@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
@@ -84,6 +85,18 @@ public class Ti99TypingTests
 
         Enumerable.Range(-1, 258).Select(code => Ti99Typing.Chord(code)).Where(chord => chord is not null)
             .Should().OnlyHaveUniqueItems().And.HaveCount((3 * keys.Length) + keys.Length - 1 + 2);
+    }
+
+    /// <summary>
+    ///  A pasted tab is left out, as code 9 is CTRL-I, not a tab.
+    /// </summary>
+    [TestMethod]
+    public void PastedTabsAreLeftOut()
+    {
+        TypedText.Codes("A\tB\r\n", out int skipped, tabs: false).Should().Equal('A', 'B', '\r');
+        skipped.Should().Be(1);
+        TypedText.Codes("A\tB", out skipped).Should().Equal('A', 9, 'B');
+        skipped.Should().Be(0);
     }
 
     /// <summary>

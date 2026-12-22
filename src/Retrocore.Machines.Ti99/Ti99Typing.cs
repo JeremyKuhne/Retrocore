@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Ti99;
 
 /// <summary>
-///  Types characters on the TI-99/4A's keyboard: each is pressed, with SHIFT or FCTN where it needs one, held long
+///  Types characters on the TI-99/4A's keyboard: each is pressed, with SHIFT, FCTN or CTRL where it needs one, held long
 ///  enough for the console's key scan to see it, and let go before the next.
 /// </summary>
 /// <remarks>
@@ -17,10 +17,11 @@ namespace Retrocore.Machines.Ti99;
 ///  </para>
 ///  <para>
 ///   The codes are those the console's key scan gives for its Pascal keyboard (System Software Comprehensive
-///   Specification, §4.2.2 and table 4-2), which has a code of its own for each key: ASCII, control codes included, and
+///   Specification, §4.2.2 and table 4-2), which has a code for each key: ASCII, control codes included, and
 ///   <c>&gt;81</c> to <c>&gt;8F</c> for the FCTN keys that edit, such as <see cref="ClearKey"/>, and <c>&gt;B0</c> to
 ///   <c>&gt;C6</c> for the rest. TI BASIC and most programs read the BASIC keyboard (§4.2.3), where the FCTN keys that
-///   edit give <c>&gt;01</c> to <c>&gt;0F</c> and CTRL's give <c>&gt;80</c> to <c>&gt;9F</c>.
+///   edit give <c>&gt;01</c> to <c>&gt;0F</c> and the control codes are <c>&gt;80</c> to <c>&gt;9F</c>. ENTER and CTRL
+///   with M have one code, 13, which types ENTER.
 ///  </para>
 ///  <para>
 ///   A program that is busy does not scan the keyboard, as TI BASIC doesn't while it takes in a line, so a key goes
@@ -30,6 +31,10 @@ namespace Retrocore.Machines.Ti99;
 ///   the CLEAR key, whose own column, 3, it reads only with FCTN down; so while a character typed with FCTN is held,
 ///   column 3 says nothing either. Its scan starts at column 5. A program that reads column 0 alone gets no typed
 ///   keys, and one that reads only column 3 besides keeps an FCTN character held.
+///  </para>
+///  <para>
+///   CLEAR and QUIT are for just such a busy program: they go down without waiting, and are let go once the program has
+///   read a column 1 to 5, column 3 included, or for QUIT, column 0.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Typing
@@ -104,7 +109,7 @@ public sealed class Ti99Typing
     ///  Queues a key. CLEAR and QUIT, which stop a program that may not be scanning the keyboard, drop those queued and
     ///  go down at once.
     /// </summary>
-    /// <param name="code">The key's code: ASCII, 13 for ENTER, or a FCTN key's.</param>
+    /// <param name="code">The key's code: ASCII, 13 for ENTER, or one from 128 up for an FCTN or CTRL key.</param>
     /// <returns>Whether the keyboard has a key for it; one it lacks is left out.</returns>
     public bool Type(int code)
     {
@@ -117,7 +122,8 @@ public sealed class Ti99Typing
 
     /// <summary>
     ///  Runs processor clocks: presses the next character once the last has been let go long enough, and lets go of
-    ///  the one held when its time is up. Neither time runs until the program has seen the last change.
+    ///  the one held when its time is up. Neither time runs until the program has seen the last change, but for CLEAR
+    ///  and QUIT, which go down at once.
     /// </summary>
     /// <param name="clocks">The clocks, not negative.</param>
     public void Advance(long clocks)
@@ -174,7 +180,7 @@ public sealed class Ti99Typing
     /// <summary>
     ///  Gets the key, and SHIFT, FCTN or CTRL if it needs one, for a code.
     /// </summary>
-    /// <param name="code">The key's code: ASCII, 13 for ENTER, or a FCTN key's.</param>
+    /// <param name="code">The key's code: ASCII, 13 for ENTER, or one from 128 up for an FCTN or CTRL key.</param>
     /// <returns>The key and its modifier, or null for a code no key gives.</returns>
     public static (Ti99Key Key, Ti99Key? Modifier)? Chord(int code) => code switch
     {

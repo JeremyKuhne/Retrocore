@@ -6,6 +6,7 @@ using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Ti99;
 using Retrocore.Media;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -490,7 +491,7 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Types a key on the machine's keyboard. A key pressed while a paste is still typing waits its turn behind it,
     ///  but a key that interrupts goes now and drops the rest of the paste, as the debug host has it: CONTROL-C, the
-    ///  Model II's BREAK, and the BREAK of the Model I and Model III.
+    ///  Model II's BREAK, the BREAK of the Model I and Model III, and the TI-99/4A's CLEAR.
     /// </summary>
     /// <param name="code">
     ///  The ASCII code, 0-127, or a machine's own code above it, such as a Kaypro II arrow key's, $F1-$F4, PETSCII up
@@ -501,7 +502,9 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            if (code == 3 || (code == 1 && KeyMapName is "trs80-model1" or "trs80-model3"))
+            if (code == 3
+                || (code == 1 && KeyMapName is "trs80-model1" or "trs80-model3")
+                || (code == Ti99Typing.ClearKey && KeyMapName is "ti99-4a"))
             {
                 _typing.Clear();
             }
@@ -525,7 +528,12 @@ internal sealed class MachineHost : DisposableBase
     /// <returns>The keys typed and the characters left out.</returns>
     internal (int Typed, int Skipped) Type(string text)
     {
-        List<int> codes = TypedText.Codes(text, out int skipped, _target is BbcDebugTarget ? BbcDebugTarget.Pound : null);
+        List<int> codes = TypedText.Codes(
+            text,
+            out int skipped,
+            _target is BbcDebugTarget ? BbcDebugTarget.Pound : null,
+            tabs: _target is not Ti99DebugTarget);
+
         using (Gate())
         {
             foreach (int code in codes) { _typing.Enqueue(code); }

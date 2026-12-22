@@ -25,9 +25,9 @@ AppleSoft program too. A launch configuration with `"machine": "apple2gs"` does 
 }
 ```
 
-The SDK has the source of the ROMs' AppleSoft and Monitor but not of the rest, so a launch needs MAME's sets, unzipped, in the folder
-`romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each chip may be in
-that folder or in its set's folder there:
+The SDK has the source of the ROMs' AppleSoft and Monitor but not of the rest, so a launch needs MAME's sets, unzipped,
+in the folder `romDirectory` names, else `RETROCORE_IIGS_ROMS`, else the cache's `apple2gs-roms/extract` folder; each
+chip may be in that folder or in its set's folder there:
 
 | Chip | `rom01` (`apple2gsr1`) | `rom03` (`apple2gs`) | `rom00` (`apple2gsr0`) |
 | --- | --- | --- | --- |

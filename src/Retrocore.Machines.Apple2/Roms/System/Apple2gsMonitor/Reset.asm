@@ -167,7 +167,7 @@ PASCAL_SIGNATURE_2 = $18
 ;;
 ;; At $FA40. The interrupt vectors point at the handler, <InterruptEntry>, so only code that jumps here by address comes
 ;; this way, with the stack as the interrupt left it.
-;; Also: OLDIRQ (IIGSFR87)
+;; Also: IRQ (A2RM78, A2RM79, IIEROM82, IIETRM85), OLDIRQ (IIGSFR87)
 .proc Interrupt
     .assert * = $FA40, "Interrupt must stay at $FA40."
     jmp InterruptEntry
@@ -204,7 +204,7 @@ PASCAL_SIGNATURE_2 = $18
 ;; saved, and enters the Monitor.
 ;;
 ;; At $FA59, reached through <BreakVector>.
-;; Also: OLDBRK (A2RM79, IIEROM82, IIETRM85, IIGSFR87)
+;; Also: XBRK (A2RM78, A2RM79), OLDBRK (A2RM79, IIEROM82, IIETRM85, IIGSFR87)
 .proc ShowBreak
     .assert * = $FA59, "ShowBreak must stay at $FA59."
     ldy #FIRMWARE_SHOW_BREAK

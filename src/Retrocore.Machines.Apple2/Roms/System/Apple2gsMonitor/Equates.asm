@@ -34,7 +34,7 @@ VIDEO_SUPER_HI_RES = %10000000
 ;; The bit of <VideoMode> that enables the bank latch, so that bank address bit 0 selects the auxiliary memory.
 VIDEO_BANK_LATCH = %00000001
 
-;; The slot register: a bit for each slot, set when it has the card's ROM, clear for the built-in device's.
+;; The slot register: a bit for each slot but 3, set when it has the card's ROM, clear for the built-in device's.
 SlotRomSelect = $C02D
 
 ;; The speed register: bit 7 is the fast speed, and bits 0-3 slow the machine down while the disk motors of slots 4-7
@@ -178,7 +178,7 @@ SettingColumns = $E102D9
 ;; and, in ROM 03, the network.
 SettingStartup = $E102E8
 
-; The Toolbox and the firmware in other banks and lower in this one. They are called with JSL.
+; The Toolbox and the firmware in other banks and lower in this one.
 
 ;; The Toolbox's dispatcher: calls the function whose number is in X, in native mode with 16-bit registers.
 ;; Also: DISPATCH1 (IIGSFR87)

@@ -16,8 +16,8 @@ do; the IIe Monitor's source for what kept its place.
   cites it alone.
 - G3. The numbers a routine passes to the firmware in Y are `FIRMWARE_*` constants in `FirmwareFunctions.asm`, each with
   what the function does. ROM 00 numbers a few of them differently.
-- G4. The commands from `FindPattern` to `NativeMode` are each one `iny`, and fall through to the end: the count is the
-  function's number less `$80`. `.assert`s tie the ends to their numbers.
+- G4. The commands from `FindPattern` to `NativeMode` (`CallTool` in ROM 00) are each one `iny`, and fall through to the
+  end: the count is the function's number less `$80`. `.assert`s tie the ends to their numbers.
 - G5. Addresses outside the 2 KB are equates in `Apple2gsMonitor/Equates.asm`, by ROM, until those parts have sources.
 
 ## Found in the code
@@ -29,5 +29,5 @@ do; the IIe Monitor's source for what kept its place.
 - The L command that the reference drops (`$FE5E`) runs the V command's function.
 - `$FB21` (PREAD4), which the reference says checks that a paddle's timer has run out, waits until it runs instead. With
   a paddle connected and its timer run out, it never returns.
-- `StoreInputCharacter` turns the Delete key into a backspace, but after Control-^ it keeps it, so that Delete gives
-  back the firmware's own cursor.
+- `StoreInputCharacter` turns the Delete key into a backspace, but after Control-^ in 40 columns it keeps it, so that
+  Delete gives back the firmware's own cursor.

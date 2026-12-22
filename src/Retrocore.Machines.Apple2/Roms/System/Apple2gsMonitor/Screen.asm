@@ -320,10 +320,10 @@ EnhancedId2:
     rts
 .endproc
 
-;; Rings the bell when A is Control-G: the pitch, length and volume are the Control Panel's.
+;; Rings the bell when A is Control-G: the pitch and volume are the Control Panel's.
 ;;
-;; At $FBD9. <ScreenOutDirect> sends here every control character it does not perform itself; all but Control-G are
-;; ignored.
+;; At $FBD9, BELL1 in the earlier manuals; the Firmware Reference gives that name to <RingBell::Always>.
+;; <ScreenOutDirect> sends here every control character it does not perform itself; all but Control-G are ignored.
 ;; In: A = the character
 ;; Keeps: X
 ;; Entry:
@@ -337,7 +337,7 @@ EnhancedId2:
     ;;
     ;; At $FBDD.
     ;; Keeps: X
-    ;; Also: BELL1 (A2RM78, A2RM79, IIEROM82, IIETRM85, IIGSFR87)
+    ;; Also: BELL1 (IIGSFR87)
     Always:
     .assert * = $FBDD, "RingBell::Always must stay at $FBDD."
     ldy #FIRMWARE_BELL
@@ -422,7 +422,8 @@ EnhancedId2:
 ;; Prints a character at the cursor, or performs Return, line feed, backspace or the bell.
 ;;
 ;; At $FBFD. Characters below $80 are stored as they are (inverse and flashing); other control characters go to
-;; <RingBell>, which ignores all but Control-G. <CheckOutputState> takes the character first, and may keep it.
+;; <RingBell>, which ignores all but Control-G, after <CheckCursorCommand> has taken Control-^. <CheckOutputState> takes
+;; the character first, and may keep it.
 ;; In: A = the character
 ;; Keeps: X
 ;; Entry:
@@ -468,7 +469,7 @@ EnhancedId2:
 ;;
 ;; At $FC1A.
 ;; Keeps: X
-;; Also: UP (A2RM78, A2RM79, IIEROM82, IIETRM85, IIGSFR87)
+;; Also: UP (A2RM78, A2RM79, IIEROM82, IIETRM85, IIGSFR87), CURSUP (A2RM78)
 .proc CursorUp
     .assert * = $FC1A, "CursorUp must stay at $FC1A."
     lda WindowTop
@@ -506,6 +507,7 @@ EnhancedId2:
     ldy #FIRMWARE_LINE_BASE
 
     ;; Goes to the firmware function in Y; the routines around it branch here too.
+    ;; Also: XGOTOCX (IIEROM82)
     ToFirmware:
     jmp CallFirmware
 .endproc
@@ -740,7 +742,7 @@ CURSOR_TAKEN = $01
 ;; At $FC9E.
 ;; In: Y = the column
 ;; Keeps: X
-;; Also: CLREOLZ (IIEROM82, IIETRM85, IIGSFR87)
+;; Also: CLREOLZ (IIEROM82, IIETRM85, IIGSFR87), CLEOLZ (A2RM78, A2RM79)
 .proc ClearLineFrom
     .assert * = $FC9E, "ClearLineFrom must stay at $FC9E."
     clc

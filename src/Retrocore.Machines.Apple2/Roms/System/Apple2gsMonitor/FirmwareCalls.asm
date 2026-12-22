@@ -21,7 +21,7 @@
 ;; Reads a number and the character after it from the input line, through the firmware, for <CommandLine>.
 ;;
 ;; It starts at <CommandPosition> in <InputBuffer>. Numbers have up to 8 digits, a bank and a slash may come before an
-;; address, and text in quotation marks is a number.
+;; address, and text in apostrophes is a number.
 ;; Out: A = the character's code, as <Commands::Keys> holds it, Y = the index after it
 .proc ReadCommandNumber
     ldy #FIRMWARE_READ_NUMBER

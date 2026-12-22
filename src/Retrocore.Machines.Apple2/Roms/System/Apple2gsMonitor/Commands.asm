@@ -719,21 +719,22 @@ WarmStartJump = $03D0
     iny
 .endproc
 
-;; S: calls the step vector in bank $E1, which a debugger may set. The ROM's own does nothing, and the Monitor prints
-;; "Step".
+;; S: calls the step vector in bank $E1, which a debugger may set, and prints "Step" unless that returns with the
+;; carry clear. The ROM's own only sets the carry. In ROM 03 the firmware then steps the program.
 ;; Also: STEPZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Step
     iny
 .endproc
 
-;; T: calls the trace vector in bank $E1, which a debugger may set. The ROM's own does nothing, and the Monitor prints
-;; "Trace".
+;; T: calls the trace vector in bank $E1, which a debugger may set, and prints "Trace" unless that returns with the
+;; carry clear. The ROM's own only sets the carry. In ROM 03 the firmware then traces the program.
 ;; Also: TRACE (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Trace
     iny
 .endproc
 
 ;; Stores the number typed after ":" in memory. No key runs it: <Commands::Blank> comes here.
+;; Also: STOR (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Store
     iny
 .endproc
@@ -744,6 +745,7 @@ WarmStartJump = $03D0
 .endproc
 
 ;; V: compares two ranges of memory.
+;; Also: VFY (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Verify
     iny
 .endproc
@@ -818,8 +820,8 @@ WarmStartJump = $03D0
 ; Escape: the end of Escape 8.
 .scope Escape continued
 
-;; Ends escape mode for <Escape::TurnOnFirmware>: prints Control-X, which <CheckOutputState> takes as the sign to turn
-;; 80 columns on, and returns it to the caller of <ReadCharacter>, so that <GetLine> cancels its line.
+;; Ends escape mode for <Escape::TurnOnFirmware>: prints Control-X, so that <CheckOutputState> turns 80 columns on, and
+;; returns it to the caller of <ReadCharacter>, so that <GetLine> cancels its line.
 .proc CancelLine
     ; The return address of the call to NextKey.
     pla
@@ -969,6 +971,7 @@ QUOTE_CODE = (($A7 ^ '0') + KEY_CODE_OFFSET) & $FF
 ;; At $FF3F.
 ;; Out: A = <SavedA>, X = <SavedX>, Y = <SavedY>, P = <SavedStatus>
 ;; Entry:
+;;   ExceptA = restores all but A, P's value already pushed
 ;;   Done = the return, which <Commands::LetterOrQuote> returns through too
 ;; Also: RESTORE (A2RM78, A2RM79, IIEROM82, IIETRM85, IIGSFR87)
 .proc RestoreRegisters
@@ -976,6 +979,12 @@ QUOTE_CODE = (($A7 ^ '0') + KEY_CODE_OFFSET) & $FF
     lda SavedStatus
     pha
     lda SavedA
+
+    ;; Restores all but A, P's value already pushed.
+    ;; Out: X = <SavedX>, Y = <SavedY>, P = the value pushed
+    ;; Keeps: A
+    ;; Also: RESTR1 (A2RM78, A2RM79, IIEROM82)
+    ExceptA:
     ldx SavedX
     ldy SavedY
     plp

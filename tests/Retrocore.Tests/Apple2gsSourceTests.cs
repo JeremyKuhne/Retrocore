@@ -219,9 +219,9 @@ public sealed class Apple2gsSourceTests
             machine.Bus.Write(0x01FF, W65C816BusAccess.Data, (Return - 1) >> 8);
             machine.Bus.Write(Return, W65C816BusAccess.Data, 0xEA);
 
-            // This entry's caller has pushed a character.
-            bool pushed = name == "ScreenOutNoInverse::Pushed";
-            if (pushed) { machine.Bus.Write(0x01FD, W65C816BusAccess.Data, 0xC1); }
+            // These entries' callers have pushed a character or a status.
+            bool pushed = name is "ScreenOutNoInverse::Pushed" or "RestoreRegisters::ExceptA";
+            if (pushed) { machine.Bus.Write(0x01FD, W65C816BusAccess.Data, 0xB1); }
             while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
             machine.Processor.Registers = new(
                 Accumulator: 5,

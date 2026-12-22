@@ -38,7 +38,8 @@ FIRMWARE_RESET = $09
 ;; The firmware function that clears from the cursor to the end of the window, for <ClearToEndOfWindow>.
 FIRMWARE_CLEAR_TO_END_OF_WINDOW = $0A
 
-;; The firmware function that shows the cursor, before <ReadKey> reads a key.
+;; The firmware function that shows the cursor, before <ReadKey> reads a key. In 80 columns it does
+;; nothing.
 FIRMWARE_READ_KEY = $0B
 
 ;; The firmware function that sets the window's width and bottom for 40 or 80 columns and moves the cursor to the

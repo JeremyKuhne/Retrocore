@@ -236,7 +236,8 @@ UPPERCASE_MASK = $DF
     bra Escape::ReadEscapeKey::ToFirmware
 .endproc
 
-;; The rest of <ReadKey>: runs the firmware function in Y, which shows the cursor, then reads the key.
+;; The rest of <ReadKey>: runs the firmware function in Y, which shows the cursor in 40 columns, then reads the
+;; key.
 ;; In: Y = the function's number
 .proc ShowCursorAndRead
     jsr CallFirmware
@@ -458,11 +459,21 @@ INPUT_WARNING = $F8
 ;; At $FD92.
 ;; Out: Y = 0, A = a colon
 ;; Uses: X
+;; Entry:
+;;   YX = prints a Return, then YX
 ;; Also: PRA1 (A2RM78, A2RM79, IIEROM82, IIGSFR87)
 .proc PrintAddress
     .assert * = $FD92, "PrintAddress must stay at $FD92."
     ldy Address1High
     ldx Address1
+
+    ;; Prints a Return, then YX as "AAAA:".
+    ;; In: Y = the address's high byte, X = its low byte
+    ;; Out: Y = 0, A = a colon
+    ;; Uses: X
+    ;; Also: PRYX2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    YX:
+    .assert * = $FD96, "PrintAddress::YX must stay at $FD96."
     jsr PrintReturn
     jsr PrintYX
     ldy #0

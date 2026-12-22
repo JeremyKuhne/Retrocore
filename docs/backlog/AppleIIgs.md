@@ -330,8 +330,8 @@ What is missing:
   (`Apple2gsBasicTests`). It is the enhanced IIe's but for double low resolution, written from the ROM's bytes, and the
   cassette's statements, which go to the ampersand vector ([AppleIIgs.md](../AppleIIgs.md#applesoft)).
 - **The Monitor** (phase 9): `Apple2gsMonitor.asm` builds bank `$FF`'s `$F800`-`$FFFF` of ROM 00, 01 and 03
-  (`Apple2gsSourceTests`). It shares the IIe Monitor's lo-res graphics, which are the same bytes, and page zero; the rest
-  is written from the ROMs' bytes with [2 ch. 3 and App. C]'s names and contracts
+  (`Apple2gsSourceTests`). It shares the IIe Monitor's lo-res graphics, which are the same bytes, and page zero; the
+  rest is written from the ROMs' bytes with [2 ch. 3 and App. C]'s names and contracts
   ([its log](../conversions/Apple2gsMonitor.md)). The debugger maps it in banks `$00` and `$FF`.
 
 Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.

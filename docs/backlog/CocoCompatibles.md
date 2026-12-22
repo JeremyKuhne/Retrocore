@@ -68,7 +68,7 @@ and VDG lines, joysticks and cartridge port (CART on PIA 1's CB1, `$C000-$FEFF`,
 
 | Part | Dragon | CoCo in Retrocore today |
 | --- | --- | --- |
-| Clock and field | A 14.218 MHz crystal on the 64; the 32's drawing says 14.32 MHz [8]. The board makes 312 lines from the VDG's 262 ([the field](#the-dragon)), about 50 Hz. MAME runs the CPU at 888,625 Hz (14.218 MHz / 16) with 312 lines. | 14.31818 MHz and 262 lines, as constants in `CocoTiming` |
+| Clock and field | A 14.218 MHz crystal on the 64; the 32's drawing says 14.32 MHz [8]. The board makes 312 lines from the VDG's 262 [4] ([the field](#the-dragon)), about 50 Hz. MAME runs the CPU at 888,625 Hz (14.218 MHz / 16) with 312 lines. | 14.31818 MHz and 262 lines, as constants in `CocoTiming` |
 | Keyboard | The same keys and columns; rows PA0 and PA1 are the digits, PA2 to PA5 the letters [1 p. 202]. A CoCo row `r` below 6 is Dragon row `(r + 2) mod 6`; ENTER's row is the same. | `CocoKeyboard`, with the digits on PA4 and PA5 |
 | Printer | A parallel (Centronics) port: data on PIA 0's port B, shared with the keyboard's columns; strobe on PIA 1's PA1, inverted; busy on PB0; acknowledge on CA1 [1 sec. 8.4.2] | A serial port on the same PA1 and PB0 |
 | Memory size | PIA 1's PB2 low for 32 or 64 KB, high for 16 KB [1 app. 7] | High for 16 KB; follows PIA 0's PB6 for 64 KB |
@@ -94,7 +94,8 @@ today.
 
 Three other controllers have dumps. SuperDOS E7T, for the Tano, is for a board with Tandy's register addresses: it
 writes commands at `$FF48` and the latch at `$FF40`. SuperDOS E6, in the TOSEC set [6], uses DragonDOS's. Delta DOS
-keeps the chip's registers at `$FF40-$FF43` and its latch at `$FF44`. Cumana DOS is not yet looked at.
+keeps the chip's registers at `$FF40-$FF43` and its latch at `$FF44`. Cumana's controller drawing is in hand [8]; its
+ROM is not yet looked at.
 
 **Media.** Tapes are `.cas`, as the CoCo's; that the two machines read each other's blocks is to be tested. Disks are
 `.vdk`: the eight in the TOSEC set [6] have a header of 12 bytes and a name (`dk`, the header's length, versions, tracks

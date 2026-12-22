@@ -868,8 +868,8 @@
 ;; for it, as the directory's entries have it. <EndCall> puts both back.
 ;;
 ;; If this logs a drive in and the user has a file on it whose name starts with a dollar sign, <ReturnValue> is $FF from
-;; here on. The functions that open, search or seek set it again, but a sequential read then returns $FF though it read
-;; the record, and a sequential write returns it without writing.
+;; here on. The functions that open, search or seek set it again, but a sequential read within an extent then returns
+;; $FF though it read the record, and such a write returns it without writing.
 ;; Also: reselect (DRICPM22)
 .proc SelectFcbDrive
     ;; The bits of an FCB's drive byte that are the drive.

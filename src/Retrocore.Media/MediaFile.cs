@@ -17,6 +17,9 @@ namespace Retrocore.Media;
 /// <param name="ExecutionAddress">A DFS execution address, when present.</param>
 /// <param name="Sectors">The sectors or blocks the directory assigns to it, when known.</param>
 /// <param name="TypeCode">A numeric filesystem type, when it has one.</param>
+/// <param name="Hidden">Whether the system's own directory command leaves it out unless asked.</param>
+/// <param name="Modified">When it was last changed, when the filesystem says, in the machine's own time.</param>
+/// <param name="Problem">Why it does not read whole, or null when nothing is wrong with it.</param>
 public sealed record MediaFile(
     string Name,
     string Path,
@@ -27,4 +30,7 @@ public sealed record MediaFile(
     long? Address = null,
     long? ExecutionAddress = null,
     int? Sectors = null,
-    int? TypeCode = null);
+    int? TypeCode = null,
+    bool Hidden = false,
+    DateTime? Modified = null,
+    string? Problem = null);

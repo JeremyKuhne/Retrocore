@@ -38,6 +38,12 @@ if (args.Length > 0 && args[0] is "new" or "init")
     return;
 }
 
+if (args.Length > 0 && args[0] == "media")
+{
+    Environment.ExitCode = MediaCommand.Run(args[1..], Console.Out, Console.Error);
+    return;
+}
+
 if (args is ["--version"])
 {
     Console.WriteLine(Retrocore.Debug.Project.ProjectScaffold.ToolVersion);

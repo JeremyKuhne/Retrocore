@@ -18,8 +18,8 @@ dialect keeps the ROM whose BASIC that is.
 
 ## Disk images
 
-Import and export of programs as files on disk images, once the media library has filesystems and writes
-([Media.md](Media.md), steps 3 to 5):
+Import and export of programs as files on disk images, once the media library writes them
+([the media manager](MediaManager.md), phase 3):
 
 | Machine | Files |
 | --- | --- |

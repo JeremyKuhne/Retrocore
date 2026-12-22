@@ -3,11 +3,12 @@
 Status: **in part.** Step 2 of the [order of work](#order-of-work), media slots that save, is built, as [saving media
 back to images](MediaPersistence.md) planned it. For the explorers, the shared codecs are built (2026-12-16, #716):
 lossless JV3 and DMK sector patchers, a ProDOS volume model that reads files and directories and writes files, and the
-media-file contracts every explorer format shares. The command line's explorer commands over them (`list`, `extract` and
-`inject` for D64, ATR, the LDOS family, DFS and DOS 3.3, this plan's `ls`, `get` and `put`) are not on main yet; neither
-are the three-layer interfaces of step 1 or the CiderPress2 adapter. The table below is what there was when this plan
-was written. [`Retrocore.Media`](../../src/Retrocore.Media) then held only what the machines need to run. This design
-turns it into a library for reading, writing and browsing retro media, with four ways to use it.
+media-file contracts every explorer format shares. The explorers, the filesystem layer's interface and the command
+line are now planned in [the media manager](MediaManager.md) (2026-12-21), which replaces the parts of this plan that
+differ: Apple file systems are Retrocore's own code from the documents, so there is no CiderPress2 adapter. The table
+below is what there was when this plan was written. [`Retrocore.Media`](../../src/Retrocore.Media) then held only what
+the machines need to run. This design turns it into a library for reading, writing and browsing retro media, with four
+ways to use it.
 
 ## What exists
 
@@ -19,8 +20,7 @@ turns it into a library for reading, writing and browsing retro media, with four
 | `FloppyDisk`, `FloppySector`, `Jv1Format`, `Jv3Format` | Model I floppies as sectors with their IDs, density and marks. |
 | `CassetteImage` | Model I CAS tapes. |
 
-The debugger reads unadorned ProDOS-order (`.po`) images itself, as their 512-byte blocks in order. CiderPress2
-comes in with the adapter below, in its own assembly; nothing depends on it today.
+The debugger reads unadorned ProDOS-order (`.po`) images itself, as their 512-byte blocks in order.
 
 ## The model
 
@@ -39,8 +39,8 @@ Three layers, each usable without the ones above it:
    - tape bit streams (`CassetteImage`).
 
    Converters move between them where that loses nothing, and say what is lost where it does.
-3. **Filesystems.** A volume over physical media, with directories, files and file attributes. These come from
-   CiderPress2 for Apple formats; TRSDOS, NEWDOS/80 and LDOS are ours. Writes go through the filesystem, so a
+3. **Filesystems.** A volume over physical media, with directories, files and file attributes. All are our
+   own, from the documents. Writes go through the filesystem, so a
    change to a file updates the disk the machine sees.
 
 A **media slot** connects a machine to media: a drive, a cassette deck, a slot device. A slot accepts the
@@ -53,39 +53,17 @@ media, head and activity, and whether the machine has changed the media. A slot 
 images behind those devices, so inserting takes any format the library reads and a changed disk can be saved
 back to its image.
 
-## The CiderPress2 adapter
-
-CiderPress2 already reads and writes the Apple formats and filesystems: DOS 3.3, ProDOS, Pascal, CP/M and HFS,
-and archives such as ShrinkIt and Binary II. We adapt rather than port it:
-
-- `Retrocore.Media.CiderPress` wraps `DiskArc` behind our filesystem interfaces, so callers never see CiderPress2
-  types;
-- our physical layer stays the authority for timing-sensitive media (WOZ bit tracks), with CiderPress2 reading
-  their decoded sectors;
-- the adapter is an optional package, so the machines and the core library do not depend on it.
-
 ## Explorers
 
-All four share one model and differ only in presentation:
-
-- **API.** `MediaLibrary.Open(path)` returns the image, its physical media and its volume, with
-  `Volume.Files`, `File.OpenRead()` and `File.Write(...)`.
-- **CLI.** `retrocore media ls|cat|get|put|rm|mkdir|convert|info`, with paths such as
-  `disk.dsk:/BASIC/HELLO`. `convert` changes the image format (for example JV1 to JV3, or DSK to WOZ) and
-  reports anything the target cannot hold.
-- **VS Code view.** A tree of mounted and workspace images beside the debugger. You can open a BASIC file as
-  detokenized text, drag a file in or out, and mount an image into the running machine's slot.
-- **Avalonia app.** A desktop browser for people who do not use VS Code: open, browse, extract, add and
-  convert, sharing Retrocore Desktop's packaging.
+The explorer window, its command line (`retrocore media`), its phases and the later VS Code view are
+[the media manager's plan](MediaManager.md).
 
 ## Order of work
 
 1. The three-layer interfaces, with what exists today moved behind them.
 2. Media slots, with dirty tracking and save on eject; then the Model I's disk write-back. These are planned in
    full, for every machine, in [saving media back to images](MediaPersistence.md).
-3. TRSDOS and NEWDOS/80 directories, read-only first, then the CLI's `ls`, `get` and `info`.
-4. The CiderPress2 adapter, and the Apple II's Disk II on media slots.
-5. Writes, `put` and `convert`, and then the VS Code view and the Avalonia app.
+3. The filesystems, commands and explorers, by the [media manager's phases](MediaManager.md#phases).
 
 ## Testing
 

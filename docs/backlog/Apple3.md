@@ -6,4 +6,4 @@ the Service Reference Manual. What is left:
 
 - The Apple III Plus (interlaced video, its keyboard, 256K standard), once the III is solid.
 - Business BASIC: debugging 1.1, and invokable modules ([BusinessBasic.md](BusinessBasic.md)).
-- SOS volumes in the media library, through CiderPress2's ProDOS support ([media](Media.md)).
+- Writing SOS volumes, with the [media manager](MediaManager.md), which reads them as ProDOS volumes.

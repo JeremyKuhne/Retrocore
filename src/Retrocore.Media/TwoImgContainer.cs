@@ -68,6 +68,47 @@ public sealed class TwoImgContainer
     }
 
     /// <summary>
+    ///  Gets a 2MG file's data, whatever its sector order.
+    /// </summary>
+    /// <param name="image">The file.</param>
+    /// <param name="proDosOrder">
+    ///  Whether the data is in ProDOS's sector order, as blocks are, rather than DOS's.
+    /// </param>
+    /// <returns>The data.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  The file is not a 2MG, holds nibbles rather than sectors, or its data runs past its end.
+    /// </exception>
+    public static ReadOnlySpan<byte> Data(ReadOnlySpan<byte> image, out bool proDosOrder)
+    {
+        if (!IsTwoImg(image)) { throw new InvalidDataException("The image is not a 2MG file."); }
+        uint order = BinaryPrimitives.ReadUInt32LittleEndian(image[12..]);
+        if (order > 1) { throw new InvalidDataException("The 2MG image holds nibbles, not sectors."); }
+        proDosOrder = order == 1;
+        return DataAt(image, out _);
+    }
+
+    // The data and its offset. Some writers leave the offset or length zero, meaning just after the header and all of the
+    // blocks; the length is figured in 64 bits, so a block count too large for the file cannot wrap to one that fits.
+    private static ReadOnlySpan<byte> DataAt(ReadOnlySpan<byte> image, out int start)
+    {
+        long offset = BinaryPrimitives.ReadUInt32LittleEndian(image[24..]);
+        long length = DataLength(image);
+        if (offset == 0)
+        {
+            int headerLength = BinaryPrimitives.ReadUInt16LittleEndian(image[8..]);
+            offset = Math.Max(headerLength, HeaderLength);
+        }
+
+        if (offset < HeaderLength || offset > image.Length || length > image.Length - offset)
+        {
+            throw new InvalidDataException("The 2MG image's data runs past the end of the file.");
+        }
+
+        start = (int)offset;
+        return image.Slice(start, (int)length);
+    }
+
+    /// <summary>
     ///  Reads a 2MG file of ProDOS-ordered blocks.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
@@ -80,24 +121,13 @@ public sealed class TwoImgContainer
     public static TwoImgContainer Read(ReadOnlySpan<byte> image, out ReadOnlySpan<byte> blocks, out bool locked)
     {
         if (!IsTwoImg(image)) { throw new InvalidDataException("The image is not a 2MG file."); }
-        int headerLength = BinaryPrimitives.ReadUInt16LittleEndian(image[8..]);
         uint order = BinaryPrimitives.ReadUInt32LittleEndian(image[12..]);
         uint flags = BinaryPrimitives.ReadUInt32LittleEndian(image[FlagsOffset..]);
-        long offset = BinaryPrimitives.ReadUInt32LittleEndian(image[24..]);
-        long length = DataLength(image);
         if (order != 1) { throw new InvalidDataException("A 2MG block image must hold its blocks in ProDOS order."); }
 
-        // Some writers leave the data's offset or length zero, meaning just after the header and all of the blocks;
-        // the length is figured in 64 bits, so a block count too large for the file cannot wrap to one that fits.
-        if (offset == 0) { offset = Math.Max(headerLength, HeaderLength); }
-        if (offset < HeaderLength || offset > image.Length || length > image.Length - offset)
-        {
-            throw new InvalidDataException("The 2MG image's data runs past the end of the file.");
-        }
-
         locked = (flags & Locked) != 0;
-        blocks = image.Slice((int)offset, (int)length);
-        return new(image[..(int)offset].ToArray(), image[(int)(offset + length)..].ToArray())
+        blocks = DataAt(image, out int start);
+        return new(image[..start].ToArray(), image[(start + blocks.Length)..].ToArray())
         {
             HasExtras = BinaryPrimitives.ReadUInt32LittleEndian(image[36..]) != 0
                 || BinaryPrimitives.ReadUInt32LittleEndian(image[44..]) != 0,

@@ -1,0 +1,65 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Globalization;
+using Touki.Text;
+
+namespace Retrocore.Media.Volumes;
+
+/// <summary>
+///  A file from a volume as the local file system keeps it.
+/// </summary>
+/// <remarks>
+///  <para>
+///   An Apple II file's type and address are in its name, as <c>NAME#TTAAAA</c>: its ProDOS type and auxiliary type in
+///   hex, as CiderPress II names files. An Acorn file's addresses are in an <c>.inf</c> file beside it, as
+///   <see cref="Acorn.AcornTapeFile"/> reads one. Other systems keep the type in the extension, and the address, when
+///   there is one, in the contents.
+///  </para>
+/// </remarks>
+/// <param name="Name">The file's name, one every local file system takes.</param>
+/// <param name="Contents">The file's contents.</param>
+/// <param name="Inf">The text of an <c>.inf</c> file to go beside it, or null.</param>
+public sealed record HostFile(string Name, byte[] Contents, string? Inf = null)
+{
+    private static readonly string[] s_devices = ["CON", "PRN", "AUX", "NUL"];
+
+    /// <summary>
+    ///  Makes a name one that Windows, macOS and Linux all take: a character one of them refuses, or a <c>%</c>,
+    ///  becomes <c>%</c> and its code in hex, as does a last period or space, and the first letter of a device's name.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The name for the local file system.</returns>
+    public static string SafeName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (name.Length == 0) { return "%"; }
+        string stem = name.Split('.')[0].TrimEnd(' ');
+        bool device = s_devices.Contains(stem, StringComparer.OrdinalIgnoreCase)
+            || (stem.Length == 4
+                && stem[3] is >= '0' and <= '9'
+                && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)));
+
+        using ValueStringBuilder safe = new(stackalloc char[64]);
+        for (int index = 0; index < name.Length; index++)
+        {
+            char character = name[index];
+            bool refused = char.IsControl(character)
+                || "<>:\"/\\|?*%".Contains(character, StringComparison.Ordinal)
+                || (index == name.Length - 1 && character is '.' or ' ')
+                || (index == 0 && device);
+
+            if (!refused)
+            {
+                safe.Append(character);
+                continue;
+            }
+
+            safe.Append('%');
+            safe.Append(((int)character).ToString("X2", CultureInfo.InvariantCulture));
+        }
+
+        return safe.ToString();
+    }
+}

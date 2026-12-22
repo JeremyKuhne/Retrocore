@@ -197,8 +197,24 @@ public static class LdosDisk
         byte[] entry = Find(layout, Key(name, extension))
             ?? throw new FileNotFoundException($"The disk has no {Shown(name, extension)}.");
 
+        return Contents(layout, entry, Shown(name, extension));
+    }
+
+    /// <summary>
+    ///  Reads the contents of a file <see cref="Entries"/> gave.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>Its bytes.</returns>
+    /// <exception cref="InvalidDataException">
+    ///  The file's extents hold fewer sectors than it uses, lead round in a loop, or name a sector the disk lacks.
+    /// </exception>
+    internal static byte[] Contents(LdosLayout layout, LdosFile file) => Contents(layout, layout.Entry(file.Position), file.FullName);
+
+    private static byte[] Contents(LdosLayout layout, byte[] entry, string shown)
+    {
         int sectors = entry[20] | (entry[21] << 8);
-        int length = sectors == 0 ? 0 : ((sectors - 1) * SectorSize) + (entry[3] == 0 ? SectorSize : entry[3]);
+        int length = Length(entry);
         byte[] contents = new byte[sectors * SectorSize];
         int read = 0;
         byte[] extents = entry;
@@ -207,7 +223,7 @@ public static class LdosDisk
         {
             if (pair == Extents + 1)
             {
-                throw new InvalidDataException($"{Shown(name, extension)}'s extents end before its sectors.");
+                throw new InvalidDataException($"{shown}'s extents end before its sectors.");
             }
 
             byte cylinder = extents[22 + (pair * 2)];
@@ -218,7 +234,7 @@ public static class LdosDisk
                 // links than that go round in a loop.
                 if (++links > SectorSize)
                 {
-                    throw new InvalidDataException($"{Shown(name, extension)}'s extension entries lead round in a loop.");
+                    throw new InvalidDataException($"{shown}'s extension entries lead round in a loop.");
                 }
 
                 extents = layout.Entry(place);
@@ -228,7 +244,7 @@ public static class LdosDisk
 
             if (cylinder == 0xFF)
             {
-                throw new InvalidDataException($"{Shown(name, extension)}'s extents end before its sectors.");
+                throw new InvalidDataException($"{shown}'s extents end before its sectors.");
             }
 
             (int atCylinder, int atGranule) = (cylinder, place >> 5);
@@ -254,19 +270,41 @@ public static class LdosDisk
     /// <exception cref="ArgumentException">The disk is not one the SDK reads.</exception>
     public static List<string> Files(FloppyDisk disk)
     {
-        LdosLayout layout = LdosLayout.Of(disk);
+        return [.. Entries(LdosLayout.Of(disk)).Select(file => file.FullName)];
+    }
+
+    /// <summary>
+    ///  Gets the files the disk's directory names, extension entries left out, in the HIT's order.
+    /// </summary>
+    /// <param name="layout">The disk's layout.</param>
+    /// <returns>The files.</returns>
+    /// <exception cref="InvalidDataException">The disk lacks one of the directory's sectors.</exception>
+    internal static IReadOnlyList<LdosFile> Entries(LdosLayout layout)
+    {
         byte[] hit = layout.Read(layout.Directory, 1);
-        List<string> files = [];
+        List<LdosFile> files = [];
         foreach (int position in AllSlots(layout))
         {
             byte[] entry = layout.Entry(position);
             if (hit[position] == 0 || (entry[0] & InUse) == 0 || (entry[0] & 0x80) != 0) { continue; }
-            string name = Encoding.ASCII.GetString(entry, 5, 8).TrimEnd();
-            string extension = Encoding.ASCII.GetString(entry, 13, 3).TrimEnd();
-            files.Add(Shown(name, extension));
+            files.Add(new(
+                Encoding.ASCII.GetString(entry, 5, 8).TrimEnd(),
+                Encoding.ASCII.GetString(entry, 13, 3).TrimEnd(),
+                entry[0],
+                Length(entry),
+                entry[20] | (entry[21] << 8),
+                position,
+                Hash(entry.AsSpan(5, 11)) == hit[position]));
         }
 
         return files;
+    }
+
+    // An entry's file's bytes: whole sectors, but for the last, whose bytes are 0 for all of it.
+    private static int Length(byte[] entry)
+    {
+        int sectors = entry[20] | (entry[21] << 8);
+        return sectors == 0 ? 0 : ((sectors - 1) * SectorSize) + (entry[3] == 0 ? SectorSize : entry[3]);
     }
 
     /// <summary>

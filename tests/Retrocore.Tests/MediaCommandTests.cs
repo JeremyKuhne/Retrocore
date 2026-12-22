@@ -1,0 +1,118 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text.Json.Nodes;
+using Retrocore.Debug;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  <c>retrocore media</c> describes an image, lists its files and copies them out.
+/// </summary>
+[TestClass]
+public class MediaCommandTests
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("retrocore-media-").FullName;
+
+    /// <summary>
+    ///  Deletes the test's files.
+    /// </summary>
+    [TestCleanup]
+    public void Cleanup() => Directory.Delete(_folder, recursive: true);
+
+    /// <summary>
+    ///  <c>info</c> and <c>ls</c> give the volume, its room and its files, as text and as JSON.
+    /// </summary>
+    [TestMethod]
+    public void DescribesAndLists()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        Run(0, "info", disk).Should().Be("DOS order\n  Volume 1: DOS 3.3 \"254\", 489 of 560 sectors free\n");
+        string[] lines = Run(0, "ls", disk).TrimEnd().Split('\n');
+        lines.Should().Equal(
+            "DOS 3.3 \"254\", 489 of 560 sectors free",
+            "  type   sectors      bytes    address  name",
+            "  B            3        300      $2000  MAZE",
+            "* T            2          6             NOTES",
+            "  A            2          4             A/B");
+
+        JsonNode? files = JsonNode.Parse(Run(0, "ls", disk, "--json"));
+        ((string?)files?[0]?["name"], (int?)files?[0]?["address"], (int?)files?[0]?["length"]).Should().Be(("MAZE", 0x2000, 300));
+        JsonNode? info = JsonNode.Parse(Run(0, "info", disk, "--json"));
+        ((string?)info?[0]?["volumes"]?[0]?["fileSystem"]).Should().Be("DOS 3.3");
+        Run(0, "info", Write("blank.dsk", new byte[143360])).Should().Contain("No file system that Retrocore reads.");
+    }
+
+    /// <summary>
+    ///  <c>get</c> names a copy in a folder by its type and address, writes it to a path given, and replaces a file only
+    ///  when asked.
+    /// </summary>
+    [TestMethod]
+    public void CopiesAFile()
+    {
+        string disk = Write("games.dsk", MediaVolumeTests.Dos());
+        string folder = Folder("out");
+        Run(0, "get", disk, "MAZE", folder);
+        File.ReadAllBytes(Path.Join(folder, "MAZE#062000")).Should().HaveCount(300);
+        Run(1, "get", disk, "MAZE", folder).Should().Contain("--overwrite");
+        Run(0, "get", disk, "MAZE", folder, "--overwrite");
+        string named = Path.Join(folder, "maze.bin");
+        Run(0, "get", disk, "maze", named);
+        File.Exists(named).Should().BeTrue();
+        Run(1, "get", disk, "NONE", folder).Should().Contain("NONE");
+        Run(1, "ls", disk, "--volume", "2").Should().Contain("volumes 1 to 1");
+    }
+
+    /// <summary>
+    ///  <c>get --all</c> copies every file that reads, directories as folders and an Acorn file with its <c>.inf</c>, and
+    ///  fails when one does not.
+    /// </summary>
+    [TestMethod]
+    public void CopiesEveryFile()
+    {
+        string folder = Folder("prodos");
+        Run(0, "get", Write("work.po", MediaExplorerFixtures.ProDos(280)), "--all", folder);
+        File.ReadAllText(Path.Join(folder, "DIR", "CHILD#040000")).Should().Be("CHILD");
+        File.Exists(Path.Join(folder, "OLD#062000")).Should().BeTrue();
+
+        folder = Folder("acorn");
+        Run(0, "get", Write("work.ssd", MediaExplorerFixtures.Ssd()), "--all", folder);
+        File.ReadAllText(Path.Join(folder, "$.OLD.inf")).Should().StartWith("$.OLD 00001900 00008023");
+
+        byte[] damaged = MediaVolumeTests.Dos();
+        damaged[(((17 * 16) + 15) * 256) + 11] = 40;
+        folder = Folder("damaged");
+        Run(1, "get", Write("damaged.dsk", damaged), "--all", folder).Should().Contain("Copied 2 files").And.Contain("MAZE: ");
+        Directory.GetFiles(folder).Should().HaveCount(2);
+    }
+
+    /// <summary>
+    ///  Arguments it does not take show the usage.
+    /// </summary>
+    /// <param name="args">The arguments.</param>
+    [TestMethod]
+    [DataRow]
+    [DataRow("ls")]
+    [DataRow("info", "a", "b")]
+    [DataRow("ls", "a", "--volume")]
+    [DataRow("get", "a")]
+    [DataRow("ls", "a", "--other")]
+    public void ShowsUsage(params string[] args) => Run(2, args).Should().StartWith("Usage: retrocore media");
+
+    private static string Run(int code, params string[] args)
+    {
+        using StringWriter output = new() { NewLine = "\n" };
+        MediaCommand.Run(args, output, output).Should().Be(code, output.ToString());
+        return output.ToString();
+    }
+
+    private string Folder(string name) => Directory.CreateDirectory(Path.Join(_folder, name)).FullName;
+
+    private string Write(string name, byte[] bytes)
+    {
+        string path = Path.Join(Folder("images"), name);
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+}

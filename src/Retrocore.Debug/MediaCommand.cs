@@ -1,0 +1,314 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Retrocore.Media;
+using Retrocore.Media.Volumes;
+
+namespace Retrocore.Debug;
+
+/// <summary>
+///  Shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
+/// </summary>
+/// <remarks>
+///  <para>
+///   <c>retrocore media info image</c> says how the image reads: its format, its file systems and their room, and what of
+///   it did not read. The volumes are numbered, over every way the image reads; <c>--volume</c> takes one of the numbers
+///   where a command works on one, and the first is the default.
+///  </para>
+///  <para>
+///   <c>ls image [directory]</c> lists a directory's files, and <c>get image name [output]</c> copies one out. The output
+///   is a folder, the current one by default, or a new file's path. In a folder, the copy's name keeps the file's type
+///   and address (<see cref="HostFile"/>). <c>get image --all folder</c> copies every file, its directories as folders;
+///   a file that does not read is reported, the rest are copied, and the exit code is 1.
+///  </para>
+/// </remarks>
+internal static class MediaCommand
+{
+    private const string Usage = """
+        Usage: retrocore media info <image> [--json]
+               retrocore media ls <image> [directory] [--volume <number>] [--json]
+               retrocore media get <image> <name> [output] [--volume <number>] [--overwrite]
+               retrocore media get <image> --all <folder> [--volume <number>] [--overwrite]
+        """;
+
+    /// <summary>
+    ///  Runs the command.
+    /// </summary>
+    /// <param name="args">The arguments after <c>media</c>.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where problems go.</param>
+    /// <returns>The process exit code: 0, 1 when something failed, or 2 for arguments it does not take.</returns>
+    internal static int Run(string[] args, TextWriter output, TextWriter error)
+    {
+        List<string> names = [];
+        bool json = false;
+        bool all = false;
+        bool overwrite = false;
+        int? number = null;
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--json":
+                    json = true;
+                    break;
+                case "--all":
+                    all = true;
+                    break;
+                case "--overwrite":
+                    overwrite = true;
+                    break;
+                case "--volume" when index + 1 < args.Length
+                    && int.TryParse(args[index + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int value):
+                    number = value;
+                    index++;
+                    break;
+                case string option when option.StartsWith("--", StringComparison.Ordinal):
+                    error.WriteLine(Usage);
+                    return 2;
+                default:
+                    names.Add(args[index]);
+                    break;
+            }
+        }
+
+        try
+        {
+            switch (names)
+            {
+                case ["info", string image] when !all && !overwrite && number is null:
+                    return Info(image, json, output);
+                case ["ls", string image] when !all && !overwrite:
+                    return List(Volume(image, number), "", json, output);
+                case ["ls", string image, string directory] when !all && !overwrite:
+                    return List(Volume(image, number), directory, json, output);
+                case ["get", string image, string folder] when all && !json:
+                    return GetAll(Volume(image, number), folder, overwrite, output, error);
+                case ["get", string image, string name] when !all && !json:
+                    return Get(Volume(image, number), name, ".", overwrite, output);
+                case ["get", string image, string name, string target] when !all && !json:
+                    return Get(Volume(image, number), name, target, overwrite, output);
+                default:
+                    error.WriteLine(Usage);
+                    return 2;
+            }
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException)
+        {
+            error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    private static IReadOnlyList<MediaReading> Read(string image) =>
+        MediaRecognizer.Read(File.ReadAllBytes(image), Path.GetExtension(image));
+
+    private static IMediaVolume Volume(string image, int? number)
+    {
+        IMediaVolume[] volumes = [.. Read(image).SelectMany(reading => reading.Volumes)];
+        if (volumes.Length == 0)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(image)} holds no file system that Retrocore reads.");
+        }
+
+        return number is null or >= 1 && (number ?? 1) <= volumes.Length
+            ? volumes[(number ?? 1) - 1]
+            : throw new InvalidDataException($"{Path.GetFileName(image)} has volumes 1 to {volumes.Length}, not {number}.");
+    }
+
+    private static int Info(string image, bool json, TextWriter output)
+    {
+        IReadOnlyList<MediaReading> readings = Read(image);
+        int number = 0;
+        JsonArray entries = [];
+        for (int index = 0; index < readings.Count; index++)
+        {
+            MediaReading reading = readings[index];
+            JsonArray volumes = [];
+            if (!json) { output.WriteLine($"{(index == 0 ? "" : "Or ")}{reading.Format}"); }
+            foreach (IMediaVolume volume in reading.Volumes)
+            {
+                number++;
+                if (json)
+                {
+                    volumes.Add((JsonNode)Json(volume, number));
+                    continue;
+                }
+
+                output.WriteLine($"  Volume {number}: {Describe(volume)}");
+                foreach (string problem in volume.Problems) { output.WriteLine($"    {problem}"); }
+            }
+
+            if (json)
+            {
+                entries.Add((JsonNode)new JsonObject
+                {
+                    ["format"] = reading.Format,
+                    ["volumes"] = volumes,
+                    ["notes"] = Strings(reading.Notes)
+                });
+
+                continue;
+            }
+
+            if (reading.Volumes.Count == 0) { output.WriteLine("  No file system that Retrocore reads."); }
+            foreach (string note in reading.Notes) { output.WriteLine($"  {note}"); }
+        }
+
+        if (json) { output.WriteLine(entries.ToJsonString()); }
+        return 0;
+    }
+
+    private static int List(IMediaVolume volume, string directory, bool json, TextWriter output)
+    {
+        IReadOnlyList<MediaFile> files = volume.List(directory);
+        if (json)
+        {
+            output.WriteLine(new JsonArray([.. files.Select(file => (JsonNode)Json(file))]).ToJsonString());
+            return 0;
+        }
+
+        output.WriteLine(Describe(volume));
+        string unit = volume.Space?.Unit ?? "blocks";
+        int type = Math.Max(4, files.Select(file => file.Type.Length).DefaultIfEmpty().Max());
+        output.WriteLine($"  {"type".PadRight(type)}  {unit,8}  {"bytes",9}  {"address",9}  name");
+        foreach (MediaFile file in files)
+        {
+            // An Acorn address has a processor's bits past the first 16; the Apple's and Commodore's have none.
+            string address = file.Address is not { } at ? "" : at > 0xFFFF ? $"${at:X8}" : $"${at:X4}";
+            string locked = file.Locked ? "*" : " ";
+            string problem = file.Problem is null ? "" : $"  ({file.Problem})";
+            string hidden = file.Hidden ? "  (hidden)" : "";
+            output.WriteLine($"{locked} {file.Type.PadRight(type)}  {file.Sectors,8}  {file.Length,9}  {address,9}  {Printable(file.Path)}{hidden}{problem}");
+        }
+
+        foreach (string problem in volume.Problems) { output.WriteLine(problem); }
+        return 0;
+    }
+
+    private static int Get(IMediaVolume volume, string name, string target, bool overwrite, TextWriter output)
+    {
+        HostFile file = volume.Export(name);
+        string path = Directory.Exists(target) || Path.EndsInDirectorySeparator(target) ? Path.Join(target, file.Name) : target;
+        Write(file, path, overwrite);
+        output.WriteLine($"Copied {Printable(name)}, {file.Contents.Length} bytes, to {path}.");
+        return 0;
+    }
+
+    private static int GetAll(IMediaVolume volume, string folder, bool overwrite, TextWriter output, TextWriter error)
+    {
+        // Names are compared without case, as Windows and macOS compare them.
+        HashSet<string> written = [with(StringComparer.OrdinalIgnoreCase)];
+        int copied = 0;
+        int failed = 0;
+        void Copy(string directory, string target)
+        {
+            foreach (MediaFile file in volume.List(directory))
+            {
+                try
+                {
+                    if (file.IsDirectory)
+                    {
+                        Copy(file.Path, Path.Join(target, HostFile.SafeName(file.Name)));
+                        continue;
+                    }
+
+                    HostFile copy = volume.Export(file.Path);
+                    string path = Path.Join(target, copy.Name);
+                    for (int next = 2; !written.Add(path); next++)
+                    {
+                        path = Path.Join(target, $"{copy.Name} ({next})");
+                    }
+
+                    Write(copy, path, overwrite);
+                    copied++;
+                }
+                catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException)
+                {
+                    error.WriteLine($"{Printable(file.Path)}: {exception.Message}");
+                    failed++;
+                }
+            }
+        }
+
+        Copy("", folder);
+        output.WriteLine($"Copied {copied} files to {folder}{(failed == 0 ? "." : $"; {failed} failed.")}");
+        return failed == 0 ? 0 : 1;
+    }
+
+    // Writes a copy, and its .inf file beside it, never over a file unless asked.
+    private static void Write(HostFile file, string path, bool overwrite)
+    {
+        string inf = $"{path}.inf";
+        if (!overwrite && (File.Exists(path) || (file.Inf is not null && File.Exists(inf))))
+        {
+            throw new IOException($"{path} already exists; use --overwrite to replace it.");
+        }
+
+        if (Path.GetDirectoryName(path) is { Length: > 0 } folder) { Directory.CreateDirectory(folder); }
+        File.WriteAllBytes(path, file.Contents);
+        if (file.Inf is not null) { File.WriteAllText(inf, file.Inf); }
+    }
+
+    private static string Describe(IMediaVolume volume)
+    {
+        string name = volume.Name.Length == 0 ? "" : $" \"{Printable(volume.Name)}\"";
+        string space = volume.Space is { } room ? $", {room.Free} of {room.Total} {room.Unit} free" : "";
+        return $"{volume.FileSystem}{name}{space}";
+    }
+
+    // A name with nothing in it that would move the terminal's cursor: a control character shows as a period.
+    private static string Printable(string name) => string.Concat(name.Select(character => char.IsControl(character) ? '.' : character));
+
+    private static JsonObject Json(IMediaVolume volume, int number)
+    {
+        JsonObject entry = new()
+        {
+            ["number"] = number,
+            ["fileSystem"] = volume.FileSystem,
+            ["name"] = volume.Name,
+            ["problems"] = Strings(volume.Problems)
+        };
+
+        if (volume.Space is { } space)
+        {
+            entry["free"] = space.Free;
+            entry["total"] = space.Total;
+            entry["unit"] = space.Unit;
+            entry["unitBytes"] = space.UnitBytes;
+        }
+
+        return entry;
+    }
+
+    private static JsonObject Json(MediaFile file)
+    {
+        JsonObject entry = new()
+        {
+            ["name"] = file.Name,
+            ["path"] = file.Path,
+            ["type"] = file.Type,
+            ["directory"] = file.IsDirectory,
+            ["locked"] = file.Locked,
+            ["hidden"] = file.Hidden
+        };
+
+        if (file.TypeCode is { } code) { entry["typeCode"] = code; }
+        if (file.Length is { } length) { entry["length"] = length; }
+        if (file.Sectors is { } sectors) { entry["sectors"] = sectors; }
+        if (file.Address is { } address) { entry["address"] = address; }
+        if (file.ExecutionAddress is { } execution) { entry["executionAddress"] = execution; }
+        if (file.Modified is { } modified)
+        {
+            entry["modified"] = modified.ToString("s", CultureInfo.InvariantCulture);
+        }
+
+        if (file.Problem is { } problem) { entry["problem"] = problem; }
+        return entry;
+    }
+
+    private static JsonArray Strings(IReadOnlyList<string> values) => [.. values.Select(value => (JsonNode)JsonValue.Create(value))];
+}

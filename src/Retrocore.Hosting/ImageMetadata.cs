@@ -217,16 +217,8 @@ internal static partial class ImageMetadata
             if (comment.Length != 0) { metadata["comment"] = comment; }
         }
 
-        uint order = BinaryPrimitives.ReadUInt32LittleEndian(header[12..]);
-        long dataOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[24..]);
-        long dataLength = TwoImgContainer.DataLength(header);
-        if (dataOffset == 0)
-        {
-            dataOffset = Math.Max((int)BinaryPrimitives.ReadUInt16LittleEndian(header[8..]), TwoImgContainer.HeaderLength);
-        }
-
-        if (order > 1 || dataOffset > image.Length || dataLength > image.Length - dataOffset) { return; }
-        ReadCatalog(image.AsSpan((int)dataOffset, (int)dataLength).ToArray(), proDosOrder: order == 1, metadata);
+        byte[] data = TwoImgContainer.Data(image, out bool proDosOrder).ToArray();
+        ReadCatalog(data, proDosOrder, metadata);
     }
 
     // A disk's file system and volume: DOS 3.3 or 3.2 by its VTOC, ProDOS (or SOS) by its volume directory, or Pascal.

@@ -166,7 +166,7 @@ internal sealed partial class DebugSession
             // The Apple III has no BASIC in ROM to stop in.
             DebugMachines.Apple3 => [reset, sosBrk, scanline, .. checks],
             DebugMachines.Apple1 => [reset, brk, .. checks, .. BasicFilters],
-            DebugMachines.Coco => [reset, .. checks],
+            DebugMachines.Coco or DebugMachines.Dragon => [reset, .. checks],
 
             // A BRK on BASIC 2 enters its machine-language monitor.
             DebugMachines.Pet => [reset, brk, .. checks, .. BasicFilters],

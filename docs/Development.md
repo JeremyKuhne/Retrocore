@@ -183,7 +183,7 @@ to hot code (Windows, .NET 11, PowerShell 7.6 or later, Git, and `dotnet-trace` 
 The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for the IIe's
 math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
 ([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
-adds the other machines but the CoCo 3, TI-99/4A and Macintosh idling at their prompts, runs the JIT application with
+adds the other machines but the CoCo 3, TI-99/4A, Macintosh and Dragon idling at their prompts, runs the JIT application with
 instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the 1541 use the ROM
 dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step needs PowerShell
 7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one custom disk, or any
@@ -219,6 +219,7 @@ Code, and normal terminals.
 | `RETROCORE_TRS80_DOS` | A NEWDOS/80 JV1 disk image for `tools\Test-Trs80Dap.mjs` (default `<cache>\trs80-disks\NEWDOS_80sssd_jv1.DSK`). |
 | `RETROCORE_TRS80M100_ROMS` | Model 100 and Tandy 102 ROMs (`m100rom.m12` and `m102rom.m12`, or `m100.bin` and `t102.bin`; default `<cache>\trs80m100-roms`, where the debug host also looks); optional, as the ROM is built from the SDK's source without them (`roms` chooses); the ROM's source tests need them only to name a first difference. |
 | `RETROCORE_COCO_ROMS` | Color Computer ROM dumps under MAME's names (default `<cache>\coco-roms\extract`, where the debug host also looks); optional for debugging, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
+| `RETROCORE_DRAGON_ROMS` | MAME's `dragon32` set (`d32.rom`) unzipped, in the folder or its `dragon32` (default `<cache>\dragon-roms\extract`, where the debug host also looks). The Dragon 32 needs it, as the SDK has no source for its ROM yet. |
 | `RETROCORE_BBC_ROMS` | BBC Micro ROM dumps: MAME's `bbcb` set unzipped (default `<cache>\bbc-roms\extract\bbcb` for tests; the debug host looks in `<cache>\bbc-roms\extract` and its `bbcb`, `bbc_acorn8271` and `saa5050` folders); optional for the BBC Micro, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`, where the debug host also looks); optional for PET machines themselves, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 4040 and 2040 drives use `c4040` and `c2040`. |
 | `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`, where the debug host also looks); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 1541 and 1540 drives use `c1541` and `c1540`. |
@@ -339,8 +340,8 @@ or `dumps`. The dumps come from:
 
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
 2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;
-3. else the SDK's build is used, which `dumps` refuses. The Macintosh and the Apple IIgs have no source yet, so they
-   need their dumps.
+3. else the SDK's build is used, which `dumps` refuses. The Macintosh, the Apple IIgs and the Dragon have no source, so
+   they need their dumps.
 
 Under `auto`, a machine's own chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's
 build. A machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind.

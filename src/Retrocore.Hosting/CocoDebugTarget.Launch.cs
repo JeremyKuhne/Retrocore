@@ -20,7 +20,7 @@ internal sealed partial class CocoDebugTarget
     private const string RomFolder = "coco-roms/extract";
 
     /// <summary>
-    ///  Launches a Color Computer from a launch request's arguments.
+    ///  Launches a Color Computer, or a Dragon (<see cref="LaunchDragon"/>), from a launch request's arguments.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -39,6 +39,8 @@ internal sealed partial class CocoDebugTarget
     /// <exception cref="ArgumentException">An argument is missing or invalid.</exception>
     internal static CocoDebugTarget Launch(JsonObject args)
     {
+        if (args.String("machine") == DebugMachines.Dragon) { return LaunchDragon(args); }
+
         CocoModel model = (args.String("model") ?? "coco2") switch
         {
             "coco1" => CocoModel.Coco1,
@@ -71,13 +73,6 @@ internal sealed partial class CocoDebugTarget
             _ => throw new ArgumentException("gime must be 1986 or 1987.")
         };
 
-        M6809Variant cpu = (args.String("cpu") ?? "6809") switch
-        {
-            "6809" => M6809Variant.MC6809,
-            "6309" => M6809Variant.HD6309,
-            _ => throw new ArgumentException("cpu must be 6809 or 6309.")
-        };
-
         // The GIME and the monitor it drives are the CoCo 3's; their defaults are accepted on any model.
         if (gime != CocoGimeRevision.Gime1986 && model != CocoModel.Coco3)
         {
@@ -97,7 +92,7 @@ internal sealed partial class CocoDebugTarget
             ArtifactColors = artifacts,
             RgbMonitor = rgb,
             GimeRevision = gime,
-            Cpu = cpu
+            Cpu = CpuVariant(args)
         };
 
         string? sdkRoms = args.FullPath("sdkRoms");
@@ -145,6 +140,14 @@ internal sealed partial class CocoDebugTarget
         target.SdkRoms = directory is null;
         return target;
     }
+
+    // The CPU the launch's cpu option names.
+    private static M6809Variant CpuVariant(JsonObject args) => (args.String("cpu") ?? "6809") switch
+    {
+        "6809" => M6809Variant.MC6809,
+        "6309" => M6809Variant.HD6309,
+        _ => throw new ArgumentException("cpu must be 6809 or 6309.")
+    };
 
     // The machine's own ROMs built from the SDK's sources: Color and Extended BASIC, or the CoCo 3's ROM.
     private static CocoRoms BuildRoms(CocoModel model, string sdk, int color, int extended)
@@ -232,7 +235,7 @@ internal sealed partial class CocoDebugTarget
             if (args.String("cartridge") is { } cartridge)
             {
                 (string path, byte[] bytes, string imageFormat, string imageHash) = MediaActions.CartridgeImage(cartridge);
-                pack = new(bytes, args.Bool("autostart") ?? true);
+                pack = new(PackRom(bytes, imageFormat), args.Bool("autostart") ?? true);
                 full = path;
                 format = imageFormat;
                 hash = imageHash;
@@ -254,16 +257,7 @@ internal sealed partial class CocoDebugTarget
 
         target.SetSound(args.String("sound") ?? "speaker");
 
-        machine.Bus.SerialPort.Cable = (args.String("serialCable") ?? "printer") switch
-        {
-            "printer" => CocoSerialCable.Printer,
-            "line" => CocoSerialCable.Line,
-            _ => throw new ArgumentException("serialCable must be printer or line.")
-        };
-
-        int baud = args.Int("serialBaud") ?? CocoSerialPort.DefaultBaudRate;
-        if (baud is < 50 or > 19_200) { throw new ArgumentException("serialBaud must be 50 to 19200."); }
-        machine.Bus.SerialPort.BaudRate = baud;
+        if (machine.Bus.Printer is null) { ConnectSerialPort(args, machine.Bus.SerialPort); }
         if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
         if (disks.Length > WesternDigitalFloppyDiskController.DriveCount)
         {
@@ -279,6 +273,21 @@ internal sealed partial class CocoDebugTarget
         }
 
         return target;
+    }
+
+    // What is at the other end of the serial I/O port's cable.
+    private static void ConnectSerialPort(JsonObject args, CocoSerialPort port)
+    {
+        port.Cable = (args.String("serialCable") ?? "printer") switch
+        {
+            "printer" => CocoSerialCable.Printer,
+            "line" => CocoSerialCable.Line,
+            _ => throw new ArgumentException("serialCable must be printer or line.")
+        };
+
+        int baud = args.Int("serialBaud") ?? CocoSerialPort.DefaultBaudRate;
+        if (baud is < 50 or > 19_200) { throw new ArgumentException("serialBaud must be 50 to 19200."); }
+        port.BaudRate = baud;
     }
 
     // What the cartridge port holds: one pak alone, or two or more in a Multi-Pak, the RS-232 Pak in slot 1, a ROM pack
@@ -320,7 +329,7 @@ internal sealed partial class CocoDebugTarget
                     MediaActions.CartridgeImage(path ?? throw new ArgumentException("path is required."),
                         args.String("sha256") ?? args.String("sourceHash"));
 
-                CocoCartridge cartridge = new(bytes, args.Bool("autostart") ?? slot.Cartridge?.Autostart ?? _autostart);
+                CocoCartridge cartridge = new(PackRom(bytes, format), args.Bool("autostart") ?? slot.Cartridge?.Autostart ?? _autostart);
                 slot.Insert(cartridge, imagePath, format, "ROM pack", imagePath, hash);
                 break;
             case (ICartridgeSlot<CocoCartridge> slot, "eject"):

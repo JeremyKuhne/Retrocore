@@ -90,6 +90,18 @@ internal static class KeyMap
             [Key.Home] = 31,
             [Key.Escape] = 1
         },
+        // The Dragon's keys are the Color Computer's.
+        ["dragon"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Left] = 8,
+            [Key.Right] = 9,
+            [Key.Up] = 11,
+            [Key.Down] = 10,
+            [Key.Home] = 31,
+            [Key.Escape] = 1
+        },
         // The BBC Micro's DELETE is 127, its cursor keys and COPY the MOS's codes &88-&8B and &87, SHIFT LOCK (Scroll
         // Lock) the keyboard's &8C, and its function keys the keyboard's own codes, &F0-&F9 for f0-f9: F10 is f0.
         ["bbc"] = new()

@@ -28,17 +28,28 @@ NMIFLAG:
     .word NMIEXIT
 
 ;; The screen mode: bit 7 set while video is on. The loader turns it off while the character set loads.
+;; SOS 1.0 doesn't use bit 7. <SYSDEATH> looks at bits 6 and 1: graphics, or 80-column text.
 SCRNMODE:
+    .if VERSION >= 109
     .byte $80
+    .else
+    .byte $02
+    .endif
 
 ;; The graphics area's size, set by a graphics driver.
 GRSIZE:
     .byte $00
+    .if VERSION >= 109
     .res SYSGLOB+$10-* , $00        ; $1908-$190F, for the mouse driver (see E1908)
+    .else
+    .byte $A0, $A0, $A0, $A0, $F8, $84, $C5, $A0
+                                    ; $1908-$190F: whatever was in memory when Apple built SOS.KERNEL
+    .endif
 
 ;; The SOS jump table, at $1910, through which drivers call SOS. Each entry is a 3-byte JMP:
 ;;
-;; - $1910 USERNMI: the keyboard NMI vector; <KYBDNMI> jumps here, and it goes to <NMIEXIT> until changed
+;; - $1910 USERNMI: the keyboard NMI vector; `KYBDNMI` jumps here (SOS 1.0 calls it itself), and it goes to <NMIEXIT>
+;;   until changed
 ;; - $1913 <ALLOCSIR>: claim system interrupt resources
 ;; - $1916 <DEALCSIR>: release system interrupt resources
 ;; - $1919 <NMIDSBL>: disable NMI
@@ -50,7 +61,7 @@ GRSIZE:
 ;; - $192B <REQBUF>: request a buffer
 ;; - $192E <GETBUFADR>: get a buffer's address
 ;; - $1931 <RELBUF>: release a buffer
-;; - $1934 <CLRBMASK>: let the next SET_FILE_INFO clear a file's backup bit (SOS 1.3 only)
+;; - $1934 `CLRBMASK`: let the next SET_FILE_INFO clear a file's backup bit (SOS 1.3 only)
 USERNMI:
     jmp NMIEXIT
     jmp ALLOCSIR                    ; $1913
@@ -67,7 +78,16 @@ USERNMI:
     .if VERSION >= 130
     jmp CLRBMASK                    ; $1934
     .endif
+    .if VERSION >= 109
     .res SYSGLOB+$80-* , $00
+    .else
+; Whatever was in memory when Apple built SOS.KERNEL.
+    .byte $A0, $C9, $E0, $A0, $FF, $A0, $A0, $A0, $A0, $80, $D2, $8A, $A0, $A0, $A0, $A0
+    .byte $A0, $A5, $90, $A3, $A0, $A0, $A0, $A0, $A0, $E3, $F0, $85, $A0, $A0, $A0, $A0
+    .byte $A0, $A8, $A9, $A0, $D3, $A0, $C7, $A0, $A0, $A9, $FE, $D2, $CA, $D8, $A0, $A0
+    .byte $A0, $A0, $8D, $F0, $A5, $A0, $CF, $A0, $A0, $A0, $81, $A0, $85, $A0, $A0, $A0
+    .byte $A0, $A0, $A5, $A9, $E0, $FF, $A0, $A0, $AE, $A0, $FE, $92
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; SOS's own data, from $1980. Only SOS uses it.
@@ -77,6 +97,13 @@ USERNMI:
 SERR:
     .byte $00
 
+    .if VERSION < 109
+;; The error code <SYSDEATH> stopped with, for its message; SOS 1.0 only.
+SDEATH_ERR:
+    .byte $00
+    .endif
+
+    .if VERSION >= 109
 ;; Where SCMGR goes for the debug system call; as it stands, it returns to SCMGR's caller.
 ;;
 ;; Its four bytes are there to be patched with a JMP to a debugger.
@@ -111,6 +138,7 @@ NMISPSV:
 ;; Keeps: A, X, Y
 NMIEXIT:
     rts
+    .endif
 
 ;; SOS's version, which the welcome screen shows; the copyright follows it.
 SOSVER:
@@ -118,14 +146,18 @@ SOSVER:
     .byte "SOS 1.3   01-NOV-82"
     .elseif VERSION >= 110
     .byte "SOS 1.1    1-FEB-82"
-    .else
+    .elseif VERSION >= 109
     .byte "SOS 1.1   04-SEP-81"
+    .else
+    .byte "SOS 1.0  21-NOV-80"
     .endif
 SOSVERL = * - SOSVER                ;; the version's length
     .if VERSION >= 130
     .byte "(C) 1980, 1982 BY APPLE COMPUTER INC."
-    .else
+    .elseif VERSION >= 109
     .byte "(C) 1980, 1981 BY APPLE COMPUTER INC."
+    .else
+    .byte "(C) COPYRIGHT 1980 BY APPLE COMPUTER INC."
     .endif
 E1908 = $1908                       ;; the mouse driver's flag, set while the disk driver works (from February 1982 on)
 SZPAGE = $1800                      ;; SOS's zero page
@@ -147,9 +179,11 @@ SIRTEMP:
 SIRARGSIZ:
     .byte $00
 
+    .if VERSION >= 109
 ;; A count of IRQs no device claimed.
 IRQCNTR:
     .word $0000
+    .endif
 
 ;; A count used while waiting to lock out NMI.
 NMICNTR:
@@ -184,6 +218,7 @@ CLRBMASK:
     sta BACKMASK
     rts
     .endif
+    .if VERSION >= 109
     .res SYSGLOB+$F6-* , $00
 
 ;; The registers SYSDEATH saves for its report: bank, zero page, environment, Y, X, A, status, the program counter
@@ -199,6 +234,19 @@ SDEATH_REGS:
     .byte $00
     .word $00
     .byte $00
+    .else
+; Whatever was in memory when Apple built SOS.KERNEL.
+    .byte $E9, $A0, $A0, $A0, $A0, $A0, $90, $85, $A9, $81, $A0, $A0, $A0, $A0, $A0, $F0
+    .byte $A5, $9D, $D8, $A0, $A0, $A0, $A0, $83, $A2, $89, $A0, $A0, $A0, $A0, $A0, $85
+    .byte $A5, $CA, $A0, $A0, $A0, $A0, $A0, $87, $CC, $95, $A0
+
+;; The registers SYSDEATH saves for its report: the program counter (2 bytes), the stack pointer, environment, zero
+;; page, bank, status, A, X and Y.
+;; See: <SYSDEATH>
+SDEATH_REGS:
+    .res 10, $00
+    .byte $AC, $A0, $82, $A0, $A0, $A0 ; whatever was in memory when Apple built SOS.KERNEL
+    .endif
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; SYSDEATH's error numbers.
@@ -282,6 +330,12 @@ BADSRCHMODE = $E5                   ;; the search mode is invalid
 BADCHGMODE = $E6                    ;; the change mode is invalid
 BADPGCNT = $E7                      ;; the page count is invalid
 
+    .if VERSION >= 109
 ; The kernel's header in SOS.KERNEL, for the loader's ADVANCE: it runs at $B800 and is $47C0 bytes, to $FFBF.
     .word $B800
     .word $47C0
+    .else
+; The kernel's header in SOS.KERNEL, for the loader: it runs at $C000 and is $3FC0 bytes, to $FFBF.
+    .word $C000
+    .word $3FC0
+    .endif

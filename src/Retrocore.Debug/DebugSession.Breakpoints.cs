@@ -205,6 +205,9 @@ internal sealed partial class DebugSession
             // The Lisa has no BASIC; its ROMs have no source to stop in.
             DebugMachines.Lisa => [reset, .. checks],
 
+            // Nor has the Macintosh.
+            DebugMachines.Mac128K or DebugMachines.Mac512K => [reset, .. checks],
+
             // The Atari has no beam position to stop at yet.
             DebugMachines.Atari => [reset, brk, .. checks, .. BasicFilters],
             _ => [reset, brk, scanline, .. checks, .. BasicFilters]

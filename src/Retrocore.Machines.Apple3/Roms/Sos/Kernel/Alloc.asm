@@ -3,33 +3,36 @@
 ;
 ; A volume's free space is a set of bitmap blocks, one bit for each block on the volume, set when the block is free.
 ; One 512-byte bitmap block covers 4096 blocks, and the bits go from bit 7 of the first byte, block 0, onward. The BFM
-; keeps two bitmap buffers, A and B, in the space BFM.INIT2 ran from ($B800 and $BA00). Each has a six-byte table in
-; the BFM's page zero (BMASTAT, BMADEV, BMAMADR, BMADADR and BMACMAP for A; the same at BMTABSZ further on for B):
-; bit 7 of the status set when the buffer has changes not yet written, the device whose map it holds (0 for none),
-; the buffer's page, the map's disk block and the map's number on its volume. BMTAB is 0 or BMTABSZ, the buffer in
-; use. When a bitmap buffer is not needed for a map, it serves as a temporary index block buffer (GTTINDX).
+; keeps two bitmap buffers, A and B, in the space BFM.INIT2 ran from ($B800 and $BA00; $DC00 and $DE00 in SOS 1.0).
+; Each has a six-byte table in the BFM's page zero (BMASTAT, BMADEV, BMAMADR, BMADADR and BMACMAP for A; the same at
+; BMTABSZ further on for B): bit 7 of the status set when the buffer has changes not yet written, the device whose map
+; it holds (0 for none), the buffer's page, the map's disk block and the map's number on its volume (not kept in SOS
+; 1.0). BMTAB is 0 or BMTABSZ, the buffer in use. When a bitmap buffer is not needed for a map, it serves as a
+; temporary index block buffer (GTTINDX).
 ;
 ; This file also holds the routines that move one block between a disk and a bitmap, index or general buffer.
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; Frees a block: sets its bit in the volume's bitmap.
 ;;
-;; A block whose high byte is above that of the volume's size is refused: it means that something that is not an
-;; index block (data, say) was taken for one and its entries for blocks. When the block is in a
-;; different bitmap block than the one in the buffer, the buffer is written out if it has changes and the right map
-;; is read in, and VCBCMAP is set to it. The buffer is marked changed. The volume's free count is left to the caller.
+;; A block whose high byte is above that of the volume's size is refused: it means that something that is not an index
+;; block (data, say) was taken for one and its entries for blocks. SOS 1.0 doesn't check it. When the block is in a
+;; different bitmap block than the one in the buffer, the buffer is written out if it has changes and the right map is
+;; read in, and VCBCMAP is set to it. The buffer is marked changed. The volume's free count is left to the caller.
 ;; In: A = the block's low byte, X = its high byte, VCBPTR = the volume's VCB, BMTAB = the volume's bitmap buffer
 ;; Out: carry = set on an error, A = the error code (BITMAPADR for an impossible block)
 ;; Uses: X, Y, BMCNT, BMPTR, HALF, NOFREE, BMADR
 ;; See: <ALC1BLK>, <FNDBMAP>, <GTBMAP>, <BMAPUP>
 DEALLOC:
     stx BMCNT
+    .if VERSION >= 109
     pha
     ldx VCBPTR
     lda VCB+VCBTBLK+1,x
     cmp BMCNT
     pla
     bcc DEALERR1                    ; the block is beyond the volume
+    .endif
     tax
     and #$7
     tay
@@ -46,7 +49,12 @@ DEALLOC:
     lsr BMCNT
     rol HALF                        ; which half; BMCNT is now the map's number
     ldx BMTAB
+    .if VERSION >= 109
     lda BMACMAP,x
+    .else
+    ldy #VCBCMAP
+    lda (VCBPTR),y
+    .endif
     cmp BMCNT
     beq DEALL1                      ; the buffer holds that map already
     jsr BMAPUP
@@ -77,10 +85,12 @@ DEALL3:
     clc
 DEALERR:
     rts
+    .if VERSION >= 109
 DEALERR1:
     lda #BITMAPADR
     sec
     rts
+    .endif
 
 ;; The bit for each of a byte's eight blocks, indexed by the block number's low three bits: block 0 is bit 7.
 ;; See: <DEALLOC>
@@ -157,7 +167,9 @@ GETBITS2:
     iny
     bne GETBITS2
     dec BMADR+1
+    .if VERSION >= 109
     inc BASVAL
+    .endif
     jsr NXTBMAP                     ; nothing free here: the volume's next map
     bcc SRCHFRE
     rts
@@ -230,25 +242,40 @@ FREEA:
     stx NOFREE
     ldy BMASTAT,x
     bpl USEBUF
+    .if VERSION >= 109
     stx ZPGTEMP
+    .else
+    lda #0
+    sta BMASTAT,x                   ; marked unchanged before the write, which may fail
+    .endif
     jsr WRTBMAP
     bcs SOMERR1
+    .if VERSION >= 109
     ldx ZPGTEMP
     lda #0
     sta BMASTAT,x
+    .endif
 USEBUF:
     ldx NOFREE
     lda #0
     sta BMADEV,x
     sta TINDX
     sta BMADR
+    .if VERSION >= 109
     lda a:BMAMADR,x
+    .else
+    lda BMAMADR,x
+    .endif
     sta TINDX+1
     txa
     eor #BMTABSZ                    ; the other buffer holds the map
     sta BMTAB
     tax
+    .if VERSION >= 109
     lda a:BMAMADR,x
+    .else
+    lda BMAMADR,x
+    .endif
     sta BMADR+1
     lda BMBUFBNK
     sta SSTIDXH
@@ -259,7 +286,8 @@ SOMERR1:
 
 ;; Moves on to the volume's next bitmap block, for an allocation that found no free block in the current one.
 ;;
-;; The current map is written out if it has changes and the next one is read in.
+;; The current map is written out if it has changes and the next one is read in. SOS 1.0 reads the next one only when
+;; it wrote this one.
 ;; In: VCBPTR = the volume's VCB
 ;; Out: carry = set on an error, A = the error code (OVRERR when the current map was the last), VCBCMAP = the next map
 ;; Uses: X, Y
@@ -281,8 +309,13 @@ NXTBMAP:
     ldy #VCBDEV
     lda (VCBPTR),y
     tax
+    .if VERSION >= 109
     jsr UPBMAP
     jmp FNDBMAP
+    .else
+    bcc UPBMAP                      ; always. A map with no changes isn't written and stays in the buffer, so the
+                                    ; search goes over it again for each map up to the last, then fails.
+    .endif
 GETA_BUF:
     ldx #0                          ; take buffer A
     beq FRESHMAP
@@ -295,6 +328,9 @@ GETB_BUF:
 ;; When a buffer already belongs to the volume's device and has changes, it is used as it is; when it has none, the
 ;; map is read again, in case the disk was changed. When neither buffer belongs to the device, an unchanged one is
 ;; taken, the one used less recently first; when both have changes, the one used less recently is written out first.
+;;
+;; SOS 1.0 can loop here for ever: when A was used last, B has changes and the device's number is below that of B's
+;; device, it writes A out, takes neither buffer, and looks again. It ends only if a write fails.
 ;; In: VCBPTR = the volume's VCB
 ;; Out: carry = set on an error, A = the error code, BMTAB = the buffer, BMADR = its address, SISBMADR = its bank,
 ;;   BASVAL = the map's number times 2
@@ -318,14 +354,22 @@ TRYMAP2:
     dex
     bpl FRBMBUF                     ; neither buffer belongs to the device
     ldx #BMTABSZ
+    .if VERSION >= 109
     jmp FNDMAP1
+    .else
+    bne FNDMAP1
+    .endif
 BMFOUND:
     ldx BMTAB
     ldy #VCBCMAP
     lda (VCBPTR),y
     asl a
     sta BASVAL
+    .if VERSION >= 109
     lda a:BMAMADR,x
+    .else
+    lda BMAMADR,x
+    .endif
     sta BMADR+1
     lda BMBUFBNK
     sta SISBMADR
@@ -338,7 +382,9 @@ NOMORBIT:
     sec
     rts
 FRBMBUF:
+    .if VERSION >= 109
     sec
+    .endif
     ldx BMTAB
     beq CHKBMB                      ; A was used last: try B first
     clc
@@ -346,8 +392,13 @@ FRBMBUF:
     bpl GETA_BUF
 CHKBMB:
     bit BMBSTAT
+    .if VERSION >= 109
     bcc FREBUF1                     ; B was used last and A has changes: write A
     bpl GETB_BUF
+    .else
+    bpl GETB_BUF
+    bcc FREBUF1
+    .endif
     bit BMASTAT
     bpl GETA_BUF
 FREBUF1:
@@ -355,12 +406,18 @@ FREBUF1:
     bcc FREBUFA
     ldx #BMTABSZ
 FREBUFA:
+    .if VERSION >= 109
     stx ZPGTEMP
     jsr WRTBMAP
     bcs NOGO
     ldx ZPGTEMP
     lda #0
     sta BMASTAT,x
+    .else
+    lda #0
+    sta BMASTAT,x                   ; marked unchanged before the write, which may fail
+    jsr WRTBMAP
+    .endif
     bcc FNDBMAP                     ; and look again
 NOGO:
     rts
@@ -387,6 +444,7 @@ UPBM1:
 NOUPDAT:
     clc
     rts
+    .if VERSION >= 109
 
 ;; Forgets the map a bitmap buffer holds for a device, so that it is read again; for a volume newly logged in there.
 ;;
@@ -411,6 +469,7 @@ CLRBM1:
     bmi CLRBM2
     sty BMBDEV
     rts
+    .endif
 
 ;; Reads a volume's current bitmap block into a bitmap buffer.
 ;;
@@ -422,13 +481,19 @@ CLRBM1:
 ;; See: <DOBMAP>, <FNDBMAP>
 GTBMAP:
     sta BMADEV,x
+    .if VERSION >= 109
     lda a:BMAMADR,x
+    .else
+    lda BMAMADR,x
+    .endif
     sta BMADR+1
     lda BMBUFBNK
     sta SISBMADR
     ldy #VCBCMAP
     lda (VCBPTR),y
+    .if VERSION >= 109
     sta BMACMAP,x
+    .endif
     clc
     ldy #VCBDMAP
     adc (VCBPTR),y
@@ -441,27 +506,36 @@ GTBMAP:
 
 ;; Reads or writes the bitmap block a bitmap buffer's table names.
 ;;
-;; DEVNUM is kept: the transfer goes to the buffer's own device, and the caller's device number is put back after.
+;; DEVNUM is kept: the transfer goes to the buffer's own device, and the caller's device number is put back after. SOS
+;; 1.0 leaves DEVNUM the buffer's device.
 ;; In: A = the command (RDCMD or WRTCMD), X = the buffer (0 or BMTABSZ)
 ;; Out: carry = set on an error, A = the error code
 ;; Uses: X, Y
 ;; See: <WRTBMAP>, <GTBMAP>, <DOBITMAP>
 DOBMAP:
     sta DHPCMD
+    .if VERSION >= 109
     lda DEVNUM
     pha
+    .endif
     lda BMADEV,x
     sta DEVNUM
     lda BMADADR,x
     sta BLOKNML
     lda BMADADR+1,x
     sta BLOKNMH
+    .if VERSION >= 109
     lda a:BMAMADR,x
     ldx BMBUFBNK
     jsr DOBITMAP
     pla
     sta DEVNUM
     rts
+    .else
+    lda BMAMADR,x
+    ldx BMBUFBNK
+    jmp DOBITMAP
+    .endif
 
 ;; Writes a bitmap buffer's map to its disk block.
 ;; In: X = the buffer (0 or BMTABSZ)
@@ -470,7 +544,11 @@ DOBMAP:
 ;; See: <DOBMAP>
 WRTBMAP:
     lda #WRTCMD
+    .if VERSION >= 109
     jmp DOBMAP
+    .else
+    bne DOBMAP
+    .endif
 
 ;; Writes the general buffer, GBUF, to block BLOKNML/BLOKNMH.
 ;; In: BLOKNML/BLOKNMH = the block, DEVNUM = the device

@@ -19,11 +19,22 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 /// <param name="volume">The volume.</param>
-/// <param name="taken">What to do about a name that something from before the copy has.</param>
-public sealed partial class VolumeCopy(IMediaVolume volume, NameTaken taken = NameTaken.Refuse)
+/// <param name="taken">
+///  What to do about a name that something from before the copy has, given its path. It can stop the copy with an
+///  <see cref="OperationCanceledException"/>, which leaves the files copied so far.
+/// </param>
+/// <param name="after">The copy from another volume that this one goes on from, as one copy with it, or null.</param>
+public sealed partial class VolumeCopy(IMediaVolume volume, Func<string, NameTaken> taken, VolumeCopy? after = null)
 {
-    private readonly HashSet<string> _written = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<string> _written = after?._written ?? [with(StringComparer.OrdinalIgnoreCase)];
     private readonly List<VolumeCopyProblem> _problems = [];
+
+    /// <summary>
+    ///  Creates a copy that does the same about every name that is taken.
+    /// </summary>
+    /// <param name="volume">The volume.</param>
+    /// <param name="taken">What to do about a name that something from before the copy has.</param>
+    public VolumeCopy(IMediaVolume volume, NameTaken taken = NameTaken.Refuse) : this(volume, _ => taken) { }
 
     /// <summary>
     ///  Gets the paths of the copies made, in order.
@@ -122,20 +133,24 @@ public sealed partial class VolumeCopy(IMediaVolume volume, NameTaken taken = Na
     }
 
     // Where a copy goes, or a directory when there is no copy, or null when it does not go anywhere. A directory joins
-    // one that is there.
+    // one from before the copy; one of another volume of the same copy gets a number, which keeps the two apart.
     private string? Place(MediaFile file, string folder, string name, HostFile? copy)
     {
+        NameTaken? answer = null;
         for (int number = 1; ; number++)
         {
             string path = Path.Join(folder, number == 1 ? name : Numbered(name, number, copy));
             string inf = $"{path}.inf";
             if (_written.Contains(path) || (copy?.Inf is not null && _written.Contains(inf))) { continue; }
             string? there = copy is not null ? Taken(path, copy) : File.Exists(path) ? path : null;
-            if (there is not null && taken == NameTaken.KeepBoth) { continue; }
+
+            // Asked once for a file: a number that is taken too means the next.
+            if (there is not null) { answer ??= taken(there); }
+            if (there is not null && answer == NameTaken.KeepBoth) { continue; }
             _written.Add(path);
             if (copy?.Inf is not null) { _written.Add(inf); }
-            if (there is null || taken == NameTaken.Replace) { return path; }
-            if (taken == NameTaken.Refuse)
+            if (there is null || answer == NameTaken.Replace) { return path; }
+            if (answer == NameTaken.Refuse)
             {
                 _problems.Add(new(file.Path, $"{there} already exists.", Copied: false, Taken: copy is not null && File.Exists(there)));
             }

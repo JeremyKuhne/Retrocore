@@ -1,12 +1,12 @@
 # Backlog: the media manager
 
-Status: **approved 2026-12-21; phase 1 built.** Its listings are checked against the directory commands of the emulated
-DOS 3.3, SOS (Business BASIC), Apple Pascal, LDOS, TRSDOS 6, LS-DOS, Color Computer, Commodore 4040, Acorn DFS, and the
-SoftCard's, Altair's and Kaypro II's CP/M; ProDOS's own `CATALOG` and the Portable Disk Drive are still to check. What
-phase 1 reads and its commands are in [disk images](../DiskImages.md), with the previews, search and copies that phase
-2's window will use. The media manager is a two-pane file explorer for disk, hard disk and tape images. It moves files
-between images and the local file system, converts them on the way, and edits text, BASIC and binary files in place. It
-is built on the [media library](Media.md), whose explorers this plan replaces.
+Status: **approved 2026-12-21; phases 1 and 2 built.** Phase 1's listings are checked against the directory commands of
+the emulated DOS 3.3, SOS (Business BASIC), Apple Pascal, LDOS, TRSDOS 6, LS-DOS, Color Computer, Commodore 4040, Acorn
+DFS, and the SoftCard's, Altair's and Kaypro II's CP/M; ProDOS's own `CATALOG` and the Portable Disk Drive are still to
+check. What reads, the commands and the window are in [disk images](../DiskImages.md). The media manager is a two-pane
+file explorer for disk, hard disk and tape images. It moves files between images and the local file system, converts
+them on the way, and edits text, BASIC and binary files in place. It is built on the [media library](Media.md), whose
+explorers this plan replaces.
 
 ## What it does
 
@@ -132,7 +132,7 @@ offered separately and is an unsaved change like any other. Recover lists delete
   rename, set attributes, make a directory, free space and check. Each says which it supports and why not. The members
   arrive with the phase that implements them.
 - An image is recognized by its contents first and its extension second. When two readings fit, both are reported, and
-  the window asks and remembers.
+  the window lists the volumes of each.
 - A volume works on sectors or blocks, not on a file format, so a file can be changed inside a WOZ, DMK or JV3 image
   too. Only the tracks or sectors touched are rewritten, and copy-protected tracks stay as they were.
 - An image can hold several volumes: hard disk partitions, the two sides of an Acorn disk, a Pascal area on a ProDOS

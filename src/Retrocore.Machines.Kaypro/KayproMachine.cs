@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Kaypro;
 ///   wants a byte or has finished, which is how the ROM moves each byte with <c>HALT</c> then <c>INI</c>.
 ///  </para>
 /// </remarks>
-public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
+public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     /// <summary>
     ///  The drives.
@@ -232,6 +232,18 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
 
     /// <inheritdoc/>
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Bus.Keyboard.Speaker.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Keyboard.Speaker.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Bus.Keyboard.Speaker.Flush();
 
     /// <inheritdoc/>
     /// <remarks>

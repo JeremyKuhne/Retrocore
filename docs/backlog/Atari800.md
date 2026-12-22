@@ -5,7 +5,9 @@ done ([Atari 400 and 800](../Atari800.md)). What is left is below.
 
 ## Later
 
-- The XL and XE (the 6502C SALLY, the XL OS with its self-test, built-in BASIC, banked RAM in the 130XE) and the 1050.
+- The XL and XE: the machines are built, and run the dumps. Left are the XL OS as an SDK source (rev. 1 of the 600XL,
+  rev. 2 of the 800XL, 65XE and 130XE, and the 1200XL's), launching and debugging them, HELP and the function keys in the
+  clients, and the 1050.
 - The 850 interface, printers and other serial bus devices.
 - Atari DOS 2.0S as an SDK source, as DOS 3.3 is.
 - The 810's 6507 as a second processor in the debugger.

@@ -10,7 +10,7 @@ using Retrocore.Media;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies that the debugger shows the source of the SOS release in memory, 1.3 or 1.1 of either date, on
+///  Verifies that the debugger shows the source of the SOS release in memory, 1.3, 1.1 of either date or 1.0, on
 ///  SOS disks built from the SDK's sources.
 /// </summary>
 [TestClass]
@@ -21,13 +21,14 @@ public sealed class SosKernelModulesTests
 
     /// <summary>
     ///  Once SOS is in memory, names, positions and SOS's drivers are those of its release. READ is one of the routines
-    ///  that are elsewhere in 1.1.
+    ///  that are elsewhere in 1.1 and 1.0.
     /// </summary>
     /// <param name="version">The release.</param>
     [TestMethod]
     [DataRow(130)]
     [DataRow(110)]
     [DataRow(109)]
+    [DataRow(100)]
     public void KernelIsTheReleaseInMemory(int version)
     {
         string sdk = SosBootDiskTests.SdkDirectory;
@@ -58,10 +59,10 @@ public sealed class SosKernelModulesTests
         position.Chain[0].Path.Should().EndWith("ReadWrite.asm");
         debug.Modules.Any(module => module.TryResolve("IDBLK", out _)).Should().BeTrue();
 
-        // The other releases' modules aren't in memory, though most of their code is the same, so their constants name
+        // The other releases' modules aren't in memory, though much of their code is the same, so their constants name
         // nothing.
         IDebugModule[] kernels = [.. debug.Modules.Where(module => module.TryResolve("BFM::READ", out _))];
-        kernels.Select(module => module.InMemory(target)).Should().Equal(true, false, false);
+        kernels.Select(module => module.InMemory(target)).Should().Equal(true, false, false, false);
 
         // All the instructions but the few that SOS changes are this release's.
         int held = 0, changed = 0;
@@ -74,8 +75,8 @@ public sealed class SosKernelModulesTests
         held.Should().BeGreaterThan(5000);
         changed.Should().BeLessThan(10);
 
-        // Once the version text is 1.0's, a SOS the SDK has no source of, names are 1.3's.
-        target.Poke(0x1996, (byte)'0');
+        // Once the version text is that of a SOS the SDK has no source of, names are 1.3's.
+        target.Poke(version == 100 ? 0x1988u : 0x1996u, (byte)'9');
         target.SosInMemory.Should().Be(0);
         target.AddLoadedModules(debug).Should().Be(version != 130);
         int usual = (int)Apple3SdkModules.AssembleSosKernel(path).Symbols["BFM::READ"];

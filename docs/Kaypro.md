@@ -38,8 +38,10 @@ timing. Its interrupt and data requests reach the Z80's NMI only while the Z80 i
 the ROM moves each byte: `HALT`, then `INI` or `OUTI` when the NMI wakes it. The NMI vector, `$0066`, is a `RET` in
 the ROM, and the ROM puts one in RAM there before it banks the ROM out to transfer. A disk is 40 tracks of ten
 512-byte sectors numbered 0-9: a raw image is 204,800 bytes (`.img` or `.dsk`); IMD and DMK images hold single
-density too. A Kaypro 4's double-sided images (409,600 bytes, side 1's sectors numbered 10-19) read as well. Disks
-save back as raw images, IMD or DMK, an IMD or DMK image in its own layout.
+density too. A Kaypro 4's double-sided images (409,600 bytes, side 1's sectors numbered 10-19) read as well. `retrocore media`
+([disk images](DiskImages.md)) reads both machines' disks in any of these formats, and `--cpm`
+([CP/M's files](Apple2.md#slots-and-cards)) the raw images. Disks save back as raw images, IMD or DMK, an IMD or DMK
+image in its own layout.
 
 **Screen.** Each character cell is 7 dots wide and 10 scanlines high, the character generator giving the middle
 five dots of its top eight. The display inverts a code's bit 7 before it addresses the character generator, whose
@@ -49,7 +51,10 @@ letters that ESC G shows for lowercase letters.
 **Keyboard.** A serial device on the SIO's channel B. Typed codes go to the SIO one at a time, each a little after
 the program reads the last, so typing ahead and pasting lose nothing. The cursor keys send `$F1`-`$F4` (up, down,
 left, right), which the ROM's `KEYBOARD_IN` translates to `$80`-`$83`. A `$04` the program sends the keyboard sounds
-its bell.
+its bell, 450 Hz for 283 ms. The keyboard's 8048 also clicks for each key (10 ms) until it is sent a `$08`, and clicks
+again after a `$00`; a `$02` is a shorter beep (110 ms), and it answers a `$10` with `$AA`. Kaypro's manuals name only the
+bell: the rest is from reading the 8048's program ([`KayproSpeaker`](../src/Retrocore.Machines.Kaypro/KayproSpeaker.cs)).
+Here a key clicks as the program is given its code, so one typed ahead clicks when the program gets to it.
 
 ## The SDK's sources
 
@@ -87,6 +92,7 @@ byte with the dumps in `RETROCORE_KAYPRO` (`81-149c.rom`, `81-146a.bin`, CP/M on
 | `romDirectory` | Chip dumps to run in place of the SDK's builds (or `RETROCORE_KAYPRO_ROMS`), which must hold the monitor's: `81-149c.u47` or `81-149c.rom`, and `81-146.u43` or `81-146a.bin` (built when it is not there; one of the wrong size fails the set, as the monitor's does), in it or in its `kayproii` folder. `rom` names another monitor dump. |
 | `bootSeconds` | Machine time to run the ROM before the debugger takes over (0 by default). |
 | `fastDisk` | Runs unthrottled while the disk controller is busy (true by default). |
+| `sound` | `speaker` (the default) or `off`: what the display panel plays, the keyboard's bell and key clicks. Sound plays in time only at the machine's real speed. |
 
 ## Debugging
 

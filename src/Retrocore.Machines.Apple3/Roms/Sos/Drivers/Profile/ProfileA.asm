@@ -15,7 +15,7 @@ DRIVER_COMMENT_END:
 ; ---------------------------------------------------------------------------------------------------------------------
 
 ;; The device information block of .PROFILE, the driver's one device: no next block, the entry point, the name,
-;; the device number, slot and unit, the type and subtype, the block count, the manufacturer, the release and the
+;; the flag byte, slot and unit, the type and subtype, the block count, the manufacturer, the release and the
 ;; size of the configuration block that follows.
 DIB_LINK1:
     .word $00
@@ -25,7 +25,7 @@ DIB_NAME1:
     .byte $08
     .byte ".PROFILE"
     .res $07, $00
-;; The device number byte: $80, active, with no need for page-aligned buffers.
+;; The flag byte, which Apple's listing calls the device number: $80, active, with no need to start on a page.
 DIB_DNUM1:
     .byte $80
 ;; The slot of the ProFile interface card. Apple's listing has $FF, no slot; the System Configuration Program set

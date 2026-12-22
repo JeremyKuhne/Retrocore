@@ -300,8 +300,8 @@ so a track may mix densities. A sector is the first copy, in any revolution, who
 the data most revolutions read, with a CRC error. An ID field no revolution read with a good CRC, or with no data field
 after it, is left out. A drive stepped in quarter tracks, an Apple drive's, gives each whole track; captures between
 tracks are skipped. Only LDOS 5.3.1's single-density Model I disk, an Apple drive's capture, has been read from a real
-image (`Trs80RomTests.LdosBootsFromAnA2rFluxImage`); MFM, 8-inch and version 3 images are tested only on flux built
-from the documents.
+image (`Trs80RomTests.LdosBootsFromAnA2rFluxImage`); MFM and version 3 images are tested only on flux built from the
+documents, and 8-inch images not at all.
 
 ## DOSes
 

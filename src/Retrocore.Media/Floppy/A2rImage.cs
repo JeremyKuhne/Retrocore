@@ -71,7 +71,7 @@ public sealed class A2rImage
     public IReadOnlyDictionary<string, string> Metadata { get; }
 
     /// <summary>
-    ///  Gets the flux captures in the order the image has them, a track's solved revolution last.
+    ///  Gets the flux captures: the raw captures in the image's order, then the solved tracks.
     /// </summary>
     public IReadOnlyList<A2rCapture> Captures { get; }
 

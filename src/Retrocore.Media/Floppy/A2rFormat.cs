@@ -110,7 +110,8 @@ public static class A2rFormat
     }
 
     // Every capture's sectors, each decoding pass's, as copies of the track's sectors: a copy joins the sector with its
-    // ID at its place on the track, once its capture's start is aligned with the first capture's.
+    // ID at its place on the track, measured from the index, once its capture's start is aligned with the first
+    // capture's.
     private static List<A2rSectorCopies> Merge(A2rImage a2r, IEnumerable<A2rCapture> captures)
     {
         List<A2rSectorCopies> sectors = [];
@@ -136,7 +137,7 @@ public static class A2rFormat
             }
 
             if (found.Count == 0) { continue; }
-            double offset = sectors.Count == 0 ? 0 : Offset(sectors, found, revolution);
+            double offset = sectors.Count == 0 ? Index(a2r, capture, revolution, tick) : Offset(sectors, found, revolution);
             foreach (FluxSector sector in found)
             {
                 double place = Wrap((sector.Time / revolution) - offset);
@@ -211,6 +212,12 @@ public static class A2rFormat
 
         return Nominal(a2r);
     }
+
+    // Where the index is in the first capture of a track, in revolutions, so the track's sectors are in order from it:
+    // version 3's first index time, which is measured from the capture's start; 0 for version 2's captures, which
+    // start at the index, and for a capture with no index time.
+    private static double Index(A2rImage a2r, A2rCapture capture, double revolution, double tick) =>
+        a2r.HardSectors == 0 && capture.IndexTicks.Length != 0 ? Wrap(capture.IndexTicks[0] * tick / revolution) : 0;
 
     private static double Nominal(A2rImage a2r) => a2r.DriveType == 6 ? EightInchRevolution : NominalRevolution;
 

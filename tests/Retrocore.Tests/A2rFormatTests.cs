@@ -139,9 +139,8 @@ public class A2rFormatTests
     }
 
     /// <summary>
-    ///  Version 3 gives an RWCP chunk its tick and each capture its index times, which, as a capture need not start
-    ///  at the index, are not a revolution; a double-sided drive's location is the track times two plus the side; a
-    ///  solved track reads as well, a sector across its loop included.
+    ///  Version 3 gives an RWCP chunk its tick and each capture its index times; a double-sided drive's location is
+    ///  the track times two plus the side; a solved track reads as well, a sector across its loop included.
     /// </summary>
     [TestMethod]
     public void ReadsVersion3()
@@ -164,6 +163,24 @@ public class A2rFormatTests
         FloppyDisk disk = A2rFormat.Read(image);
         disk.Tracks().Select(track => (track.Cylinder, track.Side, track.Sectors.Count, track.Sectors[0].Sector, track.Sectors[0].DoubleDensity))
             .Should().Equal([(7, 0, 1, (byte)1, false), (7, 1, 1, (byte)1, true), (8, 0, 1, (byte)4, false)]);
+    }
+
+    /// <summary>
+    ///  A version 3 capture need not start at the index: its index time, from the capture's start, puts the track's
+    ///  sectors in order from the index, and is not taken as a revolution.
+    /// </summary>
+    [TestMethod]
+    public void OrdersSectorsFromTheIndex()
+    {
+        // The capture starts halfway around the track, and the index comes where the track starts.
+        List<byte> track = FmTrack([.. Enumerable.Range(0, 4).Select(number => Filled(2, 0, (byte)number))]);
+        int start = track.Count / 2;
+        List<byte> turned = [.. track[start..], .. track[..start]];
+        int[] flux = Intervals(turned, 64, revolutions: 2);
+        uint index = (uint)((track.Count - start) * 64);
+        byte[] image = Version3(driveType: 4, tickPicoseconds: 62_500, [(4, flux)], [], [index]);
+
+        A2rFormat.Read(image).Track(2, 0).Select(sector => sector.Sector).Should().Equal([(byte)0, 1, 2, 3]);
     }
 
     /// <summary>
@@ -420,22 +437,28 @@ public class A2rFormatTests
 
     // An A2R 3 image: INFO with the hard sector count, an RWCP chunk of captures each with one index time partway
     // into it, as a capture that did not start at the index has, an SLVD chunk and META.
-    private static byte[] Version3(byte driveType, uint tickPicoseconds, (int Location, int[] Intervals)[] captures, (int Location, int[] Intervals)[] solved)
+    private static byte[] Version3(
+        byte driveType,
+        uint tickPicoseconds,
+        (int Location, int[] Intervals)[] captures,
+        (int Location, int[] Intervals)[] solved,
+        uint[]? indexes = null)
     {
         List<byte> image = [.. "A2R3"u8, 0xFF, 0x0A, 0x0D, 0x0A];
         Chunk(image, "INFO", [1, .. Creator(), driveType, 0, 1, 0]);
         List<byte> raw = [1];
         Add32(raw, tickPicoseconds);
         raw.AddRange(new byte[11]);
-        foreach ((int location, int[] intervals) in captures)
+        for (int capture = 0; capture < captures.Length; capture++)
         {
+            (int location, int[] intervals) = captures[capture];
             byte[] data = Flux(intervals);
             raw.Add((byte)'C');
             raw.Add(3);
             raw.Add((byte)location);
             raw.Add((byte)(location >> 8));
             raw.Add(1);
-            Add32(raw, (uint)(Ticks(intervals) / 5));
+            Add32(raw, indexes?[capture] ?? (uint)(Ticks(intervals) / 5));
             Add32(raw, (uint)data.Length);
             raw.AddRange(data);
         }

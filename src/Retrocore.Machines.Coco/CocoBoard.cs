@@ -22,6 +22,20 @@ public sealed class CocoBoard
     }
 
     /// <summary>
+    ///  Gets a model's board.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The board.</returns>
+    public static CocoBoard For(CocoModel model) => model switch
+    {
+        CocoModel.Dragon32 => Dragon32,
+        CocoModel.Dragon64 => Dragon64,
+        CocoModel.Tano64 => Tano64,
+        CocoModel.Dragon200 => Dragon200,
+        _ => Coco
+    };
+
+    /// <summary>
     ///  Gets the Color Computers' board: NTSC, with a serial I/O port. A CoCo 3's GIME has its own field.
     /// </summary>
     public static CocoBoard Coco { get; } = new()

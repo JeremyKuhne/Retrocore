@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, impliedValue, isLevel1, launchConfiguration, machineById, settingValue, withSetting, type Machine } from "./machines";
+import { catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, impliedValue, isLevel1, launchConfiguration, machineById, namesDragonDos, settingValue, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -297,8 +297,21 @@ export function atariBasicRefusal(
         : `${name} starts with a cartridge in BASIC's slot, so BASIC stays out.`;
 }
 
+/** Why a Dragon takes no disk controller, if a change would fit one: a cartridge has its one port. */
+export function dragonDiskRefusal(
+    name: string,
+    configuration: Record<string, unknown>,
+    option: string,
+    value: string | number | boolean
+): string | undefined {
+    return configuration.machine === "dragon" && option === "diskController" && value === true && typeof configuration.cartridge === "string"
+        ? `${name} starts with a cartridge in its one port, so it takes no disk controller.`
+        : undefined;
+}
+
 /**
- * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, one that starts from a
+ * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, a Dragon's keeps the
+ * disk controller out of its port, one that starts from a
  * disk keeps its drives, a 128 that starts from a .d71 or .g71 keeps the 1571 that reads it, Level I, which has no
  * disks, cannot run a disk, and a BASIC file that names its dialect keeps the ROM whose BASIC that is.
  */
@@ -306,6 +319,8 @@ export function refusal(machine: Machine, setup: Setup, option: string, value: s
     const choice = machine.choices.find(candidate => candidate.option === option);
     const basicOut = atariBasicRefusal(machine.label, setupConfiguration(setup), option, value);
     if (basicOut !== undefined) return basicOut;
+    const diskOut = dragonDiskRefusal(machine.label, setupConfiguration(setup), option, value);
+    if (diskOut !== undefined) return diskOut;
     if (removesDrives(setup, option, value)) return `${machine.label} starts from a disk, so it keeps its ${choice?.label.toLowerCase() ?? option}.`;
     if (dropsDoubleSidedDrive(setupConfiguration(setup), option, value)) return `${machine.label} starts with a double-sided disk, so it keeps its 1571.`;
     if (choice === undefined || option !== "rom" || (setup.kind !== "disk" && setup.kind !== "basic")) return undefined;
@@ -407,13 +422,13 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const disks = Array.isArray(configuration.disks) ? configuration.disks.filter((disk): disk is string => typeof disk === "string") : [];
     const firstDisk = Array.isArray(configuration.disks) && typeof configuration.disks[0] === "string" ? configuration.disks[0] : undefined;
 
-    // A Color Computer, TI-99/4A, Model I or Model III family given disks has its disk controller without saying so; kept, it is
+    // A Color Computer, TI-99/4A, Model I or Model III family given disks, or a Dragon given its DOS, has its disk controller without saying so; kept, it is
     // the setting it amounts to, so the drives its saved media go in are there whatever it runs. The TRS-80s have no
     // such choice in the catalog, so theirs is kept as the launch option, an explicit one too.
     const controller = machine.choices.find(choice => choice.option === "diskController");
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
     const implied = controller !== undefined ? controller.default === false : trs80;
-    if (implied && disks.length !== 0 && configuration.diskController === undefined) options.diskController = true;
+    if (implied && (disks.length !== 0 || namesDragonDos(configuration)) && configuration.diskController === undefined) options.diskController = true;
 
     // A Macintosh's second disk brings its external drive likewise, and the SE's third its upper one; the setup's run is
     // the first disk alone.

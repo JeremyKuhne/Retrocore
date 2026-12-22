@@ -1,9 +1,9 @@
 # Backlog: the Dragon and other Color Computer compatibles
 
-Status: **phases 1 to 3 built, 2026-12-22.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
+Status: **phases 1 to 4 built, 2026-12-22.** Jeremy asked for a plan for "CoCo based machines like the Dragon", and on
 2026-12-22 to build it; the decisions below go ahead as written unless he changes them. The board is
 [`CocoBoard`](../../src/Retrocore.Machines.Coco/CocoBoard.cs), and the [Dragon 32, 64 and 200 and the Tano](../Dragon.md)
-launch, load tapes and cartridges, and print. Phase 4, DragonDOS, is next.
+launch, load tapes, cartridges and disks, and print. Phase 5, the Dragon's BASIC in the debugger, is next.
 
 Motorola published a reference design for the MC6809E, MC6883 SAM, MC6847 VDG and two MC6821 PIAs. Tandy's Color
 Computer follows it, and so do the Welsh Dragon 32 and 64 and a group of Brazilian and Mexican machines. Retrocore's
@@ -92,11 +92,12 @@ precompensation and bit 5 lets INTRQ raise NMI; DRQ is wired to CART, which rais
 decodes only A2 and A3. (A web search summary of MAME's BSD-3 `dragon_fdc.cpp` gave the register addresses first; the
 ROM and the schematic confirm them.) The WD2797 takes the FD179x's commands, with two differences [5]: a bit of the Type
 II and III commands sets a side select output, which the chip compares with the ID's side, and the sector commands' `L`
-flag picks which table of sector lengths the ID's length byte means. `WesternDigitalFloppyDiskController` has neither
-today.
+flag picks which table of sector lengths the ID's length byte means. `WesternDigitalFloppyDiskController` had neither
+before phase 4.
 
 Three other controllers have dumps. SuperDOS E7T, for the Tano, is for a board with Tandy's register addresses: it
-writes commands at `$FF48` and the latch at `$FF40`. SuperDOS E6, in the TOSEC set [6], uses DragonDOS's. Delta DOS
+writes commands at `$FF48` and the latch at `$FF40`, and runs on the Color Computer's controller. SuperDOS E6, in the
+TOSEC set [6], uses DragonDOS's. Delta DOS
 keeps the chip's registers at `$FF40-$FF43` and its latch at `$FF44`. Cumana's controller drawing is in hand [8]; its
 ROM is not yet looked at.
 

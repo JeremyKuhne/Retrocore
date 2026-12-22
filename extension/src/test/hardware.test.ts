@@ -129,6 +129,13 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(saved64, { ...c64, cartridge: "b.crt" }), undefined, "another cartridge starts afresh");
     assert.equal(restorable(saved64, { ...c64, cartridgeUltimax: true }), undefined);
 
+    // A Dragon's belongs to its disk controller's DOS, which fits the controller by itself.
+    const dragon = { machine: "dragon", dragonDos: "dragondos" };
+    const savedDragon = { fingerprint: fingerprint(dragon), configuration: { media: { disk0: { path: "a.vdk" } } } };
+    assert.deepEqual(restorable(savedDragon, dragon), savedDragon.configuration);
+    assert.equal(restorable(savedDragon, { machine: "dragon" }), undefined, "without its DOS it starts afresh");
+    assert.equal(restorable(savedDragon, { ...dragon, dosRom: "ddos40.rom" }), undefined, "another DOS starts afresh");
+
     // A Color Computer's belongs to its serial ports: the cable, the rate and whether the RS-232 Pak is fitted.
     const coco = { machine: "coco" };
     const savedCoco = { fingerprint: fingerprint(coco), configuration: { media: {} } };

@@ -237,6 +237,21 @@ const cocoDisk: MachineChoice = {
     default: false
 };
 
+const dragonDisk = dragonDiskController("DragonDOS");
+const tanoDisk = dragonDiskController("SuperDOS");
+
+function dragonDiskController(dos: string): MachineChoice {
+    return {
+        option: "diskController",
+        label: "Disk controller",
+        values: [
+            { label: "None", detail: "Tapes and cartridges", value: false },
+            { label: "Disk controller", detail: `${dos} and four drives`, value: true }
+        ],
+        default: false
+    };
+}
+
 const bbcSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1123,7 +1138,7 @@ export const machines: readonly Machine[] = [
         label: "Dragon 32",
         detail: "6809, Extended Color BASIC, a parallel printer port and 32 KB, on PAL",
         configuration: { machine: "dragon", model: "dragon32" },
-        diskFormats: [],
+        diskFormats: ["vdk", "dsk", "jvc", "dmk"],
         tapeFormats: ["cas", "wav"],
         basicDialects: [],
         cartridgeFormats: ["dgn", "rom"],
@@ -1136,6 +1151,7 @@ export const machines: readonly Machine[] = [
                 default: 32
             },
             cocoCpu,
+            dragonDisk,
             cocoSound
         ]
     },
@@ -1144,36 +1160,36 @@ export const machines: readonly Machine[] = [
         label: "Dragon 64",
         detail: "6809, Extended Color BASIC with a 64K mode, serial and printer ports and 64 KB, on PAL",
         configuration: { machine: "dragon", model: "dragon64" },
-        diskFormats: [],
+        diskFormats: ["vdk", "dsk", "jvc", "dmk"],
         tapeFormats: ["cas", "wav"],
         basicDialects: [],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
-        choices: [cocoCpu, cocoSound]
+        choices: [cocoCpu, dragonDisk, cocoSound]
     },
     {
         id: "tano64",
         label: "Tano Dragon 64",
         detail: "The Dragon 64 made for the United States, on NTSC",
         configuration: { machine: "dragon", model: "tano64" },
-        diskFormats: [],
+        diskFormats: ["vdk", "dsk", "jvc", "dmk"],
         tapeFormats: ["cas", "wav"],
         basicDialects: [],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
-        choices: [cocoCpu, cocoSound]
+        choices: [cocoCpu, tanoDisk, cocoSound]
     },
     {
         id: "dragon200",
         label: "Dragon 200",
         detail: "Eurohard's Dragon 64, on PAL",
         configuration: { machine: "dragon", model: "dragon200" },
-        diskFormats: [],
+        diskFormats: ["vdk", "dsk", "jvc", "dmk"],
         tapeFormats: ["cas", "wav"],
         basicDialects: [],
         cartridgeFormats: ["dgn", "rom"],
         dos: false,
-        choices: [cocoCpu, cocoSound]
+        choices: [cocoCpu, dragonDisk, cocoSound]
     },
     // Without dumps, the PETs build BASIC, the screen editor and the kernal from the SDK's sources. A tape starts in
     // the built-in Datasette, cassette #1, with PLAY down; a .prg goes in as the tape SAVE writes.
@@ -1789,6 +1805,12 @@ export function startsWithDisks(configuration: Record<string, unknown>): boolean
     return Array.isArray(configuration.disks) && configuration.disks.length !== 0;
 }
 
+/** Whether a Dragon's launch names its disk controller's DOS, which fits the controller. */
+export function namesDragonDos(configuration: Record<string, unknown>): boolean {
+    return configuration.machine === "dragon"
+        && (typeof configuration.dragonDos === "string" || typeof configuration.dosRom === "string");
+}
+
 /** Whether a change would give a 128 the 1541, which reads one side, while it starts with a .d71 or .g71 in a drive. */
 export function dropsDoubleSidedDrive(configuration: Record<string, unknown>, option: string, value: string | number | boolean): boolean {
     return option === "diskModel" && value === "1541" && Array.isArray(configuration.disks)
@@ -1835,14 +1857,14 @@ function hasExpansion(configuration: Record<string, unknown>): boolean {
 
 /**
  * What a choice is when the configuration leaves it out, as the debug host decides: the choice's default, except that
- * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given bring theirs, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
+ * a Color Computer's Multi-Pak has its disk controller when a slot holds it, and otherwise disks given, or a Dragon's DOS, bring theirs, an Atari cartridge takes BASIC's place and an XL's or XE's executable leaves BASIC off, the ROM is Level II, the Model I's Expansion Interface comes with Level II,
  * and its memory is 48 KB with the interface, else 16 KB, or 4 KB for Level I.
  */
 export function impliedValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
     // With a Multi-Pak, the disk controller is there when one of its slots holds it.
     const slots = choice.option === "diskController" ? multiPakSlots(configuration) : undefined;
     if (slots !== undefined) return slots.includes("diskController");
-    if (choice.option === "diskController" && startsWithDisks(configuration)) return true;
+    if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
     // A Macintosh's second entry in disks plugs its external drive in, and the SE's third puts in its upper internal one.
     if (choice.option === "externalDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 2;
     if (choice.option === "upperDrive") return Array.isArray(configuration.disks) && configuration.disks.length >= 3;

@@ -340,6 +340,17 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("TRS-80 Color Computer 2", MachineCatalog.Configuration(Machine("coco2"), StartKind.Tape, "/t.cas"), controller, value: false)
             .Should().BeNull();
 
+        // A Dragon's DOS brings its controller too, which false still takes out; a cartridge has the one port.
+        JsonObject dragon = MachineCatalog.Configuration(Machine("dragon64"));
+        MachineChoice dragonDisk = Machine("dragon64").Choices.Single(choice => choice.Option == "diskController");
+        MachineCatalog.Refusal("Dragon 64", dragon, dragonDisk, value: true).Should().BeNull();
+        MachineCatalog.Value(dragonDisk, dragon).Should().Be(expected: false);
+        dragon["dragonDos"] = "superdos";
+        MachineCatalog.Value(dragonDisk, dragon).Should().Be(expected: true, "its DOS brings its controller");
+        MachineCatalog.Refusal("Dragon 64", dragon, dragonDisk, value: false).Should().BeNull();
+        MachineCatalog.Refusal("Dragon 64", MachineCatalog.Configuration(Machine("dragon64"), StartKind.Cartridge, "/carts/game.dgn"), dragonDisk, value: true)
+            .Should().Be("Dragon 64 starts with a cartridge in its one port, so it takes no disk controller.");
+
         // The 1541 reads one side, so a 128 started with a .d71 keeps its 1571; a .d64 goes in either.
         MachineChoice drives = Machine("c128").Choices.Single(choice => choice.Option == "diskModel");
         MachineCatalog.Refusal("Commodore 128", MachineCatalog.Configuration(Machine("c128"), StartKind.Disk, "/disks/cpm.D71"), drives, value: "1541")
@@ -383,7 +394,7 @@ public sealed partial class DesktopStartMediaTests
                 else
                 {
                     configuration["disks"] = new JsonArray((JsonNode?)null);
-                    if (family is "coco" or "ti99-4a") { configuration["diskController"] = true; }
+                    if (family is "coco" or "dragon" or "ti99-4a") { configuration["diskController"] = true; }
                 }
             }
 

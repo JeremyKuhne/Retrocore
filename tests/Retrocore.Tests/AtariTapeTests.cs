@@ -525,7 +525,8 @@ public class AtariTapeTests
         byte[] twice = [.. stereo];
         for (int frame = 0; frame < mono.Frames; frame++)
         {
-            WaveFile.Put(twice, frame * 2L, (short)(mono.Sample(frame) * 0.5));
+            // Quieter, and two samples late, as with the head at an angle.
+            WaveFile.Put(twice, frame * 2L, (short)(mono.Sample(Math.Max(0, frame - 2)) * 0.5));
         }
 
         AtariTapeWave.Read(twice).Sound.Should().BeNull("both channels are the data's");
@@ -783,6 +784,25 @@ public class AtariTapeTests
         read.Should().Equal(bytes);
         halves.Take(2000).Should().OnlyContain(half => Math.Abs(half.Length - 16) < 3);
         AtariTape.Load(copy.ToCas()).Duration.Should().BeApproximately(copy.Duration, 0.0001);
+    }
+
+    /// <summary>
+    ///  The last bits of a turbo block that ends the tape read back, though they are as short as the tone after it.
+    /// </summary>
+    /// <param name="rate">The sample rate.</param>
+    /// <param name="zero">A 0's pulse, in fortieths of a millisecond.</param>
+    [TestMethod]
+    [DataRow(44_100, 6)]
+    [DataRow(48_000, 8)]
+    public void TurboBlockEndsTheTape(int rate, int zero)
+    {
+        AtariTurboSettings settings = new(40_000, FallsFirst: false, HighBitFirst: true);
+        byte[] bytes = [.. Enumerable.Repeat((byte)0xA5, 40), .. new byte[8]];
+        AtariTurboSignal data = new(AtariTurboKind.Bytes, settings, bytes, (byte)zero, oneLength: 22);
+        AtariTape tape = new([new(100, 600, [], Durations: null, data)]);
+        AtariTapeBlock block = AtariTapeWave.Read(AtariTapeWave.Write(tape, rate)).Blocks[0];
+        (block.Turbo?.Data.Length ?? 0).Should().Be(bytes.Length * 8 * 2 * 2, "a bit is two halves of two bytes");
+        block.Duration.Should().BeApproximately(tape.Duration, 0.001);
     }
 
     /// <summary>

@@ -49,7 +49,7 @@ public sealed class AtariTapeCodec : IImageCodec
         if (tape.Description.Length != 0) { losses.Add("The tape's description."); }
         if (tape.Blocks.Any(block => block.Turbo is not null))
         {
-            losses.Add("The turbo blocks read back from the recording as their pulses' lengths, without their bytes, and very short ones not at all.");
+            losses.Add("The turbo blocks read back from the recording as their pulses' lengths, without their bytes, and very short blocks not at all.");
         }
 
         if (tape.Blocks.Any(block => block.Durations?.Any(length => length is > 0 and < AtariTapeWave.ShortestTone) == true))

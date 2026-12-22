@@ -59,6 +59,14 @@ public static class AtariTapeWave
     // The mark tone written after the last block, in seconds.
     private const double Tail = 0.5;
 
+    // The silence written after a turbo block, in seconds, which tells its last pulses from the mark tone after them.
+    private const double TurboEnd = 0.005;
+
+    // How far apart, in seconds, a playback head's tilt may put the two channels, and where they are compared.
+    private const double Tilt = 0.0001;
+    private const int Places = 200;
+    private const int PlaceFrames = 4096;
+
     // Below this mean strength, on the scale of a 16-bit sample, there is no tone, which the 410 reads as mark.
     private const double Silence = 64;
 
@@ -141,23 +149,41 @@ public static class AtariTapeWave
         return moves[1] * 16 < moves[0] ? 0 : 1;
     }
 
-    // Whether both channels are the data, however strong each is, as in a mono recording saved as stereo: whether their
-    // steps from sample to sample correlate.
+    // Whether both channels are the data, however strong each is, as in a mono tape recorded in stereo: whether their
+    // steps from sample to sample correlate, with one a little later than the other at most.
     private static bool Alike(WaveFile file)
     {
-        double left = 0;
-        double right = 0;
-        double both = 0;
-        for (int frame = 1; frame < file.Frames; frame++)
+        int farthest = (int)Math.Ceiling(Tilt * file.SampleRate);
+        int frames = file.Frames - (2 * farthest) - 1;
+        if (frames <= 0) { return false; }
+
+        // The whole of a short recording, or places spread over a long one.
+        int length = Math.Min(frames, PlaceFrames);
+        int places = (int)Math.Min(Places, ((long)frames + length - 1) / length);
+        for (int later = -farthest; later <= farthest; later++)
         {
-            double leftStep = file.Sample(frame, channel: 0) - file.Sample(frame - 1, channel: 0);
-            double rightStep = file.Sample(frame, channel: 1) - file.Sample(frame - 1, channel: 1);
-            left += leftStep * leftStep;
-            right += rightStep * rightStep;
-            both += leftStep * rightStep;
+            double left = 0;
+            double right = 0;
+            double both = 0;
+            for (int place = 0; place < places; place++)
+            {
+                int start = farthest + 1 + (places == 1 ? 0 : (int)((long)(frames - length) * place / (places - 1)));
+                for (int frame = start; frame < start + length; frame++)
+                {
+                    double leftStep = Step(file, frame + later, channel: 0);
+                    double rightStep = Step(file, frame, channel: 1);
+                    left += leftStep * leftStep;
+                    right += rightStep * rightStep;
+                    both += leftStep * rightStep;
+                }
+            }
+
+            if (both * both > 0.7 * left * right) { return true; }
         }
 
-        return both * both > 0.8 * left * right;
+        return false;
+
+        static int Step(WaveFile file, int frame, int channel) => file.Sample(frame, channel) - file.Sample(frame - 1, channel);
     }
 
     // The times, in seconds, at which the tone changes, the first to space. The list has an even count: the recording's
@@ -297,7 +323,7 @@ public static class AtariTapeWave
 
     /// <summary>
     ///  Writes the tape's data as a mono 16-bit WAV file, which recorders and MAME play. A turbo block's
-    ///  pulses are a square wave.
+    ///  pulses are a square wave, with a moment's silence before any tone.
     /// </summary>
     /// <param name="tape">The tape.</param>
     /// <param name="sampleRate">Samples a second.</param>
@@ -324,6 +350,7 @@ public static class AtariTapeWave
                 block++;
             }
 
+            bool ended = block != 0 && tape.Blocks[block - 1].Turbo is not null && time - blockStart < TurboEnd;
             AtariTapeBlock? current = block < tape.Blocks.Count ? tape.Blocks[block] : null;
             if (current?.Turbo is not null)
             {
@@ -333,6 +360,7 @@ public static class AtariTapeWave
                 continue;
             }
 
+            if (ended) { continue; }
             bool mark = current is null || current.LevelAt(time - blockStart);
             phase += (mark ? MarkHertz : SpaceHertz) / sampleRate;
             phase -= Math.Floor(phase);

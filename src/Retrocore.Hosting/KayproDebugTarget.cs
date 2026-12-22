@@ -187,7 +187,8 @@ internal sealed partial class KayproDebugTarget
         AddMbasic(debug, sources);
         AddMonitor(debug, sources);
 
-        // After the ROM, whose routines' names CP/M's BIOS has as the constants it calls them by.
+        // After the ROM, so that a routine's name is the ROM's: CP/M's BIOS has the same names for the constants it calls
+        // the ROM by.
         AddCpm(debug, sources);
     }
 

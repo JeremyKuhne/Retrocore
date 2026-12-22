@@ -443,8 +443,8 @@
     .byte "NO SPACE", 0
 .endproc
 
-;; REN: renames a file, `REN new=old`. A drive on the new name is for both files; the old name may repeat it, but
-;; not have one of its own.
+;; REN: renames a file, `REN new=old`. A drive on the new name is for both files; one on the old name must be the
+;; same.
 ;; Also: rename (DRICPM22)
 .proc RenCommand
     call ParseName

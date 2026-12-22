@@ -49,7 +49,7 @@ The IDs are CP.
 - CP-2. `CCP_BASE` places all of them. `CpmEquates.asm` gives the Kaypro's, `$E400`, unless a root defines it first.
 - CP-3. Names are the SDK's, and Digital Research's are in `Also:`. The functions' names are the manual's, in
   `BdosFunction`; `CpmBdos` has the same list for the debugger, and a test compares the two.
-- CP-4. Digital Research's `$` in a name (`diskwr$2`) means nothing to its assembler, so `Also:` leaves it out. Its
+- CP-4. Digital Research's `$` in a name (`diskwr$2`) means nothing to its assembler, so `Also:` has the name without it. Its
   names for registers (`arech` and the others in `seek`) are not kept: the comments say what each register holds. Nor
   are its CCP's names for the fields of its two FCBs (`submod`, `subrc`, `subcr` and `comrec`), which are
   `FileControlBlock`'s.
@@ -76,7 +76,7 @@ The IDs are CP.
 - Function 6 with `$FE` calls the BIOS's console status but returns 0 to the program whatever it is. The manual lists
   only `$FF` and a character.
 - The BIOS turns the drive motors off after 256 calls of its console status with no read or write between them, and
-  whenever a program waits for a key. The BDOS asks for the status as it prints each character.
+  whenever a program waits for a key. The BDOS asks for the status as functions 2 and 9 print.
 - A warm boot that can't read the system tries again for ever.
 - With the list device UL1:, output goes to the serial port, but the list status is never ready, so a program that
   waits for the status prints nothing.

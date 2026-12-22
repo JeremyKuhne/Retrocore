@@ -20,10 +20,11 @@ namespace Retrocore.Machines.Atari;
 ///   disk, until the disk is formatted.
 ///  </para>
 ///  <para>
-///   What the controller writes goes back to the image when its command ends (<see cref="Sync"/>), so the image is what
-///   saves. Formatting may change the disk's density: as soon as track 0 has the new one's sectors, the image becomes a
-///   disk of that density. The tracks not yet formatted then have nothing the drive could read, and read as zeros in the
-///   image. A short image becomes a whole one as soon as a sector past its end is formatted.
+///   What the controller writes goes back to the image when each of its commands ends (<see cref="Sync"/>), a track's
+///   in a format, so the image is what saves. Formatting may change the disk's density: as soon as track 0 has the
+///   new one's sectors, the image becomes a disk of that density. The tracks not yet formatted then have nothing the
+///   drive could read, and read as zeros in the image. A short image becomes a whole one as soon as a sector past its
+///   end is formatted.
 ///  </para>
 /// </remarks>
 internal sealed class Atari1050Disk
@@ -147,8 +148,8 @@ internal sealed class Atari1050Disk
                 Image.ReadSector(logical, current);
                 if (written[..length].SequenceEqual(current[..length])) { continue; }
 
-                // A write the controller took before the image was protected is on the disk: it still goes to the image,
-                // past the protection Sync puts back.
+                // A write the controller took is on the disk, though the image has been protected since the computer's
+                // command: it still goes to the image, past the protection Sync puts back.
                 Image.IsWriteProtected = false;
                 Image.WriteSector(logical, written);
             }

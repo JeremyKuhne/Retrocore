@@ -217,7 +217,8 @@ public class Atari1050Tests
     }
 
     /// <summary>
-    ///  Locking the disk while the drive formats it takes effect once the format is done.
+    ///  Locking the disk while the drive formats it takes effect once the format is done, even when the computer
+    ///  asserts the command line before that.
     /// </summary>
     [TestMethod]
     public void LockingDuringAFormatWaitsForItsEnd()
@@ -226,7 +227,12 @@ public class Atari1050Tests
         (AtariMachine machine, Atari1050 drive) = Started(disk);
         drive.InstructionStarting = () =>
         {
+            if (drive.Fdc.LastCommand != 0xF0) { return; }
             if (drive.Track == 5 && drive.Fdc.IsBusy) { disk.IsWriteProtected = true; }
+
+            // PBCTL's CB2 output is the command line, low when asserted.
+            if (drive.Track == 10) { machine.Bus.Write(0xD303, 0x34); }
+            if (drive.Track == 12) { machine.Bus.Write(0xD303, 0x3C); }
         };
 
         Sio(machine, 0x21, timeout: 100).Should().Be(1);

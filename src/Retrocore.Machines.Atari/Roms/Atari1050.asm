@@ -2585,7 +2585,7 @@ FILL_BUFFER_LOOP:
 ;; and one more in that kind's count, for all but lost data. A count that passes 127 goes to FAILED.
 ;;
 ;; A sector that isn't found is written again, if it was being read, and tried once more before it counts; when that
-;; write fails, it counts at once.
+;; write fails, it counts at once, though before revision K the sector is tried again all the same.
 ;; In: WRITING = $FF for a write, 0 for a read, Y = the caller's place in FORMAT_ORDER, NOT_FOUND_ONCE = 0 for the
 ;; sector's first error
 ;; Out: TRY_AGAIN = $FF for the caller to try the sector again, or 0

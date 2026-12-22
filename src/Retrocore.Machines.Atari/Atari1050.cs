@@ -196,11 +196,11 @@ public sealed class Atari1050 : AtariDiskDrive
         {
             if (_emptyFor < DoorOpenCycles) { _emptyFor++; }
         }
-        else if (!_busy && (_bus?.Sio.CommandLine ?? CommandLine))
+        else if (!_busy && !Formatting && (_bus?.Sio.CommandLine ?? CommandLine))
         {
             // A real disk's notch doesn't change in the drive. The sensor sees the host's change as the computer starts
-            // the next command: the firmware looks before a format's first track, not at each, and would wait for good
-            // for a controller that refused one.
+            // the next command, and not between a format's tracks: the status the firmware tests there is the last
+            // Write Track's, and it would wait for good for a controller that refused the next one.
             _disk.FollowProtection();
         }
 
@@ -279,6 +279,9 @@ public sealed class Atari1050 : AtariDiskDrive
         _doorOpen = _disk is null ? 0 : DoorOpenCycles - _emptyFor;
         Fdc.Insert(0, _doorOpen == 0 ? _disk?.Floppy : null);
     }
+
+    // Whether the controller's last command was a Write Track, so more of a format may follow.
+    private bool Formatting => (Fdc.LastCommand & 0xF0) == 0xF0;
 
     // One phase at a time holds the head: phase 1 (PB5) on track 0, then phase 2 half a track in, phase 3 on track 1,
     // phase 4 half a track on, around again, so phase 1 holds the even tracks and phase 3 the odd ones. The phase after

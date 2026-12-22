@@ -168,8 +168,10 @@ ANYSLOT = $FFDD
 
 ; The card's registers, for slot 0: each is indexed by the slot times 16 (DEVOFF).
 PORTA = $C080                       ;; the card's output port: the byte for the printer
+PORTB = $C081                       ;; the card's other output port, which the driver does not use
 READB = $C083                       ;; the card's input port: the printer's status, as <RDYMASK> describes
 STROBE = $C082                      ;; writing here strobes the printer
+DATARDY = $C085                     ;; writing here starts the card's other handshake, which the driver does not use
 CLEAR = $C087                       ;; writing here turns off the strobe that a write to <PORTA> can make by itself
 
 ;; The card's status register. Bit 7: the printer has acknowledged a byte, since the last strobe; 6: the same for the
@@ -305,7 +307,10 @@ LP_TBL:
     .word LP_INIT-$01
 
 ;; Initialize: checks that the slot is 1-4, when SOS starts.
-;; Out: carry = set when it is not, and SOS then marks the device inactive
+;;
+;; Apple's listing says that SOS marks the device inactive when it is not, but SOS 1.3 ignores the answer, so the
+;; device can be opened all the same.
+;; Out: carry = set when it is not
 ;; Uses: Y
 LP_INIT:
     ldy a:SLOT

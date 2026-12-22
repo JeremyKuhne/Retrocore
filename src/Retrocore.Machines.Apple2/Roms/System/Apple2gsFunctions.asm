@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The Apple IIgs's firmware functions, ROM 01 ($9F88-$BD73 of bank $FF)
+;; The Apple IIgs's firmware functions, ROM 01 ($9F88-$C0FF of bank $FF)
 ;;
 ;; What the Monitor and the 80-column firmware have <Apple2gsMonitor:CallFirmware> do, lower in the ROM's bank $FF,
 ;; assembles byte-identically from these files, in address order:
@@ -25,6 +25,9 @@
 ;; - Apple2gsFunctions/Devices.asm, $B686-$B7B3: the devices' reset and the Control Panel's settings.
 ;; - Apple2gsFunctions/Interrupts.asm, $B7B4-$BB10: the interrupt handler.
 ;; - Apple2gsFunctions/Startup.asm, $BB11-$BD73: the copyright notices, and what the firmware's vectors start as.
+;; - Apple2gsFunctions/Scheduler.asm, $BD74-$C069: the Super Hi-Res lines' addresses, and the Scheduler tool set.
+;; - Apple2gsFunctions/InterruptEntries.asm, $C06A-$C07F: where the hardware's interrupt vectors go.
+;; - Apple2gsFunctions/Messages.asm, $C080-$C0FF: printing the firmware's messages.
 ;;
 ;; The source assembles in bank $00, as the Monitor's does, and <FIRMWARE_BANK> is in the addresses that need the bank.
 ;; The functions run in bank $FF, in native mode with 8-bit registers, at the fast speed.
@@ -80,6 +83,9 @@ ROM_VERSION = 1
 .include "Apple2gsFunctions/Devices.asm"
 .include "Apple2gsFunctions/Interrupts.asm"
 .include "Apple2gsFunctions/Startup.asm"
+.include "Apple2gsFunctions/Scheduler.asm"
+.include "Apple2gsFunctions/InterruptEntries.asm"
+.include "Apple2gsFunctions/Messages.asm"
 
 ; The functions the Monitor calls near, at the addresses it has.
 .assert CallCharacterOut = $A959, "CallCharacterOut must stay at $A959."

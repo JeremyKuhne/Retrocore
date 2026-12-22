@@ -96,7 +96,7 @@ FIRST_FLAG = SavedLanguageBank - SavedAccumulator
 
     ;; Looks for it in <CommandCharacters>.
     CompareName:
-    cmp l:CommandCharacters,x
+    cmp l:FIRMWARE_BANK + CommandCharacters,x
     beq Named
     dex
     bpl CompareName
@@ -463,7 +463,7 @@ FIRST_DIGIT_REGISTER = 10
     NextRegister:
     phx
     jsr PrintBlank
-    lda l:CommandCharacters,x
+    lda l:FIRMWARE_BANK + CommandCharacters,x
     jsr CallCharacterOut
     lda #'='
     jsr CallCharacterOut

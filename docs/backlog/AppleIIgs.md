@@ -336,9 +336,9 @@ What is missing:
 - **The 80-column firmware** (phase 9): `Apple2gsFirmware.asm` builds bank `$FF`'s `$C300`-`$C3FF` and `$C800`-`$CFFF`
   of the three ROMs, the enhanced IIe's firmware with a program's own cursor and the Event Manager's keys
   ([its log](../conversions/Apple2gsFirmware.md)). The debugger maps it in both banks too.
-- **The Monitor's functions** (phase 9): `Apple2gsFunctions.asm` builds bank `$FF`'s `$9F88`-`$BD73` of ROM 01
-  ([its log](../conversions/Apple2gsFunctions.md)), with the settings, the clock and the interrupt handler, and the
-  debugger maps it in that bank. The rest of the bank is next: the Control Panel and the slots' firmware.
+- **The Monitor's functions** (phase 9): `Apple2gsFunctions.asm` builds bank `$FF`'s `$9F88`-`$C0FF` of ROM 01
+  ([its log](../conversions/Apple2gsFunctions.md)), with the settings, the clock, the interrupt handler and the
+  Scheduler tool set, and the debugger maps it in that bank. The rest of the bank is next: the Control Panel and the slots' firmware.
 
 Phases 2 to 7 are complete but for the mouse firmware's calls from a program, which wait for software that makes them.
 Of phase 8, names for the firmware's memory in banks `$E0` and `$E1`, and **Add Card** for the 3.5 controller with

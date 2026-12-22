@@ -198,7 +198,7 @@ SCREEN_LINES = 24
     NextKey:
     cmp ArrowKeys,x
     bne Below
-    lda ArrowLetters,x
+    lda l:FIRMWARE_BANK + ArrowLetters,x
 
     ;; Goes on.
     Below:

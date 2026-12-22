@@ -711,7 +711,7 @@ internal static class SdkModules
         Path.Join(directory ?? RomDirectory, "System", "Apple2gsFunctions.asm");
 
     /// <summary>
-    ///  Assembles the Apple IIgs firmware's functions, byte-identical to $9F88-$BD73 of bank $FF of ROM 01, the only
+    ///  Assembles the Apple IIgs firmware's functions, byte-identical to $9F88-$C0FF of bank $FF of ROM 01, the only
     ///  ROM the source builds.
     /// </summary>
     /// <param name="path">The <c>Apple2gsFunctions.asm</c> source.</param>
@@ -721,7 +721,7 @@ internal static class SdkModules
     /// </returns>
     /// <exception cref="InvalidDataException">The source has errors, as it does for any other ROM.</exception>
     internal static AssemblyResult AssembleApple2gsFunctions(string path, Apple2gsRomVersion version) =>
-        AssembleApple2gsRom(path, version, origin: 0x9F88, size: 0x1DEC);
+        AssembleApple2gsRom(path, version, origin: 0x9F88, size: 0x2178);
 
     private static AssemblyResult AssembleApple2gsRom(string path, Apple2gsRomVersion version, ushort origin, int size)
     {

@@ -78,7 +78,7 @@ CopyrightLines:
     jsr MoveToLine
     rep #%00110000
     pla
-    jsr PrintMessage16
+    jsr PrintMessage::Message16
     plx
     inx
     cpx #MESSAGE_ROM_VERSION - MESSAGE_STARTUP + 1

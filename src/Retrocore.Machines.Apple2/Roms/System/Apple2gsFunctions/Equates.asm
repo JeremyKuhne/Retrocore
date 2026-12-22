@@ -449,9 +449,6 @@ WaitWithCursor = $CEFC
 ;; Inherit: <Apple2gsFirmware:ArrowKeys>
 ArrowKeys = $FFC3FA
 
-;; The letters for the arrow keys in <ArrowKeys>, in its order: J, K, M and I.
-ArrowLetters = $FFC0FB
-
 ;; The keys of <ArrowKeys>.
 ARROW_KEYS = 4
 
@@ -498,14 +495,10 @@ SettingDefaults = $FF898A
 ;; Keeps: A
 MoveToLine = $9612
 
-;; Prints a message, by a 16-bit number: part of <PrintMessage>. The registers have 8 bits after it.
-;; In: A = the message's number
-PrintMessage16 = $C085
-
 ;; What the vector at $E10098 jumps to: <PrintMessage> and an rtl.
 PrintMessage8Far = $FFC4F3
 
-;; What the vector at $E1009C jumps to: <PrintMessage16> and an rtl.
+;; What the vector at $E1009C jumps to: <PrintMessage::Message16> and an rtl.
 PrintMessage16Far = $FFC4F7
 
 ;; The Control Panel.
@@ -517,17 +510,6 @@ AlternateDisplayMode = $FF91AC
 
 ;; What <UserCommandVector> starts as: goes to <UserJump> in emulation mode.
 CallUserCommand = $00FE19
-
-;; Prints a message of the table at <MessagePointer>.
-;; In: A = the message's number
-PrintMessage = $C080
-
-;; The names of the registers that the "=" command sets: A, X, Y, S, D, P, B, K, M, Q, L, m, x, e and F, then T and a
-;; carriage return.
-CommandCharacters = $FFC0EA
-
-;; The characters of <CommandCharacters>.
-COMMAND_CHARACTERS = 17
 
 ;; Starts the Toolbox: it returns with the carry set for an error.
 StartTools = $FE0000
@@ -686,6 +668,14 @@ ExternalVector = $E10058
 
 ;; The vector of any other interrupt. The Firmware Reference calls it IRQ.OTHER.
 OtherVector = $E1005C
+
+;; The vector that adds 1 to the busy word, for code that cannot be called again while it runs.
+;; Also: INCBUSYFLG (IIGSFR87)
+IncrementBusyVector = $E10064
+
+;; The vector that subtracts 1 from the busy word.
+;; Also: DECBUSYFLG (IIGSFR87)
+DecrementBusyVector = $E10068
 
 ;; The vector of the bell: a routine that returns with the carry clear has rung it, and set, wants the firmware's.
 ;; Also: BELLVECTOR (IIGSFR87)
@@ -1017,3 +1007,48 @@ POWER_UP_FILL_SIZE = $0800
 
 ;; What <PowerUp> fills them with.
 POWER_UP_FILL = $B2
+
+; The Super Hi-Res screen.
+
+;; The Super Hi-Res screen's first byte.
+SuperHiResScreen = $E12000
+
+;; The lines of the Super Hi-Res screen.
+SUPER_HI_RES_LINES = 200
+
+;; The bytes of a line of the Super Hi-Res screen.
+SUPER_HI_RES_LINE_SIZE = 160
+
+; The Scheduler.
+
+;; The busy word: how many times code that cannot be called again while it runs has said that it runs.
+BusyWord = $E100FF
+
+;; Whether <DecrementBusy> is running the queue's tasks: 0 when it is not.
+SchedulerRunning = $E01DDE
+
+;; The queue: the addresses of up to <MAXIMUM_TASKS> tasks, <TASK_SIZE> bytes each, the next to run first.
+SchedulerTasks = $E01DDF
+
+;; The number of the queue's last task, from 0, or $FF when there is none.
+LastTask = $E01DEF
+
+;; The tasks the queue has room for.
+MAXIMUM_TASKS = 4
+
+;; The bytes of a task in the queue: its address, and one more.
+TASK_SIZE = 4
+
+;; What makes the queue empty: $FF for <LastTask>, and 0 for the byte after it.
+NO_TASKS = $00FF
+
+;; The Scheduler's version, 2.0.
+SCHEDULER_VERSION = $0200
+
+; Messages.
+
+;; The address of the character that <PrintMessage> prints, two bytes; the third is the bank.
+MessageAddress = $06
+
+;; The first byte that is a character in a message. Those below are counts.
+FIRST_TEXT = $20
